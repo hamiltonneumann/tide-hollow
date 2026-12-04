@@ -10,6 +10,7 @@
 <meta name="theme-color" content="#19bfd0">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
 <title>Tidehollow</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap" rel="stylesheet">
@@ -220,7 +221,7 @@ input[type=range]{width:100%;accent-color:var(--coral);height:40px}
   <p class="muted" style="margin:0">Up to 4 players. The crown is the host key: when the host leaves, it passes to whoever has been here longest.</p>
   <div class="plist" id="plist"></div>
   <button class="btn sun" id="bSim" style="width:100%">Simulate a friend arriving</button>
-  <p class="muted" style="margin:8px 0 0">Real friends will arrive here once the multiplayer server is hooked up.</p>
+  <p class="muted" id="simNote" style="margin:8px 0 0"></p>
 </div></div>
 
 <div id="mSync" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Save and sync</h2>
@@ -289,7 +290,7 @@ if(!P||!P.app){P={id:uid(),username:'',app:randomApp(),level:1,xp:0,bag:{shells:
 P.bag=P.bag||{shells:0,fruit:0};P.visited=P.visited||{};
 const need=l=>Math.round(30*Math.pow(l,1.35));
 let lastSave=0;
-function save(why,force){const n=Date.now();if(force||n-lastSave>6000){DB.savePlayer(P,why);lastSave=n}else store.set('th_player',P)}
+function save(why,force){NET.stats();const n=Date.now();if(force||n-lastSave>6000){DB.savePlayer(P,why);lastSave=n}else store.set('th_player',P)}
 
 /* ---------- three setup ---------- */
 const cv=$('#c');
@@ -497,7 +498,7 @@ function decoMesh(it){const g=new THREE.Group();const y=groundY(it.x,it.z);g.pos
  it._g=g;decoG.add(g)}
 const decoR={tree:.6,bench:.9,lamp:.25,fence:.9,bush:.7};
 function loadDeco(){clearGroup(decoG);deco=(island.items||[]).map(i=>({...i}));for(const it of deco){decoMesh(it);if(decoR[it.k])colliders.push(it.col={x:it.x,z:it.z,r:decoR[it.k]})}}
-function persistDeco(why){island.items=deco.map(({id,k,x,z,rot})=>({id,k,x,z,rot}));DB.saveIsland(island,why)}
+function persistDeco(why){if(NET.on)return;island.items=deco.map(({id,k,x,z,rot})=>({id,k,x,z,rot}));DB.saveIsland(island,why)}
 const ghost=new THREE.Group();scene.add(ghost);ghost.visible=false;
 const ring=mesh(new THREE.RingGeometry(.75,.95,24),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.85}),false);ring.rotation.x=-Math.PI/2;ghost.add(ring);
 const tileM=mesh(new THREE.PlaneGeometry(2,2),new THREE.MeshBasicMaterial({color:0xffc93c,transparent:true,opacity:.35}),false);tileM.rotation.x=-Math.PI/2;ghost.add(tileM);
@@ -508,7 +509,8 @@ function spotOK(x,z){const d=Math.hypot(x,z);if(d>34*shapeF(Math.atan2(z,x)))ret
 /* ---------- party / multiplayer stub ---------- */
 let island=null,party=[],bots=[],me=null,T=0;
 const crown='<svg width="16" height="14" viewBox="0 0 16 14"><path d="M1 12 2 3l4 4 2-6 2 6 4-4 1 9z" fill="#ffc93c" stroke="#3a2342" stroke-width="1.6" stroke-linejoin="round"/></svg>';
-function hostOf(){return party[0]}
+let hostId=null;
+function hostOf(){return(hostId&&party.find(p=>p.id===hostId))||party[0]}
 function renderHUD(){const h=hostOf();
  $('#hud').innerHTML=party.map(p=>{const a=p.you?P.app:p.app,lv=p.you?P.level:p.level,xp=p.you?P.xp/need(P.level)*100:p.xp;
   return`<div class="pb ${p.you?'me':''}" data-id="${esc(p.id)}">${p.you?'<button id="burger" aria-label="Open menu"><i></i><i></i><i></i></button>':''}<div class="av" style="--s:${esc(a.skin)};--h:${esc(a.hair==='none'?a.skin:a.hairC)}"></div><div class="pi"><div class="pn">${p===h?crown:''}<span>${esc(p.you?(P.username||'You'):p.name)}</span></div><div class="pl"><span>Lv ${lv}</span>${p===h?'<span>Host</span>':''}</div><div class="bar"><b style="width:${xp.toFixed(1)}%"></b></div></div></div>`}).join('');
@@ -521,8 +523,11 @@ function addBot(name,app,host){if(party.length>=4){toast('This island is full (4
 function removeBot(id){const i=party.findIndex(p=>p.id===id);if(i<0)return;const was=hostOf();const b=party[i];party.splice(i,1);
  const bi=bots.indexOf(b);if(bi>=0){scene.remove(b.c.g);bots.splice(bi,1)}DB.session(island.code,'leave',b.name);toast(b.name+' sailed home');
  const nh=hostOf();if(was!==nh&&nh){toast('Host key passed to '+(nh.you?'you':nh.name));DB.session(island.code,'host_key',nh.you?P.username:nh.name)}renderHUD();if(!$('#mFriends').classList.contains('hide'))renderFriends()}
-function renderFriends(){const h=hostOf();$('#plist').innerHTML=party.map(p=>`<div class="prow"><div class="av" style="--s:${esc((p.you?P.app:p.app).skin)};--h:${esc((p.you?P.app:p.app).hairC)}"></div><div class="pn">${p===h?crown:''}${esc(p.you?(P.username||'You')+' (you)':p.name)}</div>${p.you?'':`<button class="btn ghost" data-kick="${esc(p.id)}">Leaves</button>`}</div>`).join('');$('#bSim').disabled=party.length>=4;$('#bSim').style.opacity=party.length>=4?.5:1}
+function renderFriends(){const h=hostOf();$('#plist').innerHTML=party.map(p=>`<div class="prow"><div class="av" style="--s:${esc((p.you?P.app:p.app).skin)};--h:${esc((p.you?P.app:p.app).hairC)}"></div><div class="pn">${p===h?crown:''}${esc(p.you?(P.username||'You')+' (you)':p.name)}</div>${p.you||p.net?'':`<button class="btn ghost" data-kick="${esc(p.id)}">Leaves</button>`}</div>`).join('');$('#bSim').classList.toggle('hide',NET.on);$('#simNote').textContent=NET.on?'Share your island code to invite friends. They show up here as soon as they land.':'Offline demo: real friends arrive when the game runs on its server.';$('#bSim').disabled=party.length>=4;$('#bSim').style.opacity=party.length>=4?.5:1}
 function updateBots(dt){for(const b of bots){let moving=false;
+ if(b.net){const dx=b.tx-b.pos.x,dz=b.tz-b.pos.z,d=Math.hypot(dx,dz);if(d>6){b.pos.x=b.tx;b.pos.z=b.tz}else{const k=Math.min(1,dt*10);b.pos.x+=dx*k;b.pos.z+=dz*k}
+  moving=b.mv&&d>.02;let dy=b.tyaw-b.c.g.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));b.c.g.rotation.y+=dy*Math.min(1,dt*12);
+  b.pos.y=groundY(b.pos.x,b.pos.z);b.c.g.position.copy(b.pos);animChar(b.c,dt,moving);continue}
  if(!b.tgt){b.wait-=dt;if(b.wait<=0){let x,z,k=0;do{const a=Math.random()*6.28,d=Math.random()*30;[x,z]=polar(d,a);k++}while((near(x,z,colliders,.8)||!walkable(x,z))&&k<20);b.tgt={x,z}}}
  else{const dx=b.tgt.x-b.pos.x,dz=b.tgt.z-b.pos.z,d=Math.hypot(dx,dz);if(d<.4){b.tgt=null;b.wait=1+Math.random()*3}else{const sp=3.2*dt;let nx=b.pos.x+dx/d*sp,nz=b.pos.z+dz/d*sp;[nx,nz]=resolve(nx,nz,.45);
   if(Math.hypot(nx-b.pos.x,nz-b.pos.z)<sp*.3){b.stuck=(b.stuck||0)+dt;if(b.stuck>1){b.tgt=null;b.stuck=0}}b.pos.x=nx;b.pos.z=nz;moving=true;b.c.g.rotation.y=Math.atan2(dx,dz)}}
@@ -580,16 +585,16 @@ function updateTarget(){target=null;const act=$('#act');ghost.visible=false;
 $('#act').addEventListener('click',()=>doAction());
 function doAction(){if(mode!=='play')return;
  if(building){if(!target||!target.build)return;const t={...target.build,ok:target.ok,ex:target.ex};
-  if(decoSel==='del'){if(t.ex){decoG.remove(t.ex._g);if(t.ex.col)colliders.splice(colliders.indexOf(t.ex.col),1);deco.splice(deco.indexOf(t.ex),1);puff(t.x,t.z,'#ffffff');persistDeco('remove '+t.ex.k)}return}
+  if(decoSel==='del'){if(t.ex){decoG.remove(t.ex._g);if(t.ex.col)colliders.splice(colliders.indexOf(t.ex.col),1);deco.splice(deco.indexOf(t.ex),1);puff(t.x,t.z,'#ffffff');NET.send({t:'remove',id:t.ex.id});persistDeco('remove '+t.ex.k)}return}
   if(!t.ok){toast(t.ex?'Something is already there':'No room here, try another spot');return}
   const it={id:uid(),k:decoSel,x:t.x,z:t.z,rot:rotSel};deco.push(it);decoMesh(it);if(decoR[it.k])colliders.push(it.col={x:it.x,z:it.z,r:decoR[it.k]});
-  it._g.scale.setScalar(.01);it.pop=0;puff(t.x,t.z,'#ffc93c');gainXP(8);persistDeco('place '+it.k);return}
+  it._g.scale.setScalar(.01);it.pop=0;puff(t.x,t.z,'#ffc93c');NET.send({t:'place',item:{id:it.id,k:it.k,x:it.x,z:it.z,rot:it.rot}});gainXP(8);persistDeco('place '+it.k);return}
  if(!target)return;
  if(target.tree){const t=target.tree;t.shake=.6;if(t.regrow>0){float('...',t.x,2.4,t.z);return}const n=t.fruit.filter(f=>f.visible).length;
   t.fruit.forEach(f=>f.visible=false);t.regrow=40;P.bag.fruit+=n;float('+'+n+' fruit',t.x,2.6,t.z);gainXP(4*n);renderLoc();save('fruit')}
  if(target.house){float('Nobody\'s home yet',target.house.x,2.4,target.house.z)}
  if(target.boat){float('Ahoy!',me.pos.x,2.6,me.pos.z);me.wave=1}}
-function gainXP(n){P.xp+=n;let up=false;while(P.xp>=need(P.level)){P.xp-=need(P.level);P.level++;up=true}
+function gainXP(n){P.xp+=n;NET.stats();let up=false;while(P.xp>=need(P.level)){P.xp-=need(P.level);P.level++;up=true}
  if(up){toast('Level up! You are now level '+P.level);puff(me.pos.x,me.pos.z,'#ffc93c',20);save('level up',true);renderHUD()}
  else{const b=$('#hud .me .bar b');if(b)b.style.width=(P.xp/need(P.level)*100).toFixed(1)+'%'}}
 
@@ -609,7 +614,8 @@ document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)r
  if(t.id==='burger')openModal('mMenu');
  if(t.hasAttribute('data-close')||e.target.classList.contains('modal'))closeModals();
  const go=t.dataset.go;if(go==='char'){closeModals();openCustom(false)}if(go==='share')openShare();if(go==='friends'){renderFriends();openModal('mFriends')}
- if(go==='sync'){$('#slog').innerHTML=DB.log.map(l=>`<div><b>${esc(l.sheet)}</b> · ${esc(l.action)} · ${esc(l.t)}<br>${esc(JSON.stringify(l.row))}</div>`).join('')||'Nothing saved yet.';openModal('mSync')}
+ if(go==='sync'&&NET.on){$('#slog').innerHTML='<div><b>Online</b> · Your island saves to the Google Sheet when the last player leaves, and every 3 minutes while people are decorating. Your look saves whenever you change it.</div>';openModal('mSync')}
+ else if(go==='sync'){$('#slog').innerHTML=DB.log.map(l=>`<div><b>${esc(l.sheet)}</b> · ${esc(l.action)} · ${esc(l.t)}<br>${esc(JSON.stringify(l.row))}</div>`).join('')||'Nothing saved yet.';openModal('mSync')}
  if(go==='leave'){const others=party.filter(p=>!p.you);$('#leaveTxt').textContent=others.length?`The host key will stay with ${others[0].name}. Your character and progress are saved.`:`You're the last one here, so the island gets saved to the database as you leave.`;openModal('mLeave')}
  if(t.dataset.kick)removeBot(t.dataset.kick)});
 document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModals()}));
@@ -626,7 +632,7 @@ $('#palette').addEventListener('click',e=>{const b=e.target.closest('button');if
 $('#buildBtn').onclick=()=>toggleBuild();
 function toggleBuild(){building=!building;$('#buildBtn').classList.toggle('on',building);$('#palette').classList.toggle('hide',!building);
  $$('#palette button').forEach(x=>x.classList.toggle('on',x.dataset.deco===decoSel));
- if(building)toast(touchMode?'Decorate: aim with your right thumb, tap to place':'Decorate: aim with the mouse, click to place, R rotates');ghost.visible=building;updateTarget()}
+ if(building)toast(touchMode?'Decorate: aim with your right thumb, tap to place':'Decorate: aim with the mouse, click to place, R rotates');ghost.visible=building&&!!me;if(me&&mode==='play')updateTarget()}
 
 /* ---------- customizer ---------- */
 let cTab=0,cFirst=false,cYaw=0,A=null;
@@ -644,28 +650,74 @@ $('#cRand').onclick=()=>{const u=A.username;A={...randomApp(),username:u};applyA
 $('#cDone').onclick=()=>{const u=A.username.trim();if(!u){cTab=CUS.length-1;renderCustom();$('#uname').focus();toast('Pick a username first');return}
  const{username,...app}=A;P.app=app;P.username=u;makeMe();save('customize',true);DB.op('Customization','upsert',{player_id:P.id,...app});
  $('#custom').classList.add('hide');$('#cdrag').classList.add('hide');$('#chint').classList.add('hide');
+ NET.send({t:'look',app:P.app,name:P.username});if(cFirst)NET.send({t:'intro_done'});if(me.c.tag)me.c.tag.visible=true;
  if(cFirst){P.visited[island.code]=true;save('first visit',true);toast('Welcome to '+island.name+', '+u+'!');setTimeout(()=>toast(matchMedia('(pointer:coarse)').matches?'Left thumb walks, right thumb aims':'WASD to walk, mouse to aim, click to interact'),1200)}
  startPlay()};
 function openCustom(first){cFirst=first;mode='custom';A={...P.app,username:P.username||''};cTab=first?0:0;cYaw=0;me.c.g.rotation.y=0;renderCustom();
  $('#ctitle').textContent=first?'Who washed up today?':'Change your look';$('#custom').classList.remove('hide');$('#cdrag').classList.remove('hide');$('#chint').classList.remove('hide');hideGameUI()}
 {let dragX=null;const d=$('#cdrag');d.addEventListener('pointerdown',e=>{dragX=e.clientX;d.setPointerCapture(e.pointerId)});d.addEventListener('pointermove',e=>{if(dragX===null)return;cYaw+=(e.clientX-dragX)*.012;dragX=e.clientX;me.c.g.rotation.y=cYaw});d.addEventListener('pointerup',()=>dragX=null)}
 
+/* ---------- network (room server) ---------- */
+const NET={on:false,pid:null,ws:null,code:null,last:{x:0,z:0,yaw:0,t:0},statT:0,
+ async init(){try{const c=new AbortController();setTimeout(()=>c.abort(),2500);const r=await fetch('/api/health',{signal:c.signal});const j=await r.json();
+  if(!j.ok||j.service!=='tidehollow-rooms'||!j.configured)return;
+  const pid=store.get('th_pid_'+P.id,null)||(await this.api('/api/login',{guest_id:P.id})).player_id;store.set('th_pid_'+P.id,pid);this.pid=pid;this.on=true}catch(e){this.on=false}},
+ async api(path,body){const r=await fetch(path,body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{});const j=await r.json();if(!j.ok)throw new Error(j.error||'server error');return j.data},
+ send(o){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(JSON.stringify(o))},
+ stats(){if(!this.on)return;const n=Date.now();if(n-this.statT<1500)return;this.statT=n;this.send({t:'stats',level:P.level,xp:P.xp,shells:P.bag.shells,fruit:P.bag.fruit})},
+ tick(){if(!this.on||mode!=='play'||!me)return;const n=performance.now();if(n-this.last.t<100)return;
+  const L=this.last,mv=Math.hypot(me.pos.x-L.x,me.pos.z-L.z)>.01;if(!mv&&Math.abs(me.yaw-L.yaw)<.02&&n-L.t<2000)return;
+  this.send({t:'move',x:+me.pos.x.toFixed(2),z:+me.pos.z.toFixed(2),yaw:+me.yaw.toFixed(2),mv});Object.assign(L,{x:me.pos.x,z:me.pos.z,yaw:me.yaw,t:n})},
+ close(){const w=this.ws;this.ws=null;if(w)try{w.close(1000,'leave')}catch(e){}},
+ connect(code){this.close();this.code=code;$('#title').classList.add('hide');toast('Rowing to '+code+'…');
+  const ws=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws/'+code);this.ws=ws;
+  ws.onopen=()=>ws.send(JSON.stringify({t:'hello',id:this.pid,name:P.username||'New islander',app:P.app,level:P.level,xp:P.xp,shells:P.bag.shells,fruit:P.bag.fruit}));
+  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(ws===this.ws)this.on_(m)};
+  ws.onclose=ev=>{if(ws!==this.ws)return;this.ws=null;if(island&&mode!=='title'){toast(ev.reason==='full'?'That island is full (4 of 4)':ev.reason==='no_island'?'No island has that code':'Lost connection to the island');leaveIsland()}else showTitle()}},
+ on_(m){
+  if(m.t==='error'){if(m.error==='full')toast('That island is full (4 of 4)');else if(m.error==='no_island')toast('No island has that code');else toast('The island could not load. Try again.');return}
+  if(m.t==='welcome'){const is={...m.island,items:m.items};DB.putIsland({...is,owner:is.owner,last:Date.now(),items:[]});loadIsland(is);hostId=m.host;
+   for(const p of m.players){if(p.id===this.pid)party.push({id:p.id,you:true});else netAdd(p,true)}
+   makeMe();if(m.intro_needed||!P.username)intro();else{me.pos.set(dockX[0]+2,.42,0);me.yaw=-Math.PI/2;toast('Back on '+is.name);startPlay()}
+   const h=hostOf();if(h&&!h.you)setTimeout(()=>toast(h.name+' is hosting. Say hi!'),600);return}
+  if(!island)return;
+  const who=id=>party.find(p=>p.id===id&&!p.you);
+  if(m.t==='join'){netAdd(m.player);toast(m.player.name+' hopped off the boat!');renderHUD();refreshFriends()}
+  if(m.t==='leave'){const b=who(m.id);if(b){scene.remove(b.c.g);bots.splice(bots.indexOf(b),1);party.splice(party.indexOf(b),1);toast(b.name+' sailed home');renderHUD();refreshFriends()}}
+  if(m.t==='host'){hostId=m.host;const h=hostOf();if(h)toast('Host key passed to '+(h.you?'you':h.name));renderHUD();refreshFriends()}
+  if(m.t==='move'){const b=who(m.id);if(b){b.tx=m.x;b.tz=m.z;b.tyaw=m.yaw;b.mv=m.mv}}
+  if(m.t==='place'&&!deco.some(d=>d.id===m.item.id)){const it={...m.item};deco.push(it);decoMesh(it);if(decoR[it.k])colliders.push(it.col={x:it.x,z:it.z,r:decoR[it.k]});it._g.scale.setScalar(.01);it.pop=0;puff(it.x,it.z,'#ffc93c',8)}
+  if(m.t==='remove'){const it=deco.find(d=>d.id===m.id);if(it){decoG.remove(it._g);if(it.col)colliders.splice(colliders.indexOf(it.col),1);deco.splice(deco.indexOf(it),1);puff(it.x,it.z,'#ffffff',8)}}
+  if(m.t==='look'){const b=who(m.id);if(b){b.app=m.app;b.name=m.name;scene.remove(b.c.g);b.c=buildChar(b.app,b.name);b.c.g.position.copy(b.pos);scene.add(b.c.g);renderHUD()}}
+  if(m.t==='stats'){const b=who(m.id);if(b){b.level=m.level;b.xp=Math.min(100,m.xp/need(m.level)*100);renderHUD()}}}
+};
+function netAdd(p,quiet){if(party.some(q=>q.id===p.id))return;const b={id:p.id,name:p.name,app:p.app&&p.app.head?p.app:randomApp(),level:p.level||1,xp:Math.min(100,(p.xp||0)/need(p.level||1)*100),net:true};
+ b.c=buildChar(b.app,b.name);b.pos=new THREE.Vector3(p.x||dockX[0]+2,.42,p.z||0);b.tx=b.pos.x;b.tz=b.pos.z;b.tyaw=p.yaw||0;b.c.g.position.copy(b.pos);scene.add(b.c.g);bots.push(b);party.push(b)}
+function refreshFriends(){if(!$('#mFriends').classList.contains('hide'))renderFriends()}
+async function joinOnline(code){$('#cErr').textContent='';try{const is=await NET.api('/api/island/'+encodeURIComponent(code));if(!is){$('#cErr').textContent='No island has that code. Check it with your friend.';return}NET.connect(is.code)}
+ catch(e){$('#cErr').textContent='Could not reach the island: '+e.message}}
+
 /* ---------- flow ---------- */
 function hideGameUI(){['#hud','#loc','#side','#palette','#act'].forEach(s=>$(s).classList.add('hide'));if(building)toggleBuild()}
 function startPlay(){mode='play';['#hud','#loc','#side'].forEach(s=>$(s).classList.remove('hide'));renderHUD();renderLoc()}
-function showTitle(){mode='title';hideGameUI();$('#title').classList.remove('hide');$('#gid').textContent='#'+P.id.slice(2,8);
+function showTitle(){mode='title';hideGameUI();$('#title').classList.remove('hide');$('#gid').textContent=NET.on?'· online':'· offline demo';
  ['#tNew','#tJoin'].forEach(s=>$(s).classList.add('hide'));$('#tMain').classList.remove('hide');
  const all=DB.islands(),mine=Object.values(all).sort((a,b)=>(b.last||b.created)-(a.last||a.created)).slice(0,4);
  $('#recentWrap').classList.toggle('hide',!mine.length);$('#recent').innerHTML=mine.map(i=>`<button data-code="${esc(i.code)}"><span>${esc(i.name)}</span><small>${esc(i.code)}</small></button>`).join('');
  if(!island)loadIsland({code:'DEMO',name:'',seed:hash('demo'+Date.now()%7),items:[]},true)}
-$('#recent').addEventListener('click',e=>{const b=e.target.closest('[data-code]');if(b)enter(DB.getIsland(b.dataset.code),false)});
+$('#recent').addEventListener('click',e=>{const b=e.target.closest('[data-code]');if(!b)return;if(NET.on)joinOnline(b.dataset.code);else enter(DB.getIsland(b.dataset.code),false)});
 $('#bNew').onclick=()=>{$('#tMain').classList.add('hide');$('#tNew').classList.remove('hide');$('#iName').value=islandName(Math.random)};
 $('#bDice').onclick=()=>{$('#iName').value=islandName(Math.random)};
 $('#bJoin').onclick=()=>{$('#tMain').classList.add('hide');$('#tJoin').classList.remove('hide');$('#cErr').textContent='';$('#iCode').value=''};
 $$('[data-back]').forEach(b=>b.onclick=()=>{['#tNew','#tJoin'].forEach(s=>$(s).classList.add('hide'));$('#tMain').classList.remove('hide')});
-$('#bCreate').onclick=()=>{const n=$('#iName').value.trim().slice(0,20)||islandName(Math.random);enter(DB.createIsland(n,P.id),false)};
+$('#bCreate').onclick=async()=>{const n=$('#iName').value.trim().slice(0,20)||islandName(Math.random);
+ if(!NET.on)return enter(DB.createIsland(n,P.id),false);
+ const b=$('#bCreate');b.disabled=true;b.textContent='Setting sail…';
+ try{const r=await NET.api('/api/island',{name:n,player_id:NET.pid});DB.putIsland({code:r.island_code,name:r.name,seed:r.seed,owner:NET.pid,created:Date.now(),items:[]});NET.connect(r.island_code)}
+ catch(e){toast('Could not create the island: '+e.message)}finally{b.disabled=false;b.textContent='Set sail'}};
 $('#iCode').addEventListener('input',e=>{let v=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);if(v.length>4)v=v.slice(0,4)+'-'+v.slice(4);e.target.value=v});
 $('#bGo').onclick=()=>{const code=$('#iCode').value;if(!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)){$('#cErr').textContent='Codes look like ABCD-1234 (8 letters or numbers).';return}
+ if(NET.on)return joinOnline(code);
  let is=DB.getIsland(code);let join=true;
  if(!is){const r=mulberry(hash(code));is={code,name:islandName(r),seed:hash(code),owner:'remote',created:Date.now(),items:[],remote:true};DB.putIsland(is)}
  else if(is.owner===P.id)join=false;enter(is,join)};
@@ -676,7 +728,7 @@ function enter(is,joining){$('#title').classList.add('hide');is.last=Date.now();
  if(joining)setTimeout(()=>toast(party[0].name+' is hosting. Say hi!'),400);
  makeMe();
  if(!P.visited[is.code]||!P.username)intro();else{me.pos.set(dockX[0]+2,.42,0);me.yaw=-Math.PI/2;toast('Back on '+is.name);startPlay()}}
-function leaveIsland(){const others=party.filter(p=>!p.you);DB.session(island.code,'leave',P.username);
+function leaveIsland(){if(NET.on){NET.statT=0;NET.stats();NET.close();island.last=Date.now();DB.putIsland({...island,items:[]});island=null;hostId=null;if(me){scene.remove(me.c.g);me=null}for(const b of bots)scene.remove(b.c.g);bots=[];party=[];return showTitle()}const others=party.filter(p=>!p.you);DB.session(island.code,'leave',P.username);
  if(!others.length){persistDeco('last player left');DB.op('Islands','snapshot',{island_code:island.code,players_online:0})}
  save('leave',true);island.last=Date.now();DB.putIsland(island);island=null;if(me){scene.remove(me.c.g);me=null}showTitle()}
 
@@ -722,14 +774,14 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  if(island&&mode!=='title')updateBots(dt);
  if(me&&me.wave>0){me.wave-=dt;me.c.arms[0].rotation.z=-Math.abs(Math.sin(me.wave*14))*1.2-1.2}else if(me)me.c.arms[0].rotation.z=0;
  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;p.vy-=12*dt;p.m.position.x+=p.vx*dt;p.m.position.y+=p.vy*dt;p.m.position.z+=p.vz*dt;p.m.scale.setScalar(Math.max(.01,p.life/.7));if(p.life<=0){scene.remove(p.m);p.m.material.dispose();parts.splice(i,1)}}
- updateCam(dt);
+ NET.tick();updateCam(dt);
  if(me){sun.position.set(me.pos.x+18,30,me.pos.z+12);sun.target.position.copy(me.pos)}else{sun.position.set(18,30,12);sun.target.position.set(0,0,0)}
  for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.life-=dt;V.set(f.x,f.y+(1.2-f.life)*1.2,f.z).project(cam);f.d.style.left=(V.x*.5+.5)*innerWidth+'px';f.d.style.top=(-V.y*.5+.5)*innerHeight+'px';f.d.style.opacity=Math.min(1,f.life*2);if(f.life<=0){f.d.remove();floats.splice(i,1)}}
  R.render(scene,cam)}
 
 /* ---------- boot ---------- */
 try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}
-let booted=false;const boot=()=>{if(booted)return;booted=true;$('#load').remove();showTitle();loop()};
+let booted=false;const boot=async()=>{if(booted)return;booted=true;await NET.init();$('#load').remove();showTitle();loop()};
 (document.fonts?document.fonts.ready:Promise.resolve()).then(boot);setTimeout(boot,2500);
 }
 </script>

@@ -1,0 +1,10 @@
+{
+  // Tidehollow room server + game host. Deploys to https://tidehollow.<your-subdomain>.workers.dev
+  "name": "tidehollow",
+  "main": "src/index.js",
+  "compatibility_date": "2025-11-01",
+  "assets": { "directory": "../public" },
+  "durable_objects": { "bindings": [{ "name": "ISLAND", "class_name": "Island" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Island"] }]
+  // Secrets (set in Cloudflare, never in this file): SHEETS_URL, SHEETS_SECRET
+}
