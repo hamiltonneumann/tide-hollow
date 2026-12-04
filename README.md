@@ -4,6 +4,10 @@ A cosy, landscape-only island game prototype. You wake up on the beach, build yo
 
 **Status:** single-player prototype. Multiplayer and the Google Sheets save database are stubbed: every save writes to the browser and logs the row it would send (menu → Save and sync).
 
+## Play
+
+**https://hamiltonneumann.github.io/tide-hollow/** (once GitHub Pages is on). On iPhone, open it in Safari, tap Share → Add to Home Screen, and launch it from the icon for full-screen landscape play.
+
 ## Play locally
 
 It's one HTML file with no build step:
