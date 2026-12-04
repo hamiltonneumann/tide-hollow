@@ -6,7 +6,7 @@ A cosy, landscape-only island game prototype. You wake up on the beach, build yo
 
 ## Play
 
-**https://tidehollow.<your-subdomain>.workers.dev** once deployed. On iPhone, open it in Safari, tap Share → Add to Home Screen, and launch it from the icon for full-screen landscape play.
+**https://tidehollow.hamiltonneumann.workers.dev** On iPhone, open it in Safari, tap Share → Add to Home Screen, and launch it from the icon for full-screen landscape play.
 
 ## Layout
 
