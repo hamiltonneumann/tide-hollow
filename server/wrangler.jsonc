@@ -7,6 +7,6 @@
   "durable_objects": { "bindings": [{ "name": "ISLAND", "class_name": "Island" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Island"] }],
   // Google OAuth Web client id (public, not a secret). Empty = username-only accounts.
-  "vars": { "GOOGLE_CLIENT_ID": "" }
+  "vars": { "GOOGLE_CLIENT_ID": "308725205781-q7vkfgvt5rsnclaidptdv2ve33dtshtn.apps.googleusercontent.com" }
   // Secrets (set in Cloudflare, never in this file): SHEETS_URL, SHEETS_SECRET
 }
