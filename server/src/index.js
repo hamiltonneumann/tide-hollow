@@ -1,6 +1,7 @@
 // Tidehollow room server.
 // - Serves the game from ../public
-// - /api/*: login, create island, look up island (via the Google Sheets Apps Script API)
+// - /api/*: sign in (Google, or username-only when no Google client id is set), profile, create island, look up island
+//   (all data goes through the Google Sheets Apps Script API)
 // - /ws/<CODE>: live room for one island, run by the Island Durable Object
 import { DurableObject } from 'cloudflare:workers';
 
@@ -22,21 +23,74 @@ async function sheets(env, action, data) {
   return out.data;
 }
 
+// ---- session tokens: "<player_id>.<expiry>.<hmac>", signed with the server-only SHEETS_SECRET ----
+const TOKEN_DAYS = 60;
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+async function hmac(env, msg) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode('tidehollow-session:' + env.SHEETS_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return b64u(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(msg)));
+}
+async function signToken(env, pid) { const body = pid + '.' + (Date.now() + TOKEN_DAYS * 864e5); return body + '.' + await hmac(env, body); }
+async function verifyToken(env, tok) {
+  const parts = String(tok || '').split('.');
+  if (parts.length !== 3 || !/^p_[A-Za-z0-9]{4,20}$/.test(parts[0]) || !(+parts[1] > Date.now())) return null;
+  return (await hmac(env, parts[0] + '.' + parts[1])) === parts[2] ? parts[0] : null;
+}
+// Google ID token check (Google's tokeninfo endpoint validates the signature; we check audience, issuer and expiry).
+async function googleSub(env, credential) {
+  const r = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(credential));
+  if (!r.ok) return null;
+  const t = await r.json();
+  if (t.aud !== env.GOOGLE_CLIENT_ID) return null;
+  if (t.iss !== 'accounts.google.com' && t.iss !== 'https://accounts.google.com') return null;
+  if (!(+t.exp * 1000 > Date.now())) return null;
+  return t.sub || null;
+}
+function appFromRow(l) {
+  if (!l || !l.head) return null;
+  return { height: +l.height || 1, head: l.head, skin: l.skin, hair: l.hair, hairC: l.hair_color, brows: l.brows, eyes: l.eyes, eyeC: l.eye_color,
+    nose: l.nose, mouth: l.mouth, wear: l.eyewear, wearC: l.eyewear_color, top: l.top, topC: l.top_color, botC: l.bottom_color, shoeC: l.shoe_color };
+}
+async function session(env, google_sub) {
+  const { player_id } = await sheets(env, 'login', { google_sub });
+  const r = await sheets(env, 'getPlayer', { player_id }).catch(() => ({}));
+  const pl = r.player || {};
+  return { player_id, token: await signToken(env, player_id), username: pl.username || '', level: +pl.level || 1, xp: +pl.xp || 0, app: appFromRow(r.look) };
+}
+const body = async req => { try { return await req.json(); } catch { return {}; } };
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), p = url.pathname;
     try {
-      if (p === '/api/health') return json({ ok: true, service: 'tidehollow-rooms', configured: !!(env.SHEETS_URL && env.SHEETS_SECRET) });
-      if (p === '/api/login' && req.method === 'POST') {
-        const { guest_id } = await req.json();
+      if (p === '/api/health') return json({ ok: true, service: 'tidehollow-rooms', configured: !!(env.SHEETS_URL && env.SHEETS_SECRET), google_client_id: env.GOOGLE_CLIENT_ID || '' });
+      if (p === '/api/auth' && req.method === 'POST') { // Google sign-in
+        if (!env.GOOGLE_CLIENT_ID) return json({ ok: false, error: 'google sign-in is not set up' }, 400);
+        const { credential } = await body(req);
+        const sub = credential && await googleSub(env, credential);
+        if (!sub) return json({ ok: false, error: 'google sign-in failed' }, 401);
+        return json({ ok: true, data: await session(env, 'google:' + sub) });
+      }
+      if (p === '/api/login' && req.method === 'POST') { // username-only accounts, only while Google sign-in is not configured
+        if (env.GOOGLE_CLIENT_ID) return json({ ok: false, error: 'use google sign-in' }, 400);
+        const { guest_id } = await body(req);
         if (!/^p_[a-z0-9]{4,20}$/.test(guest_id || '')) return json({ ok: false, error: 'bad guest_id' }, 400);
-        // Until Google sign-in is added, a guest's browser id stands in for the Google account.
-        return json({ ok: true, data: await sheets(env, 'login', { google_sub: 'guest:' + guest_id }) });
+        return json({ ok: true, data: await session(env, 'guest:' + guest_id) });
+      }
+      if (p === '/api/profile' && req.method === 'POST') { // set username (and look) for the signed-in account
+        const b = await body(req), pid = await verifyToken(env, b.token);
+        if (!pid) return json({ ok: false, error: 'signed out' }, 401);
+        const username = clean(b.username, 14);
+        if (!username) return json({ ok: false, error: 'pick a username' }, 400);
+        await sheets(env, 'savePlayer', { player_id: pid, username });
+        if (b.app && typeof b.app === 'object') await sheets(env, 'saveLook', lookRow({ id: pid, app: b.app }));
+        return json({ ok: true, data: { username } });
       }
       if (p === '/api/island' && req.method === 'POST') {
-        const { name, player_id } = await req.json();
+        const { name, token } = await body(req), pid = await verifyToken(env, token);
+        if (!pid) return json({ ok: false, error: 'signed out' }, 401);
         const n = clean(name, 20) || 'Island';
-        return json({ ok: true, data: { ...(await sheets(env, 'createIsland', { name: n, owner_id: clean(player_id, 20) })), name: n } });
+        return json({ ok: true, data: { ...(await sheets(env, 'createIsland', { name: n, owner_id: pid })), name: n } });
       }
       const m = p.match(/^\/api\/island\/([A-Za-z0-9-]+)$/);
       if (m) {
@@ -106,19 +160,24 @@ export class Island extends DurableObject {
 
   async onMessage(ws, raw) {
     const p = this.players.get(ws);
-    if (raw.charCodeAt(0) === 91) { // '[': compact move packet [1, x*100, z*100, yaw*100, vx*100, vz*100]
+    if (raw.charCodeAt(0) === 91) { // '[': compact packets
       if (!p || !p.ready) return;
       let a; try { a = JSON.parse(raw); } catch { return; }
-      if (a[0] !== 1 || a.length !== 6) return;
+      if (!Array.isArray(a)) return;
       const q = a.map(n => Math.round(+n || 0));
-      p.x = q[1] / 100; p.z = q[2] / 100; p.yaw = q[3] / 100;
-      this.othersRaw(ws, '[1,' + p.slot + ',' + q.slice(1).join(',') + ']');
+      if (q[0] === 1 && q.length === 6) { // move [1, x*100, z*100, yaw*100, vx*100, vz*100]
+        p.x = q[1] / 100; p.z = q[2] / 100; p.yaw = q[3] / 100;
+        this.othersRaw(ws, '[1,' + p.slot + ',' + q.slice(1).join(',') + ']');
+      } else if (q[0] === 2 && q.length === 3 && q[1] >= 1 && q[1] <= 9) { // effect [2, kind, arg]: 1 jump, 2 wave, 3 shake tree #arg
+        this.othersRaw(ws, '[2,' + p.slot + ',' + q[1] + ',' + q[2] + ']');
+      }
       return;
     }
     let m; try { m = JSON.parse(raw); } catch { return; }
     if (m.t === 'hello' && !p) {
       if (this.players.size >= MAX_PLAYERS) { this.send(ws, { t: 'error', error: 'full' }); return ws.close(4000, 'full'); }
-      const id = clean(m.id, 20);
+      const id = await verifyToken(this.env, m.token);
+      if (!id) { this.send(ws, { t: 'error', error: 'auth' }); return ws.close(4003, 'auth'); }
       for (const [w, q] of this.players) if (q.id === id) { this.players.delete(w); try { w.close(4001, 'replaced'); } catch {} }
       const me = { id, name: clean(m.name, 14) || 'Islander', app: m.app && typeof m.app === 'object' ? m.app : {}, level: +m.level || 1, xp: +m.xp || 0,
         shells: +m.shells || 0, fruit: +m.fruit || 0, x: +m.x || 0, z: +m.z || 0, yaw: 0, joined: Date.now(), ready: false, slot: -1 };
@@ -140,22 +199,6 @@ export class Island extends DurableObject {
     }
     if (!p || !p.ready) return;
     switch (m.t) {
-      case 'place': {
-        const it = m.item || {};
-        if (!/^[\w]{1,24}$/.test(it.id || '') || !/^[a-z]{2,12}$/.test(it.k || '') || this.items.length >= 600) return;
-        if (this.items.some(i => i.id === it.id)) return;
-        const item = { id: it.id, k: it.k, x: +it.x || 0, z: +it.z || 0, rot: +it.rot || 0, by: p.id };
-        this.items.push(item); this.dirty = true;
-        this.others(ws, { t: 'place', item });
-        break;
-      }
-      case 'remove': {
-        const i = this.items.findIndex(x => x.id === m.id);
-        if (i < 0) return;
-        this.items.splice(i, 1); this.dirty = true;
-        this.others(ws, { t: 'remove', id: m.id });
-        break;
-      }
       case 'look':
         p.app = m.app && typeof m.app === 'object' ? m.app : p.app; p.name = clean(m.name, 14) || p.name;
         this.others(ws, { t: 'look', id: p.id, app: p.app, name: p.name });

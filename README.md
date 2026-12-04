@@ -1,6 +1,6 @@
 # Tidehollow
 
-A cosy, landscape-only island game prototype. You wake up on the beach, build your character, explore and decorate your island, and share it with up to 3 friends by island code.
+A cosy, landscape-only island game prototype. You create an account, wake up on the beach, build your character, explore your island, and share it with up to 3 friends by island code. The game always plays sideways: on a phone held upright it turns itself.
 
 **Status:** multiplayer prototype. Served from Cloudflare, islands live in rooms of up to 4 players and save to a Google Sheet. Opened anywhere else (or with the server unreachable) it falls back to an offline demo with simulated friends.
 
@@ -17,26 +17,24 @@ A cosy, landscape-only island game prototype. You wake up on the beach, build yo
 
 ## Controls
 
-| | Phone (landscape) | PC |
+| | Phone | PC |
 |---|---|---|
-| Walk | Left thumb | WASD or arrow keys |
-| Aim / face | Right thumb | Mouse |
-| Act (shake tree, place item) | Quick tap on the right side | Click, E or Space |
-| Decorate mode | Hammer button | Hammer button or B |
-| Rotate item | | R |
-| Menu | ☰ in your player box | ☰ or Esc |
+| Walk | Left thumb (touch anywhere on the left half) | WASD or arrow keys |
+| Act (shake tree, wave) | Single tap on the right half | Click or E |
+| Jump | Double tap on the right half | Double click or Space |
+| Menu | ☰ top right | ☰ or Esc |
 
 ## What's in it
 
+- Account first: Google sign-in once `GOOGLE_CLIENT_ID` is set in `server/wrangler.jsonc`, otherwise a username-only account; then the island menu
 - Title screen: start a new island or join one with a code (`ABCD-1234`)
 - Wake-up-on-the-beach intro on your first visit to an island
 - Character builder: height, head shape, hair, eyebrows, eyes, nose, mouth, eyewear, outfit and colours, plus a username
-- Island generated from its code's seed: homes, town hall, dock and boat, fountain, trees, palms, flowers
-- Shells and tree fruit to collect for XP and levels
-- Decorate mode: place and remove flowers, trees, benches, lamps, fences, picnic rugs and bushes
+- Island generated from its code's seed: grass, sand, dock, and trees and palms placed at random
 - Top bar of player boxes (1x1 up to 1x4) with level, XP and the host crown
-- Simulated friends to test joining, leaving and host-key handoff
+- Simulated friends (offline demo) to test joining, leaving and host-key handoff
 - Share-your-island screen with a friendly invite
+- Saving is automatic: player progress when you leave, the island when the last player leaves and every 3 minutes
 
 ## Next steps
 
