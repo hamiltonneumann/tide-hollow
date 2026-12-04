@@ -525,8 +525,9 @@ function removeBot(id){const i=party.findIndex(p=>p.id===id);if(i<0)return;const
  const nh=hostOf();if(was!==nh&&nh){toast('Host key passed to '+(nh.you?'you':nh.name));DB.session(island.code,'host_key',nh.you?P.username:nh.name)}renderHUD();if(!$('#mFriends').classList.contains('hide'))renderFriends()}
 function renderFriends(){const h=hostOf();$('#plist').innerHTML=party.map(p=>`<div class="prow"><div class="av" style="--s:${esc((p.you?P.app:p.app).skin)};--h:${esc((p.you?P.app:p.app).hairC)}"></div><div class="pn">${p===h?crown:''}${esc(p.you?(P.username||'You')+' (you)':p.name)}</div>${p.you||p.net?'':`<button class="btn ghost" data-kick="${esc(p.id)}">Leaves</button>`}</div>`).join('');$('#bSim').classList.toggle('hide',NET.on);$('#simNote').textContent=NET.on?'Share your island code to invite friends. They show up here as soon as they land.':'Offline demo: real friends arrive when the game runs on its server.';$('#bSim').disabled=party.length>=4;$('#bSim').style.opacity=party.length>=4?.5:1}
 function updateBots(dt){for(const b of bots){let moving=false;
- if(b.net){const dx=b.tx-b.pos.x,dz=b.tz-b.pos.z,d=Math.hypot(dx,dz);if(d>6){b.pos.x=b.tx;b.pos.z=b.tz}else{const k=Math.min(1,dt*10);b.pos.x+=dx*k;b.pos.z+=dz*k}
-  moving=b.mv&&d>.02;let dy=b.tyaw-b.c.g.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));b.c.g.rotation.y+=dy*Math.min(1,dt*12);
+ if(b.net){const age=Math.min(.25,(performance.now()-b.t0)/1000),px=b.tx+b.vx*age,pz=b.tz+b.vz*age;// predict ahead from last velocity
+  const dx=px-b.pos.x,dz=pz-b.pos.z,d=Math.hypot(dx,dz);if(d>6){b.pos.x=px;b.pos.z=pz}else{const k=Math.min(1,dt*14);b.pos.x+=dx*k;b.pos.z+=dz*k}
+  moving=(b.vx||b.vz)&&d>.01||d>.08;let dy=b.tyaw-b.c.g.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));b.c.g.rotation.y+=dy*Math.min(1,dt*12);
   b.pos.y=groundY(b.pos.x,b.pos.z);b.c.g.position.copy(b.pos);animChar(b.c,dt,moving);continue}
  if(!b.tgt){b.wait-=dt;if(b.wait<=0){let x,z,k=0;do{const a=Math.random()*6.28,d=Math.random()*30;[x,z]=polar(d,a);k++}while((near(x,z,colliders,.8)||!walkable(x,z))&&k<20);b.tgt={x,z}}}
  else{const dx=b.tgt.x-b.pos.x,dz=b.tgt.z-b.pos.z,d=Math.hypot(dx,dz);if(d<.4){b.tgt=null;b.wait=1+Math.random()*3}else{const sp=3.2*dt;let nx=b.pos.x+dx/d*sp,nz=b.pos.z+dz/d*sp;[nx,nz]=resolve(nx,nz,.45);
@@ -664,15 +665,22 @@ const NET={on:false,pid:null,ws:null,code:null,last:{x:0,z:0,yaw:0,t:0},statT:0,
   const pid=store.get('th_pid_'+P.id,null)||(await this.api('/api/login',{guest_id:P.id})).player_id;store.set('th_pid_'+P.id,pid);this.pid=pid;this.on=true}catch(e){this.on=false}},
  async api(path,body){const r=await fetch(path,body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{});const j=await r.json();if(!j.ok)throw new Error(j.error||'server error');return j.data},
  send(o){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(JSON.stringify(o))},
- stats(){if(!this.on)return;const n=Date.now();if(n-this.statT<1500)return;this.statT=n;this.send({t:'stats',level:P.level,xp:P.xp,shells:P.bag.shells,fruit:P.bag.fruit})},
- tick(){if(!this.on||mode!=='play'||!me)return;const n=performance.now();if(n-this.last.t<100)return;
-  const L=this.last,mv=Math.hypot(me.pos.x-L.x,me.pos.z-L.z)>.01;if(!mv&&Math.abs(me.yaw-L.yaw)<.02&&n-L.t<2000)return;
-  this.send({t:'move',x:+me.pos.x.toFixed(2),z:+me.pos.z.toFixed(2),yaw:+me.yaw.toFixed(2),mv});Object.assign(L,{x:me.pos.x,z:me.pos.z,yaw:me.yaw,t:n})},
+ stats(){if(!this.on)return;const n=Date.now();if(n-this.statT<10000&&P.level===this.lvSent)return;this.lvSent=P.level;this.statT=n;this.send({t:'stats',level:P.level,xp:P.xp,shells:P.bag.shells,fruit:P.bag.fruit})},
+ tick(){if(!this.on||mode!=='play'||!me||!this.ws||this.ws.readyState!==1)return;const n=performance.now(),L=this.last,dt=(n-L.t)/1000;
+  const mvd=Math.hypot(me.pos.x-L.x,me.pos.z-L.z)>.005,turned=Math.abs(me.yaw-L.yaw)>.03;
+  const first=L.t===0;if(!first){
+  if(!mvd&&!turned&&!L.moving)return;// standing still: send nothing
+  if(mvd&&L.moving&&dt<1/15)return;// moving: at most 15 packets a second
+  if(!mvd&&L.moving===false&&dt<.1)return;}
+  const vx=mvd&&dt<.5?(me.pos.x-L.x)/dt:0,vz=mvd&&dt<.5?(me.pos.z-L.z)/dt:0,r=v=>Math.round(v*100);
+  this.ws.send('[1,'+r(me.pos.x)+','+r(me.pos.z)+','+r(me.yaw)+','+r(vx)+','+r(vz)+']');Object.assign(L,{x:me.pos.x,z:me.pos.z,yaw:me.yaw,t:n,moving:mvd})},
  close(){const w=this.ws;this.ws=null;if(w)try{w.close(1000,'leave')}catch(e){}},
- connect(code){this.close();this.code=code;$('#title').classList.add('hide');toast('Rowing to '+code+'…');
+ connect(code){this.close();this.code=code;this.last={x:0,z:0,yaw:0,t:0};$('#title').classList.add('hide');toast('Rowing to '+code+'…');
   const ws=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws/'+code);this.ws=ws;
   ws.onopen=()=>ws.send(JSON.stringify({t:'hello',id:this.pid,name:P.username||'New islander',app:P.app,level:P.level,xp:P.xp,shells:P.bag.shells,fruit:P.bag.fruit}));
-  ws.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch(x){return}if(ws===this.ws)this.on_(m)};
+  ws.onmessage=e=>{if(ws!==this.ws)return;const d=e.data;let m;try{m=JSON.parse(d)}catch(x){return}
+   if(d.charCodeAt(0)===91){if(m[0]===1){const b=bots.find(q=>q.net&&q.slot===m[1]);if(b){b.tx=m[2]/100;b.tz=m[3]/100;b.tyaw=m[4]/100;b.vx=m[5]/100;b.vz=m[6]/100;b.t0=performance.now()}}return}
+   this.on_(m)};
   ws.onclose=ev=>{if(ws!==this.ws)return;this.ws=null;if(island&&mode!=='title'){toast(ev.reason==='full'?'That island is full (4 of 4)':ev.reason==='no_island'?'No island has that code':'Lost connection to the island');leaveIsland()}else showTitle()}},
  on_(m){
   if(m.t==='error'){if(m.error==='full')toast('That island is full (4 of 4)');else if(m.error==='no_island')toast('No island has that code');else toast('The island could not load. Try again.');return}
@@ -685,13 +693,12 @@ const NET={on:false,pid:null,ws:null,code:null,last:{x:0,z:0,yaw:0,t:0},statT:0,
   if(m.t==='join'){netAdd(m.player);toast(m.player.name+' hopped off the boat!');renderHUD();refreshFriends()}
   if(m.t==='leave'){const b=who(m.id);if(b){scene.remove(b.c.g);bots.splice(bots.indexOf(b),1);party.splice(party.indexOf(b),1);toast(b.name+' sailed home');renderHUD();refreshFriends()}}
   if(m.t==='host'){hostId=m.host;const h=hostOf();if(h)toast('Host key passed to '+(h.you?'you':h.name));renderHUD();refreshFriends()}
-  if(m.t==='move'){const b=who(m.id);if(b){b.tx=m.x;b.tz=m.z;b.tyaw=m.yaw;b.mv=m.mv}}
   if(m.t==='place'&&!deco.some(d=>d.id===m.item.id)){const it={...m.item};deco.push(it);decoMesh(it);if(decoR[it.k])colliders.push(it.col={x:it.x,z:it.z,r:decoR[it.k]});it._g.scale.setScalar(.01);it.pop=0;puff(it.x,it.z,'#ffc93c',8)}
   if(m.t==='remove'){const it=deco.find(d=>d.id===m.id);if(it){decoG.remove(it._g);if(it.col)colliders.splice(colliders.indexOf(it.col),1);deco.splice(deco.indexOf(it),1);puff(it.x,it.z,'#ffffff',8)}}
   if(m.t==='look'){const b=who(m.id);if(b){b.app=m.app;b.name=m.name;scene.remove(b.c.g);b.c=buildChar(b.app,b.name);b.c.g.position.copy(b.pos);scene.add(b.c.g);renderHUD()}}
-  if(m.t==='stats'){const b=who(m.id);if(b){b.level=m.level;b.xp=Math.min(100,m.xp/need(m.level)*100);renderHUD()}}}
+  if(m.t==='lv'){const b=who(m.id);if(b){b.level=m.level;b.xp=0;renderHUD()}}}
 };
-function netAdd(p,quiet){if(party.some(q=>q.id===p.id))return;const b={id:p.id,name:p.name,app:p.app&&p.app.head?p.app:randomApp(),level:p.level||1,xp:Math.min(100,(p.xp||0)/need(p.level||1)*100),net:true};
+function netAdd(p,quiet){if(party.some(q=>q.id===p.id))return;const b={id:p.id,slot:p.s,vx:0,vz:0,t0:performance.now(),name:p.name,app:p.app&&p.app.head?p.app:randomApp(),level:p.level||1,xp:Math.min(100,(p.xp||0)/need(p.level||1)*100),net:true};
  b.c=buildChar(b.app,b.name);b.pos=new THREE.Vector3(p.x||dockX[0]+2,.42,p.z||0);b.tx=b.pos.x;b.tz=b.pos.z;b.tyaw=p.yaw||0;b.c.g.position.copy(b.pos);scene.add(b.c.g);bots.push(b);party.push(b)}
 function refreshFriends(){if(!$('#mFriends').classList.contains('hide'))renderFriends()}
 async function joinOnline(code){$('#cErr').textContent='';try{const is=await NET.api('/api/island/'+encodeURIComponent(code));if(!is){$('#cErr').textContent='No island has that code. Check it with your friend.';return}NET.connect(is.code)}

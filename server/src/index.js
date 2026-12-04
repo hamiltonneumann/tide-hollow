@@ -66,7 +66,6 @@ export class Island extends DurableObject {
     this.players = new Map(); // ws -> player
     this.island = null;       // {code,name,seed}
     this.items = [];
-    this.world = {};
     this.dirty = false;
     this.loading = null;
   }
@@ -76,7 +75,6 @@ export class Island extends DurableObject {
     if (!r) return false;
     this.island = { code: r.island.island_code, name: r.island.name, seed: Number(r.island.seed) };
     this.items = (r.save && r.save.items) || [];
-    this.world = (r.save && r.save.world) || {};
     return true;
   }
 
@@ -99,20 +97,32 @@ export class Island extends DurableObject {
 
   hostId() { let h = null; for (const p of this.players.values()) if (p.ready && (!h || p.joined < h.joined)) h = p; return h && h.id; }
   list() { return [...this.players.values()].filter(p => p.ready).sort((a, b) => a.joined - b.joined).map(p => this.pub(p)); }
-  pub(p) { return { id: p.id, name: p.name, app: p.app, level: p.level, xp: p.xp, x: p.x, z: p.z, yaw: p.yaw }; }
+  pub(p) { return { id: p.id, s: p.slot, name: p.name, app: p.app, level: p.level, xp: p.xp, x: p.x, z: p.z, yaw: p.yaw }; }
+  freeSlot() { const used = new Set([...this.players.values()].map(p => p.slot)); for (let i = 0; i < MAX_PLAYERS; i++) if (!used.has(i)) return i; return -1; }
+  othersRaw(ws, s) { for (const [w, p] of this.players) if (w !== ws && p.ready) try { w.send(s); } catch {} }
   send(ws, o) { try { ws.send(JSON.stringify(o)); } catch {} }
   others(ws, o) { const s = JSON.stringify(o); for (const [w, p] of this.players) if (w !== ws && p.ready) try { w.send(s); } catch {} }
   log(player_id, event, detail) { this.ctx.waitUntil(sheets(this.env, 'logSession', { island_code: this.island.code, player_id, event, detail }).catch(() => {})); }
 
   async onMessage(ws, raw) {
-    let m; try { m = JSON.parse(raw); } catch { return; }
     const p = this.players.get(ws);
+    if (raw.charCodeAt(0) === 91) { // '[': compact move packet [1, x*100, z*100, yaw*100, vx*100, vz*100]
+      if (!p || !p.ready) return;
+      let a; try { a = JSON.parse(raw); } catch { return; }
+      if (a[0] !== 1 || a.length !== 6) return;
+      const q = a.map(n => Math.round(+n || 0));
+      p.x = q[1] / 100; p.z = q[2] / 100; p.yaw = q[3] / 100;
+      this.othersRaw(ws, '[1,' + p.slot + ',' + q.slice(1).join(',') + ']');
+      return;
+    }
+    let m; try { m = JSON.parse(raw); } catch { return; }
     if (m.t === 'hello' && !p) {
       if (this.players.size >= MAX_PLAYERS) { this.send(ws, { t: 'error', error: 'full' }); return ws.close(4000, 'full'); }
       const id = clean(m.id, 20);
       for (const [w, q] of this.players) if (q.id === id) { this.players.delete(w); try { w.close(4001, 'replaced'); } catch {} }
       const me = { id, name: clean(m.name, 14) || 'Islander', app: m.app && typeof m.app === 'object' ? m.app : {}, level: +m.level || 1, xp: +m.xp || 0,
-        shells: +m.shells || 0, fruit: +m.fruit || 0, x: +m.x || 0, z: +m.z || 0, yaw: 0, joined: Date.now(), ready: false };
+        shells: +m.shells || 0, fruit: +m.fruit || 0, x: +m.x || 0, z: +m.z || 0, yaw: 0, joined: Date.now(), ready: false, slot: -1 };
+      me.slot = this.freeSlot();
       this.players.set(ws, me);
       const oldHost = this.hostId();
       let intro_needed = true;
@@ -120,7 +130,7 @@ export class Island extends DurableObject {
       if (!this.players.has(ws)) return;
       me.ready = true;
       const online = this.list().length;
-      this.send(ws, { t: 'welcome', island: this.island, items: this.items, world: this.world, players: this.list(), host: this.hostId(), you: id, intro_needed });
+      this.send(ws, { t: 'welcome', island: this.island, items: this.items, players: this.list(), host: this.hostId(), you: id, intro_needed });
       this.others(ws, { t: 'join', player: this.pub(me) });
       if (oldHost !== this.hostId()) this.others(null, { t: 'host', host: this.hostId() });
       this.log(id, 'join', me.name);
@@ -130,10 +140,6 @@ export class Island extends DurableObject {
     }
     if (!p || !p.ready) return;
     switch (m.t) {
-      case 'move':
-        p.x = +m.x || 0; p.z = +m.z || 0; p.yaw = +m.yaw || 0;
-        this.others(ws, { t: 'move', id: p.id, x: p.x, z: p.z, yaw: p.yaw, mv: !!m.mv });
-        break;
       case 'place': {
         const it = m.item || {};
         if (!/^[\w]{1,24}$/.test(it.id || '') || !/^[a-z]{2,12}$/.test(it.k || '') || this.items.length >= 600) return;
@@ -156,8 +162,9 @@ export class Island extends DurableObject {
         this.ctx.waitUntil(sheets(this.env, 'saveLook', lookRow(p)).catch(() => {}));
         break;
       case 'stats':
+      { const lv = p.level;
         p.level = +m.level || p.level; p.xp = +m.xp || 0; p.shells = +m.shells || 0; p.fruit = +m.fruit || 0;
-        this.others(ws, { t: 'stats', id: p.id, level: p.level, xp: p.xp });
+        if (p.level !== lv) this.others(ws, { t: 'lv', id: p.id, level: p.level }); } // only level-ups go out; XP stays server-side
         break;
       case 'intro_done':
         this.ctx.waitUntil(sheets(this.env, 'introDone', { island_code: this.island.code, player_id: p.id }).catch(() => {}));
@@ -192,7 +199,7 @@ export class Island extends DurableObject {
       return;
     }
     this.dirty = false;
-    try { await sheets(this.env, 'saveIsland', { island_code: this.island.code, reason, items: this.items, world: this.world, players_online: online ?? this.list().length }); }
+    try { await sheets(this.env, 'saveIsland', { island_code: this.island.code, reason, items: this.items, players_online: online ?? this.list().length }); }
     catch (e) { this.dirty = true; console.log('save failed', e); }
     if (online === 0 && this.players.size === 0) { this.island = null; this.items = []; } // next visitor reloads from the sheet
   }
