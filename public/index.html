@@ -667,7 +667,7 @@ function updateMe(dt){let mx=0,mz=0;
   if(out>0&&d>Re-soft){let k=clamp((Re-d)/soft,0,1);k=k*k*(3-2*k);sx-=ux*out*(1-k);sz-=uz*out*(1-k)}}}
  let nx=me.pos.x+sx,nz=me.pos.z+sz;[nx,nz]=resolve(nx,nz,.42);
  [nx,nz]=edge(nx,nz);
- me.pos.x=nx;me.pos.z=nz;const moving=len>.15;if(moving&&me.c.emote)stopEmote();
+ me.pos.x=nx;me.pos.z=nz;const moving=len>.15;if(moving&&me.c.emote)stopEmote();if(moving&&thomas&&thomas.talk>0&&thomas.talk<3.8){thomas.talk=0;$('#bubble').classList.add('hide')}
  if(!me.c.act&&me.comboQ){me.comboQ=false;swingAxe()}
  // jump
  if(me.jy>0||me.vy>0){me.vy-=26*dt;me.jy=Math.max(0,me.jy+me.vy*dt);if(me.jy===0){me.vy=0;me.land=.18;me.c.air=-1}}
@@ -801,13 +801,15 @@ function makeThomas(seed){if(thomas)scene.remove(thomas.c.g);const c=buildCat(),
  thomas={c,path,pos:new THREE.Vector3(s.x,0,s.z),yaw:s.yaw,talk:0,cat:true};thomas.col={x:s.x,z:s.z,r:.42,cat:true};colliders.push(thomas.col);scene.add(c.g)}
 const turnTo=(a,b,k)=>{let d=b-a;d=Math.atan2(Math.sin(d),Math.cos(d));return a+d*Math.min(1,k)};
 function updateThomas(dt){const th=thomas;if(!th)return;const s=catAt(th.path,Date.now()/1000);let moving=false;
- if(th.talk>0){th.talk-=dt;if(me)th.yaw=turnTo(th.yaw,Math.atan2(me.pos.x-th.pos.x,me.pos.z-th.pos.z),dt*8);if(th.talk<=0)$('#bubble').classList.add('hide')}
+ if(th.talk>0){th.talk-=dt;th.yaw=turnTo(th.yaw,th.talkYaw,dt*8);if(th.talk<=0)$('#bubble').classList.add('hide')}
  else{const dx=s.x-th.pos.x,dz=s.z-th.pos.z,d=Math.hypot(dx,dz);if(d>4){th.pos.x=s.x;th.pos.z=s.z}else{const k=Math.min(1,dt*(d>.3?2.5:10));th.pos.x+=dx*k;th.pos.z+=dz*k}
   moving=s.moving||d>.2;th.yaw=turnTo(th.yaw,d>.3?Math.atan2(dx,dz):s.yaw,dt*8)}
  th.pos.y=groundY(th.pos.x,th.pos.z);th.c.g.position.copy(th.pos);th.c.g.rotation.y=th.yaw;th.col.x=th.pos.x;th.col.z=th.pos.z;
- animChar(th.c,dt,moving,.5);th.c.tail.rotation.y=Math.sin(T*2.6)*.4;th.c.tail.rotation.x=-.15+Math.sin(T*1.7)*.12;
- if(th.talk>0){V.set(th.pos.x,th.pos.y+2.25,th.pos.z).project(cam);const b=$('#bubble');b.style.left=(V.x*.5+.5)*gW()+'px';b.style.top=(-V.y*.5+.5)*gH()+'px'}}
-function talkThomas(){thomas.talk=3.5;const b=$('#bubble');b.textContent='Welcome to your island!';b.classList.remove('hide');stopEmote();me.yaw=Math.atan2(thomas.pos.x-me.pos.x,thomas.pos.z-me.pos.z)}
+ animChar(th.c,dt,moving,.5);if(th.talk>0){const k=Math.min(1,th.talk,4.2-th.talk);th.c.head.rotation.x=(Math.sin(T*9)*.13+.06)*k;th.c.head.rotation.z+=Math.sin(T*4.5)*.06*k}else th.c.head.rotation.x=0;th.c.tail.rotation.y=Math.sin(T*2.6)*.4;th.c.tail.rotation.x=-.15+Math.sin(T*1.7)*.12;
+ {const tk=th.talk>0;th.c.tag.visible=!tk;if(me&&me.c.tag&&P.username)me.c.tag.visible=!tk}// name tags step aside for the close-up
+ if(th.talk>0){V.set(th.pos.x,th.pos.y+1.85,th.pos.z).project(cam);const b=$('#bubble');b.style.left=(V.x*.5+.5)*gW()+'px';b.style.top=(-V.y*.5+.5)*gH()+'px'}}
+function talkThomas(){thomas.talk=4.2;thomas.talkYaw=Math.atan2(me.pos.x-thomas.pos.x,me.pos.z-thomas.pos.z)+1.05;// he faces the camera, with you just off to one side
+ const b=$('#bubble');b.textContent='Welcome to your island!';b.classList.remove('hide');stopEmote();me.yaw=Math.atan2(thomas.pos.x-me.pos.x,thomas.pos.z-me.pos.z)}
 
 /* ---------- time of day: follows the host's clock ---------- */
 const TOD={shift:0,n:0,last:''},C3=c=>new THREE.Color(c),tmpC=new THREE.Color();
@@ -1031,6 +1033,8 @@ function updateCam(dt){
  if(mode==='custom'){const p=me.pos,h=me.c.h,dist=4.6;const half=dist*Math.tan(cam.fov*Math.PI/360)*cam.aspect;const off=gW()>700?half*.48:half*.42;
   camT.set(p.x-.0,p.y+1.25*h,p.z+dist);camL.set(p.x+off,p.y+1*h,p.z);cam.position.lerp(camT,1-Math.exp(-dt*5));cam.lookAt(camL);
   if(!dragging())me.c.g.rotation.y=lerp(me.c.g.rotation.y,cYaw,.1);return}
+ // talking to Thomas: swing round to a front shot of him, looking past your shoulder
+ if(thomas&&thomas.talk>0){const th=thomas,fx=Math.sin(th.talkYaw),fz=Math.cos(th.talkYaw),d=cam.aspect<1.4?4.8:4;camT.set(th.pos.x+fx*d,th.pos.y+1.6,th.pos.z+fz*d);cam.position.lerp(camT,1-Math.exp(-dt*4));camL.set(th.pos.x,th.pos.y+1.15,th.pos.z);cam.lookAt(camL);return}
  const p=me.pos;const far=cam.aspect<1.4?1.25:1;camT.set(p.x,p.y+11.5*far,p.z+8.6*far);cam.position.lerp(camT,1-Math.exp(-dt*6));camL.set(p.x,p.y+.6,p.z);
  if(camShake>0){camShake-=dt;const k=camShake*.9;camL.x+=(Math.random()-.5)*k;camL.y+=(Math.random()-.5)*k}cam.lookAt(camL)}
 const dragging=()=>false;
