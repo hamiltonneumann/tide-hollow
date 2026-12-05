@@ -50,6 +50,9 @@ button{font:inherit;color:inherit;cursor:pointer}
 #vf .fr b::after{content:"";position:absolute;inset:-14px;border-radius:50%;border:1px dashed rgba(255,250,225,.45)}
 #vf .info{position:absolute;left:11%;right:11%;bottom:calc(17% - 34px);display:flex;justify-content:center;gap:26px;font:700 17px/1 ui-monospace,Menlo,Consolas,monospace;color:#b8f27a;letter-spacing:.08em;text-shadow:0 0 6px rgba(184,242,122,.5)}
 #vf .info .n::before{content:"[";opacity:.6}#vf .info .n::after{content:"]";opacity:.6}
+#zoomBox{position:fixed;z-index:6;right:calc(max(12px,var(--sr)) + 4px);top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:10px}
+#zoomBox .round{font:800 30px/1 "Baloo 2",system-ui,sans-serif;color:var(--ink)}
+.flyph{position:fixed;z-index:25;transform:translate(-50%,-50%);border:6px solid #fff;border-bottom-width:14px;border-radius:4px;box-shadow:0 6px 18px rgba(0,0,0,.35);pointer-events:none;object-fit:cover}
 #shutter{position:fixed;z-index:6;right:calc(max(12px,var(--sr)) + 76px);top:50%;transform:translateY(-50%);width:74px;height:74px;border-radius:50%;border:4px solid #1c1820;background:radial-gradient(circle at 38% 32%,#ffffff,#c9ccd3 45%,#8c9099 75%,#5b5f68);box-shadow:0 5px 0 #1c1820,inset 0 0 0 7px rgba(255,255,255,.25);padding:0}
 #shutter.press{transform:translateY(calc(-50% + 4px)) scale(.94);box-shadow:0 1px 0 #1c1820,inset 0 0 0 7px rgba(255,255,255,.25)}
 #flash{position:fixed;inset:0;z-index:30;background:#fff;opacity:0;pointer-events:none}
@@ -175,7 +178,7 @@ input[type=range]{width:100%;accent-color:var(--coral);height:40px}
 
 /* inventory, emotes, clock, speech */
 #tools{position:fixed;right:max(12px,var(--sr));bottom:max(14px,var(--sb));display:flex;flex-direction:column;gap:10px;z-index:6}
-#tools .round.on{background:var(--sun)}
+#tools .round.on,#side .round.on{background:var(--sun)}
 :root{--slot:clamp(40px,calc(var(--gw)*.062),56px)}
 #bag{position:fixed;left:50%;transform:translateX(-50%);bottom:max(10px,var(--sb));display:flex;align-items:center;gap:6px;padding:7px;z-index:6;background:rgba(255,247,232,.88);border:3px solid var(--ink);border-radius:18px;box-shadow:0 4px 0 var(--ink);max-width:calc(var(--gw) - 150px)}
 .slot{flex:none;width:var(--slot);height:var(--slot);border:3px dashed rgba(58,35,66,.55);border-radius:12px;background:transparent;position:relative;padding:0}
@@ -184,7 +187,7 @@ input[type=range]{width:100%;accent-color:var(--coral);height:40px}
 .slot span{position:absolute;left:4px;top:-1px;font-size:12px;font-weight:800}
 .slot svg{width:70%;height:70%}
 html.bagopen #act,html.bagopen #cancelPlace{bottom:calc(max(10px,var(--sb)) + var(--slot) + 30px)}
-#emotes{position:fixed;right:calc(max(12px,var(--sr)) + 64px);bottom:calc(max(14px,var(--sb)) + 50px);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;z-index:7;padding:8px;width:260px}
+#emotes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 #emotes .btn{display:flex;align-items:center;gap:8px;padding:6px 10px;font-size:16px;min-height:48px}
 #emotes svg{width:24px;height:24px;flex:none}
 #emotes .on{background:var(--sun)}
@@ -205,7 +208,8 @@ html.short #clock .t{font-size:40px}html.short #clock .t small{font-size:18px}ht
 .jopt .btn small{font-weight:700;font-size:13px;opacity:.9}
 .jopt .btn.on{background:var(--sun);color:var(--ink);text-shadow:none}
 /* chat */
-#chatBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(8px,var(--st)) + 76px);z-index:9;display:flex;gap:8px;padding:8px;width:min(560px,calc(var(--gw) - 24px))}
+#chatBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(8px,var(--st)) + 76px);z-index:9;display:flex;flex-direction:column;gap:8px;padding:8px;width:min(560px,calc(var(--gw) - 24px))}
+#chatBar .crow{display:flex;gap:8px}
 #chatBar input{flex:1;min-width:0}#chatBar .btn{flex:none;min-height:48px;padding:6px 14px}
 .say{position:fixed;z-index:4;transform:translate(-50%,-100%);font-weight:800;font-size:16px;line-height:1.2;padding:5px 12px;pointer-events:none;max-width:260px;text-align:center;overflow-wrap:anywhere;background:#fff;border:3px solid var(--ink);border-radius:14px;box-shadow:0 3px 0 var(--ink);animation:pop .3s cubic-bezier(.3,1.6,.5,1)}
 .say::after{content:"";position:absolute;left:calc(50% - 8px);bottom:-12px;border:8px solid transparent;border-top:10px solid var(--ink)}
@@ -246,24 +250,22 @@ html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}ht
 
 <div id="hud" class="hide"></div>
 <div id="side" class="hide">
-  <button class="round" id="bChat" aria-label="Chat" title="Chat"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M5 8a3 3 0 0 1 3-3h16a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H14l-6 5v-5a3 3 0 0 1-3-3z" fill="#fff"/><path d="M11 12h10M11 16h6"/></svg></button>
   <button class="round" id="burger" aria-label="Open menu" title="Menu"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3.5" stroke-linecap="round"><path d="M7 9h18M7 16h18M7 23h18"/></svg></button>
+  <button class="round" id="bChat" aria-label="Chat" title="Chat"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M5 8a3 3 0 0 1 3-3h16a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H14l-6 5v-5a3 3 0 0 1-3-3z" fill="#fff"/><path d="M11 12h10M11 16h6"/></svg></button>
 </div>
 <div id="clock" class="hide" aria-label="Island time"><div class="t"><span id="ckT"></span><small id="ckA"></small></div><div class="rule"></div><div class="d"><span id="ckD"></span><b id="ckW"></b></div></div>
 <button id="act" class="btn sun hide"></button>
 <div id="tools" class="hide">
-  <button class="round" id="bMap" aria-label="Island map" title="Map"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M4 8l7-3 10 3 7-3v19l-7 3-10-3-7 3z" fill="#bfe9a8"/><path d="M11 5v19M21 8v19"/><path d="M14 13l4 4M18 13l-4 4" stroke="#e8505b"/></svg></button>
-  <button class="round" id="bEmote" aria-label="Emotes" title="Emotes"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3" stroke-linecap="round"><circle cx="16" cy="16" r="12" fill="#ffc93c"/><path d="M11 19c3 4 7 4 10 0"/><path d="M12 12v2M20 12v2"/></svg></button>
   <button class="round" id="bBag" aria-label="Backpack" title="Backpack"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M12 7V6a4 4 0 0 1 8 0v1"/><path d="M7 14a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v12a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill="#ff9f43"/><path d="M10 19h12v7H10z" fill="#ffc93c"/><path d="M14 22h4"/></svg></button>
 </div>
-<div id="emotes" class="card hide"></div>
 <div id="bag" class="hide"></div>
 <button id="eqChip" class="btn ghost hide"></button>
 <div id="bubble" class="card hide"></div>
-<div id="vf" class="hide"><div class="fr"><i></i><b></b></div><div class="info"><span>1/125</span><span>f8</span><span>ISO 100</span><span class="n" id="vfN">30</span></div></div>
+<div id="vf" class="hide"><div class="fr"><i></i><b></b></div><div class="info"><span id="vfZ">35mm</span><span>1/125</span><span>f8</span><span>ISO 100</span><span class="n" id="vfN">30</span></div></div>
+<div id="zoomBox" class="hide"><button class="round" id="zIn" aria-label="Zoom in">+</button><button class="round" id="zOut" aria-label="Zoom out">−</button></div>
 <button id="shutter" class="hide" aria-label="Take a photo"></button>
 <div id="flash"></div>
-<form id="chatBar" class="card hide" autocomplete="off"><input type="text" id="chatIn" maxlength="80" placeholder="Say something…" aria-label="Chat message" enterkeyhint="send"><button class="btn" id="chatSend" type="submit">Say</button><button class="btn ghost" id="chatX" type="button" aria-label="Close chat">×</button></form>
+<form id="chatBar" class="card hide" autocomplete="off"><div class="crow"><input type="text" id="chatIn" maxlength="80" placeholder="Say something…" aria-label="Chat message" enterkeyhint="send"><button class="btn" id="chatSend" type="submit">Say</button><button class="btn ghost" id="chatX" type="button" aria-label="Close chat">×</button></div><div id="emotes"></div></form>
 <div id="says"></div>
 <button id="cancelPlace" class="btn ghost hide">Cancel</button>
 <div id="toasts"></div>
@@ -445,7 +447,7 @@ const DB={log:store.get('th_log',[]),
 let P=store.get('th_player',null);
 if(!P||!P.app){P={id:uid(),username:'',app:randomApp(),level:1,xp:0,bag:{shells:0,fruit:0},visited:{},created:Date.now()};store.set('th_player',P)}
 P.bag=P.bag||{shells:0,fruit:0};P.visited=P.visited||{};fixApp(P.app);
-P.inv=Array.isArray(P.inv)?P.inv.filter(k=>k==='sign'||k==='axe'||k==='camera'):[];for(const k of['sign','axe','camera'])if(!P.inv.includes(k))P.inv.push(k);
+P.inv=Array.isArray(P.inv)?P.inv.filter(k=>k==='sign'||k==='axe'||k==='camera'||k==='map'):[];for(const k of['sign','axe','camera','map'])if(!P.inv.includes(k))P.inv.push(k);
 if(!P.inv.includes(P.eq))P.eq=null;
 const need=l=>Math.round(30*Math.pow(l,1.35));
 let lastSave=0;
@@ -478,7 +480,7 @@ Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:1,far:
 const IOS_APP=navigator.standalone===true;let VW=innerWidth,VH=innerHeight;
 function measure(){let w=innerWidth,h=innerHeight;const v=window.visualViewport;if(v){w=Math.max(w,Math.round(v.width));h=Math.max(h,Math.round(v.height))}
  if(IOS_APP){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height);if(h>=w){w=Math.max(w,a);h=Math.max(h,b)}else{w=Math.max(w,b);h=Math.max(h,a)}}VW=w;VH=h}
-let ROT=false;const gW=()=>ROT?VH:VW,gH=()=>ROT?VW:VH;
+let ROT=false,baseFov=42;const gW=()=>ROT?VH:VW,gH=()=>ROT?VW:VH;
 function resize(){const H=document.documentElement,st=H.style;
  measure();ROT=VH>VW&&(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0);H.classList.toggle('rot',ROT);
  const cs=getComputedStyle($('#safe')),sa=[cs.paddingTop,cs.paddingRight,cs.paddingBottom,cs.paddingLeft];
@@ -486,7 +488,7 @@ function resize(){const H=document.documentElement,st=H.style;
  const[t,r,b,l]=ROT?[sa[1],sa[2],sa[3],sa[0]]:sa;// game top/right/bottom/left = screen right/bottom/left/top when turned
  st.setProperty('--st',t);st.setProperty('--sr',r);st.setProperty('--sb',b);st.setProperty('--sl',l);
  st.setProperty('--sw',VW+'px');st.setProperty('--gw',gW()+'px');st.setProperty('--gh',gH()+'px');H.classList.toggle('short',gH()<=430);
- R.setSize(gW(),gH());OL.w.value=4/gH();OL.asp.value=gW()/gH();cam.aspect=gW()/gH();cam.fov=cam.aspect<1.2?55:42;cam.updateProjectionMatrix()}
+ R.setSize(gW(),gH());OL.w.value=4/gH();OL.asp.value=gW()/gH();cam.aspect=gW()/gH();baseFov=cam.aspect<1.2?55:42;cam.fov=baseFov;cam.updateProjectionMatrix()}
 addEventListener('resize',resize);window.visualViewport&&visualViewport.addEventListener('resize',resize);setInterval(()=>{const w=VW,h=VH;measure();if(w!==VW||h!==VH)resize()},1000);// iOS doesn't always fire resize after a turn
 addEventListener('orientationchange',()=>setTimeout(resize,150));resize();
 // iPhone: no double-tap zoom, pinch zoom, long-press callouts or text highlighting outside text boxes
@@ -896,12 +898,13 @@ function gainXP(n){P.xp+=n;NET.stats();let up=false;while(P.xp>=need(P.level)){P
 /* ---------- inventory ---------- */
 const ICON={sign:'<svg viewBox="0 0 32 32"><rect x="14" y="14" width="4" height="16" rx="1" fill="#8b5a3c" stroke="#3a2342" stroke-width="2"/><rect x="4" y="5" width="24" height="13" rx="2" fill="#e9c48a" stroke="#3a2342" stroke-width="2.5"/><path d="M8 10h16M8 14h11" stroke="#3a2342" stroke-width="2" stroke-linecap="round"/></svg>',
  axe:'<svg viewBox="0 0 32 32" stroke-linecap="round" stroke-linejoin="round"><path d="M9 29 22 7" stroke="#3a2342" stroke-width="6.5"/><path d="M9 29 22 7" stroke="#c98d5a" stroke-width="3.2"/><path d="M17.5 6.5 25.5 11c2.8-2.6 4-6.3 3.2-9.6-3.8.2-7.2 2-9 4.6z" fill="#e4ecf5" stroke="#3a2342" stroke-width="2.4"/><path d="M26.4 3.6c1.1 1.9.9 4.6-.7 6.6" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M18 9.5 14.3 7.4l1.8-3 3.7 2.1z" fill="#7d8796" stroke="#3a2342" stroke-width="2.2"/></svg>',
+ map:'<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M4 8l7-3 10 3 7-3v19l-7 3-10-3-7 3z" fill="#bfe9a8"/><path d="M11 5v19M21 8v19" fill="none"/><path d="M14 13l4 4M18 13l-4 4" stroke="#e8505b" fill="none"/></svg>',
  camera:'<svg viewBox="0 0 32 32" stroke-linejoin="round"><path d="M4 11a3 3 0 0 1 3-3h3l2-3h8l2 3h3a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#ff7ac6" stroke="#3a2342" stroke-width="2.5"/><circle cx="16" cy="17" r="5.6" fill="#3a2342"/><circle cx="16" cy="17" r="3.3" fill="#7fd3e6"/><circle cx="14.8" cy="15.8" r="1" fill="#fff"/><rect x="22.5" y="10.5" width="3" height="2" rx=".8" fill="#ffc93c"/></svg>'};
-const INAME={sign:'Sign',axe:'Axe',camera:'Camera'};let bagOpen=false,emOpen=false;
-function renderBag(){$('#bag').innerHTML=Array.from({length:8},(_,i)=>{const k=P.inv[i];return k?`<button class="slot full ${P.eq===k?'on':''}" data-item="${k}" aria-label="${INAME[k]}${P.eq===k?', holding: tap to put away':''}" title="${INAME[k]}">${ICON[k]}</button>`:'<div class="slot" aria-hidden="true"></div>'}).join('')}
+const INAME={sign:'Sign',axe:'Axe',camera:'Camera',map:'Map'};let bagOpen=false,emOpen=false;
+function renderBag(){$('#bag').innerHTML=Array.from({length:8},(_,i)=>{const k=P.inv[i];return k?`<button class="slot full ${P.eq===k||(k==='map'&&mapOpen)?'on':''}" data-item="${k}" aria-label="${INAME[k]}${P.eq===k?', holding: tap to put away':''}" title="${INAME[k]}">${ICON[k]}</button>`:'<div class="slot" aria-hidden="true"></div>'}).join('')}
 function renderEq(){const c=$('#eqChip'),show=mode==='play'&&!!P.eq&&!bagOpen&&P.eq!=='sign';c.classList.toggle('hide',!show);if(show)c.innerHTML=ICON[P.eq]+'Put away';$('#bBag').classList.toggle('on',bagOpen)}
-function toggleBag(v){bagOpen=v===undefined?!bagOpen:v;if(bagOpen)toggleEmotes(false);renderBag();$('#bag').classList.toggle('hide',!bagOpen);document.documentElement.classList.toggle('bagopen',bagOpen);renderEq()}
-function equip(k){if(k)closeMap();camPitch=0;if(k&&k===P.eq)k=null;P.eq=k||null;store.set('th_player',P);if(me)setHeld(me.c,P.eq);NET.fx(7,P.eq?ITEM_ID[P.eq]:0);
+function toggleBag(v){bagOpen=v===undefined?!bagOpen:v;if(bagOpen&&!$('#chatBar').classList.contains('hide'))closeChat();renderBag();$('#bag').classList.toggle('hide',!bagOpen);document.documentElement.classList.toggle('bagopen',bagOpen);renderEq()}
+function equip(k){camZoom=1;if(k==='map'){toggleBag(false);mapTool();return}/* the map is read, not held */if(k)closeMap();camPitch=0;if(k&&k===P.eq)k=null;P.eq=k||null;store.set('th_player',P);if(me)setHeld(me.c,P.eq);NET.fx(7,P.eq?ITEM_ID[P.eq]:0);
  if(P.eq==='sign'&&mode==='play')startPlacing();else cancelPlacing();renderBag();renderEq()}
 $('#bag').addEventListener('click',e=>{const b=e.target.closest('[data-item]');if(b)equip(b.dataset.item)});
 $('#bBag').onclick=()=>toggleBag();$('#eqChip').onclick=()=>equip(null);
@@ -911,12 +914,12 @@ const EICON={wave:'<svg viewBox="0 0 24 24" fill="#ffd2a8" stroke="#3a2342" stro
  dance:'<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linecap="round"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="3" fill="#ff7ac6"/><circle cx="17.5" cy="16" r="3" fill="#ff7ac6"/></svg>',
  sleep:'<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h7l-7 8h7M14 4h6l-6 7h6"/></svg>',
  sit:'<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v10h11v8M7 13v8M7 9h9"/></svg>'};
-function renderEmotes(){const cur=me&&me.c.emote&&me.c.emote.k;$('#emotes').innerHTML=EMOTES.map(k=>`<button class="btn ghost ${cur===k?'on':''}" data-em="${k}">${EICON[k]}${cap(k)}</button>`).join('')}
-function toggleEmotes(v){emOpen=v===undefined?!emOpen:v;if(emOpen){if(bagOpen)toggleBag(false);renderEmotes()}$('#emotes').classList.toggle('hide',!emOpen);$('#bEmote').classList.toggle('on',emOpen)}
+function renderEmotes(){const cur=me&&me.c.emote&&me.c.emote.k;$('#emotes').innerHTML=EMOTES.map(k=>`<button type="button" class=""btn ghost ${cur===k?'on':''}" data-em="${k}">${EICON[k]}${cap(k)}</button>`).join('')}
+// emotes sit in the chat panel now: T opens it without the keyboard
+function toggleEmotes(v){const open=!$('#chatBar').classList.contains('hide'),want=v===undefined?!open:v;if(want)openChat(true);else if(open)closeChat()}
 function doEmote(k){if(!me)return;closeMap();if(me.c.emote&&me.c.emote.k===k){stopEmote();return}me.c.act=null;me.c.emote={k,t:0};NET.fx(6,EMOTES.indexOf(k)+1)}
 function stopEmote(){if(me&&me.c.emote){me.c.emote=null;NET.fx(6,0)}}
-$('#emotes').addEventListener('click',e=>{const b=e.target.closest('[data-em]');if(!b)return;doEmote(b.dataset.em);toggleEmotes(false)});
-$('#bEmote').onclick=()=>toggleEmotes();
+$('#emotes').addEventListener('click',e=>{const b=e.target.closest('[data-em]');if(!b)return;e.preventDefault();doEmote(b.dataset.em);closeChat()});
 
 /* ---------- jump style ---------- */
 
@@ -928,8 +931,9 @@ function sayOver(who,text){text=String(text||'').replace(/\s+/g,' ').trim().slic
 function updateSays(dt){for(let i=says.length-1;i>=0;i--){const s=says[i];s.life-=dt;const c=s.who.c;
  if(s.life<=0||!c||!c.g.parent){s.d.remove();says.splice(i,1);continue}
  c.head.getWorldPosition(V2);V.set(V2.x,V2.y+1.05,V2.z).project(cam);s.d.style.left=(V.x*.5+.5)*gW()+'px';s.d.style.top=(-V.y*.5+.5)*gH()+'px';s.d.style.opacity=Math.min(1,s.life*2);s.d.style.display=V.z>1?'none':''}}
-function openChat(){if(mode!=='play')return;$('#chatBar').classList.remove('hide');setTimeout(()=>$('#chatIn').focus(),30)}
-function closeChat(){$('#chatIn').blur();$('#chatBar').classList.add('hide')}
+function openChat(noKeys){if(mode!=='play')return;if(bagOpen)toggleBag(false);renderEmotes();$('#chatBar').classList.remove('hide');$('#bChat').classList.add('on');
+ if(!noKeys&&!(touchMode||matchMedia('(pointer:coarse)').matches))setTimeout(()=>$('#chatIn').focus(),30)}/* on phones the keyboard waits for a tap on the text box, so the emotes stay in view */
+function closeChat(){$('#chatIn').blur();$('#chatBar').classList.add('hide');$('#bChat').classList.remove('on')}
 $('#bChat').onclick=()=>$('#chatBar').classList.contains('hide')?openChat():closeChat();
 $('#chatX').onclick=closeChat;
 $('#chatBar').addEventListener('submit',e=>{e.preventDefault();const t=$('#chatIn').value.replace(/\s+/g,' ').trim().slice(0,80);$('#chatIn').value='';if(t&&me){sayOver(me,t);NET.send({t:'chat',text:t})}closeChat()});
@@ -1300,9 +1304,8 @@ function mapMesh(c){const g=new THREE.Group(),piv=new THREE.Group();piv.rotation
  g.userData={paper,rolls,face:f};g.visible=false;c.g.add(g);return g}
 function mapTool(){if(mode!=='play'||!me||paused)return;mapOpen?closeMap():openMap()}
 function openMap(){if(mapOpen||mode!=='play'||!me||me.c.swim||me.jy>0)return;if(P.eq==='camera')equip(null);toggleBag(false);toggleEmotes(false);stopEmote();if(P.eq==='sign')equip(null);
- if(thomas&&thomas.talk>0){thomas.talk=0;$('#bubble').classList.add('hide')}mapOpen=true;me.c.map=true;mapT=0;mapLook.x=mapLook.y=0;mapLook.on=false;mapLook.k=0;drawMap();NET.fx(8,1);$('#bMap').classList.add('on')}
-function closeMap(){if(!mapOpen)return;mapOpen=false;if(me){me.c.map=false;me.c.head.visible=true}NET.fx(8,0);$('#bMap').classList.remove('on')}
-$('#bMap').onclick=mapTool;
+ if(thomas&&thomas.talk>0){thomas.talk=0;$('#bubble').classList.add('hide')}mapOpen=true;me.c.map=true;mapT=0;mapLook.x=mapLook.y=0;mapLook.on=false;mapLook.k=0;drawMap();NET.fx(8,1)}
+function closeMap(){if(!mapOpen)return;mapOpen=false;if(me){me.c.map=false;me.c.head.visible=true}NET.fx(8,0)}
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||mode!=='play'||paused)return;
  if(e.code==='KeyM'){e.stopImmediatePropagation();mapTool()}else if(e.code==='Escape'&&mapOpen){e.stopImmediatePropagation();closeMap()}},true);
 const MS=5.15,MCX=MW/2,MCY=MH/2+16,mX=x=>MCX+x*MS,mY=z=>MCY+z*MS;
@@ -1354,7 +1357,7 @@ function updateMap(dt){if(!me)return;const anyOpen=mapOpen||bots.some(b=>b.c&&b.
  const near=mapOpen&&me.c.mapW>.6;me.c.head.visible=!near;for(const ch of me.c.lower.children)if(!me.c.arms.includes(ch))ch.visible=!near;if(me.c.tag&&near)me.c.tag.visible=false}
 
 /* ---------- camera ---------- */
-let camPitch=0;const CL=new THREE.Vector3(),camT=new THREE.Vector3(),camL=new THREE.Vector3(),QM=new THREE.Quaternion(),V3=new THREE.Vector3(),V4=new THREE.Vector3();
+let camPitch=0,camZoom=1;const CL=new THREE.Vector3(),camT=new THREE.Vector3(),camL=new THREE.Vector3(),QM=new THREE.Quaternion(),V3=new THREE.Vector3(),V4=new THREE.Vector3();
 function updateCam(dt){
  if(mode==='title'){const a=T*.06;camT.set(Math.cos(a)*58,30,Math.sin(a)*58);cam.position.lerp(camT,1-Math.exp(-dt*2));cam.lookAt(0,0,0);return}
  if(mode==='intro')return;
@@ -1369,9 +1372,10 @@ function updateCam(dt){
   camT.copy(camL).addScaledVector(V2,Math.max(d,dw)*(1-.42*k));
   cam.position.lerp(camT,1-Math.exp(-dt*4.5));cam.lookAt(camL);return}
  if(P.eq==='camera'&&me&&me.c.camT>1.35){me.c.head.getWorldPosition(V2);const fx=Math.sin(me.yaw),fz=Math.cos(me.yaw),cp=Math.cos(camPitch);camT.set(V2.x+fx*.35,V2.y+.05,V2.z+fz*.35);
-  const k=me.c.camT<2.6?1-Math.exp(-dt*3.2):1-Math.exp(-dt*12);cam.position.lerp(camT,k);// glides in slowly the first time, then stays locked to the eye
+  const k=me.c.camT<2.6?1-Math.exp(-dt*3.2):1-Math.exp(-dt*12);{const tf=baseFov/camZoom;if(Math.abs(cam.fov-tf)>.01){cam.fov=lerp(cam.fov,tf,Math.min(1,dt*8));cam.updateProjectionMatrix()}}
+  cam.position.lerp(camT,k);// glides in slowly the first time, then stays locked to the eye
   camL.set(camT.x+fx*6*cp,camT.y+6*Math.sin(camPitch)-.25,camT.z+fz*6*cp);V4.copy(camL);if(me.c.camT<2.6){CL.lerp(V4,k)}else CL.copy(V4);cam.lookAt(CL);return}
- CL.copy(me?me.pos:V4);
+ CL.copy(me?me.pos:V4);if(Math.abs(cam.fov-baseFov)>.01){cam.fov=baseFov;cam.updateProjectionMatrix()}
  const p=me.pos;const far=cam.aspect<1.4?1.25:1;camT.set(p.x,p.y+11.5*far,p.z+8.6*far);cam.position.lerp(camT,1-Math.exp(-dt*6));camL.set(p.x,p.y+.6,p.z);
  if(camShake>0){camShake-=dt;const k=camShake*.9;camL.x+=(Math.random()-.5)*k;camL.y+=(Math.random()-.5)*k}cam.lookAt(camL)}
 const dragging=()=>false;
@@ -1409,13 +1413,26 @@ function updateCamera(dt){const out=P.eq==='camera'&&mode==='play'&&!!me,on=out&
  if(on){cam.getWorldDirection(V3);for(const o of[...bots,thomas]){if(!o||!o.c||!o.c.g.parent)continue;V4.set(o.pos.x-cam.position.x,o.pos.y+1-cam.position.y,o.pos.z-cam.position.z);const d=V4.length();
   if(d<16&&V4.normalize().dot(V3)>.93){o.c.smileT=.5;if(o===thomas&&!o.mim&&!(o.talk>0)&&!(o.flee>0)&&!o.c.emote&&(o.waveCD||0)<=0){o.waveCD=7;if(Math.random()<.45)o.c.emote={k:'wave',t:0}}}}}
  for(const o of[...bots,thomas]){if(!o||!o.c)continue;o.c.smileT=Math.max(0,(o.c.smileT||0)-dt);setSmile(o.c,o.c.smileT>0);if(o.waveCD>0)o.waveCD-=dt}if(me)me.c.g.visible=!(out&&me.c.camT>1.35)||(cam.position.distanceTo(me.pos)>2.2);// you're behind the lens
- $('#vf').classList.toggle('hide',!on);if(on)$('#vfN').textContent=String(Math.max(0,PH_MAX-photos.length)).padStart(2,'0');$('#clock').style.visibility=on?'hidden':'';$('#shutter').classList.add('hide');/* no on-screen shutter: a right-side tap (or E / click) takes the photo */if(snapCD>0)snapCD-=dt}
+ $('#vf').classList.toggle('hide',!on);$('#zoomBox').classList.toggle('hide',!on||paused);if(on)$('#vfZ').textContent=Math.round(35*camZoom)+'mm';
+ /* a clean frame: no name tags or speech bubbles while you look through the lens (only for you) */
+ for(const o of[...bots,thomas])if(o&&o.c&&o.c.tag)o.c.tag.visible=!on&&!(o===thomas&&o.talk>0);$('#says').style.visibility=on?'hidden':'';if(on)$('#bubble').classList.add('hide');if(on)$('#vfN').textContent=String(Math.max(0,PH_MAX-photos.length)).padStart(2,'0');$('#clock').style.visibility=on?'hidden':'';$('#shutter').classList.add('hide');/* no on-screen shutter: a right-side tap (or E / click) takes the photo */if(snapCD>0)snapCD-=dt}
 function snap(){if(snapCD>0||!me||(me.c.camT||0)<2.1)return;snapCD=.6;snapQ=true;const f=$('#flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');shutterSound();haptic();NET.fx(9)}
 function shutterSound(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running'){AC.resume();return}const t=AC.currentTime,n=AC.sampleRate*.09,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);
  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)*(i<n*.3||i>n*.45?1:.2);const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.value=.35;s.connect(g);g.connect(AC.destination);s.start(t)}catch(e){}}
 function capturePhoto(){try{const src=R.domElement,W=src.width,H=src.height,ar=16/9;let sw=W,sh=W/ar;if(sh>H){sh=H;sw=H*ar}
  const c=document.createElement('canvas');c.width=640;c.height=360;c.getContext('2d').drawImage(src,(W-sw)/2,(H-sh)/2,sw,sh,0,0,640,360);
- addPhoto({src:c.toDataURL('image/jpeg',.75)});toast('Saved to Photos')}catch(e){toast('Could not take that photo')}}
+ const url=c.toDataURL('image/jpeg',.75);addPhoto({src:url});flyPhoto(url)}catch(e){toast('Could not take that photo')}}
+// the photo you just took shrinks and flies into the menu button, like putting it in your album
+function flyPhoto(src){const g=r=>{const cx=r.left+r.width/2,cy=r.top+r.height/2;return ROT?{x:cy,y:VW-cx,w:r.height,h:r.width}:{x:cx,y:cy,w:r.width,h:r.height}};
+ const a=g($('#vf .fr').getBoundingClientRect()),b=g($('#burger').getBoundingClientRect()),im=document.createElement('img');im.className='flyph';im.src=src;
+ const w=Math.min(a.w*.62,520);im.style.width=w+'px';im.style.height=w*9/16+'px';im.style.left=a.x+'px';im.style.top=a.y+'px';$('#app').appendChild(im);
+ const k=Math.max(.06,b.w/w);const an=im.animate([{left:a.x+'px',top:a.y+'px',transform:'translate(-50%,-50%) scale(1) rotate(0deg)',opacity:1,offset:0},
+  {left:a.x+'px',top:a.y+'px',transform:'translate(-50%,-50%) scale(.9) rotate(-4deg)',opacity:1,offset:.3},
+  {left:b.x+'px',top:b.y+'px',transform:`translate(-50%,-50%) scale(${k}) rotate(-14deg)`,opacity:.6,offset:1}],{duration:1000,easing:'cubic-bezier(.55,0,.35,1)'});
+ an.onfinish=()=>{im.remove();const bu=$('#burger');bu.classList.remove('boing');void bu.offsetWidth;bu.classList.add('boing');setTimeout(()=>bu.classList.remove('boing'),400);tapSound()}}
+function zoom(d){camZoom=clamp(camZoom*(d>0?1.35:1/1.35),1,4);$('#vfZ').textContent=Math.round(35*camZoom)+'mm'}
+$('#zIn').onclick=()=>zoom(1);$('#zOut').onclick=()=>zoom(-1);
+addEventListener('keydown',e=>{if(P.eq!=='camera'||mode!=='play'||e.target.tagName==='INPUT')return;if(e.code==='Equal'||e.code==='NumpadAdd')zoom(1);if(e.code==='Minus'||e.code==='NumpadSubtract')zoom(-1)});
 $('#shutter').addEventListener('click',e=>{e.stopPropagation();snap()});
 $('#shutter').addEventListener('pointerdown',e=>e.stopPropagation());
 // photos live on this device (newest first), up to 30
