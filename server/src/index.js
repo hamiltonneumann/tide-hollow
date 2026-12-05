@@ -149,9 +149,10 @@ export class Island extends DurableObject {
     return new Response(null, { status: 101, webSocket: client });
   }
 
+  hostTzo() { const id = this.hostId(); for (const p of this.players.values()) if (p.id === id) return p.tzo; return null; }
   hostId() { let h = null; for (const p of this.players.values()) if (p.ready && (!h || p.joined < h.joined)) h = p; return h && h.id; }
   list() { return [...this.players.values()].filter(p => p.ready).sort((a, b) => a.joined - b.joined).map(p => this.pub(p)); }
-  pub(p) { return { id: p.id, s: p.slot, name: p.name, app: p.app, level: p.level, xp: p.xp, x: p.x, z: p.z, yaw: p.yaw }; }
+  pub(p) { return { id: p.id, s: p.slot, eq: p.eq | 0, name: p.name, app: p.app, level: p.level, xp: p.xp, x: p.x, z: p.z, yaw: p.yaw }; }
   freeSlot() { const used = new Set([...this.players.values()].map(p => p.slot)); for (let i = 0; i < MAX_PLAYERS; i++) if (!used.has(i)) return i; return -1; }
   othersRaw(ws, s) { for (const [w, p] of this.players) if (w !== ws && p.ready) try { w.send(s); } catch {} }
   send(ws, o) { try { ws.send(JSON.stringify(o)); } catch {} }
@@ -168,7 +169,8 @@ export class Island extends DurableObject {
       if (q[0] === 1 && q.length === 6) { // move [1, x*100, z*100, yaw*100, vx*100, vz*100]
         p.x = q[1] / 100; p.z = q[2] / 100; p.yaw = q[3] / 100;
         this.othersRaw(ws, '[1,' + p.slot + ',' + q.slice(1).join(',') + ']');
-      } else if (q[0] === 2 && q.length === 3 && q[1] >= 1 && q[1] <= 9) { // effect [2, kind, arg]: 1 jump, 2 wave, 3 shake tree #arg
+      } else if (q[0] === 2 && q.length === 3 && q[1] >= 1 && q[1] <= 9) { // effect [2, kind, arg]: 1 jump (style), 2 wave, 3 shake tree #arg, 4 whack, 5 axe swing, 6 emote, 7 hold item
+        if (q[1] === 7) p.eq = q[2] >= 0 && q[2] <= 2 ? q[2] : 0; // remembered so late joiners see what you hold
         this.othersRaw(ws, '[2,' + p.slot + ',' + q[1] + ',' + q[2] + ']');
       }
       return;
@@ -180,7 +182,8 @@ export class Island extends DurableObject {
       if (!id) { this.send(ws, { t: 'error', error: 'auth' }); return ws.close(4003, 'auth'); }
       for (const [w, q] of this.players) if (q.id === id) { this.players.delete(w); try { w.close(4001, 'replaced'); } catch {} }
       const me = { id, name: clean(m.name, 14) || 'Islander', app: m.app && typeof m.app === 'object' ? m.app : {}, level: +m.level || 1, xp: +m.xp || 0,
-        shells: +m.shells || 0, fruit: +m.fruit || 0, x: +m.x || 0, z: +m.z || 0, yaw: 0, joined: Date.now(), ready: false, slot: -1 };
+        shells: +m.shells || 0, fruit: +m.fruit || 0, x: +m.x || 0, z: +m.z || 0, yaw: 0, eq: [0, 1, 2].includes(+m.eq) ? +m.eq : 0,
+        tzo: Number.isFinite(+m.tzo) && Math.abs(+m.tzo) <= 840 ? Math.round(+m.tzo) : 0, // minutes ahead of UTC: the host's clock sets island time joined: Date.now(), ready: false, slot: -1 };
       me.slot = this.freeSlot();
       this.players.set(ws, me);
       const oldHost = this.hostId();
@@ -189,9 +192,9 @@ export class Island extends DurableObject {
       if (!this.players.has(ws)) return;
       me.ready = true;
       const online = this.list().length;
-      this.send(ws, { t: 'welcome', island: this.island, items: this.items, players: this.list(), host: this.hostId(), you: id, intro_needed });
+      this.send(ws, { t: 'welcome', island: this.island, items: this.items, players: this.list(), host: this.hostId(), tzo: this.hostTzo(), you: id, intro_needed });
       this.others(ws, { t: 'join', player: this.pub(me) });
-      if (oldHost !== this.hostId()) this.others(null, { t: 'host', host: this.hostId() });
+      if (oldHost !== this.hostId()) this.others(null, { t: 'host', host: this.hostId(), tzo: this.hostTzo() });
       this.log(id, 'join', me.name);
       this.ctx.waitUntil(sheets(this.env, 'setOnline', { island_code: this.island.code, players_online: online }).catch(() => {}));
       if (online === 1) this.ctx.storage.setAlarm(Date.now() + AUTOSAVE_MS);
@@ -253,7 +256,7 @@ export class Island extends DurableObject {
     if (!p.ready) return;
     this.others(null, { t: 'leave', id: p.id });
     const newHost = this.hostId();
-    if (newHost && newHost !== oldHost) { this.others(null, { t: 'host', host: newHost }); this.log(newHost, 'host_key', 'from ' + p.id); }
+    if (newHost && newHost !== oldHost) { this.others(null, { t: 'host', host: newHost, tzo: this.hostTzo() }); this.log(newHost, 'host_key', 'from ' + p.id); }
     this.log(p.id, 'leave', p.name);
     this.ctx.waitUntil(sheets(this.env, 'savePlayer', { player_id: p.id, username: p.name, level: p.level, xp: p.xp, shells: p.shells, fruit: p.fruit }).catch(() => {}));
     const online = this.list().length;
