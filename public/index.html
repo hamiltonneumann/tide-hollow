@@ -38,7 +38,32 @@ button{font:inherit;color:inherit;cursor:pointer}
 .slot.press{transform:scale(.9);filter:brightness(.92)}
 .boing:not(#act){animation:boing .34s cubic-bezier(.3,1.7,.5,1)}
 @keyframes boing{0%{transform:translateY(4px) scale(.95)}50%{transform:translateY(-3px) scale(1.05)}100%{transform:none}}
-.btn.alt{background:var(--teal)}.btn.sun{background:var(--sun);color:var(--ink);text-shadow:none}.btn.ghost{background:var(--cream);color:var(--ink);text-shadow:none}
+.btn.alt{background:var(--teal)}.btn.pink{background:var(--pink)}
+/* camera viewfinder */
+#vf{position:fixed;inset:0;z-index:3;pointer-events:none}
+#vf .fr{position:absolute;left:9%;right:9%;top:13%;bottom:11%;border-radius:22px;box-shadow:0 0 0 200vmax rgba(24,14,34,.5);border:2px solid rgba(255,255,255,.55)}
+#vf .fr i{position:absolute;width:34px;height:34px;border:5px solid #fff;filter:drop-shadow(0 2px 0 rgba(58,35,66,.6))}
+#vf .fr i:nth-child(1){left:10px;top:10px;border-right:0;border-bottom:0;border-radius:10px 0 0 0}#vf .fr i:nth-child(2){right:10px;top:10px;border-left:0;border-bottom:0;border-radius:0 10px 0 0}
+#vf .fr i:nth-child(3){left:10px;bottom:10px;border-right:0;border-top:0;border-radius:0 0 0 10px}#vf .fr i:nth-child(4){right:10px;bottom:10px;border-left:0;border-top:0;border-radius:0 0 10px 0}
+#vf .fr b{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border:3px solid rgba(255,255,255,.85);border-radius:50%}
+#vf .rec{position:absolute;left:calc(9% + 18px);top:calc(13% + 54px);color:#fff;font-weight:800;font-size:15px;text-shadow:0 2px 0 rgba(58,35,66,.7)}
+#vf .rec::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:#ff5b6b;margin-right:6px;vertical-align:1px}
+#shutter{position:fixed;z-index:6;right:calc(max(12px,var(--sr)) + 76px);top:50%;transform:translateY(-50%);width:78px;height:78px;border-radius:50%;border:4px solid var(--ink);background:#fff;box-shadow:0 5px 0 var(--ink),inset 0 0 0 6px #fff,inset 0 0 0 10px var(--pink);padding:0}
+#shutter.press{transform:translateY(calc(-50% + 4px)) scale(.94);box-shadow:0 1px 0 var(--ink),inset 0 0 0 6px #fff,inset 0 0 0 10px var(--pink)}
+#flash{position:fixed;inset:0;z-index:30;background:#fff;opacity:0;pointer-events:none}
+#flash.go{animation:flash .45s ease-out}@keyframes flash{0%{opacity:.95}100%{opacity:0}}
+/* photos and mail */
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;max-height:calc(var(--gh) - 140px);overflow:auto;padding:2px}
+.pgrid button{padding:0;border:3px solid var(--ink);border-radius:12px;overflow:hidden;background:#fff;aspect-ratio:16/9;box-shadow:0 3px 0 var(--ink)}
+.pgrid img,.mrow img{width:100%;height:100%;object-fit:cover;display:block}
+.pbig{display:block;width:100%;max-height:calc(var(--gh) - 170px);object-fit:contain;border:3px solid var(--ink);border-radius:14px;background:#fff;margin-bottom:10px}
+.pfrom{margin:-4px 0 8px;font-weight:700;opacity:.75}
+.mlist{display:flex;flex-direction:column;gap:10px;max-height:calc(var(--gh) - 130px);overflow:auto;padding:2px}
+.mrow{display:flex;align-items:center;gap:12px;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:8px}
+.mrow .th{width:120px;flex:none;aspect-ratio:16/9;border-radius:8px;overflow:hidden;border:2px solid var(--ink)}
+.mrow .mi{flex:1;min-width:0;font-weight:800}.mrow .mi small{display:block;font-weight:700;opacity:.7}
+.mrow .btn{min-height:42px;padding:4px 12px;font-size:15px}
+.av.cat{--s:#f4a04f;--h:#f4a04f}.btn.sun{background:var(--sun);color:var(--ink);text-shadow:none}.btn.ghost{background:var(--cream);color:var(--ink);text-shadow:none}
 .btn:focus-visible,.chip:focus-visible,.sw:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .card{background:var(--cream);border:3px solid var(--ink);border-radius:22px;box-shadow:0 6px 0 var(--ink)}
 input[type=text]{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:14px;padding:8px 12px;min-height:48px;width:100%;user-select:text;-webkit-user-select:text}
@@ -171,7 +196,7 @@ html.bagopen #act,html.bagopen #cancelPlace{bottom:calc(max(10px,var(--sb)) + va
 #clock .d{font-size:22px;font-weight:800;display:flex;align-items:center;gap:10px}
 #clock .d b{font-size:17px;background:#fffdf5;color:var(--ink);text-shadow:none;border-radius:99px;padding:1px 10px 0;box-shadow:0 2px 0 rgba(58,35,66,.45)}
 html.short #clock .t{font-size:40px}html.short #clock .t small{font-size:18px}html.short #clock .d{font-size:18px}html.short #clock .d b{font-size:15px}
-#bubble{position:fixed;z-index:4;transform:translate(-50%,-100%);font-weight:800;font-size:18px;padding:6px 14px;pointer-events:none;white-space:nowrap}
+#bubble{position:fixed;z-index:4;transform:translate(-50%,-100%);font-weight:800;font-size:18px;line-height:1.25;padding:6px 14px;pointer-events:none;width:max-content;max-width:min(380px,calc(var(--gw) - 40px));text-align:center}
 #bubble::after{content:"";position:absolute;left:calc(50% - 9px);bottom:-13px;border:9px solid transparent;border-top:11px solid var(--ink)}
 .jopt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
 .jopt .btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px}
@@ -233,6 +258,9 @@ html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}ht
 <div id="bag" class="hide"></div>
 <button id="eqChip" class="btn ghost hide"></button>
 <div id="bubble" class="card hide"></div>
+<div id="vf" class="hide"><div class="fr"><i></i><i></i><i></i><i></i><b></b></div><span class="rec">Camera</span></div>
+<button id="shutter" class="hide" aria-label="Take a photo"></button>
+<div id="flash"></div>
 <form id="chatBar" class="card hide" autocomplete="off"><input type="text" id="chatIn" maxlength="80" placeholder="Say something…" aria-label="Chat message" enterkeyhint="send"><button class="btn" id="chatSend" type="submit">Say</button><button class="btn ghost" id="chatX" type="button" aria-label="Close chat">×</button></form>
 <div id="says"></div>
 <button id="cancelPlace" class="btn ghost hide">Cancel</button>
@@ -293,6 +321,7 @@ html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}ht
 <div id="mMenu" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Menu</h2><div class="menu">
   <button class="btn" data-go="char">Character</button>
   <button class="btn sun" data-go="flist">Friends</button>
+  <button class="btn pink" data-go="photos">Photos</button>
   <button class="btn alt" data-go="share">Share your island</button>
   <button class="btn ghost" data-go="leave">Leave island</button>
 </div></div></div>
@@ -324,6 +353,12 @@ html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}ht
   <div class="signtxt" id="soText"></div>
   <div class="row2"><button class="btn alt" id="soEdit">Edit</button><button class="btn" id="soRemove">Remove</button></div>
 </div></div>
+
+<div id="mPhotos" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Photos</h2><div class="pgrid" id="pgrid"></div></div></div>
+<div id="mPhoto" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Photo</h2><p class="pfrom hide" id="phFrom"></p><img class="pbig" id="phImg" alt="Your photo">
+  <div class="row2"><button class="btn ghost" id="phBack">‹ Photos</button><button class="btn alt" id="phSend">Send to a friend</button><button class="btn" id="phDel">Delete</button></div></div></div>
+<div id="mSend" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Send to…</h2><div class="flist" id="sendList"></div></div></div>
+<div id="mMail" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Mailbox</h2><div class="mlist" id="mailList"></div></div></div>
 
 <div id="mFList" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Friends</h2>
   <div class="flist" id="flist"></div>
@@ -408,7 +443,7 @@ const DB={log:store.get('th_log',[]),
 let P=store.get('th_player',null);
 if(!P||!P.app){P={id:uid(),username:'',app:randomApp(),level:1,xp:0,bag:{shells:0,fruit:0},visited:{},created:Date.now()};store.set('th_player',P)}
 P.bag=P.bag||{shells:0,fruit:0};P.visited=P.visited||{};fixApp(P.app);
-P.inv=Array.isArray(P.inv)?P.inv.filter(k=>k==='sign'||k==='axe'):[];for(const k of['sign','axe'])if(!P.inv.includes(k))P.inv.push(k);
+P.inv=Array.isArray(P.inv)?P.inv.filter(k=>k==='sign'||k==='axe'||k==='camera'):[];for(const k of['sign','axe','camera'])if(!P.inv.includes(k))P.inv.push(k);
 if(!P.inv.includes(P.eq))P.eq=null;
 const need=l=>Math.round(30*Math.pow(l,1.35));
 let lastSave=0;
@@ -526,11 +561,15 @@ function buildChar(a,name){
  if(a.nose==='button'){const n=mesh(SPH,nd,false);n.scale.set(.05,.04,.04);put(n,0,-.1)}
  if(a.nose==='pointy'){const n=mesh(new THREE.ConeGeometry(.045,.13,8),nd,false);n.rotation.x=Math.PI/2;put(n,0,-.09,.05)}
  if(a.nose==='long'){const n=mesh(SPH,nd,false);n.scale.set(.05,.05,.12);put(n,0,-.1,.02)}
- const md=tm('#7a2238');
+ const md=tm('#7a2238'),mo0=head.children.length;
  if(a.mouth==='smile'){const m=mesh(new THREE.TorusGeometry(.065,.014,6,12,Math.PI),md,false);m.rotation.z=Math.PI;put(m,0,-.17,.004)}
  if(a.mouth==='grin'){const m=new THREE.Mesh(new THREE.CircleGeometry(.08,16,Math.PI,Math.PI),md);put(m,0,-.18,.012);const t=new THREE.Mesh(new THREE.PlaneGeometry(.12,.025),tm('#ffffff'));put(t,0,-.19,.016)}
  if(a.mouth==='oh'){const m=mesh(new THREE.TorusGeometry(.03,.014,6,14),md,false);put(m,0,-.2,.004)}
  if(a.mouth==='flat'){const m=mesh(new THREE.BoxGeometry(.1,.018,.01),md,false);put(m,0,-.2,.004)}
+ const mouthParts=head.children.slice(mo0);
+ // camera smile: a big grin that shows while someone points a camera at you
+ const sm0=head.children.length;{const m=new THREE.Mesh(new THREE.CircleGeometry(.085,16,Math.PI,Math.PI),md);put(m,0,-.17,.014);const t=new THREE.Mesh(new THREE.PlaneGeometry(.13,.026),tm('#ffffff'));put(t,0,-.18,.018)}
+ const smileParts=head.children.slice(sm0);smileParts.forEach(m=>m.visible=false);
  const wm=tm(a.wearC);
  if(a.wear==='round'){for(const s of[-1,1]){const r=mesh(new THREE.TorusGeometry(.08,.014,6,18),wm,false);put(r,s*EX,EY,.03)}const br=mesh(new THREE.BoxGeometry(.1,.016,.016),wm,false);put(br,0,EY+.02,.035)}
  if(a.wear==='shades'){for(const s of[-1,1]){const r=mesh(new THREE.BoxGeometry(.15,.1,.02),tm('#1d1b2b'),false);put(r,s*EX,EY,.03)}const br=mesh(new THREE.BoxGeometry(.36,.025,.02),wm,false);put(br,0,EY+.05,.035)}
@@ -538,7 +577,7 @@ function buildChar(a,name){
  // tag
  let tag=null;if(name){tag=makeTag(name);tag.position.y=.93*h+1.05;g.add(tag)}
  addOutline(rig);
- return{g,rig,lower,legs,arms,head,tag,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};
+ return{g,rig,lower,legs,arms,head,tag,mouthParts,smileParts,smileT:0,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};
 }
 function makeTag(text,col='#3a2342'){const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='800 34px "Baloo 2",sans-serif';const w=Math.min(240,x.measureText(text).width+28);
  x.fillStyle='rgba(255,247,232,.95)';x.strokeStyle=col;x.lineWidth=5;x.beginPath();x.roundRect?x.roundRect(128-w/2,6,w,50,18):x.rect(128-w/2,6,w,50);x.fill();x.stroke();x.fillStyle=col;x.textAlign='center';x.textBaseline='middle';x.fillText(text,128,33,220);
@@ -550,7 +589,7 @@ function animChar(c,dt,moving,speed=1){c.walk+=dt*(moving?11*speed:0);const s=mo
 
 /* ---------- poses: jumps, swings, emotes ---------- */
 const sm=t=>t*t*(3-2*t),V2=new THREE.Vector3();
-const JUMPS=['kick','flip','star'],EMOTES=['wave','dance','sleep','sit'],ITEM_ID={sign:1,axe:2},ID_ITEM=[null,'sign','axe'];
+const JUMPS=['kick','flip','star'],EMOTES=['wave','dance','sleep','sit'],ITEM_ID={sign:1,axe:2,camera:3},ID_ITEM=[null,'sign','axe','camera'];
 function startAct(c,k,onHit){const D={whack:[.4,.2],axe1:[.44,.23],axe2:[.62,.34],axe3:[.76,.47]}[k];if(!D)return;c.act={k,t:0,dur:D[0],hitT:D[1],hit:false,onHit};c.emote=null}
 function poseChar(c,dt){const A0=c.arms[0],A1=c.arms[1],L0=c.legs[0],L1=c.legs[1],h=c.h,f=Math.min(1,dt*14);
  let rx=0,ry=0,px=0,py=0,pz=0,piv=.85*h;
@@ -592,8 +631,12 @@ function poseChar(c,dt){const A0=c.arms[0],A1=c.arms[1],L0=c.legs[0],L1=c.legs[1
  // swimming: body flat in the water, front crawl arms, flutter kick
  for(const q of[A0,A1])if(Math.abs(q.rotation.x)>Math.PI)q.rotation.x=Math.atan2(Math.sin(q.rotation.x),Math.cos(q.rotation.x));
  c.swimW=lerp(c.swimW||0,c.swim?1:0,Math.min(1,dt*6));
- if(c.swimW>.01){const w=c.swimW;c.swimT=(c.swimT||0)+dt*(c.swimMove?1:.4);const t=c.swimT*6;rx=lerp(rx,1.3,w);
-  if(c.swim){A0.rotation.x=-(t%(Math.PI*2));A1.rotation.x=-((t+Math.PI)%(Math.PI*2));A0.rotation.z=-.3;A1.rotation.z=.3;L0.rotation.x=Math.sin(t*2.2)*.45;L1.rotation.x=-Math.sin(t*2.2)*.45;c.head.rotation.z=Math.sin(t)*.08}}
+ c.crawlW=lerp(c.crawlW||0,c.swim&&c.swimMove?1:0,Math.min(1,dt*4));
+ if(c.swimW>.01){const w=c.swimW;c.swimT=(c.swimT||0)+dt*(c.swimMove?1:.55);const t=c.swimT*6;rx=lerp(rx,1.3,w*c.crawlW);
+  if(c.swim&&c.crawlW<.5){// still in the water: upright, treading water and bobbing
+   A0.rotation.x=-.35+Math.sin(t*.9)*.2;A1.rotation.x=-.35-Math.sin(t*.9)*.2;A0.rotation.z=-(.95+Math.sin(t*1.2)*.35);A1.rotation.z=.95+Math.sin(t*1.2)*.35;
+   L0.rotation.x=Math.sin(t*1.5)*.35;L1.rotation.x=-Math.sin(t*1.5)*.35;py+=Math.sin(t*.7)*.05;c.head.rotation.z=Math.sin(t*.5)*.05}
+  else if(c.swim){A0.rotation.x=-(t%(Math.PI*2));A1.rotation.x=-((t+Math.PI)%(Math.PI*2));A0.rotation.z=-.3;A1.rotation.z=.3;L0.rotation.x=Math.sin(t*2.2)*.45;L1.rotation.x=-Math.sin(t*2.2)*.45;c.head.rotation.z=Math.sin(t)*.08}}
  if(c.held)c.held.visible=!(c.swimW>.3)&&!(c.mapW>.05);
  c.rig.rotation.set(rx,ry,0);
  if(piv&&rx)c.rig.position.set(px,py+piv-piv*Math.cos(rx),pz-piv*Math.sin(rx));else c.rig.position.set(px,py,pz)}
@@ -606,6 +649,9 @@ function itemMesh(k){const g=new THREE.Group();
   const tip=new THREE.Object3D();tip.position.set(0,-.36,.62);g.add(tip);g.userData.tip=tip}
  if(k==='sign'){const st=mesh(new THREE.BoxGeometry(.05,.05,.6),tm('#8b5a3c'));st.position.z=.25;g.add(st);
   const b=mesh(new THREE.BoxGeometry(.42,.06,.3),tm('#e9c48a'));b.position.set(0,-.02,.6);g.add(b)}
+ if(k==='camera'){const bd=mesh(new THREE.BoxGeometry(.34,.22,.14),tm('#ff7ac6'));bd.rotation.x=Math.PI/2;bd.position.set(0,-.02,.1);g.add(bd);
+  const ln=mesh(new THREE.CylinderGeometry(.075,.08,.1,14),tm('#3a2342'));ln.position.set(0,-.1,.1);g.add(ln);
+  const bt=mesh(new THREE.BoxGeometry(.06,.04,.04),tm('#ffc93c'));bt.position.set(.1,.03,.2);g.add(bt)}
  return g}
 function setHeld(c,k){if(c.held){c.held.parent&&c.held.parent.remove(c.held);c.held=null}c.heldK=k||null;if(!k)return;
  const it=itemMesh(k);it.position.y=-.43;c.arms[0].add(it);addOutline(it);c.held=it}
@@ -667,6 +713,7 @@ function buildIsland(seed){
  // palms on the sand, at random
  const nP=9+Math.floor(r()*8);let np=0;tries=0;while(np<nP&&tries++<400){const a=r()*6.28;if(Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))<.22)continue;
   const[x,z]=polar(30.5+r()*4,a);if(near(x,z,colliders,1.8))continue;const t=palm(x,z,r);trees.push(t);colliders.push(t);np++}
+ buildMailbox(dockX[0]+1.7,-2.75);
  const wa=Math.PI*.62;[wake.x,wake.y]=polar(32.5,wa);
  feltify(islandG);
 }
@@ -694,7 +741,7 @@ function updateBots(dt){for(const b of bots){let moving=false;
   moving=(b.vx||b.vz)&&d>.01||d>.08;let dy=b.tyaw-b.c.g.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));b.c.g.rotation.y+=dy*Math.min(1,dt*12);
   if(b.jy>0||b.vy>0){b.vy-=26*dt;b.jy=Math.max(0,b.jy+b.vy*dt);if(b.jy===0){b.vy=0;b.c.air=-1}}
   if(moving&&b.c.emote&&b.c.emote.k!=='wave')b.c.emote=null;
-  b.c.swim=isSwim(b.pos.x,b.pos.z);b.c.swimMove=moving;b.pos.y=baseY(b,dt)+(b.jy||0);b.c.g.position.copy(b.pos);animChar(b.c,dt,moving&&!(b.jy>0));continue}
+  b.c.swim=isSwim(b.pos.x,b.pos.z)&&!(b.jy>0);b.c.swimMove=moving;b.pos.y=baseY(b,dt)+(b.jy||0);b.c.g.position.copy(b.pos);animChar(b.c,dt,moving&&!(b.jy>0));continue}
  if(!b.tgt){b.wait-=dt;if(b.wait<=0){let x,z,k=0;do{const a=Math.random()*6.28,d=Math.random()*30;[x,z]=polar(d,a);k++}while((near(x,z,colliders,.8)||!walkable(x,z))&&k<20);b.tgt={x,z}}}
  else{const dx=b.tgt.x-b.pos.x,dz=b.tgt.z-b.pos.z,d=Math.hypot(dx,dz);if(d<.4){b.tgt=null;b.wait=1+Math.random()*3}else{const sp=3.2*dt;let nx=b.pos.x+dx/d*sp,nz=b.pos.z+dz/d*sp;[nx,nz]=resolve(nx,nz,.45);
   if(Math.hypot(nx-b.pos.x,nz-b.pos.z)<sp*.3){b.stuck=(b.stuck||0)+dt;if(b.stuck>1){b.tgt=null;b.stuck=0}}b.pos.x=nx;b.pos.z=nz;moving=true;b.c.g.rotation.y=Math.atan2(dx,dz)}}
@@ -746,6 +793,7 @@ function updateMe(dt){let mx=0,mz=0;
  if(sticks.L){mx+=sticks.L.dx/50;mz+=sticks.L.dy/50}
  let len=Math.hypot(mx,mz);if(len>1){mx/=len;mz/=len;len=1}
  const sp=6*dt*(keys.ShiftLeft?1.5:1)*(me.c.swim?.55:1);let sx=mx*sp,sz=mz*sp;
+ if(P.eq==='camera'){me.yaw-=mx*dt*1.9;const f=-mz;sx=Math.sin(me.yaw)*f*sp*.6;sz=Math.cos(me.yaw)*f*sp*.6;len=Math.abs(f)}// through the camera: up/down walks, left/right turns
  // soft shoreline: walking outward slows down over the last stretch of sand, so you glide along the edge instead of hitting a wall
  {const x=me.pos.x,z=me.pos.z,d=Math.hypot(x,z);if(d>1&&!onDock(x+sx,z+sz)){const Re=SWIM_MAX*shapeF(Math.atan2(z,x)),soft=2.2,ux=x/d,uz=z/d,out=sx*ux+sz*uz;
   if(out>0&&d>Re-soft){let k=clamp((Re-d)/soft,0,1);k=k*k*(3-2*k);sx-=ux*out*(1-k);sz-=uz*out*(1-k)}}}
@@ -753,16 +801,16 @@ function updateMe(dt){let mx=0,mz=0;
  [nx,nz]=edge(nx,nz);
  if(mapOpen){// the stick / arrow keys look around the map instead of walking
   if(len>.15){mapLook.on=true;mapLook.x=clamp(mapLook.x+mx*dt*1.1,-1,1);mapLook.y=clamp(mapLook.y+mz*dt*1.1,-1,1)}nx=me.pos.x;nz=me.pos.z;len=0;mx=mz=0}
- me.pos.x=nx;me.pos.z=nz;const moving=len>.15;if(moving&&me.c.emote)stopEmote();if(moving&&thomas&&thomas.talk>0&&thomas.talk<3.8){thomas.talk=0;$('#bubble').classList.add('hide')}
+ me.pos.x=nx;me.pos.z=nz;const moving=len>.15;if(moving&&me.c.emote)stopEmote();if(moving&&thomas&&thomas.talk>0&&thomas.talk<TALK-.4){thomas.talk=0;$('#bubble').classList.add('hide')}
  if(!me.c.act&&me.comboQ){me.comboQ=false;swingAxe()}
  // jump
  if(me.jy>0||me.vy>0){me.vy-=26*dt;me.jy=Math.max(0,me.jy+me.vy*dt);if(me.jy===0){me.vy=0;me.land=.18;me.c.air=-1;me.dbl=false}}
- const sw=isSwim(nx,nz);if(sw&&!me.c.swim){stopEmote();closeMap();splash(nx,nz,8)}if(!sw&&me.c.swim)splash(nx,nz,5);me.c.swim=sw;me.c.swimMove=moving;
+ const sw=isSwim(nx,nz)&&!(me.jy>0);if(sw&&!me.c.swim){stopEmote();closeMap();splash(nx,nz,8)}if(!sw&&me.c.swim)splash(nx,nz,5);me.c.swim=sw;me.c.swimMove=moving;
  if(sw&&moving){me.spl=(me.spl||0)-dt;if(me.spl<=0){me.spl=.35;splash(nx,nz,3)}}
  me.pos.y=baseY(me,dt)+me.jy;
  // face where you walk
  if(mapOpen&&!moving){let dy=Math.PI-me.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));me.yaw+=dy*Math.min(1,dt*8)}
- if(moving){const ty=Math.atan2(mx,mz);let dy=ty-me.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));me.yaw+=dy*Math.min(1,dt*14)}
+ if(moving&&P.eq!=='camera'){const ty=Math.atan2(mx,mz);let dy=ty-me.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));me.yaw+=dy*Math.min(1,dt*14)}
  me.c.g.position.copy(me.pos);me.c.g.rotation.y=me.yaw;animChar(me.c,dt,moving&&me.jy===0,len);
  if(me.land>0){me.land-=dt;const k=Math.sin(me.land/.18*Math.PI)*.05;me.c.g.scale.set(1+k,1-k,1+k)}else me.c.g.scale.set(1,1,1);
  if(moving){P.steps=(P.steps||0)+sp;if(P.steps>60){P.steps=0;gainXP(2)}}
@@ -771,6 +819,7 @@ let target=null;
 function updateTarget(){target=null;const act=$('#act'),k=touchMode?'Tap: ':'E: ';
  if(placing){updatePlacing();act.textContent=placing.ok?k+'put sign here':'Can\'t put a sign here';act.classList.remove('hide');return}
  if(thomas&&!(thomas.flee>0)&&Math.hypot(thomas.pos.x-me.pos.x,thomas.pos.z-me.pos.z)<2.4){target=thomas;act.textContent=k+'talk to Thomas';act.classList.remove('hide');return}
+ if(mailbox&&Math.hypot(mailbox.x-me.pos.x,mailbox.z-me.pos.z)<2.3){target=mailbox;act.textContent=k+'check mail';act.classList.remove('hide');return}
  let best=null,bd=2.6;for(const g of signs){const d=Math.hypot(g.x-me.pos.x,g.z-me.pos.z);if(d<bd){bd=d;best=g}}
  if(!best){bd=2.6;for(const t of trees){const d=Math.hypot(t.x-me.pos.x,t.z-me.pos.z);if(d<bd){bd=d;best=t}}}
  target=best;if(best){act.textContent=k+(best.sign?'edit or remove sign':P.eq==='axe'?'swing at tree':'shake tree');act.classList.remove('hide')}
@@ -778,20 +827,22 @@ function updateTarget(){target=null;const act=$('#act'),k=touchMode?'Tap: ':'E: 
 $('#act').addEventListener('click',()=>doAction());
 function shakeTree(t){t.shake=.6}
 function doAction(){if(mode!=='play'||!me||paused)return;if(mapOpen){closeMap();return}
+ if(P.eq==='camera'){snap();return}
+ if(target&&target.mail){openMailbox();return}
  if(target&&target.cat){talkThomas();return}
  if(placing){if(!placing.ok){toast('Can\'t put a sign there');return}signEdit={x:placing.x,z:placing.z,rot:placing.rot};openSignText('');return}
  if(target&&target.sign){signEdit={sign:target};$('#soText').textContent=target.text;openModal('mSignOpt');return}
  if(P.eq==='axe'){swingAxe();return}
  if(me.c.act)return;
  const t=target&&!target.sign?target:null;stopEmote();
- startAct(me.c,'whack',()=>{puffAhead('#ffffff',5);if(t)hitTree(t)});NET.fx(4)}
+ startAct(me.c,'whack',()=>{if(t)hitTree(t)});NET.fx(4)}
 function hitTree(t){shakeTree(t);NET.fx(3,trees.indexOf(t));if(t.rest<=0){t.rest=20;gainXP(3)}}
 function puffAhead(col,n){const x=me.pos.x+Math.sin(me.yaw)*.9,z=me.pos.z+Math.cos(me.yaw)*.9;puff(x,z,col,n)}
 // Axe: press again during a swing to chain a 3-hit combo (slash, spinning sweep, leap slam)
 function swingAxe(){const a=me.c.act;if(a){if(a.k.startsWith('axe')&&a.t>a.dur*.45)me.comboQ=true;return}stopEmote();
  const chain=performance.now()-(me.c.lastEnd||0)<450&&me.lastAxe;const n=chain?me.lastAxe%3+1:1;me.lastAxe=n;
  const t=target&&!target.sign&&!target.cat?target:null;
- startAct(me.c,'axe'+n,()=>{if(t)hitTree(t);if(n===3){ring(me.pos.x+Math.sin(me.yaw)*1.2,me.pos.z+Math.cos(me.yaw)*1.2,'#ffe27a');camShake=.35}else puffAhead('#ffffff',4)});NET.fx(5,n)}
+ startAct(me.c,'axe'+n,()=>{if(t)hitTree(t);if(n===3)camShake=.35});NET.fx(5,n)}
 
 /* ---------- signs (first placeable item: tests world saving) ---------- */
 const signG=new THREE.Group();scene.add(signG);let signs=[],placing=null,signEdit=null;
@@ -835,8 +886,9 @@ function gainXP(n){P.xp+=n;NET.stats();let up=false;while(P.xp>=need(P.level)){P
 
 /* ---------- inventory ---------- */
 const ICON={sign:'<svg viewBox="0 0 32 32"><rect x="14" y="14" width="4" height="16" rx="1" fill="#8b5a3c" stroke="#3a2342" stroke-width="2"/><rect x="4" y="5" width="24" height="13" rx="2" fill="#e9c48a" stroke="#3a2342" stroke-width="2.5"/><path d="M8 10h16M8 14h11" stroke="#3a2342" stroke-width="2" stroke-linecap="round"/></svg>',
- axe:'<svg viewBox="0 0 32 32" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M8 28 21 8" stroke="#3a2342" stroke-width="6"/><path d="M8 28 21 8" stroke="#c98d5a" stroke-width="3"/><path d="M17 6c4-3 11 0 11 6l-7 2-5-5z" fill="#dfe7f0" stroke="#3a2342" stroke-width="2.5"/></svg>'};
-const INAME={sign:'Sign',axe:'Axe'};let bagOpen=false,emOpen=false;
+ axe:'<svg viewBox="0 0 32 32" stroke-linecap="round" stroke-linejoin="round"><path d="M9 29 22 7" stroke="#3a2342" stroke-width="6.5"/><path d="M9 29 22 7" stroke="#c98d5a" stroke-width="3.2"/><path d="M17.5 6.5 25.5 11c2.8-2.6 4-6.3 3.2-9.6-3.8.2-7.2 2-9 4.6z" fill="#e4ecf5" stroke="#3a2342" stroke-width="2.4"/><path d="M26.4 3.6c1.1 1.9.9 4.6-.7 6.6" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M18 9.5 14.3 7.4l1.8-3 3.7 2.1z" fill="#7d8796" stroke="#3a2342" stroke-width="2.2"/></svg>',
+ camera:'<svg viewBox="0 0 32 32" stroke-linejoin="round"><path d="M4 11a3 3 0 0 1 3-3h3l2-3h8l2 3h3a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#ff7ac6" stroke="#3a2342" stroke-width="2.5"/><circle cx="16" cy="17" r="5.6" fill="#3a2342"/><circle cx="16" cy="17" r="3.3" fill="#7fd3e6"/><circle cx="14.8" cy="15.8" r="1" fill="#fff"/><rect x="22.5" y="10.5" width="3" height="2" rx=".8" fill="#ffc93c"/></svg>'};
+const INAME={sign:'Sign',axe:'Axe',camera:'Camera'};let bagOpen=false,emOpen=false;
 function renderBag(){$('#bag').innerHTML=Array.from({length:8},(_,i)=>{const k=P.inv[i];return k?`<button class="slot full ${P.eq===k?'on':''}" data-item="${k}" aria-label="${INAME[k]}${P.eq===k?', holding: tap to put away':''}" title="${INAME[k]}">${ICON[k]}</button>`:'<div class="slot" aria-hidden="true"></div>'}).join('')}
 function renderEq(){const c=$('#eqChip'),show=mode==='play'&&!!P.eq&&!bagOpen&&P.eq!=='sign';c.classList.toggle('hide',!show);if(show)c.innerHTML=ICON[P.eq]+'Put away';$('#bBag').classList.toggle('on',bagOpen)}
 function toggleBag(v){bagOpen=v===undefined?!bagOpen:v;if(bagOpen)toggleEmotes(false);renderBag();$('#bag').classList.toggle('hide',!bagOpen);document.documentElement.classList.toggle('bagopen',bagOpen);renderEq()}
@@ -969,9 +1021,12 @@ function updateThomas(dt){const th=thomas;if(!th)return;const s=catAt(th.path,Da
  // a friendly cat: when someone right next to him does an emote, he does it with them
  let src=null;const near_=q=>Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z)<4.5;
  if(th.flee<=0){if(me&&mode==='play'&&me.c.emote&&near_(me))src=me;else for(const b of bots)if(b.c.emote&&near_(b)){src=b;break}}
- if(src){const k=src.c.emote.k;if(!th.c.emote||th.c.emote.k!==k)th.c.emote={k,t:0};th.mim=true}else if(th.mim){th.mim=false;th.c.emote=null}
+ if(src){th.mim=true}else if(th.mim){th.mim=false;th.c.emote=null}
  if(th.flee>0){}
- else if(th.mim&&th.talk<=0){if(th.c.emote.k!=='sleep')th.yaw=turnTo(th.yaw,Math.atan2(src.pos.x-th.pos.x,src.pos.z-th.pos.z),dt*6)}
+ else if(th.mim&&th.talk<=0){// joins in: steps to your side with a little space, then faces the camera
+  const side=th.pos.x>=src.pos.x?1:-1,tx=src.pos.x+side*1.7,tz=src.pos.z+.2,dd=Math.hypot(tx-th.pos.x,tz-th.pos.z);
+  if(dd>.12){catStep(th,tx,tz,2.4,dt);th.yaw=turnTo(th.yaw,Math.atan2(tx-th.pos.x,tz-th.pos.z),dt*10);moving=true;spd=.6;th.c.emote=null}
+  else{if(!th.c.emote||th.c.emote.k!==src.c.emote.k)th.c.emote={k:src.c.emote.k,t:0};if(th.c.emote.k!=='sleep')th.yaw=turnTo(th.yaw,Math.atan2(cam.position.x-th.pos.x,cam.position.z-th.pos.z),dt*6)}}
  else if(th.talk>0){th.talk-=dt;th.yaw=turnTo(th.yaw,th.talkYaw,dt*8);if(th.talk<=0)$('#bubble').classList.add('hide')}
  else{const dx=s.x-th.pos.x,dz=s.z-th.pos.z,d=Math.hypot(dx,dz);
   // follow his route smoothly; if he fell behind (after a chat, an emote or a scare) he trots to catch up instead of jumping
@@ -979,17 +1034,33 @@ function updateThomas(dt){const th=thomas;if(!th)return;const s=catAt(th.path,Da
   if(d>40){th.pos.x=s.x;th.pos.z=s.z}else if(!blocked&&d>.01){const sp=d>1.5?3.4:Math.max(1.7,d*4);catStep(th,s.x,s.z,sp,dt);spd=d>1.5?.9:.5}
   moving=!blocked&&(d>.08||s.moving);if(d>.15&&!blocked)th.yaw=turnTo(th.yaw,Math.atan2(dx,dz),dt*8);else if(!blocked&&s.moving)th.yaw=turnTo(th.yaw,s.yaw,dt*8)}}
  th.pos.y=groundY(th.pos.x,th.pos.z);th.c.g.position.copy(th.pos);th.c.g.rotation.y=th.yaw;th.col.x=th.pos.x;th.col.z=th.pos.z;
- animChar(th.c,dt,moving,spd);if(thr){const A=th.c.arms,w=Math.sin(T*19);A[0].rotation.z=-2.5+w*.55;A[1].rotation.z=2.5+w*.55;A[0].rotation.x=A[1].rotation.x=Math.sin(T*11)*.3}// arms flailing as he runsif(th.talk>0){const k=Math.min(1,th.talk,4.2-th.talk);th.c.head.rotation.x=(Math.sin(T*9)*.13+.06)*k;th.c.head.rotation.z+=Math.sin(T*4.5)*.06*k}else th.c.head.rotation.x=0;th.c.tail.rotation.y=Math.sin(T*(thr?9:2.6))*.4;th.c.tail.rotation.x=(thr?-.9:-.15)+Math.sin(T*1.7)*.12;
+ animChar(th.c,dt,moving,spd);if(thr){const A=th.c.arms,w=Math.sin(T*19);A[0].rotation.z=-2.5+w*.55;A[1].rotation.z=2.5+w*.55;A[0].rotation.x=A[1].rotation.x=Math.sin(T*11)*.3}/* arms flailing as he runs */if(th.talk>0){const k=Math.min(1,th.talk,TALK-th.talk);th.c.head.rotation.x=(Math.sin(T*9)*.13+.06)*k;th.c.head.rotation.z+=Math.sin(T*4.5)*.06*k}else th.c.head.rotation.x=0;th.c.tail.rotation.y=Math.sin(T*(thr?9:2.6))*.4;th.c.tail.rotation.x=(thr?-.9:-.15)+Math.sin(T*1.7)*.12;
  {const tk=th.talk>0;th.c.tag.visible=!tk;if(me&&me.c.tag&&P.username)me.c.tag.visible=!tk}// name tags step aside for the close-up
  if(th.talk>0){V.set(th.pos.x,th.pos.y+1.85,th.pos.z).project(cam);const b=$('#bubble');b.style.left=(V.x*.5+.5)*gW()+'px';b.style.top=(-V.y*.5+.5)*gH()+'px'}}
+// Thomas knows his island: a random fact, built from the island itself
+function islandFact(){const n=(island&&island.name)||'this island',nT=trees.filter(t=>Math.hypot(t.x,t.z)<29).length,nP=trees.length-nT,ns=signs.length,here=party.length;
+ const F=[`${n} has ${nT} trees and ${nP} palm trees. I've napped under every one.`,
+  ns?`There ${ns===1?'is 1 sign':'are '+ns+' signs'} on ${n} right now. I read them all, twice.`:`Nobody has put up a sign on ${n} yet. You could be the first!`,
+  `The dock on ${n} points east, so it catches every sunrise.`,
+  `${n} is about ${Math.round(74*(1+.03))} steps from one beach to the other.`,
+  `You can swim a little way out from ${n}, but the sea gets big fast. Stay close!`,
+  `Friends can visit ${n} with the code ${(island&&island.code)||'on your menu'}.`,
+  `It's ${TOD.last||'a lovely time'} on ${n}. Island time follows the host's clock.`,
+  here>1?`There are ${here} islanders on ${n} right now. Busy day!`:`It's just us on ${n} right now. Peaceful, isn't it?`,
+  `The mailbox by the dock on ${n} works for everyone. Send a photo sometime!`,
+  `The sand on ${n} is warmest in the afternoon. Perfect for a nap.`];
+ return F[Math.floor(Math.random()*F.length)]}
 const CAREFUL=['Please be careful with that thing!','You nearly gave me a heart attack! Please be careful!','That axe is for trees, not cats!','Phew... I thought I was done for. Please be careful!'];
-function talkThomas(){thomas.talk=4.2;thomas.talkYaw=Math.atan2(me.pos.x-thomas.pos.x,me.pos.z-thomas.pos.z)+1.05;// he faces the camera, with you just off to one side
+const TALK=6;
+function talkThomas(){thomas.talk=TALK;thomas.talkYaw=Math.atan2(me.pos.x-thomas.pos.x,me.pos.z-thomas.pos.z)+1.05;// he faces the camera, with you just off to one side
  const sorry=thomas.chasedMe&&Date.now()-thomas.chasedMe<300000;thomas.chasedMe=0;// he remembers being chased for a few minutes
- const b=$('#bubble');b.textContent=sorry?CAREFUL[Math.floor(Math.random()*CAREFUL.length)]:'Welcome to your island!';b.classList.remove('hide');stopEmote();me.yaw=Math.atan2(thomas.pos.x-me.pos.x,thomas.pos.z-me.pos.z)}
+ const b=$('#bubble');const nm=(P.username||'').trim()||'friend',gifts=P.thomasMail|0;
+ b.textContent=sorry?CAREFUL[Math.floor(Math.random()*CAREFUL.length)]:gifts?(gifts>1?`Thank you for the ${gifts} photos, ${nm}! They're going straight on my fridge.`:`Thank you for the photo, ${nm}! It's going straight on my fridge.`):`Hi ${nm}! ${islandFact()}`;
+ if(gifts&&!sorry){P.thomasMail=0;save('thomas mail')}b.classList.remove('hide');stopEmote();me.yaw=Math.atan2(thomas.pos.x-me.pos.x,thomas.pos.z-me.pos.z)}
 
 /* ---------- time of day: follows the host's clock ---------- */
 const TOD={shift:0,n:0,last:''},C3=c=>new THREE.Color(c),tmpC=new THREE.Color();
-const SKY=[C3('#8fe3ff'),C3('#16224e'),C3('#ff9d7a')],WAT=[C3('#3cc4d4'),C3('#17507a')],HSK=[C3('#fff4e0'),C3('#93a9ff')],HGR=[C3('#6fb6c8'),C3('#223c5c')],SUNC=[C3('#fff0d0'),C3('#aebfff'),C3('#ffb070')];
+const SKY=[C3('#86d8f2'),C3('#0c1433'),C3('#f0906e')],WAT=[C3('#36b8c9'),C3('#0e3556')],HSK=[C3('#f6ecdc'),C3('#6f86d8')],HGR=[C3('#5fa4b6'),C3('#152842')],SUNC=[C3('#fff0d0'),C3('#aebfff'),C3('#ffb070')];
 const sky=new THREE.Group();scene.add(sky);
 const stars=(()=>{const n=500,a=new Float32Array(n*3);for(let i=0;i<n;i++){const u=Math.random()*6.28,v=Math.random()*.9+.05,r=150;a[i*3]=Math.cos(u)*Math.cos(v)*r;a[i*3+1]=Math.sin(v)*r;a[i*3+2]=Math.sin(u)*Math.cos(v)*r}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(a,3));const p=new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:2,sizeAttenuation:false,transparent:true,opacity:0,fog:false,depthWrite:false}));sky.add(p);return p})();
@@ -1000,9 +1071,9 @@ function updateTOD(){const hr=hostMinutes()/60;
  const d=hr>=17.5&&hr<21?Math.sin(clamp((hr-17.5)/3.5,0,1)*Math.PI):hr>=5&&hr<8?Math.sin(clamp((hr-5)/3,0,1)*Math.PI)*.8:0;// sunrise and sunset glow
  tmpC.copy(SKY[0]).lerp(SKY[1],n).lerp(SKY[2],d*.5);scene.background.copy(tmpC);scene.fog.color.copy(tmpC);
  water.material.color.copy(WAT[0]).lerp(WAT[1],n);
- hemi.color.copy(HSK[0]).lerp(HSK[1],n);hemi.groundColor.copy(HGR[0]).lerp(HGR[1],n);hemi.intensity=lerp(.78,.4,n);
- sun.color.copy(SUNC[0]).lerp(SUNC[1],n).lerp(SUNC[2],d*.7);sun.intensity=lerp(.82,.36,n);
- lamp.intensity=n*1.1;stars.material.opacity=n;moon.material.opacity=n;moon.visible=n>.02;sky.position.copy(cam.position);
+ hemi.color.copy(HSK[0]).lerp(HSK[1],n);hemi.groundColor.copy(HGR[0]).lerp(HGR[1],n);hemi.intensity=lerp(.6,.2,n)+d*.04;
+ sun.color.copy(SUNC[0]).lerp(SUNC[1],n).lerp(SUNC[2],d*.7);sun.intensity=lerp(.62,.12,n);
+ lamp.intensity=n*1.25;stars.material.opacity=n;moon.material.opacity=n;moon.visible=n>.02;sky.position.copy(cam.position);
  TOD.n=n;TOD.hr=hr;const m=Math.floor(hostMinutes()),h12=(Math.floor(m/60)+11)%12+1,txt=h12+':'+String(m%60).padStart(2,'0')+(m<720?' AM':' PM');
  if(txt!==TOD.last){TOD.last=txt;$('#ckT').textContent=txt.slice(0,-3);$('#ckA').textContent=txt.slice(-2);
   const tzo=NET.on&&NET.tzo!=null?NET.tzo:-new Date().getTimezoneOffset(),dd=new Date(Date.now()+(tzo+TOD.shift*60)*60000);// the host's calendar date
@@ -1030,7 +1101,7 @@ let paused=false;
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  if(t.id==='burger')openModal('mMenu');
  if(t.hasAttribute('data-close')||e.target.classList.contains('modal'))closeModals();
- const go=t.dataset.go;if(go==='char'){closeModals();openCustom(false)}if(go==='share')openShare();if(go==='flist'){renderFList();openModal('mFList')}if(go==='friends'){renderFriends();openModal('mFriends')}
+ const go=t.dataset.go;if(go==='char'){closeModals();openCustom(false)}if(go==='share')openShare();if(go==='flist'){renderFList();openModal('mFList')}if(go==='photos')openPhotos();if(go==='friends'){renderFriends();openModal('mFriends')}
  if(go==='leave'){const others=party.filter(p=>!p.you);$('#leaveTxt').textContent=others.length?`The host key will stay with ${others[0].name}. Your character and progress are saved.`:`You're the last one here, so the island gets saved to the database as you leave.`;openModal('mLeave')}
  if(t.dataset.kick)removeBot(t.dataset.kick)});
 document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModals()}));
@@ -1111,6 +1182,7 @@ const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,
   if(m.t==='sign'){if(m.op==='add'&&!signs.some(s=>s.id===m.item.id))addSign(m.item,true);const s=signs.find(q=>q.id===m.id);if(s&&m.op==='edit')retextSign(s,m.text);if(s&&m.op==='remove')dropSign(s)}
   if(m.t==='look'){const b=who(m.id);if(b){b.app=m.app;b.name=m.name;scene.remove(b.c.g);const hk=b.c.heldK;b.c=buildChar(b.app,b.name);setHeld(b.c,hk);b.c.g.position.copy(b.pos);scene.add(b.c.g);renderHUD()}}
   if(m.t==='chat'){const b=who(m.id);if(b)sayOver(b,m.text)}
+  if(m.t==='mail'){toast((m.from||'A friend')+' sent you mail! Check the mailbox by the dock.');checkMail()}
   if(m.t==='lv'){const b=who(m.id);if(b){b.level=m.level;b.xp=0;renderHUD()}}}
 };
 function netAdd(p,quiet){if(party.some(q=>q.id===p.id))return;const b={id:p.id,slot:p.s,vx:0,vz:0,t0:performance.now(),name:p.name,home:p.home||'',app:p.app&&p.app.head?p.app:randomApp(),level:p.level||1,xp:Math.min(100,(p.xp||0)/need(p.level||1)*100),net:true};
@@ -1121,17 +1193,18 @@ function netFx(b,k,a){const c=b.c;
  if(k===2)c.emote={k:'wave',t:0};
  if(k===3&&trees[a])shakeTree(trees[a]);
  if(k===4)startAct(c,'whack');
- if(k===5)startAct(c,'axe'+clamp(a,1,3),a===3?()=>ring(b.pos.x+Math.sin(c.g.rotation.y)*1.2,b.pos.z+Math.cos(c.g.rotation.y)*1.2,'#ffe27a'):null);
+ if(k===5)startAct(c,'axe'+clamp(a,1,3),null);
  if(k===6)c.emote=a>0&&EMOTES[a-1]?{k:EMOTES[a-1],t:0}:null;
  if(k===7)setHeld(c,ID_ITEM[a]||null);
- if(k===8)c.map=a===1}
+ if(k===8)c.map=a===1;
+ if(k===9){c.head.getWorldPosition(V2);for(let i=0;i<4;i++)spark(V2)}}
 function refreshFriends(){if(!$('#mFriends').classList.contains('hide'))renderFriends()}
 async function joinOnline(code){$('#cErr').textContent='';try{const is=await NET.api('/api/island/'+encodeURIComponent(code));if(!is){$('#cErr').textContent='No island has that code. Check it with your friend.';return}NET.connect(is.code)}
  catch(e){$('#cErr').textContent='Could not reach the island: '+e.message}}
 
 /* ---------- flow ---------- */
 function hideGameUI(){cancelPlacing();closeMap();toggleBag(false);toggleEmotes(false);['#hud','#side','#act','#tools','#eqChip','#clock','#bubble','#chatBar'].forEach(s=>$(s).classList.add('hide'));for(const s of says)s.d.remove();says.length=0;sticks.L=null;$('#stickL').classList.add('hide')}
-function startPlay(){mode='play';['#hud','#side','#tools','#clock'].forEach(s=>$(s).classList.remove('hide'));renderHUD();renderEq();if(P.eq==='sign')startPlacing(true)}
+function startPlay(){mode='play';checkMail();['#hud','#side','#tools','#clock'].forEach(s=>$(s).classList.remove('hide'));renderHUD();renderEq();if(P.eq==='sign')startPlacing(true)}
 const signedIn=()=>NET.on?!!(NET.token&&P.username):!!P.username;
 function showTitle(){mode='title';hideGameUI();$('#title').classList.remove('hide');$('#gid').textContent=NET.on?'':'(offline demo)';
  if(!island)loadIsland({code:'DEMO',name:'',seed:hash('demo'+Date.now()%7),items:[]},true);
@@ -1215,7 +1288,7 @@ function mapMesh(c){const g=new THREE.Group(),piv=new THREE.Group();piv.rotation
  const rolls=[-1,1].map(s=>{const r=mesh(new THREE.CylinderGeometry(.035,.035,MAPH+.04,10),tm('#d9b779'));r.position.x=s*MAPW/2;tilt.add(r);return r});
  g.userData={paper,rolls,face:f};g.visible=false;c.g.add(g);return g}
 function mapTool(){if(mode!=='play'||!me||paused)return;mapOpen?closeMap():openMap()}
-function openMap(){if(mapOpen||mode!=='play'||!me||me.c.swim||me.jy>0)return;toggleBag(false);toggleEmotes(false);stopEmote();if(P.eq==='sign')equip(null);
+function openMap(){if(mapOpen||mode!=='play'||!me||me.c.swim||me.jy>0)return;if(P.eq==='camera')equip(null);toggleBag(false);toggleEmotes(false);stopEmote();if(P.eq==='sign')equip(null);
  if(thomas&&thomas.talk>0){thomas.talk=0;$('#bubble').classList.add('hide')}mapOpen=true;me.c.map=true;mapT=0;mapLook.x=mapLook.y=0;mapLook.on=false;mapLook.k=0;drawMap();NET.fx(8,1);$('#bMap').classList.add('on')}
 function closeMap(){if(!mapOpen)return;mapOpen=false;if(me){me.c.map=false;me.c.head.visible=true}NET.fx(8,0);$('#bMap').classList.remove('on')}
 $('#bMap').onclick=mapTool;
@@ -1284,6 +1357,8 @@ function updateCam(dt){
   camL.addScaledVector(V3,mapLook.x*MAPW*.3*k).addScaledVector(V4,-mapLook.y*MAPH*.3*k);// look around: pan and lean in closer
   camT.copy(camL).addScaledVector(V2,Math.max(d,dw)*(1-.42*k));
   cam.position.lerp(camT,1-Math.exp(-dt*4.5));cam.lookAt(camL);return}
+ if(P.eq==='camera'&&me){me.c.head.getWorldPosition(V2);const fx=Math.sin(me.yaw),fz=Math.cos(me.yaw);camT.set(V2.x+fx*.35,V2.y+.05,V2.z+fz*.35);
+  cam.position.lerp(camT,1-Math.exp(-dt*9));camL.set(camT.x+fx*6,camT.y-.35,camT.z+fz*6);cam.lookAt(camL);return}
  const p=me.pos;const far=cam.aspect<1.4?1.25:1;camT.set(p.x,p.y+11.5*far,p.z+8.6*far);cam.position.lerp(camT,1-Math.exp(-dt*6));camL.set(p.x,p.y+.6,p.z);
  if(camShake>0){camShake-=dt;const k=camShake*.9;camL.x+=(Math.random()-.5)*k;camL.y+=(Math.random()-.5)*k}cam.lookAt(camL)}
 const dragging=()=>false;
@@ -1297,12 +1372,88 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  if(mode==='custom'&&me)animChar(me.c,dt,false);
  if(mode==='intro')updateIntro(dt);
  if(island&&mode!=='title')updateBots(dt);
- if(island)updateThomas(dt);updateMap(dt);updateTOD();if(me)lamp.position.set(me.pos.x,me.pos.y+2.4,me.pos.z+.8);
+ if(island)updateThomas(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);updateTOD();if(me)lamp.position.set(me.pos.x,me.pos.y+2.4,me.pos.z+.8);
  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;if(!p.ng)p.vy-=12*dt;p.m.position.x+=p.vx*dt;p.m.position.y+=p.vy*dt;p.m.position.z+=p.vz*dt;p.m.scale.setScalar(Math.max(.01,p.life/(p.l0||.7))*(p.ng?.6:1));if(p.life<=0){scene.remove(p.m);p.m.material.dispose();parts.splice(i,1)}}
  NET.tick();syncFriends(dt);updateCam(dt);updateSays(dt);renderPassport(dt);
- {const[sx,sy,sz]=sunDir();if(me){sun.position.set(me.pos.x+sx,sy,me.pos.z+sz);sun.target.position.copy(me.pos)}else{sun.position.set(sx,sy,sz);sun.target.position.set(0,0,0)}}
+ {const[sx,sy,sz]=sunDir();if(me){const g=2,fx=Math.round(me.pos.x/g)*g,fz=Math.round(me.pos.z/g)*g;sun.position.set(fx+sx,sy,fz+sz);sun.target.position.set(fx,0,fz)}/* follows you on the ground (not up into a jump), in steps, so shadows don't jump or shimmer */else{sun.position.set(sx,sy,sz);sun.target.position.set(0,0,0)}}
  for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.life-=dt;V.set(f.x,f.y+(1.2-f.life)*1.2,f.z).project(cam);f.d.style.left=(V.x*.5+.5)*gW()+'px';f.d.style.top=(-V.y*.5+.5)*gH()+'px';f.d.style.opacity=Math.min(1,f.life*2);if(f.life<=0){f.d.remove();floats.splice(i,1)}}
- R.render(scene,cam)}
+ R.render(scene,cam);if(snapQ){snapQ=false;capturePhoto()}}
+
+/* ---------- rings of moving water around swimmers ---------- */
+const ringGeo=new THREE.RingGeometry(.42,.52,40);ringGeo.rotateX(-Math.PI/2);
+const ringOwners=new Set();
+function updateSwimFx(dt){const live=new Set([me,...bots].filter(Boolean).map(o=>o.c));for(const c of ringOwners)if(!live.has(c)){c.wr.forEach(m=>{scene.remove(m);m.material.dispose()});c.wr=null;ringOwners.delete(c)}
+ for(const o of[me,...bots]){if(!o||!o.c)continue;const c=o.c,on=!!c.swim&&!!c.g.parent;
+ if(!c.wr){if(!on)continue;c.wr=[0,1].map(()=>{const m=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,depthWrite:false}));m.renderOrder=2;scene.add(m);return m});ringOwners.add(c)}
+ c.wr.forEach((m,k)=>{m.visible=on;if(!on)return;const ph=(T*(c.swimMove?1.1:.6)+k*.5)%1;m.position.set(o.pos.x,-.43,o.pos.z);m.scale.setScalar(.8+ph*(c.swimMove?1.6:1.1));m.material.opacity=(1-ph)*.55});
+ if(on&&!c.swimMove){c.drip=(c.drip||0)-dt;if(c.drip<=0){c.drip=.7+Math.random()*.9;splash(o.pos.x+(Math.random()-.5)*.6,o.pos.z+(Math.random()-.5)*.6,2)}}}}
+
+/* ---------- camera: look through the viewfinder and take photos ---------- */
+let snapQ=false,snapCD=0;
+function setSmile(c,on){if(!c.smileParts||c.smiling===on)return;c.smiling=on;c.smileParts.forEach(m=>m.visible=on);c.mouthParts.forEach(m=>m.visible=!on)}
+function updateCamera(dt){const on=P.eq==='camera'&&mode==='play'&&!!me;
+ // whoever is in the viewfinder smiles for the photo; Thomas sometimes waves
+ if(on){cam.getWorldDirection(V3);for(const o of[...bots,thomas]){if(!o||!o.c||!o.c.g.parent)continue;V4.set(o.pos.x-cam.position.x,o.pos.y+1-cam.position.y,o.pos.z-cam.position.z);const d=V4.length();
+  if(d<16&&V4.normalize().dot(V3)>.93){o.c.smileT=.5;if(o===thomas&&!o.mim&&!(o.talk>0)&&!(o.flee>0)&&!o.c.emote&&(o.waveCD||0)<=0){o.waveCD=7;if(Math.random()<.45)o.c.emote={k:'wave',t:0}}}}}
+ for(const o of[...bots,thomas]){if(!o||!o.c)continue;o.c.smileT=Math.max(0,(o.c.smileT||0)-dt);setSmile(o.c,o.c.smileT>0);if(o.waveCD>0)o.waveCD-=dt}if(me)me.c.g.visible=!on||(cam.position.distanceTo(me.pos)>3.2);// you're behind the lens
+ $('#vf').classList.toggle('hide',!on);$('#clock').style.visibility=on?'hidden':'';$('#shutter').classList.toggle('hide',!on||paused);if(snapCD>0)snapCD-=dt}
+function snap(){if(snapCD>0)return;snapCD=.6;snapQ=true;const f=$('#flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');shutterSound();haptic();NET.fx(9)}
+function shutterSound(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running'){AC.resume();return}const t=AC.currentTime,n=AC.sampleRate*.09,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);
+ for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)*(i<n*.3||i>n*.45?1:.2);const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.value=.35;s.connect(g);g.connect(AC.destination);s.start(t)}catch(e){}}
+function capturePhoto(){try{const src=R.domElement,W=src.width,H=src.height,ar=16/9;let sw=W,sh=W/ar;if(sh>H){sh=H;sw=H*ar}
+ const c=document.createElement('canvas');c.width=640;c.height=360;c.getContext('2d').drawImage(src,(W-sw)/2,(H-sh)/2,sw,sh,0,0,640,360);
+ addPhoto({src:c.toDataURL('image/jpeg',.75)});toast('Saved to Photos')}catch(e){toast('Could not take that photo')}}
+$('#shutter').addEventListener('click',e=>{e.stopPropagation();snap()});
+$('#shutter').addEventListener('pointerdown',e=>e.stopPropagation());
+// photos live on this device (newest first), up to 30
+const PH_MAX=30;let photos=store.get('th_photos',[])||[];
+function savePhotos(){for(;;){try{localStorage.setItem('th_photos',JSON.stringify(photos));return true}catch(e){if(photos.length<=1)return false;photos.pop()}}}
+function addPhoto(ph){photos.unshift({id:'ph'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),t:Date.now(),...ph});if(photos.length>PH_MAX)photos.length=PH_MAX;savePhotos()}
+let curPhoto=null,delArm=false;
+function openPhotos(){const g=$('#pgrid');g.innerHTML=photos.length?photos.map(p=>`<button data-ph="${p.id}" aria-label="Photo${p.from?' from '+esc(p.from):''}"><img src="${p.src}" alt=""></button>`).join(''):'<p class="fempty">No photos yet. Take the camera out of your backpack and tap to snap one.</p>';openModal('mPhotos')}
+$('#pgrid').addEventListener('click',e=>{const b=e.target.closest('[data-ph]');if(b)openPhoto(b.dataset.ph)});
+function openPhoto(id){curPhoto=photos.find(p=>p.id===id);if(!curPhoto)return;delArm=false;$('#phDel').textContent='Delete';$('#phImg').src=curPhoto.src;
+ $('#phFrom').classList.toggle('hide',!curPhoto.from);$('#phFrom').textContent=curPhoto.from?'From '+curPhoto.from:'';openModal('mPhoto')}
+$('#phBack').onclick=openPhotos;
+$('#phDel').onclick=()=>{if(!curPhoto)return;if(!delArm){delArm=true;$('#phDel').textContent='Tap again to delete';return}photos=photos.filter(p=>p!==curPhoto);savePhotos();curPhoto=null;toast('Photo deleted');openPhotos()};
+$('#phSend').onclick=()=>{if(!curPhoto)return;const fl=friends();
+ $('#sendList').innerHTML=`<button class="btn ghost frow" data-to="thomas"><div class="av cat"></div><div class="fi"><span class="fn">Thomas</span><span class="fh">The island cat</span></div></button>`+
+  (fl.length?fl.map(f=>{const a=fixApp({...(f.app||{})});return`<button class="btn ghost frow" data-to="${esc(f.id)}"><div class="av" style="--s:${esc(a.skin)};--h:${esc(a.hair==='none'?a.skin:a.hairC)}"></div><div class="fi"><span class="fn">${esc(f.name)}</span><span class="fh">${esc(f.home||'')}</span></div></button>`}).join('')
+  :'<p class="fempty">Add friends from their passport to send them photos too.</p>');openModal('mSend')};
+$('#sendList').addEventListener('click',async e=>{const b=e.target.closest('[data-to]');if(!b||!curPhoto||b.disabled)return;const to=b.dataset.to;
+ if(to==='thomas'){P.thomasMail=(P.thomasMail|0)+1;save('mail thomas',true);closeModals();toast('Sent to Thomas! Say hi to him next time.');return}
+ const f=friends().find(x=>x.id===to);if(!f)return;
+ if(!NET.on||!NET.token){closeModals();toast('Sent to '+f.name+'! (Offline demo: real mail needs the live game.)');return}
+ b.disabled=true;try{await NET.api('/api/mail/send',{token:NET.token,to,img:curPhoto.src,fromName:P.username});NET.send({t:'mailping',to});closeModals();toast('Sent to '+f.name+'! It\'s waiting in their mailbox.')}
+ catch(err){b.disabled=false;toast('Could not send: '+err.message)}});
+// mailbox by the dock: everyone's own mail shows here, with a badge when something's waiting
+let mailbox=null,mailN=0,mailT=0;
+function buildMailbox(x,z){const g=new THREE.Group();g.position.set(x,groundY(x,z),z);g.rotation.y=Math.PI/2;g.scale.setScalar(1.3);// door faces the dock path
+ const post=mesh(new THREE.CylinderGeometry(.08,.1,1.1,8),tm('#8b5a3c'));post.position.y=.55;g.add(post);
+ const box=mesh(new THREE.BoxGeometry(.46,.42,.7),tm('#2ec4b6'));box.position.y=1.25;g.add(box);
+ const lid=mesh(new THREE.CylinderGeometry(.23,.23,.7,14,1,false,0,Math.PI),tm('#2ec4b6'));lid.rotation.z=Math.PI/2;lid.rotation.y=Math.PI/2;lid.position.y=1.46;g.add(lid);
+ const door=mesh(new THREE.BoxGeometry(.4,.36,.04),tm('#fff1d0'));door.position.set(0,1.26,.36);g.add(door);
+ const fp=new THREE.Group();fp.position.set(.25,1.3,-.1);g.add(fp);const fs=mesh(new THREE.BoxGeometry(.04,.4,.04),tm('#8b5a3c'));fs.position.y=.2;fp.add(fs);
+ const fl=mesh(new THREE.BoxGeometry(.04,.14,.2),tm('#ff5b6b'));fl.position.set(0,.33,.09);fp.add(fl);fp.rotation.x=1.4;
+ islandG.add(g);
+ const cv=document.createElement('canvas');cv.width=cv.height=128;const x2=cv.getContext('2d');x2.fillStyle='#ff5b6b';x2.strokeStyle='#3a2342';x2.lineWidth=8;x2.beginPath();x2.arc(64,64,54,0,7);x2.fill();x2.stroke();
+ x2.fillStyle='#fff';x2.lineWidth=6;x2.beginPath();x2.rect(32,44,64,42);x2.fill();x2.stroke();x2.beginPath();x2.moveTo(32,44);x2.lineTo(64,70);x2.lineTo(96,44);x2.stroke();
+ const badge=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false}));badge.scale.set(.8,.8,.8);badge.renderOrder=5;badge.visible=false;islandG.add(badge);
+ mailbox={x,z,r:.4,mail:true,g,flag:fp,badge};colliders.push(mailbox)}
+function updateMailbox(dt){if(!mailbox)return;const on=mailN>0;mailbox.badge.visible=on;if(on)mailbox.badge.position.set(mailbox.x,mailbox.g.position.y+2.75+Math.sin(T*3)*.12,mailbox.z);
+ mailbox.flag.rotation.x=lerp(mailbox.flag.rotation.x,on?0:1.4,Math.min(1,dt*5));
+ if(mode==='play'){mailT-=dt;if(mailT<=0)checkMail()}}
+async function checkMail(){mailT=45;if(!NET.on||!NET.token)return;try{const d=await NET.api('/api/mail/count',{token:NET.token});const was=mailN;mailN=d.n|0;if(mailN>was&&mode==='play'&&was>=0&&mailT>0)renderHUD&&0}catch(e){}}
+async function openMailbox(){const L=$('#mailList');openModal('mMail');
+ if(!NET.on||!NET.token){L.innerHTML='<p class="fempty">No mail right now. (In the offline demo, mail can\'t arrive.)</p>';return}
+ L.innerHTML='<p class="fempty">Opening the mailbox…</p>';
+ try{const d=await NET.api('/api/mail/list',{token:NET.token});const items=(d.items||[]).sort((a,b)=>b.t-a.t);mailN=items.length;renderMail(items)}catch(e){L.innerHTML='<p class="fempty">The mailbox is stuck. Try again in a moment.</p>'}}
+function renderMail(items){const L=$('#mailList');L._items=items;
+ L.innerHTML=items.length?items.map(m=>`<div class="mrow"><div class="th"><img src="${m.img}" alt=""></div><div class="mi">Photo from ${esc(m.fromName||'a friend')}<small>${esc(fmtSeen(m.t))}</small></div><button class="btn alt" data-keep="${esc(m.id)}">Keep</button><button class="btn ghost" data-drop="${esc(m.id)}">Discard</button></div>`).join('')
+  :'<p class="fempty">No mail right now. Photos your friends send you will show up here.</p>'}
+$('#mailList').addEventListener('click',async e=>{const b=e.target.closest('[data-keep],[data-drop]');if(!b)return;const L=$('#mailList'),id=b.dataset.keep||b.dataset.drop,m=(L._items||[]).find(x=>x.id===id);if(!m)return;
+ b.disabled=true;try{await NET.api('/api/mail/take',{token:NET.token,id});if(b.dataset.keep){addPhoto({src:m.img,from:m.fromName||'a friend'});toast('Saved to Photos')}else toast('Discarded');
+  L._items=L._items.filter(x=>x!==m);mailN=L._items.length;renderMail(L._items)}catch(err){b.disabled=false;toast('Could not reach the mailbox: '+err.message)}});
 
 /* ---------- tactile buttons: press in, spring back, a soft pop and a haptic tick ---------- */
 let AC=null;

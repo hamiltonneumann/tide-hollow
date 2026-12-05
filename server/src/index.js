@@ -99,6 +99,22 @@ export default {
         const r = await sheets(env, 'getIsland', { island_code: code });
         return json({ ok: true, data: r && { code: r.island.island_code, name: r.island.name, seed: Number(r.island.seed), owner: r.island.owner_id } });
       }
+      // mail: photos sent to a friend wait in their mailbox (one Mailbox object per player) until they keep or discard them
+      const mm = p.match(/^\/api\/mail\/(send|list|count|take)$/);
+      if (mm && req.method === 'POST') {
+        const b = await body(req), pid = await verifyToken(env, b.token);
+        if (!pid) return json({ ok: false, error: 'auth' }, 401);
+        const box = id => env.MAILBOX.get(env.MAILBOX.idFromName(id));
+        if (mm[1] === 'send') {
+          const to = String(b.to || ''), img = String(b.img || '');
+          if (!/^p_[A-Za-z0-9]{4,20}$/.test(to) || to === pid) return json({ ok: false, error: 'bad recipient' }, 400);
+          if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(img) || img.length > 300000) return json({ ok: false, error: 'bad photo' }, 400);
+          const r = await box(to).fetch('https://mail/add', { method: 'POST', body: JSON.stringify({ from: pid, fromName: clean(b.fromName, 14) || 'A friend', img, note: clean(b.note, 80) }) });
+          return json(await r.json());
+        }
+        const r = await box(pid).fetch('https://mail/' + mm[1], { method: 'POST', body: JSON.stringify({ id: String(b.id || '') }) });
+        return json(await r.json());
+      }
       const w = p.match(/^\/ws\/([A-Za-z0-9-]+)$/);
       if (w) {
         if (req.headers.get('upgrade') !== 'websocket') return json({ ok: false, error: 'expected websocket' }, 426);
@@ -170,7 +186,7 @@ export class Island extends DurableObject {
         p.x = q[1] / 100; p.z = q[2] / 100; p.yaw = q[3] / 100;
         this.othersRaw(ws, '[1,' + p.slot + ',' + q.slice(1).join(',') + ']');
       } else if (q[0] === 2 && q.length === 3 && q[1] >= 1 && q[1] <= 9) { // effect [2, kind, arg]: 1 jump (style), 2 wave, 3 shake tree #arg, 4 whack, 5 axe swing, 6 emote, 7 hold item
-        if (q[1] === 7) p.eq = q[2] >= 0 && q[2] <= 2 ? q[2] : 0; // remembered so late joiners see what you hold
+        if (q[1] === 7) p.eq = q[2] >= 0 && q[2] <= 3 ? q[2] : 0; // remembered so late joiners see what you hold
         this.othersRaw(ws, '[2,' + p.slot + ',' + q[1] + ',' + q[2] + ']');
       }
       return;
@@ -182,7 +198,7 @@ export class Island extends DurableObject {
       if (!id) { this.send(ws, { t: 'error', error: 'auth' }); return ws.close(4003, 'auth'); }
       for (const [w, q] of this.players) if (q.id === id) { this.players.delete(w); try { w.close(4001, 'replaced'); } catch {} }
       const me = { id, name: clean(m.name, 14) || 'Islander', home: clean(m.home, 20), app: m.app && typeof m.app === 'object' ? m.app : {}, level: +m.level || 1, xp: +m.xp || 0,
-        shells: +m.shells || 0, fruit: +m.fruit || 0, x: +m.x || 0, z: +m.z || 0, yaw: 0, eq: [0, 1, 2].includes(+m.eq) ? +m.eq : 0,
+        shells: +m.shells || 0, fruit: +m.fruit || 0, x: +m.x || 0, z: +m.z || 0, yaw: 0, eq: [0, 1, 2, 3].includes(+m.eq) ? +m.eq : 0,
         tzo: Number.isFinite(+m.tzo) && Math.abs(+m.tzo) <= 840 ? Math.round(+m.tzo) : 0, joined: Date.now(), ready: false, slot: -1 }; // tzo: minutes ahead of UTC (the host's clock sets island time)
       me.slot = this.freeSlot();
       this.players.set(ws, me);
@@ -248,6 +264,11 @@ export class Island extends DurableObject {
         this.others(ws, { t: 'chat', id: p.id, text });
         break;
       }
+      case 'mailping': { // tell a friend on this island that mail just arrived for them
+        const to = String(m.to || '');
+        for (const [w, q] of this.players) if (q.id === to && q.ready) this.send(w, { t: 'mail', from: p.name });
+        break;
+      }
       case 'emote':
         this.others(ws, { t: 'emote', id: p.id, e: clean(m.e, 12) });
         break;
@@ -286,6 +307,25 @@ export class Island extends DurableObject {
     if (this.list().length === 0) return;
     await this.save('autosave');
     this.ctx.storage.setAlarm(Date.now() + AUTOSAVE_MS);
+  }
+}
+
+const MAIL_MAX = 30;
+export class Mailbox extends DurableObject {
+  async fetch(req) {
+    const op = new URL(req.url).pathname.slice(1), b = await req.json().catch(() => ({})), st = this.ctx.storage;
+    const all = async () => [...(await st.list({ prefix: 'm:' })).values()];
+    if (op === 'add') {
+      const t = Date.now(), id = t.toString(36) + Math.random().toString(36).slice(2, 7);
+      await st.put('m:' + id, { id, t, from: b.from, fromName: b.fromName, img: b.img, note: b.note || '' });
+      const keys = [...(await st.list({ prefix: 'm:' })).keys()];
+      if (keys.length > MAIL_MAX) await st.delete(keys.slice(0, keys.length - MAIL_MAX)); // oldest go first
+      return json({ ok: true, data: { id } });
+    }
+    if (op === 'count') return json({ ok: true, data: { n: (await st.list({ prefix: 'm:' })).size } });
+    if (op === 'list') return json({ ok: true, data: { items: await all() } });
+    if (op === 'take') { await st.delete('m:' + b.id); return json({ ok: true, data: {} }); }
+    return json({ ok: false, error: 'not found' }, 404);
   }
 }
 
