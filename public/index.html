@@ -770,7 +770,7 @@ addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 const gp=e=>ROT?{x:e.clientY,y:VW-e.clientX}:{x:e.clientX,y:e.clientY};
 // taps: one tap = action, two quick taps = jump
 let tapT=0,tapTimer=null;
-function tap(){const n=performance.now();if(n-tapT<320){clearTimeout(tapTimer);tapTimer=null;tapT=0;jump();return}
+function tap(){if(P.eq==='camera'){doAction();return}/* camera: snap right away, no double-tap wait */const n=performance.now();if(n-tapT<320){clearTimeout(tapTimer);tapTimer=null;tapT=0;jump();return}
  tapT=n;tapTimer=setTimeout(()=>{tapTimer=null;doAction()},300)}
 cv.addEventListener('pointerdown',e=>{if(mode!=='play')return;
  if(e.pointerType==='mouse'){if(e.button===0)tap();return}
@@ -793,7 +793,7 @@ const SWIM_AT=37.3,SWIM_MAX=42.5;
 const isSwim=(x,z)=>!onDock(x,z)&&Math.hypot(x,z)>SWIM_AT*shapeF(Math.atan2(z,x));
 function baseY(o,dt){const sw=o.c.swim,ty=sw?-.45-.85*o.c.h+.1+Math.sin(T*3+o.c.h*9)*.04:groundY(o.pos.x,o.pos.z);o.by=o.by===undefined?ty:lerp(o.by,ty,Math.min(1,dt*(sw?6:ty>o.by?16:12)));return o.by}
 // First jump is a kick; jump again in the air for a double jump that flips
-function jump(){if(!me||mode!=='play'||me.c.swim)return;if(mapOpen){closeMap();return}
+function jump(){if(!me||mode!=='play'||me.c.swim||P.eq==='camera')return;if(mapOpen){closeMap();return}
  if(me.jy>0){if(me.dbl)return;me.dbl=true;me.vy=8.2;me.c.air=0;me.c.jst='flip';NET.fx(1,1);return}
  me.vy=8.5;me.jy=.001;me.dbl=false;me.c.air=0;me.c.jst='kick';stopEmote();NET.fx(1,0)}
 function resolve(x,z,r){for(const c of colliders){const dx=x-c.x,dz=z-c.z,d=Math.hypot(dx,dz),m=r+c.r;if(d<m&&d>1e-4){x=c.x+dx/d*m;z=c.z+dz/d*m}}return[x,z]}
@@ -1409,7 +1409,7 @@ function updateCamera(dt){const out=P.eq==='camera'&&mode==='play'&&!!me,on=out&
  if(on){cam.getWorldDirection(V3);for(const o of[...bots,thomas]){if(!o||!o.c||!o.c.g.parent)continue;V4.set(o.pos.x-cam.position.x,o.pos.y+1-cam.position.y,o.pos.z-cam.position.z);const d=V4.length();
   if(d<16&&V4.normalize().dot(V3)>.93){o.c.smileT=.5;if(o===thomas&&!o.mim&&!(o.talk>0)&&!(o.flee>0)&&!o.c.emote&&(o.waveCD||0)<=0){o.waveCD=7;if(Math.random()<.45)o.c.emote={k:'wave',t:0}}}}}
  for(const o of[...bots,thomas]){if(!o||!o.c)continue;o.c.smileT=Math.max(0,(o.c.smileT||0)-dt);setSmile(o.c,o.c.smileT>0);if(o.waveCD>0)o.waveCD-=dt}if(me)me.c.g.visible=!(out&&me.c.camT>1.35)||(cam.position.distanceTo(me.pos)>2.2);// you're behind the lens
- $('#vf').classList.toggle('hide',!on);if(on)$('#vfN').textContent=String(Math.max(0,PH_MAX-photos.length)).padStart(2,'0');$('#clock').style.visibility=on?'hidden':'';$('#shutter').classList.toggle('hide',!on||paused);if(snapCD>0)snapCD-=dt}
+ $('#vf').classList.toggle('hide',!on);if(on)$('#vfN').textContent=String(Math.max(0,PH_MAX-photos.length)).padStart(2,'0');$('#clock').style.visibility=on?'hidden':'';$('#shutter').classList.add('hide');/* no on-screen shutter: a right-side tap (or E / click) takes the photo */if(snapCD>0)snapCD-=dt}
 function snap(){if(snapCD>0||!me||(me.c.camT||0)<2.1)return;snapCD=.6;snapQ=true;const f=$('#flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');shutterSound();haptic();NET.fx(9)}
 function shutterSound(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running'){AC.resume();return}const t=AC.currentTime,n=AC.sampleRate*.09,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);
  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)*(i<n*.3||i>n*.45?1:.2);const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.value=.35;s.connect(g);g.connect(AC.destination);s.start(t)}catch(e){}}
