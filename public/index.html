@@ -61,6 +61,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;max-height:calc(var(--gh) - 140px);overflow:auto;padding:2px}
 .pgrid button{padding:0;border:3px solid var(--ink);border-radius:12px;overflow:hidden;background:#fff;aspect-ratio:16/9;box-shadow:0 3px 0 var(--ink)}
 .pgrid img,.mrow img{width:100%;height:100%;object-fit:cover;display:block}
+.phw{position:relative}.phw .pbig{margin-bottom:10px}.pnav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:3px solid var(--ink);background:#fff;color:var(--ink);font-family:inherit;font-weight:900;font-size:30px;line-height:1;display:grid;place-items:center;padding:0 0 4px;box-shadow:0 3px 0 var(--ink);cursor:pointer}.pnav.l{left:8px}.pnav.r{right:8px}.pnav:disabled{opacity:.3}.pcount{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:rgba(58,35,66,.75);color:#fff;font-weight:800;font-size:13px;padding:3px 10px;border-radius:99px}
 .pbig{display:block;width:100%;max-height:calc(var(--gh) - 170px);object-fit:contain;border:3px solid var(--ink);border-radius:14px;background:#fff;margin-bottom:10px}
 .pfrom{margin:-4px 0 8px;font-weight:700;opacity:.75}
 .mlist{display:flex;flex-direction:column;gap:10px;max-height:calc(var(--gh) - 130px);overflow:auto;padding:2px}
@@ -359,7 +360,7 @@ html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}ht
 </div></div>
 
 <div id="mPhotos" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Photos</h2><div class="pgrid" id="pgrid"></div></div></div>
-<div id="mPhoto" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Photo</h2><p class="pfrom hide" id="phFrom"></p><img class="pbig" id="phImg" alt="Your photo">
+<div id="mPhoto" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Photo</h2><p class="pfrom hide" id="phFrom"></p><div class="phw"><img class="pbig" id="phImg" alt="Your photo" draggable="false" style="touch-action:pan-y"><button class="pnav l" id="phPrev" aria-label="Previous photo">‹</button><button class="pnav r" id="phNext" aria-label="Next photo">›</button><span class="pcount" id="phN"></span></div>
   <div class="row2"><button class="btn ghost" id="phBack">‹ Photos</button><button class="btn alt" id="phSend">Send to a friend</button><button class="btn" id="phDel">Delete</button></div></div></div>
 <div id="mSend" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Send to…</h2><div class="flist" id="sendList"></div></div></div>
 <div id="mMail" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Mailbox</h2><div class="mlist" id="mailList"></div></div></div>
@@ -1443,7 +1444,13 @@ let curPhoto=null,delArm=false;
 function openPhotos(){const g=$('#pgrid');g.innerHTML=photos.length?photos.map(p=>`<button data-ph="${p.id}" aria-label="Photo${p.from?' from '+esc(p.from):''}"><img src="${p.src}" alt=""></button>`).join(''):'<p class="fempty">No photos yet. Take the camera out of your backpack and tap to snap one.</p>';openModal('mPhotos')}
 $('#pgrid').addEventListener('click',e=>{const b=e.target.closest('[data-ph]');if(b)openPhoto(b.dataset.ph)});
 function openPhoto(id){curPhoto=photos.find(p=>p.id===id);if(!curPhoto)return;delArm=false;$('#phDel').textContent='Delete';$('#phImg').src=curPhoto.src;
- $('#phFrom').classList.toggle('hide',!curPhoto.from);$('#phFrom').textContent=curPhoto.from?'From '+curPhoto.from:'';openModal('mPhoto')}
+ $('#phFrom').classList.toggle('hide',!curPhoto.from);$('#phFrom').textContent=curPhoto.from?'From '+curPhoto.from:'';
+ const i=photos.indexOf(curPhoto),n=photos.length;$('#phPrev').disabled=n<2;$('#phNext').disabled=n<2;$('#phN').textContent=(i+1)+' / '+n;if($('#mPhoto').classList.contains('hide'))openModal('mPhoto')}
+/* arrows (and keyboard / swipe) step through the archive, wrapping round at the ends */
+function stepPhoto(d){if(!curPhoto||photos.length<2)return;const i=photos.indexOf(curPhoto);openPhoto(photos[(i+d+photos.length)%photos.length].id)}
+$('#phPrev').onclick=()=>stepPhoto(-1);$('#phNext').onclick=()=>stepPhoto(1);
+addEventListener('keydown',e=>{if($('#mPhoto').classList.contains('hide'))return;if(e.code==='ArrowLeft'){e.preventDefault();e.stopImmediatePropagation();stepPhoto(-1)}else if(e.code==='ArrowRight'){e.preventDefault();e.stopImmediatePropagation();stepPhoto(1)}},true);
+{let sx=null;const im=$('#phImg');im.addEventListener('pointerdown',e=>{sx=gp(e).x});im.addEventListener('pointerup',e=>{if(sx===null)return;const dx=gp(e).x-sx;sx=null;if(Math.abs(dx)>40)stepPhoto(dx<0?1:-1)})}
 $('#phBack').onclick=openPhotos;
 $('#phDel').onclick=()=>{if(!curPhoto)return;if(!delArm){delArm=true;$('#phDel').textContent='Tap again to delete';return}photos=photos.filter(p=>p!==curPhoto);savePhotos();curPhoto=null;toast('Photo deleted');openPhotos()};
 $('#phSend').onclick=()=>{if(!curPhoto)return;const fl=friends();
