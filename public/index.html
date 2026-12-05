@@ -219,15 +219,15 @@ html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}ht
 
 <div id="hud" class="hide"></div>
 <div id="side" class="hide">
-  <button class="round" id="bChat" aria-label="Chat" title="Chat (Enter)"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M5 8a3 3 0 0 1 3-3h16a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H14l-6 5v-5a3 3 0 0 1-3-3z" fill="#fff"/><path d="M11 12h10M11 16h6"/></svg></button>
-  <button class="round" id="burger" aria-label="Open menu" title="Menu (Esc)"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3.5" stroke-linecap="round"><path d="M7 9h18M7 16h18M7 23h18"/></svg></button>
+  <button class="round" id="bChat" aria-label="Chat" title="Chat"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M5 8a3 3 0 0 1 3-3h16a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H14l-6 5v-5a3 3 0 0 1-3-3z" fill="#fff"/><path d="M11 12h10M11 16h6"/></svg></button>
+  <button class="round" id="burger" aria-label="Open menu" title="Menu"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3.5" stroke-linecap="round"><path d="M7 9h18M7 16h18M7 23h18"/></svg></button>
 </div>
 <div id="clock" class="hide" aria-label="Island time"><div class="t"><span id="ckT"></span><small id="ckA"></small></div><div class="rule"></div><div class="d"><span id="ckD"></span><b id="ckW"></b></div></div>
 <button id="act" class="btn sun hide"></button>
 <div id="tools" class="hide">
-  <button class="round" id="bMap" aria-label="Island map" title="Map (M)"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M4 8l7-3 10 3 7-3v19l-7 3-10-3-7 3z" fill="#bfe9a8"/><path d="M11 5v19M21 8v19"/><path d="M14 13l4 4M18 13l-4 4" stroke="#e8505b"/></svg></button>
-  <button class="round" id="bEmote" aria-label="Emotes" title="Emotes (T)"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3" stroke-linecap="round"><circle cx="16" cy="16" r="12" fill="#ffc93c"/><path d="M11 19c3 4 7 4 10 0"/><path d="M12 12v2M20 12v2"/></svg></button>
-  <button class="round" id="bBag" aria-label="Backpack" title="Backpack (I)"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M12 7V6a4 4 0 0 1 8 0v1"/><path d="M7 14a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v12a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill="#ff9f43"/><path d="M10 19h12v7H10z" fill="#ffc93c"/><path d="M14 22h4"/></svg></button>
+  <button class="round" id="bMap" aria-label="Island map" title="Map"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M4 8l7-3 10 3 7-3v19l-7 3-10-3-7 3z" fill="#bfe9a8"/><path d="M11 5v19M21 8v19"/><path d="M14 13l4 4M18 13l-4 4" stroke="#e8505b"/></svg></button>
+  <button class="round" id="bEmote" aria-label="Emotes" title="Emotes"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3" stroke-linecap="round"><circle cx="16" cy="16" r="12" fill="#ffc93c"/><path d="M11 19c3 4 7 4 10 0"/><path d="M12 12v2M20 12v2"/></svg></button>
+  <button class="round" id="bBag" aria-label="Backpack" title="Backpack"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M12 7V6a4 4 0 0 1 8 0v1"/><path d="M7 14a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v12a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill="#ff9f43"/><path d="M10 19h12v7H10z" fill="#ffc93c"/><path d="M14 22h4"/></svg></button>
 </div>
 <div id="emotes" class="card hide"></div>
 <div id="bag" class="hide"></div>
@@ -291,9 +291,9 @@ html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}ht
 </div>
 
 <div id="mMenu" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Menu</h2><div class="menu">
-  <button class="btn" data-go="char">Character <small>look and username</small></button>
-  <button class="btn sun" data-go="flist">Friends <small>your friend list</small></button>
-  <button class="btn alt" data-go="share">Share your island <small>island code</small></button>
+  <button class="btn" data-go="char">Character</button>
+  <button class="btn sun" data-go="flist">Friends</button>
+  <button class="btn alt" data-go="share">Share your island</button>
   <button class="btn ghost" data-go="leave">Leave island</button>
 </div></div></div>
 
@@ -678,7 +678,7 @@ let hostId=null;
 function hostOf(){return(hostId&&party.find(p=>p.id===hostId))||party[0]}
 function renderHUD(){const h=hostOf();
  $('#hud').innerHTML=party.map(p=>{const a=p.you?P.app:p.app,lv=p.you?P.level:p.level,xp=p.you?P.xp/need(P.level)*100:p.xp;
-  return`<div class="pb ${p.you?'me':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.you?(P.username||'You'):p.name)}: open passport"><div class="av" style="--s:${esc(a.skin)};--h:${esc(a.hair==='none'?a.skin:a.hairC)}"></div><div class="pi"><div class="pn">${p===h?crown:''}<span>${esc(p.you?(P.username||'You'):p.name)}</span></div><div class="pl"><span>Lv ${lv}</span>${p===h?'<span>Host</span>':''}</div><div class="bar"><b style="width:${xp.toFixed(1)}%"></b></div></div></div>`}).join('');
+  return`<div class="pb ${p.you?'me':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.you?(P.username||'You'):p.name)}: open passport"><div class="av" style="--s:${esc(a.skin)};--h:${esc(a.hair==='none'?a.skin:a.hairC)}"></div><div class="pi"><div class="pn">${p===h?crown:''}<span>${esc(p.you?(P.username||'You'):p.name)}</span></div><div class="pl"><span>Lv ${lv}</span></div><div class="bar"><b style="width:${xp.toFixed(1)}%"></b></div></div></div>`}).join('');
  const fc=$('#fCount');if(fc)fc.textContent=party.length+' of 4'}
 function addBot(name,app,host){if(party.length>=4){toast('This island is full (4 of 4)');return}
  const r=Math.random;const b={id:uid(),name:name||pick(r,FRIENDS.filter(n=>!party.some(p=>p.name===n))),home:islandName(r),app:app||randomApp(),level:1+Math.floor(r()*12),xp:r()*90,joined:Date.now()};
@@ -835,7 +835,7 @@ function gainXP(n){P.xp+=n;NET.stats();let up=false;while(P.xp>=need(P.level)){P
 const ICON={sign:'<svg viewBox="0 0 32 32"><rect x="14" y="14" width="4" height="16" rx="1" fill="#8b5a3c" stroke="#3a2342" stroke-width="2"/><rect x="4" y="5" width="24" height="13" rx="2" fill="#e9c48a" stroke="#3a2342" stroke-width="2.5"/><path d="M8 10h16M8 14h11" stroke="#3a2342" stroke-width="2" stroke-linecap="round"/></svg>',
  axe:'<svg viewBox="0 0 32 32" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M8 28 21 8" stroke="#3a2342" stroke-width="6"/><path d="M8 28 21 8" stroke="#c98d5a" stroke-width="3"/><path d="M17 6c4-3 11 0 11 6l-7 2-5-5z" fill="#dfe7f0" stroke="#3a2342" stroke-width="2.5"/></svg>'};
 const INAME={sign:'Sign',axe:'Axe'};let bagOpen=false,emOpen=false;
-function renderBag(){$('#bag').innerHTML=Array.from({length:8},(_,i)=>{const k=P.inv[i];return k?`<button class="slot full ${P.eq===k?'on':''}" data-item="${k}" aria-label="${INAME[k]}${P.eq===k?', holding: tap to put away':''}" title="${INAME[k]} (${i+1})">${ICON[k]}<span>${i+1}</span></button>`:'<div class="slot" aria-hidden="true"></div>'}).join('')}
+function renderBag(){$('#bag').innerHTML=Array.from({length:8},(_,i)=>{const k=P.inv[i];return k?`<button class="slot full ${P.eq===k?'on':''}" data-item="${k}" aria-label="${INAME[k]}${P.eq===k?', holding: tap to put away':''}" title="${INAME[k]}">${ICON[k]}</button>`:'<div class="slot" aria-hidden="true"></div>'}).join('')}
 function renderEq(){const c=$('#eqChip'),show=mode==='play'&&!!P.eq&&!bagOpen&&P.eq!=='sign';c.classList.toggle('hide',!show);if(show)c.innerHTML=ICON[P.eq]+'Put away';$('#bBag').classList.toggle('on',bagOpen)}
 function toggleBag(v){bagOpen=v===undefined?!bagOpen:v;if(bagOpen)toggleEmotes(false);renderBag();$('#bag').classList.toggle('hide',!bagOpen);document.documentElement.classList.toggle('bagopen',bagOpen);renderEq()}
 function equip(k){if(k)closeMap();if(k&&k===P.eq)k=null;P.eq=k||null;store.set('th_player',P);if(me)setHeld(me.c,P.eq);NET.fx(7,P.eq?ITEM_ID[P.eq]:0);
