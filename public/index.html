@@ -31,6 +31,13 @@ input,textarea{touch-action:manipulation}
 button{font:inherit;color:inherit;cursor:pointer}
 .btn{border:3px solid var(--ink);background:var(--coral);color:#fff;font-weight:800;font-size:18px;border-radius:16px;padding:10px 18px;min-height:48px;box-shadow:0 4px 0 var(--ink);transition:transform .08s,box-shadow .08s;text-shadow:0 2px 0 rgba(58,35,66,.35)}
 .btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+/* tactile buttons: they sink into their shadow while held, then spring back */
+.round,.pb,.slot,.chip,.recent button{transition:transform .09s cubic-bezier(.3,.7,.4,1),box-shadow .09s,filter .09s}
+.btn.press,.round.press,.chip.press,.recent button.press{transform:translateY(4px) scale(.96);box-shadow:0 0 0 var(--ink)!important;filter:brightness(.92)}
+.pb.press{transform:translateY(3px) scale(.97);box-shadow:0 1px 0 var(--ink)}
+.slot.press{transform:scale(.9);filter:brightness(.92)}
+.boing:not(#act){animation:boing .34s cubic-bezier(.3,1.7,.5,1)}
+@keyframes boing{0%{transform:translateY(4px) scale(.95)}50%{transform:translateY(-3px) scale(1.05)}100%{transform:none}}
 .btn.alt{background:var(--teal)}.btn.sun{background:var(--sun);color:var(--ink);text-shadow:none}.btn.ghost{background:var(--cream);color:var(--ink);text-shadow:none}
 .btn:focus-visible,.chip:focus-visible,.sw:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .card{background:var(--cream);border:3px solid var(--ink);border-radius:22px;box-shadow:0 6px 0 var(--ink)}
@@ -429,15 +436,22 @@ const lamp=new THREE.PointLight(0xffcf8a,0,10,1.6);scene.add(lamp);// a soft glo
 const sun=new THREE.DirectionalLight(0xfff0d0,.82);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
 Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:1,far:90});sun.shadow.bias=-.0008;scene.add(sun,sun.target);
 // Always sideways: a portrait touch screen turns the whole game 90 degrees, so it plays the same as landscape.
-let ROT=false;const gW=()=>ROT?innerHeight:innerWidth,gH=()=>ROT?innerWidth:innerHeight;
+// iPhone home-screen app: iOS reports a viewport one status bar too short while the page is drawn from the very top,
+// which left a blank strip and put the clock under the status bar. There the screen size is the truth.
+const IOS_APP=navigator.standalone===true;let VW=innerWidth,VH=innerHeight;
+function measure(){let w=innerWidth,h=innerHeight;const v=window.visualViewport;if(v){w=Math.max(w,Math.round(v.width));h=Math.max(h,Math.round(v.height))}
+ if(IOS_APP){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height);if(h>=w){w=Math.max(w,a);h=Math.max(h,b)}else{w=Math.max(w,b);h=Math.max(h,a)}}VW=w;VH=h}
+let ROT=false;const gW=()=>ROT?VH:VW,gH=()=>ROT?VW:VH;
 function resize(){const H=document.documentElement,st=H.style;
- ROT=innerHeight>innerWidth&&(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0);H.classList.toggle('rot',ROT);
+ measure();ROT=VH>VW&&(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0);H.classList.toggle('rot',ROT);
  const cs=getComputedStyle($('#safe')),sa=[cs.paddingTop,cs.paddingRight,cs.paddingBottom,cs.paddingLeft];
+ if(IOS_APP&&ROT)sa[0]=Math.max(parseFloat(sa[0])||0,54)+'px';// keep clear of the status bar (now on the game's left edge)
  const[t,r,b,l]=ROT?[sa[1],sa[2],sa[3],sa[0]]:sa;// game top/right/bottom/left = screen right/bottom/left/top when turned
  st.setProperty('--st',t);st.setProperty('--sr',r);st.setProperty('--sb',b);st.setProperty('--sl',l);
- st.setProperty('--sw',innerWidth+'px');st.setProperty('--gw',gW()+'px');st.setProperty('--gh',gH()+'px');H.classList.toggle('short',gH()<=430);
+ st.setProperty('--sw',VW+'px');st.setProperty('--gw',gW()+'px');st.setProperty('--gh',gH()+'px');H.classList.toggle('short',gH()<=430);
  R.setSize(gW(),gH());OL.w.value=4/gH();OL.asp.value=gW()/gH();cam.aspect=gW()/gH();cam.fov=cam.aspect<1.2?55:42;cam.updateProjectionMatrix()}
-addEventListener('resize',resize);addEventListener('orientationchange',()=>setTimeout(resize,150));resize();
+addEventListener('resize',resize);window.visualViewport&&visualViewport.addEventListener('resize',resize);setInterval(()=>{const w=VW,h=VH;measure();if(w!==VW||h!==VH)resize()},1000);// iOS doesn't always fire resize after a turn
+addEventListener('orientationchange',()=>setTimeout(resize,150));resize();
 // iPhone: no double-tap zoom, pinch zoom, long-press callouts or text highlighting outside text boxes
 const isField=t=>t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA');
 document.addEventListener('gesturestart',e=>e.preventDefault());
@@ -697,7 +711,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==
 addEventListener('keyup',e=>{keys[e.code]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 // Screen -> game coordinates (the game turns itself sideways on a portrait screen)
-const gp=e=>ROT?{x:e.clientY,y:innerWidth-e.clientX}:{x:e.clientX,y:e.clientY};
+const gp=e=>ROT?{x:e.clientY,y:VW-e.clientX}:{x:e.clientX,y:e.clientY};
 // taps: one tap = action, two quick taps = jump
 let tapT=0,tapTimer=null;
 function tap(){const n=performance.now();if(n-tapT<320){clearTimeout(tapTimer);tapTimer=null;tapT=0;jump();return}
@@ -1285,6 +1299,22 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  {const[sx,sy,sz]=sunDir();if(me){sun.position.set(me.pos.x+sx,sy,me.pos.z+sz);sun.target.position.copy(me.pos)}else{sun.position.set(sx,sy,sz);sun.target.position.set(0,0,0)}}
  for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.life-=dt;V.set(f.x,f.y+(1.2-f.life)*1.2,f.z).project(cam);f.d.style.left=(V.x*.5+.5)*gW()+'px';f.d.style.top=(-V.y*.5+.5)*gH()+'px';f.d.style.opacity=Math.min(1,f.life*2);if(f.life<=0){f.d.remove();floats.splice(i,1)}}
  R.render(scene,cam)}
+
+/* ---------- tactile buttons: press in, spring back, a soft pop and a haptic tick ---------- */
+let AC=null;
+function tapSound(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running'){AC.resume();return}
+ const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.setValueAtTime(420,t);o.frequency.exponentialRampToValueAtTime(820,t+.06);
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.16,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+.1);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.11)}catch(e){}}
+// iPhone Safari has no vibration API, but toggling a native switch control gives a real haptic tick (iOS 18+)
+const hapSw=(()=>{const l=document.createElement('label');l.setAttribute('aria-hidden','true');l.style.cssText='position:fixed;left:-200px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
+ const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');i.tabIndex=-1;l.appendChild(i);document.body.appendChild(l);return l})();
+function haptic(){const ae=document.activeElement;if(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'))return;// don't pull focus out of a text box
+ if(navigator.vibrate){try{navigator.vibrate(12)}catch(e){}return}try{hapSw.click()}catch(e){}}
+const TACT='button,.pb,.slot.full';let pressedEl=null;
+document.addEventListener('pointerdown',e=>{const b=e.target.closest(TACT);if(!b||b.disabled||b.closest('label')===hapSw)return;pressedEl=b;b.classList.remove('boing');b.classList.add('press');tapSound();if(navigator.vibrate||e.pointerType!=='touch')haptic()},true);
+function unpress(e){if(!pressedEl)return;const b=pressedEl;pressedEl=null;b.classList.remove('press');void b.offsetWidth;b.classList.add('boing');setTimeout(()=>b.classList.remove('boing'),360);
+ if(e&&e.type==='pointerup'&&e.pointerType==='touch'&&!navigator.vibrate)haptic()}// iOS only lets the tick through on the finger lifting
+document.addEventListener('pointerup',unpress,true);document.addEventListener('pointercancel',unpress,true);
 
 /* ---------- boot ---------- */
 try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}
