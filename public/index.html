@@ -189,6 +189,16 @@ html.short #clock .t{font-size:40px}html.short #clock .t small{font-size:18px}ht
 .pinfo dl div{display:flex;justify-content:space-between;gap:10px;border-bottom:2px dashed #e2d3bb;padding-bottom:4px}
 .pinfo dt{font-weight:700;font-size:14px;opacity:.75}.pinfo dd{margin:0;font-weight:800;text-align:right}
 .stamp{margin-top:auto;align-self:flex-end;transform:rotate(-12deg);border:3px solid var(--coral);color:var(--coral);border-radius:50%;width:108px;height:108px;display:grid;place-items:center;text-align:center;font-weight:800;font-size:13px;line-height:1.1;padding:12px;margin-right:6px;opacity:.85}
+#pFriend{margin-top:12px;align-self:flex-start;min-height:44px;padding:6px 16px;font-size:16px}
+#pFriend.ghost{background:#fff}
+.flist{display:flex;flex-direction:column;gap:8px;max-height:calc(var(--gh) - 150px);overflow:auto;padding:2px}
+.frow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:8px 12px;min-height:56px}
+.frow .av{flex:none}
+.frow .fi{display:flex;flex-direction:column;min-width:0;flex:1}
+.frow .fn{font-weight:800;font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.frow .fh{font-size:13px;font-weight:700;opacity:.7}
+.frow .on{font-size:13px;font-weight:800;color:var(--teal);white-space:nowrap}
+.fempty{margin:0;font-weight:700;opacity:.75;line-height:1.4}
 html.short .ph{min-height:calc(var(--gh) - 70px)}
 #load{position:fixed;inset:0;z-index:60;background:#8fe3ff;display:grid;place-items:center;font-weight:800;font-size:22px}
 html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}html.short #tcard{padding:12px;gap:8px}html.short .btn{min-height:44px;font-size:16px;padding:6px 14px}html.short #logo h1{font-size:clamp(40px,calc(var(--gw)*.07),64px)}
@@ -208,6 +218,7 @@ html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}ht
 <div id="clock" class="hide" aria-label="Island time"><div class="t"><span id="ckT"></span><small id="ckA"></small></div><div class="rule"></div><div class="d"><span id="ckD"></span><b id="ckW"></b></div></div>
 <button id="act" class="btn sun hide"></button>
 <div id="tools" class="hide">
+  <button class="round" id="bMap" aria-label="Island map" title="Map (M)"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M4 8l7-3 10 3 7-3v19l-7 3-10-3-7 3z" fill="#bfe9a8"/><path d="M11 5v19M21 8v19"/><path d="M14 13l4 4M18 13l-4 4" stroke="#e8505b"/></svg></button>
   <button class="round" id="bEmote" aria-label="Emotes" title="Emotes (T)"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3" stroke-linecap="round"><circle cx="16" cy="16" r="12" fill="#ffc93c"/><path d="M11 19c3 4 7 4 10 0"/><path d="M12 12v2M20 12v2"/></svg></button>
   <button class="round" id="bBag" aria-label="Backpack" title="Backpack (I)"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M12 7V6a4 4 0 0 1 8 0v1"/><path d="M7 14a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v12a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill="#ff9f43"/><path d="M10 19h12v7H10z" fill="#ffc93c"/><path d="M14 22h4"/></svg></button>
 </div>
@@ -274,6 +285,7 @@ html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}ht
 
 <div id="mMenu" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Menu</h2><div class="menu">
   <button class="btn" data-go="char">Character <small>look and username</small></button>
+  <button class="btn sun" data-go="flist">Friends <small>your friend list</small></button>
   <button class="btn alt" data-go="share">Share your island <small>island code</small></button>
   <button class="btn ghost" data-go="leave">Leave island</button>
 </div></div></div>
@@ -306,6 +318,10 @@ html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}ht
   <div class="row2"><button class="btn alt" id="soEdit">Edit</button><button class="btn" id="soRemove">Remove</button></div>
 </div></div>
 
+<div id="mFList" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Friends</h2>
+  <div class="flist" id="flist"></div>
+</div></div>
+
 <div id="mPass" class="modal hide"><div class="card pass"><button class="x" data-close aria-label="Close">×</button>
   <div class="pp">
     <div class="ph" id="pPhoto"><span class="hint">Drag to spin</span></div>
@@ -318,6 +334,7 @@ html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}ht
         <div id="pSinceRow"><dt>Islander since</dt><dd id="pSince"></dd></div>
         <div><dt>Last online</dt><dd id="pSeen"></dd></div>
       </dl>
+      <button class="btn sun" id="pFriend" type="button"></button>
       <div class="stamp" id="pStamp"></div>
     </div>
   </div>
@@ -552,12 +569,18 @@ function poseChar(c,dt){const A0=c.arms[0],A1=c.arms[1],L0=c.legs[0],L1=c.legs[1
   if(trail&&c.held&&c.held.userData.tip){c.held.userData.tip.getWorldPosition(V2);spark(V2)}
   if(!a.hit&&t>=a.hitT){a.hit=true;if(a.onHit)a.onHit()}
   if(t>=a.dur){c.act=null;c.lastEnd=performance.now()}}
+ // reading the map: both hands up holding it open
+ c.mapW=lerp(c.mapW||0,c.map?1:0,Math.min(1,dt*7));
+ if(c.mapW>.01){const w=c.mapW;A0.rotation.x=lerp(A0.rotation.x,-1.2,w);A1.rotation.x=lerp(A1.rotation.x,-1.2,w);A0.rotation.z=lerp(A0.rotation.z,.32,w);A1.rotation.z=lerp(A1.rotation.z,-.32,w);
+  if(!c.mapG)c.mapG=mapMesh(c);const m=c.mapG,u=clamp((w-.3)/.7,0,1),e=sm(u);m.visible=true;m.position.set(0,lerp(.35*h+.1,.7*h+.22,sm(Math.min(1,w*1.6))),lerp(.25,.42,w));
+  m.userData.paper.scale.x=Math.max(.04,e);for(const[i,r]of m.userData.rolls.entries())r.position.x=(i?1:-1)*(MAPW/2*Math.max(.04,e)+.03);if(c.held)c.held.visible=false}
+ else if(c.mapG)c.mapG.visible=false;
  // swimming: body flat in the water, front crawl arms, flutter kick
  for(const q of[A0,A1])if(Math.abs(q.rotation.x)>Math.PI)q.rotation.x=Math.atan2(Math.sin(q.rotation.x),Math.cos(q.rotation.x));
  c.swimW=lerp(c.swimW||0,c.swim?1:0,Math.min(1,dt*6));
  if(c.swimW>.01){const w=c.swimW;c.swimT=(c.swimT||0)+dt*(c.swimMove?1:.4);const t=c.swimT*6;rx=lerp(rx,1.3,w);
   if(c.swim){A0.rotation.x=-(t%(Math.PI*2));A1.rotation.x=-((t+Math.PI)%(Math.PI*2));A0.rotation.z=-.3;A1.rotation.z=.3;L0.rotation.x=Math.sin(t*2.2)*.45;L1.rotation.x=-Math.sin(t*2.2)*.45;c.head.rotation.z=Math.sin(t)*.08}}
- if(c.held)c.held.visible=!(c.swimW>.3);
+ if(c.held)c.held.visible=!(c.swimW>.3)&&!(c.mapW>.05);
  c.rig.rotation.set(rx,ry,0);
  if(piv&&rx)c.rig.position.set(px,py+piv-piv*Math.cos(rx),pz-piv*Math.sin(rx));else c.rig.position.set(px,py,pz)}
 
@@ -700,7 +723,7 @@ const SWIM_AT=37.3,SWIM_MAX=42.5;
 const isSwim=(x,z)=>!onDock(x,z)&&Math.hypot(x,z)>SWIM_AT*shapeF(Math.atan2(z,x));
 function baseY(o,dt){const sw=o.c.swim,ty=sw?-.45-.85*o.c.h+.1+Math.sin(T*3+o.c.h*9)*.04:groundY(o.pos.x,o.pos.z);o.by=o.by===undefined?ty:lerp(o.by,ty,Math.min(1,dt*(sw?6:10)));return o.by}
 // First jump is a kick; jump again in the air for a double jump that flips
-function jump(){if(!me||mode!=='play'||me.c.swim)return;
+function jump(){if(!me||mode!=='play'||me.c.swim)return;if(mapOpen){closeMap();return}
  if(me.jy>0){if(me.dbl)return;me.dbl=true;me.vy=8.2;me.c.air=0;me.c.jst='flip';NET.fx(1,1);return}
  me.vy=8.5;me.jy=.001;me.dbl=false;me.c.air=0;me.c.jst='kick';stopEmote();NET.fx(1,0)}
 function resolve(x,z,r){for(const c of colliders){const dx=x-c.x,dz=z-c.z,d=Math.hypot(dx,dz),m=r+c.r;if(d<m&&d>1e-4){x=c.x+dx/d*m;z=c.z+dz/d*m}}return[x,z]}
@@ -714,14 +737,15 @@ function updateMe(dt){let mx=0,mz=0;
   if(out>0&&d>Re-soft){let k=clamp((Re-d)/soft,0,1);k=k*k*(3-2*k);sx-=ux*out*(1-k);sz-=uz*out*(1-k)}}}
  let nx=me.pos.x+sx,nz=me.pos.z+sz;[nx,nz]=resolve(nx,nz,.42);
  [nx,nz]=edge(nx,nz);
- me.pos.x=nx;me.pos.z=nz;const moving=len>.15;if(moving&&me.c.emote)stopEmote();if(moving&&thomas&&thomas.talk>0&&thomas.talk<3.8){thomas.talk=0;$('#bubble').classList.add('hide')}
+ me.pos.x=nx;me.pos.z=nz;const moving=len>.15;if(moving&&mapOpen)closeMap();if(moving&&me.c.emote)stopEmote();if(moving&&thomas&&thomas.talk>0&&thomas.talk<3.8){thomas.talk=0;$('#bubble').classList.add('hide')}
  if(!me.c.act&&me.comboQ){me.comboQ=false;swingAxe()}
  // jump
  if(me.jy>0||me.vy>0){me.vy-=26*dt;me.jy=Math.max(0,me.jy+me.vy*dt);if(me.jy===0){me.vy=0;me.land=.18;me.c.air=-1;me.dbl=false}}
- const sw=isSwim(nx,nz);if(sw&&!me.c.swim){stopEmote();splash(nx,nz,8)}if(!sw&&me.c.swim)splash(nx,nz,5);me.c.swim=sw;me.c.swimMove=moving;
+ const sw=isSwim(nx,nz);if(sw&&!me.c.swim){stopEmote();closeMap();splash(nx,nz,8)}if(!sw&&me.c.swim)splash(nx,nz,5);me.c.swim=sw;me.c.swimMove=moving;
  if(sw&&moving){me.spl=(me.spl||0)-dt;if(me.spl<=0){me.spl=.35;splash(nx,nz,3)}}
  me.pos.y=baseY(me,dt)+me.jy;
  // face where you walk
+ if(mapOpen&&!moving){let dy=Math.PI-me.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));me.yaw+=dy*Math.min(1,dt*8)}
  if(moving){const ty=Math.atan2(mx,mz);let dy=ty-me.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));me.yaw+=dy*Math.min(1,dt*14)}
  me.c.g.position.copy(me.pos);me.c.g.rotation.y=me.yaw;animChar(me.c,dt,moving&&me.jy===0,len);
  if(me.land>0){me.land-=dt;const k=Math.sin(me.land/.18*Math.PI)*.05;me.c.g.scale.set(1+k,1-k,1+k)}else me.c.g.scale.set(1,1,1);
@@ -737,7 +761,7 @@ function updateTarget(){target=null;const act=$('#act'),k=touchMode?'Tap: ':'E: 
  else if(P.eq==='axe'){act.textContent=k+'swing axe';act.classList.remove('hide')}else act.classList.add('hide')}
 $('#act').addEventListener('click',()=>doAction());
 function shakeTree(t){t.shake=.6}
-function doAction(){if(mode!=='play'||!me||paused)return;
+function doAction(){if(mode!=='play'||!me||paused)return;if(mapOpen){closeMap();return}
  if(target&&target.cat){talkThomas();return}
  if(placing){if(!placing.ok){toast('Can\'t put a sign there');return}signEdit={x:placing.x,z:placing.z,rot:placing.rot};openSignText('');return}
  if(target&&target.sign){signEdit={sign:target};$('#soText').textContent=target.text;openModal('mSignOpt');return}
@@ -800,7 +824,7 @@ const INAME={sign:'Sign',axe:'Axe'};let bagOpen=false,emOpen=false;
 function renderBag(){$('#bag').innerHTML=Array.from({length:8},(_,i)=>{const k=P.inv[i];return k?`<button class="slot full ${P.eq===k?'on':''}" data-item="${k}" aria-label="${INAME[k]}${P.eq===k?', holding: tap to put away':''}" title="${INAME[k]} (${i+1})">${ICON[k]}<span>${i+1}</span></button>`:'<div class="slot" aria-hidden="true"></div>'}).join('')}
 function renderEq(){const c=$('#eqChip'),show=mode==='play'&&!!P.eq&&!bagOpen&&P.eq!=='sign';c.classList.toggle('hide',!show);if(show)c.innerHTML=ICON[P.eq]+'Put away';$('#bBag').classList.toggle('on',bagOpen)}
 function toggleBag(v){bagOpen=v===undefined?!bagOpen:v;if(bagOpen)toggleEmotes(false);renderBag();$('#bag').classList.toggle('hide',!bagOpen);document.documentElement.classList.toggle('bagopen',bagOpen);renderEq()}
-function equip(k){if(k&&k===P.eq)k=null;P.eq=k||null;store.set('th_player',P);if(me)setHeld(me.c,P.eq);NET.fx(7,P.eq?ITEM_ID[P.eq]:0);
+function equip(k){if(k)closeMap();if(k&&k===P.eq)k=null;P.eq=k||null;store.set('th_player',P);if(me)setHeld(me.c,P.eq);NET.fx(7,P.eq?ITEM_ID[P.eq]:0);
  if(P.eq==='sign'&&mode==='play')startPlacing();else cancelPlacing();renderBag();renderEq()}
 $('#bag').addEventListener('click',e=>{const b=e.target.closest('[data-item]');if(b)equip(b.dataset.item)});
 $('#bBag').onclick=()=>toggleBag();$('#eqChip').onclick=()=>equip(null);
@@ -812,7 +836,7 @@ const EICON={wave:'<svg viewBox="0 0 24 24" fill="#ffd2a8" stroke="#3a2342" stro
  sit:'<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v10h11v8M7 13v8M7 9h9"/></svg>'};
 function renderEmotes(){const cur=me&&me.c.emote&&me.c.emote.k;$('#emotes').innerHTML=EMOTES.map(k=>`<button class="btn ghost ${cur===k?'on':''}" data-em="${k}">${EICON[k]}${cap(k)}</button>`).join('')}
 function toggleEmotes(v){emOpen=v===undefined?!emOpen:v;if(emOpen){if(bagOpen)toggleBag(false);renderEmotes()}$('#emotes').classList.toggle('hide',!emOpen);$('#bEmote').classList.toggle('on',emOpen)}
-function doEmote(k){if(!me)return;if(me.c.emote&&me.c.emote.k===k){stopEmote();return}me.c.act=null;me.c.emote={k,t:0};NET.fx(6,EMOTES.indexOf(k)+1)}
+function doEmote(k){if(!me)return;closeMap();if(me.c.emote&&me.c.emote.k===k){stopEmote();return}me.c.act=null;me.c.emote={k,t:0};NET.fx(6,EMOTES.indexOf(k)+1)}
 function stopEmote(){if(me&&me.c.emote){me.c.emote=null;NET.fx(6,0)}}
 $('#emotes').addEventListener('click',e=>{const b=e.target.closest('[data-em]');if(!b)return;doEmote(b.dataset.em);toggleEmotes(false)});
 $('#bEmote').onclick=()=>toggleEmotes();
@@ -845,12 +869,31 @@ function passScene(){if(PS.r)return;PS.r=new THREE.WebGLRenderer({antialias:true
  el.addEventListener('pointerdown',e=>{PS.drag=gp(e).x;el.setPointerCapture(e.pointerId)});
  el.addEventListener('pointermove',e=>{if(PS.drag===null)return;const x=gp(e).x;PS.yaw+=(x-PS.drag)*.014;PS.drag=x});
  el.addEventListener('pointerup',()=>PS.drag=null);el.addEventListener('pointercancel',()=>PS.drag=null)}
-function openPassport(id){const pl=party.find(p=>p.id===id);if(!pl)return;passScene();
- const you=!!pl.you,app=you?P.app:pl.app,name=you?(P.username||'You'):pl.name,home=you?myHome():pl.home;
- if(PS.c)PS.scene.remove(PS.c.g);PS.c=buildChar(app);setHeld(PS.c,you?P.eq:pl.c&&pl.c.heldK);PS.scene.add(PS.c.g);PS.yaw=-.35;
+const friends=()=>P.friends||(P.friends=[]),isFriend=id=>friends().some(f=>f.id===id);
+const fmtSeen=t=>{if(!t)return'A while ago';const d=new Date(t),n=new Date(),hm=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+ if(d.toDateString()===n.toDateString())return'Today, '+hm;const y=new Date(n-864e5);if(d.toDateString()===y.toDateString())return'Yesterday, '+hm;return d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+', '+hm};
+function friendSnap(pl){return{id:pl.id,name:pl.name,app:pl.app,home:pl.home||'',level:pl.level||1,seen:Date.now()}}
+// friends you're playing with keep their saved passport up to date
+let fSync=0;function syncFriends(dt){fSync-=dt;if(fSync>0||!P||!P.friends||!P.friends.length)return;fSync=5;let ch=false;
+ for(const pl of party){if(pl.you)continue;const i=P.friends.findIndex(f=>f.id===pl.id);if(i>=0){P.friends[i]={...P.friends[i],...friendSnap(pl)};ch=true}}if(ch)store.set('th_player',P)}
+function renderFriendBtn(){const b=$('#pFriend'),id=PS.id,pl=PS.pl;b.classList.toggle('hide',!id||PS.you);if(!id||PS.you)return;
+ const f=isFriend(id);b.className='btn '+(PS.unf?'':f?'ghost':'sun');b.textContent=PS.unf?'Remove friend?':f?'★ Friends':'+ Add Friend'}
+$('#pFriend').onclick=()=>{const id=PS.id;if(!id)return;
+ if(!isFriend(id)){const pl=party.find(p=>p.id===id);if(!pl)return;friends().push({...friendSnap(pl),added:Date.now()});save('friend');toast(pl.name+' is now your friend!');PS.unf=false}
+ else if(!PS.unf){PS.unf=true;clearTimeout(PS.unfT);PS.unfT=setTimeout(()=>{PS.unf=false;renderFriendBtn()},3000)}
+ else{const f=friends().find(f=>f.id===id);P.friends=friends().filter(f=>f.id!==id);save('friend');toast('Removed '+(f?f.name:'them')+' from friends');PS.unf=false;if(!$('#mFList').dataset.from)renderFList()}
+ renderFriendBtn()};
+function renderFList(){const fl=friends(),el=$('#flist');
+ if(!fl.length){el.innerHTML='<p class="fempty">No friends yet. Tap a player\'s name at the top of the screen to open their passport, then press Add Friend.</p>';return}
+ el.innerHTML=fl.slice().sort((a,b)=>(party.some(p=>p.id===b.id)-party.some(p=>p.id===a.id))||a.name.localeCompare(b.name)).map(f=>{const a=fixApp({...(f.app||{})}),here=party.some(p=>p.id===f.id);
+  return`<button class="btn ghost frow" data-fid="${esc(f.id)}"><div class="av" style="--s:${esc(a.skin)};--h:${esc(a.hair==='none'?a.skin:a.hairC)}"></div><div class="fi"><span class="fn">${esc(f.name)}</span><span class="fh">${esc(f.home||'Home island not set')}</span></div>${here?'<span class="on">● Here now</span>':''}</button>`}).join('')}
+$('#flist').addEventListener('click',e=>{const b=e.target.closest('[data-fid]');if(b)openPassport(b.dataset.fid)});
+function openPassport(id){let pl=party.find(p=>p.id===id),off=null;if(!pl){off=friends().find(f=>f.id===id);if(!off)return;pl=off}passScene();
+ const you=!!pl.you,app=you?P.app:pl.app,name=you?(P.username||'You'):pl.name,home=you?myHome():pl.home;PS.id=id;PS.you=you;PS.unf=false;
+ if(PS.c)PS.scene.remove(PS.c.g);PS.c=buildChar(app||{});setHeld(PS.c,you?P.eq:pl.c&&pl.c.heldK);PS.scene.add(PS.c.g);PS.yaw=-.35;
  $('#pName').textContent=name;$('#pHome').textContent=home||'Not set yet';$('#pLv').textContent=you?P.level:pl.level;
  $('#pSinceRow').classList.toggle('hide',!you);$('#pSince').textContent=you?new Date(P.created||Date.now()).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
- $('#pSeen').textContent='Online now';$('#pStamp').textContent=home||(island&&island.name)||'Tidehollow';
+ $('#pSeen').textContent=off?fmtSeen(off.seen):'Online now';renderFriendBtn();$('#pStamp').textContent=home||(island&&island.name)||'Tidehollow';
  openModal('mPass');PS.open=true}
 function renderPassport(dt){if(!PS.open||!PS.c)return;if($('#mPass').classList.contains('hide')){PS.open=false;return}
  const el=$('#pPhoto'),w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;
@@ -889,20 +932,23 @@ function makeThomas(seed){if(thomas)scene.remove(thomas.c.g);const c=buildCat(),
  thomas={c,path,pos:new THREE.Vector3(s.x,0,s.z),yaw:s.yaw,talk:0,flee:0,cat:true};thomas.col={x:s.x,z:s.z,r:.42,cat:true};colliders.push(thomas.col);scene.add(c.g)}
 const turnTo=(a,b,k)=>{let d=b-a;d=Math.atan2(Math.sin(d),Math.cos(d));return a+d*Math.min(1,k)};
 // someone close by holding the axe scares him off
-function threatOf(th){for(const q of[me,...bots]){if(!q||!q.c||q.c.heldK!=='axe'||(q===me&&mode!=='play'))continue;if(Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z)<7)return q}return null}
+function threatOf(th){for(const q of[me,...bots]){if(!q||!q.c||q.c.heldK!=='axe'||(q===me&&mode!=='play'))continue;if(Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z)<(th.scaredOf===q?14:7))return q}return null}// once he's running he keeps going until there's real space between you
 function catStep(th,tx,tz,sp,dt){// move toward a point at a capped speed, sliding round trees and staying on land
  const dx=tx-th.pos.x,dz=tz-th.pos.z,d=Math.hypot(dx,dz);if(d<1e-4)return 0;const st=Math.min(d,sp*dt);let nx=th.pos.x+dx/d*st,nz=th.pos.z+dz/d*st;
  for(const c of colliders){if(c===th.col)continue;const ex=nx-c.x,ez=nz-c.z,e=Math.hypot(ex,ez),m=.42+(c.r||0);if(e<m&&e>1e-4){nx=c.x+ex/e*m;nz=c.z+ez/e*m}}
  const r=Math.hypot(nx,nz),R=25.5*shapeF(Math.atan2(nz,nx));if(r>R){nx*=R/r;nz*=R/r}
  th.pos.x=nx;th.pos.z=nz;return st}
+const YELLS=['Meow!!','!@%!#@','HISS HISS','MRRROWW!','Put that DOWN!','#$%&!!','Not the axe!!','Hsssss!','Leave me ALONE!','Mew?! MEW!!'];
 function updateThomas(dt){const th=thomas;if(!th)return;const s=catAt(th.path,Date.now()/1000);let moving=false,spd=.5;
- const thr=threatOf(th);
+ const thr=threatOf(th);th.scaredOf=thr;if(thr&&thr===me)th.chasedMe=Date.now();
  if(thr){// run away, fast
   if(th.talk>0){th.talk=0;$('#bubble').classList.add('hide')}th.c.emote=null;th.mim=false;th.flee=1.5;
   let ax=th.pos.x-thr.pos.x,az=th.pos.z-thr.pos.z,l=Math.hypot(ax,az)||1;ax/=l;az/=l;
   const r=Math.hypot(th.pos.x,th.pos.z);if(r>20*shapeF(Math.atan2(th.pos.z,th.pos.x))){const ux=th.pos.x/r,uz=th.pos.z/r;if(ax*ux+az*uz>0){let tx=-uz,tz=ux;if(tx*ax+tz*az<0){tx=-tx;tz=-tz}ax=tx;az=tz}}// near the shore: run along it, not into the sea
-  catStep(th,th.pos.x+ax*3,th.pos.z+az*3,6.5,dt);th.yaw=turnTo(th.yaw,Math.atan2(ax,az),dt*14);moving=true;spd=1.5}
- else{
+  // and he lets you know what he thinks of it
+  th.yell=(th.yell||0)-dt;if(th.yell<=0){th.yell=1.5+Math.random()*1.3;let l;do l=YELLS[Math.floor(Math.random()*YELLS.length)];while(l===th.lastYell&&YELLS.length>1);th.lastYell=l;sayOver(th,l);const sy=says[says.length-1];if(sy&&sy.who===th)sy.life=1.6}
+  catStep(th,th.pos.x+ax*3,th.pos.z+az*3,8.6,dt);th.yaw=turnTo(th.yaw,Math.atan2(ax,az),dt*14);moving=true;spd=1.5}
+ else{th.yell=0;
  if(th.flee>0){th.flee-=dt;if(th.flee>0&&me)th.yaw=turnTo(th.yaw,Math.atan2(me.pos.x-th.pos.x,me.pos.z-th.pos.z),dt*6)}// catches his breath, watching you
  // a friendly cat: when someone right next to him does an emote, he does it with them
  let src=null;const near_=q=>Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z)<4.5;
@@ -917,11 +963,13 @@ function updateThomas(dt){const th=thomas;if(!th)return;const s=catAt(th.path,Da
   if(d>40){th.pos.x=s.x;th.pos.z=s.z}else if(!blocked&&d>.01){const sp=d>1.5?3.4:Math.max(1.7,d*4);catStep(th,s.x,s.z,sp,dt);spd=d>1.5?.9:.5}
   moving=!blocked&&(d>.08||s.moving);if(d>.15&&!blocked)th.yaw=turnTo(th.yaw,Math.atan2(dx,dz),dt*8);else if(!blocked&&s.moving)th.yaw=turnTo(th.yaw,s.yaw,dt*8)}}
  th.pos.y=groundY(th.pos.x,th.pos.z);th.c.g.position.copy(th.pos);th.c.g.rotation.y=th.yaw;th.col.x=th.pos.x;th.col.z=th.pos.z;
- animChar(th.c,dt,moving,spd);if(th.talk>0){const k=Math.min(1,th.talk,4.2-th.talk);th.c.head.rotation.x=(Math.sin(T*9)*.13+.06)*k;th.c.head.rotation.z+=Math.sin(T*4.5)*.06*k}else th.c.head.rotation.x=0;th.c.tail.rotation.y=Math.sin(T*(thr?9:2.6))*.4;th.c.tail.rotation.x=(thr?-.9:-.15)+Math.sin(T*1.7)*.12;
+ animChar(th.c,dt,moving,spd);if(thr){const A=th.c.arms,w=Math.sin(T*19);A[0].rotation.z=-2.5+w*.55;A[1].rotation.z=2.5+w*.55;A[0].rotation.x=A[1].rotation.x=Math.sin(T*11)*.3}// arms flailing as he runsif(th.talk>0){const k=Math.min(1,th.talk,4.2-th.talk);th.c.head.rotation.x=(Math.sin(T*9)*.13+.06)*k;th.c.head.rotation.z+=Math.sin(T*4.5)*.06*k}else th.c.head.rotation.x=0;th.c.tail.rotation.y=Math.sin(T*(thr?9:2.6))*.4;th.c.tail.rotation.x=(thr?-.9:-.15)+Math.sin(T*1.7)*.12;
  {const tk=th.talk>0;th.c.tag.visible=!tk;if(me&&me.c.tag&&P.username)me.c.tag.visible=!tk}// name tags step aside for the close-up
  if(th.talk>0){V.set(th.pos.x,th.pos.y+1.85,th.pos.z).project(cam);const b=$('#bubble');b.style.left=(V.x*.5+.5)*gW()+'px';b.style.top=(-V.y*.5+.5)*gH()+'px'}}
+const CAREFUL=['Please be careful with that thing!','You nearly gave me a heart attack! Please be careful!','That axe is for trees, not cats!','Phew... I thought I was done for. Please be careful!'];
 function talkThomas(){thomas.talk=4.2;thomas.talkYaw=Math.atan2(me.pos.x-thomas.pos.x,me.pos.z-thomas.pos.z)+1.05;// he faces the camera, with you just off to one side
- const b=$('#bubble');b.textContent='Welcome to your island!';b.classList.remove('hide');stopEmote();me.yaw=Math.atan2(thomas.pos.x-me.pos.x,thomas.pos.z-me.pos.z)}
+ const sorry=thomas.chasedMe&&Date.now()-thomas.chasedMe<300000;thomas.chasedMe=0;// he remembers being chased for a few minutes
+ const b=$('#bubble');b.textContent=sorry?CAREFUL[Math.floor(Math.random()*CAREFUL.length)]:'Welcome to your island!';b.classList.remove('hide');stopEmote();me.yaw=Math.atan2(thomas.pos.x-me.pos.x,thomas.pos.z-me.pos.z)}
 
 /* ---------- time of day: follows the host's clock ---------- */
 const TOD={shift:0,n:0,last:''},C3=c=>new THREE.Color(c),tmpC=new THREE.Color();
@@ -966,7 +1014,7 @@ let paused=false;
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  if(t.id==='burger')openModal('mMenu');
  if(t.hasAttribute('data-close')||e.target.classList.contains('modal'))closeModals();
- const go=t.dataset.go;if(go==='char'){closeModals();openCustom(false)}if(go==='share')openShare();if(go==='friends'){renderFriends();openModal('mFriends')}
+ const go=t.dataset.go;if(go==='char'){closeModals();openCustom(false)}if(go==='share')openShare();if(go==='flist'){renderFList();openModal('mFList')}if(go==='friends'){renderFriends();openModal('mFriends')}
  if(go==='leave'){const others=party.filter(p=>!p.you);$('#leaveTxt').textContent=others.length?`The host key will stay with ${others[0].name}. Your character and progress are saved.`:`You're the last one here, so the island gets saved to the database as you leave.`;openModal('mLeave')}
  if(t.dataset.kick)removeBot(t.dataset.kick)});
 document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModals()}));
@@ -1059,13 +1107,14 @@ function netFx(b,k,a){const c=b.c;
  if(k===4)startAct(c,'whack');
  if(k===5)startAct(c,'axe'+clamp(a,1,3),a===3?()=>ring(b.pos.x+Math.sin(c.g.rotation.y)*1.2,b.pos.z+Math.cos(c.g.rotation.y)*1.2,'#ffe27a'):null);
  if(k===6)c.emote=a>0&&EMOTES[a-1]?{k:EMOTES[a-1],t:0}:null;
- if(k===7)setHeld(c,ID_ITEM[a]||null)}
+ if(k===7)setHeld(c,ID_ITEM[a]||null);
+ if(k===8)c.map=a===1}
 function refreshFriends(){if(!$('#mFriends').classList.contains('hide'))renderFriends()}
 async function joinOnline(code){$('#cErr').textContent='';try{const is=await NET.api('/api/island/'+encodeURIComponent(code));if(!is){$('#cErr').textContent='No island has that code. Check it with your friend.';return}NET.connect(is.code)}
  catch(e){$('#cErr').textContent='Could not reach the island: '+e.message}}
 
 /* ---------- flow ---------- */
-function hideGameUI(){cancelPlacing();toggleBag(false);toggleEmotes(false);['#hud','#side','#act','#tools','#eqChip','#clock','#bubble','#chatBar'].forEach(s=>$(s).classList.add('hide'));for(const s of says)s.d.remove();says.length=0;sticks.L=null;$('#stickL').classList.add('hide')}
+function hideGameUI(){cancelPlacing();closeMap();toggleBag(false);toggleEmotes(false);['#hud','#side','#act','#tools','#eqChip','#clock','#bubble','#chatBar'].forEach(s=>$(s).classList.add('hide'));for(const s of says)s.d.remove();says.length=0;sticks.L=null;$('#stickL').classList.add('hide')}
 function startPlay(){mode='play';['#hud','#side','#tools','#clock'].forEach(s=>$(s).classList.remove('hide'));renderHUD();renderEq();if(P.eq==='sign')startPlacing(true)}
 const signedIn=()=>NET.on?!!(NET.token&&P.username):!!P.username;
 function showTitle(){mode='title';hideGameUI();$('#title').classList.remove('hide');$('#gid').textContent=NET.on?'':'(offline demo)';
@@ -1139,8 +1188,73 @@ function updateIntro(dt){introT+=dt;const t=introT;
 function finishIntro(){cam.up.set(0,1,0);$('#lids').classList.add('hide');$('#skip').classList.add('hide');$('#say').classList.add('hide');me.c.g.rotation.set(0,0,0);me.c.g.position.copy(me.pos);openCustom(true)}
 $('#skip').onclick=()=>{if(mode==='intro')finishIntro()};
 
+/* ---------- island map ---------- */
+// Pull out a paper map: the camera moves in over your shoulder and the map shows the island, signs, Thomas and everyone here. Walking puts it away.
+const MAPW=1.12,MAPH=.8,MW=768,MH=548,MK=4/3;let mapOpen=false,mapBaseCv=null,mapBaseKey='',mapT=0;
+const mapCv=document.createElement('canvas');mapCv.width=MW*MK;mapCv.height=MH*MK;const mapTex=new THREE.CanvasTexture(mapCv);mapTex.anisotropy=8;
+function mapMesh(c){const g=new THREE.Group(),piv=new THREE.Group();piv.rotation.y=Math.PI;g.add(piv);const tilt=new THREE.Group();tilt.rotation.x=-.55;piv.add(tilt);
+ const paper=new THREE.Group();tilt.add(paper);
+ const f=new THREE.Mesh(new THREE.PlaneGeometry(MAPW,MAPH),new THREE.MeshBasicMaterial({map:mapTex}));paper.add(f);
+ const b=new THREE.Mesh(new THREE.PlaneGeometry(MAPW,MAPH),tm('#e3c98f'));b.rotation.y=Math.PI;b.position.z=-.002;paper.add(b);
+ const rolls=[-1,1].map(s=>{const r=mesh(new THREE.CylinderGeometry(.035,.035,MAPH+.04,10),tm('#d9b779'));r.position.x=s*MAPW/2;tilt.add(r);return r});
+ g.userData={paper,rolls,face:f};g.visible=false;c.g.add(g);return g}
+function mapTool(){if(mode!=='play'||!me||paused)return;mapOpen?closeMap():openMap()}
+function openMap(){if(mapOpen||mode!=='play'||!me||me.c.swim||me.jy>0)return;toggleBag(false);toggleEmotes(false);stopEmote();if(P.eq==='sign')equip(null);
+ if(thomas&&thomas.talk>0){thomas.talk=0;$('#bubble').classList.add('hide')}mapOpen=true;me.c.map=true;mapT=0;drawMap();NET.fx(8,1);$('#bMap').classList.add('on')}
+function closeMap(){if(!mapOpen)return;mapOpen=false;if(me){me.c.map=false;me.c.head.visible=true}NET.fx(8,0);$('#bMap').classList.remove('on')}
+$('#bMap').onclick=mapTool;
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||mode!=='play'||paused)return;
+ if(e.code==='KeyM'){e.stopImmediatePropagation();mapTool()}else if(e.code==='Escape'&&mapOpen){e.stopImmediatePropagation();closeMap()}},true);
+const MS=5.15,MCX=MW/2,MCY=MH/2+16,mX=x=>MCX+x*MS,mY=z=>MCY+z*MS;
+function mapFont(px,w){return(w||700)+' '+px+'px '+getComputedStyle(document.body).fontFamily}
+function islandPath(x,r){x.beginPath();for(let i=0;i<=120;i++){const a=i/120*Math.PI*2,R=r*shapeF(a);i?x.lineTo(mX(Math.cos(a)*R),mY(Math.sin(a)*R)):x.moveTo(mX(Math.cos(a)*R),mY(Math.sin(a)*R))}x.closePath()}
+function mapBase(){const key=(island&&island.seed)+'|'+signs.length+'|'+signs.map(g=>g.x.toFixed(1)).join();if(mapBaseCv&&key===mapBaseKey)return mapBaseCv;mapBaseKey=key;
+ const cv=mapBaseCv||document.createElement('canvas');cv.width=MW;cv.height=MH;const x=cv.getContext('2d'),rr=mulberry(7);
+ x.fillStyle='#f3e2b8';x.fillRect(0,0,MW,MH);for(let i=0;i<900;i++){x.fillStyle=`rgba(${rr()<.5?'120,80,30':'255,255,255'},${.03+rr()*.06})`;x.fillRect(rr()*MW,rr()*MH,1+rr()*3,1+rr()*3)}
+ // sea, with the swimmable shallows a paler band
+ x.save();x.beginPath();x.roundRect?x.roundRect(22,22,MW-44,MH-44,18):x.rect(22,22,MW-44,MH-44);x.clip();x.fillStyle='#8fd8e2';x.fillRect(0,0,MW,MH);
+ x.strokeStyle='rgba(255,255,255,.55)';x.lineWidth=2;for(let i=0;i<46;i++){const px=40+rr()*(MW-80),py=40+rr()*(MH-80);if(Math.hypot(px-MCX,py-MCY)<SWIM_MAX*MS*1.18)continue;x.beginPath();x.arc(px,py,7,Math.PI*1.15,Math.PI*1.85);x.arc(px+12,py,7,Math.PI*1.15,Math.PI*1.85);x.stroke()}
+ islandPath(x,SWIM_MAX);x.fillStyle='#b5e9ee';x.fill();x.setLineDash([6,6]);x.strokeStyle='rgba(58,35,66,.35)';x.lineWidth=1.5;x.stroke();x.setLineDash([]);
+ islandPath(x,37);x.fillStyle='#ffe1a0';x.fill();x.strokeStyle='#3a2342';x.lineWidth=2.5;x.stroke();
+ islandPath(x,28.6);x.fillStyle='#d9b779';x.fill();islandPath(x,28);x.fillStyle='#7fd86a';x.fill();
+ // dock
+ x.fillStyle='#c98d5a';x.strokeStyle='#3a2342';x.lineWidth=2;x.fillRect(mX(dockX[0]),mY(-1.5),(dockX[1]-dockX[0])*MS,3*MS);x.strokeRect(mX(dockX[0]),mY(-1.5),(dockX[1]-dockX[0])*MS,3*MS);
+ for(let px=dockX[0]+1.1;px<dockX[1];px+=1.1){x.beginPath();x.moveTo(mX(px),mY(-1.5));x.lineTo(mX(px),mY(1.5));x.lineWidth=1;x.stroke()}
+ // trees and palms
+ for(const t of trees){const px=mX(t.x),py=mY(t.z),palm=Math.hypot(t.x,t.z)>29;x.lineWidth=2;x.strokeStyle='#3a2342';
+  if(palm){x.fillStyle='#4cc46a';x.beginPath();for(let i=0;i<10;i++){const a=i/10*Math.PI*2,r=i%2?3:8;x.lineTo(px+Math.cos(a)*r,py+Math.sin(a)*r)}x.closePath();x.fill();x.stroke()}
+  else{x.fillStyle='#2e9e5b';x.beginPath();x.arc(px,py,7,0,7);x.fill();x.stroke();x.fillStyle='rgba(255,255,255,.35)';x.beginPath();x.arc(px-2,py-2,2.5,0,7);x.fill()}}
+ // signs
+ for(const g of signs){const px=mX(g.x),py=mY(g.z);x.fillStyle='#e9c48a';x.strokeStyle='#3a2342';x.lineWidth=2;x.fillRect(px-6,py-5,12,8);x.strokeRect(px-6,py-5,12,8);x.beginPath();x.moveTo(px,py+3);x.lineTo(px,py+8);x.stroke()}
+ x.restore();
+ // frame, title ribbon and compass
+ x.strokeStyle='#3a2342';x.lineWidth=3;x.beginPath();x.roundRect?x.roundRect(22,22,MW-44,MH-44,18):x.rect(22,22,MW-44,MH-44);x.stroke();
+ x.strokeStyle='rgba(58,35,66,.35)';x.lineWidth=1.5;x.strokeRect(12,12,MW-24,MH-24);
+ const nm=(island&&island.name)||'Your island';x.font=mapFont(24,800);const tw=x.measureText(nm).width+48;x.fillStyle='#fff7e6';x.strokeStyle='#3a2342';x.lineWidth=3;
+ x.beginPath();x.moveTo(MCX-tw/2,8);x.lineTo(MCX+tw/2,8);x.lineTo(MCX+tw/2-10,26);x.lineTo(MCX+tw/2,44);x.lineTo(MCX-tw/2,44);x.lineTo(MCX-tw/2+10,26);x.closePath();x.fill();x.stroke();
+ x.fillStyle='#3a2342';x.textAlign='center';x.textBaseline='middle';x.fillText(nm,MCX,27);
+ const cx=MW-72,cy=86;x.fillStyle='#fff7e6';x.beginPath();x.arc(cx,cy,26,0,7);x.fill();x.stroke();x.fillStyle='#e8505b';x.beginPath();x.moveTo(cx,cy-20);x.lineTo(cx+7,cy);x.lineTo(cx-7,cy);x.closePath();x.fill();
+ x.fillStyle='#3a2342';x.beginPath();x.moveTo(cx,cy+20);x.lineTo(cx+7,cy);x.lineTo(cx-7,cy);x.closePath();x.fill();x.font=mapFont(14,800);x.fillText('N',cx,cy-34+4);
+ return cv}
+function mapPin(x,px,py,col,label,big){x.save();x.translate(px,py);const r=big?11:8;
+ if(big){const k=(T*1.4)%1;x.strokeStyle=`rgba(232,80,91,${1-k})`;x.lineWidth=3;x.beginPath();x.arc(0,0,r+4+k*14,0,7);x.stroke()}
+ x.fillStyle=col;x.strokeStyle='#3a2342';x.lineWidth=3;x.beginPath();x.arc(0,0,r,0,7);x.fill();x.stroke();
+ x.font=mapFont(big?17:15,800);const w=x.measureText(label).width+14;x.fillStyle='#fff';x.lineWidth=2.5;x.beginPath();x.roundRect?x.roundRect(-w/2,-r-30,w,22,8):x.rect(-w/2,-r-30,w,22);x.fill();x.stroke();
+ x.fillStyle='#3a2342';x.textAlign='center';x.textBaseline='middle';x.fillText(label,0,-r-19);x.restore()}
+function drawMap(){const x=mapCv.getContext('2d');x.setTransform(MK,0,0,MK,0,0);x.drawImage(mapBase(),0,0);
+ const cl=(v,a,b)=>clamp(v,a,b),pin=(p,c,l,b)=>mapPin(x,cl(mX(p.x),40,MW-40),cl(mY(p.z),56,MH-40),c,l,b);
+ if(thomas){const p=thomas.pos,px=mX(p.x),py=mY(p.z);x.fillStyle='#f4a04f';x.strokeStyle='#3a2342';x.lineWidth=2.5;x.beginPath();x.moveTo(px-8,py-4);x.lineTo(px-6,py-14);x.lineTo(px-1,py-7);x.lineTo(px+1,py-7);x.lineTo(px+6,py-14);x.lineTo(px+8,py-4);x.arc(px,py,8.5,0,Math.PI);x.closePath();x.fill();x.stroke();
+  x.font=mapFont(13,800);x.fillStyle='#3a2342';x.textAlign='center';x.fillText('Thomas',px,py+22)}
+ for(const b of bots)if(b.c&&b.c.g.parent)pin(b.pos,(b.app&&b.app.topC)||'#ffc93c',b.name||'Friend',false);
+ if(me){pin(me.pos,P.app.topC||'#ffc93c','You',true)}
+ mapTex.needsUpdate=true}
+function updateMap(dt){if(!me)return;const anyOpen=mapOpen||bots.some(b=>b.c&&b.c.map);
+ if(anyOpen){mapT-=dt;if(mapT<=0){mapT=.12;drawMap()}}
+ // over-the-shoulder view: hide your own head and name once the camera is right behind it
+ const near=mapOpen&&me.c.mapW>.6;me.c.head.visible=!near;for(const ch of me.c.lower.children)if(!me.c.arms.includes(ch))ch.visible=!near;if(me.c.tag&&near)me.c.tag.visible=false}
+
 /* ---------- camera ---------- */
-const camT=new THREE.Vector3(),camL=new THREE.Vector3();
+const camT=new THREE.Vector3(),camL=new THREE.Vector3(),QM=new THREE.Quaternion();
 function updateCam(dt){
  if(mode==='title'){const a=T*.06;camT.set(Math.cos(a)*58,30,Math.sin(a)*58);cam.position.lerp(camT,1-Math.exp(-dt*2));cam.lookAt(0,0,0);return}
  if(mode==='intro')return;
@@ -1149,6 +1263,9 @@ function updateCam(dt){
   if(!dragging())me.c.g.rotation.y=lerp(me.c.g.rotation.y,cYaw,.1);return}
  // talking to Thomas: swing round to a front shot of him, looking past your shoulder
  if(thomas&&thomas.talk>0){const th=thomas,fx=Math.sin(th.talkYaw),fz=Math.cos(th.talkYaw),d=cam.aspect<1.4?4.8:4;camT.set(th.pos.x+fx*d,th.pos.y+1.6,th.pos.z+fz*d);cam.position.lerp(camT,1-Math.exp(-dt*4));camL.set(th.pos.x,th.pos.y+1.15,th.pos.z);cam.lookAt(camL);return}
+ if(mapOpen&&me.c.mapG&&me.c.mapW>.35){const f=me.c.mapG.userData.face;f.getWorldPosition(camL);V2.set(0,0,1).applyQuaternion(f.getWorldQuaternion(QM));
+  const d=(MAPH*.5)/Math.tan(cam.fov*Math.PI/360)/.84,dw=(MAPW*.5)/Math.tan(cam.fov*Math.PI/360)/cam.aspect/.9;camT.copy(camL).addScaledVector(V2,Math.max(d,dw));
+  cam.position.lerp(camT,1-Math.exp(-dt*4.5));cam.lookAt(camL);return}
  const p=me.pos;const far=cam.aspect<1.4?1.25:1;camT.set(p.x,p.y+11.5*far,p.z+8.6*far);cam.position.lerp(camT,1-Math.exp(-dt*6));camL.set(p.x,p.y+.6,p.z);
  if(camShake>0){camShake-=dt;const k=camShake*.9;camL.x+=(Math.random()-.5)*k;camL.y+=(Math.random()-.5)*k}cam.lookAt(camL)}
 const dragging=()=>false;
@@ -1162,9 +1279,9 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  if(mode==='custom'&&me)animChar(me.c,dt,false);
  if(mode==='intro')updateIntro(dt);
  if(island&&mode!=='title')updateBots(dt);
- if(island)updateThomas(dt);updateTOD();if(me)lamp.position.set(me.pos.x,me.pos.y+2.4,me.pos.z+.8);
+ if(island)updateThomas(dt);updateMap(dt);updateTOD();if(me)lamp.position.set(me.pos.x,me.pos.y+2.4,me.pos.z+.8);
  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;if(!p.ng)p.vy-=12*dt;p.m.position.x+=p.vx*dt;p.m.position.y+=p.vy*dt;p.m.position.z+=p.vz*dt;p.m.scale.setScalar(Math.max(.01,p.life/(p.l0||.7))*(p.ng?.6:1));if(p.life<=0){scene.remove(p.m);p.m.material.dispose();parts.splice(i,1)}}
- NET.tick();updateCam(dt);updateSays(dt);renderPassport(dt);
+ NET.tick();syncFriends(dt);updateCam(dt);updateSays(dt);renderPassport(dt);
  {const[sx,sy,sz]=sunDir();if(me){sun.position.set(me.pos.x+sx,sy,me.pos.z+sz);sun.target.position.copy(me.pos)}else{sun.position.set(sx,sy,sz);sun.target.position.set(0,0,0)}}
  for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.life-=dt;V.set(f.x,f.y+(1.2-f.life)*1.2,f.z).project(cam);f.d.style.left=(V.x*.5+.5)*gW()+'px';f.d.style.top=(-V.y*.5+.5)*gH()+'px';f.d.style.opacity=Math.min(1,f.life*2);if(f.life<=0){f.d.remove();floats.splice(i,1)}}
  R.render(scene,cam)}
