@@ -361,7 +361,7 @@ html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}ht
 
 <div id="mPhotos" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Photos</h2><div class="pgrid" id="pgrid"></div></div></div>
 <div id="mPhoto" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Photo</h2><p class="pfrom hide" id="phFrom"></p><div class="phw"><img class="pbig" id="phImg" alt="Your photo" draggable="false" style="touch-action:pan-y"><button class="pnav l" id="phPrev" aria-label="Previous photo">‹</button><button class="pnav r" id="phNext" aria-label="Next photo">›</button><span class="pcount" id="phN"></span></div>
-  <div class="row2"><button class="btn ghost" id="phBack">‹ Photos</button><button class="btn alt" id="phSend">Send to a friend</button><button class="btn" id="phDel">Delete</button></div></div></div>
+  <div class="row2"><button class="btn ghost" id="phBack">‹ Photos</button><button class="btn alt" id="phSave">Save</button><button class="btn alt" id="phSend">Send to a friend</button><button class="btn" id="phDel">Delete</button></div></div></div>
 <div id="mSend" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Send to…</h2><div class="flist" id="sendList"></div></div></div>
 <div id="mMail" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Mailbox</h2><div class="mlist" id="mailList"></div></div></div>
 
@@ -1452,6 +1452,13 @@ $('#phPrev').onclick=()=>stepPhoto(-1);$('#phNext').onclick=()=>stepPhoto(1);
 addEventListener('keydown',e=>{if($('#mPhoto').classList.contains('hide'))return;if(e.code==='ArrowLeft'){e.preventDefault();e.stopImmediatePropagation();stepPhoto(-1)}else if(e.code==='ArrowRight'){e.preventDefault();e.stopImmediatePropagation();stepPhoto(1)}},true);
 {let sx=null;const im=$('#phImg');im.addEventListener('pointerdown',e=>{sx=gp(e).x});im.addEventListener('pointerup',e=>{if(sx===null)return;const dx=gp(e).x-sx;sx=null;if(Math.abs(dx)>40)stepPhoto(dx<0?1:-1)})}
 $('#phBack').onclick=openPhotos;
+/* save to the phone/computer: on phones the share sheet offers Save Image (Photos); elsewhere it downloads a .jpg */
+$('#phSave').onclick=async()=>{if(!curPhoto)return;const d=new Date(curPhoto.t||Date.now()),name='tidehollow-'+d.toISOString().slice(0,19).replace(/[T:]/g,'-')+'.jpg';
+ let blob=null;try{blob=await(await fetch(curPhoto.src)).blob()}catch(e){}
+ const file=blob&&new File([blob],name,{type:blob.type||'image/jpeg'});
+ if(file&&(touchMode||matchMedia('(pointer:coarse)').matches)&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
+ try{const a=document.createElement('a');a.href=blob?URL.createObjectURL(blob):curPhoto.src;a.download=name;document.body.appendChild(a);a.click();a.remove();if(blob)setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Photo saved to your device')}
+ catch(e){toast('Could not save. Press and hold the photo to save it instead.')}};
 $('#phDel').onclick=()=>{if(!curPhoto)return;if(!delArm){delArm=true;$('#phDel').textContent='Tap again to delete';return}photos=photos.filter(p=>p!==curPhoto);savePhotos();curPhoto=null;toast('Photo deleted');openPhotos()};
 $('#phSend').onclick=()=>{if(!curPhoto)return;const fl=friends();
  $('#sendList').innerHTML=`<button class="btn ghost frow" data-to="thomas"><div class="av cat"></div><div class="fi"><span class="fn">Thomas</span><span class="fh">The island cat</span></div></button>`+
