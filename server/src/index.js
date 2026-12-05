@@ -128,7 +128,7 @@ export class Island extends DurableObject {
     const r = await sheets(this.env, 'getIsland', { island_code: code });
     if (!r) return false;
     this.island = { code: r.island.island_code, name: r.island.name, seed: Number(r.island.seed) };
-    this.items = (r.save && r.save.items) || [];
+    this.items = ((r.save && r.save.items) || []).filter(i => i && i.k === 'sign'); // signs are the only placeable item for now
     return true;
   }
 
@@ -199,6 +199,32 @@ export class Island extends DurableObject {
     }
     if (!p || !p.ready) return;
     switch (m.t) {
+      case 'sign': { // place / edit / remove a sign; saved with the island
+        const txt = s => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+        if (m.op === 'add') {
+          const it = m.item || {}, text = txt(it.text);
+          if (!/^s_[a-z0-9]{4,12}$/.test(it.id || '') || !text || this.items.length >= 200 || this.items.some(i => i.id === it.id)) return;
+          const item = { id: it.id, k: 'sign', x: Math.round(+it.x || 0), z: Math.round(+it.z || 0), rot: Math.round((+it.rot || 0) * 1000) / 1000, text, by: p.id };
+          if (Math.abs(item.x) > 60 || Math.abs(item.z) > 60 || this.items.some(i => i.x === item.x && i.z === item.z)) return;
+          this.items.push(item);
+          this.others(ws, { t: 'sign', op: 'add', item });
+        } else if (m.op === 'edit') {
+          const it = this.items.find(i => i.id === m.id), text = txt(m.text);
+          if (!it || !text) return;
+          it.text = text;
+          this.others(ws, { t: 'sign', op: 'edit', id: it.id, text });
+        } else if (m.op === 'remove') {
+          const i = this.items.findIndex(x => x.id === m.id);
+          if (i < 0) return;
+          this.items.splice(i, 1);
+          this.others(ws, { t: 'sign', op: 'remove', id: m.id });
+        } else return;
+        this.dirty = true;
+        this.log(p.id, 'sign_' + m.op, String(m.id || (m.item && m.item.id) || ''));
+        // save within 30 s of a change (the regular autosave is every 3 minutes)
+        this.ctx.waitUntil(this.ctx.storage.getAlarm().then(a => { if (!a || a > Date.now() + 30000) return this.ctx.storage.setAlarm(Date.now() + 30000); }));
+        break;
+      }
       case 'look':
         p.app = m.app && typeof m.app === 'object' ? m.app : p.app; p.name = clean(m.name, 14) || p.name;
         this.others(ws, { t: 'look', id: p.id, app: p.app, name: p.name });

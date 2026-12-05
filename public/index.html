@@ -61,6 +61,9 @@ input[type=text]{font:inherit;font-size:18px;font-weight:700;color:var(--ink);ba
 .round.on{background:var(--sun)}
 .round svg{width:28px;height:28px}
 #act{position:fixed;left:50%;bottom:max(18px,var(--sb));transform:translateX(-50%);z-index:5}
+#cancelPlace{position:fixed;left:calc(50% + 150px);bottom:max(18px,var(--sb));z-index:5}
+textarea{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:14px;padding:8px 12px;width:100%;resize:none;user-select:text;-webkit-user-select:text}
+.signtxt{background:#f3d9a8;border:3px solid #8b5a3c;border-radius:12px;padding:10px 12px;font-weight:800;font-size:18px;margin:4px 0 12px;white-space:pre-wrap;overflow-wrap:anywhere}
 
 /* joysticks */
 .stick{position:fixed;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:3px solid rgba(255,255,255,.85);background:rgba(58,35,66,.18);pointer-events:none;z-index:3}
@@ -150,6 +153,7 @@ html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}ht
   <button class="round" id="burger" aria-label="Open menu" title="Menu (Esc)"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3.5" stroke-linecap="round"><path d="M7 9h18M7 16h18M7 23h18"/></svg></button>
 </div>
 <button id="act" class="btn sun hide"></button>
+<button id="cancelPlace" class="btn ghost hide">Cancel</button>
 <div id="toasts"></div>
 <div class="stick hide" id="stickL"><b></b></div>
 
@@ -227,6 +231,17 @@ html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}ht
 </div></div>
 
 
+
+<div id="mSign" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2 id="sgTitle">Write your sign</h2>
+  <textarea id="sgText" maxlength="80" rows="3" placeholder="Welcome to my island!" autocomplete="off"></textarea>
+  <p class="muted" id="sgCount" style="margin:2px 0 8px;text-align:right">0 / 80</p>
+  <div class="row2"><button class="btn ghost" data-close>Cancel</button><button class="btn" id="sgSave">Put it up</button></div>
+</div></div>
+
+<div id="mSignOpt" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Sign</h2>
+  <div class="signtxt" id="soText"></div>
+  <div class="row2"><button class="btn alt" id="soEdit">Edit</button><button class="btn" id="soRemove">Remove</button></div>
+</div></div>
 
 <div id="mLeave" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Leave the island?</h2>
   <p class="muted" id="leaveTxt" style="margin:0 0 12px"></p>
@@ -485,7 +500,8 @@ function updateBots(dt){for(const b of bots){let moving=false;
 /* ---------- input ---------- */
 const keys={};let touchMode=false;
 const sticks={L:null};
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;keys[e.code]=true;if(mode!=='play')return;
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;keys[e.code]=true;if(mode!=='play'||paused)return;
+ if(e.code==='Escape'&&placing){cancelPlacing();return}
  if(e.code==='Space'){e.preventDefault();if(!e.repeat)jump()}if(e.code==='KeyE'||e.code==='Enter'){e.preventDefault();doAction()}if(e.code==='Escape')openModal('mMenu')});
 addEventListener('keyup',e=>{keys[e.code]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
@@ -534,14 +550,55 @@ function updateMe(dt){let mx=0,mz=0;
  if(moving){P.steps=(P.steps||0)+sp;if(P.steps>60){P.steps=0;gainXP(2)}}
  updateTarget()}
 let target=null;
-function updateTarget(){target=null;const act=$('#act');
- let best=null,bd=2.6;for(const t of trees){const d=Math.hypot(t.x-me.pos.x,t.z-me.pos.z);if(d<bd){bd=d;best=t}}
- target=best;if(best){act.textContent=(touchMode?'Tap: ':'E: ')+'shake tree';act.classList.remove('hide')}else act.classList.add('hide')}
+function updateTarget(){target=null;const act=$('#act'),k=touchMode?'Tap: ':'E: ';
+ if(placing){updatePlacing();act.textContent=placing.ok?k+'put sign here':'Can\'t put a sign here';act.classList.remove('hide');return}
+ let best=null,bd=2.6;for(const g of signs){const d=Math.hypot(g.x-me.pos.x,g.z-me.pos.z);if(d<bd){bd=d;best=g}}
+ if(!best){bd=2.6;for(const t of trees){const d=Math.hypot(t.x-me.pos.x,t.z-me.pos.z);if(d<bd){bd=d;best=t}}}
+ target=best;if(best){act.textContent=k+(best.sign?'edit or remove sign':'shake tree');act.classList.remove('hide')}else act.classList.add('hide')}
 $('#act').addEventListener('click',()=>doAction());
 function shakeTree(t){t.shake=.6}
-function doAction(){if(mode!=='play'||!me)return;
+function doAction(){if(mode!=='play'||!me||paused)return;
+ if(placing){if(!placing.ok){toast('Can\'t put a sign there');return}signEdit={x:placing.x,z:placing.z,rot:placing.rot};openSignText('');return}
+ if(target&&target.sign){signEdit={sign:target};$('#soText').textContent=target.text;openModal('mSignOpt');return}
  if(target){const t=target;shakeTree(t);NET.fx(3,trees.indexOf(t));if(t.rest<=0){t.rest=20;gainXP(3)}return}
- me.wave=1;NET.fx(2)}
+ startPlacing()}
+
+/* ---------- signs (first placeable item: tests world saving) ---------- */
+const signG=new THREE.Group();scene.add(signG);let signs=[],placing=null,signEdit=null;
+const hl=(()=>{const g=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:0x111111});
+ for(const[x,z,w,d]of[[0,-.5,1.1,.1],[0,.5,1.1,.1],[-.5,0,.1,1.1],[.5,0,.1,1.1]]){const b=new THREE.Mesh(new THREE.BoxGeometry(w,.03,d),m);b.position.set(x,0,z);g.add(b)}
+ const fill=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:0x111111,transparent:true,opacity:.12,depthWrite:false}));fill.rotation.x=-Math.PI/2;g.add(fill);g.userData.fill=fill;g.visible=false;scene.add(g);return g})();
+function signTex(text){const c=document.createElement('canvas');c.width=320;c.height=192;const x=c.getContext('2d');
+ x.fillStyle='#e9c48a';x.fillRect(0,0,320,192);x.strokeStyle='#c99a5e';x.lineWidth=3;for(let y=40;y<192;y+=44){x.beginPath();x.moveTo(0,y);x.lineTo(320,y);x.stroke()}
+ x.fillStyle='#3a2342';x.textAlign='center';x.textBaseline='middle';let fs=34;const words=String(text).split(/\s+/);let lines;
+ do{x.font='800 '+fs+'px "Baloo 2",sans-serif';lines=[];let cur='';for(const w of words){const t=cur?cur+' '+w:w;if(x.measureText(t).width>290&&cur){lines.push(cur);cur=w}else cur=t}if(cur)lines.push(cur);fs-=2}while((lines.length*fs*1.1>170||lines.some(l=>x.measureText(l).width>300))&&fs>14);
+ lines.forEach((l,i)=>x.fillText(l,160,96+(i-(lines.length-1)/2)*fs*1.12,300));const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t}
+function signMesh(it){const g=new THREE.Group();g.position.set(it.x,groundY(it.x,it.z),it.z);g.rotation.y=it.rot||0;
+ const post=mesh(new THREE.BoxGeometry(.14,1.1,.14),tm('#8b5a3c'));post.position.y=.55;g.add(post);
+ const wood=tm('#c98d5a'),face=new THREE.MeshToonMaterial({map:signTex(it.text)});
+ const board=mesh(new THREE.BoxGeometry(1.1,.66,.1),[wood,wood,wood,wood,face,wood]);board.position.set(0,1.12,.06);g.add(board);g.userData.face=face;return g}
+function addSign(it,pop){const s={...it,sign:true};s.g=signMesh(s);signG.add(s.g);s.col={x:s.x,z:s.z,r:.38};colliders.push(s.col);signs.push(s);if(pop)puff(s.x,s.z,'#ffc93c',10);return s}
+function dropSign(s){signG.remove(s.g);const i=colliders.indexOf(s.col);if(i>=0)colliders.splice(i,1);signs.splice(signs.indexOf(s),1);puff(s.x,s.z,'#ffffff',10)}
+function retextSign(s,text){s.text=text;const f=s.g.userData.face;if(f.map)f.map.dispose();f.map=signTex(text);f.needsUpdate=true}
+function loadSigns(items){clearGroup(signG);signs=[];for(const it of items||[])if(it.k==='sign')addSign(it)}
+function signItems(){return signs.map(s=>({id:s.id,k:'sign',x:s.x,z:s.z,rot:s.rot,text:s.text,by:s.by}))}
+function persistSigns(){if(NET.on||!island)return;island.items=signItems();DB.putIsland(island)}// offline demo saves in this browser
+function startPlacing(){placing={x:0,z:0,rot:0,ok:false};hl.visible=true;$('#cancelPlace').classList.remove('hide');updatePlacing();toast(touchMode?'Walk to a spot, then tap to put up a sign':'Walk to a spot, then press E to put up a sign')}
+function cancelPlacing(){placing=null;hl.visible=false;$('#cancelPlace').classList.add('hide')}
+function updatePlacing(){const fx=Math.sin(me.yaw),fz=Math.cos(me.yaw),x=Math.round(me.pos.x+fx*2.1),z=Math.round(me.pos.z+fz*2.1);
+ const ok=walkable(x,z)&&!onDock(x,z)&&Math.hypot(x,z)<34*shapeF(Math.atan2(z,x))&&!colliders.some(c=>!c.sign&&Math.hypot(c.x-x,c.z-z)<(c.r||0)+.55)&&!signs.some(s=>s.x===x&&s.z===z);
+ placing.x=x;placing.z=z;placing.ok=ok;placing.rot=0;// signs face the camera so they are always readable
+ hl.position.set(x,groundY(x,z)+.04,z);hl.children.slice(0,4).forEach(b=>b.material.color.set(ok?0x111111:0xd63a2c));hl.userData.fill.material.color.set(ok?0x111111:0xd63a2c)}
+$('#cancelPlace').onclick=()=>cancelPlacing();
+function openSignText(text){$('#sgTitle').textContent=signEdit&&signEdit.sign?'Edit your sign':'Write your sign';$('#sgText').value=text;$('#sgCount').textContent=text.length+' / 80';openModal('mSign');setTimeout(()=>$('#sgText').focus(),60)}
+$('#sgText').addEventListener('input',e=>{const v=e.target.value.replace(/[\r\n]+/g,' ');if(v!==e.target.value)e.target.value=v;$('#sgCount').textContent=v.length+' / 80'});
+$('#sgText').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#sgSave').click()}});
+$('#sgSave').onclick=()=>{const text=$('#sgText').value.replace(/\s+/g,' ').trim().slice(0,80);if(!text){$('#sgText').focus();return}
+ const se=signEdit;signEdit=null;closeModals();$('#sgText').blur();if(!se)return;
+ if(se.sign){if(signs.includes(se.sign)){retextSign(se.sign,text);NET.send({t:'sign',op:'edit',id:se.sign.id,text});persistSigns();toast('Sign updated')}}
+ else{const it={id:'s_'+Math.random().toString(36).slice(2,10),k:'sign',x:se.x,z:se.z,rot:se.rot,text,by:NET.pid||P.id};addSign(it,true);NET.send({t:'sign',op:'add',item:it});persistSigns();cancelPlacing();gainXP(2);toast('Sign put up!')}};
+$('#soEdit').onclick=()=>{const s=signEdit&&signEdit.sign;if(!s)return;openSignText(s.text)};
+$('#soRemove').onclick=()=>{const s=signEdit&&signEdit.sign;signEdit=null;closeModals();if(!s||!signs.includes(s))return;dropSign(s);NET.send({t:'sign',op:'remove',id:s.id});persistSigns();toast('Sign taken down')};
 function gainXP(n){P.xp+=n;NET.stats();let up=false;while(P.xp>=need(P.level)){P.xp-=need(P.level);P.level++;up=true}
  if(up){toast('Level up! You are now level '+P.level);puff(me.pos.x,me.pos.z,'#ffc93c',20);save('level up',true);renderHUD()}
  else{const b=$('#hud .me .bar b');if(b)b.style.width=(P.xp/need(P.level)*100).toFixed(1)+'%'}}
@@ -556,7 +613,7 @@ function toast(t){const d=document.createElement('div');d.className='toast';d.te
 /* ---------- UI: modals ---------- */
 let mode='load';
 function openModal(id){$$('.modal').forEach(m=>m.classList.add('hide'));$('#'+id).classList.remove('hide');paused=true}
-function closeModals(){$$('.modal').forEach(m=>m.classList.add('hide'));paused=false}
+function closeModals(){$$('.modal').forEach(m=>m.classList.add('hide'));paused=false;signEdit=null}
 let paused=false;
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  if(t.id==='burger')openModal('mMenu');
@@ -639,6 +696,7 @@ const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,
   if(m.t==='join'){netAdd(m.player);toast(m.player.name+' hopped off the boat!');renderHUD();refreshFriends()}
   if(m.t==='leave'){const b=who(m.id);if(b){scene.remove(b.c.g);bots.splice(bots.indexOf(b),1);party.splice(party.indexOf(b),1);toast(b.name+' sailed home');renderHUD();refreshFriends()}}
   if(m.t==='host'){hostId=m.host;const h=hostOf();if(h)toast('Host key passed to '+(h.you?'you':h.name));renderHUD();refreshFriends()}
+  if(m.t==='sign'){if(m.op==='add'&&!signs.some(s=>s.id===m.item.id))addSign(m.item,true);const s=signs.find(q=>q.id===m.id);if(s&&m.op==='edit')retextSign(s,m.text);if(s&&m.op==='remove')dropSign(s)}
   if(m.t==='look'){const b=who(m.id);if(b){b.app=m.app;b.name=m.name;scene.remove(b.c.g);b.c=buildChar(b.app,b.name);b.c.g.position.copy(b.pos);scene.add(b.c.g);renderHUD()}}
   if(m.t==='lv'){const b=who(m.id);if(b){b.level=m.level;b.xp=0;renderHUD()}}}
 };
@@ -649,7 +707,7 @@ async function joinOnline(code){$('#cErr').textContent='';try{const is=await NET
  catch(e){$('#cErr').textContent='Could not reach the island: '+e.message}}
 
 /* ---------- flow ---------- */
-function hideGameUI(){['#hud','#side','#act'].forEach(s=>$(s).classList.add('hide'));sticks.L=null;$('#stickL').classList.add('hide')}
+function hideGameUI(){cancelPlacing();['#hud','#side','#act'].forEach(s=>$(s).classList.add('hide'));sticks.L=null;$('#stickL').classList.add('hide')}
 function startPlay(){mode='play';['#hud','#side'].forEach(s=>$(s).classList.remove('hide'));renderHUD()}
 const signedIn=()=>NET.on?!!(NET.token&&P.username):!!P.username;
 function showTitle(){mode='title';hideGameUI();$('#title').classList.remove('hide');$('#gid').textContent=NET.on?'':'(offline demo)';
@@ -697,7 +755,7 @@ $('#bGo').onclick=()=>{const code=$('#iCode').value;if(!/^[A-Z0-9]{4}-[A-Z0-9]{4
  let is=DB.getIsland(code);let join=true;
  if(!is){const r=mulberry(hash(code));is={code,name:islandName(r),seed:hash(code),owner:'remote',created:Date.now(),items:[],remote:true};DB.putIsland(is)}
  else if(is.owner===P.id)join=false;enter(is,join)};
-function loadIsland(is,demo){island=is;buildIsland(is.seed);for(const b of bots)scene.remove(b.c.g);bots=[];party=[]}
+function loadIsland(is,demo){island=is;cancelPlacing();buildIsland(is.seed);loadSigns(is.items);for(const b of bots)scene.remove(b.c.g);bots=[];party=[]}
 function enter(is,joining){$('#title').classList.add('hide');is.last=Date.now();DB.putIsland(is);loadIsland(is);
  if(joining){const r=mulberry(hash(is.code)+1);addBot(pick(r,FRIENDS),randomApp(r),true);party[0].joined-=99999}
  party.push({id:P.id,you:true,joined:Date.now()});DB.session(is.code,'join',P.username||'new player');
