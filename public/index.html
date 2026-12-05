@@ -557,6 +557,18 @@ function palm(x,z,r){const g=new THREE.Group();g.position.set(x,groundY(x,z),z);
  for(let i=0;i<7;i++){const piv=new THREE.Group();piv.rotation.set(0,i/7*6.28,-.45);const l=mesh(new THREE.BoxGeometry(2,.06,.5),tm(i%2?'#3fbf5a':'#5cd66a'));l.position.x=1;piv.add(l);leaves.add(piv)}
  islandG.add(g);return{x,z,r:.4,g,leaves,shake:0,rest:0,palm:true}}
 
+/* ---------- felted wool world (island only; characters stay plain) ---------- */
+let FELT=null;const FM={};
+function feltCanvas(){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.fillStyle='#d8d8d8';x.fillRect(0,0,128,128);
+ for(let i=0;i<5000;i++){const v=Math.random();x.strokeStyle=v<.5?`rgba(255,255,255,${.1+Math.random()*.2})`:`rgba(60,60,60,${.06+Math.random()*.12})`;
+  x.lineWidth=.5+Math.random()*.6;const px=Math.random()*128,py=Math.random()*128,a=Math.random()*6.28,l=2+Math.random()*7;
+  x.beginPath();x.moveTo(px,py);x.quadraticCurveTo(px+Math.cos(a+1)*l*.5,py+Math.sin(a+1)*l*.5,px+Math.cos(a)*l,py+Math.sin(a)*l);x.stroke()}return c}
+// tm() materials are shared with characters, so felt goes on clones (one per colour and texture scale)
+function feltMat(m,rad){if(!m||!m.isMeshToonMaterial||m.map)return m;FELT=FELT||feltCanvas();const rep=Math.round(Math.max(1,Math.min(90,rad*1.4))),k=m.uuid+'|'+rep;if(FM[k])return FM[k];
+ const n=m.clone(),t=new THREE.CanvasTexture(FELT);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);t.anisotropy=8;n.map=t;n.bumpMap=t;n.bumpScale=.03;n.color.offsetHSL(0,-.06,-.02);return FM[k]=n}
+function feltify(root){root.updateMatrixWorld(true);const sc=new THREE.Vector3();root.traverse(o=>{if(!o.isMesh||o.userData.noFelt)return;o.geometry.computeBoundingSphere();o.getWorldScale(sc);
+ const rad=o.geometry.boundingSphere.radius*Math.max(sc.x,sc.y,sc.z);o.material=Array.isArray(o.material)?o.material.map((m,i)=>o.userData.keep===i?m:feltMat(m,rad)):feltMat(o.material,rad)})}
+
 // Each island's layout comes from its seed: same island code = same trees for everyone.
 function buildIsland(seed){
  clearGroup(islandG);colliders=[];trees=[];
@@ -579,6 +591,7 @@ function buildIsland(seed){
  const nP=9+Math.floor(r()*8);let np=0;tries=0;while(np<nP&&tries++<400){const a=r()*6.28;if(Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))<.22)continue;
   const[x,z]=polar(30.5+r()*4,a);if(near(x,z,colliders,1.8))continue;const t=palm(x,z,r);trees.push(t);colliders.push(t);np++}
  const wa=Math.PI*.62;[wake.x,wake.y]=polar(32.5,wa);
+ feltify(islandG);
 }
 
 /* ---------- party / multiplayer stub ---------- */
@@ -704,7 +717,7 @@ function signTex(text){const c=document.createElement('canvas');c.width=320;c.he
 function signMesh(it){const g=new THREE.Group();g.position.set(it.x,groundY(it.x,it.z),it.z);g.rotation.y=it.rot||0;
  const post=mesh(new THREE.BoxGeometry(.14,1.1,.14),tm('#8b5a3c'));post.position.y=.55;g.add(post);
  const wood=tm('#c98d5a'),face=new THREE.MeshToonMaterial({map:signTex(it.text)});
- const board=mesh(new THREE.BoxGeometry(1.1,.66,.1),[wood,wood,wood,wood,face,wood]);board.position.set(0,1.12,.06);g.add(board);g.userData.face=face;return g}
+ const board=mesh(new THREE.BoxGeometry(1.1,.66,.1),[wood,wood,wood,wood,face,wood]);board.position.set(0,1.12,.06);board.userData.keep=4;g.add(board);feltify(g);g.userData.face=face;return g}
 function addSign(it,pop){const s={...it,sign:true};s.g=signMesh(s);signG.add(s.g);s.col={x:s.x,z:s.z,r:.38};colliders.push(s.col);signs.push(s);if(pop)puff(s.x,s.z,'#ffc93c',10);return s}
 function dropSign(s){signG.remove(s.g);const i=colliders.indexOf(s.col);if(i>=0)colliders.splice(i,1);signs.splice(signs.indexOf(s),1);puff(s.x,s.z,'#ffffff',10)}
 function retextSign(s,text){s.text=text;const f=s.g.userData.face;if(f.map)f.map.dispose();f.map=signTex(text);f.needsUpdate=true}
@@ -798,7 +811,7 @@ function talkThomas(){thomas.talk=3.5;const b=$('#bubble');b.textContent='Welcom
 
 /* ---------- time of day: follows the host's clock ---------- */
 const TOD={shift:0,n:0,last:''},C3=c=>new THREE.Color(c),tmpC=new THREE.Color();
-const SKY=[C3('#8fe3ff'),C3('#16224e'),C3('#ff9d7a')],WAT=[C3('#26c6da'),C3('#17507a')],HSK=[C3('#fff4e0'),C3('#93a9ff')],HGR=[C3('#6fb6c8'),C3('#223c5c')],SUNC=[C3('#fff0d0'),C3('#aebfff'),C3('#ffb070')];
+const SKY=[C3('#8fe3ff'),C3('#16224e'),C3('#ff9d7a')],WAT=[C3('#3cc4d4'),C3('#17507a')],HSK=[C3('#fff4e0'),C3('#93a9ff')],HGR=[C3('#6fb6c8'),C3('#223c5c')],SUNC=[C3('#fff0d0'),C3('#aebfff'),C3('#ffb070')];
 const sky=new THREE.Group();scene.add(sky);
 const stars=(()=>{const n=500,a=new Float32Array(n*3);for(let i=0;i<n;i++){const u=Math.random()*6.28,v=Math.random()*.9+.05,r=150;a[i*3]=Math.cos(u)*Math.cos(v)*r;a[i*3+1]=Math.sin(v)*r;a[i*3+2]=Math.sin(u)*Math.cos(v)*r}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(a,3));const p=new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:2,sizeAttenuation:false,transparent:true,opacity:0,fog:false,depthWrite:false}));sky.add(p);return p})();
