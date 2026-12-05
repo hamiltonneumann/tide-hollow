@@ -585,7 +585,7 @@ function poseChar(c,dt){const A0=c.arms[0],A1=c.arms[1],L0=c.legs[0],L1=c.legs[1
   if(t>=a.dur){c.act=null;c.lastEnd=performance.now()}}
  // reading the map: both hands up holding it open
  c.mapW=lerp(c.mapW||0,c.map?1:0,Math.min(1,dt*7));
- if(c.mapW>.01){const w=c.mapW;A0.rotation.x=lerp(A0.rotation.x,-1.2,w);A1.rotation.x=lerp(A1.rotation.x,-1.2,w);A0.rotation.z=lerp(A0.rotation.z,.32,w);A1.rotation.z=lerp(A1.rotation.z,-.32,w);
+ if(c.mapW>.01){const w=c.mapW;A0.rotation.x=lerp(A0.rotation.x,-1.3,w);A1.rotation.x=lerp(A1.rotation.x,-1.3,w);A0.rotation.z=lerp(A0.rotation.z,-.5,w);A1.rotation.z=lerp(A1.rotation.z,.5,w);// hands out on the rollers, clear of the map
   if(!c.mapG)c.mapG=mapMesh(c);const m=c.mapG,u=clamp((w-.3)/.7,0,1),e=sm(u);m.visible=true;m.position.set(0,lerp(.35*h+.1,.7*h+.22,sm(Math.min(1,w*1.6))),lerp(.25,.42,w));
   m.userData.paper.scale.x=Math.max(.04,e);for(const[i,r]of m.userData.rolls.entries())r.position.x=(i?1:-1)*(MAPW/2*Math.max(.04,e)+.03);if(c.held)c.held.visible=false}
  else if(c.mapG)c.mapG.visible=false;
@@ -751,7 +751,9 @@ function updateMe(dt){let mx=0,mz=0;
   if(out>0&&d>Re-soft){let k=clamp((Re-d)/soft,0,1);k=k*k*(3-2*k);sx-=ux*out*(1-k);sz-=uz*out*(1-k)}}}
  let nx=me.pos.x+sx,nz=me.pos.z+sz;[nx,nz]=resolve(nx,nz,.42);
  [nx,nz]=edge(nx,nz);
- me.pos.x=nx;me.pos.z=nz;const moving=len>.15;if(moving&&mapOpen)closeMap();if(moving&&me.c.emote)stopEmote();if(moving&&thomas&&thomas.talk>0&&thomas.talk<3.8){thomas.talk=0;$('#bubble').classList.add('hide')}
+ if(mapOpen){// the stick / arrow keys look around the map instead of walking
+  if(len>.15){mapLook.on=true;mapLook.x=clamp(mapLook.x+mx*dt*1.1,-1,1);mapLook.y=clamp(mapLook.y+mz*dt*1.1,-1,1)}nx=me.pos.x;nz=me.pos.z;len=0;mx=mz=0}
+ me.pos.x=nx;me.pos.z=nz;const moving=len>.15;if(moving&&me.c.emote)stopEmote();if(moving&&thomas&&thomas.talk>0&&thomas.talk<3.8){thomas.talk=0;$('#bubble').classList.add('hide')}
  if(!me.c.act&&me.comboQ){me.comboQ=false;swingAxe()}
  // jump
  if(me.jy>0||me.vy>0){me.vy-=26*dt;me.jy=Math.max(0,me.jy+me.vy*dt);if(me.jy===0){me.vy=0;me.land=.18;me.c.air=-1;me.dbl=false}}
@@ -1204,7 +1206,7 @@ $('#skip').onclick=()=>{if(mode==='intro')finishIntro()};
 
 /* ---------- island map ---------- */
 // Pull out a paper map: the camera moves in over your shoulder and the map shows the island, signs, Thomas and everyone here. Walking puts it away.
-const MAPW=1.12,MAPH=.8,MW=768,MH=548,MK=4/3;let mapOpen=false,mapBaseCv=null,mapBaseKey='',mapT=0;
+const MAPW=1.12,MAPH=.8,MW=768,MH=548,MK=4/3;const mapLook={x:0,y:0,on:false,k:0};let mapOpen=false,mapBaseCv=null,mapBaseKey='',mapT=0;
 const mapCv=document.createElement('canvas');mapCv.width=MW*MK;mapCv.height=MH*MK;const mapTex=new THREE.CanvasTexture(mapCv);mapTex.anisotropy=8;
 function mapMesh(c){const g=new THREE.Group(),piv=new THREE.Group();piv.rotation.y=Math.PI;g.add(piv);const tilt=new THREE.Group();tilt.rotation.x=-.55;piv.add(tilt);
  const paper=new THREE.Group();tilt.add(paper);
@@ -1214,7 +1216,7 @@ function mapMesh(c){const g=new THREE.Group(),piv=new THREE.Group();piv.rotation
  g.userData={paper,rolls,face:f};g.visible=false;c.g.add(g);return g}
 function mapTool(){if(mode!=='play'||!me||paused)return;mapOpen?closeMap():openMap()}
 function openMap(){if(mapOpen||mode!=='play'||!me||me.c.swim||me.jy>0)return;toggleBag(false);toggleEmotes(false);stopEmote();if(P.eq==='sign')equip(null);
- if(thomas&&thomas.talk>0){thomas.talk=0;$('#bubble').classList.add('hide')}mapOpen=true;me.c.map=true;mapT=0;drawMap();NET.fx(8,1);$('#bMap').classList.add('on')}
+ if(thomas&&thomas.talk>0){thomas.talk=0;$('#bubble').classList.add('hide')}mapOpen=true;me.c.map=true;mapT=0;mapLook.x=mapLook.y=0;mapLook.on=false;mapLook.k=0;drawMap();NET.fx(8,1);$('#bMap').classList.add('on')}
 function closeMap(){if(!mapOpen)return;mapOpen=false;if(me){me.c.map=false;me.c.head.visible=true}NET.fx(8,0);$('#bMap').classList.remove('on')}
 $('#bMap').onclick=mapTool;
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||mode!=='play'||paused)return;
@@ -1268,7 +1270,7 @@ function updateMap(dt){if(!me)return;const anyOpen=mapOpen||bots.some(b=>b.c&&b.
  const near=mapOpen&&me.c.mapW>.6;me.c.head.visible=!near;for(const ch of me.c.lower.children)if(!me.c.arms.includes(ch))ch.visible=!near;if(me.c.tag&&near)me.c.tag.visible=false}
 
 /* ---------- camera ---------- */
-const camT=new THREE.Vector3(),camL=new THREE.Vector3(),QM=new THREE.Quaternion();
+const camT=new THREE.Vector3(),camL=new THREE.Vector3(),QM=new THREE.Quaternion(),V3=new THREE.Vector3(),V4=new THREE.Vector3();
 function updateCam(dt){
  if(mode==='title'){const a=T*.06;camT.set(Math.cos(a)*58,30,Math.sin(a)*58);cam.position.lerp(camT,1-Math.exp(-dt*2));cam.lookAt(0,0,0);return}
  if(mode==='intro')return;
@@ -1278,7 +1280,9 @@ function updateCam(dt){
  // talking to Thomas: swing round to a front shot of him, looking past your shoulder
  if(thomas&&thomas.talk>0){const th=thomas,fx=Math.sin(th.talkYaw),fz=Math.cos(th.talkYaw),d=cam.aspect<1.4?4.8:4;camT.set(th.pos.x+fx*d,th.pos.y+1.6,th.pos.z+fz*d);cam.position.lerp(camT,1-Math.exp(-dt*4));camL.set(th.pos.x,th.pos.y+1.15,th.pos.z);cam.lookAt(camL);return}
  if(mapOpen&&me.c.mapG&&me.c.mapW>.35){const f=me.c.mapG.userData.face;f.getWorldPosition(camL);V2.set(0,0,1).applyQuaternion(f.getWorldQuaternion(QM));
-  const d=(MAPH*.5)/Math.tan(cam.fov*Math.PI/360)/.84,dw=(MAPW*.5)/Math.tan(cam.fov*Math.PI/360)/cam.aspect/.9;camT.copy(camL).addScaledVector(V2,Math.max(d,dw));
+  const d=(MAPH*.5)/Math.tan(cam.fov*Math.PI/360)/.84,dw=(MAPW*.5)/Math.tan(cam.fov*Math.PI/360)/cam.aspect/.9;mapLook.k=lerp(mapLook.k,mapLook.on?1:0,Math.min(1,dt*4));const q=QM,k=mapLook.k;V3.set(1,0,0).applyQuaternion(q);V4.set(0,1,0).applyQuaternion(q);
+  camL.addScaledVector(V3,mapLook.x*MAPW*.3*k).addScaledVector(V4,-mapLook.y*MAPH*.3*k);// look around: pan and lean in closer
+  camT.copy(camL).addScaledVector(V2,Math.max(d,dw)*(1-.42*k));
   cam.position.lerp(camT,1-Math.exp(-dt*4.5));cam.lookAt(camL);return}
  const p=me.pos;const far=cam.aspect<1.4?1.25:1;camT.set(p.x,p.y+11.5*far,p.z+8.6*far);cam.position.lerp(camT,1-Math.exp(-dt*6));camL.set(p.x,p.y+.6,p.z);
  if(camShake>0){camShake-=dt;const k=camShake*.9;camL.x+=(Math.random()-.5)*k;camL.y+=(Math.random()-.5)*k}cam.lookAt(camL)}
