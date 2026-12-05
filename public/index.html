@@ -41,15 +41,17 @@ button{font:inherit;color:inherit;cursor:pointer}
 .btn.alt{background:var(--teal)}.btn.pink{background:var(--pink)}
 /* camera viewfinder */
 #vf{position:fixed;inset:0;z-index:3;pointer-events:none}
-#vf .fr{position:absolute;left:9%;right:9%;top:13%;bottom:11%;border-radius:22px;box-shadow:0 0 0 200vmax rgba(24,14,34,.5);border:2px solid rgba(255,255,255,.55)}
-#vf .fr i{position:absolute;width:34px;height:34px;border:5px solid #fff;filter:drop-shadow(0 2px 0 rgba(58,35,66,.6))}
-#vf .fr i:nth-child(1){left:10px;top:10px;border-right:0;border-bottom:0;border-radius:10px 0 0 0}#vf .fr i:nth-child(2){right:10px;top:10px;border-left:0;border-bottom:0;border-radius:0 10px 0 0}
-#vf .fr i:nth-child(3){left:10px;bottom:10px;border-right:0;border-top:0;border-radius:0 0 0 10px}#vf .fr i:nth-child(4){right:10px;bottom:10px;border-left:0;border-top:0;border-radius:0 0 10px 0}
-#vf .fr b{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px;border:3px solid rgba(255,255,255,.85);border-radius:50%}
-#vf .rec{position:absolute;left:calc(9% + 18px);top:calc(13% + 54px);color:#fff;font-weight:800;font-size:15px;text-shadow:0 2px 0 rgba(58,35,66,.7)}
-#vf .rec::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:#ff5b6b;margin-right:6px;vertical-align:1px}
-#shutter{position:fixed;z-index:6;right:calc(max(12px,var(--sr)) + 76px);top:50%;transform:translateY(-50%);width:78px;height:78px;border-radius:50%;border:4px solid var(--ink);background:#fff;box-shadow:0 5px 0 var(--ink),inset 0 0 0 6px #fff,inset 0 0 0 10px var(--pink);padding:0}
-#shutter.press{transform:translateY(calc(-50% + 4px)) scale(.94);box-shadow:0 1px 0 var(--ink),inset 0 0 0 6px #fff,inset 0 0 0 10px var(--pink)}
+/* a classic film camera viewfinder: dark eyepiece, bright-line frame, split-image focus circle and an exposure readout */
+#vf .fr{position:absolute;left:11%;right:11%;top:9%;bottom:17%;border-radius:10px;box-shadow:0 0 0 200vmax #0d0a10,inset 0 0 90px 30px rgba(0,0,0,.55)}
+#vf .fr i{position:absolute;inset:7%;border:2px solid rgba(255,250,225,.85);border-radius:3px}
+#vf .fr i::before,#vf .fr i::after{content:"";position:absolute;background:rgba(255,250,225,.85)}
+#vf .fr i::before{left:50%;top:-10px;width:2px;height:8px}#vf .fr i::after{left:50%;bottom:-10px;width:2px;height:8px}
+#vf .fr b{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px;border:2px solid rgba(255,250,225,.8);border-radius:50%;background:linear-gradient(transparent 49%,rgba(255,250,225,.75) 49% 51%,transparent 51%)}
+#vf .fr b::after{content:"";position:absolute;inset:-14px;border-radius:50%;border:1px dashed rgba(255,250,225,.45)}
+#vf .info{position:absolute;left:11%;right:11%;bottom:calc(17% - 34px);display:flex;justify-content:center;gap:26px;font:700 17px/1 ui-monospace,Menlo,Consolas,monospace;color:#b8f27a;letter-spacing:.08em;text-shadow:0 0 6px rgba(184,242,122,.5)}
+#vf .info .n::before{content:"[";opacity:.6}#vf .info .n::after{content:"]";opacity:.6}
+#shutter{position:fixed;z-index:6;right:calc(max(12px,var(--sr)) + 76px);top:50%;transform:translateY(-50%);width:74px;height:74px;border-radius:50%;border:4px solid #1c1820;background:radial-gradient(circle at 38% 32%,#ffffff,#c9ccd3 45%,#8c9099 75%,#5b5f68);box-shadow:0 5px 0 #1c1820,inset 0 0 0 7px rgba(255,255,255,.25);padding:0}
+#shutter.press{transform:translateY(calc(-50% + 4px)) scale(.94);box-shadow:0 1px 0 #1c1820,inset 0 0 0 7px rgba(255,255,255,.25)}
 #flash{position:fixed;inset:0;z-index:30;background:#fff;opacity:0;pointer-events:none}
 #flash.go{animation:flash .45s ease-out}@keyframes flash{0%{opacity:.95}100%{opacity:0}}
 /* photos and mail */
@@ -258,7 +260,7 @@ html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}ht
 <div id="bag" class="hide"></div>
 <button id="eqChip" class="btn ghost hide"></button>
 <div id="bubble" class="card hide"></div>
-<div id="vf" class="hide"><div class="fr"><i></i><i></i><i></i><i></i><b></b></div><span class="rec">Camera</span></div>
+<div id="vf" class="hide"><div class="fr"><i></i><b></b></div><div class="info"><span>1/125</span><span>f8</span><span>ISO 100</span><span class="n" id="vfN">30</span></div></div>
 <button id="shutter" class="hide" aria-label="Take a photo"></button>
 <div id="flash"></div>
 <form id="chatBar" class="card hide" autocomplete="off"><input type="text" id="chatIn" maxlength="80" placeholder="Say something…" aria-label="Chat message" enterkeyhint="send"><button class="btn" id="chatSend" type="submit">Say</button><button class="btn ghost" id="chatX" type="button" aria-label="Close chat">×</button></form>
@@ -595,6 +597,10 @@ function poseChar(c,dt){const A0=c.arms[0],A1=c.arms[1],L0=c.legs[0],L1=c.legs[1
  let rx=0,ry=0,px=0,py=0,pz=0,piv=.85*h;
  for(const q of[A0,A1,L0,L1])q.rotation.z=lerp(q.rotation.z,0,f);
  if(c.heldK&&!c.act)A0.rotation.x=lerp(A0.rotation.x,-.6,f);
+ if(c.heldK==='camera'&&!c.act){c.camT=(c.camT||0)+dt;const t=c.camT;
+  if(t<.55){const u=sm(t/.55);A0.rotation.x=.6*u;A0.rotation.z=-.3*u;ry=-.12*u}// reach down into the pocket
+  else if(t<.95){const u=sm((t-.55)/.4);A0.rotation.x=lerp(.6,-.4,u);A0.rotation.z=-.3*(1-u);ry=-.12*(1-u)}// pull it out
+  else{const u=sm(Math.min(1,(t-.95)/.6));A0.rotation.x=lerp(-.4,-2.15,u);A0.rotation.z=.45*u;A1.rotation.x=-2.15*u;A1.rotation.z=-.45*u;c.head.rotation.x=-.08*u}}// raise it to the eye and aim
  const e=c.emote;
  if(e){e.t+=dt;const t=e.t;
   if(e.k==='wave'){A1.rotation.z=2.6+Math.sin(t*13)*.35;A1.rotation.x=0;if(t>2.4)c.emote=null}
@@ -637,7 +643,7 @@ function poseChar(c,dt){const A0=c.arms[0],A1=c.arms[1],L0=c.legs[0],L1=c.legs[1
    A0.rotation.x=-.35+Math.sin(t*.9)*.2;A1.rotation.x=-.35-Math.sin(t*.9)*.2;A0.rotation.z=-(.95+Math.sin(t*1.2)*.35);A1.rotation.z=.95+Math.sin(t*1.2)*.35;
    L0.rotation.x=Math.sin(t*1.5)*.35;L1.rotation.x=-Math.sin(t*1.5)*.35;py+=Math.sin(t*.7)*.05;c.head.rotation.z=Math.sin(t*.5)*.05}
   else if(c.swim){A0.rotation.x=-(t%(Math.PI*2));A1.rotation.x=-((t+Math.PI)%(Math.PI*2));A0.rotation.z=-.3;A1.rotation.z=.3;L0.rotation.x=Math.sin(t*2.2)*.45;L1.rotation.x=-Math.sin(t*2.2)*.45;c.head.rotation.z=Math.sin(t)*.08}}
- if(c.held)c.held.visible=!(c.swimW>.3)&&!(c.mapW>.05);
+ if(c.held)c.held.visible=!(c.swimW>.3)&&!(c.mapW>.05)&&!(c.heldK==='camera'&&(c.camT||0)<.55);
  c.rig.rotation.set(rx,ry,0);
  if(piv&&rx)c.rig.position.set(px,py+piv-piv*Math.cos(rx),pz-piv*Math.sin(rx));else c.rig.position.set(px,py,pz)}
 
@@ -653,7 +659,7 @@ function itemMesh(k){const g=new THREE.Group();
   const ln=mesh(new THREE.CylinderGeometry(.075,.08,.1,14),tm('#3a2342'));ln.position.set(0,-.1,.1);g.add(ln);
   const bt=mesh(new THREE.BoxGeometry(.06,.04,.04),tm('#ffc93c'));bt.position.set(.1,.03,.2);g.add(bt)}
  return g}
-function setHeld(c,k){if(c.held){c.held.parent&&c.held.parent.remove(c.held);c.held=null}c.heldK=k||null;if(!k)return;
+function setHeld(c,k){c.camT=0;if(c.held){c.held.parent&&c.held.parent.remove(c.held);c.held=null}c.heldK=k||null;if(!k)return;
  const it=itemMesh(k);it.position.y=-.43;c.arms[0].add(it);addOutline(it);c.held=it}
 
 /* ---------- island ---------- */
@@ -663,8 +669,10 @@ const shapeF=a=>1+.08*Math.sin(3*a+S.a)+.05*Math.sin(5*a+S.b)+.03*Math.sin(2*a+S
 function blob(r,h,mat){const geo=new THREE.CylinderGeometry(r,r*1.05,h,120,1);const p=geo.attributes.position;
  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);if(Math.hypot(x,z)>.01){const f=shapeF(Math.atan2(z,x));p.setX(i,x*f);p.setZ(i,z*f)}}geo.computeVertexNormals();return mesh(geo,mat,false)}
 const water=(()=>{const g=new THREE.PlaneGeometry(320,320,1,1);g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,new THREE.MeshToonMaterial({color:0x26c6da}));m.position.y=-.45;m.receiveShadow=true;scene.add(m);return m})();
-const onDock=(x,z)=>x>dockX[0]-.5&&x<dockX[1]&&Math.abs(z)<1.4;
-function groundY(x,z){if(onDock(x,z)&&Math.hypot(x,z)>35.5*shapeF(0)-1)return .42;const d=Math.hypot(x,z),g=28*shapeF(Math.atan2(z,x));return d<g-.6?.25:d>g+.6?0:.25*(g+.6-d)/1.2}
+const onDock=(x,z)=>x>dockX[0]-.1&&x<dockX[1]+.1&&Math.abs(z)<1.55;
+const onRamp=(x,z)=>x>dockX[0]-1.4&&x<=dockX[0]-.1&&Math.abs(z)<1.25;
+function landY(x,z){const d=Math.hypot(x,z),g=28*shapeF(Math.atan2(z,x));return d<g-.6?.25:d>g+.6?0:.25*(g+.6-d)/1.2}
+function groundY(x,z){if(onDock(x,z))return .42;if(onRamp(x,z)){const u=(x-(dockX[0]-1.4))/1.3;return lerp(landY(x,z),.42,clamp(u,0,1))}return landY(x,z)}
 const walkable=(x,z)=>Math.hypot(x,z)<36*shapeF(Math.atan2(z,x))||onDock(x,z);
 function polar(r,a){return[Math.cos(a)*r*shapeF(a),Math.sin(a)*r*shapeF(a)]}
 const near=(x,z,list,d)=>list.some(o=>Math.hypot(o.x-x,o.z-z)<d+(o.r||0));
@@ -705,6 +713,7 @@ function buildIsland(seed){
  const deck=mesh(new THREE.BoxGeometry(dockX[1]-dockX[0],.22,3),tm('#c98d5a'));deck.position.set((dockX[0]+dockX[1])/2,.3,0);dk.add(deck);
  for(let x=dockX[0]+1;x<dockX[1];x+=1.1){const pl=mesh(new THREE.BoxGeometry(.06,.24,3.02),tm('#a8703f'),false);pl.position.set(x,.31,0);dk.add(pl)}
  for(let x=dockX[0]+3;x<=dockX[1];x+=3.2)for(const s of[-1,1]){const po=mesh(new THREE.CylinderGeometry(.16,.16,1.6,8),tm('#8b5a3c'));po.position.set(x,-.1,s*1.55);dk.add(po)}
+ {const rp=mesh(new THREE.BoxGeometry(1.42,.12,2.5),tm('#c98d5a'));rp.position.set(dockX[0]-.7,.2,0);rp.rotation.z=Math.atan2(.42,1.3);dk.add(rp)}// a short ramp up from the beach
  islandG.add(dk);
  // trees on the grass, at random
  const keepClear=[{x:e-8,z:0,r:3}];const nT=16+Math.floor(r()*10);
@@ -776,13 +785,13 @@ cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endP
 
 /* ---------- player ---------- */
 function makeMe(){if(me)scene.remove(me.c.g);const c=buildChar(P.app,P.username||' ');setHeld(c,P.eq);scene.add(c.g);me={c,pos:me?me.pos:new THREE.Vector3(),yaw:me?me.yaw:0,jy:0,vy:0,land:0};c.g.position.copy(me.pos);c.g.rotation.y=me.yaw;if(!P.username&&c.tag)c.tag.visible=false}
-function edge(x,z){if(onDock(x,z))return[x,z];
- if(x>dockX[0]-.5&&Math.abs(z)<2.2&&x>30){return[Math.min(x,dockX[1]-.4),clamp(z,-1.35,1.35)]}
- const d=Math.hypot(x,z),a=Math.atan2(z,x),R=SWIM_MAX*shapeF(a);if(d<=R)return[x,z];return[x*R/d,z*R/d]}
+// how far out you can go: the usual swim limit, stretched around the dock so you can walk to its end and hop off into the water
+function swimLimit(x,z){const R=SWIM_MAX*shapeF(Math.atan2(z,x));return x>dockX[0]&&Math.abs(z)<5?Math.max(R,Math.hypot(dockX[1]+2.2,z)):R}
+function edge(x,z){if(onDock(x,z))return[x,z];const d=Math.hypot(x,z),R=swimLimit(x,z);if(d<=R)return[x,z];return[x*R/d,z*R/d]}
 // Swimming: past the sand you can swim a short way out (about 5 m) before the soft edge holds you back
 const SWIM_AT=37.3,SWIM_MAX=42.5;
 const isSwim=(x,z)=>!onDock(x,z)&&Math.hypot(x,z)>SWIM_AT*shapeF(Math.atan2(z,x));
-function baseY(o,dt){const sw=o.c.swim,ty=sw?-.45-.85*o.c.h+.1+Math.sin(T*3+o.c.h*9)*.04:groundY(o.pos.x,o.pos.z);o.by=o.by===undefined?ty:lerp(o.by,ty,Math.min(1,dt*(sw?6:10)));return o.by}
+function baseY(o,dt){const sw=o.c.swim,ty=sw?-.45-.85*o.c.h+.1+Math.sin(T*3+o.c.h*9)*.04:groundY(o.pos.x,o.pos.z);o.by=o.by===undefined?ty:lerp(o.by,ty,Math.min(1,dt*(sw?6:ty>o.by?16:12)));return o.by}
 // First jump is a kick; jump again in the air for a double jump that flips
 function jump(){if(!me||mode!=='play'||me.c.swim)return;if(mapOpen){closeMap();return}
  if(me.jy>0){if(me.dbl)return;me.dbl=true;me.vy=8.2;me.c.air=0;me.c.jst='flip';NET.fx(1,1);return}
@@ -793,9 +802,9 @@ function updateMe(dt){let mx=0,mz=0;
  if(sticks.L){mx+=sticks.L.dx/50;mz+=sticks.L.dy/50}
  let len=Math.hypot(mx,mz);if(len>1){mx/=len;mz/=len;len=1}
  const sp=6*dt*(keys.ShiftLeft?1.5:1)*(me.c.swim?.55:1);let sx=mx*sp,sz=mz*sp;
- if(P.eq==='camera'){me.yaw-=mx*dt*1.9;const f=-mz;sx=Math.sin(me.yaw)*f*sp*.6;sz=Math.cos(me.yaw)*f*sp*.6;len=Math.abs(f)}// through the camera: up/down walks, left/right turns
+ if(P.eq==='camera'){if(me.c.camT>1.2){me.yaw-=mx*dt*1.5;camPitch=clamp(camPitch-mz*dt*1,-.55,.5)}sx=sz=0;len=0}// camera out: you stand still; the stick pans and tilts
  // soft shoreline: walking outward slows down over the last stretch of sand, so you glide along the edge instead of hitting a wall
- {const x=me.pos.x,z=me.pos.z,d=Math.hypot(x,z);if(d>1&&!onDock(x+sx,z+sz)){const Re=SWIM_MAX*shapeF(Math.atan2(z,x)),soft=2.2,ux=x/d,uz=z/d,out=sx*ux+sz*uz;
+ {const x=me.pos.x,z=me.pos.z,d=Math.hypot(x,z);if(d>1&&!onDock(x+sx,z+sz)){const Re=swimLimit(x,z),soft=2.2,ux=x/d,uz=z/d,out=sx*ux+sz*uz;
   if(out>0&&d>Re-soft){let k=clamp((Re-d)/soft,0,1);k=k*k*(3-2*k);sx-=ux*out*(1-k);sz-=uz*out*(1-k)}}}
  let nx=me.pos.x+sx,nz=me.pos.z+sz;[nx,nz]=resolve(nx,nz,.42);
  [nx,nz]=edge(nx,nz);
@@ -892,7 +901,7 @@ const INAME={sign:'Sign',axe:'Axe',camera:'Camera'};let bagOpen=false,emOpen=fal
 function renderBag(){$('#bag').innerHTML=Array.from({length:8},(_,i)=>{const k=P.inv[i];return k?`<button class="slot full ${P.eq===k?'on':''}" data-item="${k}" aria-label="${INAME[k]}${P.eq===k?', holding: tap to put away':''}" title="${INAME[k]}">${ICON[k]}</button>`:'<div class="slot" aria-hidden="true"></div>'}).join('')}
 function renderEq(){const c=$('#eqChip'),show=mode==='play'&&!!P.eq&&!bagOpen&&P.eq!=='sign';c.classList.toggle('hide',!show);if(show)c.innerHTML=ICON[P.eq]+'Put away';$('#bBag').classList.toggle('on',bagOpen)}
 function toggleBag(v){bagOpen=v===undefined?!bagOpen:v;if(bagOpen)toggleEmotes(false);renderBag();$('#bag').classList.toggle('hide',!bagOpen);document.documentElement.classList.toggle('bagopen',bagOpen);renderEq()}
-function equip(k){if(k)closeMap();if(k&&k===P.eq)k=null;P.eq=k||null;store.set('th_player',P);if(me)setHeld(me.c,P.eq);NET.fx(7,P.eq?ITEM_ID[P.eq]:0);
+function equip(k){if(k)closeMap();camPitch=0;if(k&&k===P.eq)k=null;P.eq=k||null;store.set('th_player',P);if(me)setHeld(me.c,P.eq);NET.fx(7,P.eq?ITEM_ID[P.eq]:0);
  if(P.eq==='sign'&&mode==='play')startPlacing();else cancelPlacing();renderBag();renderEq()}
 $('#bag').addEventListener('click',e=>{const b=e.target.closest('[data-item]');if(b)equip(b.dataset.item)});
 $('#bBag').onclick=()=>toggleBag();$('#eqChip').onclick=()=>equip(null);
@@ -1006,6 +1015,7 @@ function catStep(th,tx,tz,sp,dt){// move toward a point at a capped speed, slidi
  for(const c of colliders){if(c===th.col)continue;const ex=nx-c.x,ez=nz-c.z,e=Math.hypot(ex,ez),m=.42+(c.r||0);if(e<m&&e>1e-4){nx=c.x+ex/e*m;nz=c.z+ez/e*m}}
  const r=Math.hypot(nx,nz),R=25.5*shapeF(Math.atan2(nz,nx));if(r>R){nx*=R/r;nz*=R/r}
  th.pos.x=nx;th.pos.z=nz;return st}
+function photog(th){if(me&&mode==='play'&&P.eq==='camera'&&me.c.camT>.9&&Math.hypot(me.pos.x-th.pos.x,me.pos.z-th.pos.z)<12)return me;for(const b of bots)if(b.c&&b.c.heldK==='camera'&&Math.hypot(b.pos.x-th.pos.x,b.pos.z-th.pos.z)<12)return b;return null}
 const YELLS=['Meow!!','!@%!#@','HISS HISS','MRRROWW!','Put that DOWN!','#$%&!!','Not the axe!!','Hsssss!','Leave me ALONE!','Mew?! MEW!!'];
 function updateThomas(dt){const th=thomas;if(!th)return;const s=catAt(th.path,Date.now()/1000);let moving=false,spd=.5;
  const thr=threatOf(th);th.scaredOf=thr;if(thr&&thr===me)th.chasedMe=Date.now();
@@ -1028,6 +1038,7 @@ function updateThomas(dt){const th=thomas;if(!th)return;const s=catAt(th.path,Da
   if(dd>.12){catStep(th,tx,tz,2.4,dt);th.yaw=turnTo(th.yaw,Math.atan2(tx-th.pos.x,tz-th.pos.z),dt*10);moving=true;spd=.6;th.c.emote=null}
   else{if(!th.c.emote||th.c.emote.k!==src.c.emote.k)th.c.emote={k:src.c.emote.k,t:0};if(th.c.emote.k!=='sleep')th.yaw=turnTo(th.yaw,Math.atan2(cam.position.x-th.pos.x,cam.position.z-th.pos.z),dt*6)}}
  else if(th.talk>0){th.talk-=dt;th.yaw=turnTo(th.yaw,th.talkYaw,dt*8);if(th.talk<=0)$('#bubble').classList.add('hide')}
+ else if(photog(th)){const q=photog(th),lx=q===me?cam.position.x:q.pos.x,lz=q===me?cam.position.z:q.pos.z;th.yaw=turnTo(th.yaw,Math.atan2(lx-th.pos.x,lz-th.pos.z),dt*6)}// stops and looks into the lens
  else{const dx=s.x-th.pos.x,dz=s.z-th.pos.z,d=Math.hypot(dx,dz);
   // follow his route smoothly; if he fell behind (after a chat, an emote or a scare) he trots to catch up instead of jumping
   const blocked=me&&mode==='play'&&Math.hypot(me.pos.x-th.pos.x,me.pos.z-th.pos.z)<.95&&((me.pos.x-th.pos.x)*dx+(me.pos.z-th.pos.z)*dz)>0;// you're in his way: he waits
@@ -1343,7 +1354,7 @@ function updateMap(dt){if(!me)return;const anyOpen=mapOpen||bots.some(b=>b.c&&b.
  const near=mapOpen&&me.c.mapW>.6;me.c.head.visible=!near;for(const ch of me.c.lower.children)if(!me.c.arms.includes(ch))ch.visible=!near;if(me.c.tag&&near)me.c.tag.visible=false}
 
 /* ---------- camera ---------- */
-const camT=new THREE.Vector3(),camL=new THREE.Vector3(),QM=new THREE.Quaternion(),V3=new THREE.Vector3(),V4=new THREE.Vector3();
+let camPitch=0;const CL=new THREE.Vector3(),camT=new THREE.Vector3(),camL=new THREE.Vector3(),QM=new THREE.Quaternion(),V3=new THREE.Vector3(),V4=new THREE.Vector3();
 function updateCam(dt){
  if(mode==='title'){const a=T*.06;camT.set(Math.cos(a)*58,30,Math.sin(a)*58);cam.position.lerp(camT,1-Math.exp(-dt*2));cam.lookAt(0,0,0);return}
  if(mode==='intro')return;
@@ -1357,8 +1368,10 @@ function updateCam(dt){
   camL.addScaledVector(V3,mapLook.x*MAPW*.3*k).addScaledVector(V4,-mapLook.y*MAPH*.3*k);// look around: pan and lean in closer
   camT.copy(camL).addScaledVector(V2,Math.max(d,dw)*(1-.42*k));
   cam.position.lerp(camT,1-Math.exp(-dt*4.5));cam.lookAt(camL);return}
- if(P.eq==='camera'&&me){me.c.head.getWorldPosition(V2);const fx=Math.sin(me.yaw),fz=Math.cos(me.yaw);camT.set(V2.x+fx*.35,V2.y+.05,V2.z+fz*.35);
-  cam.position.lerp(camT,1-Math.exp(-dt*9));camL.set(camT.x+fx*6,camT.y-.35,camT.z+fz*6);cam.lookAt(camL);return}
+ if(P.eq==='camera'&&me&&me.c.camT>1.35){me.c.head.getWorldPosition(V2);const fx=Math.sin(me.yaw),fz=Math.cos(me.yaw),cp=Math.cos(camPitch);camT.set(V2.x+fx*.35,V2.y+.05,V2.z+fz*.35);
+  const k=me.c.camT<2.6?1-Math.exp(-dt*3.2):1-Math.exp(-dt*12);cam.position.lerp(camT,k);// glides in slowly the first time, then stays locked to the eye
+  camL.set(camT.x+fx*6*cp,camT.y+6*Math.sin(camPitch)-.25,camT.z+fz*6*cp);V4.copy(camL);if(me.c.camT<2.6){CL.lerp(V4,k)}else CL.copy(V4);cam.lookAt(CL);return}
+ CL.copy(me?me.pos:V4);
  const p=me.pos;const far=cam.aspect<1.4?1.25:1;camT.set(p.x,p.y+11.5*far,p.z+8.6*far);cam.position.lerp(camT,1-Math.exp(-dt*6));camL.set(p.x,p.y+.6,p.z);
  if(camShake>0){camShake-=dt;const k=camShake*.9;camL.x+=(Math.random()-.5)*k;camL.y+=(Math.random()-.5)*k}cam.lookAt(camL)}
 const dragging=()=>false;
@@ -1391,13 +1404,13 @@ function updateSwimFx(dt){const live=new Set([me,...bots].filter(Boolean).map(o=
 /* ---------- camera: look through the viewfinder and take photos ---------- */
 let snapQ=false,snapCD=0;
 function setSmile(c,on){if(!c.smileParts||c.smiling===on)return;c.smiling=on;c.smileParts.forEach(m=>m.visible=on);c.mouthParts.forEach(m=>m.visible=!on)}
-function updateCamera(dt){const on=P.eq==='camera'&&mode==='play'&&!!me;
+function updateCamera(dt){const out=P.eq==='camera'&&mode==='play'&&!!me,on=out&&me.c.camT>2.1;
  // whoever is in the viewfinder smiles for the photo; Thomas sometimes waves
  if(on){cam.getWorldDirection(V3);for(const o of[...bots,thomas]){if(!o||!o.c||!o.c.g.parent)continue;V4.set(o.pos.x-cam.position.x,o.pos.y+1-cam.position.y,o.pos.z-cam.position.z);const d=V4.length();
   if(d<16&&V4.normalize().dot(V3)>.93){o.c.smileT=.5;if(o===thomas&&!o.mim&&!(o.talk>0)&&!(o.flee>0)&&!o.c.emote&&(o.waveCD||0)<=0){o.waveCD=7;if(Math.random()<.45)o.c.emote={k:'wave',t:0}}}}}
- for(const o of[...bots,thomas]){if(!o||!o.c)continue;o.c.smileT=Math.max(0,(o.c.smileT||0)-dt);setSmile(o.c,o.c.smileT>0);if(o.waveCD>0)o.waveCD-=dt}if(me)me.c.g.visible=!on||(cam.position.distanceTo(me.pos)>3.2);// you're behind the lens
- $('#vf').classList.toggle('hide',!on);$('#clock').style.visibility=on?'hidden':'';$('#shutter').classList.toggle('hide',!on||paused);if(snapCD>0)snapCD-=dt}
-function snap(){if(snapCD>0)return;snapCD=.6;snapQ=true;const f=$('#flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');shutterSound();haptic();NET.fx(9)}
+ for(const o of[...bots,thomas]){if(!o||!o.c)continue;o.c.smileT=Math.max(0,(o.c.smileT||0)-dt);setSmile(o.c,o.c.smileT>0);if(o.waveCD>0)o.waveCD-=dt}if(me)me.c.g.visible=!(out&&me.c.camT>1.35)||(cam.position.distanceTo(me.pos)>2.2);// you're behind the lens
+ $('#vf').classList.toggle('hide',!on);if(on)$('#vfN').textContent=String(Math.max(0,PH_MAX-photos.length)).padStart(2,'0');$('#clock').style.visibility=on?'hidden':'';$('#shutter').classList.toggle('hide',!on||paused);if(snapCD>0)snapCD-=dt}
+function snap(){if(snapCD>0||!me||(me.c.camT||0)<2.1)return;snapCD=.6;snapQ=true;const f=$('#flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');shutterSound();haptic();NET.fx(9)}
 function shutterSound(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running'){AC.resume();return}const t=AC.currentTime,n=AC.sampleRate*.09,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);
  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)*(i<n*.3||i>n*.45?1:.2);const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.value=.35;s.connect(g);g.connect(AC.destination);s.start(t)}catch(e){}}
 function capturePhoto(){try{const src=R.domElement,W=src.width,H=src.height,ar=16/9;let sw=W,sh=W/ar;if(sh>H){sh=H;sw=H*ar}
