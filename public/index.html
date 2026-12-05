@@ -56,11 +56,12 @@ input[type=text]{font:inherit;font-size:18px;font-weight:700;color:var(--ink);ba
 .bar b{display:block;height:100%;background:linear-gradient(90deg,var(--teal),#6ff0c8);transition:width .3s}
 
 /* side buttons */
-#side{position:fixed;right:max(12px,var(--sr));top:calc(max(8px,var(--st)) + 4px);display:flex;flex-direction:column;gap:8px;z-index:5}
+#side{position:fixed;right:max(12px,var(--sr));top:calc(max(8px,var(--st)) + 4px);display:flex;flex-direction:row;gap:8px;z-index:5}
 .round{width:52px;height:52px;border-radius:16px;border:3px solid var(--ink);box-shadow:0 4px 0 var(--ink);background:var(--cream);display:grid;place-items:center;padding:0}
 .round.on{background:var(--sun)}
 .round svg{width:28px;height:28px}
 #act{position:fixed;left:50%;bottom:max(18px,var(--sb));transform:translateX(-50%);z-index:5}
+#act{display:none!important}/* hamilton: no action tips at the bottom; the action still works from E, a tap or a click */
 #cancelPlace{position:fixed;left:calc(50% + 150px);bottom:max(18px,var(--sb));z-index:5}
 textarea{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:14px;padding:8px 12px;width:100%;resize:none;user-select:text;-webkit-user-select:text}
 .signtxt{background:#f3d9a8;border:3px solid #8b5a3c;border-radius:12px;padding:10px 12px;font-weight:800;font-size:18px;margin:4px 0 12px;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -169,6 +170,26 @@ html.short #clock .t{font-size:40px}html.short #clock .t small{font-size:18px}ht
 .jopt .btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px}
 .jopt .btn small{font-weight:700;font-size:13px;opacity:.9}
 .jopt .btn.on{background:var(--sun);color:var(--ink);text-shadow:none}
+/* chat */
+#chatBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(8px,var(--st)) + 76px);z-index:9;display:flex;gap:8px;padding:8px;width:min(560px,calc(var(--gw) - 24px))}
+#chatBar input{flex:1;min-width:0}#chatBar .btn{flex:none;min-height:48px;padding:6px 14px}
+.say{position:fixed;z-index:4;transform:translate(-50%,-100%);font-weight:800;font-size:16px;line-height:1.2;padding:5px 12px;pointer-events:none;max-width:260px;text-align:center;overflow-wrap:anywhere;background:#fff;border:3px solid var(--ink);border-radius:14px;box-shadow:0 3px 0 var(--ink);animation:pop .3s cubic-bezier(.3,1.6,.5,1)}
+.say::after{content:"";position:absolute;left:calc(50% - 8px);bottom:-12px;border:8px solid transparent;border-top:10px solid var(--ink)}
+/* passport */
+.pb{cursor:pointer}
+.modal .card.pass{width:min(660px,100%);background:#fff7e8 repeating-linear-gradient(135deg,transparent 0 14px,rgba(25,191,208,.06) 14px 15px)}
+.pp{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:16px;align-items:stretch}
+.ph{position:relative;min-height:min(300px,calc(var(--gh) - 90px));background:linear-gradient(#a8ecff,#fff1d0 78%,#ffe1a0 78%);border:3px solid var(--ink);border-radius:16px;overflow:hidden;touch-action:none;cursor:grab}
+.ph canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ph .hint{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-weight:800;font-size:13px;color:var(--ink);opacity:.7;pointer-events:none}
+.pinfo{display:flex;flex-direction:column;position:relative;padding-right:4px}
+.pt{font-weight:800;font-size:14px;color:var(--teal);margin-top:2px}
+.pinfo h2{padding-right:44px;margin:0 0 6px;overflow-wrap:anywhere}
+.pinfo dl{margin:0;display:grid;gap:6px}
+.pinfo dl div{display:flex;justify-content:space-between;gap:10px;border-bottom:2px dashed #e2d3bb;padding-bottom:4px}
+.pinfo dt{font-weight:700;font-size:14px;opacity:.75}.pinfo dd{margin:0;font-weight:800;text-align:right}
+.stamp{margin-top:auto;align-self:flex-end;transform:rotate(-12deg);border:3px solid var(--coral);color:var(--coral);border-radius:50%;width:108px;height:108px;display:grid;place-items:center;text-align:center;font-weight:800;font-size:13px;line-height:1.1;padding:12px;margin-right:6px;opacity:.85}
+html.short .ph{min-height:calc(var(--gh) - 70px)}
 #load{position:fixed;inset:0;z-index:60;background:#8fe3ff;display:grid;place-items:center;font-weight:800;font-size:22px}
 html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}html.short #tcard{padding:12px;gap:8px}html.short .btn{min-height:44px;font-size:16px;padding:6px 14px}html.short #logo h1{font-size:clamp(40px,calc(var(--gw)*.07),64px)}
 @media (prefers-reduced-motion:reduce){.pb,.toast{animation:none}}
@@ -181,18 +202,21 @@ html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}ht
 
 <div id="hud" class="hide"></div>
 <div id="side" class="hide">
+  <button class="round" id="bChat" aria-label="Chat" title="Chat (Enter)"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M5 8a3 3 0 0 1 3-3h16a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H14l-6 5v-5a3 3 0 0 1-3-3z" fill="#fff"/><path d="M11 12h10M11 16h6"/></svg></button>
   <button class="round" id="burger" aria-label="Open menu" title="Menu (Esc)"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3.5" stroke-linecap="round"><path d="M7 9h18M7 16h18M7 23h18"/></svg></button>
 </div>
 <div id="clock" class="hide" aria-label="Island time"><div class="t"><span id="ckT"></span><small id="ckA"></small></div><div class="rule"></div><div class="d"><span id="ckD"></span><b id="ckW"></b></div></div>
 <button id="act" class="btn sun hide"></button>
 <div id="tools" class="hide">
   <button class="round" id="bEmote" aria-label="Emotes" title="Emotes (T)"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3" stroke-linecap="round"><circle cx="16" cy="16" r="12" fill="#ffc93c"/><path d="M11 19c3 4 7 4 10 0"/><path d="M12 12v2M20 12v2"/></svg></button>
-  <button class="round" id="bBag" aria-label="Inventory" title="Inventory (I)"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M11 10V8a5 5 0 0 1 10 0v2"/><path d="M6 11h20l-2 16H8z" fill="#e9b26b"/><path d="M12 17h8"/></svg></button>
+  <button class="round" id="bBag" aria-label="Backpack" title="Backpack (I)"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M12 7V6a4 4 0 0 1 8 0v1"/><path d="M7 14a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v12a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill="#ff9f43"/><path d="M10 19h12v7H10z" fill="#ffc93c"/><path d="M14 22h4"/></svg></button>
 </div>
 <div id="emotes" class="card hide"></div>
 <div id="bag" class="hide"></div>
 <button id="eqChip" class="btn ghost hide"></button>
 <div id="bubble" class="card hide"></div>
+<form id="chatBar" class="card hide" autocomplete="off"><input type="text" id="chatIn" maxlength="80" placeholder="Say something…" aria-label="Chat message" enterkeyhint="send"><button class="btn" id="chatSend" type="submit">Say</button><button class="btn ghost" id="chatX" type="button" aria-label="Close chat">×</button></form>
+<div id="says"></div>
 <button id="cancelPlace" class="btn ghost hide">Cancel</button>
 <div id="toasts"></div>
 <div class="stick hide" id="stickL"><b></b></div>
@@ -251,8 +275,6 @@ html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}ht
 <div id="mMenu" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Menu</h2><div class="menu">
   <button class="btn" data-go="char">Character <small>look and username</small></button>
   <button class="btn alt" data-go="share">Share your island <small>island code</small></button>
-  <button class="btn sun" data-go="friends">Friends on this island <small id="fCount"></small></button>
-  <button class="btn alt" data-go="jump">Jump style <small id="jCur"></small></button>
   <button class="btn ghost" data-go="leave">Leave island</button>
 </div></div></div>
 
@@ -284,9 +306,21 @@ html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}ht
   <div class="row2"><button class="btn alt" id="soEdit">Edit</button><button class="btn" id="soRemove">Remove</button></div>
 </div></div>
 
-<div id="mJump" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Jump style</h2>
-  <p class="muted" style="margin:0">Pick one and your islander tries it out. Everyone on the island sees your jump.</p>
-  <div class="jopt" id="jOpts"></div>
+<div id="mPass" class="modal hide"><div class="card pass"><button class="x" data-close aria-label="Close">×</button>
+  <div class="pp">
+    <div class="ph" id="pPhoto"><span class="hint">Drag to spin</span></div>
+    <div class="pinfo">
+      <div class="pt">Tidehollow passport</div>
+      <h2 id="pName"></h2>
+      <dl>
+        <div><dt>Home island</dt><dd id="pHome"></dd></div>
+        <div><dt>Level</dt><dd id="pLv"></dd></div>
+        <div id="pSinceRow"><dt>Islander since</dt><dd id="pSince"></dd></div>
+        <div><dt>Last online</dt><dd id="pSeen"></dd></div>
+      </dl>
+      <div class="stamp" id="pStamp"></div>
+    </div>
+  </div>
 </div></div>
 
 <div id="mLeave" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Leave the island?</h2>
@@ -351,7 +385,7 @@ let P=store.get('th_player',null);
 if(!P||!P.app){P={id:uid(),username:'',app:randomApp(),level:1,xp:0,bag:{shells:0,fruit:0},visited:{},created:Date.now()};store.set('th_player',P)}
 P.bag=P.bag||{shells:0,fruit:0};P.visited=P.visited||{};fixApp(P.app);
 P.inv=Array.isArray(P.inv)?P.inv.filter(k=>k==='sign'||k==='axe'):[];for(const k of['sign','axe'])if(!P.inv.includes(k))P.inv.push(k);
-if(!P.inv.includes(P.eq))P.eq=null;if(!['kick','flip','star'].includes(P.jump))P.jump='kick';
+if(!P.inv.includes(P.eq))P.eq=null;
 const need=l=>Math.round(30*Math.pow(l,1.35));
 let lastSave=0;
 function save(why,force){NET.stats();const n=Date.now();if(force||n-lastSave>6000){DB.savePlayer(P,why);lastSave=n}else store.set('th_player',P)}
@@ -601,10 +635,10 @@ let hostId=null;
 function hostOf(){return(hostId&&party.find(p=>p.id===hostId))||party[0]}
 function renderHUD(){const h=hostOf();
  $('#hud').innerHTML=party.map(p=>{const a=p.you?P.app:p.app,lv=p.you?P.level:p.level,xp=p.you?P.xp/need(P.level)*100:p.xp;
-  return`<div class="pb ${p.you?'me':''}" data-id="${esc(p.id)}"><div class="av" style="--s:${esc(a.skin)};--h:${esc(a.hair==='none'?a.skin:a.hairC)}"></div><div class="pi"><div class="pn">${p===h?crown:''}<span>${esc(p.you?(P.username||'You'):p.name)}</span></div><div class="pl"><span>Lv ${lv}</span>${p===h?'<span>Host</span>':''}</div><div class="bar"><b style="width:${xp.toFixed(1)}%"></b></div></div></div>`}).join('');
- $('#fCount').textContent=party.length+' of 4'}
+  return`<div class="pb ${p.you?'me':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.you?(P.username||'You'):p.name)}: open passport"><div class="av" style="--s:${esc(a.skin)};--h:${esc(a.hair==='none'?a.skin:a.hairC)}"></div><div class="pi"><div class="pn">${p===h?crown:''}<span>${esc(p.you?(P.username||'You'):p.name)}</span></div><div class="pl"><span>Lv ${lv}</span>${p===h?'<span>Host</span>':''}</div><div class="bar"><b style="width:${xp.toFixed(1)}%"></b></div></div></div>`}).join('');
+ const fc=$('#fCount');if(fc)fc.textContent=party.length+' of 4'}
 function addBot(name,app,host){if(party.length>=4){toast('This island is full (4 of 4)');return}
- const r=Math.random;const b={id:uid(),name:name||pick(r,FRIENDS.filter(n=>!party.some(p=>p.name===n))),app:app||randomApp(),level:1+Math.floor(r()*12),xp:r()*90,joined:Date.now()};
+ const r=Math.random;const b={id:uid(),name:name||pick(r,FRIENDS.filter(n=>!party.some(p=>p.name===n))),home:islandName(r),app:app||randomApp(),level:1+Math.floor(r()*12),xp:r()*90,joined:Date.now()};
  b.c=buildChar(b.app,b.name);const sx=dockX[1]-1;b.pos=new THREE.Vector3(sx,.42,0);b.c.g.position.copy(b.pos);scene.add(b.c.g);b.tgt=null;b.wait=1;
  bots.push(b);party.push(b);DB.session(island.code,'join',b.name);if(!host)toast(b.name+' hopped off the boat!');renderHUD()}
 function removeBot(id){const i=party.findIndex(p=>p.id===id);if(i<0)return;const was=hostOf();const b=party[i];party.splice(i,1);
@@ -655,7 +689,10 @@ function makeMe(){if(me)scene.remove(me.c.g);const c=buildChar(P.app,P.username|
 function edge(x,z){if(onDock(x,z))return[x,z];
  if(x>dockX[0]-.5&&Math.abs(z)<2.2&&x>30){return[Math.min(x,dockX[1]-.4),clamp(z,-1.35,1.35)]}
  const d=Math.hypot(x,z),a=Math.atan2(z,x),R=35.6*shapeF(a);if(d<=R)return[x,z];return[x*R/d,z*R/d]}
-function jump(){if(!me||mode!=='play'||me.jy>0)return;me.vy=8.5;me.jy=.001;me.c.air=0;me.c.jst=P.jump;stopEmote();NET.fx(1,JUMPS.indexOf(P.jump))}
+// First jump is a kick; jump again in the air for a double jump that flips
+function jump(){if(!me||mode!=='play')return;
+ if(me.jy>0){if(me.dbl)return;me.dbl=true;me.vy=8.2;me.c.air=0;me.c.jst='flip';NET.fx(1,1);return}
+ me.vy=8.5;me.jy=.001;me.dbl=false;me.c.air=0;me.c.jst='kick';stopEmote();NET.fx(1,0)}
 function resolve(x,z,r){for(const c of colliders){const dx=x-c.x,dz=z-c.z,d=Math.hypot(dx,dz),m=r+c.r;if(d<m&&d>1e-4){x=c.x+dx/d*m;z=c.z+dz/d*m}}return[x,z]}
 function updateMe(dt){let mx=0,mz=0;
  if(keys.KeyW||keys.ArrowUp)mz-=1;if(keys.KeyS||keys.ArrowDown)mz+=1;if(keys.KeyA||keys.ArrowLeft)mx-=1;if(keys.KeyD||keys.ArrowRight)mx+=1;
@@ -670,7 +707,7 @@ function updateMe(dt){let mx=0,mz=0;
  me.pos.x=nx;me.pos.z=nz;const moving=len>.15;if(moving&&me.c.emote)stopEmote();if(moving&&thomas&&thomas.talk>0&&thomas.talk<3.8){thomas.talk=0;$('#bubble').classList.add('hide')}
  if(!me.c.act&&me.comboQ){me.comboQ=false;swingAxe()}
  // jump
- if(me.jy>0||me.vy>0){me.vy-=26*dt;me.jy=Math.max(0,me.jy+me.vy*dt);if(me.jy===0){me.vy=0;me.land=.18;me.c.air=-1}}
+ if(me.jy>0||me.vy>0){me.vy-=26*dt;me.jy=Math.max(0,me.jy+me.vy*dt);if(me.jy===0){me.vy=0;me.land=.18;me.c.air=-1;me.dbl=false}}
  me.pos.y=groundY(nx,nz)+me.jy;
  // face where you walk
  if(moving){const ty=Math.atan2(mx,mz);let dy=ty-me.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));me.yaw+=dy*Math.min(1,dt*14)}
@@ -769,9 +806,47 @@ $('#emotes').addEventListener('click',e=>{const b=e.target.closest('[data-em]');
 $('#bEmote').onclick=()=>toggleEmotes();
 
 /* ---------- jump style ---------- */
-const JINFO={kick:['Kick','scissor legs, pumping arms'],flip:['Flip','tucked front flip'],star:['Star','arms and legs out, full spin']};
-function renderJump(){$('#jOpts').innerHTML=JUMPS.map(k=>`<button class="btn ${P.jump===k?'on':''}" data-jump="${k}">${JINFO[k][0]}<small>${JINFO[k][1]}</small></button>`).join('');$('#jCur').textContent=JINFO[P.jump][0]}
-$('#jOpts').addEventListener('click',e=>{const b=e.target.closest('[data-jump]');if(!b)return;P.jump=b.dataset.jump;save('jump style');renderJump();closeModals();setTimeout(jump,120)});
+
+/* ---------- chat: what you say floats above your head ---------- */
+const says=[];
+function sayOver(who,text){text=String(text||'').replace(/\s+/g,' ').trim().slice(0,80);if(!text||!who||!who.c)return;
+ for(let i=says.length-1;i>=0;i--)if(says[i].who===who){says[i].d.remove();says.splice(i,1)}
+ const d=document.createElement('div');d.className='say';d.textContent=text;$('#says').appendChild(d);says.push({who,d,life:Math.min(9,3.5+text.length*.08)})}
+function updateSays(dt){for(let i=says.length-1;i>=0;i--){const s=says[i];s.life-=dt;const c=s.who.c;
+ if(s.life<=0||!c||!c.g.parent){s.d.remove();says.splice(i,1);continue}
+ c.head.getWorldPosition(V2);V.set(V2.x,V2.y+1.05,V2.z).project(cam);s.d.style.left=(V.x*.5+.5)*gW()+'px';s.d.style.top=(-V.y*.5+.5)*gH()+'px';s.d.style.opacity=Math.min(1,s.life*2);s.d.style.display=V.z>1?'none':''}}
+function openChat(){if(mode!=='play')return;$('#chatBar').classList.remove('hide');setTimeout(()=>$('#chatIn').focus(),30)}
+function closeChat(){$('#chatIn').blur();$('#chatBar').classList.add('hide')}
+$('#bChat').onclick=()=>$('#chatBar').classList.contains('hide')?openChat():closeChat();
+$('#chatX').onclick=closeChat;
+$('#chatBar').addEventListener('submit',e=>{e.preventDefault();const t=$('#chatIn').value.replace(/\s+/g,' ').trim().slice(0,80);$('#chatIn').value='';if(t&&me){sayOver(me,t);NET.send({t:'chat',text:t})}closeChat()});
+$('#chatIn').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeChat()}});
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||paused)return;if(e.code==='Enter'&&mode==='play'&&!placing&&!target){e.preventDefault();e.stopImmediatePropagation();openChat()}},true);
+
+/* ---------- passport: tap a name at the top ---------- */
+function myHome(){const mine=Object.values(DB.islands()).filter(i=>i.owner===P.id||(NET.pid&&i.owner===NET.pid)).sort((a,b)=>(b.created||0)-(a.created||0));return mine.length?mine[0].name:''}
+const PS={r:null,scene:null,cam:null,c:null,yaw:0,drag:null,open:false};
+function passScene(){if(PS.r)return;PS.r=new THREE.WebGLRenderer({antialias:true,alpha:true});PS.r.setPixelRatio(Math.min(devicePixelRatio,2));
+ PS.scene=new THREE.Scene();PS.scene.add(new THREE.HemisphereLight(0xfff4e0,0x6fb6c8,.8));const d=new THREE.DirectionalLight(0xfff0d0,.75);d.position.set(2,4,5);PS.scene.add(d);
+ PS.cam=new THREE.PerspectiveCamera(30,1,.1,50);
+ const el=$('#pPhoto');el.prepend(PS.r.domElement);
+ el.addEventListener('pointerdown',e=>{PS.drag=gp(e).x;el.setPointerCapture(e.pointerId)});
+ el.addEventListener('pointermove',e=>{if(PS.drag===null)return;const x=gp(e).x;PS.yaw+=(x-PS.drag)*.014;PS.drag=x});
+ el.addEventListener('pointerup',()=>PS.drag=null);el.addEventListener('pointercancel',()=>PS.drag=null)}
+function openPassport(id){const pl=party.find(p=>p.id===id);if(!pl)return;passScene();
+ const you=!!pl.you,app=you?P.app:pl.app,name=you?(P.username||'You'):pl.name,home=you?myHome():pl.home;
+ if(PS.c)PS.scene.remove(PS.c.g);PS.c=buildChar(app);setHeld(PS.c,you?P.eq:pl.c&&pl.c.heldK);PS.scene.add(PS.c.g);PS.yaw=-.35;
+ $('#pName').textContent=name;$('#pHome').textContent=home||'Not set yet';$('#pLv').textContent=you?P.level:pl.level;
+ $('#pSinceRow').classList.toggle('hide',!you);$('#pSince').textContent=you?new Date(P.created||Date.now()).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
+ $('#pSeen').textContent='Online now';$('#pStamp').textContent=home||(island&&island.name)||'Tidehollow';
+ openModal('mPass');PS.open=true}
+function renderPassport(dt){if(!PS.open||!PS.c)return;if($('#mPass').classList.contains('hide')){PS.open=false;return}
+ const el=$('#pPhoto'),w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;
+ if(PS.w!==w||PS.h!==h){PS.w=w;PS.h=h;PS.r.setSize(w,h,false);PS.cam.aspect=w/h;PS.cam.updateProjectionMatrix()}
+ const ch=PS.c.h,dist=w/h<.8?5.4:4.1;PS.cam.position.set(0,1.05*ch+.4,dist);PS.cam.lookAt(0,.78*ch+.2,0);
+ if(PS.drag===null)PS.yaw+=dt*.4;PS.c.g.rotation.y=PS.yaw;animChar(PS.c,dt,false);
+ const ow=OL.w.value,oa=OL.asp.value;OL.w.value=4/h;OL.asp.value=w/h;PS.r.render(PS.scene,PS.cam);OL.w.value=ow;OL.asp.value=oa}
+$('#hud').addEventListener('click',e=>{const b=e.target.closest('.pb');if(b&&mode==='play')openPassport(b.dataset.id)});
 
 /* ---------- Thomas, the island cat ---------- */
 let thomas=null,camShake=0;
@@ -801,8 +876,13 @@ function makeThomas(seed){if(thomas)scene.remove(thomas.c.g);const c=buildCat(),
  thomas={c,path,pos:new THREE.Vector3(s.x,0,s.z),yaw:s.yaw,talk:0,cat:true};thomas.col={x:s.x,z:s.z,r:.42,cat:true};colliders.push(thomas.col);scene.add(c.g)}
 const turnTo=(a,b,k)=>{let d=b-a;d=Math.atan2(Math.sin(d),Math.cos(d));return a+d*Math.min(1,k)};
 function updateThomas(dt){const th=thomas;if(!th)return;const s=catAt(th.path,Date.now()/1000);let moving=false;
- if(th.talk>0){th.talk-=dt;th.yaw=turnTo(th.yaw,th.talkYaw,dt*8);if(th.talk<=0)$('#bubble').classList.add('hide')}
- else{const dx=s.x-th.pos.x,dz=s.z-th.pos.z,d=Math.hypot(dx,dz);if(d>4){th.pos.x=s.x;th.pos.z=s.z}else{const k=Math.min(1,dt*(d>.3?2.5:10));th.pos.x+=dx*k;th.pos.z+=dz*k}
+ // a friendly cat: when someone nearby does an emote, Thomas stops and does it with them
+ let src=null;const near_=q=>Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z)<12;
+ if(me&&mode==='play'&&me.c.emote&&near_(me))src=me;else for(const b of bots)if(b.c.emote&&near_(b)){src=b;break}
+ if(src){const k=src.c.emote.k;if(!th.c.emote||th.c.emote.k!==k)th.c.emote={k,t:0};th.mim=true}else if(th.mim){th.mim=false;th.c.emote=null}
+ if(th.mim&&th.talk<=0){if(th.c.emote.k!=='sleep')th.yaw=turnTo(th.yaw,Math.atan2(src.pos.x-th.pos.x,src.pos.z-th.pos.z),dt*6)}
+ else if(th.talk>0){th.talk-=dt;th.yaw=turnTo(th.yaw,th.talkYaw,dt*8);if(th.talk<=0)$('#bubble').classList.add('hide')}
+ else{const dx=s.x-th.pos.x,dz=s.z-th.pos.z,d=Math.hypot(dx,dz);if(d>30){th.pos.x=s.x;th.pos.z=s.z}else if(d>2){const st=Math.min(d,dt*3.2);th.pos.x+=dx/d*st;th.pos.z+=dz/d*st}else{const k=Math.min(1,dt*(d>.3?2.5:10));th.pos.x+=dx*k;th.pos.z+=dz*k}// after a chat or an emote he trots back onto his route
   moving=s.moving||d>.2;th.yaw=turnTo(th.yaw,d>.3?Math.atan2(dx,dz):s.yaw,dt*8)}
  th.pos.y=groundY(th.pos.x,th.pos.z);th.c.g.position.copy(th.pos);th.c.g.rotation.y=th.yaw;th.col.x=th.pos.x;th.col.z=th.pos.z;
  animChar(th.c,dt,moving,.5);if(th.talk>0){const k=Math.min(1,th.talk,4.2-th.talk);th.c.head.rotation.x=(Math.sin(T*9)*.13+.06)*k;th.c.head.rotation.z+=Math.sin(T*4.5)*.06*k}else th.c.head.rotation.x=0;th.c.tail.rotation.y=Math.sin(T*2.6)*.4;th.c.tail.rotation.x=-.15+Math.sin(T*1.7)*.12;
@@ -853,7 +933,7 @@ let paused=false;
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  if(t.id==='burger')openModal('mMenu');
  if(t.hasAttribute('data-close')||e.target.classList.contains('modal'))closeModals();
- const go=t.dataset.go;if(go==='char'){closeModals();openCustom(false)}if(go==='share')openShare();if(go==='friends'){renderFriends();openModal('mFriends')}if(go==='jump'){renderJump();openModal('mJump')}
+ const go=t.dataset.go;if(go==='char'){closeModals();openCustom(false)}if(go==='share')openShare();if(go==='friends'){renderFriends();openModal('mFriends')}
  if(go==='leave'){const others=party.filter(p=>!p.you);$('#leaveTxt').textContent=others.length?`The host key will stay with ${others[0].name}. Your character and progress are saved.`:`You're the last one here, so the island gets saved to the database as you leave.`;openModal('mLeave')}
  if(t.dataset.kick)removeBot(t.dataset.kick)});
 document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModals()}));
@@ -913,7 +993,7 @@ const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,
  close(){const w=this.ws;this.ws=null;if(w)try{w.close(1000,'leave')}catch(e){}},
  connect(code){this.close();this.code=code;this.last={x:0,z:0,yaw:0,t:0};$('#title').classList.add('hide');toast('Rowing to '+code+'…');
   const ws=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws/'+code);this.ws=ws;
-  ws.onopen=()=>ws.send(JSON.stringify({t:'hello',tzo:-new Date().getTimezoneOffset(),eq:P.eq?ITEM_ID[P.eq]:0,token:this.token,name:P.username||'New islander',app:P.app,level:P.level,xp:P.xp,shells:P.bag.shells,fruit:P.bag.fruit}));
+  ws.onopen=()=>ws.send(JSON.stringify({t:'hello',home:myHome(),tzo:-new Date().getTimezoneOffset(),eq:P.eq?ITEM_ID[P.eq]:0,token:this.token,name:P.username||'New islander',app:P.app,level:P.level,xp:P.xp,shells:P.bag.shells,fruit:P.bag.fruit}));
   ws.onmessage=e=>{if(ws!==this.ws)return;const d=e.data;let m;try{m=JSON.parse(d)}catch(x){return}
    if(d.charCodeAt(0)===91){const b=bots.find(q=>q.net&&q.slot===m[1]);if(!b)return;
     if(m[0]===1){b.tx=m[2]/100;b.tz=m[3]/100;b.tyaw=m[4]/100;b.vx=m[5]/100;b.vz=m[6]/100;b.t0=performance.now()}
@@ -933,13 +1013,14 @@ const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,
   if(m.t==='host'){hostId=m.host;if(m.tzo!=null)this.tzo=m.tzo;const h=hostOf();if(h)toast('Host key passed to '+(h.you?'you':h.name));renderHUD();refreshFriends()}
   if(m.t==='sign'){if(m.op==='add'&&!signs.some(s=>s.id===m.item.id))addSign(m.item,true);const s=signs.find(q=>q.id===m.id);if(s&&m.op==='edit')retextSign(s,m.text);if(s&&m.op==='remove')dropSign(s)}
   if(m.t==='look'){const b=who(m.id);if(b){b.app=m.app;b.name=m.name;scene.remove(b.c.g);const hk=b.c.heldK;b.c=buildChar(b.app,b.name);setHeld(b.c,hk);b.c.g.position.copy(b.pos);scene.add(b.c.g);renderHUD()}}
+  if(m.t==='chat'){const b=who(m.id);if(b)sayOver(b,m.text)}
   if(m.t==='lv'){const b=who(m.id);if(b){b.level=m.level;b.xp=0;renderHUD()}}}
 };
-function netAdd(p,quiet){if(party.some(q=>q.id===p.id))return;const b={id:p.id,slot:p.s,vx:0,vz:0,t0:performance.now(),name:p.name,app:p.app&&p.app.head?p.app:randomApp(),level:p.level||1,xp:Math.min(100,(p.xp||0)/need(p.level||1)*100),net:true};
+function netAdd(p,quiet){if(party.some(q=>q.id===p.id))return;const b={id:p.id,slot:p.s,vx:0,vz:0,t0:performance.now(),name:p.name,home:p.home||'',app:p.app&&p.app.head?p.app:randomApp(),level:p.level||1,xp:Math.min(100,(p.xp||0)/need(p.level||1)*100),net:true};
  b.c=buildChar(b.app,b.name);setHeld(b.c,ID_ITEM[p.eq|0]);b.pos=new THREE.Vector3(p.x||dockX[0]+2,.42,p.z||0);b.tx=b.pos.x;b.tz=b.pos.z;b.tyaw=p.yaw||0;b.c.g.position.copy(b.pos);scene.add(b.c.g);bots.push(b);party.push(b)}
 // Effects from other players: 1 jump (style), 2 wave, 3 shake tree, 4 hand whack, 5 axe swing (1-3), 6 emote (0 stops), 7 hold item (0 none, 1 sign, 2 axe)
 function netFx(b,k,a){const c=b.c;
- if(k===1&&!(b.jy>0)){b.vy=8.5;b.jy=.001;c.air=0;c.jst=JUMPS[a]||'kick';c.emote=null}
+ if(k===1&&(!(b.jy>0)||a===1)){b.vy=a===1?8.2:8.5;b.jy=Math.max(b.jy||0,.001);c.air=0;c.jst=a===1?'flip':'kick';c.emote=null}
  if(k===2)c.emote={k:'wave',t:0};
  if(k===3&&trees[a])shakeTree(trees[a]);
  if(k===4)startAct(c,'whack');
@@ -951,7 +1032,7 @@ async function joinOnline(code){$('#cErr').textContent='';try{const is=await NET
  catch(e){$('#cErr').textContent='Could not reach the island: '+e.message}}
 
 /* ---------- flow ---------- */
-function hideGameUI(){cancelPlacing();toggleBag(false);toggleEmotes(false);['#hud','#side','#act','#tools','#eqChip','#clock','#bubble'].forEach(s=>$(s).classList.add('hide'));sticks.L=null;$('#stickL').classList.add('hide')}
+function hideGameUI(){cancelPlacing();toggleBag(false);toggleEmotes(false);['#hud','#side','#act','#tools','#eqChip','#clock','#bubble','#chatBar'].forEach(s=>$(s).classList.add('hide'));for(const s of says)s.d.remove();says.length=0;sticks.L=null;$('#stickL').classList.add('hide')}
 function startPlay(){mode='play';['#hud','#side','#tools','#clock'].forEach(s=>$(s).classList.remove('hide'));renderHUD();renderEq();if(P.eq==='sign')startPlacing(true)}
 const signedIn=()=>NET.on?!!(NET.token&&P.username):!!P.username;
 function showTitle(){mode='title';hideGameUI();$('#title').classList.remove('hide');$('#gid').textContent=NET.on?'':'(offline demo)';
@@ -1050,7 +1131,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  if(island&&mode!=='title')updateBots(dt);
  if(island)updateThomas(dt);updateTOD();if(me)lamp.position.set(me.pos.x,me.pos.y+2.4,me.pos.z+.8);
  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;if(!p.ng)p.vy-=12*dt;p.m.position.x+=p.vx*dt;p.m.position.y+=p.vy*dt;p.m.position.z+=p.vz*dt;p.m.scale.setScalar(Math.max(.01,p.life/(p.l0||.7))*(p.ng?.6:1));if(p.life<=0){scene.remove(p.m);p.m.material.dispose();parts.splice(i,1)}}
- NET.tick();updateCam(dt);
+ NET.tick();updateCam(dt);updateSays(dt);renderPassport(dt);
  {const[sx,sy,sz]=sunDir();if(me){sun.position.set(me.pos.x+sx,sy,me.pos.z+sz);sun.target.position.copy(me.pos)}else{sun.position.set(sx,sy,sz);sun.target.position.set(0,0,0)}}
  for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.life-=dt;V.set(f.x,f.y+(1.2-f.life)*1.2,f.z).project(cam);f.d.style.left=(V.x*.5+.5)*gW()+'px';f.d.style.top=(-V.y*.5+.5)*gH()+'px';f.d.style.opacity=Math.min(1,f.life*2);if(f.life<=0){f.d.remove();floats.splice(i,1)}}
  R.render(scene,cam)}

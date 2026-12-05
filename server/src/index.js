@@ -152,7 +152,7 @@ export class Island extends DurableObject {
   hostTzo() { const id = this.hostId(); for (const p of this.players.values()) if (p.id === id) return p.tzo; return null; }
   hostId() { let h = null; for (const p of this.players.values()) if (p.ready && (!h || p.joined < h.joined)) h = p; return h && h.id; }
   list() { return [...this.players.values()].filter(p => p.ready).sort((a, b) => a.joined - b.joined).map(p => this.pub(p)); }
-  pub(p) { return { id: p.id, s: p.slot, eq: p.eq | 0, name: p.name, app: p.app, level: p.level, xp: p.xp, x: p.x, z: p.z, yaw: p.yaw }; }
+  pub(p) { return { id: p.id, s: p.slot, eq: p.eq | 0, home: p.home || '', name: p.name, app: p.app, level: p.level, xp: p.xp, x: p.x, z: p.z, yaw: p.yaw }; }
   freeSlot() { const used = new Set([...this.players.values()].map(p => p.slot)); for (let i = 0; i < MAX_PLAYERS; i++) if (!used.has(i)) return i; return -1; }
   othersRaw(ws, s) { for (const [w, p] of this.players) if (w !== ws && p.ready) try { w.send(s); } catch {} }
   send(ws, o) { try { ws.send(JSON.stringify(o)); } catch {} }
@@ -181,7 +181,7 @@ export class Island extends DurableObject {
       const id = await verifyToken(this.env, m.token);
       if (!id) { this.send(ws, { t: 'error', error: 'auth' }); return ws.close(4003, 'auth'); }
       for (const [w, q] of this.players) if (q.id === id) { this.players.delete(w); try { w.close(4001, 'replaced'); } catch {} }
-      const me = { id, name: clean(m.name, 14) || 'Islander', app: m.app && typeof m.app === 'object' ? m.app : {}, level: +m.level || 1, xp: +m.xp || 0,
+      const me = { id, name: clean(m.name, 14) || 'Islander', home: clean(m.home, 20), app: m.app && typeof m.app === 'object' ? m.app : {}, level: +m.level || 1, xp: +m.xp || 0,
         shells: +m.shells || 0, fruit: +m.fruit || 0, x: +m.x || 0, z: +m.z || 0, yaw: 0, eq: [0, 1, 2].includes(+m.eq) ? +m.eq : 0,
         tzo: Number.isFinite(+m.tzo) && Math.abs(+m.tzo) <= 840 ? Math.round(+m.tzo) : 0, // minutes ahead of UTC: the host's clock sets island time joined: Date.now(), ready: false, slot: -1 };
       me.slot = this.freeSlot();
@@ -242,6 +242,12 @@ export class Island extends DurableObject {
         this.ctx.waitUntil(sheets(this.env, 'introDone', { island_code: this.island.code, player_id: p.id }).catch(() => {}));
         this.ctx.waitUntil(sheets(this.env, 'saveLook', lookRow(p)).catch(() => {}));
         break;
+      case 'chat': { // speech above your head, for everyone on the island
+        const text = String(m.text ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+        const now = Date.now(); if (!text || now - (p.chatT || 0) < 700) return; p.chatT = now; // at most a message every 0.7 s
+        this.others(ws, { t: 'chat', id: p.id, text });
+        break;
+      }
       case 'emote':
         this.others(ws, { t: 'emote', id: p.id, e: clean(m.e, 12) });
         break;
