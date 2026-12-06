@@ -1049,7 +1049,7 @@ let target=null;
 function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=touchMode?'Tap: ':'E: ';
  if(placing){updatePlacing();act.textContent=placing.ok?k+'put sign here':'Can\'t put a sign here';act.classList.remove('hide');return}
  if(thomas&&!(thomas.flee>0)&&Math.hypot(thomas.pos.x-me.pos.x,thomas.pos.z-me.pos.z)<2.4){target=thomas;act.textContent=k+'talk to Thomas';act.classList.remove('hide');return}
- if(P.eq==='path'&&!hp){const c=pathCell(),has=pathSet.has(c.k),why=has?'':pathWhy(c);target={path:true,nohit:true,c,has,why};act.textContent=has?k+'lift path':why?why:k+'lay path';act.classList.remove('hide');return}
+ if(P.eq==='path'&&!hp){const c=pathCell(),has=pathSet.has(c.k),why=has?'':pathWhy(c);target={pathTile:true,nohit:true,c,has,why};act.textContent=has?k+'lift path':why?why:k+'lay path';act.classList.remove('hide');return}
  if(townhall&&Math.hypot(townhall.x-me.pos.x,townhall.z+2.7-me.pos.z)<2.8){target=townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
  if(mailbox&&!mailbox.off&&Math.hypot(mailbox.x-me.pos.x,mailbox.z-me.pos.z)<2.3){target=mailbox;act.textContent=k+'check mail';act.classList.remove('hide');return}
  let best=null,bd=2.6;for(const g of signs){const d=Math.hypot(g.x-me.pos.x,g.z-me.pos.z);if(d<bd){bd=d;best=g}}
@@ -1063,7 +1063,7 @@ function doAction(){if(mode!=='play'||!me||paused)return;if(hall)return;if(hp){h
  {const dp=nearDrop();if(dp){pickUp(dp);return}}
  if(target&&target.mail){openMailbox();return}
  if(target&&target.townhall){openTown();return}
- if(target&&target.path){layPath(target);return}
+ if(target&&target.pathTile){layPath(target);return}/* (Thomas has a .path of his own: his walking route) */
  if(target&&target.cat){talkThomas();return}
  if(placing){if(!placing.ok){toast('Can\'t put a sign there');return}signEdit={x:placing.x,z:placing.z,rot:placing.rot};openSignText('');return}
  if(target&&target.sign){signEdit={sign:target};$('#soText').textContent=target.text;openModal('mSignOpt');return}
