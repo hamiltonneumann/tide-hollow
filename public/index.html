@@ -1522,6 +1522,7 @@ function updateMap(dt){if(!me)return;const anyOpen=mapOpen||bots.some(b=>b.c&&b.
 /* ---------- camera ---------- */
 let camPitch=0,camZoom=1;const CL=new THREE.Vector3(),camT=new THREE.Vector3(),camL=new THREE.Vector3(),QM=new THREE.Quaternion(),V3=new THREE.Vector3(),V4=new THREE.Vector3();
 function updateCam(dt){
+ if(!Number.isFinite(cam.position.x+cam.position.y+cam.position.z))cam.position.set(0,30,58);/* never let a bad number blank the screen for good */
  if(mode==='title'){const a=T*.06;camT.set(Math.cos(a)*58,30,Math.sin(a)*58);cam.position.lerp(camT,1-Math.exp(-dt*2));cam.lookAt(0,0,0);return}
  if(mode==='intro')return;
  if(hall&&hall.phase==='meet'&&mode==='play'&&me){hallCam(dt);return}
@@ -1726,7 +1727,7 @@ function startHall(m){closeModals();toggleBag(false);closeMap();toggleEmotes(fal
 function enterMeeting(){hall.phase='meet';hideBanner();document.documentElement.classList.add('hallon');$('#hallTag').classList.remove('hide');
  closeModals();toggleBag(false);closeMap();toggleEmotes(false);if(P.eq)equip(null);cancelHousePlace();if(me){me.c.act=null;if(me.c.emote&&me.c.emote.k!=='sit')stopEmote()}
  layoutHall();for(const b of bots)if(!b.net)b.tgt=null;renderHallBar();
- camT.set(S.x-14,6,S.z);cam.position.copy(camT)}
+ camT.set(hall.spot.x-14,6,hall.spot.z);cam.position.copy(camT)}
 function layoutHall(){const S=hallSpot(),list=[...hall.seats.filter(id=>id!==hall.by&&party.some(p=>p.id===id)),...(thomas?['thomas']:[])],seats=hallSeats(list.length);
  hall.spot=S;hall.base={};list.forEach((id,i)=>hall.base[id]=seats[i]);hall.base[hall.by]={x:S.x,z:S.z,yaw:-Math.PI/2,stand:true};applyFloor()}
 /* whoever has the floor stands on the dock; the one who called the meeting takes their seat */
