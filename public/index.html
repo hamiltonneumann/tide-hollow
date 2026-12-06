@@ -642,7 +642,7 @@ function buildChar(a,name){
   const sl=mesh(new THREE.CylinderGeometry(.074,.07,.14,10),top);sl.position.y=-.05;t.add(sl);
   const hand=mesh(SPH,skin);hand.scale.setScalar(.098);hand.position.y=-.36;t.add(hand);lower.add(p);return p});
  // head
- const head=new THREE.Group();head.position.y=.76*h+.38;head.scale.setScalar(.94);rig.add(head);
+ const head=new THREE.Group();head.position.y=.845*h+.39;head.scale.setScalar(.94);/* a little gap under the head, halfway between floating and resting */rig.add(head);
  const shape=new THREE.Group();head.add(shape);
  shape.add(mesh(toyG(1,40,30),skin));
  buildHair(a.hair,shape,hairM);
