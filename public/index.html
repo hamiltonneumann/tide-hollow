@@ -1380,13 +1380,22 @@ function buildCat(){const fur='#f4a04f',a={legacy:true,height:.86,head:'wide',sk
 function catPath(seed){const r=mulberry(seed^0x5eed);/* he roams the grass, the beach, the dock and a little way into the shallows */const ok=(x,z)=>(onDock(x,z)||onRamp(x,z)||Math.hypot(x,z)<Math.min(39.5*shapeF(Math.atan2(z,x)),swimLimit(x,z)-1.2))&&!colliders.some(c=>!c.cat&&Math.hypot(c.x-x,c.z-z)<(c.r||0)+.9);
  const clear=(a,b)=>{const d=Math.hypot(b.x-a.x,b.z-a.z),n=Math.ceil(d/.5);for(let i=1;i<=n;i++){const t=i/n;if(!ok(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t))return false}return true};
  let st=null;for(let k=0;k<200&&!st;k++){const[x,z]=polar(Math.sqrt(r())*18,r()*6.28);if(ok(x,z))st={x,z}}if(!st)st={x:0,z:0};
+ /* paths players lay (hamilton): the more path the island has, the more of his walks follow it. Sorted, so every player works out the same route */
+ const pk=[...pathSet].sort(),pw=Math.min(.8,pk.length/50),pc=k=>{const[x,z]=k.split(',').map(Number);return{x:x+.5,z:z+.5}};
+ const onPath=last=>{const near_=pk.filter(k=>{const c=pc(k);return Math.hypot(c.x-last.x,c.z-last.z)<14});if(near_.length<3)return null;
+  const s0=near_[Math.floor(r()*near_.length)],c0=pc(s0);if(!ok(c0.x,c0.z)||!clear(last,c0))return null;
+  const prev=new Map([[s0,null]]),q=[s0],far=[];while(q.length&&prev.size<400){const k=q.shift(),[x,z]=k.split(',').map(Number),dd=(far.length,0);
+   for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=(x+a)+','+(z+b);if(!prev.has(n)&&pathSet.has(n)){const c=pc(n);if(!ok(c.x,c.z))continue;prev.set(n,k);q.push(n);far.push(n)}}}
+  const cand=far.slice(Math.floor(far.length*.4));if(!cand.length)return null;let k=cand[Math.floor(r()*cand.length)];const way=[];while(k){way.push(k);k=prev.get(k)}way.reverse();
+  const out=[{...c0,go:true}];for(let i=2;i<way.length-1;i+=2)out.push({...pc(way[i]),go:true});out.push(pc(way[way.length-1]));return out};
  const pts=[st];for(let i=0;i<30;i++){const last=pts[pts.length-1];let nx=null;
   if(i%7===3){/* an outing: down to the shore and into the shallows, or along the dock */const dock=r()<.35;
    if(dock){const a={x:dockX[0]-1.6,z:(r()-.5)*.8},b={x:dockX[1]-1.2,z:(r()-.5)*1.4};if(clear(last,a)){pts.push(a,b,a);continue}}
    const ang=Math.atan2(last.z,last.x)+(r()-.5)*.6;for(const R of[37.8,36,33.5,31]){const c={x:Math.cos(ang)*R*shapeF(ang),z:Math.sin(ang)*R*shapeF(ang)};if(ok(c.x,c.z)&&clear(last,c)){nx=c;break}}}
+  if(pk.length>=3&&r()<pw){const w=onPath(last);if(w){pts.push(...w);continue}}
   for(let k=0;k<40&&!nx;k++){const a=r()*6.28,d=3+r()*7,c={x:last.x+Math.cos(a)*d,z:last.z+Math.sin(a)*d};if(ok(c.x,c.z)&&Math.hypot(c.x,c.z)<27*shapeF(Math.atan2(c.z,c.x))&&clear(last,c))nx=c}if(!nx)break;pts.push(nx)}/* everyday wandering stays mostly on the grass */
  const route=pts.concat(pts.slice(0,-1).reverse()),legs=[];let t=0;
- for(let i=0;i<route.length-1;i++){const a=route[i],b=route[i+1],w=Math.hypot(b.x-a.x,b.z-a.z)/1.6,rest=1.5+r()*5;legs.push({a,b,t0:t,w,rest});t+=w+rest}
+ for(let i=0;i<route.length-1;i++){const a=route[i],b=route[i+1],w=Math.hypot(b.x-a.x,b.z-a.z)/1.6,rest=b.go?0:1.5+r()*5;legs.push({a,b,t0:t,w,rest});t+=w+rest}
  return{legs,total:t||1,st}}
 // Where Thomas is comes from the island seed and the clock, so every player sees him in the same spot without extra network traffic.
 function catAt(pa,tm){let s=((tm%pa.total)+pa.total)%pa.total;for(const L of pa.legs)if(s<L.t0+L.w+L.rest){const u=clamp((s-L.t0)/L.w,0,1);return{x:L.a.x+(L.b.x-L.a.x)*u,z:L.a.z+(L.b.z-L.a.z)*u,yaw:Math.atan2(L.b.x-L.a.x,L.b.z-L.a.z),moving:u<1}}return{x:pa.st.x,z:pa.st.z,yaw:0,moving:false}}
@@ -2353,7 +2362,7 @@ function addTownhall(t,pop){const g=townhallMesh(false);g.position.set(t.x,groun
  townhall={townhall:true,nohit:true,g,lab,cols,x:t.x,z:t.z};if(pop){puff(t.x,t.z+2,'#ffc93c',26);puff(t.x+2,t.z+2,'#ffffff',14)}}
 function removeTownhall(){if(!townhall)return;islandG.remove(townhall.g);townhall.lab.remove();for(const c of townhall.cols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1)}townhall=null}
 /* paths are ground cells now (grid world): renderPaths writes them into the grid and repaints the splat, so they follow the slope and the beach */
-function renderPaths(){if(!island||!G.splat)return;for(let k=0;k<GN*GN;k++)if(G.t[k]===G_PATH)G.t[k]=G.base[k];
+function renderPaths(){if(!island||!G.splat)return;clearTimeout(renderPaths.th);renderPaths.th=setTimeout(()=>{if(thomas&&island)thomas.path=catPath(island.seed)},2500);/* Thomas re-plans his walks to use the new path */for(let k=0;k<GN*GN;k++)if(G.t[k]===G_PATH)G.t[k]=G.base[k];
  for(const key of pathSet){const[x,z]=key.split(',').map(Number),k=gCell(x+.5,z+.5);if(k>=0&&G.base[k]!==G_SEA)G.t[k]=G_PATH}gPaint()}
 function pathCell(){const fx=Math.sin(me.yaw),fz=Math.cos(me.yaw),x=Math.floor(me.pos.x+fx*1.1),z=Math.floor(me.pos.z+fz*1.1);return{x,z,k:x+','+z}}
 function pathWhy(c){const px=c.x+.5,pz=c.z+.5;if(!walkable(px,pz)||isSwim(px,pz)||onDock(px,pz))return'No path here';if(gType(px,pz)===G_SEA||landY(px,pz)<-.05)return'No path in the water';
