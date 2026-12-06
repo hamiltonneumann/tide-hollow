@@ -120,6 +120,7 @@ const ACTIONS = {
     for (let i = codes.length - 1; i >= 0; i--) if (String(codes[i][0]) === String(island_code)) sh.deleteRow(i + 2);
     return { archived: true };
   },
+  renameIsland({ island_code, name }) { if (!findBy('Islands', { island_code })) throw new Error('no such island'); upsert('Islands', { island_code, name: String(name || '').slice(0, 20) }); return true; },
   setOwner({ island_code, owner_id }) { upsert('Islands', { island_code, owner_id }); return true; }, // the mayor handed the island to someone
   setOnline({ island_code, players_online }) { upsert('Islands', { island_code, players_online }); return true; },
 

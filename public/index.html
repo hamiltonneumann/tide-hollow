@@ -138,7 +138,7 @@ textarea{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background
 #logo p{margin:10px 0 0;font-weight:800;color:var(--ink);background:var(--sun);display:inline-block;border:3px solid var(--ink);border-radius:12px;padding:2px 12px;transform:rotate(-2deg)}
 #tcard{width:min(380px,calc(var(--gw)*.46));margin-right:max(24px,var(--sr));padding:16px;display:grid;gap:10px;max-height:calc(100% - 24px);overflow:auto}
 #tcard h3{margin:0;font-size:20px;line-height:1.1}
-.recent{display:grid;gap:6px}.irow{display:flex;gap:6px}.irow>[data-code]{flex:1;align-items:center}.recent small.live{font-weight:800;opacity:.75}.recent .idel{flex:0 0 44px;justify-content:center;align-items:center;padding:0;color:#d23b31}.recent .idel svg{width:22px;height:22px}.dwarn{background:#ffe3df;border:3px solid #d23b31;border-radius:12px;padding:8px 10px;color:#7a1d16;font-weight:700;line-height:1.3;margin-top:6px}
+.recent{display:grid;gap:6px}.irow{display:flex;gap:6px}.irow>[data-code]{flex:1;align-items:center}.recent small.live{font-weight:800;opacity:.75}.recent .idel{flex:0 0 44px;justify-content:center;align-items:center;padding:0;color:#1d1320;background:#ff8fc8;box-shadow:0 3px 0 var(--ink)}.recent .idel svg{width:24px;height:24px}.pedit.sm{display:inline-grid;width:26px;height:26px;margin-left:6px;vertical-align:middle}#pHomeForm{margin-top:4px}#pHomeIn{font-size:16px;width:160px;padding:6px 8px}.htag .hdel{background:#ff8fc8;color:#1d1320}.htag.vacant{background:#efe7f2;color:#6b5a72}.dwarn{background:#ffe3df;border:3px solid #d23b31;border-radius:12px;padding:8px 10px;color:#7a1d16;font-weight:700;line-height:1.3;margin-top:6px}
 .recent button{text-align:left;background:#fff;border:3px solid var(--ink);border-radius:12px;padding:6px 10px;font-weight:700;min-height:44px;display:flex;justify-content:space-between;gap:8px}
 .recent small{opacity:.7}
 .err{color:#d63a2c;font-weight:800;font-size:14px;min-height:0}
@@ -406,7 +406,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
       <div class="pnrow"><h2 id="pName"></h2><button class="pedit" id="pEdit" type="button" aria-label="Edit your name"><svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M4 20l1-4L16 5l3 3L8 19z" fill="#ffd166"/><path d="M14 7l3 3"/></svg></button></div>
       <form class="pnform hide" id="pNameForm"><input id="pNameIn" maxlength="14" autocomplete="off" aria-label="Your name"><button class="btn sun" type="submit">Save</button></form>
       <dl>
-        <div><dt>Home island</dt><dd id="pHome"></dd></div>
+        <div><dt>Home island</dt><dd><span id="pHome"></span><button class="pedit sm hide" id="pHomeEdit" type="button" aria-label="Rename your island"><svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M4 20l1-4L16 5l3 3L8 19z" fill="#ffd166"/><path d="M14 7l3 3"/></svg></button><form class="pnform hide" id="pHomeForm"><input id="pHomeIn" maxlength="20" autocomplete="off" aria-label="Island name"><button class="btn sun" type="submit">Save</button></form></dd></div>
         <div><dt>Level</dt><dd id="pLv"></dd></div>
         <div id="pRoleRow"><dt>On this island</dt><dd id="pRole"></dd></div>
         <div id="pSinceRow"><dt>Islander since</dt><dd id="pSince"></dd></div>
@@ -1209,6 +1209,7 @@ $('#chatIn').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefaul
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||paused)return;if(e.code==='Enter'&&mode==='play'&&!placing&&!target){e.preventDefault();e.stopImmediatePropagation();openChat()}},true);
 
 /* ---------- passport: tap a name at the top ---------- */
+function myHomeIsland(){return Object.values(DB.islands()).filter(i=>i.owner===P.id||(NET.pid&&i.owner===NET.pid)).sort((a,b)=>(b.created||0)-(a.created||0))[0]||null}
 function myHome(){const mine=Object.values(DB.islands()).filter(i=>i.owner===P.id||(NET.pid&&i.owner===NET.pid)).sort((a,b)=>(b.created||0)-(a.created||0));return mine.length?mine[0].name:''}
 const PS={r:null,scene:null,cam:null,c:null,yaw:0,drag:null,open:false};
 function passScene(){if(PS.r)return;PS.r=new THREE.WebGLRenderer({antialias:true,alpha:true});PS.r.setPixelRatio(Math.min(devicePixelRatio,2));
@@ -1240,7 +1241,7 @@ $('#flist').addEventListener('click',e=>{const b=e.target.closest('[data-fid]');
 function openPassport(id){let pl=party.find(p=>p.id===id),off=null;if(!pl){off=friends().find(f=>f.id===id);if(!off)return;pl=off}passScene();
  const you=!!pl.you,app=you?P.app:pl.app,name=you?(P.username||'You'):pl.name,home=you?myHome():pl.home;PS.id=id;PS.you=you;PS.unf=false;
  if(PS.c)PS.scene.remove(PS.c.g);PS.c=buildChar(app||{});setHeld(PS.c,you?P.eq:pl.c&&pl.c.heldK);PS.scene.add(PS.c.g);PS.yaw=-.35;
- $('#pName').textContent=name;$('#pHome').textContent=home||'Not set yet';$('#pLv').textContent=you?P.level:pl.level;
+ $('#pName').textContent=name;$('#pHome').textContent=home||'Not set yet';$('#pHomeEdit').classList.toggle('hide',!(you&&myHomeIsland()));$('#pHomeForm').classList.add('hide');$('#pHome').classList.remove('hide');$('#pLv').textContent=you?P.level:pl.level;
  $('#pSinceRow').classList.toggle('hide',!you);$('#pSince').textContent=you?new Date(P.created||Date.now()).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
  $('#pSeen').textContent=off?fmtSeen(off.seen):'Online now';renderFriendBtn();{const rl=off?null:roleOf(id);$('#pRoleRow').classList.toggle('hide',!rl);if(rl)$('#pRole').textContent=ROLE_NAME[rl]}$('#bAdmin').classList.toggle('hide',!(you&&isAdminMe()&&!hall&&mode==='play'));
  ['#pCustom','#pEdit','#pActs'].forEach(q=>$(q).classList.toggle('hide',!you));$('#pNameForm').classList.add('hide');$('.pnrow').classList.remove('hide');$('#pStamp').textContent=home||(island&&island.name)||'Tidehollow';
@@ -1252,6 +1253,12 @@ function renderPassport(dt){if(!PS.open||!PS.c)return;if($('#mPass').classList.c
  PS.c.g.rotation.y=PS.yaw;animChar(PS.c,dt,false);
  const ow=OL.w.value,oa=OL.asp.value;OL.w.value=4/h;OL.asp.value=w/h;PS.r.render(PS.scene,PS.cam);OL.w.value=ow;OL.asp.value=oa}
 function openMine(){const m=party.find(p=>p.you);if(m&&mode==='play')openPassport(m.id)}
+/* the mayor renames their home island */
+$('#pHomeEdit').onclick=()=>{const h=myHomeIsland();if(!h)return;$('#pHome').classList.add('hide');$('#pHomeEdit').classList.add('hide');const f=$('#pHomeForm'),i=$('#pHomeIn');f.classList.remove('hide');i.value=h.name||'';i.focus();i.select()};
+$('#pHomeForm').addEventListener('submit',async e=>{e.preventDefault();const h=myHomeIsland(),n=$('#pHomeIn').value.replace(/[^\w ]/g,'').replace(/\s+/g,' ').trim().slice(0,20),b=e.target.querySelector('button');if(!h||!n)return;
+ const done=nm=>{h.name=nm;DB.putIsland(h);if(island&&island.code===h.code){island.name=nm;renderHUD()}$('#pHome').textContent=nm;$('#pStamp').textContent=nm;$('#pHomeForm').classList.add('hide');$('#pHome').classList.remove('hide');$('#pHomeEdit').classList.remove('hide');toast('Your island is now called '+nm)};
+ if(n===h.name)return done(n);if(!NET.on)return done(n);b.disabled=true;
+ try{const r=await NET.api('/api/island/'+encodeURIComponent(h.code)+'/rename',{token:NET.token,name:n});done(r.name)}catch(err){toast(err.message==='sheet_update_needed'?'Renaming islands isn\'t switched on yet':err.message==='not_mayor'?'Only the mayor can rename it':'Could not rename: '+err.message)}finally{b.disabled=false}});
 $('#pEdit').onclick=()=>{$('.pnrow').classList.add('hide');const f=$('#pNameForm'),i=$('#pNameIn');f.classList.remove('hide');i.value=(P.username||'').trim();i.focus();i.select()};
 $('#pNameIn').addEventListener('input',e=>{const v=e.target.value.replace(/[^\w ]/g,'').slice(0,14);if(v!==e.target.value)e.target.value=v});
 $('#pNameIn').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();$('#pNameForm').classList.add('hide');$('.pnrow').classList.remove('hide')}});
@@ -1550,6 +1557,7 @@ const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,
   if(m.t==='look'){const b=who(m.id);if(b){b.app=m.app;b.name=m.name;scene.remove(b.c.g);const hk=b.c.heldK;b.c=buildChar(b.app,b.name);setHeld(b.c,hk);b.c.g.position.copy(b.pos);scene.add(b.c.g);renderHUD()}}
   if(m.t==='chat'){const b=who(m.id);if(b)sayOver(b,m.text)}
   if(m.t==='thomas')thomasHear(m);
+  if(m.t==='island_name'&&island){island.name=m.name;const d=DB.islands()[island.code];if(d){d.name=m.name;DB.putIsland(d)}renderHUD();toast('The island is now called '+m.name)}
   if(m.t==='mail'){toast((m.from||'A friend')+' sent you mail! Check the mailbox by the dock.');checkMail()}
   if(m.t==='lv'){const b=who(m.id);if(b){b.level=m.level;b.xp=0;renderHUD()}}
   onWorld(m)}
@@ -1586,10 +1594,11 @@ const TRASH_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 async function liveCounts(codes){if(!NET.on||!codes.length)return;try{const r=await NET.api('/api/islands/live',{codes});for(const c of codes){const el=document.querySelector(`[data-live="${c}"]`);if(el)el.textContent=(r.live[c]|0)+'/'+(r.max||4)}}catch(e){}}
 /* trash: your own island is deleted for everyone (kept in an admin-only archive); someone else's just leaves your list */
 let delCode=null;
-function askDelete(code){const i=DB.islands()[code];if(!i)return;delCode=code;const own=i.owner&&(i.owner===NET.pid||i.owner===P.id);$('#dTitle').textContent=(own?'Delete ':'Remove ')+i.name+'?';
+let delFn=null;function openDelBox(o){delCode=null;delFn=o.fn;$('#dTitle').textContent=o.title;$('#dWarn').classList.remove('hide');$('#dWarn').textContent=o.warn;$('#dTxt').classList.add('hide');$('#dGo').textContent=o.go;$('#dErr').textContent='';$('#dGo').disabled=false;openModal('mDel')}
+function askDelete(code){const i=DB.islands()[code];if(!i)return;delCode=code;delFn=null;$('#dWarn').innerHTML='<b>This can\'t be undone.</b> <span id="dWarnName"></span> will be deleted for everyone: every house, and everything built or left there, goes with it. Anyone on the island right now is sent home, and nobody can visit it again, even with the code.';const own=i.owner&&(i.owner===NET.pid||i.owner===P.id);$('#dTitle').textContent=(own?'Delete ':'Remove ')+i.name+'?';
  $('#dWarn').classList.toggle('hide',!own);$('#dTxt').classList.toggle('hide',own);$('#dTxt').textContent=own?'':'It disappears from your list, but the island stays. You can come back any time with its code.';$('#dWarnName').textContent=i.name;$('#dGo').textContent=own?'Delete forever':'Remove';$('#dErr').textContent='';$('#dGo').disabled=false;openModal('mDel')}
-$('#dKeep').onclick=()=>{delCode=null;closeModals()};
-$('#dGo').onclick=async()=>{const code=delCode,i=code&&DB.islands()[code];if(!i)return closeModals();const own=i.owner&&(i.owner===NET.pid||i.owner===P.id);
+$('#dKeep').onclick=()=>{delCode=null;delFn=null;closeModals()};
+$('#dGo').onclick=async()=>{if(delFn){const f=delFn;delFn=null;closeModals();f();return}const code=delCode,i=code&&DB.islands()[code];if(!i)return closeModals();const own=i.owner&&(i.owner===NET.pid||i.owner===P.id);
  if(own&&NET.on){$('#dGo').disabled=true;try{await NET.api('/api/island/'+encodeURIComponent(code)+'/delete',{token:NET.token})}catch(e){$('#dGo').disabled=false;
   if(e.message==='not_mayor'){DB.dropIsland(code);closeModals();toast('Only the mayor can delete '+i.name+'. It\'s off your list.');return showTitle()}
   $('#dErr').textContent=e.message==='sheet_update_needed'?'Deleting islands isn\'t switched on yet. Try again later.':'Could not delete it: '+e.message;return}}
@@ -2037,12 +2046,14 @@ function houseMesh(col,ghost,wallC){const g=new THREE.Group(),M=c=>{const m=tm(c
  const ch=mesh(new THREE.BoxGeometry(.32,.7,.32),M('#c98d5a'));ch.position.set(.62,2.45,-.3);g.add(ch);
  const step=mesh(new THREE.BoxGeometry(.9,.12,.4),M('#d9b779'));step.position.set(0,.06,1.2);g.add(step);
  if(!ghost){feltify(g);addOutline(g)}return g}
-function houseKey(m){return JSON.stringify([m.house||null,m.style||null])}
+const vacantHome=id=>!['mayor','co_mayor','islander'].includes(roleOf(id));/* its owner isn't an islander any more: locked until they are again */
+function houseKey(m){return JSON.stringify([m.house||null,m.style||null,vacantHome(m.id)])}
 function addHouse(m,pop){if(!m.house||houses[m.id])return;const h=m.house,st=m.style||{},isMe=m.id===myId(),p=party.find(q=>q.id===m.id),col=st.roof||(isMe?P.app.topC:p&&p.app&&p.app.topC)||'#ff7a6b';
  const g=houseMesh(col,false,st.wall);g.position.set(h.x,groundY(h.x,h.z),h.z);g.rotation.y=h.rot||0;islandG.add(g);
- const nm=m.name||'Someone',lab=document.createElement('div');lab.className='htag hide'+(isMe?' mine':'');lab.innerHTML=esc(isMe?'Your house':nm+'\'s house')+(isMe?'<button type="button" data-hedit aria-label="Edit your house">'+PENCIL+'</button>':'');$('#app').appendChild(lab);lab.y=g.position.y+3.1;
+ const nm=m.name||'Someone',vac=vacantHome(m.id),lab=document.createElement('div');lab.className='htag hide'+(isMe&&!vac?' mine':'')+(vac?' vacant':'');
+ lab.innerHTML=vac?'Islander\'s Home'+(roleOf(myId())==='mayor'?`<button type="button" class="hdel" data-hdel="${esc(m.id)}" aria-label="Remove this empty home">${TRASH_SVG}</button>`:''):esc(isMe?'Your house':nm+'\'s house')+(isMe?'<button type="button" data-hedit aria-label="Edit your house">'+PENCIL+'</button>':'');$('#app').appendChild(lab);lab.y=g.position.y+2.95;
  const col_={x:h.x,z:h.z,r:1.55,house:m.id};colliders.push(col_);
- let mb=null;if(!isMe){mb=decoMailbox(h,st.mail);}
+ let mb=null;if(!isMe||vac){mb=decoMailbox(h,st.mail);}
  houses[m.id]={g,lab,col:col_,mb,x:h.x,z:h.z,rot:h.rot||0,hk:houseKey(m),mail:st.mail||''};if(pop){puff(h.x,h.z,'#ffc93c',22);puff(h.x+1,h.z+1,'#ffffff',12)}if(isMe)placeMyMailbox()}
 function removeHouse(id){const h=houses[id];if(!h)return;islandG.remove(h.g);h.lab.remove();if(h.mb)islandG.remove(h.mb);const i=colliders.indexOf(h.col);if(i>=0)colliders.splice(i,1);delete houses[id]}
 function mailSpot(h){const r=h.rot||0,c=Math.cos(r),s=Math.sin(r),lx=1.55,lz=1.75;return{x:h.x+lx*c+lz*s,z:h.z-lx*s+lz*c}}
@@ -2050,13 +2061,15 @@ function decoMailbox(h,mc){const p=mailSpot(h),g=new THREE.Group();g.position.se
  const post=mesh(new THREE.CylinderGeometry(.07,.09,1,8),tm('#8b5a3c'));post.position.y=.5;g.add(post);const box=mesh(new THREE.BoxGeometry(.4,.36,.6),tm(mc||'#2ec4b6'));box.position.y=1.12;g.add(box);
  const dr=mesh(new THREE.BoxGeometry(.32,.28,.04),tm('#fff1d0'));dr.position.set(0,1.12,.31);g.add(dr);islandG.add(g);return g}
 /* your own mailbox moves to the front of your house */
-function placeMyMailbox(){if(!mailbox)return;const h=houses[myId()];const p=h?mailSpot(h):{x:mailbox.homeX??mailbox.x,z:mailbox.homeZ??mailbox.z};
+function placeMyMailbox(){if(!mailbox)return;const h=vacantHome(myId())?null:houses[myId()];/* locked out of your home: your mail goes back to the dock */const p=h?mailSpot(h):{x:mailbox.homeX??mailbox.x,z:mailbox.homeZ??mailbox.z};
  if(mailbox.homeX===undefined){mailbox.homeX=mailbox.x;mailbox.homeZ=mailbox.z}mailbox.x=p.x;mailbox.z=p.z;mailbox.g.position.set(p.x,groundY(p.x,p.z),p.z);mailbox.g.rotation.y=h?(h.rot||0):Math.PI/2;/* at a house the door faces the camera */
  const mc=(h&&h.mail)||'#2ec4b6';for(const k of[1,2]){const o=mailbox.g.children[k];if(o&&o.material&&o.material.color)o.material.color.set(mc)}}
-function updateHouses(dt){flushToasts();if(!me)return;const top=($('#hud').getBoundingClientRect().height||60)+18;
+/* an element's box in game coordinates (the game is turned sideways on portrait phones) */
+function appRect(el){const r=el.getBoundingClientRect(),a=$('#app').getBoundingClientRect();if(Math.abs(a.width-gW())<2)return{left:r.left-a.left,top:r.top-a.top,right:r.right-a.left,bottom:r.bottom-a.top};return{left:el.offsetLeft,top:el.offsetTop,right:el.offsetLeft+el.offsetWidth,bottom:el.offsetTop+el.offsetHeight}}
+function updateHouses(dt){flushToasts();if(!me)return;const hbs=[...$('#hud').children].map(appRect);
  for(const id in houses){const h=houses[id],on=Math.hypot(h.x-me.pos.x,h.z-me.pos.z)<9&&!(P.eq==='camera')&&!hall&&mode==='play'&&!paused;
-  if(on){V.set(h.x,h.lab.y,h.z).project(cam);if(V.z<1){h.lab.style.left=(V.x*.5+.5)*gW()+'px';h.lab.style.top=Math.max((-V.y*.5+.5)*gH(),top+h.lab.offsetHeight)+'px'}}/* stays clear of the name boxes */
-  h.lab.classList.toggle('hide',!on||V.z>=1)}
+  let ok=false;if(on){V.set(h.x,h.lab.y,h.z).project(cam);const y=(-V.y*.5+.5)*gH(),x=(V.x*.5+.5)*gW(),w=h.lab.offsetWidth||h.lw||170,hh=h.lab.offsetHeight||h.lh||42;if(h.lab.offsetWidth){h.lw=w;h.lh=hh}/* sizes kept from when it was showing, so it doesn't flicker */ok=V.z<1&&y-hh>4&&!hbs.some(hb=>y>hb.top&&y-hh<hb.bottom&&x+w/2>hb.left&&x-w/2<hb.right);if(ok){h.lab.style.left=(V.x*.5+.5)*gW()+'px';h.lab.style.top=y+'px'}}/* sits over its house; if that's under the name boxes it just hides */
+  h.lab.classList.toggle('hide',!ok)}
  if(hp)updateHousePlace()}
 /* placing your house: a see-through preview that faces the camera, an outline on the ground, then a confirm */
 const hl3=(()=>{const g=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:0x111111}),W=HOUSE_CELLS,D=HOUSE_CELLS;
@@ -2098,7 +2111,8 @@ const PENCIL='<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width
 function myStyle(){const m=myMember(),st=m.style||{};return{roof:st.roof||P.app.topC||'#ff7a6b',wall:st.wall||'#fff1d0',mail:st.mail||'#2ec4b6'}}
 function renderHome(){const st=myStyle();for(const[k,el]of[['roof','#hmRoof'],['wall','#hmWall'],['mail','#hmMail']])
  $(el).innerHTML=HOME_COL[k].map(c=>`<button class="sw ${st[k]===c?'on':''}" style="background:${c}" data-hk="${k}" data-v="${c}" type="button" aria-label="${k} ${c}"></button>`).join('')}
-document.addEventListener('click',e=>{if(e.target.closest('[data-hedit]')&&houses[myId()]){renderHome();openModal('mHome')}});
+document.addEventListener('click',e=>{if(e.target.closest('[data-hedit]')&&houses[myId()]){renderHome();openModal('mHome')}
+ const d=e.target.closest('[data-hdel]');if(d&&roleOf(myId())==='mayor'){const id=d.dataset.hdel;openDelBox({title:'Remove this empty home?',warn:`It belongs to ${nameOfId(id)}, who isn't an islander any more. If you remove it and they're voted back in, they get a brand new house to place.`,go:'Remove home',fn:()=>{srv({t:'house_del',id});return true}})}});
 let homeT=0;$('#mHome').addEventListener('click',e=>{const b=e.target.closest('[data-hk]');if(!b)return;const st={...myStyle(),[b.dataset.hk]:b.dataset.v};
  upsertMember({id:myId(),style:st});renderHome();clearTimeout(homeT);homeT=setTimeout(()=>srv({t:'house_style',...st}),500)});/* shows right away, saves a moment later */
 $('#hsYes').onclick=()=>{closeModals();if(!hp||!hp.ok)return;const x=hp.x,z=hp.z;equip(null);srv({t:'house',x,z,rot:0})};

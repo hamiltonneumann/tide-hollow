@@ -99,6 +99,21 @@ export default {
         await Promise.all(codes.map(async c => { try { const r = await env.ISLAND.get(env.ISLAND.idFromName(c)).fetch('https://island/count'); out[c] = (await r.json()).n | 0; } catch { out[c] = 0; } }));
         return json({ ok: true, data: { live: out, max: MAX_PLAYERS } });
       }
+      const rn = p.match(/^\/api\/island\/([A-Za-z0-9-]+)\/rename$/);
+      if (rn && req.method === 'POST') { // the mayor renames their island; everyone on it sees the new name at once
+        const b = await body(req), pid = await verifyToken(env, b.token);
+        if (!pid) return json({ ok: false, error: 'signed out' }, 401);
+        const code = normCode(rn[1]), name = clean(b.name, 20);
+        if (!CODE_RE.test(code)) return json({ ok: false, error: 'bad code' }, 400);
+        if (!name) return json({ ok: false, error: 'pick a name' }, 400);
+        const r = await sheets(env, 'getIsland', { island_code: code });
+        if (!r) return json({ ok: false, error: 'no_island' }, 404);
+        if (String(r.island.owner_id) !== pid) return json({ ok: false, error: 'not_mayor' }, 403);
+        try { await sheets(env, 'renameIsland', { island_code: code, name }); }
+        catch (e) { return json({ ok: false, error: /unknown_action/.test(String(e.message || e)) ? 'sheet_update_needed' : String(e.message || e) }, 503); }
+        await env.ISLAND.get(env.ISLAND.idFromName(code)).fetch('https://island/rename', { method: 'POST', body: JSON.stringify({ name }) }).catch(() => {});
+        return json({ ok: true, data: { name } });
+      }
       const dm = p.match(/^\/api\/island\/([A-Za-z0-9-]+)\/delete$/);
       if (dm && req.method === 'POST') { // the mayor deletes their island: it moves to the Archive tab (admins can restore it by hand) and everyone on it is sent home
         const b = await body(req), pid = await verifyToken(env, b.token);
@@ -179,6 +194,7 @@ export class Island extends DurableObject {
   async fetch(req) {
     const path = new URL(req.url).pathname;
     if (path === '/count') return json({ n: [...this.players.values()].filter(p => p.ready).length });
+    if (path === '/rename') { const { name } = await req.json().catch(() => ({})); if (this.island && name) { this.island.name = String(name); this.others(null, { t: 'island_name', name: this.island.name }); } return json({ ok: true }); }
     if (path === '/close') { // the island was deleted: send everyone home and forget it
       for (const w of this.players.keys()) { this.send(w, { t: 'error', error: 'deleted' }); try { w.close(4008, 'deleted'); } catch {} }
       this.players.clear(); this.island = null; this.items = []; this.drops = []; this.hall = null; this.dirty = false;
@@ -386,6 +402,13 @@ export class Island extends DurableObject {
         this.persist(p.id); this.others(null, { t: 'member', ...this.pubMember(p.id) });
         break;
       }
+      case 'house_del': { // the mayor clears a vacant home (its owner is no longer an islander); they get a new one if they're voted back in
+        const id = String(m.id || ''), mm = this.members.get(id);
+        if (this.roleOf(p.id) !== 'mayor' || !mm || !mm.house || ['mayor', 'co_mayor', 'islander'].includes(this.roleOf(id))) return;
+        mm.house = null; mm.ready = false; mm.style = null; this.persist(id); this.log(p.id, 'house_del', id);
+        this.others(null, { t: 'member', ...this.pubMember(id) });
+        break;
+      }
       case 'thomas_house': { // Thomas hands the mayor their house in the intro
         if (this.roleOf(p.id) !== 'mayor') return;
         const mm = this.member(p.id); if (mm.house || mm.ready) return;
@@ -482,11 +505,11 @@ export class Island extends DurableObject {
       }
       return;
     }
-    if (m.op === 'demote') { // mayor only: co-mayor to islander, islander to visitor (their house comes down)
+    if (m.op === 'demote') { // mayor only: co-mayor to islander, islander to visitor (their house stays, locked, until they're an islander again or the mayor removes it)
       if (by !== 'mayor') return;
       const mm = this.member(id);
       if (cur === 'co_mayor') mm.role = 'islander';
-      else if (cur === 'islander') { mm.role = 'visitor'; mm.house = null; mm.ready = false; }
+      else if (cur === 'islander') { mm.role = 'visitor'; if (!mm.house) mm.ready = false; }
       else return;
       this.persist(id); this.log(p.id, 'demote', id + ' ' + mm.role);
       return this.others(null, { t: 'member', ...this.pubMember(id), by: p.name, demoted: true });
