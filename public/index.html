@@ -1695,6 +1695,7 @@ function updateMap(dt){if(!me)return;const anyOpen=mapOpen||bots.some(b=>b.c&&b.
 /* ---------- camera ---------- */
 let camPitch=0,camZoom=1;const CL=new THREE.Vector3(),camT=new THREE.Vector3(),camL=new THREE.Vector3(),QM=new THREE.Quaternion(),V3=new THREE.Vector3(),V4=new THREE.Vector3();
 function updateCam(dt){
+ if(cam.view&&cam.view.enabled&&!(thomas&&thomas.talk>0)){cam.clearViewOffset();if(thomas)thomas.camUp=0}/* talk shot shifts the picture down; undo it after */
  if(!Number.isFinite(cam.position.x+cam.position.y+cam.position.z))cam.position.set(0,30,58);/* never let a bad number blank the screen for good */
  if(mode==='title'){const a=T*.06;camT.set(Math.cos(a)*58,30,Math.sin(a)*58);cam.position.lerp(camT,1-Math.exp(-dt*2));cam.lookAt(0,0,0);return}
  if(mode==='intro')return;
@@ -1703,7 +1704,7 @@ function updateCam(dt){
   camT.set(p.x,p.y+1.02*h,p.z+dist);camL.set(p.x+off,p.y+.8*h,p.z);cam.position.lerp(camT,1-Math.exp(-dt*5));cam.lookAt(camL);
   if(!dragging())me.c.g.rotation.y=lerp(me.c.g.rotation.y,cYaw,.1);return}
  // talking to Thomas: swing round to a front shot of him, looking past your shoulder
- if(thomas&&thomas.talk>0){const th=thomas,fx=Math.sin(th.talkYaw),fz=Math.cos(th.talkYaw),d=cam.aspect<1.4?4.8:4;camT.set(th.pos.x+fx*d,th.pos.y+1.6,th.pos.z+fz*d);cam.position.lerp(camT,1-Math.exp(-dt*4));camL.set(th.pos.x,th.pos.y+1.15,th.pos.z);cam.lookAt(camL);return}
+ if(thomas&&thomas.talk>0){const th=thomas,fx=Math.sin(th.talkYaw),fz=Math.cos(th.talkYaw),d=cam.aspect<1.4?4.8:4;const u=th.camUp||0,k=u/gH();const dd=d*(1+k*2.2);camT.set(th.pos.x+fx*dd,th.pos.y+1.6+k*1.2,th.pos.z+fz*dd);cam.position.lerp(camT,1-Math.exp(-dt*4));camL.set(th.pos.x,th.pos.y+1.15,th.pos.z);cam.lookAt(camL);cam.setViewOffset(gW(),gH(),0,-u,gW(),gH());{/* slide the picture down (and step back) until both heads sit below the chat bubble */const bb=$('#bubble');if(!bb.classList.contains('hide')){V.set(th.pos.x,th.pos.y+2.05,th.pos.z).project(cam);const top=(-V.y*.5+.5)*gH(),need=bb.offsetHeight+84+24;th.camUp=Math.min(gH()*.4,Math.max(0,u+(need-top)*Math.min(1,dt*5)))}}return}
  if(mapOpen&&me.c.mapG&&me.c.mapW>.35){const f=me.c.mapG.userData.face;f.getWorldPosition(camL);V2.set(0,0,1).applyQuaternion(f.getWorldQuaternion(QM));
   const d=(MAPH*.5)/Math.tan(cam.fov*Math.PI/360)/.84,dw=(MAPW*.5)/Math.tan(cam.fov*Math.PI/360)/cam.aspect/.9;mapLook.k=lerp(mapLook.k,mapLook.on?1:0,Math.min(1,dt*4));const q=QM,k=mapLook.k;V3.set(1,0,0).applyQuaternion(q);V4.set(0,1,0).applyQuaternion(q);
   camL.addScaledVector(V3,mapLook.x*MAPW*.3*k).addScaledVector(V4,-mapLook.y*MAPH*.3*k);// look around: pan and lean in closer
