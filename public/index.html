@@ -225,8 +225,9 @@ html.hallrun #reactBar{bottom:calc(max(14px,var(--sb)) + 62px)}
 #thBub{position:fixed;z-index:4;transform:translate(-50%,-100%);width:58px;height:40px;background:#fff;border:3px solid var(--ink);border-radius:22px;display:flex;align-items:center;justify-content:center;gap:5px;pointer-events:none;box-shadow:0 3px 0 var(--ink)}
 #thBub::before,#thBub::after{content:"";position:absolute;background:#fff;border:3px solid var(--ink);border-radius:50%}#thBub::before{width:13px;height:13px;left:12px;bottom:-15px}#thBub::after{width:8px;height:8px;left:6px;bottom:-25px}
 #thBub b{width:7px;height:7px;border-radius:50%;background:var(--ink);animation:thdot 1.2s ease-in-out infinite}#thBub b:nth-child(2){animation-delay:.15s}#thBub b:nth-child(3){animation-delay:.3s}@keyframes thdot{0%,60%,100%{transform:none}30%{transform:translateY(-4px)}}
-.bsep{width:3px;align-self:stretch;margin:4px 3px;background:var(--ink);border-radius:2px;opacity:.5}.bhint{font-weight:800;font-size:14px;max-width:150px;line-height:1.15;padding:0 6px}
-#bBag.drop{background:var(--sun);transform:scale(1.12)}#bBag.nopack{background:#fff7e8}
+.bsep{width:3px;align-self:stretch;margin:4px 3px;background:var(--ink);border-radius:2px;opacity:.5}
+#bBag{border:3px dashed rgba(58,35,66,.7);box-shadow:none;background:rgba(255,247,232,.88)}#bBag.on{background:rgba(255,201,60,.75);border-color:var(--ink)}#bBag svg{width:72%;height:72%}#bBag.drop{background:var(--sun);transform:scale(1.12)}
+.slot.pk:not(.full){background:rgba(154,99,56,.12)}
 #bubble{position:fixed;z-index:4;transform:translate(-50%,-100%);font-weight:800;font-size:18px;line-height:1.25;padding:6px 14px;pointer-events:none;width:max-content;max-width:min(380px,calc(var(--gw) - 40px));text-align:center}
 #bubble::after{content:"";position:absolute;left:calc(50% - 9px);bottom:-13px;border:9px solid transparent;border-top:11px solid var(--ink)}
 /* chat */
@@ -1091,40 +1092,52 @@ const ICON={sign:'<svg viewBox="0 0 32 32"><rect x="14" y="14" width="4" height=
 const INAME={sign:'Sign',axe:'Axe',camera:'Camera',map:'Map',house:'House',backpack:'Starter backpack'};let bagOpen=false,emOpen=false;
 const slotOpen=i=>i<POCKETS||(!!P.pack&&i<INV_N);
 function freeSlot(){for(let i=0;i<INV_N;i++)if(slotOpen(i)&&!P.inv[i])return i;return-1}
-const BOX_SVG='<svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.8" stroke-linejoin="round"><rect x="6" y="6" width="20" height="20" rx="5"/></svg>';
-function renderBagIcon(){const b=$('#bBag');b.innerHTML=P.pack?ICON.backpack:BOX_SVG;b.classList.toggle('nopack',!P.pack);b.setAttribute('aria-label',P.pack?'Backpack':'Pockets');b.title=P.pack?'Backpack':'Pockets'}
+/* the inventory button shows what you're holding, else your backpack, else nothing (an empty dashed box) */
+function renderBagIcon(){const b=$('#bBag'),k=P.eq&&ICON[P.eq]?P.eq:P.pack?'backpack':null;b.innerHTML=k?ICON[k]:'';b.classList.toggle('nopack',!k);b.setAttribute('aria-label','Inventory');b.title='Inventory'}
 function renderBag(){const cell=i=>{const k=P.inv[i];return k?`<button data-slot="${i}" class="slot full ${P.eq===k||(k==='map'&&mapOpen)?'on':''}" data-item="${k}" aria-label="${INAME[k]}${P.eq===k?', holding: tap to put away':''}" title="${INAME[k]}">${ICON[k]}</button>`:`<div class="slot" data-slot="${i}" aria-hidden="true"></div>`};
- $('#bag').innerHTML=cell(0)+cell(1)+(P.pack?'<div class="bsep" aria-hidden="true"></div>'+[2,3,4,5].map(cell).join(''):`<div class="bhint">${P.inv.includes('backpack')?'Drag the backpack onto the box to wear it':'Pockets only. Thomas might help!'}</div>`)}
-function renderEq(){const c=$('#eqChip'),show=mode==='play'&&!!P.eq&&!bagOpen&&P.eq!=='sign'&&!hall;c.classList.toggle('hide',!show);document.documentElement.classList.toggle('camon',P.eq==='camera');$('#bBag').classList.toggle('on',bagOpen)}
+ const pk=P.pack?`<button data-slot="pk" class="slot full pk" data-item="backpack" aria-label="Backpack: drag out to take it off" title="Backpack">${ICON.backpack}</button>`:'<div class="slot pk" data-slot="pk" aria-hidden="true"></div>';
+ $('#bag').innerHTML=cell(0)+cell(1)+'<div class="bsep" aria-hidden="true"></div>'+pk+(P.pack?[2,3,4,5].map(cell).join(''):'')}
+function renderEq(){renderBagIcon();const c=$('#eqChip'),show=mode==='play'&&!!P.eq&&!bagOpen&&P.eq!=='sign'&&!hall;c.classList.toggle('hide',!show);document.documentElement.classList.toggle('camon',P.eq==='camera');$('#bBag').classList.toggle('on',bagOpen)}
 /* putting the backpack on: it leaves your pockets, shows on your back and opens 4 more slots */
-function wearPack(){const i=P.inv.indexOf('backpack');if(i<0||P.pack)return;P.inv[i]=null;P.pack='brown';P.app.pack='brown';save('backpack on',true);
+function wearPack(){const i=P.inv.indexOf('backpack');if(i<0||P.pack)return;P.inv[i]=null;P.pack='brown';P.app.pack='brown';const pi=P.packInv||[];for(let n=0;n<4;n++)P.inv[POCKETS+n]=pi[n]||null;P.packInv=null;save('backpack on',true);
  if(me){makeMe();NET.send({t:'look',app:P.app,name:P.username})}renderBagIcon();renderBag();tapSound();const bb=$('#bBag');bb.classList.remove('boing');void bb.offsetWidth;bb.classList.add('boing');setTimeout(()=>bb.classList.remove('boing'),400);
- toast('Backpack on! You have 4 more slots now.');if(!bagOpen)toggleBag(true)}
+ if(!bagOpen)toggleBag(true)}
+function packOff(){/* shared by taking the backpack off and dropping it: what's inside goes with it */
+ const inside=P.inv.slice(POCKETS,INV_N);if(inside.includes('house')){toast('Take your house out of the backpack first');renderBag();return null}
+ if(P.eq&&inside.includes(P.eq))equip(null);if(mapOpen&&inside.includes('map'))closeMap();for(let n=POCKETS;n<INV_N;n++)P.inv[n]=null;P.pack=null;P.app.pack=null;
+ if(me){makeMe();NET.send({t:'look',app:P.app,name:P.username})}return inside}
+function unwearPack(j){const inside=packOff();if(!inside)return;P.inv[j]='backpack';P.packInv=inside;save('backpack off',true);renderBagIcon();renderBag();tapSound()}
+function dropWornPack(){const inside=packOff();if(!inside)return;save('backpack dropped',true);spawnDrops(['backpack',...inside.filter(Boolean)]);renderBagIcon();renderBag()}
 function toggleBag(v){bagOpen=v===undefined?!bagOpen:v;if(bagOpen&&!$('#chatBar').classList.contains('hide'))closeChat();renderBag();$('#bag').classList.toggle('hide',!bagOpen);document.documentElement.classList.toggle('bagopen',bagOpen);renderEq()}
 function equip(k){if(k==='backpack'){wearPack();return}if(k&&!P.inv.includes(k))k=null;camZoom=1;if(k==='house'&&P.eq!=='house'){if(hall){toast('Not during a town meeting');return}}cancelHousePlace();if(k==='map'){toggleBag(false);mapTool();return}/* the map is read, not held */if(k)closeMap();camPitch=0;if(k&&k===P.eq)k=null;P.eq=k||null;store.set('th_player',P);if(me)setHeld(me.c,P.eq);NET.fx(7,P.eq?ITEM_ID[P.eq]:0);
  if(P.eq==='sign'&&mode==='play')startPlacing();else cancelPlacing();if(P.eq==='house'&&mode==='play')startHousePlace();renderBag();renderEq()}
 $('#bag').addEventListener('click',e=>{if(bagDrag.ate){bagDrag.ate=false;return}if(e.isTrusted&&bagDrag.tapT&&performance.now()-bagDrag.tapT<800){bagDrag.tapT=0;return}const b=e.target.closest('[data-item]');if(b)equip(b.dataset.item)});
 /* drag an item: onto another slot to reorder, or out of the backpack to drop it on the ground */
 const bagDrag={el:null,ate:false};
-$('#bag').addEventListener('pointerdown',e=>{const b=e.target.closest('.slot.full');if(!b)return;const g=gp(e);bagDrag.el=null;bagDrag.src={i:+b.dataset.slot,k:b.dataset.item,b,x:g.x,y:g.y,id:e.pointerId}});
+$('#bag').addEventListener('pointerdown',e=>{const b=e.target.closest('.slot.full');if(!b)return;const g=gp(e);bagDrag.el=null;bagDrag.src={i:b.dataset.slot==='pk'?'pk':+b.dataset.slot,k:b.dataset.item,b,x:g.x,y:g.y,id:e.pointerId}});
 addEventListener('pointermove',e=>{const d=bagDrag.src;if(!d||d.id!==e.pointerId)return;const g=gp(e);
  if(!bagDrag.el){if(Math.hypot(g.x-d.x,g.y-d.y)<10)return;const el=document.createElement('div');el.className='bagghost';el.innerHTML=ICON[d.k];$('#app').appendChild(el);bagDrag.el=el;d.b.classList.add('lift');d.b.classList.remove('press')}
  bagDrag.el.style.left=g.x+'px';bagDrag.el.style.top=g.y+'px';
- const over=document.elementFromPoint(e.clientX,e.clientY),sl=over&&over.closest('#bag .slot'),onBox=!!(over&&over.closest('#bBag'));$$('#bag .slot').forEach(x=>x.classList.toggle('hover',x===sl&&+x.dataset.slot!==d.i));
- $('#bBag').classList.toggle('drop',onBox&&d.k==='backpack');bagDrag.el.classList.toggle('out',!(over&&over.closest('#bag'))&&!onBox)});
-function endBagDrag(e){const d=bagDrag.src;if(!d||d.id!==e.pointerId)return;bagDrag.src=null;if(!bagDrag.el){if(e.type==='pointerup'&&e.pointerType==='touch'){bagDrag.tapT=performance.now();equip(d.k)}return}
+ const over=document.elementFromPoint(e.clientX,e.clientY),sl=over&&over.closest('#bag .slot'),onBox=!!(over&&over.closest('#bBag'));$$('#bag .slot').forEach(x=>x.classList.toggle('hover',x===sl&&x.dataset.slot!==String(d.i)));
+ $('#bBag').classList.toggle('drop',onBox&&d.k==='backpack'&&d.i!=='pk');bagDrag.el.classList.toggle('out',!(over&&over.closest('#bag'))&&!onBox)});
+function endBagDrag(e){const d=bagDrag.src;if(!d||d.id!==e.pointerId)return;bagDrag.src=null;if(!bagDrag.el){if(e.type==='pointerup'&&e.pointerType==='touch'&&d.i!=='pk'){bagDrag.tapT=performance.now();equip(d.k)}return}
  bagDrag.el.remove();bagDrag.el=null;bagDrag.ate=true;setTimeout(()=>bagDrag.ate=false,0);if(e.type==='pointercancel'){$('#bBag').classList.remove('drop');renderBag();return}
  const over=document.elementFromPoint(e.clientX,e.clientY),sl=over&&over.closest('#bag .slot');$('#bBag').classList.remove('drop');
- if(over&&over.closest('#bBag')){if(d.k==='backpack')wearPack();else renderBag();return}
+ if(d.i==='pk'){/* the worn backpack: into an empty pocket takes it off, out of the bar drops it with everything inside */
+  const j=sl?+sl.dataset.slot:NaN;if(sl&&j<POCKETS&&!P.inv[j])unwearPack(j);else if(!(over&&(over.closest('#bag')||over.closest('#bBag'))))dropWornPack();else renderBag();return}
+ if(over&&(over.closest('#bBag')||over.closest('#bag .slot.pk'))){if(d.k==='backpack')wearPack();else renderBag();return}
+ if(sl&&d.k==='backpack'&&+sl.dataset.slot>=POCKETS){renderBag();return}/* no backpack inside the backpack */
  if(sl){const j=+sl.dataset.slot;if(j!==d.i){const t=P.inv[j];P.inv[j]=d.k;P.inv[d.i]=t;store.set('th_player',P)}renderBag();return}
  if(over&&over.closest('#bag')){renderBag();return}
  dropItem(d.i)}
 addEventListener('pointerup',endBagDrag);addEventListener('pointercancel',endBagDrag);
 let drops=[];const DROP_LIFE=300e3;/* dropped items vanish after 5 minutes if nobody picks them up */
-function dropItem(i){const k=P.inv[i];if(!k||!me)return renderBag();if(k==='house'){toast('Your house can\'t be dropped. Hold it and press action to build it.');return renderBag()}if(P.eq===k)equip(null);if(k==='map'&&mapOpen)closeMap();P.inv[i]=null;store.set('th_player',P);
- const fx=Math.sin(me.yaw),fz=Math.cos(me.yaw);let x=me.pos.x+fx*1.3,z=me.pos.z+fz*1.3;for(let n=0;n<40&&isSwim(x,z);n++){x*=.97;z*=.97}
- const item={id:'d_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),k,x:Math.round(x*100)/100,z:Math.round(z*100)/100,by:NET.pid||P.id};
- addDrop(item).mine=true;NET.send({t:'drop',...item});renderBag();toast(INAME[k]+' dropped. Anyone can pick it up with action.')}
+function dropItem(i){const k=P.inv[i];if(!k||!me)return renderBag();if(k==='house'){toast('Your house can\'t be dropped. Hold it and press action to build it.');return renderBag()}if(P.eq===k)equip(null);if(k==='map'&&mapOpen)closeMap();P.inv[i]=null;
+ const ks=[k];if(k==='backpack'){ks.push(...(P.packInv||[]).filter(Boolean));P.packInv=null}store.set('th_player',P);spawnDrops(ks);renderBag()}
+/* set items down in front of you, fanned out a little; everyone sees them and anyone can pick them up */
+function spawnDrops(ks){if(!me)return;ks.forEach((k,n)=>{const a=me.yaw+(n?(n%2?1:-1)*Math.ceil(n/2)*.55:0),r=1.3+(n?.35:0);let x=me.pos.x+Math.sin(a)*r,z=me.pos.z+Math.cos(a)*r;for(let m=0;m<40&&isSwim(x,z);m++){x*=.97;z*=.97}
+  const item={id:'d_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+n,k,x:Math.round(x*100)/100,z:Math.round(z*100)/100,by:NET.pid||P.id};const d=addDrop(item);if(d)d.mine=true;NET.send({t:'drop',...item})});
+ toast(ks.length>1?'Backpack dropped, with everything in it':INAME[ks[0]]+' dropped. Anyone can pick it up with action.')}
 /* dropped items are shared: everyone on the island sees them and the first to press action next to one gets it */
 function addDrop(item){if(drops.some(d=>d.id===item.id))return drops.find(d=>d.id===item.id);if(!ITEM_ID[item.k]&&item.k!=='map'&&item.k!=='backpack')return null;
  const g=new THREE.Group(),it=itemMesh(item.k);if(item.k==='axe')it.rotation.z=Math.PI/2;it.position.set(0,.14,-.3);g.add(it);addOutline(it);
