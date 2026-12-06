@@ -93,6 +93,26 @@ export default {
         const n = clean(name, 20) || 'Island';
         return json({ ok: true, data: { ...(await sheets(env, 'createIsland', { name: n, owner_id: pid })), name: n } });
       }
+      if (p === '/api/islands/live' && req.method === 'POST') { // how many players are on each island right now, for the title screen list
+        const b = await body(req), codes = (Array.isArray(b.codes) ? b.codes : []).slice(0, 8).map(normCode).filter(c => CODE_RE.test(c));
+        const out = {};
+        await Promise.all(codes.map(async c => { try { const r = await env.ISLAND.get(env.ISLAND.idFromName(c)).fetch('https://island/count'); out[c] = (await r.json()).n | 0; } catch { out[c] = 0; } }));
+        return json({ ok: true, data: { live: out, max: MAX_PLAYERS } });
+      }
+      const dm = p.match(/^\/api\/island\/([A-Za-z0-9-]+)\/delete$/);
+      if (dm && req.method === 'POST') { // the mayor deletes their island: it moves to the Archive tab (admins can restore it by hand) and everyone on it is sent home
+        const b = await body(req), pid = await verifyToken(env, b.token);
+        if (!pid) return json({ ok: false, error: 'signed out' }, 401);
+        const code = normCode(dm[1]);
+        if (!CODE_RE.test(code)) return json({ ok: false, error: 'bad code' }, 400);
+        const r = await sheets(env, 'getIsland', { island_code: code });
+        if (!r) return json({ ok: true, data: { gone: true } });
+        if (String(r.island.owner_id) !== pid) return json({ ok: false, error: 'not_mayor' }, 403);
+        try { await sheets(env, 'archiveIsland', { island_code: code, by: pid }); }
+        catch (e) { return json({ ok: false, error: /unknown_action/.test(String(e.message || e)) ? 'sheet_update_needed' : String(e.message || e) }, 503); }
+        await env.ISLAND.get(env.ISLAND.idFromName(code)).fetch('https://island/close').catch(() => {});
+        return json({ ok: true, data: { deleted: true } });
+      }
       const m = p.match(/^\/api\/island\/([A-Za-z0-9-]+)$/);
       if (m) {
         const code = normCode(m[1]);
@@ -157,7 +177,14 @@ export class Island extends DurableObject {
   }
 
   async fetch(req) {
-    const code = normCode(new URL(req.url).pathname.split('/').pop());
+    const path = new URL(req.url).pathname;
+    if (path === '/count') return json({ n: [...this.players.values()].filter(p => p.ready).length });
+    if (path === '/close') { // the island was deleted: send everyone home and forget it
+      for (const w of this.players.keys()) { this.send(w, { t: 'error', error: 'deleted' }); try { w.close(4008, 'deleted'); } catch {} }
+      this.players.clear(); this.island = null; this.items = []; this.drops = []; this.hall = null; this.dirty = false;
+      return json({ ok: true });
+    }
+    const code = normCode(path.split('/').pop());
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     server.accept();

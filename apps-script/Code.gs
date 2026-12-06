@@ -22,10 +22,13 @@ const TABS = {
   // One row per player per island. Edit by hand to manage an island: role is visitor, islander, co_mayor or banned
   // (the mayor is always Islands.owner_id). To lift a ban set role to visitor and kicks to 0. Clear house_x and house_z to let someone place their house again.
   Members:       ['island_code', 'player_id', 'username', 'role', 'kicks', 'house_ready', 'house_x', 'house_z', 'house_rot', 'joined_at', 'updated_at', 'roof_color', 'wall_color', 'mail_color'],
+  // Islands their mayor deleted. Admins only: to restore one, copy its island_json fields back into a new Islands row and delete it here.
+  // Its saves, members and visits are never deleted, so a restored island comes back as it was.
+  Archive:       ['island_code', 'name', 'owner_id', 'seed', 'created_at', 'deleted_at', 'deleted_by', 'island_json'],
 };
 const KEYS = { Accounts: ['player_id'], Players: ['player_id'], Customization: ['player_id'], Islands: ['island_code'],
                Visits: ['island_code', 'player_id'], WorldStats: ['island_code'], Members: ['island_code', 'player_id'] };
-const TAB_COLORS = ['#ff6b5b', '#ffc93c', '#ff7ac6', '#19bfd0', '#2ec4b6', '#6bd968', '#8f6bff', '#ff9f43', '#3a2342'];
+const TAB_COLORS = ['#ff6b5b', '#ffc93c', '#ff7ac6', '#19bfd0', '#2ec4b6', '#6bd968', '#8f6bff', '#ff9f43', '#3a2342', '#8a8a8a'];
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 /* ---------- one-time setup ---------- */
@@ -108,6 +111,14 @@ const ACTIONS = {
       items_json: JSON.stringify(items || []), world_json: JSON.stringify(world || {}) });
     upsert('Islands', { island_code, last_saved_at: now(), save_version: v, players_online: players_online == null ? island.players_online : players_online });
     return { save_version: v };
+  },
+  archiveIsland({ island_code, by }) { // the mayor deleted their island: move its row to Archive (saves, members and visits stay put)
+    const island = findBy('Islands', { island_code });
+    if (!island) return { gone: true };
+    append('Archive', { island_code, name: island.name, owner_id: island.owner_id, seed: island.seed, created_at: island.created_at, deleted_at: now(), deleted_by: by || '', island_json: JSON.stringify(island) });
+    const sh = sheet('Islands'), codes = sh.getRange(2, 1, Math.max(1, sh.getLastRow() - 1), 1).getValues();
+    for (let i = codes.length - 1; i >= 0; i--) if (String(codes[i][0]) === String(island_code)) sh.deleteRow(i + 2);
+    return { archived: true };
   },
   setOwner({ island_code, owner_id }) { upsert('Islands', { island_code, owner_id }); return true; }, // the mayor handed the island to someone
   setOnline({ island_code, players_online }) { upsert('Islands', { island_code, players_online }); return true; },

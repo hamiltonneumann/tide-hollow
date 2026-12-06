@@ -138,7 +138,7 @@ textarea{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background
 #logo p{margin:10px 0 0;font-weight:800;color:var(--ink);background:var(--sun);display:inline-block;border:3px solid var(--ink);border-radius:12px;padding:2px 12px;transform:rotate(-2deg)}
 #tcard{width:min(380px,calc(var(--gw)*.46));margin-right:max(24px,var(--sr));padding:16px;display:grid;gap:10px;max-height:calc(100% - 24px);overflow:auto}
 #tcard h3{margin:0;font-size:20px;line-height:1.1}
-.recent{display:grid;gap:6px}
+.recent{display:grid;gap:6px}.irow{display:flex;gap:6px}.irow>[data-code]{flex:1;align-items:center}.recent small.live{font-weight:800;opacity:.75}.recent .idel{flex:0 0 44px;justify-content:center;align-items:center;padding:0;color:#d23b31}.recent .idel svg{width:22px;height:22px}.dwarn{background:#ffe3df;border:3px solid #d23b31;border-radius:12px;padding:8px 10px;color:#7a1d16;font-weight:700;line-height:1.3;margin-top:6px}
 .recent button{text-align:left;background:#fff;border:3px solid var(--ink);border-radius:12px;padding:6px 10px;font-weight:700;min-height:44px;display:flex;justify-content:space-between;gap:8px}
 .recent small{opacity:.7}
 .err{color:#d63a2c;font-weight:800;font-size:14px;min-height:0}
@@ -360,6 +360,10 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 </div>
 
 
+<div id="mDel" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2 id="dTitle">Delete island?</h2>
+  <div id="dWarn" class="dwarn"><b>This can't be undone.</b> <span id="dWarnName"></span> will be deleted for everyone: every house, and everything built or left there, goes with it. Anyone on the island right now is sent home, and nobody can visit it again, even with the code.</div>
+  <p class="muted" id="dTxt" style="margin:6px 0 0"></p><p class="err" id="dErr"></p>
+  <div class="row" style="display:flex;gap:8px;margin-top:10px"><button class="btn ghost" id="dKeep" type="button" style="flex:1">Keep it</button><button class="btn" id="dGo" type="button" style="flex:1">Delete forever</button></div></div></div>
 <div id="mShare" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Share your island</h2>
   <p class="muted" style="margin:0">Island code for <b id="sName"></b></p>
   <div class="code" id="sCode"></div>
@@ -474,6 +478,7 @@ const DB={log:store.get('th_log',[]),
  op(sheet,action,row){this.log.unshift({t:new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'}),sheet,action,row});this.log.length=Math.min(this.log.length,40);store.set('th_log',this.log)},
  islands(){return store.get('th_islands',{})},
  putIsland(is){const all=this.islands();all[is.code]=is;store.set('th_islands',all)},
+ dropIsland(code){const all=this.islands();delete all[code];store.set('th_islands',all)},
  createIsland(name,owner){const code=newCode();const is={code,name,seed:hash(code),owner,created:Date.now(),items:[]};this.putIsland(is);this.op('Islands','append',{island_code:code,name,owner_id:owner,seed:is.seed});return is},
  getIsland(code){const all=this.islands();this.op('Islands','lookup',{island_code:code});return all[code]||null},
  saveIsland(is,why){this.putIsland(is);this.op('Islands','update',{island_code:is.code,items:is.items.length,why})},
@@ -1517,7 +1522,7 @@ const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,
   const q=v=>Math.max(-32767,Math.min(32767,Math.round(v*100)));
   this.ws.send(new Int16Array([1,q(me.pos.x),q(me.pos.z),q(me.yaw),q(vx),q(vz)]));/* 12 bytes */Object.assign(L,{x:me.pos.x,z:me.pos.z,yaw:me.yaw,t:n,moving:mvd,vx,vz})},
  close(){const w=this.ws;this.ws=null;if(w)try{w.close(1000,'leave')}catch(e){}},
- connect(code){this.close();this.code=code;this.last={x:0,z:0,yaw:0,t:0,vx:0,vz:0};$('#title').classList.add('hide');toast('Rowing to '+code+'…');
+ connect(code,name){this.close();this.code=code;this.last={x:0,z:0,yaw:0,t:0,vx:0,vz:0};$('#title').classList.add('hide');name=name||(DB.islands()[code]||{}).name;toast('Rowing to '+(name||'the island')+'…');
   const ws=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws/'+code);ws.binaryType='arraybuffer';this.ws=ws;
   ws.onopen=()=>ws.send(JSON.stringify({t:'hello',home:myHome(),tzo:-new Date().getTimezoneOffset(),eq:P.eq?ITEM_ID[P.eq]:0,token:this.token,name:P.username||'New islander',app:P.app,level:P.level,xp:P.xp}));
   ws.onmessage=e=>{if(ws!==this.ws)return;const d=e.data;
@@ -1525,9 +1530,9 @@ const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,
     if(a[0]===1&&a.length===7){b.tx=a[2]/100;b.tz=a[3]/100;b.tyaw=a[4]/100;b.vx=a[5]/100;b.vz=a[6]/100;b.t0=performance.now()}
     else if(a[0]===2&&a.length===4)netFx(b,a[2],a[3]);return}
    let m;try{m=JSON.parse(d)}catch(x){return}this.on_(m)};
-  ws.onclose=ev=>{if(ws!==this.ws)return;this.ws=null;if(ev.reason==='auth'){this.signOut();toast('Please sign in again');island=null;if(me){scene.remove(me.c.g);me=null}return showTitle()}if(island&&mode!=='title'){toast(ev.reason==='kicked'?'The mayor asked you to leave the island.':ev.reason==='banned'?'You\'ve been banned from this island.':ev.reason==='full'?'That island is full (4 of 4)':ev.reason==='no_island'?'No island has that code':'Lost connection to the island');leaveIsland()}else showTitle()}},
+  ws.onclose=ev=>{if(ws!==this.ws)return;this.ws=null;if(ev.reason==='auth'){this.signOut();toast('Please sign in again');island=null;if(me){scene.remove(me.c.g);me=null}return showTitle()}if(island&&mode!=='title'){toast(ev.reason==='kicked'?'The mayor asked you to leave the island.':ev.reason==='banned'?'You\'ve been banned from this island.':ev.reason==='full'?'That island is full (4 of 4)':ev.reason==='no_island'?'No island has that code':ev.reason==='deleted'?'The mayor deleted this island':'Lost connection to the island');leaveIsland()}else showTitle()}},
  on_(m){
-  if(m.t==='error'){if(m.error==='auth')return;if(m.error==='banned'){toast('You\'re banned from this island.');return}if(m.error==='full')toast('That island is full (4 of 4)');else if(m.error==='no_island')toast('No island has that code');else toast('The island could not load. Try again.');return}
+  if(m.t==='error'){if(m.error==='auth')return;if(m.error==='banned'){toast('You\'re banned from this island.');return}if(m.error==='full')toast('That island is full (4 of 4)');else if(m.error==='no_island'||m.error==='deleted'){const n=(DB.islands()[NET.code]||{}).name;DB.dropIsland(NET.code);toast(m.error==='deleted'&&n?n+' was deleted by its mayor':n?n+' isn\'t there any more':'No island has that code')}else toast('The island could not load. Try again.');return}
   if(m.t==='welcome'){if(m.tzo!=null)this.tzo=m.tzo;const is={...m.island,items:m.items};DB.putIsland({...is,owner:is.owner,last:Date.now(),items:[]});loadIsland(is);hostId=m.host;
    for(const p of m.players){if(p.id===this.pid)party.push({id:p.id,you:true});else netAdd(p,true)}
    for(const it of m.drops||[])addDrop(it);
@@ -1562,7 +1567,7 @@ function netFx(b,k,a){const c=b.c;
  if(k===8)c.map=a===1;
  if(k===9){c.head.getWorldPosition(V2);for(let i=0;i<4;i++)spark(V2)}
  if(k===10&&REACTS[a-1])react(c,REACTS[a-1])}
-async function joinOnline(code){$('#cErr').textContent='';try{const is=await NET.api('/api/island/'+encodeURIComponent(code));if(!is){$('#cErr').textContent='No island has that code. Check it with your friend.';return}NET.connect(is.code)}
+async function joinOnline(code){$('#cErr').textContent='';try{const is=await NET.api('/api/island/'+encodeURIComponent(code));if(!is){if(DB.islands()[code]){const n=DB.islands()[code].name;DB.dropIsland(code);toast(n+' isn\'t there any more');return showTitle()}$('#cErr').textContent='No island has that code. Check it with your friend.';return}NET.connect(is.code,is.name)}
  catch(e){$('#cErr').textContent='Could not reach the island: '+e.message}}
 
 /* ---------- flow ---------- */
@@ -1575,7 +1580,20 @@ function showTitle(){mode='title';hideGameUI();$('#title').classList.remove('hid
  if(!signedIn())return showAcct();
  $('#tMain').classList.remove('hide');$('#acctName').textContent=P.username;
  const all=DB.islands(),mine=Object.values(all).sort((a,b)=>(b.last||b.created)-(a.last||a.created)).slice(0,4);
- $('#recentWrap').classList.toggle('hide',!mine.length);$('#recent').innerHTML=mine.map(i=>`<button data-code="${esc(i.code)}"><span>${esc(i.name)}</span><small>${esc(i.code)}</small></button>`).join('')}
+ $('#recentWrap').classList.toggle('hide',!mine.length);$('#recent').innerHTML=mine.map(i=>`<div class="irow"><button data-code="${esc(i.code)}"><span>${esc(i.name)}</span><small class="live" data-live="${esc(i.code)}">${NET.on?'–':'0'}/4</small></button><button class="idel" data-del="${esc(i.code)}" aria-label="Delete ${esc(i.name)}" title="Delete">${TRASH_SVG}</button></div>`).join('');liveCounts(mine.map(i=>i.code))}
+const TRASH_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>';
+/* how many players are on each island right now */
+async function liveCounts(codes){if(!NET.on||!codes.length)return;try{const r=await NET.api('/api/islands/live',{codes});for(const c of codes){const el=document.querySelector(`[data-live="${c}"]`);if(el)el.textContent=(r.live[c]|0)+'/'+(r.max||4)}}catch(e){}}
+/* trash: your own island is deleted for everyone (kept in an admin-only archive); someone else's just leaves your list */
+let delCode=null;
+function askDelete(code){const i=DB.islands()[code];if(!i)return;delCode=code;const own=i.owner&&(i.owner===NET.pid||i.owner===P.id);$('#dTitle').textContent=(own?'Delete ':'Remove ')+i.name+'?';
+ $('#dWarn').classList.toggle('hide',!own);$('#dTxt').classList.toggle('hide',own);$('#dTxt').textContent=own?'':'It disappears from your list, but the island stays. You can come back any time with its code.';$('#dWarnName').textContent=i.name;$('#dGo').textContent=own?'Delete forever':'Remove';$('#dErr').textContent='';$('#dGo').disabled=false;openModal('mDel')}
+$('#dKeep').onclick=()=>{delCode=null;closeModals()};
+$('#dGo').onclick=async()=>{const code=delCode,i=code&&DB.islands()[code];if(!i)return closeModals();const own=i.owner&&(i.owner===NET.pid||i.owner===P.id);
+ if(own&&NET.on){$('#dGo').disabled=true;try{await NET.api('/api/island/'+encodeURIComponent(code)+'/delete',{token:NET.token})}catch(e){$('#dGo').disabled=false;
+  if(e.message==='not_mayor'){DB.dropIsland(code);closeModals();toast('Only the mayor can delete '+i.name+'. It\'s off your list.');return showTitle()}
+  $('#dErr').textContent=e.message==='sheet_update_needed'?'Deleting islands isn\'t switched on yet. Try again later.':'Could not delete it: '+e.message;return}}
+ DB.dropIsland(code);delCode=null;closeModals();toast(own?i.name+' was deleted':i.name+' is off your list');showTitle()};
 // Account first: nobody reaches the island menu without one.
 function showAcct(){$('#tMain').classList.add('hide');$('#tAcct').classList.remove('hide');$('#aErr').textContent='';
  const google=NET.on&&NET.gcid&&!NET.token;
@@ -1598,7 +1616,7 @@ $('#bAcct').onclick=async()=>{const u=$('#aName').value.trim();if(u.length<2){$(
   P.username=u;NET.saveSess();DB.savePlayer(P,'account');$('#aName').blur();showTitle()}
  catch(e){$('#aErr').textContent='Could not create the account: '+e.message}finally{b.disabled=false}};
 $('#bOut').onclick=()=>{NET.signOut();showTitle()};
-$('#recent').addEventListener('click',e=>{const b=e.target.closest('[data-code]');if(!b)return;if(NET.on)joinOnline(b.dataset.code);else enter(DB.getIsland(b.dataset.code),false)});
+$('#recent').addEventListener('click',e=>{const d=e.target.closest('[data-del]');if(d){askDelete(d.dataset.del);return}const b=e.target.closest('[data-code]');if(!b)return;if(NET.on)joinOnline(b.dataset.code);else enter(DB.getIsland(b.dataset.code),false)});
 $('#bNew').onclick=()=>{$('#tMain').classList.add('hide');$('#tNew').classList.remove('hide');$('#iName').value=islandName(Math.random)};
 $('#bDice').onclick=()=>{$('#iName').value=islandName(Math.random)};
 $('#bJoin').onclick=()=>{$('#tMain').classList.add('hide');$('#tJoin').classList.remove('hide');$('#cErr').textContent='';$('#iCode').value=''};
@@ -1606,7 +1624,7 @@ $$('[data-back]').forEach(b=>b.onclick=()=>{['#tNew','#tJoin'].forEach(s=>$(s).c
 $('#bCreate').onclick=async()=>{const n=$('#iName').value.trim().slice(0,20)||islandName(Math.random);
  if(!NET.on)return enter(DB.createIsland(n,P.id),false);
  const b=$('#bCreate');b.disabled=true;b.textContent='Setting sail…';
- try{const r=await NET.api('/api/island',{name:n,token:NET.token});DB.putIsland({code:r.island_code,name:r.name,seed:r.seed,owner:NET.pid,created:Date.now(),items:[]});NET.connect(r.island_code)}
+ try{const r=await NET.api('/api/island',{name:n,token:NET.token});DB.putIsland({code:r.island_code,name:r.name,seed:r.seed,owner:NET.pid,created:Date.now(),items:[]});NET.connect(r.island_code,r.name)}
  catch(e){toast('Could not create the island: '+e.message)}finally{b.disabled=false;b.textContent='Set sail'}};
 $('#iCode').addEventListener('input',e=>{let v=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);if(v.length>4)v=v.slice(0,4)+'-'+v.slice(4);e.target.value=v});
 $('#bGo').onclick=()=>{const code=$('#iCode').value;if(!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)){$('#cErr').textContent='Codes look like ABCD-1234 (8 letters or numbers).';return}
