@@ -1328,13 +1328,16 @@ const TIPS=[
  'Tap a player\'s name at the top to see their passport and add them as a friend.',
  'Take my picture and send it to me from your Photos. I love getting mail!'];
 function sayThomas(t){const b=$('#bubble');b.innerHTML='';b.classList.add('named');b.append(namePill('Thomas',thomas&&thomas.c.shirt),t);b.classList.remove('more');b.classList.remove('hide');thomas.talk=TALK}
-function talkThomas(){if(thomas.talk>0&&!$('#bubble').classList.contains('hide')){thomas.talk=0;thomas.pages=null;$('#bubble').classList.add('hide');return}/* action again ends the chat */
+/* tutorial and mission talks play as one paged conversation (action shows the next page); random facts and tips stay one per chat */
+function sayPages(list){sayThomas(list[0]);thomas.pages=list.slice(1);$('#bubble').classList.toggle('more',thomas.pages.length>0)}
+function talkThomas(){if(thomas.talk>0&&!$('#bubble').classList.contains('hide')&&thomas.pages&&thomas.pages.length){sayPages(thomas.pages);return}
+ if(thomas.talk>0&&!$('#bubble').classList.contains('hide')){thomas.talk=0;thomas.pages=null;$('#bubble').classList.add('hide');return}/* action again ends the chat */
  const nm=(P.username||'').trim()||'friend',sorry=thomas.chasedMe&&Date.now()-thomas.chasedMe<300000,now=performance.now();let line;
  thomas.pages=null;stopEmote();me.yaw=Math.atan2(thomas.pos.x-me.pos.x,thomas.pos.z-me.pos.z);thomas.talkYaw=Math.atan2(me.pos.x-thomas.pos.x,me.pos.z-thomas.pos.z)+1.05;/* he faces the camera, with you just off to one side */
  if(sorry){line=CAREFUL[Math.floor(Math.random()*CAREFUL.length)];thomas.chasedMe=0}
- else if(!P.metThomas){giveThomas(['backpack']);P.metThomas=true;save('met thomas',true);line=`Hi ${nm}! I'm Thomas. Welcome to ${(island&&island.name)||'the island'}! You'll need somewhere to keep things, so here's a starter backpack. Open your pockets and drag it onto the empty box to put it on!`}
+ else if(!P.metThomas){giveThomas(['backpack']);P.metThomas=true;save('met thomas',true);return sayPages([`Hi ${nm}! I'm Thomas. Welcome to ${(island&&island.name)||'the island'}!`,'You\'ll need somewhere to keep your things, so here\'s a starter backpack. I popped it in your pockets.','Tap the empty box in the corner to see your pockets, then drag the backpack onto the box to wear it.','Come and find me once it\'s on. I have a few more things for you!'])}
  else if(!P.pack){if(!P.inv.includes('backpack')&&!drops.some(d=>d.k==='backpack')){giveThomas(['backpack']);line='Lost your backpack? Here, I had a spare. Drag it onto the empty box to put it on!'}else line='Put your backpack on first! Open your pockets and drag it onto the empty box.'}
- else if(!P.gotKit){giveThomas(['axe','camera','map']);P.gotKit=true;P.thomasQ=[0,1,2,4,6,-1];save('thomas kit',true);line=`That backpack suits you, ${nm}! Now you have room for these: an axe, a camera and a map.`}
+ else if(!P.gotKit){giveThomas(['axe','camera','map']);P.gotKit=true;P.thomasQ=[];save('thomas kit',true);return sayPages([`That backpack suits you, ${nm}!`,'Now you have room for these: an axe, a camera and a map.',TIPS[0],TIPS[1],TIPS[2],TIPS[4],TIPS[6],'That\'s all for now. Come and talk to me any time!'])}
  else if(mayorNeedsHouse()){srv({t:'thomas_house'});line=`You're the mayor of ${island.name}! Every mayor needs a home, so this little house is for you. Take it out of your backpack and build it somewhere nice. Choose well: it stays put!`}
  else if(P.thomasMail|0){const g=P.thomasMail|0;line=g>1?`Thank you for the ${g} photos, ${nm}! They're going straight on my fridge.`:`Thank you for the photo, ${nm}! It's going straight on my fridge.`;P.thomasMail=0;save('thomas mail')}
  else if(P.thomasQ&&P.thomasQ.length){const k=P.thomasQ.shift();store.set('th_player',P);line=k<0?'That\'s all for now. Come and talk to me any time for more tips!':TIPS[k];thomas.lastNew=now}
