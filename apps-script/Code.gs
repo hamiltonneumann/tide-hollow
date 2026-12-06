@@ -4,7 +4,7 @@
  * Setup (once):
  *   1. Make a blank Google Sheet, open Extensions → Apps Script, paste this file in.
  *   2. Choose the `setup` function and press Run. Approve the permissions prompt.
- *      It creates the 8 tabs with their header rows and a SERVER_SECRET.
+ *      It creates the tabs with their header rows and a SERVER_SECRET. Running it again later only adds missing tabs.
  *   3. Deploy → New deployment → Web app. Execute as: Me. Who has access: Anyone.
  *      Only callers that send the SERVER_SECRET can read or write; keep it on the room server, never in the game page.
  */
@@ -19,10 +19,13 @@ const TABS = {
   Visits:        ['island_code', 'player_id', 'first_joined_at', 'last_seen_at', 'intro_done'],
   Sessions:      ['at', 'island_code', 'player_id', 'event', 'detail'],
   WorldStats:    ['island_code', 'total_visits', 'unique_visitors', 'items_placed', 'shells_collected', 'fruit_picked', 'play_minutes', 'updated_at'],
+  // One row per player per island. Edit by hand to manage an island: role is visitor, resident, co_mayor or banned
+  // (the mayor is always Islands.owner_id). To lift a ban set role to visitor and kicks to 0. Clear house_x and house_z to let someone place their house again.
+  Members:       ['island_code', 'player_id', 'username', 'role', 'kicks', 'house_ready', 'house_x', 'house_z', 'house_rot', 'joined_at', 'updated_at'],
 };
 const KEYS = { Accounts: ['player_id'], Players: ['player_id'], Customization: ['player_id'], Islands: ['island_code'],
-               Visits: ['island_code', 'player_id'], WorldStats: ['island_code'] };
-const TAB_COLORS = ['#ff6b5b', '#ffc93c', '#ff7ac6', '#19bfd0', '#2ec4b6', '#6bd968', '#8f6bff', '#ff9f43'];
+               Visits: ['island_code', 'player_id'], WorldStats: ['island_code'], Members: ['island_code', 'player_id'] };
+const TAB_COLORS = ['#ff6b5b', '#ffc93c', '#ff7ac6', '#19bfd0', '#2ec4b6', '#6bd968', '#8f6bff', '#ff9f43', '#3a2342'];
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 /* ---------- one-time setup ---------- */
@@ -118,9 +121,18 @@ const ACTIONS = {
     }
     upsert('Visits', { island_code, player_id, last_seen_at: now() });
     bump(island_code, { total_visits: 1 });
-    return { intro_needed: String(v.intro_done).toUpperCase() !== 'TRUE' };
+    return { intro_needed: String(v.intro_done).toUpperCase() !== 'TRUE', member: findBy('Members', { island_code, player_id }) };
   },
   introDone({ island_code, player_id }) { upsert('Visits', { island_code, player_id, intro_done: true }); return true; },
+
+  // Members: roles (co_mayor, resident, banned), kick counts and houses for each island.
+  getMembers({ island_code }) { return rows('Members').filter(r => r.island_code === String(island_code)); },
+  setMember(m) {
+    if (!m.island_code || !m.player_id) throw new Error('island_code and player_id required');
+    const had = findBy('Members', { island_code: m.island_code, player_id: m.player_id });
+    upsert('Members', Object.assign({}, m, { joined_at: had ? undefined : now(), updated_at: now() }));
+    return true;
+  },
 
   logSession({ island_code, player_id, event, detail }) { append('Sessions', { at: now(), island_code, player_id, event, detail: detail || '' }); return true; },
   addStats({ island_code, ...deltas }) { bump(island_code, deltas); return true; },
