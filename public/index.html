@@ -782,7 +782,7 @@ function poseChar(c,dt){const A0=c.arms[0],A1=c.arms[1],L0=c.legs[0],L1=c.legs[1
  let rx=0,ry=0,px=0,py=0,pz=0,piv=.85*h;
  for(const q of[A0,A1,L0,L1])q.rotation.z=lerp(q.rotation.z,0,f);
  if(c.heldK&&!c.act)A0.rotation.x=lerp(A0.rotation.x,-.6,f);
- if(c.heldK==='camera'&&!c.act){c.camT=(c.camT||0)+dt;const t=c.camT;
+ if(c.heldK==='camera'&&!c.act){c.camT=(c.camT||0)+dt*1.3;/* raise animation 30% quicker (hamilton) */const t=c.camT;
   c.camU=0;if(t<.55){const u=sm(t/.55);A0.rotation.x=.6*u;A0.rotation.z=-.3*u;ry=-.12*u}/* reach down into the pocket */
   else if(t<.95){const u=sm((t-.55)/.4);A0.rotation.x=lerp(.6,-.4,u);A0.rotation.z=-.3*(1-u);ry=-.12*(1-u)}/* pull it out */
   else{const u=sm(Math.min(1,(t-.95)/.6));A0.rotation.x=lerp(-.4,-1.72,u);A0.rotation.z=.4*u;A1.rotation.x=-1.72*u;A1.rotation.z=-.4*u;c.head.rotation.x=-.06*u;c.camU=u}}/* both hands bring it up in front of the face */
@@ -1791,7 +1791,7 @@ function updateCam(dt){
   cam.position.lerp(camT,k);// glides in slowly the first time, then stays locked to the eye
   camL.set(camT.x+fx*6*cp,camT.y+6*Math.sin(camPitch)-.25,camT.z+fz*6*cp);V4.copy(camL);if(me.c.camT<2.6){CL.lerp(V4,k)}else CL.copy(V4);cam.lookAt(CL);return}
  CL.copy(me?me.pos:V4);if(Math.abs(cam.fov-baseFov)>.01){cam.fov=baseFov;cam.updateProjectionMatrix()}
- const p=me.pos;const far=cam.aspect<1.4?1.25:1;{/* soft follow: a damped spring trails you a little and eases in and out, leaning slightly ahead of where you run */const F=camF,lx=p.x+(me.wx||0)*.2,lz=p.z+(me.wz||0)*.2;if(!F.on||Math.hypot(F.x-lx,F.z-lz)>9){F.x=lx;F.z=lz;F.y=p.y;F.vx=F.vz=0;F.on=true}const om=5.85,n=Math.ceil(Math.min(dt,.25)/.02),e=Math.min(dt,.25)/n;for(let i=0;i<n;i++)for(const k of['x','z']){const vk='v'+k,t=k==='x'?lx:lz,acc=om*om*(t-F[k])-2*om*F[vk];F[vk]+=acc*e;F[k]+=F[vk]*e}F.y=lerp(F.y,p.y,1-Math.exp(-dt*3))}camF.top=lerp(camF.top||0,hp||placing?1:0,1-Math.exp(-dt*5.2));const tp=camF.top;/* placing a house or object: ease up to the old high angle so you can see the ground grid */camT.set(camF.x,camF.y+lerp(6.5,11.5,tp)*far,camF.z+lerp(10.5,8.6,tp)*far);cam.position.lerp(camT,1-Math.exp(-dt*10));camL.set(camF.x,camF.y+.6*tp,camF.z);/* lower, looking across the island (hamilton's tuning, 2026-12-06) */
+ const p=me.pos;const far=cam.aspect<1.4?1.25:1;{/* soft follow: a damped spring trails you a little and eases in and out, leaning slightly ahead of where you run */const F=camF,lx=p.x+(me.wx||0)*.2,lz=p.z+(me.wz||0)*.2;if(!F.on||Math.hypot(F.x-lx,F.z-lz)>9){F.x=lx;F.z=lz;F.y=p.y;F.vx=F.vz=0;F.on=true}const om=4.5,n=Math.ceil(Math.min(dt,.25)/.02),e=Math.min(dt,.25)/n;for(let i=0;i<n;i++)for(const k of['x','z']){const vk='v'+k,t=k==='x'?lx:lz,acc=om*om*(t-F[k])-2*om*F[vk];F[vk]+=acc*e;F[k]+=F[vk]*e}F.y=lerp(F.y,p.y,1-Math.exp(-dt*3))}camF.top=lerp(camF.top||0,hp||placing?1:0,1-Math.exp(-dt*4));const tp=camF.top;/* placing a house or object: ease up to the old high angle so you can see the ground grid */camT.set(camF.x,camF.y+lerp(6.5,11.5,tp)*far,camF.z+lerp(10.5,8.6,tp)*far);cam.position.lerp(camT,1-Math.exp(-dt*10));camL.set(camF.x,camF.y+.6*tp,camF.z);/* lower, looking across the island (hamilton's tuning, 2026-12-06) */
  if(camShake>0){camShake-=dt;const k=camShake*.9;camL.x+=(Math.random()-.5)*k;camL.y+=(Math.random()-.5)*k}cam.lookAt(camL)}
 const dragging=()=>false;
 
