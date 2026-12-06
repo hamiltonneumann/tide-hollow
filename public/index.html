@@ -787,10 +787,10 @@ function buildIsland(seed){
  // trees on the grass, at random
  const keepClear=[{x:e-8,z:0,r:3}];const nT=16+Math.floor(r()*10);
  let tries=0;while(trees.length<nT&&tries++<800){const a=r()*6.28,d=Math.sqrt(r())*25.5;const[x,z]=polar(d,a);
-  if(near(x,z,keepClear,2)||near(x,z,trees,2.6))continue;const t=tree(x,z,r);trees.push(t);colliders.push(t)}
+  if(near(x,z,keepClear,2)||near(x,z,trees,2.6))continue;const t=tree(cellC(x),cellC(z),r);trees.push(t);colliders.push(t)}
  // palms on the sand, at random
  const nP=9+Math.floor(r()*8);let np=0;tries=0;while(np<nP&&tries++<400){const a=r()*6.28;if(Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))<.22)continue;
-  const[x,z]=polar(30.5+r()*4,a);if(near(x,z,colliders,1.8))continue;const t=palm(x,z,r);trees.push(t);colliders.push(t);np++}
+  const[x,z]=polar(30.5+r()*4,a);if(near(x,z,colliders,1.8))continue;const t=palm(cellC(x),cellC(z),r);trees.push(t);colliders.push(t);np++}
  buildMailbox(dockX[0]+1.7,-2.75);
  const wa=Math.PI*.62;[wake.x,wake.y]=polar(32.5,wa);
  feltify(islandG);
@@ -815,13 +815,13 @@ function removeBot(id){const i=party.findIndex(p=>p.id===id);if(i<0)return;const
 function renderFriends(){const h=hostOf();$('#plist').innerHTML=party.map(p=>`<div class="prow"><div class="av" style="--s:${esc((p.you?P.app:p.app).skin)};--h:${esc((p.you?P.app:p.app).hairC)}"></div><div class="pn">${p===h?crown:''}${esc(p.you?(P.username||'You')+' (you)':p.name)}</div>${p.you||p.net?'':`<button class="btn ghost" data-kick="${esc(p.id)}">Leaves</button>`}</div>`).join('');$('#bSim').classList.toggle('hide',NET.on);$('#simNote').textContent=NET.on?'Share your island code to invite friends. They show up here as soon as they land.':'Offline demo: real friends arrive when the game runs on its server.';$('#bSim').disabled=party.length>=4;$('#bSim').style.opacity=party.length>=4?.5:1}
 function botGrab(b,d){if(!drops.includes(d))return;b.c.act=null;startAct(b.c,'whack',()=>{});removeDrop(d.id);if(d.k!=='map')setHeld(b.c,d.k);toast(b.name+' picked up '+(d.mine?'your ':'the ')+INAME[d.k].toLowerCase())}
 function updateBots(dt){for(const b of bots){let moving=false;
+ if(hall&&hall.phase==='meet'&&hallBot(b,dt))continue;/* everyone at the meeting sits, on every screen */
  if(b.net){const age=Math.min(.25,(performance.now()-b.t0)/1000),px=b.tx+b.vx*age,pz=b.tz+b.vz*age;// predict ahead from last velocity
   const dx=px-b.pos.x,dz=pz-b.pos.z,d=Math.hypot(dx,dz);if(d>6){b.pos.x=px;b.pos.z=pz}else{const k=Math.min(1,dt*14);b.pos.x+=dx*k;b.pos.z+=dz*k}
   moving=(b.vx||b.vz)&&d>.01||d>.08;let dy=b.tyaw-b.c.g.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));b.c.g.rotation.y+=dy*Math.min(1,dt*12);
   if(b.jy>0||b.vy>0){b.vy-=26*dt;b.jy=Math.max(0,b.jy+b.vy*dt);if(b.jy===0){b.vy=0;b.c.air=-1}}
   if(moving&&b.c.emote&&b.c.emote.k!=='wave')b.c.emote=null;
   b.c.swim=isSwim(b.pos.x,b.pos.z)&&!(b.jy>0);b.c.swimMove=moving;b.pos.y=baseY(b,dt)+(b.jy||0);b.c.g.position.copy(b.pos);animChar(b.c,dt,moving&&!(b.jy>0));continue}
- if(hall&&hall.phase==='meet'&&hallBot(b,dt))continue;
  if(!b.tgt&&drops.length&&performance.now()>(b.lookT||0)){b.lookT=performance.now()+2000+Math.random()*3000;const d=drops.find(q=>performance.now()-q.born>5000&&!bots.some(o=>o.tgt&&o.tgt.drop===q));if(d)b.tgt={x:d.x,z:d.z,drop:d}}
  if(!b.tgt){b.wait-=dt;if(b.wait<=0){let x,z,k=0;do{const a=Math.random()*6.28,d=Math.random()*30;[x,z]=polar(d,a);k++}while((near(x,z,colliders,.8)||!walkable(x,z))&&k<20);b.tgt={x,z}}}
  else{const dx=b.tgt.x-b.pos.x,dz=b.tgt.z-b.pos.z,d=Math.hypot(dx,dz);if(d<.4){if(b.tgt.drop)botGrab(b,b.tgt.drop);b.tgt=null;b.wait=1+Math.random()*3}else{const sp=3.2*dt;let nx=b.pos.x+dx/d*sp,nz=b.pos.z+dz/d*sp;[nx,nz]=resolve(nx,nz,.45);
@@ -845,17 +845,20 @@ let tapT=0,tapTimer=null;
 function tap(touch){if(touch||P.eq==='camera'){doAction();return}/* phones jump with the button, so a tap is always action *//* camera: snap right away, no double-tap wait */const n=performance.now();if(n-tapT<320){clearTimeout(tapTimer);tapTimer=null;tapT=0;jump();return}
  tapT=n;tapTimer=setTimeout(()=>{tapTimer=null;doAction()},300)}
 cv.addEventListener('pointerdown',e=>{if(mode!=='play')return;
+ if(hp&&!paused){try{cv.setPointerCapture(e.pointerId)}catch(x){}hpDown(e);return}/* placing a house: the screen moves the plot */
  if(e.pointerType==='mouse'){if(e.button===0&&!mapTapAt(gp(e)))tap();return}
  touchMode=true;document.documentElement.classList.add('touch');try{cv.setPointerCapture(e.pointerId)}catch(x){}const g=gp(e);
  if(g.x<gW()*.5&&!sticks.L){sticks.L={id:e.pointerId,x0:g.x,y0:g.y,dx:0,dy:0,t0:performance.now()};const el=$('#stickL');el.style.left=g.x+'px';el.style.top=g.y+'px';el.classList.remove('hide');el.firstChild.style.transform='';return}
  /* phones: the right side acts the instant your finger lands, even mid-run */if(!mapTapAt(g))tap(true)});
 const tapStart={};
 cv.addEventListener('pointermove',e=>{const st=sticks.L;if(!st||st.id!==e.pointerId)return;const g=gp(e);let dx=g.x-st.x0,dy=g.y-st.y0;const d=Math.hypot(dx,dy);if(d>50){dx*=50/d;dy*=50/d}st.dx=dx;st.dy=dy;$('#stickL').firstChild.style.transform=`translate(${dx}px,${dy}px)`});
-function endPtr(e){const st=sticks.L;if(st&&st.id===e.pointerId){sticks.L=null;$('#stickL').classList.add('hide');if(mapOpen&&e.type!=='pointercancel'&&Math.hypot(st.dx,st.dy)<10&&performance.now()-st.t0<350)mapTapAt({x:st.x0,y:st.y0});return}
+function endPtr(e){if(hp&&hp.drag){hpUp(e);return}const st=sticks.L;if(st&&st.id===e.pointerId){sticks.L=null;$('#stickL').classList.add('hide');if(mapOpen&&e.type!=='pointercancel'&&Math.hypot(st.dx,st.dy)<10&&performance.now()-st.t0<350)mapTapAt({x:st.x0,y:st.y0});return}
  const t=tapStart[e.pointerId];delete tapStart[e.pointerId];if(!t||e.type==='pointercancel')return;const g=gp(e);if(Math.hypot(g.x-t.x,g.y-t.y)<24&&performance.now()-t.t<450&&!mapTapAt(g))tap(true)}
 cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
 
 /* ---------- player ---------- */
+/* the world is a grid of 1 m cells: trees take a cell, a house takes 4 by 4 */
+const cellC=v=>Math.floor(v)+.5,HOUSE_CELLS=4;
 function makeMe(){if(me)scene.remove(me.c.g);const c=buildChar(P.app,P.username||' ');setHeld(c,P.eq);scene.add(c.g);me={c,pos:me?me.pos:new THREE.Vector3(),yaw:me?me.yaw:0,jy:0,vy:0,land:0};c.g.position.copy(me.pos);c.g.rotation.y=me.yaw;if(!P.username&&c.tag)c.tag.visible=false}
 // how far out you can go: the usual swim limit, stretched around the dock so you can walk to its end and hop off into the water
 function swimLimit(x,z){const R=SWIM_MAX*shapeF(Math.atan2(z,x));return x>dockX[0]&&Math.abs(z)<5?Math.max(R,Math.hypot(dockX[1]+2.2,z)):R}
@@ -865,7 +868,7 @@ const SWIM_AT=37.3,SWIM_MAX=42.5;
 const isSwim=(x,z)=>!onDock(x,z)&&Math.hypot(x,z)>SWIM_AT*shapeF(Math.atan2(z,x));
 function baseY(o,dt){const sw=o.c.swim,ty=sw?-.45-.85*o.c.h+.1+Math.sin(T*3+o.c.h*9)*.04:groundY(o.pos.x,o.pos.z);o.by=o.by===undefined?ty:lerp(o.by,ty,Math.min(1,dt*(sw?6:ty>o.by?16:12)));return o.by}
 // First jump is a kick; jump again in the air for a double jump that flips
-function jump(){if(!me||mode!=='play'||me.c.swim||P.eq==='camera')return;if(mapOpen){closeMap();return}
+function jump(){if(!me||mode!=='play'||me.c.swim||P.eq==='camera'||hall)return;if(mapOpen){closeMap();return}
  if(me.jy>0){if(me.dbl)return;me.dbl=true;me.vy=8.2;me.c.air=0;me.c.jst='flip';NET.fx(1,1);return}
  me.vy=8.5;me.jy=.001;me.dbl=false;me.c.air=0;me.c.jst='kick';stopEmote();NET.fx(1,0)}
 function resolve(x,z,r){for(const c of colliders){const dx=x-c.x,dz=z-c.z,d=Math.hypot(dx,dz),m=r+c.r;if(d<m&&d>1e-4){x=c.x+dx/d*m;z=c.z+dz/d*m}}return[x,z]}
@@ -907,7 +910,7 @@ function updateTarget(){target=null;const act=$('#act'),k=touchMode?'Tap: ':'E: 
  else if(P.eq==='axe'){act.textContent=k+'swing axe';act.classList.remove('hide')}else act.classList.add('hide')}
 $('#act').addEventListener('click',()=>doAction());
 function shakeTree(t){t.shake=.6}
-function doAction(){if(mode!=='play'||!me||paused)return;if(hall)return;if(hp){if(!hp.ok){toast(hp.why||'You can\'t build there');return}openModal('mHouse');return}if(mapOpen){closeMap();return}
+function doAction(){if(mode!=='play'||!me||paused)return;if(hall)return;if(hp){hpConfirm();return}if(mapOpen){closeMap();return}
  if(P.eq==='camera'){snap();return}
  {const dp=nearDrop();if(dp){pickUp(dp);return}}
  if(target&&target.mail){openMailbox();return}
@@ -1024,7 +1027,7 @@ const EICON={wave:'<svg viewBox="0 0 24 24" fill="#ffd2a8" stroke="#3a2342" stro
 function renderEmotes(){const cur=me&&me.c.emote&&me.c.emote.k;$('#emotes').innerHTML=EMOTES.map(k=>`<button type="button" class=""btn ghost ${cur===k?'on':''}" data-em="${k}">${EICON[k]}${cap(k)}</button>`).join('')}
 // emotes sit in the chat panel now: T opens it without the keyboard
 function toggleEmotes(v){const open=!$('#chatBar').classList.contains('hide'),want=v===undefined?!open:v;if(want)openChat(true);else if(open)closeChat()}
-function doEmote(k){if(!me)return;closeMap();if(me.c.emote&&me.c.emote.k===k){stopEmote();return}me.c.act=null;me.c.emote={k,t:0};NET.fx(6,EMOTES.indexOf(k)+1)}
+function doEmote(k){if(!me||hall)return;closeMap();if(me.c.emote&&me.c.emote.k===k){stopEmote();return}me.c.act=null;me.c.emote={k,t:0};NET.fx(6,EMOTES.indexOf(k)+1)}
 function react(c,k){c.react={k,t:0,d:{clap:2.2,wave:2.4,shake:1.6,nod:1.6,facepalm:2.4,laugh:2.2}[k]||2}}
 function doReact(k){if(!me||!hall||hall.phase!=='meet')return;react(me.c,k);NET.fx(10,REACTS.indexOf(k)+1)}
 function stopEmote(){if(me&&me.c.emote){me.c.emote=null;NET.fx(6,0)}}
@@ -1271,7 +1274,7 @@ function inviteText(){return`Hey! Come hang out on my island, ${island.name} Ope
 function openShare(){$('#sName').textContent=island.name;$('#sCode').textContent=island.code;$('#sInvite').textContent=inviteText();$('#copied').textContent='';openModal('mShare');DB.op('Islands','read_code',{island_code:island.code})}
 async function copy(txt){try{await navigator.clipboard.writeText(txt);$('#copied').textContent='Copied! Paste it to a friend.'}catch(e){const r=document.createRange();r.selectNodeContents($('#sInvite'));const s=getSelection();s.removeAllRanges();s.addRange(r);$('#copied').textContent='Copy was blocked here, so the invite is selected: copy it yourself.'}}
 $('#bCopy').onclick=()=>copy(inviteText());$('#bCopyCode').onclick=()=>copy(island.code);
-$('#bLeave').onclick=()=>{closeModals();leaveIsland()};
+$('#bLeave').onclick=()=>{if(hall&&hall.by!==myId()){toast('You can leave once the town meeting is over');return}closeModals();leaveIsland()};
 
 /* ---------- customizer ---------- */
 let cTab=0,cFirst=false,cYaw=0,A=null;
@@ -1715,7 +1718,8 @@ function hallSeats(n){const S=hallSpot(),out=[];let row=0,left=n,i=0;while(left>
 function hallMsg(m){
  if(m.op==='call'){startHall(m);return}
  if(!hall)return;
- if(m.op==='vote'){hall.vote={id:m.id,name:m.name,until:performance.now()+(m.secs||20)*1000,voted:false,yes:0,no:0};closePick();showVote();renderHallBar();return}
+ if(m.op==='seat'){if(!hall.seats.includes(m.id))hall.seats.push(m.id);if(hall.phase==='meet')layoutHall();renderHallBar();return}
+ if(m.op==='vote'){hall.vote={id:m.id,name:m.name,until:performance.now()+(m.secs||20)*1000,voted:m.by===myId(),yes:m.yes|0,no:m.no|0};closePick();showVote();renderHallBar();return}
  if(m.op==='tally'&&hall.vote){hall.vote.yes=m.yes;hall.vote.no=m.no;showVote();return}
  if(m.op==='result'){$('#voteCard').classList.add('hide');hall.vote=null;if(m.member)upsertMember(m.member);
   if(!m.pass){banner('The island voted no ('+m.yes+' to '+m.no+')','');setTimeout(()=>{if(hall&&!hall.welcome)hideBanner()},2600);renderHallBar();return}
@@ -1728,13 +1732,15 @@ function cheer(id,name,text){if(!hall||hall.phase!=='meet'||!hall.at[id]){toast(
 function banner(t,n){$('#hallTxt').textContent=t;$('#hallN').textContent=n;$('#hallBan').classList.remove('hide')}
 function hideBanner(){$('#hallBan').classList.add('hide')}
 function startHall(m){closeModals();toggleBag(false);closeMap();toggleEmotes(false);stopEmote();if(P.eq)equip(null);cancelHousePlace();if(thomas&&thomas.talk>0){thomas.talk=0;thomas.pages=null;$('#bubble').classList.add('hide')}
- hall={by:m.by,name:m.name,role:m.role,seats:m.seats||[],phase:'count',t:0,t0:performance.now(),talk:0,orbit:0,floor:m.by};renderEq();
+ hall={by:m.by,name:m.name,role:m.role,seats:m.seats||[],phase:'count',t:0,t0:performance.now(),talk:0,orbit:0,floor:m.floor||m.by};renderEq();
+ if(m.now){enterMeeting();toast((m.role==='co_mayor'?'Co-Mayor ':'Mayor ')+m.name+' is holding a town meeting. Take a seat!');return}
  const title=(m.role==='co_mayor'?'Co-Mayor ':'Mayor ')+(m.by===myId()?'You':m.name);banner((m.by===myId()?'You have':title+' has')+' called for a town meeting in…',String(HALL_COUNT))}
 function enterMeeting(){hall.phase='meet';hideBanner();document.documentElement.classList.add('hallon');$('#hallTag').classList.remove('hide');
- const S=hallSpot(),list=[...hall.seats.filter(id=>id!==hall.by&&party.some(p=>p.id===id)),...(thomas?['thomas']:[])],seats=hallSeats(list.length);
- hall.spot=S;hall.base={};list.forEach((id,i)=>hall.base[id]=seats[i]);hall.base[hall.by]={x:S.x,z:S.z,yaw:-Math.PI/2,stand:true};
- for(const b of bots)if(!b.net)b.tgt=null;if(me)me.c.act=null;applyFloor();renderHallBar();
+ closeModals();toggleBag(false);closeMap();toggleEmotes(false);if(P.eq)equip(null);cancelHousePlace();if(me){me.c.act=null;if(me.c.emote&&me.c.emote.k!=='sit')stopEmote()}
+ layoutHall();for(const b of bots)if(!b.net)b.tgt=null;renderHallBar();
  camT.set(S.x-14,6,S.z);cam.position.copy(camT)}
+function layoutHall(){const S=hallSpot(),list=[...hall.seats.filter(id=>id!==hall.by&&party.some(p=>p.id===id)),...(thomas?['thomas']:[])],seats=hallSeats(list.length);
+ hall.spot=S;hall.base={};list.forEach((id,i)=>hall.base[id]=seats[i]);hall.base[hall.by]={x:S.x,z:S.z,yaw:-Math.PI/2,stand:true};applyFloor()}
 /* whoever has the floor stands on the dock; the one who called the meeting takes their seat */
 function applyFloor(){const S=hall.spot,f=hall.base[hall.floor]?hall.floor:hall.by;hall.floor=f;hall.at={...hall.base};
  if(f!==hall.by){hall.at[hall.by]={...hall.base[f],stand:false};hall.at[f]={x:S.x,z:S.z,yaw:-Math.PI/2,stand:true}}
@@ -1844,20 +1850,37 @@ function updateHouses(dt){flushToasts();if(!me)return;const top=($('#hud').getBo
   h.lab.classList.toggle('hide',!on||V.z>=1)}
  if(hp)updateHousePlace()}
 /* placing your house: a see-through preview that faces the camera, an outline on the ground, then a confirm */
-const hl3=(()=>{const g=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:0x111111}),W=3.2,D=2.8;
- for(const[x,z,w,d]of[[0,-D/2,W+.06,.06],[0,D/2,W+.06,.06],[-W/2,0,.06,D],[W/2,0,.06,D]]){const b=new THREE.Mesh(new THREE.BoxGeometry(w,.03,d),m);b.position.set(x,0,z);g.add(b)}
- const fill=new THREE.Mesh(new THREE.PlaneGeometry(W,D),new THREE.MeshBasicMaterial({color:0x111111,transparent:true,opacity:.1,depthWrite:false}));fill.rotation.x=-Math.PI/2;g.add(fill);g.userData.fill=fill;g.visible=false;scene.add(g);return g})();
-function startHousePlace(){if(hp||!me)return;const g=houseMesh(P.app.topC,true);scene.add(g);hp={g,x:0,z:0,ok:false};hl3.visible=true;toggleBag(false);
- toast(touchMode?'Walk to a spot, then tap to build your house':'Walk to a spot, then press E to build your house')}
+const hl3=(()=>{const g=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:0x111111}),W=HOUSE_CELLS,D=HOUSE_CELLS;
+ for(const[x,z,w,d]of[[0,-D/2,W+.08,.08],[0,D/2,W+.08,.08],[-W/2,0,.08,D],[W/2,0,.08,D]]){const b=new THREE.Mesh(new THREE.BoxGeometry(w,.03,d),m);b.position.set(x,0,z);g.add(b)}
+ const fill=new THREE.Mesh(new THREE.PlaneGeometry(W,D),new THREE.MeshBasicMaterial({color:0x111111,transparent:true,opacity:.1,depthWrite:false}));fill.rotation.x=-Math.PI/2;g.add(fill);g.userData.fill=fill;
+ const N=14,pts=[];for(let i=-N/2;i<=N/2;i++){pts.push(i,0,-N/2,i,0,N/2,-N/2,0,i,N/2,0,i)}const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));
+ const grid=new THREE.LineSegments(gg,new THREE.LineBasicMaterial({color:0x3a2342,transparent:true,opacity:.22,depthWrite:false}));grid.position.y=-.01;g.add(grid);
+ g.visible=false;scene.add(g);return g})();
+function startHousePlace(){if(hp||!me)return;const g=houseMesh(P.app.topC,true);scene.add(g);const fx=Math.sin(me.yaw),fz=Math.cos(me.yaw);hp={g,x:0,z:0,ok:false,tx:me.pos.x+fx*4.5,tz:me.pos.z+fz*4.5};hl3.visible=true;toggleBag(false);
+ toast(touchMode?'Drag the house where you want it, then tap it to build':'Move the house with your mouse, then click to build')}
 function cancelHousePlace(){if(!hp)return;scene.remove(hp.g);hp=null;hl3.visible=false;if($('#mHouse')&&!$('#mHouse').classList.contains('hide'))closeModals()}
-function updateHousePlace(){const fx=Math.sin(me.yaw),fz=Math.cos(me.yaw),x=Math.round((me.pos.x+fx*3.6)*2)/2,z=Math.round((me.pos.z+fz*3.6)*2)/2;
- let why='';if(!walkable(x,z)||isSwim(x,z)||Math.hypot(x,z)>32*shapeF(Math.atan2(z,x)))why='Houses need to be on dry land';
- else if(x>dockX[0]-3.5&&Math.abs(z)<4.5)why='Too close to the dock';
- else if(Object.values(houses).some(h=>Math.hypot(h.x-x,h.z-z)<4.2))why='Too close to another house';
- else if(colliders.some(c=>!c.house&&Math.hypot(c.x-x,c.z-z)<(c.r||0)+1.6))why='Something is in the way';
- else if(thomas&&Math.hypot(thomas.pos.x-x,thomas.pos.z-z)<1.6)why='Thomas is in the way';
+function updateHousePlace(){const x=Math.round(hp.tx),z=Math.round(hp.tz),H=HOUSE_CELLS/2;/* snaps to the grid: the plot is 4 by 4 cells */
+ let why='';
+ for(let cx=x-H;cx<x+H&&!why;cx++)for(let cz=z-H;cz<z+H&&!why;cz++){const px=cx+.5,pz=cz+.5;if(!walkable(px,pz)||isSwim(px,pz)||Math.hypot(px,pz)>32*shapeF(Math.atan2(pz,px)))why='Houses need to be on dry land'}
+ if(!why&&x+H>dockX[0]-2.5&&Math.abs(z)<H+2.5)why='Too close to the dock';
+ if(!why&&Object.values(houses).some(h=>Math.abs(h.x-x)<HOUSE_CELLS&&Math.abs(h.z-z)<HOUSE_CELLS))why='That spot is taken by another house';
+ if(!why&&colliders.some(c=>!c.house&&Math.abs(c.x-x)<H+(c.r||0)*.7&&Math.abs(c.z-z)<H+(c.r||0)*.7))why='Something is in the way';
+ if(!why&&thomas&&Math.abs(thomas.pos.x-x)<H+.4&&Math.abs(thomas.pos.z-z)<H+.4)why='Thomas is in the way';
  hp.x=x;hp.z=z;hp.ok=!why;hp.why=why;const y=groundY(x,z);hp.g.position.set(x,y,z);hp.g.rotation.y=0;/* door faces the camera */
  hl3.position.set(x,y+.04,z);hl3.children.slice(0,4).forEach(b=>b.material.color.set(hp.ok?0x111111:0xd63a2c));hl3.userData.fill.material.color.set(hp.ok?0x111111:0xd63a2c)}
+/* point at the ground to move the plot: drag with a finger, or just move the mouse; tap or click the house to build */
+const hpRay=new THREE.Raycaster(),hpNdc=new THREE.Vector2(),hpPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-.4),hpHit=new THREE.Vector3();
+function hpAim(g){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setFromCamera(hpNdc,cam);if(!hpRay.ray.intersectPlane(hpPlane,hpHit))return false;
+ const d=Math.hypot(hpHit.x-me.pos.x,hpHit.z-me.pos.z);if(d>22){hpHit.x=me.pos.x+(hpHit.x-me.pos.x)*22/d;hpHit.z=me.pos.z+(hpHit.z-me.pos.z)*22/d}hp.tx=hpHit.x;hp.tz=hpHit.z;return true}
+function hpOnHouse(g){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setFromCamera(hpNdc,cam);if(hpRay.intersectObject(hp.g,true).length)return true;/* on the see-through house, or on its plot */
+ if(!hpRay.ray.intersectPlane(hpPlane,hpHit))return false;return Math.abs(hpHit.x-hp.x)<2.2&&Math.abs(hpHit.z-hp.z)<2.2}
+function hpConfirm(){if(!hp)return;if(!hp.ok){toast(hp.why||'You can\'t build there');return}openModal('mHouse')}
+function hpDown(e){const g=gp(e);hp.drag={id:e.pointerId,x:g.x,y:g.y,t:performance.now(),moved:false,on:hpOnHouse(g)};if(e.pointerType==='mouse'){if(hpAim(g)){updateHousePlace();hpConfirm()}hp.drag=null}}
+cv.addEventListener('pointermove',e=>{if(!hp||mode!=='play')return;const g=gp(e);
+ if(e.pointerType==='mouse'&&!e.buttons){hpAim(g);return}/* the plot follows the mouse */
+ const d=hp.drag;if(!d||d.id!==e.pointerId)return;if(Math.hypot(g.x-d.x,g.y-d.y)>10)d.moved=true;if(d.moved)hpAim(g)});
+function hpUp(e){const d=hp&&hp.drag;if(!d||d.id!==e.pointerId)return;hp.drag=null;if(e.type==='pointercancel')return;const g=gp(e);
+ if(!d.moved){if(d.on){fastT=performance.now();fastXY=[e.clientX,e.clientY];hpConfirm()}else hpAim(g)}}/* the late click is swallowed so it can't close the pop-up *//* tap the house to build, tap elsewhere to move it there */
 $('#hsNo').onclick=()=>closeModals();
 const HOME_COL={roof:['#ff7a6b','#ff9f43','#ffc93c','#7bd389','#2ec4b6','#5b8def','#9b6bd6','#ff8fc7','#8b5a3c','#3a2342'],
  wall:['#fff1d0','#ffffff','#ffe1e8','#e3f4ff','#e6f7d9','#f2e2c4','#d9c2a3','#c9b8e8','#b8b8b8','#6b5a4a'],
@@ -1887,8 +1910,8 @@ function localSrv(o){if(!island)return;const me_=myId(),bc=m=>setTimeout(()=>{NE
  if(o.op==='floor'){bc({t:'hall',op:'floor',id,name:nm});return}
  if(!id||id===me_)return;
  if(o.op==='promote'){
-  if(o.to==='islander'&&r==='visitor'){const v={id,name:nm,yes:0,no:0};L.v=v;bc({t:'hall',op:'vote',id,name:nm,secs:20});
-   const voters=bots.filter(b=>b.id!==id&&H.at&&H.at[b.id]);v.need=voters.length+1;
+  if(o.to==='islander'&&r==='visitor'){const v={id,name:nm,yes:1,no:0};L.v=v;bc({t:'hall',op:'vote',id,name:nm,secs:20,yes:1,no:0,by:me_});/* proposing is a yes */
+   const voters=bots.filter(b=>b.id!==id&&H.at&&H.at[b.id]);v.need=voters.length+1;if(!voters.length)setTimeout(()=>L.done(),400);
    voters.forEach(b=>setTimeout(()=>{if(L.v!==v)return;Math.random()<.8?v.yes++:v.no++;bc({t:'hall',op:'tally',yes:v.yes,no:v.no});L.done()},1200+Math.random()*2500));
    L.done=(force)=>{if(L.v!==v)return;if(!force&&v.yes+v.no<v.need)return;L.v=null;const pass=v.yes>v.no;bc({t:'hall',op:'result',id,name:nm,pass,yes:v.yes,no:v.no,member:pass?{...pub(id),role:'islander',ready:!mem(id).house}:null})};
    setTimeout(()=>L.done(true),20000)}

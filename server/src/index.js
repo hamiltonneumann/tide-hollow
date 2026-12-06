@@ -225,6 +225,12 @@ export class Island extends DurableObject {
       const online = this.list().length;
       this.send(ws, { t: 'welcome', island: this.island, items: this.items, drops: this.liveDrops(), owner: this.island.owner, members: this.memberList(), players: this.list(), host: this.hostId(), tzo: this.hostTzo(), you: id, intro_needed });
       this.others(ws, { t: 'join', player: this.pub(me) });
+      if (this.hall) { // a meeting is on: you're summoned straight to your seat
+        const h = this.hall; if (h.by !== id && !h.seats.includes(id)) h.seats.push(id);
+        this.send(ws, { t: 'hall', op: 'call', by: h.by, name: h.name, role: h.role, seats: h.seats, floor: h.floor, now: true });
+        if (h.vote) this.send(ws, { t: 'hall', op: 'vote', id: h.vote.id, name: h.vote.name, secs: 20, yes: h.vote.yes.size, no: h.vote.no.size });
+        this.others(ws, { t: 'hall', op: 'seat', id });
+      }
       if (oldHost !== this.hostId()) this.others(null, { t: 'host', host: this.hostId(), tzo: this.hostTzo() });
       this.log(id, 'join', me.name);
       this.ctx.waitUntil(sheets(this.env, 'setOnline', { island_code: this.island.code, players_online: online }).catch(() => {}));
@@ -305,8 +311,9 @@ export class Island extends DurableObject {
         const mm = this.members.get(p.id), x = +m.x, z = +m.z;
         if (!mm || !mm.ready || mm.house || !['mayor', 'co_mayor', 'islander'].includes(this.roleOf(p.id))) return;
         if (!Number.isFinite(x) || !Number.isFinite(z) || Math.hypot(x, z) > 34) return;
-        for (const o of this.members.values()) if (o.house && Math.hypot(o.house.x - x, o.house.z - z) < 4.2) return this.send(ws, { t: 'house_no' });
-        mm.house = { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, rot: Math.round((+m.rot || 0) * 100) / 100 }; mm.ready = false;
+        const gx = Math.round(x), gz = Math.round(z); // houses sit on the grid, 4 by 4 cells each
+        for (const o of this.members.values()) if (o.house && Math.abs(o.house.x - gx) < 4 && Math.abs(o.house.z - gz) < 4) return this.send(ws, { t: 'house_no' });
+        mm.house = { x: gx, z: gz, rot: Math.round((+m.rot || 0) * 100) / 100 }; mm.ready = false;
         this.persist(p.id); this.log(p.id, 'house', mm.house.x + ',' + mm.house.z);
         this.ctx.waitUntil(sheets(this.env, 'addStats', { island_code: this.island.code, items_placed: 1 }).catch(() => {}));
         this.others(null, { t: 'member', ...this.pubMember(p.id) });
@@ -395,8 +402,10 @@ export class Island extends DurableObject {
       if (m.to === 'islander') { // the island votes on new islanders
         if (cur !== 'visitor') return;
         h.vote = { id, name: this.nameOf(id), yes: new Set(), no: new Set() };
+        h.vote.yes.add(p.id); // proposing them is a yes
         clearTimeout(h.timer); h.timer = setTimeout(() => this.tryResolve(true), 20000);
-        return this.others(null, { t: 'hall', op: 'vote', id, name: h.vote.name, secs: 20 });
+        this.others(null, { t: 'hall', op: 'vote', id, name: h.vote.name, secs: 20, yes: 1, no: 0, by: p.id });
+        return this.tryResolve();
       }
       if (m.to === 'co_mayor') {
         if (cur !== 'visitor' && cur !== 'islander') return;
