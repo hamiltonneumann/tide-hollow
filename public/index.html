@@ -83,7 +83,8 @@ input[type=text]{font:inherit;font-size:18px;font-weight:700;color:var(--ink);ba
 .pb{pointer-events:auto;display:flex;align-items:center;gap:8px;width:clamp(150px,calc(var(--gw)*.21),224px);padding:6px 10px 6px 6px;background:var(--cream);border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
 .pb.seen{animation:none}.pb.me{background:#fff;width:clamp(190px,calc(var(--gw)*.26),260px)}
 @keyframes pop{from{transform:scale(.4);opacity:0}}
-.av{flex:none;width:36px;height:36px;border-radius:50%;border:3px solid var(--ink);background:var(--s);position:relative;overflow:hidden}
+.av{flex:none;width:42px;height:42px;border-radius:50%;border:3px solid var(--ink);background:var(--s);position:relative;overflow:hidden}
+.av.pic{background:#cfeef7}.av.pic::before,.av.pic::after{display:none}.av.pic img{position:absolute;left:3%;top:5%;width:94%;height:94%;object-fit:contain}
 .av::before{content:"";position:absolute;left:-4px;right:-4px;top:-10px;height:20px;border-radius:50%;background:var(--h)}
 .av::after{content:"";position:absolute;left:9px;top:16px;width:4px;height:6px;border-radius:2px;background:var(--ink);box-shadow:10px 0 0 var(--ink)}
 .pi{flex:1;line-height:1.05}
@@ -215,11 +216,17 @@ html.hallon #bBag,html.hallon #eqChip,html.hallon #clock,html.hallon #markArrow{
 #hallBan{position:absolute;left:50%;top:calc(max(8px,var(--st)) + 104px);transform:translateX(-50%);z-index:8;text-align:center;padding:10px 18px;max-width:calc(var(--gw) - 40px);pointer-events:none;animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
 #hallBan b{display:block;font-size:18px;line-height:1.25}#hallBan span{display:block;font-size:30px;font-weight:800;color:var(--coral);line-height:1.1}
 #hallBar{position:absolute;left:50%;bottom:max(14px,var(--sb));transform:translateX(-50%);z-index:7;display:flex;gap:8px}#hallBar .btn{min-height:46px;font-size:15px;padding:6px 13px;white-space:nowrap}#hallBar .btn:disabled{opacity:.5}
+html.hallrun #reactBar{bottom:calc(max(14px,var(--sb)) + 62px)}
 #reactBar{position:absolute;left:50%;bottom:max(14px,var(--sb));transform:translateX(-50%);z-index:7;display:flex;gap:7px}#reactBar .btn{min-height:44px;font-size:15px;padding:5px 12px;white-space:nowrap}
 #voteCard{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;text-align:center;padding:14px 18px;width:min(380px,calc(var(--gw) - 40px));display:flex;flex-direction:column;gap:10px;animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
 #voteCard b{font-size:19px;line-height:1.25}#voteCard small{font-weight:700;opacity:.75}
 .role{font-size:12px;font-weight:800;padding:1px 8px;border-radius:99px;background:#efe3cc;color:var(--ink);white-space:nowrap}.role.mayor{background:var(--sun)}.role.co_mayor{background:#ffd9a0}.role.islander{background:#c7f0c0}
 #markArrow{position:absolute;z-index:3;pointer-events:none;width:0;height:0}#markArrow svg{position:absolute;left:-26px;top:-26px;width:52px;height:52px;filter:drop-shadow(0 2px 0 rgba(58,35,66,.35))}#markArrow span{position:absolute;left:-30px;top:24px;width:60px;text-align:center;font-weight:800;font-size:13px;color:#fff;text-shadow:0 1px 2px #3a2342,0 0 3px #3a2342}
+#thBub{position:fixed;z-index:4;transform:translate(-50%,-100%);width:58px;height:40px;background:#fff;border:3px solid var(--ink);border-radius:22px;display:flex;align-items:center;justify-content:center;gap:5px;pointer-events:none;box-shadow:0 3px 0 var(--ink)}
+#thBub::before,#thBub::after{content:"";position:absolute;background:#fff;border:3px solid var(--ink);border-radius:50%}#thBub::before{width:13px;height:13px;left:12px;bottom:-15px}#thBub::after{width:8px;height:8px;left:6px;bottom:-25px}
+#thBub b{width:7px;height:7px;border-radius:50%;background:var(--ink);animation:thdot 1.2s ease-in-out infinite}#thBub b:nth-child(2){animation-delay:.15s}#thBub b:nth-child(3){animation-delay:.3s}@keyframes thdot{0%,60%,100%{transform:none}30%{transform:translateY(-4px)}}
+.bsep{width:3px;align-self:stretch;margin:4px 3px;background:var(--ink);border-radius:2px;opacity:.5}.bhint{font-weight:800;font-size:14px;max-width:150px;line-height:1.15;padding:0 6px}
+#bBag.drop{background:var(--sun);transform:scale(1.12)}#bBag.nopack{background:#fff7e8}
 #bubble{position:fixed;z-index:4;transform:translate(-50%,-100%);font-weight:800;font-size:18px;line-height:1.25;padding:6px 14px;pointer-events:none;width:max-content;max-width:min(380px,calc(var(--gw) - 40px));text-align:center}
 #bubble::after{content:"";position:absolute;left:calc(50% - 9px);bottom:-13px;border:9px solid transparent;border-top:11px solid var(--ink)}
 /* chat */
@@ -280,7 +287,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
   <button class="round" id="bJump" aria-label="Jump" title="Jump" type="button"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M16 26V9M8.5 15.5 16 8l7.5 7.5"/><path d="M10 27h12" stroke-width="2.4" opacity=".5"/></svg></button>
   <button class="round" id="bBag" aria-label="Backpack" title="Backpack"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M12 7V6a4 4 0 0 1 8 0v1"/><path d="M7 14a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v12a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill="#ff9f43"/><path d="M10 19h12v7H10z" fill="#ffc93c"/><path d="M14 22h4"/></svg></button>
 </div>
-<div id="bag" class="hide"></div>
+<div id="bag" class="hide"></div><div id="thBub" class="hide" aria-hidden="true"><b></b><b></b><b></b></div>
 <button id="eqChip" class="round hide" type="button" aria-label="Put away" title="Put away"><svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round"><path d="M9 9l14 14M23 9 9 23"/></svg></button>
 <div id="bubble" class="card hide"></div>
 <div id="vf" class="hide"><div class="fr"><i></i><b></b></div><div class="info"><span id="vfZ">35mm</span><span>1/125</span><span>f8</span><span>ISO 100</span><span class="n" id="vfN">30</span></div></div>
@@ -476,9 +483,11 @@ const DB={log:store.get('th_log',[]),
 let P=store.get('th_player',null);
 if(!P||!P.app){P={id:uid(),username:'',app:randomApp(),level:1,xp:0,visited:{},created:Date.now()};store.set('th_player',P)}
 delete P.bag;P.visited=P.visited||{};fixApp(P.app);
-/* 8 fixed backpack slots (null = empty). Starter items are handed out once; an item dropped and left behind stays lost */
-{const ok=k=>k==='axe'||k==='camera'||k==='map';/* the sign is set aside until building comes back */const inv=Array.isArray(P.inv)?P.inv.slice(0,8).map(k=>ok(k)?k:null):[];while(inv.length<8)inv.push(null);
- if((P.invV|0)<3){/* everyone starts with just the axe; Thomas hands out the camera and map the first time you talk */for(let i=0;i<8;i++)if(inv[i]==='camera'||inv[i]==='map')inv[i]=null;if(!inv.includes('axe')){const i=inv.indexOf(null);if(i>=0)inv[i]='axe'}P.metThomas=false;P.tipN=0;P.invV=3}P.inv=inv}
+/* 2 pockets you always have, plus 4 backpack slots once you wear a backpack (P.pack). null = empty */
+const POCKETS=2,INV_N=6;
+{const ok=k=>k==='axe'||k==='camera'||k==='map'||k==='backpack';let inv=Array.isArray(P.inv)?P.inv.slice(0,INV_N).map(k=>ok(k)?k:null):[];while(inv.length<INV_N)inv.push(null);
+ if((P.invV|0)<4){/* 2026-12-06: everyone starts over with empty pockets and gets the starter backpack from Thomas */inv=inv.map(()=>null);P.pack=null;P.metThomas=false;P.gotKit=false;P.tipN=0;P.thomasQ=[];P.invV=4}P.inv=inv}
+if(P.app)P.app.pack=P.pack||null;
 P.eq=null;/* you always arrive on an island empty-handed */
 const need=l=>Math.round(30*Math.pow(l,1.35));
 let lastSave=0;
@@ -641,6 +650,10 @@ function buildChar(a,name){
   const arm=mesh(new THREE.CylinderGeometry(.052,.05,.3,10),skin);arm.position.y=-.16;t.add(arm);
   const sl=mesh(new THREE.CylinderGeometry(.074,.07,.14,10),top);sl.position.y=-.05;t.add(sl);
   const hand=mesh(SPH,skin);hand.scale.setScalar(.098);hand.position.y=-.36;t.add(hand);lower.add(p);return p});
+ if(a.pack){/* starter backpack, brown */const bc=tm('#9a6338'),bd=tm('#7a4a28'),pk=new THREE.Group();pk.position.set(0,.57,-.25);lower.add(pk);
+  const body=mesh(SPH,bc);body.scale.set(.2,.22,.1);pk.add(body);const flap=mesh(SPH,bd);flap.scale.set(.19,.09,.1);flap.position.set(0,.13,-.012);pk.add(flap);
+  const pocket=mesh(new THREE.BoxGeometry(.2,.1,.06),bd);pocket.position.set(0,-.08,-.07);pk.add(pocket);const btn=mesh(SPH,tm('#ffc93c'),false);btn.scale.setScalar(.02);btn.position.set(0,.09,-.11);pk.add(btn);
+  for(const s of[-1,1]){const st=mesh(new THREE.BoxGeometry(.045,.035,.32),bd);st.position.set(s*.1,.8,-.04);lower.add(st);const fr=mesh(new THREE.BoxGeometry(.045,.24,.025),bd);fr.position.set(s*.1,.66,.205);fr.rotation.x=.12;lower.add(fr)}}
  // head
  const head=new THREE.Group();head.position.y=.845*h+.39;head.scale.setScalar(.94);/* a little gap under the head, halfway between floating and resting */rig.add(head);
  const shape=new THREE.Group();head.add(shape);
@@ -823,6 +836,7 @@ function itemMesh(k){const g=new THREE.Group();
   const rg=mesh(new THREE.CylinderGeometry(.085,.09,.07,14),tm('#c9ced6'));rg.position.set(0,-.1,.1);g.add(rg);
   const ln=mesh(new THREE.CylinderGeometry(.065,.07,.1,14),tm('#1a1a1f'));ln.position.set(0,-.13,.1);g.add(ln);
   const bt=mesh(new THREE.BoxGeometry(.06,.04,.04),tm('#e8505b'));bt.position.set(.1,.03,.22);g.add(bt)}
+ if(k==='backpack'){const b=mesh(SPH,tm('#9a6338'));b.scale.set(.2,.22,.1);b.rotation.x=-Math.PI/2;b.position.set(0,-.02,.2);g.add(b);const f=mesh(SPH,tm('#7a4a28'));f.scale.set(.19,.1,.09);f.rotation.x=-Math.PI/2;f.position.set(0,.0,.33);g.add(f)}
  if(k==='map'){const pp=mesh(new THREE.BoxGeometry(.5,.03,.36),tm('#bfe9a8'));pp.position.set(0,-.05,.3);g.add(pp);
   for(const x of[-.08,.08]){const f=mesh(new THREE.BoxGeometry(.015,.035,.36),tm('#8fc27a'),false);f.position.set(x,-.045,.3);g.add(f)}
   const xm=mesh(new THREE.BoxGeometry(.1,.04,.025),tm('#e8505b'),false);xm.position.set(.15,-.04,.26);xm.rotation.y=.8;g.add(xm)}
@@ -897,12 +911,12 @@ function buildIsland(seed){
 
 /* ---------- party / multiplayer stub ---------- */
 let island=null,party=[],bots=[],me=null,T=0;
-const crown='<svg width="16" height="14" viewBox="0 0 16 14"><path d="M1 12 2 3l4 4 2-6 2 6 4-4 1 9z" fill="#ffc93c" stroke="#3a2342" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+const crown='<svg width="18" height="18" viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M4 13 16 6l12 7z" fill="#ffc93c"/><path d="M7 13v11M12.5 13v11M19.5 13v11M25 13v11"/><path d="M4 26h24" stroke-width="3"/></svg>';/* the mayor's mark: the town hall */
 let hostId=null;const star='<svg width="15" height="15" viewBox="0 0 16 16"><path d="M8 1.5l2 4.2 4.6.6-3.4 3.2.9 4.6L8 11.8 3.9 14l.9-4.6L1.4 6.3 6 5.7z" fill="#ffd9a0" stroke="#3a2342" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 function hostOf(){return(hostId&&party.find(p=>p.id===hostId))||party[0]}
 function renderHUD(){const seen=new Set([...document.querySelectorAll('#hud .pb')].map(e=>e.dataset.id));
  $('#hud').innerHTML=party.map(p=>{const a=p.you?P.app:p.app,lv=p.you?P.level:p.level,xp=p.you?P.xp/need(P.level)*100:p.xp;
-  return`<div class="pb ${p.you?'me':''} ${seen.has(p.id)?'seen':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.you?(P.username||'You'):p.name)}: open passport"><div class="av" style="--s:${esc(a.skin)};--h:${esc(a.hair==='none'?a.skin:a.hairC)}"></div><div class="pi"><div class="pn">${roleOf(p.id)==='mayor'?crown:roleOf(p.id)==='co_mayor'?star:''}<span>${esc(p.you?(P.username||'You'):p.name)}</span></div><div class="pl"><span>Lv ${lv}</span></div><div class="bar"><b style="width:${xp.toFixed(1)}%"></b></div></div></div>`}).join('');
+  return`<div class="pb ${p.you?'me':''} ${seen.has(p.id)?'seen':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.you?(P.username||'You'):p.name)}: open passport"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="pi"><div class="pn">${roleOf(p.id)==='mayor'?crown:roleOf(p.id)==='co_mayor'?star:''}<span>${esc(p.you?(P.username||'You'):p.name)}</span></div><div class="pl"><span>Lv ${lv}</span></div><div class="bar"><b style="width:${xp.toFixed(1)}%"></b></div></div></div>`}).join('');
  const fc=$('#fCount');if(fc)fc.textContent=party.length+' of 4'}
 function addBot(name,app,host){if(party.length>=4){toast('This island is full (4 of 4)');return}
  const r=Math.random;const b={id:uid(),name:name||pick(r,FRIENDS.filter(n=>!party.some(p=>p.name===n))),home:islandName(r),app:app||randomApp(),level:1+Math.floor(r()*12),xp:r()*90,joined:Date.now()};
@@ -932,7 +946,7 @@ const sticks={L:null};
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;keys[e.code]=true;if(mode!=='play'||paused)return;
  if(e.code==='Escape'&&placing){equip(null);return}
  if(e.code==='KeyI'){toggleBag();return}if(e.code==='KeyT'){toggleEmotes();return}if(e.code==='KeyQ'){equip(null);return}
- if(/^Digit[1-8]$/.test(e.code)){const k=P.inv[+e.code.slice(5)-1];if(k)equip(k);return}
+ if(/^Digit[1-6]$/.test(e.code)){const k=P.inv[+e.code.slice(5)-1];if(k)equip(k);return}
  if(e.code==='Space'){e.preventDefault();if(!e.repeat)jump()}if(e.code==='KeyE'||e.code==='Enter'){e.preventDefault();doAction()}if(e.code==='Escape')openMine()});
 addEventListener('keyup',e=>{keys[e.code]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
@@ -1072,12 +1086,22 @@ const ICON={sign:'<svg viewBox="0 0 32 32"><rect x="14" y="14" width="4" height=
  axe:'<svg viewBox="-1 -3 35 35" stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(35 15 17)"><rect x="12.6" y="5" width="4.4" height="26" rx="2.2" fill="#c98d5a" stroke="#3a2342" stroke-width="2.2"/><path d="M13.9 13v15" stroke="#e8b886" stroke-width="1.3"/><path d="M9.2 5.6h3.4v6H9.2z" fill="#7d8796" stroke="#3a2342" stroke-width="2"/><path d="M17 4.6 22 4.2 25.6.8c2.4 2.4 3.4 5.6 3.4 8s-1 5.6-3.4 8L22 13.4 17 13z" fill="#aeb8c6" stroke="#3a2342" stroke-width="2.2"/><path d="M26 3.4c1.2 1.8 1.7 3.6 1.7 5.4s-.5 3.6-1.7 5.4" fill="none" stroke="#fff" stroke-width="1.8"/><rect x="11.8" y="3.6" width="6" height="10.8" rx="1.6" fill="#7d8796" stroke="#3a2342" stroke-width="2.2"/></g></svg>',
  map:'<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M4 8l7-3 10 3 7-3v19l-7 3-10-3-7 3z" fill="#bfe9a8"/><path d="M11 5v19M21 8v19" fill="none"/><path d="M14 13l4 4M18 13l-4 4" stroke="#e8505b" fill="none"/></svg>',
  house:'<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.3" stroke-linejoin="round"><path d="M5 15 16 5l11 10" fill="#ff7a6b"/><path d="M8 14v13h16V14" fill="#fff1d0"/><path d="M14 27v-7h5v7" fill="#8b5a3c"/><rect x="10" y="16" width="3.5" height="3.5" fill="#7fd3e6"/><rect x="20" y="7" width="3" height="5" fill="#c98d5a"/></svg>',
+ backpack:'<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M12 7V6a4 4 0 0 1 8 0v1" fill="none"/><path d="M7 14a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v12a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill="#9a6338"/><path d="M7.5 15c3 2 14 2 17 0" fill="none"/><path d="M11 19h10v7H11z" fill="#7a4a28"/><circle cx="16" cy="17" r="1.4" fill="#ffc93c" stroke-width="1.4"/></svg>',
  camera:'<svg viewBox="0 0 32 32" stroke-linejoin="round"><path d="M4 12a3 3 0 0 1 3-3h3l2-3h8l2 3h3a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#2b2b31" stroke="#3a2342" stroke-width="2.5"/><path d="M5.3 13h21.4" stroke="#c9ced6" stroke-width="2.4"/><circle cx="16" cy="18" r="6" fill="#c9ced6" stroke="#3a2342" stroke-width="2"/><circle cx="16" cy="18" r="3.6" fill="#1a1a1f"/><circle cx="16" cy="18" r="2" fill="#5fb8d0"/><circle cx="15" cy="17" r=".8" fill="#fff"/><rect x="22.5" y="6.8" width="3.4" height="2" rx=".8" fill="#e8505b" stroke="#3a2342" stroke-width="1.2"/></svg>'};
-const INAME={sign:'Sign',axe:'Axe',camera:'Camera',map:'Map',house:'House'};let bagOpen=false,emOpen=false;
-function renderBag(){$('#bag').innerHTML=Array.from({length:8},(_,i)=>{const k=P.inv[i];return k?`<button data-slot="${i}" class="slot full ${P.eq===k||(k==='map'&&mapOpen)?'on':''}" data-item="${k}" aria-label="${INAME[k]}${P.eq===k?', holding: tap to put away':''}" title="${INAME[k]}">${ICON[k]}</button>`:`<div class="slot" data-slot="${i}" aria-hidden="true"></div>`}).join('')}
+const INAME={sign:'Sign',axe:'Axe',camera:'Camera',map:'Map',house:'House',backpack:'Starter backpack'};let bagOpen=false,emOpen=false;
+const slotOpen=i=>i<POCKETS||(!!P.pack&&i<INV_N);
+function freeSlot(){for(let i=0;i<INV_N;i++)if(slotOpen(i)&&!P.inv[i])return i;return-1}
+const BOX_SVG='<svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.8" stroke-linejoin="round"><rect x="6" y="6" width="20" height="20" rx="5"/></svg>';
+function renderBagIcon(){const b=$('#bBag');b.innerHTML=P.pack?ICON.backpack:BOX_SVG;b.classList.toggle('nopack',!P.pack);b.setAttribute('aria-label',P.pack?'Backpack':'Pockets');b.title=P.pack?'Backpack':'Pockets'}
+function renderBag(){const cell=i=>{const k=P.inv[i];return k?`<button data-slot="${i}" class="slot full ${P.eq===k||(k==='map'&&mapOpen)?'on':''}" data-item="${k}" aria-label="${INAME[k]}${P.eq===k?', holding: tap to put away':''}" title="${INAME[k]}">${ICON[k]}</button>`:`<div class="slot" data-slot="${i}" aria-hidden="true"></div>`};
+ $('#bag').innerHTML=cell(0)+cell(1)+(P.pack?'<div class="bsep" aria-hidden="true"></div>'+[2,3,4,5].map(cell).join(''):`<div class="bhint">${P.inv.includes('backpack')?'Drag the backpack onto the box to wear it':'Pockets only. Thomas might help!'}</div>`)}
 function renderEq(){const c=$('#eqChip'),show=mode==='play'&&!!P.eq&&!bagOpen&&P.eq!=='sign'&&!hall;c.classList.toggle('hide',!show);document.documentElement.classList.toggle('camon',P.eq==='camera');$('#bBag').classList.toggle('on',bagOpen)}
+/* putting the backpack on: it leaves your pockets, shows on your back and opens 4 more slots */
+function wearPack(){const i=P.inv.indexOf('backpack');if(i<0||P.pack)return;P.inv[i]=null;P.pack='brown';P.app.pack='brown';save('backpack on',true);
+ if(me){makeMe();NET.send({t:'look',app:P.app,name:P.username})}renderBagIcon();renderBag();tapSound();const bb=$('#bBag');bb.classList.remove('boing');void bb.offsetWidth;bb.classList.add('boing');setTimeout(()=>bb.classList.remove('boing'),400);
+ toast('Backpack on! You have 4 more slots now.');if(!bagOpen)toggleBag(true)}
 function toggleBag(v){bagOpen=v===undefined?!bagOpen:v;if(bagOpen&&!$('#chatBar').classList.contains('hide'))closeChat();renderBag();$('#bag').classList.toggle('hide',!bagOpen);document.documentElement.classList.toggle('bagopen',bagOpen);renderEq()}
-function equip(k){if(k&&!P.inv.includes(k))k=null;camZoom=1;if(k==='house'&&P.eq!=='house'){if(hall){toast('Not during a town meeting');return}}cancelHousePlace();if(k==='map'){toggleBag(false);mapTool();return}/* the map is read, not held */if(k)closeMap();camPitch=0;if(k&&k===P.eq)k=null;P.eq=k||null;store.set('th_player',P);if(me)setHeld(me.c,P.eq);NET.fx(7,P.eq?ITEM_ID[P.eq]:0);
+function equip(k){if(k==='backpack'){wearPack();return}if(k&&!P.inv.includes(k))k=null;camZoom=1;if(k==='house'&&P.eq!=='house'){if(hall){toast('Not during a town meeting');return}}cancelHousePlace();if(k==='map'){toggleBag(false);mapTool();return}/* the map is read, not held */if(k)closeMap();camPitch=0;if(k&&k===P.eq)k=null;P.eq=k||null;store.set('th_player',P);if(me)setHeld(me.c,P.eq);NET.fx(7,P.eq?ITEM_ID[P.eq]:0);
  if(P.eq==='sign'&&mode==='play')startPlacing();else cancelPlacing();if(P.eq==='house'&&mode==='play')startHousePlace();renderBag();renderEq()}
 $('#bag').addEventListener('click',e=>{if(bagDrag.ate){bagDrag.ate=false;return}if(e.isTrusted&&bagDrag.tapT&&performance.now()-bagDrag.tapT<800){bagDrag.tapT=0;return}const b=e.target.closest('[data-item]');if(b)equip(b.dataset.item)});
 /* drag an item: onto another slot to reorder, or out of the backpack to drop it on the ground */
@@ -1086,11 +1110,12 @@ $('#bag').addEventListener('pointerdown',e=>{const b=e.target.closest('.slot.ful
 addEventListener('pointermove',e=>{const d=bagDrag.src;if(!d||d.id!==e.pointerId)return;const g=gp(e);
  if(!bagDrag.el){if(Math.hypot(g.x-d.x,g.y-d.y)<10)return;const el=document.createElement('div');el.className='bagghost';el.innerHTML=ICON[d.k];$('#app').appendChild(el);bagDrag.el=el;d.b.classList.add('lift');d.b.classList.remove('press')}
  bagDrag.el.style.left=g.x+'px';bagDrag.el.style.top=g.y+'px';
- const over=document.elementFromPoint(e.clientX,e.clientY),sl=over&&over.closest('#bag .slot');$$('#bag .slot').forEach(x=>x.classList.toggle('hover',x===sl&&+x.dataset.slot!==d.i));
- bagDrag.el.classList.toggle('out',!(over&&over.closest('#bag')))});
+ const over=document.elementFromPoint(e.clientX,e.clientY),sl=over&&over.closest('#bag .slot'),onBox=!!(over&&over.closest('#bBag'));$$('#bag .slot').forEach(x=>x.classList.toggle('hover',x===sl&&+x.dataset.slot!==d.i));
+ $('#bBag').classList.toggle('drop',onBox&&d.k==='backpack');bagDrag.el.classList.toggle('out',!(over&&over.closest('#bag'))&&!onBox)});
 function endBagDrag(e){const d=bagDrag.src;if(!d||d.id!==e.pointerId)return;bagDrag.src=null;if(!bagDrag.el){if(e.type==='pointerup'&&e.pointerType==='touch'){bagDrag.tapT=performance.now();equip(d.k)}return}
- bagDrag.el.remove();bagDrag.el=null;bagDrag.ate=true;setTimeout(()=>bagDrag.ate=false,0);if(e.type==='pointercancel'){renderBag();return}
- const over=document.elementFromPoint(e.clientX,e.clientY),sl=over&&over.closest('#bag .slot');
+ bagDrag.el.remove();bagDrag.el=null;bagDrag.ate=true;setTimeout(()=>bagDrag.ate=false,0);if(e.type==='pointercancel'){$('#bBag').classList.remove('drop');renderBag();return}
+ const over=document.elementFromPoint(e.clientX,e.clientY),sl=over&&over.closest('#bag .slot');$('#bBag').classList.remove('drop');
+ if(over&&over.closest('#bBag')){if(d.k==='backpack')wearPack();else renderBag();return}
  if(sl){const j=+sl.dataset.slot;if(j!==d.i){const t=P.inv[j];P.inv[j]=d.k;P.inv[d.i]=t;store.set('th_player',P)}renderBag();return}
  if(over&&over.closest('#bag')){renderBag();return}
  dropItem(d.i)}
@@ -1101,19 +1126,19 @@ function dropItem(i){const k=P.inv[i];if(!k||!me)return renderBag();if(k==='hous
  const item={id:'d_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),k,x:Math.round(x*100)/100,z:Math.round(z*100)/100,by:NET.pid||P.id};
  addDrop(item).mine=true;NET.send({t:'drop',...item});renderBag();toast(INAME[k]+' dropped. Anyone can pick it up with action.')}
 /* dropped items are shared: everyone on the island sees them and the first to press action next to one gets it */
-function addDrop(item){if(drops.some(d=>d.id===item.id))return drops.find(d=>d.id===item.id);if(!ITEM_ID[item.k]&&item.k!=='map')return null;
+function addDrop(item){if(drops.some(d=>d.id===item.id))return drops.find(d=>d.id===item.id);if(!ITEM_ID[item.k]&&item.k!=='map'&&item.k!=='backpack')return null;
  const g=new THREE.Group(),it=itemMesh(item.k);if(item.k==='axe')it.rotation.z=Math.PI/2;it.position.set(0,.14,-.3);g.add(it);addOutline(it);
  const sh=new THREE.Mesh(new THREE.CircleGeometry(.42,20),new THREE.MeshBasicMaterial({color:0x3a2342,transparent:true,opacity:.18,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=.03;g.add(sh);
  g.scale.setScalar(1.35);g.position.set(item.x,groundY(item.x,item.z),item.z);islandG.add(g);const now=performance.now(),d={...item,g,it,t:0,born:now-(item.age||0),exp:now+DROP_LIFE-(item.age||0)};drops.push(d);return d}
 function removeDrop(id){const d=drops.find(q=>q.id===id);if(!d)return null;islandG.remove(d.g);drops.splice(drops.indexOf(d),1);return d}
 function nearDrop(){if(!me)return null;let best=null,bd=1.9;for(const d of drops){if(d.pending)continue;const dd=Math.hypot(d.x-me.pos.x,d.z-me.pos.z);if(dd<bd){bd=dd;best=d}}return best}
-function grantItem(k){const i=P.inv.indexOf(null);if(i<0)return false;P.inv[i]=k;store.set('th_player',P);renderBag();toast('Picked up the '+INAME[k].toLowerCase());tapSound();return true}
-function pickUp(d){if(P.inv.indexOf(null)<0){toast('Your backpack is full');return}
+function grantItem(k){const i=freeSlot();if(i<0)return false;P.inv[i]=k;store.set('th_player',P);renderBag();toast('Picked up the '+INAME[k].toLowerCase());tapSound();return true}
+function pickUp(d){if(freeSlot()<0){toast(P.pack?'Your backpack is full':'Your pockets are full');return}
  /* reach down with a hand, same as a whack, so everyone sees the grab */stopEmote();me.yaw=Math.atan2(d.x-me.pos.x,d.z-me.pos.z);me.c.act=null;startAct(me.c,'whack',()=>{});NET.fx(4);
  if(NET.on&&NET.ws&&NET.ws.readyState===1){d.pending=true;NET.send({t:'pick',id:d.id});setTimeout(()=>{d.pending=false},3000);return}
  removeDrop(d.id);grantItem(d.k)}
 function updateDrops(dt){const now=performance.now();for(const d of[...drops]){if(now>d.exp){removeDrop(d.id);puff&&puff(d.x,d.z,'#fff7e8',8);if(d.mine)toast('Your '+INAME[d.k].toLowerCase()+' washed away');continue}d.g.visible=d.exp-now>20e3||Math.floor(now/180)%2===0;d.t+=dt;d.it.position.y=.14+Math.max(0,Math.sin(d.t*2.2))*.06;d.g.rotation.y+=dt*.6}}
-$('#bBag').onclick=()=>toggleBag();
+$('#bBag').onclick=()=>toggleBag();renderBagIcon();
 $('#bJump').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();jump()});$('#eqChip').onclick=()=>equip(null);
 
 /* ---------- emotes ---------- */
@@ -1181,7 +1206,7 @@ $('#pFriend').onclick=()=>{const id=PS.id;if(!id)return;
 function renderFList(){const fl=friends(),el=$('#flist');$('#bSim').classList.toggle('hide',NET.on||!island||party.length>=4);
  if(!fl.length){el.innerHTML='<p class="fempty">No friends yet. Tap a player\'s name at the top of the screen to open their passport, then press Add Friend.</p>';return}
  el.innerHTML=fl.slice().sort((a,b)=>(party.some(p=>p.id===b.id)-party.some(p=>p.id===a.id))||a.name.localeCompare(b.name)).map(f=>{const a=fixApp({...(f.app||{})}),here=party.some(p=>p.id===f.id);
-  return`<button class="btn ghost frow" data-fid="${esc(f.id)}"><div class="av" style="--s:${esc(a.skin)};--h:${esc(a.hair==='none'?a.skin:a.hairC)}"></div><div class="fi"><span class="fn">${esc(f.name)}</span><span class="fh">${esc(f.home||'Home island not set')}</span></div>${here?'<span class="on">● Here now</span>':''}</button>`}).join('')}
+  return`<button class="btn ghost frow" data-fid="${esc(f.id)}"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="fi"><span class="fn">${esc(f.name)}</span><span class="fh">${esc(f.home||'Home island not set')}</span></div>${here?'<span class="on">● Here now</span>':''}</button>`}).join('')}
 $('#flist').addEventListener('click',e=>{const b=e.target.closest('[data-fid]');if(b)openPassport(b.dataset.fid)});
 function openPassport(id){let pl=party.find(p=>p.id===id),off=null;if(!pl){off=friends().find(f=>f.id===id);if(!off)return;pl=off}passScene();
  const you=!!pl.you,app=you?P.app:pl.app,name=you?(P.username||'You'):pl.name,home=you?myHome():pl.home;PS.id=id;PS.you=you;PS.unf=false;
@@ -1277,7 +1302,7 @@ function updateThomas(dt){const th=thomas;if(!th)return;if(hall&&hall.phase==='m
  th.pos.y=groundY(th.pos.x,th.pos.z);th.c.g.position.copy(th.pos);th.c.g.rotation.y=th.yaw;th.col.x=th.pos.x;th.col.z=th.pos.z;
  animChar(th.c,dt,moving,spd);if(thr){const A=th.c.arms,w=Math.sin(T*19);A[0].rotation.z=-2.5+w*.55;A[1].rotation.z=2.5+w*.55;A[0].rotation.x=A[1].rotation.x=Math.sin(T*11)*.3}/* arms flailing as he runs */if(th.talk>0){const k=Math.min(1,th.talk,TALK-th.talk);th.c.head.rotation.x=(Math.sin(T*9)*.13+.06)*k;th.c.head.rotation.z+=Math.sin(T*4.5)*.06*k}else th.c.head.rotation.x=0;th.c.tail.rotation.y=Math.sin(T*(thr?9:2.6))*.4;th.c.tail.rotation.x=(thr?-.9:-.15)+Math.sin(T*1.7)*.12;
  {const tk=th.talk>0;if(th.c.tag)th.c.tag.visible=!tk;if(me&&me.c.tag&&P.username)me.c.tag.visible=!tk}// name tags step aside for the close-up
- if(th.talk>0){V.set(th.pos.x,th.pos.y+1.85,th.pos.z).project(cam);const b=$('#bubble');b.style.left=(V.x*.5+.5)*gW()+'px';b.style.top=Math.max((-V.y*.5+.5)*gH(),b.offsetHeight+84)+'px'}}/* keep clear of the name boxes */
+ updateThBub();if(th.talk>0){V.set(th.pos.x,th.pos.y+1.85,th.pos.z).project(cam);const b=$('#bubble');b.style.left=(V.x*.5+.5)*gW()+'px';b.style.top=Math.max((-V.y*.5+.5)*gH(),b.offsetHeight+84)+'px'}}/* keep clear of the name boxes */
 // Thomas knows his island: a random fact, built from the island itself
 function islandFact(){const n=(island&&island.name)||'this island',nT=trees.filter(t=>Math.hypot(t.x,t.z)<29).length,nP=trees.length-nT,ns=signs.length,here=party.length;
  const F=[`${n} has ${nT} trees and ${nP} palm trees. I've napped under every one.`,
@@ -1307,7 +1332,9 @@ function talkThomas(){if(thomas.talk>0&&!$('#bubble').classList.contains('hide')
  const nm=(P.username||'').trim()||'friend',sorry=thomas.chasedMe&&Date.now()-thomas.chasedMe<300000,now=performance.now();let line;
  thomas.pages=null;stopEmote();me.yaw=Math.atan2(thomas.pos.x-me.pos.x,thomas.pos.z-me.pos.z);thomas.talkYaw=Math.atan2(me.pos.x-thomas.pos.x,me.pos.z-thomas.pos.z)+1.05;/* he faces the camera, with you just off to one side */
  if(sorry){line=CAREFUL[Math.floor(Math.random()*CAREFUL.length)];thomas.chasedMe=0}
- else if(!P.metThomas){giveGifts();P.thomasQ=[0,1,2,4,6,-1];store.set('th_player',P);line=`Hi ${nm}! I'm Thomas. Welcome to ${(island&&island.name)||'the island'}! Here, take these: a camera and a map. They're in your backpack now.`}
+ else if(!P.metThomas){giveThomas(['backpack']);P.metThomas=true;save('met thomas',true);line=`Hi ${nm}! I'm Thomas. Welcome to ${(island&&island.name)||'the island'}! You'll need somewhere to keep things, so here's a starter backpack. Open your pockets and drag it onto the empty box to put it on!`}
+ else if(!P.pack){if(!P.inv.includes('backpack')&&!drops.some(d=>d.k==='backpack')){giveThomas(['backpack']);line='Lost your backpack? Here, I had a spare. Drag it onto the empty box to put it on!'}else line='Put your backpack on first! Open your pockets and drag it onto the empty box.'}
+ else if(!P.gotKit){giveThomas(['axe','camera','map']);P.gotKit=true;P.thomasQ=[0,1,2,4,6,-1];save('thomas kit',true);line=`That backpack suits you, ${nm}! Now you have room for these: an axe, a camera and a map.`}
  else if(mayorNeedsHouse()){srv({t:'thomas_house'});line=`You're the mayor of ${island.name}! Every mayor needs a home, so this little house is for you. Take it out of your backpack and build it somewhere nice. Choose well: it stays put!`}
  else if(P.thomasMail|0){const g=P.thomasMail|0;line=g>1?`Thank you for the ${g} photos, ${nm}! They're going straight on my fridge.`:`Thank you for the photo, ${nm}! It's going straight on my fridge.`;P.thomasMail=0;save('thomas mail')}
  else if(P.thomasQ&&P.thomasQ.length){const k=P.thomasQ.shift();store.set('th_player',P);line=k<0?'That\'s all for now. Come and talk to me any time for more tips!':TIPS[k];thomas.lastNew=now}
@@ -1316,9 +1343,13 @@ function talkThomas(){if(thomas.talk>0&&!$('#bubble').classList.contains('hide')
  sayThomas(line)}
 const SMALL=['Oh, hello again, NAME!','Lovely day for a walk, isn\'t it?','Come back in a little while. I\'ll think of another tip!','I was just counting the trees. I lost count.','Have you been down to the dock lately?'];
 
-function giveGifts(){if(P.metThomas)return;const got=[];for(const k of['camera','map']){if(P.inv.includes(k))continue;const i=P.inv.indexOf(null);if(i<0){drops.length<99&&addDrop({id:'d_'+Date.now().toString(36)+k,k,x:me.pos.x,z:me.pos.z+1,by:'thomas'});continue}P.inv[i]=k;got.push(k)}
- P.metThomas=true;save('thomas gifts',true);renderBag();tapSound();const bb=$('#bBag');bb.classList.remove('boing');void bb.offsetWidth;bb.classList.add('boing');setTimeout(()=>bb.classList.remove('boing'),400);
- if(!got.length)toast('Your backpack is full, so Thomas set them down next to you')}
+function giveThomas(ks){let lost=0;for(const k of ks){if(P.inv.includes(k))continue;const i=freeSlot();if(i<0){lost++;drops.length<99&&addDrop({id:'d_'+Date.now().toString(36)+k,k,x:me.pos.x,z:me.pos.z+1,by:'thomas'});continue}P.inv[i]=k}
+ store.set('th_player',P);renderBag();tapSound();const bb=$('#bBag');bb.classList.remove('boing');void bb.offsetWidth;bb.classList.add('boing');setTimeout(()=>bb.classList.remove('boing'),400);
+ if(lost)toast('No room, so Thomas set it down next to you')}
+/* a thought bubble drifts over Thomas whenever he has something to give you or tell you */
+function thomasHas(){return!P.metThomas||(!P.pack&&!P.inv.includes('backpack'))||(!!P.pack&&!P.gotKit)||mayorNeedsHouse()||(P.thomasMail|0)>0||!!(P.thomasQ&&P.thomasQ.length)}
+function updateThBub(){const el=$('#thBub'),th=thomas,show=!!(th&&mode==='play'&&!hall&&!(th.talk>0)&&!(th.flee>0)&&thomasHas()&&th.c.g.visible);el.classList.toggle('hide',!show);if(!show)return;
+ V.set(th.pos.x+Math.sin(T*1.3)*.18,th.pos.y+1.95+Math.sin(T*2.1)*.08,th.pos.z).project(cam);el.style.display=V.z>1?'none':'';el.style.left=(V.x*.5+.5)*gW()+'px';el.style.top=(-V.y*.5+.5)*gH()+'px'}
 /* ---------- time of day: follows the host's clock ---------- */
 const TOD={shift:0,n:0,last:''},C3=c=>new THREE.Color(c),tmpC=new THREE.Color();
 const SKY=[C3('#86d8f2'),C3('#0c1433'),C3('#f0906e')],WAT=[C3('#36b8c9'),C3('#0e3556')],HSK=[C3('#f6ecdc'),C3('#6f86d8')],HGR=[C3('#5fa4b6'),C3('#152842')],SUNC=[C3('#fff0d0'),C3('#aebfff'),C3('#ffb070')];
@@ -1384,9 +1415,16 @@ let cTab=0,cFirst=false,cYaw=0,A=null;
 let HIR=null;const HIC={};
 function hairIcon(st,col){const key=st+col;if(HIC[key])return HIC[key];
  if(!HIR){HIR={r:new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true}),sc:new THREE.Scene(),cam:new THREE.PerspectiveCamera(30,1,.1,10)};HIR.r.setSize(96,96);HIR.r.setClearColor(0,0);
-  HIR.sc.add(new THREE.HemisphereLight('#fff4e0','#c9b79a',.9));const d=new THREE.DirectionalLight('#fffaf0',.6);d.position.set(1.5,2,3);HIR.sc.add(d);HIR.cam.position.set(.95,.25,2.75);HIR.cam.lookAt(0,-.16,0)}
+  HIR.sc.add(new THREE.HemisphereLight('#ffffff','#d8cdbd',.62));const d=new THREE.DirectionalLight('#fffaf0',.42);d.position.set(1.5,2,3);HIR.sc.add(d);HIR.cam.position.set(.95,.25,2.75);HIR.cam.lookAt(0,-.16,0)}
  const g=new THREE.Group();g.add(new THREE.Mesh(toyG(1,40,30),tm('#fbefd9')));buildHair(st,g,tm(col,true));if(st==='none'){}g.rotation.y=-.25;HIR.sc.add(g);
  HIR.r.render(HIR.sc,HIR.cam);HIR.sc.remove(g);return HIC[key]=HIR.r.domElement.toDataURL()}
+/* name plates show a little portrait of the player's real head: skin, hair, face (and lash for girls) */
+const HPC={};
+function headPic(a){a=fixApp({...(a||{})});const key=[a.skin,a.hair,a.hairC,a.gender].join('|');if(HPC[key])return HPC[key];hairIcon('none','#000');
+ const g=new THREE.Group(),shape=new THREE.Group();g.add(shape);shape.add(mesh(toyG(1,40,30),tm(a.skin||'#f6c9a0')));buildHair(a.hair,shape,tm(a.hairC||'#6b3e22',true));
+ const fm=new THREE.Mesh(FACEG(),new THREE.MeshToonMaterial({map:faceTex(a.gender==='girl',false),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));fm.renderOrder=2;shape.add(fm);addOutline(g);
+ g.rotation.y=.12;HIR.sc.add(g);const c0=HIR.cam.position.clone(),w0=OL.w.value,a0=OL.asp.value;HIR.cam.position.set(.22,.14,2.2);HIR.cam.lookAt(0,.02,0);HIR.r.setSize(128,128);OL.w.value=.045;OL.asp.value=1;
+ HIR.r.render(HIR.sc,HIR.cam);const url=HIR.r.domElement.toDataURL();HIR.sc.remove(g);HIR.cam.position.copy(c0);HIR.cam.lookAt(0,-.16,0);HIR.r.setSize(96,96);OL.w.value=w0;OL.asp.value=a0;return HPC[key]=url}
 function renderCustom(){$('#ctabs').innerHTML=CUS.map((t,i)=>`<button class="tab ${i===cTab?'on':''}" data-tab="${i}">${t.tab}</button>`).join('');
  $('#crows').innerHTML=CUS[cTab].rows.map(r=>{
   if(r.t==='range')return`<label class="crow"><span>${r.l}</span><input type="range" min="${r.min}" max="${r.max}" step="0.01" value="${A.height}" data-k="height"></label>`;
@@ -1397,7 +1435,7 @@ function renderCustom(){$('#ctabs').innerHTML=CUS.map((t,i)=>`<button class="tab
 $('#ctabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){cTab=+b.dataset.tab;renderCustom();}});
 $('#crows').addEventListener('click',e=>{const b=e.target.closest('[data-k][data-v]');if(!b)return;A[b.dataset.k]=b.dataset.v;applyA();renderCustom()});
 $('#crows').addEventListener('input',e=>{if(e.target.dataset.k==='height'){A.height=+e.target.value;applyA()}if(e.target.id==='uname'){A.username=e.target.value.replace(/[^\w ]/g,'').slice(0,14);if(e.target.value!==A.username)e.target.value=A.username}});
-function applyA(){const{username,...app}=A;P.app=app;const keep=P.username;P.username=username.trim()||' ';makeMe();P.username=keep;if(me.c.tag)me.c.tag.visible=!!username.trim();me.c.g.rotation.y=cYaw}
+function applyA(){const{username,...app}=A;app.pack=P.pack||null;P.app=app;const keep=P.username;P.username=username.trim()||' ';makeMe();P.username=keep;if(me.c.tag)me.c.tag.visible=!!username.trim();me.c.g.rotation.y=cYaw}
 $('#cRand').onclick=()=>{const u=A.username;A={...randomApp(),username:u};applyA();renderCustom()};
 $('#cDone').onclick=()=>{const u=(A.username||'').trim()||'Islander';
  const{username,...app}=A;P.app=app;P.username=u;NET.saveSess();makeMe();save('customize',true);DB.op('Customization','upsert',{player_id:P.id,...app});
@@ -1745,7 +1783,7 @@ $('#phSave').onclick=async()=>{if(!curPhoto)return;const d=new Date(curPhoto.t||
 $('#phDel').onclick=()=>{if(!curPhoto)return;if(!delArm){delArm=true;$('#phDel').textContent='Tap again to delete';return}photos=photos.filter(p=>p!==curPhoto);savePhotos();curPhoto=null;toast('Photo deleted');openPhotos()};
 $('#phSend').onclick=()=>{if(!curPhoto)return;const fl=friends();
  $('#sendList').innerHTML=`<button class="btn ghost frow" data-to="thomas"><div class="av cat"></div><div class="fi"><span class="fn">Thomas</span><span class="fh">The island cat</span></div></button>`+
-  (fl.length?fl.map(f=>{const a=fixApp({...(f.app||{})});return`<button class="btn ghost frow" data-to="${esc(f.id)}"><div class="av" style="--s:${esc(a.skin)};--h:${esc(a.hair==='none'?a.skin:a.hairC)}"></div><div class="fi"><span class="fn">${esc(f.name)}</span><span class="fh">${esc(f.home||'')}</span></div></button>`}).join('')
+  (fl.length?fl.map(f=>{const a=fixApp({...(f.app||{})});return`<button class="btn ghost frow" data-to="${esc(f.id)}"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="fi"><span class="fn">${esc(f.name)}</span><span class="fh">${esc(f.home||'')}</span></div></button>`}).join('')
   :'<p class="fempty">Add friends from their passport to send them photos too.</p>');openModal('mSend')};
 $('#sendList').addEventListener('click',async e=>{const b=e.target.closest('[data-to]');if(!b||!curPhoto||b.disabled)return;const to=b.dataset.to;
  if(to==='thomas'){P.thomasMail=(P.thomasMail|0)+1;save('mail thomas',true);closeModals();toast('Sent to Thomas! Say hi to him next time.');return}
@@ -1798,7 +1836,7 @@ function upsertMember(m0){const{t,kicked,by,demoted,...m}=m0;const was=roles.mem
  if(!NET.on&&island&&!island.remote){island.members=roles.members;DB.putIsland(island)}}
 /* the house sits in your backpack while it's yours to build on this island */
 function syncHouseItem(){if(!island)return;const m=myMember(),want=!!m.ready&&!m.house&&['mayor','co_mayor','islander'].includes(roleOf(myId()));const i=P.inv.indexOf('house');
- if(want&&i<0){const j=P.inv.indexOf(null);if(j>=0){P.inv[j]='house';if(mode==='play')toast('You have a house in your backpack!')}}
+ if(want&&i<0){const j=freeSlot();if(j>=0){P.inv[j]='house';if(mode==='play')toast('You have a house in your backpack!')}}
  if(!want&&i>=0){P.inv[i]=null;if(P.eq==='house')equip(null)}store.set('th_player',P);if(bagOpen)renderBag()}
 function mayorNeedsHouse(){if(!island||roleOf(myId())!=='mayor')return false;const m=myMember();return!m.house&&!m.ready}
 
@@ -1853,7 +1891,7 @@ function layoutHall(){const S=hallSpot(),list=[...hall.seats.filter(id=>id!==hal
 function applyFloor(){const S=hall.spot,f=hall.base[hall.floor]?hall.floor:hall.by;hall.floor=f;hall.at={...hall.base};
  if(f!==hall.by){hall.at[hall.by]={...hall.base[f],stand:false};hall.at[f]={x:S.x,z:S.z,yaw:-Math.PI/2,stand:true}}
  for(const id in hall.at){const c=seatedC(id);if(c&&hall.at[id].stand&&c.emote&&c.emote.k==='sit')c.emote=null}}
-function renderReactBar(){const on=!!hall&&hall.phase==='meet'&&hall.by!==myId()&&!!hall.at[myId()]&&!hall.vote;$('#reactBar').classList.toggle('hide',!on)}
+function renderReactBar(){const on=!!hall&&hall.phase==='meet'&&!!hall.at[myId()]&&!hall.vote;$('#reactBar').classList.toggle('hide',!on);document.documentElement.classList.toggle('hallrun',!!hall&&hall.by===myId())}
 $('#reactBar').innerHTML=REACTS.map(k=>`<button class="btn ghost" data-react="${k}" type="button">${REACT_NAME[k]}</button>`).join('');
 $('#reactBar').addEventListener('click',e=>{const b=e.target.closest('[data-react]');if(b)doReact(b.dataset.react)});
 function renderHallBar(){renderReactBar();const bar=$('#hallBar'),show=!!hall&&hall.phase==='meet'&&hall.by===myId()&&!hall.welcome;bar.classList.toggle('hide',!show);if(!show)return;
