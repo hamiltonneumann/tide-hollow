@@ -289,8 +289,9 @@ export class Island extends DurableObject {
       if (this.roleOf(id) === 'banned') { this.players.delete(ws); this.send(ws, { t: 'error', error: 'banned' }); return ws.close(4006, 'banned'); }
       { const mm = this.members.get(id); if (mm && mm.name !== me.name) { mm.name = me.name; this.persist(id); } }
       me.ready = true;
+      await this.loadCivic();
       const online = this.list().length;
-      this.send(ws, { t: 'welcome', island: this.island, items: SIGNS_LIVE ? this.items : [], drops: this.liveDrops(), owner: this.island.owner, members: this.memberList(), players: this.list(), host: this.hostId(), tzo: this.hostTzo(), you: id, intro_needed });
+      this.send(ws, { t: 'welcome', island: this.island, items: SIGNS_LIVE ? this.items : [], drops: this.liveDrops(), owner: this.island.owner, members: this.memberList(), players: this.list(), host: this.hostId(), tzo: this.hostTzo(), you: id, intro_needed, civic: this.civicPub() });
       this.others(ws, { t: 'join', player: this.pub(me) });
       if (this.hall) { // a meeting is on: you're summoned straight to your seat
         const h = this.hall; if (h.by !== id && !h.seats.includes(id)) h.seats.push(id);
@@ -389,6 +390,7 @@ export class Island extends DurableObject {
         if (!Number.isFinite(x) || !Number.isFinite(z) || Math.hypot(x, z) > 34) return;
         const gx = Math.round(x), gz = Math.round(z); // houses sit on the grid, 4 by 4 cells each
         for (const o of this.members.values()) if (o.house && Math.abs(o.house.x - gx) < 4 && Math.abs(o.house.z - gz) < 4) return this.send(ws, { t: 'house_no' });
+        { const th = (await this.loadCivic()).th; if (th && Math.abs(th.x - gx) < 6 && Math.abs(th.z - gz) < 4) return this.send(ws, { t: 'house_no', what: 'townhall' }); } // the town hall is 8 by 4 cells
         mm.house = { x: gx, z: gz, rot: Math.round((+m.rot || 0) * 100) / 100 }; mm.ready = false;
         this.persist(p.id); this.log(p.id, 'house', mm.house.x + ',' + mm.house.z);
         this.ctx.waitUntil(sheets(this.env, 'addStats', { island_code: this.island.code, items_placed: 1 }).catch(() => {}));
@@ -407,6 +409,30 @@ export class Island extends DurableObject {
         if (this.roleOf(p.id) !== 'mayor' || !mm || !mm.house || ['mayor', 'co_mayor', 'islander'].includes(this.roleOf(id))) return;
         mm.house = null; mm.ready = false; mm.style = null; this.persist(id); this.log(p.id, 'house_del', id);
         this.others(null, { t: 'member', ...this.pubMember(id) });
+        break;
+      }
+      case 'thomas_th': { // Thomas hands a new mayor the town hall, before their house
+        const cv = await this.loadCivic(); if (this.roleOf(p.id) !== 'mayor' || cv.th || cv.thReady) return;
+        cv.thReady = true; await this.saveCivic(); this.send(ws, { t: 'civic', ...this.civicPub(false) });
+        break;
+      }
+      case 'townhall': { // the mayor places the town hall: 8 by 4 cells, can't be moved afterwards
+        const cv = await this.loadCivic(), x = +m.x, z = +m.z;
+        if (this.roleOf(p.id) !== 'mayor' || cv.th || !cv.thReady || !Number.isFinite(x) || !Number.isFinite(z) || Math.hypot(x, z) > 34) return;
+        const gx = Math.round(x), gz = Math.round(z);
+        for (const o of this.members.values()) if (o.house && Math.abs(o.house.x - gx) < 6 && Math.abs(o.house.z - gz) < 4) return this.send(ws, { t: 'house_no', what: 'townhall' });
+        cv.th = { x: gx, z: gz }; cv.thReady = false; await this.saveCivic(); this.log(p.id, 'townhall', gx + ',' + gz);
+        this.ctx.waitUntil(sheets(this.env, 'addStats', { island_code: this.island.code, items_placed: 1 }).catch(() => {}));
+        this.others(null, { t: 'civic', ...this.civicPub(false) });
+        break;
+      }
+      case 'path': { // islanders lay or lift one 1 m tile of sand path (free, no approval)
+        const cv = await this.loadCivic(), x = Math.round(+m.x), z = Math.round(+m.z), add = m.op !== 'remove';
+        if (!['mayor', 'co_mayor', 'islander'].includes(this.roleOf(p.id)) || !Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 45 || Math.abs(z) > 45) return;
+        const i = cv.paths.findIndex(q => q[0] === x && q[1] === z);
+        if (add) { if (i >= 0 || cv.paths.length >= 3000) return; cv.paths.push([x, z]); } else { if (i < 0) return; cv.paths.splice(i, 1); }
+        await this.saveCivic();
+        this.others(ws, { t: 'path', op: add ? 'add' : 'remove', x, z });
         break;
       }
       case 'thomas_house': { // Thomas hands the mayor their house in the intro
@@ -441,6 +467,10 @@ export class Island extends DurableObject {
 
   // ---------- roles ----------
   roleOf(id) { if (this.island && id === this.island.owner) return 'mayor'; const m = this.members.get(id); return m ? m.role : 'visitor'; }
+  // the island's shared builds: town hall + sand paths, kept in this island's own storage (not the sheet)
+  async loadCivic() { if (!this.civic) { const c = await this.ctx.storage.get('civic'); this.civic = { th: (c && c.th) || null, thReady: !!(c && c.thReady), paths: (c && Array.isArray(c.paths)) ? c.paths : [] }; } return this.civic; }
+  async saveCivic() { await this.ctx.storage.put('civic', this.civic); }
+  civicPub(withPaths = true) { const c = this.civic || { th: null, thReady: false, paths: [] }; return withPaths ? { th: c.th, thReady: c.thReady, paths: c.paths } : { th: c.th, thReady: c.thReady }; }
   member(id) { let m = this.members.get(id); if (!m) { m = { name: this.nameOf(id) || '', role: 'visitor', kicks: 0, ready: false, house: null }; this.members.set(id, m); } if (id === this.island.owner) m.role = 'mayor'; return m; }
   nameOf(id) { for (const q of this.players.values()) if (q.id === id) return q.name; const m = this.members.get(id); return m && m.name; }
   pubMember(id) { const m = this.members.get(id) || {}; return { id, name: m.name || this.nameOf(id) || '', role: this.roleOf(id), kicks: m.kicks | 0, ready: !!m.ready, house: m.house || null, style: m.style || null }; }
@@ -583,8 +613,9 @@ How you talk: warm, cheerful, a little playful and cat-like, the occasional "mrr
 What is real in this game (only talk about these as real; for anything else, be playful and vague, and never promise new items or features):
 - Islands have grass, sand, a dock, trees and palm trees. You can swim a little way out, but the sea gets big fast.
 - You gave new players a backpack, then an axe (shake or chop trees), a camera (take photos) and a map (tap it to plant a flag).
-- The mailbox by the dock sends photos to friends, or to you.
-- The mayor can call a town hall meeting to vote on islanders, and islanders get a house.
+- Each islander's mailbox sits in front of their house and sends photos to friends, or to you.
+- The mayor builds the town hall first (you hand it over), then their house. Meetings are held in front of the town hall to vote on islanders, and islanders get a house.
+- Islanders can visit the town hall for Building Permits; the first permit is a sand path they can lay on the ground.
 - Players can chat, do emotes, and invite friends with the island code.
 - There is no fighting and there are no monsters here; the island is peaceful.
 Right now: it is ${s(c.time, 20) || 'daytime'} on the island${here ? `; players here: ${here}` : ''}${c.trees ? `; the island has ${+c.trees || 0} trees and ${+c.palms || 0} palms` : ''}.
