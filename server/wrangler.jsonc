@@ -5,6 +5,8 @@
   "compatibility_date": "2025-11-01",
   "assets": { "directory": "../public" },
   "durable_objects": { "bindings": [{ "name": "ISLAND", "class_name": "Island" }, { "name": "MAILBOX", "class_name": "Mailbox" }] },
+  // Workers AI: Thomas chats through it (no API key needed; billed to the Cloudflare account, free daily allowance)
+  "ai": { "binding": "AI" },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Island"] }, { "tag": "v2", "new_sqlite_classes": ["Mailbox"] }],
   // Google OAuth Web client id (public, not a secret). Empty = username-only accounts.
   "vars": { "GOOGLE_CLIENT_ID": "308725205781-q7vkfgvt5rsnclaidptdv2ve33dtshtn.apps.googleusercontent.com" }

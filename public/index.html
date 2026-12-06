@@ -234,7 +234,7 @@ html.hallrun #reactBar{bottom:calc(max(14px,var(--sb)) + 62px)}
 #chatBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(8px,var(--st)) + 76px);z-index:9;display:flex;flex-direction:column;gap:8px;padding:8px;width:min(560px,calc(var(--gw) - 24px))}
 #chatBar .crow{display:flex;gap:8px}
 #chatBar input{flex:1;min-width:0}#chatBar .btn{flex:none;min-height:48px;padding:6px 14px}
-.say{position:fixed;z-index:4;transform:translate(-50%,-100%);font-weight:800;font-size:16px;line-height:1.2;padding:5px 12px;pointer-events:none;max-width:260px;text-align:center;overflow-wrap:anywhere;background:#fff;border:3px solid var(--ink);border-radius:14px;box-shadow:0 3px 0 var(--ink);animation:pop .3s cubic-bezier(.3,1.6,.5,1)}
+.say.think span{display:inline-block;animation:thk 1s ease-in-out infinite alternate}@keyframes thk{from{opacity:.35}to{opacity:1}}.say{position:fixed;z-index:4;transform:translate(-50%,-100%);font-weight:800;font-size:16px;line-height:1.2;padding:5px 12px;pointer-events:none;max-width:260px;text-align:center;overflow-wrap:anywhere;background:#fff;border:3px solid var(--ink);border-radius:14px;box-shadow:0 3px 0 var(--ink);animation:pop .3s cubic-bezier(.3,1.6,.5,1)}
 .snm{position:absolute;left:10px;top:-15px;font-size:14px;line-height:1;padding:5px 11px 4px;border:3px solid var(--ink);border-radius:999px;box-shadow:0 2px 0 var(--ink);white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis;transform:rotate(-3deg)}
 .say.named,#bubble.named{padding-top:13px;min-width:min(120px,calc(var(--gw) - 40px));margin-top:-8px}#bubble.named{padding-top:15px}
 .say::after{content:"";position:absolute;left:calc(50% - 8px);bottom:-12px;border:8px solid transparent;border-top:10px solid var(--ink)}
@@ -1177,19 +1177,29 @@ const says=[];
 function namePill(name,col){const b=document.createElement('b');b.className='snm';b.textContent=name;col=col||'#ffc93c';b.style.background=col;
  const c=new THREE.Color(col),l=.2126*c.r+.7152*c.g+.0722*c.b;b.style.color=l>.45?'#3a2342':'#fff';return b}
 function speakerName(who){return String((who===me?P.username:who.name||who.c.name)||'').trim()}
-function sayOver(who,text){text=String(text||'').replace(/\s+/g,' ').trim().slice(0,80);if(!text||!who||!who.c)return;
+function sayOver(who,text,max){text=String(text||'').replace(/\s+/g,' ').trim().slice(0,max||80);if(!text||!who||!who.c)return;
  for(let i=says.length-1;i>=0;i--)if(says[i].who===who){says[i].d.remove();says.splice(i,1)}
  if(hall&&hall.phase==='meet'&&(who===me?myId():who.id)===hall.floor)hall.talk=Math.min(6,2+text.length*.06);/* everyone nods along */
  const d=document.createElement('div');d.className='say';const nm=speakerName(who);if(nm){d.classList.add('named');d.append(namePill(nm,who===me?P.app.topC:(who.app&&who.app.topC)||who.c.shirt))}const tx=document.createElement('span');tx.textContent=text;d.append(tx);$('#says').appendChild(d);says.push({who,d,life:Math.min(9,3.5+text.length*.08)})}
 function updateSays(dt){for(let i=says.length-1;i>=0;i--){const s=says[i];s.life-=dt;const c=s.who.c;
  if(s.life<=0||!c||!c.g.parent){s.d.remove();says.splice(i,1);continue}
- c.head.getWorldPosition(V2);V.set(V2.x,V2.y+1.05,V2.z).project(cam);s.d.style.left=(V.x*.5+.5)*gW()+'px';s.d.style.top=(-V.y*.5+.5)*gH()+'px';s.d.style.opacity=Math.min(1,s.life*2);s.d.style.display=V.z>1?'none':''}}
+ c.head.getWorldPosition(V2);V.set(V2.x,V2.y+1.05,V2.z).project(cam);s.d.style.left=(V.x*.5+.5)*gW()+'px';s.d.style.top=Math.max((-V.y*.5+.5)*gH(),s.d.offsetHeight+84)+'px';/* stays clear of the name boxes */s.d.style.opacity=Math.min(1,s.life*2);s.d.style.display=V.z>1?'none':''}}
 function openChat(noKeys){if(mode!=='play')return;if(bagOpen)toggleBag(false);renderEmotes();$('#chatBar').classList.remove('hide');$('#bChat').classList.add('on');
  if(!noKeys&&!(touchMode||matchMedia('(pointer:coarse)').matches))setTimeout(()=>$('#chatIn').focus(),30)}/* on phones the keyboard waits for a tap on the text box, so the emotes stay in view */
 function closeChat(){$('#chatIn').blur();$('#chatBar').classList.add('hide');$('#bChat').classList.remove('on')}
 $('#bChat').onclick=()=>$('#chatBar').classList.contains('hide')?openChat():closeChat();
 $('#chatX').onclick=closeChat;
-$('#chatBar').addEventListener('submit',e=>{e.preventDefault();const t=$('#chatIn').value.replace(/\s+/g,' ').trim().slice(0,80);$('#chatIn').value='';if(t&&me){sayOver(me,t);NET.send({t:'chat',text:t})}closeChat()});
+$('#chatBar').addEventListener('submit',e=>{e.preventDefault();const t=$('#chatIn').value.replace(/\s+/g,' ').trim().slice(0,80);$('#chatIn').value='';if(t&&me){sayOver(me,t);NET.send({t:'chat',text:t});askThomas(t)}closeChat()});
+/* talking to Thomas: say something near him and he answers (an AI on the server writes his lines); with other players close by, start with "Thomas" */
+const TH_EAR=5.5;
+function askThomas(t){const th=thomas;if(!th||!me||mode!=='play'||(hall&&hall.phase==='meet')||th.talk>0||th.flee>0)return;const dd=q=>Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z);if(dd(me)>TH_EAR)return;
+ const crowd=bots.some(b=>b.pos&&b.c&&b.c.g.parent&&dd(b)<TH_EAR+1.5);if(crowd&&!/^\s*thomas\b/i.test(t))return;
+ if(NET.on){if(NET.ws&&NET.ws.readyState===1)NET.send({t:'thomas',text:t,ctx:thomasCtx()});return}
+ thomasHear({op:'think',id:myId()});setTimeout(()=>thomasHear({op:'say',id:myId(),text:/\?/.test(t)&&Math.random()<.5?islandFact():pick(Math.random,SMALL.filter(l=>!/NAME/.test(l)))}),1200)}/* offline demo: no AI, so he answers with his usual lines */
+function thomasCtx(){const nT=trees.filter(t=>Math.hypot(t.x,t.z)<29).length;return{time:($('#clock .t')||{}).textContent||'',trees:nT,palms:trees.length-nT,players:[P.username,...bots.map(b=>b.name||(b.c&&b.c.name))].filter(Boolean).slice(0,6)}}
+function thomasHear(m){const th=thomas;if(!th)return;const q=m.id===myId()?me:party.find(p=>p.id===m.id&&!p.you);th.listenTo=q||th.listenTo;
+ if(m.op==='think'){th.listen=15;th.c.emote=null;sayOver(th,'...');const sy=says[says.length-1];if(sy&&sy.who===th){sy.life=15;sy.d.classList.add('think')}return}
+ if(m.op==='say'&&m.text){sayOver(th,m.text,170);th.listen=Math.min(9,2.5+m.text.length*.06)}}
 $('#chatIn').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeChat()}});
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||paused)return;if(e.code==='Enter'&&mode==='play'&&!placing&&!target){e.preventDefault();e.stopImmediatePropagation();openChat()}},true);
 
@@ -1307,6 +1317,7 @@ function updateThomas(dt){const th=thomas;if(!th)return;if(hall&&hall.phase==='m
   if(dd>.12){catStep(th,tx,tz,2.4,dt);th.yaw=turnTo(th.yaw,Math.atan2(tx-th.pos.x,tz-th.pos.z),dt*10);moving=true;spd=.6;th.c.emote=null}
   else{if(!th.c.emote||th.c.emote.k!==src.c.emote.k)th.c.emote={k:src.c.emote.k,t:0};if(th.c.emote.k!=='sleep')th.yaw=turnTo(th.yaw,Math.atan2(cam.position.x-th.pos.x,cam.position.z-th.pos.z),dt*6)}}
  else if(th.talk>0){th.talk-=dt;if(th.pages&&th.pages.length)th.talk=Math.max(th.talk,1.2);th.yaw=turnTo(th.yaw,th.talkYaw,dt*8);if(th.talk<=0)$('#bubble').classList.add('hide')}
+ else if(th.listen>0){th.listen-=dt;const q=th.listenTo;if(q&&q.pos)th.yaw=turnTo(th.yaw,Math.atan2(q.pos.x-th.pos.x,q.pos.z-th.pos.z),dt*6)}/* stops and looks at whoever is talking to him */
  else if(photog(th)){const q=photog(th),lx=q===me?cam.position.x:q.pos.x,lz=q===me?cam.position.z:q.pos.z;th.yaw=turnTo(th.yaw,Math.atan2(lx-th.pos.x,lz-th.pos.z),dt*6)}// stops and looks into the lens
  else{const dx=s.x-th.pos.x,dz=s.z-th.pos.z,d=Math.hypot(dx,dz);
   // follow his route smoothly; if he fell behind (after a chat, an emote or a scare) he trots to catch up instead of jumping
@@ -1515,6 +1526,7 @@ const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,
   if(m.t==='sign'&&SIGNS_ON){if(m.op==='add'&&!signs.some(s=>s.id===m.item.id))addSign(m.item,true);const s=signs.find(q=>q.id===m.id);if(s&&m.op==='edit')retextSign(s,m.text);if(s&&m.op==='remove')dropSign(s)}
   if(m.t==='look'){const b=who(m.id);if(b){b.app=m.app;b.name=m.name;scene.remove(b.c.g);const hk=b.c.heldK;b.c=buildChar(b.app,b.name);setHeld(b.c,hk);b.c.g.position.copy(b.pos);scene.add(b.c.g);renderHUD()}}
   if(m.t==='chat'){const b=who(m.id);if(b)sayOver(b,m.text)}
+  if(m.t==='thomas')thomasHear(m);
   if(m.t==='mail'){toast((m.from||'A friend')+' sent you mail! Check the mailbox by the dock.');checkMail()}
   if(m.t==='lv'){const b=who(m.id);if(b){b.level=m.level;b.xp=0;renderHUD()}}
   onWorld(m)}
