@@ -180,6 +180,8 @@ input[type=range]{width:100%;accent-color:var(--coral);height:40px}
 /* inventory, emotes, clock, speech */
 #tools{position:fixed;right:max(12px,var(--sr));bottom:max(14px,var(--sb));display:flex;flex-direction:column;gap:10px;z-index:6}
 #tools .round.on,#side .round.on{background:var(--sun)}
+#bJump{display:none}html.touch #bJump{display:grid}
+#eqChip{position:fixed;right:calc(max(12px,var(--sr)) + 66px);bottom:max(14px,var(--sb));z-index:6;background:var(--coral)}#eqChip svg{width:60%;height:60%}
 :root{--slot:clamp(40px,calc(var(--gw)*.062),56px)}
 #bag{position:fixed;left:50%;transform:translateX(-50%);bottom:max(10px,var(--sb));display:flex;align-items:center;gap:6px;padding:7px;z-index:6;background:rgba(255,247,232,.88);border:3px solid var(--ink);border-radius:18px;box-shadow:0 4px 0 var(--ink);max-width:calc(var(--gw) - 150px)}
 .slot{flex:none;width:var(--slot);height:var(--slot);border:3px dashed rgba(58,35,66,.55);border-radius:12px;background:transparent;position:relative;padding:0}
@@ -194,8 +196,6 @@ html.bagopen #act,html.bagopen #cancelPlace{bottom:calc(max(10px,var(--sb)) + va
 #emotes .btn{display:flex;align-items:center;gap:8px;padding:6px 10px;font-size:16px;min-height:48px}
 #emotes svg{width:24px;height:24px;flex:none}
 #emotes .on{background:var(--sun)}
-#eqChip{position:fixed;right:calc(max(12px,var(--sr)) + 64px);bottom:max(14px,var(--sb));z-index:6;display:flex;align-items:center;gap:6px;min-height:52px;padding:4px 12px 4px 6px;font-size:16px}
-#eqChip svg{width:34px;height:34px}
 /* clock: island time (the host's clock), bottom left; taps pass through to the walk stick */
 #clock{position:fixed;left:max(18px,var(--sl));bottom:max(12px,var(--sb));z-index:4;pointer-events:none;color:#fffdf5;text-shadow:0 2px 0 rgba(58,35,66,.55),0 0 10px rgba(58,35,66,.35);line-height:1}
 #clock .t{font-size:50px;font-weight:800;letter-spacing:.02em;display:flex;align-items:baseline;gap:8px}
@@ -265,10 +265,11 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 <div id="clock" class="hide" aria-label="Island time"><div class="t"><span id="ckT"></span><small id="ckA"></small></div><div class="rule"></div><div class="d"><span id="ckD"></span><b id="ckW"></b></div></div>
 <button id="act" class="btn sun hide"></button>
 <div id="tools" class="hide">
+  <button class="round" id="bJump" aria-label="Jump" title="Jump" type="button"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M16 26V9M8.5 15.5 16 8l7.5 7.5"/><path d="M10 27h12" stroke-width="2.4" opacity=".5"/></svg></button>
   <button class="round" id="bBag" aria-label="Backpack" title="Backpack"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M12 7V6a4 4 0 0 1 8 0v1"/><path d="M7 14a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v12a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill="#ff9f43"/><path d="M10 19h12v7H10z" fill="#ffc93c"/><path d="M14 22h4"/></svg></button>
 </div>
 <div id="bag" class="hide"></div>
-<button id="eqChip" class="btn ghost hide"></button>
+<button id="eqChip" class="round hide" type="button" aria-label="Put away" title="Put away"><svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round"><path d="M9 9l14 14M23 9 9 23"/></svg></button>
 <div id="bubble" class="card hide"></div>
 <div id="vf" class="hide"><div class="fr"><i></i><b></b></div><div class="info"><span id="vfZ">35mm</span><span>1/125</span><span>f8</span><span>ISO 100</span><span class="n" id="vfN">30</span></div></div>
 <div id="zoomBox" class="hide"><button class="round" id="zIn" aria-label="Zoom in">+</button><button class="round" id="zOut" aria-label="Zoom out">−</button></div>
@@ -765,7 +766,7 @@ function addBot(name,app,host){if(party.length>=4){toast('This island is full (4
  bots.push(b);party.push(b);DB.session(island.code,'join',b.name);if(!host)toast(b.name+' hopped off the boat!');renderHUD()}
 function removeBot(id){const i=party.findIndex(p=>p.id===id);if(i<0)return;const was=hostOf();const b=party[i];party.splice(i,1);
  const bi=bots.indexOf(b);if(bi>=0){scene.remove(b.c.g);bots.splice(bi,1)}DB.session(island.code,'leave',b.name);toast(b.name+' sailed home');
- const nh=hostOf();if(was!==nh&&nh){toast('Host key passed to '+(nh.you?'you':nh.name));DB.session(island.code,'host_key',nh.you?P.username:nh.name)}renderHUD();if(!$('#mFriends').classList.contains('hide'))renderFriends()}
+ const nh=hostOf();if(was!==nh&&nh){DB.session(island.code,'host_key',nh.you?P.username:nh.name)}renderHUD();if(!$('#mFriends').classList.contains('hide'))renderFriends()}
 function renderFriends(){const h=hostOf();$('#plist').innerHTML=party.map(p=>`<div class="prow"><div class="av" style="--s:${esc((p.you?P.app:p.app).skin)};--h:${esc((p.you?P.app:p.app).hairC)}"></div><div class="pn">${p===h?crown:''}${esc(p.you?(P.username||'You')+' (you)':p.name)}</div>${p.you||p.net?'':`<button class="btn ghost" data-kick="${esc(p.id)}">Leaves</button>`}</div>`).join('');$('#bSim').classList.toggle('hide',NET.on);$('#simNote').textContent=NET.on?'Share your island code to invite friends. They show up here as soon as they land.':'Offline demo: real friends arrive when the game runs on its server.';$('#bSim').disabled=party.length>=4;$('#bSim').style.opacity=party.length>=4?.5:1}
 function botGrab(b,d){if(!drops.includes(d))return;b.c.act=null;startAct(b.c,'whack',()=>{});removeDrop(d.id);if(d.k!=='map')setHeld(b.c,d.k);toast(b.name+' picked up '+(d.mine?'your ':'the ')+INAME[d.k].toLowerCase())}
 function updateBots(dt){for(const b of bots){let moving=false;
@@ -782,7 +783,7 @@ function updateBots(dt){for(const b of bots){let moving=false;
  b.pos.y=groundY(b.pos.x,b.pos.z);b.c.g.position.copy(b.pos);animChar(b.c,dt,moving,.8)}}
 
 /* ---------- input ---------- */
-const keys={};let touchMode=false;
+const keys={};let touchMode=false;if(matchMedia('(pointer:coarse)').matches)document.documentElement.classList.add('touch');
 const sticks={L:null};
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;keys[e.code]=true;if(mode!=='play'||paused)return;
  if(e.code==='Escape'&&placing){equip(null);return}
@@ -795,17 +796,17 @@ addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 const gp=e=>ROT?{x:e.clientY,y:VW-e.clientX}:{x:e.clientX,y:e.clientY};
 // taps: one tap = action, two quick taps = jump
 let tapT=0,tapTimer=null;
-function tap(){if(P.eq==='camera'){doAction();return}/* camera: snap right away, no double-tap wait */const n=performance.now();if(n-tapT<320){clearTimeout(tapTimer);tapTimer=null;tapT=0;jump();return}
+function tap(touch){if(touch||P.eq==='camera'){doAction();return}/* phones jump with the button, so a tap is always action *//* camera: snap right away, no double-tap wait */const n=performance.now();if(n-tapT<320){clearTimeout(tapTimer);tapTimer=null;tapT=0;jump();return}
  tapT=n;tapTimer=setTimeout(()=>{tapTimer=null;doAction()},300)}
 cv.addEventListener('pointerdown',e=>{if(mode!=='play')return;
  if(e.pointerType==='mouse'){if(e.button===0&&!mapTapAt(gp(e)))tap();return}
- touchMode=true;try{cv.setPointerCapture(e.pointerId)}catch(x){}const g=gp(e);
+ touchMode=true;document.documentElement.classList.add('touch');try{cv.setPointerCapture(e.pointerId)}catch(x){}const g=gp(e);
  if(g.x<gW()*.5&&!sticks.L){sticks.L={id:e.pointerId,x0:g.x,y0:g.y,dx:0,dy:0,t0:performance.now()};const el=$('#stickL');el.style.left=g.x+'px';el.style.top=g.y+'px';el.classList.remove('hide');el.firstChild.style.transform='';return}
- tapStart[e.pointerId]={x:g.x,y:g.y,t:performance.now()}});
+ /* phones: the right side acts the instant your finger lands, even mid-run */if(!mapTapAt(g))tap(true)});
 const tapStart={};
 cv.addEventListener('pointermove',e=>{const st=sticks.L;if(!st||st.id!==e.pointerId)return;const g=gp(e);let dx=g.x-st.x0,dy=g.y-st.y0;const d=Math.hypot(dx,dy);if(d>50){dx*=50/d;dy*=50/d}st.dx=dx;st.dy=dy;$('#stickL').firstChild.style.transform=`translate(${dx}px,${dy}px)`});
 function endPtr(e){const st=sticks.L;if(st&&st.id===e.pointerId){sticks.L=null;$('#stickL').classList.add('hide');if(mapOpen&&e.type!=='pointercancel'&&Math.hypot(st.dx,st.dy)<10&&performance.now()-st.t0<350)mapTapAt({x:st.x0,y:st.y0});return}
- const t=tapStart[e.pointerId];delete tapStart[e.pointerId];if(!t||e.type==='pointercancel')return;const g=gp(e);if(Math.hypot(g.x-t.x,g.y-t.y)<16&&performance.now()-t.t<350&&!mapTapAt(g))tap()}
+ const t=tapStart[e.pointerId];delete tapStart[e.pointerId];if(!t||e.type==='pointercancel')return;const g=gp(e);if(Math.hypot(g.x-t.x,g.y-t.y)<24&&performance.now()-t.t<450&&!mapTapAt(g))tap(true)}
 cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
 
 /* ---------- player ---------- */
@@ -927,11 +928,11 @@ const ICON={sign:'<svg viewBox="0 0 32 32"><rect x="14" y="14" width="4" height=
  camera:'<svg viewBox="0 0 32 32" stroke-linejoin="round"><path d="M4 12a3 3 0 0 1 3-3h3l2-3h8l2 3h3a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#2b2b31" stroke="#3a2342" stroke-width="2.5"/><path d="M5.3 13h21.4" stroke="#c9ced6" stroke-width="2.4"/><circle cx="16" cy="18" r="6" fill="#c9ced6" stroke="#3a2342" stroke-width="2"/><circle cx="16" cy="18" r="3.6" fill="#1a1a1f"/><circle cx="16" cy="18" r="2" fill="#5fb8d0"/><circle cx="15" cy="17" r=".8" fill="#fff"/><rect x="22.5" y="6.8" width="3.4" height="2" rx=".8" fill="#e8505b" stroke="#3a2342" stroke-width="1.2"/></svg>'};
 const INAME={sign:'Sign',axe:'Axe',camera:'Camera',map:'Map'};let bagOpen=false,emOpen=false;
 function renderBag(){$('#bag').innerHTML=Array.from({length:8},(_,i)=>{const k=P.inv[i];return k?`<button data-slot="${i}" class="slot full ${P.eq===k||(k==='map'&&mapOpen)?'on':''}" data-item="${k}" aria-label="${INAME[k]}${P.eq===k?', holding: tap to put away':''}" title="${INAME[k]}">${ICON[k]}</button>`:`<div class="slot" data-slot="${i}" aria-hidden="true"></div>`}).join('')}
-function renderEq(){const c=$('#eqChip'),show=mode==='play'&&!!P.eq&&!bagOpen&&P.eq!=='sign';c.classList.toggle('hide',!show);if(show)c.innerHTML=ICON[P.eq]+'Put away';$('#bBag').classList.toggle('on',bagOpen)}
+function renderEq(){const c=$('#eqChip'),show=mode==='play'&&!!P.eq&&!bagOpen&&P.eq!=='sign';c.classList.toggle('hide',!show);$('#bBag').classList.toggle('on',bagOpen)}
 function toggleBag(v){bagOpen=v===undefined?!bagOpen:v;if(bagOpen&&!$('#chatBar').classList.contains('hide'))closeChat();renderBag();$('#bag').classList.toggle('hide',!bagOpen);document.documentElement.classList.toggle('bagopen',bagOpen);renderEq()}
 function equip(k){if(k&&!P.inv.includes(k))k=null;camZoom=1;if(k==='map'){toggleBag(false);mapTool();return}/* the map is read, not held */if(k)closeMap();camPitch=0;if(k&&k===P.eq)k=null;P.eq=k||null;store.set('th_player',P);if(me)setHeld(me.c,P.eq);NET.fx(7,P.eq?ITEM_ID[P.eq]:0);
  if(P.eq==='sign'&&mode==='play')startPlacing();else cancelPlacing();renderBag();renderEq()}
-$('#bag').addEventListener('click',e=>{if(bagDrag.ate){bagDrag.ate=false;return}const b=e.target.closest('[data-item]');if(b)equip(b.dataset.item)});
+$('#bag').addEventListener('click',e=>{if(bagDrag.ate){bagDrag.ate=false;return}if(e.isTrusted&&bagDrag.tapT&&performance.now()-bagDrag.tapT<800){bagDrag.tapT=0;return}const b=e.target.closest('[data-item]');if(b)equip(b.dataset.item)});
 /* drag an item: onto another slot to reorder, or out of the backpack to drop it on the ground */
 const bagDrag={el:null,ate:false};
 $('#bag').addEventListener('pointerdown',e=>{const b=e.target.closest('.slot.full');if(!b)return;const g=gp(e);bagDrag.el=null;bagDrag.src={i:+b.dataset.slot,k:b.dataset.item,b,x:g.x,y:g.y,id:e.pointerId}});
@@ -940,7 +941,7 @@ addEventListener('pointermove',e=>{const d=bagDrag.src;if(!d||d.id!==e.pointerId
  bagDrag.el.style.left=g.x+'px';bagDrag.el.style.top=g.y+'px';
  const over=document.elementFromPoint(e.clientX,e.clientY),sl=over&&over.closest('#bag .slot');$$('#bag .slot').forEach(x=>x.classList.toggle('hover',x===sl&&+x.dataset.slot!==d.i));
  bagDrag.el.classList.toggle('out',!(over&&over.closest('#bag')))});
-function endBagDrag(e){const d=bagDrag.src;if(!d||d.id!==e.pointerId)return;bagDrag.src=null;if(!bagDrag.el)return;
+function endBagDrag(e){const d=bagDrag.src;if(!d||d.id!==e.pointerId)return;bagDrag.src=null;if(!bagDrag.el){if(e.type==='pointerup'&&e.pointerType==='touch'){bagDrag.tapT=performance.now();equip(d.k)}return}
  bagDrag.el.remove();bagDrag.el=null;bagDrag.ate=true;setTimeout(()=>bagDrag.ate=false,0);if(e.type==='pointercancel'){renderBag();return}
  const over=document.elementFromPoint(e.clientX,e.clientY),sl=over&&over.closest('#bag .slot');
  if(sl){const j=+sl.dataset.slot;if(j!==d.i){const t=P.inv[j];P.inv[j]=d.k;P.inv[d.i]=t;store.set('th_player',P)}renderBag();return}
@@ -965,7 +966,8 @@ function pickUp(d){if(P.inv.indexOf(null)<0){toast('Your backpack is full');retu
  if(NET.on&&NET.ws&&NET.ws.readyState===1){d.pending=true;NET.send({t:'pick',id:d.id});setTimeout(()=>{d.pending=false},3000);return}
  removeDrop(d.id);grantItem(d.k)}
 function updateDrops(dt){const now=performance.now();for(const d of[...drops]){if(now>d.exp){removeDrop(d.id);puff&&puff(d.x,d.z,'#fff7e8',8);if(d.mine)toast('Your '+INAME[d.k].toLowerCase()+' washed away');continue}d.g.visible=d.exp-now>20e3||Math.floor(now/180)%2===0;d.t+=dt;d.it.position.y=.14+Math.max(0,Math.sin(d.t*2.2))*.06;d.g.rotation.y+=dt*.6}}
-$('#bBag').onclick=()=>toggleBag();$('#eqChip').onclick=()=>equip(null);
+$('#bBag').onclick=()=>toggleBag();
+$('#bJump').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();jump()});$('#eqChip').onclick=()=>equip(null);
 
 /* ---------- emotes ---------- */
 const EICON={wave:'<svg viewBox="0 0 24 24" fill="#ffd2a8" stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><path d="M7 21c-3-3-4-6-4-9l2-1 3 3V4a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-7a1.5 1.5 0 0 1 3 0v8-5a1.5 1.5 0 0 1 3 0v8c0 4-3 8-7 8z"/></svg>',
@@ -1233,7 +1235,7 @@ $('#cDone').onclick=()=>{const u=(A.username||'').trim()||'Islander';
  const{username,...app}=A;P.app=app;P.username=u;NET.saveSess();makeMe();save('customize',true);DB.op('Customization','upsert',{player_id:P.id,...app});
  $('#custom').classList.add('hide');$('#cdrag').classList.add('hide');$('#chint').classList.add('hide');
  NET.send({t:'look',app:P.app,name:P.username});if(cFirst)NET.send({t:'intro_done'});if(me.c.tag)me.c.tag.visible=true;
- if(cFirst){P.visited[island.code]=true;save('first visit',true);toast('Welcome to '+island.name+', '+u+'!');setTimeout(()=>toast(touchMode||matchMedia('(pointer:coarse)').matches?'Left thumb walks. Tap to act, double-tap to jump':'WASD to walk, E to act, Space to jump'),1200)}
+ if(cFirst){P.visited[island.code]=true;save('first visit',true);toast('Welcome to '+island.name+', '+u+'!');setTimeout(()=>toast(touchMode||matchMedia('(pointer:coarse)').matches?'Left thumb walks. Tap to act, the arrow button jumps':'WASD to walk, E to act, Space to jump'),1200)}
  startPlay()};
 function openCustom(first){cFirst=first;mode='custom';A={...P.app,username:P.username||''};cTab=first?0:0;cYaw=0;me.c.g.rotation.y=0;renderCustom();
  $('#ctitle').textContent=first?'Who washed up today?':'Change your look';$('#custom').classList.remove('hide');$('#cdrag').classList.remove('hide');$('#chint').classList.remove('hide');hideGameUI()}
@@ -1283,7 +1285,7 @@ const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,
   const who=id=>party.find(p=>p.id===id&&!p.you);
   if(m.t==='join'){netAdd(m.player);toast(m.player.name+' hopped off the boat!');renderHUD();refreshFriends()}
   if(m.t==='leave'){const b=who(m.id);if(b){scene.remove(b.c.g);bots.splice(bots.indexOf(b),1);party.splice(party.indexOf(b),1);toast(b.name+' sailed home');renderHUD();refreshFriends()}}
-  if(m.t==='host'){hostId=m.host;if(m.tzo!=null)this.tzo=m.tzo;const h=hostOf();if(h)toast('Host key passed to '+(h.you?'you':h.name));renderHUD();refreshFriends()}
+  if(m.t==='host'){hostId=m.host;if(m.tzo!=null)this.tzo=m.tzo;const h=hostOf();if(h)renderHUD();refreshFriends()}
   if(m.t==='drop'){if(m.op==='add')addDrop(m.item);if(m.op==='remove'){const d=removeDrop(m.id);if(d&&d.mine&&m.name)toast(m.name+' picked up your '+INAME[d.k].toLowerCase())}}
   if(m.t==='pick'){const d=removeDrop(m.id);if(m.ok){if(!grantItem(m.k))NET.send({t:'drop',...{id:'d_'+Date.now().toString(36)+'r',k:m.k,x:me.pos.x,z:me.pos.z}})}else if(d)toast('Someone grabbed it first')}
   if(m.t==='sign'&&SIGNS_ON){if(m.op==='add'&&!signs.some(s=>s.id===m.item.id))addSign(m.item,true);const s=signs.find(q=>q.id===m.id);if(s&&m.op==='edit')retextSign(s,m.text);if(s&&m.op==='remove')dropSign(s)}
@@ -1618,11 +1620,19 @@ const hapSw=(()=>{const l=document.createElement('label');l.setAttribute('aria-h
  const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');i.tabIndex=-1;l.appendChild(i);document.body.appendChild(l);return l})();
 function haptic(){const ae=document.activeElement;if(ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA'))return;// don't pull focus out of a text box
  if(navigator.vibrate){try{navigator.vibrate(12)}catch(e){}return}try{hapSw.click()}catch(e){}}
-const TACT='button,.pb,.slot.full';let pressedEl=null;
-document.addEventListener('pointerdown',e=>{const b=e.target.closest(TACT);if(!b||b.disabled||b.closest('label')===hapSw)return;pressedEl=b;b.classList.remove('boing');b.classList.add('press');tapSound();if(navigator.vibrate||e.pointerType!=='touch')haptic()},true);
-function unpress(e){if(!pressedEl)return;const b=pressedEl;pressedEl=null;b.classList.remove('press');void b.offsetWidth;b.classList.add('boing');setTimeout(()=>b.classList.remove('boing'),360);
+const TACT='button,.pb,.slot.full';let pressedEl=null,pressedId=null;
+document.addEventListener('pointerdown',e=>{const b=e.target.closest(TACT);if(!b||b.disabled||b.closest('label')===hapSw)return;pressedEl=b;pressedId=e.pointerId;b.classList.remove('boing');b.classList.add('press');tapSound();if(navigator.vibrate||e.pointerType!=='touch')haptic()},true);
+function unpress(e){if(!pressedEl||(e&&e.pointerId!==pressedId))return;/* only the finger that pressed it lets go */const b=pressedEl;pressedEl=null;b.classList.remove('press');void b.offsetWidth;b.classList.add('boing');setTimeout(()=>b.classList.remove('boing'),360);
  if(e&&e.type==='pointerup'&&e.pointerType==='touch'&&!navigator.vibrate)haptic()}// iOS only lets the tick through on the finger lifting
 document.addEventListener('pointerup',unpress,true);document.addEventListener('pointercancel',unpress,true);
+/* fast taps: phones drop the click on a second finger (say, a button tapped while your thumb is on the move stick),
+   so a touch that starts and ends on a button fires it right away; the late native click, if any, is swallowed */
+const FAST='button,.pb';const fastPtr={};
+document.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;const b=e.target.closest(FAST);if(b&&!b.disabled&&!b.closest('#bag'))fastPtr[e.pointerId]={b,x:e.clientX,y:e.clientY}},true);
+document.addEventListener('pointercancel',e=>{delete fastPtr[e.pointerId]},true);
+document.addEventListener('pointerup',e=>{const f=fastPtr[e.pointerId];delete fastPtr[e.pointerId];if(!f||f.b.disabled||Math.hypot(e.clientX-f.x,e.clientY-f.y)>18)return;
+ const over=document.elementFromPoint(e.clientX,e.clientY);if(!over||!f.b.contains(over))return;fastT=performance.now();fastXY=[e.clientX,e.clientY];f.b.click()},true);
+let fastT=0,fastXY=[0,0];document.addEventListener('click',e=>{if(e.isTrusted&&fastT&&performance.now()-fastT<800&&Math.hypot(e.clientX-fastXY[0],e.clientY-fastXY[1])<30){fastT=0;e.stopImmediatePropagation();e.preventDefault()}},true);
 
 /* ---------- boot ---------- */
 try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}
