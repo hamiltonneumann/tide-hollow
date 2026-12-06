@@ -903,7 +903,40 @@ function blob(r,h,mat){const geo=new THREE.CylinderGeometry(r,r*1.05,h,120,1);co
 const water=(()=>{const g=new THREE.PlaneGeometry(320,320,1,1);g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,new THREE.MeshToonMaterial({color:0x26c6da}));m.position.y=-.45;m.receiveShadow=true;scene.add(m);return m})();
 const onDock=(x,z)=>x>dockX[0]-.1&&x<dockX[1]+.1&&Math.abs(z)<1.55;
 const onRamp=(x,z)=>x>dockX[0]-1.4&&x<=dockX[0]-.1&&Math.abs(z)<1.25;
-function landY(x,z){const d=Math.hypot(x,z),g=28*shapeF(Math.atan2(z,x));return d<g-.6?.25:d>g+.6?0:.25*(g+.6-d)/1.2}
+/* ---------- the grid world (hamilton 2026-12-06: "more or less completely editable") ----------
+   GN x GN cells of 1 m, cell (i,j) covers x in [i-GO, i-GO+1), z in [j-GO, j-GO+1).
+   G.t = ground: 0 sea, 1 sand, 2 grass, 3 path. G.lv = level: -1 sea floor, 0 beach, 1 lawn (more later).
+   Corner heights are the average of the cells around them, so slopes come for free and every slope cell is a real cell. */
+const GN=96,GO=48,G_SEA=0,G_SAND=1,G_GRASS=2,G_PATH=3,LV_Y=lv=>lv>=1?.25*lv:lv<0?-1.1:0;
+const G={t:new Uint8Array(GN*GN),lv:new Int8Array(GN*GN),base:new Uint8Array(GN*GN),gs:new Float32Array(GN*GN),ss:new Float32Array(GN*GN),y:new Float32Array(GN*GN),hv:new Float32Array((GN+1)*(GN+1)),splat:null,tex:null};
+const gIdx=(i,j)=>i<0||j<0||i>=GN||j>=GN?-1:j*GN+i,gCell=(x,z)=>gIdx(Math.floor(x)+GO,Math.floor(z)+GO);
+function gType(x,z){const k=gCell(x,z);return k<0?G_SEA:G.t[k]}
+function makeGrid(){for(let j=0;j<GN;j++)for(let i=0;i<GN;i++){const x=i-GO+.5,z=j-GO+.5,d=Math.hypot(x,z),f=shapeF(Math.atan2(z,x)),k=j*GN+i;
+  const t=d<28*f?G_GRASS:d<37*f?G_SAND:G_SEA;G.t[k]=G.base[k]=t;G.lv[k]=t===G_GRASS?1:t===G_SAND?0:-1;
+  /* untouched cells keep a soft edge value from the island's shape, so the coast and the lawn edge stay smooth curves instead of 1 m stairs */
+  G.gs[k]=clamp(.5+(28*f-d)/1.4,0,1);G.ss[k]=clamp(.5+(d-37*f)/1.6,0,1);G.y[k]=.25*G.gs[k]-1.1*G.ss[k]}gHeights()}
+/* an edited cell is hard-edged: its own type and level, no soft blend */
+function gSet(k,t,lv){G.t[k]=t;if(lv!=null)G.lv[k]=lv;G.gs[k]=t===G_GRASS?1:0;G.ss[k]=t===G_SEA?1:0;G.y[k]=LV_Y(G.lv[k])}
+function gHeights(){const W=GN+1;for(let j=0;j<=GN;j++)for(let i=0;i<=GN;i++){let s=0,n=0;for(const[a,b]of[[i-1,j-1],[i,j-1],[i-1,j],[i,j]]){const k=gIdx(a,b);s+=k<0?-1.1:G.y[k];n++}G.hv[j*W+i]=s/n}}
+function landY(x,z){const fx=clamp(x+GO,0,GN-.001),fz=clamp(z+GO,0,GN-.001),i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j,W=GN+1,h=G.hv;
+ return lerp(lerp(h[j*W+i],h[j*W+i+1],u),lerp(h[(j+1)*W+i],h[(j+1)*W+i+1],u),v)}
+/* the splat: one texel per cell, r = grass, g = path. Read with soft blending in the ground shader, so edges come out round, never blocky */
+function gPaint(){if(!G.splat)G.splat=new Uint8Array(GN*GN*4);const d=G.splat;for(let k=0;k<GN*GN;k++){const t=G.t[k];d[k*4]=Math.round(G.gs[k]*255);d[k*4+1]=t===G_PATH?255:0;d[k*4+2]=Math.round(G.ss[k]*255);d[k*4+3]=255}/* a path keeps the ground under it (grass or sand), so lifting it gives that back */
+ if(G.tex)G.tex.needsUpdate=true}
+function makeTerrain(){gPaint();G.tex=new THREE.DataTexture(G.splat,GN,GN,THREE.RGBAFormat);G.tex.magFilter=G.tex.minFilter=THREE.LinearFilter;G.tex.needsUpdate=true;
+ const geo=new THREE.PlaneGeometry(GN,GN,GN,GN);geo.rotateX(-Math.PI/2);const ps=geo.attributes.position,uv=geo.attributes.uv,W=GN+1;
+ for(let n=0;n<ps.count;n++){const i=Math.round(ps.getX(n)+GO),j=Math.round(ps.getZ(n)+GO);ps.setY(n,G.hv[j*W+i]);uv.setXY(n,i/GN,j/GN)}geo.computeVertexNormals();
+ FELT=FELT||feltCanvas();const ft=new THREE.CanvasTexture(FELT);ft.wrapS=ft.wrapT=THREE.RepeatWrapping;ft.repeat.set(26,26);ft.anisotropy=8;
+ const m=new THREE.MeshToonMaterial({color:0xffffff,map:ft,bumpMap:ft,bumpScale:.03});const col=c=>{const q=new THREE.Color(c);q.offsetHSL(0,-.06,-.02);return q};
+ const U={uSplat:{value:G.tex},uGrass:{value:col('#6fd35b')},uSand:{value:col('#ffe1a0')},uPath:{value:col('#e3c387')},uRim:{value:col('#b48c55')},uWet:{value:col('#e6c27f')}};
+ m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vSp;').replace('#include <uv_vertex>','#include <uv_vertex>\nvSp=uv;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vSp;uniform sampler2D uSplat;uniform vec3 uGrass,uSand,uPath,uRim,uWet;')
+   .replace('#include <map_fragment>',`vec4 tx=texture2D(map,vUv);vec4 tq=texture2D(map,vUv*3.7+.31);vec4 sp=texture2D(uSplat,vSp);float wob=(tx.r-.82)*.9+(tq.g-.82)*.5;
+    float gw=smoothstep(.44,.56,sp.r+wob*.35);vec3 col=mix(uSand,uGrass,gw);col=mix(col,uWet,smoothstep(.2,.6,sp.b)*.7);
+    float pv=sp.g+wob*.3,pw=smoothstep(.44,.54,pv),rim=clamp(smoothstep(.3,.44,pv)-pw,0.,1.);col=mix(col,uRim,rim*.85);
+    col=mix(col,uPath*(.92+tq.r*.12),pw);diffuseColor.rgb*=col*tx.rgb*1.04;`)};
+ const t=new THREE.Mesh(geo,m);t.receiveShadow=true;t.userData.noFelt=true;G.mesh=t;return t}
 function groundY(x,z){if(onDock(x,z))return .42;if(onRamp(x,z)){const u=(x-(dockX[0]-1.4))/1.3;return lerp(landY(x,z),.42,clamp(u,0,1))}return landY(x,z)}
 const walkable=(x,z)=>Math.hypot(x,z)<36*shapeF(Math.atan2(z,x))||onDock(x,z);
 function polar(r,a){return[Math.cos(a)*r*shapeF(a),Math.sin(a)*r*shapeF(a)]}
@@ -937,9 +970,7 @@ function buildIsland(seed){
  clearGroup(islandG);colliders=[];trees=[];drops=[];mark=null;for(const id in houses)houses[id].lab.remove();houses={};hall=null;if(townhall)townhall.lab.remove();townhall=null;pathMesh=null;pathSet=new Set();civic={th:null,thReady:false};
  const r=mulberry(seed);S={a:r()*6.28,b:r()*6.28,c:r()*6.28};
  const foam=blob(38.4,.2,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.5}));foam.position.y=-.4;islandG.add(foam);islandG.userData.foam=foam;
- const sand=blob(37,4,tm('#ffe1a0'));sand.position.y=-2;islandG.add(sand);
- const grass=blob(28,1,tm('#6fd35b'));grass.position.y=-.25;islandG.add(grass);
- const cliff=blob(28.6,.5,tm('#d9b779'));cliff.position.y=-.15;islandG.add(cliff);
+ makeGrid();islandG.add(makeTerrain());/* the ground is a 1 m grid now (grass, sand, path, sea), drawn as one painted mesh */
  // dock (east)
  const e=36*shapeF(0);dockX=[e-6,e+10];const dk=new THREE.Group();
  const deck=mesh(new THREE.BoxGeometry(dockX[1]-dockX[0],.22,3),tm('#c98d5a'));deck.position.set((dockX[0]+dockX[1])/2,.3,0);dk.add(deck);
@@ -2321,27 +2352,11 @@ function addTownhall(t,pop){const g=townhallMesh(false);g.position.set(t.x,groun
  const cols=[];for(let dx=-3.1;dx<=3.11;dx+=.62){cols.push({x:t.x+dx,z:t.z+.35,r:.95,townhall:true},{x:t.x+dx,z:t.z-.75,r:.95,townhall:true})}for(let dx=-3.3;dx<=3.31;dx+=.6)cols.push({x:t.x+dx,z:t.z+1.6,r:.4,townhall:true});/* walls and the whole porch: you stand on the steps, never inside a pillar */colliders.push(...cols);
  townhall={townhall:true,nohit:true,g,lab,cols,x:t.x,z:t.z};if(pop){puff(t.x,t.z+2,'#ffc93c',26);puff(t.x+2,t.z+2,'#ffffff',14)}}
 function removeTownhall(){if(!townhall)return;islandG.remove(townhall.g);townhall.lab.remove();for(const c of townhall.cols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1)}townhall=null}
-/* paths are PAINTED into the grass (hamilton 2026-12-06: "feel seamless, intentional"): one flat see-through layer over the whole lawn,
-   drawn on a canvas: neighbouring cells merge, open corners round off, a soft darker rim, a sandy speckle. No tiles, no seams, nothing floating */
-const PATH_PX=20,PATH_R=32,PATH_N=PATH_R*2*PATH_PX;let pathCv=null,pathTex=null,pathNoise=null;
-function pathShapes(ctx,grow,rad){const P_=PATH_PX,o=PATH_R*P_,has=(x,z)=>pathSet.has(x+','+z);ctx.beginPath();
- for(const k of pathSet){const[x,z]=k.split(',').map(Number);if(landY(x+.5,z+.5)<.25||Math.abs(x)>=PATH_R||Math.abs(z)>=PATH_R)continue;const X=(x*P_+o),Z=(z*P_+o),R=has(x+1,z),L=has(x-1,z),D=has(x,z+1),U=has(x,z-1);
-  /* each corner rounds only where the path really ends there */const r=c=>c?rad:0;const x0=X-(L?0:grow),x1=X+P_+(R?0:grow),z0=Z-(U?0:grow),z1=Z+P_+(D?0:grow);
-  const tl=r(!L&&!U),tr=r(!R&&!U),br=r(!R&&!D),bl=r(!L&&!D);ctx.moveTo(x0+tl,z0);ctx.lineTo(x1-tr,z0);ctx.quadraticCurveTo(x1,z0,x1,z0+tr);ctx.lineTo(x1,z1-br);ctx.quadraticCurveTo(x1,z1,x1-br,z1);ctx.lineTo(x0+bl,z1);ctx.quadraticCurveTo(x0,z1,x0,z1-bl);ctx.lineTo(x0,z0+tl);ctx.quadraticCurveTo(x0,z0,x0+tl,z0);ctx.closePath()}
- ctx.fill('nonzero')}
-function renderPaths(){if(!island)return;
- if(!pathCv){pathCv=document.createElement('canvas');pathCv.width=pathCv.height=PATH_N;pathNoise=document.createElement('canvas');pathNoise.width=pathNoise.height=128;const n=pathNoise.getContext('2d'),r=mulberry(77);
-  for(let i=0;i<1400;i++){const v=r();n.fillStyle=v<.5?'rgba(150,110,60,.32)':'rgba(255,248,225,.45)';const s=r()<.85?1:2;n.fillRect(r()*128|0,r()*128|0,s,s)}}
- if(!pathMesh||!pathMesh.parent){pathTex=new THREE.CanvasTexture(pathCv);pathTex.anisotropy=4;
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(PATH_R*2,PATH_R*2),new THREE.MeshToonMaterial({map:pathTex,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
-  m.rotation.x=-Math.PI/2;m.position.y=.252;m.receiveShadow=true;m.userData.noFelt=true;m.renderOrder=-1;islandG.add(m);pathMesh=m}
- const c=pathCv.getContext('2d');c.clearRect(0,0,PATH_N,PATH_N);pathMesh.visible=pathSet.size>0;if(!pathSet.size)return;
- c.filter='blur(.7px)';c.fillStyle='#b8925a';pathShapes(c,2.5,9);/* the rim: a little wider, a little darker */
- c.filter='blur(1.2px)';c.fillStyle='#ecd39a';pathShapes(c,-1,7);c.filter='none';
- c.globalCompositeOperation='source-atop';c.fillStyle=c.createPattern(pathNoise,'repeat');c.fillRect(0,0,PATH_N,PATH_N);c.globalCompositeOperation='source-over';
- pathTex.needsUpdate=true}
+/* paths are ground cells now (grid world): renderPaths writes them into the grid and repaints the splat, so they follow the slope and the beach */
+function renderPaths(){if(!island||!G.splat)return;for(let k=0;k<GN*GN;k++)if(G.t[k]===G_PATH)G.t[k]=G.base[k];
+ for(const key of pathSet){const[x,z]=key.split(',').map(Number),k=gCell(x+.5,z+.5);if(k>=0&&G.base[k]!==G_SEA)G.t[k]=G_PATH}gPaint()}
 function pathCell(){const fx=Math.sin(me.yaw),fz=Math.cos(me.yaw),x=Math.floor(me.pos.x+fx*1.1),z=Math.floor(me.pos.z+fz*1.1);return{x,z,k:x+','+z}}
-function pathWhy(c){const px=c.x+.5,pz=c.z+.5;if(!walkable(px,pz)||isSwim(px,pz)||onDock(px,pz))return'No path here';if(Math.abs(px)>PATH_R-1||Math.abs(pz)>PATH_R-1||[[0,0],[1,0],[0,1],[1,1]].some(([a,b])=>landY(c.x+a,c.z+b)<.25))return'Paths go on the grass';
+function pathWhy(c){const px=c.x+.5,pz=c.z+.5;if(!walkable(px,pz)||isSwim(px,pz)||onDock(px,pz))return'No path here';if(gType(px,pz)===G_SEA||landY(px,pz)<-.05)return'No path in the water';
  if(Object.values(houses).some(h=>Math.abs(h.x-px)<2&&Math.abs(h.z-pz)<2)||(civic.th&&Math.abs(civic.th.x-px)<4&&Math.abs(civic.th.z-pz)<2))return'A building is here';
  if(trees.some(t=>Math.hypot(t.x-px,t.z-pz)<.75))return'A tree is in the way';if(pathSet.size>=PATH_MAX)return'The island has all the path it can hold';return''}
 function layPath(t,quiet){if(!isIslander()){if(!quiet)toast('Only islanders can lay paths');return}if(!t.has&&t.why){if(!quiet)toast(t.why);return}
