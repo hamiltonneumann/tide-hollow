@@ -1208,8 +1208,17 @@ $('#chatX').onclick=closeChat;
 $('#chatBar').addEventListener('submit',e=>{e.preventDefault();const t=$('#chatIn').value.replace(/\s+/g,' ').trim().slice(0,80);$('#chatIn').value='';if(t&&me){sayOver(me,t);NET.send({t:'chat',text:t});askThomas(t)}closeChat()});
 /* talking to Thomas: say something near him and he answers (an AI on the server writes his lines); with other players close by, start with "Thomas" */
 const TH_EAR=5.5;
+/* "follow me": Thomas tags along behind whoever asked for about 15 s, then goes back to his day. Every client sees the chat, so each one runs the same follow. */
+const FOLLOW_RX=/\bfollow me\b/i,FOL_YES=['Lead the way!','Right behind you!','Ooh, an adventure! Go on, go on!','Okay! But no running into the sea.','Where are we going? I love surprises!'],FOL_BYE=['Okay, I have cat things to do now!','That was fun! Back to my rounds.','My paws are tired. See you later!'];
+function wantsFollow(q,t){const th=thomas;if(!th||!q||!q.pos||!FOLLOW_RX.test(t)||th.flee>0)return false;const dd=o=>Math.hypot(o.pos.x-th.pos.x,o.pos.z-th.pos.z);if(dd(q)>TH_EAR)return false;
+ const others=[me,...bots].filter(o=>o&&o!==q&&o.pos&&o.c&&o.c.g.parent&&dd(o)<TH_EAR+1.5);return !others.length||/^\s*thomas\b/i.test(t)}
+function startFollow(q){const th=thomas;th.fol={q,until:performance.now()/1000+15};th.c.emote=null;sayOver(th,FOL_YES[Math.floor(Math.random()*FOL_YES.length)]);th.listen=2.5}
+function followStep(th,dt){const f=th.fol;if(!f)return false;const q=f.q;if(performance.now()/1000>f.until||!q||!q.c||!q.c.g.parent||Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z)>25){th.fol=null;if(q&&q.c&&q.c.g.parent)sayOver(th,FOL_BYE[Math.floor(Math.random()*FOL_BYE.length)]);return false}
+ if(th.talk>0)return false;const dx=q.pos.x-th.pos.x,dz=q.pos.z-th.pos.z,d=Math.hypot(dx,dz);th.c.emote=null;th.folMv=false;th.folSp=.6;
+ if(d>1.8){catStep(th,q.pos.x-dx/d*1.4,q.pos.z-dz/d*1.4,d>4?7.6:Math.max(2.2,d*1.9),dt);th.folMv=true;th.folSp=d>4?1.2:.7}th.yaw=turnTo(th.yaw,Math.atan2(dx,dz),dt*(th.folMv?10:6));return true}
 function askThomas(t){const th=thomas;if(!th||!me||mode!=='play'||(hall&&hall.phase==='meet')||th.talk>0||th.flee>0)return;const dd=q=>Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z);if(dd(me)>TH_EAR)return;
  const crowd=bots.some(b=>b.pos&&b.c&&b.c.g.parent&&dd(b)<TH_EAR+1.5);if(crowd&&!/^\s*thomas\b/i.test(t))return;
+ if(FOLLOW_RX.test(t)){if(wantsFollow(me,t))startFollow(me);return}/* handled on every client, no AI needed */
  if(NET.on){if(NET.ws&&NET.ws.readyState===1)NET.send({t:'thomas',text:t,ctx:thomasCtx()});return}
  thomasHear({op:'think',id:myId()});setTimeout(()=>thomasHear({op:'say',id:myId(),text:/\?/.test(t)&&Math.random()<.5?islandFact():smallTalk((P.username||'').trim()||'friend')}),1200)}/* offline demo: no AI, so he answers with his usual lines */
 function thomasCtx(){const nT=trees.filter(t=>Math.hypot(t.x,t.z)<29).length;return{time:($('#clock .t')||{}).textContent||'',trees:nT,palms:trees.length-nT,players:[P.username,...bots.map(b=>b.name||(b.c&&b.c.name))].filter(Boolean).slice(0,6)}}
@@ -1322,13 +1331,14 @@ function photog(th){if(me&&mode==='play'&&P.eq==='camera'&&me.c.camT>.9&&Math.hy
 const YELLS=['Meow!!','!@%!#@','HISS HISS','MRRROWW!','Put that DOWN!','#$%&!!','Not the axe!!','Hsssss!','Leave me ALONE!','Mew?! MEW!!'];
 function updateThomas(dt){const th=thomas;if(!th)return;if(hall&&hall.phase==='meet'&&hallThomas(th,dt))return;const s=catAt(th.path,Date.now()/1000);let moving=false,spd=.5;
  const thr=threatOf(th);th.scaredOf=thr;if(thr&&thr===me)th.chasedMe=Date.now();
- if(thr){// run away, fast
+ if(thr){th.fol=null;// run away, fast
   if(th.talk>0){th.talk=0;th.pages=null;$('#bubble').classList.add('hide')}th.c.emote=null;th.mim=false;th.flee=1.5;
   let ax=th.pos.x-thr.pos.x,az=th.pos.z-thr.pos.z,l=Math.hypot(ax,az)||1;ax/=l;az/=l;
   const r=Math.hypot(th.pos.x,th.pos.z);if(r>20*shapeF(Math.atan2(th.pos.z,th.pos.x))){const ux=th.pos.x/r,uz=th.pos.z/r;if(ax*ux+az*uz>0){let tx=-uz,tz=ux;if(tx*ax+tz*az<0){tx=-tx;tz=-tz}ax=tx;az=tz}}// near the shore: run along it, not into the sea
   // and he lets you know what he thinks of it
   th.yell=(th.yell||0)-dt;if(th.yell<=0){th.yell=1.5+Math.random()*1.3;let l;do l=YELLS[Math.floor(Math.random()*YELLS.length)];while(l===th.lastYell&&YELLS.length>1);th.lastYell=l;sayOver(th,l);const sy=says[says.length-1];if(sy&&sy.who===th)sy.life=1.6}
   catStep(th,th.pos.x+ax*3,th.pos.z+az*3,8.6,dt);th.yaw=turnTo(th.yaw,Math.atan2(ax,az),dt*14);moving=true;spd=1.5}
+ else if(th.fol&&followStep(th,dt)){th.yell=0;moving=th.folMv;spd=th.folSp}
  else{th.yell=0;
  if(th.flee>0){th.flee-=dt;if(th.flee>0&&me)th.yaw=turnTo(th.yaw,Math.atan2(me.pos.x-th.pos.x,me.pos.z-th.pos.z),dt*6)}// catches his breath, watching you
  // a friendly cat: when someone right next to him does an emote, he does it with them
@@ -1566,7 +1576,7 @@ const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,
   if(m.t==='pick'){const d=removeDrop(m.id);if(m.ok){if(!grantItem(m.k))NET.send({t:'drop',...{id:'d_'+Date.now().toString(36)+'r',k:m.k,x:me.pos.x,z:me.pos.z}})}else if(d)toast('Someone grabbed it first')}
   if(m.t==='sign'&&SIGNS_ON){if(m.op==='add'&&!signs.some(s=>s.id===m.item.id))addSign(m.item,true);const s=signs.find(q=>q.id===m.id);if(s&&m.op==='edit')retextSign(s,m.text);if(s&&m.op==='remove')dropSign(s)}
   if(m.t==='look'){const b=who(m.id);if(b){b.app=m.app;b.name=m.name;scene.remove(b.c.g);const hk=b.c.heldK;b.c=buildChar(b.app,b.name);setHeld(b.c,hk);b.c.g.position.copy(b.pos);scene.add(b.c.g);renderHUD()}}
-  if(m.t==='chat'){const b=who(m.id);if(b)sayOver(b,m.text)}
+  if(m.t==='chat'){const b=who(m.id);if(b){sayOver(b,m.text);if(wantsFollow(b,m.text)&&!(thomas.talk>0))startFollow(b)}}
   if(m.t==='thomas')thomasHear(m);
   if(m.t==='island_name'&&island){island.name=m.name;const d=DB.islands()[island.code];if(d){d.name=m.name;DB.putIsland(d)}renderHUD();toast('The island is now called '+m.name)}
   if(m.t==='mail'){toast((m.from||'A friend')+' sent you mail! Check the mailbox by the dock.');checkMail()}
