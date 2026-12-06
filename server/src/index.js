@@ -426,13 +426,25 @@ export class Island extends DurableObject {
         this.others(null, { t: 'civic', ...this.civicPub(false) });
         break;
       }
-      case 'path': { // islanders lay or lift one 1 m tile of sand path (free, no approval)
-        const cv = await this.loadCivic(), x = Math.round(+m.x), z = Math.round(+m.z), add = m.op !== 'remove';
-        if (!['mayor', 'co_mayor', 'islander'].includes(this.roleOf(p.id)) || !Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 45 || Math.abs(z) > 45) return;
-        const i = cv.paths.findIndex(q => q[0] === x && q[1] === z);
-        if (add) { if (i >= 0 || cv.paths.length >= 3000) return; cv.paths.push([x, z]); } else { if (i < 0) return; cv.paths.splice(i, 1); }
+      case 'path': // older clients: a sand path tile
+      case 'ground': { // islanders paint one 1 m cell (free, no approval): path, cobble, grass, sand, or null to undo
+        const cv = await this.loadCivic(), x = Math.round(+m.x), z = Math.round(+m.z);
+        if (!['mayor', 'co_mayor', 'islander'].includes(this.roleOf(p.id)) || !Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 47 || Math.abs(z) > 47) return;
+        const g = m.t === 'path' ? (m.op === 'remove' ? null : 'path') : (['path', 'cobble', 'grass', 'sand'].includes(m.g) ? m.g : null), k = x + ',' + z;
+        if (g) { if (!(k in cv.ground) && Object.keys(cv.ground).length >= 6000) return; cv.ground[k] = g; } else { if (!(k in cv.ground)) return; delete cv.ground[k]; }
         await this.saveCivic();
-        this.others(ws, { t: 'path', op: add ? 'add' : 'remove', x, z });
+        this.others(ws, { t: 'ground', x, z, g });
+        break;
+      }
+      case 'tree': { // islanders plant a tree or palm, or clear one (seed trees are remembered by their cell)
+        const cv = await this.loadCivic(), x = Math.round(+m.x), z = Math.round(+m.z), T = cv.trees;
+        if (!['mayor', 'co_mayor', 'islander'].includes(this.roleOf(p.id)) || !Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 47 || Math.abs(z) > 47) return;
+        const i = T.add.findIndex(a => a[0] === x && a[1] === z), k = x + ',' + z;
+        if (m.op === 'add') { if (i >= 0 || T.add.length >= 400) return; T.add.push([x, z, m.k === 'palm' ? 'palm' : 'tree']); }
+        else if (i >= 0) T.add.splice(i, 1);
+        else { if (T.rm.includes(k) || T.rm.length >= 2000) return; T.rm.push(k); }
+        await this.saveCivic();
+        this.others(ws, { t: 'tree', op: m.op === 'add' ? 'add' : 'remove', x, z, k: m.k === 'palm' ? 'palm' : 'tree' });
         break;
       }
       case 'thomas_house': { // Thomas hands the mayor their house in the intro
@@ -468,9 +480,19 @@ export class Island extends DurableObject {
   // ---------- roles ----------
   roleOf(id) { if (this.island && id === this.island.owner) return 'mayor'; const m = this.members.get(id); return m ? m.role : 'visitor'; }
   // the island's shared builds: town hall + sand paths, kept in this island's own storage (not the sheet)
-  async loadCivic() { if (!this.civic) { const c = await this.ctx.storage.get('civic'); this.civic = { th: (c && c.th) || null, thReady: !!(c && c.thReady), paths: (c && Array.isArray(c.paths)) ? c.paths : [] }; } return this.civic; }
+  async loadCivic() {
+    if (!this.civic) {
+      const c = await this.ctx.storage.get('civic') || {};
+      // ground = painted cells "x,z" -> path|cobble|grass|sand; trees = {rm: seed trees cleared, add: [x,z,kind] planted}. Old 'paths' lists move into ground.
+      const ground = (c.ground && typeof c.ground === 'object') ? c.ground : {};
+      if (Array.isArray(c.paths)) for (const q of c.paths) ground[q[0] + ',' + q[1]] = 'path';
+      const trees = { rm: (c.trees && Array.isArray(c.trees.rm)) ? c.trees.rm : [], add: (c.trees && Array.isArray(c.trees.add)) ? c.trees.add : [] };
+      this.civic = { th: c.th || null, thReady: !!c.thReady, ground, trees };
+    }
+    return this.civic;
+  }
   async saveCivic() { await this.ctx.storage.put('civic', this.civic); }
-  civicPub(withPaths = true) { const c = this.civic || { th: null, thReady: false, paths: [] }; return withPaths ? { th: c.th, thReady: c.thReady, paths: c.paths } : { th: c.th, thReady: c.thReady }; }
+  civicPub(withAll = true) { const c = this.civic || { th: null, thReady: false, ground: {}, trees: { rm: [], add: [] } }; return withAll ? { th: c.th, thReady: c.thReady, ground: c.ground, trees: c.trees } : { th: c.th, thReady: c.thReady }; }
   member(id) { let m = this.members.get(id); if (!m) { m = { name: this.nameOf(id) || '', role: 'visitor', kicks: 0, ready: false, house: null }; this.members.set(id, m); } if (id === this.island.owner) m.role = 'mayor'; return m; }
   nameOf(id) { for (const q of this.players.values()) if (q.id === id) return q.name; const m = this.members.get(id); return m && m.name; }
   pubMember(id) { const m = this.members.get(id) || {}; return { id, name: m.name || this.nameOf(id) || '', role: this.roleOf(id), kicks: m.kicks | 0, ready: !!m.ready, house: m.house || null, style: m.style || null }; }
