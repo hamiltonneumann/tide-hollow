@@ -74,15 +74,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .card{background:var(--cream);border:3px solid var(--ink);border-radius:22px;box-shadow:0 6px 0 var(--ink)}
 input[type=text]{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background:#fff;border:3px solid var(--ink);border-radius:14px;padding:8px 12px;min-height:48px;width:100%;user-select:text;-webkit-user-select:text}
 .hide{display:none!important}
-.pad{padding-left:max(12px,var(--sl));padding-right:max(12px,var(--sr))}
 
 /* ---------- HUD ---------- */
 #hud{position:fixed;top:max(8px,var(--st));left:0;right:0;display:flex;justify-content:center;gap:8px;pointer-events:none;z-index:5}
 .pb{pointer-events:auto;display:flex;align-items:center;gap:8px;width:clamp(150px,calc(var(--gw)*.21),224px);padding:6px 10px 6px 6px;background:var(--cream);border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
 .pb.seen{animation:none}.pb.me{background:#fff;width:clamp(190px,calc(var(--gw)*.26),260px)}
 @keyframes pop{from{transform:scale(.4);opacity:0}}
-#burger{flex:none;width:40px;height:40px;border:3px solid var(--ink);border-radius:12px;background:var(--sun);display:grid;place-content:center;gap:4px;padding:0}
-#burger i{display:block;width:18px;height:3px;border-radius:2px;background:var(--ink)}
 .av{flex:none;width:36px;height:36px;border-radius:50%;border:3px solid var(--ink);background:var(--s);position:relative;overflow:hidden}
 .av::before{content:"";position:absolute;left:-4px;right:-4px;top:-10px;height:20px;border-radius:50%;background:var(--h)}
 .av::after{content:"";position:absolute;left:9px;top:16px;width:4px;height:6px;border-radius:2px;background:var(--ink);box-shadow:10px 0 0 var(--ink)}
@@ -219,15 +216,10 @@ html.hallon #bBag,html.hallon #eqChip,html.hallon #clock,html.hallon #markArrow{
 #reactBar{position:absolute;left:50%;bottom:max(14px,var(--sb));transform:translateX(-50%);z-index:7;display:flex;gap:7px}#reactBar .btn{min-height:44px;font-size:15px;padding:5px 12px;white-space:nowrap}
 #voteCard{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;text-align:center;padding:14px 18px;width:min(380px,calc(var(--gw) - 40px));display:flex;flex-direction:column;gap:10px;animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
 #voteCard b{font-size:19px;line-height:1.25}#voteCard small{font-weight:700;opacity:.75}
-.role{font-size:12px;font-weight:800;padding:1px 8px;border-radius:99px;background:#efe3cc;color:var(--ink);white-space:nowrap}.role.mayor{background:var(--sun)}.role.co_mayor{background:#ffd9a0}.role.resident{background:#c7f0c0}
-.adrow{display:flex;align-items:center;gap:8px;padding:8px 10px;border:3px solid var(--ink);border-radius:14px;background:#fff}.adrow .fn{flex:1;font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis}.adrow .btn{min-height:38px;padding:4px 12px;font-size:14px}
+.role{font-size:12px;font-weight:800;padding:1px 8px;border-radius:99px;background:#efe3cc;color:var(--ink);white-space:nowrap}.role.mayor{background:var(--sun)}.role.co_mayor{background:#ffd9a0}.role.islander{background:#c7f0c0}
 #markArrow{position:absolute;z-index:3;pointer-events:none;width:0;height:0}#markArrow svg{position:absolute;left:-26px;top:-26px;width:52px;height:52px;filter:drop-shadow(0 2px 0 rgba(58,35,66,.35))}#markArrow span{position:absolute;left:-30px;top:24px;width:60px;text-align:center;font-weight:800;font-size:13px;color:#fff;text-shadow:0 1px 2px #3a2342,0 0 3px #3a2342}
 #bubble{position:fixed;z-index:4;transform:translate(-50%,-100%);font-weight:800;font-size:18px;line-height:1.25;padding:6px 14px;pointer-events:none;width:max-content;max-width:min(380px,calc(var(--gw) - 40px));text-align:center}
 #bubble::after{content:"";position:absolute;left:calc(50% - 9px);bottom:-13px;border:9px solid transparent;border-top:11px solid var(--ink)}
-.jopt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
-.jopt .btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px}
-.jopt .btn small{font-weight:700;font-size:13px;opacity:.9}
-.jopt .btn.on{background:var(--sun);color:var(--ink);text-shadow:none}
 /* chat */
 #chatBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(8px,var(--st)) + 76px);z-index:9;display:flex;flex-direction:column;gap:8px;padding:8px;width:min(560px,calc(var(--gw) - 24px))}
 #chatBar .crow{display:flex;gap:8px}
@@ -485,8 +477,8 @@ const DB={log:store.get('th_log',[]),
 
 /* ---------- player profile ---------- */
 let P=store.get('th_player',null);
-if(!P||!P.app){P={id:uid(),username:'',app:randomApp(),level:1,xp:0,bag:{shells:0,fruit:0},visited:{},created:Date.now()};store.set('th_player',P)}
-P.bag=P.bag||{shells:0,fruit:0};P.visited=P.visited||{};fixApp(P.app);
+if(!P||!P.app){P={id:uid(),username:'',app:randomApp(),level:1,xp:0,visited:{},created:Date.now()};store.set('th_player',P)}
+delete P.bag;P.visited=P.visited||{};fixApp(P.app);
 /* 8 fixed backpack slots (null = empty). Starter items are handed out once; an item dropped and left behind stays lost */
 {const ok=k=>k==='axe'||k==='camera'||k==='map';/* the sign is set aside until building comes back */const inv=Array.isArray(P.inv)?P.inv.slice(0,8).map(k=>ok(k)?k:null):[];while(inv.length<8)inv.push(null);
  if((P.invV|0)<3){/* everyone starts with just the axe; Thomas hands out the camera and map the first time you talk */for(let i=0;i<8;i++)if(inv[i]==='camera'||inv[i]==='map')inv[i]=null;if(!inv.includes('axe')){const i=inv.indexOf(null);if(i>=0)inv[i]='axe'}P.metThomas=false;P.tipN=0;P.invV=3}P.inv=inv}
@@ -635,7 +627,7 @@ function animChar(c,dt,moving,speed=1){c.walk+=dt*(moving?11*speed:0);const s=mo
 
 /* ---------- poses: jumps, swings, emotes ---------- */
 const sm=t=>t*t*(3-2*t),V2=new THREE.Vector3();
-const JUMPS=['kick','flip','star'],EMOTES=['wave','dance','sleep','sit'],REACTS=['clap','wave','shake','nod','facepalm','laugh'],REACT_NAME={clap:'Clap',wave:'Wave',shake:'Shake head',nod:'Nod',facepalm:'Facepalm',laugh:'Laugh'},ITEM_ID={sign:1,axe:2,camera:3},ID_ITEM=[null,'sign','axe','camera'];
+const EMOTES=['wave','dance','sleep','sit'],REACTS=['clap','wave','shake','nod','facepalm','laugh'],REACT_NAME={clap:'Clap',wave:'Wave',shake:'Shake head',nod:'Nod',facepalm:'Facepalm',laugh:'Laugh'},ITEM_ID={sign:1,axe:2,camera:3},ID_ITEM=[null,'sign','axe','camera'];
 function startAct(c,k,onHit){const D={whack:[.4,.2],axe1:[.44,.23],axe2:[.62,.34],axe3:[.76,.47]}[k];if(!D)return;c.act={k,t:0,dur:D[0],hitT:D[1],hit:false,onHit};c.emote=null}
 /* the raised camera sits level between both hands, just in front of the face, lens pointing ahead */
 const HQ0=new THREE.Quaternion(),HQ1=new THREE.Quaternion(),HQ2=new THREE.Quaternion(),HQI=new THREE.Quaternion(),HE=new THREE.Euler(),HV0=new THREE.Vector3(),HV1=new THREE.Vector3(),HV2=new THREE.Vector3(),HUP=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2);
@@ -816,7 +808,7 @@ function renderFriends(){const h=hostOf();$('#plist').innerHTML=party.map(p=>`<d
 function botGrab(b,d){if(!drops.includes(d))return;b.c.act=null;startAct(b.c,'whack',()=>{});removeDrop(d.id);if(d.k!=='map')setHeld(b.c,d.k);toast(b.name+' picked up '+(d.mine?'your ':'the ')+INAME[d.k].toLowerCase())}
 function updateBots(dt){for(const b of bots){let moving=false;
  if(hall&&hall.phase==='meet'&&hallBot(b,dt))continue;/* everyone at the meeting sits, on every screen */
- if(b.net){const age=Math.min(.25,(performance.now()-b.t0)/1000),px=b.tx+b.vx*age,pz=b.tz+b.vz*age;// predict ahead from last velocity
+ if(b.net){const age=Math.min(.35,(performance.now()-b.t0)/1000),px=b.tx+b.vx*age,pz=b.tz+b.vz*age;// predict ahead from last velocity
   const dx=px-b.pos.x,dz=pz-b.pos.z,d=Math.hypot(dx,dz);if(d>6){b.pos.x=px;b.pos.z=pz}else{const k=Math.min(1,dt*14);b.pos.x+=dx*k;b.pos.z+=dz*k}
   moving=(b.vx||b.vz)&&d>.01||d>.08;let dy=b.tyaw-b.c.g.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));b.c.g.rotation.y+=dy*Math.min(1,dt*12);
   if(b.jy>0||b.vy>0){b.vy-=26*dt;b.jy=Math.max(0,b.jy+b.vy*dt);if(b.jy===0){b.vy=0;b.c.air=-1}}
@@ -922,7 +914,6 @@ function doAction(){if(mode!=='play'||!me||paused)return;if(hall)return;if(hp){h
  const t=target&&!target.sign?target:null;stopEmote();
  startAct(me.c,'whack',()=>{if(t)hitTree(t)});NET.fx(4)}
 function hitTree(t){shakeTree(t);NET.fx(3,trees.indexOf(t));if(t.rest<=0){t.rest=20;gainXP(3)}}
-function puffAhead(col,n){const x=me.pos.x+Math.sin(me.yaw)*.9,z=me.pos.z+Math.cos(me.yaw)*.9;puff(x,z,col,n)}
 // Axe: press again during a swing to chain a 3-hit combo (slash, spinning sweep, leap slam)
 function swingAxe(){const a=me.c.act;if(a){if(a.k.startsWith('axe')&&a.t>a.dur*.45)me.comboQ=true;return}stopEmote();
  const chain=performance.now()-(me.c.lastEnd||0)<450&&me.lastAxe;const n=chain?me.lastAxe%3+1:1;me.lastAxe=n;
@@ -1247,7 +1238,6 @@ const parts=[];const pg=new THREE.SphereGeometry(.12,6,5);
 function puff(x,z,col,n=12){for(let i=0;i<n;i++){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:col,transparent:true}));m.position.set(x,groundY(x,z)+.4,z);const a=Math.random()*6.28,s=2+Math.random()*3;scene.add(m);parts.push({m,vx:Math.cos(a)*s,vy:3+Math.random()*3,vz:Math.sin(a)*s,life:.7})}}
 function spark(p){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:Math.random()<.5?0xffffff:0xffe27a,transparent:true}));m.position.copy(p);m.scale.setScalar(.6);scene.add(m);parts.push({m,vx:0,vy:.5,vz:0,life:.22,l0:.22,ng:1})}
 function splash(x,z,n){for(let i=0;i<n;i++){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true}));m.position.set(x+(Math.random()-.5)*.6,-.4,z+(Math.random()-.5)*.6);m.scale.setScalar(.7);scene.add(m);const a=Math.random()*6.28;parts.push({m,vx:Math.cos(a)*1.5,vy:2.5+Math.random()*2,vz:Math.sin(a)*1.5,life:.45,l0:.45})}}
-function ring(x,z,col,n=18){for(let i=0;i<n;i++){const a=i/n*6.28,m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:col,transparent:true}));m.position.set(x,groundY(x,z)+.15,z);scene.add(m);parts.push({m,vx:Math.cos(a)*7,vy:1.5,vz:Math.sin(a)*7,life:.45,l0:.45})}}
 const floats=[];const V=new THREE.Vector3();
 function floatAt(text,x,y,z){const d=document.createElement('div');d.className='ft';d.textContent=text;$('#app').appendChild(d);floats.push({d,x,y,z,life:1.2})}
 function float(text,x,y,z){const d=document.createElement('div');d.className='ft';d.textContent=text;$('#app').appendChild(d);floats.push({d,x,y:groundY(x,z)+y,z,life:1.2})}
@@ -1311,26 +1301,26 @@ const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,
  signOut(){store.set('th_sess',null);this.pid=this.token=null;P.username='';store.set('th_player',P);try{window.google&&google.accounts.id.disableAutoSelect()}catch(e){}},
  async api(path,body){const r=await fetch(path,body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{});const j=await r.json();
   if(r.status===401&&j.error==='signed out'){this.signOut();setTimeout(showTitle,0)}if(!j.ok)throw new Error(j.error||'server error');return j.data},
- fx(k,arg=0){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send('[2,'+k+','+(arg|0)+']')},
+ fx(k,arg=0){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(new Int16Array([2,k,arg|0]))},/* 6 bytes */
  send(o){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(JSON.stringify(o))},
- stats(){if(!this.on)return;const n=Date.now();if(n-this.statT<10000&&P.level===this.lvSent)return;this.lvSent=P.level;this.statT=n;this.send({t:'stats',level:P.level,xp:P.xp,shells:P.bag.shells,fruit:P.bag.fruit})},
+ stats(){if(!this.on)return;const n=Date.now();if(n-this.statT<10000&&P.level===this.lvSent)return;this.lvSent=P.level;this.statT=n;this.send({t:'stats',level:P.level,xp:P.xp})},
  tick(){if(!this.on||mode!=='play'||!me||!this.ws||this.ws.readyState!==1)return;const n=performance.now(),L=this.last,dt=(n-L.t)/1000;
   const mvd=Math.hypot(me.pos.x-L.x,me.pos.z-L.z)>.005,turned=Math.abs(me.yaw-L.yaw)>.03;
-  const first=L.t===0;if(!first){
-  if(!mvd&&!turned&&!L.moving)return;// standing still: send nothing
-  if(mvd&&L.moving&&dt<1/15)return;// moving: at most 15 packets a second
-  if(!mvd&&L.moving===false&&dt<.1)return;}
-  const vx=mvd&&dt<.5?(me.pos.x-L.x)/dt:0,vz=mvd&&dt<.5?(me.pos.z-L.z)/dt:0,r=v=>Math.round(v*100);
-  this.ws.send('[1,'+r(me.pos.x)+','+r(me.pos.z)+','+r(me.yaw)+','+r(vx)+','+r(vz)+']');Object.assign(L,{x:me.pos.x,z:me.pos.z,yaw:me.yaw,t:n,moving:mvd})},
+  const vx=mvd&&dt<.5?(me.pos.x-L.x)/dt:0,vz=mvd&&dt<.5?(me.pos.z-L.z)/dt:0;
+  if(L.t){if(!mvd&&!turned&&!L.moving)return;/* standing still: nothing to send */
+   if(mvd&&L.moving){if(dt<.05)return;if(Math.hypot(vx-L.vx,vz-L.vz)<.6&&Math.abs(me.yaw-L.yaw)<.2&&dt<.25)return}/* a steady run needs 4 a second, a turn gets sent at once (up to 20) */
+   if(!mvd&&!L.moving&&dt<.1)return}
+  const q=v=>Math.max(-32767,Math.min(32767,Math.round(v*100)));
+  this.ws.send(new Int16Array([1,q(me.pos.x),q(me.pos.z),q(me.yaw),q(vx),q(vz)]));/* 12 bytes */Object.assign(L,{x:me.pos.x,z:me.pos.z,yaw:me.yaw,t:n,moving:mvd,vx,vz})},
  close(){const w=this.ws;this.ws=null;if(w)try{w.close(1000,'leave')}catch(e){}},
- connect(code){this.close();this.code=code;this.last={x:0,z:0,yaw:0,t:0};$('#title').classList.add('hide');toast('Rowing to '+code+'…');
-  const ws=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws/'+code);this.ws=ws;
-  ws.onopen=()=>ws.send(JSON.stringify({t:'hello',home:myHome(),tzo:-new Date().getTimezoneOffset(),eq:P.eq?ITEM_ID[P.eq]:0,token:this.token,name:P.username||'New islander',app:P.app,level:P.level,xp:P.xp,shells:P.bag.shells,fruit:P.bag.fruit}));
-  ws.onmessage=e=>{if(ws!==this.ws)return;const d=e.data;let m;try{m=JSON.parse(d)}catch(x){return}
-   if(d.charCodeAt(0)===91){const b=bots.find(q=>q.net&&q.slot===m[1]);if(!b)return;
-    if(m[0]===1){b.tx=m[2]/100;b.tz=m[3]/100;b.tyaw=m[4]/100;b.vx=m[5]/100;b.vz=m[6]/100;b.t0=performance.now()}
-    if(m[0]===2)netFx(b,m[2],m[3]);return}
-   this.on_(m)};
+ connect(code){this.close();this.code=code;this.last={x:0,z:0,yaw:0,t:0,vx:0,vz:0};$('#title').classList.add('hide');toast('Rowing to '+code+'…');
+  const ws=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws/'+code);ws.binaryType='arraybuffer';this.ws=ws;
+  ws.onopen=()=>ws.send(JSON.stringify({t:'hello',home:myHome(),tzo:-new Date().getTimezoneOffset(),eq:P.eq?ITEM_ID[P.eq]:0,token:this.token,name:P.username||'New islander',app:P.app,level:P.level,xp:P.xp}));
+  ws.onmessage=e=>{if(ws!==this.ws)return;const d=e.data;
+   if(typeof d!=='string'){const a=new Int16Array(d);const b=bots.find(q=>q.net&&q.slot===a[1]);if(!b)return;/* binary: [kind, slot, ...] */
+    if(a[0]===1&&a.length===7){b.tx=a[2]/100;b.tz=a[3]/100;b.tyaw=a[4]/100;b.vx=a[5]/100;b.vz=a[6]/100;b.t0=performance.now()}
+    else if(a[0]===2&&a.length===4)netFx(b,a[2],a[3]);return}
+   let m;try{m=JSON.parse(d)}catch(x){return}this.on_(m)};
   ws.onclose=ev=>{if(ws!==this.ws)return;this.ws=null;if(ev.reason==='auth'){this.signOut();toast('Please sign in again');island=null;if(me){scene.remove(me.c.g);me=null}return showTitle()}if(island&&mode!=='title'){toast(ev.reason==='kicked'?'The mayor asked you to leave the island.':ev.reason==='banned'?'You\'ve been banned from this island.':ev.reason==='full'?'That island is full (4 of 4)':ev.reason==='no_island'?'No island has that code':'Lost connection to the island');leaveIsland()}else showTitle()}},
  on_(m){
   if(m.t==='error'){if(m.error==='auth')return;if(m.error==='banned'){toast('You\'re banned from this island.');return}if(m.error==='full')toast('That island is full (4 of 4)');else if(m.error==='no_island')toast('No island has that code');else toast('The island could not load. Try again.');return}
@@ -1356,10 +1346,9 @@ const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,
 };
 function netAdd(p,quiet){if(party.some(q=>q.id===p.id))return;const b={id:p.id,slot:p.s,vx:0,vz:0,t0:performance.now(),name:p.name,home:p.home||'',app:p.app&&p.app.head?p.app:randomApp(),level:p.level||1,xp:Math.min(100,(p.xp||0)/need(p.level||1)*100),net:true};
  b.c=buildChar(b.app,b.name);setHeld(b.c,ID_ITEM[p.eq|0]);b.pos=new THREE.Vector3(p.x||dockX[0]+2,.42,p.z||0);b.tx=b.pos.x;b.tz=b.pos.z;b.tyaw=p.yaw||0;b.c.g.position.copy(b.pos);scene.add(b.c.g);bots.push(b);party.push(b)}
-// Effects from other players: 1 jump (style), 2 wave, 3 shake tree, 4 hand whack, 5 axe swing (1-3), 6 emote (0 stops), 7 hold item (0 none, 1 sign, 2 axe)
+// Effects from other players: 1 jump (style), 3 shake tree, 4 hand whack, 5 axe swing (1-3), 6 emote (0 stops), 7 hold item (0 none, 1 sign, 2 axe, 3 camera), 8 map, 9 photo flash, 10 town hall reaction
 function netFx(b,k,a){const c=b.c;
  if(k===1&&(!(b.jy>0)||a===1)){b.vy=a===1?8.2:8.5;b.jy=Math.max(b.jy||0,.001);c.air=0;c.jst=a===1?'flip':'kick';c.emote=null}
- if(k===2)c.emote={k:'wave',t:0};
  if(k===3&&trees[a])shakeTree(trees[a]);
  if(k===4)startAct(c,'whack');
  if(k===5)startAct(c,'axe'+clamp(a,1,3),null);
@@ -1692,7 +1681,6 @@ function syncHouseItem(){if(!island)return;const m=myMember(),want=!!m.ready&&!m
  if(want&&i<0){const j=P.inv.indexOf(null);if(j>=0){P.inv[j]='house';if(mode==='play')toast('You have a house in your backpack!')}}
  if(!want&&i>=0){P.inv[i]=null;if(P.eq==='house')equip(null)}store.set('th_player',P);if(bagOpen)renderBag()}
 function mayorNeedsHouse(){if(!island||roleOf(myId())!=='mayor')return false;const m=myMember();return!m.house&&!m.ready}
-function mayorHousePages_(){if(!mayorNeedsHouse())return[];return[()=>{srv({t:'thomas_house'});return`And you're the mayor of ${island.name}! Every mayor needs a home, so this little house is for you.`},'Take it out of your backpack, find a nice spot, and press action to build it. Choose well: it stays put!']}
 
 /* one place for messages to the island: the live server, or a stand-in for the offline demo */
 function srv(o){if(NET.on&&NET.ws&&NET.ws.readyState===1)NET.send(o);else if(!NET.on)localSrv(o)}
@@ -1825,9 +1813,6 @@ function houseMesh(col,ghost,wallC){const g=new THREE.Group(),M=c=>{const m=tm(c
  const ch=mesh(new THREE.BoxGeometry(.32,.7,.32),M('#c98d5a'));ch.position.set(.62,2.45,-.3);g.add(ch);
  const step=mesh(new THREE.BoxGeometry(.9,.12,.4),M('#d9b779'));step.position.set(0,.06,1.2);g.add(step);
  if(!ghost){feltify(g);addOutline(g)}return g}
-function labelSprite(text){const cv=document.createElement('canvas'),x=cv.getContext('2d');x.font='800 44px "Baloo 2",sans-serif';const w=Math.ceil(x.measureText(text).width)+56;cv.width=w;cv.height=84;
- x.font='800 44px "Baloo 2",sans-serif';x.fillStyle='#fff';x.strokeStyle='#3a2342';x.lineWidth=6;x.beginPath();x.roundRect?x.roundRect(4,4,w-8,74,26):x.rect(4,4,w-8,74);x.fill();x.stroke();
- x.fillStyle='#3a2342';x.textAlign='center';x.textBaseline='middle';x.fillText(text,w/2,44);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false,transparent:true}));sp.scale.set(w/84*.62,.62,1);sp.renderOrder=6;return sp}
 function houseKey(m){return JSON.stringify([m.house||null,m.style||null])}
 function addHouse(m,pop){if(!m.house||houses[m.id])return;const h=m.house,st=m.style||{},isMe=m.id===myId(),p=party.find(q=>q.id===m.id),col=st.roof||(isMe?P.app.topC:p&&p.app&&p.app.topC)||'#ff7a6b';
  const g=houseMesh(col,false,st.wall);g.position.set(h.x,groundY(h.x,h.z),h.z);g.rotation.y=h.rot||0;islandG.add(g);
