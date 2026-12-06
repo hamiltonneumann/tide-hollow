@@ -160,6 +160,7 @@ textarea{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background
 .tab{border:3px solid var(--ink);padding-left:4px!important;padding-right:4px!important;background:#fff;border-radius:12px;font-weight:800;padding:4px 12px;min-height:40px}
 .tab.on{background:var(--teal);color:#fff}
 #crows{flex:1;min-height:0;overflow:hidden;padding:2px 2px 4px}
+.hgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}.hcell{aspect-ratio:1;padding:0;border:3px solid var(--ink);border-radius:12px;background:#fff7e8;cursor:pointer;display:grid;place-items:center;overflow:hidden}.hcell img{width:112%;height:112%;object-fit:contain;pointer-events:none}.hcell.on{background:var(--sun);box-shadow:0 0 0 3px var(--teal)}
 .crow{margin:6px 0 10px}
 .crow>span{display:block;font-weight:800;font-size:15px;margin-bottom:4px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -444,24 +445,20 @@ const FRIENDS=['Pipkin','Marlo','Tansy','Bex','Juno','Kit','Ollie','Wren','Moss'
 const islandName=r=>pick(r,NAME1)+' '+pick(r,NAME2);
 
 /* ---------- appearance options ---------- */
-const OPT={head:['round','egg','square','wide'],hair:['tuft','bob','spiky','bun','long','none'],brows:['soft','bold','angry','raised'],eyes:['dot','happy'],nose:['button','pointy','long','none'],mouth:['smile','grin','flat'],wear:['none','round','shades','visor'],top:['tee','hoodie','overalls','tank']};
+const OPT={gender:['boy','girl']};
+const HAIRS=['crop','messy','spiky','swoop','quiff','curly','bob','bangs','wavy','long','pony','bun','twinbuns','braid','pigtails','none'];
+const HAIR_OLD={tuft:'crop'};
 const SKIN=['#ffe3cc','#f6c9a0','#e3a878','#c4865a','#8d5a3b','#5e3a26','#a8dcff','#c8b6ff'];
 const HAIRC=['#2b1d16','#6b3e22','#c8742c','#f2c94c','#f7f1e3','#ff6fa8','#4fb6ff','#7a5cff','#3fbf7f'];
 const CLOTH=['#ff5d5d','#ff9f43','#ffd93d','#6bd968','#2ec4b6','#4d9bff','#8f6bff','#ff7ac6','#ffffff','#3a3a4a'];
-const EYEC=['#3b2a20','#2f7de1','#2f9c5a','#8a5cff','#d14d8b','#1d1b2b'];
 const CUS=[
- {tab:'Body',rows:[{k:'height',t:'range',l:'Height',min:.8,max:1.25},{k:'head',t:'opt',l:'Head shape'},{k:'skin',t:'col',l:'Skin tone',p:SKIN}]},
- {tab:'Hair',rows:[{k:'hair',t:'opt',l:'Hairstyle'},{k:'hairC',t:'col',l:'Hair colour',p:HAIRC}]},
- {tab:'Eyes',rows:[{k:'brows',t:'opt',l:'Eyebrows'},{k:'eyes',t:'opt',l:'Eyes'},{k:'eyeC',t:'col',l:'Eye colour',p:EYEC}]},
- {tab:'Face',rows:[{k:'nose',t:'opt',l:'Nose'},{k:'mouth',t:'opt',l:'Mouth'}]},
- {tab:'Glasses',rows:[{k:'wear',t:'opt',l:'Eyewear'},{k:'wearC',t:'col',l:'Frame colour',p:CLOTH}]},
- {tab:'Top',rows:[{k:'top',t:'opt',l:'Top'},{k:'topC',t:'col',l:'Top colour',p:CLOTH}]},
- {tab:'Legs',rows:[{k:'botC',t:'col',l:'Bottoms colour',p:CLOTH},{k:'shoeC',t:'col',l:'Shoes colour',p:CLOTH}]}
+ {tab:'Body',rows:[{k:'gender',t:'opt',l:'Boy or girl'},{k:'height',t:'range',l:'Height',min:.8,max:1.25},{k:'skin',t:'col',l:'Skin tone',p:SKIN}]},
+ {tab:'Hair',rows:[{k:'hair',t:'hair',l:'Hairstyle'},{k:'hairC',t:'col',l:'Hair colour',p:HAIRC}]},
+ {tab:'Clothes',rows:[{k:'topC',t:'col',l:'Shirt colour',p:CLOTH},{k:'botC',t:'col',l:'Pants colour',p:CLOTH},{k:'shoeC',t:'col',l:'Sneakers colour',p:CLOTH}]}
 ];
-// Big and sleepy eyes and the "oh" mouth were retired: older saved looks map to the closest option that is left
-const fixApp=a=>{if(a&&a.eyes&&!OPT.eyes.includes(a.eyes))a.eyes=a.eyes==='sleepy'?'happy':'dot';if(a&&a.mouth&&a.mouth!=='none'&&!OPT.mouth.includes(a.mouth))a.mouth='smile';return a};
-function randomApp(r=Math.random){const a={height:+(0.85+r()*.35).toFixed(2)};for(const k in OPT)a[k]=pick(r,OPT[k]);if(r()<.6)a.wear='none';
- Object.assign(a,{skin:pick(r,SKIN.slice(0,6)),hairC:pick(r,HAIRC),eyeC:pick(r,EYEC),wearC:pick(r,CLOTH),topC:pick(r,CLOTH),botC:pick(r,CLOTH),shoeC:pick(r,CLOTH)});return a}
+// Everyone shares the same eyes, nose and smile now: only boy/girl, hair, height and colours are chosen. Older looks default to boy.
+const fixApp=a=>{if(a&&!a.legacy){if(a.gender!=='girl')a.gender='boy';a.hair=HAIR_OLD[a.hair]||a.hair;if(!HAIRS.includes(a.hair))a.hair='crop'}return a};
+function randomApp(r=Math.random){return{height:+(0.85+r()*.35).toFixed(2),gender:pick(r,OPT.gender),hair:pick(r,HAIRS.slice(0,-1)),skin:pick(r,SKIN.slice(0,6)),hairC:pick(r,HAIRC),topC:pick(r,CLOTH),botC:pick(r,CLOTH),shoeC:pick(r,CLOTH)}}
 
 /* ---------- Sheets stub ---------- */
 const DB={log:store.get('th_log',[]),
@@ -543,8 +540,119 @@ function clearGroup(g){for(let i=g.children.length-1;i>=0;i--)g.remove(g.childre
 
 /* ---------- character ---------- */
 const HR=.42;
+/* ---------- islander build (2026-12-06): soft toy head with a printed face, short sweater body, sneakers ---------- */
+const TW=.5,TH=.45,TD=.43,EXX=.8,EXY=.86,EXZ=.82;
+const sgn=(v,e)=>Math.sign(v)*Math.abs(v)**e;
+function toyGeo(k,ws,hs,ps,pl,ts,tl){const g=new THREE.SphereGeometry(1,ws,hs,ps,pl,ts,tl),p=g.attributes.position;
+ for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),jaw=1+.07*Math.max(0,-y)-.05*Math.max(0,y);p.setXYZ(i,sgn(x,EXX)*TW*k*jaw,sgn(y,EXY)*TH*k,sgn(z,EXZ)*TD*k)}
+ g.computeVertexNormals();return g}
+const TOYG={};const toyG=(k,...q)=>{const key=k+'|'+q.join(',');return TOYG[key]||(TOYG[key]=toyGeo(k,...q))};
+/* everyone shares the same eyes, nose and smile; girls add one lash at the outer corner of each eye */
+const FACES={};
+function faceTex(girl,grin){const key=(girl?'g':'b')+(grin?'1':'0');if(FACES[key])return FACES[key];
+ const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');x.lineCap=x.lineJoin='round';
+ const ink='#21141f',cx=256,ey=286,ex=92;const ell=(X,Y,rx,ry,f)=>{x.beginPath();x.ellipse(X,Y,rx,ry,0,0,Math.PI*2);x.fillStyle=f;x.fill()};
+ ell(cx-150,ey+64,40,22,'#ff8fa866');ell(cx+150,ey+64,40,22,'#ff8fa866');
+ for(const s of[-1,1]){const X=cx+s*ex;ell(X,ey,24,34,ink);ell(X+8,ey-12,8,9,'#fff');ell(X-7,ey+12,4,4,'#fff');
+  if(girl){x.strokeStyle=ink;x.lineWidth=8;x.beginPath();x.moveTo(X+s*19,ey-22);x.quadraticCurveTo(X+s*34,ey-30,X+s*40,ey-44);x.stroke()}}
+ ell(cx,340,13,9,'#00000022');
+ x.strokeStyle=ink;x.lineWidth=9;const my=396;
+ if(grin){x.beginPath();x.moveTo(cx-42,my-16);x.quadraticCurveTo(cx,my-8,cx+42,my-16);x.quadraticCurveTo(cx,my+44,cx-42,my-16);x.fillStyle='#7a2238';x.fill();x.stroke();x.fillStyle='#fff';x.fillRect(cx-26,my-12,52,9)}
+ else{x.beginPath();x.arc(cx,my-26,34,Math.PI*.2,Math.PI*.8);x.stroke()}
+ const t=new THREE.CanvasTexture(c);t.anisotropy=4;return FACES[key]=t}
+const FACEG=()=>toyG(1.006,48,36,Math.PI/2-.9,1.8,.55,1.8);
+/* ---------- hair (2026-12-06): every style is a shell around the toy head, cut to its own outline, plus a few extra pieces ---------- */
+const smh=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+/* profile: how far down (theta, 0 = crown, 1.57 = eye line, 2.3 = chin) the hair reaches at each angle a round the head (0 = front, ±π = back) */
+function prof(F,S,B,o={}){return a=>{const w=Math.abs(a+(o.tilt||0)*Math.sign(a||1));let t=w<Math.PI/2?F+(S-F)*smh(w/(Math.PI/2)):S+(B-S)*smh((w-Math.PI/2)/(Math.PI/2));
+ if(o.part!=null){const d=a-o.part;t-=(o.partD||.12)*Math.exp(-d*d*40)}
+ if(o.sweep){t+=o.sweep*smh((a+.9)/1.1)*(a<.3?1:0)*Math.exp(-Math.max(0,a-.1)*6)}
+ if(o.jag){const k=o.jagN||12,u=(a/(2*Math.PI))*k,f=u-Math.floor(u);t+=o.jag*(o.jagFront?Math.max(0,Math.cos(a)):1)*(f<.5?f*2:2-f*2)-o.jag*.5}
+ if(o.wave){t+=o.wave*Math.sin(a*(o.waveN||16))}
+ if(o.face){const fw=o.faceW||.95,e=Math.abs(a);if(e<fw)t=Math.min(t,o.face+(e>fw-.12?(e-(fw-.12))/.12*(t-o.face):0))}
+ return t}}
+function hairShell(pf,k,flare=.1,hang=.42){const g=new THREE.PlaneGeometry(1,1,48,22),p=g.attributes.position,uv=g.attributes.uv,TH0=1.85;/* a grid, not a sphere: no pole at the hair's edge, so the edge stays clean */
+ for(let i=0;i<p.count;i++){const phi=uv.getX(i)*Math.PI*2,th0=(1-uv.getY(i))*Math.PI;let a=phi-Math.PI/2;a=Math.atan2(Math.sin(a),Math.cos(a));
+  const te=pf(a),th=th0/Math.PI*te,tc=Math.min(th,TH0),kk=k*(1+flare*Math.max(0,tc-1.4));
+  const x=-Math.cos(phi)*Math.sin(tc),y=Math.cos(tc),z=Math.sin(phi)*Math.sin(tc),jaw=1+.07*Math.max(0,-y)-.05*Math.max(0,y);
+  p.setXYZ(i,sgn(x,EXX)*TW*kk*jaw,sgn(y,EXY)*TH*kk-(th>TH0?(th-TH0)*hang:0),sgn(z,EXZ)*TD*kk)}
+ g.computeVertexNormals();if(g.attributes.normal.getY(0)<0){const ix=g.index.array;for(let i=0;i<ix.length;i+=3){const t=ix[i];ix[i]=ix[i+1];ix[i+1]=t}g.computeVertexNormals()}return g}
+/* point on the hair surface at angle a round the head and height th */
+function hairPt(a,th,k=1.08){const phi=a+Math.PI/2,x=-Math.cos(phi)*Math.sin(th),y=Math.cos(th),z=Math.sin(phi)*Math.sin(th),jaw=1+.07*Math.max(0,-y)-.05*Math.max(0,y);return new THREE.Vector3(sgn(x,EXX)*TW*k*jaw,sgn(y,EXY)*TH*k,sgn(z,EXZ)*TD*k)}
+const HAIRP={
+ crop:prof(1.12,1.6,2.15,{jag:.07,jagN:16,jagFront:true}),
+ messy:prof(1.22,1.65,2.2,{jag:.16,jagN:11}),
+ spiky:prof(1.0,1.45,1.95,{jag:.12,jagN:14}),
+ swoop:prof(1.0,1.55,2.1,{sweep:.32,part:.75,partD:.1}),
+ quiff:prof(.95,1.5,2.1),
+ curly:prof(1.05,1.55,2.05),
+ bob:prof(1.0,2.2,2.3,{part:0,partD:.16,face:1.05,faceW:1.0}),
+ bangs:prof(1.3,2.25,2.35,{face:1.3,faceW:1.0}),
+ wavy:prof(1.05,2.5,2.75,{part:.35,face:1.05,faceW:1.05,wave:.06,waveN:18}),
+ long:prof(1.0,2.95,3.1,{part:0,partD:.16,face:1.0,faceW:1.0}),
+ pony:prof(1.0,1.5,2.0,{part:.4}),
+ bun:prof(1.05,1.5,1.95,{jag:.05,jagN:20,jagFront:true}),
+ twinbuns:prof(1.15,1.55,2.0,{part:0}),
+ braid:prof(1.0,1.55,2.05,{part:-.45,partD:.15}),
+ pigtails:prof(1.2,1.65,2.05,{part:0,partD:.18})};
+function buildHair(style,shape,hairM){const S=HAIR_OLD[style]||style;if(S==='none'||!HAIRP[S])return;
+ const long=['bob','bangs','wavy','long'].includes(S);
+ shape.add(mesh(hairShell(HAIRP[S],1.075,long?.16:.06,S==='long'?.5:.4),hairM));
+ const ball=(v,r,sx=1,sy=1,sz=1)=>{const b=mesh(SPH,hairM);b.scale.set(r*sx,r*sy,r*sz);b.position.copy(v);shape.add(b);return b};
+ const chain=(pts,r0,r1)=>pts.forEach((v,i)=>ball(v,r0+(r1-r0)*i/Math.max(1,pts.length-1)));
+ const up=new THREE.Vector3(0,1,0);
+ if(S==='spiky'||S==='messy'){const n=S==='spiky'?11:7;for(let i=0;i<n;i++){const a=(i/n)*Math.PI*2+.3,th=S==='spiky'?.55+(i%2)*.25:.75+(i%3)*.15,base=hairPt(a,th,1.04),nv=base.clone().normalize();nv.y+=S==='spiky'?.5:.2;nv.normalize();
+  const c=mesh(new THREE.ConeGeometry(S==='spiky'?.085:.07,S==='spiky'?.28:.18,6),hairM);c.position.copy(base).addScaledVector(nv,.08);c.quaternion.setFromUnitVectors(up,nv);shape.add(c)}}
+ if(S==='quiff'){const q=mesh(new THREE.TorusGeometry(.13,.075,10,16,Math.PI*1.2),hairM);q.position.set(.03,TH*.95,TD*.45);q.rotation.set(0,Math.PI/2,.5);shape.add(q)}
+ if(S==='swoop'){const w=ball(hairPt(-.35,.95,1.05),.2,1.5,.55,.9);w.rotation.z=.35}
+ if(S==='curly'){const n=90;for(let i=0;i<n;i++){const y=1-i/(n-1)*1.15,th=Math.acos(Math.max(-1,y)),a=((i*2.39996)%(Math.PI*2))-Math.PI;if(th>1.85||(Math.abs(a)<.95&&th>1.02))continue;ball(hairPt(a,th,1.1),.075+(i%3)*.01)}}
+ if(S==='pony'){ball(hairPt(Math.PI,.95,1.08),.07);chain([0,1,2,3,4].map(i=>hairPt(Math.PI,.95,1.12).add(new THREE.Vector3(0,-.07*i-.02*i*i,-.1-.045*i))),.11,.07)}
+ if(S==='bun')ball(hairPt(Math.PI,.55,1.12),.17);
+ if(S==='twinbuns')for(const s of[-1,1])ball(hairPt(s*1.9,.62,1.12),.14);
+ if(S==='braid'){const b0=hairPt(1.75,1.55,1.06);chain([0,1,2,3,4,5].map(i=>b0.clone().add(new THREE.Vector3(.03*i,-.08*i,.05*i))),.085,.06);const tie=mesh(SPH,hairM);tie.scale.set(.05,.03,.05);tie.position.copy(b0).add(new THREE.Vector3(.18,-.5,.3));shape.add(tie)}
+ if(S==='pigtails')for(const s of[-1,1]){const r=hairPt(s*1.75,1.15,1.08);ball(r,.06);chain([1,2,3,4].map(i=>r.clone().add(new THREE.Vector3(s*.06*i,-.08*i,-.02*i))),.1,.07)}
+}
 function buildChar(a,name){
- a=fixApp({...a});
+ a=fixApp({...a});if(a.legacy)return buildOld(a,name);
+ const g=new THREE.Group(),rig=new THREE.Group(),lower=new THREE.Group();g.add(rig);rig.add(lower);
+ const h=a.height||1;lower.scale.set(.92+.08*h,h,.92+.08*h);
+ const skin=tm(a.skin),top=tm(a.topC),bot=tm(a.botC),shoe=tm(a.shoeC),hairM=tm(a.hairC,true),W=tm('#fbf6ec');
+ const dk=c=>tm('#'+new THREE.Color(c).multiplyScalar(.82).getHexString());
+ const legs=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.1,.36,0);const l=mesh(new THREE.CylinderGeometry(.085,.092,.34,12),bot);l.position.y=-.17;p.add(l);
+  const cuff=mesh(new THREE.CylinderGeometry(.1,.1,.06,12),dk(a.botC));cuff.position.y=-.235;p.add(cuff);
+  /* sneaker: rubber sole, padded upper, toe cap, collar, laces, heel tab */
+  const sk=new THREE.Group();sk.position.set(0,-.335,.05);sk.scale.setScalar(1.22);p.add(sk);
+  const sole=mesh(new THREE.CylinderGeometry(.092,.095,.04,18),W);sole.scale.set(1,1,1.75);sole.position.y=-.04;sk.add(sole);
+  const stripe=mesh(new THREE.CylinderGeometry(.096,.096,.012,18),dk(a.shoeC),false);stripe.scale.set(1,1,1.76);stripe.position.y=-.03;sk.add(stripe);
+  const up=mesh(SPH,shoe);up.scale.set(.085,.07,.15);sk.add(up);
+  const toe=mesh(SPH,W);toe.scale.set(.078,.045,.06);toe.position.set(0,-.018,.1);sk.add(toe);
+  const col=mesh(new THREE.TorusGeometry(.066,.02,8,18),dk(a.shoeC));col.rotation.x=Math.PI/2;col.position.set(0,.055,-.04);sk.add(col);
+  const tab=mesh(new THREE.BoxGeometry(.045,.055,.022),dk(a.shoeC));tab.position.set(0,.05,-.11);tab.rotation.x=-.25;sk.add(tab);
+  for(let i=0;i<3;i++){const lc=mesh(new THREE.BoxGeometry(.055,.01,.012),W,false),lz=.03+i*.032;lc.position.set(0,.07*Math.sqrt(1-(lz/.15)**2)+.006,lz);lc.rotation.x=.25+i*.2;sk.add(lc)}
+  lower.add(p);return p});
+ const torso=mesh(new THREE.CylinderGeometry(.205,.245,.38,18),top);torso.position.y=.56;lower.add(torso);
+ const sho=mesh(SPH,top);sho.scale.set(.205,.075,.18);sho.position.y=.75;lower.add(sho);
+ const hips=mesh(SPH,bot);hips.scale.set(.23,.07,.2);hips.position.y=.37;lower.add(hips);
+ /* default outfit: a tee and pants (more outfits unlock later) */
+ const hem=mesh(new THREE.TorusGeometry(.243,.016,6,22),top);hem.rotation.x=Math.PI/2;hem.position.y=.38;lower.add(hem);
+ const neck=mesh(new THREE.TorusGeometry(.12,.024,8,18),dk(a.topC));neck.rotation.x=Math.PI/2;neck.position.y=.79;lower.add(neck);
+ const grip=[];
+ const arms=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.24,.72,0);const t=new THREE.Group();t.rotation.z=s*.3;p.add(t);grip.push(t);
+  const arm=mesh(new THREE.CylinderGeometry(.052,.05,.3,10),skin);arm.position.y=-.16;t.add(arm);
+  const sl=mesh(new THREE.CylinderGeometry(.074,.07,.14,10),top);sl.position.y=-.05;t.add(sl);
+  const hand=mesh(SPH,skin);hand.scale.setScalar(.098);hand.position.y=-.36;t.add(hand);lower.add(p);return p});
+ // head
+ const head=new THREE.Group();head.position.y=.76*h+.38;head.scale.setScalar(.94);rig.add(head);
+ const shape=new THREE.Group();head.add(shape);
+ shape.add(mesh(toyG(1,40,30),skin));
+ buildHair(a.hair,shape,hairM);
+ const girl=a.gender==='girl',fm=k=>{const m=new THREE.Mesh(FACEG(),new THREE.MeshToonMaterial({map:faceTex(girl,k),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));m.renderOrder=2;shape.add(m);return m};
+ const face=fm(false),grinF=fm(true);grinF.visible=false;
+ let tag=null;/* names no longer float over heads: they ride on the speech bubble instead */
+ addOutline(rig);shape.traverse(o=>{if(o.isMesh&&o.material===hairM)o.castShadow=false});/* hair doesn't throw a shadow band across the printed face */
+ return{g,rig,lower,legs,arms,grip,handY:-.36,head,tag,name:name||'',shirt:a.topC||'#ffc93c',mouthParts:[face],smileParts:[grinF],smileT:0,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};
+}
+function buildOld(a,name){/* the first build; Thomas still uses it */
  const g=new THREE.Group(),rig=new THREE.Group(),lower=new THREE.Group();g.add(rig);rig.add(lower);
  const h=a.height||1;lower.scale.set(.92+.08*h,h,.92+.08*h);
  const skin=tm(a.skin),top=tm(a.topC),bot=tm(a.botC),shoe=tm(a.shoeC),hairM=tm(a.hairC,true),dark=tm('#2a1e2e');
@@ -720,7 +828,7 @@ function itemMesh(k){const g=new THREE.Group();
   const xm=mesh(new THREE.BoxGeometry(.1,.04,.025),tm('#e8505b'),false);xm.position.set(.15,-.04,.26);xm.rotation.y=.8;g.add(xm)}
  return g}
 function setHeld(c,k){c.camT=0;c.camU=0;if(c.held){c.held.parent&&c.held.parent.remove(c.held);c.held=null}c.heldK=k||null;if(!k)return;
- const it=itemMesh(k);it.position.y=-.43;c.arms[0].add(it);addOutline(it);c.held=it}
+ const it=itemMesh(k);it.position.y=c.handY||-.43;(c.grip?c.grip[0]:c.arms[0]).add(it);addOutline(it);c.held=it}
 
 /* ---------- island ---------- */
 const islandG=new THREE.Group();scene.add(islandG);
@@ -1105,7 +1213,7 @@ $('#hud').addEventListener('click',e=>{const b=e.target.closest('.pb');if(b&&mod
 
 /* ---------- Thomas, the island cat ---------- */
 let thomas=null,camShake=0;
-function buildCat(){const fur='#f4a04f',a={height:.86,head:'wide',skin:fur,hair:'none',brows:'soft',eyes:'dot',eyeC:'#2f9c5a',nose:'none',mouth:'none',wear:'none',top:'tee',topC:'#2ec4b6',botC:fur,shoeC:'#fff1e0'};
+function buildCat(){const fur='#f4a04f',a={legacy:true,height:.86,head:'wide',skin:fur,hair:'none',brows:'soft',eyes:'dot',eyeC:'#2f9c5a',nose:'none',mouth:'none',wear:'none',top:'tee',topC:'#2ec4b6',botC:fur,shoeC:'#fff1e0'};
  const c=buildChar(a,'Thomas'),H=c.head,F=tm(fur),cream=tm('#fff1e0'),pink=tm('#ff9fb4'),dk=tm('#c8742c'),ink=tm('#2a1e2e');
  for(const o of[...H.children])if(o.isMesh&&o.scale.x===.07&&o.scale.y===.1)o.visible=false;// people ears off, cat ears on
  for(const s of[-1,1]){const e=mesh(new THREE.ConeGeometry(.16,.3,4),F);e.position.set(s*.28,.36,-.02);e.rotation.set(0,Math.PI/4,-s*.38);H.add(e);
@@ -1272,9 +1380,17 @@ $('#bLeave').onclick=()=>{if(hall&&hall.by!==myId()){toast('You can leave once t
 
 /* ---------- customizer ---------- */
 let cTab=0,cFirst=false,cYaw=0,A=null;
+/* little head-and-hair pictures for the hairstyle grid, drawn once per hair colour */
+let HIR=null;const HIC={};
+function hairIcon(st,col){const key=st+col;if(HIC[key])return HIC[key];
+ if(!HIR){HIR={r:new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true}),sc:new THREE.Scene(),cam:new THREE.PerspectiveCamera(30,1,.1,10)};HIR.r.setSize(96,96);HIR.r.setClearColor(0,0);
+  HIR.sc.add(new THREE.HemisphereLight('#fff4e0','#c9b79a',.9));const d=new THREE.DirectionalLight('#fffaf0',.6);d.position.set(1.5,2,3);HIR.sc.add(d);HIR.cam.position.set(.95,.25,2.75);HIR.cam.lookAt(0,-.16,0)}
+ const g=new THREE.Group();g.add(new THREE.Mesh(toyG(1,40,30),tm('#fbefd9')));buildHair(st,g,tm(col,true));if(st==='none'){}g.rotation.y=-.25;HIR.sc.add(g);
+ HIR.r.render(HIR.sc,HIR.cam);HIR.sc.remove(g);return HIC[key]=HIR.r.domElement.toDataURL()}
 function renderCustom(){$('#ctabs').innerHTML=CUS.map((t,i)=>`<button class="tab ${i===cTab?'on':''}" data-tab="${i}">${t.tab}</button>`).join('');
  $('#crows').innerHTML=CUS[cTab].rows.map(r=>{
   if(r.t==='range')return`<label class="crow"><span>${r.l}</span><input type="range" min="${r.min}" max="${r.max}" step="0.01" value="${A.height}" data-k="height"></label>`;
+  if(r.t==='hair')return`<div class="crow"><span>${r.l}</span><div class="hgrid">${HAIRS.map(o=>`<button class="hcell ${A.hair===o?'on':''}" data-k="hair" data-v="${o}" aria-label="${cap(o)}"><img alt="" src="${hairIcon(o,A.hairC)}"></button>`).join('')}</div></div>`;
   if(r.t==='opt')return`<div class="crow"><span>${r.l}</span><div class="chips">${OPT[r.k].map(o=>`<button class="chip ${A[r.k]===o?'on':''}" data-k="${r.k}" data-v="${o}">${cap(o)}</button>`).join('')}</div></div>`;
   if(r.t==='col')return`<div class="crow"><span>${r.l}</span><div class="sws">${r.p.map(c=>`<button class="sw ${A[r.k]===c?'on':''}" style="background:${c}" data-k="${r.k}" data-v="${c}" aria-label="${r.l} ${c}"></button>`).join('')}</div></div>`;
   return`<div class="crow"><span>${r.l}</span><input type="text" id="uname" maxlength="14" value="${esc(A.username)}" placeholder="Pick a name" autocomplete="off"><p class="muted" style="margin:6px 0 0">Letters, numbers and spaces, up to 14. You can change it any time from your passport.</p></div>`}).join('')}
@@ -1348,7 +1464,7 @@ const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,
   if(m.t==='lv'){const b=who(m.id);if(b){b.level=m.level;b.xp=0;renderHUD()}}
   onWorld(m)}
 };
-function netAdd(p,quiet){if(party.some(q=>q.id===p.id))return;const b={id:p.id,slot:p.s,vx:0,vz:0,t0:performance.now(),name:p.name,home:p.home||'',app:p.app&&p.app.head?p.app:randomApp(),level:p.level||1,xp:Math.min(100,(p.xp||0)/need(p.level||1)*100),net:true};
+function netAdd(p,quiet){if(party.some(q=>q.id===p.id))return;const b={id:p.id,slot:p.s,vx:0,vz:0,t0:performance.now(),name:p.name,home:p.home||'',app:p.app&&p.app.skin?p.app:randomApp(),level:p.level||1,xp:Math.min(100,(p.xp||0)/need(p.level||1)*100),net:true};
  b.c=buildChar(b.app,b.name);setHeld(b.c,ID_ITEM[p.eq|0]);b.pos=new THREE.Vector3(p.x||dockX[0]+2,.42,p.z||0);b.tx=b.pos.x;b.tz=b.pos.z;b.tyaw=p.yaw||0;b.c.g.position.copy(b.pos);scene.add(b.c.g);bots.push(b);party.push(b)}
 // Effects from other players: 1 jump (style), 3 shake tree, 4 hand whack, 5 axe swing (1-3), 6 emote (0 stops), 7 hold item (0 none, 1 sign, 2 axe, 3 camera), 8 map, 9 photo flash, 10 town hall reaction
 function netFx(b,k,a){const c=b.c;
@@ -1530,7 +1646,7 @@ function updateCam(dt){
  if(mode==='intro')return;
  if(hall&&hall.phase==='meet'&&mode==='play'&&me){hallCam(dt);return}
  if(mode==='custom'){const p=me.pos,h=me.c.h,dist=4.6;const half=dist*Math.tan(cam.fov*Math.PI/360)*cam.aspect;const off=gW()>700?half*.48:half*.42;
-  camT.set(p.x-.0,p.y+1.25*h,p.z+dist);camL.set(p.x+off,p.y+1*h,p.z);cam.position.lerp(camT,1-Math.exp(-dt*5));cam.lookAt(camL);
+  camT.set(p.x,p.y+1.02*h,p.z+dist);camL.set(p.x+off,p.y+.8*h,p.z);cam.position.lerp(camT,1-Math.exp(-dt*5));cam.lookAt(camL);
   if(!dragging())me.c.g.rotation.y=lerp(me.c.g.rotation.y,cYaw,.1);return}
  // talking to Thomas: swing round to a front shot of him, looking past your shoulder
  if(thomas&&thomas.talk>0){const th=thomas,fx=Math.sin(th.talkYaw),fz=Math.cos(th.talkYaw),d=cam.aspect<1.4?4.8:4;camT.set(th.pos.x+fx*d,th.pos.y+1.6,th.pos.z+fz*d);cam.position.lerp(camT,1-Math.exp(-dt*4));camL.set(th.pos.x,th.pos.y+1.15,th.pos.z);cam.lookAt(camL);return}

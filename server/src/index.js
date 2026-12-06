@@ -48,8 +48,8 @@ async function googleSub(env, credential) {
   return t.sub || null;
 }
 function appFromRow(l) {
-  if (!l || !l.head) return null;
-  return { height: +l.height || 1, head: l.head, skin: l.skin, hair: l.hair, hairC: l.hair_color, brows: l.brows, eyes: l.eyes, eyeC: l.eye_color,
+  if (!l || !(l.head || l.skin)) return null;
+  return { height: +l.height || 1, head: l.head, skin: l.skin, hair: l.hair, hairC: l.hair_color, brows: l.brows, eyes: l.eyes, gender: l.eyes === 'girl' ? 'girl' : 'boy', eyeC: l.eye_color,
     nose: l.nose, mouth: l.mouth, wear: l.eyewear, wearC: l.eyewear_color, top: l.top, topC: l.top_color, botC: l.bottom_color, shoeC: l.shoe_color };
 }
 async function session(env, google_sub) {
@@ -515,6 +515,6 @@ function memberFromRow(m) {
 
 function lookRow(p) {
   const a = p.app || {};
-  return { player_id: p.id, height: a.height, head: a.head, skin: a.skin, hair: a.hair, hair_color: a.hairC, brows: a.brows, eyes: a.eyes, eye_color: a.eyeC,
+  return { player_id: p.id, height: a.height, head: a.head, skin: a.skin, hair: a.hair, hair_color: a.hairC, brows: a.brows, eyes: a.gender || a.eyes, eye_color: a.eyeC, /* the sheet's old eyes column now carries boy/girl */
     nose: a.nose, mouth: a.mouth, eyewear: a.wear, eyewear_color: a.wearC, top: a.top, top_color: a.topC, bottom_color: a.botC, shoe_color: a.shoeC };
 }
