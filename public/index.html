@@ -972,10 +972,8 @@ addEventListener('keyup',e=>{keys[e.code]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 // Screen -> game coordinates (the game turns itself sideways on a portrait screen)
 const gp=e=>ROT?{x:e.clientY,y:VW-e.clientX}:{x:e.clientX,y:e.clientY};
-// taps: one tap = action, two quick taps = jump
-let tapT=0,tapTimer=null;
-function tap(touch){if(touch||P.eq==='camera'){doAction();return}/* phones jump with the button, so a tap is always action *//* camera: snap right away, no double-tap wait */const n=performance.now();if(n-tapT<320){clearTimeout(tapTimer);tapTimer=null;tapT=0;jump();return}
- tapT=n;tapTimer=setTimeout(()=>{tapTimer=null;doAction()},300)}
+// taps: a tap or click is the action (never a jump)
+function tap(){doAction()}/* a tap or click is always the action, right away; jumping is only Space or the jump button */
 cv.addEventListener('pointerdown',e=>{if(mode!=='play')return;
  if(hp&&!paused){try{cv.setPointerCapture(e.pointerId)}catch(x){}hpDown(e);return}/* placing a house: the screen moves the plot */
  if(e.pointerType==='mouse'){if(e.button===0&&!mapTapAt(gp(e)))tap();return}
@@ -1793,7 +1791,7 @@ function updateCam(dt){
   cam.position.lerp(camT,k);// glides in slowly the first time, then stays locked to the eye
   camL.set(camT.x+fx*6*cp,camT.y+6*Math.sin(camPitch)-.25,camT.z+fz*6*cp);V4.copy(camL);if(me.c.camT<2.6){CL.lerp(V4,k)}else CL.copy(V4);cam.lookAt(CL);return}
  CL.copy(me?me.pos:V4);if(Math.abs(cam.fov-baseFov)>.01){cam.fov=baseFov;cam.updateProjectionMatrix()}
- const p=me.pos;const far=cam.aspect<1.4?1.25:1;{/* soft follow: a damped spring trails you a little and eases in and out, leaning slightly ahead of where you run */const F=camF,lx=p.x+(me.wx||0)*.2,lz=p.z+(me.wz||0)*.2;if(!F.on||Math.hypot(F.x-lx,F.z-lz)>9){F.x=lx;F.z=lz;F.y=p.y;F.vx=F.vz=0;F.on=true}const om=4.5,n=Math.ceil(Math.min(dt,.25)/.02),e=Math.min(dt,.25)/n;for(let i=0;i<n;i++)for(const k of['x','z']){const vk='v'+k,t=k==='x'?lx:lz,acc=om*om*(t-F[k])-2*om*F[vk];F[vk]+=acc*e;F[k]+=F[vk]*e}F.y=lerp(F.y,p.y,1-Math.exp(-dt*3))}camT.set(camF.x,camF.y+6.5*far,camF.z+10.5*far);cam.position.lerp(camT,1-Math.exp(-dt*10));camL.set(camF.x,camF.y,camF.z);/* lower, looking across the island (hamilton's tuning, 2026-12-06) */
+ const p=me.pos;const far=cam.aspect<1.4?1.25:1;{/* soft follow: a damped spring trails you a little and eases in and out, leaning slightly ahead of where you run */const F=camF,lx=p.x+(me.wx||0)*.2,lz=p.z+(me.wz||0)*.2;if(!F.on||Math.hypot(F.x-lx,F.z-lz)>9){F.x=lx;F.z=lz;F.y=p.y;F.vx=F.vz=0;F.on=true}const om=5.85,n=Math.ceil(Math.min(dt,.25)/.02),e=Math.min(dt,.25)/n;for(let i=0;i<n;i++)for(const k of['x','z']){const vk='v'+k,t=k==='x'?lx:lz,acc=om*om*(t-F[k])-2*om*F[vk];F[vk]+=acc*e;F[k]+=F[vk]*e}F.y=lerp(F.y,p.y,1-Math.exp(-dt*3))}camF.top=lerp(camF.top||0,hp||placing?1:0,1-Math.exp(-dt*5.2));const tp=camF.top;/* placing a house or object: ease up to the old high angle so you can see the ground grid */camT.set(camF.x,camF.y+lerp(6.5,11.5,tp)*far,camF.z+lerp(10.5,8.6,tp)*far);cam.position.lerp(camT,1-Math.exp(-dt*10));camL.set(camF.x,camF.y+.6*tp,camF.z);/* lower, looking across the island (hamilton's tuning, 2026-12-06) */
  if(camShake>0){camShake-=dt;const k=camShake*.9;camL.x+=(Math.random()-.5)*k;camL.y+=(Math.random()-.5)*k}cam.lookAt(camL)}
 const dragging=()=>false;
 
