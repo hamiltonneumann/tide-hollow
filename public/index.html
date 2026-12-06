@@ -273,7 +273,9 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 @media (prefers-reduced-motion:reduce){.pb,.toast{animation:none}}
 </style>
 <style>/* paper speckle grain on menus (hamilton, 2026-12-06) */
-.grain .card,.grain .btn,.grain #hud>*,.grain #bag button,.grain #tcard{background-image:var(--grain)!important;background-size:160px!important;background-repeat:repeat!important}</style>
+.grain .card,.grain #hud>*,.grain #bag button,.grain #tcard{background-image:var(--grain)!important;background-size:160px!important;background-repeat:repeat!important}
+/* buttons stay smooth with a soft top shine and a darker lip, so they read as separate from the grainy cards */
+.grain .btn{background-image:linear-gradient(rgba(255,255,255,.3),rgba(255,255,255,0) 55%)!important;box-shadow:0 4px 0 var(--ink),inset 0 -4px 0 rgba(58,35,66,.16)}.grain .btn:active{box-shadow:0 1px 0 var(--ink),inset 0 -2px 0 rgba(58,35,66,.16)}.grain .btn.ghost{background-color:#fff}</style>
 </head>
 <body>
 <div id="app">
