@@ -204,6 +204,7 @@ html.bagopen #act,html.bagopen #cancelPlace{bottom:calc(max(10px,var(--sb)) + va
 #clock .d{font-size:22px;font-weight:800;display:flex;align-items:center;gap:10px}
 #clock .d b{font-size:17px;background:#fffdf5;color:var(--ink);text-shadow:none;border-radius:99px;padding:1px 10px 0;box-shadow:0 2px 0 rgba(58,35,66,.45)}
 html.short #clock .t{font-size:40px}html.short #clock .t small{font-size:18px}html.short #clock .d{font-size:18px}html.short #clock .d b{font-size:15px}
+#bubble.more{padding-bottom:22px}#bubble.more::after{content:'▾';position:absolute;left:50%;bottom:2px;transform:translateX(-50%);font-size:14px;animation:nudge .8s ease-in-out infinite alternate;opacity:.7}@keyframes nudge{to{transform:translate(-50%,3px)}}
 #bubble{position:fixed;z-index:4;transform:translate(-50%,-100%);font-weight:800;font-size:18px;line-height:1.25;padding:6px 14px;pointer-events:none;width:max-content;max-width:min(380px,calc(var(--gw) - 40px));text-align:center}
 #bubble::after{content:"";position:absolute;left:calc(50% - 9px);bottom:-13px;border:9px solid transparent;border-top:11px solid var(--ink)}
 .jopt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
@@ -449,8 +450,8 @@ let P=store.get('th_player',null);
 if(!P||!P.app){P={id:uid(),username:'',app:randomApp(),level:1,xp:0,bag:{shells:0,fruit:0},visited:{},created:Date.now()};store.set('th_player',P)}
 P.bag=P.bag||{shells:0,fruit:0};P.visited=P.visited||{};fixApp(P.app);
 /* 8 fixed backpack slots (null = empty). Starter items are handed out once; an item dropped and left behind stays lost */
-{const ok=k=>k==='sign'||k==='axe'||k==='camera'||k==='map';const inv=Array.isArray(P.inv)?P.inv.slice(0,8).map(k=>ok(k)?k:null):[];while(inv.length<8)inv.push(null);
- if(!P.invV){for(const k of['sign','axe','camera','map'])if(!inv.includes(k)){const i=inv.indexOf(null);if(i>=0)inv[i]=k}P.invV=2}P.inv=inv}
+{const ok=k=>k==='axe'||k==='camera'||k==='map';/* the sign is set aside until building comes back */const inv=Array.isArray(P.inv)?P.inv.slice(0,8).map(k=>ok(k)?k:null):[];while(inv.length<8)inv.push(null);
+ if((P.invV|0)<3){/* everyone starts with just the axe; Thomas hands out the camera and map the first time you talk */for(let i=0;i<8;i++)if(inv[i]==='camera'||inv[i]==='map')inv[i]=null;if(!inv.includes('axe')){const i=inv.indexOf(null);if(i>=0)inv[i]='axe'}P.metThomas=false;P.tipN=0;P.invV=3}P.inv=inv}
 P.eq=null;/* you always arrive on an island empty-handed */
 const need=l=>Math.round(30*Math.pow(l,1.35));
 let lastSave=0;
@@ -754,7 +755,7 @@ function removeBot(id){const i=party.findIndex(p=>p.id===id);if(i<0)return;const
  const bi=bots.indexOf(b);if(bi>=0){scene.remove(b.c.g);bots.splice(bi,1)}DB.session(island.code,'leave',b.name);toast(b.name+' sailed home');
  const nh=hostOf();if(was!==nh&&nh){toast('Host key passed to '+(nh.you?'you':nh.name));DB.session(island.code,'host_key',nh.you?P.username:nh.name)}renderHUD();if(!$('#mFriends').classList.contains('hide'))renderFriends()}
 function renderFriends(){const h=hostOf();$('#plist').innerHTML=party.map(p=>`<div class="prow"><div class="av" style="--s:${esc((p.you?P.app:p.app).skin)};--h:${esc((p.you?P.app:p.app).hairC)}"></div><div class="pn">${p===h?crown:''}${esc(p.you?(P.username||'You')+' (you)':p.name)}</div>${p.you||p.net?'':`<button class="btn ghost" data-kick="${esc(p.id)}">Leaves</button>`}</div>`).join('');$('#bSim').classList.toggle('hide',NET.on);$('#simNote').textContent=NET.on?'Share your island code to invite friends. They show up here as soon as they land.':'Offline demo: real friends arrive when the game runs on its server.';$('#bSim').disabled=party.length>=4;$('#bSim').style.opacity=party.length>=4?.5:1}
-function botGrab(b,d){if(!drops.includes(d))return;removeDrop(d.id);if(d.k!=='map')setHeld(b.c,d.k);toast(b.name+' picked up '+(d.mine?'your ':'the ')+INAME[d.k].toLowerCase())}
+function botGrab(b,d){if(!drops.includes(d))return;b.c.act=null;startAct(b.c,'whack',()=>{});removeDrop(d.id);if(d.k!=='map')setHeld(b.c,d.k);toast(b.name+' picked up '+(d.mine?'your ':'the ')+INAME[d.k].toLowerCase())}
 function updateBots(dt){for(const b of bots){let moving=false;
  if(b.net){const age=Math.min(.25,(performance.now()-b.t0)/1000),px=b.tx+b.vx*age,pz=b.tz+b.vz*age;// predict ahead from last velocity
   const dx=px-b.pos.x,dz=pz-b.pos.z,d=Math.hypot(dx,dz);if(d>6){b.pos.x=px;b.pos.z=pz}else{const k=Math.min(1,dt*14);b.pos.x+=dx*k;b.pos.z+=dz*k}
@@ -822,7 +823,7 @@ function updateMe(dt){let mx=0,mz=0;
  [nx,nz]=edge(nx,nz);
  if(mapOpen){// the stick / arrow keys look around the map instead of walking
   if(len>.15){mapLook.on=true;mapLook.x=clamp(mapLook.x+mx*dt*1.1,-1,1);mapLook.y=clamp(mapLook.y+mz*dt*1.1,-1,1)}nx=me.pos.x;nz=me.pos.z;len=0;mx=mz=0}
- me.pos.x=nx;me.pos.z=nz;const moving=len>.15;if(moving&&me.c.emote)stopEmote();if(moving&&thomas&&thomas.talk>0&&thomas.talk<TALK-.4){thomas.talk=0;$('#bubble').classList.add('hide')}
+ me.pos.x=nx;me.pos.z=nz;const moving=len>.15;if(moving&&me.c.emote)stopEmote();if(moving&&thomas&&thomas.talk>0&&thomas.talk<TALK-.4){thomas.talk=0;thomas.pages=null;$('#bubble').classList.add('hide')}
  if(!me.c.act&&me.comboQ){me.comboQ=false;swingAxe()}
  // jump
  if(me.jy>0||me.vy>0){me.vy-=26*dt;me.jy=Math.max(0,me.jy+me.vy*dt);if(me.jy===0){me.vy=0;me.land=.18;me.c.air=-1;me.dbl=false}}
@@ -883,7 +884,8 @@ function signMesh(it){const g=new THREE.Group();g.position.set(it.x,groundY(it.x
 function addSign(it,pop){const s={...it,sign:true};s.g=signMesh(s);signG.add(s.g);s.col={x:s.x,z:s.z,r:.38};colliders.push(s.col);signs.push(s);if(pop)puff(s.x,s.z,'#ffc93c',10);return s}
 function dropSign(s){signG.remove(s.g);const i=colliders.indexOf(s.col);if(i>=0)colliders.splice(i,1);signs.splice(signs.indexOf(s),1);puff(s.x,s.z,'#ffffff',10)}
 function retextSign(s,text){s.text=text;const f=s.g.userData.face;if(f.map)f.map.dispose();f.map=signTex(text);f.needsUpdate=true}
-function loadSigns(items){clearGroup(signG);signs=[];for(const it of items||[])if(it.k==='sign')addSign(it)}
+const SIGNS_ON=false;/* building is paused: placed signs stay saved but aren't shown */
+function loadSigns(items){clearGroup(signG);signs=[];if(!SIGNS_ON)return;for(const it of items||[])if(it.k==='sign')addSign(it)}
 function signItems(){return signs.map(s=>({id:s.id,k:'sign',x:s.x,z:s.z,rot:s.rot,text:s.text,by:s.by}))}
 function persistSigns(){if(NET.on||!island)return;island.items=signItems();DB.putIsland(island)}// offline demo saves in this browser
 function startPlacing(quiet){placing={x:0,z:0,rot:0,ok:false};hl.visible=true;$('#cancelPlace').textContent='Put sign away';$('#cancelPlace').classList.remove('hide');if(me)updatePlacing();if(!quiet)toast(touchMode?'Walk to a spot, then tap to put up a sign':'Walk to a spot, then press E to put up a sign')}
@@ -947,6 +949,7 @@ function removeDrop(id){const d=drops.find(q=>q.id===id);if(!d)return null;islan
 function nearDrop(){if(!me)return null;let best=null,bd=1.9;for(const d of drops){if(d.pending)continue;const dd=Math.hypot(d.x-me.pos.x,d.z-me.pos.z);if(dd<bd){bd=dd;best=d}}return best}
 function grantItem(k){const i=P.inv.indexOf(null);if(i<0)return false;P.inv[i]=k;store.set('th_player',P);renderBag();toast('Picked up the '+INAME[k].toLowerCase());tapSound();return true}
 function pickUp(d){if(P.inv.indexOf(null)<0){toast('Your backpack is full');return}
+ /* reach down with a hand, same as a whack, so everyone sees the grab */stopEmote();me.yaw=Math.atan2(d.x-me.pos.x,d.z-me.pos.z);me.c.act=null;startAct(me.c,'whack',()=>{});NET.fx(4);
  if(NET.on&&NET.ws&&NET.ws.readyState===1){d.pending=true;NET.send({t:'pick',id:d.id});setTimeout(()=>{d.pending=false},3000);return}
  removeDrop(d.id);grantItem(d.k)}
 function updateDrops(dt){const now=performance.now();for(const d of[...drops]){if(now>d.exp){removeDrop(d.id);puff&&puff(d.x,d.z,'#fff7e8',8);if(d.mine)toast('Your '+INAME[d.k].toLowerCase()+' washed away');continue}d.g.visible=d.exp-now>20e3||Math.floor(now/180)%2===0;d.t+=dt;d.it.position.y=.14+Math.max(0,Math.sin(d.t*2.2))*.06;d.g.rotation.y+=dt*.6}}
@@ -1079,7 +1082,7 @@ const YELLS=['Meow!!','!@%!#@','HISS HISS','MRRROWW!','Put that DOWN!','#$%&!!',
 function updateThomas(dt){const th=thomas;if(!th)return;const s=catAt(th.path,Date.now()/1000);let moving=false,spd=.5;
  const thr=threatOf(th);th.scaredOf=thr;if(thr&&thr===me)th.chasedMe=Date.now();
  if(thr){// run away, fast
-  if(th.talk>0){th.talk=0;$('#bubble').classList.add('hide')}th.c.emote=null;th.mim=false;th.flee=1.5;
+  if(th.talk>0){th.talk=0;th.pages=null;$('#bubble').classList.add('hide')}th.c.emote=null;th.mim=false;th.flee=1.5;
   let ax=th.pos.x-thr.pos.x,az=th.pos.z-thr.pos.z,l=Math.hypot(ax,az)||1;ax/=l;az/=l;
   const r=Math.hypot(th.pos.x,th.pos.z);if(r>20*shapeF(Math.atan2(th.pos.z,th.pos.x))){const ux=th.pos.x/r,uz=th.pos.z/r;if(ax*ux+az*uz>0){let tx=-uz,tz=ux;if(tx*ax+tz*az<0){tx=-tx;tz=-tz}ax=tx;az=tz}}// near the shore: run along it, not into the sea
   // and he lets you know what he thinks of it
@@ -1096,7 +1099,7 @@ function updateThomas(dt){const th=thomas;if(!th)return;const s=catAt(th.path,Da
   const side=th.pos.x>=src.pos.x?1:-1,tx=src.pos.x+side*1.7,tz=src.pos.z+.2,dd=Math.hypot(tx-th.pos.x,tz-th.pos.z);
   if(dd>.12){catStep(th,tx,tz,2.4,dt);th.yaw=turnTo(th.yaw,Math.atan2(tx-th.pos.x,tz-th.pos.z),dt*10);moving=true;spd=.6;th.c.emote=null}
   else{if(!th.c.emote||th.c.emote.k!==src.c.emote.k)th.c.emote={k:src.c.emote.k,t:0};if(th.c.emote.k!=='sleep')th.yaw=turnTo(th.yaw,Math.atan2(cam.position.x-th.pos.x,cam.position.z-th.pos.z),dt*6)}}
- else if(th.talk>0){th.talk-=dt;th.yaw=turnTo(th.yaw,th.talkYaw,dt*8);if(th.talk<=0)$('#bubble').classList.add('hide')}
+ else if(th.talk>0){th.talk-=dt;if(th.pages&&th.pages.length)th.talk=Math.max(th.talk,1.2);th.yaw=turnTo(th.yaw,th.talkYaw,dt*8);if(th.talk<=0)$('#bubble').classList.add('hide')}
  else if(photog(th)){const q=photog(th),lx=q===me?cam.position.x:q.pos.x,lz=q===me?cam.position.z:q.pos.z;th.yaw=turnTo(th.yaw,Math.atan2(lx-th.pos.x,lz-th.pos.z),dt*6)}// stops and looks into the lens
  else{const dx=s.x-th.pos.x,dz=s.z-th.pos.z,d=Math.hypot(dx,dz);
   // follow his route smoothly; if he fell behind (after a chat, an emote or a scare) he trots to catch up instead of jumping
@@ -1106,11 +1109,10 @@ function updateThomas(dt){const th=thomas;if(!th)return;const s=catAt(th.path,Da
  th.pos.y=groundY(th.pos.x,th.pos.z);th.c.g.position.copy(th.pos);th.c.g.rotation.y=th.yaw;th.col.x=th.pos.x;th.col.z=th.pos.z;
  animChar(th.c,dt,moving,spd);if(thr){const A=th.c.arms,w=Math.sin(T*19);A[0].rotation.z=-2.5+w*.55;A[1].rotation.z=2.5+w*.55;A[0].rotation.x=A[1].rotation.x=Math.sin(T*11)*.3}/* arms flailing as he runs */if(th.talk>0){const k=Math.min(1,th.talk,TALK-th.talk);th.c.head.rotation.x=(Math.sin(T*9)*.13+.06)*k;th.c.head.rotation.z+=Math.sin(T*4.5)*.06*k}else th.c.head.rotation.x=0;th.c.tail.rotation.y=Math.sin(T*(thr?9:2.6))*.4;th.c.tail.rotation.x=(thr?-.9:-.15)+Math.sin(T*1.7)*.12;
  {const tk=th.talk>0;th.c.tag.visible=!tk;if(me&&me.c.tag&&P.username)me.c.tag.visible=!tk}// name tags step aside for the close-up
- if(th.talk>0){V.set(th.pos.x,th.pos.y+1.85,th.pos.z).project(cam);const b=$('#bubble');b.style.left=(V.x*.5+.5)*gW()+'px';b.style.top=(-V.y*.5+.5)*gH()+'px'}}
+ if(th.talk>0){V.set(th.pos.x,th.pos.y+1.85,th.pos.z).project(cam);const b=$('#bubble');b.style.left=(V.x*.5+.5)*gW()+'px';b.style.top=Math.max((-V.y*.5+.5)*gH(),b.offsetHeight+84)+'px'}}/* keep clear of the name boxes */
 // Thomas knows his island: a random fact, built from the island itself
 function islandFact(){const n=(island&&island.name)||'this island',nT=trees.filter(t=>Math.hypot(t.x,t.z)<29).length,nP=trees.length-nT,ns=signs.length,here=party.length;
  const F=[`${n} has ${nT} trees and ${nP} palm trees. I've napped under every one.`,
-  ns?`There ${ns===1?'is 1 sign':'are '+ns+' signs'} on ${n} right now. I read them all, twice.`:`Nobody has put up a sign on ${n} yet. You could be the first!`,
   `The dock on ${n} points east, so it catches every sunrise.`,
   `${n} is about ${Math.round(74*(1+.03))} steps from one beach to the other.`,
   `You can swim a little way out from ${n}, but the sea gets big fast. Stay close!`,
@@ -1122,12 +1124,32 @@ function islandFact(){const n=(island&&island.name)||'this island',nT=trees.filt
  return F[Math.floor(Math.random()*F.length)]}
 const CAREFUL=['Please be careful with that thing!','You nearly gave me a heart attack! Please be careful!','That axe is for trees, not cats!','Phew... I thought I was done for. Please be careful!'];
 const TALK=6;
-function talkThomas(){thomas.talk=TALK;thomas.talkYaw=Math.atan2(me.pos.x-thomas.pos.x,me.pos.z-thomas.pos.z)+1.05;// he faces the camera, with you just off to one side
+const TIPS=[
+ 'The map shows the whole island. Open it from your backpack, or press M.',
+ 'With the camera out, tap to snap a photo. Use + and − to zoom in and out.',
+ 'Your photos are kept in your passport. Tap your name at the top of the screen to open it.',
+ 'In your passport you can change your look, rename yourself, see your friends and share your island.',
+ 'Drag things around in your backpack to sort them. Drag one out to drop it on the ground.',
+ 'Anyone can pick up something that\'s been dropped. If nobody does, it washes away after a few minutes!',
+ 'The axe chops at trees. Just please don\'t wave it at me!',
+ 'Tap a player\'s name at the top to see their passport and add them as a friend.',
+ 'Take my picture and send it to me from your Photos. I love getting mail!'];
+function sayThomas(t){const b=$('#bubble');b.innerHTML='';b.append(t);const more=thomas.pages&&thomas.pages.length;b.classList.toggle('more',!!more);b.classList.remove('hide');thomas.talk=TALK}
+function talkThomas(){if(thomas.talk>0&&thomas.pages&&thomas.pages.length){const pg=thomas.pages.shift();if(typeof pg==='function')sayThomas(pg());else sayThomas(pg);return}
+ const nm0=(P.username||'').trim()||'friend';
+ if(!P.metThomas&&!(thomas.chasedMe&&Date.now()-thomas.chasedMe<300000)){/* first meeting: a welcome, two gifts and the basics */
+  thomas.talk=TALK;thomas.talkYaw=Math.atan2(me.pos.x-thomas.pos.x,me.pos.z-thomas.pos.z)+1.05;stopEmote();me.yaw=Math.atan2(thomas.pos.x-me.pos.x,thomas.pos.z-me.pos.z);
+  thomas.pages=[()=>{giveGifts();return'Here, take these! A camera and a map. They\'re in your backpack now.'},TIPS[0],TIPS[1],TIPS[2],TIPS[4],TIPS[6],'That\'s all for now. Come and talk to me any time for more tips!'];
+  sayThomas(`Hi ${nm0}! I'm Thomas. Welcome to ${(island&&island.name)||'the island'}!`);return}
+ thomas.pages=null;thomas.talk=TALK;thomas.talkYaw=Math.atan2(me.pos.x-thomas.pos.x,me.pos.z-thomas.pos.z)+1.05;// he faces the camera, with you just off to one side
  const sorry=thomas.chasedMe&&Date.now()-thomas.chasedMe<300000;thomas.chasedMe=0;// he remembers being chased for a few minutes
  const b=$('#bubble');const nm=(P.username||'').trim()||'friend',gifts=P.thomasMail|0;
- b.textContent=sorry?CAREFUL[Math.floor(Math.random()*CAREFUL.length)]:gifts?(gifts>1?`Thank you for the ${gifts} photos, ${nm}! They're going straight on my fridge.`:`Thank you for the photo, ${nm}! It's going straight on my fridge.`):`Hi ${nm}! ${islandFact()}`;
+ b.classList.remove('more');b.textContent=sorry?CAREFUL[Math.floor(Math.random()*CAREFUL.length)]:gifts?(gifts>1?`Thank you for the ${gifts} photos, ${nm}! They're going straight on my fridge.`:`Thank you for the photo, ${nm}! It's going straight on my fridge.`):`Hi ${nm}! ${(P.tipN|0)%2?TIPS[[3,5,7,8,0,1,2,4,6][((P.tipN|0)>>1)%9]]:islandFact()}`;if(!sorry&&!gifts){P.tipN=(P.tipN|0)+1;store.set('th_player',P)}
  if(gifts&&!sorry){P.thomasMail=0;save('thomas mail')}b.classList.remove('hide');stopEmote();me.yaw=Math.atan2(thomas.pos.x-me.pos.x,thomas.pos.z-me.pos.z)}
 
+function giveGifts(){if(P.metThomas)return;const got=[];for(const k of['camera','map']){if(P.inv.includes(k))continue;const i=P.inv.indexOf(null);if(i<0){drops.length<99&&addDrop({id:'d_'+Date.now().toString(36)+k,k,x:me.pos.x,z:me.pos.z+1,by:'thomas'});continue}P.inv[i]=k;got.push(k)}
+ P.metThomas=true;save('thomas gifts',true);renderBag();tapSound();const bb=$('#bBag');bb.classList.remove('boing');void bb.offsetWidth;bb.classList.add('boing');setTimeout(()=>bb.classList.remove('boing'),400);
+ if(!got.length)toast('Your backpack is full, so Thomas set them down next to you')}
 /* ---------- time of day: follows the host's clock ---------- */
 const TOD={shift:0,n:0,last:''},C3=c=>new THREE.Color(c),tmpC=new THREE.Color();
 const SKY=[C3('#86d8f2'),C3('#0c1433'),C3('#f0906e')],WAT=[C3('#36b8c9'),C3('#0e3556')],HSK=[C3('#f6ecdc'),C3('#6f86d8')],HGR=[C3('#5fa4b6'),C3('#152842')],SUNC=[C3('#fff0d0'),C3('#aebfff'),C3('#ffb070')];
@@ -1252,7 +1274,7 @@ const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,
   if(m.t==='host'){hostId=m.host;if(m.tzo!=null)this.tzo=m.tzo;const h=hostOf();if(h)toast('Host key passed to '+(h.you?'you':h.name));renderHUD();refreshFriends()}
   if(m.t==='drop'){if(m.op==='add')addDrop(m.item);if(m.op==='remove'){const d=removeDrop(m.id);if(d&&d.mine&&m.name)toast(m.name+' picked up your '+INAME[d.k].toLowerCase())}}
   if(m.t==='pick'){const d=removeDrop(m.id);if(m.ok){if(!grantItem(m.k))NET.send({t:'drop',...{id:'d_'+Date.now().toString(36)+'r',k:m.k,x:me.pos.x,z:me.pos.z}})}else if(d)toast('Someone grabbed it first')}
-  if(m.t==='sign'){if(m.op==='add'&&!signs.some(s=>s.id===m.item.id))addSign(m.item,true);const s=signs.find(q=>q.id===m.id);if(s&&m.op==='edit')retextSign(s,m.text);if(s&&m.op==='remove')dropSign(s)}
+  if(m.t==='sign'&&SIGNS_ON){if(m.op==='add'&&!signs.some(s=>s.id===m.item.id))addSign(m.item,true);const s=signs.find(q=>q.id===m.id);if(s&&m.op==='edit')retextSign(s,m.text);if(s&&m.op==='remove')dropSign(s)}
   if(m.t==='look'){const b=who(m.id);if(b){b.app=m.app;b.name=m.name;scene.remove(b.c.g);const hk=b.c.heldK;b.c=buildChar(b.app,b.name);setHeld(b.c,hk);b.c.g.position.copy(b.pos);scene.add(b.c.g);renderHUD()}}
   if(m.t==='chat'){const b=who(m.id);if(b)sayOver(b,m.text)}
   if(m.t==='mail'){toast((m.from||'A friend')+' sent you mail! Check the mailbox by the dock.');checkMail()}
