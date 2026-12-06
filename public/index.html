@@ -38,7 +38,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .slot.press{transform:scale(.9);filter:brightness(.92)}
 .boing:not(#act){animation:boing .34s cubic-bezier(.3,1.7,.5,1)}
 @keyframes boing{0%{transform:translateY(4px) scale(.95)}50%{transform:translateY(-3px) scale(1.05)}100%{transform:none}}
-.btn.alt{background:var(--teal)}.btn.pink{background:var(--pink)}
+.btn.alt{background:var(--teal)}.btn.leaf{background:var(--leaf)}.btn.pink{background:var(--pink)}
 /* camera viewfinder */
 #vf{position:fixed;inset:0;z-index:3;pointer-events:none}
 /* a classic film camera viewfinder: dark eyepiece, bright-line frame, split-image focus circle and an exposure readout */
@@ -79,7 +79,7 @@ input[type=text]{font:inherit;font-size:18px;font-weight:700;color:var(--ink);ba
 /* ---------- HUD ---------- */
 #hud{position:fixed;top:max(8px,var(--st));left:0;right:0;display:flex;justify-content:center;gap:8px;pointer-events:none;z-index:5}
 .pb{pointer-events:auto;display:flex;align-items:center;gap:8px;width:clamp(150px,calc(var(--gw)*.21),224px);padding:6px 10px 6px 6px;background:var(--cream);border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
-.pb.me{background:#fff;width:clamp(190px,calc(var(--gw)*.26),260px)}
+.pb.seen{animation:none}.pb.me{background:#fff;width:clamp(190px,calc(var(--gw)*.26),260px)}
 @keyframes pop{from{transform:scale(.4);opacity:0}}
 #burger{flex:none;width:40px;height:40px;border:3px solid var(--ink);border-radius:12px;background:var(--sun);display:grid;place-content:center;gap:4px;padding:0}
 #burger i{display:block;width:18px;height:3px;border-radius:2px;background:var(--ink)}
@@ -184,6 +184,8 @@ input[type=range]{width:100%;accent-color:var(--coral);height:40px}
 #bag{position:fixed;left:50%;transform:translateX(-50%);bottom:max(10px,var(--sb));display:flex;align-items:center;gap:6px;padding:7px;z-index:6;background:rgba(255,247,232,.88);border:3px solid var(--ink);border-radius:18px;box-shadow:0 4px 0 var(--ink);max-width:calc(var(--gw) - 150px)}
 .slot{flex:none;width:var(--slot);height:var(--slot);border:3px dashed rgba(58,35,66,.55);border-radius:12px;background:transparent;position:relative;padding:0}
 .slot.full{border:3px solid var(--ink);background:#fff;display:grid;place-items:center}
+.slot.lift{opacity:.35}.slot.hover{background:rgba(255,201,60,.45);border-style:solid}
+.bagghost{position:absolute;z-index:30;width:52px;height:52px;margin:-26px 0 0 -26px;border:3px solid var(--ink);border-radius:12px;background:#fff;display:grid;place-items:center;pointer-events:none;box-shadow:0 6px 0 var(--ink);transform:rotate(-6deg) scale(1.1);transition:transform .12s,opacity .12s}.bagghost svg{width:70%;height:70%}.bagghost.out{transform:rotate(8deg) scale(.95);opacity:.9;border-style:dashed}
 .slot.on{background:var(--sun);box-shadow:0 0 0 3px #fff,0 0 0 6px var(--ink)}
 .slot span{position:absolute;left:4px;top:-1px;font-size:12px;font-weight:800}
 .slot svg{width:70%;height:70%}
@@ -256,7 +258,6 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 
 <div id="hud" class="hide"></div>
 <div id="side" class="hide">
-  <button class="round" id="bPass" aria-label="Your passport" title="Passport"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><rect x="7" y="4" width="18" height="24" rx="3" fill="#2ec4b6"/><circle cx="16" cy="14" r="4.2" fill="#fff"/><path d="M16 9.8v8.4M11.8 14h8.4"/><path d="M11.5 22.5h9"/></svg></button>
   <button class="round" id="bChat" aria-label="Chat" title="Chat"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M5 8a3 3 0 0 1 3-3h16a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H14l-6 5v-5a3 3 0 0 1-3-3z" fill="#fff"/><path d="M11 12h10M11 16h6"/></svg></button>
 </div>
 <div id="clock" class="hide" aria-label="Island time"><div class="t"><span id="ckT"></span><small id="ckA"></small></div><div class="rule"></div><div class="d"><span id="ckD"></span><b id="ckW"></b></div></div>
@@ -382,7 +383,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
         <div><dt>Last online</dt><dd id="pSeen"></dd></div>
       </dl>
       <button class="btn sun" id="pFriend" type="button"></button>
-      <div class="pacts" id="pActs"><button class="btn pink" data-go="photos" type="button">Photos</button><button class="btn sun" data-go="flist" type="button">Friends</button><button class="btn alt" data-go="share" type="button">Share island</button><button class="btn ghost" data-go="leave" type="button">Leave island</button></div>
+      <div class="pacts" id="pActs"><button class="btn ghost" data-go="photos" type="button">Photos</button><button class="btn sun" data-go="flist" type="button">Friends</button><button class="btn leaf" data-go="share" type="button">Share island</button><button class="btn" data-go="leave" type="button">Leave island</button></div>
     </div>
   </div>
 </div></div>
@@ -447,7 +448,9 @@ const DB={log:store.get('th_log',[]),
 let P=store.get('th_player',null);
 if(!P||!P.app){P={id:uid(),username:'',app:randomApp(),level:1,xp:0,bag:{shells:0,fruit:0},visited:{},created:Date.now()};store.set('th_player',P)}
 P.bag=P.bag||{shells:0,fruit:0};P.visited=P.visited||{};fixApp(P.app);
-P.inv=Array.isArray(P.inv)?P.inv.filter(k=>k==='sign'||k==='axe'||k==='camera'||k==='map'):[];for(const k of['sign','axe','camera','map'])if(!P.inv.includes(k))P.inv.push(k);
+/* 8 fixed backpack slots (null = empty). Starter items are handed out once; an item dropped and left behind stays lost */
+{const ok=k=>k==='sign'||k==='axe'||k==='camera'||k==='map';const inv=Array.isArray(P.inv)?P.inv.slice(0,8).map(k=>ok(k)?k:null):[];while(inv.length<8)inv.push(null);
+ if(!P.invV){for(const k of['sign','axe','camera','map'])if(!inv.includes(k)){const i=inv.indexOf(null);if(i>=0)inv[i]=k}P.invV=2}P.inv=inv}
 P.eq=null;/* you always arrive on an island empty-handed */
 const need=l=>Math.round(30*Math.pow(l,1.35));
 let lastSave=0;
@@ -662,6 +665,9 @@ function itemMesh(k){const g=new THREE.Group();
   const rg=mesh(new THREE.CylinderGeometry(.085,.09,.07,14),tm('#c9ced6'));rg.position.set(0,-.1,.1);g.add(rg);
   const ln=mesh(new THREE.CylinderGeometry(.065,.07,.1,14),tm('#1a1a1f'));ln.position.set(0,-.13,.1);g.add(ln);
   const bt=mesh(new THREE.BoxGeometry(.06,.04,.04),tm('#e8505b'));bt.position.set(.1,.03,.22);g.add(bt)}
+ if(k==='map'){const pp=mesh(new THREE.BoxGeometry(.5,.03,.36),tm('#bfe9a8'));pp.position.set(0,-.05,.3);g.add(pp);
+  for(const x of[-.08,.08]){const f=mesh(new THREE.BoxGeometry(.015,.035,.36),tm('#8fc27a'),false);f.position.set(x,-.045,.3);g.add(f)}
+  const xm=mesh(new THREE.BoxGeometry(.1,.04,.025),tm('#e8505b'),false);xm.position.set(.15,-.04,.26);xm.rotation.y=.8;g.add(xm)}
  return g}
 function setHeld(c,k){c.camT=0;if(c.held){c.held.parent&&c.held.parent.remove(c.held);c.held=null}c.heldK=k||null;if(!k)return;
  const it=itemMesh(k);it.position.y=-.43;c.arms[0].add(it);addOutline(it);c.held=it}
@@ -706,7 +712,7 @@ function feltify(root){root.updateMatrixWorld(true);const sc=new THREE.Vector3()
 
 // Each island's layout comes from its seed: same island code = same trees for everyone.
 function buildIsland(seed){
- clearGroup(islandG);colliders=[];trees=[];
+ clearGroup(islandG);colliders=[];trees=[];drops=[];
  const r=mulberry(seed);S={a:r()*6.28,b:r()*6.28,c:r()*6.28};
  const foam=blob(38.4,.2,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.5}));foam.position.y=-.4;islandG.add(foam);islandG.userData.foam=foam;
  const sand=blob(37,4,tm('#ffe1a0'));sand.position.y=-2;islandG.add(sand);
@@ -736,9 +742,9 @@ let island=null,party=[],bots=[],me=null,T=0;
 const crown='<svg width="16" height="14" viewBox="0 0 16 14"><path d="M1 12 2 3l4 4 2-6 2 6 4-4 1 9z" fill="#ffc93c" stroke="#3a2342" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 let hostId=null;
 function hostOf(){return(hostId&&party.find(p=>p.id===hostId))||party[0]}
-function renderHUD(){const h=hostOf();
+function renderHUD(){const h=hostOf(),seen=new Set([...document.querySelectorAll('#hud .pb')].map(e=>e.dataset.id));
  $('#hud').innerHTML=party.map(p=>{const a=p.you?P.app:p.app,lv=p.you?P.level:p.level,xp=p.you?P.xp/need(P.level)*100:p.xp;
-  return`<div class="pb ${p.you?'me':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.you?(P.username||'You'):p.name)}: open passport"><div class="av" style="--s:${esc(a.skin)};--h:${esc(a.hair==='none'?a.skin:a.hairC)}"></div><div class="pi"><div class="pn">${p===h?crown:''}<span>${esc(p.you?(P.username||'You'):p.name)}</span></div><div class="pl"><span>Lv ${lv}</span></div><div class="bar"><b style="width:${xp.toFixed(1)}%"></b></div></div></div>`}).join('');
+  return`<div class="pb ${p.you?'me':''} ${seen.has(p.id)?'seen':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.you?(P.username||'You'):p.name)}: open passport"><div class="av" style="--s:${esc(a.skin)};--h:${esc(a.hair==='none'?a.skin:a.hairC)}"></div><div class="pi"><div class="pn">${p===h?crown:''}<span>${esc(p.you?(P.username||'You'):p.name)}</span></div><div class="pl"><span>Lv ${lv}</span></div><div class="bar"><b style="width:${xp.toFixed(1)}%"></b></div></div></div>`}).join('');
  const fc=$('#fCount');if(fc)fc.textContent=party.length+' of 4'}
 function addBot(name,app,host){if(party.length>=4){toast('This island is full (4 of 4)');return}
  const r=Math.random;const b={id:uid(),name:name||pick(r,FRIENDS.filter(n=>!party.some(p=>p.name===n))),home:islandName(r),app:app||randomApp(),level:1+Math.floor(r()*12),xp:r()*90,joined:Date.now()};
@@ -841,6 +847,7 @@ $('#act').addEventListener('click',()=>doAction());
 function shakeTree(t){t.shake=.6}
 function doAction(){if(mode!=='play'||!me||paused)return;if(mapOpen){closeMap();return}
  if(P.eq==='camera'){snap();return}
+ {const dp=nearDrop();if(dp){pickUp(dp);return}}
  if(target&&target.mail){openMailbox();return}
  if(target&&target.cat){talkThomas();return}
  if(placing){if(!placing.ok){toast('Can\'t put a sign there');return}signEdit={x:placing.x,z:placing.z,rot:placing.rot};openSignText('');return}
@@ -903,12 +910,37 @@ const ICON={sign:'<svg viewBox="0 0 32 32"><rect x="14" y="14" width="4" height=
  map:'<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M4 8l7-3 10 3 7-3v19l-7 3-10-3-7 3z" fill="#bfe9a8"/><path d="M11 5v19M21 8v19" fill="none"/><path d="M14 13l4 4M18 13l-4 4" stroke="#e8505b" fill="none"/></svg>',
  camera:'<svg viewBox="0 0 32 32" stroke-linejoin="round"><path d="M4 12a3 3 0 0 1 3-3h3l2-3h8l2 3h3a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#2b2b31" stroke="#3a2342" stroke-width="2.5"/><path d="M5.3 13h21.4" stroke="#c9ced6" stroke-width="2.4"/><circle cx="16" cy="18" r="6" fill="#c9ced6" stroke="#3a2342" stroke-width="2"/><circle cx="16" cy="18" r="3.6" fill="#1a1a1f"/><circle cx="16" cy="18" r="2" fill="#5fb8d0"/><circle cx="15" cy="17" r=".8" fill="#fff"/><rect x="22.5" y="6.8" width="3.4" height="2" rx=".8" fill="#e8505b" stroke="#3a2342" stroke-width="1.2"/></svg>'};
 const INAME={sign:'Sign',axe:'Axe',camera:'Camera',map:'Map'};let bagOpen=false,emOpen=false;
-function renderBag(){$('#bag').innerHTML=Array.from({length:8},(_,i)=>{const k=P.inv[i];return k?`<button class="slot full ${P.eq===k||(k==='map'&&mapOpen)?'on':''}" data-item="${k}" aria-label="${INAME[k]}${P.eq===k?', holding: tap to put away':''}" title="${INAME[k]}">${ICON[k]}</button>`:'<div class="slot" aria-hidden="true"></div>'}).join('')}
+function renderBag(){$('#bag').innerHTML=Array.from({length:8},(_,i)=>{const k=P.inv[i];return k?`<button data-slot="${i}" class="slot full ${P.eq===k||(k==='map'&&mapOpen)?'on':''}" data-item="${k}" aria-label="${INAME[k]}${P.eq===k?', holding: tap to put away':''}" title="${INAME[k]}">${ICON[k]}</button>`:`<div class="slot" data-slot="${i}" aria-hidden="true"></div>`}).join('')}
 function renderEq(){const c=$('#eqChip'),show=mode==='play'&&!!P.eq&&!bagOpen&&P.eq!=='sign';c.classList.toggle('hide',!show);if(show)c.innerHTML=ICON[P.eq]+'Put away';$('#bBag').classList.toggle('on',bagOpen)}
 function toggleBag(v){bagOpen=v===undefined?!bagOpen:v;if(bagOpen&&!$('#chatBar').classList.contains('hide'))closeChat();renderBag();$('#bag').classList.toggle('hide',!bagOpen);document.documentElement.classList.toggle('bagopen',bagOpen);renderEq()}
-function equip(k){camZoom=1;if(k==='map'){toggleBag(false);mapTool();return}/* the map is read, not held */if(k)closeMap();camPitch=0;if(k&&k===P.eq)k=null;P.eq=k||null;store.set('th_player',P);if(me)setHeld(me.c,P.eq);NET.fx(7,P.eq?ITEM_ID[P.eq]:0);
+function equip(k){if(k&&!P.inv.includes(k))k=null;camZoom=1;if(k==='map'){toggleBag(false);mapTool();return}/* the map is read, not held */if(k)closeMap();camPitch=0;if(k&&k===P.eq)k=null;P.eq=k||null;store.set('th_player',P);if(me)setHeld(me.c,P.eq);NET.fx(7,P.eq?ITEM_ID[P.eq]:0);
  if(P.eq==='sign'&&mode==='play')startPlacing();else cancelPlacing();renderBag();renderEq()}
-$('#bag').addEventListener('click',e=>{const b=e.target.closest('[data-item]');if(b)equip(b.dataset.item)});
+$('#bag').addEventListener('click',e=>{if(bagDrag.ate){bagDrag.ate=false;return}const b=e.target.closest('[data-item]');if(b)equip(b.dataset.item)});
+/* drag an item: onto another slot to reorder, or out of the backpack to drop it on the ground */
+const bagDrag={el:null,ate:false};
+$('#bag').addEventListener('pointerdown',e=>{const b=e.target.closest('.slot.full');if(!b)return;const g=gp(e);bagDrag.el=null;bagDrag.src={i:+b.dataset.slot,k:b.dataset.item,b,x:g.x,y:g.y,id:e.pointerId}});
+addEventListener('pointermove',e=>{const d=bagDrag.src;if(!d||d.id!==e.pointerId)return;const g=gp(e);
+ if(!bagDrag.el){if(Math.hypot(g.x-d.x,g.y-d.y)<10)return;const el=document.createElement('div');el.className='bagghost';el.innerHTML=ICON[d.k];$('#app').appendChild(el);bagDrag.el=el;d.b.classList.add('lift');d.b.classList.remove('press')}
+ bagDrag.el.style.left=g.x+'px';bagDrag.el.style.top=g.y+'px';
+ const over=document.elementFromPoint(e.clientX,e.clientY),sl=over&&over.closest('#bag .slot');$$('#bag .slot').forEach(x=>x.classList.toggle('hover',x===sl&&+x.dataset.slot!==d.i));
+ bagDrag.el.classList.toggle('out',!(over&&over.closest('#bag')))});
+function endBagDrag(e){const d=bagDrag.src;if(!d||d.id!==e.pointerId)return;bagDrag.src=null;if(!bagDrag.el)return;
+ bagDrag.el.remove();bagDrag.el=null;bagDrag.ate=true;setTimeout(()=>bagDrag.ate=false,0);if(e.type==='pointercancel'){renderBag();return}
+ const over=document.elementFromPoint(e.clientX,e.clientY),sl=over&&over.closest('#bag .slot');
+ if(sl){const j=+sl.dataset.slot;if(j!==d.i){const t=P.inv[j];P.inv[j]=d.k;P.inv[d.i]=t;store.set('th_player',P)}renderBag();return}
+ if(over&&over.closest('#bag')){renderBag();return}
+ dropItem(d.i)}
+addEventListener('pointerup',endBagDrag);addEventListener('pointercancel',endBagDrag);
+let drops=[];
+function dropItem(i){const k=P.inv[i];if(!k||!me)return renderBag();if(P.eq===k)equip(null);if(k==='map'&&mapOpen)closeMap();P.inv[i]=null;store.set('th_player',P);
+ const fx=Math.sin(me.yaw),fz=Math.cos(me.yaw);let x=me.pos.x+fx*1.3,z=me.pos.z+fz*1.3;for(let n=0;n<40&&isSwim(x,z);n++){x*=.97;z*=.97}
+ const g=new THREE.Group(),it=itemMesh(k);if(k==='axe')it.rotation.z=Math.PI/2;it.position.set(0,.14,-.3);g.add(it);addOutline(it);
+ const sh=new THREE.Mesh(new THREE.CircleGeometry(.42,20),new THREE.MeshBasicMaterial({color:0x3a2342,transparent:true,opacity:.18,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=.03;g.add(sh);
+ g.scale.setScalar(1.35);g.position.set(x,groundY(x,z),z);islandG.add(g);drops.push({k,x,z,g,it,t:0});renderBag();toast(INAME[k]+' dropped. Press action next to it to pick it up.')}
+function nearDrop(){if(!me)return null;let best=null,bd=1.9;for(const d of drops){const dd=Math.hypot(d.x-me.pos.x,d.z-me.pos.z);if(dd<bd){bd=dd;best=d}}return best}
+function pickUp(d){const i=P.inv.indexOf(null);if(i<0){toast('Your backpack is full');return}P.inv[i]=d.k;store.set('th_player',P);islandG.remove(d.g);drops.splice(drops.indexOf(d),1);
+ renderBag();toast('Picked up the '+INAME[d.k].toLowerCase());tapSound()}
+function updateDrops(dt){for(const d of drops){d.t+=dt;d.it.position.y=.14+Math.max(0,Math.sin(d.t*2.2))*.06;d.g.rotation.y+=dt*.6}}
 $('#bBag').onclick=()=>toggleBag();$('#eqChip').onclick=()=>equip(null);
 
 /* ---------- emotes ---------- */
@@ -996,6 +1028,7 @@ $('#pNameForm').addEventListener('submit',async e=>{e.preventDefault();const u=$
   P.username=u;NET.saveSess();save('rename',true);const ps=me&&{pos:me.pos.clone(),yaw:me.yaw};makeMe();if(ps){me.pos.copy(ps.pos);me.yaw=ps.yaw}NET.send({t:'look',app:P.app,name:u});renderHUD();
   $('#pName').textContent=u;done();toast('You\'re now '+u)}catch(err){toast('Could not change your name: '+err.message)}finally{b.disabled=false}});
 $('#mPass').addEventListener('pointerdown',e=>{if(!e.target.closest('.card'))closeModals()});
+$('#hud').addEventListener('animationend',e=>{if(e.animationName==='pop'&&e.target.classList.contains('pb'))e.target.classList.add('seen')});
 $('#hud').addEventListener('click',e=>{const b=e.target.closest('.pb');if(b&&mode==='play')openPassport(b.dataset.id)});
 
 /* ---------- Thomas, the island cat ---------- */
@@ -1127,7 +1160,7 @@ function openModal(id){$$('.modal').forEach(m=>m.classList.add('hide'));$('#'+id
 function closeModals(){$$('.modal').forEach(m=>m.classList.add('hide'));paused=false;signEdit=null}
 let paused=false;
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
- if(t.id==='bPass')openMine();
+ 
  if(t.hasAttribute('data-close')||e.target.classList.contains('modal'))closeModals();
  const go=t.dataset.go;if(go==='char'){closeModals();openCustom(false)}if(go==='share')openShare();if(go==='flist'){renderFList();openModal('mFList')}if(go==='photos')openPhotos();if(go==='friends'){renderFriends();openModal('mFriends')}
  if(go==='leave'){const others=party.filter(p=>!p.you);$('#leaveTxt').textContent=others.length?`The host key will stay with ${others[0].name}. Your character and progress are saved.`:`You're the last one here, so the island gets saved to the database as you leave.`;openModal('mLeave')}
@@ -1315,7 +1348,7 @@ function mapMesh(c){const g=new THREE.Group(),piv=new THREE.Group();piv.rotation
  const b=new THREE.Mesh(new THREE.PlaneGeometry(MAPW,MAPH),tm('#e3c98f'));b.rotation.y=Math.PI;b.position.z=-.002;paper.add(b);
  const rolls=[-1,1].map(s=>{const r=mesh(new THREE.CylinderGeometry(.035,.035,MAPH+.04,10),tm('#d9b779'));r.position.x=s*MAPW/2;tilt.add(r);return r});
  g.userData={paper,rolls,face:f};g.visible=false;c.g.add(g);return g}
-function mapTool(){if(mode!=='play'||!me||paused)return;mapOpen?closeMap():openMap()}
+function mapTool(){if(mode!=='play'||!me||paused)return;if(!mapOpen&&!P.inv.includes('map')){toast('Your map isn\'t in your backpack');return}mapOpen?closeMap():openMap()}
 function openMap(){if(mapOpen||mode!=='play'||!me||me.c.swim||me.jy>0)return;if(P.eq==='camera')equip(null);toggleBag(false);toggleEmotes(false);stopEmote();if(P.eq==='sign')equip(null);
  if(thomas&&thomas.talk>0){thomas.talk=0;$('#bubble').classList.add('hide')}mapOpen=true;me.c.map=true;mapT=0;mapLook.x=mapLook.y=0;mapLook.on=false;mapLook.k=0;drawMap();NET.fx(8,1)}
 function closeMap(){if(!mapOpen)return;mapOpen=false;if(me){me.c.map=false;me.c.head.visible=true}NET.fx(8,0)}
@@ -1402,7 +1435,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  if(mode==='custom'&&me)animChar(me.c,dt,false);
  if(mode==='intro')updateIntro(dt);
  if(island&&mode!=='title')updateBots(dt);
- if(island)updateThomas(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);updateTOD();if(me)lamp.position.set(me.pos.x,me.pos.y+2.4,me.pos.z+.8);
+ if(island)updateThomas(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);updateDrops(dt);updateTOD();if(me)lamp.position.set(me.pos.x,me.pos.y+2.4,me.pos.z+.8);
  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;if(!p.ng)p.vy-=12*dt;p.m.position.x+=p.vx*dt;p.m.position.y+=p.vy*dt;p.m.position.z+=p.vz*dt;p.m.scale.setScalar(Math.max(.01,p.life/(p.l0||.7))*(p.ng?.6:1));if(p.life<=0){scene.remove(p.m);p.m.material.dispose();parts.splice(i,1)}}
  NET.tick();syncFriends(dt);updateCam(dt);updateSays(dt);renderPassport(dt);
  {const[sx,sy,sz]=sunDir();if(me){const g=2,fx=Math.round(me.pos.x/g)*g,fz=Math.round(me.pos.z/g)*g;sun.position.set(fx+sx,sy,fz+sz);sun.target.position.set(fx,0,fz)}/* follows you on the ground (not up into a jump), in steps, so shadows don't jump or shimmer */else{sun.position.set(sx,sy,sz);sun.target.position.set(0,0,0)}}
@@ -1437,12 +1470,12 @@ function capturePhoto(){try{const src=R.domElement,W=src.width,H=src.height,ar=1
  const url=c.toDataURL('image/jpeg',.75);addPhoto({src:url});flyPhoto(url)}catch(e){toast('Could not take that photo')}}
 // the photo you just took shrinks and flies into the menu button, like putting it in your album
 function flyPhoto(src){const g=r=>{const cx=r.left+r.width/2,cy=r.top+r.height/2;return ROT?{x:cy,y:VW-cx,w:r.height,h:r.width}:{x:cx,y:cy,w:r.width,h:r.height}};
- const a=g($('#vf .fr').getBoundingClientRect()),b=g($('#bPass').getBoundingClientRect()),im=document.createElement('img');im.className='flyph';im.src=src;
+ const a=g($('#vf .fr').getBoundingClientRect()),b=g(($('.pb.me')||$('#hud')).getBoundingClientRect()),im=document.createElement('img');im.className='flyph';im.src=src;
  const w=Math.min(a.w*.62,520);im.style.width=w+'px';im.style.height=w*9/16+'px';im.style.left=a.x+'px';im.style.top=a.y+'px';$('#app').appendChild(im);
  const k=Math.max(.06,b.w/w);const an=im.animate([{left:a.x+'px',top:a.y+'px',transform:'translate(-50%,-50%) scale(1) rotate(0deg)',opacity:1,offset:0},
   {left:a.x+'px',top:a.y+'px',transform:'translate(-50%,-50%) scale(.9) rotate(-4deg)',opacity:1,offset:.3},
   {left:b.x+'px',top:b.y+'px',transform:`translate(-50%,-50%) scale(${k}) rotate(-14deg)`,opacity:.6,offset:1}],{duration:1000,easing:'cubic-bezier(.55,0,.35,1)'});
- an.onfinish=()=>{im.remove();const bu=$('#bPass');bu.classList.remove('boing');void bu.offsetWidth;bu.classList.add('boing');setTimeout(()=>bu.classList.remove('boing'),400);tapSound()}}
+ an.onfinish=()=>{im.remove();const bu=($('.pb.me')||$('#hud'));bu.classList.remove('boing');void bu.offsetWidth;bu.classList.add('boing');setTimeout(()=>bu.classList.remove('boing'),400);tapSound()}}
 function zoom(d){camZoom=clamp(camZoom*(d>0?1.35:1/1.35),1,4);$('#vfZ').textContent=Math.round(35*camZoom)+'mm'}
 $('#zIn').onclick=()=>zoom(1);$('#zOut').onclick=()=>zoom(-1);
 addEventListener('keydown',e=>{if(P.eq!=='camera'||mode!=='play'||e.target.tagName==='INPUT')return;if(e.code==='Equal'||e.code==='NumpadAdd')zoom(1);if(e.code==='Minus'||e.code==='NumpadSubtract')zoom(-1)});
