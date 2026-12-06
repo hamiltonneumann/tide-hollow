@@ -272,6 +272,8 @@ html.short .ph{min-height:calc(var(--gh) - 132px)}
 html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.short .pacts{padding-top:8px;gap:6px}html.short .pacts .btn,html.short #pCustom{min-height:38px}html.short .modal h2{font-size:22px}html.short #tcard{padding:12px;gap:8px}html.short .btn{min-height:44px;font-size:16px;padding:6px 14px}html.short #logo h1{font-size:clamp(40px,calc(var(--gw)*.07),64px)}
 @media (prefers-reduced-motion:reduce){.pb,.toast{animation:none}}
 </style>
+<style>/* paper speckle grain on menus (hamilton, 2026-12-06) */
+.grain .card,.grain .btn,.grain #hud>*,.grain #bag button,.grain #tcard{background-image:var(--grain)!important;background-size:160px!important;background-repeat:repeat!important}</style>
 </head>
 <body>
 <div id="app">
@@ -2197,6 +2199,18 @@ document.addEventListener('pointerup',e=>{const f=fastPtr[e.pointerId];delete fa
  const over=document.elementFromPoint(e.clientX,e.clientY);if(!over||!f.b.contains(over))return;fastT=performance.now();fastXY=[e.clientX,e.clientY];f.b.click()},true);
 let fastT=0,fastXY=[0,0];document.addEventListener('click',e=>{if(e.isTrusted&&fastT&&performance.now()-fastT<800&&Math.hypot(e.clientX-fastXY[0],e.clientY-fastXY[1])<30){fastT=0;e.stopImmediatePropagation();e.preventDefault()}},true);
 
+
+/* ---------- grain (hamilton, 2026-12-06): sand grain printed on characters, paper speckle on menus ---------- */
+const GRAIN_CHAR=.3,GRAIN_FREQ=160,GRAIN_MENU=.5,GCM={};
+function grainCharMat(m){if(!m||!m.isMeshToonMaterial||m.map||m.transparent)return m;if(GCM[m.uuid])return GCM[m.uuid];const n=m.clone();
+ n.onBeforeCompile=sh=>{sh.vertexShader='varying vec3 vOP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvOP=(modelMatrix*vec4(position,1.0)).xyz-(modelMatrix*vec4(0.,0.,0.,1.)).xyz;');
+  sh.fragmentShader='varying vec3 vOP;\nfloat gh3(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}\n'+sh.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.rgb*=1.+(gh3(floor(vOP*'+GRAIN_FREQ.toFixed(1)+'))-.5)*'+(.38*GRAIN_CHAR).toFixed(4)+';')};
+ n.customProgramCacheKey=()=>'grainChar';return GCM[m.uuid]=n}
+function grainChar(root){root.traverse(o=>{if(!o.isMesh||o.userData.isOl)return;o.material=Array.isArray(o.material)?o.material.map(grainCharMat):grainCharMat(o.material)})}
+{const _b=buildChar;buildChar=function(){const c=_b.apply(this,arguments);grainChar(c.g);return c};const _o=buildOld;buildOld=function(){const c=_o.apply(this,arguments);grainChar(c.g);return c}}
+{const c=document.createElement('canvas');c.width=c.height=160;const x=c.getContext('2d'),d=x.createImageData(160,160),p=d.data,k=GRAIN_MENU;
+ for(let i=0;i<p.length;i+=4){const r=Math.random();p[i]=p[i+1]=p[i+2]=r<.5?0:255;p[i+3]=Math.random()*(r<.5?38:30)*k+(Math.random()<.012?90*k:0)}x.putImageData(d,0,0);
+ document.documentElement.style.setProperty('--grain','url('+c.toDataURL()+')');document.documentElement.classList.add('grain')}
 /* ---------- boot ---------- */
 try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}
 let booted=false;const boot=async()=>{if(booted)return;booted=true;await NET.init();$('#load').remove();showTitle();loop()};
