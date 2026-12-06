@@ -205,6 +205,7 @@ html.bagopen #act,html.bagopen #cancelPlace{bottom:calc(max(10px,var(--sb)) + va
 #clock .d b{font-size:17px;background:#fffdf5;color:var(--ink);text-shadow:none;border-radius:99px;padding:1px 10px 0;box-shadow:0 2px 0 rgba(58,35,66,.45)}
 html.short #clock .t{font-size:40px}html.short #clock .t small{font-size:18px}html.short #clock .d{font-size:18px}html.short #clock .d b{font-size:15px}
 #bubble.more{padding-bottom:22px}#bubble.more::after{content:'▾';position:absolute;left:50%;bottom:2px;transform:translateX(-50%);font-size:14px;animation:nudge .8s ease-in-out infinite alternate;opacity:.7}@keyframes nudge{to{transform:translate(-50%,3px)}}
+#markArrow{position:absolute;z-index:3;pointer-events:none;width:0;height:0}#markArrow svg{position:absolute;left:-26px;top:-26px;width:52px;height:52px;filter:drop-shadow(0 2px 0 rgba(58,35,66,.35))}#markArrow span{position:absolute;left:-30px;top:24px;width:60px;text-align:center;font-weight:800;font-size:13px;color:#fff;text-shadow:0 1px 2px #3a2342,0 0 3px #3a2342}
 #bubble{position:fixed;z-index:4;transform:translate(-50%,-100%);font-weight:800;font-size:18px;line-height:1.25;padding:6px 14px;pointer-events:none;width:max-content;max-width:min(380px,calc(var(--gw) - 40px));text-align:center}
 #bubble::after{content:"";position:absolute;left:calc(50% - 9px);bottom:-13px;border:9px solid transparent;border-top:11px solid var(--ink)}
 .jopt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
@@ -278,6 +279,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 <button id="cancelPlace" class="btn ghost hide">Cancel</button>
 <div id="toasts"></div>
 <div class="stick hide" id="stickL"><b></b></div>
+<div id="markArrow" class="hide"><svg viewBox="0 0 40 40"><path d="M36 20 12 6l5 14-5 14z" fill="#e8505b" stroke="#3a2342" stroke-width="3" stroke-linejoin="round"/></svg><span></span></div>
 
 <div id="title" class="hide">
   <div id="logo"><h1>Tidehollow</h1><p>A cosy island, a few good friends</p></div>
@@ -599,14 +601,24 @@ function animChar(c,dt,moving,speed=1){c.walk+=dt*(moving?11*speed:0);const s=mo
 const sm=t=>t*t*(3-2*t),V2=new THREE.Vector3();
 const JUMPS=['kick','flip','star'],EMOTES=['wave','dance','sleep','sit'],ITEM_ID={sign:1,axe:2,camera:3},ID_ITEM=[null,'sign','axe','camera'];
 function startAct(c,k,onHit){const D={whack:[.4,.2],axe1:[.44,.23],axe2:[.62,.34],axe3:[.76,.47]}[k];if(!D)return;c.act={k,t:0,dur:D[0],hitT:D[1],hit:false,onHit};c.emote=null}
+/* the raised camera sits level between both hands, just in front of the face, lens pointing ahead */
+const HQ0=new THREE.Quaternion(),HQ1=new THREE.Quaternion(),HQ2=new THREE.Quaternion(),HQI=new THREE.Quaternion(),HE=new THREE.Euler(),HV0=new THREE.Vector3(),HV1=new THREE.Vector3(),HV2=new THREE.Vector3(),HUP=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2);
+function holdCamera(c){const it=c.held;if(!it||c.heldK!=='camera')return;const u=c.camU||0,A0=c.arms[0],A1=c.arms[1];
+ if(u<=0){it.position.set(0,-.43,0);it.quaternion.identity();it.scale.setScalar(1);return}
+ HQ0.setFromEuler(HE.copy(A0.rotation));HQ1.setFromEuler(HE.copy(A1.rotation));
+ HV0.set(0,-.43,0).applyQuaternion(HQ0).add(A0.position);HV1.set(0,-.43,0).applyQuaternion(HQ1).add(A1.position);
+ HV2.copy(HV0).add(HV1).multiplyScalar(.5);HV2.y+=.03;HV2.z+=.06;/* centred between the hands */
+ HQI.copy(HQ0).invert();HV2.sub(A0.position).applyQuaternion(HQI);HQ2.copy(HQI).multiply(HUP);
+ it.position.set(0,-.43,0).lerp(HV2,u);it.quaternion.identity().slerp(HQ2,u);it.scale.setScalar(1+.2*u)}
 function poseChar(c,dt){const A0=c.arms[0],A1=c.arms[1],L0=c.legs[0],L1=c.legs[1],h=c.h,f=Math.min(1,dt*14);
  let rx=0,ry=0,px=0,py=0,pz=0,piv=.85*h;
  for(const q of[A0,A1,L0,L1])q.rotation.z=lerp(q.rotation.z,0,f);
  if(c.heldK&&!c.act)A0.rotation.x=lerp(A0.rotation.x,-.6,f);
  if(c.heldK==='camera'&&!c.act){c.camT=(c.camT||0)+dt;const t=c.camT;
-  if(t<.55){const u=sm(t/.55);A0.rotation.x=.6*u;A0.rotation.z=-.3*u;ry=-.12*u}// reach down into the pocket
-  else if(t<.95){const u=sm((t-.55)/.4);A0.rotation.x=lerp(.6,-.4,u);A0.rotation.z=-.3*(1-u);ry=-.12*(1-u)}// pull it out
-  else{const u=sm(Math.min(1,(t-.95)/.6));A0.rotation.x=lerp(-.4,-2.15,u);A0.rotation.z=.45*u;A1.rotation.x=-2.15*u;A1.rotation.z=-.45*u;c.head.rotation.x=-.08*u}}// raise it to the eye and aim
+  c.camU=0;if(t<.55){const u=sm(t/.55);A0.rotation.x=.6*u;A0.rotation.z=-.3*u;ry=-.12*u}/* reach down into the pocket */
+  else if(t<.95){const u=sm((t-.55)/.4);A0.rotation.x=lerp(.6,-.4,u);A0.rotation.z=-.3*(1-u);ry=-.12*(1-u)}/* pull it out */
+  else{const u=sm(Math.min(1,(t-.95)/.6));A0.rotation.x=lerp(-.4,-1.72,u);A0.rotation.z=.4*u;A1.rotation.x=-1.72*u;A1.rotation.z=-.4*u;c.head.rotation.x=-.06*u;c.camU=u}}/* both hands bring it up in front of the face */
+ holdCamera(c);
  const e=c.emote;
  if(e){e.t+=dt;const t=e.t;
   if(e.k==='wave'){A1.rotation.z=2.6+Math.sin(t*13)*.35;A1.rotation.x=0;if(t>2.4)c.emote=null}
@@ -670,7 +682,7 @@ function itemMesh(k){const g=new THREE.Group();
   for(const x of[-.08,.08]){const f=mesh(new THREE.BoxGeometry(.015,.035,.36),tm('#8fc27a'),false);f.position.set(x,-.045,.3);g.add(f)}
   const xm=mesh(new THREE.BoxGeometry(.1,.04,.025),tm('#e8505b'),false);xm.position.set(.15,-.04,.26);xm.rotation.y=.8;g.add(xm)}
  return g}
-function setHeld(c,k){c.camT=0;if(c.held){c.held.parent&&c.held.parent.remove(c.held);c.held=null}c.heldK=k||null;if(!k)return;
+function setHeld(c,k){c.camT=0;c.camU=0;if(c.held){c.held.parent&&c.held.parent.remove(c.held);c.held=null}c.heldK=k||null;if(!k)return;
  const it=itemMesh(k);it.position.y=-.43;c.arms[0].add(it);addOutline(it);c.held=it}
 
 /* ---------- island ---------- */
@@ -713,7 +725,7 @@ function feltify(root){root.updateMatrixWorld(true);const sc=new THREE.Vector3()
 
 // Each island's layout comes from its seed: same island code = same trees for everyone.
 function buildIsland(seed){
- clearGroup(islandG);colliders=[];trees=[];drops=[];
+ clearGroup(islandG);colliders=[];trees=[];drops=[];mark=null;
  const r=mulberry(seed);S={a:r()*6.28,b:r()*6.28,c:r()*6.28};
  const foam=blob(38.4,.2,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.5}));foam.position.y=-.4;islandG.add(foam);islandG.userData.foam=foam;
  const sand=blob(37,4,tm('#ffe1a0'));sand.position.y=-2;islandG.add(sand);
@@ -786,14 +798,14 @@ let tapT=0,tapTimer=null;
 function tap(){if(P.eq==='camera'){doAction();return}/* camera: snap right away, no double-tap wait */const n=performance.now();if(n-tapT<320){clearTimeout(tapTimer);tapTimer=null;tapT=0;jump();return}
  tapT=n;tapTimer=setTimeout(()=>{tapTimer=null;doAction()},300)}
 cv.addEventListener('pointerdown',e=>{if(mode!=='play')return;
- if(e.pointerType==='mouse'){if(e.button===0)tap();return}
+ if(e.pointerType==='mouse'){if(e.button===0&&!mapTapAt(gp(e)))tap();return}
  touchMode=true;try{cv.setPointerCapture(e.pointerId)}catch(x){}const g=gp(e);
- if(g.x<gW()*.5&&!sticks.L){sticks.L={id:e.pointerId,x0:g.x,y0:g.y,dx:0,dy:0};const el=$('#stickL');el.style.left=g.x+'px';el.style.top=g.y+'px';el.classList.remove('hide');el.firstChild.style.transform='';return}
+ if(g.x<gW()*.5&&!sticks.L){sticks.L={id:e.pointerId,x0:g.x,y0:g.y,dx:0,dy:0,t0:performance.now()};const el=$('#stickL');el.style.left=g.x+'px';el.style.top=g.y+'px';el.classList.remove('hide');el.firstChild.style.transform='';return}
  tapStart[e.pointerId]={x:g.x,y:g.y,t:performance.now()}});
 const tapStart={};
 cv.addEventListener('pointermove',e=>{const st=sticks.L;if(!st||st.id!==e.pointerId)return;const g=gp(e);let dx=g.x-st.x0,dy=g.y-st.y0;const d=Math.hypot(dx,dy);if(d>50){dx*=50/d;dy*=50/d}st.dx=dx;st.dy=dy;$('#stickL').firstChild.style.transform=`translate(${dx}px,${dy}px)`});
-function endPtr(e){const st=sticks.L;if(st&&st.id===e.pointerId){sticks.L=null;$('#stickL').classList.add('hide');return}
- const t=tapStart[e.pointerId];delete tapStart[e.pointerId];if(!t||e.type==='pointercancel')return;const g=gp(e);if(Math.hypot(g.x-t.x,g.y-t.y)<16&&performance.now()-t.t<350)tap()}
+function endPtr(e){const st=sticks.L;if(st&&st.id===e.pointerId){sticks.L=null;$('#stickL').classList.add('hide');if(mapOpen&&e.type!=='pointercancel'&&Math.hypot(st.dx,st.dy)<10&&performance.now()-st.t0<350)mapTapAt({x:st.x0,y:st.y0});return}
+ const t=tapStart[e.pointerId];delete tapStart[e.pointerId];if(!t||e.type==='pointercancel')return;const g=gp(e);if(Math.hypot(g.x-t.x,g.y-t.y)<16&&performance.now()-t.t<350&&!mapTapAt(g))tap()}
 cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
 
 /* ---------- player ---------- */
@@ -1429,8 +1441,26 @@ function drawMap(){const x=mapCv.getContext('2d');x.setTransform(MK,0,0,MK,0,0);
  if(thomas){const p=thomas.pos,px=mX(p.x),py=mY(p.z);x.fillStyle='#f4a04f';x.strokeStyle='#3a2342';x.lineWidth=2.5;x.beginPath();x.moveTo(px-8,py-4);x.lineTo(px-6,py-14);x.lineTo(px-1,py-7);x.lineTo(px+1,py-7);x.lineTo(px+6,py-14);x.lineTo(px+8,py-4);x.arc(px,py,8.5,0,Math.PI);x.closePath();x.fill();x.stroke();
   x.font=mapFont(13,800);x.fillStyle='#3a2342';x.textAlign='center';x.fillText('Thomas',px,py+22)}
  for(const b of bots)if(b.c&&b.c.g.parent)pin(b.pos,(b.app&&b.app.topC)||'#ffc93c',b.name||'Friend',false);
+ if(mark){const px=mX(mark.x),py=mY(mark.z);x.save();x.translate(px,py);x.strokeStyle='#3a2342';x.lineWidth=3;x.fillStyle='#e8505b';
+  x.beginPath();x.moveTo(0,0);x.lineTo(0,-30);x.stroke();x.beginPath();x.moveTo(0,-30);x.lineTo(18,-24);x.lineTo(0,-17);x.closePath();x.fill();x.stroke();
+  x.fillStyle='rgba(232,80,91,.25)';x.beginPath();x.ellipse(0,0,9,4,0,0,7);x.fill();x.restore()}
  if(me){pin(me.pos,P.app.topC||'#ffc93c','You',true)}
+ x.font=mapFont(14,800);x.fillStyle='rgba(58,35,66,.7)';x.textAlign='center';x.textBaseline='middle';x.fillText(mark?'Tap your flag to take it away':'Tap the map to drop a marker',MCX,MH-36);
  mapTex.needsUpdate=true}
+/* map marker: tap the paper to plant a flag; an arrow by your feet points the way and it clears when you get there */
+let mark=null;const mRay=new THREE.Raycaster(),mNdc=new THREE.Vector2();
+function mapTapAt(g){if(!mapOpen||!me||!me.c.mapG||me.c.mapW<.8)return false;mNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);mRay.setFromCamera(mNdc,cam);
+ const hit=mRay.intersectObject(me.c.mapG.userData.face,false)[0];if(!hit||!hit.uv)return false;
+ const px=hit.uv.x*MW,py=(1-hit.uv.y)*MH;let x=(px-MCX)/MS,z=(py-MCY)/MS;
+ if(mark&&Math.hypot(x-mark.x,z-mark.z)<4){mark=null;toast('Marker removed');drawMap();tapSound();return true}
+ const lim=SWIM_MAX*shapeF(Math.atan2(z,x))-.5,d=Math.hypot(x,z);if(d>lim){x*=lim/d;z*=lim/d}
+ mark={x,z};drawMap();tapSound();haptic();toast('Marker set! Follow the arrow.');return true}
+function updateMarker(){const el=$('#markArrow');if(!mark||!me||mode!=='play'||mapOpen||paused||P.eq==='camera'){el.classList.add('hide');return}
+ const d=Math.hypot(mark.x-me.pos.x,mark.z-me.pos.z);if(d<2.2){mark=null;el.classList.add('hide');toast('You made it to your marker!');tapSound();return}
+ V.set(me.pos.x,me.pos.y+.6,me.pos.z).project(cam);const sx=(V.x*.5+.5)*gW(),sy=(-V.y*.5+.5)*gH();
+ V.set(mark.x,groundY(mark.x,mark.z),mark.z).project(cam);const tx=(V.x*.5+.5)*gW(),ty=(-V.y*.5+.5)*gH();
+ const a=Math.atan2(ty-sy,tx-sx),R=Math.min(86,gH()*.2);el.classList.remove('hide');
+ el.style.left=(sx+Math.cos(a)*R)+'px';el.style.top=(sy+Math.sin(a)*R)+'px';el.firstChild.style.transform=`rotate(${a}rad)`;el.lastChild.textContent=Math.round(d)+' m'}
 function updateMap(dt){if(!me)return;const anyOpen=mapOpen||bots.some(b=>b.c&&b.c.map);
  if(anyOpen){mapT-=dt;if(mapT<=0){mapT=.12;drawMap()}}
  // over-the-shoulder view: hide your own head and name once the camera is right behind it
@@ -1469,7 +1499,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  if(mode==='custom'&&me)animChar(me.c,dt,false);
  if(mode==='intro')updateIntro(dt);
  if(island&&mode!=='title')updateBots(dt);
- if(island)updateThomas(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);updateDrops(dt);updateTOD();if(me)lamp.position.set(me.pos.x,me.pos.y+2.4,me.pos.z+.8);
+ if(island)updateThomas(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);updateDrops(dt);updateMarker();updateTOD();if(me)lamp.position.set(me.pos.x,me.pos.y+2.4,me.pos.z+.8);
  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;if(!p.ng)p.vy-=12*dt;p.m.position.x+=p.vx*dt;p.m.position.y+=p.vy*dt;p.m.position.z+=p.vz*dt;p.m.scale.setScalar(Math.max(.01,p.life/(p.l0||.7))*(p.ng?.6:1));if(p.life<=0){scene.remove(p.m);p.m.material.dispose();parts.splice(i,1)}}
  NET.tick();syncFriends(dt);updateCam(dt);updateSays(dt);renderPassport(dt);
  {const[sx,sy,sz]=sunDir();if(me){const g=2,fx=Math.round(me.pos.x/g)*g,fz=Math.round(me.pos.z/g)*g;sun.position.set(fx+sx,sy,fz+sz);sun.target.position.set(fx,0,fz)}/* follows you on the ground (not up into a jump), in steps, so shadows don't jump or shimmer */else{sun.position.set(sx,sy,sz);sun.target.position.set(0,0,0)}}
