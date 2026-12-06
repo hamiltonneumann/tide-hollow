@@ -5,6 +5,7 @@
 // - /ws/<CODE>: live room for one island, run by the Island Durable Object
 import { DurableObject } from 'cloudflare:workers';
 
+const DROP_LIFE_MS = 5 * 60e3;
 const MAX_PLAYERS = 4;
 const AUTOSAVE_MS = 3 * 60 * 1000;
 const CODE_RE = /^[A-Z0-9]{4}-[A-Z0-9]{4}$/;
@@ -136,6 +137,7 @@ export class Island extends DurableObject {
     this.players = new Map(); // ws -> player
     this.island = null;       // {code,name,seed}
     this.items = [];
+    this.drops = [];  // items set down on the ground: shared, live only while someone is on the island
     this.dirty = false;
     this.loading = null;
   }
@@ -208,7 +210,7 @@ export class Island extends DurableObject {
       if (!this.players.has(ws)) return;
       me.ready = true;
       const online = this.list().length;
-      this.send(ws, { t: 'welcome', island: this.island, items: this.items, players: this.list(), host: this.hostId(), tzo: this.hostTzo(), you: id, intro_needed });
+      this.send(ws, { t: 'welcome', island: this.island, items: this.items, drops: this.liveDrops(), players: this.list(), host: this.hostId(), tzo: this.hostTzo(), you: id, intro_needed });
       this.others(ws, { t: 'join', player: this.pub(me) });
       if (oldHost !== this.hostId()) this.others(null, { t: 'host', host: this.hostId(), tzo: this.hostTzo() });
       this.log(id, 'join', me.name);
@@ -269,6 +271,22 @@ export class Island extends DurableObject {
         for (const [w, q] of this.players) if (q.id === to && q.ready) this.send(w, { t: 'mail', from: p.name });
         break;
       }
+      case 'drop': { // an item set down on the ground: everyone sees it, anyone can pick it up (not saved with the island)
+        const k = ['sign', 'axe', 'camera', 'map'].includes(m.k) ? m.k : null, x = +m.x, z = +m.z;
+        if (!k || !/^d_[a-z0-9]{4,16}$/.test(String(m.id || '')) || !Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 60 || Math.abs(z) > 60 || this.drops.length >= 60 || this.drops.some(d => d.id === m.id)) return;
+        const d = { id: m.id, k, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, by: p.id, at: Date.now() };
+        this.liveDrops(); this.drops.push(d);
+        this.others(ws, { t: 'drop', op: 'add', item: { ...d, age: 0 } });
+        break;
+      }
+      case 'pick': { // first one to ask gets it
+        this.liveDrops(); const i = this.drops.findIndex(d => d.id === m.id);
+        if (i < 0) { this.send(ws, { t: 'pick', id: String(m.id || '').slice(0, 24), ok: false }); break; }
+        const [d] = this.drops.splice(i, 1);
+        this.send(ws, { t: 'pick', id: d.id, k: d.k, ok: true });
+        this.others(ws, { t: 'drop', op: 'remove', id: d.id, by: p.id, name: p.name });
+        break;
+      }
       case 'emote':
         this.others(ws, { t: 'emote', id: p.id, e: clean(m.e, 12) });
         break;
@@ -287,9 +305,11 @@ export class Island extends DurableObject {
     this.log(p.id, 'leave', p.name);
     this.ctx.waitUntil(sheets(this.env, 'savePlayer', { player_id: p.id, username: p.name, level: p.level, xp: p.xp, shells: p.shells, fruit: p.fruit }).catch(() => {}));
     const online = this.list().length;
-    if (online === 0) this.ctx.waitUntil(this.save('last_player_left', 0));
+    if (online === 0) { this.drops = []; this.ctx.waitUntil(this.save('last_player_left', 0)); }
     else this.ctx.waitUntil(sheets(this.env, 'setOnline', { island_code: this.island.code, players_online: online }).catch(() => {}));
   }
+
+  liveDrops() { const now = Date.now(); this.drops = this.drops.filter(d => now - d.at < DROP_LIFE_MS); return this.drops.map(d => ({ ...d, age: now - d.at })); } // unclaimed drops vanish after 5 minutes
 
   async save(reason, online) {
     if (!this.island) return;

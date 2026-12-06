@@ -754,6 +754,7 @@ function removeBot(id){const i=party.findIndex(p=>p.id===id);if(i<0)return;const
  const bi=bots.indexOf(b);if(bi>=0){scene.remove(b.c.g);bots.splice(bi,1)}DB.session(island.code,'leave',b.name);toast(b.name+' sailed home');
  const nh=hostOf();if(was!==nh&&nh){toast('Host key passed to '+(nh.you?'you':nh.name));DB.session(island.code,'host_key',nh.you?P.username:nh.name)}renderHUD();if(!$('#mFriends').classList.contains('hide'))renderFriends()}
 function renderFriends(){const h=hostOf();$('#plist').innerHTML=party.map(p=>`<div class="prow"><div class="av" style="--s:${esc((p.you?P.app:p.app).skin)};--h:${esc((p.you?P.app:p.app).hairC)}"></div><div class="pn">${p===h?crown:''}${esc(p.you?(P.username||'You')+' (you)':p.name)}</div>${p.you||p.net?'':`<button class="btn ghost" data-kick="${esc(p.id)}">Leaves</button>`}</div>`).join('');$('#bSim').classList.toggle('hide',NET.on);$('#simNote').textContent=NET.on?'Share your island code to invite friends. They show up here as soon as they land.':'Offline demo: real friends arrive when the game runs on its server.';$('#bSim').disabled=party.length>=4;$('#bSim').style.opacity=party.length>=4?.5:1}
+function botGrab(b,d){if(!drops.includes(d))return;removeDrop(d.id);if(d.k!=='map')setHeld(b.c,d.k);toast(b.name+' picked up '+(d.mine?'your ':'the ')+INAME[d.k].toLowerCase())}
 function updateBots(dt){for(const b of bots){let moving=false;
  if(b.net){const age=Math.min(.25,(performance.now()-b.t0)/1000),px=b.tx+b.vx*age,pz=b.tz+b.vz*age;// predict ahead from last velocity
   const dx=px-b.pos.x,dz=pz-b.pos.z,d=Math.hypot(dx,dz);if(d>6){b.pos.x=px;b.pos.z=pz}else{const k=Math.min(1,dt*14);b.pos.x+=dx*k;b.pos.z+=dz*k}
@@ -761,8 +762,9 @@ function updateBots(dt){for(const b of bots){let moving=false;
   if(b.jy>0||b.vy>0){b.vy-=26*dt;b.jy=Math.max(0,b.jy+b.vy*dt);if(b.jy===0){b.vy=0;b.c.air=-1}}
   if(moving&&b.c.emote&&b.c.emote.k!=='wave')b.c.emote=null;
   b.c.swim=isSwim(b.pos.x,b.pos.z)&&!(b.jy>0);b.c.swimMove=moving;b.pos.y=baseY(b,dt)+(b.jy||0);b.c.g.position.copy(b.pos);animChar(b.c,dt,moving&&!(b.jy>0));continue}
+ if(!b.tgt&&drops.length&&performance.now()>(b.lookT||0)){b.lookT=performance.now()+2000+Math.random()*3000;const d=drops.find(q=>performance.now()-q.born>5000&&!bots.some(o=>o.tgt&&o.tgt.drop===q));if(d)b.tgt={x:d.x,z:d.z,drop:d}}
  if(!b.tgt){b.wait-=dt;if(b.wait<=0){let x,z,k=0;do{const a=Math.random()*6.28,d=Math.random()*30;[x,z]=polar(d,a);k++}while((near(x,z,colliders,.8)||!walkable(x,z))&&k<20);b.tgt={x,z}}}
- else{const dx=b.tgt.x-b.pos.x,dz=b.tgt.z-b.pos.z,d=Math.hypot(dx,dz);if(d<.4){b.tgt=null;b.wait=1+Math.random()*3}else{const sp=3.2*dt;let nx=b.pos.x+dx/d*sp,nz=b.pos.z+dz/d*sp;[nx,nz]=resolve(nx,nz,.45);
+ else{const dx=b.tgt.x-b.pos.x,dz=b.tgt.z-b.pos.z,d=Math.hypot(dx,dz);if(d<.4){if(b.tgt.drop)botGrab(b,b.tgt.drop);b.tgt=null;b.wait=1+Math.random()*3}else{const sp=3.2*dt;let nx=b.pos.x+dx/d*sp,nz=b.pos.z+dz/d*sp;[nx,nz]=resolve(nx,nz,.45);
   if(Math.hypot(nx-b.pos.x,nz-b.pos.z)<sp*.3){b.stuck=(b.stuck||0)+dt;if(b.stuck>1){b.tgt=null;b.stuck=0}}b.pos.x=nx;b.pos.z=nz;moving=true;b.c.g.rotation.y=Math.atan2(dx,dz)}}
  b.pos.y=groundY(b.pos.x,b.pos.z);b.c.g.position.copy(b.pos);animChar(b.c,dt,moving,.8)}}
 
@@ -931,16 +933,23 @@ function endBagDrag(e){const d=bagDrag.src;if(!d||d.id!==e.pointerId)return;bagD
  if(over&&over.closest('#bag')){renderBag();return}
  dropItem(d.i)}
 addEventListener('pointerup',endBagDrag);addEventListener('pointercancel',endBagDrag);
-let drops=[];
+let drops=[];const DROP_LIFE=300e3;/* dropped items vanish after 5 minutes if nobody picks them up */
 function dropItem(i){const k=P.inv[i];if(!k||!me)return renderBag();if(P.eq===k)equip(null);if(k==='map'&&mapOpen)closeMap();P.inv[i]=null;store.set('th_player',P);
  const fx=Math.sin(me.yaw),fz=Math.cos(me.yaw);let x=me.pos.x+fx*1.3,z=me.pos.z+fz*1.3;for(let n=0;n<40&&isSwim(x,z);n++){x*=.97;z*=.97}
- const g=new THREE.Group(),it=itemMesh(k);if(k==='axe')it.rotation.z=Math.PI/2;it.position.set(0,.14,-.3);g.add(it);addOutline(it);
+ const item={id:'d_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),k,x:Math.round(x*100)/100,z:Math.round(z*100)/100,by:NET.pid||P.id};
+ addDrop(item).mine=true;NET.send({t:'drop',...item});renderBag();toast(INAME[k]+' dropped. Anyone can pick it up with action.')}
+/* dropped items are shared: everyone on the island sees them and the first to press action next to one gets it */
+function addDrop(item){if(drops.some(d=>d.id===item.id))return drops.find(d=>d.id===item.id);if(!ITEM_ID[item.k]&&item.k!=='map')return null;
+ const g=new THREE.Group(),it=itemMesh(item.k);if(item.k==='axe')it.rotation.z=Math.PI/2;it.position.set(0,.14,-.3);g.add(it);addOutline(it);
  const sh=new THREE.Mesh(new THREE.CircleGeometry(.42,20),new THREE.MeshBasicMaterial({color:0x3a2342,transparent:true,opacity:.18,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=.03;g.add(sh);
- g.scale.setScalar(1.35);g.position.set(x,groundY(x,z),z);islandG.add(g);drops.push({k,x,z,g,it,t:0});renderBag();toast(INAME[k]+' dropped. Press action next to it to pick it up.')}
-function nearDrop(){if(!me)return null;let best=null,bd=1.9;for(const d of drops){const dd=Math.hypot(d.x-me.pos.x,d.z-me.pos.z);if(dd<bd){bd=dd;best=d}}return best}
-function pickUp(d){const i=P.inv.indexOf(null);if(i<0){toast('Your backpack is full');return}P.inv[i]=d.k;store.set('th_player',P);islandG.remove(d.g);drops.splice(drops.indexOf(d),1);
- renderBag();toast('Picked up the '+INAME[d.k].toLowerCase());tapSound()}
-function updateDrops(dt){for(const d of drops){d.t+=dt;d.it.position.y=.14+Math.max(0,Math.sin(d.t*2.2))*.06;d.g.rotation.y+=dt*.6}}
+ g.scale.setScalar(1.35);g.position.set(item.x,groundY(item.x,item.z),item.z);islandG.add(g);const now=performance.now(),d={...item,g,it,t:0,born:now-(item.age||0),exp:now+DROP_LIFE-(item.age||0)};drops.push(d);return d}
+function removeDrop(id){const d=drops.find(q=>q.id===id);if(!d)return null;islandG.remove(d.g);drops.splice(drops.indexOf(d),1);return d}
+function nearDrop(){if(!me)return null;let best=null,bd=1.9;for(const d of drops){if(d.pending)continue;const dd=Math.hypot(d.x-me.pos.x,d.z-me.pos.z);if(dd<bd){bd=dd;best=d}}return best}
+function grantItem(k){const i=P.inv.indexOf(null);if(i<0)return false;P.inv[i]=k;store.set('th_player',P);renderBag();toast('Picked up the '+INAME[k].toLowerCase());tapSound();return true}
+function pickUp(d){if(P.inv.indexOf(null)<0){toast('Your backpack is full');return}
+ if(NET.on&&NET.ws&&NET.ws.readyState===1){d.pending=true;NET.send({t:'pick',id:d.id});setTimeout(()=>{d.pending=false},3000);return}
+ removeDrop(d.id);grantItem(d.k)}
+function updateDrops(dt){const now=performance.now();for(const d of[...drops]){if(now>d.exp){removeDrop(d.id);puff&&puff(d.x,d.z,'#fff7e8',8);if(d.mine)toast('Your '+INAME[d.k].toLowerCase()+' washed away');continue}d.g.visible=d.exp-now>20e3||Math.floor(now/180)%2===0;d.t+=dt;d.it.position.y=.14+Math.max(0,Math.sin(d.t*2.2))*.06;d.g.rotation.y+=dt*.6}}
 $('#bBag').onclick=()=>toggleBag();$('#eqChip').onclick=()=>equip(null);
 
 /* ---------- emotes ---------- */
@@ -1233,6 +1242,7 @@ const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,
   if(m.t==='error'){if(m.error==='auth')return;if(m.error==='full')toast('That island is full (4 of 4)');else if(m.error==='no_island')toast('No island has that code');else toast('The island could not load. Try again.');return}
   if(m.t==='welcome'){if(m.tzo!=null)this.tzo=m.tzo;const is={...m.island,items:m.items};DB.putIsland({...is,owner:is.owner,last:Date.now(),items:[]});loadIsland(is);hostId=m.host;
    for(const p of m.players){if(p.id===this.pid)party.push({id:p.id,you:true});else netAdd(p,true)}
+   for(const it of m.drops||[])addDrop(it);
    makeMe();if(m.intro_needed||!P.username)intro();else{me.pos.set(dockX[0]+2,.42,0);me.yaw=-Math.PI/2;toast('Back on '+is.name);startPlay()}
    const h=hostOf();if(h&&!h.you)setTimeout(()=>toast(h.name+' is hosting. Say hi!'),600);return}
   if(!island)return;
@@ -1240,6 +1250,8 @@ const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,
   if(m.t==='join'){netAdd(m.player);toast(m.player.name+' hopped off the boat!');renderHUD();refreshFriends()}
   if(m.t==='leave'){const b=who(m.id);if(b){scene.remove(b.c.g);bots.splice(bots.indexOf(b),1);party.splice(party.indexOf(b),1);toast(b.name+' sailed home');renderHUD();refreshFriends()}}
   if(m.t==='host'){hostId=m.host;if(m.tzo!=null)this.tzo=m.tzo;const h=hostOf();if(h)toast('Host key passed to '+(h.you?'you':h.name));renderHUD();refreshFriends()}
+  if(m.t==='drop'){if(m.op==='add')addDrop(m.item);if(m.op==='remove'){const d=removeDrop(m.id);if(d&&d.mine&&m.name)toast(m.name+' picked up your '+INAME[d.k].toLowerCase())}}
+  if(m.t==='pick'){const d=removeDrop(m.id);if(m.ok){if(!grantItem(m.k))NET.send({t:'drop',...{id:'d_'+Date.now().toString(36)+'r',k:m.k,x:me.pos.x,z:me.pos.z}})}else if(d)toast('Someone grabbed it first')}
   if(m.t==='sign'){if(m.op==='add'&&!signs.some(s=>s.id===m.item.id))addSign(m.item,true);const s=signs.find(q=>q.id===m.id);if(s&&m.op==='edit')retextSign(s,m.text);if(s&&m.op==='remove')dropSign(s)}
   if(m.t==='look'){const b=who(m.id);if(b){b.app=m.app;b.name=m.name;scene.remove(b.c.g);const hk=b.c.heldK;b.c=buildChar(b.app,b.name);setHeld(b.c,hk);b.c.g.position.copy(b.pos);scene.add(b.c.g);renderHUD()}}
   if(m.t==='chat'){const b=who(m.id);if(b)sayOver(b,m.text)}
