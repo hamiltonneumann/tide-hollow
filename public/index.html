@@ -1641,7 +1641,14 @@ $('#bGo').onclick=()=>{const code=$('#iCode').value;if(!/^[A-Z0-9]{4}-[A-Z0-9]{4
  let is=DB.getIsland(code);let join=true;
  if(!is){const r=mulberry(hash(code));is={code,name:islandName(r),seed:hash(code),owner:'remote',created:Date.now(),items:[],remote:true};DB.putIsland(is)}
  else if(is.owner===P.id)join=false;enter(is,join)};
-function loadIsland(is,demo){island=is;cancelPlacing();buildIsland(is.seed);makeThomas(is.seed);loadSigns(is.items);for(const b of bots)scene.remove(b.c.g);bots=[];party=[]}
+/* each island has its own kit: arriving somewhere new means empty pockets and meeting Thomas again; level and looks come with you */
+const KIT_KEYS=['inv','pack','packInv','eq','metThomas','gotKit','thomasQ'];
+function switchKit(code){if(!code||P.kitCode===code)return;P.kits=P.kits||{};
+ if(P.kitCode){const k={};for(const n of KIT_KEYS)k[n]=P[n]===undefined?null:JSON.parse(JSON.stringify(P[n]));P.kits[P.kitCode]=k}
+ const k=P.kitCode?P.kits[code]:null;/* first time after this update: what you're carrying stays with the island you're on now */
+ if(P.kitCode){if(k)for(const n of KIT_KEYS)P[n]=k[n];else{P.inv=Array(INV_N).fill(null);P.pack=null;P.packInv=null;P.eq=null;P.metThomas=false;P.gotKit=false;P.thomasQ=[]}}
+ if(!Array.isArray(P.inv)||P.inv.length!==INV_N)P.inv=Array(INV_N).fill(null);P.kitCode=code;P.app.pack=P.pack||null;store.set('th_player',P);renderBag();renderBagIcon()}
+function loadIsland(is,demo){if(!demo)switchKit(is.code);island=is;cancelPlacing();buildIsland(is.seed);makeThomas(is.seed);loadSigns(is.items);for(const b of bots)scene.remove(b.c.g);bots=[];party=[]}
 function enter(is,joining){$('#title').classList.add('hide');is.last=Date.now();DB.putIsland(is);loadIsland(is);
  if(joining){const r=mulberry(hash(is.code)+1);addBot(pick(r,FRIENDS),randomApp(r),true);party[0].joined-=99999}
  party.push({id:P.id,you:true,joined:Date.now()});DB.session(is.code,'join',P.username||'new player');
