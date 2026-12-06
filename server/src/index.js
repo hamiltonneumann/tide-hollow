@@ -447,7 +447,12 @@ export class Island extends DurableObject {
         this.others(ws, { t: 'tree', op: m.op === 'add' ? 'add' : 'remove', x, z, k: m.k === 'palm' ? 'palm' : 'tree' });
         break;
       }
-      case 'thomas_house': { // Thomas hands the mayor their house in the intro
+      case 'house_take': { // an islander (mayor included) takes their one house permit at the town hall
+        const mm = this.member(p.id); if (mm.house || !['mayor', 'co_mayor', 'islander'].includes(this.roleOf(p.id))) return;
+        if (!mm.ready) { mm.ready = true; mm.name = p.name; this.persist(p.id); } this.send(ws, { t: 'member', ...this.pubMember(p.id) });
+        break;
+      }
+      case 'thomas_house': { // older clients: Thomas handed the mayor their house in the intro
         if (this.roleOf(p.id) !== 'mayor') return;
         const mm = this.member(p.id); if (mm.house || mm.ready) return;
         mm.ready = true; this.persist(p.id); this.send(ws, { t: 'member', ...this.pubMember(p.id) });

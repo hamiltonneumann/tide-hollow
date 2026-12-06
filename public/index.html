@@ -776,6 +776,7 @@ function buildOld(a,name){/* the first build; Thomas still uses it */
 function animChar(c,dt,moving,speed=1){/* the stride is driven by the ground actually covered, so feet plant instead of sliding */
  const gp=c.g.position;let d=0;if(c.lx!=null){d=Math.hypot(gp.x-c.lx,gp.z-c.lz);if(d>1.5)d=0}c.lx=gp.x;c.lz=gp.z;
  const v=dt>0?d/dt:0;c.spd=lerp(c.spd||0,moving?v:0,Math.min(1,dt*10));const sp=c.spd,run=clamp((sp-2.4)/2.8,0,1);
+ if(sp>.8&&!c.swim&&c.air<0){c.dustT=(c.dustT||0)-dt*(.6+sp*.35);if(c.dustT<=0){c.dustT=.55+Math.random()*.35;kickUp(gp.x,gp.z,c.g.rotation.y,sp)}}/* every so often the ground kicks up a little: grass bits, sand, dirt, stone chips, wood dust */
  c.gw=lerp(c.gw||0,moving?1:0,Math.min(1,dt*(moving?9:7)));const w=c.gw;
  if(c.hipY==null){/* leg length in world units, measured once from the hip pivot to the lowest piece of the leg */c.hipY=c.legs[0].position.y;c.g.updateMatrixWorld(true);const l=c.legs[0],lo=l.children.reduce((a,m)=>m.position.y<a.position.y?m:a),P1=new THREE.Vector3(),P2=new THREE.Vector3();l.getWorldPosition(P1);lo.getWorldPosition(P2);c.footL=P1.distanceTo(P2)}const L=c.footL,Aw=.6;
  const D=lerp(.62,.42,run),A=lerp(Aw,.95,run),cyc=lerp(2*L*Math.sin(Aw)/.62,1.7,run);/* stride length in metres (two steps): a walk is matched to the legs so the planted foot stays put; a run gets a little flight */
@@ -1043,7 +1044,7 @@ const gp=e=>ROT?{x:e.clientY,y:VW-e.clientX}:{x:e.clientX,y:e.clientY};
 // taps: a tap or click is the action (never a jump)
 function tap(){doAction()}/* a tap or click is always the action, right away; jumping is only Space or the jump button */
 cv.addEventListener('pointerdown',e=>{if(mode!=='play')return;
- if(hp&&!paused){try{cv.setPointerCapture(e.pointerId)}catch(x){}hpDown(e);return}/* placing a house: the screen moves the plot */
+ if(hp&&!paused&&!(e.pointerType!=='mouse'&&gp(e).x<gW()*PLACE_WALK&&!sticks.L)){try{cv.setPointerCapture(e.pointerId)}catch(x){}hpDown(e);return}/* placing: only a narrow strip on the far left walks you *//* placing a house: the screen moves the plot */
  if(pmOn()&&pmDown(e))return;/* path maker: taps lay or lift tiles */
  if(e.pointerType==='mouse'){if(e.button===0&&!mapTapAt(gp(e)))tap();return}
  touchMode=true;document.documentElement.classList.add('touch');try{cv.setPointerCapture(e.pointerId)}catch(x){}const g=gp(e);
@@ -1229,7 +1230,7 @@ function endBagDrag(e){const d=bagDrag.src;if(!d||d.id!==e.pointerId)return;bagD
  dropItem(d.i)}
 addEventListener('pointerup',endBagDrag);addEventListener('pointercancel',endBagDrag);
 let drops=[];const DROP_LIFE=300e3;/* dropped items vanish after 5 minutes if nobody picks them up */
-function dropItem(i){const k=P.inv[i];if(!k||!me)return renderBag();if(k==='house'){toast('Your house can\'t be dropped. Hold it and press action to build it.');return renderBag()}if(k==='townhall'){toast('The town hall can\'t be dropped. Hold it and press action to build it.');return renderBag()}
+function dropItem(i){const k=P.inv[i];if(!k||!me)return renderBag();if(k==='house'){if(P.eq===k)equip(null);P.inv[i]=null;store.set('th_player',P);renderBag();renderEq();toast('The house permit went back to the town hall');return}if(k==='townhall'){toast('The town hall can\'t be dropped. Hold it and press action to build it.');return renderBag()}
  if(isPermit(k)){if(P.eq===k)equip(null);P.inv[i]=null;store.set('th_player',P);renderBag();renderEq();toast('The '+INAME[k].toLowerCase()+' permit went back to the town hall');return}/* permits don't drop: they just go back */if(P.eq===k)equip(null);if(k==='map'&&mapOpen)closeMap();P.inv[i]=null;
  const ks=[k];if(k==='backpack'){ks.push(...(P.packInv||[]).filter(Boolean));P.packInv=null}store.set('th_player',P);spawnDrops(ks);renderBag()}
 /* set items down in front of you, fanned out a little; everyone sees them and anyone can pick them up */
@@ -1501,7 +1502,7 @@ function talkThomas(){if(thomas.talk>0&&!$('#bubble').classList.contains('hide')
  else if(!P.gotKit){giveThomas(['axe','camera','map']);P.gotKit=true;P.thomasQ=[];save('thomas kit',true);return sayPages([`That backpack suits you, ${nm}!`,'Now you have room for these: a stick, a camera and a map.',TIPS[0],TIPS[1],TIPS[2],TIPS[4],TIPS[6],'That\'s all for now. Come and talk to me any time!'])}
  else if(mayorNeedsTH()){sticky=true;srv({t:'thomas_th'});return sayPages([`You're the mayor of ${island.name}! Every island needs a town hall before anything else.`,'Here it is, in your pockets. Hold it and pick a nice open spot: it\'s big, and once it\'s built it stays put.','Islanders can visit the town hall for building permits, and town meetings happen right out front.','Build it, then come and see me. I\'ll have your house ready!'])}
  else if(roleOf(myId())==='mayor'&&civic.thReady&&!civic.th){sticky=true;line='Build the town hall first! Hold it from your pockets and find a big open spot. Then come back for your house.'}
- else if(mayorNeedsHouse()){sticky=true;srv({t:'thomas_house'});line=`You're the mayor of ${island.name}! Every mayor needs a home, so this little house is for you. Take it out of your backpack and build it somewhere nice. Choose well: it stays put!`}
+ else if(mayorNeedsHouse()&&!P.inv.includes('house')){line=`Every mayor needs a home! Your house permit is waiting at the town hall: walk up to the door and open Building Permits.`}
  else if(P.thomasMail|0){const g=P.thomasMail|0;line=g>1?`Thank you for the ${g} photos, ${nm}! They're going straight on my fridge.`:`Thank you for the photo, ${nm}! It's going straight on my fridge.`;P.thomasMail=0;save('thomas mail')}
  else if(P.thomasQ&&P.thomasQ.length){const k=P.thomasQ.shift();store.set('th_player',P);line=k<0?'That\'s all for now. Come and talk to me any time for more tips!':TIPS[k];thomas.lastNew=now}
  else if(!thomas.lastNew||now-thomas.lastNew>60000){thomas.lastNew=now;line=`${Math.random()<.25?pick(Math.random,[`Hi ${nm}! `,`Oh, ${nm}! `,`Hey there, ${nm}! `]):''}${(P.tipN|0)%2?TIPS[[3,5,7,8,0,1,2,4,6][((P.tipN|0)>>1)%9]]:islandFact()}`;P.tipN=(P.tipN|0)+1;store.set('th_player',P)}
@@ -1522,7 +1523,7 @@ function giveThomas(ks){let lost=0;for(const k of ks){if(P.inv.includes(k))conti
  store.set('th_player',P);renderBag();tapSound();const bb=$('#bBag');bb.classList.remove('boing');void bb.offsetWidth;bb.classList.add('boing');setTimeout(()=>bb.classList.remove('boing'),400);
  if(lost)toast('No room, so Thomas set it down next to you')}
 /* a thought bubble drifts over Thomas whenever he has something to give you or tell you */
-function thomasHas(){if(!P.metThomas)return true;if(!P.pack)return!P.inv.includes('backpack')&&!drops.some(d=>d.k==='backpack');/* mission open: nothing new until the backpack is on (unless it's lost) */return!P.gotKit||mayorNeedsTH()||(mayorNeedsHouse()&&!!civic.th)||(P.thomasMail|0)>0||!!(P.thomasQ&&P.thomasQ.length)}
+function thomasHas(){if(!P.metThomas)return true;if(!P.pack)return!P.inv.includes('backpack')&&!drops.some(d=>d.k==='backpack');/* mission open: nothing new until the backpack is on (unless it's lost) */return!P.gotKit||mayorNeedsTH()||(P.thomasMail|0)>0||!!(P.thomasQ&&P.thomasQ.length)}
 function updateThBub(){const el=$('#thBub'),th=thomas,show=!!(th&&mode==='play'&&!hall&&!(th.talk>0)&&!(th.flee>0)&&thomasHas()&&th.c.g.visible);el.classList.toggle('hide',!show);if(!show)return;
  V.set(th.pos.x+Math.sin(T*1.3)*.18,th.pos.y+1.95+Math.sin(T*2.1)*.08,th.pos.z).project(cam);el.style.display=V.z>1?'none':'';el.style.left=(V.x*.5+.5)*gW()+'px';el.style.top=(-V.y*.5+.5)*gH()+'px'}
 /* ---------- time of day: follows the host's clock ---------- */
@@ -1554,6 +1555,12 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==
 /* ---------- effects ---------- */
 const parts=[];const pg=new THREE.SphereGeometry(.12,6,5);
 function puff(x,z,col,n=12){for(let i=0;i<n;i++){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:col,transparent:true}));m.position.set(x,groundY(x,z)+.4,z);const a=Math.random()*6.28,s=2+Math.random()*3;scene.add(m);parts.push({m,vx:Math.cos(a)*s,vy:3+Math.random()*3,vz:Math.sin(a)*s,life:.7})}}
+const KICK={grass:[0x4fb848,0x7bd36a],sand:[0xf3d28f,0xe6c27f],path:[0xb88f5f,0x9a7346],cobble:[0xa49c8f,0x8f877a],dock:[0xc98d5a,0xa8703f]};
+function kickUp(x,z,yaw,sp){if(parts.length>160||!G.splat)return;let k='sand';if(onDock(x,z)||onRamp(x,z))k='dock';else{const i=gCell(x,z),t=i<0?G_SEA:G.t[i];if(t===G_SEA||landY(x,z)<-.3)return;k=t===G_PATH?'path':t===G_COBBLE?'cobble':G.gs[i]>.5?'grass':'sand'}
+ const cols=KICK[k],n=k==='cobble'||k==='dock'?1:1+(sp>3.5?1:0)+(Math.random()<.4?1:0),y=onDock(x,z)?.42:groundY(x,z);
+ for(let j=0;j<n;j++){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:cols[j%2],transparent:true}));const bx=-Math.sin(yaw),bz=-Math.cos(yaw);/* thrown back from the heel */
+  m.position.set(x+bx*.12+(Math.random()-.5)*.25,y+.06,z+bz*.12+(Math.random()-.5)*.25);const sc=k==='grass'?.42:.34;m.scale.setScalar(sc);scene.add(m);const s2=.5+Math.random()*.8;
+  parts.push({m,vx:bx*s2+(Math.random()-.5)*.6,vy:1.4+Math.random()*1.2,vz:bz*s2+(Math.random()-.5)*.6,life:.42,l0:.42,s:sc})}}
 function spark(p){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:Math.random()<.5?0xffffff:0xffe27a,transparent:true}));m.position.copy(p);m.scale.setScalar(.6);scene.add(m);parts.push({m,vx:0,vy:.5,vz:0,life:.22,l0:.22,ng:1})}
 function splash(x,z,n){for(let i=0;i<n;i++){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true}));m.position.set(x+(Math.random()-.5)*.6,-.4,z+(Math.random()-.5)*.6);m.scale.setScalar(.7);scene.add(m);const a=Math.random()*6.28;parts.push({m,vx:Math.cos(a)*1.5,vy:2.5+Math.random()*2,vz:Math.sin(a)*1.5,life:.45,l0:.45})}}
 const floats=[];const V=new THREE.Vector3();
@@ -1922,7 +1929,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  if(mode==='intro')updateIntro(dt);
  if(island&&mode!=='title')updateBots(dt);
  if(island)updateThomas(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);updateDrops(dt);updateMarker();updateHall(dt);updateHouses(dt);updateTOD();if(me)lamp.position.set(me.pos.x,me.pos.y+2.4,me.pos.z+.8);
- for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;if(!p.ng)p.vy-=12*dt;p.m.position.x+=p.vx*dt;p.m.position.y+=p.vy*dt;p.m.position.z+=p.vz*dt;p.m.scale.setScalar(Math.max(.01,p.life/(p.l0||.7))*(p.ng?.6:1));if(p.life<=0){scene.remove(p.m);p.m.material.dispose();parts.splice(i,1)}}
+ for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;if(!p.ng)p.vy-=12*dt;p.m.position.x+=p.vx*dt;p.m.position.y+=p.vy*dt;p.m.position.z+=p.vz*dt;p.m.scale.setScalar(Math.max(.01,p.life/(p.l0||.7))*(p.ng?.6:1)*(p.s||1));if(p.life<=0){scene.remove(p.m);p.m.material.dispose();parts.splice(i,1)}}
  NET.tick();syncFriends(dt);updateCam(dt);updateSays(dt);renderPassport(dt);
  {const[sx,sy,sz]=sunDir();if(me){const g=2,fx=Math.round(me.pos.x/g)*g,fz=Math.round(me.pos.z/g)*g;sun.position.set(fx+sx,sy,fz+sz);sun.target.position.set(fx,0,fz)}/* follows you on the ground (not up into a jump), in steps, so shadows don't jump or shimmer */else{sun.position.set(sx,sy,sz);sun.target.position.set(0,0,0)}}
  for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.life-=dt;V.set(f.x,f.y+(1.2-f.life)*1.2,f.z).project(cam);f.d.style.left=(V.x*.5+.5)*gW()+'px';f.d.style.top=(-V.y*.5+.5)*gH()+'px';f.d.style.opacity=Math.min(1,f.life*2);if(f.life<=0){f.d.remove();floats.splice(i,1)}}
@@ -2045,8 +2052,9 @@ function upsertMember(m0){const{t,kicked,by,demoted,...m}=m0;const was=roles.mem
  const hk=houseKey(mm);if(houses[m.id]&&houses[m.id].hk!==hk)removeHouse(m.id);if(mm.house&&!houses[m.id])addHouse(mm,!(was&&was.house));syncHouseItem();placeMyMailbox();renderHUD();if(hpick&&!$('#mPick').classList.contains('hide'))renderPick();if(hall)renderHallBar();
  if(!NET.on&&island&&!island.remote){island.members=roles.members;DB.putIsland(island)}}
 /* the house sits in your backpack while it's yours to build on this island */
-function syncHouseItem(){if(!island)return;const m=myMember(),want=!!m.ready&&!m.house&&['mayor','co_mayor','islander'].includes(roleOf(myId()));const i=P.inv.indexOf('house');
- if(want&&i<0){const j=freeSlot();if(j>=0){P.inv[j]='house';if(mode==='play')toast('You have a house in your backpack!')}}
+/* houses come from the town hall's Building Permits now (hamilton 2026-12-06): one per islander, mayor included; nothing lands in your pockets by itself */
+const houseOk=()=>!!island&&isIslander()&&!myMember().house;
+function syncHouseItem(){if(!island)return;const want=houseOk(),i=P.inv.indexOf('house');
  if(!want&&i>=0){P.inv[i]=null;if(P.eq==='house')equip(null)}store.set('th_player',P);if(bagOpen)renderBag()}
 function mayorNeedsHouse(){if(!island||roleOf(myId())!=='mayor'||!civic.th)return false;const m=myMember();return!m.house&&!m.ready}
 function mayorNeedsTH(){return!!island&&roleOf(myId())==='mayor'&&!civic.th&&!civic.thReady}
@@ -2275,7 +2283,7 @@ function localSrv(o){if(!island)return;const me_=myId(),bc=m=>setTimeout(()=>{NE
  if(o.t==='thomas_th'&&roleOf(me_)==='mayor'&&!civic.th&&!civic.thReady)bc({t:'civic',th:null,thReady:true});
  if(o.t==='townhall'&&roleOf(me_)==='mayor'&&!civic.th)bc({t:'civic',th:{x:o.x,z:o.z},thReady:false});
  if(o.t==='path'||o.t==='ground'||o.t==='tree'){}/* already drawn locally */
- if(o.t==='thomas_house'&&roleOf(me_)==='mayor'){const m=pub(me_);if(!m.house)bc({t:'member',...m,ready:true})}
+ if((o.t==='thomas_house'&&roleOf(me_)==='mayor')||(o.t==='house_take'&&isIslander())){const m=pub(me_);if(!m.house)bc({t:'member',...m,ready:true})}
  if(o.t==='house'){const m=pub(me_);if(m.ready&&!m.house)bc({t:'member',...m,ready:false,house:{x:o.x,z:o.z,rot:o.rot||0}})}
  if(o.t==='house_style'){const m=pub(me_);if(m.house)bc({t:'member',...m,style:{roof:o.roof,wall:o.wall,mail:o.mail}})}
  if(o.t!=='hall')return;const H=hall,admin=isAdminMe();
@@ -2350,7 +2358,8 @@ function townhallMesh(ghost){const g=new THREE.Group(),M=c=>{const m=tm(c);if(!g
  const W=7.2,D=3.0,H=3.4,cream='#fff1d0';
  const base=mesh(new THREE.BoxGeometry(7.7,.3,3.7),M('#e6d3ad'));base.position.set(0,.15,0);g.add(base);
  const wall=mesh(new THREE.BoxGeometry(W,H,D),M(cream));wall.position.set(0,.3+H/2,-.2);g.add(wall);
- const roof=mesh(new THREE.CylinderGeometry(2.1,2.1,W+.5,3),M('#5b8def'));roof.rotation.z=Math.PI/2;roof.rotation.x=Math.PI/2;roof.scale.set(1,1,.62);roof.position.set(0,.3+H+.55,-.2);g.add(roof);
+ const rs=new THREE.Shape();rs.moveTo(-1.95,0);rs.lineTo(1.95,0);rs.lineTo(0,1.3);rs.closePath();const rg=new THREE.ExtrudeGeometry(rs,{depth:W+.5,bevelEnabled:false});rg.translate(0,0,-(W+.5)/2);rg.rotateY(Math.PI/2);/* a proper gable: ridge on top, running the length of the hall */
+ const roof=mesh(rg,M('#5b8def'));roof.position.set(0,.3+H,-.2);g.add(roof);
  const ent=mesh(new THREE.BoxGeometry(5.6,.35,.9),M(cream));ent.position.set(0,.3+H-.05,1.55);g.add(ent);/* the beam over the porch */
  const pb=.3+H+.125,sh=new THREE.Shape();sh.moveTo(-2.95,0);sh.lineTo(2.95,0);sh.lineTo(0,1.15);sh.closePath();/* the pediment: a flat triangle sitting ON the porch beam (it used to poke down through it) */
  const ped=mesh(new THREE.ExtrudeGeometry(sh,{depth:.55,bevelEnabled:false}),M('#5b8def'));ped.position.set(0,pb,1.27);g.add(ped);
@@ -2430,7 +2439,7 @@ function updatePathHL(){const q=PERMIT[P.eq];pathHL.visible=!!me&&!!q&&mode==='p
 const pathX=(()=>{const g=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:0xd63a2c});for(const a of[1,-1]){const b=new THREE.Mesh(new THREE.BoxGeometry(.8,.03,.12),m);b.rotation.y=a*Math.PI/4;g.add(b)}g.visible=false;scene.add(g);return g})();
 /* permit mode (hamilton 2026-12-06): holding a permit, the camera rises like placing a house; tap or click a spot to place, tap what's there to X it out, no confirm; keep the finger down to paint a run.
    Phones: a drag that starts on the left half is still the walk stick */
-const pm={aim:null,aimT:0,drag:null};
+const pm={aim:null,aimT:0,drag:null},PLACE_WALK=.28;/* while placing, the walk stick only takes the left 28% of the screen (hamilton): the right hand does the placing */
 function pmOn(){return!!me&&isPermit(P.eq)&&mode==='play'&&!hall&&!paused&&!hp}
 function pmCell(g){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setFromCamera(hpNdc,cam);if(!hpRay.ray.intersectPlane(hpPlane,hpHit))return null;
  if(Math.hypot(hpHit.x-me.pos.x,hpHit.z-me.pos.z)>24)return null;const x=Math.floor(hpHit.x),z=Math.floor(hpHit.z);return{x,z,k:x+','+z}}
@@ -2438,7 +2447,7 @@ function pmPaint(c,op,quiet){if(!c)return;pm.aim=c;pm.aimT=performance.now();per
 function pmStart(d,g){const c=pmCell(g);if(!c){d.op='none';return}d.op=permitAt(PERMIT[P.eq],c).has?'remove':'add';d.k=c.k;pmPaint(c,d.op,false)}
 function pmDown(e){const g=gp(e),mouse=e.pointerType==='mouse';if(mouse&&e.button!==0)return false;if(mapOpen&&mapTapAt(g))return true;
  if(!mouse){touchMode=true;document.documentElement.classList.add('touch')}try{cv.setPointerCapture(e.pointerId)}catch(x){}
- const d=pm.drag={id:e.pointerId,x:g.x,y:g.y,t:performance.now(),op:null,k:null,left:!mouse&&g.x<gW()*.5&&!sticks.L};
+ const d=pm.drag={id:e.pointerId,x:g.x,y:g.y,t:performance.now(),op:null,k:null,left:!mouse&&g.x<gW()*PLACE_WALK&&!sticks.L};
  if(!d.left)pmStart(d,g);return true}/* the left half waits a moment: a drag there walks you instead */
 function pmMove(e){const g=gp(e);if(e.pointerType==='mouse'&&!e.buttons){const c=pmCell(g);if(c){pm.aim=c;pm.aimT=performance.now()}return}
  const d=pm.drag;if(!d||d.id!==e.pointerId)return;
@@ -2450,9 +2459,12 @@ cv.addEventListener('pointermove',e=>{if(pmOn()&&mode==='play')pmMove(e)});
 /* the town hall menu */
 function openTown(){if(!isIslander()){toast('Only islanders can use the town hall. Ask the mayor at a town meeting!');return}twView('twMain');openModal('mTown')}
 function twView(v){for(const id of['twMain','twPerm','twCons'])$('#'+id).classList.toggle('hide',id!==v);$('#twTitle').textContent=v==='twPerm'?'Building Permits':v==='twCons'?'New Constructions':'Town Hall';if(v==='twPerm')renderPermits()}
-function renderPermits(){$('#twItems').innerHTML=PERMITS.map(q=>{const have=P.inv.includes(q.k);return`<div class="twitem"><span class="ic">${ICON[q.k]}</span><b>${q.name}</b><button class="btn ${have?'ghost':'leaf'}" data-take="${q.k}" type="button" ${have?'disabled':''}>${have?'In your pockets':'Take'}</button></div>`}).join('')}
+function renderPermits(){const built=!!myMember().house,hold=P.inv.includes('house');
+ $('#twItems').innerHTML=`<div class="twitem"><span class="ic">${ICON.house}</span><b>House</b><button class="btn ${built||hold?'ghost':'leaf'}" data-take="house" type="button" ${built||hold?'disabled':''}>${built?'Built':hold?'In your pockets':'Take'}</button></div>`+PERMITS.map(q=>{const have=P.inv.includes(q.k);return`<div class="twitem"><span class="ic">${ICON[q.k]}</span><b>${q.name}</b><button class="btn ${have?'ghost':'leaf'}" data-take="${q.k}" type="button" ${have?'disabled':''}>${have?'In your pockets':'Take'}</button></div>`}).join('')}
 $('#twPermits').onclick=()=>twView('twPerm');$('#twNew').onclick=()=>twView('twCons');$('#mTown').addEventListener('click',e=>{if(e.target.closest('[data-twback]'))twView('twMain');
- const b=e.target.closest('[data-take]');if(b){const k=b.dataset.take,q=PERMIT[k];if(!q||P.inv.includes(k))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}P.inv[j]=k;store.set('th_player',P);renderPermits();closeModals();equip(k);
+ const b=e.target.closest('[data-take]');if(b&&b.dataset.take==='house'){if(!houseOk()||P.inv.includes('house'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}
+  P.inv[j]='house';store.set('th_player',P);srv({t:'house_take'});closeModals();equip('house');return}/* one house each: the server holds you to it */
+ if(b){const k=b.dataset.take,q=PERMIT[k];if(!q||P.inv.includes(k))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}P.inv[j]=k;store.set('th_player',P);renderPermits();closeModals();equip(k);
   const v=touchMode?'Tap':'Click';toast(q.tr?`${v} a spot to plant a ${q.name.toLowerCase()}. ${v} one to clear it.`:`${v} the ground to lay ${q.name.toLowerCase()}. ${v} it again to remove it.`)}});
 /* ---------- boot ---------- */
 try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}
