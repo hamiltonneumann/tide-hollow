@@ -275,7 +275,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 <style>/* paper speckle grain on menus (hamilton, 2026-12-06) */
 .grain .card,.grain #hud>*,.grain #bag button,.grain #tcard{background-image:var(--grain)!important;background-size:160px!important;background-repeat:repeat!important}
 /* buttons: a finer speckle under a soft top shine and a darker lip, so they read as separate from the grainy cards */
-.grain .btn{background-image:linear-gradient(rgba(255,255,255,.3),rgba(255,255,255,0) 55%),var(--grain)!important;background-size:100% 100%,110px!important;background-repeat:no-repeat,repeat!important;box-shadow:0 4px 0 var(--ink),inset 0 -4px 0 rgba(58,35,66,.16)}.grain .btn:active{box-shadow:0 1px 0 var(--ink),inset 0 -2px 0 rgba(58,35,66,.16)}.grain .btn.ghost{background-color:#fff}</style>
+.grain .btn{background-image:linear-gradient(rgba(255,255,255,.3),rgba(255,255,255,0) 55%),var(--grainB)!important;background-size:100% 100%,110px!important;background-repeat:no-repeat,repeat!important;box-shadow:0 4px 0 var(--ink),inset 0 -4px 0 rgba(58,35,66,.16)}.grain .btn:active{box-shadow:0 1px 0 var(--ink),inset 0 -2px 0 rgba(58,35,66,.16)}.grain .btn.ghost{background-color:#fff}</style>
 </head>
 <body>
 <div id="app">
@@ -2205,7 +2205,7 @@ let fastT=0,fastXY=[0,0];document.addEventListener('click',e=>{if(e.isTrusted&&f
 
 
 /* ---------- grain (hamilton, 2026-12-06): sand grain printed on characters, paper speckle on menus ---------- */
-const GRAIN_CHAR=.3,GRAIN_FREQ=160,GRAIN_MENU=.5,GCM={};
+const GRAIN_CHAR=.3,GRAIN_FREQ=160,GRAIN_MENU=.5,GRAIN_BTN=1.1,GCM={};
 function grainCharMat(m){if(!m||!m.isMeshToonMaterial||m.map||m.transparent)return m;if(GCM[m.uuid])return GCM[m.uuid];const n=m.clone();
  n.onBeforeCompile=sh=>{sh.vertexShader='varying vec3 vOP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvOP=(modelMatrix*vec4(position,1.0)).xyz-(modelMatrix*vec4(0.,0.,0.,1.)).xyz;');
   sh.fragmentShader='varying vec3 vOP;\nfloat gh3(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}\n'+sh.fragmentShader.replace('#include <dithering_fragment>','#include <dithering_fragment>\ngl_FragColor.rgb*=1.+(gh3(floor(vOP*'+GRAIN_FREQ.toFixed(1)+'))-.5)*'+(.38*GRAIN_CHAR).toFixed(4)+';')};
@@ -2214,7 +2214,10 @@ function grainChar(root){root.traverse(o=>{if(!o.isMesh||o.userData.isOl)return;
 {const _b=buildChar;buildChar=function(){const c=_b.apply(this,arguments);grainChar(c.g);return c};const _o=buildOld;buildOld=function(){const c=_o.apply(this,arguments);grainChar(c.g);return c}}
 {const c=document.createElement('canvas');c.width=c.height=160;const x=c.getContext('2d'),d=x.createImageData(160,160),p=d.data,k=GRAIN_MENU;
  for(let i=0;i<p.length;i+=4){const r=Math.random();p[i]=p[i+1]=p[i+2]=r<.5?0:255;p[i+3]=Math.random()*(r<.5?38:30)*k+(Math.random()<.012?90*k:0)}x.putImageData(d,0,0);
- document.documentElement.style.setProperty('--grain','url('+c.toDataURL()+')');document.documentElement.classList.add('grain')}
+ document.documentElement.style.setProperty('--grain','url('+c.toDataURL()+')');
+ {const b=document.createElement('canvas');b.width=b.height=110;const y=b.getContext('2d'),e=y.createImageData(110,110),q=e.data,kb=GRAIN_BTN;/* buttons get their own, stronger speckle */
+  for(let i=0;i<q.length;i+=4){const r=Math.random();q[i]=q[i+1]=q[i+2]=r<.5?0:255;q[i+3]=Math.random()*(r<.5?38:30)*kb+(Math.random()<.012?90*kb:0)}y.putImageData(e,0,0);document.documentElement.style.setProperty('--grainB','url('+b.toDataURL()+')')}
+ document.documentElement.classList.add('grain')}
 /* ---------- boot ---------- */
 try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}
 let booted=false;const boot=async()=>{if(booted)return;booted=true;await NET.init();$('#load').remove();showTitle();loop()};
