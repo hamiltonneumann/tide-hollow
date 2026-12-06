@@ -218,7 +218,7 @@ html.short #clock .t{font-size:40px}html.short #clock .t small{font-size:18px}ht
 .pb{cursor:pointer}
 .modal .card.pass{width:min(660px,100%);background:#fff7e8 repeating-linear-gradient(135deg,transparent 0 14px,rgba(25,191,208,.06) 14px 15px)}
 .pp{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);gap:16px;align-items:stretch}
-.ph{position:relative;min-height:min(300px,calc(var(--gh) - 90px));background:linear-gradient(#a8ecff,#fff1d0 78%,#ffe1a0 78%);border:3px solid var(--ink);border-radius:16px;overflow:hidden;touch-action:none;cursor:grab}
+.ph{position:relative;min-height:min(300px,calc(var(--gh) - 150px));background:linear-gradient(#a8ecff,#fff1d0 78%,#ffe1a0 78%);border:3px solid var(--ink);border-radius:16px;overflow:hidden;touch-action:none;cursor:grab}
 .ph canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .ph .hint{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-weight:800;font-size:13px;color:var(--ink);opacity:.7;pointer-events:none}
 .pinfo{display:flex;flex-direction:column;position:relative;padding-right:4px}
@@ -227,7 +227,12 @@ html.short #clock .t{font-size:40px}html.short #clock .t small{font-size:18px}ht
 .pinfo dl{margin:0;display:grid;gap:6px}
 .pinfo dl div{display:flex;justify-content:space-between;gap:10px;border-bottom:2px dashed #e2d3bb;padding-bottom:4px}
 .pinfo dt{font-weight:700;font-size:14px;opacity:.75}.pinfo dd{margin:0;font-weight:800;text-align:right}
-.stamp{margin-top:auto;align-self:flex-end;transform:rotate(-12deg);border:3px solid var(--coral);color:var(--coral);border-radius:50%;width:108px;height:108px;display:grid;place-items:center;text-align:center;font-weight:800;font-size:13px;line-height:1.1;padding:12px;margin-right:6px;opacity:.85}
+.pcol{position:relative;display:flex;flex-direction:column;gap:10px;min-width:0}.pcol .ph{flex:1}#pCustom{min-height:44px;font-size:16px;padding:6px 12px}
+.pnrow{display:flex;align-items:center;gap:6px;padding-right:44px;margin:0 0 6px}.pnrow h2{padding-right:0!important;margin:0!important}
+.pedit{flex:none;width:34px;height:34px;border:3px solid var(--ink);border-radius:10px;background:#fff;display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:0 2px 0 var(--ink)}.pedit svg{width:20px;height:20px}
+.pnform{display:flex;gap:8px;padding-right:44px;margin:0 0 6px}.pnform input{flex:1;min-width:0;font:inherit;font-weight:800;font-size:20px;padding:4px 10px;border:3px solid var(--ink);border-radius:10px}.pnform .btn{min-height:40px;padding:4px 14px;font-size:16px}
+.pacts{margin-top:auto;padding-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:8px}.pacts .btn{min-height:42px;font-size:15px;padding:4px 8px}
+.stamp{position:absolute;right:-8px;bottom:58px;pointer-events:none;transform:rotate(-12deg);border:3px solid var(--coral);color:var(--coral);border-radius:50%;width:92px;height:92px;display:grid;place-items:center;text-align:center;font-weight:800;font-size:12px;line-height:1.1;padding:10px;opacity:.8;background:rgba(255,247,232,.35)}
 #pFriend{margin-top:12px;align-self:flex-start;min-height:44px;padding:6px 16px;font-size:16px}
 #pFriend.ghost{background:#fff}
 .flist{display:flex;flex-direction:column;gap:8px;max-height:calc(var(--gh) - 150px);overflow:auto;padding:2px}
@@ -238,9 +243,9 @@ html.short #clock .t{font-size:40px}html.short #clock .t small{font-size:18px}ht
 .frow .fh{font-size:13px;font-weight:700;opacity:.7}
 .frow .on{font-size:13px;font-weight:800;color:var(--teal);white-space:nowrap}
 .fempty{margin:0;font-weight:700;opacity:.75;line-height:1.4}
-html.short .ph{min-height:calc(var(--gh) - 70px)}
+html.short .ph{min-height:calc(var(--gh) - 132px)}
 #load{position:fixed;inset:0;z-index:60;background:#8fe3ff;display:grid;place-items:center;font-weight:800;font-size:22px}
-html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}html.short #tcard{padding:12px;gap:8px}html.short .btn{min-height:44px;font-size:16px;padding:6px 14px}html.short #logo h1{font-size:clamp(40px,calc(var(--gw)*.07),64px)}
+html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.short .pacts{padding-top:8px;gap:6px}html.short .pacts .btn,html.short #pCustom{min-height:38px}html.short .modal h2{font-size:22px}html.short #tcard{padding:12px;gap:8px}html.short .btn{min-height:44px;font-size:16px;padding:6px 14px}html.short #logo h1{font-size:clamp(40px,calc(var(--gw)*.07),64px)}
 @media (prefers-reduced-motion:reduce){.pb,.toast{animation:none}}
 </style>
 </head>
@@ -251,7 +256,7 @@ html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}ht
 
 <div id="hud" class="hide"></div>
 <div id="side" class="hide">
-  <button class="round" id="burger" aria-label="Open menu" title="Menu"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3.5" stroke-linecap="round"><path d="M7 9h18M7 16h18M7 23h18"/></svg></button>
+  <button class="round" id="bPass" aria-label="Your passport" title="Passport"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><rect x="7" y="4" width="18" height="24" rx="3" fill="#2ec4b6"/><circle cx="16" cy="14" r="4.2" fill="#fff"/><path d="M16 9.8v8.4M11.8 14h8.4"/><path d="M11.5 22.5h9"/></svg></button>
   <button class="round" id="bChat" aria-label="Chat" title="Chat"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M5 8a3 3 0 0 1 3-3h16a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H14l-6 5v-5a3 3 0 0 1-3-3z" fill="#fff"/><path d="M11 12h10M11 16h6"/></svg></button>
 </div>
 <div id="clock" class="hide" aria-label="Island time"><div class="t"><span id="ckT"></span><small id="ckA"></small></div><div class="rule"></div><div class="d"><span id="ckD"></span><b id="ckW"></b></div></div>
@@ -323,13 +328,6 @@ html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}ht
   </div>
 </div>
 
-<div id="mMenu" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Menu</h2><div class="menu">
-  <button class="btn" data-go="char">Character</button>
-  <button class="btn sun" data-go="flist">Friends</button>
-  <button class="btn pink" data-go="photos">Photos</button>
-  <button class="btn alt" data-go="share">Share your island</button>
-  <button class="btn ghost" data-go="leave">Leave island</button>
-</div></div></div>
 
 <div id="mShare" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Share your island</h2>
   <p class="muted" style="margin:0">Island code for <b id="sName"></b></p>
@@ -371,10 +369,12 @@ html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}ht
 
 <div id="mPass" class="modal hide"><div class="card pass"><button class="x" data-close aria-label="Close">×</button>
   <div class="pp">
-    <div class="ph" id="pPhoto"><span class="hint">Drag to spin</span></div>
+    <div class="pcol"><div class="ph" id="pPhoto"><span class="hint">Drag to spin</span></div>
+      <button class="btn alt" id="pCustom" data-go="char" type="button">Customize character</button><div class="stamp" id="pStamp"></div></div>
     <div class="pinfo">
       <div class="pt">Tidehollow passport</div>
-      <h2 id="pName"></h2>
+      <div class="pnrow"><h2 id="pName"></h2><button class="pedit" id="pEdit" type="button" aria-label="Edit your name"><svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M4 20l1-4L16 5l3 3L8 19z" fill="#ffd166"/><path d="M14 7l3 3"/></svg></button></div>
+      <form class="pnform hide" id="pNameForm"><input id="pNameIn" maxlength="14" autocomplete="off" aria-label="Your name"><button class="btn sun" type="submit">Save</button></form>
       <dl>
         <div><dt>Home island</dt><dd id="pHome"></dd></div>
         <div><dt>Level</dt><dd id="pLv"></dd></div>
@@ -382,7 +382,7 @@ html.short .modal .card{padding:12px 14px}html.short .modal h2{font-size:22px}ht
         <div><dt>Last online</dt><dd id="pSeen"></dd></div>
       </dl>
       <button class="btn sun" id="pFriend" type="button"></button>
-      <div class="stamp" id="pStamp"></div>
+      <div class="pacts" id="pActs"><button class="btn pink" data-go="photos" type="button">Photos</button><button class="btn sun" data-go="flist" type="button">Friends</button><button class="btn alt" data-go="share" type="button">Share island</button><button class="btn ghost" data-go="leave" type="button">Leave island</button></div>
     </div>
   </div>
 </div></div>
@@ -424,8 +424,7 @@ const CUS=[
  {tab:'Hair',rows:[{k:'hair',t:'opt',l:'Hairstyle'},{k:'hairC',t:'col',l:'Hair colour',p:HAIRC}]},
  {tab:'Face',rows:[{k:'brows',t:'opt',l:'Eyebrows'},{k:'eyes',t:'opt',l:'Eyes'},{k:'eyeC',t:'col',l:'Eye colour',p:EYEC},{k:'nose',t:'opt',l:'Nose'},{k:'mouth',t:'opt',l:'Mouth'}]},
  {tab:'Eyewear',rows:[{k:'wear',t:'opt',l:'Eyewear'},{k:'wearC',t:'col',l:'Frame colour',p:CLOTH}]},
- {tab:'Outfit',rows:[{k:'top',t:'opt',l:'Top'},{k:'topC',t:'col',l:'Top colour',p:CLOTH},{k:'botC',t:'col',l:'Bottoms colour',p:CLOTH},{k:'shoeC',t:'col',l:'Shoes colour',p:CLOTH}]},
- {tab:'Username',rows:[{k:'username',t:'text',l:'Your username'}]}
+ {tab:'Outfit',rows:[{k:'top',t:'opt',l:'Top'},{k:'topC',t:'col',l:'Top colour',p:CLOTH},{k:'botC',t:'col',l:'Bottoms colour',p:CLOTH},{k:'shoeC',t:'col',l:'Shoes colour',p:CLOTH}]}
 ];
 // Big and sleepy eyes and the "oh" mouth were retired: older saved looks map to the closest option that is left
 const fixApp=a=>{if(a&&a.eyes&&!OPT.eyes.includes(a.eyes))a.eyes=a.eyes==='sleepy'?'happy':'dot';if(a&&a.mouth&&a.mouth!=='none'&&!OPT.mouth.includes(a.mouth))a.mouth='smile';return a};
@@ -449,7 +448,7 @@ let P=store.get('th_player',null);
 if(!P||!P.app){P={id:uid(),username:'',app:randomApp(),level:1,xp:0,bag:{shells:0,fruit:0},visited:{},created:Date.now()};store.set('th_player',P)}
 P.bag=P.bag||{shells:0,fruit:0};P.visited=P.visited||{};fixApp(P.app);
 P.inv=Array.isArray(P.inv)?P.inv.filter(k=>k==='sign'||k==='axe'||k==='camera'||k==='map'):[];for(const k of['sign','axe','camera','map'])if(!P.inv.includes(k))P.inv.push(k);
-if(!P.inv.includes(P.eq))P.eq=null;
+P.eq=null;/* you always arrive on an island empty-handed */
 const need=l=>Math.round(30*Math.pow(l,1.35));
 let lastSave=0;
 function save(why,force){NET.stats();const n=Date.now();if(force||n-lastSave>6000){DB.savePlayer(P,why);lastSave=n}else store.set('th_player',P)}
@@ -658,9 +657,11 @@ function itemMesh(k){const g=new THREE.Group();
   const tip=new THREE.Object3D();tip.position.set(0,-.36,.62);g.add(tip);g.userData.tip=tip}
  if(k==='sign'){const st=mesh(new THREE.BoxGeometry(.05,.05,.6),tm('#8b5a3c'));st.position.z=.25;g.add(st);
   const b=mesh(new THREE.BoxGeometry(.42,.06,.3),tm('#e9c48a'));b.position.set(0,-.02,.6);g.add(b)}
- if(k==='camera'){const bd=mesh(new THREE.BoxGeometry(.34,.22,.14),tm('#ff7ac6'));bd.rotation.x=Math.PI/2;bd.position.set(0,-.02,.1);g.add(bd);
-  const ln=mesh(new THREE.CylinderGeometry(.075,.08,.1,14),tm('#3a2342'));ln.position.set(0,-.1,.1);g.add(ln);
-  const bt=mesh(new THREE.BoxGeometry(.06,.04,.04),tm('#ffc93c'));bt.position.set(.1,.03,.2);g.add(bt)}
+ if(k==='camera'){/* classic black film camera with a silver top plate */const bd=mesh(new THREE.BoxGeometry(.34,.22,.14),tm('#2b2b31'));bd.rotation.x=Math.PI/2;bd.position.set(0,-.02,.1);g.add(bd);
+  const tp=mesh(new THREE.BoxGeometry(.345,.225,.045),tm('#c9ced6'));tp.rotation.x=Math.PI/2;tp.position.set(0,-.02,.185);g.add(tp);
+  const rg=mesh(new THREE.CylinderGeometry(.085,.09,.07,14),tm('#c9ced6'));rg.position.set(0,-.1,.1);g.add(rg);
+  const ln=mesh(new THREE.CylinderGeometry(.065,.07,.1,14),tm('#1a1a1f'));ln.position.set(0,-.13,.1);g.add(ln);
+  const bt=mesh(new THREE.BoxGeometry(.06,.04,.04),tm('#e8505b'));bt.position.set(.1,.03,.22);g.add(bt)}
  return g}
 function setHeld(c,k){c.camT=0;if(c.held){c.held.parent&&c.held.parent.remove(c.held);c.held=null}c.heldK=k||null;if(!k)return;
  const it=itemMesh(k);it.position.y=-.43;c.arms[0].add(it);addOutline(it);c.held=it}
@@ -766,7 +767,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==
  if(e.code==='Escape'&&placing){equip(null);return}
  if(e.code==='KeyI'){toggleBag();return}if(e.code==='KeyT'){toggleEmotes();return}if(e.code==='KeyQ'){equip(null);return}
  if(/^Digit[1-8]$/.test(e.code)){const k=P.inv[+e.code.slice(5)-1];if(k)equip(k);return}
- if(e.code==='Space'){e.preventDefault();if(!e.repeat)jump()}if(e.code==='KeyE'||e.code==='Enter'){e.preventDefault();doAction()}if(e.code==='Escape')openModal('mMenu')});
+ if(e.code==='Space'){e.preventDefault();if(!e.repeat)jump()}if(e.code==='KeyE'||e.code==='Enter'){e.preventDefault();doAction()}if(e.code==='Escape')openMine()});
 addEventListener('keyup',e=>{keys[e.code]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 // Screen -> game coordinates (the game turns itself sideways on a portrait screen)
@@ -898,9 +899,9 @@ function gainXP(n){P.xp+=n;NET.stats();let up=false;while(P.xp>=need(P.level)){P
 
 /* ---------- inventory ---------- */
 const ICON={sign:'<svg viewBox="0 0 32 32"><rect x="14" y="14" width="4" height="16" rx="1" fill="#8b5a3c" stroke="#3a2342" stroke-width="2"/><rect x="4" y="5" width="24" height="13" rx="2" fill="#e9c48a" stroke="#3a2342" stroke-width="2.5"/><path d="M8 10h16M8 14h11" stroke="#3a2342" stroke-width="2" stroke-linecap="round"/></svg>',
- axe:'<svg viewBox="0 0 32 32" stroke-linecap="round" stroke-linejoin="round"><path d="M9 29 22 7" stroke="#3a2342" stroke-width="6.5"/><path d="M9 29 22 7" stroke="#c98d5a" stroke-width="3.2"/><path d="M17.5 6.5 25.5 11c2.8-2.6 4-6.3 3.2-9.6-3.8.2-7.2 2-9 4.6z" fill="#e4ecf5" stroke="#3a2342" stroke-width="2.4"/><path d="M26.4 3.6c1.1 1.9.9 4.6-.7 6.6" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M18 9.5 14.3 7.4l1.8-3 3.7 2.1z" fill="#7d8796" stroke="#3a2342" stroke-width="2.2"/></svg>',
+ axe:'<svg viewBox="-1 -3 35 35" stroke-linejoin="round" stroke-linecap="round"><g transform="rotate(35 15 17)"><rect x="12.6" y="5" width="4.4" height="26" rx="2.2" fill="#c98d5a" stroke="#3a2342" stroke-width="2.2"/><path d="M13.9 13v15" stroke="#e8b886" stroke-width="1.3"/><path d="M9.2 5.6h3.4v6H9.2z" fill="#7d8796" stroke="#3a2342" stroke-width="2"/><path d="M17 4.6 22 4.2 25.6.8c2.4 2.4 3.4 5.6 3.4 8s-1 5.6-3.4 8L22 13.4 17 13z" fill="#aeb8c6" stroke="#3a2342" stroke-width="2.2"/><path d="M26 3.4c1.2 1.8 1.7 3.6 1.7 5.4s-.5 3.6-1.7 5.4" fill="none" stroke="#fff" stroke-width="1.8"/><rect x="11.8" y="3.6" width="6" height="10.8" rx="1.6" fill="#7d8796" stroke="#3a2342" stroke-width="2.2"/></g></svg>',
  map:'<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M4 8l7-3 10 3 7-3v19l-7 3-10-3-7 3z" fill="#bfe9a8"/><path d="M11 5v19M21 8v19" fill="none"/><path d="M14 13l4 4M18 13l-4 4" stroke="#e8505b" fill="none"/></svg>',
- camera:'<svg viewBox="0 0 32 32" stroke-linejoin="round"><path d="M4 11a3 3 0 0 1 3-3h3l2-3h8l2 3h3a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#ff7ac6" stroke="#3a2342" stroke-width="2.5"/><circle cx="16" cy="17" r="5.6" fill="#3a2342"/><circle cx="16" cy="17" r="3.3" fill="#7fd3e6"/><circle cx="14.8" cy="15.8" r="1" fill="#fff"/><rect x="22.5" y="10.5" width="3" height="2" rx=".8" fill="#ffc93c"/></svg>'};
+ camera:'<svg viewBox="0 0 32 32" stroke-linejoin="round"><path d="M4 12a3 3 0 0 1 3-3h3l2-3h8l2 3h3a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#2b2b31" stroke="#3a2342" stroke-width="2.5"/><path d="M5.3 13h21.4" stroke="#c9ced6" stroke-width="2.4"/><circle cx="16" cy="18" r="6" fill="#c9ced6" stroke="#3a2342" stroke-width="2"/><circle cx="16" cy="18" r="3.6" fill="#1a1a1f"/><circle cx="16" cy="18" r="2" fill="#5fb8d0"/><circle cx="15" cy="17" r=".8" fill="#fff"/><rect x="22.5" y="6.8" width="3.4" height="2" rx=".8" fill="#e8505b" stroke="#3a2342" stroke-width="1.2"/></svg>'};
 const INAME={sign:'Sign',axe:'Axe',camera:'Camera',map:'Map'};let bagOpen=false,emOpen=false;
 function renderBag(){$('#bag').innerHTML=Array.from({length:8},(_,i)=>{const k=P.inv[i];return k?`<button class="slot full ${P.eq===k||(k==='map'&&mapOpen)?'on':''}" data-item="${k}" aria-label="${INAME[k]}${P.eq===k?', holding: tap to put away':''}" title="${INAME[k]}">${ICON[k]}</button>`:'<div class="slot" aria-hidden="true"></div>'}).join('')}
 function renderEq(){const c=$('#eqChip'),show=mode==='play'&&!!P.eq&&!bagOpen&&P.eq!=='sign';c.classList.toggle('hide',!show);if(show)c.innerHTML=ICON[P.eq]+'Put away';$('#bBag').classList.toggle('on',bagOpen)}
@@ -975,7 +976,8 @@ function openPassport(id){let pl=party.find(p=>p.id===id),off=null;if(!pl){off=f
  if(PS.c)PS.scene.remove(PS.c.g);PS.c=buildChar(app||{});setHeld(PS.c,you?P.eq:pl.c&&pl.c.heldK);PS.scene.add(PS.c.g);PS.yaw=-.35;
  $('#pName').textContent=name;$('#pHome').textContent=home||'Not set yet';$('#pLv').textContent=you?P.level:pl.level;
  $('#pSinceRow').classList.toggle('hide',!you);$('#pSince').textContent=you?new Date(P.created||Date.now()).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
- $('#pSeen').textContent=off?fmtSeen(off.seen):'Online now';renderFriendBtn();$('#pStamp').textContent=home||(island&&island.name)||'Tidehollow';
+ $('#pSeen').textContent=off?fmtSeen(off.seen):'Online now';renderFriendBtn();
+ ['#pCustom','#pEdit','#pActs'].forEach(q=>$(q).classList.toggle('hide',!you));$('#pNameForm').classList.add('hide');$('.pnrow').classList.remove('hide');$('#pStamp').textContent=home||(island&&island.name)||'Tidehollow';
  openModal('mPass');PS.open=true}
 function renderPassport(dt){if(!PS.open||!PS.c)return;if($('#mPass').classList.contains('hide')){PS.open=false;return}
  const el=$('#pPhoto'),w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;
@@ -983,6 +985,16 @@ function renderPassport(dt){if(!PS.open||!PS.c)return;if($('#mPass').classList.c
  const ch=PS.c.h,dist=w/h<.8?5.4:4.1;PS.cam.position.set(0,1.05*ch+.4,dist);PS.cam.lookAt(0,.78*ch+.2,0);
  PS.c.g.rotation.y=PS.yaw;animChar(PS.c,dt,false);
  const ow=OL.w.value,oa=OL.asp.value;OL.w.value=4/h;OL.asp.value=w/h;PS.r.render(PS.scene,PS.cam);OL.w.value=ow;OL.asp.value=oa}
+function openMine(){const m=party.find(p=>p.you);if(m&&mode==='play')openPassport(m.id)}
+$('#pEdit').onclick=()=>{$('.pnrow').classList.add('hide');const f=$('#pNameForm'),i=$('#pNameIn');f.classList.remove('hide');i.value=(P.username||'').trim();i.focus();i.select()};
+$('#pNameIn').addEventListener('input',e=>{const v=e.target.value.replace(/[^\w ]/g,'').slice(0,14);if(v!==e.target.value)e.target.value=v});
+$('#pNameIn').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();$('#pNameForm').classList.add('hide');$('.pnrow').classList.remove('hide')}});
+$('#pNameForm').addEventListener('submit',async e=>{e.preventDefault();const u=$('#pNameIn').value.replace(/\s+/g,' ').trim(),b=e.target.querySelector('button');
+ const done=()=>{$('#pNameForm').classList.add('hide');$('.pnrow').classList.remove('hide');$('#pNameIn').blur()};
+ if(u===(P.username||'').trim()){done();return}if(u.length<2){toast('Names need at least 2 letters or numbers');return}
+ b.disabled=true;try{if(NET.on&&NET.token)await NET.api('/api/profile',{token:NET.token,username:u,app:P.app});
+  P.username=u;NET.saveSess();save('rename',true);const ps=me&&{pos:me.pos.clone(),yaw:me.yaw};makeMe();if(ps){me.pos.copy(ps.pos);me.yaw=ps.yaw}NET.send({t:'look',app:P.app,name:u});renderHUD();
+  $('#pName').textContent=u;done();toast('You\'re now '+u)}catch(err){toast('Could not change your name: '+err.message)}finally{b.disabled=false}});
 $('#mPass').addEventListener('pointerdown',e=>{if(!e.target.closest('.card'))closeModals()});
 $('#hud').addEventListener('click',e=>{const b=e.target.closest('.pb');if(b&&mode==='play')openPassport(b.dataset.id)});
 
@@ -1115,7 +1127,7 @@ function openModal(id){$$('.modal').forEach(m=>m.classList.add('hide'));$('#'+id
 function closeModals(){$$('.modal').forEach(m=>m.classList.add('hide'));paused=false;signEdit=null}
 let paused=false;
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
- if(t.id==='burger')openModal('mMenu');
+ if(t.id==='bPass')openMine();
  if(t.hasAttribute('data-close')||e.target.classList.contains('modal'))closeModals();
  const go=t.dataset.go;if(go==='char'){closeModals();openCustom(false)}if(go==='share')openShare();if(go==='flist'){renderFList();openModal('mFList')}if(go==='photos')openPhotos();if(go==='friends'){renderFriends();openModal('mFriends')}
  if(go==='leave'){const others=party.filter(p=>!p.you);$('#leaveTxt').textContent=others.length?`The host key will stay with ${others[0].name}. Your character and progress are saved.`:`You're the last one here, so the island gets saved to the database as you leave.`;openModal('mLeave')}
@@ -1135,13 +1147,13 @@ function renderCustom(){$('#ctabs').innerHTML=CUS.map((t,i)=>`<button class="tab
   if(r.t==='range')return`<label class="crow"><span>${r.l}</span><input type="range" min="${r.min}" max="${r.max}" step="0.01" value="${A.height}" data-k="height"></label>`;
   if(r.t==='opt')return`<div class="crow"><span>${r.l}</span><div class="chips">${OPT[r.k].map(o=>`<button class="chip ${A[r.k]===o?'on':''}" data-k="${r.k}" data-v="${o}">${cap(o)}</button>`).join('')}</div></div>`;
   if(r.t==='col')return`<div class="crow"><span>${r.l}</span><div class="sws">${r.p.map(c=>`<button class="sw ${A[r.k]===c?'on':''}" style="background:${c}" data-k="${r.k}" data-v="${c}" aria-label="${r.l} ${c}"></button>`).join('')}</div></div>`;
-  return`<div class="crow"><span>${r.l}</span><input type="text" id="uname" maxlength="14" value="${esc(A.username)}" placeholder="Pick a name" autocomplete="off"><p class="muted" style="margin:6px 0 0">Letters, numbers and spaces, up to 14. You can change it any time from the menu.</p></div>`}).join('')}
-$('#ctabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){cTab=+b.dataset.tab;renderCustom();if(cTab===CUS.length-1)setTimeout(()=>$('#uname').focus(),50)}});
+  return`<div class="crow"><span>${r.l}</span><input type="text" id="uname" maxlength="14" value="${esc(A.username)}" placeholder="Pick a name" autocomplete="off"><p class="muted" style="margin:6px 0 0">Letters, numbers and spaces, up to 14. You can change it any time from your passport.</p></div>`}).join('')}
+$('#ctabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){cTab=+b.dataset.tab;renderCustom();}});
 $('#crows').addEventListener('click',e=>{const b=e.target.closest('[data-k][data-v]');if(!b)return;A[b.dataset.k]=b.dataset.v;applyA();renderCustom()});
 $('#crows').addEventListener('input',e=>{if(e.target.dataset.k==='height'){A.height=+e.target.value;applyA()}if(e.target.id==='uname'){A.username=e.target.value.replace(/[^\w ]/g,'').slice(0,14);if(e.target.value!==A.username)e.target.value=A.username}});
 function applyA(){const{username,...app}=A;P.app=app;const keep=P.username;P.username=username.trim()||' ';makeMe();P.username=keep;if(me.c.tag)me.c.tag.visible=!!username.trim();me.c.g.rotation.y=cYaw}
 $('#cRand').onclick=()=>{const u=A.username;A={...randomApp(),username:u};applyA();renderCustom()};
-$('#cDone').onclick=()=>{const u=A.username.trim();if(!u){cTab=CUS.length-1;renderCustom();$('#uname').focus();toast('Pick a username first');return}
+$('#cDone').onclick=()=>{const u=(A.username||'').trim()||'Islander';
  const{username,...app}=A;P.app=app;P.username=u;NET.saveSess();makeMe();save('customize',true);DB.op('Customization','upsert',{player_id:P.id,...app});
  $('#custom').classList.add('hide');$('#cdrag').classList.add('hide');$('#chint').classList.add('hide');
  NET.send({t:'look',app:P.app,name:P.username});if(cFirst)NET.send({t:'intro_done'});if(me.c.tag)me.c.tag.visible=true;
@@ -1234,7 +1246,7 @@ function showAcct(){$('#tMain').classList.add('hide');$('#tAcct').classList.remo
  const google=NET.on&&NET.gcid&&!NET.token;
  $('#gWrap').classList.toggle('hide',!google);$('#aNameWrap').classList.toggle('hide',!!google);
  $('#aTitle').textContent=NET.token?'Pick a username':'Create your account';
- $('#aTxt').textContent=google?'Sign in with Google to keep your character and islands safe. You pick a username next.':'Pick a username. Friends see it above your head, and you can change it later from the menu.';
+ $('#aTxt').textContent=google?'Sign in with Google to keep your character and islands safe. You pick a username next.':'Pick a username. Friends see it above your head, and you can change it later from your passport.';
  $('#bAcct').textContent=NET.token?'Continue':'Create account';$('#aName').value=P.username&&P.username.trim()?P.username:'';
  if(google)loadGoogle()}
 function loadGoogle(){if(window.google&&google.accounts&&google.accounts.id)return renderGoogle();if(loadGoogle.busy)return;loadGoogle.busy=true;
@@ -1274,7 +1286,7 @@ function enter(is,joining){$('#title').classList.add('hide');is.last=Date.now();
  if(joining)setTimeout(()=>toast(party[0].name+' is hosting. Say hi!'),400);
  makeMe();
  if(!P.visited[is.code]||!P.username)intro();else{me.pos.set(dockX[0]+2,.42,0);me.yaw=-Math.PI/2;toast('Back on '+is.name);startPlay()}}
-function leaveIsland(){if(NET.on){NET.statT=0;NET.stats();NET.close();island.last=Date.now();DB.putIsland({...island,items:[]});island=null;hostId=null;if(me){scene.remove(me.c.g);me=null}for(const b of bots)scene.remove(b.c.g);bots=[];party=[];return showTitle()}const others=party.filter(p=>!p.you);DB.session(island.code,'leave',P.username);
+function leaveIsland(){if(P.eq){P.eq=null;store.set('th_player',P)}if(NET.on){NET.statT=0;NET.stats();NET.close();island.last=Date.now();DB.putIsland({...island,items:[]});island=null;hostId=null;if(me){scene.remove(me.c.g);me=null}for(const b of bots)scene.remove(b.c.g);bots=[];party=[];return showTitle()}const others=party.filter(p=>!p.you);DB.session(island.code,'leave',P.username);
  if(!others.length)DB.op('Islands','snapshot',{island_code:island.code,players_online:0});
  save('leave',true);island.last=Date.now();DB.putIsland(island);island=null;if(me){scene.remove(me.c.g);me=null}showTitle()}
 
@@ -1425,12 +1437,12 @@ function capturePhoto(){try{const src=R.domElement,W=src.width,H=src.height,ar=1
  const url=c.toDataURL('image/jpeg',.75);addPhoto({src:url});flyPhoto(url)}catch(e){toast('Could not take that photo')}}
 // the photo you just took shrinks and flies into the menu button, like putting it in your album
 function flyPhoto(src){const g=r=>{const cx=r.left+r.width/2,cy=r.top+r.height/2;return ROT?{x:cy,y:VW-cx,w:r.height,h:r.width}:{x:cx,y:cy,w:r.width,h:r.height}};
- const a=g($('#vf .fr').getBoundingClientRect()),b=g($('#burger').getBoundingClientRect()),im=document.createElement('img');im.className='flyph';im.src=src;
+ const a=g($('#vf .fr').getBoundingClientRect()),b=g($('#bPass').getBoundingClientRect()),im=document.createElement('img');im.className='flyph';im.src=src;
  const w=Math.min(a.w*.62,520);im.style.width=w+'px';im.style.height=w*9/16+'px';im.style.left=a.x+'px';im.style.top=a.y+'px';$('#app').appendChild(im);
  const k=Math.max(.06,b.w/w);const an=im.animate([{left:a.x+'px',top:a.y+'px',transform:'translate(-50%,-50%) scale(1) rotate(0deg)',opacity:1,offset:0},
   {left:a.x+'px',top:a.y+'px',transform:'translate(-50%,-50%) scale(.9) rotate(-4deg)',opacity:1,offset:.3},
   {left:b.x+'px',top:b.y+'px',transform:`translate(-50%,-50%) scale(${k}) rotate(-14deg)`,opacity:.6,offset:1}],{duration:1000,easing:'cubic-bezier(.55,0,.35,1)'});
- an.onfinish=()=>{im.remove();const bu=$('#burger');bu.classList.remove('boing');void bu.offsetWidth;bu.classList.add('boing');setTimeout(()=>bu.classList.remove('boing'),400);tapSound()}}
+ an.onfinish=()=>{im.remove();const bu=$('#bPass');bu.classList.remove('boing');void bu.offsetWidth;bu.classList.add('boing');setTimeout(()=>bu.classList.remove('boing'),400);tapSound()}}
 function zoom(d){camZoom=clamp(camZoom*(d>0?1.35:1/1.35),1,4);$('#vfZ').textContent=Math.round(35*camZoom)+'mm'}
 $('#zIn').onclick=()=>zoom(1);$('#zOut').onclick=()=>zoom(-1);
 addEventListener('keydown',e=>{if(P.eq!=='camera'||mode!=='play'||e.target.tagName==='INPUT')return;if(e.code==='Equal'||e.code==='NumpadAdd')zoom(1);if(e.code==='Minus'||e.code==='NumpadSubtract')zoom(-1)});
