@@ -650,7 +650,7 @@ function buildChar(a,name){
  const face=fm(false),grinF=fm(true);grinF.visible=false;
  let tag=null;/* names no longer float over heads: they ride on the speech bubble instead */
  addOutline(rig);shape.traverse(o=>{if(o.isMesh&&o.material===hairM)o.castShadow=false});/* hair doesn't throw a shadow band across the printed face */
- return{g,rig,lower,legs,arms,grip,handY:-.36,head,tag,name:name||'',shirt:a.topC||'#ffc93c',mouthParts:[face],smileParts:[grinF],smileT:0,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};
+ return{g,rig,lower,legs,arms,grip,handY:-.36,headY:head.position.y,head,tag,name:name||'',shirt:a.topC||'#ffc93c',mouthParts:[face],smileParts:[grinF],smileT:0,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};
 }
 function buildOld(a,name){/* the first build; Thomas still uses it */
  const g=new THREE.Group(),rig=new THREE.Group(),lower=new THREE.Group();g.add(rig);rig.add(lower);
@@ -730,7 +730,7 @@ function buildOld(a,name){/* the first build; Thomas still uses it */
 function animChar(c,dt,moving,speed=1){c.walk+=dt*(moving?11*speed:0);const s=moving?Math.sin(c.walk):0,b=moving?Math.abs(Math.cos(c.walk)):0;
  c.legs[0].rotation.x=lerp(c.legs[0].rotation.x,s*.7,.3);c.legs[1].rotation.x=lerp(c.legs[1].rotation.x,-s*.7,.3);
  c.arms[0].rotation.x=lerp(c.arms[0].rotation.x,-s*.6,.3);c.arms[1].rotation.x=lerp(c.arms[1].rotation.x,s*.6,.3);
- c.lower.position.y=b*.07;c.head.position.y=.93*c.h+.4+b*.07+(moving?0:Math.sin(T*2)*.015);c.head.rotation.z=moving?s*.05:Math.sin(T*1.3)*.03;poseChar(c,dt)}
+ c.lower.position.y=b*.07;c.head.position.y=(c.headY!=null?c.headY:.93*c.h+.4)+b*.07+(moving?0:Math.sin(T*2)*.015);c.head.rotation.z=moving?s*.05:Math.sin(T*1.3)*.03;poseChar(c,dt)}
 
 /* ---------- poses: jumps, swings, emotes ---------- */
 const sm=t=>t*t*(3-2*t),V2=new THREE.Vector3();
