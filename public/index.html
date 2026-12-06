@@ -216,6 +216,7 @@ html.hallon #bBag,html.hallon #eqChip,html.hallon #clock,html.hallon #markArrow{
 #hallBan{position:absolute;left:50%;top:calc(max(8px,var(--st)) + 104px);transform:translateX(-50%);z-index:8;text-align:center;padding:10px 18px;max-width:calc(var(--gw) - 40px);pointer-events:none;animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
 #hallBan b{display:block;font-size:18px;line-height:1.25}#hallBan span{display:block;font-size:30px;font-weight:800;color:var(--coral);line-height:1.1}
 #hallBar{position:absolute;left:50%;bottom:max(14px,var(--sb));transform:translateX(-50%);z-index:7;display:flex;gap:8px}#hallBar .btn{min-height:46px;font-size:15px;padding:6px 13px;white-space:nowrap}#hallBar .btn:disabled{opacity:.5}
+#reactBar{position:absolute;left:50%;bottom:max(14px,var(--sb));transform:translateX(-50%);z-index:7;display:flex;gap:7px}#reactBar .btn{min-height:44px;font-size:15px;padding:5px 12px;white-space:nowrap}
 #voteCard{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;text-align:center;padding:14px 18px;width:min(380px,calc(var(--gw) - 40px));display:flex;flex-direction:column;gap:10px;animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
 #voteCard b{font-size:19px;line-height:1.25}#voteCard small{font-weight:700;opacity:.75}
 .role{font-size:12px;font-weight:800;padding:1px 8px;border-radius:99px;background:#efe3cc;color:var(--ink);white-space:nowrap}.role.mayor{background:var(--sun)}.role.co_mayor{background:#ffd9a0}.role.resident{background:#c7f0c0}
@@ -296,6 +297,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 <div id="toasts"></div>
 <div class="stick hide" id="stickL"><b></b></div>
 <div id="hallBan" class="card hide"><b id="hallTxt"></b><span id="hallN"></span></div>
+<div id="reactBar" class="hide"></div>
 <div id="hallTag" class="hide"><svg viewBox="0 0 32 32" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M4 13 16 6l12 7z"/><path d="M7 13v11M12.5 13v11M19.5 13v11M25 13v11"/><path d="M4 26h24" stroke-width="3"/></svg>Town Hall Meeting</div>
 <div id="hallBar" class="hide"><button class="btn sun" id="hbPromote" type="button">Promote</button><button class="btn ghost" id="hbDemote" type="button">Demote</button><button class="btn" id="hbKick" type="button">Kick</button><button class="btn alt" id="hbFloor" type="button">Give the Floor</button><button class="btn ghost" id="hbEnd" type="button">End meeting</button></div>
 <div id="voteCard" class="card hide"><b id="vTxt"></b><div class="row2" id="vBtns"><button class="btn leaf" id="vYes" type="button">Yes</button><button class="btn" id="vNo" type="button">No</button></div><small id="vInfo"></small></div>
@@ -633,7 +635,7 @@ function animChar(c,dt,moving,speed=1){c.walk+=dt*(moving?11*speed:0);const s=mo
 
 /* ---------- poses: jumps, swings, emotes ---------- */
 const sm=t=>t*t*(3-2*t),V2=new THREE.Vector3();
-const JUMPS=['kick','flip','star'],EMOTES=['wave','dance','sleep','sit'],ITEM_ID={sign:1,axe:2,camera:3},ID_ITEM=[null,'sign','axe','camera'];
+const JUMPS=['kick','flip','star'],EMOTES=['wave','dance','sleep','sit'],REACTS=['clap','wave','shake','nod','facepalm','laugh'],REACT_NAME={clap:'Clap',wave:'Wave',shake:'Shake head',nod:'Nod',facepalm:'Facepalm',laugh:'Laugh'},ITEM_ID={sign:1,axe:2,camera:3},ID_ITEM=[null,'sign','axe','camera'];
 function startAct(c,k,onHit){const D={whack:[.4,.2],axe1:[.44,.23],axe2:[.62,.34],axe3:[.76,.47]}[k];if(!D)return;c.act={k,t:0,dur:D[0],hitT:D[1],hit:false,onHit};c.emote=null}
 /* the raised camera sits level between both hands, just in front of the face, lens pointing ahead */
 const HQ0=new THREE.Quaternion(),HQ1=new THREE.Quaternion(),HQ2=new THREE.Quaternion(),HQI=new THREE.Quaternion(),HE=new THREE.Euler(),HV0=new THREE.Vector3(),HV1=new THREE.Vector3(),HV2=new THREE.Vector3(),HUP=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2);
@@ -660,6 +662,16 @@ function poseChar(c,dt){const A0=c.arms[0],A1=c.arms[1],L0=c.legs[0],L1=c.legs[1
   else if(e.k==='sit'){py=-(.42*h-.15);L0.rotation.x=L1.rotation.x=-1.45;L0.rotation.z=-.12;L1.rotation.z=.12;A0.rotation.x=A1.rotation.x=-.55;c.head.rotation.z=Math.sin(t*1.2)*.05}
   else if(e.k==='sleep'){rx=-Math.PI/2;piv=0;py=.32;pz=.5*h;L0.rotation.x=L1.rotation.x=0;A0.rotation.z=-.2;A1.rotation.z=.2;A0.rotation.x=A1.rotation.x=0;c.head.rotation.z=.25;
    e.z=(e.z||.4)-dt;if(e.z<=0){e.z=1.2;c.head.getWorldPosition(V2);floatAt('z',V2.x+.3,V2.y+.5,V2.z)}}}
+ const rc=c.react;/* town hall reactions: upper body only, so you stay seated */
+ if(rc){rc.t+=dt;const t=rc.t,H=c.head,fade=Math.min(1,t*5,Math.max(0,(rc.d-t)*4));
+  if(rc.k==='clap'){const s=(Math.sin(t*17)+1)/2;A0.rotation.x=A1.rotation.x=-1.25*fade;A0.rotation.z=(.05+.42*s)*fade;A1.rotation.z=-(.05+.42*s)*fade}
+  else if(rc.k==='wave'){A1.rotation.z=(2.6+Math.sin(t*13)*.35)*fade;A1.rotation.x=0}
+  else if(rc.k==='shake'){H.rotation.y=Math.sin(t*13)*.42*fade}
+  else if(rc.k==='nod'){H.rotation.x=Math.abs(Math.sin(t*7))*.32*fade}
+  else if(rc.k==='facepalm'){A1.rotation.x=-2.35*fade;A1.rotation.z=-.55*fade;H.rotation.x=.28*fade;H.rotation.y=Math.sin(t*2.2)*.12*fade}
+  else if(rc.k==='laugh'){H.rotation.x=(-.22+Math.sin(t*20)*.07)*fade;py+=Math.abs(Math.sin(t*20))*.03*fade;A0.rotation.x=A1.rotation.x=-.75*fade;A0.rotation.z=.35*fade;A1.rotation.z=-.35*fade;
+   rc.f=(rc.f||.2)-dt;if(rc.f<=0&&t<rc.d-.4){rc.f=.55;H.getWorldPosition(V2);floatAt('ha',V2.x+(Math.random()-.5)*.6,V2.y+.45,V2.z)}}
+  if(t>=rc.d){c.react=null;H.rotation.y=0}}
  if(c.air>=0){c.air+=dt;const ph=Math.min(1,c.air/.66),w=Math.sin(ph*Math.PI);
   if(c.jst==='flip'){rx=sm(ph)*Math.PI*2;L0.rotation.x=L1.rotation.x=-1.7*w;A0.rotation.x=A1.rotation.x=-1.3*w;A0.rotation.z=-.4*w;A1.rotation.z=.4*w}
   else if(c.jst==='star'){ry=sm(ph)*Math.PI*2;A0.rotation.z=-2.5*w;A1.rotation.z=2.5*w;A0.rotation.x=A1.rotation.x=0;L0.rotation.z=-.6*w;L1.rotation.z=.6*w;L0.rotation.x=L1.rotation.x=0}
@@ -1013,6 +1025,8 @@ function renderEmotes(){const cur=me&&me.c.emote&&me.c.emote.k;$('#emotes').inne
 // emotes sit in the chat panel now: T opens it without the keyboard
 function toggleEmotes(v){const open=!$('#chatBar').classList.contains('hide'),want=v===undefined?!open:v;if(want)openChat(true);else if(open)closeChat()}
 function doEmote(k){if(!me)return;closeMap();if(me.c.emote&&me.c.emote.k===k){stopEmote();return}me.c.act=null;me.c.emote={k,t:0};NET.fx(6,EMOTES.indexOf(k)+1)}
+function react(c,k){c.react={k,t:0,d:{clap:2.2,wave:2.4,shake:1.6,nod:1.6,facepalm:2.4,laugh:2.2}[k]||2}}
+function doReact(k){if(!me||!hall||hall.phase!=='meet')return;react(me.c,k);NET.fx(10,REACTS.indexOf(k)+1)}
 function stopEmote(){if(me&&me.c.emote){me.c.emote=null;NET.fx(6,0)}}
 $('#emotes').addEventListener('click',e=>{const b=e.target.closest('[data-em]');if(!b)return;e.preventDefault();doEmote(b.dataset.em);closeChat()});
 
@@ -1349,7 +1363,8 @@ function netFx(b,k,a){const c=b.c;
  if(k===6)c.emote=a>0&&EMOTES[a-1]?{k:EMOTES[a-1],t:0}:null;
  if(k===7)setHeld(c,ID_ITEM[a]||null);
  if(k===8)c.map=a===1;
- if(k===9){c.head.getWorldPosition(V2);for(let i=0;i<4;i++)spark(V2)}}
+ if(k===9){c.head.getWorldPosition(V2);for(let i=0;i<4;i++)spark(V2)}
+ if(k===10&&REACTS[a-1])react(c,REACTS[a-1])}
 function refreshFriends(){if(!$('#mFriends').classList.contains('hide'))renderFriends()}
 async function joinOnline(code){$('#cErr').textContent='';try{const is=await NET.api('/api/island/'+encodeURIComponent(code));if(!is){$('#cErr').textContent='No island has that code. Check it with your friend.';return}NET.connect(is.code)}
  catch(e){$('#cErr').textContent='Could not reach the island: '+e.message}}
@@ -1724,11 +1739,14 @@ function enterMeeting(){hall.phase='meet';hideBanner();document.documentElement.
 function applyFloor(){const S=hall.spot,f=hall.base[hall.floor]?hall.floor:hall.by;hall.floor=f;hall.at={...hall.base};
  if(f!==hall.by){hall.at[hall.by]={...hall.base[f],stand:false};hall.at[f]={x:S.x,z:S.z,yaw:-Math.PI/2,stand:true}}
  for(const id in hall.at){const c=seatedC(id);if(c&&hall.at[id].stand&&c.emote&&c.emote.k==='sit')c.emote=null}}
-function renderHallBar(){const bar=$('#hallBar'),show=!!hall&&hall.phase==='meet'&&hall.by===myId()&&!hall.welcome;bar.classList.toggle('hide',!show);if(!show)return;
+function renderReactBar(){const on=!!hall&&hall.phase==='meet'&&hall.by!==myId()&&!!hall.at[myId()]&&!hall.vote;$('#reactBar').classList.toggle('hide',!on)}
+$('#reactBar').innerHTML=REACTS.map(k=>`<button class="btn ghost" data-react="${k}" type="button">${REACT_NAME[k]}</button>`).join('');
+$('#reactBar').addEventListener('click',e=>{const b=e.target.closest('[data-react]');if(b)doReact(b.dataset.react)});
+function renderHallBar(){renderReactBar();const bar=$('#hallBar'),show=!!hall&&hall.phase==='meet'&&hall.by===myId()&&!hall.welcome;bar.classList.toggle('hide',!show);if(!show)return;
  const busy=!!hall.vote,mayor=roleOf(myId())==='mayor',given=hall.floor!==hall.by;
  $('#hbDemote').classList.toggle('hide',!mayor);$('#hbFloor').textContent=given?'Retake the floor':'Give the Floor';
  for(const q of['#hbPromote','#hbDemote','#hbKick','#hbFloor'])$(q).disabled=busy}
-function endHallLocal(silent){if(!hall)return;const H=hall;hall=null;document.documentElement.classList.remove('hallon');hideBanner();closePick();$('#hallTag').classList.add('hide');$('#hallBar').classList.add('hide');$('#voteCard').classList.add('hide');
+function endHallLocal(silent){if(!hall)return;const H=hall;hall=null;document.documentElement.classList.remove('hallon');hideBanner();closePick();$('#hallTag').classList.add('hide');$('#reactBar').classList.add('hide');$('#hallBar').classList.add('hide');$('#voteCard').classList.add('hide');
  if(me){if(me.c.emote&&me.c.emote.k==='sit')me.c.emote=null;me.c.hand=0}
  for(const b of bots){if(b.c.emote&&b.c.emote.k==='sit')b.c.emote=null;b.c.hand=0;b.wait=1+Math.random()*2}
  if(thomas){thomas.c.emote=null;thomas.c.hand=0}renderEq()}
@@ -1751,6 +1769,7 @@ function updateHall(dt){if(!hall)return;hall.t+=dt;
  if(hall.phase==='count'){const n=Math.ceil(HALL_COUNT-(performance.now()-hall.t0)/1000);/* wall clock, so slow phones keep in step */if(n>0)$('#hallN').textContent=String(n);else enterMeeting();return}
  hall.talk=Math.max(0,hall.talk-dt);const k=Math.min(1,hall.talk*2);let i=0;/* heads bob while the speaker talks */
  for(const id in hall.at){const c=seatedC(id);i++;if(!c||id===hall.floor)continue;c.head.rotation.x=(c.head.rotation.x||0)*.6+Math.sin(T*9+i*1.7)*.16*k;c.head.rotation.z=Math.sin(T*4.5+i)*.07*k}
+ if(!NET.on)for(const b of bots){if(!hall.at[b.id]||b.id===hall.floor||b.c.react)continue;b.rT=(b.rT??3+Math.random()*6)-dt*(hall.talk>0?2.5:1);if(b.rT<=0){b.rT=5+Math.random()*9;react(b.c,REACTS[Math.floor(Math.random()*REACTS.length)])}}/* offline test friends react too */
  if(hall.vote&&!$('#voteCard').classList.contains('hide'))showVote();
  const w=hall.welcome;if(w){w.t+=dt;const S=hall.spot,solo=w.id===hall.floor,a=seatedC(w.id),b=solo?null:seatedC(hall.floor);
   const pos=w.id===myId()?me.pos:(bots.find(x=>x.id===w.id)||{}).pos,there=solo||(pos&&Math.hypot(pos.x-(S.x-1.15),pos.z-S.z)<.3);

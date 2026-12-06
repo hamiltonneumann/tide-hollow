@@ -194,7 +194,7 @@ export class Island extends DurableObject {
       if (q[0] === 1 && q.length === 6) { // move [1, x*100, z*100, yaw*100, vx*100, vz*100]
         p.x = q[1] / 100; p.z = q[2] / 100; p.yaw = q[3] / 100;
         this.othersRaw(ws, '[1,' + p.slot + ',' + q.slice(1).join(',') + ']');
-      } else if (q[0] === 2 && q.length === 3 && q[1] >= 1 && q[1] <= 9) { // effect [2, kind, arg]: 1 jump (style), 2 wave, 3 shake tree #arg, 4 whack, 5 axe swing, 6 emote, 7 hold item
+      } else if (q[0] === 2 && q.length === 3 && q[1] >= 1 && q[1] <= 10) { // effect [2, kind, arg]: 1 jump (style), 2 wave, 3 shake tree #arg, 4 whack, 5 axe swing, 6 emote, 7 hold item, 8 map, 9 photo, 10 town hall reaction
         if (q[1] === 7) p.eq = q[2] >= 0 && q[2] <= 3 ? q[2] : 0; // remembered so late joiners see what you hold
         this.othersRaw(ws, '[2,' + p.slot + ',' + q[1] + ',' + q[2] + ']');
       }
