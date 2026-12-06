@@ -1,4 +1,6 @@
 // Tidehollow room server.
+// World epoch (hamilton 2026-12-06 full reset): islands live in Durable Objects named WORLD + code, so bumping it starts every island fresh. Player data is untouched.
+const WORLD = 'w2:';
 // - Serves the game from ../public
 // - /api/*: sign in (Google, or username-only when no Google client id is set), profile, create island, look up island
 //   (all data goes through the Google Sheets Apps Script API)
@@ -96,7 +98,7 @@ export default {
       if (p === '/api/islands/live' && req.method === 'POST') { // how many players are on each island right now, for the title screen list
         const b = await body(req), codes = (Array.isArray(b.codes) ? b.codes : []).slice(0, 8).map(normCode).filter(c => CODE_RE.test(c));
         const out = {};
-        await Promise.all(codes.map(async c => { try { const r = await env.ISLAND.get(env.ISLAND.idFromName(c)).fetch('https://island/count'); out[c] = (await r.json()).n | 0; } catch { out[c] = 0; } }));
+        await Promise.all(codes.map(async c => { try { const r = await env.ISLAND.get(env.ISLAND.idFromName(WORLD + c)).fetch('https://island/count'); out[c] = (await r.json()).n | 0; } catch { out[c] = 0; } }));
         return json({ ok: true, data: { live: out, max: MAX_PLAYERS } });
       }
       const rn = p.match(/^\/api\/island\/([A-Za-z0-9-]+)\/rename$/);
@@ -111,7 +113,7 @@ export default {
         if (String(r.island.owner_id) !== pid) return json({ ok: false, error: 'not_mayor' }, 403);
         try { await sheets(env, 'renameIsland', { island_code: code, name }); }
         catch (e) { return json({ ok: false, error: /unknown_action/.test(String(e.message || e)) ? 'sheet_update_needed' : String(e.message || e) }, 503); }
-        await env.ISLAND.get(env.ISLAND.idFromName(code)).fetch('https://island/rename', { method: 'POST', body: JSON.stringify({ name }) }).catch(() => {});
+        await env.ISLAND.get(env.ISLAND.idFromName(WORLD + code)).fetch('https://island/rename', { method: 'POST', body: JSON.stringify({ name }) }).catch(() => {});
         return json({ ok: true, data: { name } });
       }
       const dm = p.match(/^\/api\/island\/([A-Za-z0-9-]+)\/delete$/);
@@ -125,7 +127,7 @@ export default {
         if (String(r.island.owner_id) !== pid) return json({ ok: false, error: 'not_mayor' }, 403);
         try { await sheets(env, 'archiveIsland', { island_code: code, by: pid }); }
         catch (e) { return json({ ok: false, error: /unknown_action/.test(String(e.message || e)) ? 'sheet_update_needed' : String(e.message || e) }, 503); }
-        await env.ISLAND.get(env.ISLAND.idFromName(code)).fetch('https://island/close').catch(() => {});
+        await env.ISLAND.get(env.ISLAND.idFromName(WORLD + code)).fetch('https://island/close').catch(() => {});
         return json({ ok: true, data: { deleted: true } });
       }
       const m = p.match(/^\/api\/island\/([A-Za-z0-9-]+)$/);
@@ -156,7 +158,7 @@ export default {
         if (req.headers.get('upgrade') !== 'websocket') return json({ ok: false, error: 'expected websocket' }, 426);
         const code = normCode(w[1]);
         if (!CODE_RE.test(code)) return json({ ok: false, error: 'bad code' }, 400);
-        return env.ISLAND.get(env.ISLAND.idFromName(code)).fetch(req);
+        return env.ISLAND.get(env.ISLAND.idFromName(WORLD + code)).fetch(req);
       }
       if (p.startsWith('/api/')) return json({ ok: false, error: 'not found' }, 404);
       return env.ASSETS.fetch(req);

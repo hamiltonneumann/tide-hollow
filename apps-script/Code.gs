@@ -32,6 +32,19 @@ const TAB_COLORS = ['#ff6b5b', '#ffc93c', '#ff7ac6', '#19bfd0', '#2ec4b6', '#6bd
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 /* ---------- one-time setup ---------- */
+// FULL WORLD RESET (hamilton 2026-12-06). Run by hand from the Apps Script editor (pick wipeWorld, press Run). Cannot be undone.
+// Empties every island tab: Islands, IslandSaves, Visits, Sessions, WorldStats, Members, Archive, and clears Players.home_island_code.
+// Keeps Accounts, Players (names, levels) and Customization. There is no web endpoint for this on purpose.
+function wipeWorld() {
+  ['Islands', 'IslandSaves', 'Visits', 'Sessions', 'WorldStats', 'Members', 'Archive'].forEach(tab => {
+    const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(tab);
+    if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, sh.getMaxColumns()).clearContent();
+  });
+  const pl = sheet('Players'), col = TABS.Players.indexOf('home_island_code') + 1;
+  if (pl.getLastRow() > 1) pl.getRange(2, col, pl.getLastRow() - 1, 1).clearContent();
+  Logger.log('World wiped. Accounts, Players and Customization kept.');
+}
+
 function setup() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   Object.keys(TABS).forEach((name, i) => {
