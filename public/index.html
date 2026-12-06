@@ -1898,7 +1898,7 @@ $('#sendList').addEventListener('click',async e=>{const b=e.target.closest('[dat
  catch(err){b.disabled=false;toast('Could not send: '+err.message)}});
 // mailbox by the dock: everyone's own mail shows here, with a badge when something's waiting
 let mailbox=null,mailN=0,mailT=0;
-function buildMailbox(x,z){const g=new THREE.Group();g.position.set(x,groundY(x,z),z);g.rotation.y=Math.PI/2;g.scale.setScalar(1.3);// door faces the dock path
+function buildMailbox(x,z){const g=new THREE.Group();g.position.set(x,groundY(x,z),z);g.rotation.y=Math.PI/2;g.scale.setScalar(.9);/* door faces the dock path; box about chest high on an islander */
  const post=mesh(new THREE.CylinderGeometry(.08,.1,1.1,8),tm('#8b5a3c'));post.position.y=.55;g.add(post);
  const box=mesh(new THREE.BoxGeometry(.46,.42,.7),tm('#2ec4b6'));box.position.y=1.25;g.add(box);
  const lid=mesh(new THREE.CylinderGeometry(.23,.23,.7,14,1,false,0,Math.PI),tm('#2ec4b6'));lid.rotation.z=Math.PI/2;lid.rotation.y=Math.PI/2;lid.position.y=1.46;g.add(lid);
@@ -2068,26 +2068,28 @@ $('#hbEnd').onclick=()=>{if(hall&&hall.by===myId())srv({t:'hall',op:'end'})};
 
 /* ---------- houses ---------- */
 function houseMesh(col,ghost,wallC){const g=new THREE.Group(),M=c=>{const m=tm(c);if(!ghost)return m;const q=m.clone();q.transparent=true;q.opacity=.55;q.depthWrite=false;return q};
- const wall=mesh(new THREE.BoxGeometry(2.4,1.6,2),M(wallC||'#fff1d0'));wall.position.y=.8;g.add(wall);
- const roof=mesh(new THREE.ConeGeometry(2.05,1.25,4),M(col||'#ff7a6b'));roof.rotation.y=Math.PI/4;roof.scale.set(1,1,.86);roof.position.y=2.2;g.add(roof);
- const door=mesh(new THREE.BoxGeometry(.62,1,.06),M('#8b5a3c'));door.position.set(0,.5,1.01);g.add(door);
- const knob=mesh(new THREE.SphereGeometry(.05,8,6),M('#ffc93c'),false);knob.position.set(.18,.5,1.05);g.add(knob);
- for(const sx of[-.78,.78]){const w=mesh(new THREE.BoxGeometry(.46,.46,.06),M('#7fd3e6'));w.position.set(sx,.95,1.01);g.add(w)}
- const ch=mesh(new THREE.BoxGeometry(.32,.7,.32),M('#c98d5a'));ch.position.set(.62,2.45,-.3);g.add(ch);
- const step=mesh(new THREE.BoxGeometry(.9,.12,.4),M('#d9b779'));step.position.set(0,.06,1.2);g.add(step);
+ /* sized to the islanders (about 1.8 m tall): the door clears the tallest one, the house still fits its 4 x 4 plot */
+ const W=3.4,D=2.8,H=2.6;
+ const wall=mesh(new THREE.BoxGeometry(W,H,D),M(wallC||'#fff1d0'));wall.position.y=H/2;g.add(wall);
+ const roof=mesh(new THREE.ConeGeometry(2.75,1.75,4),M(col||'#ff7a6b'));roof.rotation.y=Math.PI/4;roof.scale.set(1,1,.88);roof.position.y=H+.86;g.add(roof);
+ const door=mesh(new THREE.BoxGeometry(.95,2.15,.06),M('#8b5a3c'));door.position.set(0,1.075,D/2+.01);g.add(door);
+ const knob=mesh(new THREE.SphereGeometry(.065,8,6),M('#ffc93c'),false);knob.position.set(.3,1.05,D/2+.06);g.add(knob);
+ for(const sx of[-1.12,1.12]){const w=mesh(new THREE.BoxGeometry(.7,.7,.06),M('#7fd3e6'));w.position.set(sx,1.5,D/2+.01);g.add(w)}
+ const ch=mesh(new THREE.BoxGeometry(.4,1,.4),M('#c98d5a'));ch.position.set(.85,H+1.15,-.4);g.add(ch);
+ const step=mesh(new THREE.BoxGeometry(1.3,.14,.5),M('#d9b779'));step.position.set(0,.07,D/2+.25);g.add(step);
  if(!ghost){feltify(g);addOutline(g)}return g}
 const vacantHome=id=>!['mayor','co_mayor','islander'].includes(roleOf(id));/* its owner isn't an islander any more: locked until they are again */
 function houseKey(m){return JSON.stringify([m.house||null,m.style||null,vacantHome(m.id)])}
 function addHouse(m,pop){if(!m.house||houses[m.id])return;const h=m.house,st=m.style||{},isMe=m.id===myId(),p=party.find(q=>q.id===m.id),col=st.roof||(isMe?P.app.topC:p&&p.app&&p.app.topC)||'#ff7a6b';
  const g=houseMesh(col,false,st.wall);g.position.set(h.x,groundY(h.x,h.z),h.z);g.rotation.y=h.rot||0;islandG.add(g);
  const nm=m.name||'Someone',vac=vacantHome(m.id),lab=document.createElement('div');lab.className='htag hide'+(isMe&&!vac?' mine':'')+(vac?' vacant':'');
- lab.innerHTML=vac?'Islander\'s Home'+(roleOf(myId())==='mayor'?`<button type="button" class="hdel" data-hdel="${esc(m.id)}" aria-label="Remove this empty home">${TRASH_SVG}</button>`:''):esc(isMe?'Your house':nm+'\'s house')+(isMe?'<button type="button" data-hedit aria-label="Edit your house">'+PENCIL+'</button>':'');$('#app').appendChild(lab);lab.y=g.position.y+2.95;
- const col_={x:h.x,z:h.z,r:1.55,house:m.id};colliders.push(col_);
+ lab.innerHTML=vac?'Islander\'s Home'+(roleOf(myId())==='mayor'?`<button type="button" class="hdel" data-hdel="${esc(m.id)}" aria-label="Remove this empty home">${TRASH_SVG}</button>`:''):esc(isMe?'Your house':nm+'\'s house')+(isMe?'<button type="button" data-hedit aria-label="Edit your house">'+PENCIL+'</button>':'');$('#app').appendChild(lab);lab.y=g.position.y+4.55;
+ const col_={x:h.x,z:h.z,r:1.95,house:m.id};colliders.push(col_);
  let mb=null;if(!isMe||vac){mb=decoMailbox(h,st.mail);}
  houses[m.id]={g,lab,col:col_,mb,x:h.x,z:h.z,rot:h.rot||0,hk:houseKey(m),mail:st.mail||''};if(pop){puff(h.x,h.z,'#ffc93c',22);puff(h.x+1,h.z+1,'#ffffff',12)}if(isMe)placeMyMailbox()}
 function removeHouse(id){const h=houses[id];if(!h)return;islandG.remove(h.g);h.lab.remove();if(h.mb)islandG.remove(h.mb);const i=colliders.indexOf(h.col);if(i>=0)colliders.splice(i,1);delete houses[id]}
-function mailSpot(h){const r=h.rot||0,c=Math.cos(r),s=Math.sin(r),lx=1.55,lz=1.75;return{x:h.x+lx*c+lz*s,z:h.z-lx*s+lz*c}}
-function decoMailbox(h,mc){const p=mailSpot(h),g=new THREE.Group();g.position.set(p.x,groundY(p.x,p.z),p.z);g.rotation.y=h.rot||0;g.scale.setScalar(1.1);/* door faces the camera */
+function mailSpot(h){const r=h.rot||0,c=Math.cos(r),s=Math.sin(r),lx=2.3,lz=1.9;return{x:h.x+lx*c+lz*s,z:h.z-lx*s+lz*c}}
+function decoMailbox(h,mc){const p=mailSpot(h),g=new THREE.Group();g.position.set(p.x,groundY(p.x,p.z),p.z);g.rotation.y=h.rot||0;g.scale.setScalar(1);/* door faces the camera; the box sits about chest high on an islander */
  const post=mesh(new THREE.CylinderGeometry(.07,.09,1,8),tm('#8b5a3c'));post.position.y=.5;g.add(post);const box=mesh(new THREE.BoxGeometry(.4,.36,.6),tm(mc||'#2ec4b6'));box.position.y=1.12;g.add(box);
  const dr=mesh(new THREE.BoxGeometry(.32,.28,.04),tm('#fff1d0'));dr.position.set(0,1.12,.31);g.add(dr);islandG.add(g);return g}
 /* your own mailbox moves to the front of your house */
