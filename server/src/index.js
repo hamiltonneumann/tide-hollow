@@ -300,37 +300,23 @@ export class Island extends DurableObject {
         this.others(ws, { t: 'drop', op: 'remove', id: d.id, by: p.id, name: p.name });
         break;
       }
-      case 'promote': { // mayor or co-mayor makes someone co-mayor; only the mayor can demote
-        const by = this.roleOf(p.id), to = String(m.id || ''), cur = this.roleOf(to);
-        if (!isAdmin(by) || to === this.island.owner || cur === 'banned' || !this.nameOf(to)) return;
-        if (m.on) { if (cur === 'co_mayor') return; const mm = this.member(to); mm.role = 'co_mayor'; if (!mm.house) mm.ready = true; }
-        else { if (by !== 'mayor' || cur !== 'co_mayor') return; this.member(to).role = 'resident'; }
-        this.persist(to); this.log(p.id, m.on ? 'promote' : 'demote', to);
-        this.others(null, { t: 'member', ...this.pubMember(to), by: p.name });
-        break;
-      }
-      case 'kick': { // 3 kicks and you're banned from this island (undo it in the Members tab)
-        const by = this.roleOf(p.id), to = String(m.id || '');
-        if (!isAdmin(by) || to === this.island.owner || to === p.id) return;
-        let target = null; for (const [w, q] of this.players) if (q.id === to && q.ready) target = w;
-        if (!target) return;
-        const mm = this.member(to); mm.kicks = (mm.kicks | 0) + 1; const banned = mm.kicks >= 3; if (banned) mm.role = 'banned';
-        this.persist(to); this.log(p.id, banned ? 'ban' : 'kick', to + ' (' + mm.kicks + ')');
-        this.send(target, { t: 'kicked', by: p.name, banned, kicks: mm.kicks });
-        try { target.close(banned ? 4006 : 4005, banned ? 'banned' : 'kicked'); } catch {}
-        this.others(target, { t: 'member', ...this.pubMember(to), kicked: true, by: p.name });
-        break;
-      }
       case 'hall': this.onHall(ws, p, m); break;
       case 'house': { // place your one house; it can't be moved afterwards
         const mm = this.members.get(p.id), x = +m.x, z = +m.z;
-        if (!mm || !mm.ready || mm.house || !['mayor', 'co_mayor', 'resident'].includes(this.roleOf(p.id))) return;
+        if (!mm || !mm.ready || mm.house || !['mayor', 'co_mayor', 'islander'].includes(this.roleOf(p.id))) return;
         if (!Number.isFinite(x) || !Number.isFinite(z) || Math.hypot(x, z) > 34) return;
         for (const o of this.members.values()) if (o.house && Math.hypot(o.house.x - x, o.house.z - z) < 4.2) return this.send(ws, { t: 'house_no' });
         mm.house = { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, rot: Math.round((+m.rot || 0) * 100) / 100 }; mm.ready = false;
         this.persist(p.id); this.log(p.id, 'house', mm.house.x + ',' + mm.house.z);
         this.ctx.waitUntil(sheets(this.env, 'addStats', { island_code: this.island.code, items_placed: 1 }).catch(() => {}));
         this.others(null, { t: 'member', ...this.pubMember(p.id) });
+        break;
+      }
+      case 'house_style': { // colours for your own house: roof, walls, mailbox
+        const mm = this.members.get(p.id), hex = v => /^#[0-9a-f]{6}$/i.test(String(v || '')) ? String(v).toLowerCase() : '';
+        if (!mm || !mm.house) return;
+        mm.style = { roof: hex(m.roof), wall: hex(m.wall), mail: hex(m.mail) };
+        this.persist(p.id); this.others(null, { t: 'member', ...this.pubMember(p.id) });
         break;
       }
       case 'thomas_house': { // Thomas hands the mayor their house in the intro
@@ -353,7 +339,10 @@ export class Island extends DurableObject {
     if (!p.ready) return;
     this.others(null, { t: 'leave', id: p.id });
     if (this.hall && this.hall.by === p.id) this.endHall('left');
-    else if (this.hall && this.hall.vote) this.tryResolve();
+    else if (this.hall) {
+      if (this.hall.floor === p.id) { this.hall.floor = this.hall.by; this.others(null, { t: 'hall', op: 'floor', id: this.hall.by, name: this.hall.name }); }
+      if (this.hall.vote) this.tryResolve();
+    }
     const newHost = this.hostId();
     if (newHost && newHost !== oldHost) { this.others(null, { t: 'host', host: newHost, tzo: this.hostTzo() }); this.log(newHost, 'host_key', 'from ' + p.id); }
     this.log(p.id, 'leave', p.name);
@@ -367,12 +356,12 @@ export class Island extends DurableObject {
   roleOf(id) { if (this.island && id === this.island.owner) return 'mayor'; const m = this.members.get(id); return m ? m.role : 'visitor'; }
   member(id) { let m = this.members.get(id); if (!m) { m = { name: this.nameOf(id) || '', role: 'visitor', kicks: 0, ready: false, house: null }; this.members.set(id, m); } if (id === this.island.owner) m.role = 'mayor'; return m; }
   nameOf(id) { for (const q of this.players.values()) if (q.id === id) return q.name; const m = this.members.get(id); return m && m.name; }
-  pubMember(id) { const m = this.members.get(id) || {}; return { id, name: m.name || this.nameOf(id) || '', role: this.roleOf(id), kicks: m.kicks | 0, ready: !!m.ready, house: m.house || null }; }
+  pubMember(id) { const m = this.members.get(id) || {}; return { id, name: m.name || this.nameOf(id) || '', role: this.roleOf(id), kicks: m.kicks | 0, ready: !!m.ready, house: m.house || null, style: m.style || null }; }
   memberList() { const ids = new Set([...this.members.keys()]); if (this.island.owner) ids.add(this.island.owner); return [...ids].map(id => this.pubMember(id)); }
   persist(id) {
     const m = this.member(id), h = m.house;
     this.ctx.waitUntil(sheets(this.env, 'setMember', { island_code: this.island.code, player_id: id, username: m.name || this.nameOf(id) || '', role: this.roleOf(id), kicks: m.kicks | 0,
-      house_ready: !!m.ready, house_x: h ? h.x : '', house_z: h ? h.z : '', house_rot: h ? h.rot : '' }).catch(e => console.log('setMember failed', e.message || e)));
+      house_ready: !!m.ready, house_x: h ? h.x : '', house_z: h ? h.z : '', house_rot: h ? h.rot : '', roof_color: (m.style && m.style.roof) || '', wall_color: (m.style && m.style.wall) || '', mail_color: (m.style && m.style.mail) || '' }).catch(e => console.log('setMember failed', e.message || e)));
   }
 
   // ---------- town hall ----------
@@ -381,24 +370,71 @@ export class Island extends DurableObject {
     if (m.op === 'call') {
       if (!isAdmin(by) || h) return;
       const seats = this.list().map(q => q.id).filter(id => id !== p.id);
-      this.hall = { by: p.id, name: p.name, role: by, seats, vote: null };
+      this.hall = { by: p.id, name: p.name, role: by, seats, vote: null, floor: p.id };
       this.log(p.id, 'town_hall', seats.length + ' attending');
       return this.others(null, { t: 'hall', op: 'call', by: p.id, name: p.name, role: by, seats });
     }
     if (!h) return;
-    if (m.op === 'end' && h.by === p.id) return this.endHall('mayor');
-    if (m.op === 'invite' && h.by === p.id && !h.vote) {
-      const id = String(m.id || '');
-      if (!h.seats.includes(id) || this.roleOf(id) !== 'visitor' || !this.nameOf(id)) return;
-      h.vote = { id, name: this.nameOf(id), yes: new Set(), no: new Set() };
-      clearTimeout(h.timer); h.timer = setTimeout(() => this.tryResolve(true), 20000);
-      return this.others(null, { t: 'hall', op: 'vote', id, name: h.vote.name, secs: 20 });
-    }
     if (m.op === 'vote' && h.vote && p.id !== h.vote.id && (h.seats.includes(p.id) || h.by === p.id)) {
       if (h.vote.yes.has(p.id) || h.vote.no.has(p.id)) return;
       (m.yes ? h.vote.yes : h.vote.no).add(p.id);
       this.others(null, { t: 'hall', op: 'tally', yes: h.vote.yes.size, no: h.vote.no.size });
       return this.tryResolve();
+    }
+    // everything below is for whoever called the meeting, while they are still mayor or co-mayor
+    if (h.by !== p.id || !isAdmin(by)) return;
+    if (m.op === 'end') return this.endHall('mayor');
+    if (h.vote) return; // one thing at a time while the island votes
+    const id = String(m.id || ''), cur = this.roleOf(id), here = h.seats.includes(id) && !!this.nameOf(id);
+    if (m.op === 'floor') { // hand the dock to someone (or take it back); they can talk, nothing more
+      if (id !== p.id && !here) return;
+      h.floor = id; return this.others(null, { t: 'hall', op: 'floor', id, name: this.nameOf(id) || p.name });
+    }
+    if (!here || id === p.id) return;
+    if (m.op === 'promote') {
+      if (m.to === 'islander') { // the island votes on new islanders
+        if (cur !== 'visitor') return;
+        h.vote = { id, name: this.nameOf(id), yes: new Set(), no: new Set() };
+        clearTimeout(h.timer); h.timer = setTimeout(() => this.tryResolve(true), 20000);
+        return this.others(null, { t: 'hall', op: 'vote', id, name: h.vote.name, secs: 20 });
+      }
+      if (m.to === 'co_mayor') {
+        if (cur !== 'visitor' && cur !== 'islander') return;
+        const mm = this.member(id); mm.role = 'co_mayor'; mm.name = this.nameOf(id); if (!mm.house) mm.ready = true;
+        this.persist(id); this.log(p.id, 'promote', id + ' co_mayor');
+        this.others(null, { t: 'member', ...this.pubMember(id), by: p.name });
+        return this.others(null, { t: 'hall', op: 'cheer', id, name: mm.name, text: mm.name + ' is now a Co-Mayor!' });
+      }
+      if (m.to === 'mayor') { // hand over the island; the old mayor stays on as co-mayor
+        if (by !== 'mayor' || cur === 'banned') return;
+        const mm = this.member(id), old = this.member(p.id);
+        this.island.owner = id; old.role = 'co_mayor'; old.name = p.name; mm.name = this.nameOf(id); mm.role = 'visitor'; if (!mm.house) mm.ready = true;
+        this.ctx.waitUntil(sheets(this.env, 'setOwner', { island_code: this.island.code, owner_id: id }).catch(e => console.log('setOwner failed', e)));
+        this.persist(id); this.persist(p.id); this.log(p.id, 'new_mayor', id);
+        this.others(null, { t: 'owner', owner: id, members: this.memberList() });
+        return this.others(null, { t: 'hall', op: 'cheer', id, name: mm.name, text: mm.name + ' is the new Mayor!' });
+      }
+      return;
+    }
+    if (m.op === 'demote') { // mayor only: co-mayor to islander, islander to visitor (their house comes down)
+      if (by !== 'mayor') return;
+      const mm = this.member(id);
+      if (cur === 'co_mayor') mm.role = 'islander';
+      else if (cur === 'islander') { mm.role = 'visitor'; mm.house = null; mm.ready = false; }
+      else return;
+      this.persist(id); this.log(p.id, 'demote', id + ' ' + mm.role);
+      return this.others(null, { t: 'member', ...this.pubMember(id), by: p.name, demoted: true });
+    }
+    if (m.op === 'kick') { // 3 kicks and you're banned from this island (undo it in the Members tab)
+      if (id === this.island.owner) return;
+      let target = null; for (const [w, q] of this.players) if (q.id === id && q.ready) target = w;
+      if (!target) return;
+      const mm = this.member(id); mm.kicks = (mm.kicks | 0) + 1; const banned = mm.kicks >= 3; if (banned) mm.role = 'banned';
+      this.persist(id); this.log(p.id, banned ? 'ban' : 'kick', id + ' (' + mm.kicks + ')');
+      this.send(target, { t: 'kicked', by: p.name, banned, kicks: mm.kicks });
+      try { target.close(banned ? 4006 : 4005, banned ? 'banned' : 'kicked'); } catch {}
+      this.others(target, { t: 'member', ...this.pubMember(id), kicked: true, by: p.name });
+      return;
     }
   }
   tryResolve(timeUp) {
@@ -409,10 +445,10 @@ export class Island extends DurableObject {
     if (!done && !timeUp) return;
     clearTimeout(h.timer);
     const v = h.vote, yes = v.yes.size, no = v.no.size, pass = yes > no && online.has(v.id);
-    if (pass) { const mm = this.member(v.id); mm.role = 'resident'; mm.ready = !mm.house; mm.name = v.name; this.persist(v.id); }
+    h.vote = null;
+    if (pass) { const mm = this.member(v.id); mm.role = 'islander'; mm.ready = !mm.house; mm.name = v.name; this.persist(v.id); }
     this.log(h.by, 'vote', v.name + ' ' + yes + '-' + no + (pass ? ' joins' : ' declined'));
     this.others(null, { t: 'hall', op: 'result', id: v.id, name: v.name, pass, yes, no, member: pass ? this.pubMember(v.id) : null });
-    this.hall = null; // the meeting ends with the result (clients play the handshake first)
   }
   endHall(why) { const h = this.hall; if (!h) return; clearTimeout(h.timer); this.hall = null; this.others(null, { t: 'hall', op: 'end', why }); }
 
@@ -460,8 +496,8 @@ function isAdmin(role) { return role === 'mayor' || role === 'co_mayor'; }
 function memberFromRow(m) {
   const num = v => (v === '' || v == null || !Number.isFinite(+v)) ? null : +v;
   const hx = num(m.house_x), hz = num(m.house_z);
-  return { name: String(m.username || ''), role: ['co_mayor', 'resident', 'banned'].includes(String(m.role)) ? String(m.role) : 'visitor', kicks: +m.kicks || 0,
-    ready: String(m.house_ready).toUpperCase() === 'TRUE', house: hx != null && hz != null ? { x: hx, z: hz, rot: num(m.house_rot) || 0 } : null };
+  return { name: String(m.username || ''), role: String(m.role) === 'resident' ? 'islander' : ['co_mayor', 'islander', 'banned'].includes(String(m.role)) ? String(m.role) : 'visitor', kicks: +m.kicks || 0,
+    ready: String(m.house_ready).toUpperCase() === 'TRUE', style: m.roof_color || m.wall_color || m.mail_color ? { roof: String(m.roof_color || ''), wall: String(m.wall_color || ''), mail: String(m.mail_color || '') } : null, house: hx != null && hz != null ? { x: hx, z: hz, rot: num(m.house_rot) || 0 } : null };
 }
 
 function lookRow(p) {

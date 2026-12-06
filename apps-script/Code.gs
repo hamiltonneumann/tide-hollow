@@ -19,9 +19,9 @@ const TABS = {
   Visits:        ['island_code', 'player_id', 'first_joined_at', 'last_seen_at', 'intro_done'],
   Sessions:      ['at', 'island_code', 'player_id', 'event', 'detail'],
   WorldStats:    ['island_code', 'total_visits', 'unique_visitors', 'items_placed', 'shells_collected', 'fruit_picked', 'play_minutes', 'updated_at'],
-  // One row per player per island. Edit by hand to manage an island: role is visitor, resident, co_mayor or banned
+  // One row per player per island. Edit by hand to manage an island: role is visitor, islander, co_mayor or banned
   // (the mayor is always Islands.owner_id). To lift a ban set role to visitor and kicks to 0. Clear house_x and house_z to let someone place their house again.
-  Members:       ['island_code', 'player_id', 'username', 'role', 'kicks', 'house_ready', 'house_x', 'house_z', 'house_rot', 'joined_at', 'updated_at'],
+  Members:       ['island_code', 'player_id', 'username', 'role', 'kicks', 'house_ready', 'house_x', 'house_z', 'house_rot', 'joined_at', 'updated_at', 'roof_color', 'wall_color', 'mail_color'],
 };
 const KEYS = { Accounts: ['player_id'], Players: ['player_id'], Customization: ['player_id'], Islands: ['island_code'],
                Visits: ['island_code', 'player_id'], WorldStats: ['island_code'], Members: ['island_code', 'player_id'] };
@@ -109,6 +109,7 @@ const ACTIONS = {
     upsert('Islands', { island_code, last_saved_at: now(), save_version: v, players_online: players_online == null ? island.players_online : players_online });
     return { save_version: v };
   },
+  setOwner({ island_code, owner_id }) { upsert('Islands', { island_code, owner_id }); return true; }, // the mayor handed the island to someone
   setOnline({ island_code, players_online }) { upsert('Islands', { island_code, players_online }); return true; },
 
   // Visits: returns whether this player still needs the wake-up intro on this island.
@@ -125,7 +126,7 @@ const ACTIONS = {
   },
   introDone({ island_code, player_id }) { upsert('Visits', { island_code, player_id, intro_done: true }); return true; },
 
-  // Members: roles (co_mayor, resident, banned), kick counts and houses for each island.
+  // Members: roles (co_mayor, islander, banned), kick counts and houses for each island.
   getMembers({ island_code }) { return rows('Members').filter(r => r.island_code === String(island_code)); },
   setMember(m) {
     if (!m.island_code || !m.player_id) throw new Error('island_code and player_id required');
