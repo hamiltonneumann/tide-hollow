@@ -1354,7 +1354,7 @@ function talkThomas(){if(thomas.talk>0&&!$('#bubble').classList.contains('hide')
  else if(mayorNeedsHouse()){srv({t:'thomas_house'});line=`You're the mayor of ${island.name}! Every mayor needs a home, so this little house is for you. Take it out of your backpack and build it somewhere nice. Choose well: it stays put!`}
  else if(P.thomasMail|0){const g=P.thomasMail|0;line=g>1?`Thank you for the ${g} photos, ${nm}! They're going straight on my fridge.`:`Thank you for the photo, ${nm}! It's going straight on my fridge.`;P.thomasMail=0;save('thomas mail')}
  else if(P.thomasQ&&P.thomasQ.length){const k=P.thomasQ.shift();store.set('th_player',P);line=k<0?'That\'s all for now. Come and talk to me any time for more tips!':TIPS[k];thomas.lastNew=now}
- else if(!thomas.lastNew||now-thomas.lastNew>60000){thomas.lastNew=now;line=`Hi ${nm}! ${(P.tipN|0)%2?TIPS[[3,5,7,8,0,1,2,4,6][((P.tipN|0)>>1)%9]]:islandFact()}`;P.tipN=(P.tipN|0)+1;store.set('th_player',P)}
+ else if(!thomas.lastNew||now-thomas.lastNew>60000){thomas.lastNew=now;line=`${Math.random()<.25?pick(Math.random,[`Hi ${nm}! `,`Oh, ${nm}! `,`Hey there, ${nm}! `]):''}${(P.tipN|0)%2?TIPS[[3,5,7,8,0,1,2,4,6][((P.tipN|0)>>1)%9]]:islandFact()}`;P.tipN=(P.tipN|0)+1;store.set('th_player',P)}
  else line=SMALL[Math.floor(Math.random()*SMALL.length)].replace('NAME',nm);/* no new tip yet: a bit of small talk */
  sayThomas(line)}
 const SMALL=['Oh, hello again, NAME!','Lovely day for a walk, isn\'t it?','Come back in a little while. I\'ll think of another tip!','I was just counting the trees. I lost count.','Have you been down to the dock lately?'];
