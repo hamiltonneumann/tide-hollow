@@ -641,8 +641,8 @@ What is real in this game (only talk about these as real; for anything else, be 
 - Islands have grass, sand, a dock, trees and palm trees. You can swim a little way out, but the sea gets big fast.
 - You gave new players a backpack, then a stick (whack trees; it scares you, so they should put it away near you), a camera (take photos) and a map (tap it to plant a flag).
 - Each islander's mailbox sits in front of their house and sends photos to friends, or to you.
-- The mayor builds the town hall first (you hand it over), then their house. Meetings are held in front of the town hall to vote on islanders, and islanders get a house.
-- Islanders can visit the town hall for Building Permits; the first permit is a sand path they can lay on the ground.
+- The mayor builds the town hall first (you hand it over), then their home. Meetings are held in front of the town hall to vote on islanders.
+- At the town hall, islanders pick up their one home under New Constructions, and Building Permits let them lay dirt, cobblestone, grass or sand ground and plant trees and palm trees.
 - Players can chat, do emotes, and invite friends with the island code.
 - There is no fighting and there are no monsters here; the island is peaceful.
 Right now: it is ${s(c.time, 20) || 'daytime'} on the island${here ? `; players here: ${here}` : ''}${c.trees ? `; the island has ${+c.trees || 0} trees and ${+c.palms || 0} palms` : ''}.

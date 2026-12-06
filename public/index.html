@@ -118,7 +118,7 @@ textarea{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background
 /* overlays */
 .modal{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(58,35,66,.45);padding:max(10px,var(--st)) max(12px,var(--sr)) max(10px,var(--sb)) max(12px,var(--sl))}
 .modal .card{width:min(520px,100%);max-height:100%;overflow:hidden;padding:16px 18px 18px;position:relative;display:flex;flex-direction:column}
-.modal .card>*{flex:none}.modal .flist,.modal .pgrid,#pgrid,#pkList,#mailList{flex:1 1 auto;min-height:0;overflow:auto}/* only a long list scrolls, inside the panel */
+.modal .card>*{flex:none}.modal .flist,.modal .pgrid,#pgrid,#pkList,#mailList,#twItems,#twConsItems{flex:1 1 auto;min-height:0;overflow:auto}/* only a long list scrolls, inside the panel */
 .modal h2{margin:0 0 8px;font-size:28px;line-height:1.05;min-height:44px;padding-right:52px;display:flex;align-items:center}
 .x{position:absolute;z-index:3;top:10px;right:10px;width:44px;height:44px;border-radius:12px;border:3px solid var(--ink);background:#fff;font-weight:800;font-size:20px}
 .menu{display:grid;gap:10px;margin-top:8px}
@@ -189,6 +189,7 @@ input[type=range]{width:100%;accent-color:var(--coral);height:40px}
 .slot.full{border:3px solid var(--ink);background:#fff;display:grid;place-items:center}
 .slot.lift{opacity:.35}#bBag.lift svg{opacity:.35}.slot.hover{background:rgba(255,201,60,.45);border-style:solid}
 .bagghost{position:absolute;z-index:30;width:52px;height:52px;margin:-26px 0 0 -26px;border:3px solid var(--ink);border-radius:12px;background:#fff;display:grid;place-items:center;pointer-events:none;box-shadow:0 6px 0 var(--ink);transform:rotate(-6deg) scale(1.1);transition:transform .12s,opacity .12s}.bagghost svg{width:70%;height:70%}.bagghost.out{transform:rotate(8deg) scale(.95);opacity:.9;border-style:dashed}
+.nb{position:absolute;top:-5px;right:-5px;width:14px;height:14px;border-radius:50%;background:#ff5d8f;border:2.5px solid var(--ink);box-shadow:0 0 0 2px #fff;pointer-events:none;animation:nbPop .5s cubic-bezier(.3,1.7,.5,1)}@keyframes nbPop{from{transform:scale(0)}}
 .slot.on{background:var(--sun);box-shadow:0 0 0 3px #fff,0 0 0 6px var(--ink)}
 .slot span{position:absolute;left:4px;top:-1px;font-size:12px;font-weight:800}
 .slot svg{width:70%;height:70%}
@@ -278,7 +279,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 /* buttons: smooth (no grain, hamilton), with a soft top shine and a darker lip, so they read as separate from the grainy cards */
 .grain .btn{background-image:linear-gradient(rgba(255,255,255,.3),rgba(255,255,255,0) 55%)!important;background-size:100% 100%!important;background-repeat:no-repeat!important;box-shadow:0 4px 0 var(--ink),inset 0 -4px 0 rgba(58,35,66,.16)}.grain .btn:active{box-shadow:0 1px 0 var(--ink),inset 0 -2px 0 rgba(58,35,66,.16)}.grain .btn.ghost{background-color:#fff}</style>
 <style>/* town hall menu */
-.twlist{display:flex;flex-direction:column;gap:10px}.twlist .btn{justify-content:center;text-align:center}
+.twlist{display:flex;flex-direction:column;gap:10px}.modal .card>.twlist{min-height:0;flex:0 1 auto}#twItems,#twConsItems{padding:2px;overscroll-behavior:contain}.twlist>.btn,.twlist>p{flex:none}.twlist .btn{justify-content:center;text-align:center}
 .twitem{display:flex;align-items:center;gap:12px;padding:8px 10px;border:3px solid var(--ink);border-radius:16px;background:#fff;margin-bottom:4px}.twitem .ic{width:44px;height:44px;flex:0 0 44px}.twitem .ic svg{width:100%;height:100%}.twitem b{flex:1;font-size:17px}.twitem .btn{flex:0 0 auto;min-height:38px}
 </style></head>
 <body>
@@ -442,7 +443,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 <div id="mTown" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2 id="twTitle">Town Hall</h2>
   <div id="twMain" class="twlist"><button class="btn alt" id="twPermits" type="button">Building Permits</button><button class="btn sun" id="twNew" type="button">New Constructions</button></div>
   <div id="twPerm" class="twlist hide"><p class="muted" style="margin:0 0 8px">Take a permit to build with. Drop it and it goes back to the town hall.</p><div id="twItems"></div><button class="btn ghost" data-twback type="button">Back</button></div>
-  <div id="twCons" class="twlist hide"><p class="muted" style="margin:0 0 8px">Nothing new to build yet. Check back soon!</p><button class="btn ghost" data-twback type="button">Back</button></div></div></div>
+  <div id="twCons" class="twlist hide"><p class="muted" style="margin:0 0 8px">Big builds for the island. One home per islander.</p><div id="twConsItems"></div><button class="btn ghost" data-twback type="button">Back</button></div></div></div>
 <div id="mLeave" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Leave the island?</h2>
   <p class="muted" id="leaveTxt" style="margin:0 0 12px"></p>
   <div class="row2"><button class="btn ghost" data-close>Stay</button><button class="btn" id="bLeave">Head home</button></div>
@@ -1191,9 +1192,12 @@ const INAME={sign:'Sign',axe:'Stick',path:'Dirt path',cobble:'Cobblestone path',
 const slotOpen=i=>i<POCKETS||(!!P.pack&&i<INV_N);
 function freeSlot(){for(let i=0;i<INV_N;i++)if(slotOpen(i)&&!P.inv[i])return i;return-1}
 /* the inventory button shows what you're holding, else your backpack, else nothing (an empty dashed box) */
-function renderBagIcon(){/* what you hold fills the button; else the worn pack; solid while the pack is on, dashed without it */const b=$('#bBag'),h=P.eq&&ICON[P.eq]?P.eq:null;b.innerHTML=h?ICON[h]:P.pack?ICON.backpack:'';b.classList.toggle('worn',!!P.pack);b.classList.toggle('nopack',!P.pack&&!h);b.setAttribute('aria-label','Inventory');b.title='Inventory'}
-function renderBag(){const cell=i=>{const k=P.inv[i];return k?`<button data-slot="${i}" class="slot full ${P.eq===k||(k==='map'&&mapOpen)?'on':''}" data-item="${k}" aria-label="${INAME[k]}${P.eq===k?', holding: tap to put away':''}" title="${INAME[k]}">${ICON[k]}</button>`:`<div class="slot" data-slot="${i}" aria-hidden="true"></div>`};
- $('#bag').innerHTML=cell(0)+cell(1)+(P.pack?'<div class="bsep" aria-hidden="true"></div>'+[2,3,4,5].map(cell).join(''):'')}
+/* new items (hamilton): a dot on the inventory button, and on the item itself while the inventory is open; seen once you close it, tap it or hold it */
+let invSnap=null;function invKnown(){const k=new Set([...P.inv,...(P.packInv||[])].filter(Boolean));if(P.pack)k.add('backpack');return k}
+function noteInv(){const cur=invKnown();P.newI=(P.newI||[]).filter(k=>cur.has(k)&&k!==P.eq);if(invSnap)for(const k of cur)if(!invSnap.has(k)&&k!==P.eq&&!P.newI.includes(k))P.newI.push(k);invSnap=cur}
+function renderBagIcon(){noteInv();/* what you hold fills the button; else the worn pack; solid while the pack is on, dashed without it */const b=$('#bBag'),h=P.eq&&ICON[P.eq]?P.eq:null;b.innerHTML=h?ICON[h]:P.pack?ICON.backpack:'';b.classList.toggle('worn',!!P.pack);b.classList.toggle('nopack',!P.pack&&!h);b.setAttribute('aria-label','Inventory');b.title='Inventory';if(P.newI.length&&!bagOpen)b.insertAdjacentHTML('beforeend','<i class="nb" aria-hidden="true"></i>')}
+function renderBag(){noteInv();const cell=i=>{const k=P.inv[i];return k?`<button data-slot="${i}" class="slot full ${P.eq===k||(k==='map'&&mapOpen)?'on':''}" data-item="${k}" aria-label="${INAME[k]}${P.newI.includes(k)?', new':''}${P.eq===k?', holding: tap to put away':''}" title="${INAME[k]}">${ICON[k]}${P.newI.includes(k)?'<i class="nb" aria-hidden="true"></i>':''}</button>`:`<div class="slot" data-slot="${i}" aria-hidden="true"></div>`};
+ $('#bag').innerHTML=cell(0)+cell(1)+(P.pack?'<div class="bsep" aria-hidden="true"></div>'+[2,3,4,5].map(cell).join(''):'');renderBagIcon()}
 function renderEq(){renderBagIcon();const c=$('#eqChip'),show=mode==='play'&&!!P.eq&&!bagOpen&&P.eq!=='sign'&&!hall;c.classList.toggle('hide',!show);document.documentElement.classList.toggle('camon',P.eq==='camera');$('#bBag').classList.toggle('on',bagOpen)}
 /* putting the backpack on: it leaves your pockets, shows on your back and opens 4 more slots */
 function wearPack(){const i=P.inv.indexOf('backpack');if(i<0||P.pack)return;P.inv[i]=null;P.pack='brown';P.app.pack='brown';const pi=P.packInv||[];for(let n=0;n<4;n++)P.inv[POCKETS+n]=pi[n]||null;P.packInv=null;save('backpack on',true);
@@ -1205,7 +1209,7 @@ function packOff(){/* shared by taking the backpack off and dropping it: what's 
  if(me){makeMe();NET.send({t:'look',app:P.app,name:P.username})}return inside}
 function unwearPack(j){const inside=packOff();if(!inside)return;P.inv[j]='backpack';P.packInv=inside;save('backpack off',true);renderBagIcon();renderBag();tapSound()}
 function dropWornPack(){const inside=packOff();if(!inside)return;save('backpack dropped',true);spawnDrops(['backpack',...inside.filter(Boolean)]);renderBagIcon();renderBag()}
-function toggleBag(v){bagOpen=v===undefined?!bagOpen:v;if(bagOpen&&!$('#chatBar').classList.contains('hide'))closeChat();renderBag();$('#bag').classList.toggle('hide',!bagOpen);document.documentElement.classList.toggle('bagopen',bagOpen);renderEq()}
+function toggleBag(v){const was=bagOpen;bagOpen=v===undefined?!bagOpen:v;if(was&&!bagOpen&&P.newI&&P.newI.length){P.newI=[];store.set('th_player',P)}if(bagOpen&&!$('#chatBar').classList.contains('hide'))closeChat();renderBag();$('#bag').classList.toggle('hide',!bagOpen);document.documentElement.classList.toggle('bagopen',bagOpen);renderEq()}
 function equip(k){if(k==='backpack'){wearPack();return}if(k&&!P.inv.includes(k))k=null;camZoom=1;if((k==='house'||k==='townhall')&&P.eq!==k){if(hall){toast('Not during a town meeting');return}}cancelHousePlace();if(k==='map'){toggleBag(false);mapTool();return}/* the map is read, not held */if(k)closeMap();camPitch=0;if(k&&k===P.eq)k=null;P.eq=k||null;store.set('th_player',P);if(me)setHeld(me.c,P.eq);NET.fx(7,P.eq?ITEM_ID[P.eq]:0);
  if(P.eq==='sign'&&mode==='play')startPlacing();else cancelPlacing();if((P.eq==='house'||P.eq==='townhall')&&mode==='play')startHousePlace(P.eq);pathHL.visible=isPermit(P.eq)&&mode==='play';if(!placing)$('#cancelPlace').classList.add('hide');/* the red X next to the bag puts the permit away */renderBag();renderEq()}
 $('#bag').addEventListener('click',e=>{if(bagDrag.ate){bagDrag.ate=false;return}if(e.isTrusted&&bagDrag.tapT&&performance.now()-bagDrag.tapT<800){bagDrag.tapT=0;return}const b=e.target.closest('[data-item]');if(b)equip(b.dataset.item)});
@@ -1244,7 +1248,7 @@ function addDrop(item){if(drops.some(d=>d.id===item.id))return drops.find(d=>d.i
  g.scale.setScalar(1.35);g.position.set(item.x,groundY(item.x,item.z),item.z);islandG.add(g);const now=performance.now(),d={...item,g,it,t:0,born:now-(item.age||0),exp:now+DROP_LIFE-(item.age||0)};drops.push(d);return d}
 function removeDrop(id){const d=drops.find(q=>q.id===id);if(!d)return null;islandG.remove(d.g);drops.splice(drops.indexOf(d),1);return d}
 function nearDrop(){if(!me)return null;let best=null,bd=1.9;for(const d of drops){if(d.pending)continue;const dd=Math.hypot(d.x-me.pos.x,d.z-me.pos.z);if(dd<bd){bd=dd;best=d}}return best}
-function grantItem(k){const i=freeSlot();if(i<0)return false;P.inv[i]=k;store.set('th_player',P);renderBag();toast('Picked up the '+INAME[k].toLowerCase());tapSound();return true}
+function grantItem(k){const i=freeSlot();if(i<0)return false;P.inv[i]=k;store.set('th_player',P);renderBag();tapSound();const bb=$('#bBag');bb.classList.remove('boing');void bb.offsetWidth;bb.classList.add('boing');setTimeout(()=>bb.classList.remove('boing'),400);return true}
 function pickUp(d){if(freeSlot()<0){toast(P.pack?'Your backpack is full':'Your pockets are full');return}
  /* reach down with a hand, same as a whack, so everyone sees the grab */stopEmote();me.yaw=Math.atan2(d.x-me.pos.x,d.z-me.pos.z);me.c.act=null;startAct(me.c,'whack',()=>{});NET.fx(4);
  if(NET.on&&NET.ws&&NET.ws.readyState===1){d.pending=true;NET.send({t:'pick',id:d.id});setTimeout(()=>{d.pending=false},3000);return}
@@ -1502,7 +1506,7 @@ function talkThomas(){if(thomas.talk>0&&!$('#bubble').classList.contains('hide')
  else if(!P.gotKit){giveThomas(['axe','camera','map']);P.gotKit=true;P.thomasQ=[];save('thomas kit',true);return sayPages([`That backpack suits you, ${nm}!`,'Now you have room for these: a stick, a camera and a map.',TIPS[0],TIPS[1],TIPS[2],TIPS[4],TIPS[6],'That\'s all for now. Come and talk to me any time!'])}
  else if(mayorNeedsTH()){sticky=true;srv({t:'thomas_th'});return sayPages([`You're the mayor of ${island.name}! Every island needs a town hall before anything else.`,'Here it is, in your pockets. Hold it and pick a nice open spot: it\'s big, and once it\'s built it stays put.','Islanders can visit the town hall for building permits, and town meetings happen right out front.','Build it, then come and see me. I\'ll have your house ready!'])}
  else if(roleOf(myId())==='mayor'&&civic.thReady&&!civic.th){sticky=true;line='Build the town hall first! Hold it from your pockets and find a big open spot. Then come back for your house.'}
- else if(mayorNeedsHouse()&&!P.inv.includes('house')){line=`Every mayor needs a home! Your house permit is waiting at the town hall: walk up to the door and open Building Permits.`}
+ else if(mayorNeedsHouse()&&!P.inv.includes('house')){line=`Every mayor needs a home! Your house permit is waiting at the town hall: walk up to the door and open New Constructions.`}
  else if(P.thomasMail|0){const g=P.thomasMail|0;line=g>1?`Thank you for the ${g} photos, ${nm}! They're going straight on my fridge.`:`Thank you for the photo, ${nm}! It's going straight on my fridge.`;P.thomasMail=0;save('thomas mail')}
  else if(P.thomasQ&&P.thomasQ.length){const k=P.thomasQ.shift();store.set('th_player',P);line=k<0?'That\'s all for now. Come and talk to me any time for more tips!':TIPS[k];thomas.lastNew=now}
  else if(!thomas.lastNew||now-thomas.lastNew>60000){thomas.lastNew=now;line=`${Math.random()<.25?pick(Math.random,[`Hi ${nm}! `,`Oh, ${nm}! `,`Hey there, ${nm}! `]):''}${(P.tipN|0)%2?TIPS[[3,5,7,8,0,1,2,4,6][((P.tipN|0)>>1)%9]]:islandFact()}`;P.tipN=(P.tipN|0)+1;store.set('th_player',P)}
@@ -1766,12 +1770,12 @@ $('#bGo').onclick=()=>{const code=$('#iCode').value;if(!/^[A-Z0-9]{4}-[A-Z0-9]{4
  if(!is){const r=mulberry(hash(code));is={code,name:islandName(r),seed:hash(code),owner:'remote',created:Date.now(),items:[],remote:true};DB.putIsland(is)}
  else if(is.owner===P.id)join=false;enter(is,join)};
 /* each island has its own kit: arriving somewhere new means empty pockets and meeting Thomas again; level and looks come with you */
-const KIT_KEYS=['inv','pack','packInv','eq','metThomas','gotKit','thomasQ'];
+const KIT_KEYS=['inv','pack','packInv','eq','metThomas','gotKit','thomasQ','newI'];
 function switchKit(code){if(!code||P.kitCode===code)return;P.kits=P.kits||{};
  if(P.kitCode){const k={};for(const n of KIT_KEYS)k[n]=P[n]===undefined?null:JSON.parse(JSON.stringify(P[n]));P.kits[P.kitCode]=k}
  const k=P.kitCode?P.kits[code]:null;/* first time after this update: what you're carrying stays with the island you're on now */
  if(P.kitCode){if(k)for(const n of KIT_KEYS)P[n]=k[n];else{P.inv=Array(INV_N).fill(null);P.pack=null;P.packInv=null;P.eq=null;P.metThomas=false;P.gotKit=false;P.thomasQ=[]}}
- if(!Array.isArray(P.inv)||P.inv.length!==INV_N)P.inv=Array(INV_N).fill(null);P.kitCode=code;P.app.pack=P.pack||null;store.set('th_player',P);renderBag();renderBagIcon()}
+ if(!Array.isArray(P.inv)||P.inv.length!==INV_N)P.inv=Array(INV_N).fill(null);P.kitCode=code;P.app.pack=P.pack||null;P.newI=P.newI||[];invSnap=null;store.set('th_player',P);renderBag();renderBagIcon()}
 function loadIsland(is,demo){if(!demo)switchKit(is.code);island=is;cancelPlacing();buildIsland(is.seed);makeThomas(is.seed);loadSigns(is.items);for(const b of bots)scene.remove(b.c.g);bots=[];party=[]}
 function enter(is,joining){$('#title').classList.add('hide');is.last=Date.now();DB.putIsland(is);loadIsland(is);
  if(joining){const r=mulberry(hash(is.code)+1);addBot(pick(r,FRIENDS),randomApp(r),true);party[0].joined-=99999}
@@ -1801,7 +1805,7 @@ $('#skip').onclick=()=>{if(mode==='intro')finishIntro()};
 
 /* ---------- island map ---------- */
 // Pull out a paper map: the camera moves in over your shoulder and the map shows the island, signs, Thomas and everyone here. Walking puts it away.
-const MAPW=1.12,MAPH=.8,MW=768,MH=548,MK=4/3;const mapLook={x:0,y:0,on:false,k:0};let mapOpen=false,mapBaseCv=null,mapBaseKey='',mapT=0;
+const MAPW=1.12,MAPH=.8,MW=768,MH=548,MK=4/3;const mapLook={x:0,y:0,on:false,k:0};let mapOpen=false,mapBaseCv=null,mapBaseKey='',mapT=0,mapV=0;/* mapV: bumped whenever ground, trees or buildings change, so the paper map redraws */
 const mapCv=document.createElement('canvas');mapCv.width=MW*MK;mapCv.height=MH*MK;const mapTex=new THREE.CanvasTexture(mapCv);mapTex.anisotropy=8;
 function mapMesh(c){const g=new THREE.Group(),piv=new THREE.Group();piv.rotation.y=Math.PI;g.add(piv);const tilt=new THREE.Group();tilt.rotation.x=-.55;piv.add(tilt);
  const paper=new THREE.Group();tilt.add(paper);
@@ -1818,7 +1822,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==
 const MS=5.15,MCX=MW/2,MCY=MH/2+16,mX=x=>MCX+x*MS,mY=z=>MCY+z*MS;
 function mapFont(px,w){return(w||700)+' '+px+'px '+getComputedStyle(document.body).fontFamily}
 function islandPath(x,r){x.beginPath();for(let i=0;i<=120;i++){const a=i/120*Math.PI*2,R=r*shapeF(a);i?x.lineTo(mX(Math.cos(a)*R),mY(Math.sin(a)*R)):x.moveTo(mX(Math.cos(a)*R),mY(Math.sin(a)*R))}x.closePath()}
-function mapBase(){const key=(island&&island.seed)+'|'+signs.length+'|'+signs.map(g=>g.x.toFixed(1)).join();if(mapBaseCv&&key===mapBaseKey)return mapBaseCv;mapBaseKey=key;
+function mapBase(){const key=(island&&island.seed)+'|'+mapV+'|'+signs.length+'|'+signs.map(g=>g.x.toFixed(1)).join();if(mapBaseCv&&key===mapBaseKey)return mapBaseCv;mapBaseKey=key;
  const cv=mapBaseCv||document.createElement('canvas');cv.width=MW;cv.height=MH;const x=cv.getContext('2d'),rr=mulberry(7);
  x.fillStyle='#f3e2b8';x.fillRect(0,0,MW,MH);for(let i=0;i<900;i++){x.fillStyle=`rgba(${rr()<.5?'120,80,30':'255,255,255'},${.03+rr()*.06})`;x.fillRect(rr()*MW,rr()*MH,1+rr()*3,1+rr()*3)}
  // sea, with the swimmable shallows a paler band
@@ -1830,8 +1834,20 @@ function mapBase(){const key=(island&&island.seed)+'|'+signs.length+'|'+signs.ma
  // dock
  x.fillStyle='#c98d5a';x.strokeStyle='#3a2342';x.lineWidth=2;x.fillRect(mX(dockX[0]),mY(-1.5),(dockX[1]-dockX[0])*MS,3*MS);x.strokeRect(mX(dockX[0]),mY(-1.5),(dockX[1]-dockX[0])*MS,3*MS);
  for(let px=dockX[0]+1.1;px<dockX[1];px+=1.1){x.beginPath();x.moveTo(mX(px),mY(-1.5));x.lineTo(mX(px),mY(1.5));x.lineWidth=1;x.stroke()}
+ // painted ground: paths, cobbles and re-turfed grass or sand, cell by cell
+ const GC={path:'#b98a5e',cobble:'#b9b3ab',grass:'#7fd86a',sand:'#ffe1a0'};
+ for(const[key,v]of gOv){const c=GC[v];if(!c)continue;const[gx,gz]=key.split(',').map(Number);x.fillStyle=c;x.fillRect(Math.floor(mX(gx)),Math.floor(mY(gz)),Math.ceil(MS)+1,Math.ceil(MS)+1)}
+ for(const[key,v]of gOv){if(v!=='cobble')continue;const[gx,gz]=key.split(',').map(Number);x.fillStyle='rgba(58,35,66,.28)';x.fillRect(mX(gx+.2),mY(gz+.25),1.6,1.6);x.fillRect(mX(gx+.65),mY(gz+.6),1.6,1.6)}
+ // the town hall and everyone's homes, in their own colours
+ const bld=(cx,cz,rot,w,d,fill,roof,ridge)=>{x.save();x.translate(mX(cx),mY(cz));x.rotate(-rot);x.scale(1.5,1.5);x.strokeStyle='#3a2342';x.lineWidth=2;
+  x.fillStyle=fill;x.fillRect(-w/2*MS,-d/2*MS,w*MS,d*MS);x.strokeRect(-w/2*MS,-d/2*MS,w*MS,d*MS);
+  const rw=(w-.5)*MS/2,rd=(d-.5)*MS/2;x.fillStyle=roof;x.fillRect(-rw,-rd,rw*2,rd*2);x.lineWidth=1.5;x.strokeRect(-rw,-rd,rw*2,rd*2);x.beginPath();
+  if(ridge){x.moveTo(-rw,0);x.lineTo(rw,0)}else{x.moveTo(-rw,-rd);x.lineTo(rw,rd);x.moveTo(rw,-rd);x.lineTo(-rw,rd)}x.stroke();
+  x.fillStyle='#8b5a3c';x.fillRect(-2.5,d/2*MS-1,5,3.5);x.restore()};
+ if(civic.th)bld(civic.th.x,civic.th.z,0,7,3.2,'#ffffff','#5b8def',true);
+ for(const id in houses){const h=houses[id];bld(h.x,h.z,h.rot||0,3.4,2.8,vacantHome(id)?'#d9d2c4':(h.wall||'#fff1d0'),vacantHome(id)?'#a59c8c':h.roof||'#ff7a6b',false)}
  // trees and palms
- for(const t of trees){const px=mX(t.x),py=mY(t.z),palm=Math.hypot(t.x,t.z)>29;x.lineWidth=2;x.strokeStyle='#3a2342';
+ for(const t of trees){const px=mX(t.x),py=mY(t.z),palm=!!t.palm;x.lineWidth=2;x.strokeStyle='#3a2342';
   if(palm){x.fillStyle='#4cc46a';x.beginPath();for(let i=0;i<10;i++){const a=i/10*Math.PI*2,r=i%2?3:8;x.lineTo(px+Math.cos(a)*r,py+Math.sin(a)*r)}x.closePath();x.fill();x.stroke()}
   else{x.fillStyle='#2e9e5b';x.beginPath();x.arc(px,py,7,0,7);x.fill();x.stroke();x.fillStyle='rgba(255,255,255,.35)';x.beginPath();x.arc(px-2,py-2,2.5,0,7);x.fill()}}
  // signs
@@ -2200,14 +2216,14 @@ function houseMesh(col,ghost,wallC){const g=new THREE.Group(),M=c=>{const m=tm(c
  if(!ghost){feltify(g);addOutline(g)}return g}
 const vacantHome=id=>!['mayor','co_mayor','islander'].includes(roleOf(id));/* its owner isn't an islander any more: locked until they are again */
 function houseKey(m){return JSON.stringify([m.house||null,m.style||null,vacantHome(m.id)])}
-function addHouse(m,pop){if(!m.house||houses[m.id])return;const h=m.house,st=m.style||{},isMe=m.id===myId(),p=party.find(q=>q.id===m.id),col=st.roof||(isMe?P.app.topC:p&&p.app&&p.app.topC)||'#ff7a6b';
+function addHouse(m,pop){mapV++;if(!m.house||houses[m.id])return;const h=m.house,st=m.style||{},isMe=m.id===myId(),p=party.find(q=>q.id===m.id),col=st.roof||(isMe?P.app.topC:p&&p.app&&p.app.topC)||'#ff7a6b';
  const g=houseMesh(col,false,st.wall);g.position.set(h.x,groundY(h.x,h.z),h.z);g.rotation.y=h.rot||0;islandG.add(g);
  const nm=m.name||'Someone',vac=vacantHome(m.id),lab=document.createElement('div');lab.className='htag hide'+(isMe&&!vac?' mine':'')+(vac?' vacant':'');
  lab.innerHTML=vac?'Islander\'s Home'+(roleOf(myId())==='mayor'?`<button type="button" class="hdel" data-hdel="${esc(m.id)}" aria-label="Remove this empty home">${TRASH_SVG}</button>`:''):esc(isMe?'Your house':nm+'\'s house')+(isMe?'<button type="button" data-hedit aria-label="Edit your house">'+PENCIL+'</button>':'');$('#app').appendChild(lab);lab.y=g.position.y+4.55;
  const col_={x:h.x,z:h.z,r:1.95,house:m.id};colliders.push(col_);
  let mb=null;if(!isMe||vac){mb=decoMailbox(h,st.mail);}
- houses[m.id]={g,lab,col:col_,mb,x:h.x,z:h.z,rot:h.rot||0,hk:houseKey(m),mail:st.mail||''};if(pop){puff(h.x,h.z,'#ffc93c',22);puff(h.x+1,h.z+1,'#ffffff',12)}if(isMe)placeMyMailbox()}
-function removeHouse(id){const h=houses[id];if(!h)return;islandG.remove(h.g);h.lab.remove();if(h.mb)islandG.remove(h.mb);const i=colliders.indexOf(h.col);if(i>=0)colliders.splice(i,1);delete houses[id]}
+ houses[m.id]={g,lab,col:col_,mb,x:h.x,z:h.z,rot:h.rot||0,roof:col,wall:st.wall,hk:houseKey(m),mail:st.mail||''};if(pop){puff(h.x,h.z,'#ffc93c',22);puff(h.x+1,h.z+1,'#ffffff',12)}if(isMe)placeMyMailbox()}
+function removeHouse(id){mapV++;const h=houses[id];if(!h)return;islandG.remove(h.g);h.lab.remove();if(h.mb)islandG.remove(h.mb);const i=colliders.indexOf(h.col);if(i>=0)colliders.splice(i,1);delete houses[id]}
 function mailSpot(h){const r=h.rot||0,c=Math.cos(r),s=Math.sin(r),lx=2.3,lz=1.9;return{x:h.x+lx*c+lz*s,z:h.z-lx*s+lz*c}}
 function decoMailbox(h,mc){const p=mailSpot(h),g=new THREE.Group();g.position.set(p.x,groundY(p.x,p.z),p.z);g.rotation.y=h.rot||0;g.scale.setScalar(1);/* door faces the camera; the box sits about chest high on an islander */
  const post=mesh(new THREE.CylinderGeometry(.07,.09,1,8),tm('#8b5a3c'));post.position.y=.5;g.add(post);const box=mesh(new THREE.BoxGeometry(.4,.36,.6),tm(mc||'#2ec4b6'));box.position.y=1.12;g.add(box);
@@ -2380,15 +2396,15 @@ function setCivic(c){c=c||{};const was=civic.th;civic={th:c.th||null,thReady:!!c
  saveLocalCivic();
  syncCivicItem();if(bagOpen)renderBag()}
 function syncCivicItem(){if(!island)return;const want=civic.thReady&&!civic.th&&roleOf(myId())==='mayor',i=P.inv.indexOf('townhall');
- if(want&&i<0){const j=freeSlot();if(j>=0){P.inv[j]='townhall';if(mode==='play')toast('You have the town hall in your pockets!')}}
+ if(want&&i<0){const j=freeSlot();if(j>=0){P.inv[j]='townhall'}}
  if(!want&&i>=0){P.inv[i]=null;if(P.eq==='townhall')equip(null)}
  if(!isIslander())for(const q of PERMITS){const k=P.inv.indexOf(q.k);if(k>=0){P.inv[k]=null;if(P.eq===q.k)equip(null)}}/* permits are for islanders */
  store.set('th_player',P)}
-function addTownhall(t,pop){const g=townhallMesh(false);g.position.set(t.x,groundY(t.x,t.z),t.z);islandG.add(g);
+function addTownhall(t,pop){mapV++;const g=townhallMesh(false);g.position.set(t.x,groundY(t.x,t.z),t.z);islandG.add(g);
  const lab=document.createElement('div');lab.className='htag hide townhall';lab.textContent='Town Hall';$('#app').appendChild(lab);lab.y=g.position.y+5.9;
  const cols=[];for(let dx=-3.1;dx<=3.11;dx+=.62){cols.push({x:t.x+dx,z:t.z+.35,r:.95,townhall:true},{x:t.x+dx,z:t.z-.75,r:.95,townhall:true})}for(let dx=-3.3;dx<=3.31;dx+=.6)cols.push({x:t.x+dx,z:t.z+1.6,r:.4,townhall:true});/* walls and the whole porch: you stand on the steps, never inside a pillar */colliders.push(...cols);
  townhall={townhall:true,nohit:true,g,lab,cols,x:t.x,z:t.z};if(pop){puff(t.x,t.z+2,'#ffc93c',26);puff(t.x+2,t.z+2,'#ffffff',14)}}
-function removeTownhall(){if(!townhall)return;islandG.remove(townhall.g);townhall.lab.remove();for(const c of townhall.cols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1)}townhall=null}
+function removeTownhall(){mapV++;if(!townhall)return;islandG.remove(townhall.g);townhall.lab.remove();for(const c of townhall.cols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1)}townhall=null}
 /* ---------- building permits (hamilton 2026-12-06): paint the ground, plant or clear trees ----------
    gOv = painted cells, "x,z" -> path | cobble | grass | sand. pathSet = the walkable paths (sand + cobble), which Thomas follows.
    treeEd = {rm: seed trees cleared (cell keys), add: [x, z, 'tree'|'palm'] planted}. Both live in civic and on the server. */
@@ -2396,7 +2412,7 @@ const PERMITS=[{k:'path',name:'Dirt path',g:'path'},{k:'cobble',name:'Cobbleston
 const PERMIT=Object.fromEntries(PERMITS.map(q=>[q.k,q])),isPermit=k=>!!PERMIT[k];
 let gOv=new Map(),treeEd={rm:[],add:[]};
 function renderPaths(){renderGround()}
-function renderGround(){if(!island||!G.splat)return;pathSet=new Set([...gOv].filter(([k,v])=>v==='path'||v==='cobble').map(([k])=>k));
+function renderGround(){mapV++;if(!island||!G.splat)return;pathSet=new Set([...gOv].filter(([k,v])=>v==='path'||v==='cobble').map(([k])=>k));
  clearTimeout(renderGround.th);renderGround.th=setTimeout(()=>{if(thomas&&island)thomas.path=catPath(island.seed)},2500);/* Thomas re-plans his walks to use the paths */
  for(let k=0;k<GN*GN;k++){G.t[k]=G.base[k];G.gs[k]=G.gs0?G.gs0[k]:G.gs[k]}
  for(const[key,v]of gOv){const[x,z]=key.split(',').map(Number),k=gCell(x+.5,z+.5);if(k<0||G.base[k]===G_SEA)continue;
@@ -2405,8 +2421,8 @@ function civicGround(){return Object.fromEntries(gOv)}
 function saveLocalCivic(){if(!NET.on&&island&&!island.remote){island.civic={...civic,ground:civicGround(),trees:treeEd};delete island.civic.paths;DB.putIsland(island)}}
 /* trees: seed trees are known by their cell, planted ones are rebuilt from treeEd */
 const tKey=t=>Math.floor(t.x)+','+Math.floor(t.z);
-function dropTree(t){islandG.remove(t.g);let i=trees.indexOf(t);if(i>=0)trees.splice(i,1);i=colliders.indexOf(t);if(i>=0)colliders.splice(i,1)}
-function plantTree(x,z,kind,pop){const cx=x+.5,cz=z+.5,r=mulberry(hash(x+','+z+kind)),t=kind==='palm'?palm(cx,cz,r):tree(cx,cz,r);t.planted=true;feltify(t.g);trees.push(t);colliders.push(t);if(pop)puff(cx,cz,'#7bd389',10);return t}
+function dropTree(t){mapV++;islandG.remove(t.g);let i=trees.indexOf(t);if(i>=0)trees.splice(i,1);i=colliders.indexOf(t);if(i>=0)colliders.splice(i,1)}
+function plantTree(x,z,kind,pop){mapV++;const cx=x+.5,cz=z+.5,r=mulberry(hash(x+','+z+kind)),t=kind==='palm'?palm(cx,cz,r):tree(cx,cz,r);t.planted=true;feltify(t.g);trees.push(t);colliders.push(t);if(pop)puff(cx,cz,'#7bd389',10);return t}
 function applyTrees(){for(const t of trees.slice()){if(t.planted)dropTree(t);else if(treeEd.rm.includes(tKey(t)))dropTree(t)}for(const[x,z,k]of treeEd.add)plantTree(x,z,k,false)}
 function treeAt(c){return trees.find(t=>Math.floor(t.x)===c.x&&Math.floor(t.z)===c.z)}
 function pathCell(){const fx=Math.sin(me.yaw),fz=Math.cos(me.yaw),x=Math.floor(me.pos.x+fx*1.1),z=Math.floor(me.pos.z+fz*1.1);return{x,z,k:x+','+z}}
@@ -2458,9 +2474,11 @@ function pmUp(e){const d=pm.drag;pm.drag=null;if(e.type==='pointercancel'||d.op)
 cv.addEventListener('pointermove',e=>{if(pmOn()&&mode==='play')pmMove(e)});
 /* the town hall menu */
 function openTown(){if(!isIslander()){toast('Only islanders can use the town hall. Ask the mayor at a town meeting!');return}twView('twMain');openModal('mTown')}
-function twView(v){for(const id of['twMain','twPerm','twCons'])$('#'+id).classList.toggle('hide',id!==v);$('#twTitle').textContent=v==='twPerm'?'Building Permits':v==='twCons'?'New Constructions':'Town Hall';if(v==='twPerm')renderPermits()}
-function renderPermits(){const built=!!myMember().house,hold=P.inv.includes('house');
- $('#twItems').innerHTML=`<div class="twitem"><span class="ic">${ICON.house}</span><b>House</b><button class="btn ${built||hold?'ghost':'leaf'}" data-take="house" type="button" ${built||hold?'disabled':''}>${built?'Built':hold?'In your pockets':'Take'}</button></div>`+PERMITS.map(q=>{const have=P.inv.includes(q.k);return`<div class="twitem"><span class="ic">${ICON[q.k]}</span><b>${q.name}</b><button class="btn ${have?'ghost':'leaf'}" data-take="${q.k}" type="button" ${have?'disabled':''}>${have?'In your pockets':'Take'}</button></div>`}).join('')}
+function twView(v){for(const id of['twMain','twPerm','twCons'])$('#'+id).classList.toggle('hide',id!==v);$('#twTitle').textContent=v==='twPerm'?'Building Permits':v==='twCons'?'New Constructions':'Town Hall';if(v==='twPerm')renderPermits();if(v==='twCons')renderCons()}
+function renderCons(){const built=!!myMember().house,hold=P.inv.includes('house');
+ $('#twConsItems').innerHTML=`<div class="twitem"><span class="ic">${ICON.house}</span><b>Home</b><button class="btn ${built||hold?'ghost':'leaf'}" data-take="house" type="button" ${built||hold?'disabled':''}>${built?'Built':hold?'In your pockets':'Take'}</button></div>`}
+function renderPermits(){
+ $('#twItems').innerHTML=PERMITS.map(q=>{const have=P.inv.includes(q.k);return`<div class="twitem"><span class="ic">${ICON[q.k]}</span><b>${q.name}</b><button class="btn ${have?'ghost':'leaf'}" data-take="${q.k}" type="button" ${have?'disabled':''}>${have?'In your pockets':'Take'}</button></div>`}).join('')}
 $('#twPermits').onclick=()=>twView('twPerm');$('#twNew').onclick=()=>twView('twCons');$('#mTown').addEventListener('click',e=>{if(e.target.closest('[data-twback]'))twView('twMain');
  const b=e.target.closest('[data-take]');if(b&&b.dataset.take==='house'){if(!houseOk()||P.inv.includes('house'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}
   P.inv[j]='house';store.set('th_player',P);srv({t:'house_take'});closeModals();equip('house');return}/* one house each: the server holds you to it */
