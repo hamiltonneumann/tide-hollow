@@ -61,8 +61,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;max-height:calc(var(--gh) - 140px);overflow:auto;padding:2px}
 .pgrid button{padding:0;border:3px solid var(--ink);border-radius:12px;overflow:hidden;background:#fff;aspect-ratio:16/9;box-shadow:0 3px 0 var(--ink)}
 .pgrid img,.mrow img{width:100%;height:100%;object-fit:cover;display:block}
-.phw{position:relative}.phw .pbig{margin-bottom:10px}.pnav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:3px solid var(--ink);background:#fff;color:var(--ink);font-family:inherit;font-weight:900;font-size:30px;line-height:1;display:grid;place-items:center;padding:0 0 4px;box-shadow:0 3px 0 var(--ink);cursor:pointer}.pnav.l{left:8px}.pnav.r{right:8px}.pnav:disabled{opacity:.3}.pcount{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:rgba(58,35,66,.75);color:#fff;font-weight:800;font-size:13px;padding:3px 10px;border-radius:99px}
-.pbig{display:block;width:100%;max-height:calc(var(--gh) - 170px);object-fit:contain;border:3px solid var(--ink);border-radius:14px;background:#fff;margin-bottom:10px}
+.phw{position:relative}.pnav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:3px solid var(--ink);background:#fff;color:var(--ink);font-family:inherit;font-weight:900;font-size:30px;line-height:1;display:grid;place-items:center;padding:0 0 4px;box-shadow:0 3px 0 var(--ink);cursor:pointer}.pnav.l{left:8px}.pnav.r{right:8px}.pnav:disabled{opacity:.3}.pcount{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:rgba(58,35,66,.75);color:#fff;font-weight:800;font-size:13px;padding:3px 10px;border-radius:99px}
+.pbig{display:block;width:100%;height:100%;min-height:0;object-fit:contain;border:3px solid var(--ink);border-radius:14px;background:#fff}
+#mPhoto .card{width:min(820px,100%);height:min(100%,600px)}#mPhoto .phw{flex:1 1 auto;min-height:0;margin-bottom:10px}#mPhoto .phw .pbig{margin:0}
+#mPhoto .row2{flex-wrap:nowrap}#mPhoto .row2 .btn{white-space:nowrap;min-height:46px;padding:6px 10px;font-size:17px}
+html.short #mPhoto h2{min-height:36px;margin-bottom:6px}
 .pfrom{margin:-4px 0 8px;font-weight:700;opacity:.75}
 .mlist{display:flex;flex-direction:column;gap:10px;max-height:calc(var(--gh) - 130px);overflow:auto;padding:2px}
 .mrow{display:flex;align-items:center;gap:12px;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:8px}
@@ -112,7 +115,8 @@ textarea{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background
 
 /* overlays */
 .modal{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(58,35,66,.45);padding:max(10px,var(--st)) max(12px,var(--sr)) max(10px,var(--sb)) max(12px,var(--sl))}
-.modal .card{width:min(520px,100%);max-height:100%;overflow:auto;padding:16px 18px 18px;position:relative}
+.modal .card{width:min(520px,100%);max-height:100%;overflow:hidden;padding:16px 18px 18px;position:relative;display:flex;flex-direction:column}
+.modal .card>*{flex:none}.modal .flist,.modal .pgrid,#pgrid,#pkList,#mailList{flex:1 1 auto;min-height:0;overflow:auto}/* only a long list scrolls, inside the panel */
 .modal h2{margin:0 0 8px;font-size:28px;line-height:1.05;min-height:44px;padding-right:52px;display:flex;align-items:center}
 .x{position:absolute;z-index:3;top:10px;right:10px;width:44px;height:44px;border-radius:12px;border:3px solid var(--ink);background:#fff;font-weight:800;font-size:20px}
 .menu{display:grid;gap:10px;margin-top:8px}
@@ -121,10 +125,6 @@ textarea{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background
 .code{font-size:clamp(30px,calc(var(--gw)*.06),44px);font-weight:800;letter-spacing:.06em;text-align:center;background:#fff;border:3px dashed var(--ink);border-radius:16px;padding:4px;margin:6px 0 10px}
 .invite{background:#fff;border:3px solid var(--ink);border-radius:14px;padding:10px 12px;font-weight:600;margin-bottom:10px;user-select:text;-webkit-user-select:text}
 .row2{display:flex;gap:10px;flex-wrap:wrap}.row2 .btn{flex:1}
-.plist{display:grid;gap:8px;margin:8px 0 12px}
-.prow{display:flex;align-items:center;gap:10px;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:6px 8px}
-.prow .pn{flex:1}
-.prow .btn{min-height:40px;padding:4px 12px;font-size:15px}
 .log{font-size:13px;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:8px 10px;max-height:calc(var(--gh)*.4);overflow:auto;font-weight:600}
 .log div{padding:3px 0;border-bottom:1px dashed #e2d3bb;overflow-wrap:anywhere}
 .log b{color:var(--teal)}
@@ -153,13 +153,13 @@ textarea{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background
 #skip{position:fixed;z-index:13;right:max(14px,var(--sr));bottom:max(14px,var(--sb))}
 
 /* customizer */
-#custom{position:fixed;top:0;bottom:0;right:0;width:min(calc(var(--gw)*.52),560px);z-index:14;display:flex;flex-direction:column;padding:max(10px,var(--st)) max(12px,var(--sr)) max(10px,var(--sb)) 0}
+#custom{position:fixed;top:0;bottom:0;right:0;width:min(calc(var(--gw)*.56),580px);z-index:14;display:flex;flex-direction:column;padding:max(10px,var(--st)) max(12px,var(--sr)) max(10px,var(--sb)) 0}
 #custom .card{flex:1;display:flex;flex-direction:column;overflow:hidden;padding:12px 14px}
 #custom h2{margin:0;font-size:24px;line-height:1.05}
-#ctabs{display:flex;gap:6px;overflow-x:auto;padding:8px 0 6px;flex:none}
-.tab{flex:none;border:3px solid var(--ink);background:#fff;border-radius:12px;font-weight:800;padding:4px 12px;min-height:40px}
+#ctabs{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px;padding:8px 0 6px;flex:none}/* tabs wrap, never scroll */
+.tab{border:3px solid var(--ink);padding-left:4px!important;padding-right:4px!important;background:#fff;border-radius:12px;font-weight:800;padding:4px 12px;min-height:40px}
 .tab.on{background:var(--teal);color:#fff}
-#crows{flex:1;overflow-y:auto;padding:2px 2px 8px;touch-action:pan-y}
+#crows{flex:1;min-height:0;overflow:hidden;padding:2px 2px 4px}
 .crow{margin:6px 0 10px}
 .crow>span{display:block;font-weight:800;font-size:15px;margin-bottom:4px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -168,6 +168,7 @@ textarea{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background
 .sws{display:flex;flex-wrap:wrap;gap:6px}
 .sw{width:40px;height:40px;border-radius:50%;border:3px solid var(--ink);padding:0}
 .sw.on{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--ink)}
+html.short #custom h2{font-size:20px}html.short #ctabs{padding:6px 0 4px;gap:5px}html.short .tab{min-height:32px;font-size:14px;padding-top:1px;padding-bottom:1px}html.short .crow{margin:2px 0 4px}html.short #crows input[type=range]{margin:2px 0;height:26px}html.short #custom h2{margin:0}html.short .crow>span{font-size:14px;margin-bottom:2px}html.short .chip{min-height:32px;font-size:14px;padding:1px 9px}html.short #custom .sw{width:28px;height:28px}html.short #custom{width:min(calc(var(--gw)*.62),580px)}html.short #ctabs{grid-template-columns:repeat(auto-fill,minmax(64px,1fr))}html.short .tab{min-height:30px}html.short #crows .sws,html.short #crows .chips{gap:5px}
 input[type=range]{width:100%;accent-color:var(--coral);height:40px}
 #cfoot{display:flex;gap:8px;flex:none;padding-top:6px}
 #cfoot .btn{flex:1}
@@ -207,7 +208,7 @@ html.short #clock .t{font-size:40px}html.short #clock .t small{font-size:18px}ht
 #hallTag svg{width:20px;height:20px}#hallTag svg path{stroke:#fffdf5}#hallTag svg path[fill]{fill:none}
 html.hallon #bBag,html.hallon #eqChip,html.hallon #clock,html.hallon #markArrow{display:none!important}
 .frow.arm{border-color:var(--coral);background:#ffe9e4}
-.hrow{margin:10px 0 4px;font-weight:800}
+.hrow{margin:10px 0 4px;font-weight:800}html.short .hrow{margin:6px 0 2px}html.short #mHome .sw{width:30px;height:30px}
 .htag{position:absolute;z-index:4;transform:translate(-50%,-100%);display:flex;align-items:center;gap:6px;padding:3px 6px 3px 14px;border-radius:99px;border:3px solid var(--ink);background:#fff;color:var(--ink);font-weight:800;font-size:16px;white-space:nowrap;pointer-events:none}.htag:not(.mine){padding-right:14px}
 .htag button{pointer-events:auto;width:30px;height:30px;border-radius:99px;border:2px solid var(--ink);background:var(--sun);display:grid;place-items:center;padding:0}.htag button svg{width:62%;height:62%}
 #hallBan{position:absolute;left:50%;top:calc(max(8px,var(--st)) + 104px);transform:translateX(-50%);z-index:8;text-align:center;padding:10px 18px;max-width:calc(var(--gw) - 40px);pointer-events:none;animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
@@ -225,6 +226,8 @@ html.hallon #bBag,html.hallon #eqChip,html.hallon #clock,html.hallon #markArrow{
 #chatBar .crow{display:flex;gap:8px}
 #chatBar input{flex:1;min-width:0}#chatBar .btn{flex:none;min-height:48px;padding:6px 14px}
 .say{position:fixed;z-index:4;transform:translate(-50%,-100%);font-weight:800;font-size:16px;line-height:1.2;padding:5px 12px;pointer-events:none;max-width:260px;text-align:center;overflow-wrap:anywhere;background:#fff;border:3px solid var(--ink);border-radius:14px;box-shadow:0 3px 0 var(--ink);animation:pop .3s cubic-bezier(.3,1.6,.5,1)}
+.snm{position:absolute;left:10px;top:-15px;font-size:14px;line-height:1;padding:5px 11px 4px;border:3px solid var(--ink);border-radius:999px;box-shadow:0 2px 0 var(--ink);white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis;transform:rotate(-3deg)}
+.say.named,#bubble.named{padding-top:13px;min-width:min(120px,calc(var(--gw) - 40px));margin-top:-8px}#bubble.named{padding-top:15px}
 .say::after{content:"";position:absolute;left:calc(50% - 8px);bottom:-12px;border:8px solid transparent;border-top:10px solid var(--ink)}
 /* passport */
 .pb{cursor:pointer}
@@ -355,12 +358,6 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
   <p class="muted" id="copied" style="margin:8px 0 0;min-height:1.4em"></p>
 </div></div>
 
-<div id="mFriends" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Friends on this island</h2>
-  <p class="muted" style="margin:0">Up to 4 players. The crown is the host key: when the host leaves, it passes to whoever has been here longest.</p>
-  <div class="plist" id="plist"></div>
-  <button class="btn sun" id="bSim" style="width:100%">Simulate a friend arriving</button>
-  <p class="muted" id="simNote" style="margin:8px 0 0"></p>
-</div></div>
 
 
 
@@ -377,12 +374,13 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 
 <div id="mPhotos" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Photos</h2><div class="pgrid" id="pgrid"></div></div></div>
 <div id="mPhoto" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Photo</h2><p class="pfrom hide" id="phFrom"></p><div class="phw"><img class="pbig" id="phImg" alt="Your photo" draggable="false" style="touch-action:pan-y"><button class="pnav l" id="phPrev" aria-label="Previous photo">‹</button><button class="pnav r" id="phNext" aria-label="Next photo">›</button><span class="pcount" id="phN"></span></div>
-  <div class="row2"><button class="btn ghost" id="phBack">‹ Photos</button><button class="btn alt" id="phSave">Save</button><button class="btn alt" id="phSend">Send to a friend</button><button class="btn" id="phDel">Delete</button></div></div></div>
+  <div class="row2"><button class="btn ghost" id="phBack">‹ Photos</button><button class="btn alt" id="phSave">Save</button><button class="btn alt" id="phSend">Send</button><button class="btn" id="phDel">Delete</button></div></div></div>
 <div id="mSend" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Send to…</h2><div class="flist" id="sendList"></div></div></div>
 <div id="mMail" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Mailbox</h2><div class="mlist" id="mailList"></div></div></div>
 
 <div id="mFList" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Friends</h2>
   <div class="flist" id="flist"></div>
+  <button class="btn sun hide" id="bSim" type="button" style="width:100%;margin-top:10px">Add a test friend (offline demo)</button>
 </div></div>
 
 <div id="mPass" class="modal hide"><div class="card pass"><button class="x" data-close aria-label="Close">×</button><button class="hide" id="bAdmin" type="button" aria-label="Call a Town Hall" title="Call a Town Hall"></button>
@@ -425,7 +423,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 </div></div>
 
 </div>
-<div id="safe" style="position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)"></div>
+<div id="lvh" style="position:fixed;left:0;top:0;width:100vw;height:100vh;height:100lvh;visibility:hidden;pointer-events:none"></div><div id="safe" style="position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 {
@@ -454,9 +452,11 @@ const EYEC=['#3b2a20','#2f7de1','#2f9c5a','#8a5cff','#d14d8b','#1d1b2b'];
 const CUS=[
  {tab:'Body',rows:[{k:'height',t:'range',l:'Height',min:.8,max:1.25},{k:'head',t:'opt',l:'Head shape'},{k:'skin',t:'col',l:'Skin tone',p:SKIN}]},
  {tab:'Hair',rows:[{k:'hair',t:'opt',l:'Hairstyle'},{k:'hairC',t:'col',l:'Hair colour',p:HAIRC}]},
- {tab:'Face',rows:[{k:'brows',t:'opt',l:'Eyebrows'},{k:'eyes',t:'opt',l:'Eyes'},{k:'eyeC',t:'col',l:'Eye colour',p:EYEC},{k:'nose',t:'opt',l:'Nose'},{k:'mouth',t:'opt',l:'Mouth'}]},
- {tab:'Eyewear',rows:[{k:'wear',t:'opt',l:'Eyewear'},{k:'wearC',t:'col',l:'Frame colour',p:CLOTH}]},
- {tab:'Outfit',rows:[{k:'top',t:'opt',l:'Top'},{k:'topC',t:'col',l:'Top colour',p:CLOTH},{k:'botC',t:'col',l:'Bottoms colour',p:CLOTH},{k:'shoeC',t:'col',l:'Shoes colour',p:CLOTH}]}
+ {tab:'Eyes',rows:[{k:'brows',t:'opt',l:'Eyebrows'},{k:'eyes',t:'opt',l:'Eyes'},{k:'eyeC',t:'col',l:'Eye colour',p:EYEC}]},
+ {tab:'Face',rows:[{k:'nose',t:'opt',l:'Nose'},{k:'mouth',t:'opt',l:'Mouth'}]},
+ {tab:'Glasses',rows:[{k:'wear',t:'opt',l:'Eyewear'},{k:'wearC',t:'col',l:'Frame colour',p:CLOTH}]},
+ {tab:'Top',rows:[{k:'top',t:'opt',l:'Top'},{k:'topC',t:'col',l:'Top colour',p:CLOTH}]},
+ {tab:'Legs',rows:[{k:'botC',t:'col',l:'Bottoms colour',p:CLOTH},{k:'shoeC',t:'col',l:'Shoes colour',p:CLOTH}]}
 ];
 // Big and sleepy eyes and the "oh" mouth were retired: older saved looks map to the closest option that is left
 const fixApp=a=>{if(a&&a.eyes&&!OPT.eyes.includes(a.eyes))a.eyes=a.eyes==='sleepy'?'happy':'dot';if(a&&a.mouth&&a.mouth!=='none'&&!OPT.mouth.includes(a.mouth))a.mouth='smile';return a};
@@ -513,6 +513,8 @@ Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:1,far:
 // which left a blank strip and put the clock under the status bar. There the screen size is the truth.
 const IOS_APP=navigator.standalone===true;let VW=innerWidth,VH=innerHeight;
 function measure(){let w=innerWidth,h=innerHeight;const v=window.visualViewport;if(v){w=Math.max(w,Math.round(v.width));h=Math.max(h,Math.round(v.height))}
+ /* iOS Safari: the toolbars float over the page, so fill the large viewport (behind them) instead of leaving a bar */
+ if(!IOS_APP){const L=document.getElementById('lvh');if(L){w=Math.max(w,L.offsetWidth);h=Math.max(h,L.offsetHeight)}}
  if(IOS_APP){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height);if(h>=w){w=Math.max(w,a);h=Math.max(h,b)}else{w=Math.max(w,b);h=Math.max(h,a)}}VW=w;VH=h}
 let ROT=false,baseFov=42;const gW=()=>ROT?VH:VW,gH=()=>ROT?VW:VH;
 function resize(){const H=document.documentElement,st=H.style;
@@ -613,13 +615,10 @@ function buildChar(a,name){
  if(a.wear==='shades'){for(const s of[-1,1]){const r=mesh(new THREE.BoxGeometry(.15,.1,.02),tm('#1d1b2b'),false);put(r,s*EX,EY,.03)}const br=mesh(new THREE.BoxGeometry(.36,.025,.02),wm,false);put(br,0,EY+.05,.035)}
  if(a.wear==='visor'){const vm=new THREE.MeshToonMaterial({color:a.wearC,transparent:true,opacity:.65});const v=new THREE.Mesh(new THREE.BoxGeometry(.48,.12,.03),vm);put(v,0,EY,.04)}
  // tag
- let tag=null;if(name){tag=makeTag(name);tag.position.y=.93*h+1.05;g.add(tag)}
+ let tag=null;/* names no longer float over heads: they ride on the speech bubble instead */
  addOutline(rig);
- return{g,rig,lower,legs,arms,head,tag,mouthParts,smileParts,smileT:0,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};
+ return{g,rig,lower,legs,arms,head,tag,name:name||'',shirt:a.topC||'#ffc93c',mouthParts,smileParts,smileT:0,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};
 }
-function makeTag(text,col='#3a2342'){const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='800 34px "Baloo 2",sans-serif';const w=Math.min(240,x.measureText(text).width+28);
- x.fillStyle='rgba(255,247,232,.95)';x.strokeStyle=col;x.lineWidth=5;x.beginPath();x.roundRect?x.roundRect(128-w/2,6,w,50,18):x.rect(128-w/2,6,w,50);x.fill();x.stroke();x.fillStyle=col;x.textAlign='center';x.textBaseline='middle';x.fillText(text,128,33,220);
- const t=new THREE.CanvasTexture(c);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true}));s.scale.set(1.9,.475,1);s.renderOrder=10;return s}
 function animChar(c,dt,moving,speed=1){c.walk+=dt*(moving?11*speed:0);const s=moving?Math.sin(c.walk):0,b=moving?Math.abs(Math.cos(c.walk)):0;
  c.legs[0].rotation.x=lerp(c.legs[0].rotation.x,s*.7,.3);c.legs[1].rotation.x=lerp(c.legs[1].rotation.x,-s*.7,.3);
  c.arms[0].rotation.x=lerp(c.arms[0].rotation.x,-s*.6,.3);c.arms[1].rotation.x=lerp(c.arms[1].rotation.x,s*.6,.3);
@@ -803,8 +802,7 @@ function addBot(name,app,host){if(party.length>=4){toast('This island is full (4
  bots.push(b);party.push(b);DB.session(island.code,'join',b.name);if(!host)toast(b.name+' hopped off the boat!');renderHUD()}
 function removeBot(id){const i=party.findIndex(p=>p.id===id);if(i<0)return;const was=hostOf();const b=party[i];party.splice(i,1);
  const bi=bots.indexOf(b);if(bi>=0){scene.remove(b.c.g);bots.splice(bi,1)}DB.session(island.code,'leave',b.name);toast(b.name+' sailed home');
- const nh=hostOf();if(was!==nh&&nh){DB.session(island.code,'host_key',nh.you?P.username:nh.name)}renderHUD();if(!$('#mFriends').classList.contains('hide'))renderFriends()}
-function renderFriends(){const h=hostOf();$('#plist').innerHTML=party.map(p=>`<div class="prow"><div class="av" style="--s:${esc((p.you?P.app:p.app).skin)};--h:${esc((p.you?P.app:p.app).hairC)}"></div><div class="pn">${p===h?crown:''}${esc(p.you?(P.username||'You')+' (you)':p.name)}</div>${p.you||p.net?'':`<button class="btn ghost" data-kick="${esc(p.id)}">Leaves</button>`}</div>`).join('');$('#bSim').classList.toggle('hide',NET.on);$('#simNote').textContent=NET.on?'Share your island code to invite friends. They show up here as soon as they land.':'Offline demo: real friends arrive when the game runs on its server.';$('#bSim').disabled=party.length>=4;$('#bSim').style.opacity=party.length>=4?.5:1}
+ const nh=hostOf();if(was!==nh&&nh){DB.session(island.code,'host_key',nh.you?P.username:nh.name)}renderHUD()}
 function botGrab(b,d){if(!drops.includes(d))return;b.c.act=null;startAct(b.c,'whack',()=>{});removeDrop(d.id);if(d.k!=='map')setHeld(b.c,d.k);toast(b.name+' picked up '+(d.mine?'your ':'the ')+INAME[d.k].toLowerCase())}
 function updateBots(dt){for(const b of bots){let moving=false;
  if(hall&&hall.phase==='meet'&&hallBot(b,dt))continue;/* everyone at the meeting sits, on every screen */
@@ -1028,10 +1026,14 @@ $('#emotes').addEventListener('click',e=>{const b=e.target.closest('[data-em]');
 
 /* ---------- chat: what you say floats above your head ---------- */
 const says=[];
+/* the speaker's name sits on a pill at the bubble's top-left corner, in the colour of their top */
+function namePill(name,col){const b=document.createElement('b');b.className='snm';b.textContent=name;col=col||'#ffc93c';b.style.background=col;
+ const c=new THREE.Color(col),l=.2126*c.r+.7152*c.g+.0722*c.b;b.style.color=l>.45?'#3a2342':'#fff';return b}
+function speakerName(who){return String((who===me?P.username:who.name||who.c.name)||'').trim()}
 function sayOver(who,text){text=String(text||'').replace(/\s+/g,' ').trim().slice(0,80);if(!text||!who||!who.c)return;
  for(let i=says.length-1;i>=0;i--)if(says[i].who===who){says[i].d.remove();says.splice(i,1)}
  if(hall&&hall.phase==='meet'&&(who===me?myId():who.id)===hall.floor)hall.talk=Math.min(6,2+text.length*.06);/* everyone nods along */
- const d=document.createElement('div');d.className='say';d.textContent=text;$('#says').appendChild(d);says.push({who,d,life:Math.min(9,3.5+text.length*.08)})}
+ const d=document.createElement('div');d.className='say';const nm=speakerName(who);if(nm){d.classList.add('named');d.append(namePill(nm,who===me?P.app.topC:(who.app&&who.app.topC)||who.c.shirt))}const tx=document.createElement('span');tx.textContent=text;d.append(tx);$('#says').appendChild(d);says.push({who,d,life:Math.min(9,3.5+text.length*.08)})}
 function updateSays(dt){for(let i=says.length-1;i>=0;i--){const s=says[i];s.life-=dt;const c=s.who.c;
  if(s.life<=0||!c||!c.g.parent){s.d.remove();says.splice(i,1);continue}
  c.head.getWorldPosition(V2);V.set(V2.x,V2.y+1.05,V2.z).project(cam);s.d.style.left=(V.x*.5+.5)*gW()+'px';s.d.style.top=(-V.y*.5+.5)*gH()+'px';s.d.style.opacity=Math.min(1,s.life*2);s.d.style.display=V.z>1?'none':''}}
@@ -1068,7 +1070,7 @@ $('#pFriend').onclick=()=>{const id=PS.id;if(!id)return;
  else if(!PS.unf){PS.unf=true;clearTimeout(PS.unfT);PS.unfT=setTimeout(()=>{PS.unf=false;renderFriendBtn()},3000)}
  else{const f=friends().find(f=>f.id===id);P.friends=friends().filter(f=>f.id!==id);save('friend');toast('Removed '+(f?f.name:'them')+' from friends');PS.unf=false;if(!$('#mFList').dataset.from)renderFList()}
  renderFriendBtn()};
-function renderFList(){const fl=friends(),el=$('#flist');
+function renderFList(){const fl=friends(),el=$('#flist');$('#bSim').classList.toggle('hide',NET.on||!island||party.length>=4);
  if(!fl.length){el.innerHTML='<p class="fempty">No friends yet. Tap a player\'s name at the top of the screen to open their passport, then press Add Friend.</p>';return}
  el.innerHTML=fl.slice().sort((a,b)=>(party.some(p=>p.id===b.id)-party.some(p=>p.id===a.id))||a.name.localeCompare(b.name)).map(f=>{const a=fixApp({...(f.app||{})}),here=party.some(p=>p.id===f.id);
   return`<button class="btn ghost frow" data-fid="${esc(f.id)}"><div class="av" style="--s:${esc(a.skin)};--h:${esc(a.hair==='none'?a.skin:a.hairC)}"></div><div class="fi"><span class="fn">${esc(f.name)}</span><span class="fh">${esc(f.home||'Home island not set')}</span></div>${here?'<span class="on">● Here now</span>':''}</button>`}).join('')}
@@ -1166,7 +1168,7 @@ function updateThomas(dt){const th=thomas;if(!th)return;if(hall&&hall.phase==='m
   moving=!blocked&&(d>.08||s.moving);if(d>.15&&!blocked)th.yaw=turnTo(th.yaw,Math.atan2(dx,dz),dt*8);else if(!blocked&&s.moving)th.yaw=turnTo(th.yaw,s.yaw,dt*8)}}
  th.pos.y=groundY(th.pos.x,th.pos.z);th.c.g.position.copy(th.pos);th.c.g.rotation.y=th.yaw;th.col.x=th.pos.x;th.col.z=th.pos.z;
  animChar(th.c,dt,moving,spd);if(thr){const A=th.c.arms,w=Math.sin(T*19);A[0].rotation.z=-2.5+w*.55;A[1].rotation.z=2.5+w*.55;A[0].rotation.x=A[1].rotation.x=Math.sin(T*11)*.3}/* arms flailing as he runs */if(th.talk>0){const k=Math.min(1,th.talk,TALK-th.talk);th.c.head.rotation.x=(Math.sin(T*9)*.13+.06)*k;th.c.head.rotation.z+=Math.sin(T*4.5)*.06*k}else th.c.head.rotation.x=0;th.c.tail.rotation.y=Math.sin(T*(thr?9:2.6))*.4;th.c.tail.rotation.x=(thr?-.9:-.15)+Math.sin(T*1.7)*.12;
- {const tk=th.talk>0;th.c.tag.visible=!tk;if(me&&me.c.tag&&P.username)me.c.tag.visible=!tk}// name tags step aside for the close-up
+ {const tk=th.talk>0;if(th.c.tag)th.c.tag.visible=!tk;if(me&&me.c.tag&&P.username)me.c.tag.visible=!tk}// name tags step aside for the close-up
  if(th.talk>0){V.set(th.pos.x,th.pos.y+1.85,th.pos.z).project(cam);const b=$('#bubble');b.style.left=(V.x*.5+.5)*gW()+'px';b.style.top=Math.max((-V.y*.5+.5)*gH(),b.offsetHeight+84)+'px'}}/* keep clear of the name boxes */
 // Thomas knows his island: a random fact, built from the island itself
 function islandFact(){const n=(island&&island.name)||'this island',nT=trees.filter(t=>Math.hypot(t.x,t.z)<29).length,nP=trees.length-nT,ns=signs.length,here=party.length;
@@ -1192,7 +1194,7 @@ const TIPS=[
  'The axe chops at trees. Just please don\'t wave it at me!',
  'Tap a player\'s name at the top to see their passport and add them as a friend.',
  'Take my picture and send it to me from your Photos. I love getting mail!'];
-function sayThomas(t){const b=$('#bubble');b.innerHTML='';b.append(t);b.classList.remove('more');b.classList.remove('hide');thomas.talk=TALK}
+function sayThomas(t){const b=$('#bubble');b.innerHTML='';b.classList.add('named');b.append(namePill('Thomas',thomas&&thomas.c.shirt),t);b.classList.remove('more');b.classList.remove('hide');thomas.talk=TALK}
 function talkThomas(){if(thomas.talk>0&&!$('#bubble').classList.contains('hide')){thomas.talk=0;thomas.pages=null;$('#bubble').classList.add('hide');return}/* action again ends the chat */
  const nm=(P.username||'').trim()||'friend',sorry=thomas.chasedMe&&Date.now()-thomas.chasedMe<300000,now=performance.now();let line;
  thomas.pages=null;stopEmote();me.yaw=Math.atan2(thomas.pos.x-me.pos.x,thomas.pos.z-me.pos.z);thomas.talkYaw=Math.atan2(me.pos.x-thomas.pos.x,me.pos.z-thomas.pos.z)+1.05;/* he faces the camera, with you just off to one side */
@@ -1217,10 +1219,12 @@ const stars=(()=>{const n=500,a=new Float32Array(n*3);for(let i=0;i<n;i++){const
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(a,3));const p=new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:2,sizeAttenuation:false,transparent:true,opacity:0,fog:false,depthWrite:false}));sky.add(p);return p})();
 const moon=new THREE.Mesh(new THREE.SphereGeometry(6,20,14),new THREE.MeshBasicMaterial({color:0xfff6dc,fog:false,transparent:true}));moon.position.set(-70,80,-90);sky.add(moon);
 function hostMinutes(){const tzo=NET.on&&NET.tzo!=null?NET.tzo:-new Date().getTimezoneOffset();return((Date.now()/60000+tzo+TOD.shift*60)%1440+1440)%1440}
+/* paint the page behind the game (status bar, toolbars, rotation edges) the sky colour so no light-blue bars show */
+let skyHex='';const themeM=document.querySelector('meta[name=theme-color]');function skyPaint(c){const h='#'+c.getHexString();if(h===skyHex)return;skyHex=h;document.documentElement.style.background=h;document.body.style.background=h;if(themeM)themeM.content=h}
 function updateTOD(){const hr=hostMinutes()/60;
  const n=hr<5||hr>=21?1:hr<7?1-sm((hr-5)/2):hr>=19?sm((hr-19)/2):0;// dawn 5-7 AM, dusk 7-9 PM
  const d=hr>=17.5&&hr<21?Math.sin(clamp((hr-17.5)/3.5,0,1)*Math.PI):hr>=5&&hr<8?Math.sin(clamp((hr-5)/3,0,1)*Math.PI)*.8:0;// sunrise and sunset glow
- tmpC.copy(SKY[0]).lerp(SKY[1],n).lerp(SKY[2],d*.5);scene.background.copy(tmpC);scene.fog.color.copy(tmpC);
+ tmpC.copy(SKY[0]).lerp(SKY[1],n).lerp(SKY[2],d*.5);scene.background.copy(tmpC);scene.fog.color.copy(tmpC);skyPaint(tmpC);
  water.material.color.copy(WAT[0]).lerp(WAT[1],n);
  hemi.color.copy(HSK[0]).lerp(HSK[1],n);hemi.groundColor.copy(HGR[0]).lerp(HGR[1],n);hemi.intensity=lerp(.6,.2,n)+d*.04;
  sun.color.copy(SUNC[0]).lerp(SUNC[1],n).lerp(SUNC[2],d*.7);sun.intensity=lerp(.62,.12,n);
@@ -1255,11 +1259,11 @@ let paused=false;
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  
  if(t.hasAttribute('data-close')||e.target.classList.contains('modal'))closeModals();
- const go=t.dataset.go;if(go==='char'){closeModals();openCustom(false)}if(go==='share')openShare();if(go==='flist'){renderFList();openModal('mFList')}if(go==='photos')openPhotos();if(go==='friends'){renderFriends();openModal('mFriends')}
+ const go=t.dataset.go;if(go==='char'){closeModals();openCustom(false)}if(go==='share')openShare();if(go==='flist'){renderFList();openModal('mFList')}if(go==='photos')openPhotos();
  if(go==='leave'){const others=party.filter(p=>!p.you);$('#leaveTxt').textContent=others.length?`The host key will stay with ${others[0].name}. Your character and progress are saved.`:`You're the last one here, so the island gets saved to the database as you leave.`;openModal('mLeave')}
  if(t.dataset.kick)removeBot(t.dataset.kick)});
 document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModals()}));
-$('#bSim').onclick=()=>{addBot();renderFriends()};
+$('#bSim').onclick=()=>{addBot();renderFList()};
 function inviteText(){return`Hey! Come hang out on my island, ${island.name} Open Tidehollow, tap "Join a friend's island" and type in code ${island.code}. There's a spot on the dock with your name on it!`}
 function openShare(){$('#sName').textContent=island.name;$('#sCode').textContent=island.code;$('#sInvite').textContent=inviteText();$('#copied').textContent='';openModal('mShare');DB.op('Islands','read_code',{island_code:island.code})}
 async function copy(txt){try{await navigator.clipboard.writeText(txt);$('#copied').textContent='Copied! Paste it to a friend.'}catch(e){const r=document.createRange();r.selectNodeContents($('#sInvite'));const s=getSelection();s.removeAllRanges();s.addRange(r);$('#copied').textContent='Copy was blocked here, so the invite is selected: copy it yourself.'}}
@@ -1332,9 +1336,9 @@ const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,
    const h=hostOf();if(h&&!h.you)setTimeout(()=>toast(h.name+' is hosting. Say hi!'),600);return}
   if(!island)return;
   const who=id=>party.find(p=>p.id===id&&!p.you);
-  if(m.t==='join'){netAdd(m.player);toast(m.player.name+' hopped off the boat!');renderHUD();refreshFriends()}
-  if(m.t==='leave'){const b=who(m.id);if(b){scene.remove(b.c.g);bots.splice(bots.indexOf(b),1);party.splice(party.indexOf(b),1);toast(b.name+' sailed home');renderHUD();refreshFriends()}}
-  if(m.t==='host'){hostId=m.host;if(m.tzo!=null)this.tzo=m.tzo;const h=hostOf();if(h)renderHUD();refreshFriends()}
+  if(m.t==='join'){netAdd(m.player);toast(m.player.name+' hopped off the boat!');renderHUD()}
+  if(m.t==='leave'){const b=who(m.id);if(b){scene.remove(b.c.g);bots.splice(bots.indexOf(b),1);party.splice(party.indexOf(b),1);toast(b.name+' sailed home');renderHUD()}}
+  if(m.t==='host'){hostId=m.host;if(m.tzo!=null)this.tzo=m.tzo;const h=hostOf();if(h)renderHUD()}
   if(m.t==='drop'){if(m.op==='add')addDrop(m.item);if(m.op==='remove'){const d=removeDrop(m.id);if(d&&d.mine&&m.name)toast(m.name+' picked up your '+INAME[d.k].toLowerCase())}}
   if(m.t==='pick'){const d=removeDrop(m.id);if(m.ok){if(!grantItem(m.k))NET.send({t:'drop',...{id:'d_'+Date.now().toString(36)+'r',k:m.k,x:me.pos.x,z:me.pos.z}})}else if(d)toast('Someone grabbed it first')}
   if(m.t==='sign'&&SIGNS_ON){if(m.op==='add'&&!signs.some(s=>s.id===m.item.id))addSign(m.item,true);const s=signs.find(q=>q.id===m.id);if(s&&m.op==='edit')retextSign(s,m.text);if(s&&m.op==='remove')dropSign(s)}
@@ -1357,7 +1361,6 @@ function netFx(b,k,a){const c=b.c;
  if(k===8)c.map=a===1;
  if(k===9){c.head.getWorldPosition(V2);for(let i=0;i<4;i++)spark(V2)}
  if(k===10&&REACTS[a-1])react(c,REACTS[a-1])}
-function refreshFriends(){if(!$('#mFriends').classList.contains('hide'))renderFriends()}
 async function joinOnline(code){$('#cErr').textContent='';try{const is=await NET.api('/api/island/'+encodeURIComponent(code));if(!is){$('#cErr').textContent='No island has that code. Check it with your friend.';return}NET.connect(is.code)}
  catch(e){$('#cErr').textContent='Could not reach the island: '+e.message}}
 
