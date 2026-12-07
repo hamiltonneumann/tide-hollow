@@ -83,7 +83,7 @@ input[type=text]{font:inherit;font-size:18px;font-weight:700;color:var(--ink);ba
 /* ---------- HUD ---------- */
 #hud{position:fixed;top:max(8px,var(--st));left:max(12px,var(--sl));right:0;display:flex;justify-content:flex-start;align-items:flex-start;gap:8px;pointer-events:none;z-index:5}
 .pb.mini{width:auto;max-width:150px;padding:4px 10px 4px 4px;gap:6px;border-radius:14px}.pb.mini .av{width:34px;height:34px;flex:0 0 34px}.pb.mini .pn{font-size:14px}.pb.mini .pn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.pb{pointer-events:auto;display:flex;align-items:center;gap:8px;width:clamp(150px,calc(var(--gw)*.21),224px);padding:6px 10px 6px 6px;background:var(--cream);border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink);animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
+.pb{pointer-events:auto;display:flex;align-items:center;gap:8px;width:clamp(150px,calc(var(--gw)*.21),224px);padding:6px 10px 6px 6px;background:var(--cream);border:3px solid var(--ink);border-radius:16px;box-shadow:0 2px 0 var(--ink);animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
 .pb.seen{animation:none}.pb.me{background:#fff;width:clamp(170px,calc(var(--gw)*.21),214px)}
 @keyframes pop{from{transform:scale(.4);opacity:0}}
 .av{flex:none;width:42px;height:42px;border-radius:50%;border:3px solid var(--ink);background:var(--s);position:relative;overflow:hidden}
