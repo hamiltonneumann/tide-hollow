@@ -96,7 +96,7 @@ input[type=text]{font:inherit;font-size:18px;font-weight:700;color:var(--ink);ba
 .pl{font-size:13px;font-weight:700;opacity:.8;display:flex;justify-content:space-between;gap:6px;white-space:nowrap}
 .bar{height:7px;border-radius:4px;background:#e9dcc6;margin-top:3px;overflow:hidden;border:1.5px solid var(--ink)}
 .bar b{display:block;height:100%;background:linear-gradient(90deg,var(--teal),#6ff0c8);transition:width .3s}
-.bar.hp{margin-top:3px}.bar.hp b{background:linear-gradient(90deg,#ff5b7f,#ff9fb4)}.bar.hp+.bar{margin-top:3px}.pl .hpn{color:#e8456b;font-weight:800}
+.bar.hp{margin-top:3px}.bar.hp b{background:linear-gradient(90deg,#ff5b7f,#ff9fb4)}.bar.hp+.bar{margin-top:3px}.pl .coin{display:inline-flex;align-items:center;gap:4px;color:#a8701a;font-weight:800}.pl .coin svg{width:1.05em;height:1.05em;flex:none}
 
 /* side buttons */
 #side{position:fixed;right:max(12px,var(--sr));top:calc(max(8px,var(--st)) + 4px);display:flex;flex-direction:row;gap:8px;z-index:5}
@@ -879,7 +879,7 @@ function poseChar(c,dt){const A0=c.arms[0],A1=c.arms[1],L0=c.legs[0],L1=c.legs[1
  for(const q of[A0,A1])if(Math.abs(q.rotation.x)>Math.PI)q.rotation.x=Math.atan2(Math.sin(q.rotation.x),Math.cos(q.rotation.x));
  c.swimW=lerp(c.swimW||0,c.swim?1:0,Math.min(1,dt*6));
  c.crawlW=lerp(c.crawlW||0,c.swim&&c.swimMove?1:0,Math.min(1,dt*4));
- if(c.swimW>.01){const w=c.swimW;c.swimT=(c.swimT||0)+dt*(c.swimMove?1:.55);const t=c.swimT*6;{const sn=Math.floor(t/Math.PI);if(c.strokeN!==sn){c.strokeN=sn;if(c.swimMove&&c.swim){const q=c.g.position;stepSound(q.x,q.z,false,'water')}}}/* a splash with every stroke */rx=lerp(rx,1.3,w*c.crawlW);
+ if(c.swimW>.01){const w=c.swimW;c.swimT=(c.swimT||0)+dt*(c.swimMove?1:.55);const t=c.swimT*6;{const on=!!(c.swimMove&&c.swim);if(on&&!c.strokeOn){const q=c.g.position;stepSound(q.x,q.z,false,'water')}c.strokeOn=on}/* one splash when you start swimming, not every stroke (hamilton: too repetitive) */rx=lerp(rx,1.3,w*c.crawlW);
   if(c.swim&&c.crawlW<.5){// still in the water: upright, treading water and bobbing
    A0.rotation.x=-.35+Math.sin(t*.9)*.2;A1.rotation.x=-.35-Math.sin(t*.9)*.2;A0.rotation.z=-(.95+Math.sin(t*1.2)*.35);A1.rotation.z=.95+Math.sin(t*1.2)*.35;
    L0.rotation.x=Math.sin(t*1.5)*.35;L1.rotation.x=-Math.sin(t*1.5)*.35;py+=Math.sin(t*.7)*.05;c.head.rotation.z=Math.sin(t*.5)*.05}
@@ -979,7 +979,7 @@ const isPondK=k=>G.t[k]===G_SEA&&G.base[k]!==G_SEA;
 const vh=(i,j)=>{const n=Math.sin(i*127.1+j*311.7)*43758.5453;return n-Math.floor(n)};
 function vnoise(x,z){const i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j,a=u*u*(3-2*u),b=v*v*(3-2*v);return lerp(lerp(vh(i,j),vh(i+1,j),a),lerp(vh(i,j+1),vh(i+1,j+1),a),b)}
 /* pond field: a soft blob around every water cell, summed, so ponds come out as rounded shapes, not 1 m squares */
-function pondF(x,z){const ci=Math.floor(x+GO),cj=Math.floor(z+GO);let F=0;for(let b=cj-2;b<=cj+2;b++)for(let a=ci-2;a<=ci+2;a++){const k=gIdx(a,b);if(k<0||!G.pd[k])continue;const dx=x-(a-GO+.5),dz=z-(b-GO+.5);F+=Math.exp(-(dx*dx+dz*dz)/.62)}return F}
+function pondF(x,z){const ci=Math.floor(x+GO),cj=Math.floor(z+GO);let F=0,near=false;for(let b=cj-2;b<=cj+2;b++)for(let a=ci-2;a<=ci+2;a++){const k=gIdx(a,b);const sea=k<0||G.t[k]===G_SEA;if(!sea)continue;if(k>=0&&G.pd[k])near=true;const dx=x-(a-GO+.5),dz=z-(b-GO+.5);F+=Math.exp(-(dx*dx+dz*dz)/.62)}return near?F:0}/* next to a pond the real sea counts too, so water painted on the beach joins the sea with no ridge left at the old coastline */
 function gHeights(){const W=GN+1;let any=false;for(let k=0;k<GN*GN;k++){const p=isPondK(k);G.pd[k]=p?255:0;if(p)any=true}
  /* corner heights: the average of the land cells around them (a pond cell doesn't drag its banks down: the pond field below carves it) */
  for(let j=0;j<=GN;j++)for(let i=0;i<=GN;i++){let s=0,n=0,m=0,ms=0;for(const[a,b]of[[i-1,j-1],[i,j-1],[i-1,j],[i,j]]){const k=gIdx(a,b);const y=k<0?-1.1:G.y[k];if(k>=0&&isPondK(k)){m++;continue}s+=y;n++}G.hv[j*W+i]=n?s/n:-1.1}
@@ -1094,11 +1094,13 @@ let island=null,party=[],bots=[],me=null,T=0;
 const crown='<svg width="18" height="18" viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M4 13 16 6l12 7z" fill="#ffc93c"/><path d="M7 13v11M12.5 13v11M19.5 13v11M25 13v11"/><path d="M4 26h24" stroke-width="3"/></svg>';/* the mayor's mark: the town hall */
 let hostId=null;const star='<svg width="15" height="15" viewBox="0 0 16 16"><path d="M8 1.5l2 4.2 4.6.6-3.4 3.2.9 4.6L8 11.8 3.9 14l.9-4.6L1.4 6.3 6 5.7z" fill="#ffd9a0" stroke="#3a2342" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 function hostOf(){return(hostId&&party.find(p=>p.id===hostId))||party[0]}
+/* coins (hamilton 2026-12-07): the island currency, shown where the HP numbers were. Nothing earns or spends them yet */
+const COIN_SVG='<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.4" fill="#ffcf4a" stroke="#3a2342" stroke-width="2"/><circle cx="10" cy="10" r="5.4" fill="none" stroke="#e0a325" stroke-width="1.4"/><path d="M12 7.6a3 3 0 1 0 0 4.8" fill="none" stroke="#a8701a" stroke-width="1.8" stroke-linecap="round"/></svg>';
 const HP_BASE=100;/* health: everyone starts at 100/100 (no combat yet, so it stays full) */
 function renderHUD(){const seen=new Set([...document.querySelectorAll('#hud .pb')].map(e=>e.dataset.id));
  $('#hud').innerHTML=[...party].sort((a,b)=>(b.you?1:0)-(a.you?1:0)).map(p=>{const a=p.you?P.app:p.app,lv=p.you?P.level:p.level,xp=p.you?P.xp/need(P.level)*100:p.xp,hpMax=p.you?(P.hpMax||HP_BASE):(p.hpMax||HP_BASE),hp=Math.max(0,Math.min(hpMax,p.you?(P.hp??hpMax):(p.hp??hpMax)));
   if(!p.you)return`<div class="pb mini ${seen.has(p.id)?'seen':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.name)}: open passport"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="pn">${roleOf(p.id)==='mayor'?crown:roleOf(p.id)==='co_mayor'?star:''}<span>${esc(p.name)}</span></div></div>`;
-  return`<div class="pb ${p.you?'me':''} ${seen.has(p.id)?'seen':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.you?(P.username||'You'):p.name)}: open passport"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="pi"><div class="pn">${roleOf(p.id)==='mayor'?crown:roleOf(p.id)==='co_mayor'?star:''}<span>${esc(p.you?(P.username||'You'):p.name)}</span></div><div class="pl"><span>Lv ${lv}</span><span class="hpn">${hp}/${hpMax}</span></div><div class="bar hp"><b style="width:${(hp/hpMax*100).toFixed(1)}%"></b></div><div class="bar"><b style="width:${xp.toFixed(1)}%"></b></div></div></div>`}).join('');
+  return`<div class="pb ${p.you?'me':''} ${seen.has(p.id)?'seen':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.you?(P.username||'You'):p.name)}: open passport"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="pi"><div class="pn">${roleOf(p.id)==='mayor'?crown:roleOf(p.id)==='co_mayor'?star:''}<span>${esc(p.you?(P.username||'You'):p.name)}</span></div><div class="pl"><span>Lv ${lv}</span>${p.you?`<span class="coin" aria-label="${(P.coins||0)} coins">${COIN_SVG}${(P.coins||0).toLocaleString()}</span>`:''}</div><div class="bar hp"><b style="width:${(hp/hpMax*100).toFixed(1)}%"></b></div><div class="bar"><b style="width:${xp.toFixed(1)}%"></b></div></div></div>`}).join('');
  const fc=$('#fCount');if(fc)fc.textContent=party.length+' of 4'}
 function addBot(name,app,host){if(party.length>=4){toast('This island is full (4 of 4)');return}
  const r=Math.random;const b={id:uid(),name:name||pick(r,FRIENDS.filter(n=>!party.some(p=>p.name===n))),home:islandName(r),app:app||randomApp(),level:1+Math.floor(r()*12),xp:r()*90,joined:Date.now()};
@@ -1985,13 +1987,15 @@ function mapBase(){const key=(island&&island.seed)+'|'+mapV+'|'+signs.length+'|'
  islandPath(x,SWIM_MAX);x.fillStyle='#b5e9ee';x.fill();x.setLineDash([6,6]);x.strokeStyle='rgba(58,35,66,.35)';x.lineWidth=1.5;x.stroke();x.setLineDash([]);
  islandPath(x,37);x.fillStyle='#ffe1a0';x.fill();x.strokeStyle='#3a2342';x.lineWidth=2.5;x.stroke();
  islandPath(x,28.6);x.fillStyle='#d9b779';x.fill();islandPath(x,28);x.fillStyle='#7fd86a';x.fill();
+ // painted ground: paths, cobbles and re-turfed grass or sand, cell by cell
+ const GC={path:'#b98a5e',cobble:'#b9b3ab',grass:'#7fd86a',sand:'#ffe1a0',water:'#b5e9ee'};
+ for(const[key,v]of gOv){const c=GC[v];if(!c||v==='water')continue;const[gx,gz]=key.split(',').map(Number);x.fillStyle=c;x.fillRect(Math.floor(mX(gx)),Math.floor(mY(gz)),Math.ceil(MS)+1,Math.ceil(MS)+1)}
+ /* ponds: sample the carved ground, so the map shows the real rounded shoreline */
+ {const seen=new Set();x.fillStyle=GC.water;for(const[key,v]of gOv){if(v!=='water')continue;const[gx,gz]=key.split(',').map(Number);for(let qz=gz-2;qz<gz+3;qz+=.25)for(let qx=gx-2;qx<gx+3;qx+=.25){const sk=qx+','+qz;if(seen.has(sk))continue;seen.add(sk);if(landY(qx+.125,qz+.125)<-.45)x.fillRect(mX(qx),mY(qz),MS/4+.6,MS/4+.6)}}}
+ for(const[key,v]of gOv){if(v!=='cobble')continue;const[gx,gz]=key.split(',').map(Number);x.fillStyle='rgba(58,35,66,.28)';x.fillRect(mX(gx+.2),mY(gz+.25),1.6,1.6);x.fillRect(mX(gx+.65),mY(gz+.6),1.6,1.6)}
  // dock
  if(dock){x.save();x.translate(mX(dock.x),mY(dock.z));x.rotate(-dock.rot);x.fillStyle='#c98d5a';x.strokeStyle='#3a2342';x.lineWidth=2;x.fillRect(0,-1.5*MS,DOCK_L*MS,3*MS);x.strokeRect(0,-1.5*MS,DOCK_L*MS,3*MS);
   for(let u=1.1;u<DOCK_L;u+=1.1){x.beginPath();x.moveTo(u*MS,-1.5*MS);x.lineTo(u*MS,1.5*MS);x.lineWidth=1;x.stroke()}x.restore()}
- // painted ground: paths, cobbles and re-turfed grass or sand, cell by cell
- const GC={path:'#b98a5e',cobble:'#b9b3ab',grass:'#7fd86a',sand:'#ffe1a0',water:'#8fd8e2'};
- for(const[key,v]of gOv){const c=GC[v];if(!c)continue;const[gx,gz]=key.split(',').map(Number);x.fillStyle=c;x.fillRect(Math.floor(mX(gx)),Math.floor(mY(gz)),Math.ceil(MS)+1,Math.ceil(MS)+1)}
- for(const[key,v]of gOv){if(v!=='cobble')continue;const[gx,gz]=key.split(',').map(Number);x.fillStyle='rgba(58,35,66,.28)';x.fillRect(mX(gx+.2),mY(gz+.25),1.6,1.6);x.fillRect(mX(gx+.65),mY(gz+.6),1.6,1.6)}
  // the town hall and everyone's homes, in their own colours
  const bld=(cx,cz,rot,w,d,fill,roof,ridge)=>{x.save();x.translate(mX(cx),mY(cz));x.rotate(-rot);x.scale(1.5,1.5);x.strokeStyle='#3a2342';x.lineWidth=2;
   x.fillStyle=fill;x.fillRect(-w/2*MS,-d/2*MS,w*MS,d*MS);x.strokeRect(-w/2*MS,-d/2*MS,w*MS,d*MS);
