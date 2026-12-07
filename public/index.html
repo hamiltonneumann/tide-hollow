@@ -96,7 +96,7 @@ input[type=text]{font:inherit;font-size:18px;font-weight:700;color:var(--ink);ba
 .pl{font-size:13px;font-weight:700;opacity:.8;display:flex;justify-content:space-between;gap:6px;white-space:nowrap}
 .bar{height:7px;border-radius:4px;background:#e9dcc6;margin-top:3px;overflow:hidden;border:1.5px solid var(--ink)}
 .bar b{display:block;height:100%;background:linear-gradient(90deg,var(--teal),#6ff0c8);transition:width .3s}
-.bar.hp{margin-top:3px}.bar.hp b{background:linear-gradient(90deg,#ff5b7f,#ff9fb4)}.bar.hp+.bar{margin-top:3px}.pl .coin{display:inline-flex;align-items:center;gap:4px;color:#a8701a;font-weight:800}.pl .coin svg{width:1.05em;height:1.05em;flex:none}
+.bar.hp{margin-top:3px;height:13px;border-radius:6px;position:relative}.bar.hp i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:9.5px;font-weight:800;line-height:1;font-style:normal;color:#fff;letter-spacing:.02em;text-shadow:0 0 2px #7a1f3a,0 1px 0 #7a1f3a}.bar.hp b{background:linear-gradient(90deg,#ff5b7f,#ff9fb4)}.bar.hp+.bar{margin-top:3px}.pl .coin{display:inline-flex;align-items:center;gap:4px;color:#a8701a;font-weight:800}.pl .coin svg{width:1.05em;height:1.05em;flex:none}
 
 /* side buttons */
 #side{position:fixed;right:max(12px,var(--sr));top:calc(max(8px,var(--st)) + 4px);display:flex;flex-direction:row;gap:8px;z-index:5}
@@ -1091,7 +1091,7 @@ function buildIsland(seed){
 
 /* ---------- party / multiplayer stub ---------- */
 let island=null,party=[],bots=[],me=null,T=0;
-const crown='<svg width="18" height="18" viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M4 13 16 6l12 7z" fill="#ffc93c"/><path d="M7 13v11M12.5 13v11M19.5 13v11M25 13v11"/><path d="M4 26h24" stroke-width="3"/></svg>';/* the mayor's mark: the town hall */
+const crown='<svg width="18" height="18" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.6" fill="#ffc93c" stroke="#3a2342" stroke-width="2"/><path d="M5.9 14V6.4l4.1 5.2 4.1-5.2V14" fill="none" stroke="#3a2342" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>';/* the mayor's mark: a circle with an M (hamilton 2026-12-07) */
 let hostId=null;const star='<svg width="15" height="15" viewBox="0 0 16 16"><path d="M8 1.5l2 4.2 4.6.6-3.4 3.2.9 4.6L8 11.8 3.9 14l.9-4.6L1.4 6.3 6 5.7z" fill="#ffd9a0" stroke="#3a2342" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 function hostOf(){return(hostId&&party.find(p=>p.id===hostId))||party[0]}
 /* coins (hamilton 2026-12-07): the island currency, shown where the HP numbers were. Nothing earns or spends them yet */
@@ -1100,7 +1100,7 @@ const HP_BASE=100;/* health: everyone starts at 100/100 (no combat yet, so it st
 function renderHUD(){const seen=new Set([...document.querySelectorAll('#hud .pb')].map(e=>e.dataset.id));
  $('#hud').innerHTML=[...party].sort((a,b)=>(b.you?1:0)-(a.you?1:0)).map(p=>{const a=p.you?P.app:p.app,lv=p.you?P.level:p.level,xp=p.you?P.xp/need(P.level)*100:p.xp,hpMax=p.you?(P.hpMax||HP_BASE):(p.hpMax||HP_BASE),hp=Math.max(0,Math.min(hpMax,p.you?(P.hp??hpMax):(p.hp??hpMax)));
   if(!p.you)return`<div class="pb mini ${seen.has(p.id)?'seen':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.name)}: open passport"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="pn">${roleOf(p.id)==='mayor'?crown:roleOf(p.id)==='co_mayor'?star:''}<span>${esc(p.name)}</span></div></div>`;
-  return`<div class="pb ${p.you?'me':''} ${seen.has(p.id)?'seen':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.you?(P.username||'You'):p.name)}: open passport"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="pi"><div class="pn">${roleOf(p.id)==='mayor'?crown:roleOf(p.id)==='co_mayor'?star:''}<span>${esc(p.you?(P.username||'You'):p.name)}</span></div><div class="pl"><span>Lv ${lv}</span>${p.you?`<span class="coin" aria-label="${(P.coins||0)} coins">${COIN_SVG}${(P.coins||0).toLocaleString()}</span>`:''}</div><div class="bar hp"><b style="width:${(hp/hpMax*100).toFixed(1)}%"></b></div><div class="bar"><b style="width:${xp.toFixed(1)}%"></b></div></div></div>`}).join('');
+  return`<div class="pb ${p.you?'me':''} ${seen.has(p.id)?'seen':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.you?(P.username||'You'):p.name)}: open passport"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="pi"><div class="pn">${roleOf(p.id)==='mayor'?crown:roleOf(p.id)==='co_mayor'?star:''}<span>${esc(p.you?(P.username||'You'):p.name)}</span></div><div class="pl"><span>Lv ${lv}</span>${p.you?`<span class="coin" aria-label="${(P.coins||0)} coins">${COIN_SVG}${(P.coins||0).toLocaleString()}</span>`:''}</div><div class="bar hp"><b style="width:${(hp/hpMax*100).toFixed(1)}%"></b><i>${hp}/${hpMax}</i></div><div class="bar"><b style="width:${xp.toFixed(1)}%"></b></div></div></div>`}).join('');
  const fc=$('#fCount');if(fc)fc.textContent=party.length+' of 4'}
 function addBot(name,app,host){if(party.length>=4){toast('This island is full (4 of 4)');return}
  const r=Math.random;const b={id:uid(),name:name||pick(r,FRIENDS.filter(n=>!party.some(p=>p.name===n))),home:islandName(r),app:app||randomApp(),level:1+Math.floor(r()*12),xp:r()*90,joined:Date.now()};
