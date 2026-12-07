@@ -2099,7 +2099,7 @@ function updateFade(dt){dt=Math.min(.1,dt||.016);const want=new Set();/* anythin
  for(const[g,st]of fadeOn){if(!want.has(g))st.to=0;const d=dt/FADE_T;st.k=st.to?Math.min(1,st.k+d):Math.max(0,st.k-d);
   if(!st.to&&st.k<=0||!g.parent){fadeEnd(st);fadeOn.delete(g)}else fadeApply(st)}}
 let camSnap=false;/* going in or out of a home cuts straight to the new shot (hamilton: no camera glide) */
-function updateCam(dt){updateFade(dt);{const sh=!indoor;if(sun.castShadow!==sh)sun.castShadow=sh}/* no sun shadows inside homes (hamilton: glitchy) */if(indoor&&me&&mode==='play'&&P.eq!=='camera'&&!(hall&&hall.phase==='meet')){roomCam(dt);return}
+function updateCam(dt){updateFade(dt);{const on=!!indoor&&P.eq==='camera'&&mode==='play'&&!!me&&me.c.camT>2.1;/* only once you look through the lens */for(const g of[roomG,hallG])if(g&&g.userData.shut)g.userData.shut.visible=on&&g.parent&&(g===(RM===HALLR?hallG:roomG))}{const sh=!indoor;if(sun.castShadow!==sh)sun.castShadow=sh}/* no sun shadows inside homes (hamilton: glitchy) */if(indoor&&me&&mode==='play'&&P.eq!=='camera'&&!(hall&&hall.phase==='meet')){roomCam(dt);return}
  if(cam.view&&cam.view.enabled&&!(thomas&&thomas.talk>0)){cam.clearViewOffset();if(thomas)thomas.camUp=0}/* talk shot shifts the picture down; undo it after */
  if(!Number.isFinite(cam.position.x+cam.position.y+cam.position.z))cam.position.set(0,30,58);/* never let a bad number blank the screen for good */
  if(mode==='title'){const a=T*.06;camT.set(Math.cos(a)*58,30,Math.sin(a)*58);cam.position.lerp(camT,1-Math.exp(-dt*2));cam.lookAt(0,0,0);return}
@@ -2171,6 +2171,14 @@ function roomTex(kind){const cv=document.createElement('canvas');cv.width=cv.hei
  else{x.fillStyle='#e6d2b0';x.fillRect(0,0,256,256);for(let k=0;k<26;k++){const px=(k%5)*52+(Math.floor(k/5)%2?26:0)+6,py=Math.floor(k/5)*52+10;x.fillStyle='rgba(214,150,140,.45)';x.beginPath();x.arc(px,py,5,0,7);x.fill();x.fillStyle='rgba(150,190,140,.45)';x.fillRect(px-1,py+5,2,8)}
   for(let k=0;k<400;k++){x.fillStyle=`rgba(120,90,60,${.03+r()*.04})`;x.fillRect(r()*256,r()*256,2,2)}}
  const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
+/* the cut-away front + open top, closed for the camera (hamilton): a front wall with the doorway, a lintel over it, and a ceiling */
+function roomShut(g,wall,W,D,H,door,ceil){const sh=new THREE.Group();g.add(sh);const sw=W/2-door;
+ for(const sd of[-1,1])sh.add(wall(sw+.12,sd*(door+sw/2+.06),D/2+.12,Math.PI));
+ const li=wall(door*2,0,D/2+.12,Math.PI);li.scale.y=(H-2.5)/H;li.position.y=2.5;for(const c of li.children)if(c.position.y<1.3)c.visible=false;sh.add(li);
+ {const dw=door*2,dz=D/2+.2,dm=tm('#8b5a3c'),pm=tm('#a8703f');const d=new THREE.Mesh(FB(dw,2.5,.08),dm);d.position.set(0,1.25,dz);sh.add(d);/* the door, shut, so the lens never looks out into nothing */
+  for(const sd of(dw>2.4?[-1,1]:[0])){const pw=dw>2.4?dw/2-.3:dw-.5;for(const[py,ph]of[[.75,.9],[1.85,.7]]){const pn=new THREE.Mesh(FB(pw,ph,.04),pm);pn.position.set(sd*dw/4,py,dz-.05);sh.add(pn)}const kb=new THREE.Mesh(new THREE.SphereGeometry(.06,10,8),tm('#e8c35a'));kb.position.set(sd?sd*.18:dw/2-.25,1.15,dz-.09);sh.add(kb)}}
+ const cm=new THREE.MeshToonMaterial({color:new THREE.Color(ceil)});const c=new THREE.Mesh(new THREE.BoxGeometry(W+.48,.12,D+.48),cm);c.position.y=H+.06;sh.add(c);
+ for(const z of[-D/4,D/4]){const b=new THREE.Mesh(new THREE.BoxGeometry(W,.16,.22),tm('#c9a27a'));b.position.set(0,H-.08,z);sh.add(b)}return sh}
 function buildRoom(){if(roomG)return roomG;const g=new THREE.Group();g.position.set(ROOM.x,ROOM.y,ROOM.z);const W=ROOM.W,D=ROOM.D,H=3.1;
  const ft=roomTex('floor');ft.repeat.set(2.5,2.5);const fl=mesh(new THREE.BoxGeometry(W,.3,D),new THREE.MeshToonMaterial({map:ft,color:0xffffff}));fl.position.y=-.15;fl.receiveShadow=true;g.add(fl);
  const wt=roomTex('wall');wt.repeat.set(3,1);const wm=new THREE.MeshToonMaterial({map:wt,color:0xffffff}),wain=tm('#a8c6a0'),trim=tm('#f7efe0'),base=tm('#8b5a3c');
@@ -2183,7 +2191,7 @@ function buildRoom(){if(roomG)return roomG;const g=new THREE.Group();g.position.
  const mat=mesh(new THREE.BoxGeometry(2,.04,1),tm('#d9644f'));mat.position.set(0,.02,D/2-.6);g.add(mat);const mt=mesh(new THREE.BoxGeometry(1.6,.045,.12),tm('#f7efe0'));mt.position.set(0,.03,D/2-.6);g.add(mt);
  const pl=new THREE.PointLight(0xffe2b0,.45,16,1.6);pl.position.set(0,2.8,0);g.add(pl);
  const voidM=new THREE.MeshBasicMaterial({color:0x1d1320});const v=new THREE.Mesh(new THREE.PlaneGeometry(200,200),voidM);v.rotation.x=-Math.PI/2;v.position.y=-.32;g.add(v);
- addOutline(g);scene.add(g);roomG=g;return g}
+ g.userData.shut=roomShut(g,wall,W,D,H,1.1,'#f3e6cf');addOutline(g);g.userData.shut.visible=false;scene.add(g);roomG=g;return g}
 /* ---------- furniture assets (hamilton 2026-12-07: every piece used in a room is an asset we'll reuse to build homes later) ----------
    FURN[id] = {name, cat, wall?, make(opts) -> THREE.Group with its origin on the floor (or the wall face for wall pieces), foot: [[x,z,r],...] colliders in its own space}.
    placeFurn(room, id, x, z, ry, opts) drops one into a room group and returns its world colliders. Rooms are just a list of placements. */
@@ -2279,7 +2287,7 @@ const HALL_BOARD_Z=-.3;/* between the two windows on the left wall */
 const HALL_LAYOUT=(W,D,H)=>[
  ['column',-W/2+.45,-D/2+.45],['column',W/2-.45,-D/2+.45],['column',-W/2+.45,D/2-.6],['column',W/2-.45,D/2-.6],
  ['window',-W/2+.02,-3.7,Math.PI/2,{y:2.3}],['window',-W/2+.02,3.1,Math.PI/2,{y:2.3}],['window',W/2-.02,-2.6,-Math.PI/2,{y:2.3}],['window',W/2-.02,1.6,-Math.PI/2,{y:2.3}],
- ['stage',0,-D/2+1.3],['lectern',0,-D/2+1.6,0,{y:.4}],
+ ['stage',0,-D/2+1.3],['lectern',0,-D/2+1.6,0,{y:.4,s:.7}],
  ['frame',0,-D/2+.02,0,{y:2.75,map:'hallMap'}],['banner',-3.1,-D/2+.04,0,{y:3.85,color:'#3fb3a6'}],['banner',3.1,-D/2+.04,0,{y:3.85,color:'#e8705b'}],
  ['permitDesk',HALL_DESK.x,HALL_DESK.z],['noticeBoard',-W/2+.03,HALL_BOARD_Z,Math.PI/2,{y:2.05,tex:'hallBoard'}],['bookshelf',-5.4,-D/2+.45],['tallClock',5.6,-D/2+.4],
  ['roundRug',-.3,1.3],...[-.6,1.2,3].flatMap(z=>[['bench',-2.9,z],['bench',2.1,z]]),
@@ -2290,13 +2298,13 @@ function buildHall(){if(hallG)return hallG;const g=new THREE.Group(),R0=HALLR;g.
  const ft=roomTex('floor');ft.repeat.set(4,3);fPut(g,FB(W,.3,D),new THREE.MeshToonMaterial({map:ft,color:0xe6d2bc}),0,-.15,0,{cast:false});
  for(const[w,d,x,z]of[[W-.6,.08,0,-D/2+.3],[.08,D-.6,-W/2+.3,0],[.08,D-.6,W/2-.3,0]])fPut(g,FB(w,.012,d),'#8b5a3c',x,.006,z,{cast:false});
  const wt=fCanvas(256,256,(x,w,h)=>{x.fillStyle='#fbf0dc';x.fillRect(0,0,w,h);for(let i=0;i<w;i+=32){x.fillStyle='rgba(240,190,150,.28)';x.fillRect(i,0,12,h)}});wt.wrapS=wt.wrapT=THREE.RepeatWrapping;wt.repeat.set(4,1);const wm=new THREE.MeshToonMaterial({map:wt,color:0xffffff});
- const wall=(w,x,z,ry)=>{const q=new THREE.Group();q.position.set(x,0,z);q.rotation.y=ry;fPut(q,FB(w,H,.24),wm,0,H/2,0);fPut(q,FB(w,1.15,.06),'#7cc7c0',0,.58,.15);fPut(q,FB(w,.1,.13),'#fffaf0',0,1.18,.18);fPut(q,FB(w,.16,.1),'#5f8f8a',0,.08,.19);fPut(q,FB(w,.18,.16),'#fffaf0',0,H-.09,.16);g.add(q)};
- wall(W+.24,0,-D/2-.12,0);wall(D,-W/2-.12,0,Math.PI/2);wall(D,W/2+.12,0,-Math.PI/2);for(const s of[-1,1])fPut(g,FB(W/2-R0.door-.2,.4,.24),'#5f8f8a',s*(W/4+R0.door/2+.1),.2,D/2+.12,{cast:false});
+ const wall=(w,x,z,ry)=>{const q=new THREE.Group();q.position.set(x,0,z);q.rotation.y=ry;fPut(q,FB(w,H,.24),wm,0,H/2,0);fPut(q,FB(w,1.15,.06),'#7cc7c0',0,.58,.15);fPut(q,FB(w,.1,.13),'#fffaf0',0,1.18,.18);fPut(q,FB(w,.16,.1),'#5f8f8a',0,.08,.19);fPut(q,FB(w,.18,.16),'#fffaf0',0,H-.09,.16);g.add(q);return q};
+ wall(W+.24,0,-D/2-.12,0);wall(D,-W/2-.12,0,Math.PI/2);wall(D,W/2+.12,0,-Math.PI/2);g.userData.shut=roomShut(g,wall,W,D,H,R0.door,'#f6ead4');for(const s of[-1,1])fPut(g,FB(W/2-R0.door-.2,.4,.24),'#5f8f8a',s*(W/4+R0.door/2+.1),.2,D/2+.12,{cast:false});
  hallMap=fCanvas(512,366,(x,w,h)=>{x.fillStyle='#f3e2b8';x.fillRect(0,0,w,h)},0);hallMat=fCanvas(640,250,matText,0);hallBoard=fCanvas(416,288,boardDraw,0);
  for(const[id,x,z,ry,o]of HALL_LAYOUT(W,D,H)){const op={...(o||{})};if(op.map==='hallMap')op.map=hallMap;if(op.tex==='hallMat')op.tex=hallMat;if(op.tex==='hallBoard')op.tex=hallBoard;const p=placeFurn(g,id,x,z,ry||0,op);if(op.s){p.obj.scale.setScalar(op.s);for(const c of p.cols)c.r*=op.s}cols.push(...p.cols)}
  for(const[x,z]of[[-3,0],[3,0]]){const pl=new THREE.PointLight(0xffe2b0,.42,18,1.5);pl.position.set(x,H-1.3,z);g.add(pl)}
  furnTexture(g);const v=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshBasicMaterial({color:0x1d1320}));v.rotation.x=-Math.PI/2;v.position.y=-.32;v.userData.noFelt=true;g.add(v);
- addOutline(g);scene.add(g);hallG=g;hallCols=cols;return g}
+ addOutline(g);g.userData.shut.visible=false;scene.add(g);hallG=g;hallCols=cols;return g}
 function roomClamp(x,z){let rx=x-RM.x,rz=z-RM.z;const m=RM.W/2-.45,door=Math.abs(rx)<(RM.door||1.1);rx=clamp(rx,-m,m);rz=clamp(rz,-RM.D/2+.45,door?RM.D/2+.3:RM.D/2-.45);return[RM.x+rx,RM.z+rz]}
 function homeDoorNear(){if(!me||indoor)return null;for(const h of allHomes()){const id=Object.keys(houses).find(k=>houses[k]===h);if(id&&vacantHome(id))continue;const r=h.rot||0,dx=h.x+Math.sin(r)*2.1,dz=h.z+Math.cos(r)*2.1;if(Math.hypot(dx-me.pos.x,dz-me.pos.z)<1.5)return h}return null}
 function homeName(h){if(h.npc)return NPCS[h.npc].name+'\'s house';const id=Object.keys(houses).find(k=>houses[k]===h);if(id===myId())return'Your house';const m=roles.members[id];return((m&&m.name)||'Someone')+'\'s house'}
@@ -2484,7 +2492,7 @@ function startHall(m){if(indoor&&!(indoor.h===townhall&&hallSpot().in))leaveHome
  hall={by:m.by,name:m.name,role:m.role,seats:m.seats||[],phase:'count',t:0,t0:performance.now(),talk:0,orbit:0,floor:m.floor||m.by};renderEq();
  if(m.now){enterMeeting();toast((m.role==='co_mayor'?'Co-Mayor ':'Mayor ')+m.name+' is holding a town meeting. Take a seat!');return}
  const title=(m.role==='co_mayor'?'Co-Mayor ':'Mayor ')+(m.by===myId()?'You':m.name);banner((m.by===myId()?'You have':title+' has')+' called for a town meeting in…',String(HALL_COUNT))}
-function enterMeeting(){hall.phase='meet';hideBanner();document.documentElement.classList.add('hallon');$('#hallTag').classList.remove('hide');
+function enterMeeting(){hall.phase='meet';hideBanner();document.documentElement.classList.add('hallon');
  closeModals();toggleBag(false);closeMap();toggleEmotes(false);if(P.eq)equip(null);cancelHousePlace();if(me){me.c.act=null;if(me.c.emote&&me.c.emote.k!=='sit')stopEmote()}
  if(hallSpot().in&&me){if(indoor&&indoor.h!==townhall)leaveHome(true,true);if(!indoor)enterNow(townhall);me.sit=null;$('#fadeBlk').classList.add('on');setTimeout(()=>$('#fadeBlk').classList.remove('on'),350)}
  layoutHall();for(const b of bots)if(!b.net)b.tgt=null;renderHallBar();
