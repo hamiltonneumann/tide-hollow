@@ -1,6 +1,7 @@
 // Tidehollow room server.
 // World epoch (hamilton 2026-12-06 full reset): islands live in Durable Objects named WORLD + code, so bumping it starts every island fresh. Player data is untouched.
 const WORLD = 'w2:';
+const NPC_IDS = ['thomas']; // NPCs the mayor can build a home for
 // - Serves the game from ../public
 // - /api/*: sign in (Google, or username-only when no Google client id is set), profile, create island, look up island
 //   (all data goes through the Google Sheets Apps Script API)
@@ -392,7 +393,7 @@ export class Island extends DurableObject {
         if (!Number.isFinite(x) || !Number.isFinite(z) || Math.hypot(x, z) > 34) return;
         const gx = Math.round(x), gz = Math.round(z); // houses sit on the grid, 4 by 4 cells each
         for (const o of this.members.values()) if (o.house && Math.abs(o.house.x - gx) < 4 && Math.abs(o.house.z - gz) < 4) return this.send(ws, { t: 'house_no' });
-        { const th = (await this.loadCivic()).th; if (th && Math.abs(th.x - gx) < 6 && Math.abs(th.z - gz) < 4) return this.send(ws, { t: 'house_no', what: 'townhall' }); } // the town hall is 8 by 4 cells
+        { const cv = await this.loadCivic(), th = cv.th; if (th && Math.abs(th.x - gx) < 6 && Math.abs(th.z - gz) < 4) return this.send(ws, { t: 'house_no', what: 'townhall' }); for (const k in cv.npc || {}) { const o = cv.npc[k]; if (Math.abs(o.x - gx) < 4 && Math.abs(o.z - gz) < 4) return this.send(ws, { t: 'house_no' }); } } // the town hall is 8 by 4 cells
         mm.house = { x: gx, z: gz, rot: Math.round((+m.rot || 0) * 100) / 100 }; mm.ready = false;
         this.persist(p.id); this.log(p.id, 'house', mm.house.x + ',' + mm.house.z);
         this.ctx.waitUntil(sheets(this.env, 'addStats', { island_code: this.island.code, items_placed: 1 }).catch(() => {}));
@@ -423,6 +424,7 @@ export class Island extends DurableObject {
         if (this.roleOf(p.id) !== 'mayor' || cv.th || !cv.thReady || !Number.isFinite(x) || !Number.isFinite(z) || Math.hypot(x, z) > 34) return;
         const gx = Math.round(x), gz = Math.round(z);
         for (const o of this.members.values()) if (o.house && Math.abs(o.house.x - gx) < 6 && Math.abs(o.house.z - gz) < 4) return this.send(ws, { t: 'house_no', what: 'townhall' });
+        for (const k in cv.npc || {}) { const o = cv.npc[k]; if (Math.abs(o.x - gx) < 6 && Math.abs(o.z - gz) < 4) return this.send(ws, { t: 'house_no', what: 'townhall' }); }
         cv.th = { x: gx, z: gz }; cv.thReady = false; await this.saveCivic(); this.log(p.id, 'townhall', gx + ',' + gz);
         this.ctx.waitUntil(sheets(this.env, 'addStats', { island_code: this.island.code, items_placed: 1 }).catch(() => {}));
         this.others(null, { t: 'civic', ...this.civicPub(false) });
@@ -447,6 +449,17 @@ export class Island extends DurableObject {
         else { if (T.rm.includes(k) || T.rm.length >= 2000) return; T.rm.push(k); }
         await this.saveCivic();
         this.others(ws, { t: 'tree', op: m.op === 'add' ? 'add' : 'remove', x, z, k: m.k === 'palm' ? 'palm' : 'tree' });
+        break;
+      }
+      case 'npc_home': { // the mayor builds a home for an island NPC (Thomas for now): one each, 4 by 4 cells, can't be moved afterwards
+        const cv = await this.loadCivic(), id = String(m.npc || ''), x = +m.x, z = +m.z;
+        if (this.roleOf(p.id) !== 'mayor' || !NPC_IDS.includes(id) || (cv.npc && cv.npc[id]) || !Number.isFinite(x) || !Number.isFinite(z) || Math.hypot(x, z) > 34) return;
+        const gx = Math.round(x), gz = Math.round(z);
+        for (const o of this.members.values()) if (o.house && Math.abs(o.house.x - gx) < 4 && Math.abs(o.house.z - gz) < 4) return this.send(ws, { t: 'house_no' });
+        for (const k in cv.npc || {}) { const o = cv.npc[k]; if (Math.abs(o.x - gx) < 4 && Math.abs(o.z - gz) < 4) return this.send(ws, { t: 'house_no' }); }
+        if (cv.th && Math.abs(cv.th.x - gx) < 6 && Math.abs(cv.th.z - gz) < 4) return this.send(ws, { t: 'house_no', what: 'townhall' });
+        cv.npc = { ...(cv.npc || {}), [id]: { x: gx, z: gz, rot: 0 } }; await this.saveCivic(); this.log(p.id, 'npc_home', id + ' ' + gx + ',' + gz);
+        this.others(null, { t: 'civic', ...this.civicPub(false) });
         break;
       }
       case 'house_take': { // an islander (mayor included) takes their one house permit at the town hall
@@ -494,12 +507,12 @@ export class Island extends DurableObject {
       const ground = (c.ground && typeof c.ground === 'object') ? c.ground : {};
       if (Array.isArray(c.paths)) for (const q of c.paths) ground[q[0] + ',' + q[1]] = 'path';
       const trees = { rm: (c.trees && Array.isArray(c.trees.rm)) ? c.trees.rm : [], add: (c.trees && Array.isArray(c.trees.add)) ? c.trees.add : [] };
-      this.civic = { th: c.th || null, thReady: !!c.thReady, ground, trees };
+      this.civic = { th: c.th || null, thReady: !!c.thReady, ground, trees, npc: (c.npc && typeof c.npc === 'object') ? c.npc : {} };
     }
     return this.civic;
   }
   async saveCivic() { await this.ctx.storage.put('civic', this.civic); }
-  civicPub(withAll = true) { const c = this.civic || { th: null, thReady: false, ground: {}, trees: { rm: [], add: [] } }; return withAll ? { th: c.th, thReady: c.thReady, ground: c.ground, trees: c.trees } : { th: c.th, thReady: c.thReady }; }
+  civicPub(withAll = true) { const c = this.civic || { th: null, thReady: false, ground: {}, trees: { rm: [], add: [] }, npc: {} }; return withAll ? { th: c.th, thReady: c.thReady, ground: c.ground, trees: c.trees, npc: c.npc || {} } : { th: c.th, thReady: c.thReady, npc: c.npc || {} }; }
   member(id) { let m = this.members.get(id); if (!m) { m = { name: this.nameOf(id) || '', role: 'visitor', kicks: 0, ready: false, house: null }; this.members.set(id, m); } if (id === this.island.owner) m.role = 'mayor'; return m; }
   nameOf(id) { for (const q of this.players.values()) if (q.id === id) return q.name; const m = this.members.get(id); return m && m.name; }
   pubMember(id) { const m = this.members.get(id) || {}; return { id, name: m.name || this.nameOf(id) || '', role: this.roleOf(id), kicks: m.kicks | 0, ready: !!m.ready, house: m.house || null, style: m.style || null }; }
