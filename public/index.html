@@ -790,12 +790,14 @@ function buildOld(a,name){/* the first build; Thomas still uses it */
 }
 function animChar(c,dt,moving,speed=1){/* the stride is driven by the ground actually covered, so feet plant instead of sliding */
  const gp=c.g.position;let d=0;if(c.lx!=null){d=Math.hypot(gp.x-c.lx,gp.z-c.lz);if(d>1.5)d=0}c.lx=gp.x;c.lz=gp.z;
+ if(c.airP!==undefined&&c.g.visible!==false){if(c.air>=0&&(c.airP<0||c.air<c.airP))jumpSound(gp.x,gp.z,c.airP>=0);else if(c.air<0&&c.airP>=0)landSound(gp.x,gp.z)}c.airP=c.air;/* jump, double-jump flip, landing */
  const v=dt>0?d/dt:0;c.spd=lerp(c.spd||0,moving?v:0,Math.min(1,dt*10));const sp=c.spd,run=clamp((sp-2.4)/2.8,0,1);
  if(sp>.8&&!c.swim&&c.air<0){c.dustT=(c.dustT||0)-dt*(.6+sp*.35);if(c.dustT<=0){c.dustT=.55+Math.random()*.35;kickUp(gp.x,gp.z,c.g.rotation.y,sp)}}/* every so often the ground kicks up a little: grass bits, sand, dirt, stone chips, wood dust */
  c.gw=lerp(c.gw||0,moving?1:0,Math.min(1,dt*(moving?9:7)));const w=c.gw;
  if(c.hipY==null){/* leg length in world units, measured once from the hip pivot to the lowest piece of the leg */c.hipY=c.legs[0].position.y;c.g.updateMatrixWorld(true);const l=c.legs[0],lo=l.children.reduce((a,m)=>m.position.y<a.position.y?m:a),P1=new THREE.Vector3(),P2=new THREE.Vector3();l.getWorldPosition(P1);lo.getWorldPosition(P2);c.footL=P1.distanceTo(P2)}const L=c.footL,Aw=.6;
  const D=lerp(.62,.42,run),A=lerp(Aw,.95,run),cyc=lerp(2*L*Math.sin(Aw)/.62,1.7,run);/* stride length in metres (two steps): a walk is matched to the legs so the planted foot stays put; a run gets a little flight */
  if(moving)c.walk+=Math.max(d/cyc*Math.PI*2,dt*5*speed);
+ {const st=Math.floor(c.walk/Math.PI);if(c.stepN!==st){if(c.stepN!=null&&moving&&!c.swim&&c.air<0&&sp>.5&&c.g.visible!==false)stepSound(gp.x,gp.z,run>.3);c.stepN=st}}/* a footstep each time a foot comes down */
  const u0=(c.walk/(Math.PI*2))%1,f=Math.min(1,dt*50),lift=lerp(.06,.12,run);let drop=0,ground=false;
  for(let i=0;i<2;i++){const u=(u0+i*.5)%1;let an,up=0;/* stance: the foot slides back at a steady rate under the moving body; swing: it lifts and swings forward */
   if(u<D){an=lerp(-A,A,u/D);ground=true}else{const t=(u-D)/(1-D);an=lerp(A,-A,t*t*(3-2*t));up=Math.sin(t*Math.PI)*lift}
@@ -877,7 +879,7 @@ function poseChar(c,dt){const A0=c.arms[0],A1=c.arms[1],L0=c.legs[0],L1=c.legs[1
  for(const q of[A0,A1])if(Math.abs(q.rotation.x)>Math.PI)q.rotation.x=Math.atan2(Math.sin(q.rotation.x),Math.cos(q.rotation.x));
  c.swimW=lerp(c.swimW||0,c.swim?1:0,Math.min(1,dt*6));
  c.crawlW=lerp(c.crawlW||0,c.swim&&c.swimMove?1:0,Math.min(1,dt*4));
- if(c.swimW>.01){const w=c.swimW;c.swimT=(c.swimT||0)+dt*(c.swimMove?1:.55);const t=c.swimT*6;rx=lerp(rx,1.3,w*c.crawlW);
+ if(c.swimW>.01){const w=c.swimW;c.swimT=(c.swimT||0)+dt*(c.swimMove?1:.55);const t=c.swimT*6;{const sn=Math.floor(t/Math.PI);if(c.strokeN!==sn){if(c.strokeN!=null&&c.swimMove&&c.swim)stepSound(gp.x,gp.z,false,'water');c.strokeN=sn}}/* a splash with every stroke */rx=lerp(rx,1.3,w*c.crawlW);
   if(c.swim&&c.crawlW<.5){// still in the water: upright, treading water and bobbing
    A0.rotation.x=-.35+Math.sin(t*.9)*.2;A1.rotation.x=-.35-Math.sin(t*.9)*.2;A0.rotation.z=-(.95+Math.sin(t*1.2)*.35);A1.rotation.z=.95+Math.sin(t*1.2)*.35;
    L0.rotation.x=Math.sin(t*1.5)*.35;L1.rotation.x=-Math.sin(t*1.5)*.35;py+=Math.sin(t*.7)*.05;c.head.rotation.z=Math.sin(t*.5)*.05}
@@ -1336,7 +1338,7 @@ const says=[];
 function namePill(name,col){const b=document.createElement('b');b.className='snm';b.textContent=name;col=col||'#ffc93c';b.style.background=col;
  const c=new THREE.Color(col),l=.2126*c.r+.7152*c.g+.0722*c.b;b.style.color=l>.45?'#3a2342':'#fff';return b}
 function speakerName(who){return String((who===me?P.username:who.name||who.c.name)||'').trim()}
-function sayOver(who,text,max){text=String(text||'').replace(/\s+/g,' ').trim().slice(0,max||80);if(!text||!who||!who.c)return;
+function sayOver(who,text,max){text=String(text||'').replace(/\s+/g,' ').trim().slice(0,max||80);if(!text||!who||!who.c)return;if(who===thomas&&text!=='...')gibberish(text,who.pos.x,who.pos.z);
  for(let i=says.length-1;i>=0;i--)if(says[i].who===who){says[i].d.remove();says.splice(i,1)}
  if(hall&&hall.phase==='meet'&&(who===me?myId():who.id)===hall.floor)hall.talk=Math.min(6,2+text.length*.06);/* everyone nods along */
  const d=document.createElement('div');d.className='say';const nm=speakerName(who);if(nm){d.classList.add('named');d.append(namePill(nm,who===me?P.app.topC:(who.app&&who.app.topC)||who.c.shirt))}const tx=document.createElement('span');if(who===thomas)tx.append(thHL(text));else tx.textContent=text;d.append(tx);$('#says').appendChild(d);says.push({who,d,life:Math.min(9,3.5+text.length*.08)})}
@@ -1550,7 +1552,7 @@ const TIPS=[
  'The stick whacks at trees. Just please don\'t wave it at me!',
  'Tap a player\'s name at the top to see their passport and add them as a friend.',
  'Take my picture and send it to me from your Photos. I love getting mail!'];
-function sayThomas(t){if(thomas)thomas.sticky=false;for(let i=says.length-1;i>=0;i--)if(says[i].who===thomas){says[i].d.remove();says.splice(i,1)}/* one bubble at a time */const b=$('#bubble');b.innerHTML='';b.classList.add('named');b.append(namePill('Thomas',thomas&&thomas.c.shirt),thHL(t));b.classList.remove('more');b.classList.remove('hide');thomas.talk=TALK}
+function sayThomas(t){if(thomas)thomas.sticky=false;for(let i=says.length-1;i>=0;i--)if(says[i].who===thomas){says[i].d.remove();says.splice(i,1)}/* one bubble at a time */const b=$('#bubble');b.innerHTML='';b.classList.add('named');b.append(namePill('Thomas',thomas&&thomas.c.shirt),thHL(t));b.classList.remove('more');b.classList.remove('hide');thomas.talk=TALK;gibberish(t,thomas.pos.x,thomas.pos.z)}
 /* tutorial and mission talks play as one paged conversation (action shows the next page); random facts and tips stay one per chat */
 /* Thomas's lines: places and items in red, player names in blue */
 const TH_WORDS=['town hall','palm trees','palm tree','mailbox','backpack','pockets','camera','photos','photo','beach','house','dock','trees','tree','flag','map','stick','sand path','permits','sea'];
@@ -2052,7 +2054,7 @@ const dragging=()=>false;
 
 /* ---------- loop ---------- */
 const clock=new THREE.Clock();
-function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.05);T+=dt;
+function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.05);T+=dt;try{ambTick(dt)}catch(e){}
  const fm=islandG.userData.foam;if(fm){const k=1+Math.sin(T*.9)*.004;fm.scale.set(k,1,k);fm.material.opacity=.42+Math.sin(T*.9)*.1}
  for(const t of trees){if(t.shake>0){t.shake-=dt;t.leaves.rotation.z=Math.sin(t.shake*40)*t.shake*.15}else t.leaves.rotation.z=0;if(t.rest>0)t.rest-=dt}
  if(mode==='play'&&!paused){updateMe(dt)}
@@ -2107,9 +2109,9 @@ let enterH=null;function askEnter(h){enterH=h;$('#enT').textContent=homeName(h);
 $('#enGo').onclick=()=>{closeModals();if(enterH)enterHome(enterH)};
 function fadeSwap(fn){const f=$('#fadeBlk');f.classList.add('on');setTimeout(()=>{fn();setTimeout(()=>f.classList.remove('on'),60)},300)}
 function enterHome(h){if(indoor||!me)return;if(P.eq&&(BUILDS.includes(P.eq)||isPermit(P.eq)))equip(null);closeMap();toggleBag(false);
- fadeSwap(()=>{buildRoom();indoor={h,back:{x:me.pos.x,z:me.pos.z}};me.pos.set(ROOM.x,ROOM.y,ROOM.z+ROOM.D/2-1.6);me.yaw=Math.PI;me.wx=me.wz=0;me.by=undefined;camF.on=false;camSnap=true;
+ doorSound();fadeSwap(()=>{buildRoom();indoor={h,back:{x:me.pos.x,z:me.pos.z}};me.pos.set(ROOM.x,ROOM.y,ROOM.z+ROOM.D/2-1.6);me.yaw=Math.PI;me.wx=me.wz=0;me.by=undefined;camF.on=false;camSnap=true;
   document.documentElement.classList.add('indoor');NET.fx(11,1)})}
-function leaveHome(now,quiet){if(!indoor)return;const h=indoor.h,go=()=>{const r=h.rot||0;indoor=null;document.documentElement.classList.remove('indoor');
+function leaveHome(now,quiet){if(!indoor)return;if(!now)doorSound();const h=indoor.h,go=()=>{const r=h.rot||0;indoor=null;document.documentElement.classList.remove('indoor');
   if(me){me.pos.set(h.x+Math.sin(r)*2.6,0,h.z+Math.cos(r)*2.6);me.pos.y=groundY(me.pos.x,me.pos.z);me.yaw=r;me.wx=me.wz=0;me.by=undefined;camF.on=false;camSnap=true}if(!quiet)NET.fx(11,0)};now?go():fadeSwap(go)}
 function roomTick(){if(indoor&&me&&mode==='play'&&me.pos.z-ROOM.z>ROOM.D/2+.15&&!indoor.leaving){indoor.leaving=true;leaveHome()}}
 function roomCam(dt){const rx=me.pos.x-ROOM.x;camT.set(ROOM.x+rx*.3,ROOM.y+7.4,ROOM.z+ROOM.D/2+5.2);cam.position.lerp(camT,camSnap?1:1-Math.exp(-dt*6));camSnap=false;camL.set(ROOM.x+rx*.3,ROOM.y+.6,ROOM.z+.4);cam.lookAt(camL);
@@ -2123,8 +2125,10 @@ function updateCamera(dt){const out=P.eq==='camera'&&mode==='play'&&!!me,on=out&
  /* a clean frame: no name tags or speech bubbles while you look through the lens (only for you) */
  for(const o of[...bots,thomas])if(o&&o.c&&o.c.tag)o.c.tag.visible=!on&&!(o===thomas&&o.talk>0);$('#says').style.visibility=on?'hidden':'';if(on)$('#bubble').classList.add('hide');if(on)$('#vfN').textContent=String(Math.max(0,PH_MAX-photos.length)).padStart(2,'0');$('#clock').style.visibility=on?'hidden':'';$('#shutter').classList.add('hide');/* no on-screen shutter: a right-side tap (or E / click) takes the photo */if(snapCD>0)snapCD-=dt}
 function snap(){if(snapCD>0||!me||(me.c.camT||0)<2.1)return;snapCD=.6;snapQ=true;const f=$('#flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');shutterSound();haptic();NET.fx(9)}
-function shutterSound(){if(P.set&&P.set.sound===false)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running'){AC.resume();return}const t=AC.currentTime,n=AC.sampleRate*.09,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);
- for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)*(i<n*.3||i>n*.45?1:.2);const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.value=.35;s.connect(g);g.connect(AC.destination);s.start(t)}catch(e){}}
+function shutterSound(){if(P.set&&P.set.sound===false)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running'){AC.resume();return}const t=AC.currentTime;
+ /* new shutter (hamilton 2026-12-07): a crisp front click, a tiny spring ring, then the softer click of the curtain closing */
+ nz(t,.018,'highpass',4200,.7,.22);tone(t,.025,'square',1650,900,.035);tone(t+.004,.09,'sine',3100,2900,.018);
+ nz(t+.075,.03,'bandpass',2400,1.4,.14);tone(t+.075,.035,'triangle',700,420,.05)}catch(e){}}
 function capturePhoto(){try{const src=R.domElement,W=src.width,H=src.height,ar=16/9;let sw=W,sh=W/ar;if(sh>H){sh=H;sw=H*ar}
  const c=document.createElement('canvas');c.width=640;c.height=360;c.getContext('2d').drawImage(src,(W-sw)/2,(H-sh)/2,sw,sh,0,0,640,360);
  const url=c.toDataURL('image/jpeg',.75);addPhoto({src:url});flyPhoto(url)}catch(e){toast('Could not take that photo')}}
@@ -2215,7 +2219,7 @@ const allHomes=()=>[...Object.values(houses),...Object.values(npcHouses)];
 function addNpcHome(id,h,pop){const n=NPCS[id];if(!n||npcHouses[id])return;mapV++;const g=houseMesh(n.roof,false,n.wall);g.position.set(h.x,groundY(h.x,h.z),h.z);g.rotation.y=h.rot||0;islandG.add(g);
  const lab=document.createElement('div');lab.className='htag hide';lab.textContent=n.name+'\'s house';$('#app').appendChild(lab);lab.y=g.position.y+4.55;
  const col={x:h.x,z:h.z,r:1.95,house:'npc:'+id};colliders.push(col);const mb=decoMailbox(h,n.mail);
- npcHouses[id]={g,lab,col,mb,x:h.x,z:h.z,rot:h.rot||0,roof:n.roof,wall:n.wall,npc:id};if(pop){puff(h.x,h.z,'#ffc93c',22);puff(h.x+1,h.z+1,'#ffffff',12)}
+ npcHouses[id]={g,lab,col,mb,x:h.x,z:h.z,rot:h.rot||0,roof:n.roof,wall:n.wall,npc:id};if(pop){placeSound('build');puff(h.x,h.z,'#ffc93c',22);puff(h.x+1,h.z+1,'#ffffff',12)}
  if(id==='thomas'&&thomas&&island)setTimeout(()=>{if(thomas&&island)thomas.path=catPath(island.seed)},400)}/* he starts dropping by his new home on his walks */
 function removeNpcHome(id){const h=npcHouses[id];if(!h)return;if(indoor&&indoor.h===h)leaveHome(true);mapV++;islandG.remove(h.g);h.lab.remove();if(h.mb)islandG.remove(h.mb);const i=colliders.indexOf(h.col);if(i>=0)colliders.splice(i,1);delete npcHouses[id]}
 function renderNpcHomes(pop){for(const id in npcHouses)if(!(civic.npc||{})[id])removeNpcHome(id);for(const id in civic.npc||{})addNpcHome(id,civic.npc[id],pop)}
@@ -2383,7 +2387,7 @@ function addHouse(m,pop){mapV++;if(!m.house||houses[m.id])return;const h=m.house
  lab.innerHTML=vac?'Islander\'s Home'+(roleOf(myId())==='mayor'?`<button type="button" class="hdel" data-hdel="${esc(m.id)}" aria-label="Remove this empty home">${TRASH_SVG}</button>`:''):esc(isMe?'Your house':nm+'\'s house')+(isMe?'<button type="button" data-hedit aria-label="Edit your house">'+PENCIL+'</button>':'');$('#app').appendChild(lab);lab.y=g.position.y+4.55;
  const col_={x:h.x,z:h.z,r:1.95,house:m.id};colliders.push(col_);
  let mb=null;if(!isMe||vac){mb=decoMailbox(h,st.mail);}
- houses[m.id]={g,lab,col:col_,mb,x:h.x,z:h.z,rot:h.rot||0,roof:col,wall:st.wall,hk:houseKey(m),mail:st.mail||''};if(pop){puff(h.x,h.z,'#ffc93c',22);puff(h.x+1,h.z+1,'#ffffff',12)}if(isMe)placeMyMailbox()}
+ houses[m.id]={g,lab,col:col_,mb,x:h.x,z:h.z,rot:h.rot||0,roof:col,wall:st.wall,hk:houseKey(m),mail:st.mail||''};if(pop){placeSound('build');puff(h.x,h.z,'#ffc93c',22);puff(h.x+1,h.z+1,'#ffffff',12)}if(isMe)placeMyMailbox()}
 function removeHouse(id){mapV++;const h=houses[id];if(!h)return;islandG.remove(h.g);h.lab.remove();if(h.mb)islandG.remove(h.mb);const i=colliders.indexOf(h.col);if(i>=0)colliders.splice(i,1);delete houses[id]}
 function mailSpot(h){const r=h.rot||0,c=Math.cos(r),s=Math.sin(r),lx=2.3,lz=1.9;return{x:h.x+lx*c+lz*s,z:h.z-lx*s+lz*c}}
 function decoMailbox(h,mc){const p=mailSpot(h),g=new THREE.Group();g.position.set(p.x,groundY(p.x,p.z),p.z);g.rotation.y=h.rot||0;g.scale.setScalar(1);/* door faces the camera; the box sits about chest high on an islander */
@@ -2510,6 +2514,69 @@ function localSrv(o){if(!island)return;const me_=myId(),bc=m=>setTimeout(()=>{NE
 
 /* ---------- tactile buttons: press in, spring back, a soft pop and a haptic tick ---------- */
 let AC=null;
+/* ---------- moving sounds (hamilton 2026-12-07): a footstep per ground, swim strokes, jump, landing. All made on the fly, no audio files ----------
+   Everyone near you is heard, quieter with distance (silent past 16 m) */
+let NZ=null;function noiseBuf(){if(!NZ){const n=AC.sampleRate,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;NZ=b}return NZ}
+function acOk(){if(P.set&&P.set.sound===false)return false;if(!AC||AC.state!=='running')return false;return true}
+['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running')AC.resume()}catch(e){}},{passive:true}));
+function nz(t,dur,type,f,q,vol,f2){const s=AC.createBufferSource(),bf=AC.createBiquadFilter(),g=AC.createGain();s.buffer=noiseBuf();bf.type=type;bf.frequency.setValueAtTime(f,t);if(f2)bf.frequency.exponentialRampToValueAtTime(f2,t+dur);bf.Q.value=q;
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+Math.min(.012,dur*.2));g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(bf);bf.connect(g);g.connect(AC.destination);s.start(t,Math.random()*.8);s.stop(t+dur+.02)}
+function tone(t,dur,type,f,f2,vol){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur+.02)}
+function groundKind(x,z){if(x>ROOM.x-100)return'wood';if(onDock(x,z)||onRamp(x,z))return'wood';if(isSwim(x,z))return'water';const i=gCell(x,z),t=i<0?G_SEA:G.t[i];
+ if(t===G_SEA||landY(x,z)<-.45)return'shallow';return t===G_PATH?'path':t===G_COBBLE?'cobble':G.gs[i]>.5?'grass':'sand'}
+function sfxVol(x,z){if(!me)return 1;const d=Math.hypot(x-me.pos.x,z-me.pos.z);return d>16?0:1-d/16}
+function stepSound(x,z,run,k){if(!acOk())return;const v=sfxVol(x,z)*(run?1:.75);if(v<=0)return;k=k||groundKind(x,z);const t=AC.currentTime,r=.9+Math.random()*.2;
+ if(k==='grass'){nz(t,.07,'bandpass',2600*r,.8,.05*v,1500)}
+ else if(k==='sand'){nz(t,.05,'highpass',3400*r,.7,.045*v);nz(t+.03,.05,'bandpass',2200*r,1.2,.03*v)}
+ else if(k==='path'){nz(t,.08,'lowpass',900*r,.9,.11*v,400);tone(t,.06,'sine',110*r,70,.05*v)}
+ else if(k==='cobble'){tone(t,.03,'triangle',820*r,520,.05*v);nz(t,.035,'bandpass',1900*r,3,.06*v)}
+ else if(k==='wood'){tone(t,.12,'sine',190*r,150,.09*v);nz(t,.05,'bandpass',600*r,2,.05*v)}
+ else if(k==='shallow'){nz(t,.12,'bandpass',1500*r,1,.06*v,700)}
+ else if(k==='water'){nz(t,.22,'bandpass',1300*r,1.1,.08*v,450);nz(t+.06,.12,'highpass',3000,.7,.025*v)}}
+function jumpSound(x,z,flip){if(!acOk())return;const v=sfxVol(x,z);if(v<=0)return;const t=AC.currentTime;
+ tone(t,.14,'sine',flip?420:300,flip?980:720,.07*v);nz(t,.12,'bandpass',900,1,.03*v,2600)}/* a soft upward whoosh; the flip goes higher */
+/* a door: latch click, then a short wooden creak as it swings */
+function doorSound(){if(!acOk())return;const t=AC.currentTime;nz(t,.025,'bandpass',2600,2,.12);tone(t,.03,'square',900,600,.03);
+ const o=AC.createOscillator(),f=AC.createBiquadFilter(),g=AC.createGain(),lfo=AC.createOscillator(),lg=AC.createGain();o.type='sawtooth';o.frequency.setValueAtTime(150,t+.05);o.frequency.linearRampToValueAtTime(240,t+.42);
+ lfo.frequency.value=23;lg.gain.value=18;lfo.connect(lg);lg.connect(o.frequency);f.type='bandpass';f.frequency.value=900;f.Q.value=4;
+ g.gain.setValueAtTime(.0001,t+.05);g.gain.exponentialRampToValueAtTime(.035,t+.12);g.gain.exponentialRampToValueAtTime(.0001,t+.45);o.connect(f);f.connect(g);g.connect(AC.destination);o.start(t+.05);lfo.start(t+.05);o.stop(t+.47);lfo.stop(t+.47);
+ tone(t+.4,.08,'sine',170,130,.05)}
+/* NPC talk (hamilton 2026-12-07): Thomas "speaks" in little gibberish blips while his words appear, pitched from the letters so the same line sounds the same */
+let voiceG=null;function gibberish(text,x,z,base=340){if(!acOk()||!text)return;const v=sfxVol(x,z);if(v<=0)return;if(voiceG){const g0=voiceG;g0.gain.setTargetAtTime(0,AC.currentTime,.02)}
+ const g=voiceG=AC.createGain();g.gain.value=v;g.connect(AC.destination);const words=String(text).replace(/<[^>]*>/g,'').split(/\s+/).filter(Boolean),SC=[1,1.12,1.26,1.5,1.68,2];let t=AC.currentTime+.02,n=0;
+ for(const w of words){const syl=Math.max(1,Math.min(3,Math.round(w.replace(/[^a-z]/gi,'').length/3)));for(let i=0;i<syl&&n<26;i++,n++){const ch=w.charCodeAt(i*2%w.length)||97,f=base*SC[ch%SC.length]*(.96+((ch*7)%9)/100);
+   const o=AC.createOscillator(),bf=AC.createBiquadFilter(),e=AC.createGain();o.type='triangle';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*(ch%2?1.08:.9),t+.06);bf.type='bandpass';bf.frequency.value=f*2.2;bf.Q.value=1.4;
+   e.gain.setValueAtTime(.0001,t);e.gain.exponentialRampToValueAtTime(.09,t+.01);e.gain.exponentialRampToValueAtTime(.0001,t+.065);o.connect(bf);bf.connect(e);e.connect(g);o.start(t);o.stop(t+.08);t+=.075}t+=.05;if(n>=26)break}}
+/* building sounds (hamilton 2026-12-07): each permit has its own; the shovel digs; finished buildings get hammer knocks and a little chime */
+function placeSound(k,remove){if(!acOk())return;const t=AC.currentTime,r=.95+Math.random()*.1;
+ if(remove&&k!=='shovel'){nz(t,.14,'bandpass',1800*r,1,.07,500);tone(t,.12,'sine',520*r,260,.05);return}/* lifting back out: a quick downward swish */
+ if(k==='path'){nz(t,.16,'lowpass',1100*r,.9,.12,350);tone(t+.02,.09,'sine',120,70,.08)}/* dirt patted down */
+ else if(k==='cobble'){for(const[d,f]of[[0,900],[.06,1250],[.11,760]]){tone(t+d,.04,'triangle',f*r,f*.7,.07);nz(t+d,.03,'bandpass',2200,3,.06)}}/* stones clacking into place */
+ else if(k==='grass'){nz(t,.22,'bandpass',3200*r,.7,.06,1800);nz(t+.08,.18,'bandpass',2400*r,.8,.04)}/* a rustle of turf */
+ else if(k==='sand'){nz(t,.3,'highpass',2800*r,.6,.06,5200)}/* sand poured out */
+ else if(k==='water'){tone(t,.16,'sine',260*r,720,.12);tone(t+.09,.12,'sine',420*r,900,.07);nz(t,.25,'bandpass',1200,1,.05,500)}/* a bloop and splash */
+ else if(k==='tree'||k==='palm'){nz(t,.25,'bandpass',2600,.8,.06,1400);tone(t+.12,.1,'sine',520*r,1040,.08)}/* leaves rustle, then a pop */
+ else if(k==='shovel'){nz(t,.09,'highpass',3000,.7,.08);nz(t+.08,.16,'lowpass',800,.9,.12,250);tone(t+.08,.1,'sine',110,60,.08)}/* blade in, dirt out */
+ else if(k==='build'){for(let i=0;i<3;i++){tone(t+i*.13,.06,'square',780,500,.04);nz(t+i*.13,.04,'bandpass',1600,2,.08);tone(t+i*.13,.1,'sine',160,110,.07)}
+  [523,659,784].forEach((f,i)=>tone(t+.42+i*.08,.3,'sine',f,f,.06))}/* hammer, hammer, hammer, ta-da */
+ else if(k==='lift'){tone(t,.35,'sine',700,180,.08);nz(t,.3,'bandpass',900,1,.05,300)}
+ else tapSound()}
+/* ambient island (hamilton 2026-12-07): waves louder near the shore, a soft breeze, birds by day, crickets at night; hushed indoors */
+const AMB={on:false,bird:3,crk:1};
+function ambTick(dt){if(!AC||AC.state!=='running'||!me||mode!=='play'&&mode!=='intro'){if(AMB.on&&AC){AMB.wg.gain.setTargetAtTime(0,AC.currentTime,.4);AMB.bg.gain.setTargetAtTime(0,AC.currentTime,.4)}return}
+ const off=P.set&&P.set.sound===false;
+ if(!AMB.on){AMB.on=true;const mk=(type,f,q)=>{const s=AC.createBufferSource();s.buffer=noiseBuf();s.loop=true;const bf=AC.createBiquadFilter();bf.type=type;bf.frequency.value=f;bf.Q.value=q;const g=AC.createGain();g.gain.value=0;s.connect(bf);bf.connect(g);g.connect(AC.destination);s.start();return[g,bf]};
+  [AMB.wg,AMB.wf]=mk('lowpass',520,.6);[AMB.bg,AMB.bf]=mk('bandpass',380,.4)}
+ const t=AC.currentTime,inside=!!indoor,d=Math.hypot(me.pos.x,me.pos.z),shore=clamp(1-(37*shapeF(Math.atan2(me.pos.z,me.pos.x))-d)/22,.15,1),swell=.5+.5*Math.sin(T*.42)*Math.sin(T*.17+1);
+ AMB.wg.gain.setTargetAtTime(off?0:(inside?.004:.01+.035*shore*(.45+.55*swell)),t,.3);AMB.wf.frequency.setTargetAtTime(380+520*swell,t,.4);
+ AMB.bg.gain.setTargetAtTime(off?0:(inside?.002:.007+.006*Math.sin(T*.23)),t,.5);
+ if(off||inside)return;const m=hostMinutes(),day=m>390&&m<1170,night=m>1230||m<330;
+ if(day&&(AMB.bird-=dt)<=0){AMB.bird=3+Math.random()*7;const f=2300+Math.random()*1400,n=2+Math.floor(Math.random()*3);for(let i=0;i<n;i++)tone(t+i*.11,.08,'sine',f*(1+i*.04),f*1.35,.018)}
+ if(night&&(AMB.crk-=dt)<=0){AMB.crk=.7+Math.random()*.9;for(let i=0;i<3;i++)tone(t+i*.045,.03,'sine',4300,4250,.008)}}
+function landSound(x,z){if(!acOk())return;const v=sfxVol(x,z);if(v<=0)return;const k=groundKind(x,z),t=AC.currentTime;
+ if(k==='water'){stepSound(x,z,true,'water');return}tone(t,.12,'sine',130,55,.12*v);nz(t,.09,'lowpass',700,.8,.08*v,250);stepSound(x,z,true,k)}
+
 function tapSound(){if(P.set&&P.set.sound===false)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running'){AC.resume();return}
  const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.setValueAtTime(420,t);o.frequency.exponentialRampToValueAtTime(820,t+.06);
  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.16,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+.1);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.11)}catch(e){}}
@@ -2574,7 +2641,7 @@ function townhallMesh(ghost){const g=new THREE.Group(),M=c=>{const m=tm(c);if(!g
  const flag=mesh(new THREE.BoxGeometry(.7,.42,.04),M('#ff7a6b'));flag.position.set(3.27,.3+H+1.85,-.2);g.add(flag);
  if(!ghost){feltify(g);addOutline(g)}return g}
 function setCivic(c){c=c||{};const was=civic.th,npc0=civic.npc,dk0=civic.dock;civic={th:c.th||null,thReady:!!c.thReady,npc:c.npc!==undefined?(c.npc||{}):(npc0||{}),dock:'dock' in c?c.dock:dk0};renderNpcHomes(!!c.live);
- {const want=civic.dock===null?null:civic.dock||DOCK0;if(JSON.stringify(want&&[want.x,want.z,want.rot||0])!==JSON.stringify(dock&&[dock.x,dock.z,dock.rot])){setDockPose(want);buildDock();if(want&&c.live)puff(dockW(DOCK_L/2,0).x,dockW(DOCK_L/2,0).z,'#c98d5a',18)}}
+ {const want=civic.dock===null?null:civic.dock||DOCK0;if(JSON.stringify(want&&[want.x,want.z,want.rot||0])!==JSON.stringify(dock&&[dock.x,dock.z,dock.rot])){setDockPose(want);buildDock();if(want&&c.live)placeSound('build');if(want&&c.live)puff(dockW(DOCK_L/2,0).x,dockW(DOCK_L/2,0).z,'#c98d5a',18)}}
  if(c.ground||c.paths){gOv=new Map(Object.entries(c.ground||{}));if(c.paths)for(const q of c.paths)gOv.set(q[0]+','+q[1],'path');renderGround()}
  if(c.trees){treeEd={rm:(c.trees.rm||[]).slice(),add:(c.trees.add||[]).map(a=>a.slice())};applyTrees()}
  if(JSON.stringify(was)!==JSON.stringify(civic.th)){removeTownhall();if(civic.th)addTownhall(civic.th,!was&&!!c.live)}
@@ -2589,7 +2656,7 @@ function syncCivicItem(){if(!island)return;const want=civic.thReady&&!civic.th&&
 function addTownhall(t,pop){mapV++;const g=townhallMesh(false);g.position.set(t.x,groundY(t.x,t.z),t.z);islandG.add(g);
  const lab=document.createElement('div');lab.className='htag hide townhall';lab.textContent='Town Hall';$('#app').appendChild(lab);lab.y=g.position.y+5.9;
  const cols=[];for(let dx=-3.1;dx<=3.11;dx+=.62){cols.push({x:t.x+dx,z:t.z+.35,r:.95,townhall:true},{x:t.x+dx,z:t.z-.75,r:.95,townhall:true})}for(let dx=-3.3;dx<=3.31;dx+=.6)cols.push({x:t.x+dx,z:t.z+1.6,r:.4,townhall:true});/* walls and the whole porch: you stand on the steps, never inside a pillar */colliders.push(...cols);
- townhall={townhall:true,nohit:true,g,lab,cols,x:t.x,z:t.z};if(pop){puff(t.x,t.z+2,'#ffc93c',26);puff(t.x+2,t.z+2,'#ffffff',14)}}
+ townhall={townhall:true,nohit:true,g,lab,cols,x:t.x,z:t.z};if(pop){placeSound('build');puff(t.x,t.z+2,'#ffc93c',26);puff(t.x+2,t.z+2,'#ffffff',14)}}
 function removeTownhall(){mapV++;if(!townhall)return;islandG.remove(townhall.g);townhall.lab.remove();for(const c of townhall.cols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1)}townhall=null}
 /* ---------- building permits (hamilton 2026-12-06): paint the ground, plant or clear trees ----------
    gOv = painted cells, "x,z" -> path | cobble | grass | sand. pathSet = the walkable paths (sand + cobble), which Thomas follows.
@@ -2646,12 +2713,12 @@ function shovelAct(c,st,quiet){const k=st.kind;
  if(k==='tree'){liftTree(c,st.t);replanThomas()}
  else if(k==='ground'){gOv.delete(c.k);renderGround();puff(c.x+.5,c.z+.5,st.g==='water'?'#ffffff':'#c9a070',6);srv({t:'ground',x:c.x,z:c.z,g:null})}
  else{if(quiet)return false;/* buildings only on a single tap, and only after a yes */
-  if(k==='vacant'){openDelBox({title:'Remove this empty home?',warn:`It belongs to ${nameOfId(st.id)}, who isn't an islander any more. If you remove it and they're voted back in, they get a brand new house to place.`,go:'Remove home',fn:()=>{srv({t:'house_del',id:st.id});return true}});return false}
-  if(k==='house')openDelBox({title:'Pick up your home?',warn:'It goes back to New Constructions at the town hall, so you can build it somewhere else. Your mailbox comes with it, and what\'s inside stays the way it is.',go:'Pick it up',fn:()=>{srv({t:'house_lift'});return true}});
-  if(k==='npc')openDelBox({title:'Pick up '+NPCS[st.id].name+'\'s home?',warn:'It goes back to New Constructions at the town hall, so you can build it somewhere else.',go:'Pick it up',fn:()=>{srv({t:'npc_home',op:'lift',npc:st.id});return true}});
+  if(k==='vacant'){openDelBox({title:'Remove this empty home?',warn:`It belongs to ${nameOfId(st.id)}, who isn't an islander any more. If you remove it and they're voted back in, they get a brand new house to place.`,go:'Remove home',fn:()=>{srv({t:'house_del',id:st.id});placeSound('lift');return true}});return false}
+  if(k==='house')openDelBox({title:'Pick up your home?',warn:'It goes back to New Constructions at the town hall, so you can build it somewhere else. Your mailbox comes with it, and what\'s inside stays the way it is.',go:'Pick it up',fn:()=>{srv({t:'house_lift'});placeSound('lift');return true}});
+  if(k==='npc')openDelBox({title:'Pick up '+NPCS[st.id].name+'\'s home?',warn:'It goes back to New Constructions at the town hall, so you can build it somewhere else.',go:'Pick it up',fn:()=>{srv({t:'npc_home',op:'lift',npc:st.id});placeSound('lift');return true}});
   if(k==='th'){if(freeSlot()<0){toast('Make room in your pockets first: the town hall goes there');return false}
-   openDelBox({title:'Pick up the town hall?',warn:'It goes into your pockets. Nobody can get permits until you build it again. Hold it and pick a new spot.',go:'Pick it up',fn:()=>{srv({t:'townhall',op:'lift'});return true}})}
-  if(k==='dock')openDelBox({title:'Pick up the dock?',warn:'It goes to New Constructions at the town hall. Until you build it again, everyone arrives at the town hall.',go:'Pick it up',fn:()=>{srv({t:'dock',op:'lift'});return true}});
+   openDelBox({title:'Pick up the town hall?',warn:'It goes into your pockets. Nobody can get permits until you build it again. Hold it and pick a new spot.',go:'Pick it up',fn:()=>{srv({t:'townhall',op:'lift'});placeSound('lift');return true}})}
+  if(k==='dock')openDelBox({title:'Pick up the dock?',warn:'It goes to New Constructions at the town hall. Until you build it again, everyone arrives at the town hall.',go:'Pick it up',fn:()=>{srv({t:'dock',op:'lift'});placeSound('lift');return true}});
   return false}
  return true}
 function replanThomas(){if(thomas&&island){clearTimeout(renderGround.th);renderGround.th=setTimeout(()=>{if(thomas&&island)thomas.path=catPath(island.seed)},2500)}}
@@ -2662,7 +2729,7 @@ function permitAct(q,c,op,quiet){if(!isIslander()){if(!quiet)toast('Only islande
   else{const ro=Math.round((P.treeRot||0)*100)/100;treeEd.add.push([c.x,c.z,q.tr,ro]);plantTree(c.x,c.z,q.tr,true,ro);srv({t:'tree',op:'add',x:c.x,z:c.z,k:q.tr,rot:ro})}
   replanThomas()}
  else{if(st.has)gOv.delete(c.k);else gOv.set(c.k,q.g);renderGround();puff(c.x+.5,c.z+.5,q.g==='grass'?'#7bd389':q.g==='cobble'?'#bdb6a8':q.g==='water'?'#ffffff':'#ecd39a',5);srv({t:'ground',x:c.x,z:c.z,g:st.has?null:q.g})}
- tapSound();saveLocalCivic()}
+ placeSound(q.sh?'shovel':q.tr||q.g,!!st.has&&!q.sh);saveLocalCivic()}
 const pathHL=(()=>{const g=makePlot(1,1,0);g.children.forEach(b=>{if(b.material)b.material=b.material.clone()});return g})();
 function updatePathHL(){const q=PERMIT[P.eq];pathHL.visible=!!me&&!!q&&mode==='play'&&!hall&&!paused;pathX.visible=false;if(tGhost)tGhost.g.visible=false;if(!pathHL.visible)return;
  const c=pm.aim&&performance.now()-pm.aimT<2500?pm.aim:pathCell(),st=permitAt(q,c),bad=!st.has&&!!st.why,y=groundY(c.x+.5,c.z+.5);pathHL.position.set(c.x+.5,y+.08,c.z+.5);
@@ -2698,7 +2765,7 @@ function pmMove(e){const g=gp(e);if(e.pointerType==='mouse'&&!e.buttons){const c
 function pmUp(e){const d=pm.drag;pm.drag=null;if(e.type==='pointercancel'||d.op)return;pmStart(d,gp(e))}/* a quick tap on the left half */
 cv.addEventListener('pointermove',e=>{if(pmOn()&&mode==='play')pmMove(e)});
 /* the town hall menu */
-function openTown(){if(!isIslander()){toast('Only islanders can use the town hall. Ask the mayor at a town meeting!');return}twView('twMain');openModal('mTown')}
+function openTown(){if(!isIslander()){toast('Only islanders can use the town hall. Ask the mayor at a town meeting!');return}twView('twMain');openModal('mTown');doorSound()}
 function twView(v){for(const id of['twMain','twPerm','twCons'])$('#'+id).classList.toggle('hide',id!==v);$('#twTitle').textContent=v==='twPerm'?'Building Permits':v==='twCons'?'New Constructions':'Town Hall';if(v==='twPerm')renderPermits();if(v==='twCons')renderCons()}
 function renderCons(){const built=!!myMember().house,hold=P.inv.includes('house');
  const row=(k,ic,title,done,hold)=>`<div class="twitem"><span class="ic">${ic}</span><b>${title}</b>${hold?`<button class="btn ghost" data-back="${k}" type="button" title="Put it back">In your pockets</button>`:`<button class="btn ${done?'ghost':'leaf'}" data-take="${k}" type="button" ${done?'disabled':''}>${done?'Built':'Take'}</button>`}</div>`;
