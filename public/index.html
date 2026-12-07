@@ -935,7 +935,23 @@ let S={a:0,b:0,c:0},colliders=[],trees=[],wake=new THREE.Vector2(),dock=null,DOC
 const shapeF=a=>1+.08*Math.sin(3*a+S.a)+.05*Math.sin(5*a+S.b)+.03*Math.sin(2*a+S.c);
 function blob(r,h,mat){const geo=new THREE.CylinderGeometry(r,r*1.05,h,120,1);const p=geo.attributes.position;
  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);if(Math.hypot(x,z)>.01){const f=shapeF(Math.atan2(z,x));p.setX(i,x*f);p.setZ(i,z*f)}}geo.computeVertexNormals();return mesh(geo,mat,false)}
-const water=(()=>{const g=new THREE.PlaneGeometry(320,320,1,1);g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,new THREE.MeshToonMaterial({color:0x26c6da}));m.position.y=-.45;m.receiveShadow=true;scene.add(m);return m})();
+/* the sea (hamilton 2026-12-07: "make it feel like water, alive"): lighter over shallows, little drifting glints, a foam line that breathes where it meets land (ponds too) */
+const WU={uT:{value:0},uH:{value:null},uOn:{value:0}};
+const water=(()=>{const g=new THREE.PlaneGeometry(320,320,1,1);g.rotateX(-Math.PI/2);const mt=new THREE.MeshToonMaterial({color:0x26c6da});
+ mt.onBeforeCompile=sh=>{Object.assign(sh.uniforms,WU);
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vW;').replace('#include <begin_vertex>','#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xz;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
+varying vec2 vW;uniform float uT,uOn;uniform sampler2D uH;
+float wh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float wn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wh(i),wh(i+vec2(1,0)),f.x),mix(wh(i+vec2(0,1)),wh(i+vec2(1,1)),f.x),f.y);}`)
+   .replace('#include <color_fragment>',`#include <color_fragment>
+  vec2 hu=(vW+${GO}.)/${GN}.;float inG=step(0.,hu.x)*step(hu.x,1.)*step(0.,hu.y)*step(hu.y,1.)*uOn;
+  float hg=texture2D(uH,(hu*${FN}.+.5)/${FW}.).r*2.-1.5;float dep=mix(3.,-.45-hg,inG);
+  float n1=wn(vW*.18+vec2(uT*.05,uT*.03)),n2=wn(vW*.55-vec2(uT*.11,-uT*.07));
+  float sh=smoothstep(1.1,.0,dep);diffuseColor.rgb*=mix(vec3(.9+n1*.12),vec3(1.25,1.2,1.06),sh*.65);
+  float gl=sin(vW.x*1.3+uT*1.4+n2*6.)*sin(vW.y*1.1-uT*1.1+n1*7.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),smoothstep(.9,.97,gl)*.45*(1.-sh*.5));
+  float fl=.1+.07*sin(uT*1.25+n2*4.);float fo=smoothstep(.05,0.,abs(dep-fl))*.85+smoothstep(.06,.0,dep);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),clamp(fo,0.,1.)*inG*(.6+.4*n2));`)};
+ const m=new THREE.Mesh(g,mt);m.position.y=-.45;m.receiveShadow=true;scene.add(m);return m})();
 /* the dock (hamilton 2026-12-07: movable with the shovel): dock = {x,z} its land end, rot = which way it points out to sea. u runs along it, v across */
 const DOCK_L=16;
 function setDockPose(d){dock=d?{x:d.x,z:d.z,rot:d.rot||0,c:Math.cos(d.rot||0),s:Math.sin(d.rot||0)}:null}
@@ -957,26 +973,45 @@ function makeGrid(){for(let j=0;j<GN;j++)for(let i=0;i<GN;i++){const x=i-GO+.5,z
   G.gs[k]=clamp(.5+(28*f-d)/1.4,0,1);(G.gs0=G.gs0||new Float32Array(GN*GN))[k]=G.gs[k];G.ss[k]=clamp(.5+(d-37*f)/1.6,0,1);G.y[k]=.25*G.gs[k]-1.1*G.ss[k]}G.ss0=G.ss.slice();G.y0=G.y.slice();G.lv0=G.lv.slice();G.wKey='';gHeights()}
 /* an edited cell is hard-edged: its own type and level, no soft blend */
 function gSet(k,t,lv){G.t[k]=t;if(lv!=null)G.lv[k]=lv;G.gs[k]=t===G_GRASS?1:0;G.ss[k]=t===G_SEA?1:0;G.y[k]=LV_Y(G.lv[k])}
-function gHeights(){const W=GN+1;for(let j=0;j<=GN;j++)for(let i=0;i<=GN;i++){let s=0,n=0,w=false;for(const[a,b]of[[i-1,j-1],[i,j-1],[i-1,j],[i,j]]){const k=gIdx(a,b);s+=k<0?-1.1:G.y[k];n++;if(k>=0&&G.t[k]===G_SEA&&G.base[k]!==G_SEA)w=true}G.hv[j*W+i]=w?-1.1:s/n}}/* painted water pulls every corner it touches down to the sea floor, so even one cell makes a little pond */
+const GS=2,FN=GN*GS,FW=FN+1;G.hf=new Float32Array(FW*FW);G.pd=new Uint8Array(GN*GN);
+const isPondK=k=>G.t[k]===G_SEA&&G.base[k]!==G_SEA;
+/* soft value noise, so pond shores wander instead of following the 1 m grid */
+const vh=(i,j)=>{const n=Math.sin(i*127.1+j*311.7)*43758.5453;return n-Math.floor(n)};
+function vnoise(x,z){const i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j,a=u*u*(3-2*u),b=v*v*(3-2*v);return lerp(lerp(vh(i,j),vh(i+1,j),a),lerp(vh(i,j+1),vh(i+1,j+1),a),b)}
+/* pond field: a soft blob around every water cell, summed, so ponds come out as rounded shapes, not 1 m squares */
+function pondF(x,z){const ci=Math.floor(x+GO),cj=Math.floor(z+GO);let F=0;for(let b=cj-2;b<=cj+2;b++)for(let a=ci-2;a<=ci+2;a++){const k=gIdx(a,b);if(k<0||!G.pd[k])continue;const dx=x-(a-GO+.5),dz=z-(b-GO+.5);F+=Math.exp(-(dx*dx+dz*dz)/.62)}return F}
+function gHeights(){const W=GN+1;let any=false;for(let k=0;k<GN*GN;k++){const p=isPondK(k);G.pd[k]=p?255:0;if(p)any=true}
+ /* corner heights: the average of the land cells around them (a pond cell doesn't drag its banks down: the pond field below carves it) */
+ for(let j=0;j<=GN;j++)for(let i=0;i<=GN;i++){let s=0,n=0,m=0,ms=0;for(const[a,b]of[[i-1,j-1],[i,j-1],[i-1,j],[i,j]]){const k=gIdx(a,b);const y=k<0?-1.1:G.y[k];if(k>=0&&isPondK(k)){m++;continue}s+=y;n++}G.hv[j*W+i]=n?s/n:-1.1}
+ for(let j=0;j<=FN;j++)for(let i=0;i<=FN;i++){const x=i/GS-GO,z=j/GS-GO,fx=i/GS,fz=j/GS,a=Math.min(Math.floor(fx),GN-1),b=Math.min(Math.floor(fz),GN-1),u=fx-a,v=fz-b,h=G.hv;
+  let y=lerp(lerp(h[b*W+a],h[b*W+a+1],u),lerp(h[(b+1)*W+a],h[(b+1)*W+a+1],u),v);
+  if(any){const f=pondF(x,z);if(f>.02){const n=(vnoise(x*.9,z*.9)-.5)*.5+(vnoise(x*2.3+9.3,z*2.3+4.1)-.5)*.22,t=clamp((f+n-.04)/.95,0,1);
+   /* a shelf: the bank eases down to just under the waterline, then drops to the pond floor */y=t<.4?lerp(y,-.3,sm(t/.4)):lerp(-.3,-1.3,sm((t-.4)/.6))}}
+  G.hf[j*FW+i]=y}
+ if(G.htex){const d=G.htex.image.data;for(let n=0;n<FW*FW;n++)d[n*4]=Math.round(clamp((G.hf[n]+1.5)/2,0,1)*255);G.htex.needsUpdate=true}
+ if(G.ptex)G.ptex.needsUpdate=true}
 /* painted water (hamilton 2026-12-07): those cells sink to the sea floor and the sea shows through; reshape the ground mesh when the set of water cells changes */
-function gReshape(){const geo=G.mesh&&G.mesh.geometry;if(!geo)return;gHeights();const ps=geo.attributes.position,W=GN+1;for(let n=0;n<ps.count;n++){const i=Math.round(ps.getX(n)+GO),j=Math.round(ps.getZ(n)+GO);ps.setY(n,G.hv[j*W+i])}ps.needsUpdate=true;geo.computeVertexNormals()}
-const isPond=(x,z)=>{const k=gCell(x,z);return k>=0&&G.t[k]===G_SEA&&G.base[k]!==G_SEA&&landY(x,z)<-.55};
-function landY(x,z){const fx=clamp(x+GO,0,GN-.001),fz=clamp(z+GO,0,GN-.001),i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j,W=GN+1,h=G.hv;
- return lerp(lerp(h[j*W+i],h[j*W+i+1],u),lerp(h[(j+1)*W+i],h[(j+1)*W+i+1],u),v)}
+function gReshape(){const geo=G.mesh&&G.mesh.geometry;gHeights();if(!geo)return;const ps=geo.attributes.position;for(let n=0;n<ps.count;n++){const i=Math.round((ps.getX(n)+GO)*GS),j=Math.round((ps.getZ(n)+GO)*GS);ps.setY(n,G.hf[j*FW+i])}ps.needsUpdate=true;geo.computeVertexNormals()}
+const isPond=(x,z)=>landY(x,z)<-.55&&pondF(x,z)>.02;
+function landY(x,z){const fx=clamp((x+GO)*GS,0,FN-.001),fz=clamp((z+GO)*GS,0,FN-.001),i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j,h=G.hf;
+ return lerp(lerp(h[j*FW+i],h[j*FW+i+1],u),lerp(h[(j+1)*FW+i],h[(j+1)*FW+i+1],u),v)}
 /* the splat: one texel per cell, r = grass, g = path. Read with soft blending in the ground shader, so edges come out round, never blocky */
-function gPaint(){if(!G.splat)G.splat=new Uint8Array(GN*GN*4);const d=G.splat;for(let k=0;k<GN*GN;k++){const t=G.t[k];d[k*4]=Math.round(G.gs[k]*255);d[k*4+1]=t===G_PATH?255:0;d[k*4+2]=Math.round(G.ss[k]*255);d[k*4+3]=t===G_COBBLE?255:0}/* a path keeps the ground under it (grass or sand), so lifting it gives that back */
+function gPaint(){if(!G.splat)G.splat=new Uint8Array(GN*GN*4);const d=G.splat;for(let k=0;k<GN*GN;k++){const t=G.t[k];d[k*4]=Math.round(G.gs[k]*255);d[k*4+1]=t===G_PATH?255:0;d[k*4+2]=isPondK(k)?0:Math.round(G.ss[k]*255);d[k*4+3]=t===G_COBBLE?255:0}/* a path keeps the ground under it (grass or sand), so lifting it gives that back */
  if(G.tex)G.tex.needsUpdate=true}
-function makeTerrain(){gPaint();G.tex=new THREE.DataTexture(G.splat,GN,GN,THREE.RGBAFormat);G.tex.magFilter=G.tex.minFilter=THREE.LinearFilter;G.tex.needsUpdate=true;
- const geo=new THREE.PlaneGeometry(GN,GN,GN,GN);geo.rotateX(-Math.PI/2);const ps=geo.attributes.position,uv=geo.attributes.uv,W=GN+1;
- for(let n=0;n<ps.count;n++){const i=Math.round(ps.getX(n)+GO),j=Math.round(ps.getZ(n)+GO);ps.setY(n,G.hv[j*W+i]);uv.setXY(n,i/GN,j/GN)}geo.computeVertexNormals();
+function makeTerrain(){gPaint();if(!G.htex){G.htex=new THREE.DataTexture(new Uint8Array(FW*FW*4),FW,FW,THREE.RGBAFormat);G.htex.magFilter=G.htex.minFilter=THREE.LinearFilter;WU.uH.value=G.htex;WU.uOn.value=1}gHeights();G.tex=new THREE.DataTexture(G.splat,GN,GN,THREE.RGBAFormat);G.tex.magFilter=G.tex.minFilter=THREE.LinearFilter;G.tex.needsUpdate=true;
+ G.ptex=new THREE.DataTexture(G.pd,GN,GN,THREE.LuminanceFormat);G.ptex.magFilter=G.ptex.minFilter=THREE.LinearFilter;G.ptex.needsUpdate=true;
+ const geo=new THREE.PlaneGeometry(GN,GN,FN,FN);geo.rotateX(-Math.PI/2);const ps=geo.attributes.position,uv=geo.attributes.uv;
+ for(let n=0;n<ps.count;n++){const i=Math.round((ps.getX(n)+GO)*GS),j=Math.round((ps.getZ(n)+GO)*GS);ps.setY(n,G.hf[j*FW+i]);uv.setXY(n,i/FN,j/FN)}geo.computeVertexNormals();
  FELT=FELT||feltCanvas();const ft=new THREE.CanvasTexture(FELT);ft.wrapS=ft.wrapT=THREE.RepeatWrapping;ft.repeat.set(26,26);ft.anisotropy=8;
  const m=new THREE.MeshToonMaterial({color:0xffffff,map:ft,bumpMap:ft,bumpScale:.03});const col=c=>{const q=new THREE.Color(c);q.offsetHSL(0,-.06,-.02);return q};
- const U={uSplat:{value:G.tex},uGrass:{value:col('#6fd35b')},uSand:{value:col('#ffe1a0')},uPath:{value:col('#c9a070')},uRim:{value:col('#9a7346')},uStone:{value:col('#c4bcae')},uMortar:{value:col('#8f877a')},uWet:{value:col('#e6c27f')}};
+ const U={uPond:{value:G.ptex},uSplat:{value:G.tex},uGrass:{value:col('#6fd35b')},uSand:{value:col('#ffe1a0')},uPath:{value:col('#c9a070')},uRim:{value:col('#9a7346')},uStone:{value:col('#c4bcae')},uMortar:{value:col('#8f877a')},uWet:{value:col('#e6c27f')}};
  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
-  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vSp;').replace('#include <uv_vertex>','#include <uv_vertex>\nvSp=uv;');
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vSp;uniform sampler2D uSplat;uniform vec3 uGrass,uSand,uPath,uRim,uWet,uStone,uMortar;')
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vSp;varying float vY;').replace('#include <uv_vertex>','#include <uv_vertex>\nvSp=uv;vY=position.y;');
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vSp;varying float vY;uniform sampler2D uSplat,uPond;uniform vec3 uGrass,uSand,uPath,uRim,uWet,uStone,uMortar;')
    .replace('#include <map_fragment>',`vec4 tx=texture2D(map,vUv);vec4 tq=texture2D(map,vUv*3.7+.31);vec4 sp=texture2D(uSplat,vSp);float wob=(tx.r-.82)*.9+(tq.g-.82)*.5;
     float gw=smoothstep(.44,.56,sp.r+wob*.35);vec3 col=mix(uSand,uGrass,gw);col=mix(col,uWet,smoothstep(.2,.6,sp.b)*.7);
+    /* pond banks: dry sand where the ground starts to dip, wet sand at the waterline. Follows the carved height, so the shore wanders */
+    float pn=smoothstep(.0,.2,texture2D(uPond,vSp).r);col=mix(col,uSand,pn*smoothstep(.22,.1,vY+wob*.1));col=mix(col,uWet,pn*smoothstep(-.1,-.4,vY));
     float pv=sp.g+wob*.3,pw=smoothstep(.44,.54,pv),rim=clamp(smoothstep(.3,.44,pv)-pw,0.,1.);col=mix(col,uRim,rim*.85);
     col=mix(col,uPath*(.92+tq.r*.12),pw);
     /* cobblestones: rounded stones in offset rows, grey mortar between */
@@ -1038,7 +1073,7 @@ function feltify(root){root.updateMatrixWorld(true);const sc=new THREE.Vector3()
 function buildIsland(seed){
  clearGroup(islandG);colliders=[];trees=[];drops=[];mark=null;for(const id in houses)houses[id].lab.remove();houses={};for(const id in npcHouses)npcHouses[id].lab.remove();npcHouses={};hall=null;if(townhall)townhall.lab.remove();townhall=null;pathMesh=null;pathSet=new Set();gOv=new Map();treeEd={rm:[],add:[]};civic={th:null,thReady:false};
  const r=mulberry(seed);S={a:r()*6.28,b:r()*6.28,c:r()*6.28};
- const foam=blob(38.4,.2,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.5}));foam.position.y=-.4;islandG.add(foam);islandG.userData.foam=foam;
+ /* the old white foam disc is gone: it sat over the whole island and washed out ponds. The sea shader draws foam from the real depth now */
  makeGrid();islandG.add(makeTerrain());/* the ground is a 1 m grid now (grass, sand, path, sea), drawn as one painted mesh */
  // dock (east)
  const e=36*shapeF(0);DOCK0={x:e-6,z:0,rot:0};setDockPose(DOCK0);dockG=null;buildDock(true);/* the starting dock, east; civic.dock moves or lifts it */
@@ -1274,7 +1309,7 @@ function unwearPack(j){const inside=packOff();if(!inside)return;P.inv[j]='backpa
 function dropWornPack(){const inside=packOff();if(!inside)return;save('backpack dropped',true);spawnDrops(['backpack',...inside.filter(Boolean)]);renderBagIcon();renderBag()}
 function toggleBag(v){const was=bagOpen;bagOpen=v===undefined?!bagOpen:v;if(was&&!bagOpen&&P.newI&&P.newI.length){P.newI=[];store.set('th_player',P)}if(bagOpen&&!$('#chatBar').classList.contains('hide'))closeChat();renderBag();$('#bag').classList.toggle('hide',!bagOpen);document.documentElement.classList.toggle('bagopen',bagOpen);renderEq()}
 function equip(k){if(k==='backpack'){wearPack();return}if(k&&!P.inv.includes(k))k=null;camZoom=1;if(BUILDS.includes(k)&&P.eq!==k){if(hall){toast('Not during a town meeting');return}if(indoor){toast('Build outside');return}}if(indoor&&isPermit(k)){toast('Permits work outside');return}cancelHousePlace();if(k==='map'){toggleBag(false);mapTool();return}/* the map is read, not held */if(k)closeMap();camPitch=0;if(k&&k===P.eq)k=null;P.eq=k||null;store.set('th_player',P);if(me)setHeld(me.c,P.eq);NET.fx(7,ITEM_ID[heldOf(P.eq)]||0);
- if(P.eq==='sign'&&mode==='play')startPlacing();else cancelPlacing();if(BUILDS.includes(P.eq)&&mode==='play')startHousePlace(P.eq);pathHL.visible=isPermit(P.eq)&&mode==='play';renderRot();if(!placing)$('#cancelPlace').classList.add('hide');/* the red X next to the bag puts the permit away */renderBag();renderEq()}
+ if(isPermit(P.eq)&&mode==='play')permitHint(P.eq);if(P.eq==='sign'&&mode==='play')startPlacing();else cancelPlacing();if(BUILDS.includes(P.eq)&&mode==='play')startHousePlace(P.eq);pathHL.visible=isPermit(P.eq)&&mode==='play';renderRot();if(!placing)$('#cancelPlace').classList.add('hide');/* the red X next to the bag puts the permit away */renderBag();renderEq()}
 $('#bag').addEventListener('click',e=>{if(bagDrag.ate){bagDrag.ate=false;return}if(e.isTrusted&&bagDrag.tapT&&performance.now()-bagDrag.tapT<800){bagDrag.tapT=0;return}const b=e.target.closest('[data-item]');if(b)bagPick(b.dataset.item)});
 /* drag an item: onto another slot to reorder, or out of the backpack to drop it on the ground */
 const bagDrag={el:null,ate:false};
@@ -1311,7 +1346,7 @@ function addDrop(item){if(drops.some(d=>d.id===item.id))return drops.find(d=>d.i
  g.scale.setScalar(1.35);g.position.set(item.x,groundY(item.x,item.z),item.z);islandG.add(g);const now=performance.now(),d={...item,g,it,t:0,born:now-(item.age||0),exp:now+DROP_LIFE-(item.age||0)};drops.push(d);return d}
 function removeDrop(id){const d=drops.find(q=>q.id===id);if(!d)return null;islandG.remove(d.g);drops.splice(drops.indexOf(d),1);return d}
 function nearDrop(){if(!me)return null;let best=null,bd=1.9;for(const d of drops){if(d.pending)continue;const dd=Math.hypot(d.x-me.pos.x,d.z-me.pos.z);if(dd<bd){bd=dd;best=d}}return best}
-function grantItem(k){const i=freeSlot();if(i<0)return false;P.inv[i]=k;store.set('th_player',P);renderBag();tapSound();const bb=$('#bBag');bb.classList.remove('boing');void bb.offsetWidth;bb.classList.add('boing');setTimeout(()=>bb.classList.remove('boing'),400);return true}
+function grantItem(k,at){const i=at!=null?at:freeSlot();if(i<0)return false;if(k)P.inv[i]=k;store.set('th_player',P);renderBag();tapSound();const bb=$('#bBag');bb.classList.remove('boing');void bb.offsetWidth;bb.classList.add('boing');setTimeout(()=>bb.classList.remove('boing'),400);return true}
 function pickUp(d){if(freeSlot()<0){toast(P.pack?'Your backpack is full':'Your pockets are full');return}
  /* reach down with a hand, same as a whack, so everyone sees the grab */stopEmote();me.yaw=Math.atan2(d.x-me.pos.x,d.z-me.pos.z);me.c.act=null;startAct(me.c,'whack',()=>{});NET.fx(4);
  if(NET.on&&NET.ws&&NET.ws.readyState===1){d.pending=true;NET.send({t:'pick',id:d.id});setTimeout(()=>{d.pending=false},3000);return}
@@ -2072,7 +2107,7 @@ const PERF={acc:0,n:0,good:0};
 function perfTick(raw){if(document.hidden||raw>.25)return;PERF.acc+=raw;PERF.n++;if(PERF.acc<2)return;const ft=PERF.acc/PERF.n;PERF.acc=0;PERF.n=0;
  if(ft>.025&&prNow>1){prNow=Math.max(1,+(prNow-.25).toFixed(2));R.setPixelRatio(prNow);resize();PERF.good=0}
  else if(ft<.018&&prNow<PR_MAX){if(++PERF.good>=5){prNow=Math.min(PR_MAX,+(prNow+.25).toFixed(2));R.setPixelRatio(prNow);resize();PERF.good=0}}else PERF.good=0}
-function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.min(raw,.05);T+=dt;perfTick(raw);ambTick(dt);
+function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.min(raw,.05);T+=dt;WU.uT.value=T%1000;perfTick(raw);ambTick(dt);
  const fm=islandG.userData.foam;if(fm){const k=1+Math.sin(T*.9)*.004;fm.scale.set(k,1,k);fm.material.opacity=.42+Math.sin(T*.9)*.1}
  for(const t of trees){if(t.shake>0){t.shake-=dt;t.leaves.rotation.z=Math.sin(t.shake*40)*t.shake*.15}else t.leaves.rotation.z=0;if(t.rest>0)t.rest-=dt}
  if(mode==='play'&&!paused){updateMe(dt)}
@@ -2816,12 +2851,14 @@ function renderPermits(){
  $('#twItems').innerHTML=PERMITS.map(q=>{const have=P.inv.includes(q.k);return`<div class="twitem"><span class="ic">${ICON[q.k]}</span><b>${q.name}${q.sh?'<small class="twsub">Digs up anything that was placed</small>':''}</b>${have?`<button class="btn ghost" data-back="${q.k}" type="button" title="Put it back">In your pockets</button>`:`<button class="btn leaf" data-take="${q.k}" type="button">Take</button>`}</div>`}).join('')}
 $('#twPermits').onclick=()=>twView('twPerm');$('#twNew').onclick=()=>twView('twCons');$('#mTown').addEventListener('click',e=>{if(e.target.closest('[data-twback]'))twView('twMain');
  const bk=e.target.closest('[data-back]');if(bk){const k=bk.dataset.back,i=P.inv.indexOf(k);if(i>=0){if(P.eq===k)equip(null);P.inv[i]=null;P.newI=(P.newI||[]).filter(x=>x!==k);store.set('th_player',P);renderBag();renderEq();tapSound()}renderPermits();renderCons();return}/* tapping "In your pockets" hands it back */
- {const b=e.target.closest('[data-take]');if(b&&b.dataset.take==='dock'){if(roleOf(myId())!=='mayor'||civic.dock!==null||P.inv.includes('dock'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}P.inv[j]='dock';store.set('th_player',P);closeModals();equip('dock');return}}
- const b=e.target.closest('[data-take]');if(b&&b.dataset.take==='npchome'){if(roleOf(myId())!=='mayor'||(civic.npc&&civic.npc.thomas)||P.inv.includes('npchome'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}P.inv[j]='npchome';store.set('th_player',P);closeModals();equip('npchome');return}
+ {const b=e.target.closest('[data-take]');if(b&&b.dataset.take==='dock'){if(roleOf(myId())!=='mayor'||civic.dock!==null||P.inv.includes('dock'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}P.inv[j]='dock';grantItem(null,j);renderCons();return}}
+ const b=e.target.closest('[data-take]');if(b&&b.dataset.take==='npchome'){if(roleOf(myId())!=='mayor'||(civic.npc&&civic.npc.thomas)||P.inv.includes('npchome'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}P.inv[j]='npchome';grantItem(null,j);renderCons();return}
  if(b&&b.dataset.take==='house'){if(!houseOk()||P.inv.includes('house'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}
-  P.inv[j]='house';store.set('th_player',P);srv({t:'house_take'});closeModals();equip('house');return}/* one house each: the server holds you to it */
- if(b){const k=b.dataset.take,q=PERMIT[k];if(!q||P.inv.includes(k))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}P.inv[j]=k;store.set('th_player',P);renderPermits();closeModals();equip(k);
-  const v=touchMode?'Tap':'Click';toast(q.sh?`${v} anything that was placed to dig it up.`:q.tr?`${v} a spot to plant a ${q.name.toLowerCase()}. ${v} one to clear it.`:`${v} the ground to lay ${q.name.toLowerCase()}. ${v} it again to remove it.`)}});
+  P.inv[j]='house';srv({t:'house_take'});grantItem(null,j);renderCons();return}/* one house each: the server holds you to it */
+ if(b){const k=b.dataset.take,q=PERMIT[k];if(!q||P.inv.includes(k))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}P.inv[j]=k;grantItem(null,j);renderPermits();return}});
+/* first time you hold a permit, a one-line how-to */
+function permitHint(k){const q=PERMIT[k];if(!q)return;P.hint=P.hint||{};if(P.hint[k])return;P.hint[k]=1;
+  const v=touchMode?'Tap':'Click';toast(q.sh?`${v} anything that was placed to dig it up.`:q.tr?`${v} a spot to plant a ${q.name.toLowerCase()}. ${v} one to clear it.`:`${v} the ground to lay ${q.name.toLowerCase()}. ${v} it again to remove it.`)}
 /* ---------- boot ---------- */
 try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}
 let booted=false;const boot=async()=>{if(booted)return;booted=true;await NET.init();$('#load').remove();showTitle();loop()};
