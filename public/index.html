@@ -1960,9 +1960,9 @@ let camPitch=0,camZoom=1;const camF={x:0,y:0,z:0,vx:0,vz:0,on:false};const CL=ne
 /* see-through: each object eases to .28 opacity over about a third of a second, and back (hamilton: gradual, intentional) */
 const fadeOn=new Map(),FADE_LO=.28,FADE_T=.45;
 function fadeStart(g){const st={k:0,to:1,ms:[]};g.traverse(o=>{if(!o.isMesh)return;const ol=!!o.userData.isOl,m0=o.material,mk=m=>{const f=m.clone();f.transparent=true;f.depthWrite=false;return f};
- o.material=Array.isArray(m0)?m0.map(mk):mk(m0);st.ms.push({o,m0,ol,op:[].concat(m0).map(m=>m.opacity==null?1:m.opacity)})});return st}
-function fadeEnd(st){for(const e of st.ms){[].concat(e.o.material).forEach(m=>m.dispose());e.o.material=e.m0;if(e.ol)e.o.visible=true}}
-function fadeApply(st){const u=st.k*st.k*(3-2*st.k);for(const e of st.ms){const a=e.ol?1-u:1-(1-FADE_LO)*u;[].concat(e.o.material).forEach((m,i)=>m.opacity=e.op[i]*a);if(e.ol)e.o.visible=u<.97}}
+ if(!ol)o.material=Array.isArray(m0)?m0.map(mk):mk(m0);else o.visible=false;/* outlines keep their own (shared, live) material and just hide */st.ms.push({o,m0,ol,op:[].concat(m0).map(m=>m.opacity==null?1:m.opacity)})});return st}
+function fadeEnd(st){for(const e of st.ms){if(e.ol){e.o.visible=true;continue}[].concat(e.o.material).forEach(m=>m.dispose());e.o.material=e.m0}}
+function fadeApply(st){const u=st.k*st.k*(3-2*st.k);for(const e of st.ms){if(e.ol){e.o.visible=false;continue}/* outline hulls can't be half see-through: they'd show as a solid shape through the faded walls */const a=1-(1-FADE_LO)*u;[].concat(e.o.material).forEach((m,i)=>{m.opacity=e.op[i]*a;m.depthWrite=a>.75})}}/* mostly solid: still writes depth, so a building's inside parts never flicker through */
 function inTheWay(C,T,x,z,r){const dx=T.x-C.x,dz=T.z-C.z,L=dx*dx+dz*dz||1,t=((x-C.x)*dx+(z-C.z)*dz)/L;if(t<=0||t>=.97)return false;return Math.hypot(C.x+dx*t-x,C.z+dz*t-z)<r}
 function updateFade(dt){dt=Math.min(.1,dt||.016);const want=new Set();/* anything between the camera and you is see-through, always (hamilton); during a talk, Thomas too */
  if(me&&mode==='play'){const C=cam.position,talk=!!(thomas&&thomas.talk>0);
