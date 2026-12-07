@@ -501,8 +501,12 @@ const CLOTH=['#ff5d5d','#ff9f43','#ffd93d','#6bd968','#2ec4b6','#4d9bff','#8f6bf
 const CUS=[
  {tab:'Body',rows:[{k:'gender',t:'opt',l:'Boy or girl'},{k:'height',t:'range',l:'Height',min:.8,max:1.25},{k:'skin',t:'col',l:'Skin tone',p:SKIN}]},
  {tab:'Hair',rows:[{k:'hair',t:'hair',l:'Hairstyle'},{k:'hairC',t:'col',l:'Hair colour',p:HAIRC}]},
- {tab:'Clothes',rows:[{k:'topC',t:'col',l:'Shirt colour',p:CLOTH},{k:'botC',t:'col',l:'Pants colour',p:CLOTH},{k:'shoeC',t:'col',l:'Sneakers colour',p:CLOTH}]}
+ {tab:'Wardrobe',ward:true,rows:[{k:'shirt',t:'wear',l:'Shirt'},{k:'pants',t:'wear',l:'Pants'},{k:'shoes',t:'wear',l:'Shoes'},{k:'hat',t:'wear',l:'Hat'}]},
+ {tab:'Colours',rows:[{k:'topC',t:'col',l:'Shirt colour',p:CLOTH},{k:'botC',t:'col',l:'Pants colour',p:CLOTH},{k:'shoeC',t:'col',l:'Shoes colour',p:CLOTH}]}
 ];
+/* clothing (hamilton 2026-12-07): styles are unlocked by playing; what you own shows in the Wardrobe tab. Colours stay free */
+const WEAR={shirt:{tee:'T-shirt',buttonup:'Button-up & tie'},pants:{pants:'Pants'},shoes:{sneakers:'Sneakers',dress:'Dress shoes'},hat:{none:'No hat'}},WEAR_DEF={shirt:'tee',pants:'pants',shoes:'sneakers',hat:'none'};
+function wearOf(a,slot){const v=a&&a[slot];return WEAR[slot][v]?v:WEAR_DEF[slot]}
 // Everyone shares the same eyes, nose and smile now: only boy/girl, hair, height and colours are chosen. Older looks default to boy.
 const fixApp=a=>{if(a&&!a.legacy){if(a.gender!=='girl')a.gender='boy';a.hair=HAIR_OLD[a.hair]||a.hair;if(!HAIRS.includes(a.hair))a.hair='crop'}return a};
 function randomApp(r=Math.random){return{height:+(0.85+r()*.35).toFixed(2),gender:pick(r,OPT.gender),hair:pick(r,HAIRS.slice(0,-1)),skin:pick(r,SKIN.slice(0,6)),hairC:pick(r,HAIRC),topC:pick(r,CLOTH),botC:pick(r,CLOTH),shoeC:pick(r,CLOTH)}}
@@ -526,7 +530,7 @@ const ROOM={x:1000,y:-40,z:0,W:10,D:10};let indoor=null,roomG=null;
 const HALLR={x:1200,y:-40,z:0,W:16,D:12,camH:8.6,camD:6.4,door:1.5};let RM=ROOM,hallG=null,hallCols=[];/* inside a home: see the room code below */
 let P=store.get('th_player',null);
 if(!P||!P.app){P={id:uid(),username:'',app:randomApp(),level:1,xp:0,visited:{},created:Date.now()};store.set('th_player',P)}
-delete P.bag;P.visited=P.visited||{};fixApp(P.app);
+delete P.bag;P.visited=P.visited||{};fixApp(P.app);P.ward=P.ward||{shirt:['tee'],pants:['pants'],shoes:['sneakers'],hat:['none']};P.wNew=P.wNew||[];
 /* 2 pockets you always have, plus 4 backpack slots once you wear a backpack (P.pack). null = empty */
 const POCKETS=2,INV_N=6;
 {const ok=k=>k==='axe'||k==='camera'||k==='map'||k==='backpack';let inv=Array.isArray(P.inv)?P.inv.slice(0,INV_N).map(k=>ok(k)?k:null):[];while(inv.length<INV_N)inv.push(null);
@@ -689,26 +693,37 @@ function buildChar(a,name){
  const dk=c=>tm('#'+new THREE.Color(c).multiplyScalar(.82).getHexString());
  const legs=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.1,.36,0);const l=mesh(new THREE.CylinderGeometry(.085,.092,.34,12),bot);l.position.y=-.17;p.add(l);
   const cuff=mesh(new THREE.CylinderGeometry(.1,.1,.06,12),dk(a.botC));cuff.position.y=-.235;p.add(cuff);
-  /* sneaker: rubber sole, padded upper, toe cap, collar, laces, heel tab */
   const sk=new THREE.Group();sk.position.set(0,-.335,.05);sk.scale.setScalar(1.22);p.add(sk);
+  if(wearOf(a,'shoes')==='dress'){/* dress shoes: a slim polished upper on a thin dark sole, small heel, nothing else (simple and clean) */const sc=a.shoeC==='#fbf6ec'?'#3b2a2e':a.shoeC,up=mesh(SPH,tm(sc));up.scale.set(.08,.058,.16);up.position.set(0,-.005,.01);sk.add(up);
+   const so=mesh(new THREE.CylinderGeometry(.084,.086,.022,18),tm('#2a1d22'));so.scale.set(1,1,1.85);so.position.set(0,-.045,.015);sk.add(so);const hl=mesh(new THREE.BoxGeometry(.1,.035,.05),tm('#2a1d22'));hl.position.set(0,-.045,-.105);sk.add(hl);
+   const tp=mesh(new THREE.TorusGeometry(.055,.012,6,16),dk(sc));tp.rotation.x=Math.PI/2;tp.position.set(0,.04,-.04);sk.add(tp)}else{
+  /* sneaker: rubber sole, padded upper, toe cap, collar, laces, heel tab */
   const sole=mesh(new THREE.CylinderGeometry(.092,.095,.04,18),W);sole.scale.set(1,1,1.75);sole.position.y=-.04;sk.add(sole);
   const stripe=mesh(new THREE.CylinderGeometry(.096,.096,.012,18),dk(a.shoeC),false);stripe.scale.set(1,1,1.76);stripe.position.y=-.03;sk.add(stripe);
   const up=mesh(SPH,shoe);up.scale.set(.085,.07,.15);sk.add(up);
   const toe=mesh(SPH,W);toe.scale.set(.078,.045,.06);toe.position.set(0,-.018,.1);sk.add(toe);
   const col=mesh(new THREE.TorusGeometry(.066,.02,8,18),dk(a.shoeC));col.rotation.x=Math.PI/2;col.position.set(0,.055,-.04);sk.add(col);
   const tab=mesh(new THREE.BoxGeometry(.045,.055,.022),dk(a.shoeC));tab.position.set(0,.05,-.11);tab.rotation.x=-.25;sk.add(tab);
-  for(let i=0;i<3;i++){const lc=mesh(new THREE.BoxGeometry(.055,.01,.012),W,false),lz=.03+i*.032;lc.position.set(0,.07*Math.sqrt(1-(lz/.15)**2)+.006,lz);lc.rotation.x=.25+i*.2;sk.add(lc)}
+  for(let i=0;i<3;i++){const lc=mesh(new THREE.BoxGeometry(.055,.01,.012),W,false),lz=.03+i*.032;lc.position.set(0,.07*Math.sqrt(1-(lz/.15)**2)+.006,lz);lc.rotation.x=.25+i*.2;sk.add(lc)}}
   lower.add(p);return p});
  const torso=mesh(new THREE.CylinderGeometry(.205,.245,.38,18),top);torso.position.y=.56;lower.add(torso);
  const sho=mesh(SPH,top);sho.scale.set(.205,.075,.18);sho.position.y=.75;lower.add(sho);
  const hips=mesh(SPH,bot);hips.scale.set(.23,.07,.2);hips.position.y=.37;lower.add(hips);
  /* default outfit: a tee and pants (more outfits unlock later) */
  const hem=mesh(new THREE.TorusGeometry(.243,.016,6,22),top);hem.rotation.x=Math.PI/2;hem.position.y=.38;lower.add(hem);
- const neck=mesh(new THREE.TorusGeometry(.12,.024,8,18),dk(a.topC));neck.rotation.x=Math.PI/2;neck.position.y=.79;lower.add(neck);
+ const bu=wearOf(a,'shirt')==='buttonup';
+ if(!bu){const neck=mesh(new THREE.TorusGeometry(.12,.024,8,18),dk(a.topC));neck.rotation.x=Math.PI/2;neck.position.y=.79;lower.add(neck)}
+ else{/* button-up: pointed collar, a button placket, and a tie */const cl=tm('#'+new THREE.Color(a.topC).lerp(new THREE.Color('#ffffff'),.35).getHexString()),tie=tm(a.topC==='#c8414b'||a.topC==='#e8584f'?'#2b3a67':'#c8414b');
+  for(const sd of[-1,1]){const c=mesh(new THREE.BoxGeometry(.11,.025,.09),cl);c.position.set(sd*.06,.795,.11);c.rotation.set(-.5,sd*-.55,sd*.35);lower.add(c)}
+  const band=mesh(new THREE.TorusGeometry(.11,.02,8,18),cl);band.rotation.x=Math.PI/2;band.position.y=.795;lower.add(band);
+  const kn=mesh(new THREE.BoxGeometry(.05,.045,.03),tie);kn.position.set(0,.765,.205);kn.rotation.x=-.25;lower.add(kn);
+  const tb=mesh(new THREE.CylinderGeometry(.035,.022,.26,4),tie);tb.rotation.y=Math.PI/4;tb.scale.z=.45;tb.position.set(0,.62,.235);tb.rotation.x=.12;lower.add(tb);
+  for(let i=0;i<3;i++){const bt=mesh(SPH,cl,false);bt.scale.setScalar(.012);bt.position.set(.045,.7-i*.1,.215+i*.006);lower.add(bt)}}
  const grip=[];
  const arms=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.24,.72,0);const t=new THREE.Group();t.rotation.z=s*.3;p.add(t);grip.push(t);
-  const arm=mesh(new THREE.CylinderGeometry(.052,.05,.3,10),skin);arm.position.y=-.16;t.add(arm);
+  const arm=mesh(new THREE.CylinderGeometry(.052,.05,.3,10),bu?top:skin);arm.position.y=-.16;t.add(arm);
   const sl=mesh(new THREE.CylinderGeometry(.074,.07,.14,10),top);sl.position.y=-.05;t.add(sl);
+  if(bu){const cf=mesh(new THREE.CylinderGeometry(.058,.058,.05,10),tm('#'+new THREE.Color(a.topC).lerp(new THREE.Color('#ffffff'),.35).getHexString()));cf.position.y=-.29;t.add(cf)}
   const hand=mesh(SPH,skin);hand.scale.setScalar(.098);hand.position.y=-.36;t.add(hand);lower.add(p);return p});
  if(a.pack){/* starter backpack, brown */const bc=tm('#9a6338'),bd=tm('#7a4a28'),pk=new THREE.Group();pk.position.set(0,.57,-.25);lower.add(pk);
   const body=mesh(SPH,bc);body.scale.set(.2,.22,.1);pk.add(body);const flap=mesh(SPH,bd);flap.scale.set(.19,.09,.1);flap.position.set(0,.13,-.012);pk.add(flap);
@@ -1114,8 +1129,8 @@ const HP_BASE=100;/* health: everyone starts at 100/100 (no combat yet, so it st
 function renderHUD(){const seen=new Set([...document.querySelectorAll('#hud .pb')].map(e=>e.dataset.id));
  $('#hud').innerHTML=[...party].sort((a,b)=>(b.you?1:0)-(a.you?1:0)).map(p=>{const a=p.you?P.app:p.app,lv=p.you?P.level:p.level,xp=p.you?P.xp/need(P.level)*100:p.xp,hpMax=p.you?(P.hpMax||HP_BASE):(p.hpMax||HP_BASE),hp=Math.max(0,Math.min(hpMax,p.you?(P.hp??hpMax):(p.hp??hpMax)));
   if(!p.you)return`<div class="pb mini ${seen.has(p.id)?'seen':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.name)}: open passport"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="pn">${roleOf(p.id)==='mayor'?crown:roleOf(p.id)==='co_mayor'?star:''}<span>${esc(p.name)}</span></div></div>`;
-  return`<div class="mecol"><div class="pb ${p.you?'me':''} ${seen.has(p.id)?'seen':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.you?(P.username||'You'):p.name)}: open passport"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="pi"><div class="pn">${roleOf(p.id)==='mayor'?crown:roleOf(p.id)==='co_mayor'?star:''}<span class="nm">${esc(p.you?(P.username||'You'):p.name)}</span><span class="lv">Lv ${lv}</span></div><div class="bar hp"><b style="width:${(hp/hpMax*100).toFixed(1)}%"></b><i>${hp}/${hpMax}</i></div><div class="bar"><b style="width:${xp.toFixed(1)}%"></b></div></div></div><div class="money" aria-label="${(P.coins||0)} coins">${COIN_SVG}<span>${(P.coins||0).toLocaleString()}</span></div></div>`}).join('');
- const fc=$('#fCount');if(fc)fc.textContent=party.length+' of 4'}
+  return`<div class="mecol"><div class="pb ${p.you?'me':''} ${seen.has(p.id)?'seen':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.you?(P.username||'You'):p.name)}: open passport"><div class="av pic"><img alt="" src="${headPic(a)}"></div>${p.you&&P.wNew&&P.wNew.length?'<i class="nb"></i>':''}<div class="pi"><div class="pn">${roleOf(p.id)==='mayor'?crown:roleOf(p.id)==='co_mayor'?star:''}<span class="nm">${esc(p.you?(P.username||'You'):p.name)}</span><span class="lv">Lv ${lv}</span></div><div class="bar hp"><b style="width:${(hp/hpMax*100).toFixed(1)}%"></b><i>${hp}/${hpMax}</i></div><div class="bar"><b style="width:${xp.toFixed(1)}%"></b></div></div></div><div class="money" aria-label="${(P.coins||0)} coins">${COIN_SVG}<span>${(P.coins||0).toLocaleString()}</span></div></div>`}).join('');
+ const fc=$('#fCount');if(fc)fc.textContent=party.length+' of 4';renderPassDot()}
 function addBot(name,app,host){if(party.length>=4){toast('This island is full (4 of 4)');return}
  const r=Math.random;const b={id:uid(),name:name||pick(r,FRIENDS.filter(n=>!party.some(p=>p.name===n))),home:islandName(r),app:app||randomApp(),level:1+Math.floor(r()*12),xp:r()*90,joined:Date.now()};
  b.c=buildChar(b.app,b.name);{const sp=dock?{...dockW(DOCK_L-1,0),y:.42}:spawnPt();b.pos=new THREE.Vector3(sp.x,sp.y,sp.z)}b.c.g.position.copy(b.pos);scene.add(b.c.g);b.tgt=null;b.wait=1;
@@ -1391,6 +1406,8 @@ $('#bJump').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagat
 
 /* ---------- emotes ---------- */
 ICON.npchome=ICON.house;
+ICON.w_buttonup='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><path d="M11 4h10l7 5-3 6-3-2v15H10V13l-3 2-3-6z" fill="#f4f7fb"/><path d="M13 4l3 4 3-4" fill="#fff"/><path d="M15 8h2l1 3-2 10-2-10z" fill="#c8414b"/></svg>';
+ICON.w_dress='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><path d="M3 21c0-4 3-6 7-6 3 0 5-3 6-6h3c0 4 2 6 6 7 3 1 4 3 4 5v3H3z" fill="#3b2a2e"/><path d="M3 24h26" stroke-width="2.4"/></svg>';
 ICON.shovel='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-linejoin="round" stroke-linecap="round"><path d="M26 5 13 18" stroke-width="5"/><path d="M26 5 13 18" stroke="#a8743f" stroke-width="2.4"/><path d="M23 3l6 6" stroke-width="4.4"/><path d="M23 3l6 6" stroke="#a8743f" stroke-width="1.8"/><path d="M15 12l5 5-7 8c-2.4 2.4-5.6 2.4-7.4.6S4 20.4 6.6 18z" fill="#c9ced6" stroke-width="2.2"/></svg>';
 ICON.water='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.3" stroke-linejoin="round"><rect x="5" y="5" width="22" height="22" rx="4" fill="#26c6da"/><path d="M9 13c2-2 3.5 2 5.5 0s3.5 2 5.5 0 3 2 3 0M9 20c2-2 3.5 2 5.5 0s3.5 2 5.5 0 3 2 3 0" fill="none" stroke="#e8fbff" stroke-width="1.8" stroke-linecap="round"/></svg>';
 ICON.dock='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="20" width="26" height="9" rx="1" fill="#26c6da" stroke="none"/><rect x="4" y="11" width="24" height="8" rx="1.5" fill="#c98d5a"/><path d="M10 11v8M16 11v8M22 11v8" stroke-width="1.6"/><path d="M8 19v8M24 19v8" stroke="#8b5a3c" stroke-width="3"/></svg>';
@@ -1649,6 +1666,7 @@ function talkThomas(){if(thomas.talk>0&&!$('#bubble').classList.contains('hide')
  else if(!P.pack){sticky=true;if(!P.inv.includes('backpack')&&!drops.some(d=>d.k==='backpack')){giveThomas(['backpack']);thFace('worry');line='Lost your backpack? Here, I had a spare. Drag it onto the empty box to put it on!'}else{thFace('think');line='Put your backpack on first! Open your pockets and drag it onto the empty box.'}}
  else if(!P.gotKit){return sayPages([{t:`That backpack suits you, ${nm}!`,face:'happy'},{t:'Now you have room for these: a stick, a camera and a map.',give:['axe','camera','map'],face:'wow',then:()=>{P.gotKit=true;P.thomasQ=[];save('thomas kit',true)}},{t:TIPS[0],face:'think'},{t:TIPS[1],face:'n'},{t:TIPS[2],face:'wink'},{t:TIPS[4],face:'think'},{t:TIPS[6],face:'n'},{t:'That\'s all for now. Come and talk to me any time!',face:'happy'}])}
  else if(mayorNeedsTH()){sticky=true;return sayPages([{t:`You're the mayor of ${island.name}! Every island needs a town hall before anything else.`,face:'wow'},{t:'Here it is, in your pockets. Hold it and pick a nice open spot: it\'s big, and once it\'s built it stays put.',fly:['townhall'],then:()=>srv({t:'thomas_th'}),face:'happy'},{t:'Islanders can visit the town hall for building permits and new constructions, and town meetings happen right out front.',face:'think'},{t:'Build it, then come and see me!',face:'wink'}])}
+ else if(mayorSuit()){return sayPages([{t:`Mayor ${nm}! A mayor should look the part, don't you think?`,face:'happy'},{t:'Here: a proper button-up shirt with a tie, and some smart shoes to go with it.',fly:['w_buttonup','w_dress'],face:'wow',then:()=>{unlockWear('shirt','buttonup');unlockWear('shoes','dress');P.gotSuit=true;save('thomas suit',true)}},{t:'Clothes go in your wardrobe, not your pockets. Tap your name box, then Customize character, and look under Wardrobe.',face:'think'},{t:'Keep exploring and you\'ll find more things to wear!',face:'wink'}])}
  else if(roleOf(myId())==='mayor'&&civic.thReady&&!civic.th){sticky=true;thFace('think');line='Build the town hall first! Hold it from your pockets and find a big open spot. Then come back for your house.'}
  else if(mayorNeedsHouse()&&!P.inv.includes('house')){line=`Every mayor needs a home! Your house permit is waiting at the town hall: walk up to the door and open New Constructions.`}
  else if(P.thomasMail|0){const g=P.thomasMail|0;line=g>1?`Thank you for the ${g} photos, ${nm}! They're going straight on my fridge.`:`Thank you for the photo, ${nm}! It's going straight on my fridge.`;P.thomasMail=0;save('thomas mail')}
@@ -1690,6 +1708,9 @@ function itemTex(k){if(icoTex[k])return icoTex[k];const cv=document.createElemen
  x.fillStyle='#fff';x.strokeStyle='#3a2342';x.lineWidth=9;x.beginPath();x.arc(80,80,70,0,7);x.fill();x.stroke();
  const im=new Image();im.onload=()=>{x.drawImage(im,26,26,108,108);t.needsUpdate=true};
  im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent((ICON[k]||'').replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" '));return t}
+/* new clothes: into the wardrobe, with a dot on your name box -> passport -> Customize -> Wardrobe */
+function unlockWear(slot,id){if(!WEAR[slot]||!WEAR[slot][id])return;const own=P.ward[slot]=P.ward[slot]||[WEAR_DEF[slot]];if(own.includes(id))return;own.push(id);P.wNew.push(slot+':'+id);store.set('th_player',P);renderHUD();renderPassDot();toast('New in your wardrobe: '+WEAR[slot][id]+'!')}
+function renderPassDot(){const b=$('#pCustom');if(!b)return;b.style.position='relative';let d=b.querySelector('.nb');if(P.wNew.length&&!d){d=document.createElement('i');d.className='nb';b.append(d)}else if(!P.wNew.length&&d)d.remove()}
 function giveFly(ks){if(!thomas||!me)return;try{startAct(thomas.c,'whack',()=>{})}catch(e){}
  ks.forEach((k,i)=>{const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:itemTex(k),depthTest:false,transparent:true}));sp.renderOrder=20;sp.scale.setScalar(.01);sp.visible=false;scene.add(sp);flies.push({sp,k,t:-i*.38,d:.75})})}
 function updateFlies(dt){for(let i=flies.length-1;i>=0;i--){const f=flies[i];f.t+=dt;if(f.t<0)continue;const u=Math.min(1,f.t/f.d),e=u*u*(3-2*u);f.sp.visible=true;
@@ -1707,7 +1728,7 @@ function giveThomas(ks){let lost=0;for(const k of ks){if(P.inv.includes(k))conti
  store.set('th_player',P);renderBag();giveFly(ks.filter(k=>P.inv.includes(k)));
  if(lost)toast('No room, so Thomas set it down next to you')}
 /* a thought bubble drifts over Thomas whenever he has something to give you or tell you */
-function thomasHas(){if(!P.metThomas)return true;if(!P.pack)return!P.inv.includes('backpack')&&!drops.some(d=>d.k==='backpack');/* mission open: nothing new until the backpack is on (unless it's lost) */return!P.gotKit||mayorNeedsTH()||(P.thomasMail|0)>0||!!(P.thomasQ&&P.thomasQ.length)}
+function thomasHas(){if(!P.metThomas)return true;if(!P.pack)return!P.inv.includes('backpack')&&!drops.some(d=>d.k==='backpack');/* mission open: nothing new until the backpack is on (unless it's lost) */return!P.gotKit||mayorNeedsTH()||mayorSuit()||(P.thomasMail|0)>0||!!(P.thomasQ&&P.thomasQ.length)}
 function updateThBub(){const el=$('#thBub'),th=thomas,show=!!(th&&mode==='play'&&!hall&&!(th.talk>0)&&!(th.flee>0)&&thomasHas()&&th.c.g.visible);el.classList.toggle('hide',!show);if(!show)return;
  V.set(th.pos.x+Math.sin(T*1.3)*.18,th.pos.y+1.95+Math.sin(T*2.1)*.08,th.pos.z).project(cam);el.style.display=V.z>1?'none':'';el.style.left=(V.x*.5+.5)*gW()+'px';el.style.top=(-V.y*.5+.5)*gH()+'px'}
 /* ---------- time of day: follows the host's clock ---------- */
@@ -1877,15 +1898,16 @@ function headPic(a){a=fixApp({...(a||{})});const key=[a.skin,a.hair,a.hairC,a.ge
  const fm=new THREE.Mesh(FACEG(),new THREE.MeshToonMaterial({map:faceTex(a.gender==='girl',false),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));fm.renderOrder=2;shape.add(fm);addOutline(g);
  g.rotation.y=.12;HIR.sc.add(g);const c0=HIR.cam.position.clone(),w0=OL.w.value,a0=OL.asp.value;HIR.cam.position.set(.22,.14,2.2);HIR.cam.lookAt(0,.02,0);HIR.r.setSize(128,128);OL.w.value=.045;OL.asp.value=1;
  HIR.r.render(HIR.sc,HIR.cam);const url=HIR.r.domElement.toDataURL();HIR.sc.remove(g);HIR.cam.position.copy(c0);HIR.cam.lookAt(0,-.16,0);HIR.r.setSize(96,96);OL.w.value=w0;OL.asp.value=a0;return HPC[key]=url}
-function renderCustom(){$('#ctabs').innerHTML=CUS.map((t,i)=>`<button class="tab ${i===cTab?'on':''}" data-tab="${i}">${t.tab}</button>`).join('');
+function renderCustom(){$('#ctabs').innerHTML=CUS.map((t,i)=>`<button class="tab ${i===cTab?'on':''}" data-tab="${i}" style="position:relative">${t.tab}${t.ward&&P.wNew.length?'<i class="nb"></i>':''}</button>`).join('');
  $('#crows').innerHTML=CUS[cTab].rows.map(r=>{
   if(r.t==='range')return`<label class="crow"><span>${r.l}</span><input type="range" min="${r.min}" max="${r.max}" step="0.01" value="${A.height}" data-k="height"></label>`;
   if(r.t==='hair')return`<div class="crow"><span>${r.l}</span><div class="hgrid">${HAIRS.map(o=>`<button class="hcell ${A.hair===o?'on':''}" data-k="hair" data-v="${o}" aria-label="${cap(o)}"><img alt="" src="${hairIcon(o,A.hairC)}"></button>`).join('')}</div></div>`;
+  if(r.t==='wear'){const own=P.ward[r.k]||[WEAR_DEF[r.k]],cur=wearOf(A,r.k);return`<div class="crow"><span>${r.l}</span><div class="chips">${own.filter(o=>WEAR[r.k][o]).map(o=>`<button class="chip ${cur===o?'on':''}" data-k="${r.k}" data-v="${o}" style="position:relative">${WEAR[r.k][o]}${P.wNew.includes(r.k+':'+o)?'<i class="nb"></i>':''}</button>`).join('')}${own.length<2&&r.k!=='hat'?'<span class="muted" style="align-self:center;font-size:13px">More to find by playing</span>':''}${r.k==='hat'&&own.length<2?'<span class="muted" style="align-self:center;font-size:13px">No hats yet</span>':''}</div></div>`}
   if(r.t==='opt')return`<div class="crow"><span>${r.l}</span><div class="chips">${OPT[r.k].map(o=>`<button class="chip ${A[r.k]===o?'on':''}" data-k="${r.k}" data-v="${o}">${cap(o)}</button>`).join('')}</div></div>`;
   if(r.t==='col')return`<div class="crow"><span>${r.l}</span><div class="sws">${r.p.map(c=>`<button class="sw ${A[r.k]===c?'on':''}" style="background:${c}" data-k="${r.k}" data-v="${c}" aria-label="${r.l} ${c}"></button>`).join('')}</div></div>`;
   return`<div class="crow"><span>${r.l}</span><input type="text" id="uname" maxlength="14" value="${esc(A.username)}" placeholder="Pick a name" autocomplete="off"><p class="muted" style="margin:6px 0 0">Letters, numbers and spaces, up to 14. You can change it any time from your passport.</p></div>`}).join('')}
 $('#ctabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){cTab=+b.dataset.tab;renderCustom();}});
-$('#crows').addEventListener('click',e=>{const b=e.target.closest('[data-k][data-v]');if(!b)return;A[b.dataset.k]=b.dataset.v;applyA();renderCustom()});
+$('#crows').addEventListener('click',e=>{const b=e.target.closest('[data-k][data-v]');if(!b)return;A[b.dataset.k]=b.dataset.v;{const j=P.wNew.indexOf(b.dataset.k+':'+b.dataset.v);if(j>=0){P.wNew.splice(j,1);store.set('th_player',P);renderHUD()}}applyA();renderCustom()});
 $('#crows').addEventListener('input',e=>{if(e.target.dataset.k==='height'){A.height=+e.target.value;applyA()}if(e.target.id==='uname'){A.username=e.target.value.replace(/[^\w ]/g,'').slice(0,14);if(e.target.value!==A.username)e.target.value=A.username}});
 function applyA(){const{username,...app}=A;app.pack=P.pack||null;P.app=app;const keep=P.username;P.username=username.trim()||' ';makeMe();P.username=keep;if(me.c.tag)me.c.tag.visible=!!username.trim();me.c.g.rotation.y=cYaw}
 $('#cRand').onclick=()=>{const u=A.username;A={...randomApp(),username:u};applyA();renderCustom()};
@@ -1895,7 +1917,7 @@ $('#cDone').onclick=()=>{const u=(A.username||'').trim()||'Islander';
  NET.send({t:'look',app:P.app,name:P.username});if(cFirst)NET.send({t:'intro_done'});if(me.c.tag)me.c.tag.visible=true;
  if(cFirst){P.visited[island.code]=true;save('first visit',true);toast('Welcome to '+island.name+', '+u+'!');setTimeout(()=>toast(touchMode||matchMedia('(pointer:coarse)').matches?'Left thumb walks. Tap to act, the arrow button jumps':'WASD to walk, E to act, Space to jump'),1200)}
  startPlay()};
-function openCustom(first){cFirst=first;mode='custom';A={...P.app,username:P.username||''};cTab=first?0:0;cYaw=0;me.c.g.rotation.y=0;renderCustom();
+function openCustom(first){cFirst=first;mode='custom';A={...P.app,username:P.username||''};cTab=!first&&P.wNew.length?CUS.findIndex(t=>t.ward):0;cYaw=0;me.c.g.rotation.y=0;renderCustom();
  $('#ctitle').textContent=first?'Who washed up today?':'Change your look';$('#custom').classList.remove('hide');$('#cdrag').classList.remove('hide');$('#chint').classList.remove('hide');hideGameUI()}
 {let dragX=null;const d=$('#cdrag');d.addEventListener('pointerdown',e=>{dragX=gp(e).x;d.setPointerCapture(e.pointerId)});d.addEventListener('pointermove',e=>{if(dragX===null)return;const x=gp(e).x;cYaw+=(x-dragX)*.012;dragX=x;me.c.g.rotation.y=cYaw});d.addEventListener('pointerup',()=>dragX=null)}
 
@@ -1906,7 +1928,7 @@ const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,
   this.on=true;this.gcid=j.google_client_id||'';const ss=store.get('th_sess',null);
   if(ss&&ss.token&&(!!this.gcid===!!ss.google)){this.pid=ss.pid;this.token=ss.token;P.username=ss.username||''}else P.username=''}catch(e){this.on=false}},
  // a signed-in account: from Google (/api/auth) or a username-only account (/api/login)
- startSession(d){this.pid=d.player_id;this.token=d.token;P.username=d.username||'';if(d.app&&d.app.head)P.app=d.app;if(d.level>P.level){P.level=d.level;P.xp=d.xp||0}this.saveSess();store.set('th_player',P)},
+ startSession(d){this.pid=d.player_id;this.token=d.token;P.username=d.username||'';if(d.app&&d.app.head){const keep={};for(const k of Object.keys(WEAR))if(P.app&&P.app[k])keep[k]=P.app[k];P.app={...d.app,...keep}}if(d.level>P.level){P.level=d.level;P.xp=d.xp||0}this.saveSess();store.set('th_player',P)},
  saveSess(){if(this.token)store.set('th_sess',{pid:this.pid,token:this.token,username:P.username,google:!!this.gcid})},
  signOut(){store.set('th_sess',null);this.pid=this.token=null;P.username='';store.set('th_player',P);try{window.google&&google.accounts.id.disableAutoSelect()}catch(e){}},
  async api(path,body){const r=await fetch(path,body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{});const j=await r.json();
@@ -2528,6 +2550,7 @@ function upsertMember(m0){const{t,kicked,by,demoted,...m}=m0;const was=roles.mem
 const houseOk=()=>!!island&&isIslander()&&!myMember().house;
 function syncHouseItem(){if(!island)return;const want=houseOk(),i=P.inv.indexOf('house');
  if(!want&&i>=0){P.inv[i]=null;if(P.eq==='house')equip(null)}store.set('th_player',P);if(bagOpen)renderBag()}
+function mayorSuit(){return!!island&&!P.gotSuit&&roleOf(myId())==='mayor'&&!!P.gotKit}
 function mayorNeedsHouse(){if(!island||roleOf(myId())!=='mayor'||!civic.th)return false;const m=myMember();return!m.house&&!m.ready}
 function mayorNeedsTH(){return!!island&&roleOf(myId())==='mayor'&&!civic.th&&!civic.thReady}
 
