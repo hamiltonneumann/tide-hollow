@@ -166,7 +166,7 @@ textarea{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background
 .tab{border:3px solid var(--ink);padding-left:4px!important;padding-right:4px!important;background:#fff;border-radius:12px;font-weight:800;padding:4px 12px;min-height:40px}
 .tab.on{background:var(--teal);color:#fff}
 #crows{flex:1;min-height:0;overflow:hidden;padding:2px 2px 4px}
-.hgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}.hcell{aspect-ratio:1;padding:0;border:3px solid var(--ink);border-radius:12px;background:#fff7e8;cursor:pointer;display:grid;place-items:center;overflow:hidden}.hcell img{width:112%;height:112%;object-fit:contain;pointer-events:none}.hcell.on{background:var(--sun);box-shadow:0 0 0 3px var(--teal)}
+.hgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}.hcell{aspect-ratio:1;padding:0;border:3px solid var(--ink);border-radius:12px;background:#fff7e8;cursor:pointer;display:grid;place-items:center;overflow:hidden}.hcell img{width:112%;height:112%;object-fit:contain;pointer-events:none}.hcell.on{background:var(--sun);box-shadow:0 0 0 3px var(--teal)}.hcell.wc{position:relative;overflow:visible}.hcell.wc svg{width:78%;height:78%;pointer-events:none}.hcell.lock{border-style:dashed;border-color:rgba(58,35,66,.3);background:rgba(255,247,232,.45);cursor:default}.wname{font-weight:600;opacity:.6;margin-left:8px;font-size:.9em}
 .crow{margin:6px 0 10px}
 .crow>span{display:block;font-weight:800;font-size:15px;margin-bottom:4px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -501,11 +501,10 @@ const CLOTH=['#ff5d5d','#ff9f43','#ffd93d','#6bd968','#2ec4b6','#4d9bff','#8f6bf
 const CUS=[
  {tab:'Body',rows:[{k:'gender',t:'opt',l:'Boy or girl'},{k:'height',t:'range',l:'Height',min:.8,max:1.25},{k:'skin',t:'col',l:'Skin tone',p:SKIN}]},
  {tab:'Hair',rows:[{k:'hair',t:'hair',l:'Hairstyle'},{k:'hairC',t:'col',l:'Hair colour',p:HAIRC}]},
- {tab:'Wardrobe',ward:true,rows:[{k:'shirt',t:'wear',l:'Shirt'},{k:'pants',t:'wear',l:'Pants'},{k:'shoes',t:'wear',l:'Shoes'},{k:'hat',t:'wear',l:'Hat'}]},
- {tab:'Colours',rows:[{k:'topC',t:'col',l:'Shirt colour',p:CLOTH},{k:'botC',t:'col',l:'Pants colour',p:CLOTH},{k:'shoeC',t:'col',l:'Shoes colour',p:CLOTH}]}
-];
+ {tab:'Clothes',ward:true,rows:[{k:'shirt',t:'wear',l:'Shirt',ck:'topC'},{k:'pants',t:'wear',l:'Pants',ck:'botC'},{k:'shoes',t:'wear',l:'Shoes',ck:'shoeC'},{k:'hat',t:'wear',l:'Hat'}]}
+];/* hamilton: one Clothes tab, each piece a picture grid like the hair, its colours right under it */
 /* clothing (hamilton 2026-12-07): styles are unlocked by playing; what you own shows in the Wardrobe tab. Colours stay free */
-const WEAR={shirt:{tee:'T-shirt',buttonup:'Button-up & tie'},pants:{pants:'Pants'},shoes:{sneakers:'Sneakers',dress:'Dress shoes'},hat:{none:'No hat'}},WEAR_DEF={shirt:'tee',pants:'pants',shoes:'sneakers',hat:'none'};
+const WEAR={shirt:{tee:'T-shirt',buttonup:'Suit & tie'},pants:{pants:'Pants'},shoes:{sneakers:'Sneakers',dress:'Dress shoes'},hat:{none:'No hat'}},WEAR_DEF={shirt:'tee',pants:'pants',shoes:'sneakers',hat:'none'};
 function wearOf(a,slot){const v=a&&a[slot];return WEAR[slot][v]?v:WEAR_DEF[slot]}
 // Everyone shares the same eyes, nose and smile now: only boy/girl, hair, height and colours are chosen. Older looks default to boy.
 const fixApp=a=>{if(a&&!a.legacy){if(a.gender!=='girl')a.gender='boy';a.hair=HAIR_OLD[a.hair]||a.hair;if(!HAIRS.includes(a.hair))a.hair='crop'}return a};
@@ -713,22 +712,32 @@ function buildChar(a,name){
  const hem=mesh(new THREE.TorusGeometry(.243,.016,6,22),top);hem.rotation.x=Math.PI/2;hem.position.y=.38;lower.add(hem);
  const bu=wearOf(a,'shirt')==='buttonup';
  if(!bu){const neck=mesh(new THREE.TorusGeometry(.12,.024,8,18),dk(a.topC));neck.rotation.x=Math.PI/2;neck.position.y=.79;lower.add(neck)}
- else{/* button-up: pointed collar, a button placket, and a tie */const cl=tm('#'+new THREE.Color(a.topC).lerp(new THREE.Color('#ffffff'),.35).getHexString()),tie=tm(a.topC==='#c8414b'||a.topC==='#e8584f'?'#2b3a67':'#c8414b');
-  for(const sd of[-1,1]){const c=mesh(new THREE.BoxGeometry(.11,.025,.09),cl);c.position.set(sd*.06,.795,.11);c.rotation.set(-.5,sd*-.55,sd*.35);lower.add(c)}
-  const band=mesh(new THREE.TorusGeometry(.11,.02,8,18),cl);band.rotation.x=Math.PI/2;band.position.y=.795;lower.add(band);
-  const kn=mesh(new THREE.BoxGeometry(.05,.045,.03),tie);kn.position.set(0,.765,.205);kn.rotation.x=-.25;lower.add(kn);
-  const tb=mesh(new THREE.CylinderGeometry(.035,.022,.26,4),tie);tb.rotation.y=Math.PI/4;tb.scale.z=.45;tb.position.set(0,.62,.235);tb.rotation.x=.12;lower.add(tb);
-  for(let i=0;i<3;i++){const bt=mesh(SPH,cl,false);bt.scale.setScalar(.012);bt.position.set(.045,.7-i*.1,.215+i*.006);lower.add(bt)}}
+ else{/* suit (hamilton: blazer vibe, tie that really stands out): the jacket is your top colour with darker lapels, a white shirt shows in a V, a bold outlined tie down the middle, white collar and cuffs, a pocket square */
+  const Wsh=tm('#fbf6ec'),jc=new THREE.Color(a.topC),warm=jc.r>.6&&jc.g<.45,tie=tm(warm?'#f2b705':'#d9213b'),lap=dk(a.topC);
+  const rr=y=>.205+.04*clamp((.75-y)/.38,0,1),zs=(x,y)=>Math.sqrt(Math.max(.001,rr(y)**2-x*x));/* torso surface, so flat pieces hug it */
+  const hug=(g,off)=>{const q=g.attributes.position;for(let k=0;k<q.count;k++){const x=q.getX(k),y=q.getY(k);q.setZ(k,q.getZ(k)+zs(x,y)+off)}q.needsUpdate=true;g.computeVertexNormals();return g};
+  const VW=.115,VB=.455,vx=u=>VW*Math.pow(u,.7),pts=[];/* the opening stays wide down the chest, then closes at the button */for(let k=0;k<=6;k++)pts.push(new THREE.Vector2(-VW+k*VW/3,.775));for(let k=1;k<=8;k++){const u=1-k/8;pts.push(new THREE.Vector2(vx(u),VB+(.775-VB)*u))}for(let k=7;k>=1;k--){const u=k/8;pts.push(new THREE.Vector2(-vx(u),VB+(.775-VB)*u))}
+  const vs=mesh(hug(new THREE.ShapeGeometry(new THREE.Shape(pts)),.005),Wsh,false);lower.add(vs);/* the shirt V */
+  for(const sd of[-1,1]){const lp=[new THREE.Vector2(sd*VW,.775),new THREE.Vector2(sd*(VW+.045),.775),new THREE.Vector2(sd*(VW+.03),.7),new THREE.Vector2(sd*(VW+.055),.69)];for(let k=0;k<=8;k++){const u=k/8;lp.push(new THREE.Vector2(sd*(vx(1-u)+.05*(1-u)+.004),.67-(.67-VB)*u))}for(let k=7;k>=1;k--){const u=k/8;lp.push(new THREE.Vector2(sd*vx(u),VB+(.775-VB)*u))}const lg=new THREE.Shape(lp);/* notched lapel along the opening *//* lapel along each edge of the V */
+   const lm=mesh(hug(new THREE.ShapeGeometry(lg),.007),lap,false);lower.add(lm)}
+  for(const sd of[-1,1]){const c=mesh(new THREE.BoxGeometry(.1,.025,.085),Wsh);c.position.set(sd*.055,.795,.115);c.rotation.set(-.5,sd*-.55,sd*.35);lower.add(c)}
+  const band=mesh(new THREE.TorusGeometry(.11,.02,8,18),Wsh);band.rotation.x=Math.PI/2;band.position.y=.795;lower.add(band);
+  const ts=new THREE.Shape([new THREE.Vector2(-.024,.735),new THREE.Vector2(.024,.735),new THREE.Vector2(.046,.53),new THREE.Vector2(0,.475),new THREE.Vector2(-.046,.53)]);
+  const tg=new THREE.ExtrudeGeometry(ts,{depth:.018,bevelEnabled:false});hug(tg,.009);const tb=mesh(tg,tie);lower.add(tb);/* the tie: wide, bright and outlined */
+  const kn=mesh(new THREE.BoxGeometry(.06,.05,.04),tie);kn.position.set(0,.76,zs(0,.76)+.022);kn.rotation.x=-.2;lower.add(kn);
+  const stp=mesh(new THREE.BoxGeometry(.075,.012,.004),tm(warm?'#8a5a00':'#ffd6dc'),false);stp.position.set(0,.6,zs(0,.6)+.029);stp.rotation.z=.5;lower.add(stp);/* a little stripe across the tie */
+  for(let k=0;k<2;k++){const bt=mesh(SPH,tm('#2a1d22'),false);bt.scale.setScalar(.016);bt.position.set(0,.43-k*.045,zs(0,.44-k*.045)+.006);lower.add(bt)}
+  const ps=mesh(new THREE.BoxGeometry(.06,.03,.012),Wsh,false);ps.position.set(.13,.67,zs(.13,.67)+.006);ps.rotation.set(0,.55,.15);lower.add(ps)}
  const grip=[];
  const arms=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.24,.72,0);const t=new THREE.Group();t.rotation.z=s*.3;p.add(t);grip.push(t);
   const arm=mesh(new THREE.CylinderGeometry(.052,.05,.3,10),bu?top:skin);arm.position.y=-.16;t.add(arm);
   const sl=mesh(new THREE.CylinderGeometry(.074,.07,.14,10),top);sl.position.y=-.05;t.add(sl);
-  if(bu){const cf=mesh(new THREE.CylinderGeometry(.058,.058,.05,10),tm('#'+new THREE.Color(a.topC).lerp(new THREE.Color('#ffffff'),.35).getHexString()));cf.position.y=-.29;t.add(cf)}
+  if(bu){const cf=mesh(new THREE.CylinderGeometry(.058,.058,.05,10),tm('#fbf6ec'));cf.position.y=-.29;t.add(cf)}
   const hand=mesh(SPH,skin);hand.scale.setScalar(.098);hand.position.y=-.36;t.add(hand);lower.add(p);return p});
  if(a.pack){/* starter backpack, brown */const bc=tm('#9a6338'),bd=tm('#7a4a28'),pk=new THREE.Group();pk.position.set(0,.57,-.25);lower.add(pk);
   const body=mesh(SPH,bc);body.scale.set(.2,.22,.1);pk.add(body);const flap=mesh(SPH,bd);flap.scale.set(.19,.09,.1);flap.position.set(0,.13,-.012);pk.add(flap);
   const pocket=mesh(new THREE.BoxGeometry(.2,.1,.06),bd);pocket.position.set(0,-.08,-.07);pk.add(pocket);const btn=mesh(SPH,tm('#ffc93c'),false);btn.scale.setScalar(.02);btn.position.set(0,.09,-.11);pk.add(btn);
-  for(const s of[-1,1]){const st=mesh(new THREE.BoxGeometry(.045,.035,.32),bd);st.position.set(s*.1,.8,-.04);lower.add(st);const fr=mesh(new THREE.BoxGeometry(.045,.24,.025),bd);fr.position.set(s*.1,.66,.205);fr.rotation.x=.12;lower.add(fr)}}
+  const sx=bu?.165:.1;/* in a suit the straps sit wider so the lapels and tie show */for(const s of[-1,1]){const st=mesh(new THREE.BoxGeometry(.045,.035,.32),bd);st.position.set(s*sx,.8,-.04);lower.add(st);const fr=mesh(new THREE.BoxGeometry(.045,.24,.025),bd);fr.position.set(s*sx,.66,Math.sqrt(Math.max(.001,.215**2-sx*sx))+.01);fr.rotation.x=.12;lower.add(fr)}}
  // head
  const head=new THREE.Group();head.position.y=.845*h+.39;head.scale.setScalar(.94);/* a little gap under the head, halfway between floating and resting */rig.add(head);
  const shape=new THREE.Group();head.add(shape);
@@ -1209,8 +1218,10 @@ function jump(){if(!me||mode!=='play'||me.c.swim||P.eq==='camera'||hall||mission
  me.vy=8.5;me.jy=.001;me.dbl=false;me.c.air=0;me.c.jst='kick';stopEmote();NET.fx(1,0)}
 function resolve(x,z,r){for(const c of colliders){const dx=x-c.x,dz=z-c.z,d=Math.hypot(dx,dz),m=r+c.r;if(d<m&&d>1e-4){x=c.x+dx/d*m;z=c.z+dz/d*m}}return[x,z]}
 function updateMe(dt){if(hall&&hall.phase==='meet'){hallMe(dt);return}let mx=0,mz=0;
- if(me.sit){const push=keys.KeyW||keys.ArrowUp||keys.KeyS||keys.ArrowDown||keys.KeyA||keys.ArrowLeft||keys.KeyD||keys.ArrowRight||(sticks.L&&Math.hypot(sticks.L.dx,sticks.L.dy)>12);
-  if(push||!me.sit.room.parent)standUp();else{const p=me.sit;me.pos.set(p.x,groundY(p.x,p.z),p.z);me.yaw=p.yaw;if(!me.c.emote||me.c.emote.k!=='sit')me.c.emote={k:'sit',t:0,seat:p.y};me.c.swim=false;me.c.g.position.copy(me.pos);me.c.g.rotation.y=me.yaw;animChar(me.c,dt,false,0);updateTarget();return}}
+ if(me.sit){/* seated (hamilton): the walk keys / stick swing the over-the-shoulder camera; only the action button or jump stands you up */
+  {let ax=0,az=0;if(keys.KeyA||keys.ArrowLeft)ax-=1;if(keys.KeyD||keys.ArrowRight)ax+=1;if(keys.KeyW||keys.ArrowUp)az-=1;if(keys.KeyS||keys.ArrowDown)az+=1;if(sticks.L){ax+=sticks.L.dx/50;az+=sticks.L.dy/50}
+   const sc=me.sc||(me.sc={a:0,p:0}),k=touchMode?1.3:1.7;sc.a=clamp(sc.a-ax*dt*k,-2.5,2.5);sc.p=clamp(sc.p-az*dt*k*.6,-.35,.5)}
+  if(!me.sit.room.parent)standUp();else{const p=me.sit;me.pos.set(p.x,groundY(p.x,p.z),p.z);me.yaw=p.yaw;if(!me.c.emote||me.c.emote.k!=='sit')me.c.emote={k:'sit',t:0,seat:p.y};me.c.swim=false;me.c.g.position.copy(me.pos);me.c.g.rotation.y=me.yaw;animChar(me.c,dt,false,0);updateTarget();return}}
  if(keys.KeyW||keys.ArrowUp)mz-=1;if(keys.KeyS||keys.ArrowDown)mz+=1;if(keys.KeyA||keys.ArrowLeft)mx-=1;if(keys.KeyD||keys.ArrowRight)mx+=1;
  if(sticks.L){mx+=sticks.L.dx/50;mz+=sticks.L.dy/50}
  if(missionWas){mx=mz=0}/* a tutorial talk holds you in place until it's read */
@@ -1416,8 +1427,17 @@ $('#bJump').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagat
 
 /* ---------- emotes ---------- */
 ICON.npchome=ICON.house;
-ICON.w_buttonup='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><path d="M11 4h10l7 5-3 6-3-2v15H10V13l-3 2-3-6z" fill="#f4f7fb"/><path d="M13 4l3 4 3-4" fill="#fff"/><path d="M15 8h2l1 3-2 10-2-10z" fill="#c8414b"/></svg>';
-ICON.w_dress='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><path d="M3 21c0-4 3-6 7-6 3 0 5-3 6-6h3c0 4 2 6 6 7 3 1 4 3 4 5v3H3z" fill="#3b2a2e"/><path d="M3 24h26" stroke-width="2.4"/></svg>';
+/* clothing pictures for the Clothes grid, drawn in the colour you picked */
+function wearIcon(k,id,c){const S='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">',dk='#'+new THREE.Color(c).multiplyScalar(.78).getHexString(),jc=new THREE.Color(c),tie=jc.r>.6&&jc.g<.45?'#f2b705':'#d9213b';
+ if(k==='shirt'&&id==='buttonup')return S+`<path d="M11 5h10l7 5-3 7-3-2v13H10V15l-3 2-3-7z" fill="${c}"/><path d="M12.5 5l3.5 11 3.5-11z" fill="#fbf6ec"/><path d="M12.5 5l3.5 11-5-5.5zM19.5 5L16 16l5-5.5z" fill="${dk}"/><path d="M15 7.5h2l.9 3.5L16 18l-1.9-7z" fill="${tie}"/><circle cx="16" cy="21.5" r=".9" fill="#3a2342" stroke="none"/><circle cx="16" cy="24.5" r=".9" fill="#3a2342" stroke="none"/></svg>`;
+ if(k==='shirt')return S+`<path d="M11 5c1 2 3 3 5 3s4-1 5-3l7 5-3 6-3-2v14H10V14l-3 2-3-6z" fill="${c}"/><path d="M12.5 5.6c1 1.6 2 2.4 3.5 2.4s2.5-.8 3.5-2.4" fill="none" stroke="${dk}" stroke-width="1.4"/></svg>`;
+ if(k==='pants')return S+`<path d="M9 5h14l2 22h-6l-3-14-3 14H7z" fill="${c}"/><path d="M9 8.5h14" stroke="${dk}"/></svg>`;
+ if(k==='shoes'&&id==='dress'){const sc=c==='#fbf6ec'?'#3b2a2e':c;return S+`<path d="M3 21c0-4 3-6 7-6 3 0 5-3 6-6h3c0 4 2 6 6 7 3 1 4 3 4 5v3H3z" fill="${sc}"/><path d="M3 24h26" stroke-width="2.4"/></svg>`}
+ if(k==='shoes')return S+`<path d="M3 20c0-5 3-8 6-8 2 0 3 2 6 2l3-5h4c1 4 4 6 7 7 1 .5 1 2 1 4H3z" fill="${c}"/><path d="M3 20h27v3.5c0 1-1 1.5-2 1.5H5c-1 0-2-.5-2-1.5z" fill="#fbf6ec"/><path d="M17 12l2 2M19.5 10.5l2 2" stroke-width="1.4"/></svg>`;
+ if(k==='hat'&&id==='none')return S+`<circle cx="16" cy="16" r="10" fill="none" stroke="rgba(58,35,66,.45)" stroke-width="2.4"/><path d="M9 23L23 9" stroke="rgba(58,35,66,.45)" stroke-width="2.4"/></svg>`;
+ return S+`<rect x="6" y="6" width="20" height="20" rx="5" fill="${c}"/></svg>`}
+ICON.w_buttonup=wearIcon('shirt','buttonup','#2b3a67');
+ICON.w_dress=wearIcon('shoes','dress','#3b2a2e');
 ICON.shovel='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-linejoin="round" stroke-linecap="round"><path d="M26 5 13 18" stroke-width="5"/><path d="M26 5 13 18" stroke="#a8743f" stroke-width="2.4"/><path d="M23 3l6 6" stroke-width="4.4"/><path d="M23 3l6 6" stroke="#a8743f" stroke-width="1.8"/><path d="M15 12l5 5-7 8c-2.4 2.4-5.6 2.4-7.4.6S4 20.4 6.6 18z" fill="#c9ced6" stroke-width="2.2"/></svg>';
 ICON.water='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.3" stroke-linejoin="round"><rect x="5" y="5" width="22" height="22" rx="4" fill="#26c6da"/><path d="M9 13c2-2 3.5 2 5.5 0s3.5 2 5.5 0 3 2 3 0M9 20c2-2 3.5 2 5.5 0s3.5 2 5.5 0 3 2 3 0" fill="none" stroke="#e8fbff" stroke-width="1.8" stroke-linecap="round"/></svg>';
 ICON.dock='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="20" width="26" height="9" rx="1" fill="#26c6da" stroke="none"/><rect x="4" y="11" width="24" height="8" rx="1.5" fill="#c98d5a"/><path d="M10 11v8M16 11v8M22 11v8" stroke-width="1.6"/><path d="M8 19v8M24 19v8" stroke="#8b5a3c" stroke-width="3"/></svg>';
@@ -1676,7 +1696,7 @@ function talkThomas(){if(thomas.talk>0&&!$('#bubble').classList.contains('hide')
  else if(!P.pack){sticky=true;if(!P.inv.includes('backpack')&&!drops.some(d=>d.k==='backpack')){giveThomas(['backpack']);thFace('worry');line='Lost your backpack? Here, I had a spare. Drag it onto the empty box to put it on!'}else{thFace('think');line='Put your backpack on first! Open your pockets and drag it onto the empty box.'}}
  else if(!P.gotKit){return sayPages([{t:`That backpack suits you, ${nm}!`,face:'happy'},{t:'Now you have room for these: a stick, a camera and a map.',give:['axe','camera','map'],face:'wow',then:()=>{P.gotKit=true;P.thomasQ=[];save('thomas kit',true)}},{t:TIPS[0],face:'think'},{t:TIPS[1],face:'n'},{t:TIPS[2],face:'wink'},{t:TIPS[4],face:'think'},{t:TIPS[6],face:'n'},{t:'That\'s all for now. Come and talk to me any time!',face:'happy'}])}
  else if(mayorNeedsTH()){sticky=true;return sayPages([{t:`You're the mayor of ${island.name}! Every island needs a town hall before anything else.`,face:'wow'},{t:'Here it is, in your pockets. Hold it and pick a nice open spot: it\'s big, and once it\'s built it stays put.',fly:['townhall'],then:()=>srv({t:'thomas_th'}),face:'happy'},{t:'Islanders can visit the town hall for building permits and new constructions, and town meetings happen right out front.',face:'think'},{t:'Build it, then come and see me!',face:'wink'}])}
- else if(mayorSuit()){return sayPages([{t:`Mayor ${nm}! A mayor should look the part, don't you think?`,face:'happy'},{t:'Here: a proper button-up shirt with a tie, and some smart shoes to go with it.',fly:['w_buttonup','w_dress'],face:'wow',then:()=>{unlockWear('shirt','buttonup');unlockWear('shoes','dress');P.gotSuit=true;save('thomas suit',true)}},{t:'Clothes go in your wardrobe, not your pockets. Tap your name box, then Customize character, and look under Wardrobe.',face:'think'},{t:'Keep exploring and you\'ll find more things to wear!',face:'wink'}])}
+ else if(mayorSuit()){return sayPages([{t:`Mayor ${nm}! A mayor should look the part, don't you think?`,face:'happy'},{t:'Here: a proper suit: jacket, shirt and a bold tie, and some smart shoes to go with it.',fly:['w_buttonup','w_dress'],face:'wow',then:()=>{unlockWear('shirt','buttonup');unlockWear('shoes','dress');P.gotSuit=true;save('thomas suit',true)}},{t:'Clothes go in your wardrobe, not your pockets. Tap your name box, then Customize character, and look under Wardrobe.',face:'think'},{t:'Keep exploring and you\'ll find more things to wear!',face:'wink'}])}
  else if(roleOf(myId())==='mayor'&&civic.thReady&&!civic.th){sticky=true;thFace('think');line='Build the town hall first! Hold it from your pockets and find a big open spot. Then come back for your house.'}
  else if(mayorNeedsHouse()&&!P.inv.includes('house')){line=`Every mayor needs a home! Your house permit is waiting at the town hall: walk up to the door and open New Constructions.`}
  else if(P.thomasMail|0){const g=P.thomasMail|0;line=g>1?`Thank you for the ${g} photos, ${nm}! They're going straight on my fridge.`:`Thank you for the photo, ${nm}! It's going straight on my fridge.`;P.thomasMail=0;save('thomas mail')}
@@ -1827,7 +1847,7 @@ function birdMesh(){const q=new THREE.Group(),pal=[['#7fb8e6','#f7efe0'],['#e887
  q.userData={L,R:Rw,h};addOutline(q);return q}
 function critInit(){if(CRIT.g)return;const g=new THREE.Group();scene.add(g);CRIT.g=g;
  const wg=new THREE.PlaneGeometry(.17,.14);wg.rotateX(-Math.PI/2);wg.translate(.085,0,0);const cols=['#ffd23f','#ff9ec7','#b39dff','#fffaf0','#7fd6ff','#ffa94d'];
- for(let i=0;i<7;i++){const q=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:cols[i%cols.length],side:THREE.DoubleSide});const L=new THREE.Mesh(wg,m),Rw=new THREE.Mesh(wg,m);Rw.rotation.y=Math.PI;
+ for(let i=0;i<2;i++){/* just a couple (hamilton: 7 was way too many) */const q=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:cols[i%cols.length],side:THREE.DoubleSide});const L=new THREE.Mesh(wg,m),Rw=new THREE.Mesh(wg,m);Rw.rotation.y=Math.PI;
   const bd=new THREE.Mesh(new THREE.BoxGeometry(.025,.025,.11),new THREE.MeshBasicMaterial({color:0x3a2342}));q.add(L,Rw,bd);q.visible=false;g.add(q);CRIT.bf.push({q,L,R:Rw,ph:Math.random()*9,on:false})}
  for(let i=0;i<3;i++){const q=birdMesh();q.visible=false;g.add(q);CRIT.birds.push({q,st:'away',t:4+Math.random()*14})}}
 function critTick(dt){if(!me||mode!=='play'||!island){if(CRIT.g)CRIT.g.visible=false;return}critInit();const show=!indoor&&!hall;CRIT.g.visible=show;if(!show)return;
@@ -1912,7 +1932,9 @@ function renderCustom(){$('#ctabs').innerHTML=CUS.map((t,i)=>`<button class="tab
  $('#crows').innerHTML=CUS[cTab].rows.map(r=>{
   if(r.t==='range')return`<label class="crow"><span>${r.l}</span><input type="range" min="${r.min}" max="${r.max}" step="0.01" value="${A.height}" data-k="height"></label>`;
   if(r.t==='hair')return`<div class="crow"><span>${r.l}</span><div class="hgrid">${HAIRS.map(o=>`<button class="hcell ${A.hair===o?'on':''}" data-k="hair" data-v="${o}" aria-label="${cap(o)}"><img alt="" src="${hairIcon(o,A.hairC)}"></button>`).join('')}</div></div>`;
-  if(r.t==='wear'){const own=P.ward[r.k]||[WEAR_DEF[r.k]],cur=wearOf(A,r.k);return`<div class="crow"><span>${r.l}</span><div class="chips">${own.filter(o=>WEAR[r.k][o]).map(o=>`<button class="chip ${cur===o?'on':''}" data-k="${r.k}" data-v="${o}" style="position:relative">${WEAR[r.k][o]}${P.wNew.includes(r.k+':'+o)?'<i class="nb"></i>':''}</button>`).join('')}${own.length<2&&r.k!=='hat'?'<span class="muted" style="align-self:center;font-size:13px">More to find by playing</span>':''}${r.k==='hat'&&own.length<2?'<span class="muted" style="align-self:center;font-size:13px">No hats yet</span>':''}</div></div>`}
+  if(r.t==='wear'){const own=(P.ward[r.k]||[WEAR_DEF[r.k]]).filter(o=>WEAR[r.k][o]),cur=wearOf(A,r.k),col=r.ck?A[r.ck]:'#fbf6ec',n=Math.max(8,own.length);
+   const cells=own.map(o=>`<button class="hcell wc ${cur===o?'on':''}" data-k="${r.k}" data-v="${o}" title="${WEAR[r.k][o]}" aria-label="${WEAR[r.k][o]}">${wearIcon(r.k,o,col)}${P.wNew.includes(r.k+':'+o)?'<i class="nb"></i>':''}</button>`).join('')+'<i class="hcell wc lock"></i>'.repeat(n-own.length);
+   return`<div class="crow"><span>${r.l}<b class="wname">${WEAR[r.k][cur]||''}</b></span><div class="hgrid">${cells}</div>${r.ck?`<div class="sws" style="margin-top:7px">${CLOTH.map(c=>`<button class="sw ${A[r.ck]===c?'on':''}" style="background:${c}" data-k="${r.ck}" data-v="${c}" aria-label="${r.l} colour ${c}"></button>`).join('')}</div>`:''}</div>`}
   if(r.t==='opt')return`<div class="crow"><span>${r.l}</span><div class="chips">${OPT[r.k].map(o=>`<button class="chip ${A[r.k]===o?'on':''}" data-k="${r.k}" data-v="${o}">${cap(o)}</button>`).join('')}</div></div>`;
   if(r.t==='col')return`<div class="crow"><span>${r.l}</span><div class="sws">${r.p.map(c=>`<button class="sw ${A[r.k]===c?'on':''}" style="background:${c}" data-k="${r.k}" data-v="${c}" aria-label="${r.l} ${c}"></button>`).join('')}</div></div>`;
   return`<div class="crow"><span>${r.l}</span><input type="text" id="uname" maxlength="14" value="${esc(A.username)}" placeholder="Pick a name" autocomplete="off"><p class="muted" style="margin:6px 0 0">Letters, numbers and spaces, up to 14. You can change it any time from your passport.</p></div>`}).join('')}
@@ -2222,7 +2244,7 @@ function updateFade(dt){dt=Math.min(.1,dt||.016);const want=new Set();/* anythin
  for(const[g,st]of fadeOn){if(!want.has(g))st.to=0;const d=dt/FADE_T;st.k=st.to?Math.min(1,st.k+d):Math.max(0,st.k-d);
   if(!st.to&&st.k<=0||!g.parent){fadeEnd(st);fadeOn.delete(g)}else fadeApply(st)}}
 let camSnap=false;/* going in or out of a home cuts straight to the new shot (hamilton: no camera glide) */
-function updateCam(dt){updateFade(dt);{const on=!!indoor&&P.eq==='camera'&&mode==='play'&&!!me&&me.c.camT>2.1;/* only once you look through the lens */for(const g of[roomG,hallG])if(g&&g.userData.shut)g.userData.shut.visible=on&&g.parent&&(g===(RM===HALLR?hallG:roomG))}{const sh=!indoor;if(sun.castShadow!==sh)sun.castShadow=sh}/* no sun shadows inside homes (hamilton: glitchy) */if(indoor&&me&&mode==='play'&&P.eq!=='camera'&&!(hall&&hall.phase==='meet')){roomCam(dt);return}
+function updateCam(dt){updateFade(dt);{const on=!!indoor&&P.eq==='camera'&&mode==='play'&&!!me&&me.c.camT>2.1;/* only once you look through the lens */for(const g of[roomG,hallG])if(g&&g.userData.shut)g.userData.shut.visible=on&&g.parent&&(g===(RM===HALLR?hallG:roomG))}{const sh=!indoor;if(sun.castShadow!==sh)sun.castShadow=sh}/* no sun shadows inside homes (hamilton: glitchy) */if(me&&me.sit&&mode==='play'&&P.eq!=='camera'&&!(hall&&hall.phase==='meet')){seatCam(dt);return}if(indoor&&me&&mode==='play'&&P.eq!=='camera'&&!(hall&&hall.phase==='meet')){roomCam(dt);return}
  if(cam.view&&cam.view.enabled&&!(thomas&&thomas.talk>0)){cam.clearViewOffset();if(thomas)thomas.camUp=0}/* talk shot shifts the picture down; undo it after */
  if(!Number.isFinite(cam.position.x+cam.position.y+cam.position.z))cam.position.set(0,30,58);/* never let a bad number blank the screen for good */
  if(mode==='title'){const a=T*.06;camT.set(Math.cos(a)*58,30,Math.sin(a)*58);cam.position.lerp(camT,1-Math.exp(-dt*2));cam.lookAt(0,0,0);return}
@@ -2248,7 +2270,7 @@ function updateCam(dt){updateFade(dt);{const on=!!indoor&&P.eq==='camera'&&mode=
   cam.position.lerp(camT,k);// glides in slowly the first time, then stays locked to the eye
   camL.set(camT.x+fx*6*cp,camT.y+6*Math.sin(camPitch)-.25,camT.z+fz*6*cp);V4.copy(camL);if(me.c.camT<2.6){CL.lerp(V4,k)}else CL.copy(V4);cam.lookAt(CL);return}
  CL.copy(me?me.pos:V4);if(Math.abs(cam.fov-baseFov)>.01){cam.fov=baseFov;cam.updateProjectionMatrix()}
- const p=me.pos;const far=cam.aspect<1.4?1.25:1;{/* soft follow: a damped spring trails you a little and eases in and out, leaning slightly ahead of where you run */const F=camF,lx=p.x+(me.wx||0)*.2,lz=p.z+(me.wz||0)*.2;if(!F.on||Math.hypot(F.x-lx,F.z-lz)>9){F.x=lx;F.z=lz;F.y=p.y;F.vx=F.vz=0;F.on=true}const om=4.5,n=Math.ceil(Math.min(dt,.25)/.02),e=Math.min(dt,.25)/n;for(let i=0;i<n;i++)for(const k of['x','z']){const vk='v'+k,t=k==='x'?lx:lz,acc=om*om*(t-F[k])-2*om*F[vk];F[vk]+=acc*e;F[k]+=F[vk]*e}F.y=lerp(F.y,p.y,1-Math.exp(-dt*3))}camF.top=lerp(camF.top||0,hp||placing||pmOn()?1:0,1-Math.exp(-dt*4));const tp=camF.top;/* placing a house or object: ease up to the old high angle so you can see the ground grid */camT.set(camF.x,camF.y+lerp(6.5,11.5,tp)*far,camF.z+lerp(10.5,8.6,tp)*far);cam.position.lerp(camT,camSnap?1:1-Math.exp(-dt*10));camSnap=false;camL.set(camF.x,camF.y+.6*tp,camF.z);/* lower, looking across the island (hamilton's tuning, 2026-12-06) */
+ const p=me.pos;const far=cam.aspect<1.4?1.25:1;{/* soft follow: a damped spring trails you a little and eases in and out, leaning slightly ahead of where you run */const F=camF,lx=p.x+(me.wx||0)*.2,lz=p.z+(me.wz||0)*.2;if(!F.on||Math.hypot(F.x-lx,F.z-lz)>9){F.x=lx;F.z=lz;F.y=p.y;F.vx=F.vz=0;F.on=true}const om=4.5,n=Math.ceil(Math.min(dt,.25)/.02),e=Math.min(dt,.25)/n;for(let i=0;i<n;i++)for(const k of['x','z']){const vk='v'+k,t=k==='x'?lx:lz,acc=om*om*(t-F[k])-2*om*F[vk];F[vk]+=acc*e;F[k]+=F[vk]*e}F.y=lerp(F.y,p.y,1-Math.exp(-dt*3))}camF.top=lerp(camF.top||0,hp||placing||pmOn()?1:0,1-Math.exp(-dt*4));const tp=camF.top;/* placing a house or object: ease up to the old high angle so you can see the ground grid */camT.set(camF.x,camF.y+lerp(6.5,11.5,tp)*far,camF.z+lerp(10.5,8.6,tp)*far);camL.set(camF.x,camF.y+.6*tp,camF.z);camMods(dt,far,tp);cam.position.lerp(camT,camSnap?1:1-Math.exp(-dt*10));camSnap=false;/* lower, looking across the island (hamilton's tuning, 2026-12-06) */
  if(camShake>0){camShake-=dt;const k=camShake*.9;camL.x+=(Math.random()-.5)*k;camL.y+=(Math.random()-.5)*k}cam.lookAt(camL)}
 const dragging=()=>false;
 
@@ -2374,7 +2396,7 @@ let seatSpots=[];
 const SIT_LIFT=.08;/* hip pivot sits this far above the seat top */
 function seatNear(){if(!me)return null;let b=null,bd=1.35;for(const p of seatSpots){if(!p.room.parent)continue;const d=Math.hypot(p.x-me.pos.x,p.z-me.pos.z);if(d<bd&&!seatTaken(p)){bd=d;b=p}}return b}
 function seatTaken(p){return bots.some(b=>b.sit===p)||(thomas&&thomas.sit===p)}
-function sitAt(p){if(!me||me.c.act)return;if(P.eq)equip(null);me.sit=p;me.pos.set(p.x,me.pos.y,p.z);me.yaw=p.yaw;me.wx=me.wz=0;me.c.emote={k:'sit',t:0,seat:p.y};NET.fx(6,0);tapSound()}
+function sitAt(p){if(!me||me.c.act)return;if(P.eq)equip(null);me.sit=p;me.sc={a:0,p:0};me.pos.set(p.x,me.pos.y,p.z);me.yaw=p.yaw;me.wx=me.wz=0;me.c.emote={k:'sit',t:0,seat:p.y};NET.fx(6,0);tapSound()}
 function standUp(){if(!me||!me.sit)return;const p=me.sit;me.sit=null;me.pos.x=p.x+Math.sin(p.yaw)*.62;me.pos.z=p.z+Math.cos(p.yaw)*.62;if(me.c.emote&&me.c.emote.k==='sit')me.c.emote=null;me.by=undefined}
 /* ---------- the town hall inside: just a layout of FURN pieces ----------
    back wall: stage + lectern, the island's own map framed between two banners. right: the permit desk (walk up to it for the town hall menu).
@@ -2441,6 +2463,25 @@ function enterNow(h){RM=h.townhall?HALLR:ROOM;if(h.townhall){buildHall();localNp
 function leaveHome(now,quiet){if(!indoor)return;if(me)me.sit=null;if(!now)doorSound();const h=indoor.h,go=()=>{const r=h.rot||0;indoor=null;document.documentElement.classList.remove('indoor');for(const c of hallCols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1)}RM=ROOM;
   if(me){const od=h.townhall?3.6:2.6;me.pos.set(h.x+Math.sin(r)*od,0,h.z+Math.cos(r)*od);me.pos.y=groundY(me.pos.x,me.pos.z);me.yaw=r;me.wx=me.wz=0;me.by=undefined;camF.on=false;camSnap=true}if(!quiet)NET.fx(11,0)};now?go():fadeSwap(go)}
 function roomTick(){if(indoor&&me&&mode==='play'&&me.pos.z-RM.z>RM.D/2+.15&&!indoor.leaving){indoor.leaving=true;leaveHome()}}
+/* seated: over the right shoulder, swung around by the walk keys / stick (me.sc), kept inside the room */
+function seatCam(dt){const sc=me.sc||(me.sc={a:0,p:0}),H=V2;me.c.head.getWorldPosition(H);const a=me.yaw+sc.a,fx=Math.sin(a),fz=Math.cos(a),rx=-Math.cos(a),rz=Math.sin(a);
+ camT.set(H.x-fx*2.6+rx*1.15,H.y+.6+sc.p*1.2,H.z-fz*2.6+rz*1.15);
+ if(indoor&&RM){const w=RM.W/2-.35,d=RM.D/2-.35;camT.x=clamp(camT.x,RM.x-w,RM.x+w);camT.z=clamp(camT.z,RM.z-d,RM.z+d+1.5);camT.y=Math.min(camT.y,RM.y+3.2)}
+ cam.position.lerp(camT,camSnap?1:1-Math.exp(-dt*5));camSnap=false;camL.set(H.x+fx*5+rx*.9,H.y+.1-sc.p*2.2,H.z+fz*5+rz*.9);CL.lerp(camL,1-Math.exp(-dt*7));cam.lookAt(CL);
+ if(Math.abs(cam.fov-baseFov)>.01){cam.fov=baseFov;cam.updateProjectionMatrix()}if(cam.view&&cam.view.enabled)cam.clearViewOffset()}
+/* standing still by a door or on the dock (hamilton): stop for a moment, not just pass by, and the play camera eases in.
+   Door: in and lower, from in front of the door looking past you at it. Dock: low behind you, looking out to sea for the view. */
+const CM={still:0,d:0,k:0,dx:0,dz:0,nx:0,nz:1};
+function camMods(dt,far,tp){const p=me.pos,moving=Math.hypot(me.wx||0,me.wz||0)>.25||!!sticks.L&&Math.hypot(sticks.L.dx,sticks.L.dy)>8||me.c.air>=0;
+ CM.still=moving?0:CM.still+dt;const ok=CM.still>.55&&tp<.05&&!me.c.swim&&!mapOpen&&!indoor;
+ let door=null;if(ok){if(townhall&&Math.hypot(townhall.x-p.x,townhall.z+2.7-p.z)<2.8)door={x:townhall.x,z:townhall.z+2.7,nx:0,nz:1};else{const h=homeDoorNear();if(h){const r=h.rot||0;door={x:h.x+Math.sin(r)*2.1,z:h.z+Math.cos(r)*2.1,nx:Math.sin(r),nz:Math.cos(r)}}}}
+ const dk=ok&&!door&&dock&&onDock(p.x,p.z);
+ if(door){CM.dx=door.x;CM.dz=door.z;CM.nx=door.nx;CM.nz=door.nz}
+ CM.d=lerp(CM.d,door?1:0,1-Math.exp(-dt*(door?1.8:4)));CM.k=lerp(CM.k,dk?1:0,1-Math.exp(-dt*(dk?1.2:4)));
+ if(CM.d>.002){const k=sm(CM.d),mx=lerp(p.x,CM.dx,.35),mz=lerp(p.z,CM.dz,.35);
+  camT.x=lerp(camT.x,mx+CM.nx*5.4,k);camT.y=lerp(camT.y,p.y+2.9,k);camT.z=lerp(camT.z,mz+CM.nz*5.4,k);camL.x=lerp(camL.x,mx,k);camL.y=lerp(camL.y,p.y+1.25,k);camL.z=lerp(camL.z,mz,k)}
+ if(CM.k>.002&&dock){const k=sm(CM.k),ox=dock.c,oz=-dock.s;/* out along the dock, toward the open sea */
+  const sx=-oz,sz=ox;camT.x=lerp(camT.x,p.x-ox*5.6+sx*.9,k);camT.y=lerp(camT.y,p.y+2.3,k);camT.z=lerp(camT.z,p.z-oz*5.6+sz*.9,k);camL.x=lerp(camL.x,p.x+ox*14,k);camL.y=lerp(camL.y,p.y+1.9,k);camL.z=lerp(camL.z,p.z+oz*14,k)}}
 function roomCam(dt){const rx=me.pos.x-RM.x,k=RM===HALLR?.45:.3;camT.set(RM.x+rx*k,RM.y+(RM.camH||7.4),RM.z+RM.D/2+(RM.camD||5.2));cam.position.lerp(camT,camSnap?1:1-Math.exp(-dt*6));camSnap=false;camL.set(RM.x+rx*k,RM.y+.6,RM.z+.4);cam.lookAt(camL);
  if(Math.abs(cam.fov-baseFov)>.01){cam.fov=baseFov;cam.updateProjectionMatrix()}if(cam.view&&cam.view.enabled)cam.clearViewOffset()}
 function updateCamera(dt){const out=P.eq==='camera'&&mode==='play'&&!!me,on=out&&me.c.camT>2.1;
