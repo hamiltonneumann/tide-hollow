@@ -192,7 +192,8 @@ input[type=range]{width:100%;accent-color:var(--coral);height:40px}
 .slot.lift{opacity:.35}#bBag.lift svg{opacity:.35}.slot.hover{background:rgba(255,201,60,.45);border-style:solid}
 .bagghost{position:absolute;z-index:30;width:52px;height:52px;margin:-26px 0 0 -26px;border:3px solid var(--ink);border-radius:12px;background:#fff;display:grid;place-items:center;pointer-events:none;box-shadow:0 6px 0 var(--ink);transform:rotate(-6deg) scale(1.1);transition:transform .12s,opacity .12s}.bagghost svg{width:70%;height:70%}.bagghost.out{transform:rotate(8deg) scale(.95);opacity:.9;border-style:dashed}
 .nb{position:absolute;top:-6px;right:-6px;width:15px;height:15px;border-radius:50%;background:#ff5d8f;border:2.5px solid var(--ink);box-shadow:0 0 0 2px #fff;pointer-events:none;animation:nbPop .5s cubic-bezier(.3,1.7,.5,1),nbBob 1.4s ease-in-out .5s infinite}.nb::after{content:'';position:absolute;inset:-4px;border-radius:50%;border:3px solid #ff5d8f;animation:nbRing 1.4s ease-out .5s infinite}@keyframes nbPop{from{transform:scale(0)}}@keyframes nbBob{0%,100%{transform:scale(1) rotate(0)}12%{transform:scale(1.35) rotate(-12deg)}24%{transform:scale(.92) rotate(10deg)}36%{transform:scale(1.12) rotate(0)}}@keyframes nbRing{0%{transform:scale(.6);opacity:.9}70%,100%{transform:scale(2.1);opacity:0}}
-html.mission #bBag,html.mission #bag,html.mission #eqChip,html.mission #bChat,html.mission #chatBar,html.mission #bJump,html.mission #emBar,html.mission #stickL{display:none!important}
+html.mission #bag,html.mission #chatBar,html.mission #stickL{display:none!important}
+#hud,#clock,#bChat,#bBag,#eqChip,#bJump,#markArrow{transition:opacity .35s ease}html.talking #hud,html.talking #clock,html.talking #bChat,html.talking #bBag,html.talking #eqChip,html.talking #bJump,html.talking #markArrow,html.talking #bag{opacity:0;pointer-events:none}
 .slot.on{background:var(--sun);box-shadow:0 0 0 3px #fff,0 0 0 6px var(--ink)}
 .slot span{position:absolute;left:4px;top:-1px;font-size:12px;font-weight:800}
 .slot svg{width:70%;height:70%}
@@ -209,7 +210,7 @@ html.bagopen #act,html.bagopen #cancelPlace{bottom:calc(max(10px,var(--sb)) + va
 #clock .d{font-size:22px;font-weight:800;display:flex;align-items:center;gap:10px}
 #clock .d b{font-size:17px;background:#fffdf5;color:var(--ink);text-shadow:none;border-radius:99px;padding:1px 10px 0;box-shadow:0 2px 0 rgba(58,35,66,.45)}
 html.short #clock .t{font-size:40px}html.short #clock .t small{font-size:18px}html.short #clock .d{font-size:18px}html.short #clock .d b{font-size:15px}
-#bubble.more{padding-bottom:22px}#bubble.more::after{content:'▾';position:absolute;left:50%;bottom:2px;transform:translateX(-50%);font-size:14px;animation:nudge .8s ease-in-out infinite alternate;opacity:.7}@keyframes nudge{to{transform:translate(-50%,3px)}}
+#bubble.more{padding-bottom:22px}#bubble.more::before{content:'▾';position:absolute;left:50%;bottom:2px;transform:translateX(-50%);font-size:14px;animation:nudge .8s ease-in-out infinite alternate;opacity:.7}@keyframes nudge{to{transform:translate(-50%,3px)}}
 #bAdmin{position:absolute;z-index:3;top:10px;right:62px;width:44px;height:44px;border-radius:12px;border:3px solid var(--ink);background:var(--sun);display:grid;place-items:center;padding:0}#bAdmin svg{width:78%;height:78%}
 #hallTag{position:absolute;left:50%;top:calc(max(8px,var(--st)) + 66px);transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:7px;padding:4px 14px 4px 10px;border-radius:99px;background:rgba(58,35,66,.72);color:#fffdf5;font-weight:800;font-size:15px;letter-spacing:.04em;text-transform:uppercase;pointer-events:none;white-space:nowrap}
 #hallTag svg{width:20px;height:20px}#hallTag svg path{stroke:#fffdf5}#hallTag svg path[fill]{fill:none}
@@ -234,7 +235,7 @@ html.hallrun #reactBar{bottom:calc(max(14px,var(--sb)) + 62px)}
 #bBag:not(.worn){border:3px dashed rgba(58,35,66,.7);box-shadow:none;background:rgba(255,247,232,.88)}#bBag{position:relative}#bBag.on{background:rgba(255,201,60,.75);border-color:var(--ink)}#bBag svg{width:72%;height:72%}#bBag.drop{background:var(--sun);transform:scale(1.12)}
 
 #bubble{position:fixed;z-index:4;transform:translate(-50%,-100%);font-weight:800;font-size:18px;line-height:1.25;padding:6px 14px;pointer-events:none;width:max-content;max-width:min(380px,calc(var(--gw) - 40px));text-align:center}
-#bubble::after{content:"";position:absolute;left:calc(50% - 9px);bottom:-13px;border:9px solid transparent;border-top:11px solid var(--ink)}
+#bubble::after{content:"";position:absolute;left:calc(var(--tx,50%) - 9px);bottom:-13px;border:9px solid transparent;border-top:11px solid var(--ink)}
 /* chat */
 #chatBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(8px,var(--st)) + 76px);z-index:9;display:flex;flex-direction:column;gap:8px;padding:8px;width:min(560px,calc(var(--gw) - 24px))}
 #chatBar .crow{display:flex;gap:8px}
@@ -548,13 +549,13 @@ function measure(){let w=innerWidth,h=innerHeight;const v=window.visualViewport;
  /* iOS Safari: the toolbars float over the page, so fill the large viewport (behind them) instead of leaving a bar */
  if(!IOS_APP){const L=document.getElementById('lvh');if(L){w=Math.max(w,L.offsetWidth);h=Math.max(h,L.offsetHeight)}}
  if(IOS_APP){const a=Math.min(screen.width,screen.height),b=Math.max(screen.width,screen.height);if(h>=w){w=Math.max(w,a);h=Math.max(h,b)}else{w=Math.max(w,b);h=Math.max(h,a)}}VW=w;VH=h}
-let ROT=false,baseFov=42;const gW=()=>ROT?VH:VW,gH=()=>ROT?VW:VH;
+let ROT=false,baseFov=42,SAFE_T=0;const gW=()=>ROT?VH:VW,gH=()=>ROT?VW:VH;
 function resize(){const H=document.documentElement,st=H.style;
  measure();ROT=false;H.classList.toggle('portrait',VH>VW&&(matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0));/* portrait phones get the Turn your phone card instead of a turned game */
  const cs=getComputedStyle($('#safe')),sa=[cs.paddingTop,cs.paddingRight,cs.paddingBottom,cs.paddingLeft];
  if(IOS_APP&&ROT)sa[0]=Math.max(parseFloat(sa[0])||0,54)+'px';// keep clear of the status bar (now on the game's left edge)
  const[t,r,b,l]=ROT?[sa[1],sa[2],sa[3],sa[0]]:sa;// game top/right/bottom/left = screen right/bottom/left/top when turned
- st.setProperty('--st',t);st.setProperty('--sr',r);st.setProperty('--sb',b);st.setProperty('--sl',l);
+ st.setProperty('--st',t);SAFE_T=parseFloat(t)||0;st.setProperty('--sr',r);st.setProperty('--sb',b);st.setProperty('--sl',l);
  st.setProperty('--sw',VW+'px');st.setProperty('--gw',gW()+'px');st.setProperty('--gh',gH()+'px');H.classList.toggle('short',gH()<=430);
  R.setSize(gW(),gH());OL.w.value=4/gH();OL.asp.value=gW()/gH();cam.aspect=gW()/gH();baseFov=cam.aspect<1.2?55:42;cam.fov=baseFov;cam.updateProjectionMatrix()}
 addEventListener('resize',resize);window.visualViewport&&visualViewport.addEventListener('resize',resize);setInterval(()=>{const w=VW,h=VH;measure();if(w!==VW||h!==VH)resize()},1000);// iOS doesn't always fire resize after a turn
@@ -1470,7 +1471,7 @@ function updateThomas(dt){const th=thomas;if(!th)return;if(hall&&hall.phase==='m
  th.c.swim=isSwim(th.pos.x,th.pos.z);th.c.swimMove=moving;th.pos.y=baseY(th,dt);th.c.g.position.copy(th.pos);th.c.g.rotation.y=th.yaw;th.col.x=th.pos.x;th.col.z=th.pos.z;
  animChar(th.c,dt,moving,spd);if(thr){const A=th.c.arms,w=Math.sin(T*19);A[0].rotation.z=-2.5+w*.55;A[1].rotation.z=2.5+w*.55;A[0].rotation.x=A[1].rotation.x=Math.sin(T*11)*.3}/* arms flailing as he runs */if(th.talk>0){const k=Math.min(1,th.talk,TALK-th.talk);th.c.head.rotation.x=(Math.sin(T*6)*.035+.03)*k;th.c.head.rotation.z+=Math.sin(T*3)*.015*k/* a gentle nod, not a sway */}else th.c.head.rotation.x=0;th.c.tail.rotation.y=Math.sin(T*(thr?9:2.6))*.4;th.c.tail.rotation.x=(thr?-.9:-.15)+Math.sin(T*1.7)*.12;
  {const tk=th.talk>0;if(th.c.tag)th.c.tag.visible=!tk;if(me&&me.c.tag&&P.username)me.c.tag.visible=!tk}// name tags step aside for the close-up
- updateThBub();if(th.talk>0){V.set(th.pos.x,th.pos.y+1.85,th.pos.z).project(cam);const b=$('#bubble');b.style.left=(V.x*.5+.5)*gW()+'px';b.style.top=Math.max((-V.y*.5+.5)*gH(),b.offsetHeight+84)+'px'}}/* keep clear of the name boxes */
+ updateThBub();if(th.talk>0){V.set(th.pos.x,th.pos.y+1.85,th.pos.z).project(cam);const b=$('#bubble'),w=b.offsetWidth,hx=(V.x*.5+.5)*gW(),cx=clamp(hx,w/2+14,gW()-w/2-14);b.style.left=cx+'px';b.style.top=(SAFE_T+16+b.offsetHeight)+'px';b.style.setProperty('--tx',clamp(hx-(cx-w/2),26,w-26)+'px')}}/* talk shot: the bubble sits at the top, the HUD steps aside (hamilton) */
 // Thomas knows his island: a random fact, built from the island itself
 function islandFact(){const n=(island&&island.name)||'this island',nT=trees.filter(t=>Math.hypot(t.x,t.z)<29).length,nP=trees.length-nT,ns=signs.length,here=party.length;
  const F=[`${n} has ${nT} trees and ${nP} palm trees. I've napped under every one.`,
@@ -1562,8 +1563,9 @@ function updateFlies(dt){for(let i=flies.length-1;i>=0;i--){const f=flies[i];f.t
  f.sp.scale.setScalar(u<.15?u/.15*.55:u>.85?.55*(1-(u-.85)/.15*.7):.55+Math.sin(u*Math.PI)*.1);
  if(u>=1){scene.remove(f.sp);f.sp.material.dispose();flies.splice(i,1);puff(b.x,b.z,'#ffe27a',8);tapSound();if(!me.c.act)try{startAct(me.c,'whack',()=>{})}catch(e){}}}}
 /* a tutorial or mission talk holds you until it's read: no walking off, no bag or chat over it */
+function talkOn(){return!!(thomas&&thomas.talk>0&&mode==='play'&&!$('#bubble').classList.contains('hide'))}
 function missionOn(){return!!(thomas&&thomas.talk>0&&thomas.sticky&&mode==='play'&&!$('#bubble').classList.contains('hide'))}
-let missionWas=false;function missionTick(){const on=missionOn();if(on!==missionWas){missionWas=on;document.documentElement.classList.toggle('mission',on);
+let missionWas=false;function missionTick(){document.documentElement.classList.toggle('talking',talkOn());const on=missionOn();if(on!==missionWas){missionWas=on;document.documentElement.classList.toggle('mission',on);
  if(on){toggleBag(false);try{closeChat()}catch(e){}toggleEmotes(false);if(sticks.L){sticks.L=null;$('#stickL').classList.add('hide')}}renderEq()}
  if(thomas&&thomas.talk<=0&&thomas.c.faceK&&thomas.c.faceK!=='n')thFace('n')}
 function giveThomas(ks){let lost=0;for(const k of ks){if(P.inv.includes(k))continue;const i=freeSlot();if(i<0){lost++;drops.length<99&&addDrop({id:'d_'+Date.now().toString(36)+k,k,x:me.pos.x,z:me.pos.z+1,by:'thomas'});continue}P.inv[i]=k}
@@ -1971,7 +1973,12 @@ function updateCam(dt){updateFade(dt);
   camT.set(p.x,p.y+1.02*h,p.z+dist);camL.set(p.x+off,p.y+.8*h,p.z);cam.position.lerp(camT,1-Math.exp(-dt*5));cam.lookAt(camL);
   if(!dragging())me.c.g.rotation.y=lerp(me.c.g.rotation.y,cYaw,.1);return}
  // talking to Thomas: swing round to a front shot of him, looking past your shoulder
- if(thomas&&thomas.talk>0){const th=thomas,fx=Math.sin(th.talkYaw),fz=Math.cos(th.talkYaw),d=cam.aspect<1.4?4.8:4;const u=th.camUp||0,k=u/gH();const dd=d*(1+k*2.2);camT.set(th.pos.x+fx*dd,th.pos.y+1.6+k*1.2,th.pos.z+fz*dd);cam.position.lerp(camT,1-Math.exp(-dt*4));camL.set(th.pos.x,th.pos.y+1.15,th.pos.z);cam.lookAt(camL);cam.setViewOffset(gW(),gH(),0,-u,gW(),gH());{/* slide the picture down (and step back) until both heads sit below the chat bubble */const bb=$('#bubble');if(!bb.classList.contains('hide')){V.set(th.pos.x,th.pos.y+2.05,th.pos.z).project(cam);const top=(-V.y*.5+.5)*gH(),need=bb.offsetHeight+84+24;th.camUp=Math.min(gH()*.4,Math.max(0,u+(need-top)*Math.min(1,dt*5)))}}return}
+ if(thomas&&thomas.talk>0){/* talk shot (hamilton: well composed, no headroom): you and Thomas fill the space from just under the bubble to the bottom of the screen */
+  const th=thomas,fx=Math.sin(th.talkYaw),fz=Math.cos(th.talkYaw),mx=(th.pos.x+me.pos.x)/2,mz=(th.pos.z+me.pos.z)/2,gy=Math.min(th.pos.y,me.pos.y),bb=$('#bubble');
+  const top=bb.classList.contains('hide')?gH()*.18:SAFE_T+16+bb.offsetHeight+18,bot=gH()-Math.max(14,gH()*.04),f=Math.max(.3,(bot-top)/gH()),tn=Math.tan(cam.fov*Math.PI/360);
+  const FH=1.98,sep=Math.hypot(th.pos.x-me.pos.x,th.pos.z-me.pos.z)+1.4,D=Math.max(FH/(f*2*tn),sep/(2*tn*cam.aspect*.8),2.6);
+  camT.set(mx+fx*D,gy+FH*.62,mz+fz*D);cam.position.lerp(camT,1-Math.exp(-dt*4));camL.set(mx,gy+FH*.5,mz);cam.lookAt(camL);
+  const want=(top+bot)/2-gH()/2;th.camUp=lerp(th.camUp||0,want,Math.min(1,dt*5));cam.setViewOffset(gW(),gH(),0,-th.camUp,gW(),gH());return}
  if(mapOpen&&me.c.mapG&&me.c.mapW>.35){const f=me.c.mapG.userData.face;f.getWorldPosition(camL);V2.set(0,0,1).applyQuaternion(f.getWorldQuaternion(QM));
   const d=(MAPH*.5)/Math.tan(cam.fov*Math.PI/360)/.84,dw=(MAPW*.5)/Math.tan(cam.fov*Math.PI/360)/cam.aspect/.9;mapLook.k=lerp(mapLook.k,mapLook.on?1:0,Math.min(1,dt*4));const q=QM,k=mapLook.k;V3.set(1,0,0).applyQuaternion(q);V4.set(0,1,0).applyQuaternion(q);
   camL.addScaledVector(V3,mapLook.x*MAPW*.3*k).addScaledVector(V4,-mapLook.y*MAPH*.3*k);// look around: pan and lean in closer
