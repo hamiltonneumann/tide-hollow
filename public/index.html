@@ -1951,10 +1951,10 @@ const FADE=new Map(),fadeOn=new Set();
 function fadeMatOf(m){let f=FADE.get(m);if(!f){f=m.clone();f.transparent=true;f.opacity=.28;f.depthWrite=false;FADE.set(m,f)}return f}
 function setFaded(g,on){g.traverse(o=>{if(!o.isMesh)return;if(o.userData.isOl){o.visible=!on;return}if(on){if(!o.userData.m0){o.userData.m0=o.material;o.material=Array.isArray(o.material)?o.material.map(fadeMatOf):fadeMatOf(o.material)}}else if(o.userData.m0){o.material=o.userData.m0;o.userData.m0=null}})}
 function inTheWay(C,T,x,z,r){const dx=T.x-C.x,dz=T.z-C.z,L=dx*dx+dz*dz||1,t=((x-C.x)*dx+(z-C.z)*dz)/L;if(t<=0||t>=.97)return false;return Math.hypot(C.x+dx*t-x,C.z+dz*t-z)<r}
-function updateFade(){const want=new Set();
- if(thomas&&thomas.talk>0&&me&&mode==='play'){const C=cam.position;
+function updateFade(){const want=new Set();/* anything between the camera and you is see-through, always (hamilton); during a talk, Thomas too */
+ if(me&&mode==='play'){const C=cam.position,talk=!!(thomas&&thomas.talk>0);
   const cand=[...trees.map(t=>[t.g,t.x,t.z,1.7*((t.g.scale&&t.g.scale.x)||1)]),...Object.values(houses).map(h=>[h.g,h.x,h.z,2.4]),...(townhall?[[townhall.g,townhall.x,townhall.z,4.3]]:[])];
-  for(const[g,x,z,r]of cand)if(g&&(inTheWay(C,thomas.pos,x,z,r)||inTheWay(C,me.pos,x,z,r)))want.add(g)}
+  for(const[g,x,z,r]of cand)if(g&&((talk&&inTheWay(C,thomas.pos,x,z,r))||inTheWay(C,me.pos,x,z,r)))want.add(g)}
  for(const g of[...fadeOn])if(!want.has(g)){setFaded(g,false);fadeOn.delete(g)}
  for(const g of want)if(!fadeOn.has(g)){setFaded(g,true);fadeOn.add(g)}}
 function updateCam(dt){updateFade();
