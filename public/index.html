@@ -2019,7 +2019,8 @@ function updateFade(dt){dt=Math.min(.1,dt||.016);const want=new Set();/* anythin
  for(const g of want){let st=fadeOn.get(g);if(!st){st=fadeStart(g);fadeOn.set(g,st)}st.to=1}
  for(const[g,st]of fadeOn){if(!want.has(g))st.to=0;const d=dt/FADE_T;st.k=st.to?Math.min(1,st.k+d):Math.max(0,st.k-d);
   if(!st.to&&st.k<=0||!g.parent){fadeEnd(st);fadeOn.delete(g)}else fadeApply(st)}}
-function updateCam(dt){updateFade(dt);if(indoor&&me&&mode==='play'&&P.eq!=='camera'){roomCam(dt);return}
+let camSnap=false;/* going in or out of a home cuts straight to the new shot (hamilton: no camera glide) */
+function updateCam(dt){updateFade(dt);{const sh=!indoor;if(sun.castShadow!==sh)sun.castShadow=sh}/* no sun shadows inside homes (hamilton: glitchy) */if(indoor&&me&&mode==='play'&&P.eq!=='camera'){roomCam(dt);return}
  if(cam.view&&cam.view.enabled&&!(thomas&&thomas.talk>0)){cam.clearViewOffset();if(thomas)thomas.camUp=0}/* talk shot shifts the picture down; undo it after */
  if(!Number.isFinite(cam.position.x+cam.position.y+cam.position.z))cam.position.set(0,30,58);/* never let a bad number blank the screen for good */
  if(mode==='title'){const a=T*.06;camT.set(Math.cos(a)*58,30,Math.sin(a)*58);cam.position.lerp(camT,1-Math.exp(-dt*2));cam.lookAt(0,0,0);return}
@@ -2045,7 +2046,7 @@ function updateCam(dt){updateFade(dt);if(indoor&&me&&mode==='play'&&P.eq!=='came
   cam.position.lerp(camT,k);// glides in slowly the first time, then stays locked to the eye
   camL.set(camT.x+fx*6*cp,camT.y+6*Math.sin(camPitch)-.25,camT.z+fz*6*cp);V4.copy(camL);if(me.c.camT<2.6){CL.lerp(V4,k)}else CL.copy(V4);cam.lookAt(CL);return}
  CL.copy(me?me.pos:V4);if(Math.abs(cam.fov-baseFov)>.01){cam.fov=baseFov;cam.updateProjectionMatrix()}
- const p=me.pos;const far=cam.aspect<1.4?1.25:1;{/* soft follow: a damped spring trails you a little and eases in and out, leaning slightly ahead of where you run */const F=camF,lx=p.x+(me.wx||0)*.2,lz=p.z+(me.wz||0)*.2;if(!F.on||Math.hypot(F.x-lx,F.z-lz)>9){F.x=lx;F.z=lz;F.y=p.y;F.vx=F.vz=0;F.on=true}const om=4.5,n=Math.ceil(Math.min(dt,.25)/.02),e=Math.min(dt,.25)/n;for(let i=0;i<n;i++)for(const k of['x','z']){const vk='v'+k,t=k==='x'?lx:lz,acc=om*om*(t-F[k])-2*om*F[vk];F[vk]+=acc*e;F[k]+=F[vk]*e}F.y=lerp(F.y,p.y,1-Math.exp(-dt*3))}camF.top=lerp(camF.top||0,hp||placing||pmOn()?1:0,1-Math.exp(-dt*4));const tp=camF.top;/* placing a house or object: ease up to the old high angle so you can see the ground grid */camT.set(camF.x,camF.y+lerp(6.5,11.5,tp)*far,camF.z+lerp(10.5,8.6,tp)*far);cam.position.lerp(camT,1-Math.exp(-dt*10));camL.set(camF.x,camF.y+.6*tp,camF.z);/* lower, looking across the island (hamilton's tuning, 2026-12-06) */
+ const p=me.pos;const far=cam.aspect<1.4?1.25:1;{/* soft follow: a damped spring trails you a little and eases in and out, leaning slightly ahead of where you run */const F=camF,lx=p.x+(me.wx||0)*.2,lz=p.z+(me.wz||0)*.2;if(!F.on||Math.hypot(F.x-lx,F.z-lz)>9){F.x=lx;F.z=lz;F.y=p.y;F.vx=F.vz=0;F.on=true}const om=4.5,n=Math.ceil(Math.min(dt,.25)/.02),e=Math.min(dt,.25)/n;for(let i=0;i<n;i++)for(const k of['x','z']){const vk='v'+k,t=k==='x'?lx:lz,acc=om*om*(t-F[k])-2*om*F[vk];F[vk]+=acc*e;F[k]+=F[vk]*e}F.y=lerp(F.y,p.y,1-Math.exp(-dt*3))}camF.top=lerp(camF.top||0,hp||placing||pmOn()?1:0,1-Math.exp(-dt*4));const tp=camF.top;/* placing a house or object: ease up to the old high angle so you can see the ground grid */camT.set(camF.x,camF.y+lerp(6.5,11.5,tp)*far,camF.z+lerp(10.5,8.6,tp)*far);cam.position.lerp(camT,camSnap?1:1-Math.exp(-dt*10));camSnap=false;camL.set(camF.x,camF.y+.6*tp,camF.z);/* lower, looking across the island (hamilton's tuning, 2026-12-06) */
  if(camShake>0){camShake-=dt;const k=camShake*.9;camL.x+=(Math.random()-.5)*k;camL.y+=(Math.random()-.5)*k}cam.lookAt(camL)}
 const dragging=()=>false;
 
@@ -2106,12 +2107,12 @@ let enterH=null;function askEnter(h){enterH=h;$('#enT').textContent=homeName(h);
 $('#enGo').onclick=()=>{closeModals();if(enterH)enterHome(enterH)};
 function fadeSwap(fn){const f=$('#fadeBlk');f.classList.add('on');setTimeout(()=>{fn();setTimeout(()=>f.classList.remove('on'),60)},300)}
 function enterHome(h){if(indoor||!me)return;if(P.eq&&(BUILDS.includes(P.eq)||isPermit(P.eq)))equip(null);closeMap();toggleBag(false);
- fadeSwap(()=>{buildRoom();indoor={h,back:{x:me.pos.x,z:me.pos.z}};me.pos.set(ROOM.x,ROOM.y,ROOM.z+ROOM.D/2-1.6);me.yaw=Math.PI;me.wx=me.wz=0;me.by=undefined;camF.on=false;
+ fadeSwap(()=>{buildRoom();indoor={h,back:{x:me.pos.x,z:me.pos.z}};me.pos.set(ROOM.x,ROOM.y,ROOM.z+ROOM.D/2-1.6);me.yaw=Math.PI;me.wx=me.wz=0;me.by=undefined;camF.on=false;camSnap=true;
   document.documentElement.classList.add('indoor');NET.fx(11,1)})}
 function leaveHome(now,quiet){if(!indoor)return;const h=indoor.h,go=()=>{const r=h.rot||0;indoor=null;document.documentElement.classList.remove('indoor');
-  if(me){me.pos.set(h.x+Math.sin(r)*2.6,0,h.z+Math.cos(r)*2.6);me.pos.y=groundY(me.pos.x,me.pos.z);me.yaw=r;me.wx=me.wz=0;me.by=undefined;camF.on=false}if(!quiet)NET.fx(11,0)};now?go():fadeSwap(go)}
+  if(me){me.pos.set(h.x+Math.sin(r)*2.6,0,h.z+Math.cos(r)*2.6);me.pos.y=groundY(me.pos.x,me.pos.z);me.yaw=r;me.wx=me.wz=0;me.by=undefined;camF.on=false;camSnap=true}if(!quiet)NET.fx(11,0)};now?go():fadeSwap(go)}
 function roomTick(){if(indoor&&me&&mode==='play'&&me.pos.z-ROOM.z>ROOM.D/2+.15&&!indoor.leaving){indoor.leaving=true;leaveHome()}}
-function roomCam(dt){const rx=me.pos.x-ROOM.x;camT.set(ROOM.x+rx*.3,ROOM.y+7.4,ROOM.z+ROOM.D/2+5.2);cam.position.lerp(camT,1-Math.exp(-dt*6));camL.set(ROOM.x+rx*.3,ROOM.y+.6,ROOM.z+.4);cam.lookAt(camL);
+function roomCam(dt){const rx=me.pos.x-ROOM.x;camT.set(ROOM.x+rx*.3,ROOM.y+7.4,ROOM.z+ROOM.D/2+5.2);cam.position.lerp(camT,camSnap?1:1-Math.exp(-dt*6));camSnap=false;camL.set(ROOM.x+rx*.3,ROOM.y+.6,ROOM.z+.4);cam.lookAt(camL);
  if(Math.abs(cam.fov-baseFov)>.01){cam.fov=baseFov;cam.updateProjectionMatrix()}if(cam.view&&cam.view.enabled)cam.clearViewOffset()}
 function updateCamera(dt){const out=P.eq==='camera'&&mode==='play'&&!!me,on=out&&me.c.camT>2.1;
  // whoever is in the viewfinder smiles for the photo; Thomas sometimes waves
