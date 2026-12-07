@@ -122,7 +122,8 @@ textarea{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background
 .modal .card{width:min(520px,100%);max-height:100%;overflow:hidden;padding:16px 18px 18px;position:relative;display:flex;flex-direction:column}
 .modal .card>*{flex:none}.modal .flist,.modal .pgrid,#pgrid,#pkList,#mailList,#twItems,#twConsItems{flex:1 1 auto;min-height:0;overflow:auto}/* only a long list scrolls, inside the panel */
 .modal h2{margin:0 0 8px;font-size:28px;line-height:1.05;min-height:44px;padding-right:52px;display:flex;align-items:center}
-.x{position:absolute;z-index:3;top:10px;right:10px;width:44px;height:44px;border-radius:12px;border:3px solid var(--ink);background:#fff;font-weight:800;font-size:20px}
+.x{position:absolute;z-index:3;top:10px;right:10px;width:44px;height:44px;border-radius:12px;border:3px solid var(--ink);background:#fff;font-weight:800;font-size:20px}.x.gear{display:grid;place-items:center;padding:0}.x.gear.hide{display:none}.x.gear svg{width:76%;height:76%}
+.tgl{display:flex;align-items:center;gap:14px;padding:10px 12px;margin-top:10px;border:3px solid var(--ink);border-radius:16px;background:#fff;cursor:pointer}.tgl span{flex:1;display:grid;gap:2px}.tgl b{font-size:17px}.tgl small{font-weight:600;opacity:.7;line-height:1.25}.tgl input{position:absolute;opacity:0;pointer-events:none}.tgl i{flex:0 0 54px;height:30px;border-radius:99px;border:3px solid var(--ink);background:#e8dcc8;position:relative;transition:background .2s}.tgl i::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--ink);transition:transform .2s cubic-bezier(.3,1.5,.5,1)}.tgl input:checked+i{background:var(--leaf)}.tgl input:checked+i::after{transform:translateX(24px)}
 .menu{display:grid;gap:10px;margin-top:8px}
 .menu .btn{text-align:left;display:flex;justify-content:space-between;align-items:center}
 .menu .btn small{font-weight:700;opacity:.85;font-size:14px}
@@ -322,7 +323,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 <div id="markArrow" class="hide"><svg viewBox="0 0 40 40"><path d="M36 20 12 6l5 14-5 14z" fill="#e8505b" stroke="#3a2342" stroke-width="3" stroke-linejoin="round"/></svg><span></span></div>
 
 <div id="title" class="hide">
-  <div id="ver">v0.22.3</div>
+  <div id="ver">v0.23.6</div>
   <div id="logo"><h1>Tidehollow</h1><p>A cosy island, a few good friends</p></div>
   <div id="tcard" class="card">
     <div id="tMain">
@@ -411,7 +412,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
   <button class="btn sun hide" id="bSim" type="button" style="width:100%;margin-top:10px">Add a test friend (offline demo)</button>
 </div></div>
 
-<div id="mPass" class="modal hide"><div class="card pass"><button class="x" data-close aria-label="Close">×</button><button class="hide" id="bAdmin" type="button" aria-label="Call a Town Hall" title="Call a Town Hall"></button>
+<div id="mPass" class="modal hide"><div class="card pass"><button class="x gear hide" id="bSet" type="button" aria-label="Settings" title="Settings"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round"><path d="M13.6 3.5h4.8l.8 3.6 2.4 1.4 3.5-1.2 2.4 4.2-2.7 2.5v2.8l2.7 2.5-2.4 4.2-3.5-1.2-2.4 1.4-.8 3.6h-4.8l-.8-3.6-2.4-1.4-3.5 1.2-2.4-4.2 2.7-2.5v-2.8L4.5 11.7l2.4-4.2 3.5 1.2 2.4-1.4z" fill="#ffc93c"/><circle cx="16" cy="16" r="4.2" fill="#fff7e8"/></svg></button><button class="hide" id="bAdmin" type="button" aria-label="Call a Town Hall" title="Call a Town Hall"></button>
   <div class="pp">
     <div class="pcol"><div class="ph" id="pPhoto"><span class="hint">Drag to spin</span></div>
       <button class="btn alt" id="pCustom" data-go="char" type="button">Customize character</button><div class="stamp" id="pStamp"></div></div>
@@ -449,6 +450,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
   <div id="twMain" class="twlist"><button class="btn alt" id="twPermits" type="button">Building Permits</button><button class="btn sun" id="twNew" type="button">New Constructions</button></div>
   <div id="twPerm" class="twlist hide"><p class="muted" style="margin:0 0 8px">Take a permit to build with. Drop it and it goes back to the town hall.</p><div id="twItems"></div><button class="btn ghost" data-twback type="button">Back</button></div>
   <div id="twCons" class="twlist hide"><p class="muted" style="margin:0 0 8px">Big builds for the island. One home per islander.</p><div id="twConsItems"></div><button class="btn ghost" data-twback type="button">Back</button></div></div></div>
+<div id="mSet" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Settings</h2><label class="tgl"><span><b>Sound</b><small>Taps, the camera shutter and other effects</small></span><input type="checkbox" id="setSound"><i></i></label><label class="tgl"><span><b>Keep inventory open</b><small>On: your pockets stay open while you pick items. Off: they close once you pick one.</small></span><input type="checkbox" id="setBag"><i></i></label></div></div>
 <div id="mLeave" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Leave the island?</h2>
   <p class="muted" id="leaveTxt" style="margin:0 0 12px"></p>
   <div class="row2"><button class="btn ghost" data-close>Stay</button><button class="btn" id="bLeave">Head home</button></div>
@@ -1222,7 +1224,7 @@ function dropWornPack(){const inside=packOff();if(!inside)return;save('backpack 
 function toggleBag(v){const was=bagOpen;bagOpen=v===undefined?!bagOpen:v;if(was&&!bagOpen&&P.newI&&P.newI.length){P.newI=[];store.set('th_player',P)}if(bagOpen&&!$('#chatBar').classList.contains('hide'))closeChat();renderBag();$('#bag').classList.toggle('hide',!bagOpen);document.documentElement.classList.toggle('bagopen',bagOpen);renderEq()}
 function equip(k){if(k==='backpack'){wearPack();return}if(k&&!P.inv.includes(k))k=null;camZoom=1;if((k==='house'||k==='townhall')&&P.eq!==k){if(hall){toast('Not during a town meeting');return}}cancelHousePlace();if(k==='map'){toggleBag(false);mapTool();return}/* the map is read, not held */if(k)closeMap();camPitch=0;if(k&&k===P.eq)k=null;P.eq=k||null;store.set('th_player',P);if(me)setHeld(me.c,P.eq);NET.fx(7,P.eq?ITEM_ID[P.eq]:0);
  if(P.eq==='sign'&&mode==='play')startPlacing();else cancelPlacing();if((P.eq==='house'||P.eq==='townhall')&&mode==='play')startHousePlace(P.eq);pathHL.visible=isPermit(P.eq)&&mode==='play';if(!placing)$('#cancelPlace').classList.add('hide');/* the red X next to the bag puts the permit away */renderBag();renderEq()}
-$('#bag').addEventListener('click',e=>{if(bagDrag.ate){bagDrag.ate=false;return}if(e.isTrusted&&bagDrag.tapT&&performance.now()-bagDrag.tapT<800){bagDrag.tapT=0;return}const b=e.target.closest('[data-item]');if(b)equip(b.dataset.item)});
+$('#bag').addEventListener('click',e=>{if(bagDrag.ate){bagDrag.ate=false;return}if(e.isTrusted&&bagDrag.tapT&&performance.now()-bagDrag.tapT<800){bagDrag.tapT=0;return}const b=e.target.closest('[data-item]');if(b)bagPick(b.dataset.item)});
 /* drag an item: onto another slot to reorder, or out of the backpack to drop it on the ground */
 const bagDrag={el:null,ate:false};
 $('#bBag').addEventListener('pointerdown',e=>{if(hall)return;const hi=P.eq?P.inv.indexOf(P.eq):-1;if(hi<0&&!P.pack)return;const g=gp(e);bagDrag.el=null;bagDrag.src={i:hi>=0?hi:'pk',k:hi>=0?P.eq:'backpack',b:$('#bBag'),x:g.x,y:g.y,id:e.pointerId}});/* the worn backpack lives on the bag button: drag it off from there */
@@ -1232,7 +1234,7 @@ addEventListener('pointermove',e=>{const d=bagDrag.src;if(!d||d.id!==e.pointerId
  bagDrag.el.style.left=g.x+'px';bagDrag.el.style.top=g.y+'px';
  const over=document.elementFromPoint(e.clientX,e.clientY),sl=over&&over.closest('#bag .slot'),onBox=!!(over&&over.closest('#bBag'));$$('#bag .slot').forEach(x=>x.classList.toggle('hover',x===sl&&x.dataset.slot!==String(d.i)));
  $('#bBag').classList.toggle('drop',onBox&&d.k==='backpack'&&d.i!=='pk');bagDrag.el.classList.toggle('out',!(over&&over.closest('#bag'))&&!onBox)});
-function endBagDrag(e){const d=bagDrag.src;if(!d||d.id!==e.pointerId)return;bagDrag.src=null;$('#bBag').classList.remove('lift');if(!bagDrag.el){if(e.type==='pointerup'&&e.pointerType==='touch'&&d.b.id!=='bBag'){bagDrag.tapT=performance.now();equip(d.k)}return}
+function endBagDrag(e){const d=bagDrag.src;if(!d||d.id!==e.pointerId)return;bagDrag.src=null;$('#bBag').classList.remove('lift');if(!bagDrag.el){if(e.type==='pointerup'&&e.pointerType==='touch'&&d.b.id!=='bBag'){bagDrag.tapT=performance.now();bagPick(d.k)}return}
  bagDrag.el.remove();bagDrag.el=null;bagDrag.ate=true;setTimeout(()=>bagDrag.ate=false,0);if(e.type==='pointercancel'){$('#bBag').classList.remove('drop');renderBag();return}
  const over=document.elementFromPoint(e.clientX,e.clientY),sl=over&&over.closest('#bag .slot');$('#bBag').classList.remove('drop');
  if(d.i==='pk'){/* the worn backpack: into an empty pocket takes it off, out of the bar drops it with everything inside */
@@ -1359,7 +1361,7 @@ function openPassport(id){let pl=party.find(p=>p.id===id),off=null;if(!pl){off=f
  if(PS.c)PS.scene.remove(PS.c.g);PS.c=buildChar(app||{});setHeld(PS.c,you?P.eq:pl.c&&pl.c.heldK);PS.scene.add(PS.c.g);PS.yaw=-.35;
  $('#pName').textContent=name;$('#pHome').textContent=home||'Not set yet';$('#pHomeEdit').classList.toggle('hide',!(you&&myHomeIsland()));$('#pHomeForm').classList.add('hide');$('#pHome').classList.remove('hide');$('#pLv').textContent=you?P.level:pl.level;
  $('#pSinceRow').classList.toggle('hide',!you);$('#pSince').textContent=you?new Date(P.created||Date.now()).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
- $('#pSeen').textContent=off?fmtSeen(off.seen):'Online now';renderFriendBtn();{const rl=off?null:roleOf(id);$('#pRoleRow').classList.toggle('hide',!rl);if(rl)$('#pRole').textContent=ROLE_NAME[rl]}$('#bAdmin').classList.toggle('hide',!(you&&isAdminMe()&&!hall&&mode==='play'));
+ $('#pSeen').textContent=off?fmtSeen(off.seen):'Online now';renderFriendBtn();{const rl=off?null:roleOf(id);$('#pRoleRow').classList.toggle('hide',!rl);if(rl)$('#pRole').textContent=ROLE_NAME[rl]}$('#bAdmin').classList.toggle('hide',!(you&&isAdminMe()&&!hall&&mode==='play'));$('#bSet').classList.toggle('hide',!you);
  ['#pCustom','#pEdit','#pActs'].forEach(q=>$(q).classList.toggle('hide',!you));$('#pNameForm').classList.add('hide');$('.pnrow').classList.remove('hide');$('#pStamp').textContent=home||(island&&island.name)||'Tidehollow';
  openModal('mPass');PS.open=true}
 function renderPassport(dt){if(!PS.open||!PS.c)return;if($('#mPass').classList.contains('hide')){PS.open=false;return}
@@ -1368,6 +1370,12 @@ function renderPassport(dt){if(!PS.open||!PS.c)return;if($('#mPass').classList.c
  const ch=PS.c.h,dist=w/h<.8?5.4:4.1;PS.cam.position.set(0,1.05*ch+.4,dist);PS.cam.lookAt(0,.78*ch+.2,0);
  PS.c.g.rotation.y=PS.yaw;animChar(PS.c,dt,false);
  const ow=OL.w.value,oa=OL.asp.value;OL.w.value=4/h;OL.asp.value=w/h;PS.r.render(PS.scene,PS.cam);OL.w.value=ow;OL.asp.value=oa}
+/* settings (hamilton): sound on/off; keep the inventory open while picking items (off by default: it closes after a pick) */
+P.set=Object.assign({sound:true,keepBag:false},P.set||{});
+$('#bSet').onclick=()=>{$('#setSound').checked=P.set.sound!==false;$('#setBag').checked=!!P.set.keepBag;openModal('mSet')};
+$('#setSound').onchange=e=>{P.set.sound=e.target.checked;store.set('th_player',P);if(P.set.sound)tapSound()};
+$('#setBag').onchange=e=>{P.set.keepBag=e.target.checked;store.set('th_player',P)};
+function bagPick(k){equip(k);if(!P.set.keepBag&&bagOpen)toggleBag(false)}
 function openMine(){const m=party.find(p=>p.you);if(m&&mode==='play')openPassport(m.id)}
 /* the mayor renames their home island */
 $('#pHomeEdit').onclick=()=>{const h=myHomeIsland();if(!h)return;$('#pHome').classList.add('hide');$('#pHomeEdit').classList.add('hide');const f=$('#pHomeForm'),i=$('#pHomeIn');f.classList.remove('hide');i.value=h.name||'';i.focus();i.select()};
@@ -2031,7 +2039,7 @@ function updateCamera(dt){const out=P.eq==='camera'&&mode==='play'&&!!me,on=out&
  /* a clean frame: no name tags or speech bubbles while you look through the lens (only for you) */
  for(const o of[...bots,thomas])if(o&&o.c&&o.c.tag)o.c.tag.visible=!on&&!(o===thomas&&o.talk>0);$('#says').style.visibility=on?'hidden':'';if(on)$('#bubble').classList.add('hide');if(on)$('#vfN').textContent=String(Math.max(0,PH_MAX-photos.length)).padStart(2,'0');$('#clock').style.visibility=on?'hidden':'';$('#shutter').classList.add('hide');/* no on-screen shutter: a right-side tap (or E / click) takes the photo */if(snapCD>0)snapCD-=dt}
 function snap(){if(snapCD>0||!me||(me.c.camT||0)<2.1)return;snapCD=.6;snapQ=true;const f=$('#flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');shutterSound();haptic();NET.fx(9)}
-function shutterSound(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running'){AC.resume();return}const t=AC.currentTime,n=AC.sampleRate*.09,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);
+function shutterSound(){if(P.set&&P.set.sound===false)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running'){AC.resume();return}const t=AC.currentTime,n=AC.sampleRate*.09,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);
  for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3)*(i<n*.3||i>n*.45?1:.2);const s=AC.createBufferSource(),g=AC.createGain();s.buffer=b;g.gain.value=.35;s.connect(g);g.connect(AC.destination);s.start(t)}catch(e){}}
 function capturePhoto(){try{const src=R.domElement,W=src.width,H=src.height,ar=16/9;let sw=W,sh=W/ar;if(sh>H){sh=H;sw=H*ar}
  const c=document.createElement('canvas');c.width=640;c.height=360;c.getContext('2d').drawImage(src,(W-sw)/2,(H-sh)/2,sw,sh,0,0,640,360);
@@ -2385,7 +2393,7 @@ function localSrv(o){if(!island)return;const me_=myId(),bc=m=>setTimeout(()=>{NE
 
 /* ---------- tactile buttons: press in, spring back, a soft pop and a haptic tick ---------- */
 let AC=null;
-function tapSound(){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running'){AC.resume();return}
+function tapSound(){if(P.set&&P.set.sound===false)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running'){AC.resume();return}
  const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.setValueAtTime(420,t);o.frequency.exponentialRampToValueAtTime(820,t+.06);
  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.16,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+.1);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.11)}catch(e){}}
 // iPhone Safari has no vibration API, but toggling a native switch control gives a real haptic tick (iOS 18+)
