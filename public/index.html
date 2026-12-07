@@ -1208,7 +1208,7 @@ function noteInv(){const cur=invKnown();P.newI=(P.newI||[]).filter(k=>cur.has(k)
 function renderBagIcon(){noteInv();/* what you hold fills the button; else the worn pack; solid while the pack is on, dashed without it */const b=$('#bBag'),h=P.eq&&ICON[P.eq]?P.eq:null;b.innerHTML=h?ICON[h]:P.pack?ICON.backpack:'';b.classList.toggle('worn',!!P.pack);b.classList.toggle('nopack',!P.pack&&!h);b.setAttribute('aria-label','Inventory');b.title='Inventory';if(P.newI.length&&!bagOpen)b.insertAdjacentHTML('beforeend','<i class="nb" aria-hidden="true"></i>')}
 function renderBag(){noteInv();const cell=i=>{const k=P.inv[i];return k?`<button data-slot="${i}" class="slot full ${P.eq===k||(k==='map'&&mapOpen)?'on':''}" data-item="${k}" aria-label="${INAME[k]}${P.newI.includes(k)?', new':''}${P.eq===k?', holding: tap to put away':''}" title="${INAME[k]}">${ICON[k]}${P.newI.includes(k)?'<i class="nb" aria-hidden="true"></i>':''}</button>`:`<div class="slot" data-slot="${i}" aria-hidden="true"></div>`};
  $('#bag').innerHTML=cell(0)+cell(1)+(P.pack?'<div class="bsep" aria-hidden="true"></div>'+[2,3,4,5].map(cell).join(''):'');renderBagIcon()}
-function renderEq(){renderBagIcon();const c=$('#eqChip'),show=mode==='play'&&!!P.eq&&!bagOpen&&P.eq!=='sign'&&!hall;c.classList.toggle('hide',!show);document.documentElement.classList.toggle('camon',P.eq==='camera');$('#bBag').classList.toggle('on',bagOpen)}
+function renderEq(){renderBagIcon();const c=$('#eqChip'),show=mode==='play'&&(!!P.eq||mapOpen)&&!bagOpen&&P.eq!=='sign'&&!hall;c.setAttribute('aria-label',mapOpen?'Put the map away':'Put away');c.classList.toggle('hide',!show);document.documentElement.classList.toggle('camon',P.eq==='camera');$('#bBag').classList.toggle('on',bagOpen)}
 /* putting the backpack on: it leaves your pockets, shows on your back and opens 4 more slots */
 function wearPack(){const i=P.inv.indexOf('backpack');if(i<0||P.pack)return;P.inv[i]=null;P.pack='brown';P.app.pack='brown';const pi=P.packInv||[];for(let n=0;n<4;n++)P.inv[POCKETS+n]=pi[n]||null;P.packInv=null;save('backpack on',true);
  if(me){makeMe();NET.send({t:'look',app:P.app,name:P.username})}renderBagIcon();renderBag();tapSound();const bb=$('#bBag');bb.classList.remove('boing');void bb.offsetWidth;bb.classList.add('boing');setTimeout(()=>bb.classList.remove('boing'),400);
@@ -1265,7 +1265,7 @@ function pickUp(d){if(freeSlot()<0){toast(P.pack?'Your backpack is full':'Your p
  removeDrop(d.id);grantItem(d.k)}
 function updateDrops(dt){const now=performance.now();for(const d of[...drops]){if(now>d.exp){removeDrop(d.id);puff&&puff(d.x,d.z,'#fff7e8',8);if(d.mine)toast('Your '+INAME[d.k].toLowerCase()+' washed away');continue}d.g.visible=d.exp-now>20e3||Math.floor(now/180)%2===0;d.t+=dt;d.it.position.y=.14+Math.max(0,Math.sin(d.t*2.2))*.06;d.g.rotation.y+=dt*.6}}
 $('#bBag').onclick=()=>{if(bagDrag.ate){bagDrag.ate=false;return}toggleBag()};renderBagIcon();
-$('#bJump').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();jump()});$('#eqChip').onclick=()=>equip(null);
+$('#bJump').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();jump()});$('#eqChip').onclick=()=>{if(mapOpen){closeMap();return}equip(null)};/* the red X also folds the map away */
 
 /* ---------- emotes ---------- */
 const EICON={wave:'<svg viewBox="0 0 24 24" fill="#ffd2a8" stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><path d="M7 21c-3-3-4-6-4-9l2-1 3 3V4a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-7a1.5 1.5 0 0 1 3 0v8-5a1.5 1.5 0 0 1 3 0v8c0 4-3 8-7 8z"/></svg>',
@@ -1864,8 +1864,8 @@ function mapMesh(c){const g=new THREE.Group(),piv=new THREE.Group();piv.rotation
  g.userData={paper,rolls,face:f};g.visible=false;c.g.add(g);return g}
 function mapTool(){if(mode!=='play'||!me||paused)return;if(!mapOpen&&!P.inv.includes('map')){toast('Your map isn\'t in your backpack');return}mapOpen?closeMap():openMap()}
 function openMap(){if(mapOpen||mode!=='play'||!me||me.c.swim||me.jy>0)return;if(P.eq==='camera')equip(null);toggleBag(false);toggleEmotes(false);stopEmote();if(P.eq==='sign')equip(null);
- if(thomas&&thomas.talk>0){thomas.talk=0;$('#bubble').classList.add('hide')}mapOpen=true;me.c.map=true;mapT=0;mapLook.x=mapLook.y=0;mapLook.on=false;mapLook.k=0;drawMap();NET.fx(8,1)}
-function closeMap(){if(!mapOpen)return;mapOpen=false;if(me){me.c.map=false;me.c.head.visible=true}NET.fx(8,0)}
+ if(thomas&&thomas.talk>0){thomas.talk=0;$('#bubble').classList.add('hide')}mapOpen=true;me.c.map=true;mapT=0;renderEq();mapLook.x=mapLook.y=0;mapLook.on=false;mapLook.k=0;drawMap();NET.fx(8,1)}
+function closeMap(){if(!mapOpen)return;mapOpen=false;renderEq();if(me){me.c.map=false;me.c.head.visible=true}NET.fx(8,0)}
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||mode!=='play'||paused)return;
  if(e.code==='KeyM'){e.stopImmediatePropagation();mapTool()}else if(e.code==='Escape'&&mapOpen){e.stopImmediatePropagation();closeMap()}},true);
 const MS=5.15,MCX=MW/2,MCY=MH/2+16,mX=x=>MCX+x*MS,mY=z=>MCY+z*MS;
