@@ -285,7 +285,14 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 /* buttons: smooth (no grain, hamilton), with a soft top shine and a darker lip, so they read as separate from the grainy cards */
 .grain .btn{background-image:linear-gradient(rgba(255,255,255,.3),rgba(255,255,255,0) 55%)!important;background-size:100% 100%!important;background-repeat:no-repeat!important;box-shadow:0 2px 0 var(--ink),inset 0 -3px 0 rgba(58,35,66,.16)}.grain .btn:active{box-shadow:0 1px 0 var(--ink),inset 0 -2px 0 rgba(58,35,66,.16)}.grain .btn.ghost{background-color:#fff}</style>
 <style>/* town hall menu */
-.twlist{display:flex;flex-direction:column;gap:10px}.modal .card>.twlist{min-height:0;flex:0 1 auto}#twItems,#twConsItems{padding:2px;overscroll-behavior:contain}.twlist>.btn,.twlist>p{flex:none}.twlist .btn{justify-content:center;text-align:center}
+.twlist{display:flex;flex-direction:column;gap:10px}
+.nbList{overflow:auto;min-height:0;flex:0 1 auto;padding:2px;display:grid!important;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px!important}
+.nbNote{position:relative;border:2.5px solid var(--ink);border-radius:6px;padding:12px 10px 8px;font-weight:700;font-size:14px;line-height:1.25;overflow-wrap:anywhere;box-shadow:0 2px 0 var(--ink);transform:rotate(var(--r))}
+.nbNote::before{content:"";position:absolute;top:-6px;left:50%;width:11px;height:11px;margin-left:-5px;border-radius:50%;background:#e8505b;border:2px solid var(--ink)}
+.nbNote .by{display:block;margin-top:6px;font-size:11.5px;opacity:.65;font-weight:800}.nbNote .del{position:absolute;top:2px;right:2px;width:24px;height:24px;border-radius:50%;border:2px solid var(--ink);background:#fff;font-weight:900;line-height:1;padding:0;color:var(--ink)}
+.nbEmpty{grid-column:1/-1;text-align:center;opacity:.6;font-weight:700;padding:14px 0}
+.nbNew{flex:none;margin-top:10px;display:flex;flex-direction:column;gap:8px}.nbNew textarea{width:100%;font:inherit;font-weight:700;font-size:15px;border:3px solid var(--ink);border-radius:12px;padding:8px 10px;resize:none;background:#fff}
+.nbRow{display:flex;align-items:center;justify-content:space-between;gap:8px}#nbCols{display:flex;gap:6px}#nbCols button{width:30px;height:30px;border-radius:7px;border:2.5px solid var(--ink);padding:0}#nbCols button.on{outline:3px solid var(--ink);outline-offset:2px}.modal .card>.twlist{min-height:0;flex:0 1 auto}#twItems,#twConsItems{padding:2px;overscroll-behavior:contain}.twlist>.btn,.twlist>p{flex:none}.twlist .btn{justify-content:center;text-align:center}
 .twitem{display:flex;align-items:center;gap:12px;padding:8px 10px;border:3px solid var(--ink);border-radius:16px;background:#fff;margin-bottom:4px}.twitem .ic{width:44px;height:44px;flex:0 0 44px}.twitem .ic svg{width:100%;height:100%}.twitem b{flex:1;font-size:17px}.twitem .twsub{display:block;font-size:12.5px;font-weight:600;opacity:.65;line-height:1.2}.twitem .btn{flex:0 0 auto;min-height:38px}
 </style></head>
 <body>
@@ -450,6 +457,9 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 <div id="fadeBlk" aria-hidden="true"></div>
 <div id="mHouse" class="modal hide"><div class="card"><h2>Put your house here?</h2><p class="muted" style="margin:0 0 12px">Once it's built it can't be moved.</p>
   <div class="row2"><button class="btn ghost" id="hsNo" type="button">Not yet</button><button class="btn" id="hsYes" type="button">Build it here</button></div></div></div>
+<div id="mBoard" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Notice board <small class="muted" id="nbCount" style="margin-left:8px;font-size:15px"></small></h2>
+ <div class="twlist nbList" id="nbList"></div>
+ <div class="nbNew"><textarea id="nbText" maxlength="120" rows="2" placeholder="Write a note for the island…"></textarea><div class="nbRow"><div id="nbCols"></div><button class="btn" id="nbPin" type="button">Pin it</button></div></div></div></div>
 <div id="mTown" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2 id="twTitle">Town Hall</h2>
   <div id="twMain" class="twlist"><button class="btn alt" id="twPermits" type="button">Building Permits</button><button class="btn sun" id="twNew" type="button">New Constructions</button></div>
   <div id="twPerm" class="twlist hide"><p class="muted" style="margin:0 0 8px">Take a permit to build with. Drop it and it goes back to the town hall.</p><div id="twItems"></div><button class="btn ghost" data-twback type="button">Back</button></div>
@@ -1205,6 +1215,7 @@ function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=touchMo
  if(thomas&&!(thomas.flee>0)&&Math.hypot(thomas.pos.x-me.pos.x,thomas.pos.z-me.pos.z)<2.4){target=thomas;act.textContent=k+'talk to Thomas';act.classList.remove('hide');return}
  if(isPermit(P.eq)&&!hp){const q=PERMIT[P.eq],c=pathCell(),st=permitAt(q,c);target={pathTile:true,nohit:true,c,has:!!st.has,why:st.why||''};act.textContent=st.has?k+(q.sh?'dig up':'remove'):st.why?st.why:k+(q.tr?'plant':'place');act.classList.toggle('hide',touchMode);return}/* phones tap the ground itself */
  if(townhall&&Math.hypot(townhall.x-me.pos.x,townhall.z+2.7-me.pos.z)<2.8){target=townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
+ if(indoor&&RM===HALLR&&Math.hypot(me.pos.x-(HALLR.x-HALLR.W/2+1.1),me.pos.z-(HALLR.z-1.8))<1.9){target={board:true,nohit:true};act.textContent=k+'notice board';act.classList.remove('hide');return}
  if(indoor&&RM===HALLR&&Math.hypot(me.pos.x-(HALLR.x+HALL_DESK.x),me.pos.z-(HALLR.z+HALL_DESK.z+1.2))<1.9){target={desk:true,nohit:true};act.textContent=k+'permit desk';act.classList.remove('hide');return}
  if(indoor){target=null;act.classList.add('hide');return}
  {const d=homeDoorNear();if(d){target={door:true,h:d};act.textContent=k+'enter home';act.classList.remove('hide');return}}
@@ -1221,6 +1232,7 @@ function doAction(){if(mode!=='play'||!me||paused)return;if(missionOn()){talkTho
  if(target&&target.mail){openMailbox();return}
  if(target&&target.townhall){enterHome(townhall);return}
  if(target&&target.desk){openTown();return}
+ if(target&&target.board){openBoard();return}
  if(target&&target.door){askEnter(target.h);return}
  if(target&&target.pathTile){permitAct(PERMIT[P.eq],target.c,target.has?'remove':'add');return}/* (Thomas has a .path of his own: his walking route) */
  if(target&&target.cat){talkThomas();return}
@@ -2204,9 +2216,9 @@ const FURN={
  column:{name:'Column',cat:'build',foot:[[0,0,.45]],make(o={}){const q=new THREE.Group(),h=o.h||3.9;fPut(q,FC(.3,.34,h,16),'#fffaf0',0,h/2,0);fPut(q,FB(.82,.2,.82),'#e8dcc6',0,.1,0);fPut(q,FB(.82,.2,.82),'#e8dcc6',0,h+.05,0);return q}},
  window:{name:'Window',cat:'wall',wall:true,foot:[],make(){const q=new THREE.Group();const p=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.9),new THREE.MeshBasicMaterial({color:0xbdeef7}));p.position.z=.01;q.add(p);
   for(const[w,h,x,y]of[[1.7,.12,0,1],[1.7,.12,0,-1],[.12,2.1,-.8,0],[.12,2.1,.8,0],[.07,1.9,0,0],[1.5,.07,0,.25]])fPut(q,FB(w,h,.1),'#fffaf0',x,y,.05);fPut(q,FB(1.9,.1,.26),'#fffaf0',0,-1.08,.12);return q}},
- noticeBoard:{name:'Notice board',cat:'wall',wall:true,foot:[],make(){const q=new THREE.Group();const nb=fCanvas(320,220,(x,w,h)=>{x.fillStyle='#c98f5a';x.fillRect(0,0,w,h);const r=mulberry(5);for(let k=0;k<500;k++){x.fillStyle=`rgba(${r()<.5?'90,55,30':'240,200,150'},.18)`;x.fillRect(r()*w,r()*h,2,2)}
+ noticeBoard:{name:'Notice board',cat:'wall',wall:true,foot:[],make(o={}){const q=new THREE.Group();const nb=fCanvas(320,220,(x,w,h)=>{x.fillStyle='#c98f5a';x.fillRect(0,0,w,h);const r=mulberry(5);for(let k=0;k<500;k++){x.fillStyle=`rgba(${r()<.5?'90,55,30':'240,200,150'},.18)`;x.fillRect(r()*w,r()*h,2,2)}
    for(const[c,nx,ny,rr]of[['#fff2a8',20,18,-.06],['#ffd0dd',120,30,.05],['#c9f0e6',220,14,-.03],['#ffffff',40,118,.04],['#ffe0b0',150,124,-.05],['#d8e6ff',236,116,.06]]){x.save();x.translate(nx+36,ny+40);x.rotate(rr);x.fillStyle='rgba(0,0,0,.15)';x.fillRect(-34,-36,72,80);x.fillStyle=c;x.fillRect(-36,-40,72,80);x.fillStyle='rgba(58,35,66,.45)';for(let l=0;l<4;l++)x.fillRect(-26,-22+l*14,40+((l*13)%14),4);x.fillStyle='#e8505b';x.beginPath();x.arc(0,-34,5,0,7);x.fill();x.restore()}});
-  const p=new THREE.Mesh(new THREE.PlaneGeometry(2.6,1.8),new THREE.MeshToonMaterial({map:nb}));p.position.z=.05;q.add(p);for(const[w,h,x,y]of[[2.8,.12,0,.96],[2.8,.12,0,-.96],[.12,2,-1.36,0],[.12,2,1.36,0]])fPut(q,FB(w,h,.1),'#8b5a3c',x,y,.06);return q}},
+  const p=new THREE.Mesh(new THREE.PlaneGeometry(2.6,1.8),new THREE.MeshToonMaterial({map:o.tex||nb}));p.position.z=.05;q.add(p);for(const[w,h,x,y]of[[2.8,.12,0,.96],[2.8,.12,0,-.96],[.12,2,-1.36,0],[.12,2,1.36,0]])fPut(q,FB(w,h,.1),'#8b5a3c',x,y,.06);return q}},
  banner:{name:'Banner',cat:'wall',wall:true,foot:[],make(o={}){const q=new THREE.Group(),c1=o.color||'#3fb3a6',c2=o.accent||'#ffc93c';const t=fCanvas(128,320,(x,w,h)=>{x.fillStyle=c1;x.fillRect(0,0,w,h);x.fillStyle=c2;x.fillRect(0,0,w,18);x.beginPath();x.arc(w/2,120,34,0,7);x.fill();x.strokeStyle='#fffaf0';x.lineWidth=7;
    for(const yy of[168,192]){x.beginPath();x.moveTo(w/2-26,yy);for(let i=1;i<=4;i++)x.quadraticCurveTo(w/2-26+i*13-6.5,yy+(i%2?-8:8),w/2-26+i*13,yy);x.stroke()}});
   const sh=new THREE.Shape();sh.moveTo(-.5,0);sh.lineTo(.5,0);sh.lineTo(.5,-2.3);sh.lineTo(0,-2.7);sh.lineTo(-.5,-2.3);sh.closePath();const geo=new THREE.ShapeGeometry(sh),uv=geo.attributes.uv,ps=geo.attributes.position;for(let i=0;i<uv.count;i++)uv.setXY(i,ps.getX(i)+.5,1+ps.getY(i)/2.7);
@@ -2228,13 +2240,30 @@ const HALL_DESK={x:4.9,z:-1.4};
 let hallMat=null;function matText(x,w,h){x.clearRect(0,0,w,h);const nm=((island&&island.name)||'Our island').toUpperCase();x.fillStyle='#fffaf0';x.textAlign='center';x.textBaseline='middle';
  x.font='800 34px Fredoka, system-ui, sans-serif';x.fillText('WELCOME TO',w/2,h*.3);let fs=76;x.font=`800 ${fs}px Fredoka, system-ui, sans-serif`;while(x.measureText(nm).width>w*.9&&fs>30){fs-=4;x.font=`800 ${fs}px Fredoka, system-ui, sans-serif`}x.fillText(nm,w/2,h*.66);
  x.strokeStyle='rgba(255,250,240,.8)';x.lineWidth=5;x.setLineDash([14,10]);x.strokeRect(10,10,w-20,h-20);x.setLineDash([]);const r=mulberry(3);for(let i=0;i<900;i++){x.fillStyle=`rgba(40,90,85,${.08+r()*.1})`;x.fillRect(r()*w,r()*h,2,2)}}
+/* the notice board (hamilton 2026-12-07): anyone on the island pins a note (120 characters, 3 each, 12 on the board); you take down your own, the mayor and co-mayors any */
+const NOTE_C=['#fff2a8','#ffd0dd','#c9f0e6','#ffe0b0','#d8e6ff'];let hallBoard=null,nbColor=0;
+function boardDraw(x,w,h){x.fillStyle='#c98f5a';x.fillRect(0,0,w,h);const r=mulberry(5);for(let k=0;k<700;k++){x.fillStyle=`rgba(${r()<.5?'90,55,30':'240,200,150'},.18)`;x.fillRect(r()*w,r()*h,2,2)}
+ const N=(civic.notes||[]).slice(-12);if(!N.length){x.save();x.translate(w/2,h/2);x.rotate(-.04);x.fillStyle='#fffaf0';x.fillRect(-90,-38,180,76);x.fillStyle='#3a2342';x.font='800 24px Fredoka, system-ui, sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('Pin a note!',0,2);x.fillStyle='#e8505b';x.beginPath();x.arc(0,-32,6,0,7);x.fill();x.restore();return}
+ const cols=4,cw=w/cols,rows=Math.ceil(N.length/cols)>2?3:2,rh=h/rows;N.forEach((n,i)=>{const cx=(i%cols+.5)*cw,cy=(Math.floor(i/cols)+.5)*rh,rr=((n.id.charCodeAt(2)||0)%7-3)*.025;x.save();x.translate(cx,cy);x.rotate(rr);const nw=cw*.82,nh=rh*.82;
+  x.fillStyle='rgba(0,0,0,.16)';x.fillRect(-nw/2+3,-nh/2+4,nw,nh);x.fillStyle=NOTE_C[n.c]||NOTE_C[0];x.fillRect(-nw/2,-nh/2,nw,nh);x.fillStyle='#3a2342';x.font='700 15px Fredoka, system-ui, sans-serif';x.textAlign='left';x.textBaseline='top';
+  const words=n.text.split(' ');let line='',ly=-nh/2+12,lines=0;for(const wd of words){const t=line?line+' '+wd:wd;if(x.measureText(t).width>nw-14&&line){x.fillText(line,-nw/2+7,ly);ly+=17;line=wd;if(++lines>=Math.floor((nh-24)/17))break}else line=t}if(lines<Math.floor((nh-24)/17))x.fillText(line,-nw/2+7,ly);
+  x.fillStyle='#e8505b';x.beginPath();x.arc(0,-nh/2+4,5,0,7);x.fill();x.restore()})}
+function renderBoard(){if(hallBoard){boardDraw(hallBoard.image.getContext('2d'),hallBoard.image.width,hallBoard.image.height);hallBoard.needsUpdate=true}if(!$('#mBoard').classList.contains('hide'))renderBoardModal()}
+function canDelNote(n){return n.by===myId()||['mayor','co_mayor'].includes(roleOf(myId()))}
+function renderBoardModal(){const N=civic.notes||[];$('#nbCount').textContent=N.length+' / 12';
+ $('#nbList').innerHTML=N.length?N.map(n=>`<div class="nbNote" style="background:${NOTE_C[n.c]||NOTE_C[0]};--r:${((n.id.charCodeAt(2)||0)%7-3)*.6}deg">${esc(n.text)}<span class="by">${esc(n.name||'Someone')}</span>${canDelNote(n)?`<button class="del" data-ndel="${esc(n.id)}" aria-label="Take down">×</button>`:''}</div>`).join(''):'<div class="nbEmpty">Nothing pinned yet. Be the first!</div>';
+ $('#nbCols').innerHTML=NOTE_C.map((c,i)=>`<button type="button" data-nc="${i}" class="${i===nbColor?'on':''}" style="background:${c}" aria-label="Note colour ${i+1}"></button>`).join('')}
+function openBoard(){renderBoardModal();openModal('mBoard');tapSound()}
+$('#mBoard').addEventListener('click',e=>{const d=e.target.closest('[data-ndel]');if(d){srv({t:'note',op:'del',id:d.dataset.ndel});placeSound('lift');return}const c=e.target.closest('[data-nc]');if(c){nbColor=+c.dataset.nc;renderBoardModal()}});
+$('#nbPin').onclick=()=>{const t=$('#nbText').value.trim();if(!t){toast('Write something first');return}srv({t:'note',op:'add',text:t,c:nbColor});$('#nbText').value='';placeSound('build')};
+$('#nbText').addEventListener('keydown',e=>e.stopPropagation());
 let hallMap=null;function hallMapRefresh(){if(hallMat){matText(hallMat.image.getContext('2d'),hallMat.image.width,hallMat.image.height);hallMat.needsUpdate=true}if(!hallMap)return;try{const src=mapBase(),x=hallMap.image.getContext('2d');x.drawImage(src,0,0,hallMap.image.width,hallMap.image.height);fGrain(x,hallMap.image.width,hallMap.image.height,.7);hallMap.needsUpdate=true}catch(e){}}
 const HALL_LAYOUT=(W,D,H)=>[
  ['column',-W/2+.45,-D/2+.45],['column',W/2-.45,-D/2+.45],['column',-W/2+.45,D/2-.6],['column',W/2-.45,D/2-.6],
  ['window',-W/2+.02,-2.6,Math.PI/2,{y:2.3}],['window',-W/2+.02,1.6,Math.PI/2,{y:2.3}],['window',W/2-.02,-2.6,-Math.PI/2,{y:2.3}],['window',W/2-.02,1.6,-Math.PI/2,{y:2.3}],
  ['stage',0,-D/2+1.3],['lectern',0,-D/2+1.6,0,{y:.4}],
  ['frame',0,-D/2+.02,0,{y:2.75,map:'hallMap'}],['banner',-3.1,-D/2+.04,0,{y:3.85,color:'#3fb3a6'}],['banner',3.1,-D/2+.04,0,{y:3.85,color:'#e8705b'}],
- ['permitDesk',HALL_DESK.x,HALL_DESK.z],['noticeBoard',-W/2+.03,-1.8,Math.PI/2,{y:2.05}],['bookshelf',-5.4,-D/2+.45],['tallClock',5.6,-D/2+.4],
+ ['permitDesk',HALL_DESK.x,HALL_DESK.z],['noticeBoard',-W/2+.03,-1.8,Math.PI/2,{y:2.05,tex:'hallBoard'}],['bookshelf',-5.4,-D/2+.45],['tallClock',5.6,-D/2+.4],
  ['roundRug',-.3,1.3],...[-.6,1.2,3].flatMap(z=>[['bench',-2.9,z],['bench',2.1,z]]),
  ['plant',-7.1,4.9],['plant',7.1,4.9],['plant',-3.9,-D/2+.7,0,{s:.9}],['plant',3.9,-D/2+.7,0,{s:.9}],['plant',7.05,-.1,0,{s:.85}],
  ['pendantLamp',-3.2,0,0,{y:H}],['pendantLamp',3.2,0,0,{y:H}],['pendantLamp',0,2.6,0,{y:H}],['doormat',0,D/2-.65,0,{tex:'hallMat'}]];
@@ -2245,8 +2274,8 @@ function buildHall(){if(hallG)return hallG;const g=new THREE.Group(),R0=HALLR;g.
  const wt=fCanvas(256,256,(x,w,h)=>{x.fillStyle='#fbf0dc';x.fillRect(0,0,w,h);for(let i=0;i<w;i+=32){x.fillStyle='rgba(240,190,150,.28)';x.fillRect(i,0,12,h)}});wt.wrapS=wt.wrapT=THREE.RepeatWrapping;wt.repeat.set(4,1);const wm=new THREE.MeshToonMaterial({map:wt,color:0xffffff});
  const wall=(w,x,z,ry)=>{const q=new THREE.Group();q.position.set(x,0,z);q.rotation.y=ry;fPut(q,FB(w,H,.24),wm,0,H/2,0);fPut(q,FB(w,1.15,.06),'#7cc7c0',0,.58,.15);fPut(q,FB(w,.1,.13),'#fffaf0',0,1.18,.18);fPut(q,FB(w,.16,.1),'#5f8f8a',0,.08,.19);fPut(q,FB(w,.18,.16),'#fffaf0',0,H-.09,.16);g.add(q)};
  wall(W+.24,0,-D/2-.12,0);wall(D,-W/2-.12,0,Math.PI/2);wall(D,W/2+.12,0,-Math.PI/2);for(const s of[-1,1])fPut(g,FB(W/2-R0.door-.2,.4,.24),'#5f8f8a',s*(W/4+R0.door/2+.1),.2,D/2+.12,{cast:false});
- hallMap=fCanvas(512,366,(x,w,h)=>{x.fillStyle='#f3e2b8';x.fillRect(0,0,w,h)},0);hallMat=fCanvas(640,250,matText,0);
- for(const[id,x,z,ry,o]of HALL_LAYOUT(W,D,H)){const op={...(o||{})};if(op.map==='hallMap')op.map=hallMap;if(op.tex==='hallMat')op.tex=hallMat;const p=placeFurn(g,id,x,z,ry||0,op);if(op.s){p.obj.scale.setScalar(op.s);for(const c of p.cols)c.r*=op.s}cols.push(...p.cols)}
+ hallMap=fCanvas(512,366,(x,w,h)=>{x.fillStyle='#f3e2b8';x.fillRect(0,0,w,h)},0);hallMat=fCanvas(640,250,matText,0);hallBoard=fCanvas(416,288,boardDraw,0);
+ for(const[id,x,z,ry,o]of HALL_LAYOUT(W,D,H)){const op={...(o||{})};if(op.map==='hallMap')op.map=hallMap;if(op.tex==='hallMat')op.tex=hallMat;if(op.tex==='hallBoard')op.tex=hallBoard;const p=placeFurn(g,id,x,z,ry||0,op);if(op.s){p.obj.scale.setScalar(op.s);for(const c of p.cols)c.r*=op.s}cols.push(...p.cols)}
  for(const[x,z]of[[-3,0],[3,0]]){const pl=new THREE.PointLight(0xffe2b0,.42,18,1.5);pl.position.set(x,H-1.3,z);g.add(pl)}
  furnTexture(g);const v=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshBasicMaterial({color:0x1d1320}));v.rotation.x=-Math.PI/2;v.position.y=-.32;v.userData.noFelt=true;g.add(v);
  addOutline(g);scene.add(g);hallG=g;hallCols=cols;return g}
@@ -2395,6 +2424,8 @@ function onWorld(m){
  if(m.t==='house_no'){toast(m.what==='townhall'?'That\'s too close to the town hall':'That\'s too close to another house');if(m.what==='townhall'&&roleOf(myId())==='mayor'&&!civic.th){civic.thReady=true;syncCivicItem()}}
  if(m.t==='civic'){setCivic({...m,live:true})}
  if(m.t==='path'){if(m.op==='add')gOv.set(m.x+','+m.z,'path');else gOv.delete(m.x+','+m.z);renderGround()}
+ if(m.t==='notes'){civic.notes=m.notes||[];renderBoard();saveLocalCivic()}
+ if(m.t==='note_no'){toast({kind:'Let\'s keep notes kind',slow:'Wait a moment before pinning another',full:'The board is full. Take a note down first',mine:'You can pin 3 notes at a time',empty:'Write something first'}[m.why]||'That note didn\'t stick')}
  if(m.t==='ground'){for(const[x,z,g]of m.cells||[[m.x,m.z,m.g]]){const k=x+','+z;if(g)gOv.set(k,g);else gOv.delete(k)}renderGround()}
  if(m.t==='tree'){const c={x:m.x,z:m.z};if(m.op==='add'){if(!treeEd.add.some(a=>a[0]===m.x&&a[1]===m.z)){const ro=+m.rot||0;treeEd.add.push([m.x,m.z,m.k==='palm'?'palm':'tree',ro]);plantTree(m.x,m.z,m.k==='palm'?'palm':'tree',true,ro)}}
   else{const t=treeAt(c),i=treeEd.add.findIndex(a=>a[0]===m.x&&a[1]===m.z);if(i>=0)treeEd.add.splice(i,1);else if(t&&!treeEd.rm.includes(tKey(t)))treeEd.rm.push(tKey(t));if(t){dropTree(t);puff(m.x+.5,m.z+.5,'#7bd389',8)}}}
@@ -2630,6 +2661,8 @@ function localSrv(o){if(!island)return;const me_=myId(),bc=m=>setTimeout(()=>{NE
  if(o.t==='house_lift'){const m=pub(me_);if(m.house)bc({t:'member',...m,ready:false,house:null});return}
  if(o.t==='thomas_th'&&roleOf(me_)==='mayor'&&!civic.th&&!civic.thReady)bc({t:'civic',th:null,thReady:true});
  if(o.t==='townhall'&&o.op!=='lift'&&roleOf(me_)==='mayor'&&!civic.th)bc({t:'civic',th:{x:o.x,z:o.z},thReady:false});
+ if(o.t==='note'){const N=(civic.notes||[]).slice();if(o.op==='add'){const text=String(o.text||'').replace(/\s+/g,' ').trim().slice(0,120);if(!text)return;if(N.length>=12){bc({t:'note_no',why:'full'});return}if(N.filter(n=>n.by===me_).length>=3){bc({t:'note_no',why:'mine'});return}
+  N.push({id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),by:me_,name:P.username||'You',text,c:Math.max(0,Math.min(4,o.c|0)),at:Date.now()})}else{const i=N.findIndex(n=>n.id===o.id);if(i<0)return;N.splice(i,1)}bc({t:'notes',notes:N});return}
  if(o.t==='path'||o.t==='ground'||o.t==='tree'){}/* already drawn locally */
  if((o.t==='thomas_house'&&roleOf(me_)==='mayor')||(o.t==='house_take'&&isIslander())){const m=pub(me_);if(!m.house)bc({t:'member',...m,ready:true})}
  if(o.t==='house'){const m=pub(me_);if(m.ready&&!m.house)bc({t:'member',...m,ready:false,house:{x:o.x,z:o.z,rot:o.rot||0}})}
@@ -2804,7 +2837,7 @@ function townhallMesh(ghost){const g=new THREE.Group(),M=c=>{const m=tm(c);if(!g
  const pole=mesh(new THREE.CylinderGeometry(.04,.04,1.6,8),M('#8b5a3c'));pole.position.set(2.9,.3+H+1.3,-.2);g.add(pole);
  const flag=mesh(new THREE.BoxGeometry(.7,.42,.04),M('#ff7a6b'));flag.position.set(3.27,.3+H+1.85,-.2);g.add(flag);
  if(!ghost){feltify(g);addOutline(g)}return g}
-function setCivic(c){c=c||{};const was=civic.th,npc0=civic.npc,dk0=civic.dock;civic={th:c.th||null,thReady:!!c.thReady,npc:c.npc!==undefined?(c.npc||{}):(npc0||{}),dock:'dock' in c?c.dock:dk0};renderNpcHomes(!!c.live);
+function setCivic(c){c=c||{};const was=civic.th,npc0=civic.npc,dk0=civic.dock;civic={th:c.th||null,thReady:!!c.thReady,npc:c.npc!==undefined?(c.npc||{}):(npc0||{}),dock:'dock' in c?c.dock:dk0,notes:Array.isArray(c.notes)?c.notes:(civic.notes||[])};if(c.notes)renderBoard();renderNpcHomes(!!c.live);
  {const want=civic.dock===null?null:civic.dock||DOCK0;if(JSON.stringify(want&&[want.x,want.z,want.rot||0])!==JSON.stringify(dock&&[dock.x,dock.z,dock.rot])){setDockPose(want);buildDock();if(want&&c.live)placeSound('build');if(want&&c.live)puff(dockW(DOCK_L/2,0).x,dockW(DOCK_L/2,0).z,'#c98d5a',18)}}
  if(c.gp!=null){gOv=new Map(Object.entries(unpackGround(c.gp)));renderGround()}
  else if(c.ground||c.paths){gOv=new Map(Object.entries(c.ground||{}));if(c.paths)for(const q of c.paths)gOv.set(q[0]+','+q[1],'path');renderGround()}
