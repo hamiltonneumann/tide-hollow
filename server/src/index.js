@@ -7,7 +7,9 @@ function packGround(obj) { const a = new Array(GN * GN).fill('.'); for (const k 
   let out = '', run = 1; for (let i = 1; i <= a.length; i++) { if (i < a.length && a[i] === a[i - 1]) run++; else { out += run + a[i - 1]; run = 1; } } return out; }
 function unpackGround(str) { const obj = {}; let i = 0; for (const m of String(str || '').matchAll(/(\d+)([.a-z])/g)) { const n = +m[1], c = m[2]; if (c !== '.' && GNAME[c]) for (let j = 0; j < n; j++) { const k = i + j; obj[(k % GN - GO) + ',' + (Math.floor(k / GN) - GO)] = GNAME[c]; } i += n; if (i > GN * GN) break; } return obj; }
 const rotOf = v => { const r = +v; return Number.isFinite(r) ? Math.round((((r % 6.2832) + 6.2832) % 6.2832) * 100) / 100 : 0; };
-const NPC_IDS = ['thomas']; // NPCs the mayor can build a home for
+const NPC_IDS = ['thomas'];
+// island NPCs pin notes on the town hall board now and then, in character (hamilton 2026-12-07)
+const NPC_NOTES = { thomas: ["Lost: one sunny nap spot. Last seen by the dock. Reward: a purr.", "Reminder: the palms on {island}'s beach are best for napping between 2 and 4.", "Fish of the week: whoever catches it, please share. I'm not asking for me. (I am.)", "Please do not move my favourite rock. You know which one.", "Town meeting idea: more benches in the sun.", "Found: one shiny shell. It is mine now. Finders keepers.", "Paths are nice, but have you tried walking on warm sand? Highly recommend.", "If you hear singing at night, it's the crickets. Not me. Definitely not me.", "Welcome to all new islanders! Say hi to the cat. I am the cat.", "The tide comes in and out every day and nobody asks how it's doing. How are you, tide?", "Pond rules: no splashing the cat.", "Trees make shade. Shade makes naps. Plant more trees. Thank you.", "To whoever left a fish by the town hall: I know nothing about where it went.", "Today's weather report: warm, breezy, perfect for doing nothing.", "Help wanted: someone to throw a stick. I will not fetch it.", "{island} is the best island. I have checked all of them. (I have checked one.)", "Look at the stars tonight. I'll be up on a roof somewhere, judging them.", "Please wave when you pass me. I will pretend not to notice. I notice.", "Beach cleanup sign-up: ____ ____ ____ (Thomas will supervise)", "The mayor is doing a great job. This note was not written in exchange for a snack."] }; // NPCs the mayor can build a home for
 // - Serves the game from ../public
 // - /api/*: sign in (Google, or username-only when no Google client id is set), profile, create island, look up island
 //   (all data goes through the Google Sheets Apps Script API)
@@ -302,6 +304,7 @@ export class Island extends DurableObject {
       const online = this.list().length;
       this.send(ws, { t: 'welcome', island: this.island, items: SIGNS_LIVE ? this.items : [], drops: this.liveDrops(), owner: this.island.owner, members: this.memberList(), players: this.list(), host: this.hostId(), tzo: this.hostTzo(), you: id, intro_needed, civic: this.civicPub() });
       this.others(ws, { t: 'join', player: this.pub(me) });
+      this.npcNote().catch(() => {});
       if (this.hall) { // a meeting is on: you're summoned straight to your seat
         const h = this.hall; if (h.by !== id && !h.seats.includes(id)) h.seats.push(id);
         this.send(ws, { t: 'hall', op: 'call', by: h.by, name: h.name, role: h.role, seats: h.seats, floor: h.floor, now: true });
@@ -561,7 +564,7 @@ export class Island extends DurableObject {
       const ground = typeof gp === 'string' ? unpackGround(gp) : (c.ground && typeof c.ground === 'object') ? c.ground : {}; // packed key since 2026-12-07; older islands kept it inside civic
       if (Array.isArray(c.paths)) for (const q of c.paths) ground[q[0] + ',' + q[1]] = 'path';
       const trees = { rm: (c.trees && Array.isArray(c.trees.rm)) ? c.trees.rm : [], add: (c.trees && Array.isArray(c.trees.add)) ? c.trees.add : [] };
-      this.civic = { th: c.th || null, thReady: !!c.thReady, ground, trees, npc: (c.npc && typeof c.npc === 'object') ? c.npc : {}, notes: Array.isArray(c.notes) ? c.notes.slice(0, 12) : [] };
+      this.civic = { th: c.th || null, thReady: !!c.thReady, ground, trees, npc: (c.npc && typeof c.npc === 'object') ? c.npc : {}, notes: Array.isArray(c.notes) ? c.notes.slice(0, 12) : [], npcNoteAt: +c.npcNoteAt || 0, npcUsed: Array.isArray(c.npcUsed) ? c.npcUsed : [] };
       if ('dock' in c) this.civic.dock = c.dock; // absent = the starting dock; null = dug up; {x,z,rot} = moved
     }
     return this.civic;
@@ -569,6 +572,19 @@ export class Island extends DurableObject {
   // civic is saved in two keys: the small stuff, and the packed ground (a few hundred bytes instead of up to ~120 KB of "x,z":"path" pairs)
   async saveCivic() { clearTimeout(this.civicT); this.civicT = null; const { ground, ...rest } = this.civic; await this.ctx.storage.put({ civic: rest, ground: packGround(ground) }); }
   // painting and planting happen in quick runs: write storage at most every 2 s instead of on every cell
+  // at most one roll every 6 h per island (a miss tries again in 3 h): Thomas pins a line he hasn't used lately, keeping 2 of his own up at most
+  async npcNote() {
+    const cv = await this.loadCivic(), now = Date.now();
+    if (now - (cv.npcNoteAt || 0) < 6 * 36e5) return;
+    if (Math.random() < .5) { cv.npcNoteAt = now - 3 * 36e5; this.saveCivicSoon(); return; }
+    cv.npcNoteAt = now; const N = cv.notes, npc = 'thomas', mine = N.filter(n => n.by === 'npc:' + npc);
+    if (mine.length >= 2) N.splice(N.indexOf(mine[0]), 1);
+    if (N.length >= 12) { this.saveCivicSoon(); return; }
+    const used = cv.npcUsed = Array.isArray(cv.npcUsed) ? cv.npcUsed : [], pool = NPC_NOTES[npc].map((t, i) => i).filter(i => !used.includes(i));
+    const i = pool[Math.floor(Math.random() * pool.length)]; used.push(i); if (used.length > 12) used.shift();
+    N.push({ id: 'n' + now.toString(36) + 'th', by: 'npc:' + npc, npc, name: 'Thomas', text: NPC_NOTES[npc][i].replace('{island}', (this.island && this.island.name) || 'our island').slice(0, 120), c: Math.floor(Math.random() * 5), at: now });
+    this.saveCivicSoon(); this.others(null, { t: 'notes', notes: N });
+  }
   saveCivicSoon() { if (this.civicT) return; this.civicT = setTimeout(() => { this.civicT = null; this.ctx.waitUntil(this.saveCivic()); }, 2000); }
   civicPub(withAll = true) { const c = this.civic || { th: null, thReady: false, ground: {}, trees: { rm: [], add: [] }, npc: {} }; return withAll ? { th: c.th, thReady: c.thReady, gp: packGround(c.ground), trees: c.trees, npc: c.npc || {}, dock: c.dock, notes: c.notes || [] } : { th: c.th, thReady: c.thReady, npc: c.npc || {}, dock: c.dock }; }
   member(id) { let m = this.members.get(id); if (!m) { m = { name: this.nameOf(id) || '', role: 'visitor', kicks: 0, ready: false, house: null }; this.members.set(id, m); } if (id === this.island.owner) m.role = 'mayor'; return m; }
