@@ -84,7 +84,7 @@ input[type=text]{font:inherit;font-size:18px;font-weight:700;color:var(--ink);ba
 #hud{position:fixed;top:max(8px,var(--st));left:max(12px,var(--sl));right:0;display:flex;justify-content:flex-start;align-items:flex-start;gap:8px;pointer-events:none;z-index:5}
 .pb.mini{width:auto;max-width:150px;padding:4px 10px 4px 4px;gap:6px;border-radius:14px}.pb.mini .av{width:34px;height:34px;flex:0 0 34px}.pb.mini .pn{font-size:14px}.pb.mini .pn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pb{pointer-events:auto;display:flex;align-items:center;gap:8px;width:clamp(150px,calc(var(--gw)*.21),224px);padding:6px 10px 6px 6px;background:var(--cream);border:3px solid var(--ink);border-radius:16px;box-shadow:0 2px 0 var(--ink);animation:pop .35s cubic-bezier(.3,1.6,.5,1)}
-.pb.seen{animation:none}.pb.me{background:#fff;width:clamp(170px,calc(var(--gw)*.21),214px)}
+.pb.seen{animation:none}.pb.me{position:relative;background:#fff;width:clamp(170px,calc(var(--gw)*.21),214px)}
 @keyframes pop{from{transform:scale(.4);opacity:0}}
 .av{flex:none;width:42px;height:42px;border-radius:50%;border:3px solid var(--ink);background:var(--s);position:relative;overflow:hidden}
 .av.pic{background:#cfeef7}.av.pic::before,.av.pic::after{display:none}.av.pic img{position:absolute;left:3%;top:5%;width:94%;height:94%;object-fit:contain}
@@ -165,7 +165,7 @@ textarea{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background
 #ctabs{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px;padding:8px 0 6px;flex:none}/* tabs wrap, never scroll */
 .tab{border:3px solid var(--ink);padding-left:4px!important;padding-right:4px!important;background:#fff;border-radius:12px;font-weight:800;padding:4px 12px;min-height:40px}
 .tab.on{background:var(--teal);color:#fff}
-#crows{flex:1;min-height:0;overflow:hidden;padding:2px 2px 4px}
+#crows{flex:1;min-height:0;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:8px 8px 6px 4px}
 .hgrid{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}.hcell{aspect-ratio:1;padding:0;border:3px solid var(--ink);border-radius:12px;background:#fff7e8;cursor:pointer;display:grid;place-items:center;overflow:hidden}.hcell img{width:112%;height:112%;object-fit:contain;pointer-events:none}.hcell.on{background:var(--sun);box-shadow:0 0 0 3px var(--teal)}.hcell.wc{position:relative;overflow:visible}.hcell.wc svg{width:78%;height:78%;pointer-events:none}.hcell.lock{border-style:dashed;border-color:rgba(58,35,66,.3);background:rgba(255,247,232,.45);cursor:default}.wname{font-weight:600;opacity:.6;margin-left:8px;font-size:.9em}
 .crow{margin:6px 0 10px}
 .crow>span{display:block;font-weight:800;font-size:15px;margin-bottom:4px}
@@ -2601,7 +2601,8 @@ function upsertMember(m0){const{t,kicked,by,demoted,...m}=m0;const was=roles.mem
 const houseOk=()=>!!island&&isIslander()&&!myMember().house;
 function syncHouseItem(){if(!island)return;const want=houseOk(),i=P.inv.indexOf('house');
  if(!want&&i>=0){P.inv[i]=null;if(P.eq==='house')equip(null)}store.set('th_player',P);if(bagOpen)renderBag()}
-function mayorSuit(){return!!island&&!P.gotSuit&&roleOf(myId())==='mayor'&&!!P.gotKit}
+/* hamilton: the suit waits until the mayor has built the town hall and a home and has tried a town hall meeting */
+function mayorSuit(){return!!island&&!P.gotSuit&&roleOf(myId())==='mayor'&&!!P.gotKit&&!!townhall&&!!houses[myId()]&&!vacantHome(myId())&&!!P.hallTried}
 function mayorNeedsHouse(){if(!island||roleOf(myId())!=='mayor'||!civic.th)return false;const m=myMember();return!m.house&&!m.ready}
 function mayorNeedsTH(){return!!island&&roleOf(myId())==='mayor'&&!civic.th&&!civic.thReady}
 
@@ -2653,7 +2654,7 @@ function hallMsg(m){
 function cheer(id,name,text){if(!hall||hall.phase!=='meet'||!hall.at[id]){toast(text);return}hall.welcome={id,name,text,t:0};closePick();renderHallBar()}
 function banner(t,n){$('#hallTxt').textContent=t;$('#hallN').textContent=n;$('#hallBan').classList.remove('hide')}
 function hideBanner(){$('#hallBan').classList.add('hide')}
-function startHall(m){if(indoor&&!(indoor.h===townhall&&hallSpot().in))leaveHome(true);if(me)me.sit=null;closeModals();toggleBag(false);closeMap();toggleEmotes(false);stopEmote();if(P.eq)equip(null);cancelHousePlace();if(thomas&&thomas.talk>0){thomas.talk=0;thomas.pages=null;$('#bubble').classList.add('hide')}
+function startHall(m){if(!P.hallTried){P.hallTried=true;store.set('th_player',P)}if(indoor&&!(indoor.h===townhall&&hallSpot().in))leaveHome(true);if(me)me.sit=null;closeModals();toggleBag(false);closeMap();toggleEmotes(false);stopEmote();if(P.eq)equip(null);cancelHousePlace();if(thomas&&thomas.talk>0){thomas.talk=0;thomas.pages=null;$('#bubble').classList.add('hide')}
  hall={by:m.by,name:m.name,role:m.role,seats:m.seats||[],phase:'count',t:0,t0:performance.now(),talk:0,orbit:0,floor:m.floor||m.by};renderEq();
  if(m.now){enterMeeting();toast((m.role==='co_mayor'?'Co-Mayor ':'Mayor ')+m.name+' is holding a town meeting. Take a seat!');return}
  const title=(m.role==='co_mayor'?'Co-Mayor ':'Mayor ')+(m.by===myId()?'You':m.name);banner((m.by===myId()?'You have':title+' has')+' called for a town meeting in…',String(HALL_COUNT))}
