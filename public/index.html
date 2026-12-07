@@ -237,7 +237,7 @@ html.hallrun #reactBar{bottom:calc(max(14px,var(--sb)) + 62px)}
 #bBag:not(.worn){border:3px dashed rgba(58,35,66,.7);box-shadow:none;background:rgba(255,247,232,.88)}#bBag{position:relative}#bBag.on{background:rgba(255,201,60,.75);border-color:var(--ink)}#bBag svg{width:72%;height:72%}#bBag.drop{background:var(--sun);transform:scale(1.12)}
 
 #bubble{position:fixed;z-index:4;transform:translate(-50%,-100%);font-weight:800;font-size:18px;line-height:1.25;padding:6px 14px;pointer-events:none;width:max-content;max-width:min(380px,calc(var(--gw) - 40px));text-align:center}
-#bubble::after{content:"";position:absolute;left:calc(var(--tx,50%) - 9px);bottom:-13px;border:9px solid transparent;border-top:11px solid var(--ink)}
+#bubble::after{display:none;content:"";position:absolute;left:calc(var(--tx,50%) - 9px);bottom:-13px;border:9px solid transparent;border-top:11px solid var(--ink)}
 /* chat */
 #chatBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(8px,var(--st)) + 76px);z-index:9;display:flex;flex-direction:column;gap:8px;padding:8px;width:min(560px,calc(var(--gw) - 24px))}
 #chatBar .crow{display:flex;gap:8px}
@@ -957,8 +957,8 @@ varying vec2 vW;uniform float uT,uOn;uniform sampler2D uH;
 float wh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float wn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wh(i),wh(i+vec2(1,0)),f.x),mix(wh(i+vec2(0,1)),wh(i+vec2(1,1)),f.x),f.y);}`)
    .replace('#include <color_fragment>',`#include <color_fragment>
-  vec2 hu=(vW+${GO}.)/${GN}.;float inG=step(0.,hu.x)*step(hu.x,1.)*step(0.,hu.y)*step(hu.y,1.)*uOn;
-  float hg=texture2D(uH,(hu*${FN}.+.5)/${FW}.).r*2.-1.5;float dep=mix(3.,-.45-hg,inG);
+  vec2 hu=(vW+${GO}.)/${GN}.;float eg=min(min(hu.x,1.-hu.x),min(hu.y,1.-hu.y));float inG=smoothstep(0.,.12,eg)*uOn;/* fades out toward the edge of the height map: no hard line in the open sea */
+  float hg=texture2D(uH,(clamp(hu,0.,1.)*${FN}.+.5)/${FW}.).r*2.-1.5;float dep=mix(3.,-.45-hg,inG);
   float n1=wn(vW*.18+vec2(uT*.05,uT*.03)),n2=wn(vW*.55-vec2(uT*.11,-uT*.07));
   float sh=smoothstep(1.1,.0,dep);diffuseColor.rgb*=mix(vec3(.9+n1*.12),vec3(1.25,1.2,1.06),sh*.65);
   float gl=sin(vW.x*1.3+uT*1.4+n2*6.)*sin(vW.y*1.1-uT*1.1+n1*7.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),smoothstep(.9,.97,gl)*.45*(1.-sh*.5));
@@ -1214,6 +1214,9 @@ function updateMe(dt){if(hall&&hall.phase==='meet'){hallMe(dt);return}let mx=0,m
 let target=null;
 function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=touchMode?'Tap: ':'E: ';
  if(placing){updatePlacing();act.textContent=placing.ok?k+'put sign here':'Can\'t put a sign here';act.classList.remove('hide');return}
+ if(!indoor&&!(isPermit(P.eq)&&!hp)){/* doors win over a chat (hamilton): no talking to Thomas by accident on the doorstep */
+  if(townhall&&Math.hypot(townhall.x-me.pos.x,townhall.z+2.7-me.pos.z)<2.8){target=townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
+  const d=homeDoorNear();if(d){target={door:true,h:d};act.textContent=k+'enter home';act.classList.remove('hide');return}}
  if(thomas&&!(thomas.flee>0)&&Math.hypot(thomas.pos.x-me.pos.x,thomas.pos.z-me.pos.z)<2.4){target=thomas;act.textContent=k+'talk to Thomas';act.classList.remove('hide');return}
  if(isPermit(P.eq)&&!hp){const q=PERMIT[P.eq],c=pathCell(),st=permitAt(q,c);target={pathTile:true,nohit:true,c,has:!!st.has,why:st.why||''};act.textContent=st.has?k+(q.sh?'dig up':'remove'):st.why?st.why:k+(q.tr?'plant':'place');act.classList.toggle('hide',touchMode);return}/* phones tap the ground itself */
  if(townhall&&Math.hypot(townhall.x-me.pos.x,townhall.z+2.7-me.pos.z)<2.8){target=townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
@@ -1600,7 +1603,7 @@ function updateThomas(dt){const th=thomas;if(!th)return;if(hall&&hall.phase==='m
  th.c.swim=isSwim(th.pos.x,th.pos.z);th.c.swimMove=moving;th.pos.y=baseY(th,dt);th.c.g.position.copy(th.pos);th.c.g.rotation.y=th.yaw;th.col.x=th.pos.x;th.col.z=th.pos.z;
  animChar(th.c,dt,moving,spd);if(thr){const A=th.c.arms,w=Math.sin(T*19);A[0].rotation.z=-2.5+w*.55;A[1].rotation.z=2.5+w*.55;A[0].rotation.x=A[1].rotation.x=Math.sin(T*11)*.3}/* arms flailing as he runs */if(th.talk>0){const k=Math.min(1,th.talk,TALK-th.talk);th.c.head.rotation.x=(Math.sin(T*6)*.035+.03)*k;th.c.head.rotation.z+=Math.sin(T*3)*.015*k/* a gentle nod, not a sway */}else th.c.head.rotation.x=0;th.c.tail.rotation.y=Math.sin(T*(thr?9:2.6))*.4;th.c.tail.rotation.x=(thr?-.9:-.15)+Math.sin(T*1.7)*.12;
  {const tk=th.talk>0;if(th.c.tag)th.c.tag.visible=!tk;if(me&&me.c.tag&&P.username)me.c.tag.visible=!tk}// name tags step aside for the close-up
- updateThBub();if(th.talk>0){V.set(th.pos.x,th.pos.y+1.85,th.pos.z).project(cam);const b=$('#bubble'),w=b.offsetWidth,hx=(V.x*.5+.5)*gW(),cx=clamp(hx,w/2+14,gW()-w/2-14);b.style.left=cx+'px';b.style.top=(SAFE_T+16+b.offsetHeight)+'px';b.style.setProperty('--tx',clamp(hx-(cx-w/2),26,w-26)+'px')}}/* talk shot: the bubble sits at the top, the HUD steps aside (hamilton) */
+ updateThBub();if(th.talk>0){V.set(th.pos.x,th.pos.y+1.6,th.pos.z).project(cam);const b=$('#bubble'),w=b.offsetWidth,hx=(V.x*.5+.5)*gW(),cx=clamp(hx,w/2+14,gW()-w/2-14);b.style.left=cx+'px';b.style.top=Math.max(SAFE_T+16+b.offsetHeight,(-V.y*.5+.5)*gH()-6)+'px';/* sits just over his head (hamilton: was floating too high) */b.style.setProperty('--tx',clamp(hx-(cx-w/2),26,w-26)+'px')}}/* talk shot: the bubble sits at the top, the HUD steps aside (hamilton) */
 // Thomas knows his island: a random fact, built from the island itself
 function islandFact(){const n=(island&&island.name)||'this island',nT=trees.filter(t=>Math.hypot(t.x,t.z)<29).length,nP=trees.length-nT,ns=signs.length,here=party.length;
  const F=[`${n} has ${nT} trees and ${nP} palm trees. I've napped under every one.`,
@@ -1733,6 +1736,44 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==
 /* ---------- effects ---------- */
 /* particles (efficiency pass 2026-12-07): every speck of dust, splash and puff is one instance of ONE mesh, so they cost a single draw call and no new materials */
 const pg=new THREE.SphereGeometry(.12,6,5),PMAX=256,parts=[],PM=new THREE.Matrix4(),PTS=(()=>{const m=new THREE.InstancedMesh(pg,new THREE.MeshBasicMaterial({color:0xffffff}),PMAX);m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.setColorAt(0,new THREE.Color());m.count=0;m.frustumCulled=false;scene.add(m);return m})();
+/* ---------- critters (hamilton 2026-12-07): butterflies drifting about, birds that land and fly off when you come close. Local only: nothing is sent over the network ---------- */
+const CRIT={g:null,bf:[],birds:[]};
+function critSpot(r0,r1,clear){for(let k=0;k<20;k++){const a=Math.random()*6.283,r=r0+Math.random()*(r1-r0),x=me.pos.x+Math.cos(a)*r,z=me.pos.z+Math.sin(a)*r;if(walkable(x,z)&&!onDock(x,z)&&!isSwim(x,z)&&!near(x,z,colliders,clear||.6))return{x,z}}return null}
+function birdMesh(){const q=new THREE.Group(),pal=[['#7fb8e6','#f7efe0'],['#e8875b','#ffe1c4'],['#c9a14a','#fff2c8'],['#8a8f9e','#e9e4dc']][Math.floor(Math.random()*4)],c=pal[0];
+ const b=mesh(new THREE.SphereGeometry(.13,12,10),tm(c));b.scale.set(1,.9,1.25);b.position.y=.17;q.add(b);const be=mesh(new THREE.SphereGeometry(.1,10,8),tm(pal[1]),false);be.scale.set(1,.8,1);be.position.set(0,.14,.05);q.add(be);
+ const h=mesh(new THREE.SphereGeometry(.095,12,10),tm(c));h.position.set(0,.31,.1);q.add(h);
+ const bk=mesh(new THREE.ConeGeometry(.028,.08,8),tm('#f2a33a'),false);bk.rotation.x=Math.PI/2;bk.position.set(0,.3,.22);h.add(bk);bk.position.set(0,-.01,.12);
+ for(const sd of[-1,1]){const e=mesh(new THREE.SphereGeometry(.017,8,6),tm('#2a1d30'),false);e.position.set(sd*.055,.02,.075);h.add(e)}
+ const wg=new THREE.BoxGeometry(.18,.025,.13);wg.translate(.09,0,0);const L=mesh(wg,tm(c));L.position.set(.07,.21,-.01);const Rw=mesh(wg,tm(c));Rw.position.set(-.07,.21,-.01);Rw.rotation.y=Math.PI;q.add(L,Rw);
+ const tl=mesh(new THREE.BoxGeometry(.1,.02,.14),tm(c));tl.position.set(0,.2,-.19);tl.rotation.x=-.35;q.add(tl);
+ for(const sd of[-1,1]){const lg=mesh(new THREE.CylinderGeometry(.008,.008,.08,5),tm('#f2a33a'),false);lg.position.set(sd*.04,.04,0);q.add(lg)}
+ q.userData={L,R:Rw,h};addOutline(q);return q}
+function critInit(){if(CRIT.g)return;const g=new THREE.Group();scene.add(g);CRIT.g=g;
+ const wg=new THREE.PlaneGeometry(.17,.14);wg.rotateX(-Math.PI/2);wg.translate(.085,0,0);const cols=['#ffd23f','#ff9ec7','#b39dff','#fffaf0','#7fd6ff','#ffa94d'];
+ for(let i=0;i<7;i++){const q=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:cols[i%cols.length],side:THREE.DoubleSide});const L=new THREE.Mesh(wg,m),Rw=new THREE.Mesh(wg,m);Rw.rotation.y=Math.PI;
+  const bd=new THREE.Mesh(new THREE.BoxGeometry(.025,.025,.11),new THREE.MeshBasicMaterial({color:0x3a2342}));q.add(L,Rw,bd);q.visible=false;g.add(q);CRIT.bf.push({q,L,R:Rw,ph:Math.random()*9,on:false})}
+ for(let i=0;i<3;i++){const q=birdMesh();q.visible=false;g.add(q);CRIT.birds.push({q,st:'away',t:4+Math.random()*14})}}
+function critTick(dt){if(!me||mode!=='play'||!island){if(CRIT.g)CRIT.g.visible=false;return}critInit();const show=!indoor&&!hall;CRIT.g.visible=show;if(!show)return;
+ const m=hostMinutes(),day=m>390&&m<1170;
+ for(const b of CRIT.bf){/* butterflies: drift between nearby spots with a bobbing, fluttery path */
+  if(!b.on||Math.hypot(b.x-me.pos.x,b.z-me.pos.z)>28){if(!day){b.q.visible=false;b.on=false;continue}const p=critSpot(7,22);if(!p)continue;b.on=true;b.x=p.x;b.z=p.z;b.y=.8+Math.random()*.8;b.tx=b.x;b.tz=b.z;b.q.visible=true}
+  const dx=b.tx-b.x,dz=b.tz-b.z,d=Math.hypot(dx,dz);if(d<.3){const a=Math.random()*6.283,r=1.5+Math.random()*3.5;b.tx=b.x+Math.cos(a)*r;b.tz=b.z+Math.sin(a)*r}
+  else{const sp=1.1*dt;b.x+=dx/d*sp+Math.sin(T*3.1+b.ph)*.4*dt;b.z+=dz/d*sp+Math.cos(T*2.7+b.ph)*.4*dt;b.q.rotation.y=Math.atan2(dx,dz)}
+  const gy=groundY(b.x,b.z);b.y+=(Math.sin(T*2.2+b.ph)*.6+(1.1-b.y+gy)*.8)*dt;b.q.position.set(b.x,Math.max(gy+.35,b.y),b.z);const f=Math.sin(T*22+b.ph)*1.15;b.L.rotation.z=f;b.R.rotation.z=f}
+ for(const w of CRIT.birds){const q=w.q,u=q.userData;w.t-=dt;
+  if(w.st==='away'){q.visible=false;if(w.t<=0&&day){const p=critSpot(8,18,1);if(p){const a=Math.random()*6.283;w.from={x:p.x+Math.cos(a)*22,y:groundY(p.x,p.z)+9,z:p.z+Math.sin(a)*22};w.to={x:p.x,y:groundY(p.x,p.z),z:p.z};w.st='in';w.k=0;q.visible=true}else w.t=3}continue}
+  const flap=k=>{const a=Math.sin(T*28)*k;u.L.rotation.set(0,0,a);u.R.rotation.set(0,Math.PI,a)};
+  if(w.st==='in'||w.st==='off'){w.k=Math.min(1,w.k+dt/(w.st==='in'?3.2:2.4));const e=w.st==='in'?1-Math.pow(1-w.k,2):w.k*w.k,A=w.from,B=w.to;
+   q.position.set(A.x+(B.x-A.x)*e,A.y+(B.y-A.y)*e+Math.sin(w.k*Math.PI)*(w.st==='in'?1.5:.5),A.z+(B.z-A.z)*e);q.rotation.y=Math.atan2(B.x-A.x,B.z-A.z);q.rotation.x=0;flap(1.1);
+   if(w.k>=1){if(w.st==='in'){w.st='ground';w.t=1+Math.random()*2;w.left=8+Math.random()*14;u.L.rotation.set(0,1.4,-.15);u.R.rotation.set(0,Math.PI-1.4,-.15)}/* wings fold along its sides */else{w.st='away';w.t=15+Math.random()*30}}continue}
+  /* on the ground: peck, hop, look around; anyone coming close sends it off */
+  const who=[me,...bots].filter(o=>o&&o.pos);let scare=null;for(const o of who){if(Math.hypot(o.pos.x-q.position.x,o.pos.z-q.position.z)<3.6){scare=o;break}}
+  if(scare){const dx=q.position.x-scare.pos.x,dz=q.position.z-scare.pos.z,d=Math.hypot(dx,dz)||1;w.from={x:q.position.x,y:q.position.y,z:q.position.z};w.to={x:q.position.x+dx/d*24,y:q.position.y+10,z:q.position.z+dz/d*24};w.st='off';w.k=0;sfx('bird',.9,1.1+Math.random()*.3);continue}
+  if(w.t<=0){w.t=.8+Math.random()*2.2;const r=Math.random();if(r<.35){w.hop=.32;w.hd=q.rotation.y+(Math.random()-.5)*1.6}else if(r<.75)w.peck=.45;else q.rotation.y+=(Math.random()-.5)*1.8;}
+  w.left-=dt;if(w.left<=0&&!w.hop){w.left=undefined;w.from={x:q.position.x,y:q.position.y,z:q.position.z};const a=Math.random()*6.283;w.to={x:q.position.x+Math.cos(a)*24,y:q.position.y+10,z:q.position.z+Math.sin(a)*24};w.st='off';w.k=0;continue}/* sometimes it just leaves */
+  if(w.hop>0){w.hop-=dt;q.rotation.y=w.hd;const s=.5*dt;const nx=q.position.x+Math.sin(w.hd)*s,nz=q.position.z+Math.cos(w.hd)*s;if(walkable(nx,nz)&&!isSwim(nx,nz)){q.position.x=nx;q.position.z=nz}q.position.y=groundY(q.position.x,q.position.z)+Math.abs(Math.sin(w.hop/.32*Math.PI*2))*.08}
+  else q.position.y=groundY(q.position.x,q.position.z);
+  if(w.peck>0){w.peck-=dt;u.h.rotation.x=Math.sin(w.peck/.45*Math.PI*2)>0?.6:0}else u.h.rotation.x=0}}
 function addPart(x,y,z,vx,vy,vz,life,col,s,ng){if(parts.length>=PMAX)return;parts.push({x,y,z,vx,vy,vz,life,l0:life,s:s||1,ng:!!ng,c:new THREE.Color(col)})}
 function updateParts(dt){for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;if(p.life<=0){parts[i]=parts[parts.length-1];parts.pop();continue}if(!p.ng)p.vy-=12*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt}
  for(let i=0;i<parts.length;i++){const p=parts[i],k=Math.max(.01,p.life/p.l0)*(p.ng?.6:1)*p.s;PM.makeScale(k,k,k);PM.setPosition(p.x,p.y,p.z);PTS.setMatrixAt(i,PM);PTS.setColorAt(i,p.c)}
@@ -2141,14 +2182,14 @@ function perfTick(raw){if(document.hidden||raw>.25)return;PERF.acc+=raw;PERF.n++
  else if(ft<.018&&prNow<PR_MAX){if(++PERF.good>=5){prNow=Math.min(PR_MAX,+(prNow+.25).toFixed(2));R.setPixelRatio(prNow);resize();PERF.good=0}}else PERF.good=0}
 function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.min(raw,.05);T+=dt;WU.uT.value=T%1000;perfTick(raw);ambTick(dt);
  const fm=islandG.userData.foam;if(fm){const k=1+Math.sin(T*.9)*.004;fm.scale.set(k,1,k);fm.material.opacity=.42+Math.sin(T*.9)*.1}
- for(const t of trees){if(t.shake>0){t.shake-=dt;t.leaves.rotation.z=Math.sin(t.shake*40)*t.shake*.15}else t.leaves.rotation.z=0;if(t.rest>0)t.rest-=dt}
+ for(const t of trees){if(t.shake>0){t.shake-=dt;t.leaves.rotation.z=Math.sin(t.shake*40)*t.shake*.15}else{const w=T*.9+t.x*.31+t.z*.17;t.leaves.rotation.z=Math.sin(w)*.03+Math.sin(w*2.3+1)*.01;t.leaves.rotation.x=Math.sin(w*.75+2)*.022}/* a gentle breeze, on this screen only (never sent) */if(t.rest>0)t.rest-=dt}
  if(mode==='play'&&!paused){updateMe(dt)}
  if(mode==='custom'&&me)animChar(me.c,dt,false);
  if(mode==='intro')updateIntro(dt);
  if(island&&mode!=='title')updateBots(dt);
  if(island)updateThomas(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);updateDrops(dt);updateMarker();updateHall(dt);updateHouses(dt);updateTOD();if(me)lamp.position.set(me.pos.x,me.pos.y+2.4,me.pos.z+.8);
  missionTick();roomTick();if(flies.length&&thomas&&me)updateFlies(dt);
- updateParts(dt);
+ updateParts(dt);critTick(dt);
  NET.tick();syncFriends(dt);updateCam(dt);updateSays(dt);renderPassport(dt);
  {const[sx,sy,sz]=sunDir();if(me){const g=2,fx=Math.round(me.pos.x/g)*g,fz=Math.round(me.pos.z/g)*g;sun.position.set(fx+sx,sy,fz+sz);sun.target.position.set(fx,0,fz)}/* follows you on the ground (not up into a jump), in steps, so shadows don't jump or shimmer */else{sun.position.set(sx,sy,sz);sun.target.position.set(0,0,0)}}
  for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.life-=dt;V.set(f.x,f.y+(1.2-f.life)*1.2,f.z).project(cam);f.d.style.left=(V.x*.5+.5)*gW()+'px';f.d.style.top=(-V.y*.5+.5)*gH()+'px';f.d.style.opacity=Math.min(1,f.life*2);if(f.life<=0){f.d.remove();floats.splice(i,1)}}
