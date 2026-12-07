@@ -816,6 +816,7 @@ function buildOld(a,name){/* the first build; Thomas still uses it */
  return{g,rig,lower,legs,arms,head,tag,name:name||'',shirt:a.topC||'#ffc93c',mouthParts,smileParts,smileT:0,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};
 }
 function animChar(c,dt,moving,speed=1){/* the stride is driven by the ground actually covered, so feet plant instead of sliding */
+ idleOff(c);
  const gp=c.g.position;let d=0;if(c.lx!=null){d=Math.hypot(gp.x-c.lx,gp.z-c.lz);if(d>1.5)d=0}c.lx=gp.x;c.lz=gp.z;
  if(c.airP!==undefined&&c.g.visible!==false){if(c.air>=0&&(c.airP<0||c.air<c.airP))jumpSound(gp.x,gp.z,c.airP>=0);else if(c.air<0&&c.airP>=0)landSound(gp.x,gp.z)}c.airP=c.air;/* jump, double-jump flip, landing */
  const v=dt>0?d/dt:0;c.spd=lerp(c.spd||0,moving?v:0,Math.min(1,dt*10));const sp=c.spd,run=clamp((sp-2.4)/2.8,0,1);
@@ -849,7 +850,16 @@ function holdCamera(c){const it=c.held;if(!it||c.heldK!=='camera')return;const u
  HV2.copy(HV0).add(HV1).multiplyScalar(.5);HV2.y+=.03;HV2.z+=.06;/* centred between the hands */
  HQI.copy(HQ0).invert();HV2.sub(A0.position).applyQuaternion(HQI);HQ2.copy(HQI).multiply(HUP);
  it.position.set(0,-.43,0).lerp(HV2,u);it.quaternion.identity().slerp(HQ2,u);it.scale.setScalar(1+.2*u)}
+/* idle (hamilton: bigger idle in the arms and body): a slow breath that lifts the chest and swings the arms out a little, plus a lazy weight shift side to side. Added on top of the pose each frame and taken off again first, so nothing drifts */
+function idleOff(c){const o=c.idO;if(!o)return;c.arms[0].rotation.x-=o[0];c.arms[0].rotation.z-=o[1];c.arms[1].rotation.x-=o[2];c.arms[1].rotation.z-=o[3];c.idO=null}
+function idleOn(c,dt){const ok=!c.emote&&!c.act&&c.air<0&&!c.sit&&(c.swimW||0)<.05&&(c.mapW||0)<.05;c.idW=lerp(c.idW||0,ok?1-(c.gw||0):0,Math.min(1,dt*3));const k=c.idW;
+ if(c.idP==null)c.idP=Math.random()*20;const t=T+c.idP,b=Math.sin(t*1.9),sh=Math.sin(t*.55),sw=Math.sin(t*1.1+.7);
+ c.rig.rotation.z+=sh*.035*k;c.rig.rotation.x+=b*.03*k;c.rig.scale.y=1+(b*.5+.5)*.022*k;c.rig.position.x+=sh*.025*k;
+ if(k<.01)return 0;const camUp=c.heldK==='camera',h0=!!c.heldK;
+ const o=[h0?0:(sw*.07+sh*.04)*k,h0?0:-(.07+(b*.5+.5)*.09-sh*.03)*k,camUp?0:(-sw*.07+sh*.04)*k,camUp?0:(.07+(b*.5+.5)*.09+sh*.03)*k];
+ c.arms[0].rotation.x+=o[0];c.arms[0].rotation.z+=o[1];c.arms[1].rotation.x+=o[2];c.arms[1].rotation.z+=o[3];c.idO=o}
 function poseChar(c,dt){const A0=c.arms[0],A1=c.arms[1],L0=c.legs[0],L1=c.legs[1],h=c.h,f=Math.min(1,dt*14);
+ idleOff(c);
  let rx=0,ry=0,px=0,py=0,pz=0,piv=.85*h;
  for(const q of[A0,A1,L0,L1])q.rotation.z=lerp(q.rotation.z,0,f);
  if(c.heldK&&!c.act)A0.rotation.x=lerp(A0.rotation.x,-.6,f);
@@ -913,7 +923,7 @@ function poseChar(c,dt){const A0=c.arms[0],A1=c.arms[1],L0=c.legs[0],L1=c.legs[1
   else if(c.swim){A0.rotation.x=-(t%(Math.PI*2));A1.rotation.x=-((t+Math.PI)%(Math.PI*2));A0.rotation.z=-.3;A1.rotation.z=.3;L0.rotation.x=Math.sin(t*2.2)*.45;L1.rotation.x=-Math.sin(t*2.2)*.45;c.head.rotation.z=Math.sin(t)*.08}}
  if(c.held)c.held.visible=!(c.swimW>.3)&&!(c.mapW>.05)&&!(c.heldK==='camera'&&(c.camT||0)<.55);
  if(c.lean&&!c.emote&&!c.act&&c.air<0)rx+=c.lean;c.rig.rotation.set(rx,ry,0);
- if(piv&&rx)c.rig.position.set(px,py+piv-piv*Math.cos(rx),pz-piv*Math.sin(rx));else c.rig.position.set(px,py,pz)}
+ if(piv&&rx)c.rig.position.set(px,py+piv-piv*Math.cos(rx),pz-piv*Math.sin(rx));else c.rig.position.set(px,py,pz);idleOn(c,dt)}
 
 /* ---------- held items ---------- */
 function itemMesh(k){const g=new THREE.Group();
