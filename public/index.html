@@ -879,7 +879,7 @@ function poseChar(c,dt){const A0=c.arms[0],A1=c.arms[1],L0=c.legs[0],L1=c.legs[1
  for(const q of[A0,A1])if(Math.abs(q.rotation.x)>Math.PI)q.rotation.x=Math.atan2(Math.sin(q.rotation.x),Math.cos(q.rotation.x));
  c.swimW=lerp(c.swimW||0,c.swim?1:0,Math.min(1,dt*6));
  c.crawlW=lerp(c.crawlW||0,c.swim&&c.swimMove?1:0,Math.min(1,dt*4));
- if(c.swimW>.01){const w=c.swimW;c.swimT=(c.swimT||0)+dt*(c.swimMove?1:.55);const t=c.swimT*6;{const sn=Math.floor(t/Math.PI);if(c.strokeN!==sn){if(c.strokeN!=null&&c.swimMove&&c.swim)stepSound(gp.x,gp.z,false,'water');c.strokeN=sn}}/* a splash with every stroke */rx=lerp(rx,1.3,w*c.crawlW);
+ if(c.swimW>.01){const w=c.swimW;c.swimT=(c.swimT||0)+dt*(c.swimMove?1:.55);const t=c.swimT*6;{const sn=Math.floor(t/Math.PI);if(c.strokeN!==sn){c.strokeN=sn;if(c.swimMove&&c.swim){const q=c.g.position;stepSound(q.x,q.z,false,'water')}}}/* a splash with every stroke */rx=lerp(rx,1.3,w*c.crawlW);
   if(c.swim&&c.crawlW<.5){// still in the water: upright, treading water and bobbing
    A0.rotation.x=-.35+Math.sin(t*.9)*.2;A1.rotation.x=-.35-Math.sin(t*.9)*.2;A0.rotation.z=-(.95+Math.sin(t*1.2)*.35);A1.rotation.z=.95+Math.sin(t*1.2)*.35;
    L0.rotation.x=Math.sin(t*1.5)*.35;L1.rotation.x=-Math.sin(t*1.5)*.35;py+=Math.sin(t*.7)*.05;c.head.rotation.z=Math.sin(t*.5)*.05}
@@ -2054,7 +2054,7 @@ const dragging=()=>false;
 
 /* ---------- loop ---------- */
 const clock=new THREE.Clock();
-function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.05);T+=dt;try{ambTick(dt)}catch(e){}
+function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.05);T+=dt;ambTick(dt);
  const fm=islandG.userData.foam;if(fm){const k=1+Math.sin(T*.9)*.004;fm.scale.set(k,1,k);fm.material.opacity=.42+Math.sin(T*.9)*.1}
  for(const t of trees){if(t.shake>0){t.shake-=dt;t.leaves.rotation.z=Math.sin(t.shake*40)*t.shake*.15}else t.leaves.rotation.z=0;if(t.rest>0)t.rest-=dt}
  if(mode==='play'&&!paused){updateMe(dt)}
@@ -2067,7 +2067,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  NET.tick();syncFriends(dt);updateCam(dt);updateSays(dt);renderPassport(dt);
  {const[sx,sy,sz]=sunDir();if(me){const g=2,fx=Math.round(me.pos.x/g)*g,fz=Math.round(me.pos.z/g)*g;sun.position.set(fx+sx,sy,fz+sz);sun.target.position.set(fx,0,fz)}/* follows you on the ground (not up into a jump), in steps, so shadows don't jump or shimmer */else{sun.position.set(sx,sy,sz);sun.target.position.set(0,0,0)}}
  for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.life-=dt;V.set(f.x,f.y+(1.2-f.life)*1.2,f.z).project(cam);f.d.style.left=(V.x*.5+.5)*gW()+'px';f.d.style.top=(-V.y*.5+.5)*gH()+'px';f.d.style.opacity=Math.min(1,f.life*2);if(f.life<=0){f.d.remove();floats.splice(i,1)}}
- R.render(scene,cam);if(snapQ){snapQ=false;capturePhoto()}}
+ R.render(scene,cam);if(snapQ){snapQ=false;capturePhoto()}sfxFlush()}
 
 /* ---------- rings of moving water around swimmers ---------- */
 const ringGeo=new THREE.RingGeometry(.42,.52,40);ringGeo.rotateX(-Math.PI/2);
@@ -2125,10 +2125,6 @@ function updateCamera(dt){const out=P.eq==='camera'&&mode==='play'&&!!me,on=out&
  /* a clean frame: no name tags or speech bubbles while you look through the lens (only for you) */
  for(const o of[...bots,thomas])if(o&&o.c&&o.c.tag)o.c.tag.visible=!on&&!(o===thomas&&o.talk>0);$('#says').style.visibility=on?'hidden':'';if(on)$('#bubble').classList.add('hide');if(on)$('#vfN').textContent=String(Math.max(0,PH_MAX-photos.length)).padStart(2,'0');$('#clock').style.visibility=on?'hidden':'';$('#shutter').classList.add('hide');/* no on-screen shutter: a right-side tap (or E / click) takes the photo */if(snapCD>0)snapCD-=dt}
 function snap(){if(snapCD>0||!me||(me.c.camT||0)<2.1)return;snapCD=.6;snapQ=true;const f=$('#flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');shutterSound();haptic();NET.fx(9)}
-function shutterSound(){if(P.set&&P.set.sound===false)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running'){AC.resume();return}const t=AC.currentTime;
- /* new shutter (hamilton 2026-12-07): a crisp front click, a tiny spring ring, then the softer click of the curtain closing */
- nz(t,.018,'highpass',4200,.7,.22);tone(t,.025,'square',1650,900,.035);tone(t+.004,.09,'sine',3100,2900,.018);
- nz(t+.075,.03,'bandpass',2400,1.4,.14);tone(t+.075,.035,'triangle',700,420,.05)}catch(e){}}
 function capturePhoto(){try{const src=R.domElement,W=src.width,H=src.height,ar=16/9;let sw=W,sh=W/ar;if(sh>H){sh=H;sw=H*ar}
  const c=document.createElement('canvas');c.width=640;c.height=360;c.getContext('2d').drawImage(src,(W-sw)/2,(H-sh)/2,sw,sh,0,0,640,360);
  const url=c.toDataURL('image/jpeg',.75);addPhoto({src:url});flyPhoto(url)}catch(e){toast('Could not take that photo')}}
@@ -2516,73 +2512,90 @@ function localSrv(o){if(!island)return;const me_=myId(),bc=m=>setTimeout(()=>{NE
 let AC=null;
 /* ---------- moving sounds (hamilton 2026-12-07): a footstep per ground, swim strokes, jump, landing. All made on the fly, no audio files ----------
    Everyone near you is heard, quieter with distance (silent past 16 m) */
-let NZ=null;function noiseBuf(){if(!NZ){const n=AC.sampleRate,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;NZ=b}return NZ}
-function acOk(){if(P.set&&P.set.sound===false)return false;if(!AC||AC.state!=='running')return false;return true}
+/* ---------- the sound engine (rebuilt 2026-12-07 after water lag; hamilton: "rethink how we talk to the sound engine") ----------
+   1. Every sound is a recipe that is rendered ONCE into a small sample (a bank), so playing one is just 2 audio nodes, not 5-8 live filters/oscillators.
+   2. Game code never touches the audio engine directly: sfx() only drops a request in a queue. sfxFlush() plays the queue once per frame, inside try/catch,
+      so a sound can never throw into the game loop (a bad number used to break every frame while swimming).
+   3. Hard caps: at most 24 sounds playing, at most 10 new ones per frame; anything over is simply skipped.
+   4. All sound goes through one master volume (Sound off = 0). The ambient bed is 2 long-running nodes, nudged 4 times a second. */
+const SND={master:null,bank:{},live:0,q:[],MAX:24,PER:10,warm:null};
 ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running')AC.resume()}catch(e){}},{passive:true}));
-function nz(t,dur,type,f,q,vol,f2){const s=AC.createBufferSource(),bf=AC.createBiquadFilter(),g=AC.createGain();s.buffer=noiseBuf();bf.type=type;bf.frequency.setValueAtTime(f,t);if(f2)bf.frequency.exponentialRampToValueAtTime(f2,t+dur);bf.Q.value=q;
- g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+Math.min(.012,dur*.2));g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(bf);bf.connect(g);g.connect(AC.destination);s.start(t,Math.random()*.8);s.stop(t+dur+.02)}
-function tone(t,dur,type,f,f2,vol){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
- g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+dur+.02)}
+const sndOn=()=>!(P.set&&P.set.sound===false)&&!!AC&&AC.state==='running';
+/* recipes: ['n', start, length, volume, lowpass Hz, lowpass end Hz, highpass Hz] noise, or ['t', start, length, volume, Hz, end Hz, wave, vibrato Hz, vibrato depth] tone */
+const RX={
+ tap:[['t',0,.1,.16,420,820,'s']],
+ step_grass:[['n',0,.09,.03,900,500],['t',0,.05,.025,95,70,'s']],
+ step_sand:[['n',0,.1,.03,1300,600],['t',0,.05,.02,90,65,'s']],
+ step_path:[['n',0,.08,.045,650,300],['t',0,.06,.04,100,65,'s']],
+ step_cobble:[['t',0,.045,.03,380,300,'s'],['n',0,.04,.025,1100,900]],
+ step_wood:[['t',0,.09,.05,175,140,'s'],['n',0,.05,.02,700,600]],
+ step_shallow:[['n',0,.14,.035,1100,500]],
+ step_water:[['n',0,.24,.05,900,350],['n',.05,.16,.02,700,300]],
+ jump:[['t',0,.14,.07,300,720,'s'],['n',0,.12,.03,900,2600,500]],
+ flip:[['t',0,.14,.07,420,980,'s'],['n',0,.12,.03,1100,3000,600]],
+ land:[['t',0,.12,.12,130,55,'s'],['n',0,.09,.08,700,250]],
+ door:[['n',0,.025,.12,3400,3400,1800],['t',0,.03,.03,900,600,'q'],['t',.05,.4,.035,150,240,'r',23,18],['t',.4,.08,.05,170,130,'s']],
+ shutter:[['n',0,.018,.22,9000,9000,4200],['t',0,.025,.035,1650,900,'q'],['t',.004,.09,.018,3100,2900,'s'],['n',.075,.03,.14,3200,3200,1700],['t',.075,.035,.05,700,420,'r']],
+ p_path:[['n',0,.16,.12,1100,350],['t',.02,.09,.08,120,70,'s']],
+ p_cobble:[['t',0,.04,.07,900,630,'r'],['n',0,.03,.06,2600,2600,1600],['t',.06,.04,.07,1250,875,'r'],['n',.06,.03,.06,2600,2600,1600],['t',.11,.04,.07,760,530,'r'],['n',.11,.03,.06,2600,2600,1600]],
+ p_grass:[['n',0,.22,.06,3600,2000,1400],['n',.08,.18,.04,2800,2800,1200]],
+ p_sand:[['n',0,.3,.06,5200,5200,2800]],
+ p_water:[['t',0,.16,.12,260,720,'s'],['t',.09,.12,.07,420,900,'s'],['n',0,.25,.05,1200,500,400]],
+ p_tree:[['n',0,.25,.06,2600,1400,1000],['t',.12,.1,.08,520,1040,'s']],
+ p_shovel:[['n',0,.09,.08,9000,9000,3000],['n',.08,.16,.12,800,250],['t',.08,.1,.08,110,60,'s']],
+ p_remove:[['n',0,.14,.07,1800,500,600],['t',0,.12,.05,520,260,'s']],
+ p_build:[0,.13,.26].flatMap(d=>[['t',d,.06,.04,780,500,'q'],['n',d,.04,.08,1600,1600,1000],['t',d,.1,.07,160,110,'s']]).concat([523,659,784].map((f,i)=>['t',.42+i*.08,.3,.06,f,f,'s'])),
+ p_lift:[['t',0,.35,.08,700,180,'s'],['n',0,.3,.05,900,300,300]],
+ bird:[0,.11,.22].map((d,i)=>['t',d,.08,.018,2800*(1+i*.04),2800*1.35,'s']),
+ cricket:[0,.045,.09].map(d=>['t',d,.03,.008,4300,4250,'s'])};
+[1,1.12,1.26,1.5,1.68,2].forEach((k,i)=>RX['blip'+i]=[['t',0,.065,.09,340*k,340*k*1.06,'r']]);
+function sndRender(rec){const sr=AC.sampleRate,len=Math.max(...rec.map(l=>l[1]+l[2]))+.02,N=Math.ceil(len*sr),out=new Float32Array(N);let seed=12345;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x3fffffff-1};
+ for(const L of rec){const[k,at,dur,vol]=L,i0=Math.floor(at*sr),n=Math.floor(dur*sr),atk=Math.min(.008,dur*.2)*sr;let ph=0,y1=0,y2=0,h=0;
+  for(let j=0;j<n&&i0+j<N;j++){const u=j/n,e=(j<atk?j/atk:Math.exp(-(j-atk)/(n*.3)))*(1-u)*vol;let x;
+   if(k==='n'){const fc=L[4]*Math.pow(L[5]/L[4],u),a=1-Math.exp(-2*Math.PI*fc/sr);let w=rnd();if(L[6]){const ah=1-Math.exp(-2*Math.PI*L[6]/sr);h+=ah*(w-h);w-=h}y1+=a*(w-y1);y2+=a*(y1-y2);x=y2*2.2}
+   else{let f=L[4]*Math.pow(L[5]/L[4],u);if(L[7])f+=L[8]*Math.sin(2*Math.PI*L[7]*j/sr);ph+=2*Math.PI*f/sr;const sn=Math.sin(ph);x=L[6]==='q'?Math.tanh(3*sn)*.6:L[6]==='r'?(2/Math.PI)*Math.asin(sn):sn}
+   out[i0+j]+=x*e}}
+ for(let i=0;i<N;i++)out[i]=Math.max(-1,Math.min(1,out[i]));const b=AC.createBuffer(1,N,sr);b.getChannelData(0).set(out);return b}
+function sndBank(name){return SND.bank[name]||(RX[name]?SND.bank[name]=sndRender(RX[name]):null)}
+/* the only way game code makes a sound */
+function sfx(name,vol=1,rate=1,delay=0){if(!sndOn()||!RX[name])return;if(!(vol>0.001)||!isFinite(vol))return;if(SND.q.length>=SND.PER)return;SND.q.push([name,Math.min(vol,1.5),isFinite(rate)?clamp(rate,.5,2):1,isFinite(delay)?Math.max(0,delay):0])}
+function sfxFlush(){if(!AC)return;try{if(!SND.master){SND.master=AC.createGain();SND.master.connect(AC.destination)}
+  const want=sndOn()?1:0;if(SND.master.gain.value!==want)SND.master.gain.value=want;
+  if(!SND.warm&&AC.state==='running')SND.warm=Object.keys(RX);if(SND.warm&&SND.warm.length&&!SND.q.length)sndBank(SND.warm.shift());/* render the bank a sample per quiet frame, so first plays don't hitch */
+  const t=AC.currentTime;for(const[name,vol,rate,delay]of SND.q){if(SND.live>=SND.MAX)break;const buf=sndBank(name);if(!buf)continue;
+   const src=AC.createBufferSource(),g=AC.createGain();src.buffer=buf;src.playbackRate.value=rate;g.gain.value=vol;src.connect(g);g.connect(SND.master);SND.live++;
+   src.onended=()=>{SND.live=Math.max(0,SND.live-1);try{src.disconnect();g.disconnect()}catch(e){}};src.start(t+delay)}}catch(e){}SND.q.length=0}
 function groundKind(x,z){if(x>ROOM.x-100)return'wood';if(onDock(x,z)||onRamp(x,z))return'wood';if(isSwim(x,z))return'water';const i=gCell(x,z),t=i<0?G_SEA:G.t[i];
  if(t===G_SEA||landY(x,z)<-.45)return'shallow';return t===G_PATH?'path':t===G_COBBLE?'cobble':G.gs[i]>.5?'grass':'sand'}
-function sfxVol(x,z){if(!me)return 1;const d=Math.hypot(x-me.pos.x,z-me.pos.z);return d>16?0:1-d/16}
-function stepSound(x,z,run,k){if(!acOk())return;const v=sfxVol(x,z)*(run?.8:.6);if(v<=0)return;k=k||groundKind(x,z);const t=AC.currentTime,r=.9+Math.random()*.2;
- /* soft and low (hamilton: the first ones were harsh): a padded thump plus a little texture for the ground, nothing hissy */
- if(k==='grass'){nz(t,.09,'lowpass',900*r,.5,.03*v,500);tone(t,.05,'sine',95*r,70,.025*v)}
- else if(k==='sand'){nz(t,.1,'lowpass',1300*r,.5,.03*v,600);tone(t,.05,'sine',90*r,65,.02*v)}
- else if(k==='path'){nz(t,.08,'lowpass',650*r,.6,.045*v,300);tone(t,.06,'sine',100*r,65,.04*v)}
- else if(k==='cobble'){tone(t,.045,'sine',380*r,300,.03*v);nz(t,.04,'lowpass',1100*r,.7,.025*v)}
- else if(k==='wood'){tone(t,.09,'sine',175*r,140,.05*v);nz(t,.05,'lowpass',700*r,.7,.02*v)}
- else if(k==='shallow'){nz(t,.14,'lowpass',1100*r,.6,.035*v,500)}
- else if(k==='water'){nz(t,.24,'lowpass',900*r,.7,.05*v,350)}}
-function jumpSound(x,z,flip){if(!acOk())return;const v=sfxVol(x,z);if(v<=0)return;const t=AC.currentTime;
- tone(t,.14,'sine',flip?420:300,flip?980:720,.07*v);nz(t,.12,'bandpass',900,1,.03*v,2600)}/* a soft upward whoosh; the flip goes higher */
-/* a door: latch click, then a short wooden creak as it swings */
-function doorSound(){if(!acOk())return;const t=AC.currentTime;nz(t,.025,'bandpass',2600,2,.12);tone(t,.03,'square',900,600,.03);
- const o=AC.createOscillator(),f=AC.createBiquadFilter(),g=AC.createGain(),lfo=AC.createOscillator(),lg=AC.createGain();o.type='sawtooth';o.frequency.setValueAtTime(150,t+.05);o.frequency.linearRampToValueAtTime(240,t+.42);
- lfo.frequency.value=23;lg.gain.value=18;lfo.connect(lg);lg.connect(o.frequency);f.type='bandpass';f.frequency.value=900;f.Q.value=4;
- g.gain.setValueAtTime(.0001,t+.05);g.gain.exponentialRampToValueAtTime(.035,t+.12);g.gain.exponentialRampToValueAtTime(.0001,t+.45);o.connect(f);f.connect(g);g.connect(AC.destination);o.start(t+.05);lfo.start(t+.05);o.stop(t+.47);lfo.stop(t+.47);
- tone(t+.4,.08,'sine',170,130,.05)}
-/* NPC talk (hamilton 2026-12-07): Thomas "speaks" in little gibberish blips while his words appear, pitched from the letters so the same line sounds the same */
-let voiceG=null;function gibberish(text,x,z,base=340){if(!acOk()||!text)return;const v=sfxVol(x,z);if(v<=0)return;if(voiceG){const g0=voiceG;g0.gain.setTargetAtTime(0,AC.currentTime,.02)}
- const g=voiceG=AC.createGain();g.gain.value=v;g.connect(AC.destination);const words=String(text).replace(/<[^>]*>/g,'').split(/\s+/).filter(Boolean),SC=[1,1.12,1.26,1.5,1.68,2];let t=AC.currentTime+.02,n=0;
- for(const w of words){const syl=Math.max(1,Math.min(3,Math.round(w.replace(/[^a-z]/gi,'').length/3)));for(let i=0;i<syl&&n<26;i++,n++){const ch=w.charCodeAt(i*2%w.length)||97,f=base*SC[ch%SC.length]*(.96+((ch*7)%9)/100);
-   const o=AC.createOscillator(),bf=AC.createBiquadFilter(),e=AC.createGain();o.type='triangle';o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*(ch%2?1.08:.9),t+.06);bf.type='bandpass';bf.frequency.value=f*2.2;bf.Q.value=1.4;
-   e.gain.setValueAtTime(.0001,t);e.gain.exponentialRampToValueAtTime(.09,t+.01);e.gain.exponentialRampToValueAtTime(.0001,t+.065);o.connect(bf);bf.connect(e);e.connect(g);o.start(t);o.stop(t+.08);t+=.075}t+=.05;if(n>=26)break}}
-/* building sounds (hamilton 2026-12-07): each permit has its own; the shovel digs; finished buildings get hammer knocks and a little chime */
-function placeSound(k,remove){if(!acOk())return;const t=AC.currentTime,r=.95+Math.random()*.1;
- if(remove&&k!=='shovel'){nz(t,.14,'bandpass',1800*r,1,.07,500);tone(t,.12,'sine',520*r,260,.05);return}/* lifting back out: a quick downward swish */
- if(k==='path'){nz(t,.16,'lowpass',1100*r,.9,.12,350);tone(t+.02,.09,'sine',120,70,.08)}/* dirt patted down */
- else if(k==='cobble'){for(const[d,f]of[[0,900],[.06,1250],[.11,760]]){tone(t+d,.04,'triangle',f*r,f*.7,.07);nz(t+d,.03,'bandpass',2200,3,.06)}}/* stones clacking into place */
- else if(k==='grass'){nz(t,.22,'bandpass',3200*r,.7,.06,1800);nz(t+.08,.18,'bandpass',2400*r,.8,.04)}/* a rustle of turf */
- else if(k==='sand'){nz(t,.3,'highpass',2800*r,.6,.06,5200)}/* sand poured out */
- else if(k==='water'){tone(t,.16,'sine',260*r,720,.12);tone(t+.09,.12,'sine',420*r,900,.07);nz(t,.25,'bandpass',1200,1,.05,500)}/* a bloop and splash */
- else if(k==='tree'||k==='palm'){nz(t,.25,'bandpass',2600,.8,.06,1400);tone(t+.12,.1,'sine',520*r,1040,.08)}/* leaves rustle, then a pop */
- else if(k==='shovel'){nz(t,.09,'highpass',3000,.7,.08);nz(t+.08,.16,'lowpass',800,.9,.12,250);tone(t+.08,.1,'sine',110,60,.08)}/* blade in, dirt out */
- else if(k==='build'){for(let i=0;i<3;i++){tone(t+i*.13,.06,'square',780,500,.04);nz(t+i*.13,.04,'bandpass',1600,2,.08);tone(t+i*.13,.1,'sine',160,110,.07)}
-  [523,659,784].forEach((f,i)=>tone(t+.42+i*.08,.3,'sine',f,f,.06))}/* hammer, hammer, hammer, ta-da */
- else if(k==='lift'){tone(t,.35,'sine',700,180,.08);nz(t,.3,'bandpass',900,1,.05,300)}
- else tapSound()}
-/* ambient island (hamilton 2026-12-07): waves louder near the shore, a soft breeze, birds by day, crickets at night; hushed indoors */
-const AMB={on:false,bird:3,crk:1};
-const amSet=(p,v,t,k)=>{p.cancelScheduledValues(t);p.setTargetAtTime(v,t,k)};
-function ambTick(dt){AMB.acc=(AMB.acc||0)+dt;const tick=AMB.acc>=.25;if(tick)AMB.acc=0;/* only touch the audio 4 times a second: piling up a change every frame bogged the game down */
- if(!AC||AC.state!=='running'||!me||mode!=='play'&&mode!=='intro'){if(AMB.on&&AC&&tick){amSet(AMB.wg.gain,0,AC.currentTime,.4);amSet(AMB.bg.gain,0,AC.currentTime,.4)}return}
- const off=P.set&&P.set.sound===false;
- if(!AMB.on){AMB.on=true;const mk=(type,f,q)=>{const s=AC.createBufferSource();s.buffer=noiseBuf();s.loop=true;const bf=AC.createBiquadFilter();bf.type=type;bf.frequency.value=f;bf.Q.value=q;const g=AC.createGain();g.gain.value=0;s.connect(bf);bf.connect(g);g.connect(AC.destination);s.start();return[g,bf]};
-  [AMB.wg,AMB.wf]=mk('lowpass',520,.6);[AMB.bg,AMB.bf]=mk('bandpass',380,.4)}
- if(!tick&&AMB.on&&off)return;const t=AC.currentTime,inside=!!indoor,d=Math.hypot(me.pos.x,me.pos.z),shore=clamp(1-(37*shapeF(Math.atan2(me.pos.z,me.pos.x))-d)/22,.15,1),swell=.5+.5*Math.sin(T*.42)*Math.sin(T*.17+1);
- if(tick){amSet(AMB.wg.gain,off?0:(inside?.004:.01+.035*shore*(.45+.55*swell)),t,.3);amSet(AMB.wf.frequency,380+520*swell,t,.4);
-  amSet(AMB.bg.gain,off?0:(inside?.002:.007+.006*Math.sin(T*.23)),t,.5)}
- if(off||inside)return;const m=hostMinutes(),day=m>390&&m<1170,night=m>1230||m<330;
- if(day&&(AMB.bird-=dt)<=0){AMB.bird=3+Math.random()*7;const f=2300+Math.random()*1400,n=2+Math.floor(Math.random()*3);for(let i=0;i<n;i++)tone(t+i*.11,.08,'sine',f*(1+i*.04),f*1.35,.018)}
- if(night&&(AMB.crk-=dt)<=0){AMB.crk=.7+Math.random()*.9;for(let i=0;i<3;i++)tone(t+i*.045,.03,'sine',4300,4250,.008)}}
-function landSound(x,z){if(!acOk())return;const v=sfxVol(x,z);if(v<=0)return;const k=groundKind(x,z),t=AC.currentTime;
- if(k==='water'){stepSound(x,z,true,'water');return}tone(t,.12,'sine',130,55,.12*v);nz(t,.09,'lowpass',700,.8,.08*v,250);stepSound(x,z,true,k)}
-
-function tapSound(){if(P.set&&P.set.sound===false)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running'){AC.resume();return}
- const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.setValueAtTime(420,t);o.frequency.exponentialRampToValueAtTime(820,t+.06);
- g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.16,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+.1);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.11)}catch(e){}}
+function sfxVol(x,z){if(!me||!isFinite(x)||!isFinite(z))return 0;const d=Math.hypot(x-me.pos.x,z-me.pos.z);return d>16?0:1-d/16}
+const rr=(a=.08)=>1-a+Math.random()*a*2;
+/* footsteps (soft and low), swim strokes, jump, flip, landing */
+function stepSound(x,z,run,k){if(!sndOn())return;const v=sfxVol(x,z)*(run?.8:.6);if(v<=0)return;sfx('step_'+(k||groundKind(x,z)),v,rr())}
+function jumpSound(x,z,flip){if(sndOn())sfx(flip?'flip':'jump',sfxVol(x,z),rr(.04))}
+function landSound(x,z){if(!sndOn())return;const v=sfxVol(x,z);if(v<=0)return;const k=groundKind(x,z);if(k==='water'){sfx('step_water',v,rr());return}sfx('land',v,rr(.05));sfx('step_'+k,v*.8,rr())}
+function doorSound(){sfx('door',1,rr(.03))}
+function shutterSound(){sfx('shutter',1,rr(.02))}
+function tapSound(){sfx('tap',1)}
+/* NPC talk: Thomas's gibberish, one short blip per syllable, pitched from the letters so the same line sounds the same */
+function gibberish(text,x,z){if(!sndOn()||!text)return;const v=sfxVol(x,z);if(v<=0)return;const words=String(text).replace(/<[^>]*>/g,'').split(/\s+/).filter(Boolean);let t=0,n=0;
+ for(const w of words){const syl=Math.max(1,Math.min(3,Math.round(w.replace(/[^a-z]/gi,'').length/3)));for(let i=0;i<syl&&n<20;i++,n++){const ch=w.charCodeAt(i*2%w.length)||97;
+   SND.q.length<SND.PER*2&&SND.q.push(['blip'+(ch%6),v*.9,.96+((ch*7)%9)/100,t]);t+=.075}t+=.05;if(n>=20)break}}
+/* building: a sound per permit, shovel digs, hammer-and-chime for finished buildings, a swoosh for picking one up */
+function placeSound(k,remove){if(remove&&k!=='shovel'){sfx('p_remove',1,rr());return}const m={path:'p_path',cobble:'p_cobble',grass:'p_grass',sand:'p_sand',water:'p_water',tree:'p_tree',palm:'p_tree',shovel:'p_shovel',build:'p_build',lift:'p_lift'}[k];sfx(m||'tap',1,rr(.04))}
+/* ambient island: waves louder near the shore, a soft breeze, birds by day, crickets at night; hushed indoors */
+const AMB={on:false,bird:3,crk:1,acc:0};
+function ambTick(dt){AMB.acc+=dt;if(AMB.acc<.25)return;const step=AMB.acc;AMB.acc=0;/* 4 times a second, never per frame */
+ try{if(!AC||AC.state!=='running'||!SND.master)return;const t=AC.currentTime,play=sndOn()&&!!me&&(mode==='play'||mode==='intro');
+  if(!AMB.on){if(!play)return;AMB.on=true;const n=AC.sampleRate*2,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
+   const mk=(type,f,q)=>{const s=AC.createBufferSource();s.buffer=b;s.loop=true;const bf=AC.createBiquadFilter();bf.type=type;bf.frequency.value=f;bf.Q.value=q;const g=AC.createGain();g.gain.value=0;s.connect(bf);bf.connect(g);g.connect(SND.master);s.start();return[g,bf]};
+   [AMB.wg,AMB.wf]=mk('lowpass',520,.6);[AMB.bg,AMB.bf]=mk('bandpass',380,.4)}
+  const set=(p,v,k)=>{if(!isFinite(v))return;p.cancelScheduledValues(t);p.setTargetAtTime(v,t,k)};
+  if(!play){set(AMB.wg.gain,0,.3);set(AMB.bg.gain,0,.3);return}
+  const inside=!!indoor,d=Math.hypot(me.pos.x,me.pos.z),shore=clamp(1-(37*shapeF(Math.atan2(me.pos.z,me.pos.x))-d)/22,.15,1),swell=.5+.5*Math.sin(T*.42)*Math.sin(T*.17+1);
+  set(AMB.wg.gain,inside?.004:.01+.035*shore*(.45+.55*swell),.3);set(AMB.wf.frequency,380+520*swell,.4);set(AMB.bg.gain,inside?.002:.007+.006*Math.sin(T*.23),.5);
+  if(inside)return;const m=hostMinutes(),day=m>390&&m<1170,night=m>1230||m<330;
+  if(day&&(AMB.bird-=step)<=0){AMB.bird=3+Math.random()*7;sfx('bird',1,.8+Math.random()*.45)}
+  if(night&&(AMB.crk-=step)<=0){AMB.crk=.7+Math.random()*.9;sfx('cricket',1,rr(.03))}}catch(e){}}
 // iPhone Safari has no vibration API, but toggling a native switch control gives a real haptic tick (iOS 18+)
 const hapSw=(()=>{const l=document.createElement('label');l.setAttribute('aria-hidden','true');l.style.cssText='position:fixed;left:-200px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
  const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');i.tabIndex=-1;l.appendChild(i);document.body.appendChild(l);return l})();
