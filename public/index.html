@@ -1231,8 +1231,8 @@ function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=touchMo
 $('#act').addEventListener('click',()=>doAction());
 function shakeTree(t){t.shake=.6}
 function doAction(){if(mode!=='play'||!me||paused)return;if(missionOn()){talkThomas();return}if(hall)return;if(hp){hpConfirm();return}if(mapOpen){closeMap();return}
+ {const dp=nearDrop();if(dp&&!(P.eq==='camera'&&me.c.camT>2.1)){pickUp(dp);return}}/* camera held but not raised still picks things up */
  if(P.eq==='camera'){snap();return}
- {const dp=nearDrop();if(dp){pickUp(dp);return}}
  if(target&&target.mail){openMailbox();return}
  if(target&&target.townhall){enterHome(townhall);return}
  if(target&&target.desk){openTown();return}
@@ -1322,7 +1322,7 @@ function renderBag(){noteInv();const cell=i=>{const k=P.inv[i];return k?`<button
  $('#bag').innerHTML=cell(0)+cell(1)+(P.pack?'<div class="bsep" aria-hidden="true"></div>'+[2,3,4,5].map(cell).join(''):'');renderBagIcon()}
 function renderEq(){renderBagIcon();const c=$('#eqChip'),show=mode==='play'&&(!!P.eq||mapOpen)&&!bagOpen&&P.eq!=='sign'&&!hall;c.setAttribute('aria-label',mapOpen?'Put the map away':'Put away');c.classList.toggle('hide',!show);document.documentElement.classList.toggle('camon',P.eq==='camera');$('#bBag').classList.toggle('on',bagOpen)}
 /* putting the backpack on: it leaves your pockets, shows on your back and opens 4 more slots */
-function wearPack(){const i=P.inv.indexOf('backpack');if(i<0||P.pack)return;P.inv[i]=null;P.pack='brown';P.app.pack='brown';const pi=P.packInv||[];for(let n=0;n<4;n++)P.inv[POCKETS+n]=pi[n]||null;P.packInv=null;save('backpack on',true);
+function wearPack(ground){const i=P.inv.indexOf('backpack');if((i<0&&!ground)||P.pack)return;if(i>=0&&!ground)P.inv[i]=null;P.pack='brown';P.app.pack='brown';const pi=P.packInv||[];for(let n=0;n<4;n++)P.inv[POCKETS+n]=pi[n]||null;P.packInv=null;save('backpack on',true);
  if(me){makeMe();NET.send({t:'look',app:P.app,name:P.username})}renderBagIcon();renderBag();tapSound();const bb=$('#bBag');bb.classList.remove('boing');void bb.offsetWidth;bb.classList.add('boing');setTimeout(()=>bb.classList.remove('boing'),400);
  if(!bagOpen)toggleBag(true)}
 function packOff(){/* shared by taking the backpack off and dropping it: what's inside goes with it */
@@ -1330,7 +1330,7 @@ function packOff(){/* shared by taking the backpack off and dropping it: what's 
  if(P.eq&&inside.includes(P.eq))equip(null);if(mapOpen&&inside.includes('map'))closeMap();for(let n=POCKETS;n<INV_N;n++)P.inv[n]=null;P.pack=null;P.app.pack=null;
  if(me){makeMe();NET.send({t:'look',app:P.app,name:P.username})}return inside}
 function unwearPack(j){const inside=packOff();if(!inside)return;P.inv[j]='backpack';P.packInv=inside;save('backpack off',true);renderBagIcon();renderBag();tapSound()}
-function dropWornPack(){const inside=packOff();if(!inside)return;save('backpack dropped',true);spawnDrops(['backpack',...inside.filter(Boolean)]);renderBagIcon();renderBag()}
+function dropWornPack(){if(indoor){toast('Drop things outside');renderBag();return}const inside=packOff();if(!inside)return;save('backpack dropped',true);spawnDrops(['backpack',...inside.filter(Boolean)]);renderBagIcon();renderBag()}
 function toggleBag(v){const was=bagOpen;bagOpen=v===undefined?!bagOpen:v;if(was&&!bagOpen&&P.newI&&P.newI.length){P.newI=[];store.set('th_player',P)}if(bagOpen&&!$('#chatBar').classList.contains('hide'))closeChat();renderBag();$('#bag').classList.toggle('hide',!bagOpen);document.documentElement.classList.toggle('bagopen',bagOpen);renderEq();placeBag()}
 /* the bag sits right next to the backpack button, and steps left past any other buttons out along the bottom (hamilton) */
 function placeBag(){const bg=$('#bag');if(!bagOpen||bg.classList.contains('hide'))return;let left=innerWidth;for(const id of['#bBag','#eqChip','#bRot']){const e=$(id);if(!e||e.classList.contains('hide')||getComputedStyle(e).display==='none')continue;const r=e.getBoundingClientRect();if(r.width&&r.bottom>innerHeight-140)left=Math.min(left,r.left)}if(left<innerWidth){const rt=innerWidth-left+10;bg.style.right=rt+'px';bg.style.maxWidth=Math.max(160,innerWidth-rt-12)+'px'}}
@@ -1374,10 +1374,12 @@ function addDrop(item){if(drops.some(d=>d.id===item.id))return drops.find(d=>d.i
 function removeDrop(id){const d=drops.find(q=>q.id===id);if(!d)return null;islandG.remove(d.g);drops.splice(drops.indexOf(d),1);return d}
 function nearDrop(){if(!me)return null;let best=null,bd=1.9;for(const d of drops){if(d.pending)continue;const dd=Math.hypot(d.x-me.pos.x,d.z-me.pos.z);if(dd<bd){bd=dd;best=d}}return best}
 function grantItem(k,at){const i=at!=null?at:freeSlot();if(i<0)return false;if(k)P.inv[i]=k;store.set('th_player',P);renderBag();tapSound();const bb=$('#bBag');bb.classList.remove('boing');void bb.offsetWidth;bb.classList.add('boing');setTimeout(()=>bb.classList.remove('boing'),400);return true}
-function pickUp(d){if(freeSlot()<0){toast(P.pack?'Your backpack is full':'Your pockets are full');return}
+function packStraightOn(k){return k==='backpack'&&!P.pack&&freeSlot()<0}/* hamilton: full pockets + a backpack on the ground = wear it */
+function takeItem(k){if(packStraightOn(k)){wearPack(true);toast('Backpack on: more room!');return true}return grantItem(k)}
+function pickUp(d){if(freeSlot()<0&&!packStraightOn(d.k)){toast(P.pack?'Your backpack is full':'Your pockets are full');return}
  /* reach down with a hand, same as a whack, so everyone sees the grab */stopEmote();me.yaw=Math.atan2(d.x-me.pos.x,d.z-me.pos.z);me.c.act=null;startAct(me.c,'whack',()=>{});NET.fx(4);
  if(NET.on&&NET.ws&&NET.ws.readyState===1){d.pending=true;NET.send({t:'pick',id:d.id});setTimeout(()=>{d.pending=false},3000);return}
- removeDrop(d.id);grantItem(d.k)}
+ removeDrop(d.id);takeItem(d.k)}
 function updateDrops(dt){const now=performance.now();for(const d of[...drops]){if(now>d.exp){removeDrop(d.id);puff&&puff(d.x,d.z,'#fff7e8',8);if(d.mine)toast('Your '+INAME[d.k].toLowerCase()+' washed away');continue}d.g.visible=d.exp-now>20e3||Math.floor(now/180)%2===0;d.t+=dt;d.it.position.y=.14+Math.max(0,Math.sin(d.t*2.2))*.06;d.g.rotation.y+=dt*.6}}
 $('#bBag').onclick=()=>{if(bagDrag.ate){bagDrag.ate=false;return}toggleBag()};renderBagIcon();
 $('#bJump').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();jump()});$('#eqChip').onclick=()=>{if(mapOpen){closeMap();return}equip(null)};$('#bRot').onclick=e=>{e.stopPropagation();rotateBuild()};/* the red X also folds the map away */
@@ -1856,7 +1858,8 @@ const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,
   if(m.t==='leave'){const b=who(m.id);if(b){scene.remove(b.c.g);bots.splice(bots.indexOf(b),1);party.splice(party.indexOf(b),1);toast(b.name+' sailed home');renderHUD()}}
   if(m.t==='host'){hostId=m.host;if(m.tzo!=null)this.tzo=m.tzo;const h=hostOf();if(h)renderHUD()}
   if(m.t==='drop'){if(m.op==='add')addDrop(m.item);if(m.op==='remove'){const d=removeDrop(m.id);if(d&&d.mine&&m.name)toast(m.name+' picked up your '+INAME[d.k].toLowerCase())}}
-  if(m.t==='pick'){const d=removeDrop(m.id);if(m.ok){if(!grantItem(m.k))NET.send({t:'drop',...{id:'d_'+Date.now().toString(36)+'r',k:m.k,x:me.pos.x,z:me.pos.z}})}else if(d)toast('Someone grabbed it first')}
+  if(m.t==='drop_no'){const d=removeDrop(m.id);if(d&&d.mine){if(!takeItem(d.k))toast('Couldn\'t drop that here')}return}/* the server refused it: back into your bag, never lost */
+  if(m.t==='pick'){const d=removeDrop(m.id);if(m.ok){if(!takeItem(m.k))NET.send({t:'drop',...{id:'d_'+Date.now().toString(36)+'r',k:m.k,x:me.pos.x,z:me.pos.z}})}else if(d)toast('Someone grabbed it first')}
   if(m.t==='sign'&&SIGNS_ON){if(m.op==='add'&&!signs.some(s=>s.id===m.item.id))addSign(m.item,true);const s=signs.find(q=>q.id===m.id);if(s&&m.op==='edit')retextSign(s,m.text);if(s&&m.op==='remove')dropSign(s)}
   if(m.t==='look'){const b=who(m.id);if(b){b.app=m.app;b.name=m.name;scene.remove(b.c.g);const hk=b.c.heldK;b.c=buildChar(b.app,b.name);setHeld(b.c,hk);b.c.g.position.copy(b.pos);scene.add(b.c.g);renderHUD()}}
   if(m.t==='chat'){const b=who(m.id);if(b){sayOver(b,m.text);if(wantsFollow(b,m.text)&&!(thomas.talk>0))startFollow(b)}}
