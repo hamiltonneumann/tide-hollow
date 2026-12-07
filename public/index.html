@@ -2216,14 +2216,19 @@ const FURN={
  roundRug:{name:'Round rug',cat:'floor',foot:[],make(o={}){const r0=o.r||3.3,t=fCanvas(256,256,(x,w,h)=>{const c=w/2,ring=(r,col)=>{x.fillStyle=col;x.beginPath();x.arc(c,c,r,0,7);x.fill()};ring(128,'#3a2342');ring(122,o.c1||'#3fb3a6');ring(104,'#fffaf0');ring(96,o.c2||'#e8705b');ring(70,'#fffaf0');ring(62,o.c3||'#ffc93c');
    x.strokeStyle='#fffaf0';x.lineWidth=5;for(let i=0;i<16;i++){const a=i/16*Math.PI*2;x.beginPath();x.arc(c+Math.cos(a)*113,c+Math.sin(a)*113,4,0,7);x.stroke()}x.fillStyle=o.c2||'#e8705b';for(let i=0;i<8;i++){const a=i/8*Math.PI*2;x.beginPath();x.moveTo(c,c);x.arc(c,c,40,a-.18,a+.18);x.fill()}},1.8);
   const q=new THREE.Group(),m=new THREE.Mesh(new THREE.CircleGeometry(r0,48),new THREE.MeshToonMaterial({map:t}));m.rotation.x=-Math.PI/2;m.position.y=.02;m.receiveShadow=true;q.add(m);return q}},
- doormat:{name:'Doormat',cat:'floor',foot:[],make(o={}){const q=new THREE.Group();fPut(q,FB(2.6,.04,1.1),o.color||'#3fb3a6',0,.02,0,{cast:false});fPut(q,FB(2.2,.045,.12),'#fffaf0',0,.03,0,{cast:false});return q}}
+ doormat:{name:'Doormat',cat:'floor',foot:[],make(o={}){const q=new THREE.Group();fPut(q,FB(2.6,.04,1.1),o.color||'#3fb3a6',0,.02,0,{cast:false});
+  if(o.tex){const p=new THREE.Mesh(new THREE.PlaneGeometry(2.4,.94),new THREE.MeshToonMaterial({map:o.tex,transparent:true}));p.rotation.x=-Math.PI/2;p.position.y=.045;p.userData.noFelt=true;q.add(p)}else fPut(q,FB(2.2,.045,.12),'#fffaf0',0,.03,0,{cast:false});return q}}
 };
 function placeFurn(room,id,x,z,ry=0,o={}){const a=FURN[id],q=a.make(o);q.position.set(x,o.y||0,z);q.rotation.y=ry;q.userData.furn=id;room.add(q);const c=Math.cos(ry),s=Math.sin(ry),cols=[];for(const[fx,fz,r]of a.foot)cols.push({x:room.position.x+x+fx*c+fz*s,z:room.position.z+z-fx*s+fz*c,r});return{obj:q,cols}}
 /* ---------- the town hall inside: just a layout of FURN pieces ----------
    back wall: stage + lectern, the island's own map framed between two banners. right: the permit desk (walk up to it for the town hall menu).
    left: notice board, bookshelf. middle: a round rug and benches facing the stage. Pendant lamps, tall windows, plants. */
 const HALL_DESK={x:4.9,z:-1.4};
-let hallMap=null;function hallMapRefresh(){if(!hallMap)return;try{const src=mapBase(),x=hallMap.image.getContext('2d');x.drawImage(src,0,0,hallMap.image.width,hallMap.image.height);fGrain(x,hallMap.image.width,hallMap.image.height,.7);hallMap.needsUpdate=true}catch(e){}}
+/* the island's name, woven into the welcome mat (hamilton: put the island name inside) */
+let hallMat=null;function matText(x,w,h){x.clearRect(0,0,w,h);const nm=((island&&island.name)||'Our island').toUpperCase();x.fillStyle='#fffaf0';x.textAlign='center';x.textBaseline='middle';
+ x.font='800 34px Fredoka, system-ui, sans-serif';x.fillText('WELCOME TO',w/2,h*.3);let fs=76;x.font=`800 ${fs}px Fredoka, system-ui, sans-serif`;while(x.measureText(nm).width>w*.9&&fs>30){fs-=4;x.font=`800 ${fs}px Fredoka, system-ui, sans-serif`}x.fillText(nm,w/2,h*.66);
+ x.strokeStyle='rgba(255,250,240,.8)';x.lineWidth=5;x.setLineDash([14,10]);x.strokeRect(10,10,w-20,h-20);x.setLineDash([]);const r=mulberry(3);for(let i=0;i<900;i++){x.fillStyle=`rgba(40,90,85,${.08+r()*.1})`;x.fillRect(r()*w,r()*h,2,2)}}
+let hallMap=null;function hallMapRefresh(){if(hallMat){matText(hallMat.image.getContext('2d'),hallMat.image.width,hallMat.image.height);hallMat.needsUpdate=true}if(!hallMap)return;try{const src=mapBase(),x=hallMap.image.getContext('2d');x.drawImage(src,0,0,hallMap.image.width,hallMap.image.height);fGrain(x,hallMap.image.width,hallMap.image.height,.7);hallMap.needsUpdate=true}catch(e){}}
 const HALL_LAYOUT=(W,D,H)=>[
  ['column',-W/2+.45,-D/2+.45],['column',W/2-.45,-D/2+.45],['column',-W/2+.45,D/2-.6],['column',W/2-.45,D/2-.6],
  ['window',-W/2+.02,-2.6,Math.PI/2,{y:2.3}],['window',-W/2+.02,1.6,Math.PI/2,{y:2.3}],['window',W/2-.02,-2.6,-Math.PI/2,{y:2.3}],['window',W/2-.02,1.6,-Math.PI/2,{y:2.3}],
@@ -2232,7 +2237,7 @@ const HALL_LAYOUT=(W,D,H)=>[
  ['permitDesk',HALL_DESK.x,HALL_DESK.z],['noticeBoard',-W/2+.03,-1.8,Math.PI/2,{y:2.05}],['bookshelf',-5.4,-D/2+.45],['tallClock',5.6,-D/2+.4],
  ['roundRug',-.3,1.3],...[-.6,1.2,3].flatMap(z=>[['bench',-2.9,z],['bench',2.1,z]]),
  ['plant',-7.1,4.9],['plant',7.1,4.9],['plant',-3.9,-D/2+.7,0,{s:.9}],['plant',3.9,-D/2+.7,0,{s:.9}],['plant',7.05,-.1,0,{s:.85}],
- ['pendantLamp',-3.2,0,0,{y:H}],['pendantLamp',3.2,0,0,{y:H}],['pendantLamp',0,2.6,0,{y:H}],['doormat',0,D/2-.65]];
+ ['pendantLamp',-3.2,0,0,{y:H}],['pendantLamp',3.2,0,0,{y:H}],['pendantLamp',0,2.6,0,{y:H}],['doormat',0,D/2-.65,0,{tex:'hallMat'}]];
 function buildHall(){if(hallG)return hallG;const g=new THREE.Group(),R0=HALLR;g.position.set(R0.x,R0.y,R0.z);const W=R0.W,D=R0.D,H=4.2,cols=[];
  /* the shell: floor, striped walls over a teal wainscot (a room, not furniture) */
  const ft=roomTex('floor');ft.repeat.set(4,3);fPut(g,FB(W,.3,D),new THREE.MeshToonMaterial({map:ft,color:0xe6d2bc}),0,-.15,0,{cast:false});
@@ -2240,8 +2245,8 @@ function buildHall(){if(hallG)return hallG;const g=new THREE.Group(),R0=HALLR;g.
  const wt=fCanvas(256,256,(x,w,h)=>{x.fillStyle='#fbf0dc';x.fillRect(0,0,w,h);for(let i=0;i<w;i+=32){x.fillStyle='rgba(240,190,150,.28)';x.fillRect(i,0,12,h)}});wt.wrapS=wt.wrapT=THREE.RepeatWrapping;wt.repeat.set(4,1);const wm=new THREE.MeshToonMaterial({map:wt,color:0xffffff});
  const wall=(w,x,z,ry)=>{const q=new THREE.Group();q.position.set(x,0,z);q.rotation.y=ry;fPut(q,FB(w,H,.24),wm,0,H/2,0);fPut(q,FB(w,1.15,.06),'#7cc7c0',0,.58,.15);fPut(q,FB(w,.1,.13),'#fffaf0',0,1.18,.18);fPut(q,FB(w,.16,.1),'#5f8f8a',0,.08,.19);fPut(q,FB(w,.18,.16),'#fffaf0',0,H-.09,.16);g.add(q)};
  wall(W+.24,0,-D/2-.12,0);wall(D,-W/2-.12,0,Math.PI/2);wall(D,W/2+.12,0,-Math.PI/2);for(const s of[-1,1])fPut(g,FB(W/2-R0.door-.2,.4,.24),'#5f8f8a',s*(W/4+R0.door/2+.1),.2,D/2+.12,{cast:false});
- hallMap=fCanvas(512,366,(x,w,h)=>{x.fillStyle='#f3e2b8';x.fillRect(0,0,w,h)},0);
- for(const[id,x,z,ry,o]of HALL_LAYOUT(W,D,H)){const op={...(o||{})};if(op.map==='hallMap')op.map=hallMap;const p=placeFurn(g,id,x,z,ry||0,op);if(op.s){p.obj.scale.setScalar(op.s);for(const c of p.cols)c.r*=op.s}cols.push(...p.cols)}
+ hallMap=fCanvas(512,366,(x,w,h)=>{x.fillStyle='#f3e2b8';x.fillRect(0,0,w,h)},0);hallMat=fCanvas(640,250,matText,0);
+ for(const[id,x,z,ry,o]of HALL_LAYOUT(W,D,H)){const op={...(o||{})};if(op.map==='hallMap')op.map=hallMap;if(op.tex==='hallMat')op.tex=hallMat;const p=placeFurn(g,id,x,z,ry||0,op);if(op.s){p.obj.scale.setScalar(op.s);for(const c of p.cols)c.r*=op.s}cols.push(...p.cols)}
  for(const[x,z]of[[-3,0],[3,0]]){const pl=new THREE.PointLight(0xffe2b0,.42,18,1.5);pl.position.set(x,H-1.3,z);g.add(pl)}
  furnTexture(g);const v=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshBasicMaterial({color:0x1d1320}));v.rotation.x=-Math.PI/2;v.position.y=-.32;v.userData.noFelt=true;g.add(v);
  addOutline(g);scene.add(g);hallG=g;hallCols=cols;return g}
