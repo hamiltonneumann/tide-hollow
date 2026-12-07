@@ -241,7 +241,7 @@ export class Island extends DurableObject {
   hostTzo() { const id = this.hostId(); for (const p of this.players.values()) if (p.id === id) return p.tzo; return null; }
   hostId() { let h = null; for (const p of this.players.values()) if (p.ready && (!h || p.joined < h.joined)) h = p; return h && h.id; }
   list() { return [...this.players.values()].filter(p => p.ready).sort((a, b) => a.joined - b.joined).map(p => this.pub(p)); }
-  pub(p) { return { id: p.id, s: p.slot, eq: p.eq | 0, home: p.home || '', name: p.name, app: p.app, level: p.level, xp: p.xp, x: p.x, z: p.z, yaw: p.yaw }; }
+  pub(p) { return { id: p.id, s: p.slot, eq: p.eq | 0, in: p.in | 0, home: p.home || '', name: p.name, app: p.app, level: p.level, xp: p.xp, x: p.x, z: p.z, yaw: p.yaw }; }
   freeSlot() { const used = new Set([...this.players.values()].map(p => p.slot)); for (let i = 0; i < MAX_PLAYERS; i++) if (!used.has(i)) return i; return -1; }
   othersRaw(ws, s) { for (const [w, p] of this.players) if (w !== ws && p.ready) try { w.send(s); } catch {} }
   send(ws, o) { try { ws.send(JSON.stringify(o)); } catch {} }
@@ -254,7 +254,7 @@ export class Island extends DurableObject {
       if (!p || !p.ready || raw.byteLength > 16 || raw.byteLength % 2) return;
       const a = new Int16Array(raw), k = a[0];
       if (k === 1 && a.length === 6) { p.x = a[1] / 100; p.z = a[2] / 100; p.yaw = a[3] / 100; }
-      else if (k === 2 && a.length === 3 && a[1] >= 1 && a[1] <= 10) { if (a[1] === 7) p.eq = a[2] >= 0 && a[2] <= 3 ? a[2] : 0; } // held item is remembered for late joiners
+      else if (k === 2 && a.length === 3 && a[1] >= 1 && a[1] <= 11) { if (a[1] === 7) p.eq = a[2] >= 0 && a[2] <= 3 ? a[2] : 0; if (a[1] === 11) p.in = a[2] === 1 ? 1 : 0; } // 11: inside a home (hidden), remembered for late joiners // held item is remembered for late joiners
       else return;
       const out = new Int16Array(a.length + 1); out[0] = k; out[1] = p.slot; out.set(a.subarray(1), 2);
       for (const [w, q] of this.players) if (w !== ws && q.ready) try { w.send(out); } catch {}
