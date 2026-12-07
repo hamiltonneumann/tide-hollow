@@ -847,7 +847,7 @@ function poseChar(c,dt){const A0=c.arms[0],A1=c.arms[1],L0=c.legs[0],L1=c.legs[1
  if(e){e.t+=dt;const t=e.t;
   if(e.k==='wave'){A1.rotation.z=1.72+Math.sin(t*13)*.18;A1.rotation.x=-.12;c.head.rotation.z=-.08;if(t>2.4)c.emote=null}/* hand waves beside the head, never through it */
   else if(e.k==='dance'){const b=Math.sin(t*8);py=Math.abs(b)*.14;ry=Math.sin(t*4)*.45;A0.rotation.z=-1.3-b*.9;A1.rotation.z=1.3-b*.9;A0.rotation.x=A1.rotation.x=0;L0.rotation.x=b*.35;L1.rotation.x=-b*.35;c.head.rotation.z=b*.15}
-  else if(e.k==='sit'){py=-(.42*h-.15);L0.rotation.x=L1.rotation.x=-1.45;L0.rotation.z=-.12;L1.rotation.z=.12;A0.rotation.x=A1.rotation.x=-.55;c.head.rotation.z=Math.sin(t*1.2)*.05}
+  else if(e.k==='sit'){py=e.seat?e.seat+SIT_LIFT-.357*h:-(.42*h-.15);/* on a seat the hips rest on top of it */L0.rotation.x=L1.rotation.x=e.seat?-1.25:-1.45;L0.rotation.z=-.12;L1.rotation.z=.12;A0.rotation.x=A1.rotation.x=-.55;c.head.rotation.z=Math.sin(t*1.2)*.05}
   else if(e.k==='sleep'){rx=-Math.PI/2;piv=0;py=.32;pz=.5*h;L0.rotation.x=L1.rotation.x=0;A0.rotation.z=-.2;A1.rotation.z=.2;A0.rotation.x=A1.rotation.x=0;c.head.rotation.z=.25;
    e.z=(e.z||.4)-dt;if(e.z<=0){e.z=1.2;c.head.getWorldPosition(V2);floatAt('z',V2.x+.3,V2.y+.5,V2.z)}}}
  const rc=c.react;/* town hall reactions: upper body only, so you stay seated */
@@ -1177,11 +1177,13 @@ const SWIM_AT=37.3,SWIM_MAX=42.5;
 const isSwim=(x,z)=>x<ROOM.x-100&&!onDock(x,z)&&(Math.hypot(x,z)>SWIM_AT*shapeF(Math.atan2(z,x))||isPond(x,z));
 function baseY(o,dt){const sw=o.c.swim,ty=sw?-.45-.85*o.c.h+.1+Math.sin(T*3+o.c.h*9)*.04:groundY(o.pos.x,o.pos.z);o.by=o.by===undefined?ty:lerp(o.by,ty,Math.min(1,dt*(sw?6:ty>o.by?16:12)));return o.by}
 // First jump is a kick; jump again in the air for a double jump that flips
-function jump(){if(!me||mode!=='play'||me.c.swim||P.eq==='camera'||hall||missionOn())return;if(mapOpen){closeMap();return}
+function jump(){if(!me||mode!=='play'||me.c.swim||P.eq==='camera'||hall||missionOn())return;if(me.sit){standUp();return}if(mapOpen){closeMap();return}
  if(me.jy>0){if(me.dbl)return;me.dbl=true;me.vy=8.2;me.c.air=0;me.c.jst='flip';NET.fx(1,1);return}
  me.vy=8.5;me.jy=.001;me.dbl=false;me.c.air=0;me.c.jst='kick';stopEmote();NET.fx(1,0)}
 function resolve(x,z,r){for(const c of colliders){const dx=x-c.x,dz=z-c.z,d=Math.hypot(dx,dz),m=r+c.r;if(d<m&&d>1e-4){x=c.x+dx/d*m;z=c.z+dz/d*m}}return[x,z]}
 function updateMe(dt){if(hall&&hall.phase==='meet'){hallMe(dt);return}let mx=0,mz=0;
+ if(me.sit){const push=keys.KeyW||keys.ArrowUp||keys.KeyS||keys.ArrowDown||keys.KeyA||keys.ArrowLeft||keys.KeyD||keys.ArrowRight||(sticks.L&&Math.hypot(sticks.L.dx,sticks.L.dy)>12);
+  if(push||!me.sit.room.parent)standUp();else{const p=me.sit;me.pos.set(p.x,groundY(p.x,p.z),p.z);me.yaw=p.yaw;if(!me.c.emote||me.c.emote.k!=='sit')me.c.emote={k:'sit',t:0,seat:p.y};me.c.swim=false;me.c.g.position.copy(me.pos);me.c.g.rotation.y=me.yaw;animChar(me.c,dt,false,0);updateTarget();return}}
  if(keys.KeyW||keys.ArrowUp)mz-=1;if(keys.KeyS||keys.ArrowDown)mz+=1;if(keys.KeyA||keys.ArrowLeft)mx-=1;if(keys.KeyD||keys.ArrowRight)mx+=1;
  if(sticks.L){mx+=sticks.L.dx/50;mz+=sticks.L.dy/50}
  if(missionWas){mx=mz=0}/* a tutorial talk holds you in place until it's read */
@@ -1215,8 +1217,10 @@ function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=touchMo
  if(thomas&&!(thomas.flee>0)&&Math.hypot(thomas.pos.x-me.pos.x,thomas.pos.z-me.pos.z)<2.4){target=thomas;act.textContent=k+'talk to Thomas';act.classList.remove('hide');return}
  if(isPermit(P.eq)&&!hp){const q=PERMIT[P.eq],c=pathCell(),st=permitAt(q,c);target={pathTile:true,nohit:true,c,has:!!st.has,why:st.why||''};act.textContent=st.has?k+(q.sh?'dig up':'remove'):st.why?st.why:k+(q.tr?'plant':'place');act.classList.toggle('hide',touchMode);return}/* phones tap the ground itself */
  if(townhall&&Math.hypot(townhall.x-me.pos.x,townhall.z+2.7-me.pos.z)<2.8){target=townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
- if(indoor&&RM===HALLR&&Math.hypot(me.pos.x-(HALLR.x-HALLR.W/2+1.1),me.pos.z-(HALLR.z-1.8))<1.9){target={board:true,nohit:true};act.textContent=k+'notice board';act.classList.remove('hide');return}
+ if(indoor&&RM===HALLR&&Math.hypot(me.pos.x-(HALLR.x-HALLR.W/2+1.1),me.pos.z-(HALLR.z+HALL_BOARD_Z))<1.9){target={board:true,nohit:true};act.textContent=k+'notice board';act.classList.remove('hide');return}
  if(indoor&&RM===HALLR&&Math.hypot(me.pos.x-(HALLR.x+HALL_DESK.x),me.pos.z-(HALLR.z+HALL_DESK.z+1.2))<1.9){target={desk:true,nohit:true};act.textContent=k+'permit desk';act.classList.remove('hide');return}
+ if(me.sit){target={stand:true,nohit:true};act.textContent=k+'stand up';act.classList.remove('hide');return}
+ {const p=seatNear();if(p){target={seat:p,nohit:true};act.textContent=k+'sit down';act.classList.remove('hide');return}}
  if(indoor){target=null;act.classList.add('hide');return}
  {const d=homeDoorNear();if(d){target={door:true,h:d};act.textContent=k+'enter home';act.classList.remove('hide');return}}
  if(mailbox&&!mailbox.off&&Math.hypot(mailbox.x-me.pos.x,mailbox.z-me.pos.z)<2.3){target=mailbox;act.textContent=k+'check mail';act.classList.remove('hide');return}
@@ -1233,6 +1237,8 @@ function doAction(){if(mode!=='play'||!me||paused)return;if(missionOn()){talkTho
  if(target&&target.townhall){enterHome(townhall);return}
  if(target&&target.desk){openTown();return}
  if(target&&target.board){openBoard();return}
+ if(target&&target.stand){standUp();return}
+ if(target&&target.seat){sitAt(target.seat);return}
  if(target&&target.door){askEnter(target.h);return}
  if(target&&target.pathTile){permitAct(PERMIT[P.eq],target.c,target.has?'remove':'add');return}/* (Thomas has a .path of his own: his walking route) */
  if(target&&target.cat){talkThomas();return}
@@ -2093,7 +2099,7 @@ function updateFade(dt){dt=Math.min(.1,dt||.016);const want=new Set();/* anythin
  for(const[g,st]of fadeOn){if(!want.has(g))st.to=0;const d=dt/FADE_T;st.k=st.to?Math.min(1,st.k+d):Math.max(0,st.k-d);
   if(!st.to&&st.k<=0||!g.parent){fadeEnd(st);fadeOn.delete(g)}else fadeApply(st)}}
 let camSnap=false;/* going in or out of a home cuts straight to the new shot (hamilton: no camera glide) */
-function updateCam(dt){updateFade(dt);{const sh=!indoor;if(sun.castShadow!==sh)sun.castShadow=sh}/* no sun shadows inside homes (hamilton: glitchy) */if(indoor&&me&&mode==='play'&&P.eq!=='camera'){roomCam(dt);return}
+function updateCam(dt){updateFade(dt);{const sh=!indoor;if(sun.castShadow!==sh)sun.castShadow=sh}/* no sun shadows inside homes (hamilton: glitchy) */if(indoor&&me&&mode==='play'&&P.eq!=='camera'&&!(hall&&hall.phase==='meet')){roomCam(dt);return}
  if(cam.view&&cam.view.enabled&&!(thomas&&thomas.talk>0)){cam.clearViewOffset();if(thomas)thomas.camUp=0}/* talk shot shifts the picture down; undo it after */
  if(!Number.isFinite(cam.position.x+cam.position.y+cam.position.z))cam.position.set(0,30,58);/* never let a bad number blank the screen for good */
  if(mode==='title'){const a=T*.06;camT.set(Math.cos(a)*58,30,Math.sin(a)*58);cam.position.lerp(camT,1-Math.exp(-dt*2));cam.lookAt(0,0,0);return}
@@ -2194,7 +2200,7 @@ function furnTexture(root){root.updateMatrixWorld(true);const sc=new THREE.Vecto
  if(o.material&&o.material.isMeshBasicMaterial&&o.material.color&&!o.material.userData.toned){o.material.color.multiplyScalar(.93);o.material.userData.toned=1}
  o.geometry.computeBoundingSphere();o.getWorldScale(sc);o.material=furnMat(o.material,o.geometry.boundingSphere.radius*Math.max(sc.x,sc.y,sc.z))})}
 const FURN={
- bench:{name:'Bench',cat:'seat',foot:[[-.9,.05,.38],[0,.05,.38],[.9,.05,.38]],make(o={}){const q=new THREE.Group(),c=o.color||'#c98d5a',l=o.leg||'#8b5a3c';fPut(q,FB(2.6,.1,.5),c,0,.48,0);fPut(q,FB(2.6,.55,.08),c,0,.85,.24,{rx:-.12});for(const e of[-1.1,1.1]){fPut(q,FB(.1,.48,.44),l,e,.24,0);fPut(q,FB(.08,.7,.08),l,e,.75,.24)}return q}},
+ bench:{name:'Bench',cat:'seat',seats:[[-.85,.03],[0,.03],[.85,.03]],seatY:.53,seatYaw:Math.PI,foot:[[-.9,.05,.38],[0,.05,.38],[.9,.05,.38]],make(o={}){const q=new THREE.Group(),c=o.color||'#c98d5a',l=o.leg||'#8b5a3c';fPut(q,FB(2.6,.1,.5),c,0,.48,0);fPut(q,FB(2.6,.55,.08),c,0,.85,.24,{rx:-.12});for(const e of[-1.1,1.1]){fPut(q,FB(.1,.48,.44),l,e,.24,0);fPut(q,FB(.08,.7,.08),l,e,.75,.24)}return q}},
  plant:{name:'Potted plant',cat:'decor',foot:[[0,0,.45]],make(o={}){const q=new THREE.Group();fPut(q,FC(.32,.24,.55),o.pot||'#e8705b',0,.28,0);fPut(q,FC(.35,.35,.08),'#fffaf0',0,.56,0);for(const[a,b,c,r]of[[0,1.05,0,.42],[.25,.9,.15,.32],[-.22,.92,-.1,.34],[.05,1.35,-.05,.3]])fPut(q,new THREE.IcosahedronGeometry(r,0),o.leaf||'#5fbf5a',a,b,c);return q}},
  lectern:{name:'Lectern',cat:'civic',foot:[[0,0,.55]],make(){const q=new THREE.Group();fPut(q,FB(.9,1.05,.6),'#8b5a3c',0,.52,0);fPut(q,FB(1.05,.08,.72),'#a8703f',0,1.09,.02,{rx:-.25});fPut(q,new THREE.CircleGeometry(.24,24),'#7cc7c0',0,.6,.305,{cast:false});fPut(q,new THREE.CircleGeometry(.15,24),'#fffaf0',0,.6,.31,{cast:false});
   fPut(q,FB(.06,.06,.32),'#3a2342',.18,1.2,.04,{rx:-.6});fPut(q,new THREE.SphereGeometry(.07,8,6),'#3a2342',.18,1.31,-.08);return q}},
@@ -2231,7 +2237,14 @@ const FURN={
  doormat:{name:'Doormat',cat:'floor',foot:[],make(o={}){const q=new THREE.Group();fPut(q,FB(2.6,.04,1.1),o.color||'#3fb3a6',0,.02,0,{cast:false});
   if(o.tex){const p=new THREE.Mesh(new THREE.PlaneGeometry(2.4,.94),new THREE.MeshToonMaterial({map:o.tex,transparent:true}));p.rotation.x=-Math.PI/2;p.position.y=.045;p.userData.noFelt=true;q.add(p)}else fPut(q,FB(2.2,.045,.12),'#fffaf0',0,.03,0,{cast:false});return q}}
 };
-function placeFurn(room,id,x,z,ry=0,o={}){const a=FURN[id],q=a.make(o);q.position.set(x,o.y||0,z);q.rotation.y=ry;q.userData.furn=id;room.add(q);const c=Math.cos(ry),s=Math.sin(ry),cols=[];for(const[fx,fz,r]of a.foot)cols.push({x:room.position.x+x+fx*c+fz*s,z:room.position.z+z-fx*s+fz*c,r});return{obj:q,cols}}
+function placeFurn(room,id,x,z,ry=0,o={}){const a=FURN[id],q=a.make(o);q.position.set(x,o.y||0,z);q.rotation.y=ry;q.userData.furn=id;room.add(q);const c=Math.cos(ry),s=Math.sin(ry),cols=[];for(const[fx,fz,r]of a.foot)cols.push({x:room.position.x+x+fx*c+fz*s,z:room.position.z+z-fx*s+fz*c,r});
+ if(a.seats)for(const[fx,fz]of a.seats)seatSpots.push({x:room.position.x+x+fx*c+fz*s,z:room.position.z+z-fx*s+fz*c,y:(o.y||0)+a.seatY,yaw:ry+a.seatYaw,room,furn:id});/* anything with seats can be sat on */return{obj:q,cols}}
+let seatSpots=[];
+const SIT_LIFT=.08;/* hip pivot sits this far above the seat top */
+function seatNear(){if(!me)return null;let b=null,bd=1.35;for(const p of seatSpots){if(!p.room.parent)continue;const d=Math.hypot(p.x-me.pos.x,p.z-me.pos.z);if(d<bd&&!seatTaken(p)){bd=d;b=p}}return b}
+function seatTaken(p){return bots.some(b=>b.sit===p)||(thomas&&thomas.sit===p)}
+function sitAt(p){if(!me||me.c.act)return;if(P.eq)equip(null);me.sit=p;me.pos.set(p.x,me.pos.y,p.z);me.yaw=p.yaw;me.wx=me.wz=0;me.c.emote={k:'sit',t:0,seat:p.y};NET.fx(6,0);tapSound()}
+function standUp(){if(!me||!me.sit)return;const p=me.sit;me.sit=null;me.pos.x=p.x+Math.sin(p.yaw)*.62;me.pos.z=p.z+Math.cos(p.yaw)*.62;if(me.c.emote&&me.c.emote.k==='sit')me.c.emote=null;me.by=undefined}
 /* ---------- the town hall inside: just a layout of FURN pieces ----------
    back wall: stage + lectern, the island's own map framed between two banners. right: the permit desk (walk up to it for the town hall menu).
    left: notice board, bookshelf. middle: a round rug and benches facing the stage. Pendant lamps, tall windows, plants. */
@@ -2262,12 +2275,13 @@ $('#mBoard').addEventListener('click',e=>{const d=e.target.closest('[data-ndel]'
 $('#nbPin').onclick=()=>{const t=$('#nbText').value.trim();if(!t){toast('Write something first');return}srv({t:'note',op:'add',text:t,c:nbColor});$('#nbText').value='';placeSound('build')};
 $('#nbText').addEventListener('keydown',e=>e.stopPropagation());
 let hallMap=null;function hallMapRefresh(){if(hallMat){matText(hallMat.image.getContext('2d'),hallMat.image.width,hallMat.image.height);hallMat.needsUpdate=true}if(!hallMap)return;try{const src=mapBase(),x=hallMap.image.getContext('2d');x.drawImage(src,0,0,hallMap.image.width,hallMap.image.height);fGrain(x,hallMap.image.width,hallMap.image.height,.7);hallMap.needsUpdate=true}catch(e){}}
+const HALL_BOARD_Z=-.3;/* between the two windows on the left wall */
 const HALL_LAYOUT=(W,D,H)=>[
  ['column',-W/2+.45,-D/2+.45],['column',W/2-.45,-D/2+.45],['column',-W/2+.45,D/2-.6],['column',W/2-.45,D/2-.6],
- ['window',-W/2+.02,-2.6,Math.PI/2,{y:2.3}],['window',-W/2+.02,1.6,Math.PI/2,{y:2.3}],['window',W/2-.02,-2.6,-Math.PI/2,{y:2.3}],['window',W/2-.02,1.6,-Math.PI/2,{y:2.3}],
+ ['window',-W/2+.02,-3.7,Math.PI/2,{y:2.3}],['window',-W/2+.02,3.1,Math.PI/2,{y:2.3}],['window',W/2-.02,-2.6,-Math.PI/2,{y:2.3}],['window',W/2-.02,1.6,-Math.PI/2,{y:2.3}],
  ['stage',0,-D/2+1.3],['lectern',0,-D/2+1.6,0,{y:.4}],
  ['frame',0,-D/2+.02,0,{y:2.75,map:'hallMap'}],['banner',-3.1,-D/2+.04,0,{y:3.85,color:'#3fb3a6'}],['banner',3.1,-D/2+.04,0,{y:3.85,color:'#e8705b'}],
- ['permitDesk',HALL_DESK.x,HALL_DESK.z],['noticeBoard',-W/2+.03,-1.8,Math.PI/2,{y:2.05,tex:'hallBoard'}],['bookshelf',-5.4,-D/2+.45],['tallClock',5.6,-D/2+.4],
+ ['permitDesk',HALL_DESK.x,HALL_DESK.z],['noticeBoard',-W/2+.03,HALL_BOARD_Z,Math.PI/2,{y:2.05,tex:'hallBoard'}],['bookshelf',-5.4,-D/2+.45],['tallClock',5.6,-D/2+.4],
  ['roundRug',-.3,1.3],...[-.6,1.2,3].flatMap(z=>[['bench',-2.9,z],['bench',2.1,z]]),
  ['plant',-7.1,4.9],['plant',7.1,4.9],['plant',-3.9,-D/2+.7,0,{s:.9}],['plant',3.9,-D/2+.7,0,{s:.9}],['plant',7.05,-.1,0,{s:.85}],
  ['pendantLamp',-3.2,0,0,{y:H}],['pendantLamp',3.2,0,0,{y:H}],['pendantLamp',0,2.6,0,{y:H}],['doormat',0,D/2-.65,0,{tex:'hallMat'}]];
@@ -2290,9 +2304,10 @@ let enterH=null;function askEnter(h){enterH=h;$('#enT').textContent=homeName(h);
 $('#enGo').onclick=()=>{closeModals();if(enterH)enterHome(enterH)};
 function fadeSwap(fn){const f=$('#fadeBlk');f.classList.add('on');setTimeout(()=>{fn();setTimeout(()=>f.classList.remove('on'),60)},300)}
 function enterHome(h){if(indoor||!me)return;if(P.eq&&P.eq!=='camera')equip(null);closeMap();toggleBag(false);
- doorSound();fadeSwap(()=>{RM=h.townhall?HALLR:ROOM;if(h.townhall){buildHall();localNpcNote();hallMapRefresh();for(const c of hallCols)if(!colliders.includes(c))colliders.push(c)}else buildRoom();indoor={h,back:{x:me.pos.x,z:me.pos.z}};me.pos.set(RM.x,RM.y,RM.z+RM.D/2-1.6);me.yaw=Math.PI;me.wx=me.wz=0;me.by=undefined;camF.on=false;camSnap=true;
-  document.documentElement.classList.add('indoor');NET.fx(11,1)})}
-function leaveHome(now,quiet){if(!indoor)return;if(!now)doorSound();const h=indoor.h,go=()=>{const r=h.rot||0;indoor=null;document.documentElement.classList.remove('indoor');for(const c of hallCols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1)}RM=ROOM;
+ doorSound();fadeSwap(()=>enterNow(h))}
+function enterNow(h){RM=h.townhall?HALLR:ROOM;if(h.townhall){buildHall();localNpcNote();hallMapRefresh();for(const c of hallCols)if(!colliders.includes(c))colliders.push(c)}else buildRoom();indoor={h,back:{x:me.pos.x,z:me.pos.z}};me.pos.set(RM.x,RM.y,RM.z+RM.D/2-1.6);me.yaw=Math.PI;me.wx=me.wz=0;me.by=undefined;me.sit=null;camF.on=false;camSnap=true;
+  document.documentElement.classList.add('indoor');NET.fx(11,1)}
+function leaveHome(now,quiet){if(!indoor)return;if(me)me.sit=null;if(!now)doorSound();const h=indoor.h,go=()=>{const r=h.rot||0;indoor=null;document.documentElement.classList.remove('indoor');for(const c of hallCols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1)}RM=ROOM;
   if(me){const od=h.townhall?3.6:2.6;me.pos.set(h.x+Math.sin(r)*od,0,h.z+Math.cos(r)*od);me.pos.y=groundY(me.pos.x,me.pos.z);me.yaw=r;me.wx=me.wz=0;me.by=undefined;camF.on=false;camSnap=true}if(!quiet)NET.fx(11,0)};now?go():fadeSwap(go)}
 function roomTick(){if(indoor&&me&&mode==='play'&&me.pos.z-RM.z>RM.D/2+.15&&!indoor.leaving){indoor.leaving=true;leaveHome()}}
 function roomCam(dt){const rx=me.pos.x-RM.x,k=RM===HALLR?.45:.3;camT.set(RM.x+rx*k,RM.y+(RM.camH||7.4),RM.z+RM.D/2+(RM.camD||5.2));cam.position.lerp(camT,camSnap?1:1-Math.exp(-dt*6));camSnap=false;camL.set(RM.x+rx*k,RM.y+.6,RM.z+.4);cam.lookAt(camL);
@@ -2441,9 +2456,12 @@ $('#bAdmin').onclick=()=>{if(hall||!isAdminMe())return;closeModals();openModal('
 $('#adNo').onclick=()=>closeModals();
 $('#adHall').onclick=()=>{if(hall)return;closeModals();srv({t:'hall',op:'call'})};
 const HALL_COUNT=5;
-function hallSpot(){if(civic.th)return{x:civic.th.x,z:civic.th.z+3.3,a:Math.PI/2};/* out front of the town hall, the crowd facing it */if(dock){const p=dockW(3.4,0);return{x:p.x,z:p.z,a:Math.atan2(dock.s,-dock.c)}}return{x:0,z:0,a:Math.PI/2}}
-const spotYaw=S=>Math.atan2(Math.cos(S.a),Math.sin(S.a)),stepTo=S=>({x:S.x+Math.cos(S.a)*1.15,z:S.z+Math.sin(S.a)*1.15});
-function hallSeats(n){const S=hallSpot(),out=[];let row=0,left=n,i=0;while(left>0){const cap=row===0?5:7,k=Math.min(cap,left),R=5.2+row*2;
+function hallSpot(){if(civic.th&&townhall){buildHall();const D=HALLR.D;return{in:true,x:HALLR.x,z:HALLR.z-D/2+.85,y:.41,a:Math.PI/2,step:{x:HALLR.x+1.25,z:HALLR.z-D/2+1.75}}}/* the meeting is held inside the town hall (hamilton) */
+ if(civic.th)return{x:civic.th.x,z:civic.th.z+3.3,a:Math.PI/2};/* out front of the town hall, the crowd facing it */if(dock){const p=dockW(3.4,0);return{x:p.x,z:p.z,a:Math.atan2(dock.s,-dock.c)}}return{x:0,z:0,a:Math.PI/2}}
+const spotYaw=S=>Math.atan2(Math.cos(S.a),Math.sin(S.a)),stepTo=S=>S.step||({x:S.x+Math.cos(S.a)*1.15,z:S.z+Math.sin(S.a)*1.15});
+function hallSeats(n){const S=hallSpot(),out=[];
+ if(S.in){const sp=seatSpots.filter(p=>p.room===hallG).sort((a,b)=>a.z-b.z||Math.abs(a.x-HALLR.x)-Math.abs(b.x-HALLR.x));/* front rows first, middle first */
+  for(let i=0;i<n;i++){const p=sp[i];if(p)out.push({x:p.x,z:p.z,yaw:p.yaw,seat:p.y});else{const k=i-sp.length,row=Math.floor(k/6),x=HALLR.x+((k%6)-2.5)*1.25,z=HALLR.z+4.4-row*.9;out.push({x,z,yaw:Math.PI,stand:true})}}return out}let row=0,left=n,i=0;while(left>0){const cap=row===0?5:7,k=Math.min(cap,left),R=5.2+row*2;
   for(let j=0;j<k;j++){const a=S.a+(k===1?0:(j/(k-1)-.5)*(row===0?1.25:1.45));let x=S.x+Math.cos(a)*R,z=S.z+Math.sin(a)*R;
    for(let t=0;t<12&&(!walkable(x,z)||isSwim(x,z));t++){x*=.97;z*=.97}out.push({x,z,yaw:Math.atan2(S.x-x,S.z-z)});i++}left-=k;row++}return out}
 function hallMsg(m){
@@ -2462,19 +2480,20 @@ function hallMsg(m){
 function cheer(id,name,text){if(!hall||hall.phase!=='meet'||!hall.at[id]){toast(text);return}hall.welcome={id,name,text,t:0};closePick();renderHallBar()}
 function banner(t,n){$('#hallTxt').textContent=t;$('#hallN').textContent=n;$('#hallBan').classList.remove('hide')}
 function hideBanner(){$('#hallBan').classList.add('hide')}
-function startHall(m){if(indoor)leaveHome(true);closeModals();toggleBag(false);closeMap();toggleEmotes(false);stopEmote();if(P.eq)equip(null);cancelHousePlace();if(thomas&&thomas.talk>0){thomas.talk=0;thomas.pages=null;$('#bubble').classList.add('hide')}
+function startHall(m){if(indoor&&!(indoor.h===townhall&&hallSpot().in))leaveHome(true);if(me)me.sit=null;closeModals();toggleBag(false);closeMap();toggleEmotes(false);stopEmote();if(P.eq)equip(null);cancelHousePlace();if(thomas&&thomas.talk>0){thomas.talk=0;thomas.pages=null;$('#bubble').classList.add('hide')}
  hall={by:m.by,name:m.name,role:m.role,seats:m.seats||[],phase:'count',t:0,t0:performance.now(),talk:0,orbit:0,floor:m.floor||m.by};renderEq();
  if(m.now){enterMeeting();toast((m.role==='co_mayor'?'Co-Mayor ':'Mayor ')+m.name+' is holding a town meeting. Take a seat!');return}
  const title=(m.role==='co_mayor'?'Co-Mayor ':'Mayor ')+(m.by===myId()?'You':m.name);banner((m.by===myId()?'You have':title+' has')+' called for a town meeting in…',String(HALL_COUNT))}
 function enterMeeting(){hall.phase='meet';hideBanner();document.documentElement.classList.add('hallon');$('#hallTag').classList.remove('hide');
  closeModals();toggleBag(false);closeMap();toggleEmotes(false);if(P.eq)equip(null);cancelHousePlace();if(me){me.c.act=null;if(me.c.emote&&me.c.emote.k!=='sit')stopEmote()}
+ if(hallSpot().in&&me){if(indoor&&indoor.h!==townhall)leaveHome(true,true);if(!indoor)enterNow(townhall);me.sit=null;$('#fadeBlk').classList.add('on');setTimeout(()=>$('#fadeBlk').classList.remove('on'),350)}
  layoutHall();for(const b of bots)if(!b.net)b.tgt=null;renderHallBar();
- camT.set(hall.spot.x-14,6,hall.spot.z);cam.position.copy(camT)}
+ camT.set(hall.spot.x-14,6,hall.spot.z);if(hall.spot.in)hallCam(0,true);cam.position.copy(camT)}
 function layoutHall(){const S=hallSpot(),list=[...hall.seats.filter(id=>id!==hall.by&&party.some(p=>p.id===id)),...(thomas?['thomas']:[])],seats=hallSeats(list.length);
- hall.spot=S;hall.base={};list.forEach((id,i)=>hall.base[id]=seats[i]);hall.base[hall.by]={x:S.x,z:S.z,yaw:spotYaw(S),stand:true};applyFloor()}
+ hall.spot=S;hall.base={};list.forEach((id,i)=>hall.base[id]=seats[i]);hall.base[hall.by]={x:S.x,z:S.z,y:S.y,yaw:spotYaw(S),stand:true};applyFloor()}
 /* whoever has the floor stands on the dock; the one who called the meeting takes their seat */
 function applyFloor(){const S=hall.spot,f=hall.base[hall.floor]?hall.floor:hall.by;hall.floor=f;hall.at={...hall.base};
- if(f!==hall.by){hall.at[hall.by]={...hall.base[f],stand:false};hall.at[f]={x:S.x,z:S.z,yaw:spotYaw(S),stand:true}}
+ if(f!==hall.by){hall.at[hall.by]={...hall.base[f]};hall.at[f]={x:S.x,z:S.z,y:S.y,yaw:spotYaw(S),stand:true}}
  for(const id in hall.at){const c=seatedC(id);if(c&&hall.at[id].stand&&c.emote&&c.emote.k==='sit')c.emote=null}}
 function renderReactBar(){const on=!!hall&&hall.phase==='meet'&&!!hall.at[myId()]&&!hall.vote;$('#reactBar').classList.toggle('hide',!on);document.documentElement.classList.toggle('hallrun',!!hall&&hall.by===myId())}
 $('#reactBar').innerHTML=REACTS.map(k=>`<button class="btn ghost" data-react="${k}" type="button">${REACT_NAME[k]}</button>`).join('');
@@ -2486,21 +2505,27 @@ function renderHallBar(){renderReactBar();const bar=$('#hallBar'),show=!!hall&&h
 function endHallLocal(silent){if(!hall)return;const H=hall;hall=null;document.documentElement.classList.remove('hallon');hideBanner();closePick();$('#hallTag').classList.add('hide');$('#reactBar').classList.add('hide');$('#hallBar').classList.add('hide');$('#voteCard').classList.add('hide');
  if(me){if(me.c.emote&&me.c.emote.k==='sit')me.c.emote=null;me.c.hand=0}
  for(const b of bots){if(b.c.emote&&b.c.emote.k==='sit')b.c.emote=null;b.c.hand=0;b.wait=1+Math.random()*2}
- if(thomas){thomas.c.emote=null;thomas.c.hand=0}renderEq()}
+ if(thomas){thomas.c.emote=null;thomas.c.hand=0}
+ if(H.spot&&H.spot.in){const t=townhall||{x:0,z:0};if(indoor&&indoor.h===townhall&&me)leaveHome();/* everyone files back out onto the steps */
+  for(const b of bots){if(b.pos.x>900){const a=Math.random()*Math.PI,r=3.6+Math.random()*2.5;b.pos.set(t.x+Math.cos(a)*r,0,t.z+Math.sin(a)*r);b.pos.y=groundY(b.pos.x,b.pos.z);b.tx=b.pos.x;b.tz=b.pos.z;b.c.g.position.copy(b.pos)}b.c.g.visible=!b.inside}
+  if(thomas&&thomas.pos.x>900){thomas.pos.set(t.x+1.5,0,t.z+3.8);thomas.pos.y=groundY(thomas.pos.x,thomas.pos.z)}}
+ renderEq()}
 function seatedC(id){if(id===myId())return me&&me.c;if(id==='thomas')return thomas&&thomas.c;const p=bots.find(b=>b.id===id);return p&&p.c}
+function hallStepY(){return hall&&hall.spot&&hall.spot.in?.41:0}/* the walk-up ends on the stage */
 function walksUp(id){const w=hall.welcome;return!!w&&w.id===id&&id!==hall.floor}/* the honoured player walks up to shake hands */
 function hallMe(dt){const a=hall.at[myId()];let moving=false;
  if(walksUp(myId())&&a){const S=hall.spot,{x:tx,z:tz}=stepTo(S);const dx=tx-me.pos.x,dz=tz-me.pos.z,d=Math.hypot(dx,dz);
   if(d>.08){const sp=Math.min(d,3.2*dt);me.pos.x+=dx/d*sp;me.pos.z+=dz/d*sp;me.yaw=Math.atan2(dx,dz);moving=true;me.c.emote=null}else me.yaw=Math.atan2(S.x-me.pos.x,S.z-me.pos.z)}
- else if(a){me.pos.x=a.x;me.pos.z=a.z;me.yaw=a.yaw;if(!a.stand&&(!me.c.emote||me.c.emote.k!=='sit'))me.c.emote={k:'sit',t:0}}
- me.c.swim=false;me.pos.y=baseY(me,dt);me.c.g.position.copy(me.pos);me.c.g.rotation.y=me.yaw;animChar(me.c,dt,moving,1)}
+ else if(a){me.pos.x=a.x;me.pos.z=a.z;me.yaw=a.yaw;if(!a.stand&&(!me.c.emote||me.c.emote.k!=='sit'))me.c.emote={k:'sit',t:0,seat:a.seat}}
+ me.c.swim=false;me.pos.y=baseY(me,dt)+(walksUp(myId())?hallStepY():(a&&a.y)||0);me.c.g.position.copy(me.pos);me.c.g.rotation.y=me.yaw;animChar(me.c,dt,moving,1)}
 function hallBot(b,dt){const a=hall.at[b.id];if(!a)return false;let moving=false;
  if(walksUp(b.id)){const S=hall.spot,{x:tx,z:tz}=stepTo(S),dx=tx-b.pos.x,dz=tz-b.pos.z,d=Math.hypot(dx,dz);if(d>.08){const sp=Math.min(d,3.2*dt);b.pos.x+=dx/d*sp;b.pos.z+=dz/d*sp;b.c.g.rotation.y=Math.atan2(dx,dz);moving=true;b.c.emote=null}else b.c.g.rotation.y=Math.atan2(S.x-b.pos.x,S.z-b.pos.z)}
- else{b.pos.x=a.x;b.pos.z=a.z;b.c.g.rotation.y=a.yaw;if(!a.stand&&(!b.c.emote||b.c.emote.k!=='sit'))b.c.emote={k:'sit',t:0}}
- b.c.swim=false;b.pos.y=groundY(b.pos.x,b.pos.z);b.c.g.position.copy(b.pos);animChar(b.c,dt,moving,.8);return true}
+ else{b.pos.x=a.x;b.pos.z=a.z;b.c.g.rotation.y=a.yaw;if(!a.stand&&(!b.c.emote||b.c.emote.k!=='sit'))b.c.emote={k:'sit',t:0,seat:a.seat}}
+ b.c.g.visible=true;b.c.swim=false;b.pos.y=groundY(b.pos.x,b.pos.z)+(walksUp(b.id)?hallStepY():a.y||0);b.c.g.position.copy(b.pos);animChar(b.c,dt,moving,.8);return true}
 function hallThomas(th,dt){const a=hall.at.thomas;if(!a)return false;th.pos.x=a.x;th.pos.z=a.z;th.yaw=a.yaw;th.talk=0;th.mim=false;
- if(!th.c.emote||th.c.emote.k!=='sit')th.c.emote={k:'sit',t:0};th.pos.y=groundY(a.x,a.z);th.c.g.position.copy(th.pos);th.c.g.rotation.y=a.yaw;animChar(th.c,dt,false,.5);return true}
-function hallCam(dt){const S=hall.spot;hall.orbit+=dt*.16;const ang=S.a+Math.sin(hall.orbit)*1.05,R=11.5;/* sweeps back and forth around the crowd, the speaker in the middle */
+ if(!th.c.emote||th.c.emote.k!=='sit')th.c.emote={k:'sit',t:0,seat:a.seat};th.pos.y=groundY(a.x,a.z);th.c.g.position.copy(th.pos);th.c.g.rotation.y=a.yaw;animChar(th.c,dt,false,.5);return true}
+function hallCam(dt,snap){const S=hall.spot;if(S.in){hall.orbit+=dt*.16;const sw=Math.sin(hall.orbit);camT.set(HALLR.x+sw*2.4,HALLR.y+6.6+Math.sin(hall.orbit*.7)*.3,HALLR.z+HALLR.D/2+3);if(snap){cam.position.copy(camT)}else cam.position.lerp(camT,1-Math.exp(-dt*1.6));camL.set(HALLR.x+sw*.8,HALLR.y+.9,HALLR.z-1.4);cam.lookAt(camL);
+  if(Math.abs(cam.fov-baseFov)>.01){cam.fov=baseFov;cam.updateProjectionMatrix()}if(cam.view&&cam.view.enabled)cam.clearViewOffset();return}hall.orbit+=dt*.16;const ang=S.a+Math.sin(hall.orbit)*1.05,R=11.5;/* sweeps back and forth around the crowd, the speaker in the middle */
  camT.set(S.x+Math.cos(ang)*R,4.6+Math.sin(hall.orbit*.7)*.8,S.z+Math.sin(ang)*R);cam.position.lerp(camT,1-Math.exp(-dt*1.6));camL.set(S.x+Math.cos(S.a)*1.2,1.3,S.z+Math.sin(S.a)*1.2);cam.lookAt(camL)}
 function updateHall(dt){if(!hall)return;hall.t+=dt;
  if(hall.phase==='count'){const n=Math.ceil(HALL_COUNT-(performance.now()-hall.t0)/1000);/* wall clock, so slow phones keep in step */if(n>0)$('#hallN').textContent=String(n);else enterMeeting();return}
