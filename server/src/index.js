@@ -1,6 +1,11 @@
 // Tidehollow room server.
 // World epoch (hamilton 2026-12-06 full reset): islands live in Durable Objects named WORLD + code, so bumping it starts every island fresh. Player data is untouched.
 const WORLD = 'w2:';
+// painted ground, packed (efficiency pass 2026-12-07): one letter per 1 m cell of the 96x96 grid, run-length encoded ("812.3p40.") so the whole island is a few hundred bytes
+const GN = 96, GO = 48, GCODE = { path: 'p', cobble: 'c', grass: 'g', sand: 's', water: 'w' }, GNAME = { p: 'path', c: 'cobble', g: 'grass', s: 'sand', w: 'water' };
+function packGround(obj) { const a = new Array(GN * GN).fill('.'); for (const k in obj) { const [x, z] = k.split(',').map(Number), i = (z + GO) * GN + (x + GO); if (x >= -GO && x < GO && z >= -GO && z < GO && GCODE[obj[k]]) a[i] = GCODE[obj[k]]; }
+  let out = '', run = 1; for (let i = 1; i <= a.length; i++) { if (i < a.length && a[i] === a[i - 1]) run++; else { out += run + a[i - 1]; run = 1; } } return out; }
+function unpackGround(str) { const obj = {}; let i = 0; for (const m of String(str || '').matchAll(/(\d+)([.a-z])/g)) { const n = +m[1], c = m[2]; if (c !== '.' && GNAME[c]) for (let j = 0; j < n; j++) { const k = i + j; obj[(k % GN - GO) + ',' + (Math.floor(k / GN) - GO)] = GNAME[c]; } i += n; if (i > GN * GN) break; } return obj; }
 const rotOf = v => { const r = +v; return Number.isFinite(r) ? Math.round((((r % 6.2832) + 6.2832) % 6.2832) * 100) / 100 : 0; };
 const NPC_IDS = ['thomas']; // NPCs the mayor can build a home for
 // - Serves the game from ../public
@@ -453,12 +458,20 @@ export class Island extends DurableObject {
         break;
       }
       case 'path': // older clients: a sand path tile
-      case 'ground': { // islanders paint one 1 m cell (free, no approval): path, cobble, grass, sand, or null to undo
+      case 'ground': { // islanders paint 1 m cells (free, no approval): path, cobble, grass, sand, water, or null to undo. A drag arrives as one batch: {cells: [[x, z, g], ...]}
+        if (Array.isArray(m.cells)) {
+          const cv = await this.loadCivic(); if (!['mayor', 'co_mayor', 'islander'].includes(this.roleOf(p.id))) return; const done = [];
+          for (const c of m.cells.slice(0, 64)) { const x = Math.round(+c[0]), z = Math.round(+c[1]), g = ['path', 'cobble', 'grass', 'sand', 'water'].includes(c[2]) ? c[2] : null, k = x + ',' + z;
+            if (!Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 47 || Math.abs(z) > 47) continue;
+            if (g) { if (!(k in cv.ground) && Object.keys(cv.ground).length >= 6000) continue; cv.ground[k] = g; } else { if (!(k in cv.ground)) continue; delete cv.ground[k]; } done.push([x, z, g]); }
+          if (done.length) { this.saveCivicSoon(); this.others(ws, { t: 'ground', cells: done }); }
+          break;
+        }
         const cv = await this.loadCivic(), x = Math.round(+m.x), z = Math.round(+m.z);
         if (!['mayor', 'co_mayor', 'islander'].includes(this.roleOf(p.id)) || !Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 47 || Math.abs(z) > 47) return;
         const g = m.t === 'path' ? (m.op === 'remove' ? null : 'path') : (['path', 'cobble', 'grass', 'sand', 'water'].includes(m.g) ? m.g : null), k = x + ',' + z;
         if (g) { if (!(k in cv.ground) && Object.keys(cv.ground).length >= 6000) return; cv.ground[k] = g; } else { if (!(k in cv.ground)) return; delete cv.ground[k]; }
-        await this.saveCivic();
+        this.saveCivicSoon();
         this.others(ws, { t: 'ground', x, z, g });
         break;
       }
@@ -469,7 +482,7 @@ export class Island extends DurableObject {
         if (m.op === 'add') { if (i >= 0 || T.add.length >= 400) return; T.add.push([x, z, m.k === 'palm' ? 'palm' : 'tree', rotOf(m.rot)]); }
         else if (i >= 0) T.add.splice(i, 1);
         else { if (T.rm.includes(k) || T.rm.length >= 2000) return; T.rm.push(k); }
-        await this.saveCivic();
+        this.saveCivicSoon();
         this.others(ws, { t: 'tree', op: m.op === 'add' ? 'add' : 'remove', x, z, k: m.k === 'palm' ? 'palm' : 'tree', rot: rotOf(m.rot) });
         break;
       }
@@ -516,7 +529,7 @@ export class Island extends DurableObject {
     this.log(p.id, 'leave', p.name);
     this.ctx.waitUntil(sheets(this.env, 'savePlayer', { player_id: p.id, username: p.name, level: p.level, xp: p.xp }).catch(() => {}));
     const online = this.list().length;
-    if (online === 0) { this.drops = []; this.hall = null; this.ctx.waitUntil(this.save('last_player_left', 0)); }
+    if (online === 0) { this.drops = []; this.hall = null; if (this.civicT) this.ctx.waitUntil(this.saveCivic()); this.ctx.waitUntil(this.save('last_player_left', 0)); }
     else this.ctx.waitUntil(sheets(this.env, 'setOnline', { island_code: this.island.code, players_online: online }).catch(() => {}));
   }
 
@@ -525,9 +538,9 @@ export class Island extends DurableObject {
   // the island's shared builds: town hall + sand paths, kept in this island's own storage (not the sheet)
   async loadCivic() {
     if (!this.civic) {
-      const c = await this.ctx.storage.get('civic') || {};
+      const c = await this.ctx.storage.get('civic') || {}, gp = await this.ctx.storage.get('ground');
       // ground = painted cells "x,z" -> path|cobble|grass|sand; trees = {rm: seed trees cleared, add: [x,z,kind] planted}. Old 'paths' lists move into ground.
-      const ground = (c.ground && typeof c.ground === 'object') ? c.ground : {};
+      const ground = typeof gp === 'string' ? unpackGround(gp) : (c.ground && typeof c.ground === 'object') ? c.ground : {}; // packed key since 2026-12-07; older islands kept it inside civic
       if (Array.isArray(c.paths)) for (const q of c.paths) ground[q[0] + ',' + q[1]] = 'path';
       const trees = { rm: (c.trees && Array.isArray(c.trees.rm)) ? c.trees.rm : [], add: (c.trees && Array.isArray(c.trees.add)) ? c.trees.add : [] };
       this.civic = { th: c.th || null, thReady: !!c.thReady, ground, trees, npc: (c.npc && typeof c.npc === 'object') ? c.npc : {} };
@@ -535,8 +548,11 @@ export class Island extends DurableObject {
     }
     return this.civic;
   }
-  async saveCivic() { await this.ctx.storage.put('civic', this.civic); }
-  civicPub(withAll = true) { const c = this.civic || { th: null, thReady: false, ground: {}, trees: { rm: [], add: [] }, npc: {} }; return withAll ? { th: c.th, thReady: c.thReady, ground: c.ground, trees: c.trees, npc: c.npc || {}, dock: c.dock } : { th: c.th, thReady: c.thReady, npc: c.npc || {}, dock: c.dock }; }
+  // civic is saved in two keys: the small stuff, and the packed ground (a few hundred bytes instead of up to ~120 KB of "x,z":"path" pairs)
+  async saveCivic() { clearTimeout(this.civicT); this.civicT = null; const { ground, ...rest } = this.civic; await this.ctx.storage.put({ civic: rest, ground: packGround(ground) }); }
+  // painting and planting happen in quick runs: write storage at most every 2 s instead of on every cell
+  saveCivicSoon() { if (this.civicT) return; this.civicT = setTimeout(() => { this.civicT = null; this.ctx.waitUntil(this.saveCivic()); }, 2000); }
+  civicPub(withAll = true) { const c = this.civic || { th: null, thReady: false, ground: {}, trees: { rm: [], add: [] }, npc: {} }; return withAll ? { th: c.th, thReady: c.thReady, gp: packGround(c.ground), trees: c.trees, npc: c.npc || {}, dock: c.dock } : { th: c.th, thReady: c.thReady, npc: c.npc || {}, dock: c.dock }; }
   member(id) { let m = this.members.get(id); if (!m) { m = { name: this.nameOf(id) || '', role: 'visitor', kicks: 0, ready: false, house: null }; this.members.set(id, m); } if (id === this.island.owner) m.role = 'mayor'; return m; }
   nameOf(id) { for (const q of this.players.values()) if (q.id === id) return q.name; const m = this.members.get(id); return m && m.name; }
   pubMember(id) { const m = this.members.get(id) || {}; return { id, name: m.name || this.nameOf(id) || '', role: this.roleOf(id), kicks: m.kicks | 0, ready: !!m.ready, house: m.house || null, style: m.style || null }; }

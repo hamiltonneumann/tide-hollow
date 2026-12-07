@@ -541,7 +541,7 @@ function addOutline(root){const ms=[];root.traverse(o=>{if(o.isMesh&&o.castShado
 
 const cv=$('#c');
 const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
-R.setPixelRatio(Math.min(devicePixelRatio,2));R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+const PR_MAX=Math.min(devicePixelRatio,2);let prNow=PR_MAX;R.setPixelRatio(prNow);R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x8fe3ff);scene.fog=new THREE.Fog(0x8fe3ff,70,170);
 const cam=new THREE.PerspectiveCamera(42,1,.1,500);
 const hemi=new THREE.HemisphereLight(0xfff4e0,0x6fb6c8,.78);scene.add(hemi);
@@ -1002,16 +1002,25 @@ const walkable=(x,z)=>Math.hypot(x,z)<36*shapeF(Math.atan2(z,x))||onDock(x,z);
 function polar(r,a){return[Math.cos(a)*r*shapeF(a),Math.sin(a)*r*shapeF(a)]}
 const near=(x,z,list,d)=>list.some(o=>Math.hypot(o.x-x,o.z-z)<d+(o.r||0));
 
+/* merge a group's meshes into one mesh with vertex colours (efficiency pass): same look, far fewer draw calls */
+const TREE_M=new THREE.MeshToonMaterial({color:0xffffff,vertexColors:true}),LEAF_M=new THREE.MeshToonMaterial({color:0xffffff,vertexColors:true,flatShading:true});
+function mergeInto(root,keep,mat){root.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(root.matrixWorld).invert(),M=new THREE.Matrix4(),NM=new THREE.Matrix3(),pos=[],nor=[],uv=[],col=[],kill=[];
+ root.traverse(o=>{if(!o.isMesh||o===keep)return;let g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();M.multiplyMatrices(inv,o.matrixWorld);g.applyMatrix4(M);
+  const c=o.material.color,p=g.attributes.position,n=g.attributes.normal,u=g.attributes.uv;for(let i=0;i<p.count;i++){pos.push(p.getX(i),p.getY(i),p.getZ(i));nor.push(n.getX(i),n.getY(i),n.getZ(i));u?uv.push(u.getX(i),u.getY(i)):uv.push(0,0);col.push(c.r,c.g,c.b)}g.dispose();kill.push(o)});
+ for(const o of kill)o.parent.remove(o);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(nor,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+ const m=mesh(g,mat);root.add(m);return m}
+function slimTree(t){const L=t.leaves;/* leaves stay their own group so they can still shake */
+ t.g.remove(L);mergeInto(t.g,null,TREE_M);t.g.add(L);mergeInto(L,null,LEAF_M);return t}
 function tree(x,z,r){const g=new THREE.Group();g.position.set(x,groundY(x,z),z);const s=.85+r()*.4;g.scale.setScalar(s);g.rotation.y=r()*6.28;
  const tr=mesh(new THREE.CylinderGeometry(.18,.26,1.5,8),tm('#9a6236'));tr.position.y=.75;g.add(tr);
  const greens=['#45c25a','#5cd66a','#3fb37a'];const leaves=new THREE.Group();g.add(leaves);
  for(let i=0;i<3;i++){const b=mesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshToonMaterial({color:pick(r,greens),flatShading:true}));b.position.set((i-1)*.45,1.9+(i%2)*.45,(r()-.5)*.4);b.scale.setScalar(.85+r()*.3);leaves.add(b)}
- islandG.add(g);return{x,z,r:.55*s,g,leaves,shake:0,rest:0}}
+ islandG.add(g);return slimTree({x,z,r:.55*s,g,leaves,shake:0,rest:0})}
 function palm(x,z,r){const g=new THREE.Group();g.position.set(x,groundY(x,z),z);g.rotation.y=r()*6.28;const lean=.12+r()*.1;
  let px=0,py=0;for(let i=0;i<6;i++){const seg=mesh(new THREE.CylinderGeometry(.16,.2,.6,8),tm(i%2?'#c89058':'#b07a48'));seg.position.set(px,py+.3,0);seg.rotation.z=-lean*i*.5;g.add(seg);px+=Math.sin(lean*i*.5)*.6;py+=.57}
  const leaves=new THREE.Group();leaves.position.set(px,py,0);g.add(leaves);
  for(let i=0;i<7;i++){const piv=new THREE.Group();piv.rotation.set(0,i/7*6.28,-.45);const l=mesh(new THREE.BoxGeometry(2,.06,.5),tm(i%2?'#3fbf5a':'#5cd66a'));l.position.x=1;piv.add(l);leaves.add(piv)}
- islandG.add(g);return{x,z,r:.4,g,leaves,shake:0,rest:0,palm:true}}
+ islandG.add(g);return slimTree({x,z,r:.4,g,leaves,shake:0,rest:0,palm:true})}
 
 /* ---------- felted wool world (island only; characters stay plain) ---------- */
 let FELT=null;const FM={};
@@ -1658,16 +1667,20 @@ function sunDir(){const hr=TOD.hr||12;if(TOD.n>.5)return[-14,30,10];const a=clam
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;if(e.code==='BracketLeft')TOD.shift--;if(e.code==='BracketRight')TOD.shift++;if(e.code==='BracketLeft'||e.code==='BracketRight')toast('Island time: '+(updateTOD(),TOD.last))});
 
 /* ---------- effects ---------- */
-const parts=[];const pg=new THREE.SphereGeometry(.12,6,5);
-function puff(x,z,col,n=12){for(let i=0;i<n;i++){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:col,transparent:true}));m.position.set(x,groundY(x,z)+.4,z);const a=Math.random()*6.28,s=2+Math.random()*3;scene.add(m);parts.push({m,vx:Math.cos(a)*s,vy:3+Math.random()*3,vz:Math.sin(a)*s,life:.7})}}
+/* particles (efficiency pass 2026-12-07): every speck of dust, splash and puff is one instance of ONE mesh, so they cost a single draw call and no new materials */
+const pg=new THREE.SphereGeometry(.12,6,5),PMAX=256,parts=[],PM=new THREE.Matrix4(),PTS=(()=>{const m=new THREE.InstancedMesh(pg,new THREE.MeshBasicMaterial({color:0xffffff}),PMAX);m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.setColorAt(0,new THREE.Color());m.count=0;m.frustumCulled=false;scene.add(m);return m})();
+function addPart(x,y,z,vx,vy,vz,life,col,s,ng){if(parts.length>=PMAX)return;parts.push({x,y,z,vx,vy,vz,life,l0:life,s:s||1,ng:!!ng,c:new THREE.Color(col)})}
+function updateParts(dt){for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;if(p.life<=0){parts[i]=parts[parts.length-1];parts.pop();continue}if(!p.ng)p.vy-=12*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt}
+ for(let i=0;i<parts.length;i++){const p=parts[i],k=Math.max(.01,p.life/p.l0)*(p.ng?.6:1)*p.s;PM.makeScale(k,k,k);PM.setPosition(p.x,p.y,p.z);PTS.setMatrixAt(i,PM);PTS.setColorAt(i,p.c)}
+ PTS.count=parts.length;if(parts.length){PTS.instanceMatrix.needsUpdate=true;PTS.instanceColor.needsUpdate=true}}
+function puff(x,z,col,n=12){const y=groundY(x,z)+.4;for(let i=0;i<n;i++){const a=Math.random()*6.28,s=2+Math.random()*3;addPart(x,y,z,Math.cos(a)*s,3+Math.random()*3,Math.sin(a)*s,.7,col)}}
 const KICK={grass:[0x4fb848,0x7bd36a],sand:[0xf3d28f,0xe6c27f],path:[0xb88f5f,0x9a7346],cobble:[0xa49c8f,0x8f877a],dock:[0xc98d5a,0xa8703f]};
 function kickUp(x,z,yaw,sp){if(parts.length>160||!G.splat)return;let k='sand';if(onDock(x,z)||onRamp(x,z))k='dock';else{const i=gCell(x,z),t=i<0?G_SEA:G.t[i];if(t===G_SEA||landY(x,z)<-.3)return;k=t===G_PATH?'path':t===G_COBBLE?'cobble':G.gs[i]>.5?'grass':'sand'}
  const cols=KICK[k],n=k==='cobble'||k==='dock'?1:1+(sp>3.5?1:0)+(Math.random()<.4?1:0),y=onDock(x,z)?.42:groundY(x,z);
- for(let j=0;j<n;j++){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:cols[j%2],transparent:true}));const bx=-Math.sin(yaw),bz=-Math.cos(yaw);/* thrown back from the heel */
-  m.position.set(x+bx*.12+(Math.random()-.5)*.25,y+.06,z+bz*.12+(Math.random()-.5)*.25);const sc=k==='grass'?.42:.34;m.scale.setScalar(sc);scene.add(m);const s2=.5+Math.random()*.8;
-  parts.push({m,vx:bx*s2+(Math.random()-.5)*.6,vy:1.4+Math.random()*1.2,vz:bz*s2+(Math.random()-.5)*.6,life:.42,l0:.42,s:sc})}}
-function spark(p){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:Math.random()<.5?0xffffff:0xffe27a,transparent:true}));m.position.copy(p);m.scale.setScalar(.6);scene.add(m);parts.push({m,vx:0,vy:.5,vz:0,life:.22,l0:.22,ng:1})}
-function splash(x,z,n){for(let i=0;i<n;i++){const m=new THREE.Mesh(pg,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true}));m.position.set(x+(Math.random()-.5)*.6,-.4,z+(Math.random()-.5)*.6);m.scale.setScalar(.7);scene.add(m);const a=Math.random()*6.28;parts.push({m,vx:Math.cos(a)*1.5,vy:2.5+Math.random()*2,vz:Math.sin(a)*1.5,life:.45,l0:.45})}}
+ for(let j=0;j<n;j++){const bx=-Math.sin(yaw),bz=-Math.cos(yaw),s2=.5+Math.random()*.8;/* thrown back from the heel */
+  addPart(x+bx*.12+(Math.random()-.5)*.25,y+.06,z+bz*.12+(Math.random()-.5)*.25,bx*s2+(Math.random()-.5)*.6,1.4+Math.random()*1.2,bz*s2+(Math.random()-.5)*.6,.42,cols[j%2],k==='grass'?.42:.34)}}
+function spark(p){addPart(p.x,p.y,p.z,0,.5,0,.22,Math.random()<.5?0xffffff:0xffe27a,1,true)}
+function splash(x,z,n){for(let i=0;i<n;i++){const a=Math.random()*6.28;addPart(x+(Math.random()-.5)*.6,-.4,z+(Math.random()-.5)*.6,Math.cos(a)*1.5,2.5+Math.random()*2,Math.sin(a)*1.5,.45,0xffffff)}}
 const floats=[];const V=new THREE.Vector3();
 function floatAt(text,x,y,z){const d=document.createElement('div');d.className='ft';d.textContent=text;$('#app').appendChild(d);floats.push({d,x,y,z,life:1.2})}
 function float(text,x,y,z){const d=document.createElement('div');d.className='ft';d.textContent=text;$('#app').appendChild(d);floats.push({d,x,y:groundY(x,z)+y,z,life:1.2})}
@@ -2054,7 +2067,12 @@ const dragging=()=>false;
 
 /* ---------- loop ---------- */
 const clock=new THREE.Clock();
-function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.05);T+=dt;ambTick(dt);
+const PERF={acc:0,n:0,good:0};
+/* adaptive resolution (efficiency pass): every 2 s look at the frame time; slow (under ~40 fps) steps the pixel ratio down a notch, steady 55+ fps for 10 s steps it back up */
+function perfTick(raw){if(document.hidden||raw>.25)return;PERF.acc+=raw;PERF.n++;if(PERF.acc<2)return;const ft=PERF.acc/PERF.n;PERF.acc=0;PERF.n=0;
+ if(ft>.025&&prNow>1){prNow=Math.max(1,+(prNow-.25).toFixed(2));R.setPixelRatio(prNow);resize();PERF.good=0}
+ else if(ft<.018&&prNow<PR_MAX){if(++PERF.good>=5){prNow=Math.min(PR_MAX,+(prNow+.25).toFixed(2));R.setPixelRatio(prNow);resize();PERF.good=0}}else PERF.good=0}
+function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.min(raw,.05);T+=dt;perfTick(raw);ambTick(dt);
  const fm=islandG.userData.foam;if(fm){const k=1+Math.sin(T*.9)*.004;fm.scale.set(k,1,k);fm.material.opacity=.42+Math.sin(T*.9)*.1}
  for(const t of trees){if(t.shake>0){t.shake-=dt;t.leaves.rotation.z=Math.sin(t.shake*40)*t.shake*.15}else t.leaves.rotation.z=0;if(t.rest>0)t.rest-=dt}
  if(mode==='play'&&!paused){updateMe(dt)}
@@ -2063,7 +2081,7 @@ function loop(){requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.
  if(island&&mode!=='title')updateBots(dt);
  if(island)updateThomas(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);updateDrops(dt);updateMarker();updateHall(dt);updateHouses(dt);updateTOD();if(me)lamp.position.set(me.pos.x,me.pos.y+2.4,me.pos.z+.8);
  missionTick();roomTick();if(flies.length&&thomas&&me)updateFlies(dt);
- for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;if(!p.ng)p.vy-=12*dt;p.m.position.x+=p.vx*dt;p.m.position.y+=p.vy*dt;p.m.position.z+=p.vz*dt;p.m.scale.setScalar(Math.max(.01,p.life/(p.l0||.7))*(p.ng?.6:1)*(p.s||1));if(p.life<=0){scene.remove(p.m);p.m.material.dispose();parts.splice(i,1)}}
+ updateParts(dt);
  NET.tick();syncFriends(dt);updateCam(dt);updateSays(dt);renderPassport(dt);
  {const[sx,sy,sz]=sunDir();if(me){const g=2,fx=Math.round(me.pos.x/g)*g,fz=Math.round(me.pos.z/g)*g;sun.position.set(fx+sx,sy,fz+sz);sun.target.position.set(fx,0,fz)}/* follows you on the ground (not up into a jump), in steps, so shadows don't jump or shimmer */else{sun.position.set(sx,sy,sz);sun.target.position.set(0,0,0)}}
  for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.life-=dt;V.set(f.x,f.y+(1.2-f.life)*1.2,f.z).project(cam);f.d.style.left=(V.x*.5+.5)*gW()+'px';f.d.style.top=(-V.y*.5+.5)*gH()+'px';f.d.style.opacity=Math.min(1,f.life*2);if(f.life<=0){f.d.remove();floats.splice(i,1)}}
@@ -2247,7 +2265,7 @@ function onWorld(m){
  if(m.t==='house_no'){toast(m.what==='townhall'?'That\'s too close to the town hall':'That\'s too close to another house');if(m.what==='townhall'&&roleOf(myId())==='mayor'&&!civic.th){civic.thReady=true;syncCivicItem()}}
  if(m.t==='civic'){setCivic({...m,live:true})}
  if(m.t==='path'){if(m.op==='add')gOv.set(m.x+','+m.z,'path');else gOv.delete(m.x+','+m.z);renderGround()}
- if(m.t==='ground'){const k=m.x+','+m.z;if(m.g)gOv.set(k,m.g);else gOv.delete(k);renderGround()}
+ if(m.t==='ground'){for(const[x,z,g]of m.cells||[[m.x,m.z,m.g]]){const k=x+','+z;if(g)gOv.set(k,g);else gOv.delete(k)}renderGround()}
  if(m.t==='tree'){const c={x:m.x,z:m.z};if(m.op==='add'){if(!treeEd.add.some(a=>a[0]===m.x&&a[1]===m.z)){const ro=+m.rot||0;treeEd.add.push([m.x,m.z,m.k==='palm'?'palm':'tree',ro]);plantTree(m.x,m.z,m.k==='palm'?'palm':'tree',true,ro)}}
   else{const t=treeAt(c),i=treeEd.add.findIndex(a=>a[0]===m.x&&a[1]===m.z);if(i>=0)treeEd.add.splice(i,1);else if(t&&!treeEd.rm.includes(tKey(t)))treeEd.rm.push(tKey(t));if(t){dropTree(t);puff(m.x+.5,m.z+.5,'#7bd389',8)}}}
  if(m.t==='hall')hallMsg(m)}
@@ -2658,7 +2676,8 @@ function townhallMesh(ghost){const g=new THREE.Group(),M=c=>{const m=tm(c);if(!g
  if(!ghost){feltify(g);addOutline(g)}return g}
 function setCivic(c){c=c||{};const was=civic.th,npc0=civic.npc,dk0=civic.dock;civic={th:c.th||null,thReady:!!c.thReady,npc:c.npc!==undefined?(c.npc||{}):(npc0||{}),dock:'dock' in c?c.dock:dk0};renderNpcHomes(!!c.live);
  {const want=civic.dock===null?null:civic.dock||DOCK0;if(JSON.stringify(want&&[want.x,want.z,want.rot||0])!==JSON.stringify(dock&&[dock.x,dock.z,dock.rot])){setDockPose(want);buildDock();if(want&&c.live)placeSound('build');if(want&&c.live)puff(dockW(DOCK_L/2,0).x,dockW(DOCK_L/2,0).z,'#c98d5a',18)}}
- if(c.ground||c.paths){gOv=new Map(Object.entries(c.ground||{}));if(c.paths)for(const q of c.paths)gOv.set(q[0]+','+q[1],'path');renderGround()}
+ if(c.gp!=null){gOv=new Map(Object.entries(unpackGround(c.gp)));renderGround()}
+ else if(c.ground||c.paths){gOv=new Map(Object.entries(c.ground||{}));if(c.paths)for(const q of c.paths)gOv.set(q[0]+','+q[1],'path');renderGround()}
  if(c.trees){treeEd={rm:(c.trees.rm||[]).slice(),add:(c.trees.add||[]).map(a=>a.slice())};applyTrees()}
  if(JSON.stringify(was)!==JSON.stringify(civic.th)){removeTownhall();if(civic.th)addTownhall(civic.th,!was&&!!c.live)}
  saveLocalCivic();
@@ -2688,6 +2707,11 @@ function renderGround(){mapV++;if(!island||!G.splat)return;pathSet=new Set([...g
   if(v==='path')G.t[k]=G_PATH;else if(v==='cobble')G.t[k]=G_COBBLE;else if(v==='grass'){G.t[k]=G_GRASS;G.gs[k]=1}else if(v==='sand'){G.t[k]=G_SAND;G.gs[k]=0}else if(v==='water'){gSet(k,G_SEA,-1);wk.push(k)}}
  const key=wk.join(',');if(key!==G.wKey){G.wKey=key;gReshape();if(typeof reseatAll==='function')reseatAll()}gPaint()}
 function civicGround(){return Object.fromEntries(gOv)}
+/* painted cells go out in batches (efficiency pass): a drag of 20 cells is one small message, not 20 */
+const GQ={c:[],t:0};function groundOut(x,z,g){GQ.c.push([x,z,g]);if(GQ.c.length>=64)groundFlush();else if(!GQ.t)GQ.t=setTimeout(groundFlush,150)}
+function groundFlush(){clearTimeout(GQ.t);GQ.t=0;if(!GQ.c.length)return;const cells=GQ.c.splice(0);srv({t:'ground',cells})}
+const GCODE={path:'p',cobble:'c',grass:'g',sand:'s',water:'w'},GNAME={p:'path',c:'cobble',g:'grass',s:'sand',w:'water'};
+function unpackGround(str){const o={};let i=0;for(const m of String(str||'').matchAll(/(\d+)([.a-z])/g)){const n=+m[1],c=m[2];if(c!=='.'&&GNAME[c])for(let j=0;j<n;j++){const k=i+j;o[(k%GN-GO)+','+(Math.floor(k/GN)-GO)]=GNAME[c]}i+=n;if(i>GN*GN)break}return o}
 function saveLocalCivic(){if(!NET.on&&island&&!island.remote){island.civic={...civic,ground:civicGround(),trees:treeEd};delete island.civic.paths;if(civic.dock===undefined)delete island.civic.dock;DB.putIsland(island)}}
 /* trees: seed trees are known by their cell, planted ones are rebuilt from treeEd */
 const tKey=t=>Math.floor(t.x)+','+Math.floor(t.z);
@@ -2727,7 +2751,7 @@ function shovelAt(c){const px=c.x+.5,pz=c.z+.5,me_=myId(),may=roleOf(me_)==='may
 function liftTree(c,t){const key=tKey(t),i=treeEd.add.findIndex(a=>a[0]===c.x&&a[1]===c.z);if(i>=0)treeEd.add.splice(i,1);else if(!treeEd.rm.includes(key))treeEd.rm.push(key);dropTree(t);puff(c.x+.5,c.z+.5,'#7bd389',8);srv({t:'tree',op:'remove',x:c.x,z:c.z,base:i<0})}
 function shovelAct(c,st,quiet){const k=st.kind;
  if(k==='tree'){liftTree(c,st.t);replanThomas()}
- else if(k==='ground'){gOv.delete(c.k);renderGround();puff(c.x+.5,c.z+.5,st.g==='water'?'#ffffff':'#c9a070',6);srv({t:'ground',x:c.x,z:c.z,g:null})}
+ else if(k==='ground'){gOv.delete(c.k);renderGround();puff(c.x+.5,c.z+.5,st.g==='water'?'#ffffff':'#c9a070',6);groundOut(c.x,c.z,null)}
  else{if(quiet)return false;/* buildings only on a single tap, and only after a yes */
   if(k==='vacant'){openDelBox({title:'Remove this empty home?',warn:`It belongs to ${nameOfId(st.id)}, who isn't an islander any more. If you remove it and they're voted back in, they get a brand new house to place.`,go:'Remove home',fn:()=>{srv({t:'house_del',id:st.id});placeSound('lift');return true}});return false}
   if(k==='house')openDelBox({title:'Pick up your home?',warn:'It goes back to New Constructions at the town hall, so you can build it somewhere else. Your mailbox comes with it, and what\'s inside stays the way it is.',go:'Pick it up',fn:()=>{srv({t:'house_lift'});placeSound('lift');return true}});
@@ -2744,7 +2768,7 @@ function permitAct(q,c,op,quiet){if(!isIslander()){if(!quiet)toast('Only islande
  else if(q.tr){if(st.has)liftTree(c,st.t);
   else{const ro=Math.round((P.treeRot||0)*100)/100;treeEd.add.push([c.x,c.z,q.tr,ro]);plantTree(c.x,c.z,q.tr,true,ro);srv({t:'tree',op:'add',x:c.x,z:c.z,k:q.tr,rot:ro})}
   replanThomas()}
- else{if(st.has)gOv.delete(c.k);else gOv.set(c.k,q.g);renderGround();puff(c.x+.5,c.z+.5,q.g==='grass'?'#7bd389':q.g==='cobble'?'#bdb6a8':q.g==='water'?'#ffffff':'#ecd39a',5);srv({t:'ground',x:c.x,z:c.z,g:st.has?null:q.g})}
+ else{if(st.has)gOv.delete(c.k);else gOv.set(c.k,q.g);renderGround();puff(c.x+.5,c.z+.5,q.g==='grass'?'#7bd389':q.g==='cobble'?'#bdb6a8':q.g==='water'?'#ffffff':'#ecd39a',5);groundOut(c.x,c.z,st.has?null:q.g)}
  placeSound(q.sh?'shovel':q.tr||q.g,!!st.has&&!q.sh);saveLocalCivic()}
 const pathHL=(()=>{const g=makePlot(1,1,0);g.children.forEach(b=>{if(b.material)b.material=b.material.clone()});return g})();
 function updatePathHL(){const q=PERMIT[P.eq];pathHL.visible=!!me&&!!q&&mode==='play'&&!hall&&!paused;pathX.visible=false;if(tGhost)tGhost.g.visible=false;if(!pathHL.visible)return;
