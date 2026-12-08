@@ -1952,7 +1952,7 @@ $('#cDone').onclick=()=>{const u=(A.username||'').trim()||'Islander';
  if(cFirst){P.visited[island.code]=true;save('first visit',true);toast('Welcome to '+island.name+', '+u+'!');setTimeout(()=>toast(touchMode||matchMedia('(pointer:coarse)').matches?'Left thumb walks. Tap to act, the arrow button jumps':'WASD to walk, E to act, Space to jump'),1200)}
  startPlay()};
 function openCustom(first){cFirst=first;mode='custom';A={...P.app,username:P.username||''};cTab=!first&&P.wNew.length?CUS.findIndex(t=>t.ward):0;cYaw=0;me.c.g.rotation.y=0;renderCustom();
- $('#ctitle').textContent=first?'Who washed up today?':'Change your look';$('#custom').classList.remove('hide');$('#cdrag').classList.remove('hide');$('#chint').classList.remove('hide');hideGameUI()}
+ $('#ctitle').textContent=first?'Who washed up today?':'Change your look';$('#cRand').classList.toggle('hide',!first);/* Surprise me only while making your islander (hamilton) */$('#custom').classList.remove('hide');$('#cdrag').classList.remove('hide');$('#chint').classList.remove('hide');hideGameUI()}
 {let dragX=null;const d=$('#cdrag');d.addEventListener('pointerdown',e=>{dragX=gp(e).x;d.setPointerCapture(e.pointerId)});d.addEventListener('pointermove',e=>{if(dragX===null)return;const x=gp(e).x;cYaw+=(x-dragX)*.012;dragX=x;me.c.g.rotation.y=cYaw});d.addEventListener('pointerup',()=>dragX=null)}
 
 /* ---------- network (room server) ---------- */
