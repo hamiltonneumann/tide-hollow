@@ -2900,7 +2900,7 @@ function localSrv(o){if(!island)return;const me_=myId(),bc=m=>setTimeout(()=>{NE
  if(o.t==='npc_home'&&o.op==='lift'&&roleOf(me_)==='mayor'&&(civic.npc||{})[o.npc]){const n={...civic.npc};delete n[o.npc];bc({t:'civic',th:civic.th,thReady:civic.thReady,npc:n});setTimeout(saveLocalCivic,80);return}
  if(o.t==='townhall'&&o.op==='lift'){if(roleOf(me_)==='mayor'&&civic.th)bc({t:'civic',th:null,thReady:true});setTimeout(saveLocalCivic,80);return}
  if(o.t==='fence'){setTimeout(saveLocalCivic,80);return}
- if(o.t==='obj'){const ob=(civic.objs||[]).slice();if(o.op==='add'&&OBJS[o.k]&&ob.length<OBJ_MAX&&isIslander())ob.push({id:'o'+Date.now().toString(36),k:o.k,x:Math.round(o.x),z:Math.round(o.z),rot:o.rot||0,c:o.c,by:me_});else if(o.op==='lift'){const i=ob.findIndex(q=>q.id===o.id);if(i<0)return;ob.splice(i,1)}else return;bc({t:'civic',th:civic.th,thReady:civic.thReady,objs:ob});setTimeout(saveLocalCivic,80);return}
+ if(o.t==='obj'){const ob=(civic.objs||[]).slice();if(o.op==='add'&&OBJS[o.k]&&ob.length<OBJ_MAX&&isIslander())ob.push({id:'o'+Date.now().toString(36),k:o.k,x:Math.round(o.x*2)/2,z:Math.round(o.z*2)/2,rot:o.rot||0,c:o.c,by:me_});else if(o.op==='lift'){const i=ob.findIndex(q=>q.id===o.id);if(i<0)return;ob.splice(i,1)}else return;bc({t:'civic',th:civic.th,thReady:civic.thReady,objs:ob});setTimeout(saveLocalCivic,80);return}
  if(o.t==='dock'&&roleOf(me_)==='mayor'){if(o.op==='lift'&&civic.dock!==null)bc({t:'civic',th:civic.th,thReady:civic.thReady,dock:null});if(o.op==='place'&&civic.dock===null)bc({t:'civic',th:civic.th,thReady:civic.thReady,dock:{x:o.x,z:o.z,rot:o.rot||0}});setTimeout(saveLocalCivic,80);return}
  if(o.t==='house_lift'){const m=pub(me_);if(m.house)bc({t:'member',...m,ready:false,house:null});return}
  if(o.t==='thomas_th'&&roleOf(me_)==='mayor'&&!civic.th&&!civic.thReady)bc({t:'civic',th:null,thReady:true});
@@ -3137,7 +3137,7 @@ function renderObjs(pop){const list=civic.objs||[],key=JSON.stringify(list);if(k
 /* every frame: fountains splash, lamps glow after dusk (and on dark rainy days) */
 function objTick(dt){if(!objList.length||indoor)return;const m=hostMinutes(),dark=clamp(Math.max((m<400?(400-m)/40:m>1080?(m-1080)/40:0),WX.k.c*.6+WX.k.s*.5-.2),0,1);
  for(const e of objList){const u=e.g.userData;if(u.fx){const f=u.fx,t=T*2.4+e.d.x;f.jet.scale.set(1,1+Math.sin(t*3)*.12,1);f.fall.material.opacity=.26+Math.sin(t*2)*.06;f.rings.forEach((r,i)=>{const k=((T*.5+i/3)%1);r.scale.setScalar(.9+k*1.9);r.material.opacity=.5*(1-k)})}
-  if(u.lit){const l=u.lit;l.glow.material.opacity=dark*.85;l.pool.material.opacity=dark*.38;l.glass.material.color.setRGB(1,lerp(.96,.86,dark),lerp(.81,.5,dark))}}}
+  if(u.lit){const l=u.lit,ph=e.d.x*1.7+e.d.z*2.3,f=.82+.12*Math.sin(T*1.6+ph)+.06*Math.sin(T*7.3+ph*2)*Math.sin(T*2.9+ph);/* a soft breathing glow with a little candle flicker, each lamp in its own rhythm */l.glow.material.opacity=dark*.9*f;l.glow.scale.setScalar(2.2+.35*f);l.pool.material.opacity=dark*.4*f;l.pool.scale.setScalar(.92+.12*f);l.glass.material.color.setRGB(1,lerp(.96,.84+.06*f,dark),lerp(.81,.42+.12*f,dark))}}}
 /* placing one: like the dock, plus a colour on the confirm card */
 const hlObj={bridge:makePlot(OBJS.bridge.L+.4,OBJS.bridge.W+.6,0),fountain:makePlot(4,4),lamp:makePlot(1,1,6)};
 function objPlaceStart(k){const fx=Math.sin(me.yaw),fz=Math.cos(me.yaw),far=k==='bridge'?5:3;hp={kind:'o_'+k,obj:k,c:P.objC&&P.objC[k]||OBJS[k].c,hl:hlObj[k],g:null,gk:'',x:0,z:0,rot:k==='bridge'?Math.round(me.yaw/(Math.PI/4))*(Math.PI/4)-Math.PI/2:0,ok:false,W:k==='fountain'?4:1,D:k==='fountain'?4:1,tx:me.pos.x+fx*far,tz:me.pos.z+fz*far};
@@ -3156,7 +3156,7 @@ function objModal(){const ob=hp&&hp.obj;$('#hsCol').classList.add('hide');$('#hs
 $('#hsCol').addEventListener('click',e=>{const b=e.target.closest('[data-oc]');if(!b||!hp||!hp.obj)return;hp.c=b.dataset.oc;P.objC=P.objC||{};P.objC[hp.obj]=hp.c;store.set('th_player',P);objPlaceUpdate();objModal();tapSound()});
 ICON.o_bridge='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 22h26" stroke="#5b8def" stroke-width="2.4"/><path d="M3 19c5-9 21-9 26 0" fill="none" stroke="#d9443b" stroke-width="3.2"/><path d="M3 15c5-9 21-9 26 0" fill="none" stroke="#d9443b" stroke-width="2"/><path d="M8 17v-4M13 15v-4.5M19 15v-4.5M24 17v-4" stroke="#d9443b" stroke-width="1.8"/></svg>';
 ICON.o_fountain='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><path d="M4 21h24v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" fill="#e8dcc6"/><path d="M5 21h22" stroke="#6fd0e6" stroke-width="2.4"/><path d="M14 21v-7h4v7" fill="#e8dcc6"/><path d="M9 13h14l-2 3H11z" fill="#e8dcc6"/><path d="M16 12c0-4 0-6 0-8M16 6c-3 1-5 3-6 6M16 6c3 1 5 3 6 6" fill="none" stroke="#6fd0e6"/></svg>';
-ICON.o_lamp='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><circle cx="16" cy="10" r="7" fill="#ffd98a" stroke="none" opacity=".55"/><path d="M12 6h8l-1 7h-6z" fill="#fff4cf"/><path d="M11 6l5-3 5 3z" fill="#3a2342"/><path d="M16 13v14M12 28h8" stroke-width="2.6"/></svg>';
+ICON.o_lamp='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><circle cx="16" cy="10" r="7" fill="#ffd98a" stroke="none" opacity=".55"/><path d="M12 6h8l-1 7h-6z" fill="#fff4cf"/><path d="M11 6l5-3 5 3z" fill="#3a2342"/><path d="M16 13v14M12 28h8" stroke-width="2.6"/></svg>';ICON.lamp=ICON.o_lamp;
 
 /* ---------- wooden fence (hamilton 2026-12-08): a building permit you paint like a path, one 1 m cell at a time, in a colour from the bar.
    Each cell has a post; rails reach toward every neighbour that has a fence too, so lines, corners, T's and crosses form on their own.
@@ -3169,6 +3169,10 @@ function fenceWhy(c){const px=c.x+.5,pz=c.z+.5;if(fenceMap.has(c.k))return{has:t
  if(allHomes().some(h=>Math.abs(h.x-px)<2.2&&Math.abs(h.z-pz)<2.2)||(civic.th&&Math.abs(civic.th.x-px)<4.5&&Math.abs(civic.th.z-pz)<2.5))return{why:'A building is here'};
  if(trees.some(t=>Math.hypot(t.x-px,t.z-pz)<.8))return{why:'A tree is in the way'};if(objAt(px,pz))return{why:'Something is in the way'};
  if(me&&Math.abs(me.pos.x-px)<.75&&Math.abs(me.pos.z-pz)<.75)return{why:'You\'re standing there'};if(fenceMap.size>=1500)return{why:'The island has all the fence it can hold'};return{}}
+function lampWhy(c){const px=c.x+.5,pz=c.z+.5,me_=myId();const o=(civic.objs||[]).find(q=>q.k==='lamp'&&Math.hypot(q.x-px,q.z-pz)<.6);
+ if(o)return(o.by===me_||roleOf(me_)==='mayor'||roleOf(me_)==='co_mayor')?{has:true,o}:{why:'Only whoever put it up, or the mayor, can take that down'};
+ if((civic.objs||[]).some(q=>q.k==='lamp'&&Math.hypot(q.x-px,q.z-pz)<2.5))return{why:'Too close to another lamp',same:true};if(fenceMap.has(c.k))return{why:'A fence is here'};
+ if((civic.objs||[]).length>=OBJ_MAX)return{why:'The island has all the decorations it can hold'};const w=objWhy('lamp',px,pz,0);return w?{why:w}:{}}
 const FQ={c:[],t:0};function fenceSet(x,z,v){const k=x+','+z;if(v==null)fenceMap.delete(k);else fenceMap.set(k,v);civic.fence=Object.fromEntries(fenceMap);renderFence();FQ.c.push([x,z,v]);if(FQ.c.length>=64)fenceFlush();else if(!FQ.t)FQ.t=setTimeout(fenceFlush,150)}
 function fenceFlush(){clearTimeout(FQ.t);FQ.t=0;if(!FQ.c.length)return;srv({t:'fence',cells:FQ.c.splice(0)})}
 function renderFence(){if(fenceG){islandG.remove(fenceG);fenceG.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}for(const c of fenceCols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1)}fenceG=null;fenceCols=[];mapV++;if(!fenceMap.size)return;
@@ -3184,10 +3188,10 @@ function renderFence(){if(fenceG){islandG.remove(fenceG);fenceG.traverse(o=>{if(
  const rg=new THREE.BoxGeometry(.52,.08,.06);const E=new THREE.Euler();mk(rg,rails,q=>{Pv.set(q[0],q[1],q[2]);Q.setFromEuler(E.set(0,q[3],q[4],'YXZ'))});
  fenceG=g;islandG.add(g);colliders.push(...fenceCols)}
 /* one small colour strip for anything you're placing (hamilton: small, beside the bag, slides left and right) */
-function fenceBarShow(){const b=$('#fenceBar');if(!b)return;const ob=hp&&hp.obj,on=(P.eq==='fence'&&!hp||!!ob)&&mode==='play'&&!indoor&&!hall;b.classList.toggle('hide',!on);if(!on)return;
- const L=$('#cbList'),list=ob?OBJ_COL:FENCE_COL,cur=ob?OBJ_COL.indexOf(hp.c):(P.fenceC|0),key=(ob?'o':'f')+cur;if(L.dataset.k!==key){L.dataset.k=key;L.innerHTML=list.map((c,i)=>`<button class="sw ${cur===i?'on':''}" style="background:${c}" data-fc="${i}" type="button" aria-label="Colour ${c}"></button>`).join('')}
+function fenceBarShow(){const b=$('#fenceBar');if(!b)return;const ob=hp&&hp.obj,lp=P.eq==='lamp'&&!hp,on=((P.eq==='fence'||lp)&&!hp||!!ob)&&mode==='play'&&!indoor&&!hall;b.classList.toggle('hide',!on);if(!on)return;
+ const L=$('#cbList'),list=ob||lp?OBJ_COL:FENCE_COL,cur=ob?OBJ_COL.indexOf(hp.c):lp?(P.lampC??11):(P.fenceC|0),key=(ob?'o':lp?'l':'f')+cur;if(L.dataset.k!==key){L.dataset.k=key;L.innerHTML=list.map((c,i)=>`<button class="sw ${cur===i?'on':''}" style="background:${c}" data-fc="${i}" type="button" aria-label="Colour ${c}"></button>`).join('')}
  let left=innerWidth;for(const id of['#bBag','#eqChip','#bRot']){const e=$(id);if(!e||e.classList.contains('hide')||getComputedStyle(e).display==='none')continue;const r=e.getBoundingClientRect();if(r.width&&r.bottom>innerHeight-140)left=Math.min(left,r.left)}if(left<innerWidth)b.style.right=(innerWidth-left+8)+'px'}
-$('#fenceBar').addEventListener('click',e=>{const a=e.target.closest('[data-cs]');if(a){$('#cbList').scrollBy({left:+a.dataset.cs*140});return}const b=e.target.closest('[data-fc]');if(!b)return;const i=+b.dataset.fc;if(hp&&hp.obj){hp.c=OBJ_COL[i];P.objC=P.objC||{};P.objC[hp.obj]=hp.c;store.set('th_player',P);objPlaceUpdate()}else{P.fenceC=i;store.set('th_player',P)}$('#cbList').dataset.k='';fenceBarShow();tapSound()});
+$('#fenceBar').addEventListener('click',e=>{const a=e.target.closest('[data-cs]');if(a){$('#cbList').scrollBy({left:+a.dataset.cs*140});return}const b=e.target.closest('[data-fc]');if(!b)return;const i=+b.dataset.fc;if(hp&&hp.obj){hp.c=OBJ_COL[i];P.objC=P.objC||{};P.objC[hp.obj]=hp.c;store.set('th_player',P);objPlaceUpdate()}else if(P.eq==='lamp'){P.lampC=i;store.set('th_player',P)}else{P.fenceC=i;store.set('th_player',P)}$('#cbList').dataset.k='';fenceBarShow();tapSound()});
 $('#cbList').addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();$('#cbList').scrollBy({left:e.deltaY})}},{passive:false});
 ICON.fence='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><path d="M3 12h26v3H3zM3 20h26v3H3z" fill="#c98d5a"/><path d="M6 27V8l2-3 2 3v19zM15 27V8l2-3 2 3v19zM24 27V8l2-3 2 3v19z" fill="#e0a86e"/></svg>';
 function setCivic(c){c=c||{};const was=civic.th,npc0=civic.npc,dk0=civic.dock;const ob0=civic.objs;civic={objs:Array.isArray(c.objs)?c.objs:(ob0||[]),th:c.th||null,thReady:!!c.thReady,npc:c.npc!==undefined?(c.npc||{}):(npc0||{}),dock:'dock' in c?c.dock:dk0,notes:Array.isArray(c.notes)?c.notes:(civic.notes||[]),npcNoteAt:c.npcNoteAt!==undefined?c.npcNoteAt:civic.npcNoteAt,npcUsed:c.npcUsed||civic.npcUsed};if(c.notes)renderBoard();renderNpcHomes(!!c.live);
@@ -3212,7 +3216,7 @@ function removeTownhall(){mapV++;if(!townhall)return;if(indoor&&indoor.h===townh
 /* ---------- building permits (hamilton 2026-12-06): paint the ground, plant or clear trees ----------
    gOv = painted cells, "x,z" -> path | cobble | grass | sand. pathSet = the walkable paths (sand + cobble), which Thomas follows.
    treeEd = {rm: seed trees cleared (cell keys), add: [x, z, 'tree'|'palm'] planted}. Both live in civic and on the server. */
-const PERMITS=[{k:'shovel',name:'Shovel',sh:true},{k:'path',name:'Dirt path',g:'path'},{k:'cobble',name:'Cobblestone path',g:'cobble'},{k:'grass',name:'Grass',g:'grass'},{k:'sand',name:'Sand',g:'sand'},{k:'water',name:'Water',g:'water'},{k:'tree',name:'Tree',tr:'tree'},{k:'palm',name:'Palm tree',tr:'palm'},{k:'fence',name:'Wooden fence',fe:true}];
+const PERMITS=[{k:'shovel',name:'Shovel',sh:true},{k:'path',name:'Dirt path',g:'path'},{k:'cobble',name:'Cobblestone path',g:'cobble'},{k:'grass',name:'Grass',g:'grass'},{k:'sand',name:'Sand',g:'sand'},{k:'water',name:'Water',g:'water'},{k:'tree',name:'Tree',tr:'tree'},{k:'palm',name:'Palm tree',tr:'palm'},{k:'fence',name:'Wooden fence',fe:true},{k:'lamp',name:'Lamp post',lp:true}];
 const PERMIT=Object.fromEntries(PERMITS.map(q=>[q.k,q])),isPermit=k=>!!PERMIT[k];
 let gOv=new Map(),treeEd={rm:[],add:[]};
 function renderPaths(){renderGround()}
@@ -3240,6 +3244,7 @@ function pathCell(){const fx=Math.sin(me.yaw),fz=Math.cos(me.yaw),x=Math.floor(m
 function permitAt(q,c){const px=c.x+.5,pz=c.z+.5;
  if(q.sh)return shovelAt(c);
  if(q.fe)return fenceWhy(c);
+ if(q.lp)return lampWhy(c);
  if(q.tr){const t=treeAt(c);if(t)return(t.palm?'palm':'tree')===q.tr?{has:true,t}:{why:t.palm?'That\'s a palm tree':'That\'s a tree'};
   if(!walkable(px,pz)||isSwim(px,pz)||onDock(px,pz)||onRamp(px,pz)||gType(px,pz)===G_SEA||landY(px,pz)<-.05)return{why:'Trees need dry land'};
   if(allHomes().some(h=>Math.abs(h.x-px)<3&&Math.abs(h.z-pz)<3)||(civic.th&&Math.abs(civic.th.x-px)<5&&Math.abs(civic.th.z-pz)<3.5))return{why:'Too close to a building'};
@@ -3286,12 +3291,13 @@ function replanThomas(){if(thomas&&island){clearTimeout(renderGround.th);renderG
 function permitAct(q,c,op,quiet){if(!isIslander()){if(!quiet)toast('Only islanders can use permits');return}const st=permitAt(q,c);
  if(op==='remove'&&!st.has||op==='add'&&st.has)return;if(!st.has&&st.why){if(!quiet&&!st.same)toast(st.why);return}
  if(q.sh){if(!shovelAct(c,st,quiet))return}
+ else if(q.lp){if(st.has)srv({t:'obj',op:'lift',id:st.o.id});else srv({t:'obj',op:'add',k:'lamp',x:c.x+.5,z:c.z+.5,rot:0,c:OBJ_COL[(P.lampC??11)%OBJ_COL.length]});puff(c.x+.5,c.z+.5,'#ffd98a',6)}
  else if(q.fe){fenceSet(c.x,c.z,st.has?null:(P.fenceC|0)*2+(P.fenceRot?1:0));puff(c.x+.5,c.z+.5,'#c98d5a',5)}
  else if(q.tr){if(st.has)liftTree(c,st.t);
   else{const ro=Math.round((P.treeRot||0)*100)/100;treeEd.add.push([c.x,c.z,q.tr,ro]);plantTree(c.x,c.z,q.tr,true,ro);srv({t:'tree',op:'add',x:c.x,z:c.z,k:q.tr,rot:ro})}
   replanThomas()}
  else{if(st.has)gOv.delete(c.k);else gOv.set(c.k,q.g);renderGround();puff(c.x+.5,c.z+.5,q.g==='grass'?'#7bd389':q.g==='cobble'?'#bdb6a8':q.g==='water'?'#ffffff':'#ecd39a',5);groundOut(c.x,c.z,st.has?null:q.g)}
- placeSound(q.sh?'shovel':q.fe?'tree':q.tr||q.g,!!st.has&&!q.sh);saveLocalCivic()}
+ placeSound(q.sh?'shovel':q.fe||q.lp?'tree':q.tr||q.g,!!st.has&&!q.sh);saveLocalCivic()}
 const pathHL=(()=>{const g=makePlot(1,1,0);g.children.forEach(b=>{if(b.material)b.material=b.material.clone()});return g})();
 function updatePathHL(){const q=PERMIT[P.eq];pathHL.visible=!!me&&!!q&&mode==='play'&&!hall&&!paused;pathX.visible=false;if(tGhost)tGhost.g.visible=false;if(!pathHL.visible)return;
  const c=pm.aim&&performance.now()-pm.aimT<2500?pm.aim:pathCell(),st=permitAt(q,c),bad=!st.has&&!!st.why,y=groundY(c.x+.5,c.z+.5);pathHL.position.set(c.x+.5,y+.08,c.z+.5);
@@ -3334,7 +3340,7 @@ function renderCons(){const built=!!myMember().house,hold=P.inv.includes('house'
  const row=(k,ic,title,done,hold)=>`<div class="twitem"><span class="ic">${ic}</span><b>${title}</b>${hold?`<button class="btn ghost" data-back="${k}" type="button" title="Put it back">In your pockets</button>`:`<button class="btn ${done?'ghost':'leaf'}" data-take="${k}" type="button" ${done?'disabled':''}>${done?'Built':'Take'}</button>`}</div>`;
  $('#twConsItems').innerHTML=row('house',ICON.house,'Home',built,hold)
   +(roleOf(myId())==='mayor'&&civic.dock===null?row('dock',ICON.dock,'Dock<small class="twsub">Where everyone arrives. Mayor only</small>',false,P.inv.includes('dock')):'')
-  +OBJ_IDS.map(k=>row('o_'+k,ICON['o_'+k],OBJS[k].name+`<small class="twsub">${OBJS[k].sub}</small>`,false,P.inv.includes('o_'+k))).join('')
+  +OBJ_IDS.filter(k=>k!=='lamp').map(k=>row('o_'+k,ICON['o_'+k],OBJS[k].name+`<small class="twsub">${OBJS[k].sub}</small>`,false,P.inv.includes('o_'+k))).join('')
   +(roleOf(myId())==='mayor'?(()=>{const nb=!!(civic.npc&&civic.npc.thomas),nh=P.inv.includes('npchome');return row('npchome',ICON.house,'Thomas\'s home<small class="twsub">For island NPCs. Mayor only</small>',nb,nh)})():'')}
 function renderPermits(){
  $('#twItems').innerHTML=PERMITS.map(q=>{const have=P.inv.includes(q.k);return`<div class="twitem"><span class="ic">${ICON[q.k]}</span><b>${q.name}${q.sh?'<small class="twsub">Digs up anything that was placed</small>':''}</b>${have?`<button class="btn ghost" data-back="${q.k}" type="button" title="Put it back">In your pockets</button>`:`<button class="btn leaf" data-take="${q.k}" type="button">Take</button>`}</div>`}).join('')}

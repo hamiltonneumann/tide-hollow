@@ -437,7 +437,7 @@ export class Island extends DurableObject {
         const cv = await this.loadCivic(), role = this.roleOf(p.id); cv.objs = cv.objs || [];
         if (!['mayor', 'co_mayor', 'islander'].includes(role)) return;
         if (m.op === 'add') {
-          const k = String(m.k || ''), x = Math.round(+m.x), z = Math.round(+m.z), c = String(m.c || '');
+          const k = String(m.k || ''), x = Math.round(+m.x * 2) / 2, z = Math.round(+m.z * 2) / 2, c = String(m.c || '');
           if (!OBJ_KINDS.includes(k) || !Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 47 || Math.abs(z) > 47 || !/^#[0-9a-f]{6}$/i.test(c) || cv.objs.length >= 60) return;
           if (cv.objs.some(o => Math.hypot(o.x - x, o.z - z) < 1)) return;
           cv.objs.push({ id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), k, x, z, rot: rotOf(m.rot), c, by: p.id });
