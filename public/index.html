@@ -516,7 +516,7 @@ const DB={log:store.get('th_log',[]),
  op(sheet,action,row){this.log.unshift({t:new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'}),sheet,action,row});this.log.length=Math.min(this.log.length,40);store.set('th_log',this.log)},
  islands(){return store.get('th_islands',{})},
  putIsland(is){const all=this.islands();all[is.code]=is;store.set('th_islands',all)},
- dropIsland(code){const all=this.islands();delete all[code];store.set('th_islands',all)},
+ dropIsland(code){const all=this.islands();delete all[code];store.set('th_islands',all);const tw=store.get('th_town',null);if(tw&&tw.code===code){store.set('th_town',null);if(island&&island.title&&island.code===code)island=null}},
  createIsland(name,owner){const code=newCode();const is={code,name,seed:hash(code),owner,created:Date.now(),items:[]};this.putIsland(is);this.op('Islands','append',{island_code:code,name,owner_id:owner,seed:is.seed});return is},
  getIsland(code){const all=this.islands();this.op('Islands','lookup',{island_code:code});return all[code]||null},
  saveIsland(is,why){this.putIsland(is);this.op('Islands','update',{island_code:is.code,items:is.items.length,why})},
@@ -536,7 +536,7 @@ const POCKETS=2,INV_N=6;
 {const ok=k=>k==='axe'||k==='camera'||k==='map'||k==='backpack';let inv=Array.isArray(P.inv)?P.inv.slice(0,INV_N).map(k=>ok(k)?k:null):[];while(inv.length<INV_N)inv.push(null);
  if((P.invV|0)<4){/* 2026-12-06: everyone starts over with empty pockets and gets the starter backpack from Thomas */inv=inv.map(()=>null);P.pack=null;P.metThomas=false;P.gotKit=false;P.tipN=0;P.thomasQ=[];P.invV=4}P.inv=inv}
 /* world reset (hamilton 2026-12-06): every island, kit and item starts over; your account, looks, level, friends and photos stay */
-const WORLD_EPOCH=2;if(store.get('th_world',1)!==WORLD_EPOCH){store.set('th_islands',{});P.kits={};P.kitCode=null;P.inv=Array(INV_N).fill(null);P.pack=null;P.packInv=null;P.metThomas=false;P.gotKit=false;P.thomasQ=[];P.newI=[];P.tipN=0;P.visited={};store.set('th_player',P);store.set('th_world',WORLD_EPOCH)}
+const WORLD_EPOCH=2;if(store.get('th_world',1)!==WORLD_EPOCH){store.set('th_islands',{});store.set('th_town',null);P.kits={};P.kitCode=null;P.inv=Array(INV_N).fill(null);P.pack=null;P.packInv=null;P.metThomas=false;P.gotKit=false;P.thomasQ=[];P.newI=[];P.tipN=0;P.visited={};store.set('th_player',P);store.set('th_world',WORLD_EPOCH)}
 if(P.app)P.app.pack=P.pack||null;
 P.eq=null;/* you always arrive on an island empty-handed */
 const need=l=>Math.round(30*Math.pow(l,1.35));
@@ -2035,7 +2035,7 @@ function hideGameUI(){cancelPlacing();if(typeof tGhost!=='undefined'&&tGhost)tGh
 function startPlay(){mode='play';checkMail();['#hud','#side','#tools','#clock'].forEach(s=>$(s).classList.remove('hide'));renderHUD();renderEq();if(P.eq==='sign')startPlacing(true)}
 const signedIn=()=>NET.on?!!(NET.token&&P.username):!!P.username;
 function showTitle(){mode='title';rowFree();hideGameUI();$('#title').classList.remove('hide');$('#gid').textContent=NET.on?'':'(offline demo)';
- if(!island)loadIsland({code:'DEMO',name:'',seed:hash('demo'+Date.now()%7),items:[]},true);
+ if(!island){if(!loadTitleTown())loadIsland({code:'DEMO',name:'',seed:hash('demo'+Date.now()%7),items:[],title:true},true);shotsMake()}
  ['#tNew','#tJoin','#tAcct'].forEach(s=>$(s).classList.add('hide'));
  if(!signedIn())return showAcct();
  $('#tMain').classList.remove('hide');$('#acctName').textContent=P.username;
@@ -2104,6 +2104,37 @@ function switchKit(code){if(!code||P.kitCode===code)return;P.kits=P.kits||{};
  const k=P.kitCode?P.kits[code]:null;/* first time after this update: what you're carrying stays with the island you're on now */
  if(P.kitCode){if(k)for(const n of KIT_KEYS)P[n]=k[n];else{P.inv=Array(INV_N).fill(null);P.pack=null;P.packInv=null;P.eq=null;P.metThomas=false;P.gotKit=false;P.thomasQ=[]}}
  if(!Array.isArray(P.inv)||P.inv.length!==INV_N)P.inv=Array(INV_N).fill(null);P.kitCode=code;P.app.pack=P.pack||null;P.newI=P.newI||[];invSnap=null;store.set('th_player',P);renderBag();renderBagIcon()}
+/* ---------- the town on the title screen (hamilton 2026-12-08) ----------
+   The last island you played is kept on this phone (th_town: seed, homes, town hall, dock, ground, trees, fence, objects),
+   so the menu shows YOUR town straight away, with no network. The camera cuts between a few slow shots, like a film. */
+function cacheTown(){if(!island||island.title||island.code==='DEMO'||mode==='title'||indoor)return;
+ try{store.set('th_town',{v:1,code:island.code,name:island.name,seed:island.seed,owner:roles.owner,members:Object.values(roles.members||{}),civic:{...civic,notes:[],ground:civicGround(),trees:treeEd,fence:Object.fromEntries(fenceMap)},at:Date.now()})}catch(e){}}
+setInterval(()=>{if(mode==='play')cacheTown()},20000);
+function loadTitleTown(){const tw=store.get('th_town',null);if(!tw||tw.seed==null)return false;
+ try{loadIsland({code:tw.code,name:tw.name,seed:tw.seed,items:[],title:true},true);setRoles(tw.owner,tw.members||[]);setCivic(tw.civic||{});return true}catch(e){console.warn('title town',e);return false}}
+const SH={list:[],i:0,t:0,len:6};
+/* is the view from (ax,az) to the subject (bx,bz) free of trees and buildings? the last few metres (the subject itself) don't count */
+function shotClear(ax,az,bx,bz,near){const d=Math.hypot(bx-ax,bz-az);if(isSwim(ax,az)&&groundY(ax,az)<-3)return true;
+ for(let i=0;i<=12;i++){const u=i/12,x=ax+(bx-ax)*u,z=az+(bz-az)*u;if(d*(1-u)<near)break;for(const c of colliders){if(c.r>3)continue;if(Math.hypot(c.x-x,c.z-z)<c.r+(i<3?(c.g&&!c.obj?1.7:.6):.6))return false/* a tree's leaves spread past its trunk: keep the lens well clear */}}return true}
+/* a shot of a subject at (x,y,z): camera dist d, height h, from direction ang (0 = +z), slow push in with a small arc */
+function shotAt(x,y,z,ang,d0,h,near){for(const d of[d0,d0*.75,d0*1.3])for(const k of[0,.35,-.35,.7,-.7,1.05,-1.05]){const a=ang+k,pt=(aa,dd)=>({x:x+Math.sin(aa)*dd,z:z+Math.cos(aa)*dd}),A=pt(a-.13,d+1.2),B=pt(a+.13,d-.6);
+  if(!shotClear(A.x,A.z,x,z,near)||!shotClear(B.x,B.z,x,z,near))continue;const gy=(q)=>Math.max(groundY(q.x,q.z),0);
+  return{a:[A.x,gy(A)+h,A.z],b:[B.x,gy(B)+h*.92,B.z],l:[x,y,z]}}return null}
+function shotsMake(){const L=[];SH.i=0;SH.t=0;if(!island){SH.list=L;return}
+ L.push({orbit:true,a0:Math.random()*6.28});
+ if(dock){const e=dockW(DOCK_L+7,3),e2=dockW(DOCK_L+4.5,-1),l=dockW(2,0);L.push({a:[e.x,2.1,e.z],b:[e2.x,1.8,e2.z],l:[l.x,1.3,l.z]})}
+ if(townhall){const s=shotAt(townhall.x,2.4,townhall.z,0,12.5,2.2,5);if(s)L.push(s)}
+ for(const h of allHomes().slice(0,6)){const r=h.rot||0,s=shotAt(h.x+Math.sin(r)*1.2,1.7,h.z+Math.cos(r)*1.2,r+.3,8.5,1.7,3.5);if(s)L.push(s)}
+ for(const o of objList.slice(0,8)){const d=o.d;if(d.k==='fountain'){const s=shotAt(d.x,1,d.z,Math.random()*6.28,8,1.8,2.5);if(s)L.push(s)}
+  else if(d.k==='bridge'){const r=d.rot||0,s=shotAt(d.x,1,d.z,r,9,1.3,4);if(s)L.push(s)}}
+ /* one wide shot, then the close ones in a shuffled order */
+ const rest=L.slice(1);for(let i=rest.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[rest[i],rest[j]]=[rest[j],rest[i]]}
+ SH.list=[L[0],...rest]}
+function titleCam(dt){if(!island||!SH.list.length)return false;{const w=gW(),h=gH();if(w>h*1.2)cam.setViewOffset(w,h,w*.2,0,w,h)}/* the menu card covers the right side: the picture slides so the subject sits on the left */SH.t+=Math.min(dt,.1);const sh=SH.list[SH.i%SH.list.length],len=sh.orbit?SH.len*1.4:SH.len;
+ if(SH.t>len){SH.t=0;SH.i++;return titleCam(0)}
+ const u=SH.t/len,e=u*u*(3-2*u)*.4+u*.6;/* mostly even, a little ease at the ends */
+ if(sh.orbit){const a=sh.a0+u*.5;cam.position.set(Math.cos(a)*52,26-u*3,Math.sin(a)*52);cam.lookAt(0,1,0);return true}
+ cam.position.set(sh.a[0]+(sh.b[0]-sh.a[0])*e,sh.a[1]+(sh.b[1]-sh.a[1])*e,sh.a[2]+(sh.b[2]-sh.a[2])*e);cam.lookAt(sh.l[0],sh.l[1],sh.l[2]);return true}
 function loadIsland(is,demo){if(indoor)leaveHome(true,true);if(!demo)switchKit(is.code);island=is;cancelPlacing();buildIsland(is.seed);makeThomas(is.seed);loadSigns(is.items);for(const b of bots)scene.remove(b.c.g);bots=[];party=[]}
 function enter(is,joining){$('#title').classList.add('hide');is.last=Date.now();DB.putIsland(is);loadIsland(is);
  if(joining){const r=mulberry(hash(is.code)+1);addBot(pick(r,FRIENDS),randomApp(r),true);party[0].joined-=99999}
@@ -2112,7 +2143,7 @@ function enter(is,joining){$('#title').classList.add('hide');is.last=Date.now();
  if(joining)setTimeout(()=>toast(party[0].name+' is hosting. Say hi!'),400);
  makeMe();
  if(!P.visited[is.code]||!P.username)intro();else{toSpawn();toast('Back on '+is.name);startPlay()}}
-function leaveIsland(){endHallLocal(true);for(const k of['house','townhall']){const i=P.inv.indexOf(k);if(i>=0)P.inv[i]=null}if(P.eq){P.eq=null;store.set('th_player',P)}if(NET.on){NET.statT=0;NET.stats();NET.close();island.last=Date.now();DB.putIsland({...island,items:[]});island=null;hostId=null;if(me){scene.remove(me.c.g);me=null}for(const b of bots)scene.remove(b.c.g);bots=[];party=[];return showTitle()}const others=party.filter(p=>!p.you);DB.session(island.code,'leave',P.username);
+function leaveIsland(){cacheTown();endHallLocal(true);for(const k of['house','townhall']){const i=P.inv.indexOf(k);if(i>=0)P.inv[i]=null}if(P.eq){P.eq=null;store.set('th_player',P)}if(NET.on){NET.statT=0;NET.stats();NET.close();island.last=Date.now();DB.putIsland({...island,items:[]});island=null;hostId=null;if(me){scene.remove(me.c.g);me=null}for(const b of bots)scene.remove(b.c.g);bots=[];party=[];return showTitle()}const others=party.filter(p=>!p.you);DB.session(island.code,'leave',P.username);
  if(!others.length)DB.op('Islands','snapshot',{island_code:island.code,players_online:0});
  save('leave',true);island.last=Date.now();DB.putIsland(island);island=null;if(me){scene.remove(me.c.g);me=null}showTitle()}
 
@@ -2249,7 +2280,7 @@ let camSnap=false;/* going in or out of a home cuts straight to the new shot (ha
 function updateCam(dt){updateFade(dt);{const on=!!indoor&&mode==='play'&&!!me&&(P.eq==='camera'&&me.c.camT>2.1||!!me.sit&&!(hall&&hall.phase==='meet'));/* only once you look through the lens, or sit down (the seated camera sees all around) */for(const g of[roomG,hallG])if(g&&g.userData.shut)g.userData.shut.visible=on&&g.parent&&(g===(RM===HALLR?hallG:roomG))}{const sh=!indoor;if(sun.castShadow!==sh)sun.castShadow=sh}/* no sun shadows inside homes (hamilton: glitchy) */if(me&&me.sit&&mode==='play'&&P.eq!=='camera'&&!(hall&&hall.phase==='meet')){seatCam(dt);return}if(indoor&&me&&mode==='play'&&P.eq!=='camera'&&!(hall&&hall.phase==='meet')){roomCam(dt);return}
  if(cam.view&&cam.view.enabled&&!(thomas&&thomas.talk>0)){cam.clearViewOffset();if(thomas)thomas.camUp=0}/* talk shot shifts the picture down; undo it after */
  if(!Number.isFinite(cam.position.x+cam.position.y+cam.position.z))cam.position.set(0,30,58);/* never let a bad number blank the screen for good */
- if(mode==='title'){const a=T*.06;camT.set(Math.cos(a)*58,30,Math.sin(a)*58);cam.position.lerp(camT,1-Math.exp(-dt*2));cam.lookAt(0,0,0);return}
+ if(mode==='title'){if(titleCam(dt))return;const a=T*.06;camT.set(Math.cos(a)*58,30,Math.sin(a)*58);cam.position.lerp(camT,1-Math.exp(-dt*2));cam.lookAt(0,0,0);return}
  if(mode==='intro')return;
  if(hall&&hall.phase==='meet'&&mode==='play'&&me){hallCam(dt);return}
  if(mode==='custom'){const p=me.pos,h=me.c.h,dist=4.6;const half=dist*Math.tan(cam.fov*Math.PI/360)*cam.aspect;const off=gW()>700?half*.48:half*.42;
@@ -2637,7 +2668,7 @@ function upsertMember(m0){const{t,kicked,by,demoted,...m}=m0;const was=roles.mem
 /* the house sits in your backpack while it's yours to build on this island */
 /* houses come from the town hall's Building Permits now (hamilton 2026-12-06): one per islander, mayor included; nothing lands in your pockets by itself */
 const houseOk=()=>!!island&&isIslander()&&!myMember().house;
-function syncHouseItem(){if(!island)return;const want=houseOk(),i=P.inv.indexOf('house');
+function syncHouseItem(){if(!island||island.title)return;const want=houseOk(),i=P.inv.indexOf('house');
  if(!want&&i>=0){P.inv[i]=null;if(P.eq==='house')equip(null)}store.set('th_player',P);if(bagOpen)renderBag()}
 /* hamilton: the suit waits until the mayor has built the town hall and a home and has tried a town hall meeting */
 function mayorSuit(){return!!island&&!P.gotSuit&&roleOf(myId())==='mayor'&&!!P.gotKit&&!!townhall&&!!houses[myId()]&&!vacantHome(myId())&&!!P.hallTried}
@@ -3202,7 +3233,7 @@ function setCivic(c){c=c||{};const was=civic.th,npc0=civic.npc,dk0=civic.dock;co
  if(JSON.stringify(was)!==JSON.stringify(civic.th)){removeTownhall();if(civic.th)addTownhall(civic.th,!was&&!!c.live)}
  if(c.fence&&typeof c.fence==='object'){fenceMap=new Map(Object.entries(c.fence).map(([k,v])=>[k,+v]));renderFence()}civic.fence=Object.fromEntries(fenceMap);renderObjs(!!c.live);saveLocalCivic();
  syncCivicItem();if(bagOpen)renderBag()}
-function syncCivicItem(){if(!island)return;const want=civic.thReady&&!civic.th&&roleOf(myId())==='mayor',i=P.inv.indexOf('townhall');
+function syncCivicItem(){if(!island||island.title)return;const want=civic.thReady&&!civic.th&&roleOf(myId())==='mayor',i=P.inv.indexOf('townhall');
  if(want&&i<0){const j=freeSlot();if(j>=0){P.inv[j]='townhall'}}
  if(!want&&i>=0){P.inv[i]=null;if(P.eq==='townhall')equip(null)}
  {const d=P.inv.indexOf('dock');if(d>=0&&(civic.dock!==null||roleOf(myId())!=='mayor')){P.inv[d]=null;if(P.eq==='dock')equip(null)}}
@@ -3232,7 +3263,7 @@ const GQ={c:[],t:0};function groundOut(x,z,g){GQ.c.push([x,z,g]);if(GQ.c.length>
 function groundFlush(){clearTimeout(GQ.t);GQ.t=0;if(!GQ.c.length)return;const cells=GQ.c.splice(0);srv({t:'ground',cells})}
 const GCODE={path:'p',cobble:'c',grass:'g',sand:'s',water:'w'},GNAME={p:'path',c:'cobble',g:'grass',s:'sand',w:'water'};
 function unpackGround(str){const o={};let i=0;for(const m of String(str||'').matchAll(/(\d+)([.a-z])/g)){const n=+m[1],c=m[2];if(c!=='.'&&GNAME[c])for(let j=0;j<n;j++){const k=i+j;o[(k%GN-GO)+','+(Math.floor(k/GN)-GO)]=GNAME[c]}i+=n;if(i>GN*GN)break}return o}
-function saveLocalCivic(){if(!NET.on&&island&&!island.remote){island.civic={...civic,ground:civicGround(),trees:treeEd};delete island.civic.paths;if(civic.dock===undefined)delete island.civic.dock;DB.putIsland(island)}}
+function saveLocalCivic(){if(!NET.on&&island&&!island.remote&&!island.title){island.civic={...civic,ground:civicGround(),trees:treeEd};delete island.civic.paths;if(civic.dock===undefined)delete island.civic.dock;DB.putIsland(island)}}
 /* trees: seed trees are known by their cell, planted ones are rebuilt from treeEd */
 const tKey=t=>Math.floor(t.x)+','+Math.floor(t.z);
 function dropTree(t){mapV++;islandG.remove(t.g);let i=trees.indexOf(t);if(i>=0)trees.splice(i,1);i=colliders.indexOf(t);if(i>=0)colliders.splice(i,1)}
