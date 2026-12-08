@@ -881,6 +881,7 @@ function poseChar(c,dt){const A0=c.arms[0],A1=c.arms[1],L0=c.legs[0],L1=c.legs[1
  if(e){e.t+=dt;const t=e.t;
   if(e.k==='wave'){A1.rotation.z=1.72+Math.sin(t*13)*.18;A1.rotation.x=-.12;c.head.rotation.z=-.08;if(t>2.4)c.emote=null}/* hand waves beside the head, never through it */
   else if(e.k==='dance'){const b=Math.sin(t*8);py=Math.abs(b)*.14;ry=Math.sin(t*4)*.45;A0.rotation.z=-1.3-b*.9;A1.rotation.z=1.3-b*.9;A0.rotation.x=A1.rotation.x=0;L0.rotation.x=b*.35;L1.rotation.x=-b*.35;c.head.rotation.z=b*.15}
+  else if(e.k==='sit'&&e.lie){/* lying on a bed: on your back, head toward the headboard */py=e.seat+.13;rx=-Math.PI/2;piv=0;L0.rotation.x=L1.rotation.x=0;L0.rotation.z=-.05;L1.rotation.z=.05;A0.rotation.x=A1.rotation.x=0;A0.rotation.z=-.22;A1.rotation.z=.22;c.head.rotation.z=Math.sin(t*.8)*.04}
   else if(e.k==='sit'){py=e.seat?e.seat+SIT_LIFT-.357*h:-(.42*h-.15);/* on a seat the hips rest on top of it */L0.rotation.x=L1.rotation.x=e.seat?-1.25:-1.45;L0.rotation.z=-.12;L1.rotation.z=.12;A0.rotation.x=A1.rotation.x=-.55;c.head.rotation.z=Math.sin(t*1.2)*.05}
   else if(e.k==='sleep'){rx=-Math.PI/2;piv=0;py=.32;pz=.5*h;L0.rotation.x=L1.rotation.x=0;A0.rotation.z=-.2;A1.rotation.z=.2;A0.rotation.x=A1.rotation.x=0;c.head.rotation.z=.25;
    e.z=(e.z||.4)-dt;if(e.z<=0){e.z=1.2;c.head.getWorldPosition(V2);floatAt('z',V2.x+.3,V2.y+.5,V2.z)}}}
@@ -1221,7 +1222,7 @@ function updateMe(dt){if(hall&&hall.phase==='meet'){hallMe(dt);return}let mx=0,m
  if(me.sit){/* seated (hamilton): the walk keys / stick swing the over-the-shoulder camera; only the action button or jump stands you up */
   {let ax=0,az=0;if(keys.KeyA||keys.ArrowLeft)ax-=1;if(keys.KeyD||keys.ArrowRight)ax+=1;if(keys.KeyW||keys.ArrowUp)az-=1;if(keys.KeyS||keys.ArrowDown)az+=1;if(sticks.L){ax+=sticks.L.dx/50;az+=sticks.L.dy/50}
    const sc=me.sc||(me.sc={a:0,p:0}),k=touchMode?1.3:1.7;sc.a=clamp(sc.a-ax*dt*k,-2.5,2.5);sc.p=clamp(sc.p-az*dt*k*.6,-.35,.5)}
-  if(!me.sit.room.parent)standUp();else{const p=me.sit;me.pos.set(p.x,groundY(p.x,p.z),p.z);me.yaw=p.yaw;if(!me.c.emote||me.c.emote.k!=='sit')me.c.emote={k:'sit',t:0,seat:p.y};me.c.swim=false;me.c.g.position.copy(me.pos);me.c.g.rotation.y=me.yaw;animChar(me.c,dt,false,0);updateTarget();return}}
+  if(!me.sit.room.parent)standUp();else{const p=me.sit;me.pos.set(p.x,groundY(p.x,p.z),p.z);me.yaw=p.yaw;if(!me.c.emote||me.c.emote.k!=='sit')me.c.emote={k:'sit',t:0,seat:p.y,lie:!!p.lie};me.c.swim=false;me.c.g.position.copy(me.pos);me.c.g.rotation.y=me.yaw;animChar(me.c,dt,false,0);updateTarget();return}}
  if(keys.KeyW||keys.ArrowUp)mz-=1;if(keys.KeyS||keys.ArrowDown)mz+=1;if(keys.KeyA||keys.ArrowLeft)mx-=1;if(keys.KeyD||keys.ArrowRight)mx+=1;
  if(sticks.L){mx+=sticks.L.dx/50;mz+=sticks.L.dy/50}
  if(missionWas){mx=mz=0}/* a tutorial talk holds you in place until it's read */
@@ -1260,8 +1261,8 @@ function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=touchMo
  if(townhall&&Math.hypot(townhall.x-me.pos.x,townhall.z+2.7-me.pos.z)<2.8){target=townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
  if(indoor&&RM===HALLR&&Math.hypot(me.pos.x-(HALLR.x-HALLR.W/2+1.1),me.pos.z-(HALLR.z+HALL_BOARD_Z))<1.9){target={board:true,nohit:true};act.textContent=k+'notice board';act.classList.remove('hide');return}
  if(indoor&&RM===HALLR&&Math.hypot(me.pos.x-(HALLR.x+HALL_DESK.x),me.pos.z-(HALLR.z+HALL_DESK.z+1.2))<1.9){target={desk:true,nohit:true};act.textContent=k+'permit desk';act.classList.remove('hide');return}
- if(me.sit){target={stand:true,nohit:true};act.textContent=k+'stand up';act.classList.remove('hide');return}
- {const p=seatNear();if(p){target={seat:p,nohit:true};act.textContent=k+'sit down';act.classList.remove('hide');return}}
+ if(me.sit){target={stand:true,nohit:true};act.textContent=k+(me.sit.lie?'get up':'stand up');act.classList.remove('hide');return}
+ {const p=seatNear();if(p){target={seat:p,nohit:true};act.textContent=k+(p.lie?'lie down':'sit down');act.classList.remove('hide');return}}
  if(indoor){target=null;act.classList.add('hide');return}
  {const d=homeDoorNear();if(d){target={door:true,h:d};act.textContent=k+'enter home';act.classList.remove('hide');return}}
  if(mailbox&&!mailbox.off&&Math.hypot(mailbox.x-me.pos.x,mailbox.z-me.pos.z)<2.3){target=mailbox;act.textContent=k+'check mail';act.classList.remove('hide');return}
@@ -2387,16 +2388,39 @@ const FURN={
  roundRug:{name:'Round rug',cat:'floor',foot:[],make(o={}){const r0=o.r||3.3,t=fCanvas(256,256,(x,w,h)=>{const c=w/2,ring=(r,col)=>{x.fillStyle=col;x.beginPath();x.arc(c,c,r,0,7);x.fill()};ring(128,'#3a2342');ring(122,o.c1||'#3fb3a6');ring(104,'#fffaf0');ring(96,o.c2||'#e8705b');ring(70,'#fffaf0');ring(62,o.c3||'#ffc93c');
    x.strokeStyle='#fffaf0';x.lineWidth=5;for(let i=0;i<16;i++){const a=i/16*Math.PI*2;x.beginPath();x.arc(c+Math.cos(a)*113,c+Math.sin(a)*113,4,0,7);x.stroke()}x.fillStyle=o.c2||'#e8705b';for(let i=0;i<8;i++){const a=i/8*Math.PI*2;x.beginPath();x.moveTo(c,c);x.arc(c,c,40,a-.18,a+.18);x.fill()}},1.8);
   const q=new THREE.Group(),m=new THREE.Mesh(new THREE.CircleGeometry(r0,48),new THREE.MeshToonMaterial({map:t}));m.rotation.x=-Math.PI/2;m.position.y=.02;m.receiveShadow=true;q.add(m);return q}},
+ /* Thomas's home (hamilton 2026-12-08): every piece is a future player item; beds and chairs can be used */
+ bed:{name:'Bed',cat:'bed',lie:true,seats:[[0,1.02]],seatY:.62,seatYaw:0,foot:[[0,-.75,.8],[0,.05,.8],[0,.8,.75]],make(o={}){const q=new THREE.Group(),wd=o.wood||'#a8703f',qc=o.quilt||'#7cc7c0',qa=o.accent||'#fffaf0';
+  fPut(q,FB(1.6,.3,2.3),wd,0,.27,0);for(const[x,z]of[[-.72,-1.07],[.72,-1.07],[-.72,1.07],[.72,1.07]])fPut(q,FB(.14,.3,.14),'#8b5a3c',x,.12,z);
+  fPut(q,FB(1.7,1.15,.12),wd,0,.6,-1.15);fPut(q,FB(1.82,.12,.18),'#8b5a3c',0,1.2,-1.15);fPut(q,FB(1.7,.55,.1),wd,0,.42,1.15);
+  fPut(q,FB(1.5,.18,2.15),'#fffaf0',0,.5,-.02);/* mattress */
+  const qt=fCanvas(128,160,(x,w,h)=>{x.fillStyle=qc;x.fillRect(0,0,w,h);x.fillStyle=qa;for(let i=0;i<4;i++)for(let j=0;j<5;j++)if((i+j)%2)x.fillRect(i*32,j*32,32,32);x.strokeStyle='rgba(58,35,66,.25)';x.lineWidth=2;for(let i=0;i<=4;i++){x.beginPath();x.moveTo(i*32,0);x.lineTo(i*32,h);x.stroke()}for(let j=0;j<=5;j++){x.beginPath();x.moveTo(0,j*32);x.lineTo(w,j*32);x.stroke()}},1.2);
+  const ql=new THREE.Mesh(FB(1.56,.06,1.5),new THREE.MeshToonMaterial({map:qt}));ql.position.set(0,.6,.35);q.add(ql);fPut(q,FB(1.56,.08,.22),qa,0,.62,-.43);/* quilt and its folded edge */
+  fPut(q,new THREE.SphereGeometry(.5,14,8),'#fffaf0',0,.66,-.82).scale.set(1.2,.24,.5);return q}},
+ nightstand:{name:'Nightstand',cat:'storage',foot:[[0,0,.38]],make(o={}){const q=new THREE.Group(),wd=o.wood||'#c98d5a';fPut(q,FB(.6,.6,.5),wd,0,.3,0);fPut(q,FB(.66,.05,.56),'#8b5a3c',0,.62,0);fPut(q,FB(.5,.2,.02),'#a8703f',0,.4,.26,{cast:false});fPut(q,new THREE.SphereGeometry(.035,8,6),'#ffc93c',0,.4,.28,{cast:false});return q}},
+ tableLamp:{name:'Table lamp',cat:'light',foot:[],make(o={}){const q=new THREE.Group();fPut(q,FC(.1,.13,.06),'#3a2342',0,.03,0);fPut(q,FC(.025,.025,.3,8),'#3a2342',0,.2,0);fPut(q,new THREE.ConeGeometry(.2,.24,14,1,true),o.shade||'#ffc93c',0,.43,0,{cast:false,ds:true});const bl=new THREE.Mesh(new THREE.SphereGeometry(.06,8,6),new THREE.MeshBasicMaterial({color:0xfff2c0}));bl.position.y=.36;q.add(bl);return q}},
+ armchair:{name:'Armchair',cat:'seat',seats:[[0,.08]],seatY:.5,seatYaw:0,foot:[[0,0,.55]],make(o={}){const q=new THREE.Group(),c=o.color||'#e8705b',d='#'+new THREE.Color(c).multiplyScalar(.8).getHexString();
+  fPut(q,FB(.95,.36,.85),d,0,.2,0);fPut(q,FB(.8,.14,.72),c,0,.44,.06);fPut(q,FB(.95,.75,.18),c,0,.75,-.36,{rx:.08});for(const e of[-1,1])fPut(q,FB(.16,.32,.82),c,e*.47,.53,0);
+  for(const[x,z]of[[-.4,-.36],[.4,-.36],[-.4,.36],[.4,.36]])fPut(q,FC(.04,.03,.06,8),'#3a2342',x,.01,z);return q}},
+ sideTable:{name:'Side table',cat:'table',foot:[[0,0,.35]],make(o={}){const q=new THREE.Group(),wd=o.wood||'#a8703f';fPut(q,FC(.34,.34,.05,20),wd,0,.62,0);fPut(q,FC(.05,.05,.6,8),'#8b5a3c',0,.31,0);fPut(q,FC(.22,.25,.04,16),'#8b5a3c',0,.02,0);return q}},
+ teacup:{name:'Teacup',cat:'small',foot:[],make(o={}){const q=new THREE.Group();fPut(q,FC(.12,.12,.015,14),'#fffaf0',0,.008,0);fPut(q,FC(.07,.05,.08,12),o.color||'#ffd0dd',0,.055,0);fPut(q,new THREE.TorusGeometry(.03,.01,6,10,Math.PI),o.color||'#ffd0dd',.075,.06,0,{rz:-Math.PI/2});return q}},
+ dresser:{name:'Dresser',cat:'storage',foot:[[-.5,0,.45],[.5,0,.45]],make(o={}){const q=new THREE.Group(),wd=o.wood||'#c98d5a';fPut(q,FB(1.6,1.1,.6),wd,0,.6,0);fPut(q,FB(1.7,.06,.66),'#8b5a3c',0,1.18,0);for(const[x,z]of[[-.72,-.24],[.72,-.24],[-.72,.24],[.72,.24]])fPut(q,FB(.1,.1,.1),'#8b5a3c',x,.05,z);
+  for(let r=0;r<3;r++)for(const e of[-1,1]){fPut(q,FB(.72,.28,.02),'#a8703f',e*.39,.3+r*.32,.31,{cast:false});fPut(q,new THREE.SphereGeometry(.035,8,6),'#ffc93c',e*.39,.3+r*.32,.33,{cast:false})}return q}},
+ floorLamp:{name:'Floor lamp',cat:'light',foot:[[0,0,.25]],make(o={}){const q=new THREE.Group();fPut(q,FC(.2,.24,.05),'#3a2342',0,.025,0);fPut(q,FC(.03,.03,1.6,8),'#3a2342',0,.82,0);fPut(q,new THREE.ConeGeometry(.34,.36,16,1,true),o.shade||'#fffaf0',0,1.7,0,{cast:false,ds:true});const bl=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),new THREE.MeshBasicMaterial({color:0xfff2c0}));bl.position.y=1.6;q.add(bl);return q}},
+ rugRect:{name:'Rug',cat:'floor',foot:[],make(o={}){const w=o.w||2.4,d=o.d||1.6,t=fCanvas(256,170,(x,W,H)=>{x.fillStyle=o.c1||'#f4a04f';x.fillRect(0,0,W,H);x.fillStyle=o.c2||'#fffaf0';x.fillRect(10,10,W-20,H-20);x.fillStyle=o.c1||'#f4a04f';x.fillRect(18,18,W-36,H-36);x.fillStyle=o.c3||'#e8705b';for(let i=0;i<5;i++){x.beginPath();x.moveTo(40+i*44,H/2);x.lineTo(62+i*44,H/2-26);x.lineTo(84+i*44,H/2);x.lineTo(62+i*44,H/2+26);x.closePath();x.fill()}},1.6);
+  const q=new THREE.Group(),m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshToonMaterial({map:t}));m.rotation.x=-Math.PI/2;m.position.y=.02;m.receiveShadow=true;q.add(m);return q}},
+ fishPainting:{name:'Fish painting',cat:'wall',wall:true,foot:[],make(){const t=fCanvas(256,192,(x,w,h)=>{const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#a8ecff');g.addColorStop(1,'#3fb3a6');x.fillStyle=g;x.fillRect(0,0,w,h);x.fillStyle='rgba(255,255,255,.5)';for(const[a,b,r]of[[40,40,6],[52,24,4],[200,150,5]]){x.beginPath();x.arc(a,b,r,0,7);x.fill()}
+   x.fillStyle='#f4a04f';x.beginPath();x.ellipse(128,100,62,34,0,0,7);x.fill();x.beginPath();x.moveTo(184,100);x.lineTo(228,70);x.lineTo(228,130);x.closePath();x.fill();x.fillStyle='#fffaf0';x.beginPath();x.arc(92,92,10,0,7);x.fill();x.fillStyle='#3a2342';x.beginPath();x.arc(94,92,5,0,7);x.fill();x.strokeStyle='#e8705b';x.lineWidth=5;for(const sx of[120,140,160]){x.beginPath();x.moveTo(sx,74);x.quadraticCurveTo(sx+8,100,sx,126);x.stroke()}},1);
+  return FURN.frame.make({w:1.3,h:1,map:t,wood:'#8b5a3c'})}},
  doormat:{name:'Doormat',cat:'floor',foot:[],make(o={}){const q=new THREE.Group();fPut(q,FB(2.6,.04,1.1),o.color||'#3fb3a6',0,.02,0,{cast:false});
   if(o.tex){const p=new THREE.Mesh(new THREE.PlaneGeometry(2.4,.94),new THREE.MeshToonMaterial({map:o.tex,transparent:true}));p.rotation.x=-Math.PI/2;p.position.y=.045;p.userData.noFelt=true;q.add(p)}else fPut(q,FB(2.2,.045,.12),'#fffaf0',0,.03,0,{cast:false});return q}}
 };
 function placeFurn(room,id,x,z,ry=0,o={}){const a=FURN[id],q=a.make(o);q.position.set(x,o.y||0,z);q.rotation.y=ry;q.userData.furn=id;room.add(q);const c=Math.cos(ry),s=Math.sin(ry),cols=[];for(const[fx,fz,r]of a.foot)cols.push({x:room.position.x+x+fx*c+fz*s,z:room.position.z+z-fx*s+fz*c,r});
- if(a.seats)for(const[fx,fz]of a.seats)seatSpots.push({x:room.position.x+x+fx*c+fz*s,z:room.position.z+z-fx*s+fz*c,y:(o.y||0)+a.seatY,yaw:ry+a.seatYaw,room,furn:id});/* anything with seats can be sat on */return{obj:q,cols}}
+ if(a.seats)for(const[fx,fz]of a.seats)seatSpots.push({x:room.position.x+x+fx*c+fz*s,z:room.position.z+z-fx*s+fz*c,y:(o.y||0)+a.seatY,yaw:ry+a.seatYaw,room,furn:id,lie:!!a.lie});/* anything with seats can be sat on */return{obj:q,cols}}
 let seatSpots=[];
 const SIT_LIFT=.08;/* hip pivot sits this far above the seat top */
 function seatNear(){if(!me)return null;let b=null,bd=1.35;for(const p of seatSpots){if(!p.room.parent)continue;const d=Math.hypot(p.x-me.pos.x,p.z-me.pos.z);if(d<bd&&!seatTaken(p)){bd=d;b=p}}return b}
 function seatTaken(p){return bots.some(b=>b.sit===p)||(thomas&&thomas.sit===p)}
-function sitAt(p){if(!me||me.c.act)return;if(P.eq)equip(null);me.sit=p;me.sc={a:0,p:0};me.pos.set(p.x,me.pos.y,p.z);me.yaw=p.yaw;me.wx=me.wz=0;me.c.emote={k:'sit',t:0,seat:p.y};NET.fx(6,0);tapSound()}
+function sitAt(p){if(!me||me.c.act)return;if(P.eq)equip(null);me.sit=p;me.sc={a:0,p:0};me.pos.set(p.x,me.pos.y,p.z);me.yaw=p.yaw;me.wx=me.wz=0;me.c.emote={k:'sit',t:0,seat:p.y,lie:!!p.lie};NET.fx(6,0);tapSound()}
 function standUp(){if(!me||!me.sit)return;const p=me.sit;me.sit=null;me.pos.x=p.x+Math.sin(p.yaw)*.62;me.pos.z=p.z+Math.cos(p.yaw)*.62;if(me.c.emote&&me.c.emote.k==='sit')me.c.emote=null;me.by=undefined}
 /* ---------- the town hall inside: just a layout of FURN pieces ----------
    back wall: stage + lectern, the island's own map framed between two banners. right: the permit desk (walk up to it for the town hall menu).
@@ -2438,6 +2462,15 @@ const HALL_LAYOUT=(W,D,H)=>[
  ['roundRug',-.3,1.3],...[-.6,1.2,3].flatMap(z=>[['bench',-2.9,z],['bench',2.1,z]]),
  ['plant',-7.1,4.9],['plant',7.1,4.9],['plant',-3.9,-D/2+.7,0,{s:.9}],['plant',3.9,-D/2+.7,0,{s:.9}],['plant',7.05,-.1,0,{s:.85}],
  ['pendantLamp',-3.2,0,0,{y:H}],['pendantLamp',3.2,0,0,{y:H}],['pendantLamp',0,2.6,0,{y:H}],['doormat',0,D/2-.65,0,{tex:'hallMat'}]];
+/* Thomas's home: his room is the plain home shell plus these pieces (all reusable FURN items) */
+const NPC_ROOMS={thomas:[['bed',-2.9,-3.6,0,{quilt:'#7cc7c0',accent:'#fffaf0'}],['nightstand',-1.55,-4.4],['tableLamp',-1.55,-4.4,0,{y:.65}],['teacup',-1.4,-4.25,0,{y:.65}],
+ ['fishPainting',-2.9,-4.98,0,{y:2.05}],['window',1.1,-4.98,0,{y:2.1}],['bookshelf',3.6,-4.55,0],['dresser',-4.6,.4,Math.PI/2],['plant',-4.3,3.6,0,{s:.8}],
+ ['armchair',2.9,-.6,-.7,{color:'#e8705b'}],['sideTable',3.95,-1.7],['teacup',3.95,-1.7,0,{y:.65,color:'#bfe9a8'}],['floorLamp',4.3,.7],['rugRect',-2.9,-1.4,0,{w:2.6,d:1.7}],['roundRug',1.2,.8,0,{r:1.7,c1:'#f4a04f',c2:'#7cc7c0',c3:'#fffaf0'}]]};
+let decorG=null,decorCols=[];
+function roomDecor(h){if(decorG){scene.remove(decorG);for(const c of decorCols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1)}seatSpots=seatSpots.filter(p=>p.room!==decorG);decorG=null;decorCols=[]}
+ const L=h&&h.npc&&NPC_ROOMS[h.npc];if(!L)return;const g=new THREE.Group();g.position.set(ROOM.x,ROOM.y,ROOM.z);
+ for(const[id,x,z,ry,o]of L){const op={...(o||{})};const p=placeFurn(g,id,x,z,ry||0,op);if(op.s){p.obj.scale.setScalar(op.s);for(const c of p.cols)c.r*=op.s}decorCols.push(...p.cols)}
+ furnTexture(g);addOutline(g);scene.add(g);decorG=g;colliders.push(...decorCols)}
 function buildHall(){if(hallG)return hallG;const g=new THREE.Group(),R0=HALLR;g.position.set(R0.x,R0.y,R0.z);const W=R0.W,D=R0.D,H=4.2,cols=[];
  /* the shell: floor, striped walls over a teal wainscot (a room, not furniture) */
  const ft=roomTex('floor');ft.repeat.set(4,3);fPut(g,FB(W,.3,D),new THREE.MeshToonMaterial({map:ft,color:0xe6d2bc}),0,-.15,0,{cast:false});
@@ -2458,26 +2491,30 @@ $('#enGo').onclick=()=>{closeModals();if(enterH)enterHome(enterH)};
 function fadeSwap(fn){const f=$('#fadeBlk');f.classList.add('on');setTimeout(()=>{fn();setTimeout(()=>f.classList.remove('on'),60)},300)}
 function enterHome(h){if(indoor||!me)return;if(P.eq&&P.eq!=='camera')equip(null);closeMap();toggleBag(false);
  doorSound();fadeSwap(()=>enterNow(h))}
-function enterNow(h){RM=h.townhall?HALLR:ROOM;if(h.townhall){buildHall();localNpcNote();hallMapRefresh();for(const c of hallCols)if(!colliders.includes(c))colliders.push(c)}else buildRoom();indoor={h,back:{x:me.pos.x,z:me.pos.z}};me.pos.set(RM.x,RM.y,RM.z+RM.D/2-1.6);me.yaw=Math.PI;me.wx=me.wz=0;me.by=undefined;me.sit=null;camF.on=false;camSnap=true;
+function enterNow(h){RM=h.townhall?HALLR:ROOM;if(h.townhall){buildHall();localNpcNote();hallMapRefresh();for(const c of hallCols)if(!colliders.includes(c))colliders.push(c)}else buildRoom();roomDecor(h.townhall?null:h);indoor={h,back:{x:me.pos.x,z:me.pos.z}};me.pos.set(RM.x,RM.y,RM.z+RM.D/2-1.6);me.yaw=Math.PI;me.wx=me.wz=0;me.by=undefined;me.sit=null;camF.on=false;camSnap=true;
   document.documentElement.classList.add('indoor');NET.fx(11,1)}
-function leaveHome(now,quiet){if(!indoor)return;if(me)me.sit=null;if(!now)doorSound();const h=indoor.h,go=()=>{const r=h.rot||0;indoor=null;document.documentElement.classList.remove('indoor');for(const c of hallCols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1)}RM=ROOM;
+function leaveHome(now,quiet){if(!indoor)return;if(me)me.sit=null;if(!now)doorSound();const h=indoor.h,go=()=>{const r=h.rot||0;indoor=null;roomDecor(null);document.documentElement.classList.remove('indoor');for(const c of hallCols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1)}RM=ROOM;
   if(me){const od=h.townhall?3.6:2.6;me.pos.set(h.x+Math.sin(r)*od,0,h.z+Math.cos(r)*od);me.pos.y=groundY(me.pos.x,me.pos.z);me.yaw=r;me.wx=me.wz=0;me.by=undefined;camF.on=false;camSnap=true}if(!quiet)NET.fx(11,0)};now?go():fadeSwap(go)}
 function roomTick(){if(indoor&&me&&mode==='play'&&me.pos.z-RM.z>RM.D/2+.15&&!indoor.leaving){indoor.leaving=true;leaveHome()}}
 /* seated: over the right shoulder, swung around by the walk keys / stick (me.sc), kept inside the room */
 function seatCam(dt){const sc=me.sc||(me.sc={a:0,p:0}),H=V2;me.c.head.getWorldPosition(H);const a=me.yaw+sc.a,fx=Math.sin(a),fz=Math.cos(a),rx=-Math.cos(a),rz=Math.sin(a);
- camT.set(H.x-fx*2.6+rx*1.15,H.y+.6+sc.p*1.2,H.z-fz*2.6+rz*1.15);
+ if(me.sit&&me.sit.lie){/* in bed: a soft high shot from the side of the bed, swung by the stick */const b=a+Math.PI/2;camT.set(H.x+Math.sin(b)*2.3,H.y+1.9+sc.p*1.4,H.z+Math.cos(b)*2.3);camL.set(H.x+fx*.6,H.y,H.z+fz*.6)}
+ else{camT.set(H.x-fx*2.6+rx*1.15,H.y+.6+sc.p*1.2,H.z-fz*2.6+rz*1.15);
+ camL.set(H.x+fx*5+rx*.9,H.y+.1-sc.p*2.2,H.z+fz*5+rz*.9)}
  if(indoor&&RM){const w=RM.W/2-.35,d=RM.D/2-.35;camT.x=clamp(camT.x,RM.x-w,RM.x+w);camT.z=clamp(camT.z,RM.z-d,RM.z+d+1.5);camT.y=Math.min(camT.y,RM.y+3.2)}
- cam.position.lerp(camT,camSnap?1:1-Math.exp(-dt*5));camSnap=false;camL.set(H.x+fx*5+rx*.9,H.y+.1-sc.p*2.2,H.z+fz*5+rz*.9);CL.lerp(camL,1-Math.exp(-dt*7));cam.lookAt(CL);
+ cam.position.lerp(camT,camSnap?1:1-Math.exp(-dt*5));camSnap=false;CL.lerp(camL,1-Math.exp(-dt*7));cam.lookAt(CL);
  if(Math.abs(cam.fov-baseFov)>.01){cam.fov=baseFov;cam.updateProjectionMatrix()}if(cam.view&&cam.view.enabled)cam.clearViewOffset()}
 /* standing still by a door or on the dock (hamilton): stop for a moment, not just pass by, and the play camera eases in.
    Door: in and lower, from in front of the door looking past you at it. Dock: low behind you, looking out to sea for the view. */
-const CM={still:0,d:0,k:0,dx:0,dz:0,nx:0,nz:1};
+const CM={still:0,d:0,k:0,i:0,dx:0,dz:0,nx:0,nz:1};
 function camMods(dt,far,tp){const p=me.pos,moving=Math.hypot(me.wx||0,me.wz||0)>.25||!!sticks.L&&Math.hypot(sticks.L.dx,sticks.L.dy)>8||me.c.air>=0;
  CM.still=moving?0:CM.still+dt;const ok=CM.still>.55&&tp<.05&&!me.c.swim&&!mapOpen&&!indoor;
  let door=null;if(ok){if(townhall&&Math.hypot(townhall.x-p.x,townhall.z+2.7-p.z)<2.8)door={x:townhall.x,z:townhall.z+2.7,nx:0,nz:1};else{const h=homeDoorNear();if(h){const r=h.rot||0;door={x:h.x+Math.sin(r)*2.1,z:h.z+Math.cos(r)*2.1,nx:Math.sin(r),nz:Math.cos(r)}}}}
  const dk=ok&&!door&&dock&&onDock(p.x,p.z);
  if(door){CM.dx=door.x;CM.dz=door.z;CM.nx=door.nx;CM.nz=door.nz}
- CM.d=lerp(CM.d,door?1:0,1-Math.exp(-dt*(door?1.8:4)));CM.k=lerp(CM.k,dk?1:0,1-Math.exp(-dt*(dk?1.2:4)));
+ CM.d=lerp(CM.d,door?1:0,1-Math.exp(-dt*(door?1.8:4)));CM.k=dk?Math.min(1,CM.k+dt/5):Math.max(0,CM.k-dt*1.6);/* dock: a slow 5 s drift down behind you (hamilton) */
+ const idle=ok&&!door&&!dk&&CM.still>3;CM.i=idle?Math.min(1,CM.i+dt/3):Math.max(0,CM.i-dt*2);/* idle a few seconds: the camera settles lower */
+ if(CM.i>.002){const k=sm(CM.i);camT.y=lerp(camT.y,camF.y+3.7*far,k);camT.z=lerp(camT.z,camF.z+8.6*far,k);camL.y=lerp(camL.y,camF.y+1.1,k)}
  if(CM.d>.002){const k=sm(CM.d),mx=lerp(p.x,CM.dx,.35),mz=lerp(p.z,CM.dz,.35);
   camT.x=lerp(camT.x,mx+CM.nx*5.4,k);camT.y=lerp(camT.y,p.y+2.9,k);camT.z=lerp(camT.z,mz+CM.nz*5.4,k);camL.x=lerp(camL.x,mx,k);camL.y=lerp(camL.y,p.y+1.25,k);camL.z=lerp(camL.z,mz,k)}
  if(CM.k>.002&&dock){const k=sm(CM.k),ox=dock.c,oz=-dock.s;/* out along the dock, toward the open sea */
