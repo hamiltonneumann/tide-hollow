@@ -3103,7 +3103,7 @@ const PERMITS=[{k:'shovel',name:'Shovel',sh:true},{k:'path',name:'Dirt path',g:'
 const PERMIT=Object.fromEntries(PERMITS.map(q=>[q.k,q])),isPermit=k=>!!PERMIT[k];
 let gOv=new Map(),treeEd={rm:[],add:[]};
 function renderPaths(){renderGround()}
-function renderGround(){mapV++;if(!island||!G.splat)return;pathSet=new Set([...gOv].filter(([k,v])=>v==='path'||v==='cobble').map(([k])=>k));
+function renderGround(){mapV++;if(!island||!G.splat)return;pathSet=new Set([...gOv].filter(([k,v])=>{if(v!=='path'&&v!=='cobble')return false;const[x,z]=k.split(',').map(Number),cx=x+.5,cz=z+.5;return!isSwim(cx,cz)&&landY(cx,cz)>-.15}).map(([k])=>k));/* paths that ended up under water aren't walkways (hamilton): NPCs skip them */
  clearTimeout(renderGround.th);renderGround.th=setTimeout(()=>{if(thomas&&island)thomas.path=catPath(island.seed)},2500);/* Thomas re-plans his walks to use the paths */
  for(let k=0;k<GN*GN;k++){G.t[k]=G.base[k];G.gs[k]=G.gs0?G.gs0[k]:G.gs[k];if(G.y0){G.ss[k]=G.ss0[k];G.y[k]=G.y0[k];G.lv[k]=G.lv0[k]}}
  const wk=[];for(const[key,v]of gOv){const[x,z]=key.split(',').map(Number),k=gCell(x+.5,z+.5);if(k<0||G.base[k]===G_SEA)continue;
