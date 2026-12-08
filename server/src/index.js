@@ -263,7 +263,7 @@ export class Island extends DurableObject {
       if (!p || !p.ready || raw.byteLength > 16 || raw.byteLength % 2) return;
       const a = new Int16Array(raw), k = a[0];
       if (k === 1 && a.length === 6) { p.x = a[1] / 100; p.z = a[2] / 100; p.yaw = a[3] / 100; }
-      else if (k === 2 && a.length === 3 && a[1] >= 1 && a[1] <= 11) { if (a[1] === 7) p.eq = a[2] >= 0 && a[2] <= 5 ? a[2] : 0; if (a[1] === 11) p.in = a[2] === 1 ? 1 : 0; } // 11: inside a home (hidden), remembered for late joiners // held item is remembered for late joiners
+      else if (k === 2 && a.length === 3 && a[1] >= 1 && a[1] <= 11) { if (a[1] === 7) p.eq = a[2] >= 0 && a[2] <= 5 ? a[2] : 0; if (a[1] === 11) p.in = a[2] > 0 ? a[2] : 0; } // 11: inside a home (hidden), remembered for late joiners // held item is remembered for late joiners
       else return;
       const out = new Int16Array(a.length + 1); out[0] = k; out[1] = p.slot; out.set(a.subarray(1), 2);
       for (const [w, q] of this.players) if (w !== ws && q.ready) try { w.send(out); } catch {}
@@ -303,7 +303,7 @@ export class Island extends DurableObject {
       me.ready = true;
       await this.loadCivic();
       const online = this.list().length;
-      this.send(ws, { t: 'welcome', island: this.island, items: SIGNS_LIVE ? this.items : [], drops: this.liveDrops(), owner: this.island.owner, members: this.memberList(), players: this.list(), host: this.hostId(), tzo: this.hostTzo(), you: id, intro_needed, civic: this.civicPub() });
+      this.send(ws, { t: 'welcome', island: this.island, items: SIGNS_LIVE ? this.items : [], drops: this.liveDrops(), owner: this.island.owner, members: this.memberList(), players: this.list(), host: this.hostId(), tzo: this.hostTzo(), now: Date.now(), you: id, intro_needed, civic: this.civicPub() });
       this.others(ws, { t: 'join', player: this.pub(me) });
       this.npcNote().catch(() => {});
       if (this.hall) { // a meeting is on: you're summoned straight to your seat
