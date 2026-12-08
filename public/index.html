@@ -1687,7 +1687,7 @@ const TIPS=[
  'The stick whacks at trees. Just please don\'t wave it at me!',
  'Tap a player\'s name at the top to see their passport and add them as a friend.',
  'Take my picture and send it to me from your Photos. I love getting mail!'];
-function sayThomas(t){if(thomas)thomas.sticky=false;for(let i=says.length-1;i>=0;i--)if(says[i].who===thomas){says[i].d.remove();says.splice(i,1)}/* one bubble at a time */const b=$('#bubble');b.innerHTML='';b.classList.add('named');b.append(namePill('Thomas',thomas&&thomas.c.shirt),thHL(t));b.classList.remove('more');b.classList.remove('hide');thomas.talk=TALK;gibberish(t,thomas.pos.x,thomas.pos.z)}
+function sayThomas(t){if(thomas)thomas.sticky=false;for(let i=says.length-1;i>=0;i--)if(says[i].who===thomas){says[i].d.remove();says.splice(i,1)}/* one bubble at a time */const b=$('#bubble');b.innerHTML='';b.classList.add('named');b.append(namePill('Thomas',thomas&&thomas.c.shirt),thHL(t));b.classList.remove('more');b.classList.remove('hide');thomas.talk=TALK;gibberish(t,thomas.pos.x,thomas.pos.z);if(NET.on&&NET.ws&&NET.ws.readyState===1)NET.send({t:'thsay',text:String(t).slice(0,170)})}/* everyone else sees what he says to you (hamilton) */
 /* tutorial and mission talks play as one paged conversation (action shows the next page); random facts and tips stay one per chat */
 /* Thomas's lines: places and items in red, player names in blue */
 const TH_WORDS=['town hall','palm trees','palm tree','mailbox','backpack','pockets','camera','photos','photo','beach','house','dock','trees','tree','flag','map','stick','sand path','permits','sea'];
@@ -2016,6 +2016,7 @@ const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,
   if(m.t==='look'){const b=who(m.id);if(b){b.app=m.app;b.name=m.name;scene.remove(b.c.g);const hk=b.c.heldK;b.c=buildChar(b.app,b.name);setHeld(b.c,hk);b.c.g.position.copy(b.pos);scene.add(b.c.g);renderHUD()}}
   if(m.t==='chat'){const b=who(m.id);if(b){sayOver(b,m.text);if(wantsFollow(b,m.text)&&!(thomas.talk>0))startFollow(b)}}
   if(m.t==='thomas')thomasHear(m);
+  if(m.t==='thsay'&&thomas&&m.text){const q=party.find(p=>p.id===m.id&&!p.you);if(!(thomas.talk>0)){sayOver(thomas,m.text,170);thomas.listen=Math.min(9,2.5+m.text.length*.06);if(q)thomas.listenTo=q}}/* his lines to another player: a bubble over his head, he looks at them (your own close-up chat wins) */
   if(m.t==='island_name'&&island){island.name=m.name;const d=DB.islands()[island.code];if(d){d.name=m.name;DB.putIsland(d)}renderHUD();toast('The island is now called '+m.name)}
   if(m.t==='mail'){toast((m.from||'A friend')+' sent you mail!'+(mailbox&&!mailbox.off?' Check your mailbox.':' It\'ll be waiting in your mailbox once you have a house.'));checkMail()}
   if(m.t==='lv'){const b=who(m.id);if(b){b.level=m.level;b.xp=0;renderHUD()}}

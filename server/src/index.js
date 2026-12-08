@@ -369,6 +369,12 @@ export class Island extends DurableObject {
         this.ctx.waitUntil(this.thomasReply(p, text, m.ctx).then(r => all({ t: 'thomas', op: 'say', id: p.id, text: r })).finally(() => { this.thomasBusy = false; }));
         break;
       }
+      case 'thsay': { // Thomas's scripted lines (tutorials, tips, facts) from one player's chat with him: everyone nearby sees the bubble too
+        const text = String(m.text ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 170);
+        const now = Date.now(); if (!text || THOMAS_BAD.test(text) || now - (p.thsayT || 0) < 400) return; p.thsayT = now;
+        this.others(ws, { t: 'thsay', id: p.id, text });
+        break;
+      }
       case 'chat': { // speech above your head, for everyone on the island
         const text = String(m.text ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
         const now = Date.now(); if (!text || now - (p.chatT || 0) < 700) return; p.chatT = now; // at most a message every 0.7 s
