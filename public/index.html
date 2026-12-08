@@ -186,7 +186,8 @@ input[type=range]{width:100%;accent-color:var(--coral);height:40px}
 #tools{position:fixed;right:max(12px,var(--sr));bottom:max(14px,var(--sb));display:flex;flex-direction:column;gap:10px;z-index:6}
 #tools .round.on,#side .round.on{background:var(--sun)}
 #bJump{display:none}html.touch #bJump{display:grid}html.camon #bJump,html.hallon #bJump{display:none}
-#eqChip{position:fixed;right:calc(max(12px,var(--sr)) + 66px);bottom:max(14px,var(--sb));z-index:6;background:var(--coral)}#bRot{position:fixed;right:calc(max(12px,var(--sr)) + 122px);bottom:max(14px,var(--sb));z-index:6;background:#5b8def}#bRot svg{width:62%;height:62%}html.talking #bRot,html.hallon #bRot,html.bagopen #bRot{display:none!important}#eqChip svg{width:60%;height:60%}
+#eqChip{position:fixed;right:calc(max(12px,var(--sr)) + 66px);bottom:max(14px,var(--sb));z-index:6;background:var(--coral)}#fenceBar{position:fixed;left:50%;transform:translateX(-50%);bottom:max(14px,var(--sb));z-index:6;display:flex;gap:6px;padding:6px 8px;background:var(--cream);border:3px solid var(--ink);border-radius:16px;box-shadow:0 2px 0 var(--ink);pointer-events:auto}#fenceBar.hide{display:none}#fenceBar .sw{width:28px;height:28px}html.talking #fenceBar,html.indoor #fenceBar{display:none}
+#bRot{position:fixed;right:calc(max(12px,var(--sr)) + 122px);bottom:max(14px,var(--sb));z-index:6;background:#5b8def}#bRot svg{width:62%;height:62%}html.talking #bRot,html.hallon #bRot,html.bagopen #bRot{display:none!important}#eqChip svg{width:60%;height:60%}
 :root{--slot:clamp(40px,calc(var(--gw)*.062),56px)}
 #bag{position:fixed;right:calc(max(12px,var(--sr)) + 64px);bottom:max(14px,var(--sb));display:flex;align-items:center;gap:5px;padding:3px;z-index:6;background:rgba(255,247,232,.88);border:3px solid var(--ink);border-radius:16px;box-shadow:0 2px 0 var(--ink);max-width:calc(var(--gw) - 150px)}
 .slot{flex:none;width:var(--slot);height:var(--slot);border:3px dashed rgba(58,35,66,.55);border-radius:12px;background:transparent;position:relative;padding:0}
@@ -312,7 +313,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
   <button class="round" id="bBag" aria-label="Backpack" title="Backpack"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M12 7V6a4 4 0 0 1 8 0v1"/><path d="M7 14a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v12a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill="#ff9f43"/><path d="M10 19h12v7H10z" fill="#ffc93c"/><path d="M14 22h4"/></svg></button>
 </div>
 <div id="bag" class="hide"></div><div id="thBub" class="hide" aria-hidden="true"><b></b><b></b><b></b></div>
-<button id="bRot" class="round hide" type="button" aria-label="Turn it" title="Turn it (R)"><svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M24.5 12.5A9.5 9.5 0 1 0 25 19"/><path d="M25.5 6v7h-7"/></svg></button>
+<div id="fenceBar" class="hide"></div><button id="bRot" class="round hide" type="button" aria-label="Turn it" title="Turn it (R)"><svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M24.5 12.5A9.5 9.5 0 1 0 25 19"/><path d="M25.5 6v7h-7"/></svg></button>
 <button id="eqChip" class="round hide" type="button" aria-label="Put away" title="Put away"><svg viewBox="0 0 32 32" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round"><path d="M9 9l14 14M23 9 9 23"/></svg></button>
 <div id="bubble" class="card hide"></div>
 <div id="vf" class="hide"><div class="fr"><i></i><b></b></div><div class="info"><span id="vfZ">35mm</span><span>1/125</span><span>f8</span><span>ISO 100</span><span class="n" id="vfN">30</span></div></div>
@@ -455,7 +456,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 </div></div>
 <div id="mEnter" class="modal hide"><div class="card"><h2 id="enT">Enter home?</h2><p class="muted" id="enP" style="margin:0 0 12px"></p><div class="row2"><button class="btn ghost" data-close type="button">Close</button><button class="btn" id="enGo" type="button">Enter home</button></div></div></div>
 <div id="fadeBlk" aria-hidden="true"></div>
-<div id="mHouse" class="modal hide"><div class="card"><h2>Put your house here?</h2><p class="muted" style="margin:0 0 12px">Once it's built it can't be moved.</p>
+<div id="mHouse" class="modal hide"><div class="card"><h2>Put your house here?</h2><p class="muted" id="hsSub" style="margin:0 0 12px">Once it's built it can't be moved.</p><div id="hsCol" class="sws hide" style="margin:0 0 14px"></div>
   <div class="row2"><button class="btn ghost" id="hsNo" type="button">Not yet</button><button class="btn" id="hsYes" type="button">Build it here</button></div></div></div>
 <div id="mBoard" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Notice board <small class="muted" id="nbCount" style="margin-left:8px;font-size:15px"></small></h2>
  <div class="twlist nbList" id="nbList"></div>
@@ -963,7 +964,7 @@ function itemMesh(k){const g=new THREE.Group();
   const xm=mesh(new THREE.BoxGeometry(.1,.04,.025),tm('#e8505b'),false);xm.position.set(.15,-.04,.26);xm.rotation.y=.8;g.add(xm)}
  return g}
 /* builder mode (hamilton 2026-12-07): any permit or building in hand shows as a hammer (a shovel for the shovel permit) plus a yellow hard hat, so others can see you're building */
-const BUILDS=['house','townhall','npchome','dock'];
+const BUILDS=['house','townhall','npchome','dock','o_bridge','o_fountain','o_lamp'];
 function heldOf(k){if(!k)return null;if(k==='shovel')return'shovel';if(BUILDS.includes(k)||(typeof PERMIT!=='undefined'&&PERMIT[k]))return'hammer';return k}
 function hardHat(){const g=new THREE.Group(),y=tm('#ffc93c'),yd=tm('#f2ae22'),DG=new THREE.SphereGeometry(1,24,12,0,Math.PI*2,0,Math.PI/2);
  const dome=mesh(DG,y);dome.scale.set(.6,.5,.58);g.add(dome);
@@ -1069,7 +1070,7 @@ function makeTerrain(){gPaint();if(!G.htex){G.htex=new THREE.DataTexture(new Uin
     float cs=0.;for(int i=0;i<8;i++){cs=max(cs,smoothstep(uCS[i].z,uCS[i].z*.35,distance(vWp,uCS[i].xy)));}col*=1.-cs*uCK;/* cloud shadows drifting over the island */
     diffuseColor.rgb*=col*mix(tx.rgb*1.04,vec3(.9+tx.r*.12),cw);`)};
  const t=new THREE.Mesh(geo,m);t.receiveShadow=true;t.userData.noFelt=true;G.mesh=t;return t}
-function groundY(x,z){if(x>ROOM.x-100)return ROOM.y;if(onDock(x,z))return .42;if(onRamp(x,z)){const u=(dockUV(x,z).u+1.4)/1.3;return lerp(landY(x,z),.42,clamp(u,0,1))}return landY(x,z)}
+function groundY(x,z){if(x>ROOM.x-100)return ROOM.y;if(onDock(x,z))return .42;{const by=bridgeY(x,z);if(by!=null)return Math.max(by,landY(x,z))}if(onRamp(x,z)){const u=(dockUV(x,z).u+1.4)/1.3;return lerp(landY(x,z),.42,clamp(u,0,1))}return landY(x,z)}
 /* where you arrive: the dock, or the town hall when there's no dock, else the middle of the island */
 function spawnPt(){if(dock){const p=dockW(2,0);return{x:p.x,z:p.z,y:.42,yaw:Math.atan2(-dock.c,dock.s)}}if(civic&&civic.th){const x=civic.th.x,z=civic.th.z+3.6;return{x,z,y:groundY(x,z),yaw:0}}return{x:0,z:0,y:groundY(0,0),yaw:0}}
 function toSpawn(){const s=spawnPt();me.pos.set(s.x,s.y,s.z);me.yaw=s.yaw;me.by=undefined}
@@ -1120,7 +1121,7 @@ function feltify(root){root.updateMatrixWorld(true);const sc=new THREE.Vector3()
 
 // Each island's layout comes from its seed: same island code = same trees for everyone.
 function buildIsland(seed){
- clearGroup(islandG);colliders=[];trees=[];drops=[];mark=null;for(const id in houses)houses[id].lab.remove();houses={};for(const id in npcHouses)npcHouses[id].lab.remove();npcHouses={};hall=null;if(townhall)townhall.lab.remove();townhall=null;pathMesh=null;pathSet=new Set();gOv=new Map();treeEd={rm:[],add:[]};civic={th:null,thReady:false};
+ clearGroup(islandG);colliders=[];trees=[];drops=[];mark=null;for(const id in houses)houses[id].lab.remove();houses={};for(const id in npcHouses)npcHouses[id].lab.remove();npcHouses={};hall=null;if(townhall)townhall.lab.remove();townhall=null;pathMesh=null;pathSet=new Set();gOv=new Map();objList=[];objKey='';bridges=[];fenceMap=new Map();fenceG=null;fenceCols=[];treeEd={rm:[],add:[]};civic={th:null,thReady:false};
  const r=mulberry(seed);S={a:r()*6.28,b:r()*6.28,c:r()*6.28};
  /* the old white foam disc is gone: it sat over the whole island and washed out ponds. The sea shader draws foam from the real depth now */
  makeGrid();islandG.add(makeTerrain());/* the ground is a 1 m grid now (grass, sand, path, sea), drawn as one painted mesh */
@@ -1208,10 +1209,10 @@ const cellC=v=>Math.floor(v)+.5,HOUSE_CELLS=4;
 function makeMe(){if(me)scene.remove(me.c.g);const c=buildChar(P.app,P.username||' ');setHeld(c,P.eq);scene.add(c.g);me={c,pos:me?me.pos:new THREE.Vector3(),yaw:me?me.yaw:0,jy:0,vy:0,land:0};c.g.position.copy(me.pos);c.g.rotation.y=me.yaw;if(!P.username&&c.tag)c.tag.visible=false}
 // how far out you can go: the usual swim limit, stretched around the dock so you can walk to its end and hop off into the water
 function swimLimit(x,z){const R=SWIM_MAX*shapeF(Math.atan2(z,x)),d=dockUV(x,z);if(d&&d.u>0&&Math.abs(d.v)<5){const f=dockW(DOCK_L+2.2,d.v);return Math.max(R,Math.hypot(f.x,f.z))}return R}
-function edge(x,z){if(x>ROOM.x-100)return[x,z];if(onDock(x,z))return[x,z];const d=Math.hypot(x,z),R=swimLimit(x,z);if(d<=R)return[x,z];return[x*R/d,z*R/d]}
+function edge(x,z){if(x>ROOM.x-100)return[x,z];if(onDock(x,z)||bridgeY(x,z)!=null)return[x,z];const d=Math.hypot(x,z),R=swimLimit(x,z);if(d<=R)return[x,z];return[x*R/d,z*R/d]}
 // Swimming: past the sand you can swim a short way out (about 5 m) before the soft edge holds you back
 const SWIM_AT=37.3,SWIM_MAX=42.5;
-const isSwim=(x,z)=>x<ROOM.x-100&&!onDock(x,z)&&(Math.hypot(x,z)>SWIM_AT*shapeF(Math.atan2(z,x))||isPond(x,z));
+const isSwim=(x,z)=>x<ROOM.x-100&&!onDock(x,z)&&bridgeY(x,z)==null&&(Math.hypot(x,z)>SWIM_AT*shapeF(Math.atan2(z,x))||isPond(x,z));
 function baseY(o,dt){const sw=o.c.swim,ty=sw?-.45-.85*o.c.h+.1+Math.sin(T*3+o.c.h*9)*.04:groundY(o.pos.x,o.pos.z);o.by=o.by===undefined?ty:lerp(o.by,ty,Math.min(1,dt*(sw?6:ty>o.by?16:12)));return o.by}
 // First jump is a kick; jump again in the air for a double jump that flips
 function jump(){if(!me||mode!=='play'||me.c.swim||P.eq==='camera'||hall||missionOn())return;if(me.sit){standUp();return}if(mapOpen){closeMap();return}
@@ -1230,7 +1231,7 @@ function updateMe(dt){if(hall&&hall.phase==='meet'){hallMe(dt);return}let mx=0,m
  const sp=6*(keys.ShiftLeft?1.5:1)*(me.c.swim?.55:1);{/* ease into and out of a run instead of starting at full speed */const ka=1-Math.exp(-dt*(len>.15?11:14));me.wx=lerp(me.wx||0,mx*sp,ka);me.wz=lerp(me.wz||0,mz*sp,ka)}let sx=me.wx*dt,sz=me.wz*dt;
  if(P.eq==='camera'){if(me.c.camT>1.2){const k=touchMode?.4:1;/* gentler on phones */me.yaw-=mx*dt*1.5*k;camPitch=clamp(camPitch-mz*dt*k,-.55,.5)}sx=sz=0;len=0;me.wx=me.wz=0}// camera out: you stand still; the stick pans and tilts
  // soft shoreline: walking outward slows down over the last stretch of sand, so you glide along the edge instead of hitting a wall
- {const x=me.pos.x,z=me.pos.z,d=Math.hypot(x,z);if(!indoor&&d>1&&!onDock(x+sx,z+sz)){const Re=swimLimit(x,z),soft=2.2,ux=x/d,uz=z/d,out=sx*ux+sz*uz;
+ {const x=me.pos.x,z=me.pos.z,d=Math.hypot(x,z);if(!indoor&&d>1&&!onDock(x+sx,z+sz)&&bridgeY(x+sx,z+sz)==null&&bridgeY(x,z)==null){const Re=swimLimit(x,z),soft=2.2,ux=x/d,uz=z/d,out=sx*ux+sz*uz;
   if(out>0&&d>Re-soft){let k=clamp((Re-d)/soft,0,1);k=k*k*(3-2*k);sx-=ux*out*(1-k);sz-=uz*out*(1-k)}}}
  let nx=me.pos.x+sx,nz=me.pos.z+sz;[nx,nz]=resolve(nx,nz,.42);
  [nx,nz]=edge(nx,nz);if(indoor)[nx,nz]=roomClamp(nx,nz);
@@ -1401,7 +1402,7 @@ function endBagDrag(e){const d=bagDrag.src;if(!d||d.id!==e.pointerId)return;bagD
  dropItem(d.i)}
 addEventListener('pointerup',endBagDrag);addEventListener('pointercancel',endBagDrag);
 let drops=[];const DROP_LIFE=300e3;/* dropped items vanish after 5 minutes if nobody picks them up */
-function dropItem(i){const k=P.inv[i];if(!k||!me)return renderBag();if(indoor){toast('Drop things outside');return renderBag()}if(k==='npchome'||k==='dock'){if(P.eq===k)equip(null);P.inv[i]=null;store.set('th_player',P);renderBag();renderEq();toast((k==='dock'?'The dock':'Thomas\'s house permit')+' went back to the town hall');return}if(k==='house'){if(P.eq===k)equip(null);P.inv[i]=null;store.set('th_player',P);renderBag();renderEq();toast('The house permit went back to the town hall');return}if(k==='townhall'){toast('The town hall can\'t be dropped. Hold it and press action to build it.');return renderBag()}
+function dropItem(i){const k=P.inv[i];if(!k||!me)return renderBag();if(indoor){toast('Drop things outside');return renderBag()}if(k==='npchome'||k==='dock'||OBJ_OF(k)){if(P.eq===k)equip(null);P.inv[i]=null;store.set('th_player',P);renderBag();renderEq();toast((OBJ_OF(k)?OBJS[OBJ_OF(k)].name:k==='dock'?'The dock':'Thomas\'s house permit')+' went back to the town hall');return}if(k==='house'){if(P.eq===k)equip(null);P.inv[i]=null;store.set('th_player',P);renderBag();renderEq();toast('The house permit went back to the town hall');return}if(k==='townhall'){toast('The town hall can\'t be dropped. Hold it and press action to build it.');return renderBag()}
  if(isPermit(k)){if(P.eq===k)equip(null);P.inv[i]=null;store.set('th_player',P);renderBag();renderEq();toast('The '+INAME[k].toLowerCase()+' permit went back to the town hall');return}/* permits don't drop: they just go back */if(P.eq===k)equip(null);if(k==='map'&&mapOpen)closeMap();P.inv[i]=null;
  const ks=[k];if(k==='backpack'){ks.push(...(P.packInv||[]).filter(Boolean));P.packInv=null}store.set('th_player',P);spawnDrops(ks);renderBag()}
 /* set items down in front of you, fanned out a little; everyone sees them and anyone can pick them up */
@@ -2291,7 +2292,7 @@ function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.m
  if(island&&mode!=='title')updateBots(dt);
  if(island)updateThomas(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);updateDrops(dt);updateMarker();updateHall(dt);updateHouses(dt);updateTOD();if(me)lamp.position.set(me.pos.x,me.pos.y+2.4,me.pos.z+.8);
  missionTick();roomTick();if(flies.length&&thomas&&me)updateFlies(dt);
- updateParts(dt);critTick(dt);wxTick(dt);
+ updateParts(dt);critTick(dt);objTick(dt);wxTick(dt);
  NET.tick();syncFriends(dt);updateCam(dt);updateSays(dt);renderPassport(dt);
  {const[sx,sy,sz]=sunDir();if(me){const g=2,fx=Math.round(me.pos.x/g)*g,fz=Math.round(me.pos.z/g)*g;sun.position.set(fx+sx,sy,fz+sz);sun.target.position.set(fx,0,fz)}/* follows you on the ground (not up into a jump), in steps, so shadows don't jump or shimmer */else{sun.position.set(sx,sy,sz);sun.target.position.set(0,0,0)}}
  for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.life-=dt;V.set(f.x,f.y+(1.2-f.life)*1.2,f.z).project(cam);f.d.style.left=(V.x*.5+.5)*gW()+'px';f.d.style.top=(-V.y*.5+.5)*gH()+'px';f.d.style.opacity=Math.min(1,f.life*2);if(f.life<=0){f.d.remove();floats.splice(i,1)}}
@@ -2518,7 +2519,7 @@ function camMods(dt,far,tp){const p=me.pos,moving=Math.hypot(me.wx||0,me.wz||0)>
  if(CM.d>.002){const k=sm(CM.d),mx=lerp(p.x,CM.dx,.35),mz=lerp(p.z,CM.dz,.35);
   camT.x=lerp(camT.x,mx+CM.nx*5.4,k);camT.y=lerp(camT.y,p.y+2.9,k);camT.z=lerp(camT.z,mz+CM.nz*5.4,k);camL.x=lerp(camL.x,mx,k);camL.y=lerp(camL.y,p.y+1.25,k);camL.z=lerp(camL.z,mz,k)}
  if(CM.k>.002&&dock){const k=sm(CM.k),ox=dock.c,oz=-dock.s;/* out along the dock, toward the open sea */
-  const sx=-oz,sz=ox;camT.x=lerp(camT.x,p.x-ox*5.6+sx*.9,k);camT.y=lerp(camT.y,p.y+2.3,k);camT.z=lerp(camT.z,p.z-oz*5.6+sz*.9,k);camL.x=lerp(camL.x,p.x+ox*14,k);camL.y=lerp(camL.y,p.y+1.9,k);camL.z=lerp(camL.z,p.z+oz*14,k)}}
+  const sx=-oz,sz=ox;camT.x=lerp(camT.x,p.x-ox*5.6+sx*.9,k);camT.y=lerp(camT.y,p.y+2.3,k);camT.z=lerp(camT.z,p.z-oz*5.6+sz*.9,k);camL.x=lerp(camL.x,p.x+ox*14,k);camL.y=lerp(camL.y,p.y+.8,k);/* tilted down ~20% of the screen (hamilton): more sea, less sky */camL.z=lerp(camL.z,p.z+oz*14,k)}}
 function roomCam(dt){const rx=me.pos.x-RM.x,k=RM===HALLR?.45:.3;camT.set(RM.x+rx*k,RM.y+(RM.camH||7.4),RM.z+RM.D/2+(RM.camD||5.2));cam.position.lerp(camT,camSnap?1:1-Math.exp(-dt*6));camSnap=false;camL.set(RM.x+rx*k,RM.y+.6,RM.z+.4);cam.lookAt(camL);
  if(Math.abs(cam.fov-baseFov)>.01){cam.fov=baseFov;cam.updateProjectionMatrix()}if(cam.view&&cam.view.enabled)cam.clearViewOffset()}
 function updateCamera(dt){const out=P.eq==='camera'&&mode==='play'&&!!me,on=out&&me.c.camT>2.1;
@@ -2656,6 +2657,7 @@ function onWorld(m){
  if(m.t==='path'){if(m.op==='add')gOv.set(m.x+','+m.z,'path');else gOv.delete(m.x+','+m.z);renderGround()}
  if(m.t==='notes'){civic.notes=m.notes||[];renderBoard();saveLocalCivic()}
  if(m.t==='note_no'){toast({kind:'Let\'s keep notes kind',slow:'Wait a moment before pinning another',full:'The board is full. Take a note down first',mine:'You can pin 3 notes at a time',empty:'Write something first'}[m.why]||'That note didn\'t stick')}
+ if(m.t==='fence'){for(const[x,z,v]of m.cells||[]){const k=x+','+z;if(v==null)fenceMap.delete(k);else fenceMap.set(k,v)}civic.fence=Object.fromEntries(fenceMap);renderFence()}
  if(m.t==='ground'){for(const[x,z,g]of m.cells||[[m.x,m.z,m.g]]){const k=x+','+z;if(g)gOv.set(k,g);else gOv.delete(k)}renderGround()}
  if(m.t==='tree'){const c={x:m.x,z:m.z};if(m.op==='add'){if(!treeEd.add.some(a=>a[0]===m.x&&a[1]===m.z)){const ro=+m.rot||0;treeEd.add.push([m.x,m.z,m.k==='palm'?'palm':'tree',ro]);plantTree(m.x,m.z,m.k==='palm'?'palm':'tree',true,ro)}}
   else{const t=treeAt(c),i=treeEd.add.findIndex(a=>a[0]===m.x&&a[1]===m.z);if(i>=0)treeEd.add.splice(i,1);else if(t&&!treeEd.rm.includes(tKey(t)))treeEd.rm.push(tKey(t));if(t){dropTree(t);puff(m.x+.5,m.z+.5,'#7bd389',8)}}}
@@ -2842,16 +2844,16 @@ function dockWhy(x,z,rot){const c=Math.cos(rot),s=Math.sin(rot),W=(u,v)=>[x+u*c+
   if(trees.some(t=>Math.hypot(t.x-px,t.z-pz)<t.r+.3))return'A tree is in the way'}
  return''}
 /* turning (hamilton 2026-12-07): homes and docks while placing, trees before planting. Not paths, not the town hall */
-function canRot(){return mode==='play'&&!hall&&((hp&&hp.kind!=='townhall')||(!hp&&!!PERMIT[P.eq]&&!!PERMIT[P.eq].tr))}
-function renderRot(){const b=$('#bRot');if(b)b.classList.toggle('hide',!canRot())}
-function rotateBuild(){if(!canRot())return;tapSound();if(hp){hp.rot=(hp.rot+(hp.kind==='dock'?Math.PI/4:Math.PI/2))%(Math.PI*2);updateHousePlace();return}P.treeRot=((P.treeRot||0)+Math.PI/4)%(Math.PI*2)}
-function startHousePlace(kind='house'){if(hp||!me)return;const th=kind==='townhall',npc=kind==='npchome',dk=kind==='dock',g=dk?dockMesh(true):th?townhallMesh(true):npc?houseMesh(NPCS.thomas.roof,true,NPCS.thomas.wall):houseMesh(P.app.topC,true);scene.add(g);const fx=Math.sin(me.yaw),fz=Math.cos(me.yaw),far=th?7:4.5;
+function canRot(){return mode==='play'&&!hall&&((hp&&hp.kind!=='townhall')||(!hp&&!!PERMIT[P.eq]&&(!!PERMIT[P.eq].tr||!!PERMIT[P.eq].fe)))}
+function renderRot(){const b=$('#bRot');if(b)b.classList.toggle('hide',!canRot());fenceBarShow()}
+function rotateBuild(){if(!canRot())return;tapSound();if(!hp&&P.eq==='fence'){P.fenceRot=P.fenceRot?0:1;store.set('th_player',P);toast(P.fenceRot?'A lone fence now runs front to back':'A lone fence now runs side to side');return}if(hp){hp.rot=(hp.rot+(hp.kind==='dock'||hp.obj==='bridge'?Math.PI/4:Math.PI/2))%(Math.PI*2);updateHousePlace();return}P.treeRot=((P.treeRot||0)+Math.PI/4)%(Math.PI*2)}
+function startHousePlace(kind='house'){if(hp||!me)return;if(OBJ_OF(kind)){objPlaceStart(OBJ_OF(kind));return}const th=kind==='townhall',npc=kind==='npchome',dk=kind==='dock',g=dk?dockMesh(true):th?townhallMesh(true):npc?houseMesh(NPCS.thomas.roof,true,NPCS.thomas.wall):houseMesh(P.app.topC,true);scene.add(g);const fx=Math.sin(me.yaw),fz=Math.cos(me.yaw),far=th?7:4.5;
  const out=Math.round(-Math.atan2(me.pos.z,me.pos.x)/(Math.PI/4))*(Math.PI/4);/* a new dock points out to sea from where you stand */
  hp={kind,W:th?8:HOUSE_CELLS,D:th?4:HOUSE_CELLS,hl:dk?hlDock:th?hl8:hl3,g,x:0,z:0,rot:dk?out:0,ok:false,tx:me.pos.x+fx*far,tz:me.pos.z+fz*far};hp.hl.visible=true;toggleBag(false);renderRot();
  $('#mHouse h2').textContent=dk?'Build the dock here?':th?'Build the town hall here?':npc?'Build Thomas\'s house here?':'Put your house here?';$('#hsYes').textContent=th?'Build the town hall':'Build it here';
  const what=dk?'the dock':th?'the town hall':npc?'Thomas\'s house':'the house';toast(touchMode?`Drag ${what} where you want it, then tap it to build`:`Move ${what} with your mouse, then click to build`)}
-function cancelHousePlace(){if(!hp)return;scene.remove(hp.g);hp.hl.visible=false;hp=null;renderRot();if($('#mHouse')&&!$('#mHouse').classList.contains('hide'))closeModals()}
-function updateHousePlace(){const x=Math.round(hp.tx),z=Math.round(hp.tz),H=hp.W/2,HD=hp.D/2,TH=hp.kind==='townhall';/* snaps to the grid: a house plot is 4 by 4 cells, the town hall 8 by 4 */
+function cancelHousePlace(){if(!hp)return;if(hp.g)scene.remove(hp.g);hp.hl.visible=false;hp=null;renderRot();if($('#mHouse')&&!$('#mHouse').classList.contains('hide'))closeModals()}
+function updateHousePlace(){if(hp.obj){objPlaceUpdate();return}const x=Math.round(hp.tx),z=Math.round(hp.tz),H=hp.W/2,HD=hp.D/2,TH=hp.kind==='townhall';/* snaps to the grid: a house plot is 4 by 4 cells, the town hall 8 by 4 */
  if(hp.kind==='dock'){const why=dockWhy(x,z,hp.rot);hp.x=x;hp.z=z;hp.ok=!why;hp.why=why;hp.g.position.set(x,0,z);hp.g.rotation.y=hp.rot;
   const c=Math.cos(hp.rot),s=Math.sin(hp.rot),u=(DOCK_L-1.4)/2;hp.hl.position.set(x+u*c,.48,z-u*s);hp.hl.rotation.y=hp.rot;hp.hl.children.slice(0,4).forEach(b=>b.material.color.set(hp.ok?0x111111:0xd63a2c));hp.hl.userData.fill.material.color.set(hp.ok?0x111111:0xd63a2c);return}
  let why='';
@@ -2868,9 +2870,9 @@ function updateHousePlace(){const x=Math.round(hp.tx),z=Math.round(hp.tz),H=hp.W
 const hpRay=new THREE.Raycaster(),hpNdc=new THREE.Vector2(),hpPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-.4),hpHit=new THREE.Vector3();
 function hpAim(g){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setFromCamera(hpNdc,cam);if(!hpRay.ray.intersectPlane(hpPlane,hpHit))return false;
  const d=Math.hypot(hpHit.x-me.pos.x,hpHit.z-me.pos.z);if(d>22){hpHit.x=me.pos.x+(hpHit.x-me.pos.x)*22/d;hpHit.z=me.pos.z+(hpHit.z-me.pos.z)*22/d}hp.tx=hpHit.x;hp.tz=hpHit.z;return true}
-function hpOnHouse(g){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setFromCamera(hpNdc,cam);if(hpRay.intersectObject(hp.g,true).length)return true;/* on the see-through house, or on its plot */
+function hpOnHouse(g){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setFromCamera(hpNdc,cam);if(hp.g&&hpRay.intersectObject(hp.g,true).length)return true;/* on the see-through house, or on its plot */
  if(!hpRay.ray.intersectPlane(hpPlane,hpHit))return false;return Math.abs(hpHit.x-hp.x)<hp.W/2+.2&&Math.abs(hpHit.z-hp.z)<hp.D/2+.2}
-function hpConfirm(){if(!hp)return;if(!hp.ok){toast(hp.why||'You can\'t build there');return}openModal('mHouse')}
+function hpConfirm(){if(!hp)return;if(!hp.ok){toast(hp.why||'You can\'t build there');return}objModal();openModal('mHouse')}
 function hpDown(e){const g=gp(e);hp.drag={id:e.pointerId,x:g.x,y:g.y,t:performance.now(),moved:false,on:hpOnHouse(g)};if(e.pointerType==='mouse'){if(hpAim(g)){updateHousePlace();hpConfirm()}hp.drag=null}}
 cv.addEventListener('pointermove',e=>{if(!hp||mode!=='play')return;const g=gp(e);
  if(e.pointerType==='mouse'&&!e.buttons){hpAim(g);return}/* the plot follows the mouse */
@@ -2889,7 +2891,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-hedit]')&&house
  const d=e.target.closest('[data-hdel]');if(d&&roleOf(myId())==='mayor'){const id=d.dataset.hdel;openDelBox({title:'Remove this empty home?',warn:`It belongs to ${nameOfId(id)}, who isn't an islander any more. If you remove it and they're voted back in, they get a brand new house to place.`,go:'Remove home',fn:()=>{srv({t:'house_del',id});return true}})}});
 let homeT=0;$('#mHome').addEventListener('click',e=>{const b=e.target.closest('[data-hk]');if(!b)return;const st={...myStyle(),[b.dataset.hk]:b.dataset.v};
  upsertMember({id:myId(),style:st});renderHome();clearTimeout(homeT);homeT=setTimeout(()=>srv({t:'house_style',...st}),500)});/* shows right away, saves a moment later */
-$('#hsYes').onclick=()=>{closeModals();if(!hp||!hp.ok)return;const x=hp.x,z=hp.z,kind=hp.kind,rot=Math.round((hp.rot||0)*100)/100;equip(null);if(kind==='npchome'||kind==='dock'){const i=P.inv.indexOf(kind);if(i>=0)P.inv[i]=null;store.set('th_player',P);renderBag();srv(kind==='dock'?{t:'dock',op:'place',x,z,rot}:{t:'npc_home',npc:'thomas',x,z,rot});return}if(kind==='townhall'){const i=P.inv.indexOf('townhall');if(i>=0)P.inv[i]=null;civic.thReady=false;store.set('th_player',P);srv({t:'townhall',x,z})}else srv({t:'house',x,z,rot})};
+$('#hsYes').onclick=()=>{closeModals();if(!hp||!hp.ok)return;const x=hp.x,z=hp.z,kind=hp.kind,rot=Math.round((hp.rot||0)*100)/100;if(hp.obj){const k=hp.obj,c=hp.c;equip(null);const i=P.inv.indexOf(kind);if(i>=0)P.inv[i]=null;store.set('th_player',P);renderBag();srv({t:'obj',op:'add',k,x,z,rot,c});placeSound('build');return}equip(null);if(kind==='npchome'||kind==='dock'){const i=P.inv.indexOf(kind);if(i>=0)P.inv[i]=null;store.set('th_player',P);renderBag();srv(kind==='dock'?{t:'dock',op:'place',x,z,rot}:{t:'npc_home',npc:'thomas',x,z,rot});return}if(kind==='townhall'){const i=P.inv.indexOf('townhall');if(i>=0)P.inv[i]=null;civic.thReady=false;store.set('th_player',P);srv({t:'townhall',x,z})}else srv({t:'house',x,z,rot})};
 
 /* ---------- offline demo: plays the server's part, with the test friends voting ---------- */
 function localSrv(o){if(!island)return;const me_=myId(),bc=m=>setTimeout(()=>{NET.on_?NET.on_(m):onWorld(m)},30),mem=id=>roles.members[id]||{id,name:nameOfId(id),role:'visitor',kicks:0,ready:false,house:null};
@@ -2897,6 +2899,8 @@ function localSrv(o){if(!island)return;const me_=myId(),bc=m=>setTimeout(()=>{NE
  if(o.t==='npc_home'&&o.op!=='lift'&&roleOf(me_)==='mayor'&&NPCS[o.npc]&&!(civic.npc||{})[o.npc]){bc({t:'civic',th:civic.th,thReady:civic.thReady,npc:{...(civic.npc||{}),[o.npc]:{x:Math.round(o.x),z:Math.round(o.z),rot:o.rot||0}}});setTimeout(saveLocalCivic,80);return}
  if(o.t==='npc_home'&&o.op==='lift'&&roleOf(me_)==='mayor'&&(civic.npc||{})[o.npc]){const n={...civic.npc};delete n[o.npc];bc({t:'civic',th:civic.th,thReady:civic.thReady,npc:n});setTimeout(saveLocalCivic,80);return}
  if(o.t==='townhall'&&o.op==='lift'){if(roleOf(me_)==='mayor'&&civic.th)bc({t:'civic',th:null,thReady:true});setTimeout(saveLocalCivic,80);return}
+ if(o.t==='fence'){setTimeout(saveLocalCivic,80);return}
+ if(o.t==='obj'){const ob=(civic.objs||[]).slice();if(o.op==='add'&&OBJS[o.k]&&ob.length<OBJ_MAX&&isIslander())ob.push({id:'o'+Date.now().toString(36),k:o.k,x:Math.round(o.x),z:Math.round(o.z),rot:o.rot||0,c:o.c,by:me_});else if(o.op==='lift'){const i=ob.findIndex(q=>q.id===o.id);if(i<0)return;ob.splice(i,1)}else return;bc({t:'civic',th:civic.th,thReady:civic.thReady,objs:ob});setTimeout(saveLocalCivic,80);return}
  if(o.t==='dock'&&roleOf(me_)==='mayor'){if(o.op==='lift'&&civic.dock!==null)bc({t:'civic',th:civic.th,thReady:civic.thReady,dock:null});if(o.op==='place'&&civic.dock===null)bc({t:'civic',th:civic.th,thReady:civic.thReady,dock:{x:o.x,z:o.z,rot:o.rot||0}});setTimeout(saveLocalCivic,80);return}
  if(o.t==='house_lift'){const m=pub(me_);if(m.house)bc({t:'member',...m,ready:false,house:null});return}
  if(o.t==='thomas_th'&&roleOf(me_)==='mayor'&&!civic.th&&!civic.thReady)bc({t:'civic',th:null,thReady:true});
@@ -3077,13 +3081,119 @@ function townhallMesh(ghost){const g=new THREE.Group(),M=c=>{const m=tm(c);if(!g
  const pole=mesh(new THREE.CylinderGeometry(.04,.04,1.6,8),M('#8b5a3c'));pole.position.set(2.9,.3+H+1.3,-.2);g.add(pole);
  const flag=mesh(new THREE.BoxGeometry(.7,.42,.04),M('#ff7a6b'));flag.position.set(3.27,.3+H+1.85,-.2);g.add(flag);
  if(!ghost){feltify(g);addOutline(g)}return g}
-function setCivic(c){c=c||{};const was=civic.th,npc0=civic.npc,dk0=civic.dock;civic={th:c.th||null,thReady:!!c.thReady,npc:c.npc!==undefined?(c.npc||{}):(npc0||{}),dock:'dock' in c?c.dock:dk0,notes:Array.isArray(c.notes)?c.notes:(civic.notes||[]),npcNoteAt:c.npcNoteAt!==undefined?c.npcNoteAt:civic.npcNoteAt,npcUsed:c.npcUsed||civic.npcUsed};if(c.notes)renderBoard();renderNpcHomes(!!c.live);
+
+/* ---------- outdoor objects (hamilton 2026-12-08): arched bridge, round fountain, lamp posts ----------
+   Islanders take one from New Constructions, place and turn it like the dock, pick its colour on the confirm card; the shovel lifts it.
+   Saved by the island server in civic.objs [{id,k,x,z,rot,c,by}]. Bridges are walkable (bridgeY feeds groundY), even over water. */
+const OBJ_MAX=60,OBJ_COL=['#d9443b','#ff9f43','#ffc93c','#7bd389','#2ec4b6','#5b8def','#9b6bd6','#ff8fc7','#fffaf0','#a8703f','#8d939e','#3a2342'];
+const OBJS={bridge:{name:'Arched bridge',sub:'Walk right over the water',c:'#d9443b',L:7,W:2,H:1.15},fountain:{name:'Round fountain',sub:'A splash for a square or a garden',c:'#e8dcc6',R:1.7},lamp:{name:'Lamp post',sub:'Lights up at dusk',c:'#3a2342'}};
+const OBJ_IDS=Object.keys(OBJS),OBJ_OF=k=>typeof k==='string'&&k.startsWith('o_')&&OBJS[k.slice(2)]?k.slice(2):null;
+let objList=[],objKey='',bridges=[];
+const objCS=o=>({c:Math.cos(o.rot||0),s:Math.sin(o.rot||0)});
+function bridgeEnds(x,z,rot){const c=Math.cos(rot),s=Math.sin(rot),L=OBJS.bridge.L/2;return[{x:x-L*c,z:z+L*s},{x:x+L*c,z:z-L*s}]}
+function bridgeDeck(b,u){const t=clamp((u+b.L/2)/b.L,0,1);return lerp(b.y0,b.y1,t)+b.H*Math.sin(Math.PI*t)+.14}
+function bridgeY(x,z){for(const b of bridges){const dx=x-b.x,dz=z-b.z,u=dx*b.c-dz*b.s,v=dx*b.s+dz*b.c;if(Math.abs(u)<=b.L/2+.05&&Math.abs(v)<b.W/2-.12)return bridgeDeck(b,u)}return null}
+function objAt(x,z){for(const o of objList){const q=o.d,dx=x-q.x,dz=z-q.z;if(q.k==='bridge'){const{c,s}=objCS(q),u=dx*c-dz*s,v=dx*s+dz*c;if(Math.abs(u)<OBJS.bridge.L/2&&Math.abs(v)<1.2)return q}else if(Math.hypot(dx,dz)<(q.k==='fountain'?OBJS.fountain.R+.2:.7))return q}return null}
+function objMats(c,ghost){const M=col=>{const m=tm(col);if(!ghost)return m;const q=m.clone();q.transparent=true;q.opacity=.55;q.depthWrite=false;return q};return M}
+function bridgeMesh(o,ghost){const g=new THREE.Group(),M=objMats(o.c,ghost),B=OBJS.bridge,b={L:B.L,W:B.W,H:B.H,y0:o.y0||0,y1:o.y1||0},wd=M('#c98d5a'),wd2=M('#a8703f'),col=M(o.c),dk=M('#'+new THREE.Color(o.c).multiplyScalar(.75).getHexString());
+ const n=18,du=B.L/n;for(let i=0;i<n;i++){const u0=-B.L/2+i*du,u1=u0+du,y0=bridgeDeck(b,u0),y1=bridgeDeck(b,u1),len=Math.hypot(du,y1-y0);const pk=mesh(new THREE.BoxGeometry(len+.02,.1,B.W),i%2?wd:wd2);pk.position.set((u0+u1)/2,(y0+y1)/2-.05,0);pk.rotation.z=Math.atan2(y1-y0,du);g.add(pk)}
+ for(const sd of[-1,1]){const v=sd*(B.W/2-.06),top=[],arc=[];for(let i=0;i<=12;i++){const u=-B.L/2+.15+i*(B.L-.3)/12,y=bridgeDeck(b,u);top.push(new THREE.Vector3(u,y+.72,v));arc.push(new THREE.Vector3(u,y-.22,sd*(B.W/2-.02)))}
+  g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(top),40,.055,7,false),col));g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arc),40,.09,7,false),dk));
+  for(let i=0;i<=7;i++){const u=-B.L/2+.15+i*(B.L-.3)/7,y=bridgeDeck(b,u),p=mesh(new THREE.CylinderGeometry(.06,.07,.76,8),col);p.position.set(u,y+.36,v);g.add(p);if(i===0||i===7){const k=mesh(new THREE.SphereGeometry(.1,10,8),col);k.position.set(u,y+.8,v);g.add(k)}}}
+ if(!ghost){feltify(g);addOutline(g)}return g}
+function fountainMesh(o,ghost){const g=new THREE.Group(),M=objMats(o.c,ghost),R=OBJS.fountain.R,st=M(o.c),dk=M('#'+new THREE.Color(o.c).multiplyScalar(.82).getHexString());
+ const rim=mesh(new THREE.TorusGeometry(R-.12,.16,10,36),st);rim.rotation.x=Math.PI/2;rim.position.y=.5;g.add(rim);
+ const wall=mesh(new THREE.CylinderGeometry(R-.02,R+.04,.5,36,1,true),st);wall.material=wall.material.clone();wall.material.side=THREE.DoubleSide;wall.position.y=.25;g.add(wall);
+ const bed=mesh(new THREE.CylinderGeometry(R-.1,R-.1,.1,36),dk);bed.position.y=.05;g.add(bed);
+ const wm=new THREE.MeshToonMaterial({color:0x6fd0e6,transparent:true,opacity:ghost?.3:.82});const w=new THREE.Mesh(new THREE.CircleGeometry(R-.14,36),wm);w.rotation.x=-Math.PI/2;w.position.y=.38;g.add(w);
+ const ped=mesh(new THREE.CylinderGeometry(.16,.24,1.1,14),st);ped.position.y=.6;g.add(ped);
+ const bowl=mesh(new THREE.CylinderGeometry(.62,.28,.22,22),st);bowl.position.y=1.2;g.add(bowl);const bw=new THREE.Mesh(new THREE.CircleGeometry(.54,22),wm);bw.rotation.x=-Math.PI/2;bw.position.y=1.3;g.add(bw);
+ const tip=mesh(new THREE.CylinderGeometry(.05,.09,.38,10),st);tip.position.y=1.48;g.add(tip);
+ const jm=new THREE.MeshBasicMaterial({color:0xe8fbff,transparent:true,opacity:ghost?.2:.6,depthWrite:false}),jet=new THREE.Mesh(new THREE.ConeGeometry(.07,.55,10,1,true),jm);jet.position.y=1.9;jet.rotation.x=Math.PI;g.add(jet);
+ const fall=new THREE.Mesh(new THREE.CylinderGeometry(.6,.5,.85,24,1,true),jm.clone());fall.material.opacity=ghost?.1:.32;fall.position.y=.83;g.add(fall);
+ const rings=[0,1,2].map(i=>{const r=new THREE.Mesh(new THREE.RingGeometry(.5,.56,30),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.5,depthWrite:false}));r.rotation.x=-Math.PI/2;r.position.y=.395;g.add(r);return r});
+ g.userData.fx={jet,fall,rings};if(!ghost){feltify(g);addOutline(g)}return g}
+function lampMesh(o,ghost){const g=new THREE.Group(),M=objMats(o.c,ghost),c=M(o.c);
+ const base=mesh(new THREE.CylinderGeometry(.2,.26,.3,12),c);base.position.y=.15;g.add(base);const pole=mesh(new THREE.CylinderGeometry(.06,.075,2.5,10),c);pole.position.y=1.5;g.add(pole);
+ const ring=mesh(new THREE.TorusGeometry(.1,.03,6,14),c);ring.rotation.x=Math.PI/2;ring.position.y=2.75;g.add(ring);
+ const cage=mesh(new THREE.CylinderGeometry(.22,.16,.08,6),c);cage.position.y=2.78;g.add(cage);const cap=mesh(new THREE.ConeGeometry(.3,.26,6),c);cap.position.y=3.32;g.add(cap);const fin=mesh(new THREE.SphereGeometry(.06,8,6),c);fin.position.y=3.5;g.add(fin);
+ const glass=new THREE.Mesh(new THREE.CylinderGeometry(.24,.18,.4,6),new THREE.MeshBasicMaterial({color:0xfff4cf,transparent:true,opacity:ghost?.3:.9}));glass.position.y=3.02;g.add(glass);
+ for(let i=0;i<6;i++){const a=i/6*Math.PI*2,bar=mesh(new THREE.BoxGeometry(.03,.42,.03),c);bar.position.set(Math.cos(a)*.22,3.02,Math.sin(a)*.22);g.add(bar)}
+ if(!ghost){const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(),color:0xffd98a,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));glow.scale.setScalar(2.4);glow.position.y=3.02;g.add(glow);
+  const pool=new THREE.Mesh(new THREE.CircleGeometry(2.6,28),new THREE.MeshBasicMaterial({map:glowTex(),color:0xffcf73,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));pool.rotation.x=-Math.PI/2;pool.position.y=.06;pool.renderOrder=-1;g.add(pool);g.userData.lit={glass,glow,pool}}
+ if(!ghost){feltify(g);addOutline(g)}return g}
+let GLOWT=null;function glowTex(){if(GLOWT)return GLOWT;const cv=document.createElement('canvas');cv.width=cv.height=64;const x=cv.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.35,'rgba(255,255,255,.45)');gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,64,64);return GLOWT=new THREE.CanvasTexture(cv)}
+function objMesh(o,ghost){return o.k==='bridge'?bridgeMesh(o,ghost):o.k==='fountain'?fountainMesh(o,ghost):lampMesh(o,ghost)}
+function objPrep(o){if(o.k==='bridge'){const[a,b]=bridgeEnds(o.x,o.z,o.rot||0);o.y0=Math.max(0,landY(a.x,a.z));o.y1=Math.max(0,landY(b.x,b.z))}return o}
+function renderObjs(pop){const list=civic.objs||[],key=JSON.stringify(list);if(key===objKey)return;objKey=key;mapV++;
+ const old=new Map(objList.map(e=>[e.d.id,e]));objList=[];bridges=[];
+ for(const d0 of list){const d=objPrep({...d0}),k2=JSON.stringify(d0),e=old.get(d.id);if(e&&e.k2===k2){old.delete(d.id);e.d=d;objList.push(e);if(d.k==='bridge')bridges.push(e.b);continue}
+  const g=objMesh(d,false),y=d.k==='bridge'?0:groundY(d.x,d.z);g.position.set(d.x,y,d.z);g.rotation.y=d.rot||0;islandG.add(g);const cols=[];
+  let b=null;if(d.k==='bridge'){const B=OBJS.bridge,{c,s}=objCS(d);b={x:d.x,z:d.z,c,s,L:B.L,W:B.W,H:B.H,y0:d.y0,y1:d.y1};bridges.push(b);for(const sd of[-1,1])for(let u=-B.L/2+.2;u<=B.L/2-.2;u+=.55){const v=sd*(B.W/2+.05);cols.push({x:d.x+u*c+v*s,z:d.z-u*s+v*c,r:.16,obj:true})}}
+  else cols.push({x:d.x,z:d.z,r:d.k==='fountain'?OBJS.fountain.R+.1:.3,obj:true});colliders.push(...cols);
+  objList.push({d,k2,g,cols,b});if(pop&&d.by!==myId()){placeSound('build');puff(d.x,d.z,'#ffffff',12)}else if(pop)puff(d.x,d.z,'#ffc93c',16)}
+ for(const e of old.values()){islandG.remove(e.g);for(const c of e.cols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1)}}
+ if(thomas&&island)replanThomas()}
+/* every frame: fountains splash, lamps glow after dusk (and on dark rainy days) */
+function objTick(dt){if(!objList.length||indoor)return;const m=hostMinutes(),dark=clamp(Math.max((m<400?(400-m)/40:m>1080?(m-1080)/40:0),WX.k.c*.6+WX.k.s*.5-.2),0,1);
+ for(const e of objList){const u=e.g.userData;if(u.fx){const f=u.fx,t=T*2.4+e.d.x;f.jet.scale.set(1,1+Math.sin(t*3)*.12,1);f.fall.material.opacity=.26+Math.sin(t*2)*.06;f.rings.forEach((r,i)=>{const k=((T*.5+i/3)%1);r.scale.setScalar(.9+k*1.9);r.material.opacity=.5*(1-k)})}
+  if(u.lit){const l=u.lit;l.glow.material.opacity=dark*.85;l.pool.material.opacity=dark*.38;l.glass.material.color.setRGB(1,lerp(.96,.86,dark),lerp(.81,.5,dark))}}}
+/* placing one: like the dock, plus a colour on the confirm card */
+const hlObj={bridge:makePlot(OBJS.bridge.L+.4,OBJS.bridge.W+.6,0),fountain:makePlot(4,4),lamp:makePlot(1,1,6)};
+function objPlaceStart(k){const fx=Math.sin(me.yaw),fz=Math.cos(me.yaw),far=k==='bridge'?5:3;hp={kind:'o_'+k,obj:k,c:P.objC&&P.objC[k]||OBJS[k].c,hl:hlObj[k],g:null,gk:'',x:0,z:0,rot:k==='bridge'?Math.round(me.yaw/(Math.PI/4))*(Math.PI/4)-Math.PI/2:0,ok:false,W:k==='fountain'?4:1,D:k==='fountain'?4:1,tx:me.pos.x+fx*far,tz:me.pos.z+fz*far};
+ hp.hl.visible=true;toggleBag(false);renderRot();$('#mHouse h2').textContent='Build the '+OBJS[k].name.toLowerCase()+' here?';$('#hsYes').textContent='Build it here';
+ toast(touchMode?`Drag the ${OBJS[k].name.toLowerCase()} where you want it, then tap it to build`:`Move the ${OBJS[k].name.toLowerCase()} with your mouse, then click to build`)}
+function objWhy(k,x,z,rot){const dry=(px,pz)=>!isSwim(px,pz)&&landY(px,pz)>-.05&&walkable(px,pz)&&gOv.get(Math.floor(px)+','+Math.floor(pz))!=='water';
+ let pts;if(k==='bridge'){const[a,b]=bridgeEnds(x,z,rot);if(!dry(a.x,a.z)||!dry(b.x,b.z))return'Both ends of a bridge need dry land';const c=Math.cos(rot),s=Math.sin(rot);pts=[];for(let u=-3.5;u<=3.5;u+=.5)for(const v of[-1,0,1])pts.push([x+u*c+v*s,z-u*s+v*c])}
+ else{const R=k==='fountain'?OBJS.fountain.R:.3;pts=[[x,z]];if(k==='fountain')for(let i=0;i<8;i++)pts.push([x+Math.cos(i/8*6.283)*R,z+Math.sin(i/8*6.283)*R]);if(pts.some(([px,pz])=>!dry(px,pz)))return'It needs dry land'}
+ for(const[px,pz]of pts){if(nearDock(px,pz,.9,.9))return'Too close to the dock';if(allHomes().some(h=>Math.abs(h.x-px)<2.2&&Math.abs(h.z-pz)<2.2))return'A house is in the way';if(civic.th&&Math.abs(civic.th.x-px)<4.6&&Math.abs(civic.th.z-pz)<2.8)return'The town hall is in the way';
+  if(colliders.some(c=>!c.house&&!c.townhall&&c!==mailbox&&Math.hypot(c.x-px,c.z-pz)<(c.r||0)+.25))return'Something is in the way';if(objAt(px,pz))return'Something is in the way'}
+ if(thomas&&pts.some(([px,pz])=>Math.hypot(thomas.pos.x-px,thomas.pos.z-pz)<.8))return'Thomas is in the way';return''}
+function objPlaceUpdate(){const k=hp.obj,x=Math.round(hp.tx),z=Math.round(hp.tz),rot=hp.rot||0,why=objWhy(k,x,z,rot);hp.x=x;hp.z=z;hp.ok=!why;hp.why=why;
+ const gk=[x,z,rot,hp.c].join();if(gk!==hp.gk){hp.gk=gk;if(hp.g)scene.remove(hp.g);hp.g=objMesh(objPrep({k,x,z,rot,c:hp.c}),true);hp.g.position.set(x,k==='bridge'?0:groundY(x,z),z);hp.g.rotation.y=rot;scene.add(hp.g)}
+ const y=k==='bridge'?Math.max(.1,groundY(x,z)):groundY(x,z);hp.hl.position.set(x,y+.05,z);hp.hl.rotation.y=rot;hp.hl.children.slice(0,4).forEach(b=>b.material.color.set(hp.ok?0x111111:0xd63a2c));hp.hl.userData.fill.material.color.set(hp.ok?0x111111:0xd63a2c)}
+function objModal(){const ob=hp&&hp.obj,sw=$('#hsCol');sw.classList.toggle('hide',!ob);$('#hsSub').textContent=ob?'Pick a colour. The shovel can lift it again later.':'Once it\'s built it can\'t be moved.';
+ if(ob)sw.innerHTML=OBJ_COL.map(c=>`<button class="sw ${hp.c===c?'on':''}" style="background:${c}" data-oc="${c}" type="button" aria-label="Colour ${c}"></button>`).join('')}
+$('#hsCol').addEventListener('click',e=>{const b=e.target.closest('[data-oc]');if(!b||!hp||!hp.obj)return;hp.c=b.dataset.oc;P.objC=P.objC||{};P.objC[hp.obj]=hp.c;store.set('th_player',P);objPlaceUpdate();objModal();tapSound()});
+ICON.o_bridge='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 22h26" stroke="#5b8def" stroke-width="2.4"/><path d="M3 19c5-9 21-9 26 0" fill="none" stroke="#d9443b" stroke-width="3.2"/><path d="M3 15c5-9 21-9 26 0" fill="none" stroke="#d9443b" stroke-width="2"/><path d="M8 17v-4M13 15v-4.5M19 15v-4.5M24 17v-4" stroke="#d9443b" stroke-width="1.8"/></svg>';
+ICON.o_fountain='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><path d="M4 21h24v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" fill="#e8dcc6"/><path d="M5 21h22" stroke="#6fd0e6" stroke-width="2.4"/><path d="M14 21v-7h4v7" fill="#e8dcc6"/><path d="M9 13h14l-2 3H11z" fill="#e8dcc6"/><path d="M16 12c0-4 0-6 0-8M16 6c-3 1-5 3-6 6M16 6c3 1 5 3 6 6" fill="none" stroke="#6fd0e6"/></svg>';
+ICON.o_lamp='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><circle cx="16" cy="10" r="7" fill="#ffd98a" stroke="none" opacity=".55"/><path d="M12 6h8l-1 7h-6z" fill="#fff4cf"/><path d="M11 6l5-3 5 3z" fill="#3a2342"/><path d="M16 13v14M12 28h8" stroke-width="2.6"/></svg>';
+
+/* ---------- wooden fence (hamilton 2026-12-08): a building permit you paint like a path, one 1 m cell at a time, in a colour from the bar.
+   Each cell has a post; rails reach toward every neighbour that has a fence too, so lines, corners, T's and crosses form on their own.
+   A lone piece runs side to side, or front to back after the turn button. fenceMap "x,z" -> colour*2 + lone direction; server civic.fence */
+const FENCE_COL=['#a8703f','#c98d5a','#6b4229','#fffaf0','#d9443b','#ff9f43','#ffc93c','#7bd389','#2ec4b6','#5b8def','#9b6bd6','#3a2342'];
+let fenceMap=new Map(),fenceG=null,fenceCols=[];
+const olMatI=olMat.clone();olMatI.uniforms=olMat.uniforms;olMatI.vertexShader='uniform float w;uniform float asp;void main(){vec4 p=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*mat3(instanceMatrix)*normal);vec2 o=n.xy*w;o.x/=asp;p.xy+=o*p.w;gl_Position=p;}';
+function fenceWhy(c){const px=c.x+.5,pz=c.z+.5;if(fenceMap.has(c.k))return{has:true};
+ if(!walkable(px,pz)||isSwim(px,pz)||landY(px,pz)<-.05||gOv.get(c.k)==='water')return{why:'Fences go on dry land'};if(onDock(px,pz)||onRamp(px,pz)||bridgeY(px,pz)!=null)return{why:'Not on the dock'};
+ if(allHomes().some(h=>Math.abs(h.x-px)<2.2&&Math.abs(h.z-pz)<2.2)||(civic.th&&Math.abs(civic.th.x-px)<4.5&&Math.abs(civic.th.z-pz)<2.5))return{why:'A building is here'};
+ if(trees.some(t=>Math.hypot(t.x-px,t.z-pz)<.8))return{why:'A tree is in the way'};if(objAt(px,pz))return{why:'Something is in the way'};
+ if(me&&Math.abs(me.pos.x-px)<.75&&Math.abs(me.pos.z-pz)<.75)return{why:'You\'re standing there'};if(fenceMap.size>=1500)return{why:'The island has all the fence it can hold'};return{}}
+const FQ={c:[],t:0};function fenceSet(x,z,v){const k=x+','+z;if(v==null)fenceMap.delete(k);else fenceMap.set(k,v);civic.fence=Object.fromEntries(fenceMap);renderFence();FQ.c.push([x,z,v]);if(FQ.c.length>=64)fenceFlush();else if(!FQ.t)FQ.t=setTimeout(fenceFlush,150)}
+function fenceFlush(){clearTimeout(FQ.t);FQ.t=0;if(!FQ.c.length)return;srv({t:'fence',cells:FQ.c.splice(0)})}
+function renderFence(){if(fenceG){islandG.remove(fenceG);fenceG.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}for(const c of fenceCols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1)}fenceG=null;fenceCols=[];mapV++;if(!fenceMap.size)return;
+ const posts=[],rails=[],M=new THREE.Matrix4(),Q=new THREE.Quaternion(),S=new THREE.Vector3(1,1,1),Pv=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0);
+ for(const[k,v]of fenceMap){const[x,z]=k.split(',').map(Number),cx=x+.5,cz=z+.5,y=groundY(cx,cz),col=FENCE_COL[(v>>1)%FENCE_COL.length];posts.push([cx,y,cz,col]);fenceCols.push({x:cx,z:cz,r:.32,fence:true});
+  const nb=[[1,0],[-1,0],[0,1],[0,-1]].filter(([a,b])=>fenceMap.has((x+a)+','+(z+b)));const dirs=nb.length?nb:(v&1?[[0,1],[0,-1]]:[[1,0],[-1,0]]);
+  for(const[a,b]of dirs){const ex=cx+a*.5,ez=cz+b*.5,ey=nb.length?(y+groundY(cx+a,cz+b))/2:groundY(ex,ez);for(const h of[.32,.62])rails.push([(cx+ex)/2,(y+ey)/2+h,(cz+ez)/2,a?0:Math.PI/2,Math.atan2(ey-y,.5),col]);if(nb.length)fenceCols.push({x:ex,z:ez,r:.22,fence:true})}}
+ const g=new THREE.Group(),C=new THREE.Color();
+ const mk=(geo,list,set)=>{const mat=tm('#ffffff');const im=new THREE.InstancedMesh(geo,mat,list.length),ol=new THREE.InstancedMesh(geo,olMatI,list.length);im.castShadow=true;im.receiveShadow=true;ol.castShadow=false;
+  list.forEach((q,i)=>{set(q);M.compose(Pv,Q,S);im.setMatrixAt(i,M);ol.setMatrixAt(i,M);im.setColorAt(i,C.set(q[q.length-1]))});im.instanceMatrix.needsUpdate=ol.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;g.add(ol,im)};
+ const pg=new THREE.BoxGeometry(.14,.9,.14);pg.translate(0,.45,0);mk(pg,posts,q=>{Pv.set(q[0],q[1]-.02,q[2]);Q.identity()});
+ const tg=new THREE.BoxGeometry(.18,.06,.18);tg.translate(0,.93,0);mk(tg,posts,q=>{Pv.set(q[0],q[1]-.02,q[2]);Q.identity()});
+ const rg=new THREE.BoxGeometry(.52,.08,.06);const E=new THREE.Euler();mk(rg,rails,q=>{Pv.set(q[0],q[1],q[2]);Q.setFromEuler(E.set(0,q[3],q[4],'YXZ'))});
+ fenceG=g;islandG.add(g);colliders.push(...fenceCols)}
+function fenceBarShow(){const b=$('#fenceBar');if(!b)return;const on=P.eq==='fence'&&mode==='play'&&!indoor&&!hall;b.classList.toggle('hide',!on);if(on)b.innerHTML=FENCE_COL.map((c,i)=>`<button class="sw ${(P.fenceC|0)===i?'on':''}" style="background:${c}" data-fc="${i}" type="button" aria-label="Fence colour ${c}"></button>`).join('')}
+$('#fenceBar').addEventListener('click',e=>{const b=e.target.closest('[data-fc]');if(!b)return;P.fenceC=+b.dataset.fc;store.set('th_player',P);fenceBarShow();tapSound()});
+ICON.fence='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><path d="M3 12h26v3H3zM3 20h26v3H3z" fill="#c98d5a"/><path d="M6 27V8l2-3 2 3v19zM15 27V8l2-3 2 3v19zM24 27V8l2-3 2 3v19z" fill="#e0a86e"/></svg>';
+function setCivic(c){c=c||{};const was=civic.th,npc0=civic.npc,dk0=civic.dock;const ob0=civic.objs;civic={objs:Array.isArray(c.objs)?c.objs:(ob0||[]),th:c.th||null,thReady:!!c.thReady,npc:c.npc!==undefined?(c.npc||{}):(npc0||{}),dock:'dock' in c?c.dock:dk0,notes:Array.isArray(c.notes)?c.notes:(civic.notes||[]),npcNoteAt:c.npcNoteAt!==undefined?c.npcNoteAt:civic.npcNoteAt,npcUsed:c.npcUsed||civic.npcUsed};if(c.notes)renderBoard();renderNpcHomes(!!c.live);
  {const want=civic.dock===null?null:civic.dock||DOCK0;if(JSON.stringify(want&&[want.x,want.z,want.rot||0])!==JSON.stringify(dock&&[dock.x,dock.z,dock.rot])){setDockPose(want);buildDock();if(want&&c.live)placeSound('build');if(want&&c.live)puff(dockW(DOCK_L/2,0).x,dockW(DOCK_L/2,0).z,'#c98d5a',18)}}
  if(c.gp!=null){gOv=new Map(Object.entries(unpackGround(c.gp)));renderGround()}
  else if(c.ground||c.paths){gOv=new Map(Object.entries(c.ground||{}));if(c.paths)for(const q of c.paths)gOv.set(q[0]+','+q[1],'path');renderGround()}
  if(c.trees){treeEd={rm:(c.trees.rm||[]).slice(),add:(c.trees.add||[]).map(a=>a.slice())};applyTrees()}
  if(JSON.stringify(was)!==JSON.stringify(civic.th)){removeTownhall();if(civic.th)addTownhall(civic.th,!was&&!!c.live)}
- saveLocalCivic();
+ if(c.fence&&typeof c.fence==='object'){fenceMap=new Map(Object.entries(c.fence).map(([k,v])=>[k,+v]));renderFence()}civic.fence=Object.fromEntries(fenceMap);renderObjs(!!c.live);saveLocalCivic();
  syncCivicItem();if(bagOpen)renderBag()}
 function syncCivicItem(){if(!island)return;const want=civic.thReady&&!civic.th&&roleOf(myId())==='mayor',i=P.inv.indexOf('townhall');
  if(want&&i<0){const j=freeSlot();if(j>=0){P.inv[j]='townhall'}}
@@ -3099,7 +3209,7 @@ function removeTownhall(){mapV++;if(!townhall)return;if(indoor&&indoor.h===townh
 /* ---------- building permits (hamilton 2026-12-06): paint the ground, plant or clear trees ----------
    gOv = painted cells, "x,z" -> path | cobble | grass | sand. pathSet = the walkable paths (sand + cobble), which Thomas follows.
    treeEd = {rm: seed trees cleared (cell keys), add: [x, z, 'tree'|'palm'] planted}. Both live in civic and on the server. */
-const PERMITS=[{k:'shovel',name:'Shovel',sh:true},{k:'path',name:'Dirt path',g:'path'},{k:'cobble',name:'Cobblestone path',g:'cobble'},{k:'grass',name:'Grass',g:'grass'},{k:'sand',name:'Sand',g:'sand'},{k:'water',name:'Water',g:'water'},{k:'tree',name:'Tree',tr:'tree'},{k:'palm',name:'Palm tree',tr:'palm'}];
+const PERMITS=[{k:'shovel',name:'Shovel',sh:true},{k:'path',name:'Dirt path',g:'path'},{k:'cobble',name:'Cobblestone path',g:'cobble'},{k:'grass',name:'Grass',g:'grass'},{k:'sand',name:'Sand',g:'sand'},{k:'water',name:'Water',g:'water'},{k:'tree',name:'Tree',tr:'tree'},{k:'palm',name:'Palm tree',tr:'palm'},{k:'fence',name:'Wooden fence',fe:true}];
 const PERMIT=Object.fromEntries(PERMITS.map(q=>[q.k,q])),isPermit=k=>!!PERMIT[k];
 let gOv=new Map(),treeEd={rm:[],add:[]};
 function renderPaths(){renderGround()}
@@ -3126,6 +3236,7 @@ function pathCell(){const fx=Math.sin(me.yaw),fz=Math.cos(me.yaw),x=Math.floor(m
 /* what holding permit q does at cell c: {has} = something to X out, {why} = can't put it there */
 function permitAt(q,c){const px=c.x+.5,pz=c.z+.5;
  if(q.sh)return shovelAt(c);
+ if(q.fe)return fenceWhy(c);
  if(q.tr){const t=treeAt(c);if(t)return(t.palm?'palm':'tree')===q.tr?{has:true,t}:{why:t.palm?'That\'s a palm tree':'That\'s a tree'};
   if(!walkable(px,pz)||isSwim(px,pz)||onDock(px,pz)||onRamp(px,pz)||gType(px,pz)===G_SEA||landY(px,pz)<-.05)return{why:'Trees need dry land'};
   if(allHomes().some(h=>Math.abs(h.x-px)<3&&Math.abs(h.z-pz)<3)||(civic.th&&Math.abs(civic.th.x-px)<5&&Math.abs(civic.th.z-pz)<3.5))return{why:'Too close to a building'};
@@ -3149,11 +3260,14 @@ function shovelAt(c){const px=c.x+.5,pz=c.z+.5,me_=myId(),may=roleOf(me_)==='may
  for(const id in npcHouses){const h=npcHouses[id];if(onHome(h,px,pz))return may?{has:true,kind:'npc',id,h}:{why:'Only the mayor can move '+NPCS[id].name+'\'s home'}}
  if(civic.th&&Math.abs(civic.th.x-px)<4&&Math.abs(civic.th.z-pz)<2)return may?{has:true,kind:'th',h:civic.th}:{why:'Only the mayor can move the town hall'};
  if(dock&&[[0,0],[.35,.35],[-.35,.35],[.35,-.35],[-.35,-.35]].some(([a,b])=>onDock(px+a,pz+b)||onRamp(px+a,pz+b)))return may?{has:true,kind:'dock'}:{why:'Only the mayor can move the dock'};
+ if(fenceMap.has(c.k))return{has:true,kind:'fence'};
+ {const o=objAt(px,pz);if(o)return(o.by===me_||may||roleOf(me_)==='co_mayor')?{has:true,kind:'obj',o}:{why:'Only whoever built it, or the mayor, can move that'}}
  const cur=gOv.get(c.k);if(cur)return{has:true,kind:'ground',g:cur};
  return{why:'Nothing to dig up here'}}
 function liftTree(c,t){const key=tKey(t),i=treeEd.add.findIndex(a=>a[0]===c.x&&a[1]===c.z);if(i>=0)treeEd.add.splice(i,1);else if(!treeEd.rm.includes(key))treeEd.rm.push(key);dropTree(t);puff(c.x+.5,c.z+.5,'#7bd389',8);srv({t:'tree',op:'remove',x:c.x,z:c.z,base:i<0})}
 function shovelAct(c,st,quiet){const k=st.kind;
  if(k==='tree'){liftTree(c,st.t);replanThomas()}
+ else if(k==='fence'){fenceSet(c.x,c.z,null);puff(c.x+.5,c.z+.5,'#c98d5a',6)}
  else if(k==='ground'){gOv.delete(c.k);renderGround();puff(c.x+.5,c.z+.5,st.g==='water'?'#ffffff':'#c9a070',6);groundOut(c.x,c.z,null)}
  else{if(quiet)return false;/* buildings only on a single tap, and only after a yes */
   if(k==='vacant'){openDelBox({title:'Remove this empty home?',warn:`It belongs to ${nameOfId(st.id)}, who isn't an islander any more. If you remove it and they're voted back in, they get a brand new house to place.`,go:'Remove home',fn:()=>{srv({t:'house_del',id:st.id});placeSound('lift');return true}});return false}
@@ -3161,6 +3275,7 @@ function shovelAct(c,st,quiet){const k=st.kind;
   if(k==='npc')openDelBox({title:'Pick up '+NPCS[st.id].name+'\'s home?',warn:'It goes back to New Constructions at the town hall, so you can build it somewhere else.',go:'Pick it up',fn:()=>{srv({t:'npc_home',op:'lift',npc:st.id});placeSound('lift');return true}});
   if(k==='th'){if(freeSlot()<0){toast('Make room in your pockets first: the town hall goes there');return false}
    openDelBox({title:'Pick up the town hall?',warn:'It goes into your pockets. Nobody can get permits until you build it again. Hold it and pick a new spot.',go:'Pick it up',fn:()=>{srv({t:'townhall',op:'lift'});placeSound('lift');return true}})}
+  if(k==='obj'){const q=OBJS[st.o.k];openDelBox({title:'Pick up the '+q.name.toLowerCase()+'?',warn:'It goes back to New Constructions at the town hall.',go:'Pick it up',fn:()=>{srv({t:'obj',op:'lift',id:st.o.id});placeSound('lift');return true}});return false}
   if(k==='dock')openDelBox({title:'Pick up the dock?',warn:'It goes to New Constructions at the town hall. Until you build it again, everyone arrives at the town hall.',go:'Pick it up',fn:()=>{srv({t:'dock',op:'lift'});placeSound('lift');return true}});
   return false}
  return true}
@@ -3168,11 +3283,12 @@ function replanThomas(){if(thomas&&island){clearTimeout(renderGround.th);renderG
 function permitAct(q,c,op,quiet){if(!isIslander()){if(!quiet)toast('Only islanders can use permits');return}const st=permitAt(q,c);
  if(op==='remove'&&!st.has||op==='add'&&st.has)return;if(!st.has&&st.why){if(!quiet&&!st.same)toast(st.why);return}
  if(q.sh){if(!shovelAct(c,st,quiet))return}
+ else if(q.fe){fenceSet(c.x,c.z,st.has?null:(P.fenceC|0)*2+(P.fenceRot?1:0));puff(c.x+.5,c.z+.5,'#c98d5a',5)}
  else if(q.tr){if(st.has)liftTree(c,st.t);
   else{const ro=Math.round((P.treeRot||0)*100)/100;treeEd.add.push([c.x,c.z,q.tr,ro]);plantTree(c.x,c.z,q.tr,true,ro);srv({t:'tree',op:'add',x:c.x,z:c.z,k:q.tr,rot:ro})}
   replanThomas()}
  else{if(st.has)gOv.delete(c.k);else gOv.set(c.k,q.g);renderGround();puff(c.x+.5,c.z+.5,q.g==='grass'?'#7bd389':q.g==='cobble'?'#bdb6a8':q.g==='water'?'#ffffff':'#ecd39a',5);groundOut(c.x,c.z,st.has?null:q.g)}
- placeSound(q.sh?'shovel':q.tr||q.g,!!st.has&&!q.sh);saveLocalCivic()}
+ placeSound(q.sh?'shovel':q.fe?'tree':q.tr||q.g,!!st.has&&!q.sh);saveLocalCivic()}
 const pathHL=(()=>{const g=makePlot(1,1,0);g.children.forEach(b=>{if(b.material)b.material=b.material.clone()});return g})();
 function updatePathHL(){const q=PERMIT[P.eq];pathHL.visible=!!me&&!!q&&mode==='play'&&!hall&&!paused;pathX.visible=false;if(tGhost)tGhost.g.visible=false;if(!pathHL.visible)return;
  const c=pm.aim&&performance.now()-pm.aimT<2500?pm.aim:pathCell(),st=permitAt(q,c),bad=!st.has&&!!st.why,y=groundY(c.x+.5,c.z+.5);pathHL.position.set(c.x+.5,y+.08,c.z+.5);
@@ -3181,6 +3297,7 @@ function updatePathHL(){const q=PERMIT[P.eq];pathHL.visible=!!me&&!!q&&mode==='p
  if(st.has){pathX.visible=true;pathX.position.set(c.x+.5,y+(q.tr||st.kind==='tree'?.6:.1),c.z+.5);
   if(st.kind==='house'||st.kind==='npc'||st.kind==='vacant'){pathX.position.set(st.h.x,groundY(st.h.x,st.h.z)+4.7,st.h.z);pathX.scale.setScalar(4)}
   else if(st.kind==='th'){pathX.position.set(st.h.x,groundY(st.h.x,st.h.z)+5.4,st.h.z);pathX.scale.setScalar(6)}
+  else if(st.kind==='obj'){pathX.position.set(st.o.x,groundY(st.o.x,st.o.z)+.6,st.o.z);pathX.scale.setScalar(st.o.k==='bridge'?3.4:st.o.k==='fountain'?2.6:1.2);pathX.rotation.y=st.o.rot||0}
   else if(st.kind==='dock'){const d=dockUV(c.x+.5,c.z+.5),p=dockW(clamp(d.u,1.5,DOCK_L-1.5),0);pathX.position.set(p.x,.6,p.z);pathX.scale.setScalar(3.4);pathX.rotation.y=dock.rot}}
  treeGhost(q.tr&&!st.has&&!st.why?q.tr:null,c.x+.5,y,c.z+.5)}/* a red X over what you'd remove */
 let tGhost=null;
@@ -3214,6 +3331,7 @@ function renderCons(){const built=!!myMember().house,hold=P.inv.includes('house'
  const row=(k,ic,title,done,hold)=>`<div class="twitem"><span class="ic">${ic}</span><b>${title}</b>${hold?`<button class="btn ghost" data-back="${k}" type="button" title="Put it back">In your pockets</button>`:`<button class="btn ${done?'ghost':'leaf'}" data-take="${k}" type="button" ${done?'disabled':''}>${done?'Built':'Take'}</button>`}</div>`;
  $('#twConsItems').innerHTML=row('house',ICON.house,'Home',built,hold)
   +(roleOf(myId())==='mayor'&&civic.dock===null?row('dock',ICON.dock,'Dock<small class="twsub">Where everyone arrives. Mayor only</small>',false,P.inv.includes('dock')):'')
+  +OBJ_IDS.map(k=>row('o_'+k,ICON['o_'+k],OBJS[k].name+`<small class="twsub">${OBJS[k].sub}</small>`,false,P.inv.includes('o_'+k))).join('')
   +(roleOf(myId())==='mayor'?(()=>{const nb=!!(civic.npc&&civic.npc.thomas),nh=P.inv.includes('npchome');return row('npchome',ICON.house,'Thomas\'s home<small class="twsub">For island NPCs. Mayor only</small>',nb,nh)})():'')}
 function renderPermits(){
  $('#twItems').innerHTML=PERMITS.map(q=>{const have=P.inv.includes(q.k);return`<div class="twitem"><span class="ic">${ICON[q.k]}</span><b>${q.name}${q.sh?'<small class="twsub">Digs up anything that was placed</small>':''}</b>${have?`<button class="btn ghost" data-back="${q.k}" type="button" title="Put it back">In your pockets</button>`:`<button class="btn leaf" data-take="${q.k}" type="button">Take</button>`}</div>`}).join('')}
@@ -3221,6 +3339,7 @@ $('#twPermits').onclick=()=>twView('twPerm');$('#twNew').onclick=()=>twView('twC
  const bk=e.target.closest('[data-back]');if(bk){const k=bk.dataset.back,i=P.inv.indexOf(k);if(i>=0){if(P.eq===k)equip(null);P.inv[i]=null;P.newI=(P.newI||[]).filter(x=>x!==k);store.set('th_player',P);renderBag();renderEq();tapSound()}renderPermits();renderCons();return}/* tapping "In your pockets" hands it back */
  {const b=e.target.closest('[data-take]');if(b&&b.dataset.take==='dock'){if(roleOf(myId())!=='mayor'||civic.dock!==null||P.inv.includes('dock'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}P.inv[j]='dock';grantItem(null,j);renderCons();return}}
  const b=e.target.closest('[data-take]');if(b&&b.dataset.take==='npchome'){if(roleOf(myId())!=='mayor'||(civic.npc&&civic.npc.thomas)||P.inv.includes('npchome'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}P.inv[j]='npchome';grantItem(null,j);renderCons();return}
+ if(b&&OBJ_OF(b.dataset.take)){const k=b.dataset.take;if(P.inv.includes(k))return;if((civic.objs||[]).length>=OBJ_MAX){toast('This island has all the decorations it can hold');return}const j=freeSlot();if(j<0){toast('Your pockets are full');return}P.inv[j]=k;grantItem(null,j);renderCons();return}
  if(b&&b.dataset.take==='house'){if(!houseOk()||P.inv.includes('house'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}
   P.inv[j]='house';srv({t:'house_take'});grantItem(null,j);renderCons();return}/* one house each: the server holds you to it */
  if(b){const k=b.dataset.take,q=PERMIT[k];if(!q||P.inv.includes(k))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}P.inv[j]=k;grantItem(null,j);renderPermits();return}});
