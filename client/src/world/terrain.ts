@@ -28,3 +28,6 @@ export const SWIM_AT=37.3,SWIM_MAX=42.5;
 export const isSwim=(x,z)=>x<ROOM.x-100&&!onDock(x,z)&&bridgeY(x,z)==null&&(Math.hypot(x,z)>SWIM_AT*shapeF(Math.atan2(z,x))||isPond(x,z));
 export function bridgeDeck(b,u){const t=clamp((u+b.L/2)/b.L,0,1);return lerp(b.y0,b.y1,t)+b.H*Math.sin(Math.PI*t)+.14}
 export function bridgeY(x,z){for(const b of game.bridges){const dx=x-b.x,dz=z-b.z,u=dx*b.c-dz*b.s,v=dx*b.s+dz*b.c;if(Math.abs(u)<=b.L/2+.05&&Math.abs(v)<b.W/2-.12)return bridgeDeck(b,u)}return null}
+
+export const HALLR={x:1200,y:-40,z:0,W:16,D:12,camH:8.6,camD:6.4,door:1.5};
+export const dockW=(u,v)=>({x:game.dock.x+u*game.dock.c+v*game.dock.s,z:game.dock.z-u*game.dock.s+v*game.dock.c});

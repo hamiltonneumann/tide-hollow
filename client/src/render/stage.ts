@@ -24,3 +24,9 @@ export function createStage(canvas: HTMLCanvasElement, pixelRatio: number): Stag
   scene.add(sun, sun.target);
   return { R, scene, cam, hemi, lamp, sun };
 }
+
+/** The game's one stage, filled in by initStage at start-up so any module can reach the camera or scene. */
+export const stage = {} as Stage;
+export function initStage(canvas: HTMLCanvasElement, pixelRatio: number): Stage {
+  return Object.assign(stage, createStage(canvas, pixelRatio));
+}
