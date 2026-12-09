@@ -69,6 +69,10 @@ export interface GameState {
   VW: number;
   VH: number;
   SAFE_T: number;
+  /** The shared felt-wool canvas, made the first time something felted is drawn. */
+  FELT: any;
+  /** Every place you can sit or lie in the rooms that are built: {x, z, y, yaw, room, furn, lie}. */
+  seatSpots: any[];
 }
 
 export const game: GameState = {
@@ -77,5 +81,5 @@ export const game: GameState = {
   S: { a: 0, b: 0, c: 0 }, dock: null, bridges: [],
   hall: null, roomG: null, hallG: null, mapOpen: false, cYaw: 0, A: null, placing: null, hp: null,
   colliders: [], trees: [], objList: [], townhall: null, houses: {}, npcHouses: {},
-  ROT: false, VW: 0, VH: 0, SAFE_T: 0,
+  ROT: false, VW: 0, VH: 0, SAFE_T: 0, FELT: null, seatSpots: [],
 };
