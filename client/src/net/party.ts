@@ -15,6 +15,7 @@ import { hallBot } from '../town/meeting';
 import { baseY, resolve } from '../entities/player';
 import { FRIENDS, islandName } from '../world/names';
 import { need } from '../save/profile';
+import { spFree, renderTraitDot } from '../ui/traits';
 import { DB } from '../save/db';
 import { spawnPt, polar, walkable } from '../world/grid';
 import { INAME } from '../ui/icons';
@@ -38,8 +39,8 @@ export const HP_BASE=100;
 export function renderHUD(){const seen=new Set([...document.querySelectorAll<HTMLElement>('#hud .pb')].map(e=>e.dataset.id));
  $('#hud').innerHTML=[...game.party].sort((a,b)=>(b.you?1:0)-(a.you?1:0)).map(p=>{const a=p.you?game.P.app:p.app,lv=p.you?game.P.level:p.level,xp=p.you?game.P.xp/need(game.P.level)*100:p.xp,hpMax=p.you?(game.P.hpMax||HP_BASE):(p.hpMax||HP_BASE),hp=Math.max(0,Math.min(hpMax,p.you?(game.P.hp??hpMax):(p.hp??hpMax)));
   if(!p.you)return`<div class="pb mini ${seen.has(p.id)?'seen':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.name)}: open passport"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="pn">${roleOf(p.id)==='mayor'?crown:roleOf(p.id)==='co_mayor'?star:''}<span>${esc(p.name)}</span></div></div>`;
-  return`<div class="mecol"><div class="pb ${p.you?'me':''} ${seen.has(p.id)?'seen':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.you?(game.P.username||'You'):p.name)}: open passport"><div class="av pic"><img alt="" src="${headPic(a)}"></div>${p.you&&game.P.wNew&&game.P.wNew.length?'<i class="nb"></i>':''}<div class="pi"><div class="pn">${roleOf(p.id)==='mayor'?crown:roleOf(p.id)==='co_mayor'?star:''}<span class="nm">${esc(p.you?(game.P.username||'You'):p.name)}</span><span class="lv">Lv ${lv}</span></div><div class="bar hp"><b style="width:${(hp/hpMax*100).toFixed(1)}%"></b><i>${hp}/${hpMax}</i></div><div class="bar"><b style="width:${xp.toFixed(1)}%"></b></div></div></div><div class="money" aria-label="${(game.P.coins||0)} coins">${COIN_SVG}<span>${(game.P.coins||0).toLocaleString()}</span></div></div>`}).join('');
- const fc=$('#fCount');if(fc)fc.textContent=game.party.length+' of 4';renderPassDot()}
+  return`<div class="mecol"><div class="pb ${p.you?'me':''} ${seen.has(p.id)?'seen':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.you?(game.P.username||'You'):p.name)}: open passport"><div class="av pic"><img alt="" src="${headPic(a)}"></div>${p.you&&((game.P.wNew&&game.P.wNew.length)||spFree()>0)?'<i class="nb"></i>':''}<div class="pi"><div class="pn">${roleOf(p.id)==='mayor'?crown:roleOf(p.id)==='co_mayor'?star:''}<span class="nm">${esc(p.you?(game.P.username||'You'):p.name)}</span><span class="lv">Lv ${lv}</span></div><div class="bar hp"><b style="width:${(hp/hpMax*100).toFixed(1)}%"></b><i>${hp}/${hpMax}</i></div><div class="bar"><b style="width:${xp.toFixed(1)}%"></b></div></div></div><div class="money" aria-label="${(game.P.coins||0)} coins">${COIN_SVG}<span>${(game.P.coins||0).toLocaleString()}</span></div></div>`}).join('');
+ const fc=$('#fCount');if(fc)fc.textContent=game.party.length+' of 4';renderPassDot();renderTraitDot()}
 export function addBot(name?: string,app?: any,host?: boolean){if(game.party.length>=4){toast('This island is full (4 of 4)');return}
  const r=Math.random;const b: any={id:uid(),name:name||pick(r,FRIENDS.filter(n=>!game.party.some(p=>p.name===n))),home:islandName(r),app:app||randomApp(),level:1+Math.floor(r()*12),xp:r()*90,joined:Date.now()};
  b.c=buildChar(b.app,b.name);{const sp=game.dock?{...dockW(DOCK_L-1,0),y:.42}:spawnPt();b.pos=new THREE.Vector3(sp.x,sp.y,sp.z)}b.c.g.position.copy(b.pos);scene.add(b.c.g);b.tgt=null;b.wait=1;

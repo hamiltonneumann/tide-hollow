@@ -43,6 +43,7 @@ import './world/grid';
 import './render/felt';
 import './net/party';
 import './core/keys';
+import './ui/traits';
 import './entities/player';
 import './world/signs';
 import './ui/inventory';

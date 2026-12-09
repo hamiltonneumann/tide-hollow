@@ -18,6 +18,7 @@ import { renderHUD } from '../net/party';
 import { gp } from '../core/keys';
 import { makeMe } from '../entities/player';
 import { equip, bagOpen, toggleBag } from './inventory';
+import { resetTraits } from './traits';
 import type { Member } from '../core/types';
 
 /* ---------- passport: tap a name at the top ---------- */
@@ -57,7 +58,7 @@ export function openPassport(id: string){let pl=game.party.find(p=>p.id===id),of
  $('#pName').textContent=name!;$('#pHome').textContent=home||'Not set yet';$('#pHomeEdit').classList.toggle('hide',!(you&&myHomeIsland()));$('#pHomeForm').classList.add('hide');$('#pHome').classList.remove('hide');$('#pLv').textContent=you?game.P.level:pl!.level;
  $('#pSinceRow').classList.toggle('hide',!you);$('#pSince').textContent=you?new Date(game.P.created||Date.now()).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
  $('#pSeen').textContent=off?fmtSeen(off.seen):'Online now';renderFriendBtn();{const rl=off?null:roleOf(id);$('#pRoleRow').classList.toggle('hide',!rl);if(rl)$('#pRole').textContent=ROLE_NAME[rl]}$('#bAdmin').classList.toggle('hide',!(you&&isAdminMe()&&!game.hall&&game.mode==='play'));$('#bSet').classList.toggle('hide',!you);
- ['#pCustom','#pEdit','#pActs'].forEach(q=>$(q).classList.toggle('hide',!you));$('#pNameForm').classList.add('hide');$('.pnrow').classList.remove('hide');$('#pStamp').textContent=home||(game.island&&game.island.name)||'Tidehollow';
+ ['#pCustom','#pTraits','#pEdit','#pActs'].forEach(q=>$(q).classList.toggle('hide',!you));$('#pNameForm').classList.add('hide');$('.pnrow').classList.remove('hide');resetTraits();$('#pStamp').textContent=home||(game.island&&game.island.name)||'Tidehollow';
  openModal('mPass');PS.open=true}
 export function renderPassport(dt: number){if(!PS.open||!PS.c)return;if($('#mPass').classList.contains('hide')){PS.open=false;return}
  const el=$('#pPhoto'),w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;

@@ -80,6 +80,8 @@ export interface Profile extends Kit {
   /** combat: handed a sword once; fruit carried (0 to 5, in one inventory slot) */
   gotSword?: boolean;
   fruit?: number;
+  /** player traits: skill points spent on each (hp, str, dex, acc, luck), for good */
+  tr?: Record<string, number>;
 }
 
 /** You: your character and how you're moving (entities/player.ts makeMe). */
