@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* The island map (phase 2 split from main.ts, code moved verbatim). */
 import * as THREE from 'three';
 import { game } from '../core/state';
@@ -19,7 +18,7 @@ import { toast, V } from '../entities/critters';
 
 /* ---------- island map ---------- */
 // Pull out a paper map: the camera moves in over your shoulder and the map shows the island, signs, Thomas and everyone here. Walking puts it away.
-export let mapBaseCv=null,mapBaseKey='',mapT=0;
+export let mapBaseCv: any=null,mapBaseKey='',mapT=0;
 game.mapV=0;
 game.mapOpen=false;
 /* mapV: bumped whenever ground, trees or buildings change, so the paper map redraws */
@@ -28,7 +27,7 @@ mapCv.width=MW*MK;
 mapCv.height=MH*MK;
 export const mapTex=new THREE.CanvasTexture(mapCv);
 mapTex.anisotropy=8;
-export function mapMesh(c){const g=new THREE.Group(),piv=new THREE.Group();piv.rotation.y=Math.PI;g.add(piv);const tilt=new THREE.Group();tilt.rotation.x=-.55;piv.add(tilt);
+export function mapMesh(c: any){const g=new THREE.Group(),piv=new THREE.Group();piv.rotation.y=Math.PI;g.add(piv);const tilt=new THREE.Group();tilt.rotation.x=-.55;piv.add(tilt);
  const paper=new THREE.Group();tilt.add(paper);
  const f=new THREE.Mesh(new THREE.PlaneGeometry(MAPW,MAPH),new THREE.MeshBasicMaterial({map:mapTex}));paper.add(f);
  const b=new THREE.Mesh(new THREE.PlaneGeometry(MAPW,MAPH),tm('#e3c98f'));b.rotation.y=Math.PI;b.position.z=-.002;paper.add(b);
@@ -40,11 +39,11 @@ export function openMap(){if(game.mapOpen||game.mode!=='play'||!game.me||game.me
 export function closeMap(){if(!game.mapOpen)return;game.mapOpen=false;renderEq();if(game.me){game.me.c.map=false;game.me.c.head.visible=true}NET.fx(8,0)}
 addEventListener('keydown',e=>{if((e.target as HTMLElement).tagName==='INPUT'||(e.target as HTMLElement).tagName==='TEXTAREA'||game.mode!=='play'||game.paused)return;
  if(e.code==='KeyM'){e.stopImmediatePropagation();mapTool()}else if(e.code==='Escape'&&game.mapOpen){e.stopImmediatePropagation();closeMap()}},true);
-export const MS=5.15,MCX=MW/2,MCY=MH/2+16,mX=x=>MCX+x*MS,mY=z=>MCY+z*MS;
-export function mapFont(px,w){return(w||700)+' '+px+'px '+getComputedStyle(document.body).fontFamily}
-export function islandPath(x,r){x.beginPath();for(let i=0;i<=120;i++){const a=i/120*Math.PI*2,R=r*shapeF(a);i?x.lineTo(mX(Math.cos(a)*R),mY(Math.sin(a)*R)):x.moveTo(mX(Math.cos(a)*R),mY(Math.sin(a)*R))}x.closePath()}
+export const MS=5.15,MCX=MW/2,MCY=MH/2+16,mX=(x: number)=>MCX+x*MS,mY=(z: number)=>MCY+z*MS;
+export function mapFont(px: number,w: any){return(w||700)+' '+px+'px '+getComputedStyle(document.body).fontFamily}
+export function islandPath(x: CanvasRenderingContext2D,r: any){x.beginPath();for(let i=0;i<=120;i++){const a=i/120*Math.PI*2,R=r*shapeF(a);i?x.lineTo(mX(Math.cos(a)*R),mY(Math.sin(a)*R)):x.moveTo(mX(Math.cos(a)*R),mY(Math.sin(a)*R))}x.closePath()}
 export function mapBase(){const key=(game.island&&game.island.seed)+'|'+game.mapV+'|'+signs.length+'|'+signs.map(g=>g.x.toFixed(1)).join();if(mapBaseCv&&key===mapBaseKey)return mapBaseCv;mapBaseKey=key;
- const cv=mapBaseCv||document.createElement('canvas');cv.width=MW;cv.height=MH;const x=cv.getContext('2d'),rr=mulberry(7);
+ const cv=mapBaseCv||document.createElement('canvas');cv.width=MW;cv.height=MH;const x=cv.getContext('2d')!,rr=mulberry(7);
  x.fillStyle='#f3e2b8';x.fillRect(0,0,MW,MH);for(let i=0;i<900;i++){x.fillStyle=`rgba(${rr()<.5?'120,80,30':'255,255,255'},${.03+rr()*.06})`;x.fillRect(rr()*MW,rr()*MH,1+rr()*3,1+rr()*3)}
  // sea, with the swimmable shallows a paler band
  x.save();x.beginPath();x.roundRect?x.roundRect(22,22,MW-44,MH-44,18):x.rect(22,22,MW-44,MH-44);x.clip();x.fillStyle='#8fd8e2';x.fillRect(0,0,MW,MH);
@@ -53,7 +52,7 @@ export function mapBase(){const key=(game.island&&game.island.seed)+'|'+game.map
  islandPath(x,37);x.fillStyle='#ffe1a0';x.fill();x.strokeStyle='#3a2342';x.lineWidth=2.5;x.stroke();
  islandPath(x,28.6);x.fillStyle='#d9b779';x.fill();islandPath(x,28);x.fillStyle='#7fd86a';x.fill();
  // painted ground: paths, cobbles and re-turfed grass or sand, cell by cell
- const GC={path:'#b98a5e',cobble:'#b9b3ab',grass:'#7fd86a',sand:'#ffe1a0',water:'#b5e9ee'};
+ const GC: Record<string, string>={path:'#b98a5e',cobble:'#b9b3ab',grass:'#7fd86a',sand:'#ffe1a0',water:'#b5e9ee'};
  for(const[key,v]of game.gOv){const c=GC[v];if(!c||v==='water')continue;const[gx,gz]=key.split(',').map(Number);x.fillStyle=c;x.fillRect(Math.floor(mX(gx)),Math.floor(mY(gz)),Math.ceil(MS)+1,Math.ceil(MS)+1)}
  /* ponds: sample the carved ground, so the map shows the real rounded shoreline */
  {const seen=new Set();x.fillStyle=GC.water;for(const[key,v]of game.gOv){if(v!=='water')continue;const[gx,gz]=key.split(',').map(Number);for(let qz=gz-2;qz<gz+3;qz+=.25)for(let qx=gx-2;qx<gx+3;qx+=.25){const sk=qx+','+qz;if(seen.has(sk))continue;seen.add(sk);if(landY(qx+.125,qz+.125)<-.45)x.fillRect(mX(qx),mY(qz),MS/4+.6,MS/4+.6)}}}
@@ -62,7 +61,7 @@ export function mapBase(){const key=(game.island&&game.island.seed)+'|'+game.map
  if(game.dock){x.save();x.translate(mX(game.dock.x),mY(game.dock.z));x.rotate(-game.dock.rot);x.fillStyle='#c98d5a';x.strokeStyle='#3a2342';x.lineWidth=2;x.fillRect(0,-1.5*MS,DOCK_L*MS,3*MS);x.strokeRect(0,-1.5*MS,DOCK_L*MS,3*MS);
   for(let u=1.1;u<DOCK_L;u+=1.1){x.beginPath();x.moveTo(u*MS,-1.5*MS);x.lineTo(u*MS,1.5*MS);x.lineWidth=1;x.stroke()}x.restore()}
  // the town hall and everyone's homes, in their own colours
- const bld=(cx,cz,rot,w,d,fill,roof,ridge)=>{x.save();x.translate(mX(cx),mY(cz));x.rotate(-rot);x.scale(1.5,1.5);x.strokeStyle='#3a2342';x.lineWidth=2;
+ const bld=(cx: number,cz: number,rot: number,w: any,d: any,fill: string,roof: any,ridge: any)=>{x.save();x.translate(mX(cx),mY(cz));x.rotate(-rot);x.scale(1.5,1.5);x.strokeStyle='#3a2342';x.lineWidth=2;
   x.fillStyle=fill;x.fillRect(-w/2*MS,-d/2*MS,w*MS,d*MS);x.strokeRect(-w/2*MS,-d/2*MS,w*MS,d*MS);
   const rw=(w-.5)*MS/2,rd=(d-.5)*MS/2;x.fillStyle=roof;x.fillRect(-rw,-rd,rw*2,rd*2);x.lineWidth=1.5;x.strokeRect(-rw,-rd,rw*2,rd*2);x.beginPath();
   if(ridge){x.moveTo(-rw,0);x.lineTo(rw,0)}else{x.moveTo(-rw,-rd);x.lineTo(rw,rd);x.moveTo(rw,-rd);x.lineTo(-rw,rd)}x.stroke();
@@ -86,13 +85,13 @@ export function mapBase(){const key=(game.island&&game.island.seed)+'|'+game.map
  const cx=MW-72,cy=86;x.fillStyle='#fff7e6';x.beginPath();x.arc(cx,cy,26,0,7);x.fill();x.stroke();x.fillStyle='#e8505b';x.beginPath();x.moveTo(cx,cy-20);x.lineTo(cx+7,cy);x.lineTo(cx-7,cy);x.closePath();x.fill();
  x.fillStyle='#3a2342';x.beginPath();x.moveTo(cx,cy+20);x.lineTo(cx+7,cy);x.lineTo(cx-7,cy);x.closePath();x.fill();x.font=mapFont(14,800);x.fillText('N',cx,cy-34+4);
  return cv}
-export function mapPin(x,px,py,col,label,big){x.save();x.translate(px,py);const r=big?11:8;
+export function mapPin(x: CanvasRenderingContext2D,px: number,py: number,col: string,label: string,big: boolean){x.save();x.translate(px,py);const r=big?11:8;
  if(big){const k=(game.T*1.4)%1;x.strokeStyle=`rgba(232,80,91,${1-k})`;x.lineWidth=3;x.beginPath();x.arc(0,0,r+4+k*14,0,7);x.stroke()}
  x.fillStyle=col;x.strokeStyle='#3a2342';x.lineWidth=3;x.beginPath();x.arc(0,0,r,0,7);x.fill();x.stroke();
  x.font=mapFont(big?17:15,800);const w=x.measureText(label).width+14;x.fillStyle='#fff';x.lineWidth=2.5;x.beginPath();x.roundRect?x.roundRect(-w/2,-r-30,w,22,8):x.rect(-w/2,-r-30,w,22);x.fill();x.stroke();
  x.fillStyle='#3a2342';x.textAlign='center';x.textBaseline='middle';x.fillText(label,0,-r-19);x.restore()}
-export function drawMap(){const x=mapCv.getContext('2d');x.setTransform(MK,0,0,MK,0,0);x.drawImage(mapBase(),0,0);
- const cl=(v,a,b)=>clamp(v,a,b),pin=(p,c,l,b)=>mapPin(x,cl(mX(p.x),40,MW-40),cl(mY(p.z),56,MH-40),c,l,b);
+export function drawMap(){const x=mapCv.getContext('2d')!;x.setTransform(MK,0,0,MK,0,0);x.drawImage(mapBase(),0,0);
+ const cl=(v: any,a: any,b: any)=>clamp(v,a,b),pin=(p: any,c: any,l: any,b: any)=>mapPin(x,cl(mX(p.x),40,MW-40),cl(mY(p.z),56,MH-40),c,l,b);
  if(game.thomas){const p=game.thomas.pos,px=mX(p.x),py=mY(p.z);x.fillStyle='#f4a04f';x.strokeStyle='#3a2342';x.lineWidth=2.5;x.beginPath();x.moveTo(px-8,py-4);x.lineTo(px-6,py-14);x.lineTo(px-1,py-7);x.lineTo(px+1,py-7);x.lineTo(px+6,py-14);x.lineTo(px+8,py-4);x.arc(px,py,8.5,0,Math.PI);x.closePath();x.fill();x.stroke();
   x.font=mapFont(13,800);x.fillStyle='#3a2342';x.textAlign='center';x.fillText('Thomas',px,py+22)}
  for(const b of game.bots)if(b.c&&b.c.g.parent)pin(b.pos,(b.app&&b.app.topC)||'#ffc93c',b.name||'Friend',false);
@@ -105,7 +104,7 @@ export function drawMap(){const x=mapCv.getContext('2d');x.setTransform(MK,0,0,M
 /* map marker: tap the paper to plant a flag; an arrow by your feet points the way and it clears when you get there */
 game.mark=null;
 export const mRay=new THREE.Raycaster(),mNdc=new THREE.Vector2();
-export function mapTapAt(g){if(!game.mapOpen||!game.me||!game.me.c.mapG||game.me.c.mapW<.8)return false;mNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);mRay.setFromCamera(mNdc,cam);
+export function mapTapAt(g: any){if(!game.mapOpen||!game.me||!game.me.c.mapG||game.me.c.mapW<.8)return false;mNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);mRay.setFromCamera(mNdc,cam);
  const hit=mRay.intersectObject(game.me.c.mapG.userData.face,false)[0];if(!hit||!hit.uv)return false;
  const px=hit.uv.x*MW,py=(1-hit.uv.y)*MH;let x=(px-MCX)/MS,z=(py-MCY)/MS;
  if(game.mark&&Math.hypot(x-game.mark.x,z-game.mark.z)<4){game.mark=null;toast('Marker removed');drawMap();tapSound();return true}
@@ -116,8 +115,8 @@ export function updateMarker(){const el=$('#markArrow');if(!game.mark||!game.me|
  V.set(game.me.pos.x,game.me.pos.y+.6,game.me.pos.z).project(cam);const sx=(V.x*.5+.5)*gW(),sy=(-V.y*.5+.5)*gH();
  V.set(game.mark.x,groundY(game.mark.x,game.mark.z),game.mark.z).project(cam);const tx=(V.x*.5+.5)*gW(),ty=(-V.y*.5+.5)*gH();
  const a=Math.atan2(ty-sy,tx-sx),R=Math.min(86,gH()*.2);el.classList.remove('hide');
- el.style.left=(sx+Math.cos(a)*R)+'px';el.style.top=(sy+Math.sin(a)*R)+'px';(el.firstChild as HTMLElement).style.transform=`rotate(${a}rad)`;el.lastChild.textContent=Math.round(d)+' m'}
-export function updateMap(dt){if(!game.me)return;const anyOpen=game.mapOpen||game.bots.some(b=>b.c&&b.c.map);
+ el.style.left=(sx+Math.cos(a)*R)+'px';el.style.top=(sy+Math.sin(a)*R)+'px';(el.firstChild as HTMLElement).style.transform=`rotate(${a}rad)`;el.lastChild!.textContent=Math.round(d)+' m'}
+export function updateMap(dt: number){if(!game.me)return;const anyOpen=game.mapOpen||game.bots.some(b=>b.c&&b.c.map);
  if(anyOpen){mapT-=dt;if(mapT<=0){mapT=.12;drawMap()}}
  // over-the-shoulder view: hide your own head and name once the camera is right behind it
  const near=game.mapOpen&&game.me.c.mapW>.6;game.me.c.head.visible=!near;for(const ch of game.me.c.lower.children)if(!game.me.c.arms.includes(ch))ch.visible=!near;if(game.me.c.tag&&near)game.me.c.tag.visible=false}

@@ -82,7 +82,7 @@ import './entities/actions';
 const clock=new THREE.Clock();
 const PERF={acc:0,n:0,good:0};
 /* adaptive resolution (efficiency pass): every 2 s look at the frame time; slow (under ~40 fps) steps the pixel ratio down a notch, steady 55+ fps for 10 s steps it back up */
-function perfTick(raw){if(document.hidden||raw>.25)return;PERF.acc+=raw;PERF.n++;if(PERF.acc<2)return;const ft=PERF.acc/PERF.n;PERF.acc=0;PERF.n=0;
+function perfTick(raw: number){if(document.hidden||raw>.25)return;PERF.acc+=raw;PERF.n++;if(PERF.acc<2)return;const ft=PERF.acc/PERF.n;PERF.acc=0;PERF.n=0;
  if(ft>.025&&game.prNow>1){game.prNow=Math.max(1,+(game.prNow-.25).toFixed(2));R.setPixelRatio(game.prNow);resize();PERF.good=0}
  else if(ft<.018&&game.prNow<PR_MAX){if(++PERF.good>=5){game.prNow=Math.min(PR_MAX,+(game.prNow+.25).toFixed(2));R.setPixelRatio(game.prNow);resize();PERF.good=0}}else PERF.good=0}
 function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.min(raw,.05);game.T+=dt;WU.uT.value=game.T%1000;perfTick(raw);ambTick(dt);

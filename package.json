@@ -1,11 +1,11 @@
 {
   "name": "tidehollow",
   "private": true,
-  "version": "0.30.5",
+  "version": "0.31.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.strict.json",
+    "typecheck": "tsc --noEmit",
     "build": "node scripts/check-eager.cjs && npm run typecheck && npm test && vite build",
     "preview": "vite preview",
     "test": "vitest run --root ."

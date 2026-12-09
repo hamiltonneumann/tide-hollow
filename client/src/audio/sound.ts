@@ -71,7 +71,7 @@ export function groundKind(x: number,z: number){if(x>ROOM.x-100)return'wood';if(
  if(t===G_SEA||landY(x,z)<-.45)return'shallow';return t===G_PATH?'path':t===G_COBBLE?'cobble':G.gs[i]>.5?'grass':'sand'}
 export function sfxVol(x: number,z: number){if(!game.me||!isFinite(x)||!isFinite(z))return 0;const d=Math.hypot(x-game.me.pos.x,z-game.me.pos.z);return d>16?0:1-d/16}
 export const rr=(a=.08)=>1-a+Math.random()*a*2;
-export function stepSound(x: number,z: number,run: any,k: any){if(!sndOn())return;const v=sfxVol(x,z)*(run?.8:.6);if(v<=0)return;sfx('step_'+(k||groundKind(x,z)),v,rr())}
+export function stepSound(x: number,z: number,run: any,k?: any){if(!sndOn())return;const v=sfxVol(x,z)*(run?.8:.6);if(v<=0)return;sfx('step_'+(k||groundKind(x,z)),v,rr())}
 export function jumpSound(x: number,z: number,flip: any){if(sndOn())sfx(flip?'flip':'jump',sfxVol(x,z),rr(.04))}
 export function landSound(x: number,z: number){if(!sndOn())return;const v=sfxVol(x,z);if(v<=0)return;const k=groundKind(x,z);if(k==='water'){sfx('step_water',v,rr());return}sfx('land',v,rr(.05));sfx('step_'+k,v*.8,rr())}
 export function doorSound(){sfx('door',1,rr(.03))}
