@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { $, $$, clamp, lerp, esc, cap, mulberry, hash, pick, newCode, uid } from './core/util';
 import { store } from './save/store';
+import { game } from './core/state';
 import { checkHealth, apiCall, ApiError, roomUrl } from './net/http';
 import { OL, olMat, addOutline, tm, SPH, mesh, clearGroup, feltCanvas } from './render/materials';
 import { createStage } from './render/stage';
@@ -43,7 +44,7 @@ const DB={log:store.get('th_log',[]),
  op(sheet,action,row){this.log.unshift({t:new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'}),sheet,action,row});this.log.length=Math.min(this.log.length,40);store.set('th_log',this.log)},
  islands(){return store.get('th_islands',{})},
  putIsland(is){const all=this.islands();all[is.code]=is;store.set('th_islands',all)},
- dropIsland(code){const all=this.islands();delete all[code];store.set('th_islands',all);const tw=store.get('th_town',null);if(tw&&tw.code===code){store.set('th_town',null);if(island&&island.title&&island.code===code)island=null}},
+ dropIsland(code){const all=this.islands();delete all[code];store.set('th_islands',all);const tw=store.get('th_town',null);if(tw&&tw.code===code){store.set('th_town',null);if(game.island&&game.island.title&&game.island.code===code)game.island=null}},
  createIsland(name,owner){const code=newCode();const is={code,name,seed:hash(code),owner,created:Date.now(),items:[]};this.putIsland(is);this.op('Islands','append',{island_code:code,name,owner_id:owner,seed:is.seed});return is},
  getIsland(code){const all=this.islands();this.op('Islands','lookup',{island_code:code});return all[code]||null},
  saveIsland(is,why){this.putIsland(is);this.op('Islands','update',{island_code:is.code,items:is.items.length,why})},
@@ -52,23 +53,23 @@ const DB={log:store.get('th_log',[]),
 };
 
 /* ---------- player profile ---------- */
-const ROOM={x:1000,y:-40,z:0,W:10,D:10};let indoor=null,roomG=null;
+const ROOM={x:1000,y:-40,z:0,W:10,D:10};let roomG=null;game.indoor=null;
 /* the town hall's own room (hamilton 2026-12-07): bigger, taller, with a permit desk inside. RM is whichever room you're in */
-const HALLR={x:1200,y:-40,z:0,W:16,D:12,camH:8.6,camD:6.4,door:1.5};let RM=ROOM,hallG=null,hallCols=[];/* inside a home: see the room code below */
-let P=store.get('th_player',null);
-if(!P||!P.app){P={id:uid(),username:'',app:randomApp(),level:1,xp:0,visited:{},created:Date.now()};store.set('th_player',P)}
-delete P.bag;P.visited=P.visited||{};fixApp(P.app);P.ward=P.ward||{shirt:['tee'],pants:['pants'],shoes:['sneakers'],hat:['none']};P.wNew=P.wNew||[];
+const HALLR={x:1200,y:-40,z:0,W:16,D:12,camH:8.6,camD:6.4,door:1.5};let hallG=null,hallCols=[];game.RM=ROOM;/* inside a home: see the room code below */
+game.P=store.get('th_player',null);
+if(!game.P||!game.P.app){game.P={id:uid(),username:'',app:randomApp(),level:1,xp:0,visited:{},created:Date.now()};store.set('th_player',game.P)}
+delete game.P.bag;game.P.visited=game.P.visited||{};fixApp(game.P.app);game.P.ward=game.P.ward||{shirt:['tee'],pants:['pants'],shoes:['sneakers'],hat:['none']};game.P.wNew=game.P.wNew||[];
 /* 2 pockets you always have, plus 4 backpack slots once you wear a backpack (P.pack). null = empty */
 const POCKETS=2,INV_N=6;
-{const ok=k=>k==='axe'||k==='camera'||k==='map'||k==='backpack';let inv=Array.isArray(P.inv)?P.inv.slice(0,INV_N).map(k=>ok(k)?k:null):[];while(inv.length<INV_N)inv.push(null);
- if((P.invV|0)<4){/* 2026-12-06: everyone starts over with empty pockets and gets the starter backpack from Thomas */inv=inv.map(()=>null);P.pack=null;P.metThomas=false;P.gotKit=false;P.tipN=0;P.thomasQ=[];P.invV=4}P.inv=inv}
+{const ok=k=>k==='axe'||k==='camera'||k==='map'||k==='backpack';let inv=Array.isArray(game.P.inv)?game.P.inv.slice(0,INV_N).map(k=>ok(k)?k:null):[];while(inv.length<INV_N)inv.push(null);
+ if((game.P.invV|0)<4){/* 2026-12-06: everyone starts over with empty pockets and gets the starter backpack from Thomas */inv=inv.map(()=>null);game.P.pack=null;game.P.metThomas=false;game.P.gotKit=false;game.P.tipN=0;game.P.thomasQ=[];game.P.invV=4}game.P.inv=inv}
 /* world reset (hamilton 2026-12-06): every island, kit and item starts over; your account, looks, level, friends and photos stay */
-const WORLD_EPOCH=2;if(store.get('th_world',1)!==WORLD_EPOCH){store.set('th_islands',{});store.set('th_town',null);P.kits={};P.kitCode=null;P.inv=Array(INV_N).fill(null);P.pack=null;P.packInv=null;P.metThomas=false;P.gotKit=false;P.thomasQ=[];P.newI=[];P.tipN=0;P.visited={};store.set('th_player',P);store.set('th_world',WORLD_EPOCH)}
-if(P.app)P.app.pack=P.pack||null;
-P.eq=null;/* you always arrive on an island empty-handed */
+const WORLD_EPOCH=2;if(store.get('th_world',1)!==WORLD_EPOCH){store.set('th_islands',{});store.set('th_town',null);game.P.kits={};game.P.kitCode=null;game.P.inv=Array(INV_N).fill(null);game.P.pack=null;game.P.packInv=null;game.P.metThomas=false;game.P.gotKit=false;game.P.thomasQ=[];game.P.newI=[];game.P.tipN=0;game.P.visited={};store.set('th_player',game.P);store.set('th_world',WORLD_EPOCH)}
+if(game.P.app)game.P.app.pack=game.P.pack||null;
+game.P.eq=null;/* you always arrive on an island empty-handed */
 const need=l=>Math.round(30*Math.pow(l,1.35));
 let lastSave=0;
-function save(why,force){NET.stats();const n=Date.now();if(force||n-lastSave>6000){DB.savePlayer(P,why);lastSave=n}else store.set('th_player',P)}
+function save(why,force){NET.stats();const n=Date.now();if(force||n-lastSave>6000){DB.savePlayer(game.P,why);lastSave=n}else store.set('th_player',game.P)}
 
 /* ---------- three setup ---------- */
 const cv=$('#c');
@@ -351,7 +352,7 @@ function animChar(c,dt,moving,speed=1){/* the stride is driven by the ground act
  drop=L*(1-Math.cos(A*w))*lerp(1,.4,run)*(.5+.5*Math.cos(u0*Math.PI*4));/* a smooth dip twice per stride, lowest when the feet are spread */const fl=run*.05*w*Math.max(0,-Math.cos(u0*Math.PI*4)),by=-drop+fl+w*.015;/* hips dip as the feet spread and rise as they pass, so the planted foot stays on the ground */
  c.lower.position.y=lerp(c.lower.position.y,by,Math.min(1,dt*20));c.lower.rotation.y=-cu*.12*w;c.lower.rotation.z=co*.03*w*(1-run);
  c.lean=c.swim?0:w*lerp(.05,.16,run);
- c.head.position.y=(c.headY!=null?c.headY:.93*c.h+.4)+c.lower.position.y*.75+(moving?0:Math.sin(T*2)*.015*(1-w));c.head.rotation.z=lerp(c.head.rotation.z,moving?co*.025*w:Math.sin(T*1.3)*.03,Math.min(1,dt*8));poseChar(c,dt)}
+ c.head.position.y=(c.headY!=null?c.headY:.93*c.h+.4)+c.lower.position.y*.75+(moving?0:Math.sin(game.T*2)*.015*(1-w));c.head.rotation.z=lerp(c.head.rotation.z,moving?co*.025*w:Math.sin(game.T*1.3)*.03,Math.min(1,dt*8));poseChar(c,dt)}
 
 /* ---------- poses: jumps, swings, emotes ---------- */
 const sm=t=>t*t*(3-2*t),V2=new THREE.Vector3();
@@ -369,7 +370,7 @@ function holdCamera(c){const it=c.held;if(!it||c.heldK!=='camera')return;const u
 /* idle (hamilton: bigger idle in the arms and body): a slow breath that lifts the chest and swings the arms out a little, plus a lazy weight shift side to side. Added on top of the pose each frame and taken off again first, so nothing drifts */
 function idleOff(c){const o=c.idO;if(!o)return;c.arms[0].rotation.x-=o[0];c.arms[0].rotation.z-=o[1];c.arms[1].rotation.x-=o[2];c.arms[1].rotation.z-=o[3];c.idO=null}
 function idleOn(c,dt){const ok=!c.emote&&!c.act&&c.air<0&&!c.sit&&(c.swimW||0)<.05&&(c.mapW||0)<.05;c.idW=lerp(c.idW||0,ok?1-(c.gw||0):0,Math.min(1,dt*3));const k=c.idW;
- if(c.idP==null)c.idP=Math.random()*20;const t=T+c.idP,b=Math.sin(t*1.9),sh=Math.sin(t*.55),sw=Math.sin(t*1.1+.7);
+ if(c.idP==null)c.idP=Math.random()*20;const t=game.T+c.idP,b=Math.sin(t*1.9),sh=Math.sin(t*.55),sw=Math.sin(t*1.1+.7);
  c.rig.rotation.z+=sh*.035*k;c.rig.rotation.x+=b*.03*k;c.rig.scale.y=1+(b*.5+.5)*.022*k;c.rig.position.x+=sh*.025*k;
  if(k<.01)return 0;const camUp=c.heldK==='camera',h0=!!c.heldK;
  const o=[h0?0:(sw*.07+sh*.04)*k,h0?0:-(.07+(b*.5+.5)*.09-sh*.03)*k,camUp?0:(-sw*.07+sh*.04)*k,camUp?0:(.07+(b*.5+.5)*.09+sh*.03)*k];
@@ -578,8 +579,8 @@ function makeTerrain(){gPaint();if(!G.htex){G.htex=new THREE.DataTexture(new Uin
  const t=new THREE.Mesh(geo,m);t.receiveShadow=true;t.userData.noFelt=true;G.mesh=t;return t}
 function groundY(x,z){if(x>ROOM.x-100)return ROOM.y;if(onDock(x,z))return .42;{const by=bridgeY(x,z);if(by!=null)return Math.max(by,landY(x,z))}if(onRamp(x,z)){const u=(dockUV(x,z).u+1.4)/1.3;return lerp(landY(x,z),.42,clamp(u,0,1))}return landY(x,z)}
 /* where you arrive: the dock, or the town hall when there's no dock, else the middle of the island */
-function spawnPt(){if(dock){const p=dockW(2,0);return{x:p.x,z:p.z,y:.42,yaw:Math.atan2(-dock.c,dock.s)}}if(civic&&civic.th){const x=civic.th.x,z=civic.th.z+3.6;return{x,z,y:groundY(x,z),yaw:0}}return{x:0,z:0,y:groundY(0,0),yaw:0}}
-function toSpawn(){const s=spawnPt();me.pos.set(s.x,s.y,s.z);me.yaw=s.yaw;me.by=undefined}
+function spawnPt(){if(dock){const p=dockW(2,0);return{x:p.x,z:p.z,y:.42,yaw:Math.atan2(-dock.c,dock.s)}}if(game.civic&&game.civic.th){const x=game.civic.th.x,z=game.civic.th.z+3.6;return{x,z,y:groundY(x,z),yaw:0}}return{x:0,z:0,y:groundY(0,0),yaw:0}}
+function toSpawn(){const s=spawnPt();game.me.pos.set(s.x,s.y,s.z);game.me.yaw=s.yaw;game.me.by=undefined}
 /* does a W x D box centred at x,z (half sizes) touch the dock or its ramp? */
 function nearDock(x,z,hw,hd,d0=dock){if(!d0)return false;const c=Math.cos(d0.rot||0),s=Math.sin(d0.rot||0);for(let u=-1.6;u<=DOCK_L;u+=.5)for(const v of[-1.55,0,1.55]){const px=d0.x+u*c+v*s,pz=d0.z-u*s+v*c;if(Math.abs(px-x)<hw&&Math.abs(pz-z)<hd)return true}return false}
 function dockMesh(ghost){const dk=new THREE.Group(),M=c=>{const m=tm(c);if(!ghost)return m;const q=m.clone();q.transparent=true;q.opacity=.55;q.depthWrite=false;return q};
@@ -623,7 +624,7 @@ function feltify(root){root.updateMatrixWorld(true);const sc=new THREE.Vector3()
 
 // Each island's layout comes from its seed: same island code = same trees for everyone.
 function buildIsland(seed){
- clearGroup(islandG);colliders=[];trees=[];drops=[];mark=null;for(const id in houses)houses[id].lab.remove();houses={};for(const id in npcHouses)npcHouses[id].lab.remove();npcHouses={};hall=null;if(townhall)townhall.lab.remove();townhall=null;pathMesh=null;pathSet=new Set();gOv=new Map();objList=[];objKey='';bridges=[];fenceMap=new Map();fenceG=null;fenceCols=[];treeEd={rm:[],add:[]};civic={th:null,thReady:false};
+ clearGroup(islandG);colliders=[];trees=[];drops=[];mark=null;for(const id in houses)houses[id].lab.remove();houses={};for(const id in npcHouses)npcHouses[id].lab.remove();npcHouses={};hall=null;if(townhall)townhall.lab.remove();townhall=null;pathMesh=null;pathSet=new Set();gOv=new Map();objList=[];objKey='';bridges=[];fenceMap=new Map();fenceG=null;fenceCols=[];treeEd={rm:[],add:[]};game.civic={th:null,thReady:false};
  const r=mulberry(seed);S={a:r()*6.28,b:r()*6.28,c:r()*6.28};
  /* the old white foam disc is gone: it sat over the whole island and washed out ponds. The sea shader draws foam from the real depth now */
  makeGrid();islandG.add(makeTerrain());/* the ground is a 1 m grid now (grass, sand, path, sea), drawn as one painted mesh */
@@ -642,27 +643,27 @@ function buildIsland(seed){
 }
 
 /* ---------- party / multiplayer stub ---------- */
-let island=null,party=[],bots=[],me=null,T=0;
+game.island=null;game.party=[];game.bots=[];game.me=null;game.T=0;
 const crown='<svg width="18" height="18" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.6" fill="#9fe3d6" stroke="#3a2342" stroke-width="2"/><path d="M5.9 14V6.4l4.1 5.2 4.1-5.2V14" fill="none" stroke="#3a2342" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/></svg>';/* the mayor's mark: a circle with an M (hamilton 2026-12-07) */
-let hostId=null;const star='<svg width="15" height="15" viewBox="0 0 16 16"><path d="M8 1.5l2 4.2 4.6.6-3.4 3.2.9 4.6L8 11.8 3.9 14l.9-4.6L1.4 6.3 6 5.7z" fill="#ffd9a0" stroke="#3a2342" stroke-width="1.5" stroke-linejoin="round"/></svg>';
-function hostOf(){return(hostId&&party.find(p=>p.id===hostId))||party[0]}
+game.hostId=null;const star='<svg width="15" height="15" viewBox="0 0 16 16"><path d="M8 1.5l2 4.2 4.6.6-3.4 3.2.9 4.6L8 11.8 3.9 14l.9-4.6L1.4 6.3 6 5.7z" fill="#ffd9a0" stroke="#3a2342" stroke-width="1.5" stroke-linejoin="round"/></svg>';
+function hostOf(){return(game.hostId&&game.party.find(p=>p.id===game.hostId))||game.party[0]}
 /* coins (hamilton 2026-12-07): the island currency, shown where the HP numbers were. Nothing earns or spends them yet */
 const COIN_SVG='<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.4" fill="#ffcf4a" stroke="#3a2342" stroke-width="2"/><circle cx="10" cy="10" r="5.4" fill="none" stroke="#e0a325" stroke-width="1.4"/><path d="M12 7.6a3 3 0 1 0 0 4.8" fill="none" stroke="#a8701a" stroke-width="1.8" stroke-linecap="round"/></svg>';
 const HP_BASE=100;/* health: everyone starts at 100/100 (no combat yet, so it stays full) */
 function renderHUD(){const seen=new Set([...document.querySelectorAll('#hud .pb')].map(e=>e.dataset.id));
- $('#hud').innerHTML=[...party].sort((a,b)=>(b.you?1:0)-(a.you?1:0)).map(p=>{const a=p.you?P.app:p.app,lv=p.you?P.level:p.level,xp=p.you?P.xp/need(P.level)*100:p.xp,hpMax=p.you?(P.hpMax||HP_BASE):(p.hpMax||HP_BASE),hp=Math.max(0,Math.min(hpMax,p.you?(P.hp??hpMax):(p.hp??hpMax)));
+ $('#hud').innerHTML=[...game.party].sort((a,b)=>(b.you?1:0)-(a.you?1:0)).map(p=>{const a=p.you?game.P.app:p.app,lv=p.you?game.P.level:p.level,xp=p.you?game.P.xp/need(game.P.level)*100:p.xp,hpMax=p.you?(game.P.hpMax||HP_BASE):(p.hpMax||HP_BASE),hp=Math.max(0,Math.min(hpMax,p.you?(game.P.hp??hpMax):(p.hp??hpMax)));
   if(!p.you)return`<div class="pb mini ${seen.has(p.id)?'seen':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.name)}: open passport"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="pn">${roleOf(p.id)==='mayor'?crown:roleOf(p.id)==='co_mayor'?star:''}<span>${esc(p.name)}</span></div></div>`;
-  return`<div class="mecol"><div class="pb ${p.you?'me':''} ${seen.has(p.id)?'seen':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.you?(P.username||'You'):p.name)}: open passport"><div class="av pic"><img alt="" src="${headPic(a)}"></div>${p.you&&P.wNew&&P.wNew.length?'<i class="nb"></i>':''}<div class="pi"><div class="pn">${roleOf(p.id)==='mayor'?crown:roleOf(p.id)==='co_mayor'?star:''}<span class="nm">${esc(p.you?(P.username||'You'):p.name)}</span><span class="lv">Lv ${lv}</span></div><div class="bar hp"><b style="width:${(hp/hpMax*100).toFixed(1)}%"></b><i>${hp}/${hpMax}</i></div><div class="bar"><b style="width:${xp.toFixed(1)}%"></b></div></div></div><div class="money" aria-label="${(P.coins||0)} coins">${COIN_SVG}<span>${(P.coins||0).toLocaleString()}</span></div></div>`}).join('');
- const fc=$('#fCount');if(fc)fc.textContent=party.length+' of 4';renderPassDot()}
-function addBot(name,app,host){if(party.length>=4){toast('This island is full (4 of 4)');return}
- const r=Math.random;const b={id:uid(),name:name||pick(r,FRIENDS.filter(n=>!party.some(p=>p.name===n))),home:islandName(r),app:app||randomApp(),level:1+Math.floor(r()*12),xp:r()*90,joined:Date.now()};
+  return`<div class="mecol"><div class="pb ${p.you?'me':''} ${seen.has(p.id)?'seen':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.you?(game.P.username||'You'):p.name)}: open passport"><div class="av pic"><img alt="" src="${headPic(a)}"></div>${p.you&&game.P.wNew&&game.P.wNew.length?'<i class="nb"></i>':''}<div class="pi"><div class="pn">${roleOf(p.id)==='mayor'?crown:roleOf(p.id)==='co_mayor'?star:''}<span class="nm">${esc(p.you?(game.P.username||'You'):p.name)}</span><span class="lv">Lv ${lv}</span></div><div class="bar hp"><b style="width:${(hp/hpMax*100).toFixed(1)}%"></b><i>${hp}/${hpMax}</i></div><div class="bar"><b style="width:${xp.toFixed(1)}%"></b></div></div></div><div class="money" aria-label="${(game.P.coins||0)} coins">${COIN_SVG}<span>${(game.P.coins||0).toLocaleString()}</span></div></div>`}).join('');
+ const fc=$('#fCount');if(fc)fc.textContent=game.party.length+' of 4';renderPassDot()}
+function addBot(name,app,host){if(game.party.length>=4){toast('This island is full (4 of 4)');return}
+ const r=Math.random;const b={id:uid(),name:name||pick(r,FRIENDS.filter(n=>!game.party.some(p=>p.name===n))),home:islandName(r),app:app||randomApp(),level:1+Math.floor(r()*12),xp:r()*90,joined:Date.now()};
  b.c=buildChar(b.app,b.name);{const sp=dock?{...dockW(DOCK_L-1,0),y:.42}:spawnPt();b.pos=new THREE.Vector3(sp.x,sp.y,sp.z)}b.c.g.position.copy(b.pos);scene.add(b.c.g);b.tgt=null;b.wait=1;
- bots.push(b);party.push(b);DB.session(island.code,'join',b.name);if(!host)toast(b.name+' hopped off the boat!');renderHUD()}
-function removeBot(id){const i=party.findIndex(p=>p.id===id);if(i<0)return;const was=hostOf();const b=party[i];party.splice(i,1);
- const bi=bots.indexOf(b);if(bi>=0){scene.remove(b.c.g);bots.splice(bi,1)}DB.session(island.code,'leave',b.name);toast(b.name+' sailed home');
- const nh=hostOf();if(was!==nh&&nh){DB.session(island.code,'host_key',nh.you?P.username:nh.name)}renderHUD()}
+ game.bots.push(b);game.party.push(b);DB.session(game.island.code,'join',b.name);if(!host)toast(b.name+' hopped off the boat!');renderHUD()}
+function removeBot(id){const i=game.party.findIndex(p=>p.id===id);if(i<0)return;const was=hostOf();const b=game.party[i];game.party.splice(i,1);
+ const bi=game.bots.indexOf(b);if(bi>=0){scene.remove(b.c.g);game.bots.splice(bi,1)}DB.session(game.island.code,'leave',b.name);toast(b.name+' sailed home');
+ const nh=hostOf();if(was!==nh&&nh){DB.session(game.island.code,'host_key',nh.you?game.P.username:nh.name)}renderHUD()}
 function botGrab(b,d){if(!drops.includes(d))return;b.c.act=null;startAct(b.c,'whack',()=>{});removeDrop(d.id);if(d.k!=='map')setHeld(b.c,d.k);toast(b.name+' picked up '+(d.mine?'your ':'the ')+INAME[d.k].toLowerCase())}
-function updateBots(dt){for(const b of bots){let moving=false;
+function updateBots(dt){for(const b of game.bots){let moving=false;
  if(hall&&hall.phase==='meet'&&hallBot(b,dt))continue;/* everyone at the meeting sits, on every screen */
  if(b.net){const age=Math.min(.35,(performance.now()-b.t0)/1000),px=b.tx+b.vx*age,pz=b.tz+b.vz*age;// predict ahead from last velocity
   const dx=px-b.pos.x,dz=pz-b.pos.z,d=Math.hypot(dx,dz);if(d>6){b.pos.x=px;b.pos.z=pz}else{const k=Math.min(1,dt*14);b.pos.x+=dx*k;b.pos.z+=dz*k}
@@ -670,20 +671,20 @@ function updateBots(dt){for(const b of bots){let moving=false;
   if(b.jy>0||b.vy>0){b.vy-=26*dt;b.jy=Math.max(0,b.jy+b.vy*dt);if(b.jy===0){b.vy=0;b.c.air=-1}}
   if(moving&&b.c.emote&&b.c.emote.k!=='wave')b.c.emote=null;
   b.c.swim=isSwim(b.pos.x,b.pos.z)&&!(b.jy>0);b.c.swimMove=moving;b.pos.y=baseY(b,dt)+(b.jy||0);b.c.g.position.copy(b.pos);animChar(b.c,dt,moving&&!(b.jy>0));continue}
- if(!b.tgt&&drops.length&&performance.now()>(b.lookT||0)){b.lookT=performance.now()+2000+Math.random()*3000;const d=drops.find(q=>performance.now()-q.born>5000&&!bots.some(o=>o.tgt&&o.tgt.drop===q));if(d)b.tgt={x:d.x,z:d.z,drop:d}}
+ if(!b.tgt&&drops.length&&performance.now()>(b.lookT||0)){b.lookT=performance.now()+2000+Math.random()*3000;const d=drops.find(q=>performance.now()-q.born>5000&&!game.bots.some(o=>o.tgt&&o.tgt.drop===q));if(d)b.tgt={x:d.x,z:d.z,drop:d}}
  if(!b.tgt){b.wait-=dt;if(b.wait<=0){let x,z,k=0;do{const a=Math.random()*6.28,d=Math.random()*30;[x,z]=polar(d,a);k++}while((near(x,z,colliders,.8)||!walkable(x,z))&&k<20);b.tgt={x,z}}}
  else{const dx=b.tgt.x-b.pos.x,dz=b.tgt.z-b.pos.z,d=Math.hypot(dx,dz);if(d<.4){if(b.tgt.drop)botGrab(b,b.tgt.drop);b.tgt=null;b.wait=1+Math.random()*3}else{const sp=3.2*dt;let nx=b.pos.x+dx/d*sp,nz=b.pos.z+dz/d*sp;[nx,nz]=resolve(nx,nz,.45);
   if(Math.hypot(nx-b.pos.x,nz-b.pos.z)<sp*.3){b.stuck=(b.stuck||0)+dt;if(b.stuck>1){b.tgt=null;b.stuck=0}}b.pos.x=nx;b.pos.z=nz;moving=true;b.c.g.rotation.y=Math.atan2(dx,dz)}}
  b.pos.y=groundY(b.pos.x,b.pos.z);b.c.g.position.copy(b.pos);animChar(b.c,dt,moving,.8)}}
 
 /* ---------- input ---------- */
-const keys={};let touchMode=false;if(matchMedia('(pointer:coarse)').matches)document.documentElement.classList.add('touch');
+const keys={};game.touchMode=false;if(matchMedia('(pointer:coarse)').matches)document.documentElement.classList.add('touch');
 const sticks={L:null};
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;keys[e.code]=true;if(mode!=='play'||paused)return;
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;keys[e.code]=true;if(game.mode!=='play'||game.paused)return;
  if(e.code==='Escape'&&placing){equip(null);return}
  if(e.code==='KeyR'&&canRot()){rotateBuild();return}
  if(e.code==='KeyI'){toggleBag();return}if(e.code==='KeyT'){toggleEmotes();return}if(e.code==='KeyQ'){equip(null);return}
- if(/^Digit[1-6]$/.test(e.code)){const k=P.inv[+e.code.slice(5)-1];if(k)equip(k);return}
+ if(/^Digit[1-6]$/.test(e.code)){const k=game.P.inv[+e.code.slice(5)-1];if(k)equip(k);return}
  if(e.code==='Space'){e.preventDefault();if(!e.repeat)jump()}if(e.code==='KeyE'||e.code==='Enter'){e.preventDefault();doAction()}if(e.code==='Escape')openMine()});
 addEventListener('keyup',e=>{keys[e.code]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
@@ -691,12 +692,12 @@ addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 const gp=e=>ROT?{x:e.clientY,y:VW-e.clientX}:{x:e.clientX,y:e.clientY};
 // taps: a tap or click is the action (never a jump)
 function tap(){doAction()}/* a tap or click is always the action, right away; jumping is only Space or the jump button */
-cv.addEventListener('pointerdown',e=>{if(mode!=='play')return;
- if(missionOn()){if(e.pointerType!=='mouse'){touchMode=true;document.documentElement.classList.add('touch')}if(e.pointerType!=='mouse'||e.button===0)talkThomas();return}/* tutorial talk: any tap turns the page */
- if(hp&&!paused&&!(e.pointerType!=='mouse'&&gp(e).x<gW()*PLACE_WALK&&!sticks.L)){try{cv.setPointerCapture(e.pointerId)}catch(x){}hpDown(e);return}/* placing: only a narrow strip on the far left walks you *//* placing a house: the screen moves the plot */
+cv.addEventListener('pointerdown',e=>{if(game.mode!=='play')return;
+ if(missionOn()){if(e.pointerType!=='mouse'){game.touchMode=true;document.documentElement.classList.add('touch')}if(e.pointerType!=='mouse'||e.button===0)talkThomas();return}/* tutorial talk: any tap turns the page */
+ if(hp&&!game.paused&&!(e.pointerType!=='mouse'&&gp(e).x<gW()*PLACE_WALK&&!sticks.L)){try{cv.setPointerCapture(e.pointerId)}catch(x){}hpDown(e);return}/* placing: only a narrow strip on the far left walks you *//* placing a house: the screen moves the plot */
  if(pmOn()&&pmDown(e))return;/* path maker: taps lay or lift tiles */
  if(e.pointerType==='mouse'){if(e.button===0&&!mapTapAt(gp(e)))tap();return}
- touchMode=true;document.documentElement.classList.add('touch');try{cv.setPointerCapture(e.pointerId)}catch(x){}const g=gp(e);
+ game.touchMode=true;document.documentElement.classList.add('touch');try{cv.setPointerCapture(e.pointerId)}catch(x){}const g=gp(e);
  if(g.x<gW()*.5&&!sticks.L){sticks.L={id:e.pointerId,x0:g.x,y0:g.y,dx:0,dy:0,t0:performance.now()};const el=$('#stickL');el.style.left=g.x+'px';el.style.top=g.y+'px';el.classList.remove('hide');el.firstChild.style.transform='';return}
  /* phones: the right side acts the instant your finger lands, even mid-run */if(!mapTapAt(g))tap(true)});
 const tapStart={};
@@ -708,76 +709,76 @@ cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endP
 /* ---------- player ---------- */
 /* the world is a grid of 1 m cells: trees take a cell, a house takes 4 by 4 */
 const cellC=v=>Math.floor(v)+.5,HOUSE_CELLS=4;
-function makeMe(){if(me)scene.remove(me.c.g);const c=buildChar(P.app,P.username||' ');setHeld(c,P.eq);scene.add(c.g);me={c,pos:me?me.pos:new THREE.Vector3(),yaw:me?me.yaw:0,jy:0,vy:0,land:0};c.g.position.copy(me.pos);c.g.rotation.y=me.yaw;if(!P.username&&c.tag)c.tag.visible=false}
+function makeMe(){if(game.me)scene.remove(game.me.c.g);const c=buildChar(game.P.app,game.P.username||' ');setHeld(c,game.P.eq);scene.add(c.g);game.me={c,pos:game.me?game.me.pos:new THREE.Vector3(),yaw:game.me?game.me.yaw:0,jy:0,vy:0,land:0};c.g.position.copy(game.me.pos);c.g.rotation.y=game.me.yaw;if(!game.P.username&&c.tag)c.tag.visible=false}
 // how far out you can go: the usual swim limit, stretched around the dock so you can walk to its end and hop off into the water
 function swimLimit(x,z){const R=SWIM_MAX*shapeF(Math.atan2(z,x)),d=dockUV(x,z);if(d&&d.u>0&&Math.abs(d.v)<5){const f=dockW(DOCK_L+2.2,d.v);return Math.max(R,Math.hypot(f.x,f.z))}return R}
 function edge(x,z){if(x>ROOM.x-100)return[x,z];if(onDock(x,z)||bridgeY(x,z)!=null)return[x,z];const d=Math.hypot(x,z),R=swimLimit(x,z);if(d<=R)return[x,z];return[x*R/d,z*R/d]}
 // Swimming: past the sand you can swim a short way out (about 5 m) before the soft edge holds you back
 const SWIM_AT=37.3,SWIM_MAX=42.5;
 const isSwim=(x,z)=>x<ROOM.x-100&&!onDock(x,z)&&bridgeY(x,z)==null&&(Math.hypot(x,z)>SWIM_AT*shapeF(Math.atan2(z,x))||isPond(x,z));
-function baseY(o,dt){const sw=o.c.swim,ty=sw?-.45-.85*o.c.h+.1+Math.sin(T*3+o.c.h*9)*.04:groundY(o.pos.x,o.pos.z);o.by=o.by===undefined?ty:lerp(o.by,ty,Math.min(1,dt*(sw?6:ty>o.by?16:12)));return o.by}
+function baseY(o,dt){const sw=o.c.swim,ty=sw?-.45-.85*o.c.h+.1+Math.sin(game.T*3+o.c.h*9)*.04:groundY(o.pos.x,o.pos.z);o.by=o.by===undefined?ty:lerp(o.by,ty,Math.min(1,dt*(sw?6:ty>o.by?16:12)));return o.by}
 // First jump is a kick; jump again in the air for a double jump that flips
-function jump(){if(!me||mode!=='play'||me.c.swim||P.eq==='camera'||hall||missionOn())return;if(me.sit){standUp();return}if(mapOpen){closeMap();return}
- if(me.jy>0){if(me.dbl)return;me.dbl=true;me.vy=8.2;me.c.air=0;me.c.jst='flip';NET.fx(1,1);return}
- me.vy=8.5;me.jy=.001;me.dbl=false;me.c.air=0;me.c.jst='kick';stopEmote();NET.fx(1,0)}
+function jump(){if(!game.me||game.mode!=='play'||game.me.c.swim||game.P.eq==='camera'||hall||missionOn())return;if(game.me.sit){standUp();return}if(mapOpen){closeMap();return}
+ if(game.me.jy>0){if(game.me.dbl)return;game.me.dbl=true;game.me.vy=8.2;game.me.c.air=0;game.me.c.jst='flip';NET.fx(1,1);return}
+ game.me.vy=8.5;game.me.jy=.001;game.me.dbl=false;game.me.c.air=0;game.me.c.jst='kick';stopEmote();NET.fx(1,0)}
 function resolve(x,z,r){for(const c of colliders){const dx=x-c.x,dz=z-c.z,d=Math.hypot(dx,dz),m=r+c.r;if(d<m&&d>1e-4){x=c.x+dx/d*m;z=c.z+dz/d*m}}return[x,z]}
 function updateMe(dt){if(hall&&hall.phase==='meet'){hallMe(dt);return}let mx=0,mz=0;
- if(me.sit){/* seated (hamilton): the walk keys / stick swing the over-the-shoulder camera; only the action button or jump stands you up */
+ if(game.me.sit){/* seated (hamilton): the walk keys / stick swing the over-the-shoulder camera; only the action button or jump stands you up */
   {let ax=0,az=0;if(keys.KeyA||keys.ArrowLeft)ax-=1;if(keys.KeyD||keys.ArrowRight)ax+=1;if(keys.KeyW||keys.ArrowUp)az-=1;if(keys.KeyS||keys.ArrowDown)az+=1;if(sticks.L){ax+=sticks.L.dx/50;az+=sticks.L.dy/50}
-   const sc=me.sc||(me.sc={a:0,p:0}),k=touchMode?1.3:1.7;sc.a=clamp(sc.a-ax*dt*k,-2.5,2.5);sc.p=clamp(sc.p-az*dt*k*.6,-.35,.5)}
-  if(!me.sit.room.parent)standUp();else{const p=me.sit;me.pos.set(p.x,groundY(p.x,p.z),p.z);me.yaw=p.yaw;if(!me.c.emote||me.c.emote.k!=='sit')me.c.emote={k:'sit',t:0,seat:p.y,lie:!!p.lie};me.c.swim=false;me.c.g.position.copy(me.pos);me.c.g.rotation.y=me.yaw;animChar(me.c,dt,false,0);updateTarget();return}}
+   const sc=game.me.sc||(game.me.sc={a:0,p:0}),k=game.touchMode?1.3:1.7;sc.a=clamp(sc.a-ax*dt*k,-2.5,2.5);sc.p=clamp(sc.p-az*dt*k*.6,-.35,.5)}
+  if(!game.me.sit.room.parent)standUp();else{const p=game.me.sit;game.me.pos.set(p.x,groundY(p.x,p.z),p.z);game.me.yaw=p.yaw;if(!game.me.c.emote||game.me.c.emote.k!=='sit')game.me.c.emote={k:'sit',t:0,seat:p.y,lie:!!p.lie};game.me.c.swim=false;game.me.c.g.position.copy(game.me.pos);game.me.c.g.rotation.y=game.me.yaw;animChar(game.me.c,dt,false,0);updateTarget();return}}
  if(keys.KeyW||keys.ArrowUp)mz-=1;if(keys.KeyS||keys.ArrowDown)mz+=1;if(keys.KeyA||keys.ArrowLeft)mx-=1;if(keys.KeyD||keys.ArrowRight)mx+=1;
  if(sticks.L){mx+=sticks.L.dx/50;mz+=sticks.L.dy/50}
  if(missionWas){mx=mz=0}/* a tutorial talk holds you in place until it's read */
  let len=Math.hypot(mx,mz);if(len>1){mx/=len;mz/=len;len=1}
- const sp=6*(keys.ShiftLeft?1.5:1)*(me.c.swim?.55:1);{/* ease into and out of a run instead of starting at full speed */const ka=1-Math.exp(-dt*(len>.15?11:14));me.wx=lerp(me.wx||0,mx*sp,ka);me.wz=lerp(me.wz||0,mz*sp,ka)}let sx=me.wx*dt,sz=me.wz*dt;
- if(P.eq==='camera'){if(me.c.camT>1.2){const k=touchMode?.4:1;/* gentler on phones */me.yaw-=mx*dt*1.5*k;camPitch=clamp(camPitch-mz*dt*k,-.55,.5)}sx=sz=0;len=0;me.wx=me.wz=0}// camera out: you stand still; the stick pans and tilts
+ const sp=6*(keys.ShiftLeft?1.5:1)*(game.me.c.swim?.55:1);{/* ease into and out of a run instead of starting at full speed */const ka=1-Math.exp(-dt*(len>.15?11:14));game.me.wx=lerp(game.me.wx||0,mx*sp,ka);game.me.wz=lerp(game.me.wz||0,mz*sp,ka)}let sx=game.me.wx*dt,sz=game.me.wz*dt;
+ if(game.P.eq==='camera'){if(game.me.c.camT>1.2){const k=game.touchMode?.4:1;/* gentler on phones */game.me.yaw-=mx*dt*1.5*k;camPitch=clamp(camPitch-mz*dt*k,-.55,.5)}sx=sz=0;len=0;game.me.wx=game.me.wz=0}// camera out: you stand still; the stick pans and tilts
  // soft shoreline: walking outward slows down over the last stretch of sand, so you glide along the edge instead of hitting a wall
- {const x=me.pos.x,z=me.pos.z,d=Math.hypot(x,z);if(!indoor&&d>1&&!onDock(x+sx,z+sz)&&bridgeY(x+sx,z+sz)==null&&bridgeY(x,z)==null){const Re=swimLimit(x,z),soft=2.2,ux=x/d,uz=z/d,out=sx*ux+sz*uz;
+ {const x=game.me.pos.x,z=game.me.pos.z,d=Math.hypot(x,z);if(!game.indoor&&d>1&&!onDock(x+sx,z+sz)&&bridgeY(x+sx,z+sz)==null&&bridgeY(x,z)==null){const Re=swimLimit(x,z),soft=2.2,ux=x/d,uz=z/d,out=sx*ux+sz*uz;
   if(out>0&&d>Re-soft){let k=clamp((Re-d)/soft,0,1);k=k*k*(3-2*k);sx-=ux*out*(1-k);sz-=uz*out*(1-k)}}}
- let nx=me.pos.x+sx,nz=me.pos.z+sz;[nx,nz]=resolve(nx,nz,.42);
- [nx,nz]=edge(nx,nz);if(indoor)[nx,nz]=roomClamp(nx,nz);
+ let nx=game.me.pos.x+sx,nz=game.me.pos.z+sz;[nx,nz]=resolve(nx,nz,.42);
+ [nx,nz]=edge(nx,nz);if(game.indoor)[nx,nz]=roomClamp(nx,nz);
  if(mapOpen){// the stick / arrow keys look around the map instead of walking
-  if(len>.15){mapLook.on=true;mapLook.x=clamp(mapLook.x+mx*dt*1.1,-1,1);mapLook.y=clamp(mapLook.y+mz*dt*1.1,-1,1)}nx=me.pos.x;nz=me.pos.z;len=0;mx=mz=0;me.wx=me.wz=0}
- me.pos.x=nx;me.pos.z=nz;const moving=len>.15||Math.hypot(me.wx,me.wz)>1;if(moving&&me.c.emote)stopEmote();if(moving&&thomas&&thomas.talk>0&&thomas.talk<TALK-.4){thomas.talk=0;thomas.pages=null;$('#bubble').classList.add('hide')}
- if(!me.c.act&&me.comboQ){me.comboQ=false;swingAxe()}
+  if(len>.15){mapLook.on=true;mapLook.x=clamp(mapLook.x+mx*dt*1.1,-1,1);mapLook.y=clamp(mapLook.y+mz*dt*1.1,-1,1)}nx=game.me.pos.x;nz=game.me.pos.z;len=0;mx=mz=0;game.me.wx=game.me.wz=0}
+ game.me.pos.x=nx;game.me.pos.z=nz;const moving=len>.15||Math.hypot(game.me.wx,game.me.wz)>1;if(moving&&game.me.c.emote)stopEmote();if(moving&&game.thomas&&game.thomas.talk>0&&game.thomas.talk<TALK-.4){game.thomas.talk=0;game.thomas.pages=null;$('#bubble').classList.add('hide')}
+ if(!game.me.c.act&&game.me.comboQ){game.me.comboQ=false;swingAxe()}
  // jump
- if(me.jy>0||me.vy>0){me.vy-=26*dt;me.jy=Math.max(0,me.jy+me.vy*dt);if(me.jy===0){me.vy=0;me.land=.18;me.c.air=-1;me.dbl=false}}
- const sw=isSwim(nx,nz)&&!(me.jy>0);if(sw&&!me.c.swim){stopEmote();closeMap();splash(nx,nz,8)}if(!sw&&me.c.swim)splash(nx,nz,5);me.c.swim=sw;me.c.swimMove=moving;
- if(sw&&moving){me.spl=(me.spl||0)-dt;if(me.spl<=0){me.spl=.35;splash(nx,nz,3)}}
- me.pos.y=baseY(me,dt)+me.jy;
+ if(game.me.jy>0||game.me.vy>0){game.me.vy-=26*dt;game.me.jy=Math.max(0,game.me.jy+game.me.vy*dt);if(game.me.jy===0){game.me.vy=0;game.me.land=.18;game.me.c.air=-1;game.me.dbl=false}}
+ const sw=isSwim(nx,nz)&&!(game.me.jy>0);if(sw&&!game.me.c.swim){stopEmote();closeMap();splash(nx,nz,8)}if(!sw&&game.me.c.swim)splash(nx,nz,5);game.me.c.swim=sw;game.me.c.swimMove=moving;
+ if(sw&&moving){game.me.spl=(game.me.spl||0)-dt;if(game.me.spl<=0){game.me.spl=.35;splash(nx,nz,3)}}
+ game.me.pos.y=baseY(game.me,dt)+game.me.jy;
  // face where you walk
- if(mapOpen&&!moving){let dy=Math.PI-me.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));me.yaw+=dy*Math.min(1,dt*8)}
- if(len>.15&&P.eq!=='camera'){const ty=Math.atan2(mx,mz);/* only steer while you're pushing: easing to a stop keeps your facing */let dy=ty-me.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));me.yaw+=dy*Math.min(1,dt*14)}
- me.c.g.position.copy(me.pos);me.c.g.rotation.y=me.yaw;animChar(me.c,dt,moving&&me.jy===0,len);
- if(me.land>0){me.land-=dt;const k=Math.sin(me.land/.18*Math.PI)*.05;me.c.g.scale.set(1+k,1-k,1+k)}else me.c.g.scale.set(1,1,1);
+ if(mapOpen&&!moving){let dy=Math.PI-game.me.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));game.me.yaw+=dy*Math.min(1,dt*8)}
+ if(len>.15&&game.P.eq!=='camera'){const ty=Math.atan2(mx,mz);/* only steer while you're pushing: easing to a stop keeps your facing */let dy=ty-game.me.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));game.me.yaw+=dy*Math.min(1,dt*14)}
+ game.me.c.g.position.copy(game.me.pos);game.me.c.g.rotation.y=game.me.yaw;animChar(game.me.c,dt,moving&&game.me.jy===0,len);
+ if(game.me.land>0){game.me.land-=dt;const k=Math.sin(game.me.land/.18*Math.PI)*.05;game.me.c.g.scale.set(1+k,1-k,1+k)}else game.me.c.g.scale.set(1,1,1);
  /* XP only comes from combat (not in the game yet), so walking gives none */
  updateTarget()}
 let target=null;
-function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=touchMode?'Tap: ':'E: ';
+function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=game.touchMode?'Tap: ':'E: ';
  if(placing){updatePlacing();act.textContent=placing.ok?k+'put sign here':'Can\'t put a sign here';act.classList.remove('hide');return}
- if(!indoor&&!(isPermit(P.eq)&&!hp)){/* doors win over a chat (hamilton): no talking to Thomas by accident on the doorstep */
-  if(townhall&&Math.hypot(townhall.x-me.pos.x,townhall.z+2.7-me.pos.z)<2.8){target=townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
+ if(!game.indoor&&!(isPermit(game.P.eq)&&!hp)){/* doors win over a chat (hamilton): no talking to Thomas by accident on the doorstep */
+  if(townhall&&Math.hypot(townhall.x-game.me.pos.x,townhall.z+2.7-game.me.pos.z)<2.8){target=townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
   const d=homeDoorNear();if(d){target={door:true,h:d};act.textContent=k+'enter home';act.classList.remove('hide');return}}
- if(thomas&&!(thomas.flee>0)&&Math.hypot(thomas.pos.x-me.pos.x,thomas.pos.z-me.pos.z)<2.4){target=thomas;act.textContent=k+'talk to Thomas';act.classList.remove('hide');return}
- if(isPermit(P.eq)&&!hp){const q=PERMIT[P.eq],c=pathCell(),st=permitAt(q,c);target={pathTile:true,nohit:true,c,has:!!st.has,why:st.why||''};act.textContent=st.has?k+(q.sh?'dig up':'remove'):st.why?st.why:k+(q.tr?'plant':'place');act.classList.toggle('hide',touchMode);return}/* phones tap the ground itself */
- if(townhall&&Math.hypot(townhall.x-me.pos.x,townhall.z+2.7-me.pos.z)<2.8){target=townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
- if(indoor&&RM===HALLR&&Math.hypot(me.pos.x-(HALLR.x-HALLR.W/2+1.1),me.pos.z-(HALLR.z+HALL_BOARD_Z))<1.9){target={board:true,nohit:true};act.textContent=k+'notice board';act.classList.remove('hide');return}
- if(indoor&&RM===HALLR&&Math.hypot(me.pos.x-(HALLR.x+HALL_DESK.x),me.pos.z-(HALLR.z+HALL_DESK.z+1.2))<1.9){target={desk:true,nohit:true};act.textContent=k+'permit desk';act.classList.remove('hide');return}
- if(me.sit){target={stand:true,nohit:true};act.textContent=k+(me.sit.lie?'get up':'stand up');act.classList.remove('hide');return}
+ if(game.thomas&&!(game.thomas.flee>0)&&Math.hypot(game.thomas.pos.x-game.me.pos.x,game.thomas.pos.z-game.me.pos.z)<2.4){target=game.thomas;act.textContent=k+'talk to Thomas';act.classList.remove('hide');return}
+ if(isPermit(game.P.eq)&&!hp){const q=PERMIT[game.P.eq],c=pathCell(),st=permitAt(q,c);target={pathTile:true,nohit:true,c,has:!!st.has,why:st.why||''};act.textContent=st.has?k+(q.sh?'dig up':'remove'):st.why?st.why:k+(q.tr?'plant':'place');act.classList.toggle('hide',game.touchMode);return}/* phones tap the ground itself */
+ if(townhall&&Math.hypot(townhall.x-game.me.pos.x,townhall.z+2.7-game.me.pos.z)<2.8){target=townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
+ if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me.pos.x-(HALLR.x-HALLR.W/2+1.1),game.me.pos.z-(HALLR.z+HALL_BOARD_Z))<1.9){target={board:true,nohit:true};act.textContent=k+'notice board';act.classList.remove('hide');return}
+ if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me.pos.x-(HALLR.x+HALL_DESK.x),game.me.pos.z-(HALLR.z+HALL_DESK.z+1.2))<1.9){target={desk:true,nohit:true};act.textContent=k+'permit desk';act.classList.remove('hide');return}
+ if(game.me.sit){target={stand:true,nohit:true};act.textContent=k+(game.me.sit.lie?'get up':'stand up');act.classList.remove('hide');return}
  {const p=seatNear();if(p){target={seat:p,nohit:true};act.textContent=k+(p.lie?'lie down':'sit down');act.classList.remove('hide');return}}
- if(indoor){target=null;act.classList.add('hide');return}
+ if(game.indoor){target=null;act.classList.add('hide');return}
  {const d=homeDoorNear();if(d){target={door:true,h:d};act.textContent=k+'enter home';act.classList.remove('hide');return}}
- if(mailbox&&!mailbox.off&&Math.hypot(mailbox.x-me.pos.x,mailbox.z-me.pos.z)<2.3){target=mailbox;act.textContent=k+'check mail';act.classList.remove('hide');return}
- let best=null,bd=2.6;for(const g of signs){const d=Math.hypot(g.x-me.pos.x,g.z-me.pos.z);if(d<bd){bd=d;best=g}}
- if(!best){bd=2.6;for(const t of trees){const d=Math.hypot(t.x-me.pos.x,t.z-me.pos.z);if(d<bd){bd=d;best=t}}}
- target=best;if(best){act.textContent=k+(best.sign?'edit or remove sign':P.eq==='axe'?'whack tree':'shake tree');act.classList.remove('hide')}
- else if(P.eq==='axe'){act.textContent=k+'swing stick';act.classList.remove('hide')}else act.classList.add('hide')}
+ if(mailbox&&!mailbox.off&&Math.hypot(mailbox.x-game.me.pos.x,mailbox.z-game.me.pos.z)<2.3){target=mailbox;act.textContent=k+'check mail';act.classList.remove('hide');return}
+ let best=null,bd=2.6;for(const g of signs){const d=Math.hypot(g.x-game.me.pos.x,g.z-game.me.pos.z);if(d<bd){bd=d;best=g}}
+ if(!best){bd=2.6;for(const t of trees){const d=Math.hypot(t.x-game.me.pos.x,t.z-game.me.pos.z);if(d<bd){bd=d;best=t}}}
+ target=best;if(best){act.textContent=k+(best.sign?'edit or remove sign':game.P.eq==='axe'?'whack tree':'shake tree');act.classList.remove('hide')}
+ else if(game.P.eq==='axe'){act.textContent=k+'swing stick';act.classList.remove('hide')}else act.classList.add('hide')}
 $('#act').addEventListener('click',()=>doAction());
 function shakeTree(t){t.shake=.6}
-function doAction(){if(mode!=='play'||!me||paused)return;if(missionOn()){talkThomas();return}if(hall)return;if(hp){hpConfirm();return}if(mapOpen){closeMap();return}
- {const dp=nearDrop();if(dp&&!(P.eq==='camera'&&me.c.camT>2.1)){pickUp(dp);return}}/* camera held but not raised still picks things up */
- if(P.eq==='camera'){snap();return}
+function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;if(missionOn()){talkThomas();return}if(hall)return;if(hp){hpConfirm();return}if(mapOpen){closeMap();return}
+ {const dp=nearDrop();if(dp&&!(game.P.eq==='camera'&&game.me.c.camT>2.1)){pickUp(dp);return}}/* camera held but not raised still picks things up */
+ if(game.P.eq==='camera'){snap();return}
  if(target&&target.mail){openMailbox();return}
  if(target&&target.townhall){enterHome(townhall);return}
  if(target&&target.desk){openTown();return}
@@ -785,20 +786,20 @@ function doAction(){if(mode!=='play'||!me||paused)return;if(missionOn()){talkTho
  if(target&&target.stand){standUp();return}
  if(target&&target.seat){sitAt(target.seat);return}
  if(target&&target.door){askEnter(target.h);return}
- if(target&&target.pathTile){permitAct(PERMIT[P.eq],target.c,target.has?'remove':'add');return}/* (Thomas has a .path of his own: his walking route) */
+ if(target&&target.pathTile){permitAct(PERMIT[game.P.eq],target.c,target.has?'remove':'add');return}/* (Thomas has a .path of his own: his walking route) */
  if(target&&target.cat){talkThomas();return}
  if(placing){if(!placing.ok){toast('Can\'t put a sign there');return}signEdit={x:placing.x,z:placing.z,rot:placing.rot};openSignText('');return}
  if(target&&target.sign){signEdit={sign:target};$('#soText').textContent=target.text;openModal('mSignOpt');return}
- if(P.eq==='axe'){swingAxe();return}
- if(me.c.act)return;
+ if(game.P.eq==='axe'){swingAxe();return}
+ if(game.me.c.act)return;
  const t=target&&!target.sign&&!target.nohit?target:null;stopEmote();
- startAct(me.c,'whack',()=>{if(t)hitTree(t)});NET.fx(4)}
+ startAct(game.me.c,'whack',()=>{if(t)hitTree(t)});NET.fx(4)}
 function hitTree(t){shakeTree(t);NET.fx(3,trees.indexOf(t));if(t.rest<=0){t.rest=20}}
 // Axe: press again during a swing to chain a 3-hit combo (slash, spinning sweep, leap slam)
-function swingAxe(){const a=me.c.act;if(a){if(a.k.startsWith('axe')&&a.t>a.dur*.45)me.comboQ=true;return}stopEmote();
- const chain=performance.now()-(me.c.lastEnd||0)<450&&me.lastAxe;const n=chain?me.lastAxe%3+1:1;me.lastAxe=n;
+function swingAxe(){const a=game.me.c.act;if(a){if(a.k.startsWith('axe')&&a.t>a.dur*.45)game.me.comboQ=true;return}stopEmote();
+ const chain=performance.now()-(game.me.c.lastEnd||0)<450&&game.me.lastAxe;const n=chain?game.me.lastAxe%3+1:1;game.me.lastAxe=n;
  const t=target&&!target.sign&&!target.cat&&!target.nohit?target:null;
- startAct(me.c,'axe'+n,()=>{if(t)hitTree(t);if(n===3)camShake=.35});NET.fx(5,n)}
+ startAct(game.me.c,'axe'+n,()=>{if(t)hitTree(t);if(n===3)camShake=.35});NET.fx(5,n)}
 
 /* ---------- signs (first placeable item: tests world saving) ---------- */
 const signG=new THREE.Group();scene.add(signG);let signs=[],placing=null,signEdit=null;
@@ -820,10 +821,10 @@ function retextSign(s,text){s.text=text;const f=s.g.userData.face;if(f.map)f.map
 const SIGNS_ON=false;/* building is paused: placed signs stay saved but aren't shown */
 function loadSigns(items){clearGroup(signG);signs=[];if(!SIGNS_ON)return;for(const it of items||[])if(it.k==='sign')addSign(it)}
 function signItems(){return signs.map(s=>({id:s.id,k:'sign',x:s.x,z:s.z,rot:s.rot,text:s.text,by:s.by}))}
-function persistSigns(){if(NET.on||!island)return;island.items=signItems();DB.putIsland(island)}// offline demo saves in this browser
-function startPlacing(quiet){placing={x:0,z:0,rot:0,ok:false};hl.visible=true;$('#cancelPlace').textContent='Put sign away';$('#cancelPlace').classList.remove('hide');if(me)updatePlacing();if(!quiet)toast(touchMode?'Walk to a spot, then tap to put up a sign':'Walk to a spot, then press E to put up a sign')}
+function persistSigns(){if(NET.on||!game.island)return;game.island.items=signItems();DB.putIsland(game.island)}// offline demo saves in this browser
+function startPlacing(quiet){placing={x:0,z:0,rot:0,ok:false};hl.visible=true;$('#cancelPlace').textContent='Put sign away';$('#cancelPlace').classList.remove('hide');if(game.me)updatePlacing();if(!quiet)toast(game.touchMode?'Walk to a spot, then tap to put up a sign':'Walk to a spot, then press E to put up a sign')}
 function cancelPlacing(){placing=null;hl.visible=false;$('#cancelPlace').classList.add('hide')}
-function updatePlacing(){const fx=Math.sin(me.yaw),fz=Math.cos(me.yaw),x=Math.round(me.pos.x+fx*2.1),z=Math.round(me.pos.z+fz*2.1);
+function updatePlacing(){const fx=Math.sin(game.me.yaw),fz=Math.cos(game.me.yaw),x=Math.round(game.me.pos.x+fx*2.1),z=Math.round(game.me.pos.z+fz*2.1);
  const ok=walkable(x,z)&&!onDock(x,z)&&Math.hypot(x,z)<34*shapeF(Math.atan2(z,x))&&!colliders.some(c=>!c.sign&&Math.hypot(c.x-x,c.z-z)<(c.r||0)+.55)&&!signs.some(s=>s.x===x&&s.z===z);
  placing.x=x;placing.z=z;placing.ok=ok;placing.rot=0;// signs face the camera so they are always readable
  hl.position.set(x,groundY(x,z)+.04,z);hl.children.slice(0,4).forEach(b=>b.material.color.set(ok?0x111111:0xd63a2c));hl.userData.fill.material.color.set(ok?0x111111:0xd63a2c)}
@@ -834,12 +835,12 @@ $('#sgText').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault
 $('#sgSave').onclick=()=>{const text=$('#sgText').value.replace(/\s+/g,' ').trim().slice(0,80);if(!text){$('#sgText').focus();return}
  const se=signEdit;signEdit=null;closeModals();$('#sgText').blur();if(!se)return;
  if(se.sign){if(signs.includes(se.sign)){retextSign(se.sign,text);NET.send({t:'sign',op:'edit',id:se.sign.id,text});persistSigns();toast('Sign updated')}}
- else{const it={id:'s_'+Math.random().toString(36).slice(2,10),k:'sign',x:se.x,z:se.z,rot:se.rot,text,by:NET.pid||P.id};addSign(it,true);NET.send({t:'sign',op:'add',item:it});persistSigns();toast('Sign put up!')}};
+ else{const it={id:'s_'+Math.random().toString(36).slice(2,10),k:'sign',x:se.x,z:se.z,rot:se.rot,text,by:NET.pid||game.P.id};addSign(it,true);NET.send({t:'sign',op:'add',item:it});persistSigns();toast('Sign put up!')}};
 $('#soEdit').onclick=()=>{const s=signEdit&&signEdit.sign;if(!s)return;openSignText(s.text)};
 $('#soRemove').onclick=()=>{const s=signEdit&&signEdit.sign;signEdit=null;closeModals();if(!s||!signs.includes(s))return;dropSign(s);NET.send({t:'sign',op:'remove',id:s.id});persistSigns();toast('Sign taken down')};
-function gainXP(n){P.xp+=n;NET.stats();let up=false;while(P.xp>=need(P.level)){P.xp-=need(P.level);P.level++;up=true}
- if(up){toast('Level up! You are now level '+P.level);puff(me.pos.x,me.pos.z,'#ffc93c',20);save('level up',true);renderHUD()}
- else{const b=$('#hud .me .bar b');if(b)b.style.width=(P.xp/need(P.level)*100).toFixed(1)+'%'}}
+function gainXP(n){game.P.xp+=n;NET.stats();let up=false;while(game.P.xp>=need(game.P.level)){game.P.xp-=need(game.P.level);game.P.level++;up=true}
+ if(up){toast('Level up! You are now level '+game.P.level);puff(game.me.pos.x,game.me.pos.z,'#ffc93c',20);save('level up',true);renderHUD()}
+ else{const b=$('#hud .me .bar b');if(b)b.style.width=(game.P.xp/need(game.P.level)*100).toFixed(1)+'%'}}
 
 /* ---------- inventory ---------- */
 const ICON={sign:'<svg viewBox="0 0 32 32"><rect x="14" y="14" width="4" height="16" rx="1" fill="#8b5a3c" stroke="#3a2342" stroke-width="2"/><rect x="4" y="5" width="24" height="13" rx="2" fill="#e9c48a" stroke="#3a2342" stroke-width="2.5"/><path d="M8 10h16M8 14h11" stroke="#3a2342" stroke-width="2" stroke-linecap="round"/></svg>',
@@ -856,36 +857,36 @@ const ICON={sign:'<svg viewBox="0 0 32 32"><rect x="14" y="14" width="4" height=
  backpack:'<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M12 7V6a4 4 0 0 1 8 0v1" fill="none"/><path d="M7 14a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v12a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill="#9a6338"/><path d="M7.5 15c3 2 14 2 17 0" fill="none"/><path d="M11 19h10v7H11z" fill="#7a4a28"/><circle cx="16" cy="17" r="1.4" fill="#ffc93c" stroke-width="1.4"/></svg>',
  camera:'<svg viewBox="0 0 32 32" stroke-linejoin="round"><path d="M4 12a3 3 0 0 1 3-3h3l2-3h8l2 3h3a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#2b2b31" stroke="#3a2342" stroke-width="2.5"/><path d="M5.3 13h21.4" stroke="#c9ced6" stroke-width="2.4"/><circle cx="16" cy="18" r="6" fill="#c9ced6" stroke="#3a2342" stroke-width="2"/><circle cx="16" cy="18" r="3.6" fill="#1a1a1f"/><circle cx="16" cy="18" r="2" fill="#5fb8d0"/><circle cx="15" cy="17" r=".8" fill="#fff"/><rect x="22.5" y="6.8" width="3.4" height="2" rx=".8" fill="#e8505b" stroke="#3a2342" stroke-width="1.2"/></svg>'};
 const INAME={sign:'Sign',axe:'Stick',path:'Dirt path',cobble:'Cobblestone path',grass:'Grass',sand:'Sand',tree:'Tree',palm:'Palm tree',townhall:'Town hall',camera:'Camera',map:'Map',house:'House',npchome:'Thomas\'s home',backpack:'Starter backpack'};let bagOpen=false,emOpen=false;
-const slotOpen=i=>i<POCKETS||(!!P.pack&&i<INV_N);
-function freeSlot(){for(let i=0;i<INV_N;i++)if(slotOpen(i)&&!P.inv[i])return i;return-1}
+const slotOpen=i=>i<POCKETS||(!!game.P.pack&&i<INV_N);
+function freeSlot(){for(let i=0;i<INV_N;i++)if(slotOpen(i)&&!game.P.inv[i])return i;return-1}
 /* the inventory button shows what you're holding, else your backpack, else nothing (an empty dashed box) */
 /* new items (hamilton): a dot on the inventory button, and on the item itself while the inventory is open; seen once you close it, tap it or hold it */
-let invSnap=null;function invKnown(){const k=new Set([...P.inv,...(P.packInv||[])].filter(Boolean));if(P.pack)k.add('backpack');return k}
-function noteInv(){const cur=invKnown();P.newI=(P.newI||[]).filter(k=>cur.has(k)&&k!==P.eq);if(invSnap)for(const k of cur)if(!invSnap.has(k)&&k!==P.eq&&!P.newI.includes(k))P.newI.push(k);invSnap=cur}
-function renderBagIcon(){noteInv();/* what you hold fills the button; else the worn pack; solid while the pack is on, dashed without it */const b=$('#bBag'),h=P.eq&&ICON[P.eq]?P.eq:null;b.innerHTML=h?ICON[h]:P.pack?ICON.backpack:'';b.classList.toggle('worn',!!P.pack);b.classList.toggle('nopack',!P.pack&&!h);b.setAttribute('aria-label','Inventory');b.title='Inventory';if(P.newI.length&&!bagOpen)b.insertAdjacentHTML('beforeend','<i class="nb" aria-hidden="true"></i>')}
-function renderBag(){noteInv();const cell=i=>{const k=P.inv[i];return k?`<button data-slot="${i}" class="slot full ${P.eq===k||(k==='map'&&mapOpen)?'on':''}" data-item="${k}" aria-label="${INAME[k]}${P.newI.includes(k)?', new':''}${P.eq===k?', holding: tap to put away':''}" title="${INAME[k]}">${ICON[k]}${P.newI.includes(k)?'<i class="nb" aria-hidden="true"></i>':''}</button>`:`<div class="slot" data-slot="${i}" aria-hidden="true"></div>`};
- $('#bag').innerHTML=cell(0)+cell(1)+(P.pack?'<div class="bsep" aria-hidden="true"></div>'+[2,3,4,5].map(cell).join(''):'');renderBagIcon()}
-function renderEq(){renderBagIcon();const c=$('#eqChip'),show=mode==='play'&&(!!P.eq||mapOpen)&&!bagOpen&&P.eq!=='sign'&&!hall;c.setAttribute('aria-label',mapOpen?'Put the map away':'Put away');c.classList.toggle('hide',!show);document.documentElement.classList.toggle('camon',P.eq==='camera');$('#bBag').classList.toggle('on',bagOpen)}
+let invSnap=null;function invKnown(){const k=new Set([...game.P.inv,...(game.P.packInv||[])].filter(Boolean));if(game.P.pack)k.add('backpack');return k}
+function noteInv(){const cur=invKnown();game.P.newI=(game.P.newI||[]).filter(k=>cur.has(k)&&k!==game.P.eq);if(invSnap)for(const k of cur)if(!invSnap.has(k)&&k!==game.P.eq&&!game.P.newI.includes(k))game.P.newI.push(k);invSnap=cur}
+function renderBagIcon(){noteInv();/* what you hold fills the button; else the worn pack; solid while the pack is on, dashed without it */const b=$('#bBag'),h=game.P.eq&&ICON[game.P.eq]?game.P.eq:null;b.innerHTML=h?ICON[h]:game.P.pack?ICON.backpack:'';b.classList.toggle('worn',!!game.P.pack);b.classList.toggle('nopack',!game.P.pack&&!h);b.setAttribute('aria-label','Inventory');b.title='Inventory';if(game.P.newI.length&&!bagOpen)b.insertAdjacentHTML('beforeend','<i class="nb" aria-hidden="true"></i>')}
+function renderBag(){noteInv();const cell=i=>{const k=game.P.inv[i];return k?`<button data-slot="${i}" class="slot full ${game.P.eq===k||(k==='map'&&mapOpen)?'on':''}" data-item="${k}" aria-label="${INAME[k]}${game.P.newI.includes(k)?', new':''}${game.P.eq===k?', holding: tap to put away':''}" title="${INAME[k]}">${ICON[k]}${game.P.newI.includes(k)?'<i class="nb" aria-hidden="true"></i>':''}</button>`:`<div class="slot" data-slot="${i}" aria-hidden="true"></div>`};
+ $('#bag').innerHTML=cell(0)+cell(1)+(game.P.pack?'<div class="bsep" aria-hidden="true"></div>'+[2,3,4,5].map(cell).join(''):'');renderBagIcon()}
+function renderEq(){renderBagIcon();const c=$('#eqChip'),show=game.mode==='play'&&(!!game.P.eq||mapOpen)&&!bagOpen&&game.P.eq!=='sign'&&!hall;c.setAttribute('aria-label',mapOpen?'Put the map away':'Put away');c.classList.toggle('hide',!show);document.documentElement.classList.toggle('camon',game.P.eq==='camera');$('#bBag').classList.toggle('on',bagOpen)}
 /* putting the backpack on: it leaves your pockets, shows on your back and opens 4 more slots */
-function wearPack(ground){const i=P.inv.indexOf('backpack');if((i<0&&!ground)||P.pack)return;if(i>=0&&!ground)P.inv[i]=null;P.pack='brown';P.app.pack='brown';const pi=P.packInv||[];for(let n=0;n<4;n++)P.inv[POCKETS+n]=pi[n]||null;P.packInv=null;save('backpack on',true);
- if(me){makeMe();NET.send({t:'look',app:P.app,name:P.username})}renderBagIcon();renderBag();tapSound();const bb=$('#bBag');bb.classList.remove('boing');void bb.offsetWidth;bb.classList.add('boing');setTimeout(()=>bb.classList.remove('boing'),400);
+function wearPack(ground){const i=game.P.inv.indexOf('backpack');if((i<0&&!ground)||game.P.pack)return;if(i>=0&&!ground)game.P.inv[i]=null;game.P.pack='brown';game.P.app.pack='brown';const pi=game.P.packInv||[];for(let n=0;n<4;n++)game.P.inv[POCKETS+n]=pi[n]||null;game.P.packInv=null;save('backpack on',true);
+ if(game.me){makeMe();NET.send({t:'look',app:game.P.app,name:game.P.username})}renderBagIcon();renderBag();tapSound();const bb=$('#bBag');bb.classList.remove('boing');void bb.offsetWidth;bb.classList.add('boing');setTimeout(()=>bb.classList.remove('boing'),400);
  if(!bagOpen)toggleBag(true)}
 function packOff(){/* shared by taking the backpack off and dropping it: what's inside goes with it */
- const inside=P.inv.slice(POCKETS,INV_N);if(BUILDS.some(k=>inside.includes(k))){toast(inside.includes('house')?'Take your house out of the backpack first':'Take the town hall out of the backpack first');renderBag();return null}
- if(P.eq&&inside.includes(P.eq))equip(null);if(mapOpen&&inside.includes('map'))closeMap();for(let n=POCKETS;n<INV_N;n++)P.inv[n]=null;P.pack=null;P.app.pack=null;
- if(me){makeMe();NET.send({t:'look',app:P.app,name:P.username})}return inside}
-function unwearPack(j){const inside=packOff();if(!inside)return;P.inv[j]='backpack';P.packInv=inside;save('backpack off',true);renderBagIcon();renderBag();tapSound()}
-function dropWornPack(){if(indoor){toast('Drop things outside');renderBag();return}const inside=packOff();if(!inside)return;save('backpack dropped',true);spawnDrops(['backpack',...inside.filter(Boolean)]);renderBagIcon();renderBag()}
-function toggleBag(v){const was=bagOpen;bagOpen=v===undefined?!bagOpen:v;if(was&&!bagOpen&&P.newI&&P.newI.length){P.newI=[];store.set('th_player',P)}if(bagOpen&&!$('#chatBar').classList.contains('hide'))closeChat();renderBag();$('#bag').classList.toggle('hide',!bagOpen);document.documentElement.classList.toggle('bagopen',bagOpen);renderEq();placeBag()}
+ const inside=game.P.inv.slice(POCKETS,INV_N);if(BUILDS.some(k=>inside.includes(k))){toast(inside.includes('house')?'Take your house out of the backpack first':'Take the town hall out of the backpack first');renderBag();return null}
+ if(game.P.eq&&inside.includes(game.P.eq))equip(null);if(mapOpen&&inside.includes('map'))closeMap();for(let n=POCKETS;n<INV_N;n++)game.P.inv[n]=null;game.P.pack=null;game.P.app.pack=null;
+ if(game.me){makeMe();NET.send({t:'look',app:game.P.app,name:game.P.username})}return inside}
+function unwearPack(j){const inside=packOff();if(!inside)return;game.P.inv[j]='backpack';game.P.packInv=inside;save('backpack off',true);renderBagIcon();renderBag();tapSound()}
+function dropWornPack(){if(game.indoor){toast('Drop things outside');renderBag();return}const inside=packOff();if(!inside)return;save('backpack dropped',true);spawnDrops(['backpack',...inside.filter(Boolean)]);renderBagIcon();renderBag()}
+function toggleBag(v){const was=bagOpen;bagOpen=v===undefined?!bagOpen:v;if(was&&!bagOpen&&game.P.newI&&game.P.newI.length){game.P.newI=[];store.set('th_player',game.P)}if(bagOpen&&!$('#chatBar').classList.contains('hide'))closeChat();renderBag();$('#bag').classList.toggle('hide',!bagOpen);document.documentElement.classList.toggle('bagopen',bagOpen);renderEq();placeBag()}
 /* the bag sits right next to the backpack button, and steps left past any other buttons out along the bottom (hamilton) */
 function placeBag(){const bg=$('#bag');if(!bagOpen||bg.classList.contains('hide'))return;let left=innerWidth;for(const id of['#bBag','#eqChip','#bRot']){const e=$(id);if(!e||e.classList.contains('hide')||getComputedStyle(e).display==='none')continue;const r=e.getBoundingClientRect();if(r.width&&r.bottom>innerHeight-140)left=Math.min(left,r.left)}if(left<innerWidth){const rt=innerWidth-left+10;bg.style.right=rt+'px';bg.style.maxWidth=Math.max(160,innerWidth-rt-12)+'px'}}
 addEventListener('resize',()=>placeBag())
-function equip(k){if(indoor&&k&&k!=='camera'&&k!==P.eq){toast('Only your camera works inside');return}/* indoors the bag is locked except the camera (hamilton) */if(k==='backpack'){wearPack();return}if(k&&!P.inv.includes(k))k=null;camZoom=1;if(BUILDS.includes(k)&&P.eq!==k){if(hall){toast('Not during a town meeting');return}if(indoor){toast('Build outside');return}}if(indoor&&isPermit(k)){toast('Permits work outside');return}cancelHousePlace();if(k==='map'){toggleBag(false);mapTool();return}/* the map is read, not held */if(k)closeMap();camPitch=0;if(k&&k===P.eq)k=null;P.eq=k||null;store.set('th_player',P);if(me)setHeld(me.c,P.eq);NET.fx(7,ITEM_ID[heldOf(P.eq)]||0);
- if(isPermit(P.eq)&&mode==='play')permitHint(P.eq);if(P.eq==='sign'&&mode==='play')startPlacing();else cancelPlacing();if(BUILDS.includes(P.eq)&&mode==='play')startHousePlace(P.eq);pathHL.visible=isPermit(P.eq)&&mode==='play';renderRot();if(!placing)$('#cancelPlace').classList.add('hide');/* the red X next to the bag puts the permit away */renderBag();renderEq()}
+function equip(k){if(game.indoor&&k&&k!=='camera'&&k!==game.P.eq){toast('Only your camera works inside');return}/* indoors the bag is locked except the camera (hamilton) */if(k==='backpack'){wearPack();return}if(k&&!game.P.inv.includes(k))k=null;camZoom=1;if(BUILDS.includes(k)&&game.P.eq!==k){if(hall){toast('Not during a town meeting');return}if(game.indoor){toast('Build outside');return}}if(game.indoor&&isPermit(k)){toast('Permits work outside');return}cancelHousePlace();if(k==='map'){toggleBag(false);mapTool();return}/* the map is read, not held */if(k)closeMap();camPitch=0;if(k&&k===game.P.eq)k=null;game.P.eq=k||null;store.set('th_player',game.P);if(game.me)setHeld(game.me.c,game.P.eq);NET.fx(7,ITEM_ID[heldOf(game.P.eq)]||0);
+ if(isPermit(game.P.eq)&&game.mode==='play')permitHint(game.P.eq);if(game.P.eq==='sign'&&game.mode==='play')startPlacing();else cancelPlacing();if(BUILDS.includes(game.P.eq)&&game.mode==='play')startHousePlace(game.P.eq);pathHL.visible=isPermit(game.P.eq)&&game.mode==='play';renderRot();if(!placing)$('#cancelPlace').classList.add('hide');/* the red X next to the bag puts the permit away */renderBag();renderEq()}
 $('#bag').addEventListener('click',e=>{if(bagDrag.ate){bagDrag.ate=false;return}if(e.isTrusted&&bagDrag.tapT&&performance.now()-bagDrag.tapT<800){bagDrag.tapT=0;return}const b=e.target.closest('[data-item]');if(b)bagPick(b.dataset.item)});
 /* drag an item: onto another slot to reorder, or out of the backpack to drop it on the ground */
 const bagDrag={el:null,ate:false};
-$('#bBag').addEventListener('pointerdown',e=>{if(hall)return;const hi=P.eq?P.inv.indexOf(P.eq):-1;if(hi<0&&!P.pack)return;const g=gp(e);bagDrag.el=null;bagDrag.src={i:hi>=0?hi:'pk',k:hi>=0?P.eq:'backpack',b:$('#bBag'),x:g.x,y:g.y,id:e.pointerId}});/* the worn backpack lives on the bag button: drag it off from there */
+$('#bBag').addEventListener('pointerdown',e=>{if(hall)return;const hi=game.P.eq?game.P.inv.indexOf(game.P.eq):-1;if(hi<0&&!game.P.pack)return;const g=gp(e);bagDrag.el=null;bagDrag.src={i:hi>=0?hi:'pk',k:hi>=0?game.P.eq:'backpack',b:$('#bBag'),x:g.x,y:g.y,id:e.pointerId}});/* the worn backpack lives on the bag button: drag it off from there */
 $('#bag').addEventListener('pointerdown',e=>{const b=e.target.closest('.slot.full');if(!b)return;const g=gp(e);bagDrag.el=null;bagDrag.src={i:+b.dataset.slot,k:b.dataset.item,b,x:g.x,y:g.y,id:e.pointerId}});
 addEventListener('pointermove',e=>{const d=bagDrag.src;if(!d||d.id!==e.pointerId)return;const g=gp(e);
  if(!bagDrag.el){if(Math.hypot(g.x-d.x,g.y-d.y)<10)return;const el=document.createElement('div');el.className='bagghost';el.innerHTML=ICON[d.k];$('#app').appendChild(el);bagDrag.el=el;d.b.classList.add('lift');d.b.classList.remove('press');if(d.b.id==='bBag'&&!bagOpen)toggleBag(true)}
@@ -896,20 +897,20 @@ function endBagDrag(e){const d=bagDrag.src;if(!d||d.id!==e.pointerId)return;bagD
  bagDrag.el.remove();bagDrag.el=null;bagDrag.ate=true;setTimeout(()=>bagDrag.ate=false,0);if(e.type==='pointercancel'){$('#bBag').classList.remove('drop');renderBag();return}
  const over=document.elementFromPoint(e.clientX,e.clientY),sl=over&&over.closest('#bag .slot');$('#bBag').classList.remove('drop');
  if(d.i==='pk'){/* the worn backpack: into an empty pocket takes it off, out of the bar drops it with everything inside */
-  const j=sl?+sl.dataset.slot:NaN;if(sl&&j<POCKETS&&!P.inv[j])unwearPack(j);else if(!(over&&(over.closest('#bag')||over.closest('#bBag'))))dropWornPack();else renderBag();return}
+  const j=sl?+sl.dataset.slot:NaN;if(sl&&j<POCKETS&&!game.P.inv[j])unwearPack(j);else if(!(over&&(over.closest('#bag')||over.closest('#bBag'))))dropWornPack();else renderBag();return}
  if(over&&over.closest('#bBag')){if(d.k==='backpack')wearPack();else renderBag();return}
  if(sl&&d.k==='backpack'&&+sl.dataset.slot>=POCKETS){renderBag();return}/* no backpack inside the backpack */
- if(sl){const j=+sl.dataset.slot;if(j!==d.i){const t=P.inv[j];P.inv[j]=d.k;P.inv[d.i]=t;store.set('th_player',P)}renderBag();return}
+ if(sl){const j=+sl.dataset.slot;if(j!==d.i){const t=game.P.inv[j];game.P.inv[j]=d.k;game.P.inv[d.i]=t;store.set('th_player',game.P)}renderBag();return}
  if(over&&over.closest('#bag')){renderBag();return}
  dropItem(d.i)}
 addEventListener('pointerup',endBagDrag);addEventListener('pointercancel',endBagDrag);
 let drops=[];const DROP_LIFE=300e3;/* dropped items vanish after 5 minutes if nobody picks them up */
-function dropItem(i){const k=P.inv[i];if(!k||!me)return renderBag();if(indoor){toast('Drop things outside');return renderBag()}if(k==='npchome'||k==='dock'||OBJ_OF(k)){if(P.eq===k)equip(null);P.inv[i]=null;store.set('th_player',P);renderBag();renderEq();toast((OBJ_OF(k)?OBJS[OBJ_OF(k)].name:k==='dock'?'The dock':'Thomas\'s house permit')+' went back to the town hall');return}if(k==='house'){if(P.eq===k)equip(null);P.inv[i]=null;store.set('th_player',P);renderBag();renderEq();toast('The house permit went back to the town hall');return}if(k==='townhall'){toast('The town hall can\'t be dropped. Hold it and press action to build it.');return renderBag()}
- if(isPermit(k)){if(P.eq===k)equip(null);P.inv[i]=null;store.set('th_player',P);renderBag();renderEq();toast('The '+INAME[k].toLowerCase()+' permit went back to the town hall');return}/* permits don't drop: they just go back */if(P.eq===k)equip(null);if(k==='map'&&mapOpen)closeMap();P.inv[i]=null;
- const ks=[k];if(k==='backpack'){ks.push(...(P.packInv||[]).filter(Boolean));P.packInv=null}store.set('th_player',P);spawnDrops(ks);renderBag()}
+function dropItem(i){const k=game.P.inv[i];if(!k||!game.me)return renderBag();if(game.indoor){toast('Drop things outside');return renderBag()}if(k==='npchome'||k==='dock'||OBJ_OF(k)){if(game.P.eq===k)equip(null);game.P.inv[i]=null;store.set('th_player',game.P);renderBag();renderEq();toast((OBJ_OF(k)?OBJS[OBJ_OF(k)].name:k==='dock'?'The dock':'Thomas\'s house permit')+' went back to the town hall');return}if(k==='house'){if(game.P.eq===k)equip(null);game.P.inv[i]=null;store.set('th_player',game.P);renderBag();renderEq();toast('The house permit went back to the town hall');return}if(k==='townhall'){toast('The town hall can\'t be dropped. Hold it and press action to build it.');return renderBag()}
+ if(isPermit(k)){if(game.P.eq===k)equip(null);game.P.inv[i]=null;store.set('th_player',game.P);renderBag();renderEq();toast('The '+INAME[k].toLowerCase()+' permit went back to the town hall');return}/* permits don't drop: they just go back */if(game.P.eq===k)equip(null);if(k==='map'&&mapOpen)closeMap();game.P.inv[i]=null;
+ const ks=[k];if(k==='backpack'){ks.push(...(game.P.packInv||[]).filter(Boolean));game.P.packInv=null}store.set('th_player',game.P);spawnDrops(ks);renderBag()}
 /* set items down in front of you, fanned out a little; everyone sees them and anyone can pick them up */
-function spawnDrops(ks){if(!me)return;ks.forEach((k,n)=>{const a=me.yaw+(n?(n%2?1:-1)*Math.ceil(n/2)*.55:0),r=1.3+(n?.35:0);let x=me.pos.x+Math.sin(a)*r,z=me.pos.z+Math.cos(a)*r;for(let m=0;m<40&&isSwim(x,z);m++){x*=.97;z*=.97}
-  const item={id:'d_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+n,k,x:Math.round(x*100)/100,z:Math.round(z*100)/100,by:NET.pid||P.id};const d=addDrop(item);if(d)d.mine=true;NET.send({t:'drop',...item})});
+function spawnDrops(ks){if(!game.me)return;ks.forEach((k,n)=>{const a=game.me.yaw+(n?(n%2?1:-1)*Math.ceil(n/2)*.55:0),r=1.3+(n?.35:0);let x=game.me.pos.x+Math.sin(a)*r,z=game.me.pos.z+Math.cos(a)*r;for(let m=0;m<40&&isSwim(x,z);m++){x*=.97;z*=.97}
+  const item={id:'d_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+n,k,x:Math.round(x*100)/100,z:Math.round(z*100)/100,by:NET.pid||game.P.id};const d=addDrop(item);if(d)d.mine=true;NET.send({t:'drop',...item})});
  toast(ks.length>1?'Backpack dropped, with everything in it':INAME[ks[0]]+' dropped. Anyone can pick it up with action.')}
 /* dropped items are shared: everyone on the island sees them and the first to press action next to one gets it */
 function addDrop(item){if(drops.some(d=>d.id===item.id))return drops.find(d=>d.id===item.id);if(!ITEM_ID[item.k]&&item.k!=='map'&&item.k!=='backpack')return null;
@@ -917,12 +918,12 @@ function addDrop(item){if(drops.some(d=>d.id===item.id))return drops.find(d=>d.i
  const sh=new THREE.Mesh(new THREE.CircleGeometry(.42,20),new THREE.MeshBasicMaterial({color:0x3a2342,transparent:true,opacity:.18,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=.03;g.add(sh);
  g.scale.setScalar(1.35);g.position.set(item.x,groundY(item.x,item.z),item.z);islandG.add(g);const now=performance.now(),d={...item,g,it,t:0,born:now-(item.age||0),exp:now+DROP_LIFE-(item.age||0)};drops.push(d);return d}
 function removeDrop(id){const d=drops.find(q=>q.id===id);if(!d)return null;islandG.remove(d.g);drops.splice(drops.indexOf(d),1);return d}
-function nearDrop(){if(!me)return null;let best=null,bd=1.9;for(const d of drops){if(d.pending)continue;const dd=Math.hypot(d.x-me.pos.x,d.z-me.pos.z);if(dd<bd){bd=dd;best=d}}return best}
-function grantItem(k,at){const i=at!=null?at:freeSlot();if(i<0)return false;if(k)P.inv[i]=k;store.set('th_player',P);renderBag();tapSound();const bb=$('#bBag');bb.classList.remove('boing');void bb.offsetWidth;bb.classList.add('boing');setTimeout(()=>bb.classList.remove('boing'),400);return true}
-function packStraightOn(k){return k==='backpack'&&!P.pack&&freeSlot()<0}/* hamilton: full pockets + a backpack on the ground = wear it */
+function nearDrop(){if(!game.me)return null;let best=null,bd=1.9;for(const d of drops){if(d.pending)continue;const dd=Math.hypot(d.x-game.me.pos.x,d.z-game.me.pos.z);if(dd<bd){bd=dd;best=d}}return best}
+function grantItem(k,at){const i=at!=null?at:freeSlot();if(i<0)return false;if(k)game.P.inv[i]=k;store.set('th_player',game.P);renderBag();tapSound();const bb=$('#bBag');bb.classList.remove('boing');void bb.offsetWidth;bb.classList.add('boing');setTimeout(()=>bb.classList.remove('boing'),400);return true}
+function packStraightOn(k){return k==='backpack'&&!game.P.pack&&freeSlot()<0}/* hamilton: full pockets + a backpack on the ground = wear it */
 function takeItem(k){if(packStraightOn(k)){wearPack(true);toast('Backpack on: more room!');return true}return grantItem(k)}
-function pickUp(d){if(freeSlot()<0&&!packStraightOn(d.k)){toast(P.pack?'Your backpack is full':'Your pockets are full');return}
- /* reach down with a hand, same as a whack, so everyone sees the grab */stopEmote();me.yaw=Math.atan2(d.x-me.pos.x,d.z-me.pos.z);me.c.act=null;startAct(me.c,'whack',()=>{});NET.fx(4);
+function pickUp(d){if(freeSlot()<0&&!packStraightOn(d.k)){toast(game.P.pack?'Your backpack is full':'Your pockets are full');return}
+ /* reach down with a hand, same as a whack, so everyone sees the grab */stopEmote();game.me.yaw=Math.atan2(d.x-game.me.pos.x,d.z-game.me.pos.z);game.me.c.act=null;startAct(game.me.c,'whack',()=>{});NET.fx(4);
  if(NET.on&&NET.ws&&NET.ws.readyState===1){d.pending=true;NET.send({t:'pick',id:d.id});setTimeout(()=>{d.pending=false},3000);return}
  removeDrop(d.id);takeItem(d.k)}
 function updateDrops(dt){const now=performance.now();for(const d of[...drops]){if(now>d.exp){removeDrop(d.id);puff&&puff(d.x,d.z,'#fff7e8',8);if(d.mine)toast('Your '+INAME[d.k].toLowerCase()+' washed away');continue}d.g.visible=d.exp-now>20e3||Math.floor(now/180)%2===0;d.t+=dt;d.it.position.y=.14+Math.max(0,Math.sin(d.t*2.2))*.06;d.g.rotation.y+=dt*.6}}
@@ -950,13 +951,13 @@ const EICON={wave:'<svg viewBox="0 0 24 24" fill="#ffd2a8" stroke="#3a2342" stro
  dance:'<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linecap="round"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="3" fill="#ff7ac6"/><circle cx="17.5" cy="16" r="3" fill="#ff7ac6"/></svg>',
  sleep:'<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h7l-7 8h7M14 4h6l-6 7h6"/></svg>',
  sit:'<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v10h11v8M7 13v8M7 9h9"/></svg>'};
-function renderEmotes(){const cur=me&&me.c.emote&&me.c.emote.k;$('#emotes').innerHTML=EMOTES.map(k=>`<button type="button" class="btn ghost ${cur===k?'on':''}" data-em="${k}">${EICON[k]}${cap(k)}</button>`).join('')}
+function renderEmotes(){const cur=game.me&&game.me.c.emote&&game.me.c.emote.k;$('#emotes').innerHTML=EMOTES.map(k=>`<button type="button" class="btn ghost ${cur===k?'on':''}" data-em="${k}">${EICON[k]}${cap(k)}</button>`).join('')}
 // emotes sit in the chat panel now: T opens it without the keyboard
 function toggleEmotes(v){const open=!$('#chatBar').classList.contains('hide'),want=v===undefined?!open:v;if(want)openChat(true);else if(open)closeChat()}
-function doEmote(k){if(!me||hall)return;closeMap();if(me.c.emote&&me.c.emote.k===k){stopEmote();return}me.c.act=null;me.c.emote={k,t:0};NET.fx(6,EMOTES.indexOf(k)+1)}
+function doEmote(k){if(!game.me||hall)return;closeMap();if(game.me.c.emote&&game.me.c.emote.k===k){stopEmote();return}game.me.c.act=null;game.me.c.emote={k,t:0};NET.fx(6,EMOTES.indexOf(k)+1)}
 function react(c,k){c.react={k,t:0,d:{clap:2.2,wave:2.4,shake:1.6,nod:1.6,facepalm:2.4,laugh:2.2}[k]||2}}
-function doReact(k){if(!me||!hall||hall.phase!=='meet')return;react(me.c,k);NET.fx(10,REACTS.indexOf(k)+1)}
-function stopEmote(){if(me&&me.c.emote){me.c.emote=null;NET.fx(6,0)}}
+function doReact(k){if(!game.me||!hall||hall.phase!=='meet')return;react(game.me.c,k);NET.fx(10,REACTS.indexOf(k)+1)}
+function stopEmote(){if(game.me&&game.me.c.emote){game.me.c.emote=null;NET.fx(6,0)}}
 $('#emotes').addEventListener('click',e=>{const b=e.target.closest('[data-em]');if(!b)return;e.preventDefault();doEmote(b.dataset.em);closeChat()});
 
 /* ---------- jump style ---------- */
@@ -966,45 +967,45 @@ const says=[];
 /* the speaker's name sits on a pill at the bubble's top-left corner, in the colour of their top */
 function namePill(name,col){const b=document.createElement('b');b.className='snm';b.textContent=name;col=col||'#ffc93c';b.style.background=col;
  const c=new THREE.Color(col),l=.2126*c.r+.7152*c.g+.0722*c.b;b.style.color=l>.45?'#3a2342':'#fff';return b}
-function speakerName(who){return String((who===me?P.username:who.name||who.c.name)||'').trim()}
-function sayOver(who,text,max){text=String(text||'').replace(/\s+/g,' ').trim().slice(0,max||80);if(!text||!who||!who.c)return;if(who===thomas&&text!=='...')gibberish(text,who.pos.x,who.pos.z);
+function speakerName(who){return String((who===game.me?game.P.username:who.name||who.c.name)||'').trim()}
+function sayOver(who,text,max){text=String(text||'').replace(/\s+/g,' ').trim().slice(0,max||80);if(!text||!who||!who.c)return;if(who===game.thomas&&text!=='...')gibberish(text,who.pos.x,who.pos.z);
  for(let i=says.length-1;i>=0;i--)if(says[i].who===who){says[i].d.remove();says.splice(i,1)}
- if(hall&&hall.phase==='meet'&&(who===me?myId():who.id)===hall.floor)hall.talk=Math.min(6,2+text.length*.06);/* everyone nods along */
- const d=document.createElement('div');d.className='say';const nm=speakerName(who);if(nm){d.classList.add('named');d.append(namePill(nm,who===me?P.app.topC:(who.app&&who.app.topC)||who.c.shirt))}const tx=document.createElement('span');if(who===thomas)tx.append(thHL(text));else tx.textContent=text;d.append(tx);$('#says').appendChild(d);says.push({who,d,life:Math.min(9,3.5+text.length*.08)})}
+ if(hall&&hall.phase==='meet'&&(who===game.me?myId():who.id)===hall.floor)hall.talk=Math.min(6,2+text.length*.06);/* everyone nods along */
+ const d=document.createElement('div');d.className='say';const nm=speakerName(who);if(nm){d.classList.add('named');d.append(namePill(nm,who===game.me?game.P.app.topC:(who.app&&who.app.topC)||who.c.shirt))}const tx=document.createElement('span');if(who===game.thomas)tx.append(thHL(text));else tx.textContent=text;d.append(tx);$('#says').appendChild(d);says.push({who,d,life:Math.min(9,3.5+text.length*.08)})}
 function updateSays(dt){for(let i=says.length-1;i>=0;i--){const s=says[i];s.life-=dt;const c=s.who.c;
  if(s.life<=0||!c||!c.g.parent){s.d.remove();says.splice(i,1);continue}
  c.head.getWorldPosition(V2);V.set(V2.x,V2.y+1.05,V2.z).project(cam);s.d.style.left=(V.x*.5+.5)*gW()+'px';s.d.style.top=Math.max((-V.y*.5+.5)*gH(),s.d.offsetHeight+84)+'px';/* stays clear of the name boxes */s.d.style.opacity=Math.min(1,s.life*2);s.d.style.display=V.z>1?'none':''}}
-function openChat(noKeys){if(mode!=='play')return;if(bagOpen)toggleBag(false);renderEmotes();$('#chatBar').classList.remove('hide');$('#bChat').classList.add('on');
- if(!noKeys&&!(touchMode||matchMedia('(pointer:coarse)').matches))setTimeout(()=>$('#chatIn').focus(),30)}/* on phones the keyboard waits for a tap on the text box, so the emotes stay in view */
+function openChat(noKeys){if(game.mode!=='play')return;if(bagOpen)toggleBag(false);renderEmotes();$('#chatBar').classList.remove('hide');$('#bChat').classList.add('on');
+ if(!noKeys&&!(game.touchMode||matchMedia('(pointer:coarse)').matches))setTimeout(()=>$('#chatIn').focus(),30)}/* on phones the keyboard waits for a tap on the text box, so the emotes stay in view */
 function closeChat(){$('#chatIn').blur();$('#chatBar').classList.add('hide');$('#bChat').classList.remove('on')}
 $('#bChat').onclick=()=>$('#chatBar').classList.contains('hide')?openChat():closeChat();
 $('#chatX').onclick=closeChat;
-$('#chatBar').addEventListener('submit',e=>{e.preventDefault();const t=$('#chatIn').value.replace(/\s+/g,' ').trim().slice(0,80);$('#chatIn').value='';if(t&&me){sayOver(me,t);NET.send({t:'chat',text:t});askThomas(t)}closeChat()});
+$('#chatBar').addEventListener('submit',e=>{e.preventDefault();const t=$('#chatIn').value.replace(/\s+/g,' ').trim().slice(0,80);$('#chatIn').value='';if(t&&game.me){sayOver(game.me,t);NET.send({t:'chat',text:t});askThomas(t)}closeChat()});
 /* talking to Thomas: say something near him and he answers (an AI on the server writes his lines); with other players close by, start with "Thomas" */
 const TH_EAR=5.5;
 /* "follow me": Thomas tags along behind whoever asked for about 15 s, then goes back to his day. Every client sees the chat, so each one runs the same follow. */
 const FOLLOW_RX=/\bfollow me\b/i,FOL_YES=['Lead the way!','Right behind you!','Ooh, an adventure! Go on, go on!','Okay! But no running into the sea.','Where are we going? I love surprises!'],FOL_BYE=['Okay, I have cat things to do now!','That was fun! Back to my rounds.','My paws are tired. See you later!'];
-function wantsFollow(q,t){const th=thomas;if(!th||!q||!q.pos||!FOLLOW_RX.test(t)||th.flee>0)return false;const dd=o=>Math.hypot(o.pos.x-th.pos.x,o.pos.z-th.pos.z);if(dd(q)>TH_EAR)return false;
- const others=[me,...bots].filter(o=>o&&o!==q&&o.pos&&o.c&&o.c.g.parent&&dd(o)<TH_EAR+1.5);return !others.length||/^\s*thomas\b/i.test(t)}
-function startFollow(q){const th=thomas;th.fol={q,until:performance.now()/1000+15};th.c.emote=null;sayOver(th,FOL_YES[Math.floor(Math.random()*FOL_YES.length)]);th.listen=2.5}
+function wantsFollow(q,t){const th=game.thomas;if(!th||!q||!q.pos||!FOLLOW_RX.test(t)||th.flee>0)return false;const dd=o=>Math.hypot(o.pos.x-th.pos.x,o.pos.z-th.pos.z);if(dd(q)>TH_EAR)return false;
+ const others=[game.me,...game.bots].filter(o=>o&&o!==q&&o.pos&&o.c&&o.c.g.parent&&dd(o)<TH_EAR+1.5);return !others.length||/^\s*thomas\b/i.test(t)}
+function startFollow(q){const th=game.thomas;th.fol={q,until:performance.now()/1000+15};th.c.emote=null;sayOver(th,FOL_YES[Math.floor(Math.random()*FOL_YES.length)]);th.listen=2.5}
 function followStep(th,dt){const f=th.fol;if(!f)return false;const q=f.q;if(performance.now()/1000>f.until||!q||!q.c||!q.c.g.parent||Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z)>25){th.fol=null;if(q&&q.c&&q.c.g.parent)sayOver(th,FOL_BYE[Math.floor(Math.random()*FOL_BYE.length)]);return false}
  if(th.talk>0)return false;const dx=q.pos.x-th.pos.x,dz=q.pos.z-th.pos.z,d=Math.hypot(dx,dz);th.c.emote=null;th.folMv=false;th.folSp=.6;
  if(d>1.8){catStep(th,q.pos.x-dx/d*1.4,q.pos.z-dz/d*1.4,d>4?7.6:Math.max(2.2,d*1.9),dt);th.folMv=true;th.folSp=d>4?1.2:.7}th.yaw=turnTo(th.yaw,Math.atan2(dx,dz),dt*(th.folMv?10:6));return true}
-function askThomas(t){const th=thomas;if(!th||!me||mode!=='play'||(hall&&hall.phase==='meet')||th.talk>0||th.flee>0)return;const dd=q=>Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z);if(dd(me)>TH_EAR)return;
- const crowd=bots.some(b=>b.pos&&b.c&&b.c.g.parent&&dd(b)<TH_EAR+1.5);if(crowd&&!/^\s*thomas\b/i.test(t))return;
- if(FOLLOW_RX.test(t)){if(wantsFollow(me,t))startFollow(me);return}/* handled on every client, no AI needed */
+function askThomas(t){const th=game.thomas;if(!th||!game.me||game.mode!=='play'||(hall&&hall.phase==='meet')||th.talk>0||th.flee>0)return;const dd=q=>Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z);if(dd(game.me)>TH_EAR)return;
+ const crowd=game.bots.some(b=>b.pos&&b.c&&b.c.g.parent&&dd(b)<TH_EAR+1.5);if(crowd&&!/^\s*thomas\b/i.test(t))return;
+ if(FOLLOW_RX.test(t)){if(wantsFollow(game.me,t))startFollow(game.me);return}/* handled on every client, no AI needed */
  if(NET.on){if(NET.ws&&NET.ws.readyState===1)NET.send({t:'thomas',text:t,ctx:thomasCtx()});return}
- thomasHear({op:'think',id:myId()});setTimeout(()=>thomasHear({op:'say',id:myId(),text:/\?/.test(t)&&Math.random()<.5?islandFact():smallTalk((P.username||'').trim()||'friend')}),1200)}/* offline demo: no AI, so he answers with his usual lines */
-function thomasCtx(){const nT=trees.filter(t=>Math.hypot(t.x,t.z)<29).length;return{time:($('#clock .t')||{}).textContent||'',trees:nT,palms:trees.length-nT,players:[P.username,...bots.map(b=>b.name||(b.c&&b.c.name))].filter(Boolean).slice(0,6)}}
-function thomasHear(m){const th=thomas;if(!th)return;const q=m.id===myId()?me:party.find(p=>p.id===m.id&&!p.you);th.listenTo=q||th.listenTo;
+ thomasHear({op:'think',id:myId()});setTimeout(()=>thomasHear({op:'say',id:myId(),text:/\?/.test(t)&&Math.random()<.5?islandFact():smallTalk((game.P.username||'').trim()||'friend')}),1200)}/* offline demo: no AI, so he answers with his usual lines */
+function thomasCtx(){const nT=trees.filter(t=>Math.hypot(t.x,t.z)<29).length;return{time:($('#clock .t')||{}).textContent||'',trees:nT,palms:trees.length-nT,players:[game.P.username,...game.bots.map(b=>b.name||(b.c&&b.c.name))].filter(Boolean).slice(0,6)}}
+function thomasHear(m){const th=game.thomas;if(!th)return;const q=m.id===myId()?game.me:game.party.find(p=>p.id===m.id&&!p.you);th.listenTo=q||th.listenTo;
  if(m.op==='think'){th.listen=15;th.c.emote=null;sayOver(th,'...');const sy=says[says.length-1];if(sy&&sy.who===th){sy.life=15;sy.d.classList.add('think')}return}
  if(m.op==='say'&&m.text){sayOver(th,m.text,170);th.listen=Math.min(9,2.5+m.text.length*.06)}}
 $('#chatIn').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();closeChat()}});
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||paused)return;if(e.code==='Enter'&&mode==='play'&&!placing&&!target){e.preventDefault();e.stopImmediatePropagation();openChat()}},true);
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||game.paused)return;if(e.code==='Enter'&&game.mode==='play'&&!placing&&!target){e.preventDefault();e.stopImmediatePropagation();openChat()}},true);
 
 /* ---------- passport: tap a name at the top ---------- */
-function myHomeIsland(){return Object.values(DB.islands()).filter(i=>i.owner===P.id||(NET.pid&&i.owner===NET.pid)).sort((a,b)=>(b.created||0)-(a.created||0))[0]||null}
-function myHome(){const mine=Object.values(DB.islands()).filter(i=>i.owner===P.id||(NET.pid&&i.owner===NET.pid)).sort((a,b)=>(b.created||0)-(a.created||0));return mine.length?mine[0].name:''}
+function myHomeIsland(){return Object.values(DB.islands()).filter(i=>i.owner===game.P.id||(NET.pid&&i.owner===NET.pid)).sort((a,b)=>(b.created||0)-(a.created||0))[0]||null}
+function myHome(){const mine=Object.values(DB.islands()).filter(i=>i.owner===game.P.id||(NET.pid&&i.owner===NET.pid)).sort((a,b)=>(b.created||0)-(a.created||0));return mine.length?mine[0].name:''}
 const PS={r:null,scene:null,cam:null,c:null,yaw:0,drag:null,open:false};
 function passScene(){if(PS.r)return;PS.r=new THREE.WebGLRenderer({antialias:true,alpha:true});PS.r.setPixelRatio(Math.min(devicePixelRatio,2));
  PS.scene=new THREE.Scene();PS.scene.add(new THREE.HemisphereLight(0xfff4e0,0x6fb6c8,.8));const d=new THREE.DirectionalLight(0xfff0d0,.75);d.position.set(2,4,5);PS.scene.add(d);
@@ -1013,32 +1014,32 @@ function passScene(){if(PS.r)return;PS.r=new THREE.WebGLRenderer({antialias:true
  el.addEventListener('pointerdown',e=>{PS.drag=gp(e).x;el.setPointerCapture(e.pointerId)});
  el.addEventListener('pointermove',e=>{if(PS.drag===null)return;const x=gp(e).x;PS.yaw+=(x-PS.drag)*.014;PS.drag=x});
  el.addEventListener('pointerup',()=>PS.drag=null);el.addEventListener('pointercancel',()=>PS.drag=null)}
-const friends=()=>P.friends||(P.friends=[]),isFriend=id=>friends().some(f=>f.id===id);
+const friends=()=>game.P.friends||(game.P.friends=[]),isFriend=id=>friends().some(f=>f.id===id);
 const fmtSeen=t=>{if(!t)return'A while ago';const d=new Date(t),n=new Date(),hm=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
  if(d.toDateString()===n.toDateString())return'Today, '+hm;const y=new Date(n-864e5);if(d.toDateString()===y.toDateString())return'Yesterday, '+hm;return d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+', '+hm};
 function friendSnap(pl){return{id:pl.id,name:pl.name,app:pl.app,home:pl.home||'',level:pl.level||1,seen:Date.now()}}
 // friends you're playing with keep their saved passport up to date
-let fSync=0;function syncFriends(dt){fSync-=dt;if(fSync>0||!P||!P.friends||!P.friends.length)return;fSync=5;let ch=false;
- for(const pl of party){if(pl.you)continue;const i=P.friends.findIndex(f=>f.id===pl.id);if(i>=0){P.friends[i]={...P.friends[i],...friendSnap(pl)};ch=true}}if(ch)store.set('th_player',P)}
+let fSync=0;function syncFriends(dt){fSync-=dt;if(fSync>0||!game.P||!game.P.friends||!game.P.friends.length)return;fSync=5;let ch=false;
+ for(const pl of game.party){if(pl.you)continue;const i=game.P.friends.findIndex(f=>f.id===pl.id);if(i>=0){game.P.friends[i]={...game.P.friends[i],...friendSnap(pl)};ch=true}}if(ch)store.set('th_player',game.P)}
 function renderFriendBtn(){const b=$('#pFriend'),id=PS.id,pl=PS.pl;b.classList.toggle('hide',!id||PS.you);if(!id||PS.you)return;
  const f=isFriend(id);b.className='btn '+(PS.unf?'':f?'ghost':'sun');b.textContent=PS.unf?'Remove friend?':f?'★ Friends':'+ Add Friend'}
 $('#pFriend').onclick=()=>{const id=PS.id;if(!id)return;
- if(!isFriend(id)){const pl=party.find(p=>p.id===id);if(!pl)return;friends().push({...friendSnap(pl),added:Date.now()});save('friend');toast(pl.name+' is now your friend!');PS.unf=false}
+ if(!isFriend(id)){const pl=game.party.find(p=>p.id===id);if(!pl)return;friends().push({...friendSnap(pl),added:Date.now()});save('friend');toast(pl.name+' is now your friend!');PS.unf=false}
  else if(!PS.unf){PS.unf=true;clearTimeout(PS.unfT);PS.unfT=setTimeout(()=>{PS.unf=false;renderFriendBtn()},3000)}
- else{const f=friends().find(f=>f.id===id);P.friends=friends().filter(f=>f.id!==id);save('friend');toast('Removed '+(f?f.name:'them')+' from friends');PS.unf=false;if(!$('#mFList').dataset.from)renderFList()}
+ else{const f=friends().find(f=>f.id===id);game.P.friends=friends().filter(f=>f.id!==id);save('friend');toast('Removed '+(f?f.name:'them')+' from friends');PS.unf=false;if(!$('#mFList').dataset.from)renderFList()}
  renderFriendBtn()};
-function renderFList(){const fl=friends(),el=$('#flist');$('#bSim').classList.toggle('hide',NET.on||!island||party.length>=4);
+function renderFList(){const fl=friends(),el=$('#flist');$('#bSim').classList.toggle('hide',NET.on||!game.island||game.party.length>=4);
  if(!fl.length){el.innerHTML='<p class="fempty">No friends yet. Tap a player\'s name at the top of the screen to open their passport, then press Add Friend.</p>';return}
- el.innerHTML=fl.slice().sort((a,b)=>(party.some(p=>p.id===b.id)-party.some(p=>p.id===a.id))||a.name.localeCompare(b.name)).map(f=>{const a=fixApp({...(f.app||{})}),here=party.some(p=>p.id===f.id);
+ el.innerHTML=fl.slice().sort((a,b)=>(game.party.some(p=>p.id===b.id)-game.party.some(p=>p.id===a.id))||a.name.localeCompare(b.name)).map(f=>{const a=fixApp({...(f.app||{})}),here=game.party.some(p=>p.id===f.id);
   return`<button class="btn ghost frow" data-fid="${esc(f.id)}"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="fi"><span class="fn">${esc(f.name)}</span><span class="fh">${esc(f.home||'Home island not set')}</span></div>${here?'<span class="on">● Here now</span>':''}</button>`}).join('')}
 $('#flist').addEventListener('click',e=>{const b=e.target.closest('[data-fid]');if(b)openPassport(b.dataset.fid)});
-function openPassport(id){let pl=party.find(p=>p.id===id),off=null;if(!pl){off=friends().find(f=>f.id===id);if(!off)return;pl=off}passScene();
- const you=!!pl.you,app=you?P.app:pl.app,name=you?(P.username||'You'):pl.name,home=you?myHome():pl.home;PS.id=id;PS.you=you;PS.unf=false;
- if(PS.c)PS.scene.remove(PS.c.g);PS.c=buildChar(app||{});setHeld(PS.c,you?P.eq:pl.c&&pl.c.heldK);PS.scene.add(PS.c.g);PS.yaw=-.35;
- $('#pName').textContent=name;$('#pHome').textContent=home||'Not set yet';$('#pHomeEdit').classList.toggle('hide',!(you&&myHomeIsland()));$('#pHomeForm').classList.add('hide');$('#pHome').classList.remove('hide');$('#pLv').textContent=you?P.level:pl.level;
- $('#pSinceRow').classList.toggle('hide',!you);$('#pSince').textContent=you?new Date(P.created||Date.now()).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
- $('#pSeen').textContent=off?fmtSeen(off.seen):'Online now';renderFriendBtn();{const rl=off?null:roleOf(id);$('#pRoleRow').classList.toggle('hide',!rl);if(rl)$('#pRole').textContent=ROLE_NAME[rl]}$('#bAdmin').classList.toggle('hide',!(you&&isAdminMe()&&!hall&&mode==='play'));$('#bSet').classList.toggle('hide',!you);
- ['#pCustom','#pEdit','#pActs'].forEach(q=>$(q).classList.toggle('hide',!you));$('#pNameForm').classList.add('hide');$('.pnrow').classList.remove('hide');$('#pStamp').textContent=home||(island&&island.name)||'Tidehollow';
+function openPassport(id){let pl=game.party.find(p=>p.id===id),off=null;if(!pl){off=friends().find(f=>f.id===id);if(!off)return;pl=off}passScene();
+ const you=!!pl.you,app=you?game.P.app:pl.app,name=you?(game.P.username||'You'):pl.name,home=you?myHome():pl.home;PS.id=id;PS.you=you;PS.unf=false;
+ if(PS.c)PS.scene.remove(PS.c.g);PS.c=buildChar(app||{});setHeld(PS.c,you?game.P.eq:pl.c&&pl.c.heldK);PS.scene.add(PS.c.g);PS.yaw=-.35;
+ $('#pName').textContent=name;$('#pHome').textContent=home||'Not set yet';$('#pHomeEdit').classList.toggle('hide',!(you&&myHomeIsland()));$('#pHomeForm').classList.add('hide');$('#pHome').classList.remove('hide');$('#pLv').textContent=you?game.P.level:pl.level;
+ $('#pSinceRow').classList.toggle('hide',!you);$('#pSince').textContent=you?new Date(game.P.created||Date.now()).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
+ $('#pSeen').textContent=off?fmtSeen(off.seen):'Online now';renderFriendBtn();{const rl=off?null:roleOf(id);$('#pRoleRow').classList.toggle('hide',!rl);if(rl)$('#pRole').textContent=ROLE_NAME[rl]}$('#bAdmin').classList.toggle('hide',!(you&&isAdminMe()&&!hall&&game.mode==='play'));$('#bSet').classList.toggle('hide',!you);
+ ['#pCustom','#pEdit','#pActs'].forEach(q=>$(q).classList.toggle('hide',!you));$('#pNameForm').classList.add('hide');$('.pnrow').classList.remove('hide');$('#pStamp').textContent=home||(game.island&&game.island.name)||'Tidehollow';
  openModal('mPass');PS.open=true}
 function renderPassport(dt){if(!PS.open||!PS.c)return;if($('#mPass').classList.contains('hide')){PS.open=false;return}
  const el=$('#pPhoto'),w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;
@@ -1047,33 +1048,33 @@ function renderPassport(dt){if(!PS.open||!PS.c)return;if($('#mPass').classList.c
  PS.c.g.rotation.y=PS.yaw;animChar(PS.c,dt,false);
  const ow=OL.w.value,oa=OL.asp.value;OL.w.value=4/h;OL.asp.value=w/h;PS.r.render(PS.scene,PS.cam);OL.w.value=ow;OL.asp.value=oa}
 /* settings (hamilton): sound on/off; keep the inventory open while picking items (off by default: it closes after a pick) */
-P.set=Object.assign({sound:true,keepBag:false},P.set||{});
-$('#bSet').onclick=()=>{$('#setSound').checked=P.set.sound!==false;$('#setBag').checked=!!P.set.keepBag;openModal('mSet')};
-$('#setSound').onchange=e=>{P.set.sound=e.target.checked;store.set('th_player',P);if(P.set.sound)tapSound()};
-$('#setBag').onchange=e=>{P.set.keepBag=e.target.checked;store.set('th_player',P)};
-function bagPick(k){equip(k);if(!P.set.keepBag&&bagOpen)toggleBag(false)}
-function openMine(){const m=party.find(p=>p.you);if(m&&mode==='play')openPassport(m.id)}
+game.P.set=Object.assign({sound:true,keepBag:false},game.P.set||{});
+$('#bSet').onclick=()=>{$('#setSound').checked=game.P.set.sound!==false;$('#setBag').checked=!!game.P.set.keepBag;openModal('mSet')};
+$('#setSound').onchange=e=>{game.P.set.sound=e.target.checked;store.set('th_player',game.P);if(game.P.set.sound)tapSound()};
+$('#setBag').onchange=e=>{game.P.set.keepBag=e.target.checked;store.set('th_player',game.P)};
+function bagPick(k){equip(k);if(!game.P.set.keepBag&&bagOpen)toggleBag(false)}
+function openMine(){const m=game.party.find(p=>p.you);if(m&&game.mode==='play')openPassport(m.id)}
 /* the mayor renames their home island */
 $('#pHomeEdit').onclick=()=>{const h=myHomeIsland();if(!h)return;$('#pHome').classList.add('hide');$('#pHomeEdit').classList.add('hide');const f=$('#pHomeForm'),i=$('#pHomeIn');f.classList.remove('hide');i.value=h.name||'';i.focus();i.select()};
 $('#pHomeForm').addEventListener('submit',async e=>{e.preventDefault();const h=myHomeIsland(),n=$('#pHomeIn').value.replace(/[^\w ]/g,'').replace(/\s+/g,' ').trim().slice(0,20),b=e.target.querySelector('button');if(!h||!n)return;
- const done=nm=>{h.name=nm;DB.putIsland(h);if(island&&island.code===h.code){island.name=nm;renderHUD()}$('#pHome').textContent=nm;$('#pStamp').textContent=nm;$('#pHomeForm').classList.add('hide');$('#pHome').classList.remove('hide');$('#pHomeEdit').classList.remove('hide');toast('Your island is now called '+nm)};
+ const done=nm=>{h.name=nm;DB.putIsland(h);if(game.island&&game.island.code===h.code){game.island.name=nm;renderHUD()}$('#pHome').textContent=nm;$('#pStamp').textContent=nm;$('#pHomeForm').classList.add('hide');$('#pHome').classList.remove('hide');$('#pHomeEdit').classList.remove('hide');toast('Your island is now called '+nm)};
  if(n===h.name)return done(n);if(!NET.on)return done(n);b.disabled=true;
  try{const r=await NET.api('/api/island/'+encodeURIComponent(h.code)+'/rename',{token:NET.token,name:n});done(r.name)}catch(err){toast(err.message==='sheet_update_needed'?'Renaming islands isn\'t switched on yet':err.message==='not_mayor'?'Only the mayor can rename it':'Could not rename: '+err.message)}finally{b.disabled=false}});
-$('#pEdit').onclick=()=>{$('.pnrow').classList.add('hide');const f=$('#pNameForm'),i=$('#pNameIn');f.classList.remove('hide');i.value=(P.username||'').trim();i.focus();i.select()};
+$('#pEdit').onclick=()=>{$('.pnrow').classList.add('hide');const f=$('#pNameForm'),i=$('#pNameIn');f.classList.remove('hide');i.value=(game.P.username||'').trim();i.focus();i.select()};
 $('#pNameIn').addEventListener('input',e=>{const v=e.target.value.replace(/[^\w ]/g,'').slice(0,14);if(v!==e.target.value)e.target.value=v});
 $('#pNameIn').addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();$('#pNameForm').classList.add('hide');$('.pnrow').classList.remove('hide')}});
 $('#pNameForm').addEventListener('submit',async e=>{e.preventDefault();const u=$('#pNameIn').value.replace(/\s+/g,' ').trim(),b=e.target.querySelector('button');
  const done=()=>{$('#pNameForm').classList.add('hide');$('.pnrow').classList.remove('hide');$('#pNameIn').blur()};
- if(u===(P.username||'').trim()){done();return}if(u.length<2){toast('Names need at least 2 letters or numbers');return}
- b.disabled=true;try{if(NET.on&&NET.token)await NET.api('/api/profile',{token:NET.token,username:u,app:P.app});
-  P.username=u;NET.saveSess();save('rename',true);const ps=me&&{pos:me.pos.clone(),yaw:me.yaw};makeMe();if(ps){me.pos.copy(ps.pos);me.yaw=ps.yaw}NET.send({t:'look',app:P.app,name:u});renderHUD();
+ if(u===(game.P.username||'').trim()){done();return}if(u.length<2){toast('Names need at least 2 letters or numbers');return}
+ b.disabled=true;try{if(NET.on&&NET.token)await NET.api('/api/profile',{token:NET.token,username:u,app:game.P.app});
+  game.P.username=u;NET.saveSess();save('rename',true);const ps=game.me&&{pos:game.me.pos.clone(),yaw:game.me.yaw};makeMe();if(ps){game.me.pos.copy(ps.pos);game.me.yaw=ps.yaw}NET.send({t:'look',app:game.P.app,name:u});renderHUD();
   $('#pName').textContent=u;done();toast('You\'re now '+u)}catch(err){toast('Could not change your name: '+err.message)}finally{b.disabled=false}});
 $('#mPass').addEventListener('pointerdown',e=>{if(!e.target.closest('.card'))closeModals()});
 $('#hud').addEventListener('animationend',e=>{if(e.animationName==='pop'&&e.target.classList.contains('pb'))e.target.classList.add('seen')});
-$('#hud').addEventListener('click',e=>{const b=e.target.closest('.pb');if(b&&mode==='play')openPassport(b.dataset.id)});
+$('#hud').addEventListener('click',e=>{const b=e.target.closest('.pb');if(b&&game.mode==='play')openPassport(b.dataset.id)});
 
 /* ---------- Thomas, the island cat ---------- */
-let thomas=null,camShake=0;
+let camShake=0;game.thomas=null;
 function buildCat(){const fur='#f4a04f',a={legacy:true,height:.86,head:'wide',skin:fur,hair:'none',brows:'soft',eyes:'dot',eyeC:'#2f9c5a',nose:'none',mouth:'none',wear:'none',top:'tee',topC:'#2ec4b6',botC:fur,shoeC:'#fff1e0'};
  const c=buildChar(a,'Thomas'),H=c.head,F=tm(fur),cream=tm('#fff1e0'),pink=tm('#ff9fb4'),dk=tm('#c8742c'),ink=tm('#2a1e2e');
  for(const o of[...H.children])if(o.isMesh&&o.scale.x===.07&&o.scale.y===.1)o.visible=false;// people ears off, cat ears on
@@ -1089,7 +1090,7 @@ function buildCat(){const fur='#f4a04f',a={legacy:true,height:.86,head:'wide',sk
  addOutline(c.rig);c.tail=tail;catFace(c,H,ink);return c}
 function catPath(seed){const r=mulberry(seed^0x5eed);/* he roams the grass, the beach, the dock and a little way into the shallows */const ok=(x,z)=>(onDock(x,z)||onRamp(x,z)||Math.hypot(x,z)<Math.min(39.5*shapeF(Math.atan2(z,x)),swimLimit(x,z)-1.2))&&!colliders.some(c=>!c.cat&&c!==mailbox&&c.x<900&&Math.hypot(c.x-x,c.z-z)<(c.r||0)+.9);/* only things every player has (your own mailbox and rooms don't count) */
  const clear=(a,b)=>{const d=Math.hypot(b.x-a.x,b.z-a.z),n=Math.ceil(d/.5);for(let i=1;i<=n;i++){const t=i/n;if(!ok(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t))return false}return true};
- let st=null;for(let k=0;k<200&&!st;k++){const[x,z]=polar(Math.sqrt(r())*18,r()*6.28);if(ok(x,z))st={x,z}}if(!st)st={x:0,z:0};{const hm=civic.npc&&civic.npc.thomas;if(hm){const d={x:hm.x+Math.sin(hm.rot||0)*3.1,z:hm.z+Math.cos(hm.rot||0)*3.1};if(ok(d.x,d.z))st=d}}/* with a home, every loop of his walk starts and ends at his door */
+ let st=null;for(let k=0;k<200&&!st;k++){const[x,z]=polar(Math.sqrt(r())*18,r()*6.28);if(ok(x,z))st={x,z}}if(!st)st={x:0,z:0};{const hm=game.civic.npc&&game.civic.npc.thomas;if(hm){const d={x:hm.x+Math.sin(hm.rot||0)*3.1,z:hm.z+Math.cos(hm.rot||0)*3.1};if(ok(d.x,d.z))st=d}}/* with a home, every loop of his walk starts and ends at his door */
  /* paths players lay (hamilton): the more path the island has, the more of his walks follow it. Sorted, so every player works out the same route */
  const pk=[...pathSet].sort(),pw=Math.min(.8,pk.length/50),pc=k=>{const[x,z]=k.split(',').map(Number);return{x:x+.5,z:z+.5}};
  const onPath=last=>{const near_=pk.filter(k=>{const c=pc(k);return Math.hypot(c.x-last.x,c.z-last.z)<14});if(near_.length<3)return null;
@@ -1102,7 +1103,7 @@ function catPath(seed){const r=mulberry(seed^0x5eed);/* he roams the grass, the 
   if(i%7===3){/* an outing: down to the shore and into the shallows, or along the dock */const toDock=r()<.35,va=(r()-.5)*.8,vb=(r()-.5)*1.4;
    if(toDock&&dock){const a=dockW(-1.6,va),b=dockW(DOCK_L-1.2,vb);if(clear(last,a)){pts.push(a,b,a);continue}}
    const ang=Math.atan2(last.z,last.x)+(r()-.5)*.6;for(const R of[37.8,36,33.5,31]){const c={x:Math.cos(ang)*R*shapeF(ang),z:Math.sin(ang)*R*shapeF(ang)};if(ok(c.x,c.z)&&clear(last,c)){nx=c;break}}}
-  {const hm=civic.npc&&civic.npc.thomas;if(hm&&i%5===2){const door={x:hm.x+Math.sin(hm.rot||0)*3.1,z:hm.z+Math.cos(hm.rot||0)*3.1};if(ok(door.x,door.z)&&clear(last,door)){pts.push(door);continue}}}/* he pops home now and then */
+  {const hm=game.civic.npc&&game.civic.npc.thomas;if(hm&&i%5===2){const door={x:hm.x+Math.sin(hm.rot||0)*3.1,z:hm.z+Math.cos(hm.rot||0)*3.1};if(ok(door.x,door.z)&&clear(last,door)){pts.push(door);continue}}}/* he pops home now and then */
   if(pk.length>=3&&r()<pw){const w=onPath(last);if(w){pts.push(...w);continue}}
   for(let k=0;k<40&&!nx;k++){const a=r()*6.28,d=3+r()*7,c={x:last.x+Math.cos(a)*d,z:last.z+Math.sin(a)*d};if(ok(c.x,c.z)&&Math.hypot(c.x,c.z)<27*shapeF(Math.atan2(c.z,c.x))&&clear(last,c))nx=c}if(!nx)break;pts.push(nx)}/* everyday wandering stays mostly on the grass */
  const route=pts.concat(pts.slice(0,-1).reverse()),legs=[];let t=0;
@@ -1114,25 +1115,25 @@ function catAt(pa,tm){let s=((tm%pa.total)+pa.total)%pa.total;for(const L of pa.
    The clock: the server's time from welcome (NET.skew). The island: whenever anything he walks around changes, every phone re-plans after the same pause */
 const wNow=()=>Date.now()+(NET.skew||0);
 let thSig='',thSigT=0;
-function thomasSync(dt){if(!thomas||!island)return;thSigT-=dt;if(thSigT>0)return;thSigT=1;
+function thomasSync(dt){if(!game.thomas||!game.island)return;thSigT-=dt;if(thSigT>0)return;thSigT=1;
  let n=0,sx=0;for(const c of colliders)if(!c.cat&&c!==mailbox&&c.x<900){n++;sx+=Math.round(c.x*10)+Math.round(c.z*7)}
- const sig=n+'|'+sx+'|'+pathSet.size+'|'+JSON.stringify(civic.npc||{})+'|'+(dock?[dock.x,dock.z,dock.rot].join():'-');
- if(sig!==thSig){thSig=sig;clearTimeout(thomasSync.t);thomasSync.t=setTimeout(()=>{if(thomas&&island)thomas.path=catPath(island.seed)},1500)}}
-function makeThomas(seed){thSig='';if(thomas)scene.remove(thomas.c.g);const c=buildCat(),path=catPath(seed),s=catAt(path,wNow()/1000);
- c.h=c.h||.9;thomas={c,path,pos:new THREE.Vector3(s.x,0,s.z),yaw:s.yaw,talk:0,flee:0,cat:true};thomas.col={x:s.x,z:s.z,r:.42,cat:true};colliders.push(thomas.col);scene.add(c.g)}
+ const sig=n+'|'+sx+'|'+pathSet.size+'|'+JSON.stringify(game.civic.npc||{})+'|'+(dock?[dock.x,dock.z,dock.rot].join():'-');
+ if(sig!==thSig){thSig=sig;clearTimeout(thomasSync.t);thomasSync.t=setTimeout(()=>{if(game.thomas&&game.island)game.thomas.path=catPath(game.island.seed)},1500)}}
+function makeThomas(seed){thSig='';if(game.thomas)scene.remove(game.thomas.c.g);const c=buildCat(),path=catPath(seed),s=catAt(path,wNow()/1000);
+ c.h=c.h||.9;game.thomas={c,path,pos:new THREE.Vector3(s.x,0,s.z),yaw:s.yaw,talk:0,flee:0,cat:true};game.thomas.col={x:s.x,z:s.z,r:.42,cat:true};colliders.push(game.thomas.col);scene.add(c.g)}
 const turnTo=(a,b,k)=>{let d=b-a;d=Math.atan2(Math.sin(d),Math.cos(d));return a+d*Math.min(1,k)};
 // someone close by holding the axe scares him off
-function nearTh(th){let best=null,bd=th.nearQ?3.6:3;for(const q of[me,...bots]){if(!q||!q.c||!q.c.g.parent||(q===me&&mode!=='play'))continue;const d=Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z);if(d<bd){bd=d;best=q}}th.nearQ=best;return best}
-function threatOf(th){for(const q of[me,...bots]){if(!q||!q.c||q.c.heldK!=='axe'||(q===me&&mode!=='play'))continue;if(Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z)<(th.scaredOf===q?14:7))return q}return null}// once he's running he keeps going until there's real space between you
+function nearTh(th){let best=null,bd=th.nearQ?3.6:3;for(const q of[game.me,...game.bots]){if(!q||!q.c||!q.c.g.parent||(q===game.me&&game.mode!=='play'))continue;const d=Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z);if(d<bd){bd=d;best=q}}th.nearQ=best;return best}
+function threatOf(th){for(const q of[game.me,...game.bots]){if(!q||!q.c||q.c.heldK!=='axe'||(q===game.me&&game.mode!=='play'))continue;if(Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z)<(th.scaredOf===q?14:7))return q}return null}// once he's running he keeps going until there's real space between you
 function catStep(th,tx,tz,sp,dt){// move toward a point at a capped speed, sliding round trees and staying on land
  const dx=tx-th.pos.x,dz=tz-th.pos.z,d=Math.hypot(dx,dz);if(d<1e-4)return 0;const st=Math.min(d,sp*dt);let nx=th.pos.x+dx/d*st,nz=th.pos.z+dz/d*st;
  for(const c of colliders){if(c===th.col)continue;const ex=nx-c.x,ez=nz-c.z,e=Math.hypot(ex,ez),m=.42+(c.r||0);if(e<m&&e>1e-4){nx=c.x+ex/e*m;nz=c.z+ez/e*m}}
  if(!onDock(nx,nz)&&!onRamp(nx,nz)){const r=Math.hypot(nx,nz),R=swimLimit(nx,nz)-.8;if(r>R){nx*=R/r;nz*=R/r}}
  th.pos.x=nx;th.pos.z=nz;return st}
-function photog(th){if(me&&mode==='play'&&P.eq==='camera'&&me.c.camT>.9&&Math.hypot(me.pos.x-th.pos.x,me.pos.z-th.pos.z)<12)return me;for(const b of bots)if(b.c&&b.c.heldK==='camera'&&Math.hypot(b.pos.x-th.pos.x,b.pos.z-th.pos.z)<12)return b;return null}
+function photog(th){if(game.me&&game.mode==='play'&&game.P.eq==='camera'&&game.me.c.camT>.9&&Math.hypot(game.me.pos.x-th.pos.x,game.me.pos.z-th.pos.z)<12)return game.me;for(const b of game.bots)if(b.c&&b.c.heldK==='camera'&&Math.hypot(b.pos.x-th.pos.x,b.pos.z-th.pos.z)<12)return b;return null}
 const YELLS=['Meow!!','!@%!#@','HISS HISS','MRRROWW!','Put that DOWN!','#$%&!!','Not the stick!!','Hsssss!','Leave me ALONE!','Mew?! MEW!!'];
-function updateThomas(dt){const th=thomas;if(!th)return;if(hall&&hall.phase==='meet'&&hallThomas(th,dt))return;const s=catAt(th.path,wNow()/1000);let moving=false,spd=.5;
- const thr=threatOf(th);th.scaredOf=thr;if(thr&&thr===me)th.chasedMe=Date.now();
+function updateThomas(dt){const th=game.thomas;if(!th)return;if(hall&&hall.phase==='meet'&&hallThomas(th,dt))return;const s=catAt(th.path,wNow()/1000);let moving=false,spd=.5;
+ const thr=threatOf(th);th.scaredOf=thr;if(thr&&thr===game.me)th.chasedMe=Date.now();
  if(thr){th.fol=null;// run away, fast
   if(th.talk>0){th.talk=0;th.pages=null;$('#bubble').classList.add('hide')}th.c.emote=null;th.mim=false;th.flee=1.5;
   let ax=th.pos.x-thr.pos.x,az=th.pos.z-thr.pos.z,l=Math.hypot(ax,az)||1;ax/=l;az/=l;
@@ -1142,10 +1143,10 @@ function updateThomas(dt){const th=thomas;if(!th)return;if(hall&&hall.phase==='m
   catStep(th,th.pos.x+ax*3,th.pos.z+az*3,8.6,dt);th.yaw=turnTo(th.yaw,Math.atan2(ax,az),dt*14);moving=true;spd=1.5}
  else if(th.fol&&followStep(th,dt)){th.yell=0;moving=th.folMv;spd=th.folSp}
  else{th.yell=0;
- if(th.flee>0){th.flee-=dt;if(th.flee>0&&me)th.yaw=turnTo(th.yaw,Math.atan2(me.pos.x-th.pos.x,me.pos.z-th.pos.z),dt*6)}// catches his breath, watching you
+ if(th.flee>0){th.flee-=dt;if(th.flee>0&&game.me)th.yaw=turnTo(th.yaw,Math.atan2(game.me.pos.x-th.pos.x,game.me.pos.z-th.pos.z),dt*6)}// catches his breath, watching you
  // a friendly cat: when someone right next to him does an emote, he does it with them
  let src=null;const near_=q=>Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z)<4.5;
- if(th.flee<=0){if(me&&mode==='play'&&me.c.emote&&near_(me))src=me;else for(const b of bots)if(b.c.emote&&near_(b)){src=b;break}}
+ if(th.flee<=0){if(game.me&&game.mode==='play'&&game.me.c.emote&&near_(game.me))src=game.me;else for(const b of game.bots)if(b.c.emote&&near_(b)){src=b;break}}
  if(src){th.mim=true}else if(th.mim){th.mim=false;th.c.emote=null}
  if(th.flee>0){}
  else if(th.mim&&th.talk<=0){// joins in: steps to your side with a little space, then faces the camera
@@ -1154,24 +1155,24 @@ function updateThomas(dt){const th=thomas;if(!th)return;if(hall&&hall.phase==='m
   else{if(!th.c.emote||th.c.emote.k!==src.c.emote.k)th.c.emote={k:src.c.emote.k,t:0};if(th.c.emote.k!=='sleep')th.yaw=turnTo(th.yaw,Math.atan2(cam.position.x-th.pos.x,cam.position.z-th.pos.z),dt*6)}}
  else if(th.talk>0){th.talk-=dt;if((th.pages&&th.pages.length)||th.sticky)th.talk=Math.max(th.talk,1.2);/* tutorials and missions wait for you: action or walking away ends them */th.yaw=turnTo(th.yaw,th.talkYaw,dt*8);if(th.talk<=0)$('#bubble').classList.add('hide')}
  else if(th.listen>0){th.listen-=dt;const q=th.listenTo;if(q&&q.pos)th.yaw=turnTo(th.yaw,Math.atan2(q.pos.x-th.pos.x,q.pos.z-th.pos.z),dt*6)}/* stops and looks at whoever is talking to him */
- else if(photog(th)){const q=photog(th),lx=q===me?cam.position.x:q.pos.x,lz=q===me?cam.position.z:q.pos.z;th.yaw=turnTo(th.yaw,Math.atan2(lx-th.pos.x,lz-th.pos.z),dt*6)}// stops and looks into the lens
+ else if(photog(th)){const q=photog(th),lx=q===game.me?cam.position.x:q.pos.x,lz=q===game.me?cam.position.z:q.pos.z;th.yaw=turnTo(th.yaw,Math.atan2(lx-th.pos.x,lz-th.pos.z),dt*6)}// stops and looks into the lens
  else if(nearTh(th)){const q=th.nearQ;th.yaw=turnTo(th.yaw,Math.atan2(q.pos.x-th.pos.x,q.pos.z-th.pos.z),dt*6)}/* someone came close: he stops and looks at them until they leave */
  else{const dx=s.x-th.pos.x,dz=s.z-th.pos.z,d=Math.hypot(dx,dz);
   // follow his route smoothly; if he fell behind (after a chat, an emote or a scare) he trots to catch up instead of jumping
-  const blocked=me&&mode==='play'&&Math.hypot(me.pos.x-th.pos.x,me.pos.z-th.pos.z)<.95&&((me.pos.x-th.pos.x)*dx+(me.pos.z-th.pos.z)*dz)>0;// you're in his way: he waits
+  const blocked=game.me&&game.mode==='play'&&Math.hypot(game.me.pos.x-th.pos.x,game.me.pos.z-th.pos.z)<.95&&((game.me.pos.x-th.pos.x)*dx+(game.me.pos.z-th.pos.z)*dz)>0;// you're in his way: he waits
   th.lagT=d>1.5?(th.lagT||0)+dt:0;if(d>14||th.lagT>8){th.pos.x=s.x;th.pos.z=s.z;th.lagT=0;th.by=undefined}/* fell well behind (stuck on a building, a long chat): he pops back onto his route, so every player sees him in the same spot */else if(!blocked&&d>.01){const sp=d>1.5?3.4:Math.max(1.7,d*4);catStep(th,s.x,s.z,sp,dt);spd=d>1.5?.9:.5}
   moving=!blocked&&(d>.08||s.moving);if(d>.15&&!blocked)th.yaw=turnTo(th.yaw,Math.atan2(dx,dz),dt*8);else if(!blocked&&s.moving)th.yaw=turnTo(th.yaw,s.yaw,dt*8)}}
  th.c.swim=isSwim(th.pos.x,th.pos.z);th.c.swimMove=moving;th.pos.y=baseY(th,dt);th.c.g.position.copy(th.pos);th.c.g.rotation.y=th.yaw;th.col.x=th.pos.x;th.col.z=th.pos.z;
- animChar(th.c,dt,moving,spd);if(thr){const A=th.c.arms,w=Math.sin(T*19);A[0].rotation.z=-2.5+w*.55;A[1].rotation.z=2.5+w*.55;A[0].rotation.x=A[1].rotation.x=Math.sin(T*11)*.3}/* arms flailing as he runs */if(th.talk>0){const k=Math.min(1,th.talk,TALK-th.talk);th.c.head.rotation.x=(Math.sin(T*6)*.035+.03)*k;th.c.head.rotation.z+=Math.sin(T*3)*.015*k/* a gentle nod, not a sway */}else th.c.head.rotation.x=0;th.c.tail.rotation.y=Math.sin(T*(thr?9:2.6))*.4;th.c.tail.rotation.x=(thr?-.9:-.15)+Math.sin(T*1.7)*.12;
- {const tk=th.talk>0;if(th.c.tag)th.c.tag.visible=!tk;if(me&&me.c.tag&&P.username)me.c.tag.visible=!tk}// name tags step aside for the close-up
+ animChar(th.c,dt,moving,spd);if(thr){const A=th.c.arms,w=Math.sin(game.T*19);A[0].rotation.z=-2.5+w*.55;A[1].rotation.z=2.5+w*.55;A[0].rotation.x=A[1].rotation.x=Math.sin(game.T*11)*.3}/* arms flailing as he runs */if(th.talk>0){const k=Math.min(1,th.talk,TALK-th.talk);th.c.head.rotation.x=(Math.sin(game.T*6)*.035+.03)*k;th.c.head.rotation.z+=Math.sin(game.T*3)*.015*k/* a gentle nod, not a sway */}else th.c.head.rotation.x=0;th.c.tail.rotation.y=Math.sin(game.T*(thr?9:2.6))*.4;th.c.tail.rotation.x=(thr?-.9:-.15)+Math.sin(game.T*1.7)*.12;
+ {const tk=th.talk>0;if(th.c.tag)th.c.tag.visible=!tk;if(game.me&&game.me.c.tag&&game.P.username)game.me.c.tag.visible=!tk}// name tags step aside for the close-up
  updateThBub();if(th.talk>0){V.set(th.pos.x,th.pos.y+1.6,th.pos.z).project(cam);const b=$('#bubble'),w=b.offsetWidth,hx=(V.x*.5+.5)*gW(),cx=clamp(hx,w/2+14,gW()-w/2-14);b.style.left=cx+'px';b.style.top=Math.max(SAFE_T+16+b.offsetHeight,(-V.y*.5+.5)*gH()-6)+'px';/* sits just over his head (hamilton: was floating too high) */b.style.setProperty('--tx',clamp(hx-(cx-w/2),26,w-26)+'px')}}/* talk shot: the bubble sits at the top, the HUD steps aside (hamilton) */
 // Thomas knows his island: a random fact, built from the island itself
-function islandFact(){const n=(island&&island.name)||'this island',nT=trees.filter(t=>Math.hypot(t.x,t.z)<29).length,nP=trees.length-nT,ns=signs.length,here=party.length;
+function islandFact(){const n=(game.island&&game.island.name)||'this island',nT=trees.filter(t=>Math.hypot(t.x,t.z)<29).length,nP=trees.length-nT,ns=signs.length,here=game.party.length;
  const F=[`${n} has ${nT} trees and ${nP} palm trees. I've napped under every one.`,
   `The dock on ${n} points east, so it catches every sunrise.`,
   `${n} is about ${Math.round(74*(1+.03))} steps from one beach to the other.`,
   `You can swim a little way out from ${n}, but the sea gets big fast. Stay close!`,
-  `Friends can visit ${n} with the code ${(island&&island.code)||'on your menu'}.`,
+  `Friends can visit ${n} with the code ${(game.island&&game.island.code)||'on your menu'}.`,
   `It's ${TOD.last||'a lovely time'} on ${n}. Island time follows the host's clock.`,
   here>1?`There are ${here} islanders on ${n} right now. Busy day!`:`It's just us on ${n} right now. Peaceful, isn't it?`,
   `Once you have a house on ${n}, your own mailbox sits right out front. Send a photo sometime!`,
@@ -1189,42 +1190,42 @@ const TIPS=[
  'The stick whacks at trees. Just please don\'t wave it at me!',
  'Tap a player\'s name at the top to see their passport and add them as a friend.',
  'Take my picture and send it to me from your Photos. I love getting mail!'];
-function sayThomas(t){if(thomas)thomas.sticky=false;for(let i=says.length-1;i>=0;i--)if(says[i].who===thomas){says[i].d.remove();says.splice(i,1)}/* one bubble at a time */const b=$('#bubble');b.innerHTML='';b.classList.add('named');b.append(namePill('Thomas',thomas&&thomas.c.shirt),thHL(t));b.classList.remove('more');b.classList.remove('hide');thomas.talk=TALK;gibberish(t,thomas.pos.x,thomas.pos.z);if(NET.on&&NET.ws&&NET.ws.readyState===1)NET.send({t:'thsay',text:String(t).slice(0,170)})}/* everyone else sees what he says to you (hamilton) */
+function sayThomas(t){if(game.thomas)game.thomas.sticky=false;for(let i=says.length-1;i>=0;i--)if(says[i].who===game.thomas){says[i].d.remove();says.splice(i,1)}/* one bubble at a time */const b=$('#bubble');b.innerHTML='';b.classList.add('named');b.append(namePill('Thomas',game.thomas&&game.thomas.c.shirt),thHL(t));b.classList.remove('more');b.classList.remove('hide');game.thomas.talk=TALK;gibberish(t,game.thomas.pos.x,game.thomas.pos.z);if(NET.on&&NET.ws&&NET.ws.readyState===1)NET.send({t:'thsay',text:String(t).slice(0,170)})}/* everyone else sees what he says to you (hamilton) */
 /* tutorial and mission talks play as one paged conversation (action shows the next page); random facts and tips stay one per chat */
 /* Thomas's lines: places and items in red, player names in blue */
 const TH_WORDS=['town hall','palm trees','palm tree','mailbox','backpack','pockets','camera','photos','photo','beach','house','dock','trees','tree','flag','map','stick','sand path','permits','sea'];
-function thHL(text){const f=document.createDocumentFragment(),rx=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),names=[P.username,...party.map(p=>p.name)].map(n=>String(n||'').trim()).filter(n=>n.length>1),isl=island&&island.name?[island.name]:[];
+function thHL(text){const f=document.createDocumentFragment(),rx=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),names=[game.P.username,...game.party.map(p=>p.name)].map(n=>String(n||'').trim()).filter(n=>n.length>1),isl=game.island&&game.island.name?[game.island.name]:[];
  const all=[...isl,...TH_WORDS,...names].sort((a,b)=>b.length-a.length);if(!all.length){f.append(text);return f}
  const re=new RegExp('(^|[^\\w])('+all.map(rx).join('|')+')(?![\\w])','gi'),low=names.map(n=>n.toLowerCase());let last=0,m;text=String(text);
  while((m=re.exec(text))){const st=m.index+m[1].length;f.append(text.slice(last,st));const e=document.createElement('span');e.className=low.includes(m[2].toLowerCase())?'hlN':'hlP';e.textContent=m[2];f.append(e);last=st+m[2].length}
  f.append(text.slice(last));return f}
-function sayPages(list){const pg=list[0],o=typeof pg==='string'?{t:pg}:pg;sayThomas(o.t);thFace(o.face||'n');if(o.give)giveThomas(o.give);if(o.fly)giveFly(o.fly);if(o.then)o.then();thomas.sticky=true;thomas.pages=list.slice(1);$('#bubble').classList.toggle('more',thomas.pages.length>0)}
-function talkThomas(){if(thomas.talk>0&&!$('#bubble').classList.contains('hide')&&thomas.pages&&thomas.pages.length){sayPages(thomas.pages);return}
- if(thomas.talk>0&&!$('#bubble').classList.contains('hide')){thomas.talk=0;thomas.pages=null;$('#bubble').classList.add('hide');return}/* action again ends the chat */
- let sticky=false;const nm=(P.username||'').trim()||'friend',sorry=thomas.chasedMe&&Date.now()-thomas.chasedMe<300000,now=performance.now();let line;
- thomas.pages=null;stopEmote();thFace('n');me.yaw=Math.atan2(thomas.pos.x-me.pos.x,thomas.pos.z-me.pos.z);thomas.talkYaw=Math.atan2(me.pos.x-thomas.pos.x,me.pos.z-thomas.pos.z)+1.05;/* he faces the camera, with you just off to one side */
- if(sorry){line=CAREFUL[Math.floor(Math.random()*CAREFUL.length)];thomas.chasedMe=0}
- else if(!P.metThomas){P.metThomas=true;save('met thomas',true);return sayPages([{t:`Hi ${nm}! I'm Thomas. Welcome to ${(island&&island.name)||'the island'}!`,face:'happy'},{t:'You\'ll need somewhere to keep your things, so here\'s a starter backpack. I\'ll pop it in your pockets.',give:['backpack'],face:'wow'},{t:'Tap the empty box in the corner to see your pockets, then drag the backpack onto the box to wear it.',face:'think'},{t:'Come and find me once it\'s on. I have a few more things for you!',face:'wink'}])}
- else if(!P.pack){sticky=true;if(!P.inv.includes('backpack')&&!drops.some(d=>d.k==='backpack')){giveThomas(['backpack']);thFace('worry');line='Lost your backpack? Here, I had a spare. Drag it onto the empty box to put it on!'}else{thFace('think');line='Put your backpack on first! Open your pockets and drag it onto the empty box.'}}
- else if(!P.gotKit){return sayPages([{t:`That backpack suits you, ${nm}!`,face:'happy'},{t:'Now you have room for these: a stick, a camera and a map.',give:['axe','camera','map'],face:'wow',then:()=>{P.gotKit=true;P.thomasQ=[];save('thomas kit',true)}},{t:TIPS[0],face:'think'},{t:TIPS[1],face:'n'},{t:TIPS[2],face:'wink'},{t:TIPS[4],face:'think'},{t:TIPS[6],face:'n'},{t:'That\'s all for now. Come and talk to me any time!',face:'happy'}])}
- else if(mayorNeedsTH()){sticky=true;return sayPages([{t:`You're the mayor of ${island.name}! Every island needs a town hall before anything else.`,face:'wow'},{t:'Here it is, in your pockets. Hold it and pick a nice open spot: it\'s big, and once it\'s built it stays put.',fly:['townhall'],then:()=>srv({t:'thomas_th'}),face:'happy'},{t:'Islanders can visit the town hall for building permits and new constructions, and town meetings happen right out front.',face:'think'},{t:'Build it, then come and see me!',face:'wink'}])}
- else if(mayorSuit()){return sayPages([{t:`Mayor ${nm}! A mayor should look the part, don't you think?`,face:'happy'},{t:'Here: a proper suit: jacket, shirt and a bold tie, and some smart shoes to go with it.',fly:['w_buttonup','w_dress'],face:'wow',then:()=>{unlockWear('shirt','buttonup');unlockWear('shoes','dress');P.gotSuit=true;save('thomas suit',true)}},{t:'Clothes go in your wardrobe, not your pockets. Tap your name box, then Customize character, and look under Wardrobe.',face:'think'},{t:'Keep exploring and you\'ll find more things to wear!',face:'wink'}])}
- else if(roleOf(myId())==='mayor'&&civic.thReady&&!civic.th){sticky=true;thFace('think');line='Build the town hall first! Hold it from your pockets and find a big open spot. Then come back for your house.'}
- else if(mayorNeedsHouse()&&!P.inv.includes('house')){line=`Every mayor needs a home! Your house permit is waiting at the town hall: walk up to the door and open New Constructions.`}
- else if(P.thomasMail|0){const g=P.thomasMail|0;line=g>1?`Thank you for the ${g} photos, ${nm}! They're going straight on my fridge.`:`Thank you for the photo, ${nm}! It's going straight on my fridge.`;P.thomasMail=0;save('thomas mail')}
- else if(P.thomasQ&&P.thomasQ.length){const k=P.thomasQ.shift();store.set('th_player',P);line=k<0?'That\'s all for now. Come and talk to me any time for more tips!':TIPS[k];thomas.lastNew=now}
- else if(!thomas.lastNew||now-thomas.lastNew>60000){thomas.lastNew=now;line=`${Math.random()<.25?pick(Math.random,[`Hi ${nm}! `,`Oh, ${nm}! `,`Hey there, ${nm}! `]):''}${(P.tipN|0)%2?TIPS[[3,5,7,8,0,1,2,4,6][((P.tipN|0)>>1)%9]]:islandFact()}`;P.tipN=(P.tipN|0)+1;store.set('th_player',P)}
+function sayPages(list){const pg=list[0],o=typeof pg==='string'?{t:pg}:pg;sayThomas(o.t);thFace(o.face||'n');if(o.give)giveThomas(o.give);if(o.fly)giveFly(o.fly);if(o.then)o.then();game.thomas.sticky=true;game.thomas.pages=list.slice(1);$('#bubble').classList.toggle('more',game.thomas.pages.length>0)}
+function talkThomas(){if(game.thomas.talk>0&&!$('#bubble').classList.contains('hide')&&game.thomas.pages&&game.thomas.pages.length){sayPages(game.thomas.pages);return}
+ if(game.thomas.talk>0&&!$('#bubble').classList.contains('hide')){game.thomas.talk=0;game.thomas.pages=null;$('#bubble').classList.add('hide');return}/* action again ends the chat */
+ let sticky=false;const nm=(game.P.username||'').trim()||'friend',sorry=game.thomas.chasedMe&&Date.now()-game.thomas.chasedMe<300000,now=performance.now();let line;
+ game.thomas.pages=null;stopEmote();thFace('n');game.me.yaw=Math.atan2(game.thomas.pos.x-game.me.pos.x,game.thomas.pos.z-game.me.pos.z);game.thomas.talkYaw=Math.atan2(game.me.pos.x-game.thomas.pos.x,game.me.pos.z-game.thomas.pos.z)+1.05;/* he faces the camera, with you just off to one side */
+ if(sorry){line=CAREFUL[Math.floor(Math.random()*CAREFUL.length)];game.thomas.chasedMe=0}
+ else if(!game.P.metThomas){game.P.metThomas=true;save('met thomas',true);return sayPages([{t:`Hi ${nm}! I'm Thomas. Welcome to ${(game.island&&game.island.name)||'the island'}!`,face:'happy'},{t:'You\'ll need somewhere to keep your things, so here\'s a starter backpack. I\'ll pop it in your pockets.',give:['backpack'],face:'wow'},{t:'Tap the empty box in the corner to see your pockets, then drag the backpack onto the box to wear it.',face:'think'},{t:'Come and find me once it\'s on. I have a few more things for you!',face:'wink'}])}
+ else if(!game.P.pack){sticky=true;if(!game.P.inv.includes('backpack')&&!drops.some(d=>d.k==='backpack')){giveThomas(['backpack']);thFace('worry');line='Lost your backpack? Here, I had a spare. Drag it onto the empty box to put it on!'}else{thFace('think');line='Put your backpack on first! Open your pockets and drag it onto the empty box.'}}
+ else if(!game.P.gotKit){return sayPages([{t:`That backpack suits you, ${nm}!`,face:'happy'},{t:'Now you have room for these: a stick, a camera and a map.',give:['axe','camera','map'],face:'wow',then:()=>{game.P.gotKit=true;game.P.thomasQ=[];save('thomas kit',true)}},{t:TIPS[0],face:'think'},{t:TIPS[1],face:'n'},{t:TIPS[2],face:'wink'},{t:TIPS[4],face:'think'},{t:TIPS[6],face:'n'},{t:'That\'s all for now. Come and talk to me any time!',face:'happy'}])}
+ else if(mayorNeedsTH()){sticky=true;return sayPages([{t:`You're the mayor of ${game.island.name}! Every island needs a town hall before anything else.`,face:'wow'},{t:'Here it is, in your pockets. Hold it and pick a nice open spot: it\'s big, and once it\'s built it stays put.',fly:['townhall'],then:()=>srv({t:'thomas_th'}),face:'happy'},{t:'Islanders can visit the town hall for building permits and new constructions, and town meetings happen right out front.',face:'think'},{t:'Build it, then come and see me!',face:'wink'}])}
+ else if(mayorSuit()){return sayPages([{t:`Mayor ${nm}! A mayor should look the part, don't you think?`,face:'happy'},{t:'Here: a proper suit: jacket, shirt and a bold tie, and some smart shoes to go with it.',fly:['w_buttonup','w_dress'],face:'wow',then:()=>{unlockWear('shirt','buttonup');unlockWear('shoes','dress');game.P.gotSuit=true;save('thomas suit',true)}},{t:'Clothes go in your wardrobe, not your pockets. Tap your name box, then Customize character, and look under Wardrobe.',face:'think'},{t:'Keep exploring and you\'ll find more things to wear!',face:'wink'}])}
+ else if(roleOf(myId())==='mayor'&&game.civic.thReady&&!game.civic.th){sticky=true;thFace('think');line='Build the town hall first! Hold it from your pockets and find a big open spot. Then come back for your house.'}
+ else if(mayorNeedsHouse()&&!game.P.inv.includes('house')){line=`Every mayor needs a home! Your house permit is waiting at the town hall: walk up to the door and open New Constructions.`}
+ else if(game.P.thomasMail|0){const g=game.P.thomasMail|0;line=g>1?`Thank you for the ${g} photos, ${nm}! They're going straight on my fridge.`:`Thank you for the photo, ${nm}! It's going straight on my fridge.`;game.P.thomasMail=0;save('thomas mail')}
+ else if(game.P.thomasQ&&game.P.thomasQ.length){const k=game.P.thomasQ.shift();store.set('th_player',game.P);line=k<0?'That\'s all for now. Come and talk to me any time for more tips!':TIPS[k];game.thomas.lastNew=now}
+ else if(!game.thomas.lastNew||now-game.thomas.lastNew>60000){game.thomas.lastNew=now;line=`${Math.random()<.25?pick(Math.random,[`Hi ${nm}! `,`Oh, ${nm}! `,`Hey there, ${nm}! `]):''}${(game.P.tipN|0)%2?TIPS[[3,5,7,8,0,1,2,4,6][((game.P.tipN|0)>>1)%9]]:islandFact()}`;game.P.tipN=(game.P.tipN|0)+1;store.set('th_player',game.P)}
  else line=smallTalk(nm);/* no new tip yet: a bit of small talk that fits the moment */
- sayThomas(line);thomas.sticky=sticky}
+ sayThomas(line);game.thomas.sticky=sticky}
 const SMALL=['I was just counting the trees. I lost count.','Have you been down to the dock lately?','I found a perfect napping spot today. I\'m not telling where.','A butterfly landed on my nose earlier. Best moment of my week.','Do you ever just sit and listen to the waves? It\'s my favourite sound.','I tried to catch a fish off the dock once. The fish won.','My whiskers say the weather will stay nice. They\'re usually right.','Some days I walk the whole beach just to see what washed up.','I like it when the island is busy. More people to say hello to!','If you hear purring in the bushes, that\'s just me resting.','The best thing about an island? Every path leads back to the sea.','I keep every photo I\'m sent on my fridge. It\'s getting very full.','Shh... I think there\'s a crab under the dock. Or it\'s a shell.','The palm trees here sway like they\'re dancing. I join in sometimes.','Have you sent anyone a photo yet? The mailbox by the dock does it.','I like your style today, NAME!','Walking with you is nice. You don\'t step on my tail.'];
 const SMALL_T={morning:['Good morning! The dew on the grass makes my paws all wet.','Mornings are for stretching. Big, long stretches.','The sun\'s just coming up over the dock. Best seat on the island!'],day:['Lovely day for a walk, isn\'t it?','It\'s warm today. Perfect for a nap in the sun.','The sand is nice and toasty right now. My favourite.','Busy afternoon! I\'ve already said hello to three butterflies.'],evening:['The sky goes all orange in the evening. It matches my fur!','Evening is my favourite time for a slow walk along the beach.','The waves get quieter around sunset. Can you hear it?'],night:['It\'s getting late! I can see so many stars from the dock.','Night walks are lovely, but don\'t wander too far in the dark.','Yawn... I should be curled up somewhere by now.']};
 const SMALL_HELD={axe:['Careful where you swing that stick! Trees are my friends.','Shaking trees is fun, but give them a rest now and then.'],camera:['Ooh, the camera! Want me to pose? I have a good side. Both sides, really.','Take a photo of the sunset sometime. It\'s worth it.'],map:['Got your map out? Tap it to plant a flag where you want to go.']};
 let smallLast=[];
 function smallTalk(nm){const hr=TOD.hr!=null?TOD.hr:12,tk=hr<5||hr>=21?'night':hr<11?'morning':hr<17?'day':'evening',pool=[];
  for(let i=0;i<3;i++)pool.push(...SMALL_T[tk]);/* the time of day comes up often */
- {const W={rain:['Rain again! Good thing fur dries.','I like the sound of rain on the leaves. Very nap-friendly.'],storm:['Did you hear that thunder? I wasn\'t scared. You were scared.','Stormy! Maybe we should all stay near the town hall.'],fog:['Foggy morning! I can barely see my own tail.','The fog makes the island feel like a secret.'],cloudy:['Cloudy today. The sun is taking a nap too, I think.']}[WX.kind];if(W&&!indoor)for(let i=0;i<3;i++)pool.push(...W);if(WX.k.b>.5)pool.push('Look, a rainbow! Quick, take a picture!')}
- if(P.eq&&SMALL_HELD[P.eq])for(let i=0;i<2;i++)pool.push(...SMALL_HELD[P.eq]);
- const others=bots.map(b=>String(b.name||(b.c&&b.c.name)||'').trim()).filter(Boolean);if(others.length){const o=others[Math.floor(Math.random()*others.length)];pool.push(`Have you said hi to ${o}? They waved at me earlier.`,`It\'s nice having ${o} on the island too. The more the merrier!`)}
+ {const W={rain:['Rain again! Good thing fur dries.','I like the sound of rain on the leaves. Very nap-friendly.'],storm:['Did you hear that thunder? I wasn\'t scared. You were scared.','Stormy! Maybe we should all stay near the town hall.'],fog:['Foggy morning! I can barely see my own tail.','The fog makes the island feel like a secret.'],cloudy:['Cloudy today. The sun is taking a nap too, I think.']}[WX.kind];if(W&&!game.indoor)for(let i=0;i<3;i++)pool.push(...W);if(WX.k.b>.5)pool.push('Look, a rainbow! Quick, take a picture!')}
+ if(game.P.eq&&SMALL_HELD[game.P.eq])for(let i=0;i<2;i++)pool.push(...SMALL_HELD[game.P.eq]);
+ const others=game.bots.map(b=>String(b.name||(b.c&&b.c.name)||'').trim()).filter(Boolean);if(others.length){const o=others[Math.floor(Math.random()*others.length)];pool.push(`Have you said hi to ${o}? They waved at me earlier.`,`It\'s nice having ${o} on the island too. The more the merrier!`)}
  pool.push(...SMALL,islandFact(),islandFact());
  let l,n=0;do l=pool[Math.floor(Math.random()*pool.length)].replace('NAME',nm);while(smallLast.includes(l)&&++n<20);smallLast=[l,...smallLast].slice(0,8);return l}
 
@@ -1234,7 +1235,7 @@ function catFace(c,H,ink){const f={eye:{},brow:{},mouth:[],arc:{}};
   o.userData.p0=o.position.clone();o.userData.s0=o.scale.clone();o.userData.r0=o.rotation.z;f[k.startsWith('eye')?'eye':'brow'][side]=o}
  for(const s of[-1,1]){const e=f.eye[s];if(!e)continue;const a=mesh(new THREE.TorusGeometry(.05,.014,6,12,Math.PI),ink,false);a.position.copy(e.position);a.position.y-=.015;a.position.z+=.004;a.rotation.copy(e.rotation);a.visible=false;H.add(a);f.arc[s]=a}
  const o=mesh(SPH,ink,false);o.scale.set(.04,.045,.02);o.position.set(0,-.17,.425);o.visible=false;H.add(o);f.o=o;c.catF=f;c.faceK='n'}
-function thFace(k){const c=thomas&&thomas.c,f=c&&c.catF;if(!f||c.faceK===k)return;c.faceK=k;
+function thFace(k){const c=game.thomas&&game.thomas.c,f=c&&c.catF;if(!f||c.faceK===k)return;c.faceK=k;
  for(const s of[-1,1]){const e=f.eye[s],b=f.brow[s],a=f.arc[s];if(!e||!b)continue;
   e.position.copy(e.userData.p0);e.scale.copy(e.userData.s0);b.position.copy(b.userData.p0);b.rotation.z=b.userData.r0;
   const closed=k==='happy'||(k==='wink'&&s===-1);e.visible=!closed;a.visible=closed;
@@ -1251,28 +1252,28 @@ function itemTex(k){if(icoTex[k])return icoTex[k];const cv=document.createElemen
  const im=new Image();im.onload=()=>{x.drawImage(im,26,26,108,108);t.needsUpdate=true};
  im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent((ICON[k]||'').replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" '));return t}
 /* new clothes: into the wardrobe, with a dot on your name box -> passport -> Customize -> Wardrobe */
-function unlockWear(slot,id){if(!WEAR[slot]||!WEAR[slot][id])return;const own=P.ward[slot]=P.ward[slot]||[WEAR_DEF[slot]];if(own.includes(id))return;own.push(id);P.wNew.push(slot+':'+id);store.set('th_player',P);renderHUD();renderPassDot();toast('New in your wardrobe: '+WEAR[slot][id]+'!')}
-function renderPassDot(){const b=$('#pCustom');if(!b)return;b.style.position='relative';let d=b.querySelector('.nb');if(P.wNew.length&&!d){d=document.createElement('i');d.className='nb';b.append(d)}else if(!P.wNew.length&&d)d.remove()}
-function giveFly(ks){if(!thomas||!me)return;try{startAct(thomas.c,'whack',()=>{})}catch(e){}
+function unlockWear(slot,id){if(!WEAR[slot]||!WEAR[slot][id])return;const own=game.P.ward[slot]=game.P.ward[slot]||[WEAR_DEF[slot]];if(own.includes(id))return;own.push(id);game.P.wNew.push(slot+':'+id);store.set('th_player',game.P);renderHUD();renderPassDot();toast('New in your wardrobe: '+WEAR[slot][id]+'!')}
+function renderPassDot(){const b=$('#pCustom');if(!b)return;b.style.position='relative';let d=b.querySelector('.nb');if(game.P.wNew.length&&!d){d=document.createElement('i');d.className='nb';b.append(d)}else if(!game.P.wNew.length&&d)d.remove()}
+function giveFly(ks){if(!game.thomas||!game.me)return;try{startAct(game.thomas.c,'whack',()=>{})}catch(e){}
  ks.forEach((k,i)=>{const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:itemTex(k),depthTest:false,transparent:true}));sp.renderOrder=20;sp.scale.setScalar(.01);sp.visible=false;scene.add(sp);flies.push({sp,k,t:-i*.38,d:.75})})}
 function updateFlies(dt){for(let i=flies.length-1;i>=0;i--){const f=flies[i];f.t+=dt;if(f.t<0)continue;const u=Math.min(1,f.t/f.d),e=u*u*(3-2*u);f.sp.visible=true;
- const a=thomas.pos,b=me.pos,ax=a.x+(b.x-a.x)*.18,az=a.z+(b.z-a.z)*.18;
+ const a=game.thomas.pos,b=game.me.pos,ax=a.x+(b.x-a.x)*.18,az=a.z+(b.z-a.z)*.18;
  f.sp.position.set(lerp(ax,b.x,e),lerp(a.y+.7,b.y+.8,e)+Math.sin(u*Math.PI)*.45,lerp(az,b.z,e));
  f.sp.scale.setScalar(u<.15?u/.15*.55:u>.85?.55*(1-(u-.85)/.15*.7):.55+Math.sin(u*Math.PI)*.1);
- if(u>=1){scene.remove(f.sp);f.sp.material.dispose();flies.splice(i,1);puff(b.x,b.z,'#ffe27a',8);tapSound();if(!me.c.act)try{startAct(me.c,'whack',()=>{})}catch(e){}}}}
+ if(u>=1){scene.remove(f.sp);f.sp.material.dispose();flies.splice(i,1);puff(b.x,b.z,'#ffe27a',8);tapSound();if(!game.me.c.act)try{startAct(game.me.c,'whack',()=>{})}catch(e){}}}}
 /* a tutorial or mission talk holds you until it's read: no walking off, no bag or chat over it */
-function talkOn(){return!!(thomas&&thomas.talk>0&&mode==='play'&&!$('#bubble').classList.contains('hide'))}
-function missionOn(){return!!(thomas&&thomas.talk>0&&thomas.sticky&&mode==='play'&&!$('#bubble').classList.contains('hide'))}
+function talkOn(){return!!(game.thomas&&game.thomas.talk>0&&game.mode==='play'&&!$('#bubble').classList.contains('hide'))}
+function missionOn(){return!!(game.thomas&&game.thomas.talk>0&&game.thomas.sticky&&game.mode==='play'&&!$('#bubble').classList.contains('hide'))}
 let missionWas=false;function missionTick(){document.documentElement.classList.toggle('talking',talkOn());const on=missionOn();if(on!==missionWas){missionWas=on;document.documentElement.classList.toggle('mission',on);
  if(on){toggleBag(false);try{closeChat()}catch(e){}toggleEmotes(false);if(sticks.L){sticks.L=null;$('#stickL').classList.add('hide')}}renderEq()}
- if(thomas&&thomas.talk<=0&&thomas.c.faceK&&thomas.c.faceK!=='n')thFace('n')}
-function giveThomas(ks){let lost=0;for(const k of ks){if(P.inv.includes(k))continue;const i=freeSlot();if(i<0){lost++;drops.length<99&&addDrop({id:'d_'+Date.now().toString(36)+k,k,x:me.pos.x,z:me.pos.z+1,by:'thomas'});continue}P.inv[i]=k}
- store.set('th_player',P);renderBag();giveFly(ks.filter(k=>P.inv.includes(k)));
+ if(game.thomas&&game.thomas.talk<=0&&game.thomas.c.faceK&&game.thomas.c.faceK!=='n')thFace('n')}
+function giveThomas(ks){let lost=0;for(const k of ks){if(game.P.inv.includes(k))continue;const i=freeSlot();if(i<0){lost++;drops.length<99&&addDrop({id:'d_'+Date.now().toString(36)+k,k,x:game.me.pos.x,z:game.me.pos.z+1,by:'thomas'});continue}game.P.inv[i]=k}
+ store.set('th_player',game.P);renderBag();giveFly(ks.filter(k=>game.P.inv.includes(k)));
  if(lost)toast('No room, so Thomas set it down next to you')}
 /* a thought bubble drifts over Thomas whenever he has something to give you or tell you */
-function thomasHas(){if(!P.metThomas)return true;if(!P.pack)return!P.inv.includes('backpack')&&!drops.some(d=>d.k==='backpack');/* mission open: nothing new until the backpack is on (unless it's lost) */return!P.gotKit||mayorNeedsTH()||mayorSuit()||(P.thomasMail|0)>0||!!(P.thomasQ&&P.thomasQ.length)}
-function updateThBub(){const el=$('#thBub'),th=thomas,show=!!(th&&mode==='play'&&!hall&&!(th.talk>0)&&!(th.flee>0)&&thomasHas()&&th.c.g.visible);el.classList.toggle('hide',!show);if(!show)return;
- V.set(th.pos.x+Math.sin(T*1.3)*.18,th.pos.y+1.95+Math.sin(T*2.1)*.08,th.pos.z).project(cam);el.style.display=V.z>1?'none':'';el.style.left=(V.x*.5+.5)*gW()+'px';el.style.top=(-V.y*.5+.5)*gH()+'px'}
+function thomasHas(){if(!game.P.metThomas)return true;if(!game.P.pack)return!game.P.inv.includes('backpack')&&!drops.some(d=>d.k==='backpack');/* mission open: nothing new until the backpack is on (unless it's lost) */return!game.P.gotKit||mayorNeedsTH()||mayorSuit()||(game.P.thomasMail|0)>0||!!(game.P.thomasQ&&game.P.thomasQ.length)}
+function updateThBub(){const el=$('#thBub'),th=game.thomas,show=!!(th&&game.mode==='play'&&!hall&&!(th.talk>0)&&!(th.flee>0)&&thomasHas()&&th.c.g.visible);el.classList.toggle('hide',!show);if(!show)return;
+ V.set(th.pos.x+Math.sin(game.T*1.3)*.18,th.pos.y+1.95+Math.sin(game.T*2.1)*.08,th.pos.z).project(cam);el.style.display=V.z>1?'none':'';el.style.left=(V.x*.5+.5)*gW()+'px';el.style.top=(-V.y*.5+.5)*gH()+'px'}
 /* ---------- time of day: follows the host's clock ---------- */
 const TOD={shift:0,n:0,last:''},C3=c=>new THREE.Color(c),tmpC=new THREE.Color();
 const SKY=[C3('#86d8f2'),C3('#0c1433'),C3('#f0906e')],WAT=[C3('#36b8c9'),C3('#0e3556')],HSK=[C3('#f6ecdc'),C3('#6f86d8')],HGR=[C3('#5fa4b6'),C3('#152842')],SUNC=[C3('#fff0d0'),C3('#aebfff'),C3('#ffb070')];
@@ -1286,7 +1287,7 @@ let skyHex='';const themeM=document.querySelector('meta[name=theme-color]');func
 /* ---------- weather (hamilton 2026-12-07): every screen works it out from the island code + the clock, so everyone shares the same sky and nothing is sent ----------
    Slots of 20 minutes. sunny / cloudy / rain / storm / fog (mornings), a rainbow can follow rain. WX.k eases toward each target so changes roll in */
 const WXC={gy:C3('#9fb0bd'),fog:C3('#dfe6ea'),w:C3('#ffffff'),cl:C3('#9aa6b2')},WX={k:{c:0,r:0,s:0,f:0,b:0},kind:'sunny',force:null,flash:0,thT:0};
-const wxIsland=()=>(island&&island.code)||'demo',wxHour=()=>((hostMinutes()/60)+24)%24;
+const wxIsland=()=>(game.island&&game.island.code)||'demo',wxHour=()=>((hostMinutes()/60)+24)%24;
 const wxNow=()=>wxNowAt(wxIsland(),Date.now(),wxHour(),WX.force);
 let wxRain=null,wxBow=null,wxClouds=null;const DUMMY=new THREE.Object3D();
 function wxInit(){if(wxRain)return;const N=700,g=new THREE.BoxGeometry(.022,.75,.022);g.translate(0,.375,0);
@@ -1301,12 +1302,12 @@ function wxInit(){if(wxRain)return;const N=700,g=new THREE.BoxGeometry(.022,.75,
  for(let i=0;i<14;i++){const q=new THREE.Group(),n=3+Math.floor(Math.random()*3);for(let j=0;j<n;j++){const b=new THREE.Mesh(sg,cm);b.scale.set(3+Math.random()*2.5,1.6+Math.random(),2.6+Math.random()*1.5);b.position.set((j-n/2)*3.4+Math.random(),Math.random()*.8,Math.random()*2-1);q.add(b)}
   const a=i/14*6.283+Math.random()*.3,r=30+Math.random()*45;q.position.set(Math.cos(a)*r,26+Math.random()*8,Math.sin(a)*r);q.userData.i=i;q.userData.sp=.4+Math.random()*.5;wxClouds.add(q)}
  wxClouds.userData.m=cm;scene.add(wxClouds)}
-function wxTick(dt){if(mode==='title'||!island){if(wxRain){wxRain.visible=false;wxBow.visible=false}return}wxInit();const w=wxNow(),t=WX_T[w.kind];WX.kind=w.kind;const K=WX.k,e=1-Math.exp(-dt/6);
+function wxTick(dt){if(game.mode==='title'||!game.island){if(wxRain){wxRain.visible=false;wxBow.visible=false}return}wxInit();const w=wxNow(),t=WX_T[w.kind];WX.kind=w.kind;const K=WX.k,e=1-Math.exp(-dt/6);
  K.c+=(t.c-K.c)*e;K.r+=(t.r-K.r)*e;K.s+=(t.s-K.s)*e;K.f+=(t.f-K.f)*e;K.b+=((w.bow?1:0)-K.b)*e*.6;
- const inside=!!indoor,day=TOD.n!=null?1-TOD.n:1;
+ const inside=!!game.indoor,day=TOD.n!=null?1-TOD.n:1;
  /* rain: streaks around the camera, falling and slanting with the wind */
- const rn=inside?0:K.r,on=rn>.03;wxRain.visible=on;if(on){const d=wxRain.userData.d,cx=cam.position.x*.5+(me?me.pos.x:0)*.5,cz=cam.position.z*.5+(me?me.pos.z:0)*.5,n=Math.floor(d.length*(.35+.65*rn)),wnd=1.5+K.s*4,len=.5+K.s*.25;
-  wxRain.count=n;DUMMY.rotation.set(0,0,-wnd*.05);for(let i=0;i<n;i++){const q=d[i];q.y-=q.v*dt;q.x+=wnd*dt*.4;if(q.y<-1){q.y=14+Math.random()*3;q.x=(Math.random()-.5)*40;q.z=(Math.random()-.5)*40;if(Math.random()<.04&&me)addPart(cx+q.x,groundY(cx+q.x,cz+q.z)+.05,cz+q.z,0,1.2,0,.25,'#e8f6ff',.5)}
+ const rn=inside?0:K.r,on=rn>.03;wxRain.visible=on;if(on){const d=wxRain.userData.d,cx=cam.position.x*.5+(game.me?game.me.pos.x:0)*.5,cz=cam.position.z*.5+(game.me?game.me.pos.z:0)*.5,n=Math.floor(d.length*(.35+.65*rn)),wnd=1.5+K.s*4,len=.5+K.s*.25;
+  wxRain.count=n;DUMMY.rotation.set(0,0,-wnd*.05);for(let i=0;i<n;i++){const q=d[i];q.y-=q.v*dt;q.x+=wnd*dt*.4;if(q.y<-1){q.y=14+Math.random()*3;q.x=(Math.random()-.5)*40;q.z=(Math.random()-.5)*40;if(Math.random()<.04&&game.me)addPart(cx+q.x,groundY(cx+q.x,cz+q.z)+.05,cz+q.z,0,1.2,0,.25,'#e8f6ff',.5)}
    if(q.x>20)q.x-=40;DUMMY.position.set(cx+q.x,q.y,cz+q.z);DUMMY.scale.set(1,len*1.4,1);DUMMY.updateMatrix();wxRain.setMatrixAt(i,DUMMY.matrix)}
   wxRain.instanceMatrix.needsUpdate=true;wxRain.material.opacity=.38+.3*rn}
  /* rainbow, across from the afternoon sun, only by day */
@@ -1343,7 +1344,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==
 const pg=new THREE.SphereGeometry(.12,6,5),PMAX=256,parts=[],PM=new THREE.Matrix4(),PTS=(()=>{const m=new THREE.InstancedMesh(pg,new THREE.MeshBasicMaterial({color:0xffffff}),PMAX);m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);m.setColorAt(0,new THREE.Color());m.count=0;m.frustumCulled=false;scene.add(m);return m})();
 /* ---------- critters (hamilton 2026-12-07): butterflies drifting about, birds that land and fly off when you come close. Local only: nothing is sent over the network ---------- */
 const CRIT={g:null,bf:[],birds:[]};
-function critSpot(r0,r1,clear){for(let k=0;k<20;k++){const a=Math.random()*6.283,r=r0+Math.random()*(r1-r0),x=me.pos.x+Math.cos(a)*r,z=me.pos.z+Math.sin(a)*r;if(walkable(x,z)&&!onDock(x,z)&&!isSwim(x,z)&&!near(x,z,colliders,clear||.6))return{x,z}}return null}
+function critSpot(r0,r1,clear){for(let k=0;k<20;k++){const a=Math.random()*6.283,r=r0+Math.random()*(r1-r0),x=game.me.pos.x+Math.cos(a)*r,z=game.me.pos.z+Math.sin(a)*r;if(walkable(x,z)&&!onDock(x,z)&&!isSwim(x,z)&&!near(x,z,colliders,clear||.6))return{x,z}}return null}
 function birdMesh(){const q=new THREE.Group(),pal=[['#7fb8e6','#f7efe0'],['#e8875b','#ffe1c4'],['#c9a14a','#fff2c8'],['#8a8f9e','#e9e4dc']][Math.floor(Math.random()*4)],c=pal[0];
  const b=mesh(new THREE.SphereGeometry(.13,12,10),tm(c));b.scale.set(1,.9,1.25);b.position.y=.17;q.add(b);const be=mesh(new THREE.SphereGeometry(.1,10,8),tm(pal[1]),false);be.scale.set(1,.8,1);be.position.set(0,.14,.05);q.add(be);
  const h=mesh(new THREE.SphereGeometry(.095,12,10),tm(c));h.position.set(0,.31,.1);q.add(h);
@@ -1358,22 +1359,22 @@ function critInit(){if(CRIT.g)return;const g=new THREE.Group();scene.add(g);CRIT
  for(let i=0;i<2;i++){/* just a couple (hamilton: 7 was way too many) */const q=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:cols[i%cols.length],side:THREE.DoubleSide});const L=new THREE.Mesh(wg,m),Rw=new THREE.Mesh(wg,m);Rw.rotation.y=Math.PI;
   const bd=new THREE.Mesh(new THREE.BoxGeometry(.025,.025,.11),new THREE.MeshBasicMaterial({color:0x3a2342}));q.add(L,Rw,bd);q.visible=false;g.add(q);CRIT.bf.push({q,L,R:Rw,ph:Math.random()*9,on:false})}
  for(let i=0;i<3;i++){const q=birdMesh();q.visible=false;g.add(q);CRIT.birds.push({q,st:'away',t:4+Math.random()*14})}}
-function critTick(dt){if(!me||mode!=='play'||!island){if(CRIT.g)CRIT.g.visible=false;return}critInit();const show=!indoor&&!hall;CRIT.g.visible=show;if(!show)return;
+function critTick(dt){if(!game.me||game.mode!=='play'||!game.island){if(CRIT.g)CRIT.g.visible=false;return}critInit();const show=!game.indoor&&!hall;CRIT.g.visible=show;if(!show)return;
  const m=hostMinutes(),day=m>390&&m<1170&&WX.k.r<.3;/* they take cover when it rains */
  for(const b of CRIT.bf){/* butterflies: drift between nearby spots with a bobbing, fluttery path */
-  if(!day){b.q.visible=false;b.on=false;continue}if(!b.on||Math.hypot(b.x-me.pos.x,b.z-me.pos.z)>28){if(!day){b.q.visible=false;b.on=false;continue}const p=critSpot(7,22);if(!p)continue;b.on=true;b.x=p.x;b.z=p.z;b.y=.8+Math.random()*.8;b.tx=b.x;b.tz=b.z;b.q.visible=true}
+  if(!day){b.q.visible=false;b.on=false;continue}if(!b.on||Math.hypot(b.x-game.me.pos.x,b.z-game.me.pos.z)>28){if(!day){b.q.visible=false;b.on=false;continue}const p=critSpot(7,22);if(!p)continue;b.on=true;b.x=p.x;b.z=p.z;b.y=.8+Math.random()*.8;b.tx=b.x;b.tz=b.z;b.q.visible=true}
   const dx=b.tx-b.x,dz=b.tz-b.z,d=Math.hypot(dx,dz);if(d<.3){const a=Math.random()*6.283,r=1.5+Math.random()*3.5;b.tx=b.x+Math.cos(a)*r;b.tz=b.z+Math.sin(a)*r}
-  else{const sp=1.1*dt;b.x+=dx/d*sp+Math.sin(T*3.1+b.ph)*.4*dt;b.z+=dz/d*sp+Math.cos(T*2.7+b.ph)*.4*dt;b.q.rotation.y=Math.atan2(dx,dz)}
-  const gy=groundY(b.x,b.z);b.y+=(Math.sin(T*2.2+b.ph)*.6+(1.1-b.y+gy)*.8)*dt;b.q.position.set(b.x,Math.max(gy+.35,b.y),b.z);const f=Math.sin(T*22+b.ph)*1.15;b.L.rotation.z=f;b.R.rotation.z=f}
+  else{const sp=1.1*dt;b.x+=dx/d*sp+Math.sin(game.T*3.1+b.ph)*.4*dt;b.z+=dz/d*sp+Math.cos(game.T*2.7+b.ph)*.4*dt;b.q.rotation.y=Math.atan2(dx,dz)}
+  const gy=groundY(b.x,b.z);b.y+=(Math.sin(game.T*2.2+b.ph)*.6+(1.1-b.y+gy)*.8)*dt;b.q.position.set(b.x,Math.max(gy+.35,b.y),b.z);const f=Math.sin(game.T*22+b.ph)*1.15;b.L.rotation.z=f;b.R.rotation.z=f}
  for(const w of CRIT.birds){const q=w.q,u=q.userData;w.t-=dt;
   if(w.st==='away'){q.visible=false;if(w.t<=0&&day){const p=critSpot(8,18,1);if(p){const a=Math.random()*6.283;w.from={x:p.x+Math.cos(a)*22,y:groundY(p.x,p.z)+9,z:p.z+Math.sin(a)*22};w.to={x:p.x,y:groundY(p.x,p.z),z:p.z};w.st='in';w.k=0;q.visible=true}else w.t=3}continue}
-  const flap=k=>{const a=Math.sin(T*28)*k;u.L.rotation.set(0,0,a);u.R.rotation.set(0,Math.PI,a)};
+  const flap=k=>{const a=Math.sin(game.T*28)*k;u.L.rotation.set(0,0,a);u.R.rotation.set(0,Math.PI,a)};
   if(w.st==='in'||w.st==='off'){w.k=Math.min(1,w.k+dt/(w.st==='in'?3.2:2.4));const e=w.st==='in'?1-Math.pow(1-w.k,2):w.k*w.k,A=w.from,B=w.to;
    q.position.set(A.x+(B.x-A.x)*e,A.y+(B.y-A.y)*e+Math.sin(w.k*Math.PI)*(w.st==='in'?1.5:.5),A.z+(B.z-A.z)*e);q.rotation.y=Math.atan2(B.x-A.x,B.z-A.z);q.rotation.x=0;flap(1.1);
    if(w.k>=1){if(w.st==='in'){w.st='ground';w.t=1+Math.random()*2;w.left=8+Math.random()*14;u.L.rotation.set(0,1.4,-.15);u.R.rotation.set(0,Math.PI-1.4,-.15)}/* wings fold along its sides */else{w.st='away';w.t=15+Math.random()*30}}continue}
   /* on the ground: peck, hop, look around; anyone coming close sends it off */
-  const who=[me,...bots].filter(o=>o&&o.pos);let scare=null;for(const o of who){if(Math.hypot(o.pos.x-q.position.x,o.pos.z-q.position.z)<3.6){scare=o;break}}
-  if(!scare&&!day&&w.st==='ground')scare=me;/* rain (or dusk) sends it home */
+  const who=[game.me,...game.bots].filter(o=>o&&o.pos);let scare=null;for(const o of who){if(Math.hypot(o.pos.x-q.position.x,o.pos.z-q.position.z)<3.6){scare=o;break}}
+  if(!scare&&!day&&w.st==='ground')scare=game.me;/* rain (or dusk) sends it home */
   if(scare){const dx=q.position.x-scare.pos.x,dz=q.position.z-scare.pos.z,d=Math.hypot(dx,dz)||1;w.from={x:q.position.x,y:q.position.y,z:q.position.z};w.to={x:q.position.x+dx/d*24,y:q.position.y+10,z:q.position.z+dz/d*24};w.st='off';w.k=0;sfx('bird',.9,1.1+Math.random()*.3);continue}
   if(w.t<=0){w.t=.8+Math.random()*2.2;const r=Math.random();if(r<.35){w.hop=.32;w.hd=q.rotation.y+(Math.random()-.5)*1.6}else if(r<.75)w.peck=.45;else q.rotation.y+=(Math.random()-.5)*1.8;}
   w.left-=dt;if(w.left<=0&&!w.hop){w.left=undefined;w.from={x:q.position.x,y:q.position.y,z:q.position.z};const a=Math.random()*6.283;w.to={x:q.position.x+Math.cos(a)*24,y:q.position.y+10,z:q.position.z+Math.sin(a)*24};w.st='off';w.k=0;continue}/* sometimes it just leaves */
@@ -1396,28 +1397,28 @@ const floats=[];const V=new THREE.Vector3();
 function floatAt(text,x,y,z){const d=document.createElement('div');d.className='ft';d.textContent=text;$('#app').appendChild(d);floats.push({d,x,y,z,life:1.2})}
 function float(text,x,y,z){const d=document.createElement('div');d.className='ft';d.textContent=text;$('#app').appendChild(d);floats.push({d,x,y:groundY(x,z)+y,z,life:1.2})}
 const toastQ=[];let toastNext=0;
-function chatBusy(){return!!(thomas&&thomas.talk>0&&!$('#bubble').classList.contains('hide'))}
+function chatBusy(){return!!(game.thomas&&game.thomas.talk>0&&!$('#bubble').classList.contains('hide'))}
 function toast(t){if(chatBusy()){if(!toastQ.includes(t))toastQ.push(t);return}showToast(t)}/* notes wait until a chat is over */
 function flushToasts(){if(!toastQ.length||chatBusy()||performance.now()<toastNext)return;toastNext=performance.now()+500;showToast(toastQ.shift())}
 function showToast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;$('#toasts').appendChild(d);setTimeout(()=>d.remove(),2600);while($('#toasts').children.length>3)$('#toasts').firstChild.remove()}
 
 /* ---------- UI: modals ---------- */
-let mode='load';
-function openModal(id){$$('.modal').forEach(m=>m.classList.add('hide'));$('#'+id).classList.remove('hide');paused=true}
-function closeModals(){$$('.modal').forEach(m=>m.classList.add('hide'));paused=false;signEdit=null}
-let paused=false;
+game.mode='load';
+function openModal(id){$$('.modal').forEach(m=>m.classList.add('hide'));$('#'+id).classList.remove('hide');game.paused=true}
+function closeModals(){$$('.modal').forEach(m=>m.classList.add('hide'));game.paused=false;signEdit=null}
+game.paused=false;
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  
  if(t.hasAttribute('data-close')||e.target.classList.contains('modal'))closeModals();
  const go=t.dataset.go;if(go==='char'){closeModals();openCustom(false)}if(go==='share')openShare();if(go==='flist'){renderFList();openModal('mFList')}if(go==='photos')openPhotos();
- if(go==='leave'){const others=party.filter(p=>!p.you);$('#leaveTxt').textContent=others.length?`The host key will stay with ${others[0].name}. Your character and progress are saved.`:`You're the last one here, so the island gets saved to the database as you leave.`;openModal('mLeave')}
+ if(go==='leave'){const others=game.party.filter(p=>!p.you);$('#leaveTxt').textContent=others.length?`The host key will stay with ${others[0].name}. Your character and progress are saved.`:`You're the last one here, so the island gets saved to the database as you leave.`;openModal('mLeave')}
  if(t.dataset.kick)removeBot(t.dataset.kick)});
 document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModals()}));
 $('#bSim').onclick=()=>{addBot();renderFList()};
-function inviteText(){return`Hey! Come hang out on my island, ${island.name} Open Tidehollow, tap "Join a friend's island" and type in code ${island.code}. There's a spot on the dock with your name on it!`}
-function openShare(){$('#sName').textContent=island.name;$('#sCode').textContent=island.code;$('#sInvite').textContent=inviteText();$('#copied').textContent='';openModal('mShare');DB.op('Islands','read_code',{island_code:island.code})}
+function inviteText(){return`Hey! Come hang out on my island, ${game.island.name} Open Tidehollow, tap "Join a friend's island" and type in code ${game.island.code}. There's a spot on the dock with your name on it!`}
+function openShare(){$('#sName').textContent=game.island.name;$('#sCode').textContent=game.island.code;$('#sInvite').textContent=inviteText();$('#copied').textContent='';openModal('mShare');DB.op('Islands','read_code',{island_code:game.island.code})}
 async function copy(txt){try{await navigator.clipboard.writeText(txt);$('#copied').textContent='Copied! Paste it to a friend.'}catch(e){const r=document.createRange();r.selectNodeContents($('#sInvite'));const s=getSelection();s.removeAllRanges();s.addRange(r);$('#copied').textContent='Copy was blocked here, so the invite is selected: copy it yourself.'}}
-$('#bCopy').onclick=()=>copy(inviteText());$('#bCopyCode').onclick=()=>copy(island.code);
+$('#bCopy').onclick=()=>copy(inviteText());$('#bCopyCode').onclick=()=>copy(game.island.code);
 $('#bLeave').onclick=()=>{if(hall&&hall.by!==myId()){toast('You can leave once the town meeting is over');return}closeModals();leaveIsland()};
 
 /* ---------- customizer ---------- */
@@ -1436,89 +1437,89 @@ function headPic(a){a=fixApp({...(a||{})});const key=[a.skin,a.hair,a.hairC,a.ge
  const fm=new THREE.Mesh(FACEG(),new THREE.MeshToonMaterial({map:faceTex(a.gender==='girl',false),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));fm.renderOrder=2;shape.add(fm);addOutline(g);
  g.rotation.y=.12;HIR.sc.add(g);const c0=HIR.cam.position.clone(),w0=OL.w.value,a0=OL.asp.value;HIR.cam.position.set(.22,.14,2.2);HIR.cam.lookAt(0,.02,0);HIR.r.setSize(128,128);OL.w.value=.045;OL.asp.value=1;
  HIR.r.render(HIR.sc,HIR.cam);const url=HIR.r.domElement.toDataURL();HIR.sc.remove(g);HIR.cam.position.copy(c0);HIR.cam.lookAt(0,-.16,0);HIR.r.setSize(96,96);OL.w.value=w0;OL.asp.value=a0;return HPC[key]=url}
-function renderCustom(){$('#ctabs').innerHTML=CUS.map((t,i)=>`<button class="tab ${i===cTab?'on':''}" data-tab="${i}" style="position:relative">${t.tab}${t.ward&&P.wNew.length?'<i class="nb"></i>':''}</button>`).join('');
+function renderCustom(){$('#ctabs').innerHTML=CUS.map((t,i)=>`<button class="tab ${i===cTab?'on':''}" data-tab="${i}" style="position:relative">${t.tab}${t.ward&&game.P.wNew.length?'<i class="nb"></i>':''}</button>`).join('');
  $('#crows').innerHTML=CUS[cTab].rows.map(r=>{
   if(r.t==='range')return`<label class="crow"><span>${r.l}</span><input type="range" min="${r.min}" max="${r.max}" step="0.01" value="${A.height}" data-k="height"></label>`;
   if(r.t==='hair')return`<div class="crow"><span>${r.l}</span><div class="hgrid">${HAIRS.map(o=>`<button class="hcell ${A.hair===o?'on':''}" data-k="hair" data-v="${o}" aria-label="${cap(o)}"><img alt="" src="${hairIcon(o,A.hairC)}"></button>`).join('')}</div></div>`;
-  if(r.t==='wear'){const own=(P.ward[r.k]||[WEAR_DEF[r.k]]).filter(o=>WEAR[r.k][o]),cur=wearOf(A,r.k),col=r.ck?A[r.ck]:'#fbf6ec',n=Math.max(8,own.length);
-   const cells=own.map(o=>`<button class="hcell wc ${cur===o?'on':''}" data-k="${r.k}" data-v="${o}" title="${WEAR[r.k][o]}" aria-label="${WEAR[r.k][o]}">${wearIcon(r.k,o,col)}${P.wNew.includes(r.k+':'+o)?'<i class="nb"></i>':''}</button>`).join('')+'<i class="hcell wc lock"></i>'.repeat(n-own.length);
+  if(r.t==='wear'){const own=(game.P.ward[r.k]||[WEAR_DEF[r.k]]).filter(o=>WEAR[r.k][o]),cur=wearOf(A,r.k),col=r.ck?A[r.ck]:'#fbf6ec',n=Math.max(8,own.length);
+   const cells=own.map(o=>`<button class="hcell wc ${cur===o?'on':''}" data-k="${r.k}" data-v="${o}" title="${WEAR[r.k][o]}" aria-label="${WEAR[r.k][o]}">${wearIcon(r.k,o,col)}${game.P.wNew.includes(r.k+':'+o)?'<i class="nb"></i>':''}</button>`).join('')+'<i class="hcell wc lock"></i>'.repeat(n-own.length);
    return`<div class="crow"><span>${r.l}<b class="wname">${WEAR[r.k][cur]||''}</b></span><div class="hgrid">${cells}</div>${r.ck?`<div class="sws" style="margin-top:7px">${CLOTH.map(c=>`<button class="sw ${A[r.ck]===c?'on':''}" style="background:${c}" data-k="${r.ck}" data-v="${c}" aria-label="${r.l} colour ${c}"></button>`).join('')}</div>`:''}</div>`}
   if(r.t==='opt')return`<div class="crow"><span>${r.l}</span><div class="chips">${OPT[r.k].map(o=>`<button class="chip ${A[r.k]===o?'on':''}" data-k="${r.k}" data-v="${o}">${cap(o)}</button>`).join('')}</div></div>`;
   if(r.t==='col')return`<div class="crow"><span>${r.l}</span><div class="sws">${r.p.map(c=>`<button class="sw ${A[r.k]===c?'on':''}" style="background:${c}" data-k="${r.k}" data-v="${c}" aria-label="${r.l} ${c}"></button>`).join('')}</div></div>`;
   return`<div class="crow"><span>${r.l}</span><input type="text" id="uname" maxlength="14" value="${esc(A.username)}" placeholder="Pick a name" autocomplete="off"><p class="muted" style="margin:6px 0 0">Letters, numbers and spaces, up to 14. You can change it any time from your passport.</p></div>`}).join('')}
 $('#ctabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){cTab=+b.dataset.tab;renderCustom();}});
-$('#crows').addEventListener('click',e=>{const b=e.target.closest('[data-k][data-v]');if(!b)return;A[b.dataset.k]=b.dataset.v;{const j=P.wNew.indexOf(b.dataset.k+':'+b.dataset.v);if(j>=0){P.wNew.splice(j,1);store.set('th_player',P);renderHUD()}}applyA();renderCustom()});
+$('#crows').addEventListener('click',e=>{const b=e.target.closest('[data-k][data-v]');if(!b)return;A[b.dataset.k]=b.dataset.v;{const j=game.P.wNew.indexOf(b.dataset.k+':'+b.dataset.v);if(j>=0){game.P.wNew.splice(j,1);store.set('th_player',game.P);renderHUD()}}applyA();renderCustom()});
 $('#crows').addEventListener('input',e=>{if(e.target.dataset.k==='height'){A.height=+e.target.value;applyA()}if(e.target.id==='uname'){A.username=e.target.value.replace(/[^\w ]/g,'').slice(0,14);if(e.target.value!==A.username)e.target.value=A.username}});
-function applyA(){const{username,...app}=A;app.pack=P.pack||null;P.app=app;const keep=P.username;P.username=username.trim()||' ';makeMe();P.username=keep;if(me.c.tag)me.c.tag.visible=!!username.trim();me.c.g.rotation.y=cYaw}
+function applyA(){const{username,...app}=A;app.pack=game.P.pack||null;game.P.app=app;const keep=game.P.username;game.P.username=username.trim()||' ';makeMe();game.P.username=keep;if(game.me.c.tag)game.me.c.tag.visible=!!username.trim();game.me.c.g.rotation.y=cYaw}
 $('#cRand').onclick=()=>{const u=A.username;A={...randomApp(),username:u};applyA();renderCustom()};
 $('#cDone').onclick=()=>{const u=(A.username||'').trim()||'Islander';
- const{username,...app}=A;P.app=app;P.username=u;NET.saveSess();makeMe();save('customize',true);DB.op('Customization','upsert',{player_id:P.id,...app});
+ const{username,...app}=A;game.P.app=app;game.P.username=u;NET.saveSess();makeMe();save('customize',true);DB.op('Customization','upsert',{player_id:game.P.id,...app});
  $('#custom').classList.add('hide');$('#cdrag').classList.add('hide');$('#chint').classList.add('hide');
- NET.send({t:'look',app:P.app,name:P.username});if(cFirst)NET.send({t:'intro_done'});if(me.c.tag)me.c.tag.visible=true;
- if(cFirst){P.visited[island.code]=true;save('first visit',true);toast('Welcome to '+island.name+', '+u+'!');setTimeout(()=>toast(touchMode||matchMedia('(pointer:coarse)').matches?'Left thumb walks. Tap to act, the arrow button jumps':'WASD to walk, E to act, Space to jump'),1200)}
+ NET.send({t:'look',app:game.P.app,name:game.P.username});if(cFirst)NET.send({t:'intro_done'});if(game.me.c.tag)game.me.c.tag.visible=true;
+ if(cFirst){game.P.visited[game.island.code]=true;save('first visit',true);toast('Welcome to '+game.island.name+', '+u+'!');setTimeout(()=>toast(game.touchMode||matchMedia('(pointer:coarse)').matches?'Left thumb walks. Tap to act, the arrow button jumps':'WASD to walk, E to act, Space to jump'),1200)}
  startPlay()};
-function openCustom(first){cFirst=first;mode='custom';A={...P.app,username:P.username||''};cTab=!first&&P.wNew.length?CUS.findIndex(t=>t.ward):0;cYaw=0;me.c.g.rotation.y=0;renderCustom();
+function openCustom(first){cFirst=first;game.mode='custom';A={...game.P.app,username:game.P.username||''};cTab=!first&&game.P.wNew.length?CUS.findIndex(t=>t.ward):0;cYaw=0;game.me.c.g.rotation.y=0;renderCustom();
  $('#ctitle').textContent=first?'Who washed up today?':'Change your look';$('#cRand').classList.toggle('hide',!first);/* Surprise me only while making your islander (hamilton) */$('#custom').classList.remove('hide');$('#cdrag').classList.remove('hide');$('#chint').classList.remove('hide');hideGameUI()}
-{let dragX=null;const d=$('#cdrag');d.addEventListener('pointerdown',e=>{dragX=gp(e).x;d.setPointerCapture(e.pointerId)});d.addEventListener('pointermove',e=>{if(dragX===null)return;const x=gp(e).x;cYaw+=(x-dragX)*.012;dragX=x;me.c.g.rotation.y=cYaw});d.addEventListener('pointerup',()=>dragX=null)}
+{let dragX=null;const d=$('#cdrag');d.addEventListener('pointerdown',e=>{dragX=gp(e).x;d.setPointerCapture(e.pointerId)});d.addEventListener('pointermove',e=>{if(dragX===null)return;const x=gp(e).x;cYaw+=(x-dragX)*.012;dragX=x;game.me.c.g.rotation.y=cYaw});d.addEventListener('pointerup',()=>dragX=null)}
 
 /* ---------- network (room server) ---------- */
 const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,yaw:0,t:0},statT:0,
  async init(){const h=await checkHealth(2500);if(!h.on){this.on=false;return}
   this.on=true;this.gcid=h.googleClientId;const ss=store.get('th_sess',null);
-  if(ss&&ss.token&&(!!this.gcid===!!ss.google)){this.pid=ss.pid;this.token=ss.token;P.username=ss.username||''}else P.username=''},
+  if(ss&&ss.token&&(!!this.gcid===!!ss.google)){this.pid=ss.pid;this.token=ss.token;game.P.username=ss.username||''}else game.P.username=''},
  // a signed-in account: from Google (/api/auth) or a username-only account (/api/login)
- startSession(d){this.pid=d.player_id;this.token=d.token;P.username=d.username||'';if(d.app&&d.app.head){const keep={};for(const k of Object.keys(WEAR))if(P.app&&P.app[k])keep[k]=P.app[k];P.app={...d.app,...keep}}if(d.level>P.level){P.level=d.level;P.xp=d.xp||0}this.saveSess();store.set('th_player',P)},
- saveSess(){if(this.token)store.set('th_sess',{pid:this.pid,token:this.token,username:P.username,google:!!this.gcid})},
- signOut(){store.set('th_sess',null);this.pid=this.token=null;P.username='';store.set('th_player',P);try{window.google&&google.accounts.id.disableAutoSelect()}catch(e){}},
+ startSession(d){this.pid=d.player_id;this.token=d.token;game.P.username=d.username||'';if(d.app&&d.app.head){const keep={};for(const k of Object.keys(WEAR))if(game.P.app&&game.P.app[k])keep[k]=game.P.app[k];game.P.app={...d.app,...keep}}if(d.level>game.P.level){game.P.level=d.level;game.P.xp=d.xp||0}this.saveSess();store.set('th_player',game.P)},
+ saveSess(){if(this.token)store.set('th_sess',{pid:this.pid,token:this.token,username:game.P.username,google:!!this.gcid})},
+ signOut(){store.set('th_sess',null);this.pid=this.token=null;game.P.username='';store.set('th_player',game.P);try{window.google&&google.accounts.id.disableAutoSelect()}catch(e){}},
  async api(path,body){try{return await apiCall(path,body)}catch(e){if(e instanceof ApiError&&e.signedOut){this.signOut();setTimeout(showTitle,0)}throw e}},
  fx(k,arg=0){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(encodeFx(k,arg))},/* 6 bytes */
  send(o){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(JSON.stringify(o))},
- stats(){if(!this.on)return;const n=Date.now();if(n-this.statT<10000&&P.level===this.lvSent)return;this.lvSent=P.level;this.statT=n;this.send({t:'stats',level:P.level,xp:P.xp})},
- tick(){if(!this.on||mode!=='play'||!me||!this.ws||this.ws.readyState!==1)return;const n=performance.now(),L=this.last,dt=(n-L.t)/1000;
-  const mvd=Math.hypot(me.pos.x-L.x,me.pos.z-L.z)>.005,turned=Math.abs(me.yaw-L.yaw)>.03;
-  const vx=mvd&&dt<.5?(me.pos.x-L.x)/dt:0,vz=mvd&&dt<.5?(me.pos.z-L.z)/dt:0;
+ stats(){if(!this.on)return;const n=Date.now();if(n-this.statT<10000&&game.P.level===this.lvSent)return;this.lvSent=game.P.level;this.statT=n;this.send({t:'stats',level:game.P.level,xp:game.P.xp})},
+ tick(){if(!this.on||game.mode!=='play'||!game.me||!this.ws||this.ws.readyState!==1)return;const n=performance.now(),L=this.last,dt=(n-L.t)/1000;
+  const mvd=Math.hypot(game.me.pos.x-L.x,game.me.pos.z-L.z)>.005,turned=Math.abs(game.me.yaw-L.yaw)>.03;
+  const vx=mvd&&dt<.5?(game.me.pos.x-L.x)/dt:0,vz=mvd&&dt<.5?(game.me.pos.z-L.z)/dt:0;
   if(L.t){if(!mvd&&!turned&&!L.moving)return;/* standing still: nothing to send */
-   if(mvd&&L.moving){if(dt<.05)return;if(Math.hypot(vx-L.vx,vz-L.vz)<.6&&Math.abs(me.yaw-L.yaw)<.2&&dt<.25)return}/* a steady run needs 4 a second, a turn gets sent at once (up to 20) */
+   if(mvd&&L.moving){if(dt<.05)return;if(Math.hypot(vx-L.vx,vz-L.vz)<.6&&Math.abs(game.me.yaw-L.yaw)<.2&&dt<.25)return}/* a steady run needs 4 a second, a turn gets sent at once (up to 20) */
    if(!mvd&&!L.moving&&dt<.1)return}
-  const ox=indoor?RM.x:0,oz=indoor?RM.z:0;this.ws.send(encodeMove(me.pos.x-ox,me.pos.z-oz,me.yaw,vx,vz));/* 12 bytes */Object.assign(L,{x:me.pos.x,z:me.pos.z,yaw:me.yaw,t:n,moving:mvd,vx,vz})},
+  const ox=game.indoor?game.RM.x:0,oz=game.indoor?game.RM.z:0;this.ws.send(encodeMove(game.me.pos.x-ox,game.me.pos.z-oz,game.me.yaw,vx,vz));/* 12 bytes */Object.assign(L,{x:game.me.pos.x,z:game.me.pos.z,yaw:game.me.yaw,t:n,moving:mvd,vx,vz})},
  close(){const w=this.ws;this.ws=null;if(w)try{w.close(1000,'leave')}catch(e){}},
  connect(code,name){this.close();this.code=code;this.last={x:0,z:0,yaw:0,t:0,vx:0,vz:0};$('#title').classList.add('hide');name=name||(DB.islands()[code]||{}).name;toast('Rowing to '+(name||'the island')+'…');
   const ws=new WebSocket(roomUrl(code));ws.binaryType='arraybuffer';this.ws=ws;
-  ws.onopen=()=>ws.send(JSON.stringify({t:'hello',home:myHome(),tzo:-new Date().getTimezoneOffset(),eq:P.eq?ITEM_ID[P.eq]:0,token:this.token,name:P.username||'New islander',app:P.app,level:P.level,xp:P.xp}));
+  ws.onopen=()=>ws.send(JSON.stringify({t:'hello',home:myHome(),tzo:-new Date().getTimezoneOffset(),eq:game.P.eq?ITEM_ID[game.P.eq]:0,token:this.token,name:game.P.username||'New islander',app:game.P.app,level:game.P.level,xp:game.P.xp}));
   ws.onmessage=e=>{if(ws!==this.ws)return;const d=e.data;
-   if(typeof d!=='string'){const a=decodeBinary(d);if(!a)return;const b=bots.find(q=>q.net&&q.slot===a.slot);if(!b)return;/* binary: [kind, slot, ...] */
+   if(typeof d!=='string'){const a=decodeBinary(d);if(!a)return;const b=game.bots.find(q=>q.net&&q.slot===a.slot);if(!b)return;/* binary: [kind, slot, ...] */
     if(a.kind==='move'){const R0=b.inside?roomOf(b.room):null;b.tx=a.x+(R0?R0.x:0);b.tz=a.z+(R0?R0.z:0);if(b.snap){b.snap=false;b.pos.set(b.tx,groundY(b.tx,b.tz),b.tz);b.c.g.position.copy(b.pos)}b.tyaw=a.yaw;b.vx=a.vx;b.vz=a.vz;b.t0=performance.now()}
     else netFx(b,a.k,a.arg);return}
    const m=parseMessage(d);if(!m)return;this.on_(m)};
-  ws.onclose=ev=>{if(ws!==this.ws)return;this.ws=null;if(ev.reason==='auth'){this.signOut();toast('Please sign in again');island=null;if(me){scene.remove(me.c.g);me=null}return showTitle()}if(island&&mode!=='title'){toast(closeReasonText(ev.reason));leaveIsland()}else showTitle()}},
+  ws.onclose=ev=>{if(ws!==this.ws)return;this.ws=null;if(ev.reason==='auth'){this.signOut();toast('Please sign in again');game.island=null;if(game.me){scene.remove(game.me.c.g);game.me=null}return showTitle()}if(game.island&&game.mode!=='title'){toast(closeReasonText(ev.reason));leaveIsland()}else showTitle()}},
  on_(m){
   if(m.t==='error'){if(m.error==='auth')return;if(m.error==='banned'){toast('You\'re banned from this island.');return}if(m.error==='full')toast('That island is full (4 of 4)');else if(m.error==='no_island'||m.error==='deleted'){const n=(DB.islands()[NET.code]||{}).name;DB.dropIsland(NET.code);toast(m.error==='deleted'&&n?n+' was deleted by its mayor':n?n+' isn\'t there any more':'No island has that code')}else toast('The island could not load. Try again.');return}
-  if(m.t==='welcome'){if(m.tzo!=null)this.tzo=m.tzo;if(m.now)this.skew=m.now-Date.now();const is={...m.island,items:m.items};DB.putIsland({...is,owner:is.owner,last:Date.now(),items:[]});loadIsland(is);hostId=m.host;
-   for(const p of m.players){if(p.id===this.pid)party.push({id:p.id,you:true});else netAdd(p,true)}
+  if(m.t==='welcome'){if(m.tzo!=null)this.tzo=m.tzo;if(m.now)this.skew=m.now-Date.now();const is={...m.island,items:m.items};DB.putIsland({...is,owner:is.owner,last:Date.now(),items:[]});loadIsland(is);game.hostId=m.host;
+   for(const p of m.players){if(p.id===this.pid)game.party.push({id:p.id,you:true});else netAdd(p,true)}
    for(const it of m.drops||[])addDrop(it);
    setRoles(m.owner,m.members);setCivic(m.civic||{});
-   makeMe();if(m.intro_needed||!P.username)intro();else{toSpawn();toast('Back on '+is.name);startPlay()}
+   makeMe();if(m.intro_needed||!game.P.username)intro();else{toSpawn();toast('Back on '+is.name);startPlay()}
    const h=hostOf();if(h&&!h.you)setTimeout(()=>toast(h.name+' is hosting. Say hi!'),600);return}
-  if(!island)return;
-  const who=id=>party.find(p=>p.id===id&&!p.you);
+  if(!game.island)return;
+  const who=id=>game.party.find(p=>p.id===id&&!p.you);
   if(m.t==='join'){netAdd(m.player);toast(m.player.name+' hopped off the boat!');renderHUD()}
-  if(m.t==='leave'){const b=who(m.id);if(b){scene.remove(b.c.g);bots.splice(bots.indexOf(b),1);party.splice(party.indexOf(b),1);toast(b.name+' sailed home');renderHUD()}}
-  if(m.t==='host'){hostId=m.host;if(m.tzo!=null)this.tzo=m.tzo;const h=hostOf();if(h)renderHUD()}
+  if(m.t==='leave'){const b=who(m.id);if(b){scene.remove(b.c.g);game.bots.splice(game.bots.indexOf(b),1);game.party.splice(game.party.indexOf(b),1);toast(b.name+' sailed home');renderHUD()}}
+  if(m.t==='host'){game.hostId=m.host;if(m.tzo!=null)this.tzo=m.tzo;const h=hostOf();if(h)renderHUD()}
   if(m.t==='drop'){if(m.op==='add')addDrop(m.item);if(m.op==='remove'){const d=removeDrop(m.id);if(d&&d.mine&&m.name)toast(m.name+' picked up your '+INAME[d.k].toLowerCase())}}
   if(m.t==='drop_no'){const d=removeDrop(m.id);if(d&&d.mine){if(!takeItem(d.k))toast('Couldn\'t drop that here')}return}/* the server refused it: back into your bag, never lost */
-  if(m.t==='pick'){const d=removeDrop(m.id);if(m.ok){if(!takeItem(m.k))NET.send({t:'drop',...{id:'d_'+Date.now().toString(36)+'r',k:m.k,x:me.pos.x,z:me.pos.z}})}else if(d)toast('Someone grabbed it first')}
+  if(m.t==='pick'){const d=removeDrop(m.id);if(m.ok){if(!takeItem(m.k))NET.send({t:'drop',...{id:'d_'+Date.now().toString(36)+'r',k:m.k,x:game.me.pos.x,z:game.me.pos.z}})}else if(d)toast('Someone grabbed it first')}
   if(m.t==='sign'&&SIGNS_ON){if(m.op==='add'&&!signs.some(s=>s.id===m.item.id))addSign(m.item,true);const s=signs.find(q=>q.id===m.id);if(s&&m.op==='edit')retextSign(s,m.text);if(s&&m.op==='remove')dropSign(s)}
   if(m.t==='look'){const b=who(m.id);if(b){b.app=m.app;b.name=m.name;scene.remove(b.c.g);const hk=b.c.heldK;b.c=buildChar(b.app,b.name);setHeld(b.c,hk);b.c.g.position.copy(b.pos);scene.add(b.c.g);renderHUD()}}
-  if(m.t==='chat'){const b=who(m.id);if(b){sayOver(b,m.text);if(wantsFollow(b,m.text)&&!(thomas.talk>0))startFollow(b)}}
+  if(m.t==='chat'){const b=who(m.id);if(b){sayOver(b,m.text);if(wantsFollow(b,m.text)&&!(game.thomas.talk>0))startFollow(b)}}
   if(m.t==='thomas')thomasHear(m);
-  if(m.t==='thsay'&&thomas&&m.text){const q=party.find(p=>p.id===m.id&&!p.you);if(!(thomas.talk>0)){sayOver(thomas,m.text,170);thomas.listen=Math.min(9,2.5+m.text.length*.06);if(q)thomas.listenTo=q}}/* his lines to another player: a bubble over his head, he looks at them (your own close-up chat wins) */
-  if(m.t==='island_name'&&island){island.name=m.name;const d=DB.islands()[island.code];if(d){d.name=m.name;DB.putIsland(d)}renderHUD();toast('The island is now called '+m.name)}
+  if(m.t==='thsay'&&game.thomas&&m.text){const q=game.party.find(p=>p.id===m.id&&!p.you);if(!(game.thomas.talk>0)){sayOver(game.thomas,m.text,170);game.thomas.listen=Math.min(9,2.5+m.text.length*.06);if(q)game.thomas.listenTo=q}}/* his lines to another player: a bubble over his head, he looks at them (your own close-up chat wins) */
+  if(m.t==='island_name'&&game.island){game.island.name=m.name;const d=DB.islands()[game.island.code];if(d){d.name=m.name;DB.putIsland(d)}renderHUD();toast('The island is now called '+m.name)}
   if(m.t==='mail'){toast((m.from||'A friend')+' sent you mail!'+(mailbox&&!mailbox.off?' Check your mailbox.':' It\'ll be waiting in your mailbox once you have a house.'));checkMail()}
   if(m.t==='lv'){const b=who(m.id);if(b){b.level=m.level;b.xp=0;renderHUD()}}
   onWorld(m)}
 };
-function netAdd(p,quiet){if(party.some(q=>q.id===p.id))return;const b={id:p.id,slot:p.s,vx:0,vz:0,t0:performance.now(),name:p.name,home:p.home||'',app:p.app&&p.app.skin?p.app:randomApp(),level:p.level||1,xp:Math.min(100,(p.xp||0)/need(p.level||1)*100),net:true};
- b.c=buildChar(b.app,b.name);setHeld(b.c,ID_ITEM[p.eq|0]);{const sp=spawnPt();b.pos=new THREE.Vector3(p.x||sp.x,sp.y,p.z||sp.z)}b.tx=b.pos.x;b.tz=b.pos.z;b.tyaw=p.yaw||0;b.c.g.position.copy(b.pos);scene.add(b.c.g);if(p.in){b.inside=true;b.room=p.in;const R0=roomOf(p.in);b.pos.set((p.x||0)+R0.x,R0.y,(p.z||0)+R0.z);b.tx=b.pos.x;b.tz=b.pos.z;b.c.g.position.copy(b.pos);botRoomVis(b)}bots.push(b);party.push(b)}
+function netAdd(p,quiet){if(game.party.some(q=>q.id===p.id))return;const b={id:p.id,slot:p.s,vx:0,vz:0,t0:performance.now(),name:p.name,home:p.home||'',app:p.app&&p.app.skin?p.app:randomApp(),level:p.level||1,xp:Math.min(100,(p.xp||0)/need(p.level||1)*100),net:true};
+ b.c=buildChar(b.app,b.name);setHeld(b.c,ID_ITEM[p.eq|0]);{const sp=spawnPt();b.pos=new THREE.Vector3(p.x||sp.x,sp.y,p.z||sp.z)}b.tx=b.pos.x;b.tz=b.pos.z;b.tyaw=p.yaw||0;b.c.g.position.copy(b.pos);scene.add(b.c.g);if(p.in){b.inside=true;b.room=p.in;const R0=roomOf(p.in);b.pos.set((p.x||0)+R0.x,R0.y,(p.z||0)+R0.z);b.tx=b.pos.x;b.tz=b.pos.z;b.c.g.position.copy(b.pos);botRoomVis(b)}game.bots.push(b);game.party.push(b)}
 // Effects from other players: 1 jump (style), 3 shake tree, 4 hand whack, 5 axe swing (1-3), 6 emote (0 stops), 7 hold item (0 none, 1 sign, 2 axe, 3 camera), 8 map, 9 photo flash, 10 town hall reaction
 function netFx(b,k,a){const c=b.c;
  if(k===1&&(!(b.jy>0)||a===1)){b.vy=a===1?8.2:8.5;b.jy=Math.max(b.jy||0,.001);c.air=0;c.jst=a===1?'flip':'kick';c.emote=null}
@@ -1536,19 +1537,19 @@ async function joinOnline(code){$('#cErr').textContent='';try{const is=await NET
 
 /* ---------- flow ---------- */
 function hideGameUI(){cancelPlacing();if(typeof tGhost!=='undefined'&&tGhost)tGhost.g.visible=false;$('#bRot').classList.add('hide');closeMap();toggleBag(false);toggleEmotes(false);['#hud','#side','#act','#tools','#eqChip','#clock','#bubble','#chatBar'].forEach(s=>$(s).classList.add('hide'));for(const s of says)s.d.remove();says.length=0;sticks.L=null;$('#stickL').classList.add('hide')}
-function startPlay(){mode='play';checkMail();['#hud','#side','#tools','#clock'].forEach(s=>$(s).classList.remove('hide'));renderHUD();renderEq();if(P.eq==='sign')startPlacing(true)}
-const signedIn=()=>NET.on?!!(NET.token&&P.username):!!P.username;
+function startPlay(){game.mode='play';checkMail();['#hud','#side','#tools','#clock'].forEach(s=>$(s).classList.remove('hide'));renderHUD();renderEq();if(game.P.eq==='sign')startPlacing(true)}
+const signedIn=()=>NET.on?!!(NET.token&&game.P.username):!!game.P.username;
 /* an old page left open on a phone (hamilton's playtest: a friend had no bridges and an empty Thomas home) checks for a newer version:
    on the title screen it reloads at once, during play it says so once */
 const MY_VER=(()=>{const e=document.getElementById('ver');return e?e.textContent.trim():''})();let verTold=false;
 function verCheck(){if(!NET.on||!MY_VER)return;fetch('/?vc='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=/<div id="ver">([^<]*)/.exec(t||'');if(!m||m[1].trim()===MY_VER)return;
- if(mode==='title'&&!rowing)location.reload();else if(!verTold){verTold=true;toast('A new version of Tidehollow is ready. Leave the island to update.')}}).catch(()=>{})}
+ if(game.mode==='title'&&!rowing)location.reload();else if(!verTold){verTold=true;toast('A new version of Tidehollow is ready. Leave the island to update.')}}).catch(()=>{})}
 setInterval(verCheck,5*60000);document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')verCheck()});
-function showTitle(){mode='title';setTimeout(verCheck,300);rowFree();hideGameUI();$('#title').classList.remove('hide');$('#gid').textContent=NET.on?'':'(offline demo)';
- if(!island){if(!loadTitleTown())loadIsland({code:'DEMO',name:'',seed:hash('demo'+Date.now()%7),items:[],title:true},true);shotsMake()}
+function showTitle(){game.mode='title';setTimeout(verCheck,300);rowFree();hideGameUI();$('#title').classList.remove('hide');$('#gid').textContent=NET.on?'':'(offline demo)';
+ if(!game.island){if(!loadTitleTown())loadIsland({code:'DEMO',name:'',seed:hash('demo'+Date.now()%7),items:[],title:true},true);shotsMake()}
  ['#tNew','#tJoin','#tAcct'].forEach(s=>$(s).classList.add('hide'));
  if(!signedIn())return showAcct();
- $('#tMain').classList.remove('hide');$('#acctName').textContent=P.username;
+ $('#tMain').classList.remove('hide');$('#acctName').textContent=game.P.username;
  const all=DB.islands(),mine=Object.values(all).sort((a,b)=>(b.last||b.created)-(a.last||a.created)).slice(0,4);
  $('#recentWrap').classList.toggle('hide',!mine.length);$('#recent').innerHTML=mine.map(i=>`<div class="irow"><button data-code="${esc(i.code)}"><span>${esc(i.name)}</span><small class="live" data-live="${esc(i.code)}">${NET.on?'–':'0'}/4</small></button><button class="idel" data-del="${esc(i.code)}" aria-label="Delete ${esc(i.name)}" title="Delete">${TRASH_SVG}</button></div>`).join('');liveCounts(mine.map(i=>i.code))}
 const TRASH_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>';
@@ -1557,10 +1558,10 @@ async function liveCounts(codes){if(!NET.on||!codes.length)return;try{const r=aw
 /* trash: your own island is deleted for everyone (kept in an admin-only archive); someone else's just leaves your list */
 let delCode=null;
 let delFn=null;function openDelBox(o){delCode=null;delFn=o.fn;$('#dTitle').textContent=o.title;$('#dWarn').classList.remove('hide');$('#dWarn').textContent=o.warn;$('#dTxt').classList.add('hide');$('#dGo').textContent=o.go;$('#dErr').textContent='';$('#dGo').disabled=false;openModal('mDel')}
-function askDelete(code){const i=DB.islands()[code];if(!i)return;delCode=code;delFn=null;$('#dWarn').innerHTML='<b>This can\'t be undone.</b> <span id="dWarnName"></span> will be deleted for everyone: every house, and everything built or left there, goes with it. Anyone on the island right now is sent home, and nobody can visit it again, even with the code.';const own=i.owner&&(i.owner===NET.pid||i.owner===P.id);$('#dTitle').textContent=(own?'Delete ':'Remove ')+i.name+'?';
+function askDelete(code){const i=DB.islands()[code];if(!i)return;delCode=code;delFn=null;$('#dWarn').innerHTML='<b>This can\'t be undone.</b> <span id="dWarnName"></span> will be deleted for everyone: every house, and everything built or left there, goes with it. Anyone on the island right now is sent home, and nobody can visit it again, even with the code.';const own=i.owner&&(i.owner===NET.pid||i.owner===game.P.id);$('#dTitle').textContent=(own?'Delete ':'Remove ')+i.name+'?';
  $('#dWarn').classList.toggle('hide',!own);$('#dTxt').classList.toggle('hide',own);$('#dTxt').textContent=own?'':'It disappears from your list, but the island stays. You can come back any time with its code.';$('#dWarnName').textContent=i.name;$('#dGo').textContent=own?'Delete forever':'Remove';$('#dErr').textContent='';$('#dGo').disabled=false;openModal('mDel')}
 $('#dKeep').onclick=()=>{delCode=null;delFn=null;closeModals()};
-$('#dGo').onclick=async()=>{if(delFn){const f=delFn;delFn=null;closeModals();f();return}const code=delCode,i=code&&DB.islands()[code];if(!i)return closeModals();const own=i.owner&&(i.owner===NET.pid||i.owner===P.id);
+$('#dGo').onclick=async()=>{if(delFn){const f=delFn;delFn=null;closeModals();f();return}const code=delCode,i=code&&DB.islands()[code];if(!i)return closeModals();const own=i.owner&&(i.owner===NET.pid||i.owner===game.P.id);
  if(own&&NET.on){$('#dGo').disabled=true;try{await NET.api('/api/island/'+encodeURIComponent(code)+'/delete',{token:NET.token})}catch(e){$('#dGo').disabled=false;
   if(e.message==='not_mayor'){DB.dropIsland(code);closeModals();toast('Only the mayor can delete '+i.name+'. It\'s off your list.');return showTitle()}
   $('#dErr').textContent=e.message==='sheet_update_needed'?'Deleting islands isn\'t switched on yet. Try again later.':'Could not delete it: '+e.message;return}}
@@ -1571,7 +1572,7 @@ function showAcct(){$('#tMain').classList.add('hide');$('#tAcct').classList.remo
  $('#gWrap').classList.toggle('hide',!google);$('#aNameWrap').classList.toggle('hide',!!google);
  $('#aTitle').textContent=NET.token?'Pick a username':'Create your account';
  $('#aTxt').textContent=google?'Sign in with Google to keep your character and islands safe. You pick a username next.':'Pick a username. Friends see it above your head, and you can change it later from your passport.';
- $('#bAcct').textContent=NET.token?'Continue':'Create account';$('#aName').value=P.username&&P.username.trim()?P.username:'';
+ $('#bAcct').textContent=NET.token?'Continue':'Create account';$('#aName').value=game.P.username&&game.P.username.trim()?game.P.username:'';
  if(google)loadGoogle()}
 function loadGoogle(){if(window.google&&google.accounts&&google.accounts.id)return renderGoogle();if(loadGoogle.busy)return;loadGoogle.busy=true;
  const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=()=>{loadGoogle.busy=false;renderGoogle()};
@@ -1583,21 +1584,21 @@ $('#aName').addEventListener('input',e=>{const v=e.target.value.replace(/[^\w ]/
 $('#aName').addEventListener('keydown',e=>{if(e.key==='Enter')$('#bAcct').click()});
 $('#bAcct').onclick=async()=>{const u=$('#aName').value.trim();if(u.length<2){$('#aErr').textContent='Usernames need at least 2 letters or numbers.';return}
  const b=$('#bAcct');b.disabled=true;$('#aErr').textContent='';
- try{if(NET.on){if(!NET.token)NET.startSession(await NET.api('/api/login',{guest_id:P.id}));await NET.api('/api/profile',{token:NET.token,username:u,app:P.app})}
-  P.username=u;NET.saveSess();DB.savePlayer(P,'account');$('#aName').blur();showTitle()}
+ try{if(NET.on){if(!NET.token)NET.startSession(await NET.api('/api/login',{guest_id:game.P.id}));await NET.api('/api/profile',{token:NET.token,username:u,app:game.P.app})}
+  game.P.username=u;NET.saveSess();DB.savePlayer(game.P,'account');$('#aName').blur();showTitle()}
  catch(e){$('#aErr').textContent='Could not create the account: '+e.message}finally{b.disabled=false}};
 $('#bOut').onclick=()=>{NET.signOut();showTitle()};
 /* loading an island: one tap only, and the button says Rowing… until you're there (hamilton) */
 let rowing=false;function rowLock(b){rowing=true;b.dataset.txt=b.dataset.txt||b.innerHTML;b.classList.add('rowing');b.innerHTML='<span>Rowing…</span>';$$('#recent button,#bGo').forEach(x=>x.disabled=true)}
 function rowFree(){rowing=false;$$('#recent button,#bGo').forEach(x=>{x.disabled=false;x.classList.remove('rowing');if(x.dataset.txt){x.innerHTML=x.dataset.txt;x.removeAttribute('data-txt')}})}
-function rowGo(b,fn){if(rowing)return;rowLock(b);Promise.resolve().then(fn).catch(()=>{}).finally(()=>{if(mode==='title'&&!NET.ws)rowFree();else setTimeout(()=>{if(mode==='title')rowFree()},6000)})}
+function rowGo(b,fn){if(rowing)return;rowLock(b);Promise.resolve().then(fn).catch(()=>{}).finally(()=>{if(game.mode==='title'&&!NET.ws)rowFree();else setTimeout(()=>{if(game.mode==='title')rowFree()},6000)})}
 $('#recent').addEventListener('click',e=>{if(rowing)return;const d=e.target.closest('[data-del]');if(d){askDelete(d.dataset.del);return}const b=e.target.closest('[data-code]');if(!b)return;const c=b.dataset.code;rowGo(b,()=>NET.on?joinOnline(c):enter(DB.getIsland(c),false))});
 $('#bNew').onclick=()=>{$('#tMain').classList.add('hide');$('#tNew').classList.remove('hide');$('#iName').value=islandName(Math.random)};
 $('#bDice').onclick=()=>{$('#iName').value=islandName(Math.random)};
 $('#bJoin').onclick=()=>{$('#tMain').classList.add('hide');$('#tJoin').classList.remove('hide');$('#cErr').textContent='';$('#iCode').value=''};
 $$('[data-back]').forEach(b=>b.onclick=()=>{['#tNew','#tJoin'].forEach(s=>$(s).classList.add('hide'));$('#tMain').classList.remove('hide')});
 $('#bCreate').onclick=async()=>{const n=$('#iName').value.trim().slice(0,20)||islandName(Math.random);
- if(!NET.on)return enter(DB.createIsland(n,P.id),false);
+ if(!NET.on)return enter(DB.createIsland(n,game.P.id),false);
  const b=$('#bCreate');b.disabled=true;b.textContent='Setting sail…';
  try{const r=await NET.api('/api/island',{name:n,token:NET.token});DB.putIsland({code:r.island_code,name:r.name,seed:r.seed,owner:NET.pid,created:Date.now(),items:[]});NET.connect(r.island_code,r.name)}
  catch(e){toast('Could not create the island: '+e.message)}finally{b.disabled=false;b.textContent='Set sail'}};
@@ -1606,20 +1607,20 @@ $('#bGo').onclick=()=>{const code=$('#iCode').value;if(!/^[A-Z0-9]{4}-[A-Z0-9]{4
  if(NET.on)return rowGo($('#bGo'),()=>joinOnline(code));
  let is=DB.getIsland(code);let join=true;
  if(!is){const r=mulberry(hash(code));is={code,name:islandName(r),seed:hash(code),owner:'remote',created:Date.now(),items:[],remote:true};DB.putIsland(is)}
- else if(is.owner===P.id)join=false;enter(is,join)};
+ else if(is.owner===game.P.id)join=false;enter(is,join)};
 /* each island has its own kit: arriving somewhere new means empty pockets and meeting Thomas again; level and looks come with you */
 const KIT_KEYS=['inv','pack','packInv','eq','metThomas','gotKit','thomasQ','newI'];
-function switchKit(code){if(!code||P.kitCode===code)return;P.kits=P.kits||{};
- if(P.kitCode){const k={};for(const n of KIT_KEYS)k[n]=P[n]===undefined?null:JSON.parse(JSON.stringify(P[n]));P.kits[P.kitCode]=k}
- const k=P.kitCode?P.kits[code]:null;/* first time after this update: what you're carrying stays with the island you're on now */
- if(P.kitCode){if(k)for(const n of KIT_KEYS)P[n]=k[n];else{P.inv=Array(INV_N).fill(null);P.pack=null;P.packInv=null;P.eq=null;P.metThomas=false;P.gotKit=false;P.thomasQ=[]}}
- if(!Array.isArray(P.inv)||P.inv.length!==INV_N)P.inv=Array(INV_N).fill(null);P.kitCode=code;P.app.pack=P.pack||null;P.newI=P.newI||[];invSnap=null;store.set('th_player',P);renderBag();renderBagIcon()}
+function switchKit(code){if(!code||game.P.kitCode===code)return;game.P.kits=game.P.kits||{};
+ if(game.P.kitCode){const k={};for(const n of KIT_KEYS)k[n]=game.P[n]===undefined?null:JSON.parse(JSON.stringify(game.P[n]));game.P.kits[game.P.kitCode]=k}
+ const k=game.P.kitCode?game.P.kits[code]:null;/* first time after this update: what you're carrying stays with the island you're on now */
+ if(game.P.kitCode){if(k)for(const n of KIT_KEYS)game.P[n]=k[n];else{game.P.inv=Array(INV_N).fill(null);game.P.pack=null;game.P.packInv=null;game.P.eq=null;game.P.metThomas=false;game.P.gotKit=false;game.P.thomasQ=[]}}
+ if(!Array.isArray(game.P.inv)||game.P.inv.length!==INV_N)game.P.inv=Array(INV_N).fill(null);game.P.kitCode=code;game.P.app.pack=game.P.pack||null;game.P.newI=game.P.newI||[];invSnap=null;store.set('th_player',game.P);renderBag();renderBagIcon()}
 /* ---------- the town on the title screen (hamilton 2026-12-08) ----------
    The last island you played is kept on this phone (th_town: seed, homes, town hall, dock, ground, trees, fence, objects),
    so the menu shows YOUR town straight away, with no network. The camera cuts between a few slow shots, like a film. */
-function cacheTown(){if(!island||island.title||island.code==='DEMO'||mode==='title'||indoor)return;
- try{store.set('th_town',{v:1,code:island.code,name:island.name,seed:island.seed,owner:roles.owner,members:Object.values(roles.members||{}),civic:{...civic,notes:[],ground:civicGround(),trees:treeEd,fence:Object.fromEntries(fenceMap)},at:Date.now()})}catch(e){}}
-setInterval(()=>{if(mode==='play')cacheTown()},20000);
+function cacheTown(){if(!game.island||game.island.title||game.island.code==='DEMO'||game.mode==='title'||game.indoor)return;
+ try{store.set('th_town',{v:1,code:game.island.code,name:game.island.name,seed:game.island.seed,owner:roles.owner,members:Object.values(roles.members||{}),civic:{...game.civic,notes:[],ground:civicGround(),trees:treeEd,fence:Object.fromEntries(fenceMap)},at:Date.now()})}catch(e){}}
+setInterval(()=>{if(game.mode==='play')cacheTown()},20000);
 function loadTitleTown(){const tw=store.get('th_town',null);if(!tw||tw.seed==null)return false;
  try{loadIsland({code:tw.code,name:tw.name,seed:tw.seed,items:[],title:true},true);setRoles(tw.owner,tw.members||[]);setCivic(tw.civic||{});return true}catch(e){console.warn('title town',e);return false}}
 const SH={list:[],i:0,t:0,len:6};
@@ -1630,7 +1631,7 @@ function shotClear(ax,az,bx,bz,near){const d=Math.hypot(bx-ax,bz-az);if(isSwim(a
 function shotAt(x,y,z,ang,d0,h,near){for(const d of[d0,d0*.75,d0*1.3])for(const k of[0,.35,-.35,.7,-.7,1.05,-1.05]){const a=ang+k,pt=(aa,dd)=>({x:x+Math.sin(aa)*dd,z:z+Math.cos(aa)*dd}),A=pt(a-.13,d+1.2),B=pt(a+.13,d-.6);
   if(!shotClear(A.x,A.z,x,z,near)||!shotClear(B.x,B.z,x,z,near))continue;const gy=(q)=>Math.max(groundY(q.x,q.z),0);
   return{a:[A.x,gy(A)+h,A.z],b:[B.x,gy(B)+h*.92,B.z],l:[x,y,z]}}return null}
-function shotsMake(){const L=[];SH.i=0;SH.t=0;if(!island){SH.list=L;return}
+function shotsMake(){const L=[];SH.i=0;SH.t=0;if(!game.island){SH.list=L;return}
  L.push({orbit:true,a0:Math.random()*6.28});
  if(dock){const e=dockW(DOCK_L+7,3),e2=dockW(DOCK_L+4.5,-1),l=dockW(2,0);L.push({a:[e.x,2.1,e.z],b:[e2.x,1.8,e2.z],l:[l.x,1.3,l.z]})}
  if(townhall){const s=shotAt(townhall.x,2.4,townhall.z,0,12.5,2.2,5);if(s)L.push(s)}
@@ -1640,37 +1641,37 @@ function shotsMake(){const L=[];SH.i=0;SH.t=0;if(!island){SH.list=L;return}
  /* one wide shot, then the close ones in a shuffled order */
  const rest=L.slice(1);for(let i=rest.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[rest[i],rest[j]]=[rest[j],rest[i]]}
  SH.list=[L[0],...rest]}
-function titleCam(dt){if(!island||!SH.list.length)return false;{const w=gW(),h=gH();if(w>h*1.2)cam.setViewOffset(w,h,w*.2,0,w,h)}/* the menu card covers the right side: the picture slides so the subject sits on the left */SH.t+=Math.min(dt,.1);const sh=SH.list[SH.i%SH.list.length],len=sh.orbit?SH.len*1.4:SH.len;
+function titleCam(dt){if(!game.island||!SH.list.length)return false;{const w=gW(),h=gH();if(w>h*1.2)cam.setViewOffset(w,h,w*.2,0,w,h)}/* the menu card covers the right side: the picture slides so the subject sits on the left */SH.t+=Math.min(dt,.1);const sh=SH.list[SH.i%SH.list.length],len=sh.orbit?SH.len*1.4:SH.len;
  if(SH.t>len){SH.t=0;SH.i++;return titleCam(0)}
  const u=SH.t/len,e=u*u*(3-2*u)*.4+u*.6;/* mostly even, a little ease at the ends */
  if(sh.orbit){const a=sh.a0+u*.5;cam.position.set(Math.cos(a)*52,26-u*3,Math.sin(a)*52);cam.lookAt(0,1,0);return true}
  cam.position.set(sh.a[0]+(sh.b[0]-sh.a[0])*e,sh.a[1]+(sh.b[1]-sh.a[1])*e,sh.a[2]+(sh.b[2]-sh.a[2])*e);cam.lookAt(sh.l[0],sh.l[1],sh.l[2]);return true}
-function loadIsland(is,demo){if(indoor)leaveHome(true,true);if(!demo)switchKit(is.code);island=is;cancelPlacing();buildIsland(is.seed);makeThomas(is.seed);loadSigns(is.items);for(const b of bots)scene.remove(b.c.g);bots=[];party=[]}
+function loadIsland(is,demo){if(game.indoor)leaveHome(true,true);if(!demo)switchKit(is.code);game.island=is;cancelPlacing();buildIsland(is.seed);makeThomas(is.seed);loadSigns(is.items);for(const b of game.bots)scene.remove(b.c.g);game.bots=[];game.party=[]}
 function enter(is,joining){$('#title').classList.add('hide');is.last=Date.now();DB.putIsland(is);loadIsland(is);
- if(joining){const r=mulberry(hash(is.code)+1);addBot(pick(r,FRIENDS),randomApp(r),true);party[0].joined-=99999}
- party.push({id:P.id,you:true,joined:Date.now()});DB.session(is.code,'join',P.username||'new player');
- setRoles(is.owner==='remote'?'remote':is.owner||P.id,is.members?Object.values(is.members):[]);setCivic(is.civic||{});
- if(joining)setTimeout(()=>toast(party[0].name+' is hosting. Say hi!'),400);
+ if(joining){const r=mulberry(hash(is.code)+1);addBot(pick(r,FRIENDS),randomApp(r),true);game.party[0].joined-=99999}
+ game.party.push({id:game.P.id,you:true,joined:Date.now()});DB.session(is.code,'join',game.P.username||'new player');
+ setRoles(is.owner==='remote'?'remote':is.owner||game.P.id,is.members?Object.values(is.members):[]);setCivic(is.civic||{});
+ if(joining)setTimeout(()=>toast(game.party[0].name+' is hosting. Say hi!'),400);
  makeMe();
- if(!P.visited[is.code]||!P.username)intro();else{toSpawn();toast('Back on '+is.name);startPlay()}}
-function leaveIsland(){cacheTown();endHallLocal(true);for(const k of['house','townhall']){const i=P.inv.indexOf(k);if(i>=0)P.inv[i]=null}if(P.eq){P.eq=null;store.set('th_player',P)}if(NET.on){NET.statT=0;NET.stats();NET.close();island.last=Date.now();DB.putIsland({...island,items:[]});island=null;hostId=null;if(me){scene.remove(me.c.g);me=null}for(const b of bots)scene.remove(b.c.g);bots=[];party=[];return showTitle()}const others=party.filter(p=>!p.you);DB.session(island.code,'leave',P.username);
- if(!others.length)DB.op('Islands','snapshot',{island_code:island.code,players_online:0});
- save('leave',true);island.last=Date.now();DB.putIsland(island);island=null;if(me){scene.remove(me.c.g);me=null}showTitle()}
+ if(!game.P.visited[is.code]||!game.P.username)intro();else{toSpawn();toast('Back on '+is.name);startPlay()}}
+function leaveIsland(){cacheTown();endHallLocal(true);for(const k of['house','townhall']){const i=game.P.inv.indexOf(k);if(i>=0)game.P.inv[i]=null}if(game.P.eq){game.P.eq=null;store.set('th_player',game.P)}if(NET.on){NET.statT=0;NET.stats();NET.close();game.island.last=Date.now();DB.putIsland({...game.island,items:[]});game.island=null;game.hostId=null;if(game.me){scene.remove(game.me.c.g);game.me=null}for(const b of game.bots)scene.remove(b.c.g);game.bots=[];game.party=[];return showTitle()}const others=game.party.filter(p=>!p.you);DB.session(game.island.code,'leave',game.P.username);
+ if(!others.length)DB.op('Islands','snapshot',{island_code:game.island.code,players_online:0});
+ save('leave',true);game.island.last=Date.now();DB.putIsland(game.island);game.island=null;if(game.me){scene.remove(game.me.c.g);game.me=null}showTitle()}
 
 /* ---------- intro: waking up ---------- */
 let introT=0;
-function intro(){mode='intro';introT=0;hideGameUI();me.pos.set(wake.x,0,wake.y);me.yaw=Math.atan2(-wake.x,-wake.y);me.c.g.position.copy(me.pos);me.c.g.rotation.set(-Math.PI/2,me.yaw,0,'YXZ');
+function intro(){game.mode='intro';introT=0;hideGameUI();game.me.pos.set(wake.x,0,wake.y);game.me.yaw=Math.atan2(-wake.x,-wake.y);game.me.c.g.position.copy(game.me.pos);game.me.c.g.rotation.set(-Math.PI/2,game.me.yaw,0,'YXZ');
  $('#lids').classList.remove('hide');$('#skip').classList.remove('hide');setLids(0)}
 function setLids(o){$('#lids').style.background=o<=0?'#2a1830':`radial-gradient(ellipse ${70+o*90}% ${o*130}% at 50% 50%,transparent 0 92%,#2a1830 100%)`}
 function updateIntro(dt){introT+=dt;const t=introT;
  const lid=t<1?0:t<1.6?(t-1)/.6*.45:t<1.9?.45-(t-1.6)/.3*.45:t<2.3?0:t<3.1?(t-2.3)/.8:1;setLids(Math.min(1,lid));
  const say=$('#say');if(t>3.2&&t<5.4){say.textContent=t<4.3?'Mmm… waves?':'Where… am I?';say.classList.remove('hide')}else say.classList.add('hide');
  const up=clamp((t-5.4)/1,0,1),e=up*up*(3-2*up);
- me.c.g.rotation.set(-Math.PI/2*(1-e),me.yaw,0,'YXZ');me.c.g.position.set(me.pos.x,.3*(1-e)+Math.sin(e*Math.PI)*.4,me.pos.z);
- if(t<5.4){const fx=-Math.sin(me.yaw),fz=-Math.cos(me.yaw);cam.position.set(me.pos.x+fx*.5,4+t*.15,me.pos.z+fz*.5);cam.up.set(fx,0,fz);cam.lookAt(me.pos.x+fx*.9,0,me.pos.z+fz*.9)}else cam.up.set(0,1,0)
+ game.me.c.g.rotation.set(-Math.PI/2*(1-e),game.me.yaw,0,'YXZ');game.me.c.g.position.set(game.me.pos.x,.3*(1-e)+Math.sin(e*Math.PI)*.4,game.me.pos.z);
+ if(t<5.4){const fx=-Math.sin(game.me.yaw),fz=-Math.cos(game.me.yaw);cam.position.set(game.me.pos.x+fx*.5,4+t*.15,game.me.pos.z+fz*.5);cam.up.set(fx,0,fz);cam.lookAt(game.me.pos.x+fx*.9,0,game.me.pos.z+fz*.9)}else cam.up.set(0,1,0)
  if(t>6.6)finishIntro()}
-function finishIntro(){cam.up.set(0,1,0);$('#lids').classList.add('hide');$('#skip').classList.add('hide');$('#say').classList.add('hide');me.c.g.rotation.set(0,0,0);me.c.g.position.copy(me.pos);openCustom(true)}
-$('#skip').onclick=()=>{if(mode==='intro')finishIntro()};
+function finishIntro(){cam.up.set(0,1,0);$('#lids').classList.add('hide');$('#skip').classList.add('hide');$('#say').classList.add('hide');game.me.c.g.rotation.set(0,0,0);game.me.c.g.position.copy(game.me.pos);openCustom(true)}
+$('#skip').onclick=()=>{if(game.mode==='intro')finishIntro()};
 
 /* ---------- island map ---------- */
 // Pull out a paper map: the camera moves in over your shoulder and the map shows the island, signs, Thomas and everyone here. Walking puts it away.
@@ -1682,16 +1683,16 @@ function mapMesh(c){const g=new THREE.Group(),piv=new THREE.Group();piv.rotation
  const b=new THREE.Mesh(new THREE.PlaneGeometry(MAPW,MAPH),tm('#e3c98f'));b.rotation.y=Math.PI;b.position.z=-.002;paper.add(b);
  const rolls=[-1,1].map(s=>{const r=mesh(new THREE.CylinderGeometry(.035,.035,MAPH+.04,10),tm('#d9b779'));r.position.x=s*MAPW/2;tilt.add(r);return r});
  g.userData={paper,rolls,face:f};g.visible=false;c.g.add(g);return g}
-function mapTool(){if(mode!=='play'||!me||paused)return;if(indoor){toast('Your map only works outdoors');return}if(!mapOpen&&!P.inv.includes('map')){toast('Your map isn\'t in your backpack');return}mapOpen?closeMap():openMap()}
-function openMap(){if(mapOpen||mode!=='play'||!me||me.c.swim||me.jy>0)return;if(P.eq==='camera')equip(null);toggleBag(false);toggleEmotes(false);stopEmote();if(P.eq==='sign')equip(null);
- if(thomas&&thomas.talk>0){thomas.talk=0;$('#bubble').classList.add('hide')}mapOpen=true;me.c.map=true;mapT=0;renderEq();mapLook.x=mapLook.y=0;mapLook.on=false;mapLook.k=0;drawMap();NET.fx(8,1)}
-function closeMap(){if(!mapOpen)return;mapOpen=false;renderEq();if(me){me.c.map=false;me.c.head.visible=true}NET.fx(8,0)}
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||mode!=='play'||paused)return;
+function mapTool(){if(game.mode!=='play'||!game.me||game.paused)return;if(game.indoor){toast('Your map only works outdoors');return}if(!mapOpen&&!game.P.inv.includes('map')){toast('Your map isn\'t in your backpack');return}mapOpen?closeMap():openMap()}
+function openMap(){if(mapOpen||game.mode!=='play'||!game.me||game.me.c.swim||game.me.jy>0)return;if(game.P.eq==='camera')equip(null);toggleBag(false);toggleEmotes(false);stopEmote();if(game.P.eq==='sign')equip(null);
+ if(game.thomas&&game.thomas.talk>0){game.thomas.talk=0;$('#bubble').classList.add('hide')}mapOpen=true;game.me.c.map=true;mapT=0;renderEq();mapLook.x=mapLook.y=0;mapLook.on=false;mapLook.k=0;drawMap();NET.fx(8,1)}
+function closeMap(){if(!mapOpen)return;mapOpen=false;renderEq();if(game.me){game.me.c.map=false;game.me.c.head.visible=true}NET.fx(8,0)}
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||game.mode!=='play'||game.paused)return;
  if(e.code==='KeyM'){e.stopImmediatePropagation();mapTool()}else if(e.code==='Escape'&&mapOpen){e.stopImmediatePropagation();closeMap()}},true);
 const MS=5.15,MCX=MW/2,MCY=MH/2+16,mX=x=>MCX+x*MS,mY=z=>MCY+z*MS;
 function mapFont(px,w){return(w||700)+' '+px+'px '+getComputedStyle(document.body).fontFamily}
 function islandPath(x,r){x.beginPath();for(let i=0;i<=120;i++){const a=i/120*Math.PI*2,R=r*shapeF(a);i?x.lineTo(mX(Math.cos(a)*R),mY(Math.sin(a)*R)):x.moveTo(mX(Math.cos(a)*R),mY(Math.sin(a)*R))}x.closePath()}
-function mapBase(){const key=(island&&island.seed)+'|'+mapV+'|'+signs.length+'|'+signs.map(g=>g.x.toFixed(1)).join();if(mapBaseCv&&key===mapBaseKey)return mapBaseCv;mapBaseKey=key;
+function mapBase(){const key=(game.island&&game.island.seed)+'|'+mapV+'|'+signs.length+'|'+signs.map(g=>g.x.toFixed(1)).join();if(mapBaseCv&&key===mapBaseKey)return mapBaseCv;mapBaseKey=key;
  const cv=mapBaseCv||document.createElement('canvas');cv.width=MW;cv.height=MH;const x=cv.getContext('2d'),rr=mulberry(7);
  x.fillStyle='#f3e2b8';x.fillRect(0,0,MW,MH);for(let i=0;i<900;i++){x.fillStyle=`rgba(${rr()<.5?'120,80,30':'255,255,255'},${.03+rr()*.06})`;x.fillRect(rr()*MW,rr()*MH,1+rr()*3,1+rr()*3)}
  // sea, with the swimmable shallows a paler band
@@ -1715,7 +1716,7 @@ function mapBase(){const key=(island&&island.seed)+'|'+mapV+'|'+signs.length+'|'
   const rw=(w-.5)*MS/2,rd=(d-.5)*MS/2;x.fillStyle=roof;x.fillRect(-rw,-rd,rw*2,rd*2);x.lineWidth=1.5;x.strokeRect(-rw,-rd,rw*2,rd*2);x.beginPath();
   if(ridge){x.moveTo(-rw,0);x.lineTo(rw,0)}else{x.moveTo(-rw,-rd);x.lineTo(rw,rd);x.moveTo(rw,-rd);x.lineTo(-rw,rd)}x.stroke();
   x.fillStyle='#8b5a3c';x.fillRect(-2.5,d/2*MS-1,5,3.5);x.restore()};
- if(civic.th)bld(civic.th.x,civic.th.z,0,7,3.2,'#ffffff','#5b8def',true);
+ if(game.civic.th)bld(game.civic.th.x,game.civic.th.z,0,7,3.2,'#ffffff','#5b8def',true);
  for(const id in npcHouses){const h=npcHouses[id];bld(h.x,h.z,h.rot||0,3.4,2.8,h.wall,h.roof,false)}
  for(const id in houses){const h=houses[id];bld(h.x,h.z,h.rot||0,3.4,2.8,vacantHome(id)?'#d9d2c4':(h.wall||'#fff1d0'),vacantHome(id)?'#a59c8c':h.roof||'#ff7a6b',false)}
  // trees and palms
@@ -1728,46 +1729,46 @@ function mapBase(){const key=(island&&island.seed)+'|'+mapV+'|'+signs.length+'|'
  // frame, title ribbon and compass
  x.strokeStyle='#3a2342';x.lineWidth=3;x.beginPath();x.roundRect?x.roundRect(22,22,MW-44,MH-44,18):x.rect(22,22,MW-44,MH-44);x.stroke();
  x.strokeStyle='rgba(58,35,66,.35)';x.lineWidth=1.5;x.strokeRect(12,12,MW-24,MH-24);
- const nm=(island&&island.name)||'Your island';x.font=mapFont(24,800);const tw=x.measureText(nm).width+48;x.fillStyle='#fff7e6';x.strokeStyle='#3a2342';x.lineWidth=3;
+ const nm=(game.island&&game.island.name)||'Your island';x.font=mapFont(24,800);const tw=x.measureText(nm).width+48;x.fillStyle='#fff7e6';x.strokeStyle='#3a2342';x.lineWidth=3;
  x.beginPath();x.moveTo(MCX-tw/2,8);x.lineTo(MCX+tw/2,8);x.lineTo(MCX+tw/2-10,26);x.lineTo(MCX+tw/2,44);x.lineTo(MCX-tw/2,44);x.lineTo(MCX-tw/2+10,26);x.closePath();x.fill();x.stroke();
  x.fillStyle='#3a2342';x.textAlign='center';x.textBaseline='middle';x.fillText(nm,MCX,27);
  const cx=MW-72,cy=86;x.fillStyle='#fff7e6';x.beginPath();x.arc(cx,cy,26,0,7);x.fill();x.stroke();x.fillStyle='#e8505b';x.beginPath();x.moveTo(cx,cy-20);x.lineTo(cx+7,cy);x.lineTo(cx-7,cy);x.closePath();x.fill();
  x.fillStyle='#3a2342';x.beginPath();x.moveTo(cx,cy+20);x.lineTo(cx+7,cy);x.lineTo(cx-7,cy);x.closePath();x.fill();x.font=mapFont(14,800);x.fillText('N',cx,cy-34+4);
  return cv}
 function mapPin(x,px,py,col,label,big){x.save();x.translate(px,py);const r=big?11:8;
- if(big){const k=(T*1.4)%1;x.strokeStyle=`rgba(232,80,91,${1-k})`;x.lineWidth=3;x.beginPath();x.arc(0,0,r+4+k*14,0,7);x.stroke()}
+ if(big){const k=(game.T*1.4)%1;x.strokeStyle=`rgba(232,80,91,${1-k})`;x.lineWidth=3;x.beginPath();x.arc(0,0,r+4+k*14,0,7);x.stroke()}
  x.fillStyle=col;x.strokeStyle='#3a2342';x.lineWidth=3;x.beginPath();x.arc(0,0,r,0,7);x.fill();x.stroke();
  x.font=mapFont(big?17:15,800);const w=x.measureText(label).width+14;x.fillStyle='#fff';x.lineWidth=2.5;x.beginPath();x.roundRect?x.roundRect(-w/2,-r-30,w,22,8):x.rect(-w/2,-r-30,w,22);x.fill();x.stroke();
  x.fillStyle='#3a2342';x.textAlign='center';x.textBaseline='middle';x.fillText(label,0,-r-19);x.restore()}
 function drawMap(){const x=mapCv.getContext('2d');x.setTransform(MK,0,0,MK,0,0);x.drawImage(mapBase(),0,0);
  const cl=(v,a,b)=>clamp(v,a,b),pin=(p,c,l,b)=>mapPin(x,cl(mX(p.x),40,MW-40),cl(mY(p.z),56,MH-40),c,l,b);
- if(thomas){const p=thomas.pos,px=mX(p.x),py=mY(p.z);x.fillStyle='#f4a04f';x.strokeStyle='#3a2342';x.lineWidth=2.5;x.beginPath();x.moveTo(px-8,py-4);x.lineTo(px-6,py-14);x.lineTo(px-1,py-7);x.lineTo(px+1,py-7);x.lineTo(px+6,py-14);x.lineTo(px+8,py-4);x.arc(px,py,8.5,0,Math.PI);x.closePath();x.fill();x.stroke();
+ if(game.thomas){const p=game.thomas.pos,px=mX(p.x),py=mY(p.z);x.fillStyle='#f4a04f';x.strokeStyle='#3a2342';x.lineWidth=2.5;x.beginPath();x.moveTo(px-8,py-4);x.lineTo(px-6,py-14);x.lineTo(px-1,py-7);x.lineTo(px+1,py-7);x.lineTo(px+6,py-14);x.lineTo(px+8,py-4);x.arc(px,py,8.5,0,Math.PI);x.closePath();x.fill();x.stroke();
   x.font=mapFont(13,800);x.fillStyle='#3a2342';x.textAlign='center';x.fillText('Thomas',px,py+22)}
- for(const b of bots)if(b.c&&b.c.g.parent)pin(b.pos,(b.app&&b.app.topC)||'#ffc93c',b.name||'Friend',false);
+ for(const b of game.bots)if(b.c&&b.c.g.parent)pin(b.pos,(b.app&&b.app.topC)||'#ffc93c',b.name||'Friend',false);
  if(mark){const px=mX(mark.x),py=mY(mark.z);x.save();x.translate(px,py);x.strokeStyle='#3a2342';x.lineWidth=3;x.fillStyle='#e8505b';
   x.beginPath();x.moveTo(0,0);x.lineTo(0,-30);x.stroke();x.beginPath();x.moveTo(0,-30);x.lineTo(18,-24);x.lineTo(0,-17);x.closePath();x.fill();x.stroke();
   x.fillStyle='rgba(232,80,91,.25)';x.beginPath();x.ellipse(0,0,9,4,0,0,7);x.fill();x.restore()}
- if(me){pin(me.pos,P.app.topC||'#ffc93c','You',true)}
+ if(game.me){pin(game.me.pos,game.P.app.topC||'#ffc93c','You',true)}
  x.font=mapFont(14,800);x.fillStyle='rgba(58,35,66,.7)';x.textAlign='center';x.textBaseline='middle';x.fillText(mark?'Tap your flag to take it away':'Tap the map to drop a marker',MCX,MH-36);
  mapTex.needsUpdate=true}
 /* map marker: tap the paper to plant a flag; an arrow by your feet points the way and it clears when you get there */
 let mark=null;const mRay=new THREE.Raycaster(),mNdc=new THREE.Vector2();
-function mapTapAt(g){if(!mapOpen||!me||!me.c.mapG||me.c.mapW<.8)return false;mNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);mRay.setFromCamera(mNdc,cam);
- const hit=mRay.intersectObject(me.c.mapG.userData.face,false)[0];if(!hit||!hit.uv)return false;
+function mapTapAt(g){if(!mapOpen||!game.me||!game.me.c.mapG||game.me.c.mapW<.8)return false;mNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);mRay.setFromCamera(mNdc,cam);
+ const hit=mRay.intersectObject(game.me.c.mapG.userData.face,false)[0];if(!hit||!hit.uv)return false;
  const px=hit.uv.x*MW,py=(1-hit.uv.y)*MH;let x=(px-MCX)/MS,z=(py-MCY)/MS;
  if(mark&&Math.hypot(x-mark.x,z-mark.z)<4){mark=null;toast('Marker removed');drawMap();tapSound();return true}
  const lim=SWIM_MAX*shapeF(Math.atan2(z,x))-.5,d=Math.hypot(x,z);if(d>lim){x*=lim/d;z*=lim/d}
  mark={x,z};drawMap();tapSound();haptic();toast('Marker set! Follow the arrow.');return true}
-function updateMarker(){const el=$('#markArrow');if(!mark||!me||mode!=='play'||mapOpen||paused||P.eq==='camera'){el.classList.add('hide');return}
- const d=Math.hypot(mark.x-me.pos.x,mark.z-me.pos.z);if(d<2.2){mark=null;el.classList.add('hide');toast('You made it to your marker!');tapSound();return}
- V.set(me.pos.x,me.pos.y+.6,me.pos.z).project(cam);const sx=(V.x*.5+.5)*gW(),sy=(-V.y*.5+.5)*gH();
+function updateMarker(){const el=$('#markArrow');if(!mark||!game.me||game.mode!=='play'||mapOpen||game.paused||game.P.eq==='camera'){el.classList.add('hide');return}
+ const d=Math.hypot(mark.x-game.me.pos.x,mark.z-game.me.pos.z);if(d<2.2){mark=null;el.classList.add('hide');toast('You made it to your marker!');tapSound();return}
+ V.set(game.me.pos.x,game.me.pos.y+.6,game.me.pos.z).project(cam);const sx=(V.x*.5+.5)*gW(),sy=(-V.y*.5+.5)*gH();
  V.set(mark.x,groundY(mark.x,mark.z),mark.z).project(cam);const tx=(V.x*.5+.5)*gW(),ty=(-V.y*.5+.5)*gH();
  const a=Math.atan2(ty-sy,tx-sx),R=Math.min(86,gH()*.2);el.classList.remove('hide');
  el.style.left=(sx+Math.cos(a)*R)+'px';el.style.top=(sy+Math.sin(a)*R)+'px';el.firstChild.style.transform=`rotate(${a}rad)`;el.lastChild.textContent=Math.round(d)+' m'}
-function updateMap(dt){if(!me)return;const anyOpen=mapOpen||bots.some(b=>b.c&&b.c.map);
+function updateMap(dt){if(!game.me)return;const anyOpen=mapOpen||game.bots.some(b=>b.c&&b.c.map);
  if(anyOpen){mapT-=dt;if(mapT<=0){mapT=.12;drawMap()}}
  // over-the-shoulder view: hide your own head and name once the camera is right behind it
- const near=mapOpen&&me.c.mapW>.6;me.c.head.visible=!near;for(const ch of me.c.lower.children)if(!me.c.arms.includes(ch))ch.visible=!near;if(me.c.tag&&near)me.c.tag.visible=false}
+ const near=mapOpen&&game.me.c.mapW>.6;game.me.c.head.visible=!near;for(const ch of game.me.c.lower.children)if(!game.me.c.arms.includes(ch))ch.visible=!near;if(game.me.c.tag&&near)game.me.c.tag.visible=false}
 
 /* ---------- camera ---------- */
 let camPitch=0,camZoom=1;const camF={x:0,y:0,z:0,vx:0,vz:0,on:false};const CL=new THREE.Vector3(),camT=new THREE.Vector3(),camL=new THREE.Vector3(),QM=new THREE.Quaternion(),V3=new THREE.Vector3(),V4=new THREE.Vector3();
@@ -1782,40 +1783,40 @@ function fadeApply(st){const u=st.k*st.k*(3-2*st.k);for(const e of st.ms){if(e.o
 function objCands(){const L=[];for(const o of objList){const d=o.d;if(o.g&&d.k==='lamp')L.push([o.g,d.x,d.z,.75])}return L}/* only tall things fade (hamilton): lamp posts; fountains, bridges and fences stay solid */
 function inTheWay(C,T,x,z,r){const dx=T.x-C.x,dz=T.z-C.z,L=dx*dx+dz*dz||1,t=((x-C.x)*dx+(z-C.z)*dz)/L;if(t<=0||t>=.97)return false;return Math.hypot(C.x+dx*t-x,C.z+dz*t-z)<r}
 function updateFade(dt){dt=Math.min(.1,dt||.016);const want=new Set();/* anything between the camera and you is see-through, always (hamilton); during a talk, Thomas too */
- if(me&&mode==='play'){const C=cam.position,talk=!!(thomas&&thomas.talk>0);
+ if(game.me&&game.mode==='play'){const C=cam.position,talk=!!(game.thomas&&game.thomas.talk>0);
   const cand=[...trees.map(t=>[t.g,t.x,t.z,1.7*((t.g.scale&&t.g.scale.x)||1)]),...allHomes().map(h=>[h.g,h.x,h.z,2.4]),...(townhall?[[townhall.g,townhall.x,townhall.z,4.3]]:[]),...objCands()];
-  for(const[g,x,z,r]of cand)if(g&&((talk&&inTheWay(C,thomas.pos,x,z,r))||inTheWay(C,me.pos,x,z,r)))want.add(g)}
+  for(const[g,x,z,r]of cand)if(g&&((talk&&inTheWay(C,game.thomas.pos,x,z,r))||inTheWay(C,game.me.pos,x,z,r)))want.add(g)}
  for(const g of want){let st=fadeOn.get(g);if(!st){st=fadeStart(g);fadeOn.set(g,st)}st.to=1}
  for(const[g,st]of fadeOn){if(!want.has(g))st.to=0;const d=dt/FADE_T;st.k=st.to?Math.min(1,st.k+d):Math.max(0,st.k-d);
   if(!st.to&&st.k<=0||!g.parent){fadeEnd(st);fadeOn.delete(g)}else fadeApply(st)}}
 let camSnap=false;/* going in or out of a home cuts straight to the new shot (hamilton: no camera glide) */
-function updateCam(dt){updateFade(dt);{const on=!!indoor&&mode==='play'&&!!me&&(P.eq==='camera'&&me.c.camT>2.1||!!me.sit&&!(hall&&hall.phase==='meet'));/* only once you look through the lens, or sit down (the seated camera sees all around) */for(const g of[roomG,hallG])if(g&&g.userData.shut)g.userData.shut.visible=on&&g.parent&&(g===(RM===HALLR?hallG:roomG))}{const sh=!indoor;if(sun.castShadow!==sh)sun.castShadow=sh}/* no sun shadows inside homes (hamilton: glitchy) */if(me&&me.sit&&mode==='play'&&P.eq!=='camera'&&!(hall&&hall.phase==='meet')){seatCam(dt);return}if(indoor&&me&&mode==='play'&&P.eq!=='camera'&&!(hall&&hall.phase==='meet')){roomCam(dt);return}
- if(cam.view&&cam.view.enabled&&!(thomas&&thomas.talk>0)){cam.clearViewOffset();if(thomas)thomas.camUp=0}/* talk shot shifts the picture down; undo it after */
+function updateCam(dt){updateFade(dt);{const on=!!game.indoor&&game.mode==='play'&&!!game.me&&(game.P.eq==='camera'&&game.me.c.camT>2.1||!!game.me.sit&&!(hall&&hall.phase==='meet'));/* only once you look through the lens, or sit down (the seated camera sees all around) */for(const g of[roomG,hallG])if(g&&g.userData.shut)g.userData.shut.visible=on&&g.parent&&(g===(game.RM===HALLR?hallG:roomG))}{const sh=!game.indoor;if(sun.castShadow!==sh)sun.castShadow=sh}/* no sun shadows inside homes (hamilton: glitchy) */if(game.me&&game.me.sit&&game.mode==='play'&&game.P.eq!=='camera'&&!(hall&&hall.phase==='meet')){seatCam(dt);return}if(game.indoor&&game.me&&game.mode==='play'&&game.P.eq!=='camera'&&!(hall&&hall.phase==='meet')){roomCam(dt);return}
+ if(cam.view&&cam.view.enabled&&!(game.thomas&&game.thomas.talk>0)){cam.clearViewOffset();if(game.thomas)game.thomas.camUp=0}/* talk shot shifts the picture down; undo it after */
  if(!Number.isFinite(cam.position.x+cam.position.y+cam.position.z))cam.position.set(0,30,58);/* never let a bad number blank the screen for good */
- if(mode==='title'){if(titleCam(dt))return;const a=T*.06;camT.set(Math.cos(a)*58,30,Math.sin(a)*58);cam.position.lerp(camT,1-Math.exp(-dt*2));cam.lookAt(0,0,0);return}
- if(mode==='intro')return;
- if(hall&&hall.phase==='meet'&&mode==='play'&&me){hallCam(dt);return}
- if(mode==='custom'){const p=me.pos,h=me.c.h,dist=4.6;const half=dist*Math.tan(cam.fov*Math.PI/360)*cam.aspect;const off=gW()>700?half*.48:half*.42;
+ if(game.mode==='title'){if(titleCam(dt))return;const a=game.T*.06;camT.set(Math.cos(a)*58,30,Math.sin(a)*58);cam.position.lerp(camT,1-Math.exp(-dt*2));cam.lookAt(0,0,0);return}
+ if(game.mode==='intro')return;
+ if(hall&&hall.phase==='meet'&&game.mode==='play'&&game.me){hallCam(dt);return}
+ if(game.mode==='custom'){const p=game.me.pos,h=game.me.c.h,dist=4.6;const half=dist*Math.tan(cam.fov*Math.PI/360)*cam.aspect;const off=gW()>700?half*.48:half*.42;
   camT.set(p.x,p.y+1.02*h,p.z+dist);camL.set(p.x+off,p.y+.8*h,p.z);cam.position.lerp(camT,1-Math.exp(-dt*5));cam.lookAt(camL);
-  if(!dragging())me.c.g.rotation.y=lerp(me.c.g.rotation.y,cYaw,.1);return}
+  if(!dragging())game.me.c.g.rotation.y=lerp(game.me.c.g.rotation.y,cYaw,.1);return}
  // talking to Thomas: swing round to a front shot of him, looking past your shoulder
- if(thomas&&thomas.talk>0){/* talk shot (hamilton: well composed, no headroom): you and Thomas fill the space from just under the bubble to the bottom of the screen */
-  const th=thomas,fx=Math.sin(th.talkYaw),fz=Math.cos(th.talkYaw),mx=(th.pos.x+me.pos.x)/2,mz=(th.pos.z+me.pos.z)/2,gy=Math.min(th.pos.y,me.pos.y),bb=$('#bubble');
+ if(game.thomas&&game.thomas.talk>0){/* talk shot (hamilton: well composed, no headroom): you and Thomas fill the space from just under the bubble to the bottom of the screen */
+  const th=game.thomas,fx=Math.sin(th.talkYaw),fz=Math.cos(th.talkYaw),mx=(th.pos.x+game.me.pos.x)/2,mz=(th.pos.z+game.me.pos.z)/2,gy=Math.min(th.pos.y,game.me.pos.y),bb=$('#bubble');
   const top=bb.classList.contains('hide')?gH()*.18:SAFE_T+16+bb.offsetHeight+18,bot=gH()-Math.max(14,gH()*.04),f=Math.max(.3,(bot-top)/gH()),tn=Math.tan(cam.fov*Math.PI/360);
-  const FH=1.98,sep=Math.hypot(th.pos.x-me.pos.x,th.pos.z-me.pos.z)+1.4,D=Math.max(FH/(f*2*tn),sep/(2*tn*cam.aspect*.8),2.6);
+  const FH=1.98,sep=Math.hypot(th.pos.x-game.me.pos.x,th.pos.z-game.me.pos.z)+1.4,D=Math.max(FH/(f*2*tn),sep/(2*tn*cam.aspect*.8),2.6);
   camT.set(mx+fx*D,gy+FH*.62,mz+fz*D);cam.position.lerp(camT,1-Math.exp(-dt*4));camL.set(mx,gy+FH*.5,mz);cam.lookAt(camL);
   const want=(top+bot)/2-gH()/2;th.camUp=lerp(th.camUp||0,want,Math.min(1,dt*5));cam.setViewOffset(gW(),gH(),0,-th.camUp,gW(),gH());return}
- if(mapOpen&&me.c.mapG&&me.c.mapW>.35){const f=me.c.mapG.userData.face;f.getWorldPosition(camL);V2.set(0,0,1).applyQuaternion(f.getWorldQuaternion(QM));
+ if(mapOpen&&game.me.c.mapG&&game.me.c.mapW>.35){const f=game.me.c.mapG.userData.face;f.getWorldPosition(camL);V2.set(0,0,1).applyQuaternion(f.getWorldQuaternion(QM));
   const d=(MAPH*.5)/Math.tan(cam.fov*Math.PI/360)/.84,dw=(MAPW*.5)/Math.tan(cam.fov*Math.PI/360)/cam.aspect/.9;mapLook.k=lerp(mapLook.k,mapLook.on?1:0,Math.min(1,dt*4));const q=QM,k=mapLook.k;V3.set(1,0,0).applyQuaternion(q);V4.set(0,1,0).applyQuaternion(q);
   camL.addScaledVector(V3,mapLook.x*MAPW*.3*k).addScaledVector(V4,-mapLook.y*MAPH*.3*k);// look around: pan and lean in closer
   camT.copy(camL).addScaledVector(V2,Math.max(d,dw)*(1-.42*k));
   cam.position.lerp(camT,1-Math.exp(-dt*4.5));cam.lookAt(camL);return}
- if(P.eq==='camera'&&me&&me.c.camT>1.35){me.c.head.getWorldPosition(V2);const fx=Math.sin(me.yaw),fz=Math.cos(me.yaw),cp=Math.cos(camPitch);camT.set(V2.x+fx*.35,V2.y+.05,V2.z+fz*.35);
-  const k=me.c.camT<2.6?1-Math.exp(-dt*3.2):1-Math.exp(-dt*12);{const tf=baseFov/camZoom;if(Math.abs(cam.fov-tf)>.01){cam.fov=lerp(cam.fov,tf,Math.min(1,dt*8));cam.updateProjectionMatrix()}}
+ if(game.P.eq==='camera'&&game.me&&game.me.c.camT>1.35){game.me.c.head.getWorldPosition(V2);const fx=Math.sin(game.me.yaw),fz=Math.cos(game.me.yaw),cp=Math.cos(camPitch);camT.set(V2.x+fx*.35,V2.y+.05,V2.z+fz*.35);
+  const k=game.me.c.camT<2.6?1-Math.exp(-dt*3.2):1-Math.exp(-dt*12);{const tf=baseFov/camZoom;if(Math.abs(cam.fov-tf)>.01){cam.fov=lerp(cam.fov,tf,Math.min(1,dt*8));cam.updateProjectionMatrix()}}
   cam.position.lerp(camT,k);// glides in slowly the first time, then stays locked to the eye
-  camL.set(camT.x+fx*6*cp,camT.y+6*Math.sin(camPitch)-.25,camT.z+fz*6*cp);V4.copy(camL);if(me.c.camT<2.6){CL.lerp(V4,k)}else CL.copy(V4);cam.lookAt(CL);return}
- CL.copy(me?me.pos:V4);if(Math.abs(cam.fov-baseFov)>.01){cam.fov=baseFov;cam.updateProjectionMatrix()}
- const p=me.pos;const far=cam.aspect<1.4?1.25:1;{/* soft follow: a damped spring trails you a little and eases in and out, leaning slightly ahead of where you run */const F=camF,lx=p.x+(me.wx||0)*.2,lz=p.z+(me.wz||0)*.2;if(!F.on||Math.hypot(F.x-lx,F.z-lz)>9){F.x=lx;F.z=lz;F.y=p.y;F.vx=F.vz=0;F.on=true}const om=4.5,n=Math.ceil(Math.min(dt,.25)/.02),e=Math.min(dt,.25)/n;for(let i=0;i<n;i++)for(const k of['x','z']){const vk='v'+k,t=k==='x'?lx:lz,acc=om*om*(t-F[k])-2*om*F[vk];F[vk]+=acc*e;F[k]+=F[vk]*e}F.y=lerp(F.y,p.y,1-Math.exp(-dt*3))}camF.top=lerp(camF.top||0,hp||placing||pmOn()?1:0,1-Math.exp(-dt*4));const tp=camF.top;/* placing a house or object: ease up to the old high angle so you can see the ground grid */camT.set(camF.x,camF.y+lerp(6.5,11.5,tp)*far,camF.z+lerp(10.5,8.6,tp)*far);camL.set(camF.x,camF.y+.6*tp,camF.z);camMods(dt,far,tp);cam.position.lerp(camT,camSnap?1:1-Math.exp(-dt*10));camSnap=false;/* lower, looking across the island (hamilton's tuning, 2026-12-06) */
+  camL.set(camT.x+fx*6*cp,camT.y+6*Math.sin(camPitch)-.25,camT.z+fz*6*cp);V4.copy(camL);if(game.me.c.camT<2.6){CL.lerp(V4,k)}else CL.copy(V4);cam.lookAt(CL);return}
+ CL.copy(game.me?game.me.pos:V4);if(Math.abs(cam.fov-baseFov)>.01){cam.fov=baseFov;cam.updateProjectionMatrix()}
+ const p=game.me.pos;const far=cam.aspect<1.4?1.25:1;{/* soft follow: a damped spring trails you a little and eases in and out, leaning slightly ahead of where you run */const F=camF,lx=p.x+(game.me.wx||0)*.2,lz=p.z+(game.me.wz||0)*.2;if(!F.on||Math.hypot(F.x-lx,F.z-lz)>9){F.x=lx;F.z=lz;F.y=p.y;F.vx=F.vz=0;F.on=true}const om=4.5,n=Math.ceil(Math.min(dt,.25)/.02),e=Math.min(dt,.25)/n;for(let i=0;i<n;i++)for(const k of['x','z']){const vk='v'+k,t=k==='x'?lx:lz,acc=om*om*(t-F[k])-2*om*F[vk];F[vk]+=acc*e;F[k]+=F[vk]*e}F.y=lerp(F.y,p.y,1-Math.exp(-dt*3))}camF.top=lerp(camF.top||0,hp||placing||pmOn()?1:0,1-Math.exp(-dt*4));const tp=camF.top;/* placing a house or object: ease up to the old high angle so you can see the ground grid */camT.set(camF.x,camF.y+lerp(6.5,11.5,tp)*far,camF.z+lerp(10.5,8.6,tp)*far);camL.set(camF.x,camF.y+.6*tp,camF.z);camMods(dt,far,tp);cam.position.lerp(camT,camSnap?1:1-Math.exp(-dt*10));camSnap=false;/* lower, looking across the island (hamilton's tuning, 2026-12-06) */
  if(camShake>0){camShake-=dt;const k=camShake*.9;camL.x+=(Math.random()-.5)*k;camL.y+=(Math.random()-.5)*k}cam.lookAt(camL)}
 const dragging=()=>false;
 
@@ -1826,28 +1827,28 @@ const PERF={acc:0,n:0,good:0};
 function perfTick(raw){if(document.hidden||raw>.25)return;PERF.acc+=raw;PERF.n++;if(PERF.acc<2)return;const ft=PERF.acc/PERF.n;PERF.acc=0;PERF.n=0;
  if(ft>.025&&prNow>1){prNow=Math.max(1,+(prNow-.25).toFixed(2));R.setPixelRatio(prNow);resize();PERF.good=0}
  else if(ft<.018&&prNow<PR_MAX){if(++PERF.good>=5){prNow=Math.min(PR_MAX,+(prNow+.25).toFixed(2));R.setPixelRatio(prNow);resize();PERF.good=0}}else PERF.good=0}
-function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.min(raw,.05);T+=dt;WU.uT.value=T%1000;perfTick(raw);ambTick(dt);
- const fm=islandG.userData.foam;if(fm){const k=1+Math.sin(T*.9)*.004;fm.scale.set(k,1,k);fm.material.opacity=.42+Math.sin(T*.9)*.1}
- for(const t of trees){if(t.shake>0){t.shake-=dt;t.leaves.rotation.z=Math.sin(t.shake*40)*t.shake*.15}else{const w=T*(.9+WX.k.s*.9)+t.x*.31+t.z*.17,g=1+WX.k.r*.8+WX.k.s*3;t.leaves.rotation.z=(Math.sin(w)*.03+Math.sin(w*2.3+1)*.01)*g;t.leaves.rotation.x=Math.sin(w*.75+2)*.022*g}/* a gentle breeze, on this screen only (never sent) */if(t.rest>0)t.rest-=dt}
- if(mode==='play'&&!paused){updateMe(dt)}
- if(mode==='custom'&&me)animChar(me.c,dt,false);
- if(mode==='intro')updateIntro(dt);
- if(island&&mode!=='title')updateBots(dt);
- if(island)updateThomas(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);updateDrops(dt);updateMarker();updateHall(dt);updateHouses(dt);updateTOD();if(me)lamp.position.set(me.pos.x,me.pos.y+2.4,me.pos.z+.8);
- missionTick();roomTick();if(flies.length&&thomas&&me)updateFlies(dt);
+function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.min(raw,.05);game.T+=dt;WU.uT.value=game.T%1000;perfTick(raw);ambTick(dt);
+ const fm=islandG.userData.foam;if(fm){const k=1+Math.sin(game.T*.9)*.004;fm.scale.set(k,1,k);fm.material.opacity=.42+Math.sin(game.T*.9)*.1}
+ for(const t of trees){if(t.shake>0){t.shake-=dt;t.leaves.rotation.z=Math.sin(t.shake*40)*t.shake*.15}else{const w=game.T*(.9+WX.k.s*.9)+t.x*.31+t.z*.17,g=1+WX.k.r*.8+WX.k.s*3;t.leaves.rotation.z=(Math.sin(w)*.03+Math.sin(w*2.3+1)*.01)*g;t.leaves.rotation.x=Math.sin(w*.75+2)*.022*g}/* a gentle breeze, on this screen only (never sent) */if(t.rest>0)t.rest-=dt}
+ if(game.mode==='play'&&!game.paused){updateMe(dt)}
+ if(game.mode==='custom'&&game.me)animChar(game.me.c,dt,false);
+ if(game.mode==='intro')updateIntro(dt);
+ if(game.island&&game.mode!=='title')updateBots(dt);
+ if(game.island)updateThomas(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);updateDrops(dt);updateMarker();updateHall(dt);updateHouses(dt);updateTOD();if(game.me)lamp.position.set(game.me.pos.x,game.me.pos.y+2.4,game.me.pos.z+.8);
+ missionTick();roomTick();if(flies.length&&game.thomas&&game.me)updateFlies(dt);
  updateParts(dt);critTick(dt);objTick(dt);wxTick(dt);thomasSync(dt);
  NET.tick();syncFriends(dt);updateCam(dt);updateSays(dt);renderPassport(dt);
- {const[sx,sy,sz]=sunDir();if(me){const g=2,fx=Math.round(me.pos.x/g)*g,fz=Math.round(me.pos.z/g)*g;sun.position.set(fx+sx,sy,fz+sz);sun.target.position.set(fx,0,fz)}/* follows you on the ground (not up into a jump), in steps, so shadows don't jump or shimmer */else{sun.position.set(sx,sy,sz);sun.target.position.set(0,0,0)}}
+ {const[sx,sy,sz]=sunDir();if(game.me){const g=2,fx=Math.round(game.me.pos.x/g)*g,fz=Math.round(game.me.pos.z/g)*g;sun.position.set(fx+sx,sy,fz+sz);sun.target.position.set(fx,0,fz)}/* follows you on the ground (not up into a jump), in steps, so shadows don't jump or shimmer */else{sun.position.set(sx,sy,sz);sun.target.position.set(0,0,0)}}
  for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.life-=dt;V.set(f.x,f.y+(1.2-f.life)*1.2,f.z).project(cam);f.d.style.left=(V.x*.5+.5)*gW()+'px';f.d.style.top=(-V.y*.5+.5)*gH()+'px';f.d.style.opacity=Math.min(1,f.life*2);if(f.life<=0){f.d.remove();floats.splice(i,1)}}
  R.render(scene,cam);if(snapQ){snapQ=false;capturePhoto()}sfxFlush()}
 
 /* ---------- rings of moving water around swimmers ---------- */
 const ringGeo=new THREE.RingGeometry(.42,.52,40);ringGeo.rotateX(-Math.PI/2);
 const ringOwners=new Set();
-function updateSwimFx(dt){const live=new Set([me,...bots].filter(Boolean).map(o=>o.c));for(const c of ringOwners)if(!live.has(c)){c.wr.forEach(m=>{scene.remove(m);m.material.dispose()});c.wr=null;ringOwners.delete(c)}
- for(const o of[me,...bots]){if(!o||!o.c)continue;const c=o.c,on=!!c.swim&&!!c.g.parent;
+function updateSwimFx(dt){const live=new Set([game.me,...game.bots].filter(Boolean).map(o=>o.c));for(const c of ringOwners)if(!live.has(c)){c.wr.forEach(m=>{scene.remove(m);m.material.dispose()});c.wr=null;ringOwners.delete(c)}
+ for(const o of[game.me,...game.bots]){if(!o||!o.c)continue;const c=o.c,on=!!c.swim&&!!c.g.parent;
  if(!c.wr){if(!on)continue;c.wr=[0,1].map(()=>{const m=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,depthWrite:false}));m.renderOrder=2;scene.add(m);return m});ringOwners.add(c)}
- c.wr.forEach((m,k)=>{m.visible=on;if(!on)return;const ph=(T*(c.swimMove?1.1:.6)+k*.5)%1;m.position.set(o.pos.x,-.43,o.pos.z);m.scale.setScalar(.8+ph*(c.swimMove?1.6:1.1));m.material.opacity=(1-ph)*.55});
+ c.wr.forEach((m,k)=>{m.visible=on;if(!on)return;const ph=(game.T*(c.swimMove?1.1:.6)+k*.5)%1;m.position.set(o.pos.x,-.43,o.pos.z);m.scale.setScalar(.8+ph*(c.swimMove?1.6:1.1));m.material.opacity=(1-ph)*.55});
  if(on&&!c.swimMove){c.drip=(c.drip||0)-dt;if(c.drip<=0){c.drip=.7+Math.random()*.9;splash(o.pos.x+(Math.random()-.5)*.6,o.pos.z+(Math.random()-.5)*.6,2)}}}}
 
 /* ---------- camera: look through the viewfinder and take photos ---------- */
@@ -1962,33 +1963,33 @@ function placeFurn(room,id,x,z,ry=0,o={}){const a=FURN[id],q=a.make(o);q.positio
  if(a.seats)for(const[fx,fz]of a.seats)seatSpots.push({x:room.position.x+x+fx*c+fz*s,z:room.position.z+z-fx*s+fz*c,y:(o.y||0)+a.seatY,yaw:ry+a.seatYaw,room,furn:id,lie:!!a.lie});/* anything with seats can be sat on */return{obj:q,cols}}
 let seatSpots=[];
 const SIT_LIFT=.08;/* hip pivot sits this far above the seat top */
-function seatNear(){if(!me)return null;let b=null,bd=1.35;for(const p of seatSpots){if(!p.room.parent)continue;const d=Math.hypot(p.x-me.pos.x,p.z-me.pos.z);if(d<bd&&!seatTaken(p)){bd=d;b=p}}return b}
-function seatTaken(p){return bots.some(b=>b.sit===p)||(thomas&&thomas.sit===p)}
-function sitAt(p){if(!me||me.c.act)return;if(P.eq)equip(null);me.sit=p;me.sc={a:0,p:0};me.pos.set(p.x,me.pos.y,p.z);me.yaw=p.yaw;me.wx=me.wz=0;me.c.emote={k:'sit',t:0,seat:p.y,lie:!!p.lie};NET.fx(6,0);tapSound()}
-function standUp(){if(!me||!me.sit)return;const p=me.sit;me.sit=null;me.pos.x=p.x+Math.sin(p.yaw)*.62;me.pos.z=p.z+Math.cos(p.yaw)*.62;if(me.c.emote&&me.c.emote.k==='sit')me.c.emote=null;me.by=undefined}
+function seatNear(){if(!game.me)return null;let b=null,bd=1.35;for(const p of seatSpots){if(!p.room.parent)continue;const d=Math.hypot(p.x-game.me.pos.x,p.z-game.me.pos.z);if(d<bd&&!seatTaken(p)){bd=d;b=p}}return b}
+function seatTaken(p){return game.bots.some(b=>b.sit===p)||(game.thomas&&game.thomas.sit===p)}
+function sitAt(p){if(!game.me||game.me.c.act)return;if(game.P.eq)equip(null);game.me.sit=p;game.me.sc={a:0,p:0};game.me.pos.set(p.x,game.me.pos.y,p.z);game.me.yaw=p.yaw;game.me.wx=game.me.wz=0;game.me.c.emote={k:'sit',t:0,seat:p.y,lie:!!p.lie};NET.fx(6,0);tapSound()}
+function standUp(){if(!game.me||!game.me.sit)return;const p=game.me.sit;game.me.sit=null;game.me.pos.x=p.x+Math.sin(p.yaw)*.62;game.me.pos.z=p.z+Math.cos(p.yaw)*.62;if(game.me.c.emote&&game.me.c.emote.k==='sit')game.me.c.emote=null;game.me.by=undefined}
 /* ---------- the town hall inside: just a layout of FURN pieces ----------
    back wall: stage + lectern, the island's own map framed between two banners. right: the permit desk (walk up to it for the town hall menu).
    left: notice board, bookshelf. middle: a round rug and benches facing the stage. Pendant lamps, tall windows, plants. */
 const HALL_DESK={x:4.9,z:-1.4};
 /* the island's name, woven into the welcome mat (hamilton: put the island name inside) */
-let hallMat=null;function matText(x,w,h){x.clearRect(0,0,w,h);const nm=((island&&island.name)||'Our island').toUpperCase();x.fillStyle='#fffaf0';x.textAlign='center';x.textBaseline='middle';
+let hallMat=null;function matText(x,w,h){x.clearRect(0,0,w,h);const nm=((game.island&&game.island.name)||'Our island').toUpperCase();x.fillStyle='#fffaf0';x.textAlign='center';x.textBaseline='middle';
  x.font='800 34px Fredoka, system-ui, sans-serif';x.fillText('WELCOME TO',w/2,h*.3);let fs=76;x.font=`800 ${fs}px Fredoka, system-ui, sans-serif`;while(x.measureText(nm).width>w*.9&&fs>30){fs-=4;x.font=`800 ${fs}px Fredoka, system-ui, sans-serif`}x.fillText(nm,w/2,h*.66);
  x.strokeStyle='rgba(255,250,240,.8)';x.lineWidth=5;x.setLineDash([14,10]);x.strokeRect(10,10,w-20,h-20);x.setLineDash([]);const r=mulberry(3);for(let i=0;i<900;i++){x.fillStyle=`rgba(40,90,85,${.08+r()*.1})`;x.fillRect(r()*w,r()*h,2,2)}}
 /* the notice board (hamilton 2026-12-07): anyone on the island pins a note (120 characters, 3 each, 12 on the board); you take down your own, the mayor and co-mayors any */
 const NOTE_C=['#fff2a8','#ffd0dd','#c9f0e6','#ffe0b0','#d8e6ff'];
 /* offline islands: Thomas pins a note now and then, same lines and rules as the server */
 const NPC_NOTES={thomas:["Lost: one sunny nap spot. Last seen by the dock. Reward: a purr.", "Reminder: the palms on {island}'s beach are best for napping between 2 and 4.", "Fish of the week: whoever catches it, please share. I'm not asking for me. (I am.)", "Please do not move my favourite rock. You know which one.", "Town meeting idea: more benches in the sun.", "Found: one shiny shell. It is mine now. Finders keepers.", "Paths are nice, but have you tried walking on warm sand? Highly recommend.", "If you hear singing at night, it's the crickets. Not me. Definitely not me.", "Welcome to all new islanders! Say hi to the cat. I am the cat.", "The tide comes in and out every day and nobody asks how it's doing. How are you, tide?", "Pond rules: no splashing the cat.", "Trees make shade. Shade makes naps. Plant more trees. Thank you.", "To whoever left a fish by the town hall: I know nothing about where it went.", "Today's weather report: warm, breezy, perfect for doing nothing.", "Help wanted: someone to throw a stick. I will not fetch it.", "{island} is the best island. I have checked all of them. (I have checked one.)", "Look at the stars tonight. I'll be up on a roof somewhere, judging them.", "Please wave when you pass me. I will pretend not to notice. I notice.", "Beach cleanup sign-up: ____ ____ ____ (Thomas will supervise)", "The mayor is doing a great job. This note was not written in exchange for a snack."]};
-function localNpcNote(){if(NET.on||!island||island.remote)return;const now=Date.now();if(now-(civic.npcNoteAt||0)<6*36e5)return;if(Math.random()<.5){civic.npcNoteAt=now-3*36e5;saveLocalCivic();return}civic.npcNoteAt=now;const N=(civic.notes||[]).slice(),mine=N.filter(n=>n.by==='npc:thomas');if(mine.length>=2)N.splice(N.indexOf(mine[0]),1);if(N.length<12){const used=civic.npcUsed=civic.npcUsed||[],pool=NPC_NOTES.thomas.map((t,i)=>i).filter(i=>!used.includes(i)),i=pool[Math.floor(Math.random()*pool.length)];used.push(i);if(used.length>12)used.shift();
- N.push({id:'n'+now.toString(36)+'th',by:'npc:thomas',npc:'thomas',name:'Thomas',text:NPC_NOTES.thomas[i].replace('{island}',island.name||'our island').slice(0,120),c:Math.floor(Math.random()*5),at:now})}civic.notes=N;renderBoard();saveLocalCivic()}let hallBoard=null,nbColor=0;
+function localNpcNote(){if(NET.on||!game.island||game.island.remote)return;const now=Date.now();if(now-(game.civic.npcNoteAt||0)<6*36e5)return;if(Math.random()<.5){game.civic.npcNoteAt=now-3*36e5;saveLocalCivic();return}game.civic.npcNoteAt=now;const N=(game.civic.notes||[]).slice(),mine=N.filter(n=>n.by==='npc:thomas');if(mine.length>=2)N.splice(N.indexOf(mine[0]),1);if(N.length<12){const used=game.civic.npcUsed=game.civic.npcUsed||[],pool=NPC_NOTES.thomas.map((t,i)=>i).filter(i=>!used.includes(i)),i=pool[Math.floor(Math.random()*pool.length)];used.push(i);if(used.length>12)used.shift();
+ N.push({id:'n'+now.toString(36)+'th',by:'npc:thomas',npc:'thomas',name:'Thomas',text:NPC_NOTES.thomas[i].replace('{island}',game.island.name||'our island').slice(0,120),c:Math.floor(Math.random()*5),at:now})}game.civic.notes=N;renderBoard();saveLocalCivic()}let hallBoard=null,nbColor=0;
 function boardDraw(x,w,h){x.fillStyle='#c98f5a';x.fillRect(0,0,w,h);const r=mulberry(5);for(let k=0;k<700;k++){x.fillStyle=`rgba(${r()<.5?'90,55,30':'240,200,150'},.18)`;x.fillRect(r()*w,r()*h,2,2)}
- const N=(civic.notes||[]).slice(-12);if(!N.length){x.save();x.translate(w/2,h/2);x.rotate(-.04);x.fillStyle='#fffaf0';x.fillRect(-90,-38,180,76);x.fillStyle='#3a2342';x.font='800 24px Fredoka, system-ui, sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('Pin a note!',0,2);x.fillStyle='#e8505b';x.beginPath();x.arc(0,-32,6,0,7);x.fill();x.restore();return}
+ const N=(game.civic.notes||[]).slice(-12);if(!N.length){x.save();x.translate(w/2,h/2);x.rotate(-.04);x.fillStyle='#fffaf0';x.fillRect(-90,-38,180,76);x.fillStyle='#3a2342';x.font='800 24px Fredoka, system-ui, sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('Pin a note!',0,2);x.fillStyle='#e8505b';x.beginPath();x.arc(0,-32,6,0,7);x.fill();x.restore();return}
  const cols=4,cw=w/cols,rows=Math.ceil(N.length/cols)>2?3:2,rh=h/rows;N.forEach((n,i)=>{const cx=(i%cols+.5)*cw,cy=(Math.floor(i/cols)+.5)*rh,rr=((n.id.charCodeAt(2)||0)%7-3)*.025;x.save();x.translate(cx,cy);x.rotate(rr);const nw=cw*.82,nh=rh*.82;
   x.fillStyle='rgba(0,0,0,.16)';x.fillRect(-nw/2+3,-nh/2+4,nw,nh);x.fillStyle=NOTE_C[n.c]||NOTE_C[0];x.fillRect(-nw/2,-nh/2,nw,nh);x.fillStyle='#3a2342';x.font='700 15px Fredoka, system-ui, sans-serif';x.textAlign='left';x.textBaseline='top';
   const words=n.text.split(' ');let line='',ly=-nh/2+12,lines=0;for(const wd of words){const t=line?line+' '+wd:wd;if(x.measureText(t).width>nw-14&&line){x.fillText(line,-nw/2+7,ly);ly+=17;line=wd;if(++lines>=Math.floor((nh-24)/17))break}else line=t}if(lines<Math.floor((nh-24)/17))x.fillText(line,-nw/2+7,ly);
   x.fillStyle='#e8505b';x.beginPath();x.arc(0,-nh/2+4,5,0,7);x.fill();x.restore()})}
 function renderBoard(){if(hallBoard){boardDraw(hallBoard.image.getContext('2d'),hallBoard.image.width,hallBoard.image.height);hallBoard.needsUpdate=true}if(!$('#mBoard').classList.contains('hide'))renderBoardModal()}
 function canDelNote(n){return n.by===myId()||['mayor','co_mayor'].includes(roleOf(myId()))}
-function renderBoardModal(){const N=civic.notes||[];$('#nbCount').textContent=N.length+' / 12';
+function renderBoardModal(){const N=game.civic.notes||[];$('#nbCount').textContent=N.length+' / 12';
  $('#nbList').innerHTML=N.length?N.map(n=>`<div class="nbNote" style="background:${NOTE_C[n.c]||NOTE_C[0]};--r:${((n.id.charCodeAt(2)||0)%7-3)*.6}deg">${esc(n.text)}<span class="by"${n.npc?' style="color:#c0662a;opacity:.9"':''}>${esc(n.name||'Someone')}</span>${canDelNote(n)?`<button class="del" data-ndel="${esc(n.id)}" aria-label="Take down">×</button>`:''}</div>`).join(''):'<div class="nbEmpty">Nothing pinned yet. Be the first!</div>';
  $('#nbCols').innerHTML=NOTE_C.map((c,i)=>`<button type="button" data-nc="${i}" class="${i===nbColor?'on':''}" style="background:${c}" aria-label="Note colour ${i+1}"></button>`).join('')}
 function openBoard(){renderBoardModal();openModal('mBoard');tapSound()}
@@ -2027,38 +2028,38 @@ function buildHall(){if(hallG)return hallG;const g=new THREE.Group(),R0=HALLR;g.
  for(const[x,z]of[[-3,0],[3,0]]){const pl=new THREE.PointLight(0xffe2b0,.42,18,1.5);pl.position.set(x,H-1.3,z);g.add(pl)}
  furnTexture(g);const v=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshBasicMaterial({color:0x1d1320}));v.rotation.x=-Math.PI/2;v.position.y=-.32;v.userData.noFelt=true;g.add(v);
  addOutline(g);g.userData.shut.visible=false;scene.add(g);hallG=g;hallCols=cols;return g}
-function roomClamp(x,z){let rx=x-RM.x,rz=z-RM.z;const m=RM.W/2-.45,door=Math.abs(rx)<(RM.door||1.1);rx=clamp(rx,-m,m);rz=clamp(rz,-RM.D/2+.45,door?RM.D/2+.3:RM.D/2-.45);return[RM.x+rx,RM.z+rz]}
-function homeDoorNear(){if(!me||indoor)return null;for(const h of allHomes()){const id=Object.keys(houses).find(k=>houses[k]===h);if(id&&vacantHome(id))continue;const r=h.rot||0,dx=h.x+Math.sin(r)*2.1,dz=h.z+Math.cos(r)*2.1;if(Math.hypot(dx-me.pos.x,dz-me.pos.z)<1.5)return h}return null}
+function roomClamp(x,z){let rx=x-game.RM.x,rz=z-game.RM.z;const m=game.RM.W/2-.45,door=Math.abs(rx)<(game.RM.door||1.1);rx=clamp(rx,-m,m);rz=clamp(rz,-game.RM.D/2+.45,door?game.RM.D/2+.3:game.RM.D/2-.45);return[game.RM.x+rx,game.RM.z+rz]}
+function homeDoorNear(){if(!game.me||game.indoor)return null;for(const h of allHomes()){const id=Object.keys(houses).find(k=>houses[k]===h);if(id&&vacantHome(id))continue;const r=h.rot||0,dx=h.x+Math.sin(r)*2.1,dz=h.z+Math.cos(r)*2.1;if(Math.hypot(dx-game.me.pos.x,dz-game.me.pos.z)<1.5)return h}return null}
 function homeName(h){if(h.npc)return NPCS[h.npc].name+'\'s house';const id=Object.keys(houses).find(k=>houses[k]===h);if(id===myId())return'Your house';const m=roles.members[id];return((m&&m.name)||'Someone')+'\'s house'}
 let enterH=null;function askEnter(h){enterH=h;$('#enT').textContent=homeName(h);$('#enP').textContent='Step inside? Walk back out through the door to leave.';openModal('mEnter')}
 $('#enGo').onclick=()=>{closeModals();if(enterH)enterHome(enterH)};
 function fadeSwap(fn){const f=$('#fadeBlk');f.classList.add('on');setTimeout(()=>{fn();setTimeout(()=>f.classList.remove('on'),60)},300)}
-function enterHome(h){if(indoor||!me)return;if(P.eq&&P.eq!=='camera')equip(null);closeMap();toggleBag(false);
+function enterHome(h){if(game.indoor||!game.me)return;if(game.P.eq&&game.P.eq!=='camera')equip(null);closeMap();toggleBag(false);
  doorSound();fadeSwap(()=>enterNow(h))}
 /* players see each other indoors (hamilton): each room has a small key (town hall 1, a home = its owner's id hashed), sent with fx 11.
    Indoors, moves go out room-local (Int16 can't hold x 1000); receivers put them back in that room's space and show the player only if they're in the same room */
 function roomKey(h){if(!h)return 0;if(h.townhall)return 1;let id=Object.keys(houses).find(k=>houses[k]===h);if(!id){const n=Object.keys(npcHouses).find(k=>npcHouses[k]===h);id=n?'npc:'+n:'x'}return 2+(hash('room:'+id)%30000)}
 const roomOf=k=>k===1?HALLR:ROOM;
-function botRoomVis(b){b.c.g.visible=(b.room|0)===(indoor?roomKey(indoor.h):0)}/* same room (or both outside) */
-function botsRoomVis(){for(const b of bots)if(b.net)botRoomVis(b)}
-function enterNow(h){RM=h.townhall?HALLR:ROOM;if(h.townhall){buildHall();localNpcNote();hallMapRefresh();for(const c of hallCols)if(!colliders.includes(c))colliders.push(c)}else buildRoom();roomDecor(h.townhall?null:h);indoor={h,back:{x:me.pos.x,z:me.pos.z}};me.pos.set(RM.x,RM.y,RM.z+RM.D/2-1.6);me.yaw=Math.PI;me.wx=me.wz=0;me.by=undefined;me.sit=null;camF.on=false;camSnap=true;
+function botRoomVis(b){b.c.g.visible=(b.room|0)===(game.indoor?roomKey(game.indoor.h):0)}/* same room (or both outside) */
+function botsRoomVis(){for(const b of game.bots)if(b.net)botRoomVis(b)}
+function enterNow(h){game.RM=h.townhall?HALLR:ROOM;if(h.townhall){buildHall();localNpcNote();hallMapRefresh();for(const c of hallCols)if(!colliders.includes(c))colliders.push(c)}else buildRoom();roomDecor(h.townhall?null:h);game.indoor={h,back:{x:game.me.pos.x,z:game.me.pos.z}};game.me.pos.set(game.RM.x,game.RM.y,game.RM.z+game.RM.D/2-1.6);game.me.yaw=Math.PI;game.me.wx=game.me.wz=0;game.me.by=undefined;game.me.sit=null;camF.on=false;camSnap=true;
   document.documentElement.classList.add('indoor');NET.fx(11,roomKey(h));NET.last.t=0;botsRoomVis()}
-function leaveHome(now,quiet){if(!indoor)return;if(me)me.sit=null;if(!now)doorSound();const h=indoor.h,go=()=>{const r=h.rot||0;indoor=null;roomDecor(null);document.documentElement.classList.remove('indoor');for(const c of hallCols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1)}RM=ROOM;
-  if(me){const od=h.townhall?3.6:2.6;me.pos.set(h.x+Math.sin(r)*od,0,h.z+Math.cos(r)*od);me.pos.y=groundY(me.pos.x,me.pos.z);me.yaw=r;me.wx=me.wz=0;me.by=undefined;camF.on=false;camSnap=true}if(!quiet)NET.fx(11,0);NET.last.t=0;botsRoomVis()};now?go():fadeSwap(go)}
-function roomTick(){if(indoor&&me&&mode==='play'&&me.pos.z-RM.z>RM.D/2+.15&&!indoor.leaving){indoor.leaving=true;leaveHome()}}
+function leaveHome(now,quiet){if(!game.indoor)return;if(game.me)game.me.sit=null;if(!now)doorSound();const h=game.indoor.h,go=()=>{const r=h.rot||0;game.indoor=null;roomDecor(null);document.documentElement.classList.remove('indoor');for(const c of hallCols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1)}game.RM=ROOM;
+  if(game.me){const od=h.townhall?3.6:2.6;game.me.pos.set(h.x+Math.sin(r)*od,0,h.z+Math.cos(r)*od);game.me.pos.y=groundY(game.me.pos.x,game.me.pos.z);game.me.yaw=r;game.me.wx=game.me.wz=0;game.me.by=undefined;camF.on=false;camSnap=true}if(!quiet)NET.fx(11,0);NET.last.t=0;botsRoomVis()};now?go():fadeSwap(go)}
+function roomTick(){if(game.indoor&&game.me&&game.mode==='play'&&game.me.pos.z-game.RM.z>game.RM.D/2+.15&&!game.indoor.leaving){game.indoor.leaving=true;leaveHome()}}
 /* seated: over the right shoulder, swung around by the walk keys / stick (me.sc), kept inside the room */
-function seatCam(dt){const sc=me.sc||(me.sc={a:0,p:0}),H=V2;me.c.head.getWorldPosition(H);const a=me.yaw+sc.a,fx=Math.sin(a),fz=Math.cos(a),rx=-Math.cos(a),rz=Math.sin(a);
- if(me.sit&&me.sit.lie){/* in bed: a soft high shot from the side of the bed, swung by the stick */const b=a+Math.PI/2;camT.set(H.x+Math.sin(b)*2.3,H.y+1.9+sc.p*1.4,H.z+Math.cos(b)*2.3);camL.set(H.x+fx*.6,H.y,H.z+fz*.6)}
+function seatCam(dt){const sc=game.me.sc||(game.me.sc={a:0,p:0}),H=V2;game.me.c.head.getWorldPosition(H);const a=game.me.yaw+sc.a,fx=Math.sin(a),fz=Math.cos(a),rx=-Math.cos(a),rz=Math.sin(a);
+ if(game.me.sit&&game.me.sit.lie){/* in bed: a soft high shot from the side of the bed, swung by the stick */const b=a+Math.PI/2;camT.set(H.x+Math.sin(b)*2.3,H.y+1.9+sc.p*1.4,H.z+Math.cos(b)*2.3);camL.set(H.x+fx*.6,H.y,H.z+fz*.6)}
  else{camT.set(H.x-fx*2.6+rx*1.15,H.y+.6+sc.p*1.2,H.z-fz*2.6+rz*1.15);
  camL.set(H.x+fx*5+rx*.9,H.y+.1-sc.p*2.2,H.z+fz*5+rz*.9)}
- if(indoor&&RM){const w=RM.W/2-.35,d=RM.D/2-.35;camT.x=clamp(camT.x,RM.x-w,RM.x+w);camT.z=clamp(camT.z,RM.z-d,RM.z+d+1.5);camT.y=Math.min(camT.y,RM.y+3.2)}
+ if(game.indoor&&game.RM){const w=game.RM.W/2-.35,d=game.RM.D/2-.35;camT.x=clamp(camT.x,game.RM.x-w,game.RM.x+w);camT.z=clamp(camT.z,game.RM.z-d,game.RM.z+d+1.5);camT.y=Math.min(camT.y,game.RM.y+3.2)}
  cam.position.lerp(camT,camSnap?1:1-Math.exp(-dt*5));camSnap=false;CL.lerp(camL,1-Math.exp(-dt*7));cam.lookAt(CL);
  if(Math.abs(cam.fov-baseFov)>.01){cam.fov=baseFov;cam.updateProjectionMatrix()}if(cam.view&&cam.view.enabled)cam.clearViewOffset()}
 /* standing still by a door or on the dock (hamilton): stop for a moment, not just pass by, and the play camera eases in.
    Door: in and lower, from in front of the door looking past you at it. Dock: low behind you, looking out to sea for the view. */
 const CM={still:0,d:0,k:0,i:0,dx:0,dz:0,nx:0,nz:1};
-function camMods(dt,far,tp){const p=me.pos,moving=Math.hypot(me.wx||0,me.wz||0)>.25||!!sticks.L&&Math.hypot(sticks.L.dx,sticks.L.dy)>8||me.c.air>=0;
- CM.still=moving?0:CM.still+dt;const ok=CM.still>.55&&tp<.05&&!me.c.swim&&!mapOpen&&!indoor;
+function camMods(dt,far,tp){const p=game.me.pos,moving=Math.hypot(game.me.wx||0,game.me.wz||0)>.25||!!sticks.L&&Math.hypot(sticks.L.dx,sticks.L.dy)>8||game.me.c.air>=0;
+ CM.still=moving?0:CM.still+dt;const ok=CM.still>.55&&tp<.05&&!game.me.c.swim&&!mapOpen&&!game.indoor;
  let door=null;if(ok){if(townhall&&Math.hypot(townhall.x-p.x,townhall.z+2.7-p.z)<2.8)door={x:townhall.x,z:townhall.z+2.7,nx:0,nz:1};else{const h=homeDoorNear();if(h){const r=h.rot||0;door={x:h.x+Math.sin(r)*2.1,z:h.z+Math.cos(r)*2.1,nx:Math.sin(r),nz:Math.cos(r)}}}}
  const dk=ok&&!door&&dock&&onDock(p.x,p.z);
  if(door){CM.dx=door.x;CM.dz=door.z;CM.nx=door.nx;CM.nz=door.nz}
@@ -2069,17 +2070,17 @@ function camMods(dt,far,tp){const p=me.pos,moving=Math.hypot(me.wx||0,me.wz||0)>
   camT.x=lerp(camT.x,mx+CM.nx*5.4,k);camT.y=lerp(camT.y,p.y+2.9,k);camT.z=lerp(camT.z,mz+CM.nz*5.4,k);camL.x=lerp(camL.x,mx,k);camL.y=lerp(camL.y,p.y+1.25,k);camL.z=lerp(camL.z,mz,k)}
  if(CM.k>.002&&dock){const k=sm(CM.k),ox=dock.c,oz=-dock.s;/* out along the dock, toward the open sea */
   const sx=-oz,sz=ox;camT.x=lerp(camT.x,p.x-ox*5.6+sx*.9,k);camT.y=lerp(camT.y,p.y+2.3,k);camT.z=lerp(camT.z,p.z-oz*5.6+sz*.9,k);camL.x=lerp(camL.x,p.x+ox*14,k);camL.y=lerp(camL.y,p.y+.8,k);/* tilted down ~20% of the screen (hamilton): more sea, less sky */camL.z=lerp(camL.z,p.z+oz*14,k)}}
-function roomCam(dt){const rx=me.pos.x-RM.x,k=RM===HALLR?.45:.3;camT.set(RM.x+rx*k,RM.y+(RM.camH||7.4),RM.z+RM.D/2+(RM.camD||5.2));cam.position.lerp(camT,camSnap?1:1-Math.exp(-dt*6));camSnap=false;camL.set(RM.x+rx*k,RM.y+.6,RM.z+.4);cam.lookAt(camL);
+function roomCam(dt){const rx=game.me.pos.x-game.RM.x,k=game.RM===HALLR?.45:.3;camT.set(game.RM.x+rx*k,game.RM.y+(game.RM.camH||7.4),game.RM.z+game.RM.D/2+(game.RM.camD||5.2));cam.position.lerp(camT,camSnap?1:1-Math.exp(-dt*6));camSnap=false;camL.set(game.RM.x+rx*k,game.RM.y+.6,game.RM.z+.4);cam.lookAt(camL);
  if(Math.abs(cam.fov-baseFov)>.01){cam.fov=baseFov;cam.updateProjectionMatrix()}if(cam.view&&cam.view.enabled)cam.clearViewOffset()}
-function updateCamera(dt){const out=P.eq==='camera'&&mode==='play'&&!!me,on=out&&me.c.camT>2.1;
+function updateCamera(dt){const out=game.P.eq==='camera'&&game.mode==='play'&&!!game.me,on=out&&game.me.c.camT>2.1;
  // whoever is in the viewfinder smiles for the photo; Thomas sometimes waves
- if(on){cam.getWorldDirection(V3);for(const o of[...bots,thomas]){if(!o||!o.c||!o.c.g.parent)continue;V4.set(o.pos.x-cam.position.x,o.pos.y+1-cam.position.y,o.pos.z-cam.position.z);const d=V4.length();
-  if(d<16&&V4.normalize().dot(V3)>.93){o.c.smileT=.5;if(o===thomas&&!o.mim&&!(o.talk>0)&&!(o.flee>0)&&!o.c.emote&&(o.waveCD||0)<=0){o.waveCD=7;if(Math.random()<.45)o.c.emote={k:'wave',t:0}}}}}
- for(const o of[...bots,thomas]){if(!o||!o.c)continue;o.c.smileT=Math.max(0,(o.c.smileT||0)-dt);setSmile(o.c,o.c.smileT>0);if(o.waveCD>0)o.waveCD-=dt}if(me)me.c.g.visible=!(out&&me.c.camT>1.35)||(cam.position.distanceTo(me.pos)>2.2);// you're behind the lens
- $('#vf').classList.toggle('hide',!on);$('#zoomBox').classList.toggle('hide',!on||paused);if(on)$('#vfZ').textContent=Math.round(35*camZoom)+'mm';
+ if(on){cam.getWorldDirection(V3);for(const o of[...game.bots,game.thomas]){if(!o||!o.c||!o.c.g.parent)continue;V4.set(o.pos.x-cam.position.x,o.pos.y+1-cam.position.y,o.pos.z-cam.position.z);const d=V4.length();
+  if(d<16&&V4.normalize().dot(V3)>.93){o.c.smileT=.5;if(o===game.thomas&&!o.mim&&!(o.talk>0)&&!(o.flee>0)&&!o.c.emote&&(o.waveCD||0)<=0){o.waveCD=7;if(Math.random()<.45)o.c.emote={k:'wave',t:0}}}}}
+ for(const o of[...game.bots,game.thomas]){if(!o||!o.c)continue;o.c.smileT=Math.max(0,(o.c.smileT||0)-dt);setSmile(o.c,o.c.smileT>0);if(o.waveCD>0)o.waveCD-=dt}if(game.me)game.me.c.g.visible=!(out&&game.me.c.camT>1.35)||(cam.position.distanceTo(game.me.pos)>2.2);// you're behind the lens
+ $('#vf').classList.toggle('hide',!on);$('#zoomBox').classList.toggle('hide',!on||game.paused);if(on)$('#vfZ').textContent=Math.round(35*camZoom)+'mm';
  /* a clean frame: no name tags or speech bubbles while you look through the lens (only for you) */
- for(const o of[...bots,thomas])if(o&&o.c&&o.c.tag)o.c.tag.visible=!on&&!(o===thomas&&o.talk>0);$('#says').style.visibility=on?'hidden':'';if(on)$('#bubble').classList.add('hide');if(on)$('#vfN').textContent=String(Math.max(0,PH_MAX-photos.length)).padStart(2,'0');$('#clock').style.visibility=on?'hidden':'';$('#shutter').classList.add('hide');/* no on-screen shutter: a right-side tap (or E / click) takes the photo */if(snapCD>0)snapCD-=dt}
-function snap(){if(snapCD>0||!me||(me.c.camT||0)<2.1)return;snapCD=.6;snapQ=true;const f=$('#flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');shutterSound();haptic();NET.fx(9)}
+ for(const o of[...game.bots,game.thomas])if(o&&o.c&&o.c.tag)o.c.tag.visible=!on&&!(o===game.thomas&&o.talk>0);$('#says').style.visibility=on?'hidden':'';if(on)$('#bubble').classList.add('hide');if(on)$('#vfN').textContent=String(Math.max(0,PH_MAX-photos.length)).padStart(2,'0');$('#clock').style.visibility=on?'hidden':'';$('#shutter').classList.add('hide');/* no on-screen shutter: a right-side tap (or E / click) takes the photo */if(snapCD>0)snapCD-=dt}
+function snap(){if(snapCD>0||!game.me||(game.me.c.camT||0)<2.1)return;snapCD=.6;snapQ=true;const f=$('#flash');f.classList.remove('go');void f.offsetWidth;f.classList.add('go');shutterSound();haptic();NET.fx(9)}
 function capturePhoto(){try{const src=R.domElement,W=src.width,H=src.height,ar=16/9;let sw=W,sh=W/ar;if(sh>H){sh=H;sw=H*ar}
  const c=document.createElement('canvas');c.width=640;c.height=360;c.getContext('2d').drawImage(src,(W-sw)/2,(H-sh)/2,sw,sh,0,0,640,360);
  const url=c.toDataURL('image/jpeg',.75);addPhoto({src:url});flyPhoto(url)}catch(e){toast('Could not take that photo')}}
@@ -2093,7 +2094,7 @@ function flyPhoto(src){const g=r=>{const cx=r.left+r.width/2,cy=r.top+r.height/2
  an.onfinish=()=>{im.remove();const bu=($('.pb.me')||$('#hud'));bu.classList.remove('boing');void bu.offsetWidth;bu.classList.add('boing');setTimeout(()=>bu.classList.remove('boing'),400);tapSound()}}
 function zoom(d){camZoom=clamp(camZoom*(d>0?1.35:1/1.35),1,4);$('#vfZ').textContent=Math.round(35*camZoom)+'mm'}
 $('#zIn').onclick=()=>zoom(1);$('#zOut').onclick=()=>zoom(-1);
-addEventListener('keydown',e=>{if(P.eq!=='camera'||mode!=='play'||e.target.tagName==='INPUT')return;if(e.code==='Equal'||e.code==='NumpadAdd')zoom(1);if(e.code==='Minus'||e.code==='NumpadSubtract')zoom(-1)});
+addEventListener('keydown',e=>{if(game.P.eq!=='camera'||game.mode!=='play'||e.target.tagName==='INPUT')return;if(e.code==='Equal'||e.code==='NumpadAdd')zoom(1);if(e.code==='Minus'||e.code==='NumpadSubtract')zoom(-1)});
 $('#shutter').addEventListener('click',e=>{e.stopPropagation();snap()});
 $('#shutter').addEventListener('pointerdown',e=>e.stopPropagation());
 // photos live on this device (newest first), up to 30
@@ -2116,7 +2117,7 @@ $('#phBack').onclick=openPhotos;
 $('#phSave').onclick=async()=>{if(!curPhoto)return;const d=new Date(curPhoto.t||Date.now()),name='tidehollow-'+d.toISOString().slice(0,19).replace(/[T:]/g,'-')+'.jpg';
  let blob=null;try{blob=await(await fetch(curPhoto.src)).blob()}catch(e){}
  const file=blob&&new File([blob],name,{type:blob.type||'image/jpeg'});
- if(file&&(touchMode||matchMedia('(pointer:coarse)').matches)&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
+ if(file&&(game.touchMode||matchMedia('(pointer:coarse)').matches)&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});return}catch(e){if(e.name==='AbortError')return}}
  try{const a=document.createElement('a');a.href=blob?URL.createObjectURL(blob):curPhoto.src;a.download=name;document.body.appendChild(a);a.click();a.remove();if(blob)setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Photo saved to your device')}
  catch(e){toast('Could not save. Press and hold the photo to save it instead.')}};
 $('#phDel').onclick=()=>{if(!curPhoto)return;if(!delArm){delArm=true;$('#phDel').textContent='Tap again to delete';return}photos=photos.filter(p=>p!==curPhoto);savePhotos();curPhoto=null;toast('Photo deleted');openPhotos()};
@@ -2125,10 +2126,10 @@ $('#phSend').onclick=()=>{if(!curPhoto)return;const fl=friends();
   (fl.length?fl.map(f=>{const a=fixApp({...(f.app||{})});return`<button class="btn ghost frow" data-to="${esc(f.id)}"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="fi"><span class="fn">${esc(f.name)}</span><span class="fh">${esc(f.home||'')}</span></div></button>`}).join('')
   :'<p class="fempty">Add friends from their passport to send them photos too.</p>');openModal('mSend')};
 $('#sendList').addEventListener('click',async e=>{const b=e.target.closest('[data-to]');if(!b||!curPhoto||b.disabled)return;const to=b.dataset.to;
- if(to==='thomas'){P.thomasMail=(P.thomasMail|0)+1;save('mail thomas',true);closeModals();toast('Sent to Thomas! Say hi to him next time.');return}
+ if(to==='thomas'){game.P.thomasMail=(game.P.thomasMail|0)+1;save('mail thomas',true);closeModals();toast('Sent to Thomas! Say hi to him next time.');return}
  const f=friends().find(x=>x.id===to);if(!f)return;
  if(!NET.on||!NET.token){closeModals();toast('Sent to '+f.name+'! (Offline demo: real mail needs the live game.)');return}
- b.disabled=true;try{await NET.api('/api/mail/send',{token:NET.token,to,img:curPhoto.src,fromName:P.username});NET.send({t:'mailping',to});closeModals();toast('Sent to '+f.name+'! It\'s waiting in their mailbox.')}
+ b.disabled=true;try{await NET.api('/api/mail/send',{token:NET.token,to,img:curPhoto.src,fromName:game.P.username});NET.send({t:'mailping',to});closeModals();toast('Sent to '+f.name+'! It\'s waiting in their mailbox.')}
  catch(err){b.disabled=false;toast('Could not send: '+err.message)}});
 // mailbox by the dock: everyone's own mail shows here, with a badge when something's waiting
 let mailbox=null,mailN=0,mailT=0;
@@ -2144,10 +2145,10 @@ function buildMailbox(x,z){const g=new THREE.Group();g.position.set(x,groundY(x,
  x2.fillStyle='#fff';x2.lineWidth=6;x2.beginPath();x2.rect(32,44,64,42);x2.fill();x2.stroke();x2.beginPath();x2.moveTo(32,44);x2.lineTo(64,70);x2.lineTo(96,44);x2.stroke();
  const badge=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false}));badge.scale.set(.8,.8,.8);badge.renderOrder=5;badge.visible=false;islandG.add(badge);
  mailbox={x,z,r:.4,mail:true,g,flag:fp,badge};colliders.push(mailbox)}
-function updateMailbox(dt){if(!mailbox)return;const on=mailN>0&&!mailbox.off;mailbox.badge.visible=on;if(on)mailbox.badge.position.set(mailbox.x,mailbox.g.position.y+2.75+Math.sin(T*3)*.12,mailbox.z);
+function updateMailbox(dt){if(!mailbox)return;const on=mailN>0&&!mailbox.off;mailbox.badge.visible=on;if(on)mailbox.badge.position.set(mailbox.x,mailbox.g.position.y+2.75+Math.sin(game.T*3)*.12,mailbox.z);
  mailbox.flag.rotation.x=lerp(mailbox.flag.rotation.x,on?0:1.4,Math.min(1,dt*5));
- if(mode==='play'){mailT-=dt;if(mailT<=0)checkMail()}}
-async function checkMail(){mailT=45;if(!NET.on||!NET.token)return;try{const d=await NET.api('/api/mail/count',{token:NET.token});const was=mailN;mailN=d.n|0;if(mailN>was&&mode==='play'&&was>=0&&mailT>0)renderHUD&&0}catch(e){}}
+ if(game.mode==='play'){mailT-=dt;if(mailT<=0)checkMail()}}
+async function checkMail(){mailT=45;if(!NET.on||!NET.token)return;try{const d=await NET.api('/api/mail/count',{token:NET.token});const was=mailN;mailN=d.n|0;if(mailN>was&&game.mode==='play'&&was>=0&&mailT>0)renderHUD&&0}catch(e){}}
 async function openMailbox(){const L=$('#mailList');openModal('mMail');
  if(!NET.on||!NET.token){L.innerHTML='<p class="fempty">No mail right now. (In the offline demo, mail can\'t arrive.)</p>';return}
  L.innerHTML='<p class="fempty">Opening the mailbox…</p>';
@@ -2171,42 +2172,42 @@ function addNpcHome(id,h,pop){const n=NPCS[id];if(!n||npcHouses[id])return;mapV+
  const lab=document.createElement('div');lab.className='htag hide';lab.textContent=n.name+'\'s house';$('#app').appendChild(lab);lab.y=g.position.y+4.55;
  const col={x:h.x,z:h.z,r:1.95,house:'npc:'+id};colliders.push(col);const mb=decoMailbox(h,n.mail);
  npcHouses[id]={g,lab,col,mb,x:h.x,z:h.z,rot:h.rot||0,roof:n.roof,wall:n.wall,npc:id};if(pop){placeSound('build');puff(h.x,h.z,'#ffc93c',22);puff(h.x+1,h.z+1,'#ffffff',12)}
- if(id==='thomas'&&thomas&&island)setTimeout(()=>{if(thomas&&island)thomas.path=catPath(island.seed)},400)}/* he starts dropping by his new home on his walks */
-function removeNpcHome(id){const h=npcHouses[id];if(!h)return;if(indoor&&indoor.h===h)leaveHome(true);mapV++;islandG.remove(h.g);h.lab.remove();if(h.mb)islandG.remove(h.mb);const i=colliders.indexOf(h.col);if(i>=0)colliders.splice(i,1);delete npcHouses[id]}
-function renderNpcHomes(pop){for(const id in npcHouses)if(!(civic.npc||{})[id])removeNpcHome(id);for(const id in civic.npc||{})addNpcHome(id,civic.npc[id],pop)}
-function myId(){return NET.on?NET.pid:P.id}
+ if(id==='thomas'&&game.thomas&&game.island)setTimeout(()=>{if(game.thomas&&game.island)game.thomas.path=catPath(game.island.seed)},400)}/* he starts dropping by his new home on his walks */
+function removeNpcHome(id){const h=npcHouses[id];if(!h)return;if(game.indoor&&game.indoor.h===h)leaveHome(true);mapV++;islandG.remove(h.g);h.lab.remove();if(h.mb)islandG.remove(h.mb);const i=colliders.indexOf(h.col);if(i>=0)colliders.splice(i,1);delete npcHouses[id]}
+function renderNpcHomes(pop){for(const id in npcHouses)if(!(game.civic.npc||{})[id])removeNpcHome(id);for(const id in game.civic.npc||{})addNpcHome(id,game.civic.npc[id],pop)}
+function myId(){return NET.on?NET.pid:game.P.id}
 function roleOf(id){if(!id)return'visitor';if(id===roles.owner)return'mayor';const m=roles.members[id];return m?m.role:'visitor'}
 const isAdminMe=()=>{const r=roleOf(myId());return r==='mayor'||r==='co_mayor'};
 function myMember(){return roles.members[myId()]||{role:roleOf(myId())}}
-function nameOfId(id){if(id===myId())return P.username||'You';const p=party.find(q=>q.id===id);if(p)return p.name;const m=roles.members[id];return(m&&m.name)||'Someone'}
+function nameOfId(id){if(id===myId())return game.P.username||'You';const p=game.party.find(q=>q.id===id);if(p)return p.name;const m=roles.members[id];return(m&&m.name)||'Someone'}
 function setRoles(owner,list){roles={owner:owner||null,members:{}};for(const m of list||[])roles.members[m.id]=m;for(const id in houses)removeHouse(id);for(const m of list||[])if(m.house)addHouse(m);syncHouseItem();placeMyMailbox();renderHUD()}
 function upsertMember(m0){const{t,kicked,by,demoted,...m}=m0;const was=roles.members[m.id],mm=roles.members[m.id]={...(was||{}),...m};
- const hk=houseKey(mm);if(!mm.house&&houses[m.id]&&indoor&&indoor.h===houses[m.id])leaveHome(true);if(houses[m.id]&&houses[m.id].hk!==hk)removeHouse(m.id);if(mm.house&&!houses[m.id])addHouse(mm,!(was&&was.house));syncHouseItem();placeMyMailbox();renderHUD();if(hpick&&!$('#mPick').classList.contains('hide'))renderPick();if(hall)renderHallBar();
- if(!NET.on&&island&&!island.remote){island.members=roles.members;DB.putIsland(island)}}
+ const hk=houseKey(mm);if(!mm.house&&houses[m.id]&&game.indoor&&game.indoor.h===houses[m.id])leaveHome(true);if(houses[m.id]&&houses[m.id].hk!==hk)removeHouse(m.id);if(mm.house&&!houses[m.id])addHouse(mm,!(was&&was.house));syncHouseItem();placeMyMailbox();renderHUD();if(hpick&&!$('#mPick').classList.contains('hide'))renderPick();if(hall)renderHallBar();
+ if(!NET.on&&game.island&&!game.island.remote){game.island.members=roles.members;DB.putIsland(game.island)}}
 /* the house sits in your backpack while it's yours to build on this island */
 /* houses come from the town hall's Building Permits now (hamilton 2026-12-06): one per islander, mayor included; nothing lands in your pockets by itself */
-const houseOk=()=>!!island&&isIslander()&&!myMember().house;
-function syncHouseItem(){if(!island||island.title)return;const want=houseOk(),i=P.inv.indexOf('house');
- if(!want&&i>=0){P.inv[i]=null;if(P.eq==='house')equip(null)}store.set('th_player',P);if(bagOpen)renderBag()}
+const houseOk=()=>!!game.island&&isIslander()&&!myMember().house;
+function syncHouseItem(){if(!game.island||game.island.title)return;const want=houseOk(),i=game.P.inv.indexOf('house');
+ if(!want&&i>=0){game.P.inv[i]=null;if(game.P.eq==='house')equip(null)}store.set('th_player',game.P);if(bagOpen)renderBag()}
 /* hamilton: the suit waits until the mayor has built the town hall and a home and has tried a town hall meeting */
-function mayorSuit(){return!!island&&!(P.ward.shirt||[]).includes('buttonup')&&roleOf(myId())==='mayor'&&!!P.gotKit&&!!townhall&&!!houses[myId()]&&!vacantHome(myId())&&!!P.hallTried}
-function mayorNeedsHouse(){if(!island||roleOf(myId())!=='mayor'||!civic.th)return false;const m=myMember();return!m.house&&!m.ready}
-function mayorNeedsTH(){return!!island&&roleOf(myId())==='mayor'&&!civic.th&&!civic.thReady}
+function mayorSuit(){return!!game.island&&!(game.P.ward.shirt||[]).includes('buttonup')&&roleOf(myId())==='mayor'&&!!game.P.gotKit&&!!townhall&&!!houses[myId()]&&!vacantHome(myId())&&!!game.P.hallTried}
+function mayorNeedsHouse(){if(!game.island||roleOf(myId())!=='mayor'||!game.civic.th)return false;const m=myMember();return!m.house&&!m.ready}
+function mayorNeedsTH(){return!!game.island&&roleOf(myId())==='mayor'&&!game.civic.th&&!game.civic.thReady}
 
 /* one place for messages to the island: the live server, or a stand-in for the offline demo */
 function srv(o){if(NET.on&&NET.ws&&NET.ws.readyState===1)NET.send(o);else if(!NET.on)localSrv(o)}
 function onWorld(m){
- if(m.t==='owner'){setRoles(m.owner,m.members);if(!NET.on&&island&&!island.remote){island.owner=m.owner;island.members=roles.members;DB.putIsland(island)}if(hall)renderHallBar();return}
+ if(m.t==='owner'){setRoles(m.owner,m.members);if(!NET.on&&game.island&&!game.island.remote){game.island.owner=m.owner;game.island.members=roles.members;DB.putIsland(game.island)}if(hall)renderHallBar();return}
  if(m.t==='member'){const before=roleOf(m.id);upsertMember(m);const you=m.id===myId();if(you)syncCivicItem();
   if(m.demoted)toast(m.role==='islander'?(you?'You\'re an Islander now':m.name+' is an Islander now'):(you?'You\'re a visitor on this island now':m.name+' is a visitor now'));
   if(m.kicked){toast(m.name+(m.role==='banned'?' was banned from the island':' was asked to leave'))}
   else if(m.role!==before&&!hall){if(m.role==='co_mayor')toast(you?'You\'re now a Co-Mayor!':m.name+' is now a Co-Mayor')}}
- if(m.t==='house_no'){toast(m.what==='townhall'?'That\'s too close to the town hall':'That\'s too close to another house');if(m.what==='townhall'&&roleOf(myId())==='mayor'&&!civic.th){civic.thReady=true;syncCivicItem()}}
+ if(m.t==='house_no'){toast(m.what==='townhall'?'That\'s too close to the town hall':'That\'s too close to another house');if(m.what==='townhall'&&roleOf(myId())==='mayor'&&!game.civic.th){game.civic.thReady=true;syncCivicItem()}}
  if(m.t==='civic'){setCivic({...m,live:true})}
  if(m.t==='path'){if(m.op==='add')gOv.set(m.x+','+m.z,'path');else gOv.delete(m.x+','+m.z);renderGround()}
- if(m.t==='notes'){civic.notes=m.notes||[];renderBoard();saveLocalCivic()}
+ if(m.t==='notes'){game.civic.notes=m.notes||[];renderBoard();saveLocalCivic()}
  if(m.t==='note_no'){toast({kind:'Let\'s keep notes kind',slow:'Wait a moment before pinning another',full:'The board is full. Take a note down first',mine:'You can pin 3 notes at a time',empty:'Write something first'}[m.why]||'That note didn\'t stick')}
- if(m.t==='fence'){for(const[x,z,v]of m.cells||[]){const k=x+','+z;if(v==null)fenceMap.delete(k);else fenceMap.set(k,v)}civic.fence=Object.fromEntries(fenceMap);renderFence()}
+ if(m.t==='fence'){for(const[x,z,v]of m.cells||[]){const k=x+','+z;if(v==null)fenceMap.delete(k);else fenceMap.set(k,v)}game.civic.fence=Object.fromEntries(fenceMap);renderFence()}
  if(m.t==='ground'){for(const[x,z,g]of m.cells||[[m.x,m.z,m.g]]){const k=x+','+z;if(g)gOv.set(k,g);else gOv.delete(k)}renderGround()}
  if(m.t==='tree'){const c={x:m.x,z:m.z};if(m.op==='add'){if(!treeEd.add.some(a=>a[0]===m.x&&a[1]===m.z)){const ro=+m.rot||0;treeEd.add.push([m.x,m.z,m.k==='palm'?'palm':'tree',ro]);plantTree(m.x,m.z,m.k==='palm'?'palm':'tree',true,ro)}}
   else{const t=treeAt(c),i=treeEd.add.findIndex(a=>a[0]===m.x&&a[1]===m.z);if(i>=0)treeEd.add.splice(i,1);else if(t&&!treeEd.rm.includes(tKey(t)))treeEd.rm.push(tKey(t));if(t){dropTree(t);puff(m.x+.5,m.z+.5,'#7bd389',8)}}}
@@ -2218,8 +2219,8 @@ $('#bAdmin').onclick=()=>{if(hall||!isAdminMe())return;closeModals();openModal('
 $('#adNo').onclick=()=>closeModals();
 $('#adHall').onclick=()=>{if(hall)return;closeModals();srv({t:'hall',op:'call'})};
 const HALL_COUNT=5;
-function hallSpot(){if(civic.th&&townhall){buildHall();const D=HALLR.D;return{in:true,x:HALLR.x,z:HALLR.z-D/2+.85,y:.41,a:Math.PI/2,step:{x:HALLR.x+1.25,z:HALLR.z-D/2+1.75}}}/* the meeting is held inside the town hall (hamilton) */
- if(civic.th)return{x:civic.th.x,z:civic.th.z+3.3,a:Math.PI/2};/* out front of the town hall, the crowd facing it */if(dock){const p=dockW(3.4,0);return{x:p.x,z:p.z,a:Math.atan2(dock.s,-dock.c)}}return{x:0,z:0,a:Math.PI/2}}
+function hallSpot(){if(game.civic.th&&townhall){buildHall();const D=HALLR.D;return{in:true,x:HALLR.x,z:HALLR.z-D/2+.85,y:.41,a:Math.PI/2,step:{x:HALLR.x+1.25,z:HALLR.z-D/2+1.75}}}/* the meeting is held inside the town hall (hamilton) */
+ if(game.civic.th)return{x:game.civic.th.x,z:game.civic.th.z+3.3,a:Math.PI/2};/* out front of the town hall, the crowd facing it */if(dock){const p=dockW(3.4,0);return{x:p.x,z:p.z,a:Math.atan2(dock.s,-dock.c)}}return{x:0,z:0,a:Math.PI/2}}
 const spotYaw=S=>Math.atan2(Math.cos(S.a),Math.sin(S.a)),stepTo=S=>S.step||({x:S.x+Math.cos(S.a)*1.15,z:S.z+Math.sin(S.a)*1.15});
 function hallSeats(n){const S=hallSpot(),out=[];
  if(S.in){const sp=seatSpots.filter(p=>p.room===hallG).sort((a,b)=>a.z-b.z||Math.abs(a.x-HALLR.x)-Math.abs(b.x-HALLR.x));/* front rows first, middle first */
@@ -2242,16 +2243,16 @@ function hallMsg(m){
 function cheer(id,name,text){if(!hall||hall.phase!=='meet'||!hall.at[id]){toast(text);return}hall.welcome={id,name,text,t:0};closePick();renderHallBar()}
 function banner(t,n){$('#hallTxt').textContent=t;$('#hallN').textContent=n;$('#hallBan').classList.remove('hide')}
 function hideBanner(){$('#hallBan').classList.add('hide')}
-function startHall(m){if(!P.hallTried){P.hallTried=true;store.set('th_player',P)}if(indoor&&!(indoor.h===townhall&&hallSpot().in))leaveHome(true);if(me)me.sit=null;closeModals();toggleBag(false);closeMap();toggleEmotes(false);stopEmote();if(P.eq)equip(null);cancelHousePlace();if(thomas&&thomas.talk>0){thomas.talk=0;thomas.pages=null;$('#bubble').classList.add('hide')}
+function startHall(m){if(!game.P.hallTried){game.P.hallTried=true;store.set('th_player',game.P)}if(game.indoor&&!(game.indoor.h===townhall&&hallSpot().in))leaveHome(true);if(game.me)game.me.sit=null;closeModals();toggleBag(false);closeMap();toggleEmotes(false);stopEmote();if(game.P.eq)equip(null);cancelHousePlace();if(game.thomas&&game.thomas.talk>0){game.thomas.talk=0;game.thomas.pages=null;$('#bubble').classList.add('hide')}
  hall={by:m.by,name:m.name,role:m.role,seats:m.seats||[],phase:'count',t:0,t0:performance.now(),talk:0,orbit:0,floor:m.floor||m.by};renderEq();
  if(m.now){enterMeeting();toast((m.role==='co_mayor'?'Co-Mayor ':'Mayor ')+m.name+' is holding a town meeting. Take a seat!');return}
  const title=(m.role==='co_mayor'?'Co-Mayor ':'Mayor ')+(m.by===myId()?'You':m.name);banner((m.by===myId()?'You have':title+' has')+' called for a town meeting in…',String(HALL_COUNT))}
 function enterMeeting(){hall.phase='meet';hideBanner();document.documentElement.classList.add('hallon');
- closeModals();toggleBag(false);closeMap();toggleEmotes(false);if(P.eq)equip(null);cancelHousePlace();if(me){me.c.act=null;if(me.c.emote&&me.c.emote.k!=='sit')stopEmote()}
- if(hallSpot().in&&me){if(indoor&&indoor.h!==townhall)leaveHome(true,true);if(!indoor)enterNow(townhall);me.sit=null;$('#fadeBlk').classList.add('on');setTimeout(()=>$('#fadeBlk').classList.remove('on'),350)}
- layoutHall();for(const b of bots)if(!b.net)b.tgt=null;renderHallBar();
+ closeModals();toggleBag(false);closeMap();toggleEmotes(false);if(game.P.eq)equip(null);cancelHousePlace();if(game.me){game.me.c.act=null;if(game.me.c.emote&&game.me.c.emote.k!=='sit')stopEmote()}
+ if(hallSpot().in&&game.me){if(game.indoor&&game.indoor.h!==townhall)leaveHome(true,true);if(!game.indoor)enterNow(townhall);game.me.sit=null;$('#fadeBlk').classList.add('on');setTimeout(()=>$('#fadeBlk').classList.remove('on'),350)}
+ layoutHall();for(const b of game.bots)if(!b.net)b.tgt=null;renderHallBar();
  camT.set(hall.spot.x-14,6,hall.spot.z);if(hall.spot.in)hallCam(0,true);cam.position.copy(camT)}
-function layoutHall(){const S=hallSpot(),list=[...hall.seats.filter(id=>id!==hall.by&&party.some(p=>p.id===id)),...(thomas?['thomas']:[])],seats=hallSeats(list.length);
+function layoutHall(){const S=hallSpot(),list=[...hall.seats.filter(id=>id!==hall.by&&game.party.some(p=>p.id===id)),...(game.thomas?['thomas']:[])],seats=hallSeats(list.length);
  hall.spot=S;hall.base={};list.forEach((id,i)=>hall.base[id]=seats[i]);hall.base[hall.by]={x:S.x,z:S.z,y:S.y,yaw:spotYaw(S),stand:true};applyFloor()}
 /* whoever has the floor stands on the dock; the one who called the meeting takes their seat */
 function applyFloor(){const S=hall.spot,f=hall.base[hall.floor]?hall.floor:hall.by;hall.floor=f;hall.at={...hall.base};
@@ -2265,21 +2266,21 @@ function renderHallBar(){renderReactBar();const bar=$('#hallBar'),show=!!hall&&h
  $('#hbDemote').classList.toggle('hide',!mayor);$('#hbFloor').textContent=given?'Retake the floor':'Give the Floor';
  for(const q of['#hbPromote','#hbDemote','#hbKick','#hbFloor'])$(q).disabled=busy}
 function endHallLocal(silent){if(!hall)return;const H=hall;hall=null;document.documentElement.classList.remove('hallon');hideBanner();closePick();$('#hallTag').classList.add('hide');$('#reactBar').classList.add('hide');$('#hallBar').classList.add('hide');$('#voteCard').classList.add('hide');
- if(me){if(me.c.emote&&me.c.emote.k==='sit')me.c.emote=null;me.c.hand=0}
- for(const b of bots){if(b.c.emote&&b.c.emote.k==='sit')b.c.emote=null;b.c.hand=0;b.wait=1+Math.random()*2}
- if(thomas){thomas.c.emote=null;thomas.c.hand=0}
- if(H.spot&&H.spot.in){const t=townhall||{x:0,z:0};if(indoor&&indoor.h===townhall&&me)leaveHome();/* everyone files back out onto the steps */
-  for(const b of bots){if(b.pos.x>900){const a=Math.random()*Math.PI,r=3.6+Math.random()*2.5;b.pos.set(t.x+Math.cos(a)*r,0,t.z+Math.sin(a)*r);b.pos.y=groundY(b.pos.x,b.pos.z);b.tx=b.pos.x;b.tz=b.pos.z;b.c.g.position.copy(b.pos)}b.c.g.visible=!b.inside}
-  if(thomas&&thomas.pos.x>900){thomas.pos.set(t.x+1.5,0,t.z+3.8);thomas.pos.y=groundY(thomas.pos.x,thomas.pos.z)}}
+ if(game.me){if(game.me.c.emote&&game.me.c.emote.k==='sit')game.me.c.emote=null;game.me.c.hand=0}
+ for(const b of game.bots){if(b.c.emote&&b.c.emote.k==='sit')b.c.emote=null;b.c.hand=0;b.wait=1+Math.random()*2}
+ if(game.thomas){game.thomas.c.emote=null;game.thomas.c.hand=0}
+ if(H.spot&&H.spot.in){const t=townhall||{x:0,z:0};if(game.indoor&&game.indoor.h===townhall&&game.me)leaveHome();/* everyone files back out onto the steps */
+  for(const b of game.bots){if(b.pos.x>900){const a=Math.random()*Math.PI,r=3.6+Math.random()*2.5;b.pos.set(t.x+Math.cos(a)*r,0,t.z+Math.sin(a)*r);b.pos.y=groundY(b.pos.x,b.pos.z);b.tx=b.pos.x;b.tz=b.pos.z;b.c.g.position.copy(b.pos)}b.c.g.visible=!b.inside}
+  if(game.thomas&&game.thomas.pos.x>900){game.thomas.pos.set(t.x+1.5,0,t.z+3.8);game.thomas.pos.y=groundY(game.thomas.pos.x,game.thomas.pos.z)}}
  renderEq()}
-function seatedC(id){if(id===myId())return me&&me.c;if(id==='thomas')return thomas&&thomas.c;const p=bots.find(b=>b.id===id);return p&&p.c}
+function seatedC(id){if(id===myId())return game.me&&game.me.c;if(id==='thomas')return game.thomas&&game.thomas.c;const p=game.bots.find(b=>b.id===id);return p&&p.c}
 function hallStepY(){return hall&&hall.spot&&hall.spot.in?.41:0}/* the walk-up ends on the stage */
 function walksUp(id){const w=hall.welcome;return!!w&&w.id===id&&id!==hall.floor}/* the honoured player walks up to shake hands */
 function hallMe(dt){const a=hall.at[myId()];let moving=false;
- if(walksUp(myId())&&a){const S=hall.spot,{x:tx,z:tz}=stepTo(S);const dx=tx-me.pos.x,dz=tz-me.pos.z,d=Math.hypot(dx,dz);
-  if(d>.08){const sp=Math.min(d,3.2*dt);me.pos.x+=dx/d*sp;me.pos.z+=dz/d*sp;me.yaw=Math.atan2(dx,dz);moving=true;me.c.emote=null}else me.yaw=Math.atan2(S.x-me.pos.x,S.z-me.pos.z)}
- else if(a){me.pos.x=a.x;me.pos.z=a.z;me.yaw=a.yaw;if(!a.stand&&(!me.c.emote||me.c.emote.k!=='sit'))me.c.emote={k:'sit',t:0,seat:a.seat}}
- me.c.swim=false;me.pos.y=baseY(me,dt)+(walksUp(myId())?hallStepY():(a&&a.y)||0);me.c.g.position.copy(me.pos);me.c.g.rotation.y=me.yaw;animChar(me.c,dt,moving,1)}
+ if(walksUp(myId())&&a){const S=hall.spot,{x:tx,z:tz}=stepTo(S);const dx=tx-game.me.pos.x,dz=tz-game.me.pos.z,d=Math.hypot(dx,dz);
+  if(d>.08){const sp=Math.min(d,3.2*dt);game.me.pos.x+=dx/d*sp;game.me.pos.z+=dz/d*sp;game.me.yaw=Math.atan2(dx,dz);moving=true;game.me.c.emote=null}else game.me.yaw=Math.atan2(S.x-game.me.pos.x,S.z-game.me.pos.z)}
+ else if(a){game.me.pos.x=a.x;game.me.pos.z=a.z;game.me.yaw=a.yaw;if(!a.stand&&(!game.me.c.emote||game.me.c.emote.k!=='sit'))game.me.c.emote={k:'sit',t:0,seat:a.seat}}
+ game.me.c.swim=false;game.me.pos.y=baseY(game.me,dt)+(walksUp(myId())?hallStepY():(a&&a.y)||0);game.me.c.g.position.copy(game.me.pos);game.me.c.g.rotation.y=game.me.yaw;animChar(game.me.c,dt,moving,1)}
 function hallBot(b,dt){const a=hall.at[b.id];if(!a)return false;let moving=false;
  if(walksUp(b.id)){const S=hall.spot,{x:tx,z:tz}=stepTo(S),dx=tx-b.pos.x,dz=tz-b.pos.z,d=Math.hypot(dx,dz);if(d>.08){const sp=Math.min(d,3.2*dt);b.pos.x+=dx/d*sp;b.pos.z+=dz/d*sp;b.c.g.rotation.y=Math.atan2(dx,dz);moving=true;b.c.emote=null}else b.c.g.rotation.y=Math.atan2(S.x-b.pos.x,S.z-b.pos.z)}
  else{b.pos.x=a.x;b.pos.z=a.z;b.c.g.rotation.y=a.yaw;if(!a.stand&&(!b.c.emote||b.c.emote.k!=='sit'))b.c.emote={k:'sit',t:0,seat:a.seat}}
@@ -2292,22 +2293,22 @@ function hallCam(dt,snap){const S=hall.spot;if(S.in){hall.orbit+=dt*.16;const sw
 function updateHall(dt){if(!hall)return;hall.t+=dt;
  if(hall.phase==='count'){const n=Math.ceil(HALL_COUNT-(performance.now()-hall.t0)/1000);/* wall clock, so slow phones keep in step */if(n>0)$('#hallN').textContent=String(n);else enterMeeting();return}
  hall.talk=Math.max(0,hall.talk-dt);const k=Math.min(1,hall.talk*2);let i=0;/* heads bob while the speaker talks */
- for(const id in hall.at){const c=seatedC(id);i++;if(!c||id===hall.floor)continue;c.head.rotation.x=(c.head.rotation.x||0)*.6+Math.sin(T*9+i*1.7)*.16*k;c.head.rotation.z=Math.sin(T*4.5+i)*.07*k}
- if(!NET.on)for(const b of bots){if(!hall.at[b.id]||b.id===hall.floor||b.c.react)continue;b.rT=(b.rT??3+Math.random()*6)-dt*(hall.talk>0?2.5:1);if(b.rT<=0){b.rT=5+Math.random()*9;react(b.c,REACTS[Math.floor(Math.random()*REACTS.length)])}}/* offline test friends react too */
+ for(const id in hall.at){const c=seatedC(id);i++;if(!c||id===hall.floor)continue;c.head.rotation.x=(c.head.rotation.x||0)*.6+Math.sin(game.T*9+i*1.7)*.16*k;c.head.rotation.z=Math.sin(game.T*4.5+i)*.07*k}
+ if(!NET.on)for(const b of game.bots){if(!hall.at[b.id]||b.id===hall.floor||b.c.react)continue;b.rT=(b.rT??3+Math.random()*6)-dt*(hall.talk>0?2.5:1);if(b.rT<=0){b.rT=5+Math.random()*9;react(b.c,REACTS[Math.floor(Math.random()*REACTS.length)])}}/* offline test friends react too */
  if(hall.vote&&!$('#voteCard').classList.contains('hide'))showVote();
  const w=hall.welcome;if(w){w.t+=dt;const S=hall.spot,solo=w.id===hall.floor,a=seatedC(w.id),b=solo?null:seatedC(hall.floor);
-  const pos=w.id===myId()?me.pos:(bots.find(x=>x.id===w.id)||{}).pos,there=solo||(pos&&Math.hypot(pos.x-stepTo(S).x,pos.z-stepTo(S).z)<.3);
-  if(there||w.t>4.5){w.shake=(w.shake||0)+dt;if(!solo){const s=Math.sin(T*14)*.25;for(const c of[a,b])if(c){c.arms[1].rotation.x=-1.35+s;c.arms[1].rotation.z=.15}}
+  const pos=w.id===myId()?game.me.pos:(game.bots.find(x=>x.id===w.id)||{}).pos,there=solo||(pos&&Math.hypot(pos.x-stepTo(S).x,pos.z-stepTo(S).z)<.3);
+  if(there||w.t>4.5){w.shake=(w.shake||0)+dt;if(!solo){const s=Math.sin(game.T*14)*.25;for(const c of[a,b])if(c){c.arms[1].rotation.x=-1.35+s;c.arms[1].rotation.z=.15}}
    if(!w.said){w.said=true;banner(w.text,'🎉');puff(S.x-.6,S.z,'#ffc93c',18);tapSound()}
    if(w.shake>3.2){hideBanner();hall.welcome=null;for(const c of[a,b])if(c){c.arms[1].rotation.x=0;c.arms[1].rotation.z=0}renderHallBar()}}}}
 function showVote(){const v=hall.vote,left=Math.max(0,Math.ceil((v.until-performance.now())/1000)),c=$('#voteCard');c.classList.remove('hide');
- const mine=v.id===myId();$('#vTxt').textContent=mine?'Everyone is voting on whether you can live on '+island.name+'!':'Should '+v.name+' live on '+island.name+'?';
+ const mine=v.id===myId();$('#vTxt').textContent=mine?'Everyone is voting on whether you can live on '+game.island.name+'!':'Should '+v.name+' live on '+game.island.name+'?';
  $('#vBtns').classList.toggle('hide',mine||v.voted);$('#vInfo').textContent=(v.voted?'Thanks for voting! ':'')+v.yes+' yes · '+v.no+' no · '+left+'s'}
 $('#vYes').onclick=()=>{if(!hall||!hall.vote)return;hall.vote.voted=true;srv({t:'hall',op:'vote',yes:true});showVote()};
 $('#vNo').onclick=()=>{if(!hall||!hall.vote)return;hall.vote.voted=true;srv({t:'hall',op:'vote',yes:false});showVote()};
 /* meeting tools: pick a player, then what to do */
 let hpick=null;
-function hallPeople(f){return Object.keys((hall&&hall.base)||{}).filter(id=>id!=='thomas'&&id!==myId()&&party.some(p=>p.id===id)&&(!f||f(id)))}
+function hallPeople(f){return Object.keys((hall&&hall.base)||{}).filter(id=>id!=='thomas'&&id!==myId()&&game.party.some(p=>p.id===id)&&(!f||f(id)))}
 function openPick(kind){if(!hall||hall.vote||hall.welcome)return;hpick={kind,id:null};renderPick();openModal('mPick')}
 function closePick(){if(hpick&&!$('#mPick').classList.contains('hide'))closeModals();hpick=null}
 function renderPick(){if(!hpick||!hall)return;const k=hpick.kind,meMayor=roleOf(myId())==='mayor';
@@ -2347,7 +2348,7 @@ function houseMesh(col,ghost,wallC){const g=new THREE.Group(),M=c=>{const m=tm(c
  if(!ghost){feltify(g);addOutline(g)}return g}
 const vacantHome=id=>!['mayor','co_mayor','islander'].includes(roleOf(id));/* its owner isn't an islander any more: locked until they are again */
 function houseKey(m){return JSON.stringify([m.house||null,m.style||null,vacantHome(m.id)])}
-function addHouse(m,pop){mapV++;if(!m.house||houses[m.id])return;const h=m.house,st=m.style||{},isMe=m.id===myId(),p=party.find(q=>q.id===m.id),col=st.roof||(isMe?P.app.topC:p&&p.app&&p.app.topC)||'#ff7a6b';
+function addHouse(m,pop){mapV++;if(!m.house||houses[m.id])return;const h=m.house,st=m.style||{},isMe=m.id===myId(),p=game.party.find(q=>q.id===m.id),col=st.roof||(isMe?game.P.app.topC:p&&p.app&&p.app.topC)||'#ff7a6b';
  const g=houseMesh(col,false,st.wall);g.position.set(h.x,groundY(h.x,h.z),h.z);g.rotation.y=h.rot||0;islandG.add(g);
  const nm=m.name||'Someone',vac=vacantHome(m.id),lab=document.createElement('div');lab.className='htag hide'+(isMe&&!vac?' mine':'')+(vac?' vacant':'');
  lab.innerHTML=vac?'Islander\'s Home'+(roleOf(myId())==='mayor'?`<button type="button" class="hdel" data-hdel="${esc(m.id)}" aria-label="Remove this empty home">${TRASH_SVG}</button>`:''):esc(isMe?'Your house':nm+'\'s house')+(isMe?'<button type="button" data-hedit aria-label="Edit your house">'+PENCIL+'</button>':'');$('#app').appendChild(lab);lab.y=g.position.y+4.55;
@@ -2366,12 +2367,12 @@ function placeMyMailbox(){if(!mailbox)return;const h=vacantHome(myId())?null:hou
  const mc=(h&&h.mail)||'#2ec4b6';for(const k of[1,2]){const o=mailbox.g.children[k];if(o&&o.material&&o.material.color)o.material.color.set(mc)}}
 /* an element's box in game coordinates (the game is turned sideways on portrait phones) */
 function appRect(el){const r=el.getBoundingClientRect(),a=$('#app').getBoundingClientRect();if(Math.abs(a.width-gW())<2)return{left:r.left-a.left,top:r.top-a.top,right:r.right-a.left,bottom:r.bottom-a.top};return{left:el.offsetLeft,top:el.offsetTop,right:el.offsetLeft+el.offsetWidth,bottom:el.offsetTop+el.offsetHeight}}
-function updateHouses(dt){flushToasts();if(!me)return;const hbs=[...$('#hud').children].map(appRect);
+function updateHouses(dt){flushToasts();if(!game.me)return;const hbs=[...$('#hud').children].map(appRect);
  /* walking up to a house (hamilton 2026-12-06): its owner's name pops up above YOUR head; only the closest house, within a few steps */
- let nearH=null,nd=6.2;for(const h of allHomes()){const d=Math.hypot(h.x-me.pos.x,h.z-me.pos.z);if(d<nd){nd=d;nearH=h}}
- for(const h of[...allHomes(),...(townhall?[townhall]:[])]){const free=!(P.eq==='camera')&&!hall&&mode==='play'&&!paused,on=free&&(h.townhall?Math.hypot(h.x-me.pos.x,h.z-me.pos.z)<12:h===nearH);
-  let ok=false;if(on){if(h.townhall)V.set(h.x,h.lab.y,h.z);else V.set(me.pos.x,me.pos.y+2.55,me.pos.z);V.project(cam);const y=(-V.y*.5+.5)*gH(),x=(V.x*.5+.5)*gW(),w=h.lab.offsetWidth||h.lw||170,hh=h.lab.offsetHeight||h.lh||42;if(h.lab.offsetWidth){h.lw=w;h.lh=hh}/* sizes kept from when it was showing, so it doesn't flicker */const hit=(x,y)=>y-hh<4||hbs.some(hb=>y>hb.top&&y-hh<hb.bottom&&x+w/2>hb.left&&x-w/2<hb.right);let lx=x,ly=y;ok=V.z<1&&!hit(lx,ly);
-   if(!ok&&V.z<1&&!h.townhall){V.set(me.pos.x,me.pos.y+1.55,me.pos.z).project(cam);lx=(V.x*.5+.5)*gW()+w/2+34;ly=(-V.y*.5+.5)*gH()+hh/2;ok=!hit(lx,ly)}/* under the name boxes: it sits beside your head instead */
+ let nearH=null,nd=6.2;for(const h of allHomes()){const d=Math.hypot(h.x-game.me.pos.x,h.z-game.me.pos.z);if(d<nd){nd=d;nearH=h}}
+ for(const h of[...allHomes(),...(townhall?[townhall]:[])]){const free=!(game.P.eq==='camera')&&!hall&&game.mode==='play'&&!game.paused,on=free&&(h.townhall?Math.hypot(h.x-game.me.pos.x,h.z-game.me.pos.z)<12:h===nearH);
+  let ok=false;if(on){if(h.townhall)V.set(h.x,h.lab.y,h.z);else V.set(game.me.pos.x,game.me.pos.y+2.55,game.me.pos.z);V.project(cam);const y=(-V.y*.5+.5)*gH(),x=(V.x*.5+.5)*gW(),w=h.lab.offsetWidth||h.lw||170,hh=h.lab.offsetHeight||h.lh||42;if(h.lab.offsetWidth){h.lw=w;h.lh=hh}/* sizes kept from when it was showing, so it doesn't flicker */const hit=(x,y)=>y-hh<4||hbs.some(hb=>y>hb.top&&y-hh<hb.bottom&&x+w/2>hb.left&&x-w/2<hb.right);let lx=x,ly=y;ok=V.z<1&&!hit(lx,ly);
+   if(!ok&&V.z<1&&!h.townhall){V.set(game.me.pos.x,game.me.pos.y+1.55,game.me.pos.z).project(cam);lx=(V.x*.5+.5)*gW()+w/2+34;ly=(-V.y*.5+.5)*gH()+hh/2;ok=!hit(lx,ly)}/* under the name boxes: it sits beside your head instead */
    if(ok){h.lab.style.left=lx+'px';h.lab.style.top=ly+'px'}}/* sits over its house; if that's under the name boxes it just hides */
   h.lab.classList.toggle('hide',!ok)}
  if(hp)updateHousePlace()}
@@ -2389,18 +2390,18 @@ function dockWhy(x,z,rot){const c=Math.cos(rot),s=Math.sin(rot),W=(u,v)=>[x+u*c+
  if(landY(ax,az)>.2)return'Start the dock on the beach, not the grass';
  const[fx,fz]=W(DOCK_L,0);if(Math.hypot(fx,fz)<SWIM_AT*shapeF(Math.atan2(fz,fx)))return'The dock needs to reach out over the sea';
  for(let u=-1.6;u<=DOCK_L;u+=.5)for(const v of[-1.6,0,1.6]){const[px,pz]=W(u,v);
-  if(allHomes().some(h=>Math.abs(h.x-px)<2.3&&Math.abs(h.z-pz)<2.3)||(civic.th&&Math.abs(civic.th.x-px)<4.3&&Math.abs(civic.th.z-pz)<2.8))return'A building is in the way';
+  if(allHomes().some(h=>Math.abs(h.x-px)<2.3&&Math.abs(h.z-pz)<2.3)||(game.civic.th&&Math.abs(game.civic.th.x-px)<4.3&&Math.abs(game.civic.th.z-pz)<2.8))return'A building is in the way';
   if(trees.some(t=>Math.hypot(t.x-px,t.z-pz)<t.r+.3))return'A tree is in the way'}
  return''}
 /* turning (hamilton 2026-12-07): homes and docks while placing, trees before planting. Not paths, not the town hall */
-function canRot(){return mode==='play'&&!hall&&((hp&&hp.kind!=='townhall')||(!hp&&!!PERMIT[P.eq]&&(!!PERMIT[P.eq].tr||!!PERMIT[P.eq].fe)))}
+function canRot(){return game.mode==='play'&&!hall&&((hp&&hp.kind!=='townhall')||(!hp&&!!PERMIT[game.P.eq]&&(!!PERMIT[game.P.eq].tr||!!PERMIT[game.P.eq].fe)))}
 function renderRot(){const b=$('#bRot');if(b)b.classList.toggle('hide',!canRot());fenceBarShow()}
-function rotateBuild(){if(!canRot())return;tapSound();if(!hp&&P.eq==='fence'){P.fenceRot=P.fenceRot?0:1;store.set('th_player',P);toast(P.fenceRot?'A lone fence now runs front to back':'A lone fence now runs side to side');return}if(hp){hp.rot=(hp.rot+(hp.kind==='dock'||hp.obj==='bridge'?Math.PI/4:Math.PI/2))%(Math.PI*2);updateHousePlace();return}P.treeRot=((P.treeRot||0)+Math.PI/4)%(Math.PI*2)}
-function startHousePlace(kind='house'){if(hp||!me)return;if(OBJ_OF(kind)){objPlaceStart(OBJ_OF(kind));return}const th=kind==='townhall',npc=kind==='npchome',dk=kind==='dock',g=dk?dockMesh(true):th?townhallMesh(true):npc?houseMesh(NPCS.thomas.roof,true,NPCS.thomas.wall):houseMesh(P.app.topC,true);scene.add(g);const fx=Math.sin(me.yaw),fz=Math.cos(me.yaw),far=th?7:4.5;
- const out=Math.round(-Math.atan2(me.pos.z,me.pos.x)/(Math.PI/4))*(Math.PI/4);/* a new dock points out to sea from where you stand */
- hp={kind,W:th?8:HOUSE_CELLS,D:th?4:HOUSE_CELLS,hl:dk?hlDock:th?hl8:hl3,g,x:0,z:0,rot:dk?out:0,ok:false,tx:me.pos.x+fx*far,tz:me.pos.z+fz*far};hp.hl.visible=true;toggleBag(false);renderRot();
+function rotateBuild(){if(!canRot())return;tapSound();if(!hp&&game.P.eq==='fence'){game.P.fenceRot=game.P.fenceRot?0:1;store.set('th_player',game.P);toast(game.P.fenceRot?'A lone fence now runs front to back':'A lone fence now runs side to side');return}if(hp){hp.rot=(hp.rot+(hp.kind==='dock'||hp.obj==='bridge'?Math.PI/4:Math.PI/2))%(Math.PI*2);updateHousePlace();return}game.P.treeRot=((game.P.treeRot||0)+Math.PI/4)%(Math.PI*2)}
+function startHousePlace(kind='house'){if(hp||!game.me)return;if(OBJ_OF(kind)){objPlaceStart(OBJ_OF(kind));return}const th=kind==='townhall',npc=kind==='npchome',dk=kind==='dock',g=dk?dockMesh(true):th?townhallMesh(true):npc?houseMesh(NPCS.thomas.roof,true,NPCS.thomas.wall):houseMesh(game.P.app.topC,true);scene.add(g);const fx=Math.sin(game.me.yaw),fz=Math.cos(game.me.yaw),far=th?7:4.5;
+ const out=Math.round(-Math.atan2(game.me.pos.z,game.me.pos.x)/(Math.PI/4))*(Math.PI/4);/* a new dock points out to sea from where you stand */
+ hp={kind,W:th?8:HOUSE_CELLS,D:th?4:HOUSE_CELLS,hl:dk?hlDock:th?hl8:hl3,g,x:0,z:0,rot:dk?out:0,ok:false,tx:game.me.pos.x+fx*far,tz:game.me.pos.z+fz*far};hp.hl.visible=true;toggleBag(false);renderRot();
  $('#mHouse h2').textContent=dk?'Build the dock here?':th?'Build the town hall here?':npc?'Build Thomas\'s house here?':'Put your house here?';$('#hsYes').textContent=th?'Build the town hall':'Build it here';
- const what=dk?'the dock':th?'the town hall':npc?'Thomas\'s house':'the house';toast(touchMode?`Drag ${what} where you want it, then tap it to build`:`Move ${what} with your mouse, then click to build`)}
+ const what=dk?'the dock':th?'the town hall':npc?'Thomas\'s house':'the house';toast(game.touchMode?`Drag ${what} where you want it, then tap it to build`:`Move ${what} with your mouse, then click to build`)}
 function cancelHousePlace(){if(!hp)return;if(hp.g)scene.remove(hp.g);hp.hl.visible=false;hp=null;renderRot();if($('#mHouse')&&!$('#mHouse').classList.contains('hide'))closeModals()}
 function updateHousePlace(){if(hp.obj){objPlaceUpdate();return}const x=Math.round(hp.tx),z=Math.round(hp.tz),H=hp.W/2,HD=hp.D/2,TH=hp.kind==='townhall';/* snaps to the grid: a house plot is 4 by 4 cells, the town hall 8 by 4 */
  if(hp.kind==='dock'){const why=dockWhy(x,z,hp.rot);hp.x=x;hp.z=z;hp.ok=!why;hp.why=why;hp.g.position.set(x,0,z);hp.g.rotation.y=hp.rot;
@@ -2409,21 +2410,21 @@ function updateHousePlace(){if(hp.obj){objPlaceUpdate();return}const x=Math.roun
  for(let cx=x-H;cx<x+H&&!why;cx++)for(let cz=z-HD;cz<z+HD&&!why;cz++){const px=cx+.5,pz=cz+.5;if(!walkable(px,pz)||isSwim(px,pz)||Math.hypot(px,pz)>32*shapeF(Math.atan2(pz,px)))why=TH?'The town hall needs to be on dry land':'Houses need to be on dry land'}
  if(!why&&nearDock(x,z,H+2,HD+2))why='Too close to the dock';
  if(!why&&allHomes().some(h=>Math.abs(h.x-x)<H+2&&Math.abs(h.z-z)<HD+2))why='That spot is taken by a house';
- if(!why&&civic.th&&!TH&&Math.abs(civic.th.x-x)<H+4&&Math.abs(civic.th.z-z)<HD+2)why='That spot is taken by the town hall';
+ if(!why&&game.civic.th&&!TH&&Math.abs(game.civic.th.x-x)<H+4&&Math.abs(game.civic.th.z-z)<HD+2)why='That spot is taken by the town hall';
  if(!why){for(let cx=x-H;cx<x+H&&!why;cx++)for(let cz=z-HD;cz<z+HD&&!why;cz++)if(gOv.get(cx+','+cz)==='water')why='Not on the water'}
  if(!why&&colliders.some(c=>!c.house&&!c.townhall&&c!==mailbox&&Math.abs(c.x-x)<H+(c.r||0)*.7&&Math.abs(c.z-z)<HD+(c.r||0)*.7))why='Something is in the way';
- if(!why&&thomas&&Math.abs(thomas.pos.x-x)<H+.4&&Math.abs(thomas.pos.z-z)<HD+.4)why='Thomas is in the way';
+ if(!why&&game.thomas&&Math.abs(game.thomas.pos.x-x)<H+.4&&Math.abs(game.thomas.pos.z-z)<HD+.4)why='Thomas is in the way';
  hp.x=x;hp.z=z;hp.ok=!why;hp.why=why;const y=groundY(x,z);hp.g.position.set(x,y,z);hp.g.rotation.y=TH?0:hp.rot;/* the door faces the camera until you turn it */
  hp.hl.position.set(x,y+.04,z);hp.hl.children.slice(0,4).forEach(b=>b.material.color.set(hp.ok?0x111111:0xd63a2c));hp.hl.userData.fill.material.color.set(hp.ok?0x111111:0xd63a2c)}
 /* point at the ground to move the plot: drag with a finger, or just move the mouse; tap or click the house to build */
 const hpRay=new THREE.Raycaster(),hpNdc=new THREE.Vector2(),hpPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-.4),hpHit=new THREE.Vector3();
 function hpAim(g){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setFromCamera(hpNdc,cam);if(!hpRay.ray.intersectPlane(hpPlane,hpHit))return false;
- const d=Math.hypot(hpHit.x-me.pos.x,hpHit.z-me.pos.z);if(d>22){hpHit.x=me.pos.x+(hpHit.x-me.pos.x)*22/d;hpHit.z=me.pos.z+(hpHit.z-me.pos.z)*22/d}hp.tx=hpHit.x;hp.tz=hpHit.z;return true}
+ const d=Math.hypot(hpHit.x-game.me.pos.x,hpHit.z-game.me.pos.z);if(d>22){hpHit.x=game.me.pos.x+(hpHit.x-game.me.pos.x)*22/d;hpHit.z=game.me.pos.z+(hpHit.z-game.me.pos.z)*22/d}hp.tx=hpHit.x;hp.tz=hpHit.z;return true}
 function hpOnHouse(g){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setFromCamera(hpNdc,cam);if(hp.g&&hpRay.intersectObject(hp.g,true).length)return true;/* on the see-through house, or on its plot */
  if(!hpRay.ray.intersectPlane(hpPlane,hpHit))return false;return Math.abs(hpHit.x-hp.x)<hp.W/2+.2&&Math.abs(hpHit.z-hp.z)<hp.D/2+.2}
 function hpConfirm(){if(!hp)return;if(!hp.ok){toast(hp.why||'You can\'t build there');return}objModal();openModal('mHouse')}
 function hpDown(e){const g=gp(e);hp.drag={id:e.pointerId,x:g.x,y:g.y,t:performance.now(),moved:false,on:hpOnHouse(g)};if(e.pointerType==='mouse'){if(hpAim(g)){updateHousePlace();hpConfirm()}hp.drag=null}}
-cv.addEventListener('pointermove',e=>{if(!hp||mode!=='play')return;const g=gp(e);
+cv.addEventListener('pointermove',e=>{if(!hp||game.mode!=='play')return;const g=gp(e);
  if(e.pointerType==='mouse'&&!e.buttons){hpAim(g);return}/* the plot follows the mouse */
  const d=hp.drag;if(!d||d.id!==e.pointerId)return;if(Math.hypot(g.x-d.x,g.y-d.y)>10)d.moved=true;if(d.moved)hpAim(g)});
 function hpUp(e){const d=hp&&hp.drag;if(!d||d.id!==e.pointerId)return;hp.drag=null;if(e.type==='pointercancel')return;const g=gp(e);
@@ -2433,35 +2434,35 @@ const HOME_COL={roof:['#ff7a6b','#ff9f43','#ffc93c','#7bd389','#2ec4b6','#5b8def
  wall:['#fff1d0','#ffffff','#ffe1e8','#e3f4ff','#e6f7d9','#f2e2c4','#d9c2a3','#c9b8e8','#b8b8b8','#6b5a4a'],
  mail:['#2ec4b6','#ff5b6b','#ffc93c','#5b8def','#7bd389','#9b6bd6','#ff9f43','#ffffff','#3a2342','#8b5a3c']};
 const PENCIL='<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M4 20l1-4L16 5l3 3L8 19z" fill="#ffc93c"/><path d="M14 7l3 3"/></svg>';
-function myStyle(){const m=myMember(),st=m.style||{};return{roof:st.roof||P.app.topC||'#ff7a6b',wall:st.wall||'#fff1d0',mail:st.mail||'#2ec4b6'}}
+function myStyle(){const m=myMember(),st=m.style||{};return{roof:st.roof||game.P.app.topC||'#ff7a6b',wall:st.wall||'#fff1d0',mail:st.mail||'#2ec4b6'}}
 function renderHome(){const st=myStyle();for(const[k,el]of[['roof','#hmRoof'],['wall','#hmWall'],['mail','#hmMail']])
  $(el).innerHTML=HOME_COL[k].map(c=>`<button class="sw ${st[k]===c?'on':''}" style="background:${c}" data-hk="${k}" data-v="${c}" type="button" aria-label="${k} ${c}"></button>`).join('')}
 document.addEventListener('click',e=>{if(e.target.closest('[data-hedit]')&&houses[myId()]){renderHome();openModal('mHome')}
  const d=e.target.closest('[data-hdel]');if(d&&roleOf(myId())==='mayor'){const id=d.dataset.hdel;openDelBox({title:'Remove this empty home?',warn:`It belongs to ${nameOfId(id)}, who isn't an islander any more. If you remove it and they're voted back in, they get a brand new house to place.`,go:'Remove home',fn:()=>{srv({t:'house_del',id});return true}})}});
 let homeT=0;$('#mHome').addEventListener('click',e=>{const b=e.target.closest('[data-hk]');if(!b)return;const st={...myStyle(),[b.dataset.hk]:b.dataset.v};
  upsertMember({id:myId(),style:st});renderHome();clearTimeout(homeT);homeT=setTimeout(()=>srv({t:'house_style',...st}),500)});/* shows right away, saves a moment later */
-$('#hsYes').onclick=()=>{closeModals();if(!hp||!hp.ok)return;const x=hp.x,z=hp.z,kind=hp.kind,rot=Math.round((hp.rot||0)*100)/100;if(hp.obj){const k=hp.obj,c=hp.c;equip(null);const i=P.inv.indexOf(kind);if(i>=0)P.inv[i]=null;store.set('th_player',P);renderBag();srv({t:'obj',op:'add',k,x,z,rot,c});placeSound('build');return}equip(null);if(kind==='npchome'||kind==='dock'){const i=P.inv.indexOf(kind);if(i>=0)P.inv[i]=null;store.set('th_player',P);renderBag();srv(kind==='dock'?{t:'dock',op:'place',x,z,rot}:{t:'npc_home',npc:'thomas',x,z,rot});return}if(kind==='townhall'){const i=P.inv.indexOf('townhall');if(i>=0)P.inv[i]=null;civic.thReady=false;store.set('th_player',P);srv({t:'townhall',x,z})}else srv({t:'house',x,z,rot})};
+$('#hsYes').onclick=()=>{closeModals();if(!hp||!hp.ok)return;const x=hp.x,z=hp.z,kind=hp.kind,rot=Math.round((hp.rot||0)*100)/100;if(hp.obj){const k=hp.obj,c=hp.c;equip(null);const i=game.P.inv.indexOf(kind);if(i>=0)game.P.inv[i]=null;store.set('th_player',game.P);renderBag();srv({t:'obj',op:'add',k,x,z,rot,c});placeSound('build');return}equip(null);if(kind==='npchome'||kind==='dock'){const i=game.P.inv.indexOf(kind);if(i>=0)game.P.inv[i]=null;store.set('th_player',game.P);renderBag();srv(kind==='dock'?{t:'dock',op:'place',x,z,rot}:{t:'npc_home',npc:'thomas',x,z,rot});return}if(kind==='townhall'){const i=game.P.inv.indexOf('townhall');if(i>=0)game.P.inv[i]=null;game.civic.thReady=false;store.set('th_player',game.P);srv({t:'townhall',x,z})}else srv({t:'house',x,z,rot})};
 
 /* ---------- offline demo: plays the server's part, with the test friends voting ---------- */
-function localSrv(o){if(!island)return;const me_=myId(),bc=m=>setTimeout(()=>{NET.on_?NET.on_(m):onWorld(m)},30),mem=id=>roles.members[id]||{id,name:nameOfId(id),role:'visitor',kicks:0,ready:false,house:null};
+function localSrv(o){if(!game.island)return;const me_=myId(),bc=m=>setTimeout(()=>{NET.on_?NET.on_(m):onWorld(m)},30),mem=id=>roles.members[id]||{id,name:nameOfId(id),role:'visitor',kicks:0,ready:false,house:null};
  const pub=id=>({...mem(id),id,name:nameOfId(id),role:roleOf(id)}),L=localSrv;
- if(o.t==='npc_home'&&o.op!=='lift'&&roleOf(me_)==='mayor'&&NPCS[o.npc]&&!(civic.npc||{})[o.npc]){bc({t:'civic',th:civic.th,thReady:civic.thReady,npc:{...(civic.npc||{}),[o.npc]:{x:Math.round(o.x),z:Math.round(o.z),rot:o.rot||0}}});setTimeout(saveLocalCivic,80);return}
- if(o.t==='npc_home'&&o.op==='lift'&&roleOf(me_)==='mayor'&&(civic.npc||{})[o.npc]){const n={...civic.npc};delete n[o.npc];bc({t:'civic',th:civic.th,thReady:civic.thReady,npc:n});setTimeout(saveLocalCivic,80);return}
- if(o.t==='townhall'&&o.op==='lift'){if(roleOf(me_)==='mayor'&&civic.th)bc({t:'civic',th:null,thReady:true});setTimeout(saveLocalCivic,80);return}
+ if(o.t==='npc_home'&&o.op!=='lift'&&roleOf(me_)==='mayor'&&NPCS[o.npc]&&!(game.civic.npc||{})[o.npc]){bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,npc:{...(game.civic.npc||{}),[o.npc]:{x:Math.round(o.x),z:Math.round(o.z),rot:o.rot||0}}});setTimeout(saveLocalCivic,80);return}
+ if(o.t==='npc_home'&&o.op==='lift'&&roleOf(me_)==='mayor'&&(game.civic.npc||{})[o.npc]){const n={...game.civic.npc};delete n[o.npc];bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,npc:n});setTimeout(saveLocalCivic,80);return}
+ if(o.t==='townhall'&&o.op==='lift'){if(roleOf(me_)==='mayor'&&game.civic.th)bc({t:'civic',th:null,thReady:true});setTimeout(saveLocalCivic,80);return}
  if(o.t==='fence'){setTimeout(saveLocalCivic,80);return}
- if(o.t==='obj'){const ob=(civic.objs||[]).slice();if(o.op==='add'&&OBJS[o.k]&&ob.length<OBJ_MAX&&isIslander())ob.push({id:'o'+Date.now().toString(36),k:o.k,x:Math.round(o.x*2)/2,z:Math.round(o.z*2)/2,rot:o.rot||0,c:o.c,by:me_});else if(o.op==='lift'){const i=ob.findIndex(q=>q.id===o.id);if(i<0)return;ob.splice(i,1)}else return;bc({t:'civic',th:civic.th,thReady:civic.thReady,objs:ob});setTimeout(saveLocalCivic,80);return}
- if(o.t==='dock'&&roleOf(me_)==='mayor'){if(o.op==='lift'&&civic.dock!==null)bc({t:'civic',th:civic.th,thReady:civic.thReady,dock:null});if(o.op==='place'&&civic.dock===null)bc({t:'civic',th:civic.th,thReady:civic.thReady,dock:{x:o.x,z:o.z,rot:o.rot||0}});setTimeout(saveLocalCivic,80);return}
+ if(o.t==='obj'){const ob=(game.civic.objs||[]).slice();if(o.op==='add'&&OBJS[o.k]&&ob.length<OBJ_MAX&&isIslander())ob.push({id:'o'+Date.now().toString(36),k:o.k,x:Math.round(o.x*2)/2,z:Math.round(o.z*2)/2,rot:o.rot||0,c:o.c,by:me_});else if(o.op==='lift'){const i=ob.findIndex(q=>q.id===o.id);if(i<0)return;ob.splice(i,1)}else return;bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,objs:ob});setTimeout(saveLocalCivic,80);return}
+ if(o.t==='dock'&&roleOf(me_)==='mayor'){if(o.op==='lift'&&game.civic.dock!==null)bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,dock:null});if(o.op==='place'&&game.civic.dock===null)bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,dock:{x:o.x,z:o.z,rot:o.rot||0}});setTimeout(saveLocalCivic,80);return}
  if(o.t==='house_lift'){const m=pub(me_);if(m.house)bc({t:'member',...m,ready:false,house:null});return}
- if(o.t==='thomas_th'&&roleOf(me_)==='mayor'&&!civic.th&&!civic.thReady)bc({t:'civic',th:null,thReady:true});
- if(o.t==='townhall'&&o.op!=='lift'&&roleOf(me_)==='mayor'&&!civic.th)bc({t:'civic',th:{x:o.x,z:o.z},thReady:false});
- if(o.t==='note'){const N=(civic.notes||[]).slice();if(o.op==='add'){const text=String(o.text||'').replace(/\s+/g,' ').trim().slice(0,120);if(!text)return;if(N.length>=12){bc({t:'note_no',why:'full'});return}if(N.filter(n=>n.by===me_).length>=3){bc({t:'note_no',why:'mine'});return}
-  N.push({id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),by:me_,name:P.username||'You',text,c:Math.max(0,Math.min(4,o.c|0)),at:Date.now()})}else{const i=N.findIndex(n=>n.id===o.id);if(i<0)return;N.splice(i,1)}bc({t:'notes',notes:N});return}
+ if(o.t==='thomas_th'&&roleOf(me_)==='mayor'&&!game.civic.th&&!game.civic.thReady)bc({t:'civic',th:null,thReady:true});
+ if(o.t==='townhall'&&o.op!=='lift'&&roleOf(me_)==='mayor'&&!game.civic.th)bc({t:'civic',th:{x:o.x,z:o.z},thReady:false});
+ if(o.t==='note'){const N=(game.civic.notes||[]).slice();if(o.op==='add'){const text=String(o.text||'').replace(/\s+/g,' ').trim().slice(0,120);if(!text)return;if(N.length>=12){bc({t:'note_no',why:'full'});return}if(N.filter(n=>n.by===me_).length>=3){bc({t:'note_no',why:'mine'});return}
+  N.push({id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),by:me_,name:game.P.username||'You',text,c:Math.max(0,Math.min(4,o.c|0)),at:Date.now()})}else{const i=N.findIndex(n=>n.id===o.id);if(i<0)return;N.splice(i,1)}bc({t:'notes',notes:N});return}
  if(o.t==='path'||o.t==='ground'||o.t==='tree'){}/* already drawn locally */
  if((o.t==='thomas_house'&&roleOf(me_)==='mayor')||(o.t==='house_take'&&isIslander())){const m=pub(me_);if(!m.house)bc({t:'member',...m,ready:true})}
  if(o.t==='house'){const m=pub(me_);if(m.ready&&!m.house)bc({t:'member',...m,ready:false,house:{x:o.x,z:o.z,rot:o.rot||0}})}
  if(o.t==='house_style'){const m=pub(me_);if(m.house)bc({t:'member',...m,style:{roof:o.roof,wall:o.wall,mail:o.mail}})}
  if(o.t!=='hall')return;const H=hall,admin=isAdminMe();
- if(o.op==='call'){if(admin&&!H)bc({t:'hall',op:'call',by:me_,name:P.username,role:roleOf(me_),seats:party.filter(p=>!p.you).map(p=>p.id)});return}
+ if(o.op==='call'){if(admin&&!H)bc({t:'hall',op:'call',by:me_,name:game.P.username,role:roleOf(me_),seats:game.party.filter(p=>!p.you).map(p=>p.id)});return}
  if(!H)return;
  if(o.op==='vote'){if(L.v){o.yes?L.v.yes++:L.v.no++;bc({t:'hall',op:'tally',yes:L.v.yes,no:L.v.no});L.done()}return}
  if(H.by!==me_||!admin)return;
@@ -2471,7 +2472,7 @@ function localSrv(o){if(!island)return;const me_=myId(),bc=m=>setTimeout(()=>{NE
  if(!id||id===me_)return;
  if(o.op==='promote'){
   if(o.to==='islander'&&r==='visitor'){const v={id,name:nm,yes:1,no:0};L.v=v;bc({t:'hall',op:'vote',id,name:nm,secs:20,yes:1,no:0,by:me_});/* proposing is a yes */
-   const voters=bots.filter(b=>b.id!==id&&H.at&&H.at[b.id]);v.need=voters.length+1;if(!voters.length)setTimeout(()=>L.done(),400);
+   const voters=game.bots.filter(b=>b.id!==id&&H.at&&H.at[b.id]);v.need=voters.length+1;if(!voters.length)setTimeout(()=>L.done(),400);
    voters.forEach(b=>setTimeout(()=>{if(L.v!==v)return;Math.random()<.8?v.yes++:v.no++;bc({t:'hall',op:'tally',yes:v.yes,no:v.no});L.done()},1200+Math.random()*2500));
    L.done=(force)=>{if(L.v!==v)return;if(!force&&v.yes+v.no<v.need)return;L.v=null;const pass=v.yes>v.no;bc({t:'hall',op:'result',id,name:nm,pass,yes:v.yes,no:v.no,member:pass?{...pub(id),role:'islander',ready:!mem(id).house}:null})};
    setTimeout(()=>L.done(true),20000)}
@@ -2479,8 +2480,8 @@ function localSrv(o){if(!island)return;const me_=myId(),bc=m=>setTimeout(()=>{NE
   if(o.to==='mayor'&&roleOf(me_)==='mayor'){const ms=Object.values(roles.members).filter(m=>m.id!==id&&m.id!==me_);ms.push({...pub(me_),role:'co_mayor'},{...pub(id),role:'visitor',ready:!mem(id).house});
    bc({t:'owner',owner:id,members:ms});bc({t:'hall',op:'cheer',id,name:nm,text:nm+' is the new Mayor!'})}
   return}
- if(o.op==='demote'&&roleOf(me_)==='mayor'){if(r==='co_mayor')bc({t:'member',...pub(id),role:'islander',demoted:true,by:P.username});else if(r==='islander')bc({t:'member',...pub(id),role:'visitor',house:null,ready:false,demoted:true,by:P.username})}
- if(o.op==='kick'&&r!=='mayor'){const m=pub(id),k=(m.kicks|0)+1;bc({t:'member',...m,kicks:k,role:k>=3?'banned':m.role,kicked:true});setTimeout(()=>{const b=bots.find(x=>x.id===id);if(b){removeBot(b.id);if(hall&&hall.base){delete hall.base[id];if(hall.floor===id)hall.floor=hall.by;applyFloor()}}},60)}}
+ if(o.op==='demote'&&roleOf(me_)==='mayor'){if(r==='co_mayor')bc({t:'member',...pub(id),role:'islander',demoted:true,by:game.P.username});else if(r==='islander')bc({t:'member',...pub(id),role:'visitor',house:null,ready:false,demoted:true,by:game.P.username})}
+ if(o.op==='kick'&&r!=='mayor'){const m=pub(id),k=(m.kicks|0)+1;bc({t:'member',...m,kicks:k,role:k>=3?'banned':m.role,kicked:true});setTimeout(()=>{const b=game.bots.find(x=>x.id===id);if(b){removeBot(b.id);if(hall&&hall.base){delete hall.base[id];if(hall.floor===id)hall.floor=hall.by;applyFloor()}}},60)}}
 
 /* ---------- tactile buttons: press in, spring back, a soft pop and a haptic tick ---------- */
 let AC=null;
@@ -2494,7 +2495,7 @@ let AC=null;
    4. All sound goes through one master volume (Sound off = 0). The ambient bed is 2 long-running nodes, nudged 4 times a second. */
 const SND={master:null,bank:{},live:0,q:[],MAX:24,PER:10,warm:null};
 ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state!=='running')AC.resume()}catch(e){}},{passive:true}));
-const sndOn=()=>!(P.set&&P.set.sound===false)&&!!AC&&AC.state==='running';
+const sndOn=()=>!(game.P.set&&game.P.set.sound===false)&&!!AC&&AC.state==='running';
 /* recipes: ['n', start, length, volume, lowpass Hz, lowpass end Hz, highpass Hz] noise, or ['t', start, length, volume, Hz, end Hz, wave, vibrato Hz, vibrato depth] tone */
 const RX={
  tap:[['t',0,.1,.16,420,820,'s']],
@@ -2541,7 +2542,7 @@ function sfxFlush(){if(!AC)return;try{if(!SND.master){SND.master=AC.createGain()
    src.onended=()=>{SND.live=Math.max(0,SND.live-1);try{src.disconnect();g.disconnect()}catch(e){}};src.start(t+delay)}}catch(e){}SND.q.length=0}
 function groundKind(x,z){if(x>ROOM.x-100)return'wood';if(onDock(x,z)||onRamp(x,z))return'wood';if(isSwim(x,z))return'water';const i=gCell(x,z),t=i<0?G_SEA:G.t[i];
  if(t===G_SEA||landY(x,z)<-.45)return'shallow';return t===G_PATH?'path':t===G_COBBLE?'cobble':G.gs[i]>.5?'grass':'sand'}
-function sfxVol(x,z){if(!me||!isFinite(x)||!isFinite(z))return 0;const d=Math.hypot(x-me.pos.x,z-me.pos.z);return d>16?0:1-d/16}
+function sfxVol(x,z){if(!game.me||!isFinite(x)||!isFinite(z))return 0;const d=Math.hypot(x-game.me.pos.x,z-game.me.pos.z);return d>16?0:1-d/16}
 const rr=(a=.08)=>1-a+Math.random()*a*2;
 /* footsteps (soft and low), swim strokes, jump, flip, landing */
 function stepSound(x,z,run,k){if(!sndOn())return;const v=sfxVol(x,z)*(run?.8:.6);if(v<=0)return;sfx('step_'+(k||groundKind(x,z)),v,rr())}
@@ -2559,14 +2560,14 @@ function placeSound(k,remove){if(remove&&k!=='shovel'){sfx('p_remove',1,rr());re
 /* ambient island: waves louder near the shore, a soft breeze, birds by day, crickets at night; hushed indoors */
 const AMB={on:false,bird:3,crk:1,acc:0};
 function ambTick(dt){AMB.acc+=dt;if(AMB.acc<.25)return;const step=AMB.acc;AMB.acc=0;/* 4 times a second, never per frame */
- try{if(!AC||AC.state!=='running'||!SND.master)return;const t=AC.currentTime,play=sndOn()&&!!me&&(mode==='play'||mode==='intro');
+ try{if(!AC||AC.state!=='running'||!SND.master)return;const t=AC.currentTime,play=sndOn()&&!!game.me&&(game.mode==='play'||game.mode==='intro');
   if(!AMB.on){if(!play)return;AMB.on=true;const n=AC.sampleRate*2,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
    const mk=(type,f,q)=>{const s=AC.createBufferSource();s.buffer=b;s.loop=true;const bf=AC.createBiquadFilter();bf.type=type;bf.frequency.value=f;bf.Q.value=q;const g=AC.createGain();g.gain.value=0;s.connect(bf);bf.connect(g);g.connect(SND.master);s.start();return[g,bf]};
    [AMB.wg,AMB.wf]=mk('lowpass',520,.6);[AMB.bg,AMB.bf]=mk('bandpass',380,.4);[AMB.rg,AMB.rf]=mk('highpass',1400,.5)}
   const set=(p,v,k)=>{if(!isFinite(v))return;p.cancelScheduledValues(t);p.setTargetAtTime(v,t,k)};
-  if(!play){set(AMB.wg.gain,0,.3);set(AMB.bg.gain,0,.3);set(AMB.rg.gain,0,.3);return}set(AMB.rg.gain,(indoor?.006:.03)*WX.k.r*(1+WX.k.s*.6),.8);/* rain on the roof, or all around you */
-  const inside=!!indoor,d=Math.hypot(me.pos.x,me.pos.z),shore=clamp(1-(37*shapeF(Math.atan2(me.pos.z,me.pos.x))-d)/22,.15,1),swell=.5+.5*Math.sin(T*.42)*Math.sin(T*.17+1);
-  set(AMB.wg.gain,inside?.004:.01+.035*shore*(.45+.55*swell),.3);set(AMB.wf.frequency,380+520*swell,.4);set(AMB.bg.gain,inside?.002:(.007+.006*Math.sin(T*.23))*(1+WX.k.s*3),.5);
+  if(!play){set(AMB.wg.gain,0,.3);set(AMB.bg.gain,0,.3);set(AMB.rg.gain,0,.3);return}set(AMB.rg.gain,(game.indoor?.006:.03)*WX.k.r*(1+WX.k.s*.6),.8);/* rain on the roof, or all around you */
+  const inside=!!game.indoor,d=Math.hypot(game.me.pos.x,game.me.pos.z),shore=clamp(1-(37*shapeF(Math.atan2(game.me.pos.z,game.me.pos.x))-d)/22,.15,1),swell=.5+.5*Math.sin(game.T*.42)*Math.sin(game.T*.17+1);
+  set(AMB.wg.gain,inside?.004:.01+.035*shore*(.45+.55*swell),.3);set(AMB.wf.frequency,380+520*swell,.4);set(AMB.bg.gain,inside?.002:(.007+.006*Math.sin(game.T*.23))*(1+WX.k.s*3),.5);
   if(inside)return;const m=hostMinutes(),day=m>390&&m<1170,night=m>1230||m<330;
   if(day&&(AMB.bird-=step)<=0){AMB.bird=3+Math.random()*7;sfx('bird',1,.8+Math.random()*.45)}
   if(night&&(AMB.crk-=step)<=0){AMB.crk=.7+Math.random()*.9;sfx('cricket',1,rr(.03))}}catch(e){}}
@@ -2609,7 +2610,7 @@ function grainChar(root){root.traverse(o=>{if(!o.isMesh||o.userData.isOl)return;
    The mayor's first build is the town hall (8 x 4 cells), handed over by Thomas before the house. Meetings happen out front.
    Islanders use it for Building Permits: a sand path permit lays 1 m tiles on the grid, free and without asking; it never runs out.
    Saved by the island's room server (its own storage), so everyone sees the same town. */
-let civic={th:null,thReady:false},townhall=null,pathSet=new Set(),pathMesh=null;
+let townhall=null,pathSet=new Set(),pathMesh=null;game.civic={th:null,thReady:false};
 const PATH_MAX=3000,isIslander=()=>['mayor','co_mayor','islander'].includes(roleOf(myId()));
 function townhallMesh(ghost){const g=new THREE.Group(),M=c=>{const m=tm(c);if(!ghost)return m;const q=m.clone();q.transparent=true;q.opacity=.55;q.depthWrite=false;return q};
  const W=7.2,D=3.0,H=3.4,cream='#fff1d0';
@@ -2674,7 +2675,7 @@ function lampMesh(o,ghost){const g=new THREE.Group(),M=objMats(o.c,ghost),c=M(o.
 let GLOWT=null;function glowTex(){if(GLOWT)return GLOWT;const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d'),gr=x.createRadialGradient(64,64,0,64,64,64);for(let i=0;i<=10;i++){const u=i/10;gr.addColorStop(u,'rgba(255,255,255,'+(Math.pow(1-u,2.4)).toFixed(3)+')')}x.fillStyle=gr;x.fillRect(0,0,128,128);/* soft falloff, no hard ring (hamilton: glow was too much) */return GLOWT=new THREE.CanvasTexture(cv)}
 function objMesh(o,ghost){return o.k==='bridge'?bridgeMesh(o,ghost):o.k==='fountain'?fountainMesh(o,ghost):lampMesh(o,ghost)}
 function objPrep(o){if(o.k==='bridge'){const[a,b]=bridgeEnds(o.x,o.z,o.rot||0);o.y0=Math.max(0,landY(a.x,a.z));o.y1=Math.max(0,landY(b.x,b.z))}return o}
-function renderObjs(pop){const list=civic.objs||[],key=JSON.stringify(list);if(key===objKey)return;objKey=key;mapV++;
+function renderObjs(pop){const list=game.civic.objs||[],key=JSON.stringify(list);if(key===objKey)return;objKey=key;mapV++;
  const old=new Map(objList.map(e=>[e.d.id,e]));objList=[];bridges=[];
  for(const d0 of list){const d=objPrep({...d0}),k2=JSON.stringify(d0),e=old.get(d.id);if(e&&e.k2===k2){old.delete(d.id);e.d=d;objList.push(e);if(d.k==='bridge')bridges.push(e.b);continue}
   const g=objMesh(d,false),y=d.k==='bridge'?0:groundY(d.x,d.z);g.position.set(d.x,y,d.z);g.rotation.y=d.rot||0;islandG.add(g);const cols=[];
@@ -2682,27 +2683,27 @@ function renderObjs(pop){const list=civic.objs||[],key=JSON.stringify(list);if(k
   else cols.push({x:d.x,z:d.z,r:d.k==='fountain'?OBJS.fountain.R+.1:.3,obj:true});colliders.push(...cols);
   objList.push({d,k2,g,cols,b});if(pop&&d.by!==myId()){placeSound('build');puff(d.x,d.z,'#ffffff',12)}else if(pop)puff(d.x,d.z,'#ffc93c',16)}
  for(const e of old.values()){islandG.remove(e.g);for(const c of e.cols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1)}}
- if(thomas&&island)replanThomas()}
+ if(game.thomas&&game.island)replanThomas()}
 /* every frame: fountains splash, lamps glow after dusk (and on dark rainy days) */
-function objTick(dt){if(!objList.length||indoor)return;const m=hostMinutes(),dark=clamp(Math.max((m<400?(400-m)/40:m>1080?(m-1080)/40:0),WX.k.c*.6+WX.k.s*.5-.2),0,1);
- for(const e of objList){const u=e.g.userData;if(u.fx){const f=u.fx,t=T*2.4+e.d.x;f.jet.scale.set(1,1+Math.sin(t*3)*.12,1);f.fall.material.opacity=.26+Math.sin(t*2)*.06;f.rings.forEach((r,i)=>{const k=((T*.5+i/3)%1);r.scale.setScalar(.9+k*1.9);r.material.opacity=.5*(1-k)})}
-  if(u.lit){const l=u.lit,ph=e.d.x*1.7+e.d.z*2.3,f=.82+.12*Math.sin(T*1.6+ph)+.06*Math.sin(T*7.3+ph*2)*Math.sin(T*2.9+ph);/* a soft breathing glow with a little candle flicker, each lamp in its own rhythm */l.glow.material.opacity=dark*.45*f;l.glow.scale.setScalar(1.5+.2*f);l.pool.material.opacity=dark*.2*f;l.pool.scale.setScalar(.8+.08*f);l.glass.material.color.setRGB(1,lerp(.96,.84+.06*f,dark),lerp(.81,.42+.12*f,dark))}}}
+function objTick(dt){if(!objList.length||game.indoor)return;const m=hostMinutes(),dark=clamp(Math.max((m<400?(400-m)/40:m>1080?(m-1080)/40:0),WX.k.c*.6+WX.k.s*.5-.2),0,1);
+ for(const e of objList){const u=e.g.userData;if(u.fx){const f=u.fx,t=game.T*2.4+e.d.x;f.jet.scale.set(1,1+Math.sin(t*3)*.12,1);f.fall.material.opacity=.26+Math.sin(t*2)*.06;f.rings.forEach((r,i)=>{const k=((game.T*.5+i/3)%1);r.scale.setScalar(.9+k*1.9);r.material.opacity=.5*(1-k)})}
+  if(u.lit){const l=u.lit,ph=e.d.x*1.7+e.d.z*2.3,f=.82+.12*Math.sin(game.T*1.6+ph)+.06*Math.sin(game.T*7.3+ph*2)*Math.sin(game.T*2.9+ph);/* a soft breathing glow with a little candle flicker, each lamp in its own rhythm */l.glow.material.opacity=dark*.45*f;l.glow.scale.setScalar(1.5+.2*f);l.pool.material.opacity=dark*.2*f;l.pool.scale.setScalar(.8+.08*f);l.glass.material.color.setRGB(1,lerp(.96,.84+.06*f,dark),lerp(.81,.42+.12*f,dark))}}}
 /* placing one: like the dock, plus a colour on the confirm card */
 const hlObj={bridge:makePlot(OBJS.bridge.L+.4,OBJS.bridge.W+.6,0),fountain:makePlot(4,4),lamp:makePlot(1,1,6)};
-function objPlaceStart(k){const fx=Math.sin(me.yaw),fz=Math.cos(me.yaw),far=k==='bridge'?5:3;hp={kind:'o_'+k,obj:k,c:P.objC&&P.objC[k]||OBJS[k].c,hl:hlObj[k],g:null,gk:'',x:0,z:0,rot:k==='bridge'?Math.round(me.yaw/(Math.PI/4))*(Math.PI/4)-Math.PI/2:0,ok:false,W:k==='fountain'?4:1,D:k==='fountain'?4:1,tx:me.pos.x+fx*far,tz:me.pos.z+fz*far};
+function objPlaceStart(k){const fx=Math.sin(game.me.yaw),fz=Math.cos(game.me.yaw),far=k==='bridge'?5:3;hp={kind:'o_'+k,obj:k,c:game.P.objC&&game.P.objC[k]||OBJS[k].c,hl:hlObj[k],g:null,gk:'',x:0,z:0,rot:k==='bridge'?Math.round(game.me.yaw/(Math.PI/4))*(Math.PI/4)-Math.PI/2:0,ok:false,W:k==='fountain'?4:1,D:k==='fountain'?4:1,tx:game.me.pos.x+fx*far,tz:game.me.pos.z+fz*far};
  hp.hl.visible=true;toggleBag(false);renderRot();$('#cbList').dataset.k='';fenceBarShow();$('#mHouse h2').textContent='Build the '+OBJS[k].name.toLowerCase()+' here?';$('#hsYes').textContent='Build it here';
- toast(touchMode?`Drag the ${OBJS[k].name.toLowerCase()} where you want it, then tap it to build`:`Move the ${OBJS[k].name.toLowerCase()} with your mouse, then click to build`)}
+ toast(game.touchMode?`Drag the ${OBJS[k].name.toLowerCase()} where you want it, then tap it to build`:`Move the ${OBJS[k].name.toLowerCase()} with your mouse, then click to build`)}
 function objWhy(k,x,z,rot){const dry=(px,pz)=>!isSwim(px,pz)&&landY(px,pz)>-.05&&walkable(px,pz)&&gOv.get(Math.floor(px)+','+Math.floor(pz))!=='water';
  let pts;if(k==='bridge'){const[a,b]=bridgeEnds(x,z,rot);if(!dry(a.x,a.z)||!dry(b.x,b.z))return'Both ends of a bridge need dry land';const c=Math.cos(rot),s=Math.sin(rot);pts=[];for(let u=-3.5;u<=3.5;u+=.5)for(const v of[-1,0,1])pts.push([x+u*c+v*s,z-u*s+v*c])}
  else{const R=k==='fountain'?OBJS.fountain.R:.3;pts=[[x,z]];if(k==='fountain')for(let i=0;i<8;i++)pts.push([x+Math.cos(i/8*6.283)*R,z+Math.sin(i/8*6.283)*R]);if(pts.some(([px,pz])=>!dry(px,pz)))return'It needs dry land'}
- for(const[px,pz]of pts){if(nearDock(px,pz,.9,.9))return'Too close to the dock';if(allHomes().some(h=>Math.abs(h.x-px)<2.2&&Math.abs(h.z-pz)<2.2))return'A house is in the way';if(civic.th&&Math.abs(civic.th.x-px)<4.6&&Math.abs(civic.th.z-pz)<2.8)return'The town hall is in the way';
+ for(const[px,pz]of pts){if(nearDock(px,pz,.9,.9))return'Too close to the dock';if(allHomes().some(h=>Math.abs(h.x-px)<2.2&&Math.abs(h.z-pz)<2.2))return'A house is in the way';if(game.civic.th&&Math.abs(game.civic.th.x-px)<4.6&&Math.abs(game.civic.th.z-pz)<2.8)return'The town hall is in the way';
   if(colliders.some(c=>!c.house&&!c.townhall&&c!==mailbox&&Math.hypot(c.x-px,c.z-pz)<(c.r||0)+.25))return'Something is in the way';if(objAt(px,pz))return'Something is in the way'}
- if(thomas&&pts.some(([px,pz])=>Math.hypot(thomas.pos.x-px,thomas.pos.z-pz)<.8))return'Thomas is in the way';return''}
+ if(game.thomas&&pts.some(([px,pz])=>Math.hypot(game.thomas.pos.x-px,game.thomas.pos.z-pz)<.8))return'Thomas is in the way';return''}
 function objPlaceUpdate(){const k=hp.obj,x=Math.round(hp.tx),z=Math.round(hp.tz),rot=hp.rot||0,why=objWhy(k,x,z,rot);hp.x=x;hp.z=z;hp.ok=!why;hp.why=why;
  const gk=[x,z,rot,hp.c].join();if(gk!==hp.gk){hp.gk=gk;if(hp.g)scene.remove(hp.g);hp.g=objMesh(objPrep({k,x,z,rot,c:hp.c}),true);hp.g.position.set(x,k==='bridge'?0:groundY(x,z),z);hp.g.rotation.y=rot;scene.add(hp.g)}
  const y=k==='bridge'?Math.max(.1,groundY(x,z)):groundY(x,z);hp.hl.position.set(x,y+.05,z);hp.hl.rotation.y=rot;hp.hl.children.slice(0,4).forEach(b=>b.material.color.set(hp.ok?0x111111:0xd63a2c));hp.hl.userData.fill.material.color.set(hp.ok?0x111111:0xd63a2c)}
 function objModal(){const ob=hp&&hp.obj;$('#hsCol').classList.add('hide');$('#hsSub').textContent=ob?'The shovel can lift it again later.':'Once it\'s built it can\'t be moved.'}
-$('#hsCol').addEventListener('click',e=>{const b=e.target.closest('[data-oc]');if(!b||!hp||!hp.obj)return;hp.c=b.dataset.oc;P.objC=P.objC||{};P.objC[hp.obj]=hp.c;store.set('th_player',P);objPlaceUpdate();objModal();tapSound()});
+$('#hsCol').addEventListener('click',e=>{const b=e.target.closest('[data-oc]');if(!b||!hp||!hp.obj)return;hp.c=b.dataset.oc;game.P.objC=game.P.objC||{};game.P.objC[hp.obj]=hp.c;store.set('th_player',game.P);objPlaceUpdate();objModal();tapSound()});
 ICON.o_bridge='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 22h26" stroke="#5b8def" stroke-width="2.4"/><path d="M3 19c5-9 21-9 26 0" fill="none" stroke="#d9443b" stroke-width="3.2"/><path d="M3 15c5-9 21-9 26 0" fill="none" stroke="#d9443b" stroke-width="2"/><path d="M8 17v-4M13 15v-4.5M19 15v-4.5M24 17v-4" stroke="#d9443b" stroke-width="1.8"/></svg>';
 ICON.o_fountain='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><path d="M4 21h24v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" fill="#e8dcc6"/><path d="M5 21h22" stroke="#6fd0e6" stroke-width="2.4"/><path d="M14 21v-7h4v7" fill="#e8dcc6"/><path d="M9 13h14l-2 3H11z" fill="#e8dcc6"/><path d="M16 12c0-4 0-6 0-8M16 6c-3 1-5 3-6 6M16 6c3 1 5 3 6 6" fill="none" stroke="#6fd0e6"/></svg>';
 ICON.o_lamp='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><circle cx="16" cy="10" r="7" fill="#ffd98a" stroke="none" opacity=".55"/><path d="M12 6h8l-1 7h-6z" fill="#fff4cf"/><path d="M11 6l5-3 5 3z" fill="#3a2342"/><path d="M16 13v14M12 28h8" stroke-width="2.6"/></svg>';ICON.lamp=ICON.o_lamp;
@@ -2715,14 +2716,14 @@ let fenceMap=new Map(),fenceG=null,fenceCols=[];
 const olMatI=olMat.clone();olMatI.uniforms=olMat.uniforms;olMatI.vertexShader='uniform float w;uniform float asp;void main(){vec4 p=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*mat3(instanceMatrix)*normal);vec2 o=n.xy*w;o.x/=asp;p.xy+=o*p.w;gl_Position=p;}';
 function fenceWhy(c){const px=c.x+.5,pz=c.z+.5;if(fenceMap.has(c.k))return{has:true};
  if(!walkable(px,pz)||isSwim(px,pz)||landY(px,pz)<-.05||gOv.get(c.k)==='water')return{why:'Fences go on dry land'};if(onDock(px,pz)||onRamp(px,pz)||bridgeY(px,pz)!=null)return{why:'Not on the dock'};
- if(allHomes().some(h=>Math.abs(h.x-px)<2.2&&Math.abs(h.z-pz)<2.2)||(civic.th&&Math.abs(civic.th.x-px)<4.5&&Math.abs(civic.th.z-pz)<2.5))return{why:'A building is here'};
+ if(allHomes().some(h=>Math.abs(h.x-px)<2.2&&Math.abs(h.z-pz)<2.2)||(game.civic.th&&Math.abs(game.civic.th.x-px)<4.5&&Math.abs(game.civic.th.z-pz)<2.5))return{why:'A building is here'};
  if(trees.some(t=>Math.hypot(t.x-px,t.z-pz)<.8))return{why:'A tree is in the way'};if(objAt(px,pz))return{why:'Something is in the way'};
- if(me&&Math.abs(me.pos.x-px)<.75&&Math.abs(me.pos.z-pz)<.75)return{why:'You\'re standing there'};if(fenceMap.size>=1500)return{why:'The island has all the fence it can hold'};return{}}
-function lampWhy(c){const px=c.x+.5,pz=c.z+.5,me_=myId();const o=(civic.objs||[]).find(q=>q.k==='lamp'&&Math.hypot(q.x-px,q.z-pz)<.6);
+ if(game.me&&Math.abs(game.me.pos.x-px)<.75&&Math.abs(game.me.pos.z-pz)<.75)return{why:'You\'re standing there'};if(fenceMap.size>=1500)return{why:'The island has all the fence it can hold'};return{}}
+function lampWhy(c){const px=c.x+.5,pz=c.z+.5,me_=myId();const o=(game.civic.objs||[]).find(q=>q.k==='lamp'&&Math.hypot(q.x-px,q.z-pz)<.6);
  if(o)return(o.by===me_||roleOf(me_)==='mayor'||roleOf(me_)==='co_mayor')?{has:true,o}:{why:'Only whoever put it up, or the mayor, can take that down'};
- if((civic.objs||[]).some(q=>q.k==='lamp'&&Math.hypot(q.x-px,q.z-pz)<2.5))return{why:'Too close to another lamp',same:true};if(fenceMap.has(c.k))return{why:'A fence is here'};
- if((civic.objs||[]).length>=OBJ_MAX)return{why:'The island has all the decorations it can hold'};const w=objWhy('lamp',px,pz,0);return w?{why:w}:{}}
-const FQ={c:[],t:0};function fenceSet(x,z,v){const k=x+','+z;if(v==null)fenceMap.delete(k);else fenceMap.set(k,v);civic.fence=Object.fromEntries(fenceMap);renderFence();FQ.c.push([x,z,v]);if(FQ.c.length>=64)fenceFlush();else if(!FQ.t)FQ.t=setTimeout(fenceFlush,150)}
+ if((game.civic.objs||[]).some(q=>q.k==='lamp'&&Math.hypot(q.x-px,q.z-pz)<2.5))return{why:'Too close to another lamp',same:true};if(fenceMap.has(c.k))return{why:'A fence is here'};
+ if((game.civic.objs||[]).length>=OBJ_MAX)return{why:'The island has all the decorations it can hold'};const w=objWhy('lamp',px,pz,0);return w?{why:w}:{}}
+const FQ={c:[],t:0};function fenceSet(x,z,v){const k=x+','+z;if(v==null)fenceMap.delete(k);else fenceMap.set(k,v);game.civic.fence=Object.fromEntries(fenceMap);renderFence();FQ.c.push([x,z,v]);if(FQ.c.length>=64)fenceFlush();else if(!FQ.t)FQ.t=setTimeout(fenceFlush,150)}
 function fenceFlush(){clearTimeout(FQ.t);FQ.t=0;if(!FQ.c.length)return;srv({t:'fence',cells:FQ.c.splice(0)})}
 function renderFence(){if(fenceG){islandG.remove(fenceG);fenceG.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}for(const c of fenceCols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1)}fenceG=null;fenceCols=[];mapV++;if(!fenceMap.size)return;
  const posts=[],rails=[],M=new THREE.Matrix4(),Q=new THREE.Quaternion(),S=new THREE.Vector3(1,1,1),Pv=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0);
@@ -2740,31 +2741,31 @@ function renderFence(){if(fenceG){islandG.remove(fenceG);fenceG.traverse(o=>{if(
 /* the colour strip sits left of whatever round buttons are showing (bag, red X, turn), never under them (hamilton) */
 function placeFenceBar(){const b=$('#fenceBar');if(!b||b.classList.contains('hide'))return;let left=innerWidth;for(const id of['#bBag','#eqChip','#bRot']){const e=$(id);if(!e||e.classList.contains('hide')||getComputedStyle(e).display==='none')continue;const r=e.getBoundingClientRect();if(r.width&&r.bottom>innerHeight-140)left=Math.min(left,r.left)}if(left<innerWidth)b.style.right=(innerWidth-left+8)+'px';/* and it stretches left to the clock (hamilton) */const ck=$('#clock');let l0=12;if(ck&&!ck.classList.contains('hide')){const r=ck.getBoundingClientRect();if(r.width)l0=r.right+12}b.style.left=l0+'px'}
 setInterval(placeFenceBar,300);
-function fenceBarShow(){const b=$('#fenceBar');if(!b)return;const ob=hp&&hp.obj,lp=P.eq==='lamp'&&!hp,on=((P.eq==='fence'||lp)&&!hp||!!ob)&&mode==='play'&&!indoor&&!hall;b.classList.toggle('hide',!on);if(!on)return;requestAnimationFrame(placeFenceBar);
- const L=$('#cbList'),list=ob||lp?OBJ_COL:FENCE_COL,cur=ob?OBJ_COL.indexOf(hp.c):lp?(P.lampC??11):(P.fenceC|0),key=(ob?'o':lp?'l':'f')+cur;if(L.dataset.k!==key){L.dataset.k=key;L.innerHTML=list.map((c,i)=>`<button class="sw ${cur===i?'on':''}" style="background:${c}" data-fc="${i}" type="button" aria-label="Colour ${c}"></button>`).join('')}
+function fenceBarShow(){const b=$('#fenceBar');if(!b)return;const ob=hp&&hp.obj,lp=game.P.eq==='lamp'&&!hp,on=((game.P.eq==='fence'||lp)&&!hp||!!ob)&&game.mode==='play'&&!game.indoor&&!hall;b.classList.toggle('hide',!on);if(!on)return;requestAnimationFrame(placeFenceBar);
+ const L=$('#cbList'),list=ob||lp?OBJ_COL:FENCE_COL,cur=ob?OBJ_COL.indexOf(hp.c):lp?(game.P.lampC??11):(game.P.fenceC|0),key=(ob?'o':lp?'l':'f')+cur;if(L.dataset.k!==key){L.dataset.k=key;L.innerHTML=list.map((c,i)=>`<button class="sw ${cur===i?'on':''}" style="background:${c}" data-fc="${i}" type="button" aria-label="Colour ${c}"></button>`).join('')}
  placeFenceBar()}
-$('#fenceBar').addEventListener('click',e=>{const a=e.target.closest('[data-cs]');if(a){$('#cbList').scrollBy({left:+a.dataset.cs*140});return}const b=e.target.closest('[data-fc]');if(!b)return;const i=+b.dataset.fc;if(hp&&hp.obj){hp.c=OBJ_COL[i];P.objC=P.objC||{};P.objC[hp.obj]=hp.c;store.set('th_player',P);objPlaceUpdate()}else if(P.eq==='lamp'){P.lampC=i;store.set('th_player',P)}else{P.fenceC=i;store.set('th_player',P)}$('#cbList').dataset.k='';fenceBarShow();tapSound()});
+$('#fenceBar').addEventListener('click',e=>{const a=e.target.closest('[data-cs]');if(a){$('#cbList').scrollBy({left:+a.dataset.cs*140});return}const b=e.target.closest('[data-fc]');if(!b)return;const i=+b.dataset.fc;if(hp&&hp.obj){hp.c=OBJ_COL[i];game.P.objC=game.P.objC||{};game.P.objC[hp.obj]=hp.c;store.set('th_player',game.P);objPlaceUpdate()}else if(game.P.eq==='lamp'){game.P.lampC=i;store.set('th_player',game.P)}else{game.P.fenceC=i;store.set('th_player',game.P)}$('#cbList').dataset.k='';fenceBarShow();tapSound()});
 $('#cbList').addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();$('#cbList').scrollBy({left:e.deltaY})}},{passive:false});
 ICON.fence='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><path d="M3 12h26v3H3zM3 20h26v3H3z" fill="#c98d5a"/><path d="M6 27V8l2-3 2 3v19zM15 27V8l2-3 2 3v19zM24 27V8l2-3 2 3v19z" fill="#e0a86e"/></svg>';
-function setCivic(c){c=c||{};const was=civic.th,npc0=civic.npc,dk0=civic.dock;const ob0=civic.objs;civic={objs:Array.isArray(c.objs)?c.objs:(ob0||[]),th:c.th||null,thReady:!!c.thReady,npc:c.npc!==undefined?(c.npc||{}):(npc0||{}),dock:'dock' in c?c.dock:dk0,notes:Array.isArray(c.notes)?c.notes:(civic.notes||[]),npcNoteAt:c.npcNoteAt!==undefined?c.npcNoteAt:civic.npcNoteAt,npcUsed:c.npcUsed||civic.npcUsed};if(c.notes)renderBoard();renderNpcHomes(!!c.live);
- {const want=civic.dock===null?null:civic.dock||DOCK0;if(JSON.stringify(want&&[want.x,want.z,want.rot||0])!==JSON.stringify(dock&&[dock.x,dock.z,dock.rot])){setDockPose(want);buildDock();if(want&&c.live)placeSound('build');if(want&&c.live)puff(dockW(DOCK_L/2,0).x,dockW(DOCK_L/2,0).z,'#c98d5a',18)}}
+function setCivic(c){c=c||{};const was=game.civic.th,npc0=game.civic.npc,dk0=game.civic.dock;const ob0=game.civic.objs;game.civic={objs:Array.isArray(c.objs)?c.objs:(ob0||[]),th:c.th||null,thReady:!!c.thReady,npc:c.npc!==undefined?(c.npc||{}):(npc0||{}),dock:'dock' in c?c.dock:dk0,notes:Array.isArray(c.notes)?c.notes:(game.civic.notes||[]),npcNoteAt:c.npcNoteAt!==undefined?c.npcNoteAt:game.civic.npcNoteAt,npcUsed:c.npcUsed||game.civic.npcUsed};if(c.notes)renderBoard();renderNpcHomes(!!c.live);
+ {const want=game.civic.dock===null?null:game.civic.dock||DOCK0;if(JSON.stringify(want&&[want.x,want.z,want.rot||0])!==JSON.stringify(dock&&[dock.x,dock.z,dock.rot])){setDockPose(want);buildDock();if(want&&c.live)placeSound('build');if(want&&c.live)puff(dockW(DOCK_L/2,0).x,dockW(DOCK_L/2,0).z,'#c98d5a',18)}}
  if(c.gp!=null){gOv=new Map(Object.entries(unpackGround(c.gp)));renderGround()}
  else if(c.ground||c.paths){gOv=new Map(Object.entries(c.ground||{}));if(c.paths)for(const q of c.paths)gOv.set(q[0]+','+q[1],'path');renderGround()}
  if(c.trees){treeEd={rm:(c.trees.rm||[]).slice(),add:(c.trees.add||[]).map(a=>a.slice())};applyTrees()}
- if(JSON.stringify(was)!==JSON.stringify(civic.th)){removeTownhall();if(civic.th)addTownhall(civic.th,!was&&!!c.live)}
- if(c.fence&&typeof c.fence==='object'){fenceMap=new Map(Object.entries(c.fence).map(([k,v])=>[k,+v]));renderFence()}civic.fence=Object.fromEntries(fenceMap);renderObjs(!!c.live);saveLocalCivic();
+ if(JSON.stringify(was)!==JSON.stringify(game.civic.th)){removeTownhall();if(game.civic.th)addTownhall(game.civic.th,!was&&!!c.live)}
+ if(c.fence&&typeof c.fence==='object'){fenceMap=new Map(Object.entries(c.fence).map(([k,v])=>[k,+v]));renderFence()}game.civic.fence=Object.fromEntries(fenceMap);renderObjs(!!c.live);saveLocalCivic();
  syncCivicItem();if(bagOpen)renderBag()}
-function syncCivicItem(){if(!island||island.title)return;const want=civic.thReady&&!civic.th&&roleOf(myId())==='mayor',i=P.inv.indexOf('townhall');
- if(want&&i<0){const j=freeSlot();if(j>=0){P.inv[j]='townhall'}}
- if(!want&&i>=0){P.inv[i]=null;if(P.eq==='townhall')equip(null)}
- {const d=P.inv.indexOf('dock');if(d>=0&&(civic.dock!==null||roleOf(myId())!=='mayor')){P.inv[d]=null;if(P.eq==='dock')equip(null)}}
- if(!isIslander())for(const q of PERMITS){const k=P.inv.indexOf(q.k);if(k>=0){P.inv[k]=null;if(P.eq===q.k)equip(null)}}/* permits are for islanders */
- store.set('th_player',P)}
+function syncCivicItem(){if(!game.island||game.island.title)return;const want=game.civic.thReady&&!game.civic.th&&roleOf(myId())==='mayor',i=game.P.inv.indexOf('townhall');
+ if(want&&i<0){const j=freeSlot();if(j>=0){game.P.inv[j]='townhall'}}
+ if(!want&&i>=0){game.P.inv[i]=null;if(game.P.eq==='townhall')equip(null)}
+ {const d=game.P.inv.indexOf('dock');if(d>=0&&(game.civic.dock!==null||roleOf(myId())!=='mayor')){game.P.inv[d]=null;if(game.P.eq==='dock')equip(null)}}
+ if(!isIslander())for(const q of PERMITS){const k=game.P.inv.indexOf(q.k);if(k>=0){game.P.inv[k]=null;if(game.P.eq===q.k)equip(null)}}/* permits are for islanders */
+ store.set('th_player',game.P)}
 function addTownhall(t,pop){mapV++;const g=townhallMesh(false);g.position.set(t.x,groundY(t.x,t.z),t.z);islandG.add(g);
  const lab=document.createElement('div');lab.className='htag hide townhall';lab.textContent='Town Hall';$('#app').appendChild(lab);lab.y=g.position.y+5.9;
  const cols=[];for(let dx=-3.1;dx<=3.11;dx+=.62){cols.push({x:t.x+dx,z:t.z+.35,r:.95,townhall:true},{x:t.x+dx,z:t.z-.75,r:.95,townhall:true})}for(let dx=-3.3;dx<=3.31;dx+=.6)cols.push({x:t.x+dx,z:t.z+1.6,r:.4,townhall:true});/* walls and the whole porch: you stand on the steps, never inside a pillar */colliders.push(...cols);
  townhall={townhall:true,nohit:true,g,lab,cols,x:t.x,z:t.z};if(pop){placeSound('build');puff(t.x,t.z+2,'#ffc93c',26);puff(t.x+2,t.z+2,'#ffffff',14)}}
-function removeTownhall(){mapV++;if(!townhall)return;if(indoor&&indoor.h===townhall)leaveHome(true);islandG.remove(townhall.g);townhall.lab.remove();for(const c of townhall.cols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1)}townhall=null}
+function removeTownhall(){mapV++;if(!townhall)return;if(game.indoor&&game.indoor.h===townhall)leaveHome(true);islandG.remove(townhall.g);townhall.lab.remove();for(const c of townhall.cols){const i=colliders.indexOf(c);if(i>=0)colliders.splice(i,1)}townhall=null}
 /* ---------- building permits (hamilton 2026-12-06): paint the ground, plant or clear trees ----------
    gOv = painted cells, "x,z" -> path | cobble | grass | sand. pathSet = the walkable paths (sand + cobble), which Thomas follows.
    treeEd = {rm: seed trees cleared (cell keys), add: [x, z, 'tree'|'palm'] planted}. Both live in civic and on the server. */
@@ -2772,8 +2773,8 @@ const PERMITS=[{k:'shovel',name:'Shovel',sh:true},{k:'path',name:'Dirt path',g:'
 const PERMIT=Object.fromEntries(PERMITS.map(q=>[q.k,q])),isPermit=k=>!!PERMIT[k];
 let gOv=new Map(),treeEd={rm:[],add:[]};
 function renderPaths(){renderGround()}
-function renderGround(){mapV++;if(!island||!G.splat)return;pathSet=new Set([...gOv].filter(([k,v])=>{if(v!=='path'&&v!=='cobble')return false;const[x,z]=k.split(',').map(Number),cx=x+.5,cz=z+.5;return!isSwim(cx,cz)&&landY(cx,cz)>-.15}).map(([k])=>k));/* paths that ended up under water aren't walkways (hamilton): NPCs skip them */
- clearTimeout(renderGround.th);renderGround.th=setTimeout(()=>{if(thomas&&island)thomas.path=catPath(island.seed)},2500);/* Thomas re-plans his walks to use the paths */
+function renderGround(){mapV++;if(!game.island||!G.splat)return;pathSet=new Set([...gOv].filter(([k,v])=>{if(v!=='path'&&v!=='cobble')return false;const[x,z]=k.split(',').map(Number),cx=x+.5,cz=z+.5;return!isSwim(cx,cz)&&landY(cx,cz)>-.15}).map(([k])=>k));/* paths that ended up under water aren't walkways (hamilton): NPCs skip them */
+ clearTimeout(renderGround.th);renderGround.th=setTimeout(()=>{if(game.thomas&&game.island)game.thomas.path=catPath(game.island.seed)},2500);/* Thomas re-plans his walks to use the paths */
  for(let k=0;k<GN*GN;k++){G.t[k]=G.base[k];G.gs[k]=G.gs0?G.gs0[k]:G.gs[k];if(G.y0){G.ss[k]=G.ss0[k];G.y[k]=G.y0[k];G.lv[k]=G.lv0[k]}}
  const wk=[];for(const[key,v]of gOv){const[x,z]=key.split(',').map(Number),k=gCell(x+.5,z+.5);if(k<0||G.base[k]===G_SEA)continue;
   if(v==='path')G.t[k]=G_PATH;else if(v==='cobble')G.t[k]=G_COBBLE;else if(v==='grass'){G.t[k]=G_GRASS;G.gs[k]=1}else if(v==='sand'){G.t[k]=G_SAND;G.gs[k]=0}else if(v==='water'){gSet(k,G_SEA,-1);wk.push(k)}}
@@ -2782,14 +2783,14 @@ function civicGround(){return Object.fromEntries(gOv)}
 /* painted cells go out in batches (efficiency pass): a drag of 20 cells is one small message, not 20 */
 const GQ={c:[],t:0};function groundOut(x,z,g){GQ.c.push([x,z,g]);if(GQ.c.length>=64)groundFlush();else if(!GQ.t)GQ.t=setTimeout(groundFlush,150)}
 function groundFlush(){clearTimeout(GQ.t);GQ.t=0;if(!GQ.c.length)return;const cells=GQ.c.splice(0);srv({t:'ground',cells})}
-function saveLocalCivic(){if(!NET.on&&island&&!island.remote&&!island.title){island.civic={...civic,ground:civicGround(),trees:treeEd};delete island.civic.paths;if(civic.dock===undefined)delete island.civic.dock;DB.putIsland(island)}}
+function saveLocalCivic(){if(!NET.on&&game.island&&!game.island.remote&&!game.island.title){game.island.civic={...game.civic,ground:civicGround(),trees:treeEd};delete game.island.civic.paths;if(game.civic.dock===undefined)delete game.island.civic.dock;DB.putIsland(game.island)}}
 /* trees: seed trees are known by their cell, planted ones are rebuilt from treeEd */
 const tKey=t=>Math.floor(t.x)+','+Math.floor(t.z);
 function dropTree(t){mapV++;islandG.remove(t.g);let i=trees.indexOf(t);if(i>=0)trees.splice(i,1);i=colliders.indexOf(t);if(i>=0)colliders.splice(i,1)}
 function plantTree(x,z,kind,pop,rot){mapV++;const cx=x+.5,cz=z+.5,r=mulberry(hash(x+','+z+kind)),t=kind==='palm'?palm(cx,cz,r):tree(cx,cz,r);t.planted=true;if(rot!=null&&isFinite(rot))t.g.rotation.y=rot;feltify(t.g);trees.push(t);colliders.push(t);if(pop)puff(cx,cz,'#7bd389',10);return t}
 function applyTrees(){for(const t of trees.slice()){if(t.planted)dropTree(t);else if(treeEd.rm.includes(tKey(t)))dropTree(t)}for(const[x,z,k,ro]of treeEd.add)plantTree(x,z,k,false,ro)}
 function treeAt(c){return trees.find(t=>Math.floor(t.x)===c.x&&Math.floor(t.z)===c.z)}
-function pathCell(){const fx=Math.sin(me.yaw),fz=Math.cos(me.yaw),x=Math.floor(me.pos.x+fx*1.1),z=Math.floor(me.pos.z+fz*1.1);return{x,z,k:x+','+z}}
+function pathCell(){const fx=Math.sin(game.me.yaw),fz=Math.cos(game.me.yaw),x=Math.floor(game.me.pos.x+fx*1.1),z=Math.floor(game.me.pos.z+fz*1.1);return{x,z,k:x+','+z}}
 /* what holding permit q does at cell c: {has} = something to X out, {why} = can't put it there */
 function permitAt(q,c){const px=c.x+.5,pz=c.z+.5;
  if(q.sh)return shovelAt(c);
@@ -2797,7 +2798,7 @@ function permitAt(q,c){const px=c.x+.5,pz=c.z+.5;
  if(q.lp)return lampWhy(c);
  if(q.tr){const t=treeAt(c);if(t)return(t.palm?'palm':'tree')===q.tr?{has:true,t}:{why:t.palm?'That\'s a palm tree':'That\'s a tree'};
   if(!walkable(px,pz)||isSwim(px,pz)||onDock(px,pz)||onRamp(px,pz)||gType(px,pz)===G_SEA||landY(px,pz)<-.05)return{why:'Trees need dry land'};
-  if(allHomes().some(h=>Math.abs(h.x-px)<3&&Math.abs(h.z-pz)<3)||(civic.th&&Math.abs(civic.th.x-px)<5&&Math.abs(civic.th.z-pz)<3.5))return{why:'Too close to a building'};
+  if(allHomes().some(h=>Math.abs(h.x-px)<3&&Math.abs(h.z-pz)<3)||(game.civic.th&&Math.abs(game.civic.th.x-px)<5&&Math.abs(game.civic.th.z-pz)<3.5))return{why:'Too close to a building'};
   if(colliders.some(o=>!o.cat&&Math.hypot(o.x-px,o.z-pz)<(o.r||0)+1.1))return{why:'Too close to something'};
   if(gOv.get(c.k)==='path'||gOv.get(c.k)==='cobble')return{why:'Not on a path'};
   if(treeEd.add.length>=400)return{why:'The island has all the new trees it can hold'};return{}}
@@ -2805,9 +2806,9 @@ function permitAt(q,c){const px=c.x+.5,pz=c.z+.5;
  if(cur==='water')return{why:'That\'s water. Use the shovel to fill it in'};
  if(onDock(px,pz)||onRamp(px,pz))return{why:'Not on the dock'};
  {const k0=gCell(px,pz);if(k0<0||G.base[k0]===G_SEA||Math.hypot(px,pz)>SWIM_AT*shapeF(Math.atan2(pz,px)))return{why:q.g==='water'?'Already water':'Not in the water'}}/* right up to the water's edge (hamilton 2026-12-07): any cell that is land, even the wet sand */
- if(allHomes().some(h=>Math.abs(h.x-px)<2&&Math.abs(h.z-pz)<2)||(civic.th&&Math.abs(civic.th.x-px)<4&&Math.abs(civic.th.z-pz)<2))return{why:'A building is here'};
+ if(allHomes().some(h=>Math.abs(h.x-px)<2&&Math.abs(h.z-pz)<2)||(game.civic.th&&Math.abs(game.civic.th.x-px)<4&&Math.abs(game.civic.th.z-pz)<2))return{why:'A building is here'};
  if((q.g==='path'||q.g==='cobble'||q.g==='water')&&trees.some(t=>Math.hypot(t.x-px,t.z-pz)<.75))return{why:'A tree is in the way'};
- if(q.g==='water'&&(colliders.some(o=>o===mailbox?!mailbox.off&&Math.hypot(o.x-px,o.z-pz)<1.3:false)||(me&&Math.abs(me.pos.x-px)<.9&&Math.abs(me.pos.z-pz)<.9&&!isPond(me.pos.x,me.pos.z))))return{why:me&&Math.abs(me.pos.x-px)<.9&&Math.abs(me.pos.z-pz)<.9?'You\'re standing there':'Something is in the way'};
+ if(q.g==='water'&&(colliders.some(o=>o===mailbox?!mailbox.off&&Math.hypot(o.x-px,o.z-pz)<1.3:false)||(game.me&&Math.abs(game.me.pos.x-px)<.9&&Math.abs(game.me.pos.z-pz)<.9&&!isPond(game.me.pos.x,game.me.pos.z))))return{why:game.me&&Math.abs(game.me.pos.x-px)<.9&&Math.abs(game.me.pos.z-pz)<.9?'You\'re standing there':'Something is in the way'};
  const k=gCell(px,pz),base=k<0?G_SEA:G.base[k];if(!cur&&((q.g==='grass'&&base===G_GRASS&&G.gs[k]>.6)||(q.g==='sand'&&base===G_SAND&&G.gs[k]<.4)))return{why:q.g==='grass'?'Already grass':'Already sand',same:true};
  if(gOv.size>=6000)return{why:'The island can\'t hold more changes'};return{}}
 /* the shovel (hamilton 2026-12-07): digs up whatever was placed on a cell. Trees and painted ground go at once; buildings ask first */
@@ -2816,7 +2817,7 @@ function shovelAt(c){const px=c.x+.5,pz=c.z+.5,me_=myId(),may=roleOf(me_)==='may
  const t=treeAt(c);if(t)return{has:true,kind:'tree',t};
  for(const id in houses){const h=houses[id];if(!onHome(h,px,pz))continue;if(id===me_)return{has:true,kind:'house',id,h};if(vacantHome(id))return may?{has:true,kind:'vacant',id,h}:{why:'Only the mayor can clear an empty home'};return{why:'That\'s '+nameOfId(id)+'\'s home'}}
  for(const id in npcHouses){const h=npcHouses[id];if(onHome(h,px,pz))return may?{has:true,kind:'npc',id,h}:{why:'Only the mayor can move '+NPCS[id].name+'\'s home'}}
- if(civic.th&&Math.abs(civic.th.x-px)<4&&Math.abs(civic.th.z-pz)<2)return may?{has:true,kind:'th',h:civic.th}:{why:'Only the mayor can move the town hall'};
+ if(game.civic.th&&Math.abs(game.civic.th.x-px)<4&&Math.abs(game.civic.th.z-pz)<2)return may?{has:true,kind:'th',h:game.civic.th}:{why:'Only the mayor can move the town hall'};
  if(dock&&[[0,0],[.35,.35],[-.35,.35],[.35,-.35],[-.35,-.35]].some(([a,b])=>onDock(px+a,pz+b)||onRamp(px+a,pz+b)))return may?{has:true,kind:'dock'}:{why:'Only the mayor can move the dock'};
  if(fenceMap.has(c.k))return{has:true,kind:'fence'};
  {const o=objAt(px,pz);if(o)return(o.by===me_||may||roleOf(me_)==='co_mayor')?{has:true,kind:'obj',o}:{why:'Only whoever built it, or the mayor, can move that'}}
@@ -2837,19 +2838,19 @@ function shovelAct(c,st,quiet){const k=st.kind;
   if(k==='dock')openDelBox({title:'Pick up the dock?',warn:'It goes to New Constructions at the town hall. Until you build it again, everyone arrives at the town hall.',go:'Pick it up',fn:()=>{srv({t:'dock',op:'lift'});placeSound('lift');return true}});
   return false}
  return true}
-function replanThomas(){if(thomas&&island){clearTimeout(renderGround.th);renderGround.th=setTimeout(()=>{if(thomas&&island)thomas.path=catPath(island.seed)},2500)}}
+function replanThomas(){if(game.thomas&&game.island){clearTimeout(renderGround.th);renderGround.th=setTimeout(()=>{if(game.thomas&&game.island)game.thomas.path=catPath(game.island.seed)},2500)}}
 function permitAct(q,c,op,quiet){if(!isIslander()){if(!quiet)toast('Only islanders can use permits');return}const st=permitAt(q,c);
  if(op==='remove'&&!st.has||op==='add'&&st.has)return;if(!st.has&&st.why){if(!quiet&&!st.same)toast(st.why);return}
  if(q.sh){if(!shovelAct(c,st,quiet))return}
- else if(q.lp){if(st.has)srv({t:'obj',op:'lift',id:st.o.id});else srv({t:'obj',op:'add',k:'lamp',x:c.x+.5,z:c.z+.5,rot:0,c:OBJ_COL[(P.lampC??11)%OBJ_COL.length]});puff(c.x+.5,c.z+.5,'#ffd98a',6)}
- else if(q.fe){fenceSet(c.x,c.z,st.has?null:(P.fenceC|0)*2+(P.fenceRot?1:0));puff(c.x+.5,c.z+.5,'#c98d5a',5)}
+ else if(q.lp){if(st.has)srv({t:'obj',op:'lift',id:st.o.id});else srv({t:'obj',op:'add',k:'lamp',x:c.x+.5,z:c.z+.5,rot:0,c:OBJ_COL[(game.P.lampC??11)%OBJ_COL.length]});puff(c.x+.5,c.z+.5,'#ffd98a',6)}
+ else if(q.fe){fenceSet(c.x,c.z,st.has?null:(game.P.fenceC|0)*2+(game.P.fenceRot?1:0));puff(c.x+.5,c.z+.5,'#c98d5a',5)}
  else if(q.tr){if(st.has)liftTree(c,st.t);
-  else{const ro=Math.round((P.treeRot||0)*100)/100;treeEd.add.push([c.x,c.z,q.tr,ro]);plantTree(c.x,c.z,q.tr,true,ro);srv({t:'tree',op:'add',x:c.x,z:c.z,k:q.tr,rot:ro})}
+  else{const ro=Math.round((game.P.treeRot||0)*100)/100;treeEd.add.push([c.x,c.z,q.tr,ro]);plantTree(c.x,c.z,q.tr,true,ro);srv({t:'tree',op:'add',x:c.x,z:c.z,k:q.tr,rot:ro})}
   replanThomas()}
  else{if(st.has)gOv.delete(c.k);else gOv.set(c.k,q.g);renderGround();puff(c.x+.5,c.z+.5,q.g==='grass'?'#7bd389':q.g==='cobble'?'#bdb6a8':q.g==='water'?'#ffffff':'#ecd39a',5);groundOut(c.x,c.z,st.has?null:q.g)}
  placeSound(q.sh?'shovel':q.fe||q.lp?'tree':q.tr||q.g,!!st.has&&!q.sh);saveLocalCivic()}
 const pathHL=(()=>{const g=makePlot(1,1,0);g.children.forEach(b=>{if(b.material)b.material=b.material.clone()});return g})();
-function updatePathHL(){const q=PERMIT[P.eq];pathHL.visible=!!me&&!!q&&mode==='play'&&!hall&&!paused;pathX.visible=false;if(tGhost)tGhost.g.visible=false;if(!pathHL.visible)return;
+function updatePathHL(){const q=PERMIT[game.P.eq];pathHL.visible=!!game.me&&!!q&&game.mode==='play'&&!hall&&!game.paused;pathX.visible=false;if(tGhost)tGhost.g.visible=false;if(!pathHL.visible)return;
  const c=pm.aim&&performance.now()-pm.aimT<2500?pm.aim:pathCell(),st=permitAt(q,c),bad=!st.has&&!!st.why,y=groundY(c.x+.5,c.z+.5);pathHL.position.set(c.x+.5,y+.08,c.z+.5);
  const col=bad||st.has?0xd63a2c:0x111111;pathHL.children.slice(0,4).forEach(b=>b.material.color.set(col));pathHL.userData.fill.material.color.set(col);
  pathX.scale.setScalar(1);pathX.rotation.y=0;
@@ -2862,18 +2863,18 @@ function updatePathHL(){const q=PERMIT[P.eq];pathHL.visible=!!me&&!!q&&mode==='p
 let tGhost=null;
 function treeGhost(kind,x,y,z){if(tGhost&&tGhost.k!==kind){scene.remove(tGhost.g);tGhost=null}if(!kind)return;
  if(!tGhost){const t=kind==='palm'?palm(0,0,mulberry(7)):tree(0,0,mulberry(7));islandG.remove(t.g);t.g.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.5;o.material.depthWrite=false}});scene.add(t.g);tGhost={k:kind,g:t.g}}
- tGhost.g.visible=true;tGhost.g.position.set(x,y,z);tGhost.g.rotation.y=P.treeRot||0}
+ tGhost.g.visible=true;tGhost.g.position.set(x,y,z);tGhost.g.rotation.y=game.P.treeRot||0}
 const pathX=(()=>{const g=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:0xd63a2c});for(const a of[1,-1]){const b=new THREE.Mesh(new THREE.BoxGeometry(.8,.03,.12),m);b.rotation.y=a*Math.PI/4;g.add(b)}g.visible=false;scene.add(g);return g})();
 /* permit mode (hamilton 2026-12-06): holding a permit, the camera rises like placing a house; tap or click a spot to place, tap what's there to X it out, no confirm; keep the finger down to paint a run.
    Phones: a drag that starts on the left half is still the walk stick */
 const pm={aim:null,aimT:0,drag:null},PLACE_WALK=.28;/* while placing, the walk stick only takes the left 28% of the screen (hamilton): the right hand does the placing */
-function pmOn(){return!!me&&isPermit(P.eq)&&mode==='play'&&!hall&&!paused&&!hp}
+function pmOn(){return!!game.me&&isPermit(game.P.eq)&&game.mode==='play'&&!hall&&!game.paused&&!hp}
 function pmCell(g){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setFromCamera(hpNdc,cam);if(!hpRay.ray.intersectPlane(hpPlane,hpHit))return null;
- if(Math.hypot(hpHit.x-me.pos.x,hpHit.z-me.pos.z)>24)return null;const x=Math.floor(hpHit.x),z=Math.floor(hpHit.z);return{x,z,k:x+','+z}}
-function pmPaint(c,op,quiet){if(!c)return;pm.aim=c;pm.aimT=performance.now();permitAct(PERMIT[P.eq],c,op,quiet)}
-function pmStart(d,g){const c=pmCell(g);if(!c){d.op='none';return}d.op=permitAt(PERMIT[P.eq],c).has?'remove':'add';d.k=c.k;pmPaint(c,d.op,false)}
+ if(Math.hypot(hpHit.x-game.me.pos.x,hpHit.z-game.me.pos.z)>24)return null;const x=Math.floor(hpHit.x),z=Math.floor(hpHit.z);return{x,z,k:x+','+z}}
+function pmPaint(c,op,quiet){if(!c)return;pm.aim=c;pm.aimT=performance.now();permitAct(PERMIT[game.P.eq],c,op,quiet)}
+function pmStart(d,g){const c=pmCell(g);if(!c){d.op='none';return}d.op=permitAt(PERMIT[game.P.eq],c).has?'remove':'add';d.k=c.k;pmPaint(c,d.op,false)}
 function pmDown(e){const g=gp(e),mouse=e.pointerType==='mouse';if(mouse&&e.button!==0)return false;if(mapOpen&&mapTapAt(g))return true;
- if(!mouse){touchMode=true;document.documentElement.classList.add('touch')}try{cv.setPointerCapture(e.pointerId)}catch(x){}
+ if(!mouse){game.touchMode=true;document.documentElement.classList.add('touch')}try{cv.setPointerCapture(e.pointerId)}catch(x){}
  const d=pm.drag={id:e.pointerId,x:g.x,y:g.y,t:performance.now(),op:null,k:null,left:!mouse&&g.x<gW()*PLACE_WALK&&!sticks.L};
  if(!d.left)pmStart(d,g);return true}/* the left half waits a moment: a drag there walks you instead */
 function pmMove(e){const g=gp(e);if(e.pointerType==='mouse'&&!e.buttons){const c=pmCell(g);if(c){pm.aim=c;pm.aimT=performance.now()}return}
@@ -2882,29 +2883,29 @@ function pmMove(e){const g=gp(e);if(e.pointerType==='mouse'&&!e.buttons){const c
  if(d.op==='none')return;const c=pmCell(g);if(c&&c.k!==d.k){const[x0,z0]=d.k.split(',').map(Number),n=Math.max(Math.abs(c.x-x0),Math.abs(c.z-z0));/* fill every cell between, so a quick swipe leaves no gaps */
   let px=x0,pz=z0;for(let i=1;i<=n;i++){const x=Math.round(x0+(c.x-x0)*i/n),z=Math.round(z0+(c.z-z0)*i/n);if(x!==px&&z!==pz)pmPaint({x,z:pz,k:x+','+pz},d.op,true);/* no corner-only joins */pmPaint({x,z,k:x+','+z},d.op,true);px=x;pz=z}d.k=c.k}}
 function pmUp(e){const d=pm.drag;pm.drag=null;if(e.type==='pointercancel'||d.op)return;pmStart(d,gp(e))}/* a quick tap on the left half */
-cv.addEventListener('pointermove',e=>{if(pmOn()&&mode==='play')pmMove(e)});
+cv.addEventListener('pointermove',e=>{if(pmOn()&&game.mode==='play')pmMove(e)});
 /* the town hall menu */
 function openTown(){if(!isIslander()){toast('Only islanders can use the town hall. Ask the mayor at a town meeting!');return}twView('twMain');openModal('mTown');doorSound()}
 function twView(v){for(const id of['twMain','twPerm','twCons'])$('#'+id).classList.toggle('hide',id!==v);$('#twTitle').textContent=v==='twPerm'?'Building Permits':v==='twCons'?'New Constructions':'Town Hall';if(v==='twPerm')renderPermits();if(v==='twCons')renderCons()}
-function renderCons(){const built=!!myMember().house,hold=P.inv.includes('house');
+function renderCons(){const built=!!myMember().house,hold=game.P.inv.includes('house');
  const row=(k,ic,title,done,hold)=>`<div class="twitem"><span class="ic">${ic}</span><b>${title}</b>${hold?`<button class="btn ghost" data-back="${k}" type="button" title="Put it back">In your pockets</button>`:`<button class="btn ${done?'ghost':'leaf'}" data-take="${k}" type="button" ${done?'disabled':''}>${done?'Built':'Take'}</button>`}</div>`;
  $('#twConsItems').innerHTML=row('house',ICON.house,'Home',built,hold)
-  +(roleOf(myId())==='mayor'&&civic.dock===null?row('dock',ICON.dock,'Dock<small class="twsub">Where everyone arrives. Mayor only</small>',false,P.inv.includes('dock')):'')
-  +OBJ_IDS.filter(k=>k!=='lamp').map(k=>row('o_'+k,ICON['o_'+k],OBJS[k].name+`<small class="twsub">${OBJS[k].sub}</small>`,false,P.inv.includes('o_'+k))).join('')
-  +(roleOf(myId())==='mayor'?(()=>{const nb=!!(civic.npc&&civic.npc.thomas),nh=P.inv.includes('npchome');return row('npchome',ICON.house,'Thomas\'s home<small class="twsub">For island NPCs. Mayor only</small>',nb,nh)})():'')}
+  +(roleOf(myId())==='mayor'&&game.civic.dock===null?row('dock',ICON.dock,'Dock<small class="twsub">Where everyone arrives. Mayor only</small>',false,game.P.inv.includes('dock')):'')
+  +OBJ_IDS.filter(k=>k!=='lamp').map(k=>row('o_'+k,ICON['o_'+k],OBJS[k].name+`<small class="twsub">${OBJS[k].sub}</small>`,false,game.P.inv.includes('o_'+k))).join('')
+  +(roleOf(myId())==='mayor'?(()=>{const nb=!!(game.civic.npc&&game.civic.npc.thomas),nh=game.P.inv.includes('npchome');return row('npchome',ICON.house,'Thomas\'s home<small class="twsub">For island NPCs. Mayor only</small>',nb,nh)})():'')}
 function renderPermits(){
- $('#twItems').innerHTML=PERMITS.map(q=>{const have=P.inv.includes(q.k);return`<div class="twitem"><span class="ic">${ICON[q.k]}</span><b>${q.name}${q.sh?'<small class="twsub">Digs up anything that was placed</small>':''}</b>${have?`<button class="btn ghost" data-back="${q.k}" type="button" title="Put it back">In your pockets</button>`:`<button class="btn leaf" data-take="${q.k}" type="button">Take</button>`}</div>`}).join('')}
+ $('#twItems').innerHTML=PERMITS.map(q=>{const have=game.P.inv.includes(q.k);return`<div class="twitem"><span class="ic">${ICON[q.k]}</span><b>${q.name}${q.sh?'<small class="twsub">Digs up anything that was placed</small>':''}</b>${have?`<button class="btn ghost" data-back="${q.k}" type="button" title="Put it back">In your pockets</button>`:`<button class="btn leaf" data-take="${q.k}" type="button">Take</button>`}</div>`}).join('')}
 $('#twPermits').onclick=()=>twView('twPerm');$('#twNew').onclick=()=>twView('twCons');$('#mTown').addEventListener('click',e=>{if(e.target.closest('[data-twback]'))twView('twMain');
- const bk=e.target.closest('[data-back]');if(bk){const k=bk.dataset.back,i=P.inv.indexOf(k);if(i>=0){if(P.eq===k)equip(null);P.inv[i]=null;P.newI=(P.newI||[]).filter(x=>x!==k);store.set('th_player',P);renderBag();renderEq();tapSound()}renderPermits();renderCons();return}/* tapping "In your pockets" hands it back */
- {const b=e.target.closest('[data-take]');if(b&&b.dataset.take==='dock'){if(roleOf(myId())!=='mayor'||civic.dock!==null||P.inv.includes('dock'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}P.inv[j]='dock';grantItem(null,j);renderCons();return}}
- const b=e.target.closest('[data-take]');if(b&&b.dataset.take==='npchome'){if(roleOf(myId())!=='mayor'||(civic.npc&&civic.npc.thomas)||P.inv.includes('npchome'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}P.inv[j]='npchome';grantItem(null,j);renderCons();return}
- if(b&&OBJ_OF(b.dataset.take)){const k=b.dataset.take;if(P.inv.includes(k))return;if((civic.objs||[]).length>=OBJ_MAX){toast('This island has all the decorations it can hold');return}const j=freeSlot();if(j<0){toast('Your pockets are full');return}P.inv[j]=k;grantItem(null,j);renderCons();return}
- if(b&&b.dataset.take==='house'){if(!houseOk()||P.inv.includes('house'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}
-  P.inv[j]='house';srv({t:'house_take'});grantItem(null,j);renderCons();return}/* one house each: the server holds you to it */
- if(b){const k=b.dataset.take,q=PERMIT[k];if(!q||P.inv.includes(k))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}P.inv[j]=k;grantItem(null,j);renderPermits();return}});
+ const bk=e.target.closest('[data-back]');if(bk){const k=bk.dataset.back,i=game.P.inv.indexOf(k);if(i>=0){if(game.P.eq===k)equip(null);game.P.inv[i]=null;game.P.newI=(game.P.newI||[]).filter(x=>x!==k);store.set('th_player',game.P);renderBag();renderEq();tapSound()}renderPermits();renderCons();return}/* tapping "In your pockets" hands it back */
+ {const b=e.target.closest('[data-take]');if(b&&b.dataset.take==='dock'){if(roleOf(myId())!=='mayor'||game.civic.dock!==null||game.P.inv.includes('dock'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}game.P.inv[j]='dock';grantItem(null,j);renderCons();return}}
+ const b=e.target.closest('[data-take]');if(b&&b.dataset.take==='npchome'){if(roleOf(myId())!=='mayor'||(game.civic.npc&&game.civic.npc.thomas)||game.P.inv.includes('npchome'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}game.P.inv[j]='npchome';grantItem(null,j);renderCons();return}
+ if(b&&OBJ_OF(b.dataset.take)){const k=b.dataset.take;if(game.P.inv.includes(k))return;if((game.civic.objs||[]).length>=OBJ_MAX){toast('This island has all the decorations it can hold');return}const j=freeSlot();if(j<0){toast('Your pockets are full');return}game.P.inv[j]=k;grantItem(null,j);renderCons();return}
+ if(b&&b.dataset.take==='house'){if(!houseOk()||game.P.inv.includes('house'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}
+  game.P.inv[j]='house';srv({t:'house_take'});grantItem(null,j);renderCons();return}/* one house each: the server holds you to it */
+ if(b){const k=b.dataset.take,q=PERMIT[k];if(!q||game.P.inv.includes(k))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}game.P.inv[j]=k;grantItem(null,j);renderPermits();return}});
 /* first time you hold a permit, a one-line how-to */
-function permitHint(k){const q=PERMIT[k];if(!q)return;P.hint=P.hint||{};if(P.hint[k])return;P.hint[k]=1;
-  const v=touchMode?'Tap':'Click';toast(q.sh?`${v} anything that was placed to dig it up.`:q.tr?`${v} a spot to plant a ${q.name.toLowerCase()}. ${v} one to clear it.`:`${v} the ground to lay ${q.name.toLowerCase()}. ${v} it again to remove it.`)}
+function permitHint(k){const q=PERMIT[k];if(!q)return;game.P.hint=game.P.hint||{};if(game.P.hint[k])return;game.P.hint[k]=1;
+  const v=game.touchMode?'Tap':'Click';toast(q.sh?`${v} anything that was placed to dig it up.`:q.tr?`${v} a spot to plant a ${q.name.toLowerCase()}. ${v} one to clear it.`:`${v} the ground to lay ${q.name.toLowerCase()}. ${v} it again to remove it.`)}
 /* ---------- boot ---------- */
 try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}
 let booted=false;const boot=async()=>{if(booted)return;booted=true;await NET.init();$('#load').remove();showTitle();loop()};
