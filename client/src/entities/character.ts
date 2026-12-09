@@ -13,7 +13,7 @@ import { kickUp, spark, floatAt } from './critters';
 import { mapMesh } from '../ui/islandmap';
 import { PERMIT } from '../world/permits';
 import type { Char } from '../core/types';
-import { SW, swordPose, swordStance, swordOnBack, restPose } from './sword';
+import { SW, swordPose, swordStance, swordOnBack, restPose, swordMesh } from './sword';
 
 export const HR=.42;
 export const TW=.5,TH=.45,TD=.43,EXX=.8,EXY=.86,EXZ=.82;
@@ -373,6 +373,7 @@ export function itemMesh(k: string){const g=new THREE.Group();
  if(k==='backpack'){const b=mesh(SPH,tm('#9a6338'));b.scale.set(.2,.22,.1);b.rotation.x=-Math.PI/2;b.position.set(0,-.02,.2);g.add(b);const f=mesh(SPH,tm('#7a4a28'));f.scale.set(.19,.1,.09);f.rotation.x=-Math.PI/2;f.position.set(0,.0,.33);g.add(f)}
  if(k==='path'||k==='cobble'||k==='grass'||k==='sand'){const t=mesh(new THREE.BoxGeometry(.34,.06,.34),tm((<Record<string, string>>{path:'#c9a070',cobble:'#b8b0a2',grass:'#6fd35b',sand:'#ffe1a0'})[k]));t.position.set(0,-.04,.26);g.add(t)}
  if(k==='tree'||k==='palm'){const pot=mesh(new THREE.CylinderGeometry(.09,.07,.12,10),tm('#c77a4a'));pot.position.set(0,-.03,.2);g.add(pot);const lf=mesh(k==='tree'?new THREE.IcosahedronGeometry(.13,0):new THREE.ConeGeometry(.14,.18,6),tm(k==='tree'?'#45c25a':'#3fbf5a'));lf.position.set(0,.12,.2);g.add(lf)}
+ if(k==='sword'){/* lying flat on the ground (the one in your hand comes from the sheath) */const sw=swordMesh();sw.rotation.z=Math.PI/2;sw.position.set(0,-.06,-.1);g.add(sw)}
  if(k==='fruit'){const ap=mesh(SPH,tm('#ff5d5d'));ap.scale.set(.1,.095,.1);ap.position.set(0,-.02,.1);g.add(ap);const st=mesh(new THREE.CylinderGeometry(.008,.01,.06,5),tm('#7a4a28'));st.position.set(0,.09,.1);g.add(st);const lf=mesh(SPH,tm('#6bd968'));lf.scale.set(.04,.012,.025);lf.position.set(.035,.11,.1);lf.rotation.z=-.5;g.add(lf)}
  if(k==='map'){const pp=mesh(new THREE.BoxGeometry(.5,.03,.36),tm('#bfe9a8'));pp.position.set(0,-.05,.3);g.add(pp);
   for(const x of[-.08,.08]){const f=mesh(new THREE.BoxGeometry(.015,.035,.36),tm('#8fc27a'),false);f.position.set(x,-.045,.3);g.add(f)}

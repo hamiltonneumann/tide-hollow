@@ -23,10 +23,11 @@ import { NET } from '../net/room';
 import { view } from '../camera/view';
 import { floats, spark, puff, toast, addPart } from './critters';
 import { sfx, sfxVol, rr } from '../audio/sound';
-import { gainXP } from '../ui/inventory';
+import { gainXP, dropItem } from '../ui/inventory';
 import { gW, gH } from '../core/screen';
 import { addOutline, tm, mesh } from '../render/materials';
-import { HP_BASE } from '../net/party';
+import { HP_BASE, renderMyBars } from '../net/party';
+import { store } from '../save/store';
 import { tr } from '../ui/traits';
 
 /* ---------- tuning (numbers to play with) ---------- */
@@ -74,7 +75,7 @@ export function timeScale(raw: number){if(combat.hitstop>0){combat.hitstop-=raw;
 /** Health back from eating (the only way to get it back). */
 export function healMe(n: number){setHP((game.P.hp??hpMax())+n)}
 export const hpFull=()=>(game.P.hp??hpMax())>=hpMax();
-function setHP(v: number){game.P.hp=clamp(Math.round(v),0,hpMax());const b=$('#hud .me .bar.hp b'),i=$('#hud .me .bar.hp i');if(b)b.style.width=(game.P.hp/hpMax()*100).toFixed(1)+'%';if(i)i.textContent=game.P.hp+'/'+hpMax()}
+function setHP(v: number){game.P.hp=clamp(Math.round(v),0,hpMax());renderMyBars();store.set('th_player',game.P)/* kept across a reload */}
 function pop(text: string,x: number,y: number,z: number,cls: string,life=.9){const d=document.createElement('div');d.className='ft '+cls;d.textContent=text;$('#app').appendChild(d);floats.push({d,x,y,z,life})}
 function flash(k: string){let f=$('#cFlash');if(!f){f=document.createElement('div');f.id='cFlash';$('#app').appendChild(f)}f.className='';void f.offsetWidth;f.className=k}
 function moveBy(p: THREE.Vector3,dx: number,dz: number,r=.42){let[x,z]=resolve(p.x+dx,p.z+dz,r);[x,z]=edge(x,z);p.x=x;p.z=z}
@@ -302,5 +303,5 @@ export function netSword(c: any,a: number){if(!c.sword)return;
  else if(a===7)c.koUntil=performance.now()+2600}/* knocked out: strangers leave them be */
 
 /* add ?debug to the address to poke at fights from the browser console */
-if(location.search.includes('debug'))(window as any).thDebug={game,foes,combat,TUNE,swordAttack,drawSword,sheathe,view,gainXP,
+if(location.search.includes('debug'))(window as any).thDebug={game,foes,combat,TUNE,swordAttack,drawSword,sheathe,view,gainXP,dropItem,
  /* look at a character up close from angle a (radians around it) */orbit:(o: any,a: number,dist=3.2)=>{view.hook=o?(cm: any)=>{const p=o.c?o.c.g.position:o;cm.position.set(p.x+Math.sin(a)*dist,p.y+1.3,p.z+Math.cos(a)*dist);cm.lookAt(p.x,p.y+.75,p.z)}:null}};

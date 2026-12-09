@@ -26,12 +26,16 @@ game.P.wNew=game.P.wNew||[];
 /* 2 pockets you always have, plus 4 backpack slots once you wear a backpack (P.pack). null = empty */
 export const POCKETS=2,INV_N=6;
 {const ok=(k: string)=>k==='axe'||k==='camera'||k==='map'||k==='backpack'||k==='sword'||k==='fruit';let inv=Array.isArray(game.P.inv)?game.P.inv.slice(0,INV_N).map((k: string|null)=>k&&ok(k)?k:null):[];while(inv.length<INV_N)inv.push(null);
- if((game.P.invV|0)<4){/* 2026-12-06: everyone starts over with empty pockets and gets the starter backpack from Thomas */inv=inv.map(()=>null);game.P.pack=null;game.P.metThomas=false;game.P.gotKit=false;game.P.tipN=0;game.P.thomasQ=[];game.P.invV=4}game.P.inv=inv}
+ if((game.P.invV|0)<4){/* 2026-12-06: everyone starts over with empty pockets and gets the starter backpack from Thomas */inv=inv.map(()=>null);game.P.pack=null;game.P.metThomas=false;game.P.gotKit=false;game.P.tipN=0;game.P.thomasQ=[];game.P.gotSword=false;game.P.invV=4}game.P.inv=inv}
 /* world reset (hamilton 2026-12-06): every island, kit and item starts over; your account, looks, level, friends and photos stay */
 export const WORLD_EPOCH=2;
-if((store.get('th_world',1) as number)!==WORLD_EPOCH){store.set('th_islands',{});store.set('th_town',null);game.P.kits={};game.P.kitCode=null;game.P.inv=Array(INV_N).fill(null);game.P.pack=null;game.P.packInv=null;game.P.metThomas=false;game.P.gotKit=false;game.P.thomasQ=[];game.P.newI=[];game.P.tipN=0;game.P.visited={};store.set('th_player',game.P);store.set('th_world',WORLD_EPOCH)}
+if((store.get('th_world',1) as number)!==WORLD_EPOCH){store.set('th_islands',{});store.set('th_town',null);game.P.kits={};game.P.kitCode=null;game.P.inv=Array(INV_N).fill(null);game.P.pack=null;game.P.packInv=null;game.P.metThomas=false;game.P.gotKit=false;game.P.thomasQ=[];game.P.newI=[];game.P.tipN=0;game.P.gotSword=false;game.P.visited={};store.set('th_player',game.P);store.set('th_world',WORLD_EPOCH)}
 /* combat (hamilton 2026-12-09): everyone starts with a sword in their pockets, once */
-if(!game.P.gotSword){const all=[...game.P.inv,...(game.P.packInv||[])];if(!all.includes('sword')){const i=game.P.inv.findIndex((k,n)=>!k&&(n<POCKETS||!!game.P.pack));if(i>=0)game.P.inv[i]='sword'}game.P.gotSword=true;store.set('th_player',game.P)}
+/** Every island's kit gets a starter sword once (pockets are per island). Waits for a free slot if they're all full. */
+export function giveSword(){const P=game.P;if(P.gotSword)return;const all=[...P.inv,...(P.packInv||[])];
+ if(!all.includes('sword')){const i=P.inv.findIndex((k,n)=>!k&&(n<POCKETS||!!P.pack));if(i>=0)P.inv[i]='sword';else{const j=P.packInv?P.packInv.indexOf(null):-1;if(j<0)return;P.packInv![j]='sword'}}
+ P.gotSword=true;store.set('th_player',P)}
+giveSword();
 if(!game.P.inv.includes('fruit'))game.P.fruit=0;
 if(game.P.app)game.P.app.pack=game.P.pack||null;
 game.P.eq=null;

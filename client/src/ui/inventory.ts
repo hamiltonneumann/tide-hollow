@@ -21,7 +21,7 @@ import { addOutline } from '../render/materials';
 import { need, save, POCKETS, INV_N } from '../save/profile';
 import { stopEmote } from '../entities/emotes';
 import { islandG } from '../world/island';
-import { renderHUD } from '../net/party';
+import { renderHUD, renderMyBars } from '../net/party';
 import { gp } from '../core/keys';
 import { makeMe, jump } from '../entities/player';
 import { startPlacing, cancelPlacing } from '../world/signs';
@@ -30,9 +30,9 @@ import { ITEM_ID } from '../entities/actions';
 import { dropFruit } from '../entities/fruit';
 
 /* ---------- inventory ---------- */
-export function gainXP(n: number){game.P.xp+=n;NET.stats();let up=false;while(game.P.xp>=need(game.P.level)){game.P.xp-=need(game.P.level);game.P.level++;up=true}
+export function gainXP(n: number){game.P.xp+=n;let up=false;while(game.P.xp>=need(game.P.level)){game.P.xp-=need(game.P.level);game.P.level++;up=true}NET.stats();
  if(up){toast('Level up! You are now level '+game.P.level);puff(game.me!.pos.x,game.me!.pos.z,'#ffc93c',20);save('level up',true);renderHUD()}
- else{const b=$('#hud .me .bar b');if(b)b.style.width=(game.P.xp/need(game.P.level)*100).toFixed(1)+'%'}}
+ else{renderMyBars();store.set('th_player',game.P)}}
 export let bagOpen=false,emOpen=false;
 export const slotOpen=(i: number)=>i<POCKETS||(!!game.P.pack&&i<INV_N);
 export function freeSlot(){for(let i=0;i<INV_N;i++)if(slotOpen(i)&&!game.P.inv[i])return i;return-1}

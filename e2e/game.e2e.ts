@@ -137,6 +137,17 @@ test('sword: draw, sneak up behind a stranger and strike', async ({ browser }) =
   await expect.poll(() => page.evaluate(() => !!(window as any).thDebug.game.me.c.swIn)).toBe(true);
   await page.keyboard.press('KeyE');
   await expect.poll(() => page.evaluate(() => Math.min(...(window as any).thDebug.foes.map((f: any) => f.hp)))).toBeLessThan(60);
+  // XP fills the XP bar, not the health bar
+  await page.evaluate(() => (window as any).thDebug.gainXP(3));
+  await expect(page.locator('#hud .pb.me .bar.hp i')).toHaveText('100/100');
+  expect(await page.locator('#hud .pb.me .bar.hp b').evaluate((b) => (b as HTMLElement).style.width)).toMatch(/^100(\.0)?%$/);
+  expect(parseFloat(await page.locator('#hud .pb.me .bar:not(.hp) b').evaluate((b) => (b as HTMLElement).style.width))).toBeGreaterThan(0);
+  // a dropped sword lies on the ground
+  await page.evaluate(() => { const D = (window as any).thDebug; D.orbit(D.game.me, 2.2, 3); D.dropItem(D.game.P.inv.indexOf('sword')); });
+  await expect.poll(() => page.evaluate(() => { const d = (window as any).thDebug.game.drops.find((q: any) => q.k === 'sword'); let n = 0; d && d.it.traverse((o: any) => { if (o.isMesh) n++; }); return n; })).toBeGreaterThan(3);
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: 'test-results/sword-drop.png' });
+  await expect.poll(() => page.evaluate(() => (window as any).thDebug.game.me.c.swBack.visible)).toBe(false);
   expect(errors).toEqual([]);
   await ctx.close();
 });
