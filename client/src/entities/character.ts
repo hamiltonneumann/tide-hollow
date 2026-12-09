@@ -12,21 +12,22 @@ import { jumpSound, landSound, stepSound } from '../audio/sound';
 import { kickUp, spark, floatAt } from './critters';
 import { mapMesh } from '../ui/islandmap';
 import { PERMIT } from '../world/permits';
+import type { Char } from '../core/types';
 
 export const HR=.42;
 export const TW=.5,TH=.45,TD=.43,EXX=.8,EXY=.86,EXZ=.82;
-export const sgn=(v: any,e: any)=>Math.sign(v)*Math.abs(v)**e;
-export function toyGeo(k: any,ws: any,hs: any,ps: any,pl: any,ts: any,tl: any){const g=new THREE.SphereGeometry(1,ws,hs,ps,pl,ts,tl),p=g.attributes.position;
+export const sgn=(v: number,e: number)=>Math.sign(v)*Math.abs(v)**e;
+export function toyGeo(k: number,ws: number | undefined,hs: number | undefined,ps: number | undefined,pl: number | undefined,ts: number | undefined,tl: number | undefined){const g=new THREE.SphereGeometry(1,ws,hs,ps,pl,ts,tl),p=g.attributes.position;
  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),jaw=1+.07*Math.max(0,-y)-.05*Math.max(0,y);p.setXYZ(i,sgn(x,EXX)*TW*k*jaw,sgn(y,EXY)*TH*k,sgn(z,EXZ)*TD*k)}
  g.computeVertexNormals();return g}
 export const TOYG: Record<string, any>={};
-export const toyG=(k: any,...q: any[])=>{const key=k+'|'+q.join(',');return TOYG[key]||(TOYG[key]=(toyGeo as any)(k,...q))};
+export const toyG=(k: string | number,...q: any[])=>{const key=k+'|'+q.join(',');return TOYG[key]||(TOYG[key]=(toyGeo as any)(k,...q))};
 export const FACES: Record<string, any>={};
-export function faceTex(girl: any,kind: any){kind=kind===true?'grin':kind||'n';const key=(girl?'g':'b')+kind;if(FACES[key])return FACES[key];
+export function faceTex(girl: boolean,kind: string | boolean){kind=kind===true?'grin':kind||'n';const key=(girl?'g':'b')+kind;if(FACES[key])return FACES[key];
  const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d')!;x.lineCap=x.lineJoin='round';
- const ink='#21141f',cx=256,ey=286,ex=92;const ell=(X: any,Y: any,rx: any,ry: any,f: any)=>{x.beginPath();x.ellipse(X,Y,rx,ry,0,0,Math.PI*2);x.fillStyle=f;x.fill()};
+ const ink='#21141f',cx=256,ey=286,ex=92;const ell=(X: number,Y: number,rx: number,ry: number,f: string | CanvasGradient | CanvasPattern)=>{x.beginPath();x.ellipse(X,Y,rx,ry,0,0,Math.PI*2);x.fillStyle=f;x.fill()};
  ell(cx-150,ey+64,40,22,kind==='oops'?'#ff8fa899':'#ff8fa866');ell(cx+150,ey+64,40,22,kind==='oops'?'#ff8fa899':'#ff8fa866');
- const arcEye=(X: any,up: any)=>{x.strokeStyle=ink;x.lineWidth=13;x.beginPath();if(up){x.moveTo(X-24,ey+8);x.quadraticCurveTo(X,ey-30,X+24,ey+8)}else{x.moveTo(X-24,ey-4);x.quadraticCurveTo(X,ey+26,X+24,ey-4)}x.stroke()};
+ const arcEye=(X: number,up: boolean)=>{x.strokeStyle=ink;x.lineWidth=13;x.beginPath();if(up){x.moveTo(X-24,ey+8);x.quadraticCurveTo(X,ey-30,X+24,ey+8)}else{x.moveTo(X-24,ey-4);x.quadraticCurveTo(X,ey+26,X+24,ey-4)}x.stroke()};
  for(const s of[-1,1]){const X=cx+s*ex;
   if(kind==='happy'||kind==='soft')arcEye(X,true);
   else if(kind==='sleep')arcEye(X,false);
@@ -46,21 +47,21 @@ export const EXPR: Record<string, any>={wave:'grin',dance:'happy',sleep:'sleep',
 export function applyFace(c: any){if(!c.faceSet)return;const k=c.exprWant||(c.smiling?'grin':'n');if(c.exprK===k)return;c.exprK=k;
  if(!c.faceSet.m[k])c.faceSet.m[k]=c.faceSet.make(k);for(const q in c.faceSet.m)c.faceSet.m[q].visible=q===k}
 export const FACEG=()=>toyG(1.006,48,36,Math.PI/2-.9,1.8,.55,1.8);
-export const smh=(t: any)=>t<=0?0:t>=1?1:t*t*(3-2*t);
-export function prof(F: any,S: any,B: any,o: any={}){return (a: any)=>{const w=Math.abs(a+(o.tilt||0)*Math.sign(a||1));let t=w<Math.PI/2?F+(S-F)*smh(w/(Math.PI/2)):S+(B-S)*smh((w-Math.PI/2)/(Math.PI/2));
+export const smh=(t: number)=>t<=0?0:t>=1?1:t*t*(3-2*t);
+export function prof(F: number,S: number,B: number,o: any={}){return (a: number)=>{const w=Math.abs(a+(o.tilt||0)*Math.sign(a||1));let t=w<Math.PI/2?F+(S-F)*smh(w/(Math.PI/2)):S+(B-S)*smh((w-Math.PI/2)/(Math.PI/2));
  if(o.part!=null){const d=a-o.part;t-=(o.partD||.12)*Math.exp(-d*d*40)}
  if(o.sweep){t+=o.sweep*smh((a+.9)/1.1)*(a<.3?1:0)*Math.exp(-Math.max(0,a-.1)*6)}
  if(o.jag){const k=o.jagN||12,u=(a/(2*Math.PI))*k,f=u-Math.floor(u);t+=o.jag*(o.jagFront?Math.max(0,Math.cos(a)):1)*(f<.5?f*2:2-f*2)-o.jag*.5}
  if(o.wave){t+=o.wave*Math.sin(a*(o.waveN||16))}
  if(o.face){const fw=o.faceW||.95,e=Math.abs(a);if(e<fw)t=Math.min(t,o.face+(e>fw-.12?(e-(fw-.12))/.12*(t-o.face):0))}
  return t}}
-export function hairShell(pf: any,k: any,flare=.1,hang=.42){const g=new THREE.PlaneGeometry(1,1,48,22),p=g.attributes.position,uv=g.attributes.uv,TH0=1.85;/* a grid, not a sphere: no pole at the hair's edge, so the edge stays clean */
+export function hairShell(pf: (arg0: number) => any,k: number,flare=.1,hang=.42){const g=new THREE.PlaneGeometry(1,1,48,22),p=g.attributes.position,uv=g.attributes.uv,TH0=1.85;/* a grid, not a sphere: no pole at the hair's edge, so the edge stays clean */
  for(let i=0;i<p.count;i++){const phi=uv.getX(i)*Math.PI*2,th0=(1-uv.getY(i))*Math.PI;let a=phi-Math.PI/2;a=Math.atan2(Math.sin(a),Math.cos(a));
   const te=pf(a),th=th0/Math.PI*te,tc=Math.min(th,TH0),kk=k*(1+flare*Math.max(0,tc-1.4));
   const x=-Math.cos(phi)*Math.sin(tc),y=Math.cos(tc),z=Math.sin(phi)*Math.sin(tc),jaw=1+.07*Math.max(0,-y)-.05*Math.max(0,y);
   p.setXYZ(i,sgn(x,EXX)*TW*kk*jaw,sgn(y,EXY)*TH*kk-(th>TH0?(th-TH0)*hang:0),sgn(z,EXZ)*TD*kk)}
  g.computeVertexNormals();if(g.attributes.normal.getY(0)<0){const ix=g.index!.array as any;for(let i=0;i<ix.length;i+=3){const t=ix[i];ix[i]=ix[i+1];ix[i+1]=t}g.computeVertexNormals()}return g}
-export function hairPt(a: any,th: any,k=1.08){const phi=a+Math.PI/2,x=-Math.cos(phi)*Math.sin(th),y=Math.cos(th),z=Math.sin(phi)*Math.sin(th),jaw=1+.07*Math.max(0,-y)-.05*Math.max(0,y);return new THREE.Vector3(sgn(x,EXX)*TW*k*jaw,sgn(y,EXY)*TH*k,sgn(z,EXZ)*TD*k)}
+export function hairPt(a: number,th: number,k=1.08){const phi=a+Math.PI/2,x=-Math.cos(phi)*Math.sin(th),y=Math.cos(th),z=Math.sin(phi)*Math.sin(th),jaw=1+.07*Math.max(0,-y)-.05*Math.max(0,y);return new THREE.Vector3(sgn(x,EXX)*TW*k*jaw,sgn(y,EXY)*TH*k,sgn(z,EXZ)*TD*k)}
 export const HAIRP: Record<string, any>={
  crop:prof(1.12,1.6,2.15,{jag:.07,jagN:16,jagFront:true}),
  messy:prof(1.22,1.65,2.2,{jag:.16,jagN:11}),
@@ -77,11 +78,11 @@ export const HAIRP: Record<string, any>={
  twinbuns:prof(1.15,1.55,2.0,{part:0}),
  braid:prof(1.0,1.55,2.05,{part:-.45,partD:.15}),
  pigtails:prof(1.2,1.65,2.05,{part:0,partD:.18})};
-export function buildHair(style: any,shape: any,hairM: any){const S=HAIR_OLD[style]||style;if(S==='none'||!HAIRP[S])return;
+export function buildHair(style: any,shape: THREE.Group,hairM: THREE.Material | THREE.Material[]){const S=HAIR_OLD[style]||style;if(S==='none'||!HAIRP[S])return;
  const long=['bob','bangs','wavy','long'].includes(S);
  shape.add(mesh(hairShell(HAIRP[S],1.075,long?.16:.06,S==='long'?.5:.4),hairM));
- const ball=(v: any,r: any,sx=1,sy=1,sz=1)=>{const b=mesh(SPH,hairM);b.scale.set(r*sx,r*sy,r*sz);b.position.copy(v);shape.add(b);return b};
- const chain=(pts: any,r0: number,r1: any)=>pts.forEach((v: any,i: number)=>ball(v,r0+(r1-r0)*i/Math.max(1,pts.length-1)));
+ const ball=(v: THREE.Vector3,r: number,sx=1,sy=1,sz=1)=>{const b=mesh(SPH,hairM);b.scale.set(r*sx,r*sy,r*sz);b.position.copy(v);shape.add(b);return b};
+ const chain=(pts: any[],r0: number,r1: number)=>pts.forEach((v: any,i: number)=>ball(v,r0+(r1-r0)*i/Math.max(1,pts.length-1)));
  const up=new THREE.Vector3(0,1,0);
  if(S==='spiky'||S==='messy'){const n=S==='spiky'?11:7;for(let i=0;i<n;i++){const a=(i/n)*Math.PI*2+.3,th=S==='spiky'?.55+(i%2)*.25:.75+(i%3)*.15,base=hairPt(a,th,1.04),nv=base.clone().normalize();nv.y+=S==='spiky'?.5:.2;nv.normalize();
   const c=mesh(new THREE.ConeGeometry(S==='spiky'?.085:.07,S==='spiky'?.28:.18,6),hairM);c.position.copy(base).addScaledVector(nv,.08);c.quaternion.setFromUnitVectors(up,nv);shape.add(c)}}
@@ -94,12 +95,12 @@ export function buildHair(style: any,shape: any,hairM: any){const S=HAIR_OLD[sty
  if(S==='braid'){const b0=hairPt(1.75,1.55,1.06);chain([0,1,2,3,4,5].map(i=>b0.clone().add(new THREE.Vector3(.03*i,-.08*i,.05*i))),.085,.06);const tie=mesh(SPH,hairM);tie.scale.set(.05,.03,.05);tie.position.copy(b0).add(new THREE.Vector3(.18,-.5,.3));shape.add(tie)}
  if(S==='pigtails')for(const s of[-1,1]){const r=hairPt(s*1.75,1.15,1.08);ball(r,.06);chain([1,2,3,4].map(i=>r.clone().add(new THREE.Vector3(s*.06*i,-.08*i,-.02*i))),.1,.07)}
 }
-export function buildChar(a: any,name?: any): any{
+export function buildChar(a: any,name?: string | undefined): any{
  a=fixApp({...a});if(a.legacy)return buildOld(a,name);
  const g=new THREE.Group(),rig=new THREE.Group(),lower=new THREE.Group();g.add(rig);rig.add(lower);
  const h=a.height||1;lower.scale.set(.92+.08*h,h,.92+.08*h);
  const skin=tm(a.skin),top=tm(a.topC),bot=tm(a.botC),shoe=tm(a.shoeC),hairM=tm(a.hairC,true),W=tm('#fbf6ec');
- const dk=(c: any)=>tm('#'+new THREE.Color(c).multiplyScalar(.82).getHexString());
+ const dk=(c: string | number | THREE.Color | undefined)=>tm('#'+new THREE.Color(c).multiplyScalar(.82).getHexString());
  const legs=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.1,.36,0);const l=mesh(new THREE.CylinderGeometry(.085,.092,.34,12),bot);l.position.y=-.17;p.add(l);
   const cuff=mesh(new THREE.CylinderGeometry(.1,.1,.06,12),dk(a.botC));cuff.position.y=-.235;p.add(cuff);
   const sk=new THREE.Group();sk.position.set(0,-.335,.05);sk.scale.setScalar(1.22);p.add(sk);
@@ -125,8 +126,8 @@ export function buildChar(a: any,name?: any): any{
  else{/* suit (hamilton: blazer vibe, tie that really stands out): the jacket is your top colour with darker lapels, a white shirt shows in a V, a bold outlined tie down the middle, white collar and cuffs, a pocket square */
   const Wsh=tm('#fbf6ec'),jc=new THREE.Color(a.topC),warm=jc.r>.6&&jc.g<.45,tie=tm(warm?'#f2b705':'#d9213b'),lap=dk(a.topC);
   const rr=(y: number)=>.205+.04*clamp((.75-y)/.38,0,1),zs=(x: number,y: number)=>Math.sqrt(Math.max(.001,rr(y)**2-x*x));/* torso surface, so flat pieces hug it */
-  const hug=(g: any,off: number)=>{const q=g.attributes.position;for(let k=0;k<q.count;k++){const x=q.getX(k),y=q.getY(k);q.setZ(k,q.getZ(k)+zs(x,y)+off)}q.needsUpdate=true;g.computeVertexNormals();return g};
-  const VW=.115,VB=.455,vx=(u: any)=>VW*Math.pow(u,.7),pts: any[]=[];/* the opening stays wide down the chest, then closes at the button */for(let k=0;k<=6;k++)pts.push(new THREE.Vector2(-VW+k*VW/3,.775));for(let k=1;k<=8;k++){const u=1-k/8;pts.push(new THREE.Vector2(vx(u),VB+(.775-VB)*u))}for(let k=7;k>=1;k--){const u=k/8;pts.push(new THREE.Vector2(-vx(u),VB+(.775-VB)*u))}
+  const hug=(g: THREE.ShapeGeometry | THREE.ExtrudeGeometry,off: number)=>{const q=g.attributes.position;for(let k=0;k<q.count;k++){const x=q.getX(k),y=q.getY(k);q.setZ(k,q.getZ(k)+zs(x,y)+off)}q.needsUpdate=true;g.computeVertexNormals();return g};
+  const VW=.115,VB=.455,vx=(u: number)=>VW*Math.pow(u,.7),pts: any[]=[];/* the opening stays wide down the chest, then closes at the button */for(let k=0;k<=6;k++)pts.push(new THREE.Vector2(-VW+k*VW/3,.775));for(let k=1;k<=8;k++){const u=1-k/8;pts.push(new THREE.Vector2(vx(u),VB+(.775-VB)*u))}for(let k=7;k>=1;k--){const u=k/8;pts.push(new THREE.Vector2(-vx(u),VB+(.775-VB)*u))}
   const vs=mesh(hug(new THREE.ShapeGeometry(new THREE.Shape(pts)),.005),Wsh,false);lower.add(vs);/* the shirt V */
   for(const sd of[-1,1]){const lp=[new THREE.Vector2(sd*VW,.775),new THREE.Vector2(sd*(VW+.045),.775),new THREE.Vector2(sd*(VW+.03),.7),new THREE.Vector2(sd*(VW+.055),.69)];for(let k=0;k<=8;k++){const u=k/8;lp.push(new THREE.Vector2(sd*(vx(1-u)+.05*(1-u)+.004),.67-(.67-VB)*u))}for(let k=7;k>=1;k--){const u=k/8;lp.push(new THREE.Vector2(sd*vx(u),VB+(.775-VB)*u))}const lg=new THREE.Shape(lp);/* notched lapel along the opening *//* lapel along each edge of the V */
    const lm=mesh(hug(new THREE.ShapeGeometry(lg),.007),lap,false);lower.add(lm)}
@@ -153,13 +154,13 @@ export function buildChar(a: any,name?: any): any{
  const shape=new THREE.Group();head.add(shape);
  shape.add(mesh(toyG(1,40,30),skin));
  buildHair(a.hair,shape,hairM);
- const girl=a.gender==='girl',fm=(k: any)=>{const m=new THREE.Mesh(FACEG(),new THREE.MeshToonMaterial({map:faceTex(girl,k),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));m.renderOrder=2;shape.add(m);return m};
+ const girl=a.gender==='girl',fm=(k: string)=>{const m=new THREE.Mesh(FACEG(),new THREE.MeshToonMaterial({map:faceTex(girl,k),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));m.renderOrder=2;shape.add(m);return m};
  const face=fm('n'),grinF=fm('grin');grinF.visible=false;
  let tag=null;/* names no longer float over heads: they ride on the speech bubble instead */
  addOutline(rig);shape.traverse((o: any)=>{if(o.isMesh&&o.material===hairM)o.castShadow=false});/* hair doesn't throw a shadow band across the printed face */
  return{g,rig,lower,legs,arms,grip,handY:-.36,headY:head.position.y,head,tag,name:name||'',shirt:a.topC||'#ffc93c',faceSet:{m:{n:face,grin:grinF},make:(k: any)=>fm(k)},exprK:'n',mouthParts:[face],smileParts:[grinF],smileT:0,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};
 }
-export function buildOld(a: any,name: string){/* the first build; Thomas still uses it */
+export function buildOld(a: any,name: any){/* the first build; Thomas still uses it */
  const g=new THREE.Group(),rig=new THREE.Group(),lower=new THREE.Group();g.add(rig);rig.add(lower);
  const h=a.height||1;lower.scale.set(.92+.08*h,h,.92+.08*h);
  const skin=tm(a.skin),top=tm(a.topC),bot=tm(a.botC),shoe=tm(a.shoeC),hairM=tm(a.hairC,true),dark=tm('#2a1e2e');
@@ -188,7 +189,7 @@ export function buildOld(a: any,name: string){/* the first build; Thomas still u
  if(a.hair!=='none'){
   if(sq){const c=mesh(new THREE.BoxGeometry(.9,.2,.84),hairM);c.position.y=.38;shape.add(c)}
   else{const c=mesh(new THREE.SphereGeometry(HR*1.07,22,12,0,Math.PI*2,0,Math.PI*.36),hairM);shape.add(c)}
-  const back=(th: any)=>{if(sq){const b=mesh(new THREE.BoxGeometry(.9,.75*th,.12),hairM);b.position.set(0,.4-.375*th,-.43);shape.add(b)}else shape.add(mesh(new THREE.SphereGeometry(HR*1.09,22,12,Math.PI,Math.PI,0,Math.PI*th),hairM))};
+  const back=(th: number)=>{if(sq){const b=mesh(new THREE.BoxGeometry(.9,.75*th,.12),hairM);b.position.set(0,.4-.375*th,-.43);shape.add(b)}else shape.add(mesh(new THREE.SphereGeometry(HR*1.09,22,12,Math.PI,Math.PI,0,Math.PI*th),hairM))};
   if(a.hair==='bob')back(.72);
   if(a.hair==='long'){back(.8);const l=mesh(new THREE.BoxGeometry(.66,.55,.14),hairM);l.position.set(0,-.48,-.27);head.add(l)}
   if(a.hair==='bun'){back(.55);const b=mesh(SPH,hairM);b.scale.setScalar(.17);b.position.set(0,HR*1.02,-HR*.55);shape.add(b)}
@@ -200,7 +201,7 @@ export function buildOld(a: any,name: string){/* the first build; Thomas still u
  }
  // face features
  const fz=(x: number,y: number)=>sq?.395:sc[2]*HR*Math.sqrt(Math.max(.05,1-(x/(sc[0]*HR))**2-(y/(sc[1]*HR))**2));
- const put=(m: any,x: number,y: number,dz=0)=>{y*=sq?1:sc[1]**.5;m.position.set(x,y,fz(x,y)+dz);if(!sq){m.rotation.y+=Math.asin(clamp(x/(sc[0]*HR),-1,1))*.8;m.rotation.x+=-Math.asin(clamp(y/(sc[1]*HR),-1,1))*.8}head.add(m);return m};
+ const put=(m: THREE.Object3D,x: number,y: number,dz=0)=>{y*=sq?1:sc[1]**.5;m.position.set(x,y,fz(x,y)+dz);if(!sq){m.rotation.y+=Math.asin(clamp(x/(sc[0]*HR),-1,1))*.8;m.rotation.x+=-Math.asin(clamp(y/(sc[1]*HR),-1,1))*.8}head.add(m);return m};
  const EX=.15,EY=-.005;
  for(const s of[-1,1]){const x=s*EX;
   if(a.eyes==='dot'){const e=mesh(SPH,dark,false);e.scale.set(.045,.065,.025);put(e,x,EY);e.userData.fe='eye'+s}
@@ -234,7 +235,7 @@ export function buildOld(a: any,name: string){/* the first build; Thomas still u
  addOutline(rig);
  return{g,rig,lower,legs,arms,head,tag,name:name||'',shirt:a.topC||'#ffc93c',mouthParts,smileParts,smileT:0,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};
 }
-export function animChar(c: any,dt: number,moving: any,speed=1){/* the stride is driven by the ground actually covered, so feet plant instead of sliding */
+export function animChar(c: Char,dt: number,moving: boolean,speed=1){/* the stride is driven by the ground actually covered, so feet plant instead of sliding */
  idleOff(c);
  const gp=c.g.position;let d=0;if(c.lx!=null){d=Math.hypot(gp.x-c.lx,gp.z-c.lz);if(d>1.5)d=0}c.lx=gp.x;c.lz=gp.z;
  if(c.airP!==undefined&&c.g.visible!==false){if(c.air>=0&&(c.airP<0||c.air<c.airP))jumpSound(gp.x,gp.z,c.airP>=0);else if(c.air<0&&c.airP>=0)landSound(gp.x,gp.z)}c.airP=c.air;/* jump, double-jump flip, landing */
@@ -255,7 +256,7 @@ export function animChar(c: any,dt: number,moving: any,speed=1){/* the stride is
  c.lower.position.y=lerp(c.lower.position.y,by,Math.min(1,dt*20));c.lower.rotation.y=-cu*.12*w;c.lower.rotation.z=co*.03*w*(1-run);
  c.lean=c.swim?0:w*lerp(.05,.16,run);
  c.head.position.y=(c.headY!=null?c.headY:.93*c.h+.4)+c.lower.position.y*.75+(moving?0:Math.sin(game.T*2)*.015*(1-w));c.head.rotation.z=lerp(c.head.rotation.z,moving?co*.025*w:Math.sin(game.T*1.3)*.03,Math.min(1,dt*8));poseChar(c,dt)}
-export function startAct(c: any,k: any,onHit?: any){const D=(<Record<string, number[]>>{whack:[.4,.2],axe1:[.44,.23],axe2:[.62,.34],axe3:[.76,.47]})[k];if(!D)return;c.act={k,t:0,dur:D[0],hitT:D[1],hit:false,onHit};c.emote=null}
+export function startAct(c: Char,k: string,onHit?: any){const D=(<Record<string, number[]>>{whack:[.4,.2],axe1:[.44,.23],axe2:[.62,.34],axe3:[.76,.47]})[k];if(!D)return;c.act={k,t:0,dur:D[0],hitT:D[1],hit:false,onHit};c.emote=null}
 export const HQ0=new THREE.Quaternion(),HQ1=new THREE.Quaternion(),HQ2=new THREE.Quaternion(),HQI=new THREE.Quaternion(),HE=new THREE.Euler(),HV0=new THREE.Vector3(),HV1=new THREE.Vector3(),HV2=new THREE.Vector3(),HUP=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2);
 export function holdCamera(c: any){const it=c.held;if(!it||c.heldK!=='camera')return;const u=c.camU||0,A0=c.arms[0],A1=c.arms[1];
  if(u<=0){it.position.set(0,-.43,0);it.quaternion.identity();it.scale.setScalar(1);return}
@@ -305,7 +306,7 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
   else if(c.jst==='star'){ry=sm(ph)*Math.PI*2;A0.rotation.z=-2.5*w;A1.rotation.z=2.5*w;A0.rotation.x=A1.rotation.x=0;L0.rotation.z=-.6*w;L1.rotation.z=.6*w;L0.rotation.x=L1.rotation.x=0}
   else{const k=Math.sin(ph*Math.PI*3);L0.rotation.x=(k*1.1-.25)*w;L1.rotation.x=(-k*1.1-.25)*w;A0.rotation.x=-k*1.6*w;A1.rotation.x=k*1.6*w;A0.rotation.z=-.5*w;A1.rotation.z=.5*w;rx=.18*w}}
  const a=c.act;
- if(a){a.t+=dt;const t=a.t,sg=(t0: any,t1: any)=>clamp((t-t0)/(t1-t0),0,1);let trail=false;
+ if(a){a.t+=dt;const t=a.t,sg=(t0: number,t1: number)=>clamp((t-t0)/(t1-t0),0,1);let trail=false;
   if(a.k==='whack'){A0.rotation.x=t<.13?lerp(-.3,-2.8,sm(sg(0,.13))):t<.22?lerp(-2.8,-.5,sg(.13,.22)**2):lerp(-.5,0,sg(.22,.4));ry=t<.13?-.2*sm(sg(0,.13)):t<.22?lerp(-.2,.25,sg(.13,.22)):lerp(.25,0,sg(.22,.4));A0.rotation.z=-.15}
   else if(a.k==='axe1'){// diagonal slash
    A0.rotation.x=t<.15?lerp(-.6,-2.9,sm(sg(0,.15))):t<.27?lerp(-2.9,-.3,sg(.15,.27)**1.5):lerp(-.3,-.6,sm(sg(.27,.44)));
@@ -338,7 +339,7 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
  if(c.held)c.held.visible=!(c.swimW>.3)&&!(c.mapW>.05)&&!(c.heldK==='camera'&&(c.camT||0)<.55);
  if(c.lean&&!c.emote&&!c.act&&c.air<0)rx+=c.lean;c.rig.rotation.set(rx,ry,0);
  if(piv&&rx)c.rig.position.set(px,py+piv-piv*Math.cos(rx),pz-piv*Math.sin(rx));else c.rig.position.set(px,py,pz);idleOn(c,dt)}
-export function itemMesh(k: any){const g=new THREE.Group();
+export function itemMesh(k: string){const g=new THREE.Group();
  if(k==='hammer'){const wd=tm('#a8743f'),mt=tm('#8d939e');const hd=mesh(new THREE.CylinderGeometry(.028,.034,.5,8),wd);hd.rotation.x=Math.PI/2;hd.position.z=.22;g.add(hd);
   const head=mesh(new THREE.BoxGeometry(.08,.2,.08),mt);head.position.set(0,.02,.48);g.add(head);const face=mesh(new THREE.CylinderGeometry(.05,.05,.05,10),mt);face.position.set(0,.13,.48);g.add(face)}
  if(k==='shovel'){const wd=tm('#a8743f'),mt=tm('#8d939e');const hd=mesh(new THREE.CylinderGeometry(.026,.03,.78,8),wd);hd.rotation.x=Math.PI/2;hd.position.z=.32;g.add(hd);
@@ -365,7 +366,7 @@ export function itemMesh(k: any){const g=new THREE.Group();
   const xm=mesh(new THREE.BoxGeometry(.1,.04,.025),tm('#e8505b'),false);xm.position.set(.15,-.04,.26);xm.rotation.y=.8;g.add(xm)}
  return g}
 export const BUILDS=['house','townhall','npchome','dock','o_bridge','o_fountain','o_lamp'];
-export function heldOf(k: any){if(!k)return null;if(k==='shovel')return'shovel';if(BUILDS.includes(k)||(typeof PERMIT!=='undefined'&&PERMIT[k]))return'hammer';return k}
+export function heldOf(k: string | null | undefined){if(!k)return null;if(k==='shovel')return'shovel';if(BUILDS.includes(k)||(typeof PERMIT!=='undefined'&&PERMIT[k]))return'hammer';return k}
 export function hardHat(){const g=new THREE.Group(),y=tm('#ffc93c'),yd=tm('#f2ae22'),DG=new THREE.SphereGeometry(1,24,12,0,Math.PI*2,0,Math.PI/2);
  const dome=mesh(DG,y);dome.scale.set(.6,.5,.58);g.add(dome);
  const ridge=mesh(DG,yd);ridge.scale.set(.12,.535,.6);g.add(ridge);/* the raised stripe over the top */
@@ -374,7 +375,7 @@ export function hardHat(){const g=new THREE.Group(),y=tm('#ffc93c'),yd=tm('#f2ae
  g.position.set(0,.14,-.02);g.rotation.x=-.1;return g}
 export function setHat(c: any,on: boolean){if(!!c.hat===on)return;if(c.hat){c.hat.parent&&c.hat.parent.remove(c.hat);c.hat=null;for(const o of c.hatHid||[])o.visible=true;c.hatHid=null}if(!on||!c.head)return;const sh=c.head.children[0]||c.head,h=hardHat();sh.add(h);addOutline(h);c.hat=h;
  /* hair bits on top of the head (spikes, buns) would poke through the hat: tuck them away while it's on */c.hatHid=sh.children.slice(2).filter((o: any)=>o.isMesh&&o!==h&&!(o.material&&o.material.map)&&o.position.y>.2&&o.visible);for(const o of c.hatHid)o.visible=false}
-export function setHeld(c: any,k: any){k=heldOf(k);setHat(c,k==='hammer'||k==='shovel');c.camT=0;c.camU=0;if(c.held){c.held.parent&&c.held.parent.remove(c.held);c.held=null}c.heldK=k||null;if(!k)return;
+export function setHeld(c: Char,k: string | null | undefined){k=heldOf(k);setHat(c,k==='hammer'||k==='shovel');c.camT=0;c.camU=0;if(c.held){c.held.parent&&c.held.parent.remove(c.held);c.held=null}c.heldK=k||null;if(!k)return;
  const it=itemMesh(k);it.position.y=c.handY||-.43;(c.grip?c.grip[0]:c.arms[0]).add(it);addOutline(it);c.held=it}
 export const SIT_LIFT=.08;
 

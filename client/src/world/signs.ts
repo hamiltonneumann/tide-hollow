@@ -33,10 +33,10 @@ export function signMesh(it: any){const g=new THREE.Group();g.position.set(it.x,
  const board=mesh(new THREE.BoxGeometry(1.1,.66,.1),[wood,wood,wood,wood,face,wood]);board.position.set(0,1.12,.06);board.userData.keep=4;g.add(board);feltify(g);g.userData.face=face;return g}
 export function addSign(it: any,pop?: boolean){const s={...it,sign:true};s.g=signMesh(s);signG.add(s.g);s.col={x:s.x,z:s.z,r:.38};game.colliders.push(s.col);signs.push(s);if(pop)puff(s.x,s.z,'#ffc93c',10);return s}
 export function dropSign(s: any){signG.remove(s.g);const i=game.colliders.indexOf(s.col);if(i>=0)game.colliders.splice(i,1);signs.splice(signs.indexOf(s),1);puff(s.x,s.z,'#ffffff',10)}
-export function retextSign(s: any,text: string){s.text=text;const f=s.g.userData.face;if(f.map)f.map.dispose();f.map=signTex(text);f.needsUpdate=true}
+export function retextSign(s: any,text: any){s.text=text;const f=s.g.userData.face;if(f.map)f.map.dispose();f.map=signTex(text);f.needsUpdate=true}
 export const SIGNS_ON=false;
 /* building is paused: placed signs stay saved but aren't shown */
-export function loadSigns(items: any){clearGroup(signG);signs=[];if(!SIGNS_ON)return;for(const it of items||[])if(it.k==='sign')addSign(it)}
+export function loadSigns(items: any[] | undefined){clearGroup(signG);signs=[];if(!SIGNS_ON)return;for(const it of items||[])if(it.k==='sign')addSign(it)}
 export function signItems(){return signs.map(s=>({id:s.id,k:'sign',x:s.x,z:s.z,rot:s.rot,text:s.text,by:s.by}))}
 export function persistSigns(){if(NET.on||!game.island)return;game.island.items=signItems();DB.putIsland(game.island)}
 // offline demo saves in this browser

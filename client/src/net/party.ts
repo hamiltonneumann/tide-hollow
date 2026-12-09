@@ -18,6 +18,7 @@ import { need } from '../save/profile';
 import { DB } from '../save/db';
 import { spawnPt, polar, walkable } from '../world/grid';
 import { INAME } from '../ui/icons';
+import type { Member } from '../core/types';
 
 /* ---------- party / multiplayer stub ---------- */
 game.island=null;
@@ -46,7 +47,7 @@ export function addBot(name?: string,app?: any,host?: boolean){if(game.party.len
 export function removeBot(id: string){const i=game.party.findIndex(p=>p.id===id);if(i<0)return;const was=hostOf();const b=game.party[i];game.party.splice(i,1);
  const bi=game.bots.indexOf(b);if(bi>=0){scene.remove(b.c.g);game.bots.splice(bi,1)}DB.session(game.island!.code,'leave',b.name!);toast(b.name+' sailed home');
  const nh=hostOf();if(was!==nh&&nh){DB.session(game.island!.code,'host_key',nh.you?game.P.username:nh.name!)}renderHUD()}
-export function botGrab(b: any,d: any){if(!game.drops.includes(d))return;b.c.act=null;startAct(b.c,'whack',()=>{});removeDrop(d.id);if(d.k!=='map')setHeld(b.c,d.k);toast(b.name+' picked up '+(d.mine?'your ':'the ')+INAME[d.k].toLowerCase())}
+export function botGrab(b: Member,d: any){if(!game.drops.includes(d))return;b.c.act=null;startAct(b.c,'whack',()=>{});removeDrop(d.id);if(d.k!=='map')setHeld(b.c,d.k);toast(b.name+' picked up '+(d.mine?'your ':'the ')+INAME[d.k].toLowerCase())}
 export function updateBots(dt: number){for(const b of game.bots){let moving=false;
  if(game.hall&&game.hall.phase==='meet'&&hallBot(b,dt))continue;/* everyone at the meeting sits, on every screen */
  if(b.net){const age=Math.min(.35,(performance.now()-b.t0)/1000),px=b.tx+b.vx*age,pz=b.tz+b.vz*age;// predict ahead from last velocity
@@ -55,7 +56,7 @@ export function updateBots(dt: number){for(const b of game.bots){let moving=fals
   if(b.jy>0||b.vy>0){b.vy-=26*dt;b.jy=Math.max(0,b.jy+b.vy*dt);if(b.jy===0){b.vy=0;b.c.air=-1}}
   if(moving&&b.c.emote&&b.c.emote.k!=='wave')b.c.emote=null;
   b.c.swim=isSwim(b.pos.x,b.pos.z)&&!(b.jy>0);b.c.swimMove=moving;b.pos.y=baseY(b,dt)+(b.jy||0);b.c.g.position.copy(b.pos);animChar(b.c,dt,moving&&!(b.jy>0));continue}
- if(!b.tgt&&game.drops.length&&performance.now()>(b.lookT||0)){b.lookT=performance.now()+2000+Math.random()*3000;const d=game.drops.find((q: any)=>performance.now()-q.born>5000&&!game.bots.some(o=>o.tgt&&o.tgt.drop===q));if(d)b.tgt={x:d.x,z:d.z,drop:d}}
+ if(!b.tgt&&game.drops.length&&performance.now()>(b.lookT||0)){b.lookT=performance.now()+2000+Math.random()*3000;const d=game.drops.find((q)=>performance.now()-q.born>5000&&!game.bots.some(o=>o.tgt&&o.tgt.drop===q));if(d)b.tgt={x:d.x,z:d.z,drop:d}}
  if(!b.tgt){b.wait-=dt;if(b.wait<=0){let x,z,k=0;do{const a=Math.random()*6.28,d=Math.random()*30;[x,z]=polar(d,a);k++}while((near(x,z,game.colliders,.8)||!walkable(x,z))&&k<20);b.tgt={x,z}}}
  else{const dx=b.tgt.x-b.pos.x,dz=b.tgt.z-b.pos.z,d=Math.hypot(dx,dz);if(d<.4){if(b.tgt.drop)botGrab(b,b.tgt.drop);b.tgt=null;b.wait=1+Math.random()*3}else{const sp=3.2*dt;let nx=b.pos.x+dx/d*sp,nz=b.pos.z+dz/d*sp;[nx,nz]=resolve(nx,nz,.45);
   if(Math.hypot(nx-b.pos.x,nz-b.pos.z)<sp*.3){b.stuck=(b.stuck||0)+dt;if(b.stuck>1){b.tgt=null;b.stuck=0}}b.pos.x=nx;b.pos.z=nz;moving=true;b.c.g.rotation.y=Math.atan2(dx,dz)}}

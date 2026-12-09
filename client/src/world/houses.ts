@@ -27,7 +27,7 @@ import { roleOf, myId, allHomes, NPCS, myMember, nameOfId, srv, upsertMember } f
 import type { TownHall } from '../core/types';
 
 /* ---------- houses ---------- */
-export function houseMesh(col: string,ghost?: boolean,wallC?: string){const g=new THREE.Group(),M=(c: any)=>{const m=tm(c);if(!ghost)return m;const q=m.clone();q.transparent=true;q.opacity=.55;q.depthWrite=false;return q};
+export function houseMesh(col: string,ghost?: boolean,wallC?: string){const g=new THREE.Group(),M=(c: string | number | THREE.Color)=>{const m=tm(c);if(!ghost)return m;const q=m.clone();q.transparent=true;q.opacity=.55;q.depthWrite=false;return q};
  /* sized to the islanders (about 1.8 m tall): the door clears the tallest one, the house still fits its 4 x 4 plot */
  const W=3.4,D=2.8,H=2.6;
  const wall=mesh(new THREE.BoxGeometry(W,H,D),M(wallC||'#fff1d0'));wall.position.y=H/2;g.add(wall);
@@ -71,7 +71,7 @@ export function updateHouses(dt: number){flushToasts();if(!game.me)return;const 
  if(game.hp)updateHousePlace()}
 export const hl3=makePlot(4,4),hl8=makePlot(8,4,18),hlDock=makePlot(DOCK_L+1.4,3.2,0);
 /* the dock goes on the beach and reaches out over the water */
-export function dockWhy(x: number,z: number,rot: number){const c=Math.cos(rot),s=Math.sin(rot),W=(u: any,v: any)=>[x+u*c+v*s,z-u*s+v*c];
+export function dockWhy(x: number,z: number,rot: number){const c=Math.cos(rot),s=Math.sin(rot),W=(u: number,v: number)=>[x+u*c+v*s,z-u*s+v*c];
  const[ax,az]=W(-1.4,0),k=gCell(ax,az);if(k<0||isSwim(ax,az)||G.base[k]===G_SEA||game.gOv.get(Math.floor(ax)+','+Math.floor(az))==='water'||landY(ax,az)<-.25)return'Start the dock on the beach';
  if(landY(ax,az)>.2)return'Start the dock on the beach, not the grass';
  const[fx,fz]=W(DOCK_L,0);if(Math.hypot(fx,fz)<SWIM_AT*shapeF(Math.atan2(fz,fx)))return'The dock needs to reach out over the sea';
@@ -109,7 +109,7 @@ export function hpAim(g: any){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setF
 export function hpOnHouse(g: any){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setFromCamera(hpNdc,cam);if(game.hp.g&&hpRay.intersectObject(game.hp.g,true).length)return true;/* on the see-through house, or on its plot */
  if(!hpRay.ray.intersectPlane(hpPlane,hpHit))return false;return Math.abs(hpHit.x-game.hp.x)<game.hp.W/2+.2&&Math.abs(hpHit.z-game.hp.z)<game.hp.D/2+.2}
 export function hpConfirm(){if(!game.hp)return;if(!game.hp.ok){toast(game.hp.why||'You can\'t build there');return}objModal();openModal('mHouse')}
-export function hpDown(e: any){const g=gp(e);game.hp.drag={id:e.pointerId,x:g.x,y:g.y,t:performance.now(),moved:false,on:hpOnHouse(g)};if(e.pointerType==='mouse'){if(hpAim(g)){updateHousePlace();hpConfirm()}game.hp.drag=null}}
+export function hpDown(e: PointerEvent){const g=gp(e);game.hp.drag={id:e.pointerId,x:g.x,y:g.y,t:performance.now(),moved:false,on:hpOnHouse(g)};if(e.pointerType==='mouse'){if(hpAim(g)){updateHousePlace();hpConfirm()}game.hp.drag=null}}
 cv.addEventListener('pointermove',e=>{if(!game.hp||game.mode!=='play')return;const g=gp(e);
  if(e.pointerType==='mouse'&&!e.buttons){hpAim(g);return}/* the plot follows the mouse */
  const d=game.hp.drag;if(!d||d.id!==e.pointerId)return;if(Math.hypot(g.x-d.x,g.y-d.y)>10)d.moved=true;if(d.moved)hpAim(g)});
@@ -123,7 +123,7 @@ export const HOME_COL: Record<string, string[]>={roof:['#ff7a6b','#ff9f43','#ffc
 export const PENCIL='<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M4 20l1-4L16 5l3 3L8 19z" fill="#ffc93c"/><path d="M14 7l3 3"/></svg>';
 export function myStyle(): Record<string, string>{const m=myMember(),st=m.style||{};return{roof:st.roof||game.P.app.topC||'#ff7a6b',wall:st.wall||'#fff1d0',mail:st.mail||'#2ec4b6'}}
 export function renderHome(){const st=myStyle();for(const[k,el]of[['roof','#hmRoof'],['wall','#hmWall'],['mail','#hmMail']])
- $(el).innerHTML=HOME_COL[k].map((c: any)=>`<button class="sw ${st[k]===c?'on':''}" style="background:${c}" data-hk="${k}" data-v="${c}" type="button" aria-label="${k} ${c}"></button>`).join('')}
+ $(el).innerHTML=HOME_COL[k].map((c)=>`<button class="sw ${st[k]===c?'on':''}" style="background:${c}" data-hk="${k}" data-v="${c}" type="button" aria-label="${k} ${c}"></button>`).join('')}
 document.addEventListener('click',e=>{if((e.target as Element).closest<HTMLElement>('[data-hedit]')&&game.houses[myId()]){renderHome();openModal('mHome')}
  const d=(e.target as Element).closest<HTMLElement>('[data-hdel]');if(d&&roleOf(myId())==='mayor'){const id=d.dataset.hdel!;openDelBox({title:'Remove this empty home?',warn:`It belongs to ${nameOfId(id)}, who isn't an islander any more. If you remove it and they're voted back in, they get a brand new house to place.`,go:'Remove home',fn:()=>{srv({t:'house_del',id});return true}})}});
 game.homeT=0;

@@ -20,7 +20,7 @@ import { toast, puff } from '../entities/critters';
 import { closeMap } from '../ui/islandmap';
 import { DESK } from '../ui/icons';
 import { REACTS, REACT_NAME } from '../entities/actions';
-import type { Member } from '../core/types';
+import type { Member, ThomasState } from '../core/types';
 
 /* ---------- town hall: called from your passport, run from the meeting ---------- */
 $('#bAdmin').innerHTML=DESK;
@@ -31,7 +31,7 @@ export const HALL_COUNT=5;
 export function hallSpot(){if(game.civic.th&&game.townhall){buildHall();const D=HALLR.D;return{in:true,x:HALLR.x,z:HALLR.z-D/2+.85,y:.41,a:Math.PI/2,step:{x:HALLR.x+1.25,z:HALLR.z-D/2+1.75}}}/* the meeting is held inside the town hall (hamilton) */
  if(game.civic.th)return{x:game.civic.th.x,z:game.civic.th.z+3.3,a:Math.PI/2};/* out front of the town hall, the crowd facing it */if(game.dock){const p=dockW(3.4,0);return{x:p.x,z:p.z,a:Math.atan2(game.dock.s,-game.dock.c)}}return{x:0,z:0,a:Math.PI/2}}
 export const spotYaw=(S: any)=>Math.atan2(Math.cos(S.a),Math.sin(S.a)),stepTo=(S: any)=>S.step||({x:S.x+Math.cos(S.a)*1.15,z:S.z+Math.sin(S.a)*1.15});
-export function hallSeats(n: any){const S=hallSpot(),out=[];
+export function hallSeats(n: number){const S=hallSpot(),out=[];
  if(S.in){const sp=game.seatSpots.filter(p=>p.room===game.hallG).sort((a,b)=>a.z-b.z||Math.abs(a.x-HALLR.x)-Math.abs(b.x-HALLR.x));/* front rows first, middle first */
   for(let i=0;i<n;i++){const p=sp[i];if(p)out.push({x:p.x,z:p.z,yaw:p.yaw,seat:p.y});else{const k=i-sp.length,row=Math.floor(k/6),x=HALLR.x+((k%6)-2.5)*1.25,z=HALLR.z+4.4-row*.9;out.push({x,z,yaw:Math.PI,stand:true})}}return out}let row=0,left=n,i=0;while(left>0){const cap=row===0?5:7,k=Math.min(cap,left),R=5.2+row*2;
   for(let j=0;j<k;j++){const a=S.a+(k===1?0:(j/(k-1)-.5)*(row===0?1.25:1.45));let x=S.x+Math.cos(a)*R,z=S.z+Math.sin(a)*R;
@@ -50,7 +50,7 @@ export function hallMsg(m: any){
   if(m.id!==game.hall.by)toast(m.id===myId()?'You have the floor! Everyone can hear you':m.name+' has the floor');else if(game.hall.by!==myId())toast(nameOfId(game.hall.by)+' has the floor again');return}
  if(m.op==='end'){endHallLocal();toast(m.why==='left'?'The mayor left, so the meeting is over':'The meeting is over')}}
 export function cheer(id: string,name: string,text: string){if(!game.hall||game.hall.phase!=='meet'||!game.hall.at[id]){toast(text);return}game.hall.welcome={id,name,text,t:0};closePick();renderHallBar()}
-export function banner(t: any,n: any){$('#hallTxt').textContent=t;$('#hallN').textContent=n;$('#hallBan').classList.remove('hide')}
+export function banner(t: string | null,n: string | null){$('#hallTxt').textContent=t;$('#hallN').textContent=n;$('#hallBan').classList.remove('hide')}
 export function hideBanner(){$('#hallBan').classList.add('hide')}
 export function startHall(m: any){if(!game.P.hallTried){game.P.hallTried=true;store.set('th_player',game.P)}if(game.indoor&&!(game.indoor.h===game.townhall&&hallSpot().in))leaveHome(true);if(game.me)game.me.sit=null;closeModals();toggleBag(false);closeMap();toggleEmotes(false);stopEmote();if(game.P.eq)equip(null);cancelHousePlace();if(game.thomas&&game.thomas.talk>0){game.thomas.talk=0;game.thomas.pages=null;$('#bubble').classList.add('hide')}
  game.hall={by:m.by,name:m.name,role:m.role,seats:m.seats||[],phase:'count',t:0,t0:performance.now(),talk:0,orbit:0,floor:m.floor||m.by};renderEq();
@@ -92,11 +92,11 @@ export function hallMe(dt: number){const a=game.hall!.at[myId()];let moving=fals
   if(d>.08){const sp=Math.min(d,3.2*dt);game.me!.pos.x+=dx/d*sp;game.me!.pos.z+=dz/d*sp;game.me!.yaw=Math.atan2(dx,dz);moving=true;game.me!.c.emote=null}else game.me!.yaw=Math.atan2(S.x-game.me!.pos.x,S.z-game.me!.pos.z)}
  else if(a){game.me!.pos.x=a.x;game.me!.pos.z=a.z;game.me!.yaw=a.yaw;if(!a.stand&&(!game.me!.c.emote||game.me!.c.emote.k!=='sit'))game.me!.c.emote={k:'sit',t:0,seat:a.seat}}
  game.me!.c.swim=false;game.me!.pos.y=baseY(game.me,dt)+(walksUp(myId())?hallStepY():(a&&a.y)||0);game.me!.c.g.position.copy(game.me!.pos);game.me!.c.g.rotation.y=game.me!.yaw;animChar(game.me!.c,dt,moving,1)}
-export function hallBot(b: any,dt: number){const a=game.hall!.at[b.id];if(!a)return false;let moving=false;
+export function hallBot(b: Member,dt: number){const a=game.hall!.at[b.id];if(!a)return false;let moving=false;
  if(walksUp(b.id)){const S=game.hall!.spot,{x:tx,z:tz}=stepTo(S),dx=tx-b.pos.x,dz=tz-b.pos.z,d=Math.hypot(dx,dz);if(d>.08){const sp=Math.min(d,3.2*dt);b.pos.x+=dx/d*sp;b.pos.z+=dz/d*sp;b.c.g.rotation.y=Math.atan2(dx,dz);moving=true;b.c.emote=null}else b.c.g.rotation.y=Math.atan2(S.x-b.pos.x,S.z-b.pos.z)}
  else{b.pos.x=a.x;b.pos.z=a.z;b.c.g.rotation.y=a.yaw;if(!a.stand&&(!b.c.emote||b.c.emote.k!=='sit'))b.c.emote={k:'sit',t:0,seat:a.seat}}
  b.c.g.visible=true;b.c.swim=false;b.pos.y=groundY(b.pos.x,b.pos.z)+(walksUp(b.id)?hallStepY():a.y||0);b.c.g.position.copy(b.pos);animChar(b.c,dt,moving,.8);return true}
-export function hallThomas(th: any,dt: number){const a=game.hall!.at.thomas;if(!a)return false;th.pos.x=a.x;th.pos.z=a.z;th.yaw=a.yaw;th.talk=0;th.mim=false;
+export function hallThomas(th: ThomasState,dt: number){const a=game.hall!.at.thomas;if(!a)return false;th.pos.x=a.x;th.pos.z=a.z;th.yaw=a.yaw;th.talk=0;th.mim=false;
  if(!th.c.emote||th.c.emote.k!=='sit')th.c.emote={k:'sit',t:0,seat:a.seat};th.pos.y=groundY(a.x,a.z);th.c.g.position.copy(th.pos);th.c.g.rotation.y=a.yaw;animChar(th.c,dt,false,.5);return true}
 export function updateHall(dt: number){if(!game.hall)return;game.hall.t+=dt;
  if(game.hall.phase==='count'){const n=Math.ceil(HALL_COUNT-(performance.now()-game.hall.t0)/1000);/* wall clock, so slow phones keep in step */if(n>0)$('#hallN').textContent=String(n);else enterMeeting();return}

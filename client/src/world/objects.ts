@@ -26,14 +26,14 @@ import { puff, toast } from '../entities/critters';
    Saved by the island server in civic.objs [{id,k,x,z,rot,c,by}]. Bridges are walkable (bridgeY feeds groundY), even over water. */
 export const OBJ_MAX=60,OBJ_COL=['#d9443b','#ff9f43','#ffc93c','#7bd389','#2ec4b6','#5b8def','#9b6bd6','#ff8fc7','#fffaf0','#a8703f','#8d939e','#3a2342'];
 export const OBJS: Record<string, any>={bridge:{name:'Arched bridge',sub:'Walk right over the water',c:'#d9443b',L:7,W:2,H:1.15},fountain:{name:'Round fountain',sub:'A splash for a square or a garden',c:'#e8dcc6',R:1.7},lamp:{name:'Lamp post',sub:'Lights up at dusk',c:'#3a2342'}};
-export const OBJ_IDS=Object.keys(OBJS),OBJ_OF=(k: any)=>typeof k==='string'&&k.startsWith('o_')&&OBJS[k.slice(2)]?k.slice(2):null;
+export const OBJ_IDS=Object.keys(OBJS),OBJ_OF=(k: string | undefined)=>typeof k==='string'&&k.startsWith('o_')&&OBJS[k.slice(2)]?k.slice(2):null;
 game.objKey='';
 game.objList=[];
 game.bridges=[];
 export const objCS=(o: any)=>({c:Math.cos(o.rot||0),s:Math.sin(o.rot||0)});
 export function bridgeEnds(x: number,z: number,rot: number){const c=Math.cos(rot),s=Math.sin(rot),L=OBJS.bridge.L/2;return[{x:x-L*c,z:z+L*s},{x:x+L*c,z:z-L*s}]}
 export function objAt(x: number,z: number){for(const o of game.objList){const q=o.d,dx=x-q.x,dz=z-q.z;if(q.k==='bridge'){const{c,s}=objCS(q),u=dx*c-dz*s,v=dx*s+dz*c;if(Math.abs(u)<OBJS.bridge.L/2&&Math.abs(v)<1.2)return q}else if(Math.hypot(dx,dz)<(q.k==='fountain'?OBJS.fountain.R+.2:.7))return q}return null}
-export function objMats(c: any,ghost: boolean){const M=(col: string)=>{const m=tm(col);if(!ghost)return m;const q=m.clone();q.transparent=true;q.opacity=.55;q.depthWrite=false;return q};return M}
+export function objMats(c: any,ghost: boolean){const M=(col: any)=>{const m=tm(col);if(!ghost)return m;const q=m.clone();q.transparent=true;q.opacity=.55;q.depthWrite=false;return q};return M}
 export function bridgeMesh(o: any,ghost: boolean){const g=new THREE.Group(),M=objMats(o.c,ghost),B=OBJS.bridge,b={L:B.L,W:B.W,H:B.H,y0:o.y0||0,y1:o.y1||0},wd=M('#c98d5a'),wd2=M('#a8703f'),col=M(o.c),dk=M('#'+new THREE.Color(o.c).multiplyScalar(.75).getHexString());
  const n=18,du=B.L/n;for(let i=0;i<n;i++){const u0=-B.L/2+i*du,u1=u0+du,y0=bridgeDeck(b,u0),y1=bridgeDeck(b,u1),len=Math.hypot(du,y1-y0);const pk=mesh(new THREE.BoxGeometry(len+.02,.1,B.W),i%2?wd:wd2);pk.position.set((u0+u1)/2,(y0+y1)/2-.05,0);pk.rotation.z=Math.atan2(y1-y0,du);g.add(pk)}
  for(const sd of[-1,1]){const v=sd*(B.W/2-.06),top=[],arc=[];for(let i=0;i<=12;i++){const u=-B.L/2+.15+i*(B.L-.3)/12,y=bridgeDeck(b,u);top.push(new THREE.Vector3(u,y+.72,v));arc.push(new THREE.Vector3(u,y-.22,sd*(B.W/2-.02)))}
@@ -65,7 +65,7 @@ export let GLOWT: THREE.CanvasTexture|null=null;
 export function glowTex(){if(GLOWT)return GLOWT;const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d')!,gr=x.createRadialGradient(64,64,0,64,64,64);for(let i=0;i<=10;i++){const u=i/10;gr.addColorStop(u,'rgba(255,255,255,'+(Math.pow(1-u,2.4)).toFixed(3)+')')}x.fillStyle=gr;x.fillRect(0,0,128,128);/* soft falloff, no hard ring (hamilton: glow was too much) */return GLOWT=new THREE.CanvasTexture(cv)}
 export function objMesh(o: any,ghost: boolean){return o.k==='bridge'?bridgeMesh(o,ghost):o.k==='fountain'?fountainMesh(o,ghost):lampMesh(o,ghost)}
 export function objPrep(o: any){if(o.k==='bridge'){const[a,b]=bridgeEnds(o.x,o.z,o.rot||0);o.y0=Math.max(0,landY(a.x,a.z));o.y1=Math.max(0,landY(b.x,b.z))}return o}
-export function renderObjs(pop: any){const list=game.civic.objs||[],key=JSON.stringify(list);if(key===game.objKey)return;game.objKey=key;game.mapV++;
+export function renderObjs(pop: boolean){const list=game.civic.objs||[],key=JSON.stringify(list);if(key===game.objKey)return;game.objKey=key;game.mapV++;
  const old=new Map(game.objList.map(e=>[e.d.id,e]));game.objList=[];game.bridges=[];
  for(const d0 of list){const d=objPrep({...d0}),k2=JSON.stringify(d0),e=old.get(d.id);if(e&&e.k2===k2){old.delete(d.id);e.d=d;game.objList.push(e);if(d.k==='bridge')game.bridges.push(e.b);continue}
   const g=objMesh(d,false),y=d.k==='bridge'?0:groundY(d.x,d.z);g.position.set(d.x,y,d.z);g.rotation.y=d.rot||0;islandG.add(g);const cols=[];
@@ -83,7 +83,7 @@ export const hlObj: Record<string, THREE.Group>={bridge:makePlot(OBJS.bridge.L+.
 export function objPlaceStart(k: any){const fx=Math.sin(game.me!.yaw),fz=Math.cos(game.me!.yaw),far=k==='bridge'?5:3;game.hp={kind:'o_'+k,obj:k,c:game.P.objC&&game.P.objC[k]||OBJS[k].c,hl:hlObj[k],g:null,gk:'',x:0,z:0,rot:k==='bridge'?Math.round(game.me!.yaw/(Math.PI/4))*(Math.PI/4)-Math.PI/2:0,ok:false,W:k==='fountain'?4:1,D:k==='fountain'?4:1,tx:game.me!.pos.x+fx*far,tz:game.me!.pos.z+fz*far};
  game.hp.hl.visible=true;toggleBag(false);renderRot();$('#cbList').dataset.k='';fenceBarShow();$('#mHouse h2').textContent='Build the '+OBJS[k].name.toLowerCase()+' here?';$('#hsYes').textContent='Build it here';
  toast(game.touchMode?`Drag the ${OBJS[k].name.toLowerCase()} where you want it, then tap it to build`:`Move the ${OBJS[k].name.toLowerCase()} with your mouse, then click to build`)}
-export function objWhy(k: any,x: number,z: number,rot: number){const dry=(px: number,pz: number)=>!isSwim(px,pz)&&landY(px,pz)>-.05&&walkable(px,pz)&&game.gOv.get(Math.floor(px)+','+Math.floor(pz))!=='water';
+export function objWhy(k: string,x: number,z: number,rot: number){const dry=(px: number,pz: number)=>!isSwim(px,pz)&&landY(px,pz)>-.05&&walkable(px,pz)&&game.gOv.get(Math.floor(px)+','+Math.floor(pz))!=='water';
  let pts;if(k==='bridge'){const[a,b]=bridgeEnds(x,z,rot);if(!dry(a.x,a.z)||!dry(b.x,b.z))return'Both ends of a bridge need dry land';const c=Math.cos(rot),s=Math.sin(rot);pts=[];for(let u=-3.5;u<=3.5;u+=.5)for(const v of[-1,0,1])pts.push([x+u*c+v*s,z-u*s+v*c])}
  else{const R=k==='fountain'?OBJS.fountain.R:.3;pts=[[x,z]];if(k==='fountain')for(let i=0;i<8;i++)pts.push([x+Math.cos(i/8*6.283)*R,z+Math.sin(i/8*6.283)*R]);if(pts.some(([px,pz])=>!dry(px,pz)))return'It needs dry land'}
  for(const[px,pz]of pts){if(nearDock(px,pz,.9,.9))return'Too close to the dock';if(allHomes().some(h=>Math.abs(h.x-px)<2.2&&Math.abs(h.z-pz)<2.2))return'A house is in the way';if(game.civic.th&&Math.abs(game.civic.th.x-px)<4.6&&Math.abs(game.civic.th.z-pz)<2.8)return'The town hall is in the way';

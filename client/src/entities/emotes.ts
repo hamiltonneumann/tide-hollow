@@ -10,6 +10,7 @@ import { closeMap } from '../ui/islandmap';
 import { NET } from '../net/room';
 import { INAME } from '../ui/icons';
 import { EMOTES, REACTS } from './actions';
+import type { Char } from '../core/types';
 
 /* the red X also folds the map away */
 
@@ -38,7 +39,7 @@ export function renderEmotes(){const cur=game.me&&game.me.c.emote&&game.me.c.emo
 // emotes sit in the chat panel now: T opens it without the keyboard
 export function toggleEmotes(v?: boolean){const open=!$('#chatBar').classList.contains('hide'),want=v===undefined?!open:v;if(want)openChat(true);else if(open)closeChat()}
 export function doEmote(k: string){if(!game.me||game.hall)return;closeMap();if(game.me.c.emote&&game.me.c.emote.k===k){stopEmote();return}game.me.c.act=null;game.me.c.emote={k,t:0};NET.fx(6,EMOTES.indexOf(k)+1)}
-export function react(c: any,k: string){c.react={k,t:0,d:(<Record<string, number>>{clap:2.2,wave:2.4,shake:1.6,nod:1.6,facepalm:2.4,laugh:2.2})[k]||2}}
+export function react(c: Char,k: string){c.react={k,t:0,d:(<Record<string, number>>{clap:2.2,wave:2.4,shake:1.6,nod:1.6,facepalm:2.4,laugh:2.2})[k]||2}}
 export function doReact(k: string){if(!game.me||!game.hall||game.hall.phase!=='meet')return;react(game.me.c,k);NET.fx(10,REACTS.indexOf(k)+1)}
 export function stopEmote(){if(game.me&&game.me.c.emote){game.me.c.emote=null;NET.fx(6,0)}}
 $('#emotes').addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('[data-em]');if(!b)return;e.preventDefault();doEmote(b.dataset.em!);closeChat()});

@@ -1,5 +1,6 @@
 // What an islander can look like: options for the character builder, clothes, and fixing up older saved looks.
 // Moved out of main.ts unchanged (migration phase 2).
+import type { Appearance } from '../core/types';
 import { pick } from '../core/util';
 
 export const OPT: Record<string, string[]>={gender:['boy','girl']};
@@ -15,6 +16,6 @@ export const CUS: { tab: string; ward?: boolean; rows: CusRow[] }[]=[
  {tab:'Clothes',ward:true,rows:[{k:'shirt',t:'wear',l:'Shirt',ck:'topC'},{k:'pants',t:'wear',l:'Pants',ck:'botC'},{k:'shoes',t:'wear',l:'Shoes',ck:'shoeC'},{k:'hat',t:'wear',l:'Hat'}]}
 ];
 export const WEAR: Record<string, Record<string, string>>={shirt:{tee:'T-shirt',buttonup:'Suit & tie'},pants:{pants:'Pants'},shoes:{sneakers:'Sneakers',dress:'Dress shoes'},hat:{none:'No hat'}},WEAR_DEF: Record<string, string>={shirt:'tee',pants:'pants',shoes:'sneakers',hat:'none'};
-export function wearOf(a: any,slot: string){const v=a&&a[slot];return WEAR[slot][v]?v:WEAR_DEF[slot]}
+export function wearOf(a: Appearance | null,slot: string){const v=a&&a[slot];return WEAR[slot][v]?v:WEAR_DEF[slot]}
 export const fixApp=(a: any)=>{if(a&&!a.legacy){if(a.gender!=='girl')a.gender='boy';a.hair=HAIR_OLD[a.hair]||a.hair;if(!HAIRS.includes(a.hair))a.hair='crop'}return a};
 export function randomApp(r=Math.random){return{height:+(0.85+r()*.35).toFixed(2),gender:pick(r,OPT.gender),hair:pick(r,HAIRS.slice(0,-1)),skin:pick(r,SKIN.slice(0,6)),hairC:pick(r,HAIRC),topC:pick(r,CLOTH),botC:pick(r,CLOTH),shoeC:pick(r,CLOTH)}}
