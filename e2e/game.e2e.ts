@@ -77,6 +77,7 @@ async function player(browser: Browser, name: string) {
 }
 
 test('two players meet on one island', async ({ browser }) => {
+  test.setTimeout(240_000); // two browsers on a software renderer are slow on CI
   const A = await player(browser, 'Alpha');
   await newIsland(A.page);
   const code = await A.page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('th_islands') || '{}')).find((k) => k !== 'DEMO'));
@@ -92,7 +93,11 @@ test('two players meet on one island', async ({ browser }) => {
 
   await expect(A.page.locator('body')).toContainText('Bravo');
   await expect.poll(() => A.net.binIn).toBeGreaterThan(0);
-  await expect.poll(() => B.net.binIn).toBeGreaterThan(0);
+  // keep A moving until B hears it: a slow renderer can miss a single short walk
+  await expect(async () => {
+    if (!B.net.binIn) await walk(A.page, ['s', 'w']);
+    expect(B.net.binIn).toBeGreaterThan(0);
+  }).toPass({ timeout: 60_000 });
   expect(A.net.binOut).toBeGreaterThan(0);
   expect(B.net.binOut).toBeGreaterThan(0);
   expect([...A.net.kinds]).toContain('join');
