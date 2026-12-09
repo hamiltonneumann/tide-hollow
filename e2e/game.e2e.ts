@@ -1,0 +1,120 @@
+// End-to-end checks of the real game in a browser: sign up, make an island, play, leave and
+// come back; two players on one island; and sound. Each test fails on any uncaught page error.
+import { test, expect, type Page, type Browser } from '@playwright/test';
+
+async function open(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // keep the tests offline from Google
+  await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
+  await page.goto('/');
+  return errors;
+}
+
+async function signUp(page: Page, name: string) {
+  await expect(page.locator('#aName')).toBeVisible();
+  await page.fill('#aName', name);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#bNew')).toBeVisible();
+}
+
+/** Clicks through arrival (the skippable cutscene, the character maker on a first visit, and any
+ *  closing dialog) until the HUD shows. */
+async function arrive(page: Page) {
+  await expect(async () => {
+    for (const sel of ['#skip:visible', '#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) {
+      const b = page.locator(sel).last();
+      if (await b.count()) await b.click({ timeout: 8000 }).catch(() => {});
+    }
+    await expect(page.locator('#title')).toBeHidden({ timeout: 1000 });
+    await expect(page.locator('#custom')).toBeHidden({ timeout: 1000 });
+    await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 });
+    await expect(page.locator('.modal:visible')).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 60_000 });
+}
+
+async function newIsland(page: Page) {
+  await page.click('#bNew');
+  await page.locator('#bCreate').click();
+  await arrive(page);
+}
+
+async function walk(page: Page, keys = ['w', 'a', 's', 'd']) {
+  for (const k of keys) { await page.keyboard.down(k); await page.waitForTimeout(700); await page.keyboard.up(k); }
+}
+
+test('sign up, make an island, play, leave and rejoin', async ({ page }) => {
+  const errors = await open(page);
+  await signUp(page, 'Tester');
+  await newIsland(page);
+  await walk(page);
+  for (const k of ['e', 'Escape', 'm', 'Escape']) { await page.keyboard.press(k); await page.waitForTimeout(400); }
+
+  // "Leave island" sits in the passport; its handler is a document-level click listener
+  await page.locator('[data-go="leave"]').first().dispatchEvent('click');
+  await page.locator('#bLeave').click();
+  await expect(page.locator('#title')).toBeVisible();
+
+  const recent = page.locator('#recent button:visible').first();
+  await expect(recent).toBeVisible();
+  await recent.click();
+  await arrive(page);
+  await walk(page, ['w']);
+  expect(errors).toEqual([]);
+});
+
+async function player(browser: Browser, name: string) {
+  const ctx = await browser.newContext({ viewport: { width: 1000, height: 600 } });
+  const page = await ctx.newPage();
+  const net = { binIn: 0, binOut: 0, kinds: new Set<string>() };
+  page.on('websocket', (ws) => {
+    ws.on('framereceived', (f) => { if (typeof f.payload === 'string') net.kinds.add(JSON.parse(f.payload).t); else net.binIn++; });
+    ws.on('framesent', (f) => { if (typeof f.payload !== 'string') net.binOut++; });
+  });
+  const errors = await open(page);
+  await signUp(page, name);
+  return { page, net, errors, ctx };
+}
+
+test('two players meet on one island', async ({ browser }) => {
+  const A = await player(browser, 'Alpha');
+  await newIsland(A.page);
+  const code = await A.page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('th_islands') || '{}')).find((k) => k !== 'DEMO'));
+  expect(code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
+
+  const B = await player(browser, 'Bravo');
+  await B.page.click('#bJoin');
+  await B.page.fill('#iCode', code!);
+  await B.page.click('#bGo');
+  await arrive(B.page);
+  await walk(B.page, ['d']);
+  await walk(A.page, ['w']);
+
+  await expect(A.page.locator('body')).toContainText('Bravo');
+  await expect.poll(() => A.net.binIn).toBeGreaterThan(0);
+  await expect.poll(() => B.net.binIn).toBeGreaterThan(0);
+  expect(A.net.binOut).toBeGreaterThan(0);
+  expect(B.net.binOut).toBeGreaterThan(0);
+  expect([...A.net.kinds]).toContain('join');
+  expect(A.errors).toEqual([]);
+  expect(B.errors).toEqual([]);
+  await A.ctx.close(); await B.ctx.close();
+});
+
+test('sound plays after the first tap', async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).__src = 0;
+    const o = AudioContext.prototype.createBufferSource;
+    AudioContext.prototype.createBufferSource = function (this: AudioContext) { (window as any).__src++; return o.call(this); };
+  });
+  const errors = await open(page);
+  await expect(page.locator('#aName')).toBeVisible();
+  for (let i = 0; i < 6; i++) {
+    await page.mouse.click(600, 400);
+    const btn = page.locator('button:visible').first();
+    if (await btn.count()) await btn.click({ timeout: 2000 }).catch(() => {});
+    await page.waitForTimeout(400);
+  }
+  await expect.poll(() => page.evaluate(() => (window as any).__src)).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});

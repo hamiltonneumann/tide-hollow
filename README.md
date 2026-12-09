@@ -11,7 +11,7 @@ A cosy, landscape-only island game prototype. You create an account, wake up on 
 ## Layout
 
 - `client/`: the game. `client/index.html` holds the page and styles. The game code is strict TypeScript with three.js r128 from npm, in `client/src/`: `main.ts` boots the game and runs the frame loop, and the rest is split by area into `core/` (shared state, helpers, input), `save/` (device storage), `net/` (server protocol, online rooms, offline play), `render/` (renderer, lights, materials, effects), `world/` (terrain, ground, weather, buildings), `entities/` (characters, Thomas, critters), `camera/`, `audio/`, `town/` (roles and meetings), `ui/` (menus and panels) and `flow/` (title and island entry). `scripts/` holds the tools used to split `main.ts` and the load-order check run by the build, and `client/public/` the icons and manifest
-- `package.json`, `vite.config.ts`, `tsconfig.json`: the build. `npm run dev` plays it locally, `npm test` runs the tests in `client/test/`, `npm run build` type-checks, tests and writes `dist/`
+- `package.json`, `vite.config.ts`, `tsconfig.json`: the build. `npm run dev` plays it locally, `npm test` runs the tests in `client/test/`, `npm run build` type-checks, tests and writes `dist/`; after a build, `npm run e2e` plays the game in a browser against the local Worker (`e2e/`, also run on every pull request)
 - `server/`: Cloudflare Worker + Durable Object room server ([server/README.md](server/README.md))
 - `apps-script/`: Google Sheets database script ([apps-script/README.md](apps-script/README.md))
 - `.github/workflows/deploy.yml`: builds the game and deploys `server/` and `dist/` to Cloudflare on every push to main
