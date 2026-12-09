@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* The party (phase 2 split from main.ts, code moved verbatim): other players and test friends as bots. */
 import * as THREE from 'three';
 import { game } from '../core/state';
@@ -35,20 +34,20 @@ export function hostOf(){return(game.hostId&&game.party.find(p=>p.id===game.host
 export const COIN_SVG='<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.4" fill="#ffcf4a" stroke="#3a2342" stroke-width="2"/><circle cx="10" cy="10" r="5.4" fill="none" stroke="#e0a325" stroke-width="1.4"/><path d="M12 7.6a3 3 0 1 0 0 4.8" fill="none" stroke="#a8701a" stroke-width="1.8" stroke-linecap="round"/></svg>';
 export const HP_BASE=100;
 /* health: everyone starts at 100/100 (no combat yet, so it stays full) */
-export function renderHUD(){const seen=new Set([...document.querySelectorAll('#hud .pb')].map(e=>e.dataset.id));
+export function renderHUD(){const seen=new Set([...document.querySelectorAll<HTMLElement>('#hud .pb')].map(e=>e.dataset.id));
  $('#hud').innerHTML=[...game.party].sort((a,b)=>(b.you?1:0)-(a.you?1:0)).map(p=>{const a=p.you?game.P.app:p.app,lv=p.you?game.P.level:p.level,xp=p.you?game.P.xp/need(game.P.level)*100:p.xp,hpMax=p.you?(game.P.hpMax||HP_BASE):(p.hpMax||HP_BASE),hp=Math.max(0,Math.min(hpMax,p.you?(game.P.hp??hpMax):(p.hp??hpMax)));
   if(!p.you)return`<div class="pb mini ${seen.has(p.id)?'seen':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.name)}: open passport"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="pn">${roleOf(p.id)==='mayor'?crown:roleOf(p.id)==='co_mayor'?star:''}<span>${esc(p.name)}</span></div></div>`;
   return`<div class="mecol"><div class="pb ${p.you?'me':''} ${seen.has(p.id)?'seen':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.you?(game.P.username||'You'):p.name)}: open passport"><div class="av pic"><img alt="" src="${headPic(a)}"></div>${p.you&&game.P.wNew&&game.P.wNew.length?'<i class="nb"></i>':''}<div class="pi"><div class="pn">${roleOf(p.id)==='mayor'?crown:roleOf(p.id)==='co_mayor'?star:''}<span class="nm">${esc(p.you?(game.P.username||'You'):p.name)}</span><span class="lv">Lv ${lv}</span></div><div class="bar hp"><b style="width:${(hp/hpMax*100).toFixed(1)}%"></b><i>${hp}/${hpMax}</i></div><div class="bar"><b style="width:${xp.toFixed(1)}%"></b></div></div></div><div class="money" aria-label="${(game.P.coins||0)} coins">${COIN_SVG}<span>${(game.P.coins||0).toLocaleString()}</span></div></div>`}).join('');
  const fc=$('#fCount');if(fc)fc.textContent=game.party.length+' of 4';renderPassDot()}
-export function addBot(name,app,host){if(game.party.length>=4){toast('This island is full (4 of 4)');return}
- const r=Math.random;const b={id:uid(),name:name||pick(r,FRIENDS.filter(n=>!game.party.some(p=>p.name===n))),home:islandName(r),app:app||randomApp(),level:1+Math.floor(r()*12),xp:r()*90,joined:Date.now()};
+export function addBot(name?: string,app?: any,host?: boolean){if(game.party.length>=4){toast('This island is full (4 of 4)');return}
+ const r=Math.random;const b: any={id:uid(),name:name||pick(r,FRIENDS.filter(n=>!game.party.some(p=>p.name===n))),home:islandName(r),app:app||randomApp(),level:1+Math.floor(r()*12),xp:r()*90,joined:Date.now()};
  b.c=buildChar(b.app,b.name);{const sp=game.dock?{...dockW(DOCK_L-1,0),y:.42}:spawnPt();b.pos=new THREE.Vector3(sp.x,sp.y,sp.z)}b.c.g.position.copy(b.pos);scene.add(b.c.g);b.tgt=null;b.wait=1;
  game.bots.push(b);game.party.push(b);DB.session(game.island.code,'join',b.name);if(!host)toast(b.name+' hopped off the boat!');renderHUD()}
-export function removeBot(id){const i=game.party.findIndex(p=>p.id===id);if(i<0)return;const was=hostOf();const b=game.party[i];game.party.splice(i,1);
+export function removeBot(id: string){const i=game.party.findIndex(p=>p.id===id);if(i<0)return;const was=hostOf();const b=game.party[i];game.party.splice(i,1);
  const bi=game.bots.indexOf(b);if(bi>=0){scene.remove(b.c.g);game.bots.splice(bi,1)}DB.session(game.island.code,'leave',b.name);toast(b.name+' sailed home');
  const nh=hostOf();if(was!==nh&&nh){DB.session(game.island.code,'host_key',nh.you?game.P.username:nh.name)}renderHUD()}
-export function botGrab(b,d){if(!game.drops.includes(d))return;b.c.act=null;startAct(b.c,'whack',()=>{});removeDrop(d.id);if(d.k!=='map')setHeld(b.c,d.k);toast(b.name+' picked up '+(d.mine?'your ':'the ')+INAME[d.k].toLowerCase())}
-export function updateBots(dt){for(const b of game.bots){let moving=false;
+export function botGrab(b: any,d: any){if(!game.drops.includes(d))return;b.c.act=null;startAct(b.c,'whack',()=>{});removeDrop(d.id);if(d.k!=='map')setHeld(b.c,d.k);toast(b.name+' picked up '+(d.mine?'your ':'the ')+INAME[d.k].toLowerCase())}
+export function updateBots(dt: number){for(const b of game.bots){let moving=false;
  if(game.hall&&game.hall.phase==='meet'&&hallBot(b,dt))continue;/* everyone at the meeting sits, on every screen */
  if(b.net){const age=Math.min(.35,(performance.now()-b.t0)/1000),px=b.tx+b.vx*age,pz=b.tz+b.vz*age;// predict ahead from last velocity
   const dx=px-b.pos.x,dz=pz-b.pos.z,d=Math.hypot(dx,dz);if(d>6){b.pos.x=px;b.pos.z=pz}else{const k=Math.min(1,dt*14);b.pos.x+=dx*k;b.pos.z+=dz*k}
@@ -56,7 +55,7 @@ export function updateBots(dt){for(const b of game.bots){let moving=false;
   if(b.jy>0||b.vy>0){b.vy-=26*dt;b.jy=Math.max(0,b.jy+b.vy*dt);if(b.jy===0){b.vy=0;b.c.air=-1}}
   if(moving&&b.c.emote&&b.c.emote.k!=='wave')b.c.emote=null;
   b.c.swim=isSwim(b.pos.x,b.pos.z)&&!(b.jy>0);b.c.swimMove=moving;b.pos.y=baseY(b,dt)+(b.jy||0);b.c.g.position.copy(b.pos);animChar(b.c,dt,moving&&!(b.jy>0));continue}
- if(!b.tgt&&game.drops.length&&performance.now()>(b.lookT||0)){b.lookT=performance.now()+2000+Math.random()*3000;const d=game.drops.find(q=>performance.now()-q.born>5000&&!game.bots.some(o=>o.tgt&&o.tgt.drop===q));if(d)b.tgt={x:d.x,z:d.z,drop:d}}
+ if(!b.tgt&&game.drops.length&&performance.now()>(b.lookT||0)){b.lookT=performance.now()+2000+Math.random()*3000;const d=game.drops.find((q: any)=>performance.now()-q.born>5000&&!game.bots.some(o=>o.tgt&&o.tgt.drop===q));if(d)b.tgt={x:d.x,z:d.z,drop:d}}
  if(!b.tgt){b.wait-=dt;if(b.wait<=0){let x,z,k=0;do{const a=Math.random()*6.28,d=Math.random()*30;[x,z]=polar(d,a);k++}while((near(x,z,game.colliders,.8)||!walkable(x,z))&&k<20);b.tgt={x,z}}}
  else{const dx=b.tgt.x-b.pos.x,dz=b.tgt.z-b.pos.z,d=Math.hypot(dx,dz);if(d<.4){if(b.tgt.drop)botGrab(b,b.tgt.drop);b.tgt=null;b.wait=1+Math.random()*3}else{const sp=3.2*dt;let nx=b.pos.x+dx/d*sp,nz=b.pos.z+dz/d*sp;[nx,nz]=resolve(nx,nz,.45);
   if(Math.hypot(nx-b.pos.x,nz-b.pos.z)<sp*.3){b.stuck=(b.stuck||0)+dt;if(b.stuck>1){b.tgt=null;b.stuck=0}}b.pos.x=nx;b.pos.z=nz;moving=true;b.c.g.rotation.y=Math.atan2(dx,dz)}}

@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* Your player profile (phase 2 split from main.ts, code moved verbatim): loading and fixing the saved profile, pockets, the world reset, levels and saving. */
 import { game } from '../core/state';
 import { ROOM } from '../world/terrain';
@@ -25,7 +24,7 @@ game.P.ward=game.P.ward||{shirt:['tee'],pants:['pants'],shoes:['sneakers'],hat:[
 game.P.wNew=game.P.wNew||[];
 /* 2 pockets you always have, plus 4 backpack slots once you wear a backpack (P.pack). null = empty */
 export const POCKETS=2,INV_N=6;
-{const ok=k=>k==='axe'||k==='camera'||k==='map'||k==='backpack';let inv=Array.isArray(game.P.inv)?game.P.inv.slice(0,INV_N).map(k=>ok(k)?k:null):[];while(inv.length<INV_N)inv.push(null);
+{const ok=(k: string)=>k==='axe'||k==='camera'||k==='map'||k==='backpack';let inv=Array.isArray(game.P.inv)?game.P.inv.slice(0,INV_N).map((k: string)=>ok(k)?k:null):[];while(inv.length<INV_N)inv.push(null);
  if((game.P.invV|0)<4){/* 2026-12-06: everyone starts over with empty pockets and gets the starter backpack from Thomas */inv=inv.map(()=>null);game.P.pack=null;game.P.metThomas=false;game.P.gotKit=false;game.P.tipN=0;game.P.thomasQ=[];game.P.invV=4}game.P.inv=inv}
 /* world reset (hamilton 2026-12-06): every island, kit and item starts over; your account, looks, level, friends and photos stay */
 export const WORLD_EPOCH=2;
@@ -35,6 +34,6 @@ game.P.eq=null;
 /* settings (moved here from the passport so they exist before any module reads them) */
 game.P.set=Object.assign({sound:true,keepBag:false},game.P.set||{});
 /* you always arrive on an island empty-handed */
-export const need=l=>Math.round(30*Math.pow(l,1.35));
+export const need=(l: number)=>Math.round(30*Math.pow(l,1.35));
 export let lastSave=0;
-export function save(why,force){NET.stats();const n=Date.now();if(force||n-lastSave>6000){DB.savePlayer(game.P,why);lastSave=n}else store.set('th_player',game.P)}
+export function save(why?: string,force?: boolean){NET.stats();const n=Date.now();if(force||n-lastSave>6000){DB.savePlayer(game.P,why);lastSave=n}else store.set('th_player',game.P)}

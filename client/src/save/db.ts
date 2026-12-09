@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* The local save database (phase 2 split from main.ts, code moved verbatim): islands, players and an activity log in localStorage, shaped like the Google Sheets rows the server keeps. */
 import { store } from './store';
 import { game } from '../core/state';
@@ -12,14 +11,14 @@ import { newCode, hash } from '../core/util';
 // Everyone shares the same eyes, nose and smile now: only boy/girl, hair, height and colours are chosen. Older looks default to boy.
 
 /* ---------- Sheets stub ---------- */
-export const DB={log:store.get('th_log',[]),
- op(sheet,action,row){this.log.unshift({t:new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'}),sheet,action,row});this.log.length=Math.min(this.log.length,40);store.set('th_log',this.log)},
- islands(){return store.get('th_islands',{})},
- putIsland(is){const all=this.islands();all[is.code]=is;store.set('th_islands',all)},
- dropIsland(code){const all=this.islands();delete all[code];store.set('th_islands',all);const tw=store.get('th_town',null);if(tw&&tw.code===code){store.set('th_town',null);if(game.island&&game.island.title&&game.island.code===code)game.island=null}},
- createIsland(name,owner){const code=newCode();const is={code,name,seed:hash(code),owner,created:Date.now(),items:[]};this.putIsland(is);this.op('Islands','append',{island_code:code,name,owner_id:owner,seed:is.seed});return is},
- getIsland(code){const all=this.islands();this.op('Islands','lookup',{island_code:code});return all[code]||null},
- saveIsland(is,why){this.putIsland(is);this.op('Islands','update',{island_code:is.code,items:is.items.length,why})},
- savePlayer(p,why){store.set('th_player',p);this.op('Players','upsert',{player_id:p.id,username:p.username,level:p.level,why})},
- session(code,action,who){this.op('Sessions',action,{island_code:code,player:who})}
+export const DB={log:store.get<any[]>('th_log',[]),
+ op(sheet: string,action: string,row: any){this.log.unshift({t:new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'}),sheet,action,row});this.log.length=Math.min(this.log.length,40);store.set('th_log',this.log)},
+ islands(): Record<string, any>{return store.get<Record<string, any>>('th_islands',{})},
+ putIsland(is: any){const all=this.islands();all[is.code]=is;store.set('th_islands',all)},
+ dropIsland(code: string){const all=this.islands();delete all[code];store.set('th_islands',all);const tw=store.get<any>('th_town',null);if(tw&&tw.code===code){store.set('th_town',null);if(game.island&&game.island.title&&game.island.code===code)game.island=null}},
+ createIsland(name: string,owner: string){const code=newCode();const is={code,name,seed:hash(code),owner,created:Date.now(),items:[]};this.putIsland(is);this.op('Islands','append',{island_code:code,name,owner_id:owner,seed:is.seed});return is},
+ getIsland(code: string){const all=this.islands();this.op('Islands','lookup',{island_code:code});return all[code]||null},
+ saveIsland(is: any,why?: string){this.putIsland(is);this.op('Islands','update',{island_code:is.code,items:is.items.length,why})},
+ savePlayer(p: any,why?: string){store.set('th_player',p);this.op('Players','upsert',{player_id:p.id,username:p.username,level:p.level,why})},
+ session(code: string,action: string,who: string){this.op('Sessions',action,{island_code:code,player:who})}
 };
