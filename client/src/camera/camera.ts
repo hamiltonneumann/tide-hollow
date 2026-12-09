@@ -3,7 +3,7 @@
 // Moved out of main.ts unchanged (migration phase 2); strict types come in a later pass.
 // @ts-nocheck
 import * as THREE from 'three';
-import { clamp, lerp } from '../core/util';
+import { clamp, lerp, $ } from '../core/util';
 import { game } from '../core/state';
 import { gW, gH } from '../core/screen';
 import { sticks } from '../core/input';
