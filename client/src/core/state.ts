@@ -42,10 +42,40 @@ export interface GameState {
   dock: { x: number; z: number; rot: number; c: number; s: number } | null;
   /** Placed bridges, with their deck shape (see world/terrain bridgeY). */
   bridges: any[];
+  /** The town meeting in the hall, while one is on. */
+  hall: any;
+  /** Built rooms (scene groups) for a home and the town hall, made once on first visit. */
+  roomG: any;
+  hallG: any;
+  /** The paper map is open. */
+  mapOpen: boolean;
+  /** Character builder: how far you've spun the preview, and the look being edited. */
+  cYaw: number;
+  A: any;
+  /** Something being placed (a building, sign or object) and the permit being placed, if any. */
+  placing: any;
+  hp: any;
+  /** Things you bump into, and the island's trees. */
+  colliders: any[];
+  trees: any[];
+  /** Placed objects (lamps, fountains, bridges...) with their scene groups. */
+  objList: any[];
+  /** The town hall once built; players' homes and Thomas's, by id. */
+  townhall: any;
+  houses: Record<string, any>;
+  npcHouses: Record<string, any>;
+  /** Screen: true when the game is turned sideways on a portrait screen; the measured viewport; the safe-area top inset. */
+  ROT: boolean;
+  VW: number;
+  VH: number;
+  SAFE_T: number;
 }
 
 export const game: GameState = {
   mode: 'load', paused: false, P: null, island: null, me: null, party: [], bots: [], hostId: null,
   indoor: null, RM: null, T: 0, touchMode: false, thomas: null, civic: null,
   S: { a: 0, b: 0, c: 0 }, dock: null, bridges: [],
+  hall: null, roomG: null, hallG: null, mapOpen: false, cYaw: 0, A: null, placing: null, hp: null,
+  colliders: [], trees: [], objList: [], townhall: null, houses: {}, npcHouses: {},
+  ROT: false, VW: 0, VH: 0, SAFE_T: 0,
 };
