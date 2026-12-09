@@ -22,6 +22,7 @@ import { openModal } from '../ui/modals';
 import { stopEmote } from './emotes';
 import { keys } from '../core/keys';
 import { koHold, moveScale, swordAction } from './combat';
+import { knockFruit, eatFruit } from './fruit';
 
 /* ---------- player ---------- */
 /* the world is a grid of 1 m cells: trees take a cell, a house takes 4 by 4 */
@@ -96,6 +97,7 @@ export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;i
  if(swordAction(!!(target&&!target.nohit&&!target.sign&&!target.cat&&(target.door||target.townhall||target.mail||target.seat||target.stand||target.board||target.desk))))return;/* sword out: the action button swings it */
  {const dp=nearDrop();if(dp&&!(game.P.eq==='camera'&&game.me.c.camT>2.1)){pickUp(dp);return}}/* camera held but not raised still picks things up */
  if(game.P.eq==='camera'){snap();return}
+ if(game.P.eq==='fruit'&&!(target&&(target.door||target.townhall||target.mail||target.seat||target.stand))){eatFruit();return}/* holding fruit: eat one */
  if(target&&target.mail){openMailbox();return}
  if(target&&target.townhall){enterHome(game.townhall);return}
  if(target&&target.desk){openTown();return}
@@ -111,7 +113,7 @@ export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;i
  if(game.me.c.act)return;
  const t=target&&!target.sign&&!target.nohit?target:null;stopEmote();
  startAct(game.me.c,'whack',()=>{if(t)hitTree(t)});NET.fx(4)}
-export function hitTree(t: any){shakeTree(t);NET.fx(3,game.trees.indexOf(t));if(t.rest<=0){t.rest=20}}
+export function hitTree(t: any){shakeTree(t);knockFruit(t);NET.fx(3,game.trees.indexOf(t));if(t.rest<=0){t.rest=20}}
 // Axe: press again during a swing to chain a 3-hit combo (slash, spinning sweep, leap slam)
 export function swingAxe(){const a=game.me!.c.act;if(a){if(a.k.startsWith('axe')&&a.t>a.dur*.45)game.me!.comboQ=true;return}stopEmote();
  const chain=performance.now()-(game.me!.c.lastEnd||0)<450&&game.me!.lastAxe;const n=chain?game.me!.lastAxe!%3+1:1;game.me!.lastAxe=n;

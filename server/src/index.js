@@ -238,7 +238,7 @@ export class Island extends DurableObject {
       if (!p || !p.ready || raw.byteLength > 16 || raw.byteLength % 2) return;
       const a = new Int16Array(raw), k = a[0];
       if (k === 1 && a.length === 6) { p.x = a[1] / 100; p.z = a[2] / 100; p.yaw = a[3] / 100; }
-      else if (k === 2 && a.length === 3 && a[1] >= 1 && a[1] <= 12) { if (a[1] === 7) p.eq = a[2] >= 0 && a[2] <= 5 ? a[2] : 0; if (a[1] === 11) p.in = a[2] > 0 ? a[2] : 0; } // 11: inside a home (hidden), remembered for late joiners // held item is remembered for late joiners
+      else if (k === 2 && a.length === 3 && a[1] >= 1 && a[1] <= 12) { if (a[1] === 7) p.eq = a[2] >= 0 && a[2] <= 7 ? a[2] : 0; if (a[1] === 11) p.in = a[2] > 0 ? a[2] : 0; } // 11: inside a home (hidden), remembered for late joiners // held item is remembered for late joiners
       else return;
       const out = new Int16Array(a.length + 1); out[0] = k; out[1] = p.slot; out.set(a.subarray(1), 2);
       for (const [w, q] of this.players) if (w !== ws && q.ready) try { w.send(out); } catch {}
@@ -362,7 +362,7 @@ export class Island extends DurableObject {
         break;
       }
       case 'drop': { // an item set down on the ground: everyone sees it, anyone can pick it up (not saved with the island)
-        const k = ['sign', 'axe', 'camera', 'map', 'backpack'].includes(m.k) ? m.k : null, x = +m.x, z = +m.z;
+        const k = ['sign', 'axe', 'camera', 'map', 'backpack', 'sword'].includes(m.k) ? m.k : null, x = +m.x, z = +m.z;
         if (!k || !/^d_[a-z0-9]{4,16}$/.test(String(m.id || '')) || !Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 60 || Math.abs(z) > 60 || this.drops.length >= 60 || this.drops.some(d => d.id === m.id)) { if (k && m.id) this.send(ws, { t: 'drop_no', id: String(m.id).slice(0, 24), k }); return; } // refused: the sender gets it back
         const d = { id: m.id, k, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, by: p.id, at: Date.now() };
         this.liveDrops(); this.drops.push(d);
@@ -375,6 +375,11 @@ export class Island extends DurableObject {
         const [d] = this.drops.splice(i, 1);
         this.send(ws, { t: 'pick', id: d.id, k: d.k, ok: true });
         this.others(ws, { t: 'drop', op: 'remove', id: d.id, by: p.id, name: p.name });
+        break;
+      }
+      case 'foe': { // shared enemies (co-op): the lowest-slot player runs them and sends their state and actions; others send their hits. Passed along, small and stamped with the sender
+        const s = JSON.stringify(m); if (s.length > 1500) break;
+        this.others(ws, { t: 'foe', e: m.e, s: m.s, h: m.h, a: m.a, by: p.id });
         break;
       }
       case 'hall': this.onHall(ws, p, m); break;

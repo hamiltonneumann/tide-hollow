@@ -55,6 +55,7 @@ export const RX: Record<string, any>={
  swish:[['n',0,.11,.16,1400,5200,1100]],
  whack:[['n',0,.014,.55,9000,9000,3500],['n',0,.05,.45,5200,1800,900],['t',0,.09,.4,230,60,'q']],
  hurt:[['t',0,.12,.22,320,140,'q'],['n',0,.05,.22,2600,900]],
+ munch:[0,.11,.22].map(d=>['n',d,.07,.3,2400,900,500]),
  pop:[['n',0,.025,.7,6000,2500,800],['t',0,.07,.35,1100,160,'s'],['n',.04,.4,.14,900,220,150]]};
 [1,1.12,1.26,1.5,1.68,2].forEach((k,i)=>RX['blip'+i]=[['t',0,.065,.09,340*k,340*k*1.06,'r']]);
 export function sndRender(rec: any[]){const sr=audio.AC!.sampleRate,len=Math.max(...rec.map((l: any[])=>l[1]+l[2]))+.02,N=Math.ceil(len*sr),out=new Float32Array(N);let seed=12345;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x3fffffff-1};

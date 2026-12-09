@@ -2,12 +2,12 @@
 // come back; two players on one island; and sound. Each test fails on any uncaught page error.
 import { test, expect, type Page, type Browser } from '@playwright/test';
 
-async function open(page: Page) {
+async function open(page: Page, path = '/') {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   // keep the tests offline from Google
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
-  await page.goto('/');
+  await page.goto(path);
   return errors;
 }
 
@@ -63,7 +63,7 @@ test('sign up, make an island, play, leave and rejoin', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-async function player(browser: Browser, name: string) {
+async function player(browser: Browser, name: string, path = '/') {
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 600 } });
   const page = await ctx.newPage();
   const net = { binIn: 0, binOut: 0, kinds: new Set<string>() };
@@ -71,7 +71,7 @@ async function player(browser: Browser, name: string) {
     ws.on('framereceived', (f) => { if (typeof f.payload === 'string') net.kinds.add(JSON.parse(f.payload).t); else net.binIn++; });
     ws.on('framesent', (f) => { if (typeof f.payload !== 'string') net.binOut++; });
   });
-  const errors = await open(page);
+  const errors = await open(page, path);
   await signUp(page, name);
   return { page, net, errors, ctx };
 }
@@ -132,10 +132,42 @@ test('sword: draw, sneak up behind a stranger and strike', async ({ browser }) =
   // stand 2.5 m behind the first stranger, facing its back, then draw and swing
   await page.evaluate(() => { const D = (window as any).thDebug, f = D.foes[0], me = D.game.me; f.wait = 99; f.tgt = null;
     me.pos.set(f.pos.x - Math.sin(f.yaw) * 2.5, me.pos.y, f.pos.z - Math.cos(f.yaw) * 2.5); me.yaw = f.yaw; });
-  await page.keyboard.press('KeyF');
+  // the sword starts in the first pocket: hold it to draw it, then the action button swings
+  await page.keyboard.press('Digit1');
   await expect.poll(() => page.evaluate(() => !!(window as any).thDebug.game.me.c.swIn)).toBe(true);
-  await page.keyboard.press('KeyF');
+  await page.keyboard.press('KeyE');
   await expect.poll(() => page.evaluate(() => Math.min(...(window as any).thDebug.foes.map((f: any) => f.hp)))).toBeLessThan(60);
   expect(errors).toEqual([]);
   await ctx.close();
+});
+
+test('co-op: two players see and fight the same strangers', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const A = await player(browser, 'Hosta', '/?debug');
+  await newIsland(A.page);
+  const code = await A.page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('th_islands') || '{}')).find((k) => k !== 'DEMO'));
+  const B = await player(browser, 'Guesto', '/?debug');
+  await B.page.click('#bJoin');
+  await B.page.fill('#iCode', code!);
+  await B.page.click('#bGo');
+  await arrive(B.page);
+  const foesOf = (p: Page) => p.evaluate(() => (window as any).thDebug.foes.map((f: any) => [f.pos.x, f.pos.z, f.hp]));
+  // B follows A's strangers: same places
+  await expect(async () => {
+    const [a, b] = [await foesOf(A.page), await foesOf(B.page)];
+    expect(b.length).toBe(a.length);
+    for (let i = 0; i < a.length; i++) expect(Math.hypot(a[i][0] - b[i][0], a[i][1] - b[i][1])).toBeLessThan(1.5);
+  }).toPass({ timeout: 30_000 });
+  // B sneaks up and strikes: A sees the damage
+  await B.page.evaluate(() => { const D = (window as any).thDebug, f = D.foes[0], me = D.game.me;
+    me.pos.set(f.pos.x - Math.sin(f.yaw) * 2.2, me.pos.y, f.pos.z - Math.cos(f.yaw) * 2.2); me.yaw = f.yaw; });
+  await B.page.keyboard.press('Digit1');
+  await expect.poll(() => B.page.evaluate(() => !!(window as any).thDebug.game.me.c.swIn)).toBe(true);
+  await B.page.evaluate(() => { const D = (window as any).thDebug, f = D.foes[0], me = D.game.me;
+    me.pos.set(f.pos.x - Math.sin(f.yaw) * 2.2, me.pos.y, f.pos.z - Math.cos(f.yaw) * 2.2); me.yaw = f.yaw; });
+  await B.page.keyboard.press('KeyE');
+  await expect.poll(async () => Math.min(...(await foesOf(A.page)).map((f: number[]) => f[2])), { timeout: 15_000 }).toBeLessThan(60);
+  expect(A.errors).toEqual([]);
+  expect(B.errors).toEqual([]);
+  await A.ctx.close(); await B.ctx.close();
 });

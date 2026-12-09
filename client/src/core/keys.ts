@@ -12,7 +12,6 @@ import { sticks } from './input';
 import { mapTapAt } from '../ui/islandmap';
 import { $ } from './util';
 import { toggleEmotes } from '../entities/emotes';
-import { swordKey, sheathe } from '../entities/combat';
 
 /* ---------- input ---------- */
 export const keys: Record<string, boolean>={};
@@ -21,7 +20,7 @@ if(matchMedia('(pointer:coarse)').matches)document.documentElement.classList.add
 addEventListener('keydown',e=>{if((e.target as HTMLElement).tagName==='INPUT'||(e.target as HTMLElement).tagName==='TEXTAREA')return;keys[e.code]=true;if(game.mode!=='play'||game.paused)return;
  if(e.code==='Escape'&&game.placing){equip(null);return}
  if(e.code==='KeyR'&&canRot()){rotateBuild();return}
- if(e.code==='KeyI'){toggleBag();return}if(e.code==='KeyT'){toggleEmotes();return}if(e.code==='KeyQ'){if(game.me&&game.me.c.swD){sheathe();return}equip(null);return}if(e.code==='KeyF'){if(!e.repeat)swordKey();return}
+ if(e.code==='KeyI'){toggleBag();return}if(e.code==='KeyT'){toggleEmotes();return}if(e.code==='KeyQ'){equip(null);return}
  if(/^Digit[1-6]$/.test(e.code)){const k=game.P.inv[+e.code.slice(5)-1];if(k)equip(k);return}
  if(e.code==='Space'){e.preventDefault();if(!e.repeat)jump()}if(e.code==='KeyE'||e.code==='Enter'){e.preventDefault();doAction()}if(e.code==='Escape')openMine()});
 addEventListener('keyup',e=>{keys[e.code]=false});
