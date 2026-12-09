@@ -69,7 +69,7 @@ export function makeTerrain(){gPaint();if(!G.htex){G.htex=new THREE.DataTexture(
  const t=new THREE.Mesh(geo,m);t.receiveShadow=true;t.userData.noFelt=true;G.mesh=t;return t}
 /* where you arrive: the dock, or the town hall when there's no dock, else the middle of the island */
 export function spawnPt(){if(game.dock){const p=dockW(2,0);return{x:p.x,z:p.z,y:.42,yaw:Math.atan2(-game.dock.c,game.dock.s)}}if(game.civic&&game.civic.th){const x=game.civic.th.x,z=game.civic.th.z+3.6;return{x,z,y:groundY(x,z),yaw:0}}return{x:0,z:0,y:groundY(0,0),yaw:0}}
-export function toSpawn(){const s=spawnPt();game.me.pos.set(s.x,s.y,s.z);game.me.yaw=s.yaw;game.me.by=undefined}
+export function toSpawn(){const s=spawnPt();game.me!.pos.set(s.x,s.y,s.z);game.me!.yaw=s.yaw;game.me!.by=undefined}
 /* does a W x D box centred at x,z (half sizes) touch the dock or its ramp? */
 export function nearDock(x: number,z: number,hw: any,hd: any,d0=game.dock){if(!d0)return false;const c=Math.cos(d0.rot||0),s=Math.sin(d0.rot||0);for(let u=-1.6;u<=DOCK_L;u+=.5)for(const v of[-1.55,0,1.55]){const px=d0.x+u*c+v*s,pz=d0.z-u*s+v*c;if(Math.abs(px-x)<hw&&Math.abs(pz-z)<hd)return true}return false}
 export function dockMesh(ghost: boolean){const dk=new THREE.Group(),M=(c: any)=>{const m=tm(c);if(!ghost)return m;const q=m.clone();q.transparent=true;q.opacity=.55;q.depthWrite=false;return q};

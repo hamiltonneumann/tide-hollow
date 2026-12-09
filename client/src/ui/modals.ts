@@ -23,9 +23,9 @@ document.addEventListener('click',e=>{const t=(e.target as Element).closest('but
  if(t.dataset.kick)removeBot(t.dataset.kick)});
 document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModals()}));
 $('#bSim').onclick=()=>{addBot();renderFList()};
-export function inviteText(){return`Hey! Come hang out on my island, ${game.island.name} Open Tidehollow, tap "Join a friend's island" and type in code ${game.island.code}. There's a spot on the dock with your name on it!`}
-export function openShare(){$('#sName').textContent=game.island.name;$('#sCode').textContent=game.island.code;$('#sInvite').textContent=inviteText();$('#copied').textContent='';openModal('mShare');DB.op('Islands','read_code',{island_code:game.island.code})}
+export function inviteText(){return`Hey! Come hang out on my island, ${game.island!.name} Open Tidehollow, tap "Join a friend's island" and type in code ${game.island!.code}. There's a spot on the dock with your name on it!`}
+export function openShare(){$('#sName').textContent=game.island!.name;$('#sCode').textContent=game.island!.code;$('#sInvite').textContent=inviteText();$('#copied').textContent='';openModal('mShare');DB.op('Islands','read_code',{island_code:game.island!.code})}
 export async function copy(txt: string){try{await navigator.clipboard.writeText(txt);$('#copied').textContent='Copied! Paste it to a friend.'}catch(e){const r=document.createRange();r.selectNodeContents($('#sInvite'));const s=getSelection()!;s.removeAllRanges();s.addRange(r);$('#copied').textContent='Copy was blocked here, so the invite is selected: copy it yourself.'}}
 $('#bCopy').onclick=()=>copy(inviteText());
-$('#bCopyCode').onclick=()=>copy(game.island.code);
+$('#bCopyCode').onclick=()=>copy(game.island!.code);
 $('#bLeave').onclick=()=>{if(game.hall&&game.hall.by!==myId()){toast('You can leave once the town meeting is over');return}closeModals();leaveIsland()};

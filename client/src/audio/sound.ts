@@ -89,7 +89,7 @@ export function ambTick(dt: number){AMB.acc+=dt;if(AMB.acc<.25)return;const step
    [AMB.wg,AMB.wf]=mk('lowpass',520,.6);[AMB.bg,AMB.bf]=mk('bandpass',380,.4);[AMB.rg,AMB.rf]=mk('highpass',1400,.5)}
   const set=(p: any,v: any,k: any)=>{if(!isFinite(v))return;p.cancelScheduledValues(t);p.setTargetAtTime(v,t,k)};
   if(!play){set(AMB.wg.gain,0,.3);set(AMB.bg.gain,0,.3);set(AMB.rg.gain,0,.3);return}set(AMB.rg.gain,(game.indoor?.006:.03)*WX.k.r*(1+WX.k.s*.6),.8);/* rain on the roof, or all around you */
-  const inside=!!game.indoor,d=Math.hypot(game.me.pos.x,game.me.pos.z),shore=clamp(1-(37*shapeF(Math.atan2(game.me.pos.z,game.me.pos.x))-d)/22,.15,1),swell=.5+.5*Math.sin(game.T*.42)*Math.sin(game.T*.17+1);
+  const inside=!!game.indoor,d=Math.hypot(game.me!.pos.x,game.me!.pos.z),shore=clamp(1-(37*shapeF(Math.atan2(game.me!.pos.z,game.me!.pos.x))-d)/22,.15,1),swell=.5+.5*Math.sin(game.T*.42)*Math.sin(game.T*.17+1);
   set(AMB.wg.gain,inside?.004:.01+.035*shore*(.45+.55*swell),.3);set(AMB.wf.frequency,380+520*swell,.4);set(AMB.bg.gain,inside?.002:(.007+.006*Math.sin(game.T*.23))*(1+WX.k.s*3),.5);
   if(inside)return;const m=hostMinutes(),day=m>390&&m<1170,night=m>1230||m<330;
   if(day&&(AMB.bird-=step)<=0){AMB.bird=3+Math.random()*7;sfx('bird',1,.8+Math.random()*.45)}

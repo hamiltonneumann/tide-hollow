@@ -24,6 +24,7 @@ import { closeModals, openModal } from '../ui/modals';
 import { TRASH_SVG, openDelBox } from '../flow/flow';
 import { mailbox } from './rooms';
 import { roleOf, myId, allHomes, NPCS, myMember, nameOfId, srv, upsertMember } from '../town/roles';
+import type { TownHall } from '../core/types';
 
 /* ---------- houses ---------- */
 export function houseMesh(col: string,ghost?: boolean,wallC?: string){const g=new THREE.Group(),M=(c: any)=>{const m=tm(c);if(!ghost)return m;const q=m.clone();q.transparent=true;q.opacity=.55;q.depthWrite=false;return q};
@@ -63,7 +64,7 @@ export function updateHouses(dt: number){flushToasts();if(!game.me)return;const 
  /* walking up to a house (hamilton 2026-12-06): its owner's name pops up above YOUR head; only the closest house, within a few steps */
  let nearH=null,nd=6.2;for(const h of allHomes()){const d=Math.hypot(h.x-game.me.pos.x,h.z-game.me.pos.z);if(d<nd){nd=d;nearH=h}}
  for(const h of[...allHomes(),...(game.townhall?[game.townhall]:[])]){const free=!(game.P.eq==='camera')&&!game.hall&&game.mode==='play'&&!game.paused,on=free&&(h.townhall?Math.hypot(h.x-game.me.pos.x,h.z-game.me.pos.z)<12:h===nearH);
-  let ok=false;if(on){if(h.townhall)V.set(h.x,h.lab.y,h.z);else V.set(game.me.pos.x,game.me.pos.y+2.55,game.me.pos.z);V.project(cam);const y=(-V.y*.5+.5)*gH(),x=(V.x*.5+.5)*gW(),w=h.lab.offsetWidth||h.lw||170,hh=h.lab.offsetHeight||h.lh||42;if(h.lab.offsetWidth){h.lw=w;h.lh=hh}/* sizes kept from when it was showing, so it doesn't flicker */const hit=(x: number,y: number)=>y-hh<4||hbs.some(hb=>y>hb.top&&y-hh<hb.bottom&&x+w/2>hb.left&&x-w/2<hb.right);let lx=x,ly=y;ok=V.z<1&&!hit(lx,ly);
+  let ok=false;if(on){if(h.townhall)V.set(h.x,(h as TownHall).lab.y,h.z);else V.set(game.me.pos.x,game.me.pos.y+2.55,game.me.pos.z);V.project(cam);const y=(-V.y*.5+.5)*gH(),x=(V.x*.5+.5)*gW(),w=h.lab.offsetWidth||h.lw||170,hh=h.lab.offsetHeight||h.lh||42;if(h.lab.offsetWidth){h.lw=w;h.lh=hh}/* sizes kept from when it was showing, so it doesn't flicker */const hit=(x: number,y: number)=>y-hh<4||hbs.some(hb=>y>hb.top&&y-hh<hb.bottom&&x+w/2>hb.left&&x-w/2<hb.right);let lx=x,ly=y;ok=V.z<1&&!hit(lx,ly);
    if(!ok&&V.z<1&&!h.townhall){V.set(game.me.pos.x,game.me.pos.y+1.55,game.me.pos.z).project(cam);lx=(V.x*.5+.5)*gW()+w/2+34;ly=(-V.y*.5+.5)*gH()+hh/2;ok=!hit(lx,ly)}/* under the name boxes: it sits beside your head instead */
    if(ok){h.lab.style.left=lx+'px';h.lab.style.top=ly+'px'}}/* sits over its house; if that's under the name boxes it just hides */
   h.lab.classList.toggle('hide',!ok)}
@@ -79,10 +80,10 @@ export function dockWhy(x: number,z: number,rot: number){const c=Math.cos(rot),s
   if(game.trees.some(t=>Math.hypot(t.x-px,t.z-pz)<t.r+.3))return'A tree is in the way'}
  return''}
 /* turning (hamilton 2026-12-07): homes and docks while placing, trees before planting. Not paths, not the town hall */
-export function canRot(){return game.mode==='play'&&!game.hall&&((game.hp&&game.hp.kind!=='townhall')||(!game.hp&&!!PERMIT[game.P.eq]&&(!!PERMIT[game.P.eq].tr||!!PERMIT[game.P.eq].fe)))}
+export function canRot(){return game.mode==='play'&&!game.hall&&((game.hp&&game.hp.kind!=='townhall')||(!game.hp&&!!PERMIT[game.P.eq!]&&(!!PERMIT[game.P.eq!].tr||!!PERMIT[game.P.eq!].fe)))}
 export function renderRot(){const b=$('#bRot');if(b)b.classList.toggle('hide',!canRot());fenceBarShow()}
 export function rotateBuild(){if(!canRot())return;tapSound();if(!game.hp&&game.P.eq==='fence'){game.P.fenceRot=game.P.fenceRot?0:1;store.set('th_player',game.P);toast(game.P.fenceRot?'A lone fence now runs front to back':'A lone fence now runs side to side');return}if(game.hp){game.hp.rot=(game.hp.rot+(game.hp.kind==='dock'||game.hp.obj==='bridge'?Math.PI/4:Math.PI/2))%(Math.PI*2);updateHousePlace();return}game.P.treeRot=((game.P.treeRot||0)+Math.PI/4)%(Math.PI*2)}
-export function startHousePlace(kind='house'){if(game.hp||!game.me)return;if(OBJ_OF(kind)){objPlaceStart(OBJ_OF(kind));return}const th=kind==='townhall',npc=kind==='npchome',dk=kind==='dock',g=dk?dockMesh(true):th?townhallMesh(true):npc?houseMesh(NPCS.thomas.roof,true,NPCS.thomas.wall):houseMesh(game.P.app.topC,true);scene.add(g);const fx=Math.sin(game.me.yaw),fz=Math.cos(game.me.yaw),far=th?7:4.5;
+export function startHousePlace(kind='house'){if(game.hp||!game.me)return;if(OBJ_OF(kind)){objPlaceStart(OBJ_OF(kind));return}const th=kind==='townhall',npc=kind==='npchome',dk=kind==='dock',g=dk?dockMesh(true):th?townhallMesh(true):npc?houseMesh(NPCS.thomas.roof,true,NPCS.thomas.wall):houseMesh(game.P.app.topC!,true);scene.add(g);const fx=Math.sin(game.me.yaw),fz=Math.cos(game.me.yaw),far=th?7:4.5;
  const out=Math.round(-Math.atan2(game.me.pos.z,game.me.pos.x)/(Math.PI/4))*(Math.PI/4);/* a new dock points out to sea from where you stand */
  game.hp={kind,W:th?8:HOUSE_CELLS,D:th?4:HOUSE_CELLS,hl:dk?hlDock:th?hl8:hl3,g,x:0,z:0,rot:dk?out:0,ok:false,tx:game.me.pos.x+fx*far,tz:game.me.pos.z+fz*far};game.hp.hl.visible=true;toggleBag(false);renderRot();
  $('#mHouse h2').textContent=dk?'Build the dock here?':th?'Build the town hall here?':npc?'Build Thomas\'s house here?':'Put your house here?';$('#hsYes').textContent=th?'Build the town hall':'Build it here';
@@ -104,7 +105,7 @@ export function updateHousePlace(){if(game.hp.obj){objPlaceUpdate();return}const
 /* point at the ground to move the plot: drag with a finger, or just move the mouse; tap or click the house to build */
 export const hpRay=new THREE.Raycaster(),hpNdc=new THREE.Vector2(),hpPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-.4),hpHit=new THREE.Vector3();
 export function hpAim(g: any){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setFromCamera(hpNdc,cam);if(!hpRay.ray.intersectPlane(hpPlane,hpHit))return false;
- const d=Math.hypot(hpHit.x-game.me.pos.x,hpHit.z-game.me.pos.z);if(d>22){hpHit.x=game.me.pos.x+(hpHit.x-game.me.pos.x)*22/d;hpHit.z=game.me.pos.z+(hpHit.z-game.me.pos.z)*22/d}game.hp.tx=hpHit.x;game.hp.tz=hpHit.z;return true}
+ const d=Math.hypot(hpHit.x-game.me!.pos.x,hpHit.z-game.me!.pos.z);if(d>22){hpHit.x=game.me!.pos.x+(hpHit.x-game.me!.pos.x)*22/d;hpHit.z=game.me!.pos.z+(hpHit.z-game.me!.pos.z)*22/d}game.hp.tx=hpHit.x;game.hp.tz=hpHit.z;return true}
 export function hpOnHouse(g: any){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setFromCamera(hpNdc,cam);if(game.hp.g&&hpRay.intersectObject(game.hp.g,true).length)return true;/* on the see-through house, or on its plot */
  if(!hpRay.ray.intersectPlane(hpPlane,hpHit))return false;return Math.abs(hpHit.x-game.hp.x)<game.hp.W/2+.2&&Math.abs(hpHit.z-game.hp.z)<game.hp.D/2+.2}
 export function hpConfirm(){if(!game.hp)return;if(!game.hp.ok){toast(game.hp.why||'You can\'t build there');return}objModal();openModal('mHouse')}

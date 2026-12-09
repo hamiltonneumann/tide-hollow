@@ -51,9 +51,9 @@ export function renderFList(){const fl=friends(),el=$('#flist');$('#bSim').class
   return`<button class="btn ghost frow" data-fid="${esc(f.id)}"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="fi"><span class="fn">${esc(f.name)}</span><span class="fh">${esc(f.home||'Home island not set')}</span></div>${here?'<span class="on">● Here now</span>':''}</button>`}).join('')}
 $('#flist').addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('[data-fid]');if(b)openPassport(b.dataset.fid!)});
 export function openPassport(id: string){let pl=game.party.find(p=>p.id===id),off=null;if(!pl){off=friends().find((f: any)=>f.id===id);if(!off)return;pl=off}passScene();
- const you=!!pl.you,app=you?game.P.app:pl.app,name=you?(game.P.username||'You'):pl.name,home=you?myHome():pl.home;PS.id=id;PS.you=you;PS.unf=false;
- if(PS.c)PS.scene.remove(PS.c.g);PS.c=buildChar(app||{});setHeld(PS.c,you?game.P.eq:pl.c&&pl.c.heldK);PS.scene.add(PS.c.g);PS.yaw=-.35;
- $('#pName').textContent=name;$('#pHome').textContent=home||'Not set yet';$('#pHomeEdit').classList.toggle('hide',!(you&&myHomeIsland()));$('#pHomeForm').classList.add('hide');$('#pHome').classList.remove('hide');$('#pLv').textContent=you?game.P.level:pl.level;
+ const you=!!pl!.you,app=you?game.P.app:pl!.app,name=you?(game.P.username||'You'):pl!.name,home=you?myHome():pl!.home;PS.id=id;PS.you=you;PS.unf=false;
+ if(PS.c)PS.scene.remove(PS.c.g);PS.c=buildChar(app||{});setHeld(PS.c,you?game.P.eq:pl!.c&&pl!.c.heldK);PS.scene.add(PS.c.g);PS.yaw=-.35;
+ $('#pName').textContent=name!;$('#pHome').textContent=home||'Not set yet';$('#pHomeEdit').classList.toggle('hide',!(you&&myHomeIsland()));$('#pHomeForm').classList.add('hide');$('#pHome').classList.remove('hide');$('#pLv').textContent=you?game.P.level:pl!.level;
  $('#pSinceRow').classList.toggle('hide',!you);$('#pSince').textContent=you?new Date(game.P.created||Date.now()).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
  $('#pSeen').textContent=off?fmtSeen(off.seen):'Online now';renderFriendBtn();{const rl=off?null:roleOf(id);$('#pRoleRow').classList.toggle('hide',!rl);if(rl)$('#pRole').textContent=ROLE_NAME[rl]}$('#bAdmin').classList.toggle('hide',!(you&&isAdminMe()&&!game.hall&&game.mode==='play'));$('#bSet').classList.toggle('hide',!you);
  ['#pCustom','#pEdit','#pActs'].forEach(q=>$(q).classList.toggle('hide',!you));$('#pNameForm').classList.add('hide');$('.pnrow').classList.remove('hide');$('#pStamp').textContent=home||(game.island&&game.island.name)||'Tidehollow';
@@ -83,7 +83,7 @@ $('#pNameForm').addEventListener('submit',async e=>{e.preventDefault();const u=$
  const done=()=>{$('#pNameForm').classList.add('hide');$('.pnrow').classList.remove('hide');$<HTMLInputElement>('#pNameIn').blur()};
  if(u===(game.P.username||'').trim()){done();return}if(u.length<2){toast('Names need at least 2 letters or numbers');return}
  b.disabled=true;try{if(NET.on&&NET.token)await NET.api('/api/profile',{token:NET.token,username:u,app:game.P.app});
-  game.P.username=u;NET.saveSess();save('rename',true);const ps=game.me&&{pos:game.me.pos.clone(),yaw:game.me.yaw};makeMe();if(ps){game.me.pos.copy(ps.pos);game.me.yaw=ps.yaw}NET.send({t:'look',app:game.P.app,name:u});renderHUD();
+  game.P.username=u;NET.saveSess();save('rename',true);const ps=game.me&&{pos:game.me.pos.clone(),yaw:game.me.yaw};makeMe();if(ps){game.me!.pos.copy(ps.pos);game.me!.yaw=ps.yaw}NET.send({t:'look',app:game.P.app,name:u});renderHUD();
   $('#pName').textContent=u;done();toast('You\'re now '+u)}catch(err: any){toast('Could not change your name: '+err.message)}finally{b.disabled=false}});
 $('#mPass').addEventListener('pointerdown',e=>{if(!(e.target as Element).closest<HTMLElement>('.card'))closeModals()});
 $('#hud').addEventListener('animationend',e=>{if(e.animationName==='pop'&&(e.target as HTMLElement).classList.contains('pb'))(e.target as HTMLElement).classList.add('seen')});

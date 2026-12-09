@@ -9,7 +9,7 @@ import { splash } from '../entities/critters';
 export const ringGeo=new THREE.RingGeometry(.42,.52,40);
 ringGeo.rotateX(-Math.PI/2);
 export const ringOwners=new Set<any>();
-export function updateSwimFx(dt: number){const live=new Set([game.me,...game.bots].filter(Boolean).map(o=>o.c));for(const c of ringOwners)if(!live.has(c)){c.wr.forEach((m: any)=>{scene.remove(m);m.material.dispose()});c.wr=null;ringOwners.delete(c)}
+export function updateSwimFx(dt: number){const live=new Set([game.me,...game.bots].filter(Boolean).map(o=>o!.c));for(const c of ringOwners)if(!live.has(c)){c.wr.forEach((m: any)=>{scene.remove(m);m.material.dispose()});c.wr=null;ringOwners.delete(c)}
  for(const o of[game.me,...game.bots]){if(!o||!o.c)continue;const c=o.c,on=!!c.swim&&!!c.g.parent;
  if(!c.wr){if(!on)continue;c.wr=[0,1].map(()=>{const m=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,depthWrite:false}));m.renderOrder=2;scene.add(m);return m});ringOwners.add(c)}
  c.wr.forEach((m: any,k: number)=>{m.visible=on;if(!on)return;const ph=(game.T*(c.swimMove?1.1:.6)+k*.5)%1;m.position.set(o.pos.x,-.43,o.pos.z);m.scale.setScalar(.8+ph*(c.swimMove?1.6:1.1));m.material.opacity=(1-ph)*.55});

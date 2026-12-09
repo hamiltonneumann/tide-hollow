@@ -42,10 +42,10 @@ export function renderHUD(){const seen=new Set([...document.querySelectorAll<HTM
 export function addBot(name?: string,app?: any,host?: boolean){if(game.party.length>=4){toast('This island is full (4 of 4)');return}
  const r=Math.random;const b: any={id:uid(),name:name||pick(r,FRIENDS.filter(n=>!game.party.some(p=>p.name===n))),home:islandName(r),app:app||randomApp(),level:1+Math.floor(r()*12),xp:r()*90,joined:Date.now()};
  b.c=buildChar(b.app,b.name);{const sp=game.dock?{...dockW(DOCK_L-1,0),y:.42}:spawnPt();b.pos=new THREE.Vector3(sp.x,sp.y,sp.z)}b.c.g.position.copy(b.pos);scene.add(b.c.g);b.tgt=null;b.wait=1;
- game.bots.push(b);game.party.push(b);DB.session(game.island.code,'join',b.name);if(!host)toast(b.name+' hopped off the boat!');renderHUD()}
+ game.bots.push(b);game.party.push(b);DB.session(game.island!.code,'join',b.name);if(!host)toast(b.name+' hopped off the boat!');renderHUD()}
 export function removeBot(id: string){const i=game.party.findIndex(p=>p.id===id);if(i<0)return;const was=hostOf();const b=game.party[i];game.party.splice(i,1);
- const bi=game.bots.indexOf(b);if(bi>=0){scene.remove(b.c.g);game.bots.splice(bi,1)}DB.session(game.island.code,'leave',b.name);toast(b.name+' sailed home');
- const nh=hostOf();if(was!==nh&&nh){DB.session(game.island.code,'host_key',nh.you?game.P.username:nh.name)}renderHUD()}
+ const bi=game.bots.indexOf(b);if(bi>=0){scene.remove(b.c.g);game.bots.splice(bi,1)}DB.session(game.island!.code,'leave',b.name!);toast(b.name+' sailed home');
+ const nh=hostOf();if(was!==nh&&nh){DB.session(game.island!.code,'host_key',nh.you?game.P.username:nh.name!)}renderHUD()}
 export function botGrab(b: any,d: any){if(!game.drops.includes(d))return;b.c.act=null;startAct(b.c,'whack',()=>{});removeDrop(d.id);if(d.k!=='map')setHeld(b.c,d.k);toast(b.name+' picked up '+(d.mine?'your ':'the ')+INAME[d.k].toLowerCase())}
 export function updateBots(dt: number){for(const b of game.bots){let moving=false;
  if(game.hall&&game.hall.phase==='meet'&&hallBot(b,dt))continue;/* everyone at the meeting sits, on every screen */

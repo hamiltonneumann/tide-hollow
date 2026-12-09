@@ -48,10 +48,10 @@ export function saveLocalCivic(){if(!NET.on&&game.island&&!game.island.remote&&!
 /* trees: seed trees are known by their cell, planted ones are rebuilt from treeEd */
 export const tKey=(t: any)=>Math.floor(t.x)+','+Math.floor(t.z);
 export function dropTree(t: any){game.mapV++;islandG.remove(t.g);let i=game.trees.indexOf(t);if(i>=0)game.trees.splice(i,1);i=game.colliders.indexOf(t);if(i>=0)game.colliders.splice(i,1)}
-export function plantTree(x: number,z: number,kind: string,pop: any,rot: number){game.mapV++;const cx=x+.5,cz=z+.5,r=mulberry(hash(x+','+z+kind)),t=kind==='palm'?palm(cx,cz,r):tree(cx,cz,r);t.planted=true;if(rot!=null&&isFinite(rot))t.g.rotation.y=rot;feltify(t.g);game.trees.push(t);game.colliders.push(t);if(pop)puff(cx,cz,'#7bd389',10);return t}
+export function plantTree(x: number,z: number,kind: string,pop: any,rot?: number){game.mapV++;const cx=x+.5,cz=z+.5,r=mulberry(hash(x+','+z+kind)),t=kind==='palm'?palm(cx,cz,r):tree(cx,cz,r);t.planted=true;if(rot!=null&&isFinite(rot))t.g.rotation.y=rot;feltify(t.g);game.trees.push(t);game.colliders.push(t);if(pop)puff(cx,cz,'#7bd389',10);return t}
 export function applyTrees(){for(const t of game.trees.slice()){if(t.planted)dropTree(t);else if(game.treeEd.rm.includes(tKey(t)))dropTree(t)}for(const[x,z,k,ro]of game.treeEd.add)plantTree(x,z,k,false,ro)}
 export function treeAt(c: any){return game.trees.find(t=>Math.floor(t.x)===c.x&&Math.floor(t.z)===c.z)}
-export function pathCell(){const fx=Math.sin(game.me.yaw),fz=Math.cos(game.me.yaw),x=Math.floor(game.me.pos.x+fx*1.1),z=Math.floor(game.me.pos.z+fz*1.1);return{x,z,k:x+','+z}}
+export function pathCell(){const fx=Math.sin(game.me!.yaw),fz=Math.cos(game.me!.yaw),x=Math.floor(game.me!.pos.x+fx*1.1),z=Math.floor(game.me!.pos.z+fz*1.1);return{x,z,k:x+','+z}}
 /* what holding permit q does at cell c: {has} = something to X out, {why} = can't put it there */
 export function permitAt(q: any,c: any): any{const px=c.x+.5,pz=c.z+.5;
  if(q.sh)return shovelAt(c);
@@ -110,7 +110,7 @@ export function permitAct(q: any,c: any,op: string,quiet?: boolean){if(!isIsland
   replanThomas()}
  else{if(st.has)game.gOv.delete(c.k);else game.gOv.set(c.k,q.g);renderGround();puff(c.x+.5,c.z+.5,q.g==='grass'?'#7bd389':q.g==='cobble'?'#bdb6a8':q.g==='water'?'#ffffff':'#ecd39a',5);groundOut(c.x,c.z,st.has?null:q.g)}
  placeSound(q.sh?'shovel':q.fe||q.lp?'tree':q.tr||q.g,!!st.has&&!q.sh);saveLocalCivic()}
-export function updatePathHL(){const q=PERMIT[game.P.eq];pathHL.visible=!!game.me&&!!q&&game.mode==='play'&&!game.hall&&!game.paused;pathX.visible=false;if(tGhost)tGhost.g.visible=false;if(!pathHL.visible)return;
+export function updatePathHL(){const q=PERMIT[game.P.eq!];pathHL.visible=!!game.me&&!!q&&game.mode==='play'&&!game.hall&&!game.paused;pathX.visible=false;if(tGhost)tGhost.g.visible=false;if(!pathHL.visible)return;
  const c=pm.aim&&performance.now()-pm.aimT<2500?pm.aim:pathCell(),st=permitAt(q,c),bad=!st.has&&!!st.why,y=groundY(c.x+.5,c.z+.5);pathHL.position.set(c.x+.5,y+.08,c.z+.5);
  const col=bad||st.has?0xd63a2c:0x111111;pathHL.children.slice(0,4).forEach(b=>(b as THREE.Mesh<any, any>).material.color.set(col));pathHL.userData.fill.material.color.set(col);
  pathX.scale.setScalar(1);pathX.rotation.y=0;
@@ -131,9 +131,9 @@ export const pm={aim:null as any,aimT:0,drag:null as any},PLACE_WALK=.28;
 /* while placing, the walk stick only takes the left 28% of the screen (hamilton): the right hand does the placing */
 export function pmOn(){return!!game.me&&isPermit(game.P.eq)&&game.mode==='play'&&!game.hall&&!game.paused&&!game.hp}
 export function pmCell(g: any){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setFromCamera(hpNdc,cam);if(!hpRay.ray.intersectPlane(hpPlane,hpHit))return null;
- if(Math.hypot(hpHit.x-game.me.pos.x,hpHit.z-game.me.pos.z)>24)return null;const x=Math.floor(hpHit.x),z=Math.floor(hpHit.z);return{x,z,k:x+','+z}}
-export function pmPaint(c: any,op: string,quiet: boolean){if(!c)return;pm.aim=c;pm.aimT=performance.now();permitAct(PERMIT[game.P.eq],c,op,quiet)}
-export function pmStart(d: any,g: any){const c=pmCell(g);if(!c){d.op='none';return}d.op=permitAt(PERMIT[game.P.eq],c).has?'remove':'add';d.k=c.k;pmPaint(c,d.op,false)}
+ if(Math.hypot(hpHit.x-game.me!.pos.x,hpHit.z-game.me!.pos.z)>24)return null;const x=Math.floor(hpHit.x),z=Math.floor(hpHit.z);return{x,z,k:x+','+z}}
+export function pmPaint(c: any,op: string,quiet: boolean){if(!c)return;pm.aim=c;pm.aimT=performance.now();permitAct(PERMIT[game.P.eq!],c,op,quiet)}
+export function pmStart(d: any,g: any){const c=pmCell(g);if(!c){d.op='none';return}d.op=permitAt(PERMIT[game.P.eq!],c).has?'remove':'add';d.k=c.k;pmPaint(c,d.op,false)}
 export function pmDown(e: any){const g=gp(e),mouse=e.pointerType==='mouse';if(mouse&&e.button!==0)return false;if(game.mapOpen&&mapTapAt(g))return true;
  if(!mouse){game.touchMode=true;document.documentElement.classList.add('touch')}try{cv.setPointerCapture(e.pointerId)}catch(x){}
  const d=pm.drag={id:e.pointerId,x:g.x,y:g.y,t:performance.now(),op:null,k:null,left:!mouse&&g.x<gW()*PLACE_WALK&&!sticks.L};
