@@ -73,6 +73,11 @@ export interface GameState {
   FELT: any;
   /** Every place you can sit or lie in the rooms that are built: {x, z, y, yaw, room, furn, lie}. */
   seatSpots: any[];
+  /** Island map redraw counter; the walkable paths Thomas follows; painted ground cells ("x,z" -> kind); tree edits {rm, add}. */
+  mapV: any;
+  pathSet: any;
+  gOv: any;
+  treeEd: any;
 }
 
 export const game: GameState = {
@@ -82,4 +87,5 @@ export const game: GameState = {
   hall: null, roomG: null, hallG: null, mapOpen: false, cYaw: 0, A: null, placing: null, hp: null,
   colliders: [], trees: [], objList: [], townhall: null, houses: {}, npcHouses: {},
   ROT: false, VW: 0, VH: 0, SAFE_T: 0, FELT: null, seatSpots: [],
+  mapV: undefined, pathSet: undefined, gOv: undefined, treeEd: undefined,
 };

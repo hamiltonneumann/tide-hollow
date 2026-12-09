@@ -23,8 +23,8 @@ import { charHooks, wrapBuilders, HR, TW, TH, TD, EXX, EXY, EXZ, sgn, toyGeo, TO
 import { camHooks, sm, V2, SH, shotClear, shotAt, shotsMake, titleCam, camF, CL, camT, camL, QM, V3, V4, fadeOn, FADE_LO, FADE_T, fadeStart, fadeEnd, fadeApply, objCands, inTheWay, updateFade, updateCam, dragging, seatCam, CM, camMods, roomCam, hallCam } from './camera/camera';
 import { sndHooks, audio, SND, sndOn, RX, sndRender, sndBank, sfx, sfxFlush, groundKind, sfxVol, rr, stepSound, jumpSound, landSound, doorSound, shutterSound, tapSound, gibberish, placeSound, AMB, ambTick } from './audio/sound';
 import { FB, FC, fPut, fGrain, fCanvas, FFM, furnMat, furnTexture, FURN, placeFurn } from './render/furniture';
+import { PERMIT, PLACE_WALK, pmOn, pmDown, pm, pmUp, updatePathHL, isPermit, pathCell, permitAt, openTown, permitAct, permitHint, tGhost, civicGround, saveLocalCivic, renderGround, plantTree, treeAt, tKey, dropTree, replanThomas, applyTrees, PERMITS, pmMove, twView, renderPermits, renderCons } from './world/permits';
 
-{
 Object.assign(charHooks,{jumpSound,landSound,stepSound,kickUp,spark,floatAt,mapMesh});Object.defineProperty(charHooks,'PERMIT',{get:()=>PERMIT});/* characters use these (entities/character.ts) */
 const NAME1=['Coral','Sunny','Mango','Pebble','Breezy','Lagoon','Marigold','Driftwood','Cocoa','Seashell','Papaya','Honey'];
 const NAME2=['Cove','Key','Isle','Atoll','Haven','Reef','Shore','Bay'];
@@ -33,21 +33,13 @@ const islandName=r=>pick(r,NAME1)+' '+pick(r,NAME2);
 
 /* ---------- appearance options ---------- */
 
-
-
-
-
-
 /* hamilton: one Clothes tab, each piece a picture grid like the hair, its colours right under it */
 /* clothing (hamilton 2026-12-07): styles are unlocked by playing; what you own shows in the Wardrobe tab. Colours stay free */
 
-
 // Everyone shares the same eyes, nose and smile now: only boy/girl, hair, height and colours are chosen. Older looks default to boy.
 
-
-
 /* ---------- Sheets stub ---------- */
-const DB={log:store.get('th_log',[]),
+export const DB={log:store.get('th_log',[]),
  op(sheet,action,row){this.log.unshift({t:new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit',second:'2-digit'}),sheet,action,row});this.log.length=Math.min(this.log.length,40);store.set('th_log',this.log)},
  islands(){return store.get('th_islands',{})},
  putIsland(is){const all=this.islands();all[is.code]=is;store.set('th_islands',all)},
@@ -79,9 +71,9 @@ let lastSave=0;
 function save(why,force){NET.stats();const n=Date.now();if(force||n-lastSave>6000){DB.savePlayer(game.P,why);lastSave=n}else store.set('th_player',game.P)}
 
 /* ---------- three setup ---------- */
-const cv=$('#c');
+export const cv=$('#c');
 const PR_MAX=Math.min(devicePixelRatio,2);let prNow=PR_MAX;
-const{R,scene,cam,hemi,lamp,sun}=initStage(cv,prNow);
+export const{R,scene,cam,hemi,lamp,sun}=initStage(cv,prNow);
 // Always sideways: a portrait touch screen turns the whole game 90 degrees, so it plays the same as landscape.
 // iPhone home-screen app: iOS reports a viewport one status bar too short while the page is drawn from the very top,
 // which left a blank strip and put the clock under the status bar. There the screen size is the truth.
@@ -110,13 +102,9 @@ document.addEventListener('contextmenu',e=>{if(!isField(e.target))e.preventDefau
 document.addEventListener('touchstart',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
 {let lastEnd=0;document.addEventListener('touchend',e=>{const n=e.timeStamp;if(n-lastEnd<350&&!isField(e.target)&&!e.target.closest('button,#crows'))e.preventDefault();lastEnd=n},{passive:false})}
 
-
 /* ---------- character ---------- */
 
 /* ---------- islander build (2026-12-06): soft toy head with a printed face, short sweater body, sneakers ---------- */
-
-
-
 
 /* everyone shares the same eyes, nose and smile; girls add one lash at the outer corner of each eye */
 
@@ -124,44 +112,24 @@ document.addEventListener('touchstart',e=>{if(e.touches.length>1)e.preventDefaul
 
 /* which face goes with which emote or town hall reaction */
 
-
-
 /* ---------- hair (2026-12-06): every style is a shell around the toy head, cut to its own outline, plus a few extra pieces ---------- */
 
 /* profile: how far down (theta, 0 = crown, 1.57 = eye line, 2.3 = chin) the hair reaches at each angle a round the head (0 = front, ±π = back) */
 
-
 /* point on the hair surface at angle a round the head and height th */
-
-
-
-
-
-
 
 /* ---------- poses: jumps, swings, emotes ---------- */
 
-
-
 /* the raised camera sits level between both hands, just in front of the face, lens pointing ahead */
 
-
 /* idle (hamilton: bigger idle in the arms and body): a slow breath that lifts the chest and swings the arms out a little, plus a lazy weight shift side to side. Added on top of the pose each frame and taken off again first, so nothing drifts */
-
-
-
 
 /* ---------- held items ---------- */
 
 /* builder mode (hamilton 2026-12-07): any permit or building in hand shows as a hammer (a shovel for the shovel permit) plus a yellow hard hat, so others can see you're building */
 
-
-
-
-
-
 /* ---------- island ---------- */
-const islandG=new THREE.Group();scene.add(islandG);
+export const islandG=new THREE.Group();scene.add(islandG);
 let wake=new THREE.Vector2(),DOCK0=null,dockG=null;game.colliders=[];game.trees=[];game.S={a:0,b:0,c:0};game.dock=null;
 
 function blob(r,h,mat){const geo=new THREE.CylinderGeometry(r,r*1.05,h,120,1);const p=geo.attributes.position;
@@ -187,23 +155,18 @@ float wn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wh(i)
 
 function setDockPose(d){game.dock=d?{x:d.x,z:d.z,rot:d.rot||0,c:Math.cos(d.rot||0),s:Math.sin(d.rot||0)}:null}
 
-
-
-
 /* ---------- the grid world (hamilton 2026-12-06: "more or less completely editable") ----------
    GN x GN cells of 1 m, cell (i,j) covers x in [i-GO, i-GO+1), z in [j-GO, j-GO+1).
    G.t = ground: 0 sea, 1 sand, 2 grass, 3 path. G.lv = level: -1 sea floor, 0 beach, 1 lawn (more later).
    Corner heights are the average of the cells around them, so slopes come for free and every slope cell is a real cell. */
 
-
-
-function gType(x,z){const k=gCell(x,z);return k<0?G_SEA:G.t[k]}
+export function gType(x,z){const k=gCell(x,z);return k<0?G_SEA:G.t[k]}
 function makeGrid(){for(let j=0;j<GN;j++)for(let i=0;i<GN;i++){const x=i-GO+.5,z=j-GO+.5,d=Math.hypot(x,z),f=shapeF(Math.atan2(z,x)),k=j*GN+i;
   const t=d<28*f?G_GRASS:d<37*f?G_SAND:G_SEA;G.t[k]=G.base[k]=t;G.lv[k]=t===G_GRASS?1:t===G_SAND?0:-1;
   /* untouched cells keep a soft edge value from the island's shape, so the coast and the lawn edge stay smooth curves instead of 1 m stairs */
   G.gs[k]=clamp(.5+(28*f-d)/1.4,0,1);(G.gs0=G.gs0||new Float32Array(GN*GN))[k]=G.gs[k];G.ss[k]=clamp(.5+(d-37*f)/1.6,0,1);G.y[k]=.25*G.gs[k]-1.1*G.ss[k]}G.ss0=G.ss.slice();G.y0=G.y.slice();G.lv0=G.lv.slice();G.wKey='';gHeights()}
 /* an edited cell is hard-edged: its own type and level, no soft blend */
-function gSet(k,t,lv){G.t[k]=t;if(lv!=null)G.lv[k]=lv;G.gs[k]=t===G_GRASS?1:0;G.ss[k]=t===G_SEA?1:0;G.y[k]=LV_Y(G.lv[k])}
+export function gSet(k,t,lv){G.t[k]=t;if(lv!=null)G.lv[k]=lv;G.gs[k]=t===G_GRASS?1:0;G.ss[k]=t===G_SEA?1:0;G.y[k]=LV_Y(G.lv[k])}
 
 const isPondK=k=>G.t[k]===G_SEA&&G.base[k]!==G_SEA;
 /* soft value noise, so pond shores wander instead of following the 1 m grid */
@@ -222,11 +185,10 @@ function gHeights(){const W=GN+1;let any=false;for(let k=0;k<GN*GN;k++){const p=
  if(G.htex){const d=G.htex.image.data;for(let n=0;n<FW*FW;n++)d[n*4]=Math.round(clamp((G.hf[n]+1.5)/2,0,1)*255);G.htex.needsUpdate=true}
  if(G.ptex)G.ptex.needsUpdate=true}
 /* painted water (hamilton 2026-12-07): those cells sink to the sea floor and the sea shows through; reshape the ground mesh when the set of water cells changes */
-function gReshape(){const geo=G.mesh&&G.mesh.geometry;gHeights();if(!geo)return;const ps=geo.attributes.position;for(let n=0;n<ps.count;n++){const i=Math.round((ps.getX(n)+GO)*GS),j=Math.round((ps.getZ(n)+GO)*GS);ps.setY(n,G.hf[j*FW+i])}ps.needsUpdate=true;geo.computeVertexNormals()}
-
+export function gReshape(){const geo=G.mesh&&G.mesh.geometry;gHeights();if(!geo)return;const ps=geo.attributes.position;for(let n=0;n<ps.count;n++){const i=Math.round((ps.getX(n)+GO)*GS),j=Math.round((ps.getZ(n)+GO)*GS);ps.setY(n,G.hf[j*FW+i])}ps.needsUpdate=true;geo.computeVertexNormals()}
 
 /* the splat: one texel per cell, r = grass, g = path. Read with soft blending in the ground shader, so edges come out round, never blocky */
-function gPaint(){if(!G.splat)G.splat=new Uint8Array(GN*GN*4);const d=G.splat;for(let k=0;k<GN*GN;k++){const t=G.t[k];d[k*4]=Math.round(G.gs[k]*255);d[k*4+1]=t===G_PATH?255:0;d[k*4+2]=isPondK(k)?0:Math.round(G.ss[k]*255);d[k*4+3]=t===G_COBBLE?255:0}/* a path keeps the ground under it (grass or sand), so lifting it gives that back */
+export function gPaint(){if(!G.splat)G.splat=new Uint8Array(GN*GN*4);const d=G.splat;for(let k=0;k<GN*GN;k++){const t=G.t[k];d[k*4]=Math.round(G.gs[k]*255);d[k*4+1]=t===G_PATH?255:0;d[k*4+2]=isPondK(k)?0:Math.round(G.ss[k]*255);d[k*4+3]=t===G_COBBLE?255:0}/* a path keeps the ground under it (grass or sand), so lifting it gives that back */
  if(G.tex)G.tex.needsUpdate=true}
 const WXCS=Array.from({length:8},()=>new THREE.Vector3(0,0,.001));let WXU=null;
 function makeTerrain(){gPaint();if(!G.htex){G.htex=new THREE.DataTexture(new Uint8Array(FW*FW*4),FW,FW,THREE.RGBAFormat);G.htex.magFilter=G.htex.minFilter=THREE.LinearFilter;WU.uH.value=G.htex;WU.uOn.value=1}gHeights();G.tex=new THREE.DataTexture(G.splat,GN,GN,THREE.RGBAFormat);G.tex.magFilter=G.tex.minFilter=THREE.LinearFilter;G.tex.needsUpdate=true;
@@ -264,10 +226,9 @@ function dockMesh(ghost){const dk=new THREE.Group(),M=c=>{const m=tm(c);if(!ghos
  for(let x=3;x<=DOCK_L;x+=3.2)for(const s of[-1,1]){const po=mesh(new THREE.CylinderGeometry(.16,.16,1.6,8),M('#8b5a3c'));po.position.set(x,-.1,s*1.55);dk.add(po)}
  {const rp=mesh(new THREE.BoxGeometry(1.42,.12,2.5),M('#c98d5a'));rp.position.set(-.7,.2,0);rp.rotation.z=Math.atan2(.42,1.3);dk.add(rp)}/* a short ramp up from the beach */
  return dk}
-function buildDock(raw){if(dockG){islandG.remove(dockG);dockG=null}mapV++;if(!game.dock)return;dockG=dockMesh(false);dockG.position.set(game.dock.x,0,game.dock.z);dockG.rotation.y=game.dock.rot;islandG.add(dockG);if(!raw)feltify(dockG)}
-const walkable=(x,z)=>Math.hypot(x,z)<36*shapeF(Math.atan2(z,x))||onDock(x,z);
+function buildDock(raw){if(dockG){islandG.remove(dockG);dockG=null}game.mapV++;if(!game.dock)return;dockG=dockMesh(false);dockG.position.set(game.dock.x,0,game.dock.z);dockG.rotation.y=game.dock.rot;islandG.add(dockG);if(!raw)feltify(dockG)}
+export const walkable=(x,z)=>Math.hypot(x,z)<36*shapeF(Math.atan2(z,x))||onDock(x,z);
 function polar(r,a){return[Math.cos(a)*r*shapeF(a),Math.sin(a)*r*shapeF(a)]}
-
 
 /* merge a group's meshes into one mesh with vertex colours (efficiency pass): same look, far fewer draw calls */
 const TREE_M=new THREE.MeshToonMaterial({color:0xffffff,vertexColors:true}),LEAF_M=new THREE.MeshToonMaterial({color:0xffffff,vertexColors:true,flatShading:true});
@@ -278,12 +239,12 @@ function mergeInto(root,keep,mat){root.updateMatrixWorld(true);const inv=new THR
  const m=mesh(g,mat);root.add(m);return m}
 function slimTree(t){const L=t.leaves;/* leaves stay their own group so they can still shake */
  t.g.remove(L);mergeInto(t.g,null,TREE_M);t.g.add(L);mergeInto(L,null,LEAF_M);return t}
-function tree(x,z,r){const g=new THREE.Group();g.position.set(x,groundY(x,z),z);const s=.85+r()*.4;g.scale.setScalar(s);g.rotation.y=r()*6.28;
+export function tree(x,z,r){const g=new THREE.Group();g.position.set(x,groundY(x,z),z);const s=.85+r()*.4;g.scale.setScalar(s);g.rotation.y=r()*6.28;
  const tr=mesh(new THREE.CylinderGeometry(.18,.26,1.5,8),tm('#9a6236'));tr.position.y=.75;g.add(tr);
  const greens=['#45c25a','#5cd66a','#3fb37a'];const leaves=new THREE.Group();g.add(leaves);
  for(let i=0;i<3;i++){const b=mesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshToonMaterial({color:pick(r,greens),flatShading:true}));b.position.set((i-1)*.45,1.9+(i%2)*.45,(r()-.5)*.4);b.scale.setScalar(.85+r()*.3);leaves.add(b)}
  islandG.add(g);return slimTree({x,z,r:.55*s,g,leaves,shake:0,rest:0})}
-function palm(x,z,r){const g=new THREE.Group();g.position.set(x,groundY(x,z),z);g.rotation.y=r()*6.28;const lean=.12+r()*.1;
+export function palm(x,z,r){const g=new THREE.Group();g.position.set(x,groundY(x,z),z);g.rotation.y=r()*6.28;const lean=.12+r()*.1;
  let px=0,py=0;for(let i=0;i<6;i++){const seg=mesh(new THREE.CylinderGeometry(.16,.2,.6,8),tm(i%2?'#c89058':'#b07a48'));seg.position.set(px,py+.3,0);seg.rotation.z=-lean*i*.5;g.add(seg);px+=Math.sin(lean*i*.5)*.6;py+=.57}
  const leaves=new THREE.Group();leaves.position.set(px,py,0);g.add(leaves);
  for(let i=0;i<7;i++){const piv=new THREE.Group();piv.rotation.set(0,i/7*6.28,-.45);const l=mesh(new THREE.BoxGeometry(2,.06,.5),tm(i%2?'#3fbf5a':'#5cd66a'));l.position.x=1;piv.add(l);leaves.add(piv)}
@@ -294,12 +255,12 @@ const FM={};
 // tm() materials are shared with characters, so felt goes on clones (one per colour and texture scale)
 function feltMat(m,rad){if(!m||!m.isMeshToonMaterial||m.map)return m;game.FELT=game.FELT||feltCanvas();const rep=Math.round(Math.max(1,Math.min(90,rad*1.4))),k=m.uuid+'|'+rep;if(FM[k])return FM[k];
  const n=m.clone(),t=new THREE.CanvasTexture(game.FELT);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);t.anisotropy=8;n.map=t;n.bumpMap=t;n.bumpScale=.03;n.color.offsetHSL(0,-.06,-.02);return FM[k]=n}
-function feltify(root){root.updateMatrixWorld(true);const sc=new THREE.Vector3();root.traverse(o=>{if(!o.isMesh||o.userData.noFelt)return;o.geometry.computeBoundingSphere();o.getWorldScale(sc);
+export function feltify(root){root.updateMatrixWorld(true);const sc=new THREE.Vector3();root.traverse(o=>{if(!o.isMesh||o.userData.noFelt)return;o.geometry.computeBoundingSphere();o.getWorldScale(sc);
  const rad=o.geometry.boundingSphere.radius*Math.max(sc.x,sc.y,sc.z);o.material=Array.isArray(o.material)?o.material.map((m,i)=>o.userData.keep===i?m:feltMat(m,rad)):feltMat(o.material,rad)})}
 
 // Each island's layout comes from its seed: same island code = same trees for everyone.
 function buildIsland(seed){
- clearGroup(islandG);game.colliders=[];game.trees=[];drops=[];mark=null;for(const id in game.houses)game.houses[id].lab.remove();game.houses={};for(const id in game.npcHouses)game.npcHouses[id].lab.remove();game.npcHouses={};game.hall=null;if(game.townhall)game.townhall.lab.remove();game.townhall=null;pathMesh=null;pathSet=new Set();gOv=new Map();game.objList=[];objKey='';game.bridges=[];fenceMap=new Map();fenceG=null;fenceCols=[];treeEd={rm:[],add:[]};game.civic={th:null,thReady:false};
+ clearGroup(islandG);game.colliders=[];game.trees=[];drops=[];mark=null;for(const id in game.houses)game.houses[id].lab.remove();game.houses={};for(const id in game.npcHouses)game.npcHouses[id].lab.remove();game.npcHouses={};game.hall=null;if(game.townhall)game.townhall.lab.remove();game.townhall=null;pathMesh=null;game.pathSet=new Set();game.gOv=new Map();game.objList=[];objKey='';game.bridges=[];fenceMap=new Map();fenceG=null;fenceCols=[];game.treeEd={rm:[],add:[]};game.civic={th:null,thReady:false};
  const r=mulberry(seed);game.S={a:r()*6.28,b:r()*6.28,c:r()*6.28};
  /* the old white foam disc is gone: it sat over the whole island and washed out ponds. The sea shader draws foam from the real depth now */
  makeGrid();islandG.add(makeTerrain());/* the ground is a 1 m grid now (grass, sand, path, sea), drawn as one painted mesh */
@@ -364,7 +325,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==
 addEventListener('keyup',e=>{keys[e.code]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 // Screen -> game coordinates (the game turns itself sideways on a portrait screen)
-const gp=e=>game.ROT?{x:e.clientY,y:game.VW-e.clientX}:{x:e.clientX,y:e.clientY};
+export const gp=e=>game.ROT?{x:e.clientY,y:game.VW-e.clientX}:{x:e.clientX,y:e.clientY};
 // taps: a tap or click is the action (never a jump)
 function tap(){doAction()}/* a tap or click is always the action, right away; jumping is only Space or the jump button */
 cv.addEventListener('pointerdown',e=>{if(game.mode!=='play')return;
@@ -389,7 +350,6 @@ function makeMe(){if(game.me)scene.remove(game.me.c.g);const c=buildChar(game.P.
 function swimLimit(x,z){const R=SWIM_MAX*shapeF(Math.atan2(z,x)),d=dockUV(x,z);if(d&&d.u>0&&Math.abs(d.v)<5){const f=dockW(DOCK_L+2.2,d.v);return Math.max(R,Math.hypot(f.x,f.z))}return R}
 function edge(x,z){if(x>ROOM.x-100)return[x,z];if(onDock(x,z)||bridgeY(x,z)!=null)return[x,z];const d=Math.hypot(x,z),R=swimLimit(x,z);if(d<=R)return[x,z];return[x*R/d,z*R/d]}
 // Swimming: past the sand you can swim a short way out (about 5 m) before the soft edge holds you back
-
 
 function baseY(o,dt){const sw=o.c.swim,ty=sw?-.45-.85*o.c.h+.1+Math.sin(game.T*3+o.c.h*9)*.04:groundY(o.pos.x,o.pos.z);o.by=o.by===undefined?ty:lerp(o.by,ty,Math.min(1,dt*(sw?6:ty>o.by?16:12)));return o.by}
 // First jump is a kick; jump again in the air for a double jump that flips
@@ -518,7 +478,7 @@ function gainXP(n){game.P.xp+=n;NET.stats();let up=false;while(game.P.xp>=need(g
  else{const b=$('#hud .me .bar b');if(b)b.style.width=(game.P.xp/need(game.P.level)*100).toFixed(1)+'%'}}
 
 /* ---------- inventory ---------- */
-const ICON={sign:'<svg viewBox="0 0 32 32"><rect x="14" y="14" width="4" height="16" rx="1" fill="#8b5a3c" stroke="#3a2342" stroke-width="2"/><rect x="4" y="5" width="24" height="13" rx="2" fill="#e9c48a" stroke="#3a2342" stroke-width="2.5"/><path d="M8 10h16M8 14h11" stroke="#3a2342" stroke-width="2" stroke-linecap="round"/></svg>',
+export const ICON={sign:'<svg viewBox="0 0 32 32"><rect x="14" y="14" width="4" height="16" rx="1" fill="#8b5a3c" stroke="#3a2342" stroke-width="2"/><rect x="4" y="5" width="24" height="13" rx="2" fill="#e9c48a" stroke="#3a2342" stroke-width="2.5"/><path d="M8 10h16M8 14h11" stroke="#3a2342" stroke-width="2" stroke-linecap="round"/></svg>',
  axe:'<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-linejoin="round" stroke-linecap="round"><path d="M7 27 15 17l3-6 7-7" fill="none" stroke-width="5.2"/><path d="M7 27 15 17l3-6 7-7" fill="none" stroke="#a8743f" stroke-width="2.6"/><path d="M15 17l-4-5" fill="none" stroke-width="4"/><path d="M15 17l-4-5" fill="none" stroke="#a8743f" stroke-width="1.6"/><path d="M11 12c-3-1-5 0-6 2 3 1 5 0 6-2z" fill="#7bd389" stroke-width="1.8"/></svg>',
  map:'<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M4 8l7-3 10 3 7-3v19l-7 3-10-3-7 3z" fill="#bfe9a8"/><path d="M11 5v19M21 8v19" fill="none"/><path d="M14 13l4 4M18 13l-4 4" stroke="#e8505b" fill="none"/></svg>',
  cobble:'<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.3" stroke-linejoin="round"><rect x="5" y="5" width="22" height="22" rx="4" fill="#8f877a"/><rect x="8" y="8" width="7" height="6" rx="2.5" fill="#d2cabd" stroke-width="1.6"/><rect x="17" y="8" width="7" height="6" rx="2.5" fill="#c4bcae" stroke-width="1.6"/><rect x="12" y="17" width="8" height="7" rx="2.5" fill="#d2cabd" stroke-width="1.6"/></svg>',
@@ -533,7 +493,7 @@ const ICON={sign:'<svg viewBox="0 0 32 32"><rect x="14" y="14" width="4" height=
  camera:'<svg viewBox="0 0 32 32" stroke-linejoin="round"><path d="M4 12a3 3 0 0 1 3-3h3l2-3h8l2 3h3a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill="#2b2b31" stroke="#3a2342" stroke-width="2.5"/><path d="M5.3 13h21.4" stroke="#c9ced6" stroke-width="2.4"/><circle cx="16" cy="18" r="6" fill="#c9ced6" stroke="#3a2342" stroke-width="2"/><circle cx="16" cy="18" r="3.6" fill="#1a1a1f"/><circle cx="16" cy="18" r="2" fill="#5fb8d0"/><circle cx="15" cy="17" r=".8" fill="#fff"/><rect x="22.5" y="6.8" width="3.4" height="2" rx=".8" fill="#e8505b" stroke="#3a2342" stroke-width="1.2"/></svg>'};
 const INAME={sign:'Sign',axe:'Stick',path:'Dirt path',cobble:'Cobblestone path',grass:'Grass',sand:'Sand',tree:'Tree',palm:'Palm tree',townhall:'Town hall',camera:'Camera',map:'Map',house:'House',npchome:'Thomas\'s home',backpack:'Starter backpack'};let bagOpen=false,emOpen=false;
 const slotOpen=i=>i<POCKETS||(!!game.P.pack&&i<INV_N);
-function freeSlot(){for(let i=0;i<INV_N;i++)if(slotOpen(i)&&!game.P.inv[i])return i;return-1}
+export function freeSlot(){for(let i=0;i<INV_N;i++)if(slotOpen(i)&&!game.P.inv[i])return i;return-1}
 /* the inventory button shows what you're holding, else your backpack, else nothing (an empty dashed box) */
 /* new items (hamilton): a dot on the inventory button, and on the item itself while the inventory is open; seen once you close it, tap it or hold it */
 let invSnap=null;function invKnown(){const k=new Set([...game.P.inv,...(game.P.packInv||[])].filter(Boolean));if(game.P.pack)k.add('backpack');return k}
@@ -763,15 +723,15 @@ function buildCat(){const fur='#f4a04f',a={legacy:true,height:.86,head:'wide',sk
  const tail=new THREE.Group();tail.position.set(0,.5,-.3);c.lower.add(tail);
  for(let i=0;i<6;i++){const b=mesh(SPH,i===5?cream:F);b.scale.setScalar(.075-i*.003);b.position.set(0,i*i*.012,-.07-i*.08);tail.add(b)}
  addOutline(c.rig);c.tail=tail;catFace(c,H,ink);return c}
-function catPath(seed){const r=mulberry(seed^0x5eed);/* he roams the grass, the beach, the dock and a little way into the shallows */const ok=(x,z)=>(onDock(x,z)||onRamp(x,z)||Math.hypot(x,z)<Math.min(39.5*shapeF(Math.atan2(z,x)),swimLimit(x,z)-1.2))&&!game.colliders.some(c=>!c.cat&&c!==mailbox&&c.x<900&&Math.hypot(c.x-x,c.z-z)<(c.r||0)+.9);/* only things every player has (your own mailbox and rooms don't count) */
+export function catPath(seed){const r=mulberry(seed^0x5eed);/* he roams the grass, the beach, the dock and a little way into the shallows */const ok=(x,z)=>(onDock(x,z)||onRamp(x,z)||Math.hypot(x,z)<Math.min(39.5*shapeF(Math.atan2(z,x)),swimLimit(x,z)-1.2))&&!game.colliders.some(c=>!c.cat&&c!==mailbox&&c.x<900&&Math.hypot(c.x-x,c.z-z)<(c.r||0)+.9);/* only things every player has (your own mailbox and rooms don't count) */
  const clear=(a,b)=>{const d=Math.hypot(b.x-a.x,b.z-a.z),n=Math.ceil(d/.5);for(let i=1;i<=n;i++){const t=i/n;if(!ok(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t))return false}return true};
  let st=null;for(let k=0;k<200&&!st;k++){const[x,z]=polar(Math.sqrt(r())*18,r()*6.28);if(ok(x,z))st={x,z}}if(!st)st={x:0,z:0};{const hm=game.civic.npc&&game.civic.npc.thomas;if(hm){const d={x:hm.x+Math.sin(hm.rot||0)*3.1,z:hm.z+Math.cos(hm.rot||0)*3.1};if(ok(d.x,d.z))st=d}}/* with a home, every loop of his walk starts and ends at his door */
  /* paths players lay (hamilton): the more path the island has, the more of his walks follow it. Sorted, so every player works out the same route */
- const pk=[...pathSet].sort(),pw=Math.min(.8,pk.length/50),pc=k=>{const[x,z]=k.split(',').map(Number);return{x:x+.5,z:z+.5}};
+ const pk=[...game.pathSet].sort(),pw=Math.min(.8,pk.length/50),pc=k=>{const[x,z]=k.split(',').map(Number);return{x:x+.5,z:z+.5}};
  const onPath=last=>{const near_=pk.filter(k=>{const c=pc(k);return Math.hypot(c.x-last.x,c.z-last.z)<14});if(near_.length<3)return null;
   const s0=near_[Math.floor(r()*near_.length)],c0=pc(s0);if(!ok(c0.x,c0.z)||!clear(last,c0))return null;
   const prev=new Map([[s0,null]]),q=[s0],far=[];while(q.length&&prev.size<400){const k=q.shift(),[x,z]=k.split(',').map(Number),dd=(far.length,0);
-   for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=(x+a)+','+(z+b);if(!prev.has(n)&&pathSet.has(n)){const c=pc(n);if(!ok(c.x,c.z))continue;prev.set(n,k);q.push(n);far.push(n)}}}
+   for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=(x+a)+','+(z+b);if(!prev.has(n)&&game.pathSet.has(n)){const c=pc(n);if(!ok(c.x,c.z))continue;prev.set(n,k);q.push(n);far.push(n)}}}
   const cand=far.slice(Math.floor(far.length*.4));if(!cand.length)return null;let k=cand[Math.floor(r()*cand.length)];const way=[];while(k){way.push(k);k=prev.get(k)}way.reverse();
   const out=[{...c0,go:true}];for(let i=2;i<way.length-1;i+=2)out.push({...pc(way[i]),go:true});out.push(pc(way[way.length-1]));return out};
  const pts=[st];for(let i=0;i<30;i++){const last=pts[pts.length-1];let nx=null;
@@ -792,7 +752,7 @@ const wNow=()=>Date.now()+(NET.skew||0);
 let thSig='',thSigT=0;
 function thomasSync(dt){if(!game.thomas||!game.island)return;thSigT-=dt;if(thSigT>0)return;thSigT=1;
  let n=0,sx=0;for(const c of game.colliders)if(!c.cat&&c!==mailbox&&c.x<900){n++;sx+=Math.round(c.x*10)+Math.round(c.z*7)}
- const sig=n+'|'+sx+'|'+pathSet.size+'|'+JSON.stringify(game.civic.npc||{})+'|'+(game.dock?[game.dock.x,game.dock.z,game.dock.rot].join():'-');
+ const sig=n+'|'+sx+'|'+game.pathSet.size+'|'+JSON.stringify(game.civic.npc||{})+'|'+(game.dock?[game.dock.x,game.dock.z,game.dock.rot].join():'-');
  if(sig!==thSig){thSig=sig;clearTimeout(thomasSync.t);thomasSync.t=setTimeout(()=>{if(game.thomas&&game.island)game.thomas.path=catPath(game.island.seed)},1500)}}
 function makeThomas(seed){thSig='';if(game.thomas)scene.remove(game.thomas.c.g);const c=buildCat(),path=catPath(seed),s=catAt(path,wNow()/1000);
  c.h=c.h||.9;game.thomas={c,path,pos:new THREE.Vector3(s.x,0,s.z),yaw:s.yaw,talk:0,flee:0,cat:true};game.thomas.col={x:s.x,z:s.z,r:.42,cat:true};game.colliders.push(game.thomas.col);scene.add(c.g)}
@@ -1061,7 +1021,7 @@ function addPart(x,y,z,vx,vy,vz,life,col,s,ng){if(parts.length>=PMAX)return;part
 function updateParts(dt){for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;if(p.life<=0){parts[i]=parts[parts.length-1];parts.pop();continue}if(!p.ng)p.vy-=12*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt}
  for(let i=0;i<parts.length;i++){const p=parts[i],k=Math.max(.01,p.life/p.l0)*(p.ng?.6:1)*p.s;PM.makeScale(k,k,k);PM.setPosition(p.x,p.y,p.z);PTS.setMatrixAt(i,PM);PTS.setColorAt(i,p.c)}
  PTS.count=parts.length;if(parts.length){PTS.instanceMatrix.needsUpdate=true;PTS.instanceColor.needsUpdate=true}}
-function puff(x,z,col,n=12){const y=groundY(x,z)+.4;for(let i=0;i<n;i++){const a=Math.random()*6.28,s=2+Math.random()*3;addPart(x,y,z,Math.cos(a)*s,3+Math.random()*3,Math.sin(a)*s,.7,col)}}
+export function puff(x,z,col,n=12){const y=groundY(x,z)+.4;for(let i=0;i<n;i++){const a=Math.random()*6.28,s=2+Math.random()*3;addPart(x,y,z,Math.cos(a)*s,3+Math.random()*3,Math.sin(a)*s,.7,col)}}
 const KICK={grass:[0x4fb848,0x7bd36a],sand:[0xf3d28f,0xe6c27f],path:[0xb88f5f,0x9a7346],cobble:[0xa49c8f,0x8f877a],dock:[0xc98d5a,0xa8703f]};
 function kickUp(x,z,yaw,sp){if(parts.length>160||!G.splat)return;let k='sand';if(onDock(x,z)||onRamp(x,z))k='dock';else{const i=gCell(x,z),t=i<0?G_SEA:G.t[i];if(t===G_SEA||landY(x,z)<-.3)return;k=t===G_PATH?'path':t===G_COBBLE?'cobble':G.gs[i]>.5?'grass':'sand'}
  const cols=KICK[k],n=k==='cobble'||k==='dock'?1:1+(sp>3.5?1:0)+(Math.random()<.4?1:0),y=onDock(x,z)?.42:groundY(x,z);
@@ -1074,13 +1034,13 @@ function floatAt(text,x,y,z){const d=document.createElement('div');d.className='
 function float(text,x,y,z){const d=document.createElement('div');d.className='ft';d.textContent=text;$('#app').appendChild(d);floats.push({d,x,y:groundY(x,z)+y,z,life:1.2})}
 const toastQ=[];let toastNext=0;
 function chatBusy(){return!!(game.thomas&&game.thomas.talk>0&&!$('#bubble').classList.contains('hide'))}
-function toast(t){if(chatBusy()){if(!toastQ.includes(t))toastQ.push(t);return}showToast(t)}/* notes wait until a chat is over */
+export function toast(t){if(chatBusy()){if(!toastQ.includes(t))toastQ.push(t);return}showToast(t)}/* notes wait until a chat is over */
 function flushToasts(){if(!toastQ.length||chatBusy()||performance.now()<toastNext)return;toastNext=performance.now()+500;showToast(toastQ.shift())}
 function showToast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;$('#toasts').appendChild(d);setTimeout(()=>d.remove(),2600);while($('#toasts').children.length>3)$('#toasts').firstChild.remove()}
 
 /* ---------- UI: modals ---------- */
 game.mode='load';
-function openModal(id){$$('.modal').forEach(m=>m.classList.add('hide'));$('#'+id).classList.remove('hide');game.paused=true}
+export function openModal(id){$$('.modal').forEach(m=>m.classList.add('hide'));$('#'+id).classList.remove('hide');game.paused=true}
 function closeModals(){$$('.modal').forEach(m=>m.classList.add('hide'));game.paused=false;signEdit=null}
 game.paused=false;
 document.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
@@ -1139,7 +1099,7 @@ function openCustom(first){cFirst=first;game.mode='custom';game.A={...game.P.app
 {let dragX=null;const d=$('#cdrag');d.addEventListener('pointerdown',e=>{dragX=gp(e).x;d.setPointerCapture(e.pointerId)});d.addEventListener('pointermove',e=>{if(dragX===null)return;const x=gp(e).x;game.cYaw+=(x-dragX)*.012;dragX=x;game.me.c.g.rotation.y=game.cYaw});d.addEventListener('pointerup',()=>dragX=null)}
 
 /* ---------- network (room server) ---------- */
-const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,yaw:0,t:0},statT:0,
+export const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,yaw:0,t:0},statT:0,
  async init(){const h=await checkHealth(2500);if(!h.on){this.on=false;return}
   this.on=true;this.gcid=h.googleClientId;const ss=store.get('th_sess',null);
   if(ss&&ss.token&&(!!this.gcid===!!ss.google)){this.pid=ss.pid;this.token=ss.token;game.P.username=ss.username||''}else game.P.username=''},
@@ -1233,7 +1193,7 @@ const TRASH_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 async function liveCounts(codes){if(!NET.on||!codes.length)return;try{const r=await NET.api('/api/islands/live',{codes});for(const c of codes){const el=document.querySelector(`[data-live="${c}"]`);if(el)el.textContent=(r.live[c]|0)+'/'+(r.max||4)}}catch(e){}}
 /* trash: your own island is deleted for everyone (kept in an admin-only archive); someone else's just leaves your list */
 let delCode=null;
-let delFn=null;function openDelBox(o){delCode=null;delFn=o.fn;$('#dTitle').textContent=o.title;$('#dWarn').classList.remove('hide');$('#dWarn').textContent=o.warn;$('#dTxt').classList.add('hide');$('#dGo').textContent=o.go;$('#dErr').textContent='';$('#dGo').disabled=false;openModal('mDel')}
+let delFn=null;export function openDelBox(o){delCode=null;delFn=o.fn;$('#dTitle').textContent=o.title;$('#dWarn').classList.remove('hide');$('#dWarn').textContent=o.warn;$('#dTxt').classList.add('hide');$('#dGo').textContent=o.go;$('#dErr').textContent='';$('#dGo').disabled=false;openModal('mDel')}
 function askDelete(code){const i=DB.islands()[code];if(!i)return;delCode=code;delFn=null;$('#dWarn').innerHTML='<b>This can\'t be undone.</b> <span id="dWarnName"></span> will be deleted for everyone: every house, and everything built or left there, goes with it. Anyone on the island right now is sent home, and nobody can visit it again, even with the code.';const own=i.owner&&(i.owner===NET.pid||i.owner===game.P.id);$('#dTitle').textContent=(own?'Delete ':'Remove ')+i.name+'?';
  $('#dWarn').classList.toggle('hide',!own);$('#dTxt').classList.toggle('hide',own);$('#dTxt').textContent=own?'':'It disappears from your list, but the island stays. You can come back any time with its code.';$('#dWarnName').textContent=i.name;$('#dGo').textContent=own?'Delete forever':'Remove';$('#dErr').textContent='';$('#dGo').disabled=false;openModal('mDel')}
 $('#dKeep').onclick=()=>{delCode=null;delFn=null;closeModals()};
@@ -1295,7 +1255,7 @@ function switchKit(code){if(!code||game.P.kitCode===code)return;game.P.kits=game
    The last island you played is kept on this phone (th_town: seed, homes, town hall, dock, ground, trees, fence, objects),
    so the menu shows YOUR town straight away, with no network. The camera cuts between a few slow shots, like a film. */
 function cacheTown(){if(!game.island||game.island.title||game.island.code==='DEMO'||game.mode==='title'||game.indoor)return;
- try{store.set('th_town',{v:1,code:game.island.code,name:game.island.name,seed:game.island.seed,owner:roles.owner,members:Object.values(roles.members||{}),civic:{...game.civic,notes:[],ground:civicGround(),trees:treeEd,fence:Object.fromEntries(fenceMap)},at:Date.now()})}catch(e){}}
+ try{store.set('th_town',{v:1,code:game.island.code,name:game.island.name,seed:game.island.seed,owner:roles.owner,members:Object.values(roles.members||{}),civic:{...game.civic,notes:[],ground:civicGround(),trees:game.treeEd,fence:Object.fromEntries(fenceMap)},at:Date.now()})}catch(e){}}
 setInterval(()=>{if(game.mode==='play')cacheTown()},20000);
 function loadTitleTown(){const tw=store.get('th_town',null);if(!tw||tw.seed==null)return false;
  try{loadIsland({code:tw.code,name:tw.name,seed:tw.seed,items:[],title:true},true);setRoles(tw.owner,tw.members||[]);setCivic(tw.civic||{});return true}catch(e){console.warn('title town',e);return false}}
@@ -1303,8 +1263,6 @@ function loadTitleTown(){const tw=store.get('th_town',null);if(!tw||tw.seed==nul
 /* is the view from (ax,az) to the subject (bx,bz) free of trees and buildings? the last few metres (the subject itself) don't count */
 
 /* a shot of a subject at (x,y,z): camera dist d, height h, from direction ang (0 = +z), slow push in with a small arc */
-
-
 
 function loadIsland(is,demo){if(game.indoor)leaveHome(true,true);if(!demo)switchKit(is.code);game.island=is;cancelPlacing();buildIsland(is.seed);makeThomas(is.seed);loadSigns(is.items);for(const b of game.bots)scene.remove(b.c.g);game.bots=[];game.party=[]}
 function enter(is,joining){$('#title').classList.add('hide');is.last=Date.now();DB.putIsland(is);loadIsland(is);
@@ -1335,7 +1293,7 @@ $('#skip').onclick=()=>{if(game.mode==='intro')finishIntro()};
 
 /* ---------- island map ---------- */
 // Pull out a paper map: the camera moves in over your shoulder and the map shows the island, signs, Thomas and everyone here. Walking puts it away.
-let mapBaseCv=null,mapBaseKey='',mapT=0,mapV=0;game.mapOpen=false;/* mapV: bumped whenever ground, trees or buildings change, so the paper map redraws */
+let mapBaseCv=null,mapBaseKey='',mapT=0;game.mapV=0;game.mapOpen=false;/* mapV: bumped whenever ground, trees or buildings change, so the paper map redraws */
 const mapCv=document.createElement('canvas');mapCv.width=MW*MK;mapCv.height=MH*MK;const mapTex=new THREE.CanvasTexture(mapCv);mapTex.anisotropy=8;
 function mapMesh(c){const g=new THREE.Group(),piv=new THREE.Group();piv.rotation.y=Math.PI;g.add(piv);const tilt=new THREE.Group();tilt.rotation.x=-.55;piv.add(tilt);
  const paper=new THREE.Group();tilt.add(paper);
@@ -1352,7 +1310,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==
 const MS=5.15,MCX=MW/2,MCY=MH/2+16,mX=x=>MCX+x*MS,mY=z=>MCY+z*MS;
 function mapFont(px,w){return(w||700)+' '+px+'px '+getComputedStyle(document.body).fontFamily}
 function islandPath(x,r){x.beginPath();for(let i=0;i<=120;i++){const a=i/120*Math.PI*2,R=r*shapeF(a);i?x.lineTo(mX(Math.cos(a)*R),mY(Math.sin(a)*R)):x.moveTo(mX(Math.cos(a)*R),mY(Math.sin(a)*R))}x.closePath()}
-function mapBase(){const key=(game.island&&game.island.seed)+'|'+mapV+'|'+signs.length+'|'+signs.map(g=>g.x.toFixed(1)).join();if(mapBaseCv&&key===mapBaseKey)return mapBaseCv;mapBaseKey=key;
+function mapBase(){const key=(game.island&&game.island.seed)+'|'+game.mapV+'|'+signs.length+'|'+signs.map(g=>g.x.toFixed(1)).join();if(mapBaseCv&&key===mapBaseKey)return mapBaseCv;mapBaseKey=key;
  const cv=mapBaseCv||document.createElement('canvas');cv.width=MW;cv.height=MH;const x=cv.getContext('2d'),rr=mulberry(7);
  x.fillStyle='#f3e2b8';x.fillRect(0,0,MW,MH);for(let i=0;i<900;i++){x.fillStyle=`rgba(${rr()<.5?'120,80,30':'255,255,255'},${.03+rr()*.06})`;x.fillRect(rr()*MW,rr()*MH,1+rr()*3,1+rr()*3)}
  // sea, with the swimmable shallows a paler band
@@ -1363,10 +1321,10 @@ function mapBase(){const key=(game.island&&game.island.seed)+'|'+mapV+'|'+signs.
  islandPath(x,28.6);x.fillStyle='#d9b779';x.fill();islandPath(x,28);x.fillStyle='#7fd86a';x.fill();
  // painted ground: paths, cobbles and re-turfed grass or sand, cell by cell
  const GC={path:'#b98a5e',cobble:'#b9b3ab',grass:'#7fd86a',sand:'#ffe1a0',water:'#b5e9ee'};
- for(const[key,v]of gOv){const c=GC[v];if(!c||v==='water')continue;const[gx,gz]=key.split(',').map(Number);x.fillStyle=c;x.fillRect(Math.floor(mX(gx)),Math.floor(mY(gz)),Math.ceil(MS)+1,Math.ceil(MS)+1)}
+ for(const[key,v]of game.gOv){const c=GC[v];if(!c||v==='water')continue;const[gx,gz]=key.split(',').map(Number);x.fillStyle=c;x.fillRect(Math.floor(mX(gx)),Math.floor(mY(gz)),Math.ceil(MS)+1,Math.ceil(MS)+1)}
  /* ponds: sample the carved ground, so the map shows the real rounded shoreline */
- {const seen=new Set();x.fillStyle=GC.water;for(const[key,v]of gOv){if(v!=='water')continue;const[gx,gz]=key.split(',').map(Number);for(let qz=gz-2;qz<gz+3;qz+=.25)for(let qx=gx-2;qx<gx+3;qx+=.25){const sk=qx+','+qz;if(seen.has(sk))continue;seen.add(sk);if(landY(qx+.125,qz+.125)<-.45)x.fillRect(mX(qx),mY(qz),MS/4+.6,MS/4+.6)}}}
- for(const[key,v]of gOv){if(v!=='cobble')continue;const[gx,gz]=key.split(',').map(Number);x.fillStyle='rgba(58,35,66,.28)';x.fillRect(mX(gx+.2),mY(gz+.25),1.6,1.6);x.fillRect(mX(gx+.65),mY(gz+.6),1.6,1.6)}
+ {const seen=new Set();x.fillStyle=GC.water;for(const[key,v]of game.gOv){if(v!=='water')continue;const[gx,gz]=key.split(',').map(Number);for(let qz=gz-2;qz<gz+3;qz+=.25)for(let qx=gx-2;qx<gx+3;qx+=.25){const sk=qx+','+qz;if(seen.has(sk))continue;seen.add(sk);if(landY(qx+.125,qz+.125)<-.45)x.fillRect(mX(qx),mY(qz),MS/4+.6,MS/4+.6)}}}
+ for(const[key,v]of game.gOv){if(v!=='cobble')continue;const[gx,gz]=key.split(',').map(Number);x.fillStyle='rgba(58,35,66,.28)';x.fillRect(mX(gx+.2),mY(gz+.25),1.6,1.6);x.fillRect(mX(gx+.65),mY(gz+.6),1.6,1.6)}
  // dock
  if(game.dock){x.save();x.translate(mX(game.dock.x),mY(game.dock.z));x.rotate(-game.dock.rot);x.fillStyle='#c98d5a';x.strokeStyle='#3a2342';x.lineWidth=2;x.fillRect(0,-1.5*MS,DOCK_L*MS,3*MS);x.strokeRect(0,-1.5*MS,DOCK_L*MS,3*MS);
   for(let u=1.1;u<DOCK_L;u+=1.1){x.beginPath();x.moveTo(u*MS,-1.5*MS);x.lineTo(u*MS,1.5*MS);x.lineWidth=1;x.stroke()}x.restore()}
@@ -1413,7 +1371,7 @@ function drawMap(){const x=mapCv.getContext('2d');x.setTransform(MK,0,0,MK,0,0);
  mapTex.needsUpdate=true}
 /* map marker: tap the paper to plant a flag; an arrow by your feet points the way and it clears when you get there */
 let mark=null;const mRay=new THREE.Raycaster(),mNdc=new THREE.Vector2();
-function mapTapAt(g){if(!game.mapOpen||!game.me||!game.me.c.mapG||game.me.c.mapW<.8)return false;mNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);mRay.setFromCamera(mNdc,cam);
+export function mapTapAt(g){if(!game.mapOpen||!game.me||!game.me.c.mapG||game.me.c.mapW<.8)return false;mNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);mRay.setFromCamera(mNdc,cam);
  const hit=mRay.intersectObject(game.me.c.mapG.userData.face,false)[0];if(!hit||!hit.uv)return false;
  const px=hit.uv.x*MW,py=(1-hit.uv.y)*MH;let x=(px-MCX)/MS,z=(py-MCY)/MS;
  if(mark&&Math.hypot(x-mark.x,z-mark.z)<4){mark=null;toast('Marker removed');drawMap();tapSound();return true}
@@ -1435,16 +1393,11 @@ view.camPitch=0;view.camZoom=1;
 /* talking to Thomas: anything standing between the camera and the two of you turns see-through */
 /* see-through: each object eases to .28 opacity over about a third of a second, and back (hamilton: gradual, intentional) */
 
-
-
 /* mostly solid: still writes depth, so a building's inside parts never flicker through */
 /* placed objects fade too (hamilton): lamps, fountains, bridges (a bridge checks a few spots along its length, and never while you're on it) */
 /* only tall things fade (hamilton): lamp posts; fountains, bridges and fences stay solid */
 
-
 view.camSnap=false;/* going in or out of a home cuts straight to the new shot (hamilton: no camera glide) */
-
-
 
 /* ---------- loop ---------- */
 const clock=new THREE.Clock();
@@ -1513,13 +1466,7 @@ function buildRoom(){if(game.roomG)return game.roomG;const g=new THREE.Group();g
    FURN[id] = {name, cat, wall?, make(opts) -> THREE.Group with its origin on the floor (or the wall face for wall pieces), foot: [[x,z,r],...] colliders in its own space}.
    placeFurn(room, id, x, z, ry, opts) drops one into a room group and returns its world colliders. Rooms are just a list of placements. */
 
-
 /* texture on everything (hamilton: break up how vibrant it is): painted canvases get a soft wash, speckle and fibres; plain pieces get felt + muted colour */
-
-
-
-
-
 
 /* hip pivot sits this far above the seat top */
 function seatNear(){if(!game.me)return null;let b=null,bd=1.35;for(const p of game.seatSpots){if(!p.room.parent)continue;const d=Math.hypot(p.x-game.me.pos.x,p.z-game.me.pos.z);if(d<bd&&!seatTaken(p)){bd=d;b=p}}return b}
@@ -1611,8 +1558,6 @@ function roomTick(){if(game.indoor&&game.me&&game.mode==='play'&&game.me.pos.z-g
 /* standing still by a door or on the dock (hamilton): stop for a moment, not just pass by, and the play camera eases in.
    Door: in and lower, from in front of the door looking past you at it. Dock: low behind you, looking out to sea for the view. */
 
-
-
 function updateCamera(dt){const out=game.P.eq==='camera'&&game.mode==='play'&&!!game.me,on=out&&game.me.c.camT>2.1;
  // whoever is in the viewfinder smiles for the photo; Thomas sometimes waves
  if(on){cam.getWorldDirection(V3);for(const o of[...game.bots,game.thomas]){if(!o||!o.c||!o.c.g.parent)continue;V4.set(o.pos.x-cam.position.x,o.pos.y+1-cam.position.y,o.pos.z-cam.position.z);const d=V4.length();
@@ -1673,7 +1618,7 @@ $('#sendList').addEventListener('click',async e=>{const b=e.target.closest('[dat
  b.disabled=true;try{await NET.api('/api/mail/send',{token:NET.token,to,img:curPhoto.src,fromName:game.P.username});NET.send({t:'mailping',to});closeModals();toast('Sent to '+f.name+'! It\'s waiting in their mailbox.')}
  catch(err){b.disabled=false;toast('Could not send: '+err.message)}});
 // mailbox by the dock: everyone's own mail shows here, with a badge when something's waiting
-let mailbox=null,mailN=0,mailT=0;
+export let mailbox=null,mailN=0,mailT=0;
 function buildMailbox(x,z){const g=new THREE.Group();g.position.set(x,groundY(x,z),z);g.rotation.y=Math.PI/2;g.scale.setScalar(.9);/* door faces the dock path; box about chest high on an islander */
  const post=mesh(new THREE.CylinderGeometry(.08,.1,1.1,8),tm('#8b5a3c'));post.position.y=.55;g.add(post);
  const box=mesh(new THREE.BoxGeometry(.46,.42,.7),tm('#2ec4b6'));box.position.y=1.25;g.add(box);
@@ -1701,27 +1646,26 @@ $('#mailList').addEventListener('click',async e=>{const b=e.target.closest('[dat
  b.disabled=true;try{await NET.api('/api/mail/take',{token:NET.token,id});if(b.dataset.keep){addPhoto({src:m.img,from:m.fromName||'a friend'});toast('Saved to Photos')}else toast('Discarded');
   L._items=L._items.filter(x=>x!==m);mailN=L._items.length;renderMail(L._items)}catch(err){b.disabled=false;toast('Could not reach the mailbox: '+err.message)}});
 
-
 /* ---------- island roles: mayor, co-mayors, residents ---------- */
 const ROLE_NAME={mayor:'Mayor',co_mayor:'Co-Mayor',islander:'Islander',visitor:'Visitor',banned:'Banned'};
 const DESK='<svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M4 13 16 6l12 7z" fill="#fff7e8"/><path d="M7 13v11M12.5 13v11M19.5 13v11M25 13v11"/><path d="M4 26h24" stroke-width="3"/></svg>';
 let roles={owner:null,members:{}};game.houses={};game.hall=null;game.hp=null;game.npcHouses={};
 /* NPC homes (hamilton 2026-12-06): the mayor builds them from New Constructions for NPCs on the island, Thomas first. Stored in the island's civic data */
-const NPCS={thomas:{name:'Thomas',roof:'#2ec4b6',wall:'#ffe1a0',mail:'#f4a04f'}};
-const allHomes=()=>[...Object.values(game.houses),...Object.values(game.npcHouses)];
+export const NPCS={thomas:{name:'Thomas',roof:'#2ec4b6',wall:'#ffe1a0',mail:'#f4a04f'}};
+export const allHomes=()=>[...Object.values(game.houses),...Object.values(game.npcHouses)];
 Object.assign(camHooks,{pmOn,homeDoorNear,allHomes});/* the camera asks these (camera/camera.ts) */
-function addNpcHome(id,h,pop){const n=NPCS[id];if(!n||game.npcHouses[id])return;mapV++;const g=houseMesh(n.roof,false,n.wall);g.position.set(h.x,groundY(h.x,h.z),h.z);g.rotation.y=h.rot||0;islandG.add(g);
+function addNpcHome(id,h,pop){const n=NPCS[id];if(!n||game.npcHouses[id])return;game.mapV++;const g=houseMesh(n.roof,false,n.wall);g.position.set(h.x,groundY(h.x,h.z),h.z);g.rotation.y=h.rot||0;islandG.add(g);
  const lab=document.createElement('div');lab.className='htag hide';lab.textContent=n.name+'\'s house';$('#app').appendChild(lab);lab.y=g.position.y+4.55;
  const col={x:h.x,z:h.z,r:1.95,house:'npc:'+id};game.colliders.push(col);const mb=decoMailbox(h,n.mail);
  game.npcHouses[id]={g,lab,col,mb,x:h.x,z:h.z,rot:h.rot||0,roof:n.roof,wall:n.wall,npc:id};if(pop){placeSound('build');puff(h.x,h.z,'#ffc93c',22);puff(h.x+1,h.z+1,'#ffffff',12)}
  if(id==='thomas'&&game.thomas&&game.island)setTimeout(()=>{if(game.thomas&&game.island)game.thomas.path=catPath(game.island.seed)},400)}/* he starts dropping by his new home on his walks */
-function removeNpcHome(id){const h=game.npcHouses[id];if(!h)return;if(game.indoor&&game.indoor.h===h)leaveHome(true);mapV++;islandG.remove(h.g);h.lab.remove();if(h.mb)islandG.remove(h.mb);const i=game.colliders.indexOf(h.col);if(i>=0)game.colliders.splice(i,1);delete game.npcHouses[id]}
+function removeNpcHome(id){const h=game.npcHouses[id];if(!h)return;if(game.indoor&&game.indoor.h===h)leaveHome(true);game.mapV++;islandG.remove(h.g);h.lab.remove();if(h.mb)islandG.remove(h.mb);const i=game.colliders.indexOf(h.col);if(i>=0)game.colliders.splice(i,1);delete game.npcHouses[id]}
 function renderNpcHomes(pop){for(const id in game.npcHouses)if(!(game.civic.npc||{})[id])removeNpcHome(id);for(const id in game.civic.npc||{})addNpcHome(id,game.civic.npc[id],pop)}
-function myId(){return NET.on?NET.pid:game.P.id}
-function roleOf(id){if(!id)return'visitor';if(id===roles.owner)return'mayor';const m=roles.members[id];return m?m.role:'visitor'}
+export function myId(){return NET.on?NET.pid:game.P.id}
+export function roleOf(id){if(!id)return'visitor';if(id===roles.owner)return'mayor';const m=roles.members[id];return m?m.role:'visitor'}
 const isAdminMe=()=>{const r=roleOf(myId());return r==='mayor'||r==='co_mayor'};
-function myMember(){return roles.members[myId()]||{role:roleOf(myId())}}
-function nameOfId(id){if(id===myId())return game.P.username||'You';const p=game.party.find(q=>q.id===id);if(p)return p.name;const m=roles.members[id];return(m&&m.name)||'Someone'}
+export function myMember(){return roles.members[myId()]||{role:roleOf(myId())}}
+export function nameOfId(id){if(id===myId())return game.P.username||'You';const p=game.party.find(q=>q.id===id);if(p)return p.name;const m=roles.members[id];return(m&&m.name)||'Someone'}
 function setRoles(owner,list){roles={owner:owner||null,members:{}};for(const m of list||[])roles.members[m.id]=m;for(const id in game.houses)removeHouse(id);for(const m of list||[])if(m.house)addHouse(m);syncHouseItem();placeMyMailbox();renderHUD()}
 function upsertMember(m0){const{t,kicked,by,demoted,...m}=m0;const was=roles.members[m.id],mm=roles.members[m.id]={...(was||{}),...m};
  const hk=houseKey(mm);if(!mm.house&&game.houses[m.id]&&game.indoor&&game.indoor.h===game.houses[m.id])leaveHome(true);if(game.houses[m.id]&&game.houses[m.id].hk!==hk)removeHouse(m.id);if(mm.house&&!game.houses[m.id])addHouse(mm,!(was&&was.house));syncHouseItem();placeMyMailbox();renderHUD();if(hpick&&!$('#mPick').classList.contains('hide'))renderPick();if(game.hall)renderHallBar();
@@ -1737,7 +1681,7 @@ function mayorNeedsHouse(){if(!game.island||roleOf(myId())!=='mayor'||!game.civi
 function mayorNeedsTH(){return!!game.island&&roleOf(myId())==='mayor'&&!game.civic.th&&!game.civic.thReady}
 
 /* one place for messages to the island: the live server, or a stand-in for the offline demo */
-function srv(o){if(NET.on&&NET.ws&&NET.ws.readyState===1)NET.send(o);else if(!NET.on)localSrv(o)}
+export function srv(o){if(NET.on&&NET.ws&&NET.ws.readyState===1)NET.send(o);else if(!NET.on)localSrv(o)}
 function onWorld(m){
  if(m.t==='owner'){setRoles(m.owner,m.members);if(!NET.on&&game.island&&!game.island.remote){game.island.owner=m.owner;game.island.members=roles.members;DB.putIsland(game.island)}if(game.hall)renderHallBar();return}
  if(m.t==='member'){const before=roleOf(m.id);upsertMember(m);const you=m.id===myId();if(you)syncCivicItem();
@@ -1746,13 +1690,13 @@ function onWorld(m){
   else if(m.role!==before&&!game.hall){if(m.role==='co_mayor')toast(you?'You\'re now a Co-Mayor!':m.name+' is now a Co-Mayor')}}
  if(m.t==='house_no'){toast(m.what==='townhall'?'That\'s too close to the town hall':'That\'s too close to another house');if(m.what==='townhall'&&roleOf(myId())==='mayor'&&!game.civic.th){game.civic.thReady=true;syncCivicItem()}}
  if(m.t==='civic'){setCivic({...m,live:true})}
- if(m.t==='path'){if(m.op==='add')gOv.set(m.x+','+m.z,'path');else gOv.delete(m.x+','+m.z);renderGround()}
+ if(m.t==='path'){if(m.op==='add')game.gOv.set(m.x+','+m.z,'path');else game.gOv.delete(m.x+','+m.z);renderGround()}
  if(m.t==='notes'){game.civic.notes=m.notes||[];renderBoard();saveLocalCivic()}
  if(m.t==='note_no'){toast({kind:'Let\'s keep notes kind',slow:'Wait a moment before pinning another',full:'The board is full. Take a note down first',mine:'You can pin 3 notes at a time',empty:'Write something first'}[m.why]||'That note didn\'t stick')}
  if(m.t==='fence'){for(const[x,z,v]of m.cells||[]){const k=x+','+z;if(v==null)fenceMap.delete(k);else fenceMap.set(k,v)}game.civic.fence=Object.fromEntries(fenceMap);renderFence()}
- if(m.t==='ground'){for(const[x,z,g]of m.cells||[[m.x,m.z,m.g]]){const k=x+','+z;if(g)gOv.set(k,g);else gOv.delete(k)}renderGround()}
- if(m.t==='tree'){const c={x:m.x,z:m.z};if(m.op==='add'){if(!treeEd.add.some(a=>a[0]===m.x&&a[1]===m.z)){const ro=+m.rot||0;treeEd.add.push([m.x,m.z,m.k==='palm'?'palm':'tree',ro]);plantTree(m.x,m.z,m.k==='palm'?'palm':'tree',true,ro)}}
-  else{const t=treeAt(c),i=treeEd.add.findIndex(a=>a[0]===m.x&&a[1]===m.z);if(i>=0)treeEd.add.splice(i,1);else if(t&&!treeEd.rm.includes(tKey(t)))treeEd.rm.push(tKey(t));if(t){dropTree(t);puff(m.x+.5,m.z+.5,'#7bd389',8)}}}
+ if(m.t==='ground'){for(const[x,z,g]of m.cells||[[m.x,m.z,m.g]]){const k=x+','+z;if(g)game.gOv.set(k,g);else game.gOv.delete(k)}renderGround()}
+ if(m.t==='tree'){const c={x:m.x,z:m.z};if(m.op==='add'){if(!game.treeEd.add.some(a=>a[0]===m.x&&a[1]===m.z)){const ro=+m.rot||0;game.treeEd.add.push([m.x,m.z,m.k==='palm'?'palm':'tree',ro]);plantTree(m.x,m.z,m.k==='palm'?'palm':'tree',true,ro)}}
+  else{const t=treeAt(c),i=game.treeEd.add.findIndex(a=>a[0]===m.x&&a[1]===m.z);if(i>=0)game.treeEd.add.splice(i,1);else if(t&&!game.treeEd.rm.includes(tKey(t)))game.treeEd.rm.push(tKey(t));if(t){dropTree(t);puff(m.x+.5,m.z+.5,'#7bd389',8)}}}
  if(m.t==='hall')hallMsg(m)}
 
 /* ---------- town hall: called from your passport, run from the meeting ---------- */
@@ -1886,16 +1830,16 @@ function houseMesh(col,ghost,wallC){const g=new THREE.Group(),M=c=>{const m=tm(c
  const ch=mesh(new THREE.BoxGeometry(.4,1,.4),M('#c98d5a'));ch.position.set(.85,H+1.15,-.4);g.add(ch);
  const step=mesh(new THREE.BoxGeometry(1.3,.14,.5),M('#d9b779'));step.position.set(0,.07,D/2+.25);g.add(step);
  if(!ghost){feltify(g);addOutline(g)}return g}
-const vacantHome=id=>!['mayor','co_mayor','islander'].includes(roleOf(id));/* its owner isn't an islander any more: locked until they are again */
+export const vacantHome=id=>!['mayor','co_mayor','islander'].includes(roleOf(id));/* its owner isn't an islander any more: locked until they are again */
 function houseKey(m){return JSON.stringify([m.house||null,m.style||null,vacantHome(m.id)])}
-function addHouse(m,pop){mapV++;if(!m.house||game.houses[m.id])return;const h=m.house,st=m.style||{},isMe=m.id===myId(),p=game.party.find(q=>q.id===m.id),col=st.roof||(isMe?game.P.app.topC:p&&p.app&&p.app.topC)||'#ff7a6b';
+function addHouse(m,pop){game.mapV++;if(!m.house||game.houses[m.id])return;const h=m.house,st=m.style||{},isMe=m.id===myId(),p=game.party.find(q=>q.id===m.id),col=st.roof||(isMe?game.P.app.topC:p&&p.app&&p.app.topC)||'#ff7a6b';
  const g=houseMesh(col,false,st.wall);g.position.set(h.x,groundY(h.x,h.z),h.z);g.rotation.y=h.rot||0;islandG.add(g);
  const nm=m.name||'Someone',vac=vacantHome(m.id),lab=document.createElement('div');lab.className='htag hide'+(isMe&&!vac?' mine':'')+(vac?' vacant':'');
  lab.innerHTML=vac?'Islander\'s Home'+(roleOf(myId())==='mayor'?`<button type="button" class="hdel" data-hdel="${esc(m.id)}" aria-label="Remove this empty home">${TRASH_SVG}</button>`:''):esc(isMe?'Your house':nm+'\'s house')+(isMe?'<button type="button" data-hedit aria-label="Edit your house">'+PENCIL+'</button>':'');$('#app').appendChild(lab);lab.y=g.position.y+4.55;
  const col_={x:h.x,z:h.z,r:1.95,house:m.id};game.colliders.push(col_);
  let mb=null;if(!isMe||vac){mb=decoMailbox(h,st.mail);}
  game.houses[m.id]={g,lab,col:col_,mb,x:h.x,z:h.z,rot:h.rot||0,roof:col,wall:st.wall,hk:houseKey(m),mail:st.mail||''};if(pop){placeSound('build');puff(h.x,h.z,'#ffc93c',22);puff(h.x+1,h.z+1,'#ffffff',12)}if(isMe)placeMyMailbox()}
-function removeHouse(id){mapV++;const h=game.houses[id];if(!h)return;islandG.remove(h.g);h.lab.remove();if(h.mb)islandG.remove(h.mb);const i=game.colliders.indexOf(h.col);if(i>=0)game.colliders.splice(i,1);delete game.houses[id]}
+function removeHouse(id){game.mapV++;const h=game.houses[id];if(!h)return;islandG.remove(h.g);h.lab.remove();if(h.mb)islandG.remove(h.mb);const i=game.colliders.indexOf(h.col);if(i>=0)game.colliders.splice(i,1);delete game.houses[id]}
 function mailSpot(h){const r=h.rot||0,c=Math.cos(r),s=Math.sin(r),lx=2.3,lz=1.9;return{x:h.x+lx*c+lz*s,z:h.z-lx*s+lz*c}}
 function decoMailbox(h,mc){const p=mailSpot(h),g=new THREE.Group();g.position.set(p.x,groundY(p.x,p.z),p.z);g.rotation.y=h.rot||0;g.scale.setScalar(1);/* door faces the camera; the box sits about chest high on an islander */
  const post=mesh(new THREE.CylinderGeometry(.07,.09,1,8),tm('#8b5a3c'));post.position.y=.5;g.add(post);const box=mesh(new THREE.BoxGeometry(.4,.36,.6),tm(mc||'#2ec4b6'));box.position.y=1.12;g.add(box);
@@ -1926,7 +1870,7 @@ function makePlot(W,D,N=14){const g=new THREE.Group(),m=new THREE.MeshBasicMater
 const hl3=makePlot(4,4),hl8=makePlot(8,4,18),hlDock=makePlot(DOCK_L+1.4,3.2,0);
 /* the dock goes on the beach and reaches out over the water */
 function dockWhy(x,z,rot){const c=Math.cos(rot),s=Math.sin(rot),W=(u,v)=>[x+u*c+v*s,z-u*s+v*c];
- const[ax,az]=W(-1.4,0),k=gCell(ax,az);if(k<0||isSwim(ax,az)||G.base[k]===G_SEA||gOv.get(Math.floor(ax)+','+Math.floor(az))==='water'||landY(ax,az)<-.25)return'Start the dock on the beach';
+ const[ax,az]=W(-1.4,0),k=gCell(ax,az);if(k<0||isSwim(ax,az)||G.base[k]===G_SEA||game.gOv.get(Math.floor(ax)+','+Math.floor(az))==='water'||landY(ax,az)<-.25)return'Start the dock on the beach';
  if(landY(ax,az)>.2)return'Start the dock on the beach, not the grass';
  const[fx,fz]=W(DOCK_L,0);if(Math.hypot(fx,fz)<SWIM_AT*shapeF(Math.atan2(fz,fx)))return'The dock needs to reach out over the sea';
  for(let u=-1.6;u<=DOCK_L;u+=.5)for(const v of[-1.6,0,1.6]){const[px,pz]=W(u,v);
@@ -1951,13 +1895,13 @@ function updateHousePlace(){if(game.hp.obj){objPlaceUpdate();return}const x=Math
  if(!why&&nearDock(x,z,H+2,HD+2))why='Too close to the dock';
  if(!why&&allHomes().some(h=>Math.abs(h.x-x)<H+2&&Math.abs(h.z-z)<HD+2))why='That spot is taken by a house';
  if(!why&&game.civic.th&&!TH&&Math.abs(game.civic.th.x-x)<H+4&&Math.abs(game.civic.th.z-z)<HD+2)why='That spot is taken by the town hall';
- if(!why){for(let cx=x-H;cx<x+H&&!why;cx++)for(let cz=z-HD;cz<z+HD&&!why;cz++)if(gOv.get(cx+','+cz)==='water')why='Not on the water'}
+ if(!why){for(let cx=x-H;cx<x+H&&!why;cx++)for(let cz=z-HD;cz<z+HD&&!why;cz++)if(game.gOv.get(cx+','+cz)==='water')why='Not on the water'}
  if(!why&&game.colliders.some(c=>!c.house&&!c.townhall&&c!==mailbox&&Math.abs(c.x-x)<H+(c.r||0)*.7&&Math.abs(c.z-z)<HD+(c.r||0)*.7))why='Something is in the way';
  if(!why&&game.thomas&&Math.abs(game.thomas.pos.x-x)<H+.4&&Math.abs(game.thomas.pos.z-z)<HD+.4)why='Thomas is in the way';
  game.hp.x=x;game.hp.z=z;game.hp.ok=!why;game.hp.why=why;const y=groundY(x,z);game.hp.g.position.set(x,y,z);game.hp.g.rotation.y=TH?0:game.hp.rot;/* the door faces the camera until you turn it */
  game.hp.hl.position.set(x,y+.04,z);game.hp.hl.children.slice(0,4).forEach(b=>b.material.color.set(game.hp.ok?0x111111:0xd63a2c));game.hp.hl.userData.fill.material.color.set(game.hp.ok?0x111111:0xd63a2c)}
 /* point at the ground to move the plot: drag with a finger, or just move the mouse; tap or click the house to build */
-const hpRay=new THREE.Raycaster(),hpNdc=new THREE.Vector2(),hpPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-.4),hpHit=new THREE.Vector3();
+export const hpRay=new THREE.Raycaster(),hpNdc=new THREE.Vector2(),hpPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-.4),hpHit=new THREE.Vector3();
 function hpAim(g){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setFromCamera(hpNdc,cam);if(!hpRay.ray.intersectPlane(hpPlane,hpHit))return false;
  const d=Math.hypot(hpHit.x-game.me.pos.x,hpHit.z-game.me.pos.z);if(d>22){hpHit.x=game.me.pos.x+(hpHit.x-game.me.pos.x)*22/d;hpHit.z=game.me.pos.z+(hpHit.z-game.me.pos.z)*22/d}game.hp.tx=hpHit.x;game.hp.tz=hpHit.z;return true}
 function hpOnHouse(g){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setFromCamera(hpNdc,cam);if(game.hp.g&&hpRay.intersectObject(game.hp.g,true).length)return true;/* on the see-through house, or on its plot */
@@ -2033,32 +1977,17 @@ function localSrv(o){if(!game.island)return;const me_=myId(),bc=m=>setTimeout(()
    3. Hard caps: at most 24 sounds playing, at most 10 new ones per frame; anything over is simply skipped.
    4. All sound goes through one master volume (Sound off = 0). The ambient bed is 2 long-running nodes, nudged 4 times a second. */
 
-
-
 /* recipes: ['n', start, length, volume, lowpass Hz, lowpass end Hz, highpass Hz] noise, or ['t', start, length, volume, Hz, end Hz, wave, vibrato Hz, vibrato depth] tone */
-
-
-
 
 /* the only way game code makes a sound */
 
-
-
-
-
 /* footsteps (soft and low), swim strokes, jump, flip, landing */
-
-
-
-
-
 
 /* NPC talk: Thomas's gibberish, one short blip per syllable, pitched from the letters so the same line sounds the same */
 
 /* building: a sound per permit, shovel digs, hammer-and-chime for finished buildings, a swoosh for picking one up */
 
 /* ambient island: waves louder near the shore, a soft breeze, birds by day, crickets at night; hushed indoors */
-
 
 // iPhone Safari has no vibration API, but toggling a native switch control gives a real haptic tick (iOS 18+)
 const hapSw=(()=>{const l=document.createElement('label');l.setAttribute('aria-hidden','true');l.style.cssText='position:fixed;left:-200px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';
@@ -2079,7 +2008,6 @@ document.addEventListener('pointerup',e=>{const f=fastPtr[e.pointerId];delete fa
  const over=document.elementFromPoint(e.clientX,e.clientY);if(!over||!f.b.contains(over))return;fastT=performance.now();fastXY=[e.clientX,e.clientY];f.b.click()},true);
 let fastT=0,fastXY=[0,0];document.addEventListener('click',e=>{if(e.isTrusted&&fastT&&performance.now()-fastT<800&&Math.hypot(e.clientX-fastXY[0],e.clientY-fastXY[1])<30){fastT=0;e.stopImmediatePropagation();e.preventDefault()}},true);
 
-
 /* ---------- grain (hamilton, 2026-12-06): sand grain printed on characters, paper speckle on menus ---------- */
 const GRAIN_CHAR=.15,GRAIN_FREQ=160,GRAIN_MENU=.28,GRAIN_BTN=.55,/* toned down (hamilton): just a little contrast */GCM={};
 function grainCharMat(m){if(!m||!m.isMeshToonMaterial||m.map||m.transparent)return m;if(GCM[m.uuid])return GCM[m.uuid];const n=m.clone();
@@ -2099,8 +2027,8 @@ wrapBuilders(f=>function(){const c=f.apply(this,arguments);grainChar(c.g);return
    The mayor's first build is the town hall (8 x 4 cells), handed over by Thomas before the house. Meetings happen out front.
    Islanders use it for Building Permits: a sand path permit lays 1 m tiles on the grid, free and without asking; it never runs out.
    Saved by the island's room server (its own storage), so everyone sees the same town. */
-let pathSet=new Set(),pathMesh=null;game.townhall=null;game.civic={th:null,thReady:false};
-const PATH_MAX=3000,isIslander=()=>['mayor','co_mayor','islander'].includes(roleOf(myId()));
+let pathMesh=null;game.pathSet=new Set();game.townhall=null;game.civic={th:null,thReady:false};
+export const PATH_MAX=3000,isIslander=()=>['mayor','co_mayor','islander'].includes(roleOf(myId()));
 function townhallMesh(ghost){const g=new THREE.Group(),M=c=>{const m=tm(c);if(!ghost)return m;const q=m.clone();q.transparent=true;q.opacity=.55;q.depthWrite=false;return q};
  const W=7.2,D=3.0,H=3.4,cream='#fff1d0';
  const base=mesh(new THREE.BoxGeometry(7.7,.3,3.7),M('#e6d3ad'));base.position.set(0,.15,0);g.add(base);
@@ -2124,15 +2052,14 @@ function townhallMesh(ghost){const g=new THREE.Group(),M=c=>{const m=tm(c);if(!g
 /* ---------- outdoor objects (hamilton 2026-12-08): arched bridge, round fountain, lamp posts ----------
    Islanders take one from New Constructions, place and turn it like the dock, pick its colour on the confirm card; the shovel lifts it.
    Saved by the island server in civic.objs [{id,k,x,z,rot,c,by}]. Bridges are walkable (bridgeY feeds groundY), even over water. */
-const OBJ_MAX=60,OBJ_COL=['#d9443b','#ff9f43','#ffc93c','#7bd389','#2ec4b6','#5b8def','#9b6bd6','#ff8fc7','#fffaf0','#a8703f','#8d939e','#3a2342'];
-const OBJS={bridge:{name:'Arched bridge',sub:'Walk right over the water',c:'#d9443b',L:7,W:2,H:1.15},fountain:{name:'Round fountain',sub:'A splash for a square or a garden',c:'#e8dcc6',R:1.7},lamp:{name:'Lamp post',sub:'Lights up at dusk',c:'#3a2342'}};
-const OBJ_IDS=Object.keys(OBJS),OBJ_OF=k=>typeof k==='string'&&k.startsWith('o_')&&OBJS[k.slice(2)]?k.slice(2):null;
+export const OBJ_MAX=60,OBJ_COL=['#d9443b','#ff9f43','#ffc93c','#7bd389','#2ec4b6','#5b8def','#9b6bd6','#ff8fc7','#fffaf0','#a8703f','#8d939e','#3a2342'];
+export const OBJS={bridge:{name:'Arched bridge',sub:'Walk right over the water',c:'#d9443b',L:7,W:2,H:1.15},fountain:{name:'Round fountain',sub:'A splash for a square or a garden',c:'#e8dcc6',R:1.7},lamp:{name:'Lamp post',sub:'Lights up at dusk',c:'#3a2342'}};
+export const OBJ_IDS=Object.keys(OBJS),OBJ_OF=k=>typeof k==='string'&&k.startsWith('o_')&&OBJS[k.slice(2)]?k.slice(2):null;
 let objKey='';game.objList=[];game.bridges=[];
 const objCS=o=>({c:Math.cos(o.rot||0),s:Math.sin(o.rot||0)});
 function bridgeEnds(x,z,rot){const c=Math.cos(rot),s=Math.sin(rot),L=OBJS.bridge.L/2;return[{x:x-L*c,z:z+L*s},{x:x+L*c,z:z-L*s}]}
 
-
-function objAt(x,z){for(const o of game.objList){const q=o.d,dx=x-q.x,dz=z-q.z;if(q.k==='bridge'){const{c,s}=objCS(q),u=dx*c-dz*s,v=dx*s+dz*c;if(Math.abs(u)<OBJS.bridge.L/2&&Math.abs(v)<1.2)return q}else if(Math.hypot(dx,dz)<(q.k==='fountain'?OBJS.fountain.R+.2:.7))return q}return null}
+export function objAt(x,z){for(const o of game.objList){const q=o.d,dx=x-q.x,dz=z-q.z;if(q.k==='bridge'){const{c,s}=objCS(q),u=dx*c-dz*s,v=dx*s+dz*c;if(Math.abs(u)<OBJS.bridge.L/2&&Math.abs(v)<1.2)return q}else if(Math.hypot(dx,dz)<(q.k==='fountain'?OBJS.fountain.R+.2:.7))return q}return null}
 function objMats(c,ghost){const M=col=>{const m=tm(col);if(!ghost)return m;const q=m.clone();q.transparent=true;q.opacity=.55;q.depthWrite=false;return q};return M}
 function bridgeMesh(o,ghost){const g=new THREE.Group(),M=objMats(o.c,ghost),B=OBJS.bridge,b={L:B.L,W:B.W,H:B.H,y0:o.y0||0,y1:o.y1||0},wd=M('#c98d5a'),wd2=M('#a8703f'),col=M(o.c),dk=M('#'+new THREE.Color(o.c).multiplyScalar(.75).getHexString());
  const n=18,du=B.L/n;for(let i=0;i<n;i++){const u0=-B.L/2+i*du,u1=u0+du,y0=bridgeDeck(b,u0),y1=bridgeDeck(b,u1),len=Math.hypot(du,y1-y0);const pk=mesh(new THREE.BoxGeometry(len+.02,.1,B.W),i%2?wd:wd2);pk.position.set((u0+u1)/2,(y0+y1)/2-.05,0);pk.rotation.z=Math.atan2(y1-y0,du);g.add(pk)}
@@ -2164,7 +2091,7 @@ function lampMesh(o,ghost){const g=new THREE.Group(),M=objMats(o.c,ghost),c=M(o.
 let GLOWT=null;function glowTex(){if(GLOWT)return GLOWT;const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d'),gr=x.createRadialGradient(64,64,0,64,64,64);for(let i=0;i<=10;i++){const u=i/10;gr.addColorStop(u,'rgba(255,255,255,'+(Math.pow(1-u,2.4)).toFixed(3)+')')}x.fillStyle=gr;x.fillRect(0,0,128,128);/* soft falloff, no hard ring (hamilton: glow was too much) */return GLOWT=new THREE.CanvasTexture(cv)}
 function objMesh(o,ghost){return o.k==='bridge'?bridgeMesh(o,ghost):o.k==='fountain'?fountainMesh(o,ghost):lampMesh(o,ghost)}
 function objPrep(o){if(o.k==='bridge'){const[a,b]=bridgeEnds(o.x,o.z,o.rot||0);o.y0=Math.max(0,landY(a.x,a.z));o.y1=Math.max(0,landY(b.x,b.z))}return o}
-function renderObjs(pop){const list=game.civic.objs||[],key=JSON.stringify(list);if(key===objKey)return;objKey=key;mapV++;
+function renderObjs(pop){const list=game.civic.objs||[],key=JSON.stringify(list);if(key===objKey)return;objKey=key;game.mapV++;
  const old=new Map(game.objList.map(e=>[e.d.id,e]));game.objList=[];game.bridges=[];
  for(const d0 of list){const d=objPrep({...d0}),k2=JSON.stringify(d0),e=old.get(d.id);if(e&&e.k2===k2){old.delete(d.id);e.d=d;game.objList.push(e);if(d.k==='bridge')game.bridges.push(e.b);continue}
   const g=objMesh(d,false),y=d.k==='bridge'?0:groundY(d.x,d.z);g.position.set(d.x,y,d.z);g.rotation.y=d.rot||0;islandG.add(g);const cols=[];
@@ -2182,7 +2109,7 @@ const hlObj={bridge:makePlot(OBJS.bridge.L+.4,OBJS.bridge.W+.6,0),fountain:makeP
 function objPlaceStart(k){const fx=Math.sin(game.me.yaw),fz=Math.cos(game.me.yaw),far=k==='bridge'?5:3;game.hp={kind:'o_'+k,obj:k,c:game.P.objC&&game.P.objC[k]||OBJS[k].c,hl:hlObj[k],g:null,gk:'',x:0,z:0,rot:k==='bridge'?Math.round(game.me.yaw/(Math.PI/4))*(Math.PI/4)-Math.PI/2:0,ok:false,W:k==='fountain'?4:1,D:k==='fountain'?4:1,tx:game.me.pos.x+fx*far,tz:game.me.pos.z+fz*far};
  game.hp.hl.visible=true;toggleBag(false);renderRot();$('#cbList').dataset.k='';fenceBarShow();$('#mHouse h2').textContent='Build the '+OBJS[k].name.toLowerCase()+' here?';$('#hsYes').textContent='Build it here';
  toast(game.touchMode?`Drag the ${OBJS[k].name.toLowerCase()} where you want it, then tap it to build`:`Move the ${OBJS[k].name.toLowerCase()} with your mouse, then click to build`)}
-function objWhy(k,x,z,rot){const dry=(px,pz)=>!isSwim(px,pz)&&landY(px,pz)>-.05&&walkable(px,pz)&&gOv.get(Math.floor(px)+','+Math.floor(pz))!=='water';
+function objWhy(k,x,z,rot){const dry=(px,pz)=>!isSwim(px,pz)&&landY(px,pz)>-.05&&walkable(px,pz)&&game.gOv.get(Math.floor(px)+','+Math.floor(pz))!=='water';
  let pts;if(k==='bridge'){const[a,b]=bridgeEnds(x,z,rot);if(!dry(a.x,a.z)||!dry(b.x,b.z))return'Both ends of a bridge need dry land';const c=Math.cos(rot),s=Math.sin(rot);pts=[];for(let u=-3.5;u<=3.5;u+=.5)for(const v of[-1,0,1])pts.push([x+u*c+v*s,z-u*s+v*c])}
  else{const R=k==='fountain'?OBJS.fountain.R:.3;pts=[[x,z]];if(k==='fountain')for(let i=0;i<8;i++)pts.push([x+Math.cos(i/8*6.283)*R,z+Math.sin(i/8*6.283)*R]);if(pts.some(([px,pz])=>!dry(px,pz)))return'It needs dry land'}
  for(const[px,pz]of pts){if(nearDock(px,pz,.9,.9))return'Too close to the dock';if(allHomes().some(h=>Math.abs(h.x-px)<2.2&&Math.abs(h.z-pz)<2.2))return'A house is in the way';if(game.civic.th&&Math.abs(game.civic.th.x-px)<4.6&&Math.abs(game.civic.th.z-pz)<2.8)return'The town hall is in the way';
@@ -2201,20 +2128,20 @@ ICON.o_lamp='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-l
    Each cell has a post; rails reach toward every neighbour that has a fence too, so lines, corners, T's and crosses form on their own.
    A lone piece runs side to side, or front to back after the turn button. fenceMap "x,z" -> colour*2 + lone direction; server civic.fence */
 const FENCE_COL=['#a8703f','#c98d5a','#6b4229','#fffaf0','#d9443b','#ff9f43','#ffc93c','#7bd389','#2ec4b6','#5b8def','#9b6bd6','#3a2342'];
-let fenceMap=new Map(),fenceG=null,fenceCols=[];
+export let fenceMap=new Map(),fenceG=null,fenceCols=[];
 const olMatI=olMat.clone();olMatI.uniforms=olMat.uniforms;olMatI.vertexShader='uniform float w;uniform float asp;void main(){vec4 p=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*mat3(instanceMatrix)*normal);vec2 o=n.xy*w;o.x/=asp;p.xy+=o*p.w;gl_Position=p;}';
-function fenceWhy(c){const px=c.x+.5,pz=c.z+.5;if(fenceMap.has(c.k))return{has:true};
- if(!walkable(px,pz)||isSwim(px,pz)||landY(px,pz)<-.05||gOv.get(c.k)==='water')return{why:'Fences go on dry land'};if(onDock(px,pz)||onRamp(px,pz)||bridgeY(px,pz)!=null)return{why:'Not on the dock'};
+export function fenceWhy(c){const px=c.x+.5,pz=c.z+.5;if(fenceMap.has(c.k))return{has:true};
+ if(!walkable(px,pz)||isSwim(px,pz)||landY(px,pz)<-.05||game.gOv.get(c.k)==='water')return{why:'Fences go on dry land'};if(onDock(px,pz)||onRamp(px,pz)||bridgeY(px,pz)!=null)return{why:'Not on the dock'};
  if(allHomes().some(h=>Math.abs(h.x-px)<2.2&&Math.abs(h.z-pz)<2.2)||(game.civic.th&&Math.abs(game.civic.th.x-px)<4.5&&Math.abs(game.civic.th.z-pz)<2.5))return{why:'A building is here'};
  if(game.trees.some(t=>Math.hypot(t.x-px,t.z-pz)<.8))return{why:'A tree is in the way'};if(objAt(px,pz))return{why:'Something is in the way'};
  if(game.me&&Math.abs(game.me.pos.x-px)<.75&&Math.abs(game.me.pos.z-pz)<.75)return{why:'You\'re standing there'};if(fenceMap.size>=1500)return{why:'The island has all the fence it can hold'};return{}}
-function lampWhy(c){const px=c.x+.5,pz=c.z+.5,me_=myId();const o=(game.civic.objs||[]).find(q=>q.k==='lamp'&&Math.hypot(q.x-px,q.z-pz)<.6);
+export function lampWhy(c){const px=c.x+.5,pz=c.z+.5,me_=myId();const o=(game.civic.objs||[]).find(q=>q.k==='lamp'&&Math.hypot(q.x-px,q.z-pz)<.6);
  if(o)return(o.by===me_||roleOf(me_)==='mayor'||roleOf(me_)==='co_mayor')?{has:true,o}:{why:'Only whoever put it up, or the mayor, can take that down'};
  if((game.civic.objs||[]).some(q=>q.k==='lamp'&&Math.hypot(q.x-px,q.z-pz)<2.5))return{why:'Too close to another lamp',same:true};if(fenceMap.has(c.k))return{why:'A fence is here'};
  if((game.civic.objs||[]).length>=OBJ_MAX)return{why:'The island has all the decorations it can hold'};const w=objWhy('lamp',px,pz,0);return w?{why:w}:{}}
-const FQ={c:[],t:0};function fenceSet(x,z,v){const k=x+','+z;if(v==null)fenceMap.delete(k);else fenceMap.set(k,v);game.civic.fence=Object.fromEntries(fenceMap);renderFence();FQ.c.push([x,z,v]);if(FQ.c.length>=64)fenceFlush();else if(!FQ.t)FQ.t=setTimeout(fenceFlush,150)}
+const FQ={c:[],t:0};export function fenceSet(x,z,v){const k=x+','+z;if(v==null)fenceMap.delete(k);else fenceMap.set(k,v);game.civic.fence=Object.fromEntries(fenceMap);renderFence();FQ.c.push([x,z,v]);if(FQ.c.length>=64)fenceFlush();else if(!FQ.t)FQ.t=setTimeout(fenceFlush,150)}
 function fenceFlush(){clearTimeout(FQ.t);FQ.t=0;if(!FQ.c.length)return;srv({t:'fence',cells:FQ.c.splice(0)})}
-function renderFence(){if(fenceG){islandG.remove(fenceG);fenceG.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}for(const c of fenceCols){const i=game.colliders.indexOf(c);if(i>=0)game.colliders.splice(i,1)}fenceG=null;fenceCols=[];mapV++;if(!fenceMap.size)return;
+function renderFence(){if(fenceG){islandG.remove(fenceG);fenceG.traverse(o=>{if(o.isInstancedMesh)o.dispose()})}for(const c of fenceCols){const i=game.colliders.indexOf(c);if(i>=0)game.colliders.splice(i,1)}fenceG=null;fenceCols=[];game.mapV++;if(!fenceMap.size)return;
  const posts=[],rails=[],M=new THREE.Matrix4(),Q=new THREE.Quaternion(),S=new THREE.Vector3(1,1,1),Pv=new THREE.Vector3(),UP=new THREE.Vector3(0,1,0);
  for(const[k,v]of fenceMap){const[x,z]=k.split(',').map(Number),cx=x+.5,cz=z+.5,y=groundY(cx,cz),col=FENCE_COL[(v>>1)%FENCE_COL.length];posts.push([cx,y,cz,col]);fenceCols.push({x:cx,z:cz,r:.32,fence:true});
   const nb=[[1,0],[-1,0],[0,1],[0,-1]].filter(([a,b])=>fenceMap.has((x+a)+','+(z+b)));const dirs=nb.length?nb:(v&1?[[0,1],[0,-1]]:[[1,0],[-1,0]]);
@@ -2238,9 +2165,9 @@ $('#cbList').addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.delta
 ICON.fence='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><path d="M3 12h26v3H3zM3 20h26v3H3z" fill="#c98d5a"/><path d="M6 27V8l2-3 2 3v19zM15 27V8l2-3 2 3v19zM24 27V8l2-3 2 3v19z" fill="#e0a86e"/></svg>';
 function setCivic(c){c=c||{};const was=game.civic.th,npc0=game.civic.npc,dk0=game.civic.dock;const ob0=game.civic.objs;game.civic={objs:Array.isArray(c.objs)?c.objs:(ob0||[]),th:c.th||null,thReady:!!c.thReady,npc:c.npc!==undefined?(c.npc||{}):(npc0||{}),dock:'dock' in c?c.dock:dk0,notes:Array.isArray(c.notes)?c.notes:(game.civic.notes||[]),npcNoteAt:c.npcNoteAt!==undefined?c.npcNoteAt:game.civic.npcNoteAt,npcUsed:c.npcUsed||game.civic.npcUsed};if(c.notes)renderBoard();renderNpcHomes(!!c.live);
  {const want=game.civic.dock===null?null:game.civic.dock||DOCK0;if(JSON.stringify(want&&[want.x,want.z,want.rot||0])!==JSON.stringify(game.dock&&[game.dock.x,game.dock.z,game.dock.rot])){setDockPose(want);buildDock();if(want&&c.live)placeSound('build');if(want&&c.live)puff(dockW(DOCK_L/2,0).x,dockW(DOCK_L/2,0).z,'#c98d5a',18)}}
- if(c.gp!=null){gOv=new Map(Object.entries(unpackGround(c.gp)));renderGround()}
- else if(c.ground||c.paths){gOv=new Map(Object.entries(c.ground||{}));if(c.paths)for(const q of c.paths)gOv.set(q[0]+','+q[1],'path');renderGround()}
- if(c.trees){treeEd={rm:(c.trees.rm||[]).slice(),add:(c.trees.add||[]).map(a=>a.slice())};applyTrees()}
+ if(c.gp!=null){game.gOv=new Map(Object.entries(unpackGround(c.gp)));renderGround()}
+ else if(c.ground||c.paths){game.gOv=new Map(Object.entries(c.ground||{}));if(c.paths)for(const q of c.paths)game.gOv.set(q[0]+','+q[1],'path');renderGround()}
+ if(c.trees){game.treeEd={rm:(c.trees.rm||[]).slice(),add:(c.trees.add||[]).map(a=>a.slice())};applyTrees()}
  if(JSON.stringify(was)!==JSON.stringify(game.civic.th)){removeTownhall();if(game.civic.th)addTownhall(game.civic.th,!was&&!!c.live)}
  if(c.fence&&typeof c.fence==='object'){fenceMap=new Map(Object.entries(c.fence).map(([k,v])=>[k,+v]));renderFence()}game.civic.fence=Object.fromEntries(fenceMap);renderObjs(!!c.live);saveLocalCivic();
  syncCivicItem();if(bagOpen)renderBag()}
@@ -2250,140 +2177,15 @@ function syncCivicItem(){if(!game.island||game.island.title)return;const want=ga
  {const d=game.P.inv.indexOf('dock');if(d>=0&&(game.civic.dock!==null||roleOf(myId())!=='mayor')){game.P.inv[d]=null;if(game.P.eq==='dock')equip(null)}}
  if(!isIslander())for(const q of PERMITS){const k=game.P.inv.indexOf(q.k);if(k>=0){game.P.inv[k]=null;if(game.P.eq===q.k)equip(null)}}/* permits are for islanders */
  store.set('th_player',game.P)}
-function addTownhall(t,pop){mapV++;const g=townhallMesh(false);g.position.set(t.x,groundY(t.x,t.z),t.z);islandG.add(g);
+function addTownhall(t,pop){game.mapV++;const g=townhallMesh(false);g.position.set(t.x,groundY(t.x,t.z),t.z);islandG.add(g);
  const lab=document.createElement('div');lab.className='htag hide townhall';lab.textContent='Town Hall';$('#app').appendChild(lab);lab.y=g.position.y+5.9;
  const cols=[];for(let dx=-3.1;dx<=3.11;dx+=.62){cols.push({x:t.x+dx,z:t.z+.35,r:.95,townhall:true},{x:t.x+dx,z:t.z-.75,r:.95,townhall:true})}for(let dx=-3.3;dx<=3.31;dx+=.6)cols.push({x:t.x+dx,z:t.z+1.6,r:.4,townhall:true});/* walls and the whole porch: you stand on the steps, never inside a pillar */game.colliders.push(...cols);
  game.townhall={townhall:true,nohit:true,g,lab,cols,x:t.x,z:t.z};if(pop){placeSound('build');puff(t.x,t.z+2,'#ffc93c',26);puff(t.x+2,t.z+2,'#ffffff',14)}}
-function removeTownhall(){mapV++;if(!game.townhall)return;if(game.indoor&&game.indoor.h===game.townhall)leaveHome(true);islandG.remove(game.townhall.g);game.townhall.lab.remove();for(const c of game.townhall.cols){const i=game.colliders.indexOf(c);if(i>=0)game.colliders.splice(i,1)}game.townhall=null}
-/* ---------- building permits (hamilton 2026-12-06): paint the ground, plant or clear trees ----------
-   gOv = painted cells, "x,z" -> path | cobble | grass | sand. pathSet = the walkable paths (sand + cobble), which Thomas follows.
-   treeEd = {rm: seed trees cleared (cell keys), add: [x, z, 'tree'|'palm'] planted}. Both live in civic and on the server. */
-const PERMITS=[{k:'shovel',name:'Shovel',sh:true},{k:'path',name:'Dirt path',g:'path'},{k:'cobble',name:'Cobblestone path',g:'cobble'},{k:'grass',name:'Grass',g:'grass'},{k:'sand',name:'Sand',g:'sand'},{k:'water',name:'Water',g:'water'},{k:'tree',name:'Tree',tr:'tree'},{k:'palm',name:'Palm tree',tr:'palm'},{k:'fence',name:'Wooden fence',fe:true},{k:'lamp',name:'Lamp post',lp:true}];
-const PERMIT=Object.fromEntries(PERMITS.map(q=>[q.k,q])),isPermit=k=>!!PERMIT[k];
-let gOv=new Map(),treeEd={rm:[],add:[]};
-function renderPaths(){renderGround()}
-function renderGround(){mapV++;if(!game.island||!G.splat)return;pathSet=new Set([...gOv].filter(([k,v])=>{if(v!=='path'&&v!=='cobble')return false;const[x,z]=k.split(',').map(Number),cx=x+.5,cz=z+.5;return!isSwim(cx,cz)&&landY(cx,cz)>-.15}).map(([k])=>k));/* paths that ended up under water aren't walkways (hamilton): NPCs skip them */
- clearTimeout(renderGround.th);renderGround.th=setTimeout(()=>{if(game.thomas&&game.island)game.thomas.path=catPath(game.island.seed)},2500);/* Thomas re-plans his walks to use the paths */
- for(let k=0;k<GN*GN;k++){G.t[k]=G.base[k];G.gs[k]=G.gs0?G.gs0[k]:G.gs[k];if(G.y0){G.ss[k]=G.ss0[k];G.y[k]=G.y0[k];G.lv[k]=G.lv0[k]}}
- const wk=[];for(const[key,v]of gOv){const[x,z]=key.split(',').map(Number),k=gCell(x+.5,z+.5);if(k<0||G.base[k]===G_SEA)continue;
-  if(v==='path')G.t[k]=G_PATH;else if(v==='cobble')G.t[k]=G_COBBLE;else if(v==='grass'){G.t[k]=G_GRASS;G.gs[k]=1}else if(v==='sand'){G.t[k]=G_SAND;G.gs[k]=0}else if(v==='water'){gSet(k,G_SEA,-1);wk.push(k)}}
- const key=wk.join(',');if(key!==G.wKey){G.wKey=key;gReshape();if(typeof reseatAll==='function')reseatAll()}gPaint()}
-function civicGround(){return Object.fromEntries(gOv)}
-/* painted cells go out in batches (efficiency pass): a drag of 20 cells is one small message, not 20 */
-const GQ={c:[],t:0};function groundOut(x,z,g){GQ.c.push([x,z,g]);if(GQ.c.length>=64)groundFlush();else if(!GQ.t)GQ.t=setTimeout(groundFlush,150)}
-function groundFlush(){clearTimeout(GQ.t);GQ.t=0;if(!GQ.c.length)return;const cells=GQ.c.splice(0);srv({t:'ground',cells})}
-function saveLocalCivic(){if(!NET.on&&game.island&&!game.island.remote&&!game.island.title){game.island.civic={...game.civic,ground:civicGround(),trees:treeEd};delete game.island.civic.paths;if(game.civic.dock===undefined)delete game.island.civic.dock;DB.putIsland(game.island)}}
-/* trees: seed trees are known by their cell, planted ones are rebuilt from treeEd */
-const tKey=t=>Math.floor(t.x)+','+Math.floor(t.z);
-function dropTree(t){mapV++;islandG.remove(t.g);let i=game.trees.indexOf(t);if(i>=0)game.trees.splice(i,1);i=game.colliders.indexOf(t);if(i>=0)game.colliders.splice(i,1)}
-function plantTree(x,z,kind,pop,rot){mapV++;const cx=x+.5,cz=z+.5,r=mulberry(hash(x+','+z+kind)),t=kind==='palm'?palm(cx,cz,r):tree(cx,cz,r);t.planted=true;if(rot!=null&&isFinite(rot))t.g.rotation.y=rot;feltify(t.g);game.trees.push(t);game.colliders.push(t);if(pop)puff(cx,cz,'#7bd389',10);return t}
-function applyTrees(){for(const t of game.trees.slice()){if(t.planted)dropTree(t);else if(treeEd.rm.includes(tKey(t)))dropTree(t)}for(const[x,z,k,ro]of treeEd.add)plantTree(x,z,k,false,ro)}
-function treeAt(c){return game.trees.find(t=>Math.floor(t.x)===c.x&&Math.floor(t.z)===c.z)}
-function pathCell(){const fx=Math.sin(game.me.yaw),fz=Math.cos(game.me.yaw),x=Math.floor(game.me.pos.x+fx*1.1),z=Math.floor(game.me.pos.z+fz*1.1);return{x,z,k:x+','+z}}
-/* what holding permit q does at cell c: {has} = something to X out, {why} = can't put it there */
-function permitAt(q,c){const px=c.x+.5,pz=c.z+.5;
- if(q.sh)return shovelAt(c);
- if(q.fe)return fenceWhy(c);
- if(q.lp)return lampWhy(c);
- if(q.tr){const t=treeAt(c);if(t)return(t.palm?'palm':'tree')===q.tr?{has:true,t}:{why:t.palm?'That\'s a palm tree':'That\'s a tree'};
-  if(!walkable(px,pz)||isSwim(px,pz)||onDock(px,pz)||onRamp(px,pz)||gType(px,pz)===G_SEA||landY(px,pz)<-.05)return{why:'Trees need dry land'};
-  if(allHomes().some(h=>Math.abs(h.x-px)<3&&Math.abs(h.z-pz)<3)||(game.civic.th&&Math.abs(game.civic.th.x-px)<5&&Math.abs(game.civic.th.z-pz)<3.5))return{why:'Too close to a building'};
-  if(game.colliders.some(o=>!o.cat&&Math.hypot(o.x-px,o.z-pz)<(o.r||0)+1.1))return{why:'Too close to something'};
-  if(gOv.get(c.k)==='path'||gOv.get(c.k)==='cobble')return{why:'Not on a path'};
-  if(treeEd.add.length>=400)return{why:'The island has all the new trees it can hold'};return{}}
- const cur=gOv.get(c.k);if(cur===q.g)return{has:true};
- if(cur==='water')return{why:'That\'s water. Use the shovel to fill it in'};
- if(onDock(px,pz)||onRamp(px,pz))return{why:'Not on the dock'};
- {const k0=gCell(px,pz);if(k0<0||G.base[k0]===G_SEA||Math.hypot(px,pz)>SWIM_AT*shapeF(Math.atan2(pz,px)))return{why:q.g==='water'?'Already water':'Not in the water'}}/* right up to the water's edge (hamilton 2026-12-07): any cell that is land, even the wet sand */
- if(allHomes().some(h=>Math.abs(h.x-px)<2&&Math.abs(h.z-pz)<2)||(game.civic.th&&Math.abs(game.civic.th.x-px)<4&&Math.abs(game.civic.th.z-pz)<2))return{why:'A building is here'};
- if((q.g==='path'||q.g==='cobble'||q.g==='water')&&game.trees.some(t=>Math.hypot(t.x-px,t.z-pz)<.75))return{why:'A tree is in the way'};
- if(q.g==='water'&&(game.colliders.some(o=>o===mailbox?!mailbox.off&&Math.hypot(o.x-px,o.z-pz)<1.3:false)||(game.me&&Math.abs(game.me.pos.x-px)<.9&&Math.abs(game.me.pos.z-pz)<.9&&!isPond(game.me.pos.x,game.me.pos.z))))return{why:game.me&&Math.abs(game.me.pos.x-px)<.9&&Math.abs(game.me.pos.z-pz)<.9?'You\'re standing there':'Something is in the way'};
- const k=gCell(px,pz),base=k<0?G_SEA:G.base[k];if(!cur&&((q.g==='grass'&&base===G_GRASS&&G.gs[k]>.6)||(q.g==='sand'&&base===G_SAND&&G.gs[k]<.4)))return{why:q.g==='grass'?'Already grass':'Already sand',same:true};
- if(gOv.size>=6000)return{why:'The island can\'t hold more changes'};return{}}
-/* the shovel (hamilton 2026-12-07): digs up whatever was placed on a cell. Trees and painted ground go at once; buildings ask first */
-const onHome=(h,px,pz)=>Math.abs(h.x-px)<2&&Math.abs(h.z-pz)<2;
-function shovelAt(c){const px=c.x+.5,pz=c.z+.5,me_=myId(),may=roleOf(me_)==='mayor';
- const t=treeAt(c);if(t)return{has:true,kind:'tree',t};
- for(const id in game.houses){const h=game.houses[id];if(!onHome(h,px,pz))continue;if(id===me_)return{has:true,kind:'house',id,h};if(vacantHome(id))return may?{has:true,kind:'vacant',id,h}:{why:'Only the mayor can clear an empty home'};return{why:'That\'s '+nameOfId(id)+'\'s home'}}
- for(const id in game.npcHouses){const h=game.npcHouses[id];if(onHome(h,px,pz))return may?{has:true,kind:'npc',id,h}:{why:'Only the mayor can move '+NPCS[id].name+'\'s home'}}
- if(game.civic.th&&Math.abs(game.civic.th.x-px)<4&&Math.abs(game.civic.th.z-pz)<2)return may?{has:true,kind:'th',h:game.civic.th}:{why:'Only the mayor can move the town hall'};
- if(game.dock&&[[0,0],[.35,.35],[-.35,.35],[.35,-.35],[-.35,-.35]].some(([a,b])=>onDock(px+a,pz+b)||onRamp(px+a,pz+b)))return may?{has:true,kind:'dock'}:{why:'Only the mayor can move the dock'};
- if(fenceMap.has(c.k))return{has:true,kind:'fence'};
- {const o=objAt(px,pz);if(o)return(o.by===me_||may||roleOf(me_)==='co_mayor')?{has:true,kind:'obj',o}:{why:'Only whoever built it, or the mayor, can move that'}}
- const cur=gOv.get(c.k);if(cur)return{has:true,kind:'ground',g:cur};
- return{why:'Nothing to dig up here'}}
-function liftTree(c,t){const key=tKey(t),i=treeEd.add.findIndex(a=>a[0]===c.x&&a[1]===c.z);if(i>=0)treeEd.add.splice(i,1);else if(!treeEd.rm.includes(key))treeEd.rm.push(key);dropTree(t);puff(c.x+.5,c.z+.5,'#7bd389',8);srv({t:'tree',op:'remove',x:c.x,z:c.z,base:i<0})}
-function shovelAct(c,st,quiet){const k=st.kind;
- if(k==='tree'){liftTree(c,st.t);replanThomas()}
- else if(k==='fence'){fenceSet(c.x,c.z,null);puff(c.x+.5,c.z+.5,'#c98d5a',6)}
- else if(k==='ground'){gOv.delete(c.k);renderGround();puff(c.x+.5,c.z+.5,st.g==='water'?'#ffffff':'#c9a070',6);groundOut(c.x,c.z,null)}
- else{if(quiet)return false;/* buildings only on a single tap, and only after a yes */
-  if(k==='vacant'){openDelBox({title:'Remove this empty home?',warn:`It belongs to ${nameOfId(st.id)}, who isn't an islander any more. If you remove it and they're voted back in, they get a brand new house to place.`,go:'Remove home',fn:()=>{srv({t:'house_del',id:st.id});placeSound('lift');return true}});return false}
-  if(k==='house')openDelBox({title:'Pick up your home?',warn:'It goes back to New Constructions at the town hall, so you can build it somewhere else. Your mailbox comes with it, and what\'s inside stays the way it is.',go:'Pick it up',fn:()=>{srv({t:'house_lift'});placeSound('lift');return true}});
-  if(k==='npc')openDelBox({title:'Pick up '+NPCS[st.id].name+'\'s home?',warn:'It goes back to New Constructions at the town hall, so you can build it somewhere else.',go:'Pick it up',fn:()=>{srv({t:'npc_home',op:'lift',npc:st.id});placeSound('lift');return true}});
-  if(k==='th'){if(freeSlot()<0){toast('Make room in your pockets first: the town hall goes there');return false}
-   openDelBox({title:'Pick up the town hall?',warn:'It goes into your pockets. Nobody can get permits until you build it again. Hold it and pick a new spot.',go:'Pick it up',fn:()=>{srv({t:'townhall',op:'lift'});placeSound('lift');return true}})}
-  if(k==='obj'){const q=OBJS[st.o.k];openDelBox({title:'Pick up the '+q.name.toLowerCase()+'?',warn:'It goes back to New Constructions at the town hall.',go:'Pick it up',fn:()=>{srv({t:'obj',op:'lift',id:st.o.id});placeSound('lift');return true}});return false}
-  if(k==='dock')openDelBox({title:'Pick up the dock?',warn:'It goes to New Constructions at the town hall. Until you build it again, everyone arrives at the town hall.',go:'Pick it up',fn:()=>{srv({t:'dock',op:'lift'});placeSound('lift');return true}});
-  return false}
- return true}
-function replanThomas(){if(game.thomas&&game.island){clearTimeout(renderGround.th);renderGround.th=setTimeout(()=>{if(game.thomas&&game.island)game.thomas.path=catPath(game.island.seed)},2500)}}
-function permitAct(q,c,op,quiet){if(!isIslander()){if(!quiet)toast('Only islanders can use permits');return}const st=permitAt(q,c);
- if(op==='remove'&&!st.has||op==='add'&&st.has)return;if(!st.has&&st.why){if(!quiet&&!st.same)toast(st.why);return}
- if(q.sh){if(!shovelAct(c,st,quiet))return}
- else if(q.lp){if(st.has)srv({t:'obj',op:'lift',id:st.o.id});else srv({t:'obj',op:'add',k:'lamp',x:c.x+.5,z:c.z+.5,rot:0,c:OBJ_COL[(game.P.lampC??11)%OBJ_COL.length]});puff(c.x+.5,c.z+.5,'#ffd98a',6)}
- else if(q.fe){fenceSet(c.x,c.z,st.has?null:(game.P.fenceC|0)*2+(game.P.fenceRot?1:0));puff(c.x+.5,c.z+.5,'#c98d5a',5)}
- else if(q.tr){if(st.has)liftTree(c,st.t);
-  else{const ro=Math.round((game.P.treeRot||0)*100)/100;treeEd.add.push([c.x,c.z,q.tr,ro]);plantTree(c.x,c.z,q.tr,true,ro);srv({t:'tree',op:'add',x:c.x,z:c.z,k:q.tr,rot:ro})}
-  replanThomas()}
- else{if(st.has)gOv.delete(c.k);else gOv.set(c.k,q.g);renderGround();puff(c.x+.5,c.z+.5,q.g==='grass'?'#7bd389':q.g==='cobble'?'#bdb6a8':q.g==='water'?'#ffffff':'#ecd39a',5);groundOut(c.x,c.z,st.has?null:q.g)}
- placeSound(q.sh?'shovel':q.fe||q.lp?'tree':q.tr||q.g,!!st.has&&!q.sh);saveLocalCivic()}
-const pathHL=(()=>{const g=makePlot(1,1,0);g.children.forEach(b=>{if(b.material)b.material=b.material.clone()});return g})();
-function updatePathHL(){const q=PERMIT[game.P.eq];pathHL.visible=!!game.me&&!!q&&game.mode==='play'&&!game.hall&&!game.paused;pathX.visible=false;if(tGhost)tGhost.g.visible=false;if(!pathHL.visible)return;
- const c=pm.aim&&performance.now()-pm.aimT<2500?pm.aim:pathCell(),st=permitAt(q,c),bad=!st.has&&!!st.why,y=groundY(c.x+.5,c.z+.5);pathHL.position.set(c.x+.5,y+.08,c.z+.5);
- const col=bad||st.has?0xd63a2c:0x111111;pathHL.children.slice(0,4).forEach(b=>b.material.color.set(col));pathHL.userData.fill.material.color.set(col);
- pathX.scale.setScalar(1);pathX.rotation.y=0;
- if(st.has){pathX.visible=true;pathX.position.set(c.x+.5,y+(q.tr||st.kind==='tree'?.6:.1),c.z+.5);
-  if(st.kind==='house'||st.kind==='npc'||st.kind==='vacant'){pathX.position.set(st.h.x,groundY(st.h.x,st.h.z)+4.7,st.h.z);pathX.scale.setScalar(4)}
-  else if(st.kind==='th'){pathX.position.set(st.h.x,groundY(st.h.x,st.h.z)+5.4,st.h.z);pathX.scale.setScalar(6)}
-  else if(st.kind==='obj'){pathX.position.set(st.o.x,groundY(st.o.x,st.o.z)+.6,st.o.z);pathX.scale.setScalar(st.o.k==='bridge'?3.4:st.o.k==='fountain'?2.6:1.2);pathX.rotation.y=st.o.rot||0}
-  else if(st.kind==='dock'){const d=dockUV(c.x+.5,c.z+.5),p=dockW(clamp(d.u,1.5,DOCK_L-1.5),0);pathX.position.set(p.x,.6,p.z);pathX.scale.setScalar(3.4);pathX.rotation.y=game.dock.rot}}
- treeGhost(q.tr&&!st.has&&!st.why?q.tr:null,c.x+.5,y,c.z+.5)}/* a red X over what you'd remove */
-let tGhost=null;
-function treeGhost(kind,x,y,z){if(tGhost&&tGhost.k!==kind){scene.remove(tGhost.g);tGhost=null}if(!kind)return;
- if(!tGhost){const t=kind==='palm'?palm(0,0,mulberry(7)):tree(0,0,mulberry(7));islandG.remove(t.g);t.g.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.5;o.material.depthWrite=false}});scene.add(t.g);tGhost={k:kind,g:t.g}}
- tGhost.g.visible=true;tGhost.g.position.set(x,y,z);tGhost.g.rotation.y=game.P.treeRot||0}
-const pathX=(()=>{const g=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:0xd63a2c});for(const a of[1,-1]){const b=new THREE.Mesh(new THREE.BoxGeometry(.8,.03,.12),m);b.rotation.y=a*Math.PI/4;g.add(b)}g.visible=false;scene.add(g);return g})();
-/* permit mode (hamilton 2026-12-06): holding a permit, the camera rises like placing a house; tap or click a spot to place, tap what's there to X it out, no confirm; keep the finger down to paint a run.
-   Phones: a drag that starts on the left half is still the walk stick */
-const pm={aim:null,aimT:0,drag:null},PLACE_WALK=.28;/* while placing, the walk stick only takes the left 28% of the screen (hamilton): the right hand does the placing */
-function pmOn(){return!!game.me&&isPermit(game.P.eq)&&game.mode==='play'&&!game.hall&&!game.paused&&!game.hp}
-function pmCell(g){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setFromCamera(hpNdc,cam);if(!hpRay.ray.intersectPlane(hpPlane,hpHit))return null;
- if(Math.hypot(hpHit.x-game.me.pos.x,hpHit.z-game.me.pos.z)>24)return null;const x=Math.floor(hpHit.x),z=Math.floor(hpHit.z);return{x,z,k:x+','+z}}
-function pmPaint(c,op,quiet){if(!c)return;pm.aim=c;pm.aimT=performance.now();permitAct(PERMIT[game.P.eq],c,op,quiet)}
-function pmStart(d,g){const c=pmCell(g);if(!c){d.op='none';return}d.op=permitAt(PERMIT[game.P.eq],c).has?'remove':'add';d.k=c.k;pmPaint(c,d.op,false)}
-function pmDown(e){const g=gp(e),mouse=e.pointerType==='mouse';if(mouse&&e.button!==0)return false;if(game.mapOpen&&mapTapAt(g))return true;
- if(!mouse){game.touchMode=true;document.documentElement.classList.add('touch')}try{cv.setPointerCapture(e.pointerId)}catch(x){}
- const d=pm.drag={id:e.pointerId,x:g.x,y:g.y,t:performance.now(),op:null,k:null,left:!mouse&&g.x<gW()*PLACE_WALK&&!sticks.L};
- if(!d.left)pmStart(d,g);return true}/* the left half waits a moment: a drag there walks you instead */
-function pmMove(e){const g=gp(e);if(e.pointerType==='mouse'&&!e.buttons){const c=pmCell(g);if(c){pm.aim=c;pm.aimT=performance.now()}return}
- const d=pm.drag;if(!d||d.id!==e.pointerId)return;
- if(!d.op){if(Math.hypot(g.x-d.x,g.y-d.y)<12)return;if(d.left){pm.drag=null;sticks.L={id:e.pointerId,x0:d.x,y0:d.y,dx:0,dy:0,t0:d.t};const el=$('#stickL');el.style.left=d.x+'px';el.style.top=d.y+'px';el.classList.remove('hide');return}pmStart(d,g);return}
- if(d.op==='none')return;const c=pmCell(g);if(c&&c.k!==d.k){const[x0,z0]=d.k.split(',').map(Number),n=Math.max(Math.abs(c.x-x0),Math.abs(c.z-z0));/* fill every cell between, so a quick swipe leaves no gaps */
-  let px=x0,pz=z0;for(let i=1;i<=n;i++){const x=Math.round(x0+(c.x-x0)*i/n),z=Math.round(z0+(c.z-z0)*i/n);if(x!==px&&z!==pz)pmPaint({x,z:pz,k:x+','+pz},d.op,true);/* no corner-only joins */pmPaint({x,z,k:x+','+z},d.op,true);px=x;pz=z}d.k=c.k}}
-function pmUp(e){const d=pm.drag;pm.drag=null;if(e.type==='pointercancel'||d.op)return;pmStart(d,gp(e))}/* a quick tap on the left half */
+function removeTownhall(){game.mapV++;if(!game.townhall)return;if(game.indoor&&game.indoor.h===game.townhall)leaveHome(true);islandG.remove(game.townhall.g);game.townhall.lab.remove();for(const c of game.townhall.cols){const i=game.colliders.indexOf(c);if(i>=0)game.colliders.splice(i,1)}game.townhall=null}
+game.gOv=new Map();game.treeEd={rm:[],add:[]};
+export const pathHL=(()=>{const g=makePlot(1,1,0);g.children.forEach(b=>{if(b.material)b.material=b.material.clone()});return g})();
+export const pathX=(()=>{const g=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:0xd63a2c});for(const a of[1,-1]){const b=new THREE.Mesh(new THREE.BoxGeometry(.8,.03,.12),m);b.rotation.y=a*Math.PI/4;g.add(b)}g.visible=false;scene.add(g);return g})();/* a quick tap on the left half */
 cv.addEventListener('pointermove',e=>{if(pmOn()&&game.mode==='play')pmMove(e)});
-/* the town hall menu */
-function openTown(){if(!isIslander()){toast('Only islanders can use the town hall. Ask the mayor at a town meeting!');return}twView('twMain');openModal('mTown');doorSound()}
-function twView(v){for(const id of['twMain','twPerm','twCons'])$('#'+id).classList.toggle('hide',id!==v);$('#twTitle').textContent=v==='twPerm'?'Building Permits':v==='twCons'?'New Constructions':'Town Hall';if(v==='twPerm')renderPermits();if(v==='twCons')renderCons()}
-function renderCons(){const built=!!myMember().house,hold=game.P.inv.includes('house');
- const row=(k,ic,title,done,hold)=>`<div class="twitem"><span class="ic">${ic}</span><b>${title}</b>${hold?`<button class="btn ghost" data-back="${k}" type="button" title="Put it back">In your pockets</button>`:`<button class="btn ${done?'ghost':'leaf'}" data-take="${k}" type="button" ${done?'disabled':''}>${done?'Built':'Take'}</button>`}</div>`;
- $('#twConsItems').innerHTML=row('house',ICON.house,'Home',built,hold)
-  +(roleOf(myId())==='mayor'&&game.civic.dock===null?row('dock',ICON.dock,'Dock<small class="twsub">Where everyone arrives. Mayor only</small>',false,game.P.inv.includes('dock')):'')
-  +OBJ_IDS.filter(k=>k!=='lamp').map(k=>row('o_'+k,ICON['o_'+k],OBJS[k].name+`<small class="twsub">${OBJS[k].sub}</small>`,false,game.P.inv.includes('o_'+k))).join('')
-  +(roleOf(myId())==='mayor'?(()=>{const nb=!!(game.civic.npc&&game.civic.npc.thomas),nh=game.P.inv.includes('npchome');return row('npchome',ICON.house,'Thomas\'s home<small class="twsub">For island NPCs. Mayor only</small>',nb,nh)})():'')}
-function renderPermits(){
- $('#twItems').innerHTML=PERMITS.map(q=>{const have=game.P.inv.includes(q.k);return`<div class="twitem"><span class="ic">${ICON[q.k]}</span><b>${q.name}${q.sh?'<small class="twsub">Digs up anything that was placed</small>':''}</b>${have?`<button class="btn ghost" data-back="${q.k}" type="button" title="Put it back">In your pockets</button>`:`<button class="btn leaf" data-take="${q.k}" type="button">Take</button>`}</div>`}).join('')}
 $('#twPermits').onclick=()=>twView('twPerm');$('#twNew').onclick=()=>twView('twCons');$('#mTown').addEventListener('click',e=>{if(e.target.closest('[data-twback]'))twView('twMain');
  const bk=e.target.closest('[data-back]');if(bk){const k=bk.dataset.back,i=game.P.inv.indexOf(k);if(i>=0){if(game.P.eq===k)equip(null);game.P.inv[i]=null;game.P.newI=(game.P.newI||[]).filter(x=>x!==k);store.set('th_player',game.P);renderBag();renderEq();tapSound()}renderPermits();renderCons();return}/* tapping "In your pockets" hands it back */
  {const b=e.target.closest('[data-take]');if(b&&b.dataset.take==='dock'){if(roleOf(myId())!=='mayor'||game.civic.dock!==null||game.P.inv.includes('dock'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}game.P.inv[j]='dock';grantItem(null,j);renderCons();return}}
@@ -2392,11 +2194,7 @@ $('#twPermits').onclick=()=>twView('twPerm');$('#twNew').onclick=()=>twView('twC
  if(b&&b.dataset.take==='house'){if(!houseOk()||game.P.inv.includes('house'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}
   game.P.inv[j]='house';srv({t:'house_take'});grantItem(null,j);renderCons();return}/* one house each: the server holds you to it */
  if(b){const k=b.dataset.take,q=PERMIT[k];if(!q||game.P.inv.includes(k))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}game.P.inv[j]=k;grantItem(null,j);renderPermits();return}});
-/* first time you hold a permit, a one-line how-to */
-function permitHint(k){const q=PERMIT[k];if(!q)return;game.P.hint=game.P.hint||{};if(game.P.hint[k])return;game.P.hint[k]=1;
-  const v=game.touchMode?'Tap':'Click';toast(q.sh?`${v} anything that was placed to dig it up.`:q.tr?`${v} a spot to plant a ${q.name.toLowerCase()}. ${v} one to clear it.`:`${v} the ground to lay ${q.name.toLowerCase()}. ${v} it again to remove it.`)}
 /* ---------- boot ---------- */
 try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}
 let booted=false;const boot=async()=>{if(booted)return;booted=true;await NET.init();$('#load').remove();showTitle();loop()};
 (document.fonts?document.fonts.ready:Promise.resolve()).then(boot);setTimeout(boot,2500);
-}

@@ -9,7 +9,7 @@ for (let i = 0; i < args.length; i++) { if (args[i] === '--stmt') stmts.push(arg
 let text = fs.readFileSync(file, 'utf8');
 const program = ts.createProgram([file], { allowJs: true, noEmit: true, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler });
 const sf = program.getSourceFile(file); const checker = program.getTypeChecker();
-const block = sf.statements.find(s => ts.isBlock(s));
+const block = sf; // main.ts code is no longer wrapped in a block
 const top = new Map();
 for (const st of block.statements) {
   if (ts.isFunctionDeclaration(st) && st.name) top.set(st.name.text, st);
