@@ -13,6 +13,7 @@ import { kickUp, spark, floatAt } from './critters';
 import { mapMesh } from '../ui/islandmap';
 import { PERMIT } from '../world/permits';
 import type { Char } from '../core/types';
+import { SW, swordPose, swordStance, swordOnBack, restPose } from './sword';
 
 export const HR=.42;
 export const TW=.5,TH=.45,TD=.43,EXX=.8,EXY=.86,EXZ=.82;
@@ -140,7 +141,7 @@ export function buildChar(a: any,name?: string | undefined): any{
   for(let k=0;k<2;k++){const bt=mesh(SPH,tm('#2a1d22'),false);bt.scale.setScalar(.016);bt.position.set(0,.43-k*.045,zs(0,.44-k*.045)+.006);lower.add(bt)}
   const ps=mesh(new THREE.BoxGeometry(.06,.03,.012),Wsh,false);ps.position.set(.13,.67,zs(.13,.67)+.006);ps.rotation.set(0,.55,.15);lower.add(ps)}
  const grip: any[]=[];
- const arms=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.24,.72,0);const t=new THREE.Group();t.rotation.z=s*.3;p.add(t);grip.push(t);
+ const arms=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.24,.72,0);p.rotation.order='YXZ';/* turn last, so a sword arm can sweep around the shoulder */const t=new THREE.Group();t.rotation.z=s*.3;p.add(t);grip.push(t);
   const arm=mesh(new THREE.CylinderGeometry(.052,.05,.3,10),bu?top:skin);arm.position.y=-.16;t.add(arm);
   const sl=mesh(new THREE.CylinderGeometry(.074,.07,.14,10),top);sl.position.y=-.05;t.add(sl);
   if(bu){const cf=mesh(new THREE.CylinderGeometry(.058,.058,.05,10),tm('#fbf6ec'));cf.position.y=-.29;t.add(cf)}
@@ -157,8 +158,9 @@ export function buildChar(a: any,name?: string | undefined): any{
  const girl=a.gender==='girl',fm=(k: string)=>{const m=new THREE.Mesh(FACEG(),new THREE.MeshToonMaterial({map:faceTex(girl,k),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));m.renderOrder=2;shape.add(m);return m};
  const face=fm('n'),grinF=fm('grin');grinF.visible=false;
  let tag=null;/* names no longer float over heads: they ride on the speech bubble instead */
+ const swd=swordOnBack(lower,!!a.pack);
  addOutline(rig);shape.traverse((o: any)=>{if(o.isMesh&&o.material===hairM)o.castShadow=false});/* hair doesn't throw a shadow band across the printed face */
- return{g,rig,lower,legs,arms,grip,handY:-.36,headY:head.position.y,head,tag,name:name||'',shirt:a.topC||'#ffc93c',faceSet:{m:{n:face,grin:grinF},make:(k: any)=>fm(k)},exprK:'n',mouthParts:[face],smileParts:[grinF],smileT:0,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};
+ return{g,rig,lower,legs,arms,grip,handY:-.36,sword:swd.sword,swBack:swd.back,headY:head.position.y,head,tag,name:name||'',shirt:a.topC||'#ffc93c',faceSet:{m:{n:face,grin:grinF},make:(k: any)=>fm(k)},exprK:'n',mouthParts:[face],smileParts:[grinF],smileT:0,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};
 }
 export function buildOld(a: any,name: any){/* the first build; Thomas still uses it */
  const g=new THREE.Group(),rig=new THREE.Group(),lower=new THREE.Group();g.add(rig);rig.add(lower);
@@ -256,7 +258,7 @@ export function animChar(c: Char,dt: number,moving: boolean,speed=1){/* the stri
  c.lower.position.y=lerp(c.lower.position.y,by,Math.min(1,dt*20));c.lower.rotation.y=-cu*.12*w;c.lower.rotation.z=co*.03*w*(1-run);
  c.lean=c.swim?0:w*lerp(.05,.16,run);
  c.head.position.y=(c.headY!=null?c.headY:.93*c.h+.4)+c.lower.position.y*.75+(moving?0:Math.sin(game.T*2)*.015*(1-w));c.head.rotation.z=lerp(c.head.rotation.z,moving?co*.025*w:Math.sin(game.T*1.3)*.03,Math.min(1,dt*8));poseChar(c,dt)}
-export function startAct(c: Char,k: string,onHit?: any){const D=(<Record<string, number[]>>{whack:[.4,.2],axe1:[.44,.23],axe2:[.62,.34],axe3:[.76,.47]})[k];if(!D)return;c.act={k,t:0,dur:D[0],hitT:D[1],hit:false,onHit};c.emote=null}
+export function startAct(c: Char,k: string,onHit?: any){const D=(<Record<string, number[]>>{whack:[.4,.2],axe1:[.44,.23],axe2:[.62,.34],axe3:[.76,.47]})[k]||(SW[k]&&[SW[k].d,SW[k].hit]);if(!D)return;c.act={k,t:0,dur:D[0],hitT:D[1],hit:false,onHit};c.emote=null}
 export const HQ0=new THREE.Quaternion(),HQ1=new THREE.Quaternion(),HQ2=new THREE.Quaternion(),HQI=new THREE.Quaternion(),HE=new THREE.Euler(),HV0=new THREE.Vector3(),HV1=new THREE.Vector3(),HV2=new THREE.Vector3(),HUP=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2);
 export function holdCamera(c: any){const it=c.held;if(!it||c.heldK!=='camera')return;const u=c.camU||0,A0=c.arms[0],A1=c.arms[1];
  if(u<=0){it.position.set(0,-.43,0);it.quaternion.identity();it.scale.setScalar(1);return}
@@ -275,7 +277,7 @@ export function idleOn(c: any,dt: number): any{const ok=!c.emote&&!c.act&&c.air<
 export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c.legs[0],L1=c.legs[1],h=c.h,f=Math.min(1,dt*14);
  idleOff(c);
  let rx=0,ry=0,px=0,py=0,pz=0,piv=.85*h;
- for(const q of[A0,A1,L0,L1])q.rotation.z=lerp(q.rotation.z,0,f);
+ for(const q of[A0,A1,L0,L1])q.rotation.z=lerp(q.rotation.z,0,f);A0.rotation.y=lerp(A0.rotation.y,0,Math.min(1,dt*20));
  if(c.heldK&&!c.act)A0.rotation.x=lerp(A0.rotation.x,-.6,f);
  if(c.heldK==='camera'&&!c.act){c.camT=(c.camT||0)+dt*1.3;/* raise animation 30% quicker (hamilton) */const t=c.camT;
   c.camU=0;if(t<.55){const u=sm(t/.55);A0.rotation.x=.6*u;A0.rotation.z=-.3*u;ry=-.12*u}/* reach down into the pocket */
@@ -288,6 +290,7 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
   else if(e.k==='dance'){const b=Math.sin(t*8);py=Math.abs(b)*.14;ry=Math.sin(t*4)*.45;A0.rotation.z=-1.3-b*.9;A1.rotation.z=1.3-b*.9;A0.rotation.x=A1.rotation.x=0;L0.rotation.x=b*.35;L1.rotation.x=-b*.35;c.head.rotation.z=b*.15}
   else if(e.k==='sit'&&e.lie){/* lying on a bed: on your back, head toward the headboard */py=e.seat+.13;rx=-Math.PI/2;piv=0;L0.rotation.x=L1.rotation.x=0;L0.rotation.z=-.05;L1.rotation.z=.05;A0.rotation.x=A1.rotation.x=0;A0.rotation.z=-.22;A1.rotation.z=.22;c.head.rotation.z=Math.sin(t*.8)*.04}
   else if(e.k==='sit'){py=e.seat?e.seat+SIT_LIFT-.357*h:-(.42*h-.15);/* on a seat the hips rest on top of it */L0.rotation.x=L1.rotation.x=e.seat?-1.25:-1.45;L0.rotation.z=-.12;L1.rotation.z=.12;A0.rotation.x=A1.rotation.x=-.55;c.head.rotation.z=Math.sin(t*1.2)*.05}
+  else if(e.k==='ko'){rx=-Math.PI/2;piv=0;py=.3;L0.rotation.x=.15;L1.rotation.x=-.2;L0.rotation.z=-.35;L1.rotation.z=.35;A0.rotation.x=A1.rotation.x=-.3;A0.rotation.z=-1.2;A1.rotation.z=1.2;c.head.rotation.z=.3}/* knocked out: flat on your back, arms flung out */
   else if(e.k==='sleep'){rx=-Math.PI/2;piv=0;py=.32;pz=.5*h;L0.rotation.x=L1.rotation.x=0;A0.rotation.z=-.2;A1.rotation.z=.2;A0.rotation.x=A1.rotation.x=0;c.head.rotation.z=.25;
    e.z=(e.z||.4)-dt;if(e.z<=0){e.z=1.2;c.head.getWorldPosition(V2);floatAt('z',V2.x+.3,V2.y+.5,V2.z)}}}
  const rc=c.react;/* town hall reactions: upper body only, so you stay seated */
@@ -306,7 +309,7 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
   else if(c.jst==='star'){ry=sm(ph)*Math.PI*2;A0.rotation.z=-2.5*w;A1.rotation.z=2.5*w;A0.rotation.x=A1.rotation.x=0;L0.rotation.z=-.6*w;L1.rotation.z=.6*w;L0.rotation.x=L1.rotation.x=0}
   else{const k=Math.sin(ph*Math.PI*3);L0.rotation.x=(k*1.1-.25)*w;L1.rotation.x=(-k*1.1-.25)*w;A0.rotation.x=-k*1.6*w;A1.rotation.x=k*1.6*w;A0.rotation.z=-.5*w;A1.rotation.z=.5*w;rx=.18*w}}
  const a=c.act;
- if(a){a.t+=dt;const t=a.t,sg=(t0: number,t1: number)=>clamp((t-t0)/(t1-t0),0,1);let trail=false;
+ if(a){a.t=a.fz!=null?a.fz:a.t+dt;const t=a.t,sg=(t0: number,t1: number)=>clamp((t-t0)/(t1-t0),0,1);let trail=false;
   if(a.k==='whack'){A0.rotation.x=t<.13?lerp(-.3,-2.8,sm(sg(0,.13))):t<.22?lerp(-2.8,-.5,sg(.13,.22)**2):lerp(-.5,0,sg(.22,.4));ry=t<.13?-.2*sm(sg(0,.13)):t<.22?lerp(-.2,.25,sg(.13,.22)):lerp(.25,0,sg(.22,.4));A0.rotation.z=-.15}
   else if(a.k==='axe1'){// diagonal slash
    A0.rotation.x=t<.15?lerp(-.6,-2.9,sm(sg(0,.15))):t<.27?lerp(-2.9,-.3,sg(.15,.27)**1.5):lerp(-.3,-.6,sm(sg(.27,.44)));
@@ -318,9 +321,16 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
    py=Math.sin(sg(0,.47)*Math.PI)*1.05;const x=t<.3?lerp(-.6,-3.1,sm(sg(0,.3))):t<.47?lerp(-3.1,-.25,sg(.3,.47)**2):lerp(-.25,-.6,sm(sg(.55,.76)));
    A0.rotation.x=A1.rotation.x=x;A1.rotation.z=.25;A0.rotation.z=-.25;rx=t<.3?lerp(0,-.25,sg(0,.3)):t<.47?lerp(-.25,.4,sg(.3,.47)):lerp(.4,0,sm(sg(.47,.76)));
    L0.rotation.x=L1.rotation.x=-.7*Math.sin(sg(0,.47)*Math.PI);trail=t>.3&&t<.49}
+  else if(SW[a.k]){const m=SW[a.k],p=swordPose(a.k,t,restPose(!!c.swD)),lw=1-(c.gw||0);/* sword moves (see sword.ts) */
+   A0.rotation.x=p[0];A0.rotation.y=p[1];A0.rotation.z=p[2];A1.rotation.x=p[3];A1.rotation.z=p[4];ry=p[5];rx+=p[6];py+=p[7];if(c.sword&&c.swIn)c.sword.rotation.x=p[8];
+   L0.rotation.x=lerp(L0.rotation.x,p[9],lw);L1.rotation.x=lerp(L1.rotation.x,p[10],lw);
+   if(m.trail&&t>m.trail[0]&&t<m.trail[1]&&c.sword&&c.swIn){c.sword.userData.tip.getWorldPosition(V2);spark(V2)}}
   if(trail&&c.held&&c.held.userData.tip){c.held.userData.tip.getWorldPosition(V2);spark(V2)}
   if(!a.hit&&t>=a.hitT){a.hit=true;if(a.onHit)a.onHit()}
   if(t>=a.dur){c.act=null;c.lastEnd=performance.now()}}
+ if(c.swIn&&!c.act&&!c.emote&&c.air<0&&!c.sit){const tw=c.tired||0,p=swordStance(clamp(((c.spd||0)-1)/4,0,1)*(1-tw),tw);/* sword out: guard stance, blade trailing on a run */
+  A0.rotation.x=p[0];A0.rotation.y=p[1];A0.rotation.z=p[2];A1.rotation.x=p[3];A1.rotation.z=p[4];
+  ry=p[5];rx+=p[6]+(tw?Math.sin(game.T*9)*.04*tw:0);py+=p[7];if(c.sword)c.sword.rotation.x=p[8];const lw=1-(c.gw||0);L0.rotation.x=lerp(L0.rotation.x,p[9],lw);L1.rotation.x=lerp(L1.rotation.x,p[10],lw)}
  // reading the map: both hands up holding it open
  c.mapW=lerp(c.mapW||0,c.map?1:0,Math.min(1,dt*7));
  if(c.mapW>.01){const w=c.mapW;A0.rotation.x=lerp(A0.rotation.x,-1.3,w);A1.rotation.x=lerp(A1.rotation.x,-1.3,w);A0.rotation.z=lerp(A0.rotation.z,-.5,w);A1.rotation.z=lerp(A1.rotation.z,.5,w);// hands out on the rollers, clear of the map
@@ -336,7 +346,7 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
    A0.rotation.x=-.35+Math.sin(t*.9)*.2;A1.rotation.x=-.35-Math.sin(t*.9)*.2;A0.rotation.z=-(.95+Math.sin(t*1.2)*.35);A1.rotation.z=.95+Math.sin(t*1.2)*.35;
    L0.rotation.x=Math.sin(t*1.5)*.35;L1.rotation.x=-Math.sin(t*1.5)*.35;py+=Math.sin(t*.7)*.05;c.head.rotation.z=Math.sin(t*.5)*.05}
   else if(c.swim){A0.rotation.x=-(t%(Math.PI*2));A1.rotation.x=-((t+Math.PI)%(Math.PI*2));A0.rotation.z=-.3;A1.rotation.z=.3;L0.rotation.x=Math.sin(t*2.2)*.45;L1.rotation.x=-Math.sin(t*2.2)*.45;c.head.rotation.z=Math.sin(t)*.08}}
- if(c.held)c.held.visible=!(c.swimW>.3)&&!(c.mapW>.05)&&!(c.heldK==='camera'&&(c.camT||0)<.55);
+ if(c.held)c.held.visible=!c.swIn&&!(c.swimW>.3)&&!(c.mapW>.05)&&!(c.heldK==='camera'&&(c.camT||0)<.55);
  if(c.lean&&!c.emote&&!c.act&&c.air<0)rx+=c.lean;c.rig.rotation.set(rx,ry,0);
  if(piv&&rx)c.rig.position.set(px,py+piv-piv*Math.cos(rx),pz-piv*Math.sin(rx));else c.rig.position.set(px,py,pz);idleOn(c,dt)}
 export function itemMesh(k: string){const g=new THREE.Group();

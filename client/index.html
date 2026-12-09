@@ -185,7 +185,12 @@ input[type=range]{width:100%;accent-color:var(--coral);height:40px}
 /* inventory, emotes, clock, speech */
 #tools{position:fixed;right:max(12px,var(--sr));bottom:max(14px,var(--sb));display:flex;flex-direction:column;gap:10px;z-index:6}
 #tools .round.on,#side .round.on{background:var(--sun)}
-#bJump{display:none}html.touch #bJump{display:grid}html.camon #bJump,html.hallon #bJump{display:none}
+#bJump,#bSword{display:none}html.touch #bJump,html.touch #bSword{display:grid}html.camon #bJump,html.hallon #bJump,html.hallon #bSword{display:none}html.talking #bSword{opacity:0;pointer-events:none}
+/* combat: damage numbers, alerts, enemy HP bars, your energy bar, hit flashes */
+.ft.dmg{color:#fff;font-size:22px}.ft.dmg.crit{color:#ffd23c;font-size:30px}.ft.hurt{color:#ff5d6c;font-size:22px}.ft.alert{color:#ffd23c;font-size:30px}.ft.sneak{color:#ffd23c;font-size:15px;letter-spacing:.04em}.ft.tired{color:#ffb3b3;font-size:14px}
+.fhp{position:fixed;z-index:4;width:54px;height:7px;transform:translate(-50%,-50%);border-radius:4px;border:2px solid var(--ink);background:#3a2342;overflow:hidden;pointer-events:none}.fhp b{display:block;height:100%;background:linear-gradient(90deg,#ff4d5e,#ff8a5c)}
+#enBar{position:fixed;z-index:4;width:46px;height:6px;transform:translate(-50%,-50%);border-radius:4px;border:2px solid var(--ink);background:#3a2342;overflow:hidden;pointer-events:none}#enBar b{display:block;height:100%;background:linear-gradient(90deg,#ffc93c,#fff08a)}#enBar.tired b{background:#ff7a7a;animation:enBlink .3s steps(2) infinite}@keyframes enBlink{50%{opacity:.45}}
+#cFlash{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0}#cFlash.crit{background:#fff;animation:cfl .18s ease-out;--o:.7}#cFlash.hurt{background:radial-gradient(ellipse at center,transparent 45%,#ff2d4a99 100%);animation:cfl .35s ease-out}@keyframes cfl{0%{opacity:var(--o,1)}100%{opacity:0}}
 #eqChip{position:fixed;right:calc(max(12px,var(--sr)) + 66px);bottom:max(14px,var(--sb));z-index:6;background:var(--coral)}#fenceBar{position:fixed;right:calc(max(12px,var(--sr)) + 64px);bottom:max(14px,var(--sb));z-index:6;display:flex;align-items:center;gap:2px;padding:3px;background:rgba(255,247,232,.88);border:2px solid var(--ink);border-radius:14px;box-shadow:0 2px 0 var(--ink);pointer-events:auto;height:50px;box-sizing:border-box}#fenceBar.hide{display:none}#cbList{display:flex;gap:5px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;touch-action:pan-x;scrollbar-width:none;flex:1;min-width:0;padding:4px;scroll-padding:4px}#cbList::-webkit-scrollbar{display:none}#cbList .sw{width:30px;height:30px;flex:none;scroll-snap-align:start}.cbArr{width:18px;height:36px;border:0;background:none;font:800 22px/1 inherit;color:var(--ink);cursor:pointer;padding:0}html.talking #fenceBar,html.indoor #fenceBar{display:none}
 #bRot{position:fixed;right:calc(max(12px,var(--sr)) + 122px);bottom:max(14px,var(--sb));z-index:6;background:#5b8def}#bRot svg{width:62%;height:62%}html.talking #bRot,html.hallon #bRot,html.bagopen #bRot{display:none!important}#eqChip svg{width:60%;height:60%}
 :root{--slot:clamp(40px,calc(var(--gw)*.062),56px)}
@@ -309,6 +314,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 <div id="clock" class="hide" aria-label="Island time"><div class="t"><span id="ckT"></span><small id="ckA"></small></div><div class="rule"></div><div class="d"><span id="ckD"></span><b id="ckW"></b></div></div>
 <button id="act" class="btn sun hide"></button>
 <div id="tools" class="hide">
+  <button class="round" id="bSword" aria-label="Sword" title="Sword (F)" type="button"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M24.5 5.5 27 5l-.5 2.5L13 21l-2-2z" fill="#e9eef5"/><path d="M8.5 17.5l6 6M10 24l-3.5 3.5M7 22.5 5.5 24" /><path d="M8.5 17.5l6 6" stroke="#ffc93c" stroke-width="2"/></svg></button>
   <button class="round" id="bJump" aria-label="Jump" title="Jump" type="button"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M16 26V9M8.5 15.5 16 8l7.5 7.5"/><path d="M10 27h12" stroke-width="2.4" opacity=".5"/></svg></button>
   <button class="round" id="bBag" aria-label="Backpack" title="Backpack"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M12 7V6a4 4 0 0 1 8 0v1"/><path d="M7 14a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v12a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill="#ff9f43"/><path d="M10 19h12v7H10z" fill="#ffc93c"/><path d="M14 22h4"/></svg></button>
 </div>
@@ -333,7 +339,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 <div id="markArrow" class="hide"><svg viewBox="0 0 40 40"><path d="M36 20 12 6l5 14-5 14z" fill="#e8505b" stroke="#3a2342" stroke-width="3" stroke-linejoin="round"/></svg><span></span></div>
 
 <div id="title" class="hide">
-  <div id="ver">v0.31.4</div>
+  <div id="ver">v0.32.0</div>
   <div id="logo"><h1>Tidehollow</h1><p>A cosy island, a few good friends</p></div>
   <div id="tcard" class="card">
     <div id="tMain">

@@ -120,3 +120,22 @@ test('sound plays once you are on an island', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => (window as any).__src), { timeout: 30_000 }).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
+
+test('sword: draw, sneak up behind a stranger and strike', async ({ browser }) => {
+  const ctx = await browser.newContext(); const page = await ctx.newPage();
+  const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
+  await page.goto('/?debug');
+  await signUp(page, 'Blade');
+  await newIsland(page);
+  await expect.poll(() => page.evaluate(() => (window as any).thDebug.foes.length)).toBeGreaterThan(0);
+  // stand 2.5 m behind the first stranger, facing its back, then draw and swing
+  await page.evaluate(() => { const D = (window as any).thDebug, f = D.foes[0], me = D.game.me; f.wait = 99; f.tgt = null;
+    me.pos.set(f.pos.x - Math.sin(f.yaw) * 2.5, me.pos.y, f.pos.z - Math.cos(f.yaw) * 2.5); me.yaw = f.yaw; });
+  await page.keyboard.press('KeyF');
+  await expect.poll(() => page.evaluate(() => !!(window as any).thDebug.game.me.c.swIn)).toBe(true);
+  await page.keyboard.press('KeyF');
+  await expect.poll(() => page.evaluate(() => Math.min(...(window as any).thDebug.foes.map((f: any) => f.hp)))).toBeLessThan(60);
+  expect(errors).toEqual([]);
+  await ctx.close();
+});

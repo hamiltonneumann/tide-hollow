@@ -80,7 +80,7 @@ export function makeThomas(seed: any){thSig='';if(game.thomas)scene.remove(game.
 export const turnTo=(a: number,b: any,k: number)=>{let d=b-a;d=Math.atan2(Math.sin(d),Math.cos(d));return a+d*Math.min(1,k)};
 // someone close by holding the axe scares him off
 export function nearTh(th: ThomasState){let best=null,bd=th.nearQ?3.6:3;for(const q of[game.me,...game.bots]){if(!q||!q.c||!q.c.g.parent||(q===game.me&&game.mode!=='play'))continue;const d=Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z);if(d<bd){bd=d;best=q}}th.nearQ=best;return best}
-export function threatOf(th: ThomasState){for(const q of[game.me,...game.bots]){if(!q||!q.c||q.c.heldK!=='axe'||(q===game.me&&game.mode!=='play'))continue;if(Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z)<(th.scaredOf===q?14:7))return q}return null}
+export function threatOf(th: ThomasState){for(const q of[game.me,...game.bots]){if(!q||!q.c||(q.c.heldK!=='axe'&&!q.c.swD)||(q===game.me&&game.mode!=='play'))continue;if(Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z)<(th.scaredOf===q?14:7))return q}return null}
 // once he's running he keeps going until there's real space between you
 export function catStep(th: ThomasState,tx: number,tz: number,sp: number,dt: number){// move toward a point at a capped speed, sliding round trees and staying on land
  const dx=tx-th.pos.x,dz=tz-th.pos.z,d=Math.hypot(dx,dz);if(d<1e-4)return 0;const st=Math.min(d,sp*dt);let nx=th.pos.x+dx/d*st,nz=th.pos.z+dz/d*st;

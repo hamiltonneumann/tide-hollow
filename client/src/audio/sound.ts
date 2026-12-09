@@ -50,7 +50,12 @@ export const RX: Record<string, any>={
  p_build:[0,.13,.26].flatMap(d=>[['t',d,.06,.04,780,500,'q'],['n',d,.04,.08,1600,1600,1000],['t',d,.1,.07,160,110,'s']]).concat([523,659,784].map((f,i)=>['t',.42+i*.08,.3,.06,f,f,'s'])),
  p_lift:[['t',0,.35,.08,700,180,'s'],['n',0,.3,.05,900,300,300]],
  bird:[0,.11,.22].map((d,i)=>['t',d,.08,.018,2800*(1+i*.04),2800*1.35,'s']),
- cricket:[0,.045,.09].map(d=>['t',d,.03,.008,4300,4250,'s'])};
+ cricket:[0,.045,.09].map(d=>['t',d,.03,.008,4300,4250,'s']),
+ /* combat */
+ swish:[['n',0,.11,.16,1400,5200,1100]],
+ whack:[['n',0,.014,.55,9000,9000,3500],['n',0,.05,.45,5200,1800,900],['t',0,.09,.4,230,60,'q']],
+ hurt:[['t',0,.12,.22,320,140,'q'],['n',0,.05,.22,2600,900]],
+ pop:[['n',0,.025,.7,6000,2500,800],['t',0,.07,.35,1100,160,'s'],['n',.04,.4,.14,900,220,150]]};
 [1,1.12,1.26,1.5,1.68,2].forEach((k,i)=>RX['blip'+i]=[['t',0,.065,.09,340*k,340*k*1.06,'r']]);
 export function sndRender(rec: any[]){const sr=audio.AC!.sampleRate,len=Math.max(...rec.map((l: any[])=>l[1]+l[2]))+.02,N=Math.ceil(len*sr),out=new Float32Array(N);let seed=12345;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x3fffffff-1};
  for(const L of rec){const[k,at,dur,vol]=L,i0=Math.floor(at*sr),n=Math.floor(dur*sr),atk=Math.min(.008,dur*.2)*sr;let ph=0,y1=0,y2=0,h=0;
