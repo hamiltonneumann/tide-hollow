@@ -15,7 +15,12 @@ import { mailbox } from './rooms';
 import { scene } from '../render/scene';
 import { store } from '../save/store';
 import { ICON } from '../ui/icons';
-import { feltify, islandG, puff, hostMinutes, WX, toggleBag, toast, walkable, nearDock } from '../main';
+import { islandG } from './island';
+import { walkable, nearDock } from './grid';
+import { feltify } from '../render/felt';
+import { toggleBag } from '../ui/inventory';
+import { hostMinutes, WX } from './sky';
+import { puff, toast } from '../entities/critters';
 
 /* ---------- outdoor objects (hamilton 2026-12-08): arched bridge, round fountain, lamp posts ----------
    Islanders take one from New Constructions, place and turn it like the dock, pick its colour on the confirm card; the shovel lifts it.

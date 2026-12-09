@@ -10,12 +10,17 @@ import { store } from '../save/store';
 import { cancelHousePlace } from '../world/houses';
 import { camT, hallCam } from '../camera/camera';
 import { cam } from '../render/scene';
-import { REACTS, REACT_NAME, animChar } from '../entities/character';
+import { animChar } from '../entities/character';
 import { NET } from '../net/room';
 import { tapSound } from '../audio/sound';
-import { walkable, toast, toggleBag, toggleEmotes, stopEmote, equip, renderEq, doReact, baseY, react, puff } from '../main';
+import { toggleEmotes, stopEmote, doReact, react } from '../entities/emotes';
+import { walkable } from '../world/grid';
+import { baseY } from '../entities/player';
+import { toggleBag, equip, renderEq } from '../ui/inventory';
+import { toast, puff } from '../entities/critters';
 import { closeMap } from '../ui/islandmap';
 import { DESK } from '../ui/icons';
+import { REACTS, REACT_NAME } from '../entities/actions';
 
 /* ---------- town hall: called from your passport, run from the meeting ---------- */
 $('#bAdmin').innerHTML=DESK;

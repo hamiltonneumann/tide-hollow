@@ -10,13 +10,10 @@ import { stage } from '../render/stage';
 import { HAIR_OLD, fixApp, wearOf, WEAR, WEAR_DEF } from './appearance';
 import { MAPW } from '../ui/map';
 import { sm, V2 } from '../camera/camera';
-
-/** Things characters use that still live in main.ts (sounds, effects, the paper map, permits); main.ts fills these in. */
-export const charHooks: {
-  jumpSound: (...a: any[]) => void; landSound: (...a: any[]) => void; stepSound: (...a: any[]) => void;
-  kickUp: (...a: any[]) => void; spark: (...a: any[]) => void; floatAt: (...a: any[]) => void;
-  mapMesh: (...a: any[]) => any; readonly PERMIT: Record<string, any>;
-} = {} as any;
+import { jumpSound, landSound, stepSound } from '../audio/sound';
+import { kickUp, spark, floatAt } from './critters';
+import { mapMesh } from '../ui/islandmap';
+import { PERMIT } from '../world/permits';
 
 export const HR=.42;
 export const TW=.5,TH=.45,TD=.43,EXX=.8,EXY=.86,EXZ=.82;
@@ -242,14 +239,14 @@ export function buildOld(a,name){/* the first build; Thomas still uses it */
 export function animChar(c,dt,moving,speed=1){/* the stride is driven by the ground actually covered, so feet plant instead of sliding */
  idleOff(c);
  const gp=c.g.position;let d=0;if(c.lx!=null){d=Math.hypot(gp.x-c.lx,gp.z-c.lz);if(d>1.5)d=0}c.lx=gp.x;c.lz=gp.z;
- if(c.airP!==undefined&&c.g.visible!==false){if(c.air>=0&&(c.airP<0||c.air<c.airP))charHooks.jumpSound(gp.x,gp.z,c.airP>=0);else if(c.air<0&&c.airP>=0)charHooks.landSound(gp.x,gp.z)}c.airP=c.air;/* jump, double-jump flip, landing */
+ if(c.airP!==undefined&&c.g.visible!==false){if(c.air>=0&&(c.airP<0||c.air<c.airP))jumpSound(gp.x,gp.z,c.airP>=0);else if(c.air<0&&c.airP>=0)landSound(gp.x,gp.z)}c.airP=c.air;/* jump, double-jump flip, landing */
  const v=dt>0?d/dt:0;c.spd=lerp(c.spd||0,moving?v:0,Math.min(1,dt*10));const sp=c.spd,run=clamp((sp-2.4)/2.8,0,1);
- if(sp>.8&&!c.swim&&c.air<0){c.dustT=(c.dustT||0)-dt*(.6+sp*.35);if(c.dustT<=0){c.dustT=.55+Math.random()*.35;charHooks.kickUp(gp.x,gp.z,c.g.rotation.y,sp)}}/* every so often the ground kicks up a little: grass bits, sand, dirt, stone chips, wood dust */
+ if(sp>.8&&!c.swim&&c.air<0){c.dustT=(c.dustT||0)-dt*(.6+sp*.35);if(c.dustT<=0){c.dustT=.55+Math.random()*.35;kickUp(gp.x,gp.z,c.g.rotation.y,sp)}}/* every so often the ground kicks up a little: grass bits, sand, dirt, stone chips, wood dust */
  c.gw=lerp(c.gw||0,moving?1:0,Math.min(1,dt*(moving?9:7)));const w=c.gw;
  if(c.hipY==null){/* leg length in world units, measured once from the hip pivot to the lowest piece of the leg */c.hipY=c.legs[0].position.y;c.g.updateMatrixWorld(true);const l=c.legs[0],lo=l.children.reduce((a,m)=>m.position.y<a.position.y?m:a),P1=new THREE.Vector3(),P2=new THREE.Vector3();l.getWorldPosition(P1);lo.getWorldPosition(P2);c.footL=P1.distanceTo(P2)}const L=c.footL,Aw=.6;
  const D=lerp(.62,.42,run),A=lerp(Aw,.95,run),cyc=lerp(2*L*Math.sin(Aw)/.62,1.7,run);/* stride length in metres (two steps): a walk is matched to the legs so the planted foot stays put; a run gets a little flight */
  if(moving)c.walk+=Math.max(d/cyc*Math.PI*2,dt*5*speed);
- {const st=Math.floor(c.walk/Math.PI);if(c.stepN!==st){if(c.stepN!=null&&moving&&!c.swim&&c.air<0&&sp>.5&&c.g.visible!==false)charHooks.stepSound(gp.x,gp.z,run>.3);c.stepN=st}}/* a footstep each time a foot comes down */
+ {const st=Math.floor(c.walk/Math.PI);if(c.stepN!==st){if(c.stepN!=null&&moving&&!c.swim&&c.air<0&&sp>.5&&c.g.visible!==false)stepSound(gp.x,gp.z,run>.3);c.stepN=st}}/* a footstep each time a foot comes down */
  const u0=(c.walk/(Math.PI*2))%1,f=Math.min(1,dt*50),lift=lerp(.06,.12,run);let drop=0,ground=false;
  for(let i=0;i<2;i++){const u=(u0+i*.5)%1;let an,up=0;/* stance: the foot slides back at a steady rate under the moving body; swing: it lifts and swings forward */
   if(u<D){an=lerp(-A,A,u/D);ground=true}else{const t=(u-D)/(1-D);an=lerp(A,-A,t*t*(3-2*t));up=Math.sin(t*Math.PI)*lift}
@@ -260,7 +257,6 @@ export function animChar(c,dt,moving,speed=1){/* the stride is driven by the gro
  c.lower.position.y=lerp(c.lower.position.y,by,Math.min(1,dt*20));c.lower.rotation.y=-cu*.12*w;c.lower.rotation.z=co*.03*w*(1-run);
  c.lean=c.swim?0:w*lerp(.05,.16,run);
  c.head.position.y=(c.headY!=null?c.headY:.93*c.h+.4)+c.lower.position.y*.75+(moving?0:Math.sin(game.T*2)*.015*(1-w));c.head.rotation.z=lerp(c.head.rotation.z,moving?co*.025*w:Math.sin(game.T*1.3)*.03,Math.min(1,dt*8));poseChar(c,dt)}
-export const EMOTES=['wave','dance','sleep','sit'],REACTS=['clap','wave','shake','nod','facepalm','laugh'],REACT_NAME={clap:'Clap',wave:'Wave',shake:'Shake head',nod:'Nod',facepalm:'Facepalm',laugh:'Laugh'},ITEM_ID={sign:1,axe:2,camera:3,hammer:4,shovel:5},ID_ITEM=[null,'sign','axe','camera','hammer','shovel'];
 export function startAct(c,k,onHit){const D={whack:[.4,.2],axe1:[.44,.23],axe2:[.62,.34],axe3:[.76,.47]}[k];if(!D)return;c.act={k,t:0,dur:D[0],hitT:D[1],hit:false,onHit};c.emote=null}
 export const HQ0=new THREE.Quaternion(),HQ1=new THREE.Quaternion(),HQ2=new THREE.Quaternion(),HQI=new THREE.Quaternion(),HE=new THREE.Euler(),HV0=new THREE.Vector3(),HV1=new THREE.Vector3(),HV2=new THREE.Vector3(),HUP=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2);
 export function holdCamera(c){const it=c.held;if(!it||c.heldK!=='camera')return;const u=c.camU||0,A0=c.arms[0],A1=c.arms[1];
@@ -294,7 +290,7 @@ export function poseChar(c,dt){const A0=c.arms[0],A1=c.arms[1],L0=c.legs[0],L1=c
   else if(e.k==='sit'&&e.lie){/* lying on a bed: on your back, head toward the headboard */py=e.seat+.13;rx=-Math.PI/2;piv=0;L0.rotation.x=L1.rotation.x=0;L0.rotation.z=-.05;L1.rotation.z=.05;A0.rotation.x=A1.rotation.x=0;A0.rotation.z=-.22;A1.rotation.z=.22;c.head.rotation.z=Math.sin(t*.8)*.04}
   else if(e.k==='sit'){py=e.seat?e.seat+SIT_LIFT-.357*h:-(.42*h-.15);/* on a seat the hips rest on top of it */L0.rotation.x=L1.rotation.x=e.seat?-1.25:-1.45;L0.rotation.z=-.12;L1.rotation.z=.12;A0.rotation.x=A1.rotation.x=-.55;c.head.rotation.z=Math.sin(t*1.2)*.05}
   else if(e.k==='sleep'){rx=-Math.PI/2;piv=0;py=.32;pz=.5*h;L0.rotation.x=L1.rotation.x=0;A0.rotation.z=-.2;A1.rotation.z=.2;A0.rotation.x=A1.rotation.x=0;c.head.rotation.z=.25;
-   e.z=(e.z||.4)-dt;if(e.z<=0){e.z=1.2;c.head.getWorldPosition(V2);charHooks.floatAt('z',V2.x+.3,V2.y+.5,V2.z)}}}
+   e.z=(e.z||.4)-dt;if(e.z<=0){e.z=1.2;c.head.getWorldPosition(V2);floatAt('z',V2.x+.3,V2.y+.5,V2.z)}}}
  const rc=c.react;/* town hall reactions: upper body only, so you stay seated */
  if(rc){rc.t+=dt;const t=rc.t,H=c.head,fade=Math.min(1,t*5,Math.max(0,(rc.d-t)*4));
   if(rc.k==='clap'){const s=(Math.sin(t*17)+1)/2;A0.rotation.x=A1.rotation.x=-1.25*fade;A0.rotation.z=(.05+.42*s)*fade;A1.rotation.z=-(.05+.42*s)*fade}
@@ -303,7 +299,7 @@ export function poseChar(c,dt){const A0=c.arms[0],A1=c.arms[1],L0=c.legs[0],L1=c
   else if(rc.k==='nod'){H.rotation.x=Math.abs(Math.sin(t*7))*.32*fade}
   else if(rc.k==='facepalm'){A1.rotation.x=-1.55*fade;A1.rotation.z=-.3*fade;H.rotation.x=.35*fade;H.rotation.z=Math.sin(t*2.2)*.06*fade}/* the hand meets the face from below as the head drops into it */
   else if(rc.k==='laugh'){H.rotation.x=(-.22+Math.sin(t*20)*.07)*fade;py+=Math.abs(Math.sin(t*20))*.03*fade;A0.rotation.x=A1.rotation.x=-.75*fade;A0.rotation.z=.35*fade;A1.rotation.z=-.35*fade;
-   rc.f=(rc.f||.2)-dt;if(rc.f<=0&&t<rc.d-.4){rc.f=.55;H.getWorldPosition(V2);charHooks.floatAt('ha',V2.x+(Math.random()-.5)*.6,V2.y+.45,V2.z)}}
+   rc.f=(rc.f||.2)-dt;if(rc.f<=0&&t<rc.d-.4){rc.f=.55;H.getWorldPosition(V2);floatAt('ha',V2.x+(Math.random()-.5)*.6,V2.y+.45,V2.z)}}
   if(t>=rc.d){c.react=null;H.rotation.y=0;H.rotation.z=0}}
  c.exprWant=c.react?EXPR[c.react.k]:c.emote?EXPR[c.emote.k]:null;applyFace(c);
  if(c.air>=0){c.air+=dt;const ph=Math.min(1,c.air/.66),w=Math.sin(ph*Math.PI);
@@ -323,20 +319,20 @@ export function poseChar(c,dt){const A0=c.arms[0],A1=c.arms[1],L0=c.legs[0],L1=c
    py=Math.sin(sg(0,.47)*Math.PI)*1.05;const x=t<.3?lerp(-.6,-3.1,sm(sg(0,.3))):t<.47?lerp(-3.1,-.25,sg(.3,.47)**2):lerp(-.25,-.6,sm(sg(.55,.76)));
    A0.rotation.x=A1.rotation.x=x;A1.rotation.z=.25;A0.rotation.z=-.25;rx=t<.3?lerp(0,-.25,sg(0,.3)):t<.47?lerp(-.25,.4,sg(.3,.47)):lerp(.4,0,sm(sg(.47,.76)));
    L0.rotation.x=L1.rotation.x=-.7*Math.sin(sg(0,.47)*Math.PI);trail=t>.3&&t<.49}
-  if(trail&&c.held&&c.held.userData.tip){c.held.userData.tip.getWorldPosition(V2);charHooks.spark(V2)}
+  if(trail&&c.held&&c.held.userData.tip){c.held.userData.tip.getWorldPosition(V2);spark(V2)}
   if(!a.hit&&t>=a.hitT){a.hit=true;if(a.onHit)a.onHit()}
   if(t>=a.dur){c.act=null;c.lastEnd=performance.now()}}
  // reading the map: both hands up holding it open
  c.mapW=lerp(c.mapW||0,c.map?1:0,Math.min(1,dt*7));
  if(c.mapW>.01){const w=c.mapW;A0.rotation.x=lerp(A0.rotation.x,-1.3,w);A1.rotation.x=lerp(A1.rotation.x,-1.3,w);A0.rotation.z=lerp(A0.rotation.z,-.5,w);A1.rotation.z=lerp(A1.rotation.z,.5,w);// hands out on the rollers, clear of the map
-  if(!c.mapG)c.mapG=charHooks.mapMesh(c);const m=c.mapG,u=clamp((w-.3)/.7,0,1),e=sm(u);m.visible=true;m.position.set(0,lerp(.35*h+.1,.7*h+.22,sm(Math.min(1,w*1.6))),lerp(.25,.42,w));
+  if(!c.mapG)c.mapG=mapMesh(c);const m=c.mapG,u=clamp((w-.3)/.7,0,1),e=sm(u);m.visible=true;m.position.set(0,lerp(.35*h+.1,.7*h+.22,sm(Math.min(1,w*1.6))),lerp(.25,.42,w));
   m.userData.paper.scale.x=Math.max(.04,e);for(const[i,r]of m.userData.rolls.entries())r.position.x=(i?1:-1)*(MAPW/2*Math.max(.04,e)+.03);if(c.held)c.held.visible=false}
  else if(c.mapG)c.mapG.visible=false;
  // swimming: body flat in the water, front crawl arms, flutter kick
  for(const q of[A0,A1])if(Math.abs(q.rotation.x)>Math.PI)q.rotation.x=Math.atan2(Math.sin(q.rotation.x),Math.cos(q.rotation.x));
  c.swimW=lerp(c.swimW||0,c.swim?1:0,Math.min(1,dt*6));
  c.crawlW=lerp(c.crawlW||0,c.swim&&c.swimMove?1:0,Math.min(1,dt*4));
- if(c.swimW>.01){const w=c.swimW;c.swimT=(c.swimT||0)+dt*(c.swimMove?1:.55);const t=c.swimT*6;{const on=!!(c.swimMove&&c.swim);if(on&&!c.strokeOn){const q=c.g.position;charHooks.stepSound(q.x,q.z,false,'water')}c.strokeOn=on}/* one splash when you start swimming, not every stroke (hamilton: too repetitive) */rx=lerp(rx,1.3,w*c.crawlW);
+ if(c.swimW>.01){const w=c.swimW;c.swimT=(c.swimT||0)+dt*(c.swimMove?1:.55);const t=c.swimT*6;{const on=!!(c.swimMove&&c.swim);if(on&&!c.strokeOn){const q=c.g.position;stepSound(q.x,q.z,false,'water')}c.strokeOn=on}/* one splash when you start swimming, not every stroke (hamilton: too repetitive) */rx=lerp(rx,1.3,w*c.crawlW);
   if(c.swim&&c.crawlW<.5){// still in the water: upright, treading water and bobbing
    A0.rotation.x=-.35+Math.sin(t*.9)*.2;A1.rotation.x=-.35-Math.sin(t*.9)*.2;A0.rotation.z=-(.95+Math.sin(t*1.2)*.35);A1.rotation.z=.95+Math.sin(t*1.2)*.35;
    L0.rotation.x=Math.sin(t*1.5)*.35;L1.rotation.x=-Math.sin(t*1.5)*.35;py+=Math.sin(t*.7)*.05;c.head.rotation.z=Math.sin(t*.5)*.05}
@@ -371,7 +367,7 @@ export function itemMesh(k){const g=new THREE.Group();
   const xm=mesh(new THREE.BoxGeometry(.1,.04,.025),tm('#e8505b'),false);xm.position.set(.15,-.04,.26);xm.rotation.y=.8;g.add(xm)}
  return g}
 export const BUILDS=['house','townhall','npchome','dock','o_bridge','o_fountain','o_lamp'];
-export function heldOf(k){if(!k)return null;if(k==='shovel')return'shovel';if(BUILDS.includes(k)||(typeof charHooks.PERMIT!=='undefined'&&charHooks.PERMIT[k]))return'hammer';return k}
+export function heldOf(k){if(!k)return null;if(k==='shovel')return'shovel';if(BUILDS.includes(k)||(typeof PERMIT!=='undefined'&&PERMIT[k]))return'hammer';return k}
 export function hardHat(){const g=new THREE.Group(),y=tm('#ffc93c'),yd=tm('#f2ae22'),DG=new THREE.SphereGeometry(1,24,12,0,Math.PI*2,0,Math.PI/2);
  const dome=mesh(DG,y);dome.scale.set(.6,.5,.58);g.add(dome);
  const ridge=mesh(DG,yd);ridge.scale.set(.12,.535,.6);g.add(ridge);/* the raised stripe over the top */

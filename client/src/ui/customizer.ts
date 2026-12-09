@@ -9,7 +9,13 @@ import { $, cap, esc } from '../core/util';
 import { store } from '../save/store';
 import { NET } from '../net/room';
 import { startPlay, hideGameUI } from '../flow/flow';
-import { wearIcon, renderHUD, makeMe, save, DB, toast, gp } from '../main';
+import { save } from '../save/profile';
+import { DB } from '../save/db';
+import { wearIcon } from '../entities/emotes';
+import { renderHUD } from '../net/party';
+import { gp } from '../core/keys';
+import { makeMe } from '../entities/player';
+import { toast } from '../entities/critters';
 
 /* ---------- customizer ---------- */
 export let cFirst=false;

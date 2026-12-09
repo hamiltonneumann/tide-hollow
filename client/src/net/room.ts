@@ -8,7 +8,7 @@ import { WEAR, randomApp } from '../entities/appearance';
 import { showTitle, startPlay } from '../flow/flow';
 import { encodeFx, encodeMove, decodeBinary, parseMessage, closeReasonText } from './protocol';
 import { $, clamp } from '../core/util';
-import { ITEM_ID, buildChar, setHeld, ID_ITEM, startAct, EMOTES, REACTS } from '../entities/character';
+import { buildChar, setHeld, startAct } from '../entities/character';
 import { roomOf, mailbox, checkMail, botRoomVis } from '../world/rooms';
 import { groundY } from '../world/terrain';
 import { scene } from '../render/scene';
@@ -16,8 +16,20 @@ import { leaveIsland, loadIsland } from '../flow/titletown';
 import { setRoles, onWorld } from '../town/roles';
 import { intro } from '../flow/intro';
 import { V2 } from '../camera/camera';
-import { DB, toast, myHome, addDrop, makeMe, toSpawn, hostOf, renderHUD, removeDrop, INAME, takeItem, SIGNS_ON, signs, addSign, retextSign, dropSign, sayOver, wantsFollow, startFollow, thomasHear, need, spawnPt, shakeTree, spark, react } from '../main';
+import { need } from '../save/profile';
+import { DB } from '../save/db';
+import { react } from '../entities/emotes';
+import { toSpawn, spawnPt } from '../world/grid';
+import { hostOf, renderHUD } from './party';
+import { makeMe, shakeTree } from '../entities/player';
+import { SIGNS_ON, signs, addSign, retextSign, dropSign } from '../world/signs';
+import { addDrop, removeDrop, takeItem } from '../ui/inventory';
+import { sayOver, wantsFollow, startFollow, thomasHear } from '../ui/chat';
+import { myHome } from '../ui/passport';
+import { toast, spark } from '../entities/critters';
 import { setCivic } from '../world/fence';
+import { INAME } from '../ui/icons';
+import { ITEM_ID, ID_ITEM, EMOTES, REACTS } from '../entities/actions';
 
 /* ---------- network (room server) ---------- */
 export const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,yaw:0,t:0},statT:0,

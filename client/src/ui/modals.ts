@@ -6,7 +6,10 @@ import { openCustom } from './customizer';
 import { openPhotos } from '../world/rooms';
 import { myId } from '../town/roles';
 import { leaveIsland } from '../flow/titletown';
-import { renderFList, removeBot, addBot, DB, toast } from '../main';
+import { DB } from '../save/db';
+import { removeBot, addBot } from '../net/party';
+import { renderFList } from './passport';
+import { toast } from '../entities/critters';
 
 /* ---------- UI: modals ---------- */
 game.mode='load';

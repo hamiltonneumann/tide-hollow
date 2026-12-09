@@ -1,7 +1,6 @@
 // @ts-nocheck
 /* Island roles (phase 2 split from main.ts, code moved verbatim): mayor, co-mayors and residents. */
 import { game } from '../core/state';
-import { camHooks } from '../camera/camera';
 import { pmOn, renderGround, saveLocalCivic, plantTree, treeAt, tKey, dropTree } from '../world/permits';
 import { houseMesh, decoMailbox, removeHouse, addHouse, placeMyMailbox, houseKey, vacantHome } from '../world/houses';
 import { groundY } from '../world/terrain';
@@ -10,7 +9,12 @@ import { placeSound } from '../audio/sound';
 import { isIslander } from '../world/townhall';
 import { store } from '../save/store';
 import { localSrv } from '../net/offline';
-import { islandG, puff, catPath, renderHUD, DB, equip, bagOpen, renderBag, toast } from '../main';
+import { DB } from '../save/db';
+import { islandG } from '../world/island';
+import { renderHUD } from '../net/party';
+import { equip, bagOpen, renderBag } from '../ui/inventory';
+import { catPath } from '../entities/thomas';
+import { puff, toast } from '../entities/critters';
 import { hpick, renderPick, renderHallBar, hallMsg } from './meeting';
 import { syncCivicItem, setCivic, renderFence } from '../world/fence';
 import { NET } from '../net/room';
@@ -26,7 +30,6 @@ game.npcHouses={};
 /* NPC homes (hamilton 2026-12-06): the mayor builds them from New Constructions for NPCs on the island, Thomas first. Stored in the island's civic data */
 export const NPCS={thomas:{name:'Thomas',roof:'#2ec4b6',wall:'#ffe1a0',mail:'#f4a04f'}};
 export const allHomes=()=>[...Object.values(game.houses),...Object.values(game.npcHouses)];
-Object.assign(camHooks,{pmOn,homeDoorNear,allHomes});
 /* the camera asks these (camera/camera.ts) */
 export function addNpcHome(id,h,pop){const n=NPCS[id];if(!n||game.npcHouses[id])return;game.mapV++;const g=houseMesh(n.roof,false,n.wall);g.position.set(h.x,groundY(h.x,h.z),h.z);g.rotation.y=h.rot||0;islandG.add(g);
  const lab=document.createElement('div');lab.className='htag hide';lab.textContent=n.name+'\'s house';$('#app').appendChild(lab);lab.y=g.position.y+4.55;
