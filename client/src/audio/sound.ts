@@ -5,6 +5,22 @@ import { clamp } from '../core/util';
 import { game } from '../core/state';
 import { ROOM, onDock, onRamp, shapeF, G_SEA, G_PATH, G_COBBLE, G, gCell, landY, isSwim } from '../world/terrain';
 
+// How the engine works (moved with it from main.ts):
+/* ---------- moving sounds (hamilton 2026-12-07): a footstep per ground, swim strokes, jump, landing. All made on the fly, no audio files ----------
+   Everyone near you is heard, quieter with distance (silent past 16 m) */
+/* ---------- the sound engine (rebuilt 2026-12-07 after water lag; hamilton: "rethink how we talk to the sound engine") ----------
+   1. Every sound is a recipe that is rendered ONCE into a small sample (a bank), so playing one is just 2 audio nodes, not 5-8 live filters/oscillators.
+   2. Game code never touches the audio engine directly: sfx() only drops a request in a queue. sfxFlush() plays the queue once per frame, inside try/catch,
+      so a sound can never throw into the game loop (a bad number used to break every frame while swimming).
+   3. Hard caps: at most 24 sounds playing, at most 10 new ones per frame; anything over is simply skipped.
+   4. All sound goes through one master volume (Sound off = 0). The ambient bed is 2 long-running nodes, nudged 4 times a second. */
+/* recipes: ['n', start, length, volume, lowpass Hz, lowpass end Hz, highpass Hz] noise, or ['t', start, length, volume, Hz, end Hz, wave, vibrato Hz, vibrato depth] tone */
+/* the only way game code makes a sound */
+/* footsteps (soft and low), swim strokes, jump, flip, landing */
+/* NPC talk: Thomas's gibberish, one short blip per syllable, pitched from the letters so the same line sounds the same */
+/* building: a sound per permit, shovel digs, hammer-and-chime for finished buildings, a swoosh for picking one up */
+/* ambient island: waves louder near the shore, a soft breeze, birds by day, crickets at night; hushed indoors */
+
 /* main.ts still owns the weather state and the host clock; it fills these in */
 export const sndHooks = {};
 export const audio = { AC: null }

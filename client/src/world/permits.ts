@@ -7,7 +7,19 @@ import { mulberry, hash, clamp, $ } from '../core/util';
 import { placeSound, doorSound } from '../audio/sound';
 import { gW, gH } from '../core/screen';
 import { sticks } from '../core/input';
-import { catPath, gSet, gReshape, gPaint, srv, NET, DB, islandG, palm, tree, feltify, puff, fenceWhy, lampWhy, walkable, gType, allHomes, mailbox, myId, roleOf, vacantHome, nameOfId, NPCS, fenceMap, objAt, fenceSet, openDelBox, freeSlot, toast, OBJS, isIslander, OBJ_COL, pathHL, pathX, scene, hpNdc, hpRay, cam, hpPlane, hpHit, gp, mapTapAt, cv, openModal, myMember, ICON, OBJ_IDS } from '../main';
+import { catPath, gSet, gReshape, gPaint, DB, islandG, palm, tree, feltify, puff, walkable, gType, freeSlot, toast, gp } from '../main';
+import { mapTapAt } from '../ui/islandmap';
+import { objAt, OBJS, OBJ_COL, OBJ_IDS } from './objects';
+import { fenceWhy, lampWhy, fenceSet, pathHL, pathX } from './fence';
+import { ICON } from '../ui/icons';
+import { openModal } from '../ui/modals';
+import { NET } from '../net/room';
+import { openDelBox } from '../flow/flow';
+import { mailbox } from './rooms';
+import { srv, allHomes, myId, roleOf, nameOfId, NPCS, myMember } from '../town/roles';
+import { vacantHome, hpNdc, hpRay, hpPlane, hpHit } from './houses';
+import { isIslander } from './townhall';
+import { scene, cam, cv } from '../render/scene';
 
 /* ---------- building permits (hamilton 2026-12-06): paint the ground, plant or clear trees ----------
    gOv = painted cells, "x,z" -> path | cobble | grass | sand. pathSet = the walkable paths (sand + cobble), which Thomas follows.
@@ -62,7 +74,7 @@ export function shovelAt(c){const px=c.x+.5,pz=c.z+.5,me_=myId(),may=roleOf(me_)
  for(const id in game.npcHouses){const h=game.npcHouses[id];if(onHome(h,px,pz))return may?{has:true,kind:'npc',id,h}:{why:'Only the mayor can move '+NPCS[id].name+'\'s home'}}
  if(game.civic.th&&Math.abs(game.civic.th.x-px)<4&&Math.abs(game.civic.th.z-pz)<2)return may?{has:true,kind:'th',h:game.civic.th}:{why:'Only the mayor can move the town hall'};
  if(game.dock&&[[0,0],[.35,.35],[-.35,.35],[.35,-.35],[-.35,-.35]].some(([a,b])=>onDock(px+a,pz+b)||onRamp(px+a,pz+b)))return may?{has:true,kind:'dock'}:{why:'Only the mayor can move the dock'};
- if(fenceMap.has(c.k))return{has:true,kind:'fence'};
+ if(game.fenceMap.has(c.k))return{has:true,kind:'fence'};
  {const o=objAt(px,pz);if(o)return(o.by===me_||may||roleOf(me_)==='co_mayor')?{has:true,kind:'obj',o}:{why:'Only whoever built it, or the mayor, can move that'}}
  const cur=game.gOv.get(c.k);if(cur)return{has:true,kind:'ground',g:cur};
  return{why:'Nothing to dig up here'}}
