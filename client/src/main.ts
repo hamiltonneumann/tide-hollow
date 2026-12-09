@@ -7,6 +7,8 @@ import * as THREE from 'three';
 import { $, $$, clamp, lerp, esc, cap, mulberry, hash, pick, newCode, uid } from './core/util';
 import { store } from './save/store';
 import { checkHealth, apiCall, ApiError, roomUrl } from './net/http';
+import { OL, olMat, addOutline, tm, SPH, mesh, clearGroup, feltCanvas } from './render/materials';
+import { createStage } from './render/stage';
 import { encodeMove, encodeFx, decodeBinary, parseMessage, closeReasonText } from './net/protocol';
 
 {
@@ -67,26 +69,9 @@ let lastSave=0;
 function save(why,force){NET.stats();const n=Date.now();if(force||n-lastSave>6000){DB.savePlayer(P,why);lastSave=n}else store.set('th_player',P)}
 
 /* ---------- three setup ---------- */
-/* ---------- ink outline on characters ---------- */
-const OL={w:{value:.004},asp:{value:1}};
-const olMat=new THREE.ShaderMaterial({uniforms:{w:OL.w,asp:OL.asp,col:{value:new THREE.Color('#3a2342')}},side:THREE.BackSide,
- vertexShader:'uniform float w;uniform float asp;void main(){vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);vec2 o=n.xy*w;o.x/=asp;p.xy+=o*p.w;gl_Position=p;}',
- fragmentShader:'uniform vec3 col;void main(){gl_FragColor=vec4(col,1.);}'});
-// Each solid part gets a slightly fattened black-plum copy drawn inside-out behind it. Small face pieces stay unlined.
-function addOutline(root){const ms=[];root.traverse(o=>{if(o.isMesh&&o.castShadow!==false&&!o.userData.ol&&!o.userData.isOl&&!(o.material&&o.material.transparent))ms.push(o)});
- for(const o of ms){let geo=o.geometry;
-  if(geo.type==='BoxGeometry'){geo=geo.clone();const ps=geo.attributes.position,nm=geo.attributes.normal,v=new THREE.Vector3();for(let i=0;i<ps.count;i++){v.set(ps.getX(i),ps.getY(i),ps.getZ(i)).normalize();nm.setXYZ(i,v.x,v.y,v.z)}}
-  const l=new THREE.Mesh(geo,olMat);l.userData.isOl=true;l.castShadow=false;l.receiveShadow=false;o.userData.ol=true;o.add(l)}}
-
 const cv=$('#c');
-const R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
-const PR_MAX=Math.min(devicePixelRatio,2);let prNow=PR_MAX;R.setPixelRatio(prNow);R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x8fe3ff);scene.fog=new THREE.Fog(0x8fe3ff,70,170);
-const cam=new THREE.PerspectiveCamera(42,1,.1,500);
-const hemi=new THREE.HemisphereLight(0xfff4e0,0x6fb6c8,.78);scene.add(hemi);
-const lamp=new THREE.PointLight(0xffcf8a,0,10,1.6);scene.add(lamp);// a soft glow around you at night
-const sun=new THREE.DirectionalLight(0xfff0d0,.82);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
-Object.assign(sun.shadow.camera,{left:-24,right:24,top:24,bottom:-24,near:1,far:90});sun.shadow.bias=-.0008;scene.add(sun,sun.target);
+const PR_MAX=Math.min(devicePixelRatio,2);let prNow=PR_MAX;
+const{R,scene,cam,hemi,lamp,sun}=createStage(cv,prNow);
 // Always sideways: a portrait touch screen turns the whole game 90 degrees, so it plays the same as landscape.
 // iPhone home-screen app: iOS reports a viewport one status bar too short while the page is drawn from the very top,
 // which left a blank strip and put the clock under the status bar. There the screen size is the truth.
@@ -115,10 +100,6 @@ document.addEventListener('contextmenu',e=>{if(!isField(e.target))e.preventDefau
 document.addEventListener('touchstart',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
 {let lastEnd=0;document.addEventListener('touchend',e=>{const n=e.timeStamp;if(n-lastEnd<350&&!isField(e.target)&&!e.target.closest('button,#crows'))e.preventDefault();lastEnd=n},{passive:false})}
 
-const MC={};const tm=(c,ds)=>{const k=c+(ds?'d':'');return MC[k]||(MC[k]=new THREE.MeshToonMaterial({color:c,side:ds?THREE.DoubleSide:THREE.FrontSide}))};
-const SPH=new THREE.SphereGeometry(1,18,14);
-function mesh(g,m,cast=true){const o=new THREE.Mesh(g,m);o.castShadow=cast;o.receiveShadow=true;return o}
-function clearGroup(g){for(let i=g.children.length-1;i>=0;i--)g.remove(g.children[i])}
 
 /* ---------- character ---------- */
 const HR=.42;
@@ -632,10 +613,6 @@ function palm(x,z,r){const g=new THREE.Group();g.position.set(x,groundY(x,z),z);
 
 /* ---------- felted wool world (island only; characters stay plain) ---------- */
 let FELT=null;const FM={};
-function feltCanvas(){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.fillStyle='#d8d8d8';x.fillRect(0,0,128,128);
- for(let i=0;i<5000;i++){const v=Math.random();x.strokeStyle=v<.5?`rgba(255,255,255,${.1+Math.random()*.2})`:`rgba(60,60,60,${.06+Math.random()*.12})`;
-  x.lineWidth=.5+Math.random()*.6;const px=Math.random()*128,py=Math.random()*128,a=Math.random()*6.28,l=2+Math.random()*7;
-  x.beginPath();x.moveTo(px,py);x.quadraticCurveTo(px+Math.cos(a+1)*l*.5,py+Math.sin(a+1)*l*.5,px+Math.cos(a)*l,py+Math.sin(a)*l);x.stroke()}return c}
 // tm() materials are shared with characters, so felt goes on clones (one per colour and texture scale)
 function feltMat(m,rad){if(!m||!m.isMeshToonMaterial||m.map)return m;FELT=FELT||feltCanvas();const rep=Math.round(Math.max(1,Math.min(90,rad*1.4))),k=m.uuid+'|'+rep;if(FM[k])return FM[k];
  const n=m.clone(),t=new THREE.CanvasTexture(FELT);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);t.anisotropy=8;n.map=t;n.bumpMap=t;n.bumpScale=.03;n.color.offsetHSL(0,-.06,-.02);return FM[k]=n}
