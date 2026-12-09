@@ -153,7 +153,7 @@ export function botRoomVis(b){b.c.g.visible=(b.room|0)===(game.indoor?roomKey(ga
 export function botsRoomVis(){for(const b of game.bots)if(b.net)botRoomVis(b)}
 export function enterNow(h){game.RM=h.townhall?HALLR:ROOM;if(h.townhall){buildHall();localNpcNote();hallMapRefresh();for(const c of game.hallCols)if(!game.colliders.includes(c))game.colliders.push(c)}else buildRoom();roomDecor(h.townhall?null:h);game.indoor={h,back:{x:game.me.pos.x,z:game.me.pos.z}};game.me.pos.set(game.RM.x,game.RM.y,game.RM.z+game.RM.D/2-1.6);game.me.yaw=Math.PI;game.me.wx=game.me.wz=0;game.me.by=undefined;game.me.sit=null;camF.on=false;view.camSnap=true;
   document.documentElement.classList.add('indoor');NET.fx(11,roomKey(h));NET.last.t=0;botsRoomVis()}
-export function leaveHome(now,quiet){if(!game.indoor)return;if(game.me)game.me.sit=null;if(!now)doorSound();const h=game.indoor.h,go=()=>{const r=h.rot||0;game.indoor=null;roomDecor(null);document.documentElement.classList.remove('indoor');for(const c of game.hallCols){const i=game.colliders.indexOf(c);if(i>=0)game.colliders.splice(i,1)}game.RM=ROOM;
+export function leaveHome(now?: boolean,quiet?: boolean){if(!game.indoor)return;if(game.me)game.me.sit=null;if(!now)doorSound();const h=game.indoor.h,go=()=>{const r=h.rot||0;game.indoor=null;roomDecor(null);document.documentElement.classList.remove('indoor');for(const c of game.hallCols){const i=game.colliders.indexOf(c);if(i>=0)game.colliders.splice(i,1)}game.RM=ROOM;
   if(game.me){const od=h.townhall?3.6:2.6;game.me.pos.set(h.x+Math.sin(r)*od,0,h.z+Math.cos(r)*od);game.me.pos.y=groundY(game.me.pos.x,game.me.pos.z);game.me.yaw=r;game.me.wx=game.me.wz=0;game.me.by=undefined;camF.on=false;view.camSnap=true}if(!quiet)NET.fx(11,0);NET.last.t=0;botsRoomVis()};now?go():fadeSwap(go)}
 export function roomTick(){if(game.indoor&&game.me&&game.mode==='play'&&game.me.pos.z-game.RM.z>game.RM.D/2+.15&&!game.indoor.leaving){game.indoor.leaving=true;leaveHome()}}
 /* seated: over the right shoulder, swung around by the walk keys / stick (me.sc), kept inside the room */
@@ -225,7 +225,7 @@ $('#sendList').addEventListener('click',async e=>{const b=e.target.closest('[dat
  b.disabled=true;try{await NET.api('/api/mail/send',{token:NET.token,to,img:game.curPhoto.src,fromName:game.P.username});NET.send({t:'mailping',to});closeModals();toast('Sent to '+f.name+'! It\'s waiting in their mailbox.')}
  catch(err){b.disabled=false;toast('Could not send: '+err.message)}});
 // mailbox by the dock: everyone's own mail shows here, with a badge when something's waiting
-export let mailbox=null,mailT=0;
+export let mailbox: any=null,mailT=0;
 game.mailN=0;
 export function buildMailbox(x,z){const g=new THREE.Group();g.position.set(x,groundY(x,z),z);g.rotation.y=Math.PI/2;g.scale.setScalar(.9);/* door faces the dock path; box about chest high on an islander */
  const post=mesh(new THREE.CylinderGeometry(.08,.1,1.1,8),tm('#8b5a3c'));post.position.y=.55;g.add(post);

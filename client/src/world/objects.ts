@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* Outdoor objects (phase 2 split from main.ts, code moved verbatim): the arched bridge, round fountain and lamp posts, placing and picking them up. */
 import * as THREE from 'three';
 import { game } from '../core/state';
@@ -26,24 +25,24 @@ import { puff, toast } from '../entities/critters';
    Islanders take one from New Constructions, place and turn it like the dock, pick its colour on the confirm card; the shovel lifts it.
    Saved by the island server in civic.objs [{id,k,x,z,rot,c,by}]. Bridges are walkable (bridgeY feeds groundY), even over water. */
 export const OBJ_MAX=60,OBJ_COL=['#d9443b','#ff9f43','#ffc93c','#7bd389','#2ec4b6','#5b8def','#9b6bd6','#ff8fc7','#fffaf0','#a8703f','#8d939e','#3a2342'];
-export const OBJS={bridge:{name:'Arched bridge',sub:'Walk right over the water',c:'#d9443b',L:7,W:2,H:1.15},fountain:{name:'Round fountain',sub:'A splash for a square or a garden',c:'#e8dcc6',R:1.7},lamp:{name:'Lamp post',sub:'Lights up at dusk',c:'#3a2342'}};
-export const OBJ_IDS=Object.keys(OBJS),OBJ_OF=k=>typeof k==='string'&&k.startsWith('o_')&&OBJS[k.slice(2)]?k.slice(2):null;
+export const OBJS: Record<string, any>={bridge:{name:'Arched bridge',sub:'Walk right over the water',c:'#d9443b',L:7,W:2,H:1.15},fountain:{name:'Round fountain',sub:'A splash for a square or a garden',c:'#e8dcc6',R:1.7},lamp:{name:'Lamp post',sub:'Lights up at dusk',c:'#3a2342'}};
+export const OBJ_IDS=Object.keys(OBJS),OBJ_OF=(k: any)=>typeof k==='string'&&k.startsWith('o_')&&OBJS[k.slice(2)]?k.slice(2):null;
 game.objKey='';
 game.objList=[];
 game.bridges=[];
-export const objCS=o=>({c:Math.cos(o.rot||0),s:Math.sin(o.rot||0)});
-export function bridgeEnds(x,z,rot){const c=Math.cos(rot),s=Math.sin(rot),L=OBJS.bridge.L/2;return[{x:x-L*c,z:z+L*s},{x:x+L*c,z:z-L*s}]}
-export function objAt(x,z){for(const o of game.objList){const q=o.d,dx=x-q.x,dz=z-q.z;if(q.k==='bridge'){const{c,s}=objCS(q),u=dx*c-dz*s,v=dx*s+dz*c;if(Math.abs(u)<OBJS.bridge.L/2&&Math.abs(v)<1.2)return q}else if(Math.hypot(dx,dz)<(q.k==='fountain'?OBJS.fountain.R+.2:.7))return q}return null}
-export function objMats(c,ghost){const M=col=>{const m=tm(col);if(!ghost)return m;const q=m.clone();q.transparent=true;q.opacity=.55;q.depthWrite=false;return q};return M}
-export function bridgeMesh(o,ghost){const g=new THREE.Group(),M=objMats(o.c,ghost),B=OBJS.bridge,b={L:B.L,W:B.W,H:B.H,y0:o.y0||0,y1:o.y1||0},wd=M('#c98d5a'),wd2=M('#a8703f'),col=M(o.c),dk=M('#'+new THREE.Color(o.c).multiplyScalar(.75).getHexString());
+export const objCS=(o: any)=>({c:Math.cos(o.rot||0),s:Math.sin(o.rot||0)});
+export function bridgeEnds(x: number,z: number,rot: number){const c=Math.cos(rot),s=Math.sin(rot),L=OBJS.bridge.L/2;return[{x:x-L*c,z:z+L*s},{x:x+L*c,z:z-L*s}]}
+export function objAt(x: number,z: number){for(const o of game.objList){const q=o.d,dx=x-q.x,dz=z-q.z;if(q.k==='bridge'){const{c,s}=objCS(q),u=dx*c-dz*s,v=dx*s+dz*c;if(Math.abs(u)<OBJS.bridge.L/2&&Math.abs(v)<1.2)return q}else if(Math.hypot(dx,dz)<(q.k==='fountain'?OBJS.fountain.R+.2:.7))return q}return null}
+export function objMats(c: any,ghost: boolean){const M=(col: string)=>{const m=tm(col);if(!ghost)return m;const q=m.clone();q.transparent=true;q.opacity=.55;q.depthWrite=false;return q};return M}
+export function bridgeMesh(o: any,ghost: boolean){const g=new THREE.Group(),M=objMats(o.c,ghost),B=OBJS.bridge,b={L:B.L,W:B.W,H:B.H,y0:o.y0||0,y1:o.y1||0},wd=M('#c98d5a'),wd2=M('#a8703f'),col=M(o.c),dk=M('#'+new THREE.Color(o.c).multiplyScalar(.75).getHexString());
  const n=18,du=B.L/n;for(let i=0;i<n;i++){const u0=-B.L/2+i*du,u1=u0+du,y0=bridgeDeck(b,u0),y1=bridgeDeck(b,u1),len=Math.hypot(du,y1-y0);const pk=mesh(new THREE.BoxGeometry(len+.02,.1,B.W),i%2?wd:wd2);pk.position.set((u0+u1)/2,(y0+y1)/2-.05,0);pk.rotation.z=Math.atan2(y1-y0,du);g.add(pk)}
  for(const sd of[-1,1]){const v=sd*(B.W/2-.06),top=[],arc=[];for(let i=0;i<=12;i++){const u=-B.L/2+.15+i*(B.L-.3)/12,y=bridgeDeck(b,u);top.push(new THREE.Vector3(u,y+.72,v));arc.push(new THREE.Vector3(u,y-.22,sd*(B.W/2-.02)))}
   g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(top),40,.055,7,false),col));g.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arc),40,.09,7,false),dk));
   for(let i=0;i<=7;i++){const u=-B.L/2+.15+i*(B.L-.3)/7,y=bridgeDeck(b,u),p=mesh(new THREE.CylinderGeometry(.06,.07,.76,8),col);p.position.set(u,y+.36,v);g.add(p);if(i===0||i===7){const k=mesh(new THREE.SphereGeometry(.1,10,8),col);k.position.set(u,y+.8,v);g.add(k)}}}
  if(!ghost){feltify(g);addOutline(g)}return g}
-export function fountainMesh(o,ghost){const g=new THREE.Group(),M=objMats(o.c,ghost),R=OBJS.fountain.R,st=M(o.c),dk=M('#'+new THREE.Color(o.c).multiplyScalar(.82).getHexString());
+export function fountainMesh(o: any,ghost: boolean){const g=new THREE.Group(),M=objMats(o.c,ghost),R=OBJS.fountain.R,st=M(o.c),dk=M('#'+new THREE.Color(o.c).multiplyScalar(.82).getHexString());
  const rim=mesh(new THREE.TorusGeometry(R-.12,.16,10,36),st);rim.rotation.x=Math.PI/2;rim.position.y=.5;g.add(rim);
- const wall=mesh(new THREE.CylinderGeometry(R-.02,R+.04,.5,36,1,true),st);wall.material=wall.material.clone();wall.material.side=THREE.DoubleSide;wall.position.y=.25;g.add(wall);
+ const wall=mesh(new THREE.CylinderGeometry(R-.02,R+.04,.5,36,1,true),st);wall.material=(wall.material as THREE.Material).clone();(wall.material as THREE.Material).side=THREE.DoubleSide;wall.position.y=.25;g.add(wall);
  const bed=mesh(new THREE.CylinderGeometry(R-.1,R-.1,.1,36),dk);bed.position.y=.05;g.add(bed);
  const wm=new THREE.MeshToonMaterial({color:0x6fd0e6,transparent:true,opacity:ghost?.3:.82});const w=new THREE.Mesh(new THREE.CircleGeometry(R-.14,36),wm);w.rotation.x=-Math.PI/2;w.position.y=.38;g.add(w);
  const ped=mesh(new THREE.CylinderGeometry(.16,.24,1.1,14),st);ped.position.y=.6;g.add(ped);
@@ -53,7 +52,7 @@ export function fountainMesh(o,ghost){const g=new THREE.Group(),M=objMats(o.c,gh
  const fall=new THREE.Mesh(new THREE.CylinderGeometry(.6,.5,.85,24,1,true),jm.clone());fall.material.opacity=ghost?.1:.32;fall.position.y=.83;g.add(fall);
  const rings=[0,1,2].map(i=>{const r=new THREE.Mesh(new THREE.RingGeometry(.5,.56,30),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.5,depthWrite:false}));r.rotation.x=-Math.PI/2;r.position.y=.395;g.add(r);return r});
  g.userData.fx={jet,fall,rings};if(!ghost){feltify(g);addOutline(g)}return g}
-export function lampMesh(o,ghost){const g=new THREE.Group(),M=objMats(o.c,ghost),c=M(o.c);
+export function lampMesh(o: any,ghost: boolean){const g=new THREE.Group(),M=objMats(o.c,ghost),c=M(o.c);
  const base=mesh(new THREE.CylinderGeometry(.2,.26,.3,12),c);base.position.y=.15;g.add(base);const pole=mesh(new THREE.CylinderGeometry(.06,.075,2.5,10),c);pole.position.y=1.5;g.add(pole);
  const ring=mesh(new THREE.TorusGeometry(.1,.03,6,14),c);ring.rotation.x=Math.PI/2;ring.position.y=2.75;g.add(ring);
  const cage=mesh(new THREE.CylinderGeometry(.22,.16,.08,6),c);cage.position.y=2.78;g.add(cage);const cap=mesh(new THREE.ConeGeometry(.3,.26,6),c);cap.position.y=3.32;g.add(cap);const fin=mesh(new THREE.SphereGeometry(.06,8,6),c);fin.position.y=3.5;g.add(fin);
@@ -62,11 +61,11 @@ export function lampMesh(o,ghost){const g=new THREE.Group(),M=objMats(o.c,ghost)
  if(!ghost){const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex(),color:0xffd98a,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));glow.scale.setScalar(2.4);glow.position.y=3.02;g.add(glow);
   const pool=new THREE.Mesh(new THREE.CircleGeometry(2.6,28),new THREE.MeshBasicMaterial({map:glowTex(),color:0xffcf73,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));pool.rotation.x=-Math.PI/2;pool.position.y=.06;pool.renderOrder=-1;g.add(pool);g.userData.lit={glass,glow,pool}}
  if(!ghost){feltify(g);addOutline(g)}return g}
-export let GLOWT=null;
-export function glowTex(){if(GLOWT)return GLOWT;const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d'),gr=x.createRadialGradient(64,64,0,64,64,64);for(let i=0;i<=10;i++){const u=i/10;gr.addColorStop(u,'rgba(255,255,255,'+(Math.pow(1-u,2.4)).toFixed(3)+')')}x.fillStyle=gr;x.fillRect(0,0,128,128);/* soft falloff, no hard ring (hamilton: glow was too much) */return GLOWT=new THREE.CanvasTexture(cv)}
-export function objMesh(o,ghost){return o.k==='bridge'?bridgeMesh(o,ghost):o.k==='fountain'?fountainMesh(o,ghost):lampMesh(o,ghost)}
-export function objPrep(o){if(o.k==='bridge'){const[a,b]=bridgeEnds(o.x,o.z,o.rot||0);o.y0=Math.max(0,landY(a.x,a.z));o.y1=Math.max(0,landY(b.x,b.z))}return o}
-export function renderObjs(pop){const list=game.civic.objs||[],key=JSON.stringify(list);if(key===game.objKey)return;game.objKey=key;game.mapV++;
+export let GLOWT: THREE.CanvasTexture|null=null;
+export function glowTex(){if(GLOWT)return GLOWT;const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d')!,gr=x.createRadialGradient(64,64,0,64,64,64);for(let i=0;i<=10;i++){const u=i/10;gr.addColorStop(u,'rgba(255,255,255,'+(Math.pow(1-u,2.4)).toFixed(3)+')')}x.fillStyle=gr;x.fillRect(0,0,128,128);/* soft falloff, no hard ring (hamilton: glow was too much) */return GLOWT=new THREE.CanvasTexture(cv)}
+export function objMesh(o: any,ghost: boolean){return o.k==='bridge'?bridgeMesh(o,ghost):o.k==='fountain'?fountainMesh(o,ghost):lampMesh(o,ghost)}
+export function objPrep(o: any){if(o.k==='bridge'){const[a,b]=bridgeEnds(o.x,o.z,o.rot||0);o.y0=Math.max(0,landY(a.x,a.z));o.y1=Math.max(0,landY(b.x,b.z))}return o}
+export function renderObjs(pop: any){const list=game.civic.objs||[],key=JSON.stringify(list);if(key===game.objKey)return;game.objKey=key;game.mapV++;
  const old=new Map(game.objList.map(e=>[e.d.id,e]));game.objList=[];game.bridges=[];
  for(const d0 of list){const d=objPrep({...d0}),k2=JSON.stringify(d0),e=old.get(d.id);if(e&&e.k2===k2){old.delete(d.id);e.d=d;game.objList.push(e);if(d.k==='bridge')game.bridges.push(e.b);continue}
   const g=objMesh(d,false),y=d.k==='bridge'?0:groundY(d.x,d.z);g.position.set(d.x,y,d.z);g.rotation.y=d.rot||0;islandG.add(g);const cols=[];
@@ -76,15 +75,15 @@ export function renderObjs(pop){const list=game.civic.objs||[],key=JSON.stringif
  for(const e of old.values()){islandG.remove(e.g);for(const c of e.cols){const i=game.colliders.indexOf(c);if(i>=0)game.colliders.splice(i,1)}}
  if(game.thomas&&game.island)replanThomas()}
 /* every frame: fountains splash, lamps glow after dusk (and on dark rainy days) */
-export function objTick(dt){if(!game.objList.length||game.indoor)return;const m=hostMinutes(),dark=clamp(Math.max((m<400?(400-m)/40:m>1080?(m-1080)/40:0),WX.k.c*.6+WX.k.s*.5-.2),0,1);
- for(const e of game.objList){const u=e.g.userData;if(u.fx){const f=u.fx,t=game.T*2.4+e.d.x;f.jet.scale.set(1,1+Math.sin(t*3)*.12,1);f.fall.material.opacity=.26+Math.sin(t*2)*.06;f.rings.forEach((r,i)=>{const k=((game.T*.5+i/3)%1);r.scale.setScalar(.9+k*1.9);r.material.opacity=.5*(1-k)})}
+export function objTick(dt: number){if(!game.objList.length||game.indoor)return;const m=hostMinutes(),dark=clamp(Math.max((m<400?(400-m)/40:m>1080?(m-1080)/40:0),WX.k.c*.6+WX.k.s*.5-.2),0,1);
+ for(const e of game.objList){const u=e.g.userData;if(u.fx){const f=u.fx,t=game.T*2.4+e.d.x;f.jet.scale.set(1,1+Math.sin(t*3)*.12,1);f.fall.material.opacity=.26+Math.sin(t*2)*.06;f.rings.forEach((r: any,i: number)=>{const k=((game.T*.5+i/3)%1);r.scale.setScalar(.9+k*1.9);r.material.opacity=.5*(1-k)})}
   if(u.lit){const l=u.lit,ph=e.d.x*1.7+e.d.z*2.3,f=.82+.12*Math.sin(game.T*1.6+ph)+.06*Math.sin(game.T*7.3+ph*2)*Math.sin(game.T*2.9+ph);/* a soft breathing glow with a little candle flicker, each lamp in its own rhythm */l.glow.material.opacity=dark*.45*f;l.glow.scale.setScalar(1.5+.2*f);l.pool.material.opacity=dark*.2*f;l.pool.scale.setScalar(.8+.08*f);l.glass.material.color.setRGB(1,lerp(.96,.84+.06*f,dark),lerp(.81,.42+.12*f,dark))}}}
 /* placing one: like the dock, plus a colour on the confirm card */
-export const hlObj={bridge:makePlot(OBJS.bridge.L+.4,OBJS.bridge.W+.6,0),fountain:makePlot(4,4),lamp:makePlot(1,1,6)};
-export function objPlaceStart(k){const fx=Math.sin(game.me.yaw),fz=Math.cos(game.me.yaw),far=k==='bridge'?5:3;game.hp={kind:'o_'+k,obj:k,c:game.P.objC&&game.P.objC[k]||OBJS[k].c,hl:hlObj[k],g:null,gk:'',x:0,z:0,rot:k==='bridge'?Math.round(game.me.yaw/(Math.PI/4))*(Math.PI/4)-Math.PI/2:0,ok:false,W:k==='fountain'?4:1,D:k==='fountain'?4:1,tx:game.me.pos.x+fx*far,tz:game.me.pos.z+fz*far};
+export const hlObj: Record<string, THREE.Group>={bridge:makePlot(OBJS.bridge.L+.4,OBJS.bridge.W+.6,0),fountain:makePlot(4,4),lamp:makePlot(1,1,6)};
+export function objPlaceStart(k: any){const fx=Math.sin(game.me.yaw),fz=Math.cos(game.me.yaw),far=k==='bridge'?5:3;game.hp={kind:'o_'+k,obj:k,c:game.P.objC&&game.P.objC[k]||OBJS[k].c,hl:hlObj[k],g:null,gk:'',x:0,z:0,rot:k==='bridge'?Math.round(game.me.yaw/(Math.PI/4))*(Math.PI/4)-Math.PI/2:0,ok:false,W:k==='fountain'?4:1,D:k==='fountain'?4:1,tx:game.me.pos.x+fx*far,tz:game.me.pos.z+fz*far};
  game.hp.hl.visible=true;toggleBag(false);renderRot();$('#cbList').dataset.k='';fenceBarShow();$('#mHouse h2').textContent='Build the '+OBJS[k].name.toLowerCase()+' here?';$('#hsYes').textContent='Build it here';
  toast(game.touchMode?`Drag the ${OBJS[k].name.toLowerCase()} where you want it, then tap it to build`:`Move the ${OBJS[k].name.toLowerCase()} with your mouse, then click to build`)}
-export function objWhy(k,x,z,rot){const dry=(px,pz)=>!isSwim(px,pz)&&landY(px,pz)>-.05&&walkable(px,pz)&&game.gOv.get(Math.floor(px)+','+Math.floor(pz))!=='water';
+export function objWhy(k: any,x: number,z: number,rot: number){const dry=(px: number,pz: number)=>!isSwim(px,pz)&&landY(px,pz)>-.05&&walkable(px,pz)&&game.gOv.get(Math.floor(px)+','+Math.floor(pz))!=='water';
  let pts;if(k==='bridge'){const[a,b]=bridgeEnds(x,z,rot);if(!dry(a.x,a.z)||!dry(b.x,b.z))return'Both ends of a bridge need dry land';const c=Math.cos(rot),s=Math.sin(rot);pts=[];for(let u=-3.5;u<=3.5;u+=.5)for(const v of[-1,0,1])pts.push([x+u*c+v*s,z-u*s+v*c])}
  else{const R=k==='fountain'?OBJS.fountain.R:.3;pts=[[x,z]];if(k==='fountain')for(let i=0;i<8;i++)pts.push([x+Math.cos(i/8*6.283)*R,z+Math.sin(i/8*6.283)*R]);if(pts.some(([px,pz])=>!dry(px,pz)))return'It needs dry land'}
  for(const[px,pz]of pts){if(nearDock(px,pz,.9,.9))return'Too close to the dock';if(allHomes().some(h=>Math.abs(h.x-px)<2.2&&Math.abs(h.z-pz)<2.2))return'A house is in the way';if(game.civic.th&&Math.abs(game.civic.th.x-px)<4.6&&Math.abs(game.civic.th.z-pz)<2.8)return'The town hall is in the way';
@@ -92,9 +91,9 @@ export function objWhy(k,x,z,rot){const dry=(px,pz)=>!isSwim(px,pz)&&landY(px,pz
  if(game.thomas&&pts.some(([px,pz])=>Math.hypot(game.thomas.pos.x-px,game.thomas.pos.z-pz)<.8))return'Thomas is in the way';return''}
 export function objPlaceUpdate(){const k=game.hp.obj,x=Math.round(game.hp.tx),z=Math.round(game.hp.tz),rot=game.hp.rot||0,why=objWhy(k,x,z,rot);game.hp.x=x;game.hp.z=z;game.hp.ok=!why;game.hp.why=why;
  const gk=[x,z,rot,game.hp.c].join();if(gk!==game.hp.gk){game.hp.gk=gk;if(game.hp.g)scene.remove(game.hp.g);game.hp.g=objMesh(objPrep({k,x,z,rot,c:game.hp.c}),true);game.hp.g.position.set(x,k==='bridge'?0:groundY(x,z),z);game.hp.g.rotation.y=rot;scene.add(game.hp.g)}
- const y=k==='bridge'?Math.max(.1,groundY(x,z)):groundY(x,z);game.hp.hl.position.set(x,y+.05,z);game.hp.hl.rotation.y=rot;game.hp.hl.children.slice(0,4).forEach(b=>b.material.color.set(game.hp.ok?0x111111:0xd63a2c));game.hp.hl.userData.fill.material.color.set(game.hp.ok?0x111111:0xd63a2c)}
+ const y=k==='bridge'?Math.max(.1,groundY(x,z)):groundY(x,z);game.hp.hl.position.set(x,y+.05,z);game.hp.hl.rotation.y=rot;game.hp.hl.children.slice(0,4).forEach((b: any)=>b.material.color.set(game.hp.ok?0x111111:0xd63a2c));game.hp.hl.userData.fill.material.color.set(game.hp.ok?0x111111:0xd63a2c)}
 export function objModal(){const ob=game.hp&&game.hp.obj;$('#hsCol').classList.add('hide');$('#hsSub').textContent=ob?'The shovel can lift it again later.':'Once it\'s built it can\'t be moved.'}
-$('#hsCol').addEventListener('click',e=>{const b=e.target.closest('[data-oc]');if(!b||!game.hp||!game.hp.obj)return;game.hp.c=b.dataset.oc;game.P.objC=game.P.objC||{};game.P.objC[game.hp.obj]=game.hp.c;store.set('th_player',game.P);objPlaceUpdate();objModal();tapSound()});
+$('#hsCol').addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('[data-oc]');if(!b||!game.hp||!game.hp.obj)return;game.hp.c=b.dataset.oc;game.P.objC=game.P.objC||{};game.P.objC[game.hp.obj]=game.hp.c;store.set('th_player',game.P);objPlaceUpdate();objModal();tapSound()});
 ICON.o_bridge='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 22h26" stroke="#5b8def" stroke-width="2.4"/><path d="M3 19c5-9 21-9 26 0" fill="none" stroke="#d9443b" stroke-width="3.2"/><path d="M3 15c5-9 21-9 26 0" fill="none" stroke="#d9443b" stroke-width="2"/><path d="M8 17v-4M13 15v-4.5M19 15v-4.5M24 17v-4" stroke="#d9443b" stroke-width="1.8"/></svg>';
 ICON.o_fountain='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><path d="M4 21h24v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z" fill="#e8dcc6"/><path d="M5 21h22" stroke="#6fd0e6" stroke-width="2.4"/><path d="M14 21v-7h4v7" fill="#e8dcc6"/><path d="M9 13h14l-2 3H11z" fill="#e8dcc6"/><path d="M16 12c0-4 0-6 0-8M16 6c-3 1-5 3-6 6M16 6c3 1 5 3 6 6" fill="none" stroke="#6fd0e6"/></svg>';
 ICON.o_lamp='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><circle cx="16" cy="10" r="7" fill="#ffd98a" stroke="none" opacity=".55"/><path d="M12 6h8l-1 7h-6z" fill="#fff4cf"/><path d="M11 6l5-3 5 3z" fill="#3a2342"/><path d="M16 13v14M12 28h8" stroke-width="2.6"/></svg>';
