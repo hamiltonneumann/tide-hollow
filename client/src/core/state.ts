@@ -78,6 +78,40 @@ export interface GameState {
   pathSet: any;
   gOv: any;
   treeEd: any;
+  /** Island scenery: fence cells, mesh and colliders; placed-object index key; the sand-path mesh; the dock's start and group. */
+  fenceMap: any;
+  fenceG: any;
+  fenceCols: any;
+  objKey: any;
+  pathMesh: any;
+  DOCK0: any;
+  dockG: any;
+  /** Buttons and taps: the last fast tap (time, place) and the button being pressed. */
+  fastT: any;
+  fastXY: any;
+  pressedEl: any;
+  pressedId: any;
+  /** Homes and rooms: the home-door timer, the town hall's colliders, notice-board colour, mail count. */
+  homeT: any;
+  hallCols: any;
+  nbColor: any;
+  mailN: any;
+  /** Photos: the snapshot queue and cooldown, the album, the one open, the delete armed. */
+  snapQ: any;
+  snapCD: any;
+  photos: any;
+  curPhoto: any;
+  delArm: any;
+  /** UI: map marker, pocket snapshot, delete-island code and callback, customizer tab, sign being edited, dropped items. */
+  mark: any;
+  invSnap: any;
+  delCode: any;
+  delFn: any;
+  cTab: any;
+  signEdit: any;
+  drops: any;
+  /** Render resolution right now (drops on slow frames). */
+  prNow: any;
 }
 
 export const game: GameState = {
@@ -88,4 +122,10 @@ export const game: GameState = {
   colliders: [], trees: [], objList: [], townhall: null, houses: {}, npcHouses: {},
   ROT: false, VW: 0, VH: 0, SAFE_T: 0, FELT: null, seatSpots: [],
   mapV: undefined, pathSet: undefined, gOv: undefined, treeEd: undefined,
+  fenceMap: undefined, fenceG: undefined, fenceCols: undefined, objKey: undefined, pathMesh: undefined, DOCK0: undefined, dockG: undefined,
+  fastT: undefined, fastXY: undefined, pressedEl: undefined, pressedId: undefined,
+  homeT: undefined, hallCols: undefined, nbColor: undefined, mailN: undefined,
+  snapQ: undefined, snapCD: undefined, photos: undefined, curPhoto: undefined, delArm: undefined,
+  mark: undefined, invSnap: undefined, delCode: undefined, delFn: undefined, cTab: undefined, signEdit: undefined, drops: undefined,
+  prNow: undefined,
 };

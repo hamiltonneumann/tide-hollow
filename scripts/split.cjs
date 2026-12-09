@@ -1,5 +1,5 @@
 // Usage: node scripts/split.cjs <target, relative to client/src, e.g. world/permits.ts> name1 name2 ...
-//          [--stmt "start of a top-level statement"]... [--header "comment text"] [--dry]
+//          [--stmt "start of a top-level statement"]... [--lines from to: every plain statement in that range] [--header "comment text"] [--dry]
 // Moves whole top-level declarations (and any --stmt statements) out of client/src/main.ts into a module.
 // Unlike move-out.cjs, the moved code may keep using things that stay in main.ts: main.ts exports them and the
 // module imports them back (a cycle through the entry module, which ES modules allow). It refuses when that is unsafe:
@@ -10,8 +10,8 @@
 // Other modules that imported a moved name from main.ts are pointed at the new module.
 const ts = require('typescript'); const fs = require('fs'); const path = require('path');
 const root = path.resolve(__dirname, '..'); const src = path.join(root, 'client/src'); const file = path.join(src, 'main.ts');
-const args = process.argv.slice(2); const target = args.shift(); const names = new Set(); const stmts = []; let dry = false, header = '';
-for (let i = 0; i < args.length; i++) { if (args[i] === '--stmt') stmts.push(args[++i]); else if (args[i] === '--header') header = args[++i]; else if (args[i] === '--dry') dry = true; else names.add(args[i]); }
+const args = process.argv.slice(2); const target = args.shift(); const names = new Set(); const stmts = []; let dry = false, header = '', lines = null;
+for (let i = 0; i < args.length; i++) { if (args[i] === '--stmt') stmts.push(args[++i]); else if (args[i] === '--header') header = args[++i]; else if (args[i] === '--dry') dry = true; else if (args[i] === '--lines') { lines = [+args[++i], +args[++i]]; } else names.add(args[i]); }
 const tpath = path.join(src, target);
 const program = ts.createProgram([file], { allowJs: true, noEmit: true, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler });
 const sf = program.getSourceFile(file); const checker = program.getTypeChecker(); const text = sf.getFullText();
@@ -36,6 +36,7 @@ for (const st of top) {
     const miss = dn.filter(n => !names.has(n)); if (miss.length) throw new Error('statement also declares ' + miss.join(', ') + ' (list it too)');
     moved.push(st); dn.forEach(n => seen.add(n));
   } else if (stmts.some(s => st.getText().startsWith(s))) moved.push(st);
+  else if (lines && !ts.isImportDeclaration(st)) { const ln = sf.getLineAndCharacterOfPosition(st.getStart()).line + 1; if (ln >= lines[0] && ln <= lines[1]) moved.push(st); } // --lines: every plain statement in that range
 }
 for (const n of names) if (!seen.has(n)) throw new Error('no top-level declaration named ' + n);
 if (stmts.length && moved.filter(s => !declNames(s).length).length !== stmts.length) throw new Error('each --stmt must match exactly one statement');

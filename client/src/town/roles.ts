@@ -1,0 +1,74 @@
+// @ts-nocheck
+/* Island roles (phase 2 split from main.ts, code moved verbatim): mayor, co-mayors and residents. */
+import { game } from '../core/state';
+import { camHooks } from '../camera/camera';
+import { pmOn, renderGround, saveLocalCivic, plantTree, treeAt, tKey, dropTree } from '../world/permits';
+import { houseMesh, decoMailbox, removeHouse, addHouse, placeMyMailbox, houseKey, vacantHome } from '../world/houses';
+import { groundY } from '../world/terrain';
+import { $ } from '../core/util';
+import { placeSound } from '../audio/sound';
+import { isIslander } from '../world/townhall';
+import { store } from '../save/store';
+import { localSrv } from '../net/offline';
+import { islandG, puff, catPath, renderHUD, DB, equip, bagOpen, renderBag, toast } from '../main';
+import { hpick, renderPick, renderHallBar, hallMsg } from './meeting';
+import { syncCivicItem, setCivic, renderFence } from '../world/fence';
+import { NET } from '../net/room';
+import { homeDoorNear, leaveHome, renderBoard } from '../world/rooms';
+
+/* ---------- island roles: mayor, co-mayors, residents ---------- */
+export const ROLE_NAME={mayor:'Mayor',co_mayor:'Co-Mayor',islander:'Islander',visitor:'Visitor',banned:'Banned'};
+export let roles={owner:null,members:{}};
+game.houses={};
+game.hall=null;
+game.hp=null;
+game.npcHouses={};
+/* NPC homes (hamilton 2026-12-06): the mayor builds them from New Constructions for NPCs on the island, Thomas first. Stored in the island's civic data */
+export const NPCS={thomas:{name:'Thomas',roof:'#2ec4b6',wall:'#ffe1a0',mail:'#f4a04f'}};
+export const allHomes=()=>[...Object.values(game.houses),...Object.values(game.npcHouses)];
+Object.assign(camHooks,{pmOn,homeDoorNear,allHomes});
+/* the camera asks these (camera/camera.ts) */
+export function addNpcHome(id,h,pop){const n=NPCS[id];if(!n||game.npcHouses[id])return;game.mapV++;const g=houseMesh(n.roof,false,n.wall);g.position.set(h.x,groundY(h.x,h.z),h.z);g.rotation.y=h.rot||0;islandG.add(g);
+ const lab=document.createElement('div');lab.className='htag hide';lab.textContent=n.name+'\'s house';$('#app').appendChild(lab);lab.y=g.position.y+4.55;
+ const col={x:h.x,z:h.z,r:1.95,house:'npc:'+id};game.colliders.push(col);const mb=decoMailbox(h,n.mail);
+ game.npcHouses[id]={g,lab,col,mb,x:h.x,z:h.z,rot:h.rot||0,roof:n.roof,wall:n.wall,npc:id};if(pop){placeSound('build');puff(h.x,h.z,'#ffc93c',22);puff(h.x+1,h.z+1,'#ffffff',12)}
+ if(id==='thomas'&&game.thomas&&game.island)setTimeout(()=>{if(game.thomas&&game.island)game.thomas.path=catPath(game.island.seed)},400)}
+/* he starts dropping by his new home on his walks */
+export function removeNpcHome(id){const h=game.npcHouses[id];if(!h)return;if(game.indoor&&game.indoor.h===h)leaveHome(true);game.mapV++;islandG.remove(h.g);h.lab.remove();if(h.mb)islandG.remove(h.mb);const i=game.colliders.indexOf(h.col);if(i>=0)game.colliders.splice(i,1);delete game.npcHouses[id]}
+export function renderNpcHomes(pop){for(const id in game.npcHouses)if(!(game.civic.npc||{})[id])removeNpcHome(id);for(const id in game.civic.npc||{})addNpcHome(id,game.civic.npc[id],pop)}
+export function myId(){return NET.on?NET.pid:game.P.id}
+export function roleOf(id){if(!id)return'visitor';if(id===roles.owner)return'mayor';const m=roles.members[id];return m?m.role:'visitor'}
+export const isAdminMe=()=>{const r=roleOf(myId());return r==='mayor'||r==='co_mayor'};
+export function myMember(){return roles.members[myId()]||{role:roleOf(myId())}}
+export function nameOfId(id){if(id===myId())return game.P.username||'You';const p=game.party.find(q=>q.id===id);if(p)return p.name;const m=roles.members[id];return(m&&m.name)||'Someone'}
+export function setRoles(owner,list){roles={owner:owner||null,members:{}};for(const m of list||[])roles.members[m.id]=m;for(const id in game.houses)removeHouse(id);for(const m of list||[])if(m.house)addHouse(m);syncHouseItem();placeMyMailbox();renderHUD()}
+export function upsertMember(m0){const{t,kicked,by,demoted,...m}=m0;const was=roles.members[m.id],mm=roles.members[m.id]={...(was||{}),...m};
+ const hk=houseKey(mm);if(!mm.house&&game.houses[m.id]&&game.indoor&&game.indoor.h===game.houses[m.id])leaveHome(true);if(game.houses[m.id]&&game.houses[m.id].hk!==hk)removeHouse(m.id);if(mm.house&&!game.houses[m.id])addHouse(mm,!(was&&was.house));syncHouseItem();placeMyMailbox();renderHUD();if(hpick&&!$('#mPick').classList.contains('hide'))renderPick();if(game.hall)renderHallBar();
+ if(!NET.on&&game.island&&!game.island.remote){game.island.members=roles.members;DB.putIsland(game.island)}}
+/* the house sits in your backpack while it's yours to build on this island */
+/* houses come from the town hall's Building Permits now (hamilton 2026-12-06): one per islander, mayor included; nothing lands in your pockets by itself */
+export const houseOk=()=>!!game.island&&isIslander()&&!myMember().house;
+export function syncHouseItem(){if(!game.island||game.island.title)return;const want=houseOk(),i=game.P.inv.indexOf('house');
+ if(!want&&i>=0){game.P.inv[i]=null;if(game.P.eq==='house')equip(null)}store.set('th_player',game.P);if(bagOpen)renderBag()}
+/* hamilton: the suit waits until the mayor has built the town hall and a home and has tried a town hall meeting */
+export function mayorSuit(){return!!game.island&&!(game.P.ward.shirt||[]).includes('buttonup')&&roleOf(myId())==='mayor'&&!!game.P.gotKit&&!!game.townhall&&!!game.houses[myId()]&&!vacantHome(myId())&&!!game.P.hallTried}
+export function mayorNeedsHouse(){if(!game.island||roleOf(myId())!=='mayor'||!game.civic.th)return false;const m=myMember();return!m.house&&!m.ready}
+export function mayorNeedsTH(){return!!game.island&&roleOf(myId())==='mayor'&&!game.civic.th&&!game.civic.thReady}
+/* one place for messages to the island: the live server, or a stand-in for the offline demo */
+export function srv(o){if(NET.on&&NET.ws&&NET.ws.readyState===1)NET.send(o);else if(!NET.on)localSrv(o)}
+export function onWorld(m){
+ if(m.t==='owner'){setRoles(m.owner,m.members);if(!NET.on&&game.island&&!game.island.remote){game.island.owner=m.owner;game.island.members=roles.members;DB.putIsland(game.island)}if(game.hall)renderHallBar();return}
+ if(m.t==='member'){const before=roleOf(m.id);upsertMember(m);const you=m.id===myId();if(you)syncCivicItem();
+  if(m.demoted)toast(m.role==='islander'?(you?'You\'re an Islander now':m.name+' is an Islander now'):(you?'You\'re a visitor on this island now':m.name+' is a visitor now'));
+  if(m.kicked){toast(m.name+(m.role==='banned'?' was banned from the island':' was asked to leave'))}
+  else if(m.role!==before&&!game.hall){if(m.role==='co_mayor')toast(you?'You\'re now a Co-Mayor!':m.name+' is now a Co-Mayor')}}
+ if(m.t==='house_no'){toast(m.what==='townhall'?'That\'s too close to the town hall':'That\'s too close to another house');if(m.what==='townhall'&&roleOf(myId())==='mayor'&&!game.civic.th){game.civic.thReady=true;syncCivicItem()}}
+ if(m.t==='civic'){setCivic({...m,live:true})}
+ if(m.t==='path'){if(m.op==='add')game.gOv.set(m.x+','+m.z,'path');else game.gOv.delete(m.x+','+m.z);renderGround()}
+ if(m.t==='notes'){game.civic.notes=m.notes||[];renderBoard();saveLocalCivic()}
+ if(m.t==='note_no'){toast({kind:'Let\'s keep notes kind',slow:'Wait a moment before pinning another',full:'The board is full. Take a note down first',mine:'You can pin 3 notes at a time',empty:'Write something first'}[m.why]||'That note didn\'t stick')}
+ if(m.t==='fence'){for(const[x,z,v]of m.cells||[]){const k=x+','+z;if(v==null)game.fenceMap.delete(k);else game.fenceMap.set(k,v)}game.civic.fence=Object.fromEntries(game.fenceMap);renderFence()}
+ if(m.t==='ground'){for(const[x,z,g]of m.cells||[[m.x,m.z,m.g]]){const k=x+','+z;if(g)game.gOv.set(k,g);else game.gOv.delete(k)}renderGround()}
+ if(m.t==='tree'){const c={x:m.x,z:m.z};if(m.op==='add'){if(!game.treeEd.add.some(a=>a[0]===m.x&&a[1]===m.z)){const ro=+m.rot||0;game.treeEd.add.push([m.x,m.z,m.k==='palm'?'palm':'tree',ro]);plantTree(m.x,m.z,m.k==='palm'?'palm':'tree',true,ro)}}
+  else{const t=treeAt(c),i=game.treeEd.add.findIndex(a=>a[0]===m.x&&a[1]===m.z);if(i>=0)game.treeEd.add.splice(i,1);else if(t&&!game.treeEd.rm.includes(tKey(t)))game.treeEd.rm.push(tKey(t));if(t){dropTree(t);puff(m.x+.5,m.z+.5,'#7bd389',8)}}}
+ if(m.t==='hall')hallMsg(m)}
