@@ -19,7 +19,7 @@ const sf = ls.getProgram().getSourceFile(file);
 // no other binding called `game` (references to the imported one are fine)
 let clash = false; (function walk(n) { if ((ts.isVariableDeclaration(n) || ts.isParameter(n) || ts.isFunctionDeclaration(n)) && n.name && ts.isIdentifier(n.name) && n.name.text === OBJ) clash = true; ts.forEachChild(n, walk); })(sf);
 if (clash) throw new Error('identifier game already used');
-const block = sf.statements.find(s => ts.isBlock(s));
+const block = sf; // main.ts code is no longer wrapped in a block
 const edits = []; const inits = {};
 for (const st of block.statements) {
   if (!ts.isVariableStatement(st) || !(st.declarationList.flags & ts.NodeFlags.Let)) continue;
