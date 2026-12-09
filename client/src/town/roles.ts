@@ -37,7 +37,7 @@ export function addNpcHome(id: string,h: any,pop: any){const n=NPCS[id];if(!n||g
  if(id==='thomas'&&game.thomas&&game.island)setTimeout(()=>{if(game.thomas&&game.island)game.thomas.path=catPath(game.island.seed)},400)}
 /* he starts dropping by his new home on his walks */
 export function removeNpcHome(id: string){const h=game.npcHouses[id];if(!h)return;if(game.indoor&&game.indoor.h===h)leaveHome(true);game.mapV++;islandG.remove(h.g);h.lab.remove();if(h.mb)islandG.remove(h.mb);const i=game.colliders.indexOf(h.col);if(i>=0)game.colliders.splice(i,1);delete game.npcHouses[id]}
-export function renderNpcHomes(pop: any){for(const id in game.npcHouses)if(!(game.civic.npc||{})[id])removeNpcHome(id);for(const id in game.civic.npc||{})addNpcHome(id,game.civic.npc[id],pop)}
+export function renderNpcHomes(pop: any){for(const id in game.npcHouses)if(!(game.civic.npc||{})[id])removeNpcHome(id);for(const id in game.civic.npc||{})addNpcHome(id,game.civic.npc![id],pop)}
 export function myId(){return NET.on?NET.pid:game.P.id}
 export function roleOf(id: string){if(!id)return'visitor';if(id===roles.owner)return'mayor';const m=roles.members[id];return m?m.role:'visitor'}
 export const isAdminMe=()=>{const r=roleOf(myId());return r==='mayor'||r==='co_mayor'};

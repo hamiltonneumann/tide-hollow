@@ -42,7 +42,7 @@ export function persistSigns(){if(NET.on||!game.island)return;game.island.items=
 // offline demo saves in this browser
 export function startPlacing(quiet?: boolean){game.placing={x:0,z:0,rot:0,ok:false};hl.visible=true;$('#cancelPlace').textContent='Put sign away';$('#cancelPlace').classList.remove('hide');if(game.me)updatePlacing();if(!quiet)toast(game.touchMode?'Walk to a spot, then tap to put up a sign':'Walk to a spot, then press E to put up a sign')}
 export function cancelPlacing(){game.placing=null;hl.visible=false;$('#cancelPlace').classList.add('hide')}
-export function updatePlacing(){const fx=Math.sin(game.me.yaw),fz=Math.cos(game.me.yaw),x=Math.round(game.me.pos.x+fx*2.1),z=Math.round(game.me.pos.z+fz*2.1);
+export function updatePlacing(){const fx=Math.sin(game.me!.yaw),fz=Math.cos(game.me!.yaw),x=Math.round(game.me!.pos.x+fx*2.1),z=Math.round(game.me!.pos.z+fz*2.1);
  const ok=walkable(x,z)&&!onDock(x,z)&&Math.hypot(x,z)<34*shapeF(Math.atan2(z,x))&&!game.colliders.some(c=>!c.sign&&Math.hypot(c.x-x,c.z-z)<(c.r||0)+.55)&&!signs.some(s=>s.x===x&&s.z===z);
  game.placing.x=x;game.placing.z=z;game.placing.ok=ok;game.placing.rot=0;// signs face the camera so they are always readable
  hl.position.set(x,groundY(x,z)+.04,z);hl.children.slice(0,4).forEach((b: any)=>b.material.color.set(ok?0x111111:0xd63a2c));hl.userData.fill.material.color.set(ok?0x111111:0xd63a2c)}

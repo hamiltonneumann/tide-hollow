@@ -20,6 +20,7 @@ import { toast, puff } from '../entities/critters';
 import { closeMap } from '../ui/islandmap';
 import { DESK } from '../ui/icons';
 import { REACTS, REACT_NAME } from '../entities/actions';
+import type { Member } from '../core/types';
 
 /* ---------- town hall: called from your passport, run from the meeting ---------- */
 $('#bAdmin').innerHTML=DESK;
@@ -55,22 +56,22 @@ export function startHall(m: any){if(!game.P.hallTried){game.P.hallTried=true;st
  game.hall={by:m.by,name:m.name,role:m.role,seats:m.seats||[],phase:'count',t:0,t0:performance.now(),talk:0,orbit:0,floor:m.floor||m.by};renderEq();
  if(m.now){enterMeeting();toast((m.role==='co_mayor'?'Co-Mayor ':'Mayor ')+m.name+' is holding a town meeting. Take a seat!');return}
  const title=(m.role==='co_mayor'?'Co-Mayor ':'Mayor ')+(m.by===myId()?'You':m.name);banner((m.by===myId()?'You have':title+' has')+' called for a town meeting in…',String(HALL_COUNT))}
-export function enterMeeting(){game.hall.phase='meet';hideBanner();document.documentElement.classList.add('hallon');
+export function enterMeeting(){game.hall!.phase='meet';hideBanner();document.documentElement.classList.add('hallon');
  closeModals();toggleBag(false);closeMap();toggleEmotes(false);if(game.P.eq)equip(null);cancelHousePlace();if(game.me){game.me.c.act=null;if(game.me.c.emote&&game.me.c.emote.k!=='sit')stopEmote()}
  if(hallSpot().in&&game.me){if(game.indoor&&game.indoor.h!==game.townhall)leaveHome(true,true);if(!game.indoor)enterNow(game.townhall);game.me.sit=null;$('#fadeBlk').classList.add('on');setTimeout(()=>$('#fadeBlk').classList.remove('on'),350)}
  layoutHall();for(const b of game.bots)if(!b.net)b.tgt=null;renderHallBar();
- camT.set(game.hall.spot.x-14,6,game.hall.spot.z);if(game.hall.spot.in)hallCam(0,true);cam.position.copy(camT)}
-export function layoutHall(){const S=hallSpot(),list=[...game.hall.seats.filter((id: string)=>id!==game.hall.by&&game.party.some(p=>p.id===id)),...(game.thomas?['thomas']:[])],seats=hallSeats(list.length);
- game.hall.spot=S;game.hall.base={};list.forEach((id,i)=>game.hall.base[id]=seats[i]);game.hall.base[game.hall.by]={x:S.x,z:S.z,y:S.y,yaw:spotYaw(S),stand:true};applyFloor()}
+ camT.set(game.hall!.spot.x-14,6,game.hall!.spot.z);if(game.hall!.spot.in)hallCam(0,true);cam.position.copy(camT)}
+export function layoutHall(){const S=hallSpot(),list=[...game.hall!.seats.filter((id: string)=>id!==game.hall!.by&&game.party.some(p=>p.id===id)),...(game.thomas?['thomas']:[])],seats=hallSeats(list.length);
+ game.hall!.spot=S;game.hall!.base={};list.forEach((id,i)=>game.hall!.base[id]=seats[i]);game.hall!.base[game.hall!.by]={x:S.x,z:S.z,y:S.y,yaw:spotYaw(S),stand:true};applyFloor()}
 /* whoever has the floor stands on the dock; the one who called the meeting takes their seat */
-export function applyFloor(){const S=game.hall.spot,f=game.hall.base[game.hall.floor]?game.hall.floor:game.hall.by;game.hall.floor=f;game.hall.at={...game.hall.base};
- if(f!==game.hall.by){game.hall.at[game.hall.by]={...game.hall.base[f]};game.hall.at[f]={x:S.x,z:S.z,y:S.y,yaw:spotYaw(S),stand:true}}
- for(const id in game.hall.at){const c=seatedC(id);if(c&&game.hall.at[id].stand&&c.emote&&c.emote.k==='sit')c.emote=null}}
+export function applyFloor(){const S=game.hall!.spot,f=game.hall!.base[game.hall!.floor]?game.hall!.floor:game.hall!.by;game.hall!.floor=f;game.hall!.at={...game.hall!.base};
+ if(f!==game.hall!.by){game.hall!.at[game.hall!.by]={...game.hall!.base[f]};game.hall!.at[f]={x:S.x,z:S.z,y:S.y,yaw:spotYaw(S),stand:true}}
+ for(const id in game.hall!.at){const c=seatedC(id);if(c&&game.hall!.at[id].stand&&c.emote&&c.emote.k==='sit')c.emote=null}}
 export function renderReactBar(){const on=!!game.hall&&game.hall.phase==='meet'&&!!game.hall.at[myId()]&&!game.hall.vote;$('#reactBar').classList.toggle('hide',!on);document.documentElement.classList.toggle('hallrun',!!game.hall&&game.hall.by===myId())}
 $('#reactBar').innerHTML=REACTS.map(k=>`<button class="btn ghost" data-react="${k}" type="button">${REACT_NAME[k]}</button>`).join('');
 $('#reactBar').addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('[data-react]');if(b)doReact(b.dataset.react!)});
 export function renderHallBar(){renderReactBar();const bar=$('#hallBar'),show=!!game.hall&&game.hall.phase==='meet'&&game.hall.by===myId()&&!game.hall.welcome;bar.classList.toggle('hide',!show);if(!show)return;
- const busy=!!game.hall.vote,mayor=roleOf(myId())==='mayor',given=game.hall.floor!==game.hall.by;
+ const busy=!!game.hall!.vote,mayor=roleOf(myId())==='mayor',given=game.hall!.floor!==game.hall!.by;
  $('#hbDemote').classList.toggle('hide',!mayor);$('#hbFloor').textContent=given?'Retake the floor':'Give the Floor';
  for(const q of['#hbPromote','#hbDemote','#hbKick','#hbFloor'])$<HTMLButtonElement>(q).disabled=busy}
 export function endHallLocal(silent?: boolean){if(!game.hall)return;const H=game.hall;game.hall=null;document.documentElement.classList.remove('hallon');hideBanner();closePick();$('#hallTag').classList.add('hide');$('#reactBar').classList.add('hide');$('#hallBar').classList.add('hide');$('#voteCard').classList.add('hide');
@@ -84,18 +85,18 @@ export function endHallLocal(silent?: boolean){if(!game.hall)return;const H=game
 export function seatedC(id: string){if(id===myId())return game.me&&game.me.c;if(id==='thomas')return game.thomas&&game.thomas.c;const p=game.bots.find(b=>b.id===id);return p&&p.c}
 export function hallStepY(){return game.hall&&game.hall.spot&&game.hall.spot.in?.41:0}
 /* the walk-up ends on the stage */
-export function walksUp(id: string){const w=game.hall.welcome;return!!w&&w.id===id&&id!==game.hall.floor}
+export function walksUp(id: string){const w=game.hall!.welcome;return!!w&&w.id===id&&id!==game.hall!.floor}
 /* the honoured player walks up to shake hands */
-export function hallMe(dt: number){const a=game.hall.at[myId()];let moving=false;
- if(walksUp(myId())&&a){const S=game.hall.spot,{x:tx,z:tz}=stepTo(S);const dx=tx-game.me.pos.x,dz=tz-game.me.pos.z,d=Math.hypot(dx,dz);
-  if(d>.08){const sp=Math.min(d,3.2*dt);game.me.pos.x+=dx/d*sp;game.me.pos.z+=dz/d*sp;game.me.yaw=Math.atan2(dx,dz);moving=true;game.me.c.emote=null}else game.me.yaw=Math.atan2(S.x-game.me.pos.x,S.z-game.me.pos.z)}
- else if(a){game.me.pos.x=a.x;game.me.pos.z=a.z;game.me.yaw=a.yaw;if(!a.stand&&(!game.me.c.emote||game.me.c.emote.k!=='sit'))game.me.c.emote={k:'sit',t:0,seat:a.seat}}
- game.me.c.swim=false;game.me.pos.y=baseY(game.me,dt)+(walksUp(myId())?hallStepY():(a&&a.y)||0);game.me.c.g.position.copy(game.me.pos);game.me.c.g.rotation.y=game.me.yaw;animChar(game.me.c,dt,moving,1)}
-export function hallBot(b: any,dt: number){const a=game.hall.at[b.id];if(!a)return false;let moving=false;
- if(walksUp(b.id)){const S=game.hall.spot,{x:tx,z:tz}=stepTo(S),dx=tx-b.pos.x,dz=tz-b.pos.z,d=Math.hypot(dx,dz);if(d>.08){const sp=Math.min(d,3.2*dt);b.pos.x+=dx/d*sp;b.pos.z+=dz/d*sp;b.c.g.rotation.y=Math.atan2(dx,dz);moving=true;b.c.emote=null}else b.c.g.rotation.y=Math.atan2(S.x-b.pos.x,S.z-b.pos.z)}
+export function hallMe(dt: number){const a=game.hall!.at[myId()];let moving=false;
+ if(walksUp(myId())&&a){const S=game.hall!.spot,{x:tx,z:tz}=stepTo(S);const dx=tx-game.me!.pos.x,dz=tz-game.me!.pos.z,d=Math.hypot(dx,dz);
+  if(d>.08){const sp=Math.min(d,3.2*dt);game.me!.pos.x+=dx/d*sp;game.me!.pos.z+=dz/d*sp;game.me!.yaw=Math.atan2(dx,dz);moving=true;game.me!.c.emote=null}else game.me!.yaw=Math.atan2(S.x-game.me!.pos.x,S.z-game.me!.pos.z)}
+ else if(a){game.me!.pos.x=a.x;game.me!.pos.z=a.z;game.me!.yaw=a.yaw;if(!a.stand&&(!game.me!.c.emote||game.me!.c.emote.k!=='sit'))game.me!.c.emote={k:'sit',t:0,seat:a.seat}}
+ game.me!.c.swim=false;game.me!.pos.y=baseY(game.me,dt)+(walksUp(myId())?hallStepY():(a&&a.y)||0);game.me!.c.g.position.copy(game.me!.pos);game.me!.c.g.rotation.y=game.me!.yaw;animChar(game.me!.c,dt,moving,1)}
+export function hallBot(b: any,dt: number){const a=game.hall!.at[b.id];if(!a)return false;let moving=false;
+ if(walksUp(b.id)){const S=game.hall!.spot,{x:tx,z:tz}=stepTo(S),dx=tx-b.pos.x,dz=tz-b.pos.z,d=Math.hypot(dx,dz);if(d>.08){const sp=Math.min(d,3.2*dt);b.pos.x+=dx/d*sp;b.pos.z+=dz/d*sp;b.c.g.rotation.y=Math.atan2(dx,dz);moving=true;b.c.emote=null}else b.c.g.rotation.y=Math.atan2(S.x-b.pos.x,S.z-b.pos.z)}
  else{b.pos.x=a.x;b.pos.z=a.z;b.c.g.rotation.y=a.yaw;if(!a.stand&&(!b.c.emote||b.c.emote.k!=='sit'))b.c.emote={k:'sit',t:0,seat:a.seat}}
  b.c.g.visible=true;b.c.swim=false;b.pos.y=groundY(b.pos.x,b.pos.z)+(walksUp(b.id)?hallStepY():a.y||0);b.c.g.position.copy(b.pos);animChar(b.c,dt,moving,.8);return true}
-export function hallThomas(th: any,dt: number){const a=game.hall.at.thomas;if(!a)return false;th.pos.x=a.x;th.pos.z=a.z;th.yaw=a.yaw;th.talk=0;th.mim=false;
+export function hallThomas(th: any,dt: number){const a=game.hall!.at.thomas;if(!a)return false;th.pos.x=a.x;th.pos.z=a.z;th.yaw=a.yaw;th.talk=0;th.mim=false;
  if(!th.c.emote||th.c.emote.k!=='sit')th.c.emote={k:'sit',t:0,seat:a.seat};th.pos.y=groundY(a.x,a.z);th.c.g.position.copy(th.pos);th.c.g.rotation.y=a.yaw;animChar(th.c,dt,false,.5);return true}
 export function updateHall(dt: number){if(!game.hall)return;game.hall.t+=dt;
  if(game.hall.phase==='count'){const n=Math.ceil(HALL_COUNT-(performance.now()-game.hall.t0)/1000);/* wall clock, so slow phones keep in step */if(n>0)$('#hallN').textContent=String(n);else enterMeeting();return}
@@ -104,12 +105,12 @@ export function updateHall(dt: number){if(!game.hall)return;game.hall.t+=dt;
  if(!NET.on)for(const b of game.bots){if(!game.hall.at[b.id]||b.id===game.hall.floor||b.c.react)continue;b.rT=(b.rT??3+Math.random()*6)-dt*(game.hall.talk>0?2.5:1);if(b.rT<=0){b.rT=5+Math.random()*9;react(b.c,REACTS[Math.floor(Math.random()*REACTS.length)])}}/* offline test friends react too */
  if(game.hall.vote&&!$('#voteCard').classList.contains('hide'))showVote();
  const w=game.hall.welcome;if(w){w.t+=dt;const S=game.hall.spot,solo=w.id===game.hall.floor,a=seatedC(w.id),b=solo?null:seatedC(game.hall.floor);
-  const pos=w.id===myId()?game.me.pos:(game.bots.find(x=>x.id===w.id)||{}).pos,there=solo||(pos&&Math.hypot(pos.x-stepTo(S).x,pos.z-stepTo(S).z)<.3);
+  const pos=w.id===myId()?game.me!.pos:(game.bots.find(x=>x.id===w.id)||({} as Member)).pos,there=solo||(pos&&Math.hypot(pos.x-stepTo(S).x,pos.z-stepTo(S).z)<.3);
   if(there||w.t>4.5){w.shake=(w.shake||0)+dt;if(!solo){const s=Math.sin(game.T*14)*.25;for(const c of[a,b])if(c){c.arms[1].rotation.x=-1.35+s;c.arms[1].rotation.z=.15}}
    if(!w.said){w.said=true;banner(w.text,'🎉');puff(S.x-.6,S.z,'#ffc93c',18);tapSound()}
    if(w.shake>3.2){hideBanner();game.hall.welcome=null;for(const c of[a,b])if(c){c.arms[1].rotation.x=0;c.arms[1].rotation.z=0}renderHallBar()}}}}
-export function showVote(){const v=game.hall.vote,left=Math.max(0,Math.ceil((v.until-performance.now())/1000)),c=$('#voteCard');c.classList.remove('hide');
- const mine=v.id===myId();$('#vTxt').textContent=mine?'Everyone is voting on whether you can live on '+game.island.name+'!':'Should '+v.name+' live on '+game.island.name+'?';
+export function showVote(){const v=game.hall!.vote,left=Math.max(0,Math.ceil((v.until-performance.now())/1000)),c=$('#voteCard');c.classList.remove('hide');
+ const mine=v.id===myId();$('#vTxt').textContent=mine?'Everyone is voting on whether you can live on '+game.island!.name+'!':'Should '+v.name+' live on '+game.island!.name+'?';
  $('#vBtns').classList.toggle('hide',mine||v.voted);$('#vInfo').textContent=(v.voted?'Thanks for voting! ':'')+v.yes+' yes · '+v.no+' no · '+left+'s'}
 $('#vYes').onclick=()=>{if(!game.hall||!game.hall.vote)return;game.hall.vote.voted=true;srv({t:'hall',op:'vote',yes:true});showVote()};
 $('#vNo').onclick=()=>{if(!game.hall||!game.hall.vote)return;game.hall.vote.voted=true;srv({t:'hall',op:'vote',yes:false});showVote()};

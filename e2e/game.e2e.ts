@@ -101,20 +101,17 @@ test('two players meet on one island', async ({ browser }) => {
   await A.ctx.close(); await B.ctx.close();
 });
 
-test('sound plays after the first tap', async ({ page }) => {
+test('sound plays once you are on an island', async ({ page }) => {
+  // count every sound the game starts (each sound effect and loop is one buffer source)
   await page.addInitScript(() => {
     (window as any).__src = 0;
     const o = AudioContext.prototype.createBufferSource;
     AudioContext.prototype.createBufferSource = function (this: AudioContext) { (window as any).__src++; return o.call(this); };
   });
   const errors = await open(page);
-  await expect(page.locator('#aName')).toBeVisible();
-  for (let i = 0; i < 6; i++) {
-    await page.mouse.click(600, 400);
-    const btn = page.locator('button:visible').first();
-    if (await btn.count()) await btn.click({ timeout: 2000 }).catch(() => {});
-    await page.waitForTimeout(400);
-  }
-  await expect.poll(() => page.evaluate(() => (window as any).__src)).toBeGreaterThan(0);
+  await signUp(page, 'Listener');
+  await newIsland(page);
+  await walk(page, ['w', 'd', 's', 'a', 'w']);
+  await expect.poll(() => page.evaluate(() => (window as any).__src), { timeout: 30_000 }).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
