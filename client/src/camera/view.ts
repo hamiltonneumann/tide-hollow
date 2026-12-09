@@ -11,6 +11,11 @@ export const view = {
   camShake: 0,
   /** debug only (?debug): adjusts the camera after the game places it */
   hook: null as null | ((c: any) => void),
+  /** The bow: how far into the low over-the-shoulder camera (0 to 1), how far into aiming (0 to 1), and where it looks. */
+  low: 0,
+  aim: 0,
+  aimYaw: 0,
+  aimPitch: 0,
   /** Field of view for the current screen shape (wider on tall screens). */
   baseFov: 42,
 };

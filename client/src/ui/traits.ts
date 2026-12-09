@@ -2,6 +2,7 @@
 // passport, next to Customize character; the passport's details make way for the traits while it's open. Points are
 // staged first (+1, or take them back), then spent for good after a confirm. Closing with points staged asks first.
 import { game } from '../core/state';
+import { classOf } from '../core/classes';
 import { $ } from '../core/util';
 import { save } from '../save/profile';
 import { renderHUD } from '../net/party';
@@ -17,12 +18,18 @@ export const TRAITS: {k:string;name:string;what:string;icon:string}[]=[
  {k:'luck',name:'LUCK',what:'More XP from enemies, and trees sometimes drop an extra fruit.',icon:'<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.2" stroke-linejoin="round"><circle cx="11.5" cy="11.5" r="5" fill="#6bd968"/><circle cx="20.5" cy="11.5" r="5" fill="#6bd968"/><circle cx="11.5" cy="20.5" r="5" fill="#6bd968"/><circle cx="20.5" cy="20.5" r="5" fill="#6bd968"/><path d="M16 16l5 11" fill="none" stroke-linecap="round"/></svg>'}];
 
 /** Points spent on a trait, for good. */
-export const tr=(k: string)=>((game.P.tr||{})[k]|0);
-const spent=()=>TRAITS.reduce((s,t)=>s+tr(t.k),0);
+const spentOn=(k: string)=>((game.P.tr||{})[k]|0);
+/** The head start this island's class gives a trait. */
+export const clsBonus=(k: string)=>{const c=classOf(game.P.cls);return c?c.bonus[k]|0:0};
+/** A trait's level: points spent plus the class's head start. */
+export const tr=(k: string)=>spentOn(k)+clsBonus(k);
+const spent=()=>TRAITS.reduce((s,t)=>s+spentOn(t.k),0);
 /** Skill points earned and not yet spent: one per level past the first. */
 export const spFree=()=>Math.max(0,(game.P.level|0)-1-spent());
 export const hpMaxOf=()=>100+HP_PER*tr('hp');
 game.P.tr=game.P.tr||{};game.P.hpMax=hpMaxOf();
+/** Max health follows the traits (and the class, which changes from island to island). */
+export function refreshHPMax(){const P=game.P,was=P.hpMax||100;P.hpMax=hpMaxOf();P.hp=Math.min(P.hpMax,(P.hp??was)+Math.max(0,P.hpMax-was))}
 
 const stage: Record<string,number>={};
 const staged=()=>TRAITS.reduce((s,t)=>s+(stage[t.k]|0),0);
@@ -36,7 +43,7 @@ function render(){const el=$('#pTr'),free=spFree()-staged(),n=staged(),pts=`${n}
    `<button class="trSub" type="button" data-sub="${t.k}" ${s?'':'disabled'} aria-label="Take a point back from ${t.name}">${MINUS}</button>`+
    `<div class="trBar"><span class="trN">${t.name}</span><b>${v}${s?`<em>+${s}</em>`:''}</b></div>`+
    `<button class="trAdd" type="button" data-add="${t.k}" ${free>0?'':'disabled'} aria-label="Add a point to ${t.name}">${PLUS}</button>`+
-   (tipK===t.k?`<div class="trTip${i>2?' up':''}" role="status">${t.what}</div>`:'')+`</div>`}).join('')+
+   (tipK===t.k?`<div class="trTip${i>2?' up':''}" role="status">${t.what}${clsBonus(t.k)?` Your ${classOf(game.P.cls)!.name} class gives +${clsBonus(t.k)}.`:''}</div>`:'')+`</div>`}).join('')+
   `<div class="trFoot">${mode==='edit'?`<button class="btn ghost" type="button" data-tr="back">Back</button><button class="btn sun" type="button" data-tr="ask" ${n?'':'disabled'}>Spend${n?' '+pts:''}</button>`:
    `<button class="btn ghost" type="button" data-tr="${mode==='guard'?'discard':'cancel'}">${mode==='guard'?'Discard':'Not yet'}</button><button class="btn trGo" type="button" data-tr="spend">Spend ${pts}</button>`}</div>`;
  renderTraitDot()}
@@ -47,7 +54,7 @@ function show(on: boolean){open=on;mode='edit';$('#pTraits').classList.toggle('o
 /** Called whenever the passport opens: it always starts on the details. */
 export function resetTraits(){if(open)show(false);renderTraitDot()}
 function spend(){const n=staged();if(!n)return;if(n>spFree()){toast('Not enough points');return}const P=game.P;P.tr=P.tr||{};let addHP=0;
- for(const t of TRAITS){const s=stage[t.k]|0;if(s){P.tr[t.k]=(P.tr[t.k]|0)+s;if(t.k==='hp')addHP+=s*HP_PER}stage[t.k]=0}
+ for(const t of TRAITS){const s=stage[t.k]|0;if(s){P.tr[t.k]=spentOn(t.k)+s;if(t.k==='hp')addHP+=s*HP_PER}stage[t.k]=0}
  const was=P.hpMax||100;P.hpMax=hpMaxOf();P.hp=Math.min(P.hpMax,(P.hp??was)+addHP);save('traits',true);renderHUD();tapSound();toast(n===1?'Point spent':n+' points spent');mode='edit';render()}
 $('#pTraits').addEventListener('click',()=>show(!open));
 $('#pTr').addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLButtonElement>('button');if(!b||b.disabled)return;

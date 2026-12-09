@@ -14,7 +14,7 @@ import { game } from '../core/state';
 import { scene, cam } from '../render/scene';
 import { buildChar, animChar, startAct } from './character';
 import { randomApp } from './appearance';
-import { swordToHand, swordToBack, SW } from './sword';
+import { swordToHand, swordToBack, sword2ToHand, SW, arrowMesh } from './sword';
 import { mulberry, hash, clamp, $ } from '../core/util';
 import { resolve, edge, hitTree } from './player';
 import { walkable, polar, spawnPt, toSpawn } from '../world/grid';
@@ -29,6 +29,7 @@ import { addOutline, tm, mesh } from '../render/materials';
 import { HP_BASE, renderMyBars } from '../net/party';
 import { store } from '../save/store';
 import { tr } from '../ui/traits';
+import { INAME } from '../ui/icons';
 
 /* ---------- tuning (numbers to play with) ---------- */
 export const TUNE={
@@ -41,7 +42,14 @@ export const TUNE={
  str:2,/* damage per STR point */accCrit:.03,critMax:.6,critX:1.75,/* ACCURACY: crit chance per point */accDodge:.05,/* and fewer dodges */
  dexCost:.04,dexRegen:.06,/* DEX: cheaper swings, faster refill */luckXP:.1,/* LUCK: more XP */
  tiredRush:1.9,/* strangers attack this much faster at someone exhausted */blockHits:3,blockWin:1.5,blockOdds:.7,blockFor:.95,/* a flurry of hits: guard up */
+ guardRegen:14,/* energy back per second while guarding */guardHit:10,/* and lost per blow taken on the guard */calmX:2.2,/* energy refills this much faster with no strangers about */
+ bowCost:38,bowDmg:[8,18],bowDraw:.3,arrowSpeed:34,/* the bow: costly in energy, about a sword's damage */
  lowHP:.35,lowDodge:2.2,/* hurt badly: much dodgier */hurtStun:.5,/* their hits hold you this long */coins:[1,5],/* dropped when beaten */hear:12/* others this close join a fight at once */};
+/** The blades: their swing moves, damage for swings 1 to 3, energy per swing (times the usual) and size in the hand. */
+const BLADE: Record<string,{pre:string;dmg:number[];cost:number;scale:number;fx:number}>={
+ sword:{pre:'sw',dmg:[0,12,12,18],cost:1,scale:1.2,fx:2},dual:{pre:'dw',dmg:[0,9,9,15],cost:.75,scale:1.2,fx:12},dagger:{pre:'dg',dmg:[0,7,7,11],cost:.55,scale:.7,fx:16}};
+/** The action button: held down (a key or a finger on the screen) or not. */
+export const PRESS={on:false};
 /** Energy a swing costs and how fast it refills, after DEX. */
 const enCost=()=>TUNE.enCost*Math.max(.5,1-TUNE.dexCost*tr('dex')),regenX=()=>1+TUNE.dexRegen*tr('dex');
 /* how strangers fight: a: one swing, c: a quick combo, d: hop away. They loop through a rhythm, then pick another */
@@ -53,7 +61,7 @@ export interface Foe{c:any;pos:THREE.Vector3;yaw:number;home:{x:number;z:number}
  pers:{spd:number;agg:number;flank:number};vel:{x:number;z:number};dash:number;hits:number[];block:number}
 export const foes: Foe[]=[];
 let campOf: string|null=null;
-const ME={tt:0,en:TUNE.enMax,enT:0,tired:false,wasTired:false,stun:0,combo:0,out:99,ko:0,lunge:null as null|{x:number;z:number;t:number},kb:{x:0,z:0}};
+const ME={tt:0,en:TUNE.enMax,enT:0,tired:false,wasTired:false,stun:0,hold:false,holdAt:0,guard:false,aiming:false,bowT:0,lowOn:false,lowWalk:0,combo:0,out:99,ko:0,lunge:null as null|{x:number;z:number;t:number},kb:{x:0,z:0}};
 export const combat={hitstop:0,ME};
 
 /* ---------- helpers ---------- */
@@ -126,11 +134,16 @@ function orbTick(dt: number){const me=game.me;for(let i=orbs.length-1;i>=0;i--){
 
 /* ---------- you ---------- */
 /** Holding the sword (it's an item) draws it; putting it away sheathes it. */
-export function drawSword(){const c=game.me!.c;if(c.swD||c.swim||game.indoor)return;if(c.act&&!SW[c.act.k])c.act=null;c.swD=true;startAct(c,'draw',()=>swordToHand(c));NET.fx(12,1);ME.out=0}
+export function drawSword(){const c=game.me!.c;if(c.swD||c.swim||game.indoor)return;if(c.act&&!SW[c.act.k])c.act=null;const k=BLADE[game.P.eq||'']?game.P.eq!:'sword';c.swD=true;c.wk=k;
+ if(k==='dagger'){c.act=null;swordToHand(c,BLADE.dagger.scale);NET.fx(12,16)}/* a dagger is just there in your hand */
+ else{startAct(c,'draw',()=>{swordToHand(c);if(k==='dual')sword2ToHand(c)});NET.fx(12,k==='dual'?12:1)}ME.out=0}
 export function sheathe(instant?: boolean){const c=game.me&&game.me.c;if(!c||!c.swD)return;c.swD=false;if(instant||c.swim){c.act=null;swordToBack(c)}else startAct(c,'sheathe',()=>swordToBack(c));NET.fx(12,2)}
 /** The action button while holding the sword: swing. A door, seat or mailbox in reach wins, unless a fight is on. */
-export function swordAction(hasTarget: boolean){const c=game.me&&game.me.c;if(ME.ko>0)return true;if(!c||!c.sword||game.P.eq!=='sword')return false;
- const near=foes.some(f=>fighting(f)&&f.pos.distanceTo(game.me!.pos)<8);if(hasTarget&&!near)return false;swordAttack();return true}
+export function swordAction(hasTarget: boolean){const c=game.me&&game.me.c;if(ME.ko>0)return true;const eq=game.P.eq;if(!c||!c.sword||!(BLADE[eq||'']||eq==='bow'))return false;
+ const near=foes.some(f=>fighting(f)&&f.pos.distanceTo(game.me!.pos)<8);if(hasTarget&&!near)return false;
+ if(eq==='bow'){bowAction();return true}ME.hold=PRESS.on;ME.holdAt=performance.now();swordAttack();return true}
+/** Letting go of the action button: lowers a guard, or looses an arrow. */
+export function actRelease(){PRESS.on=false;ME.hold=false;if(ME.aiming)fireBow()}
 function nearestFoe(R: number){const me=game.me!;let best: Foe|null=null,bs=1e9;for(const f of foes){if(f.st==='dead')continue;const dx=f.pos.x-me.pos.x,dz=f.pos.z-me.pos.z,d=Math.hypot(dx,dz);if(d>R)continue;
   const s=d*(Math.abs(ang(Math.atan2(dx,dz)-me.yaw))<1.2?1:1.8);if(s<bs){bs=s;best=f}}return best}
 /** Exhausted: no swings and no jumps until the energy is back (says so, now and then). */
@@ -138,34 +151,92 @@ export function tooTired(){const me=game.me;if(!ME.tired||!me)return false;if(pe
 export function swordAttack(){const me=game.me!,c=me.c;if(!c.swD){drawSword();return}
  if(tooTired()||ME.stun>0)return;
  const a=c.act;if(a){const m=SW[a.k];/* a tap during a swing's follow-through cuts straight into the next swing (no waiting on the recovery) */
-  if(!m||!a.k.startsWith('sw')||a.t<m.hit+.04){if(a.k==='draw'||a.k.startsWith('sw'))me.comboQ=true;return}c.act=null}
- if(ME.en<enCost()){ME.tired=true;c.tired=1;pop('Exhausted!',me.pos.x,me.pos.y+2,me.pos.z,'tired');return}
- ME.en-=enCost();ME.enT=0;if(ME.en<enCost()){ME.tired=true;c.tired=1;pop('Exhausted!',me.pos.x,me.pos.y+2,me.pos.z,'tired')}
- const chain=performance.now()-(c.lastEnd||0)<420||(a&&a.k.startsWith('sw'));const n=chain?ME.combo%3+1:1;ME.combo=n;
+  const B=BLADE[c.wk||'sword'];if(!m||!a.k.startsWith(B.pre)||a.t<m.hit+.04){if(a.k==='draw'||a.k.startsWith(B.pre))me.comboQ=true;return}c.act=null}
+ const B=BLADE[c.wk||'sword'],cost=enCost()*B.cost;
+ if(ME.en<cost){ME.tired=true;c.tired=1;pop('Exhausted!',me.pos.x,me.pos.y+2,me.pos.z,'tired');return}
+ ME.en-=cost;ME.enT=0;if(ME.en<cost){ME.tired=true;c.tired=1;pop('Exhausted!',me.pos.x,me.pos.y+2,me.pos.z,'tired')}
+ const chain=performance.now()-(c.lastEnd||0)<420||(a&&a.k.startsWith(B.pre));const n=chain?ME.combo%3+1:1;ME.combo=n;
  const f=nearestFoe(3.6);/* lock on: face the nearest one in reach and dash in */
  if(f){const dx=f.pos.x-me.pos.x,dz=f.pos.z-me.pos.z,d=Math.hypot(dx,dz);me.yaw=Math.atan2(dx,dz);c.g.rotation.y=me.yaw;const go=Math.max(0,d-1.2);if(go>.05)ME.lunge={x:dx/d*go/.06,z:dz/d*go/.06,t:.06}}
  else ME.lunge={x:Math.sin(me.yaw)*5,z:Math.cos(me.yaw)*5,t:.05};
  if(isHost()){for(const o of foes)maybeDodge(o,me.pos.x,me.pos.z,me.yaw,tr('acc'))}else send({a:[+me.pos.x.toFixed(2),+me.pos.z.toFixed(2),+me.yaw.toFixed(2),tr('acc')]});/* whoever runs the strangers decides who dodges */
- startAct(c,'sw'+n,()=>strike(n));slashFx(c,n,'#eaf8ff');sfx('swish',1,rr(.08)*(1+n*.06));NET.fx(12,2+n);ME.out=0}
+ startAct(c,B.pre+n,()=>strike(n));slashFx(c,n,'#eaf8ff');sfx('swish',1,rr(.08)*(1+n*.06)*(c.wk==='dagger'?1.2:1));NET.fx(12,B.fx+n);ME.out=0}
 function strike(n: number){const me=game.me;if(!me)return;const R=n===3?2.5:2.3,arc=n===3?.8:1.35;let hit=0,crit=false;
  for(const f of foes){if(f.st==='dead')continue;const dx=f.pos.x-me.pos.x,dz=f.pos.z-me.pos.z,d=Math.hypot(dx,dz);if(d>R||Math.abs(ang(Math.atan2(dx,dz)-me.yaw))>arc)continue;
-  if(f.dodge>0){pop('Miss',f.pos.x,f.pos.y+2,f.pos.z,'tired',.6);continue}/* dodged it */
-  if(f.block>0){const ux=dx/(d||1),uz=dz/(d||1);blockFx(f,ux,uz);ME.kb={x:-ux*5,z:-uz*5};ME.lunge=null;hit=-99;continue}/* guard up: bounced off */
-  const behind=Math.abs(ang(Math.atan2(-dx,-dz)-f.yaw))>Math.PI*.55,sneak=!fighting(f)&&behind;/* you're outside what it can see, and it hasn't noticed you */
-  let dmg=TUNE.dmg[n]+TUNE.str*tr('str')+Math.floor(Math.random()*4),kind=0;if(sneak){dmg*=TUNE.sneakX;crit=true;kind=1}
-  else if(Math.random()<Math.min(TUNE.critMax,TUNE.accCrit*tr('acc'))){dmg=Math.round(dmg*TUNE.critX);crit=true;kind=2}/* ACCURACY: a critical hit */
-  const ux=dx/(d||1),uz=dz/(d||1);hurtFx(f,dmg,ux,uz,kind);hit++;
-  if(isHost())hurtApply(f,dmg,ux,uz,n===3,myId());else{send({h:[f.i,dmg,+ux.toFixed(2),+uz.toFixed(2),n===3?1:0]});f.c.act=null;startAct(f.c,'hurt');f.kb={x:ux*7,z:uz*7}}
+  const ux=dx/(d||1),uz=dz/(d||1),B=BLADE[me.c.wk||'sword'],r=landHit(f,B.dmg[n]*(me.c.wk==='dual'&&n===3?1.6:1),ux,uz,n===3,TUNE.sneakX);
+  if(r<0){ME.kb={x:-ux*5,z:-uz*5};ME.lunge=null;hit=-99;continue}if(!r)continue;if(r>1)crit=true;hit++;
   if(hit===1){ME.kb={x:-dx/(d||1)*3.2,z:-dz/(d||1)*3.2};ME.lunge=null}}/* the blow bounces you back a little */
  if(hit<0)return;if(!hit){let bt: any=null,bd=2.4;for(const t of game.trees){const tx=t.x-me.pos.x,tz=t.z-me.pos.z,td=Math.hypot(tx,tz);if(td<bd&&Math.abs(ang(Math.atan2(tx,tz)-me.yaw))<1.2){bd=td;bt=t}}if(bt){hitTree(bt);sfx('whack',.6,1.3)}}/* the blade knocks trees too (fruit falls) */
  if(hit){combat.hitstop=crit?.12:n===3?.09:.075;view.camShake=Math.max(view.camShake,crit?.22:n===3?.16:.1);sfx('whack',1,rr(.06)*(crit?.85:1));if(crit)flash('crit')}}/* freeze a few frames, a small shake, a sharp whack */
+
+/** Your blow (or arrow) reaching a stranger. 0: it dodged; -1: it blocked; 1: a hit; 2: a sneak attack or critical hit. */
+function landHit(f: Foe,base: number,ux: number,uz: number,heavy: boolean,sneakX: number){
+ if(f.dodge>0){pop('Miss',f.pos.x,f.pos.y+2,f.pos.z,'tired',.6);return 0}/* dodged it */
+ if(f.block>0){blockFx(f,ux,uz);return -1}/* guard up: bounced off */
+ const behind=Math.abs(ang(Math.atan2(-ux,-uz)-f.yaw))>Math.PI*.55,sneak=!fighting(f)&&behind;/* you're outside what it can see, and it hasn't noticed you */
+ let dmg=Math.round(base)+TUNE.str*tr('str')+Math.floor(Math.random()*4),kind=0;if(sneak){dmg=Math.round(dmg*sneakX);kind=1}
+ else if(Math.random()<Math.min(TUNE.critMax,TUNE.accCrit*tr('acc'))){dmg=Math.round(dmg*TUNE.critX);kind=2}/* ACCURACY: a critical hit */
+ hurtFx(f,dmg,ux,uz,kind);
+ if(isHost())hurtApply(f,dmg,ux,uz,heavy,myId());else{send({h:[f.i,dmg,+ux.toFixed(2),+uz.toFixed(2),heavy?1:0]});f.c.act=null;startAct(f.c,'hurt');f.kb={x:ux*7,z:uz*7}}
+ return kind?2:1}
+
+/* ---------- the bow ---------- */
+const bowCost=()=>TUNE.bowCost*Math.max(.5,1-TUNE.dexCost*tr('dex'));
+const xhair=()=>{let e=$('#xhair');if(!e){e=document.createElement('div');e.id='xhair';e.className='hide';e.innerHTML='<i></i><i></i><i></i><i></i><b></b>';$('#app').appendChild(e)}return e};
+/** The action button with the bow: hold to aim (a low camera over your shoulder and a crosshair), let go to shoot. */
+function bowAction(){const me=game.me!;if(ME.aiming||tooTired()||ME.stun>0)return;
+ if(ME.en<bowCost()){ME.tired=true;me.c.tired=1;pop('Exhausted!',me.pos.x,me.pos.y+2,me.pos.z,'tired');return}
+ if(!PRESS.on){shoot(.6,me.yaw,.03,null);return}/* tapped a button rather than held: a quick shot straight ahead */
+ ME.aiming=true;ME.bowT=0;ME.lowOn=true;ME.lowWalk=0;if(view.low<.5)view.aimYaw=me.yaw;view.aimPitch=.03;xhair().classList.remove('hide');NET.fx(12,20)}
+function fireBow(){const me=game.me;ME.aiming=false;xhair().classList.add('hide');if(!me)return;const u=Math.min(1,ME.bowT/TUNE.bowDraw);
+ if(u<.25){me.c.rbow=undefined;NET.fx(12,22);return}/* let go before drawing: no shot */
+ const dir=new THREE.Vector3();cam.getWorldDirection(dir);const tgt=cam.position.clone().addScaledVector(dir,40);shoot(u,view.aimYaw,view.aimPitch,tgt)}
+interface Arrow{g:THREE.Group;v:THREE.Vector3;t:number;mine:boolean;dmg:number;stuck:boolean;rolled:Set<number>}
+const arrows: Arrow[]=[];
+function shoot(u: number,yaw: number,pitch: number,tgt: THREE.Vector3|null){const me=game.me!;const cost=bowCost();ME.en-=cost;ME.enT=0;if(ME.en<cost){ME.tired=true;me.c.tired=1;pop('Exhausted!',me.pos.x,me.pos.y+2,me.pos.z,'tired')}
+ const fx=Math.sin(yaw),fz=Math.cos(yaw),p=new THREE.Vector3(me.pos.x+fx*.45,me.pos.y+1.45,me.pos.z+fz*.45);
+ const d=tgt?tgt.clone().sub(p).normalize():new THREE.Vector3(fx*Math.cos(pitch),Math.sin(pitch),fz*Math.cos(pitch));
+ const[lo,hi]=TUNE.bowDmg;spawnArrow(p,d.multiplyScalar(TUNE.arrowSpeed*(.6+.4*u)),true,lo+(hi-lo)*u);
+ me.c.bowU=0;sfx('swish',1,1.35);NET.fx(12,200+Math.round(clamp(Math.asin(clamp(d.y/d.length(),-1,1)),-.6,.6)*100));ME.out=0}
+function spawnArrow(p: THREE.Vector3,v: THREE.Vector3,mine: boolean,dmg: number){const g=new THREE.Group(),m=arrowMesh();g.add(m);g.position.copy(p);scene.add(g);arrows.push({g,v,t:0,mine,dmg,stuck:false,rolled:new Set()})}
+const AP=new THREE.Vector3(),AQ=new THREE.Vector3();
+function arrowTick(dt: number){for(let i=arrows.length-1;i>=0;i--){const a=arrows[i],g=a.g;a.t+=dt;
+  if(a.stuck){if(a.t>6){scene.remove(g);arrows.splice(i,1)}continue}
+  AP.copy(g.position);a.v.y-=9*dt;g.position.addScaledVector(a.v,dt);AQ.copy(g.position).add(a.v);g.lookAt(AQ);
+  const host=isHost();let done=false;
+  for(const f of foes){if(f.st==='dead')continue;const cx=f.pos.x,cy=f.pos.y+1,cz=f.pos.z;
+   /* closest point of this frame's flight to its middle */const sx=g.position.x-AP.x,sy=g.position.y-AP.y,sz=g.position.z-AP.z,L2=sx*sx+sy*sy+sz*sz||1,tt=clamp(((cx-AP.x)*sx+(cy-AP.y)*sy+(cz-AP.z)*sz)/L2,0,1);
+   const qx=AP.x+sx*tt-cx,qy=AP.y+sy*tt-cy,qz=AP.z+sz*tt-cz,dd=Math.hypot(qx,qy*.6,qz);
+   if(host&&!a.rolled.has(f.i)&&fighting(f)&&dd<4){a.rolled.add(f.i);const odds=TUNE.dodgeOdds*.7*(f.hp<TUNE.foeHP*TUNE.lowHP?TUNE.lowDodge:1);if(f.dcd<=0&&f.stun<=0&&f.jy<=0&&Math.random()<odds){const s=Math.hypot(a.v.x,a.v.z)||1;dodgeOut(f,-a.v.z/s*(Math.random()<.5?1:-1),a.v.x/s)}}/* it sees the arrow coming */
+   if(dd<.55){if(a.mine){const s=Math.hypot(a.v.x,a.v.z)||1;const r=landHit(f,a.dmg,a.v.x/s,a.v.z/s,false,2);if(r===0)continue;if(r>0){combat.hitstop=.05;sfx('whack',.9,1.2)}}done=true;break}}
+  const gy=groundY(g.position.x,g.position.z);if(!done&&g.position.y<gy+.05){g.position.y=gy+.05;a.stuck=true;a.t=0;continue}
+  if(!done)for(const t of game.trees){if(Math.hypot(t.x-g.position.x,t.z-g.position.z)<.4&&g.position.y<gy+4){a.stuck=true;a.t=0;if(a.mine)hitTree(t);break}}
+  if(done||a.t>4){scene.remove(g);arrows.splice(i,1)}}}
+/** The bow, each frame: drawing it, aiming with the stick or keys (or the mouse), and the low camera easing back up after you've walked a while. */
+function bowTick(dt: number){const me=game.me;if(!me)return;const c=me.c;
+ if(ME.aiming&&(game.P.eq!=='bow'||ME.ko>0||c.swim||game.indoor)){ME.aiming=false;xhair().classList.add('hide');NET.fx(12,22)}
+ if(ME.aiming){ME.bowT+=dt;c.bowU=Math.min(1,ME.bowT/TUNE.bowDraw);me.yaw=view.aimYaw;c.g.rotation.y=me.yaw}else if(c.heldK==='bow')c.bowU=Math.max(0,(c.bowU||0)-dt*5);
+ view.aim+=((ME.aiming?1:0)-view.aim)*Math.min(1,dt*9);
+ if(!ME.aiming){view.aimPitch+=(0-view.aimPitch)*Math.min(1,dt*2);if(ME.lowOn&&Math.hypot(me.wx||0,me.wz||0)>1){ME.lowWalk+=dt;if(ME.lowWalk>5)ME.lowOn=false}}/* walk a while and it rises again */
+ if(game.indoor||ME.ko>0)ME.lowOn=false;
+ view.low+=((ME.lowOn?1:0)-view.low)*Math.min(1,dt*(ME.lowOn?8:1.5));if(view.low<.01&&!ME.lowOn)view.low=0}
+/** While aiming, the stick or arrow keys turn and tilt the bow instead of walking. True when they did. */
+export function aimSteer(dt: number,mx: number,mz: number){if(!ME.aiming)return false;const s=(game.P.set&&+game.P.set.aim)||1,k=s*(game.touchMode?.7:1);
+ view.aimYaw-=mx*dt*1.5*k;view.aimPitch=clamp(view.aimPitch-mz*dt*.9*k,-.45,.6);return true}
+addEventListener('pointermove',e=>{if(!ME.aiming||e.pointerType!=='mouse')return;const s=(game.P.set&&+game.P.set.aim)||1;view.aimYaw-=e.movementX*.0035*s;view.aimPitch=clamp(view.aimPitch-e.movementY*.003*s,-.45,.6)});
+/** Arrows from other players' bows: just for show (their own screen counts the hits). */
+function netArrow(c: any,pitch: number){const y=c.g.rotation.y,fx=Math.sin(y),fz=Math.cos(y),p=c.g.position;spawnArrow(new THREE.Vector3(p.x+fx*.45,p.y+1.45,p.z+fz*.45),new THREE.Vector3(fx*Math.cos(pitch),Math.sin(pitch),fz*Math.cos(pitch)).multiplyScalar(TUNE.arrowSpeed),false,0)}
 
 /** A blow that lands on a raised guard: sparks, a clang, no damage. */
 function blockFx(f: Foe,ux: number,uz: number){const c=f.c;if(c.sword&&c.sword.userData.tip){c.sword.userData.tip.getWorldPosition(V);for(let i=0;i<6;i++)spark(V)}
  pop('Blocked',f.pos.x,f.pos.y+2.1,f.pos.z,'tired',.7);sfx('whack',Math.max(.3,sfxVol(f.pos.x,f.pos.z)),1.9);view.camShake=Math.max(view.camShake,.08);combat.hitstop=Math.max(combat.hitstop,.05);f.kb={x:ux*2,z:uz*2}}
 
 /** You take a hit. */
-function hurtMe(dmg: number,ux: number,uz: number){const me=game.me!,c=me.c;setHP((game.P.hp??hpMax())-dmg);ME.out=0;ME.kb={x:ux*6,z:uz*6};ME.lunge=null;
+function hurtMe(dmg: number,ux: number,uz: number){const me=game.me!,c=me.c;
+ if(ME.guard&&Math.abs(ang(Math.atan2(-ux,-uz)-me.yaw))<1.4){/* taken on your guard: no damage, a little energy */ME.en-=TUNE.guardHit;ME.enT=0;ME.kb={x:ux*3,z:uz*3};
+  if(c.sword&&c.sword.userData.tip){c.sword.userData.tip.getWorldPosition(V);for(let i=0;i<6;i++)spark(V)}pop('Blocked',me.pos.x,me.pos.y+2.1,me.pos.z,'tired',.7);sfx('whack',.9,1.9);view.camShake=Math.max(view.camShake,.1);combat.hitstop=.05;
+  if(ME.en<=0){ME.en=0;ME.tired=true;c.tired=1;ME.hold=false;pop('Guard broken!',me.pos.x,me.pos.y+2.5,me.pos.z,'tired')}return}
+ setHP((game.P.hp??hpMax())-dmg);ME.out=0;ME.kb={x:ux*6,z:uz*6};ME.lunge=null;
  pop('-'+dmg,me.pos.x,me.pos.y+1.9,me.pos.z,'hurt');blast(me.pos.x,me.pos.y+1,me.pos.z,ux,uz,[game.P.app.topC||'#ff5d6c',game.P.app.skin||'#f6c9a0'],10);flash('hurt');view.camShake=Math.max(view.camShake,.2);combat.hitstop=.07;sfx('whack',.9,.8);sfx('hurt',.8,rr(.05));
  if((game.P.hp??0)<=0){knockOut();return}c.act=null;startAct(c,'hurt');ME.stun=TUNE.hurtStun;me.comboQ=false;NET.fx(12,6)}/* reeling: a beat before you can hit back */
 function knockOut(){const me=game.me!,c=me.c;ME.ko=2.6;sheathe(true);c.act=null;c.emote={k:'ko',t:0};toast('You were knocked out!');NET.fx(12,7);if(isHost())for(const f of foes)if(fighting(f)&&f.who===myId())giveUp(f)}
@@ -173,7 +244,7 @@ function knockOut(){const me=game.me!,c=me.c;ME.ko=2.6;sheathe(true);c.act=null;
 export function koHold(dt: number){if(ME.ko<=0||!game.me)return false;const me=game.me;ME.ko-=dt;me.c.g.position.copy(me.pos);animChar(me.c,dt,false,0);
  if(ME.ko<=0){me.c.emote=null;toSpawn();me.c.g.position.copy(me.pos);me.c.g.rotation.y=me.yaw;setHP(hpMax());/* you wake up rested */ME.en=TUNE.enMax;ME.tired=false;me.c.tired=0;puff(me.pos.x,me.pos.z,'#fff4dc',14)}return true}
 /** Your movement speed while fighting: rooted mid-swing, slow when exhausted. */
-export function moveScale(){const c=game.me&&game.me.c;if(!c)return 1;return (c.act&&SW[c.act.k]&&c.act.k.startsWith('sw')?.15:1)*(ME.tired?.55:1)*(ME.stun>0?.1:1)}
+export function moveScale(){const c=game.me&&game.me.c;if(!c)return 1;return (c.act&&SW[c.act.k]&&/^(sw|dw|dg)/.test(c.act.k)?.15:1)*(ME.tired?.55:1)*(ME.stun>0?.1:1)*(ME.guard?.35:1)*(ME.aiming?0:1)}
 
 /* ---------- strangers ---------- */
 function makeFoe(x: number,z: number,r: ()=>number,i: number): Foe{const app: any={...randomApp(r),sword:true,brows:'mad'},c=buildChar(app,'');/* they look cross */
@@ -302,30 +373,46 @@ export function combatTick(dt: number,raw=dt){for(const f of foes){if(f.fl>0){f.
  const code=game.island&&game.mode!=='title'?game.island.code:null;if(code!==campOf){if(code)spawnCamp(code);else clearFoes()}
  arcTick(dt);const me=game.me;
  if(me&&game.mode==='play'&&ME.ko<=0){const c=me.c;
-  const own=[...game.P.inv,...(game.P.packInv||[])].includes('sword');/* the sheath shows while you own a sword, for everyone */
-  if(c.swBack&&c.swBack.visible!==own){c.swBack.visible=own;game.P.app.sword=own;NET.send({t:'look',app:game.P.app,name:game.P.username})}
-  const want=game.P.eq==='sword'&&!game.indoor&&!c.swim;if(want&&!c.swD)drawSword();else if(!want&&c.swD)sheathe(game.indoor||c.swim);
+  const all=[...game.P.inv,...(game.P.packInv||[])],own=all.includes('sword')||all.includes('dual'),own2=all.includes('dual');/* the sheaths show while you own the blades, for everyone */
+  if(c.swBack&&(c.swBack.visible!==own||(c.swBack2&&c.swBack2.visible!==own2))){c.swBack.visible=own;if(c.swBack2)c.swBack2.visible=own2;game.P.app.sword=own;game.P.app.dual=own2;NET.send({t:'look',app:game.P.app,name:game.P.username})}
+  const bl=BLADE[game.P.eq||'']?game.P.eq:null,want=!!bl&&!game.indoor&&!c.swim;
+  if(want&&c.swD&&c.wk!==bl)sheathe(true);/* switching blades: put one away, out comes the other */
+  if(want&&!c.swD)drawSword();else if(!want&&c.swD)sheathe(game.indoor||c.swim);
+  /* holding the action button with a blade out: guard */
+  const g=ME.hold&&PRESS.on&&c.swD&&c.swIn&&!c.act&&!ME.tired&&ME.stun<=0&&performance.now()-ME.holdAt>220;if(g!==ME.guard){ME.guard=g;c.guard=g;NET.fx(12,g?10:11)}
   if(c.swD&&!c.act&&me.comboQ){me.comboQ=false;swordAttack()}
   /* energy: refills fast after a short pause; once you're exhausted it must fill all the way */
   if(ME.stun>0)ME.stun-=dt;if(ME.tired!==ME.wasTired){ME.wasTired=ME.tired;NET.fx(12,ME.tired?8:9)}/* let the others' strangers know */
-  ME.enT+=dt;if(ME.enT>TUNE.enDelay||ME.tired)ME.en=Math.min(TUNE.enMax,ME.en+dt*(ME.tired?TUNE.tiredRegen:TUNE.enRegen)*regenX());if(ME.tired&&ME.en>=TUNE.enMax){ME.tired=false}c.tired=ME.tired?Math.min(1,(c.tired||0)+dt*6):Math.max(0,(c.tired||0)-dt*4);
+  const calm=!foes.some(f=>f.st!=='dead'&&(fighting(f)||f.pos.distanceTo(me.pos)<14));/* no strangers about: you get your breath back faster */
+  ME.enT+=dt;if(ME.guard)ME.en=Math.min(TUNE.enMax,ME.en+dt*TUNE.guardRegen*regenX());/* guarding: a slow trickle back */
+  else if(ME.enT>TUNE.enDelay||ME.tired)ME.en=Math.min(TUNE.enMax,ME.en+dt*(ME.tired?TUNE.tiredRegen:TUNE.enRegen)*regenX()*(calm?TUNE.calmX:1));if(ME.tired&&ME.en>=TUNE.enMax){ME.tired=false}c.tired=ME.tired?Math.min(1,(c.tired||0)+dt*6):Math.max(0,(c.tired||0)-dt*4);
   if(ME.lunge){const L=ME.lunge;L.t-=dt;moveBy(me.pos,L.x*dt,L.z*dt);if(L.t<=0)ME.lunge=null}
   if(ME.kb.x||ME.kb.z){moveBy(me.pos,ME.kb.x*dt,ME.kb.z*dt);const k=Math.exp(-dt*9);ME.kb.x*=k;ME.kb.z*=k;if(Math.hypot(ME.kb.x,ME.kb.z)<.05)ME.kb.x=ME.kb.z=0}
   me.c.g.position.x=me.pos.x;me.c.g.position.z=me.pos.z;
   ME.out=foes.some(fighting)?0:ME.out+dt}/* no health regeneration: eat fruit */
+ bowTick(dt);arrowTick(dt);
  const ts=targets(dt);for(const f of foes)foeTick(f,dt,ts);if(isHost())snapshot(dt);orbTick(dt);barTick()}
 
 
 /* ---------- the clock shows the weapon you're holding ---------- */
-/** Its stats, after your traits: damage range, swings before you tire, crit chance. */
-export function swordStats(){const s=TUNE.str*tr('str');return{dmg:[TUNE.dmg[1]+s,TUNE.dmg[3]+s+3],spd:Math.floor(TUNE.enMax/enCost()),crit:Math.round(Math.min(TUNE.critMax,TUNE.accCrit*tr('acc'))*100)}}
+/** A weapon's stats, after your traits: damage range, attacks before you tire, crit chance. */
+export function swordStats(k=game.P.eq||'sword'){const s=TUNE.str*tr('str'),crit=Math.round(Math.min(TUNE.critMax,TUNE.accCrit*tr('acc'))*100);
+ if(k==='bow')return{dmg:[TUNE.bowDmg[0]+s,TUNE.bowDmg[1]+s+3],spd:Math.floor(TUNE.enMax/bowCost()),crit};
+ const B=BLADE[k]||BLADE.sword;return{dmg:[B.dmg[1]+s,Math.round(B.dmg[3]*(k==='dual'?1.6:1))+s+3],spd:Math.floor(TUNE.enMax/(enCost()*B.cost)),crit}}
 let wsKey='';
-function weaponClock(){const on=game.P.eq==='sword',st=on?swordStats():null,key=on?JSON.stringify(st):'';if(key===wsKey)return;wsKey=key;
- $('#clock').classList.toggle('wpn',on);if(!st)return;$('#ckWn').textContent='Sword';$('#ckWs').innerHTML=`DMG <b>${st.dmg[0]}-${st.dmg[1]}</b><i>|</i>SPD <b>${st.spd}</b><i>|</i>CRIT <b>${st.crit}%</b>`}
+function weaponClock(){const k=game.P.eq||'',on=!!BLADE[k]||k==='bow',st=on?swordStats(k):null,key=on?k+JSON.stringify(st):'';if(key===wsKey)return;wsKey=key;
+ $('#clock').classList.toggle('wpn',on);if(!st)return;$('#ckWn').textContent=INAME[k];$('#ckWs').innerHTML=`DMG <b>${st.dmg[0]}-${st.dmg[1]}</b><i>|</i>SPD <b>${st.spd}</b><i>|</i>CRIT <b>${st.crit}%</b>`}
 
 /* ---------- other players' swords ---------- */
 /** Effect 12 from another player: 1 draw, 2 put away, 3-5 swings, 6 hit, 7 knocked out. */
 export function netSword(c: any,a: number){if(!c.sword)return;
+ if(a>=140&&a<=260){c.rbow=0;netArrow(c,(a-200)/100);return}/* an arrow */
+ if(a===20||a===22){c.rbow=a===20?1:0;return}/* drawing the bow, or easing off */
+ if(a===10||a===11){c.guard=a===10;return}/* guard up, guard down */
+ if(a===12){c.swD=true;startAct(c,'draw',()=>{swordToHand(c);sword2ToHand(c)});return}
+ if(a===16){c.swD=true;c.act=null;swordToHand(c,.7);return}
+ if(a>=13&&a<=15){if(!c.swIn){c.swD=true;swordToHand(c);sword2ToHand(c)}c.act=null;startAct(c,'dw'+(a-12));slashFx(c,a-12,'#eaf8ff');return}
+ if(a>=17&&a<=19){if(!c.swIn){c.swD=true;swordToHand(c,.7)}c.act=null;startAct(c,'dg'+(a-16));slashFx(c,a-16,'#eaf8ff');return}
  if(a===1){c.swD=true;startAct(c,'draw',()=>swordToHand(c))}
  else if(a===2){c.swD=false;startAct(c,'sheathe',()=>swordToBack(c))}
  else if(a>=3&&a<=5){if(!c.swIn){c.swD=true;swordToHand(c)}c.act=null;startAct(c,'sw'+(a-2));slashFx(c,a-2,'#eaf8ff')}
@@ -334,5 +421,5 @@ export function netSword(c: any,a: number){if(!c.sword)return;
  else if(a===8||a===9)c.exh=a===8}/* exhausted, or rested again: strangers press harder while you're spent *//* knocked out: strangers leave them be */
 
 /* add ?debug to the address to poke at fights from the browser console */
-if(location.search.includes('debug'))(window as any).thDebug={game,foes,combat,TUNE,swordAttack,drawSword,sheathe,view,gainXP,dropItem,
+if(location.search.includes('debug'))(window as any).thDebug={game,foes,combat,TUNE,cam,swordAttack,drawSword,sheathe,view,gainXP,dropItem,ME:combat.ME,PRESS,actRelease,
  /* look at a character up close from angle a (radians around it) */orbit:(o: any,a: number,dist=3.2)=>{view.hook=o?(cm: any)=>{const p=o.c?o.c.g.position:o;cm.position.set(p.x+Math.sin(a)*dist,p.y+1.3,p.z+Math.cos(a)*dist);cm.lookAt(p.x,p.y+.75,p.z)}:null}};

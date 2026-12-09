@@ -3,6 +3,7 @@ import { game } from './state';
 import { equip, toggleBag } from '../ui/inventory';
 import { canRot, rotateBuild, hpDown, hpUp } from '../world/houses';
 import { jump, doAction } from '../entities/player';
+import { PRESS, actRelease } from '../entities/combat';
 import { openMine } from '../ui/passport';
 import { cv } from '../render/scene';
 import { missionOn, talkThomas } from '../entities/thomas';
@@ -22,15 +23,16 @@ addEventListener('keydown',e=>{if((e.target as HTMLElement).tagName==='INPUT'||(
  if(e.code==='KeyR'&&canRot()){rotateBuild();return}
  if(e.code==='KeyI'){toggleBag();return}if(e.code==='KeyT'){toggleEmotes();return}if(e.code==='KeyQ'){equip(null);return}
  if(/^Digit[1-6]$/.test(e.code)){const k=game.P.inv[+e.code.slice(5)-1];if(k)equip(k);return}
- if(e.code==='Space'){e.preventDefault();if(!e.repeat)jump()}if(e.code==='KeyE'||e.code==='Enter'){e.preventDefault();doAction()}if(e.code==='Escape')openMine()});
-addEventListener('keyup',e=>{keys[e.code]=false});
+ if(e.code==='Space'){e.preventDefault();if(!e.repeat)jump()}if(e.code==='KeyE'||e.code==='Enter'){e.preventDefault();if(!e.repeat){PRESS.on=true;doAction()}}/* held: guard, or draw the bow */if(e.code==='Escape')openMine()});
+addEventListener('keyup',e=>{keys[e.code]=false;if((e.code==='KeyE'||e.code==='Enter')&&PRESS.on)actRelease()});
+for(const ev of['pointerup','pointercancel'])addEventListener(ev,()=>{if(PRESS.on)actRelease()});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 // Screen -> game coordinates (the game turns itself sideways on a portrait screen)
 export const gp=(e: any)=>game.ROT?{x:e.clientY,y:game.VW-e.clientX}:{x:e.clientX,y:e.clientY};
 // taps: a tap or click is the action (never a jump)
 export function tap(_fromTouch?: boolean){doAction()}
 /* a tap or click is always the action, right away; jumping is only Space or the jump button */
-cv.addEventListener('pointerdown',e=>{if(game.mode!=='play')return;
+cv.addEventListener('pointerdown',e=>{if(game.mode!=='play')return;PRESS.on=true;
  if(missionOn()){if(e.pointerType!=='mouse'){game.touchMode=true;document.documentElement.classList.add('touch')}if(e.pointerType!=='mouse'||e.button===0)talkThomas();return}/* tutorial talk: any tap turns the page */
  if(game.hp&&!game.paused&&!(e.pointerType!=='mouse'&&gp(e).x<gW()*PLACE_WALK&&!sticks.L)){try{cv.setPointerCapture(e.pointerId)}catch(x){}hpDown(e);return}/* placing: only a narrow strip on the far left walks you *//* placing a house: the screen moves the plot */
  if(pmOn()&&pmDown(e))return;/* path maker: taps lay or lift tiles */

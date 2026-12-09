@@ -9,6 +9,8 @@ import { shotsMake } from '../camera/camera';
 import { store } from '../save/store';
 import { islandName } from '../world/names';
 import { INV_N, giveSword } from '../save/profile';
+import { needClass } from '../ui/classpick';
+import { refreshHPMax } from '../ui/traits';
 import { DB } from '../save/db';
 import { toggleEmotes } from '../entities/emotes';
 import { renderHUD } from '../net/party';
@@ -23,7 +25,7 @@ import type { Kit } from '../core/types';
 
 /* ---------- flow ---------- */
 export function hideGameUI(){cancelPlacing();if(typeof tGhost!=='undefined'&&tGhost)tGhost.g.visible=false;$('#bRot').classList.add('hide');closeMap();toggleBag(false);toggleEmotes(false);['#hud','#side','#act','#tools','#eqChip','#clock','#bubble','#chatBar'].forEach(s=>$(s).classList.add('hide'));for(const s of says)s.d.remove();says.length=0;sticks.L=null;$('#stickL').classList.add('hide')}
-export function startPlay(){game.mode='play';checkMail();['#hud','#side','#tools','#clock'].forEach(s=>$(s).classList.remove('hide'));renderHUD();renderEq();if(game.P.eq==='sign')startPlacing(true)}
+export function startPlay(){game.mode='play';checkMail();['#hud','#side','#tools','#clock'].forEach(s=>$(s).classList.remove('hide'));renderHUD();renderEq();if(game.P.eq==='sign')startPlacing(true);needClass(()=>{})}/* an island from before classes: pick one now */
 export const signedIn=()=>NET.on?!!(NET.token&&game.P.username):!!game.P.username;
 /* an old page left open on a phone (hamilton's playtest: a friend had no bridges and an empty Thomas home) checks for a newer version:
    on the title screen it reloads at once, during play it says so once */
@@ -99,9 +101,10 @@ $('#bGo').onclick=()=>{const code=$<HTMLInputElement>('#iCode').value;if(!/^[A-Z
  if(!is){const r=mulberry(hash(code));is={code,name:islandName(r),seed:hash(code),owner:'remote',created:Date.now(),items:[],remote:true};DB.putIsland(is)}
  else if(is.owner===game.P.id)join=false;enter(is,join)};
 /* each island has its own kit: arriving somewhere new means empty pockets and meeting Thomas again; level and looks come with you */
-export const KIT_KEYS: (keyof Kit)[]=['inv','pack','packInv','eq','metThomas','gotKit','thomasQ','newI','gotSword'];
+export const KIT_KEYS: (keyof Kit)[]=['inv','pack','packInv','eq','metThomas','gotKit','thomasQ','newI','gotSword','cls','level','xp','tr','hp','hpMax','coins','fruit'];
 export function switchKit(code: string){if(!code||game.P.kitCode===code)return;game.P.kits=game.P.kits||{};
  if(game.P.kitCode){const k: Record<string, any>={};for(const n of KIT_KEYS)k[n]=game.P[n]===undefined?null:JSON.parse(JSON.stringify(game.P[n]));game.P.kits[game.P.kitCode]=k}
  const k=game.P.kitCode?game.P.kits[code]:null;/* first time after this update: what you're carrying stays with the island you're on now */
- if(game.P.kitCode){if(k)for(const n of KIT_KEYS)(game.P as Record<keyof Kit, unknown>)[n]=k[n];else{game.P.inv=Array(INV_N).fill(null);game.P.pack=null;game.P.packInv=null;game.P.eq=null;game.P.metThomas=false;game.P.gotKit=false;game.P.thomasQ=[];game.P.gotSword=false}}
- if(!Array.isArray(game.P.inv)||game.P.inv.length!==INV_N)game.P.inv=Array(INV_N).fill(null);game.P.kitCode=code;game.P.app.pack=game.P.pack||null;game.P.newI=game.P.newI||[];game.invSnap=null;store.set('th_player',game.P);giveSword();renderBag();renderBagIcon()}
+ if(game.P.kitCode){if(k)for(const n of KIT_KEYS)(game.P as Record<keyof Kit, unknown>)[n]=k[n];else{game.P.inv=Array(INV_N).fill(null);game.P.pack=null;game.P.packInv=null;game.P.eq=null;game.P.metThomas=false;game.P.gotKit=false;game.P.thomasQ=[];game.P.gotSword=false;game.P.cls=null}}
+ if(game.P.kitCode&&!(game.P.level! >=1)){/* a new world (or one saved before progress went per island): a fresh start */game.P.level=1;game.P.xp=0;game.P.tr={};game.P.hp=undefined;game.P.hpMax=100;game.P.coins=0;game.P.fruit=0}
+ if(!Array.isArray(game.P.inv))game.P.inv=Array(INV_N).fill(null);game.P.inv=game.P.inv.slice(0,INV_N);while(game.P.inv.length<INV_N)game.P.inv.push(null);/* kits saved before the big backpack had 6 slots */game.P.kitCode=code;game.P.app.pack=game.P.pack||null;game.P.newI=game.P.newI||[];game.invSnap=null;refreshHPMax();store.set('th_player',game.P);giveSword();renderBag();renderBagIcon()}

@@ -42,8 +42,18 @@ export interface Kit {
   /** Tips Thomas still has to tell (indexes into TIPS; -1 = done). */
   thomasQ?: number[];
   newI?: string[];
-  /** this island's kit has been handed its starter sword */
+  /** this island's kit has been handed its class's starting weapon */
   gotSword?: boolean;
+  /** the class picked for this island (core/classes.ts) */
+  cls?: string | null;
+  /** progress is per island too: every world is a fresh start */
+  level?: number;
+  xp?: number;
+  tr?: Record<string, number>;
+  hp?: number;
+  hpMax?: number;
+  coins?: number;
+  fruit?: number;
 }
 
 /** Your saved profile (save/profile.ts; stored as th_player). */
