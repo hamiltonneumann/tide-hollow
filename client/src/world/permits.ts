@@ -128,7 +128,7 @@ export function treeGhost(kind,x,y,z){if(tGhost&&tGhost.k!==kind){scene.remove(t
  tGhost.g.visible=true;tGhost.g.position.set(x,y,z);tGhost.g.rotation.y=game.P.treeRot||0}
 /* permit mode (hamilton 2026-12-06): holding a permit, the camera rises like placing a house; tap or click a spot to place, tap what's there to X it out, no confirm; keep the finger down to paint a run.
    Phones: a drag that starts on the left half is still the walk stick */
-export const pm={aim:null,aimT:0,drag:null},PLACE_WALK=.28;
+export const pm={aim:null,aimT:0,drag:null as any},PLACE_WALK=.28;
 /* while placing, the walk stick only takes the left 28% of the screen (hamilton): the right hand does the placing */
 export function pmOn(){return!!game.me&&isPermit(game.P.eq)&&game.mode==='play'&&!game.hall&&!game.paused&&!game.hp}
 export function pmCell(g){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setFromCamera(hpNdc,cam);if(!hpRay.ray.intersectPlane(hpPlane,hpHit))return null;

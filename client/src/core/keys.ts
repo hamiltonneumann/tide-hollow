@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* Keyboard and pointer input (phase 2 split from main.ts, code moved verbatim). */
 import { game } from './state';
 import { equip, toggleBag } from '../ui/inventory';
@@ -15,10 +14,10 @@ import { $ } from './util';
 import { toggleEmotes } from '../entities/emotes';
 
 /* ---------- input ---------- */
-export const keys={};
+export const keys: Record<string, boolean>={};
 game.touchMode=false;
 if(matchMedia('(pointer:coarse)').matches)document.documentElement.classList.add('touch');
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;keys[e.code]=true;if(game.mode!=='play'||game.paused)return;
+addEventListener('keydown',e=>{if((e.target as HTMLElement).tagName==='INPUT'||(e.target as HTMLElement).tagName==='TEXTAREA')return;keys[e.code]=true;if(game.mode!=='play'||game.paused)return;
  if(e.code==='Escape'&&game.placing){equip(null);return}
  if(e.code==='KeyR'&&canRot()){rotateBuild();return}
  if(e.code==='KeyI'){toggleBag();return}if(e.code==='KeyT'){toggleEmotes();return}if(e.code==='KeyQ'){equip(null);return}
@@ -27,9 +26,9 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==
 addEventListener('keyup',e=>{keys[e.code]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 // Screen -> game coordinates (the game turns itself sideways on a portrait screen)
-export const gp=e=>game.ROT?{x:e.clientY,y:game.VW-e.clientX}:{x:e.clientX,y:e.clientY};
+export const gp=(e: any)=>game.ROT?{x:e.clientY,y:game.VW-e.clientX}:{x:e.clientX,y:e.clientY};
 // taps: a tap or click is the action (never a jump)
-export function tap(){doAction()}
+export function tap(_fromTouch?: boolean){doAction()}
 /* a tap or click is always the action, right away; jumping is only Space or the jump button */
 cv.addEventListener('pointerdown',e=>{if(game.mode!=='play')return;
  if(missionOn()){if(e.pointerType!=='mouse'){game.touchMode=true;document.documentElement.classList.add('touch')}if(e.pointerType!=='mouse'||e.button===0)talkThomas();return}/* tutorial talk: any tap turns the page */
@@ -37,11 +36,11 @@ cv.addEventListener('pointerdown',e=>{if(game.mode!=='play')return;
  if(pmOn()&&pmDown(e))return;/* path maker: taps lay or lift tiles */
  if(e.pointerType==='mouse'){if(e.button===0&&!mapTapAt(gp(e)))tap();return}
  game.touchMode=true;document.documentElement.classList.add('touch');try{cv.setPointerCapture(e.pointerId)}catch(x){}const g=gp(e);
- if(g.x<gW()*.5&&!sticks.L){sticks.L={id:e.pointerId,x0:g.x,y0:g.y,dx:0,dy:0,t0:performance.now()};const el=$('#stickL');el.style.left=g.x+'px';el.style.top=g.y+'px';el.classList.remove('hide');el.firstChild.style.transform='';return}
+ if(g.x<gW()*.5&&!sticks.L){sticks.L={id:e.pointerId,x0:g.x,y0:g.y,dx:0,dy:0,t0:performance.now()};const el=$('#stickL');el.style.left=g.x+'px';el.style.top=g.y+'px';el.classList.remove('hide');(el.firstChild as HTMLElement).style.transform='';return}
  /* phones: the right side acts the instant your finger lands, even mid-run */if(!mapTapAt(g))tap(true)});
-export const tapStart={};
-cv.addEventListener('pointermove',e=>{const st=sticks.L;if(!st||st.id!==e.pointerId)return;const g=gp(e);let dx=g.x-st.x0,dy=g.y-st.y0;const d=Math.hypot(dx,dy);if(d>50){dx*=50/d;dy*=50/d}st.dx=dx;st.dy=dy;$('#stickL').firstChild.style.transform=`translate(${dx}px,${dy}px)`});
-export function endPtr(e){if(game.hp&&game.hp.drag){hpUp(e);return}if(pm.drag&&pm.drag.id===e.pointerId){pmUp(e);return}const st=sticks.L;if(st&&st.id===e.pointerId){sticks.L=null;$('#stickL').classList.add('hide');if(game.mapOpen&&e.type!=='pointercancel'&&Math.hypot(st.dx,st.dy)<10&&performance.now()-st.t0<350)mapTapAt({x:st.x0,y:st.y0});return}
+export const tapStart: Record<number, any>={};
+cv.addEventListener('pointermove',e=>{const st=sticks.L;if(!st||st.id!==e.pointerId)return;const g=gp(e);let dx=g.x-st.x0,dy=g.y-st.y0;const d=Math.hypot(dx,dy);if(d>50){dx*=50/d;dy*=50/d}st.dx=dx;st.dy=dy;($('#stickL').firstChild as HTMLElement).style.transform=`translate(${dx}px,${dy}px)`});
+export function endPtr(e: any){if(game.hp&&game.hp.drag){hpUp(e);return}if(pm.drag&&pm.drag.id===e.pointerId){pmUp(e);return}const st=sticks.L;if(st&&st.id===e.pointerId){sticks.L=null;$('#stickL').classList.add('hide');if(game.mapOpen&&e.type!=='pointercancel'&&Math.hypot(st.dx,st.dy)<10&&performance.now()-st.t0<350)mapTapAt({x:st.x0,y:st.y0});return}
  const t=tapStart[e.pointerId];delete tapStart[e.pointerId];if(!t||e.type==='pointercancel')return;const g=gp(e);if(Math.hypot(g.x-t.x,g.y-t.y)<24&&performance.now()-t.t<450&&!mapTapAt(g))tap(true)}
 cv.addEventListener('pointerup',endPtr);
 cv.addEventListener('pointercancel',endPtr);

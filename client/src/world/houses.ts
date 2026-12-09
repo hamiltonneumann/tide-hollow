@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* Houses (phase 2 split from main.ts, code moved verbatim): house meshes, mailboxes, placing a house and the building plot. */
 import * as THREE from 'three';
 import { tm, mesh, addOutline } from '../render/materials';
@@ -27,7 +26,7 @@ import { mailbox } from './rooms';
 import { roleOf, myId, allHomes, NPCS, myMember, nameOfId, srv, upsertMember } from '../town/roles';
 
 /* ---------- houses ---------- */
-export function houseMesh(col,ghost,wallC){const g=new THREE.Group(),M=c=>{const m=tm(c);if(!ghost)return m;const q=m.clone();q.transparent=true;q.opacity=.55;q.depthWrite=false;return q};
+export function houseMesh(col: string,ghost?: boolean,wallC?: string){const g=new THREE.Group(),M=(c: any)=>{const m=tm(c);if(!ghost)return m;const q=m.clone();q.transparent=true;q.opacity=.55;q.depthWrite=false;return q};
  /* sized to the islanders (about 1.8 m tall): the door clears the tallest one, the house still fits its 4 x 4 plot */
  const W=3.4,D=2.8,H=2.6;
  const wall=mesh(new THREE.BoxGeometry(W,H,D),M(wallC||'#fff1d0'));wall.position.y=H/2;g.add(wall);
@@ -38,19 +37,19 @@ export function houseMesh(col,ghost,wallC){const g=new THREE.Group(),M=c=>{const
  const ch=mesh(new THREE.BoxGeometry(.4,1,.4),M('#c98d5a'));ch.position.set(.85,H+1.15,-.4);g.add(ch);
  const step=mesh(new THREE.BoxGeometry(1.3,.14,.5),M('#d9b779'));step.position.set(0,.07,D/2+.25);g.add(step);
  if(!ghost){feltify(g);addOutline(g)}return g}
-export const vacantHome=id=>!['mayor','co_mayor','islander'].includes(roleOf(id));
+export const vacantHome=(id: string)=>!['mayor','co_mayor','islander'].includes(roleOf(id));
 /* its owner isn't an islander any more: locked until they are again */
-export function houseKey(m){return JSON.stringify([m.house||null,m.style||null,vacantHome(m.id)])}
-export function addHouse(m,pop){game.mapV++;if(!m.house||game.houses[m.id])return;const h=m.house,st=m.style||{},isMe=m.id===myId(),p=game.party.find(q=>q.id===m.id),col=st.roof||(isMe?game.P.app.topC:p&&p.app&&p.app.topC)||'#ff7a6b';
+export function houseKey(m: any){return JSON.stringify([m.house||null,m.style||null,vacantHome(m.id)])}
+export function addHouse(m: any,pop?: boolean){game.mapV++;if(!m.house||game.houses[m.id])return;const h=m.house,st=m.style||{},isMe=m.id===myId(),p=game.party.find(q=>q.id===m.id),col=st.roof||(isMe?game.P.app.topC:p&&p.app&&p.app.topC)||'#ff7a6b';
  const g=houseMesh(col,false,st.wall);g.position.set(h.x,groundY(h.x,h.z),h.z);g.rotation.y=h.rot||0;islandG.add(g);
  const nm=m.name||'Someone',vac=vacantHome(m.id),lab=document.createElement('div');lab.className='htag hide'+(isMe&&!vac?' mine':'')+(vac?' vacant':'');
- lab.innerHTML=vac?'Islander\'s Home'+(roleOf(myId())==='mayor'?`<button type="button" class="hdel" data-hdel="${esc(m.id)}" aria-label="Remove this empty home">${TRASH_SVG}</button>`:''):esc(isMe?'Your house':nm+'\'s house')+(isMe?'<button type="button" data-hedit aria-label="Edit your house">'+PENCIL+'</button>':'');$('#app').appendChild(lab);lab.y=g.position.y+4.55;
+ lab.innerHTML=vac?'Islander\'s Home'+(roleOf(myId())==='mayor'?`<button type="button" class="hdel" data-hdel="${esc(m.id)}" aria-label="Remove this empty home">${TRASH_SVG}</button>`:''):esc(isMe?'Your house':nm+'\'s house')+(isMe?'<button type="button" data-hedit aria-label="Edit your house">'+PENCIL+'</button>':'');$('#app').appendChild(lab);(lab as any).y=g.position.y+4.55;
  const col_={x:h.x,z:h.z,r:1.95,house:m.id};game.colliders.push(col_);
  let mb=null;if(!isMe||vac){mb=decoMailbox(h,st.mail);}
  game.houses[m.id]={g,lab,col:col_,mb,x:h.x,z:h.z,rot:h.rot||0,roof:col,wall:st.wall,hk:houseKey(m),mail:st.mail||''};if(pop){placeSound('build');puff(h.x,h.z,'#ffc93c',22);puff(h.x+1,h.z+1,'#ffffff',12)}if(isMe)placeMyMailbox()}
-export function removeHouse(id){game.mapV++;const h=game.houses[id];if(!h)return;islandG.remove(h.g);h.lab.remove();if(h.mb)islandG.remove(h.mb);const i=game.colliders.indexOf(h.col);if(i>=0)game.colliders.splice(i,1);delete game.houses[id]}
-export function mailSpot(h){const r=h.rot||0,c=Math.cos(r),s=Math.sin(r),lx=2.3,lz=1.9;return{x:h.x+lx*c+lz*s,z:h.z-lx*s+lz*c}}
-export function decoMailbox(h,mc){const p=mailSpot(h),g=new THREE.Group();g.position.set(p.x,groundY(p.x,p.z),p.z);g.rotation.y=h.rot||0;g.scale.setScalar(1);/* door faces the camera; the box sits about chest high on an islander */
+export function removeHouse(id: string){game.mapV++;const h=game.houses[id];if(!h)return;islandG.remove(h.g);h.lab.remove();if(h.mb)islandG.remove(h.mb);const i=game.colliders.indexOf(h.col);if(i>=0)game.colliders.splice(i,1);delete game.houses[id]}
+export function mailSpot(h: any){const r=h.rot||0,c=Math.cos(r),s=Math.sin(r),lx=2.3,lz=1.9;return{x:h.x+lx*c+lz*s,z:h.z-lx*s+lz*c}}
+export function decoMailbox(h: any,mc: any){const p=mailSpot(h),g=new THREE.Group();g.position.set(p.x,groundY(p.x,p.z),p.z);g.rotation.y=h.rot||0;g.scale.setScalar(1);/* door faces the camera; the box sits about chest high on an islander */
  const post=mesh(new THREE.CylinderGeometry(.07,.09,1,8),tm('#8b5a3c'));post.position.y=.5;g.add(post);const box=mesh(new THREE.BoxGeometry(.4,.36,.6),tm(mc||'#2ec4b6'));box.position.y=1.12;g.add(box);
  const dr=mesh(new THREE.BoxGeometry(.32,.28,.04),tm('#fff1d0'));dr.position.set(0,1.12,.31);g.add(dr);islandG.add(g);return g}
 /* your own mailbox moves to the front of your house */
@@ -59,19 +58,19 @@ export function placeMyMailbox(){if(!mailbox)return;const h=vacantHome(myId())?n
  if(mailbox.homeX===undefined){mailbox.homeX=mailbox.x;mailbox.homeZ=mailbox.z}mailbox.x=p.x;mailbox.z=p.z;mailbox.g.position.set(p.x,groundY(p.x,p.z),p.z);mailbox.g.rotation.y=h?(h.rot||0):Math.PI/2;/* at a house the door faces the camera */
  const mc=(h&&h.mail)||'#2ec4b6';for(const k of[1,2]){const o=mailbox.g.children[k];if(o&&o.material&&o.material.color)o.material.color.set(mc)}}
 /* an element's box in game coordinates (the game is turned sideways on portrait phones) */
-export function appRect(el){const r=el.getBoundingClientRect(),a=$('#app').getBoundingClientRect();if(Math.abs(a.width-gW())<2)return{left:r.left-a.left,top:r.top-a.top,right:r.right-a.left,bottom:r.bottom-a.top};return{left:el.offsetLeft,top:el.offsetTop,right:el.offsetLeft+el.offsetWidth,bottom:el.offsetTop+el.offsetHeight}}
-export function updateHouses(dt){flushToasts();if(!game.me)return;const hbs=[...$('#hud').children].map(appRect);
+export function appRect(el: any){const r=el.getBoundingClientRect(),a=$('#app').getBoundingClientRect();if(Math.abs(a.width-gW())<2)return{left:r.left-a.left,top:r.top-a.top,right:r.right-a.left,bottom:r.bottom-a.top};return{left:el.offsetLeft,top:el.offsetTop,right:el.offsetLeft+el.offsetWidth,bottom:el.offsetTop+el.offsetHeight}}
+export function updateHouses(dt: number){flushToasts();if(!game.me)return;const hbs=[...$('#hud').children].map(appRect);
  /* walking up to a house (hamilton 2026-12-06): its owner's name pops up above YOUR head; only the closest house, within a few steps */
  let nearH=null,nd=6.2;for(const h of allHomes()){const d=Math.hypot(h.x-game.me.pos.x,h.z-game.me.pos.z);if(d<nd){nd=d;nearH=h}}
  for(const h of[...allHomes(),...(game.townhall?[game.townhall]:[])]){const free=!(game.P.eq==='camera')&&!game.hall&&game.mode==='play'&&!game.paused,on=free&&(h.townhall?Math.hypot(h.x-game.me.pos.x,h.z-game.me.pos.z)<12:h===nearH);
-  let ok=false;if(on){if(h.townhall)V.set(h.x,h.lab.y,h.z);else V.set(game.me.pos.x,game.me.pos.y+2.55,game.me.pos.z);V.project(cam);const y=(-V.y*.5+.5)*gH(),x=(V.x*.5+.5)*gW(),w=h.lab.offsetWidth||h.lw||170,hh=h.lab.offsetHeight||h.lh||42;if(h.lab.offsetWidth){h.lw=w;h.lh=hh}/* sizes kept from when it was showing, so it doesn't flicker */const hit=(x,y)=>y-hh<4||hbs.some(hb=>y>hb.top&&y-hh<hb.bottom&&x+w/2>hb.left&&x-w/2<hb.right);let lx=x,ly=y;ok=V.z<1&&!hit(lx,ly);
+  let ok=false;if(on){if(h.townhall)V.set(h.x,h.lab.y,h.z);else V.set(game.me.pos.x,game.me.pos.y+2.55,game.me.pos.z);V.project(cam);const y=(-V.y*.5+.5)*gH(),x=(V.x*.5+.5)*gW(),w=h.lab.offsetWidth||h.lw||170,hh=h.lab.offsetHeight||h.lh||42;if(h.lab.offsetWidth){h.lw=w;h.lh=hh}/* sizes kept from when it was showing, so it doesn't flicker */const hit=(x: number,y: number)=>y-hh<4||hbs.some(hb=>y>hb.top&&y-hh<hb.bottom&&x+w/2>hb.left&&x-w/2<hb.right);let lx=x,ly=y;ok=V.z<1&&!hit(lx,ly);
    if(!ok&&V.z<1&&!h.townhall){V.set(game.me.pos.x,game.me.pos.y+1.55,game.me.pos.z).project(cam);lx=(V.x*.5+.5)*gW()+w/2+34;ly=(-V.y*.5+.5)*gH()+hh/2;ok=!hit(lx,ly)}/* under the name boxes: it sits beside your head instead */
    if(ok){h.lab.style.left=lx+'px';h.lab.style.top=ly+'px'}}/* sits over its house; if that's under the name boxes it just hides */
   h.lab.classList.toggle('hide',!ok)}
  if(game.hp)updateHousePlace()}
 export const hl3=makePlot(4,4),hl8=makePlot(8,4,18),hlDock=makePlot(DOCK_L+1.4,3.2,0);
 /* the dock goes on the beach and reaches out over the water */
-export function dockWhy(x,z,rot){const c=Math.cos(rot),s=Math.sin(rot),W=(u,v)=>[x+u*c+v*s,z-u*s+v*c];
+export function dockWhy(x: number,z: number,rot: number){const c=Math.cos(rot),s=Math.sin(rot),W=(u: any,v: any)=>[x+u*c+v*s,z-u*s+v*c];
  const[ax,az]=W(-1.4,0),k=gCell(ax,az);if(k<0||isSwim(ax,az)||G.base[k]===G_SEA||game.gOv.get(Math.floor(ax)+','+Math.floor(az))==='water'||landY(ax,az)<-.25)return'Start the dock on the beach';
  if(landY(ax,az)>.2)return'Start the dock on the beach, not the grass';
  const[fx,fz]=W(DOCK_L,0);if(Math.hypot(fx,fz)<SWIM_AT*shapeF(Math.atan2(fz,fx)))return'The dock needs to reach out over the sea';
@@ -91,7 +90,7 @@ export function startHousePlace(kind='house'){if(game.hp||!game.me)return;if(OBJ
 export function cancelHousePlace(){if(!game.hp)return;if(game.hp.g)scene.remove(game.hp.g);game.hp.hl.visible=false;game.hp=null;renderRot();if($('#mHouse')&&!$('#mHouse').classList.contains('hide'))closeModals()}
 export function updateHousePlace(){if(game.hp.obj){objPlaceUpdate();return}const x=Math.round(game.hp.tx),z=Math.round(game.hp.tz),H=game.hp.W/2,HD=game.hp.D/2,TH=game.hp.kind==='townhall';/* snaps to the grid: a house plot is 4 by 4 cells, the town hall 8 by 4 */
  if(game.hp.kind==='dock'){const why=dockWhy(x,z,game.hp.rot);game.hp.x=x;game.hp.z=z;game.hp.ok=!why;game.hp.why=why;game.hp.g.position.set(x,0,z);game.hp.g.rotation.y=game.hp.rot;
-  const c=Math.cos(game.hp.rot),s=Math.sin(game.hp.rot),u=(DOCK_L-1.4)/2;game.hp.hl.position.set(x+u*c,.48,z-u*s);game.hp.hl.rotation.y=game.hp.rot;game.hp.hl.children.slice(0,4).forEach(b=>b.material.color.set(game.hp.ok?0x111111:0xd63a2c));game.hp.hl.userData.fill.material.color.set(game.hp.ok?0x111111:0xd63a2c);return}
+  const c=Math.cos(game.hp.rot),s=Math.sin(game.hp.rot),u=(DOCK_L-1.4)/2;game.hp.hl.position.set(x+u*c,.48,z-u*s);game.hp.hl.rotation.y=game.hp.rot;game.hp.hl.children.slice(0,4).forEach((b: any)=>b.material.color.set(game.hp.ok?0x111111:0xd63a2c));game.hp.hl.userData.fill.material.color.set(game.hp.ok?0x111111:0xd63a2c);return}
  let why='';
  for(let cx=x-H;cx<x+H&&!why;cx++)for(let cz=z-HD;cz<z+HD&&!why;cz++){const px=cx+.5,pz=cz+.5;if(!walkable(px,pz)||isSwim(px,pz)||Math.hypot(px,pz)>32*shapeF(Math.atan2(pz,px)))why=TH?'The town hall needs to be on dry land':'Houses need to be on dry land'}
  if(!why&&nearDock(x,z,H+2,HD+2))why='Too close to the dock';
@@ -101,33 +100,33 @@ export function updateHousePlace(){if(game.hp.obj){objPlaceUpdate();return}const
  if(!why&&game.colliders.some(c=>!c.house&&!c.townhall&&c!==mailbox&&Math.abs(c.x-x)<H+(c.r||0)*.7&&Math.abs(c.z-z)<HD+(c.r||0)*.7))why='Something is in the way';
  if(!why&&game.thomas&&Math.abs(game.thomas.pos.x-x)<H+.4&&Math.abs(game.thomas.pos.z-z)<HD+.4)why='Thomas is in the way';
  game.hp.x=x;game.hp.z=z;game.hp.ok=!why;game.hp.why=why;const y=groundY(x,z);game.hp.g.position.set(x,y,z);game.hp.g.rotation.y=TH?0:game.hp.rot;/* the door faces the camera until you turn it */
- game.hp.hl.position.set(x,y+.04,z);game.hp.hl.children.slice(0,4).forEach(b=>b.material.color.set(game.hp.ok?0x111111:0xd63a2c));game.hp.hl.userData.fill.material.color.set(game.hp.ok?0x111111:0xd63a2c)}
+ game.hp.hl.position.set(x,y+.04,z);game.hp.hl.children.slice(0,4).forEach((b: any)=>b.material.color.set(game.hp.ok?0x111111:0xd63a2c));game.hp.hl.userData.fill.material.color.set(game.hp.ok?0x111111:0xd63a2c)}
 /* point at the ground to move the plot: drag with a finger, or just move the mouse; tap or click the house to build */
 export const hpRay=new THREE.Raycaster(),hpNdc=new THREE.Vector2(),hpPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-.4),hpHit=new THREE.Vector3();
-export function hpAim(g){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setFromCamera(hpNdc,cam);if(!hpRay.ray.intersectPlane(hpPlane,hpHit))return false;
+export function hpAim(g: any){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setFromCamera(hpNdc,cam);if(!hpRay.ray.intersectPlane(hpPlane,hpHit))return false;
  const d=Math.hypot(hpHit.x-game.me.pos.x,hpHit.z-game.me.pos.z);if(d>22){hpHit.x=game.me.pos.x+(hpHit.x-game.me.pos.x)*22/d;hpHit.z=game.me.pos.z+(hpHit.z-game.me.pos.z)*22/d}game.hp.tx=hpHit.x;game.hp.tz=hpHit.z;return true}
-export function hpOnHouse(g){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setFromCamera(hpNdc,cam);if(game.hp.g&&hpRay.intersectObject(game.hp.g,true).length)return true;/* on the see-through house, or on its plot */
+export function hpOnHouse(g: any){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setFromCamera(hpNdc,cam);if(game.hp.g&&hpRay.intersectObject(game.hp.g,true).length)return true;/* on the see-through house, or on its plot */
  if(!hpRay.ray.intersectPlane(hpPlane,hpHit))return false;return Math.abs(hpHit.x-game.hp.x)<game.hp.W/2+.2&&Math.abs(hpHit.z-game.hp.z)<game.hp.D/2+.2}
 export function hpConfirm(){if(!game.hp)return;if(!game.hp.ok){toast(game.hp.why||'You can\'t build there');return}objModal();openModal('mHouse')}
-export function hpDown(e){const g=gp(e);game.hp.drag={id:e.pointerId,x:g.x,y:g.y,t:performance.now(),moved:false,on:hpOnHouse(g)};if(e.pointerType==='mouse'){if(hpAim(g)){updateHousePlace();hpConfirm()}game.hp.drag=null}}
+export function hpDown(e: any){const g=gp(e);game.hp.drag={id:e.pointerId,x:g.x,y:g.y,t:performance.now(),moved:false,on:hpOnHouse(g)};if(e.pointerType==='mouse'){if(hpAim(g)){updateHousePlace();hpConfirm()}game.hp.drag=null}}
 cv.addEventListener('pointermove',e=>{if(!game.hp||game.mode!=='play')return;const g=gp(e);
  if(e.pointerType==='mouse'&&!e.buttons){hpAim(g);return}/* the plot follows the mouse */
  const d=game.hp.drag;if(!d||d.id!==e.pointerId)return;if(Math.hypot(g.x-d.x,g.y-d.y)>10)d.moved=true;if(d.moved)hpAim(g)});
-export function hpUp(e){const d=game.hp&&game.hp.drag;if(!d||d.id!==e.pointerId)return;game.hp.drag=null;if(e.type==='pointercancel')return;const g=gp(e);
+export function hpUp(e: any){const d=game.hp&&game.hp.drag;if(!d||d.id!==e.pointerId)return;game.hp.drag=null;if(e.type==='pointercancel')return;const g=gp(e);
  if(!d.moved){if(d.on){game.fastT=performance.now();game.fastXY=[e.clientX,e.clientY];hpConfirm()}else hpAim(g)}}
 /* the late click is swallowed so it can't close the pop-up *//* tap the house to build, tap elsewhere to move it there */
 $('#hsNo').onclick=()=>closeModals();
-export const HOME_COL={roof:['#ff7a6b','#ff9f43','#ffc93c','#7bd389','#2ec4b6','#5b8def','#9b6bd6','#ff8fc7','#8b5a3c','#3a2342'],
+export const HOME_COL: Record<string, string[]>={roof:['#ff7a6b','#ff9f43','#ffc93c','#7bd389','#2ec4b6','#5b8def','#9b6bd6','#ff8fc7','#8b5a3c','#3a2342'],
  wall:['#fff1d0','#ffffff','#ffe1e8','#e3f4ff','#e6f7d9','#f2e2c4','#d9c2a3','#c9b8e8','#b8b8b8','#6b5a4a'],
  mail:['#2ec4b6','#ff5b6b','#ffc93c','#5b8def','#7bd389','#9b6bd6','#ff9f43','#ffffff','#3a2342','#8b5a3c']};
 export const PENCIL='<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"><path d="M4 20l1-4L16 5l3 3L8 19z" fill="#ffc93c"/><path d="M14 7l3 3"/></svg>';
-export function myStyle(){const m=myMember(),st=m.style||{};return{roof:st.roof||game.P.app.topC||'#ff7a6b',wall:st.wall||'#fff1d0',mail:st.mail||'#2ec4b6'}}
+export function myStyle(): Record<string, string>{const m=myMember(),st=m.style||{};return{roof:st.roof||game.P.app.topC||'#ff7a6b',wall:st.wall||'#fff1d0',mail:st.mail||'#2ec4b6'}}
 export function renderHome(){const st=myStyle();for(const[k,el]of[['roof','#hmRoof'],['wall','#hmWall'],['mail','#hmMail']])
- $(el).innerHTML=HOME_COL[k].map(c=>`<button class="sw ${st[k]===c?'on':''}" style="background:${c}" data-hk="${k}" data-v="${c}" type="button" aria-label="${k} ${c}"></button>`).join('')}
-document.addEventListener('click',e=>{if(e.target.closest('[data-hedit]')&&game.houses[myId()]){renderHome();openModal('mHome')}
- const d=e.target.closest('[data-hdel]');if(d&&roleOf(myId())==='mayor'){const id=d.dataset.hdel;openDelBox({title:'Remove this empty home?',warn:`It belongs to ${nameOfId(id)}, who isn't an islander any more. If you remove it and they're voted back in, they get a brand new house to place.`,go:'Remove home',fn:()=>{srv({t:'house_del',id});return true}})}});
+ $(el).innerHTML=HOME_COL[k].map((c: any)=>`<button class="sw ${st[k]===c?'on':''}" style="background:${c}" data-hk="${k}" data-v="${c}" type="button" aria-label="${k} ${c}"></button>`).join('')}
+document.addEventListener('click',e=>{if((e.target as Element).closest<HTMLElement>('[data-hedit]')&&game.houses[myId()]){renderHome();openModal('mHome')}
+ const d=(e.target as Element).closest<HTMLElement>('[data-hdel]');if(d&&roleOf(myId())==='mayor'){const id=d.dataset.hdel!;openDelBox({title:'Remove this empty home?',warn:`It belongs to ${nameOfId(id)}, who isn't an islander any more. If you remove it and they're voted back in, they get a brand new house to place.`,go:'Remove home',fn:()=>{srv({t:'house_del',id});return true}})}});
 game.homeT=0;
-$('#mHome').addEventListener('click',e=>{const b=e.target.closest('[data-hk]');if(!b)return;const st={...myStyle(),[b.dataset.hk]:b.dataset.v};
+$('#mHome').addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('[data-hk]');if(!b)return;const st={...myStyle(),[b.dataset.hk!]:b.dataset.v};
  upsertMember({id:myId(),style:st});renderHome();clearTimeout(game.homeT);game.homeT=setTimeout(()=>srv({t:'house_style',...st}),500)});
 /* shows right away, saves a moment later */
 $('#hsYes').onclick=()=>{closeModals();if(!game.hp||!game.hp.ok)return;const x=game.hp.x,z=game.hp.z,kind=game.hp.kind,rot=Math.round((game.hp.rot||0)*100)/100;if(game.hp.obj){const k=game.hp.obj,c=game.hp.c;equip(null);const i=game.P.inv.indexOf(kind);if(i>=0)game.P.inv[i]=null;store.set('th_player',game.P);renderBag();srv({t:'obj',op:'add',k,x,z,rot,c});placeSound('build');return}equip(null);if(kind==='npchome'||kind==='dock'){const i=game.P.inv.indexOf(kind);if(i>=0)game.P.inv[i]=null;store.set('th_player',game.P);renderBag();srv(kind==='dock'?{t:'dock',op:'place',x,z,rot}:{t:'npc_home',npc:'thomas',x,z,rot});return}if(kind==='townhall'){const i=game.P.inv.indexOf('townhall');if(i>=0)game.P.inv[i]=null;game.civic.thReady=false;store.set('th_player',game.P);srv({t:'townhall',x,z})}else srv({t:'house',x,z,rot})};

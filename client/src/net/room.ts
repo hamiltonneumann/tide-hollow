@@ -32,7 +32,7 @@ import { INAME } from '../ui/icons';
 import { ITEM_ID, ID_ITEM, EMOTES, REACTS } from '../entities/actions';
 
 /* ---------- network (room server) ---------- */
-export const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,yaw:0,t:0},statT:0,
+export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,yaw:0,t:0},statT:0,
  async init(){const h=await checkHealth(2500);if(!h.on){this.on=false;return}
   this.on=true;this.gcid=h.googleClientId;const ss=store.get('th_sess',null);
   if(ss&&ss.token&&(!!this.gcid===!!ss.google)){this.pid=ss.pid;this.token=ss.token;game.P.username=ss.username||''}else game.P.username=''},
