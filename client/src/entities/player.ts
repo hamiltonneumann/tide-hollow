@@ -21,6 +21,7 @@ import { nearDrop, pickUp } from '../ui/inventory';
 import { openModal } from '../ui/modals';
 import { stopEmote } from './emotes';
 import { keys } from '../core/keys';
+import { koHold, moveScale, swordAction } from './combat';
 
 /* ---------- player ---------- */
 /* the world is a grid of 1 m cells: trees take a cell, a house takes 4 by 4 */
@@ -37,7 +38,7 @@ export function jump(){if(!game.me||game.mode!=='play'||game.me.c.swim||game.P.e
  if(game.me.jy>0){if(game.me.dbl)return;game.me.dbl=true;game.me.vy=8.2;game.me.c.air=0;game.me.c.jst='flip';NET.fx(1,1);return}
  game.me.vy=8.5;game.me.jy=.001;game.me.dbl=false;game.me.c.air=0;game.me.c.jst='kick';stopEmote();NET.fx(1,0)}
 export function resolve(x: number,z: number,r: number){for(const c of game.colliders){const dx=x-c.x,dz=z-c.z,d=Math.hypot(dx,dz),m=r+c.r;if(d<m&&d>1e-4){x=c.x+dx/d*m;z=c.z+dz/d*m}}return[x,z]}
-export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hallMe(dt);return}let mx=0,mz=0;
+export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hallMe(dt);return}if(koHold(dt))return;let mx=0,mz=0;
  if(game.me!.sit){/* seated (hamilton): the walk keys / stick swing the over-the-shoulder camera; only the action button or jump stands you up */
   {let ax=0,az=0;if(keys.KeyA||keys.ArrowLeft)ax-=1;if(keys.KeyD||keys.ArrowRight)ax+=1;if(keys.KeyW||keys.ArrowUp)az-=1;if(keys.KeyS||keys.ArrowDown)az+=1;if(sticks.L){ax+=sticks.L.dx/50;az+=sticks.L.dy/50}
    const sc=game.me!.sc||(game.me!.sc={a:0,p:0}),k=game.touchMode?1.3:1.7;sc.a=clamp(sc.a-ax*dt*k,-2.5,2.5);sc.p=clamp(sc.p-az*dt*k*.6,-.35,.5)}
@@ -46,7 +47,7 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
  if(sticks.L){mx+=sticks.L.dx/50;mz+=sticks.L.dy/50}
  if(missionWas){mx=mz=0}/* a tutorial talk holds you in place until it's read */
  let len=Math.hypot(mx,mz);if(len>1){mx/=len;mz/=len;len=1}
- const sp=6*(keys.ShiftLeft?1.5:1)*(game.me!.c.swim?.55:1);{/* ease into and out of a run instead of starting at full speed */const ka=1-Math.exp(-dt*(len>.15?11:14));game.me!.wx=lerp(game.me!.wx||0,mx*sp,ka);game.me!.wz=lerp(game.me!.wz||0,mz*sp,ka)}let sx=game.me!.wx*dt,sz=game.me!.wz*dt;
+ const sp=6*(keys.ShiftLeft?1.5:1)*(game.me!.c.swim?.55:1)*moveScale();{/* ease into and out of a run instead of starting at full speed */const ka=1-Math.exp(-dt*(len>.15?11:14));game.me!.wx=lerp(game.me!.wx||0,mx*sp,ka);game.me!.wz=lerp(game.me!.wz||0,mz*sp,ka)}let sx=game.me!.wx*dt,sz=game.me!.wz*dt;
  if(game.P.eq==='camera'){if(game.me!.c.camT>1.2){const k=game.touchMode?.4:1;/* gentler on phones */game.me!.yaw-=mx*dt*1.5*k;view.camPitch=clamp(view.camPitch-mz*dt*k,-.55,.5)}sx=sz=0;len=0;game.me!.wx=game.me!.wz=0}// camera out: you stand still; the stick pans and tilts
  // soft shoreline: walking outward slows down over the last stretch of sand, so you glide along the edge instead of hitting a wall
  {const x=game.me!.pos.x,z=game.me!.pos.z,d=Math.hypot(x,z);if(!game.indoor&&d>1&&!onDock(x+sx,z+sz)&&bridgeY(x+sx,z+sz)==null&&bridgeY(x,z)==null){const Re=swimLimit(x,z),soft=2.2,ux=x/d,uz=z/d,out=sx*ux+sz*uz;
@@ -56,7 +57,7 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
  if(game.mapOpen){// the stick / arrow keys look around the map instead of walking
   if(len>.15){mapLook.on=true;mapLook.x=clamp(mapLook.x+mx*dt*1.1,-1,1);mapLook.y=clamp(mapLook.y+mz*dt*1.1,-1,1)}nx=game.me!.pos.x;nz=game.me!.pos.z;len=0;mx=mz=0;game.me!.wx=game.me!.wz=0}
  game.me!.pos.x=nx;game.me!.pos.z=nz;const moving=len>.15||Math.hypot(game.me!.wx,game.me!.wz)>1;if(moving&&game.me!.c.emote)stopEmote();if(moving&&game.thomas&&game.thomas.talk>0&&game.thomas.talk<TALK-.4){game.thomas.talk=0;game.thomas.pages=null;$('#bubble').classList.add('hide')}
- if(!game.me!.c.act&&game.me!.comboQ){game.me!.comboQ=false;swingAxe()}
+ if(!game.me!.c.act&&game.me!.comboQ&&!game.me!.c.swD){game.me!.comboQ=false;swingAxe()}
  // jump
  if(game.me!.jy>0||game.me!.vy>0){game.me!.vy-=26*dt;game.me!.jy=Math.max(0,game.me!.jy+game.me!.vy*dt);if(game.me!.jy===0){game.me!.vy=0;game.me!.land=.18;game.me!.c.air=-1;game.me!.dbl=false}}
  const sw=isSwim(nx,nz)&&!(game.me!.jy>0);if(sw&&!game.me!.c.swim){stopEmote();closeMap();splash(nx,nz,8)}if(!sw&&game.me!.c.swim)splash(nx,nz,5);game.me!.c.swim=sw;game.me!.c.swimMove=moving;
@@ -92,6 +93,7 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
 $('#act').addEventListener('click',()=>doAction());
 export function shakeTree(t: any){t.shake=.6}
 export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;if(missionOn()){talkThomas();return}if(game.hall)return;if(game.hp){hpConfirm();return}if(game.mapOpen){closeMap();return}
+ if(swordAction(!!(target&&!target.nohit&&!target.sign&&!target.cat&&(target.door||target.townhall||target.mail||target.seat||target.stand||target.board||target.desk))))return;/* sword out: the action button swings it */
  {const dp=nearDrop();if(dp&&!(game.P.eq==='camera'&&game.me.c.camT>2.1)){pickUp(dp);return}}/* camera held but not raised still picks things up */
  if(game.P.eq==='camera'){snap();return}
  if(target&&target.mail){openMailbox();return}

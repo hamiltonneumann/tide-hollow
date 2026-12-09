@@ -9,6 +9,8 @@ export const view = {
   camSnap: false,
   /** Seconds of screen shake left (tree shake, thunder...). */
   camShake: 0,
+  /** debug only (?debug): adjusts the camera after the game places it */
+  hook: null as null | ((c: any) => void),
   /** Field of view for the current screen shape (wider on tall screens). */
   baseFov: 42,
 };

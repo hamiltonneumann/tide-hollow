@@ -8,6 +8,7 @@ import { showTitle, startPlay } from '../flow/flow';
 import { encodeFx, encodeMove, decodeBinary, parseMessage, closeReasonText } from './protocol';
 import { $, clamp } from '../core/util';
 import { buildChar, setHeld, startAct } from '../entities/character';
+import { netSword } from '../entities/combat';
 import { roomOf, mailbox, checkMail, botRoomVis } from '../world/rooms';
 import { groundY } from '../world/terrain';
 import { scene } from '../render/scene';
@@ -89,7 +90,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
 };
 export function netAdd(p: any,quiet?: boolean){if(game.party.some(q=>q.id===p.id))return;const b: any={id:p.id,slot:p.s,vx:0,vz:0,t0:performance.now(),name:p.name,home:p.home||'',app:p.app&&p.app.skin?p.app:randomApp(),level:p.level||1,xp:Math.min(100,(p.xp||0)/need(p.level||1)*100),net:true};
  b.c=buildChar(b.app,b.name);setHeld(b.c,ID_ITEM[p.eq|0]);{const sp=spawnPt();b.pos=new THREE.Vector3(p.x||sp.x,sp.y,p.z||sp.z)}b.tx=b.pos.x;b.tz=b.pos.z;b.tyaw=p.yaw||0;b.c.g.position.copy(b.pos);scene.add(b.c.g);if(p.in){b.inside=true;b.room=p.in;const R0=roomOf(p.in);b.pos.set((p.x||0)+R0.x,R0.y,(p.z||0)+R0.z);b.tx=b.pos.x;b.tz=b.pos.z;b.c.g.position.copy(b.pos);botRoomVis(b)}game.bots.push(b);game.party.push(b)}
-// Effects from other players: 1 jump (style), 3 shake tree, 4 hand whack, 5 axe swing (1-3), 6 emote (0 stops), 7 hold item (0 none, 1 sign, 2 axe, 3 camera), 8 map, 9 photo flash, 10 town hall reaction
+// Effects from other players: 1 jump (style), 3 shake tree, 4 hand whack, 5 axe swing (1-3), 6 emote (0 stops), 7 hold item (0 none, 1 sign, 2 axe, 3 camera), 8 map, 9 photo flash, 10 town hall reaction, 11 inside a home, 12 sword (1 draw, 2 put away, 3-5 swings, 6 hit)
 export function netFx(b: Member,k: number,a: number){const c=b.c;
  if(k===1&&(!(b.jy>0)||a===1)){b.vy=a===1?8.2:8.5;b.jy=Math.max(b.jy||0,.001);c.air=0;c.jst=a===1?'flip':'kick';c.emote=null}
  if(k===3&&game.trees[a])shakeTree(game.trees[a]);
@@ -100,6 +101,7 @@ export function netFx(b: Member,k: number,a: number){const c=b.c;
  if(k===8)c.map=a===1;
  if(k===9){c.head.getWorldPosition(V2);for(let i=0;i<4;i++)spark(V2)}
  if(k===10&&REACTS[a-1])react(c,REACTS[a-1]);
+ if(k===12)netSword(c,a);
  if(k===11){const was=b.room|0;b.room=a>0?a:0;b.inside=b.room>0;if(was!==b.room)b.snap=true;botRoomVis(b)}}
 export async function joinOnline(code: string){$('#cErr').textContent='';try{const is=await NET.api('/api/island/'+encodeURIComponent(code));if(!is){if(DB.islands()[code]){const n=DB.islands()[code].name;DB.dropIsland(code);toast(n+' isn\'t there any more');return showTitle()}$('#cErr').textContent='No island has that code. Check it with your friend.';return}NET.connect(is.code,is.name)}
  catch(e: any){$('#cErr').textContent='Could not reach the island: '+e.message}}
