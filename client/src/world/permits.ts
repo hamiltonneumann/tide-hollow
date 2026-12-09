@@ -101,7 +101,7 @@ export function shovelAct(c,st,quiet){const k=st.kind;
   return false}
  return true}
 export function replanThomas(){if(game.thomas&&game.island){clearTimeout(renderGround.th);renderGround.th=setTimeout(()=>{if(game.thomas&&game.island)game.thomas.path=catPath(game.island.seed)},2500)}}
-export function permitAct(q,c,op,quiet){if(!isIslander()){if(!quiet)toast('Only islanders can use permits');return}const st=permitAt(q,c);
+export function permitAct(q,c,op,quiet?){if(!isIslander()){if(!quiet)toast('Only islanders can use permits');return}const st=permitAt(q,c);
  if(op==='remove'&&!st.has||op==='add'&&st.has)return;if(!st.has&&st.why){if(!quiet&&!st.same)toast(st.why);return}
  if(q.sh){if(!shovelAct(c,st,quiet))return}
  else if(q.lp){if(st.has)srv({t:'obj',op:'lift',id:st.o.id});else srv({t:'obj',op:'add',k:'lamp',x:c.x+.5,z:c.z+.5,rot:0,c:OBJ_COL[(game.P.lampC??11)%OBJ_COL.length]});puff(c.x+.5,c.z+.5,'#ffd98a',6)}
@@ -122,7 +122,7 @@ export function updatePathHL(){const q=PERMIT[game.P.eq];pathHL.visible=!!game.m
   else if(st.kind==='dock'){const d=dockUV(c.x+.5,c.z+.5),p=dockW(clamp(d.u,1.5,DOCK_L-1.5),0);pathX.position.set(p.x,.6,p.z);pathX.scale.setScalar(3.4);pathX.rotation.y=game.dock.rot}}
  treeGhost(q.tr&&!st.has&&!st.why?q.tr:null,c.x+.5,y,c.z+.5)}
 /* a red X over what you'd remove */
-export let tGhost=null;
+export let tGhost: any=null;
 export function treeGhost(kind,x,y,z){if(tGhost&&tGhost.k!==kind){scene.remove(tGhost.g);tGhost=null}if(!kind)return;
  if(!tGhost){const t=kind==='palm'?palm(0,0,mulberry(7)):tree(0,0,mulberry(7));islandG.remove(t.g);t.g.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.5;o.material.depthWrite=false}});scene.add(t.g);tGhost={k:kind,g:t.g}}
  tGhost.g.visible=true;tGhost.g.position.set(x,y,z);tGhost.g.rotation.y=game.P.treeRot||0}

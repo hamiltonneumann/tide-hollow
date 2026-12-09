@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* Game flow (phase 2 split from main.ts, code moved verbatim): title screen, starting, joining and leaving islands. */
 import { tGhost } from '../world/permits';
 import { $, hash, esc, $$, mulberry } from '../core/util';
@@ -42,16 +41,16 @@ export function showTitle(){game.mode='title';setTimeout(verCheck,300);rowFree()
  $('#recentWrap').classList.toggle('hide',!mine.length);$('#recent').innerHTML=mine.map(i=>`<div class="irow"><button data-code="${esc(i.code)}"><span>${esc(i.name)}</span><small class="live" data-live="${esc(i.code)}">${NET.on?'–':'0'}/4</small></button><button class="idel" data-del="${esc(i.code)}" aria-label="Delete ${esc(i.name)}" title="Delete">${TRASH_SVG}</button></div>`).join('');liveCounts(mine.map(i=>i.code))}
 export const TRASH_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>';
 /* how many players are on each island right now */
-export async function liveCounts(codes){if(!NET.on||!codes.length)return;try{const r=await NET.api('/api/islands/live',{codes});for(const c of codes){const el=document.querySelector(`[data-live="${c}"]`);if(el)el.textContent=(r.live[c]|0)+'/'+(r.max||4)}}catch(e){}}
+export async function liveCounts(codes: any){if(!NET.on||!codes.length)return;try{const r=await NET.api('/api/islands/live',{codes});for(const c of codes){const el=document.querySelector(`[data-live="${c}"]`);if(el)el.textContent=(r.live[c]|0)+'/'+(r.max||4)}}catch(e: any){}}
 /* trash: your own island is deleted for everyone (kept in an admin-only archive); someone else's just leaves your list */
 game.delCode=null;
 game.delFn=null;
-export function openDelBox(o){game.delCode=null;game.delFn=o.fn;$('#dTitle').textContent=o.title;$('#dWarn').classList.remove('hide');$('#dWarn').textContent=o.warn;$('#dTxt').classList.add('hide');$('#dGo').textContent=o.go;$('#dErr').textContent='';$('#dGo').disabled=false;openModal('mDel')}
-export function askDelete(code){const i=DB.islands()[code];if(!i)return;game.delCode=code;game.delFn=null;$('#dWarn').innerHTML='<b>This can\'t be undone.</b> <span id="dWarnName"></span> will be deleted for everyone: every house, and everything built or left there, goes with it. Anyone on the island right now is sent home, and nobody can visit it again, even with the code.';const own=i.owner&&(i.owner===NET.pid||i.owner===game.P.id);$('#dTitle').textContent=(own?'Delete ':'Remove ')+i.name+'?';
- $('#dWarn').classList.toggle('hide',!own);$('#dTxt').classList.toggle('hide',own);$('#dTxt').textContent=own?'':'It disappears from your list, but the island stays. You can come back any time with its code.';$('#dWarnName').textContent=i.name;$('#dGo').textContent=own?'Delete forever':'Remove';$('#dErr').textContent='';$('#dGo').disabled=false;openModal('mDel')}
+export function openDelBox(o: any){game.delCode=null;game.delFn=o.fn;$('#dTitle').textContent=o.title;$('#dWarn').classList.remove('hide');$('#dWarn').textContent=o.warn;$('#dTxt').classList.add('hide');$('#dGo').textContent=o.go;$('#dErr').textContent='';$<HTMLButtonElement>('#dGo').disabled=false;openModal('mDel')}
+export function askDelete(code: string){const i=DB.islands()[code];if(!i)return;game.delCode=code;game.delFn=null;$('#dWarn').innerHTML='<b>This can\'t be undone.</b> <span id="dWarnName"></span> will be deleted for everyone: every house, and everything built or left there, goes with it. Anyone on the island right now is sent home, and nobody can visit it again, even with the code.';const own=i.owner&&(i.owner===NET.pid||i.owner===game.P.id);$('#dTitle').textContent=(own?'Delete ':'Remove ')+i.name+'?';
+ $('#dWarn').classList.toggle('hide',!own);$('#dTxt').classList.toggle('hide',own);$('#dTxt').textContent=own?'':'It disappears from your list, but the island stays. You can come back any time with its code.';$('#dWarnName').textContent=i.name;$('#dGo').textContent=own?'Delete forever':'Remove';$('#dErr').textContent='';$<HTMLButtonElement>('#dGo').disabled=false;openModal('mDel')}
 $('#dKeep').onclick=()=>{game.delCode=null;game.delFn=null;closeModals()};
 $('#dGo').onclick=async()=>{if(game.delFn){const f=game.delFn;game.delFn=null;closeModals();f();return}const code=game.delCode,i=code&&DB.islands()[code];if(!i)return closeModals();const own=i.owner&&(i.owner===NET.pid||i.owner===game.P.id);
- if(own&&NET.on){$('#dGo').disabled=true;try{await NET.api('/api/island/'+encodeURIComponent(code)+'/delete',{token:NET.token})}catch(e){$('#dGo').disabled=false;
+ if(own&&NET.on){$<HTMLButtonElement>('#dGo').disabled=true;try{await NET.api('/api/island/'+encodeURIComponent(code)+'/delete',{token:NET.token})}catch(e: any){$<HTMLButtonElement>('#dGo').disabled=false;
   if(e.message==='not_mayor'){DB.dropIsland(code);closeModals();toast('Only the mayor can delete '+i.name+'. It\'s off your list.');return showTitle()}
   $('#dErr').textContent=e.message==='sheet_update_needed'?'Deleting islands isn\'t switched on yet. Try again later.':'Could not delete it: '+e.message;return}}
  DB.dropIsland(code);game.delCode=null;closeModals();toast(own?i.name+' was deleted':i.name+' is off your list');showTitle()};
@@ -61,47 +60,47 @@ export function showAcct(){$('#tMain').classList.add('hide');$('#tAcct').classLi
  $('#gWrap').classList.toggle('hide',!google);$('#aNameWrap').classList.toggle('hide',!!google);
  $('#aTitle').textContent=NET.token?'Pick a username':'Create your account';
  $('#aTxt').textContent=google?'Sign in with Google to keep your character and islands safe. You pick a username next.':'Pick a username. Friends see it above your head, and you can change it later from your passport.';
- $('#bAcct').textContent=NET.token?'Continue':'Create account';$('#aName').value=game.P.username&&game.P.username.trim()?game.P.username:'';
+ $<HTMLButtonElement>('#bAcct').textContent=NET.token?'Continue':'Create account';$<HTMLInputElement>('#aName').value=game.P.username&&game.P.username.trim()?game.P.username:'';
  if(google)loadGoogle()}
-export function loadGoogle(){if(window.google&&google.accounts&&google.accounts.id)return renderGoogle();if(loadGoogle.busy)return;loadGoogle.busy=true;
- const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=()=>{loadGoogle.busy=false;renderGoogle()};
- sc.onerror=()=>{loadGoogle.busy=false;$('#aErr').textContent='Google sign-in could not load. Check your connection and try again.'};document.head.appendChild(sc)}
-export function renderGoogle(){google.accounts.id.initialize({client_id:NET.gcid,callback:async r=>{$('#aErr').textContent='Signing in…';
-  try{NET.startSession(await NET.api('/api/auth',{credential:r.credential}));$('#aErr').textContent='';showTitle()}catch(e){$('#aErr').textContent='Sign-in did not work: '+e.message}}});
+export function loadGoogle(){if(window.google&&google.accounts&&google.accounts.id)return renderGoogle();if((loadGoogle as any).busy)return;(loadGoogle as any).busy=true;
+ const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=()=>{(loadGoogle as any).busy=false;renderGoogle()};
+ sc.onerror=()=>{(loadGoogle as any).busy=false;$('#aErr').textContent='Google sign-in could not load. Check your connection and try again.'};document.head.appendChild(sc)}
+export function renderGoogle(){google.accounts.id.initialize({client_id:NET.gcid,callback:async (r: any)=>{$('#aErr').textContent='Signing in…';
+  try{NET.startSession(await NET.api('/api/auth',{credential:r.credential}));$('#aErr').textContent='';showTitle()}catch(e: any){$('#aErr').textContent='Sign-in did not work: '+e.message}}});
  $('#gBtn').innerHTML='';google.accounts.id.renderButton($('#gBtn'),{theme:'filled_blue',size:'large',shape:'pill',text:'continue_with',width:260})}
-$('#aName').addEventListener('input',e=>{const v=e.target.value.replace(/[^\w ]/g,'').slice(0,14);if(v!==e.target.value)e.target.value=v});
-$('#aName').addEventListener('keydown',e=>{if(e.key==='Enter')$('#bAcct').click()});
-$('#bAcct').onclick=async()=>{const u=$('#aName').value.trim();if(u.length<2){$('#aErr').textContent='Usernames need at least 2 letters or numbers.';return}
- const b=$('#bAcct');b.disabled=true;$('#aErr').textContent='';
+$('#aName').addEventListener('input',e=>{const v=(e.target as HTMLInputElement).value.replace(/[^\w ]/g,'').slice(0,14);if(v!==(e.target as HTMLInputElement).value)(e.target as HTMLInputElement).value=v});
+$('#aName').addEventListener('keydown',e=>{if(e.key==='Enter')$<HTMLButtonElement>('#bAcct').click()});
+$<HTMLButtonElement>('#bAcct').onclick=async()=>{const u=$<HTMLInputElement>('#aName').value.trim();if(u.length<2){$('#aErr').textContent='Usernames need at least 2 letters or numbers.';return}
+ const b=$<HTMLButtonElement>('#bAcct');b.disabled=true;$('#aErr').textContent='';
  try{if(NET.on){if(!NET.token)NET.startSession(await NET.api('/api/login',{guest_id:game.P.id}));await NET.api('/api/profile',{token:NET.token,username:u,app:game.P.app})}
   game.P.username=u;NET.saveSess();DB.savePlayer(game.P,'account');$('#aName').blur();showTitle()}
- catch(e){$('#aErr').textContent='Could not create the account: '+e.message}finally{b.disabled=false}};
+ catch(e: any){$('#aErr').textContent='Could not create the account: '+e.message}finally{b.disabled=false}};
 $('#bOut').onclick=()=>{NET.signOut();showTitle()};
 /* loading an island: one tap only, and the button says Rowing… until you're there (hamilton) */
 export let rowing=false;
-export function rowLock(b){rowing=true;b.dataset.txt=b.dataset.txt||b.innerHTML;b.classList.add('rowing');b.innerHTML='<span>Rowing…</span>';$$('#recent button,#bGo').forEach(x=>x.disabled=true)}
-export function rowFree(){rowing=false;$$('#recent button,#bGo').forEach(x=>{x.disabled=false;x.classList.remove('rowing');if(x.dataset.txt){x.innerHTML=x.dataset.txt;x.removeAttribute('data-txt')}})}
-export function rowGo(b,fn){if(rowing)return;rowLock(b);Promise.resolve().then(fn).catch(()=>{}).finally(()=>{if(game.mode==='title'&&!NET.ws)rowFree();else setTimeout(()=>{if(game.mode==='title')rowFree()},6000)})}
-$('#recent').addEventListener('click',e=>{if(rowing)return;const d=e.target.closest('[data-del]');if(d){askDelete(d.dataset.del);return}const b=e.target.closest('[data-code]');if(!b)return;const c=b.dataset.code;rowGo(b,()=>NET.on?joinOnline(c):enter(DB.getIsland(c),false))});
-$('#bNew').onclick=()=>{$('#tMain').classList.add('hide');$('#tNew').classList.remove('hide');$('#iName').value=islandName(Math.random)};
-$('#bDice').onclick=()=>{$('#iName').value=islandName(Math.random)};
-$('#bJoin').onclick=()=>{$('#tMain').classList.add('hide');$('#tJoin').classList.remove('hide');$('#cErr').textContent='';$('#iCode').value=''};
+export function rowLock(b: any){rowing=true;b.dataset.txt=b.dataset.txt||b.innerHTML;b.classList.add('rowing');b.innerHTML='<span>Rowing…</span>';$$<HTMLButtonElement>('#recent button,#bGo').forEach(x=>x.disabled=true)}
+export function rowFree(){rowing=false;$$<HTMLButtonElement>('#recent button,#bGo').forEach(x=>{x.disabled=false;x.classList.remove('rowing');if(x.dataset.txt){x.innerHTML=x.dataset.txt;x.removeAttribute('data-txt')}})}
+export function rowGo(b: any,fn: any){if(rowing)return;rowLock(b);Promise.resolve().then(fn).catch(()=>{}).finally(()=>{if(game.mode==='title'&&!NET.ws)rowFree();else setTimeout(()=>{if(game.mode==='title')rowFree()},6000)})}
+$('#recent').addEventListener('click',e=>{if(rowing)return;const d=(e.target as Element).closest<HTMLElement>('[data-del]');if(d){askDelete(d.dataset.del!);return}const b=(e.target as Element).closest<HTMLElement>('[data-code]');if(!b)return;const c=b.dataset.code!;rowGo(b,()=>NET.on?joinOnline(c):enter(DB.getIsland(c),false))});
+$('#bNew').onclick=()=>{$('#tMain').classList.add('hide');$('#tNew').classList.remove('hide');$<HTMLInputElement>('#iName').value=islandName(Math.random)};
+$('#bDice').onclick=()=>{$<HTMLInputElement>('#iName').value=islandName(Math.random)};
+$('#bJoin').onclick=()=>{$('#tMain').classList.add('hide');$('#tJoin').classList.remove('hide');$('#cErr').textContent='';$<HTMLInputElement>('#iCode').value=''};
 $$('[data-back]').forEach(b=>b.onclick=()=>{['#tNew','#tJoin'].forEach(s=>$(s).classList.add('hide'));$('#tMain').classList.remove('hide')});
-$('#bCreate').onclick=async()=>{const n=$('#iName').value.trim().slice(0,20)||islandName(Math.random);
+$<HTMLButtonElement>('#bCreate').onclick=async()=>{const n=$<HTMLInputElement>('#iName').value.trim().slice(0,20)||islandName(Math.random);
  if(!NET.on)return enter(DB.createIsland(n,game.P.id),false);
- const b=$('#bCreate');b.disabled=true;b.textContent='Setting sail…';
+ const b=$<HTMLButtonElement>('#bCreate');b.disabled=true;b.textContent='Setting sail…';
  try{const r=await NET.api('/api/island',{name:n,token:NET.token});DB.putIsland({code:r.island_code,name:r.name,seed:r.seed,owner:NET.pid,created:Date.now(),items:[]});NET.connect(r.island_code,r.name)}
- catch(e){toast('Could not create the island: '+e.message)}finally{b.disabled=false;b.textContent='Set sail'}};
-$('#iCode').addEventListener('input',e=>{let v=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);if(v.length>4)v=v.slice(0,4)+'-'+v.slice(4);e.target.value=v});
-$('#bGo').onclick=()=>{const code=$('#iCode').value;if(!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)){$('#cErr').textContent='Codes look like ABCD-1234 (8 letters or numbers).';return}
+ catch(e: any){toast('Could not create the island: '+e.message)}finally{b.disabled=false;b.textContent='Set sail'}};
+$('#iCode').addEventListener('input',e=>{let v=(e.target as HTMLInputElement).value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,8);if(v.length>4)v=v.slice(0,4)+'-'+v.slice(4);(e.target as HTMLInputElement).value=v});
+$('#bGo').onclick=()=>{const code=$<HTMLInputElement>('#iCode').value;if(!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)){$('#cErr').textContent='Codes look like ABCD-1234 (8 letters or numbers).';return}
  if(NET.on)return rowGo($('#bGo'),()=>joinOnline(code));
  let is=DB.getIsland(code);let join=true;
  if(!is){const r=mulberry(hash(code));is={code,name:islandName(r),seed:hash(code),owner:'remote',created:Date.now(),items:[],remote:true};DB.putIsland(is)}
  else if(is.owner===game.P.id)join=false;enter(is,join)};
 /* each island has its own kit: arriving somewhere new means empty pockets and meeting Thomas again; level and looks come with you */
 export const KIT_KEYS=['inv','pack','packInv','eq','metThomas','gotKit','thomasQ','newI'];
-export function switchKit(code){if(!code||game.P.kitCode===code)return;game.P.kits=game.P.kits||{};
- if(game.P.kitCode){const k={};for(const n of KIT_KEYS)k[n]=game.P[n]===undefined?null:JSON.parse(JSON.stringify(game.P[n]));game.P.kits[game.P.kitCode]=k}
+export function switchKit(code: string){if(!code||game.P.kitCode===code)return;game.P.kits=game.P.kits||{};
+ if(game.P.kitCode){const k: Record<string, any>={};for(const n of KIT_KEYS)k[n]=game.P[n]===undefined?null:JSON.parse(JSON.stringify(game.P[n]));game.P.kits[game.P.kitCode]=k}
  const k=game.P.kitCode?game.P.kits[code]:null;/* first time after this update: what you're carrying stays with the island you're on now */
  if(game.P.kitCode){if(k)for(const n of KIT_KEYS)game.P[n]=k[n];else{game.P.inv=Array(INV_N).fill(null);game.P.pack=null;game.P.packInv=null;game.P.eq=null;game.P.metThomas=false;game.P.gotKit=false;game.P.thomasQ=[]}}
  if(!Array.isArray(game.P.inv)||game.P.inv.length!==INV_N)game.P.inv=Array(INV_N).fill(null);game.P.kitCode=code;game.P.app.pack=game.P.pack||null;game.P.newI=game.P.newI||[];game.invSnap=null;store.set('th_player',game.P);renderBag();renderBagIcon()}

@@ -50,7 +50,7 @@ export function critTick(dt){if(!game.me||game.mode!=='play'||!game.island){if(C
   if(w.hop>0){w.hop-=dt;q.rotation.y=w.hd;const s=.5*dt;const nx=q.position.x+Math.sin(w.hd)*s,nz=q.position.z+Math.cos(w.hd)*s;if(walkable(nx,nz)&&!isSwim(nx,nz)){q.position.x=nx;q.position.z=nz}q.position.y=groundY(q.position.x,q.position.z)+Math.abs(Math.sin(w.hop/.32*Math.PI*2))*.08}
   else q.position.y=groundY(q.position.x,q.position.z);
   if(w.peck>0){w.peck-=dt;u.h.rotation.x=Math.sin(w.peck/.45*Math.PI*2)>0?.6:0}else u.h.rotation.x=0}}
-export function addPart(x,y,z,vx,vy,vz,life,col,s,ng){if(parts.length>=PMAX)return;parts.push({x,y,z,vx,vy,vz,life,l0:life,s:s||1,ng:!!ng,c:new THREE.Color(col)})}
+export function addPart(x,y,z,vx,vy,vz,life,col,s,ng?){if(parts.length>=PMAX)return;parts.push({x,y,z,vx,vy,vz,life,l0:life,s:s||1,ng:!!ng,c:new THREE.Color(col)})}
 export function updateParts(dt){for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;if(p.life<=0){parts[i]=parts[parts.length-1];parts.pop();continue}if(!p.ng)p.vy-=12*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt}
  for(let i=0;i<parts.length;i++){const p=parts[i],k=Math.max(.01,p.life/p.l0)*(p.ng?.6:1)*p.s;PM.makeScale(k,k,k);PM.setPosition(p.x,p.y,p.z);PTS.setMatrixAt(i,PM);PTS.setColorAt(i,p.c)}
  PTS.count=parts.length;if(parts.length){PTS.instanceMatrix.needsUpdate=true;PTS.instanceColor.needsUpdate=true}}

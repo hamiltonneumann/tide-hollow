@@ -22,7 +22,7 @@ import { WX, hostMinutes } from '../world/sky';
 /* building: a sound per permit, shovel digs, hammer-and-chime for finished buildings, a swoosh for picking one up */
 /* ambient island: waves louder near the shore, a soft breeze, birds by day, crickets at night; hushed indoors */
 
-export const audio = { AC: null }
+export const audio = { AC: null as AudioContext | null }
 export const SND={master:null,bank:{},live:0,q:[],MAX:24,PER:10,warm:null};
 ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{try{audio.AC=audio.AC||new(window.AudioContext||window.webkitAudioContext)();if(audio.AC.state!=='running')audio.AC.resume()}catch(e){}},{passive:true}));
 export const sndOn=()=>!(game.P.set&&game.P.set.sound===false)&&!!audio.AC&&audio.AC.state==='running';
