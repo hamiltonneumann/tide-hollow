@@ -1,0 +1,82 @@
+// @ts-nocheck
+/* The sound engine (phase 2 split from main.ts, code moved verbatim): every sound is a recipe rendered once into a sample bank,
+   sfx() queues, sfxFlush() plays once per frame; plus footsteps, NPC gibberish, permit sounds and the ambient island bed. */
+import { clamp } from '../core/util';
+import { game } from '../core/state';
+import { ROOM, onDock, onRamp, shapeF, G_SEA, G_PATH, G_COBBLE, G, gCell, landY, isSwim } from '../world/terrain';
+
+/* main.ts still owns the weather state and the host clock; it fills these in */
+export const sndHooks = {};
+export const audio = { AC: null }
+export const SND={master:null,bank:{},live:0,q:[],MAX:24,PER:10,warm:null};
+['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{try{audio.AC=audio.AC||new(window.AudioContext||window.webkitAudioContext)();if(audio.AC.state!=='running')audio.AC.resume()}catch(e){}},{passive:true}));
+export const sndOn=()=>!(game.P.set&&game.P.set.sound===false)&&!!audio.AC&&audio.AC.state==='running';
+export const RX={
+ tap:[['t',0,.1,.16,420,820,'s']],
+ step_grass:[['n',0,.09,.03,900,500],['t',0,.05,.025,95,70,'s']],
+ step_sand:[['n',0,.1,.03,1300,600],['t',0,.05,.02,90,65,'s']],
+ step_path:[['n',0,.08,.045,650,300],['t',0,.06,.04,100,65,'s']],
+ step_cobble:[['t',0,.045,.03,380,300,'s'],['n',0,.04,.025,1100,900]],
+ step_wood:[['t',0,.09,.05,175,140,'s'],['n',0,.05,.02,700,600]],
+ step_shallow:[['n',0,.14,.035,1100,500]],
+ step_water:[['n',0,.24,.05,900,350],['n',.05,.16,.02,700,300]],
+ jump:[['t',0,.14,.07,300,720,'s'],['n',0,.12,.03,900,2600,500]],
+ flip:[['t',0,.14,.07,420,980,'s'],['n',0,.12,.03,1100,3000,600]],
+ land:[['t',0,.12,.12,130,55,'s'],['n',0,.09,.08,700,250]],
+ door:[['n',0,.025,.12,3400,3400,1800],['t',0,.03,.03,900,600,'q'],['t',.05,.4,.035,150,240,'r',23,18],['t',.4,.08,.05,170,130,'s']],
+ shutter:[['n',0,.018,.22,9000,9000,4200],['t',0,.025,.035,1650,900,'q'],['t',.004,.09,.018,3100,2900,'s'],['n',.075,.03,.14,3200,3200,1700],['t',.075,.035,.05,700,420,'r']],
+ p_path:[['n',0,.16,.12,1100,350],['t',.02,.09,.08,120,70,'s']],
+ p_cobble:[['t',0,.04,.07,900,630,'r'],['n',0,.03,.06,2600,2600,1600],['t',.06,.04,.07,1250,875,'r'],['n',.06,.03,.06,2600,2600,1600],['t',.11,.04,.07,760,530,'r'],['n',.11,.03,.06,2600,2600,1600]],
+ p_grass:[['n',0,.22,.06,3600,2000,1400],['n',.08,.18,.04,2800,2800,1200]],
+ p_sand:[['n',0,.3,.06,5200,5200,2800]],
+ p_water:[['t',0,.16,.12,260,720,'s'],['t',.09,.12,.07,420,900,'s'],['n',0,.25,.05,1200,500,400]],
+ p_tree:[['n',0,.25,.06,2600,1400,1000],['t',.12,.1,.08,520,1040,'s']],
+ p_shovel:[['n',0,.09,.08,9000,9000,3000],['n',.08,.16,.12,800,250],['t',.08,.1,.08,110,60,'s']],
+ p_remove:[['n',0,.14,.07,1800,500,600],['t',0,.12,.05,520,260,'s']],
+ p_build:[0,.13,.26].flatMap(d=>[['t',d,.06,.04,780,500,'q'],['n',d,.04,.08,1600,1600,1000],['t',d,.1,.07,160,110,'s']]).concat([523,659,784].map((f,i)=>['t',.42+i*.08,.3,.06,f,f,'s'])),
+ p_lift:[['t',0,.35,.08,700,180,'s'],['n',0,.3,.05,900,300,300]],
+ bird:[0,.11,.22].map((d,i)=>['t',d,.08,.018,2800*(1+i*.04),2800*1.35,'s']),
+ cricket:[0,.045,.09].map(d=>['t',d,.03,.008,4300,4250,'s'])};
+[1,1.12,1.26,1.5,1.68,2].forEach((k,i)=>RX['blip'+i]=[['t',0,.065,.09,340*k,340*k*1.06,'r']]);
+export function sndRender(rec){const sr=audio.AC.sampleRate,len=Math.max(...rec.map(l=>l[1]+l[2]))+.02,N=Math.ceil(len*sr),out=new Float32Array(N);let seed=12345;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x3fffffff-1};
+ for(const L of rec){const[k,at,dur,vol]=L,i0=Math.floor(at*sr),n=Math.floor(dur*sr),atk=Math.min(.008,dur*.2)*sr;let ph=0,y1=0,y2=0,h=0;
+  for(let j=0;j<n&&i0+j<N;j++){const u=j/n,e=(j<atk?j/atk:Math.exp(-(j-atk)/(n*.3)))*(1-u)*vol;let x;
+   if(k==='n'){const fc=L[4]*Math.pow(L[5]/L[4],u),a=1-Math.exp(-2*Math.PI*fc/sr);let w=rnd();if(L[6]){const ah=1-Math.exp(-2*Math.PI*L[6]/sr);h+=ah*(w-h);w-=h}y1+=a*(w-y1);y2+=a*(y1-y2);x=y2*2.2}
+   else{let f=L[4]*Math.pow(L[5]/L[4],u);if(L[7])f+=L[8]*Math.sin(2*Math.PI*L[7]*j/sr);ph+=2*Math.PI*f/sr;const sn=Math.sin(ph);x=L[6]==='q'?Math.tanh(3*sn)*.6:L[6]==='r'?(2/Math.PI)*Math.asin(sn):sn}
+   out[i0+j]+=x*e}}
+ for(let i=0;i<N;i++)out[i]=Math.max(-1,Math.min(1,out[i]));const b=audio.AC.createBuffer(1,N,sr);b.getChannelData(0).set(out);return b}
+export function sndBank(name){return SND.bank[name]||(RX[name]?SND.bank[name]=sndRender(RX[name]):null)}
+export function sfx(name,vol=1,rate=1,delay=0){if(!sndOn()||!RX[name])return;if(!(vol>0.001)||!isFinite(vol))return;if(SND.q.length>=SND.PER)return;SND.q.push([name,Math.min(vol,1.5),isFinite(rate)?clamp(rate,.5,2):1,isFinite(delay)?Math.max(0,delay):0])}
+export function sfxFlush(){if(!audio.AC)return;try{if(!SND.master){SND.master=audio.AC.createGain();SND.master.connect(audio.AC.destination)}
+  const want=sndOn()?1:0;if(SND.master.gain.value!==want)SND.master.gain.value=want;
+  if(!SND.warm&&audio.AC.state==='running')SND.warm=Object.keys(RX);if(SND.warm&&SND.warm.length&&!SND.q.length)sndBank(SND.warm.shift());/* render the bank a sample per quiet frame, so first plays don't hitch */
+  const t=audio.AC.currentTime;for(const[name,vol,rate,delay]of SND.q){if(SND.live>=SND.MAX)break;const buf=sndBank(name);if(!buf)continue;
+   const src=audio.AC.createBufferSource(),g=audio.AC.createGain();src.buffer=buf;src.playbackRate.value=rate;g.gain.value=vol;src.connect(g);g.connect(SND.master);SND.live++;
+   src.onended=()=>{SND.live=Math.max(0,SND.live-1);try{src.disconnect();g.disconnect()}catch(e){}};src.start(t+delay)}}catch(e){}SND.q.length=0}
+export function groundKind(x,z){if(x>ROOM.x-100)return'wood';if(onDock(x,z)||onRamp(x,z))return'wood';if(isSwim(x,z))return'water';const i=gCell(x,z),t=i<0?G_SEA:G.t[i];
+ if(t===G_SEA||landY(x,z)<-.45)return'shallow';return t===G_PATH?'path':t===G_COBBLE?'cobble':G.gs[i]>.5?'grass':'sand'}
+export function sfxVol(x,z){if(!game.me||!isFinite(x)||!isFinite(z))return 0;const d=Math.hypot(x-game.me.pos.x,z-game.me.pos.z);return d>16?0:1-d/16}
+export const rr=(a=.08)=>1-a+Math.random()*a*2;
+export function stepSound(x,z,run,k){if(!sndOn())return;const v=sfxVol(x,z)*(run?.8:.6);if(v<=0)return;sfx('step_'+(k||groundKind(x,z)),v,rr())}
+export function jumpSound(x,z,flip){if(sndOn())sfx(flip?'flip':'jump',sfxVol(x,z),rr(.04))}
+export function landSound(x,z){if(!sndOn())return;const v=sfxVol(x,z);if(v<=0)return;const k=groundKind(x,z);if(k==='water'){sfx('step_water',v,rr());return}sfx('land',v,rr(.05));sfx('step_'+k,v*.8,rr())}
+export function doorSound(){sfx('door',1,rr(.03))}
+export function shutterSound(){sfx('shutter',1,rr(.02))}
+export function tapSound(){sfx('tap',1)}
+export function gibberish(text,x,z){if(!sndOn()||!text)return;const v=sfxVol(x,z);if(v<=0)return;const words=String(text).replace(/<[^>]*>/g,'').split(/\s+/).filter(Boolean);let t=0,n=0;
+ for(const w of words){const syl=Math.max(1,Math.min(3,Math.round(w.replace(/[^a-z]/gi,'').length/3)));for(let i=0;i<syl&&n<20;i++,n++){const ch=w.charCodeAt(i*2%w.length)||97;
+   SND.q.length<SND.PER*2&&SND.q.push(['blip'+(ch%6),v*.9,.96+((ch*7)%9)/100,t]);t+=.075}t+=.05;if(n>=20)break}}
+export function placeSound(k,remove){if(remove&&k!=='shovel'){sfx('p_remove',1,rr());return}const m={path:'p_path',cobble:'p_cobble',grass:'p_grass',sand:'p_sand',water:'p_water',tree:'p_tree',palm:'p_tree',shovel:'p_shovel',build:'p_build',lift:'p_lift'}[k];sfx(m||'tap',1,rr(.04))}
+export const AMB={on:false,bird:3,crk:1,acc:0};
+export function ambTick(dt){AMB.acc+=dt;if(AMB.acc<.25)return;const step=AMB.acc;AMB.acc=0;/* 4 times a second, never per frame */
+ try{if(!audio.AC||audio.AC.state!=='running'||!SND.master)return;const t=audio.AC.currentTime,play=sndOn()&&!!game.me&&(game.mode==='play'||game.mode==='intro');
+  if(!AMB.on){if(!play)return;AMB.on=true;const n=audio.AC.sampleRate*2,b=audio.AC.createBuffer(1,n,audio.AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
+   const mk=(type,f,q)=>{const s=audio.AC.createBufferSource();s.buffer=b;s.loop=true;const bf=audio.AC.createBiquadFilter();bf.type=type;bf.frequency.value=f;bf.Q.value=q;const g=audio.AC.createGain();g.gain.value=0;s.connect(bf);bf.connect(g);g.connect(SND.master);s.start();return[g,bf]};
+   [AMB.wg,AMB.wf]=mk('lowpass',520,.6);[AMB.bg,AMB.bf]=mk('bandpass',380,.4);[AMB.rg,AMB.rf]=mk('highpass',1400,.5)}
+  const set=(p,v,k)=>{if(!isFinite(v))return;p.cancelScheduledValues(t);p.setTargetAtTime(v,t,k)};
+  if(!play){set(AMB.wg.gain,0,.3);set(AMB.bg.gain,0,.3);set(AMB.rg.gain,0,.3);return}set(AMB.rg.gain,(game.indoor?.006:.03)*sndHooks.WX.k.r*(1+sndHooks.WX.k.s*.6),.8);/* rain on the roof, or all around you */
+  const inside=!!game.indoor,d=Math.hypot(game.me.pos.x,game.me.pos.z),shore=clamp(1-(37*shapeF(Math.atan2(game.me.pos.z,game.me.pos.x))-d)/22,.15,1),swell=.5+.5*Math.sin(game.T*.42)*Math.sin(game.T*.17+1);
+  set(AMB.wg.gain,inside?.004:.01+.035*shore*(.45+.55*swell),.3);set(AMB.wf.frequency,380+520*swell,.4);set(AMB.bg.gain,inside?.002:(.007+.006*Math.sin(game.T*.23))*(1+sndHooks.WX.k.s*3),.5);
+  if(inside)return;const m=sndHooks.hostMinutes(),day=m>390&&m<1170,night=m>1230||m<330;
+  if(day&&(AMB.bird-=step)<=0){AMB.bird=3+Math.random()*7;sfx('bird',1,.8+Math.random()*.45)}
+  if(night&&(AMB.crk-=step)<=0){AMB.crk=.7+Math.random()*.9;sfx('cricket',1,rr(.03))}}catch(e){}}
