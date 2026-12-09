@@ -13,9 +13,10 @@ import { freeSlot, renderBag, equip } from '../ui/inventory';
 import { store } from '../save/store';
 import { healMe, hpFull } from './combat';
 import { sfx, rr } from '../audio/sound';
+import { tr } from '../ui/traits';
 
 /** Numbers to play with. */
-export const FRUIT={max:5,heal:30,odds:5/* one tree in this many bears fruit */,regrow:300/* seconds */,life:180/* seconds a fallen fruit lasts */};
+export const FRUIT={max:5,heal:30,odds:5/* one tree in this many bears fruit */,regrow:300/* seconds */,life:180/* seconds a fallen fruit lasts */,luck:.08/* chance of a second fruit per LUCK point */};
 interface Fallen{g:THREE.Group;v:THREE.Vector3;t:number;landed:boolean}
 const fallen: Fallen[]=[];
 let lastWarn=0;
@@ -29,8 +30,9 @@ function grow(t: any){const m=fruitMesh();m.position.set(.35,1.75,.5);m.scale.se
 /** A whack or shake: a ripe fruit drops toward whoever hit the tree. */
 export function knockFruit(t: any){if(!t.fruitM||t.fruitGrow<1)return;const m=t.fruitM as THREE.Object3D;m.updateMatrixWorld(true);const p=new THREE.Vector3().setFromMatrixPosition(m.matrixWorld);
  t.leaves.remove(m);t.fruitM=null;t.regrowAt=game.T+FRUIT.regrow;
- const g=fruitMesh();g.position.copy(p);scene.add(g);let ux=Math.random()-.5,uz=Math.random()-.5;if(game.me){ux=game.me.pos.x-t.x;uz=game.me.pos.z-t.z}const d=Math.hypot(ux,uz)||1,s=1.4+Math.random()*.6;
- fallen.push({g,v:new THREE.Vector3(ux/d*s,2,uz/d*s),t:0,landed:false})}
+ const n=Math.random()<FRUIT.luck*tr('luck')?2:1;/* LUCK: now and then a second one falls too */
+ for(let k=0;k<n;k++){const g=fruitMesh();g.position.copy(p);scene.add(g);let ux=Math.random()-.5,uz=Math.random()-.5;if(game.me){ux=game.me.pos.x-t.x+(k?Math.random()-.5:0);uz=game.me.pos.z-t.z+(k?Math.random()-.5:0)}const d=Math.hypot(ux,uz)||1,s=1.4+Math.random()*.6+k*.5;
+  fallen.push({g,v:new THREE.Vector3(ux/d*s,2,uz/d*s),t:0,landed:false})}}
 function take(f: Fallen){const P=game.P,n=P.fruit||0;
  if(n>=FRUIT.max){if(performance.now()-lastWarn>2500){lastWarn=performance.now();toast('You can only carry '+FRUIT.max+' fruit')}return false}
  if(!P.inv.includes('fruit')){const i=freeSlot();if(i<0){if(performance.now()-lastWarn>2500){lastWarn=performance.now();toast(P.pack?'Your backpack is full':'Your pockets are full')}return false}P.inv[i]='fruit'}

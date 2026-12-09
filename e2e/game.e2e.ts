@@ -171,3 +171,40 @@ test('co-op: two players see and fight the same strangers', async ({ browser }) 
   expect(B.errors).toEqual([]);
   await A.ctx.close(); await B.ctx.close();
 });
+
+test('player traits: level up, spend skill points after a confirm', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 1000, height: 600 } }); const page = await ctx.newPage();
+  const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
+  await page.goto('/?debug');
+  await signUp(page, 'Trait');
+  await newIsland(page);
+  // two levels up: two points, and the new-points dot on the passport card
+  await page.evaluate(() => { const D = (window as any).thDebug; D.gainXP(1e4); });
+  const lv = await page.evaluate(() => (window as any).thDebug.game.P.level);
+  expect(lv).toBeGreaterThan(1);
+  await expect(page.locator('#hud .pb.me .nb')).toBeVisible();
+  await page.locator('#hud .pb.me').click();
+  await expect(page.locator('#pTraits .nb')).toBeVisible();
+  await page.locator('#pTraits').click();
+  await expect(page.locator('#pTr')).toBeVisible();
+  await expect(page.locator('.pinfo dl')).toBeHidden();
+  await expect(page.locator('.trHead b')).toHaveText(String(lv - 1));
+  await page.locator('[data-add=hp]').click();
+  await page.locator('[data-add=str]').click();
+  await page.screenshot({ path: 'test-results/traits.png' });
+  // tapping outside with points staged asks first instead of closing
+  await page.mouse.click(5, 300);
+  await expect(page.locator('#mPass')).toBeVisible();
+  await expect(page.locator('.trFoot p')).toContainText("can't be undone");
+  await page.locator('[data-tr=spend]').click();
+  const P = await page.evaluate(() => { const P = (window as any).thDebug.game.P; return { tr: P.tr, hpMax: P.hpMax }; });
+  expect(P.tr).toMatchObject({ hp: 1, str: 1 });
+  expect(P.hpMax).toBe(110);
+  await expect(page.locator('.trHead b')).toHaveText(String(lv - 3));
+  // spent for good: it survives a reload
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => (window as any).thDebug && (window as any).thDebug.game.P.tr)).toMatchObject({ hp: 1, str: 1 });
+  expect(errors).toEqual([]);
+  await ctx.close();
+});
