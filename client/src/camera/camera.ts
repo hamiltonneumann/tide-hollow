@@ -15,11 +15,11 @@ import { homeDoorNear } from '../world/rooms';
 import { allHomes } from '../town/roles';
 
 
-export const sm=(t: any)=>t*t*(3-2*t),V2=new THREE.Vector3();
+export const sm=(t: number)=>t*t*(3-2*t),V2=new THREE.Vector3();
 export const SH={list:[] as any[],i:0,t:0,len:6};
-export function shotClear(ax: any,az: any,bx: any,bz: any,near: any){const d=Math.hypot(bx-ax,bz-az);if(isSwim(ax,az)&&groundY(ax,az)<-3)return true;
+export function shotClear(ax: number,az: number,bx: number,bz: number,near: number){const d=Math.hypot(bx-ax,bz-az);if(isSwim(ax,az)&&groundY(ax,az)<-3)return true;
  for(let i=0;i<=12;i++){const u=i/12,x=ax+(bx-ax)*u,z=az+(bz-az)*u;if(d*(1-u)<near)break;for(const c of game.colliders){if(c.r>3)continue;if(Math.hypot(c.x-x,c.z-z)<c.r+(i<3?(c.g&&!c.obj?1.7:.6):.6))return false/* a tree's leaves spread past its trunk: keep the lens well clear */}}return true}
-export function shotAt(x: number,y: number,z: number,ang: number,d0: any,h: any,near: any){for(const d of[d0,d0*.75,d0*1.3])for(const k of[0,.35,-.35,.7,-.7,1.05,-1.05]){const a=ang+k,pt=(aa: any,dd: any)=>({x:x+Math.sin(aa)*dd,z:z+Math.cos(aa)*dd}),A=pt(a-.13,d+1.2),B=pt(a+.13,d-.6);
+export function shotAt(x: number,y: number,z: number,ang: number,d0: number,h: number,near: number){for(const d of[d0,d0*.75,d0*1.3])for(const k of[0,.35,-.35,.7,-.7,1.05,-1.05]){const a=ang+k,pt=(aa: number,dd: number)=>({x:x+Math.sin(aa)*dd,z:z+Math.cos(aa)*dd}),A=pt(a-.13,d+1.2),B=pt(a+.13,d-.6);
   if(!shotClear(A.x,A.z,x,z,near)||!shotClear(B.x,B.z,x,z,near))continue;const gy=(q: any)=>Math.max(groundY(q.x,q.z),0);
   return{a:[A.x,gy(A)+h,A.z],b:[B.x,gy(B)+h*.92,B.z],l:[x,y,z]}}return null}
 export function shotsMake(){const L: any[]=[];SH.i=0;SH.t=0;if(!game.island){SH.list=L;return}
@@ -50,7 +50,7 @@ export function fadeStart(g: any){const st={k:0,to:1,ms:[] as any[]};g.traverse(
 export function fadeEnd(st: any){for(const e of st.ms){if(e.ol){e.o.visible=true;continue}([] as any[]).concat(e.o.material).forEach(m=>m.dispose());e.o.material=e.m0}}
 export function fadeApply(st: any){const u=st.k*st.k*(3-2*st.k);for(const e of st.ms){if(e.ol){e.o.visible=false;continue}/* outline hulls can't be half see-through: they'd show as a solid shape through the faded walls */const a=1-(1-FADE_LO)*u;([] as any[]).concat(e.o.material).forEach((m,i)=>{m.opacity=e.op[i]*a;m.depthWrite=a>.75})}}
 export function objCands(){const L=[];for(const o of game.objList){const d=o.d;if(o.g&&d.k==='lamp')L.push([o.g,d.x,d.z,.75])}return L}
-export function inTheWay(C: any,T: any,x: number,z: number,r: any){const dx=T.x-C.x,dz=T.z-C.z,L=dx*dx+dz*dz||1,t=((x-C.x)*dx+(z-C.z)*dz)/L;if(t<=0||t>=.97)return false;return Math.hypot(C.x+dx*t-x,C.z+dz*t-z)<r}
+export function inTheWay(C: THREE.Vector3,T: THREE.Vector3,x: number,z: number,r: number){const dx=T.x-C.x,dz=T.z-C.z,L=dx*dx+dz*dz||1,t=((x-C.x)*dx+(z-C.z)*dz)/L;if(t<=0||t>=.97)return false;return Math.hypot(C.x+dx*t-x,C.z+dz*t-z)<r}
 export function updateFade(dt: number){dt=Math.min(.1,dt||.016);const want=new Set();/* anything between the camera and you is see-through, always (hamilton); during a talk, Thomas too */
  if(game.me&&game.mode==='play'){const C=stage.cam.position,talk=!!(game.thomas&&game.thomas.talk>0);
   const cand=[...game.trees.map(t=>[t.g,t.x,t.z,1.7*((t.g.scale&&t.g.scale.x)||1)]),...allHomes().map(h=>[h.g,h.x,h.z,2.4]),...(game.townhall?[[game.townhall.g,game.townhall.x,game.townhall.z,4.3]]:[]),...objCands()];
@@ -95,7 +95,7 @@ export function seatCam(dt: number){const sc=game.me!.sc||(game.me!.sc={a:0,p:0}
  stage.cam.position.lerp(camT,view.camSnap?1:1-Math.exp(-dt*5));view.camSnap=false;CL.lerp(camL,1-Math.exp(-dt*7));stage.cam.lookAt(CL);
  if(Math.abs(stage.cam.fov-view.baseFov)>.01){stage.cam.fov=view.baseFov;stage.cam.updateProjectionMatrix()}if(stage.cam.view&&stage.cam.view.enabled)stage.cam.clearViewOffset()}
 export const CM={still:0,d:0,k:0,i:0,dx:0,dz:0,nx:0,nz:1};
-export function camMods(dt: number,far: any,tp: any){const p=game.me!.pos,moving=Math.hypot(game.me!.wx||0,game.me!.wz||0)>.25||!!sticks.L&&Math.hypot(sticks.L.dx,sticks.L.dy)>8||game.me!.c.air>=0;
+export function camMods(dt: number,far: number,tp: number){const p=game.me!.pos,moving=Math.hypot(game.me!.wx||0,game.me!.wz||0)>.25||!!sticks.L&&Math.hypot(sticks.L.dx,sticks.L.dy)>8||game.me!.c.air>=0;
  CM.still=moving?0:CM.still+dt;const ok=CM.still>.55&&tp<.05&&!game.me!.c.swim&&!game.mapOpen&&!game.indoor;
  let door=null;if(ok){if(game.townhall&&Math.hypot(game.townhall.x-p.x,game.townhall.z+2.7-p.z)<2.8)door={x:game.townhall.x,z:game.townhall.z+2.7,nx:0,nz:1};else{const h=homeDoorNear();if(h){const r=h.rot||0;door={x:h.x+Math.sin(r)*2.1,z:h.z+Math.cos(r)*2.1,nx:Math.sin(r),nz:Math.cos(r)}}}}
  const dk=ok&&!door&&game.dock&&onDock(p.x,p.z);
@@ -109,6 +109,6 @@ export function camMods(dt: number,far: any,tp: any){const p=game.me!.pos,moving
   const sx=-oz,sz=ox;camT.x=lerp(camT.x,p.x-ox*5.6+sx*.9,k);camT.y=lerp(camT.y,p.y+2.3,k);camT.z=lerp(camT.z,p.z-oz*5.6+sz*.9,k);camL.x=lerp(camL.x,p.x+ox*14,k);camL.y=lerp(camL.y,p.y+.8,k);/* tilted down ~20% of the screen (hamilton): more sea, less sky */camL.z=lerp(camL.z,p.z+oz*14,k)}}
 export function roomCam(dt: number){const rx=game.me!.pos.x-game.RM!.x,k=game.RM===HALLR?.45:.3;camT.set(game.RM!.x+rx*k,game.RM!.y+(game.RM!.camH||7.4),game.RM!.z+game.RM!.D/2+(game.RM!.camD||5.2));stage.cam.position.lerp(camT,view.camSnap?1:1-Math.exp(-dt*6));view.camSnap=false;camL.set(game.RM!.x+rx*k,game.RM!.y+.6,game.RM!.z+.4);stage.cam.lookAt(camL);
  if(Math.abs(stage.cam.fov-view.baseFov)>.01){stage.cam.fov=view.baseFov;stage.cam.updateProjectionMatrix()}if(stage.cam.view&&stage.cam.view.enabled)stage.cam.clearViewOffset()}
-export function hallCam(dt: number,snap?: any){const S=game.hall!.spot;if(S.in){game.hall!.orbit+=dt*.16;const sw=Math.sin(game.hall!.orbit);camT.set(HALLR.x+sw*2.4,HALLR.y+6.6+Math.sin(game.hall!.orbit*.7)*.3,HALLR.z+HALLR.D/2+3);if(snap){stage.cam.position.copy(camT)}else stage.cam.position.lerp(camT,1-Math.exp(-dt*1.6));camL.set(HALLR.x+sw*.8,HALLR.y+.9,HALLR.z-1.4);stage.cam.lookAt(camL);
+export function hallCam(dt: number,snap?: boolean | undefined){const S=game.hall!.spot;if(S.in){game.hall!.orbit+=dt*.16;const sw=Math.sin(game.hall!.orbit);camT.set(HALLR.x+sw*2.4,HALLR.y+6.6+Math.sin(game.hall!.orbit*.7)*.3,HALLR.z+HALLR.D/2+3);if(snap){stage.cam.position.copy(camT)}else stage.cam.position.lerp(camT,1-Math.exp(-dt*1.6));camL.set(HALLR.x+sw*.8,HALLR.y+.9,HALLR.z-1.4);stage.cam.lookAt(camL);
   if(Math.abs(stage.cam.fov-view.baseFov)>.01){stage.cam.fov=view.baseFov;stage.cam.updateProjectionMatrix()}if(stage.cam.view&&stage.cam.view.enabled)stage.cam.clearViewOffset();return}game.hall!.orbit+=dt*.16;const ang=S.a+Math.sin(game.hall!.orbit)*1.05,R=11.5;/* sweeps back and forth around the crowd, the speaker in the middle */
  camT.set(S.x+Math.cos(ang)*R,4.6+Math.sin(game.hall!.orbit*.7)*.8,S.z+Math.sin(ang)*R);stage.cam.position.lerp(camT,1-Math.exp(-dt*1.6));camL.set(S.x+Math.cos(S.a)*1.2,1.3,S.z+Math.sin(S.a)*1.2);stage.cam.lookAt(camL)}

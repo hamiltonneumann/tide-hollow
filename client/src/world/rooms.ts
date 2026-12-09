@@ -26,6 +26,7 @@ import { openModal, closeModals } from '../ui/modals';
 import { headPic } from '../ui/customizer';
 import { NET } from '../net/room';
 import { setSmile } from '../render/ripples';
+import type { TownHall, Member, Building } from '../core/types';
 
 /* ---------- inside a home (hamilton 2026-12-06): action at a door -> Enter home / Close; a default 10 by 10 room with walls and a floor, to be made editable later ----------
    The room is built once, far off to the east and below sea level, so nothing on the island shows through. Walk out through the doorway to leave. */
@@ -36,7 +37,7 @@ export function roomTex(kind: string){const cv=document.createElement('canvas');
   for(let k=0;k<400;k++){x.fillStyle=`rgba(120,90,60,${.03+r()*.04})`;x.fillRect(r()*256,r()*256,2,2)}}
  const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;return t}
 /* the cut-away front + open top, closed for the camera (hamilton): a front wall with the doorway, a lintel over it, and a ceiling */
-export function roomShut(g: any,wall: any,W: any,D: any,H: any,door: any,ceil: any){const sh=new THREE.Group();g.add(sh);const sw=W/2-door;
+export function roomShut(g: THREE.Group,wall: any,W: any,D: number,H: number,door: number,ceil: string | number | THREE.Color | undefined){const sh=new THREE.Group();g.add(sh);const sw=W/2-door;
  for(const sd of[-1,1])sh.add(wall(sw+.12,sd*(door+sw/2+.06),D/2+.12,Math.PI));
  const li=wall(door*2,0,D/2+.12,Math.PI);li.scale.y=(H-2.5)/H;li.position.y=2.5;for(const c of li.children)if(c.position.y<1.3)c.visible=false;sh.add(li);
  {const dw=door*2,dz=D/2+.2,dm=tm('#8b5a3c'),pm=tm('#a8703f');const d=new THREE.Mesh(FB(dw,2.5,.08),dm);d.position.set(0,1.25,dz);sh.add(d);/* the door, shut, so the lens never looks out into nothing */
@@ -46,7 +47,7 @@ export function roomShut(g: any,wall: any,W: any,D: any,H: any,door: any,ceil: a
 export function buildRoom(){if(game.roomG)return game.roomG;const g=new THREE.Group();g.position.set(ROOM.x,ROOM.y,ROOM.z);const W=ROOM.W,D=ROOM.D,H=3.1;
  const ft=roomTex('floor');ft.repeat.set(2.5,2.5);const fl=mesh(new THREE.BoxGeometry(W,.3,D),new THREE.MeshToonMaterial({map:ft,color:0xffffff}));fl.position.y=-.15;fl.receiveShadow=true;g.add(fl);
  const wt=roomTex('wall');wt.repeat.set(3,1);const wm=new THREE.MeshToonMaterial({map:wt,color:0xffffff}),wain=tm('#a8c6a0'),trim=tm('#f7efe0'),base=tm('#8b5a3c');
- const wall=(w: any,x: number,z: number,ry: any)=>{const q=new THREE.Group();q.position.set(x,0,z);q.rotation.y=ry;const p=mesh(new THREE.BoxGeometry(w,H,.24),wm);p.position.y=H/2;q.add(p);
+ const wall=(w: number | undefined,x: number,z: number,ry: number)=>{const q=new THREE.Group();q.position.set(x,0,z);q.rotation.y=ry;const p=mesh(new THREE.BoxGeometry(w,H,.24),wm);p.position.y=H/2;q.add(p);
   const lo=mesh(new THREE.BoxGeometry(w,1,.06),wain);lo.position.set(0,.5,.15);q.add(lo);const rail=mesh(new THREE.BoxGeometry(w,.09,.12),trim);rail.position.set(0,1.02,.18);q.add(rail);
   const bb=mesh(new THREE.BoxGeometry(w,.14,.1),base);bb.position.set(0,.07,.19);q.add(bb);g.add(q);return q};
  wall(W+.24,0,-D/2-.12,0);wall(D,-W/2-.12,0,Math.PI/2);wall(D,W/2+.12,0,-Math.PI/2);
@@ -80,20 +81,20 @@ export function matText(x: CanvasRenderingContext2D,w: number,h: number){x.clear
 export const NOTE_C=['#fff2a8','#ffd0dd','#c9f0e6','#ffe0b0','#d8e6ff'];
 /* offline islands: Thomas pins a note now and then, same lines and rules as the server */
 export const NPC_NOTES={thomas:["Lost: one sunny nap spot. Last seen by the dock. Reward: a purr.", "Reminder: the palms on {island}'s beach are best for napping between 2 and 4.", "Fish of the week: whoever catches it, please share. I'm not asking for me. (I am.)", "Please do not move my favourite rock. You know which one.", "Town meeting idea: more benches in the sun.", "Found: one shiny shell. It is mine now. Finders keepers.", "Paths are nice, but have you tried walking on warm sand? Highly recommend.", "If you hear singing at night, it's the crickets. Not me. Definitely not me.", "Welcome to all new islanders! Say hi to the cat. I am the cat.", "The tide comes in and out every day and nobody asks how it's doing. How are you, tide?", "Pond rules: no splashing the cat.", "Trees make shade. Shade makes naps. Plant more trees. Thank you.", "To whoever left a fish by the town hall: I know nothing about where it went.", "Today's weather report: warm, breezy, perfect for doing nothing.", "Help wanted: someone to throw a stick. I will not fetch it.", "{island} is the best island. I have checked all of them. (I have checked one.)", "Look at the stars tonight. I'll be up on a roof somewhere, judging them.", "Please wave when you pass me. I will pretend not to notice. I notice.", "Beach cleanup sign-up: ____ ____ ____ (Thomas will supervise)", "The mayor is doing a great job. This note was not written in exchange for a snack."]};
-export function localNpcNote(){if(NET.on||!game.island||game.island.remote)return;const now=Date.now();if(now-(game.civic.npcNoteAt||0)<6*36e5)return;if(Math.random()<.5){game.civic.npcNoteAt=now-3*36e5;saveLocalCivic();return}game.civic.npcNoteAt=now;const N=(game.civic.notes||[]).slice(),mine=N.filter((n: any)=>n.by==='npc:thomas');if(mine.length>=2)N.splice(N.indexOf(mine[0]),1);if(N.length<12){const used=game.civic.npcUsed=game.civic.npcUsed||[],pool=NPC_NOTES.thomas.map((t,i)=>i).filter(i=>!used.includes(i)),i=pool[Math.floor(Math.random()*pool.length)];used.push(i);if(used.length>12)used.shift();
+export function localNpcNote(){if(NET.on||!game.island||game.island.remote)return;const now=Date.now();if(now-(game.civic.npcNoteAt||0)<6*36e5)return;if(Math.random()<.5){game.civic.npcNoteAt=now-3*36e5;saveLocalCivic();return}game.civic.npcNoteAt=now;const N=(game.civic.notes||[]).slice(),mine=N.filter((n)=>n.by==='npc:thomas');if(mine.length>=2)N.splice(N.indexOf(mine[0]),1);if(N.length<12){const used=game.civic.npcUsed=game.civic.npcUsed||[],pool=NPC_NOTES.thomas.map((t,i)=>i).filter(i=>!used.includes(i)),i=pool[Math.floor(Math.random()*pool.length)];used.push(i);if(used.length>12)used.shift();
  N.push({id:'n'+now.toString(36)+'th',by:'npc:thomas',npc:'thomas',name:'Thomas',text:NPC_NOTES.thomas[i].replace('{island}',game.island.name||'our island').slice(0,120),c:Math.floor(Math.random()*5),at:now})}game.civic.notes=N;renderBoard();saveLocalCivic()}
 export let hallBoard: any=null;
 game.nbColor=0;
 export function boardDraw(x: CanvasRenderingContext2D,w: number,h: number){x.fillStyle='#c98f5a';x.fillRect(0,0,w,h);const r=mulberry(5);for(let k=0;k<700;k++){x.fillStyle=`rgba(${r()<.5?'90,55,30':'240,200,150'},.18)`;x.fillRect(r()*w,r()*h,2,2)}
  const N=(game.civic.notes||[]).slice(-12);if(!N.length){x.save();x.translate(w/2,h/2);x.rotate(-.04);x.fillStyle='#fffaf0';x.fillRect(-90,-38,180,76);x.fillStyle='#3a2342';x.font='800 24px Fredoka, system-ui, sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('Pin a note!',0,2);x.fillStyle='#e8505b';x.beginPath();x.arc(0,-32,6,0,7);x.fill();x.restore();return}
- const cols=4,cw=w/cols,rows=Math.ceil(N.length/cols)>2?3:2,rh=h/rows;N.forEach((n: any,i: number)=>{const cx=(i%cols+.5)*cw,cy=(Math.floor(i/cols)+.5)*rh,rr=((n.id.charCodeAt(2)||0)%7-3)*.025;x.save();x.translate(cx,cy);x.rotate(rr);const nw=cw*.82,nh=rh*.82;
+ const cols=4,cw=w/cols,rows=Math.ceil(N.length/cols)>2?3:2,rh=h/rows;N.forEach((n,i: number)=>{const cx=(i%cols+.5)*cw,cy=(Math.floor(i/cols)+.5)*rh,rr=((n.id.charCodeAt(2)||0)%7-3)*.025;x.save();x.translate(cx,cy);x.rotate(rr);const nw=cw*.82,nh=rh*.82;
   x.fillStyle='rgba(0,0,0,.16)';x.fillRect(-nw/2+3,-nh/2+4,nw,nh);x.fillStyle=NOTE_C[n.c]||NOTE_C[0];x.fillRect(-nw/2,-nh/2,nw,nh);x.fillStyle='#3a2342';x.font='700 15px Fredoka, system-ui, sans-serif';x.textAlign='left';x.textBaseline='top';
   const words=n.text.split(' ');let line='',ly=-nh/2+12,lines=0;for(const wd of words){const t=line?line+' '+wd:wd;if(x.measureText(t).width>nw-14&&line){x.fillText(line,-nw/2+7,ly);ly+=17;line=wd;if(++lines>=Math.floor((nh-24)/17))break}else line=t}if(lines<Math.floor((nh-24)/17))x.fillText(line,-nw/2+7,ly);
   x.fillStyle='#e8505b';x.beginPath();x.arc(0,-nh/2+4,5,0,7);x.fill();x.restore()})}
 export function renderBoard(){if(hallBoard){boardDraw(hallBoard.image.getContext('2d')!,hallBoard.image.width,hallBoard.image.height);hallBoard.needsUpdate=true}if(!$('#mBoard').classList.contains('hide'))renderBoardModal()}
 export function canDelNote(n: any){return n.by===myId()||['mayor','co_mayor'].includes(roleOf(myId()))}
 export function renderBoardModal(){const N=game.civic.notes||[];$('#nbCount').textContent=N.length+' / 12';
- $('#nbList').innerHTML=N.length?N.map((n: any)=>`<div class="nbNote" style="background:${NOTE_C[n.c]||NOTE_C[0]};--r:${((n.id.charCodeAt(2)||0)%7-3)*.6}deg">${esc(n.text)}<span class="by"${n.npc?' style="color:#c0662a;opacity:.9"':''}>${esc(n.name||'Someone')}</span>${canDelNote(n)?`<button class="del" data-ndel="${esc(n.id)}" aria-label="Take down">×</button>`:''}</div>`).join(''):'<div class="nbEmpty">Nothing pinned yet. Be the first!</div>';
+ $('#nbList').innerHTML=N.length?N.map((n)=>`<div class="nbNote" style="background:${NOTE_C[n.c]||NOTE_C[0]};--r:${((n.id.charCodeAt(2)||0)%7-3)*.6}deg">${esc(n.text)}<span class="by"${n.npc?' style="color:#c0662a;opacity:.9"':''}>${esc(n.name||'Someone')}</span>${canDelNote(n)?`<button class="del" data-ndel="${esc(n.id)}" aria-label="Take down">×</button>`:''}</div>`).join(''):'<div class="nbEmpty">Nothing pinned yet. Be the first!</div>';
  $('#nbCols').innerHTML=NOTE_C.map((c,i)=>`<button type="button" data-nc="${i}" class="${i===game.nbColor?'on':''}" style="background:${c}" aria-label="Note colour ${i+1}"></button>`).join('')}
 export function openBoard(){renderBoardModal();openModal('mBoard');tapSound()}
 $('#mBoard').addEventListener('click',e=>{const d=(e.target as Element).closest<HTMLElement>('[data-ndel]');if(d){srv({t:'note',op:'del',id:d.dataset.ndel});placeSound('lift');return}const c=(e.target as Element).closest<HTMLElement>('[data-nc]');if(c){game.nbColor=+c.dataset.nc!;renderBoardModal()}});
@@ -103,7 +104,7 @@ export let hallMap: any=null;
 export function hallMapRefresh(){if(hallMat){matText(hallMat.image.getContext('2d')!,hallMat.image.width,hallMat.image.height);hallMat.needsUpdate=true}if(!hallMap)return;try{const src=mapBase(),x=hallMap.image.getContext('2d')!;x.drawImage(src,0,0,hallMap.image.width,hallMap.image.height);fGrain(x,hallMap.image.width,hallMap.image.height,.7);hallMap.needsUpdate=true}catch(e: any){}}
 export const HALL_BOARD_Z=-.3;
 /* between the two windows on the left wall */
-export const HALL_LAYOUT=(W: any,D: any,H: any): any[][]=>[
+export const HALL_LAYOUT=(W: number,D: number,H: number): any[][]=>[
  ['column',-W/2+.45,-D/2+.45],['column',W/2-.45,-D/2+.45],['column',-W/2+.45,D/2-.6],['column',W/2-.45,D/2-.6],
  ['window',-W/2+.02,-3.7,Math.PI/2,{y:2.3}],['window',-W/2+.02,3.1,Math.PI/2,{y:2.3}],['window',W/2-.02,-2.6,-Math.PI/2,{y:2.3}],['window',W/2-.02,1.6,-Math.PI/2,{y:2.3}],
  ['stage',0,-D/2+1.3],['lectern',0,-D/2+1.6,0,{y:.4,s:.7}],
@@ -126,7 +127,7 @@ export function buildHall(){if(game.hallG)return game.hallG;const g=new THREE.Gr
  const ft=roomTex('floor');ft.repeat.set(4,3);fPut(g,FB(W,.3,D),new THREE.MeshToonMaterial({map:ft,color:0xe6d2bc}),0,-.15,0,{cast:false});
  for(const[w,d,x,z]of[[W-.6,.08,0,-D/2+.3],[.08,D-.6,-W/2+.3,0],[.08,D-.6,W/2-.3,0]])fPut(g,FB(w,.012,d),'#8b5a3c',x,.006,z,{cast:false});
  const wt=fCanvas(256,256,(x: CanvasRenderingContext2D,w: number,h: number)=>{x.fillStyle='#fbf0dc';x.fillRect(0,0,w,h);for(let i=0;i<w;i+=32){x.fillStyle='rgba(240,190,150,.28)';x.fillRect(i,0,12,h)}});wt.wrapS=wt.wrapT=THREE.RepeatWrapping;wt.repeat.set(4,1);const wm=new THREE.MeshToonMaterial({map:wt,color:0xffffff});
- const wall=(w: any,x: number,z: number,ry: any)=>{const q=new THREE.Group();q.position.set(x,0,z);q.rotation.y=ry;fPut(q,FB(w,H,.24),wm,0,H/2,0);fPut(q,FB(w,1.15,.06),'#7cc7c0',0,.58,.15);fPut(q,FB(w,.1,.13),'#fffaf0',0,1.18,.18);fPut(q,FB(w,.16,.1),'#5f8f8a',0,.08,.19);fPut(q,FB(w,.18,.16),'#fffaf0',0,H-.09,.16);g.add(q);return q};
+ const wall=(w: number | undefined,x: number,z: number,ry: number)=>{const q=new THREE.Group();q.position.set(x,0,z);q.rotation.y=ry;fPut(q,FB(w,H,.24),wm,0,H/2,0);fPut(q,FB(w,1.15,.06),'#7cc7c0',0,.58,.15);fPut(q,FB(w,.1,.13),'#fffaf0',0,1.18,.18);fPut(q,FB(w,.16,.1),'#5f8f8a',0,.08,.19);fPut(q,FB(w,.18,.16),'#fffaf0',0,H-.09,.16);g.add(q);return q};
  wall(W+.24,0,-D/2-.12,0);wall(D,-W/2-.12,0,Math.PI/2);wall(D,W/2+.12,0,-Math.PI/2);g.userData.shut=roomShut(g,wall,W,D,H,R0.door,'#f6ead4');for(const s of[-1,1])fPut(g,FB(W/2-R0.door-.2,.4,.24),'#5f8f8a',s*(W/4+R0.door/2+.1),.2,D/2+.12,{cast:false});
  hallMap=fCanvas(512,366,(x: CanvasRenderingContext2D,w: number,h: number)=>{x.fillStyle='#f3e2b8';x.fillRect(0,0,w,h)},0);hallMat=fCanvas(640,250,matText,0);hallBoard=fCanvas(416,288,boardDraw,0);
  for(const[id,x,z,ry,o]of HALL_LAYOUT(W,D,H)){const op={...(o||{})};if(op.map==='hallMap')op.map=hallMap;if(op.tex==='hallMat')op.tex=hallMat;if(op.tex==='hallBoard')op.tex=hallBoard;const p=placeFurn(g,id,x,z,ry||0,op);if(op.s){p.obj.scale.setScalar(op.s);for(const c of p.cols)c.r*=op.s}cols.push(...p.cols)}
@@ -135,18 +136,18 @@ export function buildHall(){if(game.hallG)return game.hallG;const g=new THREE.Gr
  addOutline(g);g.userData.shut.visible=false;scene.add(g);game.hallG=g;game.hallCols=cols;return g}
 export function roomClamp(x: number,z: number){let rx=x-game.RM!.x,rz=z-game.RM!.z;const m=game.RM!.W/2-.45,door=Math.abs(rx)<(game.RM!.door||1.1);rx=clamp(rx,-m,m);rz=clamp(rz,-game.RM!.D/2+.45,door?game.RM!.D/2+.3:game.RM!.D/2-.45);return[game.RM!.x+rx,game.RM!.z+rz]}
 export function homeDoorNear(){if(!game.me||game.indoor)return null;for(const h of allHomes()){const id=Object.keys(game.houses).find(k=>game.houses[k]===h);if(id&&vacantHome(id))continue;const r=h.rot||0,dx=h.x+Math.sin(r)*2.1,dz=h.z+Math.cos(r)*2.1;if(Math.hypot(dx-game.me.pos.x,dz-game.me.pos.z)<1.5)return h}return null}
-export function homeName(h: any){if(h.npc)return NPCS[h.npc].name+'\'s house';const id=Object.keys(game.houses).find(k=>game.houses[k]===h);if(id===myId())return'Your house';const m=roles.members[id!];return((m&&m.name)||'Someone')+'\'s house'}
+export function homeName(h: Building){if(h.npc)return NPCS[h.npc].name+'\'s house';const id=Object.keys(game.houses).find(k=>game.houses[k]===h);if(id===myId())return'Your house';const m=roles.members[id!];return((m&&m.name)||'Someone')+'\'s house'}
 export let enterH: any=null;
 export function askEnter(h: any){enterH=h;$('#enT').textContent=homeName(h);$('#enP').textContent='Step inside? Walk back out through the door to leave.';openModal('mEnter')}
 $('#enGo').onclick=()=>{closeModals();if(enterH)enterHome(enterH)};
-export function fadeSwap(fn: any){const f=$('#fadeBlk');f.classList.add('on');setTimeout(()=>{fn();setTimeout(()=>f.classList.remove('on'),60)},300)}
-export function enterHome(h: any){if(game.indoor||!game.me)return;if(game.P.eq&&game.P.eq!=='camera')equip(null);closeMap();toggleBag(false);
+export function fadeSwap(fn: () => void){const f=$('#fadeBlk');f.classList.add('on');setTimeout(()=>{fn();setTimeout(()=>f.classList.remove('on'),60)},300)}
+export function enterHome(h: TownHall | null){if(game.indoor||!game.me)return;if(game.P.eq&&game.P.eq!=='camera')equip(null);closeMap();toggleBag(false);
  doorSound();fadeSwap(()=>enterNow(h))}
 /* players see each other indoors (hamilton): each room has a small key (town hall 1, a home = its owner's id hashed), sent with fx 11.
    Indoors, moves go out room-local (Int16 can't hold x 1000); receivers put them back in that room's space and show the player only if they're in the same room */
 export function roomKey(h: any){if(!h)return 0;if(h.townhall)return 1;let id=Object.keys(game.houses).find(k=>game.houses[k]===h);if(!id){const n=Object.keys(game.npcHouses).find(k=>game.npcHouses[k]===h);id=n?'npc:'+n:'x'}return 2+(hash('room:'+id)%30000)}
-export const roomOf=(k: any)=>k===1?HALLR:ROOM;
-export function botRoomVis(b: any){b.c.g.visible=(b.room|0)===(game.indoor?roomKey(game.indoor.h):0)}
+export const roomOf=(k: number)=>k===1?HALLR:ROOM;
+export function botRoomVis(b: Member){b.c.g.visible=(b.room|0)===(game.indoor?roomKey(game.indoor.h):0)}
 /* same room (or both outside) */
 export function botsRoomVis(){for(const b of game.bots)if(b.net)botRoomVis(b)}
 export function enterNow(h: any){game.RM=h.townhall?HALLR:ROOM;if(h.townhall){buildHall();localNpcNote();hallMapRefresh();for(const c of game.hallCols)if(!game.colliders.includes(c))game.colliders.push(c)}else buildRoom();roomDecor(h.townhall?null:h);game.indoor={h,back:{x:game.me!.pos.x,z:game.me!.pos.z}};game.me!.pos.set(game.RM.x,game.RM.y,game.RM.z+game.RM.D/2-1.6);game.me!.yaw=Math.PI;game.me!.wx=game.me!.wz=0;game.me!.by=undefined;game.me!.sit=null;camF.on=false;view.camSnap=true;
@@ -172,14 +173,14 @@ export function capturePhoto(){try{const src=R.domElement,W=src.width,H=src.heig
  const c=document.createElement('canvas');c.width=640;c.height=360;c.getContext('2d')!.drawImage(src,(W-sw)/2,(H-sh)/2,sw,sh,0,0,640,360);
  const url=c.toDataURL('image/jpeg',.75);addPhoto({src:url});flyPhoto(url)}catch(e: any){toast('Could not take that photo')}}
 // the photo you just took shrinks and flies into the menu button, like putting it in your album
-export function flyPhoto(src: any){const g=(r: any)=>{const cx=r.left+r.width/2,cy=r.top+r.height/2;return game.ROT?{x:cy,y:game.VW-cx,w:r.height,h:r.width}:{x:cx,y:cy,w:r.width,h:r.height}};
+export function flyPhoto(src: string){const g=(r: DOMRect)=>{const cx=r.left+r.width/2,cy=r.top+r.height/2;return game.ROT?{x:cy,y:game.VW-cx,w:r.height,h:r.width}:{x:cx,y:cy,w:r.width,h:r.height}};
  const a=g($('#vf .fr').getBoundingClientRect()),b=g(($('.pb.me')||$('#hud')).getBoundingClientRect()),im=document.createElement('img');im.className='flyph';im.src=src;
  const w=Math.min(a.w*.62,520);im.style.width=w+'px';im.style.height=w*9/16+'px';im.style.left=a.x+'px';im.style.top=a.y+'px';$('#app').appendChild(im);
  const k=Math.max(.06,b.w/w);const an=im.animate([{left:a.x+'px',top:a.y+'px',transform:'translate(-50%,-50%) scale(1) rotate(0deg)',opacity:1,offset:0},
   {left:a.x+'px',top:a.y+'px',transform:'translate(-50%,-50%) scale(.9) rotate(-4deg)',opacity:1,offset:.3},
   {left:b.x+'px',top:b.y+'px',transform:`translate(-50%,-50%) scale(${k}) rotate(-14deg)`,opacity:.6,offset:1}],{duration:1000,easing:'cubic-bezier(.55,0,.35,1)'});
  an.onfinish=()=>{im.remove();const bu=($('.pb.me')||$('#hud'));bu.classList.remove('boing');void bu.offsetWidth;bu.classList.add('boing');setTimeout(()=>bu.classList.remove('boing'),400);tapSound()}}
-export function zoom(d: any){view.camZoom=clamp(view.camZoom*(d>0?1.35:1/1.35),1,4);$('#vfZ').textContent=Math.round(35*view.camZoom)+'mm'}
+export function zoom(d: number){view.camZoom=clamp(view.camZoom*(d>0?1.35:1/1.35),1,4);$('#vfZ').textContent=Math.round(35*view.camZoom)+'mm'}
 $('#zIn').onclick=()=>zoom(1);
 $('#zOut').onclick=()=>zoom(-1);
 addEventListener('keydown',e=>{if(game.P.eq!=='camera'||game.mode!=='play'||(e.target as HTMLElement).tagName==='INPUT')return;if(e.code==='Equal'||e.code==='NumpadAdd')zoom(1);if(e.code==='Minus'||e.code==='NumpadSubtract')zoom(-1)});
@@ -192,13 +193,13 @@ export function savePhotos(){for(;;){if(store.trySet('th_photos',game.photos))re
 export function addPhoto(ph: any){game.photos.unshift({id:'ph'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),t:Date.now(),...ph});if(game.photos.length>PH_MAX)game.photos.length=PH_MAX;savePhotos()}
 game.curPhoto=null;
 game.delArm=false;
-export function openPhotos(){const g=$('#pgrid');g.innerHTML=game.photos.length?game.photos.map((p: any)=>`<button data-ph="${p.id}" aria-label="Photo${p.from?' from '+esc(p.from):''}"><img src="${p.src}" alt=""></button>`).join(''):'<p class="fempty">No photos yet. Take the camera out of your backpack and tap to snap one.</p>';openModal('mPhotos')}
+export function openPhotos(){const g=$('#pgrid');g.innerHTML=game.photos.length?game.photos.map((p)=>`<button data-ph="${p.id}" aria-label="Photo${p.from?' from '+esc(p.from):''}"><img src="${p.src}" alt=""></button>`).join(''):'<p class="fempty">No photos yet. Take the camera out of your backpack and tap to snap one.</p>';openModal('mPhotos')}
 $('#pgrid').addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('[data-ph]');if(b)openPhoto(b.dataset.ph!)});
-export function openPhoto(id: string){game.curPhoto=game.photos.find((p: any)=>p.id===id);if(!game.curPhoto)return;game.delArm=false;$('#phDel').textContent='Delete';$<HTMLImageElement>('#phImg').src=game.curPhoto.src;
+export function openPhoto(id: string){game.curPhoto=game.photos.find((p)=>p.id===id);if(!game.curPhoto)return;game.delArm=false;$('#phDel').textContent='Delete';$<HTMLImageElement>('#phImg').src=game.curPhoto.src;
  $('#phFrom').classList.toggle('hide',!game.curPhoto.from);$('#phFrom').textContent=game.curPhoto.from?'From '+game.curPhoto.from:'';
  const i=game.photos.indexOf(game.curPhoto),n=game.photos.length;$<HTMLButtonElement>('#phPrev').disabled=n<2;$<HTMLButtonElement>('#phNext').disabled=n<2;$('#phN').textContent=(i+1)+' / '+n;if($('#mPhoto').classList.contains('hide'))openModal('mPhoto')}
 /* arrows (and keyboard / swipe) step through the archive, wrapping round at the ends */
-export function stepPhoto(d: any){if(!game.curPhoto||game.photos.length<2)return;const i=game.photos.indexOf(game.curPhoto);openPhoto(game.photos[(i+d+game.photos.length)%game.photos.length].id)}
+export function stepPhoto(d: number){if(!game.curPhoto||game.photos.length<2)return;const i=game.photos.indexOf(game.curPhoto);openPhoto(game.photos[(i+d+game.photos.length)%game.photos.length].id)}
 $('#phPrev').onclick=()=>stepPhoto(-1);
 $('#phNext').onclick=()=>stepPhoto(1);
 addEventListener('keydown',e=>{if($('#mPhoto').classList.contains('hide'))return;if(e.code==='ArrowLeft'){e.preventDefault();e.stopImmediatePropagation();stepPhoto(-1)}else if(e.code==='ArrowRight'){e.preventDefault();e.stopImmediatePropagation();stepPhoto(1)}},true);
@@ -211,14 +212,14 @@ $('#phSave').onclick=async()=>{if(!game.curPhoto)return;const d=new Date(game.cu
  if(file&&(game.touchMode||matchMedia('(pointer:coarse)').matches)&&navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});return}catch(e: any){if(e.name==='AbortError')return}}
  try{const a=document.createElement('a');a.href=blob?URL.createObjectURL(blob):game.curPhoto.src;a.download=name;document.body.appendChild(a);a.click();a.remove();if(blob)setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('Photo saved to your device')}
  catch(e: any){toast('Could not save. Press and hold the photo to save it instead.')}};
-$('#phDel').onclick=()=>{if(!game.curPhoto)return;if(!game.delArm){game.delArm=true;$('#phDel').textContent='Tap again to delete';return}game.photos=game.photos.filter((p: any)=>p!==game.curPhoto);savePhotos();game.curPhoto=null;toast('Photo deleted');openPhotos()};
+$('#phDel').onclick=()=>{if(!game.curPhoto)return;if(!game.delArm){game.delArm=true;$('#phDel').textContent='Tap again to delete';return}game.photos=game.photos.filter((p)=>p!==game.curPhoto);savePhotos();game.curPhoto=null;toast('Photo deleted');openPhotos()};
 $('#phSend').onclick=()=>{if(!game.curPhoto)return;const fl=friends();
  $('#sendList').innerHTML=`<button class="btn ghost frow" data-to="thomas"><div class="av cat"></div><div class="fi"><span class="fn">Thomas</span><span class="fh">The island cat</span></div></button>`+
-  (fl.length?fl.map((f: any)=>{const a=fixApp({...(f.app||{})});return`<button class="btn ghost frow" data-to="${esc(f.id)}"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="fi"><span class="fn">${esc(f.name)}</span><span class="fh">${esc(f.home||'')}</span></div></button>`}).join('')
+  (fl.length?fl.map((f)=>{const a=fixApp({...(f.app||{})});return`<button class="btn ghost frow" data-to="${esc(f.id)}"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="fi"><span class="fn">${esc(f.name)}</span><span class="fh">${esc(f.home||'')}</span></div></button>`}).join('')
   :'<p class="fempty">Add friends from their passport to send them photos too.</p>');openModal('mSend')};
 $('#sendList').addEventListener('click',async e=>{const b=(e.target as Element).closest<HTMLButtonElement>('[data-to]');if(!b||!game.curPhoto||b.disabled)return;const to=b.dataset.to;
  if(to==='thomas'){game.P.thomasMail=(game.P.thomasMail|0)+1;save('mail thomas',true);closeModals();toast('Sent to Thomas! Say hi to him next time.');return}
- const f=friends().find((x: any)=>x.id===to);if(!f)return;
+ const f=friends().find((x)=>x.id===to);if(!f)return;
  if(!NET.on||!NET.token){closeModals();toast('Sent to '+f.name+'! (Offline demo: real mail needs the live game.)');return}
  b.disabled=true;try{await NET.api('/api/mail/send',{token:NET.token,to,img:game.curPhoto.src,fromName:game.P.username});NET.send({t:'mailping',to});closeModals();toast('Sent to '+f.name+'! It\'s waiting in their mailbox.')}
  catch(err: any){b.disabled=false;toast('Could not send: '+err.message)}});
@@ -245,7 +246,7 @@ export async function openMailbox(){const L: any=$('#mailList');openModal('mMail
  if(!NET.on||!NET.token){L.innerHTML='<p class="fempty">No mail right now. (In the offline demo, mail can\'t arrive.)</p>';return}
  L.innerHTML='<p class="fempty">Opening the mailbox…</p>';
  try{const d=await NET.api('/api/mail/list',{token:NET.token});const items=(d.items||[]).sort((a: any,b: any)=>b.t-a.t);game.mailN=items.length;renderMail(items)}catch(e: any){L.innerHTML='<p class="fempty">The mailbox is stuck. Try again in a moment.</p>'}}
-export function renderMail(items: any){const L: any=$('#mailList');L._items=items;
+export function renderMail(items: any[]){const L: any=$('#mailList');L._items=items;
  L.innerHTML=items.length?items.map((m: any)=>`<div class="mrow"><div class="th"><img src="${m.img}" alt=""></div><div class="mi">Photo from ${esc(m.fromName||'a friend')}<small>${esc(fmtSeen(m.t))}</small></div><button class="btn alt" data-keep="${esc(m.id)}">Keep</button><button class="btn ghost" data-drop="${esc(m.id)}">Discard</button></div>`).join('')
   :'<p class="fempty">No mail right now. Photos your friends send you will show up here.</p>'}
 $('#mailList').addEventListener('click',async e=>{const b=(e.target as Element).closest<HTMLButtonElement>('[data-keep],[data-drop]');if(!b)return;const L: any=$('#mailList'),id=b.dataset.keep||b.dataset.drop,m=(L._items||[]).find((x: any)=>x.id===id);if(!m)return;

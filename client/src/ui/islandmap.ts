@@ -40,8 +40,8 @@ export function closeMap(){if(!game.mapOpen)return;game.mapOpen=false;renderEq()
 addEventListener('keydown',e=>{if((e.target as HTMLElement).tagName==='INPUT'||(e.target as HTMLElement).tagName==='TEXTAREA'||game.mode!=='play'||game.paused)return;
  if(e.code==='KeyM'){e.stopImmediatePropagation();mapTool()}else if(e.code==='Escape'&&game.mapOpen){e.stopImmediatePropagation();closeMap()}},true);
 export const MS=5.15,MCX=MW/2,MCY=MH/2+16,mX=(x: number)=>MCX+x*MS,mY=(z: number)=>MCY+z*MS;
-export function mapFont(px: number,w: any){return(w||700)+' '+px+'px '+getComputedStyle(document.body).fontFamily}
-export function islandPath(x: CanvasRenderingContext2D,r: any){x.beginPath();for(let i=0;i<=120;i++){const a=i/120*Math.PI*2,R=r*shapeF(a);i?x.lineTo(mX(Math.cos(a)*R),mY(Math.sin(a)*R)):x.moveTo(mX(Math.cos(a)*R),mY(Math.sin(a)*R))}x.closePath()}
+export function mapFont(px: number,w: number){return(w||700)+' '+px+'px '+getComputedStyle(document.body).fontFamily}
+export function islandPath(x: CanvasRenderingContext2D,r: number){x.beginPath();for(let i=0;i<=120;i++){const a=i/120*Math.PI*2,R=r*shapeF(a);i?x.lineTo(mX(Math.cos(a)*R),mY(Math.sin(a)*R)):x.moveTo(mX(Math.cos(a)*R),mY(Math.sin(a)*R))}x.closePath()}
 export function mapBase(){const key=(game.island&&game.island.seed)+'|'+game.mapV+'|'+signs.length+'|'+signs.map(g=>g.x.toFixed(1)).join();if(mapBaseCv&&key===mapBaseKey)return mapBaseCv;mapBaseKey=key;
  const cv=mapBaseCv||document.createElement('canvas');cv.width=MW;cv.height=MH;const x=cv.getContext('2d')!,rr=mulberry(7);
  x.fillStyle='#f3e2b8';x.fillRect(0,0,MW,MH);for(let i=0;i<900;i++){x.fillStyle=`rgba(${rr()<.5?'120,80,30':'255,255,255'},${.03+rr()*.06})`;x.fillRect(rr()*MW,rr()*MH,1+rr()*3,1+rr()*3)}
@@ -61,7 +61,7 @@ export function mapBase(){const key=(game.island&&game.island.seed)+'|'+game.map
  if(game.dock){x.save();x.translate(mX(game.dock.x),mY(game.dock.z));x.rotate(-game.dock.rot);x.fillStyle='#c98d5a';x.strokeStyle='#3a2342';x.lineWidth=2;x.fillRect(0,-1.5*MS,DOCK_L*MS,3*MS);x.strokeRect(0,-1.5*MS,DOCK_L*MS,3*MS);
   for(let u=1.1;u<DOCK_L;u+=1.1){x.beginPath();x.moveTo(u*MS,-1.5*MS);x.lineTo(u*MS,1.5*MS);x.lineWidth=1;x.stroke()}x.restore()}
  // the town hall and everyone's homes, in their own colours
- const bld=(cx: number,cz: number,rot: number,w: any,d: any,fill: string,roof: any,ridge: any)=>{x.save();x.translate(mX(cx),mY(cz));x.rotate(-rot);x.scale(1.5,1.5);x.strokeStyle='#3a2342';x.lineWidth=2;
+ const bld=(cx: number,cz: number,rot: number,w: number,d: number,fill: string,roof: string,ridge: boolean)=>{x.save();x.translate(mX(cx),mY(cz));x.rotate(-rot);x.scale(1.5,1.5);x.strokeStyle='#3a2342';x.lineWidth=2;
   x.fillStyle=fill;x.fillRect(-w/2*MS,-d/2*MS,w*MS,d*MS);x.strokeRect(-w/2*MS,-d/2*MS,w*MS,d*MS);
   const rw=(w-.5)*MS/2,rd=(d-.5)*MS/2;x.fillStyle=roof;x.fillRect(-rw,-rd,rw*2,rd*2);x.lineWidth=1.5;x.strokeRect(-rw,-rd,rw*2,rd*2);x.beginPath();
   if(ridge){x.moveTo(-rw,0);x.lineTo(rw,0)}else{x.moveTo(-rw,-rd);x.lineTo(rw,rd);x.moveTo(rw,-rd);x.lineTo(-rw,rd)}x.stroke();
@@ -91,7 +91,7 @@ export function mapPin(x: CanvasRenderingContext2D,px: number,py: number,col: st
  x.font=mapFont(big?17:15,800);const w=x.measureText(label).width+14;x.fillStyle='#fff';x.lineWidth=2.5;x.beginPath();x.roundRect?x.roundRect(-w/2,-r-30,w,22,8):x.rect(-w/2,-r-30,w,22);x.fill();x.stroke();
  x.fillStyle='#3a2342';x.textAlign='center';x.textBaseline='middle';x.fillText(label,0,-r-19);x.restore()}
 export function drawMap(){const x=mapCv.getContext('2d')!;x.setTransform(MK,0,0,MK,0,0);x.drawImage(mapBase(),0,0);
- const cl=(v: any,a: any,b: any)=>clamp(v,a,b),pin=(p: any,c: any,l: any,b: any)=>mapPin(x,cl(mX(p.x),40,MW-40),cl(mY(p.z),56,MH-40),c,l,b);
+ const cl=(v: number,a: number,b: number)=>clamp(v,a,b),pin=(p: THREE.Vector3,c: string,l: string,b: boolean)=>mapPin(x,cl(mX(p.x),40,MW-40),cl(mY(p.z),56,MH-40),c,l,b);
  if(game.thomas){const p=game.thomas.pos,px=mX(p.x),py=mY(p.z);x.fillStyle='#f4a04f';x.strokeStyle='#3a2342';x.lineWidth=2.5;x.beginPath();x.moveTo(px-8,py-4);x.lineTo(px-6,py-14);x.lineTo(px-1,py-7);x.lineTo(px+1,py-7);x.lineTo(px+6,py-14);x.lineTo(px+8,py-4);x.arc(px,py,8.5,0,Math.PI);x.closePath();x.fill();x.stroke();
   x.font=mapFont(13,800);x.fillStyle='#3a2342';x.textAlign='center';x.fillText('Thomas',px,py+22)}
  for(const b of game.bots)if(b.c&&b.c.g.parent)pin(b.pos,(b.app&&b.app.topC)||'#ffc93c',b.name||'Friend',false);

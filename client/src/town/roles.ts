@@ -37,13 +37,13 @@ export function addNpcHome(id: string,h: any,pop: any){const n=NPCS[id];if(!n||g
  if(id==='thomas'&&game.thomas&&game.island)setTimeout(()=>{if(game.thomas&&game.island)game.thomas.path=catPath(game.island.seed)},400)}
 /* he starts dropping by his new home on his walks */
 export function removeNpcHome(id: string){const h=game.npcHouses[id];if(!h)return;if(game.indoor&&game.indoor.h===h)leaveHome(true);game.mapV++;islandG.remove(h.g);h.lab.remove();if(h.mb)islandG.remove(h.mb);const i=game.colliders.indexOf(h.col);if(i>=0)game.colliders.splice(i,1);delete game.npcHouses[id]}
-export function renderNpcHomes(pop: any){for(const id in game.npcHouses)if(!(game.civic.npc||{})[id])removeNpcHome(id);for(const id in game.civic.npc||{})addNpcHome(id,game.civic.npc![id],pop)}
+export function renderNpcHomes(pop: boolean){for(const id in game.npcHouses)if(!(game.civic.npc||{})[id])removeNpcHome(id);for(const id in game.civic.npc||{})addNpcHome(id,game.civic.npc![id],pop)}
 export function myId(){return NET.on?NET.pid:game.P.id}
 export function roleOf(id: string){if(!id)return'visitor';if(id===roles.owner)return'mayor';const m=roles.members[id];return m?m.role:'visitor'}
 export const isAdminMe=()=>{const r=roleOf(myId());return r==='mayor'||r==='co_mayor'};
 export function myMember(){return roles.members[myId()]||{role:roleOf(myId())}}
 export function nameOfId(id: string){if(id===myId())return game.P.username||'You';const p=game.party.find(q=>q.id===id);if(p)return p.name;const m=roles.members[id];return(m&&m.name)||'Someone'}
-export function setRoles(owner: string,list: any){roles={owner:owner||null,members:{}};for(const m of list||[])roles.members[m.id]=m;for(const id in game.houses)removeHouse(id);for(const m of list||[])if(m.house)addHouse(m);syncHouseItem();placeMyMailbox();renderHUD()}
+export function setRoles(owner: string,list: any[]){roles={owner:owner||null,members:{}};for(const m of list||[])roles.members[m.id]=m;for(const id in game.houses)removeHouse(id);for(const m of list||[])if(m.house)addHouse(m);syncHouseItem();placeMyMailbox();renderHUD()}
 export function upsertMember(m0: any){const{t,kicked,by,demoted,...m}=m0;const was=roles.members[m.id],mm=roles.members[m.id]={...(was||{}),...m};
  const hk=houseKey(mm);if(!mm.house&&game.houses[m.id]&&game.indoor&&game.indoor.h===game.houses[m.id])leaveHome(true);if(game.houses[m.id]&&game.houses[m.id].hk!==hk)removeHouse(m.id);if(mm.house&&!game.houses[m.id])addHouse(mm,!(was&&was.house));syncHouseItem();placeMyMailbox();renderHUD();if(hpick&&!$('#mPick').classList.contains('hide'))renderPick();if(game.hall)renderHallBar();
  if(!NET.on&&game.island&&!game.island.remote){game.island.members=roles.members;DB.putIsland(game.island)}}
@@ -71,6 +71,6 @@ export function onWorld(m: any){
  if(m.t==='note_no'){toast((<Record<string, string>>{kind:'Let\'s keep notes kind',slow:'Wait a moment before pinning another',full:'The board is full. Take a note down first',mine:'You can pin 3 notes at a time',empty:'Write something first'})[m.why]||'That note didn\'t stick')}
  if(m.t==='fence'){for(const[x,z,v]of m.cells||[]){const k=x+','+z;if(v==null)game.fenceMap.delete(k);else game.fenceMap.set(k,v)}game.civic.fence=Object.fromEntries(game.fenceMap);renderFence()}
  if(m.t==='ground'){for(const[x,z,g]of m.cells||[[m.x,m.z,m.g]]){const k=x+','+z;if(g)game.gOv.set(k,g);else game.gOv.delete(k)}renderGround()}
- if(m.t==='tree'){const c={x:m.x,z:m.z};if(m.op==='add'){if(!game.treeEd.add.some((a: any)=>a[0]===m.x&&a[1]===m.z)){const ro=+m.rot||0;game.treeEd.add.push([m.x,m.z,m.k==='palm'?'palm':'tree',ro]);plantTree(m.x,m.z,m.k==='palm'?'palm':'tree',true,ro)}}
-  else{const t=treeAt(c),i=game.treeEd.add.findIndex((a: any)=>a[0]===m.x&&a[1]===m.z);if(i>=0)game.treeEd.add.splice(i,1);else if(t&&!game.treeEd.rm.includes(tKey(t)))game.treeEd.rm.push(tKey(t));if(t){dropTree(t);puff(m.x+.5,m.z+.5,'#7bd389',8)}}}
+ if(m.t==='tree'){const c={x:m.x,z:m.z};if(m.op==='add'){if(!game.treeEd.add.some((a)=>a[0]===m.x&&a[1]===m.z)){const ro=+m.rot||0;game.treeEd.add.push([m.x,m.z,m.k==='palm'?'palm':'tree',ro]);plantTree(m.x,m.z,m.k==='palm'?'palm':'tree',true,ro)}}
+  else{const t=treeAt(c),i=game.treeEd.add.findIndex((a)=>a[0]===m.x&&a[1]===m.z);if(i>=0)game.treeEd.add.splice(i,1);else if(t&&!game.treeEd.rm.includes(tKey(t)))game.treeEd.rm.push(tKey(t));if(t){dropTree(t);puff(m.x+.5,m.z+.5,'#7bd389',8)}}}
  if(m.t==='hall')hallMsg(m)}

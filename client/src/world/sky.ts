@@ -13,7 +13,7 @@ import { water } from './island';
 import { WXCS, WXU } from './grid';
 
 /* ---------- time of day: follows the host's clock ---------- */
-export const TOD: {shift:number,n:number,last:string,hr?:number}={shift:0,n:0,last:''},C3=(c: any)=>new THREE.Color(c),tmpC=new THREE.Color();
+export const TOD: {shift:number,n:number,last:string,hr?:number}={shift:0,n:0,last:''},C3=(c: string | number | THREE.Color | undefined)=>new THREE.Color(c),tmpC=new THREE.Color();
 export const SKY=[C3('#86d8f2'),C3('#0c1433'),C3('#f0906e')],WAT=[C3('#36b8c9'),C3('#0e3556')],HSK=[C3('#f6ecdc'),C3('#6f86d8')],HGR=[C3('#5fa4b6'),C3('#152842')],SUNC=[C3('#fff0d0'),C3('#aebfff'),C3('#ffb070')];
 export const sky=new THREE.Group();
 scene.add(sky);
@@ -26,7 +26,7 @@ export function hostMinutes(){const tzo=NET.on&&NET.tzo!=null?NET.tzo:-new Date(
 /* paint the page behind the game (status bar, toolbars, rotation edges) the sky colour so no light-blue bars show */
 export let skyHex='';
 export const themeM=document.querySelector<HTMLMetaElement>('meta[name=theme-color]');
-export function skyPaint(c: any){const h='#'+c.getHexString();if(h===skyHex)return;skyHex=h;document.documentElement.style.background=h;document.body.style.background=h;if(themeM)themeM.content=h}
+export function skyPaint(c: THREE.Color){const h='#'+c.getHexString();if(h===skyHex)return;skyHex=h;document.documentElement.style.background=h;document.body.style.background=h;if(themeM)themeM.content=h}
 /* ---------- weather (hamilton 2026-12-07): every screen works it out from the island code + the clock, so everyone shares the same sky and nothing is sent ----------
    Slots of 20 minutes. sunny / cloudy / rain / storm / fog (mornings), a rainbow can follow rain. WX.k eases toward each target so changes roll in */
 export const WXC={gy:C3('#9fb0bd'),fog:C3('#dfe6ea'),w:C3('#ffffff'),cl:C3('#9aa6b2')},WX: any={k:{c:0,r:0,s:0,f:0,b:0},kind:'sunny',force:null,flash:0,thT:0};

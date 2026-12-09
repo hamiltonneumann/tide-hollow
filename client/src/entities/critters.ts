@@ -12,7 +12,7 @@ import { parts, PMAX, PM, PTS } from '../render/effects';
 
 /* ---------- critters (hamilton 2026-12-07): butterflies drifting about, birds that land and fly off when you come close. Local only: nothing is sent over the network ---------- */
 export const CRIT: {g:any,bf:any[],birds:any[]}={g:null,bf:[],birds:[]};
-export function critSpot(r0: number,r1: any,clear?: any){for(let k=0;k<20;k++){const a=Math.random()*6.283,r=r0+Math.random()*(r1-r0),x=game.me!.pos.x+Math.cos(a)*r,z=game.me!.pos.z+Math.sin(a)*r;if(walkable(x,z)&&!onDock(x,z)&&!isSwim(x,z)&&!near(x,z,game.colliders,clear||.6))return{x,z}}return null}
+export function critSpot(r0: number,r1: number,clear?: number | undefined){for(let k=0;k<20;k++){const a=Math.random()*6.283,r=r0+Math.random()*(r1-r0),x=game.me!.pos.x+Math.cos(a)*r,z=game.me!.pos.z+Math.sin(a)*r;if(walkable(x,z)&&!onDock(x,z)&&!isSwim(x,z)&&!near(x,z,game.colliders,clear||.6))return{x,z}}return null}
 export function birdMesh(){const q=new THREE.Group(),pal=[['#7fb8e6','#f7efe0'],['#e8875b','#ffe1c4'],['#c9a14a','#fff2c8'],['#8a8f9e','#e9e4dc']][Math.floor(Math.random()*4)],c=pal[0];
  const b=mesh(new THREE.SphereGeometry(.13,12,10),tm(c));b.scale.set(1,.9,1.25);b.position.y=.17;q.add(b);const be=mesh(new THREE.SphereGeometry(.1,10,8),tm(pal[1]),false);be.scale.set(1,.8,1);be.position.set(0,.14,.05);q.add(be);
  const h=mesh(new THREE.SphereGeometry(.095,12,10),tm(c));h.position.set(0,.31,.1);q.add(h);
@@ -36,7 +36,7 @@ export function critTick(dt: number){if(!game.me||game.mode!=='play'||!game.isla
   const gy=groundY(b.x,b.z);b.y+=(Math.sin(game.T*2.2+b.ph)*.6+(1.1-b.y+gy)*.8)*dt;b.q.position.set(b.x,Math.max(gy+.35,b.y),b.z);const f=Math.sin(game.T*22+b.ph)*1.15;b.L.rotation.z=f;b.R.rotation.z=f}
  for(const w of CRIT.birds){const q=w.q,u=q.userData;w.t-=dt;
   if(w.st==='away'){q.visible=false;if(w.t<=0&&day){const p=critSpot(8,18,1);if(p){const a=Math.random()*6.283;w.from={x:p.x+Math.cos(a)*22,y:groundY(p.x,p.z)+9,z:p.z+Math.sin(a)*22};w.to={x:p.x,y:groundY(p.x,p.z),z:p.z};w.st='in';w.k=0;q.visible=true}else w.t=3}continue}
-  const flap=(k: any)=>{const a=Math.sin(game.T*28)*k;u.L.rotation.set(0,0,a);u.R.rotation.set(0,Math.PI,a)};
+  const flap=(k: number)=>{const a=Math.sin(game.T*28)*k;u.L.rotation.set(0,0,a);u.R.rotation.set(0,Math.PI,a)};
   if(w.st==='in'||w.st==='off'){w.k=Math.min(1,w.k+dt/(w.st==='in'?3.2:2.4));const e=w.st==='in'?1-Math.pow(1-w.k,2):w.k*w.k,A=w.from,B=w.to;
    q.position.set(A.x+(B.x-A.x)*e,A.y+(B.y-A.y)*e+Math.sin(w.k*Math.PI)*(w.st==='in'?1.5:.5),A.z+(B.z-A.z)*e);q.rotation.y=Math.atan2(B.x-A.x,B.z-A.z);q.rotation.x=0;flap(1.1);
    if(w.k>=1){if(w.st==='in'){w.st='ground';w.t=1+Math.random()*2;w.left=8+Math.random()*14;u.L.rotation.set(0,1.4,-.15);u.R.rotation.set(0,Math.PI-1.4,-.15)}/* wings fold along its sides */else{w.st='away';w.t=15+Math.random()*30}}continue}
@@ -49,18 +49,18 @@ export function critTick(dt: number){if(!game.me||game.mode!=='play'||!game.isla
   if(w.hop>0){w.hop-=dt;q.rotation.y=w.hd;const s=.5*dt;const nx=q.position.x+Math.sin(w.hd)*s,nz=q.position.z+Math.cos(w.hd)*s;if(walkable(nx,nz)&&!isSwim(nx,nz)){q.position.x=nx;q.position.z=nz}q.position.y=groundY(q.position.x,q.position.z)+Math.abs(Math.sin(w.hop/.32*Math.PI*2))*.08}
   else q.position.y=groundY(q.position.x,q.position.z);
   if(w.peck>0){w.peck-=dt;u.h.rotation.x=Math.sin(w.peck/.45*Math.PI*2)>0?.6:0}else u.h.rotation.x=0}}
-export function addPart(x: number,y: number,z: number,vx: any,vy: any,vz: any,life: any,col: any,s?: any,ng?: any){if(parts.length>=PMAX)return;parts.push({x,y,z,vx,vy,vz,life,l0:life,s:s||1,ng:!!ng,c:new THREE.Color(col)})}
+export function addPart(x: number,y: number,z: number,vx: number,vy: number,vz: number,life: number,col: string | number | THREE.Color | undefined,s?: number | undefined,ng?: boolean | undefined){if(parts.length>=PMAX)return;parts.push({x,y,z,vx,vy,vz,life,l0:life,s:s||1,ng:!!ng,c:new THREE.Color(col)})}
 export function updateParts(dt: number){for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;if(p.life<=0){parts[i]=parts[parts.length-1];parts.pop();continue}if(!p.ng)p.vy-=12*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt}
  for(let i=0;i<parts.length;i++){const p=parts[i],k=Math.max(.01,p.life/p.l0)*(p.ng?.6:1)*p.s;PM.makeScale(k,k,k);PM.setPosition(p.x,p.y,p.z);PTS.setMatrixAt(i,PM);PTS.setColorAt(i,p.c)}
  PTS.count=parts.length;if(parts.length){PTS.instanceMatrix.needsUpdate=true;PTS.instanceColor!.needsUpdate=true}}
 export function puff(x: number,z: number,col: string,n=12){const y=groundY(x,z)+.4;for(let i=0;i<n;i++){const a=Math.random()*6.28,s=2+Math.random()*3;addPart(x,y,z,Math.cos(a)*s,3+Math.random()*3,Math.sin(a)*s,.7,col)}}
 export const KICK: Record<string, any>={grass:[0x4fb848,0x7bd36a],sand:[0xf3d28f,0xe6c27f],path:[0xb88f5f,0x9a7346],cobble:[0xa49c8f,0x8f877a],dock:[0xc98d5a,0xa8703f]};
-export function kickUp(x: number,z: number,yaw: number,sp: any){if(parts.length>160||!G.splat)return;let k='sand';if(onDock(x,z)||onRamp(x,z))k='dock';else{const i=gCell(x,z),t=i<0?G_SEA:G.t[i];if(t===G_SEA||landY(x,z)<-.3)return;k=t===G_PATH?'path':t===G_COBBLE?'cobble':G.gs[i]>.5?'grass':'sand'}
+export function kickUp(x: number,z: number,yaw: number,sp: number){if(parts.length>160||!G.splat)return;let k='sand';if(onDock(x,z)||onRamp(x,z))k='dock';else{const i=gCell(x,z),t=i<0?G_SEA:G.t[i];if(t===G_SEA||landY(x,z)<-.3)return;k=t===G_PATH?'path':t===G_COBBLE?'cobble':G.gs[i]>.5?'grass':'sand'}
  const cols=KICK[k],n=k==='cobble'||k==='dock'?1:1+(sp>3.5?1:0)+(Math.random()<.4?1:0),y=onDock(x,z)?.42:groundY(x,z);
  for(let j=0;j<n;j++){const bx=-Math.sin(yaw),bz=-Math.cos(yaw),s2=.5+Math.random()*.8;/* thrown back from the heel */
   addPart(x+bx*.12+(Math.random()-.5)*.25,y+.06,z+bz*.12+(Math.random()-.5)*.25,bx*s2+(Math.random()-.5)*.6,1.4+Math.random()*1.2,bz*s2+(Math.random()-.5)*.6,.42,cols[j%2],k==='grass'?.42:.34)}}
-export function spark(p: any){addPart(p.x,p.y,p.z,0,.5,0,.22,Math.random()<.5?0xffffff:0xffe27a,1,true)}
-export function splash(x: number,z: number,n: any){for(let i=0;i<n;i++){const a=Math.random()*6.28;addPart(x+(Math.random()-.5)*.6,-.4,z+(Math.random()-.5)*.6,Math.cos(a)*1.5,2.5+Math.random()*2,Math.sin(a)*1.5,.45,0xffffff)}}
+export function spark(p: THREE.Vector3){addPart(p.x,p.y,p.z,0,.5,0,.22,Math.random()<.5?0xffffff:0xffe27a,1,true)}
+export function splash(x: number,z: number,n: number){for(let i=0;i<n;i++){const a=Math.random()*6.28;addPart(x+(Math.random()-.5)*.6,-.4,z+(Math.random()-.5)*.6,Math.cos(a)*1.5,2.5+Math.random()*2,Math.sin(a)*1.5,.45,0xffffff)}}
 export const floats: any[]=[];
 export const V=new THREE.Vector3();
 export function floatAt(text: string,x: number,y: number,z: number){const d=document.createElement('div');d.className='ft';d.textContent=text;$('#app').appendChild(d);floats.push({d,x,y,z,life:1.2})}
@@ -68,7 +68,7 @@ export function float(text: string,x: number,y: number,z: number){const d=docume
 export const toastQ: any[]=[];
 export let toastNext=0;
 export function chatBusy(){return!!(game.thomas&&game.thomas.talk>0&&!$('#bubble').classList.contains('hide'))}
-export function toast(t: any){if(chatBusy()){if(!toastQ.includes(t))toastQ.push(t);return}showToast(t)}
+export function toast(t: string){if(chatBusy()){if(!toastQ.includes(t))toastQ.push(t);return}showToast(t)}
 /* notes wait until a chat is over */
 export function flushToasts(){if(!toastQ.length||chatBusy()||performance.now()<toastNext)return;toastNext=performance.now()+500;showToast(toastQ.shift())}
-export function showToast(t: any){const d=document.createElement('div');d.className='toast';d.textContent=t;$('#toasts').appendChild(d);setTimeout(()=>d.remove(),2600);while($('#toasts').children.length>3)$('#toasts').firstChild!.remove()}
+export function showToast(t: string | null){const d=document.createElement('div');d.className='toast';d.textContent=t;$('#toasts').appendChild(d);setTimeout(()=>d.remove(),2600);while($('#toasts').children.length>3)$('#toasts').firstChild!.remove()}

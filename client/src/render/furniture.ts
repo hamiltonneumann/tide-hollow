@@ -5,11 +5,11 @@ import { game } from '../core/state';
 import { mulberry } from '../core/util';
 import { feltCanvas, mesh, tm } from './materials';
 
-export const FB=(w: any,h: any,d: any)=>new THREE.BoxGeometry(w,h,d),FC=(a: any,b: any,h: any,n=14)=>new THREE.CylinderGeometry(a,b,h,n);
-export function fPut(q: any,geo: any,c: any,x: number,y: number,z: number,o: any={}){const m=mesh(geo,typeof c==='string'?tm(c,o.ds):c,o.cast!==false);m.position.set(x,y,z);if(o.ry)m.rotation.y=o.ry;if(o.rx)m.rotation.x=o.rx;if(o.rz)m.rotation.z=o.rz;q.add(m);return m}
+export const FB=(w: number | undefined,h: number | undefined,d: number | undefined)=>new THREE.BoxGeometry(w,h,d),FC=(a: number | undefined,b: number | undefined,h: number | undefined,n=14)=>new THREE.CylinderGeometry(a,b,h,n);
+export function fPut(q: THREE.Group,geo: THREE.BufferGeometry,c: any,x: number,y: number,z: number,o: any={}){const m=mesh(geo,typeof c==='string'?tm(c,o.ds):c,o.cast!==false);m.position.set(x,y,z);if(o.ry)m.rotation.y=o.ry;if(o.rx)m.rotation.x=o.rx;if(o.rz)m.rotation.z=o.rz;q.add(m);return m}
 export function fGrain(x: CanvasRenderingContext2D,w: number,h: number,k=1){x.fillStyle=`rgba(236,224,206,${.14*k})`;x.fillRect(0,0,w,h);const r=mulberry(w*7+h);const n=Math.round(w*h/90*k);for(let i=0;i<n;i++){const d=r()<.55;x.fillStyle=d?`rgba(70,45,30,${.05+r()*.07})`:`rgba(255,250,240,${.05+r()*.08})`;x.fillRect(r()*w,r()*h,1+r()*2.2,1+r()*2.2)}
  x.lineWidth=1;for(let i=0;i<n/6;i++){x.strokeStyle=`rgba(90,60,40,${.04+r()*.05})`;const px=r()*w,py=r()*h,a=r()*6.28,l=3+r()*9;x.beginPath();x.moveTo(px,py);x.lineTo(px+Math.cos(a)*l,py+Math.sin(a)*l);x.stroke()}}
-export function fCanvas(w: any,h: any,draw: any,k=1){const cv=document.createElement('canvas');cv.width=w;cv.height=h;const x=cv.getContext('2d')!;draw(x,w,h);if(k)fGrain(x,w,h,k);const t=new THREE.CanvasTexture(cv);t.anisotropy=4;return t}
+export function fCanvas(w: number,h: number,draw: any,k=1){const cv=document.createElement('canvas');cv.width=w;cv.height=h;const x=cv.getContext('2d')!;draw(x,w,h);if(k)fGrain(x,w,h,k);const t=new THREE.CanvasTexture(cv);t.anisotropy=4;return t}
 export const FFM: Record<string, any>={};
 export function furnMat(m: any,rad: number){if(!m||!m.isMeshToonMaterial||m.map)return m;game.FELT=game.FELT||feltCanvas();const rep=Math.round(Math.max(1,Math.min(40,rad*1.6))),k=m.uuid+'|'+rep;if(FFM[k])return FFM[k];
  const n=m.clone(),t=new THREE.CanvasTexture(game.FELT);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);t.anisotropy=8;n.map=t;n.bumpMap=t;n.bumpScale=.04;n.color.offsetHSL(0,-.16,-.035);return FFM[k]=n}
@@ -49,7 +49,7 @@ export const FURN: Record<string, any>={
   const m=new THREE.Mesh(geo,new THREE.MeshToonMaterial({map:t,side:THREE.DoubleSide}));m.position.z=.01;q.add(m);fPut(q,FC(.04,.04,1.3,8),'#8b5a3c',0,.03,.06,{rz:Math.PI/2});for(const e of[-1,1])fPut(q,new THREE.SphereGeometry(.07,8,6),c2,e*.68,.03,.06);return q}},
  frame:{name:'Picture frame',cat:'wall',wall:true,foot:[],make(o: any={}){const q=new THREE.Group(),w=o.w||3.6,h=o.h||2.56;const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:o.map||null,color:o.map?0xffffff:0xf3e2b8}));p.position.z=.02;q.add(p);
   for(const[a,b,x,y]of[[w+.35,.2,0,h/2+.08],[w+.35,.2,0,-h/2-.08],[.2,h+.4,-w/2-.08,0],[.2,h+.4,w/2+.08,0]])fPut(q,FB(a,b,.14),o.wood||'#c98d5a',x,y,.04);return q}},
- roundRug:{name:'Round rug',cat:'floor',foot:[],make(o: any={}){const r0=o.r||3.3,t=fCanvas(256,256,(x: CanvasRenderingContext2D,w: number,h: number)=>{const c=w/2,ring=(r: any,col: string)=>{x.fillStyle=col;x.beginPath();x.arc(c,c,r,0,7);x.fill()};ring(128,'#3a2342');ring(122,o.c1||'#3fb3a6');ring(104,'#fffaf0');ring(96,o.c2||'#e8705b');ring(70,'#fffaf0');ring(62,o.c3||'#ffc93c');
+ roundRug:{name:'Round rug',cat:'floor',foot:[],make(o: any={}){const r0=o.r||3.3,t=fCanvas(256,256,(x: CanvasRenderingContext2D,w: number,h: number)=>{const c=w/2,ring=(r: number,col: string)=>{x.fillStyle=col;x.beginPath();x.arc(c,c,r,0,7);x.fill()};ring(128,'#3a2342');ring(122,o.c1||'#3fb3a6');ring(104,'#fffaf0');ring(96,o.c2||'#e8705b');ring(70,'#fffaf0');ring(62,o.c3||'#ffc93c');
    x.strokeStyle='#fffaf0';x.lineWidth=5;for(let i=0;i<16;i++){const a=i/16*Math.PI*2;x.beginPath();x.arc(c+Math.cos(a)*113,c+Math.sin(a)*113,4,0,7);x.stroke()}x.fillStyle=o.c2||'#e8705b';for(let i=0;i<8;i++){const a=i/8*Math.PI*2;x.beginPath();x.moveTo(c,c);x.arc(c,c,40,a-.18,a+.18);x.fill()}},1.8);
   const q=new THREE.Group(),m=new THREE.Mesh(new THREE.CircleGeometry(r0,48),new THREE.MeshToonMaterial({map:t}));m.rotation.x=-Math.PI/2;m.position.y=.02;m.receiveShadow=true;q.add(m);return q}},
  /* Thomas's home (hamilton 2026-12-08): every piece is a future player item; beds and chairs can be used */
@@ -78,5 +78,5 @@ export const FURN: Record<string, any>={
  doormat:{name:'Doormat',cat:'floor',foot:[],make(o: any={}){const q=new THREE.Group();fPut(q,FB(2.6,.04,1.1),o.color||'#3fb3a6',0,.02,0,{cast:false});
   if(o.tex){const p=new THREE.Mesh(new THREE.PlaneGeometry(2.4,.94),new THREE.MeshToonMaterial({map:o.tex,transparent:true}));p.rotation.x=-Math.PI/2;p.position.y=.045;p.userData.noFelt=true;q.add(p)}else fPut(q,FB(2.2,.045,.12),'#fffaf0',0,.03,0,{cast:false});return q}}
 };
-export function placeFurn(room: any,id: string,x: number,z: number,ry=0,o: any={}){const a=FURN[id],q=a.make(o);q.position.set(x,o.y||0,z);q.rotation.y=ry;q.userData.furn=id;room.add(q);const c=Math.cos(ry),s=Math.sin(ry),cols=[];for(const[fx,fz,r]of a.foot)cols.push({x:room.position.x+x+fx*c+fz*s,z:room.position.z+z-fx*s+fz*c,r});
+export function placeFurn(room: THREE.Group,id: string,x: number,z: number,ry=0,o: any={}){const a=FURN[id],q=a.make(o);q.position.set(x,o.y||0,z);q.rotation.y=ry;q.userData.furn=id;room.add(q);const c=Math.cos(ry),s=Math.sin(ry),cols=[];for(const[fx,fz,r]of a.foot)cols.push({x:room.position.x+x+fx*c+fz*s,z:room.position.z+z-fx*s+fz*c,r});
  if(a.seats)for(const[fx,fz]of a.seats)game.seatSpots.push({x:room.position.x+x+fx*c+fz*s,z:room.position.z+z-fx*s+fz*c,y:(o.y||0)+a.seatY,yaw:ry+a.seatYaw,room,furn:id,lie:!!a.lie});/* anything with seats can be sat on */return{obj:q,cols}}

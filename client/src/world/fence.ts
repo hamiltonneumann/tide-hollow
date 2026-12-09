@@ -35,12 +35,12 @@ export function fenceWhy(c: any){const px=c.x+.5,pz=c.z+.5;if(game.fenceMap.has(
  if(allHomes().some(h=>Math.abs(h.x-px)<2.2&&Math.abs(h.z-pz)<2.2)||(game.civic.th&&Math.abs(game.civic.th.x-px)<4.5&&Math.abs(game.civic.th.z-pz)<2.5))return{why:'A building is here'};
  if(game.trees.some(t=>Math.hypot(t.x-px,t.z-pz)<.8))return{why:'A tree is in the way'};if(objAt(px,pz))return{why:'Something is in the way'};
  if(game.me&&Math.abs(game.me.pos.x-px)<.75&&Math.abs(game.me.pos.z-pz)<.75)return{why:'You\'re standing there'};if(game.fenceMap.size>=1500)return{why:'The island has all the fence it can hold'};return{}}
-export function lampWhy(c: any){const px=c.x+.5,pz=c.z+.5,me_=myId();const o=(game.civic.objs||[]).find((q: any)=>q.k==='lamp'&&Math.hypot(q.x-px,q.z-pz)<.6);
+export function lampWhy(c: any){const px=c.x+.5,pz=c.z+.5,me_=myId();const o=(game.civic.objs||[]).find((q)=>q.k==='lamp'&&Math.hypot(q.x-px,q.z-pz)<.6);
  if(o)return(o.by===me_||roleOf(me_)==='mayor'||roleOf(me_)==='co_mayor')?{has:true,o}:{why:'Only whoever put it up, or the mayor, can take that down'};
- if((game.civic.objs||[]).some((q: any)=>q.k==='lamp'&&Math.hypot(q.x-px,q.z-pz)<2.5))return{why:'Too close to another lamp',same:true};if(game.fenceMap.has(c.k))return{why:'A fence is here'};
+ if((game.civic.objs||[]).some((q)=>q.k==='lamp'&&Math.hypot(q.x-px,q.z-pz)<2.5))return{why:'Too close to another lamp',same:true};if(game.fenceMap.has(c.k))return{why:'A fence is here'};
  if((game.civic.objs||[]).length>=OBJ_MAX)return{why:'The island has all the decorations it can hold'};const w=objWhy('lamp',px,pz,0);return w?{why:w}:{}}
 export const FQ: {c: any[], t: any}={c:[],t:0};
-export function fenceSet(x: number,z: number,v: any){const k=x+','+z;if(v==null)game.fenceMap.delete(k);else game.fenceMap.set(k,v);game.civic.fence=Object.fromEntries(game.fenceMap);renderFence();FQ.c.push([x,z,v]);if(FQ.c.length>=64)fenceFlush();else if(!FQ.t)FQ.t=setTimeout(fenceFlush,150)}
+export function fenceSet(x: number,z: number,v: number | null){const k=x+','+z;if(v==null)game.fenceMap.delete(k);else game.fenceMap.set(k,v);game.civic.fence=Object.fromEntries(game.fenceMap);renderFence();FQ.c.push([x,z,v]);if(FQ.c.length>=64)fenceFlush();else if(!FQ.t)FQ.t=setTimeout(fenceFlush,150)}
 export function fenceFlush(){clearTimeout(FQ.t);FQ.t=0;if(!FQ.c.length)return;srv({t:'fence',cells:FQ.c.splice(0)})}
 export function renderFence(){if(game.fenceG){islandG.remove(game.fenceG);game.fenceG.traverse((o: any)=>{if(o.isInstancedMesh)o.dispose()})}for(const c of game.fenceCols){const i=game.colliders.indexOf(c);if(i>=0)game.colliders.splice(i,1)}game.fenceG=null;game.fenceCols=[];game.mapV++;if(!game.fenceMap.size)return;
  const posts=[],rails=[],M=new THREE.Matrix4(),Q=new THREE.Quaternion(),S=new THREE.Vector3(1,1,1),Pv=new THREE.Vector3();
@@ -48,11 +48,11 @@ export function renderFence(){if(game.fenceG){islandG.remove(game.fenceG);game.f
   const nb=[[1,0],[-1,0],[0,1],[0,-1]].filter(([a,b])=>game.fenceMap.has((x+a)+','+(z+b)));const dirs=nb.length?nb:(v&1?[[0,1],[0,-1]]:[[1,0],[-1,0]]);
   for(const[a,b]of dirs){const ex=cx+a*.5,ez=cz+b*.5,ey=nb.length?(y+groundY(cx+a,cz+b))/2:groundY(ex,ez);for(const h of[.32,.62])rails.push([(cx+ex)/2,(y+ey)/2+h,(cz+ez)/2,a?0:Math.PI/2,Math.atan2(ey-y,.5),col]);if(nb.length)game.fenceCols.push({x:ex,z:ez,r:.22,fence:true})}}
  const g=new THREE.Group(),C=new THREE.Color();
- const mk=(geo: any,list: any,set: any)=>{const mat=tm('#ffffff');const im=new THREE.InstancedMesh(geo,mat,list.length),ol=new THREE.InstancedMesh(geo,olMatI,list.length);im.castShadow=true;im.receiveShadow=true;ol.castShadow=false;
-  list.forEach((q: any,i: number)=>{set(q);M.compose(Pv,Q,S);im.setMatrixAt(i,M);ol.setMatrixAt(i,M);im.setColorAt(i,C.set(q[q.length-1]))});im.instanceMatrix.needsUpdate=ol.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;g.add(ol,im)};
- const pg=new THREE.BoxGeometry(.14,.9,.14);pg.translate(0,.45,0);mk(pg,posts,(q: any)=>{Pv.set(q[0],q[1]-.02,q[2]);Q.identity()});
- const tg=new THREE.BoxGeometry(.18,.06,.18);tg.translate(0,.93,0);mk(tg,posts,(q: any)=>{Pv.set(q[0],q[1]-.02,q[2]);Q.identity()});
- const rg=new THREE.BoxGeometry(.52,.08,.06);const E=new THREE.Euler();mk(rg,rails,(q: any)=>{Pv.set(q[0],q[1],q[2]);Q.setFromEuler(E.set(0,q[3],q[4],'YXZ'))});
+ const mk=(geo: THREE.BoxGeometry,list: any[],set: any)=>{const mat=tm('#ffffff');const im=new THREE.InstancedMesh(geo,mat,list.length),ol=new THREE.InstancedMesh(geo,olMatI,list.length);im.castShadow=true;im.receiveShadow=true;ol.castShadow=false;
+  list.forEach((q: string | any[],i: number)=>{set(q);M.compose(Pv,Q,S);im.setMatrixAt(i,M);ol.setMatrixAt(i,M);im.setColorAt(i,C.set(q[q.length-1]))});im.instanceMatrix.needsUpdate=ol.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;g.add(ol,im)};
+ const pg=new THREE.BoxGeometry(.14,.9,.14);pg.translate(0,.45,0);mk(pg,posts,(q: number[])=>{Pv.set(q[0],q[1]-.02,q[2]);Q.identity()});
+ const tg=new THREE.BoxGeometry(.18,.06,.18);tg.translate(0,.93,0);mk(tg,posts,(q: number[])=>{Pv.set(q[0],q[1]-.02,q[2]);Q.identity()});
+ const rg=new THREE.BoxGeometry(.52,.08,.06);const E=new THREE.Euler();mk(rg,rails,(q: number[])=>{Pv.set(q[0],q[1],q[2]);Q.setFromEuler(E.set(0,q[3],q[4],'YXZ'))});
  game.fenceG=g;islandG.add(g);game.colliders.push(...game.fenceCols)}
 /* one small colour strip for anything you're placing (hamilton: small, beside the bag, slides left and right) */
 /* the colour strip sits left of whatever round buttons are showing (bag, red X, turn), never under them (hamilton) */
@@ -68,7 +68,7 @@ export function setCivic(c: any){c=c||{};const was=game.civic.th,npc0=game.civic
  {const want=game.civic.dock===null?null:game.civic.dock||game.DOCK0;if(JSON.stringify(want&&[want.x,want.z,want.rot||0])!==JSON.stringify(game.dock&&[game.dock.x,game.dock.z,game.dock.rot])){setDockPose(want);buildDock();if(want&&c.live)placeSound('build');if(want&&c.live)puff(dockW(DOCK_L/2,0).x,dockW(DOCK_L/2,0).z,'#c98d5a',18)}}
  if(c.gp!=null){game.gOv=new Map(Object.entries(unpackGround(c.gp)));renderGround()}
  else if(c.ground||c.paths){game.gOv=new Map(Object.entries(c.ground||{}));if(c.paths)for(const q of c.paths)game.gOv.set(q[0]+','+q[1],'path');renderGround()}
- if(c.trees){game.treeEd={rm:(c.trees.rm||[]).slice(),add:(c.trees.add||[]).map((a: any)=>a.slice())};applyTrees()}
+ if(c.trees){game.treeEd={rm:(c.trees.rm||[]).slice(),add:(c.trees.add||[]).map((a: string | any[])=>a.slice())};applyTrees()}
  if(JSON.stringify(was)!==JSON.stringify(game.civic.th)){removeTownhall();if(game.civic.th)addTownhall(game.civic.th,!was&&!!c.live)}
  if(c.fence&&typeof c.fence==='object'){game.fenceMap=new Map(Object.entries(c.fence).map(([k,v])=>[k,+(v as number)]));renderFence()}game.civic.fence=Object.fromEntries(game.fenceMap);renderObjs(!!c.live);saveLocalCivic();
  syncCivicItem();if(bagOpen)renderBag()}
@@ -78,7 +78,7 @@ export function syncCivicItem(){if(!game.island||game.island.title)return;const 
  {const d=game.P.inv.indexOf('dock');if(d>=0&&(game.civic.dock!==null||roleOf(myId())!=='mayor')){game.P.inv[d]=null;if(game.P.eq==='dock')equip(null)}}
  if(!isIslander())for(const q of PERMITS){const k=game.P.inv.indexOf(q.k);if(k>=0){game.P.inv[k]=null;if(game.P.eq===q.k)equip(null)}}/* permits are for islanders */
  store.set('th_player',game.P)}
-export function addTownhall(t: any,pop: any){game.mapV++;const g=townhallMesh(false);g.position.set(t.x,groundY(t.x,t.z),t.z);islandG.add(g);
+export function addTownhall(t: any,pop: boolean){game.mapV++;const g=townhallMesh(false);g.position.set(t.x,groundY(t.x,t.z),t.z);islandG.add(g);
  const lab=document.createElement('div') as HTMLDivElement & { y: number };lab.className='htag hide townhall';lab.textContent='Town Hall';$('#app').appendChild(lab);lab.y=g.position.y+5.9;
  const cols=[];for(let dx=-3.1;dx<=3.11;dx+=.62){cols.push({x:t.x+dx,z:t.z+.35,r:.95,townhall:true},{x:t.x+dx,z:t.z-.75,r:.95,townhall:true})}for(let dx=-3.3;dx<=3.31;dx+=.6)cols.push({x:t.x+dx,z:t.z+1.6,r:.4,townhall:true});/* walls and the whole porch: you stand on the steps, never inside a pillar */game.colliders.push(...cols);
  game.townhall={townhall:true,nohit:true,g,lab,cols,x:t.x,z:t.z};if(pop){placeSound('build');puff(t.x,t.z+2,'#ffc93c',26);puff(t.x+2,t.z+2,'#ffffff',14)}}
@@ -92,7 +92,7 @@ cv.addEventListener('pointermove',e=>{if(pmOn()&&game.mode==='play')pmMove(e)});
 $('#twPermits').onclick=()=>twView('twPerm');
 $('#twNew').onclick=()=>twView('twCons');
 $('#mTown').addEventListener('click',e=>{if((e.target as Element).closest<HTMLElement>('[data-twback]'))twView('twMain');
- const bk=(e.target as Element).closest<HTMLElement>('[data-back]');if(bk){const k=bk.dataset.back!,i=game.P.inv.indexOf(k);if(i>=0){if(game.P.eq===k)equip(null);game.P.inv[i]=null;game.P.newI=(game.P.newI||[]).filter((x: any)=>x!==k);store.set('th_player',game.P);renderBag();renderEq();tapSound()}renderPermits();renderCons();return}/* tapping "In your pockets" hands it back */
+ const bk=(e.target as Element).closest<HTMLElement>('[data-back]');if(bk){const k=bk.dataset.back!,i=game.P.inv.indexOf(k);if(i>=0){if(game.P.eq===k)equip(null);game.P.inv[i]=null;game.P.newI=(game.P.newI||[]).filter((x)=>x!==k);store.set('th_player',game.P);renderBag();renderEq();tapSound()}renderPermits();renderCons();return}/* tapping "In your pockets" hands it back */
  {const b=(e.target as Element).closest<HTMLElement>('[data-take]');if(b&&b.dataset.take==='dock'){if(roleOf(myId())!=='mayor'||game.civic.dock!==null||game.P.inv.includes('dock'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}game.P.inv[j]='dock';grantItem(null,j);renderCons();return}}
  const b=(e.target as Element).closest<HTMLElement>('[data-take]');if(b&&b.dataset.take==='npchome'){if(roleOf(myId())!=='mayor'||(game.civic.npc&&game.civic.npc.thomas)||game.P.inv.includes('npchome'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}game.P.inv[j]='npchome';grantItem(null,j);renderCons();return}
  if(b&&OBJ_OF(b.dataset.take)){const k=b.dataset.take!;if(game.P.inv.includes(k))return;if((game.civic.objs||[]).length>=OBJ_MAX){toast('This island has all the decorations it can hold');return}const j=freeSlot();if(j<0){toast('Your pockets are full');return}game.P.inv[j]=k;grantItem(null,j);renderCons();return}

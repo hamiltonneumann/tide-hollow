@@ -18,6 +18,7 @@ import { renderHUD } from '../net/party';
 import { gp } from '../core/keys';
 import { makeMe } from '../entities/player';
 import { equip, bagOpen, toggleBag } from './inventory';
+import type { Member } from '../core/types';
 
 /* ---------- passport: tap a name at the top ---------- */
 export function myHomeIsland(){return Object.values(DB.islands()).filter(i=>i.owner===game.P.id||(NET.pid&&i.owner===NET.pid)).sort((a,b)=>(b.created||0)-(a.created||0))[0]||null}
@@ -30,27 +31,27 @@ export function passScene(){if(PS.r)return;PS.r=new THREE.WebGLRenderer({antiali
  el.addEventListener('pointerdown',e=>{PS.drag=gp(e).x;el.setPointerCapture(e.pointerId)});
  el.addEventListener('pointermove',e=>{if(PS.drag===null)return;const x=gp(e).x;PS.yaw+=(x-PS.drag)*.014;PS.drag=x});
  el.addEventListener('pointerup',()=>PS.drag=null);el.addEventListener('pointercancel',()=>PS.drag=null)}
-export const friends=()=>game.P.friends||(game.P.friends=[]),isFriend=(id: string)=>friends().some((f: any)=>f.id===id);
-export const fmtSeen=(t: any)=>{if(!t)return'A while ago';const d=new Date(t),n=new Date(),hm=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+export const friends=()=>game.P.friends||(game.P.friends=[]),isFriend=(id: string)=>friends().some((f)=>f.id===id);
+export const fmtSeen=(t: string | number | Date)=>{if(!t)return'A while ago';const d=new Date(t),n=new Date(),hm=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
  if(d.toDateString()===n.toDateString())return'Today, '+hm;const y=new Date(+n-864e5);if(d.toDateString()===y.toDateString())return'Yesterday, '+hm;return d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+', '+hm};
-export function friendSnap(pl: any){return{id:pl.id,name:pl.name,app:pl.app,home:pl.home||'',level:pl.level||1,seen:Date.now()}}
+export function friendSnap(pl: Member){return{id:pl.id,name:pl.name,app:pl.app,home:pl.home||'',level:pl.level||1,seen:Date.now()}}
 // friends you're playing with keep their saved passport up to date
 export let fSync=0;
 export function syncFriends(dt: number){fSync-=dt;if(fSync>0||!game.P||!game.P.friends||!game.P.friends.length)return;fSync=5;let ch=false;
- for(const pl of game.party){if(pl.you)continue;const i=game.P.friends.findIndex((f: any)=>f.id===pl.id);if(i>=0){game.P.friends[i]={...game.P.friends[i],...friendSnap(pl)};ch=true}}if(ch)store.set('th_player',game.P)}
+ for(const pl of game.party){if(pl.you)continue;const i=game.P.friends.findIndex((f)=>f.id===pl.id);if(i>=0){game.P.friends[i]={...game.P.friends[i],...friendSnap(pl)};ch=true}}if(ch)store.set('th_player',game.P)}
 export function renderFriendBtn(){const b=$('#pFriend'),id=PS.id;b.classList.toggle('hide',!id||PS.you);if(!id||PS.you)return;
  const f=isFriend(id);b.className='btn '+(PS.unf?'':f?'ghost':'sun');b.textContent=PS.unf?'Remove friend?':f?'★ Friends':'+ Add Friend'}
 $('#pFriend').onclick=()=>{const id=PS.id;if(!id)return;
  if(!isFriend(id)){const pl=game.party.find(p=>p.id===id);if(!pl)return;friends().push({...friendSnap(pl),added:Date.now()});save('friend');toast(pl.name+' is now your friend!');PS.unf=false}
  else if(!PS.unf){PS.unf=true;clearTimeout(PS.unfT);PS.unfT=setTimeout(()=>{PS.unf=false;renderFriendBtn()},3000)}
- else{const f=friends().find((f: any)=>f.id===id);game.P.friends=friends().filter((f: any)=>f.id!==id);save('friend');toast('Removed '+(f?f.name:'them')+' from friends');PS.unf=false;if(!$('#mFList').dataset.from)renderFList()}
+ else{const f=friends().find((f)=>f.id===id);game.P.friends=friends().filter((f)=>f.id!==id);save('friend');toast('Removed '+(f?f.name:'them')+' from friends');PS.unf=false;if(!$('#mFList').dataset.from)renderFList()}
  renderFriendBtn()};
 export function renderFList(){const fl=friends(),el=$('#flist');$('#bSim').classList.toggle('hide',NET.on||!game.island||game.party.length>=4);
  if(!fl.length){el.innerHTML='<p class="fempty">No friends yet. Tap a player\'s name at the top of the screen to open their passport, then press Add Friend.</p>';return}
- el.innerHTML=fl.slice().sort((a: any,b: any)=>(+game.party.some(p=>p.id===b.id)-+game.party.some(p=>p.id===a.id))||a.name.localeCompare(b.name)).map((f: any)=>{const a=fixApp({...(f.app||{})}),here=game.party.some(p=>p.id===f.id);
+ el.innerHTML=fl.slice().sort((a,b)=>(+game.party.some(p=>p.id===b.id)-+game.party.some(p=>p.id===a.id))||a.name.localeCompare(b.name)).map((f)=>{const a=fixApp({...(f.app||{})}),here=game.party.some(p=>p.id===f.id);
   return`<button class="btn ghost frow" data-fid="${esc(f.id)}"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="fi"><span class="fn">${esc(f.name)}</span><span class="fh">${esc(f.home||'Home island not set')}</span></div>${here?'<span class="on">● Here now</span>':''}</button>`}).join('')}
 $('#flist').addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('[data-fid]');if(b)openPassport(b.dataset.fid!)});
-export function openPassport(id: string){let pl=game.party.find(p=>p.id===id),off=null;if(!pl){off=friends().find((f: any)=>f.id===id);if(!off)return;pl=off}passScene();
+export function openPassport(id: string){let pl=game.party.find(p=>p.id===id),off=null;if(!pl){off=friends().find((f)=>f.id===id);if(!off)return;pl=off}passScene();
  const you=!!pl!.you,app=you?game.P.app:pl!.app,name=you?(game.P.username||'You'):pl!.name,home=you?myHome():pl!.home;PS.id=id;PS.you=you;PS.unf=false;
  if(PS.c)PS.scene.remove(PS.c.g);PS.c=buildChar(app||{});setHeld(PS.c,you?game.P.eq:pl!.c&&pl!.c.heldK);PS.scene.add(PS.c.g);PS.yaw=-.35;
  $('#pName').textContent=name!;$('#pHome').textContent=home||'Not set yet';$('#pHomeEdit').classList.toggle('hide',!(you&&myHomeIsland()));$('#pHomeForm').classList.add('hide');$('#pHome').classList.remove('hide');$('#pLv').textContent=you?game.P.level:pl!.level;
@@ -68,12 +69,12 @@ export function renderPassport(dt: number){if(!PS.open||!PS.c)return;if($('#mPas
 $('#bSet').onclick=()=>{$<HTMLInputElement>('#setSound').checked=game.P.set.sound!==false;$<HTMLInputElement>('#setBag').checked=!!game.P.set.keepBag;openModal('mSet')};
 $('#setSound').onchange=e=>{game.P.set.sound=(e.target as HTMLInputElement).checked;store.set('th_player',game.P);if(game.P.set.sound)tapSound()};
 $('#setBag').onchange=e=>{game.P.set.keepBag=(e.target as HTMLInputElement).checked;store.set('th_player',game.P)};
-export function bagPick(k: any){equip(k);if(!game.P.set.keepBag&&bagOpen)toggleBag(false)}
+export function bagPick(k: string | null | undefined){equip(k);if(!game.P.set.keepBag&&bagOpen)toggleBag(false)}
 export function openMine(){const m=game.party.find(p=>p.you);if(m&&game.mode==='play')openPassport(m.id)}
 /* the mayor renames their home island */
 $('#pHomeEdit').onclick=()=>{const h=myHomeIsland();if(!h)return;$('#pHome').classList.add('hide');$('#pHomeEdit').classList.add('hide');const f=$('#pHomeForm'),i=$<HTMLInputElement>('#pHomeIn');f.classList.remove('hide');i.value=h.name||'';i.focus();i.select()};
 $('#pHomeForm').addEventListener('submit',async e=>{e.preventDefault();const h=myHomeIsland(),n=$<HTMLInputElement>('#pHomeIn').value.replace(/[^\w ]/g,'').replace(/\s+/g,' ').trim().slice(0,20),b=(e.target as Element).querySelector('button')!;if(!h||!n)return;
- const done=(nm: any)=>{h.name=nm;DB.putIsland(h);if(game.island&&game.island.code===h.code){game.island.name=nm;renderHUD()}$('#pHome').textContent=nm;$('#pStamp').textContent=nm;$('#pHomeForm').classList.add('hide');$('#pHome').classList.remove('hide');$('#pHomeEdit').classList.remove('hide');toast('Your island is now called '+nm)};
+ const done=(nm: string | null)=>{h.name=nm;DB.putIsland(h);if(game.island&&game.island.code===h.code){game.island.name=nm!;renderHUD()}$('#pHome').textContent=nm;$('#pStamp').textContent=nm;$('#pHomeForm').classList.add('hide');$('#pHome').classList.remove('hide');$('#pHomeEdit').classList.remove('hide');toast('Your island is now called '+nm)};
  if(n===h.name)return done(n);if(!NET.on)return done(n);b.disabled=true;
  try{const r=await NET.api('/api/island/'+encodeURIComponent(h.code)+'/rename',{token:NET.token,name:n});done(r.name)}catch(err: any){toast(err.message==='sheet_update_needed'?'Renaming islands isn\'t switched on yet':err.message==='not_mayor'?'Only the mayor can rename it':'Could not rename: '+err.message)}finally{b.disabled=false}});
 $('#pEdit').onclick=()=>{$('.pnrow').classList.add('hide');const f=$('#pNameForm'),i=$<HTMLInputElement>('#pNameIn');f.classList.remove('hide');i.value=(game.P.username||'').trim();i.focus();i.select()};
