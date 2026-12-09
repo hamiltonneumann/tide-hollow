@@ -1,6 +1,6 @@
+// @ts-nocheck
 // What an islander can look like: options for the character builder, clothes, and fixing up older saved looks.
 // Moved out of main.ts unchanged (migration phase 2).
-// @ts-nocheck
 import { pick } from '../core/util';
 
 export const OPT={gender:['boy','girl']};

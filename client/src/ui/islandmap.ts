@@ -38,7 +38,7 @@ export function mapTool(){if(game.mode!=='play'||!game.me||game.paused)return;if
 export function openMap(){if(game.mapOpen||game.mode!=='play'||!game.me||game.me.c.swim||game.me.jy>0)return;if(game.P.eq==='camera')equip(null);toggleBag(false);toggleEmotes(false);stopEmote();if(game.P.eq==='sign')equip(null);
  if(game.thomas&&game.thomas.talk>0){game.thomas.talk=0;$('#bubble').classList.add('hide')}game.mapOpen=true;game.me.c.map=true;mapT=0;renderEq();mapLook.x=mapLook.y=0;mapLook.on=false;mapLook.k=0;drawMap();NET.fx(8,1)}
 export function closeMap(){if(!game.mapOpen)return;game.mapOpen=false;renderEq();if(game.me){game.me.c.map=false;game.me.c.head.visible=true}NET.fx(8,0)}
-addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||game.mode!=='play'||game.paused)return;
+addEventListener('keydown',e=>{if((e.target as HTMLElement).tagName==='INPUT'||(e.target as HTMLElement).tagName==='TEXTAREA'||game.mode!=='play'||game.paused)return;
  if(e.code==='KeyM'){e.stopImmediatePropagation();mapTool()}else if(e.code==='Escape'&&game.mapOpen){e.stopImmediatePropagation();closeMap()}},true);
 export const MS=5.15,MCX=MW/2,MCY=MH/2+16,mX=x=>MCX+x*MS,mY=z=>MCY+z*MS;
 export function mapFont(px,w){return(w||700)+' '+px+'px '+getComputedStyle(document.body).fontFamily}
@@ -116,7 +116,7 @@ export function updateMarker(){const el=$('#markArrow');if(!game.mark||!game.me|
  V.set(game.me.pos.x,game.me.pos.y+.6,game.me.pos.z).project(cam);const sx=(V.x*.5+.5)*gW(),sy=(-V.y*.5+.5)*gH();
  V.set(game.mark.x,groundY(game.mark.x,game.mark.z),game.mark.z).project(cam);const tx=(V.x*.5+.5)*gW(),ty=(-V.y*.5+.5)*gH();
  const a=Math.atan2(ty-sy,tx-sx),R=Math.min(86,gH()*.2);el.classList.remove('hide');
- el.style.left=(sx+Math.cos(a)*R)+'px';el.style.top=(sy+Math.sin(a)*R)+'px';el.firstChild.style.transform=`rotate(${a}rad)`;el.lastChild.textContent=Math.round(d)+' m'}
+ el.style.left=(sx+Math.cos(a)*R)+'px';el.style.top=(sy+Math.sin(a)*R)+'px';(el.firstChild as HTMLElement).style.transform=`rotate(${a}rad)`;el.lastChild.textContent=Math.round(d)+' m'}
 export function updateMap(dt){if(!game.me)return;const anyOpen=game.mapOpen||game.bots.some(b=>b.c&&b.c.map);
  if(anyOpen){mapT-=dt;if(mapT<=0){mapT=.12;drawMap()}}
  // over-the-shoulder view: hide your own head and name once the camera is right behind it

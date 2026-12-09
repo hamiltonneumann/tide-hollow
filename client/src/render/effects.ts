@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* Effects (phase 2 split from main.ts, code moved verbatim): particles, puffs, sparks and floating text. */
 import * as THREE from 'three';
 import { scene } from './scene';

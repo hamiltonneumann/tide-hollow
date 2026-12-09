@@ -10,7 +10,7 @@ import { OL } from '../render/materials';
 // Always sideways: a portrait touch screen turns the whole game 90 degrees, so it plays the same as landscape.
 // iPhone home-screen app: iOS reports a viewport one status bar too short while the page is drawn from the very top,
 // which left a blank strip and put the clock under the status bar. There the screen size is the truth.
-export const IOS_APP=navigator.standalone===true;
+export const IOS_APP=(navigator as any).standalone===true;
 game.VW=innerWidth;
 game.VH=innerHeight;
 export function measure(){let w=innerWidth,h=innerHeight;const v=window.visualViewport;if(v){w=Math.max(w,Math.round(v.width));h=Math.max(h,Math.round(v.height))}
@@ -41,4 +41,4 @@ document.addEventListener('dblclick',e=>e.preventDefault());
 document.addEventListener('selectstart',e=>{if(!isField(e.target))e.preventDefault()});
 document.addEventListener('contextmenu',e=>{if(!isField(e.target))e.preventDefault()});
 document.addEventListener('touchstart',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
-{let lastEnd=0;document.addEventListener('touchend',e=>{const n=e.timeStamp;if(n-lastEnd<350&&!isField(e.target)&&!e.target.closest('button,#crows'))e.preventDefault();lastEnd=n},{passive:false})}
+{let lastEnd=0;document.addEventListener('touchend',e=>{const n=e.timeStamp;if(n-lastEnd<350&&!isField(e.target)&&!(e.target as Element).closest('button,#crows'))e.preventDefault();lastEnd=n},{passive:false})}
