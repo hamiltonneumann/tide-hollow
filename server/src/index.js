@@ -1,13 +1,7 @@
 // Tidehollow room server.
 // World epoch (hamilton 2026-12-06 full reset): islands live in Durable Objects named WORLD + code, so bumping it starts every island fresh. Player data is untouched.
 const WORLD = 'w2:';
-// painted ground, packed (efficiency pass 2026-12-07): one letter per 1 m cell of the 96x96 grid, run-length encoded ("812.3p40.") so the whole island is a few hundred bytes
-const GN = 96, GO = 48, GCODE = { path: 'p', cobble: 'c', grass: 'g', sand: 's', water: 'w' }, GNAME = { p: 'path', c: 'cobble', g: 'grass', s: 'sand', w: 'water' };
-function packGround(obj) { const a = new Array(GN * GN).fill('.'); for (const k in obj) { const [x, z] = k.split(',').map(Number), i = (z + GO) * GN + (x + GO); if (x >= -GO && x < GO && z >= -GO && z < GO && GCODE[obj[k]]) a[i] = GCODE[obj[k]]; }
-  let out = '', run = 1; for (let i = 1; i <= a.length; i++) { if (i < a.length && a[i] === a[i - 1]) run++; else { out += run + a[i - 1]; run = 1; } } return out; }
-function unpackGround(str) { const obj = {}; let i = 0; for (const m of String(str || '').matchAll(/(\d+)([.a-z])/g)) { const n = +m[1], c = m[2]; if (c !== '.' && GNAME[c]) for (let j = 0; j < n; j++) { const k = i + j; obj[(k % GN - GO) + ',' + (Math.floor(k / GN) - GO)] = GNAME[c]; } i += n; if (i > GN * GN) break; } return obj; }
 const OBJ_KINDS = ['bridge', 'fountain', 'lamp'];
-const rotOf = v => { const r = +v; return Number.isFinite(r) ? Math.round((((r % 6.2832) + 6.2832) % 6.2832) * 100) / 100 : 0; };
 const NPC_IDS = ['thomas'];
 // island NPCs pin notes on the town hall board now and then, in character (hamilton 2026-12-07)
 const NPC_NOTES = { thomas: ["Lost: one sunny nap spot. Last seen by the dock. Reward: a purr.", "Reminder: the palms on {island}'s beach are best for napping between 2 and 4.", "Fish of the week: whoever catches it, please share. I'm not asking for me. (I am.)", "Please do not move my favourite rock. You know which one.", "Town meeting idea: more benches in the sun.", "Found: one shiny shell. It is mine now. Finders keepers.", "Paths are nice, but have you tried walking on warm sand? Highly recommend.", "If you hear singing at night, it's the crickets. Not me. Definitely not me.", "Welcome to all new islanders! Say hi to the cat. I am the cat.", "The tide comes in and out every day and nobody asks how it's doing. How are you, tide?", "Pond rules: no splashing the cat.", "Trees make shade. Shade makes naps. Plant more trees. Thank you.", "To whoever left a fish by the town hall: I know nothing about where it went.", "Today's weather report: warm, breezy, perfect for doing nothing.", "Help wanted: someone to throw a stick. I will not fetch it.", "{island} is the best island. I have checked all of them. (I have checked one.)", "Look at the stars tonight. I'll be up on a roof somewhere, judging them.", "Please wave when you pass me. I will pretend not to notice. I notice.", "Beach cleanup sign-up: ____ ____ ____ (Thomas will supervise)", "The mayor is doing a great job. This note was not written in exchange for a snack."] }; // NPCs the mayor can build a home for
@@ -16,6 +10,7 @@ const NPC_NOTES = { thomas: ["Lost: one sunny nap spot. Last seen by the dock. R
 //   (all data goes through the Google Sheets Apps Script API)
 // - /ws/<CODE>: live room for one island, run by the Island Durable Object
 import { DurableObject } from 'cloudflare:workers';
+import { GN, GO, GCODE, GNAME, packGround, unpackGround, rotOf, clean, normCode, TOKEN_DAYS, b64u, hmac, signToken, verifyToken, appFromRow, isAdmin, memberFromRow, lookRow } from './lib.js';
 
 const DROP_LIFE_MS = 5 * 60e3;
 const MAX_PLAYERS = 4;
@@ -23,8 +18,6 @@ const AUTOSAVE_MS = 3 * 60 * 1000;
 const CODE_RE = /^[A-Z0-9]{4}-[A-Z0-9]{4}$/;
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } });
-const clean = (s, n) => String(s ?? '').replace(/[^\w ]/g, '').slice(0, n).trim();
-const normCode = c => { const v = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return v.slice(0, 4) + '-' + v.slice(4, 8); };
 
 async function sheets(env, action, data) {
   if (!env.SHEETS_URL || !env.SHEETS_SECRET) throw new Error('server not configured: SHEETS_URL / SHEETS_SECRET missing');
@@ -36,19 +29,6 @@ async function sheets(env, action, data) {
   return out.data;
 }
 
-// ---- session tokens: "<player_id>.<expiry>.<hmac>", signed with the server-only SHEETS_SECRET ----
-const TOKEN_DAYS = 60;
-const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-async function hmac(env, msg) {
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode('tidehollow-session:' + env.SHEETS_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  return b64u(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(msg)));
-}
-async function signToken(env, pid) { const body = pid + '.' + (Date.now() + TOKEN_DAYS * 864e5); return body + '.' + await hmac(env, body); }
-async function verifyToken(env, tok) {
-  const parts = String(tok || '').split('.');
-  if (parts.length !== 3 || !/^p_[A-Za-z0-9]{4,20}$/.test(parts[0]) || !(+parts[1] > Date.now())) return null;
-  return (await hmac(env, parts[0] + '.' + parts[1])) === parts[2] ? parts[0] : null;
-}
 // Google ID token check (Google's tokeninfo endpoint validates the signature; we check audience, issuer and expiry).
 async function googleSub(env, credential) {
   const r = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(credential));
@@ -58,11 +38,6 @@ async function googleSub(env, credential) {
   if (t.iss !== 'accounts.google.com' && t.iss !== 'https://accounts.google.com') return null;
   if (!(+t.exp * 1000 > Date.now())) return null;
   return t.sub || null;
-}
-function appFromRow(l) {
-  if (!l || !(l.head || l.skin)) return null;
-  return { height: +l.height || 1, head: l.head, skin: l.skin, hair: l.hair, hairC: l.hair_color, brows: l.brows, eyes: l.eyes, gender: l.eyes === 'girl' ? 'girl' : 'boy', eyeC: l.eye_color,
-    nose: l.nose, mouth: l.mouth, wear: l.eyewear, wearC: l.eyewear_color, top: l.top, topC: l.top_color, botC: l.bottom_color, shoeC: l.shoe_color };
 }
 async function session(env, google_sub) {
   const { player_id } = await sheets(env, 'login', { google_sub });
@@ -795,16 +770,4 @@ export class Mailbox extends DurableObject {
   }
 }
 
-function isAdmin(role) { return role === 'mayor' || role === 'co_mayor'; }
-function memberFromRow(m) {
-  const num = v => (v === '' || v == null || !Number.isFinite(+v)) ? null : +v;
-  const hx = num(m.house_x), hz = num(m.house_z);
-  return { name: String(m.username || ''), role: String(m.role) === 'resident' ? 'islander' : ['co_mayor', 'islander', 'banned'].includes(String(m.role)) ? String(m.role) : 'visitor', kicks: +m.kicks || 0,
-    ready: String(m.house_ready).toUpperCase() === 'TRUE', style: m.roof_color || m.wall_color || m.mail_color ? { roof: String(m.roof_color || ''), wall: String(m.wall_color || ''), mail: String(m.mail_color || '') } : null, house: hx != null && hz != null ? { x: hx, z: hz, rot: num(m.house_rot) || 0 } : null };
-}
 
-function lookRow(p) {
-  const a = p.app || {};
-  return { player_id: p.id, height: a.height, head: a.head, skin: a.skin, hair: a.hair, hair_color: a.hairC, brows: a.brows, eyes: a.gender || a.eyes, eye_color: a.eyeC, /* the sheet's old eyes column now carries boy/girl */
-    nose: a.nose, mouth: a.mouth, eyewear: a.wear, eyewear_color: a.wearC, top: a.top, top_color: a.topC, bottom_color: a.botC, shoe_color: a.shoeC };
-}

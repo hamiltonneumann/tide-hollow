@@ -1,0 +1,40 @@
+// Pure helpers for the room server: the ground codec, input cleaning, session tokens and sheet-row mapping.
+// Kept apart from index.js (which needs the Workers runtime) so they can be unit-tested in Node.
+// painted ground, packed (efficiency pass 2026-12-07): one letter per 1 m cell of the 96x96 grid, run-length encoded ("812.3p40.") so the whole island is a few hundred bytes
+export const GN = 96, GO = 48, GCODE = { path: 'p', cobble: 'c', grass: 'g', sand: 's', water: 'w' }, GNAME = { p: 'path', c: 'cobble', g: 'grass', s: 'sand', w: 'water' };
+export function packGround(obj) { const a = new Array(GN * GN).fill('.'); for (const k in obj) { const [x, z] = k.split(',').map(Number), i = (z + GO) * GN + (x + GO); if (x >= -GO && x < GO && z >= -GO && z < GO && GCODE[obj[k]]) a[i] = GCODE[obj[k]]; }
+  let out = '', run = 1; for (let i = 1; i <= a.length; i++) { if (i < a.length && a[i] === a[i - 1]) run++; else { out += run + a[i - 1]; run = 1; } } return out; }
+export function unpackGround(str) { const obj = {}; let i = 0; for (const m of String(str || '').matchAll(/(\d+)([.a-z])/g)) { const n = +m[1], c = m[2]; if (c !== '.' && GNAME[c]) for (let j = 0; j < n; j++) { const k = i + j; obj[(k % GN - GO) + ',' + (Math.floor(k / GN) - GO)] = GNAME[c]; } i += n; if (i > GN * GN) break; } return obj; }
+export const rotOf = v => { const r = +v; return Number.isFinite(r) ? Math.round((((r % 6.2832) + 6.2832) % 6.2832) * 100) / 100 : 0; };
+export const clean = (s, n) => String(s ?? '').replace(/[^\w ]/g, '').slice(0, n).trim();
+export const normCode = c => { const v = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return v.slice(0, 4) + '-' + v.slice(4, 8); };
+// ---- session tokens: "<player_id>.<expiry>.<hmac>", signed with the server-only SHEETS_SECRET ----
+export const TOKEN_DAYS = 60;
+export const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+export async function hmac(env, msg) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode('tidehollow-session:' + env.SHEETS_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return b64u(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(msg)));
+}
+export async function signToken(env, pid) { const body = pid + '.' + (Date.now() + TOKEN_DAYS * 864e5); return body + '.' + await hmac(env, body); }
+export async function verifyToken(env, tok) {
+  const parts = String(tok || '').split('.');
+  if (parts.length !== 3 || !/^p_[A-Za-z0-9]{4,20}$/.test(parts[0]) || !(+parts[1] > Date.now())) return null;
+  return (await hmac(env, parts[0] + '.' + parts[1])) === parts[2] ? parts[0] : null;
+}
+export function appFromRow(l) {
+  if (!l || !(l.head || l.skin)) return null;
+  return { height: +l.height || 1, head: l.head, skin: l.skin, hair: l.hair, hairC: l.hair_color, brows: l.brows, eyes: l.eyes, gender: l.eyes === 'girl' ? 'girl' : 'boy', eyeC: l.eye_color,
+    nose: l.nose, mouth: l.mouth, wear: l.eyewear, wearC: l.eyewear_color, top: l.top, topC: l.top_color, botC: l.bottom_color, shoeC: l.shoe_color };
+}
+export function isAdmin(role) { return role === 'mayor' || role === 'co_mayor'; }
+export function memberFromRow(m) {
+  const num = v => (v === '' || v == null || !Number.isFinite(+v)) ? null : +v;
+  const hx = num(m.house_x), hz = num(m.house_z);
+  return { name: String(m.username || ''), role: String(m.role) === 'resident' ? 'islander' : ['co_mayor', 'islander', 'banned'].includes(String(m.role)) ? String(m.role) : 'visitor', kicks: +m.kicks || 0,
+    ready: String(m.house_ready).toUpperCase() === 'TRUE', style: m.roof_color || m.wall_color || m.mail_color ? { roof: String(m.roof_color || ''), wall: String(m.wall_color || ''), mail: String(m.mail_color || '') } : null, house: hx != null && hz != null ? { x: hx, z: hz, rot: num(m.house_rot) || 0 } : null };
+}
+export function lookRow(p) {
+  const a = p.app || {};
+  return { player_id: p.id, height: a.height, head: a.head, skin: a.skin, hair: a.hair, hair_color: a.hairC, brows: a.brows, eyes: a.gender || a.eyes, eye_color: a.eyeC, /* the sheet's old eyes column now carries boy/girl */
+    nose: a.nose, mouth: a.mouth, eyewear: a.wear, eyewear_color: a.wearC, top: a.top, top_color: a.topC, bottom_color: a.botC, shoe_color: a.shoeC };
+}
