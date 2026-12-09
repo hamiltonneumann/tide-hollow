@@ -4,6 +4,7 @@
 import { clamp } from '../core/util';
 import { game } from '../core/state';
 import { ROOM, onDock, onRamp, shapeF, G_SEA, G_PATH, G_COBBLE, G, gCell, landY, isSwim } from '../world/terrain';
+import { WX, hostMinutes } from '../world/sky';
 
 // How the engine works (moved with it from main.ts):
 /* ---------- moving sounds (hamilton 2026-12-07): a footstep per ground, swim strokes, jump, landing. All made on the fly, no audio files ----------
@@ -21,8 +22,6 @@ import { ROOM, onDock, onRamp, shapeF, G_SEA, G_PATH, G_COBBLE, G, gCell, landY,
 /* building: a sound per permit, shovel digs, hammer-and-chime for finished buildings, a swoosh for picking one up */
 /* ambient island: waves louder near the shore, a soft breeze, birds by day, crickets at night; hushed indoors */
 
-/* main.ts still owns the weather state and the host clock; it fills these in */
-export const sndHooks = {};
 export const audio = { AC: null }
 export const SND={master:null,bank:{},live:0,q:[],MAX:24,PER:10,warm:null};
 ['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{try{audio.AC=audio.AC||new(window.AudioContext||window.webkitAudioContext)();if(audio.AC.state!=='running')audio.AC.resume()}catch(e){}},{passive:true}));
@@ -90,9 +89,9 @@ export function ambTick(dt){AMB.acc+=dt;if(AMB.acc<.25)return;const step=AMB.acc
    const mk=(type,f,q)=>{const s=audio.AC.createBufferSource();s.buffer=b;s.loop=true;const bf=audio.AC.createBiquadFilter();bf.type=type;bf.frequency.value=f;bf.Q.value=q;const g=audio.AC.createGain();g.gain.value=0;s.connect(bf);bf.connect(g);g.connect(SND.master);s.start();return[g,bf]};
    [AMB.wg,AMB.wf]=mk('lowpass',520,.6);[AMB.bg,AMB.bf]=mk('bandpass',380,.4);[AMB.rg,AMB.rf]=mk('highpass',1400,.5)}
   const set=(p,v,k)=>{if(!isFinite(v))return;p.cancelScheduledValues(t);p.setTargetAtTime(v,t,k)};
-  if(!play){set(AMB.wg.gain,0,.3);set(AMB.bg.gain,0,.3);set(AMB.rg.gain,0,.3);return}set(AMB.rg.gain,(game.indoor?.006:.03)*sndHooks.WX.k.r*(1+sndHooks.WX.k.s*.6),.8);/* rain on the roof, or all around you */
+  if(!play){set(AMB.wg.gain,0,.3);set(AMB.bg.gain,0,.3);set(AMB.rg.gain,0,.3);return}set(AMB.rg.gain,(game.indoor?.006:.03)*WX.k.r*(1+WX.k.s*.6),.8);/* rain on the roof, or all around you */
   const inside=!!game.indoor,d=Math.hypot(game.me.pos.x,game.me.pos.z),shore=clamp(1-(37*shapeF(Math.atan2(game.me.pos.z,game.me.pos.x))-d)/22,.15,1),swell=.5+.5*Math.sin(game.T*.42)*Math.sin(game.T*.17+1);
-  set(AMB.wg.gain,inside?.004:.01+.035*shore*(.45+.55*swell),.3);set(AMB.wf.frequency,380+520*swell,.4);set(AMB.bg.gain,inside?.002:(.007+.006*Math.sin(game.T*.23))*(1+sndHooks.WX.k.s*3),.5);
-  if(inside)return;const m=sndHooks.hostMinutes(),day=m>390&&m<1170,night=m>1230||m<330;
+  set(AMB.wg.gain,inside?.004:.01+.035*shore*(.45+.55*swell),.3);set(AMB.wf.frequency,380+520*swell,.4);set(AMB.bg.gain,inside?.002:(.007+.006*Math.sin(game.T*.23))*(1+WX.k.s*3),.5);
+  if(inside)return;const m=hostMinutes(),day=m>390&&m<1170,night=m>1230||m<330;
   if(day&&(AMB.bird-=step)<=0){AMB.bird=3+Math.random()*7;sfx('bird',1,.8+Math.random()*.45)}
   if(night&&(AMB.crk-=step)<=0){AMB.crk=.7+Math.random()*.9;sfx('cricket',1,rr(.03))}}catch(e){}}

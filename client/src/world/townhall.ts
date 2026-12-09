@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { tm, mesh, addOutline } from '../render/materials';
-import { feltify } from '../main';
+import { feltify } from '../render/felt';
 import { roleOf, myId } from '../town/roles';
 
 /* ---------- town hall + sand paths (hamilton, 2026-12-06) ----------

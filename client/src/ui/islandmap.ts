@@ -12,7 +12,10 @@ import { gW, gH } from '../core/screen';
 import { cam } from '../render/scene';
 import { tapSound } from '../audio/sound';
 import { haptic } from './tactile';
-import { toast, equip, toggleBag, toggleEmotes, stopEmote, renderEq, signs, V } from '../main';
+import { toggleEmotes, stopEmote } from '../entities/emotes';
+import { signs } from '../world/signs';
+import { equip, toggleBag, renderEq } from './inventory';
+import { toast, V } from '../entities/critters';
 
 /* ---------- island map ---------- */
 // Pull out a paper map: the camera moves in over your shoulder and the map shows the island, signs, Thomas and everyone here. Walking puts it away.

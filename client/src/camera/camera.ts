@@ -11,9 +11,10 @@ import { stage } from '../render/stage';
 import { view } from './view';
 import { MAPW, MAPH, mapLook } from '../ui/map';
 import { ROOM, HALLR, DOCK_L, dockW, groundY, isSwim, shapeF, SWIM_AT, onDock } from '../world/terrain';
+import { pmOn } from '../world/permits';
+import { homeDoorNear } from '../world/rooms';
+import { allHomes } from '../town/roles';
 
-/** Game features the camera asks about that still live in main.ts; main.ts fills these in at start-up. */
-export const camHooks: { pmOn: () => boolean; homeDoorNear: () => any; allHomes: () => any[] } = {} as any;
 
 export const sm=t=>t*t*(3-2*t),V2=new THREE.Vector3();
 export const SH={list:[],i:0,t:0,len:6};
@@ -26,7 +27,7 @@ export function shotsMake(){const L=[];SH.i=0;SH.t=0;if(!game.island){SH.list=L;
  L.push({orbit:true,a0:Math.random()*6.28});
  if(game.dock){const e=dockW(DOCK_L+7,3),e2=dockW(DOCK_L+4.5,-1),l=dockW(2,0);L.push({a:[e.x,2.1,e.z],b:[e2.x,1.8,e2.z],l:[l.x,1.3,l.z]})}
  if(game.townhall){const s=shotAt(game.townhall.x,2.4,game.townhall.z,0,12.5,2.2,5);if(s)L.push(s)}
- for(const h of camHooks.allHomes().slice(0,6)){const r=h.rot||0,s=shotAt(h.x+Math.sin(r)*1.2,1.7,h.z+Math.cos(r)*1.2,r+.3,8.5,1.7,3.5);if(s)L.push(s)}
+ for(const h of allHomes().slice(0,6)){const r=h.rot||0,s=shotAt(h.x+Math.sin(r)*1.2,1.7,h.z+Math.cos(r)*1.2,r+.3,8.5,1.7,3.5);if(s)L.push(s)}
  for(const o of game.objList.slice(0,8)){const d=o.d;if(d.k==='fountain'){const s=shotAt(d.x,1,d.z,Math.random()*6.28,8,1.8,2.5);if(s)L.push(s)}
   else if(d.k==='bridge'){const r=d.rot||0,s=shotAt(d.x,1,d.z,r,9,1.3,4);if(s)L.push(s)}}
  /* one wide shot, then the close ones in a shuffled order */
@@ -39,6 +40,11 @@ export function titleCam(dt){if(!game.island||!SH.list.length)return false;{cons
  stage.cam.position.set(sh.a[0]+(sh.b[0]-sh.a[0])*e,sh.a[1]+(sh.b[1]-sh.a[1])*e,sh.a[2]+(sh.b[2]-sh.a[2])*e);stage.cam.lookAt(sh.l[0],sh.l[1],sh.l[2]);return true}
 export const camF={x:0,y:0,z:0,vx:0,vz:0,on:false};
 export const CL=new THREE.Vector3(),camT=new THREE.Vector3(),camL=new THREE.Vector3(),QM=new THREE.Quaternion(),V3=new THREE.Vector3(),V4=new THREE.Vector3();
+/* talking to Thomas: anything standing between the camera and the two of you turns see-through */
+/* see-through: each object eases to .28 opacity over about a third of a second, and back (hamilton: gradual, intentional) */
+/* mostly solid: still writes depth, so a building's inside parts never flicker through */
+/* placed objects fade too (hamilton): lamps, fountains, bridges (a bridge checks a few spots along its length, and never while you're on it) */
+/* only tall things fade (hamilton): lamp posts; fountains, bridges and fences stay solid */
 export const fadeOn=new Map(),FADE_LO=.28,FADE_T=.45;
 export function fadeStart(g){const st={k:0,to:1,ms:[]};g.traverse(o=>{if(!o.isMesh)return;const ol=!!o.userData.isOl,m0=o.material,mk=m=>{const f=m.clone();f.transparent=true;f.depthWrite=false;return f};
  if(!ol)o.material=Array.isArray(m0)?m0.map(mk):mk(m0);else o.visible=false;/* outlines keep their own (shared, live) material and just hide */st.ms.push({o,m0,ol,op:[].concat(m0).map(m=>m.opacity==null?1:m.opacity)})});return st}
@@ -48,7 +54,7 @@ export function objCands(){const L=[];for(const o of game.objList){const d=o.d;i
 export function inTheWay(C,T,x,z,r){const dx=T.x-C.x,dz=T.z-C.z,L=dx*dx+dz*dz||1,t=((x-C.x)*dx+(z-C.z)*dz)/L;if(t<=0||t>=.97)return false;return Math.hypot(C.x+dx*t-x,C.z+dz*t-z)<r}
 export function updateFade(dt){dt=Math.min(.1,dt||.016);const want=new Set();/* anything between the camera and you is see-through, always (hamilton); during a talk, Thomas too */
  if(game.me&&game.mode==='play'){const C=stage.cam.position,talk=!!(game.thomas&&game.thomas.talk>0);
-  const cand=[...game.trees.map(t=>[t.g,t.x,t.z,1.7*((t.g.scale&&t.g.scale.x)||1)]),...camHooks.allHomes().map(h=>[h.g,h.x,h.z,2.4]),...(game.townhall?[[game.townhall.g,game.townhall.x,game.townhall.z,4.3]]:[]),...objCands()];
+  const cand=[...game.trees.map(t=>[t.g,t.x,t.z,1.7*((t.g.scale&&t.g.scale.x)||1)]),...allHomes().map(h=>[h.g,h.x,h.z,2.4]),...(game.townhall?[[game.townhall.g,game.townhall.x,game.townhall.z,4.3]]:[]),...objCands()];
   for(const[g,x,z,r]of cand)if(g&&((talk&&inTheWay(C,game.thomas.pos,x,z,r))||inTheWay(C,game.me.pos,x,z,r)))want.add(g)}
  for(const g of want){let st=fadeOn.get(g);if(!st){st=fadeStart(g);fadeOn.set(g,st)}st.to=1}
  for(const[g,st]of fadeOn){if(!want.has(g))st.to=0;const d=dt/FADE_T;st.k=st.to?Math.min(1,st.k+d):Math.max(0,st.k-d);
@@ -79,7 +85,7 @@ export function updateCam(dt){updateFade(dt);{const on=!!game.indoor&&game.mode=
   stage.cam.position.lerp(camT,k);// glides in slowly the first time, then stays locked to the eye
   camL.set(camT.x+fx*6*cp,camT.y+6*Math.sin(view.camPitch)-.25,camT.z+fz*6*cp);V4.copy(camL);if(game.me.c.camT<2.6){CL.lerp(V4,k)}else CL.copy(V4);stage.cam.lookAt(CL);return}
  CL.copy(game.me?game.me.pos:V4);if(Math.abs(stage.cam.fov-view.baseFov)>.01){stage.cam.fov=view.baseFov;stage.cam.updateProjectionMatrix()}
- const p=game.me.pos;const far=stage.cam.aspect<1.4?1.25:1;{/* soft follow: a damped spring trails you a little and eases in and out, leaning slightly ahead of where you run */const F=camF,lx=p.x+(game.me.wx||0)*.2,lz=p.z+(game.me.wz||0)*.2;if(!F.on||Math.hypot(F.x-lx,F.z-lz)>9){F.x=lx;F.z=lz;F.y=p.y;F.vx=F.vz=0;F.on=true}const om=4.5,n=Math.ceil(Math.min(dt,.25)/.02),e=Math.min(dt,.25)/n;for(let i=0;i<n;i++)for(const k of['x','z']){const vk='v'+k,t=k==='x'?lx:lz,acc=om*om*(t-F[k])-2*om*F[vk];F[vk]+=acc*e;F[k]+=F[vk]*e}F.y=lerp(F.y,p.y,1-Math.exp(-dt*3))}camF.top=lerp(camF.top||0,game.hp||game.placing||camHooks.pmOn()?1:0,1-Math.exp(-dt*4));const tp=camF.top;/* placing a house or object: ease up to the old high angle so you can see the ground grid */camT.set(camF.x,camF.y+lerp(6.5,11.5,tp)*far,camF.z+lerp(10.5,8.6,tp)*far);camL.set(camF.x,camF.y+.6*tp,camF.z);camMods(dt,far,tp);stage.cam.position.lerp(camT,view.camSnap?1:1-Math.exp(-dt*10));view.camSnap=false;/* lower, looking across the island (hamilton's tuning, 2026-12-06) */
+ const p=game.me.pos;const far=stage.cam.aspect<1.4?1.25:1;{/* soft follow: a damped spring trails you a little and eases in and out, leaning slightly ahead of where you run */const F=camF,lx=p.x+(game.me.wx||0)*.2,lz=p.z+(game.me.wz||0)*.2;if(!F.on||Math.hypot(F.x-lx,F.z-lz)>9){F.x=lx;F.z=lz;F.y=p.y;F.vx=F.vz=0;F.on=true}const om=4.5,n=Math.ceil(Math.min(dt,.25)/.02),e=Math.min(dt,.25)/n;for(let i=0;i<n;i++)for(const k of['x','z']){const vk='v'+k,t=k==='x'?lx:lz,acc=om*om*(t-F[k])-2*om*F[vk];F[vk]+=acc*e;F[k]+=F[vk]*e}F.y=lerp(F.y,p.y,1-Math.exp(-dt*3))}camF.top=lerp(camF.top||0,game.hp||game.placing||pmOn()?1:0,1-Math.exp(-dt*4));const tp=camF.top;/* placing a house or object: ease up to the old high angle so you can see the ground grid */camT.set(camF.x,camF.y+lerp(6.5,11.5,tp)*far,camF.z+lerp(10.5,8.6,tp)*far);camL.set(camF.x,camF.y+.6*tp,camF.z);camMods(dt,far,tp);stage.cam.position.lerp(camT,view.camSnap?1:1-Math.exp(-dt*10));view.camSnap=false;/* lower, looking across the island (hamilton's tuning, 2026-12-06) */
  if(view.camShake>0){view.camShake-=dt;const k=view.camShake*.9;camL.x+=(Math.random()-.5)*k;camL.y+=(Math.random()-.5)*k}stage.cam.lookAt(camL)}
 export const dragging=()=>false;
 export function seatCam(dt){const sc=game.me.sc||(game.me.sc={a:0,p:0}),H=V2;game.me.c.head.getWorldPosition(H);const a=game.me.yaw+sc.a,fx=Math.sin(a),fz=Math.cos(a),rx=-Math.cos(a),rz=Math.sin(a);
@@ -92,7 +98,7 @@ export function seatCam(dt){const sc=game.me.sc||(game.me.sc={a:0,p:0}),H=V2;gam
 export const CM={still:0,d:0,k:0,i:0,dx:0,dz:0,nx:0,nz:1};
 export function camMods(dt,far,tp){const p=game.me.pos,moving=Math.hypot(game.me.wx||0,game.me.wz||0)>.25||!!sticks.L&&Math.hypot(sticks.L.dx,sticks.L.dy)>8||game.me.c.air>=0;
  CM.still=moving?0:CM.still+dt;const ok=CM.still>.55&&tp<.05&&!game.me.c.swim&&!game.mapOpen&&!game.indoor;
- let door=null;if(ok){if(game.townhall&&Math.hypot(game.townhall.x-p.x,game.townhall.z+2.7-p.z)<2.8)door={x:game.townhall.x,z:game.townhall.z+2.7,nx:0,nz:1};else{const h=camHooks.homeDoorNear();if(h){const r=h.rot||0;door={x:h.x+Math.sin(r)*2.1,z:h.z+Math.cos(r)*2.1,nx:Math.sin(r),nz:Math.cos(r)}}}}
+ let door=null;if(ok){if(game.townhall&&Math.hypot(game.townhall.x-p.x,game.townhall.z+2.7-p.z)<2.8)door={x:game.townhall.x,z:game.townhall.z+2.7,nx:0,nz:1};else{const h=homeDoorNear();if(h){const r=h.rot||0;door={x:h.x+Math.sin(r)*2.1,z:h.z+Math.cos(r)*2.1,nx:Math.sin(r),nz:Math.cos(r)}}}}
  const dk=ok&&!door&&game.dock&&onDock(p.x,p.z);
  if(door){CM.dx=door.x;CM.dz=door.z;CM.nx=door.nx;CM.nz=door.nz}
  CM.d=lerp(CM.d,door?1:0,1-Math.exp(-dt*(door?1.8:4)));CM.k=dk?Math.min(1,CM.k+dt/5):Math.max(0,CM.k-dt*1.6);/* dock: a slow 5 s drift down behind you (hamilton) */

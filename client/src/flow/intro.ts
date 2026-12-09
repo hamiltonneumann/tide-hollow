@@ -3,7 +3,7 @@
 import { game } from '../core/state';
 import { $, clamp } from '../core/util';
 import { cam } from '../render/scene';
-import { wake } from '../main';
+import { wake } from '../world/island';
 import { openCustom } from '../ui/customizer';
 import { hideGameUI } from './flow';
 

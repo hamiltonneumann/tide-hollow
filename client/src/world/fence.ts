@@ -15,7 +15,10 @@ import { renderGround, applyTrees, saveLocalCivic, PERMITS, pmOn, pmMove, twView
 import { isIslander, townhallMesh } from './townhall';
 import { makePlot } from '../render/plot';
 import { scene, cv } from '../render/scene';
-import { walkable, islandG, setDockPose, buildDock, puff, bagOpen, renderBag, freeSlot, equip, renderEq, toast, grantItem } from '../main';
+import { islandG, setDockPose } from './island';
+import { walkable, buildDock } from './grid';
+import { bagOpen, renderBag, freeSlot, equip, renderEq, grantItem } from '../ui/inventory';
+import { puff, toast } from '../entities/critters';
 import { objAt, OBJ_MAX, objWhy, OBJ_COL, objPlaceUpdate, renderObjs, OBJ_OF } from './objects';
 
 /* ---------- wooden fence (hamilton 2026-12-08): a building permit you paint like a path, one 1 m cell at a time, in a colour from the bar.

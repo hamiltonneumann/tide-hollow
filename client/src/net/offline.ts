@@ -3,7 +3,7 @@
 import { game } from '../core/state';
 import { saveLocalCivic } from '../world/permits';
 import { isIslander } from '../world/townhall';
-import { removeBot } from '../main';
+import { removeBot } from './party';
 import { applyFloor } from '../town/meeting';
 import { OBJS, OBJ_MAX } from '../world/objects';
 import { NET } from './room';

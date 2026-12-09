@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { game } from '../core/state';
 import { scene } from './scene';
 import { applyFace } from '../entities/character';
-import { splash } from '../main';
+import { splash } from '../entities/critters';
 
 /* ---------- rings of moving water around swimmers ---------- */
 export const ringGeo=new THREE.RingGeometry(.42,.52,40);
