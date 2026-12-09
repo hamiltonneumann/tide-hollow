@@ -10,10 +10,12 @@ A cosy, landscape-only island game prototype. You create an account, wake up on 
 
 ## Layout
 
-- `public/`: the game (one HTML file, three.js r128 from a CDN)
+- `client/`: the game. `client/index.html` holds the page and styles, `client/src/main.ts` the game code (TypeScript, three.js r128 from npm), `client/public/` the icons and manifest
+- `package.json`, `vite.config.ts`, `tsconfig.json`: the build. `npm run dev` plays it locally, `npm run build` type-checks and writes `dist/`
 - `server/`: Cloudflare Worker + Durable Object room server ([server/README.md](server/README.md))
 - `apps-script/`: Google Sheets database script ([apps-script/README.md](apps-script/README.md))
-- `.github/workflows/deploy.yml`: deploys `server/` and `public/` to Cloudflare on every push to main
+- `.github/workflows/deploy.yml`: builds the game and deploys `server/` and `dist/` to Cloudflare on every push to main
+- `.github/workflows/build.yml`: type-checks and builds every pull request
 
 ## Controls
 
