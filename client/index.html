@@ -214,7 +214,7 @@ html.bagopen #act,html.bagopen #cancelPlace{bottom:calc(max(10px,var(--sb)) + va
 /* clock: island time (the host's clock), bottom left; taps pass through to the walk stick */
 #clock{position:fixed;left:max(18px,var(--sl));bottom:max(12px,var(--sb));z-index:4;pointer-events:none;color:#fffdf5;text-shadow:0 2px 0 rgba(58,35,66,.55),0 0 10px rgba(58,35,66,.35);line-height:1}
 #clock .t{font-size:50px;font-weight:800;letter-spacing:.02em;display:flex;align-items:baseline;gap:8px}
-#clock .t small{font-size:22px;font-weight:800}
+#clock .t small{font-size:22px;font-weight:800}#clock .wn,#clock .ws{display:none}#clock.wpn #ckT,#clock.wpn #ckA,#clock.wpn #ckD,#clock.wpn #ckW{display:none}#clock.wpn .wn{display:inline}#clock.wpn .ws{display:inline;font-size:18px;font-weight:800;letter-spacing:.02em}#clock .d .ws b{color:#ffe08a;background:none;box-shadow:none;padding:0;font-size:inherit;text-shadow:inherit;border-radius:0}#clock .ws i{font-style:normal;opacity:.55;margin:0 8px}
 #clock .rule{height:3px;border-radius:2px;background:#fffdf5;box-shadow:0 2px 0 rgba(58,35,66,.45);margin:6px 0 7px}
 #clock .d{font-size:22px;font-weight:800;display:flex;align-items:center;gap:10px}
 #clock .d b{font-size:17px;background:#fffdf5;color:var(--ink);text-shadow:none;border-radius:99px;padding:1px 10px 0;box-shadow:0 2px 0 rgba(58,35,66,.45)}
@@ -275,15 +275,16 @@ html.hallrun #reactBar{bottom:calc(max(14px,var(--sb)) + 62px)}
 .pbtns{display:flex;gap:8px}.pbtns .btn{flex:1;min-width:0;padding:6px 8px}#pTraits{position:relative;min-height:44px;font-size:16px;background:#b78cff}#pTraits.on{background:var(--cream);color:var(--ink);text-shadow:none}
 .ptr{display:flex;flex-direction:column;gap:6px;min-height:0;overflow-y:auto;overscroll-behavior:contain}.pinfo.tron{min-height:0}.pinfo.tron .pedit{display:none}html.short .pinfo.tron .pt{display:none}html.short .pinfo.tron h2{font-size:20px;margin-bottom:2px}
 .trHead{display:flex;align-items:center;gap:8px;font-weight:900;font-size:18px;letter-spacing:.04em;text-transform:uppercase;border-bottom:2px dashed #e2d3bb;padding-bottom:6px}.trHead svg{width:22px;height:22px}.trHead b{margin-left:auto;min-width:40px;text-align:center;background:#fff;border:2.5px solid var(--ink);border-radius:10px;padding:0 8px;font-size:20px}
-.trRow{display:flex;align-items:center;gap:6px}
-.trIc{flex:none;width:40px;height:40px;border:2.5px solid var(--ink);border-radius:10px;background:#fff;display:grid;place-items:center}.trIc svg{width:30px;height:30px}
-.trBar{flex:1;min-width:0;display:grid;grid-template-columns:1fr auto;align-items:center;column-gap:6px;background:#efe3cc;border:2.5px solid var(--ink);border-radius:10px;padding:3px 10px;min-height:40px}
-.trN{font-weight:800;font-size:14px}.trBar b{font-size:18px;font-weight:900}.trBar em{font-style:normal;color:#2a9d3a;font-size:14px;margin-left:3px}.trBar small{grid-column:1/-1;font-size:11px;opacity:.7;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.trAdd,.trUndo{flex:none;width:40px;height:40px;border:2.5px solid var(--ink);border-radius:10px;font:inherit;font-weight:900;font-size:16px;color:#fff;text-shadow:0 1.5px 0 var(--ink);cursor:pointer;box-shadow:0 2px 0 var(--ink);display:grid;place-items:center;padding:0}
-.trAdd{background:#4fc94a}.trUndo{background:#ff5d5d}.trUndo svg{width:22px;height:22px}
-.trAdd:active:not(:disabled),.trUndo:active:not(:disabled){transform:translateY(2px);box-shadow:none}.trAdd:disabled,.trUndo:disabled{opacity:.35;cursor:default;filter:grayscale(.6)}
-.trFoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;padding-top:6px}.trFoot p{flex-basis:100%;margin:0;font-weight:800;font-size:14px;text-align:right}.trFoot .btn{min-height:42px;font-size:16px;padding:6px 16px}
-html.short .trIc,html.short .trAdd,html.short .trUndo{width:32px;height:32px}html.short .trIc svg{width:24px;height:24px}html.short .trBar{min-height:32px;padding:0 8px}html.short .trBar small{display:none}html.short .ptr{gap:4px}html.short .trHead{font-size:15px;padding-bottom:3px}html.short .trHead b{font-size:16px}html.short .trFoot{padding-top:2px}html.short .trFoot .btn{min-height:36px;font-size:15px;padding:4px 12px}html.short .trFoot p{font-size:12px}
+.trRow{display:flex;align-items:center;gap:6px;position:relative}
+.trIc{flex:none;width:40px;height:40px;border:2.5px solid var(--ink);border-radius:10px;background:#fff;display:grid;place-items:center;padding:0;cursor:pointer}.trIc svg{width:30px;height:30px}.trIc:active{transform:scale(.94)}
+.trBar{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:6px;background:#efe3cc;border:2.5px solid var(--ink);border-radius:10px;padding:0 10px;height:40px}
+.trN{font-weight:800;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.trBar b{font-size:18px;font-weight:900;white-space:nowrap}.trBar em{font-style:normal;color:#2a9d3a;font-size:16px;margin-left:4px}
+.trAdd,.trSub{flex:none;width:40px;height:40px;border:2.5px solid var(--ink);border-radius:10px;cursor:pointer;box-shadow:0 2px 0 var(--ink);display:grid;place-items:center;padding:0}.trAdd svg,.trSub svg{width:20px;height:20px;filter:drop-shadow(0 1.5px 0 var(--ink))}
+.trAdd{background:#4fc94a}.trSub{background:#ff5d5d}
+.trAdd:active:not(:disabled),.trSub:active:not(:disabled){transform:translateY(2px);box-shadow:none}.trAdd:disabled,.trSub:disabled{opacity:.35;cursor:default;filter:grayscale(.6)}
+.trTip{position:absolute;left:0;top:calc(100% + 6px);z-index:3;max-width:260px;background:var(--ink);color:#fff;font-size:13px;font-weight:700;line-height:1.25;padding:7px 10px;border-radius:10px;pointer-events:none;animation:nbPop .2s ease-out}.trTip::before{content:'';position:absolute;left:14px;top:-6px;border:6px solid transparent;border-top:0;border-bottom-color:var(--ink)}.trTip.up{top:auto;bottom:calc(100% + 6px)}.trTip.up::before{top:auto;bottom:-6px;border:6px solid transparent;border-bottom:0;border-top-color:var(--ink)}
+.trFoot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:6px 0 5px}.trFoot .btn{min-height:42px;font-size:16px;padding:6px 16px}.trFoot .btn.trGo{background:#ff5d5d;color:#fff;text-shadow:0 1.5px 0 var(--ink)}
+html.short .trIc,html.short .trAdd,html.short .trSub,html.short .trBar{width:32px;height:32px}html.short .trBar{width:auto}html.short .trIc svg{width:24px;height:24px}html.short .ptr{gap:4px}html.short .trHead{font-size:15px;padding-bottom:3px}html.short .trHead b{font-size:16px}html.short .trFoot{padding:2px 0 5px}html.short .trFoot .btn{min-height:36px;font-size:15px;padding:4px 12px}
 #pFriend{margin-top:12px;align-self:flex-start;min-height:44px;padding:6px 16px;font-size:16px}
 #pFriend.ghost{background:#fff}
 .flist{display:flex;flex-direction:column;gap:8px;max-height:calc(var(--gh) - 150px);overflow:auto;padding:2px}
@@ -324,10 +325,10 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 <div id="side" class="hide">
   <button class="round" id="bChat" aria-label="Chat" title="Chat"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M5 8a3 3 0 0 1 3-3h16a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H14l-6 5v-5a3 3 0 0 1-3-3z" fill="#fff"/><path d="M11 12h10M11 16h6"/></svg></button>
 </div>
-<div id="clock" class="hide" aria-label="Island time"><div class="t"><span id="ckT"></span><small id="ckA"></small></div><div class="rule"></div><div class="d"><span id="ckD"></span><b id="ckW"></b></div></div>
+<div id="clock" class="hide" aria-label="Island time"><div class="t"><span id="ckT"></span><small id="ckA"></small><span id="ckWn" class="wn"></span></div><div class="rule"></div><div class="d"><span id="ckD"></span><b id="ckW"></b><span id="ckWs" class="ws"></span></div></div>
 <button id="act" class="btn sun hide"></button>
 <div id="tools" class="hide">
-  <button class="round" id="bJump" aria-label="Jump" title="Jump" type="button"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M16 26V9M8.5 15.5 16 8l7.5 7.5"/><path d="M10 27h12" stroke-width="2.4" opacity=".5"/></svg></button>
+  <button class="round" id="bJump" aria-label="Jump" title="Jump" type="button"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M16 26V9M8.5 15.5 16 8l7.5 7.5"/></svg></button>
   <button class="round" id="bBag" aria-label="Backpack" title="Backpack"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M12 7V6a4 4 0 0 1 8 0v1"/><path d="M7 14a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v12a3 3 0 0 1-3 3H10a3 3 0 0 1-3-3z" fill="#ff9f43"/><path d="M10 19h12v7H10z" fill="#ffc93c"/><path d="M14 22h4"/></svg></button>
 </div>
 <div id="bag" class="hide"></div><div id="thBub" class="hide" aria-hidden="true"><b></b><b></b><b></b></div>
@@ -351,7 +352,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 <div id="markArrow" class="hide"><svg viewBox="0 0 40 40"><path d="M36 20 12 6l5 14-5 14z" fill="#e8505b" stroke="#3a2342" stroke-width="3" stroke-linejoin="round"/></svg><span></span></div>
 
 <div id="title" class="hide">
-  <div id="ver">v0.34.1</div>
+  <div id="ver">v0.35.0</div>
   <div id="logo"><h1>Tidehollow</h1><p>A cosy island, a few good friends</p></div>
   <div id="tcard" class="card">
     <div id="tMain">

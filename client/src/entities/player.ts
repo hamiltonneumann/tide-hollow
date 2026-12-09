@@ -21,7 +21,7 @@ import { nearDrop, pickUp } from '../ui/inventory';
 import { openModal } from '../ui/modals';
 import { stopEmote } from './emotes';
 import { keys } from '../core/keys';
-import { koHold, moveScale, swordAction } from './combat';
+import { koHold, moveScale, swordAction, tooTired } from './combat';
 import { knockFruit, eatFruit } from './fruit';
 
 /* ---------- player ---------- */
@@ -35,7 +35,7 @@ export function edge(x: number,z: number){if(x>ROOM.x-100)return[x,z];if(onDock(
 
 export function baseY(o: any,dt: number){const sw=o.c.swim,ty=sw?-.45-.85*o.c.h+.1+Math.sin(game.T*3+o.c.h*9)*.04:groundY(o.pos.x,o.pos.z);o.by=o.by===undefined?ty:lerp(o.by,ty,Math.min(1,dt*(sw?6:ty>o.by?16:12)));return o.by}
 // First jump is a kick; jump again in the air for a double jump that flips
-export function jump(){if(!game.me||game.mode!=='play'||game.me.c.swim||game.P.eq==='camera'||game.hall||missionOn())return;if(game.me.sit){standUp();return}if(game.mapOpen){closeMap();return}
+export function jump(){if(!game.me||game.mode!=='play'||game.me.c.swim||game.P.eq==='camera'||game.hall||missionOn())return;if(game.me.sit){standUp();return}if(game.mapOpen){closeMap();return}if(tooTired())return;/* exhausted: no jumping either */
  if(game.me.jy>0){if(game.me.dbl)return;game.me.dbl=true;game.me.vy=8.2;game.me.c.air=0;game.me.c.jst='flip';NET.fx(1,1);return}
  game.me.vy=8.5;game.me.jy=.001;game.me.dbl=false;game.me.c.air=0;game.me.c.jst='kick';stopEmote();NET.fx(1,0)}
 export function resolve(x: number,z: number,r: number){for(const c of game.colliders){const dx=x-c.x,dz=z-c.z,d=Math.hypot(dx,dz),m=r+c.r;if(d<m&&d>1e-4){x=c.x+dx/d*m;z=c.z+dz/d*m}}return[x,z]}

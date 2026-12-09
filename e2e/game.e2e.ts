@@ -211,7 +211,7 @@ test('player traits: level up, spend skill points after a confirm', async ({ bro
   // tapping outside with points staged asks first instead of closing
   await page.mouse.click(5, 300);
   await expect(page.locator('#mPass')).toBeVisible();
-  await expect(page.locator('.trFoot p')).toContainText("can't be undone");
+  await expect(page.locator('[data-tr=discard]')).toBeVisible();
   await page.locator('[data-tr=spend]').click();
   const P = await page.evaluate(() => { const P = (window as any).thDebug.game.P; return { tr: P.tr, hpMax: P.hpMax }; });
   expect(P.tr).toMatchObject({ hp: 1, str: 1 });

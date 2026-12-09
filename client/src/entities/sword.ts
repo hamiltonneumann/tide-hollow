@@ -42,6 +42,7 @@ const W3: Pose=[-3.3,.25,0,-3.3,-.25,-.05,-.2,.03,.68,-.2,.1],S3: Pose=[-1.2,.25
 const REACH: Pose=[-3.3,0,-.1,-.3,.2,-.3,-.04,0,1.2,0,0];/* hand over the right shoulder to the hilt */
 const FLOUR: Pose=[-1.6,-1.2,0,-.4,.4,.3,.05,-.06,H+.3,.2,-.1];/* blade out to the side */
 const HURT: Pose=[-.5,-.4,0,-.7,.9,.3,-.35,-.06,.8,.2,-.3];
+const BLOCK: Pose=[-2.0,.95,0,-1.9,-.45,-.35,-.06,-.06,H,.3,-.3];/* guard up: blade across in front of the face */
 const TIRED: Pose=[.1,.1,0,.1,.2,0,.32,-.1,.95,.35,-.25];/* exhausted: bent over, blade low */
 
 /* Each move: its length, when the blade lands (or the sword changes hands), and keyframes [time, pose, ease].
@@ -57,7 +58,8 @@ export const SW: Record<string,SwordMove>={
  esw1:ENEMY(W1,S1,S1b,.2,.1),esw2:ENEMY(W2,S2,S2b,.2,.1),ec1:ENEMY(W1,S1,S1b,.09,0),ec2:ENEMY(W2,S2,S2b,.09,0),
  draw:{d:.42,hit:.13,k:[[0,null],[.12,REACH,'sm'],[.14,REACH,'lin'],[.22,FLOUR,'snap'],[.3,FLOUR,'lin'],[.42,G,'sm']]},
  sheathe:{d:.4,hit:.2,k:[[0,null],[.1,FLOUR,'sm'],[.18,REACH,'snap'],[.24,REACH,'lin'],[.4,R0,'sm']]},
- hurt:{d:.32,hit:0,k:[[0,null],[.04,HURT,'snap'],[.32,null,'sm']]}};
+ hurt:{d:.32,hit:0,k:[[0,null],[.04,HURT,'snap'],[.32,null,'sm']]},
+ eblk:{d:.95,hit:0,k:[[0,null],[.05,BLOCK,'snap'],[.85,BLOCK,'lin'],[.95,G,'sm']]}};
 const EASE: Record<string,(u: number)=>number>={sm:u=>u*u*(3-2*u),snap:u=>1-(1-u)**5,lin:u=>u};
 const N=11,OUT: Pose=new Array(N).fill(0);
 /** The pose of move k at time t; base is the pose it starts from. shake is set during a held wind-up. */
