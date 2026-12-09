@@ -1,0 +1,17 @@
+name: Build check
+
+# Type-checks and builds the game on every pull request, so a broken build is caught before it reaches main.
+on:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
