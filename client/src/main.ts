@@ -1,22 +1,13 @@
 // Tidehollow game client.
-// Moved out of index.html in the TypeScript migration (phase 1): the code is unchanged.
+// Moved out of index.html in the TypeScript migration (phase 1). Shared helpers now live in core/ and save/.
 // Type checking is off for this file until it is split into modules (phase 2);
 // each new module under src/ is checked.
 // @ts-nocheck
 import * as THREE from 'three';
+import { $, $$, clamp, lerp, esc, cap, mulberry, hash, pick, newCode, uid } from './core/util';
+import { store } from './save/store';
 
 {
-const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), lerp=(a,b,t)=>a+(b-a)*t;
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const cap=s=>s[0].toUpperCase()+s.slice(1);
-function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
-function hash(s){let h=2166136261;for(const c of String(s)){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
-const pick=(r,a)=>a[Math.floor(r()*a.length)];
-const store={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
-const CODECH='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const newCode=()=>{let s='';for(let i=0;i<8;i++){s+=CODECH[Math.floor(Math.random()*CODECH.length)];if(i===3)s+='-'}return s};
-const uid=()=>'p_'+Math.random().toString(36).slice(2,10);
 const NAME1=['Coral','Sunny','Mango','Pebble','Breezy','Lagoon','Marigold','Driftwood','Cocoa','Seashell','Papaya','Honey'];
 const NAME2=['Cove','Key','Isle','Atoll','Haven','Reef','Shore','Bay'];
 const FRIENDS=['Pipkin','Marlo','Tansy','Bex','Juno','Kit','Ollie','Wren','Moss','Indy','Fennel','Saffi'];
@@ -2133,7 +2124,7 @@ $('#shutter').addEventListener('click',e=>{e.stopPropagation();snap()});
 $('#shutter').addEventListener('pointerdown',e=>e.stopPropagation());
 // photos live on this device (newest first), up to 30
 const PH_MAX=30;let photos=store.get('th_photos',[])||[];
-function savePhotos(){for(;;){try{localStorage.setItem('th_photos',JSON.stringify(photos));return true}catch(e){if(photos.length<=1)return false;photos.pop()}}}
+function savePhotos(){for(;;){if(store.trySet('th_photos',photos))return true;if(photos.length<=1)return false;photos.pop()}}
 function addPhoto(ph){photos.unshift({id:'ph'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),t:Date.now(),...ph});if(photos.length>PH_MAX)photos.length=PH_MAX;savePhotos()}
 let curPhoto=null,delArm=false;
 function openPhotos(){const g=$('#pgrid');g.innerHTML=photos.length?photos.map(p=>`<button data-ph="${p.id}" aria-label="Photo${p.from?' from '+esc(p.from):''}"><img src="${p.src}" alt=""></button>`).join(''):'<p class="fempty">No photos yet. Take the camera out of your backpack and tap to snap one.</p>';openModal('mPhotos')}
