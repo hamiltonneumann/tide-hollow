@@ -15,8 +15,8 @@ const host = {
 };
 const ls = ts.createLanguageService(host);
 const sf = ls.getProgram().getSourceFile(file);
-// no existing identifier called `game`
-let clash = false; (function walk(n) { if (ts.isIdentifier(n) && n.text === 'game') clash = true; ts.forEachChild(n, walk); })(sf);
+// no other binding called `game` (references to the imported one are fine)
+let clash = false; (function walk(n) { if ((ts.isVariableDeclaration(n) || ts.isParameter(n) || ts.isFunctionDeclaration(n)) && n.name && ts.isIdentifier(n.name) && n.name.text === 'game') clash = true; ts.forEachChild(n, walk); })(sf);
 if (clash) throw new Error('identifier game already used');
 const block = sf.statements.find(s => ts.isBlock(s));
 const edits = []; const inits = {};
