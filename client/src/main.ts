@@ -6,6 +6,8 @@
 import * as THREE from 'three';
 import { $, $$, clamp, lerp, esc, cap, mulberry, hash, pick, newCode, uid } from './core/util';
 import { store } from './save/store';
+import { checkHealth, apiCall, ApiError, roomUrl } from './net/http';
+import { encodeMove, encodeFx, decodeBinary, parseMessage, closeReasonText } from './net/protocol';
 
 {
 const NAME1=['Coral','Sunny','Mango','Pebble','Breezy','Lagoon','Marigold','Driftwood','Cocoa','Seashell','Papaya','Honey'];
@@ -1486,17 +1488,15 @@ function openCustom(first){cFirst=first;mode='custom';A={...P.app,username:P.use
 
 /* ---------- network (room server) ---------- */
 const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,yaw:0,t:0},statT:0,
- async init(){try{const c=new AbortController();setTimeout(()=>c.abort(),2500);const r=await fetch('/api/health',{signal:c.signal});const j=await r.json();
-  if(!j.ok||j.service!=='tidehollow-rooms'||!j.configured)return;
-  this.on=true;this.gcid=j.google_client_id||'';const ss=store.get('th_sess',null);
-  if(ss&&ss.token&&(!!this.gcid===!!ss.google)){this.pid=ss.pid;this.token=ss.token;P.username=ss.username||''}else P.username=''}catch(e){this.on=false}},
+ async init(){const h=await checkHealth(2500);if(!h.on){this.on=false;return}
+  this.on=true;this.gcid=h.googleClientId;const ss=store.get('th_sess',null);
+  if(ss&&ss.token&&(!!this.gcid===!!ss.google)){this.pid=ss.pid;this.token=ss.token;P.username=ss.username||''}else P.username=''},
  // a signed-in account: from Google (/api/auth) or a username-only account (/api/login)
  startSession(d){this.pid=d.player_id;this.token=d.token;P.username=d.username||'';if(d.app&&d.app.head){const keep={};for(const k of Object.keys(WEAR))if(P.app&&P.app[k])keep[k]=P.app[k];P.app={...d.app,...keep}}if(d.level>P.level){P.level=d.level;P.xp=d.xp||0}this.saveSess();store.set('th_player',P)},
  saveSess(){if(this.token)store.set('th_sess',{pid:this.pid,token:this.token,username:P.username,google:!!this.gcid})},
  signOut(){store.set('th_sess',null);this.pid=this.token=null;P.username='';store.set('th_player',P);try{window.google&&google.accounts.id.disableAutoSelect()}catch(e){}},
- async api(path,body){const r=await fetch(path,body?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}:{});const j=await r.json();
-  if(r.status===401&&j.error==='signed out'){this.signOut();setTimeout(showTitle,0)}if(!j.ok)throw new Error(j.error||'server error');return j.data},
- fx(k,arg=0){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(new Int16Array([2,k,arg|0]))},/* 6 bytes */
+ async api(path,body){try{return await apiCall(path,body)}catch(e){if(e instanceof ApiError&&e.signedOut){this.signOut();setTimeout(showTitle,0)}throw e}},
+ fx(k,arg=0){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(encodeFx(k,arg))},/* 6 bytes */
  send(o){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(JSON.stringify(o))},
  stats(){if(!this.on)return;const n=Date.now();if(n-this.statT<10000&&P.level===this.lvSent)return;this.lvSent=P.level;this.statT=n;this.send({t:'stats',level:P.level,xp:P.xp})},
  tick(){if(!this.on||mode!=='play'||!me||!this.ws||this.ws.readyState!==1)return;const n=performance.now(),L=this.last,dt=(n-L.t)/1000;
@@ -1505,18 +1505,17 @@ const NET={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,
   if(L.t){if(!mvd&&!turned&&!L.moving)return;/* standing still: nothing to send */
    if(mvd&&L.moving){if(dt<.05)return;if(Math.hypot(vx-L.vx,vz-L.vz)<.6&&Math.abs(me.yaw-L.yaw)<.2&&dt<.25)return}/* a steady run needs 4 a second, a turn gets sent at once (up to 20) */
    if(!mvd&&!L.moving&&dt<.1)return}
-  const q=v=>Math.max(-32767,Math.min(32767,Math.round(v*100)));
-  const ox=indoor?RM.x:0,oz=indoor?RM.z:0;this.ws.send(new Int16Array([1,q(me.pos.x-ox),q(me.pos.z-oz),q(me.yaw),q(vx),q(vz)]));/* 12 bytes */Object.assign(L,{x:me.pos.x,z:me.pos.z,yaw:me.yaw,t:n,moving:mvd,vx,vz})},
+  const ox=indoor?RM.x:0,oz=indoor?RM.z:0;this.ws.send(encodeMove(me.pos.x-ox,me.pos.z-oz,me.yaw,vx,vz));/* 12 bytes */Object.assign(L,{x:me.pos.x,z:me.pos.z,yaw:me.yaw,t:n,moving:mvd,vx,vz})},
  close(){const w=this.ws;this.ws=null;if(w)try{w.close(1000,'leave')}catch(e){}},
  connect(code,name){this.close();this.code=code;this.last={x:0,z:0,yaw:0,t:0,vx:0,vz:0};$('#title').classList.add('hide');name=name||(DB.islands()[code]||{}).name;toast('Rowing to '+(name||'the island')+'…');
-  const ws=new WebSocket((location.protocol==='https:'?'wss:':'ws:')+'//'+location.host+'/ws/'+code);ws.binaryType='arraybuffer';this.ws=ws;
+  const ws=new WebSocket(roomUrl(code));ws.binaryType='arraybuffer';this.ws=ws;
   ws.onopen=()=>ws.send(JSON.stringify({t:'hello',home:myHome(),tzo:-new Date().getTimezoneOffset(),eq:P.eq?ITEM_ID[P.eq]:0,token:this.token,name:P.username||'New islander',app:P.app,level:P.level,xp:P.xp}));
   ws.onmessage=e=>{if(ws!==this.ws)return;const d=e.data;
-   if(typeof d!=='string'){const a=new Int16Array(d);const b=bots.find(q=>q.net&&q.slot===a[1]);if(!b)return;/* binary: [kind, slot, ...] */
-    if(a[0]===1&&a.length===7){const R0=b.inside?roomOf(b.room):null;b.tx=a[2]/100+(R0?R0.x:0);b.tz=a[3]/100+(R0?R0.z:0);if(b.snap){b.snap=false;b.pos.set(b.tx,groundY(b.tx,b.tz),b.tz);b.c.g.position.copy(b.pos)}b.tyaw=a[4]/100;b.vx=a[5]/100;b.vz=a[6]/100;b.t0=performance.now()}
-    else if(a[0]===2&&a.length===4)netFx(b,a[2],a[3]);return}
-   let m;try{m=JSON.parse(d)}catch(x){return}this.on_(m)};
-  ws.onclose=ev=>{if(ws!==this.ws)return;this.ws=null;if(ev.reason==='auth'){this.signOut();toast('Please sign in again');island=null;if(me){scene.remove(me.c.g);me=null}return showTitle()}if(island&&mode!=='title'){toast(ev.reason==='kicked'?'The mayor asked you to leave the island.':ev.reason==='banned'?'You\'ve been banned from this island.':ev.reason==='full'?'That island is full (4 of 4)':ev.reason==='no_island'?'No island has that code':ev.reason==='deleted'?'The mayor deleted this island':'Lost connection to the island');leaveIsland()}else showTitle()}},
+   if(typeof d!=='string'){const a=decodeBinary(d);if(!a)return;const b=bots.find(q=>q.net&&q.slot===a.slot);if(!b)return;/* binary: [kind, slot, ...] */
+    if(a.kind==='move'){const R0=b.inside?roomOf(b.room):null;b.tx=a.x+(R0?R0.x:0);b.tz=a.z+(R0?R0.z:0);if(b.snap){b.snap=false;b.pos.set(b.tx,groundY(b.tx,b.tz),b.tz);b.c.g.position.copy(b.pos)}b.tyaw=a.yaw;b.vx=a.vx;b.vz=a.vz;b.t0=performance.now()}
+    else netFx(b,a.k,a.arg);return}
+   const m=parseMessage(d);if(!m)return;this.on_(m)};
+  ws.onclose=ev=>{if(ws!==this.ws)return;this.ws=null;if(ev.reason==='auth'){this.signOut();toast('Please sign in again');island=null;if(me){scene.remove(me.c.g);me=null}return showTitle()}if(island&&mode!=='title'){toast(closeReasonText(ev.reason));leaveIsland()}else showTitle()}},
  on_(m){
   if(m.t==='error'){if(m.error==='auth')return;if(m.error==='banned'){toast('You\'re banned from this island.');return}if(m.error==='full')toast('That island is full (4 of 4)');else if(m.error==='no_island'||m.error==='deleted'){const n=(DB.islands()[NET.code]||{}).name;DB.dropIsland(NET.code);toast(m.error==='deleted'&&n?n+' was deleted by its mayor':n?n+' isn\'t there any more':'No island has that code')}else toast('The island could not load. Try again.');return}
   if(m.t==='welcome'){if(m.tzo!=null)this.tzo=m.tzo;if(m.now)this.skew=m.now-Date.now();const is={...m.island,items:m.items};DB.putIsland({...is,owner:is.owner,last:Date.now(),items:[]});loadIsland(is);hostId=m.host;
