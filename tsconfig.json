@@ -1,6 +1,5 @@
 {
-  // Phase 1 of the TypeScript migration: loose settings so the moved code builds as-is.
-  // Turn on "strict" per module as the game is split up (phase 2).
+  // Every module under client/src is checked with strict TypeScript.
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
@@ -8,7 +7,9 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "allowJs": true,
     "checkJs": false,
-    "strict": false,
+    "strict": true,
+    "noImplicitReturns": true,
+    "noUnusedLocals": true,
     "noEmit": true,
     "isolatedModules": true,
     "skipLibCheck": true,

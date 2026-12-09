@@ -1,7 +1,0 @@
-{
-  // Modules split out of main.ts are checked with strict TypeScript.
-  // Add each new folder here as it is moved out (migration phase 2).
-  "extends": "./tsconfig.json",
-  "compilerOptions": { "strict": true, "noImplicitReturns": true, "noUnusedLocals": true },
-  "include": ["client/src/core", "client/src/save", "client/src/net", "client/src/render", "client/src/world", "client/test"]
-}
