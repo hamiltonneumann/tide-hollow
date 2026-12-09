@@ -24,7 +24,7 @@ export function toyGeo(k: number,ws: number | undefined,hs: number | undefined,p
 export const TOYG: Record<string, any>={};
 export const toyG=(k: string | number,...q: any[])=>{const key=k+'|'+q.join(',');return TOYG[key]||(TOYG[key]=(toyGeo as any)(k,...q))};
 export const FACES: Record<string, any>={};
-export function faceTex(girl: boolean,kind: string | boolean){kind=kind===true?'grin':kind||'n';const key=(girl?'g':'b')+kind;if(FACES[key])return FACES[key];
+export function faceTex(girl: boolean,kind: string | boolean,mad=false){kind=kind===true?'grin':kind||'n';const key=(girl?'g':'b')+kind+(mad?'!':'');if(FACES[key])return FACES[key];
  const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d')!;x.lineCap=x.lineJoin='round';
  const ink='#21141f',cx=256,ey=286,ex=92;const ell=(X: number,Y: number,rx: number,ry: number,f: string | CanvasGradient | CanvasPattern)=>{x.beginPath();x.ellipse(X,Y,rx,ry,0,0,Math.PI*2);x.fillStyle=f;x.fill()};
  ell(cx-150,ey+64,40,22,kind==='oops'?'#ff8fa899':'#ff8fa866');ell(cx+150,ey+64,40,22,kind==='oops'?'#ff8fa899':'#ff8fa866');
@@ -35,6 +35,7 @@ export function faceTex(girl: boolean,kind: string | boolean){kind=kind===true?'
   else if(kind==='oops'){x.strokeStyle=ink;x.lineWidth=12;x.beginPath();x.moveTo(X-s*22,ey-20);x.lineTo(X+s*20,ey);x.lineTo(X-s*22,ey+20);x.stroke()}
   else if(kind==='meh'){x.save();x.beginPath();x.rect(X-40,ey-4,80,60);x.clip();ell(X,ey,24,34,ink);ell(X-7,ey+12,4,4,'#fff');x.restore();x.strokeStyle=ink;x.lineWidth=9;x.beginPath();x.moveTo(X-28,ey-4);x.lineTo(X+28,ey-4);x.stroke()}
   else{const r=kind==='wow'?1.12:1;ell(X,ey,24*r,34*r,ink);ell(X+8,ey-12,8,9,'#fff');ell(X-7,ey+12,4,4,'#fff')}
+  if(mad){/* angry brows: thick, slanting down to the nose */x.strokeStyle=ink;x.lineWidth=20;x.beginPath();x.moveTo(X+s*42,ey-82);x.lineTo(X-s*30,ey-50);x.stroke()}
   if(girl&&kind!=='oops'){x.strokeStyle=ink;x.lineWidth=8;x.beginPath();x.moveTo(X+s*19,ey-22);x.quadraticCurveTo(X+s*34,ey-30,X+s*40,ey-44);x.stroke()}}
  ell(cx,340,13,9,'#00000022');
  x.strokeStyle=ink;x.lineWidth=9;const my=396;
@@ -42,6 +43,7 @@ export function faceTex(girl: boolean,kind: string | boolean){kind=kind===true?'
  else if(kind==='sleep'||kind==='wow'){ell(cx,my-8,kind==='wow'?17:11,kind==='wow'?21:12,'#7a2238');x.beginPath();x.ellipse(cx,my-8,kind==='wow'?17:11,kind==='wow'?21:12,0,0,Math.PI*2);x.stroke()}
  else if(kind==='meh'){x.beginPath();x.moveTo(cx-24,my-10);x.lineTo(cx+24,my-10);x.stroke()}
  else if(kind==='oops'){x.beginPath();x.moveTo(cx-34,my-6);for(let i=1;i<=4;i++)x.quadraticCurveTo(cx-34+i*17-8.5,my-6+(i%2?-12:12),cx-34+i*17,my-6);x.stroke()}
+ else if(mad){x.beginPath();x.arc(cx,my+18,30,Math.PI*1.2,Math.PI*1.8);x.stroke()}/* a scowl */
  else{x.beginPath();x.arc(cx,my-26,34,Math.PI*.2,Math.PI*.8);x.stroke()}
  const t=new THREE.CanvasTexture(c);t.anisotropy=4;return FACES[key]=t}
 export const EXPR: Record<string, any>={wave:'grin',dance:'happy',sleep:'sleep',sit:'n',clap:'happy',shake:'meh',nod:'soft',facepalm:'oops',laugh:'happy'};
@@ -155,7 +157,7 @@ export function buildChar(a: any,name?: string | undefined): any{
  const shape=new THREE.Group();head.add(shape);
  shape.add(mesh(toyG(1,40,30),skin));
  buildHair(a.hair,shape,hairM);
- const girl=a.gender==='girl',fm=(k: string)=>{const m=new THREE.Mesh(FACEG(),new THREE.MeshToonMaterial({map:faceTex(girl,k),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));m.renderOrder=2;shape.add(m);return m};
+ const girl=a.gender==='girl',fm=(k: string)=>{const m=new THREE.Mesh(FACEG(),new THREE.MeshToonMaterial({map:faceTex(girl,k,a.brows==='mad'),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));m.renderOrder=2;shape.add(m);return m};
  const face=fm('n'),grinF=fm('grin');grinF.visible=false;
  let tag=null;/* names no longer float over heads: they ride on the speech bubble instead */
  const swd=swordOnBack(lower,!!a.pack);swd.back.visible=!!a.sword;/* the sheath shows while you own a sword */
