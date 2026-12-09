@@ -119,4 +119,4 @@ export function updateMarker(){const el=$('#markArrow');if(!game.mark||!game.me|
 export function updateMap(dt: number){if(!game.me)return;const anyOpen=game.mapOpen||game.bots.some(b=>b.c&&b.c.map);
  if(anyOpen){mapT-=dt;if(mapT<=0){mapT=.12;drawMap()}}
  // over-the-shoulder view: hide your own head and name once the camera is right behind it
- const near=game.mapOpen&&game.me.c.mapW>.6;game.me.c.head.visible=!near;for(const ch of game.me.c.lower.children)if(!game.me.c.arms.includes(ch))ch.visible=!near;if(game.me.c.tag&&near)game.me.c.tag.visible=false}
+ const near=game.mapOpen&&game.me.c.mapW>.6;game.me.c.head.visible=!near;for(const ch of game.me.c.lower.children)if(!game.me.c.arms.includes(ch))ch.visible=!near&&(ch!==game.me.c.swBack||!!game.P.app.sword);/* the sheath only while you own a sword */if(game.me.c.tag&&near)game.me.c.tag.visible=false}

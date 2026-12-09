@@ -137,6 +137,17 @@ test('sword: draw, sneak up behind a stranger and strike', async ({ browser }) =
   await expect.poll(() => page.evaluate(() => !!(window as any).thDebug.game.me.c.swIn)).toBe(true);
   await page.keyboard.press('KeyE');
   await expect.poll(() => page.evaluate(() => Math.min(...(window as any).thDebug.foes.map((f: any) => f.hp)))).toBeLessThan(60);
+  // XP fills the XP bar, not the health bar
+  await page.evaluate(() => (window as any).thDebug.gainXP(3));
+  await expect(page.locator('#hud .pb.me .bar.hp i')).toHaveText('100/100');
+  expect(await page.locator('#hud .pb.me .bar.hp b').evaluate((b) => (b as HTMLElement).style.width)).toMatch(/^100(\.0)?%$/);
+  expect(parseFloat(await page.locator('#hud .pb.me .bar:not(.hp) b').evaluate((b) => (b as HTMLElement).style.width))).toBeGreaterThan(0);
+  // a dropped sword lies on the ground
+  await page.evaluate(() => { const D = (window as any).thDebug; D.orbit(D.game.me, 2.2, 3); D.dropItem(D.game.P.inv.indexOf('sword')); });
+  await expect.poll(() => page.evaluate(() => { const d = (window as any).thDebug.game.drops.find((q: any) => q.k === 'sword'); let n = 0; d && d.it.traverse((o: any) => { if (o.isMesh) n++; }); return n; })).toBeGreaterThan(3);
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: 'test-results/sword-drop.png' });
+  await expect.poll(() => page.evaluate(() => (window as any).thDebug.game.me.c.swBack.visible)).toBe(false);
   expect(errors).toEqual([]);
   await ctx.close();
 });
@@ -163,10 +174,14 @@ test('co-op: two players see and fight the same strangers', async ({ browser }) 
     me.pos.set(f.pos.x - Math.sin(f.yaw) * 2.2, me.pos.y, f.pos.z - Math.cos(f.yaw) * 2.2); me.yaw = f.yaw; });
   await B.page.keyboard.press('Digit1');
   await expect.poll(() => B.page.evaluate(() => !!(window as any).thDebug.game.me.c.swIn)).toBe(true);
-  await B.page.evaluate(() => { const D = (window as any).thDebug, f = D.foes[0], me = D.game.me;
-    me.pos.set(f.pos.x - Math.sin(f.yaw) * 2.2, me.pos.y, f.pos.z - Math.cos(f.yaw) * 2.2); me.yaw = f.yaw; });
-  await B.page.keyboard.press('KeyE');
-  await expect.poll(async () => Math.min(...(await foesOf(A.page)).map((f: number[]) => f[2])), { timeout: 15_000 }).toBeLessThan(60);
+  // the host keeps that stranger standing still (on a slow machine it can wander off between B's step and B's swing)
+  await A.page.evaluate(() => { const f = (window as any).thDebug.foes[0]; f.wait = 999; f.tgt = null; });
+  await expect(async () => {
+    await B.page.evaluate(() => { const D = (window as any).thDebug, f = D.foes[0], me = D.game.me;
+      me.pos.set(f.pos.x - Math.sin(f.yaw) * 2.2, me.pos.y, f.pos.z - Math.cos(f.yaw) * 2.2); me.yaw = f.yaw; });
+    await B.page.keyboard.press('KeyE');
+    await expect.poll(async () => Math.min(...(await foesOf(A.page)).map((f: number[]) => f[2])), { timeout: 4_000 }).toBeLessThan(60);
+  }).toPass({ timeout: 30_000 });
   expect(A.errors).toEqual([]);
   expect(B.errors).toEqual([]);
   await A.ctx.close(); await B.ctx.close();

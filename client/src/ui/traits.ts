@@ -12,8 +12,8 @@ export const HP_PER=10;
 export const TRAITS: {k:string;name:string;what:string;icon:string}[]=[
  {k:'hp',name:'HP',what:'+'+HP_PER+' max health',icon:'<svg viewBox="0 0 32 32"><path d="M16 27C9 22 4 17.5 4 12a6 6 0 0 1 12-2 6 6 0 0 1 12 2c0 5.5-5 10-12 15z" fill="#ff4d5e" stroke="#3a2342" stroke-width="2.4" stroke-linejoin="round"/><path d="M9 11a3 3 0 0 1 3-3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".8"/></svg>'},
  {k:'str',name:'STR',what:'+2 sword damage',icon:'<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.4" stroke-linejoin="round"><path d="M11 11a5 5 0 0 1 10 0" fill="none"/><path d="M7 14h18l-2 13H9z" fill="#5b6b8c"/><circle cx="16" cy="20" r="2.2" fill="#dfe6f3" stroke="none"/></svg>'},
- {k:'dex',name:'DEX',what:'cheaper swings, faster energy',icon:'<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"><path d="M5 22C9 10 18 6 28 6c-3 4-6 6-10 7 3 0 6-1 8-2-3 5-8 8-14 9 2 0 4 0 6-1-4 3-9 4-13 3z" fill="#4fb6ff"/><path d="M5 22l7-7" fill="none" stroke="#fff" stroke-width="1.6" opacity=".7"/></svg>'},
- {k:'acc',name:'ACCURACY',what:'+3% critical hits, fewer dodges',icon:'<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.3"><circle cx="16" cy="16" r="11" fill="#fff7e8"/><circle cx="16" cy="16" r="7" fill="#ff8fa8"/><circle cx="16" cy="16" r="3" fill="#e8505b"/></svg>'},
+ {k:'dex',name:'DEX',what:'swings use less energy',icon:'<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"><path d="M5 22C9 10 18 6 28 6c-3 4-6 6-10 7 3 0 6-1 8-2-3 5-8 8-14 9 2 0 4 0 6-1-4 3-9 4-13 3z" fill="#4fb6ff"/><path d="M5 22l7-7" fill="none" stroke="#fff" stroke-width="1.6" opacity=".7"/></svg>'},
+ {k:'acc',name:'ACCURACY',what:'+3% crits, fewer dodges',icon:'<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.3"><circle cx="16" cy="16" r="11" fill="#fff7e8"/><circle cx="16" cy="16" r="7" fill="#ff8fa8"/><circle cx="16" cy="16" r="3" fill="#e8505b"/></svg>'},
  {k:'luck',name:'LUCK',what:'+10% XP, more fruit',icon:'<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.2" stroke-linejoin="round"><circle cx="11.5" cy="11.5" r="5" fill="#6bd968"/><circle cx="20.5" cy="11.5" r="5" fill="#6bd968"/><circle cx="11.5" cy="20.5" r="5" fill="#6bd968"/><circle cx="20.5" cy="20.5" r="5" fill="#6bd968"/><path d="M16 16l5 11" fill="none" stroke-linecap="round"/></svg>'}];
 
 /** Points spent on a trait, for good. */
@@ -38,7 +38,7 @@ function render(){const el=$('#pTr'),free=spFree()-staged(),n=staged();
  renderTraitDot()}
 /** The new-points dot on the Player traits button (the HUD's passport card gets one in renderHUD). */
 export function renderTraitDot(){const b=$('#pTraits');if(!b)return;let d=b.querySelector('.nb');if(spFree()>0&&!d){d=document.createElement('i');d.className='nb';b.append(d)}else if(spFree()<=0&&d)d.remove()}
-function show(on: boolean){open=on;mode='edit';$('#pTraits').classList.toggle('on',on);for(const k in stage)stage[k]=0;$('#pTr').classList.toggle('hide',!on);$('.pinfo dl').classList.toggle('hide',on);$('#pActs').classList.toggle('hide',on);$('#pFriend').classList.toggle('hide',on);if(on)render()}
+function show(on: boolean){open=on;mode='edit';$('#pTraits').classList.toggle('on',on);$('.pinfo').classList.toggle('tron',on);for(const k in stage)stage[k]=0;$('#pTr').classList.toggle('hide',!on);$('.pinfo dl').classList.toggle('hide',on);$('#pActs').classList.toggle('hide',on);$('#pFriend').classList.toggle('hide',on);if(on)render()}
 /** Called whenever the passport opens: it always starts on the details. */
 export function resetTraits(){if(open)show(false);renderTraitDot()}
 function spend(){const n=staged();if(!n)return;if(n>spFree()){toast('Not enough points');return}const P=game.P;P.tr=P.tr||{};let addHP=0;

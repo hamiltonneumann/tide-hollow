@@ -42,6 +42,8 @@ export interface Kit {
   /** Tips Thomas still has to tell (indexes into TIPS; -1 = done). */
   thomasQ?: number[];
   newI?: string[];
+  /** this island's kit has been handed its starter sword */
+  gotSword?: boolean;
 }
 
 /** Your saved profile (save/profile.ts; stored as th_player). */
@@ -77,8 +79,7 @@ export interface Profile extends Kit {
   coins?: number;
   hp?: number;
   hpMax?: number;
-  /** combat: handed a sword once; fruit carried (0 to 5, in one inventory slot) */
-  gotSword?: boolean;
+  /** combat: fruit carried (0 to 5, in one inventory slot) */
   fruit?: number;
   /** player traits: skill points spent on each (hp, str, dex, acc, luck), for good */
   tr?: Record<string, number>;
