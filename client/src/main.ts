@@ -9,6 +9,8 @@ import { store } from './save/store';
 import { checkHealth, apiCall, ApiError, roomUrl } from './net/http';
 import { OL, olMat, addOutline, tm, SPH, mesh, clearGroup, feltCanvas } from './render/materials';
 import { createStage } from './render/stage';
+import { GN, GO, unpackGround } from './world/ground';
+import { WX_T, wxNow as wxNowAt } from './world/weather';
 import { encodeMove, encodeFx, decodeBinary, parseMessage, closeReasonText } from './net/protocol';
 
 {
@@ -515,7 +517,7 @@ const onRamp=(x,z)=>{const d=dockUV(x,z);return!!d&&d.u>-1.4&&d.u<=-.1&&Math.abs
    GN x GN cells of 1 m, cell (i,j) covers x in [i-GO, i-GO+1), z in [j-GO, j-GO+1).
    G.t = ground: 0 sea, 1 sand, 2 grass, 3 path. G.lv = level: -1 sea floor, 0 beach, 1 lawn (more later).
    Corner heights are the average of the cells around them, so slopes come for free and every slope cell is a real cell. */
-const GN=96,GO=48,G_SEA=0,G_SAND=1,G_GRASS=2,G_PATH=3,G_COBBLE=4,LV_Y=lv=>lv>=1?.25*lv:lv<0?-1.1:0;
+const G_SEA=0,G_SAND=1,G_GRASS=2,G_PATH=3,G_COBBLE=4,LV_Y=lv=>lv>=1?.25*lv:lv<0?-1.1:0;
 const G={t:new Uint8Array(GN*GN),lv:new Int8Array(GN*GN),base:new Uint8Array(GN*GN),gs:new Float32Array(GN*GN),ss:new Float32Array(GN*GN),y:new Float32Array(GN*GN),hv:new Float32Array((GN+1)*(GN+1)),splat:null,tex:null};
 const gIdx=(i,j)=>i<0||j<0||i>=GN||j>=GN?-1:j*GN+i,gCell=(x,z)=>gIdx(Math.floor(x)+GO,Math.floor(z)+GO);
 function gType(x,z){const k=gCell(x,z);return k<0?G_SEA:G.t[k]}
@@ -1283,13 +1285,9 @@ function hostMinutes(){const tzo=NET.on&&NET.tzo!=null?NET.tzo:-new Date().getTi
 let skyHex='';const themeM=document.querySelector('meta[name=theme-color]');function skyPaint(c){const h='#'+c.getHexString();if(h===skyHex)return;skyHex=h;document.documentElement.style.background=h;document.body.style.background=h;if(themeM)themeM.content=h}
 /* ---------- weather (hamilton 2026-12-07): every screen works it out from the island code + the clock, so everyone shares the same sky and nothing is sent ----------
    Slots of 20 minutes. sunny / cloudy / rain / storm / fog (mornings), a rainbow can follow rain. WX.k eases toward each target so changes roll in */
-const WXC={gy:C3('#9fb0bd'),fog:C3('#dfe6ea'),w:C3('#ffffff'),cl:C3('#9aa6b2')},WX_SLOT=20*60e3,WX={k:{c:0,r:0,s:0,f:0,b:0},kind:'sunny',force:null,flash:0,thT:0};
-function wxHash(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return((h>>>0)%10000)/10000}
-function wxKind(slot){const code=(island&&island.code)||'demo',r=wxHash(code+':'+slot),hr=((hostMinutes()/60)+24)%24;
- if(r<.44)return'sunny';if(r<.66)return'cloudy';if(r<.81)return'rain';if(r<.86)return'storm';return hr>=4.5&&hr<10.5?'fog':'cloudy'}
-const WX_T={sunny:{c:.05,r:0,s:0,f:0},cloudy:{c:.7,r:0,s:0,f:0},rain:{c:.85,r:.75,s:0,f:.15},storm:{c:1,r:1,s:1,f:.25},fog:{c:.4,r:0,s:0,f:1}};
-function wxNow(){const slot=Math.floor(Date.now()/WX_SLOT),kind=WX.force||wxKind(slot),prev=wxKind(slot-1),into=(Date.now()%WX_SLOT)/WX_SLOT;
- const bow=(WX.force==='rainbow')||(!WX.force&&(prev==='rain'||prev==='storm')&&(kind==='sunny'||kind==='cloudy')&&into<.4);return{kind:WX.force==='rainbow'?'sunny':kind,bow}}
+const WXC={gy:C3('#9fb0bd'),fog:C3('#dfe6ea'),w:C3('#ffffff'),cl:C3('#9aa6b2')},WX={k:{c:0,r:0,s:0,f:0,b:0},kind:'sunny',force:null,flash:0,thT:0};
+const wxIsland=()=>(island&&island.code)||'demo',wxHour=()=>((hostMinutes()/60)+24)%24;
+const wxNow=()=>wxNowAt(wxIsland(),Date.now(),wxHour(),WX.force);
 let wxRain=null,wxBow=null,wxClouds=null;const DUMMY=new THREE.Object3D();
 function wxInit(){if(wxRain)return;const N=700,g=new THREE.BoxGeometry(.022,.75,.022);g.translate(0,.375,0);
  wxRain=new THREE.InstancedMesh(g,new THREE.MeshBasicMaterial({color:0xe4f2ff,transparent:true,opacity:.5,depthWrite:false}),N);wxRain.instanceMatrix.setUsage(THREE.DynamicDrawUsage);wxRain.frustumCulled=false;wxRain.userData.d=[];for(let i=0;i<N;i++)wxRain.userData.d.push({x:(Math.random()-.5)*40,y:Math.random()*16,z:(Math.random()-.5)*40,v:14+Math.random()*6});scene.add(wxRain);
@@ -2784,8 +2782,6 @@ function civicGround(){return Object.fromEntries(gOv)}
 /* painted cells go out in batches (efficiency pass): a drag of 20 cells is one small message, not 20 */
 const GQ={c:[],t:0};function groundOut(x,z,g){GQ.c.push([x,z,g]);if(GQ.c.length>=64)groundFlush();else if(!GQ.t)GQ.t=setTimeout(groundFlush,150)}
 function groundFlush(){clearTimeout(GQ.t);GQ.t=0;if(!GQ.c.length)return;const cells=GQ.c.splice(0);srv({t:'ground',cells})}
-const GCODE={path:'p',cobble:'c',grass:'g',sand:'s',water:'w'},GNAME={p:'path',c:'cobble',g:'grass',s:'sand',w:'water'};
-function unpackGround(str){const o={};let i=0;for(const m of String(str||'').matchAll(/(\d+)([.a-z])/g)){const n=+m[1],c=m[2];if(c!=='.'&&GNAME[c])for(let j=0;j<n;j++){const k=i+j;o[(k%GN-GO)+','+(Math.floor(k/GN)-GO)]=GNAME[c]}i+=n;if(i>GN*GN)break}return o}
 function saveLocalCivic(){if(!NET.on&&island&&!island.remote&&!island.title){island.civic={...civic,ground:civicGround(),trees:treeEd};delete island.civic.paths;if(civic.dock===undefined)delete island.civic.dock;DB.putIsland(island)}}
 /* trees: seed trees are known by their cell, planted ones are rebuilt from treeEd */
 const tKey=t=>Math.floor(t.x)+','+Math.floor(t.z);
