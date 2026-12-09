@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* Building the island (phase 2 split from main.ts, code moved verbatim): water, trees, palms, the dock. */
 import * as THREE from 'three';
 import { scene } from '../render/scene';
@@ -43,7 +42,7 @@ game.colliders=[];
 game.trees=[];
 game.S={a:0,b:0,c:0};
 game.dock=null;
-export function blob(r,h,mat){const geo=new THREE.CylinderGeometry(r,r*1.05,h,120,1);const p=geo.attributes.position;
+export function blob(r: number,h: number,mat: THREE.Material){const geo=new THREE.CylinderGeometry(r,r*1.05,h,120,1);const p=geo.attributes.position;
  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);if(Math.hypot(x,z)>.01){const f=shapeF(Math.atan2(z,x));p.setX(i,x*f);p.setZ(i,z*f)}}geo.computeVertexNormals();return mesh(geo,mat,false)}
 /* the sea (hamilton 2026-12-07: "make it feel like water, alive"): lighter over shallows, little drifting glints, a foam line that breathes where it meets land (ponds too) */
 export const WU={uT:{value:0},uH:{value:null},uOn:{value:0}};
@@ -64,4 +63,4 @@ float wn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wh(i)
  const m=new THREE.Mesh(g,mt);m.position.y=-.45;m.receiveShadow=true;scene.add(m);return m})();
 /* the dock (hamilton 2026-12-07: movable with the shovel): dock = {x,z} its land end, rot = which way it points out to sea. u runs along it, v across */
 
-export function setDockPose(d){game.dock=d?{x:d.x,z:d.z,rot:d.rot||0,c:Math.cos(d.rot||0),s:Math.sin(d.rot||0)}:null}
+export function setDockPose(d: any){game.dock=d?{x:d.x,z:d.z,rot:d.rot||0,c:Math.cos(d.rot||0),s:Math.sin(d.rot||0)}:null}

@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* The town hall building and the sand-path mesh (phase 2 split from main.ts, code moved verbatim). */
 import * as THREE from 'three';
 import { game } from '../core/state';
@@ -15,7 +14,7 @@ game.pathSet=new Set();
 game.townhall=null;
 game.civic={th:null,thReady:false};
 export const PATH_MAX=3000,isIslander=()=>['mayor','co_mayor','islander'].includes(roleOf(myId()));
-export function townhallMesh(ghost){const g=new THREE.Group(),M=c=>{const m=tm(c);if(!ghost)return m;const q=m.clone();q.transparent=true;q.opacity=.55;q.depthWrite=false;return q};
+export function townhallMesh(ghost?: boolean){const g=new THREE.Group(),M=(c: string)=>{const m=tm(c);if(!ghost)return m;const q=m.clone();q.transparent=true;q.opacity=.55;q.depthWrite=false;return q};
  const W=7.2,D=3.0,H=3.4,cream='#fff1d0';
  const base=mesh(new THREE.BoxGeometry(7.7,.3,3.7),M('#e6d3ad'));base.position.set(0,.15,0);g.add(base);
  const wall=mesh(new THREE.BoxGeometry(W,H,D),M(cream));wall.position.set(0,.3+H/2,-.2);g.add(wall);

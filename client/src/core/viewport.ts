@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* Fitting the game to the screen (phase 2 split from main.ts, code moved verbatim): measuring the viewport (iOS quirks included), resizing the renderer, and blocking zoom and text selection gestures. */
 import { game } from './state';
 import { view } from '../camera/view';
@@ -29,13 +28,13 @@ export function resize(){const H=document.documentElement,st=H.style;
  st.setProperty('--sw',game.VW+'px');st.setProperty('--gw',gW()+'px');st.setProperty('--gh',gH()+'px');H.classList.toggle('short',gH()<=430);
  R.setSize(gW(),gH());OL.w.value=4/gH();OL.asp.value=gW()/gH();cam.aspect=gW()/gH();view.baseFov=cam.aspect<1.2?55:42;cam.fov=view.baseFov;cam.updateProjectionMatrix()}
 addEventListener('resize',resize);
-window.visualViewport&&visualViewport.addEventListener('resize',resize);
+window.visualViewport&&window.visualViewport.addEventListener('resize',resize);
 setInterval(()=>{const w=game.VW,h=game.VH;measure();if(w!==game.VW||h!==game.VH)resize()},1000);
 // iOS doesn't always fire resize after a turn
 addEventListener('orientationchange',()=>setTimeout(resize,150));
 resize();
 // iPhone: no double-tap zoom, pinch zoom, long-press callouts or text highlighting outside text boxes
-export const isField=t=>t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA');
+export const isField=(t: any)=>t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA');
 document.addEventListener('gesturestart',e=>e.preventDefault());
 document.addEventListener('dblclick',e=>e.preventDefault());
 document.addEventListener('selectstart',e=>{if(!isField(e.target))e.preventDefault()});
