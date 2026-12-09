@@ -40,7 +40,7 @@ export function loadSigns(items: any){clearGroup(signG);signs=[];if(!SIGNS_ON)re
 export function signItems(){return signs.map(s=>({id:s.id,k:'sign',x:s.x,z:s.z,rot:s.rot,text:s.text,by:s.by}))}
 export function persistSigns(){if(NET.on||!game.island)return;game.island.items=signItems();DB.putIsland(game.island)}
 // offline demo saves in this browser
-export function startPlacing(quiet: boolean){game.placing={x:0,z:0,rot:0,ok:false};hl.visible=true;$('#cancelPlace').textContent='Put sign away';$('#cancelPlace').classList.remove('hide');if(game.me)updatePlacing();if(!quiet)toast(game.touchMode?'Walk to a spot, then tap to put up a sign':'Walk to a spot, then press E to put up a sign')}
+export function startPlacing(quiet?: boolean){game.placing={x:0,z:0,rot:0,ok:false};hl.visible=true;$('#cancelPlace').textContent='Put sign away';$('#cancelPlace').classList.remove('hide');if(game.me)updatePlacing();if(!quiet)toast(game.touchMode?'Walk to a spot, then tap to put up a sign':'Walk to a spot, then press E to put up a sign')}
 export function cancelPlacing(){game.placing=null;hl.visible=false;$('#cancelPlace').classList.add('hide')}
 export function updatePlacing(){const fx=Math.sin(game.me.yaw),fz=Math.cos(game.me.yaw),x=Math.round(game.me.pos.x+fx*2.1),z=Math.round(game.me.pos.z+fz*2.1);
  const ok=walkable(x,z)&&!onDock(x,z)&&Math.hypot(x,z)<34*shapeF(Math.atan2(z,x))&&!game.colliders.some(c=>!c.sign&&Math.hypot(c.x-x,c.z-z)<(c.r||0)+.55)&&!signs.some(s=>s.x===x&&s.z===z);

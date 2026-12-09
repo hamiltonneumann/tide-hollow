@@ -1,7 +1,7 @@
+// @ts-nocheck
 // The camera: following you outdoors, the shots for rooms, seats and the town meeting, the slow tour behind the
 // title screen, and fading out whatever stands between the camera and you.
 // Moved out of main.ts unchanged (migration phase 2); strict types come in a later pass.
-// @ts-nocheck
 import * as THREE from 'three';
 import { clamp, lerp, $ } from '../core/util';
 import { game } from '../core/state';

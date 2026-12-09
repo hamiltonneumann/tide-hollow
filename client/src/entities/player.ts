@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* The player (phase 2 split from main.ts, code moved verbatim): making your character, moving, swimming, the action button. */
 import * as THREE from 'three';
 import { game } from '../core/state';
@@ -25,20 +24,20 @@ import { keys } from '../core/keys';
 
 /* ---------- player ---------- */
 /* the world is a grid of 1 m cells: trees take a cell, a house takes 4 by 4 */
-export const cellC=v=>Math.floor(v)+.5,HOUSE_CELLS=4;
+export const cellC=(v: any)=>Math.floor(v)+.5,HOUSE_CELLS=4;
 export function makeMe(){if(game.me)scene.remove(game.me.c.g);const c=buildChar(game.P.app,game.P.username||' ');setHeld(c,game.P.eq);scene.add(c.g);game.me={c,pos:game.me?game.me.pos:new THREE.Vector3(),yaw:game.me?game.me.yaw:0,jy:0,vy:0,land:0};c.g.position.copy(game.me.pos);c.g.rotation.y=game.me.yaw;if(!game.P.username&&c.tag)c.tag.visible=false}
 // how far out you can go: the usual swim limit, stretched around the dock so you can walk to its end and hop off into the water
-export function swimLimit(x,z){const R=SWIM_MAX*shapeF(Math.atan2(z,x)),d=dockUV(x,z);if(d&&d.u>0&&Math.abs(d.v)<5){const f=dockW(DOCK_L+2.2,d.v);return Math.max(R,Math.hypot(f.x,f.z))}return R}
-export function edge(x,z){if(x>ROOM.x-100)return[x,z];if(onDock(x,z)||bridgeY(x,z)!=null)return[x,z];const d=Math.hypot(x,z),R=swimLimit(x,z);if(d<=R)return[x,z];return[x*R/d,z*R/d]}
+export function swimLimit(x: number,z: number){const R=SWIM_MAX*shapeF(Math.atan2(z,x)),d=dockUV(x,z);if(d&&d.u>0&&Math.abs(d.v)<5){const f=dockW(DOCK_L+2.2,d.v);return Math.max(R,Math.hypot(f.x,f.z))}return R}
+export function edge(x: number,z: number){if(x>ROOM.x-100)return[x,z];if(onDock(x,z)||bridgeY(x,z)!=null)return[x,z];const d=Math.hypot(x,z),R=swimLimit(x,z);if(d<=R)return[x,z];return[x*R/d,z*R/d]}
 // Swimming: past the sand you can swim a short way out (about 5 m) before the soft edge holds you back
 
-export function baseY(o,dt){const sw=o.c.swim,ty=sw?-.45-.85*o.c.h+.1+Math.sin(game.T*3+o.c.h*9)*.04:groundY(o.pos.x,o.pos.z);o.by=o.by===undefined?ty:lerp(o.by,ty,Math.min(1,dt*(sw?6:ty>o.by?16:12)));return o.by}
+export function baseY(o: any,dt: number){const sw=o.c.swim,ty=sw?-.45-.85*o.c.h+.1+Math.sin(game.T*3+o.c.h*9)*.04:groundY(o.pos.x,o.pos.z);o.by=o.by===undefined?ty:lerp(o.by,ty,Math.min(1,dt*(sw?6:ty>o.by?16:12)));return o.by}
 // First jump is a kick; jump again in the air for a double jump that flips
 export function jump(){if(!game.me||game.mode!=='play'||game.me.c.swim||game.P.eq==='camera'||game.hall||missionOn())return;if(game.me.sit){standUp();return}if(game.mapOpen){closeMap();return}
  if(game.me.jy>0){if(game.me.dbl)return;game.me.dbl=true;game.me.vy=8.2;game.me.c.air=0;game.me.c.jst='flip';NET.fx(1,1);return}
  game.me.vy=8.5;game.me.jy=.001;game.me.dbl=false;game.me.c.air=0;game.me.c.jst='kick';stopEmote();NET.fx(1,0)}
-export function resolve(x,z,r){for(const c of game.colliders){const dx=x-c.x,dz=z-c.z,d=Math.hypot(dx,dz),m=r+c.r;if(d<m&&d>1e-4){x=c.x+dx/d*m;z=c.z+dz/d*m}}return[x,z]}
-export function updateMe(dt){if(game.hall&&game.hall.phase==='meet'){hallMe(dt);return}let mx=0,mz=0;
+export function resolve(x: number,z: number,r: any){for(const c of game.colliders){const dx=x-c.x,dz=z-c.z,d=Math.hypot(dx,dz),m=r+c.r;if(d<m&&d>1e-4){x=c.x+dx/d*m;z=c.z+dz/d*m}}return[x,z]}
+export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hallMe(dt);return}let mx=0,mz=0;
  if(game.me.sit){/* seated (hamilton): the walk keys / stick swing the over-the-shoulder camera; only the action button or jump stands you up */
   {let ax=0,az=0;if(keys.KeyA||keys.ArrowLeft)ax-=1;if(keys.KeyD||keys.ArrowRight)ax+=1;if(keys.KeyW||keys.ArrowUp)az-=1;if(keys.KeyS||keys.ArrowDown)az+=1;if(sticks.L){ax+=sticks.L.dx/50;az+=sticks.L.dy/50}
    const sc=game.me.sc||(game.me.sc={a:0,p:0}),k=game.touchMode?1.3:1.7;sc.a=clamp(sc.a-ax*dt*k,-2.5,2.5);sc.p=clamp(sc.p-az*dt*k*.6,-.35,.5)}
@@ -70,14 +69,14 @@ export function updateMe(dt){if(game.hall&&game.hall.phase==='meet'){hallMe(dt);
  if(game.me.land>0){game.me.land-=dt;const k=Math.sin(game.me.land/.18*Math.PI)*.05;game.me.c.g.scale.set(1+k,1-k,1+k)}else game.me.c.g.scale.set(1,1,1);
  /* XP only comes from combat (not in the game yet), so walking gives none */
  updateTarget()}
-export let target=null;
+export let target: any=null;
 export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=game.touchMode?'Tap: ':'E: ';
  if(game.placing){updatePlacing();act.textContent=game.placing.ok?k+'put sign here':'Can\'t put a sign here';act.classList.remove('hide');return}
  if(!game.indoor&&!(isPermit(game.P.eq)&&!game.hp)){/* doors win over a chat (hamilton): no talking to Thomas by accident on the doorstep */
   if(game.townhall&&Math.hypot(game.townhall.x-game.me.pos.x,game.townhall.z+2.7-game.me.pos.z)<2.8){target=game.townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
   const d=homeDoorNear();if(d){target={door:true,h:d};act.textContent=k+'enter home';act.classList.remove('hide');return}}
  if(game.thomas&&!(game.thomas.flee>0)&&Math.hypot(game.thomas.pos.x-game.me.pos.x,game.thomas.pos.z-game.me.pos.z)<2.4){target=game.thomas;act.textContent=k+'talk to Thomas';act.classList.remove('hide');return}
- if(isPermit(game.P.eq)&&!game.hp){const q=PERMIT[game.P.eq],c=pathCell(),st=permitAt(q,c);target={pathTile:true,nohit:true,c,has:!!st.has,why:st.why||''};act.textContent=st.has?k+(q.sh?'dig up':'remove'):st.why?st.why:k+(q.tr?'plant':'place');act.classList.toggle('hide',game.touchMode);return}/* phones tap the ground itself */
+ if(isPermit(game.P.eq)&&!game.hp){const q=PERMIT[game.P.eq],c=pathCell(),st: any=permitAt(q,c);target={pathTile:true,nohit:true,c,has:!!st.has,why:st.why||''};act.textContent=st.has?k+(q.sh?'dig up':'remove'):st.why?st.why:k+(q.tr?'plant':'place');act.classList.toggle('hide',game.touchMode);return}/* phones tap the ground itself */
  if(game.townhall&&Math.hypot(game.townhall.x-game.me.pos.x,game.townhall.z+2.7-game.me.pos.z)<2.8){target=game.townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
  if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me.pos.x-(HALLR.x-HALLR.W/2+1.1),game.me.pos.z-(HALLR.z+HALL_BOARD_Z))<1.9){target={board:true,nohit:true};act.textContent=k+'notice board';act.classList.remove('hide');return}
  if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me.pos.x-(HALLR.x+HALL_DESK.x),game.me.pos.z-(HALLR.z+HALL_DESK.z+1.2))<1.9){target={desk:true,nohit:true};act.textContent=k+'permit desk';act.classList.remove('hide');return}
@@ -91,7 +90,7 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
  target=best;if(best){act.textContent=k+(best.sign?'edit or remove sign':game.P.eq==='axe'?'whack tree':'shake tree');act.classList.remove('hide')}
  else if(game.P.eq==='axe'){act.textContent=k+'swing stick';act.classList.remove('hide')}else act.classList.add('hide')}
 $('#act').addEventListener('click',()=>doAction());
-export function shakeTree(t){t.shake=.6}
+export function shakeTree(t: any){t.shake=.6}
 export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;if(missionOn()){talkThomas();return}if(game.hall)return;if(game.hp){hpConfirm();return}if(game.mapOpen){closeMap();return}
  {const dp=nearDrop();if(dp&&!(game.P.eq==='camera'&&game.me.c.camT>2.1)){pickUp(dp);return}}/* camera held but not raised still picks things up */
  if(game.P.eq==='camera'){snap();return}
@@ -110,7 +109,7 @@ export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;i
  if(game.me.c.act)return;
  const t=target&&!target.sign&&!target.nohit?target:null;stopEmote();
  startAct(game.me.c,'whack',()=>{if(t)hitTree(t)});NET.fx(4)}
-export function hitTree(t){shakeTree(t);NET.fx(3,game.trees.indexOf(t));if(t.rest<=0){t.rest=20}}
+export function hitTree(t: any){shakeTree(t);NET.fx(3,game.trees.indexOf(t));if(t.rest<=0){t.rest=20}}
 // Axe: press again during a swing to chain a 3-hit combo (slash, spinning sweep, leap slam)
 export function swingAxe(){const a=game.me.c.act;if(a){if(a.k.startsWith('axe')&&a.t>a.dur*.45)game.me.comboQ=true;return}stopEmote();
  const chain=performance.now()-(game.me.c.lastEnd||0)<450&&game.me.lastAxe;const n=chain?game.me.lastAxe%3+1:1;game.me.lastAxe=n;
