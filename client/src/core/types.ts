@@ -77,6 +77,9 @@ export interface Profile extends Kit {
   coins?: number;
   hp?: number;
   hpMax?: number;
+  /** combat: handed a sword once; fruit carried (0 to 5, in one inventory slot) */
+  gotSword?: boolean;
+  fruit?: number;
 }
 
 /** You: your character and how you're moving (entities/player.ts makeMe). */

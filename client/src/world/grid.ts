@@ -94,7 +94,7 @@ export function tree(x: number,z: number,r: () => number){const g=new THREE.Grou
  const tr=mesh(new THREE.CylinderGeometry(.18,.26,1.5,8),tm('#9a6236'));tr.position.y=.75;g.add(tr);
  const greens=['#45c25a','#5cd66a','#3fb37a'];const leaves=new THREE.Group();g.add(leaves);
  for(let i=0;i<3;i++){const b=mesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshToonMaterial({color:pick(r,greens),flatShading:true} as THREE.MeshToonMaterialParameters));b.position.set((i-1)*.45,1.9+(i%2)*.45,(r()-.5)*.4);b.scale.setScalar(.85+r()*.3);leaves.add(b)}
- islandG.add(g);return slimTree({x,z,r:.55*s,g,leaves,shake:0,rest:0})}
+ islandG.add(g);return slimTree({x,z,r:.55*s,g,leaves,shake:0,rest:0,leafy:true})}
 export function palm(x: number,z: number,r: () => number){const g=new THREE.Group();g.position.set(x,groundY(x,z),z);g.rotation.y=r()*6.28;const lean=.12+r()*.1;
  let px=0,py=0;for(let i=0;i<6;i++){const seg=mesh(new THREE.CylinderGeometry(.16,.2,.6,8),tm(i%2?'#c89058':'#b07a48'));seg.position.set(px,py+.3,0);seg.rotation.z=-lean*i*.5;g.add(seg);px+=Math.sin(lean*i*.5)*.6;py+=.57}
  const leaves=new THREE.Group();leaves.position.set(px,py,0);g.add(leaves);

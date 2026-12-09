@@ -158,7 +158,7 @@ export function buildChar(a: any,name?: string | undefined): any{
  const girl=a.gender==='girl',fm=(k: string)=>{const m=new THREE.Mesh(FACEG(),new THREE.MeshToonMaterial({map:faceTex(girl,k),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));m.renderOrder=2;shape.add(m);return m};
  const face=fm('n'),grinF=fm('grin');grinF.visible=false;
  let tag=null;/* names no longer float over heads: they ride on the speech bubble instead */
- const swd=swordOnBack(lower,!!a.pack);
+ const swd=swordOnBack(lower,!!a.pack);swd.back.visible=!!a.sword;/* the sheath shows while you own a sword */
  addOutline(rig);shape.traverse((o: any)=>{if(o.isMesh&&o.material===hairM)o.castShadow=false});/* hair doesn't throw a shadow band across the printed face */
  return{g,rig,lower,legs,arms,grip,handY:-.36,sword:swd.sword,swBack:swd.back,headY:head.position.y,head,tag,name:name||'',shirt:a.topC||'#ffc93c',faceSet:{m:{n:face,grin:grinF},make:(k: any)=>fm(k)},exprK:'n',mouthParts:[face],smileParts:[grinF],smileT:0,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};
 }
@@ -258,7 +258,7 @@ export function animChar(c: Char,dt: number,moving: boolean,speed=1){/* the stri
  c.lower.position.y=lerp(c.lower.position.y,by,Math.min(1,dt*20));c.lower.rotation.y=-cu*.12*w;c.lower.rotation.z=co*.03*w*(1-run);
  c.lean=c.swim?0:w*lerp(.05,.16,run);
  c.head.position.y=(c.headY!=null?c.headY:.93*c.h+.4)+c.lower.position.y*.75+(moving?0:Math.sin(game.T*2)*.015*(1-w));c.head.rotation.z=lerp(c.head.rotation.z,moving?co*.025*w:Math.sin(game.T*1.3)*.03,Math.min(1,dt*8));poseChar(c,dt)}
-export function startAct(c: Char,k: string,onHit?: any){const D=(<Record<string, number[]>>{whack:[.4,.2],axe1:[.44,.23],axe2:[.62,.34],axe3:[.76,.47]})[k]||(SW[k]&&[SW[k].d,SW[k].hit]);if(!D)return;c.act={k,t:0,dur:D[0],hitT:D[1],hit:false,onHit};c.emote=null}
+export function startAct(c: Char,k: string,onHit?: any){const D=(<Record<string, number[]>>{eat:[1.15,.8],whack:[.4,.2],axe1:[.44,.23],axe2:[.62,.34],axe3:[.76,.47]})[k]||(SW[k]&&[SW[k].d,SW[k].hit]);if(!D)return;c.act={k,t:0,dur:D[0],hitT:D[1],hit:false,onHit};c.emote=null}
 export const HQ0=new THREE.Quaternion(),HQ1=new THREE.Quaternion(),HQ2=new THREE.Quaternion(),HQI=new THREE.Quaternion(),HE=new THREE.Euler(),HV0=new THREE.Vector3(),HV1=new THREE.Vector3(),HV2=new THREE.Vector3(),HUP=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2);
 export function holdCamera(c: any){const it=c.held;if(!it||c.heldK!=='camera')return;const u=c.camU||0,A0=c.arms[0],A1=c.arms[1];
  if(u<=0){it.position.set(0,-.43,0);it.quaternion.identity();it.scale.setScalar(1);return}
@@ -321,6 +321,8 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
    py=Math.sin(sg(0,.47)*Math.PI)*1.05;const x=t<.3?lerp(-.6,-3.1,sm(sg(0,.3))):t<.47?lerp(-3.1,-.25,sg(.3,.47)**2):lerp(-.25,-.6,sm(sg(.55,.76)));
    A0.rotation.x=A1.rotation.x=x;A1.rotation.z=.25;A0.rotation.z=-.25;rx=t<.3?lerp(0,-.25,sg(0,.3)):t<.47?lerp(-.25,.4,sg(.3,.47)):lerp(.4,0,sm(sg(.47,.76)));
    L0.rotation.x=L1.rotation.x=-.7*Math.sin(sg(0,.47)*Math.PI);trail=t>.3&&t<.49}
+  else if(a.k==='eat'){/* hand to mouth, a few quick bites, then back down */const up=t<.22?sm(t/.22):t<.95?1:1-sm((t-.95)/.2),ch=t>.22&&t<.9?Math.sin((t-.22)*22):0;
+   A0.rotation.x=-2.25*up;A0.rotation.z=.55*up;c.head.rotation.x=(.12+ch*.07)*up;py+=Math.abs(ch)*.012;if(c.held){const b=t<.8?1:Math.max(0,1-(t-.8)*8);c.held.scale.setScalar(b)}}
   else if(SW[a.k]){const m=SW[a.k],p=swordPose(a.k,t,restPose(!!c.swD)),lw=1-(c.gw||0);/* sword moves (see sword.ts) */
    A0.rotation.x=p[0];A0.rotation.y=p[1];A0.rotation.z=p[2];A1.rotation.x=p[3];A1.rotation.z=p[4];ry=p[5];rx+=p[6];py+=p[7];if(c.sword&&c.swIn)c.sword.rotation.x=p[8];
    L0.rotation.x=lerp(L0.rotation.x,p[9],lw);L1.rotation.x=lerp(L1.rotation.x,p[10],lw);
@@ -371,12 +373,13 @@ export function itemMesh(k: string){const g=new THREE.Group();
  if(k==='backpack'){const b=mesh(SPH,tm('#9a6338'));b.scale.set(.2,.22,.1);b.rotation.x=-Math.PI/2;b.position.set(0,-.02,.2);g.add(b);const f=mesh(SPH,tm('#7a4a28'));f.scale.set(.19,.1,.09);f.rotation.x=-Math.PI/2;f.position.set(0,.0,.33);g.add(f)}
  if(k==='path'||k==='cobble'||k==='grass'||k==='sand'){const t=mesh(new THREE.BoxGeometry(.34,.06,.34),tm((<Record<string, string>>{path:'#c9a070',cobble:'#b8b0a2',grass:'#6fd35b',sand:'#ffe1a0'})[k]));t.position.set(0,-.04,.26);g.add(t)}
  if(k==='tree'||k==='palm'){const pot=mesh(new THREE.CylinderGeometry(.09,.07,.12,10),tm('#c77a4a'));pot.position.set(0,-.03,.2);g.add(pot);const lf=mesh(k==='tree'?new THREE.IcosahedronGeometry(.13,0):new THREE.ConeGeometry(.14,.18,6),tm(k==='tree'?'#45c25a':'#3fbf5a'));lf.position.set(0,.12,.2);g.add(lf)}
+ if(k==='fruit'){const ap=mesh(SPH,tm('#ff5d5d'));ap.scale.set(.1,.095,.1);ap.position.set(0,-.02,.1);g.add(ap);const st=mesh(new THREE.CylinderGeometry(.008,.01,.06,5),tm('#7a4a28'));st.position.set(0,.09,.1);g.add(st);const lf=mesh(SPH,tm('#6bd968'));lf.scale.set(.04,.012,.025);lf.position.set(.035,.11,.1);lf.rotation.z=-.5;g.add(lf)}
  if(k==='map'){const pp=mesh(new THREE.BoxGeometry(.5,.03,.36),tm('#bfe9a8'));pp.position.set(0,-.05,.3);g.add(pp);
   for(const x of[-.08,.08]){const f=mesh(new THREE.BoxGeometry(.015,.035,.36),tm('#8fc27a'),false);f.position.set(x,-.045,.3);g.add(f)}
   const xm=mesh(new THREE.BoxGeometry(.1,.04,.025),tm('#e8505b'),false);xm.position.set(.15,-.04,.26);xm.rotation.y=.8;g.add(xm)}
  return g}
 export const BUILDS=['house','townhall','npchome','dock','o_bridge','o_fountain','o_lamp'];
-export function heldOf(k: string | null | undefined){if(!k)return null;if(k==='shovel')return'shovel';if(BUILDS.includes(k)||(typeof PERMIT!=='undefined'&&PERMIT[k]))return'hammer';return k}
+export function heldOf(k: string | null | undefined){if(!k||k==='sword')return null;/* the sword comes out of its sheath instead (see combat.ts) */if(k==='shovel')return'shovel';if(BUILDS.includes(k)||(typeof PERMIT!=='undefined'&&PERMIT[k]))return'hammer';return k}
 export function hardHat(){const g=new THREE.Group(),y=tm('#ffc93c'),yd=tm('#f2ae22'),DG=new THREE.SphereGeometry(1,24,12,0,Math.PI*2,0,Math.PI/2);
  const dome=mesh(DG,y);dome.scale.set(.6,.5,.58);g.add(dome);
  const ridge=mesh(DG,yd);ridge.scale.set(.12,.535,.6);g.add(ridge);/* the raised stripe over the top */

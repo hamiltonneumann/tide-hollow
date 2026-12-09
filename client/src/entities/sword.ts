@@ -48,12 +48,13 @@ const TIRED: Pose=[.1,.1,0,.1,.2,0,.32,-.1,.95,.35,-.25];/* exhausted: bent over
    null is the pose the move starts from (guard with the sword out, rest without). Eases: sm smooth, snap (lands at once), lin. */
 type Key=[number,Pose|null,string?,number?];
 export interface SwordMove{d:number;hit:number;k:Key[];trail?:[number,number]}
-const ENEMY=(W: Pose,S: Pose,Sb: Pose): SwordMove=>({d:.9,hit:.58,k:[[0,null],[.38,W,'sm'],[.54,W,'lin',1],[.58,S,'snap'],[.72,Sb,'lin'],[.9,G,'sm']],trail:[.54,.66]});
+/* enemy swings: a wind-up, a short trembling hold that tells you it's coming, then the same snap as yours. Combo swings skip the hold. */
+const ENEMY=(W: Pose,S: Pose,Sb: Pose,wu: number,hold: number): SwordMove=>{const h=wu+hold+.035;return{d:h+.3,hit:h,k:[[0,null],[wu,W,'sm'],[wu+hold,W,'lin',hold?1:0],[h,S,'snap'],[h+.13,Sb,'lin'],[h+.3,G,'sm']],trail:[h-.04,h+.08]}};
 export const SW: Record<string,SwordMove>={
  sw1:{d:.3,hit:.065,k:[[0,null],[.03,W1,'sm'],[.065,S1,'snap'],[.17,S1b,'lin'],[.3,G,'sm']],trail:[.03,.12]},
  sw2:{d:.3,hit:.065,k:[[0,null],[.03,W2,'sm'],[.065,S2,'snap'],[.17,S2b,'lin'],[.3,G,'sm']],trail:[.03,.12]},
  sw3:{d:.38,hit:.08,k:[[0,null],[.04,W3,'sm'],[.08,S3,'snap'],[.22,S3b,'lin'],[.38,G,'sm']],trail:[.04,.14]},
- esw1:ENEMY(W1,S1,S1b),esw2:ENEMY(W2,S2,S2b),
+ esw1:ENEMY(W1,S1,S1b,.2,.1),esw2:ENEMY(W2,S2,S2b,.2,.1),ec1:ENEMY(W1,S1,S1b,.09,0),ec2:ENEMY(W2,S2,S2b,.09,0),
  draw:{d:.42,hit:.13,k:[[0,null],[.12,REACH,'sm'],[.14,REACH,'lin'],[.22,FLOUR,'snap'],[.3,FLOUR,'lin'],[.42,G,'sm']]},
  sheathe:{d:.4,hit:.2,k:[[0,null],[.1,FLOUR,'sm'],[.18,REACH,'snap'],[.24,REACH,'lin'],[.4,R0,'sm']]},
  hurt:{d:.32,hit:0,k:[[0,null],[.04,HURT,'snap'],[.32,null,'sm']]}};
