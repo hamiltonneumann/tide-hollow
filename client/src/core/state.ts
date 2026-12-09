@@ -36,9 +36,16 @@ export interface GameState {
   thomas: any;
   /** Island-wide build state: town hall, paths, dock, ground, trees. */
   civic: any;
+  /** The island outline's three wave offsets, from the island seed (see world/terrain shapeF). */
+  S: { a: number; b: number; c: number };
+  /** Where the dock sits: position, rotation and its cos/sin, or null when there's none. */
+  dock: { x: number; z: number; rot: number; c: number; s: number } | null;
+  /** Placed bridges, with their deck shape (see world/terrain bridgeY). */
+  bridges: any[];
 }
 
 export const game: GameState = {
   mode: 'load', paused: false, P: null, island: null, me: null, party: [], bots: [], hostId: null,
   indoor: null, RM: null, T: 0, touchMode: false, thomas: null, civic: null,
+  S: { a: 0, b: 0, c: 0 }, dock: null, bridges: [],
 };
