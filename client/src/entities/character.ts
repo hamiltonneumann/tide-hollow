@@ -96,7 +96,7 @@ export function buildHair(style,shape,hairM){const S=HAIR_OLD[style]||style;if(S
  if(S==='braid'){const b0=hairPt(1.75,1.55,1.06);chain([0,1,2,3,4,5].map(i=>b0.clone().add(new THREE.Vector3(.03*i,-.08*i,.05*i))),.085,.06);const tie=mesh(SPH,hairM);tie.scale.set(.05,.03,.05);tie.position.copy(b0).add(new THREE.Vector3(.18,-.5,.3));shape.add(tie)}
  if(S==='pigtails')for(const s of[-1,1]){const r=hairPt(s*1.75,1.15,1.08);ball(r,.06);chain([1,2,3,4].map(i=>r.clone().add(new THREE.Vector3(s*.06*i,-.08*i,-.02*i))),.1,.07)}
 }
-export function buildChar(a,name): any{
+export function buildChar(a,name?): any{
  a=fixApp({...a});if(a.legacy)return buildOld(a,name);
  const g=new THREE.Group(),rig=new THREE.Group(),lower=new THREE.Group();g.add(rig);rig.add(lower);
  const h=a.height||1;lower.scale.set(.92+.08*h,h,.92+.08*h);

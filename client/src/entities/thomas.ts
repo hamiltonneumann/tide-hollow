@@ -1,4 +1,3 @@
-// @ts-nocheck
 /* Thomas, the island cat (phase 2 split from main.ts, code moved verbatim). */
 import * as THREE from 'three';
 import { view } from '../camera/view';
@@ -25,7 +24,6 @@ import { stopEmote, toggleEmotes } from './emotes';
 import { polar } from '../world/grid';
 import { renderHUD } from '../net/party';
 import { swimLimit, baseY } from './player';
-import { signs } from '../world/signs';
 import { toggleBag, renderEq, freeSlot, addDrop, renderBag } from '../ui/inventory';
 import { sayOver, says, followStep, namePill, closeChat } from '../ui/chat';
 
@@ -45,18 +43,18 @@ export function buildCat(){const fur='#f4a04f',a={legacy:true,height:.86,head:'w
  const tail=new THREE.Group();tail.position.set(0,.5,-.3);c.lower.add(tail);
  for(let i=0;i<6;i++){const b=mesh(SPH,i===5?cream:F);b.scale.setScalar(.075-i*.003);b.position.set(0,i*i*.012,-.07-i*.08);tail.add(b)}
  addOutline(c.rig);c.tail=tail;catFace(c,H,ink);return c}
-export function catPath(seed){const r=mulberry(seed^0x5eed);/* he roams the grass, the beach, the dock and a little way into the shallows */const ok=(x,z)=>(onDock(x,z)||onRamp(x,z)||Math.hypot(x,z)<Math.min(39.5*shapeF(Math.atan2(z,x)),swimLimit(x,z)-1.2))&&!game.colliders.some(c=>!c.cat&&c!==mailbox&&c.x<900&&Math.hypot(c.x-x,c.z-z)<(c.r||0)+.9);/* only things every player has (your own mailbox and rooms don't count) */
- const clear=(a,b)=>{const d=Math.hypot(b.x-a.x,b.z-a.z),n=Math.ceil(d/.5);for(let i=1;i<=n;i++){const t=i/n;if(!ok(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t))return false}return true};
+export function catPath(seed: any){const r=mulberry(seed^0x5eed);/* he roams the grass, the beach, the dock and a little way into the shallows */const ok=(x: number,z: number)=>(onDock(x,z)||onRamp(x,z)||Math.hypot(x,z)<Math.min(39.5*shapeF(Math.atan2(z,x)),swimLimit(x,z)-1.2))&&!game.colliders.some(c=>!c.cat&&c!==mailbox&&c.x<900&&Math.hypot(c.x-x,c.z-z)<(c.r||0)+.9);/* only things every player has (your own mailbox and rooms don't count) */
+ const clear=(a: any,b: any)=>{const d=Math.hypot(b.x-a.x,b.z-a.z),n=Math.ceil(d/.5);for(let i=1;i<=n;i++){const t=i/n;if(!ok(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t))return false}return true};
  let st=null;for(let k=0;k<200&&!st;k++){const[x,z]=polar(Math.sqrt(r())*18,r()*6.28);if(ok(x,z))st={x,z}}if(!st)st={x:0,z:0};{const hm=game.civic.npc&&game.civic.npc.thomas;if(hm){const d={x:hm.x+Math.sin(hm.rot||0)*3.1,z:hm.z+Math.cos(hm.rot||0)*3.1};if(ok(d.x,d.z))st=d}}/* with a home, every loop of his walk starts and ends at his door */
  /* paths players lay (hamilton): the more path the island has, the more of his walks follow it. Sorted, so every player works out the same route */
- const pk=[...game.pathSet].sort(),pw=Math.min(.8,pk.length/50),pc=k=>{const[x,z]=k.split(',').map(Number);return{x:x+.5,z:z+.5}};
- const onPath=last=>{const near_=pk.filter(k=>{const c=pc(k);return Math.hypot(c.x-last.x,c.z-last.z)<14});if(near_.length<3)return null;
+ const pk=[...game.pathSet].sort(),pw=Math.min(.8,pk.length/50),pc=(k: any)=>{const[x,z]=k.split(',').map(Number);return{x:x+.5,z:z+.5}};
+ const onPath=(last: any)=>{const near_=pk.filter(k=>{const c=pc(k);return Math.hypot(c.x-last.x,c.z-last.z)<14});if(near_.length<3)return null;
   const s0=near_[Math.floor(r()*near_.length)],c0=pc(s0);if(!ok(c0.x,c0.z)||!clear(last,c0))return null;
-  const prev=new Map([[s0,null]]),q=[s0],far=[];while(q.length&&prev.size<400){const k=q.shift(),[x,z]=k.split(',').map(Number),dd=(far.length,0);
+  const prev=new Map<string, string|null>([[s0,null]]),q=[s0],far: string[]=[];while(q.length&&prev.size<400){const k=q.shift(),[x,z]=k.split(',').map(Number);
    for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=(x+a)+','+(z+b);if(!prev.has(n)&&game.pathSet.has(n)){const c=pc(n);if(!ok(c.x,c.z))continue;prev.set(n,k);q.push(n);far.push(n)}}}
-  const cand=far.slice(Math.floor(far.length*.4));if(!cand.length)return null;let k=cand[Math.floor(r()*cand.length)];const way=[];while(k){way.push(k);k=prev.get(k)}way.reverse();
-  const out=[{...c0,go:true}];for(let i=2;i<way.length-1;i+=2)out.push({...pc(way[i]),go:true});out.push(pc(way[way.length-1]));return out};
- const pts=[st];for(let i=0;i<30;i++){const last=pts[pts.length-1];let nx=null;
+  const cand=far.slice(Math.floor(far.length*.4));if(!cand.length)return null;let k: string|null|undefined=cand[Math.floor(r()*cand.length)];const way: string[]=[];while(k){way.push(k);k=prev.get(k)}way.reverse();
+  const out: {x:number,z:number,go?:boolean}[]=[{...c0,go:true}];for(let i=2;i<way.length-1;i+=2)out.push({...pc(way[i]),go:true});out.push(pc(way[way.length-1]));return out};
+ const pts: {x:number,z:number,go?:boolean}[]=[st];for(let i=0;i<30;i++){const last=pts[pts.length-1];let nx=null;
   if(i%7===3){/* an outing: down to the shore and into the shallows, or along the dock */const toDock=r()<.35,va=(r()-.5)*.8,vb=(r()-.5)*1.4;
    if(toDock&&game.dock){const a=dockW(-1.6,va),b=dockW(DOCK_L-1.2,vb);if(clear(last,a)){pts.push(a,b,a);continue}}
    const ang=Math.atan2(last.z,last.x)+(r()-.5)*.6;for(const R of[37.8,36,33.5,31]){const c={x:Math.cos(ang)*R*shapeF(ang),z:Math.sin(ang)*R*shapeF(ang)};if(ok(c.x,c.z)&&clear(last,c)){nx=c;break}}}
@@ -67,30 +65,30 @@ export function catPath(seed){const r=mulberry(seed^0x5eed);/* he roams the gras
  for(let i=0;i<route.length-1;i++){const a=route[i],b=route[i+1],w=Math.hypot(b.x-a.x,b.z-a.z)/1.6,rest=b.go?0:1.5+r()*5;legs.push({a,b,t0:t,w,rest});t+=w+rest}
  return{legs,total:t||1,st}}
 // Where Thomas is comes from the island seed and the clock, so every player sees him in the same spot without extra network traffic.
-export function catAt(pa,tm){let s=((tm%pa.total)+pa.total)%pa.total;for(const L of pa.legs)if(s<L.t0+L.w+L.rest){const u=clamp((s-L.t0)/L.w,0,1);return{x:L.a.x+(L.b.x-L.a.x)*u,z:L.a.z+(L.b.z-L.a.z)*u,yaw:Math.atan2(L.b.x-L.a.x,L.b.z-L.a.z),moving:u<1}}return{x:pa.st.x,z:pa.st.z,yaw:0,moving:false}}
+export function catAt(pa: any,tm: any){let s=((tm%pa.total)+pa.total)%pa.total;for(const L of pa.legs)if(s<L.t0+L.w+L.rest){const u=clamp((s-L.t0)/L.w,0,1);return{x:L.a.x+(L.b.x-L.a.x)*u,z:L.a.z+(L.b.z-L.a.z)*u,yaw:Math.atan2(L.b.x-L.a.x,L.b.z-L.a.z),moving:u<1}}return{x:pa.st.x,z:pa.st.z,yaw:0,moving:false}}
 /* Thomas in the same spot for everyone (hamilton): his route comes from the island and the clock, so phones must agree on both.
    The clock: the server's time from welcome (NET.skew). The island: whenever anything he walks around changes, every phone re-plans after the same pause */
 export const wNow=()=>Date.now()+(NET.skew||0);
 export let thSig='',thSigT=0;
-export function thomasSync(dt){if(!game.thomas||!game.island)return;thSigT-=dt;if(thSigT>0)return;thSigT=1;
+export function thomasSync(dt: number){if(!game.thomas||!game.island)return;thSigT-=dt;if(thSigT>0)return;thSigT=1;
  let n=0,sx=0;for(const c of game.colliders)if(!c.cat&&c!==mailbox&&c.x<900){n++;sx+=Math.round(c.x*10)+Math.round(c.z*7)}
  const sig=n+'|'+sx+'|'+game.pathSet.size+'|'+JSON.stringify(game.civic.npc||{})+'|'+(game.dock?[game.dock.x,game.dock.z,game.dock.rot].join():'-');
- if(sig!==thSig){thSig=sig;clearTimeout(thomasSync.t);thomasSync.t=setTimeout(()=>{if(game.thomas&&game.island)game.thomas.path=catPath(game.island.seed)},1500)}}
-export function makeThomas(seed){thSig='';if(game.thomas)scene.remove(game.thomas.c.g);const c=buildCat(),path=catPath(seed),s=catAt(path,wNow()/1000);
+ if(sig!==thSig){thSig=sig;clearTimeout((thomasSync as any).t);(thomasSync as any).t=setTimeout(()=>{if(game.thomas&&game.island)game.thomas.path=catPath(game.island.seed)},1500)}}
+export function makeThomas(seed: any){thSig='';if(game.thomas)scene.remove(game.thomas.c.g);const c=buildCat(),path=catPath(seed),s=catAt(path,wNow()/1000);
  c.h=c.h||.9;game.thomas={c,path,pos:new THREE.Vector3(s.x,0,s.z),yaw:s.yaw,talk:0,flee:0,cat:true};game.thomas.col={x:s.x,z:s.z,r:.42,cat:true};game.colliders.push(game.thomas.col);scene.add(c.g)}
-export const turnTo=(a,b,k)=>{let d=b-a;d=Math.atan2(Math.sin(d),Math.cos(d));return a+d*Math.min(1,k)};
+export const turnTo=(a: any,b: any,k: any)=>{let d=b-a;d=Math.atan2(Math.sin(d),Math.cos(d));return a+d*Math.min(1,k)};
 // someone close by holding the axe scares him off
-export function nearTh(th){let best=null,bd=th.nearQ?3.6:3;for(const q of[game.me,...game.bots]){if(!q||!q.c||!q.c.g.parent||(q===game.me&&game.mode!=='play'))continue;const d=Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z);if(d<bd){bd=d;best=q}}th.nearQ=best;return best}
-export function threatOf(th){for(const q of[game.me,...game.bots]){if(!q||!q.c||q.c.heldK!=='axe'||(q===game.me&&game.mode!=='play'))continue;if(Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z)<(th.scaredOf===q?14:7))return q}return null}
+export function nearTh(th: any){let best=null,bd=th.nearQ?3.6:3;for(const q of[game.me,...game.bots]){if(!q||!q.c||!q.c.g.parent||(q===game.me&&game.mode!=='play'))continue;const d=Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z);if(d<bd){bd=d;best=q}}th.nearQ=best;return best}
+export function threatOf(th: any){for(const q of[game.me,...game.bots]){if(!q||!q.c||q.c.heldK!=='axe'||(q===game.me&&game.mode!=='play'))continue;if(Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z)<(th.scaredOf===q?14:7))return q}return null}
 // once he's running he keeps going until there's real space between you
-export function catStep(th,tx,tz,sp,dt){// move toward a point at a capped speed, sliding round trees and staying on land
+export function catStep(th: any,tx: number,tz: number,sp: any,dt: number){// move toward a point at a capped speed, sliding round trees and staying on land
  const dx=tx-th.pos.x,dz=tz-th.pos.z,d=Math.hypot(dx,dz);if(d<1e-4)return 0;const st=Math.min(d,sp*dt);let nx=th.pos.x+dx/d*st,nz=th.pos.z+dz/d*st;
  for(const c of game.colliders){if(c===th.col)continue;const ex=nx-c.x,ez=nz-c.z,e=Math.hypot(ex,ez),m=.42+(c.r||0);if(e<m&&e>1e-4){nx=c.x+ex/e*m;nz=c.z+ez/e*m}}
  if(!onDock(nx,nz)&&!onRamp(nx,nz)){const r=Math.hypot(nx,nz),R=swimLimit(nx,nz)-.8;if(r>R){nx*=R/r;nz*=R/r}}
  th.pos.x=nx;th.pos.z=nz;return st}
-export function photog(th){if(game.me&&game.mode==='play'&&game.P.eq==='camera'&&game.me.c.camT>.9&&Math.hypot(game.me.pos.x-th.pos.x,game.me.pos.z-th.pos.z)<12)return game.me;for(const b of game.bots)if(b.c&&b.c.heldK==='camera'&&Math.hypot(b.pos.x-th.pos.x,b.pos.z-th.pos.z)<12)return b;return null}
+export function photog(th: any){if(game.me&&game.mode==='play'&&game.P.eq==='camera'&&game.me.c.camT>.9&&Math.hypot(game.me.pos.x-th.pos.x,game.me.pos.z-th.pos.z)<12)return game.me;for(const b of game.bots)if(b.c&&b.c.heldK==='camera'&&Math.hypot(b.pos.x-th.pos.x,b.pos.z-th.pos.z)<12)return b;return null}
 export const YELLS=['Meow!!','!@%!#@','HISS HISS','MRRROWW!','Put that DOWN!','#$%&!!','Not the stick!!','Hsssss!','Leave me ALONE!','Mew?! MEW!!'];
-export function updateThomas(dt){const th=game.thomas;if(!th)return;if(game.hall&&game.hall.phase==='meet'&&hallThomas(th,dt))return;const s=catAt(th.path,wNow()/1000);let moving=false,spd=.5;
+export function updateThomas(dt: number){const th=game.thomas;if(!th)return;if(game.hall&&game.hall.phase==='meet'&&hallThomas(th,dt))return;const s=catAt(th.path,wNow()/1000);let moving=false,spd=.5;
  const thr=threatOf(th);th.scaredOf=thr;if(thr&&thr===game.me)th.chasedMe=Date.now();
  if(thr){th.fol=null;// run away, fast
   if(th.talk>0){th.talk=0;th.pages=null;$('#bubble').classList.add('hide')}th.c.emote=null;th.mim=false;th.flee=1.5;
@@ -103,7 +101,7 @@ export function updateThomas(dt){const th=game.thomas;if(!th)return;if(game.hall
  else{th.yell=0;
  if(th.flee>0){th.flee-=dt;if(th.flee>0&&game.me)th.yaw=turnTo(th.yaw,Math.atan2(game.me.pos.x-th.pos.x,game.me.pos.z-th.pos.z),dt*6)}// catches his breath, watching you
  // a friendly cat: when someone right next to him does an emote, he does it with them
- let src=null;const near_=q=>Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z)<4.5;
+ let src=null;const near_=(q: any)=>Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z)<4.5;
  if(th.flee<=0){if(game.me&&game.mode==='play'&&game.me.c.emote&&near_(game.me))src=game.me;else for(const b of game.bots)if(b.c.emote&&near_(b)){src=b;break}}
  if(src){th.mim=true}else if(th.mim){th.mim=false;th.c.emote=null}
  if(th.flee>0){}
@@ -126,7 +124,7 @@ export function updateThomas(dt){const th=game.thomas;if(!th)return;if(game.hall
  updateThBub();if(th.talk>0){V.set(th.pos.x,th.pos.y+1.6,th.pos.z).project(cam);const b=$('#bubble'),w=b.offsetWidth,hx=(V.x*.5+.5)*gW(),cx=clamp(hx,w/2+14,gW()-w/2-14);b.style.left=cx+'px';b.style.top=Math.max(game.SAFE_T+16+b.offsetHeight,(-V.y*.5+.5)*gH()-6)+'px';/* sits just over his head (hamilton: was floating too high) */b.style.setProperty('--tx',clamp(hx-(cx-w/2),26,w-26)+'px')}}
 /* talk shot: the bubble sits at the top, the HUD steps aside (hamilton) */
 // Thomas knows his island: a random fact, built from the island itself
-export function islandFact(){const n=(game.island&&game.island.name)||'this island',nT=game.trees.filter(t=>Math.hypot(t.x,t.z)<29).length,nP=game.trees.length-nT,ns=signs.length,here=game.party.length;
+export function islandFact(){const n=(game.island&&game.island.name)||'this island',nT=game.trees.filter(t=>Math.hypot(t.x,t.z)<29).length,nP=game.trees.length-nT,here=game.party.length;
  const F=[`${n} has ${nT} trees and ${nP} palm trees. I've napped under every one.`,
   `The dock on ${n} points east, so it catches every sunrise.`,
   `${n} is about ${Math.round(74*(1+.03))} steps from one beach to the other.`,
@@ -149,24 +147,24 @@ export const TIPS=[
  'The stick whacks at trees. Just please don\'t wave it at me!',
  'Tap a player\'s name at the top to see their passport and add them as a friend.',
  'Take my picture and send it to me from your Photos. I love getting mail!'];
-export function sayThomas(t){if(game.thomas)game.thomas.sticky=false;for(let i=says.length-1;i>=0;i--)if(says[i].who===game.thomas){says[i].d.remove();says.splice(i,1)}/* one bubble at a time */const b=$('#bubble');b.innerHTML='';b.classList.add('named');b.append(namePill('Thomas',game.thomas&&game.thomas.c.shirt),thHL(t));b.classList.remove('more');b.classList.remove('hide');game.thomas.talk=TALK;gibberish(t,game.thomas.pos.x,game.thomas.pos.z);if(NET.on&&NET.ws&&NET.ws.readyState===1)NET.send({t:'thsay',text:String(t).slice(0,170)})}
+export function sayThomas(t: any){if(game.thomas)game.thomas.sticky=false;for(let i=says.length-1;i>=0;i--)if(says[i].who===game.thomas){says[i].d.remove();says.splice(i,1)}/* one bubble at a time */const b=$('#bubble');b.innerHTML='';b.classList.add('named');b.append(namePill('Thomas',game.thomas&&game.thomas.c.shirt),thHL(t));b.classList.remove('more');b.classList.remove('hide');game.thomas.talk=TALK;gibberish(t,game.thomas.pos.x,game.thomas.pos.z);if(NET.on&&NET.ws&&NET.ws.readyState===1)NET.send({t:'thsay',text:String(t).slice(0,170)})}
 /* everyone else sees what he says to you (hamilton) */
 /* tutorial and mission talks play as one paged conversation (action shows the next page); random facts and tips stay one per chat */
 /* Thomas's lines: places and items in red, player names in blue */
 export const TH_WORDS=['town hall','palm trees','palm tree','mailbox','backpack','pockets','camera','photos','photo','beach','house','dock','trees','tree','flag','map','stick','sand path','permits','sea'];
-export function thHL(text){const f=document.createDocumentFragment(),rx=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),names=[game.P.username,...game.party.map(p=>p.name)].map(n=>String(n||'').trim()).filter(n=>n.length>1),isl=game.island&&game.island.name?[game.island.name]:[];
+export function thHL(text: string){const f=document.createDocumentFragment(),rx=(x: string)=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),names=[game.P.username,...game.party.map(p=>p.name)].map(n=>String(n||'').trim()).filter(n=>n.length>1),isl=game.island&&game.island.name?[game.island.name]:[];
  const all=[...isl,...TH_WORDS,...names].sort((a,b)=>b.length-a.length);if(!all.length){f.append(text);return f}
  const re=new RegExp('(^|[^\\w])('+all.map(rx).join('|')+')(?![\\w])','gi'),low=names.map(n=>n.toLowerCase());let last=0,m;text=String(text);
  while((m=re.exec(text))){const st=m.index+m[1].length;f.append(text.slice(last,st));const e=document.createElement('span');e.className=low.includes(m[2].toLowerCase())?'hlN':'hlP';e.textContent=m[2];f.append(e);last=st+m[2].length}
  f.append(text.slice(last));return f}
-export function sayPages(list){const pg=list[0],o=typeof pg==='string'?{t:pg}:pg;sayThomas(o.t);thFace(o.face||'n');if(o.give)giveThomas(o.give);if(o.fly)giveFly(o.fly);if(o.then)o.then();game.thomas.sticky=true;game.thomas.pages=list.slice(1);$('#bubble').classList.toggle('more',game.thomas.pages.length>0)}
+export function sayPages(list: any){const pg=list[0],o=typeof pg==='string'?{t:pg}:pg;sayThomas(o.t);thFace(o.face||'n');if(o.give)giveThomas(o.give);if(o.fly)giveFly(o.fly);if(o.then)o.then();game.thomas.sticky=true;game.thomas.pages=list.slice(1);$('#bubble').classList.toggle('more',game.thomas.pages.length>0)}
 export function talkThomas(){if(game.thomas.talk>0&&!$('#bubble').classList.contains('hide')&&game.thomas.pages&&game.thomas.pages.length){sayPages(game.thomas.pages);return}
  if(game.thomas.talk>0&&!$('#bubble').classList.contains('hide')){game.thomas.talk=0;game.thomas.pages=null;$('#bubble').classList.add('hide');return}/* action again ends the chat */
  let sticky=false;const nm=(game.P.username||'').trim()||'friend',sorry=game.thomas.chasedMe&&Date.now()-game.thomas.chasedMe<300000,now=performance.now();let line;
  game.thomas.pages=null;stopEmote();thFace('n');game.me.yaw=Math.atan2(game.thomas.pos.x-game.me.pos.x,game.thomas.pos.z-game.me.pos.z);game.thomas.talkYaw=Math.atan2(game.me.pos.x-game.thomas.pos.x,game.me.pos.z-game.thomas.pos.z)+1.05;/* he faces the camera, with you just off to one side */
  if(sorry){line=CAREFUL[Math.floor(Math.random()*CAREFUL.length)];game.thomas.chasedMe=0}
  else if(!game.P.metThomas){game.P.metThomas=true;save('met thomas',true);return sayPages([{t:`Hi ${nm}! I'm Thomas. Welcome to ${(game.island&&game.island.name)||'the island'}!`,face:'happy'},{t:'You\'ll need somewhere to keep your things, so here\'s a starter backpack. I\'ll pop it in your pockets.',give:['backpack'],face:'wow'},{t:'Tap the empty box in the corner to see your pockets, then drag the backpack onto the box to wear it.',face:'think'},{t:'Come and find me once it\'s on. I have a few more things for you!',face:'wink'}])}
- else if(!game.P.pack){sticky=true;if(!game.P.inv.includes('backpack')&&!game.drops.some(d=>d.k==='backpack')){giveThomas(['backpack']);thFace('worry');line='Lost your backpack? Here, I had a spare. Drag it onto the empty box to put it on!'}else{thFace('think');line='Put your backpack on first! Open your pockets and drag it onto the empty box.'}}
+ else if(!game.P.pack){sticky=true;if(!game.P.inv.includes('backpack')&&!game.drops.some((d: any)=>d.k==='backpack')){giveThomas(['backpack']);thFace('worry');line='Lost your backpack? Here, I had a spare. Drag it onto the empty box to put it on!'}else{thFace('think');line='Put your backpack on first! Open your pockets and drag it onto the empty box.'}}
  else if(!game.P.gotKit){return sayPages([{t:`That backpack suits you, ${nm}!`,face:'happy'},{t:'Now you have room for these: a stick, a camera and a map.',give:['axe','camera','map'],face:'wow',then:()=>{game.P.gotKit=true;game.P.thomasQ=[];save('thomas kit',true)}},{t:TIPS[0],face:'think'},{t:TIPS[1],face:'n'},{t:TIPS[2],face:'wink'},{t:TIPS[4],face:'think'},{t:TIPS[6],face:'n'},{t:'That\'s all for now. Come and talk to me any time!',face:'happy'}])}
  else if(mayorNeedsTH()){sticky=true;return sayPages([{t:`You're the mayor of ${game.island.name}! Every island needs a town hall before anything else.`,face:'wow'},{t:'Here it is, in your pockets. Hold it and pick a nice open spot: it\'s big, and once it\'s built it stays put.',fly:['townhall'],then:()=>srv({t:'thomas_th'}),face:'happy'},{t:'Islanders can visit the town hall for building permits and new constructions, and town meetings happen right out front.',face:'think'},{t:'Build it, then come and see me!',face:'wink'}])}
  else if(mayorSuit()){return sayPages([{t:`Mayor ${nm}! A mayor should look the part, don't you think?`,face:'happy'},{t:'Here: a proper suit: jacket, shirt and a bold tie, and some smart shoes to go with it.',fly:['w_buttonup','w_dress'],face:'wow',then:()=>{unlockWear('shirt','buttonup');unlockWear('shoes','dress');game.P.gotSuit=true;save('thomas suit',true)}},{t:'Clothes go in your wardrobe, not your pockets. Tap your name box, then Customize character, and look under Wardrobe.',face:'think'},{t:'Keep exploring and you\'ll find more things to wear!',face:'wink'}])}
@@ -179,22 +177,22 @@ export function talkThomas(){if(game.thomas.talk>0&&!$('#bubble').classList.cont
  sayThomas(line);game.thomas.sticky=sticky}
 export const SMALL=['I was just counting the trees. I lost count.','Have you been down to the dock lately?','I found a perfect napping spot today. I\'m not telling where.','A butterfly landed on my nose earlier. Best moment of my week.','Do you ever just sit and listen to the waves? It\'s my favourite sound.','I tried to catch a fish off the dock once. The fish won.','My whiskers say the weather will stay nice. They\'re usually right.','Some days I walk the whole beach just to see what washed up.','I like it when the island is busy. More people to say hello to!','If you hear purring in the bushes, that\'s just me resting.','The best thing about an island? Every path leads back to the sea.','I keep every photo I\'m sent on my fridge. It\'s getting very full.','Shh... I think there\'s a crab under the dock. Or it\'s a shell.','The palm trees here sway like they\'re dancing. I join in sometimes.','Have you sent anyone a photo yet? The mailbox by the dock does it.','I like your style today, NAME!','Walking with you is nice. You don\'t step on my tail.'];
 export const SMALL_T={morning:['Good morning! The dew on the grass makes my paws all wet.','Mornings are for stretching. Big, long stretches.','The sun\'s just coming up over the dock. Best seat on the island!'],day:['Lovely day for a walk, isn\'t it?','It\'s warm today. Perfect for a nap in the sun.','The sand is nice and toasty right now. My favourite.','Busy afternoon! I\'ve already said hello to three butterflies.'],evening:['The sky goes all orange in the evening. It matches my fur!','Evening is my favourite time for a slow walk along the beach.','The waves get quieter around sunset. Can you hear it?'],night:['It\'s getting late! I can see so many stars from the dock.','Night walks are lovely, but don\'t wander too far in the dark.','Yawn... I should be curled up somewhere by now.']};
-export const SMALL_HELD={axe:['Careful where you swing that stick! Trees are my friends.','Shaking trees is fun, but give them a rest now and then.'],camera:['Ooh, the camera! Want me to pose? I have a good side. Both sides, really.','Take a photo of the sunset sometime. It\'s worth it.'],map:['Got your map out? Tap it to plant a flag where you want to go.']};
-export let smallLast=[];
-export function smallTalk(nm){const hr=TOD.hr!=null?TOD.hr:12,tk=hr<5||hr>=21?'night':hr<11?'morning':hr<17?'day':'evening',pool=[];
+export const SMALL_HELD: Record<string, string[]>={axe:['Careful where you swing that stick! Trees are my friends.','Shaking trees is fun, but give them a rest now and then.'],camera:['Ooh, the camera! Want me to pose? I have a good side. Both sides, really.','Take a photo of the sunset sometime. It\'s worth it.'],map:['Got your map out? Tap it to plant a flag where you want to go.']};
+export let smallLast: string[]=[];
+export function smallTalk(nm: any){const hr=TOD.hr!=null?TOD.hr:12,tk=hr<5||hr>=21?'night':hr<11?'morning':hr<17?'day':'evening',pool=[];
  for(let i=0;i<3;i++)pool.push(...SMALL_T[tk]);/* the time of day comes up often */
- {const W={rain:['Rain again! Good thing fur dries.','I like the sound of rain on the leaves. Very nap-friendly.'],storm:['Did you hear that thunder? I wasn\'t scared. You were scared.','Stormy! Maybe we should all stay near the town hall.'],fog:['Foggy morning! I can barely see my own tail.','The fog makes the island feel like a secret.'],cloudy:['Cloudy today. The sun is taking a nap too, I think.']}[WX.kind];if(W&&!game.indoor)for(let i=0;i<3;i++)pool.push(...W);if(WX.k.b>.5)pool.push('Look, a rainbow! Quick, take a picture!')}
+ {const W=(<Record<string, string[]>>{rain:['Rain again! Good thing fur dries.','I like the sound of rain on the leaves. Very nap-friendly.'],storm:['Did you hear that thunder? I wasn\'t scared. You were scared.','Stormy! Maybe we should all stay near the town hall.'],fog:['Foggy morning! I can barely see my own tail.','The fog makes the island feel like a secret.'],cloudy:['Cloudy today. The sun is taking a nap too, I think.']})[WX.kind];if(W&&!game.indoor)for(let i=0;i<3;i++)pool.push(...W);if(WX.k.b>.5)pool.push('Look, a rainbow! Quick, take a picture!')}
  if(game.P.eq&&SMALL_HELD[game.P.eq])for(let i=0;i<2;i++)pool.push(...SMALL_HELD[game.P.eq]);
  const others=game.bots.map(b=>String(b.name||(b.c&&b.c.name)||'').trim()).filter(Boolean);if(others.length){const o=others[Math.floor(Math.random()*others.length)];pool.push(`Have you said hi to ${o}? They waved at me earlier.`,`It\'s nice having ${o} on the island too. The more the merrier!`)}
  pool.push(...SMALL,islandFact(),islandFact());
- let l,n=0;do l=pool[Math.floor(Math.random()*pool.length)].replace('NAME',nm);while(smallLast.includes(l)&&++n<20);smallLast=[l,...smallLast].slice(0,8);return l}
+ let l: string,n=0;do l=pool[Math.floor(Math.random()*pool.length)].replace('NAME',nm);while(smallLast.includes(l)&&++n<20);smallLast=[l,...smallLast].slice(0,8);return l}
 /* Thomas's faces for tutorials and missions (hamilton): happy ^ ^, wow (big eyes, little o mouth), think (eyes up, one brow), wink, worried */
-export function catFace(c,H,ink){const f={eye:{},brow:{},mouth:[],arc:{}};
+export function catFace(c: any,H: any,ink: any){const f: {eye:Record<number,any>,brow:Record<number,any>,mouth:any[],arc:Record<number,any>,o?:any}={eye:{},brow:{},mouth:[],arc:{}};
  for(const o of H.children){const k=o.userData.fe;if(!k)continue;if(k==='mouth'){f.mouth.push(o);continue}const side=k.endsWith('-1')?-1:1;
   o.userData.p0=o.position.clone();o.userData.s0=o.scale.clone();o.userData.r0=o.rotation.z;f[k.startsWith('eye')?'eye':'brow'][side]=o}
  for(const s of[-1,1]){const e=f.eye[s];if(!e)continue;const a=mesh(new THREE.TorusGeometry(.05,.014,6,12,Math.PI),ink,false);a.position.copy(e.position);a.position.y-=.015;a.position.z+=.004;a.rotation.copy(e.rotation);a.visible=false;H.add(a);f.arc[s]=a}
  const o=mesh(SPH,ink,false);o.scale.set(.04,.045,.02);o.position.set(0,-.17,.425);o.visible=false;H.add(o);f.o=o;c.catF=f;c.faceK='n'}
-export function thFace(k){const c=game.thomas&&game.thomas.c,f=c&&c.catF;if(!f||c.faceK===k)return;c.faceK=k;
+export function thFace(k: any){const c=game.thomas&&game.thomas.c,f=c&&c.catF;if(!f||c.faceK===k)return;c.faceK=k;
  for(const s of[-1,1]){const e=f.eye[s],b=f.brow[s],a=f.arc[s];if(!e||!b)continue;
   e.position.copy(e.userData.p0);e.scale.copy(e.userData.s0);b.position.copy(b.userData.p0);b.rotation.z=b.userData.r0;
   const closed=k==='happy'||(k==='wink'&&s===-1);e.visible=!closed;a.visible=closed;
@@ -205,32 +203,32 @@ export function thFace(k){const c=game.thomas&&game.thomas.c,f=c&&c.catF;if(!f||
   if(k==='worry'){b.position.y+=.02;b.rotation.z=b.userData.r0+s*.38;e.scale.multiplyScalar(.85)}}
  for(const m of f.mouth)m.visible=k!=='wow';f.o.visible=k==='wow'}
 /* handing things over: Thomas reaches out and each item arcs from his paw to you */
-export const flies=[],icoTex={};
-export function itemTex(k){if(icoTex[k])return icoTex[k];const cv=document.createElement('canvas');cv.width=cv.height=160;const x=cv.getContext('2d'),t=new THREE.CanvasTexture(cv);icoTex[k]=t;
+export const flies: any[]=[],icoTex: Record<string, THREE.CanvasTexture>={};
+export function itemTex(k: any){if(icoTex[k])return icoTex[k];const cv=document.createElement('canvas');cv.width=cv.height=160;const x=cv.getContext('2d')!,t=new THREE.CanvasTexture(cv);icoTex[k]=t;
  x.fillStyle='#fff';x.strokeStyle='#3a2342';x.lineWidth=9;x.beginPath();x.arc(80,80,70,0,7);x.fill();x.stroke();
  const im=new Image();im.onload=()=>{x.drawImage(im,26,26,108,108);t.needsUpdate=true};
  im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent((ICON[k]||'').replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" '));return t}
 /* new clothes: into the wardrobe, with a dot on your name box -> passport -> Customize -> Wardrobe */
-export function unlockWear(slot,id){if(!WEAR[slot]||!WEAR[slot][id])return;const own=game.P.ward[slot]=game.P.ward[slot]||[WEAR_DEF[slot]];if(own.includes(id))return;own.push(id);game.P.wNew.push(slot+':'+id);store.set('th_player',game.P);renderHUD();renderPassDot();toast('New in your wardrobe: '+WEAR[slot][id]+'!')}
+export function unlockWear(slot: string,id: string){if(!WEAR[slot]||!WEAR[slot][id])return;const own=game.P.ward[slot]=game.P.ward[slot]||[WEAR_DEF[slot]];if(own.includes(id))return;own.push(id);game.P.wNew.push(slot+':'+id);store.set('th_player',game.P);renderHUD();renderPassDot();toast('New in your wardrobe: '+WEAR[slot][id]+'!')}
 export function renderPassDot(){const b=$('#pCustom');if(!b)return;b.style.position='relative';let d=b.querySelector('.nb');if(game.P.wNew.length&&!d){d=document.createElement('i');d.className='nb';b.append(d)}else if(!game.P.wNew.length&&d)d.remove()}
-export function giveFly(ks){if(!game.thomas||!game.me)return;try{startAct(game.thomas.c,'whack',()=>{})}catch(e){}
- ks.forEach((k,i)=>{const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:itemTex(k),depthTest:false,transparent:true}));sp.renderOrder=20;sp.scale.setScalar(.01);sp.visible=false;scene.add(sp);flies.push({sp,k,t:-i*.38,d:.75})})}
-export function updateFlies(dt){for(let i=flies.length-1;i>=0;i--){const f=flies[i];f.t+=dt;if(f.t<0)continue;const u=Math.min(1,f.t/f.d),e=u*u*(3-2*u);f.sp.visible=true;
+export function giveFly(ks: any){if(!game.thomas||!game.me)return;try{startAct(game.thomas.c,'whack',()=>{})}catch(e: any){}
+ ks.forEach((k: any,i: number)=>{const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:itemTex(k),depthTest:false,transparent:true}));sp.renderOrder=20;sp.scale.setScalar(.01);sp.visible=false;scene.add(sp);flies.push({sp,k,t:-i*.38,d:.75})})}
+export function updateFlies(dt: number){for(let i=flies.length-1;i>=0;i--){const f=flies[i];f.t+=dt;if(f.t<0)continue;const u=Math.min(1,f.t/f.d),e=u*u*(3-2*u);f.sp.visible=true;
  const a=game.thomas.pos,b=game.me.pos,ax=a.x+(b.x-a.x)*.18,az=a.z+(b.z-a.z)*.18;
  f.sp.position.set(lerp(ax,b.x,e),lerp(a.y+.7,b.y+.8,e)+Math.sin(u*Math.PI)*.45,lerp(az,b.z,e));
  f.sp.scale.setScalar(u<.15?u/.15*.55:u>.85?.55*(1-(u-.85)/.15*.7):.55+Math.sin(u*Math.PI)*.1);
- if(u>=1){scene.remove(f.sp);f.sp.material.dispose();flies.splice(i,1);puff(b.x,b.z,'#ffe27a',8);tapSound();if(!game.me.c.act)try{startAct(game.me.c,'whack',()=>{})}catch(e){}}}}
+ if(u>=1){scene.remove(f.sp);f.sp.material.dispose();flies.splice(i,1);puff(b.x,b.z,'#ffe27a',8);tapSound();if(!game.me.c.act)try{startAct(game.me.c,'whack',()=>{})}catch(e: any){}}}}
 /* a tutorial or mission talk holds you until it's read: no walking off, no bag or chat over it */
 export function talkOn(){return!!(game.thomas&&game.thomas.talk>0&&game.mode==='play'&&!$('#bubble').classList.contains('hide'))}
 export function missionOn(){return!!(game.thomas&&game.thomas.talk>0&&game.thomas.sticky&&game.mode==='play'&&!$('#bubble').classList.contains('hide'))}
 export let missionWas=false;
 export function missionTick(){document.documentElement.classList.toggle('talking',talkOn());const on=missionOn();if(on!==missionWas){missionWas=on;document.documentElement.classList.toggle('mission',on);
- if(on){toggleBag(false);try{closeChat()}catch(e){}toggleEmotes(false);if(sticks.L){sticks.L=null;$('#stickL').classList.add('hide')}}renderEq()}
+ if(on){toggleBag(false);try{closeChat()}catch(e: any){}toggleEmotes(false);if(sticks.L){sticks.L=null;$('#stickL').classList.add('hide')}}renderEq()}
  if(game.thomas&&game.thomas.talk<=0&&game.thomas.c.faceK&&game.thomas.c.faceK!=='n')thFace('n')}
-export function giveThomas(ks){let lost=0;for(const k of ks){if(game.P.inv.includes(k))continue;const i=freeSlot();if(i<0){lost++;game.drops.length<99&&addDrop({id:'d_'+Date.now().toString(36)+k,k,x:game.me.pos.x,z:game.me.pos.z+1,by:'thomas'});continue}game.P.inv[i]=k}
- store.set('th_player',game.P);renderBag();giveFly(ks.filter(k=>game.P.inv.includes(k)));
+export function giveThomas(ks: any){let lost=0;for(const k of ks){if(game.P.inv.includes(k))continue;const i=freeSlot();if(i<0){lost++;game.drops.length<99&&addDrop({id:'d_'+Date.now().toString(36)+k,k,x:game.me.pos.x,z:game.me.pos.z+1,by:'thomas'});continue}game.P.inv[i]=k}
+ store.set('th_player',game.P);renderBag();giveFly(ks.filter((k: any)=>game.P.inv.includes(k)));
  if(lost)toast('No room, so Thomas set it down next to you')}
 /* a thought bubble drifts over Thomas whenever he has something to give you or tell you */
-export function thomasHas(){if(!game.P.metThomas)return true;if(!game.P.pack)return!game.P.inv.includes('backpack')&&!game.drops.some(d=>d.k==='backpack');/* mission open: nothing new until the backpack is on (unless it's lost) */return!game.P.gotKit||mayorNeedsTH()||mayorSuit()||(game.P.thomasMail|0)>0||!!(game.P.thomasQ&&game.P.thomasQ.length)}
+export function thomasHas(){if(!game.P.metThomas)return true;if(!game.P.pack)return!game.P.inv.includes('backpack')&&!game.drops.some((d: any)=>d.k==='backpack');/* mission open: nothing new until the backpack is on (unless it's lost) */return!game.P.gotKit||mayorNeedsTH()||mayorSuit()||(game.P.thomasMail|0)>0||!!(game.P.thomasQ&&game.P.thomasQ.length)}
 export function updateThBub(){const el=$('#thBub'),th=game.thomas,show=!!(th&&game.mode==='play'&&!game.hall&&!(th.talk>0)&&!(th.flee>0)&&thomasHas()&&th.c.g.visible);el.classList.toggle('hide',!show);if(!show)return;
  V.set(th.pos.x+Math.sin(game.T*1.3)*.18,th.pos.y+1.95+Math.sin(game.T*2.1)*.08,th.pos.z).project(cam);el.style.display=V.z>1?'none':'';el.style.left=(V.x*.5+.5)*gW()+'px';el.style.top=(-V.y*.5+.5)*gH()+'px'}
