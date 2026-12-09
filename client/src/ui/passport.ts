@@ -12,7 +12,7 @@ import { roleOf, ROLE_NAME, isAdminMe } from '../town/roles';
 import { openModal, closeModals } from './modals';
 import { OL } from '../render/materials';
 import { tapSound } from '../audio/sound';
-import { save } from '../save/profile';
+import { save, shownLv } from '../save/profile';
 import { DB } from '../save/db';
 import { renderHUD } from '../net/party';
 import { gp } from '../core/keys';
@@ -55,7 +55,7 @@ $('#flist').addEventListener('click',e=>{const b=(e.target as Element).closest<H
 export function openPassport(id: string){let pl=game.party.find(p=>p.id===id),off=null;if(!pl){off=friends().find((f)=>f.id===id);if(!off)return;pl=off}passScene();
  const you=!!pl!.you,app=you?game.P.app:pl!.app,name=you?(game.P.username||'You'):pl!.name,home=you?myHome():pl!.home;PS.id=id;PS.you=you;PS.unf=false;
  if(PS.c)PS.scene.remove(PS.c.g);PS.c=buildChar(app||{});setHeld(PS.c,you?game.P.eq:pl!.c&&pl!.c.heldK);PS.scene.add(PS.c.g);PS.yaw=-.35;
- $('#pName').textContent=name!;$('#pHome').textContent=home||'Not set yet';$('#pHomeEdit').classList.toggle('hide',!(you&&myHomeIsland()));$('#pHomeForm').classList.add('hide');$('#pHome').classList.remove('hide');$('#pLv').textContent=you?game.P.level:pl!.level;
+ $('#pName').textContent=name!;$('#pHome').textContent=home||'Not set yet';$('#pHomeEdit').classList.toggle('hide',!(you&&myHomeIsland()));$('#pHomeForm').classList.add('hide');$('#pHome').classList.remove('hide');$('#pLv').textContent=String(shownLv(you?game.P.level:pl!.level));
  $('#pSinceRow').classList.toggle('hide',!you);$('#pSince').textContent=you?new Date(game.P.created||Date.now()).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
  $('#pSeen').textContent=off?fmtSeen(off.seen):'Online now';renderFriendBtn();{const rl=off?null:roleOf(id);$('#pRoleRow').classList.toggle('hide',!rl);if(rl)$('#pRole').textContent=ROLE_NAME[rl]}$('#bAdmin').classList.toggle('hide',!(you&&isAdminMe()&&!game.hall&&game.mode==='play'));$('#bSet').classList.toggle('hide',!you);
  ['.pbtns','#pEdit','#pActs'].forEach(q=>$(q).classList.toggle('hide',!you));$('#pNameForm').classList.add('hide');$('.pnrow').classList.remove('hide');resetTraits();$('#pStamp').textContent=home||(game.island&&game.island.name)||'Tidehollow';
@@ -67,7 +67,8 @@ export function renderPassport(dt: number){if(!PS.open||!PS.c)return;if($('#mPas
  PS.c.g.rotation.y=PS.yaw;animChar(PS.c,dt,false);
  const ow=OL.w.value,oa=OL.asp.value;OL.w.value=4/h;OL.asp.value=w/h;PS.r.render(PS.scene,PS.cam);OL.w.value=ow;OL.asp.value=oa}
 /* settings (hamilton): sound on/off; keep the inventory open while picking items (off by default: it closes after a pick) */
-$('#bSet').onclick=()=>{$<HTMLInputElement>('#setSound').checked=game.P.set.sound!==false;$<HTMLInputElement>('#setBag').checked=!!game.P.set.keepBag;openModal('mSet')};
+$('#bSet').onclick=()=>{$<HTMLInputElement>('#setSound').checked=game.P.set.sound!==false;$<HTMLInputElement>('#setBag').checked=!!game.P.set.keepBag;const a=+game.P.set.aim||1;$<HTMLInputElement>('#setAim').value=String(a);$('#setAimV').textContent=a.toFixed(1)+'x';openModal('mSet')};
+$<HTMLInputElement>('#setAim').addEventListener('input',e=>{const v=+(e.target as HTMLInputElement).value;game.P.set.aim=v;$('#setAimV').textContent=v.toFixed(1)+'x';store.set('th_player',game.P)});
 $('#setSound').onchange=e=>{game.P.set.sound=(e.target as HTMLInputElement).checked;store.set('th_player',game.P);if(game.P.set.sound)tapSound()};
 $('#setBag').onchange=e=>{game.P.set.keepBag=(e.target as HTMLInputElement).checked;store.set('th_player',game.P)};
 export function bagPick(k: string | null | undefined){equip(k);if(!game.P.set.keepBag&&bagOpen)toggleBag(false)}

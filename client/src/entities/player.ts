@@ -21,7 +21,7 @@ import { nearDrop, pickUp } from '../ui/inventory';
 import { openModal } from '../ui/modals';
 import { stopEmote } from './emotes';
 import { keys } from '../core/keys';
-import { koHold, moveScale, swordAction, tooTired } from './combat';
+import { koHold, moveScale, swordAction, tooTired, aimSteer } from './combat';
 import { knockFruit, eatFruit } from './fruit';
 
 /* ---------- player ---------- */
@@ -47,6 +47,8 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
  if(keys.KeyW||keys.ArrowUp)mz-=1;if(keys.KeyS||keys.ArrowDown)mz+=1;if(keys.KeyA||keys.ArrowLeft)mx-=1;if(keys.KeyD||keys.ArrowRight)mx+=1;
  if(sticks.L){mx+=sticks.L.dx/50;mz+=sticks.L.dy/50}
  if(missionWas){mx=mz=0}/* a tutorial talk holds you in place until it's read */
+ if(aimSteer(dt,mx,mz)){mx=mz=0}/* aiming the bow: the stick aims instead */
+ else if(view.low>.5){/* the bow's low camera: walk relative to where it looks */const h=view.aimYaw,f=-mz,r=mx;mx=f*Math.sin(h)-r*Math.cos(h);mz=f*Math.cos(h)+r*Math.sin(h)}
  let len=Math.hypot(mx,mz);if(len>1){mx/=len;mz/=len;len=1}
  const sp=6*(keys.ShiftLeft?1.5:1)*(game.me!.c.swim?.55:1)*moveScale();{/* ease into and out of a run instead of starting at full speed */const ka=1-Math.exp(-dt*(len>.15?11:14));game.me!.wx=lerp(game.me!.wx||0,mx*sp,ka);game.me!.wz=lerp(game.me!.wz||0,mz*sp,ka)}let sx=game.me!.wx*dt,sz=game.me!.wz*dt;
  if(game.P.eq==='camera'){if(game.me!.c.camT>1.2){const k=game.touchMode?.4:1;/* gentler on phones */game.me!.yaw-=mx*dt*1.5*k;view.camPitch=clamp(view.camPitch-mz*dt*k,-.55,.5)}sx=sz=0;len=0;game.me!.wx=game.me!.wz=0}// camera out: you stand still; the stick pans and tilts

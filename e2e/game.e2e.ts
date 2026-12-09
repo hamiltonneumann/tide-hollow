@@ -19,10 +19,10 @@ async function signUp(page: Page, name: string) {
 }
 
 /** Clicks through arrival (the skippable cutscene, the character maker on a first visit, and any
- *  closing dialog) until the HUD shows. */
+ *  closing dialog) until the HUD shows. A new world asks for a class first: these tests play a Scout (a sword). */
 async function arrive(page: Page) {
   await expect(async () => {
-    for (const sel of ['#skip:visible', '#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) {
+    for (const sel of ['#skip:visible', '#mClass:visible [data-cls=scout]', '#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) {
       const b = page.locator(sel).last();
       if (await b.count()) await b.click({ timeout: 8000 }).catch(() => {});
     }
@@ -139,8 +139,10 @@ test('sword: draw, sneak up behind a stranger and strike', async ({ browser }) =
   await expect.poll(() => page.evaluate(() => Math.min(...(window as any).thDebug.foes.map((f: any) => f.hp)))).toBeLessThan(60);
   // XP fills the XP bar, not the health bar
   await page.evaluate(() => (window as any).thDebug.gainXP(3));
-  await expect(page.locator('#hud .pb.me .bar.hp i')).toHaveText('100/100');
-  expect(await page.locator('#hud .pb.me .bar.hp b').evaluate((b) => (b as HTMLElement).style.width)).toMatch(/^100(\.0)?%$/);
+  // the health bar matches the health numbers (it used to show XP)
+  const [hp, hpMax] = (await page.locator('#hud .pb.me .bar.hp i').textContent())!.split('/').map(Number);
+  expect(hpMax).toBe(120); // a Scout: 100, +20
+  expect(parseFloat(await page.locator('#hud .pb.me .bar.hp b').evaluate((b) => (b as HTMLElement).style.width))).toBeCloseTo(hp / hpMax * 100, 0);
   expect(parseFloat(await page.locator('#hud .pb.me .bar:not(.hp) b').evaluate((b) => (b as HTMLElement).style.width))).toBeGreaterThan(0);
   // a dropped sword lies on the ground
   await page.evaluate(() => { const D = (window as any).thDebug; D.orbit(D.game.me, 2.2, 3); D.dropItem(D.game.P.inv.indexOf('sword')); });
@@ -215,7 +217,7 @@ test('player traits: level up, spend skill points after a confirm', async ({ bro
   await page.locator('[data-tr=spend]').click();
   const P = await page.evaluate(() => { const P = (window as any).thDebug.game.P; return { tr: P.tr, hpMax: P.hpMax }; });
   expect(P.tr).toMatchObject({ hp: 1, str: 1 });
-  expect(P.hpMax).toBe(110);
+  expect(P.hpMax).toBe(130); // 100, +10 for the point spent, +20 from the Scout's head start
   await expect(page.locator('.trHead b')).toHaveText(String(lv - 3));
   // spent for good: it survives a reload
   await page.reload();

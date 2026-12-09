@@ -21,7 +21,7 @@ document.addEventListener('click',e=>{const t=(e.target as Element).closest('but
  const go=t.dataset.go;if(go==='char'){closeModals();openCustom(false)}if(go==='share')openShare();if(go==='flist'){renderFList();openModal('mFList')}if(go==='photos')openPhotos();
  if(go==='leave'){const others=game.party.filter(p=>!p.you);$('#leaveTxt').textContent=others.length?`The host key will stay with ${others[0].name}. Your character and progress are saved.`:`You're the last one here, so the island gets saved to the database as you leave.`;openModal('mLeave')}
  if(t.dataset.kick)removeBot(t.dataset.kick)});
-document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModals()}));
+document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m&&!m.classList.contains('keep'))closeModals()}));
 $('#bSim').onclick=()=>{addBot();renderFList()};
 export function inviteText(){return`Hey! Come hang out on my island, ${game.island!.name} Open Tidehollow, tap "Join a friend's island" and type in code ${game.island!.code}. There's a spot on the dock with your name on it!`}
 export function openShare(){$('#sName').textContent=game.island!.name;$('#sCode').textContent=game.island!.code;$('#sInvite').textContent=inviteText();$('#copied').textContent='';openModal('mShare');DB.op('Islands','read_code',{island_code:game.island!.code})}

@@ -13,7 +13,7 @@ import { kickUp, spark, floatAt } from './critters';
 import { mapMesh } from '../ui/islandmap';
 import { PERMIT } from '../world/permits';
 import type { Char } from '../core/types';
-import { SW, swordPose, swordStance, swordOnBack, restPose, swordMesh } from './sword';
+import { SW, swordPose, swordStance, swordOnBack, swordOnBack2, restPose, swordMesh, bowMesh, arrowMesh, bowPose, bowString, GUARD_POSE } from './sword';
 
 export const HR=.42;
 export const TW=.5,TH=.45,TD=.43,EXX=.8,EXY=.86,EXZ=.82;
@@ -148,7 +148,7 @@ export function buildChar(a: any,name?: string | undefined): any{
   const sl=mesh(new THREE.CylinderGeometry(.074,.07,.14,10),top);sl.position.y=-.05;t.add(sl);
   if(bu){const cf=mesh(new THREE.CylinderGeometry(.058,.058,.05,10),tm('#fbf6ec'));cf.position.y=-.29;t.add(cf)}
   const hand=mesh(SPH,skin);hand.scale.setScalar(.098);hand.position.y=-.36;t.add(hand);lower.add(p);return p});
- if(a.pack){/* starter backpack, brown */const bc=tm('#9a6338'),bd=tm('#7a4a28'),pk=new THREE.Group();pk.position.set(0,.57,-.25);lower.add(pk);
+ if(a.pack){/* starter backpack, brown; the big one is purple and roomier */const big=a.pack==='big',bc=tm(big?'#6b4a8a':'#9a6338'),bd=tm(big?'#4a3466':'#7a4a28'),pk=new THREE.Group();pk.position.set(0,.57,big?-.28:-.25);if(big)pk.scale.set(1.2,1.25,1.35);lower.add(pk);
   const body=mesh(SPH,bc);body.scale.set(.2,.22,.1);pk.add(body);const flap=mesh(SPH,bd);flap.scale.set(.19,.09,.1);flap.position.set(0,.13,-.012);pk.add(flap);
   const pocket=mesh(new THREE.BoxGeometry(.2,.1,.06),bd);pocket.position.set(0,-.08,-.07);pk.add(pocket);const btn=mesh(SPH,tm('#ffc93c'),false);btn.scale.setScalar(.02);btn.position.set(0,.09,-.11);pk.add(btn);
   const sx=bu?.165:.1;/* in a suit the straps sit wider so the lapels and tie show */for(const s of[-1,1]){const st=mesh(new THREE.BoxGeometry(.045,.035,.32),bd);st.position.set(s*sx,.8,-.04);lower.add(st);const fr=mesh(new THREE.BoxGeometry(.045,.24,.025),bd);fr.position.set(s*sx,.66,Math.sqrt(Math.max(.001,.215**2-sx*sx))+.01);fr.rotation.x=.12;lower.add(fr)}}
@@ -161,8 +161,9 @@ export function buildChar(a: any,name?: string | undefined): any{
  const face=fm('n'),grinF=fm('grin');grinF.visible=false;
  let tag=null;/* names no longer float over heads: they ride on the speech bubble instead */
  const swd=swordOnBack(lower,!!a.pack);swd.back.visible=!!a.sword;/* the sheath shows while you own a sword */
+ const swd2=swordOnBack2(lower,!!a.pack);swd2.back.visible=!!a.dual;/* and a second, crossing it, for a pair of blades */
  addOutline(rig);shape.traverse((o: any)=>{if(o.isMesh&&o.material===hairM)o.castShadow=false});/* hair doesn't throw a shadow band across the printed face */
- return{g,rig,lower,legs,arms,grip,handY:-.36,sword:swd.sword,swBack:swd.back,headY:head.position.y,head,tag,name:name||'',shirt:a.topC||'#ffc93c',faceSet:{m:{n:face,grin:grinF},make:(k: any)=>fm(k)},exprK:'n',mouthParts:[face],smileParts:[grinF],smileT:0,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};
+ return{g,rig,lower,legs,arms,grip,handY:-.36,sword:swd.sword,swBack:swd.back,sword2:swd2.sword,swBack2:swd2.back,headY:head.position.y,head,tag,name:name||'',shirt:a.topC||'#ffc93c',faceSet:{m:{n:face,grin:grinF},make:(k: any)=>fm(k)},exprK:'n',mouthParts:[face],smileParts:[grinF],smileT:0,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};
 }
 export function buildOld(a: any,name: any){/* the first build; Thomas still uses it */
  const g=new THREE.Group(),rig=new THREE.Group(),lower=new THREE.Group();g.add(rig);rig.add(lower);
@@ -279,7 +280,7 @@ export function idleOn(c: any,dt: number): any{const ok=!c.emote&&!c.act&&c.air<
 export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c.legs[0],L1=c.legs[1],h=c.h,f=Math.min(1,dt*14);
  idleOff(c);
  let rx=0,ry=0,px=0,py=0,pz=0,piv=.85*h;
- for(const q of[A0,A1,L0,L1])q.rotation.z=lerp(q.rotation.z,0,f);A0.rotation.y=lerp(A0.rotation.y,0,Math.min(1,dt*20));
+ for(const q of[A0,A1,L0,L1])q.rotation.z=lerp(q.rotation.z,0,f);A0.rotation.y=lerp(A0.rotation.y,0,Math.min(1,dt*20));A1.rotation.y=lerp(A1.rotation.y,0,Math.min(1,dt*20));
  if(c.heldK&&!c.act)A0.rotation.x=lerp(A0.rotation.x,-.6,f);
  if(c.heldK==='camera'&&!c.act){c.camT=(c.camT||0)+dt*1.3;/* raise animation 30% quicker (hamilton) */const t=c.camT;
   c.camU=0;if(t<.55){const u=sm(t/.55);A0.rotation.x=.6*u;A0.rotation.z=-.3*u;ry=-.12*u}/* reach down into the pocket */
@@ -325,16 +326,19 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
    L0.rotation.x=L1.rotation.x=-.7*Math.sin(sg(0,.47)*Math.PI);trail=t>.3&&t<.49}
   else if(a.k==='eat'){/* hand to mouth, a few quick bites, then back down */const up=t<.22?sm(t/.22):t<.95?1:1-sm((t-.95)/.2),ch=t>.22&&t<.9?Math.sin((t-.22)*22):0;
    A0.rotation.x=-2.25*up;A0.rotation.z=.55*up;c.head.rotation.x=(.12+ch*.07)*up;py+=Math.abs(ch)*.012;if(c.held){const b=t<.8?1:Math.max(0,1-(t-.8)*8);c.held.scale.setScalar(b)}}
-  else if(SW[a.k]){const m=SW[a.k],p=swordPose(a.k,t,restPose(!!c.swD)),lw=1-(c.gw||0);/* sword moves (see sword.ts) */
-   A0.rotation.x=p[0];A0.rotation.y=p[1];A0.rotation.z=p[2];A1.rotation.x=p[3];A1.rotation.z=p[4];ry=p[5];rx+=p[6];py+=p[7];if(c.sword&&c.swIn)c.sword.rotation.x=p[8];
+  else if(SW[a.k]){const m=SW[a.k],p=swordPose(a.k,t,restPose(!!c.swD,!!c.sw2In)),lw=1-(c.gw||0);/* sword moves (see sword.ts) */
+   A0.rotation.x=p[0];A0.rotation.y=p[1];A0.rotation.z=p[2];A1.rotation.x=p[3];A1.rotation.z=p[4];A1.rotation.y=p[11]||0;ry=p[5];rx+=p[6];py+=p[7];if(c.sword&&c.swIn)c.sword.rotation.x=p[8];if(c.sword2&&c.sw2In)c.sword2.rotation.x=p[8];
    L0.rotation.x=lerp(L0.rotation.x,p[9],lw);L1.rotation.x=lerp(L1.rotation.x,p[10],lw);
-   if(m.trail&&t>m.trail[0]&&t<m.trail[1]&&c.sword&&c.swIn){c.sword.userData.tip.getWorldPosition(V2);spark(V2)}}
+   if(m.trail&&t>m.trail[0]&&t<m.trail[1]&&c.sword&&c.swIn){c.sword.userData.tip.getWorldPosition(V2);spark(V2);if(c.sw2In&&c.sword2){c.sword2.userData.tip.getWorldPosition(V2);spark(V2)}}}
   if(trail&&c.held&&c.held.userData.tip){c.held.userData.tip.getWorldPosition(V2);spark(V2)}
   if(!a.hit&&t>=a.hitT){a.hit=true;if(a.onHit)a.onHit()}
   if(t>=a.dur){c.act=null;c.lastEnd=performance.now()}}
- if(c.swIn&&!c.act&&!c.emote&&c.air<0&&!c.sit){const tw=c.tired||0,p=swordStance(clamp(((c.spd||0)-1)/4,0,1)*(1-tw),tw);/* sword out: guard stance, blade trailing on a run */
-  A0.rotation.x=p[0];A0.rotation.y=p[1];A0.rotation.z=p[2];A1.rotation.x=p[3];A1.rotation.z=p[4];
+ if(c.swIn&&!c.act&&!c.emote&&c.air<0&&!c.sit){const tw=c.guard?0:c.tired||0,p=c.guard?GUARD_POSE:swordStance(clamp(((c.spd||0)-1)/4,0,1)*(1-tw),tw,!!c.sw2In);/* sword out: guard stance, blade trailing on a run; held up across you when guarding */
+  A0.rotation.x=p[0];A0.rotation.y=p[1];A0.rotation.z=p[2];A1.rotation.x=p[3];A1.rotation.z=p[4];A1.rotation.y=p[11]||0;if(c.sword2&&c.sw2In)c.sword2.rotation.x=p[8];
   ry=p[5];rx+=p[6]+(tw?Math.sin(game.T*9)*.04*tw:0);py+=p[7];if(c.sword)c.sword.rotation.x=p[8];const lw=1-(c.gw||0);L0.rotation.x=lerp(L0.rotation.x,p[9],lw);L1.rotation.x=lerp(L1.rotation.x,p[10],lw)}
+ if(c.heldK==='bow'&&!c.act&&!c.emote&&!c.sit&&!(c.swimW>.3)){if(c.rbow!=null)c.bowU=lerp(c.bowU||0,c.rbow,Math.min(1,dt*10));/* someone else's bow */const u=c.bowU||0,p=bowPose(u);/* the bow: low at the ready, drawn up to the cheek */
+  A0.rotation.x=p[0];A0.rotation.y=p[1];A0.rotation.z=p[2];A1.rotation.x=p[3];A1.rotation.z=p[4];A1.rotation.y=p[11];ry=lerp(ry,p[5],.5+u*.5);rx+=p[6];
+  if(c.held&&c.held.userData.bow)bowString(c.held.userData.bow,u)}
  // reading the map: both hands up holding it open
  c.mapW=lerp(c.mapW||0,c.map?1:0,Math.min(1,dt*7));
  if(c.mapW>.01){const w=c.mapW;A0.rotation.x=lerp(A0.rotation.x,-1.3,w);A1.rotation.x=lerp(A1.rotation.x,-1.3,w);A0.rotation.z=lerp(A0.rotation.z,-.5,w);A1.rotation.z=lerp(A1.rotation.z,.5,w);// hands out on the rollers, clear of the map
@@ -372,9 +376,12 @@ export function itemMesh(k: string){const g=new THREE.Group();
   const rg=mesh(new THREE.CylinderGeometry(.085,.09,.07,14),tm('#c9ced6'));rg.position.set(0,-.1,.1);g.add(rg);
   const ln=mesh(new THREE.CylinderGeometry(.065,.07,.1,14),tm('#1a1a1f'));ln.position.set(0,-.13,.1);g.add(ln);
   const bt=mesh(new THREE.BoxGeometry(.06,.04,.04),tm('#e8505b'));bt.position.set(.1,.03,.22);g.add(bt)}
- if(k==='backpack'){const b=mesh(SPH,tm('#9a6338'));b.scale.set(.2,.22,.1);b.rotation.x=-Math.PI/2;b.position.set(0,-.02,.2);g.add(b);const f=mesh(SPH,tm('#7a4a28'));f.scale.set(.19,.1,.09);f.rotation.x=-Math.PI/2;f.position.set(0,.0,.33);g.add(f)}
+ if(k==='backpack'||k==='bigpack'){const big=k==='bigpack';if(big)g.scale.setScalar(1.25);const b=mesh(SPH,tm(big?'#6b4a8a':'#9a6338'));b.scale.set(.2,.22,.1);b.rotation.x=-Math.PI/2;b.position.set(0,-.02,.2);g.add(b);const f=mesh(SPH,tm(big?'#4a3466':'#7a4a28'));f.scale.set(.19,.1,.09);f.rotation.x=-Math.PI/2;f.position.set(0,.0,.33);g.add(f)}
  if(k==='path'||k==='cobble'||k==='grass'||k==='sand'){const t=mesh(new THREE.BoxGeometry(.34,.06,.34),tm((<Record<string, string>>{path:'#c9a070',cobble:'#b8b0a2',grass:'#6fd35b',sand:'#ffe1a0'})[k]));t.position.set(0,-.04,.26);g.add(t)}
  if(k==='tree'||k==='palm'){const pot=mesh(new THREE.CylinderGeometry(.09,.07,.12,10),tm('#c77a4a'));pot.position.set(0,-.03,.2);g.add(pot);const lf=mesh(k==='tree'?new THREE.IcosahedronGeometry(.13,0):new THREE.ConeGeometry(.14,.18,6),tm(k==='tree'?'#45c25a':'#3fbf5a'));lf.position.set(0,.12,.2);g.add(lf)}
+ if(k==='bow'){const b=bowMesh();g.add(b);const ar=arrowMesh();ar.rotation.x=Math.PI/2;ar.visible=false;b.add(ar);b.userData.arrow=ar;g.userData.strs=b.userData.strs;g.userData.arrow=ar;g.userData.bow=b}
+ if(k==='dagger'){const d=swordMesh(true);d.scale.setScalar(.55);d.rotation.z=Math.PI/2;d.position.set(0,-.08,-.05);g.add(d)}
+ if(k==='dual'){for(const s of[-1,1]){const sw=swordMesh(true);sw.rotation.set(0,s*.35,Math.PI/2);sw.position.set(s*.08,-.06,-.1);g.add(sw)}}
  if(k==='sword'){/* lying flat on the ground (the one in your hand comes from the sheath) */const sw=swordMesh();sw.rotation.z=Math.PI/2;sw.position.set(0,-.06,-.1);g.add(sw)}
  if(k==='fruit'){const ap=mesh(SPH,tm('#ff5d5d'));ap.scale.set(.1,.095,.1);ap.position.set(0,-.02,.1);g.add(ap);const st=mesh(new THREE.CylinderGeometry(.008,.01,.06,5),tm('#7a4a28'));st.position.set(0,.09,.1);g.add(st);const lf=mesh(SPH,tm('#6bd968'));lf.scale.set(.04,.012,.025);lf.position.set(.035,.11,.1);lf.rotation.z=-.5;g.add(lf)}
  if(k==='map'){const pp=mesh(new THREE.BoxGeometry(.5,.03,.36),tm('#bfe9a8'));pp.position.set(0,-.05,.3);g.add(pp);
@@ -382,7 +389,7 @@ export function itemMesh(k: string){const g=new THREE.Group();
   const xm=mesh(new THREE.BoxGeometry(.1,.04,.025),tm('#e8505b'),false);xm.position.set(.15,-.04,.26);xm.rotation.y=.8;g.add(xm)}
  return g}
 export const BUILDS=['house','townhall','npchome','dock','o_bridge','o_fountain','o_lamp'];
-export function heldOf(k: string | null | undefined){if(!k||k==='sword')return null;/* the sword comes out of its sheath instead (see combat.ts) */if(k==='shovel')return'shovel';if(BUILDS.includes(k)||(typeof PERMIT!=='undefined'&&PERMIT[k]))return'hammer';return k}
+export function heldOf(k: string | null | undefined){if(!k||k==='sword'||k==='dual'||k==='dagger')return null;/* the sword comes out of its sheath instead (see combat.ts) */if(k==='shovel')return'shovel';if(BUILDS.includes(k)||(typeof PERMIT!=='undefined'&&PERMIT[k]))return'hammer';return k}
 export function hardHat(){const g=new THREE.Group(),y=tm('#ffc93c'),yd=tm('#f2ae22'),DG=new THREE.SphereGeometry(1,24,12,0,Math.PI*2,0,Math.PI/2);
  const dome=mesh(DG,y);dome.scale.set(.6,.5,.58);g.add(dome);
  const ridge=mesh(DG,yd);ridge.scale.set(.12,.535,.6);g.add(ridge);/* the raised stripe over the top */
@@ -392,7 +399,7 @@ export function hardHat(){const g=new THREE.Group(),y=tm('#ffc93c'),yd=tm('#f2ae
 export function setHat(c: any,on: boolean){if(!!c.hat===on)return;if(c.hat){c.hat.parent&&c.hat.parent.remove(c.hat);c.hat=null;for(const o of c.hatHid||[])o.visible=true;c.hatHid=null}if(!on||!c.head)return;const sh=c.head.children[0]||c.head,h=hardHat();sh.add(h);addOutline(h);c.hat=h;
  /* hair bits on top of the head (spikes, buns) would poke through the hat: tuck them away while it's on */c.hatHid=sh.children.slice(2).filter((o: any)=>o.isMesh&&o!==h&&!(o.material&&o.material.map)&&o.position.y>.2&&o.visible);for(const o of c.hatHid)o.visible=false}
 export function setHeld(c: Char,k: string | null | undefined){k=heldOf(k);setHat(c,k==='hammer'||k==='shovel');c.camT=0;c.camU=0;if(c.held){c.held.parent&&c.held.parent.remove(c.held);c.held=null}c.heldK=k||null;if(!k)return;
- const it=itemMesh(k);it.position.y=c.handY||-.43;(c.grip?c.grip[0]:c.arms[0]).add(it);addOutline(it);c.held=it}
+ const it=itemMesh(k);it.position.y=c.handY||-.43;(k==='bow'&&c.grip?c.grip[1]:c.grip?c.grip[0]:c.arms[0]).add(it);addOutline(it);c.held=it;c.bowU=0}/* the bow goes in the left hand */
 export const SIT_LIFT=.08;
 
 // main.ts adds film grain to every built character; imports can't be reassigned from outside,
