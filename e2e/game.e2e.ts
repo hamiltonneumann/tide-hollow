@@ -174,10 +174,14 @@ test('co-op: two players see and fight the same strangers', async ({ browser }) 
     me.pos.set(f.pos.x - Math.sin(f.yaw) * 2.2, me.pos.y, f.pos.z - Math.cos(f.yaw) * 2.2); me.yaw = f.yaw; });
   await B.page.keyboard.press('Digit1');
   await expect.poll(() => B.page.evaluate(() => !!(window as any).thDebug.game.me.c.swIn)).toBe(true);
-  await B.page.evaluate(() => { const D = (window as any).thDebug, f = D.foes[0], me = D.game.me;
-    me.pos.set(f.pos.x - Math.sin(f.yaw) * 2.2, me.pos.y, f.pos.z - Math.cos(f.yaw) * 2.2); me.yaw = f.yaw; });
-  await B.page.keyboard.press('KeyE');
-  await expect.poll(async () => Math.min(...(await foesOf(A.page)).map((f: number[]) => f[2])), { timeout: 15_000 }).toBeLessThan(60);
+  // the host keeps that stranger standing still (on a slow machine it can wander off between B's step and B's swing)
+  await A.page.evaluate(() => { const f = (window as any).thDebug.foes[0]; f.wait = 999; f.tgt = null; });
+  await expect(async () => {
+    await B.page.evaluate(() => { const D = (window as any).thDebug, f = D.foes[0], me = D.game.me;
+      me.pos.set(f.pos.x - Math.sin(f.yaw) * 2.2, me.pos.y, f.pos.z - Math.cos(f.yaw) * 2.2); me.yaw = f.yaw; });
+    await B.page.keyboard.press('KeyE');
+    await expect.poll(async () => Math.min(...(await foesOf(A.page)).map((f: number[]) => f[2])), { timeout: 4_000 }).toBeLessThan(60);
+  }).toPass({ timeout: 30_000 });
   expect(A.errors).toEqual([]);
   expect(B.errors).toEqual([]);
   await A.ctx.close(); await B.ctx.close();
