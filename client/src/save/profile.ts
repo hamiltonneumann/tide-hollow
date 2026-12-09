@@ -29,7 +29,7 @@ export const POCKETS=2,INV_N=6;
  if((game.P.invV|0)<4){/* 2026-12-06: everyone starts over with empty pockets and gets the starter backpack from Thomas */inv=inv.map(()=>null);game.P.pack=null;game.P.metThomas=false;game.P.gotKit=false;game.P.tipN=0;game.P.thomasQ=[];game.P.invV=4}game.P.inv=inv}
 /* world reset (hamilton 2026-12-06): every island, kit and item starts over; your account, looks, level, friends and photos stay */
 export const WORLD_EPOCH=2;
-if(store.get('th_world',1)!==WORLD_EPOCH){store.set('th_islands',{});store.set('th_town',null);game.P.kits={};game.P.kitCode=null;game.P.inv=Array(INV_N).fill(null);game.P.pack=null;game.P.packInv=null;game.P.metThomas=false;game.P.gotKit=false;game.P.thomasQ=[];game.P.newI=[];game.P.tipN=0;game.P.visited={};store.set('th_player',game.P);store.set('th_world',WORLD_EPOCH)}
+if((store.get('th_world',1) as number)!==WORLD_EPOCH){store.set('th_islands',{});store.set('th_town',null);game.P.kits={};game.P.kitCode=null;game.P.inv=Array(INV_N).fill(null);game.P.pack=null;game.P.packInv=null;game.P.metThomas=false;game.P.gotKit=false;game.P.thomasQ=[];game.P.newI=[];game.P.tipN=0;game.P.visited={};store.set('th_player',game.P);store.set('th_world',WORLD_EPOCH)}
 if(game.P.app)game.P.app.pack=game.P.pack||null;
 game.P.eq=null;
 /* settings (moved here from the passport so they exist before any module reads them) */

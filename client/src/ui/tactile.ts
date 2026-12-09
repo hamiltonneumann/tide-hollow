@@ -12,7 +12,7 @@ export function haptic(){const ae=document.activeElement;if(ae&&(ae.tagName==='I
 export const TACT='button,.pb,.slot.full';
 game.pressedEl=null;
 game.pressedId=null;
-document.addEventListener('pointerdown',e=>{const b=e.target.closest(TACT);if(!b||b.disabled||b.closest('label')===hapSw)return;game.pressedEl=b;game.pressedId=e.pointerId;b.classList.remove('boing');b.classList.add('press');tapSound();if(navigator.vibrate||e.pointerType!=='touch')haptic()},true);
+document.addEventListener('pointerdown',e=>{const b=(e.target as Element).closest<HTMLButtonElement>(TACT);if(!b||b.disabled||b.closest('label')===hapSw)return;game.pressedEl=b;game.pressedId=e.pointerId;b.classList.remove('boing');b.classList.add('press');tapSound();if(navigator.vibrate||e.pointerType!=='touch')haptic()},true);
 export function unpress(e){if(!game.pressedEl||(e&&e.pointerId!==game.pressedId))return;/* only the finger that pressed it lets go */const b=game.pressedEl;game.pressedEl=null;b.classList.remove('press');void b.offsetWidth;b.classList.add('boing');setTimeout(()=>b.classList.remove('boing'),360);
  if(e&&e.type==='pointerup'&&e.pointerType==='touch'&&!navigator.vibrate)haptic()}
 // iOS only lets the tick through on the finger lifting
@@ -22,7 +22,7 @@ document.addEventListener('pointercancel',unpress,true);
    so a touch that starts and ends on a button fires it right away; the late native click, if any, is swallowed */
 export const FAST='button,.pb';
 export const fastPtr={};
-document.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;const b=e.target.closest(FAST);if(b&&!b.disabled&&!b.closest('#bag'))fastPtr[e.pointerId]={b,x:e.clientX,y:e.clientY}},true);
+document.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;const b=(e.target as Element).closest<HTMLButtonElement>(FAST);if(b&&!b.disabled&&!b.closest('#bag'))fastPtr[e.pointerId]={b,x:e.clientX,y:e.clientY}},true);
 document.addEventListener('pointercancel',e=>{delete fastPtr[e.pointerId]},true);
 document.addEventListener('pointerup',e=>{const f=fastPtr[e.pointerId];delete fastPtr[e.pointerId];if(!f||f.b.disabled||Math.hypot(e.clientX-f.x,e.clientY-f.y)>18)return;
  const over=document.elementFromPoint(e.clientX,e.clientY);if(!over||!f.b.contains(over))return;game.fastT=performance.now();game.fastXY=[e.clientX,e.clientY];f.b.click()},true);
