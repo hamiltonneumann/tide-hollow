@@ -333,9 +333,10 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
   if(trail&&c.held&&c.held.userData.tip){c.held.userData.tip.getWorldPosition(V2);spark(V2)}
   if(!a.hit&&t>=a.hitT){a.hit=true;if(a.onHit)a.onHit()}
   if(t>=a.dur){c.act=null;c.lastEnd=performance.now()}}
- if(c.swIn&&!c.act&&!c.emote&&c.air<0&&!c.sit){const tw=c.guard?0:c.tired||0,p=c.guard?GUARD_POSE:swordStance(clamp(((c.spd||0)-1)/4,0,1)*(1-tw),tw,!!c.sw2In);/* sword out: guard stance, blade trailing on a run; held up across you when guarding */
+ c.gk=lerp(c.gk||0,c.guard&&c.swIn?1:0,Math.min(1,dt*16));guardShield(c,dt);
+ if(c.swIn&&!c.act&&!c.emote&&c.air<0&&!c.sit){const gk=c.gk,tw=(c.tired||0)*(1-gk),st=swordStance(clamp(((c.spd||0)-1)/4,0,1)*(1-tw),tw,!!c.sw2In),p=gk>.001?st.map((v: number,i: number)=>lerp(v,GUARD_POSE[i]??v,gk)):st;/* eases up into the guard and back down *//* sword out: guard stance, blade trailing on a run; held up across you when guarding */
   A0.rotation.x=p[0];A0.rotation.y=p[1];A0.rotation.z=p[2];A1.rotation.x=p[3];A1.rotation.z=p[4];A1.rotation.y=p[11]||0;if(c.sword2&&c.sw2In)c.sword2.rotation.x=p[8];
-  ry=p[5];rx+=p[6]+(tw?Math.sin(game.T*9)*.04*tw:0);py+=p[7];if(c.sword)c.sword.rotation.x=p[8];const lw=1-(c.gw||0);L0.rotation.x=lerp(L0.rotation.x,p[9],lw);L1.rotation.x=lerp(L1.rotation.x,p[10],lw)}
+  ry=p[5];rx+=p[6]+(tw?Math.sin(game.T*9)*.04*tw:0)+.1*gk;py+=p[7]-.07*gk;if(c.sword)c.sword.rotation.x=p[8];const lw=1-(c.gw||0);L0.rotation.x=lerp(L0.rotation.x,p[9],lw);L1.rotation.x=lerp(L1.rotation.x,p[10],lw)}
  if(c.heldK==='bow'&&!c.act&&!c.emote&&!c.sit&&!(c.swimW>.3)){if(c.rbow!=null)c.bowU=lerp(c.bowU||0,c.rbow,Math.min(1,dt*10));/* someone else's bow */const u=c.bowU||0,p=bowPose(u);/* the bow: low at the ready, drawn up to the cheek */
   A0.rotation.x=p[0];A0.rotation.y=p[1];A0.rotation.z=p[2];A1.rotation.x=p[3];A1.rotation.z=p[4];A1.rotation.y=p[11];ry=lerp(ry,p[5],.5+u*.5);rx+=p[6];
   if(c.held&&c.held.userData.bow)bowString(c.held.userData.bow,u)}
@@ -409,3 +410,9 @@ export function wrapBuilders(w: any){
   buildChar=w(buildChar);
   // @ts-expect-error: as above, for the legacy builder
   buildOld=w(buildOld)}
+
+/** The guard, made visible: a pale shield of light in front while the blade is up, flaring when a blow lands on it. */
+const SHIELD_G=new THREE.SphereGeometry(.85,24,12,-Math.PI*.42,Math.PI*.84,Math.PI*.2,Math.PI*.55);
+export function guardShield(c: any,dt: number){const k=c.gk||0;if(k<.02&&!c.shield)return;
+ if(!c.shield){const m=new THREE.Mesh(SHIELD_G,new THREE.MeshBasicMaterial({color:'#bfe6ff',transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));m.position.set(0,.85,.05);m.renderOrder=5;c.g.add(m);c.shield=m}
+ const m=c.shield;c.guardHit=Math.max(0,(c.guardHit||0)-dt);const fl=c.guardHit/.35;m.visible=k>.02||fl>0;m.material.opacity=k*(.16+.05*Math.sin(game.T*7))+fl*.5;m.scale.setScalar(.92+.08*k+fl*.12)}

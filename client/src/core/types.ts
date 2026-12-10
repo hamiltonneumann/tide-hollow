@@ -33,6 +33,9 @@ export interface Appearance {
 
 /** An item kit: what you carry on one island (flow/flow.ts KIT_KEYS). */
 export interface Kit {
+  ward?: Record<string, string[]>;
+  wNew?: string[];
+  gotSuit?: boolean;
   inv?: (string | null)[];
   pack?: string | null;
   packInv?: (string | null)[] | null;

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { NET } from '../net/room';
-import { toast, puff } from '../entities/critters';
+import { toast, puff, flashChar, shimmer } from '../entities/critters';
 import { $, $$ } from '../core/util';
 import { ICON } from './icons';
 import { tapSound } from '../audio/sound';
@@ -31,7 +31,7 @@ import { dropFruit } from '../entities/fruit';
 
 /* ---------- inventory ---------- */
 export function gainXP(n: number){game.P.xp+=n;let up=false;while(game.P.xp>=need(game.P.level)){game.P.xp-=need(game.P.level);game.P.level++;up=true}NET.stats();
- if(up){toast('Level up! You are now level '+shownLv(game.P.level));puff(game.me!.pos.x,game.me!.pos.z,'#ffc93c',20);save('level up',true);renderHUD()}
+ if(up){toast('Level up! You are now level '+shownLv(game.P.level));puff(game.me!.pos.x,game.me!.pos.z,'#ffc93c',20);if(game.me){flashChar(game.me.c,'#4a9bff',3,.09,.09);shimmer(()=>game.me?game.me.pos:null)}save('level up',true);renderHUD()}
  else{renderMyBars();store.set('th_player',game.P)}}
 export let bagOpen=false,emOpen=false;
 /** Backpacks: the starter one opens 4 slots, the big one 7. Worn, P.pack names which ('brown' or 'big'). */
@@ -68,16 +68,18 @@ export function equip(k: any){if(game.indoor&&k&&k!=='camera'&&k!==game.P.eq){to
 $('#bag').addEventListener('click',e=>{if(bagDrag.ate){bagDrag.ate=false;return}if(e.isTrusted&&bagDrag.tapT&&performance.now()-bagDrag.tapT<800){bagDrag.tapT=0;return}const b=(e.target as Element).closest<HTMLElement>('[data-item]');if(b)bagPick(b.dataset.item)});
 /* drag an item: onto another slot to reorder, or out of the backpack to drop it on the ground */
 export const bagDrag: any={el:null,ate:false};
-$('#bBag').addEventListener('pointerdown',e=>{if(game.hall)return;const hi=game.P.eq?game.P.inv.indexOf(game.P.eq):-1;if(hi<0&&!game.P.pack)return;const g=gp(e);bagDrag.el=null;bagDrag.src={i:hi>=0?hi:'pk',k:hi>=0?game.P.eq:packItem(),b:$('#bBag'),x:g.x,y:g.y,id:e.pointerId}});
+/** Clears any drag in progress and every leftover ghost icon (a second finger, or dying mid-drag, used to strand one on screen). */
+export function clearBagDrag(){bagDrag.src=null;bagDrag.el=null;document.querySelectorAll('.bagghost').forEach(g=>g.remove());$('#bBag').classList.remove('lift','drop');document.querySelectorAll('#bag .slot.lift').forEach(x=>x.classList.remove('lift'))}
+$('#bBag').addEventListener('pointerdown',e=>{if(game.hall)return;if(bagDrag.src)return;clearBagDrag();const hi=game.P.eq?game.P.inv.indexOf(game.P.eq):-1;if(hi<0&&!game.P.pack)return;const g=gp(e);bagDrag.el=null;bagDrag.src={i:hi>=0?hi:'pk',k:hi>=0?game.P.eq:packItem(),b:$('#bBag'),x:g.x,y:g.y,id:e.pointerId}});
 /* the worn backpack lives on the bag button: drag it off from there */
-$('#bag').addEventListener('pointerdown',e=>{const b=(e.target as Element).closest<HTMLElement>('.slot.full');if(!b)return;const g=gp(e);bagDrag.el=null;bagDrag.src={i:+b.dataset.slot!,k:b.dataset.item,b,x:g.x,y:g.y,id:e.pointerId}});
+$('#bag').addEventListener('pointerdown',e=>{const b=(e.target as Element).closest<HTMLElement>('.slot.full');if(!b)return;if(bagDrag.src)return;clearBagDrag();const g=gp(e);bagDrag.el=null;bagDrag.src={i:+b.dataset.slot!,k:b.dataset.item,b,x:g.x,y:g.y,id:e.pointerId}});
 addEventListener('pointermove',e=>{const d=bagDrag.src;if(!d||d.id!==e.pointerId)return;const g=gp(e);
  if(!bagDrag.el){if(Math.hypot(g.x-d.x,g.y-d.y)<10)return;const el=document.createElement('div');el.className='bagghost';el.innerHTML=ICON[d.k];$('#app').appendChild(el);bagDrag.el=el;d.b.classList.add('lift');d.b.classList.remove('press');if(d.b.id==='bBag'&&!bagOpen)toggleBag(true)}
  bagDrag.el.style.left=g.x+'px';bagDrag.el.style.top=g.y+'px';
  const over=document.elementFromPoint(e.clientX,e.clientY),sl=over&&over.closest<HTMLElement>('#bag .slot'),onBox=!!(over&&over.closest('#bBag'));$$('#bag .slot').forEach(x=>x.classList.toggle('hover',x===sl&&x.dataset.slot!==String(d.i)));
  $('#bBag').classList.toggle('drop',onBox&&isPack(d.k)&&d.i!=='pk');bagDrag.el.classList.toggle('out',!(over&&over.closest('#bag'))&&!onBox)});
 export function endBagDrag(e: any){const d=bagDrag.src;if(!d||d.id!==e.pointerId)return;bagDrag.src=null;$('#bBag').classList.remove('lift');if(!bagDrag.el){if(e.type==='pointerup'&&e.pointerType==='touch'&&d.b.id!=='bBag'){bagDrag.tapT=performance.now();bagPick(d.k)}return}
- bagDrag.el.remove();bagDrag.el=null;bagDrag.ate=true;setTimeout(()=>bagDrag.ate=false,0);if(e.type==='pointercancel'){$('#bBag').classList.remove('drop');renderBag();return}
+ clearBagDrag();bagDrag.ate=true;setTimeout(()=>bagDrag.ate=false,0);if(e.type==='pointercancel'){$('#bBag').classList.remove('drop');renderBag();return}
  const over=document.elementFromPoint(e.clientX,e.clientY),sl=over&&over.closest<HTMLElement>('#bag .slot');$('#bBag').classList.remove('drop');
  if(d.i==='pk'){/* the worn backpack: into an empty pocket takes it off, out of the bar drops it with everything inside */
   const j=sl?+sl.dataset.slot!:NaN;if(sl&&j<POCKETS&&!game.P.inv[j])unwearPack(j);else if(!(over&&(over.closest('#bag')||over.closest('#bBag'))))dropWornPack();else renderBag();return}

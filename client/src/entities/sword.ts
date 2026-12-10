@@ -80,7 +80,7 @@ const DW2: Pose=[-1.0,.2,0,-1.45,0,.6,.02,-.07,H,-.3,.3,1.9],DS2: Pose=[-1.0,-.3
 const DW3: Pose=[-1.6,-1.7,0,-1.6,0,0,-.08,-.02,H,-.2,.2,1.7],DS3: Pose=[-1.45,.95,0,-1.45,0,0,.3,-.14,H,.5,-.5,-.95],DS3b: Pose=[-1.42,1.0,0,-1.42,0,0,.32,-.15,H,.5,-.5,-1.0];/* both at once: an X */
 /* the bow, held in the left hand: low and ready, then drawn with the string at the cheek */
 const BOWR: Pose=[-.35,.3,0,-.9,0,-.15,.02,-.03,0,.15,-.1,-.25];
-const BOWD: Pose=[-1.55,1.15,.25,-1.57,0,-.55,-.02,-.05,0,.35,-.3,-.35];
+const BOWD: Pose=[-1.6,1.0,.25,-1.75,0,-.25,-.02,-.05,0,.35,-.3,.3];/* drawn: bow arm out and up toward the target, a little to the left so you can see it past your head */
 
 /* Each move: its length, when the blade lands (or the sword changes hands), and keyframes [time, pose, ease].
    null is the pose the move starts from (guard with the sword out, rest without). Eases: sm smooth, snap (lands at once), lin. */
