@@ -18,7 +18,7 @@ import { renderHUD } from '../net/party';
 import { gp } from '../core/keys';
 import { makeMe } from '../entities/player';
 import { equip, bagOpen, toggleBag } from './inventory';
-import { resetTraits } from './traits';
+import { resetTraits, lockPassHeight } from './traits';
 import type { Member } from '../core/types';
 
 /* ---------- passport: tap a name at the top ---------- */
@@ -57,9 +57,9 @@ export function openPassport(id: string){let pl=game.party.find(p=>p.id===id),of
  if(PS.c)PS.scene.remove(PS.c.g);PS.c=buildChar(app||{});setHeld(PS.c,you?game.P.eq:pl!.c&&pl!.c.heldK);PS.scene.add(PS.c.g);PS.yaw=-.35;
  $('#pName').textContent=name!;$('#pHome').textContent=home||'Not set yet';$('#pHomeEdit').classList.toggle('hide',!(you&&myHomeIsland()));$('#pHomeForm').classList.add('hide');$('#pHome').classList.remove('hide');$('#pLv').textContent=String(shownLv(you?game.P.level:pl!.level));
  $('#pSinceRow').classList.toggle('hide',!you);$('#pSince').textContent=you?new Date(game.P.created||Date.now()).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
- $('#pSeen').textContent=off?fmtSeen(off.seen):'Online now';renderFriendBtn();{const rl=off?null:roleOf(id);$('#pRoleRow').classList.toggle('hide',!rl);if(rl)$('#pRole').textContent=ROLE_NAME[rl]}$('#bAdmin').classList.toggle('hide',!(you&&isAdminMe()&&!game.hall&&game.mode==='play'));$('#bSet').classList.toggle('hide',!you);
+ $('#pSeen').textContent=off?fmtSeen(off.seen):'Online now';renderFriendBtn();{const rl=off?null:roleOf(id);$('#pRoleRow').classList.toggle('hide',!rl);if(rl)$('#pRole').textContent=ROLE_NAME[rl]}$('#bAdmin').classList.toggle('hide',!(you&&isAdminMe()&&!game.hall&&game.mode==='play'));$('#bSet').classList.add('hide');/* settings moved to the button beside chat */
  ['.pbtns','#pEdit','#pActs'].forEach(q=>$(q).classList.toggle('hide',!you));$('#pNameForm').classList.add('hide');$('.pnrow').classList.remove('hide');resetTraits();$('#pStamp').textContent=home||(game.island&&game.island.name)||'Tidehollow';
- openModal('mPass');PS.open=true}
+ openModal('mPass');PS.open=true;lockPassHeight(you)}
 export function renderPassport(dt: number){if(!PS.open||!PS.c)return;if($('#mPass').classList.contains('hide')){PS.open=false;return}
  const el=$('#pPhoto'),w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;
  if(PS.w!==w||PS.h!==h){PS.w=w;PS.h=h;PS.r.setSize(w,h,false);PS.cam.aspect=w/h;PS.cam.updateProjectionMatrix()}
@@ -67,7 +67,7 @@ export function renderPassport(dt: number){if(!PS.open||!PS.c)return;if($('#mPas
  PS.c.g.rotation.y=PS.yaw;animChar(PS.c,dt,false);
  const ow=OL.w.value,oa=OL.asp.value;OL.w.value=4/h;OL.asp.value=w/h;PS.r.render(PS.scene,PS.cam);OL.w.value=ow;OL.asp.value=oa}
 /* settings (hamilton): sound on/off; keep the inventory open while picking items (off by default: it closes after a pick) */
-$('#bSet').onclick=()=>{$<HTMLInputElement>('#setSound').checked=game.P.set.sound!==false;$<HTMLInputElement>('#setBag').checked=!!game.P.set.keepBag;const a=+game.P.set.aim||1;$<HTMLInputElement>('#setAim').value=String(a);$('#setAimV').textContent=a.toFixed(1)+'x';openModal('mSet')};
+$('#bSettings').onclick=$('#bSet').onclick=()=>{closeModals();$<HTMLInputElement>('#setSound').checked=game.P.set.sound!==false;$<HTMLInputElement>('#setBag').checked=!!game.P.set.keepBag;const a=+game.P.set.aim||1;$<HTMLInputElement>('#setAim').value=String(a);$('#setAimV').textContent=a.toFixed(1)+'x';openModal('mSet')};
 $<HTMLInputElement>('#setAim').addEventListener('input',e=>{const v=+(e.target as HTMLInputElement).value;game.P.set.aim=v;$('#setAimV').textContent=v.toFixed(1)+'x';store.set('th_player',game.P)});
 $('#setSound').onchange=e=>{game.P.set.sound=(e.target as HTMLInputElement).checked;store.set('th_player',game.P);if(game.P.set.sound)tapSound()};
 $('#setBag').onchange=e=>{game.P.set.keepBag=(e.target as HTMLInputElement).checked;store.set('th_player',game.P)};
