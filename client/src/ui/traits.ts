@@ -41,7 +41,7 @@ function render(){const el=$('#pTr'),free=spFree()-staged(),n=staged(),pts=`${n}
  el.innerHTML=`<div class="trHead">${ARROW}<span>Points</span><b>${free}</b></div>`+TRAITS.map((t,i)=>{const v=tr(t.k),s=stage[t.k]|0;
   return`<div class="trRow"><button class="trIc" type="button" data-tip="${t.k}" aria-label="What ${t.name} does">${t.icon}</button>`+
    `<button class="trSub" type="button" data-sub="${t.k}" ${s?'':'disabled'} aria-label="Take a point back from ${t.name}">${MINUS}</button>`+
-   `<div class="trBar"><span class="trN">${t.name}</span><b>${v}${s?`<em>+${s}</em>`:''}</b></div>`+
+   `<button class="trBar" type="button" data-tip="${t.k}" aria-label="What ${t.name} does"><span class="trN">${t.name}</span><b>${v}${s?`<em>+${s}</em>`:''}</b></button>`+
    `<button class="trAdd" type="button" data-add="${t.k}" ${free>0?'':'disabled'} aria-label="Add a point to ${t.name}">${PLUS}</button>`+
    (tipK===t.k?`<div class="trTip${i>2?' up':''}" role="status">${t.what}${clsBonus(t.k)?` Your ${classOf(game.P.cls)!.name} class gives +${clsBonus(t.k)}.`:''}</div>`:'')+`</div>`}).join('')+
   `<div class="trFoot">${mode==='edit'?`<button class="btn ghost" type="button" data-tr="back">Back</button><button class="btn sun" type="button" data-tr="ask" ${n?'':'disabled'}>Spend${n?' '+pts:''}</button>`:
@@ -52,6 +52,9 @@ let tipK='',tipT=0;
 export function renderTraitDot(){const b=$('#pTraits');if(!b)return;let d=b.querySelector('.nb');if(spFree()>0&&!d){d=document.createElement('i');d.className='nb';b.append(d)}else if(spFree()<=0&&d)d.remove()}
 function show(on: boolean){open=on;mode='edit';$('#pTraits').classList.toggle('on',on);$('.pinfo').classList.toggle('tron',on);for(const k in stage)stage[k]=0;$('#pTr').classList.toggle('hide',!on);$('.pinfo dl').classList.toggle('hide',on);$('#pActs').classList.toggle('hide',on);tipK='';if(on)render()}/* (the add-friend button is never shown on your own passport, so it's left alone) */
 /** Called whenever the passport opens: it always starts on the details. */
+/** Opening traits (or going back) never resizes the passport: the card keeps the taller of its two layouts (hamilton). */
+export function lockPassHeight(you: boolean){const card=document.querySelector<HTMLElement>('#mPass .card.pass');if(!card)return;card.style.minHeight='';if(!you||open)return;
+ const a=card.offsetHeight;show(true);const b=card.offsetHeight;show(false);card.style.minHeight=Math.max(a,b)+'px'}
 export function resetTraits(){if(open)show(false);renderTraitDot()}
 function spend(){const n=staged();if(!n)return;if(n>spFree()){toast('Not enough points');return}const P=game.P;P.tr=P.tr||{};let addHP=0;
  for(const t of TRAITS){const s=stage[t.k]|0;if(s){P.tr[t.k]=spentOn(t.k)+s;if(t.k==='hp')addHP+=s*HP_PER}stage[t.k]=0}

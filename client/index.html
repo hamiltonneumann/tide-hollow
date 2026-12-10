@@ -220,7 +220,7 @@ html.bagopen #act,html.bagopen #cancelPlace{bottom:calc(max(10px,var(--sb)) + va
 #clock .d b{font-size:17px;background:#fffdf5;color:var(--ink);text-shadow:none;border-radius:99px;padding:1px 10px 0;box-shadow:0 2px 0 rgba(58,35,66,.45)}
 html.short #clock .t{font-size:40px}html.short #clock .t small{font-size:18px}html.short #clock .d{font-size:18px}html.short #clock .d b{font-size:15px}
 #bubble.more{padding-bottom:22px}#bubble.more::before{content:'▾';position:absolute;left:50%;bottom:2px;transform:translateX(-50%);font-size:14px;animation:nudge .8s ease-in-out infinite alternate;opacity:.7}@keyframes nudge{to{transform:translate(-50%,3px)}}
-#bAdmin{position:absolute;z-index:3;top:10px;right:62px;width:44px;height:44px;border-radius:12px;border:3px solid var(--ink);background:var(--sun);display:grid;place-items:center;padding:0}#bAdmin svg{width:78%;height:78%}
+#bAdmin{position:absolute;z-index:3;top:10px;right:12px;width:44px;height:44px;border-radius:12px;border:3px solid var(--ink);background:var(--sun);display:grid;place-items:center;padding:0}#bAdmin svg{width:78%;height:78%}
 #hallTag{position:absolute;left:50%;top:calc(max(8px,var(--st)) + 66px);transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:7px;padding:4px 14px 4px 10px;border-radius:99px;background:rgba(58,35,66,.72);color:#fffdf5;font-weight:800;font-size:15px;letter-spacing:.04em;text-transform:uppercase;pointer-events:none;white-space:nowrap}
 #hallTag svg{width:20px;height:20px}#hallTag svg path{stroke:#fffdf5}#hallTag svg path[fill]{fill:none}
 html.hallon #bBag,html.hallon #eqChip,html.hallon #clock,html.hallon #markArrow{display:none!important}
@@ -286,7 +286,7 @@ html.short .clsC .ci{height:44px}html.short .clsC .ci svg{width:38px;height:38px
 .trHead{display:flex;align-items:center;gap:8px;font-weight:900;font-size:18px;letter-spacing:.04em;text-transform:uppercase;border-bottom:2px dashed #e2d3bb;padding-bottom:6px}.trHead svg{width:22px;height:22px}.trHead b{margin-left:auto;min-width:40px;text-align:center;background:#fff;border:2.5px solid var(--ink);border-radius:10px;padding:0 8px;font-size:20px}
 .trRow{display:flex;align-items:center;gap:6px;position:relative}
 .trIc{flex:none;width:40px;height:40px;border:2.5px solid var(--ink);border-radius:10px;background:#fff;display:grid;place-items:center;padding:0;cursor:pointer}.trIc svg{width:30px;height:30px}.trIc:active{transform:scale(.94)}
-.trBar{flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:6px;background:#efe3cc;border:2.5px solid var(--ink);border-radius:10px;padding:0 10px;height:40px}
+.trBar{font:inherit;color:inherit;cursor:pointer;text-align:left;flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:6px;background:#efe3cc;border:2.5px solid var(--ink);border-radius:10px;padding:0 10px;height:40px}
 .trN{font-weight:800;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.trBar b{font-size:18px;font-weight:900;white-space:nowrap}.trBar em{font-style:normal;color:#2a9d3a;font-size:16px;margin-left:4px}
 .trAdd,.trSub{flex:none;width:40px;height:40px;border:2.5px solid var(--ink);border-radius:10px;cursor:pointer;box-shadow:0 2px 0 var(--ink);display:grid;place-items:center;padding:0}.trAdd svg,.trSub svg{width:20px;height:20px;filter:drop-shadow(0 1.5px 0 var(--ink))}
 .trAdd{background:#4fc94a}.trSub{background:#ff5d5d}
@@ -334,6 +334,8 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 #hud .pb.me .bar.xpb{animation:xpGlow .5s ease-out}@keyframes xpGlow{0%{box-shadow:0 0 0 0 rgba(74,155,255,.9);transform:scaleY(1)}30%{box-shadow:0 0 10px 3px rgba(74,155,255,.8);transform:scaleY(1.5)}100%{box-shadow:0 0 0 0 rgba(74,155,255,0);transform:scaleY(1)}}
 .xpPop{position:fixed;z-index:60;pointer-events:none;font-weight:800;font-size:13px;color:#7cc0ff;text-shadow:0 1px 0 #1a2f6b,0 0 3px #1a2f6b;animation:xpUp .8s ease-out forwards}@keyframes xpUp{0%{transform:translateY(4px) scale(.7);opacity:0}25%{transform:translateY(-4px) scale(1.15);opacity:1}100%{transform:translateY(-22px) scale(1);opacity:0}}
 #hud .pb.me .bar.hp.healGlow{animation:hpGlow 1.3s ease-out}@keyframes hpGlow{0%{box-shadow:0 0 0 0 rgba(141,255,176,0);transform:scale(1)}15%{box-shadow:0 0 12px 4px rgba(141,255,176,.95);transform:scale(1.06,1.35)}45%{box-shadow:0 0 8px 2px rgba(255,255,255,.7);transform:scale(1)}100%{box-shadow:0 0 0 0 rgba(141,255,176,0)}}
+#mPass .card.pass>.pp{flex:1 1 auto}
+#bSettings svg{width:30px;height:30px}.setActs{display:flex;gap:10px;margin-top:14px}.setActs .btn{flex:1}.setActs .btn.leave{background:#ff6f5e;color:#fff}
 </style>
 </head>
 <body>
@@ -344,6 +346,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 <div id="hud" class="hide"></div>
 <div id="turn" aria-live="polite"><div class="tphone"><svg viewBox="0 0 64 100" fill="none" stroke="#3a2342" stroke-width="5" stroke-linejoin="round"><rect x="6" y="4" width="52" height="92" rx="10" fill="#fff7e8"/><rect x="13" y="14" width="38" height="66" rx="4" fill="#8fd8e2" stroke-width="3"/><circle cx="32" cy="88" r="3" fill="#3a2342" stroke="none"/></svg></div><h2>Turn your phone sideways</h2><p>Tidehollow plays in landscape. Rotate your phone to jump back in!</p></div>
 <div id="side" class="hide">
+  <button class="round" id="bSettings" aria-label="Settings" title="Settings"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round"><path d="M13.6 3.5h4.8l.8 3.6 2.4 1.4 3.5-1.2 2.4 4.2-2.7 2.5v2.8l2.7 2.5-2.4 4.2-3.5-1.2-2.4 1.4-.8 3.6h-4.8l-.8-3.6-2.4-1.4-3.5 1.2-2.4-4.2 2.7-2.5v-2.8L4.5 11.7l2.4-4.2 3.5 1.2 2.4-1.4z" fill="#ffc93c"/><circle cx="16" cy="16" r="4.2" fill="#fff7e8"/></svg></button>
   <button class="round" id="bChat" aria-label="Chat" title="Chat"><svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M5 8a3 3 0 0 1 3-3h16a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H14l-6 5v-5a3 3 0 0 1-3-3z" fill="#fff"/><path d="M11 12h10M11 16h6"/></svg></button>
 </div>
 <div id="clock" class="hide" aria-label="Island time"><div class="t"><span id="ckT"></span><small id="ckA"></small><span id="ckWn" class="wn"></span></div><div class="rule"></div><div class="d"><span id="ckD"></span><b id="ckW"></b><span id="ckWs" class="ws"></span></div></div>
@@ -373,7 +376,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 <div id="markArrow" class="hide"><svg viewBox="0 0 40 40"><path d="M36 20 12 6l5 14-5 14z" fill="#e8505b" stroke="#3a2342" stroke-width="3" stroke-linejoin="round"/></svg><span></span></div>
 
 <div id="title" class="hide">
-  <div id="ver">v0.37.2</div>
+  <div id="ver">v0.38.0</div>
   <div id="logo"><h1>Tidehollow</h1><p>A cosy island, a few good friends</p></div>
   <div id="tcard" class="card">
     <div id="tMain">
@@ -480,7 +483,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
       </dl>
       <div id="pTr" class="ptr hide"></div>
       <button class="btn sun" id="pFriend" type="button"></button>
-      <div class="pacts" id="pActs"><button class="btn ghost" data-go="photos" type="button">Photos</button><button class="btn sun" data-go="flist" type="button">Friends</button><button class="btn leaf" data-go="share" type="button">Share island</button><button class="btn" data-go="leave" type="button">Leave island</button></div>
+      <div class="pacts" id="pActs"><button class="btn ghost" data-go="photos" type="button">Photos</button><button class="btn sun" data-go="flist" type="button">Friends</button></div>
     </div>
   </div>
 </div></div>
@@ -507,7 +510,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
   <div id="twMain" class="twlist"><button class="btn alt" id="twPermits" type="button">Building Permits</button><button class="btn sun" id="twNew" type="button">New Constructions</button></div>
   <div id="twPerm" class="twlist hide"><p class="muted" style="margin:0 0 8px">Take a permit to build with. Drop it and it goes back to the town hall.</p><div id="twItems"></div><button class="btn ghost" data-twback type="button">Back</button></div>
   <div id="twCons" class="twlist hide"><p class="muted" style="margin:0 0 8px">Big builds for the island. One home per islander.</p><div id="twConsItems"></div><button class="btn ghost" data-twback type="button">Back</button></div></div></div>
-<div id="mSet" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Settings</h2><label class="tgl"><span><b>Sound</b><small>Taps, the camera shutter and other effects</small></span><input type="checkbox" id="setSound"><i></i></label><label class="tgl"><span><b>Keep inventory open</b><small>On: your pockets stay open while you pick items. Off: they close once you pick one.</small></span><input type="checkbox" id="setBag"><i></i></label><label class="rng"><span><b>Aim sensitivity</b><small>How fast the bow turns while you aim</small></span><input type="range" id="setAim" min="0.3" max="2.5" step="0.1"><output id="setAimV"></output></label></div></div>
+<div id="mSet" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Settings</h2><label class="tgl"><span><b>Sound</b><small>Taps, the camera shutter and other effects</small></span><input type="checkbox" id="setSound"><i></i></label><label class="tgl"><span><b>Keep inventory open</b><small>On: your pockets stay open while you pick items. Off: they close once you pick one.</small></span><input type="checkbox" id="setBag"><i></i></label><label class="rng"><span><b>Aim sensitivity</b><small>How fast the bow turns while you aim</small></span><input type="range" id="setAim" min="0.3" max="2.5" step="0.1"><output id="setAimV"></output></label><div class="setActs"><button class="btn leaf" data-go="share" type="button">Share island</button><button class="btn leave" data-go="leave" type="button">Leave game</button></div></div></div>
 <div id="mLeave" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Leave the island?</h2>
   <p class="muted" id="leaveTxt" style="margin:0 0 12px"></p>
   <div class="row2"><button class="btn ghost" data-close>Stay</button><button class="btn" id="bLeave">Head home</button></div>

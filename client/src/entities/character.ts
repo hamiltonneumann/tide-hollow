@@ -411,8 +411,8 @@ export function wrapBuilders(w: any){
   // @ts-expect-error: as above, for the legacy builder
   buildOld=w(buildOld)}
 
-/** The guard, made visible: a pale shield of light in front while the blade is up, flaring when a blow lands on it. */
-const SHIELD_G=new THREE.SphereGeometry(.85,24,12,-Math.PI*.42,Math.PI*.84,Math.PI*.2,Math.PI*.55);
+/** The guard, made visible: a pale bubble of light all around you while the blade is up, flaring when a blow lands on it. */
+const SHIELD_G=new THREE.SphereGeometry(1.05,28,18);/* a whole bubble around you (hamilton) */
 export function guardShield(c: any,dt: number){const k=c.gk||0;if(k<.02&&!c.shield)return;
- if(!c.shield){const m=new THREE.Mesh(SHIELD_G,new THREE.MeshBasicMaterial({color:'#bfe6ff',transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));m.position.set(0,.85,.05);m.renderOrder=5;c.g.add(m);c.shield=m}
- const m=c.shield;c.guardHit=Math.max(0,(c.guardHit||0)-dt);const fl=c.guardHit/.35;m.visible=k>.02||fl>0;m.material.opacity=k*(.16+.05*Math.sin(game.T*7))+fl*.5;m.scale.setScalar(.92+.08*k+fl*.12)}
+ if(!c.shield){const m=new THREE.Mesh(SHIELD_G,new THREE.MeshBasicMaterial({color:'#bfe6ff',transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));m.position.set(0,.92,0);m.renderOrder=5;c.g.add(m);c.shield=m}
+ const m=c.shield;c.guardHit=Math.max(0,(c.guardHit||0)-dt);const fl=c.guardHit/.35;m.visible=k>.02||fl>0;m.material.opacity=k*(.13+.04*Math.sin(game.T*7))+fl*.45;const sc=.9+.1*k+fl*.1;m.scale.set(sc,sc*1.08,sc)}

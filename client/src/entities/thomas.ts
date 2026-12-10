@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { view } from '../camera/view';
 import { game } from '../core/state';
+import { classOf } from '../core/classes';
 import { buildChar, animChar, startAct } from './character';
 import { tm, mesh, SPH, addOutline } from '../render/materials';
 import { mulberry, clamp, $, pick, lerp } from '../core/util';
@@ -145,7 +146,7 @@ export const TIPS=[
  'In your passport you can change your look, rename yourself, see your friends and share your island.',
  'Drag things around in your backpack to sort them. Drag one out to drop it on the ground.',
  'Anyone can pick up something that\'s been dropped. If nobody does, it washes away after a few minutes!',
- 'The stick whacks at trees. Just please don\'t wave it at me!',
+ 'A sword is for strangers, not for me! Please keep it pointed elsewhere.',
  'Tap a player\'s name at the top to see their passport and add them as a friend.',
  'Take my picture and send it to me from your Photos. I love getting mail!'];
 export function sayThomas(t: string){if(game.thomas)game.thomas.sticky=false;for(let i=says.length-1;i>=0;i--)if(says[i].who===game.thomas){says[i].d.remove();says.splice(i,1)}/* one bubble at a time */const b=$('#bubble');b.innerHTML='';b.classList.add('named');b.append(namePill('Thomas',game.thomas&&game.thomas.c.shirt),thHL(t));b.classList.remove('more');b.classList.remove('hide');game.thomas!.talk=TALK;gibberish(t,game.thomas!.pos.x,game.thomas!.pos.z);if(NET.on&&NET.ws&&NET.ws.readyState===1)NET.send({t:'thsay',text:String(t).slice(0,170)})}
@@ -166,7 +167,15 @@ export function talkThomas(){if(game.thomas!.talk>0&&!$('#bubble').classList.con
  if(sorry){line=CAREFUL[Math.floor(Math.random()*CAREFUL.length)];game.thomas!.chasedMe=0}
  else if(!game.P.metThomas&&!game.P.pack){game.P.metThomas=true;save('met thomas',true);return sayPages([{t:`Hi ${nm}! I'm Thomas. Welcome to ${(game.island&&game.island.name)||'the island'}!`,face:'happy'},{t:'You\'ll need somewhere to keep your things, so here\'s a starter backpack. I\'ll pop it in your pockets.',give:['backpack'],face:'wow'},{t:'Tap the empty box in the corner to see your pockets, then drag the backpack onto the box to wear it.',face:'think'},{t:'Come and find me once it\'s on. I have a few more things for you!',face:'wink'}])}
  else if(!game.P.pack){sticky=true;if(!game.P.inv.includes('backpack')&&!game.drops.some((d)=>d.k==='backpack')){giveThomas(['backpack']);thFace('worry');line='Lost your backpack? Here, I had a spare. Drag it onto the empty box to put it on!'}else{thFace('think');line='Put your backpack on first! Open your pockets and drag it onto the empty box.'}}
- else if(!game.P.gotKit){const first=!game.P.metThomas;if(first){game.P.metThomas=true;save('met thomas',true)}/* classes start out wearing a backpack: skip straight to the kit */return sayPages([...(first?[{t:`Hi ${nm}! I'm Thomas. Welcome to ${(game.island&&game.island.name)||'the island'}!`,face:'happy'}]:[]),{t:first?`Good, you've already got a backpack on. You'll need it!`:`That backpack suits you, ${nm}!`,face:'happy'},{t:'Now you have room for these: a stick, a camera and a map.',give:['axe','camera','map'],face:'wow',then:()=>{game.P.gotKit=true;game.P.thomasQ=[];save('thomas kit',true)}},{t:TIPS[0],face:'think'},{t:TIPS[1],face:'n'},{t:TIPS[2],face:'wink'},{t:TIPS[4],face:'think'},{t:TIPS[6],face:'n'},{t:'That\'s all for now. Come and talk to me any time!',face:'happy'}])}
+ else if(!game.P.gotKit){/* the welcome (hamilton: one tidy conversation): who he is, a camera and a map, a few tips, and straight on to the town hall for a new mayor */
+  const first=!game.P.metThomas;if(first){game.P.metThomas=true;save('met thomas',true)}const cl=classOf(game.P.cls),isl=(game.island&&game.island.name)||'the island';
+  const pages: any[]=[...(first?[{t:`Hi ${nm}! I'm Thomas. Welcome to ${isl}!`,face:'happy'}]:[]),
+   {t:cl?`A ${cl.name.toLowerCase()}, with a backpack and everything! You came ready.`:`That backpack suits you, ${nm}!`,face:'wow'},
+   {t:'Here, these are for you: a camera and a map.',give:['camera','map'],face:'happy',then:()=>{game.P.gotKit=true;game.P.thomasQ=[];save('thomas kit',true)}},
+   {t:TIPS[0],face:'think'},{t:TIPS[1],face:'n'},{t:TIPS[2],face:'wink'}];
+  if(mayorNeedsTH())pages.push({t:`One more thing: you're the mayor of ${isl}! Every island needs a town hall before anything else.`,face:'wow'},{t:'Here it is, in your pockets. Hold it and pick a nice open spot: it\'s big, and once it\'s built it stays put.',fly:['townhall'],then:()=>srv({t:'thomas_th'}),face:'happy'},{t:'Build it, then come and see me!',face:'wink'});
+  else pages.push({t:'That\'s all for now. Come and talk to me any time!',face:'happy'});
+  return sayPages(pages)}
  else if(mayorNeedsTH()){sticky=true;return sayPages([{t:`You're the mayor of ${game.island!.name}! Every island needs a town hall before anything else.`,face:'wow'},{t:'Here it is, in your pockets. Hold it and pick a nice open spot: it\'s big, and once it\'s built it stays put.',fly:['townhall'],then:()=>srv({t:'thomas_th'}),face:'happy'},{t:'Islanders can visit the town hall for building permits and new constructions, and town meetings happen right out front.',face:'think'},{t:'Build it, then come and see me!',face:'wink'}])}
  else if(mayorSuit()){return sayPages([{t:`Mayor ${nm}! A mayor should look the part, don't you think?`,face:'happy'},{t:'Here: a proper suit: jacket, shirt and a bold tie, and some smart shoes to go with it.',fly:['w_buttonup','w_dress'],face:'wow',then:()=>{unlockWear('shirt','buttonup');unlockWear('shoes','dress');game.P.gotSuit=true;save('thomas suit',true)}},{t:'Clothes go in your wardrobe, not your pockets. Tap your name box, then Customize character, and look under Wardrobe.',face:'think'},{t:'Keep exploring and you\'ll find more things to wear!',face:'wink'}])}
  else if(roleOf(myId())==='mayor'&&game.civic.thReady&&!game.civic.th){sticky=true;thFace('think');line='Build the town hall first! Hold it from your pockets and find a big open spot. Then come back for your house.'}
