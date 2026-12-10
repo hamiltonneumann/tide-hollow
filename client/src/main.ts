@@ -28,6 +28,7 @@ import { updateBots } from './net/party';
 import { WU,islandG } from './world/island';
 import { resize } from './core/viewport';
 import { combatTick,timeScale } from './entities/combat';
+import { shipTick } from './flow/ship';
 import { fruitTick } from './entities/fruit';
 
 // Every module, in the order the game used to run them as one file: several set things up when they load
@@ -94,7 +95,7 @@ function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.m
  const fm=islandG.userData.foam;if(fm){const k=1+Math.sin(game.T*.9)*.004;fm.scale.set(k,1,k);fm.material.opacity=.42+Math.sin(game.T*.9)*.1}
  for(const t of game.trees){if(t.shake>0){t.shake-=dt;t.leaves.rotation.z=Math.sin(t.shake*40)*t.shake*.15}else{const w=game.T*(.9+WX.k.s*.9)+t.x*.31+t.z*.17,g=1+WX.k.r*.8+WX.k.s*3;t.leaves.rotation.z=(Math.sin(w)*.03+Math.sin(w*2.3+1)*.01)*g;t.leaves.rotation.x=Math.sin(w*.75+2)*.022*g}/* a gentle breeze, on this screen only (never sent) */if(t.rest>0)t.rest-=dt}
  if(game.mode==='play'&&!game.paused){updateMe(dt)}
- if(!game.paused){combatTick(dt,Math.min(raw,.05));fruitTick(dt)}
+ if(!game.paused){combatTick(dt,Math.min(raw,.05));fruitTick(dt);shipTick(dt)}
  if(game.mode==='custom'&&game.me)animChar(game.me.c,dt,false);
  if(game.mode==='intro')updateIntro(dt);
  if(game.island&&game.mode!=='title')updateBots(dt);
