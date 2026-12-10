@@ -323,7 +323,18 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 .nbNew{flex:none;margin-top:10px;display:flex;flex-direction:column;gap:8px}.nbNew textarea{width:100%;font:inherit;font-weight:700;font-size:15px;border:3px solid var(--ink);border-radius:12px;padding:8px 10px;resize:none;background:#fff}
 .nbRow{display:flex;align-items:center;justify-content:space-between;gap:8px}#nbCols{display:flex;gap:6px}#nbCols button{width:30px;height:30px;border-radius:7px;border:2.5px solid var(--ink);padding:0}#nbCols button.on{outline:3px solid var(--ink);outline-offset:2px}.modal .card>.twlist{min-height:0;flex:0 1 auto}#twItems,#twConsItems{padding:2px;overscroll-behavior:contain}.twlist>.btn,.twlist>p{flex:none}.twlist .btn{justify-content:center;text-align:center}
 .twitem{display:flex;align-items:center;gap:12px;padding:8px 10px;border:3px solid var(--ink);border-radius:16px;background:#fff;margin-bottom:4px}.twitem .ic{width:44px;height:44px;flex:0 0 44px}.twitem .ic svg{width:100%;height:100%}.twitem b{flex:1;font-size:17px}.twitem .twsub{display:block;font-size:12.5px;font-weight:600;opacity:.65;line-height:1.2}.twitem .btn{flex:0 0 auto;min-height:38px}
-</style></head>
+</style><style id="fx2">
+.card.pass{position:relative}.card.pass.burst::before{content:'';position:absolute;inset:0;border-radius:inherit;background:#fff;z-index:20;pointer-events:none;animation:pFlash .45s ease-out forwards}
+.card.pass.burst::after{content:'';position:absolute;inset:0;border-radius:inherit;z-index:21;pointer-events:none;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.95) 50%,transparent 65%) no-repeat;background-size:60% 100%;animation:pShine .33s ease-out forwards}
+@keyframes pFlash{0%{opacity:.9}100%{opacity:0}}@keyframes pShine{0%{background-position:-120% 0}100%{background-position:220% 0}}
+.pspark{position:fixed;z-index:9999;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:2px;transform:rotate(45deg);pointer-events:none;box-shadow:0 0 6px #fff;animation:pSpark .7s cubic-bezier(.2,.7,.3,1) forwards}
+@keyframes pSpark{0%{transform:translate(0,0) rotate(45deg) scale(1.2);opacity:1}100%{transform:translate(var(--dx),var(--dy)) rotate(225deg) scale(.2);opacity:0}}
+#hud .money.bump svg{animation:mBumpI .45s cubic-bezier(.3,1.6,.5,1)}#hud .money.bump span{display:inline-block;animation:mBumpT .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes mBumpI{0%{transform:scale(1) rotate(0)}35%{transform:scale(1.45) rotate(-18deg)}100%{transform:scale(1) rotate(0)}}@keyframes mBumpT{0%{transform:scale(1);color:inherit}35%{transform:scale(1.35);color:#ffd84a}100%{transform:scale(1)}}
+#hud .pb.me .bar.xpb{animation:xpGlow .5s ease-out}@keyframes xpGlow{0%{box-shadow:0 0 0 0 rgba(74,155,255,.9);transform:scaleY(1)}30%{box-shadow:0 0 10px 3px rgba(74,155,255,.8);transform:scaleY(1.5)}100%{box-shadow:0 0 0 0 rgba(74,155,255,0);transform:scaleY(1)}}
+.xpPop{position:fixed;z-index:60;pointer-events:none;font-weight:800;font-size:13px;color:#7cc0ff;text-shadow:0 1px 0 #1a2f6b,0 0 3px #1a2f6b;animation:xpUp .8s ease-out forwards}@keyframes xpUp{0%{transform:translateY(4px) scale(.7);opacity:0}25%{transform:translateY(-4px) scale(1.15);opacity:1}100%{transform:translateY(-22px) scale(1);opacity:0}}
+</style>
+</head>
 <body>
 <div id="app">
 <div id="load">Washing ashore…</div>
@@ -361,7 +372,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 <div id="markArrow" class="hide"><svg viewBox="0 0 40 40"><path d="M36 20 12 6l5 14-5 14z" fill="#e8505b" stroke="#3a2342" stroke-width="3" stroke-linejoin="round"/></svg><span></span></div>
 
 <div id="title" class="hide">
-  <div id="ver">v0.37.0</div>
+  <div id="ver">v0.37.1</div>
   <div id="logo"><h1>Tidehollow</h1><p>A cosy island, a few good friends</p></div>
   <div id="tcard" class="card">
     <div id="tMain">

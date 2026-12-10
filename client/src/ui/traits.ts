@@ -55,7 +55,11 @@ function show(on: boolean){open=on;mode='edit';$('#pTraits').classList.toggle('o
 export function resetTraits(){if(open)show(false);renderTraitDot()}
 function spend(){const n=staged();if(!n)return;if(n>spFree()){toast('Not enough points');return}const P=game.P;P.tr=P.tr||{};let addHP=0;
  for(const t of TRAITS){const s=stage[t.k]|0;if(s){P.tr[t.k]=spentOn(t.k)+s;if(t.k==='hp')addHP+=s*HP_PER}stage[t.k]=0}
- const was=P.hpMax||100;P.hpMax=hpMaxOf();P.hp=Math.min(P.hpMax,(P.hp??was)+addHP);save('traits',true);renderHUD();tapSound();toast(n===1?'Point spent':n+' points spent');mode='edit';render()}
+ const was=P.hpMax||100;P.hpMax=hpMaxOf();P.hp=Math.min(P.hpMax,(P.hp??was)+addHP);save('traits',true);renderHUD();tapSound();toast(n===1?'Point spent':n+' points spent');mode='edit';render();burst()}
+/** Burst & Shine (hamilton): the passport flashes white, a shine sweeps across in 0.33 s and 14 sparks fly out. */
+export function burst(){const card=document.querySelector<HTMLElement>('#mPass .card.pass');if(!card)return;card.classList.remove('burst');void card.offsetWidth;card.classList.add('burst');setTimeout(()=>card.classList.remove('burst'),700);
+ const r=card.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;for(let i=0;i<14;i++){const sp=document.createElement('i');sp.className='pspark';const a=i/14*Math.PI*2+Math.random()*.3,d=Math.min(r.width,r.height)*.45+Math.random()*90;
+  sp.style.left=cx+'px';sp.style.top=cy+'px';sp.style.setProperty('--dx',Math.cos(a)*d+'px');sp.style.setProperty('--dy',Math.sin(a)*d+'px');sp.style.background=['#fff','#ffd84a','#7cc0ff'][i%3];document.body.appendChild(sp);setTimeout(()=>sp.remove(),750)}}
 $('#pTraits').addEventListener('click',()=>show(!open));
 $('#pTr').addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLButtonElement>('button');if(!b||b.disabled)return;
  if(b.dataset.add){if(spFree()-staged()>0){stage[b.dataset.add]=(stage[b.dataset.add]|0)+1;tapSound();mode='edit';render()}return}
