@@ -333,6 +333,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 @keyframes mBumpI{0%{transform:scale(1) rotate(0)}35%{transform:scale(1.45) rotate(-18deg)}100%{transform:scale(1) rotate(0)}}@keyframes mBumpT{0%{transform:scale(1);color:inherit}35%{transform:scale(1.35);color:#ffd84a}100%{transform:scale(1)}}
 #hud .pb.me .bar.xpb{animation:xpGlow .5s ease-out}@keyframes xpGlow{0%{box-shadow:0 0 0 0 rgba(74,155,255,.9);transform:scaleY(1)}30%{box-shadow:0 0 10px 3px rgba(74,155,255,.8);transform:scaleY(1.5)}100%{box-shadow:0 0 0 0 rgba(74,155,255,0);transform:scaleY(1)}}
 .xpPop{position:fixed;z-index:60;pointer-events:none;font-weight:800;font-size:13px;color:#7cc0ff;text-shadow:0 1px 0 #1a2f6b,0 0 3px #1a2f6b;animation:xpUp .8s ease-out forwards}@keyframes xpUp{0%{transform:translateY(4px) scale(.7);opacity:0}25%{transform:translateY(-4px) scale(1.15);opacity:1}100%{transform:translateY(-22px) scale(1);opacity:0}}
+#hud .pb.me .bar.hp.healGlow{animation:hpGlow 1.3s ease-out}@keyframes hpGlow{0%{box-shadow:0 0 0 0 rgba(141,255,176,0);transform:scale(1)}15%{box-shadow:0 0 12px 4px rgba(141,255,176,.95);transform:scale(1.06,1.35)}45%{box-shadow:0 0 8px 2px rgba(255,255,255,.7);transform:scale(1)}100%{box-shadow:0 0 0 0 rgba(141,255,176,0)}}
 </style>
 </head>
 <body>
@@ -372,7 +373,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 <div id="markArrow" class="hide"><svg viewBox="0 0 40 40"><path d="M36 20 12 6l5 14-5 14z" fill="#e8505b" stroke="#3a2342" stroke-width="3" stroke-linejoin="round"/></svg><span></span></div>
 
 <div id="title" class="hide">
-  <div id="ver">v0.37.1</div>
+  <div id="ver">v0.37.2</div>
   <div id="logo"><h1>Tidehollow</h1><p>A cosy island, a few good friends</p></div>
   <div id="tcard" class="card">
     <div id="tMain">

@@ -47,8 +47,9 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
  if(keys.KeyW||keys.ArrowUp)mz-=1;if(keys.KeyS||keys.ArrowDown)mz+=1;if(keys.KeyA||keys.ArrowLeft)mx-=1;if(keys.KeyD||keys.ArrowRight)mx+=1;
  if(sticks.L){mx+=sticks.L.dx/50;mz+=sticks.L.dy/50}
  if(missionWas){mx=mz=0}/* a tutorial talk holds you in place until it's read */
- if(aimSteer(dt,mx,mz)){mx=mz=0}/* aiming the bow: the stick aims instead */
- else if(view.low>0){/* the bow's low camera: walk relative to where it looks, turning back to the usual frame as the camera eases home */const k=view.low*view.low*(3-2*view.low),h=Math.PI+Math.atan2(Math.sin(view.aimYaw-Math.PI),Math.cos(view.aimYaw-Math.PI))*k,f=-mz,r=mx;mx=f*Math.sin(h)-r*Math.cos(h);mz=f*Math.cos(h)+r*Math.sin(h)}
+ let aiming=false;{/* drawing the bow: you can still walk (stick or WASD, a slow strafe); the arrow keys, a drag or the mouse aim (hamilton) */let ax=0,az=0;if(keys.ArrowLeft)ax-=1;if(keys.ArrowRight)ax+=1;if(keys.ArrowUp)az-=1;if(keys.ArrowDown)az+=1;
+  if(aimSteer(dt,ax,az)){aiming=true;mx=mz=0;if(keys.KeyW)mz-=1;if(keys.KeyS)mz+=1;if(keys.KeyA)mx-=1;if(keys.KeyD)mx+=1;if(sticks.L){mx+=sticks.L.dx/50;mz+=sticks.L.dy/50}if(missionWas)mx=mz=0}}
+ if(view.low>0){/* the bow's low camera: walk relative to where it looks, turning back to the usual frame as the camera eases home */const k=view.low*view.low*(3-2*view.low),h=Math.PI+Math.atan2(Math.sin(view.aimYaw-Math.PI),Math.cos(view.aimYaw-Math.PI))*k,f=-mz,r=mx;mx=f*Math.sin(h)-r*Math.cos(h);mz=f*Math.cos(h)+r*Math.sin(h)}
  let len=Math.hypot(mx,mz);if(len>1){mx/=len;mz/=len;len=1}
  const sp=6*(keys.ShiftLeft?1.5:1)*(game.me!.c.swim?.55:1)*moveScale();{/* ease into and out of a run instead of starting at full speed */const ka=1-Math.exp(-dt*(len>.15?11:14));game.me!.wx=lerp(game.me!.wx||0,mx*sp,ka);game.me!.wz=lerp(game.me!.wz||0,mz*sp,ka)}let sx=game.me!.wx*dt,sz=game.me!.wz*dt;
  if(game.P.eq==='camera'){if(game.me!.c.camT>1.2){const k=game.touchMode?.4:1;/* gentler on phones */game.me!.yaw-=mx*dt*1.5*k;view.camPitch=clamp(view.camPitch-mz*dt*k,-.55,.5)}sx=sz=0;len=0;game.me!.wx=game.me!.wz=0}// camera out: you stand still; the stick pans and tilts
@@ -68,7 +69,7 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
  game.me!.pos.y=baseY(game.me,dt)+game.me!.jy;
  // face where you walk
  if(game.mapOpen&&!moving){let dy=Math.PI-game.me!.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));game.me!.yaw+=dy*Math.min(1,dt*8)}
- if(len>.15&&game.P.eq!=='camera'){const ty=Math.atan2(mx,mz);/* only steer while you're pushing: easing to a stop keeps your facing */let dy=ty-game.me!.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));game.me!.yaw+=dy*Math.min(1,dt*14)}
+ if(len>.15&&game.P.eq!=='camera'&&!aiming){const ty=Math.atan2(mx,mz);/* only steer while you're pushing: easing to a stop keeps your facing */let dy=ty-game.me!.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));game.me!.yaw+=dy*Math.min(1,dt*14)}
  game.me!.c.g.position.copy(game.me!.pos);game.me!.c.g.rotation.y=game.me!.yaw;animChar(game.me!.c,dt,moving&&game.me!.jy===0,len);
  if(game.me!.land>0){game.me!.land-=dt;const k=Math.sin(game.me!.land/.18*Math.PI)*.05;game.me!.c.g.scale.set(1+k,1-k,1+k)}else game.me!.c.g.scale.set(1,1,1);
  /* XP only comes from combat (not in the game yet), so walking gives none */
