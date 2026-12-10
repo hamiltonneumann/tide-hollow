@@ -13,7 +13,7 @@ import { hallMe } from '../town/meeting';
 import { sticks } from '../core/input';
 import { view } from '../camera/view';
 import { mapLook } from '../ui/map';
-import { splash, toast } from './critters';
+import { splash, toast, popBirds } from './critters';
 import { updatePathHL, isPermit, PERMIT, pathCell, permitAt, openTown, permitAct } from '../world/permits';
 import { updatePlacing, signs, openSignText } from '../world/signs';
 import { hpConfirm } from '../world/houses';
@@ -48,7 +48,7 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
  if(sticks.L){mx+=sticks.L.dx/50;mz+=sticks.L.dy/50}
  if(missionWas){mx=mz=0}/* a tutorial talk holds you in place until it's read */
  if(aimSteer(dt,mx,mz)){mx=mz=0}/* aiming the bow: the stick aims instead */
- else if(view.low>.5){/* the bow's low camera: walk relative to where it looks */const h=view.aimYaw,f=-mz,r=mx;mx=f*Math.sin(h)-r*Math.cos(h);mz=f*Math.cos(h)+r*Math.sin(h)}
+ else if(view.low>0){/* the bow's low camera: walk relative to where it looks, turning back to the usual frame as the camera eases home */const k=view.low*view.low*(3-2*view.low),h=Math.PI+Math.atan2(Math.sin(view.aimYaw-Math.PI),Math.cos(view.aimYaw-Math.PI))*k,f=-mz,r=mx;mx=f*Math.sin(h)-r*Math.cos(h);mz=f*Math.cos(h)+r*Math.sin(h)}
  let len=Math.hypot(mx,mz);if(len>1){mx/=len;mz/=len;len=1}
  const sp=6*(keys.ShiftLeft?1.5:1)*(game.me!.c.swim?.55:1)*moveScale();{/* ease into and out of a run instead of starting at full speed */const ka=1-Math.exp(-dt*(len>.15?11:14));game.me!.wx=lerp(game.me!.wx||0,mx*sp,ka);game.me!.wz=lerp(game.me!.wz||0,mz*sp,ka)}let sx=game.me!.wx*dt,sz=game.me!.wz*dt;
  if(game.P.eq==='camera'){if(game.me!.c.camT>1.2){const k=game.touchMode?.4:1;/* gentler on phones */game.me!.yaw-=mx*dt*1.5*k;view.camPitch=clamp(view.camPitch-mz*dt*k,-.55,.5)}sx=sz=0;len=0;game.me!.wx=game.me!.wz=0}// camera out: you stand still; the stick pans and tilts
@@ -120,4 +120,4 @@ export function hitTree(t: any){shakeTree(t);knockFruit(t);NET.fx(3,game.trees.i
 export function swingAxe(){const a=game.me!.c.act;if(a){if(a.k.startsWith('axe')&&a.t>a.dur*.45)game.me!.comboQ=true;return}stopEmote();
  const chain=performance.now()-(game.me!.c.lastEnd||0)<450&&game.me!.lastAxe;const n=chain?game.me!.lastAxe!%3+1:1;game.me!.lastAxe=n;
  const t=target&&!target.sign&&!target.cat&&!target.nohit?target:null;
- startAct(game.me!.c,'axe'+n,()=>{if(t)hitTree(t);if(n===3)view.camShake=.35});NET.fx(5,n)}
+ startAct(game.me!.c,'axe'+n,()=>{const me=game.me!;popBirds(me.pos.x+Math.sin(me.yaw)*1.2,me.pos.y+.8,me.pos.z+Math.cos(me.yaw)*1.2,1.6);if(t)hitTree(t);if(n===3)view.camShake=.35});NET.fx(5,n)}

@@ -35,6 +35,9 @@ export function critTick(dt: number){if(!game.me||game.mode!=='play'||!game.isla
   else{const sp=1.1*dt;b.x+=dx/d*sp+Math.sin(game.T*3.1+b.ph)*.4*dt;b.z+=dz/d*sp+Math.cos(game.T*2.7+b.ph)*.4*dt;b.q.rotation.y=Math.atan2(dx,dz)}
   const gy=groundY(b.x,b.z);b.y+=(Math.sin(game.T*2.2+b.ph)*.6+(1.1-b.y+gy)*.8)*dt;b.q.position.set(b.x,Math.max(gy+.35,b.y),b.z);const f=Math.sin(game.T*22+b.ph)*1.15;b.L.rotation.z=f;b.R.rotation.z=f}
  for(const w of CRIT.birds){const q=w.q,u=q.userData;w.t-=dt;
+  if(w.st==='pop'){/* hit: it puffs up like a bubble and pops */w.k+=dt;const k=w.k/.16;if(k<1){const sq=1+Math.sin(k*Math.PI*3)*.12;q.scale.set(1+k*.7*sq,1+k*.7/sq,1+k*.7*sq)}else{q.visible=false;q.scale.setScalar(1);w.st='away';w.t=20+Math.random()*25;
+   const p=q.position,cols=[0xffffff,0xdff4ff,(q.userData.col as number)||0xffffff];for(let i=0;i<22;i++){const a=Math.random()*6.283,b=Math.random()*Math.PI-Math.PI/2,v=2.2+Math.random()*1.6;addPart(p.x,p.y+.15,p.z,Math.cos(a)*Math.cos(b)*v,Math.sin(b)*v+1,Math.sin(a)*Math.cos(b)*v,.35+Math.random()*.25,cols[i%3],.8,true)}
+   sfx('pop',1,1.1+Math.random()*.3)}continue}
   if(w.st==='away'){q.visible=false;if(w.t<=0&&day){const p=critSpot(8,18,1);if(p){const a=Math.random()*6.283;w.from={x:p.x+Math.cos(a)*22,y:groundY(p.x,p.z)+9,z:p.z+Math.sin(a)*22};w.to={x:p.x,y:groundY(p.x,p.z),z:p.z};w.st='in';w.k=0;q.visible=true}else w.t=3}continue}
   const flap=(k: number)=>{const a=Math.sin(game.T*28)*k;u.L.rotation.set(0,0,a);u.R.rotation.set(0,Math.PI,a)};
   if(w.st==='in'||w.st==='off'){w.k=Math.min(1,w.k+dt/(w.st==='in'?3.2:2.4));const e=w.st==='in'?1-Math.pow(1-w.k,2):w.k*w.k,A=w.from,B=w.to;
@@ -72,3 +75,16 @@ export function toast(t: string){if(chatBusy()){if(!toastQ.includes(t))toastQ.pu
 /* notes wait until a chat is over */
 export function flushToasts(){if(!toastQ.length||chatBusy()||performance.now()<toastNext)return;toastNext=performance.now()+500;showToast(toastQ.shift())}
 export function showToast(t: string | null){const d=document.createElement('div');d.className='toast';d.textContent=t;$('#toasts').appendChild(d);setTimeout(()=>d.remove(),2600);while($('#toasts').children.length>3)$('#toasts').firstChild!.remove()}
+
+/** A quick flash of colour over a whole character (healing, levelling up): n blinks. */
+const FLASH_M: Record<string,THREE.MeshBasicMaterial>={};
+export function flashChar(c: any,col: string,n=2,on=.07,off=.07){if(!c||!c.g)return;const m=FLASH_M[col]||(FLASH_M[col]=new THREE.MeshBasicMaterial({color:col}));let k=0;
+ const set=(v: boolean)=>c.g.traverse((o: any)=>{if(!o.isMesh||o.userData.isOl)return;if(v){if(!o.userData.fm0){o.userData.fm0=o.material;o.material=m}}else if(o.userData.fm0){o.material=o.userData.fm0;o.userData.fm0=null}});
+ const step=()=>{set(true);setTimeout(()=>{set(false);if(++k<n)setTimeout(step,off*1000)},on*1000)};step()}
+/** Levelling up: a shimmer of blue and white sparkles rising around you for a couple of seconds. */
+export function shimmer(get: ()=>THREE.Vector3|null,dur=2.2){const t0=performance.now();const id=setInterval(()=>{const p=get(),t=(performance.now()-t0)/1000;if(!p||t>dur){clearInterval(id);return}
+ for(let i=0;i<5;i++){const a=Math.random()*Math.PI*2,r=.45+Math.random()*.35;addPart(p.x+Math.cos(a)*r,p.y+.2+Math.random()*1.6,p.z+Math.sin(a)*r,Math.cos(a)*.15,.9+Math.random()*.8,Math.sin(a)*.15,.7+Math.random()*.4,Math.random()<.35?0xffffff:Math.random()<.5?0x4a9bff:0x9fd4ff,.9,true)}},45)}
+
+/** A swing or an arrow that reaches a bird pops it like a bubble. True if one popped. */
+export function popBirds(x: number,y: number,z: number,r: number){let n=0;for(const w of CRIT.birds){const q=w.q;if(!q.visible||w.st==='away'||w.st==='pop')continue;
+  if(Math.hypot(q.position.x-x,(q.position.y+.15-y)*.7,q.position.z-z)<r){w.st='pop';w.k=0;n++}}return n>0}

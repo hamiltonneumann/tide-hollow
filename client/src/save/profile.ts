@@ -34,8 +34,12 @@ if((store.get('th_world',1) as number)!==WORLD_EPOCH){store.set('th_islands',{})
 /* combat (hamilton 2026-12-09): everyone starts with a sword in their pockets, once */
 /** Every island's kit gets its class's starting weapon once (pockets are per island), as soon as a class is picked.
     Waits for a free slot if they're all full. */
-export function giveSword(){const P=game.P,cl=classOf(P.cls);if(P.gotSword||!cl)return;const size=P.pack==='big'?7:P.pack?4:0;
- for(const w of [cl.weapon,cl.extra].filter(Boolean)){const all=[...P.inv,...(P.packInv||[])];if(all.includes(w)||(w==='bigpack'&&P.pack==='big'))continue;
+export function giveSword(){const P=game.P,cl=classOf(P.cls);if(P.gotSword||!cl)return;
+ /* everyone starts wearing their class's backpack (hamilton): a Bandit's big one, a plain one for the rest */
+ if(!P.pack){const loose=P.inv.findIndex((k,n)=>n<POCKETS&&(k==='backpack'||k==='bigpack'));if(loose>=0)P.inv[loose]=null;P.pack=cl.pack;if(P.app)P.app.pack=P.pack}
+ else if(P.pack==='brown'&&cl.pack==='big'){P.pack='big';if(P.app)P.app.pack='big';const i=P.inv.findIndex((k,n)=>!k&&n<INV_N);if(i>=0)P.inv[i]='backpack'}/* trade up, keeping the old one */
+ const size=P.pack==='big'?7:P.pack?4:0;
+ for(const w of [cl.weapon,cl.extra].filter(Boolean)){const all=[...P.inv,...(P.packInv||[])];if(all.includes(w))continue;
   const i=P.inv.findIndex((k,n)=>!k&&n<POCKETS+size);if(i>=0)P.inv[i]=w;else{const j=P.packInv?P.packInv.indexOf(null):-1;if(j<0)return;P.packInv![j]=w}}
  P.gotSword=true;store.set('th_player',P)}
 giveSword();
