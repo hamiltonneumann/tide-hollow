@@ -28,6 +28,7 @@ import { swimLimit, baseY } from './player';
 import { toggleBag, renderEq, freeSlot, addDrop, renderBag } from '../ui/inventory';
 import { sayOver, says, followStep, namePill, closeChat } from '../ui/chat';
 import type { LocalPlayer, Member, ThomasState } from '../core/types';
+import { SHIP } from '../world/shipzone';
 
 /* ---------- Thomas, the island cat ---------- */
 view.camShake=0;
@@ -169,7 +170,7 @@ export function talkThomas(){if(game.thomas!.talk>0&&!$('#bubble').classList.con
  else if(!game.P.pack){sticky=true;if(!game.P.inv.includes('backpack')&&!game.drops.some((d)=>d.k==='backpack')){giveThomas(['backpack']);thFace('worry');line='Lost your backpack? Here, I had a spare. Drag it onto the empty box to put it on!'}else{thFace('think');line='Put your backpack on first! Open your pockets and drag it onto the empty box.'}}
  else if(!game.P.gotKit){/* the welcome (hamilton: one tidy conversation): who he is, a camera and a map, a few tips, and straight on to the town hall for a new mayor */
   const first=!game.P.metThomas;if(first){game.P.metThomas=true;save('met thomas',true)}const cl=classOf(game.P.cls),isl=(game.island&&game.island.name)||'the island';
-  const pages: any[]=[...(first?[{t:`Hi ${nm}! I'm Thomas. Welcome to ${isl}!`,face:'happy'}]:[]),
+  const pages: any[]=[...(first?[SHIP.survived?{t:`${nm}! You made it too! I washed up an hour ago and I've been looking all over for you.`,face:'wow'}:null,{t:SHIP.survived?`Well, there's no ship to go back to. Welcome to ${isl}: I think we live here now!`:`Hi ${nm}! I'm Thomas. Welcome to ${isl}!`,face:'happy'}].filter(Boolean):[]),
    {t:cl?`A ${cl.name.toLowerCase()}, with a backpack and everything! You came ready.`:`That backpack suits you, ${nm}!`,face:'wow'},
    {t:'Here, these are for you: a camera and a map.',give:['camera','map'],face:'happy',then:()=>{game.P.gotKit=true;game.P.thomasQ=[];save('thomas kit',true)}},
    {t:TIPS[0],face:'think'},{t:TIPS[1],face:'n'},{t:TIPS[2],face:'wink'}];

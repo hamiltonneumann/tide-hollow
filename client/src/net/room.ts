@@ -14,7 +14,7 @@ import { groundY } from '../world/terrain';
 import { scene } from '../render/scene';
 import { leaveIsland, loadIsland } from '../flow/titletown';
 import { setRoles, onWorld } from '../town/roles';
-import { intro } from '../flow/intro';
+import { startIntro } from '../flow/ship';
 import { V2 } from '../camera/camera';
 import { need } from '../save/profile';
 import { DB } from '../save/db';
@@ -31,6 +31,7 @@ import { setCivic } from '../world/fence';
 import { INAME } from '../ui/icons';
 import { ITEM_ID, ID_ITEM, EMOTES, REACTS } from '../entities/actions';
 import type { Member } from '../core/types';
+import { SHIP } from '../world/shipzone';
 
 /* ---------- network (room server) ---------- */
 export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,yaw:0,t:0},statT:0,
@@ -42,10 +43,10 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
  saveSess(){if(this.token)store.set('th_sess',{pid:this.pid,token:this.token,username:game.P.username,google:!!this.gcid})},
  signOut(){store.set('th_sess',null);this.pid=this.token=null;game.P.username='';store.set('th_player',game.P);try{window.google&&google.accounts.id.disableAutoSelect()}catch(e: any){}},
  async api(path: string,body: unknown){try{return await apiCall(path,body)}catch(e: any){if(e instanceof ApiError&&e.signedOut){this.signOut();setTimeout(showTitle,0)}throw e}},
- fx(k: number,arg=0){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(encodeFx(k,arg))},/* 6 bytes */
+ fx(k: number,arg=0){if(this.on&&!SHIP.on&&this.ws&&this.ws.readyState===1)this.ws.send(encodeFx(k,arg))},/* 6 bytes */
  send(o: any){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(JSON.stringify(o))},
  stats(){if(!this.on)return;const n=Date.now();if(n-this.statT<10000&&game.P.level===this.lvSent)return;this.lvSent=game.P.level;this.statT=n;this.send({t:'stats',level:game.P.level,xp:game.P.xp})},
- tick(){if(!this.on||game.mode!=='play'||!game.me||!this.ws||this.ws.readyState!==1)return;const n=performance.now(),L=this.last,dt=(n-L.t)/1000;
+ tick(){if(!this.on||SHIP.on||game.mode!=='play'||!game.me||!this.ws||this.ws.readyState!==1)return;const n=performance.now(),L=this.last,dt=(n-L.t)/1000;
   const mvd=Math.hypot(game.me.pos.x-L.x,game.me.pos.z-L.z)>.005,turned=Math.abs(game.me.yaw-L.yaw)>.03;
   const vx=mvd&&dt<.5?(game.me.pos.x-L.x)/dt:0,vz=mvd&&dt<.5?(game.me.pos.z-L.z)/dt:0;
   if(L.t){if(!mvd&&!turned&&!L.moving)return;/* standing still: nothing to send */
@@ -68,7 +69,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
    for(const p of m.players){if(p.id===this.pid){game.party.push({id:p.id,you:true});this.slot=p.s}else netAdd(p,true)}
    for(const it of m.drops||[])addDrop(it);
    setRoles(m.owner,m.members);setCivic(m.civic||{});
-   makeMe();if(m.intro_needed||!game.P.username)intro();else{toSpawn();toast('Back on '+is.name);startPlay()}
+   makeMe();if(m.intro_needed||!game.P.username)startIntro();else{toSpawn();toast('Back on '+is.name);startPlay()}
    const h=hostOf();if(h&&!h.you)setTimeout(()=>toast(h.name+' is hosting. Say hi!'),600);return}
   if(!game.island)return;
   const who=(id: string)=>game.party.find(p=>p.id===id&&!p.you);
