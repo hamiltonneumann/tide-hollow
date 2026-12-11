@@ -8,6 +8,7 @@ import { game } from '../core/state';
 import { feltCanvas, tm, mesh } from '../render/materials';
 import { feltify } from '../render/felt';
 import { WU, islandG } from './island';
+import { makeBlades } from '../render/blades';
 
 /* ---------- the grid world (hamilton 2026-12-06: "more or less completely editable") ----------
    GN x GN cells of 1 m, cell (i,j) covers x in [i-GO, i-GO+1), z in [j-GO, j-GO+1).
@@ -50,12 +51,18 @@ export function makeTerrain(){gPaint();if(!G.htex){G.htex=new THREE.DataTexture(
  for(let n=0;n<ps.count;n++){const i=Math.round((ps.getX(n)+GO)*GS),j=Math.round((ps.getZ(n)+GO)*GS);ps.setY(n,G.hf[j*FW+i]);uv.setXY(n,i/FN,j/FN)}geo.computeVertexNormals();
  game.FELT=game.FELT||feltCanvas();const ft=new THREE.CanvasTexture(game.FELT);ft.wrapS=ft.wrapT=THREE.RepeatWrapping;ft.repeat.set(26,26);ft.anisotropy=8;
  const m=new THREE.MeshToonMaterial({color:0xffffff,map:ft,bumpMap:ft,bumpScale:.03});const col=(c: string | number | THREE.Color | undefined)=>{const q=new THREE.Color(c);q.offsetHSL(0,-.06,-.02);return q};
- const U={uPond:{value:G.ptex},uSplat:{value:G.tex},uGrass:{value:col('#6fd35b')},uSand:{value:col('#ffe1a0')},uPath:{value:col('#c9a070')},uRim:{value:col('#9a7346')},uStone:{value:col('#c4bcae')},uMortar:{value:col('#8f877a')},uWet:{value:col('#e6c27f')},uCS:{value:WXCS},uCK:{value:0}};WXU=U;
+ const U={uPond:{value:G.ptex},uSplat:{value:G.tex},uGrass:{value:col('#6fd35b')},uSand:{value:col('#ffe1a0')},uPath:{value:col('#c9a070')},uRim:{value:col('#9a7346')},uStone:{value:col('#c4bcae')},uMortar:{value:col('#8f877a')},uWet:{value:col('#e6c27f')},uCS:{value:WXCS},uCK:{value:0},uT:WU.uT,uGPatch:{value:col('#62bd5c')},uGCool:{value:col('#68d27e')},uGLeaf:{value:col('#c2e866')},uGTip:{value:col('#e4f69c')},uGInk:{value:col('#4a876c')}};WXU=U;
  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vSp;varying float vY;varying vec2 vWp;').replace('#include <uv_vertex>','#include <uv_vertex>\nvSp=uv;vY=position.y;vWp=(modelMatrix*vec4(position,1.)).xz;');
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vSp;varying float vY;varying vec2 vWp;uniform vec3 uCS[8];uniform float uCK;uniform sampler2D uSplat,uPond;uniform vec3 uGrass,uSand,uPath,uRim,uWet,uStone,uMortar;')
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vSp;varying float vY;varying vec2 vWp;uniform vec3 uCS[8];uniform float uCK;uniform sampler2D uSplat,uPond;uniform vec3 uGrass,uSand,uPath,uRim,uWet,uStone,uMortar;uniform float uT;uniform vec3 uGPatch,uGCool,uGLeaf,uGTip,uGInk;\nfloat gH1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\nvec2 gH2(vec2 p){return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5453);}\nfloat gVn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gH1(i),gH1(i+vec2(1.,0.)),f.x),mix(gH1(i+vec2(0.,1.)),gH1(i+1.),f.x),f.y);}\nfloat gWind(vec2 o){return sin(uT*1.6+o.x*.45+o.y*.25)*.06+(gVn(o*.09-vec2(uT*.35,uT*.12))-.5)*.5;}\n/* painted grass: leaf-shaped strokes on a jittered grid in world space, all leaning one way, each with an ink line down one side. Front-most (nearest the camera) wins */\nvec4 gBlades(vec2 p,float cs,float sd,float aa){vec2 ci=floor(p/cs);vec4 best=vec4(0.);float bz=-1e9;\n for(int j=-1;j<=3;j++)for(int i=-1;i<=1;i++){vec2 c=ci+vec2(float(i),float(j));vec2 r=gH2(c+sd);vec2 o=(c+r)*cs;\n  if(gH1(c+sd+3.1)<.42)continue;\n  float a=.42+(gH1(c+sd+7.3)-.5)*.45+gWind(o)*(.6+.8*r.x);vec2 d=vec2(sin(a),-cos(a)),n=vec2(-d.y,d.x);\n  float L=cs*(1.7+.7*r.y),W=L*(.12+.04*gH1(c+sd+1.7));vec2 q=p-o;float u=dot(q,d)/L,v=dot(q,n)-L*.18*u*u;\n  if(u<-.02||u>1.2)continue;float hw=W*pow(max(sin(3.1416*pow(clamp(u,0.,1.),.75)),0.),.85);\n  float fill=smoothstep(hw+aa,hw-aa,abs(v))*step(0.,u)*step(u,1.);float lw=W*.32*(1.-.5*u);float ink=smoothstep(lw+aa,lw-aa,abs(v+hw))*step(.04,u)*step(u,1.16);\n  if((fill>.01||ink>.01)&&o.y>bz){bz=o.y;best=vec4(fill,ink,u,gH1(c+sd+9.9));}}\n return best;}\n')
    .replace('#include <map_fragment>',`vec4 tx=texture2D(map,vUv);vec4 tq=texture2D(map,vUv*3.7+.31);vec4 sp=texture2D(uSplat,vSp);float wob=(tx.r-.82)*.9+(tq.g-.82)*.5;
-    float gw=smoothstep(.44,.56,sp.r+wob*.35);vec3 col=mix(uSand,uGrass,gw);col=mix(col,uWet,smoothstep(.2,.6,sp.b)*.7);
+    float gw=smoothstep(.44,.56,sp.r+wob*.35);
+    vec2 gp=vWp;float gpx=length(fwidth(gp));vec2 gr=mat2(.8,-.6,.6,.8)*gp;float pt=gVn(gr*vec2(.22,.6))+.5*gVn(gr*vec2(.7,1.9)+5.);
+    vec3 gc=mix(uGrass,uGPatch,smoothstep(.72,.8,pt));gc=mix(gc,uGCool,smoothstep(.95,1.03,gVn(gr*vec2(.3,.9)+11.)+.35*gVn(gr*2.3)));
+    vec4 gb=gBlades(gp,.55,0.,gpx*.6);vec4 gb2=gBlades(gp+vec2(.27,.19),.55,17.,gpx*.6);if(gb2.x+gb2.y>0.&&gb.x+gb.y==0.)gb=gb2;
+    vec3 leaf=mix(uGLeaf,mix(uGrass,uGLeaf,.55),step(.62,gb.w));leaf=mix(leaf,uGTip,smoothstep(.35,1.,gb.z)*.6*step(gb.w,.85));float far=smoothstep(.07,.16,gpx);
+    gc=mix(gc,mix(leaf,gc,far*.6),gb.x*(1.-far*.4));gc=mix(gc,uGInk,gb.y*(1.-far)*.85);
+    vec3 col=mix(uSand,gc,gw);col=mix(col,uWet,smoothstep(.2,.6,sp.b)*.7);
     /* pond banks: dry sand where the ground starts to dip, wet sand at the waterline. Follows the carved height, so the shore wanders */
     float pn=smoothstep(.0,.2,texture2D(uPond,vSp).r);col=mix(col,uSand,pn*smoothstep(.22,.1,vY+wob*.1));col=mix(col,uWet,pn*smoothstep(-.1,-.4,vY));
     float pv=sp.g+wob*.3,pw=smoothstep(.44,.54,pv),rim=clamp(smoothstep(.3,.44,pv)-pw,0.,1.);col=mix(col,uRim,rim*.85);
@@ -65,8 +72,10 @@ export function makeTerrain(){gPaint();if(!G.htex){G.htex=new THREE.DataTexture(
     float sd=length(max(abs(f)-vec2(.28,.24),0.))-.13;float stone=1.-smoothstep(-.02,.03,sd);vec3 sc=mix(uMortar,uStone*(.86+hs*.22),stone);
     float cv=sp.a+wob*.3,cw=smoothstep(.44,.54,cv),crim=clamp(smoothstep(.3,.44,cv)-cw,0.,1.);col=mix(col,uMortar,crim*.7);col=mix(col,sc,cw);
     float cs=0.;for(int i=0;i<8;i++){cs=max(cs,smoothstep(uCS[i].z,uCS[i].z*.35,distance(vWp,uCS[i].xy)));}col*=1.-cs*uCK;/* cloud shadows drifting over the island */
-    diffuseColor.rgb*=col*mix(tx.rgb*1.04,vec3(.9+tx.r*.12),cw);`)};
- const t=new THREE.Mesh(geo,m);t.receiveShadow=true;t.userData.noFelt=true;G.mesh=t;return t}
+    diffuseColor.rgb*=col*mix(tx.rgb*1.04,vec3(.9+tx.r*.12),max(cw,gw*(1.-pw)*.7));`)};
+ const t=new THREE.Mesh(geo,m);t.receiveShadow=true;t.userData.noFelt=true;G.mesh=t;
+ t.add(makeBlades(U.uSplat,Math.floor((game.S?game.S.a:1)*1e6)));/* swaying grass tufts on top of the painted strokes */
+ return t}
 /* where you arrive: the dock, or the town hall when there's no dock, else the middle of the island */
 export function spawnPt(){if(game.dock){const p=dockW(2,0);return{x:p.x,z:p.z,y:.42,yaw:Math.atan2(-game.dock.c,game.dock.s)}}if(game.civic&&game.civic.th){const x=game.civic.th.x,z=game.civic.th.z+3.6;return{x,z,y:groundY(x,z),yaw:0}}return{x:0,z:0,y:groundY(0,0),yaw:0}}
 export function toSpawn(){const s=spawnPt();game.me!.pos.set(s.x,s.y,s.z);game.me!.yaw=s.yaw;game.me!.by=undefined}
