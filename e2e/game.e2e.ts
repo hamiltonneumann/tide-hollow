@@ -18,7 +18,7 @@ async function signUp(page: Page, name: string) {
   await expect(page.locator('#bNew')).toBeVisible();
 }
 
-/** Clicks through arrival (the mayor's ship and the wake-up on the beach, both skippable, the character maker on a first visit, and any
+/** Clicks through arrival (the skippable cutscene, the character maker on a first visit, and any
  *  closing dialog) until the HUD shows. A new world asks for a class first: these tests play a Scout (a sword). */
 async function arrive(page: Page) {
   await expect(async () => {
@@ -30,9 +30,6 @@ async function arrive(page: Page) {
     await expect(page.locator('#custom')).toBeHidden({ timeout: 1000 });
     await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 });
     await expect(page.locator('.modal:visible')).toHaveCount(0, { timeout: 1000 });
-    // the mayor's opening on the ship is skipped too: arrival ends on the island's beach
-    await expect(page.locator('html.onShip')).toHaveCount(0, { timeout: 1000 });
-    await expect(page.locator('#lids')).toBeHidden({ timeout: 1000 });
   }).toPass({ timeout: 60_000 });
 }
 
