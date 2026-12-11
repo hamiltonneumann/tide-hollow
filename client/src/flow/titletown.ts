@@ -7,7 +7,7 @@ import { leaveHome } from '../world/rooms';
 import { scene } from '../render/scene';
 import { $, mulberry, hash, pick } from '../core/util';
 import { randomApp } from '../entities/appearance';
-import { startIntro } from './ship';
+import { intro } from './intro';
 import { FRIENDS } from '../world/names';
 import { save } from '../save/profile';
 import { DB } from '../save/db';
@@ -42,7 +42,7 @@ export function enter(is: any,joining?: boolean){$('#title').classList.add('hide
  setRoles(is.owner==='remote'?'remote':is.owner||game.P.id,is.members?Object.values(is.members):[]);setCivic(is.civic||{});
  if(joining)setTimeout(()=>toast(game.party[0].name+' is hosting. Say hi!'),400);
  makeMe();
- if(!game.P.visited[is.code]||!game.P.username)startIntro();else{toSpawn();toast('Back on '+is.name);startPlay()}}
+ if(!game.P.visited[is.code]||!game.P.username)intro();else{toSpawn();toast('Back on '+is.name);startPlay()}}
 export function leaveIsland(){cacheTown();endHallLocal(true);for(const k of['house','townhall']){const i=game.P.inv.indexOf(k);if(i>=0)game.P.inv[i]=null}if(game.P.eq){game.P.eq=null;store.set('th_player',game.P)}if(NET.on){NET.statT=0;NET.stats();NET.close();game.island!.last=Date.now();DB.putIsland({...game.island,items:[]});game.island=null;game.hostId=null;if(game.me){scene.remove(game.me.c.g);game.me=null}for(const b of game.bots)scene.remove(b.c.g);game.bots=[];game.party=[];return showTitle()}const others=game.party.filter(p=>!p.you);DB.session(game.island!.code,'leave',game.P.username);
  if(!others.length)DB.op('Islands','snapshot',{island_code:game.island!.code,players_online:0});
  save('leave',true);game.island!.last=Date.now();DB.putIsland(game.island);game.island=null;if(game.me){scene.remove(game.me.c.g);game.me=null}showTitle()}

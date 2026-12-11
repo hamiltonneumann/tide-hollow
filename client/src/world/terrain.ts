@@ -4,7 +4,6 @@
 import { clamp, lerp } from '../core/util';
 import { game } from '../core/state';
 import { GN, GO } from './ground';
-import { SHIP, onShip, shipY } from './shipzone';
 
 export const ROOM={x:1000,y:-40,z:0,W:10,D:10};
 export const shapeF=(a: number)=>1+.08*Math.sin(3*a+game.S.a)+.05*Math.sin(5*a+game.S.b)+.03*Math.sin(2*a+game.S.c);
@@ -24,10 +23,10 @@ export function pondF(x: number,z: number){const ci=Math.floor(x+GO),cj=Math.flo
 export const isPond=(x: number,z: number)=>landY(x,z)<-.55&&pondF(x,z)>.02;
 export function landY(x: number,z: number){const fx=clamp((x+GO)*GS,0,FN-.001),fz=clamp((z+GO)*GS,0,FN-.001),i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j,h=G.hf;
  return lerp(lerp(h[j*FW+i],h[j*FW+i+1],u),lerp(h[(j+1)*FW+i],h[(j+1)*FW+i+1],u),v)}
-export function groundY(x: number,z: number){if(SHIP.on&&onShip(x,z))return shipY(x,z);if(x>ROOM.x-100)return ROOM.y;if(onDock(x,z))return .42;{const by=bridgeY(x,z);if(by!=null)return Math.max(by,landY(x,z))}if(onRamp(x,z)){const u=(dockUV(x,z)!.u+1.4)/1.3;return lerp(landY(x,z),.42,clamp(u,0,1))}return landY(x,z)}
+export function groundY(x: number,z: number){if(x>ROOM.x-100)return ROOM.y;if(onDock(x,z))return .42;{const by=bridgeY(x,z);if(by!=null)return Math.max(by,landY(x,z))}if(onRamp(x,z)){const u=(dockUV(x,z)!.u+1.4)/1.3;return lerp(landY(x,z),.42,clamp(u,0,1))}return landY(x,z)}
 export const near=(x: number,z: number,list: any[],d: number)=>list.some((o: any)=>Math.hypot(o.x-x,o.z-z)<d+(o.r||0));
 export const SWIM_AT=37.3,SWIM_MAX=42.5;
-export const isSwim=(x: number,z: number)=>!(SHIP.on&&onShip(x,z))&&x<ROOM.x-100&&!onDock(x,z)&&bridgeY(x,z)==null&&(Math.hypot(x,z)>SWIM_AT*shapeF(Math.atan2(z,x))||isPond(x,z));
+export const isSwim=(x: number,z: number)=>x<ROOM.x-100&&!onDock(x,z)&&bridgeY(x,z)==null&&(Math.hypot(x,z)>SWIM_AT*shapeF(Math.atan2(z,x))||isPond(x,z));
 export function bridgeDeck(b: any,u: number){const t=clamp((u+b.L/2)/b.L,0,1);return lerp(b.y0,b.y1,t)+b.H*Math.sin(Math.PI*t)+.14}
 export function bridgeY(x: number,z: number){for(const b of game.bridges){const dx=x-b.x,dz=z-b.z,u=dx*b.c-dz*b.s,v=dx*b.s+dz*b.c;if(Math.abs(u)<=b.L/2+.05&&Math.abs(v)<b.W/2-.12)return bridgeDeck(b,u)}return null}
 
