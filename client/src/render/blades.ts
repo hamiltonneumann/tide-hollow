@@ -12,7 +12,7 @@ import { WU } from '../world/island';
 export const BU = { uP: { value: new THREE.Vector2(0, 0) }, uWind: { value: 1 }, uBH: { value: 1 } };
 
 /** How far out tufts are scattered (the land ends near 37 m); one tuft per ~4 m2 of it. */
-const REACH = 36, TUFTS = 900, PER = 12;
+const REACH = 36, TUFTS = 1500, PER = 14;
 
 function bladeGeo(seed: number): THREE.InstancedBufferGeometry {
   /* one blade: a tapered strip, 3 segments and a point. y runs 0..1 up the blade, x is the half width (-1..1) */
@@ -32,9 +32,9 @@ function bladeGeo(seed: number): THREE.InstancedBufferGeometry {
   for (let t = 0; t < TUFTS; t++) {
     const ta = r() * 6.283, td = Math.sqrt(r()) * REACH, cx = Math.cos(ta) * td, cz = Math.sin(ta) * td;
     for (let b = 0; b < PER; b++) {
-      const n = t * PER + b, a = r() * 6.283, d = Math.sqrt(r()) * .26;
+      const n = t * PER + b, a = r() * 6.283, d = Math.sqrt(r()) * .34;
       off[n * 4] = cx + Math.cos(a) * d; off[n * 4 + 1] = cz + Math.sin(a) * d; off[n * 4 + 2] = cx; off[n * 4 + 3] = cz;
-      rnd[n * 4] = .55 + r() * .45; rnd[n * 4 + 1] = r() * 6.283; rnd[n * 4 + 2] = r(); rnd[n * 4 + 3] = r();
+      rnd[n * 4] = .5 + r() * .5; rnd[n * 4 + 1] = r() * 6.283; rnd[n * 4 + 2] = r(); rnd[n * 4 + 3] = r();
     }
   }
   g.setAttribute('aOff', new THREE.InstancedBufferAttribute(off, 4));
@@ -57,10 +57,10 @@ float bWind(vec2 o){return sin(uT*1.6+o.x*.45+o.y*.25)*.06+(bVn(o*.09-vec2(uT*.3
   vec2 wp=aOff.xy;
   vec2 hu=(wp+${GO}.)/${GN}.;vec4 sp=texture2D(uSplat,hu);float inside=step(0.,hu.x)*step(hu.x,1.)*step(0.,hu.y)*step(hu.y,1.);
   float gw=smoothstep(.6,.85,sp.r)*(1.-smoothstep(.2,.4,sp.g))*(1.-smoothstep(.2,.4,sp.a))*inside;
-  float h=.55*aRnd.x*uBH*gw;
+  float h=.85*aRnd.x*uBH*gw;
   float gy=texture2D(uH,(clamp(hu,0.,1.)*${FN}.+.5)/${FW}.).r*2.-1.5;
   float y=position.y;vec2 fc=vec2(cos(aRnd.y),sin(aRnd.y));
-  vec3 transformed=vec3(fc.x*position.x*.065,0.,fc.y*position.x*.065);
+  vec3 transformed=vec3(fc.x*position.x*.075,0.,fc.y*position.x*.075);
   /* a tuft fans out from its middle and leans the way the painted strokes lean; then the wind and the player push the tips over */
   vec2 fo=wp-aOff.zw;vec2 lean=vec2(.38,-.62)*(.25+aRnd.z*.3)+fo/max(length(fo),.001)*(.25+aRnd.z*.5);float wv=bWind(wp)*uWind;lean+=vec2(.9,-.3)*wv*1.6;
   vec2 dp=wp-uP;float pd=length(dp);lean+=dp/max(pd,.001)*smoothstep(.75,.2,pd)*1.4;
