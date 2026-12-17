@@ -18,11 +18,13 @@ export const view = {
   aimPitch: 0,
   /** Which way the outdoor camera faces, in radians (0 = the usual view, looking north). It follows the way you run. */
   yaw: 0,
-  /** The frame your stick and keys are read in. It holds still while you keep pushing the same way, so holding
-   *  right runs you in a straight line while the camera swings round behind you; let go and it catches up. */
+  /** The frame your stick and keys are read in. While you hold a direction it eases smoothly round to the camera,
+   *  so holding right curves you gently round as the camera follows; let go and it matches the camera at once. */
   inYaw: 0,
   /** The direction you were last pushing, on screen (radians), or null while you push nothing. */
   inS: null as null | number,
+  /** Seconds left of a quicker catch-up after you push a new direction. */
+  inFast: 0,
   /** Field of view for the current screen shape (wider on tall screens). */
   baseFov: 42,
 };
