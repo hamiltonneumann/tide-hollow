@@ -1,6 +1,7 @@
 // Player traits: HP, STR, DEX, ACCURACY and LUCK, raised with skill points (one per level gained). Opened from the
 // passport, next to Customize character; the passport's details make way for the traits while it's open. Points are
-// staged first (+1, or take them back), then spent for good after a confirm. Closing with points staged asks first.
+// staged first (+1, or take them back), then spent for good by holding the Spend button down (hamilton) until it fills.
+// Closing with points staged asks first.
 import { game } from '../core/state';
 import { classOf } from '../core/classes';
 import { $ } from '../core/util';
@@ -33,7 +34,7 @@ export function refreshHPMax(){const P=game.P,was=P.hpMax||100;P.hpMax=hpMaxOf()
 
 const stage: Record<string,number>={};
 const staged=()=>TRAITS.reduce((s,t)=>s+(stage[t.k]|0),0);
-let mode: 'edit'|'confirm'|'guard'='edit',open=false;
+let mode: 'edit'|'guard'='edit',open=false;
 const ARROW='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 3 8h3v6h4V8h3z" fill="#2ec4b6" stroke="#3a2342" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 const MINUS='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>';
 const PLUS='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12M12 6v12" stroke="#fff" stroke-width="4" stroke-linecap="round"/></svg>';
@@ -44,9 +45,15 @@ function render(){const el=$('#pTr'),free=spFree()-staged(),n=staged(),pts=`${n}
    `<button class="trBar" type="button" data-tip="${t.k}" aria-label="What ${t.name} does"><span class="trN">${t.name}</span><b>${v}${s?`<em>+${s}</em>`:''}</b></button>`+
    `<button class="trAdd" type="button" data-add="${t.k}" ${free>0?'':'disabled'} aria-label="Add a point to ${t.name}">${PLUS}</button>`+
    (tipK===t.k?`<div class="trTip${i>2?' up':''}" role="status">${t.what}${clsBonus(t.k)?` Your ${classOf(game.P.cls)!.name} class gives +${clsBonus(t.k)}.`:''}</div>`:'')+`</div>`}).join('')+
-  `<div class="trFoot">${mode==='edit'?`<button class="btn ghost" type="button" data-tr="back">Back</button><button class="btn sun" type="button" data-tr="ask" ${n?'':'disabled'}>Spend${n?' '+pts:''}</button>`:
-   `<button class="btn ghost" type="button" data-tr="${mode==='guard'?'discard':'cancel'}">${mode==='guard'?'Discard':'Not yet'}</button><button class="btn trGo" type="button" data-tr="spend">Spend ${pts}</button>`}</div>`;
- renderTraitDot()}
+  `<div class="trFoot"><button class="btn ghost" type="button" data-tr="${mode==='guard'?'discard':'back'}">${mode==='guard'?'Discard':'Back'}</button>`+
+   `<button class="btn ${mode==='guard'?'trGo':'sun'} trHold" type="button" data-tr="spend" ${n?'':'disabled'} aria-label="Hold to spend ${pts}"><span>${n?'Hold to spend '+pts:'Spend'}</span></button></div>`;
+ holdStop();renderTraitDot()}
+/* Hold to confirm: the Spend button fills left to right while it's held, and spends when full. Letting go early (or
+   sliding off it) empties it again. Space or Enter held down works the same on a keyboard. */
+const HOLD_MS=800;let holdB: HTMLElement|null=null,holdT0=0,holdTimer=0,holdKey='';
+function holdStop(){clearTimeout(holdTimer);if(holdB&&holdB.isConnected)holdB.classList.remove('held');holdB=null;holdKey=''}
+function holdStart(b: HTMLElement){holdStop();holdB=b;holdT0=performance.now();b.style.setProperty('--holdms',HOLD_MS+'ms');b.classList.add('held');
+ holdTimer=window.setTimeout(()=>{const ok=!!holdB&&holdB.isConnected;holdB=null;holdKey='';if(ok)spend()},HOLD_MS)}
 let tipK='',tipT=0;
 /** The new-points dot on the Player traits button (the HUD's passport card gets one in renderHUD). */
 export function renderTraitDot(){const b=$('#pTraits');if(!b)return;let d=b.querySelector('.nb');if(spFree()>0&&!d){d=document.createElement('i');d.className='nb';b.append(d)}else if(spFree()<=0&&d)d.remove()}
@@ -68,8 +75,17 @@ $('#pTr').addEventListener('click',e=>{const b=(e.target as Element).closest<HTM
  if(b.dataset.add){if(spFree()-staged()>0){stage[b.dataset.add]=(stage[b.dataset.add]|0)+1;tapSound();mode='edit';render()}return}
  if(b.dataset.sub){stage[b.dataset.sub]=Math.max(0,(stage[b.dataset.sub]|0)-1);tapSound();mode='edit';render();return}
  if(b.dataset.tip){tipK=tipK===b.dataset.tip?'':b.dataset.tip;clearTimeout(tipT);if(tipK)tipT=window.setTimeout(()=>{tipK='';if(open)render()},3500);render();return}
- const a=b.dataset.tr;if(a==='back'){if(staged()){mode='guard';render()}else show(false)}else if(a==='ask'){mode='confirm';render()}else if(a==='cancel'){mode='edit';render()}
- else if(a==='discard'){show(false)}else if(a==='spend'){spend()}});
+ const a=b.dataset.tr;if(a==='back'){if(staged()){mode='guard';render()}else show(false)}
+ else if(a==='discard'){show(false)}});
+const holdBtn=(e: Event)=>{const b=(e.target as Element).closest<HTMLButtonElement>('[data-tr=spend]');return b&&!b.disabled?b:null};
+$('#pTr').addEventListener('pointerdown',e=>{const b=holdBtn(e);if(!b||(e.pointerType==='mouse'&&e.button!==0))return;e.preventDefault();holdStart(b)});
+document.addEventListener('pointerup',()=>{if(!holdB||holdKey)return;const quick=performance.now()-holdT0<300;holdStop();if(quick)toast('Hold it down to spend')});
+document.addEventListener('pointercancel',()=>{if(holdB&&!holdKey)holdStop()});
+document.addEventListener('pointermove',e=>{if(!holdB||holdKey)return;const r=holdB.getBoundingClientRect(),m=12;
+ if(e.clientX<r.left-m||e.clientX>r.right+m||e.clientY<r.top-m||e.clientY>r.bottom+m)holdStop()});
+$('#pTr').addEventListener('contextmenu',e=>{if(holdBtn(e))e.preventDefault()});
+$('#pTr').addEventListener('keydown',e=>{const b=holdBtn(e);if(!b||(e.key!==' '&&e.key!=='Enter'))return;e.preventDefault();if(!e.repeat&&!holdB){holdStart(b);holdKey=e.key}});
+document.addEventListener('keyup',e=>{if(holdKey&&e.key===holdKey)holdStop()});
 /* closing the passport (a tap outside it, or leaving for another screen) with points staged: confirm first */
 const blocked=(e: Event)=>{if(!open||!staged()||$('#mPass').classList.contains('hide'))return false;const t=e.target as Element;
  return !t.closest('.card.pass')||!!t.closest('#pCustom,#bSet,#bAdmin')};
