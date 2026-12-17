@@ -189,7 +189,7 @@ test('co-op: two players see and fight the same strangers', async ({ browser }) 
   await A.ctx.close(); await B.ctx.close();
 });
 
-test('player traits: level up, spend skill points after a confirm', async ({ browser }) => {
+test('player traits: level up, spend skill points by holding Spend', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 600 } }); const page = await ctx.newPage();
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
@@ -214,7 +214,14 @@ test('player traits: level up, spend skill points after a confirm', async ({ bro
   await page.mouse.click(5, 300);
   await expect(page.locator('#mPass')).toBeVisible();
   await expect(page.locator('[data-tr=discard]')).toBeVisible();
-  await page.locator('[data-tr=spend]').click();
+  // a quick tap on Spend does nothing: it has to be held until it fills
+  const spendBtn = page.locator('[data-tr=spend]');
+  await spendBtn.click();
+  await page.waitForTimeout(1000);
+  expect(await page.evaluate(() => (window as any).thDebug.game.P.tr)).toEqual({});
+  await spendBtn.hover(); await page.mouse.down(); await page.waitForTimeout(400);
+  await page.screenshot({ path: 'test-results/traits-hold.png' });
+  await page.waitForTimeout(700); await page.mouse.up();
   const P = await page.evaluate(() => { const P = (window as any).thDebug.game.P; return { tr: P.tr, hpMax: P.hpMax }; });
   expect(P.tr).toMatchObject({ hp: 1, str: 1 });
   expect(P.hpMax).toBe(130); // 100, +10 for the point spent, +20 from the Scout's head start
