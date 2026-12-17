@@ -13,6 +13,7 @@ import { sticks } from './input';
 import { mapTapAt } from '../ui/islandmap';
 import { $ } from './util';
 import { toggleEmotes } from '../entities/emotes';
+import { npcAt } from '../entities/npctap';
 
 /* ---------- input ---------- */
 export const keys: Record<string, boolean>={};
@@ -36,13 +37,13 @@ cv.addEventListener('pointerdown',e=>{if(game.mode!=='play')return;
  if(missionOn()){if(e.pointerType!=='mouse'){game.touchMode=true;document.documentElement.classList.add('touch')}if(e.pointerType!=='mouse'||e.button===0)talkThomas();return}/* tutorial talk: any tap turns the page */
  if(game.hp&&!game.paused&&!(e.pointerType!=='mouse'&&gp(e).x<gW()*PLACE_WALK&&!sticks.L)){try{cv.setPointerCapture(e.pointerId)}catch(x){}hpDown(e);return}/* placing: only a narrow strip on the far left walks you *//* placing a house: the screen moves the plot */
  if(pmOn()&&pmDown(e))return;/* path maker: taps lay or lift tiles */
- if(e.pointerType==='mouse'){if(e.button===0&&!mapTapAt(gp(e))){if(pickFoe(gp(e).x,gp(e).y))return;/* clicked a stranger: lock on (or let go) */PRESS.on=true;PRESS.id=e.pointerId;PRESS.x=e.clientX;PRESS.y=e.clientY;tap()}return}
+ if(e.pointerType==='mouse'){if(e.button===0&&!mapTapAt(gp(e))){if(pickFoe(gp(e).x,gp(e).y))return;/* clicked a stranger: lock on (or let go) */const n=npcAt(gp(e));if(n){n.talk();return}/* clicked an islander close by: chat */PRESS.on=true;PRESS.id=e.pointerId;PRESS.x=e.clientX;PRESS.y=e.clientY;tap()}return}
  game.touchMode=true;document.documentElement.classList.add('touch');try{cv.setPointerCapture(e.pointerId)}catch(x){}const g=gp(e);
- if(g.x<gW()*.5&&!sticks.L){sticks.L={id:e.pointerId,x0:g.x,y0:g.y,dx:0,dy:0,t0:performance.now()};const el=$('#stickL');el.style.left=g.x+'px';el.style.top=g.y+'px';el.classList.remove('hide');(el.firstChild as HTMLElement).style.transform='';return}
- /* phones: the right side acts the instant your finger lands, even mid-run */if(!mapTapAt(g)){if(pickFoe(g.x,g.y))return;/* tapped a stranger: lock on (or let go) */PRESS.on=true;PRESS.id=e.pointerId;PRESS.x=e.clientX;PRESS.y=e.clientY;tap(true)}});
+ if(g.x<gW()*.5&&!sticks.L){sticks.L={id:e.pointerId,x0:g.x,y0:g.y,dx:0,dy:0,t0:performance.now(),npc:!!npcAt(g)};/* on an islander: a quick tap (no walk) chats when you lift */const el=$('#stickL');el.style.left=g.x+'px';el.style.top=g.y+'px';el.classList.remove('hide');(el.firstChild as HTMLElement).style.transform='';return}
+ /* phones: the right side acts the instant your finger lands, even mid-run */if(!mapTapAt(g)){if(pickFoe(g.x,g.y))return;/* tapped a stranger: lock on (or let go) */const n=npcAt(g);if(n){n.talk();return}/* tapped an islander close by: chat, whatever you hold */PRESS.on=true;PRESS.id=e.pointerId;PRESS.x=e.clientX;PRESS.y=e.clientY;tap(true)}});
 export const tapStart: Record<number, any>={};
 cv.addEventListener('pointermove',e=>{const st=sticks.L;if(!st||st.id!==e.pointerId)return;const g=gp(e);let dx=g.x-st.x0,dy=g.y-st.y0;const d=Math.hypot(dx,dy);if(d>50){dx*=50/d;dy*=50/d}st.dx=dx;st.dy=dy;($('#stickL').firstChild as HTMLElement).style.transform=`translate(${dx}px,${dy}px)`});
-export function endPtr(e: any){if(game.hp&&game.hp.drag){hpUp(e);return}if(pm.drag&&pm.drag.id===e.pointerId){pmUp(e);return}const st=sticks.L;if(st&&st.id===e.pointerId){sticks.L=null;$('#stickL').classList.add('hide');if(game.mapOpen&&e.type!=='pointercancel'&&Math.hypot(st.dx,st.dy)<10&&performance.now()-st.t0<350)mapTapAt({x:st.x0,y:st.y0});return}
+export function endPtr(e: any){if(game.hp&&game.hp.drag){hpUp(e);return}if(pm.drag&&pm.drag.id===e.pointerId){pmUp(e);return}const st=sticks.L;if(st&&st.id===e.pointerId){sticks.L=null;$('#stickL').classList.add('hide');const quick=e.type!=='pointercancel'&&Math.hypot(st.dx,st.dy)<10&&performance.now()-st.t0<350;if(game.mapOpen&&quick)mapTapAt({x:st.x0,y:st.y0});else if(st.npc&&quick){const n=npcAt({x:st.x0,y:st.y0});if(n)n.talk()}return}
  const t=tapStart[e.pointerId];delete tapStart[e.pointerId];if(!t||e.type==='pointercancel')return;const g=gp(e);if(Math.hypot(g.x-t.x,g.y-t.y)<24&&performance.now()-t.t<450&&!mapTapAt(g))tap(true)}
 cv.addEventListener('pointerup',endPtr);
 cv.addEventListener('pointercancel',endPtr);

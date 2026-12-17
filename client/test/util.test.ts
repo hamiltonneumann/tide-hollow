@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { clamp, lerp, esc, cap, mulberry, hash, pick, newCode, uid, CODECH } from '../src/core/util';
+import { clamp, lerp, esc, cap, mulberry, hash, pick, newCode, uid, CODECH, onFigure } from '../src/core/util';
 import { fixApp, wearOf, randomApp, WEAR_DEF, HAIRS, SKIN, HAIRC, CLOTH } from '../src/entities/appearance';
 
 describe('number helpers', () => {
@@ -86,5 +86,19 @@ describe('appearance', () => {
     expect(HAIRC).toContain(a.hairC);
     for (const k of ['topC', 'botC', 'shoeC'] as const) expect(CLOTH).toContain(a[k]);
     expect(fixApp({ ...a })).toEqual(a);
+  });
+});
+
+describe('tapping an islander', () => {
+  // feet at (200,300), head at (200,240) on screen
+  it('hits the figure and a thumb-sized margin round it', () => {
+    expect(onFigure(200, 270, 200, 300, 200, 240)).toBe(true);
+    expect(onFigure(225, 225, 200, 300, 200, 240)).toBe(true);
+    expect(onFigure(200, 310, 200, 300, 200, 240)).toBe(true);
+  });
+  it('misses taps well away from it', () => {
+    expect(onFigure(260, 270, 200, 300, 200, 240)).toBe(false);
+    expect(onFigure(200, 200, 200, 300, 200, 240)).toBe(false);
+    expect(onFigure(200, 330, 200, 300, 200, 240)).toBe(false);
   });
 });

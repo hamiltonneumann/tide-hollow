@@ -101,7 +101,7 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
 $('#act').addEventListener('click',()=>doAction());
 export function shakeTree(t: any){t.shake=.6}
 export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;if(missionOn()){talkThomas();return}if(game.hall)return;if(game.hp){hpConfirm();return}if(game.mapOpen){closeMap();return}
- if(swordAction(!!(target&&!target.nohit&&!target.sign&&!target.cat&&(target.door||target.townhall||target.mail||target.seat||target.stand||target.board||target.desk))))return;/* sword out: the action button swings it */
+ if(swordAction(!!(target&&!target.nohit&&!target.sign&&(target.cat||target.door||target.townhall||target.mail||target.seat||target.stand||target.board||target.desk))))return;/* sword out: the action button swings it */
  {const dp=nearDrop();if(dp&&!(game.P.eq==='camera'&&game.me.c.camT>2.1)){pickUp(dp);return}}/* camera held but not raised still picks things up */
  if(game.P.eq==='camera'){snap();return}
  if(game.P.eq==='fruit'&&!(target&&(target.door||target.townhall||target.mail||target.seat||target.stand))){eatFruit();return}/* holding fruit: eat one */
