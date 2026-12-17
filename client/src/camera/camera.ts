@@ -95,15 +95,17 @@ export function updateCam(dt: number){updateFade(dt);{const on=!!game.indoor&&ga
 export const dragging=()=>false;
 export const angWrap=(a: number)=>Math.atan2(Math.sin(a),Math.cos(a));
 /* the player leads (hamilton): as you run, the camera swings gently round behind the way you're heading.
-   It never whips: it turns at most ~50 degrees a second, and running back toward the camera doesn't turn it at all.
+   It never whips: it turns at most ~50 degrees a second (~35 while you run back toward it).
    Placing a house, a permit or an object eases it back to the usual north-up view so the grid lines up with the screen.
    view.yaw 0 is the usual view (camera south of you, looking north); positive turns the camera's view to the right. */
 export function followYaw(dt: number){const me=game.me!,vx=me.wx||0,vz=me.wz||0,spd=Math.hypot(vx,vz);dt=Math.min(dt,.1);
  if(game.placing||game.hp||pmOn()){view.yaw*=Math.exp(-dt*3);if(Math.abs(view.yaw)<1e-3)view.yaw=0;return}
  if(view.low>.05){view.yaw=angWrap(Math.PI-view.aimYaw);return}/* drawing the bow: stay behind where you aim, so letting go eases straight back */
- if(spd<1.5||game.mapOpen)return;
- const d=angWrap(Math.atan2(vx,-vz)-view.yaw);if(Math.abs(d)>2.4)return;
- const step=d*(1-Math.exp(-dt*.9*Math.min(1,spd/6))),cap=.9*dt;view.yaw=angWrap(view.yaw+clamp(step,-cap,cap))}
+ if(spd<1.5||game.mapOpen){camF.tsg=0;return}
+ /* running toward the camera (hamilton): it swings round behind you too, a little slower, and keeps turning the same way
+    instead of flip-flopping while you're pointed almost straight at it */
+ let d=angWrap(Math.atan2(vx,-vz)-view.yaw);const back=Math.abs(d)>2.4;if(back){if(Math.abs(d)>2.8&&camF.tsg)d=camF.tsg*Math.abs(d);camF.tsg=camF.tsg||Math.sign(d)||1}else camF.tsg=0;
+ const step=d*(1-Math.exp(-dt*.9*Math.min(1,spd/6))),cap=(back?.6:.9)*dt;view.yaw=angWrap(view.yaw+clamp(step,-cap,cap))}
 const LT=new THREE.Vector3(),LL=new THREE.Vector3();
 export function seatCam(dt: number){const sc=game.me!.sc||(game.me!.sc={a:0,p:0}),H=V2;game.me!.c.head.getWorldPosition(H);const a=game.me!.yaw+sc.a,fx=Math.sin(a),fz=Math.cos(a),rx=-Math.cos(a),rz=Math.sin(a);
  if(game.me!.sit&&game.me!.sit.lie){/* in bed: a soft high shot from the side of the bed, swung by the stick */const b=a+Math.PI/2;camT.set(H.x+Math.sin(b)*2.3,H.y+1.9+sc.p*1.4,H.z+Math.cos(b)*2.3);camL.set(H.x+fx*.6,H.y,H.z+fz*.6)}
