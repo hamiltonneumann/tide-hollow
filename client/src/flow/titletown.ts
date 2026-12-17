@@ -1,4 +1,5 @@
 /* The town on the title screen (phase 2 split from main.ts, code moved verbatim). */
+import { view } from '../camera/view';
 import { game } from '../core/state';
 import { store } from '../save/store';
 import { roles, setRoles } from '../town/roles';
@@ -35,7 +36,7 @@ export function loadTitleTown(){const tw=store.get<any>('th_town',null);if(!tw||
 
 /* a shot of a subject at (x,y,z): camera dist d, height h, from direction ang (0 = +z), slow push in with a small arc */
 
-export function loadIsland(is: any,demo?: boolean){if(game.indoor)leaveHome(true,true);if(!demo)switchKit(is.code);game.island=is;cancelPlacing();buildIsland(is.seed);makeThomas(is.seed);loadSigns(is.items);for(const b of game.bots)scene.remove(b.c.g);game.bots=[];game.party=[]}
+export function loadIsland(is: any,demo?: boolean){view.yaw=view.inYaw=0;view.inS=null;/* a new island starts in the usual view */if(game.indoor)leaveHome(true,true);if(!demo)switchKit(is.code);game.island=is;cancelPlacing();buildIsland(is.seed);makeThomas(is.seed);loadSigns(is.items);for(const b of game.bots)scene.remove(b.c.g);game.bots=[];game.party=[]}
 export function enter(is: any,joining?: boolean){$('#title').classList.add('hide');is.last=Date.now();DB.putIsland(is);loadIsland(is);
  if(joining){const r=mulberry(hash(is.code)+1);addBot(pick(r,FRIENDS),randomApp(r),true);game.party[0].joined!-=99999}
  game.party.push({id:game.P.id,you:true,joined:Date.now()});DB.session(is.code,'join',game.P.username||'new player');
