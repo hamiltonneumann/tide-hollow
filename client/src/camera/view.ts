@@ -25,6 +25,10 @@ export const view = {
   inS: null as null | number,
   /** Seconds left of a quicker catch-up after you push a new direction. */
   inFast: 0,
+  /** The stranger you've locked on to (its position), or null: the camera keeps you both in view. */
+  lock: null as null | { x: number; z: number },
+  /** How far into the locked-on view (0 to 1). */
+  lockK: 0,
   /** Field of view for the current screen shape (wider on tall screens). */
   baseFov: 42,
 };
