@@ -85,9 +85,7 @@ export function updateCam(dt: number){updateFade(dt);{const on=!!game.indoor&&ga
   camL.set(camT.x+fx*6*cp,camT.y+6*Math.sin(view.camPitch)-.25,camT.z+fz*6*cp);V4.copy(camL);if(game.me.c.camT<2.6){CL.lerp(V4,k)}else CL.copy(V4);stage.cam.lookAt(CL);return}
  CL.copy(game.me?game.me.pos:V4);if(Math.abs(stage.cam.fov-view.baseFov)>.01){stage.cam.fov=view.baseFov;stage.cam.updateProjectionMatrix()}
  const p=game.me!.pos;const far=stage.cam.aspect<1.4?1.25:1;{/* soft follow: a damped spring trails you a little and eases in and out, leaning slightly ahead of where you run */const F=camF,lx=p.x+(game.me!.wx||0)*.2,lz=p.z+(game.me!.wz||0)*.2;if(!F.on||Math.hypot(F.x-lx,F.z-lz)>9){F.x=lx;F.z=lz;F.y=p.y;F.vx=F.vz=0;F.on=true}const om=4.5,n=Math.ceil(Math.min(dt,.25)/.02),e=Math.min(dt,.25)/n;for(let i=0;i<n;i++)for(const k of['x','z']){const vk='v'+k,t=k==='x'?lx:lz,acc=om*om*(t-F[k])-2*om*F[vk];F[vk]+=acc*e;F[k]+=F[vk]*e}F.y=lerp(F.y,p.y,1-Math.exp(-dt*3))}camF.top=lerp(camF.top||0,game.hp||game.placing||pmOn()?1:0,1-Math.exp(-dt*4));const tp=camF.top;/* placing a house or object: ease up to the old high angle so you can see the ground grid */camT.set(camF.x,camF.y+lerp(6.5,11.5,tp)*far,camF.z+lerp(10.5,8.6,tp)*far);camL.set(camF.x,camF.y+.6*tp,camF.z);
- {/* running left or right: the camera slowly turns that way, up to 30 degrees; stop and it eases back (hamilton) */const me=game.me!,vx=me.wx||0,run=Math.hypot(vx,me.wz||0)>1.5&&!game.placing&&!game.hp&&!pmOn()&&!game.mapOpen;
-  const want=run?clamp(vx/6,-1,1)*Math.PI/6:0;camF.lean=(camF.lean||0)+(want-(camF.lean||0))*Math.min(1,dt*(run?.9:.7));const a=camF.lean;
-  if(Math.abs(a)>1e-4){const ox=camT.x-camL.x,oz=camT.z-camL.z,c=Math.cos(a),sn=Math.sin(a);camT.x=camL.x+ox*c-oz*sn;camT.z=camL.z+ox*sn+oz*c}}
+ followYaw(dt);{const a=view.yaw;if(Math.abs(a)>1e-4){const ox=camT.x-camL.x,oz=camT.z-camL.z,c=Math.cos(a),sn=Math.sin(a);camT.x=camL.x+ox*c-oz*sn;camT.z=camL.z+ox*sn+oz*c}}
  camMods(dt,far,tp);if(view.low>.001&&!game.indoor){/* the bow: blend toward a low camera over your left shoulder (the bow hand), looking where you aim */
   const lk=sm(view.low),h=view.aimYaw,fx=Math.sin(h),fz=Math.cos(h),rx=-Math.cos(h),rz=Math.sin(h),a=sm(view.aim),cp=Math.cos(view.aimPitch),sp=Math.sin(view.aimPitch);
   const D=lerp(3.4,2.4,a),Hh=lerp(1.8,1.12,a)-sp*1.1*a,side=-lerp(.35,.85,a);
@@ -95,6 +93,17 @@ export function updateCam(dt: number){updateFade(dt);{const on=!!game.indoor&&ga
   camT.lerp(LT,lk);camL.lerp(LL,lk)}stage.cam.position.lerp(camT,view.camSnap?1:1-Math.exp(-dt*(view.aim>.5?18:10)));view.camSnap=false;/* lower, looking across the island (hamilton's tuning, 2026-12-06) */
  if(view.camShake>0){view.camShake-=dt;const k=view.camShake*.9;camL.x+=(Math.random()-.5)*k;camL.y+=(Math.random()-.5)*k}stage.cam.lookAt(camL);if(view.hook)view.hook(stage.cam)}
 export const dragging=()=>false;
+export const angWrap=(a: number)=>Math.atan2(Math.sin(a),Math.cos(a));
+/* the player leads (hamilton): as you run, the camera swings gently round behind the way you're heading.
+   It never whips: it turns at most ~50 degrees a second, and running back toward the camera doesn't turn it at all.
+   Placing a house, a permit or an object eases it back to the usual north-up view so the grid lines up with the screen.
+   view.yaw 0 is the usual view (camera south of you, looking north); positive turns the camera's view to the right. */
+export function followYaw(dt: number){const me=game.me!,vx=me.wx||0,vz=me.wz||0,spd=Math.hypot(vx,vz);dt=Math.min(dt,.1);
+ if(game.placing||game.hp||pmOn()){view.yaw*=Math.exp(-dt*3);if(Math.abs(view.yaw)<1e-3)view.yaw=0;return}
+ if(view.low>.05){view.yaw=angWrap(Math.PI-view.aimYaw);return}/* drawing the bow: stay behind where you aim, so letting go eases straight back */
+ if(spd<1.5||game.mapOpen)return;
+ const d=angWrap(Math.atan2(vx,-vz)-view.yaw);if(Math.abs(d)>2.4)return;
+ const step=d*(1-Math.exp(-dt*.9*Math.min(1,spd/6))),cap=.9*dt;view.yaw=angWrap(view.yaw+clamp(step,-cap,cap))}
 const LT=new THREE.Vector3(),LL=new THREE.Vector3();
 export function seatCam(dt: number){const sc=game.me!.sc||(game.me!.sc={a:0,p:0}),H=V2;game.me!.c.head.getWorldPosition(H);const a=game.me!.yaw+sc.a,fx=Math.sin(a),fz=Math.cos(a),rx=-Math.cos(a),rz=Math.sin(a);
  if(game.me!.sit&&game.me!.sit.lie){/* in bed: a soft high shot from the side of the bed, swung by the stick */const b=a+Math.PI/2;camT.set(H.x+Math.sin(b)*2.3,H.y+1.9+sc.p*1.4,H.z+Math.cos(b)*2.3);camL.set(H.x+fx*.6,H.y,H.z+fz*.6)}
@@ -111,7 +120,7 @@ export function camMods(dt: number,far: number,tp: number){const p=game.me!.pos,
  if(door){CM.dx=door.x;CM.dz=door.z;CM.nx=door.nx;CM.nz=door.nz}
  CM.d=lerp(CM.d,door?1:0,1-Math.exp(-dt*(door?1.8:4)));CM.k=dk?Math.min(1,CM.k+dt/5):Math.max(0,CM.k-dt*1.6);/* dock: a slow 5 s drift down behind you (hamilton) */
  const idle=ok&&!door&&!dk&&CM.still>3;CM.i=idle?Math.min(1,CM.i+dt/3):Math.max(0,CM.i-dt*2);/* idle a few seconds: the camera settles lower */
- if(CM.i>.002){const k=sm(CM.i);camT.y=lerp(camT.y,camF.y+3.7*far,k);camT.z=lerp(camT.z,camF.z+8.6*far,k);camL.y=lerp(camL.y,camF.y+1.1,k)}
+ if(CM.i>.002){const k=sm(CM.i),a=view.yaw;camT.y=lerp(camT.y,camF.y+3.7*far,k);camT.x=lerp(camT.x,camF.x-Math.sin(a)*8.6*far,k);camT.z=lerp(camT.z,camF.z+Math.cos(a)*8.6*far,k);camL.y=lerp(camL.y,camF.y+1.1,k)}
  if(CM.d>.002){const k=sm(CM.d),mx=lerp(p.x,CM.dx,.35),mz=lerp(p.z,CM.dz,.35);
   camT.x=lerp(camT.x,mx+CM.nx*5.4,k);camT.y=lerp(camT.y,p.y+2.9,k);camT.z=lerp(camT.z,mz+CM.nz*5.4,k);camL.x=lerp(camL.x,mx,k);camL.y=lerp(camL.y,p.y+1.25,k);camL.z=lerp(camL.z,mz,k)}
  if(CM.k>.002&&game.dock){const k=sm(CM.k),ox=game.dock.c,oz=-game.dock.s;/* out along the dock, toward the open sea */
