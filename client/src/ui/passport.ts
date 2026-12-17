@@ -67,8 +67,10 @@ export function renderPassport(dt: number){if(!PS.open||!PS.c)return;if($('#mPas
  PS.c.g.rotation.y=PS.yaw;animChar(PS.c,dt,false);
  const ow=OL.w.value,oa=OL.asp.value;OL.w.value=4/h;OL.asp.value=w/h;PS.r.render(PS.scene,PS.cam);OL.w.value=ow;OL.asp.value=oa}
 /* settings (hamilton): sound on/off; keep the inventory open while picking items (off by default: it closes after a pick) */
-$('#bSettings').onclick=$('#bSet').onclick=()=>{closeModals();$<HTMLInputElement>('#setSound').checked=game.P.set.sound!==false;$<HTMLInputElement>('#setBag').checked=!!game.P.set.keepBag;const a=+game.P.set.aim||1;$<HTMLInputElement>('#setAim').value=String(a);$('#setAimV').textContent=a.toFixed(1)+'x';openModal('mSet')};
-$<HTMLInputElement>('#setAim').addEventListener('input',e=>{const v=+(e.target as HTMLInputElement).value;game.P.set.aim=v;$('#setAimV').textContent=v.toFixed(1)+'x';store.set('th_player',game.P)});
+$('#bSettings').onclick=$('#bSet').onclick=()=>{closeModals();$<HTMLInputElement>('#setSound').checked=game.P.set.sound!==false;$<HTMLInputElement>('#setBag').checked=!!game.P.set.keepBag;const a=+game.P.set.aim||1;$<HTMLInputElement>('#setAim').value=String(a);$('#setAimV').textContent=a.toFixed(1)+'x';aimFill();openModal('mSet')};
+/** paints the teal part of the aim slider up to the thumb */
+function aimFill(){const el=$<HTMLInputElement>('#setAim');const lo=+el.min,hi=+el.max;el.style.setProperty('--p',((+el.value-lo)/(hi-lo)*100).toFixed(1)+'%')}
+$<HTMLInputElement>('#setAim').addEventListener('input',e=>{const v=+(e.target as HTMLInputElement).value;game.P.set.aim=v;$('#setAimV').textContent=v.toFixed(1)+'x';aimFill();store.set('th_player',game.P)});
 $('#setSound').onchange=e=>{game.P.set.sound=(e.target as HTMLInputElement).checked;store.set('th_player',game.P);if(game.P.set.sound)tapSound()};
 $('#setBag').onchange=e=>{game.P.set.keepBag=(e.target as HTMLInputElement).checked;store.set('th_player',game.P)};
 export function bagPick(k: string | null | undefined){equip(k);if(!game.P.set.keepBag&&bagOpen)toggleBag(false)}
