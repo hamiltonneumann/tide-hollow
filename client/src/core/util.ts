@@ -39,3 +39,9 @@ export const newCode = (): string => {
   return s;
 };
 export const uid = (): string => 'p_' + Math.random().toString(36).slice(2, 10);
+
+/** True when screen point (px,py) is on a figure whose feet and head project to (fx,fy) and (hx,hy); the box is padded so a thumb finds a small cat. */
+export function onFigure(px: number, py: number, fx: number, fy: number, hx: number, hy: number, pad = 22): boolean {
+  const h = Math.abs(fy - hy), half = Math.max(pad + 8, h * .45), cx = (fx + hx) / 2;
+  return Math.abs(px - cx) <= half && py >= Math.min(fy, hy) - pad && py <= Math.max(fy, hy) + pad * .6;
+}
