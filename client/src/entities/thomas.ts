@@ -18,7 +18,7 @@ import { gibberish, tapSound } from '../audio/sound';
 import { mayorNeedsTH, srv, mayorSuit, roleOf, myId, mayorNeedsHouse } from '../town/roles';
 import { store } from '../save/store';
 import { ICON } from '../ui/icons';
-import { WEAR, WEAR_DEF } from './appearance';
+import { WEAR, WEAR_DEF, OUTFITS } from './appearance';
 import { sticks } from '../core/input';
 import { save } from '../save/profile';
 import { stopEmote, toggleEmotes } from './emotes';
@@ -220,6 +220,8 @@ export function itemTex(k: string | number){if(icoTex[k])return icoTex[k];const 
  im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent((ICON[k]||'').replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" '));return t}
 /* new clothes: into the wardrobe, with a dot on your name box -> passport -> Customize -> Wardrobe */
 export function unlockWear(slot: string,id: string){if(!WEAR[slot]||!WEAR[slot][id])return;const own=game.P.ward[slot]=game.P.ward[slot]||[WEAR_DEF[slot]];if(own.includes(id))return;own.push(id);game.P.wNew.push(slot+':'+id);store.set('th_player',game.P);renderHUD();renderPassDot();toast('New in your wardrobe: '+WEAR[slot][id]+'!')}
+/** A whole outfit into the wardrobe (for the shop, later): each of its pieces, then pick its colours in Customize. */
+export function unlockOutfit(k: string){const o=OUTFITS[k];if(!o)return;for(const[slot,id]of Object.entries(o.wear))unlockWear(slot,id)}
 export function renderPassDot(){const b=$('#pCustom');if(!b)return;b.style.position='relative';let d=b.querySelector('.nb');if(game.P.wNew.length&&!d){d=document.createElement('i');d.className='nb';b.append(d)}else if(!game.P.wNew.length&&d)d.remove()}
 export function giveFly(ks: any[]){if(!game.thomas||!game.me)return;try{startAct(game.thomas.c,'whack',()=>{})}catch(e: any){}
  ks.forEach((k: any,i: number)=>{const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:itemTex(k),depthTest:false,transparent:true}));sp.renderOrder=20;sp.scale.setScalar(.01);sp.visible=false;scene.add(sp);flies.push({sp,k,t:-i*.38,d:.75})})}

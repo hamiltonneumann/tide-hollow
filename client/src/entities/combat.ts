@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { game } from '../core/state';
 import { scene, cam } from '../render/scene';
 import { buildChar, animChar, startAct, setHeld } from './character';
-import { randomApp } from './appearance';
+import { randomApp, wearOutfit, WEAPON_ACCENT } from './appearance';
 import { swordToHand, swordToBack, sword2ToHand, SW, arrowMesh } from './sword';
 import { mulberry, hash, clamp, $ } from '../core/util';
 import { resolve, edge, hitTree } from './player';
@@ -346,13 +346,12 @@ export function koHold(dt: number){if(ME.ko<=0||!game.me)return false;const me=g
 export function moveScale(){const c=game.me&&game.me.c;if(!c)return 1;return (c.act&&SW[c.act.k]&&/^(sw|dw|dg)/.test(c.act.k)?.15:1)*(ME.tired?.55:1)*(ME.stun>0?.1:1)*(ME.guard?.35:1)*(ME.aiming?.5:1)}
 
 /* ---------- strangers ---------- */
-function makeFoe(x: number,z: number,r: ()=>number,i: number,wk: FoeWeapon='sword'): Foe{const app: any={...randomApp(r),sword:wk!=='bow',dual:wk==='dual',brows:'mad'},c=buildChar(app,'');/* they look cross */
+function makeFoe(x: number,z: number,r: ()=>number,i: number,wk: FoeWeapon='sword'): Foe{const accent=WEAPON_ACCENT[wk];
+ /* black ninjas (hamilton 2026-12-18): the ninja outfit over a random islander, with a headband in their weapon's colour */
+ const app: any={...wearOutfit(randomApp(r),'ninja',accent),sword:wk!=='bow',dual:wk==='dual',brows:'mad'},c=buildChar(app,'');/* they look cross */
  if(wk==='bow')setHeld(c,'bow');/* an archer carries its bow; the blades ride in their sheaths until drawn */
- /* a red scarf marks them out from friends (their real look comes later) */
- const sc=mesh(new THREE.TorusGeometry(.13,.05,8,18),tm('#d9213b'));sc.rotation.x=Math.PI/2;sc.position.y=.8;c.lower.add(sc);
- const tail=mesh(new THREE.BoxGeometry(.08,.2,.03),tm('#d9213b'));tail.position.set(.06,.7,-.2);tail.rotation.set(.3,0,.25);c.lower.add(tail);addOutline(sc);addOutline(tail);
  scene.add(c.g);const bar=document.createElement('div');bar.className='fhp hide';bar.innerHTML='<b></b>';$('#app').appendChild(bar);
- const y=r()*Math.PI*2;return{c,pos:new THREE.Vector3(x,groundY(x,z),z),yaw:y,home:{x,z},hp:TUNE.foeHP,st:'idle',t:0,wait:1+r()*3,tgt:null,sus:0,q:false,cd:1,stun:0,kb:{x:0,z:0},lost:0,side:r()<.5?-1:1,bar,glint:false,fl:0,plan:[],chain:0,dodge:0,dcd:0,jy:0,vy:0,i,who:null,cols:[app.topC,app.botC,app.skin,app.hairC,app.shoeC],
+ const y=r()*Math.PI*2;return{c,pos:new THREE.Vector3(x,groundY(x,z),z),yaw:y,home:{x,z},hp:TUNE.foeHP,st:'idle',t:0,wait:1+r()*3,tgt:null,sus:0,q:false,cd:1,stun:0,kb:{x:0,z:0},lost:0,side:r()<.5?-1:1,bar,glint:false,fl:0,plan:[],chain:0,dodge:0,dcd:0,jy:0,vy:0,i,who:null,cols:[app.topC,accent,app.skin,'#4a4452',accent],
   pers:{spd:.88+r()*.3,agg:.5+r()*.7,flank:(r()<.5?-1:1)*(.25+r()*.5)},vel:{x:0,z:0},dash:0,hits:[],block:0,wk,en:FOE_EN.max,tired:false,slot:null,drawT:0,spam:[],retreat:0}}/* each one a bit different: quicker, pushier, comes at you from its own side */
 export function clearFoes(){clearSoul();for(const f of foes){scene.remove(f.c.g);f.bar.remove()}foes.length=0;campOf=null;for(const b of bits)scene.remove(b.m);bits.length=0;for(const o of orbs)scene.remove(o.g);orbs.length=0}
 /** A camp of three in a quiet spot away from where you arrive, the same spot every visit (seeded by the island's code). */
