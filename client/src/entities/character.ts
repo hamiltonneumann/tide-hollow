@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { clamp, lerp } from '../core/util';
 import { game } from '../core/state';
 import { addOutline, tm, SPH, mesh } from '../render/materials';
-import { HAIR_OLD, fixApp, wearOf } from './appearance';
+import { HAIR_OLD, fixApp, wearOf, ACCENT_DEF, NINJA_BLACK } from './appearance';
 import { MAPW } from '../ui/map';
 import { sm, V2 } from '../camera/camera';
 import { jumpSound, landSound, stepSound } from '../audio/sound';
@@ -98,18 +98,34 @@ export function buildHair(style: any,shape: THREE.Group,hairM: THREE.Material | 
  if(S==='braid'){const b0=hairPt(1.75,1.55,1.06);chain([0,1,2,3,4,5].map(i=>b0.clone().add(new THREE.Vector3(.03*i,-.08*i,.05*i))),.085,.06);const tie=mesh(SPH,hairM);tie.scale.set(.05,.03,.05);tie.position.copy(b0).add(new THREE.Vector3(.18,-.5,.3));shape.add(tie)}
  if(S==='pigtails')for(const s of[-1,1]){const r=hairPt(s*1.75,1.15,1.08);ball(r,.06);chain([1,2,3,4].map(i=>r.clone().add(new THREE.Vector3(s*.06*i,-.08*i,-.02*i))),.1,.07)}
 }
+/** The ninja hood: wraps the whole head, leaving a slit for the eyes (and cross brows), with a headband round it whose
+ *  colour shows what a ninja carries (appearance.ts WEAPON_ACCENT). Shells sit just outside the printed face. */
+const SLIT=[1.27,1.72],SLIT_W=.68;
+function ninjaHood(shape: THREE.Group,accent: string){const hm=tm(NINJA_BLACK),K=1.035;
+ shape.add(mesh(toyG(K,40,16,0,Math.PI*2,0,SLIT[0]),hm));shape.add(mesh(toyG(K,40,16,0,Math.PI*2,SLIT[1],Math.PI-SLIT[1]),hm));
+ shape.add(mesh(toyG(K,32,4,Math.PI/2+SLIT_W,Math.PI*2-SLIT_W*2,SLIT[0]-.01,SLIT[1]-SLIT[0]+.02),hm));/* round the back, beside the eyes */
+ const am=tm(accent),th=1.1,cy=Math.cos(th),sy=Math.sin(th),k=1.075,jaw=1-.05*cy,y=sgn(cy,EXY)*TH*k,rx=sgn(sy,EXX)*TW*k*jaw,rz=sgn(sy,EXZ)*TD*k*jaw;
+ const band=new THREE.Group();band.position.y=y;band.scale.set(rx,1,rz);const tb=mesh(new THREE.TorusGeometry(1,.075,8,40),am);tb.rotation.x=Math.PI/2;tb.scale.set(1,1,1);band.add(tb);shape.add(band);
+ const knot=mesh(SPH,am);knot.scale.set(.07,.06,.05);knot.position.set(0,y,-rz-.02);shape.add(knot);/* tied at the back, two tails fluttering down */
+ for(const s of[-1,1]){const tl=mesh(new THREE.BoxGeometry(.07,.26,.025),am);tl.position.set(s*.06,y-.13,-rz-.06);tl.rotation.set(-.45,s*.15,s*.3);shape.add(tl)}}
 export function buildChar(a: any,name?: string | undefined): any{
  a=fixApp({...a});if(a.legacy)return buildOld(a,name);
  const g=new THREE.Group(),rig=new THREE.Group(),lower=new THREE.Group();g.add(rig);rig.add(lower);
  const h=a.height||1;lower.scale.set(.92+.08*h,h,.92+.08*h);
  const skin=tm(a.skin),top=tm(a.topC),bot=tm(a.botC),shoe=tm(a.shoeC),hairM=tm(a.hairC,true),W=tm('#fbf6ec');
  const dk=(c: string | number | THREE.Color | undefined)=>tm('#'+new THREE.Color(c).multiplyScalar(.82).getHexString());
+ const nPants=wearOf(a,'pants')==='ninja';
  const legs=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.1,.36,0);const l=mesh(new THREE.CylinderGeometry(.085,.092,.34,12),bot);l.position.y=-.17;p.add(l);
   const cuff=mesh(new THREE.CylinderGeometry(.1,.1,.06,12),dk(a.botC));cuff.position.y=-.235;p.add(cuff);
+  if(nPants)for(const wy of[-.18,-.125]){/* ninja pants: cloth wraps round the shins */const wr=mesh(new THREE.TorusGeometry(.091,.013,6,16),dk(a.botC),false);wr.rotation.x=Math.PI/2;wr.rotation.z=.15;wr.position.y=wy;p.add(wr)}
   const sk=new THREE.Group();sk.position.set(0,-.335,.05);sk.scale.setScalar(1.22);p.add(sk);
   if(wearOf(a,'shoes')==='dress'){/* dress shoes: a slim polished upper on a thin dark sole, small heel, nothing else (simple and clean) */const sc=a.shoeC==='#fbf6ec'?'#3b2a2e':a.shoeC,up=mesh(SPH,tm(sc));up.scale.set(.08,.058,.16);up.position.set(0,-.005,.01);sk.add(up);
    const so=mesh(new THREE.CylinderGeometry(.084,.086,.022,18),tm('#2a1d22'));so.scale.set(1,1,1.85);so.position.set(0,-.045,.015);sk.add(so);const hl=mesh(new THREE.BoxGeometry(.1,.035,.05),tm('#2a1d22'));hl.position.set(0,-.045,-.105);sk.add(hl);
-   const tp=mesh(new THREE.TorusGeometry(.055,.012,6,16),dk(sc));tp.rotation.x=Math.PI/2;tp.position.set(0,.04,-.04);sk.add(tp)}else{
+   const tp=mesh(new THREE.TorusGeometry(.055,.012,6,16),dk(sc));tp.rotation.x=Math.PI/2;tp.position.set(0,.04,-.04);sk.add(tp)}
+  else if(wearOf(a,'shoes')==='tabi'){/* ninja tabi: a soft split-toe boot that rises over the ankle, on a thin dark sole */
+   const up=mesh(SPH,shoe);up.scale.set(.082,.072,.15);sk.add(up);const ank=mesh(new THREE.CylinderGeometry(.078,.084,.1,14),shoe);ank.position.set(0,.06,-.035);sk.add(ank);
+   const so=mesh(new THREE.CylinderGeometry(.084,.086,.02,18),tm('#1c1820'));so.scale.set(1,1,1.8);so.position.set(0,-.05,.005);sk.add(so);
+   const split=mesh(new THREE.BoxGeometry(.008,.05,.06),tm('#15121a'),false);split.position.set(-.022,.005,.125);sk.add(split)}else{
   /* sneaker: rubber sole, padded upper, toe cap, collar, laces, heel tab */
   const sole=mesh(new THREE.CylinderGeometry(.092,.095,.04,18),W);sole.scale.set(1,1,1.75);sole.position.y=-.04;sk.add(sole);
   const stripe=mesh(new THREE.CylinderGeometry(.096,.096,.012,18),dk(a.shoeC),false);stripe.scale.set(1,1,1.76);stripe.position.y=-.03;sk.add(stripe);
@@ -124,8 +140,20 @@ export function buildChar(a: any,name?: string | undefined): any{
  const hips=mesh(SPH,bot);hips.scale.set(.23,.07,.2);hips.position.y=.37;lower.add(hips);
  /* default outfit: a tee and pants (more outfits unlock later) */
  const hem=mesh(new THREE.TorusGeometry(.243,.016,6,22),top);hem.rotation.x=Math.PI/2;hem.position.y=.38;lower.add(hem);
- const bu=wearOf(a,'shirt')==='buttonup';
- if(!bu){const neck=mesh(new THREE.TorusGeometry(.12,.024,8,18),dk(a.topC));neck.rotation.x=Math.PI/2;neck.position.y=.79;lower.add(neck)}
+ const bu=wearOf(a,'shirt')==='buttonup',gi=wearOf(a,'shirt')==='ninja';
+ if(gi){/* ninja gi: long sleeves, a wrap collar crossing left over right, and a sash tied at the hip */
+  const rr=(y: number)=>.205+.04*clamp((.75-y)/.38,0,1),zs=(x: number,y: number)=>Math.sqrt(Math.max(.001,rr(y)**2-x*x));
+  const hug=(g: THREE.ShapeGeometry,off: number)=>{const q=g.attributes.position;for(let k=0;k<q.count;k++){const x=q.getX(k),y=q.getY(k);q.setZ(k,q.getZ(k)+zs(x,y)+off)}q.needsUpdate=true;g.computeVertexNormals();return g};
+  const lap=tm('#'+new THREE.Color(a.topC).lerp(new THREE.Color('#ffffff'),.16).getHexString());
+  const strip=(x0: number,x1: number,y1: number,off: number)=>{const pts: THREE.Vector2[]=[],N=8,w=.033;for(let k=0;k<=N;k++){const u=k/N;pts.push(new THREE.Vector2(x0+(x1-x0)*u-w,.785-(.785-y1)*u))}for(let k=N;k>=0;k--){const u=k/N;pts.push(new THREE.Vector2(x0+(x1-x0)*u+w,.785-(.785-y1)*u))}
+   const g=new THREE.ShapeGeometry(new THREE.Shape(pts));const q=g.attributes.position;for(let k=0;k<q.count;k++){const y=q.getY(k);if(y>.785)q.setY(k,.785)}lower.add(mesh(hug(g,off),lap,false))};
+  strip(.1,-.01,.5,.006);strip(-.1,.055,.44,.011);/* a V: the under flap stops at the middle, the over flap runs on into the sash */
+  const neck=mesh(new THREE.TorusGeometry(.125,.026,8,18),lap);neck.rotation.x=Math.PI/2;neck.position.y=.79;lower.add(neck);
+  const sashC=tm('#'+new THREE.Color(a.topC).lerp(new THREE.Color('#ffffff'),.28).getHexString());
+  const sash=mesh(new THREE.TorusGeometry(.246,.034,8,26),sashC);sash.rotation.x=Math.PI/2;sash.position.y=.43;lower.add(sash);
+  const kn=mesh(SPH,sashC);kn.scale.set(.045,.04,.03);kn.position.set(.13,.43,.215);lower.add(kn);
+  for(const t of[0,1]){const tl=mesh(new THREE.BoxGeometry(.04,.13,.015),sashC);tl.position.set(.13+t*.035,.36,.222-t*.012);tl.rotation.set(-.12,0,t?.28:-.08);lower.add(tl)}}
+ else if(!bu){const neck=mesh(new THREE.TorusGeometry(.12,.024,8,18),dk(a.topC));neck.rotation.x=Math.PI/2;neck.position.y=.79;lower.add(neck)}
  else{/* suit (hamilton: blazer vibe, tie that really stands out): the jacket is your top colour with darker lapels, a white shirt shows in a V, a bold outlined tie down the middle, white collar and cuffs, a pocket square */
   const Wsh=tm('#fbf6ec'),jc=new THREE.Color(a.topC),warm=jc.r>.6&&jc.g<.45,tie=tm(warm?'#f2b705':'#d9213b'),lap=dk(a.topC);
   const rr=(y: number)=>.205+.04*clamp((.75-y)/.38,0,1),zs=(x: number,y: number)=>Math.sqrt(Math.max(.001,rr(y)**2-x*x));/* torso surface, so flat pieces hug it */
@@ -144,7 +172,8 @@ export function buildChar(a: any,name?: string | undefined): any{
   const ps=mesh(new THREE.BoxGeometry(.06,.03,.012),Wsh,false);ps.position.set(.13,.67,zs(.13,.67)+.006);ps.rotation.set(0,.55,.15);lower.add(ps)}
  const grip: any[]=[];
  const arms=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.24,.72,0);p.rotation.order='YXZ';/* turn last, so a sword arm can sweep around the shoulder */const t=new THREE.Group();t.rotation.z=s*.3;p.add(t);grip.push(t);
-  const arm=mesh(new THREE.CylinderGeometry(.052,.05,.3,10),bu?top:skin);arm.position.y=-.16;t.add(arm);
+  const arm=mesh(new THREE.CylinderGeometry(.052,.05,.3,10),bu||gi?top:skin);arm.position.y=-.16;t.add(arm);
+  if(gi){const wr=mesh(new THREE.CylinderGeometry(.058,.058,.05,10),dk(a.topC));wr.position.y=-.29;t.add(wr)}
   const sl=mesh(new THREE.CylinderGeometry(.074,.07,.14,10),top);sl.position.y=-.05;t.add(sl);
   if(bu){const cf=mesh(new THREE.CylinderGeometry(.058,.058,.05,10),tm('#fbf6ec'));cf.position.y=-.29;t.add(cf)}
   const hand=mesh(SPH,skin);hand.scale.setScalar(.098);hand.position.y=-.36;t.add(hand);lower.add(p);return p});
@@ -156,7 +185,8 @@ export function buildChar(a: any,name?: string | undefined): any{
  const head=new THREE.Group();head.position.y=.845*h+.39;head.scale.setScalar(.94);/* a little gap under the head, halfway between floating and resting */rig.add(head);
  const shape=new THREE.Group();head.add(shape);
  shape.add(mesh(toyG(1,40,30),skin));
- buildHair(a.hair,shape,hairM);
+ const hood=wearOf(a,'hat')==='ninja';
+ if(hood)ninjaHood(shape,a.accC||ACCENT_DEF);else buildHair(a.hair,shape,hairM);/* the hood covers the hair */
  const girl=a.gender==='girl',fm=(k: string)=>{const m=new THREE.Mesh(FACEG(),new THREE.MeshToonMaterial({map:faceTex(girl,k,a.brows==='mad'),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));m.renderOrder=2;shape.add(m);return m};
  const face=fm('n'),grinF=fm('grin');grinF.visible=false;
  let tag=null;/* names no longer float over heads: they ride on the speech bubble instead */
