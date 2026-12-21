@@ -232,7 +232,7 @@ html.mission #bag,html.mission #chatBar,html.mission #stickL{display:none!import
 .slot.on{background:var(--sun);box-shadow:0 0 0 3px #fff,0 0 0 6px var(--ink)}
 .slot span{position:absolute;left:4px;top:-1px;font-size:12px;font-weight:800}
 .slot svg{width:70%;height:70%}
-html.bagopen #act,html.bagopen #cancelPlace{bottom:calc(max(10px,var(--sb)) + var(--slot) + 30px)}
+html.bagopen #act,html.bagopen #cancelPlace{bottom:calc(max(10px,var(--sb)) + max(var(--slot),var(--bagh,0px) - 12px) + 30px)}
 #emotes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 #emotes .btn{display:flex;align-items:center;gap:8px;padding:6px 10px;font-size:16px;min-height:48px}
 #emotes svg{width:24px;height:24px;flex:none}
@@ -266,7 +266,7 @@ html.hallrun #reactBar{bottom:calc(max(14px,var(--sb)) + 62px)}
 #thBub{position:fixed;z-index:4;transform:translate(-50%,-100%);width:58px;height:40px;background:#fff;border:3px solid var(--ink);border-radius:22px;display:flex;align-items:center;justify-content:center;gap:5px;pointer-events:none;box-shadow:0 2px 0 var(--ink)}
 
 #thBub b{width:7px;height:7px;border-radius:50%;background:var(--ink);animation:thdot 1.2s ease-in-out infinite}#thBub b:nth-child(2){animation-delay:.15s}#thBub b:nth-child(3){animation-delay:.3s}@keyframes thdot{0%,60%,100%{transform:none}30%{transform:translateY(-4px)}}
-#bag .slot{width:40px;height:40px;border-radius:10px}html.indoor #bag .slot.full:not([data-item=camera]){opacity:.38;filter:grayscale(.9)}#bag .slot svg{width:74%;height:74%}#bag .nb{width:12px;height:12px;top:-5px;right:-5px;border-width:2px}.bsep{width:3px;align-self:stretch;margin:5px 2px;background:var(--ink);border-radius:2px;opacity:.5}
+#bag .slot{width:40px;height:40px;border-radius:10px}#bag .bpk{display:grid;grid-template-columns:repeat(var(--bc),40px);gap:5px}html.indoor #bag .slot.full:not([data-item=camera]){opacity:.38;filter:grayscale(.9)}#bag .slot svg{width:74%;height:74%}#bag .nb{width:12px;height:12px;top:-5px;right:-5px;border-width:2px}.bsep{width:3px;align-self:stretch;margin:5px 2px;background:var(--ink);border-radius:2px;opacity:.5}
 #bBag:not(.worn){border:3px dashed rgba(58,35,66,.7);box-shadow:none;background:rgba(255,247,232,.88)}#bBag{position:relative}#bBag.on{background:rgba(255,201,60,.75);border-color:var(--ink)}#bBag svg{width:72%;height:72%}#bBag.drop{background:var(--sun);transform:scale(1.12)}
 
 #bubble{position:fixed;z-index:4;transform:translate(-50%,-100%);font-weight:800;font-size:18px;line-height:1.25;padding:6px 14px;pointer-events:none;width:max-content;max-width:min(380px,calc(var(--gw) - 40px));text-align:center}

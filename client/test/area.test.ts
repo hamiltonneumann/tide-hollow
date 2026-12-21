@@ -1,3 +1,4 @@
+import { PACKS, PACK_MAX, fitPack, slotsOf } from '../src/core/packs';
 import { describe, it, expect } from 'vitest';
 import { packHeights, unpackHeights, packKinds, unpackKinds, packWater, unpackWater, tidyDoc, tidyFoe, startDoc, STARTS, MAX, MAX_H } from '../src/area/doc';
 import { ITEM_ID, ID_ITEM } from '../src/entities/actions';
@@ -47,5 +48,17 @@ describe('packs', () => {
   it('gives every held item a matching number, and every weapon a name and a picture', () => {
     for (const [k, n] of Object.entries(ITEM_ID)) expect(ID_ITEM[n]).toBe(k);
     for (const k of ['sword', 'katana', 'dual', 'bow', 'dagger']) { expect(INAME[k]).toBeTruthy(); expect(ICON[k]).toContain('<svg'); }
+  });
+});
+
+describe('backpacks', () => {
+  it('names, draws and sizes every one, smallest first', () => {
+    for (const [i, p] of PACKS.entries()) { expect(INAME[p.item]).toBe(p.name); expect(ICON[p.item]).toContain('<svg'); if (i) expect(p.slots).toBeGreaterThan(PACKS[i - 1].slots); }
+    expect(slotsOf('brown')).toBe(4); expect(slotsOf('big')).toBe(7); expect(slotsOf(null)).toBe(0); expect(PACK_MAX).toBe(20);
+  });
+  it('never loses anything when moving to another size', () => {
+    expect(fitPack(['map', null, 'sword'], 7)[0].slice(0, 3)).toEqual(['map', null, 'sword']);
+    expect(fitPack([null, null, null, 'map', null, 'sword'], 2)).toEqual([['map', 'sword'], []]);
+    expect(fitPack(['map', 'sword', 'camera'], 2)).toEqual([['map', 'sword'], ['camera']]);
   });
 });

@@ -1,6 +1,7 @@
 // Characters: building an islander (toy head, printed face, hair, clothes), Thomas and older looks,
 // poses and animation (walk, swim, sit, jumps, swings, emotes) and what they hold.
 // Moved out of main.ts unchanged (migration phase 2); strict types come in a later pass.
+import { packByItem, packByWorn, type PackDef } from '../core/packs';
 import * as THREE from 'three';
 import { clamp, lerp } from '../core/util';
 import { game } from '../core/state';
@@ -110,6 +111,12 @@ export function mitten(m: THREE.Material,y: number,r=.1){const g=new THREE.Group
  const palm=mesh(SPH,m);palm.scale.set(r*.72,r*1.04,r*.9);palm.position.y=-r*.12;g.add(palm);/* flat side to side, long and wide like a paddle */
  const th=mesh(SPH,m);th.scale.set(r*.36,r*.56,r*.38);th.position.set(0,r*.22,r*.78);th.rotation.x=.75;g.add(th);/* the thumb, up and forward */
  return g}
+/** What the bigger backpacks carry on the outside: a rolled blanket, side pouches, a pan and a lantern. */
+function packGear(pk: THREE.Group,pd: PackDef){
+ if(pd.roll){const r=mesh(new THREE.CylinderGeometry(.05,.05,.36,12),tm('#f3e2bd'));r.rotation.z=Math.PI/2;r.position.set(0,.235,-.01);pk.add(r);for(const s of[-1,1]){const b=mesh(new THREE.CylinderGeometry(.054,.054,.025,12),tm(pd.dark),false);b.rotation.z=Math.PI/2;b.position.set(s*.1,.235,-.01);pk.add(b)}}
+ if(pd.pouch)for(const s of[-1,1]){const p=mesh(SPH,tm(pd.dark));p.scale.set(.055,.09,.07);p.position.set(s*.2,-.08,-.01);pk.add(p)}
+ if(pd.gear){const pan=mesh(new THREE.CylinderGeometry(.06,.05,.02,14),tm('#4a4a56'));pan.rotation.z=Math.PI/2;pan.position.set(.235,.08,-.02);pk.add(pan);const h=mesh(new THREE.BoxGeometry(.014,.1,.02),tm('#7a4a28'));h.position.set(.235,-.02,-.02);pk.add(h);
+  const l=mesh(new THREE.CylinderGeometry(.03,.034,.07,8),tm('#ffd45e'));l.position.set(-.235,.06,-.02);pk.add(l);const c=mesh(new THREE.ConeGeometry(.04,.03,8),tm('#3a2342'));c.position.set(-.235,.11,-.02);pk.add(c)}}
 export function buildChar(a: any,name?: string | undefined): any{
  a=fixApp({...a});if(a.legacy)return buildOld(a,name);
  const g=new THREE.Group(),rig=new THREE.Group(),lower=new THREE.Group();g.add(rig);rig.add(lower);
@@ -194,7 +201,7 @@ export function buildChar(a: any,name?: string | undefined): any{
   const sl=mesh(new THREE.CylinderGeometry(.074,.07,.14,10),top);sl.position.y=-.05;t.add(sl);
   if(bu){const cf=mesh(new THREE.CylinderGeometry(.058,.058,.05,10),tm('#fbf6ec'));cf.position.y=-.29;t.add(cf)}
   t.add(mitten(handM,-.36,.098));lower.add(p);return p});
- if(a.pack){/* starter backpack, brown; the big one is purple and roomier */const big=a.pack==='big',bc=tm(big?'#6b4a8a':'#9a6338'),bd=tm(big?'#4a3466':'#7a4a28'),pk=new THREE.Group();pk.position.set(0,.57,big?-.28:-.25);if(big)pk.scale.set(1.2,1.25,1.35);lower.add(pk);
+ const pd=packByWorn(a.pack);if(pd){/* the backpack you wear (core/packs.ts) */const bc=tm(pd.main),bd=tm(pd.dark),pk=new THREE.Group();pk.position.set(0,.57+(pd.scale[1]-1)*.06,-.25-(pd.scale[2]-1)*.09);pk.scale.set(...pd.scale);lower.add(pk);packGear(pk,pd);
   const body=mesh(SPH,bc);body.scale.set(.2,.22,.1);pk.add(body);const flap=mesh(SPH,bd);flap.scale.set(.19,.09,.1);flap.position.set(0,.13,-.012);pk.add(flap);
   const pocket=mesh(new THREE.BoxGeometry(.2,.1,.06),bd);pocket.position.set(0,-.08,-.07);pk.add(pocket);const btn=mesh(SPH,tm('#ffc93c'),false);btn.scale.setScalar(.02);btn.position.set(0,.09,-.11);pk.add(btn);
   const sx=bu?.165:.1;/* in a suit the straps sit wider so the lapels and tie show */for(const s of[-1,1]){const st=mesh(new THREE.BoxGeometry(.045,.035,.32),bd);st.position.set(s*sx,.8,-.04);lower.add(st);const fr=mesh(new THREE.BoxGeometry(.045,.24,.025),bd);fr.position.set(s*sx,.66,Math.sqrt(Math.max(.001,.215**2-sx*sx))+.01);fr.rotation.x=.12;lower.add(fr)}}
@@ -423,7 +430,7 @@ export function itemMesh(k: string){const g=new THREE.Group();
   const rg=mesh(new THREE.CylinderGeometry(.085,.09,.07,14),tm('#c9ced6'));rg.position.set(0,-.1,.1);g.add(rg);
   const ln=mesh(new THREE.CylinderGeometry(.065,.07,.1,14),tm('#1a1a1f'));ln.position.set(0,-.13,.1);g.add(ln);
   const bt=mesh(new THREE.BoxGeometry(.06,.04,.04),tm('#e8505b'));bt.position.set(.1,.03,.22);g.add(bt)}
- if(k==='backpack'||k==='bigpack'){const big=k==='bigpack';if(big)g.scale.setScalar(1.25);const b=mesh(SPH,tm(big?'#6b4a8a':'#9a6338'));b.scale.set(.2,.22,.1);b.rotation.x=-Math.PI/2;b.position.set(0,-.02,.2);g.add(b);const f=mesh(SPH,tm(big?'#4a3466':'#7a4a28'));f.scale.set(.19,.1,.09);f.rotation.x=-Math.PI/2;f.position.set(0,.0,.33);g.add(f)}
+ const pd=packByItem(k);if(pd){const v=pd.scale[1];g.scale.setScalar(1+(v-1)*.8);const b=mesh(SPH,tm(pd.main));b.scale.set(.2,.22,.1);b.rotation.x=-Math.PI/2;b.position.set(0,-.02,.2);g.add(b);const f=mesh(SPH,tm(pd.dark));f.scale.set(.19,.1,.09);f.rotation.x=-Math.PI/2;f.position.set(0,.0,.33);g.add(f);if(pd.roll){const r=mesh(new THREE.CylinderGeometry(.05,.05,.34,10),tm('#f3e2bd'));r.rotation.z=Math.PI/2;r.position.set(0,.02,.43);g.add(r)}}
  if(k==='path'||k==='cobble'||k==='grass'||k==='sand'){const t=mesh(new THREE.BoxGeometry(.34,.06,.34),tm((<Record<string, string>>{path:'#c9a070',cobble:'#b8b0a2',grass:'#6fd35b',sand:'#ffe1a0'})[k]));t.position.set(0,-.04,.26);g.add(t)}
  if(k==='tree'||k==='palm'){const pot=mesh(new THREE.CylinderGeometry(.09,.07,.12,10),tm('#c77a4a'));pot.position.set(0,-.03,.2);g.add(pot);const lf=mesh(k==='tree'?new THREE.IcosahedronGeometry(.13,0):new THREE.ConeGeometry(.14,.18,6),tm(k==='tree'?'#45c25a':'#3fbf5a'));lf.position.set(0,.12,.2);g.add(lf)}
  if(k==='bow'){const b=bowMesh();g.add(b);const ar=arrowMesh();ar.rotation.x=Math.PI/2;ar.visible=false;b.add(ar);b.userData.arrow=ar;g.userData.strs=b.userData.strs;g.userData.arrow=ar;g.userData.bow=b}

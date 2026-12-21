@@ -1,5 +1,6 @@
 // The world maker: hamilton's own editor for areas. Shape the land, place everything, set out enemies and people, try it
 // out, publish it. It loads only for an account the server lists as a maker, and the server checks again on every save.
+import { PACKS } from '../core/packs';
 import * as THREE from 'three';
 import './maker.css';
 import { game } from '../core/state';
@@ -55,7 +56,7 @@ const TOOLS: { k: Tool; n: string; i: string; key: string }[] = [
   { k: 'start', n: 'Player', key: '=', i: '<path d="M6 21V4M6 4l12 4-12 5z" fill="#ff6b5b"/>' },
 ];
 /** Everything a chest or a person can hand over. */
-const GIFTS: [string, string][] = [['', 'Nothing'], ...['sword', 'katana', 'dual', 'bow', 'dagger', 'camera', 'map', 'bigpack'].map(k => [k, INAME[k] || k] as [string, string]),
+const GIFTS: [string, string][] = [['', 'Nothing'], ...['sword', 'katana', 'dual', 'bow', 'dagger', 'camera', 'map', ...PACKS.map(p => p.item)].map(k => [k, INAME[k] || k] as [string, string]),
   ...Object.entries(OUTFITS).map(([k, o]) => ['o:' + k, 'Outfit: ' + o.name] as [string, string]),
   ...Object.entries(WEAR).flatMap(([slot, set]) => Object.entries(set).filter(([id]) => WEAR_DEF[slot] !== id).map(([id, n]) => [`w:${slot}:${id}`, 'Clothes: ' + n] as [string, string]))];
 const deg = (v: number) => Math.round(v * 180 / Math.PI) + '°', m1 = (v: number) => v + ' m', x1 = (v: number) => '×' + v;
