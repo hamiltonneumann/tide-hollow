@@ -1,6 +1,6 @@
 /* Island roles (phase 2 split from main.ts, code moved verbatim): mayor, co-mayors and residents. */
 import { game } from '../core/state';
-import { renderGround, saveLocalCivic, plantTree, treeAt, tKey, dropTree } from '../world/permits';
+import { renderGround, saveLocalCivic, plantTree, treeAt, dropTree } from '../world/permits';
 import { houseMesh, decoMailbox, removeHouse, addHouse, placeMyMailbox, houseKey, vacantHome } from '../world/houses';
 import { groundY } from '../world/terrain';
 import { $ } from '../core/util';
@@ -72,5 +72,5 @@ export function onWorld(m: any){
  if(m.t==='fence'){for(const[x,z,v]of m.cells||[]){const k=x+','+z;if(v==null)game.fenceMap.delete(k);else game.fenceMap.set(k,v)}game.civic.fence=Object.fromEntries(game.fenceMap);renderFence()}
  if(m.t==='ground'){for(const[x,z,g]of m.cells||[[m.x,m.z,m.g]]){const k=x+','+z;if(g)game.gOv.set(k,g);else game.gOv.delete(k)}renderGround()}
  if(m.t==='tree'){const c={x:m.x,z:m.z};if(m.op==='add'){if(!game.treeEd.add.some((a)=>a[0]===m.x&&a[1]===m.z)){const ro=+m.rot||0;game.treeEd.add.push([m.x,m.z,m.k==='palm'?'palm':'tree',ro]);plantTree(m.x,m.z,m.k==='palm'?'palm':'tree',true,ro)}}
-  else{const t=treeAt(c),i=game.treeEd.add.findIndex((a)=>a[0]===m.x&&a[1]===m.z);if(i>=0)game.treeEd.add.splice(i,1);else if(t&&!game.treeEd.rm.includes(tKey(t)))game.treeEd.rm.push(tKey(t));if(t){dropTree(t);puff(m.x+.5,m.z+.5,'#7bd389',8)}}}
+  else{const t=treeAt(c),i=game.treeEd.add.findIndex((a)=>a[0]===m.x&&a[1]===m.z);if(i>=0)game.treeEd.add.splice(i,1);else if(!game.treeEd.rm.includes(m.x+','+m.z))game.treeEd.rm.push(m.x+','+m.z);/* a tree, or a bush */if(t){dropTree(t);puff(m.x+.5,m.z+.5,'#7bd389',8)}}}
  if(m.t==='hall')hallMsg(m)}
