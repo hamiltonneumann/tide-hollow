@@ -28,6 +28,7 @@ import { WU,islandG } from './world/island';
 import { resize } from './core/viewport';
 import { combatTick,timeScale } from './entities/combat';
 import { fruitTick } from './entities/fruit';
+import { floraTick,floraStep } from './flora/flora';
 
 // Every module, in the order the game used to run them as one file: several set things up when they load
 // (event listeners, the profile, item icons), so each must load even if main.ts names nothing from it.
@@ -81,17 +82,20 @@ import './world/names';
 import './entities/actions';
 import './entities/combat';
 import './entities/fruit';
+import './flora/flora';
 
 /* ---------- loop ---------- */
 const clock=new THREE.Clock();
-const PERF={acc:0,n:0,good:0};
+const PERF={acc:0,n:0,good:0,crawl:0};
 /* adaptive resolution (efficiency pass): every 2 s look at the frame time; slow (under ~40 fps) steps the pixel ratio down a notch, steady 55+ fps for 10 s steps it back up */
-function perfTick(raw: number){if(document.hidden||raw>.25)return;PERF.acc+=raw;PERF.n++;if(PERF.acc<2)return;const ft=PERF.acc/PERF.n;PERF.acc=0;PERF.n=0;
- if(ft>.025&&game.prNow>1){game.prNow=Math.max(1,+(game.prNow-.25).toFixed(2));R.setPixelRatio(game.prNow);resize();PERF.good=0}
- else if(ft<.018&&game.prNow<PR_MAX){if(++PERF.good>=5){game.prNow=Math.min(PR_MAX,+(game.prNow+.25).toFixed(2));R.setPixelRatio(game.prNow);resize();PERF.good=0}}else PERF.good=0}
+function perfTick(raw: number){if(document.hidden)return;if(raw>.25){if(raw<2&&++PERF.crawl>=6){PERF.crawl=0;floraStep(-9)}return}/* one long frame is a hitch; six in a row and the plants thin right out */PERF.crawl=0;PERF.acc+=raw;PERF.n++;if(PERF.acc<2)return;const ft=PERF.acc/PERF.n;PERF.acc=0;PERF.n=0;
+ if(ft>.025&&floraStep(-1))PERF.good=0;/* grass goes first: thinner grass shows less than a blurrier picture */
+ else if(ft>.025&&game.prNow>1){game.prNow=Math.max(1,+(game.prNow-.25).toFixed(2));R.setPixelRatio(game.prNow);resize();PERF.good=0}
+ else if(ft<.018&&game.prNow<PR_MAX){if(++PERF.good>=5){game.prNow=Math.min(PR_MAX,+(game.prNow+.25).toFixed(2));R.setPixelRatio(game.prNow);resize();PERF.good=0}}
+ else if(ft<.018){if(++PERF.good>=8){floraStep(1);PERF.good=0}}else PERF.good=0}
 function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.min(raw,.05)*timeScale(raw);/* hit-stop: a blow freezes everything for a few frames */game.T+=dt;WU.uT.value=game.T%1000;perfTick(raw);ambTick(dt);
  const fm=islandG.userData.foam;if(fm){const k=1+Math.sin(game.T*.9)*.004;fm.scale.set(k,1,k);fm.material.opacity=.42+Math.sin(game.T*.9)*.1}
- for(const t of game.trees){if(t.shake>0){t.shake-=dt;t.leaves.rotation.z=Math.sin(t.shake*40)*t.shake*.15}else{const w=game.T*(.9+WX.k.s*.9)+t.x*.31+t.z*.17,g=1+WX.k.r*.8+WX.k.s*3;t.leaves.rotation.z=(Math.sin(w)*.03+Math.sin(w*2.3+1)*.01)*g;t.leaves.rotation.x=Math.sin(w*.75+2)*.022*g}/* a gentle breeze, on this screen only (never sent) */if(t.rest>0)t.rest-=dt}
+ for(const t of game.trees){if(t.shake>0){t.shake-=dt;t.leaves.rotation.z=Math.sin(t.shake*40)*t.shake*.15}else if(t.lod)t.leaves.rotation.z=0;/* the wind moves these itself (flora/shader.ts) */else{const w=game.T*(.9+WX.k.s*.9)+t.x*.31+t.z*.17,g=1+WX.k.r*.8+WX.k.s*3;t.leaves.rotation.z=(Math.sin(w)*.03+Math.sin(w*2.3+1)*.01)*g;t.leaves.rotation.x=Math.sin(w*.75+2)*.022*g}/* a gentle breeze, on this screen only (never sent) */if(t.rest>0)t.rest-=dt}
  if(game.mode==='play'&&!game.paused){updateMe(dt)}
  if(!game.paused){combatTick(dt,Math.min(raw,.05));fruitTick(dt)}
  if(game.mode==='custom'&&game.me)animChar(game.me.c,dt,false);
@@ -99,7 +103,7 @@ function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.m
  if(game.island)updateThomas(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);updateDrops(dt);updateMarker();updateHall(dt);updateHouses(dt);updateTOD();if(game.me)lamp.position.set(game.me.pos.x,game.me.pos.y+2.4,game.me.pos.z+.8);
  missionTick();roomTick();if(flies.length&&game.thomas&&game.me)updateFlies(dt);
  updateParts(dt);critTick(dt);objTick(dt);wxTick(dt);thomasSync(dt);
- NET.tick();syncFriends(dt);updateCam(dt);updateSays(dt);renderPassport(dt);
+ NET.tick();syncFriends(dt);updateCam(dt);floraTick(dt);updateSays(dt);renderPassport(dt);
  {const[sx,sy,sz]=sunDir();if(game.me){const g=2,fx=Math.round(game.me.pos.x/g)*g,fz=Math.round(game.me.pos.z/g)*g;sun.position.set(fx+sx,sy,fz+sz);sun.target.position.set(fx,0,fz)}/* follows you on the ground (not up into a jump), in steps, so shadows don't jump or shimmer */else{sun.position.set(sx,sy,sz);sun.target.position.set(0,0,0)}}
  for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.life-=dt;V.set(f.x,f.y+(1.2-f.life)*1.2,f.z).project(cam);f.d.style.left=(V.x*.5+.5)*gW()+'px';f.d.style.top=(-V.y*.5+.5)*gH()+'px';f.d.style.opacity=Math.min(1,f.life*2);if(f.life<=0){f.d.remove();floats.splice(i,1)}}
  if(game.mode!=='custom')R.render(scene,cam);/* the creator covers the screen with its own picture */if(game.snapQ){game.snapQ=false;capturePhoto()}sfxFlush()}

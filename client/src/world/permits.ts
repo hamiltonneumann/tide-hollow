@@ -8,8 +8,9 @@ import { gW, gH } from '../core/screen';
 import { sticks } from '../core/input';
 import { DB } from '../save/db';
 import { islandG } from './island';
-import { gSet, gReshape, gPaint, palm, tree, walkable, gType } from './grid';
+import { gSet, gReshape, gPaint, palm, tree, treeKindAt, walkable, gType } from './grid';
 import { feltify } from '../render/felt';
+import { bushAt } from '../flora/bushes';
 import { gp } from '../core/keys';
 import { freeSlot } from '../ui/inventory';
 import { catPath } from '../entities/thomas';
@@ -76,7 +77,7 @@ export function permitAt(q: any,c: any): any{const px=c.x+.5,pz=c.z+.5;
 /* the shovel (hamilton 2026-12-07): digs up whatever was placed on a cell. Trees and painted ground go at once; buildings ask first */
 export const onHome=(h: Building,px: number,pz: number)=>Math.abs(h.x-px)<2&&Math.abs(h.z-pz)<2;
 export function shovelAt(c: any){const px=c.x+.5,pz=c.z+.5,me_=myId(),may=roleOf(me_)==='mayor';
- const t=treeAt(c);if(t)return{has:true,kind:'tree',t};
+ const t=treeAt(c);if(t)return{has:true,kind:'tree',t};if(bushAt(c.x,c.z))return{has:true,kind:'bush'};
  for(const id in game.houses){const h=game.houses[id];if(!onHome(h,px,pz))continue;if(id===me_)return{has:true,kind:'house',id,h};if(vacantHome(id))return may?{has:true,kind:'vacant',id,h}:{why:'Only the mayor can clear an empty home'};return{why:'That\'s '+nameOfId(id)+'\'s home'}}
  for(const id in game.npcHouses){const h=game.npcHouses[id];if(onHome(h,px,pz))return may?{has:true,kind:'npc',id,h}:{why:'Only the mayor can move '+NPCS[id].name+'\'s home'}}
  if(game.civic.th&&Math.abs(game.civic.th.x-px)<4&&Math.abs(game.civic.th.z-pz)<2)return may?{has:true,kind:'th',h:game.civic.th}:{why:'Only the mayor can move the town hall'};
@@ -88,6 +89,7 @@ export function shovelAt(c: any){const px=c.x+.5,pz=c.z+.5,me_=myId(),may=roleOf
 export function liftTree(c: any,t: any){const key=tKey(t),i=game.treeEd.add.findIndex((a)=>a[0]===c.x&&a[1]===c.z);if(i>=0)game.treeEd.add.splice(i,1);else if(!game.treeEd.rm.includes(key))game.treeEd.rm.push(key);dropTree(t);puff(c.x+.5,c.z+.5,'#7bd389',8);srv({t:'tree',op:'remove',x:c.x,z:c.z,base:i<0})}
 export function shovelAct(c: any,st: any,quiet?: boolean){const k=st.kind;
  if(k==='tree'){liftTree(c,st.t);replanThomas()}
+ else if(k==='bush'){game.treeEd.rm.push(c.k);puff(c.x+.5,c.z+.5,'#7bd389',8);srv({t:'tree',op:'remove',x:c.x,z:c.z})}/* remembered like a cleared tree, by its cell */
  else if(k==='fence'){fenceSet(c.x,c.z,null);puff(c.x+.5,c.z+.5,'#c98d5a',6)}
  else if(k==='ground'){game.gOv.delete(c.k);renderGround();puff(c.x+.5,c.z+.5,st.g==='water'?'#ffffff':'#c9a070',6);groundOut(c.x,c.z,null)}
  else{if(quiet)return false;/* buildings only on a single tap, and only after a yes */
@@ -115,7 +117,7 @@ export function updatePathHL(){const q=PERMIT[game.P.eq!];pathHL.visible=!!game.
  const c=pm.aim&&performance.now()-pm.aimT<2500?pm.aim:pathCell(),st=permitAt(q,c),bad=!st.has&&!!st.why,y=groundY(c.x+.5,c.z+.5);pathHL.position.set(c.x+.5,y+.08,c.z+.5);
  const col=bad||st.has?0xd63a2c:0x111111;pathHL.children.slice(0,4).forEach(b=>(b as THREE.Mesh<any, any>).material.color.set(col));pathHL.userData.fill.material.color.set(col);
  pathX.scale.setScalar(1);pathX.rotation.y=0;
- if(st.has){pathX.visible=true;pathX.position.set(c.x+.5,y+(q.tr||st.kind==='tree'?.6:.1),c.z+.5);
+ if(st.has){pathX.visible=true;pathX.position.set(c.x+.5,y+(q.tr||st.kind==='tree'||st.kind==='bush'?.6:.1),c.z+.5);
   if(st.kind==='house'||st.kind==='npc'||st.kind==='vacant'){pathX.position.set(st.h.x,groundY(st.h.x,st.h.z)+4.7,st.h.z);pathX.scale.setScalar(4)}
   else if(st.kind==='th'){pathX.position.set(st.h.x,groundY(st.h.x,st.h.z)+5.4,st.h.z);pathX.scale.setScalar(6)}
   else if(st.kind==='obj'){pathX.position.set(st.o.x,groundY(st.o.x,st.o.z)+.6,st.o.z);pathX.scale.setScalar(st.o.k==='bridge'?3.4:st.o.k==='fountain'?2.6:1.2);pathX.rotation.y=st.o.rot||0}
@@ -123,8 +125,8 @@ export function updatePathHL(){const q=PERMIT[game.P.eq!];pathHL.visible=!!game.
  treeGhost(q.tr&&!st.has&&!st.why?q.tr:null,c.x+.5,y,c.z+.5)}
 /* a red X over what you'd remove */
 export let tGhost: any=null;
-export function treeGhost(kind: string|null,x: number,y: number,z: number){if(tGhost&&tGhost.k!==kind){scene.remove(tGhost.g);tGhost=null}if(!kind)return;
- if(!tGhost){const t=kind==='palm'?palm(0,0,mulberry(7)):tree(0,0,mulberry(7));islandG.remove(t.g);t.g.traverse((o: any)=>{if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.5;o.material.depthWrite=false}});scene.add(t.g);tGhost={k:kind,g:t.g}}
+export function treeGhost(kind: string|null,x: number,y: number,z: number){const sp=kind==='tree'?treeKindAt(x,z):0;/* the see-through tree is the kind that will grow there */if(tGhost&&(tGhost.k!==kind||tGhost.sp!==sp)){scene.remove(tGhost.g);tGhost=null}if(!kind)return;
+ if(!tGhost){const t=kind==='palm'?palm(0,0,mulberry(7)):tree(0,0,mulberry(7),sp);islandG.remove(t.g);t.g.traverse((o: any)=>{if(o.isMesh){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.5;o.material.depthWrite=!!o.material.userData.dither}});scene.add(t.g);tGhost={k:kind,sp,g:t.g}}
  tGhost.g.visible=true;tGhost.g.position.set(x,y,z);tGhost.g.rotation.y=game.P.treeRot||0}
 /* permit mode (hamilton 2026-12-06): holding a permit, the camera rises like placing a house; tap or click a spot to place, tap what's there to X it out, no confirm; keep the finger down to paint a run.
    Phones: a drag that starts on the left half is still the walk stick */
