@@ -90,8 +90,9 @@ const BLANK='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICT
 function lazyPic(a: any,frame: Frame){const S=picSize(),key=headKey(fixApp({...a}))+'|'+frame+S+'m';if(PIC[key])return`src="${PIC[key]}"`;
  const id=PID[key]||(PID[key]='p'+(++pidN));if(!PQ.some(q=>q.id===id))PQ.push({id,run:()=>portrait(a,frame,S,true)});
  if(!pqOn){pqOn=true;requestAnimationFrame(pump)}return`src="${BLANK}" data-pk="${id}"`}
-function pump(){const t0=performance.now();while(PQ.length&&performance.now()-t0<14){const q=PQ.shift()!,url=q.run();document.querySelectorAll<HTMLImageElement>(`img[data-pk="${q.id}"]`).forEach(im=>{im.src=url;im.removeAttribute('data-pk')})}
- if(PQ.length)requestAnimationFrame(pump);else pqOn=false}
+/* the menu pictures render a few at a time between frames, leaving the page free to answer taps (slow machines render one in hundreds of ms) */
+function pump(){if($('#custom').classList.contains('hide')){PQ.length=0;pqOn=false;return}const t0=performance.now();while(PQ.length&&performance.now()-t0<10){const q=PQ.shift()!,ims=document.querySelectorAll<HTMLImageElement>(`img[data-pk="${q.id}"]`);if(!ims.length)continue;/* its tab was left: skip it */const url=q.run();ims.forEach(im=>{im.src=url;im.removeAttribute('data-pk')})}
+ if(PQ.length)setTimeout(pump,Math.min(250,Math.max(30,(performance.now()-t0)*1.5)));else pqOn=false}
 /** Name plates show a little portrait of the player's real head. */
 export const headPic=(a: any)=>portrait(a,'head',128,false);
 
