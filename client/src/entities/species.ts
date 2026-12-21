@@ -16,7 +16,7 @@ export interface RaceDef {
   /** the snout: its size (x, y, z) and centre on the head, or null for a flat face */
   muzzle: [number, number, number, number, number] | null;
   /** inside of the ears: the accent colour, a darker main colour, or the markings colour */
-  inner: 'c2' | 'dark' | 'c1';
+  inner: 'c2' | 'dark' | 'c1' | 'pink';
   /** a little squash or stretch of the whole head */
   head: [number, number, number];
   whiskers?: boolean;
@@ -40,15 +40,15 @@ export const RACES: RaceDef[] = [
   { k: 'dog', n: 'Dog', ears: ['Floppy', 'Long floppy', 'Perky', 'Folded tips', 'Little round', 'Big bat ears'], mouths: M6,
     patterns: [P('plain', 'Solid'), P('spots', 'Dalmatian'), P('patch', 'Eye patch'), P('cap', 'Saddle cap'), P('muzzle', 'Light muzzle'), P('socks', 'Socks')],
     pals: [['#e6b36a', '#fff3df', '#4a3328'], ['#9a6338', '#f2dcc0', '#3a2a24'], ['#f6f1e8', '#c8a27a', '#3a2a2e'], ['#45404c', '#e8d6bd', '#2a2025'], ['#a9adb5', '#f2f2f2', '#3a2a2e'], ['#c8642f', '#fbe7d3', '#4a2e26']],
-    muzzle: [.16, .11, .12, -.17, .35], inner: 'dark', head: [1, 1, 1] },
-  { k: 'rabbit', n: 'Rabbit', ears: ['Tall', 'Lop', 'One flop', 'Short', 'Wide V', 'Curly lop'], mouths: M6,
+    muzzle: [.155, .1, .1, -.17, .35], inner: 'dark', head: [1, 1, 1] },
+  { k: 'rabbit', n: 'Rabbit', ears: ['Tall', 'Lop', 'One flop', 'Short', 'Wide V', 'Curly lop'], mouths: ['Little triangle', 'Heart nose', 'Button nose', 'Wide nose', 'Tiny nose', 'Bean nose'],
     patterns: [P('plain', 'Solid'), P('split', 'Dutch'), P('spots', 'Spotted'), P('cheeks', 'Cheek puffs'), P('darkears', 'Dark ears'), P('blaze', 'Blaze')],
     pals: [['#fbf7f1', '#e9d8cc', '#ff9fb4'], ['#b48a64', '#f6e9da', '#ff9fb4'], ['#b9b6b8', '#f4f1ee', '#ff9fb4'], ['#4a444e', '#f1e9e0', '#ff8fa8'], ['#f1d9b0', '#fff8ea', '#ff9fb4'], ['#f6c1cf', '#fff3f6', '#ff7aa0']],
-    muzzle: [.12, .075, .07, -.15, .375], inner: 'c2', head: [1, 1, 1], whiskers: true },
-  { k: 'horse', n: 'Horse', ears: ['Pointed', 'Short', 'Long', 'Forward', 'Wide set', 'Forelock'], mouths: M6,
+    muzzle: null, inner: 'c2', head: [1, 1, 1], whiskers: true },
+  { k: 'horse', n: 'Horse', ears: ['Perky', 'Little', 'Tall', 'Round', 'Wide set', 'Swept back'], mouths: M6,
     patterns: [P('plain', 'Solid'), P('blaze', 'Blaze'), P('star', 'Star'), P('pinto', 'Pinto'), P('socks', 'Socks'), P('dapple', 'Dapple')],
     pals: [['#b0643a', '#f6e3cf', '#5a3426'], ['#8a5636', '#f0dcc4', '#2a1d22'], ['#e8c27a', '#fff4e0', '#fff1d6'], ['#bfc3c9', '#f4f4f4', '#5b5f68'], ['#3f3946', '#ece4da', '#1f1a22'], ['#f6f2ec', '#d9cfc4', '#b9aea2']],
-    muzzle: [.19, .13, .16, -.19, .33], inner: 'dark', head: [1, 1, 1] },
+    muzzle: [.3, .17, .1, -.19, .33], inner: 'pink', head: [1, 1, 1] },
   { k: 'sheep', n: 'Sheep', ears: ['Side ears', 'Droopy', 'Little', 'Perked', 'Long side', 'Curly horns'], mouths: M6,
     patterns: [P('plain', 'Plain'), P('darkface', 'Dark face'), P('spots', 'Spotted'), P('freckles', 'Freckles'), P('panda', 'Eye patches'), P('socks', 'Socks')],
     pals: [['#f6e8d6', '#fffaf2', '#ff9fb4'], ['#4a4048', '#fbf6ec', '#ff9fb4'], ['#d9b48f', '#f5e6d0', '#e98a9a'], ['#f2d6dc', '#fff0f4', '#ff7aa0'], ['#8a7a70', '#d8cdc2', '#e98a9a'], ['#fbf6ec', '#cdbbe6', '#ff8fc2']],
@@ -57,9 +57,9 @@ export const RACES: RaceDef[] = [
     patterns: [P('plain', 'Solid'), P('muzzle', 'Light muzzle'), P('patch', 'Eye patch'), P('cap', 'Cap'), P('blaze', 'Racing stripe'), P('socks', 'Socks')],
     pals: [['#b4adb0', '#f3eeea', '#ff9fb4'], ['#a98262', '#f4e6d6', '#ff9fb4'], ['#fbf8f3', '#ece3da', '#ff9fb4'], ['#4a444e', '#efe7de', '#ff8fa8'], ['#ead2ad', '#fff7e9', '#ff9fb4'], ['#9fb0c4', '#eef3f8', '#ff9fb4']],
     muzzle: [.11, .08, .1, -.14, .37], inner: 'c2', head: [1, 1, 1], whiskers: true },
-  { k: 'frog', n: 'Frog', ears: ['Smooth', 'Eye bumps', 'Leaf sprout', 'Lily pad cap', 'Little crest', 'Big bumps'],
+  { k: 'frog', n: 'Frog', ears: ['Plain', 'Leaf sprout', 'Lily pad cap', 'Little flower', 'Clover', 'Mushroom cap'],
     mouths: ['Wide smile', 'Happy grin', 'Little smile', 'Tongue out', 'Kitty mouth', 'Little O'],
-    patterns: [P('plain', 'Plain'), P('spots', 'Spotted'), P('tabby', 'Stripes'), P('belly', 'Light belly'), P('freckles', 'Freckles'), P('mask', 'Bandit mask')],
+    patterns: [P('belly', 'Cream belly'), P('spots', 'Spotted'), P('plain', 'Solid'), P('freckles', 'Freckles'), P('tabby', 'Stripes'), P('mask', 'Bandit mask')],
     pals: [['#7cc96b', '#e8f5c8', '#ff8fa8'], ['#a8d65a', '#f2f8d2', '#ff9f43'], ['#4fb8a8', '#dff4ec', '#ffd93d'], ['#f3a0b8', '#fff0f4', '#ff6f9f'], ['#f2d14b', '#fff7d6', '#ff8f43'], ['#6aa7e8', '#e4f0fb', '#ffd93d']],
     muzzle: null, inner: 'c2', head: [1, 1, 1] },
   { k: 'bear', n: 'Bear', ears: ['Round', 'Small round', 'Big round', 'Set high', 'Set wide', 'Teddy'], mouths: M6,
