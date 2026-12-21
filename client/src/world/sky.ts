@@ -11,6 +11,8 @@ import { lerp, clamp, $ } from '../core/util';
 import { sm } from '../camera/camera';
 import { water } from './island';
 import { WXCS, WXU } from './grid';
+import { AREA } from '../area/state';
+import { view } from '../camera/view';
 
 /* ---------- time of day: follows the host's clock ---------- */
 export const TOD: {shift:number,n:number,last:string,hr?:number}={shift:0,n:0,last:''},C3=(c: string | number | THREE.Color | undefined)=>new THREE.Color(c),tmpC=new THREE.Color();
@@ -22,7 +24,7 @@ export const stars=(()=>{const n=500,a=new Float32Array(n*3);for(let i=0;i<n;i++
 export const moon=new THREE.Mesh(new THREE.SphereGeometry(6,20,14),new THREE.MeshBasicMaterial({color:0xfff6dc,fog:false,transparent:true}));
 moon.position.set(-70,80,-90);
 sky.add(moon);
-export function hostMinutes(){const tzo=NET.on&&NET.tzo!=null?NET.tzo:-new Date().getTimezoneOffset();return((Date.now()/60000+tzo+TOD.shift*60)%1440+1440)%1440}
+export function hostMinutes(){if(AREA.lit)return 660;if(AREA.on&&AREA.doc&&AREA.doc.time>=0)return AREA.doc.time;/* an area can stop the clock */const tzo=NET.on&&NET.tzo!=null?NET.tzo:-new Date().getTimezoneOffset();return((Date.now()/60000+tzo+TOD.shift*60)%1440+1440)%1440}
 /* paint the page behind the game (status bar, toolbars, rotation edges) the sky colour so no light-blue bars show */
 export let skyHex='';
 export const themeM=document.querySelector<HTMLMetaElement>('meta[name=theme-color]');
@@ -32,7 +34,7 @@ export function skyPaint(c: THREE.Color){const h='#'+c.getHexString();if(h===sky
 export const WXC={gy:C3('#9fb0bd'),fog:C3('#dfe6ea'),w:C3('#ffffff'),cl:C3('#9aa6b2')},WX: any={k:{c:0,r:0,s:0,f:0,b:0},kind:'sunny',force:null,flash:0,thT:0};
 /* the sound engine reads the weather and the host clock */
 export const wxIsland=()=>(game.island&&game.island.code)||'demo',wxHour=()=>((hostMinutes()/60)+24)%24;
-export const wxNow=()=>wxNowAt(wxIsland(),Date.now(),wxHour(),WX.force);
+export const wxNow=()=>wxNowAt(wxIsland(),Date.now(),wxHour(),AREA.lit?'sunny':(AREA.on&&AREA.doc&&AREA.doc.sky)||WX.force);
 export let wxRain: any=null,wxBow: any=null,wxClouds: any=null;
 export const DUMMY=new THREE.Object3D();
 export function wxInit(){if(wxRain)return;const N=700,g=new THREE.BoxGeometry(.022,.75,.022);g.translate(0,.375,0);
@@ -58,7 +60,7 @@ export function wxTick(dt: number){if(game.mode==='title'||!game.island){if(wxRa
  /* rainbow, across from the afternoon sun, only by day */
  const ba=inside?0:K.b*day;wxBow.visible=ba>.02;if(wxBow.visible){wxBow.material.uniforms.uA.value=ba;wxBow.position.set(cam.position.x+18,-24,cam.position.z-125);wxBow.rotation.set(0,0,0)}
  /* clouds drift slowly; overcast fills the sky and greys them */
- wxClouds.visible=!inside;for(const q of wxClouds.children){q.position.x+=q.userData.sp*dt*(1+K.s*2);if(q.position.x>80)q.position.x-=160;const show=q.userData.i<3+K.c*11;q.visible=show}
+ wxClouds.visible=!inside&&!view.maker;/* they'd drift between the maker's camera and the ground */wxClouds.position.y=AREA.on?14:0;/* clear of the peaks */for(const q of wxClouds.children){q.position.x+=q.userData.sp*dt*(1+K.s*2);if(q.position.x>80)q.position.x-=160;const show=q.userData.i<3+K.c*11;q.visible=show}
  {let j=0;for(const q of wxClouds.children){if(!q.visible||j>=8)continue;const v=WXCS[j++];v.set(q.position.x+6,q.position.z+4,8+q.children.length*1.6)}for(;j<8;j++)WXCS[j].set(0,0,.001);if(WXU)WXU.uCK.value=inside?0:(.13+WX.k.c*.12)*(1-(TOD.n||0))*(1-WX.k.r*.6)}/* softer when it's all overcast (no sun to cast them) */
  wxClouds.userData.m.color.setRGB(1,1,1).lerp(WXC.cl,K.c*.5+K.s*.3).multiplyScalar(lerp(1,.35,TOD.n||0));
  /* storms: now and then the sky flashes, and thunder rolls a moment later */
@@ -82,4 +84,4 @@ export function updateTOD(){const hr=hostMinutes()/60;
   $('#ckD').textContent=dd.toLocaleDateString('en-US',{month:'long',day:'numeric',timeZone:'UTC'});$('#ckW').textContent=dd.toLocaleDateString('en-US',{weekday:'short',timeZone:'UTC'})+'.'}}
 export function sunDir(){const hr=TOD.hr||12;if(TOD.n>.5)return[-14,30,10];const a=clamp((hr-6)/12,0,1)*Math.PI;return[Math.cos(a)*24,Math.max(14,6+Math.sin(a)*26),12]}
 // Testing: [ and ] move the island clock back or forward an hour on this screen only
-addEventListener('keydown',e=>{if((e.target as HTMLElement).tagName==='INPUT'||(e.target as HTMLElement).tagName==='TEXTAREA')return;if(e.code==='BracketLeft')TOD.shift--;if(e.code==='BracketRight')TOD.shift++;if(e.code==='BracketLeft'||e.code==='BracketRight')toast('Island time: '+(updateTOD(),TOD.last))});
+addEventListener('keydown',e=>{if((e.target as HTMLElement).tagName==='INPUT'||(e.target as HTMLElement).tagName==='TEXTAREA'||view.maker)return;if(e.code==='BracketLeft')TOD.shift--;if(e.code==='BracketRight')TOD.shift++;if(e.code==='BracketLeft'||e.code==='BracketRight')toast('Island time: '+(updateTOD(),TOD.last))});

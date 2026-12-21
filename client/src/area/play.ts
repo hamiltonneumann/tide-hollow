@@ -1,0 +1,158 @@
+// Being in an area: its people walk about and talk, doors lead on, chests open once, and healing springs heal.
+import { game } from '../core/state';
+import { $, hash, clamp } from '../core/util';
+import { store } from '../save/store';
+import { animChar } from '../entities/character';
+import { healMe, hpFull, spawnCoins, gainCoins } from '../entities/combat';
+import { resolve } from '../entities/player';
+import { toast, puff, V } from '../entities/critters';
+import { wNow } from '../entities/thomas';
+import { gibberish, sfx } from '../audio/sound';
+import { landY, isSwim } from '../world/terrain';
+import { cam, scene } from '../render/scene';
+import { gW, gH } from '../core/screen';
+import { namePill } from '../ui/chat';
+import { addDrop, freeSlot, takeItem } from '../ui/inventory';
+import { INAME } from '../ui/icons';
+import { AREA, type Live, type LiveNpc } from './state';
+import type { AreaChest, AreaDoor } from './doc';
+import { live, npcs, openLid } from './build';
+import { setSlideDt } from './walk';
+import { goThrough } from './explore';
+
+const near = (x: number, z: number) => Math.hypot(x - game.me!.pos.x, z - game.me!.pos.z);
+
+/* ---------- once only: chests and presents remember who has had them ---------- */
+const gotKey = (id: string) => (game.P.kitCode || '') + '/' + (AREA.id || 'test') + '/' + id;
+const testGot = new Set<string>();
+const hasGot = (id: string): boolean => AREA.test ? testGot.has(id) : ((game.P as any).got || []).includes(gotKey(id));
+function setGot(id: string): void {
+  if (AREA.test) { testGot.add(id); return; }
+  const P = game.P as any; P.got = [...(P.got || []), gotKey(id)].slice(-600); store.set('th_player', P);
+}
+/** Starting a fresh test: every chest is shut again. */
+export const resetGot = (): void => testGot.clear();
+function give(k: string): void {
+  if (!INAME[k]) return;
+  if (freeSlot() < 0 || !takeItem(k)) { addDrop({ id: 'd_' + Date.now().toString(36) + 'g', k, x: game.me!.pos.x, z: game.me!.pos.z + 1, by: 'area' }); toast('Your bag is full, so the ' + INAME[k].toLowerCase() + ' is at your feet'); }
+  else toast('You got: ' + INAME[k] + '!');
+}
+
+/* ---------- talking ---------- */
+let chat: { n: LiveNpc; page: number; t: number } | null = null;
+function say(n: LiveNpc, page: number): void {
+  chat = { n, page, t: 0 }; const b = $('#bubble'), t = n.d.say[page] || '...';
+  b.innerHTML = ''; b.classList.add('named'); b.append(namePill(n.d.name, n.c.shirt), t); b.classList.toggle('more', page < n.d.say.length - 1); b.classList.remove('hide');
+  gibberish(t, n.pos.x, n.pos.z);
+}
+export function endChat(): void { if (chat) { chat = null; $('#bubble').classList.add('hide'); } }
+export function talkTo(n: LiveNpc): void {
+  if (!chat || chat.n !== n) return say(n, 0);
+  if (chat.page < n.d.say.length - 1) return say(n, chat.page + 1);
+  endChat(); if (n.d.gift && !hasGot(n.id)) { setGot(n.id); give(n.d.gift); sfx('tap', 1, 1.5); }
+}
+
+/* ---------- the action button ---------- */
+export interface AreaTarget { area: true; nohit: true; label: string; npc?: LiveNpc; door?: AreaDoor; chest?: Live }
+export function areaTarget(): AreaTarget | null {
+  const me = game.me; if (!me || me.sit || game.indoor || game.hp) return null;
+  let best: AreaTarget | null = null, bd = 99;
+  const offer = (d: number, max: number, t: () => AreaTarget) => { if (d < max && d < bd) { bd = d; best = t(); } };
+  for (const n of npcs) offer(near(n.pos.x, n.pos.z), 1.6 + n.d.size * .9, () => ({ area: true, nohit: true, label: 'talk to ' + n.d.name, npc: n }));
+  for (const L of live.values()) {
+    if (L.kind === 'chest' && !hasGot(L.id)) offer(near(L.x, L.z), 2, () => ({ area: true, nohit: true, label: 'open chest', chest: L }));
+    else if (L.kind === 'door') { const d = AREA.doc!.doors.find(q => q.i === L.id); if (d) offer(near(L.x, L.z), 1.9, () => ({ area: true, nohit: true, label: 'go through', door: d })); }
+  }
+  return best;
+}
+export function areaAct(t: AreaTarget): void {
+  if (t.npc) talkTo(t.npc); else if (t.door) goThrough(t.door);
+  else if (t.chest) {
+    const d = AREA.doc!.chests.find(c => c.i === t.chest!.id) as AreaChest | undefined; if (!d) return;
+    setGot(d.i); const y = landY(d.x, d.z); lids.set(d.i, 0); puff(d.x, d.z, '#ffc93c', 16); sfx('whack', .6, 1.6);
+    if (d.coins) { const n = Math.min(12, d.coins); spawnCoins(d.x, y + .8, d.z, n); if (d.coins > n) { gainCoins(d.coins - n); toast('+' + d.coins + ' coins!'); } }
+    if (d.item) give(d.item);
+  }
+}
+/** Lids on their way up: how far open each is, 0 to 1. */
+const lids = new Map<string, number>();
+
+/* ---------- each frame ---------- */
+const WALK = 1.15;
+/** Where someone who wanders is right now. It comes from the shared clock, so everyone sees them in the same place. */
+export function stroll(d: { i: string; x: number; z: number; rad: number }, t: number): { x: number; z: number; yaw: number; moving: boolean } {
+  const T = d.rad * 2 / WALK + 5, off = hash(d.i) % 1000 / 1000 * T, n = Math.floor((t + off) / T), u = t + off - n * T;
+  const spot = (k: number) => { const a = hash(d.i + ':' + k) % 6283 / 1000, r = d.rad * Math.sqrt(hash(k + '.' + d.i) % 1000 / 1000), x = d.x + Math.cos(a) * r, z = d.z + Math.sin(a) * r; return isSwim(x, z) || Math.abs(landY(x, z) - landY(d.x, d.z)) > r * .8 + .3 ? { x: d.x, z: d.z } : { x, z }; };
+  const a = spot(n), b = spot(n + 1), L = Math.hypot(b.x - a.x, b.z - a.z), k = L < .01 ? 1 : Math.min(1, u * WALK / L);
+  return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, yaw: Math.atan2(b.x - a.x, b.z - a.z), moving: k < 1 };
+}
+const turn = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * Math.min(1, k);
+function npcTick(n: LiveNpc, dt: number): void {
+  const me = game.mode === 'play' ? game.me : null, d = n.d, dist = me ? near(n.pos.x, n.pos.z) : 99, talking = !!chat && chat.n === n;
+  const far = Math.hypot(n.pos.x - cam.position.x, n.pos.z - cam.position.z) > 55; if (far === !!n.c.g.parent) { if (far) scene.remove(n.c.g); else scene.add(n.c.g); }
+  let moving = false;
+  if (d.act === 'walk' && !talking) {
+    const s = stroll(d, wNow() / 1000), [x, z] = resolve(s.x, s.z, .35), gap = Math.hypot(x - n.pos.x, z - n.pos.z);
+    // after a chat they catch up at a brisk walk; from far off they're simply there
+    const k = gap > 8 || far ? 1 : Math.min(1, WALK * (s.moving && gap < .3 ? 1.6 : 2) * dt / (gap || 1));
+    moving = gap > .02; n.pos.x += (x - n.pos.x) * k; n.pos.z += (z - n.pos.z) * k; n.pos.y = landY(n.pos.x, n.pos.z); n.x = n.pos.x; n.z = n.pos.z;
+    if (moving) n.yaw = turn(n.yaw, gap > .3 ? Math.atan2(x - n.pos.x, z - n.pos.z) : s.yaw, dt * 7);
+  }
+  if (far) return;
+  if (!n.sit) { if (talking || (dist < 2.6 && !moving)) n.yaw = turn(n.yaw, Math.atan2(me!.pos.x - n.pos.x, me!.pos.z - n.pos.z), dt * 7); else if (d.act !== 'walk') n.yaw = turn(n.yaw, d.r, dt * 3); }
+  n.c.g.position.copy(n.pos); n.c.g.rotation.y = n.yaw; animChar(n.c, dt, moving, moving ? .45 : 0);
+}
+
+const inZone = new Set<string>(); let healT = 0, armed = false, wasOn = false, cull = 0;
+/** Arriving: nothing goes off just because you landed on it. */
+export function arrive(): void { armed = false; inZone.clear(); endChat(); lids.clear(); for (const L of live.values()) if (L.kind === 'chest') openLid(L, hasGot(L.id)); }
+
+const tags: HTMLElement[] = [];
+/** Small floating labels: where a door goes, and three dots over someone with something to say. */
+function labels(): void {
+  let n = 0; const me = game.me, on = AREA.on && game.mode === 'play' && me && !game.mapOpen && !game.paused && game.P.eq !== 'camera';
+  const put = (text: string, x: number, y: number, z: number, cls: string) => {
+    V.set(x, y, z).project(cam); if (V.z > 1) return; let e = tags[n]; if (!e) { e = document.createElement('div'); $('#says').appendChild(e); tags.push(e); } n++;
+    if (e.textContent !== text) e.textContent = text; e.className = 'atag ' + cls; e.style.left = (V.x * .5 + .5) * gW() + 'px'; e.style.top = (-V.y * .5 + .5) * gH() + 'px';
+  };
+  if (on) for (const L of live.values()) {
+    if (L.kind === 'door') { const d = AREA.doc!.doors.find(q => q.i === L.id); if (d && d.name && near(d.x, d.z) < 11) put(d.name, d.x, L.g.position.y + (d.look === 'none' ? 1.6 : 3.7), d.z, ''); }
+    else if (L.kind === 'npc') { const p = L as LiveNpc; if (p.d.say.length && !(chat && chat.n === p) && near(p.pos.x, p.pos.z) < 5) put('…', p.pos.x, p.pos.y + 2.15 * (p.c.h || 1) * p.d.size, p.pos.z, 'dots'); }
+  }
+  for (let i = n; i < tags.length; i++) tags[i].className = 'atag hide';
+}
+let bigT: ReturnType<typeof setTimeout> | 0 = 0;
+/** A place name across the screen for a moment. */
+export function bigTitle(text: string, sub = ''): void {
+  let e = document.getElementById('areaT'); if (!e) { e = document.createElement('div'); e.id = 'areaT'; $('#app').appendChild(e); }
+  e.innerHTML = ''; const h = document.createElement('b'), s = document.createElement('span'); h.textContent = text; s.textContent = sub; e.append(h, s); e.classList.remove('on'); void e.offsetWidth; e.classList.add('on');
+  if (bigT) clearTimeout(bigT); bigT = setTimeout(() => e!.classList.remove('on'), 3400);
+}
+
+export function areaTick(dt: number): void {
+  if (!AREA.on || !AREA.doc) { if (wasOn) { wasOn = false; endChat(); labels(); } return; }
+  wasOn = true; setSlideDt(dt);
+  for (const n of npcs) npcTick(n, dt);
+  if ((cull -= dt) <= 0) { // small things far away aren't drawn
+    cull = .3; const far = game.mode === 'maker' ? 90 : 46;
+    for (const L of live.values()) if (L.kind !== 'npc' && L.r < 2.2) L.g.visible = Math.hypot(L.x - cam.position.x, L.z - cam.position.z) < far;
+  }
+  for (const L of live.values()) if (L.tick && L.g.visible) L.tick(game.T);
+  for (const [id, k] of lids) { const L = live.get(id), l = L && L.g.getObjectByName('lid'); if (!l || k >= 1) { lids.delete(id); continue; } const u = Math.min(1, k + dt * 3); l.rotation.x = -1.9 * (1 - (1 - u) * (1 - u)); lids.set(id, u); }
+  labels();
+  const me = game.me; if (game.mode !== 'play' || !me) { endChat(); return; }
+  if (chat) {
+    chat.t += dt; const n = chat.n; if (near(n.pos.x, n.pos.z) > 4.5 || chat.t > 25) { endChat(); } else {
+      V.set(n.pos.x, n.pos.y + (n.d.act === 'sit' ? 1.5 : 1.95) * (n.c.h || 1) * n.d.size, n.pos.z).project(cam); const b = $('#bubble'), w = b.offsetWidth, hx = (V.x * .5 + .5) * gW(), cx = clamp(hx, w / 2 + 14, gW() - w / 2 - 14);
+      b.style.left = cx + 'px'; b.style.top = Math.max(game.SAFE_T + 16 + b.offsetHeight, (-V.y * .5 + .5) * gH() - 6) + 'px'; b.style.setProperty('--tx', clamp(hx - (cx - w / 2), 26, w - 26) + 'px');
+    }
+  }
+  if (game.paused) return;
+  // walking right into a doorway takes you through, once you've been clear of every door since you arrived
+  let clear = true; for (const d of AREA.doc.doors) { const q = near(d.x, d.z); if (q < 2) clear = false; if (armed && q < .8) { armed = false; goThrough(d); return; } } if (clear) armed = true;
+  for (const z of AREA.doc.zones) {
+    const inside = near(z.x, z.z) < z.rad;
+    if (inside && !inZone.has(z.i)) { inZone.add(z.i); if (z.k === 'title' && z.text) bigTitle(z.text); } else if (!inside && near(z.x, z.z) > z.rad + 2) inZone.delete(z.i);
+    if (inside && z.k === 'heal' && !hpFull() && (healT -= dt) <= 0) { healT = 1.2; healMe(10); puff(me.pos.x, me.pos.z, '#6dffa8', 8); }
+  }
+}

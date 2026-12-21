@@ -6,21 +6,26 @@ import { cam } from '../render/scene';
 import { V } from './critters';
 import { talkThomas } from './thomas';
 import { onFigure } from '../core/util';
+import { AREA } from '../area/state';
+import { npcs } from '../area/build';
+import { talkTo } from '../area/play';
 
 /** How close (in metres) you need to be for a tap on an islander to start a chat (the "talk to" prompt shows at 2.4). */
 export const NPC_TAP_RANGE = 3.6;
 
-/** The islander under game point g (from gp()) who is close enough to chat to, if any. */
-export function npcAt(g: { x: number; y: number }): { talk: () => void } | null {
-  const th = game.thomas, me = game.me;
-  if (!th || !me || game.mode !== 'play' || game.paused || game.indoor || game.hall || game.mapOpen) return null;
-  if (!th.c.g.visible || th.flee > 0) return null;
-  if (Math.hypot(th.pos.x - me.pos.x, th.pos.z - me.pos.z) > NPC_TAP_RANGE) return null;
-  const top = (th.c.h || .9) * 1.15, w = gW(), hh = gH();
-  V.set(th.pos.x, th.c.g.position.y, th.pos.z).project(cam);
-  if (V.z > 1) return null; /* behind the camera */
+/** Is game point g on this islander, and are they close enough to chat to? */
+function on(g: { x: number; y: number }, c: any, x: number, z: number): boolean {
+  const me = game.me!; if (!c.g.visible || !c.g.parent || Math.hypot(x - me.pos.x, z - me.pos.z) > NPC_TAP_RANGE) return false;
+  const top = (c.h || .9) * 1.15, w = gW(), hh = gH();
+  V.set(x, c.g.position.y, z).project(cam);
+  if (V.z > 1) return false; /* behind the camera */
   const fx = (V.x * .5 + .5) * w, fy = (-V.y * .5 + .5) * hh;
-  V.set(th.pos.x, th.c.g.position.y + top, th.pos.z).project(cam);
-  const hx = (V.x * .5 + .5) * w, hy = (-V.y * .5 + .5) * hh;
-  return onFigure(g.x, g.y, fx, fy, hx, hy) ? { talk: talkThomas } : null;
+  V.set(x, c.g.position.y + top, z).project(cam);
+  return onFigure(g.x, g.y, fx, fy, (V.x * .5 + .5) * w, (-V.y * .5 + .5) * hh);
+}
+/** The islander under game point g (from gp()) who is close enough to chat to, if any: Thomas, or someone living in an area. */
+export function npcAt(g: { x: number; y: number }): { talk: () => void } | null {
+  const th = game.thomas; if (!game.me || game.mode !== 'play' || game.paused || game.indoor || game.hall || game.mapOpen) return null;
+  if (AREA.on) { const n = npcs.find(q => on(g, q.c, q.pos.x, q.pos.z)); return n ? { talk: () => talkTo(n) } : null; }
+  return th && !(th.flee > 0) && on(g, th.c, th.pos.x, th.pos.z) ? { talk: talkThomas } : null;
 }

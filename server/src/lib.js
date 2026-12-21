@@ -32,6 +32,12 @@ export function appFromRow(l) {
   return { height: +l.height || 1, head: l.head, skin: l.skin, hair: l.hair, hairC: l.hair_color, brows: l.brows, gender: l.eyes === 'girl' ? 'girl' : 'boy', eyeC: l.eye_color,
     nose: l.nose, top: l.top, topC: l.top_color, botC: l.bottom_color, shoeC: l.shoe_color, ...creatorFrom(l.eyewear) };
 }
+/** Who may open the world maker: the player ids listed in the MAKER_IDS setting. With nobody listed, nobody can. */
+export function isMaker(env, pid) { return !!pid && String(env.MAKER_IDS || '').split(/[\s,]+/).filter(Boolean).includes(pid); }
+export const AREA_ID = /^[a-z0-9]{6,20}$/;
+export const AREA_MAX = 500000; // characters of JSON in one area
+/** What an area made in the world maker is called on lists. The game tidies the rest when it loads it (client/src/area/doc.ts). */
+export function areaHead(doc) { const t = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n); return { name: t(doc && doc.name, 28) || 'New area', blurb: t(doc && doc.blurb, 90), listed: !doc || doc.listed !== false }; }
 export function isAdmin(role) { return role === 'mayor' || role === 'co_mayor'; }
 export function memberFromRow(m) {
   const num = v => (v === '' || v == null || !Number.isFinite(+v)) ? null : +v;

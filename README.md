@@ -10,7 +10,7 @@ A cosy, landscape-only island game prototype. You create an account, build your 
 
 ## Layout
 
-- `client/`: the game. `client/index.html` holds the page and styles. The game code is strict TypeScript with three.js r128 from npm, in `client/src/`: `main.ts` boots the game and runs the frame loop, and the rest is split by area into `core/` (shared state, helpers, input), `save/` (device storage), `net/` (server protocol, online rooms, offline play), `render/` (renderer, lights, materials, effects), `world/` (terrain, ground, weather, buildings), `flora/` (grass, bushes and trees, from Christian Reed's Forest walk), `entities/` (characters, Thomas, critters), `camera/`, `audio/`, `town/` (roles and meetings), `ui/` (menus and panels) and `flow/` (title and island entry). `scripts/` holds the tools used to split `main.ts` and the load-order check run by the build, and `client/public/` the icons and manifest
+- `client/`: the game. `client/index.html` holds the page and styles. The game code is strict TypeScript with three.js r128 from npm, in `client/src/`: `main.ts` boots the game and runs the frame loop, and the rest is split by area into `core/` (shared state, helpers, input), `save/` (device storage), `net/` (server protocol, online rooms, offline play), `render/` (renderer, lights, materials, effects), `world/` (terrain, ground, weather, buildings), `flora/` (grass, bushes and trees, from Christian Reed's Forest walk), `entities/` (characters, Thomas, critters), `camera/`, `audio/`, `town/` (roles and meetings), `area/` (areas built in the world maker: terrain, objects, people), `maker/` (the world maker itself), `ui/` (menus and panels) and `flow/` (title and island entry). `scripts/` holds the tools used to split `main.ts` and the load-order check run by the build, and `client/public/` the icons and manifest
 - `package.json`, `vite.config.ts`, `tsconfig.json`: the build. `npm run dev` plays it locally, `npm test` runs the tests in `client/test/`, `npm run build` type-checks, tests and writes `dist/`; after a build, `npm run e2e` plays the game in a browser against the local Worker (`e2e/`, also run on every pull request)
 - `server/`: Cloudflare Worker + Durable Object room server ([server/README.md](server/README.md))
 - `apps-script/`: Google Sheets database script ([apps-script/README.md](apps-script/README.md))
@@ -36,6 +36,9 @@ A cosy, landscape-only island game prototype. You create an account, build your 
 - Simulated friends (offline demo) to test joining, leaving and host-key handoff
 - Share-your-island screen with a friendly invite
 - Saving is automatic: player progress when you leave, the island when the last player leaves and every 3 minutes
+
+- Areas: places built in the world maker that players reach from the compass button (Explore), in their own copy per island. They have real hills and lakes, placed enemies, people, chests, doors and title spots
+- World maker: an editor for areas (`client/src/maker/`, a separate download), open only to the player ids in `MAKER_IDS` in `server/wrangler.jsonc`; the server checks on every request. Add `?maker` to the address to see your own player id
 
 ## Next steps
 

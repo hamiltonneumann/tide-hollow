@@ -28,7 +28,7 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
-      command: `npx wrangler dev -c wrangler.test.jsonc --port ${PORT} --ip 127.0.0.1 --var GOOGLE_CLIENT_ID: --var SHEETS_URL:http://127.0.0.1:${SHEETS_PORT}/ --var SHEETS_SECRET:e2e-local`,
+      command: `npx wrangler dev -c wrangler.test.jsonc --port ${PORT} --ip 127.0.0.1 --var GOOGLE_CLIENT_ID: --var SHEETS_URL:http://127.0.0.1:${SHEETS_PORT}/ --var SHEETS_SECRET:e2e-local --var MAKER_IDS:p_e2emaker`,
       cwd: 'server',
       url: `http://127.0.0.1:${PORT}/api/health`,
       timeout: 120_000,

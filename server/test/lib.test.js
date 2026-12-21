@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { packGround, unpackGround, rotOf, clean, normCode, signToken, verifyToken, TOKEN_DAYS, appFromRow, lookRow, memberFromRow, isAdmin } from '../src/lib.js';
+import { packGround, unpackGround, rotOf, clean, normCode, signToken, verifyToken, TOKEN_DAYS, appFromRow, lookRow, memberFromRow, isAdmin, isMaker, areaHead } from '../src/lib.js';
 import { unpackGround as clientUnpack } from '../../client/src/world/ground';
 
 const env = { SHEETS_SECRET: 'test-secret' };
@@ -110,5 +110,16 @@ describe('sheet rows', () => {
     expect(isAdmin('mayor')).toBe(true);
     expect(isAdmin('co_mayor')).toBe(true);
     expect(isAdmin('islander')).toBe(false);
+  });
+});
+
+describe('world maker', () => {
+  it('lets in only the players named in MAKER_IDS', () => {
+    expect(isMaker({ MAKER_IDS: 'p_one, p_two' }, 'p_two')).toBe(true);
+    for (const [ids, pid] of [['p_one', 'p_on'], ['p_one', ''], ['', ''], [undefined, 'p_one'], ['', 'p_one']]) expect(isMaker({ MAKER_IDS: ids }, pid)).toBe(false);
+  });
+  it('lists an area by name, and trims what it shows', () => {
+    const h = areaHead({ name: 'x'.repeat(200), blurb: 'y'.repeat(500), listed: true, objs: [1, 2] });
+    expect(h.name.length).toBeLessThanOrEqual(28); expect(h.blurb.length).toBeLessThanOrEqual(90); expect(h.objs).toBeUndefined();
   });
 });

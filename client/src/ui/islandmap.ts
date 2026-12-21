@@ -5,6 +5,8 @@ import { MW, MK, MH, MAPW, MAPH, mapLook } from './map';
 import { tm, mesh } from '../render/materials';
 import { $, mulberry, clamp } from '../core/util';
 import { NET } from '../net/room';
+import { AREA, waterAt } from '../area/state';
+import { gType as gKind } from '../world/grid';
 import { shapeF, SWIM_MAX, landY, DOCK_L, groundY } from '../world/terrain';
 import { vacantHome } from '../world/houses';
 import { gW, gH } from '../core/screen';
@@ -42,8 +44,16 @@ addEventListener('keydown',e=>{if((e.target as HTMLElement).tagName==='INPUT'||(
 export const MS=5.15,MCX=MW/2,MCY=MH/2+16,mX=(x: number)=>MCX+x*MS,mY=(z: number)=>MCY+z*MS;
 export function mapFont(px: number,w: number){return(w||700)+' '+px+'px '+getComputedStyle(document.body).fontFamily}
 export function islandPath(x: CanvasRenderingContext2D,r: number){x.beginPath();for(let i=0;i<=120;i++){const a=i/120*Math.PI*2,R=r*shapeF(a);i?x.lineTo(mX(Math.cos(a)*R),mY(Math.sin(a)*R)):x.moveTo(mX(Math.cos(a)*R),mY(Math.sin(a)*R))}x.closePath()}
+/** An area's map: its real ground, shaded by the hills, with its trees, doors and people. */
+function areaMap(cv: HTMLCanvasElement,x: CanvasRenderingContext2D){const N=192,s=document.createElement('canvas');s.width=s.height=N;const q=s.getContext('2d')!,im=q.createImageData(N,N),C=new THREE.Color(),W=[[143,216,226],[181,233,238]],col: Record<number,string>={1:'#ffe1a0',2:'#7fd86a',3:'#b98a5e',4:'#b9b3ab',5:'#94877f',6:'#f4f8ff',7:'#7a5640'};
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){const X=(i+.5)/2-48,Z=(j+.5)/2-48,y=landY(X,Z),w=waterAt(X,Z),o=(j*N+i)*4;if(w>y){const c=W[w-y>1?0:1];im.data.set([c[0],c[1],c[2],255],o);continue}
+  C.set(col[gKind(X,Z)]||'#7fd86a');const k=1+clamp((y-landY(X+.6,Z+.6))*.35,-.45,.3);im.data.set([C.r*255*k,C.g*255*k,C.b*255*k,255],o)}q.putImageData(im,0,0);
+ x.fillStyle='#f3e2b8';x.fillRect(0,0,MW,MH);x.save();x.beginPath();x.rect(22,22,MW-44,MH-44);x.clip();x.fillStyle=AREA.doc&&AREA.doc.sea?'#8fd8e2':'#9fce7c';x.fillRect(0,0,MW,MH);x.drawImage(s,mX(-48),mY(-48),96*MS,96*MS);
+ for(const t of game.trees){x.fillStyle='#2e9e5b';x.strokeStyle='#3a2342';x.lineWidth=1.5;x.beginPath();x.arc(mX(t.x),mY(t.z),5,0,7);x.fill();x.stroke()}
+ if(AREA.doc)for(const d of AREA.doc.doors){if(d.look==='none')continue;x.fillStyle=d.col;x.strokeStyle='#3a2342';x.lineWidth=2;x.beginPath();x.arc(mX(d.x),mY(d.z),8,0,7);x.fill();x.stroke()}
+ x.restore();x.strokeStyle='#3a2342';x.lineWidth=2.5;x.strokeRect(22,22,MW-44,MH-44)}
 export function mapBase(){const key=(game.island&&game.island.seed)+'|'+game.mapV+'|'+signs.length+'|'+signs.map(g=>g.x.toFixed(1)).join();if(mapBaseCv&&key===mapBaseKey)return mapBaseCv;mapBaseKey=key;
- const cv=mapBaseCv||document.createElement('canvas');cv.width=MW;cv.height=MH;const x=cv.getContext('2d')!,rr=mulberry(7);
+ const cv=mapBaseCv||document.createElement('canvas');cv.width=MW;cv.height=MH;const x=cv.getContext('2d')!,rr=mulberry(7);if(AREA.on){areaMap(cv,x);return mapBaseCv=cv}
  x.fillStyle='#f3e2b8';x.fillRect(0,0,MW,MH);for(let i=0;i<900;i++){x.fillStyle=`rgba(${rr()<.5?'120,80,30':'255,255,255'},${.03+rr()*.06})`;x.fillRect(rr()*MW,rr()*MH,1+rr()*3,1+rr()*3)}
  // sea, with the swimmable shallows a paler band
  x.save();x.beginPath();x.roundRect?x.roundRect(22,22,MW-44,MH-44,18):x.rect(22,22,MW-44,MH-44);x.clip();x.fillStyle='#8fd8e2';x.fillRect(0,0,MW,MH);

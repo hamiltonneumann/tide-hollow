@@ -16,6 +16,9 @@ export const view = {
   aim: 0,
   aimYaw: 0,
   aimPitch: 0,
+  /** The world maker's own camera while it's open, and the spot it looks at (the grass and shadows gather there). */
+  maker: null as null | ((c: any, dt: number) => void),
+  focus: null as null | { x: number; y: number; z: number },
   /** Which way the outdoor camera faces, in radians (0 = the usual view, looking north). It follows the way you run. */
   yaw: 0,
   /** The frame your stick and keys are read in. While you hold a direction it eases smoothly round to the camera,

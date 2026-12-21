@@ -31,6 +31,8 @@ import { setCivic } from '../world/fence';
 import { INAME } from '../ui/icons';
 import { ITEM_ID, ID_ITEM, EMOTES, REACTS } from '../entities/actions';
 import type { Member } from '../core/types';
+import { AREA } from '../area/state';
+import { arrived, greet } from '../area/explore';
 
 /* ---------- network (room server) ---------- */
 export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,yaw:0,t:0},statT:0,
@@ -53,22 +55,23 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
    if(!mvd&&!L.moving&&dt<.1)return}
   const ox=game.indoor?game.RM!.x:0,oz=game.indoor?game.RM!.z:0;this.ws.send(encodeMove(game.me.pos.x-ox,game.me.pos.z-oz,game.me.yaw,vx,vz));/* 12 bytes */Object.assign(L,{x:game.me.pos.x,z:game.me.pos.z,yaw:game.me.yaw,t:n,moving:mvd,vx,vz})},
  close(){const w=this.ws;this.ws=null;if(w)try{w.close(1000,'leave')}catch(e: any){}},
- connect(code: string,name: string){this.close();this.code=code;this.last={x:0,z:0,yaw:0,t:0,vx:0,vz:0};$('#title').classList.add('hide');name=name||(DB.islands()[code]||{}).name;toast('Rowing to '+(name||'the island')+'…');
-  const ws=new WebSocket(roomUrl(code));ws.binaryType='arraybuffer';this.ws=ws;
+ connect(code: string,name: string,area=''){this.close();this.code=code;this.area=area;this.last={x:0,z:0,yaw:0,t:0,vx:0,vz:0};$('#title').classList.add('hide');name=name||(DB.islands()[code]||{}).name;if(!area)toast('Rowing to '+(name||'the island')+'…');
+  const ws=new WebSocket(roomUrl(code,area));ws.binaryType='arraybuffer';this.ws=ws;
   ws.onopen=()=>ws.send(JSON.stringify({t:'hello',home:myHome(),tzo:-new Date().getTimezoneOffset(),eq:game.P.eq?ITEM_ID[game.P.eq]:0,token:this.token,name:game.P.username||'New islander',app:game.P.app,level:game.P.level,xp:game.P.xp}));
   ws.onmessage=e=>{if(ws!==this.ws)return;const d=e.data;
    if(typeof d!=='string'){const a=decodeBinary(d);if(!a)return;const b=game.bots.find(q=>q.net&&q.slot===a.slot);if(!b)return;/* binary: [kind, slot, ...] */
     if(a.kind==='move'){const R0=b.inside?roomOf(b.room):null;b.tx=a.x+(R0?R0.x:0);b.tz=a.z+(R0?R0.z:0);if(b.snap){b.snap=false;b.pos.set(b.tx,groundY(b.tx,b.tz),b.tz);b.c.g.position.copy(b.pos)}b.tyaw=a.yaw;b.vx=a.vx;b.vz=a.vz;b.t0=performance.now()}
     else netFx(b,a.k,a.arg);return}
    const m=parseMessage(d);if(!m)return;this.on_(m)};
-  ws.onclose=ev=>{if(ws!==this.ws)return;this.ws=null;if(ev.reason==='auth'){this.signOut();toast('Please sign in again');game.island=null;if(game.me){scene.remove(game.me.c.g);game.me=null}return showTitle()}if(game.island&&game.mode!=='title'){toast(closeReasonText(ev.reason));leaveIsland()}else showTitle()}},
+  ws.onclose=ev=>{if(ws!==this.ws)return;this.ws=null;if(area&&ev.reason==='no_area'&&game.island){/* it was taken down a moment ago: home instead */toast('That area isn\'t open any more');return AREA.on?this.connect(code,name):this.connect(code,name)}if(ev.reason==='auth'){this.signOut();toast('Please sign in again');game.island=null;if(game.me){scene.remove(game.me.c.g);game.me=null}return showTitle()}if(game.island&&game.mode!=='title'){toast(closeReasonText(ev.reason));leaveIsland()}else showTitle()}},
  on_(m: any){
-  if(m.t==='error'){if(m.error==='auth')return;if(m.error==='banned'){toast('You\'re banned from this island.');return}if(m.error==='full')toast('That island is full (4 of 4)');else if(m.error==='no_island'||m.error==='deleted'){const n=(DB.islands()[NET.code]||{}).name;DB.dropIsland(NET.code);toast(m.error==='deleted'&&n?n+' was deleted by its mayor':n?n+' isn\'t there any more':'No island has that code')}else toast('The island could not load. Try again.');return}
-  if(m.t==='welcome'){if(m.tzo!=null)this.tzo=m.tzo;if(m.now)this.skew=m.now-Date.now();const is={...m.island,items:m.items};DB.putIsland({...is,owner:is.owner,last:Date.now(),items:[]});loadIsland(is);game.hostId=m.host;
+  if(m.t==='error'){if(m.error==='auth'||m.error==='no_area')return;if(m.error==='banned'){toast('You\'re banned from this island.');return}if(m.error==='full')toast('That island is full (4 of 4)');else if(m.error==='no_island'||m.error==='deleted'){const n=(DB.islands()[NET.code]||{}).name;DB.dropIsland(NET.code);toast(m.error==='deleted'&&n?n+' was deleted by its mayor':n?n+' isn\'t there any more':'No island has that code')}else toast('The island could not load. Try again.');return}
+  if(m.t==='welcome'){if(m.tzo!=null)this.tzo=m.tzo;if(m.now)this.skew=m.now-Date.now();const is={...m.island,items:m.items};DB.putIsland({...is,owner:is.owner,last:Date.now(),items:[]});loadIsland(is,false,m.area);game.hostId=m.host;
    for(const p of m.players){if(p.id===this.pid){game.party.push({id:p.id,you:true});this.slot=p.s}else netAdd(p,true)}
    for(const it of m.drops||[])addDrop(it);
+   if(m.area){makeMe();toSpawn();startPlay();arrived();greet();return}/* an area: no town, no Thomas, straight in */
    setRoles(m.owner,m.members);setCivic(m.civic||{});
-   makeMe();if(m.intro_needed||!game.P.username)intro();else{toSpawn();toast('Back on '+is.name);startPlay()}
+   makeMe();if(m.intro_needed||!game.P.username)intro();else{toSpawn();toast('Back on '+is.name);startPlay()}arrived();
    const h=hostOf();if(h&&!h.you)setTimeout(()=>toast(h.name+' is hosting. Say hi!'),600);return}
   if(!game.island)return;
   const who=(id: string)=>game.party.find(p=>p.id===id&&!p.you);
@@ -80,7 +83,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
   if(m.t==='pick'){const d=removeDrop(m.id);if(m.ok){if(!takeItem(m.k))NET.send({t:'drop',...{id:'d_'+Date.now().toString(36)+'r',k:m.k,x:game.me!.pos.x,z:game.me!.pos.z}})}else if(d)toast('Someone grabbed it first')}
   if(m.t==='sign'&&SIGNS_ON){if(m.op==='add'&&!signs.some(s=>s.id===m.item.id))addSign(m.item,true);const s=signs.find(q=>q.id===m.id);if(s&&m.op==='edit')retextSign(s,m.text);if(s&&m.op==='remove')dropSign(s)}
   if(m.t==='look'){const b=who(m.id);if(b){b.app=m.app;b.name=m.name;scene.remove(b.c.g);const hk=b.c.heldK;b.c=buildChar(b.app,b.name);setHeld(b.c,hk);b.c.g.position.copy(b.pos);scene.add(b.c.g);renderHUD()}}
-  if(m.t==='chat'){const b=who(m.id);if(b){sayOver(b,m.text);if(wantsFollow(b,m.text)&&!(game.thomas!.talk>0))startFollow(b)}}
+  if(m.t==='chat'){const b=who(m.id);if(b){sayOver(b,m.text);if(wantsFollow(b,m.text)&&game.thomas&&!(game.thomas.talk>0))startFollow(b)}}
   if(m.t==='thomas')thomasHear(m);
   if(m.t==='thsay'&&game.thomas&&m.text){const q=game.party.find(p=>p.id===m.id&&!p.you);if(!(game.thomas.talk>0)){sayOver(game.thomas,m.text,170);game.thomas.listen=Math.min(9,2.5+m.text.length*.06);if(q)game.thomas.listenTo=q}}/* his lines to another player: a bubble over his head, he looks at them (your own close-up chat wins) */
   if(m.t==='island_name'&&game.island){game.island.name=m.name;const d=DB.islands()[game.island.code];if(d){d.name=m.name;DB.putIsland(d)}renderHUD();toast('The island is now called '+m.name)}

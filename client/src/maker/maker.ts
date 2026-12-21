@@ -1,0 +1,450 @@
+// The world maker: hamilton's own editor for areas. Shape the land, place everything, set out enemies and people, try it
+// out, publish it. It loads only for an account the server lists as a maker, and the server checks again on every save.
+import * as THREE from 'three';
+import './maker.css';
+import { game } from '../core/state';
+import { $, clamp } from '../core/util';
+import { keys, gp } from '../core/keys';
+import { gW, gH } from '../core/screen';
+import { cv, cam, scene } from '../render/scene';
+import { view } from '../camera/view';
+import { NET } from '../net/room';
+import { store } from '../save/store';
+import { loadIsland } from '../flow/titletown';
+import { showTitle, hideGameUI, startPlay } from '../flow/flow';
+import { closeModals } from '../ui/modals';
+import { makeMe } from '../entities/player';
+import { toSpawn } from '../world/grid';
+import { landY } from '../world/terrain';
+import { toast } from '../entities/critters';
+import { buildChar, setHeld } from '../entities/character';
+import { randomApp, wearOutfit, WEAPON_ACCENT, HAIRS, SKIN, HAIRC, WEAR, wearPal, outfitPalOf } from '../entities/appearance';
+import { RACES, raceOf, EYES, OUTFIT_PALS } from '../entities/species';
+import { INAME } from '../ui/icons';
+import { FENCE_COL } from '../world/fence';
+import { AREA, waterAt } from '../area/state';
+import { foes } from '../entities/combat';
+import { KINDS, ENEMIES, STARTS, MAX, newId, startDoc, tidyDoc, tidyFoe, tidyNpc, packHeights, packKinds, packWater, type AreaDoc, type AreaFoe, type AreaNpc, type AreaObj, type AreaDoor, type AreaChest, type AreaZone } from '../area/doc';
+import { live, syncArea, npcApp, drawRim } from '../area/build';
+import { water } from '../world/island';
+import { CATS, catalogue, propMesh, propCols, type Cat } from '../area/props';
+import { resetGot, endChat } from '../area/play';
+import { G } from '../world/terrain';
+import { groundUnder, sculpt, ramp, begin, settle, showAll, paintCells, paintAll, dig, dry, flood, steepness, type LandTool, type WaterTool } from './terrain';
+import { el, button, buttons, slider, toggle, choose, text, number, lines, stepper, colour, palette, ask } from './ui';
+import { dropWaiting } from './thumbs';
+
+type Tool = 'pick' | 'land' | 'paint' | 'water' | 'place' | 'fence' | 'foe' | 'npc' | 'door' | 'chest' | 'zone' | 'start';
+type Kind = 'obj' | 'foe' | 'npc' | 'door' | 'chest' | 'zone' | 'start';
+type Item = AreaObj | AreaFoe | AreaNpc | AreaDoor | AreaChest | AreaZone;
+interface Row { id: string; name: string; rev: number; at: number; pub: { name: string; at: number; listed: boolean } | null }
+
+const icon = (b: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${b}</svg>`;
+const TOOLS: { k: Tool; n: string; i: string; key: string }[] = [
+  { k: 'pick', n: 'Select', key: '1', i: '<path d="M5 3l13 8-6 1.5L9 19z" fill="#fff"/>' },
+  { k: 'land', n: 'Land', key: '2', i: '<path d="M2 20 9 7l4 7 2.5-4L22 20z" fill="#5fcf52"/>' },
+  { k: 'paint', n: 'Ground', key: '3', i: '<path d="M14 4l6 6-8 8H6v-6z" fill="#ffc93c"/><path d="M4 21h16"/>' },
+  { k: 'water', n: 'Water', key: '4', i: '<path d="M12 3c4 5 6 7.6 6 10.5a6 6 0 0 1-12 0C6 10.600 8 8 12 3z" fill="#4fc3f7"/>' },
+  { k: 'place', n: 'Objects', key: '5', i: '<path d="M12 3 5 13h4l-4 5h14l-4-5h4z" fill="#3fae5a"/><path d="M12 18v3"/>' },
+  { k: 'fence', n: 'Fence', key: '6', i: '<path d="M5 21V7l2-2 2 2v14zM15 21V7l2-2 2 2v14z" fill="#fff"/><path d="M2 11h20M2 16h20"/>' },
+  { k: 'foe', n: 'Enemies', key: '7', i: '<path d="M4 20 17 7l3-4-4 3L3 19zM14 15l5 5M17 13l-5 5" fill="#ff8a8a"/>' },
+  { k: 'npc', n: 'People', key: '8', i: '<circle cx="12" cy="7.5" r="4" fill="#ffd9b0"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7z" fill="#4d9bff"/>' },
+  { k: 'door', n: 'Doors', key: '9', i: '<path d="M5 21V11a7 7 0 0 1 14 0v10z" fill="#8f6bff"/>' },
+  { k: 'chest', n: 'Chests', key: '0', i: '<path d="M3 11a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v9H3z" fill="#c98d5a"/><path d="M3 12h18M12 10.500v4"/>' },
+  { k: 'zone', n: 'Zones', key: '-', i: '<circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><path d="M12 8v8M8 12h8"/>' },
+  { k: 'start', n: 'Player', key: '=', i: '<path d="M6 21V4M6 4l12 4-12 5z" fill="#ff6b5b"/>' },
+];
+/** Everything a chest or a person can hand over. */
+const GIFTS: [string, string][] = [['', 'Nothing'], ...['sword', 'dual', 'bow', 'dagger', 'camera', 'map', 'bigpack'].map(k => [k, INAME[k] || k] as [string, string])];
+const deg = (v: number) => Math.round(v * 180 / Math.PI) + '°', m1 = (v: number) => v + ' m', x1 = (v: number) => '×' + v;
+
+/* ---------- what's open ---------- */
+const S = {
+  id: '', rev: 0, dirty: false, saving: false, tool: 'land' as Tool, sel: null as null | { k: Kind; i: string },
+  land: 'raise' as LandTool, brush: { size: 4, power: 1, hard: false }, target: 3, paint: 2, paintSize: 2, wet: 'dig' as WaterTool, depth: 1.2, fill: 1,
+  cat: 'nature' as Cat, item: 'oak', find: '', rot: 0, scale: 1, color: '', vary: true, spray: false, snap: false, fenceC: 0, unfence: false, steep: false, lit: true, settings: false,
+  foe: tidyFoe({}), pub: null as Row['pub'],
+};
+let root: HTMLElement | null = null, rows: Row[] = [], open = false, testing = false;
+const doc = (): AreaDoc => AREA.doc!;
+const api = (path: string, body: object = {}) => NET.api('/api/maker/' + path, { token: NET.token, ...body });
+const listOf = (k: Kind): Item[] => { const d = doc(); return k === 'obj' ? d.objs : k === 'foe' ? d.foes : k === 'npc' ? d.npcs : k === 'door' ? d.doors : k === 'chest' ? d.chests : k === 'zone' ? d.zones : []; };
+const selected = (): Item | null => S.sel && S.sel.k !== 'start' ? listOf(S.sel.k).find(o => o.i === S.sel!.i) || null : null;
+
+/* ---------- undo ---------- */
+interface Snap { json: string; h: Float32Array; g: Uint8Array; w: Float32Array }
+let past: Snap[] = [], future: Snap[] = [], now: Snap | null = null;
+const same = (a: ArrayLike<number>, b: ArrayLike<number>) => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; };
+function snap(prev: Snap | null): Snap {
+  const { h: _h, g: _g, w: _w, ...rest } = doc();
+  return { json: JSON.stringify(rest), h: prev && same(prev.h, AREA.h) ? prev.h : AREA.h.slice(), g: prev && same(prev.g, AREA.g) ? prev.g : AREA.g.slice(), w: prev && same(prev.w, AREA.w) ? prev.w : AREA.w.slice() };
+}
+/** One finished change: remembered for undo, and saved in a moment. */
+function commit(): void {
+  const n = snap(now); if (now && n.json === now.json && n.h === now.h && n.g === now.g && n.w === now.w) return;
+  if (now) { past.push(now); if (past.length > 80) past.shift(); } now = n; future = []; S.dirty = true; dirtyAt = performance.now(); topBar();
+}
+function put(s: Snap): void {
+  now = s; const keep = doc(); AREA.doc = { ...keep, ...JSON.parse(s.json) }; AREA.h.set(s.h); AREA.g.set(s.g); AREA.w.set(s.w);
+  water.visible = doc().sea; syncArea(); showAll(); syncMarks(); S.dirty = true; dirtyAt = performance.now(); if (!selected()) S.sel = null; topBar(); side();
+}
+const undo = () => { const s = past.pop(); if (s && now) { future.push(now); put(s); } };
+const redo = () => { const s = future.pop(); if (s && now) { past.push(now); put(s); } };
+/** Shows a change to what's placed. */
+function changed(done = true): void { syncArea(); syncMarks(); if (done) commit(); }
+
+/* ---------- saving ---------- */
+let dirtyAt = 0, saveMsg = '';
+function packed(): AreaDoc { return { ...doc(), h: packHeights(AREA.h), g: packKinds(AREA.g), w: packWater(AREA.w) }; }
+const keepLocal = () => store.set('th_mk', { id: S.id, rev: S.rev, at: Date.now(), doc: packed() });
+async function save(publish = false): Promise<boolean> {
+  if (S.saving) return false; S.saving = true; saveMsg = publish ? 'Publishing…' : 'Saving…'; topBar();
+  const d = packed(), at = dirtyAt; keepLocal(); let force = false, ok = false;
+  for (let tries = 0; tries < 2; tries++) try {
+    const r = await api(publish ? 'publish' : 'save', { id: S.id, rev: S.rev, doc: d, ...(force ? { force } : {}) }); S.rev = r.rev; S.pub = r.pub; ok = true; break;
+  } catch (e: any) {
+    if (e.message === 'conflict' && !force) { const c = await ask('Changed somewhere else', 'This area was saved from another tab or device since you opened it. Which one should stay?', [{ t: 'Keep this one', cls: 'go' }, { t: 'Decide later' }]); if (c === 0) { force = true; continue; } }
+    saveMsg = e.message === 'too_big' ? 'Too big to save' : 'Not saved yet'; break;
+  }
+  S.saving = false; if (ok) { if (dirtyAt === at) S.dirty = false; saveMsg = publish ? 'Published' : 'Saved'; if (!S.dirty) store.set('th_mk', null); } else dirtyAt = performance.now() + 20000;
+  topBar(); return ok;
+}
+async function publish(): Promise<void> {
+  const c = await ask('Publish ' + doc().name + '?', doc().listed ? 'Players will see it on their Explore list and can walk in. Anyone inside the old version keeps it until they leave.' : 'It stays off the Explore list, so players only reach it through a door.', [{ t: 'Not yet' }, { t: 'Publish', cls: 'go' }]);
+  if (c === 1 && await save(true)) toast(doc().name + ' is live!'); else if (c === 1) toast('It could not be published. Try again.');
+}
+
+/* ---------- opening and closing ---------- */
+export function openMaker(): void {
+  if (open) return; open = true; closeModals(); hideGameUI(); $('#title').classList.add('hide'); document.documentElement.classList.add('making');
+  root = el('div'); root.id = 'mk'; $('#app').append(root); game.mode = 'maker'; void home();
+}
+function quit(): void {
+  open = false; root?.remove(); root = null; clearMarks(); ring.visible = false; ghostOff(); steepness(false); view.maker = null; view.focus = null; document.documentElement.classList.remove('making'); AREA.leave = null; AREA.lit = false;
+  if (AREA.on) game.island = null; showTitle();
+}
+async function home(): Promise<void> {
+  S.id = ''; root!.innerHTML = ''; const w = el('div'), c = el('div', 'mkc'); w.id = 'mkHome'; w.append(c); root!.append(w);
+  const top = el('div', 'mkt'); top.append(el('h2', '', 'World maker'), button('Close', quit)); c.append(top);
+  const st = el('div', 'mkst'); for (const s of STARTS) { const b = button('', () => { const d = startDoc(s.k, 'New area'); edit(newId() + newId().slice(0, 4), 0, d, null); S.dirty = true; }); b.append(el('b', '', s.n), el('small', '', s.d)); st.append(b); }
+  c.append(el('h4', '', 'Start a new area'), st); const l = el('div', 'mkl'); c.append(l); l.append(el('p', '', 'Loading your areas…'));
+  try { rows = await api('list'); } catch (e: any) { l.innerHTML = ''; l.append(el('p', '', 'Your areas could not load (' + e.message + ').'), button('Try again', () => void home())); return; }
+  if (S.id || !open) return; l.innerHTML = '';
+  const kept = store.get<any>('th_mk', null); if (kept && kept.doc && !rows.some(r => r.id === kept.id && r.rev > kept.rev)) { const d = el('div'); d.append(el('b', '', kept.doc.name), el('small', '', 'Changes on this device that weren\'t saved'), button('Pick up where you left off', () => { edit(kept.id, kept.rev, kept.doc, rows.find(r => r.id === kept.id)?.pub || null); S.dirty = true; dirtyAt = performance.now(); }, 'go')); l.append(d); }
+  if (!rows.length && !l.childNodes.length) l.append(el('p', '', 'Nothing here yet. Pick a starting shape above.'));
+  for (const r of rows) {
+    const d = el('div'), a = el('div', 'ac'); d.append(el('b', '', r.name), el('small', '', (r.pub ? 'Live since ' + new Date(r.pub.at).toLocaleDateString() + (r.pub.listed ? '' : ', not listed') : 'Draft') + ' · edited ' + new Date(r.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })), a); l.append(d);
+    a.append(button('Edit', () => void load(r.id), 'go'), button('Copy', async () => { const g = await api('get', { id: r.id }); const n = tidyDoc(g.doc); n.name = (n.name + ' copy').slice(0, 28); edit(newId() + newId().slice(0, 4), 0, n, null); S.dirty = true; }));
+    if (r.pub) a.append(button('Take down', async () => { if (await ask('Take down ' + r.name + '?', 'Players can\'t visit it until you publish it again. Your draft stays.', [{ t: 'Keep it up' }, { t: 'Take down', cls: 'hot' }]) === 1) { await api('unpublish', { id: r.id }); void home(); } }));
+    a.append(button('Delete', async () => { if (await ask('Delete ' + r.name + '?', 'It disappears for players and from this list.', [{ t: 'Keep it' }, { t: 'Delete', cls: 'hot' }]) === 1) { await api('delete', { id: r.id }); void home(); } }));
+  }
+}
+async function load(id: string): Promise<void> { try { const r = await api('get', { id }); edit(id, r.rev, r.doc, r.pub); } catch (e: any) { toast('That area could not open: ' + e.message); } }
+/** Opens an area for editing. */
+function edit(id: string, rev: number, d: unknown, pub: Row['pub']): void {
+  Object.assign(S, { id, rev, dirty: false, sel: null, pub, settings: false }); saveMsg = ''; past = []; future = [];
+  const first = !testing; build(d); now = snap(null);
+  if (first) { const s = doc().start; Object.assign(C, { x: s.x, z: s.z, yaw: 0, pitch: .85, dist: 34 }); }
+  screen();
+}
+function build(d: unknown): void {
+  game.mode = 'maker'; game.island = null; AREA.lit = S.lit; loadIsland({ code: 'MAKER', name: 'Maker', seed: 1, items: [] }, true, { id: '', doc: d }); clearMarks(); syncMarks(); view.maker = camTick; view.focus = { x: C.x, y: 0, z: C.z };
+  if (!ring.parent) scene.add(ring); steepness(S.steep, scene);
+}
+
+/* ---------- trying it out ---------- */
+function test(here: boolean): void {
+  const d = packed(); if (here) d.start = { x: C.x, z: C.z, r: Math.PI + C.yaw }; keepLocal(); testing = true; resetGot(); ghostOff(); clearMarks(); ring.visible = false; steepness(false); AREA.lit = false; const realStart = { ...doc().start };
+  root!.innerHTML = ''; root!.append(button('Back to building', stop, 'mkc sky')); (root!.lastChild as HTMLElement).id = 'mkPlay'; view.maker = null; view.focus = null;
+  game.island = null; loadIsland({ code: 'MAKER', name: d.name, seed: 1, items: [] }, false, { id: '', doc: d, test: true }); AREA.leave = stop; game.party = [{ id: game.P.id, you: true } as any]; view.camSnap = true;
+  makeMe(); toSpawn(); startPlay();
+  function stop(): void {
+    AREA.leave = null; endChat(); closeModals(); hideGameUI(); if (game.me) { scene.remove(game.me.c.g); game.me = null; } for (const b of game.drops) b.g && scene.remove(b.g); game.party = [];
+    d.start = realStart; build(d); testing = false; screen();
+  }
+}
+
+/* ---------- the camera ---------- */
+const C = { x: 0, z: 0, y: 0, yaw: 0, pitch: .85, dist: 34 };
+const eye = new THREE.Vector3(), look = new THREE.Vector3();
+function camTick(c: THREE.PerspectiveCamera, dt: number): void {
+  if (!typing()) {
+    const f = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0), r = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), s = C.dist * .9 * dt * (keys.ShiftLeft ? 2 : 1);
+    if (!keys.ControlLeft && !keys.MetaLeft && !keys.ControlRight && !keys.MetaRight) { pan(r * s, f * s); C.yaw += ((keys.KeyE ? 1 : 0) - (keys.KeyQ ? 1 : 0)) * dt * 1.6; }
+  }
+  const gy = Math.max(landY(C.x, C.z), waterAt(C.x, C.z), -1); C.y += (gy - C.y) * Math.min(1, dt * 6);
+  look.set(C.x, C.y + 1, C.z); const h = Math.cos(C.pitch) * C.dist; eye.set(C.x + Math.sin(C.yaw) * h, C.y + 1 + Math.sin(C.pitch) * C.dist, C.z + Math.cos(C.yaw) * h);
+  eye.y = Math.max(eye.y, landY(eye.x, eye.z) + 1.5); c.position.copy(eye); c.lookAt(look); c.updateMatrixWorld(); Object.assign(view.focus!, { x: C.x, y: C.y, z: C.z });
+  if (hold && hold.p && hold.kind === 'stroke') stroke(dt);
+  marksTick(); if (S.dirty && !S.saving && !hold && performance.now() - dirtyAt > 6000 && S.id) void save();
+}
+function pan(r: number, f: number): void { const s = Math.sin(C.yaw), c = Math.cos(C.yaw); C.x = clamp(C.x + r * c - f * s, -46, 46); C.z = clamp(C.z - r * s - f * c, -46, 46); }
+const typing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && (a as HTMLInputElement).type !== 'range' && (a as HTMLInputElement).type !== 'checkbox'; };
+
+/* ---------- the pointer ---------- */
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+const aim = (p: { x: number; y: number }) => { ndc.set(p.x / gW() * 2 - 1, -(p.y / gH()) * 2 + 1); ray.setFromCamera(ndc, cam); };
+const spot = (p: { x: number; y: number }): THREE.Vector3 | null => { aim(p); return groundUnder(ray.ray.origin, ray.ray.direction); };
+interface Hold { id: number; kind: 'stroke' | 'move' | 'look' | 'pan' | 'tap'; p: THREE.Vector3 | null; at: { x: number; y: number }; from: { x: number; y: number }; moved: boolean; off?: { x: number; z: number }; last?: THREE.Vector3 }
+let hold: Hold | null = null; const touches = new Map<number, { x: number; y: number }>(); let pinch: { d: number; a: number; x: number; y: number } | null = null;
+const strokes = (): boolean => S.tool === 'land' || S.tool === 'paint' || S.tool === 'fence' || (S.tool === 'water' && S.wet !== 'fill') || (S.tool === 'place' && S.spray);
+const active = () => open && game.mode === 'maker' && !!S.id && !$('#mkAsk');
+
+cv.addEventListener('pointerdown', e => {
+  if (!active()) return; (document.activeElement as HTMLElement | null)?.blur?.(); try { cv.setPointerCapture(e.pointerId); } catch { /* gone already */ }
+  const g = gp(e); if (e.pointerType !== 'mouse') {
+    touches.set(e.pointerId, g);
+    if (touches.size === 2) { cancelHold(); const [a, b] = [...touches.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), a: Math.atan2(b.y - a.y, b.x - a.x), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; return; }
+    if (touches.size > 2) return;
+  }
+  const base = { id: e.pointerId, at: g, from: g, moved: false };
+  if (e.pointerType === 'mouse' && e.button === 2) { hold = { ...base, kind: 'look', p: null }; return; }
+  if (e.pointerType === 'mouse' && e.button === 1) { hold = { ...base, kind: 'pan', p: null }; e.preventDefault(); return; }
+  const p = spot(g); if (strokes() && p) { hold = { ...base, kind: 'stroke', p }; begin(p.x, p.z); drawn = null; return; }
+  const hit = S.tool === 'place' || S.tool === 'water' ? null : pickAt(g);
+  if (hit && S.sel && hit.i === S.sel.i && p) { const o: any = S.sel.k === 'start' ? doc().start : selected(); hold = { ...base, kind: 'move', p, off: { x: o.x - p.x, z: o.z - p.z } }; return; }
+  hold = { ...base, kind: 'tap', p };
+});
+cv.addEventListener('pointermove', e => {
+  if (!active()) return; const g = gp(e);
+  if (touches.has(e.pointerId)) {
+    touches.set(e.pointerId, g);
+    if (pinch && touches.size >= 2) { const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y), an = Math.atan2(b.y - a.y, b.x - a.x), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, k = C.dist * 1.5 / gH(); C.dist = clamp(C.dist * pinch.d / Math.max(20, d), 5, 95); C.yaw += Math.atan2(Math.sin(an - pinch.a), Math.cos(an - pinch.a)); pan(-(x - pinch.x) * k, (y - pinch.y) * k); pinch = { d, a: an, x, y }; return; }
+  }
+  if (!hold || hold.id !== e.pointerId) { if (e.pointerType === 'mouse') hover(spot(g)); return; }
+  const dx = g.x - hold.at.x, dy = g.y - hold.at.y; hold.at = g; if (Math.hypot(g.x - hold.from.x, g.y - hold.from.y) > 6) hold.moved = true;
+  if (hold.kind === 'look') { C.yaw -= dx * .006; C.pitch = clamp(C.pitch + dy * .005, .12, 1.54); return; }
+  if (hold.kind === 'pan' || (hold.kind === 'tap' && hold.moved)) { const k = C.dist * 1.1 / gH(); pan(-dx * k, dy * k); return; } // dragging the land where there's nothing to draw with moves you over it
+  const p = spot(g); if (p) { hold.p = p; hover(p); }
+  if (hold.kind === 'move' && hold.moved && p) moveTo(p.x + hold.off!.x, p.z + hold.off!.z);
+});
+const lift = (e: PointerEvent) => {
+  touches.delete(e.pointerId); if (touches.size < 2) pinch = null; if (!hold || hold.id !== e.pointerId) return; const h = hold; hold = null; if (!active()) return;
+  if (h.kind === 'stroke') { if (h.p) { if (!drawn) strokeAt(h.p, 1 / 30, true); if (S.tool === 'land' && S.land === 'ramp') ramp(h.p.x, h.p.z, S.brush); } settle(); commit(); return; }
+  if (h.kind === 'move') { if (h.moved) { syncArea(); commit(); side(); } return; }
+  if (h.kind === 'tap' && !h.moved && e.type !== 'pointercancel') tap(h.from, h.p);
+};
+cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
+/** A second finger landed: that was a camera move, not a stroke. */
+function cancelHold(): void { if (hold && hold.kind === 'stroke' && drawn && now) { AREA.h.set(now.h); AREA.g.set(now.g); AREA.w.set(now.w); showAll(); const j = JSON.parse(now.json); doc().objs = j.objs; doc().fence = j.fence; syncArea(); } hold = null; }
+addEventListener('wheel', e => { if (active() && e.target === cv) C.dist = clamp(C.dist * Math.exp(e.deltaY * .0012), 5, 95); }, { passive: true });
+addEventListener('keydown', e => {
+  if (!active() || typing()) return; const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.code === 'KeyZ') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; } if (mod && e.code === 'KeyY') { e.preventDefault(); redo(); return; } if (mod && e.code === 'KeyS') { e.preventDefault(); void save(); return; }
+  if (mod && e.code === 'KeyD') { e.preventDefault(); duplicate(); return; } if (mod) return;
+  if (e.code === 'Delete' || e.code === 'Backspace') { e.preventDefault(); remove(); return; } if (e.code === 'Escape') { select(null); return; }
+  if (e.code === 'KeyR') { spin(e.shiftKey ? -1 : 1); return; } if (e.code === 'BracketLeft' || e.code === 'BracketRight') { grow(e.code === 'BracketRight' ? 1 : -1); return; }
+  const t = TOOLS.find(q => q.key === e.key); if (t) setTool(t.k);
+});
+
+/* ---------- drawing with a brush ---------- */
+let drawn: THREE.Vector3 | null = null;
+function stroke(dt: number): void { const p = hold!.p!; strokeAt(p, dt, false); }
+function strokeAt(p: THREE.Vector3, dt: number, tapOnly: boolean): void {
+  const far = !drawn || Math.hypot(p.x - drawn.x, p.z - drawn.z) > .35;
+  if (S.tool === 'land') { if (S.land !== 'ramp') sculpt(S.land, p.x, p.z, S.brush, S.target, tapOnly ? .12 : dt); }
+  else if (S.tool === 'paint') { if (far) along(p, q => paintCells(S.paint, q.x, q.z, S.paintSize)); }
+  else if (S.tool === 'water') { if (S.wet === 'dry') dry(p.x, p.z, S.brush.size); else if (far) along(p, q => dig(S.wet === 'river', q.x, q.z, { ...S.brush, hard: false }, S.depth)); }
+  else if (S.tool === 'fence') {
+    if (!far) return; let last = drawn ? Math.floor(drawn.x) + ',' + Math.floor(drawn.z) : ''; const cell = (x: number, z: number) => { const k = x + ',' + z, f = doc().fence; if (S.unfence) delete f[k]; else if (f[k] !== undefined || Object.keys(f).length < MAX.fence) f[k] = S.fenceC * 2; };
+    along(p, q => { const x = Math.floor(q.x), z = Math.floor(q.z), [lx, lz] = last ? last.split(',').map(Number) : [x, z]; if (lx !== x && lz !== z) cell(x, lz); cell(x, z); last = x + ',' + z; }); syncArea(); // pieces join side to side, so a diagonal step fills its corner
+  }
+  else if (S.tool === 'place') { const gap = Math.max(1, 1.5 * S.scale); if (drawn && Math.hypot(p.x - drawn.x, p.z - drawn.z) < gap) return; const a = Math.random() * 6.28, r = drawn ? Math.random() * gap * .7 : 0; if (!addObj(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r)) return; syncArea(); }
+  if (far || !drawn) drawn = p.clone();
+}
+/** Every step between the last point and this one, so a quick drag leaves no gaps. */
+function along(p: THREE.Vector3, f: (q: { x: number; z: number }) => void): void { const a = drawn || p, n = Math.max(1, Math.ceil(Math.hypot(p.x - a.x, p.z - a.z) / .6)); for (let i = 1; i <= n; i++) f({ x: a.x + (p.x - a.x) * i / n, z: a.z + (p.z - a.z) * i / n }); }
+
+/* ---------- placing and picking ---------- */
+const snapTo = (v: number) => S.snap ? Math.floor(v) + .5 : Math.round(v * 100) / 100;
+function addObj(x: number, z: number): AreaObj | null {
+  if (doc().objs.length >= MAX.objs) { toast('That\'s the most an area can hold (' + MAX.objs + ')'); return null; }
+  if (S.item === 'bush' && doc().objs.filter(q => q.k === 'bush').length >= 400) { toast('That\'s the most bushes an area can hold'); return null; }
+  const nature = ['nature', 'rocks'].includes(catalogue()[S.item].cat) && S.vary, o: AreaObj = { i: newId(), k: S.item, x: snapTo(x), z: snapTo(z) };
+  const r = nature ? Math.random() * 6.28 : S.rot, s = nature ? S.scale * (.82 + Math.random() * .4) : S.scale; if (r) o.r = Math.round(r * 100) / 100; if (s !== 1) o.s = clamp(Math.round(s * 100) / 100, .3, 4); if (S.color) o.c = S.color; if (catalogue()[S.item].text) o.t = 'Hello!';
+  doc().objs.push(o); return o;
+}
+function tap(g: { x: number; y: number }, p: THREE.Vector3 | null): void {
+  if (S.tool === 'water') { if (p) { if (flood(p.x, p.z, S.fill)) { settle(); commit(); } else toast(S.fill < .1 ? 'Raise the water level first' : 'The water would run off the edge. Tap inside a hollow or a valley.'); } return; }
+  if (S.tool === 'place') { if (p && addObj(p.x, p.z)) changed(); return; }
+  const hit = pickAt(g); if (hit) { select(hit); return; } if (S.tool === 'pick' || !p) { select(null); return; }
+  const d = doc(), x = snapTo(p.x), z = snapTo(p.z), face = Math.round((C.yaw % 6.283) * 100) / 100, i = newId();
+  if (S.tool === 'start') { Object.assign(d.start, { x: clamp(x, -45, 45), z: clamp(z, -45, 45) }); select({ k: 'start', i: 'start' }); }
+  else if (S.tool === 'foe') { if (d.foes.reduce((n, f) => n + f.n, 0) >= MAX.foes) { toast('That\'s the most enemies an area can hold (' + MAX.foes + ')'); return; } d.foes.push({ ...S.foe, i, x, z }); select({ k: 'foe', i }); }
+  else if (S.tool === 'npc') { if (d.npcs.length >= MAX.npcs) { toast('That\'s the most people an area can hold (' + MAX.npcs + ')'); return; } d.npcs.push(tidyNpc({ i, x, z, r: face, name: 'Islander', app: randomApp(), say: ['Hello there!'] })); select({ k: 'npc', i }); }
+  else if (S.tool === 'door') { if (d.doors.length >= MAX.doors) return; d.doors.push({ i, x, z, r: face, to: 'home', name: 'Way home', look: 'arch', col: '#8f6bff' }); select({ k: 'door', i }); }
+  else if (S.tool === 'chest') { if (d.chests.length >= MAX.chests) return; d.chests.push({ i, x, z, r: face, coins: 10, item: '' }); select({ k: 'chest', i }); }
+  else if (S.tool === 'zone') { if (d.zones.length >= MAX.zones) return; d.zones.push({ i, x, z, rad: 4, k: 'title', text: 'Somewhere new' }); select({ k: 'zone', i }); }
+  changed();
+}
+/** What's under a point on the screen: the nearest thing the ray touches, or something standing right there. */
+function pickAt(g: { x: number; y: number }): { k: Kind; i: string } | null {
+  aim(g); const hits: { k: Kind; i: string; d: number }[] = [], R = ray.ray, v = new THREE.Vector3(), ground = groundUnder(R.origin, R.direction), gd = ground ? ground.distanceTo(R.origin) + .7 : 1e9;
+  const near = (k: Kind, i: string, x: number, y: number, z: number, h: number, r: number) => { v.set(x, y + h / 2, z); const t = v.clone().sub(R.origin).dot(R.direction); if (t < 0 || t > gd + 2) return; const o = R.at(t, new THREE.Vector3()), dy = Math.max(0, Math.abs(o.y - v.y) - h / 2), dd = Math.hypot(o.x - v.x, o.z - v.z, dy); if (dd < r) hits.push({ k, i, d: t + dd }); };
+  for (const L of live.values()) {
+    if (L.kind === 'npc') { near('npc', L.id, L.x, landY(L.x, L.z), L.z, 1.8, .6); continue; } if (L.kind === 'zone') continue;
+    v.set(L.x, L.g.position.y + 1, L.z); if (R.distanceToPoint(v) > Math.max(2.5, L.r + 1)) continue;
+    const q = ray.intersectObject(L.g, true).find(h => !(h.object as any).userData.isOl); if (q && q.distance < gd + 2) hits.push({ k: L.kind, i: L.id, d: q.distance });
+  }
+  for (const f of doc().foes) near('foe', f.i, f.x, landY(f.x, f.z), f.z, 1.8 * f.size, .7 * f.size);
+  for (const o of doc().objs) if (o.k === 'bush') near('obj', o.i, o.x, landY(o.x, o.z), o.z, 1, .7 * (o.s || 1));
+  for (const z of doc().zones) near('zone', z.i, z.x, landY(z.x, z.z), z.z, 1.4, .8);
+  for (const d of doc().doors) if (d.look === 'none') near('door', d.i, d.x, landY(d.x, d.z), d.z, 2, .9);
+  { const s = doc().start; near('start', 'start', s.x, landY(s.x, s.z), s.z, 2, .7); }
+  hits.sort((a, b) => a.d - b.d); return hits.length ? { k: hits[0].k, i: hits[0].i } : null;
+}
+function select(s: typeof S.sel): void { S.sel = s; S.settings = false; syncMarks(); side(); }
+function moveTo(x: number, z: number): void { const o: any = S.sel && S.sel.k === 'start' ? doc().start : selected(); if (!o) return; const e = S.sel!.k === 'start' ? 45 : 47; o.x = clamp(snapTo(x), -e, e); o.z = clamp(snapTo(z), -e, e); syncArea(); syncMarks(); }
+function remove(): void { if (!S.sel || S.sel.k === 'start') return; const l = listOf(S.sel.k), i = l.findIndex(o => o.i === S.sel!.i); if (i >= 0) l.splice(i, 1); S.sel = null; changed(); side(); }
+function duplicate(): void {
+  const o = selected(); if (!o || !S.sel) return; const l = listOf(S.sel.k), cap = ({ obj: MAX.objs, foe: MAX.spawns, npc: MAX.npcs, door: MAX.doors, chest: MAX.chests, zone: MAX.zones } as any)[S.sel.k]; if (l.length >= cap) { toast('There\'s no room for another'); return; }
+  const n = { ...JSON.parse(JSON.stringify(o)), i: newId(), x: clamp(o.x + 1.5, -47, 47), z: clamp(o.z + 1, -47, 47) }; (l as any[]).push(n); S.sel = { k: S.sel.k, i: n.i }; changed(); side();
+}
+function spin(by: number): void { const step = S.snap ? Math.PI / 4 : Math.PI / 12, o: any = S.sel && S.sel.k === 'start' ? doc().start : selected(); if (S.tool === 'place') { S.rot = (S.rot + by * step) % (Math.PI * 2); ghostKey = ''; side(); } else if (o && 'r' in o || S.sel?.k === 'obj') { o.r = Math.round((((o.r || 0) + by * step) % (Math.PI * 2)) * 100) / 100; changed(); side(); } }
+function grow(by: number): void {
+  const o: any = selected(); if (S.tool === 'land' || S.tool === 'water') S.brush.size = clamp(S.brush.size + by, 1, 16); else if (S.tool === 'paint') S.paintSize = clamp(S.paintSize + by * .5, .5, 10); else if (S.tool === 'place') { S.scale = clamp(Math.round((S.scale + by * .1) * 10) / 10, .3, 4); ghostKey = ''; }
+  else if (o && S.sel!.k === 'obj') { o.s = clamp(Math.round(((o.s || 1) + by * .1) * 10) / 10, .3, 4); changed(); } side();
+}
+
+/* ---------- markers: the brush ring, the thing about to be placed, enemies, the start ---------- */
+const ringG = new THREE.BufferGeometry(); ringG.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(65 * 3), 3));
+const ring = new THREE.Line(ringG, new THREE.LineBasicMaterial({ color: '#ffffff', depthTest: false, transparent: true })); ring.frustumCulled = false; ring.renderOrder = 20; ring.visible = false;
+function hover(p: THREE.Vector3 | null): void {
+  if (!p || S.tool === 'pick') { ring.visible = false; ghostOff(); return; }
+  const r = S.tool === 'land' || S.tool === 'water' ? (S.tool === 'water' && S.wet === 'fill' ? .4 : S.brush.size) : S.tool === 'paint' ? Math.max(.72, S.paintSize) : S.tool === 'fence' ? .5 : .6 * S.scale, a = ringG.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i <= 64; i++) { const q = i / 64 * Math.PI * 2, x = p.x + Math.cos(q) * r, z = p.z + Math.sin(q) * r; a.setXYZ(i, x, Math.max(landY(x, z), waterAt(x, z)) + .08, z); } a.needsUpdate = true; ring.visible = true; (ring.material as THREE.LineBasicMaterial).color.set(S.tool === 'water' ? '#7fe0ff' : '#ffffff');
+  if (S.tool === 'place') ghostAt(p); else ghostOff();
+}
+let ghost: THREE.Object3D | null = null, ghostKey = '';
+function ghostOff(): void { if (ghost) scene.remove(ghost); ghost = null; ghostKey = ''; }
+function ghostAt(p: THREE.Vector3): void {
+  const k = S.item + S.color + S.scale; if (k !== ghostKey) { ghostOff(); ghostKey = k; ghost = propMesh({ i: 'ghost', k: S.item, x: 0, z: 0, c: S.color || undefined, t: 'Hello!' }); if (ghost) { ghost.scale.setScalar(S.scale); scene.add(ghost); } }
+  if (ghost) { const x = snapTo(p.x), z = snapTo(p.z); ghost.position.set(x, landY(x, z), z); ghost.rotation.y = S.rot; }
+}
+interface Mark { g: THREE.Group; tag: HTMLElement; sig: string; top: number }
+const marks = new Map<string, Mark>();
+function clearMarks(): void { for (const m of marks.values()) { scene.remove(m.g); m.tag.remove(); } marks.clear(); }
+const every = (s: number) => s === 0 ? 'never back' : s < 60 ? 'back in ' + s + 's' : 'back in ' + Math.round(s / 6) / 10 + ' min';
+const circle = (r: number, c: string) => { const m = new THREE.Mesh(new THREE.RingGeometry(Math.max(.05, r - .12), r, 48), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .8, depthWrite: false, depthTest: false })); m.rotation.x = -Math.PI / 2; m.position.y = .1; m.renderOrder = 4; return m; };
+/** Enemies, the start and zones have no body of their own while you build, so they get stand-ins with labels. */
+function syncMarks(): void {
+  if (!root) return; const want = new Set<string>();
+  const mark = (id: string, x: number, z: number, label: string, look: string, top: number, make: (g: THREE.Group) => void, r = 0) => {
+    want.add(id); let m = marks.get(id); const on = !!S.sel && S.sel.i === id, sig = look + on; if (m && m.sig !== sig) { scene.remove(m.g); m.tag.remove(); marks.delete(id); m = undefined; }
+    if (!m) { m = { g: new THREE.Group(), tag: el('div', 'mktag'), sig, top }; make(m.g); if (on) m.g.add(circle(1.1, '#ff6b5b')); scene.add(m.g); root!.append(m.tag); marks.set(id, m); }
+    m.g.position.set(x, landY(x, z), z); m.g.rotation.y = r; m.tag.textContent = label; m.tag.classList.toggle('sel', on);
+  };
+  for (const f of doc().foes) mark(f.i, f.x, f.z, (f.name || ENEMIES.find(e => e.k === f.k)!.n) + (f.n > 1 ? ' ×' + f.n : '') + ' · ' + every(f.rs), JSON.stringify([f.k, f.race, f.col, f.size, f.n, f.rad, f.walk, f.see]), 1.9 * f.size, g => {
+    const wk = f.k === 'random' ? 'sword' : f.k, c = buildChar({ ...wearOutfit(randomApp(Math.random, f.race), 'ninja', WEAPON_ACCENT[wk]), topC: f.col, botC: f.col, sword: wk !== 'bow', dual: wk === 'dual', brows: 'mad' }, ''); if (wk === 'bow') setHeld(c, 'bow'); c.g.scale.setScalar(f.size); g.add(c.g, circle((f.n > 1 ? f.rad : 0) + f.walk, '#ff5d6c')); if (S.sel && S.sel.i === f.i) g.add(circle(f.see, '#ffc93c'));
+  });
+  { const s = doc().start; mark('start', s.x, s.z, 'Players start here', 'start', 2.4, g => { const p = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.2, 8), new THREE.MeshBasicMaterial({ color: '#3a2342' })), f = new THREE.Mesh(new THREE.ConeGeometry(.3, .8, 4), new THREE.MeshBasicMaterial({ color: '#ff6b5b' })), a = new THREE.Mesh(new THREE.ConeGeometry(.3, .7, 3), new THREE.MeshBasicMaterial({ color: '#ffc93c' })); p.position.y = 1.1; f.position.set(.4, 1.9, 0); f.rotation.z = -Math.PI / 2; a.position.set(0, .15, .9); a.rotation.x = Math.PI / 2; g.add(p, f, a, circle(.7, '#ff6b5b')); }, s.r); }
+  for (const z of doc().zones) mark(z.i, z.x, z.z, z.k === 'heal' ? 'Healing spot' : 'Title: ' + (z.text || '...'), z.k + z.rad, 1.3, g => { const o = new THREE.Mesh(new THREE.OctahedronGeometry(.35), new THREE.MeshBasicMaterial({ color: z.k === 'heal' ? '#5fe39a' : '#7cc0ff' })); o.position.y = .9; g.add(o, circle(z.rad, z.k === 'heal' ? '#5fe39a' : '#7cc0ff')); });
+  for (const d of doc().doors) mark(d.i, d.x, d.z, (d.name || 'Door') + (d.to ? '' : ' (goes nowhere yet)'), d.look, d.look === 'none' ? 1.4 : 3.6, g => { if (d.look === 'none') { const o = new THREE.Mesh(new THREE.OctahedronGeometry(.35), new THREE.MeshBasicMaterial({ color: '#8f6bff' })); o.position.y = .9; g.add(o); } });
+  const o = selected(); if (o && (S.sel!.k === 'obj' || S.sel!.k === 'npc' || S.sel!.k === 'chest')) mark(o.i, o.x, o.z, S.sel!.k === 'obj' ? catalogue()[(o as AreaObj).k]?.n || 'Object' : S.sel!.k === 'npc' ? (o as AreaNpc).name : 'Chest', 's', 2.2, () => {});
+  for (const [id, m] of marks) if (!want.has(id)) { scene.remove(m.g); m.tag.remove(); marks.delete(id); }
+}
+const MV = new THREE.Vector3();
+function marksTick(): void { for (const m of marks.values()) { const y = landY(m.g.position.x, m.g.position.z); m.g.position.y = y; MV.set(m.g.position.x, y + m.top, m.g.position.z); const far = MV.distanceTo(cam.position) > 85; MV.project(cam); const hide = far || MV.z > 1; m.tag.style.display = hide ? 'none' : ''; if (!hide) { m.tag.style.left = (MV.x * .5 + .5) * gW() + 'px'; m.tag.style.top = (-MV.y * .5 + .5) * gH() + 'px'; } } }
+
+/* ---------- the screen ---------- */
+let topEl: HTMLElement, sideEl: HTMLElement, railEl: HTMLElement;
+function screen(): void {
+  root!.innerHTML = ''; clearMarks(); topEl = el('div'); topEl.id = 'mkTop'; railEl = el('div', 'mkc'); railEl.id = 'mkRail'; sideEl = el('div', 'mkc'); sideEl.id = 'mkSide'; root!.append(topEl, railEl, sideEl);
+  for (const t of TOOLS) { const b = button('', () => setTool(t.k)); b.innerHTML = icon(t.i); b.append(el('span', '', t.n)); b.title = t.n + ' (' + t.key + ')'; b.dataset.tool = t.k; railEl.append(b); } topBar(); setTool(S.tool); syncMarks();
+}
+function topBar(): void {
+  if (!root || !S.id || testing || !topEl || !topEl.parentNode) return; topEl.innerHTML = '';
+  const b = (t: string, f: () => void, c = '', off = false) => { const q = button(t, f, c); q.disabled = off; topEl.append(q); return q; };
+  b('‹ Areas', async () => { if (S.dirty && !await save()) { if (await ask('Leave without saving?', 'The last changes couldn\'t reach the server. They\'re kept on this device.', [{ t: 'Stay' }, { t: 'Leave', cls: 'hot' }]) !== 1) return; } leaveEdit(); });
+  b(doc().name + ' ⚙', () => { S.settings = !S.settings; S.sel = null; syncMarks(); side(); }, 'nm'); b('Undo', undo, '', !past.length); b('Redo', redo, '', !future.length);
+  topEl.append(el('span', 'st', S.saving ? saveMsg : S.dirty ? 'Unsaved changes' : saveMsg), el('span', 'sp')); b(C.pitch > 1.3 ? 'Angle' : 'Top', () => { C.pitch = C.pitch > 1.3 ? .85 : 1.5; topBar(); });
+  b('Test', async () => { const c = await ask('Try it out', 'Play the area as it is now. Nothing is sent to players.', [{ t: 'From the start', cls: 'sky' }, { t: 'From here', cls: 'sky' }]); if (c >= 0) test(c === 1); }, 'sky'); b('Publish', () => void publish(), 'go', S.saving);
+}
+function leaveEdit(): void { clearMarks(); ring.visible = false; ghostOff(); void home(); }
+function setTool(t: Tool): void { S.tool = t; S.settings = false; ghostOff(); ring.visible = false; if (S.sel && t !== 'pick' && S.sel.k !== t) S.sel = null; if (t === 'start') S.sel = { k: 'start', i: 'start' }; for (const b of railEl.querySelectorAll<HTMLElement>('button')) b.classList.toggle('on', b.dataset.tool === t); syncMarks(); side(); }
+
+/** The panel on the right: the tool's settings, or those of whatever is selected. */
+function side(): void {
+  if (!sideEl || !root || testing) return; dropWaiting(); const old = sideEl.querySelector('#mkBody'), top = old ? old.scrollTop : 0, was = sideEl.dataset.k, b = el('div'); b.id = 'mkBody';
+  let title = TOOLS.find(t => t.k === S.tool)!.n; const o = selected();
+  if (S.settings) { title = 'This area'; areaPanel(b); }
+  else if (o && S.sel) { title = S.sel.k === 'obj' ? catalogue()[(o as AreaObj).k]?.n || 'Object' : { foe: 'Enemies', npc: 'Person', door: 'Door', chest: 'Chest', zone: 'Zone' }[S.sel.k as string]!; ({ obj: objPanel, foe: foePanel, npc: npcPanel, door: doorPanel, chest: chestPanel, zone: zonePanel } as any)[S.sel.k](b, o); b.append(buttons([{ t: 'Copy it', fn: duplicate }, { t: 'Delete', cls: 'hot', fn: remove }])); }
+  else if (S.tool === 'start' || S.sel?.k === 'start') { title = 'Player start'; const s = doc().start; b.append(el('p', '', 'Tap the ground to choose where players arrive, and where they wake up after being knocked out.'), slider('Facing', 0, 6.28, .05, ((s.r % 6.283) + 6.283) % 6.283, v => { s.r = v; syncMarks(); }, commit, deg)); }
+  else toolPanel(b);
+  sideEl.innerHTML = ''; const h = el('header'), shut = sideEl.classList.contains('shut'); h.append(el('h3', '', title), button(shut ? 'Show' : 'Hide', () => { sideEl.classList.toggle('shut'); side(); })); sideEl.append(h, b); const k = title + S.cat + (S.sel ? S.sel.i : ''); sideEl.dataset.k = k; if (was === k) b.scrollTop = top;
+}
+const pickB = <T extends string>(list: [T, string][], v: T, f: (k: T) => void) => buttons(list.map(([k, t]) => ({ t, on: k === v, fn: () => { f(k); side(); } })));
+function toolPanel(b: HTMLElement): void {
+  if (S.tool === 'pick') { b.append(el('p', '', 'Tap anything to change it, then drag it to move it. Drag the ground to look around.'), el('p', '', 'Mouse: right-drag to turn, wheel to zoom, WASD to move. Touch: two fingers to move, pinch and twist.'), counts()); }
+  else if (S.tool === 'land') {
+    b.append(pickB<LandTool>([['raise', 'Raise'], ['lower', 'Lower'], ['smooth', 'Smooth'], ['flat', 'Flatten'], ['level', 'Set height'], ['ramp', 'Ramp'], ['rough', 'Rough']], S.land, k => { S.land = k; }));
+    b.append(el('p', '', { raise: 'Hold and drag to pull up hills and mountains.', lower: 'Hold and drag to press down valleys and pits.', smooth: 'Softens bumps and sharp edges.', flat: 'Levels the ground to the height where you start.', level: 'Brings the ground to one exact height. With a hard edge it cuts cliffs and terraces.', ramp: 'Drag from the bottom to the top for a straight slope.', rough: 'Adds natural bumps.' }[S.land]));
+    b.append(slider('Brush size', 1, 16, .5, S.brush.size, v => { S.brush.size = v; }, undefined, m1)); if (S.land !== 'ramp') b.append(slider('Strength', .2, 3, .1, S.brush.power, v => { S.brush.power = v; }, undefined, x1)); if (S.land === 'level') b.append(slider('Height', -5, 28, .25, S.target, v => { S.target = v; }, undefined, m1));
+    b.append(toggle('Hard edge (cliffs)', S.brush.hard, v => { S.brush.hard = v; }), toggle('Show what\'s too steep to climb', S.steep, v => { S.steep = v; steepness(v, scene); }));
+  } else if (S.tool === 'paint') {
+    b.append(pickB<string>(KINDS.map(k => [String(k.t), k.n]), String(S.paint), k => { S.paint = +k; }), slider('Brush size', .5, 10, .5, S.paintSize, v => { S.paintSize = v; }, undefined, m1), button('Paint the whole area', async () => { if (await ask('Paint everything?', 'All the ground becomes ' + KINDS.find(k => k.t === S.paint)!.n.toLowerCase() + '. You can undo it.', [{ t: 'Cancel' }, { t: 'Paint it all', cls: 'go' }]) === 1) { paintAll(S.paint); commit(); } }));
+    b.append(toggle('Bare rock on steep slopes', doc().rocky, v => { doc().rocky = v; const u = (G.mesh?.material as any)?.userData.rocky; if (u) u.value = v ? 1 : 0; commit(); }));
+  } else if (S.tool === 'water') {
+    b.append(pickB<WaterTool>([['dig', 'Lake'], ['river', 'River'], ['fill', 'Fill'], ['dry', 'Dry up']], S.wet, k => { S.wet = k; })); b.append(el('p', '', { dig: 'Drag to dig a lake or pond, all at one level.', river: 'Drag from high ground to low. It steps down as the land drops.', fill: 'Tap a hollow or valley to fill it with water.', dry: 'Takes the water away and leaves the bed.' }[S.wet]));
+    if (S.wet === 'fill') b.append(slider('How deep there', .2, 12, .1, S.fill, v => { S.fill = v; }, undefined, m1)); else b.append(slider('Brush size', 1, 16, .5, S.brush.size, v => { S.brush.size = v; }, undefined, m1)); if (S.wet === 'dig' || S.wet === 'river') b.append(slider('Depth', .4, 4, .1, S.depth, v => { S.depth = v; }, undefined, m1)); b.append(seaToggle());
+  } else if (S.tool === 'place') {
+    const cat = catalogue(), f = S.find.trim().toLowerCase(), keysOf = Object.keys(cat).filter(k => f ? cat[k].n.toLowerCase().includes(f) : cat[k].cat === S.cat), it = cat[S.item], sr = text('', S.find, 20, v => { S.find = v; clearTimeout(findT); findT = setTimeout(() => { side(); const i = sideEl.querySelector<HTMLInputElement>('input[type=text]'); i?.focus(); i?.setSelectionRange(v.length, v.length); }, 250); }, 'Search everything'); b.append(sr);
+    if (!f) b.append(choose('', CATS.map(c => [c.k, c.n]), S.cat, v => { S.cat = v as Cat; const first = Object.keys(cat).find(k => cat[k].cat === v); if (first) { S.item = first; S.color = ''; } side(); }));
+    b.append(palette(keysOf, S.item, k => { S.item = k; S.color = ''; ghostKey = ''; side(); })); if (!keysOf.length) b.append(el('p', '', 'Nothing by that name.'));
+    b.append(slider('Size', .3, 4, .1, S.scale, v => { S.scale = v; ghostKey = ''; }, undefined, x1), slider('Turned', 0, 6.28, .05, S.rot < 0 ? S.rot + 6.283 : S.rot, v => { S.rot = v; }, undefined, deg)); if (it.c) b.append(colour('Colour', S.color || it.c, c => { S.color = c; ghostKey = ''; side(); }));
+    b.append(toggle('Drag to scatter many', S.spray, v => { S.spray = v; }), toggle('Vary plants and rocks', S.vary, v => { S.vary = v; }), toggle('Snap to the grid', S.snap, v => { S.snap = v; }), el('p', '', 'R turns, [ and ] change the size.'));
+  } else if (S.tool === 'fence') { b.append(el('p', '', 'Drag along the ground to build. Pieces join up by themselves.'), pickB<string>([['', 'Build'], ['1', 'Remove']], S.unfence ? '1' : '', k => { S.unfence = !!k; }), colour('Colour', FENCE_COL[S.fenceC], c => { S.fenceC = Math.max(0, FENCE_COL.indexOf(c)); side(); }, FENCE_COL)); }
+  else if (S.tool === 'foe') { b.append(el('p', '', 'Tap the ground to add a spawn point with these settings.')); foePanel(b, S.foe); }
+  else b.append(el('p', '', { npc: 'Tap the ground to add someone, then build them here.', door: 'Tap the ground to add a doorway to another area or back home.', chest: 'Tap the ground to add a treasure chest. Each player can open it once.', zone: 'Tap the ground to add a spot that shows a title or heals players.' }[S.tool as string] || ''), counts());
+}
+let findT: ReturnType<typeof setTimeout> | undefined;
+const counts = () => { const d = doc(); return el('p', '', `${d.objs.length} of ${MAX.objs} objects, ${d.foes.reduce((n, f) => n + f.n, 0)} of ${MAX.foes} enemies, ${d.npcs.length} of ${MAX.npcs} people.`); };
+const seaToggle = () => toggle('Sea all around', doc().sea, v => { doc().sea = v; water.visible = v; drawRim(); commit(); });
+/** Runs f, shows it, and keeps it as one undo step once the control is let go. */
+const set = (f: () => void) => { f(); changed(false); }, fix = () => commit(), now1 = (f: () => void) => { f(); changed(); side(); };
+const facing = (o: any) => slider('Turned', 0, 6.28, .05, (((o.r || 0) % 6.283) + 6.283) % 6.283, v => set(() => { o.r = v; }), fix, deg);
+function objPanel(b: HTMLElement, o: AreaObj): void {
+  const p = catalogue()[o.k]; if (p?.text) b.append(text('What it says', o.t || '', 80, v => { o.t = v; }, '', () => changed()));
+  b.append(facing(o)); if (o.k !== 'o_bridge') b.append(slider('Size', .3, 4, .05, o.s || 1, v => set(() => { o.s = v; }), fix, x1)); b.append(slider('Height off the ground', -3, 15, .1, o.y || 0, v => set(() => { o.y = v; }), fix, m1)); if (p?.c) b.append(colour('Colour', o.c || p.c, c => now1(() => { o.c = c; })));
+}
+function foePanel(b: HTMLElement, f: AreaFoe): void {
+  const isNew = f === S.foe, go = (g: () => void) => { g(); if (!isNew) changed(); Object.assign(S.foe, { ...f, i: S.foe.i }); side(); }, live1 = (g: () => void) => { g(); if (!isNew) syncMarks(); }, ok = () => { if (!isNew) commit(); Object.assign(S.foe, { ...f, i: S.foe.i }); };
+  b.append(choose('Type', ENEMIES.map(e => [e.k, e.n + ': ' + e.d.toLowerCase()]), f.k, v => go(() => { f.k = v as AreaFoe['k']; })));
+  b.append(el('h4', '', 'How tough'), buttons([['Easy', 35, .6, .85, 8, 2, 1], ['Normal', 60, 1, 1, 15, 3, 1], ['Tough', 140, 1.5, 1.1, 40, 8, 1.2], ['Boss', 600, 2.2, 1, 200, 40, 2]].map(([t, hp, dmg, spd, xp, coin, size]: any) => ({ t, on: f.hp === hp && f.dmg === dmg, fn: () => go(() => Object.assign(f, { hp, dmg, spd, xp, coin, size, ...(t === 'Boss' ? { n: 1 } : {}) })) }))));
+  b.append(slider('How many', 1, 8, 1, f.n, v => live1(() => { f.n = v; }), ok)); if (f.n > 1) b.append(slider('Spread out over', 0, 12, .5, f.rad, v => live1(() => { f.rad = v; }), ok, m1));
+  const presets = [0, 15, 40, 120, 300, 900, 3600]; b.append(choose('Come back after', [['0', 'Never (once beaten, gone)'], ['15', '15 seconds'], ['40', '40 seconds'], ['120', '2 minutes'], ['300', '5 minutes'], ['900', '15 minutes'], ['3600', '1 hour'], ['x', 'My own time…']], presets.includes(f.rs) ? String(f.rs) : 'x', v => go(() => { f.rs = v === 'x' ? 60 : +v; if (v === 'x') f.rs = 61; }))); if (!presets.includes(f.rs)) b.append(number('Seconds until they\'re back', f.rs, 1, 86400, v => go(() => { f.rs = v; })));
+  b.append(slider('Health', 10, 2000, 5, Math.min(2000, f.hp), v => live1(() => { f.hp = v; }), ok), slider('Damage', 0, 5, .1, f.dmg, v => live1(() => { f.dmg = v; }), ok, x1), slider('Speed', .3, 2, .05, f.spd, v => live1(() => { f.spd = v; }), ok, x1), slider('Sees you from', 2, 30, 1, f.see, v => live1(() => { f.see = v; }), ok, m1), slider('Wanders', 0, 15, .5, f.walk, v => live1(() => { f.walk = v; }), ok, m1), slider('XP each', 0, 500, 5, f.xp, v => live1(() => { f.xp = v; }), ok), slider('Coins each, about', 0, 50, 1, f.coin, v => live1(() => { f.coin = v; }), ok), slider('Body size', .6, 3, .1, f.size, v => live1(() => { f.size = v; }), ok, x1));
+  b.append(choose('Who they are', RACES.map(r => [r.k, r.n]), f.race, v => go(() => { f.race = v; })), colour('Clothes', f.col, c => go(() => { f.col = c; }), ['#2a2630', '#8f2436', '#23456e', '#2f5d3a', '#5b3a7a', '#8a5a2b', '#e8e4dc', '#d9443b']), text('Name over their health bar', f.name, 24, v => { f.name = v; }, 'None', () => { if (!isNew) changed(); }));
+  if (!isNew) b.append(el('p', '', 'The red ring is where they wander. The yellow ring is how far they see. "Never" lasts until everyone has left the area.'));
+}
+function npcPanel(b: HTMLElement, d: AreaNpc): void {
+  const a = d.app = npcApp(d), R = raceOf(a.race), human = R.k === 'human', step = (label: string, names: string[], k: string) => { if (names.length > 1) b.append(stepper(label, names, Math.max(0, a[k] | 0), i => now1(() => { a[k] = i; }))); };
+  const by = (label: string, ids: string[], names: string[], k: string) => b.append(stepper(label, names, Math.max(0, ids.indexOf(a[k])), i => now1(() => { a[k] = ids[i]; }))), cap = (t: string) => t[0].toUpperCase() + t.slice(1);
+  b.append(text('Name', d.name, 20, v => { d.name = v || 'Islander'; }, '', () => changed()), lines('What they say (one line per page)', d.say, v => { d.say = v; }, 'Hello there!', () => changed()));
+  b.append(choose('What they do', [['stand', 'Stand still'], ['walk', 'Wander about'], ['sit', 'Sit (on a seat if one is close)'], ['wave', 'Wave'], ['dance', 'Dance']], d.act, v => now1(() => { d.act = v as AreaNpc['act']; }))); if (d.act === 'walk') b.append(slider('Wanders', 1, 15, .5, d.rad, v => { d.rad = v; }, () => changed(), m1)); else b.append(facing(d));
+  b.append(choose('Gives each player', GIFTS, d.gift, v => now1(() => { d.gift = v; }))); if (d.gift) b.append(el('p', '', 'Handed over once, after their last line.'));
+  b.append(el('h4', '', 'Looks'), button('Roll a random look', () => now1(() => { d.app = randomApp(); }), 'sky'), stepper('Kind', RACES.map(r => r.n), RACES.indexOf(R), i => now1(() => { d.app = randomApp(Math.random, RACES[i].k); for (const k of ['topC', 'botC', 'shoeC', ...Object.keys(WEAR)]) if (a[k]) d.app[k] = a[k]; })));
+  if (human) { by('Hair', HAIRS, HAIRS.map(cap), 'hair'); b.append(colour('Hair colour', a.hairC, c => now1(() => { a.hairC = c; }), HAIRC), colourOnly('Skin', a.skin, SKIN, c => now1(() => { a.skin = c; }))); } else { step(R.k === 'chicken' ? 'Comb' : 'Ears', R.ears, 'ears'); step('Pattern', R.patterns.map(p => p.n), 'pattern'); step('Colours', R.pals.map((_, i) => 'Palette ' + (i + 1)), 'pal'); }
+  step('Eyes', EYES, 'eyes'); step('Mouth', R.mouths, 'mouth');
+  b.append(el('h4', '', 'Clothes')); for (const [slot, label] of [['shirt', 'Top'], ['pants', 'Bottoms'], ['shoes', 'Shoes'], ['hat', 'Hat']]) { const ids = Object.keys(WEAR[slot]); by(label, ids, ids.map(i => WEAR[slot][i]), slot); }
+  b.append(stepper('Outfit colours', [...OUTFIT_PALS.map((_, i) => 'Set ' + (i + 1)), 'My own'], outfitPalOf(a) < 0 ? OUTFIT_PALS.length : outfitPalOf(a), i => now1(() => { if (OUTFIT_PALS[i]) wearPal(a, i); else a.topC = '#ffffff'; })), colour('Top colour', a.topC, c => now1(() => { a.topC = c; })), colour('Bottoms colour', a.botC, c => now1(() => { a.botC = c; })), colour('Shoe colour', a.shoeC, c => now1(() => { a.shoeC = c; })));
+  b.append(slider('Body size', .5, 3, .05, d.size, v => { d.size = v; }, () => changed(), x1));
+}
+/** Swatches with no "any colour" box, for things that only come in a few. */
+function colourOnly(label: string, v: string, list: string[], fn: (c: string) => void): HTMLElement { const r = colour(label, v, fn, list); r.querySelector('input')?.remove(); return r; }
+function doorPanel(b: HTMLElement, d: AreaDoor): void {
+  b.append(choose('Leads to', [['', 'Nowhere yet'], ['home', 'The player\'s island'], ...rows.filter(r => r.id !== S.id).map(r => [r.id, r.name + (r.pub ? '' : ' (not published yet)')] as [string, string])], d.to, v => now1(() => { d.to = v; if (v && v !== 'home') { const r = rows.find(q => q.id === v); if (r) d.name = r.name; } })), text('Name above it', d.name, 28, v => { d.name = v; }, 'None', () => changed()));
+  b.append(pickB<AreaDoor['look']>([['arch', 'Archway'], ['cave', 'Cave'], ['none', 'Invisible']], d.look, k => { d.look = k; changed(); }), facing(d)); if (d.look === 'arch') b.append(colour('Glow', d.col, c => now1(() => { d.col = c; }))); b.append(el('p', '', 'Players walk into it to go through.'));
+}
+function chestPanel(b: HTMLElement, d: AreaChest): void { b.append(slider('Coins inside', 0, 500, 5, d.coins, v => { d.coins = v; }, () => changed()), choose('Item inside', GIFTS, d.item, v => now1(() => { d.item = v; })), facing(d)); }
+function zonePanel(b: HTMLElement, d: AreaZone): void { b.append(pickB<AreaZone['k']>([['title', 'Show a title'], ['heal', 'Heal players']], d.k, k => { d.k = k; changed(); })); if (d.k === 'title') b.append(text('Title', d.text, 60, v => { d.text = v; }, 'Whispering Woods', () => changed())); b.append(slider('How wide', 1, 20, .5, d.rad, v => { d.rad = v; syncMarks(); }, () => changed(), m1)); }
+function areaPanel(b: HTMLElement): void {
+  const d = doc(), clock = (v: number) => v < 0 ? 'Real time' : ((Math.floor(v / 60) + 11) % 12 + 1) + ':' + String(v % 60).padStart(2, '0') + (v < 720 ? ' am' : ' pm');
+  b.append(text('Name', d.name, 28, v => { d.name = v || 'New area'; }, '', () => { commit(); topBar(); }), text('One line about it', d.blurb, 90, v => { d.blurb = v; }, 'A quiet wood with something hiding in it', commit));
+  b.append(toggle('On players\' Explore list', d.listed, v => { d.listed = v; commit(); }), toggle('Stop the clock', d.time >= 0, v => { d.time = v ? 720 : -1; commit(); side(); })); if (d.time >= 0) b.append(slider('Time of day', 0, 1430, 10, d.time, v => { d.time = v; }, commit, clock));
+  b.append(choose('Weather', [['', 'Whatever it really is'], ['sunny', 'Sunny'], ['cloudy', 'Cloudy'], ['rain', 'Rain'], ['storm', 'Storm'], ['fog', 'Fog']], d.sky, v => { d.sky = v as AreaDoc['sky']; commit(); }), toggle('Always daylight while I build', S.lit, v => { S.lit = AREA.lit = v; }), seaToggle(), counts());
+  if (S.pub) { b.append(el('h4', '', 'Earlier versions'), el('p', '', 'Every time you publish, that version is kept (the last 10).'), button('Show them', async () => { try { const v: number[] = await api('versions', { id: S.id }), c = await ask('Bring back a version', 'It opens as your draft. Players keep what\'s live until you publish.', [...v.slice(0, 10).map(t => ({ t: new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) })), { t: 'Cancel' }]); if (c >= 0 && c < Math.min(10, v.length)) { const r = await api('restore', { id: S.id, at: v[c] }); edit(S.id, S.rev, r.doc, S.pub); S.dirty = true; dirtyAt = performance.now(); topBar(); } } catch (e: any) { toast('Could not load them: ' + e.message); } })); }
+}
+addEventListener('beforeunload', e => { if (open && S.id && S.dirty) { keepLocal(); e.preventDefault(); } });
+/** For tests: look at the editor from outside. */
+if (location.search.includes('debug')) (window as any).thMaker = { S, C, doc, packed, changed, test, edit, build, commit, select, setTool, startDoc, propCols, catalogue, AREA, live, foes, scene, cam, game };

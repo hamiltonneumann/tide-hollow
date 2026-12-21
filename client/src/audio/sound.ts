@@ -2,8 +2,9 @@
    sfx() queues, sfxFlush() plays once per frame; plus footsteps, NPC gibberish, permit sounds and the ambient island bed. */
 import { clamp } from '../core/util';
 import { game } from '../core/state';
-import { ROOM, onDock, onRamp, shapeF, G_SEA, G_PATH, G_COBBLE, G, gCell, landY, isSwim } from '../world/terrain';
+import { ROOM, onDock, onRamp, shapeF, G_SEA, G_PATH, G_COBBLE, G_ROCK, G_SNOW, G_MUD, G, gCell, landY, isSwim } from '../world/terrain';
 import { WX, hostMinutes } from '../world/sky';
+import { AREA, waterAt } from '../area/state';
 
 // How the engine works (moved with it from main.ts):
 /* ---------- moving sounds (hamilton 2026-12-07): a footstep per ground, swim strokes, jump, landing. All made on the fly, no audio files ----------
@@ -74,7 +75,7 @@ export function sfxFlush(){if(!audio.AC)return;try{if(!SND.master){SND.master=au
    const src=audio.AC.createBufferSource(),g=audio.AC.createGain();src.buffer=buf;src.playbackRate.value=rate;g.gain.value=vol;src.connect(g);g.connect(SND.master);SND.live++;
    src.onended=()=>{SND.live=Math.max(0,SND.live-1);try{src.disconnect();g.disconnect()}catch(e: any){}};src.start(t+delay)}}catch(e: any){}SND.q.length=0}
 export function groundKind(x: number,z: number){if(x>ROOM.x-100)return'wood';if(onDock(x,z)||onRamp(x,z))return'wood';if(isSwim(x,z))return'water';const i=gCell(x,z),t=i<0?G_SEA:G.t[i];
- if(t===G_SEA||landY(x,z)<-.45)return'shallow';return t===G_PATH?'path':t===G_COBBLE?'cobble':G.gs[i]>.5?'grass':'sand'}
+ if(t===G_SEA||landY(x,z)<(AREA.on?waterAt(x,z):-.45))return'shallow';if(AREA.on&&t===G_ROCK)return'cobble';if(AREA.on&&(t===G_MUD||t===G_SNOW))return t===G_MUD?'path':'sand';return t===G_PATH?'path':t===G_COBBLE?'cobble':G.gs[i]>.5?'grass':'sand'}
 export function sfxVol(x: number,z: number){if(!game.me||!isFinite(x)||!isFinite(z))return 0;const d=Math.hypot(x-game.me.pos.x,z-game.me.pos.z);return d>16?0:1-d/16}
 export const rr=(a=.08)=>1-a+Math.random()*a*2;
 export function stepSound(x: number,z: number,run: boolean,k?: string | undefined){if(!sndOn())return;const v=sfxVol(x,z)*(run?.8:.6);if(v<=0)return;sfx('step_'+(k||groundKind(x,z)),v,rr())}
@@ -95,7 +96,7 @@ export function ambTick(dt: number){AMB.acc+=dt;if(AMB.acc<.25)return;const step
    [AMB.wg,AMB.wf]=mk('lowpass',520,.6);[AMB.bg,AMB.bf]=mk('bandpass',380,.4);[AMB.rg,AMB.rf]=mk('highpass',1400,.5)}
   const set=(p: any,v: number,k: number)=>{if(!isFinite(v))return;p.cancelScheduledValues(t);p.setTargetAtTime(v,t,k)};
   if(!play){set(AMB.wg.gain,0,.3);set(AMB.bg.gain,0,.3);set(AMB.rg.gain,0,.3);return}set(AMB.rg.gain,(game.indoor?.006:.03)*WX.k.r*(1+WX.k.s*.6),.8);/* rain on the roof, or all around you */
-  const inside=!!game.indoor,d=Math.hypot(game.me!.pos.x,game.me!.pos.z),shore=clamp(1-(37*shapeF(Math.atan2(game.me!.pos.z,game.me!.pos.x))-d)/22,.15,1),swell=.5+.5*Math.sin(game.T*.42)*Math.sin(game.T*.17+1);
+  const inside=!!game.indoor,d=Math.hypot(game.me!.pos.x,game.me!.pos.z),shore=AREA.on?(AREA.doc&&AREA.doc.sea?clamp((d-22)/22,.1,1):.05):clamp(1-(37*shapeF(Math.atan2(game.me!.pos.z,game.me!.pos.x))-d)/22,.15,1),swell=.5+.5*Math.sin(game.T*.42)*Math.sin(game.T*.17+1);
   set(AMB.wg.gain,inside?.004:.01+.035*shore*(.45+.55*swell),.3);set(AMB.wf.frequency,380+520*swell,.4);set(AMB.bg.gain,inside?.002:(.007+.006*Math.sin(game.T*.23))*(1+WX.k.s*3),.5);
   if(inside)return;const m=hostMinutes(),day=m>390&&m<1170,night=m>1230||m<330;
   if(day&&(AMB.bird-=step)<=0){AMB.bird=3+Math.random()*7;sfx('bird',1,.8+Math.random()*.45)}

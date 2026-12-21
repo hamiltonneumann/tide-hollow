@@ -1,0 +1,248 @@
+// Builds the area in AREA.doc: its ground and water, everything placed on it, its people, doors and chests.
+// The maker changes the document and calls syncArea, which only rebuilds what's different.
+import * as THREE from 'three';
+import { game } from '../core/state';
+import { mulberry, hash } from '../core/util';
+import { GN, GO } from '../world/ground';
+import { landY } from '../world/terrain';
+import { islandG, setDockPose, water, WU } from '../world/island';
+import { makeGrid, makeTerrain, tree, palm, areaGrid, areaHeights, gPaint } from '../world/grid';
+import { OBJS, objMesh, objPrep, objCS } from '../world/objects';
+import { renderFence } from '../world/fence';
+import { FB, FC, fPut } from '../render/furniture';
+import { feltify } from '../render/felt';
+import { addOutline } from '../render/materials';
+import { OAK, BEECH, PINE, BIRCH } from '../flora/trees';
+import { placeBushes } from '../flora/bushes';
+import { floraReset } from '../flora/flora';
+import { buildChar } from '../entities/character';
+import { randomApp, fixApp } from '../entities/appearance';
+import { scene } from '../render/scene';
+import { AREA, NO_WATER, waterAt, type Deck, type Live, type LiveNpc } from './state';
+import { unpackHeights, unpackKinds, unpackWater, type AreaObj, type AreaNpc, type AreaDoor, type AreaChest, type AreaZone } from './doc';
+import { catalogue, propMesh, type Prop } from './props';
+
+export const live = new Map<string, Live>();
+export const npcs: LiveNpc[] = [];
+/** Trees use the island's own meshes, numbered by kind. */
+const TREES: Record<string, any> = { oak: OAK, beech: BEECH, pine: PINE, birch: BIRCH };
+/** These sit on water instead of the bed under it. */
+const FLOATS = new Set(['lily', 'boat', 'dock']);
+const drop = <T>(list: T[], v: T) => { const i = list.indexOf(v); if (i >= 0) list.splice(i, 1); };
+
+/** The height a placed thing's base rests at. */
+export function restY(k: string, x: number, z: number, up = 0): number {
+  const l = landY(x, z), w = FLOATS.has(k) ? waterAt(x, z) : NO_WATER;
+  return Math.max(l, w > l ? w + (k === 'dock' ? .45 : 0) : l) + up;
+}
+
+/* ---------- placed things ---------- */
+function makeObj(o: AreaObj, p: Prop): Live | null {
+  const s = o.s || 1, rot = o.r || 0, c = Math.cos(rot), sn = Math.sin(rot), up = o.y || 0;
+  const L: Live = { id: o.i, sig: '', kind: 'obj', g: null as any, x: o.x, z: o.z, r: 2, seat: () => {}, gone: () => {} };
+  if (p.how === 'tree') {
+    const r = mulberry(hash(o.i)), t: any = o.k === 'palm' ? palm(o.x, o.z, r) : tree(o.x, o.z, r, TREES[o.k]);
+    t.g.scale.multiplyScalar(s); t.g.rotation.y += rot; t.r *= s; if (t.crown) t.crown *= s;
+    if (o.k === 'palm') feltify(t.g);
+    game.trees.push(t); game.colliders.push(t);
+    L.g = t.g; L.r = 9; L.seat = () => { t.g.position.y = restY(o.k, o.x, o.z, up); };
+    L.gone = () => { islandG.remove(t.g); drop(game.trees, t); drop(game.colliders, t); };
+    return L;
+  }
+  if (p.how === 'obj') {
+    const k = o.k.slice(2), d: any = { id: o.i, k, x: o.x, z: o.z, rot, c: o.c || p.c };
+    let e: any = null;
+    const put = () => {
+      if (k === 'bridge') { objPrep(d); const w = OBJS.bridge.L / 2; d.y0 = landY(o.x - w * c, o.z + w * sn) + up; d.y1 = landY(o.x + w * c, o.z - w * sn) + up; }
+      const g = objMesh(d, false), cols: any[] = []; let b: any = null;
+      g.position.set(o.x, k === 'bridge' ? 0 : restY(o.k, o.x, o.z, up), o.z); g.rotation.y = rot;
+      if (k === 'bridge') {
+        const B = OBJS.bridge, q = objCS(d); b = { x: o.x, z: o.z, c: q.c, s: q.s, L: B.L, W: B.W, H: B.H, y0: d.y0, y1: d.y1 }; game.bridges.push(b);
+        for (const sd of [-1, 1]) for (let u = -B.L / 2 + .2; u <= B.L / 2 - .2; u += .55) { const v = sd * (B.W / 2 + .05); cols.push({ x: o.x + u * q.c + v * q.s, z: o.z - u * q.s + v * q.c, r: .16, obj: true }); }
+      } else { g.scale.setScalar(s); cols.push({ x: o.x, z: o.z, r: (k === 'fountain' ? OBJS.fountain.R + .1 : .3) * s, obj: true }); }
+      islandG.add(g); game.colliders.push(...cols); e = { d, g, cols, b }; game.objList.push(e); L.g = g;
+    };
+    const take = () => { islandG.remove(e.g); drop(game.objList, e); if (e.b) drop(game.bridges, e.b); for (const q of e.cols) drop(game.colliders, q); };
+    put(); L.r = 9; L.gone = take;
+    L.seat = () => { if (k === 'bridge') { const v = L.g.visible; take(); put(); L.g.visible = v; } else L.g.position.y = restY(o.k, o.x, o.z, up); };
+    return L;
+  }
+  const g = propMesh(o); if (!g) return null;
+  g.position.set(o.x, 0, o.z); g.rotation.y = rot; g.scale.setScalar(s); islandG.add(g);
+  const at = (x: number, z: number) => [o.x + (x * c + z * sn) * s, o.z + (-x * sn + z * c) * s];
+  const cols = up > 2 ? [] : (p.cols || []).map(([x, z, r]) => { const [a, b] = at(x, z); return { x: a, z: b, r: r * s, prop: true }; });
+  game.colliders.push(...cols);
+  const seats = (p.seats || []).map(q => { const [a, b] = at(q.x, q.z); return { x: a, z: b, y: up + q.y * s, yaw: rot + q.yaw, room: g, furn: o.k, lie: q.lie }; });
+  game.seatSpots.push(...seats);
+  let dk: Deck | null = null;
+  if (p.deck) { dk = { x: o.x, z: o.z, c, s: sn, hu: p.deck.hu * s, hv: p.deck.hv * s, y0: 0, y1: 0 }; AREA.decks.push(dk); }
+  L.g = g; g.updateMatrixWorld(true); { const b = new THREE.Box3().setFromObject(g); L.r = b.isEmpty() ? 1 : b.getSize(new THREE.Vector3()).length() / 2; }
+  L.seat = () => { const y = restY(o.k, o.x, o.z, up); g.position.y = y; if (dk) { dk.y0 = y + p.deck!.y0 * s; dk.y1 = y + p.deck!.y1 * s; } };
+  L.gone = () => { islandG.remove(g); for (const q of cols) drop(game.colliders, q); if (dk) drop(AREA.decks, dk); if (seats.length) game.seatSpots = game.seatSpots.filter(q => q.room !== g); };
+  if (p.tick) L.tick = t => p.tick!(g, t);
+  return L;
+}
+
+/* ---------- people ---------- */
+export const npcApp = (d: AreaNpc): any => fixApp({ ...randomApp(mulberry(hash(d.i))), ...d.app });
+function makeNpc(d: AreaNpc): LiveNpc {
+  const c = buildChar(npcApp(d), d.name), pos = new THREE.Vector3(d.x, 0, d.z);
+  c.g.scale.setScalar(d.size); scene.add(c.g);
+  // someone sitting takes the chair or bench they were put next to
+  const spot = d.act === 'sit' ? game.seatSpots.filter(p => p.room.parent === islandG).map(p => ({ p, d: Math.hypot(p.x - d.x, p.z - d.z) })).sort((a, b) => a.d - b.d)[0] : null, sit = spot && spot.d < 1.2 ? spot.p : null;
+  if (sit) pos.set(sit.x, 0, sit.z);
+  const col = { x: pos.x, z: pos.z, r: .32 * d.size, cat: true }; if (d.act !== 'walk') game.colliders.push(col);
+  if (d.act === 'sit') c.emote = { k: 'sit', t: 0, ...(sit ? { seat: sit.y, lie: !!sit.lie } : {}) }; else if (d.act === 'dance' || d.act === 'wave') c.emote = { k: d.act, t: 0 };
+  const L: LiveNpc = { id: d.i, sig: '', kind: 'npc', g: c.g, x: d.x, z: d.z, r: 9, d, c, pos, yaw: sit ? sit.yaw : d.r, sit, talk: 0,
+    seat: () => { pos.y = landY(pos.x, pos.z); c.g.position.copy(pos); c.g.rotation.y = L.yaw; },
+    gone: () => { scene.remove(c.g); drop(game.colliders, col as any); drop(npcs, L); } };
+  npcs.push(L);
+  return L;
+}
+
+/* ---------- doors, chests and healing spots ---------- */
+const swirl = (col: string): THREE.Mesh => {
+  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d')!, g = x.createRadialGradient(64, 64, 4, 64, 64, 62);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(.35, col); g.addColorStop(1, '#2a1840'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 5; x.lineCap = 'round';
+  for (let k = 0; k < 3; k++) { x.beginPath(); for (let i = 0; i < 40; i++) { const a = k * 2.09 + i * .13, r = 6 + i * 1.35; x.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } x.stroke(); }
+  const m = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), side: THREE.DoubleSide })); m.userData.noFelt = true; return m;
+};
+function doorMesh(d: AreaDoor): THREE.Group {
+  const q = new THREE.Group(); if (d.look === 'none') return q;
+  const st = d.look === 'cave' ? '#94877f' : '#cfc4b2', dk = '#' + new THREE.Color(st).multiplyScalar(.82).getHexString();
+  if (d.look === 'arch') {
+    for (const e of [-1, 1]) { fPut(q, FB(.5, 2, .6), st, e * 1.15, 1, 0); fPut(q, FB(.66, .24, .76), dk, e * 1.15, .12, 0); }
+    for (let i = 0; i < 7; i++) { const a = (i + .5) / 7 * Math.PI; fPut(q, FB(.56, .5, .6), i % 2 ? st : dk, Math.cos(a) * 1.15, 2 + Math.sin(a) * 1.15, 0, { rz: a - Math.PI / 2 }); }
+    fPut(q, FC(1.7, 1.8, .12, 20), dk, 0, .02, 0);
+  } else for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI, m = fPut(q, new THREE.IcosahedronGeometry(.8, 1), i % 2 ? st : dk, Math.cos(a) * 1.55, .35 + Math.sin(a) * 2.2, -.25); m.rotation.set(i, i * 2, 0); }
+  feltify(q); addOutline(q);
+  const s = swirl(d.look === 'cave' ? '#1c1230' : d.col); s.position.set(0, 1.55, d.look === 'cave' ? -.1 : 0); s.scale.set(.95, 1.5, 1); s.name = 'swirl'; q.add(s);
+  return q;
+}
+function chestMesh(): THREE.Group {
+  const q = new THREE.Group(), wood = '#b5713c', gold = '#ffc93c', lid = new THREE.Group(); lid.name = 'lid'; lid.position.set(0, .5, -.3);
+  fPut(q, FB(1, .5, .64), wood, 0, .25, 0); for (const x of [-.44, .44]) fPut(q, FB(.1, .54, .68), gold, x, .26, 0);
+  fPut(lid, new THREE.CylinderGeometry(.33, .33, 1, 14, 1, false, 0, Math.PI), wood, 0, 0, .3, { rz: Math.PI / 2 }); for (const x of [-.44, .44]) fPut(lid, new THREE.CylinderGeometry(.36, .36, .1, 14, 1, false, 0, Math.PI), gold, x, 0, .3, { rz: Math.PI / 2 });
+  fPut(lid, FB(.18, .22, .1), gold, 0, -.02, .64); q.add(lid); feltify(q); addOutline(q); return q;
+}
+/** An opened chest stays open for the player who opened it. */
+export function openLid(L: Live, open: boolean): void { const l = L.g.getObjectByName('lid'); if (l) l.rotation.x = open ? -1.9 : 0; }
+function healMesh(rad: number): THREE.Group {
+  const q = new THREE.Group();
+  for (const [r0, r1, o] of [[rad * .9, rad, .7], [0, rad * .9, .16]]) { const m = new THREE.Mesh(r0 ? new THREE.RingGeometry(r0, r1, 48) : new THREE.CircleGeometry(r1, 48), new THREE.MeshBasicMaterial({ color: '#6dffa8', transparent: true, opacity: o, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = r0 ? .08 : .06; m.name = r0 ? 'ring' : ''; q.add(m); }
+  return q;
+}
+function still(d: { i: string; x: number; z: number; r?: number }, kind: Live['kind'], g: THREE.Object3D, cols: any[], tick?: (t: number) => void): Live {
+  g.position.set(d.x, 0, d.z); g.rotation.y = d.r || 0; islandG.add(g); game.colliders.push(...cols);
+  return { id: d.i, sig: '', kind, g, x: d.x, z: d.z, r: 9, tick, seat: () => { g.position.y = landY(d.x, d.z); }, gone: () => { islandG.remove(g); for (const c of cols) drop(game.colliders, c); } };
+}
+function makeDoor(d: AreaDoor): Live {
+  const g = doorMesh(d), s = g.getObjectByName('swirl'), c = Math.cos(d.r), n = Math.sin(d.r);
+  return still(d, 'door', g, d.look === 'none' ? [] : [-1.25, 1.25].map(x => ({ x: d.x + x * c, z: d.z - x * n, r: .45, prop: true })), s ? t => { s.rotation.z = -t * .8; } : undefined);
+}
+const makeChest = (d: AreaChest): Live => still(d, 'chest', chestMesh(), [{ x: d.x, z: d.z, r: .55, prop: true }]);
+function makeZone(d: AreaZone): Live {
+  const g = d.k === 'heal' ? healMesh(d.rad) : new THREE.Group(), ring = g.getObjectByName('ring') as THREE.Mesh | undefined;
+  return still(d, 'zone', g, [], ring ? t => { (ring.material as THREE.MeshBasicMaterial).opacity = .5 + Math.sin(t * 2.5) * .25; } : undefined);
+}
+
+/* ---------- keeping the scene and the document the same ---------- */
+let bushKey = '', fenceKey = '';
+/** Makes the scene match the document, rebuilding only what changed. */
+export function syncArea(): void {
+  const doc = AREA.doc; if (!doc) return;
+  const want = new Set<string>(), cat = catalogue();
+  const each = <T extends { i: string }>(list: T[], make: (d: T) => Live | null) => {
+    for (const d of list) {
+      const sig = JSON.stringify(d), old = live.get(d.i); want.add(d.i);
+      if (old && old.sig === sig) continue;
+      if (old) { old.gone(); live.delete(d.i); }
+      const L = make(d); if (!L) continue;
+      L.sig = sig; L.seat(); live.set(d.i, L);
+    }
+  };
+  each(doc.objs.filter(o => cat[o.k] && cat[o.k].how !== 'bush'), o => makeObj(o, cat[o.k]));
+  each(doc.npcs, makeNpc); each(doc.doors, makeDoor); each(doc.chests, makeChest); each(doc.zones, makeZone);
+  for (const [id, L] of live) if (!want.has(id)) { L.gone(); live.delete(id); }
+  const bk = JSON.stringify(doc.objs.filter(o => o.k === 'bush')); if (bk !== bushKey) { bushKey = bk; plantBushes(); }
+  const fk = JSON.stringify(doc.fence); if (fk !== fenceKey) { fenceKey = fk; game.fenceMap = new Map(Object.entries(doc.fence)); renderFence(); }
+  game.mapV++;
+}
+function plantBushes(): void {
+  placeBushes(AREA.doc!.objs.filter(o => o.k === 'bush').map(o => { const r = mulberry(hash(o.i)); return { x: o.x, z: o.z, s: (o.s || 1) * (.8 + r() * .3), rot: (o.r || 0) + r() * 6.28, variant: r() < .5 ? 0 : 1, tint: .92 + r() * .16 }; }));
+}
+/** The ground moved: everything goes back on it. */
+export function seatAll(): void { for (const L of live.values()) L.seat(); if (game.fenceMap.size) renderFence(); game.mapV++; }
+
+/* ---------- water ---------- */
+const lakeMat = new THREE.MeshToonMaterial({ color: 0x26c6da });
+lakeMat.color = (water.material as THREE.MeshToonMaterial).color; // it takes the sea's colour, whatever the hour
+lakeMat.onBeforeCompile = sh => {
+  Object.assign(sh.uniforms, { uT: WU.uT });
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aD;varying float vD;varying vec2 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvD=aD;vW=(modelMatrix*vec4(position,1.)).xz;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying float vD;varying vec2 vW;uniform float uT;
+float wh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float wn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wh(i),wh(i+vec2(1,0)),f.x),mix(wh(i+vec2(0,1)),wh(i+vec2(1,1)),f.x),f.y);}`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+  float n1=wn(vW*.18+vec2(uT*.05,uT*.03)),n2=wn(vW*.55-vec2(uT*.11,-uT*.07));float sh=smoothstep(1.1,.0,vD);
+  diffuseColor.rgb*=mix(vec3(.9+n1*.12),vec3(1.25,1.2,1.06),sh*.65);
+  float gl=sin(vW.x*1.3+uT*1.4+n2*6.)*sin(vW.y*1.1-uT*1.1+n1*7.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),smoothstep(.9,.97,gl)*.45*(1.-sh*.5));
+  float fl=.1+.07*sin(uT*1.25+n2*4.);float fo=smoothstep(.05,0.,abs(vD-fl))*.85+smoothstep(.06,.0,vD);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),clamp(fo,0.,1.)*(.6+.4*n2));`);
+};
+let lake: THREE.Mesh | null = null, rim: THREE.Mesh | null = null;
+/** Lets each lake reach its bank (one cell past where it was painted, unless that would hang in the air) and draws the water. */
+export function settleLakes(): void {
+  const { w, wd, h } = AREA, W = GN + 1; wd.set(w);
+  const low = (k: number, c: number) => { const i = k % GN, j = (k - i) / GN, a = j * W + i; return [h[a], h[a + 1], h[a + W], h[a + W + 1]].filter(y => y < c).length; };
+  for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) {
+    const k = j * GN + i; if (w[k] > NO_WATER + 1) continue; let y = NO_WATER;
+    for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [-1, 1], [1, -1]]) { const p = i + a, q = j + b; if (p >= 0 && q >= 0 && p < GN && q < GN) y = Math.max(y, w[q * GN + p]); }
+    if (y > NO_WATER + 1) { const n = low(k, y); if (n > 0 && n < 4) wd[k] = y; }
+  }
+  if (lake) { islandG.remove(lake); lake.geometry.dispose(); lake = null; }
+  const pos: number[] = [], dep: number[] = [], nor: number[] = [];
+  for (let k = 0; k < GN * GN; k++) {
+    const y = wd[k]; if (y < NO_WATER + 1 || !low(k, y)) continue;
+    const i = k % GN, j = (k - i) / GN, x = i - GO, z = j - GO, a = j * W + i, H = [h[a], h[a + 1], h[a + W], h[a + W + 1]];
+    for (const c of [0, 2, 1, 1, 2, 3]) { pos.push(x + (c & 1), y, z + (c >> 1)); dep.push(y - H[c]); nor.push(0, 1, 0); }
+  }
+  if (!pos.length) return;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('aD', new THREE.Float32BufferAttribute(dep, 1));
+  lake = new THREE.Mesh(g, lakeMat); lake.receiveShadow = true; lake.userData.noFelt = true; islandG.add(lake);
+}
+
+/** With no sea around it, the land carries on past the edge you can reach, easing down to flat country. */
+export function drawRim(): void {
+  if (rim) { islandG.remove(rim); rim.geometry.dispose(); rim = null; }
+  if (!AREA.doc || AREA.doc.sea) return;
+  const pts: [number, number][] = [], m = GN - 1, W = GN + 1;
+  for (let i = 1; i < m; i++) pts.push([i, 1]); for (let j = 1; j < m; j++) pts.push([m, j]); for (let i = m; i > 1; i--) pts.push([i, m]); for (let j = m; j > 1; j--) pts.push([1, j]);
+  const steps = [0, 2, 6, 14, 30, 70, 150], pos: number[] = [], col: number[] = [], idx: number[] = [], C = new THREE.Color(), n = pts.length;
+  const grass = new THREE.Color('#8cc152'), rock = new THREE.Color('#94877f'), snow = new THREE.Color('#eef4ff'), sand = new THREE.Color('#ffe1a0');
+  for (const s of steps) for (const [i, j] of pts) {
+    const x = i - GO, z = j - GO, d = Math.max(Math.abs(x), Math.abs(z)), k = 1 + s / d, y0 = AREA.h[j * W + i], t = Math.min(1, s / 40), y = y0 + (Math.min(y0, .2) - y0) * t * t * (3 - 2 * t);
+    const g = AREA.g[Math.min(j, GN - 1) * GN + Math.min(i, GN - 1)]; C.copy(g === 6 ? snow : g === 5 ? rock : g === 1 ? sand : grass); if (y0 > 3 && s) C.lerp(rock, .7 * (1 - t));
+    pos.push(x * k, y - (s ? .02 : 0), z * k); col.push(C.r, C.g, C.b);
+  }
+  for (let r = 0; r < steps.length - 1; r++) for (let i = 0; i < n; i++) { const a = r * n + i, b = r * n + (i + 1) % n; idx.push(a, b, a + n, b, b + n, a + n); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  rim = new THREE.Mesh(g, new THREE.MeshToonMaterial({ vertexColors: true, side: THREE.DoubleSide })); rim.userData.noFelt = true; islandG.add(rim);
+}
+
+/** The ground's cells, heights and paint after an edit. The numbers are the patch of cells that changed. */
+export function reshape(i0 = 0, j0 = 0, i1 = GN, j1 = GN): void { areaGrid(); areaHeights(i0, j0, i1, j1); }
+export function repaint(): void { areaGrid(); gPaint(); game.mapV++; }
+
+/** Everything, from scratch: called by buildIsland once it has cleared the last place away. */
+export function buildArea(): void {
+  const doc = AREA.doc!; live.forEach(L => { if (L.kind === 'npc') L.gone(); }); live.clear(); npcs.length = 0; AREA.decks = []; bushKey = fenceKey = '?'; lake = rim = null;
+  game.seatSpots = game.seatSpots.filter(p => p.room.parent && p.room.parent !== islandG);
+  unpackHeights(doc.h, AREA.h); unpackKinds(doc.g, AREA.g); unpackWater(doc.w, AREA.w);
+  game.S = { a: 0, b: 0, c: 0 }; setDockPose(null); game.dockG = null; water.visible = doc.sea; settleLakes();
+  makeGrid(); islandG.add(makeTerrain()); areaHeights(); drawRim();
+  floraReset(1); syncArea();
+}
+/** Leaving for an island: the people go (buildIsland clears the rest). */
+export function clearArea(): void { for (const n of [...npcs]) n.gone(); live.clear(); AREA.decks = []; AREA.on = false; AREA.doc = null; AREA.id = ''; AREA.test = false; game.seatSpots = game.seatSpots.filter(p => p.room.parent && p.room.parent !== islandG); }

@@ -8,6 +8,7 @@ import { mulberry } from '../core/util';
 import { fbm2, noise2, smoothstep } from './random';
 import { blocked, lawnAt, lawnColour, pathAt, type Block } from './lawn';
 import { FU, floraMat } from './shader';
+import { AREA } from '../area/state';
 
 const CHUNK = 12, N = GN / CHUNK;
 
@@ -45,6 +46,7 @@ export class Grass {
         if (G.gs[k] > .5) grass = true;
         if (G.gs[k] < 1 || G.pd[k] || G.t[k] !== G_GRASS) plain = false;
         mix(G.t[k] * 4096 + Math.round(G.gs[k] * 255) * 2 + (G.pd[k] ? 1 : 0));
+        if (AREA.on) { mix(Math.round(G.y[k] * 40)); plain = false; } // hills: the blades follow the ground's height
       }
       for (const q of this.near(x0, z0)) { mix(Math.round(q.x * 50)); mix(Math.round(q.z * 50)); mix(Math.round(q.r * 50)); mix(Math.round((q.s || 0) * 50)); }
       const c = this.chunks[j * N + i];
@@ -70,6 +72,7 @@ export class Grass {
       const x = x0 + rand() * CHUNK, z = z0 + rand() * CHUNK, r1 = rand(), r2 = rand(), r3 = rand(), r4 = rand(), r5 = rand(), r6 = rand();
       const lawn = chunk.plain ? 1 : lawnAt(x, z);
       if (r1 >= lawn * .95 || blocked(list, x, z, .04)) continue;
+      if (AREA.on && Math.hypot(landY(x + .3, z) - landY(x - .3, z), landY(x, z + .3) - landY(x, z - .3)) > .42) continue; // too steep: bare rock
       const clump = fbm2(x * .11, z * .11, 2, 201) * .5 + .5, tall = smoothstep(.45, .8, fbm2(x * .06, z * .06, 2, 203) * .5 + .5);
       let h = (.27 + .2 * clump + .3 * tall) * (.6 + r2 * .6);
       h *= (.5 + .5 * lawn) * (chunk.plain ? 1 : 1 - .6 * smoothstep(0, .06, pathAt(x, z))); // short where it meets the sand, trodden down beside a path
@@ -90,6 +93,7 @@ export class Grass {
     g.setAttribute('color', new THREE.InstancedBufferAttribute(cols.slice(0, n * 3), 3, true));
     g.instanceCount = n;
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(x0 + CHUNK / 2, .2, z0 + CHUNK / 2), CHUNK * .72 + 1);
+    if (AREA.on) { let lo = 99, hi = -99; for (let k = 0; k < n; k++) { const y = offs[k * 4 + 1]; if (y < lo) lo = y; if (y > hi) hi = y; } if (n) { g.boundingSphere.center.y = (lo + hi) / 2; g.boundingSphere.radius += (hi - lo) / 2; } }
     this.drop(chunk.mesh.geometry); chunk.mesh.geometry = g; chunk.total = n; chunk.have = chunk.want;
   }
 
