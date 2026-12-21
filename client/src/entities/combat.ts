@@ -67,7 +67,7 @@ export interface Foe{c:any;pos:THREE.Vector3;yaw:number;home:{x:number;z:number}
  t:number;search?:number;sWho?:string|null;wait:number;tgt:{x:number;z:number}|null;sus:number;q:boolean;cd:number;stun:number;kb:{x:number;z:number};lost:number;side:number;bar:HTMLElement;glint:boolean;fl:number;plan:string[];chain:number;dodge:number;dcd:number;jy:number;vy:number;
  i:number;who:string|null;cols:string[];nx?:number;nz?:number;nyaw?:number;
  pers:{spd:number;agg:number;flank:number};vel:{x:number;z:number};dash:number;hits:number[];block:number;
- /** its weapon, its energy (it tires too), where it wants to stand in the ring round you, and a bow's draw */wk:FoeWeapon;en:number;tired:boolean;slot:number|null;drawT:number;
+ /** its weapon, its energy (it tires too), where it wants to stand in the ring round you, and a bow's draw */wk:FoeWeapon;en:number;tired:boolean;/** seconds spent chasing without catching up */chaseT?:number;slot:number|null;drawT:number;
  /** your swings at it lately, and backing off from a flurry before it jumps back in */spam:number[];retreat:number;hop?:boolean}
 export const foes: Foe[]=[];
 let campOf: string|null=null;
@@ -461,7 +461,9 @@ function foeTick(f: Foe,dt: number,ts: Tgt[]){if(!isHost()){followTick(f,dt);ret
   if(f.sus>=1)engage(f,p?p.id:null)}
  else{/* the fight */
   const W=FOE_W[f.wk],tiredNow=f.tired;
-  if(!see||d>18||p!.swim||(tiredNow&&d>9)){f.lost+=dt;if(f.lost>3){giveUp(f);return}}else f.lost=0;/* worn out and you're well away: it loses you */
+  /* a chase wears it out: the longer it runs after you without catching up, the sooner it gives up; once it's spent from chasing and you're a few steps clear, it stops and heads home (hamilton) */
+  if(see&&d<3.5)f.chaseT=Math.max(0,(f.chaseT||0)-dt*3);const ch=f.chaseT||0,gaveOut=tiredNow&&ch>3;
+  if(!see||d>18||p!.swim||(tiredNow&&d>(gaveOut?4.5:9))||ch>16){f.lost+=dt*(gaveOut||ch>16?2:1);if(f.lost>3){f.chaseT=0;giveUp(f);return}}else f.lost=0;/* worn out and you're well away: it loses you */
   if(f.block<0&&f.stun<=0.05)ev('bg',f);/* guard up */
   if(f.stun>0)f.stun-=dt;
   else if(f.block>0){turn(toMe,12)}/* holding the guard: no swings */
@@ -485,7 +487,7 @@ function foeTick(f: Foe,dt: number,ts: Tgt[]){if(!isHost()){followTick(f,dt);ret
    const attack=f.cd<=0&&!busy&&!tiredNow,want=attack?W.reach*.66:2.7,P=f.pers,away=(p!.vx*dx+p!.vz*dz)/(d||1)/* how fast you're getting away */;
    /* the ring: each one holds its own spot around you (spread evenly, drifting round), so they surround you instead of bunching up */
    const sa=f.slot,ring=sa!=null&&!attack,gx=ring?p!.pos.x+Math.sin(sa!)*want:p!.pos.x,gz=ring?p!.pos.z+Math.cos(sa!)*want:p!.pos.z,gd=Math.hypot(gx-f.pos.x,gz-f.pos.z);
-   if(d>want+.25&&!(ring&&gd<.6)){/* the chase: aim where you're going (or for its spot in the ring), sprint when you run, unless it's worn out */
+   if(d>want+.25&&!(ring&&gd<.6)){/* the chase: aim where you're going (or for its spot in the ring), sprint when you run, unless it's worn out */if(d>3.5)f.chaseT=(f.chaseT||0)+dt;
     const lead=clamp(d/7,.15,.6),tx=ring&&d<8?gx:p!.pos.x+p!.vx*lead,tz=ring&&d<8?gz:p!.pos.z+p!.vz*lead,lx=tx-f.pos.x,lz=tz-f.pos.z,la=Math.atan2(lx,lz)+(ring&&d<8?0:P.flank*clamp((d-2.5)/6,0,1)+Math.sin(game.T*2.3+f.i*2)*.18*clamp(d/5,0,1));
     mx=Math.sin(la);mz=Math.cos(la);sp=tiredNow?FOE_EN.tiredSpd*P.spd:(away>2.5||d>6?TUNE.foeSprint:TUNE.foeRun)*P.spd*W.spd;if(ring&&d<4)sp=Math.min(sp,Math.max(1.6,gd*2.4));
     if(attack&&d>2.4&&d<5.2&&f.jy<=0&&Math.random()<dt*P.agg*2.2){f.dash=.22;f.chain=0;f.en-=FOE_EN.swing;foeSwing(f,'ec1');f.cd=(.5+Math.random()*.4)*W.cd}}/* a dashing slash to close the gap */
@@ -516,7 +518,7 @@ function barTick(){for(const f of foes){const show=f.st!=='dead'&&f.hp<TUNE.foeH
   V.set(f.pos.x,f.pos.y+2.05,f.pos.z).project(cam);if(V.z>1){f.bar.classList.add('hide');continue}f.bar.classList.remove('hide');f.bar.style.left=(V.x*.5+.5)*gW()+'px';f.bar.style.top=(-V.y*.5+.5)*gH()+'px';(f.bar.firstChild as HTMLElement).style.width=(f.hp/TUNE.foeHP*100).toFixed(1)+'%'}
  let e=$('#enBar');if(!e){e=document.createElement('div');e.id='enBar';e.innerHTML='<b></b>';$('#app').appendChild(e)}const me=game.me;
  if(!me||game.mode!=='play'||(ME.en>=TUNE.enMax&&!ME.tired)){e.classList.add('hide');return}V.set(me.pos.x,me.pos.y+2.2,me.pos.z).project(cam);
- e.classList.remove('hide');e.classList.toggle('tired',ME.tired);e.style.left=(V.x*.5+.5)*gW()+'px';e.style.top=(-V.y*.5+.5)*gH()+'px';(e.firstChild as HTMLElement).style.width=(ME.en/TUNE.enMax*100).toFixed(1)+'%'}
+ e.classList.remove('hide');e.classList.toggle('tired',ME.tired);e.style.left=(V.x*.5+.5)*gW()+'px';e.style.top=(-V.y*.5+.5)*gH()+'px';e.style.setProperty('--p',(Math.max(0,ME.en)/TUNE.enMax*100).toFixed(1))}
 export function combatTick(dt: number,raw=dt){for(const f of foes){if(f.fl>0){f.fl-=raw;if(f.fl<=0)unflash(f)}
   if(f.block>0){f.block-=dt;if(f.block<=0){f.block=0;f.cd=0;f.chain=1+(Math.random()<.5?1:0)}}}/* guard down: straight into a counter */bitTick(dt);weaponClock();
  const code=game.island&&game.mode!=='title'?game.island.code:null;if(code!==campOf){if(code)spawnCamp(code);else clearFoes()}

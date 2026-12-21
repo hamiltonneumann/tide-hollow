@@ -75,9 +75,9 @@ describe('appearance', () => {
     expect(a.skin).toBe(colsOf(a)[0]);
     expect(fixApp({ race: 'dragon' }).race).toBe('human');
   });
-  it('gives every animal 6 ears, mouths, patterns and palettes, and humans none of the animal ones', () => {
+  it('gives every animal 5 or 6 ears, 6 mouths, patterns and palettes, and humans none of the animal ones', () => {
     expect(RACES.map(r => r.k)).toEqual(['human', 'chicken', 'cat', 'dog', 'rabbit', 'horse', 'sheep', 'mouse', 'frog', 'bear']);
-    for (const r of RACES.slice(1)) { expect(r.ears).toHaveLength(6); expect(r.mouths).toHaveLength(6); expect(r.patterns).toHaveLength(6); expect(r.pals).toHaveLength(6); }
+    for (const r of RACES.slice(1)) { expect(r.ears.length).toBeGreaterThanOrEqual(5);expect(r.ears.length).toBeLessThanOrEqual(6);/* hamilton cut the dog's little round and the mouse's tall oval */ expect(r.mouths).toHaveLength(6); expect(r.patterns).toHaveLength(6); expect(r.pals).toHaveLength(6); }
     expect(RACES[0].patterns).toHaveLength(0);
     expect(EYES).toHaveLength(10);
   });

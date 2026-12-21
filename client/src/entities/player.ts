@@ -13,7 +13,7 @@ import { hallMe } from '../town/meeting';
 import { sticks } from '../core/input';
 import { view } from '../camera/view';
 import { mapLook } from '../ui/map';
-import { splash, toast, popBirds } from './critters';
+import { splash, toast, popBirds, kickUp } from './critters';
 import { updatePathHL, isPermit, PERMIT, pathCell, permitAt, openTown, permitAct } from '../world/permits';
 import { updatePlacing, signs, openSignText } from '../world/signs';
 import { hpConfirm } from '../world/houses';
@@ -55,7 +55,9 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
    view.inFast=Math.max(0,view.inFast-dt);const d=Math.atan2(Math.sin(view.yaw-view.inYaw),Math.cos(view.yaw-view.inYaw));view.inYaw+=d*(1-Math.exp(-Math.min(dt,.1)*(view.inFast>0?3:.7)))}}
  {const fy=game.indoor?0:view.inYaw,h0=Math.PI-fy;/* the bow's low camera: walk relative to where it looks, turning back to the usual frame as the camera eases home */const k=view.low>0?view.low*view.low*(3-2*view.low):0,h=h0+Math.atan2(Math.sin(view.aimYaw-h0),Math.cos(view.aimYaw-h0))*k,f=-mz,r=mx;if(Math.abs(h-Math.PI)>1e-6){mx=f*Math.sin(h)-r*Math.cos(h);mz=f*Math.cos(h)+r*Math.sin(h)}}
  let len=Math.hypot(mx,mz);if(len>1){mx/=len;mz/=len;len=1}
- const sp=6*(keys.ShiftLeft?1.5:1)*(game.me!.c.swim?.55:1)*moveScale();{/* ease into and out of a run instead of starting at full speed */const ka=1-Math.exp(-dt*(len>.15?11:14));game.me!.wx=lerp(game.me!.wx||0,mx*sp,ka);game.me!.wz=lerp(game.me!.wz||0,mz*sp,ka)}let sx=game.me!.wx*dt,sz=game.me!.wz*dt;
+ /* a run builds up: you set off at half speed and reach full speed in about half a second; the moment you do, a puff of dust kicks up behind you (hamilton) */
+ const M0=game.me!;{const go=len>.15&&!M0.c.swim;const was=M0.runK||.5;M0.runK=go?Math.min(1,was+dt*1.1):.5;if(go&&was<1&&M0.runK>=1&&!game.indoor)for(let k=0;k<7;k++)kickUp(M0.pos.x-Math.sin(M0.yaw)*.3,M0.pos.z-Math.cos(M0.yaw)*.3,M0.yaw,7)}
+ const sp=6*(M0.runK||.5)*(keys.ShiftLeft?1.5:1)*(game.me!.c.swim?.55:1)*moveScale();{/* ease into and out of a run instead of starting at full speed */const ka=1-Math.exp(-dt*(len>.15?11:14));game.me!.wx=lerp(game.me!.wx||0,mx*sp,ka);game.me!.wz=lerp(game.me!.wz||0,mz*sp,ka)}let sx=game.me!.wx*dt,sz=game.me!.wz*dt;
  if(game.P.eq==='camera'){if(game.me!.c.camT>1.2){const k=game.touchMode?.4:1;/* gentler on phones */game.me!.yaw-=mx*dt*1.5*k;view.camPitch=clamp(view.camPitch-mz*dt*k,-.55,.5)}sx=sz=0;len=0;game.me!.wx=game.me!.wz=0}// camera out: you stand still; the stick pans and tilts
  // soft shoreline: walking outward slows down over the last stretch of sand, so you glide along the edge instead of hitting a wall
  {const x=game.me!.pos.x,z=game.me!.pos.z,d=Math.hypot(x,z);if(!game.indoor&&d>1&&!onDock(x+sx,z+sz)&&bridgeY(x+sx,z+sz)==null&&bridgeY(x,z)==null){const Re=swimLimit(x,z),soft=2.2,ux=x/d,uz=z/d,out=sx*ux+sz*uz;

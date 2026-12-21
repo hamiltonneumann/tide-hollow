@@ -29,7 +29,7 @@ export const FACES: Record<string, any>={};
 /** The printed face from before the creator: classic eyes (with lashes for a girl), the default nose and a smile. */
 export function faceTex(girl: boolean,kind: string | boolean,mad=false){return faceTex2({eyes:girl?4:0,mouth:0,mode:'human',kind:kind===true?'grin':kind||'n',mad})}
 export const EXPR: Record<string, any>={wave:'grin',dance:'happy',sleep:'sleep',sit:'n',clap:'happy',shake:'meh',nod:'soft',facepalm:'oops',laugh:'happy'};
-export function applyFace(c: any){if(!c.faceSet)return;const k=c.exprWant||(c.smiling?'grin':'n');if(c.exprK===k)return;c.exprK=k;
+export function applyFace(c: any){if(!c.faceSet)return;let k=c.exprWant||(c.smiling?'grin':'n');if(c.blinkOn&&k==='n')k='blink';if(c.exprK===k)return;c.exprK=k;
  if(!c.faceSet.m[k])c.faceSet.m[k]=c.faceSet.make(k);for(const q in c.faceSet.m)c.faceSet.m[q].visible=q===k}
 export const FACEG=()=>toyG(1.006,48,36,Math.PI/2-.9,1.8,.55,1.8);
 export const smh=(t: number)=>t<=0?0:t>=1?1:t*t*(3-2*t);
@@ -169,7 +169,7 @@ export function buildChar(a: any,name?: string | undefined): any{
   const pocket=mesh(new THREE.BoxGeometry(.2,.1,.06),bd);pocket.position.set(0,-.08,-.07);pk.add(pocket);const btn=mesh(SPH,tm('#ffc93c'),false);btn.scale.setScalar(.02);btn.position.set(0,.09,-.11);pk.add(btn);
   const sx=bu?.165:.1;/* in a suit the straps sit wider so the lapels and tie show */for(const s of[-1,1]){const st=mesh(new THREE.BoxGeometry(.045,.035,.32),bd);st.position.set(s*sx,.8,-.04);lower.add(st);const fr=mesh(new THREE.BoxGeometry(.045,.24,.025),bd);fr.position.set(s*sx,.66,Math.sqrt(Math.max(.001,.215**2-sx*sx))+.01);fr.rotation.x=.12;lower.add(fr)}}
  // head
- const head=new THREE.Group();head.position.y=.845*h+.39;head.scale.setScalar(.94);/* a little gap under the head, halfway between floating and resting */rig.add(head);
+ const head=new THREE.Group();head.position.y=.845*h+.345;head.scale.setScalar(.82);/* smaller heads (hamilton) *//* a little gap under the head, halfway between floating and resting */rig.add(head);
  const hood=wearOf(a,'hat')==='ninja',hd=buildHead(a,{hood}),shape=hd.shape;head.add(shape);/* a human with hair, or an animal (heads.ts) */
  if(hood)ninjaHood(shape,a.accC||ACCENT_DEF);/* the hood covers the hair and ears */
  const fm=hd.fm,face=fm('n'),grinF=fm('grin');grinF.visible=false;
@@ -287,12 +287,13 @@ export function holdCamera(c: any){const it=c.held;if(!it||c.heldK!=='camera')re
 export function idleOff(c: any){const o=c.idO;if(!o)return;c.arms[0].rotation.x-=o[0];c.arms[0].rotation.z-=o[1];c.arms[1].rotation.x-=o[2];c.arms[1].rotation.z-=o[3];c.idO=null}
 export function idleOn(c: any,dt: number): any{const ok=!c.emote&&!c.act&&c.air<0&&!c.sit&&(c.swimW||0)<.05&&(c.mapW||0)<.05;c.idW=lerp(c.idW||0,ok?1-(c.gw||0):0,Math.min(1,dt*3));const k=c.idW;
  if(c.idP==null)c.idP=Math.random()*20;const t=game.T+c.idP,b=Math.sin(t*1.9),sh=Math.sin(t*.55),sw=Math.sin(t*1.1+.7);
- c.rig.rotation.z+=sh*.035*k;c.rig.rotation.x+=b*.03*k;c.rig.scale.y=1+(b*.5+.5)*.022*k;c.rig.position.x+=sh*.025*k;
+ c.rig.rotation.z+=sh*.035*k;c.rig.rotation.x+=b*.035*k;c.rig.scale.y=1+(b*.5+.5)*.03*k;c.rig.position.x+=sh*.025*k;c.head.position.y+=(b*.5+.5)*.035*k;/* a bigger idle bob: the head rises and settles with each breath (hamilton) */
  if(k<.01)return 0;const camUp=c.heldK==='camera',h0=!!c.heldK;
- const o=[h0?0:(sw*.07+sh*.04)*k,h0?0:-(.07+(b*.5+.5)*.09-sh*.03)*k,camUp?0:(-sw*.07+sh*.04)*k,camUp?0:(.07+(b*.5+.5)*.09+sh*.03)*k];
+ const o=[h0?0:(sw*.14+sh*.05)*k,h0?0:-(.08+(b*.5+.5)*.17-sh*.03)*k,camUp?0:(-sw*.14+sh*.05)*k,camUp?0:(.08+(b*.5+.5)*.17+sh*.03)*k];/* hands sway up and down more (hamilton) */
  c.arms[0].rotation.x+=o[0];c.arms[0].rotation.z+=o[1];c.arms[1].rotation.x+=o[2];c.arms[1].rotation.z+=o[3];c.idO=o}
 export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c.legs[0],L1=c.legs[1],h=c.h,f=Math.min(1,dt*14);
  idleOff(c);
+ if(c.faceSet){/* a blink every few seconds, idle or not (hamilton) */c.blT=(c.blT==null?1+Math.random()*3:c.blT)-dt;const on=c.blT<.13;if(c.blT<0)c.blT=2.4+Math.random()*3.2;if(on!==!!c.blinkOn){c.blinkOn=on;applyFace(c)}}
  let rx=0,ry=0,px=0,py=0,pz=0,piv=.85*h;
  for(const q of[A0,A1,L0,L1])q.rotation.z=lerp(q.rotation.z,0,f);A0.rotation.y=lerp(A0.rotation.y,0,Math.min(1,dt*20));A1.rotation.y=lerp(A1.rotation.y,0,Math.min(1,dt*20));
  if(c.heldK&&!c.act)A0.rotation.x=lerp(A0.rotation.x,-.6,f);

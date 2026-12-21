@@ -100,6 +100,8 @@ export interface Profile extends Kit {
 
 /** You: your character and how you're moving (entities/player.ts makeMe). */
 export interface LocalPlayer {
+  /** how far into a run you are: .5 setting off, 1 at full speed */
+  runK?: number;
   c: Char;
   pos: THREE.Vector3;
   yaw: number;
