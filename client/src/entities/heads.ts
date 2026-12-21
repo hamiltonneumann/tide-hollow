@@ -3,7 +3,7 @@
 // Built from the same soft toy head as everyone else, so every islander keeps one cosy, rounded look.
 import * as THREE from 'three';
 import { tm, SPH, mesh } from '../render/materials';
-import { toyG, FACEG, hairPt, buildHair } from './character';
+import { toyG, FACEG, buildHair, sgn, TW, TH, TD, EXX, EXY, EXZ } from './character';
 import { raceOf, colsOf } from './species';
 import type { RaceDef } from './species';
 import { mulberry } from '../core/util';
@@ -111,6 +111,37 @@ function headMat(a: any){const R=raceOf(a.race),[c0,c1,c2]=colsOf(a),fx=patternF
  else if(pk==='laced'){x.strokeStyle=c1;x.lineWidth=5;for(let row=0,y=34;y<240;y+=22,row++)for(let X=(row%2)*14;X<540;X+=28){x.beginPath();x.arc(X,y,13,0,Math.PI);x.stroke()}}
  const t=new THREE.CanvasTexture(cv);t.anisotropy=4;return PT[key]=new THREE.MeshToonMaterial({map:t})}
 
+
+/* ---------- head shapes: every animal its own (hamilton 2026-12-21) ----------
+ * Each starts from the soft toy head and is pushed into shape: a cat's wide cheeks, a dog's rounded brow and
+ * snout, a rabbit's tall egg, a horse's long face, a sheep's round puff, a mouse's pear with a pointed nose,
+ * a frog's wide flat top, a bear's big round cheeks and a chicken's tall egg. The printed face, the ears and
+ * the snout are all placed on the shaped head, so they sit on it whatever it looks like. */
+const sm=(t: number)=>t<=0?0:t>=1?1:t*t*(3-2*t);
+type Shape=(p: THREE.Vector3,x: number,y: number,z: number,k: number)=>void;
+const SHAPES: Record<string, Shape>={
+ cat:(p,x,y,z,k)=>{p.x*=1.07+.16*sm((.15-y)/.75);p.y*=y>0?.9:.98;p.z*=.96},
+ dog:(p,x,y,z,k)=>{p.x*=.97;p.y*=y>0?1.06:1;p.z+=k*.11*sm(z)*sm((.25-y)/.7)},
+ rabbit:(p,x,y,z,k)=>{p.y*=1.1;p.x*=1-.16*sm(y)+.07*sm(-y)},
+ horse:(p,x,y,z,k)=>{p.y*=1.12;p.x*=.86-.06*sm(y);p.z+=k*.2*sm(z*1.15)*sm((.15-y)/.8);p.y-=k*.05*sm(z)*sm(-y)},
+ sheep:(p,x,y,z,k)=>{p.lerp(new THREE.Vector3(x*.47*k,y*.45*k,z*.45*k),.55);p.x*=.95},
+ mouse:(p,x,y,z,k)=>{p.x*=1-.2*sm(y)+.1*sm(-y);p.z+=k*.09*sm(z)*sm((.1-y)/.6);p.y*=.97},
+ frog:(p,x,y,z,k)=>{p.x*=1.17;p.y*=y>0?.7:.9;p.z*=.96},
+ bear:(p,x,y,z,k)=>{p.x*=1.08+.08*sm(-y);p.y*=.97;p.z*=1.02},
+ chicken:(p,x,y,z,k)=>{p.y*=1.12;p.x*=1-.17*sm(y);p.z*=.95-.08*sm(y)}};
+function basePt(x: number,y: number,z: number,k: number){const jaw=1+.07*Math.max(0,-y)-.05*Math.max(0,y);return new THREE.Vector3(sgn(x,EXX)*TW*k*jaw,sgn(y,EXY)*TH*k,sgn(z,EXZ)*TD*k)}
+/** A point on a species' head: azimuth a (0 is the front, + is to the right), polar angle th from the top. */
+export function headPt(race: string,a: number,th: number,k=1.08){const phi=a+Math.PI/2,x=-Math.cos(phi)*Math.sin(th),y=Math.cos(th),z=Math.sin(phi)*Math.sin(th),p=basePt(x,y,z,k);const f=SHAPES[race];if(f)f(p,x,y,z,k);return p}
+const HG: Record<string, THREE.BufferGeometry>={};
+/** A species' head (or a piece of it, like the patch the face is printed on), cached. */
+export function headGeo(race: string,k: number,ws: number,hs: number,ps?: number,pl?: number,ts?: number,tl?: number){const f=SHAPES[race];if(!f)return toyG(k,ws,hs,...[ps,pl,ts,tl].filter(v=>v!==undefined));
+ const key=[race,k,ws,hs,ps,pl,ts,tl].join('|');if(HG[key])return HG[key];const g=new THREE.SphereGeometry(1,ws,hs,ps,pl,ts,tl),q=g.attributes.position;
+ for(let i=0;i<q.count;i++){const x=q.getX(i),y=q.getY(i),z=q.getZ(i),p=basePt(x,y,z,k);f(p,x,y,z,k);q.setXYZ(i,p.x,p.y,p.z)}g.computeVertexNormals();return HG[key]=g}
+let RK='human';
+const hairPt=(a: number,th: number,k=1.08)=>headPt(RK,a,th,k);
+/** The height-th point down the middle of the face: where a snout or beak sits. */
+function frontAt(y: number){let best=hairPt(0,1.6,1),d=9;for(let th=1.2;th<2.8;th+=.02){const p=hairPt(0,th,1),e=Math.abs(p.y-y);if(e<d){d=e;best=p}}return best}
+
 /* ---------- ears, combs and bumps ---------- */
 const CONE4=new THREE.ConeGeometry(1,1,4),CONE12=new THREE.ConeGeometry(1,1,14);
 interface EarCols { fur: string; inner: string; c1: string; c2: string }
@@ -197,7 +228,7 @@ function addEars(shape: THREE.Group,R: RaceDef,i: number,cols: EarCols){const S=
 
 /* ---------- snouts, noses, mouths and beaks ---------- */
 function addSnout(shape: THREE.Group,R: RaceDef,a: any,cols: {muzzle: string; c2: string; fur: string}){
- const m=R.muzzle!,[sx,sy,sz,my,mz]=m,mi=a.mouth|0;
+ const m=R.muzzle!,[sx,sy,sz,my]=m,mz=frontAt(my).z-sz*.5,mi=a.mouth|0;
  const mz0=mesh(SPH,tm(cols.muzzle));mz0.scale.set(sx,sy,sz);mz0.position.set(0,my,mz);shape.add(mz0);
  const surf=(x: number,y: number)=>mz+sz*Math.sqrt(Math.max(0,1-(x/sx)**2-((y-my)/sy)**2));
  const tilt=(y: number)=>{const ny=(y-my)/(sy*sy),nz=Math.sqrt(Math.max(.01,1-((y-my)/sy)**2))/sz;return -Math.atan2(ny,nz)};
@@ -228,20 +259,22 @@ function addBeak(shape: THREE.Group,a: any,c2: string){const mi=a.mouth|0,bm=tm(
  else if(mi===1){const u=cone(.065,.13,bm,.2);u.position.y+=.025;const l=cone(.05,.1,bd,-.35);l.position.y-=.03;const ins=mesh(SPH,tm('#7a2238'),false);ins.scale.set(.04,.025,.03);ins.position.set(0,y,z+.03);shape.add(ins)}
  else if(mi===2)cone(.06,.22,bm);
  else if(mi===3){const b=mesh(SPH,bm);b.scale.set(.075,.05,.08);b.position.set(0,y,z+.03);shape.add(b)}
- else if(mi===4){cone(.06,.12,bm,-.3);for(const s of[-1,1]){const t=mesh(SPH,tm('#ff9fb4'),false);t.scale.set(.03,.02,.01);t.position.set(s*.2,-.08,.38);shape.add(t)}}
+ else if(mi===4){cone(.06,.12,bm,-.3);for(const s of[-1,1]){const t=mesh(SPH,tm('#ff9fb4'),false);t.scale.set(.03,.02,.01);t.position.copy(frontAt(-.06)).add(new THREE.Vector3(s*.2,0,-.06));shape.add(t)}}
  else{cone(.065,.13,bm);for(const s of[-1,1]){const w=mesh(SPH,tm(c2));w.scale.set(.04,.065,.04);w.position.set(s*.03,y-.11,z+.03);shape.add(w)}}}
 
 /* ---------- the whole head ---------- */
 /** Builds a head into a group: returns it and a maker for the printed face in any expression. */
 export function buildHead(a: any,o: {hood?: boolean}={}){const shape=new THREE.Group(),R=raceOf(a.race);
  if(R.k==='human'){shape.add(mesh(toyG(1,40,30),tm(a.skin)));if(!o.hood)buildHair(a.hair,shape,tm(a.hairC,true))}
- else{const[c0,c1,c2]=colsOf(a),fx=patternFx(a);shape.scale.set(...R.head);
-  shape.add(mesh(toyG(1,40,30),headMat(a)));
+ else{const[c0,c1,c2]=colsOf(a),fx=patternFx(a);RK=R.k;
+  shape.add(mesh(headGeo(R.k,1,44,32),headMat(a)));
+  if(R.k==='cat'&&!o.hood)for(const sd of[-1,1])for(const[th,ln]of[[1.78,.17],[1.98,.13]]){/* cheek fluff */const f=mesh(CONE4,tm(fx.base));f.scale.set(.06,ln,.05);const p=hairPt(sd*1.38,th,.98);f.position.copy(p);f.rotation.set(0,0,-sd*(Math.PI/2+.35+(th-1.78)*1.5));f.userData.ear=true;shape.add(f)}
   const inner=R.inner==='c2'?c2:R.inner==='c1'?c1:dark(fx.ears,.72);
   if(!o.hood)addEars(shape,R,a.ears|0,{fur:fx.ears,inner,c1,c2});
   if(R.muzzle)addSnout(shape,R,a,{muzzle:fx.muzzle,c2,fur:c0});else if(R.k==='chicken')addBeak(shape,a,c2)}
  const mode=R.k==='human'?'human':R.k==='frog'?'frog':'animal';
- const fm=(k: string)=>{const m=new THREE.Mesh(FACEG(),new THREE.MeshToonMaterial({map:faceTex2({eyes:a.eyes|0,mouth:a.mouth|0,mode,kind:k,mad:a.brows==='mad'}),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));m.renderOrder=2;shape.add(m);return m};
+ const fg=R.k==='human'?FACEG():headGeo(R.k,1.006,48,36,Math.PI/2-.9,1.8,.55,1.8);
+ const fm=(k: string)=>{const m=new THREE.Mesh(fg,new THREE.MeshToonMaterial({map:faceTex2({eyes:a.eyes|0,mouth:a.mouth|0,mode,kind:k,mad:a.brows==='mad'}),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));m.renderOrder=2;shape.add(m);return m};
  return{shape,fm,hands:R.k==='human'?a.skin:patternFx(a).hands}}
 /** A key for everything that changes how a head looks (for cached portraits). */
 export const headKey=(a: any)=>[a.race,a.skin,a.hair,a.hairC,a.eyes,a.mouth,a.ears,a.pattern,a.pal].join('|');

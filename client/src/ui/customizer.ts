@@ -34,11 +34,22 @@ export let HIR: any=null;
 const PIC: Record<string, string>={};
 type Frame='head'|'cell'|'face';
 /** A picture of a look's head. 'head' is the name-plate crop, 'cell' fits tall ears, 'face' is close on the eyes and mouth. */
-export function portrait(a: any,frame: Frame='cell',size=128){a=fixApp({...(a||{})});const key=headKey(a)+'|'+frame+size;if(PIC[key])return PIC[key];
+/* the menu's pictures are an unfinished model of your islander (hamilton): plain clay, with just the face drawn on,
+   so the colours stay a surprise for the one on the left. Markings show as soft shades of the clay. */
+const CLAY=new THREE.Color('#ecebf2'),CM: Record<string, THREE.Material>={},GT: Record<string, THREE.Texture>={};
+const lumOf=(c: THREE.Color)=>c.r*.3+c.g*.59+c.b*.11;
+function clayOf(m: any,detail: boolean): THREE.Material{if(!m||!m.isMeshToonMaterial||m.transparent)return m;
+ if(m.map){const k='t'+m.map.uuid;if(CM[k])return CM[k];const src=m.map.image as HTMLCanvasElement,cv=document.createElement('canvas');cv.width=src.width;cv.height=src.height;const x=cv.getContext('2d')!;x.drawImage(src,0,0);
+  const d=x.getImageData(0,0,cv.width,cv.height),q=d.data;for(let i=0;i<q.length;i+=4){const L=(q[i]*.3+q[i+1]*.59+q[i+2]*.11)/255,v=.8+.2*L;q[i]=CLAY.r*255*v;q[i+1]=CLAY.g*255*v;q[i+2]=CLAY.b*255*v}x.putImageData(d,0,0);
+  const t=GT[k]=new THREE.CanvasTexture(cv);return CM[k]=new THREE.MeshToonMaterial({map:t})}
+ const L=lumOf(m.color);if(detail&&L<.3)return m;/* noses and mouth lines stay dark */const k='c'+L.toFixed(2);
+ return CM[k]||(CM[k]=new THREE.MeshToonMaterial({color:CLAY.clone().multiplyScalar(.8+.2*L)}))}
+function clay(g: THREE.Object3D){g.traverse((o: any)=>{if(o.isMesh&&!o.userData.isOl)o.material=clayOf(o.material,o.castShadow===false)})}
+export function portrait(a: any,frame: Frame='cell',size=128,model=true){a=fixApp({...(a||{})});const key=headKey(a)+'|'+frame+size+(model?'m':'');if(PIC[key])return PIC[key];
  if(!HIR){HIR={r:new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true}),sc:new THREE.Scene(),cam:new THREE.PerspectiveCamera(30,1,.1,10)};HIR.r.setClearColor(0,0);
   HIR.sc.add(new THREE.HemisphereLight('#ffffff','#d8cdbd',.62));const d=new THREE.DirectionalLight('#fffaf0',.42);d.position.set(1.5,2,3);HIR.sc.add(d)}
  const R=raceOf(a.race),tall=['rabbit','horse','mouse'].includes(R.k)||(R.k==='cat'&&a.ears===1);
- const g=new THREE.Group(),{shape,fm}=buildHead(a);g.add(shape);fm('n');addOutline(g);g.rotation.y=frame==='face'?.08:.18;HIR.sc.add(g);
+ const g=new THREE.Group(),{shape,fm}=buildHead(a);g.add(shape);fm('n');if(model)clay(g);addOutline(g);g.rotation.y=frame==='face'?.08:.18;HIR.sc.add(g);
  const cam=HIR.cam as THREE.PerspectiveCamera;
  if(frame==='head'){cam.position.set(.22,.14,2.2);cam.lookAt(0,.02,0)}
  else if(frame==='face'){cam.position.set(.12,0,2.05);cam.lookAt(0,-.06,0)}
@@ -46,7 +57,7 @@ export function portrait(a: any,frame: Frame='cell',size=128){a=fixApp({...(a||{
  const w0=OL.w.value,a0=OL.asp.value;HIR.r.setSize(size,size);OL.w.value=frame==='head'?.045:.03;OL.asp.value=1;
  HIR.r.render(HIR.sc,cam);const url=HIR.r.domElement.toDataURL();HIR.sc.remove(g);OL.w.value=w0;OL.asp.value=a0;return PIC[key]=url}
 /** Name plates show a little portrait of the player's real head. */
-export const headPic=(a: any)=>portrait(a,'head',128);
+export const headPic=(a: any)=>portrait(a,'head',128,false);
 
 /* ---------- the live preview: your islander on the left, on their own little stage ---------- */
 const PV: any={on:false,yaw:0,vel:0,c:null};
