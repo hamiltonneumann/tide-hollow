@@ -11,7 +11,6 @@ import { R,cam,scene,sun,lamp,PR_MAX } from './render/scene';
 import { updateHouses } from './world/houses';
 import { updateCamera,updateMailbox,roomTick,capturePhoto } from './world/rooms';
 import { updateSwimFx } from './render/ripples';
-import { updateIntro } from './flow/intro';
 import { showTitle } from './flow/flow';
 import { NET } from './net/room';
 import { objTick } from './world/objects';
@@ -96,7 +95,6 @@ function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.m
  if(game.mode==='play'&&!game.paused){updateMe(dt)}
  if(!game.paused){combatTick(dt,Math.min(raw,.05));fruitTick(dt)}
  if(game.mode==='custom'&&game.me)animChar(game.me.c,dt,false);
- if(game.mode==='intro')updateIntro(dt);
  if(game.island&&game.mode!=='title')updateBots(dt);
  if(game.island)updateThomas(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);updateDrops(dt);updateMarker();updateHall(dt);updateHouses(dt);updateTOD();if(game.me)lamp.position.set(game.me.pos.x,game.me.pos.y+2.4,game.me.pos.z+.8);
  missionTick();roomTick();if(flies.length&&game.thomas&&game.me)updateFlies(dt);
@@ -104,7 +102,7 @@ function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.m
  NET.tick();syncFriends(dt);updateCam(dt);updateSays(dt);renderPassport(dt);
  {const[sx,sy,sz]=sunDir();if(game.me){const g=2,fx=Math.round(game.me.pos.x/g)*g,fz=Math.round(game.me.pos.z/g)*g;sun.position.set(fx+sx,sy,fz+sz);sun.target.position.set(fx,0,fz)}/* follows you on the ground (not up into a jump), in steps, so shadows don't jump or shimmer */else{sun.position.set(sx,sy,sz);sun.target.position.set(0,0,0)}}
  for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.life-=dt;V.set(f.x,f.y+(1.2-f.life)*1.2,f.z).project(cam);f.d.style.left=(V.x*.5+.5)*gW()+'px';f.d.style.top=(-V.y*.5+.5)*gH()+'px';f.d.style.opacity=Math.min(1,f.life*2);if(f.life<=0){f.d.remove();floats.splice(i,1)}}
- R.render(scene,cam);if(game.snapQ){game.snapQ=false;capturePhoto()}sfxFlush()}
+ if(game.mode!=='custom')R.render(scene,cam);/* the creator covers the screen with its own picture */if(game.snapQ){game.snapQ=false;capturePhoto()}sfxFlush()}
 /* ---------- boot ---------- */
 try{const so=screen.orientation as any;so&&so.lock&&so.lock('landscape').catch(()=>{})}catch(e){}
 let booted=false;const boot=async()=>{if(booted)return;booted=true;await NET.init();$('#load').remove();showTitle();loop()};

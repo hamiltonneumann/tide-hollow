@@ -6,6 +6,8 @@ import { clamp, lerp } from '../core/util';
 import { game } from '../core/state';
 import { addOutline, tm, SPH, mesh } from '../render/materials';
 import { HAIR_OLD, fixApp, wearOf, ACCENT_DEF, NINJA_BLACK } from './appearance';
+import { buildHead, faceTex2, patternFx } from './heads';
+import { raceOf } from './species';
 import { MAPW } from '../ui/map';
 import { sm, V2 } from '../camera/camera';
 import { jumpSound, landSound, stepSound } from '../audio/sound';
@@ -24,28 +26,8 @@ export function toyGeo(k: number,ws: number | undefined,hs: number | undefined,p
 export const TOYG: Record<string, any>={};
 export const toyG=(k: string | number,...q: any[])=>{const key=k+'|'+q.join(',');return TOYG[key]||(TOYG[key]=(toyGeo as any)(k,...q))};
 export const FACES: Record<string, any>={};
-export function faceTex(girl: boolean,kind: string | boolean,mad=false){kind=kind===true?'grin':kind||'n';const key=(girl?'g':'b')+kind+(mad?'!':'');if(FACES[key])return FACES[key];
- const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d')!;x.lineCap=x.lineJoin='round';
- const ink='#21141f',cx=256,ey=286,ex=92;const ell=(X: number,Y: number,rx: number,ry: number,f: string | CanvasGradient | CanvasPattern)=>{x.beginPath();x.ellipse(X,Y,rx,ry,0,0,Math.PI*2);x.fillStyle=f;x.fill()};
- ell(cx-150,ey+64,40,22,kind==='oops'?'#ff8fa899':'#ff8fa866');ell(cx+150,ey+64,40,22,kind==='oops'?'#ff8fa899':'#ff8fa866');
- const arcEye=(X: number,up: boolean)=>{x.strokeStyle=ink;x.lineWidth=13;x.beginPath();if(up){x.moveTo(X-24,ey+8);x.quadraticCurveTo(X,ey-30,X+24,ey+8)}else{x.moveTo(X-24,ey-4);x.quadraticCurveTo(X,ey+26,X+24,ey-4)}x.stroke()};
- for(const s of[-1,1]){const X=cx+s*ex;
-  if(kind==='happy'||kind==='soft')arcEye(X,true);
-  else if(kind==='sleep')arcEye(X,false);
-  else if(kind==='oops'){x.strokeStyle=ink;x.lineWidth=12;x.beginPath();x.moveTo(X-s*22,ey-20);x.lineTo(X+s*20,ey);x.lineTo(X-s*22,ey+20);x.stroke()}
-  else if(kind==='meh'){x.save();x.beginPath();x.rect(X-40,ey-4,80,60);x.clip();ell(X,ey,24,34,ink);ell(X-7,ey+12,4,4,'#fff');x.restore();x.strokeStyle=ink;x.lineWidth=9;x.beginPath();x.moveTo(X-28,ey-4);x.lineTo(X+28,ey-4);x.stroke()}
-  else{const r=kind==='wow'?1.12:1;ell(X,ey,24*r,34*r,ink);ell(X+8,ey-12,8,9,'#fff');ell(X-7,ey+12,4,4,'#fff')}
-  if(mad){/* angry brows: thick, slanting down to the nose */x.strokeStyle=ink;x.lineWidth=20;x.beginPath();x.moveTo(X+s*42,ey-82);x.lineTo(X-s*30,ey-50);x.stroke()}
-  if(girl&&kind!=='oops'){x.strokeStyle=ink;x.lineWidth=8;x.beginPath();x.moveTo(X+s*19,ey-22);x.quadraticCurveTo(X+s*34,ey-30,X+s*40,ey-44);x.stroke()}}
- ell(cx,340,13,9,'#00000022');
- x.strokeStyle=ink;x.lineWidth=9;const my=396;
- if(kind==='grin'||kind==='happy'){x.beginPath();x.moveTo(cx-42,my-16);x.quadraticCurveTo(cx,my-8,cx+42,my-16);x.quadraticCurveTo(cx,my+44,cx-42,my-16);x.fillStyle='#7a2238';x.fill();x.stroke();x.fillStyle='#fff';x.fillRect(cx-26,my-12,52,9)}
- else if(kind==='sleep'||kind==='wow'){ell(cx,my-8,kind==='wow'?17:11,kind==='wow'?21:12,'#7a2238');x.beginPath();x.ellipse(cx,my-8,kind==='wow'?17:11,kind==='wow'?21:12,0,0,Math.PI*2);x.stroke()}
- else if(kind==='meh'){x.beginPath();x.moveTo(cx-24,my-10);x.lineTo(cx+24,my-10);x.stroke()}
- else if(kind==='oops'){x.beginPath();x.moveTo(cx-34,my-6);for(let i=1;i<=4;i++)x.quadraticCurveTo(cx-34+i*17-8.5,my-6+(i%2?-12:12),cx-34+i*17,my-6);x.stroke()}
- else if(mad){x.beginPath();x.arc(cx,my+18,30,Math.PI*1.2,Math.PI*1.8);x.stroke()}/* a scowl */
- else{x.beginPath();x.arc(cx,my-26,34,Math.PI*.2,Math.PI*.8);x.stroke()}
- const t=new THREE.CanvasTexture(c);t.anisotropy=4;return FACES[key]=t}
+/** The printed face from before the creator: classic eyes (with lashes for a girl), the default nose and a smile. */
+export function faceTex(girl: boolean,kind: string | boolean,mad=false){return faceTex2({eyes:girl?4:0,mouth:0,mode:'human',kind:kind===true?'grin':kind||'n',mad})}
 export const EXPR: Record<string, any>={wave:'grin',dance:'happy',sleep:'sleep',sit:'n',clap:'happy',shake:'meh',nod:'soft',facepalm:'oops',laugh:'happy'};
 export function applyFace(c: any){if(!c.faceSet)return;const k=c.exprWant||(c.smiling?'grin':'n');if(c.exprK===k)return;c.exprK=k;
  if(!c.faceSet.m[k])c.faceSet.m[k]=c.faceSet.make(k);for(const q in c.faceSet.m)c.faceSet.m[q].visible=q===k}
@@ -108,11 +90,16 @@ function ninjaHood(shape: THREE.Group,accent: string){const hm=tm(NINJA_BLACK),K
  const band=new THREE.Group();band.position.y=y;band.scale.set(rx,1,rz);const tb=mesh(new THREE.TorusGeometry(1,.075,8,40),am);tb.rotation.x=Math.PI/2;tb.scale.set(1,1,1);band.add(tb);shape.add(band);
  const knot=mesh(SPH,am);knot.scale.set(.07,.06,.05);knot.position.set(0,y,-rz-.02);shape.add(knot);/* tied at the back, two tails fluttering down */
  for(const s of[-1,1]){const tl=mesh(new THREE.BoxGeometry(.07,.26,.025),am);tl.position.set(s*.06,y-.13,-rz-.06);tl.rotation.set(-.45,s*.15,s*.3);shape.add(tl)}}
+/** A cartoon glove hand: a full rounded mitten with a little thumb pointing forward, hanging from the wrist at y. */
+export function mitten(m: THREE.Material,y: number,r=.1){const g=new THREE.Group();g.position.y=y;
+ const palm=mesh(SPH,m);palm.scale.set(r*.72,r*1.04,r*.9);palm.position.y=-r*.12;g.add(palm);/* flat side to side, long and wide like a paddle */
+ const th=mesh(SPH,m);th.scale.set(r*.36,r*.56,r*.38);th.position.set(0,r*.22,r*.78);th.rotation.x=.75;g.add(th);/* the thumb, up and forward */
+ return g}
 export function buildChar(a: any,name?: string | undefined): any{
  a=fixApp({...a});if(a.legacy)return buildOld(a,name);
  const g=new THREE.Group(),rig=new THREE.Group(),lower=new THREE.Group();g.add(rig);rig.add(lower);
  const h=a.height||1;lower.scale.set(.92+.08*h,h,.92+.08*h);
- const skin=tm(a.skin),top=tm(a.topC),bot=tm(a.botC),shoe=tm(a.shoeC),hairM=tm(a.hairC,true),W=tm('#fbf6ec');
+ const skin=tm(a.skin),handM=tm(raceOf(a.race).k==='human'?a.skin:patternFx(a).hands),top=tm(a.topC),bot=tm(a.botC),shoe=tm(a.shoeC),hairM=tm(a.hairC,true),W=tm('#fbf6ec');
  const dk=(c: string | number | THREE.Color | undefined)=>tm('#'+new THREE.Color(c).multiplyScalar(.82).getHexString());
  const nPants=wearOf(a,'pants')==='ninja';
  const legs=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.1,.36,0);const l=mesh(new THREE.CylinderGeometry(.085,.092,.34,12),bot);l.position.y=-.17;p.add(l);
@@ -176,19 +163,16 @@ export function buildChar(a: any,name?: string | undefined): any{
   if(gi){const wr=mesh(new THREE.CylinderGeometry(.058,.058,.05,10),dk(a.topC));wr.position.y=-.29;t.add(wr)}
   const sl=mesh(new THREE.CylinderGeometry(.074,.07,.14,10),top);sl.position.y=-.05;t.add(sl);
   if(bu){const cf=mesh(new THREE.CylinderGeometry(.058,.058,.05,10),tm('#fbf6ec'));cf.position.y=-.29;t.add(cf)}
-  const hand=mesh(SPH,skin);hand.scale.setScalar(.098);hand.position.y=-.36;t.add(hand);lower.add(p);return p});
+  t.add(mitten(handM,-.36,.098));lower.add(p);return p});
  if(a.pack){/* starter backpack, brown; the big one is purple and roomier */const big=a.pack==='big',bc=tm(big?'#6b4a8a':'#9a6338'),bd=tm(big?'#4a3466':'#7a4a28'),pk=new THREE.Group();pk.position.set(0,.57,big?-.28:-.25);if(big)pk.scale.set(1.2,1.25,1.35);lower.add(pk);
   const body=mesh(SPH,bc);body.scale.set(.2,.22,.1);pk.add(body);const flap=mesh(SPH,bd);flap.scale.set(.19,.09,.1);flap.position.set(0,.13,-.012);pk.add(flap);
   const pocket=mesh(new THREE.BoxGeometry(.2,.1,.06),bd);pocket.position.set(0,-.08,-.07);pk.add(pocket);const btn=mesh(SPH,tm('#ffc93c'),false);btn.scale.setScalar(.02);btn.position.set(0,.09,-.11);pk.add(btn);
   const sx=bu?.165:.1;/* in a suit the straps sit wider so the lapels and tie show */for(const s of[-1,1]){const st=mesh(new THREE.BoxGeometry(.045,.035,.32),bd);st.position.set(s*sx,.8,-.04);lower.add(st);const fr=mesh(new THREE.BoxGeometry(.045,.24,.025),bd);fr.position.set(s*sx,.66,Math.sqrt(Math.max(.001,.215**2-sx*sx))+.01);fr.rotation.x=.12;lower.add(fr)}}
  // head
  const head=new THREE.Group();head.position.y=.845*h+.39;head.scale.setScalar(.94);/* a little gap under the head, halfway between floating and resting */rig.add(head);
- const shape=new THREE.Group();head.add(shape);
- shape.add(mesh(toyG(1,40,30),skin));
- const hood=wearOf(a,'hat')==='ninja';
- if(hood)ninjaHood(shape,a.accC||ACCENT_DEF);else buildHair(a.hair,shape,hairM);/* the hood covers the hair */
- const girl=a.gender==='girl',fm=(k: string)=>{const m=new THREE.Mesh(FACEG(),new THREE.MeshToonMaterial({map:faceTex(girl,k,a.brows==='mad'),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));m.renderOrder=2;shape.add(m);return m};
- const face=fm('n'),grinF=fm('grin');grinF.visible=false;
+ const hood=wearOf(a,'hat')==='ninja',hd=buildHead(a,{hood}),shape=hd.shape;head.add(shape);/* a human with hair, or an animal (heads.ts) */
+ if(hood)ninjaHood(shape,a.accC||ACCENT_DEF);/* the hood covers the hair and ears */
+ const fm=hd.fm,face=fm('n'),grinF=fm('grin');grinF.visible=false;
  let tag=null;/* names no longer float over heads: they ride on the speech bubble instead */
  const swd=swordOnBack(lower,!!a.pack);swd.back.visible=!!a.sword;/* the sheath shows while you own a sword */
  const swd2=swordOnBack2(lower,!!a.pack);swd2.back.visible=!!a.dual;/* and a second, crossing it, for a pair of blades */
@@ -213,7 +197,7 @@ export function buildOld(a: any,name: any){/* the first build; Thomas still uses
  const arms=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.36,.88,0);
   const up=mesh(new THREE.CylinderGeometry(.08,.075,.42,8),sleeve||skin);up.position.y=-.2;p.add(up);
   if(!sleeve){const sl=mesh(new THREE.CylinderGeometry(.1,.1,.16,8),top);sl.position.y=-.06;p.add(sl)}
-  const hand=mesh(SPH,skin);hand.scale.setScalar(.1);hand.position.y=-.43;p.add(hand);lower.add(p);return p});
+  p.add(mitten(skin,-.43,.1));lower.add(p);return p});
  // head
  const head=new THREE.Group();head.position.y=.93*h+.4;rig.add(head);
  const sq=a.head==='square',sc=(<Record<string, [number,number,number]>>{round:[1,1,1],egg:[.92,1.14,.95],square:[1,1,1],wide:[1.16,.92,1]})[a.head]||[1,1,1];
@@ -428,7 +412,7 @@ export function hardHat(){const g=new THREE.Group(),y=tm('#ffc93c'),yd=tm('#f2ae
  const band=mesh(new THREE.CylinderGeometry(.605,.605,.07,24,1,true),yd);band.position.y=.045;band.scale.z=.965;g.add(band);
  g.position.set(0,.14,-.02);g.rotation.x=-.1;return g}
 export function setHat(c: any,on: boolean){if(!!c.hat===on)return;if(c.hat){c.hat.parent&&c.hat.parent.remove(c.hat);c.hat=null;for(const o of c.hatHid||[])o.visible=true;c.hatHid=null}if(!on||!c.head)return;const sh=c.head.children[0]||c.head,h=hardHat();sh.add(h);addOutline(h);c.hat=h;
- /* hair bits on top of the head (spikes, buns) would poke through the hat: tuck them away while it's on */c.hatHid=sh.children.slice(2).filter((o: any)=>o.isMesh&&o!==h&&!(o.material&&o.material.map)&&o.position.y>.2&&o.visible);for(const o of c.hatHid)o.visible=false}
+ /* hair bits on top of the head (spikes, buns) would poke through the hat: tuck them away while it's on */c.hatHid=sh.children.slice(2).filter((o: any)=>(o.isMesh||o.userData.ear)&&o!==h&&!(o.material&&o.material.map)&&o.position.y>.2&&o.visible);for(const o of c.hatHid)o.visible=false}
 export function setHeld(c: Char,k: string | null | undefined){k=heldOf(k);setHat(c,k==='hammer'||k==='shovel');c.camT=0;c.camU=0;if(c.held){c.held.parent&&c.held.parent.remove(c.held);c.held=null}c.heldK=k||null;if(!k)return;
  const it=itemMesh(k);it.position.y=c.handY||-.43;(k==='bow'&&c.grip?c.grip[1]:c.grip?c.grip[0]:c.arms[0]).add(it);addOutline(it);c.held=it;c.bowU=0}/* the bow goes in the left hand */
 export const SIT_LIFT=.08;
