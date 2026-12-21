@@ -33,9 +33,9 @@ test('world maker: build, undo, test and publish', async ({ browser }) => {
   await page.keyboard.press('Control+z');
   expect(await top()).toBeCloseTo(flat, 3);
   await page.click('[data-tool=place]'); await page.mouse.click(420, 300);
-  await page.click('[data-tool=foe]'); await page.mouse.click(760, 260);
+  await page.click('[data-tool=foe]'); await page.mouse.click(580, 260);
   await page.selectOption('#mkBody select >> nth=0', 'bow'); await page.selectOption('#mkBody select >> nth=1', '0');
-  await page.click('[data-tool=npc]'); await page.mouse.click(600, 480); await page.fill('#mkBody input[type=text]', 'Juniper');
+  await page.click('[data-tool=npc]'); await page.mouse.click(560, 460); await page.fill('#mkBody input[type=text]', 'Juniper');
   await page.click('[data-tool=start]'); await page.mouse.click(500, 560);
   await expect.poll(() => made(page)).toMatchObject({ objs: 1, foes: 1, npcs: 1 });
   expect((await made(page)).start.z).not.toBe(0);
