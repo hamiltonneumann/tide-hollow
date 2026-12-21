@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [game, maker] # e2e/<suite>.e2e.ts, side by side
+        shard: [1, 2, 3, 4] # the tests split four ways, side by side
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -48,13 +48,13 @@ jobs:
           name: dist
           path: dist/
       - run: npx playwright install --with-deps chromium
-      - run: npm run e2e -- e2e/${{ matrix.suite }}.e2e.ts
+      - run: npm run e2e -- --shard=${{ matrix.shard }}/4
         env:
           CI: 'true'
       - uses: actions/upload-artifact@v4
         if: failure() || cancelled()
         with:
-          name: playwright-report-${{ matrix.suite }}
+          name: playwright-report-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/

@@ -4,7 +4,8 @@ import { test, expect, type Page, type Browser } from '@playwright/test';
 
 async function open(page: Page, path = '/') {
   const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => { errors.push(e.message); console.log('page error:', e.message); });
+  page.on('websocket', (ws) => { ws.on('close', () => console.log('socket closed:', new URL(ws.url()).pathname)); ws.on('socketerror', (e) => console.log('socket error:', e)); });
   // keep the tests offline from Google
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
   await page.goto(path);
@@ -30,7 +31,11 @@ async function arrive(page: Page) {
     await expect(page.locator('#custom')).toBeHidden({ timeout: 1000 });
     await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 });
     await expect(page.locator('.modal:visible')).toHaveCount(0, { timeout: 1000 });
-  }).toPass({ timeout: 60_000 });
+  }).toPass({ timeout: 60_000 }).catch(async (e) => {
+    // say what was on screen: the CI log is often all there is to go on
+    const seen = await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 500)).catch(() => 'page gone');
+    throw new Error(`${(e as Error).message}\n\nOn screen: ${seen}`);
+  });
 }
 
 async function newIsland(page: Page) {
