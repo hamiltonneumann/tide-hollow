@@ -16,6 +16,19 @@ export const view = {
   aim: 0,
   aimYaw: 0,
   aimPitch: 0,
+  /** Which way the outdoor camera faces, in radians (0 = the usual view, looking north). It follows the way you run. */
+  yaw: 0,
+  /** The frame your stick and keys are read in. While you hold a direction it eases smoothly round to the camera,
+   *  so holding right curves you gently round as the camera follows; let go and it matches the camera at once. */
+  inYaw: 0,
+  /** The direction you were last pushing, on screen (radians), or null while you push nothing. */
+  inS: null as null | number,
+  /** Seconds left of a quicker catch-up after you push a new direction. */
+  inFast: 0,
+  /** The stranger you've locked on to (its position), or null: the camera keeps you both in view. */
+  lock: null as null | { x: number; z: number },
+  /** How far into the locked-on view (0 to 1). */
+  lockK: 0,
   /** Field of view for the current screen shape (wider on tall screens). */
   baseFov: 42,
 };

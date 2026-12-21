@@ -9,7 +9,6 @@ import { shotsMake } from '../camera/camera';
 import { store } from '../save/store';
 import { islandName } from '../world/names';
 import { INV_N, giveSword } from '../save/profile';
-import { needClass } from '../ui/classpick';
 import { refreshHPMax } from '../ui/traits';
 import { DB } from '../save/db';
 import { toggleEmotes } from '../entities/emotes';
@@ -26,7 +25,7 @@ import type { Kit } from '../core/types';
 
 /* ---------- flow ---------- */
 export function hideGameUI(){cancelPlacing();clearBagDrag();if(typeof tGhost!=='undefined'&&tGhost)tGhost.g.visible=false;$('#bRot').classList.add('hide');closeMap();toggleBag(false);toggleEmotes(false);['#hud','#side','#act','#tools','#eqChip','#clock','#bubble','#chatBar'].forEach(s=>$(s).classList.add('hide'));for(const s of says)s.d.remove();says.length=0;sticks.L=null;$('#stickL').classList.add('hide')}
-export function startPlay(){game.mode='play';checkMail();['#hud','#side','#tools','#clock'].forEach(s=>$(s).classList.remove('hide'));renderHUD();renderEq();if(game.P.eq==='sign')startPlacing(true);needClass(()=>{})}/* an island from before classes: pick one now */
+export function startPlay(){game.mode='play';checkMail();['#hud','#side','#tools','#clock'].forEach(s=>$(s).classList.remove('hide'));renderHUD();renderEq();if(game.P.eq==='sign')startPlacing(true)}
 export const signedIn=()=>NET.on?!!(NET.token&&game.P.username):!!game.P.username;
 /* an old page left open on a phone (hamilton's playtest: a friend had no bridges and an empty Thomas home) checks for a newer version:
    on the title screen it reloads at once, during play it says so once */

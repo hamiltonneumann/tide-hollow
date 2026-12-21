@@ -21,10 +21,16 @@ export async function verifyToken(env, tok) {
   if (parts.length !== 3 || !/^p_[A-Za-z0-9]{4,20}$/.test(parts[0]) || !(+parts[1] > Date.now())) return null;
   return (await hmac(env, parts[0] + '.' + parts[1])) === parts[2] ? parts[0] : null;
 }
+/** The creator's choices (race, ears, eyes, mouth, pattern, palette: 2026-12-21) ride in the sheet's unused eyewear
+ *  column as a little JSON, so the sheet keeps its columns. */
+const CREATOR = ['race', 'ears', 'eyes', 'mouth', 'pattern', 'pal'];
+function creatorFrom(v) {
+  try { const o = JSON.parse(v); if (!o || typeof o !== 'object') return {}; const r = {}; for (const k of CREATOR) if (o[k] !== undefined) r[k] = k === 'race' ? clean(String(o[k]), 12) : +o[k] || 0; return r; } catch { return {}; }
+}
 export function appFromRow(l) {
   if (!l || !(l.head || l.skin)) return null;
-  return { height: +l.height || 1, head: l.head, skin: l.skin, hair: l.hair, hairC: l.hair_color, brows: l.brows, eyes: l.eyes, gender: l.eyes === 'girl' ? 'girl' : 'boy', eyeC: l.eye_color,
-    nose: l.nose, mouth: l.mouth, wear: l.eyewear, wearC: l.eyewear_color, top: l.top, topC: l.top_color, botC: l.bottom_color, shoeC: l.shoe_color };
+  return { height: +l.height || 1, head: l.head, skin: l.skin, hair: l.hair, hairC: l.hair_color, brows: l.brows, gender: l.eyes === 'girl' ? 'girl' : 'boy', eyeC: l.eye_color,
+    nose: l.nose, top: l.top, topC: l.top_color, botC: l.bottom_color, shoeC: l.shoe_color, ...creatorFrom(l.eyewear) };
 }
 export function isAdmin(role) { return role === 'mayor' || role === 'co_mayor'; }
 export function memberFromRow(m) {
@@ -34,7 +40,8 @@ export function memberFromRow(m) {
     ready: String(m.house_ready).toUpperCase() === 'TRUE', style: m.roof_color || m.wall_color || m.mail_color ? { roof: String(m.roof_color || ''), wall: String(m.wall_color || ''), mail: String(m.mail_color || '') } : null, house: hx != null && hz != null ? { x: hx, z: hz, rot: num(m.house_rot) || 0 } : null };
 }
 export function lookRow(p) {
-  const a = p.app || {};
-  return { player_id: p.id, height: a.height, head: a.head, skin: a.skin, hair: a.hair, hair_color: a.hairC, brows: a.brows, eyes: a.gender || a.eyes, eye_color: a.eyeC, /* the sheet's old eyes column now carries boy/girl */
-    nose: a.nose, mouth: a.mouth, eyewear: a.wear, eyewear_color: a.wearC, top: a.top, top_color: a.topC, bottom_color: a.botC, shoe_color: a.shoeC };
+  const a = p.app || {}, cr = {};
+  for (const k of CREATOR) if (a[k] !== undefined) cr[k] = a[k];
+  return { player_id: p.id, height: a.height, head: a.head, skin: a.skin, hair: a.hair, hair_color: a.hairC, brows: a.brows, eyes: a.gender || '', eye_color: a.eyeC, /* the sheet's old eyes column carries boy/girl from before the creator */
+    nose: a.nose, mouth: a.mouth, eyewear: Object.keys(cr).length ? JSON.stringify(cr) : '', eyewear_color: a.wearC, top: a.top, top_color: a.topC, bottom_color: a.botC, shoe_color: a.shoeC };
 }
