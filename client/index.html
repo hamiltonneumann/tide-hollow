@@ -215,7 +215,7 @@ input[type=range]{width:100%;accent-color:var(--coral);height:40px}
 /* combat: damage numbers, alerts, enemy HP bars, your energy bar, hit flashes */
 .ft.dmg{color:#fff;font-size:22px}.ft.dmg.crit{color:#ffd23c;font-size:30px}.ft.hurt{color:#ff5d6c;font-size:22px}.ft.alert{color:#ffd23c;font-size:30px}.ft.sneak{color:#ffd23c;font-size:15px;letter-spacing:.04em}.ft.tired{color:#ffb3b3;font-size:14px}
 .fhp{position:fixed;z-index:4;width:54px;height:7px;transform:translate(-50%,-50%);border-radius:4px;border:2px solid var(--ink);background:#3a2342;overflow:hidden;pointer-events:none}.fhp b{display:block;height:100%;background:linear-gradient(90deg,#ff4d5e,#ff8a5c)}
-#enBar{position:fixed;z-index:4;width:46px;height:6px;transform:translate(-50%,-50%);border-radius:4px;border:2px solid var(--ink);background:#3a2342;overflow:hidden;pointer-events:none}#enBar b{display:block;height:100%;background:linear-gradient(90deg,#ffc93c,#fff08a)}#enBar.tired b{background:#ff7a7a;animation:enBlink .3s steps(2) infinite}@keyframes enBlink{50%{opacity:.45}}
+/* energy: a ring over your head that empties as you spend it and fills back up, shown only while it isn't full (hamilton) */#enBar{position:fixed;z-index:4;width:32px;height:32px;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;--p:100;--c:#ffc93c;background:conic-gradient(var(--c) calc(var(--p)*1%),#3a2342b3 0);-webkit-mask:radial-gradient(circle,transparent 9px,#000 9.5px);mask:radial-gradient(circle,transparent 9px,#000 9.5px);filter:drop-shadow(0 1px 1px #3a234299)}#enBar b{display:none}#enBar.tired{--c:#ff7a7a;animation:enBlink .3s steps(2) infinite}@keyframes enBlink{50%{opacity:.45}}
 #cFlash{position:fixed;inset:0;z-index:3;pointer-events:none;opacity:0}#cFlash.crit{background:#fff;animation:cfl .18s ease-out;--o:.7}#cFlash.hurt{background:radial-gradient(ellipse at center,transparent 45%,#ff2d4a99 100%);animation:cfl .35s ease-out}@keyframes cfl{0%{opacity:var(--o,1)}100%{opacity:0}}
 #eqChip{position:fixed;right:calc(max(12px,var(--sr)) + 66px);bottom:max(14px,var(--sb));z-index:6;background:var(--coral)}#fenceBar{position:fixed;right:calc(max(12px,var(--sr)) + 64px);bottom:max(14px,var(--sb));z-index:6;display:flex;align-items:center;gap:2px;padding:3px;background:rgba(255,247,232,.88);border:2px solid var(--ink);border-radius:14px;box-shadow:0 2px 0 var(--ink);pointer-events:auto;height:50px;box-sizing:border-box}#fenceBar.hide{display:none}#cbList{display:flex;gap:5px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;touch-action:pan-x;scrollbar-width:none;flex:1;min-width:0;padding:4px;scroll-padding:4px}#cbList::-webkit-scrollbar{display:none}#cbList .sw{width:30px;height:30px;flex:none;scroll-snap-align:start}.cbArr{width:18px;height:36px;border:0;background:none;font:800 22px/1 inherit;color:var(--ink);cursor:pointer;padding:0}html.talking #fenceBar,html.indoor #fenceBar{display:none}
 #bRot{position:fixed;right:calc(max(12px,var(--sr)) + 122px);bottom:max(14px,var(--sb));z-index:6;background:#5b8def}#bRot svg{width:62%;height:62%}html.talking #bRot,html.hallon #bRot,html.bagopen #bRot{display:none!important}#eqChip svg{width:60%;height:60%}
@@ -342,6 +342,43 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 .nbNew{flex:none;margin-top:10px;display:flex;flex-direction:column;gap:8px}.nbNew textarea{width:100%;font:inherit;font-weight:700;font-size:15px;border:3px solid var(--ink);border-radius:12px;padding:8px 10px;resize:none;background:#fff}
 .nbRow{display:flex;align-items:center;justify-content:space-between;gap:8px}#nbCols{display:flex;gap:6px}#nbCols button{width:30px;height:30px;border-radius:7px;border:2.5px solid var(--ink);padding:0}#nbCols button.on{outline:3px solid var(--ink);outline-offset:2px}.modal .card>.twlist{min-height:0;flex:0 1 auto}#twItems,#twConsItems{padding:2px;overscroll-behavior:contain}.twlist>.btn,.twlist>p{flex:none}.twlist .btn{justify-content:center;text-align:center}
 .twitem{display:flex;align-items:center;gap:12px;padding:8px 10px;border:3px solid var(--ink);border-radius:16px;background:#fff;margin-bottom:4px}.twitem .ic{width:44px;height:44px;flex:0 0 44px}.twitem .ic svg{width:100%;height:100%}.twitem b{flex:1;font-size:17px}.twitem .twsub{display:block;font-size:12.5px;font-weight:600;opacity:.65;line-height:1.2}.twitem .btn{flex:0 0 auto;min-height:38px}
+</style><style id="cskins">
+/* ---------- the creator's look (hamilton picked it 2026-12-21): a scrapbook on a wooden board, round wooden tokens, polaroid pictures taped on ---------- */
+#custom .cpic{display:block;width:100%;aspect-ratio:1;position:relative;pointer-events:none}
+#custom .cpic img{width:100%;height:100%;object-fit:contain;display:block;aspect-ratio:auto}
+#custom .cgrid{grid-template-columns:repeat(auto-fill,minmax(var(--cw,128px),1fr))}
+#custom .cgrid.g5{--cw:104px}
+#custom .ccell{min-height:0}
+#custom #cname{margin:0 0 4px 2px}
+#custom #crows{padding:14px 8px 10px}/* room for the tape on the top row and the tilted polaroids */
+#custom{--wood:#c88a55;--wd:#8a5530;--leaf:#6cc25a;--ld:#3f8a35}
+#custom .cround,#custom .ctab{border:3px solid var(--wd);background:radial-gradient(circle at 35% 30%,#e6b07a,var(--wood) 70%);box-shadow:inset 0 -3px 0 rgba(90,50,20,.25),inset 0 2px 0 rgba(255,230,190,.6),0 4px 0 var(--wd),0 7px 12px rgba(60,40,20,.25)}
+#custom .cround{width:58px;height:58px}#custom .ctab{width:52px;height:52px}
+#custom .ic *{stroke:none}#custom .ic .f{fill:#fff6e6}#custom .ic .d{fill:var(--wd)}#custom .ic .ds{fill:none;stroke:var(--wd);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#custom .on .ic .d{fill:var(--ld)}#custom .on .ic .ds{stroke:var(--ld)}
+#custom .cround svg,#custom .ctab svg{width:62%;height:62%;filter:drop-shadow(0 1.5px 0 rgba(90,50,20,.35))}
+#custom #cRand{top:auto;bottom:max(14px,var(--sb))}
+#custom .cround.on,#custom .ctab.on{border-color:var(--ld);background:radial-gradient(circle at 35% 30%,#9be07f,var(--leaf) 70%);box-shadow:inset 0 -3px 0 rgba(30,80,20,.25),inset 0 2px 0 rgba(220,255,200,.6),0 4px 0 var(--ld),0 7px 12px rgba(30,60,20,.3)}
+#custom .cround:active,#custom .ctab:active{transform:translateY(3px)}
+#custom #ctabs{gap:10px}
+#custom #cpanel{background:#fbf3e1 repeating-linear-gradient(0deg,transparent 0 27px,rgba(160,120,70,.07) 27px 28px);border:8px solid var(--wood);border-radius:24px;box-shadow:inset 0 0 0 2px rgba(138,85,48,.25),0 0 0 3px var(--wd),0 8px 0 var(--wd),0 14px 26px rgba(60,40,20,.3);padding:14px 28px 14px 16px}
+#custom #cpanel::after{content:"";position:absolute;inset:8px;border:2px dashed rgba(138,85,48,.28);border-radius:14px;pointer-events:none}
+#custom #cname{color:#7a4a26;font-size:23px}
+#custom .cgrid{gap:16px 14px;padding:4px 2px}
+#custom .ccell{border:0;border-radius:6px;background:#fff;box-shadow:0 2px 3px rgba(80,50,20,.18),0 6px 12px rgba(80,50,20,.1);padding:8px 8px 6px;font-size:14px;font-weight:700;color:#6b4a35;gap:5px;transform:rotate(-1.4deg);transition:transform .12s}
+#custom .ccell:nth-child(2n){transform:rotate(1.2deg)}#custom .ccell:nth-child(3n){transform:rotate(-.4deg)}
+#custom .cpic{border-radius:3px;background:linear-gradient(#eef6fb,#dcebf3)}
+#custom .ccell.on{transform:rotate(0) scale(1.04);box-shadow:0 0 0 3px var(--leaf),0 8px 16px rgba(60,40,20,.25);background:#fff}
+#custom .ccell.on::before,#custom .pal3.on::before{left:50%;top:-10px;width:56px;height:20px;margin-left:-28px;border:0;border-radius:2px;background:rgba(255,214,102,.85) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233f8a35' stroke-width='3.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center/18px no-repeat;transform:rotate(-3deg);box-shadow:0 1px 2px rgba(80,50,20,.2)}
+#custom .ccell.lock{background:rgba(255,255,255,.4);border:2px dashed rgba(138,85,48,.35);box-shadow:none;transform:none}
+#custom .pal3{border:5px solid #fff;border-radius:6px;box-shadow:0 2px 3px rgba(80,50,20,.18),0 6px 12px rgba(80,50,20,.1);height:58px}
+#custom .pal3 i+i{border-left:0}#custom .pal3 i:first-child,#custom .pal3 i:last-child{border-radius:2px}
+#custom .pal3.on{box-shadow:0 0 0 3px var(--leaf),0 8px 16px rgba(60,40,20,.25)}
+#custom .sw{border:4px solid #fff;box-shadow:0 2px 4px rgba(80,50,20,.25)}#custom .sw.on{box-shadow:0 0 0 3px var(--leaf)}
+#custom #cbar{right:12px;top:18px;bottom:18px}
+#custom #cDone{border:3px solid var(--ld);border-radius:16px;min-width:210px;min-height:54px;background:radial-gradient(circle at 35% 20%,#9be07f,var(--leaf) 70%)!important;box-shadow:inset 0 2px 0 rgba(220,255,200,.6),0 5px 0 var(--ld),0 10px 18px rgba(30,60,20,.3)!important;text-shadow:0 2px 0 rgba(30,80,20,.35);font-size:20px}
+html.short #custom .cround{width:46px;height:46px}html.short #custom .ctab{width:42px;height:42px}html.short #custom #ctabs{gap:7px}html.short #custom #cpanel{border-width:6px;padding:8px 22px 8px 10px}html.short #custom #cpanel::after{inset:5px}html.short #custom #cname{font-size:17px}html.short #custom .ccell{font-size:12px;padding:6px 6px 4px}html.short #custom #cDone{min-height:42px;min-width:160px;font-size:17px}html.short #custom .pal3{height:46px}
+
 </style><style id="fx2">
 .card.pass{position:relative}.card.pass.burst::before{content:'';position:absolute;inset:0;border-radius:inherit;background:#fff;z-index:20;pointer-events:none;animation:pFlash .45s ease-out forwards}
 .card.pass.burst::after{content:'';position:absolute;inset:0;border-radius:inherit;z-index:21;pointer-events:none;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.95) 50%,transparent 65%) no-repeat;background-size:60% 100%;animation:pShine .33s ease-out forwards}

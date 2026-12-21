@@ -18,7 +18,7 @@ const n6=(v: any,n: number)=>{v=Math.round(+v);return Number.isFinite(v)&&v>=0&&
 export const fixApp=(a: any)=>{if(!a||a.legacy)return a;
  if(!RACES.some(r=>r.k===a.race))a.race='human';const R=raceOf(a.race);
  if(typeof a.eyes!=='number')a.eyes=a.gender==='girl'?4:0;a.eyes=n6(a.eyes,EYES.length);delete a.gender;
- a.mouth=n6(a.mouth,6);a.ears=n6(a.ears,6);a.pattern=n6(a.pattern,6);a.pal=R.pals.length?n6(a.pal,R.pals.length):0;a.height=HEIGHT;
+ a.mouth=n6(a.mouth,6);a.ears=n6(a.ears,R.ears.length||6);a.pattern=n6(a.pattern,6);a.pal=R.pals.length?n6(a.pal,R.pals.length):0;a.height=HEIGHT;
  a.hair=HAIR_OLD[a.hair]||a.hair;if(!HAIRS.includes(a.hair))a.hair='crop';if(!a.skin)a.skin=SKIN[1];if(!a.hairC)a.hairC=HAIRC[1];
  if(R.pals.length)a.skin=colsOf(a)[0];else if(!SKIN.includes(a.skin))a.skin=SKIN[1];/* back to a human from an animal */
  for(const[k,i]of[['topC',0],['botC',1],['shoeC',2]]as const)if(!a[k])a[k]=OUTFIT_PALS[0][i];
@@ -28,7 +28,7 @@ export const outfitPalOf=(a: any)=>OUTFIT_PALS.findIndex(p=>p[0]===a.topC&&p[1]=
 export const wearPal=(a: any,i: number)=>{const p=OUTFIT_PALS[i];a.topC=p[0];a.botC=p[1];a.shoeC=p[2];return a};
 /** A random islander from the starting options (the dice in the creator, visiting friends). Pass a race to keep it. */
 export function randomApp(r=Math.random,race?: string){const R=race?raceOf(race):pick(r,RACES);
- const a: any={race:R.k,eyes:Math.floor(r()*EYES.length),mouth:Math.floor(r()*6),ears:Math.floor(r()*6),pattern:Math.floor(r()*6),pal:Math.floor(r()*BODY_START),
+ const a: any={race:R.k,eyes:Math.floor(r()*EYES.length),mouth:Math.floor(r()*6),ears:Math.floor(r()*(R.ears.length||6)),pattern:Math.floor(r()*6),pal:Math.floor(r()*BODY_START),
   hair:pick(r,HAIRS.slice(0,-1)),skin:pick(r,SKIN.slice(0,6)),hairC:pick(r,HAIRC),height:HEIGHT};
  wearPal(a,Math.floor(r()*OUTFIT_START));return fixApp(a)}
 
