@@ -10,16 +10,16 @@ export const KINDS = [
 ] as const;
 const T_OF: Record<string, number> = Object.fromEntries(KINDS.map(k => [k.c, k.t])), C_OF: Record<number, string> = Object.fromEntries(KINDS.map(k => [k.t, k.c]));
 
-export type EnemyKind = 'sword' | 'katana' | 'dual' | 'dagger' | 'bow' | 'random';
+export type EnemyKind = 'sword' | 'katana' | 'greatsword' | 'dual' | 'dagger' | 'bow' | 'random';
 export const ENEMIES: { k: EnemyKind; n: string; d: string }[] = [
   { k: 'sword', n: 'Sword ninja', d: 'An all-rounder' }, { k: 'dual', n: 'Twin-blade ninja', d: 'Fast combos' }, { k: 'katana', n: 'Samurai', d: 'Armoured, slow and hits hard' },
-  { k: 'dagger', n: 'Dagger ninja', d: 'Quick, dodges a lot' }, { k: 'bow', n: 'Archer ninja', d: 'Keeps away and shoots' }, { k: 'random', n: 'Surprise me', d: 'A mix' },
+  { k: 'greatsword', n: 'Knight', d: 'Slow, huge hits, hard to stop' }, { k: 'dagger', n: 'Dagger ninja', d: 'Quick, dodges a lot' }, { k: 'bow', n: 'Archer ninja', d: 'Keeps away and shoots' }, { k: 'random', n: 'Surprise me', d: 'A mix' },
 ];
 
 /** Something placed: a tree, a rock, a building, a bench... k names it in the catalogue (area/props.ts). */
 export interface AreaObj { i: string; k: string; x: number; z: number; y?: number; r?: number; s?: number; c?: string; t?: string }
 /** Where enemies appear. rs = seconds until a beaten one comes back, 0 = never. */
-export interface AreaFoe { i: string; x: number; z: number; k: EnemyKind; n: number; rad: number; rs: number; hp: number; dmg: number; spd: number; see: number; walk: number; xp: number; coin: number; size: number; race: string; col: string; name: string }
+export interface AreaFoe { i: string; x: number; z: number; k: EnemyKind; n: number; rad: number; rs: number; hp: number; dmg: number; spd: number; see: number; walk: number; xp: number; coin: number; size: number; race: string; col: string; name: string; /** outfit, '' = what goes with its weapon */ fit?: string }
 export interface AreaNpc { i: string; x: number; z: number; r: number; name: string; app: any; say: string[]; act: 'stand' | 'walk' | 'sit' | 'dance' | 'wave'; rad: number; gift: string; size: number }
 /** A doorway to another area ('' = nowhere yet, 'home' = back to the island). */
 export interface AreaDoor { i: string; x: number; z: number; r: number; to: string; name: string; look: 'arch' | 'cave' | 'none'; col: string }
@@ -91,7 +91,7 @@ const turn = (v: unknown) => r2(clampN(v, -100, 100, 0) % (Math.PI * 2));
 
 export const tidyFoe = (o: any): AreaFoe => ({ ...at(o), k: one(o.k, ENEMIES.map(e => e.k), 'sword'), n: Math.round(clampN(o.n, 1, 8, 1)), rad: r2(clampN(o.rad, 0, 12, 2)), rs: Math.round(clampN(o.rs, 0, 86400, 40)),
   hp: Math.round(clampN(o.hp, 1, 5000, 60)), dmg: r2(clampN(o.dmg, 0, 10, 1)), spd: r2(clampN(o.spd, .3, 2, 1)), see: r2(clampN(o.see, 2, 30, 9)), walk: r2(clampN(o.walk, 0, 15, 3.5)),
-  xp: Math.round(clampN(o.xp, 0, 1000, 15)), coin: Math.round(clampN(o.coin, 0, 50, 3)), size: r2(clampN(o.size, .6, 3, 1)), race: text(o.race || 'human', 12), col: colour(o.col, '#2a2630'), name: text(o.name, 24) });
+  xp: Math.round(clampN(o.xp, 0, 1000, 15)), coin: Math.round(clampN(o.coin, 0, 50, 3)), size: r2(clampN(o.size, .6, 3, 1)), race: text(o.race || 'human', 12), col: colour(o.col, '#2a2630'), name: text(o.name, 24), ...(o.fit ? { fit: text(o.fit, 12) } : {}) });
 export const tidyNpc = (o: any): AreaNpc => ({ ...at(o), r: turn(o.r), name: text(o.name, 20) || 'Islander', app: o.app && typeof o.app === 'object' && !Array.isArray(o.app) ? o.app : {}, say: (Array.isArray(o.say) ? o.say : []).map((t: unknown) => text(t, 180)).filter(Boolean).slice(0, MAX.lines),
   act: one(o.act, ['stand', 'walk', 'sit', 'dance', 'wave'] as const, 'stand'), rad: r2(clampN(o.rad, 1, 15, 4)), gift: text(o.gift, 16), size: r2(clampN(o.size, .5, 3, 1)) });
 

@@ -12,10 +12,11 @@ import { houseMesh } from '../world/houses';
 import { townhallMesh } from '../world/townhall';
 import { signTex } from '../world/signs';
 import { blobGeometry } from '../flora/geometry';
+import { packProps } from './packprops';
 import type { AreaObj } from './doc';
 
-export type Cat = 'nature' | 'rocks' | 'build' | 'town' | 'props' | 'home' | 'light' | 'samurai';
-export const CATS: { k: Cat; n: string }[] = [{ k: 'samurai', n: 'Samurai' }, { k: 'nature', n: 'Trees & plants' }, { k: 'rocks', n: 'Rocks' }, { k: 'build', n: 'Walls & paths' }, { k: 'town', n: 'Buildings' }, { k: 'props', n: 'Scenery' }, { k: 'light', n: 'Lights' }, { k: 'home', n: 'Furniture' }];
+export type Cat = 'nature' | 'rocks' | 'build' | 'town' | 'props' | 'home' | 'light' | 'samurai' | 'castle' | 'cowboy';
+export const CATS: { k: Cat; n: string }[] = [{ k: 'samurai', n: 'Samurai' }, { k: 'castle', n: 'Castle' }, { k: 'cowboy', n: 'Cowboy' }, { k: 'nature', n: 'Trees & plants' }, { k: 'rocks', n: 'Rocks' }, { k: 'build', n: 'Walls & paths' }, { k: 'town', n: 'Buildings' }, { k: 'props', n: 'Scenery' }, { k: 'light', n: 'Lights' }, { k: 'home', n: 'Furniture' }];
 /** A surface you can stand on: half length, half width, and the height of its two ends. */
 export interface PropDeck { hu: number; hv: number; y0: number; y1: number }
 export interface Prop {
@@ -147,6 +148,7 @@ let ready = false;
 /** The catalogue with the furniture added. It's filled in on first use, once every module has loaded. */
 export function catalogue(): Record<string, Prop> {
   if (ready) return PROPS; ready = true;
+  Object.assign(PROPS, packProps({ shade, cone, lump, sphere, row, lit, flames, flicker, sway }));
   for (const [k, cat] of [['bridge', 'build'], ['fountain', 'town'], ['lamp', 'light']] as [string, Cat][]) PROPS['o_' + k] = { n: OBJS[k].name, cat, c: OBJS[k].c, how: 'obj' };
   for (const [k, f] of Object.entries(FURN) as [string, any][]) {
     PROPS['f_' + k] = { n: f.name, cat: 'home', c: ['armchair', 'banner', 'teacup', 'doormat'].includes(k) ? '#e8705b' : undefined, cols: f.foot,

@@ -73,7 +73,7 @@ test('areas: another player visits, fights, and comes home; only the maker can e
   // beat both: one comes back after its 2 seconds, the other never does
   const beat = async (n: number) => {
     await page.evaluate((n) => { const D = (window as any).thDebug, f = D.foes[n], me = D.game.me; f.hp = 1; f.wait = 99; f.tgt = null; me.pos.set(f.pos.x - Math.sin(f.yaw) * 1.6, me.pos.y, f.pos.z - Math.cos(f.yaw) * 1.6); me.yaw = f.yaw; }, n);
-    if (!await page.evaluate(() => !!(window as any).thDebug.game.me.c.swIn)) await page.keyboard.press('Digit1');
+    if (!await page.evaluate(() => { const g = (window as any).thDebug.game; if (!g.P.inv.includes('sword')) g.P.inv[0] = 'sword'; return !!g.me.c.swIn; })) await page.keyboard.press('Digit1');
     await expect.poll(() => page.evaluate(() => !!(window as any).thDebug.game.me.c.swIn)).toBe(true);
     await expect(async () => { await page.evaluate((n) => { const D = (window as any).thDebug, f = D.foes[n], me = D.game.me; if (f.st !== 'dead') { me.pos.set(f.pos.x - Math.sin(f.yaw) * 1.6, me.pos.y, f.pos.z - Math.cos(f.yaw) * 1.6); me.yaw = f.yaw; f.hp = 1; } }, n); await page.keyboard.press('KeyE'); await expect.poll(() => page.evaluate((n) => (window as any).thDebug.foes[n].st, n), { timeout: 2500 }).toBe('dead'); }).toPass({ timeout: 30_000 });
   };

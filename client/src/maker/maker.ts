@@ -19,7 +19,7 @@ import { toSpawn } from '../world/grid';
 import { landY } from '../world/terrain';
 import { toast } from '../entities/critters';
 import { buildChar, setHeld } from '../entities/character';
-import { randomApp, wearOutfit, WEAPON_ACCENT, HAIRS, SKIN, HAIRC, WEAR, WEAR_DEF, OUTFITS, wearPal, outfitPalOf } from '../entities/appearance';
+import { randomApp, wearOutfit, WEAPON_ACCENT, HAIRS, SKIN, HAIRC, WEAR, WEAR_DEF, OUTFITS, SPECIAL_BLADES, foeFit, foeCols, wearPal, outfitPalOf } from '../entities/appearance';
 import { RACES, raceOf, EYES, OUTFIT_PALS } from '../entities/species';
 import { INAME } from '../ui/icons';
 import { FENCE_COL } from '../world/fence';
@@ -56,7 +56,7 @@ const TOOLS: { k: Tool; n: string; i: string; key: string }[] = [
   { k: 'start', n: 'Player', key: '=', i: '<path d="M6 21V4M6 4l12 4-12 5z" fill="#ff6b5b"/>' },
 ];
 /** Everything a chest or a person can hand over. */
-const GIFTS: [string, string][] = [['', 'Nothing'], ...['sword', 'katana', 'dual', 'bow', 'dagger', 'camera', 'map', ...PACKS.map(p => p.item)].map(k => [k, INAME[k] || k] as [string, string]),
+const GIFTS: [string, string][] = [['', 'Nothing'], ...['sword', 'katana', 'greatsword', 'dual', 'bow', 'dagger', 'camera', 'map', ...PACKS.map(p => p.item)].map(k => [k, INAME[k] || k] as [string, string]),
   ...Object.entries(OUTFITS).map(([k, o]) => ['o:' + k, 'Outfit: ' + o.name] as [string, string]),
   ...Object.entries(WEAR).flatMap(([slot, set]) => Object.entries(set).filter(([id]) => WEAR_DEF[slot] !== id).map(([id, n]) => [`w:${slot}:${id}`, 'Clothes: ' + n] as [string, string]))];
 const deg = (v: number) => Math.round(v * 180 / Math.PI) + '°', m1 = (v: number) => v + ' m', x1 = (v: number) => '×' + v;
@@ -337,8 +337,8 @@ function syncMarks(): void {
     if (!m) { m = { g: new THREE.Group(), tag: el('div', 'mktag'), sig, top }; make(m.g); if (on) m.g.add(circle(1.1, '#ff6b5b')); scene.add(m.g); root!.append(m.tag); marks.set(id, m); }
     m.g.position.set(x, landY(x, z), z); m.g.rotation.y = r; m.tag.textContent = label; m.tag.classList.toggle('sel', on);
   };
-  for (const f of doc().foes) mark(f.i, f.x, f.z, (f.name || ENEMIES.find(e => e.k === f.k)!.n) + (f.n > 1 ? ' ×' + f.n : '') + ' · ' + every(f.rs), JSON.stringify([f.k, f.race, f.col, f.size, f.n, f.rad, f.walk, f.see]), 1.9 * f.size, g => {
-    const wk = f.k === 'random' ? 'sword' : f.k, c = buildChar({ ...wearOutfit(randomApp(Math.random, f.race), wk === 'katana' ? 'samurai' : 'ninja', WEAPON_ACCENT[wk]), kat: wk === 'katana', topC: f.col, botC: f.col, sword: wk !== 'bow', dual: wk === 'dual', brows: 'mad' }, ''); if (wk === 'bow') setHeld(c, 'bow'); c.g.scale.setScalar(f.size); g.add(c.g, circle((f.n > 1 ? f.rad : 0) + f.walk, '#ff5d6c')); if (S.sel && S.sel.i === f.i) g.add(circle(f.see, '#ffc93c'));
+  for (const f of doc().foes) mark(f.i, f.x, f.z, (f.name || ENEMIES.find(e => e.k === f.k)!.n) + (f.n > 1 ? ' ×' + f.n : '') + ' · ' + every(f.rs), JSON.stringify([f.k, f.fit, f.race, f.col, f.size, f.n, f.rad, f.walk, f.see]), 1.9 * f.size, g => {
+    const wk = f.k === 'random' ? 'sword' : f.k, fit = foeFit(wk, f.fit), c = buildChar({ ...foeCols(wearOutfit(randomApp(Math.random, f.race), fit, WEAPON_ACCENT[wk]), f.col, fit), kat: SPECIAL_BLADES.includes(wk) ? wk : '', sword: wk !== 'bow', dual: wk === 'dual', brows: 'mad' }, ''); if (wk === 'bow') setHeld(c, 'bow'); c.g.scale.setScalar(f.size); g.add(c.g, circle((f.n > 1 ? f.rad : 0) + f.walk, '#ff5d6c')); if (S.sel && S.sel.i === f.i) g.add(circle(f.see, '#ffc93c'));
   });
   { const s = doc().start; mark('start', s.x, s.z, 'Players start here', 'start', 2.4, g => { const p = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.2, 8), new THREE.MeshBasicMaterial({ color: '#3a2342' })), f = new THREE.Mesh(new THREE.ConeGeometry(.3, .8, 4), new THREE.MeshBasicMaterial({ color: '#ff6b5b' })), a = new THREE.Mesh(new THREE.ConeGeometry(.3, .7, 3), new THREE.MeshBasicMaterial({ color: '#ffc93c' })); p.position.y = 1.1; f.position.set(.4, 1.9, 0); f.rotation.z = -Math.PI / 2; a.position.set(0, .15, .9); a.rotation.x = Math.PI / 2; g.add(p, f, a, circle(.7, '#ff6b5b')); }, s.r); }
   for (const z of doc().zones) mark(z.i, z.x, z.z, z.k === 'heal' ? 'Healing spot' : 'Title: ' + (z.text || '...'), z.k + z.rad, 1.3, g => { const o = new THREE.Mesh(new THREE.OctahedronGeometry(.35), new THREE.MeshBasicMaterial({ color: z.k === 'heal' ? '#5fe39a' : '#7cc0ff' })); o.position.y = .9; g.add(o, circle(z.rad, z.k === 'heal' ? '#5fe39a' : '#7cc0ff')); });
@@ -421,7 +421,7 @@ function foePanel(b: HTMLElement, f: AreaFoe): void {
   b.append(slider('How many', 1, 8, 1, f.n, v => live1(() => { f.n = v; }), ok)); if (f.n > 1) b.append(slider('Spread out over', 0, 12, .5, f.rad, v => live1(() => { f.rad = v; }), ok, m1));
   const presets = [0, 15, 40, 120, 300, 900, 3600]; b.append(choose('Come back after', [['0', 'Never (once beaten, gone)'], ['15', '15 seconds'], ['40', '40 seconds'], ['120', '2 minutes'], ['300', '5 minutes'], ['900', '15 minutes'], ['3600', '1 hour'], ['x', 'My own time…']], presets.includes(f.rs) ? String(f.rs) : 'x', v => go(() => { f.rs = v === 'x' ? 60 : +v; if (v === 'x') f.rs = 61; }))); if (!presets.includes(f.rs)) b.append(number('Seconds until they\'re back', f.rs, 1, 86400, v => go(() => { f.rs = v; })));
   b.append(slider('Health', 10, 2000, 5, Math.min(2000, f.hp), v => live1(() => { f.hp = v; }), ok), slider('Damage', 0, 5, .1, f.dmg, v => live1(() => { f.dmg = v; }), ok, x1), slider('Speed', .3, 2, .05, f.spd, v => live1(() => { f.spd = v; }), ok, x1), slider('Sees you from', 2, 30, 1, f.see, v => live1(() => { f.see = v; }), ok, m1), slider('Wanders', 0, 15, .5, f.walk, v => live1(() => { f.walk = v; }), ok, m1), slider('XP each', 0, 500, 5, f.xp, v => live1(() => { f.xp = v; }), ok), slider('Coins each, about', 0, 50, 1, f.coin, v => live1(() => { f.coin = v; }), ok), slider('Body size', .6, 3, .1, f.size, v => live1(() => { f.size = v; }), ok, x1));
-  b.append(choose('Who they are', RACES.map(r => [r.k, r.n]), f.race, v => go(() => { f.race = v; })), colour('Clothes', f.col, c => go(() => { f.col = c; }), ['#2a2630', '#8f2436', '#23456e', '#2f5d3a', '#5b3a7a', '#8a5a2b', '#e8e4dc', '#d9443b']), text('Name over their health bar', f.name, 24, v => { f.name = v; }, 'None', () => { if (!isNew) changed(); }));
+  b.append(choose('Who they are', RACES.map(r => [r.k, r.n]), f.race, v => go(() => { f.race = v; })), choose('Outfit', [['', 'What goes with their weapon'], ...Object.entries(OUTFITS).map(([k, o]) => [k, o.name] as [string, string])], f.fit || '', v => go(() => { f.fit = v; })), colour('Clothes', f.col, c => go(() => { f.col = c; }), ['#2a2630', '#8f2436', '#23456e', '#2f5d3a', '#5b3a7a', '#8a5a2b', '#e8e4dc', '#d9443b']), text('Name over their health bar', f.name, 24, v => { f.name = v; }, 'None', () => { if (!isNew) changed(); }));
   if (!isNew) b.append(el('p', '', 'The red ring is where they wander. The yellow ring is how far they see. "Never" lasts until everyone has left the area.'));
 }
 function npcPanel(b: HTMLElement, d: AreaNpc): void {

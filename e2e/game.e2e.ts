@@ -19,7 +19,7 @@ async function signUp(page: Page, name: string) {
 }
 
 /** Clicks through arrival (the character creator on a first visit, and any closing dialog) until the HUD shows.
- *  A new world starts everyone with a sword and a backpack. */
+ *  A new world starts everyone with nothing: tests that need a sword call giveSword. */
 async function arrive(page: Page) {
   await expect(async () => {
     for (const sel of ['#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) {
@@ -32,6 +32,9 @@ async function arrive(page: Page) {
     await expect(page.locator('.modal:visible')).toHaveCount(0, { timeout: 1000 });
   }).toPass({ timeout: 60_000 });
 }
+
+/** Puts a sword in the first pocket. */
+const giveSword = (page: Page) => page.evaluate(() => { const D = (window as any).thDebug; if (!D.game.P.inv.includes('sword')) D.game.P.inv[0] = 'sword'; });
 
 async function newIsland(page: Page) {
   await page.click('#bNew');
@@ -128,11 +131,14 @@ test('sword: draw, sneak up behind a stranger and strike', async ({ browser }) =
   await page.goto('/?debug');
   await signUp(page, 'Blade');
   await newIsland(page);
+  // a new world starts with empty pockets and no backpack
+  expect(await page.evaluate(() => { const P = (window as any).thDebug.game.P; return [P.inv.filter(Boolean).length, P.pack]; })).toEqual([0, null]);
+  await giveSword(page);
   await expect.poll(() => page.evaluate(() => (window as any).thDebug.foes.length)).toBeGreaterThan(0);
   // stand 2.5 m behind the first stranger, facing its back, then draw and swing
   await page.evaluate(() => { const D = (window as any).thDebug, f = D.foes[0], me = D.game.me; f.wait = 99; f.tgt = null;
     me.pos.set(f.pos.x - Math.sin(f.yaw) * 2.5, me.pos.y, f.pos.z - Math.cos(f.yaw) * 2.5); me.yaw = f.yaw; });
-  // the sword starts in the first pocket: hold it to draw it, then the action button swings
+  // the sword is in the first pocket: hold it to draw it, then the action button swings
   await page.keyboard.press('Digit1');
   await expect.poll(() => page.evaluate(() => !!(window as any).thDebug.game.me.c.swIn)).toBe(true);
   await page.keyboard.press('KeyE');
@@ -174,6 +180,7 @@ test('co-op: two players see and fight the same strangers', async ({ browser }) 
   // B sneaks up and strikes: A sees the damage
   await B.page.evaluate(() => { const D = (window as any).thDebug, f = D.foes[0], me = D.game.me;
     me.pos.set(f.pos.x - Math.sin(f.yaw) * 2.2, me.pos.y, f.pos.z - Math.cos(f.yaw) * 2.2); me.yaw = f.yaw; });
+  await giveSword(B.page);
   await B.page.keyboard.press('Digit1');
   await expect.poll(() => B.page.evaluate(() => !!(window as any).thDebug.game.me.c.swIn)).toBe(true);
   // the host keeps that stranger standing still (on a slow machine it can wander off between B's step and B's swing)
