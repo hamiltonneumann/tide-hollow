@@ -18,11 +18,11 @@ async function signUp(page: Page, name: string) {
   await expect(page.locator('#bNew')).toBeVisible();
 }
 
-/** Clicks through arrival (the skippable cutscene, the character maker on a first visit, and any
- *  closing dialog) until the HUD shows. A new world asks for a class first: these tests play a Scout (a sword). */
+/** Clicks through arrival (the character creator on a first visit, and any closing dialog) until the HUD shows.
+ *  A new world starts everyone with a sword and a backpack. */
 async function arrive(page: Page) {
   await expect(async () => {
-    for (const sel of ['#skip:visible', '#mClass:visible [data-cls=scout]', '#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) {
+    for (const sel of ['#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) {
       const b = page.locator(sel).last();
       if (await b.count()) await b.click({ timeout: 8000 }).catch(() => {});
     }
@@ -141,7 +141,7 @@ test('sword: draw, sneak up behind a stranger and strike', async ({ browser }) =
   await page.evaluate(() => (window as any).thDebug.gainXP(3));
   // the health bar matches the health numbers (it used to show XP)
   const [hp, hpMax] = (await page.locator('#hud .pb.me .bar.hp i').textContent())!.split('/').map(Number);
-  expect(hpMax).toBe(120); // a Scout: 100, +20
+  expect(hpMax).toBe(100); // no class head start any more: everyone starts at 100
   expect(parseFloat(await page.locator('#hud .pb.me .bar.hp b').evaluate((b) => (b as HTMLElement).style.width))).toBeCloseTo(hp / hpMax * 100, 0);
   expect(parseFloat(await page.locator('#hud .pb.me .bar:not(.hp) b').evaluate((b) => (b as HTMLElement).style.width))).toBeGreaterThan(0);
   // a dropped sword lies on the ground
@@ -189,7 +189,7 @@ test('co-op: two players see and fight the same strangers', async ({ browser }) 
   await A.ctx.close(); await B.ctx.close();
 });
 
-test('player traits: level up, spend skill points after a confirm', async ({ browser }) => {
+test('player traits: level up, spend skill points by holding Spend', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1000, height: 600 } }); const page = await ctx.newPage();
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
@@ -214,10 +214,17 @@ test('player traits: level up, spend skill points after a confirm', async ({ bro
   await page.mouse.click(5, 300);
   await expect(page.locator('#mPass')).toBeVisible();
   await expect(page.locator('[data-tr=discard]')).toBeVisible();
-  await page.locator('[data-tr=spend]').click();
+  // a quick tap on Spend does nothing: it has to be held until it fills
+  const spendBtn = page.locator('[data-tr=spend]');
+  await spendBtn.click();
+  await page.waitForTimeout(1000);
+  expect(await page.evaluate(() => (window as any).thDebug.game.P.tr)).toEqual({});
+  await spendBtn.hover(); await page.mouse.down(); await page.waitForTimeout(400);
+  await page.screenshot({ path: 'test-results/traits-hold.png' });
+  await page.waitForTimeout(700); await page.mouse.up();
   const P = await page.evaluate(() => { const P = (window as any).thDebug.game.P; return { tr: P.tr, hpMax: P.hpMax }; });
   expect(P.tr).toMatchObject({ hp: 1, str: 1 });
-  expect(P.hpMax).toBe(130); // 100, +10 for the point spent, +20 from the Scout's head start
+  expect(P.hpMax).toBe(110); // 100, +10 for the point spent
   await expect(page.locator('.trHead b')).toHaveText(String(lv - 3));
   // spent for good: it survives a reload
   await page.reload();

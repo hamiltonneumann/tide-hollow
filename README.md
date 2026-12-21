@@ -1,6 +1,6 @@
 # Tidehollow
 
-A cosy, landscape-only island game prototype. You create an account, wake up on the beach, build your character, explore your island, and share it with up to 3 friends by island code. The game always plays sideways: on a phone held upright it turns itself.
+A cosy, landscape-only island game prototype. You create an account, build your character (a human or one of nine animals), explore your island, and share it with up to 3 friends by island code. The game always plays sideways: on a phone held upright it turns itself.
 
 **Status:** multiplayer prototype. Served from Cloudflare, islands live in rooms of up to 4 players and save to a Google Sheet. Opened anywhere else (or with the server unreachable) it falls back to an offline demo with simulated friends.
 
@@ -10,7 +10,7 @@ A cosy, landscape-only island game prototype. You create an account, wake up on 
 
 ## Layout
 
-- `client/`: the game. `client/index.html` holds the page and styles. The game code is strict TypeScript with three.js r128 from npm, in `client/src/`: `main.ts` boots the game and runs the frame loop, and the rest is split by area into `core/` (shared state, helpers, input), `save/` (device storage), `net/` (server protocol, online rooms, offline play), `render/` (renderer, lights, materials, effects), `world/` (terrain, ground, weather, buildings), `entities/` (characters, Thomas, critters), `camera/`, `audio/`, `town/` (roles and meetings), `ui/` (menus and panels) and `flow/` (title and island entry). `scripts/` holds the tools used to split `main.ts` and the load-order check run by the build, and `client/public/` the icons and manifest
+- `client/`: the game. `client/index.html` holds the page and styles. The game code is strict TypeScript with three.js r128 from npm, in `client/src/`: `main.ts` boots the game and runs the frame loop, and the rest is split by area into `core/` (shared state, helpers, input), `save/` (device storage), `net/` (server protocol, online rooms, offline play), `render/` (renderer, lights, materials, effects), `world/` (terrain, ground, weather, buildings), `flora/` (grass, bushes and trees, from Christian Reed's Forest walk), `entities/` (characters, Thomas, critters), `camera/`, `audio/`, `town/` (roles and meetings), `ui/` (menus and panels) and `flow/` (title and island entry). `scripts/` holds the tools used to split `main.ts` and the load-order check run by the build, and `client/public/` the icons and manifest
 - `package.json`, `vite.config.ts`, `tsconfig.json`: the build. `npm run dev` plays it locally, `npm test` runs the tests in `client/test/`, `npm run build` type-checks, tests and writes `dist/`; after a build, `npm run e2e` plays the game in a browser against the local Worker (`e2e/`, also run on every pull request)
 - `server/`: Cloudflare Worker + Durable Object room server ([server/README.md](server/README.md))
 - `apps-script/`: Google Sheets database script ([apps-script/README.md](apps-script/README.md))
@@ -30,9 +30,8 @@ A cosy, landscape-only island game prototype. You create an account, wake up on 
 
 - Account first: Google sign-in once `GOOGLE_CLIENT_ID` is set in `server/wrangler.jsonc`, otherwise a username-only account; then the island menu
 - Title screen: start a new island or join one with a code (`ABCD-1234`)
-- Wake-up-on-the-beach intro on your first visit to an island
-- Character builder: height, head shape, hair, eyebrows, eyes, nose, mouth, eyewear, outfit and colours, plus a username
-- Island generated from its code's seed: grass, sand, dock, and trees and palms placed at random
+- Character creator on your first visit to an island (and from the menu any time): a human or a chicken, cat, dog, rabbit, horse, sheep, mouse, frog or bear, each with 6 ears (or hair), 10 eyes, 6 noses and mouths, 6 patterns and fixed 3-colour palettes; outfit pieces you own and outfit palettes. A dice rolls a random islander. Everyone is the same small height. Species and their options live in `client/src/entities/species.ts`, the heads in `heads.ts`
+- Island generated from its code's seed: a lawn of single grass blades that sway in the wind, sand, dock, and oaks, beeches, pines, birches, bushes and palms placed at random. Fewer blades are drawn when the frame rate drops; `?plants=0` to `4` in the address holds one level for testing
 - Top bar of player boxes (1x1 up to 1x4) with level, XP and the host crown
 - Simulated friends (offline demo) to test joining, leaving and host-key handoff
 - Share-your-island screen with a friendly invite

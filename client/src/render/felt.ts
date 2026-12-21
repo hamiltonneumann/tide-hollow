@@ -6,6 +6,7 @@ import { mulberry } from '../core/util';
 import { shapeF, near } from '../world/terrain';
 import { cellC } from '../entities/player';
 import { buildMailbox } from '../world/rooms';
+import { floraReset } from '../flora/flora';
 import { islandG, setDockPose, wake } from '../world/island';
 import { makeGrid, makeTerrain, buildDock, polar, tree, palm } from '../world/grid';
 
@@ -33,5 +34,5 @@ export function buildIsland(seed: number){
   const[x,z]=polar(30.5+r()*4,a);if(near(x,z,game.colliders,1.8))continue;const t=palm(cellC(x),cellC(z),r);game.trees.push(t);game.colliders.push(t);np++}
  buildMailbox(e-6+1.7,-2.75);
  const wa=Math.PI*.62;[wake.x,wake.y]=polar(32.5,wa);
- feltify(islandG);
+ feltify(islandG);floraReset(seed);
 }

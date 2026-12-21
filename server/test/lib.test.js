@@ -88,6 +88,11 @@ describe('sheet rows', () => {
     expect(row.player_id).toBe('p_abc123');
     expect(appFromRow(row)).toMatchObject(app);
   });
+  it('keeps the creator choices (race, ears, eyes, mouth, pattern, palette)', () => {
+    const app = { race: 'rabbit', ears: 2, eyes: 7, mouth: 3, pattern: 5, pal: 1, skin: '#b48a64', height: .8, topC: '#ff6b5b', botC: '#3d5a80', shoeC: '#fbf6ec' };
+    expect(appFromRow(lookRow({ id: 'p_1', app }))).toMatchObject(app);
+    expect(appFromRow({ skin: '#fff', eyewear: 'not json' }).race).toBe(undefined);
+  });
   it('has no look for an empty row', () => {
     expect(appFromRow(null)).toBe(null);
     expect(appFromRow({ hair: 'bob' })).toBe(null);

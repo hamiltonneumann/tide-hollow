@@ -2,12 +2,15 @@
 import * as THREE from 'three';
 import { gCell, G_SEA, G, shapeF, G_GRASS, G_SAND, LV_Y, gIdx, FN, GS, pondF, FW, G_PATH, G_COBBLE, dockW, groundY, DOCK_L, onDock } from './terrain';
 import { GN, GO } from './ground';
-import { clamp, lerp, pick } from '../core/util';
+import { clamp, lerp } from '../core/util';
 import { sm } from '../camera/camera';
 import { game } from '../core/state';
 import { feltCanvas, tm, mesh } from '../render/materials';
 import { feltify } from '../render/felt';
 import { WU, islandG } from './island';
+import { OAK, PINE, treeKind, treeModel } from '../flora/trees';
+import { lawnTexture } from '../flora/lawn';
+import { bearsAt } from '../entities/fruit';
 
 /* ---------- the grid world (hamilton 2026-12-06: "more or less completely editable") ----------
    GN x GN cells of 1 m, cell (i,j) covers x in [i-GO, i-GO+1), z in [j-GO, j-GO+1).
@@ -50,12 +53,12 @@ export function makeTerrain(){gPaint();if(!G.htex){G.htex=new THREE.DataTexture(
  for(let n=0;n<ps.count;n++){const i=Math.round((ps.getX(n)+GO)*GS),j=Math.round((ps.getZ(n)+GO)*GS);ps.setY(n,G.hf[j*FW+i]);uv.setXY(n,i/FN,j/FN)}geo.computeVertexNormals();
  game.FELT=game.FELT||feltCanvas();const ft=new THREE.CanvasTexture(game.FELT);ft.wrapS=ft.wrapT=THREE.RepeatWrapping;ft.repeat.set(26,26);ft.anisotropy=8;
  const m=new THREE.MeshToonMaterial({color:0xffffff,map:ft,bumpMap:ft,bumpScale:.03});const col=(c: string | number | THREE.Color | undefined)=>{const q=new THREE.Color(c);q.offsetHSL(0,-.06,-.02);return q};
- const U={uPond:{value:G.ptex},uSplat:{value:G.tex},uGrass:{value:col('#6fd35b')},uSand:{value:col('#ffe1a0')},uPath:{value:col('#c9a070')},uRim:{value:col('#9a7346')},uStone:{value:col('#c4bcae')},uMortar:{value:col('#8f877a')},uWet:{value:col('#e6c27f')},uCS:{value:WXCS},uCK:{value:0}};WXU=U;
+ const U={uPond:{value:G.ptex},uSplat:{value:G.tex},uGrassC:{value:lawnTexture()},uSand:{value:col('#ffe1a0')},uPath:{value:col('#c9a070')},uRim:{value:col('#9a7346')},uStone:{value:col('#c4bcae')},uMortar:{value:col('#8f877a')},uWet:{value:col('#e6c27f')},uCS:{value:WXCS},uCK:{value:0}};WXU=U;
  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vSp;varying float vY;varying vec2 vWp;').replace('#include <uv_vertex>','#include <uv_vertex>\nvSp=uv;vY=position.y;vWp=(modelMatrix*vec4(position,1.)).xz;');
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vSp;varying float vY;varying vec2 vWp;uniform vec3 uCS[8];uniform float uCK;uniform sampler2D uSplat,uPond;uniform vec3 uGrass,uSand,uPath,uRim,uWet,uStone,uMortar;')
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vSp;varying float vY;varying vec2 vWp;uniform vec3 uCS[8];uniform float uCK;uniform sampler2D uSplat,uPond,uGrassC;uniform vec3 uSand,uPath,uRim,uWet,uStone,uMortar;')
    .replace('#include <map_fragment>',`vec4 tx=texture2D(map,vUv);vec4 tq=texture2D(map,vUv*3.7+.31);vec4 sp=texture2D(uSplat,vSp);float wob=(tx.r-.82)*.9+(tq.g-.82)*.5;
-    float gw=smoothstep(.44,.56,sp.r+wob*.35);vec3 col=mix(uSand,uGrass,gw);col=mix(col,uWet,smoothstep(.2,.6,sp.b)*.7);
+    float gw=smoothstep(.44,.56,sp.r+wob*.35);vec3 col=mix(uSand,texture2D(uGrassC,vSp).rgb,gw);col=mix(col,uWet,smoothstep(.2,.6,sp.b)*.7);
     /* pond banks: dry sand where the ground starts to dip, wet sand at the waterline. Follows the carved height, so the shore wanders */
     float pn=smoothstep(.0,.2,texture2D(uPond,vSp).r);col=mix(col,uSand,pn*smoothstep(.22,.1,vY+wob*.1));col=mix(col,uWet,pn*smoothstep(-.1,-.4,vY));
     float pv=sp.g+wob*.3,pw=smoothstep(.44,.54,pv),rim=clamp(smoothstep(.3,.44,pv)-pw,0.,1.);col=mix(col,uRim,rim*.85);
@@ -90,11 +93,13 @@ export function mergeInto(root: any,keep: null,mat: THREE.Material | THREE.Mater
  const m=mesh(g,mat);root.add(m);return m}
 export function slimTree(t: any){const L=t.leaves;/* leaves stay their own group so they can still shake */
  t.g.remove(L);mergeInto(t.g,null,TREE_M);t.g.add(L);mergeInto(L,null,LEAF_M);return t}
-export function tree(x: number,z: number,r: () => number){const g=new THREE.Group();g.position.set(x,groundY(x,z),z);const s=.85+r()*.4;g.scale.setScalar(s);g.rotation.y=r()*6.28;
- const tr=mesh(new THREE.CylinderGeometry(.18,.26,1.5,8),tm('#9a6236'));tr.position.y=.75;g.add(tr);
- const greens=['#45c25a','#5cd66a','#3fb37a'];const leaves=new THREE.Group();g.add(leaves);
- for(let i=0;i<3;i++){const b=mesh(new THREE.IcosahedronGeometry(1,0),new THREE.MeshToonMaterial({color:pick(r,greens),flatShading:true} as THREE.MeshToonMaterialParameters));b.position.set((i-1)*.45,1.9+(i%2)*.45,(r()-.5)*.4);b.scale.setScalar(.85+r()*.3);leaves.add(b)}
- islandG.add(g);return slimTree({x,z,r:.55*s,g,leaves,shake:0,rest:0,leafy:true})}
+/* oaks, beeches, pines and birches (flora/trees.ts). It draws from r exactly as often as the old round tree did, so every island keeps its layout */
+export function tree(x: number,z: number,r: () => number,kind=treeKindAt(x,z)){const g=new THREE.Group();g.position.set(x,groundY(x,z),z);const s=.85+r()*.4;g.rotation.y=r()*6.28;const q=[];for(let i=0;i<9;i++)q.push(r());
+ g.scale.set(s,s*(.92+q[0]*.2),s);const md=treeModel(kind),leaves=new THREE.Group(),trunkM=mesh(md.near.trunk,md.trunkMat),leafM=mesh(md.near.leaves,md.leafMats[Math.floor(q[1]*md.leafMats.length)]);
+ g.add(trunkM,leaves);leaves.add(leafM);
+ islandG.add(g);return{x,z,r:.55*s,g,leaves,shake:0,rest:0,leafy:true,crown:md.crownR*s,fruitAt:md.fruit,lod:md,near:true,trunkM,leafM}}
+/* fruit never grows on a pine: a pine that would bear some is an oak instead */
+export function treeKindAt(x: number,z: number){const k=treeKind(x,z);return k===PINE&&bearsAt(x,z)?OAK:k}
 export function palm(x: number,z: number,r: () => number){const g=new THREE.Group();g.position.set(x,groundY(x,z),z);g.rotation.y=r()*6.28;const lean=.12+r()*.1;
  let px=0,py=0;for(let i=0;i<6;i++){const seg=mesh(new THREE.CylinderGeometry(.16,.2,.6,8),tm(i%2?'#c89058':'#b07a48'));seg.position.set(px,py+.3,0);seg.rotation.z=-lean*i*.5;g.add(seg);px+=Math.sin(lean*i*.5)*.6;py+=.57}
  const leaves=new THREE.Group();leaves.position.set(px,py,0);g.add(leaves);

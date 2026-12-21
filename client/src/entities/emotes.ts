@@ -1,6 +1,7 @@
 /* Emotes and reactions (phase 2 split from main.ts, code moved verbatim): the emote buttons, doing and stopping an emote, meeting reactions; plus a few item icons and names added here. */
 import * as THREE from 'three';
 import { ICON } from '../ui/icons';
+import { NINJA_BLACK, ACCENT_DEF } from './appearance';
 
 import { game } from '../core/state';
 import { $, cap } from '../core/util';
@@ -23,10 +24,15 @@ export function wearIcon(k: string,id: string,c: string){const S='<svg viewBox="
  if(k==='pants')return S+`<path d="M9 5h14l2 22h-6l-3-14-3 14H7z" fill="${c}"/><path d="M9 8.5h14" stroke="${dk}"/></svg>`;
  if(k==='shoes'&&id==='dress'){const sc=c==='#fbf6ec'?'#3b2a2e':c;return S+`<path d="M3 21c0-4 3-6 7-6 3 0 5-3 6-6h3c0 4 2 6 6 7 3 1 4 3 4 5v3H3z" fill="${sc}"/><path d="M3 24h26" stroke-width="2.4"/></svg>`}
  if(k==='shoes')return S+`<path d="M3 20c0-5 3-8 6-8 2 0 3 2 6 2l3-5h4c1 4 4 6 7 7 1 .5 1 2 1 4H3z" fill="${c}"/><path d="M3 20h27v3.5c0 1-1 1.5-2 1.5H5c-1 0-2-.5-2-1.5z" fill="#fbf6ec"/><path d="M17 12l2 2M19.5 10.5l2 2" stroke-width="1.4"/></svg>`;
+ if(k==='shirt'&&id==='ninja'){const lp='#'+new THREE.Color(c).lerp(new THREE.Color('#ffffff'),.2).getHexString(),sh='#'+new THREE.Color(c).lerp(new THREE.Color('#ffffff'),.32).getHexString();return S+`<path d="M11 5h10l7 5-3 7-3-2v13H10V15l-3 2-3-7z" fill="${c}"/><path d="M12 5l9 14M20 5l-4 6.5" fill="none" stroke="${lp}" stroke-width="2.6"/><rect x="9.6" y="19" width="12.8" height="3.6" fill="${sh}"/><path d="M19 22.6l1.5 4M20.5 22.6l2.5 3.6" stroke="${sh}" stroke-width="1.8"/></svg>`}
+ if(k==='pants'&&id==='ninja')return S+`<path d="M9 5h14l2 22h-6l-3-14-3 14H7z" fill="${c}"/><path d="M9 8.5h14" stroke="${dk}"/><path d="M7.4 22.5l4.6.8M7.2 25l4.4.8M20 23.3l4.6-.8M20.4 25.8l4.4-.8" stroke="#8a8494" stroke-width="1.3"/></svg>`;
+ if(k==='shoes'&&id==='tabi')return S+`<path d="M5 22c0-4 2-6 4-7V6h8v9c4 1 10 2 11 5v4H5z" fill="${c}"/><path d="M5 24h23" stroke-width="2.4"/><path d="M24 18.5v5" stroke="${dk}" stroke-width="1.4"/></svg>`;
+ if(k==='hat'&&id==='ninja')return S+`<path d="M16 4c7 0 11 5 11 12s-4 12-11 12S5 23 5 16 9 4 16 4z" fill="${NINJA_BLACK}"/><path d="M7 14.5h18v5H7z" fill="#f6c9a0" stroke="none"/><path d="M7 14.5h18M7 19.5h18" stroke-width="1.4"/><circle cx="12.5" cy="17" r="1.4" fill="#3a2342" stroke="none"/><circle cx="19.5" cy="17" r="1.4" fill="#3a2342" stroke="none"/><path d="M5.6 10.5h20.8" stroke="${ACCENT_DEF}" stroke-width="2.6"/><path d="M26 11l3 4M26 11l3.4 1.6" stroke="${ACCENT_DEF}" stroke-width="2"/></svg>`;
  if(k==='hat'&&id==='none')return S+`<circle cx="16" cy="16" r="10" fill="none" stroke="rgba(58,35,66,.45)" stroke-width="2.4"/><path d="M9 23L23 9" stroke="rgba(58,35,66,.45)" stroke-width="2.4"/></svg>`;
  return S+`<rect x="6" y="6" width="20" height="20" rx="5" fill="${c}"/></svg>`}
 ICON.w_buttonup=wearIcon('shirt','buttonup','#2b3a67');
 ICON.w_dress=wearIcon('shoes','dress','#3b2a2e');
+ICON.w_ninja=wearIcon('hat','ninja',NINJA_BLACK);
 ICON.shovel='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-linejoin="round" stroke-linecap="round"><path d="M26 5 13 18" stroke-width="5"/><path d="M26 5 13 18" stroke="#a8743f" stroke-width="2.4"/><path d="M23 3l6 6" stroke-width="4.4"/><path d="M23 3l6 6" stroke="#a8743f" stroke-width="1.8"/><path d="M15 12l5 5-7 8c-2.4 2.4-5.6 2.4-7.4.6S4 20.4 6.6 18z" fill="#c9ced6" stroke-width="2.2"/></svg>';
 ICON.water='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.3" stroke-linejoin="round"><rect x="5" y="5" width="22" height="22" rx="4" fill="#26c6da"/><path d="M9 13c2-2 3.5 2 5.5 0s3.5 2 5.5 0 3 2 3 0M9 20c2-2 3.5 2 5.5 0s3.5 2 5.5 0 3 2 3 0" fill="none" stroke="#e8fbff" stroke-width="1.8" stroke-linecap="round"/></svg>';
 ICON.dock='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.2" stroke-linejoin="round"><rect x="3" y="20" width="26" height="9" rx="1" fill="#26c6da" stroke="none"/><rect x="4" y="11" width="24" height="8" rx="1.5" fill="#c98d5a"/><path d="M10 11v8M16 11v8M22 11v8" stroke-width="1.6"/><path d="M8 19v8M24 19v8" stroke="#8b5a3c" stroke-width="3"/></svg>';

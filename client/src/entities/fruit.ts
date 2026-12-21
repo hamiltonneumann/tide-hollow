@@ -25,8 +25,9 @@ function fruitMesh(){const g=new THREE.Group(),ap=mesh(SPH,tm('#ff5d5d'));ap.sca
  const st=mesh(new THREE.CylinderGeometry(.012,.015,.09,5),tm('#7a4a28'));st.position.y=.15;g.add(st);
  const lf=mesh(SPH,tm('#6bd968'));lf.scale.set(.06,.018,.035);lf.position.set(.05,.17,0);lf.rotation.z=-.5;g.add(lf);addOutline(g);return g}
 /** Does this tree bear fruit at all? Decided once per tree, from the island and the tree's spot. */
-function bears(t: any){if(t.bears===undefined)t.bears=!!t.leafy&&!!game.island&&hash(game.island.code+':'+t.x.toFixed(1)+','+t.z.toFixed(1))%FRUIT.odds===0;return t.bears}
-function grow(t: any){const m=fruitMesh();m.position.set(.35,1.75,.5);m.scale.setScalar(.01);t.leaves.add(m);t.fruitM=m;t.fruitGrow=0}
+function bears(t: any){if(t.bears===undefined)t.bears=!!t.leafy&&bearsAt(t.x,t.z);return t.bears}
+export function bearsAt(x: number,z: number){return!!game.island&&hash(game.island.code+':'+x.toFixed(1)+','+z.toFixed(1))%FRUIT.odds===0}
+function grow(t: any){const m=fruitMesh();m.position.copy(t.fruitAt);m.scale.setScalar(.01);t.leaves.add(m);t.fruitM=m;t.fruitGrow=0}
 /** A whack or shake: a ripe fruit drops toward whoever hit the tree. */
 export function knockFruit(t: any){if(!t.fruitM||t.fruitGrow<1)return;const m=t.fruitM as THREE.Object3D;m.updateMatrixWorld(true);const p=new THREE.Vector3().setFromMatrixPosition(m.matrixWorld);
  t.leaves.remove(m);t.fruitM=null;t.regrowAt=game.T+FRUIT.regrow;
