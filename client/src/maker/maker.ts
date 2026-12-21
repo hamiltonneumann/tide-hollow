@@ -18,7 +18,7 @@ import { toSpawn } from '../world/grid';
 import { landY } from '../world/terrain';
 import { toast } from '../entities/critters';
 import { buildChar, setHeld } from '../entities/character';
-import { randomApp, wearOutfit, WEAPON_ACCENT, HAIRS, SKIN, HAIRC, WEAR, wearPal, outfitPalOf } from '../entities/appearance';
+import { randomApp, wearOutfit, WEAPON_ACCENT, HAIRS, SKIN, HAIRC, WEAR, WEAR_DEF, OUTFITS, wearPal, outfitPalOf } from '../entities/appearance';
 import { RACES, raceOf, EYES, OUTFIT_PALS } from '../entities/species';
 import { INAME } from '../ui/icons';
 import { FENCE_COL } from '../world/fence';
@@ -55,7 +55,9 @@ const TOOLS: { k: Tool; n: string; i: string; key: string }[] = [
   { k: 'start', n: 'Player', key: '=', i: '<path d="M6 21V4M6 4l12 4-12 5z" fill="#ff6b5b"/>' },
 ];
 /** Everything a chest or a person can hand over. */
-const GIFTS: [string, string][] = [['', 'Nothing'], ...['sword', 'dual', 'bow', 'dagger', 'camera', 'map', 'bigpack'].map(k => [k, INAME[k] || k] as [string, string])];
+const GIFTS: [string, string][] = [['', 'Nothing'], ...['sword', 'katana', 'dual', 'bow', 'dagger', 'camera', 'map', 'bigpack'].map(k => [k, INAME[k] || k] as [string, string]),
+  ...Object.entries(OUTFITS).map(([k, o]) => ['o:' + k, 'Outfit: ' + o.name] as [string, string]),
+  ...Object.entries(WEAR).flatMap(([slot, set]) => Object.entries(set).filter(([id]) => WEAR_DEF[slot] !== id).map(([id, n]) => [`w:${slot}:${id}`, 'Clothes: ' + n] as [string, string]))];
 const deg = (v: number) => Math.round(v * 180 / Math.PI) + '°', m1 = (v: number) => v + ' m', x1 = (v: number) => '×' + v;
 
 /* ---------- what's open ---------- */
@@ -335,7 +337,7 @@ function syncMarks(): void {
     m.g.position.set(x, landY(x, z), z); m.g.rotation.y = r; m.tag.textContent = label; m.tag.classList.toggle('sel', on);
   };
   for (const f of doc().foes) mark(f.i, f.x, f.z, (f.name || ENEMIES.find(e => e.k === f.k)!.n) + (f.n > 1 ? ' ×' + f.n : '') + ' · ' + every(f.rs), JSON.stringify([f.k, f.race, f.col, f.size, f.n, f.rad, f.walk, f.see]), 1.9 * f.size, g => {
-    const wk = f.k === 'random' ? 'sword' : f.k, c = buildChar({ ...wearOutfit(randomApp(Math.random, f.race), 'ninja', WEAPON_ACCENT[wk]), topC: f.col, botC: f.col, sword: wk !== 'bow', dual: wk === 'dual', brows: 'mad' }, ''); if (wk === 'bow') setHeld(c, 'bow'); c.g.scale.setScalar(f.size); g.add(c.g, circle((f.n > 1 ? f.rad : 0) + f.walk, '#ff5d6c')); if (S.sel && S.sel.i === f.i) g.add(circle(f.see, '#ffc93c'));
+    const wk = f.k === 'random' ? 'sword' : f.k, c = buildChar({ ...wearOutfit(randomApp(Math.random, f.race), wk === 'katana' ? 'samurai' : 'ninja', WEAPON_ACCENT[wk]), kat: wk === 'katana', topC: f.col, botC: f.col, sword: wk !== 'bow', dual: wk === 'dual', brows: 'mad' }, ''); if (wk === 'bow') setHeld(c, 'bow'); c.g.scale.setScalar(f.size); g.add(c.g, circle((f.n > 1 ? f.rad : 0) + f.walk, '#ff5d6c')); if (S.sel && S.sel.i === f.i) g.add(circle(f.see, '#ffc93c'));
   });
   { const s = doc().start; mark('start', s.x, s.z, 'Players start here', 'start', 2.4, g => { const p = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.2, 8), new THREE.MeshBasicMaterial({ color: '#3a2342' })), f = new THREE.Mesh(new THREE.ConeGeometry(.3, .8, 4), new THREE.MeshBasicMaterial({ color: '#ff6b5b' })), a = new THREE.Mesh(new THREE.ConeGeometry(.3, .7, 3), new THREE.MeshBasicMaterial({ color: '#ffc93c' })); p.position.y = 1.1; f.position.set(.4, 1.9, 0); f.rotation.z = -Math.PI / 2; a.position.set(0, .15, .9); a.rotation.x = Math.PI / 2; g.add(p, f, a, circle(.7, '#ff6b5b')); }, s.r); }
   for (const z of doc().zones) mark(z.i, z.x, z.z, z.k === 'heal' ? 'Healing spot' : 'Title: ' + (z.text || '...'), z.k + z.rad, 1.3, g => { const o = new THREE.Mesh(new THREE.OctahedronGeometry(.35), new THREE.MeshBasicMaterial({ color: z.k === 'heal' ? '#5fe39a' : '#7cc0ff' })); o.position.y = .9; g.add(o, circle(z.rad, z.k === 'heal' ? '#5fe39a' : '#7cc0ff')); });
@@ -389,7 +391,11 @@ function toolPanel(b: HTMLElement): void {
     if (S.wet === 'fill') b.append(slider('How deep there', .2, 12, .1, S.fill, v => { S.fill = v; }, undefined, m1)); else b.append(slider('Brush size', 1, 16, .5, S.brush.size, v => { S.brush.size = v; }, undefined, m1)); if (S.wet === 'dig' || S.wet === 'river') b.append(slider('Depth', .4, 4, .1, S.depth, v => { S.depth = v; }, undefined, m1)); b.append(seaToggle());
   } else if (S.tool === 'place') {
     const cat = catalogue(), f = S.find.trim().toLowerCase(), keysOf = Object.keys(cat).filter(k => f ? cat[k].n.toLowerCase().includes(f) : cat[k].cat === S.cat), it = cat[S.item], sr = text('', S.find, 20, v => { S.find = v; clearTimeout(findT); findT = setTimeout(() => { side(); const i = sideEl.querySelector<HTMLInputElement>('input[type=text]'); i?.focus(); i?.setSelectionRange(v.length, v.length); }, 250); }, 'Search everything'); b.append(sr);
-    if (!f) b.append(choose('', CATS.map(c => [c.k, c.n]), S.cat, v => { S.cat = v as Cat; const first = Object.keys(cat).find(k => cat[k].cat === v); if (first) { S.item = first; S.color = ''; } side(); }));
+    if (!f) {
+      const chips = el('div', 'mkchips'); // every group one tap away, themed packs first
+      for (const c of CATS) { const q = button(c.n, () => { S.cat = c.k; const first = Object.keys(cat).find(k => cat[k].cat === c.k); if (first) { S.item = first; S.color = ''; ghostKey = ''; } side(); }, c.k === S.cat ? 'on' : ''); chips.append(q); }
+      b.append(chips); const on = chips.querySelector<HTMLElement>('.on'); requestAnimationFrame(() => { if (on) chips.scrollLeft = on.offsetLeft - 40; });
+    }
     b.append(palette(keysOf, S.item, k => { S.item = k; S.color = ''; ghostKey = ''; side(); })); if (!keysOf.length) b.append(el('p', '', 'Nothing by that name.'));
     b.append(slider('Size', .3, 4, .1, S.scale, v => { S.scale = v; ghostKey = ''; }, undefined, x1), slider('Turned', 0, 6.28, .05, S.rot < 0 ? S.rot + 6.283 : S.rot, v => { S.rot = v; }, undefined, deg)); if (it.c) b.append(colour('Colour', S.color || it.c, c => { S.color = c; ghostKey = ''; side(); }));
     b.append(toggle('Drag to scatter many', S.spray, v => { S.spray = v; }), toggle('Vary plants and rocks', S.vary, v => { S.vary = v; }), toggle('Snap to the grid', S.snap, v => { S.snap = v; }), el('p', '', 'R turns, [ and ] change the size.'));
@@ -426,7 +432,7 @@ function npcPanel(b: HTMLElement, d: AreaNpc): void {
   b.append(el('h4', '', 'Looks'), button('Roll a random look', () => now1(() => { d.app = randomApp(); }), 'sky'), stepper('Kind', RACES.map(r => r.n), RACES.indexOf(R), i => now1(() => { d.app = randomApp(Math.random, RACES[i].k); for (const k of ['topC', 'botC', 'shoeC', ...Object.keys(WEAR)]) if (a[k]) d.app[k] = a[k]; })));
   if (human) { by('Hair', HAIRS, HAIRS.map(cap), 'hair'); b.append(colour('Hair colour', a.hairC, c => now1(() => { a.hairC = c; }), HAIRC), colourOnly('Skin', a.skin, SKIN, c => now1(() => { a.skin = c; }))); } else { step(R.k === 'chicken' ? 'Comb' : 'Ears', R.ears, 'ears'); step('Pattern', R.patterns.map(p => p.n), 'pattern'); step('Colours', R.pals.map((_, i) => 'Palette ' + (i + 1)), 'pal'); }
   step('Eyes', EYES, 'eyes'); step('Mouth', R.mouths, 'mouth');
-  b.append(el('h4', '', 'Clothes')); for (const [slot, label] of [['shirt', 'Top'], ['pants', 'Bottoms'], ['shoes', 'Shoes'], ['hat', 'Hat']]) { const ids = Object.keys(WEAR[slot]); by(label, ids, ids.map(i => WEAR[slot][i]), slot); }
+  b.append(el('h4', '', 'Clothes'), choose('Whole outfit', [['', 'Pick one to put it all on…'], ...Object.entries(OUTFITS).map(([k, o]) => [k, o.name] as [string, string])], '', v => { if (v) now1(() => { Object.assign(a, wearOutfit(a, v)); }); })); for (const [slot, label] of [['shirt', 'Top'], ['pants', 'Bottoms'], ['shoes', 'Shoes'], ['hat', 'Hat']]) { const ids = Object.keys(WEAR[slot]); by(label, ids, ids.map(i => WEAR[slot][i]), slot); }
   b.append(stepper('Outfit colours', [...OUTFIT_PALS.map((_, i) => 'Set ' + (i + 1)), 'My own'], outfitPalOf(a) < 0 ? OUTFIT_PALS.length : outfitPalOf(a), i => now1(() => { if (OUTFIT_PALS[i]) wearPal(a, i); else a.topC = '#ffffff'; })), colour('Top colour', a.topC, c => now1(() => { a.topC = c; })), colour('Bottoms colour', a.botC, c => now1(() => { a.botC = c; })), colour('Shoe colour', a.shoeC, c => now1(() => { a.shoeC = c; })));
   b.append(slider('Body size', .5, 3, .05, d.size, v => { d.size = v; }, () => changed(), x1));
 }
@@ -447,4 +453,4 @@ function areaPanel(b: HTMLElement): void {
 }
 addEventListener('beforeunload', e => { if (open && S.id && S.dirty) { keepLocal(); e.preventDefault(); } });
 /** For tests: look at the editor from outside. */
-if (location.search.includes('debug')) (window as any).thMaker = { S, C, doc, packed, changed, test, edit, build, commit, select, setTool, startDoc, propCols, catalogue, AREA, live, foes, scene, cam, game };
+if (location.search.includes('debug')) (window as any).thMaker = { S, C, doc, packed, changed, test, edit, build, commit, select, setTool, startDoc, propCols, catalogue, OUTFITS, AREA, live, foes, scene, cam, game };

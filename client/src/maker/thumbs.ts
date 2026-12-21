@@ -2,13 +2,13 @@
 import * as THREE from 'three';
 import { propMesh, catalogue } from '../area/props';
 import { objMesh } from '../world/objects';
-import { treeModel, OAK, BEECH, PINE, BIRCH } from '../flora/trees';
+import { treeModel, OAK, BEECH, PINE, BIRCH, CHERRY } from '../flora/trees';
 import { OL, tm } from '../render/materials';
 import { SPH } from '../render/materials';
 
 const done = new Map<string, string>(), queue: { k: string; f: (u: string) => void }[] = [];
 let r: THREE.WebGLRenderer | null = null, busy = false; const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, .1, 200);
-const TREES: Record<string, number> = { oak: OAK, beech: BEECH, pine: PINE, birch: BIRCH };
+const TREES: Record<string, number> = { oak: OAK, beech: BEECH, pine: PINE, birch: BIRCH, cherry: CHERRY };
 
 function model(k: string): THREE.Object3D | null {
   const p = catalogue()[k]; if (!p) return null;

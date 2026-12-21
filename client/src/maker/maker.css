@@ -31,3 +31,7 @@
 #mkPlay{position:fixed;left:50%;bottom:max(10px,var(--sb));transform:translateX(-50%);z-index:8}
 html.making #toasts{top:56px;z-index:30}
 @media (max-height:430px){#mk #mkRail button{height:38px;font-size:10px}#mkRail svg{width:19px;height:19px}#mkSide{width:232px}}
+
+#mkBody .mkchips{display:flex;min-height:44px;gap:6px;overflow-x:auto;touch-action:pan-x;scrollbar-width:none;padding:2px 2px 4px;position:relative}
+#mkBody .mkchips::-webkit-scrollbar{display:none}
+#mkBody .mkchips button{flex:none;white-space:nowrap;padding:6px 12px;min-height:36px}

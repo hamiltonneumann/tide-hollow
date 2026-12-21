@@ -10,9 +10,9 @@ export const KINDS = [
 ] as const;
 const T_OF: Record<string, number> = Object.fromEntries(KINDS.map(k => [k.c, k.t])), C_OF: Record<number, string> = Object.fromEntries(KINDS.map(k => [k.t, k.c]));
 
-export type EnemyKind = 'sword' | 'dual' | 'dagger' | 'bow' | 'random';
+export type EnemyKind = 'sword' | 'katana' | 'dual' | 'dagger' | 'bow' | 'random';
 export const ENEMIES: { k: EnemyKind; n: string; d: string }[] = [
-  { k: 'sword', n: 'Sword ninja', d: 'An all-rounder' }, { k: 'dual', n: 'Twin-blade ninja', d: 'Fast combos' },
+  { k: 'sword', n: 'Sword ninja', d: 'An all-rounder' }, { k: 'dual', n: 'Twin-blade ninja', d: 'Fast combos' }, { k: 'katana', n: 'Samurai', d: 'Armoured, slow and hits hard' },
   { k: 'dagger', n: 'Dagger ninja', d: 'Quick, dodges a lot' }, { k: 'bow', n: 'Archer ninja', d: 'Keeps away and shoots' }, { k: 'random', n: 'Surprise me', d: 'A mix' },
 ];
 

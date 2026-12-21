@@ -12,7 +12,7 @@ import { renderFence } from '../world/fence';
 import { FB, FC, fPut } from '../render/furniture';
 import { feltify } from '../render/felt';
 import { addOutline } from '../render/materials';
-import { OAK, BEECH, PINE, BIRCH } from '../flora/trees';
+import { OAK, BEECH, PINE, BIRCH, CHERRY } from '../flora/trees';
 import { placeBushes } from '../flora/bushes';
 import { floraReset } from '../flora/flora';
 import { buildChar } from '../entities/character';
@@ -25,7 +25,7 @@ import { catalogue, propMesh, type Prop } from './props';
 export const live = new Map<string, Live>();
 export const npcs: LiveNpc[] = [];
 /** Trees use the island's own meshes, numbered by kind. */
-const TREES: Record<string, any> = { oak: OAK, beech: BEECH, pine: PINE, birch: BIRCH };
+const TREES: Record<string, any> = { oak: OAK, beech: BEECH, pine: PINE, birch: BIRCH, cherry: CHERRY };
 /** These sit on water instead of the bed under it. */
 const FLOATS = new Set(['lily', 'boat', 'dock']);
 const drop = <T>(list: T[], v: T) => { const i = list.indexOf(v); if (i >= 0) list.splice(i, 1); };

@@ -19,6 +19,8 @@ import type { AreaChest, AreaDoor } from './doc';
 import { live, npcs, openLid } from './build';
 import { setSlideDt } from './walk';
 import { goThrough } from './explore';
+import { OUTFITS, WEAR } from '../entities/appearance';
+import { unlockOutfit, unlockWear } from '../entities/thomas';
 
 const near = (x: number, z: number) => Math.hypot(x - game.me!.pos.x, z - game.me!.pos.z);
 
@@ -33,6 +35,8 @@ function setGot(id: string): void {
 /** Starting a fresh test: every chest is shut again. */
 export const resetGot = (): void => testGot.clear();
 function give(k: string): void {
+  const [kind, a, b] = k.split(':'); // o:samurai is a whole outfit, w:hat:kasa one piece: straight into the wardrobe
+  if (kind === 'o' || kind === 'w') { if (AREA.test) toast('Players get: ' + (kind === 'o' ? OUTFITS[a]?.name : WEAR[a]?.[b])); else if (kind === 'o') unlockOutfit(a); else unlockWear(a, b); return; }
   if (!INAME[k]) return;
   if (freeSlot() < 0 || !takeItem(k)) { addDrop({ id: 'd_' + Date.now().toString(36) + 'g', k, x: game.me!.pos.x, z: game.me!.pos.z + 1, by: 'area' }); toast('Your bag is full, so the ' + INAME[k].toLowerCase() + ' is at your feet'); }
   else toast('You got: ' + INAME[k] + '!');

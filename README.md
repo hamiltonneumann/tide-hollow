@@ -39,6 +39,7 @@ A cosy, landscape-only island game prototype. You create an account, build your 
 
 - Areas: places built in the world maker that players reach from the compass button (Explore), in their own copy per island. They have real hills and lakes, placed enemies, people, chests, doors and title spots
 - World maker: an editor for areas (`client/src/maker/`, a separate download), open only to the player ids in `MAKER_IDS` in `server/wrangler.jsonc`; the server checks on every request. Add `?maker` to the address to see your own player id
+- Themed packs: objects, outfits and weapons that belong together, each its own category in the world maker (the samurai pack: cherry blossom, torii, pagoda, katana, kabuto, kimono and more)
 
 ## Next steps
 

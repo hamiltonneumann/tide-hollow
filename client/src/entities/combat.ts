@@ -14,7 +14,7 @@ import { game } from '../core/state';
 import { scene, cam } from '../render/scene';
 import { buildChar, animChar, startAct, setHeld } from './character';
 import { randomApp, wearOutfit, WEAPON_ACCENT } from './appearance';
-import { swordToHand, swordToBack, sword2ToHand, SW, arrowMesh } from './sword';
+import { setBlade, swordToHand, swordToBack, sword2ToHand, SW, arrowMesh } from './sword';
 import { mulberry, hash, clamp, $ } from '../core/util';
 import { resolve, edge, hitTree } from './player';
 import { walkable, polar, spawnPt, toSpawn } from '../world/grid';
@@ -50,12 +50,12 @@ export const TUNE={
  lowHP:.35,lowDodge:2.2,/* hurt badly: much dodgier */hurtStun:.5,lockOn:5.5,lockFar:22,/* a locked-on stranger stays locked until it's this far off */weaponDrop:.12,/* a beaten stranger drops its weapon this often */spamN:3,spamWin:1.6,/* this many swings at it this fast: it backs off */slamR:2.9,slamX:1.35,/* the jump attack: reach of the shockwave and its damage against a swing 3 *//* your swing turns to a stranger this close and dashes in */dashSpd:16,searchFor:3.2,/* an unseen archer's arrow: seconds spent looking around *//* their hits hold you this long */coins:[1,5],/* dropped when beaten */hear:12/* others this close join a fight at once */};
 /** The blades: their swing moves, damage for swings 1 to 3, energy per swing (times the usual) and size in the hand. */
 const BLADE: Record<string,{pre:string;dmg:number[];cost:number;scale:number;fx:number}>={
- sword:{pre:'sw',dmg:[0,12,12,18],cost:1,scale:1.2,fx:2},dual:{pre:'dw',dmg:[0,9,9,15],cost:.75,scale:1.2,fx:12},dagger:{pre:'dg',dmg:[0,4,4,7],cost:.55,scale:.7,fx:16}};
+ sword:{pre:'sw',dmg:[0,12,12,18],cost:1,scale:1.2,fx:2},/* longer and heavier: more damage, more energy */katana:{pre:'sw',dmg:[0,15,15,23],cost:1.25,scale:1.2,fx:2},dual:{pre:'dw',dmg:[0,9,9,15],cost:.75,scale:1.2,fx:12},dagger:{pre:'dg',dmg:[0,4,4,7],cost:.55,scale:.7,fx:16}};
 /** What strangers fight with (hamilton): each carries one, picked at random. dmg per blow (or arrow), reach of a swing,
  *  how fast it moves, how soon it swings again, how often it strings a combo and how eager it is to dodge. */
-export type FoeWeapon='sword'|'dual'|'dagger'|'bow';
+export type FoeWeapon='sword'|'katana'|'dual'|'dagger'|'bow';
 export const FOE_W: Record<FoeWeapon,{dmg:[number,number];reach:number;spd:number;cd:number;combo:number;dodge:number;scale:number}>={
- sword:{dmg:[7,10],reach:2.2,spd:1,cd:1,combo:1,dodge:1,scale:1.2},dual:{dmg:[5,8],reach:2.1,spd:1.02,cd:.75,combo:2,dodge:1,scale:1.15},
+ sword:{dmg:[7,10],reach:2.2,spd:1,cd:1,combo:1,dodge:1,scale:1.2},katana:{dmg:[10,14],reach:2.5,spd:.95,cd:1.25,combo:1.1,dodge:.7,scale:1.2},dual:{dmg:[5,8],reach:2.1,spd:1.02,cd:.75,combo:2,dodge:1,scale:1.15},
  dagger:{dmg:[4,7],reach:1.9,spd:1.12,cd:.6,combo:1.3,dodge:1.5,scale:.7},bow:{dmg:[8,12],reach:0,spd:.95,cd:1,combo:0,dodge:1.3,scale:1}};
 /** A stranger's energy: running drains it, sprinting fast; empty, it's worn out (slow, no swings) until it's back to FOE_EN.rest. */
 const FOE_EN={max:100,sprint:16,run:5,swing:12,shot:18,regen:26,rest:65,tiredSpd:2.2};
@@ -359,7 +359,7 @@ export function moveScale(){const c=game.me&&game.me.c;if(!c)return 1;return (c.
 /* ---------- strangers ---------- */
 function makeFoe(x: number,z: number,r: ()=>number,i: number,wk: FoeWeapon='sword',o=PLAIN(),look?: AreaFoe): Foe{const accent=WEAPON_ACCENT[wk];
  /* black ninjas (hamilton 2026-12-18): the ninja outfit over a random islander, with a headband in their weapon's colour */
- const app: any={...wearOutfit(randomApp(r,look?look.race:'human'),'ninja',accent),sword:wk!=='bow',dual:wk==='dual',brows:'mad'};if(look){app.topC=look.col;app.botC=look.col}const c=buildChar(app,'');c.g.scale.setScalar(o.size);/* they look cross */
+ const app: any={...wearOutfit(randomApp(r,look?look.race:'human'),wk==='katana'?'samurai':'ninja',accent),kat:wk==='katana',sword:wk!=='bow',dual:wk==='dual',brows:'mad'};if(look){app.topC=look.col;app.botC=look.col}const c=buildChar(app,'');c.g.scale.setScalar(o.size);/* they look cross */
  if(wk==='bow')setHeld(c,'bow');/* an archer carries its bow; the blades ride in their sheaths until drawn */
  scene.add(c.g);const bar=document.createElement('div');bar.className='fhp hide';bar.innerHTML='<b></b>';if(o.name){const n=document.createElement('i');n.textContent=o.name;bar.append(n);bar.classList.add('nm')}$('#app').appendChild(bar);
  const y=r()*Math.PI*2;return{c,pos:new THREE.Vector3(x,groundY(x,z),z),yaw:y,home:{x,z},hp:o.hp,o,st:'idle',t:0,wait:1+r()*3,tgt:null,sus:0,q:false,cd:1,stun:0,kb:{x:0,z:0},lost:0,side:r()<.5?-1:1,bar,glint:false,fl:0,plan:[],chain:0,dodge:0,dcd:0,jy:0,vy:0,i,who:null,cols:[app.topC,accent,app.skin,'#4a4452',accent],
@@ -542,8 +542,8 @@ export function combatTick(dt: number,raw=dt){for(const f of foes){if(f.fl>0){f.
  const code=!game.island||game.mode==='title'||game.mode==='maker'?null:AREA.on?'area:'+AREA.id+':'+AREA.rev:game.island.code;if(code!==campOf){if(code)AREA.on?spawnArea(code):spawnCamp(code);else clearFoes()}
  arcTick(dt);const me=game.me;
  if(me&&game.mode==='play'&&ME.ko<=0){const c=me.c;
-  const all=[...game.P.inv,...(game.P.packInv||[])],own=all.includes('sword')||all.includes('dual'),own2=all.includes('dual');/* the sheaths show while you own the blades, for everyone */
-  if(c.swBack&&(c.swBack.visible!==own||(c.swBack2&&c.swBack2.visible!==own2))){c.swBack.visible=own;if(c.swBack2)c.swBack2.visible=own2;game.P.app.sword=own;game.P.app.dual=own2;NET.send({t:'look',app:game.P.app,name:game.P.username})}
+  const all=[...game.P.inv,...(game.P.packInv||[])],one=all.includes('sword')||all.includes('dual'),hasK=all.includes('katana'),kat=hasK&&(game.P.eq==='katana'||(!BLADE[game.P.eq||'']&&(!!game.P.app.kat||!one))),own=one||hasK,own2=all.includes('dual');/* the sheaths show while you own the blades, for everyone */
+  if(c.swBack&&(c.swBack.visible!==own||(c.swBack2&&c.swBack2.visible!==own2)||!!c.kat!==kat)){c.swBack.visible=own;if(c.swBack2)c.swBack2.visible=own2;setBlade(c,kat);game.P.app.kat=kat;game.P.app.sword=own;game.P.app.dual=own2;NET.send({t:'look',app:game.P.app,name:game.P.username})}
   const bl=BLADE[game.P.eq||'']?game.P.eq:null,want=!!bl&&!game.indoor&&!c.swim;
   if(want&&c.swD&&c.wk!==bl)sheathe(true);/* switching blades: put one away, out comes the other */
   if(want&&!c.swD)drawSword();else if(!want&&c.swD)sheathe(game.indoor||c.swim);

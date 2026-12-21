@@ -10,7 +10,7 @@ export const HAIR_OLD: Record<string, string>={tuft:'crop'};
 export const SKIN=['#ffe3cc','#f6c9a0','#e3a878','#c4865a','#8d5a3b','#5e3a26','#a8dcff','#c8b6ff'];
 export const HAIRC=['#2b1d16','#6b3e22','#c8742c','#f2c94c','#f7f1e3','#ff6fa8','#4fb6ff','#7a5cff','#3fbf7f'];
 export const CLOTH=['#ff5d5d','#ff9f43','#ffd93d','#6bd968','#2ec4b6','#4d9bff','#8f6bff','#ff7ac6','#ffffff','#3a3a4a'];
-export const WEAR: Record<string, Record<string, string>>={shirt:{tee:'T-shirt',buttonup:'Suit & tie',ninja:'Ninja gi'},pants:{pants:'Pants',ninja:'Ninja pants'},shoes:{sneakers:'Sneakers',dress:'Dress shoes',tabi:'Ninja tabi'},hat:{none:'No hat',ninja:'Ninja hood'}},WEAR_DEF: Record<string, string>={shirt:'tee',pants:'pants',shoes:'sneakers',hat:'none'};
+export const WEAR: Record<string, Record<string, string>>={shirt:{tee:'T-shirt',buttonup:'Suit & tie',ninja:'Ninja gi',kimono:'Kimono',samurai:'Samurai armour'},pants:{pants:'Pants',ninja:'Ninja pants',hakama:'Hakama'},shoes:{sneakers:'Sneakers',dress:'Dress shoes',tabi:'Ninja tabi',sandals:'Straw sandals'},hat:{none:'No hat',ninja:'Ninja hood',kasa:'Straw hat',kabuto:'Samurai helmet'}},WEAR_DEF: Record<string, string>={shirt:'tee',pants:'pants',shoes:'sneakers',hat:'none'};
 export function wearOf(a: Appearance | null,slot: string){const v=a&&a[slot];return WEAR[slot][v]?v:WEAR_DEF[slot]}
 const n6=(v: any,n: number)=>{v=Math.round(+v);return Number.isFinite(v)&&v>=0&&v<n?v:0};
 /** Tidies a saved look: looks from before the creator (2026-12-21) become humans, with the classic eyes (lashes if they
@@ -39,10 +39,12 @@ export function randomApp(r=Math.random,race?: string){const R=race?raceOf(race)
 export const NINJA_BLACK='#2a2630';
 /** The headband's colour tells you what a ninja is carrying, like a class colour: the class colours for sword, twin
  *  blades and bow, orange for a dagger. Players' own headbands default to red. */
-export const WEAPON_ACCENT: Record<string, string>={sword:CLASSES[0].color,dual:CLASSES[1].color,bow:CLASSES[2].color,dagger:'#ff9f43'};
+export const WEAPON_ACCENT: Record<string, string>={sword:CLASSES[0].color,dual:CLASSES[1].color,bow:CLASSES[2].color,dagger:'#ff9f43',katana:'#ffc93c'};
 export const ACCENT_DEF='#e8505b';
 export interface Outfit { name: string; wear: Record<string, string>; cols: Record<string, string> }
 export const OUTFITS: Record<string, Outfit>={
- ninja:{name:'Ninja outfit',wear:{hat:'ninja',shirt:'ninja',pants:'ninja',shoes:'tabi'},cols:{topC:NINJA_BLACK,botC:NINJA_BLACK,shoeC:NINJA_BLACK}}};
+ ninja:{name:'Ninja outfit',wear:{hat:'ninja',shirt:'ninja',pants:'ninja',shoes:'tabi'},cols:{topC:NINJA_BLACK,botC:NINJA_BLACK,shoeC:NINJA_BLACK}},
+ samurai:{name:'Samurai armour',wear:{hat:'kabuto',shirt:'samurai',pants:'hakama',shoes:'sandals'},cols:{topC:'#c8323c',botC:'#2a2630',shoeC:'#c8323c'}},
+ ronin:{name:'Wanderer\'s kimono',wear:{hat:'kasa',shirt:'kimono',pants:'hakama',shoes:'sandals'},cols:{topC:'#3d5a98',botC:'#3a3a4a',shoeC:'#2a2630'}}};
 /** A look dressed in an outfit: its pieces, its colours, and a headband colour. */
 export function wearOutfit(a: any,k: string,accent?: string){const o=OUTFITS[k];return{...a,...o.wear,...o.cols,...(accent?{accC:accent}:{})}}
