@@ -44,9 +44,11 @@ function clayOf(m: any,detail: boolean): THREE.Material{if(!m||!m.isMeshToonMate
   const t=GT[k]=new THREE.CanvasTexture(cv);t.anisotropy=4;return CM[k]=smooth({map:t})}
  const L=lumOf(m.color);if(detail&&L<.3){const k='d'+m.color.getHexString();return CM[k]||(CM[k]=smooth({color:m.color,roughness:.5}))}/* noses and mouth lines stay dark */
  const k='c'+L.toFixed(2);return CM[k]||(CM[k]=smooth({color:CLAY.clone().multiplyScalar(.8+.2*L)}))}
-function clay(g: THREE.Object3D){g.traverse((o: any)=>{if(!o.isMesh||o.userData.isOl)return;o.material=clayOf(o.material,o.castShadow===false);const h=hiGeo(o.geometry);if(h)o.geometry=h})}
+function clay(g: THREE.Object3D){g.traverse((o: any)=>{if(!o.isMesh||o.userData.isOl)return;o.material=clayOf(o.material,o.castShadow===false);const h=LITE?null:hiGeo(o.geometry);if(h)o.geometry=h})}
 /** How big the menu's pictures are drawn: sharp on a retina screen, and never upscaled. */
-const picSize=()=>Math.min(512,Math.round(192*Math.min(2.6,Math.max(1,devicePixelRatio||1)))/16)*16;
+const picSize=()=>LITE?128:Math.min(512,Math.round(192*Math.min(2.6,Math.max(1,devicePixelRatio||1)))/16)*16;
+/** On a slow device (each picture taking over ~120ms) the pictures drop to plain geometry at a smaller size, so the menu stays quick to tap. */
+let LITE=false,picMs=0,picN=0;
 export function portrait(a: any,frame: Frame='cell',size=128,model=true){a=fixApp({...(a||{})});const key=headKey(a)+'|'+frame+size+(model?'m':'');if(PIC[key])return PIC[key];
  if(!HIR){HIR={r:new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true}),sc:new THREE.Scene(),cam:new THREE.PerspectiveCamera(30,1,.1,10)};HIR.r.setClearColor(0,0);
   /* the name plates' flat light */const toon=new THREE.Group();toon.add(new THREE.HemisphereLight('#ffffff','#d8cdbd',.62));const d=new THREE.DirectionalLight('#fffaf0',.42);d.position.set(1.5,2,3);toon.add(d);
@@ -56,7 +58,7 @@ export function portrait(a: any,frame: Frame='cell',size=128,model=true){a=fixAp
   HIR.sc.add(toon,studio);HIR.toon=toon;HIR.studio=studio}
  HIR.toon.visible=!model;HIR.studio.visible=model;
  const R=raceOf(a.race),tall=['rabbit','horse','mouse'].includes(R.k)||(R.k==='cat'&&a.ears===1);
- const g=new THREE.Group(),{shape,fm}=buildHead(a,{hi:model});g.add(shape);fm('n');if(model)clay(g);addOutline(g);g.rotation.y=frame==='face'?.08:.18;HIR.sc.add(g);
+ const g=new THREE.Group(),{shape,fm}=buildHead(a,{hi:model&&!LITE});g.add(shape);fm('n');if(model)clay(g);addOutline(g);g.rotation.y=frame==='face'?.08:.18;HIR.sc.add(g);
  const cam=HIR.cam as THREE.PerspectiveCamera;
  if(frame==='head'){cam.position.set(.22,.14,2.2);cam.lookAt(0,.02,0)}
  else if(frame==='face'){cam.position.set(.12,0,2.05);cam.lookAt(0,-.06,0)}
@@ -69,7 +71,7 @@ const MARK='#ff00ff',isMark=(c: THREE.Color)=>c.r>.3&&c.b>.6*c.r&&c.g<.3*c.r;
 const BODY_CLAY=new THREE.Color('#b9b4c0'),WM: Record<string, THREE.Material>={};
 function clayWear(g: THREE.Object3D){g.traverse((o: any)=>{if(!o.isMesh||o.userData.isOl)return;const m=o.material;if(!m||!m.color||m.transparent)return;
  const garment=isMark(m.color),k=garment?'g':'b'+(lumOf(m.color)<.2&&o.castShadow===false?'d':'');
- o.material=WM[k]||(WM[k]=new THREE.MeshStandardMaterial({roughness:.78,metalness:0,color:garment?CLAY.clone().multiplyScalar(1.06):k==='bd'?new THREE.Color('#3a3040'):BODY_CLAY}));const h=hiGeo(o.geometry);if(h)o.geometry=h})}
+ o.material=WM[k]||(WM[k]=new THREE.MeshStandardMaterial({roughness:.78,metalness:0,color:garment?CLAY.clone().multiplyScalar(1.06):k==='bd'?new THREE.Color('#3a3040'):BODY_CLAY}));const h=LITE?null:hiGeo(o.geometry);if(h)o.geometry=h})}
 const SLOT_VIEW: Record<string, [number, number, number]>={hat:[.8,.46,.3],shirt:[.47,.34,.35],pants:[.22,.32,.35],shoes:[.06,.2,.6]};/* centre and span (as parts of the height), and the turn */
 function wearPortrait(a: any,k: string,o: string,size: number){const key='w|'+headKey(a)+'|'+k+o+size;if(PIC[key])return PIC[key];portrait(a,'head',8,true);/* sets up the renderer */
  const{username,...app}=a,G='#b9b4c0',c=buildChar({...app,[k]:o,topC:k==='shirt'?MARK:G,botC:k==='pants'?MARK:G,shoeC:k==='shoes'?MARK:G,pack:null},'');/* only this slot's piece is painted the marker */
@@ -91,7 +93,7 @@ function lazyPic(a: any,frame: Frame){const S=picSize(),key=headKey(fixApp({...a
  const id=PID[key]||(PID[key]='p'+(++pidN));if(!PQ.some(q=>q.id===id))PQ.push({id,run:()=>portrait(a,frame,S,true)});
  if(!pqOn){pqOn=true;requestAnimationFrame(pump)}return`src="${BLANK}" data-pk="${id}"`}
 /* the menu pictures render a few at a time between frames, leaving the page free to answer taps (slow machines render one in hundreds of ms) */
-function pump(){if($('#custom').classList.contains('hide')){PQ.length=0;pqOn=false;return}const t0=performance.now();while(PQ.length&&performance.now()-t0<10){const q=PQ.shift()!,ims=document.querySelectorAll<HTMLImageElement>(`img[data-pk="${q.id}"]`);if(!ims.length)continue;/* its tab was left: skip it */const url=q.run();ims.forEach(im=>{im.src=url;im.removeAttribute('data-pk')})}
+function pump(){if($('#custom').classList.contains('hide')){PQ.length=0;pqOn=false;return}const t0=performance.now();while(PQ.length&&performance.now()-t0<10){const q=PQ.shift()!,ims=document.querySelectorAll<HTMLImageElement>(`img[data-pk="${q.id}"]`);if(!ims.length)continue;/* its tab was left: skip it */const q0=performance.now(),url=q.run();picMs+=performance.now()-q0;if(++picN>=3&&!LITE&&picMs/picN>120){LITE=true;console.info("[creator] slow pictures ("+Math.round(picMs/picN)+"ms each): drawing them lighter")}ims.forEach(im=>{im.src=url;im.removeAttribute('data-pk')})}
  if(PQ.length)setTimeout(pump,Math.min(250,Math.max(30,(performance.now()-t0)*1.5)));else pqOn=false}
 /** Name plates show a little portrait of the player's real head. */
 export const headPic=(a: any)=>portrait(a,'head',128,false);
