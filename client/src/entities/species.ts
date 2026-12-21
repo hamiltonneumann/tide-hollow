@@ -48,7 +48,7 @@ export const RACES: RaceDef[] = [
   { k: 'horse', n: 'Horse', ears: ['Perky', 'Little', 'Tall', 'Round', 'Wide set', 'Swept back'], mouths: M6,
     patterns: [P('plain', 'Solid'), P('blaze', 'Blaze'), P('star', 'Star'), P('pinto', 'Pinto'), P('socks', 'Socks'), P('dapple', 'Dapple')],
     pals: [['#b0643a', '#f6e3cf', '#5a3426'], ['#8a5636', '#f0dcc4', '#2a1d22'], ['#e8c27a', '#fff4e0', '#fff1d6'], ['#bfc3c9', '#f4f4f4', '#5b5f68'], ['#3f3946', '#ece4da', '#1f1a22'], ['#f6f2ec', '#d9cfc4', '#b9aea2']],
-    muzzle: [.3, .17, .1, -.19, .33], inner: 'pink', head: [1, 1, 1] },
+    muzzle: [.27, .16, .15, -.2, .33], inner: 'pink', head: [1, 1, 1] },
   { k: 'sheep', n: 'Sheep', ears: ['Side ears', 'Droopy', 'Little', 'Perked', 'Long side', 'Curly horns'], mouths: M6,
     patterns: [P('plain', 'Plain'), P('darkface', 'Dark face'), P('spots', 'Spotted'), P('freckles', 'Freckles'), P('panda', 'Eye patches'), P('socks', 'Socks')],
     pals: [['#f6e8d6', '#fffaf2', '#ff9fb4'], ['#4a4048', '#fbf6ec', '#ff9fb4'], ['#d9b48f', '#f5e6d0', '#e98a9a'], ['#f2d6dc', '#fff0f4', '#ff7aa0'], ['#8a7a70', '#d8cdc2', '#e98a9a'], ['#fbf6ec', '#cdbbe6', '#ff8fc2']],

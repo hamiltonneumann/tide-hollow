@@ -14,7 +14,7 @@ const dark=(a: string,k=.72)=>'#'+new THREE.Color(a).multiplyScalar(k).getHexStr
 
 /* ---------- the printed face: eyes (10 styles), blush, and for humans and frogs the mouth ---------- */
 const FT: Record<string, THREE.CanvasTexture>={};
-export interface FaceOpts { eyes: number; mouth: number; mode: 'human'|'frog'|'animal'|'flat'; kind?: string; mad?: boolean; nose?: string }
+export interface FaceOpts { eyes: number; mouth: number; mode: 'human'|'frog'|'animal'|'flat'; kind?: string; mad?: boolean; nose?: string; cheek?: 'side' }
 /** Draws one eye in style s at X (side sd: -1 left, 1 right), at height ey, r times the usual size. */
 function eye(x: CanvasRenderingContext2D,X: number,ey: number,s: number,sd: number,r: number){
  const ell=(cx: number,cy: number,rx: number,ry: number,f: string,rot=0)=>{x.beginPath();x.ellipse(cx,cy,rx,ry,rot,0,Math.PI*2);x.fillStyle=f;x.fill()};
@@ -71,9 +71,9 @@ function flatNose(x: CanvasRenderingContext2D,cx: number,mi: number,col: string,
  if(mi===3){x.fillStyle='#fffaf0';x.lineWidth=4;for(const sd of[-1,1]){x.beginPath();x.rect(cx+(sd<0?-12:1),my+10,11,13);x.fill();x.stroke()}}
  if(mi===5){x.beginPath();x.ellipse(cx+5,my+16,10,9,0,0,Math.PI);x.fillStyle='#ff7a95';x.fill();x.lineWidth=4;x.stroke()}
  done()}
-export function faceTex2(o: FaceOpts){const kind=o.kind||'n',key=[o.eyes,o.mouth,o.mode,kind,o.mad?1:0,o.nose||''].join('|');if(FT[key])return FT[key];
+export function faceTex2(o: FaceOpts){const kind=o.kind||'n',key=[o.eyes,o.mouth,o.mode,kind,o.mad?1:0,o.nose||'',o.cheek||''].join('|');if(FT[key])return FT[key];
  const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d')!;x.lineCap=x.lineJoin='round';
- const cx=256,ex=o.mode==='frog'?146:92,ey=o.mode==='human'?286:o.mode==='frog'?200:268,by=o.mode==='frog'?316:ey+64,bx=o.mode==='frog'?158:150;
+ const cx=256,ex=o.mode==='frog'?146:92,ey=o.mode==='human'?286:o.mode==='frog'?200:268,by=o.mode==='frog'?316:o.cheek==='side'?ey+34:ey+64,bx=o.mode==='frog'?158:o.cheek==='side'?186:150;
  const ell=(X: number,Y: number,rx: number,ry: number,f: string)=>{x.beginPath();x.ellipse(X,Y,rx,ry,0,0,Math.PI*2);x.fillStyle=f;x.fill()};
  const bl=kind==='oops'?'#ff8fa899':o.mode==='frog'?'#ffa0b4c8':'#ff8fa866';/* green under a see-through pink turns muddy, so a frog's blush is near solid */
  ell(cx-bx,by,40,22,bl);ell(cx+bx,by,40,22,bl);
@@ -214,11 +214,11 @@ function addEars(shape: THREE.Group,R: RaceDef,i: number,cols: EarCols){const S=
    else if(i===4)seat(shape,roundEar(.13,.15,cols,.45),s,.72,.62,.42);
    else seat(shape,softEar(.24,.34,cols,.42),s,.82,.74,.62)}break;
   case 'rabbit':for(const s of S){
-   if(i===0)seat(shape,longEar(.155,.56,cols),s,.46,.42,.26,.05);
+   if(i===0)seat(shape,longEar(.155,.56,cols),s,.66,.5,.3,.05);/* set well apart, like the reference bunny */
    else if(i===1)seat(shape,longEar(.15,.52,cols),s,1.05,.55,Math.PI-.75,-.2,1.0);
-   else if(i===2){if(s<0)seat(shape,longEar(.155,.56,cols),s,.46,.42,.26,.05);else{const e=seat(shape,longEar(.155,.3,cols),s,.46,.42,.26,.05);const top=longEar(.15,.3,cols);top.position.y=.26;top.rotation.z=-1.75;e.add(top)}}
-   else if(i===3)seat(shape,longEar(.16,.36,cols),s,.46,.42,.3,.05);
-   else if(i===4)seat(shape,longEar(.15,.54,cols),s,.56,.5,.5,.05);
+   else if(i===2){if(s<0)seat(shape,longEar(.155,.56,cols),s,.66,.5,.3,.05);else{const e=seat(shape,longEar(.155,.3,cols),s,.66,.5,.3,.05);const top=longEar(.15,.3,cols);top.position.y=.26;top.rotation.z=-1.75;e.add(top)}}
+   else if(i===3)seat(shape,longEar(.16,.36,cols),s,.66,.5,.34,.05);
+   else if(i===4)seat(shape,longEar(.15,.54,cols),s,.74,.58,.55,.05);
    else{const e=seat(shape,longEar(.15,.46,cols),s,1.05,.55,Math.PI-.7,-.2,1.0);const c=mesh(SPH,tm(cols.fur));c.scale.set(.13,.09,.07);c.position.set(0,.44,.03);e.add(c)}}break;
   case 'horse':{for(const s of S){
    if(i===0)seat(shape,softEar(.15,.24,cols,.5,true),s,.78,.62,.5);
@@ -227,9 +227,14 @@ function addEars(shape: THREE.Group,R: RaceDef,i: number,cols: EarCols){const S=
    else if(i===3)seat(shape,roundEar(.12,.17,cols,.5),s,.78,.62,.5);
    else if(i===4)seat(shape,softEar(.15,.24,cols,.5,true),s,.98,.78,.85);
    else seat(shape,softEar(.15,.25,cols,.5,true),s,.78,.62,.5,.7)}
-   const mane=tm(cols.c2),lock=(az: number,th: number,w: number,l: number,tilt: number)=>{const f=mesh(DROP,mane);f.scale.set(w,l,w*.62);f.position.copy(hairPt(az,th,1.02));f.rotation.set(Math.PI*.62,0,tilt,'ZXY');f.userData.ear=true;shape.add(f)};
-   lock(0,.42,.12,.17,0);lock(-.42,.5,.1,.15,.35);lock(.42,.5,.1,.15,-.35);lock(-.22,.36,.08,.11,.15);lock(.22,.36,.08,.11,-.15);/* a soft forelock over the brow */
-   for(let k=0;k<7;k++){const t=k/6,b=mesh(SPH,mane);b.scale.set(.1-.02*t,.12,.07);b.position.copy(hairPt(Math.PI-.1+t*.5,.35+t*1.45,1.04)).add(new THREE.Vector3(t*t*.12,0,0));b.userData.ear=true;shape.add(b)}}break;/* and the mane down the back, swept to one side */
+   const mane=tm(cols.c2);
+   /* a lock of hair laid flat on the head: rooted at (az, th), its tip sweeping down the surface, turned by dir towards +az */
+   const lay=(az: number,th: number,w: number,l: number,dir: number)=>{const p=hairPt(az,th,1),e=.02,d=hairPt(az,th+e,1).sub(p).normalize(),r=hairPt(az+e,th,1).sub(p).normalize(),n=new THREE.Vector3().crossVectors(d,r).normalize();
+    const t=d.clone().multiplyScalar(Math.cos(dir)).addScaledVector(r,Math.sin(dir)).normalize(),z=n.clone().addScaledVector(t,-n.dot(t)).normalize(),x=new THREE.Vector3().crossVectors(t,z);
+    const f=mesh(DROP,mane);f.scale.set(w,l*.5,w*.5);f.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,t,z));f.position.copy(p).addScaledVector(t,l*.32).addScaledVector(n,w*.18);f.userData.ear=true;shape.add(f);return f};
+   lay(0,.3,.11,.36,.2);lay(-.3,.74,.08,.22,.3);lay(-.06,.68,.105,.33,.55);lay(.2,.74,.09,.27,.85);/* a soft fringe swept to one side over the brow */
+   for(let k=0;k<7;k++){const t=k/6;lay(Math.PI-.05-.42*t,.18+t*1.3,.13-.04*t,.34,-.35-.35*t)}/* and a full mane flowing down the back, falling to the same side */
+   }break;
   case 'sheep':{for(let k=0;k<11;k++){const a=k*2.4,rr=k/11;ball(hairPt(Math.cos(a)*rr*1.4,.12+rr*.62,1.02),.11+.02*(k%3),cols.c1)}
    for(const s of S){
     const side=(w: number,l: number,down: number)=>{const e=longEar(w,l,cols);seat(shape,e,s,1.45,1.15,Math.PI/2+down,.05,.98);return e};
@@ -270,10 +275,10 @@ function addSnout(shape: THREE.Group,R: RaceDef,a: any,cols: {muzzle: string; c2
  const mz0=mesh(SPH,tm(cols.muzzle));mz0.scale.set(sx,sy,sz);mz0.position.set(0,my,mz);shape.add(mz0);
  const surf=(x: number,y: number)=>mz+sz*Math.sqrt(Math.max(0,1-(x/sx)**2-((y-my)/sy)**2));
  const tilt=(y: number)=>{const ny=(y-my)/(sy*sy),nz=Math.sqrt(Math.max(.01,1-((y-my)/sy)**2))/sz;return -Math.atan2(ny,nz)};
- const ink=tm('#2a1e2e'),noseC=R.k==='horse'?dark(cols.muzzle,.5):cols.c2,nm=tm(noseC);
+ const ink=tm('#2a1e2e'),noseC=R.k==='horse'?mix(cols.c2,cols.muzzle,.25):cols.c2,nm=tm(noseC);
  const put=(o: THREE.Object3D,x: number,y: number,off=0)=>{o.position.set(x,y,surf(x,y)+off);o.rotation.x+=tilt(y);shape.add(o);return o};
  const ny=my+sy*.42;
- if(R.k==='horse'){for(const s of[-1,1]){const n=mesh(SPH,nm,false);n.scale.set(.024,.034,.012);put(n,s*.075,my+sy*.15,-.004)}}
+ if(R.k==='horse'){for(const s of[-1,1]){const n=mesh(SPH,nm,false);n.scale.set(.026,.036,.012);put(n,s*.072,my+sy*.18,-.004)}}
  else{const nose=new THREE.Group();
   if(mi===0){const n=mesh(SPH,nm,false);n.scale.set(.045,.032,.03);nose.add(n)}
   else if(mi===1){for(const s of[-1,1]){const n=mesh(SPH,nm,false);n.scale.set(.026,.024,.022);n.position.set(s*.018,.006,0);nose.add(n)}const b=mesh(DROP,nm,false);b.scale.set(.034,.026,.02);b.rotation.z=Math.PI;b.position.y=-.012;nose.add(b)}
@@ -312,7 +317,7 @@ export function buildHead(a: any,o: {hood?: boolean}={}){const shape=new THREE.G
   if(R.muzzle)addSnout(shape,R,a,{muzzle:fx.muzzle,c2,fur:c0});else if(R.k==='chicken')addBeak(shape,a,c2)}
  const mode=R.k==='human'?'human':R.k==='frog'?'frog':R.k==='rabbit'?'flat':'animal';
  const fg=R.k==='human'?FACEG():headGeo(R.k,1.006,R.k==='frog'?64:48,R.k==='frog'?48:36,Math.PI/2-.9,1.8,.55,1.8);
- const fm=(k: string)=>{const m=new THREE.Mesh(fg,new THREE.MeshToonMaterial({map:faceTex2({eyes:a.eyes|0,mouth:a.mouth|0,mode,kind:k,mad:a.brows==='mad',nose:mode==='flat'?colsOf(a)[2]:''}),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));m.renderOrder=2;shape.add(m);return m};
+ const fm=(k: string)=>{const m=new THREE.Mesh(fg,new THREE.MeshToonMaterial({map:faceTex2({eyes:a.eyes|0,mouth:a.mouth|0,mode,kind:k,mad:a.brows==='mad',nose:mode==='flat'?colsOf(a)[2]:'',cheek:R.k==='horse'?'side':undefined}),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));m.renderOrder=2;shape.add(m);return m};
  return{shape,fm,hands:R.k==='human'?a.skin:patternFx(a).hands}}
 /** A key for everything that changes how a head looks (for cached portraits). */
 export const headKey=(a: any)=>[a.race,a.skin,a.hair,a.hairC,a.eyes,a.mouth,a.ears,a.pattern,a.pal].join('|');

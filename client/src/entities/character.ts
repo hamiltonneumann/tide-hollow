@@ -90,6 +90,11 @@ function ninjaHood(shape: THREE.Group,accent: string){const hm=tm(NINJA_BLACK),K
  const band=new THREE.Group();band.position.y=y;band.scale.set(rx,1,rz);const tb=mesh(new THREE.TorusGeometry(1,.075,8,40),am);tb.rotation.x=Math.PI/2;tb.scale.set(1,1,1);band.add(tb);shape.add(band);
  const knot=mesh(SPH,am);knot.scale.set(.07,.06,.05);knot.position.set(0,y,-rz-.02);shape.add(knot);/* tied at the back, two tails fluttering down */
  for(const s of[-1,1]){const tl=mesh(new THREE.BoxGeometry(.07,.26,.025),am);tl.position.set(s*.06,y-.13,-rz-.06);tl.rotation.set(-.45,s*.15,s*.3);shape.add(tl)}}
+/** A cartoon glove hand: a full rounded mitten with a little thumb pointing forward, hanging from the wrist at y. */
+export function mitten(m: THREE.Material,y: number,r=.1){const g=new THREE.Group();g.position.y=y;
+ const palm=mesh(SPH,m);palm.scale.set(r*.72,r*1.04,r*.9);palm.position.y=-r*.12;g.add(palm);/* flat side to side, long and wide like a paddle */
+ const th=mesh(SPH,m);th.scale.set(r*.36,r*.56,r*.38);th.position.set(0,r*.22,r*.78);th.rotation.x=.75;g.add(th);/* the thumb, up and forward */
+ return g}
 export function buildChar(a: any,name?: string | undefined): any{
  a=fixApp({...a});if(a.legacy)return buildOld(a,name);
  const g=new THREE.Group(),rig=new THREE.Group(),lower=new THREE.Group();g.add(rig);rig.add(lower);
@@ -158,7 +163,7 @@ export function buildChar(a: any,name?: string | undefined): any{
   if(gi){const wr=mesh(new THREE.CylinderGeometry(.058,.058,.05,10),dk(a.topC));wr.position.y=-.29;t.add(wr)}
   const sl=mesh(new THREE.CylinderGeometry(.074,.07,.14,10),top);sl.position.y=-.05;t.add(sl);
   if(bu){const cf=mesh(new THREE.CylinderGeometry(.058,.058,.05,10),tm('#fbf6ec'));cf.position.y=-.29;t.add(cf)}
-  const hand=mesh(SPH,handM);hand.scale.setScalar(.098);hand.position.y=-.36;t.add(hand);lower.add(p);return p});
+  t.add(mitten(handM,-.36,.098));lower.add(p);return p});
  if(a.pack){/* starter backpack, brown; the big one is purple and roomier */const big=a.pack==='big',bc=tm(big?'#6b4a8a':'#9a6338'),bd=tm(big?'#4a3466':'#7a4a28'),pk=new THREE.Group();pk.position.set(0,.57,big?-.28:-.25);if(big)pk.scale.set(1.2,1.25,1.35);lower.add(pk);
   const body=mesh(SPH,bc);body.scale.set(.2,.22,.1);pk.add(body);const flap=mesh(SPH,bd);flap.scale.set(.19,.09,.1);flap.position.set(0,.13,-.012);pk.add(flap);
   const pocket=mesh(new THREE.BoxGeometry(.2,.1,.06),bd);pocket.position.set(0,-.08,-.07);pk.add(pocket);const btn=mesh(SPH,tm('#ffc93c'),false);btn.scale.setScalar(.02);btn.position.set(0,.09,-.11);pk.add(btn);
@@ -192,7 +197,7 @@ export function buildOld(a: any,name: any){/* the first build; Thomas still uses
  const arms=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.36,.88,0);
   const up=mesh(new THREE.CylinderGeometry(.08,.075,.42,8),sleeve||skin);up.position.y=-.2;p.add(up);
   if(!sleeve){const sl=mesh(new THREE.CylinderGeometry(.1,.1,.16,8),top);sl.position.y=-.06;p.add(sl)}
-  const hand=mesh(SPH,skin);hand.scale.setScalar(.1);hand.position.y=-.43;p.add(hand);lower.add(p);return p});
+  p.add(mitten(skin,-.43,.1));lower.add(p);return p});
  // head
  const head=new THREE.Group();head.position.y=.93*h+.4;rig.add(head);
  const sq=a.head==='square',sc=(<Record<string, [number,number,number]>>{round:[1,1,1],egg:[.92,1.14,.95],square:[1,1,1],wide:[1.16,.92,1]})[a.head]||[1,1,1];
