@@ -178,9 +178,14 @@ function frontAt(y: number){let best=hairPt(0,1.6,1),d=9;for(let th=1.2;th<2.8;t
 
 /* ---------- ears, combs and bumps ---------- */
 /** A soft teardrop: round at the bottom, tapering to a rounded tip at the top (ears, beaks, noses: nothing sharp). */
-const DROP=(()=>{const g=new THREE.SphereGeometry(1,22,16),q=g.attributes.position;for(let i=0;i<q.count;i++){const y=q.getY(i),t=(y+1)/2,k=1-.6*Math.pow(t,1.7);q.setX(i,q.getX(i)*k);q.setZ(i,q.getZ(i)*k)}g.computeVertexNormals();return g})();
+/** A teardrop: a ball that narrows towards +y by taper (the tip keeps 1-taper of the width). */
+function dropGeo(taper: number,pw: number,ws=22,hs=16){const g=new THREE.SphereGeometry(1,ws,hs),q=g.attributes.position;for(let i=0;i<q.count;i++){const y=q.getY(i),t=(y+1)/2,k=1-taper*Math.pow(t,pw);q.setX(i,q.getX(i)*k);q.setZ(i,q.getZ(i)*k)}g.computeVertexNormals();return g}
+const DROP=dropGeo(.6,1.7);
 /** A fuller teardrop for ears that should read as soft: the tip stays wide and round. */
-const DROPB=(()=>{const g=new THREE.SphereGeometry(1,22,16),q=g.attributes.position;for(let i=0;i<q.count;i++){const y=q.getY(i),t=(y+1)/2,k=1-.42*Math.pow(t,2.2);q.setX(i,q.getX(i)*k);q.setZ(i,q.getZ(i)*k)}g.computeVertexNormals();return g})();
+const DROPB=dropGeo(.42,2.2);
+/* the menu's big pictures swap the small parts for smoother copies, so no edge shows its facets */
+let HI: Map<THREE.BufferGeometry,THREE.BufferGeometry>|null=null;
+export function hiGeo(g: THREE.BufferGeometry){if(!HI)HI=new Map<THREE.BufferGeometry,THREE.BufferGeometry>([[SPH,new THREE.SphereGeometry(1,48,36)],[DROP,dropGeo(.6,1.7,48,36)],[DROPB,dropGeo(.42,2.2,48,36)]]);return HI.get(g)}
 interface EarCols { fur: string; inner: string; c1: string; c2: string }
 /** A soft pointed ear: a flattened teardrop with a smaller one in front for the inside. */
 function softEar(w: number,h: number,cols: EarCols,flat=.5,blunt=false){const g=new THREE.Group(),D=blunt?DROPB:DROP;
@@ -307,16 +312,16 @@ function addBeak(shape: THREE.Group,a: any,c2: string){const mi=a.mouth|0,bm=tm(
 
 /* ---------- the whole head ---------- */
 /** Builds a head into a group: returns it and a maker for the printed face in any expression. */
-export function buildHead(a: any,o: {hood?: boolean}={}){const shape=new THREE.Group(),R=raceOf(a.race);
- if(R.k==='human'){shape.add(mesh(toyG(1,40,30),tm(a.skin)));if(!o.hood)buildHair(a.hair,shape,tm(a.hairC,true))}
+export function buildHead(a: any,o: {hood?: boolean; hi?: boolean}={}){const shape=new THREE.Group(),R=raceOf(a.race),q=o.hi?1.6:1,sg=(n: number)=>Math.round(n*q);/* hi: more segments, for the menu's big pictures */
+ if(R.k==='human'){shape.add(mesh(toyG(1,sg(40),sg(30)),tm(a.skin)));if(!o.hood)buildHair(a.hair,shape,tm(a.hairC,true))}
  else{const[c0,c1,c2]=colsOf(a),fx=patternFx(a);RK=R.k;
-  shape.add(mesh(headGeo(R.k,1,R.k==='frog'?64:44,R.k==='frog'?48:32),headMat(a)));
+  shape.add(mesh(headGeo(R.k,1,sg(R.k==='frog'?64:44),sg(R.k==='frog'?48:32)),headMat(a)));
   if(R.k==='cat'&&!o.hood)for(const sd of[-1,1])for(const[th,ln]of[[1.78,.17],[1.98,.13]]){/* cheek fluff */const f=mesh(DROP,tm(fx.base));f.scale.set(.06,ln*.55,.05);const p=hairPt(sd*1.38,th,.98);f.position.copy(p);f.rotation.set(0,0,-sd*(Math.PI/2+.35+(th-1.78)*1.5));f.userData.ear=true;shape.add(f)}
   const inner=R.inner==='c2'?c2:R.inner==='c1'?c1:R.inner==='pink'?'#f4a7b5':dark(fx.ears,.72);
   if(!o.hood)addEars(shape,R,a.ears|0,{fur:fx.ears,inner,c1,c2});
   if(R.muzzle)addSnout(shape,R,a,{muzzle:fx.muzzle,c2,fur:c0});else if(R.k==='chicken')addBeak(shape,a,c2)}
  const mode=R.k==='human'?'human':R.k==='frog'?'frog':R.k==='rabbit'?'flat':'animal';
- const fg=R.k==='human'?FACEG():headGeo(R.k,1.006,R.k==='frog'?64:48,R.k==='frog'?48:36,Math.PI/2-.9,1.8,.55,1.8);
+ const fg=R.k==='human'?FACEG():headGeo(R.k,1.006,sg(R.k==='frog'?64:48),sg(R.k==='frog'?48:36),Math.PI/2-.9,1.8,.55,1.8);
  const fm=(k: string)=>{const m=new THREE.Mesh(fg,new THREE.MeshToonMaterial({map:faceTex2({eyes:a.eyes|0,mouth:a.mouth|0,mode,kind:k,mad:a.brows==='mad',nose:mode==='flat'?colsOf(a)[2]:'',cheek:R.k==='horse'?'side':undefined}),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));m.renderOrder=2;shape.add(m);return m};
  return{shape,fm,hands:R.k==='human'?a.skin:patternFx(a).hands}}
 /** A key for everything that changes how a head looks (for cached portraits). */

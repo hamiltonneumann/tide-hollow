@@ -9,7 +9,7 @@ import { buildChar, animChar } from '../entities/character';
 import { addOutline, OL } from '../render/materials';
 import { fixApp, HAIRS, SKIN, HAIRC, WEAR_DEF, WEAR, wearOf, randomApp, outfitPalOf, wearPal } from '../entities/appearance';
 import { RACES, raceOf, EYES, OUTFIT_PALS, OUTFIT_START, BODY_START, HEIGHT } from '../entities/species';
-import { buildHead, headKey } from '../entities/heads';
+import { buildHead, headKey, hiGeo } from '../entities/heads';
 import { $, cap, esc } from '../core/util';
 import { store } from '../save/store';
 import { NET } from '../net/room';
@@ -36,26 +36,42 @@ type Frame='head'|'cell'|'face';
 /** A picture of a look's head. 'head' is the name-plate crop, 'cell' fits tall ears, 'face' is close on the eyes and mouth. */
 /* the menu's pictures are an unfinished model of your islander (hamilton): plain clay, with just the face drawn on,
    so the colours stay a surprise for the one on the left. Markings show as soft shades of the clay. */
-const CLAY=new THREE.Color('#ecebf2'),CM: Record<string, THREE.Material>={},GT: Record<string, THREE.Texture>={};
+const CLAY=new THREE.Color('#e4e1e9'),CM: Record<string, THREE.Material>={},GT: Record<string, THREE.Texture>={};
 const lumOf=(c: THREE.Color)=>c.r*.3+c.g*.59+c.b*.11;
-function clayOf(m: any,detail: boolean): THREE.Material{if(!m||!m.isMeshToonMaterial||m.transparent)return m;
+function clayOf(m: any,detail: boolean): THREE.Material{if(!m||!m.isMeshToonMaterial||m.transparent)return m;/* the printed face stays as it is */
+ const smooth=(o: THREE.MeshStandardMaterialParameters)=>new THREE.MeshStandardMaterial({roughness:.78,metalness:0,...o});/* soft, smooth shading like a sculpted model, not the game's flat bands */
  if(m.map){const k='t'+m.map.uuid;if(CM[k])return CM[k];const src=m.map.image as HTMLCanvasElement,cv=document.createElement('canvas');cv.width=src.width;cv.height=src.height;const x=cv.getContext('2d')!;x.drawImage(src,0,0);
   const d=x.getImageData(0,0,cv.width,cv.height),q=d.data;for(let i=0;i<q.length;i+=4){const L=(q[i]*.3+q[i+1]*.59+q[i+2]*.11)/255,v=.8+.2*L;q[i]=CLAY.r*255*v;q[i+1]=CLAY.g*255*v;q[i+2]=CLAY.b*255*v}x.putImageData(d,0,0);
-  const t=GT[k]=new THREE.CanvasTexture(cv);return CM[k]=new THREE.MeshToonMaterial({map:t})}
- const L=lumOf(m.color);if(detail&&L<.3)return m;/* noses and mouth lines stay dark */const k='c'+L.toFixed(2);
- return CM[k]||(CM[k]=new THREE.MeshToonMaterial({color:CLAY.clone().multiplyScalar(.8+.2*L)}))}
-function clay(g: THREE.Object3D){g.traverse((o: any)=>{if(o.isMesh&&!o.userData.isOl)o.material=clayOf(o.material,o.castShadow===false)})}
+  const t=GT[k]=new THREE.CanvasTexture(cv);t.anisotropy=4;return CM[k]=smooth({map:t})}
+ const L=lumOf(m.color);if(detail&&L<.3){const k='d'+m.color.getHexString();return CM[k]||(CM[k]=smooth({color:m.color,roughness:.5}))}/* noses and mouth lines stay dark */
+ const k='c'+L.toFixed(2);return CM[k]||(CM[k]=smooth({color:CLAY.clone().multiplyScalar(.8+.2*L)}))}
+function clay(g: THREE.Object3D){g.traverse((o: any)=>{if(!o.isMesh||o.userData.isOl)return;o.material=clayOf(o.material,o.castShadow===false);const h=hiGeo(o.geometry);if(h)o.geometry=h})}
+/** How big the menu's pictures are drawn: sharp on a retina screen, and never upscaled. */
+const picSize=()=>Math.min(512,Math.round(192*Math.min(2.6,Math.max(1,devicePixelRatio||1)))/16)*16;
 export function portrait(a: any,frame: Frame='cell',size=128,model=true){a=fixApp({...(a||{})});const key=headKey(a)+'|'+frame+size+(model?'m':'');if(PIC[key])return PIC[key];
  if(!HIR){HIR={r:new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true}),sc:new THREE.Scene(),cam:new THREE.PerspectiveCamera(30,1,.1,10)};HIR.r.setClearColor(0,0);
-  HIR.sc.add(new THREE.HemisphereLight('#ffffff','#d8cdbd',.62));const d=new THREE.DirectionalLight('#fffaf0',.42);d.position.set(1.5,2,3);HIR.sc.add(d)}
+  /* the name plates' flat light */const toon=new THREE.Group();toon.add(new THREE.HemisphereLight('#ffffff','#d8cdbd',.62));const d=new THREE.DirectionalLight('#fffaf0',.42);d.position.set(1.5,2,3);toon.add(d);
+  /* the menu's studio light: a warm key from the upper left, a cool fill, and a rim behind to lift the edges off the card */
+  const studio=new THREE.Group();studio.add(new THREE.HemisphereLight('#ffffff','#a89fb4',.5));
+  for(const[c,i,x,y,z]of[['#fff1e0',.68,-1.7,2.3,2.6],['#dfe6ff',.16,2.6,.2,1.6],['#ffffff',.42,.6,1.6,-3]]as[string,number,number,number,number][]){const l=new THREE.DirectionalLight(c,i);l.position.set(x,y,z);studio.add(l)}
+  HIR.sc.add(toon,studio);HIR.toon=toon;HIR.studio=studio}
+ HIR.toon.visible=!model;HIR.studio.visible=model;
  const R=raceOf(a.race),tall=['rabbit','horse','mouse'].includes(R.k)||(R.k==='cat'&&a.ears===1);
- const g=new THREE.Group(),{shape,fm}=buildHead(a);g.add(shape);fm('n');if(model)clay(g);addOutline(g);g.rotation.y=frame==='face'?.08:.18;HIR.sc.add(g);
+ const g=new THREE.Group(),{shape,fm}=buildHead(a,{hi:model});g.add(shape);fm('n');if(model)clay(g);addOutline(g);g.rotation.y=frame==='face'?.08:.18;HIR.sc.add(g);
  const cam=HIR.cam as THREE.PerspectiveCamera;
  if(frame==='head'){cam.position.set(.22,.14,2.2);cam.lookAt(0,.02,0)}
  else if(frame==='face'){cam.position.set(.12,0,2.05);cam.lookAt(0,-.06,0)}
  else{const up=tall?.26:.1,d=tall?3.3:2.7;cam.position.set(.35,up+.12,d);cam.lookAt(0,up,0)}
- const w0=OL.w.value,a0=OL.asp.value;HIR.r.setSize(size,size);OL.w.value=frame==='head'?.045:.03;OL.asp.value=1;
+ const w0=OL.w.value,a0=OL.asp.value;HIR.r.setSize(size,size);OL.w.value=frame==='head'?.045:model?.019:.03;OL.asp.value=1;
  HIR.r.render(HIR.sc,cam);const url=HIR.r.domElement.toDataURL();HIR.sc.remove(g);OL.w.value=w0;OL.asp.value=a0;return PIC[key]=url}
+/* the menu's pictures are drawn a few at a time after the tab opens, so switching tabs never stalls */
+const PQ: {id: string; run: ()=>string}[]=[],PID: Record<string, string>={};let pqOn=false,pidN=0;
+const BLANK='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+function lazyPic(a: any,frame: Frame){const S=picSize(),key=headKey(fixApp({...a}))+'|'+frame+S+'m';if(PIC[key])return`src="${PIC[key]}"`;
+ const id=PID[key]||(PID[key]='p'+(++pidN));if(!PQ.some(q=>q.id===id))PQ.push({id,run:()=>portrait(a,frame,S,true)});
+ if(!pqOn){pqOn=true;requestAnimationFrame(pump)}return`src="${BLANK}" data-pk="${id}"`}
+function pump(){const t0=performance.now();while(PQ.length&&performance.now()-t0<14){const q=PQ.shift()!,url=q.run();document.querySelectorAll<HTMLImageElement>(`img[data-pk="${q.id}"]`).forEach(im=>{im.src=url;im.removeAttribute('data-pk')})}
+ if(PQ.length)requestAnimationFrame(pump);else pqOn=false}
 /** Name plates show a little portrait of the player's real head. */
 export const headPic=(a: any)=>portrait(a,'head',128,false);
 
@@ -104,17 +120,17 @@ function tabs(): Tab[]{const human=raceOf(game.A!.race).k==='human';
   ...(human?[]:[{k:'pattern',n:'Pattern',icon:'pattern'}]),{k:'pal',n:'Palette',icon:'palette'}]}
 const strip=(p: string[],on: boolean,attrs: string)=>`<button class="pal3 ${on?'on':''}" ${attrs}>${p.map(c=>`<i style="background:${c}"></i>`).join('')}</button>`;
 const locked=(n: number,cls='')=>`<i class="ccell lock ${cls}" title="Unlocks as you play">${IC.lock}</i>`.repeat(n);
-const cell=(img: string,label: string,on: boolean,k: string,v: string|number)=>`<button class="ccell ${on?'on':''}" data-k="${k}" data-v="${v}" aria-label="${esc(label)}"><img alt="" src="${img}"><span>${esc(label)}</span></button>`;
+const cell=(img: string,label: string,on: boolean,k: string,v: string|number)=>`<button class="ccell ${on?'on':''}" data-k="${k}" data-v="${v}" aria-label="${esc(label)}"><i class="cpic"><img alt="" ${img}></i><span>${esc(label)}</span></button>`;
 function renderCustom(){const A=game.A!,R=raceOf(A.race),T=tabs();if(game.cTab>=T.length)game.cTab=0;const tab=T[game.cTab];
  $('#cmBody').classList.toggle('on',side==='body');$('#cmOutfit').classList.toggle('on',side==='outfit');
  $('#ctabs').innerHTML=T.map((t,i)=>`<button class="ctab ${i===game.cTab?'on':''}" data-tab="${i}" aria-label="${t.n}" title="${t.n}">${IC[t.icon]}${t.k in WEAR&&side==='outfit'&&game.P.wNew.some(w=>w.startsWith(t.k+':'))?'<i class="nb"></i>':''}</button>`).join('');
  $('#cname').textContent=tab.n;let h='';const set=(k: string,i: number)=>({...A,[k]:i});
- if(tab.k==='race')h=`<div class="cgrid g5">${RACES.map(r=>cell(portrait({...A,race:r.k,ears:0,pattern:0,pal:0},'cell'),r.n,A.race===r.k,'race',r.k)).join('')}</div>`;
- else if(tab.k==='ears')h=`<div class="cgrid g3">${R.ears.map((n,i)=>cell(portrait(set('ears',i),'cell'),n,A.ears===i,'ears',i)).join('')}</div>`;
- else if(tab.k==='hair')h=`<div class="cgrid g4">${HAIRS.map(o=>cell(portrait({...A,hair:o},'cell'),o==='none'?'No hair':cap(o),A.hair===o,'hair',o)).join('')}</div>`;
- else if(tab.k==='eyes')h=`<div class="cgrid g5">${EYES.map((n,i)=>cell(portrait(set('eyes',i),'face'),n,A.eyes===i,'eyes',i)).join('')}</div>`;
- else if(tab.k==='mouth')h=`<div class="cgrid g3">${R.mouths.map((n,i)=>cell(portrait(set('mouth',i),'face'),n,A.mouth===i,'mouth',i)).join('')}</div>`;
- else if(tab.k==='pattern')h=`<div class="cgrid g3">${R.patterns.map((p,i)=>cell(portrait(set('pattern',i),'cell'),p.n,A.pattern===i,'pattern',i)).join('')}</div>`;
+ if(tab.k==='race')h=`<div class="cgrid g5">${RACES.map(r=>cell(lazyPic({...A,race:r.k,ears:0,pattern:0,pal:0},'cell'),r.n,A.race===r.k,'race',r.k)).join('')}</div>`;
+ else if(tab.k==='ears')h=`<div class="cgrid g3">${R.ears.map((n,i)=>cell(lazyPic(set('ears',i),'cell'),n,A.ears===i,'ears',i)).join('')}</div>`;
+ else if(tab.k==='hair')h=`<div class="cgrid g4">${HAIRS.map(o=>cell(lazyPic({...A,hair:o},'cell'),o==='none'?'No hair':cap(o),A.hair===o,'hair',o)).join('')}</div>`;
+ else if(tab.k==='eyes')h=`<div class="cgrid g5">${EYES.map((n,i)=>cell(lazyPic(set('eyes',i),'face'),n,A.eyes===i,'eyes',i)).join('')}</div>`;
+ else if(tab.k==='mouth')h=`<div class="cgrid g3">${R.mouths.map((n,i)=>cell(lazyPic(set('mouth',i),'face'),n,A.mouth===i,'mouth',i)).join('')}</div>`;
+ else if(tab.k==='pattern')h=`<div class="cgrid g3">${R.patterns.map((p,i)=>cell(lazyPic(set('pattern',i),'cell'),p.n,A.pattern===i,'pattern',i)).join('')}</div>`;
  else if(tab.k==='pal'){if(R.k==='human')h=`<div class="crow"><span>Skin tone</span><div class="sws">${SKIN.map(c=>`<button class="sw ${A.skin===c?'on':''}" style="background:${c}" data-k="skin" data-v="${c}" aria-label="Skin tone ${c}"></button>`).join('')}</div></div>`+
    `<div class="crow"><span>Hair colour</span><div class="sws">${HAIRC.map(c=>`<button class="sw ${A.hairC===c?'on':''}" style="background:${c}" data-k="hairC" data-v="${c}" aria-label="Hair colour ${c}"></button>`).join('')}</div></div>`;
   else h=`<div class="pals">${R.pals.slice(0,BODY_START).map((p,i)=>strip(p,A.pal===i,`data-k="pal" data-v="${i}" aria-label="Palette ${i+1}"`)).join('')}${locked(3,'pal3')}</div><p class="cnote">Your main colour, markings and accent. More palettes unlock as you play.</p>`}
