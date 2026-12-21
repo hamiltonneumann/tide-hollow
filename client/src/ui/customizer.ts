@@ -16,7 +16,6 @@ import { NET } from '../net/room';
 import { startPlay, hideGameUI } from '../flow/flow';
 import { save } from '../save/profile';
 import { DB } from '../save/db';
-import { wearIcon } from '../entities/emotes';
 import { renderHUD } from '../net/party';
 import { gp } from '../core/keys';
 import { makeMe } from '../entities/player';
@@ -64,6 +63,27 @@ export function portrait(a: any,frame: Frame='cell',size=128,model=true){a=fixAp
  else{const up=tall?.26:.1,d=tall?3.3:2.7;cam.position.set(.35,up+.12,d);cam.lookAt(0,up,0)}
  const w0=OL.w.value,a0=OL.asp.value;HIR.r.setSize(size,size);OL.w.value=frame==='head'?.045:model?.019:.03;OL.asp.value=1;
  HIR.r.render(HIR.sc,cam);const url=HIR.r.domElement.toDataURL();HIR.sc.remove(g);OL.w.value=w0;OL.asp.value=a0;return PIC[key]=url}
+/* the outfit's pictures: your islander as an unfinished clay model, close on the piece of clothing. The clothes are
+   painted a marker colour while building, so the clay can tell them (white) from the body (a darker clay). */
+const MARK='#ff00ff',isMark=(c: THREE.Color)=>c.r>.3&&c.b>.6*c.r&&c.g<.3*c.r;
+const BODY_CLAY=new THREE.Color('#b9b4c0'),WM: Record<string, THREE.Material>={};
+function clayWear(g: THREE.Object3D){g.traverse((o: any)=>{if(!o.isMesh||o.userData.isOl)return;const m=o.material;if(!m||!m.color||m.transparent)return;
+ const garment=isMark(m.color),k=garment?'g':'b'+(lumOf(m.color)<.2&&o.castShadow===false?'d':'');
+ o.material=WM[k]||(WM[k]=new THREE.MeshStandardMaterial({roughness:.78,metalness:0,color:garment?CLAY.clone().multiplyScalar(1.06):k==='bd'?new THREE.Color('#3a3040'):BODY_CLAY}));const h=hiGeo(o.geometry);if(h)o.geometry=h})}
+const SLOT_VIEW: Record<string, [number, number, number]>={hat:[.8,.46,.3],shirt:[.47,.34,.35],pants:[.22,.32,.35],shoes:[.06,.2,.6]};/* centre and span (as parts of the height), and the turn */
+function wearPortrait(a: any,k: string,o: string,size: number){const key='w|'+headKey(a)+'|'+k+o+size;if(PIC[key])return PIC[key];portrait(a,'head',8,true);/* sets up the renderer */
+ const{username,...app}=a,G='#b9b4c0',c=buildChar({...app,[k]:o,topC:k==='shirt'?MARK:G,botC:k==='pants'?MARK:G,shoeC:k==='shoes'?MARK:G,pack:null},'');/* only this slot's piece is painted the marker */
+ /* frame the piece itself: the clothes for tops, bottoms and shoes (the head hidden so it can't block the view), the head for hats */
+ const b=new THREE.Box3(),hat=k==='hat';c.g.updateMatrixWorld(true);if(!hat)c.head.visible=false;
+ c.g.traverse((m: any)=>{if(!m.isMesh||m.userData.isOl)return;let inHead=false;for(let p=m;p;p=p.parent)if(p===c.head)inHead=true;
+  if(hat?inHead:(!inHead&&m.material&&m.material.color&&isMark(m.material.color)))b.expandByObject(m)});
+ clayWear(c.g);const turn=(SLOT_VIEW[k]||[0,0,.3])[2];c.g.rotation.y=turn;c.g.updateMatrixWorld(true);HIR.sc.add(c.g);HIR.toon.visible=false;HIR.studio.visible=true;
+ const ctr=b.getCenter(new THREE.Vector3()),sz=b.getSize(new THREE.Vector3()),span=Math.max(sz.x,sz.y,sz.z)*({pants:1.75,shoes:1.9} as Record<string, number>)[k]||Math.max(sz.x,sz.y,sz.z)*1.25,cam=HIR.cam as THREE.PerspectiveCamera,d=span*.5/Math.tan(THREE.MathUtils.degToRad(15));
+ cam.position.set(d*.15,ctr.y+span*.18,d);cam.lookAt(0,ctr.y,0);const w0=OL.w.value,a0=OL.asp.value;HIR.r.setSize(size,size);OL.w.value=.012;OL.asp.value=1;
+ HIR.r.render(HIR.sc,cam);const url=HIR.r.domElement.toDataURL();HIR.sc.remove(c.g);OL.w.value=w0;OL.asp.value=a0;return PIC[key]=url}
+function lazyWear(a: any,k: string,o: string){const S=picSize(),key='w|'+headKey(fixApp({...a}))+'|'+k+o+S;if(PIC[key])return`src="${PIC[key]}"`;
+ const id=PID[key]||(PID[key]='p'+(++pidN));if(!PQ.some(q=>q.id===id))PQ.push({id,run:()=>wearPortrait(fixApp({...a}),k,o,S)});
+ if(!pqOn){pqOn=true;requestAnimationFrame(pump)}return`src="${BLANK}" data-pk="${id}"`}
 /* the menu's pictures are drawn a few at a time after the tab opens, so switching tabs never stalls */
 const PQ: {id: string; run: ()=>string}[]=[],PID: Record<string, string>={};let pqOn=false,pidN=0;
 const BLANK='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
@@ -94,22 +114,25 @@ function pvLoop(t: number){if(!PV.on)return;requestAnimationFrame(pvLoop);const 
 addEventListener('resize',()=>{if(PV.on)pvSize()});
 
 /* ---------- icons ---------- */
-const sv=(b: string)=>`<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${b}</svg>`;
+/* filled shapes for the wooden tokens: f is the cream carving, d and ds (a line) the dark details */
+const sv=(b: string)=>`<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${b}</svg>`;
+const PAL_IC='<path class="f" d="M12 2.8c5.6 0 10 3.9 10 8.6 0 2.7-2.1 4.4-4.6 4.4h-1.9c-1 0-1.7.8-1.7 1.7 0 .5.2.9.5 1.3s.5.8.5 1.3c0 1.1-.9 1.9-2.2 1.9C6.8 22 2 17.6 2 12.2 2 7 6.5 2.8 12 2.8z"/><circle cx="6.9" cy="12.6" r="1.9" fill="#ff6b5b"/><circle cx="8.4" cy="7.6" r="1.9" fill="#ffc93c"/><circle cx="13.2" cy="6.1" r="1.9" fill="#4d9bff"/><circle cx="17.4" cy="8.9" r="1.9" fill="#5fcf52"/>';
+const TEE='<path class="f" d="M8.6 3.5 3.4 6.2a1.2 1.2 0 0 0-.5 1.5l1.5 3.4a1 1 0 0 0 1.3.5l1.4-.6v8.4c0 .8.6 1.4 1.4 1.4h7c.8 0 1.4-.6 1.4-1.4V11l1.4.6a1 1 0 0 0 1.3-.5l1.5-3.4a1.2 1.2 0 0 0-.5-1.5l-5.2-2.7c-.6 1.6-1.9 2.6-3.4 2.6S9.2 5.1 8.6 3.5z"/>';
 const IC: Record<string, string>={
- body:sv('<circle cx="12" cy="8.5" r="4.5"/><path d="M4 21c.8-4.6 3.8-7 8-7s7.2 2.4 8 7"/>'),
- ears:sv('<path d="M5 20.5V9.5L6.5 3l4 4.2h3L17.5 3 19 9.5v11z"/><circle cx="9.5" cy="13" r=".9" fill="#3a2342"/><circle cx="14.5" cy="13" r=".9" fill="#3a2342"/>'),
- hair:sv('<path d="M5 15.5C4 9 7 4 12 4s8 5 7 11.5c-1.6-1.4-2.6-3.6-3-5.4-2.6 1.9-6.6 2.6-9.4 1.5-.3 1.6-.9 2.9-1.6 3.9z"/><path d="M7 15.5c.6 3 2.6 5 5 5s4.4-2 5-5"/>'),
- eyes:sv('<path d="M2 12s3.8-6 10-6 10 6 10 6-3.8 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3" fill="#3a2342"/>'),
- mouth:sv('<circle cx="12" cy="12" r="9"/><path d="M7.5 13c1.2 2.3 2.8 3.4 4.5 3.4s3.3-1.1 4.5-3.4"/><path d="M10.6 9.2h2.8l-1.4 1.6z" fill="#3a2342"/>'),
- pattern:sv('<circle cx="12" cy="15.5" r="4" fill="#3a2342"/><circle cx="6" cy="10" r="2" fill="#3a2342"/><circle cx="9.5" cy="6" r="2" fill="#3a2342"/><circle cx="14.5" cy="6" r="2" fill="#3a2342"/><circle cx="18" cy="10" r="2" fill="#3a2342"/>'),
- palette:sv('<path d="M12 3a9 9 0 1 0 0 18c1.6 0 2.2-1 2.2-2s-1-1.6-1-2.6 1-2 2.5-2H18a3 3 0 0 0 3-3C21 6.8 17 3 12 3z"/><circle cx="7.5" cy="11" r="1.3" fill="#ff6b5b"/><circle cx="10" cy="7" r="1.3" fill="#ffc93c"/><circle cx="14.5" cy="7" r="1.3" fill="#4d9bff"/>'),
- shirt:sv('<path d="M8.5 3.5 3 6.5l2 5 3-1.2V20.5h8V10.3l3 1.2 2-5-5.5-3c-.8 1.8-2 2.8-3.5 2.8s-2.7-1-3.5-2.8z"/>'),
- pants:sv('<path d="M6.5 3.5h11l1 17h-4.3L12 10.5l-2.2 10H5.5z"/>'),
- shoes:sv('<path d="M3 16V9.5h4.5l2 3 5.5 1c4 .6 6 2 6 3.8V18H3z"/><path d="M3 15.5h18"/>'),
- hat:sv('<path d="M5 16c0-6.2 3-9.5 7-9.5s7 3.3 7 9.5"/><path d="M2.5 16.5h19"/>'),
- face:sv('<circle cx="12" cy="12.5" r="8.5"/><path d="M5.6 6.8 5 2.8l4 2.2M18.4 6.8l.6-4-4 2.2"/><circle cx="9" cy="12" r="1" fill="#3a2342"/><circle cx="15" cy="12" r="1" fill="#3a2342"/><path d="M10 15.5c1.2 1 2.8 1 4 0"/>'),
- dice:'<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.2" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="4" fill="#fff"/><g fill="#3a2342" stroke="none"><circle cx="8.6" cy="8.6" r="1.6"/><circle cx="15.4" cy="8.6" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="8.6" cy="15.4" r="1.6"/><circle cx="15.4" cy="15.4" r="1.6"/></g></svg>',
- lock:sv('<rect x="6" y="11" width="12" height="9" rx="2"/><path d="M8.5 11V8.5a3.5 3.5 0 0 1 7 0V11"/>')};
+ body:sv('<circle class="f" cx="7.4" cy="4.6" r="2.2"/><circle class="f" cx="16.6" cy="4.6" r="2.2"/><circle class="f" cx="12" cy="8.6" r="5.4"/><path class="f" d="M4.6 21.2c0-4.3 3.2-7 7.4-7s7.4 2.7 7.4 7z"/><circle class="d" cx="9.9" cy="8.9" r="1"/><circle class="d" cx="14.1" cy="8.9" r="1"/>'),
+ ears:sv('<path class="f" d="M7.4 14.6C5.6 11.2 5.2 6.3 6.6 3.4c.4-.8 1.5-.9 2-.1 1.7 2.7 2.5 6.6 2.1 10.2zM16.6 14.6c1.8-3.4 2.2-8.3.8-11.2-.4-.8-1.5-.9-2-.1-1.7 2.7-2.5 6.6-2.1 10.2z"/><path class="d" d="M8 11.9c-.9-2.3-1-5-.4-6.9.9 1.8 1.4 4.2 1.3 6.6zM16 11.9c.9-2.3 1-5 .4-6.9-.9 1.8-1.4 4.2-1.3 6.6z"/><path class="f" d="M3.4 21.4c0-4.9 3.8-8.3 8.6-8.3s8.6 3.4 8.6 8.3z"/><circle class="d" cx="9.4" cy="18.3" r="1.05"/><circle class="d" cx="14.6" cy="18.3" r="1.05"/>'),
+ hair:sv('<circle class="f" cx="12" cy="13" r="8.2"/><path class="d" d="M3.9 12.4C4.1 7.5 7.6 4.3 12 4.3s7.9 3.2 8.1 8.1c-2.5-.3-4.7-1.6-6.2-3.6-2 2.2-5.4 3.5-10 3.6z"/><circle class="d" cx="9" cy="15.2" r="1.05"/><circle class="d" cx="15" cy="15.2" r="1.05"/>'),
+ eyes:sv('<path class="f" d="M1.6 12.1C3.9 7.9 7.7 5.6 12 5.6s8.1 2.3 10.4 6.5C20.1 16.2 16.3 18.4 12 18.4s-8.1-2.2-10.4-6.3z"/><circle class="d" cx="12" cy="12" r="4.4"/><circle class="f" cx="13.7" cy="10.3" r="1.5"/><circle class="f" cx="10.6" cy="13.7" r=".7"/>'),
+ mouth:sv('<ellipse class="f" cx="12" cy="12.6" rx="9.6" ry="7.6"/><path class="d" d="M8.9 9.3c0-1 1.4-1.6 3.1-1.6s3.1.6 3.1 1.6c0 1.1-1.6 2.5-3.1 2.5S8.9 10.4 8.9 9.3z"/><path class="ds" d="M12 11.8v1.7c0 1.3-1 2.2-2.2 2.2-1.1 0-2-.7-2.2-1.7M12 13.5c0 1.3 1 2.2 2.2 2.2 1.1 0 2-.7 2.2-1.7"/>'),
+ pattern:sv('<circle class="f" cx="12" cy="12" r="9.6"/><path class="d" d="M7 6.8c1.7-.6 3.5.2 3.5 1.8s-1.5 3-3.1 2.9c-1.5-.1-2.5-1-2.3-2.3.1-1 .8-2 1.9-2.4zM13 13.1c2-.7 4.6-.1 5 1.7.4 1.6-1.5 3.5-3.7 3.7-2 .2-3.2-.8-3.2-2.3 0-1.2.7-2.6 1.9-3.1z"/><circle class="d" cx="15.9" cy="8.4" r="1.9"/><circle class="d" cx="7.6" cy="15.8" r="1.5"/>'),
+ palette:sv(PAL_IC),
+ shirt:sv(TEE+'<path class="ds" d="M10 4.9c.5.8 1.2 1.2 2 1.2s1.5-.4 2-1.2"/>'),
+ pants:sv('<path class="f" d="M6.2 3h11.6c.5 0 .9.4.9.9l1.1 16.2c0 .5-.3.9-.8.9h-4.1c-.4 0-.8-.3-.9-.7L12 11.8l-2 8.5c-.1.4-.5.7-.9.7H5c-.5 0-.9-.4-.8-.9L5.3 3.9c0-.5.4-.9.9-.9z"/><path class="ds" d="M5.7 6.5h12.6"/>'),
+ shoes:sv('<path class="f" d="M2.5 17.6V9.4c0-.7.5-1.2 1.2-1.2h3.2c.5 0 .9.3 1.1.7l1.1 2.4c.3.6.9 1 1.6 1.1l5.3.8c3 .5 5.5 2.4 5.5 4.6v.2c0 .7-.5 1.2-1.2 1.2H3.7c-.7 0-1.2-.5-1.2-1.2z"/><path class="d" d="M2.5 16.3H22v1.5c0 .7-.5 1.2-1.2 1.2H3.7c-.7 0-1.2-.5-1.2-1.2z"/><path class="ds" d="M10.6 12.7l1.1-1.5M13.3 13.1l1.1-1.5"/>'),
+ hat:sv('<path class="f" d="M5.5 14.6c0-5.4 2.9-8.6 6.5-8.6s6.5 3.2 6.5 8.6z"/><path class="f" d="M1.8 15.7c0-.8.7-1.4 1.5-1.4h17.4c.8 0 1.5.6 1.5 1.4 0 1.7-4.4 3.1-10.2 3.1S1.8 17.4 1.8 15.7z"/><path class="d" d="M5.8 12.2h12.4c.2.7.3 1.5.3 2.4h-13c0-.9.1-1.7.3-2.4z"/>'),
+ face:sv('<path class="f" d="M5.2 4.1c1.6-.4 3.5.8 4.4 2.3.8-.2 1.6-.3 2.4-.3s1.6.1 2.4.3c.9-1.5 2.8-2.7 4.4-2.3.9 1.6.7 3.9-.1 5.4.9 1.2 1.4 2.6 1.4 4.1 0 4.2-3.6 6.9-8.1 6.9s-8.1-2.7-8.1-6.9c0-1.5.5-2.9 1.4-4.1-.8-1.5-1-3.8-.1-5.4z"/><circle class="d" cx="9" cy="13" r="1.35"/><circle class="d" cx="15" cy="13" r="1.35"/><path class="d" d="M10.8 15.5h2.4L12 16.9z"/>'),
+ dice:sv('<g transform="rotate(-12 12 12)"><rect class="f" x="3.8" y="3.8" width="16.4" height="16.4" rx="4.6"/><g class="d"><circle cx="8.5" cy="8.5" r="1.75"/><circle cx="15.5" cy="8.5" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="8.5" cy="15.5" r="1.75"/><circle cx="15.5" cy="15.5" r="1.75"/></g></g>'),
+ lock:sv('<path class="ds" d="M8 10.5V8.2a4 4 0 0 1 8 0v2.3"/><rect class="f" x="5" y="10" width="14" height="10.5" rx="2.6"/><circle class="d" cx="12" cy="14.6" r="1.6"/>')};
 $('#cRand').innerHTML=IC.dice;$('#cmBody').innerHTML=IC.face;$('#cmOutfit').innerHTML=IC.shirt;
 
 /* ---------- the menu ---------- */
@@ -119,7 +142,6 @@ function tabs(): Tab[]{const human=raceOf(game.A!.race).k==='human';
  return[{k:'race',n:'Body',icon:'body'},human?{k:'hair',n:'Hair',icon:'hair'}:{k:'ears',n:raceOf(game.A!.race).k==='chicken'?'Comb':'Ears',icon:'ears'},{k:'eyes',n:'Eyes',icon:'eyes'},{k:'mouth',n:human?'Mouth':'Nose & mouth',icon:'mouth'},
   ...(human?[]:[{k:'pattern',n:'Pattern',icon:'pattern'}]),{k:'pal',n:'Palette',icon:'palette'}]}
 const strip=(p: string[],on: boolean,attrs: string)=>`<button class="pal3 ${on?'on':''}" ${attrs}>${p.map(c=>`<i style="background:${c}"></i>`).join('')}</button>`;
-const locked=(n: number,cls='')=>`<i class="ccell lock ${cls}" title="Unlocks as you play">${IC.lock}</i>`.repeat(n);
 const cell=(img: string,label: string,on: boolean,k: string,v: string|number)=>`<button class="ccell ${on?'on':''}" data-k="${k}" data-v="${v}" aria-label="${esc(label)}"><i class="cpic"><img alt="" ${img}></i><span>${esc(label)}</span></button>`;
 function renderCustom(){const A=game.A!,R=raceOf(A.race),T=tabs();if(game.cTab>=T.length)game.cTab=0;const tab=T[game.cTab];
  $('#cmBody').classList.toggle('on',side==='body');$('#cmOutfit').classList.toggle('on',side==='outfit');
@@ -133,10 +155,10 @@ function renderCustom(){const A=game.A!,R=raceOf(A.race),T=tabs();if(game.cTab>=
  else if(tab.k==='pattern')h=`<div class="cgrid g3">${R.patterns.map((p,i)=>cell(lazyPic(set('pattern',i),'cell'),p.n,A.pattern===i,'pattern',i)).join('')}</div>`;
  else if(tab.k==='pal'){if(R.k==='human')h=`<div class="crow"><span>Skin tone</span><div class="sws">${SKIN.map(c=>`<button class="sw ${A.skin===c?'on':''}" style="background:${c}" data-k="skin" data-v="${c}" aria-label="Skin tone ${c}"></button>`).join('')}</div></div>`+
    `<div class="crow"><span>Hair colour</span><div class="sws">${HAIRC.map(c=>`<button class="sw ${A.hairC===c?'on':''}" style="background:${c}" data-k="hairC" data-v="${c}" aria-label="Hair colour ${c}"></button>`).join('')}</div></div>`;
-  else h=`<div class="pals">${R.pals.slice(0,BODY_START).map((p,i)=>strip(p,A.pal===i,`data-k="pal" data-v="${i}" aria-label="Palette ${i+1}"`)).join('')}${locked(3,'pal3')}</div><p class="cnote">Your main colour, markings and accent. More palettes unlock as you play.</p>`}
- else if(tab.k==='ocol'){const cur=outfitPalOf(A);h=`<div class="pals">${OUTFIT_PALS.slice(0,OUTFIT_START).map((p,i)=>strip(p,cur===i,`data-k="opal" data-v="${i}" aria-label="Outfit colours ${i+1}"`)).join('')}${locked(3,'pal3')}</div><p class="cnote">Top, bottoms and shoes. More palettes unlock as you play.</p>`}
- else{const k=tab.k,own=(game.P.ward[k]||[WEAR_DEF[k]]).filter(o=>WEAR[k][o]),cur=wearOf(A,k),col=(k==='shirt'?A.topC:k==='pants'?A.botC:k==='shoes'?A.shoeC:'')||'#fbf6ec';
-  h=`<div class="cgrid g4">${own.map(o=>`<button class="ccell wc ${cur===o?'on':''}" data-k="${k}" data-v="${o}" aria-label="${WEAR[k][o]}">${wearIcon(k,o,col)}<span>${WEAR[k][o]}</span>${game.P.wNew.includes(k+':'+o)?'<i class="nb"></i>':''}</button>`).join('')}${locked(Math.max(2,8-own.length))}</div><p class="cnote">You start with the basics. Find more clothes as you play.</p>`}
+  else h=`<div class="pals">${R.pals.slice(0,BODY_START).map((p,i)=>strip(p,A.pal===i,`data-k="pal" data-v="${i}" aria-label="Palette ${i+1}"`)).join('')}</div>`}
+ else if(tab.k==='ocol'){const cur=outfitPalOf(A);h=`<div class="pals">${OUTFIT_PALS.slice(0,OUTFIT_START).map((p,i)=>strip(p,cur===i,`data-k="opal" data-v="${i}" aria-label="Outfit colours ${i+1}"`)).join('')}</div>`}
+ else{const k=tab.k,own=(game.P.ward[k]||[WEAR_DEF[k]]).filter(o=>WEAR[k][o]),cur=wearOf(A,k);
+  h=`<div class="cgrid g4">${own.map(o=>`<button class="ccell wc ${cur===o?'on':''}" data-k="${k}" data-v="${o}" aria-label="${WEAR[k][o]}"><i class="cpic"><img alt="" ${lazyWear(A,k,o)}></i><span>${WEAR[k][o]}</span>${game.P.wNew.includes(k+':'+o)?'<i class="nb"></i>':''}</button>`).join('')}</div>`}
  $('#crows').innerHTML=h;$('#crows').scrollTop=0;bar()}
 /* the blue scroll bar: always there, so you can see when there's more below */
 function bar(){const s=$('#crows'),t=$('#cthumb'),tr=$('#cbar'),H=tr.clientHeight,k=s.clientHeight/Math.max(1,s.scrollHeight),th=Math.max(28,H*Math.min(1,k));
