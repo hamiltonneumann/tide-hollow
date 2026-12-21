@@ -18,7 +18,7 @@ import { allHomes } from '../town/roles';
 export const sm=(t: number)=>t*t*(3-2*t),V2=new THREE.Vector3();
 export const SH={list:[] as any[],i:0,t:0,len:6};
 export function shotClear(ax: number,az: number,bx: number,bz: number,near: number){const d=Math.hypot(bx-ax,bz-az);if(isSwim(ax,az)&&groundY(ax,az)<-3)return true;
- for(let i=0;i<=12;i++){const u=i/12,x=ax+(bx-ax)*u,z=az+(bz-az)*u;if(d*(1-u)<near)break;for(const c of game.colliders){if(c.r>3)continue;if(Math.hypot(c.x-x,c.z-z)<c.r+(i<3?(c.g&&!c.obj?1.7:.6):.6))return false/* a tree's leaves spread past its trunk: keep the lens well clear */}}return true}
+ for(let i=0;i<=12;i++){const u=i/12,x=ax+(bx-ax)*u,z=az+(bz-az)*u;if(d*(1-u)<near)break;for(const c of game.colliders){if(c.r>3)continue;if(Math.hypot(c.x-x,c.z-z)<c.r+(i<3?(c.g&&!c.obj?c.crown||1.7:.6):.6))return false/* a tree's leaves spread past its trunk: keep the lens well clear */}}return true}
 export function shotAt(x: number,y: number,z: number,ang: number,d0: number,h: number,near: number){for(const d of[d0,d0*.75,d0*1.3])for(const k of[0,.35,-.35,.7,-.7,1.05,-1.05]){const a=ang+k,pt=(aa: number,dd: number)=>({x:x+Math.sin(aa)*dd,z:z+Math.cos(aa)*dd}),A=pt(a-.13,d+1.2),B=pt(a+.13,d-.6);
   if(!shotClear(A.x,A.z,x,z,near)||!shotClear(B.x,B.z,x,z,near))continue;const gy=(q: any)=>Math.max(groundY(q.x,q.z),0);
   return{a:[A.x,gy(A)+h,A.z],b:[B.x,gy(B)+h*.92,B.z],l:[x,y,z]}}return null}
@@ -45,16 +45,16 @@ export const CL=new THREE.Vector3(),camT=new THREE.Vector3(),camL=new THREE.Vect
 /* placed objects fade too (hamilton): lamps, fountains, bridges (a bridge checks a few spots along its length, and never while you're on it) */
 /* only tall things fade (hamilton): lamp posts; fountains, bridges and fences stay solid */
 export const fadeOn=new Map(),FADE_LO=.28,FADE_T=.45;
-export function fadeStart(g: any){const st={k:0,to:1,ms:[] as any[]};g.traverse((o: any)=>{if(!o.isMesh)return;const ol=!!o.userData.isOl,m0=o.material,mk=(m: any)=>{const f=m.clone();f.transparent=true;f.depthWrite=false;return f};
+export function fadeStart(g: any){const st={k:0,to:1,ms:[] as any[]};g.traverse((o: any)=>{if(!o.isMesh)return;const ol=!!o.userData.isOl,m0=o.material,mk=(m: any)=>{const f=m.clone();if(f.userData.dither)return f;/* plants dissolve in dots instead (flora/shader.ts) */f.transparent=true;f.depthWrite=false;return f};
  if(!ol)o.material=Array.isArray(m0)?m0.map(mk):mk(m0);else o.visible=false;/* outlines keep their own (shared, live) material and just hide */st.ms.push({o,m0,ol,op:([] as any[]).concat(m0).map(m=>m.opacity==null?1:m.opacity)})});return st}
 export function fadeEnd(st: any){for(const e of st.ms){if(e.ol){e.o.visible=true;continue}([] as any[]).concat(e.o.material).forEach(m=>m.dispose());e.o.material=e.m0}}
-export function fadeApply(st: any){const u=st.k*st.k*(3-2*st.k);for(const e of st.ms){if(e.ol){e.o.visible=false;continue}/* outline hulls can't be half see-through: they'd show as a solid shape through the faded walls */const a=1-(1-FADE_LO)*u;([] as any[]).concat(e.o.material).forEach((m,i)=>{m.opacity=e.op[i]*a;m.depthWrite=a>.75})}}
+export function fadeApply(st: any){const u=st.k*st.k*(3-2*st.k);for(const e of st.ms){if(e.ol){e.o.visible=false;continue}/* outline hulls can't be half see-through: they'd show as a solid shape through the faded walls */const a=1-(1-FADE_LO)*u;([] as any[]).concat(e.o.material).forEach((m,i)=>{m.opacity=e.op[i]*a;m.depthWrite=a>.75||!!m.userData.dither})}}
 export function objCands(){const L=[];for(const o of game.objList){const d=o.d;if(o.g&&d.k==='lamp')L.push([o.g,d.x,d.z,.75])}return L}
 export function inTheWay(C: THREE.Vector3,T: THREE.Vector3,x: number,z: number,r: number){const dx=T.x-C.x,dz=T.z-C.z,L=dx*dx+dz*dz||1,t=((x-C.x)*dx+(z-C.z)*dz)/L;if(t<=0||t>=.97)return false;return Math.hypot(C.x+dx*t-x,C.z+dz*t-z)<r}
 export function updateFade(dt: number){dt=Math.min(.1,dt||.016);const want=new Set();/* anything between the camera and you is see-through, always (hamilton); during a talk, Thomas too */
  if(game.me&&game.mode==='play'){const C=stage.cam.position,talk=!!(game.thomas&&game.thomas.talk>0);
-  const cand=[...game.trees.map(t=>[t.g,t.x,t.z,1.7*((t.g.scale&&t.g.scale.x)||1)]),...allHomes().map(h=>[h.g,h.x,h.z,2.4]),...(game.townhall?[[game.townhall.g,game.townhall.x,game.townhall.z,4.3]]:[]),...objCands()];
-  for(const[g,x,z,r]of cand)if(g&&((talk&&inTheWay(C,game.thomas!.pos,x,z,r))||inTheWay(C,game.me.pos,x,z,r)))want.add(g)}
+  const cand=[...game.trees.map(t=>[t.g,t.x,t.z,t.crown||1.7,!!t.lod/* a big crown right under the lens hides half the picture */]),...allHomes().map(h=>[h.g,h.x,h.z,2.4]),...(game.townhall?[[game.townhall.g,game.townhall.x,game.townhall.z,4.3]]:[]),...objCands()];
+  for(const[g,x,z,r,lens]of cand)if(g&&((talk&&inTheWay(C,game.thomas!.pos,x,z,r))||inTheWay(C,game.me.pos,x,z,r)||lens&&Math.hypot(C.x-x,C.z-z)<r+2.6))want.add(g)}
  for(const g of want){let st=fadeOn.get(g);if(!st){st=fadeStart(g);fadeOn.set(g,st)}st.to=1}
  for(const[g,st]of fadeOn){if(!want.has(g))st.to=0;const d=dt/FADE_T;st.k=st.to?Math.min(1,st.k+d):Math.max(0,st.k-d);
   if(!st.to&&st.k<=0||!g.parent){fadeEnd(st);fadeOn.delete(g)}else fadeApply(st)}}

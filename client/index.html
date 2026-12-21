@@ -311,6 +311,7 @@ html.hallrun #reactBar{bottom:calc(max(14px,var(--sb)) + 62px)}
 .trAdd:active:not(:disabled),.trSub:active:not(:disabled){transform:translateY(2px);box-shadow:none}.trAdd:disabled,.trSub:disabled{opacity:.35;cursor:default;filter:grayscale(.6)}
 .trTip{position:absolute;left:0;top:calc(100% + 6px);z-index:3;max-width:260px;background:var(--ink);color:#fff;font-size:13px;font-weight:700;line-height:1.25;padding:7px 10px;border-radius:10px;pointer-events:none;animation:nbPop .2s ease-out}.trTip::before{content:'';position:absolute;left:14px;top:-6px;border:6px solid transparent;border-top:0;border-bottom-color:var(--ink)}.trTip.up{top:auto;bottom:calc(100% + 6px)}.trTip.up::before{top:auto;bottom:-6px;border:6px solid transparent;border-bottom:0;border-top-color:var(--ink)}
 .trFoot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:6px 0 5px}.trFoot .btn{min-height:42px;font-size:16px;padding:6px 16px}.trFoot .btn.trGo{background:#ff5d5d;color:#fff;text-shadow:0 1.5px 0 var(--ink)}
+.trHold{position:relative;overflow:hidden;white-space:nowrap;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.trHold>span{position:relative;z-index:1}.trHold::before{content:'';position:absolute;inset:0;background:rgba(255,255,255,.55);transform:scaleX(0);transform-origin:left;pointer-events:none;transition:transform .18s ease-out}.trHold.held::before{transform:scaleX(1);transition:transform var(--holdms,.8s) linear}.trHold.trGo::before{background:rgba(58,35,66,.32)}.trHold:disabled{opacity:.55}
 html.short .trIc,html.short .trAdd,html.short .trSub,html.short .trBar{width:32px;height:32px}html.short .trBar{width:auto}html.short .trIc svg{width:24px;height:24px}html.short .ptr{gap:4px}html.short .trHead{font-size:15px;padding-bottom:3px}html.short .trHead b{font-size:16px}html.short .trFoot{padding:2px 0 5px}html.short .trFoot .btn{min-height:36px;font-size:15px;padding:4px 12px}
 #pFriend{margin-top:12px;align-self:flex-start;min-height:44px;padding:6px 16px;font-size:16px}
 #pFriend.ghost{background:#fff}
@@ -431,7 +432,7 @@ html.short #custom .cround{width:46px;height:46px}html.short #custom .ctab{width
 <div id="markArrow" class="hide"><svg viewBox="0 0 40 40"><path d="M36 20 12 6l5 14-5 14z" fill="#e8505b" stroke="#3a2342" stroke-width="3" stroke-linejoin="round"/></svg><span></span></div>
 
 <div id="title" class="hide">
-  <div id="ver">v0.45.0</div>
+  <div id="ver">v0.47.0</div>
   <div id="logo"><h1>Tidehollow</h1><p>A cosy island, a few good friends</p></div>
   <div id="tcard" class="card">
     <div id="tMain">
