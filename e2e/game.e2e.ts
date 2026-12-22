@@ -87,8 +87,9 @@ async function player(browser: Browser, name: string, path = '/?plants=0') {
 
 test('two players meet on one island', async ({ browser }) => {
   test.setTimeout(360_000); // two browsers on a software renderer are slow on CI
-  const A = await player(browser, 'Alpha'), B = await player(browser, 'Bravo'); // both signed in before either has an island to draw
+  const A = await player(browser, 'Alpha');
   await newIsland(A.page);
+  const B = await player(browser, 'Bravo'); // only now: two title screens drawing at once starve a slow machine
   const code = await A.page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('th_islands') || '{}')).find((k) => k !== 'DEMO'));
   expect(code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
 
