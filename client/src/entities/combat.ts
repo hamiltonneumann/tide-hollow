@@ -9,6 +9,7 @@
 // sends where they are ten times a second, plus each thing they do (swing, dodge, draw...) as it happens. Everyone else
 // sends the hits they land. Each player checks the strangers' swings against themselves. XP orbs from a defeated
 // stranger appear only for the player who landed the last hit.
+import { dropChar, slimChar } from './slim';
 import { allBroken, conditions, hitWith } from '../core/wear';
 import { loot, type Loot } from '../core/locks';
 import { stage } from '../render/stage';
@@ -144,9 +145,12 @@ function blast(x: number,y: number,z: number,ux: number,uz: number,cols: string[
 const bits: {m:THREE.Mesh;v:THREE.Vector3;w:THREE.Vector3;t:number;s0:THREE.Vector3}[]=[];
 /** Out of HP: the stranger bursts like a balloon into its pieces, which bounce and crumble away. */
 function popFoe(f: Foe,ux: number,uz: number){const c=f.c;unflash(f);c.g.updateMatrixWorld(true);const ctr=f.pos.clone();ctr.y+=.75;
- c.g.traverse((o: any)=>{if(!o.isMesh||o.userData.isOl||!o.visible||(o.material&&o.material.transparent))return;const m=new THREE.Mesh(o.geometry,o.material);o.matrixWorld.decompose(m.position,m.quaternion,m.scale);
-  const d=m.position.clone().sub(ctr);d.y=Math.abs(d.y)+.35;d.normalize();const s=3.5+Math.random()*4;m.castShadow=true;scene.add(m);
-  bits.push({m,v:new THREE.Vector3(d.x*s+ux*3,2.5+d.y*s+Math.random()*2,d.z*s+uz*3),w:new THREE.Vector3((Math.random()-.5)*14,(Math.random()-.5)*14,(Math.random()-.5)*14),t:-Math.random()*.25,s0:m.scale.clone()})});
+ const L: {g:THREE.BufferGeometry;m:THREE.Material;W:THREE.Matrix4;r:number}[]=[];/* the pieces it was built from (slim.ts), the biggest ones: the specks would only be lost in the dust */
+ for(const b of c.bits||[])L.push({g:b.g,m:b.m,W:new THREE.Matrix4().multiplyMatrices(b.at.matrixWorld,b.M),r:b.r});L.sort((a,b)=>b.r-a.r);L.length=Math.min(L.length,24);
+ c.g.traverse((o: any)=>{if(!o.isMesh||o.userData.isOl||o.userData.slim||!o.visible||(o.material&&o.material.transparent))return;L.push({g:o.geometry,m:o.material,W:o.matrixWorld,r:1})});
+ for(const q of L){const m=new THREE.Mesh(q.g,q.m);q.W.decompose(m.position,m.quaternion,m.scale);
+  const d=m.position.clone().sub(ctr);d.y=Math.abs(d.y)+.35;d.normalize();const s=3.5+Math.random()*4;m.castShadow=q.r>.12;scene.add(m);
+  bits.push({m,v:new THREE.Vector3(d.x*s+ux*3,2.5+d.y*s+Math.random()*2,d.z*s+uz*3),w:new THREE.Vector3((Math.random()-.5)*14,(Math.random()-.5)*14,(Math.random()-.5)*14),t:-Math.random()*.25,s0:m.scale.clone()})}
  c.g.visible=false;puff(f.pos.x,f.pos.z,f.cols[0],22);blast(ctr.x,ctr.y,ctr.z,ux,uz,f.cols,24);sfx('pop',Math.max(.4,sfxVol(f.pos.x,f.pos.z)),rr(.05))}
 function bitTick(dt: number){for(let i=bits.length-1;i>=0;i--){const b=bits[i],m=b.m;b.t+=dt;b.v.y-=20*dt;m.position.addScaledVector(b.v,dt);m.rotation.x+=b.w.x*dt;m.rotation.y+=b.w.y*dt;m.rotation.z+=b.w.z*dt;
   const gy=groundY(m.position.x,m.position.z)+.03;if(m.position.y<gy){m.position.y=gy;b.v.y*=-.35;b.v.x*=.55;b.v.z*=.55;b.w.multiplyScalar(.6)}
@@ -385,12 +389,12 @@ export function moveScale(){const c=game.me&&game.me.c;if(!c)return 1;return (c.
 /* ---------- strangers ---------- */
 function makeFoe(x: number,z: number,r: ()=>number,i: number,wk: FoeWeapon='sword',o=PLAIN(),look?: AreaFoe): Foe{const accent=WEAPON_ACCENT[wk];
  /* black ninjas (hamilton 2026-12-18): the ninja outfit over a random islander, with a headband in their weapon's colour */
- const app: any={...wearOutfit(randomApp(r,look?look.race:'human'),foeFit(wk,look?.fit),accent),kat:SPECIAL_BLADES.includes(wk)?wk:'',sword:wk!=='bow',dual:wk==='dual',brows:'mad'};if(look)foeCols(app,look.col,foeFit(wk,look.fit));const c=buildChar(app,'');c.g.scale.setScalar(o.size);/* they look cross */
+ const app: any={...wearOutfit(randomApp(r,look?look.race:'human'),foeFit(wk,look?.fit),accent),kat:SPECIAL_BLADES.includes(wk)?wk:'',sword:wk!=='bow',dual:wk==='dual',brows:'mad'};if(look)foeCols(app,look.col,foeFit(wk,look.fit));const c=slimChar(buildChar(app,''));c.g.scale.setScalar(o.size);/* they look cross */
  if(wk==='bow')setHeld(c,'bow');/* an archer carries its bow; the blades ride in their sheaths until drawn */
  scene.add(c.g);const bar=document.createElement('div');bar.className='fhp hide';bar.innerHTML='<b></b>';if(o.name){const n=document.createElement('i');n.textContent=o.name;bar.append(n);bar.classList.add('nm')}$('#app').appendChild(bar);
  const y=r()*Math.PI*2;return{c,pos:new THREE.Vector3(x,groundY(x,z),z),yaw:y,home:{x,z},hp:o.hp,o,st:'idle',t:0,wait:1+r()*3,tgt:null,sus:0,q:false,cd:1,stun:0,kb:{x:0,z:0},lost:0,side:r()<.5?-1:1,bar,glint:false,fl:0,plan:[],chain:0,dodge:0,dcd:0,jy:0,vy:0,i,who:null,cols:[app.topC,accent,app.skin,'#4a4452',accent],
   pers:{spd:(.88+r()*.3)*o.spd,agg:.5+r()*.7,flank:(r()<.5?-1:1)*(.25+r()*.5)},vel:{x:0,z:0},dash:0,hits:[],block:0,wk,en:FOE_EN.max,tired:false,slot:null,drawT:0,spam:[],retreat:0}}/* each one a bit different: quicker, pushier, comes at you from its own side */
-export function clearFoes(){clearSoul();for(const f of foes){scene.remove(f.c.g);f.bar.remove()}foes.length=0;campOf=null;for(const b of bits)scene.remove(b.m);bits.length=0;for(const o of orbs)scene.remove(o.g);orbs.length=0}
+export function clearFoes(){clearSoul();for(const f of foes){dropChar(f.c);f.bar.remove()}foes.length=0;campOf=null;for(const b of bits)scene.remove(b.m);bits.length=0;for(const o of orbs)scene.remove(o.g);orbs.length=0}
 /** A camp of three in a quiet spot away from where you arrive, the same spot every visit (seeded by the island's code). */
 /** An area's enemies: the ones placed there, in the same spots on every screen. */
 function spawnArea(key: string){clearFoes();campOf=key;const kinds: FoeWeapon[]=['sword','dual','dagger','bow'];

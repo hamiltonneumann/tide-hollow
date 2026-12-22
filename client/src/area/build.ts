@@ -1,5 +1,6 @@
 // Builds the area in AREA.doc: its ground and water, everything placed on it, its people, doors and chests.
 // The maker changes the document and calls syncArea, which only rebuilds what's different.
+import { dropChar, slimChar } from '../entities/slim';
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { mulberry, hash } from '../core/util';
@@ -109,7 +110,7 @@ function makeObj(o: AreaObj, p: Prop): Live | null {
 /* ---------- people ---------- */
 export const npcApp = (d: AreaNpc): any => fixApp({ ...randomApp(mulberry(hash(d.i))), ...d.app });
 function makeNpc(d: AreaNpc): LiveNpc {
-  const c = buildChar(npcApp(d), d.name), pos = new THREE.Vector3(d.x, 0, d.z);
+  const c = slimChar(buildChar(npcApp(d), d.name)), pos = new THREE.Vector3(d.x, 0, d.z);
   c.g.scale.setScalar(d.size); scene.add(c.g);
   // someone sitting takes the chair or bench they were put next to
   const spot = d.act === 'sit' ? game.seatSpots.filter(p => p.room.parent === islandG).map(p => ({ p, d: Math.hypot(p.x - d.x, p.z - d.z) })).sort((a, b) => a.d - b.d)[0] : null, sit = spot && spot.d < 1.2 ? spot.p : null;
@@ -118,7 +119,7 @@ function makeNpc(d: AreaNpc): LiveNpc {
   if (d.act === 'sit') c.emote = { k: 'sit', t: 0, ...(sit ? { seat: sit.y, lie: !!sit.lie } : {}) }; else if (d.act === 'dance' || d.act === 'wave') c.emote = { k: d.act, t: 0 };
   const L: LiveNpc = { id: d.i, sig: '', kind: 'npc', g: c.g, x: d.x, z: d.z, r: 9, d, c, pos, yaw: sit ? sit.yaw : d.r, sit, talk: 0,
     seat: () => { pos.y = landY(pos.x, pos.z); c.g.position.copy(pos); c.g.rotation.y = L.yaw; },
-    gone: () => { scene.remove(c.g); drop(game.colliders, col as any); drop(npcs, L); } };
+    gone: () => { dropChar(c); drop(game.colliders, col as any); drop(npcs, L); } };
   npcs.push(L);
   return L;
 }

@@ -1,5 +1,6 @@
 // Hired help: a mercenary who follows the player that hired them, everywhere, and joins their fights. Each player's own
 // game runs their mercenary (its blows, its health); everyone else sees it too, because it travels with the player's look.
+import { dropChar, slimChar } from '../entities/slim';
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { clamp } from '../core/util';
@@ -38,7 +39,7 @@ export function hire(n: LiveNpc, w: Work): void {
   save(); show(); toast(n.d.name + ' is with you now!'); sfx('tap', 1, 1.7);
 }
 export function sendHome(why = ' went home'): void { const m = myMerc(); if (!m) return; (game.P as any).merc = null; save(); show(); drop(myId()); toast(m.name + why); chip(); }
-function drop(id: string): void { const e = ents.get(id); if (!e) return; if (e.c.g.parent) puff(e.pos.x, e.pos.z, '#fff4dc', 10); scene.remove(e.c.g); ents.delete(id); }
+function drop(id: string): void { const e = ents.get(id); if (!e) return; if (e.c.g.parent) puff(e.pos.x, e.pos.z, '#fff4dc', 10); dropChar(e.c); ents.delete(id); }
 
 /** Mercenaries an enemy can go for: whose they are, and where. */
 export function mercTargets(): { id: string; pos: THREE.Vector3 }[] { return [...ents].filter(([, e]) => e.ko <= 0).map(([id, e]) => ({ id: 'm:' + id, pos: e.pos })); }
@@ -52,7 +53,7 @@ export function mercHit(x: number, z: number, yaw: number, reach: number, dmg: n
 }
 
 function make(id: string, a: any, name: string, size: number, wk: string, key: string, o: THREE.Vector3, yaw: number): Ent {
-  const c = buildChar({ ...a, sword: wk !== 'dagger', dual: wk === 'dual', kat: SPECIAL_BLADES.includes(wk) ? wk : '' }, name), pos = new THREE.Vector3(o.x - Math.sin(yaw) * 1.4, o.y, o.z - Math.cos(yaw) * 1.4);
+  const c = slimChar(buildChar({ ...a, sword: wk !== 'dagger', dual: wk === 'dual', kat: SPECIAL_BLADES.includes(wk) ? wk : '' }, name)), pos = new THREE.Vector3(o.x - Math.sin(yaw) * 1.4, o.y, o.z - Math.cos(yaw) * 1.4);
   c.g.scale.setScalar(clamp(size || 1, .5, 2)); scene.add(c.g); puff(pos.x, pos.z, '#fff4dc', 10); const e: Ent = { c, pos, yaw, wk, key, cd: .5, n: 0, calm: 9, ko: 0, kb: { x: 0, z: 0 } }; ents.set(id, e); return e;
 }
 const turn = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * Math.min(1, k);
@@ -100,13 +101,13 @@ function ask(): void {
 }
 
 export function mercTick(dt: number): void {
-  if (game.mode !== 'play' || !game.me) { for (const id of [...ents.keys()]) { scene.remove(ents.get(id)!.c.g); ents.delete(id); } chip(); return; }
+  if (game.mode !== 'play' || !game.me) { for (const id of [...ents.keys()]) { dropChar(ents.get(id)!.c); ents.delete(id); } chip(); return; }
   const m = myMerc(), here = new Set<string>(), one = (id: string, o: THREE.Vector3, yaw: number, a: any, name: string, size: number, wk: string, mine: Merc | null) => {
-    here.add(id); const key = name + wk + (a?.race || '') + (a?.shirt || '') + (a?.topC || ''); let e = ents.get(id); if (e && e.key !== key) { scene.remove(e.c.g); ents.delete(id); e = undefined; } if (!e) e = make(id, a, name, size, HOW[wk] ? wk : 'sword', key, o, yaw); tickOne(e, o, yaw, mine, dt);
+    here.add(id); const key = name + wk + (a?.race || '') + (a?.shirt || '') + (a?.topC || ''); let e = ents.get(id); if (e && e.key !== key) { dropChar(e.c); ents.delete(id); e = undefined; } if (!e) e = make(id, a, name, size, HOW[wk] ? wk : 'sword', key, o, yaw); tickOne(e, o, yaw, mine, dt);
   };
   if (m && m.until && Date.now() > m.until) sendHome('\'s time is up. They went home.');
   else if (m) { if (!(game.P.app as any).merc) show(); if (!game.indoor && !game.hall) one(myId(), game.me.pos, game.me.yaw, m.a, m.name, m.size, m.wk, m); if ((saveT += dt) > 10) { saveT = 0; save(); } }
   for (const b of game.bots as any[]) { const q = b.app?.merc; if (q && b.net && !b.inside && b.pos && q.a && typeof q.a === 'object') one(b.id, b.pos, b.c.g.rotation.y, q.a, String(q.n || '').slice(0, 20), +q.s || 1, String(q.w), null); }
-  for (const id of [...ents.keys()]) if (!here.has(id)) { scene.remove(ents.get(id)!.c.g); ents.delete(id); }
+  for (const id of [...ents.keys()]) if (!here.has(id)) { dropChar(ents.get(id)!.c); ents.delete(id); }
   chip();
 }
