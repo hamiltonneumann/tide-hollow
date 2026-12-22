@@ -71,7 +71,8 @@ test('sign up, make an island, play, leave and rejoin', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-async function player(browser: Browser, name: string, path = '/') {
+/** One of two players on the same machine: thin grass (the game's own lowest setting), because these tests are about playing together. */
+async function player(browser: Browser, name: string, path = '/?plants=0') {
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } });
   const page = await ctx.newPage();
   const net = { binIn: 0, binOut: 0, kinds: new Set<string>() };
@@ -86,12 +87,11 @@ async function player(browser: Browser, name: string, path = '/') {
 
 test('two players meet on one island', async ({ browser }) => {
   test.setTimeout(360_000); // two browsers on a software renderer are slow on CI
-  const A = await player(browser, 'Alpha');
+  const A = await player(browser, 'Alpha'), B = await player(browser, 'Bravo'); // both signed in before either has an island to draw
   await newIsland(A.page);
   const code = await A.page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('th_islands') || '{}')).find((k) => k !== 'DEMO'));
   expect(code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
 
-  const B = await player(browser, 'Bravo');
   await B.page.click('#bJoin');
   await B.page.fill('#iCode', code!);
   await B.page.click('#bGo');
@@ -167,10 +167,9 @@ test('sword: draw, sneak up behind a stranger and strike', async ({ browser }) =
 
 test('co-op: two players see and fight the same strangers', async ({ browser }) => {
   test.setTimeout(360_000);
-  const A = await player(browser, 'Hosta', '/?debug');
+  const A = await player(browser, 'Hosta', '/?debug&plants=0'), B = await player(browser, 'Guesto', '/?debug&plants=0');
   await newIsland(A.page);
   const code = await A.page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('th_islands') || '{}')).find((k) => k !== 'DEMO'));
-  const B = await player(browser, 'Guesto', '/?debug');
   await B.page.click('#bJoin');
   await B.page.fill('#iCode', code!);
   await B.page.click('#bGo');
