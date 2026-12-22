@@ -25,7 +25,7 @@ async function arrive(page: Page) {
   await expect(async () => {
     for (const sel of ['#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) {
       const b = page.locator(sel).last();
-      if (await b.count()) await b.click({ timeout: 8000 }).catch(() => {});
+      if (await b.count()) await b.click({ timeout: 20_000 }).catch(() => {});
     }
     await expect(page.locator('#title')).toBeHidden({ timeout: 1000 });
     await expect(page.locator('#custom')).toBeHidden({ timeout: 1000 });
@@ -167,8 +167,9 @@ test('sword: draw, sneak up behind a stranger and strike', async ({ browser }) =
 
 test('co-op: two players see and fight the same strangers', async ({ browser }) => {
   test.setTimeout(360_000);
-  const A = await player(browser, 'Hosta', '/?debug&plants=0'), B = await player(browser, 'Guesto', '/?debug&plants=0');
+  const A = await player(browser, 'Hosta', '/?debug&plants=0');
   await newIsland(A.page);
+  const B = await player(browser, 'Guesto', '/?debug&plants=0'); // only now: a second title screen drawing on the same slow machine kept the first player's clicks from landing
   const code = await A.page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('th_islands') || '{}')).find((k) => k !== 'DEMO'));
   await B.page.click('#bJoin');
   await B.page.fill('#iCode', code!);
