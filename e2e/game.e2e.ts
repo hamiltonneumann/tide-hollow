@@ -69,7 +69,7 @@ test('sign up, make an island, play, leave and rejoin', async ({ page }) => {
 });
 
 async function player(browser: Browser, name: string, path = '/') {
-  const ctx = await browser.newContext({ viewport: { width: 1000, height: 600 } });
+  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } });
   const page = await ctx.newPage();
   const net = { binIn: 0, binOut: 0, kinds: new Set<string>() };
   page.on('websocket', (ws) => {
@@ -195,7 +195,7 @@ test('co-op: two players see and fight the same strangers', async ({ browser }) 
 });
 
 test('player traits: level up, spend skill points by holding Spend', async ({ browser }) => {
-  const ctx = await browser.newContext({ viewport: { width: 1000, height: 600 } }); const page = await ctx.newPage();
+  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }); const page = await ctx.newPage();
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
   await page.goto('/?debug');

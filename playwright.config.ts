@@ -17,6 +17,7 @@ export default defineConfig({
   use: {
     baseURL: `http://127.0.0.1:${PORT}/`,
     trace: 'off',
+    viewport: { width: 844, height: 390 }, // an iPhone on its side: what the game is made for, and far less to draw on machines with no graphics card
     screenshot: 'only-on-failure',
     // WebGL in headless Chromium without a GPU
     launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] },
