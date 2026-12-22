@@ -37,8 +37,18 @@ export function greatswordMesh(){const g=new THREE.Group(),steel=tm('#dfe6ef'),g
  const f=mesh(new THREE.BoxGeometry(.03,.034,.66),tm('#9fabbb'),false);f.position.z=.52;g.add(f);
  const tg=new THREE.ConeGeometry(.0884,.17,4);tg.rotateY(Math.PI/4);tg.scale(1,1,.21);tg.rotateX(Math.PI/2);const tip=mesh(tg,steel);tip.position.z=1.065;g.add(tip);
  const end=new THREE.Object3D();end.position.z=1.12;g.add(end);g.userData.tip=end;return g}
+/** The pirate's cutlass: a short, broad, curved blade that widens towards the tip, under a gold basket guard. */
+export function cutlassMesh(){const g=new THREE.Group(),L=.76,gold=tm('#ffc93c'),pts: THREE.Vector2[]=[],edge: THREE.Vector2[]=[],bend=(t: number)=>-.15*t*t,wide=(t: number)=>.042+.03*Math.sin(Math.min(1,t*1.15)*Math.PI*.62);
+ const grip=mesh(new THREE.CylinderGeometry(.027,.03,.22,8),tm('#7a2f3a'));grip.rotation.x=Math.PI/2;grip.position.z=0;g.add(grip);const pom=mesh(SPH,gold);pom.scale.setScalar(.042);pom.position.z=-.13;g.add(pom);
+ const guard=mesh(new THREE.CylinderGeometry(.095,.095,.026,18),gold);guard.rotation.x=Math.PI/2;guard.position.z=.12;g.add(guard);
+ const bow=mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(.08,0,.12),new THREE.Vector3(.115,0,.03),new THREE.Vector3(.08,0,-.08),new THREE.Vector3(.01,0,-.13)]),14,.018,6),gold);g.add(bow);/* the knuckle guard */
+ for(let k=0;k<=10;k++){const t=k/10;pts.push(new THREE.Vector2(bend(t)+wide(t)*(k===10?.1:1),.13+L*t))}for(let k=9;k>=0;k--){const t=k/10;pts.push(new THREE.Vector2(bend(t)-wide(t)*(k>7?.62:.85),.13+L*t))}
+ for(let k=0;k<=9;k++){const t=k/10;edge.push(new THREE.Vector2(bend(t)+wide(t)+.001,.13+L*t))}for(let k=9;k>=0;k--){const t=k/10;edge.push(new THREE.Vector2(bend(t)+wide(t)-.024,.13+L*t))}
+ const slab=(p: THREE.Vector2[],d: number)=>{const q=new THREE.ExtrudeGeometry(new THREE.Shape(p),{depth:d,bevelEnabled:false});q.translate(0,0,-d/2);q.rotateX(Math.PI/2);return q};
+ g.add(mesh(slab(pts,.024),tm('#eef3fa')));g.add(mesh(slab(edge,.028),tm('#b9c6d6'),false));
+ const end=new THREE.Object3D();end.position.set(bend(1),0,.13+L);g.add(end);g.userData.tip=end;return g}
 /** The special blades that replace the sword in its sheath: their model, and the sheath's size and colours. */
-const SPECIAL: Record<string,{make:()=>THREE.Group;w:number;l:number;col:string;band:string}>={katana:{make:katanaMesh,w:.085,l:.86,col:'#c8323c',band:'#fbf6ec'},greatsword:{make:greatswordMesh,w:.15,l:.92,col:'#2f4a7a',band:'#7a4a28'}};
+const SPECIAL: Record<string,{make:()=>THREE.Group;w:number;l:number;col:string;band:string}>={katana:{make:katanaMesh,w:.085,l:.86,col:'#c8323c',band:'#fbf6ec'},greatsword:{make:greatswordMesh,w:.15,l:.92,col:'#2f4a7a',band:'#7a4a28'},cutlass:{make:cutlassMesh,w:.15,l:.7,col:'#5a3446',band:'#e8433f'}};
 /** Which blade is in the sheath: the sword (''), or a special one. Each is built the first time it's needed. */
 export function setBlade(c: any,kind: string){if(!SPECIAL[kind])kind='';if(!c.sword||!c.swBack||(c.kat||'')===kind)return;c.kat=kind;const S=c.sword,B=c.swBack;
  if(!S.userData.sets){const o=new THREE.Group();o.add(...S.children.slice());S.add(o);const bs=new THREE.Group();bs.add(...B.children.filter((q: any)=>q!==S));B.add(bs);S.userData.sets={'':{blade:o,sheath:bs,tip:S.userData.tip}}}

@@ -16,7 +16,7 @@ import { scene, cam } from '../render/scene';
 import { buildChar, animChar, startAct, setHeld } from './character';
 import { randomApp, wearOutfit, WEAPON_ACCENT, SPECIAL_BLADES, foeFit, foeCols } from './appearance';
 import { setBlade, swordToHand, swordToBack, sword2ToHand, SW, arrowMesh } from './sword';
-import { mulberry, hash, clamp, $ } from '../core/util';
+import { mulberry, hash, clamp, $, energyColor } from '../core/util';
 import { resolve, edge, hitTree } from './player';
 import { walkable, polar, spawnPt, toSpawn } from '../world/grid';
 import { isSwim, groundY } from '../world/terrain';
@@ -53,12 +53,12 @@ export const TUNE={
  lowHP:.35,lowDodge:2.2,/* hurt badly: much dodgier */hurtStun:.5,lockOn:5.5,lockFar:22,/* a locked-on stranger stays locked until it's this far off */weaponDrop:.12,/* a beaten stranger drops its weapon this often */spamN:3,spamWin:1.6,/* this many swings at it this fast: it backs off */slamR:2.9,slamX:1.35,/* the jump attack: reach of the shockwave and its damage against a swing 3 *//* your swing turns to a stranger this close and dashes in */dashSpd:16,searchFor:3.2,/* an unseen archer's arrow: seconds spent looking around *//* their hits hold you this long */coins:[1,5],/* dropped when beaten */hear:12/* others this close join a fight at once */};
 /** The blades: their swing moves, damage for swings 1 to 3, energy per swing (times the usual) and size in the hand. */
 const BLADE: Record<string,{pre:string;dmg:number[];cost:number;scale:number;fx:number}>={
- sword:{pre:'sw',dmg:[0,12,12,18],cost:1,scale:1.2,fx:2},/* longer and heavier: more damage, more energy */katana:{pre:'sw',dmg:[0,15,15,23],cost:1.25,scale:1.2,fx:2},greatsword:{pre:'sw',dmg:[0,20,20,31],cost:1.7,scale:1.25,fx:2},dual:{pre:'dw',dmg:[0,9,9,15],cost:.75,scale:1.2,fx:12},dagger:{pre:'dg',dmg:[0,4,4,7],cost:.55,scale:.7,fx:16}};
+ sword:{pre:'sw',dmg:[0,12,12,18],cost:1,scale:1.2,fx:2},/* longer and heavier: more damage, more energy */katana:{pre:'sw',dmg:[0,15,15,23],cost:1.25,scale:1.2,fx:2},greatsword:{pre:'sw',dmg:[0,20,20,31],cost:1.7,scale:1.25,fx:2},cutlass:{pre:'sw',dmg:[0,13,13,20],cost:.95,scale:1.2,fx:2},dual:{pre:'dw',dmg:[0,9,9,15],cost:.75,scale:1.2,fx:12},dagger:{pre:'dg',dmg:[0,4,4,7],cost:.55,scale:.7,fx:16}};
 /** What strangers fight with (hamilton): each carries one, picked at random. dmg per blow (or arrow), reach of a swing,
  *  how fast it moves, how soon it swings again, how often it strings a combo and how eager it is to dodge. */
-export type FoeWeapon='sword'|'katana'|'greatsword'|'dual'|'dagger'|'bow';
+export type FoeWeapon='sword'|'katana'|'greatsword'|'cutlass'|'dual'|'dagger'|'bow';
 export const FOE_W: Record<FoeWeapon,{dmg:[number,number];reach:number;spd:number;cd:number;combo:number;dodge:number;scale:number}>={
- sword:{dmg:[7,10],reach:2.2,spd:1,cd:1,combo:1,dodge:1,scale:1.2},katana:{dmg:[10,14],reach:2.5,spd:.95,cd:1.25,combo:1.1,dodge:.7,scale:1.2},greatsword:{dmg:[13,18],reach:2.6,spd:.85,cd:1.6,combo:.8,dodge:.35,scale:1.25},dual:{dmg:[5,8],reach:2.1,spd:1.02,cd:.75,combo:2,dodge:1,scale:1.15},
+ sword:{dmg:[7,10],reach:2.2,spd:1,cd:1,combo:1,dodge:1,scale:1.2},katana:{dmg:[10,14],reach:2.5,spd:.95,cd:1.25,combo:1.1,dodge:.7,scale:1.2},greatsword:{dmg:[13,18],reach:2.6,spd:.85,cd:1.6,combo:.8,dodge:.35,scale:1.25},cutlass:{dmg:[8,12],reach:2.1,spd:1.05,cd:.95,combo:1.4,dodge:.9,scale:1.2},dual:{dmg:[5,8],reach:2.1,spd:1.02,cd:.75,combo:2,dodge:1,scale:1.15},
  dagger:{dmg:[4,7],reach:1.9,spd:1.12,cd:.6,combo:1.3,dodge:1.5,scale:.7},bow:{dmg:[8,12],reach:0,spd:.95,cd:1,combo:0,dodge:1.3,scale:1}};
 /** A stranger's energy: running drains it, sprinting fast; empty, it's worn out (slow, no swings) until it's back to FOE_EN.rest. */
 const FOE_EN={max:100,sprint:16,run:5,swing:12,shot:18,regen:26,rest:65,tiredSpd:2.2};
@@ -549,7 +549,7 @@ function barTick(){for(const f of foes){const show=f.st!=='dead'&&f.hp<f.o.hp&&f
   V.set(f.pos.x,f.pos.y+.3+1.75*f.o.size,f.pos.z).project(cam);if(V.z>1){f.bar.classList.add('hide');continue}f.bar.classList.remove('hide');f.bar.style.left=(V.x*.5+.5)*gW()+'px';f.bar.style.top=(-V.y*.5+.5)*gH()+'px';(f.bar.firstChild as HTMLElement).style.width=(f.hp/f.o.hp*100).toFixed(1)+'%'}
  let e=$('#enBar');if(!e){e=document.createElement('div');e.id='enBar';e.innerHTML='<b></b>';$('#app').appendChild(e)}const me=game.me;
  if(!me||game.mode!=='play'||(ME.en>=TUNE.enMax&&!ME.tired)){e.classList.add('hide');return}V.set(me.pos.x,me.pos.y+2.2,me.pos.z).project(cam);
- e.classList.remove('hide');e.classList.toggle('tired',ME.tired);e.style.left=(V.x*.5+.5)*gW()+'px';e.style.top=(-V.y*.5+.5)*gH()+'px';e.style.setProperty('--p',(Math.max(0,ME.en)/TUNE.enMax*100).toFixed(1))}
+ e.classList.remove('hide');e.classList.toggle('tired',ME.tired);e.style.left=(V.x*.5+.5)*gW()+'px';e.style.top=(-V.y*.5+.5)*gH()+'px';const p=Math.max(0,ME.en)/TUNE.enMax;e.style.setProperty('--p',(p*100).toFixed(1));e.style.setProperty('--c',energyColor(p))}
 export function combatTick(dt: number,raw=dt){for(const f of foes){if(f.fl>0){f.fl-=raw;if(f.fl<=0)unflash(f)}
   if(f.block>0){f.block-=dt;if(f.block<=0){f.block=0;f.cd=0;f.chain=1+(Math.random()<.5?1:0)}}}/* guard down: straight into a counter */bitTick(dt);weaponClock();
  const code=!game.island||game.mode==='title'||game.mode==='maker'?null:AREA.on?'area:'+AREA.id+':'+AREA.rev:game.island.code;if(code!==campOf){if(code)AREA.on?spawnArea(code):spawnCamp(code);else clearFoes()}

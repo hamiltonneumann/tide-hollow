@@ -5,6 +5,7 @@ import { ITEM_ID, ID_ITEM } from '../src/entities/actions';
 import { WEAR, OUTFITS } from '../src/entities/appearance';
 import { ICON, INAME } from '../src/ui/icons';
 import { GN } from '../src/world/ground';
+import { energyColor } from '../src/core/util';
 
 const heights = (s: string) => { const o = new Float32Array((GN + 1) * (GN + 1)); unpackHeights(s, o); return o; }, kinds = (s: string) => { const o = new Uint8Array(GN * GN); unpackKinds(s, o); return o; }, waters = (s: unknown) => { const o = new Float32Array(GN * GN); unpackWater(s as any, o); return o; };
 
@@ -80,5 +81,16 @@ describe('backpacks', () => {
     expect(fitPack(['map', null, 'sword'], 7)[0].slice(0, 3)).toEqual(['map', null, 'sword']);
     expect(fitPack([null, null, null, 'map', null, 'sword'], 2)).toEqual([['map', 'sword'], []]);
     expect(fitPack(['map', 'sword', 'camera'], 2)).toEqual([['map', 'sword'], ['camera']]);
+  });
+});
+
+describe('the pirate pack', () => {
+  it('keeps a pirate enemy, a hired pirate and the cutlass', () => {
+    expect(tidyFoe({ i: 'a', k: 'cutlass', x: 0, z: 0 })!.k).toBe('cutlass'); expect(ID_ITEM[ITEM_ID.cutlass]).toBe('cutlass'); expect(ICON.cutlass && INAME.cutlass).toBeTruthy();
+    for (const k of ['captain', 'pirate']) for (const [slot, id] of Object.entries(OUTFITS[k].wear)) expect(WEAR[slot][id]).toBeTruthy();
+    for (const [slot, set] of Object.entries(WEAR)) for (const id of Object.keys(set)) expect(`w:${slot}:${id}`).toMatch(/^[a-zA-Z:]{2,16}$/);
+  });
+  it('fades the energy ring from green to yellow to red', () => {
+    expect(energyColor(1)).toBe('rgb(95,207,82)'); expect(energyColor(.5)).toBe('rgb(255,201,60)'); expect(energyColor(0)).toBe('rgb(255,75,75)');
   });
 });

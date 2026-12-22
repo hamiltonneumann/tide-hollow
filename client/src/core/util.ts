@@ -45,3 +45,5 @@ export function onFigure(px: number, py: number, fx: number, fy: number, hx: num
   const h = Math.abs(fy - hy), half = Math.max(pad + 8, h * .45), cx = (fx + hx) / 2;
   return Math.abs(px - cx) <= half && py >= Math.min(fy, hy) - pad && py <= Math.max(fy, hy) + pad * .6;
 }
+/** The energy ring's colour (hamilton 2026-12-21): green when full, through yellow at half, to red when nearly empty. */
+export function energyColor(p: number){const stops=[[.1,255,75,75],[.5,255,201,60],[.9,95,207,82]],q=Math.max(.1,Math.min(.9,p)),i=q<.5?0:1,[a,...A]=stops[i],[b,...B]=stops[i+1],k=(q-a)/(b-a);return`rgb(${A.map((v,j)=>Math.round(v+(B[j]-v)*k)).join(',')})`}
