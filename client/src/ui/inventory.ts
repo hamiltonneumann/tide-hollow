@@ -1,4 +1,5 @@
 /* Inventory (phase 2 split from main.ts, code moved verbatim): pockets and backpack, equipping, dropping and picking up items, XP. */
+import { isPack, fitPack, packByItem, packByWorn, slotsOf } from '../core/packs';
 import { AREA } from '../area/state';
 import * as THREE from 'three';
 import { game } from '../core/state';
@@ -35,11 +36,13 @@ export function gainXP(n: number){game.P.xp+=n;let up=false;while(game.P.xp>=nee
  if(up){toast('Level up! You are now level '+shownLv(game.P.level));puff(game.me!.pos.x,game.me!.pos.z,'#ffc93c',20);if(game.me){flashChar(game.me.c,'#4a9bff',3,.09,.09);shimmer(()=>game.me?game.me.pos:null)}save('level up',true);renderHUD()}
  else{renderMyBars();store.set('th_player',game.P)}}
 export let bagOpen=false,emOpen=false;
-/** Backpacks: the starter one opens 4 slots, the big one 7. Worn, P.pack names which ('brown' or 'big'). */
-export const isPack=(k: any)=>k==='backpack'||k==='bigpack';
-export const packSize=()=>game.P.pack==='big'?7:game.P.pack?4:0;
-const packItem=()=>game.P.pack==='big'?'bigpack':'backpack';
+/** Backpacks come in several sizes (core/packs.ts). Worn, P.pack names which one. */
+export { isPack };
+export const packSize=()=>slotsOf(game.P.pack);
+const packItem=()=>packByWorn(game.P.pack)?.item||'backpack';
 export const slotOpen=(i: number)=>i<POCKETS||i<POCKETS+packSize();
+/** Everything you're carrying: pockets, then backpack. */
+export const bagOf=(): (string|null)[]=>[...game.P.inv,...(game.P.packInv||[])];
 export function freeSlot(){for(let i=0;i<INV_N;i++)if(slotOpen(i)&&!game.P.inv[i])return i;return-1}
 /* the inventory button shows what you're holding, else your backpack, else nothing (an empty dashed box) */
 /* new items (hamilton): a dot on the inventory button, and on the item itself while the inventory is open; seen once you close it, tap it or hold it */
@@ -48,10 +51,14 @@ export function invKnown(){const k=new Set([...game.P.inv,...(game.P.packInv||[]
 export function noteInv(){const cur=invKnown();game.P.newI=(game.P.newI||[]).filter((k)=>cur.has(k)&&k!==game.P.eq);if(game.invSnap)for(const k of cur)if(!game.invSnap.has(k)&&k!==game.P.eq&&!game.P.newI.includes(k!))game.P.newI.push(k!);game.invSnap=cur}
 export function renderBagIcon(){noteInv();/* what you hold fills the button; else the worn pack; solid while the pack is on, dashed without it */const b=$('#bBag'),h=game.P.eq&&ICON[game.P.eq]?game.P.eq:null;b.innerHTML=h?ICON[h]+(h==='fruit'?'<i class="cnt">'+(game.P.fruit||0)+'</i>':''):game.P.pack?ICON[packItem()]:'';b.classList.toggle('worn',!!game.P.pack);b.classList.toggle('nopack',!game.P.pack&&!h);b.setAttribute('aria-label','Inventory');b.title='Inventory';if(game.P.newI!.length&&!bagOpen)b.insertAdjacentHTML('beforeend','<i class="nb" aria-hidden="true"></i>')}
 export function renderBag(){noteInv();const cell=(i: number)=>{const k=game.P.inv[i];return k?`<button data-slot="${i}" class="slot full ${game.P.eq===k||(k==='map'&&game.mapOpen)?'on':''}" data-item="${k}" aria-label="${INAME[k]}${game.P.newI!.includes(k)?', new':''}${game.P.eq===k?', holding: tap to put away':''}" title="${INAME[k]}">${ICON[k]}${k==='fruit'?'<i class="cnt">'+(game.P.fruit||0)+'</i>':''}${game.P.newI!.includes(k)?'<i class="nb" aria-hidden="true"></i>':''}</button>`:`<div class="slot" data-slot="${i}" aria-hidden="true"></div>`};
- $('#bag').innerHTML=cell(0)+cell(1)+(game.P.pack?'<div class="bsep" aria-hidden="true"></div>'+Array.from({length:packSize()},(_,n)=>POCKETS+n).map(cell).join(''):'');renderBagIcon()}
+ $('#bag').innerHTML=cell(0)+cell(1)+(game.P.pack?'<div class="bsep" aria-hidden="true"></div><div class="bpk" style="--bc:'+(packSize()>7?Math.min(7,Math.ceil(packSize()/2)):packSize())+'">'+Array.from({length:packSize()},(_,n)=>POCKETS+n).map(cell).join('')+'</div>':'');renderBagIcon()}
 export function renderEq(){renderBagIcon();const c=$('#eqChip'),show=game.mode==='play'&&(!!game.P.eq||game.mapOpen)&&!bagOpen&&game.P.eq!=='sign'&&!game.hall;c.setAttribute('aria-label',game.mapOpen?'Put the map away':'Put away');c.classList.toggle('hide',!show);document.documentElement.classList.toggle('camon',game.P.eq==='camera');$('#bBag').classList.toggle('on',bagOpen)}
+/** Tapping another backpack while wearing one trades them: your things move across and the old one takes its place. */
+export function swapPack(i: number){const P=game.P,k=P.inv[i],old=packItem(),next=packByItem(k);if(!next)return;const inv=P.inv.slice();inv[i]=old;const [fit,over]=fitPack(inv.slice(POCKETS),next.slots);
+ if(over.length){toast('Your things won\'t fit in the '+next.name.toLowerCase());return}
+ P.inv=Array.from({length:INV_N},(_,n)=>n<POCKETS?inv[n]:fit[n-POCKETS]||null);P.pack=next.worn;P.app.pack=P.pack;save('backpack swapped',true);if(game.me){makeMe();NET.send({t:'look',app:P.app,name:P.username})}renderBag();placeBag();tapSound()}
 /* putting the backpack on: it leaves your pockets, shows on your back and opens 4 more slots */
-export function wearPack(ground?: boolean | undefined,kind?: string){const i=kind?game.P.inv.indexOf(kind):game.P.inv.findIndex(isPack);if((i<0&&!ground)||game.P.pack)return;const k=kind||(i>=0?game.P.inv[i]:'backpack');if(i>=0&&!ground)game.P.inv[i]=null;game.P.pack=k==='bigpack'?'big':'brown';game.P.app.pack=game.P.pack;const pi=game.P.packInv||[];for(let n=0;n<packSize();n++)game.P.inv[POCKETS+n]=pi[n]||null;game.P.packInv=null;save('backpack on',true);
+export function wearPack(ground?: boolean | undefined,kind?: string){const i=kind?game.P.inv.indexOf(kind):game.P.inv.findIndex(isPack);if(i<0&&!ground)return;if(game.P.pack){if(i>=0&&!ground)swapPack(i);return}const k=kind||(i>=0?game.P.inv[i]:'backpack');if(i>=0&&!ground)game.P.inv[i]=null;game.P.pack=packByItem(k)?.worn||'brown';game.P.app.pack=game.P.pack;const [fit,over]=fitPack(game.P.packInv||[],packSize());for(let n=0;n<packSize();n++)game.P.inv[POCKETS+n]=fit[n]||null;game.P.packInv=null;if(over.length)spawnDrops(over);/* a smaller pack than the one they came out of */save('backpack on',true);
  if(game.me){makeMe();NET.send({t:'look',app:game.P.app,name:game.P.username})}renderBagIcon();renderBag();tapSound();const bb=$('#bBag');bb.classList.remove('boing');void bb.offsetWidth;bb.classList.add('boing');setTimeout(()=>bb.classList.remove('boing'),400);
  if(!bagOpen)toggleBag(true)}
 export function packOff(){/* shared by taking the backpack off and dropping it: what's inside goes with it */
@@ -62,7 +69,7 @@ export function unwearPack(j: number){const pk=packItem(),inside=packOff();if(!i
 export function dropWornPack(){if(game.indoor){toast('Drop things outside');renderBag();return}const pk=packItem(),inside=packOff();if(!inside)return;save('backpack dropped',true);spawnDrops([pk,...inside.filter(Boolean)]);renderBagIcon();renderBag()}
 export function toggleBag(v?: boolean){const was=bagOpen;bagOpen=v===undefined?!bagOpen:v;if(was&&!bagOpen&&game.P.newI&&game.P.newI.length){game.P.newI=[];store.set('th_player',game.P)}if(bagOpen&&!$('#chatBar').classList.contains('hide'))closeChat();renderBag();$('#bag').classList.toggle('hide',!bagOpen);document.documentElement.classList.toggle('bagopen',bagOpen);renderEq();placeBag()}
 /* the bag sits right next to the backpack button, and steps left past any other buttons out along the bottom (hamilton) */
-export function placeBag(){const bg=$('#bag');if(!bagOpen||bg.classList.contains('hide'))return;let left=innerWidth;for(const id of['#bBag','#eqChip','#bRot']){const e=$(id);if(!e||e.classList.contains('hide')||getComputedStyle(e).display==='none')continue;const r=e.getBoundingClientRect();if(r.width&&r.bottom>innerHeight-140)left=Math.min(left,r.left)}if(left<innerWidth){const rt=innerWidth-left+10;bg.style.right=rt+'px';bg.style.maxWidth=Math.max(160,innerWidth-rt-12)+'px'}}
+export function placeBag(){const bg=$('#bag');if(!bagOpen||bg.classList.contains('hide'))return;document.documentElement.style.setProperty('--bagh',bg.offsetHeight+'px');let left=innerWidth;for(const id of['#bBag','#eqChip','#bRot']){const e=$(id);if(!e||e.classList.contains('hide')||getComputedStyle(e).display==='none')continue;const r=e.getBoundingClientRect();if(r.width&&r.bottom>innerHeight-140)left=Math.min(left,r.left)}if(left<innerWidth){const rt=innerWidth-left+10;bg.style.right=rt+'px';bg.style.maxWidth=Math.max(160,innerWidth-rt-12)+'px'}}
 addEventListener('resize',()=>placeBag())
 export function equip(k: any){if(game.indoor&&k&&k!=='camera'&&k!==game.P.eq){toast('Only your camera works inside');return}/* indoors the bag is locked except the camera (hamilton) */if(isPack(k)){wearPack(false,k);return}if(k&&!game.P.inv.includes(k))k=null;view.camZoom=1;if(BUILDS.includes(k)&&game.P.eq!==k){if(game.hall){toast('Not during a town meeting');return}if(game.indoor){toast('Build outside');return}}if(game.indoor&&isPermit(k)){toast('Permits work outside');return}if(AREA.on&&k&&(isPermit(k)||BUILDS.includes(k)||k==='sign')){toast('You can only build on your island');return}cancelHousePlace();if(k==='map'){toggleBag(false);mapTool();return}/* the map is read, not held */if(k)closeMap();view.camPitch=0;if(k&&k===game.P.eq)k=null;game.P.eq=k||null;store.set('th_player',game.P);if(game.me)setHeld(game.me.c,game.P.eq);NET.fx(7,ITEM_ID[heldOf(game.P.eq)!]||0);
  if(isPermit(game.P.eq)&&game.mode==='play')permitHint(game.P.eq);if(game.P.eq==='sign'&&game.mode==='play')startPlacing();else cancelPlacing();if(BUILDS.includes(game.P.eq!)&&game.mode==='play')startHousePlace(game.P.eq!);pathHL.visible=isPermit(game.P.eq)&&game.mode==='play';renderRot();if(!game.placing)$('#cancelPlace').classList.add('hide');/* the red X next to the bag puts the permit away */renderBag();renderEq()}

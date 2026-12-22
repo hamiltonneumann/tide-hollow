@@ -11,12 +11,13 @@ const V3 = THREE.Vector3;
 const BARK = { oak: lin(0x5b4634), dark: lin(0x3a2c21), birch: lin(0xd8d2c2), mark: lin(0x3b3530), pine: lin(0x5a3f2e), moss: lin(0x4d6a2c) };
 
 interface Species { name: string; leaf: number; warm: number; trunkH: number; trunkR: number; crownR: number; crownH: number; blobs: number; branches: number; conifer?: boolean; birch?: boolean; /** Size on the island, against Forest walk's. */ k: number }
-export const OAK = 0, BEECH = 1, PINE = 2, BIRCH = 3;
+export const OAK = 0, BEECH = 1, PINE = 2, BIRCH = 3, CHERRY = 4;
 export const SPECIES: Species[] = [
   { name: 'oak', leaf: 0x5a9638, warm: 0x8db545, trunkH: 3.4, trunkR: .36, crownR: 3.1, crownH: 2.6, blobs: 11, branches: 5, k: .54 },
   { name: 'beech', leaf: 0x6ba23a, warm: 0xa0be4c, trunkH: 5.2, trunkR: .3, crownR: 2.5, crownH: 3.6, blobs: 10, branches: 4, k: .46 },
   { name: 'pine', leaf: 0x3d7040, warm: 0x5f9044, trunkH: 2, trunkR: .28, crownR: 2.4, crownH: 8.5, blobs: 6, branches: 0, conifer: true, k: .46 },
   { name: 'birch', leaf: 0x8ab243, warm: 0xbcc654, trunkH: 4.6, trunkR: .17, crownR: 1.8, crownH: 3.2, blobs: 7, branches: 3, birch: true, k: .52 },
+  { name: 'cherry', leaf: 0xf590b8, warm: 0xffd0e0, trunkH: 2.7, trunkR: .32, crownR: 3.2, crownH: 2.3, blobs: 12, branches: 6, k: .56 }, // only where it's placed: never grows wild
 ];
 
 const T = new THREE.Color();

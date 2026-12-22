@@ -19,6 +19,11 @@ import type { AreaChest, AreaDoor } from './doc';
 import { live, npcs, openLid } from './build';
 import { setSlideDt } from './walk';
 import { goThrough } from './explore';
+import { OUTFITS, WEAR } from '../entities/appearance';
+import { openShop } from './shop';
+import { isHired } from './merc';
+import { legs, along } from './jobs';
+import { unlockOutfit, unlockWear } from '../entities/thomas';
 
 const near = (x: number, z: number) => Math.hypot(x - game.me!.pos.x, z - game.me!.pos.z);
 
@@ -33,6 +38,8 @@ function setGot(id: string): void {
 /** Starting a fresh test: every chest is shut again. */
 export const resetGot = (): void => testGot.clear();
 function give(k: string): void {
+  const [kind, a, b] = k.split(':'); // o:samurai is a whole outfit, w:hat:kasa one piece: straight into the wardrobe
+  if (kind === 'o' || kind === 'w') { if (AREA.test) toast('Players get: ' + (kind === 'o' ? OUTFITS[a]?.name : WEAR[a]?.[b])); else if (kind === 'o') unlockOutfit(a); else unlockWear(a, b); return; }
   if (!INAME[k]) return;
   if (freeSlot() < 0 || !takeItem(k)) { addDrop({ id: 'd_' + Date.now().toString(36) + 'g', k, x: game.me!.pos.x, z: game.me!.pos.z + 1, by: 'area' }); toast('Your bag is full, so the ' + INAME[k].toLowerCase() + ' is at your feet'); }
   else toast('You got: ' + INAME[k] + '!');
@@ -42,15 +49,17 @@ function give(k: string): void {
 let chat: { n: LiveNpc; page: number; t: number } | null = null;
 function say(n: LiveNpc, page: number): void {
   chat = { n, page, t: 0 }; const b = $('#bubble'), t = n.d.say[page] || '...';
-  b.innerHTML = ''; b.classList.add('named'); b.append(namePill(n.d.name, n.c.shirt), t); b.classList.toggle('more', page < n.d.say.length - 1); b.classList.remove('hide');
+  b.innerHTML = ''; b.classList.add('named'); b.append(namePill(n.d.name, n.c.shirt), t); b.classList.toggle('more', page < n.d.say.length - 1 || !!n.d.work); b.classList.remove('hide');
   gibberish(t, n.pos.x, n.pos.z);
 }
 export function endChat(): void { if (chat) { chat = null; $('#bubble').classList.add('hide'); } }
 export function talkTo(n: LiveNpc): void {
-  if (!chat || chat.n !== n) return say(n, 0);
+  const trade = () => { if (n.d.work) openShop(n); };
+  if (!chat || chat.n !== n) { if (!n.d.say.length && n.d.work) { present(n); return trade(); } return say(n, 0); }
   if (chat.page < n.d.say.length - 1) return say(n, chat.page + 1);
-  endChat(); if (n.d.gift && !hasGot(n.id)) { setGot(n.id); give(n.d.gift); sfx('tap', 1, 1.5); }
+  endChat(); present(n); trade();
 }
+function present(n: LiveNpc): void { if (n.d.gift && !hasGot(n.id)) { setGot(n.id); give(n.d.gift); sfx('tap', 1, 1.5); } }
 
 /* ---------- the action button ---------- */
 export interface AreaTarget { area: true; nohit: true; label: string; npc?: LiveNpc; door?: AreaDoor; chest?: Live }
@@ -60,6 +69,7 @@ export function areaTarget(): AreaTarget | null {
   const offer = (d: number, max: number, t: () => AreaTarget) => { if (d < max && d < bd) { bd = d; best = t(); } };
   for (const n of npcs) offer(near(n.pos.x, n.pos.z), 1.6 + n.d.size * .9, () => ({ area: true, nohit: true, label: 'talk to ' + n.d.name, npc: n }));
   for (const L of live.values()) {
+    if (L.kind === 'npc' && isHired(L.id)) continue;
     if (L.kind === 'chest' && !hasGot(L.id)) offer(near(L.x, L.z), 2, () => ({ area: true, nohit: true, label: 'open chest', chest: L }));
     else if (L.kind === 'door') { const d = AREA.doc!.doors.find(q => q.i === L.id); if (d) offer(near(L.x, L.z), 1.9, () => ({ area: true, nohit: true, label: 'go through', door: d })); }
   }
@@ -88,11 +98,12 @@ export function stroll(d: { i: string; x: number; z: number; rad: number }, t: n
 }
 const turn = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * Math.min(1, k);
 function npcTick(n: LiveNpc, dt: number): void {
+  n.c.g.visible = !isHired(n.id); if (!n.c.g.visible) return; // off with the player who hired them
   const me = game.mode === 'play' ? game.me : null, d = n.d, dist = me ? near(n.pos.x, n.pos.z) : 99, talking = !!chat && chat.n === n;
   const far = Math.hypot(n.pos.x - cam.position.x, n.pos.z - cam.position.z) > 55; if (far === !!n.c.g.parent) { if (far) scene.remove(n.c.g); else scene.add(n.c.g); }
   let moving = false;
   if (d.act === 'walk' && !talking) {
-    const s = stroll(d, wNow() / 1000), [x, z] = resolve(s.x, s.z, .35), gap = Math.hypot(x - n.pos.x, z - n.pos.z);
+    const s = d.mv === 'path' && d.path?.length ? along(legs(d), WALK, wNow() / 1000) : stroll(d.mv === 'auto' ? { ...d, rad: 4 } : d, wNow() / 1000), [x, z] = resolve(s.x, s.z, .35), gap = Math.hypot(x - n.pos.x, z - n.pos.z);
     // after a chat they catch up at a brisk walk; from far off they're simply there
     const k = gap > 8 || far ? 1 : Math.min(1, WALK * (s.moving && gap < .3 ? 1.6 : 2) * dt / (gap || 1));
     moving = gap > .02; n.pos.x += (x - n.pos.x) * k; n.pos.z += (z - n.pos.z) * k; n.pos.y = landY(n.pos.x, n.pos.z); n.x = n.pos.x; n.z = n.pos.z;
@@ -117,7 +128,7 @@ function labels(): void {
   };
   if (on) for (const L of live.values()) {
     if (L.kind === 'door') { const d = AREA.doc!.doors.find(q => q.i === L.id); if (d && d.name && near(d.x, d.z) < 11) put(d.name, d.x, L.g.position.y + (d.look === 'none' ? 1.6 : 3.7), d.z, ''); }
-    else if (L.kind === 'npc') { const p = L as LiveNpc; if (p.d.say.length && !(chat && chat.n === p) && near(p.pos.x, p.pos.z) < 5) put('…', p.pos.x, p.pos.y + 2.15 * (p.c.h || 1) * p.d.size, p.pos.z, 'dots'); }
+    else if (L.kind === 'npc') { const p = L as LiveNpc; if ((p.d.say.length || p.d.work) && !isHired(p.id) && !(chat && chat.n === p) && near(p.pos.x, p.pos.z) < 5) put('…', p.pos.x, p.pos.y + 2.15 * (p.c.h || 1) * p.d.size, p.pos.z, 'dots'); }
   }
   for (let i = n; i < tags.length; i++) tags[i].className = 'atag hide';
 }

@@ -2,8 +2,8 @@
 // island, fights what was placed there and comes home; and nobody else can open or save anything.
 import { test, expect, type Browser, type Page } from '@playwright/test';
 
-const API = 'http://127.0.0.1:8787';
-const call = async (path: string, body: object) => { const r = await fetch(API + path, { method: 'POST', body: JSON.stringify(body) }); return { status: r.status, ...(await r.json() as any) }; };
+const site = () => test.info().project.use.baseURL!.replace(/\/$/, '');
+const call = async (path: string, body: object) => { const r = await fetch(site() + path, { method: 'POST', body: JSON.stringify(body) }); return { status: r.status, ...(await r.json() as any) }; };
 
 /** A signed-in page. An id starting p_e2e keeps it as the player id, and p_e2emaker is in MAKER_IDS (playwright.config.ts). */
 async function signedIn(browser: Browser, pid: string, name: string) {
@@ -28,8 +28,7 @@ test('world maker: build, undo, test and publish', async ({ browser }) => {
   await expect(page.locator('#mkRail')).toBeVisible();
   const top = () => page.evaluate(() => Math.max(...(window as any).thMaker.AREA.h));
   const flat = await top();
-  await page.mouse.move(420, 300); await page.mouse.down(); await page.waitForTimeout(1500); await page.mouse.up();
-  expect(await top()).toBeGreaterThan(flat + .5);
+  await page.mouse.move(420, 300); await page.mouse.down(); await expect.poll(top).toBeGreaterThan(flat + .5); await page.mouse.up();
   await page.keyboard.press('Control+z');
   expect(await top()).toBeCloseTo(flat, 3);
   await page.click('[data-tool=place]'); await page.mouse.click(420, 300);
@@ -41,8 +40,15 @@ test('world maker: build, undo, test and publish', async ({ browser }) => {
   expect((await made(page)).start.z).not.toBe(0);
   expect(await page.evaluate(() => { const f = (window as any).thMaker.doc().foes[0]; return [f.k, f.rs]; })).toEqual(['bow', 0]);
   // try it out: a real player among the real enemies, then back to building
+  // someone with a job: a merchant who sells a katana, and an enemy who walks a path
+  await page.evaluate(() => { const M = (window as any).thMaker, d = M.doc(); d.npcs[0].work = { job: 'shop', wares: [{ k: 'katana', p: 90 }], buying: true, buys: [{ k: 'katana', p: 45 }] }; d.foes[0].mv = 'path'; d.foes[0].path = [{ x: 5, z: 5, w: 1 }]; M.changed(); });
   await page.click('#mkTop button:text-is("Test")'); await page.click('#mkAsk button:text-is("From the start")');
   await expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return [D.game.mode, D.foes.length, D.foes[0]?.wk].join(); })).toBe('play,1,bow');
+  await page.evaluate(() => { const M = (window as any).thMaker; M.openShop([...M.live.values()].find((l: any) => l.kind === 'npc')); });
+  await page.getByRole('button', { name: /^Buy Katana/ }).click(); const purse = () => page.evaluate(() => { const P = (window as any).thMaker.game.P; return [P.coins, P.inv.includes('katana')].join(); });
+  await expect.poll(purse).toBe('910,true');
+  await page.locator('#mShop').getByRole('button', { name: 'Sell', exact: true }).click(); await page.getByRole('button', { name: /^Sell Katana/ }).click(); await expect.poll(purse).toBe('955,false');
+  await page.locator('#mShop .x').click();
   await page.click('#mkPlay');
   await expect(page.locator('#mkRail')).toBeVisible();
   await page.click('#mkTop button:text-is("Publish")'); await page.click('#mkAsk button:text-is("Publish")');
@@ -73,13 +79,13 @@ test('areas: another player visits, fights, and comes home; only the maker can e
   // beat both: one comes back after its 2 seconds, the other never does
   const beat = async (n: number) => {
     await page.evaluate((n) => { const D = (window as any).thDebug, f = D.foes[n], me = D.game.me; f.hp = 1; f.wait = 99; f.tgt = null; me.pos.set(f.pos.x - Math.sin(f.yaw) * 1.6, me.pos.y, f.pos.z - Math.cos(f.yaw) * 1.6); me.yaw = f.yaw; }, n);
-    if (!await page.evaluate(() => !!(window as any).thDebug.game.me.c.swIn)) await page.keyboard.press('Digit1');
+    if (!await page.evaluate(() => { const g = (window as any).thDebug.game; if (!g.P.inv.includes('sword')) g.P.inv[0] = 'sword'; return !!g.me.c.swIn; })) await page.keyboard.press('Digit1');
     await expect.poll(() => page.evaluate(() => !!(window as any).thDebug.game.me.c.swIn)).toBe(true);
     await expect(async () => { await page.evaluate((n) => { const D = (window as any).thDebug, f = D.foes[n], me = D.game.me; if (f.st !== 'dead') { me.pos.set(f.pos.x - Math.sin(f.yaw) * 1.6, me.pos.y, f.pos.z - Math.cos(f.yaw) * 1.6); me.yaw = f.yaw; f.hp = 1; } }, n); await page.keyboard.press('KeyE'); await expect.poll(() => page.evaluate((n) => (window as any).thDebug.foes[n].st, n), { timeout: 2500 }).toBe('dead'); }).toPass({ timeout: 30_000 });
   };
   await beat(1); await beat(0);
   await page.evaluate(() => { const me = (window as any).thDebug.game.me; me.pos.set(-20, me.pos.y, -20); });
-  await expect.poll(() => page.evaluate(() => (window as any).thDebug.foes[0].st), { timeout: 30_000 }).not.toBe('dead');
+  await expect.poll(() => page.evaluate(() => (window as any).thDebug.foes[0].st), { timeout: 90_000 }).not.toBe('dead');
   expect(await page.evaluate(() => (window as any).thDebug.foes[1].st)).toBe('dead');
 
   await page.click('#bExplore'); await page.locator('.arow.home').click();

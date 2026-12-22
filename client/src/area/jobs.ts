@@ -1,0 +1,61 @@
+// What people in an area do for a living (hamilton 2026-12-21): merchant, cook, mercenary, healer, blacksmith; and how
+// anyone, friend or enemy, moves about: on their own, inside a circle, or along a path. Plain data, shared by the game
+// (shop.ts, merc.ts, play.ts), the world maker and the code that tidies saved areas (doc.ts).
+export type Job = '' | 'shop' | 'cook' | 'merc' | 'heal' | 'smith';
+export const JOBS: { k: Job; n: string; d: string }[] = [
+  { k: '', n: 'Normal', d: 'Just talks' }, { k: 'shop', n: 'Merchant', d: 'Sells items, and can buy them from players' }, { k: 'cook', n: 'Cook', d: 'Sells food that heals or gives energy' },
+  { k: 'merc', n: 'Mercenary', d: 'Can be hired to fight alongside a player' }, { k: 'heal', n: 'Healer', d: 'Heals players' }, { k: 'smith', n: 'Blacksmith', d: 'Sells weapons and makes them stronger' },
+];
+/** Something for sale: an item (or o:outfit, w:slot:piece) and its price. A dish also has the health it gives back and the seconds you can fight without tiring. */
+export interface Ware { k: string; p: number; hp?: number; en?: number }
+export interface Work {
+  job: Job; wares: Ware[];
+  /** What they'll buy from players, and for how much. */
+  buying: boolean; buys: Ware[];
+  /** The healer's price, or what hiring costs. */
+  fee: number;
+  /** The mercenary: blade, health, damage per hit, and how many minutes they stay (0 = until sent home). */
+  wk: string; hp: number; dmg: number; mins: number;
+  /** The blacksmith's upgrades: the price of each, and how many a weapon can have (0 = none). */
+  up: number; upMax: number;
+}
+export const MAX_WARES = 24, UP_STEP = .15;
+export const MERC_WK = ['sword', 'katana', 'greatsword', 'dual', 'dagger'];
+export const DISHES: Record<string, { n: string; p: number; hp: number; en: number }> = {
+  bread: { n: 'Fresh bread', p: 3, hp: 20, en: 0 }, soup: { n: 'Hot soup', p: 6, hp: 40, en: 0 }, stew: { n: 'Hearty stew', p: 12, hp: 80, en: 0 }, roast: { n: 'Roast dinner', p: 20, hp: 100, en: 20 },
+  sushi: { n: 'Sushi', p: 10, hp: 50, en: 10 }, ramen: { n: 'Ramen', p: 12, hp: 60, en: 15 }, tea: { n: 'Green tea', p: 5, hp: 10, en: 20 }, beans: { n: 'Cowboy beans', p: 8, hp: 45, en: 10 }, pie: { n: 'Berry pie', p: 9, hp: 35, en: 15 }, cake: { n: 'Honey cake', p: 8, hp: 25, en: 20 },
+};
+
+/** How someone moves: on their own (a small wander), anywhere in a circle, or along a path. */
+export type Move = 'auto' | 'area' | 'path';
+/** A stop on a path, and how many seconds they wait there. */
+export interface Stop { x: number; z: number; w: number }
+export interface Route { mv?: Move; path?: Stop[]; /** at the end: walk back the way they came, instead of round to the start */ back?: boolean }
+export const MAX_STOPS = 20;
+
+const num = (v: unknown, lo: number, hi: number, d: number) => { const n = v === '' || v == null ? NaN : +(v as number); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
+const wares = (v: unknown): Ware[] => { const out: Ware[] = []; for (const o of Array.isArray(v) ? v : []) { if (out.length >= MAX_WARES) break; const k = String(o?.k ?? '').slice(0, 16); if (!/^[a-zA-Z:]{2,16}$/.test(k) || out.some(q => q.k === k)) continue; const q: Ware = { k, p: Math.round(num(o.p, 0, 99999, 10)) }; if (o.hp != null) q.hp = Math.round(num(o.hp, 0, 1000, 0)); if (o.en != null) q.en = Math.round(num(o.en, 0, 600, 0)); out.push(q); } return out; };
+export const newWork = (job: Job): Work => ({ job, wares: job === 'cook' ? ['bread', 'soup', 'stew'].map(k => ({ k, p: DISHES[k].p, hp: DISHES[k].hp, en: DISHES[k].en })) : job === 'smith' ? [{ k: 'sword', p: 40 }] : job === 'shop' ? [{ k: 'backpack', p: 30 }] : [], buying: false, buys: [], fee: job === 'merc' ? 50 : 10, wk: 'sword', hp: 120, dmg: 12, mins: 15, up: 60, upMax: 3 });
+export function tidyWork(o: any): Work | undefined {
+  if (!o || typeof o !== 'object' || !o.job || !JOBS.some(j => j.k === o.job)) return undefined;
+  const d = newWork(o.job);
+  return { job: o.job, wares: wares(o.wares), buying: !!o.buying, buys: wares(o.buys), fee: Math.round(num(o.fee, 0, 99999, d.fee)), wk: MERC_WK.includes(o.wk) ? o.wk : 'sword', hp: Math.round(num(o.hp, 10, 5000, d.hp)), dmg: Math.round(num(o.dmg, 1, 500, d.dmg)), mins: Math.round(num(o.mins, 0, 240, d.mins)), up: Math.round(num(o.up, 0, 99999, d.up)), upMax: Math.round(num(o.upMax, 0, 10, d.upMax)) };
+}
+export function tidyRoute(o: any): Route {
+  const out: Route = {}, path = (Array.isArray(o.path) ? o.path : []).slice(0, MAX_STOPS).filter((p: any) => p && Number.isFinite(+p.x) && Number.isFinite(+p.z)).map((p: any) => ({ x: Math.round(num(p.x, -47.5, 47.5, 0) * 100) / 100, z: Math.round(num(p.z, -47.5, 47.5, 0) * 100) / 100, w: Math.round(num(p.w, 0, 120, 0) * 10) / 10 }));
+  if (o.mv === 'auto' || o.mv === 'area' || o.mv === 'path') out.mv = o.mv; if (path.length) out.path = path; if (o.back) out.back = true; return out;
+}
+/** The stops in the order they're walked, starting from where the person or enemy was put. */
+export function legs(d: { x: number; z: number } & Route): Stop[] { const a = [{ x: d.x, z: d.z, w: 0 }, ...(d.path || [])]; return d.back && a.length > 2 ? [...a, ...a.slice(1, -1).reverse()] : a; }
+/** Where someone on a path is at a moment of the shared clock, so every player sees them in the same place. */
+export function along(pts: Stop[], speed: number, t: number): { x: number; z: number; yaw: number; moving: boolean } {
+  const n = pts.length, len = pts.map((p, i) => Math.hypot(pts[(i + 1) % n].x - p.x, pts[(i + 1) % n].z - p.z)), total = len.reduce((s, l, i) => s + l / speed + pts[i].w, 0);
+  if (n < 2 || total < .01) return { x: pts[0].x, z: pts[0].z, yaw: 0, moving: false };
+  let u = ((t % total) + total) % total;
+  for (let i = 0; i < n; i++) {
+    const a = pts[i], b = pts[(i + 1) % n], T = len[i] / speed, yaw = Math.atan2(b.x - a.x, b.z - a.z);
+    if (u < a.w) return { x: a.x, z: a.z, yaw, moving: false }; u -= a.w;
+    if (u < T) { const k = u / T; return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, yaw, moving: true }; } u -= T;
+  }
+  return { x: pts[0].x, z: pts[0].z, yaw: 0, moving: false };
+}

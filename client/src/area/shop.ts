@@ -1,0 +1,83 @@
+// Doing business with someone in an area: buying and selling, a meal, a healing hand, a stronger blade, hired help.
+import { game } from '../core/state';
+import { store } from '../save/store';
+import { ICON, INAME } from '../ui/icons';
+import { wearIcon } from '../entities/emotes';
+import { OUTFITS, WEAR } from '../entities/appearance';
+import { unlockOutfit, unlockWear } from '../entities/thomas';
+import { gainCoins, healMe, hpFull, feast } from '../entities/combat';
+import { bagOf as bag, equip, freeSlot, packStraightOn, renderBag, takeItem } from '../ui/inventory';
+import { isPack } from '../core/packs';
+import { openModal, closeModals } from '../ui/modals';
+import { toast } from '../entities/critters';
+import { sfx } from '../audio/sound';
+import { type LiveNpc } from './state';
+import { DISHES, MERC_WK, UP_STEP, type Ware, type Work } from './jobs';
+import { hire, isHired, myMerc } from './merc';
+
+const el = <K extends keyof HTMLElementTagNameMap>(t: K, cls = '', text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(t); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+const COIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#ffc93c" stroke="#3a2342" stroke-width="2.4"/><path d="M12 7.5v9" stroke="#b97a12" stroke-width="2.6" stroke-linecap="round"/></svg>';
+const bowl = (inside: string, rim = '#e8505b') => `<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 15h24c0 7-5 12-12 12S4 22 4 15z" fill="${rim}"/><ellipse cx="16" cy="15" rx="12" ry="4" fill="${inside}"/><path d="M12 8c-1-2 1-2 0-4M17 8c-1-2 1-2 0-4" fill="none" stroke-width="1.6"/></svg>`;
+const art = (d: string) => `<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">${d}</svg>`;
+const FOOD: Record<string, string> = {
+  bread: art('<path d="M5 19c-2-6 3-10 11-10s13 4 11 10c0 3-1 5-3 5H8c-2 0-3-2-3-5z" fill="#d9a05a"/><path d="M11 13l2 4M16 12l2 4M21 13l1 4" fill="none" stroke="#fbe3b5"/>'), soup: bowl('#ff9f43', '#4d9bff'), stew: bowl('#8a5a34'), ramen: bowl('#ffe08a', '#c8323c'), beans: bowl('#a8452e', '#8a94a3'),
+  roast: art('<ellipse cx="16" cy="24" rx="13" ry="4" fill="#c3ccd8"/><path d="M8 20c-1-7 4-11 9-10 6 0 9 5 7 10-3 3-13 3-16 0z" fill="#c8742c"/><path d="M24 13l4-4" stroke-width="4"/><circle cx="28" cy="8" r="2" fill="#fff6e2"/>'),
+  sushi: art('<rect x="5" y="15" width="22" height="9" rx="4" fill="#fffaf0"/><path d="M4 15c2-6 22-6 24 0-2 3-22 3-24 0z" fill="#ff8a5c"/><path d="M10 11l2 5M16 10l2 6M22 11l1 4" stroke="#ffd9c7" stroke-width="1.6"/><path d="M14 16h5v8h-5z" fill="#2f5d3a"/>'),
+  tea: art('<path d="M7 11h17v8c0 5-3 8-8 8s-9-3-9-8z" fill="#7fb35a"/><path d="M24 13c5-1 5 7 0 7" fill="none"/><ellipse cx="15.5" cy="11" rx="8.5" ry="2.6" fill="#c9e59a"/><path d="M12 6c-1-2 1-2 0-3M17 6c-1-2 1-2 0-3" fill="none" stroke-width="1.6"/>'),
+  pie: art('<path d="M5 18h22l-3 8H8z" fill="#d9a05a"/><path d="M4 18c0-6 5-9 12-9s12 3 12 9z" fill="#f2c987"/><path d="M11 13l2 2M16 12v3M21 13l-2 2" stroke="#8f2f6b"/>'),
+  cake: art('<path d="M5 15h22v11H5z" fill="#ffe08a"/><path d="M5 15c0-5 22-5 22 0v2c-2 3-4 0-6 1s-3 2-5 0-3 1-5 0-4 1-6-1z" fill="#fffaf0"/><circle cx="16" cy="8" r="2.6" fill="#e8505b"/>'),
+};
+const HEART = art('<path d="M16 27C6 20 4 15 5 11c2-5 8-5 11 0 3-5 9-5 11 0 1 4-1 9-11 16z" fill="#ff5d6c"/>'), ANVIL = art('<path d="M4 10h24c-1 5-5 6-8 6v5l4 4H9l4-4v-5c-4 0-8-2-9-6z" fill="#8a94a3"/><path d="M8 10h20" stroke="#dfe6ef"/>');
+export const wareName = (k: string): string => { const [t, a, b] = k.split(':'); return t === 'o' ? OUTFITS[a]?.name || k : t === 'w' ? WEAR[a]?.[b] || k : DISHES[k]?.n || INAME[k] || k; };
+function icon(k: string): string { const [t, a, b] = k.split(':'); if (t === 'o') { const o = OUTFITS[a]; return o ? wearIcon('shirt', o.wear.shirt, o.cols.topC) : ''; } if (t === 'w') return wearIcon(a, b, '#4d9bff'); return FOOD[k] || ICON[k] || ''; }
+
+/** Weapons you can have made stronger, and how many times yours has been. */
+const WEAPONS = [...MERC_WK, 'bow'];
+const upOf = (k: string): number => (game.P as any).up?.[k] | 0;
+const save = () => store.set('th_player', game.P);
+const coins = () => game.P.coins || 0;
+function pay(p: number): boolean { if (coins() < p) { toast('You need ' + (p - coins()) + ' more coins'); sfx('tap', .8, .6); return false; } if (p) gainCoins(-p); sfx('tap', 1, 1.5); return true; }
+const owned = (k: string): boolean => { const [t, a, b] = k.split(':'), w = game.P.ward || {}; if (t === 'o') return !!OUTFITS[a] && Object.entries(OUTFITS[a].wear).every(([s, id]) => (w[s] || []).includes(id)); return t === 'w' && (w[a] || []).includes(b); };
+
+let box: HTMLElement | null = null, tab: 'buy' | 'sell' = 'buy';
+function row(pic: string, name: string, about: string, price: number, label: string, fn: () => void, off = ''): HTMLElement {
+  const r = el('div', 'shrow'), i = el('i'), t = el('div', 'sht'), b = el('button', 'btn'); i.innerHTML = pic; t.append(el('b', '', name)); if (about) t.append(el('small', '', about));
+  b.type = 'button'; b.disabled = !!off; b.setAttribute('aria-label', label + ' ' + name + (price ? ' for ' + price + ' coins' : '')); if (off) b.textContent = off; else { b.append(label); const c = el('span', 'shp'); c.innerHTML = price ? COIN : ''; c.append(price ? price.toLocaleString() : 'Free'); b.append(c); } b.onclick = fn; r.append(i, t, b); return r;
+}
+export function openShop(n: LiveNpc): void {
+  if (!n.d.work) return; if (!box) { box = el('div', 'modal hide'); box.id = 'mShop'; document.getElementById('mShare')!.after(box); box.onclick = e => { if (e.target === box) closeModals(); }; }
+  tab = 'buy'; draw(n, n.d.work); openModal('mShop');
+}
+function draw(n: LiveNpc, w: Work): void {
+  const c = el('div', 'card'), x = el('button', 'x', '×'), h = el('h2', '', n.d.name), purse = el('div', 'shc'), list = el('div', 'shlist'), again = () => { const y = list.scrollTop; draw(n, w); box!.querySelector('.shlist')!.scrollTop = y; };
+  x.setAttribute('aria-label', 'Close'); x.setAttribute('data-close', ''); purse.innerHTML = COIN; purse.append(coins().toLocaleString()); c.append(x, h, purse);
+  const sells = w.job === 'shop' || w.job === 'smith';
+  if (w.job === 'shop' && w.buying) { const t = el('div', 'shtabs'); for (const [k, l] of [['buy', 'Buy'], ['sell', 'Sell']] as const) { const b = el('button', tab === k ? 'on' : '', l); b.type = 'button'; b.onclick = () => { tab = k; draw(n, w); }; t.append(b); } c.append(t); }
+  if (w.job === 'shop' && tab === 'sell' && w.buying) sellRows(list, w.buys, again);
+  else {
+    if (w.job === 'smith' && w.upMax > 0) for (const k of WEAPONS.filter(k => bag().includes(k))) { const u = upOf(k), full = u >= w.upMax; list.append(row(ANVIL, 'Sharpen your ' + INAME[k].toLowerCase(), u ? 'Now +' + Math.round(u * UP_STEP * 100) + '% damage' + (full ? '' : ', next +' + Math.round((u + 1) * UP_STEP * 100) + '%') : '+' + Math.round(UP_STEP * 100) + '% damage', w.up, 'Upgrade', () => { if (upOf(k) >= w.upMax || !pay(w.up)) return; const P = game.P as any; P.up = { ...(P.up || {}), [k]: upOf(k) + 1 }; save(); sfx('whack', 1, 1.9); toast('Your ' + INAME[k].toLowerCase() + ' hits harder now!'); again(); }, full ? 'Best' : '')); }
+    if (sells) for (const q of w.wares) list.append(row(icon(q.k), wareName(q.k), '', q.p, 'Buy', () => buy(q, again), owned(q.k) ? 'Owned' : ''));
+    if (w.job === 'cook') for (const q of w.wares) { const hp = q.hp || 0, en = q.en || 0; list.append(row(icon(q.k), wareName(q.k), [hp ? '+' + hp + ' health' : '', en ? en + ' s without tiring' : ''].filter(Boolean).join(', ') || 'Tasty', q.p, 'Eat', () => { if (!en && hp && hpFull()) { toast('You\'re already at full health'); return; } if (!pay(q.p)) return; if (hp) healMe(hp); if (en) feast(en); again(); })); }
+    if (w.job === 'heal') list.append(row(HEART, 'Heal me', hpFull() ? 'You\'re already at full health' : 'All your health back', w.fee, 'Heal', () => { if (hpFull() || !pay(w.fee)) return; healMe(1e5); closeModals(); }, hpFull() ? 'Healthy' : ''));
+    if (w.job === 'merc') { const m = myMerc(), mine = isHired(n.id); list.append(row(ICON[w.wk] || '', mine ? 'Hired already' : 'Hire ' + n.d.name, w.hp + ' health, ' + w.dmg + ' damage, ' + (w.mins ? 'stays ' + w.mins + ' minutes' : 'stays until you say goodbye'), w.fee, 'Hire', () => { if (!pay(w.fee)) return; hire(n, w); closeModals(); }, mine ? 'With you' : '')); if (m && !mine) list.append(el('p', '', m.name + ' will go home if you hire ' + n.d.name + '.')); }
+  }
+  if (!list.childNodes.length) list.append(el('p', '', tab === 'sell' ? 'You have nothing they want to buy.' : 'Nothing for sale right now.'));
+  c.append(list); box!.replaceChildren(c);
+}
+function buy(q: Ware, again: () => void): void {
+  const [t, a, b] = q.k.split(':');
+  if (t === 'o' || t === 'w') { if (owned(q.k) || !pay(q.p)) return; if (t === 'o') unlockOutfit(a); else unlockWear(a, b); again(); return; }
+  if (!INAME[q.k]) return; if (freeSlot() < 0 && !packStraightOn(q.k)) { toast(game.P.pack ? 'Your backpack is full' : 'Your pockets are full'); return; }
+  if (!pay(q.p)) return; takeItem(q.k); toast('You bought: ' + INAME[q.k]); again();
+}
+/** What they'd buy that you're carrying. A worn backpack isn't for sale, and neither is one with things in it. */
+function sellRows(list: HTMLElement, buys: Ware[], again: () => void): void {
+  for (const q of buys) {
+    const have = q.k === 'fruit' ? (game.P.inv.includes('fruit') ? game.P.fruit || 0 : 0) : game.P.inv.filter(k => k === q.k).length; if (!have) continue;
+    list.append(row(icon(q.k), wareName(q.k), have > 1 ? 'You have ' + have : '', q.p, 'Sell', () => {
+      const i = game.P.inv.indexOf(q.k); if (i < 0) return again(); if (isPack(q.k) && (game.P.packInv || []).some(Boolean)) { toast('Empty it first'); return; }
+      if (q.k === 'fruit' && (game.P.fruit || 0) > 1) game.P.fruit = (game.P.fruit || 0) - 1; else { if (game.P.eq === q.k && game.P.inv.filter(k => k === q.k).length < 2) equip(null); game.P.inv[i] = null; if (q.k === 'fruit') game.P.fruit = 0; if (WEAPONS.includes(q.k) && !bag().includes(q.k) && upOf(q.k)) { const P = game.P as any; P.up = { ...P.up }; delete P.up[q.k]; } }
+      save(); gainCoins(q.p); renderBag(); sfx('tap', 1, 1.8); again();
+    }));
+  }
+}

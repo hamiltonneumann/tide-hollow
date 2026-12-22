@@ -120,6 +120,12 @@ textarea{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background
 
 /* overlays */
 .modal{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(58,35,66,.45);padding:max(10px,var(--st)) max(12px,var(--sr)) max(10px,var(--sb)) max(12px,var(--sl))}
+.shc{position:absolute;right:62px;top:18px;display:flex;align-items:center;gap:4px;font-weight:800}.shc svg,.shp svg{width:18px;height:18px;flex:none}
+.shtabs{display:flex;gap:8px;margin:8px 0 0}.shtabs button{flex:1;min-height:44px;border:3px solid var(--ink);border-radius:14px;background:#fff;font-weight:800;font-size:16px}.shtabs button.on{background:var(--sun)}
+.shlist{overflow-y:auto;touch-action:pan-y;display:grid;gap:8px;margin-top:10px;padding:2px 2px 4px;min-height:0}.shlist p{margin:4px 0;font-weight:700}
+.shrow{display:flex;align-items:center;gap:10px;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:6px 8px}.shrow>i{width:44px;height:44px;flex:none}.shrow>i svg{width:100%;height:100%}.sht{flex:1;min-width:0;display:grid;line-height:1.15}.sht small{font-size:13px;font-weight:600;opacity:.75}.shrow .btn{flex:none;min-height:44px;padding:4px 12px;font-size:15px;display:flex;align-items:center;gap:8px}.shrow .btn:disabled{opacity:.5}.shp{display:flex;align-items:center;gap:3px}
+#mercChip{display:grid;gap:2px;text-align:left;min-width:110px;min-height:44px;padding:4px 10px;margin-top:5px;background:var(--cream);border:3px solid var(--ink);border-radius:14px;pointer-events:auto;line-height:1.1}#mercChip b{font-size:13px}#mercChip small{font-size:11px;font-weight:700;opacity:.75}#mercChip i{display:block;height:8px;border:2px solid var(--ink);border-radius:5px;background:#fff;overflow:hidden}#mercChip u{display:block;height:100%;background:var(--leaf)}
+#mMerc p{font-weight:700}.mercB{display:flex;gap:10px}.mercB .btn{flex:1}
 .modal .card{width:min(520px,100%);max-height:100%;overflow:hidden;padding:16px 18px 18px;position:relative;display:flex;flex-direction:column}
 .modal .card>*{flex:none}.modal .flist,.modal .pgrid,#pgrid,#pkList,#mailList,#twItems,#twConsItems{flex:1 1 auto;min-height:0;overflow:auto}/* only a long list scrolls, inside the panel */
 .modal h2{margin:0 0 8px;font-size:28px;line-height:1.05;min-height:44px;padding-right:52px;display:flex;align-items:center}
@@ -232,7 +238,7 @@ html.mission #bag,html.mission #chatBar,html.mission #stickL{display:none!import
 .slot.on{background:var(--sun);box-shadow:0 0 0 3px #fff,0 0 0 6px var(--ink)}
 .slot span{position:absolute;left:4px;top:-1px;font-size:12px;font-weight:800}
 .slot svg{width:70%;height:70%}
-html.bagopen #act,html.bagopen #cancelPlace{bottom:calc(max(10px,var(--sb)) + var(--slot) + 30px)}
+html.bagopen #act,html.bagopen #cancelPlace{bottom:calc(max(10px,var(--sb)) + max(var(--slot),var(--bagh,0px) - 12px) + 30px)}
 #emotes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 #emotes .btn{display:flex;align-items:center;gap:8px;padding:6px 10px;font-size:16px;min-height:48px}
 #emotes svg{width:24px;height:24px;flex:none}
@@ -266,7 +272,7 @@ html.hallrun #reactBar{bottom:calc(max(14px,var(--sb)) + 62px)}
 #thBub{position:fixed;z-index:4;transform:translate(-50%,-100%);width:58px;height:40px;background:#fff;border:3px solid var(--ink);border-radius:22px;display:flex;align-items:center;justify-content:center;gap:5px;pointer-events:none;box-shadow:0 2px 0 var(--ink)}
 
 #thBub b{width:7px;height:7px;border-radius:50%;background:var(--ink);animation:thdot 1.2s ease-in-out infinite}#thBub b:nth-child(2){animation-delay:.15s}#thBub b:nth-child(3){animation-delay:.3s}@keyframes thdot{0%,60%,100%{transform:none}30%{transform:translateY(-4px)}}
-#bag .slot{width:40px;height:40px;border-radius:10px}html.indoor #bag .slot.full:not([data-item=camera]){opacity:.38;filter:grayscale(.9)}#bag .slot svg{width:74%;height:74%}#bag .nb{width:12px;height:12px;top:-5px;right:-5px;border-width:2px}.bsep{width:3px;align-self:stretch;margin:5px 2px;background:var(--ink);border-radius:2px;opacity:.5}
+#bag .slot{width:40px;height:40px;border-radius:10px}#bag .bpk{display:grid;grid-template-columns:repeat(var(--bc),40px);gap:5px}html.indoor #bag .slot.full:not([data-item=camera]){opacity:.38;filter:grayscale(.9)}#bag .slot svg{width:74%;height:74%}#bag .nb{width:12px;height:12px;top:-5px;right:-5px;border-width:2px}.bsep{width:3px;align-self:stretch;margin:5px 2px;background:var(--ink);border-radius:2px;opacity:.5}
 #bBag:not(.worn){border:3px dashed rgba(58,35,66,.7);box-shadow:none;background:rgba(255,247,232,.88)}#bBag{position:relative}#bBag.on{background:rgba(255,201,60,.75);border-color:var(--ink)}#bBag svg{width:72%;height:72%}#bBag.drop{background:var(--sun);transform:scale(1.12)}
 
 #bubble{position:fixed;z-index:4;transform:translate(-50%,-100%);font-weight:800;font-size:18px;line-height:1.25;padding:6px 14px;pointer-events:none;width:max-content;max-width:min(380px,calc(var(--gw) - 40px));text-align:center}
@@ -436,7 +442,7 @@ html.short #custom .cround{width:46px;height:46px}html.short #custom .ctab{width
 <div id="markArrow" class="hide"><svg viewBox="0 0 40 40"><path d="M36 20 12 6l5 14-5 14z" fill="#e8505b" stroke="#3a2342" stroke-width="3" stroke-linejoin="round"/></svg><span></span></div>
 
 <div id="title" class="hide">
-  <div id="ver">v0.48.0</div>
+  <div id="ver">v0.50.0</div>
   <div id="logo"><h1>Tidehollow</h1><p>A cosy island, a few good friends</p></div>
   <div id="tcard" class="card">
     <div id="tMain">

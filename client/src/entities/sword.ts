@@ -2,7 +2,7 @@
 // and the key poses of every sword move. Moves are short and sharp, in the anime way: a tiny wind-up, a strike that
 // lands within a frame or two, a frozen beat on the follow-through, then a quick return to guard. No spins.
 import * as THREE from 'three';
-import { tm, mesh, SPH } from '../render/materials';
+import { tm, mesh, SPH, addOutline } from '../render/materials';
 import { lerp } from '../core/util';
 
 /** The sword: the grip is at the origin (where the hand holds it) and the blade points along +z. */
@@ -15,6 +15,38 @@ export function swordMesh(dark=false){const g=new THREE.Group(),steel=tm('#e9eef
  const tg=new THREE.ConeGeometry(.053,.14,4);tg.rotateY(Math.PI/4);tg.scale(1,1,.24);tg.rotateX(Math.PI/2);/* a flat point */
  const tip=mesh(tg,steel);tip.position.z=.88;g.add(tip);
  const end=new THREE.Object3D();end.position.z=.9;g.add(end);g.userData.tip=end;return g}
+
+/** The katana: a long, slim, gently curved blade with a bright edge, a round guard and a wrapped grip. */
+export function katanaMesh(){const g=new THREE.Group(),L=.92,W=.034,at=(t: number)=>-.085*t*t,pts: THREE.Vector2[]=[],edge: THREE.Vector2[]=[];
+ const grip=mesh(new THREE.CylinderGeometry(.027,.029,.3,8),tm('#2b2b36'));grip.rotation.x=Math.PI/2;grip.position.z=-.03;g.add(grip);
+ for(let i=0;i<5;i++){const d=mesh(new THREE.BoxGeometry(.03,.062,.03),tm('#fbf6ec'),false);d.rotation.y=Math.PI/4;d.position.z=-.14+i*.055;g.add(d)}/* the white diamonds of the wrap */
+ const pom=mesh(SPH,tm('#ffc93c'));pom.scale.set(.034,.034,.022);pom.position.z=-.185;g.add(pom);
+ const guard=mesh(new THREE.CylinderGeometry(.082,.082,.024,16),tm('#ffc93c'));guard.rotation.x=Math.PI/2;guard.position.z=.13;g.add(guard);
+ for(let k=0;k<=10;k++)pts.push(new THREE.Vector2(at(k/10)+W,.14+L*k/10*(k===10?.95:1)));for(let k=10;k>=0;k--)pts.push(new THREE.Vector2(at(k/10)-W+(k===10?.012:0),.14+L*k/10));
+ const slab=(p: THREE.Vector2[],d: number)=>{const q=new THREE.ExtrudeGeometry(new THREE.Shape(p),{depth:d,bevelEnabled:false});q.translate(0,0,-d/2);q.rotateX(Math.PI/2);return q};
+ g.add(mesh(slab(pts,.018),tm('#eef3fa')));
+ for(let k=0;k<=10;k++)edge.push(new THREE.Vector2(at(k/10)+W+.001,.15+L*k/10*.93));for(let k=10;k>=0;k--)edge.push(new THREE.Vector2(at(k/10)+W-.024,.15+L*k/10*.93));
+ g.add(mesh(slab(edge,.023),tm('#b9c6d6'),false));
+ const end=new THREE.Object3D();end.position.set(at(1),0,1.05);g.add(end);g.userData.tip=end;return g}
+/** The knight's greatsword: a long, broad blade with a wide cross guard, a two-handed grip and a jewel. */
+export function greatswordMesh(){const g=new THREE.Group(),steel=tm('#dfe6ef'),gold=tm('#ffc93c');
+ const grip=mesh(new THREE.CylinderGeometry(.03,.034,.32,8),tm('#6b3a2a'));grip.rotation.x=Math.PI/2;grip.position.z=-.04;g.add(grip);
+ const pom=mesh(SPH,tm('#4d9bff'));pom.scale.setScalar(.05);pom.position.z=-.22;g.add(pom);
+ const guard=mesh(new THREE.BoxGeometry(.36,.055,.06),gold);guard.position.z=.14;g.add(guard);for(const e of[-1,1]){const b=mesh(SPH,gold);b.scale.setScalar(.042);b.position.set(e*.18,0,.14);g.add(b)}
+ const blade=mesh(new THREE.BoxGeometry(.125,.026,.82),steel);blade.position.z=.57;g.add(blade);
+ const f=mesh(new THREE.BoxGeometry(.03,.034,.66),tm('#9fabbb'),false);f.position.z=.52;g.add(f);
+ const tg=new THREE.ConeGeometry(.0884,.17,4);tg.rotateY(Math.PI/4);tg.scale(1,1,.21);tg.rotateX(Math.PI/2);const tip=mesh(tg,steel);tip.position.z=1.065;g.add(tip);
+ const end=new THREE.Object3D();end.position.z=1.12;g.add(end);g.userData.tip=end;return g}
+/** The special blades that replace the sword in its sheath: their model, and the sheath's size and colours. */
+const SPECIAL: Record<string,{make:()=>THREE.Group;w:number;l:number;col:string;band:string}>={katana:{make:katanaMesh,w:.085,l:.86,col:'#c8323c',band:'#fbf6ec'},greatsword:{make:greatswordMesh,w:.15,l:.92,col:'#2f4a7a',band:'#7a4a28'}};
+/** Which blade is in the sheath: the sword (''), or a special one. Each is built the first time it's needed. */
+export function setBlade(c: any,kind: string){if(!SPECIAL[kind])kind='';if(!c.sword||!c.swBack||(c.kat||'')===kind)return;c.kat=kind;const S=c.sword,B=c.swBack;
+ if(!S.userData.sets){const o=new THREE.Group();o.add(...S.children.slice());S.add(o);const bs=new THREE.Group();bs.add(...B.children.filter((q: any)=>q!==S));B.add(bs);S.userData.sets={'':{blade:o,sheath:bs,tip:S.userData.tip}}}
+ const sets=S.userData.sets;if(!sets[kind]){const d=SPECIAL[kind],k=d.make(),bk=new THREE.Group();addOutline(k);S.add(k);B.add(bk);
+  const sh=mesh(new THREE.BoxGeometry(d.w,.05,d.l),tm(d.col));sh.position.z=.15+d.l/2;bk.add(sh);
+  for(const [z,l] of [[.17,.05],[.14+d.l,.06]]){const m=mesh(new THREE.BoxGeometry(d.w+.015,.062,l),tm('#ffc93c'));m.position.z=z;bk.add(m)}
+  const cord=mesh(new THREE.BoxGeometry(d.w+.015,.066,.09),tm(d.band));cord.position.z=.32;bk.add(cord);addOutline(bk);sets[kind]={blade:k,sheath:bk,tip:k.userData.tip}}
+ for(const [n,q] of Object.entries<any>(sets))q.blade.visible=q.sheath.visible=n===kind;S.userData.tip=sets[kind].tip}
 
 /** Builds the sheath on a character's back with the sword in it. The hilt sits up by the right shoulder. */
 export function swordOnBack(lower: THREE.Object3D,pack: boolean){const back=new THREE.Group();
