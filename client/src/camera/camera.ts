@@ -107,6 +107,7 @@ export const angWrap=(a: number)=>Math.atan2(Math.sin(a),Math.cos(a));
    view.yaw 0 is the usual view (camera south of you, looking north); positive turns the camera's view to the right. */
 export function followYaw(dt: number){const me=game.me!,vx=me.wx||0,vz=me.wz||0,spd=Math.hypot(vx,vz);dt=Math.min(dt,.1);
  if(game.placing||game.hp||pmOn()){view.yaw*=Math.exp(-dt*3);if(Math.abs(view.yaw)<1e-3)view.yaw=0;return}
+ if(game.me&&game.me.cl)return;/* climbing: the camera keeps still, so up stays up */
  if(view.low>.05){view.yaw=angWrap(Math.PI-view.aimYaw);return}/* drawing the bow: stay behind where you aim, so letting go eases straight back */
  if(view.lock&&!game.mapOpen){/* locked on: swing round behind you, facing the stranger, so neither of you leaves the screen */const d=angWrap(Math.atan2(view.lock.x-me.pos.x,-(view.lock.z-me.pos.z))-view.yaw),cap=1.7*dt;view.yaw=angWrap(view.yaw+clamp(d*(1-Math.exp(-dt*3)),-cap,cap));return}
  if(spd<1.5||game.mapOpen){camF.tsg=0;return}

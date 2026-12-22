@@ -9,6 +9,8 @@
 // sends where they are ten times a second, plus each thing they do (swing, dodge, draw...) as it happens. Everyone else
 // sends the hits they land. Each player checks the strangers' swings against themselves. XP orbs from a defeated
 // stranger appear only for the player who landed the last hit.
+import { FOE_N } from '../net/protocol';
+import { dropChar, slimChar } from './slim';
 import { allBroken, conditions, hitWith } from '../core/wear';
 import { loot, type Loot } from '../core/locks';
 import { stage } from '../render/stage';
@@ -32,7 +34,7 @@ import { addOutline, tm, mesh } from '../render/materials';
 import { HP_BASE, renderMyBars, HEALFX } from '../net/party';
 import { store } from '../save/store';
 import { tr } from '../ui/traits';
-import { passable } from '../area/walk';
+import { passable, CLIMB, fallHurts } from '../area/walk';
 import { AREA } from '../area/state';
 import type { AreaFoe } from '../area/doc';
 import { INAME } from '../ui/icons';
@@ -144,9 +146,12 @@ function blast(x: number,y: number,z: number,ux: number,uz: number,cols: string[
 const bits: {m:THREE.Mesh;v:THREE.Vector3;w:THREE.Vector3;t:number;s0:THREE.Vector3}[]=[];
 /** Out of HP: the stranger bursts like a balloon into its pieces, which bounce and crumble away. */
 function popFoe(f: Foe,ux: number,uz: number){const c=f.c;unflash(f);c.g.updateMatrixWorld(true);const ctr=f.pos.clone();ctr.y+=.75;
- c.g.traverse((o: any)=>{if(!o.isMesh||o.userData.isOl||!o.visible||(o.material&&o.material.transparent))return;const m=new THREE.Mesh(o.geometry,o.material);o.matrixWorld.decompose(m.position,m.quaternion,m.scale);
-  const d=m.position.clone().sub(ctr);d.y=Math.abs(d.y)+.35;d.normalize();const s=3.5+Math.random()*4;m.castShadow=true;scene.add(m);
-  bits.push({m,v:new THREE.Vector3(d.x*s+ux*3,2.5+d.y*s+Math.random()*2,d.z*s+uz*3),w:new THREE.Vector3((Math.random()-.5)*14,(Math.random()-.5)*14,(Math.random()-.5)*14),t:-Math.random()*.25,s0:m.scale.clone()})});
+ const L: {g:THREE.BufferGeometry;m:THREE.Material;W:THREE.Matrix4;r:number}[]=[];/* the pieces it was built from (slim.ts), the biggest ones: the specks would only be lost in the dust */
+ for(const b of c.bits||[])L.push({g:b.g,m:b.m,W:new THREE.Matrix4().multiplyMatrices(b.at.matrixWorld,b.M),r:b.r});L.sort((a,b)=>b.r-a.r);L.length=Math.min(L.length,24);
+ c.g.traverse((o: any)=>{if(!o.isMesh||o.userData.isOl||o.userData.slim||!o.visible||(o.material&&o.material.transparent))return;L.push({g:o.geometry,m:o.material,W:o.matrixWorld,r:1})});
+ for(const q of L){const m=new THREE.Mesh(q.g,q.m);q.W.decompose(m.position,m.quaternion,m.scale);
+  const d=m.position.clone().sub(ctr);d.y=Math.abs(d.y)+.35;d.normalize();const s=3.5+Math.random()*4;m.castShadow=q.r>.12;scene.add(m);
+  bits.push({m,v:new THREE.Vector3(d.x*s+ux*3,2.5+d.y*s+Math.random()*2,d.z*s+uz*3),w:new THREE.Vector3((Math.random()-.5)*14,(Math.random()-.5)*14,(Math.random()-.5)*14),t:-Math.random()*.25,s0:m.scale.clone()})}
  c.g.visible=false;puff(f.pos.x,f.pos.z,f.cols[0],22);blast(ctr.x,ctr.y,ctr.z,ux,uz,f.cols,24);sfx('pop',Math.max(.4,sfxVol(f.pos.x,f.pos.z)),rr(.05))}
 function bitTick(dt: number){for(let i=bits.length-1;i>=0;i--){const b=bits[i],m=b.m;b.t+=dt;b.v.y-=20*dt;m.position.addScaledVector(b.v,dt);m.rotation.x+=b.w.x*dt;m.rotation.y+=b.w.y*dt;m.rotation.z+=b.w.z*dt;
   const gy=groundY(m.position.x,m.position.z)+.03;if(m.position.y<gy){m.position.y=gy;b.v.y*=-.35;b.v.x*=.55;b.v.z*=.55;b.w.multiplyScalar(.6)}
@@ -187,7 +192,7 @@ export function sheathe(instant?: boolean){const c=game.me&&game.me.c;if(!c||!c.
 /** Out of energy: say so once, not on every tap. */
 function exhaust(){const me=game.me;if(!me)return;const was=ME.tired;ME.tired=true;me.c.tired=1;if(!was&&performance.now()-(ME.exT||0)>1500){ME.exT=performance.now();pop('Exhausted!',me.pos.x,me.pos.y+2,me.pos.z,'tired')}}
 /** The action button while holding the sword: swing. A door, seat or mailbox in reach wins, unless a fight is on. */
-export function swordAction(hasTarget: boolean){const c=game.me&&game.me.c;if(ME.ko>0)return true;const eq=game.P.eq;if(!c||!c.sword||!(BLADE[eq||'']||eq==='bow'))return false;
+export function swordAction(hasTarget: boolean){const c=game.me&&game.me.c;if(ME.ko>0||game.me&&game.me.cl)return true;/* both hands on the wall */const eq=game.P.eq;if(!c||!c.sword||!(BLADE[eq||'']||eq==='bow'))return false;
  const near=foes.some(f=>fighting(f)&&f.pos.distanceTo(game.me!.pos)<8);if(hasTarget&&!near)return false;
  if(isBroken(eq)){sayBroken(eq!);return true}
  if(eq==='bow'){bowAction();return true}
@@ -365,7 +370,11 @@ function hurtMe(dmg: number,ux: number,uz: number){const me=game.me!,c=me.c;
  setHP((game.P.hp??hpMax())-dmg);ME.out=0;ME.kb={x:ux*6,z:uz*6};ME.lunge=null;
  pop('-'+dmg,me.pos.x,me.pos.y+1.9,me.pos.z,'hurt');blast(me.pos.x,me.pos.y+1,me.pos.z,ux,uz,[game.P.app.topC||'#ff5d6c',game.P.app.skin||'#f6c9a0'],10);flash('hurt');view.camShake=Math.max(view.camShake,.2);combat.hitstop=.07;sfx('whack',.9,.8);sfx('hurt',.8,rr(.05));
  if((game.P.hp??0)<=0){knockOut();return}c.act=null;startAct(c,'hurt');ME.stun=TUNE.hurtStun;me.comboQ=false;NET.fx(12,6)}/* reeling: a beat before you can hit back */
-function knockOut(){const me=game.me!,c=me.c;ME.ko=2.6;dropSoul();clearBagDrag();sheathe(true);c.act=null;c.emote={k:'ko',t:0};toast('You were knocked out!');NET.fx(12,7);if(isHost())for(const f of foes)if(fighting(f)&&f.who===myId())giveUp(f)}
+/** Climbing tires you: about six seconds from full, a bit longer with DEX or a good meal. */
+export function climbCost(dt: number,moving: boolean){ME.enT=0;ME.en-=(moving?CLIMB.cost:CLIMB.hang)*dt*Math.max(.5,1-TUNE.dexCost*tr('dex'))*(ME.feast>0?.5:1);if(ME.en<=0){ME.en=0;exhaust()}}
+/** Landing after a long drop: the further, the worse. A guard doesn't help. */
+export function fallHurt(m: number){const me=game.me!,k=fallHurts(m);puff(me.pos.x,me.pos.z,'#e8dcc0',Math.min(14,2+Math.round(m)));if(!k||ME.ko>0)return;ME.guard=false;me.c.guard=false;hurtMe(Math.max(3,Math.round(hpMax()*k)),0,0)}
+function knockOut(){const me=game.me!,c=me.c;ME.ko=2.6;me.cl=false;c.climb=false;NET.fx(14,0);dropSoul();clearBagDrag();sheathe(true);c.act=null;c.emote={k:'ko',t:0};toast('You were knocked out!');NET.fx(12,7);if(isHost())for(const f of foes)if(fighting(f)&&f.who===myId())giveUp(f)}
 /* ---------- your lost XP: knocked out, the XP you'd built toward your next level drops as one big blue orb holding half of it; get back to it before you're knocked out again, or it's gone (hamilton) ---------- */
 let soul: {g:THREE.Group;xp:number;t:number;x:number;y:number;z:number}|null=null;
 const SOUL_G=new THREE.SphereGeometry(.3,20,14);
@@ -385,12 +394,12 @@ export function moveScale(){const c=game.me&&game.me.c;if(!c)return 1;return (c.
 /* ---------- strangers ---------- */
 function makeFoe(x: number,z: number,r: ()=>number,i: number,wk: FoeWeapon='sword',o=PLAIN(),look?: AreaFoe): Foe{const accent=WEAPON_ACCENT[wk];
  /* black ninjas (hamilton 2026-12-18): the ninja outfit over a random islander, with a headband in their weapon's colour */
- const app: any={...wearOutfit(randomApp(r,look?look.race:'human'),foeFit(wk,look?.fit),accent),kat:SPECIAL_BLADES.includes(wk)?wk:'',sword:wk!=='bow',dual:wk==='dual',brows:'mad'};if(look)foeCols(app,look.col,foeFit(wk,look.fit));const c=buildChar(app,'');c.g.scale.setScalar(o.size);/* they look cross */
+ const app: any={...wearOutfit(randomApp(r,look?look.race:'human'),foeFit(wk,look?.fit),accent),kat:SPECIAL_BLADES.includes(wk)?wk:'',sword:wk!=='bow',dual:wk==='dual',brows:'mad'};if(look)foeCols(app,look.col,foeFit(wk,look.fit));const c=slimChar(buildChar(app,''));c.g.scale.setScalar(o.size);/* they look cross */
  if(wk==='bow')setHeld(c,'bow');/* an archer carries its bow; the blades ride in their sheaths until drawn */
  scene.add(c.g);const bar=document.createElement('div');bar.className='fhp hide';bar.innerHTML='<b></b>';if(o.name){const n=document.createElement('i');n.textContent=o.name;bar.append(n);bar.classList.add('nm')}$('#app').appendChild(bar);
  const y=r()*Math.PI*2;return{c,pos:new THREE.Vector3(x,groundY(x,z),z),yaw:y,home:{x,z},hp:o.hp,o,st:'idle',t:0,wait:1+r()*3,tgt:null,sus:0,q:false,cd:1,stun:0,kb:{x:0,z:0},lost:0,side:r()<.5?-1:1,bar,glint:false,fl:0,plan:[],chain:0,dodge:0,dcd:0,jy:0,vy:0,i,who:null,cols:[app.topC,accent,app.skin,'#4a4452',accent],
   pers:{spd:(.88+r()*.3)*o.spd,agg:.5+r()*.7,flank:(r()<.5?-1:1)*(.25+r()*.5)},vel:{x:0,z:0},dash:0,hits:[],block:0,wk,en:FOE_EN.max,tired:false,slot:null,drawT:0,spam:[],retreat:0}}/* each one a bit different: quicker, pushier, comes at you from its own side */
-export function clearFoes(){clearSoul();for(const f of foes){scene.remove(f.c.g);f.bar.remove()}foes.length=0;campOf=null;for(const b of bits)scene.remove(b.m);bits.length=0;for(const o of orbs)scene.remove(o.g);orbs.length=0}
+export function clearFoes(){clearSoul();for(const f of foes){dropChar(f.c);f.bar.remove()}foes.length=0;campOf=null;for(const b of bits)scene.remove(b.m);bits.length=0;for(const o of orbs)scene.remove(o.g);orbs.length=0}
 /** A camp of three in a quiet spot away from where you arrive, the same spot every visit (seeded by the island's code). */
 /** An area's enemies: the ones placed there, in the same spots on every screen. */
 function spawnArea(key: string){clearFoes();campOf=key;const kinds: FoeWeapon[]=['sword','dual','dagger','bow'];
@@ -458,16 +467,22 @@ function applyEv(k: string,f: Foe,a: any[],by: string){const c=f.c;
 export function dropAt(k: string,at: {x:number;y:number;z:number}){let{x,z}=at;for(let m=0;m<40&&isSwim(x,z);m++){x*=.97;z*=.97}const item={id:'d_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+'w',k,x:Math.round(x*100)/100,z:Math.round(z*100)/100,by:NET.pid||game.P.id};
  const d=addDrop(item);if(d)d.mine=true;NET.send({t:'drop',...item});pop((INAME[k]||'Something')+' dropped!',x,at.y+2.4,z,'alert',.9)}
 /** A message about the strangers from another player. */
+/** One stranger's latest [x, z, yaw, hp, state] from whoever runs them (this catches up a late joiner too). */
+function foeRow(i: number,q: ArrayLike<number>){const f=foes[i];if(!f)return;f.nx=q[0]/100;f.nz=q[1]/100;f.nyaw=q[2]/100;f.hp=q[3];const st=ST[q[4]]||'idle';
+   if(st==='dead'&&f.st!=='dead'){f.st='dead';f.c.g.visible=false}else if(st!=='dead'&&f.st==='dead'&&!f.c.g.visible)applyEv('rs',f,[],'');f.st=st;
+   if(fighting(f)&&!f.c.swIn&&!f.c.act&&f.wk!=='bow'){f.c.swD=true;foeArm(f)}else if(!fighting(f)&&f.c.swIn&&!f.c.act){f.c.swD=false;swordToBack(f.c)}}
+export function onFoeRows(a: Int16Array){if(isHost())return;for(let i=0;i<a.length;i+=FOE_N)foeRow(a[i],a.subarray(i+1,i+FOE_N))}
 export function onFoeMsg(m: any){const host=isHost();
  if(m.e&&!host){const[k,i,a,by]=m.e,f=foes[i|0];if(f)applyEv(String(k),f,Array.isArray(a)?a:[],String(by||''))}
- else if(m.s&&!host){m.s.forEach((q: number[],i: number)=>{const f=foes[i+(m.o|0)];if(!f||!Array.isArray(q))return;f.nx=q[0]/100;f.nz=q[1]/100;f.nyaw=q[2]/100;f.hp=q[3];const st=ST[q[4]]||'idle';
-   if(st==='dead'&&f.st!=='dead'){f.st='dead';f.c.g.visible=false}else if(st!=='dead'&&f.st==='dead'&&!f.c.g.visible)applyEv('rs',f,[],'');f.st=st;
-   if(fighting(f)&&!f.c.swIn&&!f.c.act&&f.wk!=='bow'){f.c.swD=true;foeArm(f)}else if(!fighting(f)&&f.c.swIn&&!f.c.act){f.c.swD=false;swordToBack(f.c)}})}/* catches up a late joiner too */
+ else if(m.s&&!host)m.s.forEach((q: number[],i: number)=>{if(Array.isArray(q))foeRow(i+(m.o|0),q)});/* a player on yesterday's version still sends them as text */
  else if(m.h&&host){const[i,dmg,ux,uz,heavy,rg]=m.h,f=foes[i|0];if(f&&isFinite(dmg)&&dmg>0&&dmg<=400)hurtApply(f,dmg,+ux||0,+uz||0,!!heavy,String(m.by||''),!!rg)}
  else if(m.a&&host){const[x,z,y,acc]=m.a;if([x,z,y].every(isFinite))for(const f of foes)maybeDodge(f,x,z,y,clamp(+acc||0,0,99))}}
 let snapT=0;
-const sent: {key:string;t:number}[]=[];
-function snapshot(dt: number){snapT-=dt;if(snapT>0||!NET.on||!foes.length)return;snapT=.1;const t=performance.now();for(let o=0;o<foes.length;o+=30){const s=foes.slice(o,o+30).map(f=>[Math.round(f.pos.x*100),Math.round(f.pos.z*100),Math.round(ang(f.yaw)*100),Math.max(0,Math.round(f.hp)),ST.indexOf(f.st)]),key=JSON.stringify(s),was=sent[o/30];if(was&&was.key===key&&t-was.t<2000)continue;/* a group standing still says so every 2 s, not 10 times a second */sent[o/30]={key,t};send({...(o?{o}:{}),s})}}
+const sent: {r:number[];t:number}[]=[];
+/** Where the strangers are, for everyone else: ten times a second for the ones that moved, every 2 s for one standing still. */
+function snapshot(dt: number){snapT-=dt;if(snapT>0||!NET.on||!foes.length||!game.bots.some(b=>b.net))return;snapT=.1;const t=performance.now(),rows: number[][]=[];
+ foes.forEach((f,i)=>{const r=[i,Math.round(f.pos.x*100),Math.round(f.pos.z*100),Math.round(ang(f.yaw)*100),Math.max(0,Math.round(f.hp)),ST.indexOf(f.st)],was=sent[i];if(was&&t-was.t<2000&&r.every((v,k)=>v===was.r[k]))return;sent[i]={r,t};rows.push(r)});
+ for(let k=0;k<rows.length;k+=100)NET.foes(rows.slice(k,k+100))}
 /** Another player runs the strangers: glide to where they say, play what they do. */
 function followTick(f: Foe,dt: number){const c=f.c;if(f.nx!=null&&f.nz!=null){const k=Math.min(1,dt*10),dx=f.nx-f.pos.x,dz=f.nz-f.pos.z;if(Math.hypot(dx,dz)>4){f.pos.x=f.nx;f.pos.z=f.nz}else{f.pos.x+=dx*k;f.pos.z+=dz*k}}
  if(f.nyaw!=null)f.yaw+=ang(f.nyaw-f.yaw)*Math.min(1,dt*12);if(f.dodge>0)f.dodge-=dt;c.tired=f.tired?Math.min(1,(c.tired||0)+dt*6):Math.max(0,(c.tired||0)-dt*4);
@@ -573,9 +588,9 @@ export function combatTick(dt: number,raw=dt){for(const f of foes){if(f.fl>0){f.
  if(me&&game.mode==='play'&&ME.ko<=0){const c=me.c;
   const all=[...game.P.inv,...(game.P.packInv||[])],one=all.includes('sword')||all.includes('dual'),sp=SPECIAL_BLADES.filter(k=>all.includes(k)),was=String(game.P.app.kat||''),kat=sp.includes(game.P.eq||'')?game.P.eq!:BLADE[game.P.eq||'']?'':sp.includes(was)?was:one?'':sp[0]||'',own=one||sp.length>0,own2=all.includes('dual');/* the sheaths show while you own the blades, for everyone */
   if(c.swBack&&(c.swBack.visible!==own||(c.swBack2&&c.swBack2.visible!==own2)||(c.kat||'')!==kat)){c.swBack.visible=own;if(c.swBack2)c.swBack2.visible=own2;setBlade(c,kat);game.P.app.kat=kat;game.P.app.sword=own;game.P.app.dual=own2;NET.send({t:'look',app:game.P.app,name:game.P.username})}
-  const bl=BLADE[game.P.eq||'']&&!isBroken(game.P.eq)?game.P.eq:null,want=!!bl&&!game.indoor&&!c.swim;
+  const bl=BLADE[game.P.eq||'']&&!isBroken(game.P.eq)?game.P.eq:null,want=!!bl&&!game.indoor&&!c.swim&&!me.cl;
   if(want&&c.swD&&c.wk!==bl)sheathe(true);/* switching blades: put one away, out comes the other */
-  if(want&&!c.swD)drawSword();else if(!want&&c.swD)sheathe(game.indoor||c.swim);
+  if(want&&!c.swD)drawSword();else if(!want&&c.swD)sheathe(game.indoor||c.swim||!!me.cl);
   /* holding the action button with a blade out: guard */
   const g=ME.pend&&PRESS.on&&c.swD&&c.swIn&&!c.act&&!ME.tired&&ME.stun<=0&&performance.now()-ME.holdAt>180;if(g)ME.guarded=true;if(g!==ME.guard){ME.guard=g;c.guard=g;NET.fx(12,g?10:11);if(g)sfx('swish',.5,.7)}
   if(ME.guard){/* guarding: square up to the nearest stranger so the blade is between you */let best=null as Foe|null,bd=7;for(const f of foes){if(f.st==='dead')continue;const d=f.pos.distanceTo(me.pos);if(d<bd&&fighting(f)){bd=d;best=f}}
@@ -584,7 +599,7 @@ export function combatTick(dt: number,raw=dt){for(const f of foes){if(f.fl>0){f.
   /* energy: refills fast after a short pause; once you're exhausted it must fill all the way */
   if(ME.stun>0)ME.stun-=dt;if(ME.tired!==ME.wasTired){ME.wasTired=ME.tired;NET.fx(12,ME.tired?8:9)}/* let the others' strangers know */
   const calm=!foes.some(f=>f.st!=='dead'&&(fighting(f)||f.pos.distanceTo(me.pos)<14));/* no strangers about: you get your breath back faster */
-  if(ME.feast>0)ME.feast-=dt;ME.enT+=dt;if(ME.guard)ME.en=Math.min(TUNE.enMax,ME.en+dt*TUNE.guardRegen*regenX());/* guarding: a slow trickle back */
+  if(ME.feast>0)ME.feast-=dt;ME.enT+=dt;if(me.cl||me.slide){/* no rest on a wall, or sliding down one: only firm ground gives energy back */}else if(ME.guard)ME.en=Math.min(TUNE.enMax,ME.en+dt*TUNE.guardRegen*regenX());/* guarding: a slow trickle back */
   else if(ME.enT>TUNE.enDelay||ME.tired)ME.en=Math.min(TUNE.enMax,ME.en+dt*(ME.tired?TUNE.tiredRegen:TUNE.enRegen)*regenX()*(calm?TUNE.calmX:1));if(ME.tired&&ME.en>=TUNE.enMax){ME.tired=false}c.tired=ME.tired?Math.min(1,(c.tired||0)+dt*6):Math.max(0,(c.tired||0)-dt*4);
   if(ME.slam&&((me.jy||0)<=0||c.swim)){ME.slam=false;if(!c.swim)slamLand()}
   if(ME.lunge){const L=ME.lunge;L.t-=dt;moveBy(me.pos,L.x*dt,L.z*dt);if(L.f&&L.f.st!=='dead'){me.yaw=Math.atan2(L.f.pos.x-me.pos.x,L.f.pos.z-me.pos.z);c.g.rotation.y=me.yaw}if(L.t<=0){ME.lunge=null;if(L.then&&!(ME.stun>0))L.then()}}/* the dash ends in the swing */

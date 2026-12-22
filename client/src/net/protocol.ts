@@ -5,7 +5,7 @@
 // Keep this file in step with the server: a change here is a protocol change.
 
 /** Binary frame kinds (the first Int16 of every binary frame). */
-export const BIN = { MOVE: 1, FX: 2 } as const;
+export const BIN = { MOVE: 1, FX: 2, FOES: 3, DOC: 9 } as const;
 
 const q = (v: number): number => Math.max(-32767, Math.min(32767, Math.round(v * 100)));
 
@@ -19,15 +19,32 @@ export function encodeFx(k: number, arg = 0): Int16Array {
   return new Int16Array([BIN.FX, k, arg | 0]);
 }
 
+/** Numbers per enemy in a FOES frame: [index, x, z, yaw, hp, state], x, z and yaw in hundredths. */
+export const FOE_N = 6;
+/** Client → server enemy positions: [3, then FOE_N numbers per enemy] (12 bytes each; as text it was 25). Only the ones that changed. */
+export function encodeFoes(rows: number[][]): Int16Array {
+  const a = new Int16Array(1 + rows.length * FOE_N); a[0] = BIN.FOES;
+  rows.forEach((r, i) => r.forEach((v, j) => { a[1 + i * FOE_N + j] = Math.max(-32767, Math.min(32767, v)); })); return a;
+}
+
+/** An area sent squashed: two bytes [9, 0], then its gzipped JSON. It arrives just before the welcome that needs it. */
+export const isDoc = (data: ArrayBuffer): boolean => data.byteLength > 2 && new Uint8Array(data, 0, 1)[0] === BIN.DOC;
+export const canUnzip = typeof DecompressionStream !== 'undefined';
+export async function readDoc(data: ArrayBuffer): Promise<any> {
+  return new Response(new Blob([new Uint8Array(data, 2)]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+}
+
 /** A binary frame relayed by the server, with the sender's slot added after the kind. */
 export type BinaryPacket =
   | { kind: 'move'; slot: number; x: number; z: number; yaw: number; vx: number; vz: number }
-  | { kind: 'fx'; slot: number; k: number; arg: number };
+  | { kind: 'fx'; slot: number; k: number; arg: number }
+  | { kind: 'foes'; slot: number; rows: Int16Array };
 
 export function decodeBinary(data: ArrayBuffer): BinaryPacket | null {
   const a = new Int16Array(data);
   if (a[0] === BIN.MOVE && a.length === 7) return { kind: 'move', slot: a[1], x: a[2] / 100, z: a[3] / 100, yaw: a[4] / 100, vx: a[5] / 100, vz: a[6] / 100 };
   if (a[0] === BIN.FX && a.length === 4) return { kind: 'fx', slot: a[1], k: a[2], arg: a[3] };
+  if (a[0] === BIN.FOES && a.length > 2 && (a.length - 2) % FOE_N === 0) return { kind: 'foes', slot: a[1], rows: a.subarray(2) };
   return null;
 }
 

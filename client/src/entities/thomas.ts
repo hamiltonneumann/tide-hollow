@@ -1,4 +1,5 @@
 /* Thomas, the island cat (phase 2 split from main.ts, code moved verbatim). */
+import { dropChar, slimChar } from './slim';
 import * as THREE from 'three';
 import { view } from '../camera/view';
 import { game } from '../core/state';
@@ -44,7 +45,7 @@ export function buildCat(){const fur='#f4a04f',a={legacy:true,height:.86,head:'w
  for(const x of[-.1,0,.1]){const st=mesh(new THREE.BoxGeometry(.05,.13,.03),dk,false);st.position.set(x,.27,.3);st.rotation.x=-.75;H.add(st)}
  const tail=new THREE.Group();tail.position.set(0,.5,-.3);c.lower.add(tail);
  for(let i=0;i<6;i++){const b=mesh(SPH,i===5?cream:F);b.scale.setScalar(.075-i*.003);b.position.set(0,i*i*.012,-.07-i*.08);tail.add(b)}
- addOutline(c.rig);c.tail=tail;catFace(c,H,ink);return c}
+ addOutline(c.rig);c.tail=tail;catFace(c,H,ink);return slimChar(c)}
 export function catPath(seed: number){const r=mulberry(seed^0x5eed);/* he roams the grass, the beach, the dock and a little way into the shallows */const ok=(x: number,z: number)=>(onDock(x,z)||onRamp(x,z)||Math.hypot(x,z)<Math.min(39.5*shapeF(Math.atan2(z,x)),swimLimit(x,z)-1.2))&&!game.colliders.some(c=>!c.cat&&c!==mailbox&&c.x<900&&Math.hypot(c.x-x,c.z-z)<(c.r||0)+.9);/* only things every player has (your own mailbox and rooms don't count) */
  const clear=(a: any,b: any)=>{const d=Math.hypot(b.x-a.x,b.z-a.z),n=Math.ceil(d/.5);for(let i=1;i<=n;i++){const t=i/n;if(!ok(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t))return false}return true};
  let st=null;for(let k=0;k<200&&!st;k++){const[x,z]=polar(Math.sqrt(r())*18,r()*6.28);if(ok(x,z))st={x,z}}if(!st)st={x:0,z:0};{const hm=game.civic.npc&&game.civic.npc.thomas;if(hm){const d={x:hm.x+Math.sin(hm.rot||0)*3.1,z:hm.z+Math.cos(hm.rot||0)*3.1};if(ok(d.x,d.z))st=d}}/* with a home, every loop of his walk starts and ends at his door */
@@ -76,7 +77,7 @@ export function thomasSync(dt: number){if(!game.thomas||!game.island)return;thSi
  let n=0,sx=0;for(const c of game.colliders)if(!c.cat&&c!==mailbox&&c.x<900){n++;sx+=Math.round(c.x*10)+Math.round(c.z*7)}
  const sig=n+'|'+sx+'|'+game.pathSet.size+'|'+JSON.stringify(game.civic.npc||{})+'|'+(game.dock?[game.dock.x,game.dock.z,game.dock.rot].join():'-');
  if(sig!==thSig){thSig=sig;clearTimeout((thomasSync as any).t);(thomasSync as any).t=setTimeout(()=>{if(game.thomas&&game.island)game.thomas.path=catPath(game.island.seed)},1500)}}
-export function makeThomas(seed: any){thSig='';if(game.thomas)scene.remove(game.thomas.c.g);const c=buildCat(),path=catPath(seed),s=catAt(path,wNow()/1000);
+export function makeThomas(seed: any){thSig='';if(game.thomas)dropChar(game.thomas.c);const c=buildCat(),path=catPath(seed),s=catAt(path,wNow()/1000);
  c.h=c.h||.9;game.thomas={c,path,pos:new THREE.Vector3(s.x,0,s.z),yaw:s.yaw,talk:0,flee:0,cat:true};game.thomas.col={x:s.x,z:s.z,r:.42,cat:true};game.colliders.push(game.thomas.col);scene.add(c.g)}
 export const turnTo=(a: number,b: any,k: number)=>{let d=b-a;d=Math.atan2(Math.sin(d),Math.cos(d));return a+d*Math.min(1,k)};
 // someone close by holding the axe scares him off

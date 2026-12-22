@@ -5,10 +5,10 @@ import { store } from '../save/store';
 import { game } from '../core/state';
 import { WEAR, randomApp } from '../entities/appearance';
 import { showTitle, startPlay } from '../flow/flow';
-import { encodeFx, encodeMove, decodeBinary, parseMessage, closeReasonText } from './protocol';
+import { canUnzip, encodeFoes, encodeFx, encodeMove, decodeBinary, isDoc, parseMessage, readDoc, closeReasonText } from './protocol';
 import { $, clamp } from '../core/util';
 import { buildChar, setHeld, startAct } from '../entities/character';
-import { netSword, onFoeMsg } from '../entities/combat';
+import { netSword, onFoeMsg, onFoeRows } from '../entities/combat';
 import { roomOf, mailbox, checkMail, botRoomVis } from '../world/rooms';
 import { groundY } from '../world/terrain';
 import { scene } from '../render/scene';
@@ -35,6 +35,7 @@ import { AREA } from '../area/state';
 import { arrived, greet } from '../area/explore';
 import { boatMsg, passenger } from '../area/boats';
 import { netFish } from '../entities/fishing';
+import { dropChar, slimChar } from '../entities/slim';
 
 /* ---------- network (room server) ---------- */
 export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,yaw:0,t:0},statT:0,
@@ -47,6 +48,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
  signOut(){store.set('th_sess',null);this.pid=this.token=null;game.P.username='';store.set('th_player',game.P);try{window.google&&google.accounts.id.disableAutoSelect()}catch(e: any){}},
  async api(path: string,body: unknown){try{return await apiCall(path,body)}catch(e: any){if(e instanceof ApiError&&e.signedOut){this.signOut();setTimeout(showTitle,0)}throw e}},
  fx(k: number,arg=0){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(encodeFx(k,arg))},/* 6 bytes */
+ foes(rows: number[][]){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(encodeFoes(rows))},
  send(o: any){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(JSON.stringify(o))},
  stats(){if(!this.on)return;const n=Date.now();if(n-this.statT<10000&&game.P.level===this.lvSent)return;this.lvSent=game.P.level;this.statT=n;this.send({t:'stats',level:game.P.level,xp:game.P.xp})},
  tick(){if(!this.on||game.mode!=='play'||!game.me||!this.ws||this.ws.readyState!==1)return;if(passenger())return;/* whoever steers the boat says where it is */const n=performance.now(),L=this.last,dt=(n-L.t)/1000;
@@ -59,12 +61,15 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
  close(){const w=this.ws;this.ws=null;if(w)try{w.close(1000,'leave')}catch(e: any){}},
  connect(code: string,name: string,area=''){this.close();this.code=code;this.area=area;this.last={x:0,z:0,yaw:0,t:0,vx:0,vz:0};$('#title').classList.add('hide');name=name||(DB.islands()[code]||{}).name;if(!area)toast('Rowing to '+(name||'the island')+'…');
   const ws=new WebSocket(roomUrl(code,area));ws.binaryType='arraybuffer';this.ws=ws;
-  ws.onopen=()=>ws.send(JSON.stringify({t:'hello',home:myHome(),tzo:-new Date().getTimezoneOffset(),eq:game.P.eq?ITEM_ID[game.P.eq]:0,token:this.token,name:game.P.username||'New islander',app:game.P.app,level:game.P.level,xp:game.P.xp}));
-  ws.onmessage=e=>{if(ws!==this.ws)return;const d=e.data;
-   if(typeof d!=='string'){const a=decodeBinary(d);if(!a)return;const b=game.bots.find(q=>q.net&&q.slot===a.slot);if(!b)return;/* binary: [kind, slot, ...] */
+  ws.onopen=()=>ws.send(JSON.stringify({t:'hello',...(canUnzip?{gz:1}:{}),home:myHome(),tzo:-new Date().getTimezoneOffset(),eq:game.P.eq?ITEM_ID[game.P.eq]:0,token:this.token,name:game.P.username||'New islander',app:game.P.app,level:game.P.level,xp:game.P.xp}));
+  let hold: any[]|null=null,doc: any=null;/* while an area unpacks, whatever arrives after it waits its turn */
+  const got=(d: any)=>{if(ws!==this.ws)return;if(hold){hold.push(d);return}
+   if(typeof d!=='string'&&isDoc(d)){hold=[];readDoc(d).catch(()=>null).then(o=>{doc=o;const q=hold!;hold=null;if(!o){toast('That area could not load. Try again.');ws.close(4000,'load_failed');return}for(const x of q)got(x)});return}
+   if(typeof d!=='string'){const a=decodeBinary(d);if(!a)return;if(a.kind==='foes'){onFoeRows(a.rows);return}const b=game.bots.find(q=>q.net&&q.slot===a.slot);if(!b)return;/* binary: [kind, slot, ...] */
     if(a.kind==='move'){const R0=b.inside?roomOf(b.room):null;b.tx=a.x+(R0?R0.x:0);b.tz=a.z+(R0?R0.z:0);if(b.snap){b.snap=false;b.pos.set(b.tx,groundY(b.tx,b.tz),b.tz);b.c.g.position.copy(b.pos)}b.tyaw=a.yaw;b.vx=a.vx;b.vz=a.vz;b.t0=performance.now()}
     else netFx(b,a.k,a.arg);return}
-   const m=parseMessage(d);if(!m)return;this.on_(m)};
+   const m=parseMessage(d);if(!m)return;if(m.t==='welcome'&&m.area&&!m.area.doc)m.area.doc=doc;this.on_(m)};
+  ws.onmessage=e=>got(e.data);
   ws.onclose=ev=>{if(ws!==this.ws)return;this.ws=null;if(area&&ev.reason==='no_area'&&game.island){/* it was taken down a moment ago: home instead */toast('That area isn\'t open any more');return AREA.on?this.connect(code,name):this.connect(code,name)}if(ev.reason==='auth'){this.signOut();toast('Please sign in again');game.island=null;if(game.me){scene.remove(game.me.c.g);game.me=null}return showTitle()}if(game.island&&game.mode!=='title'){toast(closeReasonText(ev.reason));leaveIsland()}else showTitle()}},
  on_(m: any){
   if(m.t==='error'){if(m.error==='auth'||m.error==='no_area')return;if(m.error==='banned'){toast('You\'re banned from this island.');return}if(m.error==='full')toast('That island is full (4 of 4)');else if(m.error==='no_island'||m.error==='deleted'){const n=(DB.islands()[NET.code]||{}).name;DB.dropIsland(NET.code);toast(m.error==='deleted'&&n?n+' was deleted by its mayor':n?n+' isn\'t there any more':'No island has that code')}else toast('The island could not load. Try again.');return}
@@ -79,13 +84,13 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
   if(!game.island)return;
   const who=(id: string)=>game.party.find(p=>p.id===id&&!p.you);
   if(m.t==='join'){netAdd(m.player);toast(m.player.name+' hopped off the boat!');renderHUD()}
-  if(m.t==='leave'){const b=who(m.id);if(b){scene.remove(b.c.g);game.bots.splice(game.bots.indexOf(b),1);game.party.splice(game.party.indexOf(b),1);toast(b.name+' sailed home');renderHUD()}}
+  if(m.t==='leave'){const b=who(m.id);if(b){dropChar(b.c);game.bots.splice(game.bots.indexOf(b),1);game.party.splice(game.party.indexOf(b),1);toast(b.name+' sailed home');renderHUD()}}
   if(m.t==='host'){game.hostId=m.host;if(m.tzo!=null)this.tzo=m.tzo;const h=hostOf();if(h)renderHUD()}
   if(m.t==='drop'){if(m.op==='add')addDrop(m.item);if(m.op==='remove'){const d=removeDrop(m.id);if(d&&d.mine&&m.name)toast(m.name+' picked up your '+INAME[d.k].toLowerCase())}}
   if(m.t==='drop_no'){const d=removeDrop(m.id);if(d&&d.mine){if(!takeItem(d.k,d.u))toast('Couldn\'t drop that here')}return}/* the server refused it: back into your bag, never lost */
   if(m.t==='pick'){const d=removeDrop(m.id);if(m.ok){if(!takeItem(m.k,m.u))NET.send({t:'drop',...{u:m.u||0,id:'d_'+Date.now().toString(36)+'r',k:m.k,x:game.me!.pos.x,z:game.me!.pos.z}})}else if(d)toast('Someone grabbed it first')}
   if(m.t==='sign'&&SIGNS_ON){if(m.op==='add'&&!signs.some(s=>s.id===m.item.id))addSign(m.item,true);const s=signs.find(q=>q.id===m.id);if(s&&m.op==='edit')retextSign(s,m.text);if(s&&m.op==='remove')dropSign(s)}
-  if(m.t==='look'){const b=who(m.id);if(b){b.app=m.app;b.name=m.name;scene.remove(b.c.g);const hk=b.c.heldK;b.c=buildChar(b.app,b.name);setHeld(b.c,hk);b.c.g.position.copy(b.pos);scene.add(b.c.g);renderHUD()}}
+  if(m.t==='look'){const b=who(m.id);if(b){b.app=m.app;b.name=m.name;dropChar(b.c);const hk=b.c.heldK;b.c=slimChar(buildChar(b.app,b.name));setHeld(b.c,hk);b.c.g.position.copy(b.pos);scene.add(b.c.g);renderHUD()}}
   if(m.t==='chat'){const b=who(m.id);if(b){sayOver(b,m.text);if(wantsFollow(b,m.text)&&game.thomas&&!(game.thomas.talk>0))startFollow(b)}}
   if(m.t==='thomas')thomasHear(m);
   if(m.t==='thsay'&&game.thomas&&m.text){const q=game.party.find(p=>p.id===m.id&&!p.you);if(!(game.thomas.talk>0)){sayOver(game.thomas,m.text,170);game.thomas.listen=Math.min(9,2.5+m.text.length*.06);if(q)game.thomas.listenTo=q}}/* his lines to another player: a bubble over his head, he looks at them (your own close-up chat wins) */
@@ -97,7 +102,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
   onWorld(m)}
 };
 export function netAdd(p: any,quiet?: boolean){if(game.party.some(q=>q.id===p.id))return;const b: any={id:p.id,slot:p.s,vx:0,vz:0,t0:performance.now(),name:p.name,home:p.home||'',app:p.app&&p.app.skin?p.app:randomApp(),level:p.level||1,xp:Math.min(100,(p.xp||0)/need(p.level||1)*100),net:true};
- b.c=buildChar(b.app,b.name);setHeld(b.c,ID_ITEM[p.eq|0]);{const sp=spawnPt();b.pos=new THREE.Vector3(p.x||sp.x,sp.y,p.z||sp.z)}b.tx=b.pos.x;b.tz=b.pos.z;b.tyaw=p.yaw||0;b.c.g.position.copy(b.pos);scene.add(b.c.g);if(p.in){b.inside=true;b.room=p.in;const R0=roomOf(p.in);b.pos.set((p.x||0)+R0.x,R0.y,(p.z||0)+R0.z);b.tx=b.pos.x;b.tz=b.pos.z;b.c.g.position.copy(b.pos);botRoomVis(b)}game.bots.push(b);game.party.push(b)}
+ b.c=slimChar(buildChar(b.app,b.name));setHeld(b.c,ID_ITEM[p.eq|0]);{const sp=spawnPt();b.pos=new THREE.Vector3(p.x||sp.x,sp.y,p.z||sp.z)}b.tx=b.pos.x;b.tz=b.pos.z;b.tyaw=p.yaw||0;b.c.g.position.copy(b.pos);scene.add(b.c.g);if(p.in){b.inside=true;b.room=p.in;const R0=roomOf(p.in);b.pos.set((p.x||0)+R0.x,R0.y,(p.z||0)+R0.z);b.tx=b.pos.x;b.tz=b.pos.z;b.c.g.position.copy(b.pos);botRoomVis(b)}game.bots.push(b);game.party.push(b)}
 // Effects from other players: 1 jump (style), 3 shake tree, 4 hand whack, 5 axe swing (1-3), 6 emote (0 stops), 7 hold item (0 none, 1 sign, 2 axe, 3 camera), 8 map, 9 photo flash, 10 town hall reaction, 11 inside a home, 12 sword (1 draw, 2 put away, 3-5 swings, 6 hit)
 export function netFx(b: Member,k: number,a: number){const c=b.c;
  if(k===1&&(!(b.jy>0)||a===1)){b.vy=a===1?8.2:8.5;b.jy=Math.max(b.jy||0,.001);c.air=0;c.jst=a===1?'flip':'kick';c.emote=null}
@@ -111,6 +116,7 @@ export function netFx(b: Member,k: number,a: number){const c=b.c;
  if(k===10&&REACTS[a-1])react(c,REACTS[a-1]);
  if(k===12)netSword(c,a);
  if(k===13)netFish(b,a);
+ if(k===14){c.climb=a>0;c.climbM=a>0;c.climbS=2}
  if(k===11){const was=b.room|0;b.room=a>0?a:0;b.inside=b.room>0;if(was!==b.room)b.snap=true;botRoomVis(b)}}
 export async function joinOnline(code: string){$('#cErr').textContent='';try{const is=await NET.api('/api/island/'+encodeURIComponent(code));if(!is){if(DB.islands()[code]){const n=DB.islands()[code].name;DB.dropIsland(code);toast(n+' isn\'t there any more');return showTitle()}$('#cErr').textContent='No island has that code. Check it with your friend.';return}NET.connect(is.code,is.name)}
  catch(e: any){$('#cErr').textContent='Could not reach the island: '+e.message}}

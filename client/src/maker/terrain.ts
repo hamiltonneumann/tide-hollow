@@ -57,7 +57,7 @@ export function showAll(): void { reshape(); touched = true; settle(); }
 let level = 0;
 const start = new THREE.Vector3();
 /** A stroke begins: some brushes remember the height they started at. */
-export function begin(x: number, z: number): void { level = landY(x, z); start.set(x, level, z); anyWater = AREA.w.some(v => v > NO_WATER + 1); riverY = 99; }
+export function begin(x: number, z: number): void { const w = waterAt(x, z); wetY = w > landY(x, z) + .05 ? w : NO_WATER; level = landY(x, z); start.set(x, level, z); anyWater = AREA.w.some(v => v > NO_WATER + 1); riverY = 99; }
 
 export function sculpt(t: LandTool, x: number, z: number, b: Brush, target: number, dt: number): void {
   const { h } = AREA, W = GN + 1, P = b.power, put = (k: number, v: number) => { h[k] = clamp(v, MIN_H, MAX_H); };
@@ -91,17 +91,19 @@ export function paintAll(t: number): void { AREA.g.fill(t); repaint(); }
 
 /* ---------- water ---------- */
 let riverY = 99;
+/** The surface a stroke began on, when it began in water: it carries on at that height rather than starting a pool on the bed. */
+let wetY = NO_WATER;
 /** Digs a bed and fills it: a lake stays at the height you began at, a river steps down as the land does. */
 export function dig(river: boolean, x: number, z: number, b: Brush, depth: number): void {
   const W = GN + 1;
   const here = landY(x, z); let y: number;
   if (river) {
-    if (riverY > 90) riverY = here - .2;
+    if (riverY > 90) riverY = wetY > NO_WATER ? wetY : here - .2;
     let bank = 99; // the lowest dry ground beside it: when that drops away, so does the river
     for (let q = 0; q < 10; q++) { const a = q / 10 * Math.PI * 2, px = x + Math.cos(a) * (b.size + 1.3), pz = z + Math.sin(a) * (b.size + 1.3); if (waterAt(px, pz) < landY(px, pz)) bank = Math.min(bank, landY(px, pz)); }
     if (bank - .2 < riverY - .4) riverY = bank - .2;
     y = riverY;
-  } else y = level - .2;
+  } else y = wetY > NO_WATER ? wetY : level - .2;
   if (AREA.doc!.sea && y < SEA_Y + .12) y = NO_WATER; // down at sea level the sea fills it
   anyWater = true;
   corners(x, z, { ...b, size: b.size + .4 }, (k, w) => { const bed = (y > NO_WATER ? y : SEA_Y) - depth * Math.min(1, w * 1.8); if (w > .12 && AREA.h[k] > bed) AREA.h[k] = Math.max(MIN_H, bed); });

@@ -1,6 +1,7 @@
 // Characters: building an islander (toy head, printed face, hair, clothes), Thomas and older looks,
 // poses and animation (walk, swim, sit, jumps, swings, emotes) and what they hold.
 // Moved out of main.ts unchanged (migration phase 2); strict types come in a later pass.
+import { measureLegs } from './slim';
 import { knightTop, knightArm, knightLeg, sabaton, helm, crown, cowboyHat, cowboyTop, cowboyArm, chaps, cowboyBoot, captainHat, bandana, eyePatch, pirateCoat, pirateArm, sailorTop, seaBoot, bucketHat, rainHat, raincoat, raincoatArm, waderBib, waderLeg, rubberBoot } from './packwear';
 import { packByItem, packByWorn, type PackDef } from '../core/packs';
 import * as THREE from 'three';
@@ -307,7 +308,7 @@ export function animChar(c: Char,dt: number,moving: boolean,speed=1){/* the stri
  const v=dt>0?d/dt:0;c.spd=lerp(c.spd||0,moving?v:0,Math.min(1,dt*10));const sp=c.spd,run=clamp((sp-2.4)/2.8,0,1);
  if(sp>.8&&!c.swim&&c.air<0){c.dustT=(c.dustT||0)-dt*(.6+sp*.35);if(c.dustT<=0){c.dustT=.55+Math.random()*.35;kickUp(gp.x,gp.z,c.g.rotation.y,sp)}}/* every so often the ground kicks up a little: grass bits, sand, dirt, stone chips, wood dust */
  c.gw=lerp(c.gw||0,moving?1:0,Math.min(1,dt*(moving?9:7)));const w=c.gw;
- if(c.hipY==null){/* leg length in world units, measured once from the hip pivot to the lowest piece of the leg */c.hipY=c.legs[0].position.y;c.g.updateMatrixWorld(true);const l=c.legs[0],lo=l.children.reduce((a: any,m: any)=>m.position.y<a.position.y?m:a),P1=new THREE.Vector3(),P2=new THREE.Vector3();l.getWorldPosition(P1);lo.getWorldPosition(P2);c.footL=P1.distanceTo(P2)}const L=c.footL,Aw=.6;
+ measureLegs(c);const L=c.footL,Aw=.6;
  const D=lerp(.62,.42,run),A=lerp(Aw,.95,run),cyc=lerp(2*L*Math.sin(Aw)/.62,1.7,run);/* stride length in metres (two steps): a walk is matched to the legs so the planted foot stays put; a run gets a little flight */
  if(moving)c.walk+=Math.max(d/cyc*Math.PI*2,dt*5*speed);
  {const st=Math.floor(c.walk/Math.PI);if(c.stepN!==st){if(c.stepN!=null&&moving&&!c.swim&&c.air<0&&sp>.5&&c.g.visible!==false)stepSound(gp.x,gp.z,run>.3);c.stepN=st}}/* a footstep each time a foot comes down */
@@ -416,7 +417,13 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
    A0.rotation.x=-.35+Math.sin(t*.9)*.2;A1.rotation.x=-.35-Math.sin(t*.9)*.2;A0.rotation.z=-(.95+Math.sin(t*1.2)*.35);A1.rotation.z=.95+Math.sin(t*1.2)*.35;
    L0.rotation.x=Math.sin(t*1.5)*.35;L1.rotation.x=-Math.sin(t*1.5)*.35;py+=Math.sin(t*.7)*.05;c.head.rotation.z=Math.sin(t*.5)*.05}
   else if(c.swim){A0.rotation.x=-(t%(Math.PI*2));A1.rotation.x=-((t+Math.PI)%(Math.PI*2));A0.rotation.z=-.3;A1.rotation.z=.3;L0.rotation.x=Math.sin(t*2.2)*.45;L1.rotation.x=-Math.sin(t*2.2)*.45;c.head.rotation.z=Math.sin(t)*.08}}
- if(c.held)c.held.visible=!c.swIn&&!(c.swimW>.3)&&!(c.mapW>.05)&&!(c.heldK==='camera'&&(c.camT||0)<.55);
+ /* climbing: chest to the wall, hand over hand, knees out; hanging still, it just breathes */
+ c.climbW=lerp(c.climbW||0,c.climb?1:0,Math.min(1,dt*10));
+ if(c.climbW>.01){const w=c.climbW;c.climbT=(c.climbT||0)+dt*(c.climbM?7:0);const s=Math.sin(c.climbT),h=c.climbM?0:Math.sin(game.T*2.5)*.03;
+  A0.rotation.x=lerp(A0.rotation.x,-2.55-s*.5+h,w);A1.rotation.x=lerp(A1.rotation.x,-2.55+s*.5+h,w);A0.rotation.z=lerp(A0.rotation.z,-.3,w);A1.rotation.z=lerp(A1.rotation.z,.3,w);
+  L0.rotation.x=lerp(L0.rotation.x,-.55+s*.5,w);L1.rotation.x=lerp(L1.rotation.x,-.55-s*.5,w);L0.rotation.z=lerp(L0.rotation.z,-.25,w);L1.rotation.z=lerp(L1.rotation.z,.25,w);
+  c.head.rotation.x=lerp(c.head.rotation.x,-.35,w);ry=lerp(ry,s*.09,w);py=lerp(py,Math.abs(s)*.03,w);rx=lerp(rx,Math.max(0,Math.PI/2-Math.atan(c.climbS||2))*.8,w)}
+ if(c.held)c.held.visible=!c.swIn&&!(c.climbW>.3)&&!(c.swimW>.3)&&!(c.mapW>.05)&&!(c.heldK==='camera'&&(c.camT||0)<.55);
  if(c.lean&&!c.emote&&!c.act&&c.air<0)rx+=c.lean;c.rig.rotation.set(rx,ry,0);
  if(piv&&rx)c.rig.position.set(px,py+piv-piv*Math.cos(rx),pz-piv*Math.sin(rx));else c.rig.position.set(px,py,pz);idleOn(c,dt)}
 export function itemMesh(k: string){const g=new THREE.Group();
@@ -463,7 +470,7 @@ export function hardHat(){const g=new THREE.Group(),y=tm('#ffc93c'),yd=tm('#f2ae
  const band=mesh(new THREE.CylinderGeometry(.605,.605,.07,24,1,true),yd);band.position.y=.045;band.scale.z=.965;g.add(band);
  g.position.set(0,.14,-.02);g.rotation.x=-.1;return g}
 export function setHat(c: any,on: boolean){if(!!c.hat===on)return;if(c.hat){c.hat.parent&&c.hat.parent.remove(c.hat);c.hat=null;for(const o of c.hatHid||[])o.visible=true;c.hatHid=null}if(!on||!c.head)return;const sh=c.head.children[0]||c.head,h=hardHat();sh.add(h);addOutline(h);c.hat=h;
- /* hair bits on top of the head (spikes, buns) would poke through the hat: tuck them away while it's on */c.hatHid=sh.children.slice(2).filter((o: any)=>(o.isMesh||o.userData.ear)&&o!==h&&!(o.material&&o.material.map)&&o.position.y>.2&&o.visible);for(const o of c.hatHid)o.visible=false}
+ /* hair bits on top of the head (spikes, buns) would poke through the hat: tuck them away while it's on */c.hatHid=c.hatBits?c.hatBits.slice():sh.children.slice(2).filter((o: any)=>(o.isMesh||o.userData.ear)&&o!==h&&!(o.material&&o.material.map)&&o.position.y>.2&&o.visible);for(const o of c.hatHid)o.visible=false}
 export function setHeld(c: Char,k: string | null | undefined){k=heldOf(k);setHat(c,k==='hammer'||k==='shovel');c.camT=0;c.camU=0;if(c.held){c.held.parent&&c.held.parent.remove(c.held);c.held=null}c.heldK=k||null;if(!k)return;
  const it=itemMesh(k);it.position.y=c.handY||-.43;(k==='bow'&&c.grip?c.grip[1]:c.grip?c.grip[0]:c.arms[0]).add(it);addOutline(it);c.held=it;c.bowU=0}/* the bow goes in the left hand */
 export const SIT_LIFT=.08;

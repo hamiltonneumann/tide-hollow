@@ -1,0 +1,5 @@
+# Files whose names change whenever they do (or never change): the phone keeps them, so opening the game again downloads nothing.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable

@@ -101,6 +101,7 @@ function perfTick(raw: number){if(document.hidden)return;if(raw>.25){if(raw<2&&+
  else if(ft>.025&&game.prNow>1){game.prNow=Math.max(1,+(game.prNow-.25).toFixed(2));R.setPixelRatio(game.prNow);resize();PERF.good=0}
  else if(ft<.018&&game.prNow<PR_MAX){if(++PERF.good>=5){game.prNow=Math.min(PR_MAX,+(game.prNow+.25).toFixed(2));R.setPixelRatio(game.prNow);resize();PERF.good=0}}
  else if(ft<.018){if(++PERF.good>=8){floraStep(1);PERF.good=0}}else PERF.good=0}
+let shadowN=0;
 function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.min(raw,.05)*timeScale(raw);/* hit-stop: a blow freezes everything for a few frames */game.T+=dt;WU.uT.value=game.T%1000;perfTick(raw);ambTick(dt);
  const fm=islandG.userData.foam;if(fm){const k=1+Math.sin(game.T*.9)*.004;fm.scale.set(k,1,k);fm.material.opacity=.42+Math.sin(game.T*.9)*.1}
  for(const t of game.trees){if(t.shake>0){t.shake-=dt;t.leaves.rotation.z=Math.sin(t.shake*40)*t.shake*.15}else if(t.lod)t.leaves.rotation.z=0;/* the wind moves these itself (flora/shader.ts) */else{const w=game.T*(.9+WX.k.s*.9)+t.x*.31+t.z*.17,g=1+WX.k.r*.8+WX.k.s*3;t.leaves.rotation.z=(Math.sin(w)*.03+Math.sin(w*2.3+1)*.01)*g;t.leaves.rotation.x=Math.sin(w*.75+2)*.022*g}/* a gentle breeze, on this screen only (never sent) */if(t.rest>0)t.rest-=dt}
@@ -115,7 +116,7 @@ function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.m
  NET.tick();syncFriends(dt);updateCam(dt);floraTick(dt);updateSays(dt);renderPassport(dt);
  {const[sx,sy,sz]=sunDir(),at=view.focus||(game.me&&game.me.pos);if(at){const g=2,fx=Math.round(at.x/g)*g,fz=Math.round(at.z/g)*g,fy=AREA.on?Math.round(landY(fx,fz)/3)*3:0;sun.position.set(fx+sx,fy+sy,fz+sz);sun.target.position.set(fx,fy,fz)}/* follows you on the ground (not up into a jump), in steps, so shadows don't jump or shimmer */else{sun.position.set(sx,sy,sz);sun.target.position.set(0,0,0)}}
  for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.life-=dt;V.set(f.x,f.y+(1.2-f.life)*1.2,f.z).project(cam);f.d.style.left=(V.x*.5+.5)*gW()+'px';f.d.style.top=(-V.y*.5+.5)*gH()+'px';f.d.style.opacity=Math.min(1,f.life*2);if(f.life<=0){f.d.remove();floats.splice(i,1)}}
- if(game.mode!=='custom')R.render(scene,cam);/* the creator covers the screen with its own picture */if(game.snapQ){game.snapQ=false;capturePhoto()}sfxFlush()}
+ if(game.mode!=='custom'){R.shadowMap.needsUpdate=(shadowN^=1)===1||!!game.snapQ;/* drawing the shadows is a second pass over everything: every other frame is plenty */R.render(scene,cam)}/* the creator covers the screen with its own picture */if(game.snapQ){game.snapQ=false;capturePhoto()}sfxFlush()}
 /* ---------- boot ---------- */
 try{const so=screen.orientation as any;so&&so.lock&&so.lock('landscape').catch(()=>{})}catch(e){}
 let booted=false;const boot=async()=>{if(booted)return;booted=true;await NET.init();exploreInit();$('#load').remove();showTitle();loop()};

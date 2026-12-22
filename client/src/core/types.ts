@@ -108,6 +108,10 @@ export interface Profile extends Kit {
 
 /** You: your character and how you're moving (entities/player.ts makeMe). */
 export interface LocalPlayer {
+  /** On a hillside (area/walk.ts): holding on to a wall (and moving along it), sliding down one and how fast, a moment before you can grab again, and which way the wall faces. */
+  cl?: boolean; clM?: boolean; slide?: boolean; sl?: number; regrab?: number; wallX?: number; wallZ?: number; wallS?: number;
+  /** Where you were last frame, and metres fallen so far. */
+  last?: { x: number; y: number; z: number }; drop?: number;
   /** how far into a run you are: .5 setting off, 1 at full speed */
   runK?: number;
   c: Char;

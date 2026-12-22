@@ -8,7 +8,9 @@ export async function checkHealth(timeoutMs = 2500): Promise<Health> {
   try {
     const c = new AbortController();
     setTimeout(() => c.abort(), timeoutMs);
-    const r = await fetch('/api/health', { signal: c.signal });
+    // index.html asks as the page opens; ask again here only if that didn't get through
+    const w = window as any, early = w.__health; w.__health = null;
+    const r: Response = await Promise.race([Promise.resolve(early).then(q => q || fetch('/api/health', { signal: c.signal })), new Promise<never>((_, no) => c.signal.addEventListener('abort', () => no(new Error('timeout'))))]);
     const j = await r.json();
     if (!j.ok || j.service !== 'tidehollow-rooms' || !j.configured) return off;
     return { on: true, googleClientId: j.google_client_id || '' };

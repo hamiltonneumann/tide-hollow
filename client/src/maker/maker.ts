@@ -25,7 +25,7 @@ import { INAME } from '../ui/icons';
 import { FENCE_COL } from '../world/fence';
 import { AREA, waterAt } from '../area/state';
 import { foes, gainCoins } from '../entities/combat';
-import { KINDS, ENEMIES, STARTS, SIZES, sizeOf, reach, enlarge, newId, startDoc, tidyDoc, tidyFoe, tidyNpc, packHeights, packKinds, packWater, type AreaDoc, type AreaFoe, type AreaNpc, type AreaObj, type AreaDoor, type AreaChest, type AreaZone } from '../area/doc';
+import { KINDS, ENEMIES, STARTS, SIZES, sizeOf, reach, enlarge, coast, landlocked, newId, startDoc, tidyDoc, tidyFoe, tidyNpc, packHeights, packKinds, packWater, type AreaDoc, type AreaFoe, type AreaNpc, type AreaObj, type AreaDoor, type AreaChest, type AreaZone } from '../area/doc';
 import { live, syncArea, npcApp, drawRim } from '../area/build';
 import { water } from '../world/island';
 import { CATS, catalogue, propMesh, propCols, canPeel, type Cat } from '../area/props';
@@ -77,7 +77,7 @@ const deg = (v: number) => Math.round(v * 180 / Math.PI) + '°', m1 = (v: number
 const S = {
   id: '', rev: 0, dirty: false, saving: false, tool: 'land' as Tool, sel: null as null | { k: Kind; i: string },
   land: 'raise' as LandTool, brush: { size: 4, power: 1, hard: false }, target: 3, paint: 2, paintSize: 2, wet: 'dig' as WaterTool, depth: 1.2, fill: 1,
-  cat: 'nature' as Cat, item: 'oak', find: '', rot: 0, scale: 1, color: '', vary: true, spray: false, snap: false, fenceC: 0, unfence: false, steep: false, lit: true, settings: false,
+  cat: 'nature' as Cat, item: 'oak', find: '', rot: 0, scale: 1, color: '', vary: false, spray: false, snap: false, fenceC: 0, unfence: false, steep: false, lit: true, settings: false,
   route: '', foe: tidyFoe({}), pub: null as Row['pub'],
 };
 let root: HTMLElement | null = null, rows: Row[] = [], open = false, testing = false;
@@ -433,7 +433,7 @@ function toolPanel(b: HTMLElement): void {
     }
     b.append(palette(keysOf, S.item, k => { S.item = k; S.color = ''; ghostKey = ''; side(); })); if (!keysOf.length) b.append(el('p', '', 'Nothing by that name.'));
     b.append(slider('Size', .3, 4, .1, S.scale, v => { S.scale = v; ghostKey = ''; }, undefined, x1), slider('Turned', 0, 6.28, .05, S.rot < 0 ? S.rot + 6.283 : S.rot, v => { S.rot = v; }, undefined, deg)); if (it.c) b.append(colour('Colour', S.color || it.c, c => { S.color = c; ghostKey = ''; side(); }));
-    b.append(toggle('Drag to scatter many', S.spray, v => { S.spray = v; }), toggle('Vary plants and rocks', S.vary, v => { S.vary = v; }), toggle('Snap to the grid', S.snap, v => { S.snap = v; }), el('p', '', 'R turns, [ and ] change the size.'));
+    b.append(toggle('Drag to scatter many', S.spray, v => { S.spray = v; }), toggle('Random size and turn for plants and rocks', S.vary, v => { S.vary = v; }), toggle('Snap to the grid', S.snap, v => { S.snap = v; }), el('p', '', 'R turns, [ and ] change the size.'));
   } else if (S.tool === 'fence') { b.append(el('p', '', 'Drag along the ground to build. Pieces join up by themselves.'), pickB<string>([['', 'Build'], ['1', 'Remove']], S.unfence ? '1' : '', k => { S.unfence = !!k; }), colour('Colour', FENCE_COL[S.fenceC], c => { S.fenceC = Math.max(0, FENCE_COL.indexOf(c)); side(); }, FENCE_COL)); }
   else if (S.tool === 'foe') { b.append(el('p', '', 'Tap the ground to add a spawn point with these settings.')); foePanel(b, S.foe); }
   else b.append(el('p', '', { npc: 'Tap the ground to add someone, then build them here.', door: 'Tap the ground to add a doorway to another area or back home.', chest: 'Tap the ground to add a treasure chest. Each player can open it once.', zone: 'Tap the ground to add a spot that shows a title or heals players.' }[S.tool as string] || ''), counts());
@@ -441,6 +441,16 @@ function toolPanel(b: HTMLElement): void {
 let findT: ReturnType<typeof setTimeout> | undefined;
 const counts = () => { const d = doc(); return el('p', '', `${d.objs.length} of ${max().objs} objects, ${d.foes.reduce((n, f) => n + f.n, 0)} of ${max().foes} enemies, ${d.npcs.length} of ${max().npcs} people.`); };
 const seaToggle = () => toggle('Sea all around', doc().sea, v => { doc().sea = v; water.visible = v; drawRim(); commit(); });
+/** What's around the edge of the map. */
+function edgePanel(b: HTMLElement): void {
+  const d = doc(), kind = d.peaks ? 'peaks' : d.sea ? 'sea' : 'open';
+  b.append(el('h4', '', 'Around the edge'), pickB<'sea' | 'peaks' | 'open'>([['sea', 'Ocean'], ['peaks', 'Mountains'], ['open', 'Open land']], kind, k => {
+    if (k === kind) return;
+    if (k === 'sea' && landlocked(AREA.h, d.n)) { build(coast(packed())); commit(); screen(); S.settings = true; toast('The outer strip is now a beach running into the sea. Undo takes it back.'); side(); return; }
+    if (k === 'peaks') d.peaks = true; else { delete d.peaks; d.sea = k === 'sea'; } water.visible = d.sea; drawRim(); commit(); side();
+  }), el('p', '', kind === 'peaks' ? 'A wall of mountains too tall to climb.' : kind === 'sea' ? 'Players can swim a little way out.' : 'Fields as far as you can see.'));
+  if (d.peaks) b.append(toggle('Sea at the foot of the mountains', d.sea, v => { d.sea = v; water.visible = v; drawRim(); commit(); }));
+}
 /** Runs f, shows it, and keeps it as one undo step once the control is let go. */
 const set = (f: () => void) => { f(); changed(false); }, fix = () => commit(), now1 = (f: () => void) => { f(); changed(); side(); };
 const facing = (o: any) => slider('Turned', 0, 6.28, .05, (((o.r || 0) % 6.283) + 6.283) % 6.283, v => set(() => { o.r = v; }), fix, deg);
@@ -554,9 +564,9 @@ async function bigger(n: number): Promise<void> {
 }
 function areaPanel(b: HTMLElement): void {
   const d = doc(), clock = (v: number) => v < 0 ? 'Real time' : ((Math.floor(v / 60) + 11) % 12 + 1) + ':' + String(v % 60).padStart(2, '0') + (v < 720 ? ' am' : ' pm');
-  b.append(text('Name', d.name, 28, v => { d.name = v || 'New area'; }, '', () => { commit(); topBar(); }), text('One line about it', d.blurb, 90, v => { d.blurb = v; }, 'A quiet wood with something hiding in it', commit)); sizePanel(b);
+  b.append(text('Name', d.name, 28, v => { d.name = v || 'New area'; }, '', () => { commit(); topBar(); }), text('One line about it', d.blurb, 90, v => { d.blurb = v; }, 'A quiet wood with something hiding in it', commit)); sizePanel(b); edgePanel(b);
   b.append(toggle('On players\' Explore list', d.listed, v => { d.listed = v; commit(); }), toggle('Stop the clock', d.time >= 0, v => { d.time = v ? 720 : -1; commit(); side(); })); if (d.time >= 0) b.append(slider('Time of day', 0, 1430, 10, d.time, v => { d.time = v; }, commit, clock));
-  b.append(choose('Weather', [['', 'Whatever it really is'], ['sunny', 'Sunny'], ['cloudy', 'Cloudy'], ['rain', 'Rain'], ['storm', 'Storm'], ['fog', 'Fog']], d.sky, v => { d.sky = v as AreaDoc['sky']; commit(); }), toggle('Always daylight while I build', S.lit, v => { S.lit = AREA.lit = v; }), toggle('Water glows at night', !!d.glow, v => { if (v) d.glow = true; else delete d.glow; commit(); if (v && S.lit) toast('Turn off "Always daylight while I build" and set a night time to see it'); }), seaToggle(), counts());
+  b.append(choose('Weather', [['', 'Whatever it really is'], ['sunny', 'Sunny'], ['cloudy', 'Cloudy'], ['rain', 'Rain'], ['storm', 'Storm'], ['fog', 'Fog']], d.sky, v => { d.sky = v as AreaDoc['sky']; commit(); }), toggle('Always daylight while I build', S.lit, v => { S.lit = AREA.lit = v; }), toggle('Water glows at night', !!d.glow, v => { if (v) d.glow = true; else delete d.glow; commit(); if (v && S.lit) toast('Turn off "Always daylight while I build" and set a night time to see it'); }), counts());
   if (S.pub) { b.append(el('h4', '', 'Earlier versions'), el('p', '', 'Every time you publish, that version is kept (the last 10).'), button('Show them', async () => { try { const v: number[] = await api('versions', { id: S.id }), c = await ask('Bring back a version', 'It opens as your draft. Players keep what\'s live until you publish.', [...v.slice(0, 10).map(t => ({ t: new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) })), { t: 'Cancel' }]); if (c >= 0 && c < Math.min(10, v.length)) { const r = await api('restore', { id: S.id, at: v[c] }); edit(S.id, S.rev, r.doc, S.pub); S.dirty = true; dirtyAt = performance.now(); topBar(); } } catch (e: any) { toast('Could not load them: ' + e.message); } })); }
 }
 addEventListener('beforeunload', e => { if (open && S.id && S.dirty) { keepLocal(); e.preventDefault(); } });
