@@ -26,6 +26,7 @@ import type { Lock } from '../core/locks';
 import { clearBatches } from './batch';
 import { BOATS } from './boatkinds';
 import { catalogue, propMesh, type Prop } from './props';
+import { BARRIER } from './joins';
 import { GATES, frontOf, hasDoor, haze, lockMesh } from './ways';
 
 export const live = new Map<string, Live>();
@@ -82,23 +83,23 @@ function makeObj(o: AreaObj, p: Prop): Live | null {
       if (k === 'bridge') {
         const B = OBJS.bridge, q = objCS(d); b = { x: o.x, z: o.z, c: q.c, s: q.s, L: B.L, W: B.W, H: B.H, y0: d.y0, y1: d.y1 }; game.bridges.push(b);
         for (const sd of [-1, 1]) for (let u = -B.L / 2 + .2; u <= B.L / 2 - .2; u += .55) { const v = sd * (B.W / 2 + .05); cols.push({ x: o.x + u * q.c + v * q.s, z: o.z - u * q.s + v * q.c, r: .16, obj: true }); }
-      } else { g.scale.setScalar(s); cols.push({ x: o.x, z: o.z, r: (k === 'fountain' ? OBJS.fountain.R + .1 : .3) * s, obj: true }); }
+      } else { g.scale.setScalar(s); cols.push({ x: o.x, z: o.z, r: (k === 'fountain' ? OBJS.fountain.R + .1 : .3) * s, obj: true, hop: true }); }
       islandG.add(g); game.colliders.push(...cols); e = { d, g, cols, b }; game.objList.push(e); L.g = g;
     };
     const take = () => { islandG.remove(e.g); drop(game.objList, e); if (e.b) drop(game.bridges, e.b); for (const q of e.cols) drop(game.colliders, q); };
-    put(); L.r = 9; L.gone = take;
+    put(); L.r = 9; L.solid = k !== 'bridge'; L.gone = take;
     L.seat = () => { if (k === 'bridge') { const v = L.g.visible; take(); put(); L.g.visible = v; } else L.g.position.y = restY(o.k, o.x, o.z, up); };
     return L;
   }
   const g = propMesh(o); if (!g) return null;
   g.position.set(o.x, 0, o.z); g.rotation.y = rot; g.scale.setScalar(s); islandG.add(g);
   const at = (x: number, z: number) => [o.x + (x * c + z * sn) * s, o.z + (-x * sn + z * c) * s];
-  const cols = up > 2 ? [] : (p.cols || []).map(([x, z, r]) => { const [a, b] = at(x, z); return { x: a, z: b, r: r * s, prop: true }; });
+  const solid = !!p.cols?.length && !BARRIER(o.k), cols = up > 2 ? [] : (p.cols || []).map(([x, z, r]) => { const [a, b] = at(x, z); return { x: a, z: b, r: r * s, prop: true, hop: solid }; });
   game.colliders.push(...cols);
   const seats = (p.seats || []).map(q => { const [a, b] = at(q.x, q.z); return { x: a, z: b, y: up + q.y * s, yaw: rot + q.yaw, room: g, furn: o.k, lie: q.lie }; });
   game.seatSpots.push(...seats);
   const decks = (p.deck ? [p.deck].flat() : []).map(d => { const [a, b] = at(d.x || 0, d.z || 0), t = rot + (d.r || 0), dk: Deck = { x: a, z: b, c: Math.cos(t), s: Math.sin(t), hu: d.hu * s, hv: d.hv * s, y0: 0, y1: 0 }; AREA.decks.push(dk); return { d, dk }; });
-  L.g = g; g.updateMatrixWorld(true); { const b = new THREE.Box3().setFromObject(g); L.r = b.isEmpty() ? 1 : b.getSize(new THREE.Vector3()).length() / 2; }
+  L.g = g; L.solid = solid; g.updateMatrixWorld(true); { const b = new THREE.Box3().setFromObject(g); L.r = b.isEmpty() ? 1 : b.getSize(new THREE.Vector3()).length() / 2; }
   L.seat = () => { const y = restY(o.k, o.x, o.z, up); g.position.y = y; for (const { d, dk } of decks) { dk.y0 = y + d.y0 * s; dk.y1 = y + d.y1 * s; } };
   const gate = !!GATES[o.k] && !!o.l, door = hasDoor(o.k) && !!o.to; // a building's lock only matters once its door leads somewhere
   if (gate || door) { const [a, b] = at(0, gate ? 0 : frontOf(o.k).stand); L.way = { o, gate, x: a, z: b }; if (o.l) addLock(L, o.l, { k: o.k }, o.x, o.z, rot, s); }
@@ -116,9 +117,9 @@ function makeNpc(d: AreaNpc): LiveNpc {
   const spot = d.act === 'sit' ? game.seatSpots.filter(p => p.room.parent === islandG).map(p => ({ p, d: Math.hypot(p.x - d.x, p.z - d.z) })).sort((a, b) => a.d - b.d)[0] : null, sit = spot && spot.d < 1.2 ? spot.p : null;
   if (sit) pos.set(sit.x, 0, sit.z);
   const col = { x: pos.x, z: pos.z, r: .32 * d.size, cat: true }; if (d.act !== 'walk') game.colliders.push(col);
-  if (d.act === 'sit') c.emote = { k: 'sit', t: 0, ...(sit ? { seat: sit.y, lie: !!sit.lie } : {}) }; else if (d.act === 'dance' || d.act === 'wave') c.emote = { k: d.act, t: 0 };
-  const L: LiveNpc = { id: d.i, sig: '', kind: 'npc', g: c.g, x: d.x, z: d.z, r: 9, d, c, pos, yaw: sit ? sit.yaw : d.r, sit, talk: 0,
-    seat: () => { pos.y = landY(pos.x, pos.z); c.g.position.copy(pos); c.g.rotation.y = L.yaw; },
+  const pose = () => { if (d.act === 'sit') c.emote = { k: 'sit', t: 0, ...(sit ? { seat: sit.y, lie: !!sit.lie } : {}) }; else if (d.act === 'dance' || d.act === 'wave') c.emote = { k: d.act, t: 0 }; }; pose();
+  const L: LiveNpc = { id: d.i, sig: '', kind: 'npc', g: c.g, x: d.x, z: d.z, r: 9, d, c, pos, yaw: sit ? sit.yaw : d.r, sit, talk: 0, col: d.act === 'walk' ? null : col, pose,
+    seat: () => { pos.y = landY(pos.x, pos.z) + (sit ? 0 : d.y || 0); c.g.position.copy(pos); c.g.rotation.y = L.yaw; },
     gone: () => { dropChar(c); drop(game.colliders, col as any); drop(npcs, L); } };
   npcs.push(L);
   return L;
@@ -160,7 +161,7 @@ function makeDoor(d: AreaDoor): Live {
   if (d.l) addLock(L, d.l, { door: true }, d.x, d.z, d.r, 1);
   return L;
 }
-const makeChest = (d: AreaChest): Live => still(d, 'chest', chestMesh(), [{ x: d.x, z: d.z, r: .55, prop: true }]);
+const makeChest = (d: AreaChest): Live => ({ ...still(d, 'chest', chestMesh(), [{ x: d.x, z: d.z, r: .55, prop: true, hop: true }]), solid: true });
 function makeZone(d: AreaZone): Live {
   const g = d.k === 'heal' ? healMesh(d.rad) : new THREE.Group(), ring = g.getObjectByName('ring') as THREE.Mesh | undefined;
   return still(d, 'zone', g, [], ring ? t => { (ring.material as THREE.MeshBasicMaterial).opacity = .5 + Math.sin(t * 2.5) * .25; } : undefined);

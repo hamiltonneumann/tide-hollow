@@ -2,6 +2,7 @@
 // ground, movement, combat and camera code can ask about it without importing the rest of the area code.
 import { GN, GO } from '../world/ground';
 import type * as THREE from 'three';
+import type { Up } from './perch';
 import type { AreaDoc, AreaNpc, AreaObj } from './doc';
 
 /** A flat or sloping surface to walk on, above the ground: a platform or a flight of steps. Half sizes; the top rises from y0 to y1 along its length (u). */
@@ -18,6 +19,8 @@ export interface Live {
   top?: number; wide?: number;
   /** Its tree, if it is one, and whether it may be drawn together with others like it (batch.ts). */
   tree?: any; batch?: boolean;
+  /** Solid enough to jump up onto: rocks, logs, roofs. Not flowers, and not trees. */
+  solid?: boolean;
   /** Its size, for hiding small things far away. */
   r: number;
   /** Its padlock (and a gate's bars), if it has a lock: showLock in build.ts. */
@@ -25,7 +28,7 @@ export interface Live {
   /** A way in: a building with a door that leads somewhere, or a gate with a lock, and the spot in front of it. */
   way?: { o: AreaObj; gate: boolean; x: number; z: number };
 }
-export interface LiveNpc extends Live { d: AreaNpc; c: any; pos: THREE.Vector3; yaw: number; sit: any; talk: number }
+export interface LiveNpc extends Live { d: AreaNpc; c: any; pos: THREE.Vector3; yaw: number; sit: any; talk: number; /** what you bump into, unless they walk about */ col: any; /** back to sitting, dancing or waving */ pose: () => void; /** up on something, or on the way down (perch.ts); undefined until the area comes to life */ up?: Up | null }
 
 export const AREA = {
   /** True while an area (not an island) is the ground under your feet. */

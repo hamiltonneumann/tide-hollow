@@ -5,6 +5,15 @@ import { AREA, MAX_SLOPE, STEP_UP, waterAt } from './state';
 /** What holds you up at a spot: the ground or something on it, or the water when that's higher (you float with your head out). */
 export const footing = (x: number, z: number): number => Math.max(groundY(x, z), waterAt(x, z) - .6);
 
+/** What there is to stand on besides the ground, no higher than y: rocks, logs, roofs. perch.ts fills this in. */
+export const TOPS = { at: (_x: number, _z: number, _y: number): number => -1e9 };
+/** In the air you just step onto what's this far above your feet; jumping at an edge no higher than PULL, you catch it and pull yourself up. */
+export const LIP = .4, PULL = 1.25, /** the biggest step up while walking about on top of things, so a steep roof holds you even at a run */ ROOF = .8;
+/** What holds a player up. In the air, or already up on something, that can be the top of an object just below their feet. */
+export function holdY(o: any, x: number, z: number, slack = o.up && !(o.jy > 0) ? ROOF : LIP): number {
+  const g = footing(x, z); if (!AREA.on || !(o.jy > 0 || o.vy > 0 || o.up)) return g;
+  return Math.max(g, TOPS.at(x, z, (o.by === undefined ? g : o.by) + Math.max(0, o.jy || 0) + slack));
+}
 /** Can someone on foot get from one spot to one close by? Down is always fine; up only if it isn't too steep or too tall a step. */
 export function passable(x: number, z: number, nx: number, nz: number): boolean {
   const from = footing(x, z), to = footing(nx, nz), up = to - from;
@@ -49,14 +58,15 @@ export const wall = (x: number, z: number, f = fall(x, z)): boolean => f.s > MAX
 export function climb(me: any, nx: number, nz: number, dt: number, pushing: boolean, canHold: boolean): [number, number] {
   const x = me.pos.x, z = me.pos.z;
   if (!AREA.on) { me.cl = me.slide = false; return [nx, nz]; }
-  const here = footing(x, z), wet = !!me.c.swim, f = fall(x, z), L = me.last;
+  if (me.hang != null) return [x, z]; // pulling yourself up
+  const here = holdY(me, x, z), wet = !!me.c.swim, f = fall(x, z), L = me.last;
   // knocked or dashed over an edge: the ground is suddenly far below
   if (!(me.jy > 0) && !me.slide && !wet && me.by - here > 1.3 && L && Math.hypot(x - L.x, z - L.z) < 1.5) { me.jy = me.by - here; me.by = here; me.vy = 0; me.dbl = true; }
   const air = me.jy > 0 || me.vy > 0, top = (me.by === undefined ? here : me.by) + me.jy, mx = nx - x, mz = nz - z, m = Math.hypot(mx, mz);
   me.regrab = Math.max(0, (me.regrab || 0) - dt);
-  const ax = m > 1e-5 ? x + mx / m * .4 : x, az = m > 1e-5 ? z + mz / m * .4 : z, a = fall(ax, az), into = m > 1e-5 && pushing;
+  const ax = m > 1e-5 ? x + mx / m * .4 : x, az = m > 1e-5 ? z + mz / m * .4 : z, a = fall(ax, az), into = m > 1e-5 && pushing && !me.up;
   // facing a wall: steep ground here or just ahead, and you're heading up it
-  const st = f.s > a.s ? f : a, ahead = into && bare(ax, az) && st.s > .6 && (wall(ax, az, a) || !air && !passable(x, z, nx, nz)) && -(mx * st.x + mz * st.z) > .35 * m, on = wall(x, z, f);
+  const st = f.s > a.s ? f : a, ahead = into && bare(ax, az) && st.s > .6 && (wall(ax, az, a) || !air && !passable(x, z, nx, nz)) && -(mx * st.x + mz * st.z) > .35 * m, on = !me.up && wall(x, z, f);
   if (!me.cl && canHold && !wet && !me.regrab && ahead && bare(x, z) && (!air || me.vy > -CLIMB.grab && landY(ax, az) > top - .15)) { me.cl = true; me.sl = 0; }
   if (me.cl && (!canHold || wet || !on && !ahead)) { me.cl = false; if (!canHold) me.regrab = .3; }
   if (me.cl) {
@@ -75,9 +85,12 @@ export function climb(me: any, nx: number, nz: number, dt: number, pushing: bool
     nx = x + (mx - f.x * up) * .4 + f.x * h * dt; nz = z + (mz - f.z * up) * .4 + f.z * h * dt;
   } else if (!air) me.sl = 0;
   // in the air you clear what's below your feet: a small lip lifts you over, a steep face never does
-  const ok = air ? (p: number, q: number) => { const y = footing(p, q); return y <= top || y <= top + .12 && !wall(p, q); } : (p: number, q: number) => passable(x, z, p, q);
+  const ok = air ? (p: number, q: number) => { const y = holdY(me, p, q); return y <= top || y <= top + LIP && y > footing(p, q) + .02 || y <= top + .12 && (me.up || !wall(p, q)); } : me.up ? (p: number, q: number) => holdY(me, p, q) - here <= ROOF : (p: number, q: number) => passable(x, z, p, q);
   if (!ok(nx, nz)) { if (ok(nx, z)) nz = z; else if (ok(x, nz)) nx = x; else { nx = x; nz = z; } }
-  const there = footing(nx, nz);
+  if (air && pushing && !wet && me.vy < 6) { // an edge in front of you at chest height or below: catch it (not from underneath it)
+    const edge = TOPS.at(nx, nz, top + PULL); if (edge > top + LIP && edge > footing(nx, nz) + .3 && TOPS.at(x, z, top + PULL) <= top + LIP) { me.hang = edge; me.by = top; me.jy = 0; me.vy = 0; me.dbl = false; me.up = true; me.drop = 0; return [nx, nz]; }
+  }
+  const there = holdY(me, nx, nz);
   if (air) { me.by = there; me.jy = Math.max(.001, top - there); } // the ground rises and falls under you; your height in the air doesn't
   else if (here - there > STEP_UP && !wet) { me.by = there; me.jy = here - there; me.vy = me.slide ? -me.sl * .5 : 0; me.dbl = false; me.slide = false; } // off a ledge
   return [nx, nz];
@@ -85,7 +98,7 @@ export function climb(me: any, nx: number, nz: number, dt: number, pushing: bool
 
 /** Keeps count of how far you've dropped. Returns the metres once you're down on solid footing, otherwise 0. Water, or grabbing the wall, breaks the fall. */
 export function dropped(me: any): number {
-  const x = me.pos.x, z = me.pos.z, L = me.last, y = footing(x, z) + Math.max(0, me.jy || 0); me.last = { x, y, z };
+  const x = me.pos.x, z = me.pos.z, L = me.last, y = holdY(me, x, z) + Math.max(0, me.jy || 0); me.last = { x, y, z };
   if (!AREA.on || !L || Math.hypot(x - L.x, z - L.z) > 1.5 || me.c.swim || me.cl) { me.drop = 0; return 0; }
   const d = L.y - y, falling = me.jy > 0 || me.slide;
   if (falling) { const s = me.jy > 0 ? 1 : Math.max(0, Math.min(1, (fall(x, z).s - 1.4) / 1.6)); me.drop = Math.max(0, (me.drop || 0) + (d > 0 ? d * s : d)); return 0; } // sliding down a gentler slope is a softer way down

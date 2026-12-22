@@ -444,9 +444,9 @@ export class Island extends DurableObject {
         this.others(ws, { t: 'drop', op: 'remove', id: d.id, by: p.id, name: p.name });
         break;
       }
-      case 'foe': { // shared enemies (co-op): the lowest-slot player runs them and sends their state and actions; others send their hits. Passed along, small and stamped with the sender
+      case 'foe': { // shared enemies (co-op): the lowest-slot player runs them and sends their state and actions; others send their hits (p: an area's people running from someone). Passed along, small and stamped with the sender
         const s = JSON.stringify(m); if (s.length > 1500) break;
-        this.others(ws, { t: 'foe', e: m.e, s: m.s, o: m.o, h: m.h, a: m.a, by: p.id });
+        this.others(ws, { t: 'foe', e: m.e, s: m.s, o: m.o, h: m.h, a: m.a, p: m.p, by: p.id });
         break;
       }
       case 'hall': this.onHall(ws, p, m); break;

@@ -35,6 +35,7 @@ import { HP_BASE, renderMyBars, HEALFX } from '../net/party';
 import { store } from '../save/store';
 import { tr } from '../ui/traits';
 import { passable, CLIMB, fallHurts } from '../area/walk';
+import { perch, resolveHigh, upAt, footing, landed, type Up } from '../area/perch';
 import { AREA } from '../area/state';
 import type { AreaFoe } from '../area/doc';
 import { INAME } from '../ui/icons';
@@ -79,11 +80,15 @@ export interface Foe{/** on a path: the stop it's heading for, how long it's bee
  pers:{spd:number;agg:number;flank:number};vel:{x:number;z:number};dash:number;hits:number[];block:number;
  /** its weapon, its energy (it tires too), where it wants to stand in the ring round you, and a bow's draw */wk:FoeWeapon;en:number;tired:boolean;/** seconds spent chasing without catching up */chaseT?:number;slot:number|null;drawT:number;
  /** your swings at it lately, and backing off from a flurry before it jumps back in */spam:number[];retreat:number;hop?:boolean;
- /** what makes this one different (areas set these), and whether it's too far off to draw */o:FoeOpt;off?:boolean}
+ /** what makes this one different (areas set these), and whether it's too far off to draw */o:FoeOpt;off?:boolean;/** up on something: a roof, a wall */up?:Up|null;/** how long it's been trying to get back to a spot it can't walk to */upT?:number;
+ /** one of an area's people rather than an enemy (area/folk.ts): what a blow does to them */folk?:(dmg:number,ux:number,uz:number)=>void}
 /** How tough a stranger is. rs: seconds until it's back, 0 for never. */
-export interface FoeOpt{hp:number;dmg:number;spd:number;see:number;walk:number;xp:number;coins:number[];rs:number;size:number;name:string;/** the stops of its path, if it has one */route?:Stop[];/** what a beaten one can leave */drops?:Loot[]}
+export interface FoeOpt{hp:number;dmg:number;spd:number;see:number;walk:number;xp:number;coins:number[];rs:number;size:number;name:string;/** metres off the ground */y?:number;/** the stops of its path, if it has one */route?:Stop[];/** what a beaten one can leave */drops?:Loot[]}
 const PLAIN=(): FoeOpt=>({hp:TUNE.foeHP,dmg:1,spd:1,see:TUNE.sight,walk:3.5,xp:TUNE.xpKill,coins:TUNE.coins,rs:TUNE.respawn,size:1,name:''});
 export const foes: Foe[]=[];
+/** An area's people who can be hurt. They never fight, and nothing aims at them for you: only a lock-on, a wide swing or an arrow finds them. */
+export const folk: Foe[]=[];
+const hittable=()=>folk.length?[...foes,...folk]:foes;
 let campOf: string|null=null;
 export const ME={feast:0,/* seconds of a good meal left: swings are free */tt:0,en:TUNE.enMax,enT:0,tired:false,wasTired:false,stun:0,hold:false,holdAt:0,exT:0,guard:false,pend:false,guarded:false,aiming:false,bowT:0,lowOn:false,lowWalk:0,combo:0,out:99,ko:0,lunge:null as null|{x:number;z:number;t:number;then?:()=>void;f?:Foe},lockF:null as null|Foe,slam:false,kb:{x:0,z:0}};
 export const combat={hitstop:0,ME};
@@ -99,7 +104,7 @@ const visible=()=>!!game.me&&game.mode==='play'&&!game.indoor&&!game.hall&&ME.ko
 const myId=()=>NET.pid||game.P.id;
 /** Am I the one running the strangers? The lowest slot on the island (or you, offline). */
 export function isHost(){if(!NET.on)return true;const mine=NET.slot??0;return!game.bots.some((b: any)=>b.net&&b.slot!=null&&b.slot<mine)}
-function send(o: any){if(NET.on)NET.send({t:'foe',...o})}
+export function send(o: any){if(NET.on)NET.send({t:'foe',...o})}
 /** Everyone the strangers can see: you, and other players on the island who are outdoors and not knocked out. */
 interface Tgt{id:string;pos:THREE.Vector3;speed:number;swim:boolean;vx:number;vz:number;tired?:boolean}
 const lastP=new Map<string,{x:number;z:number;vx:number;vz:number}>();
@@ -121,6 +126,8 @@ export function feast(s: number){ME.feast=Math.max(ME.feast,s);ME.en=TUNE.enMax;
 /** A blow from someone fighting on your side (area/merc.ts). */
 export function allyHit(f: Foe,dmg: number,ux: number,uz: number){if(f.st==='dead'||f.dodge>0)return;if(f.block>0){blockFx(f,ux,uz);return}hurtFx(f,dmg,ux,uz,0);if(isHost())hurtApply(f,dmg,ux,uz,false,myId());else send({h:[f.i,dmg,+ux.toFixed(2),+uz.toFixed(2),0,0]})}
 function flash(k: string){let f=$('#cFlash');if(!f){f=document.createElement('div');f.id='cFlash';$('#app').appendChild(f)}f.className='';void f.offsetWidth;f.className=k}
+/** A lunge or a shove on yourself. Up on a roof, what's under your feet isn't in the way. */
+function moveMe(dx: number,dz: number){const me=game.me!;if(!AREA.on||!(me.up||me.jy>0)){moveBy(me.pos,dx,dz);return}const[x,z]=edge(...resolveHigh(me.pos.x+dx,me.pos.z+dz,.42,me.pos.y,me.jy>0));me.pos.x=x;me.pos.z=z}
 export function moveBy(p: THREE.Vector3,dx: number,dz: number,r=.42){let[x,z]=resolve(p.x+dx,p.z+dz,r);[x,z]=edge(x,z);if(AREA.on&&!passable(p.x,p.z,x,z)){if(passable(p.x,p.z,x,p.z))z=p.z;else if(passable(p.x,p.z,p.x,z))x=p.x;else return}p.x=x;p.z=z}
 
 /* ---------- slash arcs: a pale crescent that flashes along the blade's path ---------- */
@@ -145,7 +152,7 @@ function blast(x: number,y: number,z: number,ux: number,uz: number,cols: string[
   addPart(x,y+(Math.random()-.3)*.5,z,Math.sin(a)*s,1+Math.random()*4.5,Math.cos(a)*s,.3+Math.random()*.3,cols[i%cols.length],1.4)}}
 const bits: {m:THREE.Mesh;v:THREE.Vector3;w:THREE.Vector3;t:number;s0:THREE.Vector3}[]=[];
 /** Out of HP: the stranger bursts like a balloon into its pieces, which bounce and crumble away. */
-function popFoe(f: Foe,ux: number,uz: number){const c=f.c;unflash(f);c.g.updateMatrixWorld(true);const ctr=f.pos.clone();ctr.y+=.75;
+export function popFoe(f: Foe,ux: number,uz: number){const c=f.c;unflash(f);c.g.updateMatrixWorld(true);const ctr=f.pos.clone();ctr.y+=.75;
  const L: {g:THREE.BufferGeometry;m:THREE.Material;W:THREE.Matrix4;r:number}[]=[];/* the pieces it was built from (slim.ts), the biggest ones: the specks would only be lost in the dust */
  for(const b of c.bits||[])L.push({g:b.g,m:b.m,W:new THREE.Matrix4().multiplyMatrices(b.at.matrixWorld,b.M),r:b.r});L.sort((a,b)=>b.r-a.r);L.length=Math.min(L.length,24);
  c.g.traverse((o: any)=>{if(!o.isMesh||o.userData.isOl||o.userData.slim||!o.visible||(o.material&&o.material.transparent))return;L.push({g:o.geometry,m:o.material,W:o.matrixWorld,r:1})});
@@ -193,7 +200,7 @@ export function sheathe(instant?: boolean){const c=game.me&&game.me.c;if(!c||!c.
 function exhaust(){const me=game.me;if(!me)return;const was=ME.tired;ME.tired=true;me.c.tired=1;if(!was&&performance.now()-(ME.exT||0)>1500){ME.exT=performance.now();pop('Exhausted!',me.pos.x,me.pos.y+2,me.pos.z,'tired')}}
 /** The action button while holding the sword: swing. A door, seat or mailbox in reach wins, unless a fight is on. */
 export function swordAction(hasTarget: boolean){const c=game.me&&game.me.c;if(ME.ko>0||game.me&&game.me.cl)return true;/* both hands on the wall */const eq=game.P.eq;if(!c||!c.sword||!(BLADE[eq||'']||eq==='bow'))return false;
- const near=foes.some(f=>fighting(f)&&f.pos.distanceTo(game.me!.pos)<8);if(hasTarget&&!near)return false;
+ const me=game.me!,L=ME.lockF,near=foes.some(f=>fighting(f)&&f.pos.distanceTo(me.pos)<8)||!!(L&&L.folk&&L.st!=='dead'&&L.pos.distanceTo(me.pos)<8)||(AREA.on&&(me.jy||0)>.45);/* locked on to someone, or in the air: that's an attack, not a chat */if(hasTarget&&!near)return false;
  if(isBroken(eq)){sayBroken(eq!);return true}
  if(eq==='bow'){bowAction();return true}
  if(PRESS.on&&c.swD&&!ME.tired&&ME.stun<=0){ME.pend=true;ME.guarded=false;ME.hold=true;ME.holdAt=performance.now();return true}/* wait to see: a tap swings when you let go, a hold raises your guard (hamilton: holding must never swing) */
@@ -226,7 +233,7 @@ export function swordAttack(){const me=game.me!,c=me.c;if(!c.swD){drawSword();re
  swing()}
 /** The jump attack landing: a shockwave that hits every stranger close by and throws them back. */
 function slamLand(){const me=game.me!,c=me.c,B=BLADE[c.wk||'sword'];let hit=0;
- for(const f of foes){if(f.st==='dead')continue;const dx=f.pos.x-me.pos.x,dz=f.pos.z-me.pos.z,d=Math.hypot(dx,dz);if(d>TUNE.slamR||Math.abs(f.pos.y-me.pos.y)>2.5)continue;const ux=dx/(d||1),uz=dz/(d||1);if(landHit(f,B.dmg[3]*TUNE.slamX,ux,uz,true,TUNE.sneakX)>0)hit++}
+ for(const f of hittable()){if(f.st==='dead')continue;const dx=f.pos.x-me.pos.x,dz=f.pos.z-me.pos.z,d=Math.hypot(dx,dz);if(d>TUNE.slamR||Math.abs(f.pos.y-me.pos.y)>2.5)continue;const ux=dx/(d||1),uz=dz/(d||1);if(landHit(f,B.dmg[3]*TUNE.slamX,ux,uz,true,TUNE.sneakX)>0)hit++}
  for(let i=0;i<22;i++){const a=i/22*Math.PI*2,s=5+Math.random()*2;addPart(me.pos.x+Math.cos(a)*.4,me.pos.y+.15,me.pos.z+Math.sin(a)*.4,Math.cos(a)*s,1.2+Math.random(),Math.sin(a)*s,.45,i%2?0xfff4dc:0xd8c49a,1.4)}/* a ring of dust */
  pickRing(0xffffff);view.camShake=Math.max(view.camShake,.35);combat.hitstop=Math.max(combat.hitstop,hit?.12:.06);sfx('whack',1,hit?.7:.55);sfx('land',1,.8);popBirds(me.pos.x,me.pos.y+.8,me.pos.z,TUNE.slamR);NET.fx(12,B.fx+3)}
 /* ---------- the target ring (hamilton): a faint ring under the stranger your next swing goes for; tap one to lock on (a solid ring, and the camera keeps you both in view); tap it again to let go ---------- */
@@ -242,7 +249,8 @@ function targetRings(dt: number){const me=game.me,L=ME.lockF;
  if(aim){tAim.visible=true;tAim.position.set(aim.pos.x,groundY(aim.pos.x,aim.pos.z)+.05,aim.pos.z);(tAim.material as THREE.MeshBasicMaterial).opacity=.28+Math.sin(game.T*4)*.08}else tAim.visible=false}
 /** A tap or click on a stranger (screen point x, y in game pixels): lock on, or let go if it's the one already locked. True if it was on one. */
 export function pickFoe(x: number,y: number){const me=game.me;if(!me||game.mode!=='play'||game.indoor)return false;let best: Foe|null=null,bd=1e9;
- for(const f of foes){if(f.st==='dead'||!f.c.g.visible)continue;if(Math.hypot(f.pos.x-me.pos.x,f.pos.z-me.pos.z)>TUNE.lockFar*.8)continue;
+ const armed=!!(BLADE[game.P.eq||'']||game.P.eq==='bow');
+ for(const f of hittable()){if(f.st==='dead'||!f.c.g.visible)continue;if(f.folk&&(!armed||Math.hypot(f.pos.x-me.pos.x,f.pos.z-me.pos.z)<1.7+f.o.size*.9))continue;/* close by, a tap talks (or swings, once locked on) */if(Math.hypot(f.pos.x-me.pos.x,f.pos.z-me.pos.z)>TUNE.lockFar*.8)continue;
   V.set(f.pos.x,f.pos.y+.1,f.pos.z).project(cam);if(V.z>1)continue;const fx=(V.x*.5+.5)*gW(),fy=(-V.y*.5+.5)*gH();V.set(f.pos.x,f.pos.y+2,f.pos.z).project(cam);const hy=(-V.y*.5+.5)*gH(),h=Math.max(40,fy-hy),w=Math.max(30,h*.42);
   if(Math.abs(x-fx)>w||y<hy-14||y>fy+16)continue;const dd=Math.abs(x-fx)+Math.abs(y-(fy+hy)/2)*.5;if(dd<bd){bd=dd;best=f}}
  if(!best)return false;ME.lockF=ME.lockF===best?null:best;sfx('tap',.8,ME.lockF?1.4:.9);if(ME.lockF){const f=ME.lockF;pop('Locked on',f.pos.x,f.pos.y+2.3,f.pos.z,'alert',.7)}return true}
@@ -256,7 +264,7 @@ function clash(f: Foe){const me=game.me!;const dx=f.pos.x-me.pos.x,dz=f.pos.z-me
  V.set((me.pos.x+f.pos.x)/2,me.pos.y+1.2,(me.pos.z+f.pos.z)/2);for(let i=0;i<10;i++)spark(V);pop('Clash!',V.x,V.y+.9,V.z,'tired',.8);
  sfx('whack',1,2.1);view.camShake=Math.max(view.camShake,.15);combat.hitstop=Math.max(combat.hitstop,.08)}
 function strike(n: number){const me=game.me;if(!me)return;const R=n===3?2.5:2.3,arc=n===3?.8:1.35;let hit=0,crit=false;
- for(const f of foes){if(f.st==='dead')continue;const dx=f.pos.x-me.pos.x,dz=f.pos.z-me.pos.z,d=Math.hypot(dx,dz);if(d>R||Math.abs(f.pos.y-me.pos.y)>2.2*f.o.size||Math.abs(ang(Math.atan2(dx,dz)-me.yaw))>arc)continue;
+ for(const f of hittable()){if(f.st==='dead')continue;const dx=f.pos.x-me.pos.x,dz=f.pos.z-me.pos.z,d=Math.hypot(dx,dz);if(d>R||Math.abs(f.pos.y-me.pos.y)>2.2*f.o.size||Math.abs(ang(Math.atan2(dx,dz)-me.yaw))>arc)continue;
   if(foeSwinging(f)&&Math.abs(ang(Math.atan2(-dx,-dz)-f.yaw))<1.3){clash(f);return}/* it was swinging at you too */
   const ux=dx/(d||1),uz=dz/(d||1),B=BLADE[me.c.wk||'sword'],r=landHit(f,B.dmg[n]*(me.c.wk==='dual'&&n===3?1.6:1),ux,uz,n===3,TUNE.sneakX);
   if(r<0){ME.kb={x:-ux*5,z:-uz*5};ME.lunge=null;hit=-99;continue}if(!r)continue;if(r>1)crit=true;hit++;
@@ -282,11 +290,12 @@ function landHit(f: Foe,base: number,ux: number,uz: number,heavy: boolean,sneakX
  if(f.dodge>0){pop('Miss',f.pos.x,f.pos.y+2,f.pos.z,'tired',.6);return 0}/* dodged it */
  wearDown(ranged?'bow':game.me!.c.wk||'sword');
  if(f.block>0){blockFx(f,ux,uz);return -1}/* guard up: bounced off */
- const behind=Math.abs(ang(Math.atan2(-ux,-uz)-f.yaw))>Math.PI*.55,sneak=!fighting(f)&&behind;/* you're outside what it can see, and it hasn't noticed you */
+ const behind=Math.abs(ang(Math.atan2(-ux,-uz)-f.yaw))>Math.PI*.55,sneak=!f.folk&&!fighting(f)&&behind;/* you're outside what it can see, and it hasn't noticed you */
  const wk=ranged?'bow':game.me!.c.wk||'sword',up=(game.P as any).up?.[wk]|0;/* a blacksmith's work */
  let dmg=Math.round(base*(1+UP_STEP*up))+TUNE.str*tr('str')+Math.floor(Math.random()*4),kind=0;if(sneak){dmg=Math.round(dmg*sneakX);kind=1}
  else if(Math.random()<Math.min(TUNE.critMax,TUNE.accCrit*tr('acc'))){dmg=Math.round(dmg*TUNE.critX);kind=2}/* ACCURACY: a critical hit */
  hurtFx(f,dmg,ux,uz,kind);if(kind)critFreeze(f);
+ if(f.folk){f.folk(dmg,ux,uz);return kind?2:1}
  if(isHost())hurtApply(f,dmg,ux,uz,heavy,myId(),ranged);else{send({h:[f.i,dmg,+ux.toFixed(2),+uz.toFixed(2),heavy?1:0,ranged?1:0]});f.c.act=null;startAct(f.c,'hurt');f.kb={x:ux*7,z:uz*7}}
  return kind?2:1}
 
@@ -304,7 +313,7 @@ function fireBow(){const me=game.me;ME.aiming=false;if(!me)return;const u=Math.m
 /** Where the crosshair points: the first stranger along it (with a little help: a near miss counts), else the ground, else far off. */
 const AO=new THREE.Vector3(),AD=new THREE.Vector3(),AT=new THREE.Vector3(),AQ2=new THREE.Vector3();
 function aimPoint(): {p:THREE.Vector3;f:Foe|null}{cam.getWorldPosition(AO);cam.getWorldDirection(AD);let best: Foe|null=null,bt=60;
- for(const f of foes){if(f.st==='dead')continue;AT.set(f.pos.x-AO.x,f.pos.y+.95-AO.y,f.pos.z-AO.z);const t=AT.dot(AD);if(t<1||t>bt)continue;const off=Math.sqrt(Math.max(0,AT.lengthSq()-t*t));if(off<.75||off/t<.05){bt=t;best=f}}
+ for(const f of hittable()){if(f.st==='dead')continue;AT.set(f.pos.x-AO.x,f.pos.y+.95-AO.y,f.pos.z-AO.z);const t=AT.dot(AD);if(t<1||t>bt)continue;const off=Math.sqrt(Math.max(0,AT.lengthSq()-t*t));if(off<.75||off/t<.05){bt=t;best=f}}
  if(best){AT.set(best.pos.x,best.pos.y+.95,best.pos.z);return{p:AT,f:best}}
  {/* aim assist (40%, hamilton): a shot close to a stranger is pulled 40% of the way onto it */let nb: Foe|null=null,na=.2,nt=0;
   for(const f of foes){if(f.st==='dead')continue;AT.set(f.pos.x-AO.x,f.pos.y+.95-AO.y,f.pos.z-AO.z);const t=AT.dot(AD);if(t<1||t>45)continue;const a=Math.sqrt(Math.max(0,AT.lengthSq()-t*t))/t;if(a<na){na=a;nb=f;nt=t}}
@@ -329,7 +338,7 @@ function arrowTick(dt: number){for(let i=arrows.length-1;i>=0;i--){const a=arrow
   const host=isHost();let done=false;
   if(a.foe){const me=game.me;/* a stranger's arrow: checked against you on your own screen, like their swings */if(me&&visible()){const sx=g.position.x-AP.x,sy=g.position.y-AP.y,sz=g.position.z-AP.z,L2=sx*sx+sy*sy+sz*sz||1,cx=me.pos.x,cy=me.pos.y+1,cz=me.pos.z,tt=clamp(((cx-AP.x)*sx+(cy-AP.y)*sy+(cz-AP.z)*sz)/L2,0,1);
     if(Math.hypot(AP.x+sx*tt-cx,(AP.y+sy*tt-cy)*.6,AP.z+sz*tt-cz)<.55){const s=Math.hypot(a.v.x,a.v.z)||1;hurtMe(Math.round(a.dmg),a.v.x/s,a.v.z/s);done=true}}}
-  else for(const f of foes){if(f.st==='dead')continue;const cx=f.pos.x,cy=f.pos.y+f.o.size,cz=f.pos.z;
+  else for(const f of hittable()){if(f.st==='dead')continue;const cx=f.pos.x,cy=f.pos.y+f.o.size,cz=f.pos.z;
    /* closest point of this frame's flight to its middle */const sx=g.position.x-AP.x,sy=g.position.y-AP.y,sz=g.position.z-AP.z,L2=sx*sx+sy*sy+sz*sz||1,tt=clamp(((cx-AP.x)*sx+(cy-AP.y)*sy+(cz-AP.z)*sz)/L2,0,1);
    const qx=AP.x+sx*tt-cx,qy=AP.y+sy*tt-cy,qz=AP.z+sz*tt-cz,dd=Math.hypot(qx,qy*.6,qz);
    if(host&&!a.rolled.has(f.i)&&fighting(f)&&dd<4){a.rolled.add(f.i);const odds=TUNE.dodgeOdds*.7*(f.hp<f.o.hp*TUNE.lowHP?TUNE.lowDodge:1);if(f.dcd<=0&&f.stun<=0&&f.jy<=0&&Math.random()<odds){const s=Math.hypot(a.v.x,a.v.z)||1;dodgeOut(f,-a.v.z/s*(Math.random()<.5?1:-1),a.v.x/s)}}/* it sees the arrow coming */
@@ -403,8 +412,8 @@ export function clearFoes(){clearSoul();for(const f of foes){dropChar(f.c);f.bar
 /** A camp of three in a quiet spot away from where you arrive, the same spot every visit (seeded by the island's code). */
 /** An area's enemies: the ones placed there, in the same spots on every screen. */
 function spawnArea(key: string){clearFoes();campOf=key;const kinds: FoeWeapon[]=['sword','dual','dagger','bow'];
- for(const d of AREA.doc!.foes){const r=mulberry(hash(d.i)),turn=r()*6.28,o: FoeOpt={hp:d.hp,dmg:d.dmg,spd:d.spd,see:d.see,walk:d.walk,xp:d.xp,coins:[d.coin?Math.max(1,Math.round(d.coin*.6)):0,Math.round(d.coin*1.4)],rs:d.rs,size:d.size,name:d.name,drops:d.drops,route:d.mv==='path'&&d.path?.length?legs(d):undefined};if(d.mv==='auto')o.walk=3.5;
-  for(let n=0;n<d.n&&foes.length<MAX_FOES;n++){const wk=d.k==='random'?kinds[Math.floor(r()*4)]:d.k,a=turn+n/d.n*6.28;let x=d.x+(d.n>1?Math.cos(a)*d.rad:0),z=d.z+(d.n>1?Math.sin(a)*d.rad:0);if(!walkable(x,z)||isSwim(x,z)){x=d.x;z=d.z}const f=makeFoe(x,z,r,foes.length,wk,o,d);f.off2={x:x-d.x,z:z-d.z};if(o.route)f.wait=0;foes.push(f)}}}
+ for(const d of AREA.doc!.foes){const r=mulberry(hash(d.i)),turn=r()*6.28,o: FoeOpt={hp:d.hp,dmg:d.dmg,spd:d.spd,see:d.see,walk:d.walk,xp:d.xp,coins:[d.coin?Math.max(1,Math.round(d.coin*.6)):0,Math.round(d.coin*1.4)],rs:d.rs,size:d.size,name:d.name,drops:d.drops,y:d.y,route:d.mv==='path'&&d.path?.length?legs(d):undefined};if(d.mv==='auto')o.walk=3.5;
+  for(let n=0;n<d.n&&foes.length<MAX_FOES;n++){const wk=d.k==='random'?kinds[Math.floor(r()*4)]:d.k,a=turn+n/d.n*6.28;let x=d.x+(d.n>1?Math.cos(a)*d.rad:0),z=d.z+(d.n>1?Math.sin(a)*d.rad:0);if(!walkable(x,z)||isSwim(x,z)){x=d.x;z=d.z}const f=makeFoe(x,z,r,foes.length,wk,o,d);f.off2={x:x-d.x,z:z-d.z};if(o.route)f.wait=0;climbUp(f);foes.push(f)}}}
 /** Far from every player, a placed enemy stands still and isn't drawn, so a big area with many of them stays quick. */
 function farOff(f: Foe,ts: Tgt[]){if(!AREA.on)return false;const me=game.me,mine=me?Math.hypot(me.pos.x-f.pos.x,me.pos.z-f.pos.z):99,off=mine>38;
  if(off!==!!f.off){f.off=off;if(off)scene.remove(f.c.g);else scene.add(f.c.g)}return isHost()&&(f.st==='idle')&&!ts.some(t=>Math.hypot(t.pos.x-f.pos.x,t.pos.z-f.pos.z)<Math.max(26,f.o.see+4))}
@@ -417,7 +426,7 @@ function engage(f: Foe,who: string|null,quick=false){if(fighting(f)||f.st==='dea
 function giveUp(f: Foe){if(f.st==='dead')return;f.st='return';f.tgt={...f.home};if(f.o.route){let bd=1e9;f.o.route.forEach((p,i)=>{const x=p.x+f.off2!.x,z=p.z+f.off2!.z,d=Math.hypot(x-f.pos.x,z-f.pos.z);if(d<bd){bd=d;f.leg=i;f.tgt={x,z}}})}/* back to the nearest point of its path */f.lost=0;f.sus=0;f.who=null;ev('gu',f)}
 /** What a hit looks and sounds like on a stranger (every screen shows it). */
 /** kind: 0 a plain hit, 1 a sneak attack, 2 a critical hit */
-function hurtFx(f: Foe,dmg: number,ux: number,uz: number,kind: number){const crit=kind>0;
+export function hurtFx(f: Foe,dmg: number,ux: number,uz: number,kind: number){const crit=kind>0;
  pop(String(dmg),f.pos.x,f.pos.y+1.9,f.pos.z,crit?'dmg crit':'dmg');if(crit)pop(kind===1?'Sneak attack!':'Critical!',f.pos.x,f.pos.y+2.4,f.pos.z,'sneak',1.1);
  blast(f.pos.x,f.pos.y+1,f.pos.z,ux,uz,f.cols,crit?22:14);flashWhite(f)}
 /** The hit itself, on the screen that runs the strangers: damage, knock-back, stun, and the fight starting. */
@@ -462,7 +471,8 @@ function applyEv(k: string,f: Foe,a: any[],by: string){const c=f.c;
  else if(k==='bk'){blockFx(f,a[0],a[1]);if(by===myId()){ME.kb={x:-a[0]*5,z:-a[1]*5};ME.lunge=null}}
  else if(k==='hu'){if(by!==myId())hurtFx(f,a[0],a[1],a[2],a[3]|0);c.act=null;startAct(c,'hurt');f.kb={x:a[1]*7,z:a[2]*7}}
  else if(k==='po'){if(by!==myId())hurtFx(f,0,a[0],a[1],0);f.st='dead';f.t=0;c.act=null;f.bar.classList.add('hide');popFoe(f,a[0],a[1]);if(by===myId()){spawnOrbs(f.pos.x,f.pos.y+1,f.pos.z,Math.round(f.o.xp*(1+TUNE.luckXP*tr('luck'))));const[lo,hi]=f.o.coins;spawnCoins(f.pos.x,f.pos.y+1,f.pos.z,lo+Math.floor(Math.random()*(hi-lo+1)));if(Math.random()<TUNE.weaponDrop)dropAt(f.wk,f.pos)}if(f.o.drops)loot.fn(f.o.drops,f.pos,by===myId());if(ME.lockF===f)ME.lockF=null}/* XP only for whoever finished it */
- else if(k==='rs'){f.st='idle';f.block=0;f.hits=[];f.hp=f.o.hp;f.pos.set(f.home.x,groundY(f.home.x,f.home.z),f.home.z);f.nx=f.home.x;f.nz=f.home.z;c.emote=null;c.act=null;c.swD=false;swordToBack(c);c.rbow=0;f.drawT=0;f.en=FOE_EN.max;f.tired=false;c.g.visible=true;f.sus=0;f.q=false;f.search=0;f.plan=[];f.chain=0;f.jy=f.vy=0;c.air=-1;puff(f.pos.x,f.pos.z,f.cols[0],10)}}
+ else if(k==='up'){puff(f.pos.x,f.pos.z,'#fff4dc',8);f.pos.x=f.nx=f.home.x;f.pos.z=f.nz=f.home.z;climbUp(f);f.st='idle';f.upT=0;puff(f.pos.x,f.pos.z,'#fff4dc',8)}/* back up on its roof */
+ else if(k==='rs'){f.st='idle';f.block=0;f.hits=[];f.hp=f.o.hp;f.pos.set(f.home.x,groundY(f.home.x,f.home.z),f.home.z);f.nx=f.home.x;f.nz=f.home.z;climbUp(f);f.upT=0;c.emote=null;c.act=null;c.swD=false;swordToBack(c);c.rbow=0;f.drawT=0;f.en=FOE_EN.max;f.tired=false;c.g.visible=true;f.sus=0;f.q=false;f.search=0;f.plan=[];f.chain=0;f.jy=f.vy=0;c.air=-1;puff(f.pos.x,f.pos.z,f.cols[0],10)}}
 /** Now and then a beaten stranger leaves its weapon behind: a real item anyone can pick up (hamilton). */
 export function dropAt(k: string,at: {x:number;y:number;z:number}){let{x,z}=at;for(let m=0;m<40&&isSwim(x,z);m++){x*=.97;z*=.97}const item={id:'d_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+'w',k,x:Math.round(x*100)/100,z:Math.round(z*100)/100,by:NET.pid||game.P.id};
  const d=addDrop(item);if(d)d.mine=true;NET.send({t:'drop',...item});pop((INAME[k]||'Something')+' dropped!',x,at.y+2.4,z,'alert',.9)}
@@ -487,7 +497,12 @@ function snapshot(dt: number){snapT-=dt;if(snapT>0||!NET.on||!foes.length||!game
 function followTick(f: Foe,dt: number){const c=f.c;if(f.nx!=null&&f.nz!=null){const k=Math.min(1,dt*10),dx=f.nx-f.pos.x,dz=f.nz-f.pos.z;if(Math.hypot(dx,dz)>4){f.pos.x=f.nx;f.pos.z=f.nz}else{f.pos.x+=dx*k;f.pos.z+=dz*k}}
  if(f.nyaw!=null)f.yaw+=ang(f.nyaw-f.yaw)*Math.min(1,dt*12);if(f.dodge>0)f.dodge-=dt;c.tired=f.tired?Math.min(1,(c.tired||0)+dt*6):Math.max(0,(c.tired||0)-dt*4);
  if(f.jy>0||f.vy>0){f.vy-=26*dt;f.jy=Math.max(0,f.jy+f.vy*dt);if(f.jy===0){f.vy=0;c.air=-1}}
- const lx=c.g.position.x,lz=c.g.position.z,moved=Math.hypot(f.pos.x-lx,f.pos.z-lz)/Math.max(dt,1e-4);f.pos.y=groundY(f.pos.x,f.pos.z)+f.jy;c.g.position.copy(f.pos);c.g.rotation.y=f.yaw;animChar(c,dt,moved>.3,clamp(moved/4,.4,1.2))}
+ const lx=c.g.position.x,lz=c.g.position.z,moved=Math.hypot(f.pos.x-lx,f.pos.z-lz)/Math.max(dt,1e-4);f.pos.y=footY(f,dt)+f.jy;c.g.position.copy(f.pos);c.g.rotation.y=f.yaw;animChar(c,dt,moved>.3,clamp(moved/4,.4,1.2))}
+/** Up where it was put (and back up there later). */
+function climbUp(f: Foe){f.up=f.o.y?upAt(f.home.x,f.home.z,f.o.y):null;if(f.up)f.pos.y=f.up.y}
+/** Where its feet are. One that's up on something can fall, and whoever runs the strangers works out what that costs it. */
+function footY(f: Foe,dt: number){if(!f.up)return groundY(f.pos.x,f.pos.z);if(f.st==='dead')return f.up.y;const m=perch(f.up,f.pos.x,f.pos.z,dt),y=f.up.y;if(landed(f.up,f.pos.x,f.pos.z))f.up=null;
+ if(m>1){f.pos.y=y;puff(f.pos.x,f.pos.z,'#e8dcc0',Math.min(14,2+Math.round(m)));const k=fallHurts(m);if(k&&isHost()){const dmg=Math.max(3,Math.round(f.o.hp*k));f.hp-=dmg;if(f.hp<=0){f.st='dead';f.t=0;ev('po',f,[0,0])}else{ev('hu',f,[dmg,0,0,0]);f.stun=.5}}}return y}
 function foeStrike(f: Foe){{const W=FOE_W[f.wk],[a,b]=W.dmg;mercHit(f.pos.x,f.pos.z,f.yaw,W.reach*Math.max(1,f.o.size*.85),(a+Math.random()*(b-a))*f.o.dmg)}const me=game.me;if(!me||!visible())return;const dx=me.pos.x-f.pos.x,dz=me.pos.z-f.pos.z,d=Math.hypot(dx,dz);
  if(d<2.6&&mySwinging()&&Math.abs(ang(Math.atan2(-dx,-dz)-me.yaw))<1.3){clash(f);return}/* both blades out at once: they meet */
  const W=FOE_W[f.wk];if(d<W.reach*Math.max(1,f.o.size*.85)&&Math.abs(me.pos.y-f.pos.y)<1.6*f.o.size+.4&&Math.abs(ang(Math.atan2(dx,dz)-f.yaw))<1.2&&!(me.jy>.35)){const[a,b]=W.dmg;hurtMe(Math.round((a+Math.floor(Math.random()*(b-a+1)))*f.o.dmg),dx/(d||1),dz/(d||1))}}
@@ -511,6 +526,7 @@ function foeTick(f: Foe,dt: number,ts: Tgt[]){if(!isHost()){followTick(f,dt);ret
   if(f.tgt){const tx=f.tgt.x-f.pos.x,tz=f.tgt.z-f.pos.z,td=Math.hypot(tx,tz);if(td<.35)f.tgt=null;else{mx=tx/td;mz=tz/td;sp=TUNE.foeWalk}}
   let close=false;for(const t of ts)if(Math.hypot(t.pos.x-f.pos.x,t.pos.z-f.pos.z)<2.4)close=true;/* bumping right into you gives you away */
   if(f.search!<=0||close){f.search=0;engage(f,f.sWho||null)}}
+ else if(f.o.y&&!f.up&&(f.st==='return'||f.st==='idle')&&(f.upT=(f.upT||0)+dt)>6&&!ts.some(t=>Math.hypot(t.pos.x-f.pos.x,t.pos.z-f.pos.z)<6)&&Math.hypot(f.pos.x-f.home.x,f.pos.z-f.home.z)>.5)ev('up',f);
  else if(f.st==='idle'||f.st==='return'){/* minding its own business: wander near camp, stop, look around */
   if(f.tgt){const tx=f.tgt.x-f.pos.x,tz=f.tgt.z-f.pos.z,td=Math.hypot(tx,tz);if(td<.35||(f.o.route&&(f.legT=(f.legT||0)+dt)>(f.legMax||20))){f.tgt=null;f.legT=0;f.wait=f.o.route?f.o.route[f.leg||0].w:2+Math.random()*4;if(f.st==='return'){f.st='idle';f.hp=f.o.hp}}else{mx=tx/td;mz=tz/td;sp=TUNE.foeWalk*(f.st==='return'?1.6:1);turn(Math.atan2(tx,tz),6)}}
   else if(f.o.route){/* along its path, waiting where it's told to */f.wait-=dt;if(f.wait<=0){f.leg=((f.leg||0)+1)%f.o.route.length;const q=f.o.route[f.leg];f.tgt={x:q.x+f.off2!.x,z:q.z+f.off2!.z};f.legT=0;f.legMax=Math.hypot(f.tgt.x-f.pos.x,f.tgt.z-f.pos.z)/TUNE.foeWalk*1.6+3}}
@@ -572,16 +588,16 @@ function foeTick(f: Foe,dt: number,ts: Tgt[]){if(!isHost()){followTick(f,dt);ret
  if(f.st!=='dead'){for(const o of foes){if(o===f||o.st==='dead')continue;const ex=f.pos.x-o.pos.x,ez=f.pos.z-o.pos.z,ed=Math.hypot(ex,ez);if(ed<.9&&ed>1e-3){ox+=ex/ed*(.9-ed)*.5;oz+=ez/ed*(.9-ed)*.5}}
   if(see&&d<.95&&d>1e-3){ox-=dx/d*(.95-d);oz-=dz/d*(.95-d)}}
  if(f.dodge>0)f.dodge-=dt;if(f.dcd>0)f.dcd-=dt;if(f.jy>0||f.vy>0){f.vy-=26*dt;f.jy=Math.max(0,f.jy+f.vy*dt);if(f.jy===0){f.vy=0;c.air=-1}if(f.jy>0)ox=f.kb.x*dt,oz=f.kb.z*dt}/* in the air: no steering */
- const was=f.pos.clone();if(!isSwim(f.pos.x+ox,f.pos.z+oz))moveBy(f.pos,ox,oz,.42);
- const moved=Math.hypot(f.pos.x-was.x,f.pos.z-was.z)/Math.max(dt,1e-4);f.pos.y=groundY(f.pos.x,f.pos.z)+f.jy;c.g.position.copy(f.pos);c.g.rotation.y=f.yaw;animChar(c,dt,moved>.3,clamp(moved/4,.4,1.2))}
+ const was=f.pos.clone();if(!isSwim(f.pos.x+ox,f.pos.z+oz)){if(!f.up)moveBy(f.pos,ox,oz,.42);else if((fighting(f)&&f.wk!=='bow')||f.kb.x||f.kb.z||footing(f.up,f.pos.x+ox*4,f.pos.z+oz*4)){f.pos.x+=ox;f.pos.z+=oz}else f.tgt=null}/* up on a roof nothing's in the way; it minds the edge until it's after you (an archer stays put and shoots) */
+ const moved=Math.hypot(f.pos.x-was.x,f.pos.z-was.z)/Math.max(dt,1e-4);f.pos.y=footY(f,dt)+f.jy;c.g.position.copy(f.pos);c.g.rotation.y=f.yaw;animChar(c,dt,moved>.3,clamp(moved/4,.4,1.2))}
 
 /* ---------- each frame ---------- */
-function barTick(){for(const f of foes){const show=f.st!=='dead'&&f.hp<f.o.hp&&f.c.g.visible&&!f.off;/* only once you've landed a hit */if(!show){f.bar.classList.add('hide');continue}
+function barTick(){for(const f of hittable()){const show=f.st!=='dead'&&f.hp<f.o.hp&&f.c.g.visible&&!f.off;/* only once you've landed a hit */if(!show){f.bar.classList.add('hide');continue}
   V.set(f.pos.x,f.pos.y+.3+1.75*f.o.size,f.pos.z).project(cam);if(V.z>1){f.bar.classList.add('hide');continue}f.bar.classList.remove('hide');f.bar.style.left=(V.x*.5+.5)*gW()+'px';f.bar.style.top=(-V.y*.5+.5)*gH()+'px';(f.bar.firstChild as HTMLElement).style.width=(f.hp/f.o.hp*100).toFixed(1)+'%'}
  let e=$('#enBar');if(!e){e=document.createElement('div');e.id='enBar';e.innerHTML='<b></b>';$('#app').appendChild(e)}const me=game.me;
  if(!me||game.mode!=='play'||(ME.en>=TUNE.enMax&&!ME.tired)){e.classList.add('hide');return}V.set(me.pos.x,me.pos.y+2.2,me.pos.z).project(cam);
  e.classList.remove('hide');e.classList.toggle('tired',ME.tired);e.style.left=(V.x*.5+.5)*gW()+'px';e.style.top=(-V.y*.5+.5)*gH()+'px';const p=Math.max(0,ME.en)/TUNE.enMax;e.style.setProperty('--p',(p*100).toFixed(1));e.style.setProperty('--c',energyColor(p))}
-export function combatTick(dt: number,raw=dt){for(const f of foes){if(f.fl>0){f.fl-=raw;if(f.fl<=0)unflash(f)}
+export function combatTick(dt: number,raw=dt){for(const f of hittable()){if(f.fl>0){f.fl-=raw;if(f.fl<=0)unflash(f)}
   if(f.block>0){f.block-=dt;if(f.block<=0){f.block=0;f.cd=0;f.chain=1+(Math.random()<.5?1:0)}}}/* guard down: straight into a counter */bitTick(dt);weaponClock();
  const code=!game.island||game.mode==='title'||game.mode==='maker'?null:AREA.on?'area:'+AREA.id+':'+AREA.rev:game.island.code;if(code!==campOf){if(code)AREA.on?spawnArea(code):spawnCamp(code);else clearFoes()}
  arcTick(dt);const me=game.me;
@@ -602,8 +618,8 @@ export function combatTick(dt: number,raw=dt){for(const f of foes){if(f.fl>0){f.
   if(ME.feast>0)ME.feast-=dt;ME.enT+=dt;if(me.cl||me.slide){/* no rest on a wall, or sliding down one: only firm ground gives energy back */}else if(ME.guard)ME.en=Math.min(TUNE.enMax,ME.en+dt*TUNE.guardRegen*regenX());/* guarding: a slow trickle back */
   else if(ME.enT>TUNE.enDelay||ME.tired)ME.en=Math.min(TUNE.enMax,ME.en+dt*(ME.tired?TUNE.tiredRegen:TUNE.enRegen)*regenX()*(calm?TUNE.calmX:1));if(ME.tired&&ME.en>=TUNE.enMax){ME.tired=false}c.tired=ME.tired?Math.min(1,(c.tired||0)+dt*6):Math.max(0,(c.tired||0)-dt*4);
   if(ME.slam&&((me.jy||0)<=0||c.swim)){ME.slam=false;if(!c.swim)slamLand()}
-  if(ME.lunge){const L=ME.lunge;L.t-=dt;moveBy(me.pos,L.x*dt,L.z*dt);if(L.f&&L.f.st!=='dead'){me.yaw=Math.atan2(L.f.pos.x-me.pos.x,L.f.pos.z-me.pos.z);c.g.rotation.y=me.yaw}if(L.t<=0){ME.lunge=null;if(L.then&&!(ME.stun>0))L.then()}}/* the dash ends in the swing */
-  if(ME.kb.x||ME.kb.z){moveBy(me.pos,ME.kb.x*dt,ME.kb.z*dt);const k=Math.exp(-dt*9);ME.kb.x*=k;ME.kb.z*=k;if(Math.hypot(ME.kb.x,ME.kb.z)<.05)ME.kb.x=ME.kb.z=0}
+  if(ME.lunge){const L=ME.lunge;L.t-=dt;moveMe(L.x*dt,L.z*dt);if(L.f&&L.f.st!=='dead'){me.yaw=Math.atan2(L.f.pos.x-me.pos.x,L.f.pos.z-me.pos.z);c.g.rotation.y=me.yaw}if(L.t<=0){ME.lunge=null;if(L.then&&!(ME.stun>0))L.then()}}/* the dash ends in the swing */
+  if(ME.kb.x||ME.kb.z){moveMe(ME.kb.x*dt,ME.kb.z*dt);const k=Math.exp(-dt*9);ME.kb.x*=k;ME.kb.z*=k;if(Math.hypot(ME.kb.x,ME.kb.z)<.05)ME.kb.x=ME.kb.z=0}
   me.c.g.position.x=me.pos.x;me.c.g.position.z=me.pos.z;
   ME.out=foes.some(fighting)?0:ME.out+dt}/* no health regeneration: eat fruit */
  targetRings(dt);bowTick(dt);arrowTick(dt);
@@ -637,5 +653,5 @@ export function netSword(c: any,a: number){if(!c.sword)return;
  else if(a===8||a===9)c.exh=a===8}/* exhausted, or rested again: strangers press harder while you're spent *//* knocked out: strangers leave them be */
 
 /* add ?debug to the address to poke at fights from the browser console */
-if(location.search.includes('debug'))(window as any).thDebug={game,stage,foes,combat,TUNE,pickFoe,FOE_EN,arm:(i: number,wk: FoeWeapon)=>{const f=foes[i];f.wk=wk;swordToBack(f.c);f.c.swBack.visible=wk!=='bow';f.c.swBack2.visible=wk==='dual';setHeld(f.c,wk==='bow'?'bow':null)},cam,healMe,popBirds,crit:()=>CRIT,swordAttack,drawSword,sheathe,view,gainXP,dropItem,ME:combat.ME,PRESS,actRelease,
+if(location.search.includes('debug'))(window as any).thDebug={game,stage,foes,folk,combat,TUNE,pickFoe,FOE_EN,arm:(i: number,wk: FoeWeapon)=>{const f=foes[i];f.wk=wk;swordToBack(f.c);f.c.swBack.visible=wk!=='bow';f.c.swBack2.visible=wk==='dual';setHeld(f.c,wk==='bow'?'bow':null)},cam,healMe,popBirds,crit:()=>CRIT,swordAttack,drawSword,sheathe,view,gainXP,dropItem,ME:combat.ME,PRESS,actRelease,
  /* look at a character up close from angle a (radians around it) */orbit:(o: any,a: number,dist=3.2)=>{view.hook=o?(cm: any)=>{const p=o.c?o.c.g.position:o;cm.position.set(p.x+Math.sin(a)*dist,p.y+1.3,p.z+Math.cos(a)*dist);cm.lookAt(p.x,p.y+.75,p.z)}:null}};

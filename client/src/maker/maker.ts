@@ -24,8 +24,10 @@ import { RACES, raceOf, EYES, OUTFIT_PALS } from '../entities/species';
 import { INAME } from '../ui/icons';
 import { FENCE_COL } from '../world/fence';
 import { AREA, waterAt } from '../area/state';
-import { foes, gainCoins } from '../entities/combat';
-import { KINDS, ENEMIES, STARTS, SIZES, sizeOf, reach, enlarge, coast, landlocked, newId, startDoc, tidyDoc, tidyObj, tidyFoe, tidyNpc, packHeights, packKinds, packWater, type AreaDoc, type AreaFoe, type AreaNpc, type AreaObj, type AreaDoor, type AreaChest, type AreaZone } from '../area/doc';
+import { foes, folk, gainCoins } from '../entities/combat';
+import { topAt } from '../area/perch';
+import { FALL } from '../area/walk';
+import { KINDS, ENEMIES, STARTS, SIZES, sizeOf, reach, enlarge, coast, landlocked, newId, startDoc, tidyDoc, tidyObj, tidyFoe, tidyNpc, HIGHEST, FOLK_HP, packHeights, packKinds, packWater, type AreaDoc, type AreaFoe, type AreaNpc, type AreaObj, type AreaDoor, type AreaChest, type AreaZone } from '../area/doc';
 import { live, syncArea, npcApp, drawRim, restY } from '../area/build';
 import { LAYOUTS, THEMES, boxOf, makePlan, onMap, overlaps, type Layout, type Plan, type Theme } from '../area/plans';
 import { FRONT, JOINTS, findJoin, neat, type Join } from '../area/joins';
@@ -322,7 +324,7 @@ function tap(g: { x: number; y: number }, p: THREE.Vector3 | null): void {
   const hit = pickAt(g); if (hit) { select(hit); return; } if (S.tool === 'pick' || !p) { select(null); return; }
   const d = doc(), x = snapTo(p.x), z = snapTo(p.z), face = Math.round((C.yaw % 6.283) * 100) / 100, i = newId();
   if (S.tool === 'start') { Object.assign(d.start, { x: clamp(x, -lim() + 1, lim() - 1), z: clamp(z, -lim() + 1, lim() - 1) }); select({ k: 'start', i: 'start' }); }
-  else if (S.tool === 'foe') { if (d.foes.reduce((n, f) => n + f.n, 0) >= max().foes) { toast('That\'s the most enemies an area can hold (' + max().foes + ')'); return; } d.foes.push({ ...S.foe, i, x, z, path: undefined, ...(S.foe.mv === 'path' ? { mv: 'area' as Move } : {}) }); select({ k: 'foe', i }); }
+  else if (S.tool === 'foe') { if (d.foes.reduce((n, f) => n + f.n, 0) >= max().foes) { toast('That\'s the most enemies an area can hold (' + max().foes + ')'); return; } d.foes.push({ ...S.foe, i, x, z, path: undefined, y: undefined, ...(S.foe.mv === 'path' ? { mv: 'area' as Move } : {}) }); select({ k: 'foe', i }); }
   else if (S.tool === 'npc') { if (d.npcs.length >= max().npcs) { toast('That\'s the most people an area can hold (' + max().npcs + ')'); return; } d.npcs.push(tidyNpc({ i, x, z, r: face, name: 'Islander', app: randomApp(), say: ['Hello there!'] })); select({ k: 'npc', i }); }
   else if (S.tool === 'door') { if (d.doors.length >= max().doors) return; d.doors.push({ i, x, z, r: face, to: 'home', name: 'Way home', look: 'arch', col: '#dfe6ff' }); select({ k: 'door', i }); }
   else if (S.tool === 'chest') { if (d.chests.length >= max().chests) return; d.chests.push({ i, x, z, r: face, coins: 10, item: '' }); select({ k: 'chest', i }); }
@@ -336,11 +338,11 @@ function pickOne(g: { x: number; y: number }): { k: Kind; i: string } | null {
   aim(g); const hits: { k: Kind; i: string; d: number }[] = [], R = ray.ray, v = new THREE.Vector3(), ground = groundUnder(R.origin, R.direction), gd = ground ? ground.distanceTo(R.origin) + .7 : 1e9;
   const near = (k: Kind, i: string, x: number, y: number, z: number, h: number, r: number) => { v.set(x, y + h / 2, z); const t = v.clone().sub(R.origin).dot(R.direction); if (t < 0 || t > gd + 2) return; const o = R.at(t, new THREE.Vector3()), dy = Math.max(0, Math.abs(o.y - v.y) - h / 2), dd = Math.hypot(o.x - v.x, o.z - v.z, dy); if (dd < r) hits.push({ k, i, d: t + dd }); };
   for (const L of live.values()) {
-    if (L.kind === 'npc') { near('npc', L.id, L.x, landY(L.x, L.z), L.z, 1.8, .6); continue; } if (L.kind === 'zone') continue;
+    if (L.kind === 'npc') { near('npc', L.id, L.x, L.g.position.y, L.z, 1.8, .6); continue; } if (L.kind === 'zone') continue;
     v.set(L.x, L.g.position.y + 1, L.z); if (R.distanceToPoint(v) > Math.max(2.5, L.r + 1)) continue;
     const q = ray.intersectObject(L.g, true).find(h => !(h.object as any).userData.isOl); if (q && q.distance < gd + 2) hits.push({ k: L.kind, i: L.id, d: q.distance });
   }
-  for (const f of doc().foes) near('foe', f.i, f.x, landY(f.x, f.z), f.z, 1.8 * f.size, .7 * f.size);
+  for (const f of doc().foes) near('foe', f.i, f.x, landY(f.x, f.z) + (f.y || 0), f.z, 1.8 * f.size, .7 * f.size);
   for (const o of doc().objs) if (o.k === 'bush') near('obj', o.i, o.x, landY(o.x, o.z), o.z, 1, .7 * (o.s || 1));
   for (const z of doc().zones) near('zone', z.i, z.x, landY(z.x, z.z), z.z, 1.4, .8);
   for (const d of doc().doors) if (d.look === 'none') near('door', d.i, d.x, landY(d.x, d.z), d.z, 2, .9);
@@ -469,7 +471,7 @@ const dial = new THREE.Group(); dial.visible = false; let dialKey = '', dialR = 
 const turnable = (): { x: number; z: number; r: number; k: string; y: number } | null => {
   if (!S.sel || S.route || S.sel.k === 'foe' || S.sel.k === 'zone') return null; if (S.sel.k === 'start') { const s = doc().start; return { x: s.x, z: s.z, r: s.r, k: 'start', y: landY(s.x, s.z) }; }
   if (onGroup()) { if (!members(S.sel.i).length) return null; const q = grab(S.sel.i); return { x: q.x, z: q.z, r: q.r, k: 'grp', y: landY(q.x, q.z) }; }
-  const o: any = selected(); if (!o) return null; const k = S.sel.k === 'obj' ? o.k : S.sel.k; return { x: o.x, z: o.z, r: o.r || 0, k, y: S.sel.k === 'obj' ? restY(k, o.x, o.z, o.y || 0) : landY(o.x, o.z) };
+  const o: any = selected(); if (!o) return null; const k = S.sel.k === 'obj' ? o.k : S.sel.k; return { x: o.x, z: o.z, r: o.r || 0, k, y: S.sel.k === 'obj' ? restY(k, o.x, o.z, o.y || 0) : landY(o.x, o.z) + (S.sel.k === 'npc' ? o.y || 0 : 0) };
 };
 function syncDial(): void {
   const o = turnable(); if (!o || !root) { dial.visible = false; dialKey = ''; return; }
@@ -499,7 +501,7 @@ function turnTo(r: number, fine: boolean): void {
   if (hold?.grp) { rigid(hold.grp, 0, 0, (fine ? r : neat(r)) - hold.grp.r); shift(); syncDial(); return; }
   const o: any = S.sel!.k === 'start' ? doc().start : selected(); if (!o) return; const v = fine ? Math.round((((r % 6.2832) + 6.2832) % 6.2832) * 100) / 100 : neat(r); if (v === (o.r || 0)) return; o.r = v; syncArea(); syncMarks();
 }
-interface Mark { g: THREE.Group; tag: HTMLElement; sig: string; top: number }
+interface Mark { g: THREE.Group; tag: HTMLElement; sig: string; top: number; up: number }
 const marks = new Map<string, Mark>();
 function clearMarks(): void { scene.remove(dots); dial.visible = nose.visible = joint.visible = false; dialKey = ''; for (const m of marks.values()) { scene.remove(m.g); m.tag.remove(); } marks.clear(); }
 const every = (s: number) => s === 0 ? 'never back' : s < 60 ? 'back in ' + s + 's' : 'back in ' + Math.round(s / 6) / 10 + ' min';
@@ -507,14 +509,14 @@ const circle = (r: number, c: string) => { const m = new THREE.Mesh(new THREE.Ri
 /** Enemies, the start and zones have no body of their own while you build, so they get stand-ins with labels. */
 function syncMarks(): void {
   if (!root) return; syncDial(); const want = new Set<string>();
-  const mark = (id: string, x: number, z: number, label: string, look: string, top: number, make: (g: THREE.Group) => void, r = 0) => {
+  const mark = (id: string, x: number, z: number, label: string, look: string, top: number, make: (g: THREE.Group) => void, r = 0, up = 0) => {
     want.add(id); let m = marks.get(id); const on = !!S.sel && S.sel.i === id, sig = look + on; if (m && m.sig !== sig) { scene.remove(m.g); m.tag.remove(); marks.delete(id); m = undefined; }
-    if (!m) { m = { g: new THREE.Group(), tag: el('div', 'mktag'), sig, top }; make(m.g); if (on && !dial.visible) m.g.add(circle(1.1, '#ff6b5b')); scene.add(m.g); root!.append(m.tag); marks.set(id, m); }
-    m.g.position.set(x, landY(x, z), z); m.g.rotation.y = r; m.tag.textContent = label; m.tag.classList.toggle('sel', on);
+    if (!m) { m = { g: new THREE.Group(), tag: el('div', 'mktag'), sig, top, up }; make(m.g); if (on && !dial.visible) m.g.add(circle(1.1, '#ff6b5b')); scene.add(m.g); root!.append(m.tag); marks.set(id, m); }
+    m.up = up; m.g.position.set(x, landY(x, z) + up, z); m.g.rotation.y = r; m.tag.textContent = label; m.tag.classList.toggle('sel', on);
   };
   for (const f of doc().foes) mark(f.i, f.x, f.z, (f.name || ENEMIES.find(e => e.k === f.k)!.n) + (f.n > 1 ? ' ×' + f.n : '') + ' · ' + every(f.rs), JSON.stringify([f.k, f.fit, f.race, f.col, f.size, f.n, f.rad, f.walk, f.see, f.mv]), 1.9 * f.size, g => {
     const wk = f.k === 'random' ? 'sword' : f.k, fit = foeFit(wk, f.fit), c = buildChar({ ...foeCols(wearOutfit(randomApp(Math.random, f.race), fit, WEAPON_ACCENT[wk]), f.col, fit), kat: SPECIAL_BLADES.includes(wk) ? wk : '', sword: wk !== 'bow', dual: wk === 'dual', brows: 'mad' }, ''); if (wk === 'bow') setHeld(c, 'bow'); c.g.scale.setScalar(f.size); g.add(c.g, circle((f.n > 1 ? f.rad : 0) + (f.mv === 'path' ? .8 : f.mv === 'auto' ? 3.5 : f.walk), '#ff5d6c')); if (S.sel && S.sel.i === f.i) g.add(circle(f.see, '#ffc93c'));
-  });
+  }, 0, f.y);
   { const s = doc().start; mark('start', s.x, s.z, 'Players start here', 'start', 2.4, g => { const p = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.2, 8), new THREE.MeshBasicMaterial({ color: '#3a2342' })), f = new THREE.Mesh(new THREE.ConeGeometry(.3, .8, 4), new THREE.MeshBasicMaterial({ color: '#ff6b5b' })), a = new THREE.Mesh(new THREE.ConeGeometry(.3, .7, 3), new THREE.MeshBasicMaterial({ color: '#ffc93c' })); p.position.y = 1.1; f.position.set(.4, 1.9, 0); f.rotation.z = -Math.PI / 2; a.position.set(0, .15, .9); a.rotation.x = Math.PI / 2; g.add(p, f, a, circle(.7, '#ff6b5b')); }, s.r); }
   for (const z of doc().zones) mark(z.i, z.x, z.z, z.k === 'heal' ? 'Healing spot' : 'Title: ' + (z.text || '...'), z.k + z.rad, 1.3, g => { const o = new THREE.Mesh(new THREE.OctahedronGeometry(.35), new THREE.MeshBasicMaterial({ color: z.k === 'heal' ? '#5fe39a' : '#7cc0ff' })); o.position.y = .9; g.add(o, circle(z.rad, z.k === 'heal' ? '#5fe39a' : '#7cc0ff')); });
   for (const d of doc().doors) mark(d.i, d.x, d.z, (d.name || 'Door') + (d.to ? '' : ' (goes nowhere yet)'), d.look, d.look === 'none' ? 1.4 : 3.6, g => { if (d.look === 'none') { const o = new THREE.Mesh(new THREE.OctahedronGeometry(.35), new THREE.MeshBasicMaterial({ color: '#8f6bff' })); o.position.y = .9; g.add(o); } });
@@ -534,7 +536,7 @@ function trail(o: (Item & Route) | null, mark: (id: string, x: number, z: number
 }
 function addStop(o: Item & Route, p: { x: number; z: number }): void { o.path ||= []; if (o.path.length >= MAX_STOPS) { toast('That\'s the most stops a path can have (' + MAX_STOPS + ')'); return; } const e = reach(doc().n); o.path.push({ x: clamp(snapTo(p.x), -e, e), z: clamp(snapTo(p.z), -e, e), w: 0 }); changed(); side(); }
 const MV = new THREE.Vector3();
-function marksTick(): void { for (const m of marks.values()) { const y = landY(m.g.position.x, m.g.position.z); m.g.position.y = y; MV.set(m.g.position.x, y + m.top, m.g.position.z); const far = MV.distanceTo(cam.position) > Math.max(85, C.dist * 1.25); MV.project(cam); const hide = far || MV.z > 1; m.tag.style.display = hide ? 'none' : ''; if (!hide) { m.tag.style.left = (MV.x * .5 + .5) * gW() + 'px'; m.tag.style.top = (-MV.y * .5 + .5) * gH() + 'px'; } } }
+function marksTick(): void { for (const m of marks.values()) { const y = landY(m.g.position.x, m.g.position.z) + m.up; m.g.position.y = y; MV.set(m.g.position.x, y + m.top, m.g.position.z); const far = MV.distanceTo(cam.position) > Math.max(85, C.dist * 1.25); MV.project(cam); const hide = far || MV.z > 1; m.tag.style.display = hide ? 'none' : ''; if (!hide) { m.tag.style.left = (MV.x * .5 + .5) * gW() + 'px'; m.tag.style.top = (-MV.y * .5 + .5) * gH() + 'px'; } } }
 
 /* ---------- the screen ---------- */
 let topEl: HTMLElement, sideEl: HTMLElement, railEl: HTMLElement;
@@ -614,6 +616,11 @@ function objPanel(b: HTMLElement, o: AreaObj): void {
   const p = catalogue()[o.k]; if (p?.text) b.append(text('What it says', o.t || '', 80, v => { o.t = v; }, '', () => changed()));
   if (JOINTS[o.k]) b.append(joinToggle()); b.append(facing(o)); if (o.k !== 'o_bridge') b.append(slider('Size', .3, 4, .05, o.s || 1, v => set(() => { o.s = v; }), fix, x1)); b.append(slider('Height off the ground', -3, 15, .1, o.y || 0, v => set(() => { o.y = v; }), fix, m1)); if (p?.c) b.append(colour('Colour', o.c || p.c, c => now1(() => { o.c = c; }))); if (hasDoor(o.k)) { b.append(choose('Its door leads to', [['', 'Nowhere, it\'s just for show'], ...wayList()], o.to || '', v => now1(() => { if (v) o.to = v; else { delete o.to; delete o.l; } }))); if (o.to) lockPanel(b, o); } if (GATES[o.k]) lockPanel(b, o); if (canPeel(o.k)) b.append(toggle('Peeling paint', !!o.w, v => now1(() => { if (v) o.w = true; else delete o.w; })));
 }
+/** How high a person or an enemy stands: on a roof, a stump, a wall. */
+function highPanel(b: HTMLElement, o: AreaFoe | AreaNpc, live: (f: () => void) => void, done: () => void, now: (f: () => void) => void): void {
+  const put = (v: number) => { if (v > 0) o.y = Math.round(v * 100) / 100; else delete o.y; };
+  b.append(slider('Height off the ground', 0, HIGHEST, .1, o.y || 0, v => live(() => put(v)), done, m1), button('Put them on top', () => { const h = topAt(o.x, o.z, landY(o.x, o.z) + 60) - landY(o.x, o.z); if (h < .06) toast('There\'s nothing here to stand on. Move them onto a roof or a stump first.'); now(() => put(h < .06 ? 0 : h)); }, 'sky'), el('p', '', 'Set them higher than what they stand on and they fall. A drop of more than ' + FALL.safe + ' metres hurts them.'));
+}
 /** How a person or an enemy gets about. rad is where their circle's size is kept. */
 function movePanel(b: HTMLElement, o: (AreaFoe | AreaNpc) & Route, rad: 'walk' | 'rad', placed: boolean, go: (f: () => void) => void): void {
   const mv: Move = o.mv || 'area', kinds: [Move, string][] = [['auto', 'Auto'], ['area', 'In a circle']]; if (placed) kinds.push(['path', 'On a path']);
@@ -684,6 +691,7 @@ function foePanel(b: HTMLElement, f: AreaFoe): void {
   drops.forEach((q, i) => { const r = el('div', 'mkware'), n = el('input'), x = button('×', () => put(drops.filter((_, j) => j !== i)), 'hot'), nm = wareName(q.k); n.type = 'number'; n.min = '1'; n.max = '100'; n.value = String(q.p); n.setAttribute('aria-label', 'Chance of ' + nm + ' in percent'); n.onchange = () => put(drops.map((d, j) => j === i ? { ...d, p: Math.round(clamp(+n.value || 1, 1, 100)) } : d)); x.setAttribute('aria-label', 'Take ' + nm + ' off'); r.append(el('b', '', nm), n, el('span', '', '% chance'), x); b.append(r); if (keyId(q.k)) keyEdit(b, keyId(q.k)); });
   if (drops.length < MAX_LOOT) b.append(choose('Add', [['', 'Pick something…'], ...[...keyRows(), ...LOOT].filter(([k]) => !drops.some(q => q.k === k))], '', v => { const k = v && pickedKey(v); if (k) put([...drops, { k, p: keyId(k) ? 100 : 25 }]); }));
   b.append(el('p', '', 'It also drops its weapon now and then, by itself.'));
+  if (!isNew) highPanel(b, f, live1, ok, go);
   movePanel(b, f, 'walk', !isNew, go);
   b.append(choose('Who they are', RACES.map(r => [r.k, r.n]), f.race, v => go(() => { f.race = v; })), choose('Outfit', [['', 'What goes with their weapon'], ...Object.entries(OUTFITS).map(([k, o]) => [k, o.name] as [string, string])], f.fit || '', v => go(() => { f.fit = v; })), colour('Clothes', f.col, c => go(() => { f.col = c; }), ['#2a2630', '#8f2436', '#23456e', '#2f5d3a', '#5b3a7a', '#8a5a2b', '#e8e4dc', '#d9443b']), text('Name over their health bar', f.name, 24, v => { f.name = v; }, 'None', () => { if (!isNew) changed(); }));
   if (!isNew) b.append(el('p', '', 'The red ring is where they roam. The yellow ring is how far they see. "Never" lasts until everyone has left the area.'));
@@ -694,6 +702,8 @@ function npcPanel(b: HTMLElement, d: AreaNpc): void {
   b.append(text('Name', d.name, 20, v => { d.name = v || 'Islander'; }, '', () => changed()), lines('What they say (one line per page)', d.say, v => { d.say = v; }, 'Hello there!', () => changed()));
   jobPanel(b, d);
   b.append(choose('What they do', [['stand', 'Stand still'], ['walk', 'Walk about'], ['sit', 'Sit (on a seat if one is close)'], ['wave', 'Wave'], ['dance', 'Dance']], d.act, v => now1(() => { d.act = v as AreaNpc['act']; }))); if (d.act === 'walk') movePanel(b, d, 'rad', true, now1); else b.append(facing(d));
+  if (d.act !== 'sit') highPanel(b, d, f => { f(); syncArea(); syncDial(); }, () => commit(), now1);
+  b.append(toggle('Can be hurt', !d.safe, v => now1(() => { if (v) delete d.safe; else d.safe = true; }))); if (!d.safe) b.append(slider('Health', 10, 1000, 5, d.hp || FOLK_HP, v => { d.hp = v; }, () => changed())); b.append(el('p', '', d.safe ? 'Players can\'t harm them.' : 'Hurt, they run away. Beaten, they\'re gone until the player comes back from another place.'));
   giftPick(b, 'Gives each player', d.gift, v => { d.gift = v; }); if (d.gift) b.append(el('p', '', 'Handed over once, after their last line.'));
   b.append(el('h4', '', 'Looks'), button('Roll a random look', () => now1(() => { d.app = randomApp(); }), 'sky'), stepper('Kind', RACES.map(r => r.n), RACES.indexOf(R), i => now1(() => { d.app = randomApp(Math.random, RACES[i].k); for (const k of ['topC', 'botC', 'shoeC', ...Object.keys(WEAR)]) if (a[k]) d.app[k] = a[k]; })));
   if (human) { by('Hair', HAIRS, HAIRS.map(cap), 'hair'); b.append(colour('Hair colour', a.hairC, c => now1(() => { a.hairC = c; }), HAIRC), colourOnly('Skin', a.skin, SKIN, c => now1(() => { a.skin = c; }))); } else { step(R.k === 'chicken' ? 'Comb' : 'Ears', R.ears, 'ears'); step('Pattern', R.patterns.map(p => p.n), 'pattern'); step('Colours', R.pals.map((_, i) => 'Palette ' + (i + 1)), 'pal'); }
@@ -727,4 +737,4 @@ function areaPanel(b: HTMLElement): void {
 }
 addEventListener('beforeunload', e => { if (open && S.id && S.dirty) { keepLocal(); e.preventDefault(); } });
 /** For tests: look at the editor from outside. */
-if (location.search.includes('debug')) (window as any).thMaker = { S, C, doc, packed, changed, test, edit, build, commit, select, setTool, startDoc, enlarge, bigger, propCols, catalogue, OUTFITS, AREA, live, foes, scene, cam, game, openShop, myMerc, tryOut, placeTry, members, side };
+if (location.search.includes('debug')) (window as any).thMaker = { S, C, doc, packed, changed, test, edit, build, commit, select, setTool, startDoc, enlarge, bigger, propCols, catalogue, OUTFITS, AREA, live, foes, folk, topAt, scene, cam, game, openShop, myMerc, tryOut, placeTry, members, side };
