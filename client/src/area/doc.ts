@@ -46,6 +46,8 @@ export interface AreaDoc {
   time: number; sky: string;
   /** Its water glows at night. */
   glow?: boolean;
+  /** Mountains stand all around it, just past the edge. Without: the sea if there is one, or open country. */
+  peaks?: boolean;
   /** Packed heights, ground and water: see packHeights, packKinds and packWater. */
   h: string; g: string; w: number[];
   start: { x: number; z: number; r: number };
@@ -123,7 +125,7 @@ export function tidyDoc(d: any): AreaDoc {
   for (const [k, v] of Object.entries(d.fence && typeof d.fence === 'object' ? d.fence : {})) if (/^-?\d{1,3},-?\d{1,3}$/.test(k) && nf++ < max.fence) fence[k] = clampN(v, 0, 99, 0) | 0;
   return {
     n, v: 1, name: text(d.name, 28) || 'New area', blurb: text(d.blurb, 90), listed: d.listed !== false, sea: d.sea !== false, rocky: d.rocky !== false,
-    time: Math.round(clampN(d.time, -1, 1439, -1)), sky: one(d.sky, ['', 'sunny', 'cloudy', 'rain', 'storm', 'fog'] as const, ''), ...(d.glow ? { glow: true } : {}),
+    time: Math.round(clampN(d.time, -1, 1439, -1)), sky: one(d.sky, ['', 'sunny', 'cloudy', 'rain', 'storm', 'fog'] as const, ''), ...(d.glow ? { glow: true } : {}), ...(d.peaks ? { peaks: true } : {}),
     h: typeof d.h === 'string' ? d.h : '', g: typeof d.g === 'string' ? d.g : '', w: Array.isArray(d.w) ? d.w : [],
     start: { x: r2(clampN(s.x, -S, S, 0)), z: r2(clampN(s.z, -S, S, 0)), r: turn(s.r) },
     objs: list(d.objs, max.objs, o => { const q: AreaObj = { ...at(o, n), k: text(o.k, 24) }; if (!q.k) return null; const y = r2(clampN(o.y, -5, 20, 0)), r = turn(o.r), sc = r2(clampN(o.s, .3, 4, 1)); if (y) q.y = y; if (r) q.r = r; if (sc !== 1) q.s = sc; if (o.c && colour(o.c, '')) q.c = o.c; if (o.t) q.t = text(o.t, 80); if (o.w) q.w = true; if (o.to && goes(o.to)) q.to = goes(o.to); const l = tidyLock(o.l); if (l) q.l = l; return q; }),
@@ -187,4 +189,49 @@ export function enlarge(d: AreaDoc, n: number, land: boolean): AreaDoc {
     if (inside) { g[k] = g0[b * o + a]; w[k] = w0[b * o + a]; } else g[k] = h[j * W + i] < .12 ? 1 : 2;
   }
   return tidyDoc({ ...d, n, h: packHeights(h), g: packKinds(g), w: packWater(w) });
+}
+
+/* ---------- a coast ---------- */
+/** Does the land run right up to the edge anywhere? Then the sea needs a coast to meet it. */
+export function landlocked(h: Float32Array, n: number): boolean {
+  const W = n + 1; for (let i = 0; i <= n; i++) for (const k of [i, n * W + i, i * W, i * W + n]) if (h[k] > -.6) return true;
+  return false;
+}
+/** The same area as an island: its outer strip dips under the sea in a wavy, sandy shore. The middle isn't touched. */
+export function coast(d: AreaDoc): AreaDoc {
+  const n = sizeOf(d.n).n, W = n + 1, h = new Float32Array(W * W), g = new Uint8Array(n * n), w = new Float32Array(n * n); unpackHeights(d.h, h); unpackKinds(d.g, g); unpackWater(d.w, w);
+  const wide = 10 + n / 48, keep = (i: number, j: number) => ease(3, 3 + wide, Math.min(i, j, n - i, n - j) + 1.5 - noise(i * .09, j * .09) * 5); // 0 at the edge, 1 where the land is left alone
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { const k = j * W + i, a = keep(i, j); if (a < 1) h[k] = Math.min(h[k], -1.9 + (h[k] + 1.9) * a); }
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const k = j * n + i; if (keep(i + .5, j + .5) >= 1) continue; w[k] = -99; if (Math.min(h[j * W + i], h[j * W + i + 1], h[(j + 1) * W + i], h[(j + 1) * W + i + 1]) < .12) g[k] = 1; }
+  const S = n / 2 - wide - 5, s = d.start; const { peaks: _, ...rest } = d;
+  return tidyDoc({ ...rest, sea: true, h: packHeights(h), g: packKinds(g), w: packWater(w), start: { ...s, x: Math.max(-S, Math.min(S, s.x)), z: Math.max(-S, Math.min(S, s.z)) } });
+}
+
+/* ---------- one surface ---------- */
+/** Copies the lakes in `w` to `out`, minus the cliffs in open water: a pool lying inside another takes its height, and one open to the
+ *  sea becomes sea. A river stepping down a hill mostly has banks beside it, not water, so it keeps its steps. */
+export function levelWater(w: Float32Array, h: Float32Array, n: number, sea: boolean, out: Float32Array): void {
+  out.set(w); const W = n + 1, SEA = -.45, wet = (k: number) => out[k] > -98, q = (v: number) => Math.round(v * 100);
+  if (!w.some(v => v > -98)) return;
+  const open = (k: number) => { const i = k % n, a = (k - i) / n * W + i; return sea && !wet(k) && Math.max(h[a], h[a + 1], h[a + W], h[a + W + 1]) < SEA; };
+  for (let round = 0; round < 6; round++) {
+    const seen = new Uint8Array(n * n); let moved = false;
+    for (let s = 0; s < n * n; s++) {
+      if (seen[s] || !wet(s)) continue;
+      const y = out[s], pool = [s], sides = new Map<number, number>(); let edge = 0; seen[s] = 1;
+      for (let p = 0; p < pool.length; p++) {
+        const k = pool[p], i = k % n, j = (k - i) / n;
+        for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+          const c = i + a, d = j + b; if (c < 0 || d < 0 || c >= n || d >= n) { edge++; continue; } const m = d * n + c;
+          if (wet(m) && q(out[m]) === q(y)) { if (!seen[m]) { seen[m] = 1; pool.push(m); } continue; }
+          edge++; const o = wet(m) ? q(out[m]) : open(m) ? q(SEA) : null; if (o !== null) sides.set(o, (sides.get(o) || 0) + 1);
+        }
+      }
+      let to: number | null = null, most = 0; for (const [o, c] of sides) if (c > most) { most = c; to = o; }
+      if (to === null) continue; const gap = Math.abs(y * 100 - to), sea0 = sea && to === q(SEA);
+      if (gap > 400 || !(most > edge * .5 || sea0 && (gap <= 50 || most > edge * .3))) continue;
+      for (const k of pool) out[k] = sea0 ? -99 : to / 100; moved = true;
+    }
+    if (!moved) return;
+  }
 }

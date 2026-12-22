@@ -20,7 +20,6 @@ import { live, npcs, openLid, showLock, lockTick } from './build';
 import { boatNear, getIn, riding } from './boats';
 import { fishName, fishOf } from '../core/fish';
 import { addFish, fireDist, openBasket, rawFish } from '../entities/fishing';
-import { setSlideDt } from './walk';
 import { goThrough } from './explore';
 import { OUTFITS, WEAR } from '../entities/appearance';
 import { hasGot, setGot, addKey, keyNamed, keysHeld, isOpen, tryLock } from './keyring';
@@ -181,7 +180,7 @@ function sort(): void {
 }
 export function areaTick(dt: number): void {
   if (!AREA.on || !AREA.doc) { if (wasOn) { wasOn = false; endChat(); labels(); } return; }
-  wasOn = true; setSlideDt(dt);
+  wasOn = true;
   for (const n of npcs) npcTick(n, dt);
   if ((cull -= dt) <= 0) { cull = .15; sort(); }
   batchTick();

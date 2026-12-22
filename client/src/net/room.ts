@@ -116,6 +116,7 @@ export function netFx(b: Member,k: number,a: number){const c=b.c;
  if(k===10&&REACTS[a-1])react(c,REACTS[a-1]);
  if(k===12)netSword(c,a);
  if(k===13)netFish(b,a);
+ if(k===14){c.climb=a>0;c.climbM=a>0;c.climbS=2}
  if(k===11){const was=b.room|0;b.room=a>0?a:0;b.inside=b.room>0;if(was!==b.room)b.snap=true;botRoomVis(b)}}
 export async function joinOnline(code: string){$('#cErr').textContent='';try{const is=await NET.api('/api/island/'+encodeURIComponent(code));if(!is){if(DB.islands()[code]){const n=DB.islands()[code].name;DB.dropIsland(code);toast(n+' isn\'t there any more');return showTitle()}$('#cErr').textContent='No island has that code. Check it with your friend.';return}NET.connect(is.code,is.name)}
  catch(e: any){$('#cErr').textContent='Could not reach the island: '+e.message}}

@@ -21,7 +21,7 @@ import { buildChar } from '../entities/character';
 import { randomApp, fixApp } from '../entities/appearance';
 import { scene } from '../render/scene';
 import { AREA, NO_WATER, waterAt, type Deck, type Live, type LiveNpc } from './state';
-import { unpackHeights, unpackKinds, unpackWater, type AreaObj, type AreaNpc, type AreaDoor, type AreaChest, type AreaZone } from './doc';
+import { noise, levelWater, unpackHeights, unpackKinds, unpackWater, type AreaObj, type AreaNpc, type AreaDoor, type AreaChest, type AreaZone } from './doc';
 import type { Lock } from '../core/locks';
 import { clearBatches } from './batch';
 import { BOATS } from './boatkinds';
@@ -214,7 +214,7 @@ ${WATER_FN}`).replace('#include <emissivemap_fragment>', waterLight('vD'))
 let lake: THREE.Mesh | null = null, rim: THREE.Mesh | null = null;
 /** Lets each lake reach its bank (one cell past where it was painted, unless that would hang in the air) and draws the water. */
 export function settleLakes(): void {
-  const { w, wd, h } = AREA, W = GN + 1; wd.set(w);
+  const { wd, h } = AREA, W = GN + 1; levelWater(AREA.w, h, GN, !!AREA.doc?.sea, wd); const w = wd.slice();
   const low = (k: number, c: number) => { const i = k % GN, j = (k - i) / GN, a = j * W + i; return [h[a], h[a + 1], h[a + W], h[a + W + 1]].filter(y => y < c).length; };
   for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) {
     const k = j * GN + i; if (w[k] > NO_WATER + 1) continue; let y = NO_WATER;
@@ -233,22 +233,48 @@ export function settleLakes(): void {
   lake = new THREE.Mesh(g, lakeMat); lake.receiveShadow = true; lake.userData.noFelt = true; islandG.add(lake);
 }
 
-/** With no sea around it, the land carries on past the edge you can reach, easing down to flat country. */
+/** What stands past the edge you can reach: a ring of mountains, or, with no sea, flat country the land eases down to. */
 export function drawRim(): void {
   if (rim) { islandG.remove(rim); rim.geometry.dispose(); rim = null; }
-  if (!AREA.doc || AREA.doc.sea) return;
+  if (!AREA.doc || AREA.doc.sea && !AREA.doc.peaks) return;
+  if (AREA.doc.peaks) { drawPeaks(); return; }
   const pts: [number, number][] = [], m = GN - 1, W = GN + 1;
   for (let i = 1; i < m; i++) pts.push([i, 1]); for (let j = 1; j < m; j++) pts.push([m, j]); for (let i = m; i > 1; i--) pts.push([i, m]); for (let j = m; j > 1; j--) pts.push([1, j]);
   const steps = [0, 2, 6, 14, 30, 70, 150], pos: number[] = [], col: number[] = [], idx: number[] = [], C = new THREE.Color(), n = pts.length;
   const grass = new THREE.Color('#8cc152'), rock = new THREE.Color('#94877f'), snow = new THREE.Color('#eef4ff'), sand = new THREE.Color('#ffe1a0');
   for (const s of steps) for (const [i, j] of pts) {
     const x = i - GO, z = j - GO, d = Math.max(Math.abs(x), Math.abs(z)), k = 1 + s / d, y0 = AREA.h[j * W + i], t = Math.min(1, s / 40), y = y0 + (Math.min(y0, .2) - y0) * t * t * (3 - 2 * t);
-    const g = AREA.g[Math.min(j, GN - 1) * GN + Math.min(i, GN - 1)]; C.copy(g === 6 ? snow : g === 5 ? rock : g === 1 ? sand : grass); if (y0 > 3 && s) C.lerp(rock, .7 * (1 - t));
+    const g = AREA.g[Math.min(j, GN - 1) * GN + Math.min(i, GN - 1)]; C.copy(g === 6 ? snow : g === 5 ? rock : g === 1 ? sand : grass); if (y0 > 3 && s) C.lerp(rock, .7 * (1 - t)); if (g === 1) C.lerp(grass, t);
     pos.push(x * k, y - (s ? .02 : 0), z * k); col.push(C.r, C.g, C.b);
   }
   for (let r = 0; r < steps.length - 1; r++) for (let i = 0; i < n; i++) { const a = r * n + i, b = r * n + (i + 1) % n; idx.push(a, b, a + n, b, b + n, a + n); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
   rim = new THREE.Mesh(g, new THREE.MeshToonMaterial({ vertexColors: true, side: THREE.DoubleSide })); rim.userData.noFelt = true; islandG.add(rim);
+}
+
+/** Mountains all around, rising from the ground at the edge. Only their inner faces are drawn, so they never block a camera that's behind them. */
+function drawPeaks(): void {
+  const m = GN - 1, W = GN + 1, step = 2, ring: [number, number][] = [];
+  for (let i = 1; i < m; i += step) ring.push([i, 1]); for (let j = 1; j < m; j += step) ring.push([m, j]); for (let i = m; i > 1; i -= step) ring.push([i, m]); for (let j = m; j > 1; j -= step) ring.push([1, j]);
+  const out = [0, 1, 2.2, 3.6, 5.2, 7, 9.5, 13, 18, 25, 34, 46], n = ring.length, big = 1 + (GN - 96) / 400, at: THREE.Vector3[] = [], pos: number[] = [], col: number[] = [], C = new THREE.Color(), nv = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+  const rock = new THREE.Color('#a3958a'), dark = new THREE.Color('#7f726c'), snow = new THREE.Color('#f4f8ff');
+  for (const s of out) for (const [i, j] of ring) {
+    const x = i - GO, z = j - GO, d = Math.hypot(x, z), ux = x / d, uz = z / d, X = x + ux * s * 1.15 + (s ? (noise(x * .31 + s, z * .31) - .5) * s * .35 : 0), Z = z + uz * s * 1.15 + (s ? (noise(x * .31, z * .31 + s + 40) - .5) * s * .35 : 0);
+    const y0 = AREA.h[j * W + i], tall = (15 + noise(x * .045 + 7, z * .045 + 3) * 24) * big, k = s / 46, up = s ? tall * Math.pow(Math.sin(Math.min(1, k * 1.25) * Math.PI / 2), .8) * (.8 + .4 * noise(X * .16, Z * .16)) : 0; // steep from the very foot
+    at.push(new THREE.Vector3(X, y0 + up - (s ? 0 : .02), Z));
+  }
+  const face = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3) => {
+    e1.subVectors(b, a); e2.subVectors(c, a); nv.crossVectors(e1, e2).normalize(); const y = (a.y + b.y + c.y) / 3, t = noise(a.x * .2, a.z * .2), layer = Math.floor((y + t * 2.4) / 1.5) & 1;
+    C.copy(y > (19 + t * 7) * big ? snow : layer ? rock : dark).multiplyScalar(.93 + noise(a.x * 1.7, a.y * 1.3 + a.z) * .14); for (const p of [a, b, c]) { pos.push(p.x, p.y, p.z); col.push(C.r, C.g, C.b); }
+  };
+  for (let r = 0; r < out.length - 1; r++) for (let i = 0; i < n; i++) { const q = (i + 1) % n, a = at[r * n + i], b = at[r * n + q], c = at[(r + 1) * n + i], d = at[(r + 1) * n + q]; face(a, b, c); face(b, d, c); }
+  // the ground carries on under them, for a camera standing where the mountain would be
+  for (let i = 0; i < n; i++) {
+    const q = (i + 1) % n, a = at[i], b = at[q], [gi, gj] = ring[i], k = AREA.g[Math.min(gj, GN - 1) * GN + Math.min(gi, GN - 1)], f = (p: THREE.Vector3) => { const d = Math.hypot(p.x, p.z), m = 1 + 24 / d; return [p.x * m, p.y - .03, p.z * m]; };
+    C.set(k === 6 ? '#eef4ff' : k === 5 ? '#94877f' : k === 1 ? '#ffe1a0' : k === 3 ? '#c9a070' : '#8cc152'); const A = [a.x, a.y - .03, a.z], B = [b.x, b.y - .03, b.z], c = f(a), d = f(b); for (const p of [A, B, c, B, d, c]) { pos.push(...p); col.push(C.r, C.g, C.b); }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+  rim = new THREE.Mesh(g, new THREE.MeshToonMaterial({ vertexColors: true })); rim.userData.noFelt = true; islandG.add(rim);
 }
 
 /** The ground's cells, heights and paint after an edit. The numbers are the patch of cells that changed. */

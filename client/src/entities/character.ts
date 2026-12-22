@@ -417,7 +417,13 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
    A0.rotation.x=-.35+Math.sin(t*.9)*.2;A1.rotation.x=-.35-Math.sin(t*.9)*.2;A0.rotation.z=-(.95+Math.sin(t*1.2)*.35);A1.rotation.z=.95+Math.sin(t*1.2)*.35;
    L0.rotation.x=Math.sin(t*1.5)*.35;L1.rotation.x=-Math.sin(t*1.5)*.35;py+=Math.sin(t*.7)*.05;c.head.rotation.z=Math.sin(t*.5)*.05}
   else if(c.swim){A0.rotation.x=-(t%(Math.PI*2));A1.rotation.x=-((t+Math.PI)%(Math.PI*2));A0.rotation.z=-.3;A1.rotation.z=.3;L0.rotation.x=Math.sin(t*2.2)*.45;L1.rotation.x=-Math.sin(t*2.2)*.45;c.head.rotation.z=Math.sin(t)*.08}}
- if(c.held)c.held.visible=!c.swIn&&!(c.swimW>.3)&&!(c.mapW>.05)&&!(c.heldK==='camera'&&(c.camT||0)<.55);
+ /* climbing: chest to the wall, hand over hand, knees out; hanging still, it just breathes */
+ c.climbW=lerp(c.climbW||0,c.climb?1:0,Math.min(1,dt*10));
+ if(c.climbW>.01){const w=c.climbW;c.climbT=(c.climbT||0)+dt*(c.climbM?7:0);const s=Math.sin(c.climbT),h=c.climbM?0:Math.sin(game.T*2.5)*.03;
+  A0.rotation.x=lerp(A0.rotation.x,-2.55-s*.5+h,w);A1.rotation.x=lerp(A1.rotation.x,-2.55+s*.5+h,w);A0.rotation.z=lerp(A0.rotation.z,-.3,w);A1.rotation.z=lerp(A1.rotation.z,.3,w);
+  L0.rotation.x=lerp(L0.rotation.x,-.55+s*.5,w);L1.rotation.x=lerp(L1.rotation.x,-.55-s*.5,w);L0.rotation.z=lerp(L0.rotation.z,-.25,w);L1.rotation.z=lerp(L1.rotation.z,.25,w);
+  c.head.rotation.x=lerp(c.head.rotation.x,-.35,w);ry=lerp(ry,s*.09,w);py=lerp(py,Math.abs(s)*.03,w);rx=lerp(rx,Math.max(0,Math.PI/2-Math.atan(c.climbS||2))*.8,w)}
+ if(c.held)c.held.visible=!c.swIn&&!(c.climbW>.3)&&!(c.swimW>.3)&&!(c.mapW>.05)&&!(c.heldK==='camera'&&(c.camT||0)<.55);
  if(c.lean&&!c.emote&&!c.act&&c.air<0)rx+=c.lean;c.rig.rotation.set(rx,ry,0);
  if(piv&&rx)c.rig.position.set(px,py+piv-piv*Math.cos(rx),pz-piv*Math.sin(rx));else c.rig.position.set(px,py,pz);idleOn(c,dt)}
 export function itemMesh(k: string){const g=new THREE.Group();

@@ -1,4 +1,4 @@
-// Getting about on hills: what you can walk up, what stops you, and stepping off a ledge into the air.
+// Getting about on hills: what you can walk up, what you have to climb, sliding, ledges and falling.
 import { groundY, landY } from '../world/terrain';
 import { AREA, MAX_SLOPE, STEP_UP, waterAt } from './state';
 
@@ -24,21 +24,70 @@ export function fall(x: number, z: number): { s: number; x: number; z: number } 
   return { s, x: s ? -gx / s : 0, z: s ? -gz / s : 0 };
 }
 
-let slideDt = 1 / 60;
-export const setSlideDt = (dt: number): void => { slideDt = dt; };
-/** Your move this frame, after walls and trees have had their say: slopes and ledges decide what's left of it. */
-export function climb(me: any, nx: number, nz: number): [number, number] {
+/** Climbing and falling, in one place to tune. */
+export const CLIMB = {
+  /** Metres a second up a wall, and sideways along it. */
+  up: 1.8, side: 1.4,
+  /** Energy a second while climbing, and while just hanging on. A full bar is 100. */
+  cost: 15, hang: 6,
+  /** Falling faster than this, you can't grab hold. */
+  grab: 13,
+  /** Top speed sliding down a slope. */
+  slide: 16,
+};
+export const FALL = { /** Metres you can drop unharmed (a double jump is under 3). */ safe: 5, /** The drop that takes all your health. */ deadly: 20 };
+/** The share of your full health a drop costs, 0 to 1. */
+export const fallHurts = (m: number): number => m <= FALL.safe ? 0 : Math.min(1, .05 + .95 * (m - FALL.safe) / (FALL.deadly - FALL.safe));
+
+/** Is it the land itself that holds you up here, and not a platform, steps or water? */
+const bare = (x: number, z: number): boolean => footing(x, z) <= landY(x, z) + .02;
+/** Land too steep to stand on. */
+export const wall = (x: number, z: number, f = fall(x, z)): boolean => f.s > MAX_SLOPE * 1.08 && bare(x, z);
+
+/** Your move this frame, after walls and trees have had their say. Gentle ground you walk; anything steeper has to be climbed (me.cl),
+ *  and if you can't hold on you slide back down (me.slide), with no jumping until your feet find level ground. */
+export function climb(me: any, nx: number, nz: number, dt: number, pushing: boolean, canHold: boolean): [number, number] {
   const x = me.pos.x, z = me.pos.z;
-  if (!AREA.on) return [nx, nz];
-  const here = footing(x, z), air = me.jy > 0 || me.vy > 0, top = (me.by === undefined ? here : me.by) + me.jy;
-  if (!air) {
-    const f = fall(x, z);
-    if (f.s > MAX_SLOPE * 1.08 && here <= landY(x, z) + .02 && !me.c.swim) { nx += f.x * 5 * slideDt; nz += f.z * 5 * slideDt; } // too steep to stand on: you slide
+  if (!AREA.on) { me.cl = me.slide = false; return [nx, nz]; }
+  const here = footing(x, z), wet = !!me.c.swim, f = fall(x, z), L = me.last;
+  // knocked or dashed over an edge: the ground is suddenly far below
+  if (!(me.jy > 0) && !me.slide && !wet && me.by - here > 1.3 && L && Math.hypot(x - L.x, z - L.z) < 1.5) { me.jy = me.by - here; me.by = here; me.vy = 0; me.dbl = true; }
+  const air = me.jy > 0 || me.vy > 0, top = (me.by === undefined ? here : me.by) + me.jy, mx = nx - x, mz = nz - z, m = Math.hypot(mx, mz);
+  me.regrab = Math.max(0, (me.regrab || 0) - dt);
+  const ax = m > 1e-5 ? x + mx / m * .4 : x, az = m > 1e-5 ? z + mz / m * .4 : z, a = fall(ax, az), into = m > 1e-5 && pushing;
+  // facing a wall: steep ground here or just ahead, and you're heading up it
+  const st = f.s > a.s ? f : a, ahead = into && bare(ax, az) && st.s > .6 && (wall(ax, az, a) || !air && !passable(x, z, nx, nz)) && -(mx * st.x + mz * st.z) > .35 * m, on = wall(x, z, f);
+  if (!me.cl && canHold && !wet && !me.regrab && ahead && bare(x, z) && (!air || me.vy > -CLIMB.grab && landY(ax, az) > top - .15)) { me.cl = true; me.sl = 0; }
+  if (me.cl && (!canHold || wet || !on && !ahead)) { me.cl = false; if (!canHold) me.regrab = .3; }
+  if (me.cl) {
+    if (air) { me.by = here; me.jy = Math.max(0, top - here); me.jy = me.jy > .05 ? Math.max(0, me.jy - dt * 6) : 0; me.vy = 0; } // you catch the wall and settle onto it
+    me.slide = false; me.dbl = false; const g = on && f.s >= a.s || !ahead ? f : a; me.wallX = -g.x; me.wallZ = -g.z; me.wallS = g.s; me.clM = false;
+    if (!into) return [x, z];
+    const u = -(mx * g.x + mz * g.z) / m, v = (mx * -g.z + mz * g.x) / m, k = CLIMB.up * dt / Math.hypot(1, g.s);
+    let dx = -g.x * u * k - g.z * v * CLIMB.side * dt, dz = -g.z * u * k + g.x * v * CLIMB.side * dt;
+    const rise = Math.abs(landY(x + dx, z + dz) - landY(x, z)), most = CLIMB.up * dt * 1.3; if (rise > most) { dx *= most / rise; dz *= most / rise; }
+    if (footing(x + dx, z + dz) - here > STEP_UP) return [x, z]; // the underside of something
+    me.clM = true; return [x + dx, z + dz];
   }
-  const ok = air ? (a: number, b: number) => footing(a, b) <= top + .12 : (a: number, b: number) => passable(x, z, a, b);
+  me.slide = !air && on && !wet;
+  if (me.slide) { // no footing: gravity has you, and pushing uphill does nothing
+    const sin = f.s / Math.hypot(1, f.s), h = (me.sl = Math.min(CLIMB.slide, Math.max(2.5, me.sl || 0) + 22 * sin * dt)) / Math.hypot(1, f.s), up = Math.min(0, mx * f.x + mz * f.z);
+    nx = x + (mx - f.x * up) * .4 + f.x * h * dt; nz = z + (mz - f.z * up) * .4 + f.z * h * dt;
+  } else if (!air) me.sl = 0;
+  // in the air you clear what's below your feet: a small lip lifts you over, a steep face never does
+  const ok = air ? (p: number, q: number) => { const y = footing(p, q); return y <= top || y <= top + .12 && !wall(p, q); } : (p: number, q: number) => passable(x, z, p, q);
   if (!ok(nx, nz)) { if (ok(nx, z)) nz = z; else if (ok(x, nz)) nx = x; else { nx = x; nz = z; } }
   const there = footing(nx, nz);
   if (air) { me.by = there; me.jy = Math.max(.001, top - there); } // the ground rises and falls under you; your height in the air doesn't
-  else if (here - there > STEP_UP && !me.c.swim) { me.by = there; me.jy = here - there; me.vy = 0; me.dbl = false; } // off a ledge
+  else if (here - there > STEP_UP && !wet) { me.by = there; me.jy = here - there; me.vy = me.slide ? -me.sl * .5 : 0; me.dbl = false; me.slide = false; } // off a ledge
   return [nx, nz];
+}
+
+/** Keeps count of how far you've dropped. Returns the metres once you're down on solid footing, otherwise 0. Water, or grabbing the wall, breaks the fall. */
+export function dropped(me: any): number {
+  const x = me.pos.x, z = me.pos.z, L = me.last, y = footing(x, z) + Math.max(0, me.jy || 0); me.last = { x, y, z };
+  if (!AREA.on || !L || Math.hypot(x - L.x, z - L.z) > 1.5 || me.c.swim || me.cl) { me.drop = 0; return 0; }
+  const d = L.y - y, falling = me.jy > 0 || me.slide;
+  if (falling) { const s = me.jy > 0 ? 1 : Math.max(0, Math.min(1, (fall(x, z).s - 1.4) / 1.6)); me.drop = Math.max(0, (me.drop || 0) + (d > 0 ? d * s : d)); return 0; } // sliding down a gentler slope is a softer way down
+  const all = (me.drop || 0) + (me.drop ? Math.max(0, d) : 0); me.drop = 0; return all;
 }
