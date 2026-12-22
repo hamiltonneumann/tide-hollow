@@ -33,6 +33,8 @@ import { passable } from '../area/walk';
 import { AREA } from '../area/state';
 import type { AreaFoe } from '../area/doc';
 import { INAME } from '../ui/icons';
+import { legs, UP_STEP, type Stop } from '../area/jobs';
+import { mercTargets, mercHit } from '../area/merc';
 
 /* ---------- tuning (numbers to play with) ---------- */
 export const TUNE={
@@ -62,11 +64,11 @@ const FOE_EN={max:100,sprint:16,run:5,swing:12,shot:18,regen:26,rest:65,tiredSpd
 /** The action button (a key or a finger on the screen) or not. */
 export const PRESS={on:false,id:null as null|number|string,x:0,y:0};
 /** Energy a swing costs and how fast it refills, after DEX. */
-const enCost=()=>TUNE.enCost*Math.max(.5,1-TUNE.dexCost*tr('dex')),regenX=()=>1+TUNE.dexRegen*tr('dex');
+const enCost=()=>ME.feast>0?0:TUNE.enCost*Math.max(.5,1-TUNE.dexCost*tr('dex')),regenX=()=>1+TUNE.dexRegen*tr('dex');
 /* how strangers fight: a: one swing, c: a quick combo, d: hop away. They loop through a rhythm, then pick another */
 const RHYTHMS=['a d a a a','c d a','a a d c','d c a','a c','c a d a a'];
 
-export interface Foe{c:any;pos:THREE.Vector3;yaw:number;home:{x:number;z:number};hp:number;st:'idle'|'alert'|'draw'|'fight'|'return'|'dead';
+export interface Foe{/** on a path: the stop it's heading for, how long it's been walking there, and its place in the group */leg?:number;legT?:number;legMax?:number;off2?:{x:number;z:number};c:any;pos:THREE.Vector3;yaw:number;home:{x:number;z:number};hp:number;st:'idle'|'alert'|'draw'|'fight'|'return'|'dead';
  t:number;search?:number;sWho?:string|null;wait:number;tgt:{x:number;z:number}|null;sus:number;q:boolean;cd:number;stun:number;kb:{x:number;z:number};lost:number;side:number;bar:HTMLElement;glint:boolean;fl:number;plan:string[];chain:number;dodge:number;dcd:number;jy:number;vy:number;
  i:number;who:string|null;cols:string[];nx?:number;nz?:number;nyaw?:number;
  pers:{spd:number;agg:number;flank:number};vel:{x:number;z:number};dash:number;hits:number[];block:number;
@@ -74,11 +76,11 @@ export interface Foe{c:any;pos:THREE.Vector3;yaw:number;home:{x:number;z:number}
  /** your swings at it lately, and backing off from a flurry before it jumps back in */spam:number[];retreat:number;hop?:boolean;
  /** what makes this one different (areas set these), and whether it's too far off to draw */o:FoeOpt;off?:boolean}
 /** How tough a stranger is. rs: seconds until it's back, 0 for never. */
-export interface FoeOpt{hp:number;dmg:number;spd:number;see:number;walk:number;xp:number;coins:number[];rs:number;size:number;name:string}
+export interface FoeOpt{hp:number;dmg:number;spd:number;see:number;walk:number;xp:number;coins:number[];rs:number;size:number;name:string;/** the stops of its path, if it has one */route?:Stop[]}
 const PLAIN=(): FoeOpt=>({hp:TUNE.foeHP,dmg:1,spd:1,see:TUNE.sight,walk:3.5,xp:TUNE.xpKill,coins:TUNE.coins,rs:TUNE.respawn,size:1,name:''});
 export const foes: Foe[]=[];
 let campOf: string|null=null;
-const ME={tt:0,en:TUNE.enMax,enT:0,tired:false,wasTired:false,stun:0,hold:false,holdAt:0,exT:0,guard:false,pend:false,guarded:false,aiming:false,bowT:0,lowOn:false,lowWalk:0,combo:0,out:99,ko:0,lunge:null as null|{x:number;z:number;t:number;then?:()=>void;f?:Foe},lockF:null as null|Foe,slam:false,kb:{x:0,z:0}};
+const ME={feast:0,/* seconds of a good meal left: swings are free */tt:0,en:TUNE.enMax,enT:0,tired:false,wasTired:false,stun:0,hold:false,holdAt:0,exT:0,guard:false,pend:false,guarded:false,aiming:false,bowT:0,lowOn:false,lowWalk:0,combo:0,out:99,ko:0,lunge:null as null|{x:number;z:number;t:number;then?:()=>void;f?:Foe},lockF:null as null|Foe,slam:false,kb:{x:0,z:0}};
 export const combat={hitstop:0,ME};
 /** The most enemies an area sets out at once (area/doc.ts MAX.foes). */
 const MAX_FOES=40;
@@ -86,7 +88,7 @@ const MAX_FOES=40;
 /* ---------- helpers ---------- */
 const ang=(a: number)=>Math.atan2(Math.sin(a),Math.cos(a));
 const V=new THREE.Vector3();
-const fighting=(f: Foe)=>f.st==='alert'||f.st==='draw'||f.st==='fight';
+export const fighting=(f: Foe)=>f.st==='alert'||f.st==='draw'||f.st==='fight';
 const hpMax=()=>game.P.hpMax||HP_BASE;
 const visible=()=>!!game.me&&game.mode==='play'&&!game.indoor&&!game.hall&&ME.ko<=0;
 const myId=()=>NET.pid||game.P.id;
@@ -98,6 +100,7 @@ interface Tgt{id:string;pos:THREE.Vector3;speed:number;swim:boolean;vx:number;vz
 const lastP=new Map<string,{x:number;z:number;vx:number;vz:number}>();
 function targets(dt: number): Tgt[]{const out: Tgt[]=[];if(visible())out.push({id:myId(),pos:game.me!.pos,speed:Math.hypot(game.me!.wx||0,game.me!.wz||0),swim:!!game.me!.c.swim,vx:0,vz:0,tired:ME.tired});
  for(const b of game.bots as any[])if(b.net&&!b.inside&&b.pos&&!(b.c&&b.c.koUntil>performance.now()))out.push({id:b.id,pos:b.pos,speed:Math.hypot(b.vx||0,b.vz||0),swim:!!b.c.swim,vx:0,vz:0,tired:!!b.c.exh});
+ for(const m of mercTargets())out.push({id:m.id,pos:m.pos,speed:0,swim:false,vx:0,vz:0});
  for(const t of out){const l=lastP.get(t.id),k=Math.min(1,dt*6);if(l&&dt>0){l.vx+=((t.pos.x-l.x)/dt-l.vx)*k;l.vz+=((t.pos.z-l.z)/dt-l.vz)*k;l.x=t.pos.x;l.z=t.pos.z;t.vx=l.vx;t.vz=l.vz}else lastP.set(t.id,{x:t.pos.x,z:t.pos.z,vx:0,vz:0});t.speed=Math.max(t.speed,Math.hypot(t.vx,t.vz))}return out}/* how fast each is going, and which way */
 /** Slows the whole game for a few frames when a blow lands (hit-stop), which sells the impact. */
 export function timeScale(raw: number){if(combat.hitstop>0){combat.hitstop-=raw;return .05}return 1}
@@ -107,13 +110,18 @@ export function healMe(n: number){const max=hpMax(),old=clamp(game.P.hp??max,0,m
 export const hpFull=()=>(game.P.hp??hpMax())>=hpMax();
 function setHP(v: number){game.P.hp=clamp(Math.round(v),0,hpMax());renderMyBars();store.set('th_player',game.P)/* kept across a reload */}
 function pop(text: string,x: number,y: number,z: number,cls: string,life=.9){const d=document.createElement('div');d.className='ft '+cls;d.textContent=text;$('#app').appendChild(d);floats.push({d,x,y,z,life})}
+export const popText=(text: string,x: number,y: number,z: number,cls: string)=>pop(text,x,y,z,cls);
+/** A meal that keeps you going: no tiring for a while. */
+export function feast(s: number){ME.feast=Math.max(ME.feast,s);ME.en=TUNE.enMax;ME.tired=false;if(game.me){game.me.c.tired=0;pop('Full of energy!',game.me.pos.x,game.me.pos.y+2.2,game.me.pos.z,'alert',1.2)}}
+/** A blow from someone fighting on your side (area/merc.ts). */
+export function allyHit(f: Foe,dmg: number,ux: number,uz: number){if(f.st==='dead'||f.dodge>0)return;if(f.block>0){blockFx(f,ux,uz);return}hurtFx(f,dmg,ux,uz,0);if(isHost())hurtApply(f,dmg,ux,uz,false,myId());else send({h:[f.i,dmg,+ux.toFixed(2),+uz.toFixed(2),0,0]})}
 function flash(k: string){let f=$('#cFlash');if(!f){f=document.createElement('div');f.id='cFlash';$('#app').appendChild(f)}f.className='';void f.offsetWidth;f.className=k}
-function moveBy(p: THREE.Vector3,dx: number,dz: number,r=.42){let[x,z]=resolve(p.x+dx,p.z+dz,r);[x,z]=edge(x,z);if(AREA.on&&!passable(p.x,p.z,x,z)){if(passable(p.x,p.z,x,p.z))z=p.z;else if(passable(p.x,p.z,p.x,z))x=p.x;else return}p.x=x;p.z=z}
+export function moveBy(p: THREE.Vector3,dx: number,dz: number,r=.42){let[x,z]=resolve(p.x+dx,p.z+dz,r);[x,z]=edge(x,z);if(AREA.on&&!passable(p.x,p.z,x,z)){if(passable(p.x,p.z,x,p.z))z=p.z;else if(passable(p.x,p.z,p.x,z))x=p.x;else return}p.x=x;p.z=z}
 
 /* ---------- slash arcs: a pale crescent that flashes along the blade's path ---------- */
 const ARC_G=new THREE.RingGeometry(.5,1.5,24,1,-1.15,2.3);
 const arcs: {g:THREE.Group;m:THREE.Mesh;t:number}[]=[];
-function slashFx(c: any,n: number,col: string){const mat=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false});
+export function slashFx(c: any,n: number,col: string){const mat=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false});
  const m=new THREE.Mesh(ARC_G,mat);m.rotation.x=-Math.PI/2;const w=new THREE.Group();w.rotation.y=-Math.PI/2;w.add(m);
  const tilt=new THREE.Group();tilt.rotation.z=n===1?.22:n===2?-.5:Math.PI/2;tilt.add(w);/* the crescent leans with the swing: flat, rising, or straight down */
  const g=new THREE.Group();g.position.copy(c.g.position);g.position.y+=.8;g.rotation.y=c.g.rotation.y;g.add(tilt);scene.add(g);arcs.push({g,m,t:0})}
@@ -253,7 +261,8 @@ function landHit(f: Foe,base: number,ux: number,uz: number,heavy: boolean,sneakX
  if(f.dodge>0){pop('Miss',f.pos.x,f.pos.y+2,f.pos.z,'tired',.6);return 0}/* dodged it */
  if(f.block>0){blockFx(f,ux,uz);return -1}/* guard up: bounced off */
  const behind=Math.abs(ang(Math.atan2(-ux,-uz)-f.yaw))>Math.PI*.55,sneak=!fighting(f)&&behind;/* you're outside what it can see, and it hasn't noticed you */
- let dmg=Math.round(base)+TUNE.str*tr('str')+Math.floor(Math.random()*4),kind=0;if(sneak){dmg=Math.round(dmg*sneakX);kind=1}
+ const wk=ranged?'bow':game.me!.c.wk||'sword',up=(game.P as any).up?.[wk]|0;/* a blacksmith's work */
+ let dmg=Math.round(base*(1+UP_STEP*up))+TUNE.str*tr('str')+Math.floor(Math.random()*4),kind=0;if(sneak){dmg=Math.round(dmg*sneakX);kind=1}
  else if(Math.random()<Math.min(TUNE.critMax,TUNE.accCrit*tr('acc'))){dmg=Math.round(dmg*TUNE.critX);kind=2}/* ACCURACY: a critical hit */
  hurtFx(f,dmg,ux,uz,kind);if(kind)critFreeze(f);
  if(isHost())hurtApply(f,dmg,ux,uz,heavy,myId(),ranged);else{send({h:[f.i,dmg,+ux.toFixed(2),+uz.toFixed(2),heavy?1:0,ranged?1:0]});f.c.act=null;startAct(f.c,'hurt');f.kb={x:ux*7,z:uz*7}}
@@ -368,8 +377,8 @@ export function clearFoes(){clearSoul();for(const f of foes){scene.remove(f.c.g)
 /** A camp of three in a quiet spot away from where you arrive, the same spot every visit (seeded by the island's code). */
 /** An area's enemies: the ones placed there, in the same spots on every screen. */
 function spawnArea(key: string){clearFoes();campOf=key;const kinds: FoeWeapon[]=['sword','dual','dagger','bow'];
- for(const d of AREA.doc!.foes){const r=mulberry(hash(d.i)),turn=r()*6.28,o: FoeOpt={hp:d.hp,dmg:d.dmg,spd:d.spd,see:d.see,walk:d.walk,xp:d.xp,coins:[d.coin?Math.max(1,Math.round(d.coin*.6)):0,Math.round(d.coin*1.4)],rs:d.rs,size:d.size,name:d.name};
-  for(let n=0;n<d.n&&foes.length<MAX_FOES;n++){const wk=d.k==='random'?kinds[Math.floor(r()*4)]:d.k,a=turn+n/d.n*6.28;let x=d.x+(d.n>1?Math.cos(a)*d.rad:0),z=d.z+(d.n>1?Math.sin(a)*d.rad:0);if(!walkable(x,z)||isSwim(x,z)){x=d.x;z=d.z}foes.push(makeFoe(x,z,r,foes.length,wk,o,d))}}}
+ for(const d of AREA.doc!.foes){const r=mulberry(hash(d.i)),turn=r()*6.28,o: FoeOpt={hp:d.hp,dmg:d.dmg,spd:d.spd,see:d.see,walk:d.walk,xp:d.xp,coins:[d.coin?Math.max(1,Math.round(d.coin*.6)):0,Math.round(d.coin*1.4)],rs:d.rs,size:d.size,name:d.name,route:d.mv==='path'&&d.path?.length?legs(d):undefined};if(d.mv==='auto')o.walk=3.5;
+  for(let n=0;n<d.n&&foes.length<MAX_FOES;n++){const wk=d.k==='random'?kinds[Math.floor(r()*4)]:d.k,a=turn+n/d.n*6.28;let x=d.x+(d.n>1?Math.cos(a)*d.rad:0),z=d.z+(d.n>1?Math.sin(a)*d.rad:0);if(!walkable(x,z)||isSwim(x,z)){x=d.x;z=d.z}const f=makeFoe(x,z,r,foes.length,wk,o,d);f.off2={x:x-d.x,z:z-d.z};if(o.route)f.wait=0;foes.push(f)}}}
 /** Far from every player, a placed enemy stands still and isn't drawn, so a big area with many of them stays quick. */
 function farOff(f: Foe,ts: Tgt[]){if(!AREA.on)return false;const me=game.me,mine=me?Math.hypot(me.pos.x-f.pos.x,me.pos.z-f.pos.z):99,off=mine>38;
  if(off!==!!f.off){f.off=off;if(off)scene.remove(f.c.g);else scene.add(f.c.g)}return isHost()&&(f.st==='idle')&&!ts.some(t=>Math.hypot(t.pos.x-f.pos.x,t.pos.z-f.pos.z)<Math.max(26,f.o.see+4))}
@@ -379,7 +388,7 @@ function spawnCamp(code: string){clearFoes();campOf=code;const r=mulberry(hash(c
 /** Blades into its hands (both for a pair, a small one for a dagger); an archer's bow is always in hand. */
 function foeArm(f: Foe){const c=f.c;if(f.wk==='bow')return;swordToHand(c,FOE_W[f.wk].scale);if(f.wk==='dual')sword2ToHand(c)}
 function engage(f: Foe,who: string|null,quick=false){if(fighting(f)||f.st==='dead')return;f.st='alert';f.t=quick?.15:.4;f.sus=1;f.who=who;ev('al',f)}
-function giveUp(f: Foe){if(f.st==='dead')return;f.st='return';f.tgt={...f.home};f.lost=0;f.sus=0;f.who=null;ev('gu',f)}
+function giveUp(f: Foe){if(f.st==='dead')return;f.st='return';f.tgt={...f.home};if(f.o.route){let bd=1e9;f.o.route.forEach((p,i)=>{const x=p.x+f.off2!.x,z=p.z+f.off2!.z,d=Math.hypot(x-f.pos.x,z-f.pos.z);if(d<bd){bd=d;f.leg=i;f.tgt={x,z}}})}/* back to the nearest point of its path */f.lost=0;f.sus=0;f.who=null;ev('gu',f)}
 /** What a hit looks and sounds like on a stranger (every screen shows it). */
 /** kind: 0 a plain hit, 1 a sneak attack, 2 a critical hit */
 function hurtFx(f: Foe,dmg: number,ux: number,uz: number,kind: number){const crit=kind>0;
@@ -446,7 +455,7 @@ function followTick(f: Foe,dt: number){const c=f.c;if(f.nx!=null&&f.nz!=null){co
  if(f.nyaw!=null)f.yaw+=ang(f.nyaw-f.yaw)*Math.min(1,dt*12);if(f.dodge>0)f.dodge-=dt;c.tired=f.tired?Math.min(1,(c.tired||0)+dt*6):Math.max(0,(c.tired||0)-dt*4);
  if(f.jy>0||f.vy>0){f.vy-=26*dt;f.jy=Math.max(0,f.jy+f.vy*dt);if(f.jy===0){f.vy=0;c.air=-1}}
  const lx=c.g.position.x,lz=c.g.position.z,moved=Math.hypot(f.pos.x-lx,f.pos.z-lz)/Math.max(dt,1e-4);f.pos.y=groundY(f.pos.x,f.pos.z)+f.jy;c.g.position.copy(f.pos);c.g.rotation.y=f.yaw;animChar(c,dt,moved>.3,clamp(moved/4,.4,1.2))}
-function foeStrike(f: Foe){const me=game.me;if(!me||!visible())return;const dx=me.pos.x-f.pos.x,dz=me.pos.z-f.pos.z,d=Math.hypot(dx,dz);
+function foeStrike(f: Foe){{const W=FOE_W[f.wk],[a,b]=W.dmg;mercHit(f.pos.x,f.pos.z,f.yaw,W.reach*Math.max(1,f.o.size*.85),(a+Math.random()*(b-a))*f.o.dmg)}const me=game.me;if(!me||!visible())return;const dx=me.pos.x-f.pos.x,dz=me.pos.z-f.pos.z,d=Math.hypot(dx,dz);
  if(d<2.6&&mySwinging()&&Math.abs(ang(Math.atan2(-dx,-dz)-me.yaw))<1.3){clash(f);return}/* both blades out at once: they meet */
  const W=FOE_W[f.wk];if(d<W.reach*Math.max(1,f.o.size*.85)&&Math.abs(me.pos.y-f.pos.y)<1.6*f.o.size+.4&&Math.abs(ang(Math.atan2(dx,dz)-f.yaw))<1.2&&!(me.jy>.35)){const[a,b]=W.dmg;hurtMe(Math.round((a+Math.floor(Math.random()*(b-a+1)))*f.o.dmg),dx/(d||1),dz/(d||1))}}
 
@@ -459,6 +468,7 @@ function ringSlots(ts: Tgt[]){for(const f of foes)f.slot=null;for(const t of ts)
 function foeTick(f: Foe,dt: number,ts: Tgt[]){if(!isHost()){followTick(f,dt);return}const c=f.c;let mx=0,mz=0,sp=0;
  /* who it's looking at: the player it's fighting, else the nearest */
  let p: Tgt|null=null;if(f.who)p=ts.find(t=>t.id===f.who)||null;if(!p){let bd=1e9;for(const t of ts){const dd=Math.hypot(t.pos.x-f.pos.x,t.pos.z-f.pos.z);if(dd<bd){bd=dd;p=t}}if(p&&fighting(f))f.who=p.id}
+ if(p&&f.who&&fighting(f)){const m=ts.find(t=>t.id==='m:'+f.who),D=(t: Tgt)=>Math.hypot(t.pos.x-f.pos.x,t.pos.z-f.pos.z);if(m&&D(m)<D(p)-.8)p=m}/* a mercenary standing nearer takes the heat */
  const see=!!p,dx=see?p!.pos.x-f.pos.x:0,dz=see?p!.pos.z-f.pos.z:0,d=see?Math.hypot(dx,dz):1e9,toMe=Math.atan2(dx,dz);
  const turn=(to: number,k: number)=>{f.yaw+=ang(to-f.yaw)*Math.min(1,dt*k)};
  if(f.st==='dead'){f.t+=dt;
@@ -469,7 +479,8 @@ function foeTick(f: Foe,dt: number,ts: Tgt[]){if(!isHost()){followTick(f,dt);ret
   let close=false;for(const t of ts)if(Math.hypot(t.pos.x-f.pos.x,t.pos.z-f.pos.z)<2.4)close=true;/* bumping right into you gives you away */
   if(f.search!<=0||close){f.search=0;engage(f,f.sWho||null)}}
  else if(f.st==='idle'||f.st==='return'){/* minding its own business: wander near camp, stop, look around */
-  if(f.tgt){const tx=f.tgt.x-f.pos.x,tz=f.tgt.z-f.pos.z,td=Math.hypot(tx,tz);if(td<.35){f.tgt=null;f.wait=2+Math.random()*4;if(f.st==='return'){f.st='idle';f.hp=f.o.hp}}else{mx=tx/td;mz=tz/td;sp=TUNE.foeWalk*(f.st==='return'?1.6:1);turn(Math.atan2(tx,tz),6)}}
+  if(f.tgt){const tx=f.tgt.x-f.pos.x,tz=f.tgt.z-f.pos.z,td=Math.hypot(tx,tz);if(td<.35||(f.o.route&&(f.legT=(f.legT||0)+dt)>(f.legMax||20))){f.tgt=null;f.legT=0;f.wait=f.o.route?f.o.route[f.leg||0].w:2+Math.random()*4;if(f.st==='return'){f.st='idle';f.hp=f.o.hp}}else{mx=tx/td;mz=tz/td;sp=TUNE.foeWalk*(f.st==='return'?1.6:1);turn(Math.atan2(tx,tz),6)}}
+  else if(f.o.route){/* along its path, waiting where it's told to */f.wait-=dt;if(f.wait<=0){f.leg=((f.leg||0)+1)%f.o.route.length;const q=f.o.route[f.leg];f.tgt={x:q.x+f.off2!.x,z:q.z+f.off2!.z};f.legT=0;f.legMax=Math.hypot(f.tgt.x-f.pos.x,f.tgt.z-f.pos.z)/TUNE.foeWalk*1.6+3}}
   else{f.wait-=dt;if(Math.random()<dt*.4)f.side=-f.side;f.yaw+=f.side*dt*.25;/* glancing around */if(f.wait<=0){const a=Math.random()*6.28,r=Math.random()*f.o.walk,x=f.home.x+Math.cos(a)*r,z=f.home.z+Math.sin(a)*r;if(walkable(x,z)&&!isSwim(x,z))f.tgt={x,z};else f.wait=1}}
   /* noticing you: seen if you're in front of it, felt if you're close (closer still if you creep, further if you run) */
   let rate=0;for(const t of ts){const tx=t.pos.x-f.pos.x,tz=t.pos.z-f.pos.z,td=Math.hypot(tx,tz);let r=0;if(td<f.o.see&&Math.cos(ang(Math.atan2(tx,tz)-f.yaw))>TUNE.sightCos)r=5-3.8*td/f.o.see;
@@ -555,7 +566,7 @@ export function combatTick(dt: number,raw=dt){for(const f of foes){if(f.fl>0){f.
   /* energy: refills fast after a short pause; once you're exhausted it must fill all the way */
   if(ME.stun>0)ME.stun-=dt;if(ME.tired!==ME.wasTired){ME.wasTired=ME.tired;NET.fx(12,ME.tired?8:9)}/* let the others' strangers know */
   const calm=!foes.some(f=>f.st!=='dead'&&(fighting(f)||f.pos.distanceTo(me.pos)<14));/* no strangers about: you get your breath back faster */
-  ME.enT+=dt;if(ME.guard)ME.en=Math.min(TUNE.enMax,ME.en+dt*TUNE.guardRegen*regenX());/* guarding: a slow trickle back */
+  if(ME.feast>0)ME.feast-=dt;ME.enT+=dt;if(ME.guard)ME.en=Math.min(TUNE.enMax,ME.en+dt*TUNE.guardRegen*regenX());/* guarding: a slow trickle back */
   else if(ME.enT>TUNE.enDelay||ME.tired)ME.en=Math.min(TUNE.enMax,ME.en+dt*(ME.tired?TUNE.tiredRegen:TUNE.enRegen)*regenX()*(calm?TUNE.calmX:1));if(ME.tired&&ME.en>=TUNE.enMax){ME.tired=false}c.tired=ME.tired?Math.min(1,(c.tired||0)+dt*6):Math.max(0,(c.tired||0)-dt*4);
   if(ME.slam&&((me.jy||0)<=0||c.swim)){ME.slam=false;if(!c.swim)slamLand()}
   if(ME.lunge){const L=ME.lunge;L.t-=dt;moveBy(me.pos,L.x*dt,L.z*dt);if(L.f&&L.f.st!=='dead'){me.yaw=Math.atan2(L.f.pos.x-me.pos.x,L.f.pos.z-me.pos.z);c.g.rotation.y=me.yaw}if(L.t<=0){ME.lunge=null;if(L.then&&!(ME.stun>0))L.then()}}/* the dash ends in the swing */

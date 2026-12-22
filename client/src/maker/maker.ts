@@ -24,7 +24,7 @@ import { RACES, raceOf, EYES, OUTFIT_PALS } from '../entities/species';
 import { INAME } from '../ui/icons';
 import { FENCE_COL } from '../world/fence';
 import { AREA, waterAt } from '../area/state';
-import { foes } from '../entities/combat';
+import { foes, gainCoins } from '../entities/combat';
 import { KINDS, ENEMIES, STARTS, MAX, newId, startDoc, tidyDoc, tidyFoe, tidyNpc, packHeights, packKinds, packWater, type AreaDoc, type AreaFoe, type AreaNpc, type AreaObj, type AreaDoor, type AreaChest, type AreaZone } from '../area/doc';
 import { live, syncArea, npcApp, drawRim } from '../area/build';
 import { water } from '../world/island';
@@ -34,6 +34,10 @@ import { G } from '../world/terrain';
 import { groundUnder, sculpt, ramp, begin, settle, showAll, paintCells, paintAll, dig, dry, flood, steepness, type LandTool, type WaterTool } from './terrain';
 import { el, button, buttons, slider, toggle, choose, text, number, lines, stepper, colour, palette, ask } from './ui';
 import { dropWaiting } from './thumbs';
+import { JOBS, DISHES, MERC_WK, MAX_WARES, MAX_STOPS, UP_STEP, legs, newWork, type Job, type Move, type Route, type Ware, type Work } from '../area/jobs';
+import { sendHome, myMerc } from '../area/merc';
+import { wareName, openShop } from '../area/shop';
+import { bagOf, takeItem } from '../ui/inventory';
 
 type Tool = 'pick' | 'land' | 'paint' | 'water' | 'place' | 'fence' | 'foe' | 'npc' | 'door' | 'chest' | 'zone' | 'start';
 type Kind = 'obj' | 'foe' | 'npc' | 'door' | 'chest' | 'zone' | 'start';
@@ -59,6 +63,8 @@ const TOOLS: { k: Tool; n: string; i: string; key: string }[] = [
 const GIFTS: [string, string][] = [['', 'Nothing'], ...['sword', 'katana', 'greatsword', 'dual', 'bow', 'dagger', 'camera', 'map', ...PACKS.map(p => p.item)].map(k => [k, INAME[k] || k] as [string, string]),
   ...Object.entries(OUTFITS).map(([k, o]) => ['o:' + k, 'Outfit: ' + o.name] as [string, string]),
   ...Object.entries(WEAR).flatMap(([slot, set]) => Object.entries(set).filter(([id]) => WEAR_DEF[slot] !== id).map(([id, n]) => [`w:${slot}:${id}`, 'Clothes: ' + n] as [string, string]))];
+/** What a merchant can trade in: everything above, by its own name. */
+const GOODS: [string, string][] = [...GIFTS.slice(1), ['fruit', INAME.fruit || 'Fruit']];
 const deg = (v: number) => Math.round(v * 180 / Math.PI) + '°', m1 = (v: number) => v + ' m', x1 = (v: number) => '×' + v;
 
 /* ---------- what's open ---------- */
@@ -66,7 +72,7 @@ const S = {
   id: '', rev: 0, dirty: false, saving: false, tool: 'land' as Tool, sel: null as null | { k: Kind; i: string },
   land: 'raise' as LandTool, brush: { size: 4, power: 1, hard: false }, target: 3, paint: 2, paintSize: 2, wet: 'dig' as WaterTool, depth: 1.2, fill: 1,
   cat: 'nature' as Cat, item: 'oak', find: '', rot: 0, scale: 1, color: '', vary: true, spray: false, snap: false, fenceC: 0, unfence: false, steep: false, lit: true, settings: false,
-  foe: tidyFoe({}), pub: null as Row['pub'],
+  route: '', foe: tidyFoe({}), pub: null as Row['pub'],
 };
 let root: HTMLElement | null = null, rows: Row[] = [], open = false, testing = false;
 const doc = (): AreaDoc => AREA.doc!;
@@ -161,7 +167,9 @@ function test(here: boolean): void {
   root!.innerHTML = ''; root!.append(button('Back to building', stop, 'mkc sky')); (root!.lastChild as HTMLElement).id = 'mkPlay'; view.maker = null; view.focus = null;
   game.island = null; loadIsland({ code: 'MAKER', name: d.name, seed: 1, items: [] }, false, { id: '', doc: d, test: true }); AREA.leave = stop; game.party = [{ id: game.P.id, you: true } as any]; view.camSnap = true;
   makeMe(); toSpawn(); startPlay();
+  const P = game.P as any, hired = P.merc; P.merc = null; gainCoins(Math.max(0, 1000 - (P.coins || 0))); if (!bagOf().some(k => k === 'sword')) takeItem('sword'); /* something to try the shops and the enemies with */
   function stop(): void {
+    if (P.merc) sendHome(); P.merc = hired;
     AREA.leave = null; endChat(); closeModals(); hideGameUI(); if (game.me) { scene.remove(game.me.c.g); game.me = null; } for (const b of game.drops) b.g && scene.remove(b.g); game.party = [];
     d.start = realStart; build(d); testing = false; screen();
   }
@@ -268,12 +276,13 @@ function addObj(x: number, z: number): AreaObj | null {
   doc().objs.push(o); return o;
 }
 function tap(g: { x: number; y: number }, p: THREE.Vector3 | null): void {
+  if (S.route) { const o = selected() as (Item & Route) | null; if (o && o.i === S.route) { if (p) addStop(o, p); return; } S.route = ''; }
   if (S.tool === 'water') { if (p) { if (flood(p.x, p.z, S.fill)) { settle(); commit(); } else toast(S.fill < .1 ? 'Raise the water level first' : 'The water would run off the edge. Tap inside a hollow or a valley.'); } return; }
   if (S.tool === 'place') { if (p && addObj(p.x, p.z)) changed(); return; }
   const hit = pickAt(g); if (hit) { select(hit); return; } if (S.tool === 'pick' || !p) { select(null); return; }
   const d = doc(), x = snapTo(p.x), z = snapTo(p.z), face = Math.round((C.yaw % 6.283) * 100) / 100, i = newId();
   if (S.tool === 'start') { Object.assign(d.start, { x: clamp(x, -45, 45), z: clamp(z, -45, 45) }); select({ k: 'start', i: 'start' }); }
-  else if (S.tool === 'foe') { if (d.foes.reduce((n, f) => n + f.n, 0) >= MAX.foes) { toast('That\'s the most enemies an area can hold (' + MAX.foes + ')'); return; } d.foes.push({ ...S.foe, i, x, z }); select({ k: 'foe', i }); }
+  else if (S.tool === 'foe') { if (d.foes.reduce((n, f) => n + f.n, 0) >= MAX.foes) { toast('That\'s the most enemies an area can hold (' + MAX.foes + ')'); return; } d.foes.push({ ...S.foe, i, x, z, path: undefined, ...(S.foe.mv === 'path' ? { mv: 'area' as Move } : {}) }); select({ k: 'foe', i }); }
   else if (S.tool === 'npc') { if (d.npcs.length >= MAX.npcs) { toast('That\'s the most people an area can hold (' + MAX.npcs + ')'); return; } d.npcs.push(tidyNpc({ i, x, z, r: face, name: 'Islander', app: randomApp(), say: ['Hello there!'] })); select({ k: 'npc', i }); }
   else if (S.tool === 'door') { if (d.doors.length >= MAX.doors) return; d.doors.push({ i, x, z, r: face, to: 'home', name: 'Way home', look: 'arch', col: '#8f6bff' }); select({ k: 'door', i }); }
   else if (S.tool === 'chest') { if (d.chests.length >= MAX.chests) return; d.chests.push({ i, x, z, r: face, coins: 10, item: '' }); select({ k: 'chest', i }); }
@@ -296,12 +305,12 @@ function pickAt(g: { x: number; y: number }): { k: Kind; i: string } | null {
   { const s = doc().start; near('start', 'start', s.x, landY(s.x, s.z), s.z, 2, .7); }
   hits.sort((a, b) => a.d - b.d); return hits.length ? { k: hits[0].k, i: hits[0].i } : null;
 }
-function select(s: typeof S.sel): void { S.sel = s; S.settings = false; syncMarks(); side(); }
+function select(s: typeof S.sel): void { if (!s || s.i !== S.route) S.route = ''; S.sel = s; S.settings = false; syncMarks(); side(); }
 function moveTo(x: number, z: number): void { const o: any = S.sel && S.sel.k === 'start' ? doc().start : selected(); if (!o) return; const e = S.sel!.k === 'start' ? 45 : 47; o.x = clamp(snapTo(x), -e, e); o.z = clamp(snapTo(z), -e, e); syncArea(); syncMarks(); }
 function remove(): void { if (!S.sel || S.sel.k === 'start') return; const l = listOf(S.sel.k), i = l.findIndex(o => o.i === S.sel!.i); if (i >= 0) l.splice(i, 1); S.sel = null; changed(); side(); }
 function duplicate(): void {
   const o = selected(); if (!o || !S.sel) return; const l = listOf(S.sel.k), cap = ({ obj: MAX.objs, foe: MAX.spawns, npc: MAX.npcs, door: MAX.doors, chest: MAX.chests, zone: MAX.zones } as any)[S.sel.k]; if (l.length >= cap) { toast('There\'s no room for another'); return; }
-  const n = { ...JSON.parse(JSON.stringify(o)), i: newId(), x: clamp(o.x + 1.5, -47, 47), z: clamp(o.z + 1, -47, 47) }; (l as any[]).push(n); S.sel = { k: S.sel.k, i: n.i }; changed(); side();
+  const n = { ...JSON.parse(JSON.stringify(o)), i: newId(), x: clamp(o.x + 1.5, -47, 47), z: clamp(o.z + 1, -47, 47) }; if (n.path) for (const p of n.path) { p.x = clamp(p.x + 1.5, -47, 47); p.z = clamp(p.z + 1, -47, 47); } (l as any[]).push(n); S.sel = { k: S.sel.k, i: n.i }; changed(); side();
 }
 function spin(by: number): void { const step = S.snap ? Math.PI / 4 : Math.PI / 12, o: any = S.sel && S.sel.k === 'start' ? doc().start : selected(); if (S.tool === 'place') { S.rot = (S.rot + by * step) % (Math.PI * 2); ghostKey = ''; side(); } else if (o && 'r' in o || S.sel?.k === 'obj') { o.r = Math.round((((o.r || 0) + by * step) % (Math.PI * 2)) * 100) / 100; changed(); side(); } }
 function grow(by: number): void {
@@ -326,7 +335,7 @@ function ghostAt(p: THREE.Vector3): void {
 }
 interface Mark { g: THREE.Group; tag: HTMLElement; sig: string; top: number }
 const marks = new Map<string, Mark>();
-function clearMarks(): void { for (const m of marks.values()) { scene.remove(m.g); m.tag.remove(); } marks.clear(); }
+function clearMarks(): void { scene.remove(dots); for (const m of marks.values()) { scene.remove(m.g); m.tag.remove(); } marks.clear(); }
 const every = (s: number) => s === 0 ? 'never back' : s < 60 ? 'back in ' + s + 's' : 'back in ' + Math.round(s / 6) / 10 + ' min';
 const circle = (r: number, c: string) => { const m = new THREE.Mesh(new THREE.RingGeometry(Math.max(.05, r - .12), r, 48), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .8, depthWrite: false, depthTest: false })); m.rotation.x = -Math.PI / 2; m.position.y = .1; m.renderOrder = 4; return m; };
 /** Enemies, the start and zones have no body of their own while you build, so they get stand-ins with labels. */
@@ -337,15 +346,25 @@ function syncMarks(): void {
     if (!m) { m = { g: new THREE.Group(), tag: el('div', 'mktag'), sig, top }; make(m.g); if (on) m.g.add(circle(1.1, '#ff6b5b')); scene.add(m.g); root!.append(m.tag); marks.set(id, m); }
     m.g.position.set(x, landY(x, z), z); m.g.rotation.y = r; m.tag.textContent = label; m.tag.classList.toggle('sel', on);
   };
-  for (const f of doc().foes) mark(f.i, f.x, f.z, (f.name || ENEMIES.find(e => e.k === f.k)!.n) + (f.n > 1 ? ' ×' + f.n : '') + ' · ' + every(f.rs), JSON.stringify([f.k, f.fit, f.race, f.col, f.size, f.n, f.rad, f.walk, f.see]), 1.9 * f.size, g => {
-    const wk = f.k === 'random' ? 'sword' : f.k, fit = foeFit(wk, f.fit), c = buildChar({ ...foeCols(wearOutfit(randomApp(Math.random, f.race), fit, WEAPON_ACCENT[wk]), f.col, fit), kat: SPECIAL_BLADES.includes(wk) ? wk : '', sword: wk !== 'bow', dual: wk === 'dual', brows: 'mad' }, ''); if (wk === 'bow') setHeld(c, 'bow'); c.g.scale.setScalar(f.size); g.add(c.g, circle((f.n > 1 ? f.rad : 0) + f.walk, '#ff5d6c')); if (S.sel && S.sel.i === f.i) g.add(circle(f.see, '#ffc93c'));
+  for (const f of doc().foes) mark(f.i, f.x, f.z, (f.name || ENEMIES.find(e => e.k === f.k)!.n) + (f.n > 1 ? ' ×' + f.n : '') + ' · ' + every(f.rs), JSON.stringify([f.k, f.fit, f.race, f.col, f.size, f.n, f.rad, f.walk, f.see, f.mv]), 1.9 * f.size, g => {
+    const wk = f.k === 'random' ? 'sword' : f.k, fit = foeFit(wk, f.fit), c = buildChar({ ...foeCols(wearOutfit(randomApp(Math.random, f.race), fit, WEAPON_ACCENT[wk]), f.col, fit), kat: SPECIAL_BLADES.includes(wk) ? wk : '', sword: wk !== 'bow', dual: wk === 'dual', brows: 'mad' }, ''); if (wk === 'bow') setHeld(c, 'bow'); c.g.scale.setScalar(f.size); g.add(c.g, circle((f.n > 1 ? f.rad : 0) + (f.mv === 'path' ? .8 : f.mv === 'auto' ? 3.5 : f.walk), '#ff5d6c')); if (S.sel && S.sel.i === f.i) g.add(circle(f.see, '#ffc93c'));
   });
   { const s = doc().start; mark('start', s.x, s.z, 'Players start here', 'start', 2.4, g => { const p = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.2, 8), new THREE.MeshBasicMaterial({ color: '#3a2342' })), f = new THREE.Mesh(new THREE.ConeGeometry(.3, .8, 4), new THREE.MeshBasicMaterial({ color: '#ff6b5b' })), a = new THREE.Mesh(new THREE.ConeGeometry(.3, .7, 3), new THREE.MeshBasicMaterial({ color: '#ffc93c' })); p.position.y = 1.1; f.position.set(.4, 1.9, 0); f.rotation.z = -Math.PI / 2; a.position.set(0, .15, .9); a.rotation.x = Math.PI / 2; g.add(p, f, a, circle(.7, '#ff6b5b')); }, s.r); }
   for (const z of doc().zones) mark(z.i, z.x, z.z, z.k === 'heal' ? 'Healing spot' : 'Title: ' + (z.text || '...'), z.k + z.rad, 1.3, g => { const o = new THREE.Mesh(new THREE.OctahedronGeometry(.35), new THREE.MeshBasicMaterial({ color: z.k === 'heal' ? '#5fe39a' : '#7cc0ff' })); o.position.y = .9; g.add(o, circle(z.rad, z.k === 'heal' ? '#5fe39a' : '#7cc0ff')); });
   for (const d of doc().doors) mark(d.i, d.x, d.z, (d.name || 'Door') + (d.to ? '' : ' (goes nowhere yet)'), d.look, d.look === 'none' ? 1.4 : 3.6, g => { if (d.look === 'none') { const o = new THREE.Mesh(new THREE.OctahedronGeometry(.35), new THREE.MeshBasicMaterial({ color: '#8f6bff' })); o.position.y = .9; g.add(o); } });
   const o = selected(); if (o && (S.sel!.k === 'obj' || S.sel!.k === 'npc' || S.sel!.k === 'chest')) mark(o.i, o.x, o.z, S.sel!.k === 'obj' ? catalogue()[(o as AreaObj).k]?.n || 'Object' : S.sel!.k === 'npc' ? (o as AreaNpc).name : 'Chest', 's', 2.2, () => {});
+  trail(o && (S.sel!.k === 'foe' || (S.sel!.k === 'npc' && (o as AreaNpc).act === 'walk')) && (o as Route).mv === 'path' ? o as Item & Route : null, mark);
   for (const [id, m] of marks) if (!want.has(id)) { scene.remove(m.g); m.tag.remove(); marks.delete(id); }
 }
+/* a path, drawn on the ground as dots with a numbered marker at each stop */
+const dots = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ color: '#ffc93c', size: .34, transparent: true, depthTest: false })); dots.frustumCulled = false; dots.renderOrder = 6;
+function trail(o: (Item & Route) | null, mark: (id: string, x: number, z: number, label: string, look: string, top: number, make: (g: THREE.Group) => void) => void): void {
+  scene.remove(dots); if (!o || !o.path?.length) return; const pts = legs({ ...o, back: false }), at: number[] = [];
+  pts.forEach((p, i) => { const q = pts[i + 1] || (o.back ? null : pts[0]); if (!q) return; const n = Math.max(1, Math.round(Math.hypot(q.x - p.x, q.z - p.z) / .6)); for (let k = 0; k < n; k++) { const x = p.x + (q.x - p.x) * k / n, z = p.z + (q.z - p.z) * k / n; at.push(x, landY(x, z) + .15, z); } });
+  dots.geometry.dispose(); dots.geometry = new THREE.BufferGeometry(); dots.geometry.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); scene.add(dots);
+  o.path.forEach((p, i) => mark('stop' + i, p.x, p.z, String(i + 1) + (p.w ? ' · waits ' + p.w + 's' : ''), 'stop', .7, g => g.add(circle(.45, '#ffc93c'))));
+}
+function addStop(o: Item & Route, p: { x: number; z: number }): void { o.path ||= []; if (o.path.length >= MAX_STOPS) { toast('That\'s the most stops a path can have (' + MAX_STOPS + ')'); return; } o.path.push({ x: clamp(snapTo(p.x), -47, 47), z: clamp(snapTo(p.z), -47, 47), w: 0 }); changed(); side(); }
 const MV = new THREE.Vector3();
 function marksTick(): void { for (const m of marks.values()) { const y = landY(m.g.position.x, m.g.position.z); m.g.position.y = y; MV.set(m.g.position.x, y + m.top, m.g.position.z); const far = MV.distanceTo(cam.position) > 85; MV.project(cam); const hide = far || MV.z > 1; m.tag.style.display = hide ? 'none' : ''; if (!hide) { m.tag.style.left = (MV.x * .5 + .5) * gW() + 'px'; m.tag.style.top = (-MV.y * .5 + .5) * gH() + 'px'; } } }
 
@@ -364,7 +383,7 @@ function topBar(): void {
   b('Test', async () => { const c = await ask('Try it out', 'Play the area as it is now. Nothing is sent to players.', [{ t: 'From the start', cls: 'sky' }, { t: 'From here', cls: 'sky' }]); if (c >= 0) test(c === 1); }, 'sky'); b('Publish', () => void publish(), 'go', S.saving);
 }
 function leaveEdit(): void { clearMarks(); ring.visible = false; ghostOff(); void home(); }
-function setTool(t: Tool): void { S.tool = t; S.settings = false; ghostOff(); ring.visible = false; if (S.sel && t !== 'pick' && S.sel.k !== t) S.sel = null; if (t === 'start') S.sel = { k: 'start', i: 'start' }; for (const b of railEl.querySelectorAll<HTMLElement>('button')) b.classList.toggle('on', b.dataset.tool === t); syncMarks(); side(); }
+function setTool(t: Tool): void { S.tool = t; S.route = ''; S.settings = false; ghostOff(); ring.visible = false; if (S.sel && t !== 'pick' && S.sel.k !== t) S.sel = null; if (t === 'start') S.sel = { k: 'start', i: 'start' }; for (const b of railEl.querySelectorAll<HTMLElement>('button')) b.classList.toggle('on', b.dataset.tool === t); syncMarks(); side(); }
 
 /** The panel on the right: the tool's settings, or those of whatever is selected. */
 function side(): void {
@@ -414,21 +433,57 @@ function objPanel(b: HTMLElement, o: AreaObj): void {
   const p = catalogue()[o.k]; if (p?.text) b.append(text('What it says', o.t || '', 80, v => { o.t = v; }, '', () => changed()));
   b.append(facing(o)); if (o.k !== 'o_bridge') b.append(slider('Size', .3, 4, .05, o.s || 1, v => set(() => { o.s = v; }), fix, x1)); b.append(slider('Height off the ground', -3, 15, .1, o.y || 0, v => set(() => { o.y = v; }), fix, m1)); if (p?.c) b.append(colour('Colour', o.c || p.c, c => now1(() => { o.c = c; })));
 }
+/** How a person or an enemy gets about. rad is where their circle's size is kept. */
+function movePanel(b: HTMLElement, o: (AreaFoe | AreaNpc) & Route, rad: 'walk' | 'rad', placed: boolean, go: (f: () => void) => void): void {
+  const mv: Move = o.mv || 'area', kinds: [Move, string][] = [['auto', 'Auto'], ['area', 'In a circle']]; if (placed) kinds.push(['path', 'On a path']);
+  b.append(el('h4', '', 'Moves around'), buttons(kinds.map(([k, t]) => ({ t, on: k === mv, fn: () => go(() => { o.mv = k; S.route = k === 'path' && !o.path?.length ? o.i : ''; }) }))));
+  if (mv === 'auto') b.append(el('p', '', 'They stroll about near their spot.'));
+  if (mv === 'area') b.append(slider('Roams up to', rad === 'walk' ? 0 : 1, 25, .5, (o as any)[rad], v => { (o as any)[rad] = v; if (placed) syncMarks(); }, () => { if (placed) commit(); }, m1));
+  if (mv !== 'path' || !placed) return; const path = o.path || [], drawing = S.route === o.i;
+  b.append(el('p', '', drawing ? 'Tap the ground where they should walk next. They start from where they stand.' : path.length ? 'They walk through these stops in order.' : 'Add some stops to give them a path.'), button(drawing ? 'Done drawing' : path.length ? 'Add more stops' : 'Draw the path', () => { S.route = drawing ? '' : o.i; side(); }, drawing ? 'go' : 'sky'));
+  if (path.length) b.append(buttons([{ t: 'Loop round', on: !o.back, fn: () => go(() => { o.back = false; }) }, { t: 'There and back', on: !!o.back, fn: () => go(() => { o.back = true; }) }]));
+  path.forEach((p, i) => { const r = el('div', 'mkware'), n = el('input'); n.type = 'number'; n.min = '0'; n.max = '120'; n.value = String(p.w); n.setAttribute('aria-label', 'Seconds to wait at stop ' + (i + 1)); n.onchange = () => go(() => { p.w = clamp(+n.value || 0, 0, 120); }); const x = button('×', () => go(() => { path.splice(i, 1); }), 'hot'); x.setAttribute('aria-label', 'Remove stop ' + (i + 1)); r.append(el('b', '', 'Stop ' + (i + 1)), el('span', '', 'wait'), n, el('span', '', 's'), x); b.append(r); });
+}
+/** A list of things and their prices: change a price, take one off, add another. */
+function warePanel(b: HTMLElement, title: string, list: Ware[], from: [string, string][], make: (k: string) => Ware, dishes = false): void {
+  b.append(el('h4', '', title)); if (!list.length) b.append(el('p', '', 'Nothing yet. Add something below.'));
+  const num = (label: string, v: number, hi: number, fn: (v: number) => void) => { const n = el('input'); n.type = 'number'; n.min = '0'; n.max = String(hi); n.value = String(v); n.setAttribute('aria-label', label); n.onchange = () => { fn(Math.round(clamp(+n.value || 0, 0, hi))); changed(); }; return n; };
+  list.forEach((q, i) => {
+    const r = el('div', 'mkware'), nm = wareName(q.k), x = button('×', () => now1(() => { list.splice(i, 1); }), 'hot'); x.setAttribute('aria-label', 'Take ' + nm + ' off'); r.append(el('b', '', nm), num('Coins for ' + nm, q.p, 99999, v => { q.p = v; }), el('span', '', 'coins'), x); b.append(r);
+    if (dishes) { const s = el('div', 'mkware sub'); s.append(num('Health from ' + nm, q.hp || 0, 1000, v => { q.hp = v; }), el('span', '', 'health'), num('Seconds of energy from ' + nm, q.en || 0, 600, v => { q.en = v; }), el('span', '', 's energy')); b.append(s); }
+  });
+  const left = from.filter(([k]) => !list.some(q => q.k === k)); if (list.length < MAX_WARES && left.length) b.append(choose('Add', [['', 'Pick something…'], ...left], '', k => { if (k) now1(() => { list.push(make(k)); }); }));
+}
+const priceOf = (w: Work, k: string) => w.wares.find(q => q.k === k)?.p;
+function jobPanel(b: HTMLElement, d: AreaNpc): void {
+  b.append(choose('Purpose', JOBS.map(j => [j.k, j.n + ': ' + j.d.toLowerCase()]), d.work?.job || '', v => now1(() => { d.work = v ? newWork(v as Job) : undefined; }))); const w = d.work; if (!w) return;
+  const nr = (label: string, k: 'fee' | 'mins' | 'up' | 'upMax' | 'hp' | 'dmg', lo: number, hi: number) => number(label, w[k], lo, hi, v => { w[k] = Math.round(v); changed(); });
+  if (w.job === 'shop') {
+    warePanel(b, 'Sells', w.wares, GOODS, k => ({ k, p: 25 }));
+    b.append(toggle('Buys from players', w.buying, v => now1(() => { w.buying = v; if (v && !w.buys.length) w.buys = w.wares.filter(q => !/:/.test(q.k)).map(q => ({ k: q.k, p: Math.floor(q.p / 2) })); }))); if (w.buying) { warePanel(b, 'Buys', w.buys, GOODS.filter(([k]) => !/:/.test(k)), k => ({ k, p: Math.floor((priceOf(w, k) ?? 20) / 2) })); if (w.buys.some(q => (priceOf(w, q.k) ?? 1e9) < q.p)) b.append(el('p', '', 'Careful: they pay more for something than they sell it for, so players could make endless coins.')); }
+  }
+  if (w.job === 'cook') warePanel(b, 'Menu', w.wares, Object.entries(DISHES).map(([k, q]) => [k, q.n]), k => ({ k, p: DISHES[k].p, hp: DISHES[k].hp, en: DISHES[k].en }), true);
+  if (w.job === 'heal') b.append(nr('Price to heal (0 = free)', 'fee', 0, 99999));
+  if (w.job === 'smith') { warePanel(b, 'Sells', w.wares, GOODS.filter(([k]) => [...MERC_WK, 'bow'].includes(k)), k => ({ k, p: 60 })); b.append(el('h4', '', 'Upgrades'), nr('How many times each weapon can be upgraded', 'upMax', 0, 10)); if (w.upMax) b.append(nr('Price of each upgrade', 'up', 0, 99999), el('p', '', 'Each one adds ' + Math.round(UP_STEP * 100) + '% damage.')); }
+  if (w.job === 'merc') b.append(nr('Price to hire', 'fee', 0, 99999), choose('Fights with', MERC_WK.map(k => [k, INAME[k] || k]), w.wk, v => now1(() => { w.wk = v; })), nr('Health', 'hp', 10, 5000), nr('Damage each hit', 'dmg', 1, 500), nr('Minutes they stay (0 = until sent home)', 'mins', 0, 240));
+}
 function foePanel(b: HTMLElement, f: AreaFoe): void {
   const isNew = f === S.foe, go = (g: () => void) => { g(); if (!isNew) changed(); Object.assign(S.foe, { ...f, i: S.foe.i }); side(); }, live1 = (g: () => void) => { g(); if (!isNew) syncMarks(); }, ok = () => { if (!isNew) commit(); Object.assign(S.foe, { ...f, i: S.foe.i }); };
   b.append(choose('Type', ENEMIES.map(e => [e.k, e.n + ': ' + e.d.toLowerCase()]), f.k, v => go(() => { f.k = v as AreaFoe['k']; })));
   b.append(el('h4', '', 'How tough'), buttons([['Easy', 35, .6, .85, 8, 2, 1], ['Normal', 60, 1, 1, 15, 3, 1], ['Tough', 140, 1.5, 1.1, 40, 8, 1.2], ['Boss', 600, 2.2, 1, 200, 40, 2]].map(([t, hp, dmg, spd, xp, coin, size]: any) => ({ t, on: f.hp === hp && f.dmg === dmg, fn: () => go(() => Object.assign(f, { hp, dmg, spd, xp, coin, size, ...(t === 'Boss' ? { n: 1 } : {}) })) }))));
   b.append(slider('How many', 1, 8, 1, f.n, v => live1(() => { f.n = v; }), ok)); if (f.n > 1) b.append(slider('Spread out over', 0, 12, .5, f.rad, v => live1(() => { f.rad = v; }), ok, m1));
   const presets = [0, 15, 40, 120, 300, 900, 3600]; b.append(choose('Come back after', [['0', 'Never (once beaten, gone)'], ['15', '15 seconds'], ['40', '40 seconds'], ['120', '2 minutes'], ['300', '5 minutes'], ['900', '15 minutes'], ['3600', '1 hour'], ['x', 'My own time…']], presets.includes(f.rs) ? String(f.rs) : 'x', v => go(() => { f.rs = v === 'x' ? 60 : +v; if (v === 'x') f.rs = 61; }))); if (!presets.includes(f.rs)) b.append(number('Seconds until they\'re back', f.rs, 1, 86400, v => go(() => { f.rs = v; })));
-  b.append(slider('Health', 10, 2000, 5, Math.min(2000, f.hp), v => live1(() => { f.hp = v; }), ok), slider('Damage', 0, 5, .1, f.dmg, v => live1(() => { f.dmg = v; }), ok, x1), slider('Speed', .3, 2, .05, f.spd, v => live1(() => { f.spd = v; }), ok, x1), slider('Sees you from', 2, 30, 1, f.see, v => live1(() => { f.see = v; }), ok, m1), slider('Wanders', 0, 15, .5, f.walk, v => live1(() => { f.walk = v; }), ok, m1), slider('XP each', 0, 500, 5, f.xp, v => live1(() => { f.xp = v; }), ok), slider('Coins each, about', 0, 50, 1, f.coin, v => live1(() => { f.coin = v; }), ok), slider('Body size', .6, 3, .1, f.size, v => live1(() => { f.size = v; }), ok, x1));
+  b.append(slider('Health', 10, 2000, 5, Math.min(2000, f.hp), v => live1(() => { f.hp = v; }), ok), slider('Damage', 0, 5, .1, f.dmg, v => live1(() => { f.dmg = v; }), ok, x1), slider('Speed', .3, 2, .05, f.spd, v => live1(() => { f.spd = v; }), ok, x1), slider('Sees you from', 2, 30, 1, f.see, v => live1(() => { f.see = v; }), ok, m1), slider('XP each', 0, 500, 5, f.xp, v => live1(() => { f.xp = v; }), ok), slider('Coins each, about', 0, 50, 1, f.coin, v => live1(() => { f.coin = v; }), ok), slider('Body size', .6, 3, .1, f.size, v => live1(() => { f.size = v; }), ok, x1));
+  movePanel(b, f, 'walk', !isNew, go);
   b.append(choose('Who they are', RACES.map(r => [r.k, r.n]), f.race, v => go(() => { f.race = v; })), choose('Outfit', [['', 'What goes with their weapon'], ...Object.entries(OUTFITS).map(([k, o]) => [k, o.name] as [string, string])], f.fit || '', v => go(() => { f.fit = v; })), colour('Clothes', f.col, c => go(() => { f.col = c; }), ['#2a2630', '#8f2436', '#23456e', '#2f5d3a', '#5b3a7a', '#8a5a2b', '#e8e4dc', '#d9443b']), text('Name over their health bar', f.name, 24, v => { f.name = v; }, 'None', () => { if (!isNew) changed(); }));
-  if (!isNew) b.append(el('p', '', 'The red ring is where they wander. The yellow ring is how far they see. "Never" lasts until everyone has left the area.'));
+  if (!isNew) b.append(el('p', '', 'The red ring is where they roam. The yellow ring is how far they see. "Never" lasts until everyone has left the area.'));
 }
 function npcPanel(b: HTMLElement, d: AreaNpc): void {
   const a = d.app = npcApp(d), R = raceOf(a.race), human = R.k === 'human', step = (label: string, names: string[], k: string) => { if (names.length > 1) b.append(stepper(label, names, Math.max(0, a[k] | 0), i => now1(() => { a[k] = i; }))); };
   const by = (label: string, ids: string[], names: string[], k: string) => b.append(stepper(label, names, Math.max(0, ids.indexOf(a[k])), i => now1(() => { a[k] = ids[i]; }))), cap = (t: string) => t[0].toUpperCase() + t.slice(1);
   b.append(text('Name', d.name, 20, v => { d.name = v || 'Islander'; }, '', () => changed()), lines('What they say (one line per page)', d.say, v => { d.say = v; }, 'Hello there!', () => changed()));
-  b.append(choose('What they do', [['stand', 'Stand still'], ['walk', 'Wander about'], ['sit', 'Sit (on a seat if one is close)'], ['wave', 'Wave'], ['dance', 'Dance']], d.act, v => now1(() => { d.act = v as AreaNpc['act']; }))); if (d.act === 'walk') b.append(slider('Wanders', 1, 15, .5, d.rad, v => { d.rad = v; }, () => changed(), m1)); else b.append(facing(d));
+  jobPanel(b, d);
+  b.append(choose('What they do', [['stand', 'Stand still'], ['walk', 'Walk about'], ['sit', 'Sit (on a seat if one is close)'], ['wave', 'Wave'], ['dance', 'Dance']], d.act, v => now1(() => { d.act = v as AreaNpc['act']; }))); if (d.act === 'walk') movePanel(b, d, 'rad', true, now1); else b.append(facing(d));
   b.append(choose('Gives each player', GIFTS, d.gift, v => now1(() => { d.gift = v; }))); if (d.gift) b.append(el('p', '', 'Handed over once, after their last line.'));
   b.append(el('h4', '', 'Looks'), button('Roll a random look', () => now1(() => { d.app = randomApp(); }), 'sky'), stepper('Kind', RACES.map(r => r.n), RACES.indexOf(R), i => now1(() => { d.app = randomApp(Math.random, RACES[i].k); for (const k of ['topC', 'botC', 'shoeC', ...Object.keys(WEAR)]) if (a[k]) d.app[k] = a[k]; })));
   if (human) { by('Hair', HAIRS, HAIRS.map(cap), 'hair'); b.append(colour('Hair colour', a.hairC, c => now1(() => { a.hairC = c; }), HAIRC), colourOnly('Skin', a.skin, SKIN, c => now1(() => { a.skin = c; }))); } else { step(R.k === 'chicken' ? 'Comb' : 'Ears', R.ears, 'ears'); step('Pattern', R.patterns.map(p => p.n), 'pattern'); step('Colours', R.pals.map((_, i) => 'Palette ' + (i + 1)), 'pal'); }
@@ -454,4 +509,4 @@ function areaPanel(b: HTMLElement): void {
 }
 addEventListener('beforeunload', e => { if (open && S.id && S.dirty) { keepLocal(); e.preventDefault(); } });
 /** For tests: look at the editor from outside. */
-if (location.search.includes('debug')) (window as any).thMaker = { S, C, doc, packed, changed, test, edit, build, commit, select, setTool, startDoc, propCols, catalogue, OUTFITS, AREA, live, foes, scene, cam, game };
+if (location.search.includes('debug')) (window as any).thMaker = { S, C, doc, packed, changed, test, edit, build, commit, select, setTool, startDoc, propCols, catalogue, OUTFITS, AREA, live, foes, scene, cam, game, openShop, myMerc };

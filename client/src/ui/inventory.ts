@@ -41,6 +41,8 @@ export { isPack };
 export const packSize=()=>slotsOf(game.P.pack);
 const packItem=()=>packByWorn(game.P.pack)?.item||'backpack';
 export const slotOpen=(i: number)=>i<POCKETS||i<POCKETS+packSize();
+/** Everything you're carrying: pockets, then backpack. */
+export const bagOf=(): (string|null)[]=>[...game.P.inv,...(game.P.packInv||[])];
 export function freeSlot(){for(let i=0;i<INV_N;i++)if(slotOpen(i)&&!game.P.inv[i])return i;return-1}
 /* the inventory button shows what you're holding, else your backpack, else nothing (an empty dashed box) */
 /* new items (hamilton): a dot on the inventory button, and on the item itself while the inventory is open; seen once you close it, tap it or hold it */
