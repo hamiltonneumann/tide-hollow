@@ -1,5 +1,6 @@
 // Getting to areas and back: the Explore button and its list, doors between areas, and the world maker's own button
 // (which only shows for an account the server knows as a maker).
+import { Color } from 'three';
 import { game } from '../core/state';
 import { $, esc } from '../core/util';
 import { NET } from '../net/room';
@@ -8,7 +9,6 @@ import { openModal, closeModals } from '../ui/modals';
 import { toast } from '../entities/critters';
 import { renderHUD } from '../net/party';
 import { AREA } from './state';
-import type { AreaDoor } from './doc';
 import { tidyDoc } from './doc';
 import { arrive, bigTitle } from './play';
 
@@ -19,22 +19,24 @@ const post = async (path: string, body: object = {}) => NET.api(path, { token: N
 /** Puts an area under your feet: the caller builds the scene right after (loadIsland). */
 export function setArea(id: string, doc: unknown, test = false): void { AREA.on = true; AREA.id = id; AREA.doc = tidyDoc(doc); AREA.rev++; AREA.test = test; }
 
-let going = false;
+let going = false, trip = 0;
 const fade = (on: boolean) => $('#fadeBlk').classList.toggle('on', on);
+/** The screen fades through the door's haze, or through the usual dark for anything else. */
+function hazeOf(col: string): void { const f = $('#fadeBlk'); f.classList.toggle('haze', !!col); if (col) f.style.setProperty('--hz', '#' + new Color(col).lerp(new Color('#ffffff'), .55).getHexString()); }
 /** The trip is over, one way or another. */
 export function arrived(): void { going = false; fade(false); if (AREA.on) arrive(); refreshButton(); }
 /** Off to an area ('' = home). Everyone from your island who goes there meets up in the same one. */
-export function travel(id: string): void {
+export function travel(id: string, haze = ''): void {
   if (going || !game.island) return;
   if (AREA.test) { if (id === '' && AREA.leave) AREA.leave(); else toast('Doors work once the area is published'); return; }
   if (!NET.on || !NET.code) { toast('Areas need the online game'); return; }
   if (game.hall) { toast('You can go once the town meeting is over'); return; }
-  going = true; closeModals(); fade(true); NET.statT = 0; NET.stats();
-  setTimeout(() => { if (going) NET.connect(NET.code, game.island ? game.island.name : '', id); }, 300);
-  setTimeout(() => { if (going) arrived(); }, 15000);
+  const n = ++trip; /* so the give-up timer of an earlier trip can't end this one */ going = true; closeModals(); hazeOf(haze); fade(true); NET.statT = 0; NET.stats();
+  setTimeout(() => { if (going && n === trip) NET.connect(NET.code, game.island ? game.island.name : '', id); }, haze ? 620 : 300);
+  setTimeout(() => { if (going && n === trip) arrived(); }, 15000);
 }
-export function goThrough(d: AreaDoor): void {
-  if (d.to === 'home') travel(''); else if (d.to) travel(d.to); else toast('This way isn\'t open yet');
+export function goThrough(to: string, haze = ''): void {
+  if (to === 'home') travel('', haze); else if (to) travel(to, haze); else toast('This way isn\'t open yet');
 }
 
 /* ---------- the button and the list ---------- */

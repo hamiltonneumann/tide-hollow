@@ -1,12 +1,15 @@
 // Doing business with someone in an area: buying and selling, a meal, a healing hand, a stronger blade, hired help.
 import { game } from '../core/state';
 import { store } from '../save/store';
-import { ICON, INAME } from '../ui/icons';
+import { ICON, INAME, keyIcon } from '../ui/icons';
+import { keyId } from '../core/locks';
+import { addKey, keyNamed, keysHeld } from './keyring';
+import { conditions, mend, mendPrice } from '../core/wear';
 import { wearIcon } from '../entities/emotes';
 import { OUTFITS, WEAR } from '../entities/appearance';
 import { unlockOutfit, unlockWear } from '../entities/thomas';
 import { gainCoins, healMe, hpFull, feast } from '../entities/combat';
-import { bagOf as bag, equip, freeSlot, packStraightOn, renderBag, takeItem } from '../ui/inventory';
+import { bagOf as bag, equip, freeSlot, packStraightOn, pullWear, renderBag, takeItem } from '../ui/inventory';
 import { isPack } from '../core/packs';
 import { openModal, closeModals } from '../ui/modals';
 import { toast } from '../entities/critters';
@@ -30,8 +33,8 @@ const FOOD: Record<string, string> = {
   cake: art('<path d="M5 15h22v11H5z" fill="#ffe08a"/><path d="M5 15c0-5 22-5 22 0v2c-2 3-4 0-6 1s-3 2-5 0-3 1-5 0-4 1-6-1z" fill="#fffaf0"/><circle cx="16" cy="8" r="2.6" fill="#e8505b"/>'),
 };
 const HEART = art('<path d="M16 27C6 20 4 15 5 11c2-5 8-5 11 0 3-5 9-5 11 0 1 4-1 9-11 16z" fill="#ff5d6c"/>'), ANVIL = art('<path d="M4 10h24c-1 5-5 6-8 6v5l4 4H9l4-4v-5c-4 0-8-2-9-6z" fill="#8a94a3"/><path d="M8 10h20" stroke="#dfe6ef"/>');
-export const wareName = (k: string): string => { const [t, a, b] = k.split(':'); if (fishOf(k)) return fishName(k); return t === 'o' ? OUTFITS[a]?.name || k : t === 'w' ? WEAR[a]?.[b] || k : DISHES[k]?.n || INAME[k] || k; };
-function icon(k: string): string { if (fishOf(k)) return fishIcon(k); const [t, a, b] = k.split(':'); if (t === 'o') { const o = OUTFITS[a]; return o ? wearIcon('shirt', o.wear.shirt, o.cols.topC) : ''; } if (t === 'w') return wearIcon(a, b, '#4d9bff'); return FOOD[k] || ICON[k] || ''; }
+export const wareName = (k: string): string => { const [t, a, b] = k.split(':'); if (fishOf(k)) return fishName(k); if (keyId(k)) return keyNamed(k)!.n; return t === 'o' ? OUTFITS[a]?.name || k : t === 'w' ? WEAR[a]?.[b] || k : DISHES[k]?.n || INAME[k] || k; };
+function icon(k: string): string { if (fishOf(k)) return fishIcon(k); if (keyId(k)) return keyIcon(keyNamed(k)!.c); const [t, a, b] = k.split(':'); if (t === 'o') { const o = OUTFITS[a]; return o ? wearIcon('shirt', o.wear.shirt, o.cols.topC) : ''; } if (t === 'w') return wearIcon(a, b, '#4d9bff'); return FOOD[k] || ICON[k] || ''; }
 
 /** Weapons you can have made stronger, and how many times yours has been. */
 const WEAPONS = [...MERC_WK, 'bow'];
@@ -39,7 +42,7 @@ const upOf = (k: string): number => (game.P as any).up?.[k] | 0;
 const save = () => store.set('th_player', game.P);
 const coins = () => game.P.coins || 0;
 function pay(p: number): boolean { if (coins() < p) { toast('You need ' + (p - coins()) + ' more coins'); sfx('tap', .8, .6); return false; } if (p) gainCoins(-p); sfx('tap', 1, 1.5); return true; }
-const owned = (k: string): boolean => { const [t, a, b] = k.split(':'), w = game.P.ward || {}; if (t === 'o') return !!OUTFITS[a] && Object.entries(OUTFITS[a].wear).every(([s, id]) => (w[s] || []).includes(id)); return t === 'w' && (w[a] || []).includes(b); };
+const owned = (k: string): boolean => { if (keyId(k)) return keysHeld(keyId(k)) > 0; const [t, a, b] = k.split(':'), w = game.P.ward || {}; if (t === 'o') return !!OUTFITS[a] && Object.entries(OUTFITS[a].wear).every(([s, id]) => (w[s] || []).includes(id)); return t === 'w' && (w[a] || []).includes(b); };
 
 let box: HTMLElement | null = null, tab: 'buy' | 'sell' = 'buy';
 function row(pic: string, name: string, about: string, price: number, label: string, fn: () => void, off = ''): HTMLElement {
@@ -58,6 +61,10 @@ function draw(n: LiveNpc, w: Work): void {
   if (w.job === 'shop' && tab === 'sell' && w.buying) sellRows(list, w.buys, again);
   else {
     if (w.job === 'smith' && w.upMax > 0) for (const k of WEAPONS.filter(k => bag().includes(k))) { const u = upOf(k), full = u >= w.upMax; list.append(row(ANVIL, 'Sharpen your ' + INAME[k].toLowerCase(), u ? 'Now +' + Math.round(u * UP_STEP * 100) + '% damage' + (full ? '' : ', next +' + Math.round((u + 1) * UP_STEP * 100) + '%') : '+' + Math.round(UP_STEP * 100) + '% damage', w.up, 'Upgrade', () => { if (upOf(k) >= w.upMax || !pay(w.up)) return; const P = game.P as any; P.up = { ...(P.up || {}), [k]: upOf(k) + 1 }; save(); sfx('whack', 1, 1.9); toast('Your ' + INAME[k].toLowerCase() + ' hits harder now!'); again(); }, full ? 'Best' : '')); }
+    if (w.job === 'smith') for (const k of WEAPONS) {
+      const n = bag().filter(q => q === k).length, c = n ? conditions(game.P.wear, k, n)[0] : 1; if (c >= 1) continue; const cost = mendPrice(game.P.wear, k, n, w.fix);
+      list.prepend(row(ICON[k] || ANVIL, 'Mend your ' + INAME[k].toLowerCase(), c <= 0 ? 'Broken' : Math.max(1, Math.round(c * 100)) + '% left', cost, 'Mend', () => { if (!pay(cost)) return; game.P.wear = mend(game.P.wear, k); save(); renderBag(); sfx('whack', 1, 1.7); toast('Your ' + INAME[k].toLowerCase() + ' is as good as new!'); again(); }));
+    }
     if (sells) for (const q of w.wares) list.append(row(icon(q.k), wareName(q.k), fishOf(q.k) ? '+' + fishFood(q.k).hp + ' health to eat' : '', q.p, 'Buy', () => buy(q, again), owned(q.k) ? 'Owned' : ''));
     if (w.job === 'cook') for (const q of w.wares) { const hp = q.hp || 0, en = q.en || 0; list.append(row(icon(q.k), wareName(q.k), [hp ? '+' + hp + ' health' : '', en ? en + ' s without tiring' : ''].filter(Boolean).join(', ') || 'Tasty', q.p, 'Eat', () => { if (!en && hp && hpFull()) { toast('You\'re already at full health'); return; } if (!pay(q.p)) return; if (hp) healMe(hp); if (en) feast(en); again(); })); }
     if (w.job === 'heal') list.append(row(HEART, 'Heal me', hpFull() ? 'You\'re already at full health' : 'All your health back', w.fee, 'Heal', () => { if (hpFull() || !pay(w.fee)) return; healMe(1e5); closeModals(); }, hpFull() ? 'Healthy' : ''));
@@ -70,6 +77,7 @@ function buy(q: Ware, again: () => void): void {
   const [t, a, b] = q.k.split(':');
   if (t === 'o' || t === 'w') { if (owned(q.k) || !pay(q.p)) return; if (t === 'o') unlockOutfit(a); else unlockWear(a, b); again(); return; }
   if (fishOf(q.k)) { if (coins() < q.p) { pay(q.p); return; } if (!addFish(q.k)) { toast('Your fish basket is full'); return; } pay(q.p); toast('You bought: ' + fishName(q.k)); again(); return; }
+  if (keyId(q.k)) { if (!owned(q.k) && pay(q.p) && addKey(q.k)) { toast('You bought: ' + wareName(q.k)); again(); } return; }
   if (!INAME[q.k]) return; if (freeSlot() < 0 && !packStraightOn(q.k)) { toast(game.P.pack ? 'Your backpack is full' : 'Your pockets are full'); return; }
   if (!pay(q.p)) return; takeItem(q.k); toast('You bought: ' + INAME[q.k]); again();
 }
@@ -79,8 +87,9 @@ function sellRows(list: HTMLElement, buys: Ware[], again: () => void): void {
     const fish = !!fishOf(q.k), have = fish ? game.P.fish?.[q.k] || 0 : q.k === 'fruit' ? (game.P.inv.includes('fruit') ? game.P.fruit || 0 : 0) : game.P.inv.filter(k => k === q.k).length; if (!have) continue;
     list.append(row(icon(q.k), wareName(q.k), have > 1 ? 'You have ' + have : '', q.p, 'Sell', () => {
       if (fish) { if (!takeFish(q.k)) return again(); gainCoins(q.p); sfx('tap', 1, 1.8); again(); return; }
-      const i = game.P.inv.indexOf(q.k); if (i < 0) return again(); if (isPack(q.k) && (game.P.packInv || []).some(Boolean)) { toast('Empty it first'); return; }
-      if (q.k === 'fruit' && (game.P.fruit || 0) > 1) game.P.fruit = (game.P.fruit || 0) - 1; else { if (game.P.eq === q.k && game.P.inv.filter(k => k === q.k).length < 2) equip(null); game.P.inv[i] = null; if (q.k === 'fruit') game.P.fruit = 0; if (WEAPONS.includes(q.k) && !bag().includes(q.k) && upOf(q.k)) { const P = game.P as any; P.up = { ...P.up }; delete P.up[q.k]; } }
+      const i = game.P.inv.indexOf(q.k); if (i < 0) return again(); const n = game.P.inv.filter(k => k === q.k).length, all = bag().filter(k => k === q.k).length, best = conditions(game.P.wear, q.k, all).at(-1) ?? 1; if (WEAPONS.includes(q.k) && best <= 0) { toast('It\'s broken. Have it mended first.'); return; }
+      if (isPack(q.k) && (game.P.packInv || []).some(Boolean)) { toast('Empty it first'); return; }
+      if (q.k === 'fruit' && (game.P.fruit || 0) > 1) game.P.fruit = (game.P.fruit || 0) - 1; else { if (game.P.eq === q.k && n < 2) equip(null); pullWear(q.k, all - 1); game.P.inv[i] = null; if (q.k === 'fruit') game.P.fruit = 0; if (WEAPONS.includes(q.k) && !bag().includes(q.k) && upOf(q.k)) { const P = game.P as any; P.up = { ...P.up }; delete P.up[q.k]; } }
       save(); gainCoins(q.p); renderBag(); sfx('tap', 1, 1.8); again();
     }));
   }

@@ -111,7 +111,7 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
 $('#act').addEventListener('click',()=>doAction());
 export function shakeTree(t: any){t.shake=.6}
 export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;if(missionOn()){talkThomas();return}if(game.hall)return;if(game.hp){hpConfirm();return}if(game.mapOpen){closeMap();return}if(riding()){rideAct();return}
- if(swordAction(!!(target&&!target.nohit&&!target.sign&&(target.cat||target.area||target.door||target.townhall||target.mail||target.seat||target.stand||target.board||target.desk))))return;/* sword out: the action button swings it */
+ if(swordAction(!!(target&&(target.area||!target.nohit&&!target.sign&&(target.cat||target.door||target.townhall||target.mail||target.seat||target.stand||target.board||target.desk)))))return;/* sword out: the action button swings it */
  if(target&&target.area){areaAct(target);return}
  {const dp=nearDrop();if(dp&&!(game.P.eq==='camera'&&game.me.c.camT>2.1)){pickUp(dp);return}}/* camera held but not raised still picks things up */
  if(poleOf(game.P.eq)&&!game.indoor){fishAct();return}/* a pole in your hands: cast, hook, reel in */

@@ -29,7 +29,10 @@ import { KINDS, ENEMIES, STARTS, SIZES, sizeOf, reach, enlarge, newId, startDoc,
 import { live, syncArea, npcApp, drawRim } from '../area/build';
 import { water } from '../world/island';
 import { CATS, catalogue, propMesh, propCols, canPeel, type Cat } from '../area/props';
-import { resetGot, endChat } from '../area/play';
+import { endChat } from '../area/play';
+import { resetGot } from '../area/keyring';
+import { GATES, hasDoor } from '../area/ways';
+import { KEY_COLS, MAX_KEYS, MAX_LOOT, keyCode, keyId, type Key, type Lock } from '../core/locks';
 import { G } from '../world/terrain';
 import { groundUnder, sculpt, ramp, begin, settle, showAll, paintCells, paintAll, dig, dry, flood, steepness, type LandTool, type WaterTool } from './terrain';
 import { el, button, buttons, slider, toggle, choose, text, number, lines, stepper, colour, palette, ask } from './ui';
@@ -66,6 +69,8 @@ const GIFTS: [string, string][] = [['', 'Nothing'], ...['sword', 'katana', 'grea
   ...Object.entries(WEAR).flatMap(([slot, set]) => Object.entries(set).filter(([id]) => WEAR_DEF[slot] !== id).map(([id, n]) => [`w:${slot}:${id}`, 'Clothes: ' + n] as [string, string]))];
 /** What a merchant can trade in: everything above, by its own name. */
 const GOODS: [string, string][] = [...GIFTS.slice(1), ['fruit', INAME.fruit || 'Fruit'], ...FISH_WARES.map(k => [k, 'Fish: ' + fishName(k)] as [string, string])];
+/** What an enemy can be set to leave. Its weapon isn't here: weapons drop by themselves now and then. */
+const LOOT: [string, string][] = GOODS.filter(([k]) => k !== 'fruit' && ![...MERC_WK, 'bow'].includes(k));
 const deg = (v: number) => Math.round(v * 180 / Math.PI) + '°', m1 = (v: number) => v + ' m', x1 = (v: number) => '×' + v;
 
 /* ---------- what's open ---------- */
@@ -294,7 +299,7 @@ function tap(g: { x: number; y: number }, p: THREE.Vector3 | null): void {
   if (S.tool === 'start') { Object.assign(d.start, { x: clamp(x, -lim() + 1, lim() - 1), z: clamp(z, -lim() + 1, lim() - 1) }); select({ k: 'start', i: 'start' }); }
   else if (S.tool === 'foe') { if (d.foes.reduce((n, f) => n + f.n, 0) >= max().foes) { toast('That\'s the most enemies an area can hold (' + max().foes + ')'); return; } d.foes.push({ ...S.foe, i, x, z, path: undefined, ...(S.foe.mv === 'path' ? { mv: 'area' as Move } : {}) }); select({ k: 'foe', i }); }
   else if (S.tool === 'npc') { if (d.npcs.length >= max().npcs) { toast('That\'s the most people an area can hold (' + max().npcs + ')'); return; } d.npcs.push(tidyNpc({ i, x, z, r: face, name: 'Islander', app: randomApp(), say: ['Hello there!'] })); select({ k: 'npc', i }); }
-  else if (S.tool === 'door') { if (d.doors.length >= max().doors) return; d.doors.push({ i, x, z, r: face, to: 'home', name: 'Way home', look: 'arch', col: '#8f6bff' }); select({ k: 'door', i }); }
+  else if (S.tool === 'door') { if (d.doors.length >= max().doors) return; d.doors.push({ i, x, z, r: face, to: 'home', name: 'Way home', look: 'arch', col: '#dfe6ff' }); select({ k: 'door', i }); }
   else if (S.tool === 'chest') { if (d.chests.length >= max().chests) return; d.chests.push({ i, x, z, r: face, coins: 10, item: '' }); select({ k: 'chest', i }); }
   else if (S.tool === 'zone') { if (d.zones.length >= max().zones) return; d.zones.push({ i, x, z, rad: 4, k: 'title', text: 'Somewhere new' }); select({ k: 'zone', i }); }
   changed();
@@ -441,7 +446,7 @@ const set = (f: () => void) => { f(); changed(false); }, fix = () => commit(), n
 const facing = (o: any) => slider('Turned', 0, 6.28, .05, (((o.r || 0) % 6.283) + 6.283) % 6.283, v => set(() => { o.r = v; }), fix, deg);
 function objPanel(b: HTMLElement, o: AreaObj): void {
   const p = catalogue()[o.k]; if (p?.text) b.append(text('What it says', o.t || '', 80, v => { o.t = v; }, '', () => changed()));
-  b.append(facing(o)); if (o.k !== 'o_bridge') b.append(slider('Size', .3, 4, .05, o.s || 1, v => set(() => { o.s = v; }), fix, x1)); b.append(slider('Height off the ground', -3, 15, .1, o.y || 0, v => set(() => { o.y = v; }), fix, m1)); if (p?.c) b.append(colour('Colour', o.c || p.c, c => now1(() => { o.c = c; }))); if (canPeel(o.k)) b.append(toggle('Peeling paint', !!o.w, v => now1(() => { if (v) o.w = true; else delete o.w; })));
+  b.append(facing(o)); if (o.k !== 'o_bridge') b.append(slider('Size', .3, 4, .05, o.s || 1, v => set(() => { o.s = v; }), fix, x1)); b.append(slider('Height off the ground', -3, 15, .1, o.y || 0, v => set(() => { o.y = v; }), fix, m1)); if (p?.c) b.append(colour('Colour', o.c || p.c, c => now1(() => { o.c = c; }))); if (hasDoor(o.k)) { b.append(choose('Its door leads to', [['', 'Nowhere, it\'s just for show'], ...wayList()], o.to || '', v => now1(() => { if (v) o.to = v; else { delete o.to; delete o.l; } }))); if (o.to) lockPanel(b, o); } if (GATES[o.k]) lockPanel(b, o); if (canPeel(o.k)) b.append(toggle('Peeling paint', !!o.w, v => now1(() => { if (v) o.w = true; else delete o.w; })));
 }
 /** How a person or an enemy gets about. rad is where their circle's size is kept. */
 function movePanel(b: HTMLElement, o: (AreaFoe | AreaNpc) & Route, rad: 'walk' | 'rad', placed: boolean, go: (f: () => void) => void): void {
@@ -462,19 +467,44 @@ function warePanel(b: HTMLElement, title: string, list: Ware[], from: [string, s
     const r = el('div', 'mkware'), nm = wareName(q.k), x = button('×', () => now1(() => { list.splice(i, 1); }), 'hot'); x.setAttribute('aria-label', 'Take ' + nm + ' off'); r.append(el('b', '', nm), num('Coins for ' + nm, q.p, 99999, v => { q.p = v; }), el('span', '', 'coins'), x); b.append(r);
     if (dishes) { const s = el('div', 'mkware sub'); s.append(num('Health from ' + nm, q.hp || 0, 1000, v => { q.hp = v; }), el('span', '', 'health'), num('Seconds of energy from ' + nm, q.en || 0, 600, v => { q.en = v; }), el('span', '', 's energy')); b.append(s); }
   });
-  const left = from.filter(([k]) => !list.some(q => q.k === k)); if (list.length < MAX_WARES && left.length) b.append(choose('Add', [['', 'Pick something…'], ...left], '', k => { if (k) now1(() => { list.push(make(k)); }); }));
+  const left = from.filter(([k]) => !list.some(q => q.k === k)); if (list.length < MAX_WARES && left.length) b.append(choose('Add', [['', 'Pick something…'], ...left], '', k => { if (k) now1(() => { const q = pickedKey(k); if (q) list.push(make(q)); }); })); for (const q of list) if (keyId(q.k)) keyEdit(b, keyId(q.k));
 }
+/* ---------- keys and locks ---------- */
+/** Every key there is: this area's, then the ones made in your other areas. */
+function allKeys(): Key[] { const out = [...(doc().keys || [])]; for (const r of rows) for (const k of (r as any).keys || []) if (!out.some(q => q.i === k.i)) out.push(k); return out; }
+/** Makes sure this area knows a key it's about to use, so players see its name and colour. */
+function useKey(id: string): void { const d = doc(), k = allKeys().find(q => q.i === id); if (!k || d.keys?.some(q => q.i === id)) return; if ((d.keys?.length || 0) >= MAX_KEYS) return; d.keys = [...(d.keys || []), { ...k }]; }
+function newKey(): string { const d = doc(), n = allKeys().length, k: Key = { i: newId().slice(-8), n: 'Key ' + (n + 1), c: KEY_COLS[n % KEY_COLS.length] }; if ((d.keys?.length || 0) >= MAX_KEYS) { toast('That\'s the most keys an area can hold'); return ''; } d.keys = [...(d.keys || []), k]; return k.i; }
+const NEW = 'k:new', keyRows = (): [string, string][] => [...allKeys().map(k => [keyCode(k.i), 'Key: ' + k.n] as [string, string]), [NEW, 'Key: make a new one…']];
+/** Whatever was picked from a list with keys in it, with a new key made if that was asked for. */
+function pickedKey(v: string): string { if (v === NEW) { const i = newKey(); return i ? keyCode(i) : ''; } if (keyId(v)) useKey(keyId(v)); return v; }
+/** A key's name and colour, wherever it's used. */
+function keyEdit(b: HTMLElement, id: string): void {
+  const k = doc().keys?.find(q => q.i === id); if (!k) return;
+  b.append(text('Name of this key', k.n, 24, v => { k.n = v; }, 'Crypt key', () => { k.n = k.n.trim() || 'Key'; changed(); side(); }), colour('Key colour', k.c, c => now1(() => { k.c = c; for (const L of live.values()) if (L.lock) L.sig = ''; }), KEY_COLS));
+}
+function giftPick(b: HTMLElement, label: string, v: string, fn: (v: string) => void): void { b.append(choose(label, [...GIFTS, ...keyRows()], v, q => now1(() => fn(pickedKey(q))))); if (keyId(v)) keyEdit(b, keyId(v)); }
+/** Who gets in. */
+function lockPanel(b: HTMLElement, o: { l?: Lock }): void {
+  const l = o.l, kinds: [string, string][] = [['', 'Nobody, it\'s open'], ['lv', 'Until they reach a level'], ['coin', 'Until they have enough coins'], ['key', 'Until they have a key']];
+  b.append(choose('Locked', kinds, l?.k || '', v => now1(() => { if (!v) delete o.l; else o.l = { k: v as Lock['k'], n: v === 'coin' ? 50 : 5, key: v === 'key' ? doc().keys?.[0]?.i || newKey() : '' }; }))); if (!l) return;
+  if (l.k === 'lv') b.append(number('Level they need', l.n, 1, 99999, v => { l.n = Math.round(v); changed(); }));
+  if (l.k === 'coin') b.append(number('Coins they need', l.n, 1, 99999, v => { l.n = Math.round(v); changed(); }), toggle('They pay the coins', !!l.pay, v => now1(() => { if (v) l.pay = true; else delete l.pay; })));
+  if (l.k === 'key') { b.append(choose('Which key', keyRows(), keyCode(l.key), v => now1(() => { l.key = keyId(pickedKey(v)) || l.key; }))); keyEdit(b, l.key); b.append(toggle('The key is used up', !!l.use, v => now1(() => { if (v) l.use = true; else delete l.use; })), el('p', '', 'Players can get this key from an enemy, a chest, a person or a merchant. Pick it there too.')); }
+  b.append(el('p', '', 'Once a player opens it, it stays open for them.'));
+}
+const wayList = (): [string, string][] => [['home', 'The player\'s island'], ...rows.filter(r => r.id !== S.id).map(r => [r.id, r.name + (r.pub ? '' : ' (not published yet)')] as [string, string])];
 const priceOf = (w: Work, k: string) => w.wares.find(q => q.k === k)?.p;
 function jobPanel(b: HTMLElement, d: AreaNpc): void {
   b.append(choose('Purpose', JOBS.map(j => [j.k, j.n + ': ' + j.d.toLowerCase()]), d.work?.job || '', v => now1(() => { d.work = v ? newWork(v as Job) : undefined; }))); const w = d.work; if (!w) return;
-  const nr = (label: string, k: 'fee' | 'mins' | 'up' | 'upMax' | 'hp' | 'dmg', lo: number, hi: number) => number(label, w[k], lo, hi, v => { w[k] = Math.round(v); changed(); });
+  const nr = (label: string, k: 'fee' | 'mins' | 'up' | 'upMax' | 'fix' | 'hp' | 'dmg', lo: number, hi: number) => number(label, w[k], lo, hi, v => { w[k] = Math.round(v); changed(); });
   if (w.job === 'shop') {
-    warePanel(b, 'Sells', w.wares, GOODS, k => ({ k, p: fishPrice(k) || poleOf(k)?.p || 25 }));
+    warePanel(b, 'Sells', w.wares, [...GOODS, ...keyRows()], k => ({ k, p: fishPrice(k) || poleOf(k)?.p || (keyId(k) ? 50 : 25) }));
     b.append(toggle('Buys from players', w.buying, v => now1(() => { w.buying = v; if (v && !w.buys.length) w.buys = w.wares.filter(q => !/:/.test(q.k)).map(q => ({ k: q.k, p: Math.floor(q.p / 2) })); }))); if (w.buying) { warePanel(b, 'Buys', w.buys, GOODS.filter(([k]) => fishOf(k) || !/:/.test(k)), k => ({ k, p: fishPrice(k) || Math.floor((priceOf(w, k) ?? 20) / 2) })); const rest = FISH_WARES.filter(k => !w.buys.some(q => q.k === k)); if (rest.length && w.buys.length + rest.length <= MAX_WARES) b.append(button('Buys every fish', () => now1(() => { w.buys.push(...rest.map(k => ({ k, p: fishPrice(k) }))); }))); if (w.buys.some(q => (priceOf(w, q.k) ?? 1e9) < q.p)) b.append(el('p', '', 'Careful: they pay more for something than they sell it for, so players could make endless coins.')); }
   }
   if (w.job === 'cook') warePanel(b, 'Menu', w.wares, Object.entries(DISHES).map(([k, q]) => [k, q.n]), k => ({ k, p: DISHES[k].p, hp: DISHES[k].hp, en: DISHES[k].en }), true);
   if (w.job === 'heal') b.append(nr('Price to heal (0 = free)', 'fee', 0, 99999));
-  if (w.job === 'smith') { warePanel(b, 'Sells', w.wares, GOODS.filter(([k]) => [...MERC_WK, 'bow'].includes(k)), k => ({ k, p: 60 })); b.append(el('h4', '', 'Upgrades'), nr('How many times each weapon can be upgraded', 'upMax', 0, 10)); if (w.upMax) b.append(nr('Price of each upgrade', 'up', 0, 99999), el('p', '', 'Each one adds ' + Math.round(UP_STEP * 100) + '% damage.')); }
+  if (w.job === 'smith') { warePanel(b, 'Sells', w.wares, GOODS.filter(([k]) => [...MERC_WK, 'bow'].includes(k)), k => ({ k, p: 60 })); b.append(el('h4', '', 'Repairs'), nr('Price to mend a broken weapon (0 = free)', 'fix', 0, 99999), el('p', '', 'Weapons wear out as players hit things. One that\'s only half worn costs half as much.'), el('h4', '', 'Upgrades'), nr('How many times each weapon can be upgraded', 'upMax', 0, 10)); if (w.upMax) b.append(nr('Price of each upgrade', 'up', 0, 99999), el('p', '', 'Each one adds ' + Math.round(UP_STEP * 100) + '% damage.')); }
   if (w.job === 'merc') b.append(nr('Price to hire', 'fee', 0, 99999), choose('Fights with', MERC_WK.map(k => [k, INAME[k] || k]), w.wk, v => now1(() => { w.wk = v; })), nr('Health', 'hp', 10, 5000), nr('Damage each hit', 'dmg', 1, 500), nr('Minutes they stay (0 = until sent home)', 'mins', 0, 240));
 }
 function foePanel(b: HTMLElement, f: AreaFoe): void {
@@ -484,6 +514,10 @@ function foePanel(b: HTMLElement, f: AreaFoe): void {
   b.append(slider('How many', 1, 8, 1, f.n, v => live1(() => { f.n = v; }), ok)); if (f.n > 1) b.append(slider('Spread out over', 0, 12, .5, f.rad, v => live1(() => { f.rad = v; }), ok, m1));
   const presets = [0, 15, 40, 120, 300, 900, 3600]; b.append(choose('Come back after', [['0', 'Never (once beaten, gone)'], ['15', '15 seconds'], ['40', '40 seconds'], ['120', '2 minutes'], ['300', '5 minutes'], ['900', '15 minutes'], ['3600', '1 hour'], ['x', 'My own time…']], presets.includes(f.rs) ? String(f.rs) : 'x', v => go(() => { f.rs = v === 'x' ? 60 : +v; if (v === 'x') f.rs = 61; }))); if (!presets.includes(f.rs)) b.append(number('Seconds until they\'re back', f.rs, 1, 86400, v => go(() => { f.rs = v; })));
   b.append(slider('Health', 10, 2000, 5, Math.min(2000, f.hp), v => live1(() => { f.hp = v; }), ok), slider('Damage', 0, 5, .1, f.dmg, v => live1(() => { f.dmg = v; }), ok, x1), slider('Speed', .3, 2, .05, f.spd, v => live1(() => { f.spd = v; }), ok, x1), slider('Sees you from', 2, 30, 1, f.see, v => live1(() => { f.see = v; }), ok, m1), slider('XP each', 0, 500, 5, f.xp, v => live1(() => { f.xp = v; }), ok), slider('Coins each, about', 0, 50, 1, f.coin, v => live1(() => { f.coin = v; }), ok), slider('Body size', .6, 3, .1, f.size, v => live1(() => { f.size = v; }), ok, x1));
+  const drops = f.drops || [], put = (l: typeof drops) => go(() => { if (l.length) f.drops = l; else delete f.drops; }); b.append(el('h4', '', 'Drops when beaten')); // always a new list: the next enemy placed starts from a copy of this one
+  drops.forEach((q, i) => { const r = el('div', 'mkware'), n = el('input'), x = button('×', () => put(drops.filter((_, j) => j !== i)), 'hot'), nm = wareName(q.k); n.type = 'number'; n.min = '1'; n.max = '100'; n.value = String(q.p); n.setAttribute('aria-label', 'Chance of ' + nm + ' in percent'); n.onchange = () => put(drops.map((d, j) => j === i ? { ...d, p: Math.round(clamp(+n.value || 1, 1, 100)) } : d)); x.setAttribute('aria-label', 'Take ' + nm + ' off'); r.append(el('b', '', nm), n, el('span', '', '% chance'), x); b.append(r); if (keyId(q.k)) keyEdit(b, keyId(q.k)); });
+  if (drops.length < MAX_LOOT) b.append(choose('Add', [['', 'Pick something…'], ...[...keyRows(), ...LOOT].filter(([k]) => !drops.some(q => q.k === k))], '', v => { const k = v && pickedKey(v); if (k) put([...drops, { k, p: keyId(k) ? 100 : 25 }]); }));
+  b.append(el('p', '', 'It also drops its weapon now and then, by itself.'));
   movePanel(b, f, 'walk', !isNew, go);
   b.append(choose('Who they are', RACES.map(r => [r.k, r.n]), f.race, v => go(() => { f.race = v; })), choose('Outfit', [['', 'What goes with their weapon'], ...Object.entries(OUTFITS).map(([k, o]) => [k, o.name] as [string, string])], f.fit || '', v => go(() => { f.fit = v; })), colour('Clothes', f.col, c => go(() => { f.col = c; }), ['#2a2630', '#8f2436', '#23456e', '#2f5d3a', '#5b3a7a', '#8a5a2b', '#e8e4dc', '#d9443b']), text('Name over their health bar', f.name, 24, v => { f.name = v; }, 'None', () => { if (!isNew) changed(); }));
   if (!isNew) b.append(el('p', '', 'The red ring is where they roam. The yellow ring is how far they see. "Never" lasts until everyone has left the area.'));
@@ -494,7 +528,7 @@ function npcPanel(b: HTMLElement, d: AreaNpc): void {
   b.append(text('Name', d.name, 20, v => { d.name = v || 'Islander'; }, '', () => changed()), lines('What they say (one line per page)', d.say, v => { d.say = v; }, 'Hello there!', () => changed()));
   jobPanel(b, d);
   b.append(choose('What they do', [['stand', 'Stand still'], ['walk', 'Walk about'], ['sit', 'Sit (on a seat if one is close)'], ['wave', 'Wave'], ['dance', 'Dance']], d.act, v => now1(() => { d.act = v as AreaNpc['act']; }))); if (d.act === 'walk') movePanel(b, d, 'rad', true, now1); else b.append(facing(d));
-  b.append(choose('Gives each player', GIFTS, d.gift, v => now1(() => { d.gift = v; }))); if (d.gift) b.append(el('p', '', 'Handed over once, after their last line.'));
+  giftPick(b, 'Gives each player', d.gift, v => { d.gift = v; }); if (d.gift) b.append(el('p', '', 'Handed over once, after their last line.'));
   b.append(el('h4', '', 'Looks'), button('Roll a random look', () => now1(() => { d.app = randomApp(); }), 'sky'), stepper('Kind', RACES.map(r => r.n), RACES.indexOf(R), i => now1(() => { d.app = randomApp(Math.random, RACES[i].k); for (const k of ['topC', 'botC', 'shoeC', ...Object.keys(WEAR)]) if (a[k]) d.app[k] = a[k]; })));
   if (human) { by('Hair', HAIRS, HAIRS.map(cap), 'hair'); b.append(colour('Hair colour', a.hairC, c => now1(() => { a.hairC = c; }), HAIRC), colourOnly('Skin', a.skin, SKIN, c => now1(() => { a.skin = c; }))); } else { step(R.k === 'chicken' ? 'Comb' : 'Ears', R.ears, 'ears'); step('Pattern', R.patterns.map(p => p.n), 'pattern'); step('Colours', R.pals.map((_, i) => 'Palette ' + (i + 1)), 'pal'); }
   step('Eyes', EYES, 'eyes'); step('Mouth', R.mouths, 'mouth');
@@ -505,10 +539,10 @@ function npcPanel(b: HTMLElement, d: AreaNpc): void {
 /** Swatches with no "any colour" box, for things that only come in a few. */
 function colourOnly(label: string, v: string, list: string[], fn: (c: string) => void): HTMLElement { const r = colour(label, v, fn, list); r.querySelector('input')?.remove(); return r; }
 function doorPanel(b: HTMLElement, d: AreaDoor): void {
-  b.append(choose('Leads to', [['', 'Nowhere yet'], ['home', 'The player\'s island'], ...rows.filter(r => r.id !== S.id).map(r => [r.id, r.name + (r.pub ? '' : ' (not published yet)')] as [string, string])], d.to, v => now1(() => { d.to = v; if (v && v !== 'home') { const r = rows.find(q => q.id === v); if (r) d.name = r.name; } })), text('Name above it', d.name, 28, v => { d.name = v; }, 'None', () => changed()));
-  b.append(pickB<AreaDoor['look']>([['arch', 'Archway'], ['cave', 'Cave'], ['none', 'Invisible']], d.look, k => { d.look = k; changed(); }), facing(d)); if (d.look === 'arch') b.append(colour('Glow', d.col, c => now1(() => { d.col = c; }))); b.append(el('p', '', 'Players walk into it to go through.'));
+  b.append(choose('Leads to', [['', 'Nowhere yet'], ...wayList()], d.to, v => now1(() => { d.to = v; if (v && v !== 'home') { const r = rows.find(q => q.id === v); if (r) d.name = r.name; } })), text('Name above it', d.name, 28, v => { d.name = v; }, 'None', () => changed()));
+  b.append(pickB<AreaDoor['look']>([['arch', 'Archway'], ['cave', 'Cave'], ['none', 'Invisible']], d.look, k => { d.look = k; changed(); }), facing(d)); if (d.look !== 'none') b.append(colour('Colour of the fog', d.col, c => now1(() => { d.col = c; }), ['#dfe6ff', '#ffffff', '#8f6bff', '#6fd3ff', '#7fe08a', '#ffc93c', '#ff8a8a', '#4a4452'])); lockPanel(b, d); b.append(el('p', '', 'Players walk into it to go through.'));
 }
-function chestPanel(b: HTMLElement, d: AreaChest): void { b.append(slider('Coins inside', 0, 500, 5, d.coins, v => { d.coins = v; }, () => changed()), choose('Item inside', GIFTS, d.item, v => now1(() => { d.item = v; })), facing(d)); }
+function chestPanel(b: HTMLElement, d: AreaChest): void { b.append(slider('Coins inside', 0, 500, 5, d.coins, v => { d.coins = v; }, () => changed())); giftPick(b, 'Item inside', d.item, v => { d.item = v; }); b.append(facing(d)); }
 function zonePanel(b: HTMLElement, d: AreaZone): void { b.append(pickB<AreaZone['k']>([['title', 'Show a title'], ['heal', 'Heal players']], d.k, k => { d.k = k; changed(); })); if (d.k === 'title') b.append(text('Title', d.text, 60, v => { d.text = v; }, 'Whispering Woods', () => changed())); b.append(slider('How wide', 1, 20, .5, d.rad, v => { d.rad = v; syncMarks(); }, () => changed(), m1)); }
 /** Making the area bigger. */
 function sizePanel(b: HTMLElement): void {

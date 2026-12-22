@@ -388,6 +388,8 @@ html.short #custom .cround{width:46px;height:46px}html.short #custom .ctab{width
 </style><style>/* areas */
 .exlist{display:grid;gap:8px;overflow:auto;min-height:0;flex:0 1 auto;touch-action:pan-y;padding:2px}.arow{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:0;padding:8px 14px;border:3px solid var(--ink);border-radius:16px;background:#fff}.arow b{font-size:18px;line-height:1.3}.arow small{font-weight:600;opacity:.7;line-height:1.25}.arow.home{background:var(--sun)}
 #reel{position:fixed;transform:translate(-50%,-50%);width:58px;height:58px;border-radius:50%;pointer-events:none;border:3px solid var(--ink);background:radial-gradient(circle,var(--cream) 52%,transparent 54%),conic-gradient(var(--c) var(--k),#fff8 0)}#reel.bite{width:auto;height:auto;border:0;background:none;font-weight:800;font-size:52px;line-height:1;color:#ffc93c;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;animation:bite .28s infinite alternate}#reel.hide{display:none}@keyframes bite{to{transform:translate(-50%,-62%) scale(1.18)}}
+#bag .wbar{position:absolute;left:4px;right:4px;bottom:3px;height:5px;border-radius:3px;border:1.5px solid var(--ink);background:linear-gradient(90deg,var(--c) var(--w),#fff 0)}#bag .wbr{position:absolute;inset:3px;pointer-events:none;background:linear-gradient(45deg,transparent 45%,#ff3b3b 45% 55%,transparent 55%),linear-gradient(-45deg,transparent 45%,#ff3b3b 45% 55%,transparent 55%);opacity:.85}
+#fadeBlk.haze{background:radial-gradient(circle at 50% 55%,#fff,var(--hz,#e8ecff) 70%);transition-duration:.6s}.atag.shut{background:#3a2342;color:#fff}
 #mFish .fbn{margin:2px 0 0;font-weight:700}#mFish .shrow .btn{padding:6px 10px;font-size:14px}
 .atag{position:fixed;transform:translate(-50%,-100%);background:var(--cream);border:2.5px solid var(--ink);border-radius:12px;padding:1px 10px;font-weight:800;font-size:15px;pointer-events:none;white-space:nowrap}.atag.dots{padding:0 9px 6px;line-height:.9;font-size:20px}
 #areaT{position:fixed;left:0;right:0;top:24%;text-align:center;z-index:4;pointer-events:none;opacity:0;transform:translateY(10px);transition:opacity .5s,transform .5s;color:#fff;text-shadow:0 3px 0 var(--ink),0 0 12px rgba(58,35,66,.6)}#areaT.on{opacity:1;transform:none}#areaT b{display:block;font-size:clamp(34px,calc(var(--gw)*.055),60px);line-height:1;font-weight:800;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill}#areaT span{font-weight:800;font-size:18px;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill}
@@ -444,7 +446,7 @@ html.short #custom .cround{width:46px;height:46px}html.short #custom .ctab{width
 <div id="markArrow" class="hide"><svg viewBox="0 0 40 40"><path d="M36 20 12 6l5 14-5 14z" fill="#e8505b" stroke="#3a2342" stroke-width="3" stroke-linejoin="round"/></svg><span></span></div>
 
 <div id="title" class="hide">
-  <div id="ver">v0.54.0</div>
+  <div id="ver">v0.55.0</div>
   <div id="logo"><h1>Tidehollow</h1><p>A cosy island, a few good friends</p></div>
   <div id="tcard" class="card">
     <div id="tMain">

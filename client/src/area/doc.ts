@@ -1,5 +1,6 @@
 // An area as it's saved: one JSON document, and the code that packs, unpacks and tidies it. Everything that comes from
 // the server goes through tidyDoc, so a damaged or older document can never break the game for players.
+import { tidyKeys, tidyLock, tidyLoot, type Key, type Lock, type Loot } from '../core/locks';
 import { tidyWork, tidyRoute, type Work, type Route } from './jobs';
 
 /** How big an area can be: cells (metres) along a side, and how much it can hold. Everything is measured from the middle, so a bigger size only adds land around the edge. */
@@ -26,12 +27,12 @@ export const ENEMIES: { k: EnemyKind; n: string; d: string }[] = [
 ];
 
 /** Something placed: a tree, a rock, a building, a bench... k names it in the catalogue (area/props.ts). */
-export interface AreaObj { i: string; k: string; x: number; z: number; y?: number; r?: number; s?: number; c?: string; t?: string; /** its paint is peeling */ w?: boolean }
+export interface AreaObj { i: string; k: string; x: number; z: number; y?: number; r?: number; s?: number; c?: string; t?: string; /** its paint is peeling */ w?: boolean; /** the area its door leads to ('home' = the island), for buildings */ to?: string; /** what it takes to get in, or through a gate */ l?: Lock }
 /** Where enemies appear. rs = seconds until a beaten one comes back, 0 = never. */
-export interface AreaFoe extends Route { i: string; x: number; z: number; k: EnemyKind; n: number; rad: number; rs: number; hp: number; dmg: number; spd: number; see: number; walk: number; xp: number; coin: number; size: number; race: string; col: string; name: string; /** outfit, '' = what goes with its weapon */ fit?: string }
+export interface AreaFoe extends Route { i: string; x: number; z: number; k: EnemyKind; n: number; rad: number; rs: number; hp: number; dmg: number; spd: number; see: number; walk: number; xp: number; coin: number; size: number; race: string; col: string; name: string; /** outfit, '' = what goes with its weapon */ fit?: string; /** what a beaten one can leave, besides its weapon */ drops?: Loot[] }
 export interface AreaNpc extends Route { /** what they do for a living (jobs.ts) */ work?: Work; i: string; x: number; z: number; r: number; name: string; app: any; say: string[]; act: 'stand' | 'walk' | 'sit' | 'dance' | 'wave'; rad: number; gift: string; size: number }
 /** A doorway to another area ('' = nowhere yet, 'home' = back to the island). */
-export interface AreaDoor { i: string; x: number; z: number; r: number; to: string; name: string; look: 'arch' | 'cave' | 'none'; col: string }
+export interface AreaDoor { i: string; x: number; z: number; r: number; to: string; name: string; look: 'arch' | 'cave' | 'none'; /** the colour of its haze */ col: string; l?: Lock }
 /** A treasure chest: each player opens it once. */
 export interface AreaChest { i: string; x: number; z: number; r: number; coins: number; item: string }
 /** Something that happens when you walk in: a title on screen, or a place that heals you. */
@@ -51,6 +52,8 @@ export interface AreaDoc {
   objs: AreaObj[]; foes: AreaFoe[]; npcs: AreaNpc[]; doors: AreaDoor[]; chests: AreaChest[]; zones: AreaZone[];
   /** Fences: "x,z" -> colour * 2 + direction, like the islands'. */
   fence: Record<string, number>;
+  /** The keys this area hands out or asks for. The same key can be in many areas. */
+  keys?: Key[];
 }
 /** Lines one person can say. */
 export const MAX_LINES = 12;
@@ -103,11 +106,13 @@ const id = (v: unknown) => /^[a-z0-9]{3,16}$/.test(String(v)) ? String(v) : newI
 export const reach = (n: number): number => n / 2 - .5;
 const BIG: number = SIZES[SIZES.length - 1].n;
 const at = (o: any, n = BIG) => ({ i: id(o.i), x: r2(clampN(o.x, -reach(n), reach(n), 0)), z: r2(clampN(o.z, -reach(n), reach(n), 0)) });
+/** Where a way in leads: an area's id, 'home', or '' for nowhere yet. */
+const goes = (v: unknown): string => /^[a-z0-9-]{0,20}$/.test(String(v ?? '')) ? String(v ?? '') : '';
 const turn = (v: unknown) => r2(clampN(v, -100, 100, 0) % (Math.PI * 2));
 
 export const tidyFoe = (o: any, n?: number): AreaFoe => ({ ...at(o, n), k: one(o.k, ENEMIES.map(e => e.k), 'sword'), n: Math.round(clampN(o.n, 1, 8, 1)), rad: r2(clampN(o.rad, 0, 12, 2)), rs: Math.round(clampN(o.rs, 0, 86400, 40)),
   hp: Math.round(clampN(o.hp, 1, 5000, 60)), dmg: r2(clampN(o.dmg, 0, 10, 1)), spd: r2(clampN(o.spd, .3, 2, 1)), see: r2(clampN(o.see, 2, 30, 9)), walk: r2(clampN(o.walk, 0, 15, 3.5)),
-  xp: Math.round(clampN(o.xp, 0, 1000, 15)), coin: Math.round(clampN(o.coin, 0, 50, 3)), size: r2(clampN(o.size, .6, 3, 1)), race: text(o.race || 'human', 12), col: colour(o.col, '#2a2630'), name: text(o.name, 24), ...(o.fit ? { fit: text(o.fit, 12) } : {}), ...tidyRoute(o, reach(n || BIG)) });
+  xp: Math.round(clampN(o.xp, 0, 1000, 15)), coin: Math.round(clampN(o.coin, 0, 50, 3)), size: r2(clampN(o.size, .6, 3, 1)), race: text(o.race || 'human', 12), col: colour(o.col, '#2a2630'), name: text(o.name, 24), ...(o.fit ? { fit: text(o.fit, 12) } : {}), ...(tidyLoot(o.drops).length ? { drops: tidyLoot(o.drops) } : {}), ...tidyRoute(o, reach(n || BIG)) });
 export const tidyNpc = (o: any, n?: number): AreaNpc => ({ ...at(o, n), r: turn(o.r), name: text(o.name, 20) || 'Islander', app: o.app && typeof o.app === 'object' && !Array.isArray(o.app) ? o.app : {}, say: (Array.isArray(o.say) ? o.say : []).map((t: unknown) => text(t, 180)).filter(Boolean).slice(0, MAX_LINES),
   act: one(o.act, ['stand', 'walk', 'sit', 'dance', 'wave'] as const, 'stand'), rad: r2(clampN(o.rad, 1, 15, 4)), gift: text(o.gift, 16), size: r2(clampN(o.size, .5, 3, 1)), ...tidyRoute(o, reach(n || BIG)), ...(tidyWork(o.work) ? { work: tidyWork(o.work) } : {}) });
 
@@ -121,12 +126,12 @@ export function tidyDoc(d: any): AreaDoc {
     time: Math.round(clampN(d.time, -1, 1439, -1)), sky: one(d.sky, ['', 'sunny', 'cloudy', 'rain', 'storm', 'fog'] as const, ''), ...(d.glow ? { glow: true } : {}),
     h: typeof d.h === 'string' ? d.h : '', g: typeof d.g === 'string' ? d.g : '', w: Array.isArray(d.w) ? d.w : [],
     start: { x: r2(clampN(s.x, -S, S, 0)), z: r2(clampN(s.z, -S, S, 0)), r: turn(s.r) },
-    objs: list(d.objs, max.objs, o => { const q: AreaObj = { ...at(o, n), k: text(o.k, 24) }; if (!q.k) return null; const y = r2(clampN(o.y, -5, 20, 0)), r = turn(o.r), sc = r2(clampN(o.s, .3, 4, 1)); if (y) q.y = y; if (r) q.r = r; if (sc !== 1) q.s = sc; if (o.c && colour(o.c, '')) q.c = o.c; if (o.t) q.t = text(o.t, 80); if (o.w) q.w = true; return q; }),
+    objs: list(d.objs, max.objs, o => { const q: AreaObj = { ...at(o, n), k: text(o.k, 24) }; if (!q.k) return null; const y = r2(clampN(o.y, -5, 20, 0)), r = turn(o.r), sc = r2(clampN(o.s, .3, 4, 1)); if (y) q.y = y; if (r) q.r = r; if (sc !== 1) q.s = sc; if (o.c && colour(o.c, '')) q.c = o.c; if (o.t) q.t = text(o.t, 80); if (o.w) q.w = true; if (o.to && goes(o.to)) q.to = goes(o.to); const l = tidyLock(o.l); if (l) q.l = l; return q; }),
     foes: list(d.foes, max.spawns, o => tidyFoe(o, n)), npcs: list(d.npcs, max.npcs, o => tidyNpc(o, n)),
-    doors: list(d.doors, max.doors, o => ({ ...at(o, n), r: turn(o.r), to: /^[a-z0-9-]{0,20}$/.test(String(o.to ?? '')) ? String(o.to ?? '') : '', name: text(o.name, 28), look: one(o.look, ['arch', 'cave', 'none'] as const, 'arch'), col: colour(o.col, '#8f6bff') })),
+    doors: list(d.doors, max.doors, o => ({ ...at(o, n), r: turn(o.r), to: goes(o.to), name: text(o.name, 28), look: one(o.look, ['arch', 'cave', 'none'] as const, 'arch'), col: colour(o.col, '#dfe6ff'), ...(tidyLock(o.l) ? { l: tidyLock(o.l) } : {}) })),
     chests: list(d.chests, max.chests, o => ({ ...at(o, n), r: turn(o.r), coins: Math.round(clampN(o.coins, 0, 500, 10)), item: text(o.item, 16) })),
     zones: list(d.zones, max.zones, o => ({ ...at(o, n), rad: r2(clampN(o.rad, 1, 20, 4)), k: one(o.k, ['title', 'heal'] as const, 'title'), text: text(o.text, 60) })),
-    fence,
+    fence, ...(tidyKeys(d.keys).length ? { keys: tidyKeys(d.keys) } : {}),
   };
 }
 
