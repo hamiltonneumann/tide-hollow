@@ -4,7 +4,8 @@ import { test, expect, type Page, type Browser } from '@playwright/test';
 
 async function open(page: Page, path = '/') {
   const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => { errors.push(e.message); console.log('page error:', e.message); });
+  page.on('websocket', (ws) => { ws.on('close', () => console.log('socket closed:', new URL(ws.url()).pathname)); ws.on('socketerror', (e) => console.log('socket error:', e)); });
   // keep the tests offline from Google
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
   await page.goto(path);
@@ -30,7 +31,11 @@ async function arrive(page: Page) {
     await expect(page.locator('#custom')).toBeHidden({ timeout: 1000 });
     await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 });
     await expect(page.locator('.modal:visible')).toHaveCount(0, { timeout: 1000 });
-  }).toPass({ timeout: 60_000 });
+  }).toPass({ timeout: 60_000 }).catch(async (e) => {
+    // say what was on screen: the CI log is often all there is to go on
+    const seen = await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 500)).catch(() => 'page gone');
+    throw new Error(`${(e as Error).message}\n\nOn screen: ${seen}`);
+  });
 }
 
 /** Puts a sword in the first pocket. */
@@ -67,7 +72,7 @@ test('sign up, make an island, play, leave and rejoin', async ({ page }) => {
 });
 
 async function player(browser: Browser, name: string, path = '/') {
-  const ctx = await browser.newContext({ viewport: { width: 1000, height: 600 } });
+  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } });
   const page = await ctx.newPage();
   const net = { binIn: 0, binOut: 0, kinds: new Set<string>() };
   page.on('websocket', (ws) => {
@@ -197,7 +202,7 @@ test('co-op: two players see and fight the same strangers', async ({ browser }) 
 });
 
 test('player traits: level up, spend skill points by holding Spend', async ({ browser }) => {
-  const ctx = await browser.newContext({ viewport: { width: 1000, height: 600 } }); const page = await ctx.newPage();
+  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }); const page = await ctx.newPage();
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
   await page.goto('/?debug');

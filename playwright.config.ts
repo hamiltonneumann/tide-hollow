@@ -12,10 +12,12 @@ export default defineConfig({
   expect: { timeout: 20_000 },
   retries: process.env.CI ? 1 : 0,
   workers: 1,
+  fullyParallel: true, // lets CI split the tests of one file between machines
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://127.0.0.1:${PORT}/`,
     trace: 'off',
+    viewport: { width: 844, height: 390 }, // an iPhone on its side: what the game is made for, and far less to draw on machines with no graphics card
     screenshot: 'only-on-failure',
     // WebGL in headless Chromium without a GPU
     launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] },
