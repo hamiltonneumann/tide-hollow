@@ -165,9 +165,10 @@ export function enlarge(d: AreaDoc, n: number, land: boolean): AreaDoc {
   const h0 = new Float32Array((o + 1) * (o + 1)), g0 = new Uint8Array(o * o), w0 = new Float32Array(o * o); unpackHeights(d.h, h0); unpackKinds(d.g, g0); unpackWater(d.w, w0);
   const W = n + 1, off = (n - o) / 2, h = new Float32Array(W * W), g = new Uint8Array(n * n), w = new Float32Array(n * n).fill(-99), far = land ? .3 : -1.9, blend = land ? 14 : 8;
   const near = (v: number, top: number) => Math.max(0, Math.min(top, v));
-  if (land && d.sea) { // the sea around the old coast would be left as a moat: it becomes a beach the new land joins on to
+  if (land && d.sea) { // the sea around the old coast would be left as a moat: it fills in, and the old beach grows over
     const seen = new Uint8Array(h0.length), q: number[] = []; for (let i = 0; i <= o; i++) q.push(i, o * (o + 1) + i, i * (o + 1), i * (o + 1) + o);
     while (q.length) { const k = q.pop()!; if (seen[k] || h0[k] > .05) continue; seen[k] = 1; h0[k] = .3; const i = k % (o + 1), j = (k - i) / (o + 1); if (i) q.push(k - 1); if (i < o) q.push(k + 1); if (j) q.push(k - o - 1); if (j < o) q.push(k + o + 1); }
+    for (let j = 0; j < o; j++) for (let i = 0; i < o; i++) { const k = j * (o + 1) + i; if (g0[j * o + i] === 1 && Math.min(h0[k], h0[k + 1], h0[k + o + 1], h0[k + o + 2]) < .32) g0[j * o + i] = 2; }
   }
   for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) {
     const a = i - off, b = j - off, p = near(a, o), q = near(b, o), e = Math.hypot(a - p, b - q), y = h0[q * (o + 1) + p];

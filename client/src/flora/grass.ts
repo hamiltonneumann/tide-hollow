@@ -32,16 +32,17 @@ export class Grass {
   private blade = blade(3);
   private mat = floraMat({ grass: true, wind: 1 });
   private chunks: (Chunk | null)[] = new Array(N * N).fill(null);
-  private blocks: Block[] = [];
+  /** What stands in each square. */
+  private blocks: Block[][] = [];
   private col = new THREE.Color();
   /** Blades tried per square metre. */
   constructor(private density: number) {}
 
   /** The island changed: work out which squares look different now. They regrow a few at a time in update(). */
   refresh(blocks: Block[]): void {
-    this.blocks = blocks;
+    this.blocks = Array.from({ length: N * N }, () => []); const sq = (v: number) => Math.max(0, Math.min(N - 1, Math.floor((v + GO) / CHUNK)));
+    for (const b of blocks) for (let j = sq(b.z - b.r); j <= sq(b.z + b.r); j++) for (let i = sq(b.x - b.r); i <= sq(b.x + b.r); i++) this.blocks[j * N + i].push(b);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const x0 = i * CHUNK - GO, z0 = j * CHUNK - GO;
       let h = 7, grass = false, plain = true;
       const mix = (v: number) => { h = Math.imul(h ^ v, 16777619); };
       for (let b = -1; b <= CHUNK; b++) for (let a = -1; a <= CHUNK; a++) {
@@ -51,7 +52,7 @@ export class Grass {
         mix(G.t[k] * 4096 + Math.round(G.gs[k] * 255) * 2 + (G.pd[k] ? 1 : 0));
         if (AREA.on) { mix(Math.round(G.y[k] * 40)); plain = false; } // hills: the blades follow the ground's height
       }
-      for (const q of this.near(x0, z0)) { mix(Math.round(q.x * 50)); mix(Math.round(q.z * 50)); mix(Math.round(q.r * 50)); mix(Math.round((q.s || 0) * 50)); }
+      for (const q of this.near(i, j)) { mix(Math.round(q.x * 50)); mix(Math.round(q.z * 50)); mix(Math.round(q.r * 50)); mix(Math.round((q.s || 0) * 50)); }
       const c = this.chunks[j * N + i];
       if (c) { c.want = grass ? h : 0; c.plain = plain; }
       else if (grass) {
@@ -63,13 +64,11 @@ export class Grass {
     }
   }
 
-  private near(x0: number, z0: number): Block[] {
-    return this.blocks.filter(b => b.x + b.r > x0 && b.x - b.r < x0 + CHUNK && b.z + b.r > z0 && b.z - b.r < z0 + CHUNK);
-  }
+  private near(i: number, j: number): Block[] { return this.blocks[j * N + i] || []; }
 
   private grow(ci: number, cj: number, chunk: Chunk): void {
     const x0 = ci * CHUNK - GO, z0 = cj * CHUNK - GO, tries = Math.floor(CHUNK * CHUNK * this.density), rand = mulberry((ci * 73856093) ^ (cj * 19349663) ^ 0x5bd1e995);
-    const offs = new Float32Array(tries * 4), params = new Float32Array(tries * 4), cols = new Uint8Array(tries * 3), list = this.near(x0, z0), c = this.col;
+    const offs = new Float32Array(tries * 4), params = new Float32Array(tries * 4), cols = new Uint8Array(tries * 3), list = this.near(ci, cj), c = this.col;
     let n = 0;
     for (let t = 0; t < tries && chunk.want; t++) {
       const x = x0 + rand() * CHUNK, z = z0 + rand() * CHUNK, r1 = rand(), r2 = rand(), r3 = rand(), r4 = rand(), r5 = rand(), r6 = rand();

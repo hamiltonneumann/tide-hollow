@@ -1,5 +1,6 @@
 /* The player (phase 2 split from main.ts, code moved verbatim): making your character, moving, swimming, the action button. */
 import * as THREE from 'three';
+import { solidsNear } from '../world/nearby';
 import { game } from '../core/state';
 import { scene } from '../render/scene';
 import { buildChar, setHeld, animChar, startAct } from './character';
@@ -41,7 +42,7 @@ export function baseY(o: any,dt: number){const sw=o.c.swim,ty=sw?(AREA.on?waterA
 export function jump(){if(!game.me||game.mode!=='play'||game.me.c.swim||game.P.eq==='camera'||game.hall||missionOn())return;if(game.me.sit){standUp();return}if(game.mapOpen){closeMap();return}if(tooTired())return;/* exhausted: no jumping either */
  if(game.me.jy>0){if(game.me.dbl)return;game.me.dbl=true;game.me.vy=8.2;game.me.c.air=0;game.me.c.jst='flip';NET.fx(1,1);return}
  game.me.vy=8.5;game.me.jy=.001;game.me.dbl=false;game.me.c.air=0;game.me.c.jst='kick';stopEmote();NET.fx(1,0)}
-export function resolve(x: number,z: number,r: number){for(const c of game.colliders){const dx=x-c.x,dz=z-c.z,d=Math.hypot(dx,dz),m=r+c.r;if(d<m&&d>1e-4){x=c.x+dx/d*m;z=c.z+dz/d*m}}return[x,z]}
+export function resolve(x: number,z: number,r: number){for(const c of solidsNear(x,z)){const dx=x-c.x,dz=z-c.z,d=Math.hypot(dx,dz),m=r+c.r;if(d<m&&d>1e-4){x=c.x+dx/d*m;z=c.z+dz/d*m}}return[x,z]}
 export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hallMe(dt);return}if(koHold(dt))return;let mx=0,mz=0;
  if(game.me!.sit){/* seated (hamilton): the walk keys / stick swing the over-the-shoulder camera; only the action button or jump stands you up */
   {let ax=0,az=0;if(keys.KeyA||keys.ArrowLeft)ax-=1;if(keys.KeyD||keys.ArrowRight)ax+=1;if(keys.KeyW||keys.ArrowUp)az-=1;if(keys.KeyS||keys.ArrowDown)az+=1;if(sticks.L){ax+=sticks.L.dx/50;az+=sticks.L.dy/50}

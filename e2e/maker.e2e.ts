@@ -31,6 +31,10 @@ test('world maker: build, undo, test and publish', async ({ browser }) => {
   await page.mouse.move(420, 300); await page.mouse.down(); await expect.poll(top).toBeGreaterThan(flat + .5); await page.mouse.up();
   await page.keyboard.press('Control+z');
   expect(await top()).toBeCloseTo(flat, 3);
+  // a bigger size adds land around the edge; undo takes it back
+  const cells = () => page.evaluate(() => (window as any).thMaker.doc().n); expect(await cells()).toBe(192);
+  await page.click('#mkTop .nm'); await page.click('#mkBody button:text-is("Large")'); await page.click('#mkAsk button:text-is("Flat grass")'); await expect.poll(cells).toBe(288);
+  await page.click('#mkTop button:text-is("Undo")'); await expect.poll(cells).toBe(192); expect(await top()).toBeCloseTo(flat, 1); await page.evaluate(() => Object.assign((window as any).thMaker.C, { dist: 34 })); await page.waitForTimeout(500);
   await page.click('[data-tool=place]'); await page.mouse.click(420, 300);
   await page.click('[data-tool=foe]'); await page.mouse.click(580, 260);
   await page.selectOption('#mkBody select >> nth=0', 'bow'); await page.selectOption('#mkBody select >> nth=1', '0');
@@ -61,7 +65,7 @@ test('areas: another player visits, fights, and comes home; only the maker can e
   const maker = (await call('/api/login', { guest_id: 'p_e2emaker' })).data.token;
   await call('/api/profile', { token: maker, username: 'Builder' });
   const foe = { k: 'sword', n: 1, rad: 0, hp: 60, walk: 0, see: 2 }, id = 'e2earea1', old = await call('/api/maker/get', { token: maker, id });
-  const doc = { name: 'Test Dell', blurb: 'For testing', listed: true, start: { x: 0, z: 0, r: 0 }, foes: [{ ...foe, i: 'foeback01', x: 0, z: 10, rs: 2 }, { ...foe, i: 'foegone01', x: 14, z: 0, rs: 0 }], objs: [{ i: 'boulder01', k: 'boulder', x: -6, z: 0 }] };
+  const doc = { name: 'Test Dell', blurb: 'For testing', n: 384, listed: true, start: { x: 150, z: 140, r: 0 }, /* a huge area, starting far from the middle */ foes: [{ ...foe, i: 'foeback01', x: 150, z: 150, rs: 2 }, { ...foe, i: 'foegone01', x: 164, z: 140, rs: 0 }], objs: [{ i: 'boulder01', k: 'boulder', x: -6, z: 0 }] };
   expect((await call('/api/maker/publish', { token: maker, id, doc, rev: old.data?.rev || 0 })).ok).toBe(true);
 
   const { ctx, page, errors, token } = await signedIn(browser, 'p_e2evisitor', 'Visitor');
@@ -75,6 +79,7 @@ test('areas: another player visits, fights, and comes home; only the maker can e
   }).toPass({ timeout: 60_000 });
   await page.click('#bExplore'); await page.locator(`[data-area="${id}"]`).click();
   await expect.poll(() => page.evaluate(() => (window as any).thDebug.foes.length)).toBe(2);
+  expect(await page.evaluate(() => (window as any).thDebug.game.me.pos.x)).toBeCloseTo(150, 0);
 
   // beat both: one comes back after its 2 seconds, the other never does
   const beat = async (n: number) => {
@@ -84,7 +89,7 @@ test('areas: another player visits, fights, and comes home; only the maker can e
     await expect(async () => { await page.evaluate((n) => { const D = (window as any).thDebug, f = D.foes[n], me = D.game.me; if (f.st !== 'dead') { me.pos.set(f.pos.x - Math.sin(f.yaw) * 1.6, me.pos.y, f.pos.z - Math.cos(f.yaw) * 1.6); me.yaw = f.yaw; f.hp = 1; } }, n); await page.keyboard.press('KeyE'); await expect.poll(() => page.evaluate((n) => (window as any).thDebug.foes[n].st, n), { timeout: 2500 }).toBe('dead'); }).toPass({ timeout: 30_000 });
   };
   await beat(1); await beat(0);
-  await page.evaluate(() => { const me = (window as any).thDebug.game.me; me.pos.set(-20, me.pos.y, -20); });
+  await page.evaluate(() => { const me = (window as any).thDebug.game.me; me.pos.set(130, me.pos.y, 120); });
   await expect.poll(() => page.evaluate(() => (window as any).thDebug.foes[0].st), { timeout: 90_000 }).not.toBe('dead');
   expect(await page.evaluate(() => (window as any).thDebug.foes[1].st)).toBe('dead');
 
