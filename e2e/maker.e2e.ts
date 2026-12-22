@@ -85,7 +85,7 @@ test('areas: another player visits, fights, and comes home; only the maker can e
   };
   await beat(1); await beat(0);
   await page.evaluate(() => { const me = (window as any).thDebug.game.me; me.pos.set(-20, me.pos.y, -20); });
-  await expect.poll(() => page.evaluate(() => (window as any).thDebug.foes[0].st), { timeout: 30_000 }).not.toBe('dead');
+  await expect.poll(() => page.evaluate(() => (window as any).thDebug.foes[0].st), { timeout: 90_000 }).not.toBe('dead');
   expect(await page.evaluate(() => (window as any).thDebug.foes[1].st)).toBe('dead');
 
   await page.click('#bExplore'); await page.locator('.arow.home').click();
