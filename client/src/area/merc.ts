@@ -23,7 +23,7 @@ import type { Work } from './jobs';
 export interface Merc { from: string; name: string; a: any; size: number; wk: string; hp: number; max: number; dmg: number; until: number }
 interface Ent { c: any; pos: THREE.Vector3; yaw: number; wk: string; key: string; cd: number; n: number; calm: number; ko: number; kb: { x: number; z: number } }
 /** How each blade is swung: its moves, seconds between swings, reach and size in the hand. */
-const HOW: Record<string, { pre: string; cd: number; reach: number; scale: number }> = { sword: { pre: 'sw', cd: .95, reach: 2, scale: 1.2 }, katana: { pre: 'sw', cd: 1.1, reach: 2.2, scale: 1.2 }, greatsword: { pre: 'sw', cd: 1.6, reach: 2.3, scale: 1.25 }, dual: { pre: 'dw', cd: .7, reach: 1.9, scale: 1.15 }, dagger: { pre: 'dg', cd: .55, reach: 1.7, scale: .7 } };
+const HOW: Record<string, { pre: string; cd: number; reach: number; scale: number }> = { sword: { pre: 'sw', cd: .95, reach: 2, scale: 1.2 }, katana: { pre: 'sw', cd: 1.1, reach: 2.2, scale: 1.2 }, greatsword: { pre: 'sw', cd: 1.6, reach: 2.3, scale: 1.25 }, cutlass: { pre: 'sw', cd: .85, reach: 1.95, scale: 1.2 }, dual: { pre: 'dw', cd: .7, reach: 1.9, scale: 1.15 }, dagger: { pre: 'dg', cd: .55, reach: 1.7, scale: .7 } };
 const REST = 20, ents = new Map<string, Ent>();
 export const myMerc = (): Merc | null => (game.P as any).merc || null;
 /** Is this person of the area out with you just now? */

@@ -1,7 +1,8 @@
 // Clothes from the themed packs (hamilton 2026-12-21): the knight's armour and crown, and the cowboy's hat, vest, chaps
-// and boots. Each function adds one piece to a character while buildChar (character.ts) puts it together.
+// and boots, and the pirate's hats, eye patch, coat, sailor shirt and boots. Each function adds one piece to a character while buildChar (character.ts) puts it together.
 import * as THREE from 'three';
 import { tm, mesh, SPH } from '../render/materials';
+import { headPt, headGeo } from './heads';
 
 const STEEL='#c3ccd8',MAIL='#8a94a3',GOLD='#ffc93c',LEATHER='#7a4a28';
 const darker=(c: string,k=.8)=>'#'+new THREE.Color(c).multiplyScalar(k).getHexString();
@@ -61,3 +62,40 @@ export function chaps(p: THREE.Group,s: number){const hide='#8a5a34',c=add(p,new
 export function cowboyBoot(sk: THREE.Group,m: THREE.Material,col: string){const dk=tm(darker(col,.6)),gold=tm(GOLD);add(sk,SPH,m,0,-.002,.012).scale.set(.078,.06,.155);const toe=add(sk,new THREE.ConeGeometry(.055,.09,12),m,0,-.014,.155);toe.rotation.x=Math.PI/2;toe.scale.z=.7;
  add(sk,new THREE.CylinderGeometry(.086,.074,.13,14),m,0,.07,-.035);const r=add(sk,new THREE.TorusGeometry(.086,.012,6,18),dk,0,.133,-.035,false);r.rotation.x=Math.PI/2;add(sk,box(.09,.05,.05),dk,0,-.045,-.095);const so=add(sk,new THREE.CylinderGeometry(.074,.074,.018,16),dk,0,-.05,.05);so.scale.z=1.5;
  const sp=add(sk,new THREE.CylinderGeometry(.036,.036,.012,6),gold,0,.015,-.165);sp.rotation.z=Math.PI/2;add(sk,box(.014,.014,.06),gold,0,.015,-.13)}
+
+/* ---------- pirate ---------- */
+/** A captain's hat: the brim folded up at the front and back into two points, edged in gold, with a skull and a feather. */
+export function captainHat(shape: THREE.Group,col: string,h: number){const g=new THREE.Group(),felt=darker(col,.42),gold=tm(GOLD),bone=tm('#fffaf0');g.position.set(0,h*.62,-.02);g.rotation.x=-.1;shape.add(g);
+ add(g,new THREE.SphereGeometry(1,26,12,0,Math.PI*2,0,Math.PI/2),tm(felt),0,0,0).scale.set(.46,.36,.42);
+ for(const s of[1,-1]){const N=24,P: number[]=[],I: number[]=[],top: THREE.Vector3[]=[];
+  for(let i=0;i<=N;i++){const f=(i/N-.5)*Math.PI,x=.76*Math.sin(f),z=s*.47*Math.cos(f)**.8,H=.09+(s>0?.37:.3)*Math.cos(f)**1.5;P.push(x*.86,-.04,z*.92,x,H,z*1.12);top.push(new THREE.Vector3(x,H,z*1.12));if(i<N){const a=i*2;I.push(a,a+2,a+1,a+1,a+2,a+3)}}
+  const b=new THREE.BufferGeometry();b.setAttribute('position',new THREE.Float32BufferAttribute(P,3));b.setAttribute('uv',new THREE.Float32BufferAttribute(new Array((N+1)*4).fill(0),2));b.setIndex(I);b.computeVertexNormals();add(g,b,two(felt),0,0,0);
+  add(g,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(top),40,.024,6),gold,0,0,0,false)}
+ const k=new THREE.Group();k.position.set(0,.2,.525);k.rotation.x=.1;g.add(k);for(const e of[-1,1]){const b=add(k,new THREE.CylinderGeometry(.014,.014,.25,6),bone,0,-.035,0,false);b.rotation.z=e*1.1;for(const f of[-1,1])add(k,SPH,bone,f*.115,-.035-e*f*.058,0,false).scale.setScalar(.024)}
+ add(k,SPH,bone,0,.03,.01).scale.set(.085,.078,.04);add(k,box(.08,.05,.05),bone,0,-.04,.015,false);for(const e of[-1,1])add(k,SPH,tm('#2a1d22'),e*.033,.03,.043,false).scale.set(.023,.026,.014);
+ const fe=new THREE.CatmullRomCurve3([new THREE.Vector3(.4,.1,.3),new THREE.Vector3(.5,.4,.12),new THREE.Vector3(.46,.56,-.16),new THREE.Vector3(.34,.5,-.42)]);for(let i=0;i<=8;i++){const q=fe.getPoint(i/8),r=.03+Math.sin(i/8*Math.PI)*.055;add(g,SPH,tm(i%2?col:darker(col,.88)),q.x,q.y,q.z,i<7).scale.set(r*.6,r,r*1.3)}}
+/** A spotted bandana tied at the back. */
+export function bandana(shape: THREE.Group,race: string,col: string){const K=1.15,TOP=1.16,m=two(col),dk=tm(darker(col)),wt=tm('#fffaf0');shape.add(mesh(headGeo(race,K,36,12,0,Math.PI*2,0,TOP),m));
+ const edge: THREE.Vector3[]=[];for(let i=0;i<32;i++)edge.push(headPt(race,i/32*Math.PI*2,TOP,K));add(shape,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge,true),64,.026,6,true),dk,0,0,0);
+ for(let i=0;i<20;i++){const p=headPt(race,i*2.4,.3+(i%4)*.2,K+.004),d=add(shape,SPH,wt,p.x,p.y,p.z,false);d.scale.set(.034,.034,.008);d.lookAt(d.position.clone().multiplyScalar(2))}
+ const b=headPt(race,Math.PI,TOP,K+.05);add(shape,SPH,dk,b.x,b.y,b.z).scale.set(.075,.06,.05);for(const e of[-1,1]){const t=add(shape,SPH,tm(col),b.x+e*.1,b.y-.13,b.z-.04);t.scale.set(.05,.15,.022);t.rotation.z=e*.5}}
+/** A black patch over one eye, with its strap running round the head. */
+export function eyePatch(shape: THREE.Group,race: string){const ink=tm('#2a2630'),fr=race==='frog',ea=fr?.51:.323,et=fr?1.25:race==='human'?1.555:1.49,s=fr?1.15:1,P: number[]=[],I: number[]=[],N=22;
+ const c=headPt(race,ea,et,1.1);P.push(c.x,c.y,c.z);for(let r=1;r<=2;r++)for(let i=0;i<N;i++){const q=i/N*Math.PI*2,w=r/2*s,p=headPt(race,ea+Math.cos(q)*.235*w,et+(Math.sin(q)*.27+(Math.sin(q)<0?.05:0))*w,r===1?1.085:1.03);P.push(p.x,p.y,p.z)}
+ for(let i=0;i<N;i++){const j=(i+1)%N;I.push(0,1+i,1+j,1+i,1+N+i,1+j,1+j,1+N+i,1+N+j)}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Array(P.length/3*2).fill(0),2));g.setIndex(I);g.computeVertexNormals();shape.add(mesh(g,two('#2a2630')));
+ const pts: THREE.Vector3[]=[];for(let i=0;i<40;i++){const a=i/40*Math.PI*2,q=Math.sin(ea-a);pts.push(headPt(race,a,et-.06-q*(q>0?.62:.1),1.035))}add(shape,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,true),80,.017,5,true),ink,0,0,0,false)}
+/** A long captain's coat in your top colour, open over a frilled shirt, with gold trim, big buttons and a wide belt. */
+export function pirateCoat(g: THREE.Group,col: string){const W=tm('#fffaf0'),gold=tm(GOLD),A=.5;add(g,new THREE.CylinderGeometry(.214,.254,.36,20),W,0,.58,0);ring(g,.125,.03,W,.795);
+ for(let i=0;i<4;i++){const f=add(g,SPH,W,0,.75-i*.062,.205+i*.011);f.scale.set(.062-i*.006,.032,.03)}
+ add(g,new THREE.CylinderGeometry(.232,.272,.36,24,1,true,A,Math.PI*2-A*2),two(col),0,.585,0);const sk=add(g,new THREE.CylinderGeometry(.272,.35,.25,24,1,true,A,Math.PI*2-A*2),two(col),0,.285,0);sk.name='';
+ add(g,new THREE.TorusGeometry(.35,.014,6,30,Math.PI*2-A*2),gold,0,.16,0,false).rotation.set(Math.PI/2,0,Math.PI/2+A);
+ for(const e of[-1,1]){const x=Math.sin(A)*e,z=Math.cos(A);for(const[r0,r1,y,l]of[[.234,.274,.585,.36],[.274,.352,.285,.25]]){const t=add(g,box(.03,l+.02,.02),gold,x*(r0+r1)/2,y,z*(r0+r1)/2,false);t.rotation.order='YXZ';t.rotation.set(-(r1-r0)/l,e*A,0)}
+  const lp=add(g,box(.085,.2,.02),tm(darker(col,.8)),e*.155,.68,.185);lp.rotation.set(-.1,e*.72,e*.12);for(const y of[.62,.53])add(g,SPH,gold,e*.19,y,.185+(.62-y)*.12,false).scale.set(.022,.022,.014);const st=add(g,box(.12,.035,.26),gold,e*.2,.785,0);st.rotation.z=-e*.3}
+ ring(g,.276,.028,tm('#3a2c34'),.42);add(g,box(.13,.1,.03),gold,0,.42,.297);add(g,box(.07,.045,.034),tm('#3a2c34'),0,.42,.3,false)}
+export function pirateArm(t: THREE.Group,col: string){add(t,new THREE.CylinderGeometry(.064,.09,.11,14),tm(darker(col,.8)),0,-.235,0);const r=add(t,new THREE.TorusGeometry(.078,.011,6,20),tm(GOLD),0,-.185,0,false);r.rotation.x=Math.PI/2;const f=add(t,new THREE.TorusGeometry(.066,.022,6,14),tm('#fffaf0'),0,-.298,0);f.rotation.x=Math.PI/2}
+/** A sailor's striped shirt, with a sash in your top colour. */
+export function sailorTop(g: THREE.Group,col: string){const st=tm(col);add(g,new THREE.CylinderGeometry(.211,.251,.38,22),tm('#fffaf0'),0,.565,0);for(let i=0;i<4;i++)ring(g,.218+i*.0095,.0145,st,.71-i*.078,false).scale.z=1.6;ring(g,.13,.024,st,.785);
+ ring(g,.252,.036,tm(darker(col,.8)),.415);for(const e of[0,1]){const t=add(g,box(.05,.17,.018),tm(darker(col,.8)),.15+e*.045,.31,.215-e*.018);t.rotation.set(-.1,.4,e?.25:-.05)}}
+/** Tall sea boots with the top folded over and a gold buckle. */
+export function seaBoot(sk: THREE.Group,m: THREE.Material,col: string){const dk=tm(darker(col,.62));add(sk,SPH,m,0,-.002,.02).scale.set(.083,.066,.155);const so=add(sk,new THREE.CylinderGeometry(.084,.086,.026,16),dk,0,-.05,.015);so.scale.z=1.75;
+ add(sk,new THREE.CylinderGeometry(.09,.076,.13,14),m,0,.06,-.035);add(sk,new THREE.CylinderGeometry(.116,.1,.07,16),tm(darker(col,.8)),0,.125,-.035);add(sk,box(.17,.026,.16),dk,0,.03,.02,false);add(sk,box(.055,.045,.02),tm(GOLD),0,.035,.105,false)}

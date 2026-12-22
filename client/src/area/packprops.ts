@@ -6,7 +6,8 @@ import { FB, FC, fPut, fCanvas } from '../render/furniture';
 import { swordMesh, greatswordMesh } from '../entities/sword';
 import type { Prop } from './props';
 
-interface Kit {
+/** The helpers props.ts shares with the packs. */
+export interface Kit {
   shade: (c: string, k: number) => string; cone: (r: number, h: number, n?: number) => THREE.BufferGeometry;
   lump: (q: THREE.Group, r: number, seed: number, c: string, x: number, y: number, z: number, squash?: number, detail?: number) => THREE.Mesh;
   sphere: (q: THREE.Group, c: any, x: number, y: number, z: number, sx: number, sy?: number, sz?: number, o?: any) => THREE.Mesh;
