@@ -14,6 +14,7 @@ import { signTex } from '../world/signs';
 import { blobGeometry } from '../flora/geometry';
 import { packProps } from './packprops';
 import { pirateProps } from './pirateprops';
+import { nightMat, GLASS, LAMPLIGHT, peel, isWall } from '../render/night';
 import type { AreaObj } from './doc';
 
 export type Cat = 'nature' | 'rocks' | 'build' | 'town' | 'props' | 'home' | 'light' | 'samurai' | 'castle' | 'cowboy' | 'pirate';
@@ -60,7 +61,9 @@ function tiled(q: THREE.Group, c: string, w: number, d: number, y: number, h: nu
   for (let i = 0; i < p.count; i++) { const t = .5 - p.getY(i), k = ridge + (1 - ridge) * Math.pow(t, 1.7), was = ridge + (1 - ridge) * t, corner = Math.abs(p.getX(i) * p.getZ(i)) / Math.max(.001, was * was / 4); p.setXYZ(i, p.getX(i) / was * k * w, p.getY(i) * h + corner * t * t * t * .16 * Math.min(1.5, w * .4), p.getZ(i) / was * k * d); }
   g.computeVertexNormals(); fPut(q, g, c, 0, y + h / 2, 0); fPut(q, FB(w * ridge + .1, .12, d * ridge + .1), shade(c, .8), 0, y + h + .02, 0);
 }
-const lit = (q: THREE.Group, geo: THREE.BufferGeometry, c: string, x: number, y: number, z: number) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: c })); m.position.set(x, y, z); m.userData.noFelt = true; q.add(m); return m; };
+/** This colour is a window: glass by day, lamplight at night. Any other is a lamp or a fire, and always shines. */
+const PANE = '#ffe08a';
+const lit = (q: THREE.Group, geo: THREE.BufferGeometry, c: string, x: number, y: number, z: number) => { const m = new THREE.Mesh(geo, c === PANE ? nightMat(GLASS, LAMPLIGHT) : new THREE.MeshBasicMaterial({ color: c })); m.position.set(x, y, z); m.userData.noFelt = true; q.add(m); return m; };
 const sway = (g: THREE.Object3D, t: number) => { let i = 0; g.traverse(o => { if (o.name === 'sway') { o.rotation.z = Math.sin(t * 1.5 + g.position.x + i) * .07; i++; } }); };
 const WOOD = '#8b5a3c', INK = '#3a2c34', PAPER = '#fff6e2', GOLD = '#ffc93c';
 
@@ -189,14 +192,20 @@ function slim(g: THREE.Group): THREE.Group {
   const b = mesh(body, feltMat(TREE_M, 1.5)), l = new THREE.Mesh(line, olMat); l.userData.isOl = b.userData.ol = true; b.userData.noFelt = true; b.add(l); g.add(b);
   return g;
 }
+const walls: Record<string, boolean> = {};
+/** Whether a thing has painted walls that can peel. */
+export function canPeel(k: string): boolean {
+  const p = catalogue()[k]; if (!p?.make || !['town', 'cowboy', 'pirate', 'samurai'].includes(p.cat)) return false; if (k in walls) return walls[k];
+  let n = 0; p.make(p.c || '', mulberry(1), { i: 'x', k, x: 0, z: 0, t: 'x' }).traverse(o => { if ((o as THREE.Mesh).isMesh && isWall(o as THREE.Mesh)) n++; }); return walls[k] = n > 0;
+}
 const templates = new Map<string, THREE.Group>();
 /** The mesh for a placed thing. Ones that look the same share their shapes. */
 export function propMesh(o: AreaObj): THREE.Group | null {
   const p = catalogue()[o.k]; if (!p || !p.make) return null;
-  const c = o.c || p.c || '';
+  const c = o.c || p.c || '', worn = !!o.w && canPeel(o.k);
   if (p.solo && p.text) return slim(p.make(c, mulberry(hash(o.i)), o));
-  const kind = p.solo ? hash(o.i) % 6 : 0, key = o.k + '|' + c + '|' + kind; // rocks come in six shapes each, so a hillside of them can be drawn together
+  const kind = p.solo ? hash(o.i) % 6 : 0, key = o.k + '|' + c + '|' + kind + (worn ? '|w' : ''); // rocks come in six shapes each, so a hillside of them can be drawn together
   let t = templates.get(key);
-  if (!t) { t = p.make(c, mulberry(hash(o.k) + kind * 977), o); t = o.k.startsWith('f_') ? (addOutline(t), t) : slim(t); templates.set(key, t); }
+  if (!t) { t = p.make(c, mulberry(hash(o.k) + kind * 977), o); if (worn) peel(t, mulberry(hash(o.k))); t = o.k.startsWith('f_') ? (addOutline(t), t) : slim(t); templates.set(key, t); }
   return t.clone();
 }

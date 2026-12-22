@@ -1,5 +1,6 @@
 /* Building the island (phase 2 split from main.ts, code moved verbatim): water, trees, palms, the dock. */
 import * as THREE from 'three';
+import { NIGHT, WATER_FN, waterLight } from '../render/night';
 import { scene } from '../render/scene';
 import { game } from '../core/state';
 import { shapeF } from './terrain';
@@ -47,12 +48,13 @@ export function blob(r: number,h: number,mat: THREE.Material){const geo=new THRE
 /* the sea (hamilton 2026-12-07: "make it feel like water, alive"): lighter over shallows, little drifting glints, a foam line that breathes where it meets land (ponds too) */
 export const WU={uT:{value:0},uH:{value:null},uOn:{value:0},uGN:{value:GN}};
 export const water=(()=>{const g=new THREE.PlaneGeometry(320,320,1,1);g.rotateX(-Math.PI/2);const mt=new THREE.MeshToonMaterial({color:0x26c6da});
- mt.onBeforeCompile=sh=>{Object.assign(sh.uniforms,WU);
+ mt.onBeforeCompile=sh=>{Object.assign(sh.uniforms,WU,NIGHT);
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vW;').replace('#include <begin_vertex>','#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xz;');
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
 varying vec2 vW;uniform float uT,uOn,uGN;uniform sampler2D uH;
 float wh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-float wn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wh(i),wh(i+vec2(1,0)),f.x),mix(wh(i+vec2(0,1)),wh(i+vec2(1,1)),f.x),f.y);}`)
+float wn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wh(i),wh(i+vec2(1,0)),f.x),mix(wh(i+vec2(0,1)),wh(i+vec2(1,1)),f.x),f.y);}
+${WATER_FN}`).replace('#include <emissivemap_fragment>',waterLight('dep'))
    .replace('#include <color_fragment>',`#include <color_fragment>
   vec2 hu=vW/uGN+.5;float eg=min(min(hu.x,1.-hu.x),min(hu.y,1.-hu.y));float inG=smoothstep(0.,.12,eg*uGN/96.)*uOn;/* fades out toward the edge of the height map: no hard line in the open sea */
   float hg=texture2D(uH,(clamp(hu,0.,1.)*uGN*2.+.5)/(uGN*2.+1.)).r*2.-1.5;float dep=mix(3.,-.45-hg,inG);

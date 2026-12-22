@@ -6,6 +6,7 @@ import { mulberry, hash } from '../core/util';
 import { GN, GO } from '../world/ground';
 import { landY } from '../world/terrain';
 import { islandG, setDockPose, water, WU } from '../world/island';
+import { NIGHT, WATER_FN, waterLight } from '../render/night';
 import { makeGrid, makeTerrain, tree, palm, areaGrid, areaHeights, gPaint } from '../world/grid';
 import { OBJS, objMesh, objPrep, objCS } from '../world/objects';
 import { renderFence } from '../world/fence';
@@ -183,12 +184,13 @@ export function seatAll(x = 0, z = 0, r = 1e9): void { for (const L of live.valu
 const lakeMat = new THREE.MeshToonMaterial({ color: 0x26c6da });
 lakeMat.color = (water.material as THREE.MeshToonMaterial).color; // it takes the sea's colour, whatever the hour
 lakeMat.onBeforeCompile = sh => {
-  Object.assign(sh.uniforms, { uT: WU.uT });
+  Object.assign(sh.uniforms, { uT: WU.uT }, NIGHT);
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aD;varying float vD;varying vec2 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvD=aD;vW=(modelMatrix*vec4(position,1.)).xz;');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying float vD;varying vec2 vW;uniform float uT;
 float wh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-float wn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wh(i),wh(i+vec2(1,0)),f.x),mix(wh(i+vec2(0,1)),wh(i+vec2(1,1)),f.x),f.y);}`)
+float wn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wh(i),wh(i+vec2(1,0)),f.x),mix(wh(i+vec2(0,1)),wh(i+vec2(1,1)),f.x),f.y);}
+${WATER_FN}`).replace('#include <emissivemap_fragment>', waterLight('vD'))
     .replace('#include <color_fragment>', `#include <color_fragment>
   float n1=wn(vW*.18+vec2(uT*.05,uT*.03)),n2=wn(vW*.55-vec2(uT*.11,-uT*.07));float sh=smoothstep(1.1,.0,vD);
   diffuseColor.rgb*=mix(vec3(.9+n1*.12),vec3(1.25,1.2,1.06),sh*.65);

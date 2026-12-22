@@ -42,6 +42,7 @@ A cosy, landscape-only island game prototype. You create an account, build your 
 - Drawing less: ground and grass in squares, nothing behind a hill, and repeated objects in batches (`client/src/area/batch.ts`)
 - World maker: an editor for areas (`client/src/maker/`, a separate download), open only to the player ids in `MAKER_IDS` in `server/wrangler.jsonc`; the server checks on every request. Add `?maker` to the address to see your own player id
 - People with jobs: merchant (sells, and buys from players), cook, healer, blacksmith (sells and upgrades weapons) and mercenary (hired to fight beside you). What each job holds and how people and enemies move (auto, in a circle, along a path) is in `area/jobs.ts`, the shop window in `area/shop.ts`, hired help in `area/merc.ts`
+- Light and water: windows that light up at night, rippling light in shallow water, glowing water (a switch for each area), sunsets, roof tiles and peeling paint (a switch for each building). See `render/night.ts` and the sunset dome in `world/sky.ts`
 - Themed packs: objects, outfits and weapons that belong together, each its own category in the world maker (the samurai, castle, cowboy and pirate packs). Objects live in `area/props.ts` and `area/packprops.ts` and `area/pirateprops.ts`, clothes in `entities/packwear.ts`, backpack sizes in `core/packs.ts`
 
 ## Next steps
