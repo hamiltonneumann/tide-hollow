@@ -8,13 +8,13 @@ import { resolve } from '../entities/player';
 import { toast, puff, V } from '../entities/critters';
 import { wNow } from '../entities/thomas';
 import { gibberish, sfx } from '../audio/sound';
-import { landY, isSwim } from '../world/terrain';
+import { landY, groundY, isSwim } from '../world/terrain';
 import { cam, scene } from '../render/scene';
 import { gW, gH } from '../core/screen';
 import { namePill } from '../ui/chat';
 import { addDrop, freeSlot, takeItem } from '../ui/inventory';
 import { INAME } from '../ui/icons';
-import { AREA, type Live, type LiveNpc } from './state';
+import { AREA, waterAt, type Live, type LiveNpc } from './state';
 import type { AreaChest, AreaDoor, AreaObj } from './doc';
 import { live, npcs, openLid, showLock, lockTick } from './build';
 import { boatNear, getIn, riding } from './boats';
@@ -33,6 +33,9 @@ import { isHired } from './merc';
 import { legs, along } from './jobs';
 import { folkTick, folkSync, isGone, isScared, feet } from './folk';
 import { footing } from './perch';
+import { speech, talks } from './talk';
+import { workTick, workSync, workYaw } from './working';
+import { jobOf } from '../entities/tools';
 import { unlockOutfit, unlockWear } from '../entities/thomas';
 
 const near = (x: number, z: number) => Math.hypot(x - game.me!.pos.x, z - game.me!.pos.z);
@@ -58,18 +61,23 @@ loot.fn = (l: Loot[], at, mine) => {
 };
 
 /* ---------- talking ---------- */
-let chat: { n: LiveNpc; page: number; t: number } | null = null;
-function say(n: LiveNpc, page: number): void {
-  chat = { n, page, t: 0 }; const b = $('#bubble'), t = n.d.say[page] || '...';
-  b.innerHTML = ''; b.classList.add('named'); b.append(namePill(n.d.name, n.c.shirt), t); b.classList.toggle('more', page < n.d.say.length - 1 || !!n.d.work); b.classList.remove('hide');
+let chat: { n: LiveNpc; page: number; t: number; say: string[] } | null = null;
+/** Has this player already heard them out? Only kept for people who say their lines once. */
+const heard = (n: LiveNpc) => !!n.d.once && hasGot('s' + n.id);
+const has = (n: LiveNpc) => talks(n.d, hasGot(n.id), heard(n));
+/** Is there any point in going up to them? */
+const meets = (n: LiveNpc) => has(n) || !!n.d.work || (!!n.d.gift && !hasGot(n.id));
+function say(n: LiveNpc, page: number, all: string[]): void {
+  chat = { n, page, t: 0, say: all }; const b = $('#bubble'), t = all[page] || '...';
+  b.innerHTML = ''; b.classList.add('named'); b.append(namePill(n.d.name, n.c.shirt), t); b.classList.toggle('more', page < all.length - 1 || !!n.d.work); b.classList.remove('hide');
   gibberish(t, n.pos.x, n.pos.z);
 }
 export function endChat(): void { if (chat) { chat = null; $('#bubble').classList.add('hide'); } }
 export function talkTo(n: LiveNpc): void {
   const trade = () => { if (n.d.work) openShop(n); };
-  if (!chat || chat.n !== n) { if (!n.d.say.length && n.d.work) { present(n); return trade(); } return say(n, 0); }
-  if (chat.page < n.d.say.length - 1) return say(n, chat.page + 1);
-  endChat(); present(n); trade();
+  if (!chat || chat.n !== n) { const all = speech(n.d, hasGot(n.id), heard(n)); if (all.length) return say(n, 0, all); present(n); return trade(); }
+  if (chat.page < chat.say.length - 1) return say(n, chat.page + 1, chat.say);
+  endChat(); if (n.d.once && !heard(n)) setGot('s' + n.id); present(n); trade();
 }
 function present(n: LiveNpc): void { if (n.d.gift && !hasGot(n.id)) { setGot(n.id); give(n.d.gift); sfx('tap', 1, 1.5); } }
 
@@ -79,7 +87,7 @@ export function areaTarget(): AreaTarget | null {
   const me = game.me; if (!me || me.sit || riding() || game.indoor || game.hp) return null;
   let best: AreaTarget | null = null, bd = 99;
   const offer = (d: number, max: number, t: () => AreaTarget) => { if (d < max && d < bd) { bd = d; best = t(); } };
-  for (const n of npcs) if (!isGone(n.id) && !isScared(n.id) && !isHired(n.id) && Math.abs(n.pos.y - me.pos.y) < 3) offer(near(n.pos.x, n.pos.z), 1.6 + n.d.size * .9, () => ({ area: true, nohit: true, label: 'talk to ' + n.d.name, npc: n }));
+  for (const n of npcs) if (meets(n) && !isGone(n.id) && !isScared(n.id) && !isHired(n.id) && Math.abs(n.pos.y - me.pos.y) < 3) offer(near(n.pos.x, n.pos.z), 1.6 + n.d.size * .9, () => ({ area: true, nohit: true, label: (has(n) ? 'talk to ' : n.d.work ? 'trade with ' : 'greet ') + n.d.name, npc: n }));
   for (const L of live.values()) {
     if (L.kind === 'npc' && isHired(L.id)) continue;
     if (L.kind === 'chest' && !hasGot(L.id)) offer(near(L.x, L.z), 2, () => ({ area: true, nohit: true, label: 'open chest', chest: L }));
@@ -110,33 +118,43 @@ const lids = new Map<string, number>();
 
 /* ---------- each frame ---------- */
 const WALK = 1.15;
+const strolls = new Map<string, { key: string; pts: { x: number; z: number }[] }>();
+/** No deep water on the straight line between two spots. */
+function dry(x0: number, z0: number, x1: number, z1: number): boolean { const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / .5)); for (let i = 1; i <= n; i++) if (isSwim(x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n)) return false; return true; }
 /** Where someone who wanders is right now. It comes from the shared clock, so everyone sees them in the same place. */
-export function stroll(d: { i: string; x: number; z: number; rad: number }, t: number): { x: number; z: number; yaw: number; moving: boolean } {
+export function stroll(d: { i: string; x: number; z: number; rad: number; y?: number; wet?: boolean }, t: number): { x: number; z: number; yaw: number; moving: boolean } {
   const T = d.rad * 2 / WALK + 5, off = hash(d.i) % 1000 / 1000 * T, n = Math.floor((t + off) / T), u = t + off - n * T;
-  const spot = (k: number) => { const a = hash(d.i + ':' + k) % 6283 / 1000, r = d.rad * Math.sqrt(hash(k + '.' + d.i) % 1000 / 1000), x = d.x + Math.cos(a) * r, z = d.z + Math.sin(a) * r; return isSwim(x, z) || Math.abs(landY(x, z) - landY(d.x, d.z)) > r * .8 + .3 ? { x: d.x, z: d.z } : { x, z }; };
-  const a = spot(n), b = spot(n + 1), L = Math.hypot(b.x - a.x, b.z - a.z), k = L < .01 ? 1 : Math.min(1, u * WALK / L);
-  return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, yaw: Math.atan2(b.x - a.x, b.z - a.z), moving: k < 1 };
+  const free = d.wet || !!d.y || isSwim(d.x, d.z); // up on something, the edge stops them instead; put in the water, that's where they're meant to be
+  const spot = (k: number) => { const a = hash(d.i + ':' + k) % 6283 / 1000, r = d.rad * Math.sqrt(hash(k + '.' + d.i) % 1000 / 1000), x = d.x + Math.cos(a) * r, z = d.z + Math.sin(a) * r; return (!free && !dry(d.x, d.z, x, z)) || Math.abs(landY(x, z) - landY(d.x, d.z)) > r * .8 + .3 ? { x: d.x, z: d.z } : { x, z }; };
+  const key = [n, d.x, d.z, d.rad, free].join(); let leg = strolls.get(d.i);
+  if (!leg || leg.key !== key) { const a = spot(n), b = spot(n + 1); if (strolls.size > 600) strolls.clear(); strolls.set(d.i, leg = { key, pts: free || dry(a.x, a.z, b.x, b.z) ? [a, b] : [a, { x: d.x, z: d.z }, b] }); } // water in between: round by way of home, which both spots can reach
+  let go = u * WALK; const P = leg.pts;
+  for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], L = Math.hypot(b.x - a.x, b.z - a.z), yaw = Math.atan2(b.x - a.x, b.z - a.z); if (go < L) { const k = go / L; return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, yaw, moving: true }; } go -= L; if (i === P.length - 1) return { ...b, yaw, moving: false }; }
+  return { ...P[0], yaw: 0, moving: false };
 }
 const turn = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * Math.min(1, k);
 /** Where someone who walks about ought to be just now. */
 const walkSpot = (d: LiveNpc['d']) => d.mv === 'path' && d.path?.length ? along(legs(d), WALK, wNow() / 1000) : stroll(d.mv === 'auto' ? { ...d, rad: 4 } : d, wNow() / 1000);
 function npcTick(n: LiveNpc, dt: number): void {
-  n.c.g.visible = !isHired(n.id) && !isGone(n.id); if (!n.c.g.visible) return; // off with the player who hired them
+  n.c.g.visible = !isHired(n.id) && !isGone(n.id); if (!n.c.g.visible) { workTick(n, dt, false, 99); return; } // off with the player who hired them
   const me = game.mode === 'play' ? game.me : null, d = n.d, dist = me ? near(n.pos.x, n.pos.z) : 99, talking = !!chat && chat.n === n;
   const far = Math.hypot(n.pos.x - cam.position.x, n.pos.z - cam.position.z) > 55; if (far === !!n.c.g.parent) { if (far) scene.remove(n.c.g); else scene.add(n.c.g); }
-  if (folkTick(n, dt, () => d.act === 'walk' ? walkSpot(d) : { x: n.sit ? n.sit.x : d.x, z: n.sit ? n.sit.z : d.z })) { if (talking) endChat(); return; }
+  if (folkTick(n, dt, () => d.act === 'walk' ? walkSpot(d) : { x: n.sit ? n.sit.x : d.x, z: n.sit ? n.sit.z : d.z })) { if (talking) endChat(); workTick(n, dt, false, 99); return; }
   let moving = false;
   if (d.act === 'walk' && !talking) {
     const s = walkSpot(d), [x, z] = n.up ? [s.x, s.z] : resolve(s.x, s.z, .35), gap = Math.hypot(x - n.pos.x, z - n.pos.z);
     // after a chat they catch up at a brisk walk; from far off they're simply there
     const k = gap > 8 || far ? 1 : Math.min(1, WALK * (s.moving && gap < .3 ? 1.6 : 2) * dt / (gap || 1));
-    const nx = n.pos.x + (x - n.pos.x) * k, nz = n.pos.z + (z - n.pos.z) * k; moving = gap > .02 && (!n.up || footing(n.up, nx, nz)); /* up on a roof, they stop at the edge */ if (moving) { n.pos.x = nx; n.pos.z = nz; } n.pos.y = landY(n.pos.x, n.pos.z); n.x = n.pos.x; n.z = n.pos.z;
+    const nx = n.pos.x + (x - n.pos.x) * k, nz = n.pos.z + (z - n.pos.z) * k; moving = gap > .02 && (!n.up || footing(n.up, nx, nz)); /* up on a roof, they stop at the edge */ if (moving) { n.pos.x = nx; n.pos.z = nz; } n.pos.y = groundY(n.pos.x, n.pos.z); n.x = n.pos.x; n.z = n.pos.z;
     if (moving) n.yaw = turn(n.yaw, gap > .3 ? Math.atan2(x - n.pos.x, z - n.pos.z) : s.yaw, dt * 7);
   }
-  if (far) return;
+  if (far) { workTick(n, dt, false, 99); return; }
+  const job = jobOf(d.act), swim = !n.sit && !n.up && isSwim(n.pos.x, n.pos.z);
+  if (job) { if (talking) n.c.emote = null; else if (!n.c.emote && !n.c.act) n.pose(); if (n.face === undefined) n.face = workYaw(n, live.values()); }
   if (d.y && !n.sit) { n.pos.y = feet(n, dt); if (isGone(n.id)) return; }
-  if (!n.sit) { if (talking || (dist < 2.6 && !moving)) n.yaw = turn(n.yaw, Math.atan2(me!.pos.x - n.pos.x, me!.pos.z - n.pos.z), dt * 7); else if (d.act !== 'walk') n.yaw = turn(n.yaw, d.r, dt * 3); }
-  n.c.g.position.copy(n.pos); n.c.g.rotation.y = n.yaw; animChar(n.c, dt, moving, moving ? .45 : 0);
+  if (!n.sit) { if (talking || (dist < 2.6 && !moving && !job && has(n))) n.yaw = turn(n.yaw, Math.atan2(me!.pos.x - n.pos.x, me!.pos.z - n.pos.z), dt * 7); else if (d.act !== 'walk') n.yaw = turn(n.yaw, n.face ?? d.r, dt * 3); }
+  n.c.swim = swim; n.c.swimMove = moving; if (swim) n.pos.y = waterAt(n.pos.x, n.pos.z) - (.85 * (n.c.h || 1) - .1) * d.size;
+  n.c.g.position.copy(n.pos); n.c.g.rotation.y = n.yaw; animChar(n.c, dt, moving, moving ? .45 : 0); workTick(n, dt, !!job && !talking, dist);
 }
 
 const inZone = new Set<string>(); let healT = 0, armed = false, wasOn = false, cull = 0;
@@ -155,7 +173,7 @@ function labels(): void {
   if (on) for (const L of live.values()) {
     if (L.kind === 'door') { const d = AREA.doc!.doors.find(q => q.i === L.id); if (d && d.name && near(d.x, d.z) < 11) put(d.name, d.x, L.g.position.y + (d.look === 'none' ? 1.6 : 3.7), d.z, ''); if (d && d.l && !isOpen(d) && near(d.x, d.z) < 9) put(need(d.l), d.x, L.g.position.y + 2.15, d.z, 'shut'); }
     else if (L.way && L.way.o.l && !isOpen(L.way.o) && near(L.way.x, L.way.z) < 8) put(need(L.way.o.l), L.way.x, L.g.position.y + (L.way.gate ? 2.1 : 1.75) * (L.way.o.s || 1), L.way.z, 'shut');
-    else if (L.kind === 'npc') { const p = L as LiveNpc; if ((p.d.say.length || p.d.work) && !isHired(p.id) && !isGone(p.id) && !isScared(p.id) && !(chat && chat.n === p) && near(p.pos.x, p.pos.z) < 5) put('…', p.pos.x, p.pos.y + 2.15 * (p.c.h || 1) * p.d.size, p.pos.z, 'dots'); }
+    else if (L.kind === 'npc') { const p = L as LiveNpc; if (meets(p) && !isHired(p.id) && !isGone(p.id) && !isScared(p.id) && !(chat && chat.n === p) && near(p.pos.x, p.pos.z) < 5) put('…', p.pos.x, p.pos.y + 2.15 * (p.c.h || 1) * p.d.size, p.pos.z, 'dots'); }
   }
   for (let i = n; i < tags.length; i++) tags[i].className = 'atag hide';
 }
@@ -185,8 +203,8 @@ function sort(): void {
   const alone = drawTogether(many); for (const L of many) if (!alone.has(L)) L.g.visible = false;
 }
 export function areaTick(dt: number): void {
-  if (!AREA.on || !AREA.doc) { if (wasOn) { wasOn = false; endChat(); labels(); folkSync(); } return; }
-  wasOn = true; folkSync();
+  if (!AREA.on || !AREA.doc) { if (wasOn) { wasOn = false; endChat(); labels(); folkSync(); workSync([]); } return; }
+  wasOn = true; folkSync(); workSync(npcs);
   for (const n of npcs) npcTick(n, dt);
   if ((cull -= dt) <= 0) { cull = .15; sort(); }
   batchTick();

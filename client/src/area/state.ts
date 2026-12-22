@@ -9,6 +9,8 @@ export interface Deck { x: number; z: number; c: number; s: number; hu: number; 
 
 /** Something standing in the area right now. */
 export interface Live {
+  /** Which object it is, for objects. */
+  k?: string;
   id: string; sig: string; kind: 'obj' | 'npc' | 'door' | 'chest' | 'zone'; g: THREE.Object3D; x: number; z: number;
   /** Puts it back on the ground after the ground moved. */
   seat: () => void;
@@ -27,7 +29,7 @@ export interface Live {
   /** A way in: a building with a door that leads somewhere, or a gate with a lock, and the spot in front of it. */
   way?: { o: AreaObj; gate: boolean; x: number; z: number };
 }
-export interface LiveNpc extends Live { d: AreaNpc; c: any; pos: THREE.Vector3; yaw: number; sit: any; talk: number; /** what you bump into, unless they walk about */ col: any; /** back to sitting, dancing or waving */ pose: () => void; /** up on something, or on the way down (perch.ts); undefined until the area comes to life */ up?: Up | null }
+export interface LiveNpc extends Live { /** which way they face at their work, once it's been looked up */ face?: number; d: AreaNpc; c: any; pos: THREE.Vector3; yaw: number; sit: any; talk: number; /** what you bump into, unless they walk about */ col: any; /** back to sitting, dancing or waving */ pose: () => void; /** up on something, or on the way down (perch.ts); undefined until the area comes to life */ up?: Up | null }
 
 export const AREA = {
   /** True while an area (not an island) is the ground under your feet. */

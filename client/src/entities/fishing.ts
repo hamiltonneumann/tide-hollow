@@ -82,8 +82,12 @@ let cast: null | { ph: Phase; t: number; next: number; f: Fish; got: number; at:
 export const fishing = (): boolean => !!cast;
 export function stopFishing(tell = true): void { if (!cast) return; cast = null; dropLine('me'); show(); if (tell) NET.fx(13, 0); }
 /** The water in front of you, if a line would reach any. */
-function waterAhead(): { x: number; z: number } | null { const m = game.me!; for (const d of [5, 4, 3, 6.5, 2.2]) { const x = m.pos.x + Math.sin(m.yaw) * d, z = m.pos.z + Math.cos(m.yaw) * d; if (isSwim(x, z) && (!AREA.on || Math.abs(surface(x, z) - m.pos.y) < 5)) return { x, z }; } return null; }
+function waterAhead(): { x: number; z: number } | null { const m = game.me!; return waterFrom(m.pos, m.yaw); }
+export function waterFrom(pos: { x: number; y: number; z: number }, yaw: number): { x: number; z: number } | null { for (const d of [5, 4, 3, 6.5, 2.2]) { const x = pos.x + Math.sin(yaw) * d, z = pos.z + Math.cos(yaw) * d; if (isSwim(x, z) && (!AREA.on || Math.abs(surface(x, z) - pos.y) < 5)) return { x, z }; } return null; }
 const surface = (x: number, z: number): number => AREA.on ? waterAt(x, z) : -.45;
+/** One of an area's people casts, or reels in (area/working.ts). */
+export const folkLine = (id: string, c: () => Char, w: { x: number; z: number }): void => throwLine(id, c, w.x, surface(w.x, w.z), w.z);
+export const lineOut = (id: string): void => dropLine(id);
 const isSea = (x: number, z: number): boolean => AREA.on ? !!AREA.doc?.sea && waterAt(x, z) <= SEA_Y + .01 : !isPond(x, z);
 /** The action button with a pole in your hands: cast, hook, reel. */
 export function fishAct(): void {
@@ -111,7 +115,7 @@ function show(): void {
   ring.style.left = (V.x * .5 + .5) * gW() + 'px'; ring.style.top = (-V.y * .5 + .5) * gH() + 'px'; ring.style.setProperty('--k', clamp(cast.got, 0, 1) * 360 + 'deg'); ring.style.setProperty('--c', cast.got < .25 ? '#ff5d5d' : cast.got < .6 ? '#ffc93c' : '#4fd06a');
 }
 export function fishTick(dt: number): void {
-  for (const [id, l] of lines) { if (id !== 'me' && !game.bots.some(b => b.id === id && poleOf(b.c.heldK))) { dropLine(id); continue; } lineTick(l, dt); }
+  for (const [id, l] of lines) { if (id !== 'me' && !id.startsWith('npc:') && !game.bots.some(b => b.id === id && poleOf(b.c.heldK))) { dropLine(id); continue; } lineTick(l, dt); }
   for (let i = leaps.length - 1; i >= 0; i--) { const q = leaps[i]; q.t += dt; const u = Math.min(1, q.t / .7), h = q.c().g.position; q.g.position.set(q.from.x + (h.x - q.from.x) * u, q.from.y + (h.y + 1.1 - q.from.y) * u + Math.sin(u * Math.PI) * 1.8, q.from.z + (h.z - q.from.z) * u); q.g.rotation.set(q.t * 9, q.t * 5, 0); if (u >= 1) { scene.remove(q.g); puff(h.x, h.z, '#d9f3ff', 6); leaps.splice(i, 1); } }
   const m = game.me, l = lines.get('me'); if (!cast) return;
   if (!m || !l || game.mode !== 'play' || game.P.eq !== cast.pole || game.indoor || m.c.swim || m.jy > 0 || m.pos.distanceTo(cast.at) > .5) { stopFishing(); return; }
