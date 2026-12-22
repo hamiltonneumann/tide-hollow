@@ -9,6 +9,7 @@
 // sends where they are ten times a second, plus each thing they do (swing, dodge, draw...) as it happens. Everyone else
 // sends the hits they land. Each player checks the strangers' swings against themselves. XP orbs from a defeated
 // stranger appear only for the player who landed the last hit.
+import { stage } from '../render/stage';
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { scene, cam } from '../render/scene';
@@ -83,7 +84,7 @@ let campOf: string|null=null;
 const ME={feast:0,/* seconds of a good meal left: swings are free */tt:0,en:TUNE.enMax,enT:0,tired:false,wasTired:false,stun:0,hold:false,holdAt:0,exT:0,guard:false,pend:false,guarded:false,aiming:false,bowT:0,lowOn:false,lowWalk:0,combo:0,out:99,ko:0,lunge:null as null|{x:number;z:number;t:number;then?:()=>void;f?:Foe},lockF:null as null|Foe,slam:false,kb:{x:0,z:0}};
 export const combat={hitstop:0,ME};
 /** The most enemies an area sets out at once (area/doc.ts MAX.foes). */
-const MAX_FOES=40;
+const MAX_FOES=100;
 
 /* ---------- helpers ---------- */
 const ang=(a: number)=>Math.atan2(Math.sin(a),Math.cos(a));
@@ -449,7 +450,8 @@ export function onFoeMsg(m: any){const host=isHost();
  else if(m.h&&host){const[i,dmg,ux,uz,heavy,rg]=m.h,f=foes[i|0];if(f&&isFinite(dmg)&&dmg>0&&dmg<=400)hurtApply(f,dmg,+ux||0,+uz||0,!!heavy,String(m.by||''),!!rg)}
  else if(m.a&&host){const[x,z,y,acc]=m.a;if([x,z,y].every(isFinite))for(const f of foes)maybeDodge(f,x,z,y,clamp(+acc||0,0,99))}}
 let snapT=0;
-function snapshot(dt: number){snapT-=dt;if(snapT>0||!NET.on||!foes.length)return;snapT=.1;for(let o=0;o<foes.length;o+=30)send({...(o?{o}:{}),s:foes.slice(o,o+30).map(f=>[Math.round(f.pos.x*100),Math.round(f.pos.z*100),Math.round(ang(f.yaw)*100),Math.max(0,Math.round(f.hp)),ST.indexOf(f.st)])})}
+const sent: {key:string;t:number}[]=[];
+function snapshot(dt: number){snapT-=dt;if(snapT>0||!NET.on||!foes.length)return;snapT=.1;const t=performance.now();for(let o=0;o<foes.length;o+=30){const s=foes.slice(o,o+30).map(f=>[Math.round(f.pos.x*100),Math.round(f.pos.z*100),Math.round(ang(f.yaw)*100),Math.max(0,Math.round(f.hp)),ST.indexOf(f.st)]),key=JSON.stringify(s),was=sent[o/30];if(was&&was.key===key&&t-was.t<2000)continue;/* a group standing still says so every 2 s, not 10 times a second */sent[o/30]={key,t};send({...(o?{o}:{}),s})}}
 /** Another player runs the strangers: glide to where they say, play what they do. */
 function followTick(f: Foe,dt: number){const c=f.c;if(f.nx!=null&&f.nz!=null){const k=Math.min(1,dt*10),dx=f.nx-f.pos.x,dz=f.nz-f.pos.z;if(Math.hypot(dx,dz)>4){f.pos.x=f.nx;f.pos.z=f.nz}else{f.pos.x+=dx*k;f.pos.z+=dz*k}}
  if(f.nyaw!=null)f.yaw+=ang(f.nyaw-f.yaw)*Math.min(1,dt*12);if(f.dodge>0)f.dodge-=dt;c.tired=f.tired?Math.min(1,(c.tired||0)+dt*6):Math.max(0,(c.tired||0)-dt*4);
@@ -604,5 +606,5 @@ export function netSword(c: any,a: number){if(!c.sword)return;
  else if(a===8||a===9)c.exh=a===8}/* exhausted, or rested again: strangers press harder while you're spent *//* knocked out: strangers leave them be */
 
 /* add ?debug to the address to poke at fights from the browser console */
-if(location.search.includes('debug'))(window as any).thDebug={game,foes,combat,TUNE,pickFoe,FOE_EN,arm:(i: number,wk: FoeWeapon)=>{const f=foes[i];f.wk=wk;swordToBack(f.c);f.c.swBack.visible=wk!=='bow';f.c.swBack2.visible=wk==='dual';setHeld(f.c,wk==='bow'?'bow':null)},cam,healMe,popBirds,crit:()=>CRIT,swordAttack,drawSword,sheathe,view,gainXP,dropItem,ME:combat.ME,PRESS,actRelease,
+if(location.search.includes('debug'))(window as any).thDebug={game,stage,foes,combat,TUNE,pickFoe,FOE_EN,arm:(i: number,wk: FoeWeapon)=>{const f=foes[i];f.wk=wk;swordToBack(f.c);f.c.swBack.visible=wk!=='bow';f.c.swBack2.visible=wk==='dual';setHeld(f.c,wk==='bow'?'bow':null)},cam,healMe,popBirds,crit:()=>CRIT,swordAttack,drawSword,sheathe,view,gainXP,dropItem,ME:combat.ME,PRESS,actRelease,
  /* look at a character up close from angle a (radians around it) */orbit:(o: any,a: number,dist=3.2)=>{view.hook=o?(cm: any)=>{const p=o.c?o.c.g.position:o;cm.position.set(p.x+Math.sin(a)*dist,p.y+1.3,p.z+Math.cos(a)*dist);cm.lookAt(p.x,p.y+.75,p.z)}:null}};

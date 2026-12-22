@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { scene } from '../render/scene';
 import { game } from '../core/state';
-import { shapeF, FN, FW } from './terrain';
+import { shapeF } from './terrain';
 import { mesh } from '../render/materials';
-import { GO, GN } from './ground';
+import { GN } from './ground';
 
 /* ---------- character ---------- */
 
@@ -45,17 +45,17 @@ game.dock=null;
 export function blob(r: number,h: number,mat: THREE.Material){const geo=new THREE.CylinderGeometry(r,r*1.05,h,120,1);const p=geo.attributes.position;
  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);if(Math.hypot(x,z)>.01){const f=shapeF(Math.atan2(z,x));p.setX(i,x*f);p.setZ(i,z*f)}}geo.computeVertexNormals();return mesh(geo,mat,false)}
 /* the sea (hamilton 2026-12-07: "make it feel like water, alive"): lighter over shallows, little drifting glints, a foam line that breathes where it meets land (ponds too) */
-export const WU={uT:{value:0},uH:{value:null},uOn:{value:0}};
+export const WU={uT:{value:0},uH:{value:null},uOn:{value:0},uGN:{value:GN}};
 export const water=(()=>{const g=new THREE.PlaneGeometry(320,320,1,1);g.rotateX(-Math.PI/2);const mt=new THREE.MeshToonMaterial({color:0x26c6da});
  mt.onBeforeCompile=sh=>{Object.assign(sh.uniforms,WU);
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vW;').replace('#include <begin_vertex>','#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xz;');
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
-varying vec2 vW;uniform float uT,uOn;uniform sampler2D uH;
+varying vec2 vW;uniform float uT,uOn,uGN;uniform sampler2D uH;
 float wh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float wn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wh(i),wh(i+vec2(1,0)),f.x),mix(wh(i+vec2(0,1)),wh(i+vec2(1,1)),f.x),f.y);}`)
    .replace('#include <color_fragment>',`#include <color_fragment>
-  vec2 hu=(vW+${GO}.)/${GN}.;float eg=min(min(hu.x,1.-hu.x),min(hu.y,1.-hu.y));float inG=smoothstep(0.,.12,eg)*uOn;/* fades out toward the edge of the height map: no hard line in the open sea */
-  float hg=texture2D(uH,(clamp(hu,0.,1.)*${FN}.+.5)/${FW}.).r*2.-1.5;float dep=mix(3.,-.45-hg,inG);
+  vec2 hu=vW/uGN+.5;float eg=min(min(hu.x,1.-hu.x),min(hu.y,1.-hu.y));float inG=smoothstep(0.,.12,eg*uGN/96.)*uOn;/* fades out toward the edge of the height map: no hard line in the open sea */
+  float hg=texture2D(uH,(clamp(hu,0.,1.)*uGN*2.+.5)/(uGN*2.+1.)).r*2.-1.5;float dep=mix(3.,-.45-hg,inG);
   float n1=wn(vW*.18+vec2(uT*.05,uT*.03)),n2=wn(vW*.55-vec2(uT*.11,-uT*.07));
   float sh=smoothstep(1.1,.0,dep);diffuseColor.rgb*=mix(vec3(.9+n1*.12),vec3(1.25,1.2,1.06),sh*.65);
   float gl=sin(vW.x*1.3+uT*1.4+n2*6.)*sin(vW.y*1.1-uT*1.1+n1*7.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.),smoothstep(.9,.97,gl)*.45*(1.-sh*.5));

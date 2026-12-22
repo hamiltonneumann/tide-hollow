@@ -2,6 +2,19 @@
 // the day/night cycle in main.ts still changes the lights' colours and intensities as time passes.
 import * as THREE from 'three';
 
+// Soft shadows from 4 looks at the shadow map for every dot on the screen instead of three.js's 16, blended the same way:
+// the edge is a few centimetres crisper, and it was the most expensive thing the ground and the grass did.
+{ const S = THREE.ShaderChunk as Record<string, string>, k = 'shadowmap_pars_fragment', a = S[k].indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )'), b = S[k].indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', a);
+  if (a > 0 && b > a) S[k] = S[k].slice(0, a) + `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
+      vec2 texelSize = vec2( 1.0 ) / shadowMapSize;
+      vec2 uv = shadowCoord.xy;
+      vec2 f = fract( uv * shadowMapSize + 0.5 );
+      uv -= f * texelSize;
+      shadow = mix(
+        mix( texture2DCompare( shadowMap, uv, shadowCoord.z ), texture2DCompare( shadowMap, uv + vec2( texelSize.x, 0.0 ), shadowCoord.z ), f.x ),
+        mix( texture2DCompare( shadowMap, uv + vec2( 0.0, texelSize.y ), shadowCoord.z ), texture2DCompare( shadowMap, uv + texelSize, shadowCoord.z ), f.x ), f.y );
+    ` + S[k].slice(b); }
+
 export interface Stage {
   R: THREE.WebGLRenderer;
   scene: THREE.Scene;

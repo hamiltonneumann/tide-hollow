@@ -7,7 +7,7 @@ import * as THREE from 'three';
 export const OL = { w: { value: .004 }, asp: { value: 1 } };
 export const olMat = new THREE.ShaderMaterial({
   uniforms: { w: OL.w, asp: OL.asp, col: { value: new THREE.Color('#3a2342') } }, side: THREE.BackSide,
-  vertexShader: 'uniform float w;uniform float asp;void main(){vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);vec2 o=n.xy*w;o.x/=asp;p.xy+=o*p.w;gl_Position=p;}',
+  vertexShader: 'uniform float w;uniform float asp;void main(){vec4 q=vec4(position,1.);vec3 m=normal;\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;m=mat3(instanceMatrix)*m;\n#endif\nvec4 p=projectionMatrix*modelViewMatrix*q;vec3 n=normalize(normalMatrix*m);vec2 o=n.xy*w;o.x/=asp;p.xy+=o*p.w;gl_Position=p;}',
   fragmentShader: 'uniform vec3 col;void main(){gl_FragColor=vec4(col,1.);}',
 });
 

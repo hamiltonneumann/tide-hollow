@@ -27,11 +27,11 @@ function mixColour(x: number, z: number, out: THREE.Color): THREE.Color {
   const dry = fbm2(x * .05, z * .05, 3, 101) * .5 + .5, shade = fbm2(x * .09, z * .09, 2, 103) * .5 + .5;
   return out.copy(SHADE).lerp(c2.copy(MEADOW).lerp(DRY, smoothstep(.45, .8, dry) * .6), smoothstep(.3, .62, shade));
 }
-const COL = new Float32Array(GN * GN * 3);
-let baked = false;
+let tex: THREE.DataTexture | null = null;
+let COL = new Float32Array(0);
 /** Works the colours out once, one per cell: a blade then only has to look its own up. */
 function bake(): void {
-  if (baked) return; baked = true;
+  if (COL.length === GN * GN * 3) return; COL = new Float32Array(GN * GN * 3); tex?.dispose(); tex = null; // another size of place
   const c = new THREE.Color();
   for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) mixColour(i + .5 - GO, j + .5 - GO, c).toArray(COL, (j * GN + i) * 3);
 }
@@ -39,11 +39,10 @@ export function lawnColour(x: number, z: number, out: THREE.Color): THREE.Color 
   bake();
   return out.setRGB(blend(x, z, k => COL[k * 3]), blend(x, z, k => COL[k * 3 + 1]), blend(x, z, k => COL[k * 3 + 2]));
 }
-let tex: THREE.DataTexture | null = null;
 /** The same colours as a picture for the ground's shader, so the blades and the ground under them always agree. */
 export function lawnTexture(): THREE.DataTexture {
-  if (tex) return tex;
   bake();
+  if (tex) return tex;
   const n = GN, d = new Uint8Array(n * n * 4), c = new THREE.Color();
   for (let k = 0; k < n * n; k++) { c.fromArray(COL, k * 3).convertLinearToSRGB(); d.set([c.r * 255, c.g * 255, c.b * 255, 255], k * 4); }
   tex = new THREE.DataTexture(d, n, n, THREE.RGBAFormat);

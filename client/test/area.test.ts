@@ -1,6 +1,6 @@
 import { PACKS, PACK_MAX, fitPack, slotsOf } from '../src/core/packs';
 import { describe, it, expect } from 'vitest';
-import { packHeights, unpackHeights, packKinds, unpackKinds, packWater, unpackWater, tidyDoc, tidyFoe, startDoc, STARTS, MAX, MAX_H } from '../src/area/doc';
+import { packHeights, unpackHeights, packKinds, unpackKinds, packWater, unpackWater, tidyDoc, tidyFoe, startDoc, STARTS, SIZES, enlarge, MAX_H } from '../src/area/doc';
 import { ITEM_ID, ID_ITEM } from '../src/entities/actions';
 import { WEAR, OUTFITS } from '../src/entities/appearance';
 import { ICON, INAME } from '../src/ui/icons';
@@ -36,8 +36,28 @@ describe('area documents', () => {
     expect(['sword', 'dual', 'dagger', 'bow', 'random']).toContain(tidyFoe({ k: 'dragon' } as any).k);
   });
   it('holds to the limits', () => {
-    const d = tidyDoc({ objs: Array.from({ length: MAX.objs + 50 }, (_, i) => ({ i: 'o' + i, k: 'oak', x: 0, z: 0 })) }); expect(d.objs.length).toBeLessThanOrEqual(MAX.objs);
+    const d = tidyDoc({ objs: Array.from({ length: SIZES[0].max.objs + 50 }, (_, i) => ({ i: 'o' + i, k: 'oak', x: 0, z: 0 })) }); expect(d.objs.length).toBeLessThanOrEqual(SIZES[0].max.objs);
     expect(tidyDoc(JSON.parse(JSON.stringify(tidyDoc(d))))).toEqual(tidyDoc(d));
+  });
+});
+
+describe('bigger areas', () => {
+  const at = (s: string, n: number, x: number, z: number) => { const o = new Float32Array((n + 1) * (n + 1)); unpackHeights(s, o); return o[(z + n / 2) * (n + 1) + x + n / 2]; };
+  it('starts every shape at every size, inside the server\'s limit', () => {
+    for (const s of STARTS) for (const z of SIZES) { const d = startDoc(s.k, 'Big', z.n); expect(d.n).toBe(z.n); expect(JSON.stringify(d).length).toBeLessThan(650000); const o = new Uint8Array(z.n * z.n); unpackKinds(d.g, o); expect(packKinds(o)).toBe(d.g); }
+  });
+  it('treats an area from before there were sizes as a small one', () => { const { n, ...old } = startDoc('hills', 'Old'); expect(n).toBe(96); expect(tidyDoc(old).n).toBe(96); expect(tidyDoc({ ...old, n: 5000 }).n).toBe(96); });
+  it('keeps everything where it was when an area grows', () => {
+    for (const s of STARTS) for (const land of [true, false]) {
+      const d = tidyDoc({ ...startDoc(s.k, 'Grow'), objs: [{ i: 'tree1', k: 'oak', x: 12.5, z: -40 }], fence: { '-47,10': 2 } }), b = enlarge(d, 384, land);
+      expect(b.n).toBe(384); expect(b.objs).toEqual(d.objs); expect(b.fence).toEqual(d.fence); expect(b.start).toEqual(d.start);
+      for (const [x, z] of [[0, 0], [10, -7], [-15, 12], ...(land ? [] : [[25, 25], [-44, 30]])]) expect(at(b.h, 384, x, z)).toBeCloseTo(at(d.h, 96, x, z), 2);
+      if (!d.sea || land) expect(at(b.h, 384, 100, 100)).toBeCloseTo(land ? .3 : -1.9, 1);
+    }
+  });
+  it('allows things far out only where there\'s ground for them', () => {
+    const far = { objs: [{ i: 'far1', k: 'oak', x: 180, z: -180 }], npcs: [{ i: 'npc1', x: 0, z: 0, mv: 'path', path: [{ x: 170, z: 4 }] }], fence: { '-150,120': 2 } };
+    expect(tidyDoc({ n: 384, ...far }).objs[0].x).toBe(180); expect(tidyDoc({ n: 384, ...far }).npcs[0].path![0].x).toBe(170); expect(tidyDoc({ n: 384, ...far }).fence).toEqual(far.fence); expect(tidyDoc(far).objs[0].x).toBe(47.5);
   });
 });
 

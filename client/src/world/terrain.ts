@@ -3,8 +3,8 @@
 // Moved out of main.ts unchanged (migration phase 2); strict types come in a later pass.
 import { clamp, lerp } from '../core/util';
 import { game } from '../core/state';
-import { GN, GO } from './ground';
-import { AREA, waterAt, deckY } from '../area/state';
+import { GN, GO, setCells } from './ground';
+import { AREA, areaArrays, waterAt, deckY } from '../area/state';
 
 export const ROOM={x:1000,y:-40,z:0,W:10,D:10};
 export const shapeF=(a: number)=>1+.08*Math.sin(3*a+game.S.a)+.05*Math.sin(5*a+game.S.b)+.03*Math.sin(2*a+game.S.c);
@@ -17,9 +17,14 @@ export const G_SEA=0,G_SAND=1,G_GRASS=2,G_PATH=3,G_COBBLE=4,/* areas only: */G_R
 export interface Grid { t: Uint8Array; lv: Int8Array; base: Uint8Array; gs: Float32Array; ss: Float32Array; y: Float32Array; hv: Float32Array; splat: any; tex: any; hf: Float32Array; pd: Uint8Array; [k: string]: any }
 export const G={t:new Uint8Array(GN*GN),lv:new Int8Array(GN*GN),base:new Uint8Array(GN*GN),gs:new Float32Array(GN*GN),ss:new Float32Array(GN*GN),y:new Float32Array(GN*GN),hv:new Float32Array((GN+1)*(GN+1)),splat:null,tex:null} as Grid;
 export const gIdx=(i: number,j: number)=>i<0||j<0||i>=GN||j>=GN?-1:j*GN+i,gCell=(x: number,z: number)=>gIdx(Math.floor(x)+GO,Math.floor(z)+GO);
-export const GS=2,FN=GN*GS,FW=FN+1;
+/** Height steps per metre, steps along a side, and points along a side. The last two follow the grid's size. */
+export const GS=2;export let FN=GN*GS,FW=FN+1;
 G.hf=new Float32Array(FW*FW);
 G.pd=new Uint8Array(GN*GN);
+/** Makes room for a place n cells across. Called before each place is built; does nothing when the size is already right. */
+export function setGrid(n: number){if(n===GN)return;setCells(n);FN=n*GS;FW=FN+1;const c=n*n;
+ Object.assign(G,{t:new Uint8Array(c),lv:new Int8Array(c),base:new Uint8Array(c),gs:new Float32Array(c),ss:new Float32Array(c),y:new Float32Array(c),hv:new Float32Array((n+1)*(n+1)),hf:new Float32Array(FW*FW),pd:new Uint8Array(c),splat:null,splat2:null,gs0:null,ss0:null,y0:null,lv0:null,mesh:null});
+ for(const k of['tex','tex2','ptex','htex'])if(G[k]){G[k].dispose();G[k]=null}areaArrays(n)}
 export function pondF(x: number,z: number){const ci=Math.floor(x+GO),cj=Math.floor(z+GO);let F=0,near=false;for(let b=cj-2;b<=cj+2;b++)for(let a=ci-2;a<=ci+2;a++){const k=gIdx(a,b);const sea=k<0||G.t[k]===G_SEA;if(!sea)continue;if(k>=0&&G.pd[k])near=true;const dx=x-(a-GO+.5),dz=z-(b-GO+.5);F+=Math.exp(-(dx*dx+dz*dz)/.62)}return near?F:0}
 export const isPond=(x: number,z: number)=>landY(x,z)<-.55&&pondF(x,z)>.02;
 export function landY(x: number,z: number){const fx=clamp((x+GO)*GS,0,FN-.001),fz=clamp((z+GO)*GS,0,FN-.001),i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j,h=G.hf;

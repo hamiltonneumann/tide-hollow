@@ -25,7 +25,7 @@ import { INAME } from '../ui/icons';
 import { FENCE_COL } from '../world/fence';
 import { AREA, waterAt } from '../area/state';
 import { foes, gainCoins } from '../entities/combat';
-import { KINDS, ENEMIES, STARTS, MAX, newId, startDoc, tidyDoc, tidyFoe, tidyNpc, packHeights, packKinds, packWater, type AreaDoc, type AreaFoe, type AreaNpc, type AreaObj, type AreaDoor, type AreaChest, type AreaZone } from '../area/doc';
+import { KINDS, ENEMIES, STARTS, SIZES, sizeOf, reach, enlarge, newId, startDoc, tidyDoc, tidyFoe, tidyNpc, packHeights, packKinds, packWater, type AreaDoc, type AreaFoe, type AreaNpc, type AreaObj, type AreaDoor, type AreaChest, type AreaZone } from '../area/doc';
 import { live, syncArea, npcApp, drawRim } from '../area/build';
 import { water } from '../world/island';
 import { CATS, catalogue, propMesh, propCols, type Cat } from '../area/props';
@@ -78,6 +78,8 @@ let root: HTMLElement | null = null, rows: Row[] = [], open = false, testing = f
 const doc = (): AreaDoc => AREA.doc!;
 const api = (path: string, body: object = {}) => NET.api('/api/maker/' + path, { token: NET.token, ...body });
 const listOf = (k: Kind): Item[] => { const d = doc(); return k === 'obj' ? d.objs : k === 'foe' ? d.foes : k === 'npc' ? d.npcs : k === 'door' ? d.doors : k === 'chest' ? d.chests : k === 'zone' ? d.zones : []; };
+/** What an area this size can hold. */
+const max = () => sizeOf(doc().n).max;
 const selected = (): Item | null => S.sel && S.sel.k !== 'start' ? listOf(S.sel.k).find(o => o.i === S.sel!.i) || null : null;
 
 /* ---------- undo ---------- */
@@ -91,9 +93,10 @@ function snap(prev: Snap | null): Snap {
 /** One finished change: remembered for undo, and saved in a moment. */
 function commit(): void {
   const n = snap(now); if (now && n.json === now.json && n.h === now.h && n.g === now.g && n.w === now.w) return;
-  if (now) { past.push(now); if (past.length > 80) past.shift(); } now = n; future = []; S.dirty = true; dirtyAt = performance.now(); topBar();
+  if (now) { past.push(now); if (past.length > 80 * 96 / doc().n) past.shift(); } now = n; future = []; S.dirty = true; dirtyAt = performance.now(); topBar();
 }
 function put(s: Snap): void {
+  const d = JSON.parse(s.json); if (d.n !== doc().n) { build({ ...d, h: packHeights(s.h), g: packKinds(s.g), w: packWater(s.w) }); now = snap(null); S.dirty = true; dirtyAt = performance.now(); if (!selected()) S.sel = null; topBar(); side(); return; } // it was another size then
   now = s; const keep = doc(); AREA.doc = { ...keep, ...JSON.parse(s.json) }; AREA.h.set(s.h); AREA.g.set(s.g); AREA.w.set(s.w);
   water.visible = doc().sea; syncArea(); showAll(); syncMarks(); S.dirty = true; dirtyAt = performance.now(); if (!selected()) S.sel = null; topBar(); side();
 }
@@ -128,15 +131,19 @@ export function openMaker(): void {
   if (open) return; open = true; closeModals(); hideGameUI(); $('#title').classList.add('hide'); document.documentElement.classList.add('making');
   root = el('div'); root.id = 'mk'; $('#app').append(root); game.mode = 'maker'; void home();
 }
+/** The game's own lens back: the maker's sees further. */
+const lens = () => { cam.near = .1; cam.far = 500; cam.updateProjectionMatrix(); };
 function quit(): void {
-  open = false; root?.remove(); root = null; clearMarks(); ring.visible = false; ghostOff(); steepness(false); view.maker = null; view.focus = null; document.documentElement.classList.remove('making'); AREA.leave = null; AREA.lit = false;
+  open = false; root?.remove(); root = null; clearMarks(); ring.visible = false; ghostOff(); steepness(false); view.maker = null; view.focus = null; lens(); document.documentElement.classList.remove('making'); AREA.leave = null; AREA.lit = false;
   if (AREA.on) game.island = null; showTitle();
 }
+let newN = 192;
 async function home(): Promise<void> {
   S.id = ''; root!.innerHTML = ''; const w = el('div'), c = el('div', 'mkc'); w.id = 'mkHome'; w.append(c); root!.append(w);
   const top = el('div', 'mkt'); top.append(el('h2', '', 'World maker'), button('Close', quit)); c.append(top);
-  const st = el('div', 'mkst'); for (const s of STARTS) { const b = button('', () => { const d = startDoc(s.k, 'New area'); edit(newId() + newId().slice(0, 4), 0, d, null); S.dirty = true; }); b.append(el('b', '', s.n), el('small', '', s.d)); st.append(b); }
-  c.append(el('h4', '', 'Start a new area'), st); const l = el('div', 'mkl'); c.append(l); l.append(el('p', '', 'Loading your areas…'));
+  const st = el('div', 'mkst'), sz = el('div'); const sizes = () => { sz.innerHTML = ''; sz.append(buttons(SIZES.map(s => ({ t: s.name, on: s.n === newN, fn: () => { newN = s.n; sizes(); } }))), el('p', '', `${newN} by ${newN} metres. ${sizeOf(newN).d}. You can make it bigger later.`)); }; sizes();
+  for (const s of STARTS) { const b = button('', () => { const d = startDoc(s.k, 'New area', newN); edit(newId() + newId().slice(0, 4), 0, d, null); S.dirty = true; }); b.append(el('b', '', s.n), el('small', '', s.d)); st.append(b); }
+  c.append(el('h4', '', 'Start a new area'), sz, st); const l = el('div', 'mkl'); c.append(l); l.append(el('p', '', 'Loading your areas…'));
   try { rows = await api('list'); } catch (e: any) { l.innerHTML = ''; l.append(el('p', '', 'Your areas could not load (' + e.message + ').'), button('Try again', () => void home())); return; }
   if (S.id || !open) return; l.innerHTML = '';
   const kept = store.get<any>('th_mk', null); if (kept && kept.doc && !rows.some(r => r.id === kept.id && r.rev > kept.rev)) { const d = el('div'); d.append(el('b', '', kept.doc.name), el('small', '', 'Changes on this device that weren\'t saved'), button('Pick up where you left off', () => { edit(kept.id, kept.rev, kept.doc, rows.find(r => r.id === kept.id)?.pub || null); S.dirty = true; dirtyAt = performance.now(); }, 'go')); l.append(d); }
@@ -158,13 +165,13 @@ function edit(id: string, rev: number, d: unknown, pub: Row['pub']): void {
 }
 function build(d: unknown): void {
   game.mode = 'maker'; game.island = null; AREA.lit = S.lit; loadIsland({ code: 'MAKER', name: 'Maker', seed: 1, items: [] }, true, { id: '', doc: d }); clearMarks(); syncMarks(); view.maker = camTick; view.focus = { x: C.x, y: 0, z: C.z };
-  if (!ring.parent) scene.add(ring); steepness(S.steep, scene);
+  cam.near = .5; cam.far = 1100; cam.updateProjectionMatrix(); if (!ring.parent) scene.add(ring); steepness(S.steep, scene);
 }
 
 /* ---------- trying it out ---------- */
 function test(here: boolean): void {
   const d = packed(); if (here) d.start = { x: C.x, z: C.z, r: Math.PI + C.yaw }; keepLocal(); testing = true; resetGot(); ghostOff(); clearMarks(); ring.visible = false; steepness(false); AREA.lit = false; const realStart = { ...doc().start };
-  root!.innerHTML = ''; root!.append(button('Back to building', stop, 'mkc sky')); (root!.lastChild as HTMLElement).id = 'mkPlay'; view.maker = null; view.focus = null;
+  root!.innerHTML = ''; root!.append(button('Back to building', stop, 'mkc sky')); (root!.lastChild as HTMLElement).id = 'mkPlay'; view.maker = null; view.focus = null; lens();
   game.island = null; loadIsland({ code: 'MAKER', name: d.name, seed: 1, items: [] }, false, { id: '', doc: d, test: true }); AREA.leave = stop; game.party = [{ id: game.P.id, you: true } as any]; view.camSnap = true;
   makeMe(); toSpawn(); startPlay();
   const P = game.P as any, hired = P.merc; P.merc = null; gainCoins(Math.max(0, 1000 - (P.coins || 0))); if (!bagOf().some(k => k === 'sword')) takeItem('sword'); /* something to try the shops and the enemies with */
@@ -189,7 +196,9 @@ function camTick(c: THREE.PerspectiveCamera, dt: number): void {
   if (hold && hold.p && hold.kind === 'stroke') stroke(dt);
   marksTick(); if (S.dirty && !S.saving && !hold && performance.now() - dirtyAt > 6000 && S.id) void save();
 }
-function pan(r: number, f: number): void { const s = Math.sin(C.yaw), c = Math.cos(C.yaw); C.x = clamp(C.x + r * c - f * s, -46, 46); C.z = clamp(C.z - r * s - f * c, -46, 46); }
+function pan(r: number, f: number): void { const s = Math.sin(C.yaw), c = Math.cos(C.yaw); C.x = clamp(C.x + r * c - f * s, -lim(), lim()); C.z = clamp(C.z - r * s - f * c, -lim(), lim()); }
+/** How far the view can go from the middle, and how far back it can stand: enough to see a whole small area, and most of a bigger one. */
+const lim = () => doc().n / 2 - 2, zoom = () => 95 + (doc().n - 96) * .75;
 const typing = () => { const a = document.activeElement; return !!a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && (a as HTMLInputElement).type !== 'range' && (a as HTMLInputElement).type !== 'checkbox'; };
 
 /* ---------- the pointer ---------- */
@@ -220,7 +229,7 @@ cv.addEventListener('pointermove', e => {
   if (!active()) return; const g = gp(e);
   if (touches.has(e.pointerId)) {
     touches.set(e.pointerId, g);
-    if (pinch && touches.size >= 2) { const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y), an = Math.atan2(b.y - a.y, b.x - a.x), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, k = C.dist * 1.5 / gH(); C.dist = clamp(C.dist * pinch.d / Math.max(20, d), 5, 95); C.yaw += Math.atan2(Math.sin(an - pinch.a), Math.cos(an - pinch.a)); pan(-(x - pinch.x) * k, (y - pinch.y) * k); pinch = { d, a: an, x, y }; return; }
+    if (pinch && touches.size >= 2) { const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y), an = Math.atan2(b.y - a.y, b.x - a.x), x = (a.x + b.x) / 2, y = (a.y + b.y) / 2, k = C.dist * 1.5 / gH(); C.dist = clamp(C.dist * pinch.d / Math.max(20, d), 5, zoom()); C.yaw += Math.atan2(Math.sin(an - pinch.a), Math.cos(an - pinch.a)); pan(-(x - pinch.x) * k, (y - pinch.y) * k); pinch = { d, a: an, x, y }; return; }
   }
   if (!hold || hold.id !== e.pointerId) { if (e.pointerType === 'mouse') hover(spot(g)); return; }
   const dx = g.x - hold.at.x, dy = g.y - hold.at.y; hold.at = g; if (Math.hypot(g.x - hold.from.x, g.y - hold.from.y) > 6) hold.moved = true;
@@ -238,7 +247,7 @@ const lift = (e: PointerEvent) => {
 cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
 /** A second finger landed: that was a camera move, not a stroke. */
 function cancelHold(): void { if (hold && hold.kind === 'stroke' && drawn && now) { AREA.h.set(now.h); AREA.g.set(now.g); AREA.w.set(now.w); showAll(); const j = JSON.parse(now.json); doc().objs = j.objs; doc().fence = j.fence; syncArea(); } hold = null; }
-addEventListener('wheel', e => { if (active() && e.target === cv) C.dist = clamp(C.dist * Math.exp(e.deltaY * .0012), 5, 95); }, { passive: true });
+addEventListener('wheel', e => { if (active() && e.target === cv) C.dist = clamp(C.dist * Math.exp(e.deltaY * .0012), 5, zoom()); }, { passive: true });
 addEventListener('keydown', e => {
   if (!active() || typing()) return; const mod = e.ctrlKey || e.metaKey;
   if (mod && e.code === 'KeyZ') { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; } if (mod && e.code === 'KeyY') { e.preventDefault(); redo(); return; } if (mod && e.code === 'KeyS') { e.preventDefault(); void save(); return; }
@@ -257,7 +266,7 @@ function strokeAt(p: THREE.Vector3, dt: number, tapOnly: boolean): void {
   else if (S.tool === 'paint') { if (far) along(p, q => paintCells(S.paint, q.x, q.z, S.paintSize)); }
   else if (S.tool === 'water') { if (S.wet === 'dry') dry(p.x, p.z, S.brush.size); else if (far) along(p, q => dig(S.wet === 'river', q.x, q.z, { ...S.brush, hard: false }, S.depth)); }
   else if (S.tool === 'fence') {
-    if (!far) return; let last = drawn ? Math.floor(drawn.x) + ',' + Math.floor(drawn.z) : ''; const cell = (x: number, z: number) => { const k = x + ',' + z, f = doc().fence; if (S.unfence) delete f[k]; else if (f[k] !== undefined || Object.keys(f).length < MAX.fence) f[k] = S.fenceC * 2; };
+    if (!far) return; let last = drawn ? Math.floor(drawn.x) + ',' + Math.floor(drawn.z) : ''; const cell = (x: number, z: number) => { const k = x + ',' + z, f = doc().fence; if (S.unfence) delete f[k]; else if (f[k] !== undefined || Object.keys(f).length < max().fence) f[k] = S.fenceC * 2; };
     along(p, q => { const x = Math.floor(q.x), z = Math.floor(q.z), [lx, lz] = last ? last.split(',').map(Number) : [x, z]; if (lx !== x && lz !== z) cell(x, lz); cell(x, z); last = x + ',' + z; }); syncArea(); // pieces join side to side, so a diagonal step fills its corner
   }
   else if (S.tool === 'place') { const gap = Math.max(1, 1.5 * S.scale); if (drawn && Math.hypot(p.x - drawn.x, p.z - drawn.z) < gap) return; const a = Math.random() * 6.28, r = drawn ? Math.random() * gap * .7 : 0; if (!addObj(p.x + Math.cos(a) * r, p.z + Math.sin(a) * r)) return; syncArea(); }
@@ -269,7 +278,7 @@ function along(p: THREE.Vector3, f: (q: { x: number; z: number }) => void): void
 /* ---------- placing and picking ---------- */
 const snapTo = (v: number) => S.snap ? Math.floor(v) + .5 : Math.round(v * 100) / 100;
 function addObj(x: number, z: number): AreaObj | null {
-  if (doc().objs.length >= MAX.objs) { toast('That\'s the most an area can hold (' + MAX.objs + ')'); return null; }
+  if (doc().objs.length >= max().objs) { toast('That\'s the most an area can hold (' + max().objs + ')'); return null; }
   if (S.item === 'bush' && doc().objs.filter(q => q.k === 'bush').length >= 400) { toast('That\'s the most bushes an area can hold'); return null; }
   const nature = ['nature', 'rocks'].includes(catalogue()[S.item].cat) && S.vary, o: AreaObj = { i: newId(), k: S.item, x: snapTo(x), z: snapTo(z) };
   const r = nature ? Math.random() * 6.28 : S.rot, s = nature ? S.scale * (.82 + Math.random() * .4) : S.scale; if (r) o.r = Math.round(r * 100) / 100; if (s !== 1) o.s = clamp(Math.round(s * 100) / 100, .3, 4); if (S.color) o.c = S.color; if (catalogue()[S.item].text) o.t = 'Hello!';
@@ -281,12 +290,12 @@ function tap(g: { x: number; y: number }, p: THREE.Vector3 | null): void {
   if (S.tool === 'place') { if (p && addObj(p.x, p.z)) changed(); return; }
   const hit = pickAt(g); if (hit) { select(hit); return; } if (S.tool === 'pick' || !p) { select(null); return; }
   const d = doc(), x = snapTo(p.x), z = snapTo(p.z), face = Math.round((C.yaw % 6.283) * 100) / 100, i = newId();
-  if (S.tool === 'start') { Object.assign(d.start, { x: clamp(x, -45, 45), z: clamp(z, -45, 45) }); select({ k: 'start', i: 'start' }); }
-  else if (S.tool === 'foe') { if (d.foes.reduce((n, f) => n + f.n, 0) >= MAX.foes) { toast('That\'s the most enemies an area can hold (' + MAX.foes + ')'); return; } d.foes.push({ ...S.foe, i, x, z, path: undefined, ...(S.foe.mv === 'path' ? { mv: 'area' as Move } : {}) }); select({ k: 'foe', i }); }
-  else if (S.tool === 'npc') { if (d.npcs.length >= MAX.npcs) { toast('That\'s the most people an area can hold (' + MAX.npcs + ')'); return; } d.npcs.push(tidyNpc({ i, x, z, r: face, name: 'Islander', app: randomApp(), say: ['Hello there!'] })); select({ k: 'npc', i }); }
-  else if (S.tool === 'door') { if (d.doors.length >= MAX.doors) return; d.doors.push({ i, x, z, r: face, to: 'home', name: 'Way home', look: 'arch', col: '#8f6bff' }); select({ k: 'door', i }); }
-  else if (S.tool === 'chest') { if (d.chests.length >= MAX.chests) return; d.chests.push({ i, x, z, r: face, coins: 10, item: '' }); select({ k: 'chest', i }); }
-  else if (S.tool === 'zone') { if (d.zones.length >= MAX.zones) return; d.zones.push({ i, x, z, rad: 4, k: 'title', text: 'Somewhere new' }); select({ k: 'zone', i }); }
+  if (S.tool === 'start') { Object.assign(d.start, { x: clamp(x, -lim() + 1, lim() - 1), z: clamp(z, -lim() + 1, lim() - 1) }); select({ k: 'start', i: 'start' }); }
+  else if (S.tool === 'foe') { if (d.foes.reduce((n, f) => n + f.n, 0) >= max().foes) { toast('That\'s the most enemies an area can hold (' + max().foes + ')'); return; } d.foes.push({ ...S.foe, i, x, z, path: undefined, ...(S.foe.mv === 'path' ? { mv: 'area' as Move } : {}) }); select({ k: 'foe', i }); }
+  else if (S.tool === 'npc') { if (d.npcs.length >= max().npcs) { toast('That\'s the most people an area can hold (' + max().npcs + ')'); return; } d.npcs.push(tidyNpc({ i, x, z, r: face, name: 'Islander', app: randomApp(), say: ['Hello there!'] })); select({ k: 'npc', i }); }
+  else if (S.tool === 'door') { if (d.doors.length >= max().doors) return; d.doors.push({ i, x, z, r: face, to: 'home', name: 'Way home', look: 'arch', col: '#8f6bff' }); select({ k: 'door', i }); }
+  else if (S.tool === 'chest') { if (d.chests.length >= max().chests) return; d.chests.push({ i, x, z, r: face, coins: 10, item: '' }); select({ k: 'chest', i }); }
+  else if (S.tool === 'zone') { if (d.zones.length >= max().zones) return; d.zones.push({ i, x, z, rad: 4, k: 'title', text: 'Somewhere new' }); select({ k: 'zone', i }); }
   changed();
 }
 /** What's under a point on the screen: the nearest thing the ray touches, or something standing right there. */
@@ -306,11 +315,11 @@ function pickAt(g: { x: number; y: number }): { k: Kind; i: string } | null {
   hits.sort((a, b) => a.d - b.d); return hits.length ? { k: hits[0].k, i: hits[0].i } : null;
 }
 function select(s: typeof S.sel): void { if (!s || s.i !== S.route) S.route = ''; S.sel = s; S.settings = false; syncMarks(); side(); }
-function moveTo(x: number, z: number): void { const o: any = S.sel && S.sel.k === 'start' ? doc().start : selected(); if (!o) return; const e = S.sel!.k === 'start' ? 45 : 47; o.x = clamp(snapTo(x), -e, e); o.z = clamp(snapTo(z), -e, e); syncArea(); syncMarks(); }
+function moveTo(x: number, z: number): void { const o: any = S.sel && S.sel.k === 'start' ? doc().start : selected(); if (!o) return; const e = S.sel!.k === 'start' ? lim() - 1 : reach(doc().n); o.x = clamp(snapTo(x), -e, e); o.z = clamp(snapTo(z), -e, e); syncArea(); syncMarks(); }
 function remove(): void { if (!S.sel || S.sel.k === 'start') return; const l = listOf(S.sel.k), i = l.findIndex(o => o.i === S.sel!.i); if (i >= 0) l.splice(i, 1); S.sel = null; changed(); side(); }
 function duplicate(): void {
-  const o = selected(); if (!o || !S.sel) return; const l = listOf(S.sel.k), cap = ({ obj: MAX.objs, foe: MAX.spawns, npc: MAX.npcs, door: MAX.doors, chest: MAX.chests, zone: MAX.zones } as any)[S.sel.k]; if (l.length >= cap) { toast('There\'s no room for another'); return; }
-  const n = { ...JSON.parse(JSON.stringify(o)), i: newId(), x: clamp(o.x + 1.5, -47, 47), z: clamp(o.z + 1, -47, 47) }; if (n.path) for (const p of n.path) { p.x = clamp(p.x + 1.5, -47, 47); p.z = clamp(p.z + 1, -47, 47); } (l as any[]).push(n); S.sel = { k: S.sel.k, i: n.i }; changed(); side();
+  const o = selected(); if (!o || !S.sel) return; const e = reach(doc().n), l = listOf(S.sel.k), cap = ({ obj: max().objs, foe: max().spawns, npc: max().npcs, door: max().doors, chest: max().chests, zone: max().zones } as any)[S.sel.k]; if (l.length >= cap) { toast('There\'s no room for another'); return; }
+  const n = { ...JSON.parse(JSON.stringify(o)), i: newId(), x: clamp(o.x + 1.5, -e, e), z: clamp(o.z + 1, -e, e) }; if (n.path) for (const p of n.path) { p.x = clamp(p.x + 1.5, -e, e); p.z = clamp(p.z + 1, -e, e); } (l as any[]).push(n); S.sel = { k: S.sel.k, i: n.i }; changed(); side();
 }
 function spin(by: number): void { const step = S.snap ? Math.PI / 4 : Math.PI / 12, o: any = S.sel && S.sel.k === 'start' ? doc().start : selected(); if (S.tool === 'place') { S.rot = (S.rot + by * step) % (Math.PI * 2); ghostKey = ''; side(); } else if (o && 'r' in o || S.sel?.k === 'obj') { o.r = Math.round((((o.r || 0) + by * step) % (Math.PI * 2)) * 100) / 100; changed(); side(); } }
 function grow(by: number): void {
@@ -364,9 +373,9 @@ function trail(o: (Item & Route) | null, mark: (id: string, x: number, z: number
   dots.geometry.dispose(); dots.geometry = new THREE.BufferGeometry(); dots.geometry.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); scene.add(dots);
   o.path.forEach((p, i) => mark('stop' + i, p.x, p.z, String(i + 1) + (p.w ? ' · waits ' + p.w + 's' : ''), 'stop', .7, g => g.add(circle(.45, '#ffc93c'))));
 }
-function addStop(o: Item & Route, p: { x: number; z: number }): void { o.path ||= []; if (o.path.length >= MAX_STOPS) { toast('That\'s the most stops a path can have (' + MAX_STOPS + ')'); return; } o.path.push({ x: clamp(snapTo(p.x), -47, 47), z: clamp(snapTo(p.z), -47, 47), w: 0 }); changed(); side(); }
+function addStop(o: Item & Route, p: { x: number; z: number }): void { o.path ||= []; if (o.path.length >= MAX_STOPS) { toast('That\'s the most stops a path can have (' + MAX_STOPS + ')'); return; } const e = reach(doc().n); o.path.push({ x: clamp(snapTo(p.x), -e, e), z: clamp(snapTo(p.z), -e, e), w: 0 }); changed(); side(); }
 const MV = new THREE.Vector3();
-function marksTick(): void { for (const m of marks.values()) { const y = landY(m.g.position.x, m.g.position.z); m.g.position.y = y; MV.set(m.g.position.x, y + m.top, m.g.position.z); const far = MV.distanceTo(cam.position) > 85; MV.project(cam); const hide = far || MV.z > 1; m.tag.style.display = hide ? 'none' : ''; if (!hide) { m.tag.style.left = (MV.x * .5 + .5) * gW() + 'px'; m.tag.style.top = (-MV.y * .5 + .5) * gH() + 'px'; } } }
+function marksTick(): void { for (const m of marks.values()) { const y = landY(m.g.position.x, m.g.position.z); m.g.position.y = y; MV.set(m.g.position.x, y + m.top, m.g.position.z); const far = MV.distanceTo(cam.position) > Math.max(85, C.dist * 1.25); MV.project(cam); const hide = far || MV.z > 1; m.tag.style.display = hide ? 'none' : ''; if (!hide) { m.tag.style.left = (MV.x * .5 + .5) * gW() + 'px'; m.tag.style.top = (-MV.y * .5 + .5) * gH() + 'px'; } } }
 
 /* ---------- the screen ---------- */
 let topEl: HTMLElement, sideEl: HTMLElement, railEl: HTMLElement;
@@ -424,7 +433,7 @@ function toolPanel(b: HTMLElement): void {
   else b.append(el('p', '', { npc: 'Tap the ground to add someone, then build them here.', door: 'Tap the ground to add a doorway to another area or back home.', chest: 'Tap the ground to add a treasure chest. Each player can open it once.', zone: 'Tap the ground to add a spot that shows a title or heals players.' }[S.tool as string] || ''), counts());
 }
 let findT: ReturnType<typeof setTimeout> | undefined;
-const counts = () => { const d = doc(); return el('p', '', `${d.objs.length} of ${MAX.objs} objects, ${d.foes.reduce((n, f) => n + f.n, 0)} of ${MAX.foes} enemies, ${d.npcs.length} of ${MAX.npcs} people.`); };
+const counts = () => { const d = doc(); return el('p', '', `${d.objs.length} of ${max().objs} objects, ${d.foes.reduce((n, f) => n + f.n, 0)} of ${max().foes} enemies, ${d.npcs.length} of ${max().npcs} people.`); };
 const seaToggle = () => toggle('Sea all around', doc().sea, v => { doc().sea = v; water.visible = v; drawRim(); commit(); });
 /** Runs f, shows it, and keeps it as one undo step once the control is let go. */
 const set = (f: () => void) => { f(); changed(false); }, fix = () => commit(), now1 = (f: () => void) => { f(); changed(); side(); };
@@ -500,13 +509,21 @@ function doorPanel(b: HTMLElement, d: AreaDoor): void {
 }
 function chestPanel(b: HTMLElement, d: AreaChest): void { b.append(slider('Coins inside', 0, 500, 5, d.coins, v => { d.coins = v; }, () => changed()), choose('Item inside', GIFTS, d.item, v => now1(() => { d.item = v; })), facing(d)); }
 function zonePanel(b: HTMLElement, d: AreaZone): void { b.append(pickB<AreaZone['k']>([['title', 'Show a title'], ['heal', 'Heal players']], d.k, k => { d.k = k; changed(); })); if (d.k === 'title') b.append(text('Title', d.text, 60, v => { d.text = v; }, 'Whispering Woods', () => changed())); b.append(slider('How wide', 1, 20, .5, d.rad, v => { d.rad = v; syncMarks(); }, () => changed(), m1)); }
+/** Making the area bigger. */
+function sizePanel(b: HTMLElement): void {
+  const d = doc(); b.append(el('h4', '', 'Size'), buttons(SIZES.map(s => ({ t: s.name, on: s.n === d.n, cls: s.n < d.n ? 'off' : '', fn: () => { if (s.n > d.n) void bigger(s.n); else if (s.n < d.n) toast('An area can grow but not shrink, so nothing gets cut off. Undo takes back a change of size.'); } }))), el('p', '', `${d.n} by ${d.n} metres. ${sizeOf(d.n).n === SIZES[SIZES.length - 1].n ? 'That\'s the biggest there is.' : 'Pick a bigger size to add room around the edge. Everything stays where you put it.'}`));
+}
+async function bigger(n: number): Promise<void> {
+  const s = sizeOf(n), c = await ask(`Make it ${s.name.toLowerCase()}?`, `It becomes ${n} by ${n} metres, with new space on every side. What should the new space be?`, [{ t: 'Flat grass', cls: 'go' }, ...(doc().sea ? [{ t: 'Open sea', cls: 'sky' }] : []), { t: 'Cancel' }]);
+  if (c !== 0 && !(c === 1 && doc().sea)) return; const d = enlarge(packed(), n, c === 0); build(d); commit(); C.dist = Math.max(C.dist, 70); screen(); S.settings = true; side(); toast(`${d.name} is now ${n} by ${n} metres`);
+}
 function areaPanel(b: HTMLElement): void {
   const d = doc(), clock = (v: number) => v < 0 ? 'Real time' : ((Math.floor(v / 60) + 11) % 12 + 1) + ':' + String(v % 60).padStart(2, '0') + (v < 720 ? ' am' : ' pm');
-  b.append(text('Name', d.name, 28, v => { d.name = v || 'New area'; }, '', () => { commit(); topBar(); }), text('One line about it', d.blurb, 90, v => { d.blurb = v; }, 'A quiet wood with something hiding in it', commit));
+  b.append(text('Name', d.name, 28, v => { d.name = v || 'New area'; }, '', () => { commit(); topBar(); }), text('One line about it', d.blurb, 90, v => { d.blurb = v; }, 'A quiet wood with something hiding in it', commit)); sizePanel(b);
   b.append(toggle('On players\' Explore list', d.listed, v => { d.listed = v; commit(); }), toggle('Stop the clock', d.time >= 0, v => { d.time = v ? 720 : -1; commit(); side(); })); if (d.time >= 0) b.append(slider('Time of day', 0, 1430, 10, d.time, v => { d.time = v; }, commit, clock));
   b.append(choose('Weather', [['', 'Whatever it really is'], ['sunny', 'Sunny'], ['cloudy', 'Cloudy'], ['rain', 'Rain'], ['storm', 'Storm'], ['fog', 'Fog']], d.sky, v => { d.sky = v as AreaDoc['sky']; commit(); }), toggle('Always daylight while I build', S.lit, v => { S.lit = AREA.lit = v; }), seaToggle(), counts());
   if (S.pub) { b.append(el('h4', '', 'Earlier versions'), el('p', '', 'Every time you publish, that version is kept (the last 10).'), button('Show them', async () => { try { const v: number[] = await api('versions', { id: S.id }), c = await ask('Bring back a version', 'It opens as your draft. Players keep what\'s live until you publish.', [...v.slice(0, 10).map(t => ({ t: new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) })), { t: 'Cancel' }]); if (c >= 0 && c < Math.min(10, v.length)) { const r = await api('restore', { id: S.id, at: v[c] }); edit(S.id, S.rev, r.doc, S.pub); S.dirty = true; dirtyAt = performance.now(); topBar(); } } catch (e: any) { toast('Could not load them: ' + e.message); } })); }
 }
 addEventListener('beforeunload', e => { if (open && S.id && S.dirty) { keepLocal(); e.preventDefault(); } });
 /** For tests: look at the editor from outside. */
-if (location.search.includes('debug')) (window as any).thMaker = { S, C, doc, packed, changed, test, edit, build, commit, select, setTool, startDoc, propCols, catalogue, OUTFITS, AREA, live, foes, scene, cam, game, openShop, myMerc };
+if (location.search.includes('debug')) (window as any).thMaker = { S, C, doc, packed, changed, test, edit, build, commit, select, setTool, startDoc, enlarge, bigger, propCols, catalogue, OUTFITS, AREA, live, foes, scene, cam, game, openShop, myMerc };

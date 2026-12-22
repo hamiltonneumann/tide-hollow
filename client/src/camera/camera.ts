@@ -2,6 +2,7 @@
 // title screen, and fading out whatever stands between the camera and you.
 // Moved out of main.ts unchanged (migration phase 2); strict types come in a later pass.
 import * as THREE from 'three';
+import { solidsNear } from '../world/nearby';
 import { clamp, lerp, $ } from '../core/util';
 import { game } from '../core/state';
 import { gW, gH } from '../core/screen';
@@ -19,7 +20,7 @@ import { AREA } from '../area/state';
 export const sm=(t: number)=>t*t*(3-2*t),V2=new THREE.Vector3();
 export const SH={list:[] as any[],i:0,t:0,len:6};
 export function shotClear(ax: number,az: number,bx: number,bz: number,near: number){const d=Math.hypot(bx-ax,bz-az);if(isSwim(ax,az)&&groundY(ax,az)<-3)return true;
- for(let i=0;i<=12;i++){const u=i/12,x=ax+(bx-ax)*u,z=az+(bz-az)*u;if(d*(1-u)<near)break;for(const c of game.colliders){if(c.r>3)continue;if(Math.hypot(c.x-x,c.z-z)<c.r+(i<3?(c.g&&!c.obj?c.crown||1.7:.6):.6))return false/* a tree's leaves spread past its trunk: keep the lens well clear */}}return true}
+ for(let i=0;i<=12;i++){const u=i/12,x=ax+(bx-ax)*u,z=az+(bz-az)*u;if(d*(1-u)<near)break;for(const c of solidsNear(x,z)){if(c.r>3)continue;if(Math.hypot(c.x-x,c.z-z)<c.r+(i<3?(c.g&&!c.obj?c.crown||1.7:.6):.6))return false/* a tree's leaves spread past its trunk: keep the lens well clear */}}return true}
 export function shotAt(x: number,y: number,z: number,ang: number,d0: number,h: number,near: number){for(const d of[d0,d0*.75,d0*1.3])for(const k of[0,.35,-.35,.7,-.7,1.05,-1.05]){const a=ang+k,pt=(aa: number,dd: number)=>({x:x+Math.sin(aa)*dd,z:z+Math.cos(aa)*dd}),A=pt(a-.13,d+1.2),B=pt(a+.13,d-.6);
   if(!shotClear(A.x,A.z,x,z,near)||!shotClear(B.x,B.z,x,z,near))continue;const gy=(q: any)=>Math.max(groundY(q.x,q.z),0);
   return{a:[A.x,gy(A)+h,A.z],b:[B.x,gy(B)+h*.92,B.z],l:[x,y,z]}}return null}

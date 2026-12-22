@@ -9,8 +9,11 @@ import { fbm2, noise2, smoothstep } from './random';
 import { blocked, lawnAt, lawnColour, pathAt, type Block } from './lawn';
 import { FU, floraMat } from './shader';
 import { AREA } from '../area/state';
+import { hiddenByHill } from '../area/sight';
 
-const CHUNK = 12, N = GN / CHUNK;
+const CHUNK = 12;
+/** Squares along a side of the place you're in. */
+let N = GN / CHUNK;
 
 function blade(segments: number) {
   const pos: number[] = [], nor: number[] = [], idx: number[] = [];
@@ -22,23 +25,24 @@ function blade(segments: number) {
 }
 
 /** plain: nothing but lawn in and around it, so its blades needn't each ask about paths and ponds. */
-interface Chunk { plain: boolean; mesh: THREE.Mesh; total: number; want: number; have: number }
+interface Chunk { plain: boolean; mesh: THREE.Mesh; total: number; want: number; have: number; /** a hill is in the way; looked at again a few times a second */ hid: boolean; look: number }
 
 export class Grass {
   group = new THREE.Group();
   private blade = blade(3);
   private mat = floraMat({ grass: true, wind: 1 });
   private chunks: (Chunk | null)[] = new Array(N * N).fill(null);
-  private blocks: Block[] = [];
+  /** What stands in each square. */
+  private blocks: Block[][] = [];
   private col = new THREE.Color();
   /** Blades tried per square metre. */
   constructor(private density: number) {}
 
   /** The island changed: work out which squares look different now. They regrow a few at a time in update(). */
   refresh(blocks: Block[]): void {
-    this.blocks = blocks;
+    this.blocks = Array.from({ length: N * N }, () => []); const sq = (v: number) => Math.max(0, Math.min(N - 1, Math.floor((v + GO) / CHUNK)));
+    for (const b of blocks) for (let j = sq(b.z - b.r); j <= sq(b.z + b.r); j++) for (let i = sq(b.x - b.r); i <= sq(b.x + b.r); i++) this.blocks[j * N + i].push(b);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const x0 = i * CHUNK - GO, z0 = j * CHUNK - GO;
       let h = 7, grass = false, plain = true;
       const mix = (v: number) => { h = Math.imul(h ^ v, 16777619); };
       for (let b = -1; b <= CHUNK; b++) for (let a = -1; a <= CHUNK; a++) {
@@ -48,25 +52,23 @@ export class Grass {
         mix(G.t[k] * 4096 + Math.round(G.gs[k] * 255) * 2 + (G.pd[k] ? 1 : 0));
         if (AREA.on) { mix(Math.round(G.y[k] * 40)); plain = false; } // hills: the blades follow the ground's height
       }
-      for (const q of this.near(x0, z0)) { mix(Math.round(q.x * 50)); mix(Math.round(q.z * 50)); mix(Math.round(q.r * 50)); mix(Math.round((q.s || 0) * 50)); }
+      for (const q of this.near(i, j)) { mix(Math.round(q.x * 50)); mix(Math.round(q.z * 50)); mix(Math.round(q.r * 50)); mix(Math.round((q.s || 0) * 50)); }
       const c = this.chunks[j * N + i];
       if (c) { c.want = grass ? h : 0; c.plain = plain; }
       else if (grass) {
         const mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.mat);
         mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.visible = false;
         this.group.add(mesh);
-        this.chunks[j * N + i] = { plain, mesh, total: 0, want: h, have: 0 };
+        this.chunks[j * N + i] = { plain, mesh, total: 0, want: h, have: 0, hid: false, look: 0 };
       }
     }
   }
 
-  private near(x0: number, z0: number): Block[] {
-    return this.blocks.filter(b => b.x + b.r > x0 && b.x - b.r < x0 + CHUNK && b.z + b.r > z0 && b.z - b.r < z0 + CHUNK);
-  }
+  private near(i: number, j: number): Block[] { return this.blocks[j * N + i] || []; }
 
   private grow(ci: number, cj: number, chunk: Chunk): void {
     const x0 = ci * CHUNK - GO, z0 = cj * CHUNK - GO, tries = Math.floor(CHUNK * CHUNK * this.density), rand = mulberry((ci * 73856093) ^ (cj * 19349663) ^ 0x5bd1e995);
-    const offs = new Float32Array(tries * 4), params = new Float32Array(tries * 4), cols = new Uint8Array(tries * 3), list = this.near(x0, z0), c = this.col;
+    const offs = new Float32Array(tries * 4), params = new Float32Array(tries * 4), cols = new Uint8Array(tries * 3), list = this.near(ci, cj), c = this.col;
     let n = 0;
     for (let t = 0; t < tries && chunk.want; t++) {
       const x = x0 + rand() * CHUNK, z = z0 + rand() * CHUNK, r1 = rand(), r2 = rand(), r3 = rand(), r4 = rand(), r5 = rand(), r6 = rand();
@@ -108,7 +110,8 @@ export class Grass {
       const i = k % N, j = Math.floor(k / N), x0 = i * CHUNK - GO, z0 = j * CHUNK - GO;
       const d = Math.hypot(Math.max(x0 - center.x, 0, center.x - x0 - CHUNK), Math.max(z0 - center.z, 0, center.z - z0 - CHUNK));
       if (c.want !== c.have && d < R + 6) todo.push([d, i, j, c]);
-      c.mesh.visible = c.total > 0 && d < R;
+      if (AREA.on && c.total && d < R && --c.look <= 0) { c.look = 12 + (k & 7); const b = c.mesh.geometry.boundingSphere!; c.hid = d > 4 && hiddenByHill(b.center.x, b.center.y, b.center.z, Math.max(.5, b.radius - CHUNK * .72), CHUNK * .7); }
+      c.mesh.visible = c.total > 0 && d < R && !(AREA.on && c.hid);
       if (c.mesh.visible) (c.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.min(c.total, Math.ceil(c.total * Math.min(1, (1 - smoothstep(R * .35, R, d) * .85) * thin + .02)));
     });
     todo.sort((a, b) => a[0] - b[0]);
@@ -116,5 +119,5 @@ export class Grass {
   }
 
   /** A new island: start from bare ground. */
-  clear(): void { for (const c of this.chunks) if (c) { this.group.remove(c.mesh); this.drop(c.mesh.geometry); } this.chunks.fill(null); }
+  clear(): void { for (const c of this.chunks) if (c) { this.group.remove(c.mesh); this.drop(c.mesh.geometry); } N = GN / CHUNK; this.chunks = new Array(N * N).fill(null); }
 }

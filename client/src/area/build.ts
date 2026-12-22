@@ -20,6 +20,7 @@ import { randomApp, fixApp } from '../entities/appearance';
 import { scene } from '../render/scene';
 import { AREA, NO_WATER, waterAt, type Deck, type Live, type LiveNpc } from './state';
 import { unpackHeights, unpackKinds, unpackWater, type AreaObj, type AreaNpc, type AreaDoor, type AreaChest, type AreaZone } from './doc';
+import { clearBatches } from './batch';
 import { catalogue, propMesh, type Prop } from './props';
 
 export const live = new Map<string, Live>();
@@ -37,6 +38,8 @@ export function restY(k: string, x: number, z: number, up = 0): number {
 }
 
 /* ---------- placed things ---------- */
+/** What isn't being drawn costs nothing: three.js would otherwise work out where every hidden plank of it is, every frame. */
+function rest(g: THREE.Object3D): void { const go = g.updateMatrixWorld; g.updateMatrixWorld = function (force?: boolean) { if (this.visible) go.call(this, force); }; }
 function makeObj(o: AreaObj, p: Prop): Live | null {
   const s = o.s || 1, rot = o.r || 0, c = Math.cos(rot), sn = Math.sin(rot), up = o.y || 0;
   const L: Live = { id: o.i, sig: '', kind: 'obj', g: null as any, x: o.x, z: o.z, r: 2, seat: () => {}, gone: () => {} };
@@ -45,7 +48,7 @@ function makeObj(o: AreaObj, p: Prop): Live | null {
     t.g.scale.multiplyScalar(s); t.g.rotation.y += rot; t.r *= s; if (t.crown) t.crown *= s;
     if (o.k === 'palm') feltify(t.g);
     game.trees.push(t); game.colliders.push(t);
-    L.g = t.g; L.r = 9; L.seat = () => { t.g.position.y = restY(o.k, o.x, o.z, up); };
+    L.g = t.g; L.tree = t; L.batch = o.k !== 'palm'; rest(t.g); L.r = 9; L.seat = () => { t.g.position.y = restY(o.k, o.x, o.z, up); };
     L.gone = () => { islandG.remove(t.g); drop(game.trees, t); drop(game.colliders, t); };
     return L;
   }
@@ -78,8 +81,8 @@ function makeObj(o: AreaObj, p: Prop): Live | null {
   if (p.deck) { dk = { x: o.x, z: o.z, c, s: sn, hu: p.deck.hu * s, hv: p.deck.hv * s, y0: 0, y1: 0 }; AREA.decks.push(dk); }
   L.g = g; g.updateMatrixWorld(true); { const b = new THREE.Box3().setFromObject(g); L.r = b.isEmpty() ? 1 : b.getSize(new THREE.Vector3()).length() / 2; }
   L.seat = () => { const y = restY(o.k, o.x, o.z, up); g.position.y = y; if (dk) { dk.y0 = y + p.deck!.y0 * s; dk.y1 = y + p.deck!.y1 * s; } };
+  if (p.tick) L.tick = t => p.tick!(g, t); L.batch = !p.tick && !p.text; rest(g);
   L.gone = () => { islandG.remove(g); for (const q of cols) drop(game.colliders, q); if (dk) drop(AREA.decks, dk); if (seats.length) game.seatSpots = game.seatSpots.filter(q => q.room !== g); };
-  if (p.tick) L.tick = t => p.tick!(g, t);
   return L;
 }
 
@@ -173,7 +176,7 @@ function plantBushes(): void {
   placeBushes(AREA.doc!.objs.filter(o => o.k === 'bush').map(o => { const r = mulberry(hash(o.i)); return { x: o.x, z: o.z, s: (o.s || 1) * (.8 + r() * .3), rot: (o.r || 0) + r() * 6.28, variant: r() < .5 ? 0 : 1, tint: .92 + r() * .16 }; }));
 }
 /** The ground moved: everything goes back on it. */
-export function seatAll(): void { for (const L of live.values()) L.seat(); if (game.fenceMap.size) renderFence(); game.mapV++; }
+export function seatAll(x = 0, z = 0, r = 1e9): void { for (const L of live.values()) if (Math.hypot(L.x - x, L.z - z) < r + L.r) L.seat(); if (game.fenceMap.size) renderFence(); game.mapV++; }
 
 /* ---------- water ---------- */
 const lakeMat = new THREE.MeshToonMaterial({ color: 0x26c6da });
@@ -232,12 +235,12 @@ export function drawRim(): void {
 }
 
 /** The ground's cells, heights and paint after an edit. The numbers are the patch of cells that changed. */
-export function reshape(i0 = 0, j0 = 0, i1 = GN, j1 = GN): void { areaGrid(); areaHeights(i0, j0, i1, j1); }
+export function reshape(i0 = 0, j0 = 0, i1 = GN, j1 = GN): void { areaGrid(i0 - 1, j0 - 1, i1 + 1, j1 + 1); areaHeights(i0, j0, i1, j1); }
 export function repaint(): void { areaGrid(); gPaint(); game.mapV++; }
 
 /** Everything, from scratch: called by buildIsland once it has cleared the last place away. */
 export function buildArea(): void {
-  const doc = AREA.doc!; live.forEach(L => { if (L.kind === 'npc') L.gone(); }); live.clear(); npcs.length = 0; AREA.decks = []; bushKey = fenceKey = '?'; lake = rim = null;
+  const doc = AREA.doc!; live.forEach(L => { if (L.kind === 'npc') L.gone(); }); live.clear(); npcs.length = 0; clearBatches(); AREA.decks = []; bushKey = fenceKey = '?'; lake = rim = null;
   game.seatSpots = game.seatSpots.filter(p => p.room.parent && p.room.parent !== islandG);
   unpackHeights(doc.h, AREA.h); unpackKinds(doc.g, AREA.g); unpackWater(doc.w, AREA.w);
   game.S = { a: 0, b: 0, c: 0 }; setDockPose(null); game.dockG = null; water.visible = doc.sea; settleLakes();
@@ -245,4 +248,4 @@ export function buildArea(): void {
   floraReset(1); syncArea();
 }
 /** Leaving for an island: the people go (buildIsland clears the rest). */
-export function clearArea(): void { for (const n of [...npcs]) n.gone(); live.clear(); AREA.decks = []; AREA.on = false; AREA.doc = null; AREA.id = ''; AREA.test = false; game.seatSpots = game.seatSpots.filter(p => p.room.parent && p.room.parent !== islandG); }
+export function clearArea(): void { for (const n of [...npcs]) n.gone(); live.clear(); clearBatches(); AREA.decks = []; AREA.on = false; AREA.doc = null; AREA.id = ''; AREA.test = false; game.seatSpots = game.seatSpots.filter(p => p.room.parent && p.room.parent !== islandG); }

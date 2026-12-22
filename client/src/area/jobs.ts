@@ -41,8 +41,8 @@ export function tidyWork(o: any): Work | undefined {
   const d = newWork(o.job);
   return { job: o.job, wares: wares(o.wares), buying: !!o.buying, buys: wares(o.buys), fee: Math.round(num(o.fee, 0, 99999, d.fee)), wk: MERC_WK.includes(o.wk) ? o.wk : 'sword', hp: Math.round(num(o.hp, 10, 5000, d.hp)), dmg: Math.round(num(o.dmg, 1, 500, d.dmg)), mins: Math.round(num(o.mins, 0, 240, d.mins)), up: Math.round(num(o.up, 0, 99999, d.up)), upMax: Math.round(num(o.upMax, 0, 10, d.upMax)) };
 }
-export function tidyRoute(o: any): Route {
-  const out: Route = {}, path = (Array.isArray(o.path) ? o.path : []).slice(0, MAX_STOPS).filter((p: any) => p && Number.isFinite(+p.x) && Number.isFinite(+p.z)).map((p: any) => ({ x: Math.round(num(p.x, -47.5, 47.5, 0) * 100) / 100, z: Math.round(num(p.z, -47.5, 47.5, 0) * 100) / 100, w: Math.round(num(p.w, 0, 120, 0) * 10) / 10 }));
+export function tidyRoute(o: any, lim = 47.5): Route {
+  const out: Route = {}, path = (Array.isArray(o.path) ? o.path : []).slice(0, MAX_STOPS).filter((p: any) => p && Number.isFinite(+p.x) && Number.isFinite(+p.z)).map((p: any) => ({ x: Math.round(num(p.x, -lim, lim, 0) * 100) / 100, z: Math.round(num(p.z, -lim, lim, 0) * 100) / 100, w: Math.round(num(p.w, 0, 120, 0) * 10) / 10 }));
   if (o.mv === 'auto' || o.mv === 'area' || o.mv === 'path') out.mv = o.mv; if (path.length) out.path = path; if (o.back) out.back = true; return out;
 }
 /** The stops in the order they're walked, starting from where the person or enemy was put. */

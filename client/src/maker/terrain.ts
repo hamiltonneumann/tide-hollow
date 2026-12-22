@@ -4,9 +4,9 @@ import { GN, GO } from '../world/ground';
 import { landY } from '../world/terrain';
 import { AREA, NO_WATER, SEA_Y, MAX_SLOPE, waterAt } from '../area/state';
 import { MAX_H, MIN_H, noise } from '../area/doc';
-import { reshape, repaint, settleLakes, seatAll, drawRim } from '../area/build';
+import { reshape, settleLakes, repaint, seatAll, drawRim } from '../area/build';
 
-const W = GN + 1, clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 export type LandTool = 'raise' | 'lower' | 'smooth' | 'flat' | 'level' | 'rough' | 'ramp';
 export type WaterTool = 'dig' | 'river' | 'fill' | 'dry';
 export interface Brush { size: number; power: number; hard: boolean }
@@ -14,7 +14,7 @@ export interface Brush { size: number; power: number; hard: boolean }
 /** Where a ray from the camera meets the ground, or null if it misses the area. */
 export function groundUnder(o: THREE.Vector3, d: THREE.Vector3): THREE.Vector3 | null {
   const p = new THREE.Vector3(); let last = 0;
-  for (let t = 0; t < 320; t += .5) {
+  for (let t = 0; t < 320 + GN * 2; t += .5) {
     p.copy(o).addScaledVector(d, t);
     if (Math.abs(p.x) > GO + 40 || Math.abs(p.z) > GO + 40) { if (t > 60) return null; last = t; continue; }
     if (p.y < landY(p.x, p.z)) {
@@ -28,6 +28,7 @@ export function groundUnder(o: THREE.Vector3, d: THREE.Vector3): THREE.Vector3 |
 
 /** Calls f for every corner under the brush with how strongly it counts, 0 to 1. */
 function corners(x: number, z: number, b: Brush, f: (k: number, w: number, cx: number, cz: number) => void): void {
+  const W = GN + 1;
   const r = b.size, i0 = Math.max(0, Math.floor(x - r + GO)), i1 = Math.min(GN, Math.ceil(x + r + GO)), j0 = Math.max(0, Math.floor(z - r + GO)), j1 = Math.min(GN, Math.ceil(z + r + GO));
   for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
     const d = Math.hypot(i - GO - x, j - GO - z) / r; if (d >= 1) continue;
@@ -45,8 +46,8 @@ let anyWater = false, seatT = 0, touched = false;
 /** Shows an edit around x,z straight away; the slower follow-up work waits for settle(). */
 function show(x: number, z: number, r: number): void {
   touched = true; reshape(Math.floor(x - r + GO) - 1, Math.floor(z - r + GO) - 1, Math.ceil(x + r + GO) + 1, Math.ceil(z + r + GO) + 1);
-  if (anyWater) settleLakes();
-  const n = performance.now(); if (n - seatT > 160) { seatT = n; seatAll(); }
+  const n = performance.now(), due = n - seatT > 160; if (anyWater && (due || GN <= 96)) settleLakes();
+  if (due) { seatT = n; seatAll(x, z, r + 2); }
 }
 /** A stroke ended: everything catches up with the new ground. */
 export function settle(): void { if (!touched) return; touched = false; settleLakes(); repaint(); seatAll(); drawRim(); steepness(steepOn); }
@@ -59,7 +60,7 @@ const start = new THREE.Vector3();
 export function begin(x: number, z: number): void { level = landY(x, z); start.set(x, level, z); anyWater = AREA.w.some(v => v > NO_WATER + 1); riverY = 99; }
 
 export function sculpt(t: LandTool, x: number, z: number, b: Brush, target: number, dt: number): void {
-  const { h } = AREA, P = b.power, put = (k: number, v: number) => { h[k] = clamp(v, MIN_H, MAX_H); };
+  const { h } = AREA, W = GN + 1, P = b.power, put = (k: number, v: number) => { h[k] = clamp(v, MIN_H, MAX_H); };
   if (t === 'ramp') return;
   if (t === 'smooth') {
     const old = h.slice();
@@ -75,13 +76,15 @@ export function sculpt(t: LandTool, x: number, z: number, b: Brush, target: numb
 }
 /** A straight slope from where the stroke began to where it ended, as wide as the brush. */
 export function ramp(x: number, z: number, b: Brush): void {
+  const W = GN + 1;
   const dx = x - start.x, dz = z - start.z, L = Math.hypot(dx, dz); if (L < 1) return;
   const y1 = landY(x, z), ux = dx / L, uz = dz / L, r = Math.max(1, b.size * .6);
   for (let j = 0; j <= GN; j++) for (let i = 0; i <= GN; i++) {
     const px = i - GO - start.x, pz = j - GO - start.z, u = px * ux + pz * uz, v = Math.abs(px * uz - pz * ux); if (u < -.6 || u > L + .6 || v > r + 1.5) continue;
     const k = j * W + i, y = start.y + (y1 - start.y) * clamp(u / L, 0, 1), w = b.hard ? (v <= r ? 1 : 0) : clamp((r + 1.5 - v) / 1.5, 0, 1); AREA.h[k] += (y - AREA.h[k]) * w;
   }
-  reshape(); touched = true;
+  const g = (v: number) => Math.floor(v + GO), m = r + 3;
+  reshape(g(Math.min(x, start.x) - m), g(Math.min(z, start.z) - m), g(Math.max(x, start.x) + m), g(Math.max(z, start.z) + m)); touched = true;
 }
 export function paintCells(t: number, x: number, z: number, r: number): void { let hit = false; cells(x, z, r, k => { if (AREA.g[k] !== t) { AREA.g[k] = t; hit = true; } }); if (hit) repaint(); }
 export function paintAll(t: number): void { AREA.g.fill(t); repaint(); }
@@ -90,6 +93,7 @@ export function paintAll(t: number): void { AREA.g.fill(t); repaint(); }
 let riverY = 99;
 /** Digs a bed and fills it: a lake stays at the height you began at, a river steps down as the land does. */
 export function dig(river: boolean, x: number, z: number, b: Brush, depth: number): void {
+  const W = GN + 1;
   const here = landY(x, z); let y: number;
   if (river) {
     if (riverY > 90) riverY = here - .2;
@@ -107,6 +111,7 @@ export function dig(river: boolean, x: number, z: number, b: Brush, depth: numbe
 export function dry(x: number, z: number, r: number): void { cells(x, z, r, k => { AREA.w[k] = NO_WATER; }); touched = true; settleLakes(); }
 /** Fills the hollow under a spot with water, up to `up` metres above the ground there. False if it would run off the edge. */
 export function flood(x: number, z: number, up: number): boolean {
+  const W = GN + 1;
   const y = Math.round((landY(x, z) + up) * 100) / 100, seen = new Set<number>(), q = [(Math.floor(z) + GO) * GN + Math.floor(x) + GO];
   while (q.length) {
     const k = q.pop()!; if (seen.has(k)) continue; const i = k % GN, j = (k - i) / GN, a = j * W + i;
@@ -123,6 +128,7 @@ export function flood(x: number, z: number, up: number): boolean {
 let steepM: THREE.Mesh | null = null, steepOn = false;
 /** Red over every slope a player can't walk up. */
 export function steepness(on: boolean, scene?: THREE.Object3D): void {
+  const W = GN + 1;
   steepOn = on; if (scene && !steepM) { steepM = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#ff3b4e', transparent: true, opacity: .42, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); steepM.renderOrder = 3; steepM.frustumCulled = false; scene.add(steepM); }
   if (!steepM) return; steepM.visible = on; if (!on) return;
   const pos: number[] = [], h = AREA.h;

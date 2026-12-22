@@ -5,7 +5,8 @@ import { MW, MK, MH, MAPW, MAPH, mapLook } from './map';
 import { tm, mesh } from '../render/materials';
 import { $, mulberry, clamp } from '../core/util';
 import { NET } from '../net/room';
-import { AREA, waterAt } from '../area/state';
+import { AREA, areaEdge, waterAt } from '../area/state';
+import { GN, GO } from '../world/ground';
 import { gType as gKind } from '../world/grid';
 import { shapeF, SWIM_MAX, landY, DOCK_L, groundY } from '../world/terrain';
 import { vacantHome } from '../world/houses';
@@ -41,15 +42,16 @@ export function openMap(){if(game.mapOpen||game.mode!=='play'||!game.me||game.me
 export function closeMap(){if(!game.mapOpen)return;game.mapOpen=false;renderEq();if(game.me){game.me.c.map=false;game.me.c.head.visible=true}NET.fx(8,0)}
 addEventListener('keydown',e=>{if((e.target as HTMLElement).tagName==='INPUT'||(e.target as HTMLElement).tagName==='TEXTAREA'||game.mode!=='play'||game.paused)return;
  if(e.code==='KeyM'){e.stopImmediatePropagation();mapTool()}else if(e.code==='Escape'&&game.mapOpen){e.stopImmediatePropagation();closeMap()}},true);
-export const MS=5.15,MCX=MW/2,MCY=MH/2+16,mX=(x: number)=>MCX+x*MS,mY=(z: number)=>MCY+z*MS;
+export const MS=5.15,MCX=MW/2,MCY=MH/2+16,/** Map pixels per metre: a bigger area is drawn smaller, so it all fits on the paper. */
+mapK=()=>AREA.on?MS*96/GN:MS,mX=(x: number)=>MCX+x*mapK(),mY=(z: number)=>MCY+z*mapK();
 export function mapFont(px: number,w: number){return(w||700)+' '+px+'px '+getComputedStyle(document.body).fontFamily}
 export function islandPath(x: CanvasRenderingContext2D,r: number){x.beginPath();for(let i=0;i<=120;i++){const a=i/120*Math.PI*2,R=r*shapeF(a);i?x.lineTo(mX(Math.cos(a)*R),mY(Math.sin(a)*R)):x.moveTo(mX(Math.cos(a)*R),mY(Math.sin(a)*R))}x.closePath()}
 /** An area's map: its real ground, shaded by the hills, with its trees, doors and people. */
 function areaMap(cv: HTMLCanvasElement,x: CanvasRenderingContext2D){const N=192,s=document.createElement('canvas');s.width=s.height=N;const q=s.getContext('2d')!,im=q.createImageData(N,N),C=new THREE.Color(),W=[[143,216,226],[181,233,238]],col: Record<number,string>={1:'#ffe1a0',2:'#7fd86a',3:'#b98a5e',4:'#b9b3ab',5:'#94877f',6:'#f4f8ff',7:'#7a5640'};
- for(let j=0;j<N;j++)for(let i=0;i<N;i++){const X=(i+.5)/2-48,Z=(j+.5)/2-48,y=landY(X,Z),w=waterAt(X,Z),o=(j*N+i)*4;if(w>y){const c=W[w-y>1?0:1];im.data.set([c[0],c[1],c[2],255],o);continue}
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){const X=((i+.5)/N-.5)*GN,Z=((j+.5)/N-.5)*GN,y=landY(X,Z),w=waterAt(X,Z),o=(j*N+i)*4;if(w>y){const c=W[w-y>1?0:1];im.data.set([c[0],c[1],c[2],255],o);continue}
   C.set(col[gKind(X,Z)]||'#7fd86a');const k=1+clamp((y-landY(X+.6,Z+.6))*.35,-.45,.3);im.data.set([C.r*255*k,C.g*255*k,C.b*255*k,255],o)}q.putImageData(im,0,0);
- x.fillStyle='#f3e2b8';x.fillRect(0,0,MW,MH);x.save();x.beginPath();x.rect(22,22,MW-44,MH-44);x.clip();x.fillStyle=AREA.doc&&AREA.doc.sea?'#8fd8e2':'#9fce7c';x.fillRect(0,0,MW,MH);x.drawImage(s,mX(-48),mY(-48),96*MS,96*MS);
- for(const t of game.trees){x.fillStyle='#2e9e5b';x.strokeStyle='#3a2342';x.lineWidth=1.5;x.beginPath();x.arc(mX(t.x),mY(t.z),5,0,7);x.fill();x.stroke()}
+ x.fillStyle='#f3e2b8';x.fillRect(0,0,MW,MH);x.save();x.beginPath();x.rect(22,22,MW-44,MH-44);x.clip();x.fillStyle=AREA.doc&&AREA.doc.sea?'#8fd8e2':'#9fce7c';x.fillRect(0,0,MW,MH);x.drawImage(s,mX(-GO),mY(-GO),96*MS,96*MS);
+ for(const t of game.trees){x.fillStyle='#2e9e5b';x.strokeStyle='#3a2342';x.lineWidth=1.5;x.beginPath();x.arc(mX(t.x),mY(t.z),Math.max(2,5*96/GN),0,7);x.fill();x.stroke()}
  if(AREA.doc)for(const d of AREA.doc.doors){if(d.look==='none')continue;x.fillStyle=d.col;x.strokeStyle='#3a2342';x.lineWidth=2;x.beginPath();x.arc(mX(d.x),mY(d.z),8,0,7);x.fill();x.stroke()}
  x.restore();x.strokeStyle='#3a2342';x.lineWidth=2.5;x.strokeRect(22,22,MW-44,MH-44)}
 export function mapBase(){const key=(game.island&&game.island.seed)+'|'+game.mapV+'|'+signs.length+'|'+signs.map(g=>g.x.toFixed(1)).join();if(mapBaseCv&&key===mapBaseKey)return mapBaseCv;mapBaseKey=key;
@@ -116,9 +118,9 @@ game.mark=null;
 export const mRay=new THREE.Raycaster(),mNdc=new THREE.Vector2();
 export function mapTapAt(g: any){if(!game.mapOpen||!game.me||!game.me.c.mapG||game.me.c.mapW<.8)return false;mNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);mRay.setFromCamera(mNdc,cam);
  const hit=mRay.intersectObject(game.me.c.mapG.userData.face,false)[0];if(!hit||!hit.uv)return false;
- const px=hit.uv.x*MW,py=(1-hit.uv.y)*MH;let x=(px-MCX)/MS,z=(py-MCY)/MS;
+ const px=hit.uv.x*MW,py=(1-hit.uv.y)*MH;let x=(px-MCX)/mapK(),z=(py-MCY)/mapK();
  if(game.mark&&Math.hypot(x-game.mark.x,z-game.mark.z)<4){game.mark=null;toast('Marker removed');drawMap();tapSound();return true}
- const lim=SWIM_MAX*shapeF(Math.atan2(z,x))-.5,d=Math.hypot(x,z);if(d>lim){x*=lim/d;z*=lim/d}
+ if(AREA.on){const e=areaEdge();x=clamp(x,-e,e);z=clamp(z,-e,e)}else{const lim=SWIM_MAX*shapeF(Math.atan2(z,x))-.5,d=Math.hypot(x,z);if(d>lim){x*=lim/d;z*=lim/d}}
  game.mark={x,z};drawMap();tapSound();haptic();toast('Marker set! Follow the arrow.');return true}
 export function updateMarker(){const el=$('#markArrow');if(!game.mark||!game.me||game.mode!=='play'||game.mapOpen||game.paused||game.P.eq==='camera'){el.classList.add('hide');return}
  const d=Math.hypot(game.mark.x-game.me.pos.x,game.mark.z-game.me.pos.z);if(d<2.2){game.mark=null;el.classList.add('hide');toast('You made it to your marker!');tapSound();return}
