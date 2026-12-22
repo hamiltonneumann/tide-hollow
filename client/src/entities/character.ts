@@ -453,7 +453,7 @@ export function itemMesh(k: string){const g=new THREE.Group();
  if(k==='bow'){const b=bowMesh();g.add(b);const ar=arrowMesh();ar.rotation.x=Math.PI/2;ar.visible=false;b.add(ar);b.userData.arrow=ar;g.userData.strs=b.userData.strs;g.userData.arrow=ar;g.userData.bow=b}
  if(k==='dagger'){const d=swordMesh(true);d.scale.setScalar(.55);d.rotation.z=Math.PI/2;d.position.set(0,-.08,-.05);g.add(d)}
  if(k==='dual'){for(const s of[-1,1]){const sw=swordMesh(true);sw.rotation.set(0,s*.35,Math.PI/2);sw.position.set(s*.08,-.06,-.1);g.add(sw)}}
- if(poleOf(k))g.add(poleMesh(k));const tool=toolMesh(k);if(tool)g.add(tool);
+ if(poleOf(k)){const p=poleMesh(k);g.add(p);g.userData.poleTip=p.userData.poleTip}/* where the line leaves the rod */const tool=toolMesh(k);if(tool)g.add(tool);
  if(k==='cutlass'){const sw=cutlassMesh();sw.rotation.z=Math.PI/2;sw.position.set(0,-.06,-.1);g.add(sw)}
  if(k==='greatsword'){const sw=greatswordMesh();sw.rotation.z=Math.PI/2;sw.position.set(0,-.06,-.1);g.add(sw)}
  if(k==='katana'){const sw=katanaMesh();sw.rotation.z=Math.PI/2;sw.position.set(0,-.06,-.1);g.add(sw)}
