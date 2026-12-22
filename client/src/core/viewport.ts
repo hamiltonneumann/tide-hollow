@@ -4,7 +4,7 @@ import { view } from '../camera/view';
 import { $ } from './util';
 import { gW, gH } from './screen';
 import { R, cam } from '../render/scene';
-import { OL } from '../render/materials';
+import { olSize } from '../render/materials';
 
 // Always sideways: a portrait touch screen turns the whole game 90 degrees, so it plays the same as landscape.
 // iPhone home-screen app: iOS reports a viewport one status bar too short while the page is drawn from the very top,
@@ -26,7 +26,7 @@ export function resize(){const H=document.documentElement,st=H.style;
  const[t,r,b,l]=game.ROT?[sa[1],sa[2],sa[3],sa[0]]:sa;// game top/right/bottom/left = screen right/bottom/left/top when turned
  st.setProperty('--st',t);game.SAFE_T=parseFloat(t)||0;st.setProperty('--sr',r);st.setProperty('--sb',b);st.setProperty('--sl',l);
  st.setProperty('--sw',game.VW+'px');st.setProperty('--gw',gW()+'px');st.setProperty('--gh',gH()+'px');H.classList.toggle('short',gH()<=430);
- R.setSize(gW(),gH());OL.w.value=4/gH();OL.asp.value=gW()/gH();cam.aspect=gW()/gH();view.baseFov=cam.aspect<1.2?55:42;cam.fov=view.baseFov;cam.updateProjectionMatrix()}
+ R.setSize(gW(),gH());olSize(4/gH(),gW()/gH());cam.aspect=gW()/gH();view.baseFov=cam.aspect<1.2?55:42;cam.fov=view.baseFov;cam.updateProjectionMatrix()}
 addEventListener('resize',resize);
 window.visualViewport&&window.visualViewport.addEventListener('resize',resize);
 setInterval(()=>{const w=game.VW,h=game.VH;measure();if(w!==game.VW||h!==game.VH)resize()},1000);
