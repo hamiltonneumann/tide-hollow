@@ -1,4 +1,5 @@
 // Being in an area: its people walk about and talk, doors lead on, chests open once, and healing springs heal.
+import * as THREE from 'three';
 import { game } from '../core/state';
 import { $, hash, clamp } from '../core/util';
 import { store } from '../save/store';
@@ -20,6 +21,7 @@ import { live, npcs, openLid } from './build';
 import { setSlideDt } from './walk';
 import { goThrough } from './explore';
 import { OUTFITS, WEAR } from '../entities/appearance';
+import { hiddenByHill } from './sight';
 import { openShop } from './shop';
 import { isHired } from './merc';
 import { legs, along } from './jobs';
@@ -140,13 +142,17 @@ export function bigTitle(text: string, sub = ''): void {
   if (bigT) clearTimeout(bigT); bigT = setTimeout(() => e!.classList.remove('on'), 3400);
 }
 
+const SIZE = new THREE.Box3();
 export function areaTick(dt: number): void {
   if (!AREA.on || !AREA.doc) { if (wasOn) { wasOn = false; endChat(); labels(); } return; }
   wasOn = true; setSlideDt(dt);
   for (const n of npcs) npcTick(n, dt);
   if ((cull -= dt) <= 0) { // small things far away aren't drawn
     cull = .3; const far = game.mode === 'maker' ? 90 : 46;
-    for (const L of live.values()) if (L.kind !== 'npc' && L.r < 2.2) L.g.visible = Math.hypot(L.x - cam.position.x, L.z - cam.position.z) < far;
+    for (const L of live.values()) if (L.kind !== 'npc') {
+      if (L.top == null) { SIZE.setFromObject(L.g); L.top = SIZE.isEmpty() ? 2 : Math.max(1, SIZE.max.y - L.g.position.y); L.wide = SIZE.isEmpty() ? 1 : Math.max(SIZE.max.x - SIZE.min.x, SIZE.max.z - SIZE.min.z) / 2; }
+      L.g.visible = (L.r >= 2.2 || Math.hypot(L.x - cam.position.x, L.z - cam.position.z) < far) && !(game.mode === 'play' && hiddenByHill(L.x, L.g.position.y, L.z, L.top, L.wide!)); // nor is anything a hill hides
+    }
   }
   for (const L of live.values()) if (L.tick && L.g.visible) L.tick(game.T);
   for (const [id, k] of lids) { const L = live.get(id), l = L && L.g.getObjectByName('lid'); if (!l || k >= 1) { lids.delete(id); continue; } const u = Math.min(1, k + dt * 3); l.rotation.x = -1.9 * (1 - (1 - u) * (1 - u)); lids.set(id, u); }

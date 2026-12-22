@@ -14,6 +14,8 @@ export interface Live {
   seat: () => void;
   gone: () => void;
   tick?: (t: number) => void;
+  /** Its height and half its width, measured the first time it matters (play.ts). */
+  top?: number; wide?: number;
   /** Its size, for hiding small things far away. */
   r: number;
 }

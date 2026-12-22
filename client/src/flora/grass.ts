@@ -9,6 +9,7 @@ import { fbm2, noise2, smoothstep } from './random';
 import { blocked, lawnAt, lawnColour, pathAt, type Block } from './lawn';
 import { FU, floraMat } from './shader';
 import { AREA } from '../area/state';
+import { hiddenByHill } from '../area/sight';
 
 const CHUNK = 12, N = GN / CHUNK;
 
@@ -22,7 +23,7 @@ function blade(segments: number) {
 }
 
 /** plain: nothing but lawn in and around it, so its blades needn't each ask about paths and ponds. */
-interface Chunk { plain: boolean; mesh: THREE.Mesh; total: number; want: number; have: number }
+interface Chunk { plain: boolean; mesh: THREE.Mesh; total: number; want: number; have: number; /** a hill is in the way; looked at again a few times a second */ hid: boolean; look: number }
 
 export class Grass {
   group = new THREE.Group();
@@ -55,7 +56,7 @@ export class Grass {
         const mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.mat);
         mesh.receiveShadow = true; mesh.matrixAutoUpdate = false; mesh.visible = false;
         this.group.add(mesh);
-        this.chunks[j * N + i] = { plain, mesh, total: 0, want: h, have: 0 };
+        this.chunks[j * N + i] = { plain, mesh, total: 0, want: h, have: 0, hid: false, look: 0 };
       }
     }
   }
@@ -108,7 +109,8 @@ export class Grass {
       const i = k % N, j = Math.floor(k / N), x0 = i * CHUNK - GO, z0 = j * CHUNK - GO;
       const d = Math.hypot(Math.max(x0 - center.x, 0, center.x - x0 - CHUNK), Math.max(z0 - center.z, 0, center.z - z0 - CHUNK));
       if (c.want !== c.have && d < R + 6) todo.push([d, i, j, c]);
-      c.mesh.visible = c.total > 0 && d < R;
+      if (AREA.on && c.total && d < R && --c.look <= 0) { c.look = 12 + (k & 7); const b = c.mesh.geometry.boundingSphere!; c.hid = d > 4 && hiddenByHill(b.center.x, b.center.y, b.center.z, Math.max(.5, b.radius - CHUNK * .72), CHUNK * .7); }
+      c.mesh.visible = c.total > 0 && d < R && !(AREA.on && c.hid);
       if (c.mesh.visible) (c.mesh.geometry as THREE.InstancedBufferGeometry).instanceCount = Math.min(c.total, Math.ceil(c.total * Math.min(1, (1 - smoothstep(R * .35, R, d) * .85) * thin + .02)));
     });
     todo.sort((a, b) => a[0] - b[0]);
