@@ -13,7 +13,7 @@ async function open(page: Page, path = '/') {
 }
 
 async function signUp(page: Page, name: string) {
-  await expect(page.locator('#aName')).toBeVisible();
+  await expect(page.locator('#aName')).toBeVisible({ timeout: 60_000 }); // a second player loads while the first one's game is drawing on the same machine
   await page.fill('#aName', name);
   await page.keyboard.press('Enter');
   await expect(page.locator('#bNew')).toBeVisible();
@@ -82,7 +82,7 @@ async function player(browser: Browser, name: string, path = '/') {
 }
 
 test('two players meet on one island', async ({ browser }) => {
-  test.setTimeout(240_000); // two browsers on a software renderer are slow on CI
+  test.setTimeout(360_000); // two browsers on a software renderer are slow on CI
   const A = await player(browser, 'Alpha');
   await newIsland(A.page);
   const code = await A.page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('th_islands') || '{}')).find((k) => k !== 'DEMO'));
@@ -160,7 +160,7 @@ test('sword: draw, sneak up behind a stranger and strike', async ({ browser }) =
 });
 
 test('co-op: two players see and fight the same strangers', async ({ browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   const A = await player(browser, 'Hosta', '/?debug');
   await newIsland(A.page);
   const code = await A.page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('th_islands') || '{}')).find((k) => k !== 'DEMO'));
