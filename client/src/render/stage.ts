@@ -28,6 +28,7 @@ export interface Stage {
 export function createStage(canvas: HTMLCanvasElement, pixelRatio: number): Stage {
   const R = new THREE.WebGLRenderer({ canvas, antialias: true });
   R.setPixelRatio(pixelRatio); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+  R.shadowMap.autoUpdate = false; // the loop in main.ts asks for new shadows every other frame
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8fe3ff); scene.fog = new THREE.Fog(0x8fe3ff, 70, 170);
   const cam = new THREE.PerspectiveCamera(42, 1, .1, 500);
   const hemi = new THREE.HemisphereLight(0xfff4e0, 0x6fb6c8, .78); scene.add(hemi);

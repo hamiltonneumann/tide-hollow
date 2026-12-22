@@ -62,7 +62,7 @@ export function makeTerrain(){G.mesh=null;if(!G.splat2)G.splat2=new Uint8Array(G
  G.tex2=new THREE.DataTexture(G.splat2,GN,GN,THREE.RGBAFormat);G.tex2.magFilter=G.tex2.minFilter=THREE.LinearFilter;G.tex2.needsUpdate=true;
  const geo=new THREE.PlaneGeometry(GN,GN,FN,FN);geo.rotateX(-Math.PI/2);const ps=geo.attributes.position,uv=geo.attributes.uv;
  for(let n=0;n<ps.count;n++){const i=Math.round((ps.getX(n)+GO)*GS),j=Math.round((ps.getZ(n)+GO)*GS);ps.setY(n,G.hf[j*FW+i]);uv.setXY(n,i/FN,j/FN)}geo.computeVertexNormals();
- game.FELT=game.FELT||feltCanvas();const ft=new THREE.CanvasTexture(game.FELT);ft.wrapS=ft.wrapT=THREE.RepeatWrapping;ft.repeat.set(26*GN/ISLE_N,26*GN/ISLE_N);ft.anisotropy=8;
+ game.FELT=game.FELT||feltCanvas();const ft=new THREE.CanvasTexture(game.FELT);ft.wrapS=ft.wrapT=THREE.RepeatWrapping;ft.repeat.set(26*GN/ISLE_N,26*GN/ISLE_N);ft.anisotropy=4;
  const m=new THREE.MeshToonMaterial({color:0xffffff,map:ft,bumpMap:ft,bumpScale:.03});const col=(c: string | number | THREE.Color | undefined)=>{const q=new THREE.Color(c);q.offsetHSL(0,-.06,-.02);return q};
  const U={uGN:{value:GN},uSplat2:{value:G.tex2},uRocky:{value:AREA.on&&AREA.doc&&AREA.doc.rocky?1:0},uPond:{value:G.ptex},uSplat:{value:G.tex},uGrassC:{value:lawnTexture()},uSand:{value:col('#ffe1a0')},uPath:{value:col('#c9a070')},uRim:{value:col('#9a7346')},uStone:{value:col('#c4bcae')},uMortar:{value:col('#8f877a')},uWet:{value:col('#e6c27f')},uCS:{value:WXCS},uCK:{value:0}};WXU=U;m.userData={rocky:U.uRocky};if(AREA.on)m.defines={...m.defines,AREA_GROUND:''};/* islands skip the areas' extra ground kinds, so they draw as fast as ever */
  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
@@ -87,7 +87,9 @@ export function makeTerrain(){G.mesh=null;if(!G.splat2)G.splat2=new Uint8Array(G
 #endif
 
     col*=vCl;
-    diffuseColor.rgb*=col*mix(tx.rgb*1.04,vec3(.9+tx.r*.12),cw);`)};
+    diffuseColor.rgb*=col*mix(tx.rgb*1.04,vec3(.9+tx.r*.12),cw);`)
+   /* the felt's bumps from the texture already read above, instead of reading it three more times */
+   .replace('#include <normal_fragment_maps>','normal=perturbNormalArb(-vViewPosition,normal,vec2(dFdx(tx.r),dFdy(tx.r))*bumpScale,faceDirection);')};
  const t=new THREE.Mesh(geo,m);t.receiveShadow=true;t.userData.noFelt=true;G.mesh=t;tiles(t);return t}
 /* The ground is drawn in 16 m squares, so the ones out of view are skipped (it used to be one piece, drawn whole every frame). They share the
    whole ground's points, which stay in G.mesh for reshaping; G.mesh itself draws nothing. Drawn after everything solid, so what grass and buildings cover isn't painted twice. */

@@ -5,10 +5,10 @@ import { store } from '../save/store';
 import { game } from '../core/state';
 import { WEAR, randomApp } from '../entities/appearance';
 import { showTitle, startPlay } from '../flow/flow';
-import { encodeFx, encodeMove, decodeBinary, parseMessage, closeReasonText } from './protocol';
+import { canUnzip, encodeFoes, encodeFx, encodeMove, decodeBinary, isDoc, parseMessage, readDoc, closeReasonText } from './protocol';
 import { $, clamp } from '../core/util';
 import { buildChar, setHeld, startAct } from '../entities/character';
-import { netSword, onFoeMsg } from '../entities/combat';
+import { netSword, onFoeMsg, onFoeRows } from '../entities/combat';
 import { roomOf, mailbox, checkMail, botRoomVis } from '../world/rooms';
 import { groundY } from '../world/terrain';
 import { scene } from '../render/scene';
@@ -48,6 +48,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
  signOut(){store.set('th_sess',null);this.pid=this.token=null;game.P.username='';store.set('th_player',game.P);try{window.google&&google.accounts.id.disableAutoSelect()}catch(e: any){}},
  async api(path: string,body: unknown){try{return await apiCall(path,body)}catch(e: any){if(e instanceof ApiError&&e.signedOut){this.signOut();setTimeout(showTitle,0)}throw e}},
  fx(k: number,arg=0){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(encodeFx(k,arg))},/* 6 bytes */
+ foes(rows: number[][]){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(encodeFoes(rows))},
  send(o: any){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(JSON.stringify(o))},
  stats(){if(!this.on)return;const n=Date.now();if(n-this.statT<10000&&game.P.level===this.lvSent)return;this.lvSent=game.P.level;this.statT=n;this.send({t:'stats',level:game.P.level,xp:game.P.xp})},
  tick(){if(!this.on||game.mode!=='play'||!game.me||!this.ws||this.ws.readyState!==1)return;if(passenger())return;/* whoever steers the boat says where it is */const n=performance.now(),L=this.last,dt=(n-L.t)/1000;
@@ -60,12 +61,15 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
  close(){const w=this.ws;this.ws=null;if(w)try{w.close(1000,'leave')}catch(e: any){}},
  connect(code: string,name: string,area=''){this.close();this.code=code;this.area=area;this.last={x:0,z:0,yaw:0,t:0,vx:0,vz:0};$('#title').classList.add('hide');name=name||(DB.islands()[code]||{}).name;if(!area)toast('Rowing to '+(name||'the island')+'…');
   const ws=new WebSocket(roomUrl(code,area));ws.binaryType='arraybuffer';this.ws=ws;
-  ws.onopen=()=>ws.send(JSON.stringify({t:'hello',home:myHome(),tzo:-new Date().getTimezoneOffset(),eq:game.P.eq?ITEM_ID[game.P.eq]:0,token:this.token,name:game.P.username||'New islander',app:game.P.app,level:game.P.level,xp:game.P.xp}));
-  ws.onmessage=e=>{if(ws!==this.ws)return;const d=e.data;
-   if(typeof d!=='string'){const a=decodeBinary(d);if(!a)return;const b=game.bots.find(q=>q.net&&q.slot===a.slot);if(!b)return;/* binary: [kind, slot, ...] */
+  ws.onopen=()=>ws.send(JSON.stringify({t:'hello',...(canUnzip?{gz:1}:{}),home:myHome(),tzo:-new Date().getTimezoneOffset(),eq:game.P.eq?ITEM_ID[game.P.eq]:0,token:this.token,name:game.P.username||'New islander',app:game.P.app,level:game.P.level,xp:game.P.xp}));
+  let hold: any[]|null=null,doc: any=null;/* while an area unpacks, whatever arrives after it waits its turn */
+  const got=(d: any)=>{if(ws!==this.ws)return;if(hold){hold.push(d);return}
+   if(typeof d!=='string'&&isDoc(d)){hold=[];readDoc(d).catch(()=>null).then(o=>{doc=o;const q=hold!;hold=null;if(!o){toast('That area could not load. Try again.');ws.close(4000,'load_failed');return}for(const x of q)got(x)});return}
+   if(typeof d!=='string'){const a=decodeBinary(d);if(!a)return;if(a.kind==='foes'){onFoeRows(a.rows);return}const b=game.bots.find(q=>q.net&&q.slot===a.slot);if(!b)return;/* binary: [kind, slot, ...] */
     if(a.kind==='move'){const R0=b.inside?roomOf(b.room):null;b.tx=a.x+(R0?R0.x:0);b.tz=a.z+(R0?R0.z:0);if(b.snap){b.snap=false;b.pos.set(b.tx,groundY(b.tx,b.tz),b.tz);b.c.g.position.copy(b.pos)}b.tyaw=a.yaw;b.vx=a.vx;b.vz=a.vz;b.t0=performance.now()}
     else netFx(b,a.k,a.arg);return}
-   const m=parseMessage(d);if(!m)return;this.on_(m)};
+   const m=parseMessage(d);if(!m)return;if(m.t==='welcome'&&m.area&&!m.area.doc)m.area.doc=doc;this.on_(m)};
+  ws.onmessage=e=>got(e.data);
   ws.onclose=ev=>{if(ws!==this.ws)return;this.ws=null;if(area&&ev.reason==='no_area'&&game.island){/* it was taken down a moment ago: home instead */toast('That area isn\'t open any more');return AREA.on?this.connect(code,name):this.connect(code,name)}if(ev.reason==='auth'){this.signOut();toast('Please sign in again');game.island=null;if(game.me){scene.remove(game.me.c.g);game.me=null}return showTitle()}if(game.island&&game.mode!=='title'){toast(closeReasonText(ev.reason));leaveIsland()}else showTitle()}},
  on_(m: any){
   if(m.t==='error'){if(m.error==='auth'||m.error==='no_area')return;if(m.error==='banned'){toast('You\'re banned from this island.');return}if(m.error==='full')toast('That island is full (4 of 4)');else if(m.error==='no_island'||m.error==='deleted'){const n=(DB.islands()[NET.code]||{}).name;DB.dropIsland(NET.code);toast(m.error==='deleted'&&n?n+' was deleted by its mayor':n?n+' isn\'t there any more':'No island has that code')}else toast('The island could not load. Try again.');return}

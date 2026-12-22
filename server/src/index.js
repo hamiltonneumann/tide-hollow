@@ -47,6 +47,11 @@ async function session(env, google_sub) {
   const pl = r.player || {};
   return { player_id, token: await signToken(env, player_id), username: pl.username || '', level: +pl.level || 1, xp: +pl.xp || 0, app: appFromRow(r.look) };
 }
+/** A binary frame [9, 0, gzipped JSON] (client/src/net/protocol.ts readDoc). */
+async function squash(o) {
+  const z = new Uint8Array(await new Response(new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()), out = new Uint8Array(z.length + 2);
+  out[0] = 9; out.set(z, 2); return out;
+}
 const body = async req => { try { return await req.json(); } catch { return {}; } };
 
 export default {
@@ -121,8 +126,9 @@ export default {
       if (m) {
         const code = normCode(m[1]);
         if (!CODE_RE.test(code)) return json({ ok: false, error: 'bad code' }, 400);
-        const r = await sheets(env, 'getIsland', { island_code: code });
-        return json({ ok: true, data: r && { code: r.island.island_code, name: r.island.name, seed: Number(r.island.seed), owner: r.island.owner_id } });
+        // the island's own room looks it up and keeps it, so stepping ashore a moment later doesn't wait for the sheet again
+        const r = await (await env.ISLAND.get(env.ISLAND.idFromName(WORLD + code)).fetch('https://island/info?code=' + code)).json();
+        return json(r, r.ok ? 200 : 500);
       }
       // mail: photos sent to a friend wait in their mailbox (one Mailbox object per player) until they keep or discard them
       const mm = p.match(/^\/api\/mail\/(send|list|count|take)$/);
@@ -191,7 +197,7 @@ export class Island extends DurableObject {
     const [ok, r] = await Promise.all([this.load(code), this.env.ATLAS.get(this.env.ATLAS.idFromName('atlas')).fetch('https://atlas/doc', { method: 'POST', body: JSON.stringify({ id }) }).then(q => q.json())]);
     if (!ok) return 'no_island';
     if (!r.ok) return 'no_area';
-    this.area = { id, doc: r.data.doc }; this.items = []; this.drops = []; this.boats.clear();
+    this.area = { id, doc: r.data.doc }; this.areaZ = null; this.items = []; this.drops = []; this.boats.clear();
     return '';
   }
 
@@ -210,6 +216,10 @@ export class Island extends DurableObject {
   async fetch(req) {
     const path = new URL(req.url).pathname;
     if (path === '/count') return json({ n: [...this.players.values()].filter(p => p.ready).length });
+    if (path === '/info') {
+      if (!this.island) try { this.loading = this.loading || this.load(normCode(new URL(req.url).searchParams.get('code'))); await this.loading; } catch (e) { return json({ ok: false, error: String(e.message || e) }); } finally { this.loading = null; }
+      const i = this.island; return json({ ok: true, data: i ? { code: i.code, name: i.name, seed: i.seed, owner: i.owner } : null });
+    }
     if (path === '/rename') { const { name } = await req.json().catch(() => ({})); if (this.island && name) { this.island.name = String(name); this.others(null, { t: 'island_name', name: this.island.name }); } return json({ ok: true }); }
     if (path === '/close') { // the island was deleted: send everyone home and forget it
       for (const w of this.players.keys()) { this.send(w, { t: 'error', error: 'deleted' }); try { w.close(4008, 'deleted'); } catch {} }
@@ -269,12 +279,12 @@ export class Island extends DurableObject {
 
   async onMessage(ws, raw) {
     const p = this.players.get(ws);
-    if (typeof raw !== 'string') { // binary Int16: [1, x, z, yaw, vx, vz] move (all *100) or [2, kind, arg] effect; relayed as [kind, slot, ...]
-      if (!p || !p.ready || raw.byteLength > 16 || raw.byteLength % 2) return;
+    if (typeof raw !== 'string') { // binary Int16: [1, x, z, yaw, vx, vz] move (all *100) or [2, kind, arg] effect or [3, enemies...]; relayed as [kind, slot, ...]
+      if (!p || !p.ready || raw.byteLength > 1202 || raw.byteLength % 2) return;
       const a = new Int16Array(raw), k = a[0];
       if (k === 1 && a.length === 6) { p.x = a[1] / 100; p.z = a[2] / 100; p.yaw = a[3] / 100; }
       else if (k === 2 && a.length === 3 && a[1] >= 1 && a[1] <= 13) { if (a[1] === 7) p.eq = a[2] >= 0 && a[2] <= 17 ? a[2] : 0; if (a[1] === 11) p.in = a[2] > 0 ? a[2] : 0; } // 11: inside a home (hidden), remembered for late joiners // held item is remembered for late joiners
-      else return;
+      else if (!(k === 3 && a.length > 1 && (a.length - 1) % 6 === 0)) return; // 3: where the enemies are, 6 numbers each, from the player who runs them
       const out = new Int16Array(a.length + 1); out[0] = k; out[1] = p.slot; out.set(a.subarray(1), 2);
       for (const [w, q] of this.players) if (w !== ws && q.ready) try { w.send(out); } catch {}
       return;
@@ -295,8 +305,11 @@ export class Island extends DurableObject {
       let intro_needed = true;
       if (this.area) {
         if (this.roleOf(id) === 'banned') { this.players.delete(ws); this.send(ws, { t: 'error', error: 'banned' }); return ws.close(4006, 'banned'); }
+        // a big area is hundreds of kilobytes of text: it goes out squashed, once per room, just ahead of the welcome
+        let area = this.area;
+        if (m.gz) try { const z = await (this.areaZ = this.areaZ || squash(area.doc)); if (!this.players.has(ws)) return; ws.send(z); area = { id: area.id }; } catch (e) { console.log('squash failed', e.message || e); }
         me.ready = true;
-        this.send(ws, { t: 'welcome', island: this.island, area: this.area, items: [], drops: this.liveDrops(), boats: [...this.boats].map(([i, b]) => boatState(i, b)), owner: this.island.owner, players: this.list(), host: this.hostId(), tzo: this.hostTzo(), now: Date.now(), you: id, intro_needed: false });
+        this.send(ws, { t: 'welcome', island: this.island, area, items: [], drops: this.liveDrops(), boats: [...this.boats].map(([i, b]) => boatState(i, b)), owner: this.island.owner, players: this.list(), host: this.hostId(), tzo: this.hostTzo(), now: Date.now(), you: id, intro_needed: false });
         this.others(ws, { t: 'join', player: this.pub(me) });
         if (oldHost !== this.hostId()) this.others(null, { t: 'host', host: this.hostId(), tzo: this.hostTzo() });
         return;

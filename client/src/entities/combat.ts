@@ -9,6 +9,7 @@
 // sends where they are ten times a second, plus each thing they do (swing, dodge, draw...) as it happens. Everyone else
 // sends the hits they land. Each player checks the strangers' swings against themselves. XP orbs from a defeated
 // stranger appear only for the player who landed the last hit.
+import { FOE_N } from '../net/protocol';
 import { dropChar, slimChar } from './slim';
 import { allBroken, conditions, hitWith } from '../core/wear';
 import { loot, type Loot } from '../core/locks';
@@ -462,16 +463,22 @@ function applyEv(k: string,f: Foe,a: any[],by: string){const c=f.c;
 export function dropAt(k: string,at: {x:number;y:number;z:number}){let{x,z}=at;for(let m=0;m<40&&isSwim(x,z);m++){x*=.97;z*=.97}const item={id:'d_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+'w',k,x:Math.round(x*100)/100,z:Math.round(z*100)/100,by:NET.pid||game.P.id};
  const d=addDrop(item);if(d)d.mine=true;NET.send({t:'drop',...item});pop((INAME[k]||'Something')+' dropped!',x,at.y+2.4,z,'alert',.9)}
 /** A message about the strangers from another player. */
+/** One stranger's latest [x, z, yaw, hp, state] from whoever runs them (this catches up a late joiner too). */
+function foeRow(i: number,q: ArrayLike<number>){const f=foes[i];if(!f)return;f.nx=q[0]/100;f.nz=q[1]/100;f.nyaw=q[2]/100;f.hp=q[3];const st=ST[q[4]]||'idle';
+   if(st==='dead'&&f.st!=='dead'){f.st='dead';f.c.g.visible=false}else if(st!=='dead'&&f.st==='dead'&&!f.c.g.visible)applyEv('rs',f,[],'');f.st=st;
+   if(fighting(f)&&!f.c.swIn&&!f.c.act&&f.wk!=='bow'){f.c.swD=true;foeArm(f)}else if(!fighting(f)&&f.c.swIn&&!f.c.act){f.c.swD=false;swordToBack(f.c)}}
+export function onFoeRows(a: Int16Array){if(isHost())return;for(let i=0;i<a.length;i+=FOE_N)foeRow(a[i],a.subarray(i+1,i+FOE_N))}
 export function onFoeMsg(m: any){const host=isHost();
  if(m.e&&!host){const[k,i,a,by]=m.e,f=foes[i|0];if(f)applyEv(String(k),f,Array.isArray(a)?a:[],String(by||''))}
- else if(m.s&&!host){m.s.forEach((q: number[],i: number)=>{const f=foes[i+(m.o|0)];if(!f||!Array.isArray(q))return;f.nx=q[0]/100;f.nz=q[1]/100;f.nyaw=q[2]/100;f.hp=q[3];const st=ST[q[4]]||'idle';
-   if(st==='dead'&&f.st!=='dead'){f.st='dead';f.c.g.visible=false}else if(st!=='dead'&&f.st==='dead'&&!f.c.g.visible)applyEv('rs',f,[],'');f.st=st;
-   if(fighting(f)&&!f.c.swIn&&!f.c.act&&f.wk!=='bow'){f.c.swD=true;foeArm(f)}else if(!fighting(f)&&f.c.swIn&&!f.c.act){f.c.swD=false;swordToBack(f.c)}})}/* catches up a late joiner too */
+ else if(m.s&&!host)m.s.forEach((q: number[],i: number)=>{if(Array.isArray(q))foeRow(i+(m.o|0),q)});/* a player on yesterday's version still sends them as text */
  else if(m.h&&host){const[i,dmg,ux,uz,heavy,rg]=m.h,f=foes[i|0];if(f&&isFinite(dmg)&&dmg>0&&dmg<=400)hurtApply(f,dmg,+ux||0,+uz||0,!!heavy,String(m.by||''),!!rg)}
  else if(m.a&&host){const[x,z,y,acc]=m.a;if([x,z,y].every(isFinite))for(const f of foes)maybeDodge(f,x,z,y,clamp(+acc||0,0,99))}}
 let snapT=0;
-const sent: {key:string;t:number}[]=[];
-function snapshot(dt: number){snapT-=dt;if(snapT>0||!NET.on||!foes.length)return;snapT=.1;const t=performance.now();for(let o=0;o<foes.length;o+=30){const s=foes.slice(o,o+30).map(f=>[Math.round(f.pos.x*100),Math.round(f.pos.z*100),Math.round(ang(f.yaw)*100),Math.max(0,Math.round(f.hp)),ST.indexOf(f.st)]),key=JSON.stringify(s),was=sent[o/30];if(was&&was.key===key&&t-was.t<2000)continue;/* a group standing still says so every 2 s, not 10 times a second */sent[o/30]={key,t};send({...(o?{o}:{}),s})}}
+const sent: {r:number[];t:number}[]=[];
+/** Where the strangers are, for everyone else: ten times a second for the ones that moved, every 2 s for one standing still. */
+function snapshot(dt: number){snapT-=dt;if(snapT>0||!NET.on||!foes.length||!game.bots.some(b=>b.net))return;snapT=.1;const t=performance.now(),rows: number[][]=[];
+ foes.forEach((f,i)=>{const r=[i,Math.round(f.pos.x*100),Math.round(f.pos.z*100),Math.round(ang(f.yaw)*100),Math.max(0,Math.round(f.hp)),ST.indexOf(f.st)],was=sent[i];if(was&&t-was.t<2000&&r.every((v,k)=>v===was.r[k]))return;sent[i]={r,t};rows.push(r)});
+ for(let k=0;k<rows.length;k+=100)NET.foes(rows.slice(k,k+100))}
 /** Another player runs the strangers: glide to where they say, play what they do. */
 function followTick(f: Foe,dt: number){const c=f.c;if(f.nx!=null&&f.nz!=null){const k=Math.min(1,dt*10),dx=f.nx-f.pos.x,dz=f.nz-f.pos.z;if(Math.hypot(dx,dz)>4){f.pos.x=f.nx;f.pos.z=f.nz}else{f.pos.x+=dx*k;f.pos.z+=dz*k}}
  if(f.nyaw!=null)f.yaw+=ang(f.nyaw-f.yaw)*Math.min(1,dt*12);if(f.dodge>0)f.dodge-=dt;c.tired=f.tired?Math.min(1,(c.tired||0)+dt*6):Math.max(0,(c.tired||0)-dt*4);
