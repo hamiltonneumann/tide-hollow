@@ -27,7 +27,7 @@ export const ENEMIES: { k: EnemyKind; n: string; d: string }[] = [
 ];
 
 /** Something placed: a tree, a rock, a building, a bench... k names it in the catalogue (area/props.ts). */
-export interface AreaObj { i: string; k: string; x: number; z: number; y?: number; r?: number; s?: number; c?: string; t?: string; /** its paint is peeling */ w?: boolean; /** the area its door leads to ('home' = the island), for buildings */ to?: string; /** what it takes to get in, or through a gate */ l?: Lock }
+export interface AreaObj { i: string; k: string; x: number; z: number; y?: number; r?: number; s?: number; c?: string; t?: string; /** its paint is peeling */ w?: boolean; /** the build it belongs to: everything with the same mark moves as one */ g?: string; /** the area its door leads to ('home' = the island), for buildings */ to?: string; /** what it takes to get in, or through a gate */ l?: Lock }
 /** Where enemies appear. rs = seconds until a beaten one comes back, 0 = never. */
 export interface AreaFoe extends Route { i: string; x: number; z: number; k: EnemyKind; n: number; rad: number; rs: number; hp: number; dmg: number; spd: number; see: number; walk: number; xp: number; coin: number; size: number; race: string; col: string; name: string; /** outfit, '' = what goes with its weapon */ fit?: string; /** what a beaten one can leave, besides its weapon */ drops?: Loot[] }
 export interface AreaNpc extends Route { /** what they do for a living (jobs.ts) */ work?: Work; i: string; x: number; z: number; r: number; name: string; app: any; say: string[]; act: 'stand' | 'walk' | 'sit' | 'dance' | 'wave'; rad: number; gift: string; size: number }
@@ -118,6 +118,9 @@ export const tidyFoe = (o: any, n?: number): AreaFoe => ({ ...at(o, n), k: one(o
 export const tidyNpc = (o: any, n?: number): AreaNpc => ({ ...at(o, n), r: turn(o.r), name: text(o.name, 20) || 'Islander', app: o.app && typeof o.app === 'object' && !Array.isArray(o.app) ? o.app : {}, say: (Array.isArray(o.say) ? o.say : []).map((t: unknown) => text(t, 180)).filter(Boolean).slice(0, MAX_LINES),
   act: one(o.act, ['stand', 'walk', 'sit', 'dance', 'wave'] as const, 'stand'), rad: r2(clampN(o.rad, 1, 15, 4)), gift: text(o.gift, 16), size: r2(clampN(o.size, .5, 3, 1)), ...tidyRoute(o, reach(n || BIG)), ...(tidyWork(o.work) ? { work: tidyWork(o.work) } : {}) });
 
+/** One placed thing, or null if it names nothing. */
+export const tidyObj = (o: any, n?: number): AreaObj | null => { const q: AreaObj = { ...at(o, n), k: text(o.k, 24) }; if (!q.k) return null; const y = r2(clampN(o.y, -5, 20, 0)), r = turn(o.r), sc = r2(clampN(o.s, .3, 4, 1)); if (y) q.y = y; if (r) q.r = r; if (sc !== 1) q.s = sc; if (o.c && colour(o.c, '')) q.c = o.c; if (o.t) q.t = text(o.t, 80); if (o.w) q.w = true; if (/^[a-z0-9]{3,16}$/.test(String(o.g ?? ''))) q.g = String(o.g); if (o.to && goes(o.to)) q.to = goes(o.to); const l = tidyLock(o.l); if (l) q.l = l; return q; };
+
 /** Fills in what's missing, drops what makes no sense, and keeps everything inside its limits. */
 export function tidyDoc(d: any): AreaDoc {
   d = d && typeof d === 'object' ? d : {};
@@ -128,7 +131,7 @@ export function tidyDoc(d: any): AreaDoc {
     time: Math.round(clampN(d.time, -1, 1439, -1)), sky: one(d.sky, ['', 'sunny', 'cloudy', 'rain', 'storm', 'fog'] as const, ''), ...(d.glow ? { glow: true } : {}), ...(d.peaks ? { peaks: true } : {}),
     h: typeof d.h === 'string' ? d.h : '', g: typeof d.g === 'string' ? d.g : '', w: Array.isArray(d.w) ? d.w : [],
     start: { x: r2(clampN(s.x, -S, S, 0)), z: r2(clampN(s.z, -S, S, 0)), r: turn(s.r) },
-    objs: list(d.objs, max.objs, o => { const q: AreaObj = { ...at(o, n), k: text(o.k, 24) }; if (!q.k) return null; const y = r2(clampN(o.y, -5, 20, 0)), r = turn(o.r), sc = r2(clampN(o.s, .3, 4, 1)); if (y) q.y = y; if (r) q.r = r; if (sc !== 1) q.s = sc; if (o.c && colour(o.c, '')) q.c = o.c; if (o.t) q.t = text(o.t, 80); if (o.w) q.w = true; if (o.to && goes(o.to)) q.to = goes(o.to); const l = tidyLock(o.l); if (l) q.l = l; return q; }),
+    objs: list(d.objs, max.objs, o => tidyObj(o, n)),
     foes: list(d.foes, max.spawns, o => tidyFoe(o, n)), npcs: list(d.npcs, max.npcs, o => tidyNpc(o, n)),
     doors: list(d.doors, max.doors, o => ({ ...at(o, n), r: turn(o.r), to: goes(o.to), name: text(o.name, 28), look: one(o.look, ['arch', 'cave', 'none'] as const, 'arch'), col: colour(o.col, '#dfe6ff'), ...(tidyLock(o.l) ? { l: tidyLock(o.l) } : {}) })),
     chests: list(d.chests, max.chests, o => ({ ...at(o, n), r: turn(o.r), coins: Math.round(clampN(o.coins, 0, 500, 10)), item: text(o.item, 16) })),

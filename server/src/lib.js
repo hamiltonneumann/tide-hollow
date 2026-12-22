@@ -38,6 +38,9 @@ export const AREA_ID = /^[a-z0-9]{6,20}$/;
 export const AREA_MAX = 950000; // characters of JSON in one area
 /** What an area made in the world maker is called on lists. The game tidies the rest when it loads it (client/src/area/doc.ts). */
 export function areaHead(doc) { const t = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n); return { name: t(doc && doc.name, 28) || 'New area', blurb: t(doc && doc.blurb, 90), listed: !doc || doc.listed !== false }; }
+export const BUILD_MAX = 120000, BUILDS_MAX = 60; // characters of JSON in one saved build, and how many are kept
+/** A build to keep: a name and what it's made of. The game tidies each piece when it loads them. */
+export function buildFrom(b) { const objs = Array.isArray(b.objs) ? b.objs.filter(o => o && typeof o === 'object' && typeof o.k === 'string').slice(0, 600) : []; return objs.length ? { id: String(b.id), name: String(b.name ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 24) || 'My build', objs } : null; }
 /** The keys an area uses, kept on the list so every other area can use them too. */
 export function areaKeys(doc) { return (Array.isArray(doc.keys) ? doc.keys : []).slice(0, 40).filter(k => k && /^[a-z0-9]{3,10}$/.test(String(k.i))).map(k => ({ i: String(k.i), n: String(k.n ?? '').slice(0, 24), c: String(k.c ?? '').slice(0, 7) })); }
 export function isAdmin(role) { return role === 'mayor' || role === 'co_mayor'; }

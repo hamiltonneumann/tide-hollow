@@ -35,6 +35,12 @@ test('world maker: build, undo, test and publish', async ({ browser }) => {
   const cells = () => page.evaluate(() => (window as any).thMaker.doc().n); expect(await cells()).toBe(192);
   await page.click('#mkTop .nm'); await page.click('#mkBody button:text-is("Large")'); await page.click('#mkAsk button:text-is("Flat grass")'); await expect.poll(cells).toBe(288);
   await page.click('#mkTop button:text-is("Undo")'); await expect.poll(cells).toBe(192); expect(await top()).toBeCloseTo(flat, 1); await page.evaluate(() => Object.assign((window as any).thMaker.C, { dist: 34 })); await page.waitForTimeout(500);
+  // a ready-made village: it isn't part of the area until it's placed, and one undo takes all of it back
+  const objs = () => page.evaluate(() => (window as any).thMaker.packed().objs.length);
+  await page.click('[data-tool=build]'); await page.click('#mkBody button:text-is("Small")'); await page.click('#mkBody button:text-is("Shuffle")'); expect(await objs()).toBe(0);
+  await page.click('#mkBody button:text-is("Place it here")'); await expect.poll(objs).toBeGreaterThan(15);
+  await page.click('#mkBody button:text-is("Save to My builds")'); await expect(page.locator('#toasts')).toContainText('Saved to My builds');
+  await page.click('#mkTop button:text-is("Undo")'); await expect.poll(objs).toBe(0); await page.evaluate(() => Object.assign((window as any).thMaker.C, { dist: 34, x: 0, z: 0 })); await page.waitForTimeout(500);
   await page.click('[data-tool=place]'); await page.mouse.click(420, 300);
   await page.click('[data-tool=foe]'); await page.mouse.click(580, 260);
   await page.selectOption('#mkBody select >> nth=0', 'bow'); await page.selectOption('#mkBody select >> nth=1', '0');

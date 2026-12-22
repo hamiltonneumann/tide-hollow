@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { packGround, unpackGround, rotOf, clean, normCode, signToken, verifyToken, TOKEN_DAYS, appFromRow, lookRow, memberFromRow, isAdmin, isMaker, areaHead } from '../src/lib.js';
+import { packGround, unpackGround, rotOf, clean, normCode, signToken, verifyToken, TOKEN_DAYS, appFromRow, lookRow, memberFromRow, isAdmin, isMaker, areaHead, buildFrom } from '../src/lib.js';
 import { unpackGround as clientUnpack } from '../../client/src/world/ground';
 
 const env = { SHEETS_SECRET: 'test-secret' };
@@ -122,4 +122,9 @@ describe('world maker', () => {
     const h = areaHead({ name: 'x'.repeat(200), blurb: 'y'.repeat(500), listed: true, objs: [1, 2] });
     expect(h.name.length).toBeLessThanOrEqual(28); expect(h.blurb.length).toBeLessThanOrEqual(90); expect(h.objs).toBeUndefined();
   });
+});
+
+describe('saved builds', () => {
+  it('keeps a name and its pieces, and nothing else', () => { expect(buildFrom({ id: 'abc123', name: '  Tea\nhouse ', objs: [{ k: 'dojo', x: 0, z: 0 }, null, { x: 1 }], extra: 1 })).toEqual({ id: 'abc123', name: 'Tea house', objs: [{ k: 'dojo', x: 0, z: 0 }] }); });
+  it('turns down an empty one', () => { expect(buildFrom({ id: 'abc123', name: 'x', objs: [] })).toBeNull(); expect(buildFrom({ id: 'abc123' })).toBeNull(); });
 });
