@@ -1,0 +1,130 @@
+// Boats players can drive (hamilton 2026-12-21). They're ordinary placed objects until someone gets in. The first one in
+// steers and everyone after rides along. Whoever steers decides where the boat is: the others place it from that player's
+// own movement messages, so a moving boat costs nothing extra on the network. The room server only keeps who sits where
+// and where each boat was left. A boat left alone for a while goes back to where it was placed.
+import { game } from '../core/state';
+import { keys } from '../core/keys';
+import { sticks } from '../core/input';
+import { view } from '../camera/view';
+import { clamp } from '../core/util';
+import { isSwim, groundY, landY } from '../world/terrain';
+import { solidsNear } from '../world/nearby';
+import { animChar } from '../entities/character';
+import { ME } from '../entities/combat';
+import { poleOf } from '../core/fish';
+import { fishAct, fishing, stopFishing } from '../entities/fishing';
+import { equip } from '../ui/inventory';
+import { splash } from '../entities/critters';
+import { sfx } from '../audio/sound';
+import { NET } from '../net/room';
+import { AREA, areaEdge, waterAt, NO_WATER, type Live } from './state';
+import { live } from './build';
+import { BOATS, type BoatKind } from './boatkinds';
+import type { AreaObj } from './doc';
+
+interface Boat { id: string; k: BoatKind; s: number; L: Live; hx: number; hz: number; hr: number; x: number; z: number; r: number; v: number; who: string[]; left: number; wake: number; lean: number }
+const boats = new Map<string, Boat>();
+/** The boat you're in. */
+let mine: Boat | null = null, asked = 0;
+const me = (): string => NET.pid || game.P.id;
+const online = (): boolean => !AREA.test && NET.on && !!NET.ws && NET.ws.readyState === 1;
+/** A boat drifts home this long after the last person got out, in milliseconds. */
+const HOME_AFTER = 90e3;
+export const riding = (): boolean => !!mine;
+export const passenger = (): boolean => !!mine && mine.who[0] !== me();
+const seatAt = (b: Boat, i: number) => { const q = b.k.seats[i] || b.k.seats[0], c = Math.cos(b.r), n = Math.sin(b.r); return { x: b.x + (q[0] * c + q[1] * n) * b.s, z: b.z + (-q[0] * n + q[1] * c) * b.s, y: q[2] * b.s }; };
+
+/** The boats in this area, kept in step with what's placed. */
+let from: unknown = null, scan = 0;
+function gather(): void {
+  const doc = AREA.doc!, want = new Set<string>();
+  if (from !== AREA.id + AREA.test) { from = AREA.id + AREA.test; boats.clear(); mine = null; }
+  for (const o of doc.objs as AreaObj[]) {
+    const k = BOATS[o.k], L = k && live.get(o.i); if (!L) continue; want.add(o.i); const b = boats.get(o.i); if (b) { b.L = L; continue; }
+    boats.set(o.i, { id: o.i, k, s: o.s || 1, L, hx: o.x, hz: o.z, hr: o.r || 0, x: o.x, z: o.z, r: o.r || 0, v: 0, who: [], left: 0, wake: 0, lean: 0 });
+  }
+  for (const [id] of boats) if (!want.has(id)) boats.delete(id);
+  for (const m of waiting.splice(0)) boatMsg(m);
+}
+/** News that came before the boats were built. */
+const waiting: any[] = [];
+/** From the room server: who is in a boat now, and where it is. */
+export function boatMsg(m: any): void {
+  const b = boats.get(m.i); if (!b) { if (waiting.length < 40) waiting.push(m); return; }
+  const id = me(), was = b.who.includes(id), who = Array.isArray(m.who) ? m.who.map(String) : [], steering = was && b.who[0] === id;
+  if (!steering && Number.isFinite(m.x) && !(b.who[0] && b.who[0] === who[0])) { b.x = m.x; b.z = m.z; b.r = m.r || 0; b.v = 0; }
+  b.who = who; b.left = who.length ? 0 : performance.now() - (m.ago || 0);
+  if (who.includes(id)) { if (mine !== b) sitIn(b); } else if (mine === b) mine = null;
+}
+function sitIn(b: Boat): void { mine = b; asked = 0; const m = game.me!; stopFishing(); if (game.P.eq && !poleOf(game.P.eq)) equip(null); m.wx = m.wz = 0; m.jy = 0; m.vy = 0; m.c.act = null; sfx('step_wood', 1); splash(b.x, b.z, 8); }
+/** The nearest boat with room, and how far its side is from you. */
+export function boatNear(): { b: Boat; d: number } | null {
+  const m = game.me; if (!m || mine) return null; let best: { b: Boat; d: number } | null = null;
+  for (const b of boats.values()) { if (b.who.length >= b.k.seats.length) continue; const dx = m.pos.x - b.x, dz = m.pos.z - b.z, c = Math.cos(b.r), n = Math.sin(b.r), u = Math.max(0, Math.abs(dx * n + dz * c) - b.k.len * b.s), v = Math.max(0, Math.abs(dx * c - dz * n) - b.k.wide * b.s), d = Math.hypot(u, v); if (!best || d < best.d) best = { b, d }; }
+  return best;
+}
+export function getIn(b: Boat): void {
+  if (mine || performance.now() - asked < 800) return; asked = performance.now();
+  if (online()) NET.send({ t: 'boat', op: 'in', i: b.id }); else { b.who = [me()]; b.left = 0; sitIn(b); }
+}
+/** Climbs out onto the nearest dry spot, or into the water beside the boat. */
+export function getOut(): void {
+  const b = mine, m = game.me; if (!b || !m) return; stopFishing(); mine = null; m.c.emote = null; m.by = undefined;
+  let at: [number, number] | null = null;
+  for (let r = b.k.wide * b.s + .5; r < b.k.len * b.s + 3 && !at; r += .4) for (let i = 0; i < 20; i++) { const a = b.r + Math.PI / 2 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .314, x = b.x + Math.sin(a) * r, z = b.z + Math.cos(a) * r; if (Math.max(Math.abs(x), Math.abs(z)) < areaEdge() && !isSwim(x, z) && Math.abs(groundY(x, z) - waterAt(b.x, b.z)) < 1.9 && !solidsNear(x, z).some(c => Math.hypot(c.x - x, c.z - z) < c.r + .42)) { at = [x, z]; break; } }
+  if (!at) at = [b.x + Math.cos(b.r) * (b.k.wide * b.s + .7), b.z - Math.sin(b.r) * (b.k.wide * b.s + .7)];
+  m.pos.x = at[0]; m.pos.z = at[1]; b.v = 0; b.who = b.who.filter(q => q !== me()); b.left = b.who.length ? 0 : performance.now();
+  if (online()) NET.send({ t: 'boat', op: 'out', i: b.id, x: Math.round(b.x * 100) / 100, z: Math.round(b.z * 100) / 100, r: Math.round(b.r * 100) / 100 });
+}
+/** The action button aboard: fish if you're holding a pole, otherwise get out. */
+export function rideAct(): void { if (poleOf(game.P.eq)) { if (fishing() || (mine && Math.abs(mine.v) < .8)) fishAct(); return; } getOut(); }
+
+/** Deep enough, and nothing in the way, all round the boat? */
+function floats(b: Boat, x: number, z: number, r: number): boolean {
+  const w = waterAt(b.x, b.z), c = Math.cos(r), n = Math.sin(r), E = areaEdge();
+  for (const [u, v] of [[1, 0], [.6, .8], [.6, -.8], [0, 1], [0, -1], [-1, .6], [-1, -.6]]) {
+    const a = v * b.k.wide * b.s, l = u * b.k.len * b.s, px = x + a * c + l * n, pz = z - a * n + l * c; if (Math.abs(px) > E || Math.abs(pz) > E) return false;
+    const y = waterAt(px, pz); if (y === NO_WATER || Math.abs(y - w) > .4 || y - landY(px, pz) < .3) return false;
+    if (solidsNear(px, pz).some(q => !q.cat && Math.hypot(q.x - px, q.z - pz) < q.r + .1)) return false;
+  }
+  for (const o of boats.values()) if (o !== b && Math.hypot(o.x - x, o.z - z) < (o.k.wide * o.s + b.k.wide * b.s) * 1.25) return false;
+  return true;
+}
+function steer(b: Boat, dt: number): void {
+  let mx = 0, mz = 0; if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1; if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1; if (sticks.L) { mx += sticks.L.dx / 50; mz += sticks.L.dy / 50; }
+  const len = Math.min(1, Math.hypot(mx, mz)); let go = 0, lean = 0;
+  if (len > .15) {
+    // towards wherever you push, seen from the camera; the boat has to come round to it
+    const h = Math.PI - view.yaw, f = -mz, X = f * Math.sin(h) - mx * Math.cos(h), Z = f * Math.cos(h) + mx * Math.sin(h), want = Math.atan2(X, Z), off = Math.atan2(Math.sin(want - b.r), Math.cos(want - b.r)), t = clamp(off, -1, 1) * b.k.turn * dt * (.45 + .55 * Math.min(1, Math.abs(b.v) / b.k.speed * 2));
+    if (floats(b, b.x, b.z, b.r + t) || !floats(b, b.x, b.z, b.r)) b.r += t; lean = -clamp(off, -1, 1) * Math.min(1, b.v / b.k.speed); go = b.k.speed * len * Math.max(Math.abs(off) > 2.2 ? -.35 : .25, Math.cos(off));
+  }
+  b.v += (go - b.v) * (1 - Math.exp(-dt * (go > b.v ? b.k.pull : 1.1))); b.lean += (lean - b.lean) * Math.min(1, dt * 4);
+  const x = b.x + Math.sin(b.r) * b.v * dt, z = b.z + Math.cos(b.r) * b.v * dt;
+  // a boat placed on a beach, or left touching something, can always be pushed towards deeper water
+  if (floats(b, x, z, b.r) || (!floats(b, b.x, b.z, b.r) && deeper(b, x, z))) { b.x = x; b.z = z; } else { if (Math.abs(b.v) > 2) { sfx('step_wood', 1, .7); splash(b.x + Math.sin(b.r) * b.k.len, b.z + Math.cos(b.r) * b.k.len, 6); } b.v *= -.25; }
+}
+const deeper = (b: Boat, x: number, z: number): boolean => { const E = areaEdge(), d = (X: number, Z: number) => waterAt(X, Z) - landY(X, Z); return Math.abs(x) < E && Math.abs(z) < E && waterAt(x, z) !== NO_WATER && (d(x, z) >= d(b.x, b.z) - .01 || d(x, z) > .5); };
+/** You, sitting in a boat. True while you are. */
+export function rideMe(dt: number): boolean {
+  const b = mine, m = game.me; if (!b || !m) return false; if (ME.ko > 0) { getOut(); return false; }
+  if (b.who[0] === me()) { if (!fishing()) steer(b, dt); else b.v *= Math.exp(-dt * 3); }
+  const q = seatAt(b, Math.max(0, b.who.indexOf(me()))); m.pos.set(q.x, height(b), q.z); m.yaw = b.r; m.wx = Math.sin(b.r) * b.v; m.wz = Math.cos(b.r) * b.v; m.c.swim = false;
+  if (!m.c.emote || m.c.emote.k !== 'sit') m.c.emote = { k: 'sit', t: 0, seat: q.y }; m.c.g.position.copy(m.pos); m.c.g.rotation.y = m.yaw; m.c.g.scale.set(1, 1, 1); animChar(m.c, dt, false, 0); return true;
+}
+/** A friend sitting in a boat. If they're steering, the boat goes where they are. */
+export function rideBot(o: any, dt: number): boolean {
+  if (!AREA.on) return false; let b: Boat | undefined; for (const q of boats.values()) if (q.who.includes(o.id)) { b = q; break; } if (!b) return false; const i = b.who.indexOf(o.id);
+  if (i === 0) { const s = b.k.seats[0], r = o.c.g.rotation.y, c = Math.cos(r), n = Math.sin(r), x = o.pos.x - (s[0] * c + s[1] * n) * b.s, z = o.pos.z - (-s[0] * n + s[1] * c) * b.s; b.r = r; b.v = Math.hypot(o.vx, o.vz); if (Math.hypot(x - b.x, z - b.z) < 12 || Math.abs(waterAt(x, z) - waterAt(b.x, b.z)) < .5) { b.x = x; b.z = z; } }
+  const q = seatAt(b, i); o.pos.set(q.x, height(b), q.z); o.c.g.rotation.y = b.r; o.c.swim = false; if (!o.c.emote || o.c.emote.k !== 'sit') o.c.emote = { k: 'sit', t: 0, seat: q.y }; o.c.g.position.copy(o.pos); animChar(o.c, dt, false, 0); return true;
+}
+const height = (b: Boat): number => Math.max(waterAt(b.x, b.z), landY(b.x, b.z) + .25) + Math.sin(game.T * 1.7 + b.hx) * .035;
+export function boatsTick(dt: number): void {
+  if (!AREA.on || !AREA.doc || game.mode !== 'play') { if (boats.size) { for (const b of boats.values()) { b.L.x = b.hx; b.L.z = b.hz; b.L.g.position.x = b.hx; b.L.g.position.z = b.hz; b.L.g.rotation.set(0, b.hr, 0); b.L.seat(); } boats.clear(); } mine = null; from = null; return; }
+  if ((scan -= dt) <= 0 || from === null) { scan = .5; gather(); }
+  for (const b of boats.values()) {
+    if (!b.who.length && b.left && performance.now() - b.left > HOME_AFTER) { b.left = 0; b.x = b.hx; b.z = b.hz; b.r = b.hr; b.v = 0; }
+    const g = b.L.g; b.L.x = b.x; b.L.z = b.z; g.position.set(b.x, height(b), b.z); g.rotation.order = 'YXZ'; g.rotation.set(-Math.min(.09, Math.max(0, b.v) * .009) + Math.sin(game.T * 1.3 + b.hz) * .012, b.r, Math.sin(game.T * 1.1 + b.hx) * .025 + b.lean * .1);
+    if (Math.abs(b.v) > 1.2 && (b.wake -= dt) <= 0) { b.wake = .13; const c = Math.cos(b.r), n = Math.sin(b.r), l = -b.k.len * b.s; for (const e of [-1, 1]) splash(b.x + n * l + c * e * b.k.wide * .5, b.z + c * l - n * e * b.k.wide * .5, b.v > 6 ? 2 : 1); if (Math.random() < .3) sfx('step_water', Math.min(.6, b.v / 14), .9); }
+    const spin = g.getObjectByName('spin'); if (spin) spin.rotation.z = game.T * b.v * 6; for (const e of [-1, 1]) { const o = g.getObjectByName(e < 0 ? 'oarL' : 'oarR'); if (o) { const w = Math.min(1, Math.abs(b.v) / 2), t = game.T * 5; o.rotation.set(0, Math.sin(t) * .5 * w * -e, e * (.22 + Math.cos(t) * .16 * w)); } }
+  }
+}

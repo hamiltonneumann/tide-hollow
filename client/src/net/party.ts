@@ -1,4 +1,5 @@
 /* The party (phase 2 split from main.ts, code moved verbatim): other players and test friends as bots. */
+import { rideBot } from '../area/boats';
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { $, esc, uid, pick } from '../core/util';
@@ -63,6 +64,7 @@ export function updateBots(dt: number){for(const b of game.bots){let moving=fals
   moving=(b.vx||b.vz)&&d>.01||d>.08;let dy=b.tyaw-b.c.g.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));b.c.g.rotation.y+=dy*Math.min(1,dt*12);
   if(b.jy>0||b.vy>0){b.vy-=26*dt;b.jy=Math.max(0,b.jy+b.vy*dt);if(b.jy===0){b.vy=0;b.c.air=-1}}
   if(moving&&b.c.emote&&b.c.emote.k!=='wave')b.c.emote=null;
+  if(rideBot(b,dt))continue;
   b.c.swim=isSwim(b.pos.x,b.pos.z)&&!(b.jy>0);b.c.swimMove=moving;b.pos.y=baseY(b,dt)+(b.jy||0);b.c.g.position.copy(b.pos);animChar(b.c,dt,moving&&!(b.jy>0));continue}
  if(!b.tgt&&game.drops.length&&performance.now()>(b.lookT||0)){b.lookT=performance.now()+2000+Math.random()*3000;const d=game.drops.find((q)=>performance.now()-q.born>5000&&!game.bots.some(o=>o.tgt&&o.tgt.drop===q));if(d)b.tgt={x:d.x,z:d.z,drop:d}}
  if(!b.tgt){b.wait-=dt;if(b.wait<=0){let x,z,k=0;do{const a=Math.random()*6.28,d=Math.random()*30;[x,z]=polar(d,a);k++}while((near(x,z,game.colliders,.8)||!walkable(x,z))&&k<20);b.tgt={x,z}}}

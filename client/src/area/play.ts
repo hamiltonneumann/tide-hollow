@@ -18,6 +18,9 @@ import { INAME } from '../ui/icons';
 import { AREA, type Live, type LiveNpc } from './state';
 import type { AreaChest, AreaDoor } from './doc';
 import { live, npcs, openLid } from './build';
+import { boatNear, getIn, riding } from './boats';
+import { fishName, fishOf } from '../core/fish';
+import { addFish, fireDist, openBasket, rawFish } from '../entities/fishing';
 import { setSlideDt } from './walk';
 import { goThrough } from './explore';
 import { OUTFITS, WEAR } from '../entities/appearance';
@@ -44,6 +47,7 @@ export const resetGot = (): void => testGot.clear();
 function give(k: string): void {
   const [kind, a, b] = k.split(':'); // o:samurai is a whole outfit, w:hat:kasa one piece: straight into the wardrobe
   if (kind === 'o' || kind === 'w') { if (AREA.test) toast('Players get: ' + (kind === 'o' ? OUTFITS[a]?.name : WEAR[a]?.[b])); else if (kind === 'o') unlockOutfit(a); else unlockWear(a, b); return; }
+  if (fishOf(k)) { toast(AREA.test || addFish(k) ? 'You got: ' + fishName(k) + '!' : 'Your fish basket is full'); return; }
   if (!INAME[k]) return;
   if (freeSlot() < 0 || !takeItem(k)) { addDrop({ id: 'd_' + Date.now().toString(36) + 'g', k, x: game.me!.pos.x, z: game.me!.pos.z + 1, by: 'area' }); toast('Your bag is full, so the ' + INAME[k].toLowerCase() + ' is at your feet'); }
   else toast('You got: ' + INAME[k] + '!');
@@ -66,9 +70,9 @@ export function talkTo(n: LiveNpc): void {
 function present(n: LiveNpc): void { if (n.d.gift && !hasGot(n.id)) { setGot(n.id); give(n.d.gift); sfx('tap', 1, 1.5); } }
 
 /* ---------- the action button ---------- */
-export interface AreaTarget { area: true; nohit: true; label: string; npc?: LiveNpc; door?: AreaDoor; chest?: Live }
+export interface AreaTarget { area: true; nohit: true; label: string; npc?: LiveNpc; door?: AreaDoor; chest?: Live; act?: () => void }
 export function areaTarget(): AreaTarget | null {
-  const me = game.me; if (!me || me.sit || game.indoor || game.hp) return null;
+  const me = game.me; if (!me || me.sit || riding() || game.indoor || game.hp) return null;
   let best: AreaTarget | null = null, bd = 99;
   const offer = (d: number, max: number, t: () => AreaTarget) => { if (d < max && d < bd) { bd = d; best = t(); } };
   for (const n of npcs) offer(near(n.pos.x, n.pos.z), 1.6 + n.d.size * .9, () => ({ area: true, nohit: true, label: 'talk to ' + n.d.name, npc: n }));
@@ -77,10 +81,12 @@ export function areaTarget(): AreaTarget | null {
     if (L.kind === 'chest' && !hasGot(L.id)) offer(near(L.x, L.z), 2, () => ({ area: true, nohit: true, label: 'open chest', chest: L }));
     else if (L.kind === 'door') { const d = AREA.doc!.doors.find(q => q.i === L.id); if (d) offer(near(L.x, L.z), 1.9, () => ({ area: true, nohit: true, label: 'go through', door: d })); }
   }
+  const boat = boatNear(); if (boat) offer(boat.d, 1.5, () => ({ area: true, nohit: true, label: boat.b.who.length ? 'hop in' : 'drive the boat', act: () => getIn(boat.b) }));
+  if (rawFish()) offer(fireDist(), 2.2, () => ({ area: true, nohit: true, label: 'cook fish', act: openBasket }));
   return best;
 }
 export function areaAct(t: AreaTarget): void {
-  if (t.npc) talkTo(t.npc); else if (t.door) goThrough(t.door);
+  if (t.act) t.act(); else if (t.npc) talkTo(t.npc); else if (t.door) goThrough(t.door);
   else if (t.chest) {
     const d = AREA.doc!.chests.find(c => c.i === t.chest!.id) as AreaChest | undefined; if (!d) return;
     setGot(d.i); const y = landY(d.x, d.z); lids.set(d.i, 0); puff(d.x, d.z, '#ffc93c', 16); sfx('whack', .6, 1.6);

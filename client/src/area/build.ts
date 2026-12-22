@@ -22,6 +22,7 @@ import { scene } from '../render/scene';
 import { AREA, NO_WATER, waterAt, type Deck, type Live, type LiveNpc } from './state';
 import { unpackHeights, unpackKinds, unpackWater, type AreaObj, type AreaNpc, type AreaDoor, type AreaChest, type AreaZone } from './doc';
 import { clearBatches } from './batch';
+import { BOATS } from './boatkinds';
 import { catalogue, propMesh, type Prop } from './props';
 
 export const live = new Map<string, Live>();
@@ -29,9 +30,9 @@ export const npcs: LiveNpc[] = [];
 /** Trees use the island's own meshes, numbered by kind. */
 const TREES: Record<string, any> = { oak: OAK, beech: BEECH, pine: PINE, birch: BIRCH, cherry: CHERRY };
 /** These sit on water instead of the bed under it. */
-const FLOATS = new Set(['lily', 'boat', 'dock', 'pirateship', 'dockhut']);
+const FLOATS = new Set(['lily', 'boat', 'dock', 'pirateship', 'dockhut', 'rowboat', 'sailboat', 'motorboat', 'buoy', 'fishdock']);
 /** How far above (or below) the water's surface they sit. */
-const RIDE: Record<string, number> = { dock: .45, dockhut: .3, pirateship: -.55 };
+const RIDE: Record<string, number> = { dock: .45, dockhut: .3, pirateship: -.55, fishdock: .45 };
 const drop = <T>(list: T[], v: T) => { const i = list.indexOf(v); if (i >= 0) list.splice(i, 1); };
 
 /** The height a placed thing's base rests at. */
@@ -83,7 +84,7 @@ function makeObj(o: AreaObj, p: Prop): Live | null {
   const decks = (p.deck ? [p.deck].flat() : []).map(d => { const [a, b] = at(d.x || 0, d.z || 0), t = rot + (d.r || 0), dk: Deck = { x: a, z: b, c: Math.cos(t), s: Math.sin(t), hu: d.hu * s, hv: d.hv * s, y0: 0, y1: 0 }; AREA.decks.push(dk); return { d, dk }; });
   L.g = g; g.updateMatrixWorld(true); { const b = new THREE.Box3().setFromObject(g); L.r = b.isEmpty() ? 1 : b.getSize(new THREE.Vector3()).length() / 2; }
   L.seat = () => { const y = restY(o.k, o.x, o.z, up); g.position.y = y; for (const { d, dk } of decks) { dk.y0 = y + d.y0 * s; dk.y1 = y + d.y1 * s; } };
-  if (p.tick) L.tick = t => p.tick!(g, t); L.batch = !p.tick && !p.text; rest(g);
+  if (p.tick) L.tick = t => p.tick!(g, t); L.batch = !p.tick && !p.text && !BOATS[o.k]; rest(g);
   L.gone = () => { islandG.remove(g); for (const q of cols) drop(game.colliders, q); for (const { dk } of decks) drop(AREA.decks, dk); if (seats.length) game.seatSpots = game.seatSpots.filter(q => q.room !== g); };
   return L;
 }

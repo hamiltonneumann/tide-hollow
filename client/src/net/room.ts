@@ -33,6 +33,8 @@ import { ITEM_ID, ID_ITEM, EMOTES, REACTS } from '../entities/actions';
 import type { Member } from '../core/types';
 import { AREA } from '../area/state';
 import { arrived, greet } from '../area/explore';
+import { boatMsg, passenger } from '../area/boats';
+import { netFish } from '../entities/fishing';
 
 /* ---------- network (room server) ---------- */
 export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,yaw:0,t:0},statT:0,
@@ -47,7 +49,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
  fx(k: number,arg=0){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(encodeFx(k,arg))},/* 6 bytes */
  send(o: any){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(JSON.stringify(o))},
  stats(){if(!this.on)return;const n=Date.now();if(n-this.statT<10000&&game.P.level===this.lvSent)return;this.lvSent=game.P.level;this.statT=n;this.send({t:'stats',level:game.P.level,xp:game.P.xp})},
- tick(){if(!this.on||game.mode!=='play'||!game.me||!this.ws||this.ws.readyState!==1)return;const n=performance.now(),L=this.last,dt=(n-L.t)/1000;
+ tick(){if(!this.on||game.mode!=='play'||!game.me||!this.ws||this.ws.readyState!==1)return;if(passenger())return;/* whoever steers the boat says where it is */const n=performance.now(),L=this.last,dt=(n-L.t)/1000;
   const mvd=Math.hypot(game.me.pos.x-L.x,game.me.pos.z-L.z)>.005,turned=Math.abs(game.me.yaw-L.yaw)>.03;
   const vx=mvd&&dt<.5?(game.me.pos.x-L.x)/dt:0,vz=mvd&&dt<.5?(game.me.pos.z-L.z)/dt:0;
   if(L.t){if(!mvd&&!turned&&!L.moving)return;/* standing still: nothing to send */
@@ -69,6 +71,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
   if(m.t==='welcome'){if(m.tzo!=null)this.tzo=m.tzo;if(m.now)this.skew=m.now-Date.now();const is={...m.island,items:m.items};DB.putIsland({...is,owner:is.owner,last:Date.now(),items:[]});loadIsland(is,false,m.area);game.hostId=m.host;
    for(const p of m.players){if(p.id===this.pid){game.party.push({id:p.id,you:true});this.slot=p.s}else netAdd(p,true)}
    for(const it of m.drops||[])addDrop(it);
+   for(const q of m.boats||[])boatMsg(q);
    if(m.area){makeMe();toSpawn();startPlay();arrived();greet();return}/* an area: no town, no Thomas, straight in */
    setRoles(m.owner,m.members);setCivic(m.civic||{});
    makeMe();if(m.intro_needed||!game.P.username)intro();else{toSpawn();toast('Back on '+is.name);startPlay()}arrived();
@@ -90,6 +93,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
   if(m.t==='mail'){toast((m.from||'A friend')+' sent you mail!'+(mailbox&&!mailbox.off?' Check your mailbox.':' It\'ll be waiting in your mailbox once you have a house.'));checkMail()}
   if(m.t==='lv'){const b=who(m.id);if(b){b.level=m.level;b.xp=0;renderHUD()}}
   if(m.t==='foe')onFoeMsg(m);
+  if(m.t==='boat')boatMsg(m);
   onWorld(m)}
 };
 export function netAdd(p: any,quiet?: boolean){if(game.party.some(q=>q.id===p.id))return;const b: any={id:p.id,slot:p.s,vx:0,vz:0,t0:performance.now(),name:p.name,home:p.home||'',app:p.app&&p.app.skin?p.app:randomApp(),level:p.level||1,xp:Math.min(100,(p.xp||0)/need(p.level||1)*100),net:true};
@@ -106,6 +110,7 @@ export function netFx(b: Member,k: number,a: number){const c=b.c;
  if(k===9){c.head.getWorldPosition(V2);for(let i=0;i<4;i++)spark(V2)}
  if(k===10&&REACTS[a-1])react(c,REACTS[a-1]);
  if(k===12)netSword(c,a);
+ if(k===13)netFish(b,a);
  if(k===11){const was=b.room|0;b.room=a>0?a:0;b.inside=b.room>0;if(was!==b.room)b.snap=true;botRoomVis(b)}}
 export async function joinOnline(code: string){$('#cErr').textContent='';try{const is=await NET.api('/api/island/'+encodeURIComponent(code));if(!is){if(DB.islands()[code]){const n=DB.islands()[code].name;DB.dropIsland(code);toast(n+' isn\'t there any more');return showTitle()}$('#cErr').textContent='No island has that code. Check it with your friend.';return}NET.connect(is.code,is.name)}
  catch(e: any){$('#cErr').textContent='Could not reach the island: '+e.message}}

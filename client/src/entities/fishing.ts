@@ -1,0 +1,164 @@
+// Fishing (hamilton 2026-12-21): hold a pole by any water that's deep enough and press action to cast. Wait for the float
+// to dip and the "!", press at once to hook it, then keep pressing to reel it in before it pulls free. What bites depends
+// on the water, the hour and the pole (core/fish.ts). Your catch goes in a basket of its own, opened from the inventory:
+// eat from it, or cook what's in it beside a campfire.
+import * as THREE from 'three';
+import { game } from '../core/state';
+import { $, clamp } from '../core/util';
+import { gW, gH } from '../core/screen';
+import { mesh, tm, SPH, addOutline } from '../render/materials';
+import { scene, cam } from '../render/scene';
+import { isSwim, isPond } from '../world/terrain';
+import { TOD } from '../world/sky';
+import { AREA, SEA_Y, waterAt } from '../area/state';
+import { store } from '../save/store';
+import { NET } from '../net/room';
+import { sfx, rr } from '../audio/sound';
+import { toast, puff, splash } from './critters';
+import { feast, healMe, hpFull } from './combat';
+import { stopEmote } from './emotes';
+import { renderBag } from '../ui/inventory';
+import { openModal, closeModals } from '../ui/modals';
+import { BASKET, FISH, RARE, countOf, fishFood, fishIcon, fishName, fishOf, pickFish, poleOf, type Fish } from '../core/fish';
+import type { Char } from '../core/types';
+
+const V = new THREE.Vector3(), W = new THREE.Vector3();
+const basket = (): Record<string, number> => (game.P.fish ||= {});
+export const fishCount = (): number => countOf(game.P.fish);
+const save = () => { store.set('th_player', game.P); renderBag(); };
+/** Puts a fish in the basket. False if there's no room. */
+export function addFish(ware: string): boolean { if (!fishOf(ware) || fishCount() >= BASKET) return false; const b = basket(); b[ware] = (b[ware] || 0) + 1; save(); return true; }
+export function takeFish(ware: string): boolean { const b = basket(); if (!(b[ware] > 0)) return false; if (!--b[ware]) delete b[ware]; save(); return true; }
+
+/* ---------- shapes ---------- */
+/** The fish itself, about half a metre long, nose towards +z. */
+export function fishMesh(f: Fish, cooked = false): THREE.Group {
+  const g = new THREE.Group(), [b, u, fin] = cooked ? ['#c98a4a', '#eec07e', '#9a5f2e'] : f.c, L = .24 * f.len, H = .1 * f.fat, add = (geo: THREE.BufferGeometry, c: string, x: number, y: number, z: number, s?: [number, number, number]) => { const m = mesh(geo, tm(c)); m.position.set(x, y, z); if (s) m.scale.set(...s); g.add(m); return m; };
+  add(SPH, b, 0, 0, 0, [H * .6, H, L]); add(SPH, u, 0, -H * .22, .01, [H * .56, H * .8, L * .93]);
+  for (const e of [-1, 1]) { add(new THREE.ConeGeometry(.07, .16, 8), fin, 0, e * .045, -L - .03, [.35, 1, 1]).rotation.x = Math.PI / 2 - e * .55; add(SPH, '#2a1d22', e * H * .46, H * .25, L * .62, [.016, .02, .02]); add(SPH, fin, e * H * .6, -H * .15, L * .2, [.012, .03, .06]).rotation.y = e * .6; }
+  add(new THREE.ConeGeometry(.06, .11, 8), fin, 0, H * .95, -.01, [.25, 1, 1]);
+  if (f.k === 'swordfish') add(new THREE.ConeGeometry(.016, .3, 8), fin, 0, .01, L + .12).rotation.x = Math.PI / 2;
+  if (f.k === 'puffer') for (let i = 0; i < 12; i++) { const a = i * 2.4, y = Math.sin(i * 1.7) * .8, r = Math.sqrt(1 - y * y), m = add(new THREE.ConeGeometry(.012, .05, 5), fin, Math.cos(a) * r * H * .62, y * H, Math.sin(a) * r * L * .8); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), V.set(Math.cos(a) * r, y, Math.sin(a) * r).normalize()); }
+  if (f.k === 'angler' && !cooked) { add(new THREE.CylinderGeometry(.007, .007, .16, 6), fin, 0, H + .05, L * .55).rotation.x = .6; const m = new THREE.Mesh(SPH, new THREE.MeshBasicMaterial({ color: '#fff3a0' })); m.scale.setScalar(.026); m.position.set(0, H + .12, L * .75); g.add(m); }
+  if (f.k === 'koi' && !cooked) for (const [y, z] of [[.6, .06], [.7, -.1]]) add(SPH, '#fffaf0', 0, H * y, z, [H * .5, H * .4, .04]);
+  return g;
+}
+/** A fishing pole held by its grip, pointing along +z. */
+export function poleMesh(k: string): THREE.Group {
+  const p = poleOf(k)!, g = new THREE.Group(), rod = (r0: number, r1: number, z0: number, z1: number, c: string) => { const m = mesh(new THREE.CylinderGeometry(r1, r0, z1 - z0, 8), tm(c)); m.rotation.x = Math.PI / 2; m.position.z = (z0 + z1) / 2; g.add(m); };
+  rod(.028, .026, -.18, .2, p.grip); rod(.018, .013, .2, 1, p.c); rod(.013, .006, 1, 1.75, p.luck ? '#fffaf0' : p.c);
+  if (p.luck) { const r = mesh(new THREE.CylinderGeometry(.055, .055, .05, 14), tm(p.luck > 1 ? '#c8323c' : '#8a94a3')); r.rotation.z = Math.PI / 2; r.position.set(0, -.06, .17); g.add(r); const h = mesh(new THREE.BoxGeometry(.02, .07, .02), tm('#3a2342')); h.position.set(.04, -.09, .17); g.add(h); }
+  else for (const z of [.4, .65, .9]) { const r = mesh(new THREE.TorusGeometry(.017, .006, 5, 10), tm('#a87c34'), false); r.position.z = z; g.add(r); }
+  for (const z of [.6, 1.1, 1.72]) { const r = mesh(new THREE.TorusGeometry(.018, .005, 5, 10), tm('#c3ccd8'), false); r.position.set(0, -.022, z); g.add(r); }
+  const tip = new THREE.Object3D(); tip.position.set(0, -.02, 1.74); g.add(tip); g.userData.poleTip = tip; return g;
+}
+
+/* ---------- a line in the water, yours or a friend's ---------- */
+interface Line { c: () => Char; x: number; y: number; z: number; t: number; g: THREE.Group; str: THREE.Line; from: THREE.Vector3; dip: number }
+const lines = new Map<string, Line>();
+function throwLine(id: string, c: () => Char, x: number, y: number, z: number): void {
+  dropLine(id); const g = new THREE.Group();
+  for (const [col, s, y0] of [['#ff5d5d', .085, .04], ['#fffaf0', .08, -.01]] as const) { const m = mesh(SPH, tm(col)); m.scale.set(s, s * .8, s); m.position.y = y0; g.add(m); } const st = mesh(new THREE.CylinderGeometry(.01, .01, .1, 6), tm('#3a2342')); st.position.y = .14; g.add(st); addOutline(g); scene.add(g);
+  const str = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(13 * 3), 3)), new THREE.LineBasicMaterial({ color: '#fffaf0', transparent: true, opacity: .85 })); str.frustumCulled = false; scene.add(str);
+  lines.set(id, { c, x, y, z, t: 0, g, str, from: tipOf(c(), new THREE.Vector3()), dip: 0 });
+}
+function dropLine(id: string): void { const l = lines.get(id); if (!l) return; scene.remove(l.g, l.str); l.str.geometry.dispose(); lines.delete(id); }
+function tipOf(c: Char, out: THREE.Vector3): THREE.Vector3 { const t = c.held && c.held.userData.poleTip; return t ? t.getWorldPosition(out) : out.copy(c.g.position).setY(c.g.position.y + 1.4); }
+const FLY = .55;
+function lineTick(l: Line, dt: number): void {
+  l.t += dt; const u = Math.min(1, l.t / FLY), a = tipOf(l.c(), V);
+  if (u < 1) l.g.position.set(l.from.x + (l.x - l.from.x) * u, l.from.y + (l.y - l.from.y) * u * u + Math.sin(u * Math.PI) * 1.1, l.from.z + (l.z - l.from.z) * u);
+  else { if (l.t - dt < FLY) { splash(l.x, l.z, 6); sfx('step_water', .5, 1.3); } l.g.position.set(l.x, l.y + Math.sin(game.T * 2.6 + l.x) * .025 - l.dip * .16, l.z); l.g.rotation.x = Math.sin(game.T * 1.9) * .12; }
+  const p = l.str.geometry.attributes.position as THREE.BufferAttribute, b = W.copy(l.g.position); b.y += .18; const sag = l.dip > .5 ? .04 : .45;
+  for (let i = 0; i < 13; i++) { const k = i / 12; p.setXYZ(i, a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k - Math.sin(k * Math.PI) * sag, a.z + (b.z - a.z) * k); } p.needsUpdate = true;
+}
+/** Fish on their way from the water into someone's hands. */
+const leaps: { g: THREE.Group; c: () => Char; from: THREE.Vector3; t: number }[] = [];
+function leap(f: Fish, c: () => Char, x: number, y: number, z: number): void { const g = fishMesh(f); g.scale.setScalar(1.6); addOutline(g); g.position.set(x, y, z); scene.add(g); leaps.push({ g, c, from: new THREE.Vector3(x, y, z), t: 0 }); splash(x, z, 14); }
+
+/* ---------- your own cast ---------- */
+type Phase = 'wait' | 'bite' | 'reel';
+let cast: null | { ph: Phase; t: number; next: number; f: Fish; got: number; at: THREE.Vector3; pole: string; nib: number } = null;
+export const fishing = (): boolean => !!cast;
+export function stopFishing(tell = true): void { if (!cast) return; cast = null; dropLine('me'); show(); if (tell) NET.fx(13, 0); }
+/** The water in front of you, if a line would reach any. */
+function waterAhead(): { x: number; z: number } | null { const m = game.me!; for (const d of [5, 4, 3, 6.5, 2.2]) { const x = m.pos.x + Math.sin(m.yaw) * d, z = m.pos.z + Math.cos(m.yaw) * d; if (isSwim(x, z) && (!AREA.on || Math.abs(surface(x, z) - m.pos.y) < 5)) return { x, z }; } return null; }
+const surface = (x: number, z: number): number => AREA.on ? waterAt(x, z) : -.45;
+const isSea = (x: number, z: number): boolean => AREA.on ? !!AREA.doc?.sea && waterAt(x, z) <= SEA_Y + .01 : !isPond(x, z);
+/** The action button with a pole in your hands: cast, hook, reel. */
+export function fishAct(): void {
+  const m = game.me, p = poleOf(game.P.eq); if (!m || !p || m.c.act) return;
+  if (!cast) {
+    if (game.indoor || m.c.swim || m.jy > 0) return; if (fishCount() >= BASKET) { toast('Your fish basket is full'); return; }
+    const w = waterAhead(); if (!w) { toast('Face some deeper water to fish'); return; }
+    stopEmote(); const y = surface(w.x, w.z), sea = isSea(w.x, w.z); throwLine('me', () => game.me!.c, w.x, y, w.z); sfx('swish', .7, 1.2); NET.fx(13, 1);
+    cast = { ph: 'wait', t: 0, next: FLY + (2.2 + Math.random() * 5.5) * (1 - p.luck * .18), f: pickFish(p.luck, sea, TOD.n > .5), got: 0, at: m.pos.clone(), pole: p.k, nib: 1.2 + Math.random() }; return;
+  }
+  if (cast.ph === 'wait') { if (cast.t > FLY) stopFishing(); return; } // reeled in early: nothing on the hook
+  if (cast.ph === 'bite') { cast.ph = 'reel'; cast.t = 0; cast.got = .3; sfx('whack', .5, 1.6); return; }
+  cast.got += .13 + p.luck * .025; sfx('tap', .5, 1 + cast.got * .8); const l = lines.get('me'); if (l) splash(l.x, l.z, 2);
+}
+function land(f: Fish): void {
+  const l = lines.get('me')!; leap(f, () => game.me!.c, l.x, l.y, l.z); addFish('f:' + f.k); NET.fx(13, 10 + FISH.indexOf(f)); stopFishing(false); sfx('pop', 1, 1); sfx('tap', 1, 1.8, .15);
+  toast(f.rar === 'common' ? 'You caught a ' + f.n.toLowerCase() + '!' : RARE[f.rar].n + '! You caught ' + (/^[aeiou]/i.test(f.n) ? 'an ' : 'a ') + f.n.toLowerCase() + '!');
+}
+let ring: HTMLElement | null = null;
+/** The "!" over the float when something bites, and how close the fish is to being yours. */
+function show(): void {
+  if (!cast || cast.ph === 'wait') { if (ring) ring.className = 'hide'; return; }
+  if (!ring) { ring = document.createElement('div'); ring.id = 'reel'; ring.setAttribute('aria-hidden', 'true'); $('#says').appendChild(ring); }
+  const l = lines.get('me')!, bite = cast.ph === 'bite'; V.set(l.x, l.y + .95, l.z).project(cam); ring.className = bite ? 'bite' : ''; ring.textContent = bite ? '!' : '';
+  ring.style.left = (V.x * .5 + .5) * gW() + 'px'; ring.style.top = (-V.y * .5 + .5) * gH() + 'px'; ring.style.setProperty('--k', clamp(cast.got, 0, 1) * 360 + 'deg'); ring.style.setProperty('--c', cast.got < .25 ? '#ff5d5d' : cast.got < .6 ? '#ffc93c' : '#4fd06a');
+}
+export function fishTick(dt: number): void {
+  for (const [id, l] of lines) { if (id !== 'me' && !game.bots.some(b => b.id === id && poleOf(b.c.heldK))) { dropLine(id); continue; } lineTick(l, dt); }
+  for (let i = leaps.length - 1; i >= 0; i--) { const q = leaps[i]; q.t += dt; const u = Math.min(1, q.t / .7), h = q.c().g.position; q.g.position.set(q.from.x + (h.x - q.from.x) * u, q.from.y + (h.y + 1.1 - q.from.y) * u + Math.sin(u * Math.PI) * 1.8, q.from.z + (h.z - q.from.z) * u); q.g.rotation.set(q.t * 9, q.t * 5, 0); if (u >= 1) { scene.remove(q.g); puff(h.x, h.z, '#d9f3ff', 6); leaps.splice(i, 1); } }
+  const m = game.me, l = lines.get('me'); if (!cast) return;
+  if (!m || !l || game.mode !== 'play' || game.P.eq !== cast.pole || game.indoor || m.c.swim || m.jy > 0 || m.pos.distanceTo(cast.at) > .5) { stopFishing(); return; }
+  if (game.paused) return; cast.t += dt; l.dip = 0;
+  if (cast.ph === 'wait') {
+    // little nibbles that aren't the real thing
+    if (cast.t > cast.nib && cast.t < cast.next - .7) { l.dip = .35; if (cast.t > cast.nib + .14) cast.nib += 1 + Math.random() * 1.8; }
+    if (cast.t > cast.next) { cast.ph = 'bite'; cast.t = 0; splash(l.x, l.z, 10); sfx('pop', 1, .7); }
+  } else if (cast.ph === 'bite') { l.dip = 1; if (cast.t > 1.3) { toast('It got away!'); stopFishing(); return; } } else {
+    l.dip = .8 + Math.sin(game.T * 14) * .2; cast.got -= RARE[cast.f.rar].pull * dt; const k = clamp(cast.got, 0, 1), w = Math.sin(cast.t * 3.1) * .7;
+    const dx = m.pos.x - l.x, dz = m.pos.z - l.z, d = Math.hypot(dx, dz) || 1; l.g.position.x = l.x + dx / d * k * (d - 1.6) * .7 - dz / d * w; l.g.position.z = l.z + dz / d * k * (d - 1.6) * .7 + dx / d * w;
+    if (Math.random() < dt * 6) splash(l.g.position.x, l.g.position.z, 2);
+    if (cast.got >= 1) { land(cast.f); return; } if (cast.got <= 0 || cast.t > 25) { toast('It got away!'); stopFishing(); return; }
+  }
+  show();
+}
+/** A friend cast (1), stopped (0) or caught something (10 and up). */
+export function netFish(b: any, a: number): void {
+  if (a === 1) { let d = 5; for (const q of [5, 4, 3, 6.5, 2.2]) if (isSwim(b.pos.x + Math.sin(b.tyaw) * q, b.pos.z + Math.cos(b.tyaw) * q)) { d = q; break; } const x = b.pos.x + Math.sin(b.tyaw) * d, z = b.pos.z + Math.cos(b.tyaw) * d; throwLine(b.id, () => b.c, x, surface(x, z), z); return; }
+  const l = lines.get(b.id), f = FISH[a - 10]; if (l && f) leap(f, () => b.c, l.x, l.y, l.z); dropLine(b.id);
+}
+
+/* ---------- cooking and eating ---------- */
+/** Things with a fire you can cook on. */
+export const FIRES = ['campfire', 'brazier'];
+/** The nearest cooking fire's distance. */
+export function fireDist(): number { const m = game.me; let d = 99; if (m && AREA.on && AREA.doc) for (const o of AREA.doc.objs) if (FIRES.includes(o.k)) d = Math.min(d, Math.hypot(o.x - m.pos.x, o.z - m.pos.z) - .3 * (o.s || 1)); return d; }
+export const rawFish = (): boolean => Object.keys(game.P.fish || {}).some(k => k.startsWith('f:'));
+const el = <K extends keyof HTMLElementTagNameMap>(t: K, cls = '', text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(t); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+let box: HTMLElement | null = null;
+export function openBasket(): void {
+  if (!box) { box = el('div', 'modal hide'); box.id = 'mFish'; document.getElementById('mShare')!.after(box); box.onclick = e => { if (e.target === box) closeModals(); }; }
+  draw(); openModal('mFish');
+}
+function draw(): void {
+  const c = el('div', 'card'), x = el('button', 'x', '×'), list = el('div', 'shlist'), b = basket(), hot = fireDist() < 2.6, y = box!.querySelector('.shlist')?.scrollTop || 0;
+  x.setAttribute('aria-label', 'Close'); x.setAttribute('data-close', ''); c.append(x, el('h2', '', 'Fish basket'), el('p', 'fbn', fishCount() + ' of ' + BASKET + (rawFish() && !hot ? '. Stand by a campfire to cook.' : '')));
+  const order = FISH.flatMap(f => ['c:' + f.k, 'f:' + f.k]).filter(k => b[k] > 0);
+  for (const k of order) {
+    const q = fishOf(k)!, food = fishFood(k), r = el('div', 'shrow'), i = el('i'), t = el('div', 'sht'), btn = (label: string, fn: () => void, off = false) => { const e = el('button', 'btn', label); e.type = 'button'; e.disabled = off; e.setAttribute('aria-label', label + ' ' + fishName(k).toLowerCase()); e.onclick = () => { fn(); draw(); }; r.append(e); };
+    i.innerHTML = fishIcon(k); const nm = el('b', '', fishName(k) + ' ×' + b[k]); t.append(nm, el('small', '', '+' + food.hp + ' health' + (food.en ? ', ' + food.en + ' s without tiring' : ''))); r.append(i, t);
+    if (!q.cooked && hot) btn('Cook', () => { if (takeFish(k)) { addFish('c:' + q.f.k); sfx('munch', .5, .6); sfx('pop', .8, 1.3, .12); } });
+    btn('Eat', () => { if (!food.en && hpFull()) return; if (!takeFish(k)) return; healMe(food.hp); if (food.en) feast(food.en); sfx('munch', 1, rr(.06)); }, !food.en && hpFull());
+    if (!q.cooked) btn('Let go', () => { takeFish(k); sfx('step_water', .7, 1.2); });
+    list.append(r);
+  }
+  if (!order.length) list.append(el('p', '', 'No fish yet. Hold a fishing pole by the water and press action to cast.'));
+  c.append(list); box!.replaceChildren(c); list.scrollTop = y;
+}
+export const isFish = (ware: string): boolean => !!fishOf(ware);

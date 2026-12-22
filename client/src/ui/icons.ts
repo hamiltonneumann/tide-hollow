@@ -1,3 +1,4 @@
+import { POLES } from '../core/fish';
 import { PACKS } from '../core/packs';
 /* Item icons (SVG), by item id. Other modules add their own (ICON.fence, ICON.o_lamp...). */
 
@@ -30,4 +31,8 @@ export const ICON: Record<string, string>={sword:'<svg viewBox="0 0 32 32" fill=
 
 export const DESK='<svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M4 13 16 6l12 7z" fill="#fff7e8"/><path d="M7 13v11M12.5 13v11M19.5 13v11M25 13v11"/><path d="M4 26h24" stroke-width="3"/></svg>';
 
-export const INAME: Record<string, string>={sword:'Sword',katana:'Katana',greatsword:'Greatsword',cutlass:'Cutlass',dual:'Twin blades',bow:'Bow',dagger:'Dagger',fruit:'Fruit',sign:'Sign',axe:'Stick',path:'Dirt path',cobble:'Cobblestone path',grass:'Grass',sand:'Sand',tree:'Tree',palm:'Palm tree',townhall:'Town hall',camera:'Camera',map:'Map',house:'House',npchome:'Thomas\'s home',...Object.fromEntries(PACKS.map(p=>[p.item,p.name]))};
+const S0='<svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">';
+for(const p of POLES)ICON[p.k]=S0+`<path d="M4 28 26 5" stroke-width="5"/><path d="M4 28 26 5" stroke="${p.c}" stroke-width="2.4"/><path d="M4 28 10.500 21.200" stroke-width="6.500"/><path d="M4 28 10.500 21.200" stroke="${p.grip}" stroke-width="3.600"/><path d="M26 5c2 5 1.500 10 1 14" stroke-width="1.500"/><circle cx="27" cy="21.500" r="2.800" fill="#ff5d5d" stroke-width="1.800"/>${p.luck?`<circle cx="13.500" cy="22" r="3.200" fill="${p.luck>1?'#c8323c':'#c3ccd8'}" stroke-width="1.800"/>`:''}</svg>`;
+/** The fish basket: a wicker creel with a tail sticking out. */
+export const BASKET_ICON=S0+'<path d="M19 12c0-5 2-7 6-9 0 3 1 5 3 7-3 1-5 2-6 4z" fill="#8fb4d9"/><path d="M4 13h24l-2.500 14c-.2 1-1 2-2 2h-15c-1 0-1.800-1-2-2z" fill="#d9a05a"/><path d="M5 18.500h22M6 23.500h20M11 13l1 16M16 13v16M21 13l-1 16" stroke="#a8703f" stroke-width="1.500"/><path d="M3 13h26" stroke-width="3.400"/></svg>';
+export const INAME: Record<string, string>={sword:'Sword',katana:'Katana',greatsword:'Greatsword',cutlass:'Cutlass',...Object.fromEntries(POLES.map(p=>[p.k,p.n])),dual:'Twin blades',bow:'Bow',dagger:'Dagger',fruit:'Fruit',sign:'Sign',axe:'Stick',path:'Dirt path',cobble:'Cobblestone path',grass:'Grass',sand:'Sand',tree:'Tree',palm:'Palm tree',townhall:'Town hall',camera:'Camera',map:'Map',house:'House',npchome:'Thomas\'s home',...Object.fromEntries(PACKS.map(p=>[p.item,p.name]))};

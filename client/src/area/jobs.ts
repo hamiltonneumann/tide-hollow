@@ -19,7 +19,7 @@ export interface Work {
   /** The blacksmith's upgrades: the price of each, and how many a weapon can have (0 = none). */
   up: number; upMax: number;
 }
-export const MAX_WARES = 24, UP_STEP = .15;
+export const MAX_WARES = 40, UP_STEP = .15;
 export const MERC_WK = ['sword', 'katana', 'greatsword', 'cutlass', 'dual', 'dagger'];
 export const DISHES: Record<string, { n: string; p: number; hp: number; en: number }> = {
   bread: { n: 'Fresh bread', p: 3, hp: 20, en: 0 }, soup: { n: 'Hot soup', p: 6, hp: 40, en: 0 }, stew: { n: 'Hearty stew', p: 12, hp: 80, en: 0 }, roast: { n: 'Roast dinner', p: 20, hp: 100, en: 20 },

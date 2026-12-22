@@ -1,5 +1,6 @@
 /* Your player profile (phase 2 split from main.ts, code moved verbatim): loading and fixing the saved profile, pockets, the world reset, levels and saving. */
 import { isPack, slotsOf, PACK_MAX } from '../core/packs';
+import { poleOf, tidyBasket } from '../core/fish';
 import { classOf } from '../core/classes';
 import { game } from '../core/state';
 import type { Profile } from '../core/types';
@@ -27,7 +28,7 @@ game.P.ward=game.P.ward||{shirt:['tee'],pants:['pants'],shoes:['sneakers'],hat:[
 game.P.wNew=game.P.wNew||[];
 /* 2 pockets you always have, plus 4 backpack slots once you wear a backpack (P.pack). null = empty */
 export const POCKETS=2,INV_N=POCKETS+PACK_MAX;/* 2 pockets, then the slots of the biggest backpack */
-{const ok=(k: string)=>k==='camera'||k==='map'||isPack(k)||k==='sword'||k==='katana'||k==='greatsword'||k==='cutlass'||k==='fruit'||k==='dual'||k==='bow'||k==='dagger';let inv=Array.isArray(game.P.inv)?game.P.inv.slice(0,INV_N).map((k: string|null)=>k&&ok(k)?k:null):[];while(inv.length<INV_N)inv.push(null);
+{const ok=(k: string)=>k==='camera'||k==='map'||isPack(k)||k==='sword'||k==='katana'||k==='greatsword'||k==='cutlass'||k==='fruit'||!!poleOf(k)||k==='dual'||k==='bow'||k==='dagger';let inv=Array.isArray(game.P.inv)?game.P.inv.slice(0,INV_N).map((k: string|null)=>k&&ok(k)?k:null):[];while(inv.length<INV_N)inv.push(null);
  if((game.P.invV|0)<4){/* 2026-12-06: everyone starts over with empty pockets and gets the starter backpack from Thomas */inv=inv.map(()=>null);game.P.pack=null;game.P.metThomas=false;game.P.gotKit=false;game.P.tipN=0;game.P.thomasQ=[];game.P.gotSword=false;game.P.invV=4}game.P.inv=inv}
 /* world reset (hamilton 2026-12-06): every island, kit and item starts over; your account, looks, level, friends and photos stay */
 export const WORLD_EPOCH=2;
@@ -44,6 +45,7 @@ export function giveSword(){const P=game.P,cl=classOf(P.cls);if(P.gotSword)retur
  P.gotSword=true;store.set('th_player',P)}
 giveSword();
 if(!game.P.inv.includes('fruit'))game.P.fruit=0;
+game.P.fish=tidyBasket(game.P.fish);
 if(game.P.app)game.P.app.pack=game.P.pack||null;
 game.P.eq=null;
 /* settings (moved here from the passport so they exist before any module reads them) */
