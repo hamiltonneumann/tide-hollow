@@ -94,3 +94,10 @@ describe('the pirate pack', () => {
     expect(energyColor(1)).toBe('rgb(95,207,82)'); expect(energyColor(.5)).toBe('rgb(255,201,60)'); expect(energyColor(0)).toBe('rgb(255,75,75)');
   });
 });
+
+describe('looks that go with an area', () => {
+  it('keeps glowing water and peeling paint, and leaves them out when they are off', () => {
+    const d = tidyDoc({ ...startDoc('flat', 'Bay'), glow: true, objs: [{ i: 'a', k: 'house', x: 0, z: 0, w: true }, { i: 'b', k: 'house', x: 5, z: 0 }] });
+    expect(d.glow).toBe(true); expect(d.objs[0].w).toBe(true); expect('w' in d.objs[1]).toBe(false); expect('glow' in tidyDoc(startDoc('flat', 'Bay'))).toBe(false);
+  });
+});

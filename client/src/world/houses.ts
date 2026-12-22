@@ -14,6 +14,7 @@ import { townhallMesh } from './townhall';
 import { islandG } from './island';
 import { dockMesh, walkable, nearDock } from './grid';
 import { feltify } from '../render/felt';
+import { detailed, nightMat, LAMPLIGHT } from '../render/night';
 import { gp } from '../core/keys';
 import { HOUSE_CELLS } from '../entities/player';
 import { toggleBag, equip, renderBag } from '../ui/inventory';
@@ -30,11 +31,11 @@ import type { TownHall } from '../core/types';
 export function houseMesh(col: string,ghost?: boolean,wallC?: string){const g=new THREE.Group(),M=(c: string | number | THREE.Color)=>{const m=tm(c);if(!ghost)return m;const q=m.clone();q.transparent=true;q.opacity=.55;q.depthWrite=false;return q};
  /* sized to the islanders (about 1.8 m tall): the door clears the tallest one, the house still fits its 4 x 4 plot */
  const W=3.4,D=2.8,H=2.6;
- const wall=mesh(new THREE.BoxGeometry(W,H,D),M(wallC||'#fff1d0'));wall.position.y=H/2;g.add(wall);
- const roof=mesh(new THREE.ConeGeometry(2.75,1.75,4),M(col||'#ff7a6b'));roof.rotation.y=Math.PI/4;roof.scale.set(1,1,.88);roof.position.y=H+.86;g.add(roof);
+ const wall=mesh(new THREE.BoxGeometry(W,H,D),ghost?M(wallC||'#fff1d0'):detailed(wallC||'#fff1d0','planks',1.5,2));wall.position.y=H/2;g.add(wall);
+ const roof=mesh(new THREE.ConeGeometry(2.75,1.75,4),ghost?M(col||'#ff7a6b'):detailed(col||'#ff7a6b','tiles',8,1.5));roof.rotation.y=Math.PI/4;roof.scale.set(1,1,.88);roof.position.y=H+.86;g.add(roof);
  const door=mesh(new THREE.BoxGeometry(.95,2.15,.06),M('#8b5a3c'));door.position.set(0,1.075,D/2+.01);g.add(door);
  const knob=mesh(new THREE.SphereGeometry(.065,8,6),M('#ffc93c'),false);knob.position.set(.3,1.05,D/2+.06);g.add(knob);
- for(const sx of[-1.12,1.12]){const w=mesh(new THREE.BoxGeometry(.7,.7,.06),M('#7fd3e6'));w.position.set(sx,1.5,D/2+.01);g.add(w)}
+ for(const sx of[-1.12,1.12]){const w=mesh(new THREE.BoxGeometry(.7,.7,.06),ghost?M('#7fd3e6'):nightMat('#7fd3e6',LAMPLIGHT));w.position.set(sx,1.5,D/2+.01);g.add(w);if(!ghost)for(const[a,b]of[[.05,.7],[.7,.05]]){const f=mesh(new THREE.BoxGeometry(a,b,.03),M('#fffaf0'),false);f.position.set(sx,1.5,D/2+.045);g.add(f)}}
  const ch=mesh(new THREE.BoxGeometry(.4,1,.4),M('#c98d5a'));ch.position.set(.85,H+1.15,-.4);g.add(ch);
  const step=mesh(new THREE.BoxGeometry(1.3,.14,.5),M('#d9b779'));step.position.set(0,.07,D/2+.25);g.add(step);
  if(!ghost){feltify(g);addOutline(g)}return g}
