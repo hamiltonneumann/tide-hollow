@@ -2,7 +2,6 @@
 // ground, movement, combat and camera code can ask about it without importing the rest of the area code.
 import { GN, GO } from '../world/ground';
 import type * as THREE from 'three';
-import type { Up } from './perch';
 import type { AreaDoc, AreaNpc, AreaObj } from './doc';
 
 /** A flat or sloping surface to walk on, above the ground: a platform or a flight of steps. Half sizes; the top rises from y0 to y1 along its length (u). */
@@ -80,3 +79,7 @@ export function deckY(x: number, z: number): number | null {
   }
   return top;
 }
+/** How someone off the ground is doing: how high their feet are, how fast they're falling and from where, and what's under them. */
+export interface Up { y: number; vy: number; from: number; top: number; x: number; z: number; t: number }
+/** What there is to stand on besides the ground, no higher than y: rocks, logs, roofs. perch.ts fills this in. */
+export const TOPS = { at: (_x: number, _z: number, _y: number): number => -1e9 };

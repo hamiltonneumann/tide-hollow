@@ -2,9 +2,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { flee } from '../src/area/flee';
 import { HIGHEST, tidyFoe, tidyNpc } from '../src/area/doc';
-import { TOPS, climb, holdY } from '../src/area/walk';
+import { climb, holdY } from '../src/area/walk';
 import { BARRIER } from '../src/area/joins';
-import { AREA } from '../src/area/state';
+import { AREA, TOPS } from '../src/area/state';
 import { setGrid, G, FW } from '../src/world/terrain';
 
 describe('running away', () => {

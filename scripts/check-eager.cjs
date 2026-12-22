@@ -17,7 +17,7 @@ const iife = n => { let c = n, q = n.parent; while (q && ts.isParenthesizedExpre
 let count = 0;
 for (const f of cyc) { if (f === main) continue; /* main runs last */ const sf = parsed.get(f); const imp = new Map();
   for (const i of sf.statements.filter(ts.isImportDeclaration)) { const m = res(f, i.moduleSpecifier.text); if (!m || !sameCycle(f, m)) continue; const nb = i.importClause && i.importClause.namedBindings; if (nb && ts.isNamedImports(nb)) for (const e of nb.elements) imp.set(e.name.text, { m, fn: fnDecl.get(m).has((e.propertyName || e.name).text) }); }
-  for (const st of sf.statements) { if (ts.isImportDeclaration(st) || ts.isFunctionDeclaration(st)) continue;
+  for (const st of sf.statements) { if (ts.isImportDeclaration(st) || ts.isFunctionDeclaration(st) || ts.isInterfaceDeclaration(st) || ts.isTypeAliasDeclaration(st)) continue; // types are gone by the time it runs
     (function walk(n) { if (fnLike(n) && !iife(n)) return; if (ts.isIdentifier(n) && imp.has(n.text) && !(ts.isPropertyAccessExpression(n.parent) && n.parent.name === n) && !(ts.isPropertyAssignment(n.parent) && n.parent.name === n)) { const { m, fn } = imp.get(n.text); const called = (ts.isCallExpression(n.parent) || ts.isNewExpression(n.parent)) && n.parent.expression === n; if (!fn || called) { count++; console.log(path.relative(src, f) + ':' + (sf.getLineAndCharacterOfPosition(n.getStart()).line + 1), n.text, fn ? '(called)' : '', '<-', path.relative(src, m)); } } ts.forEachChild(n, walk); })(st); }
 }
 console.log(count, 'load-time uses across the cycle;', cyc.size, 'modules on it'); if (count) process.exit(1);

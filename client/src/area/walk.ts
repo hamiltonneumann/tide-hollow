@@ -1,12 +1,10 @@
 // Getting about on hills: what you can walk up, what you have to climb, sliding, ledges and falling.
 import { groundY, landY } from '../world/terrain';
-import { AREA, MAX_SLOPE, STEP_UP, waterAt } from './state';
+import { AREA, MAX_SLOPE, STEP_UP, TOPS, waterAt } from './state';
 
 /** What holds you up at a spot: the ground or something on it, or the water when that's higher (you float with your head out). */
 export const footing = (x: number, z: number): number => Math.max(groundY(x, z), waterAt(x, z) - .6);
 
-/** What there is to stand on besides the ground, no higher than y: rocks, logs, roofs. perch.ts fills this in. */
-export const TOPS = { at: (_x: number, _z: number, _y: number): number => -1e9 };
 /** In the air you just step onto what's this far above your feet; jumping at an edge no higher than PULL, you catch it and pull yourself up. */
 export const LIP = .4, PULL = 1.25, /** the biggest step up while walking about on top of things, so a steep roof holds you even at a run */ ROOF = .8;
 /** What holds a player up. In the air, or already up on something, that can be the top of an object just below their feet. */

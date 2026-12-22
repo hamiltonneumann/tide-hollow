@@ -4,10 +4,9 @@ import * as THREE from 'three';
 import { live } from './build';
 import { solidsNear } from '../world/nearby';
 import { groundY, landY } from '../world/terrain';
-import { PULL, ROOF, TOPS } from './walk';
+import { TOPS, type Up } from './state';
+import { PULL, ROOF } from './walk';
 
-/** How someone off the ground is doing: how high their feet are, how fast they're falling and from where, and what's under them. */
-export interface Up { y: number; vy: number; from: number; top: number; x: number; z: number; t: number }
 /** The biggest step down that isn't a fall. */
 export const LEDGE = .6;
 export const upAt = (x: number, z: number, y: number): Up => ({ y: landY(x, z) + y, vy: 0, from: landY(x, z) + y, top: 0, x: NaN, z: NaN, t: 0 });
