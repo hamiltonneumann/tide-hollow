@@ -21,9 +21,11 @@ import { randomApp, fixApp } from '../entities/appearance';
 import { scene } from '../render/scene';
 import { AREA, NO_WATER, waterAt, type Deck, type Live, type LiveNpc } from './state';
 import { unpackHeights, unpackKinds, unpackWater, type AreaObj, type AreaNpc, type AreaDoor, type AreaChest, type AreaZone } from './doc';
+import type { Lock } from '../core/locks';
 import { clearBatches } from './batch';
 import { BOATS } from './boatkinds';
 import { catalogue, propMesh, type Prop } from './props';
+import { GATES, frontOf, hasDoor, haze, lockMesh } from './ways';
 
 export const live = new Map<string, Live>();
 export const npcs: LiveNpc[] = [];
@@ -40,6 +42,19 @@ export function restY(k: string, x: number, z: number, up = 0): number {
   const l = landY(x, z), w = FLOATS.has(k) ? waterAt(x, z) : NO_WATER;
   return Math.max(l, w > l ? w + (RIDE[k] || 0) : l) + up;
 }
+
+/* ---------- locks ---------- */
+/** Hangs a lock on something. It starts shut; showLock opens it for a player who has been through before. */
+function addLock(L: Live, l: Lock, what: { k?: string; door?: boolean }, x: number, z: number, r: number, s: number): void {
+  const m = lockMesh(l, AREA.doc?.keys || [], what), c = Math.cos(r), n = Math.sin(r); L.g.add(m.g);
+  const cols = m.cols.map(([u, v, q]) => ({ x: x + (u * c + v * n) * s, z: z + (-u * n + v * c) * s, r: q * s, prop: true })); L.lock = { g: m.g, cols, high: m.high, shut: true, k: 0 }; game.colliders.push(...cols);
+}
+/** Shuts or opens a lock: the padlock goes, and a gate's bars sink into the ground (slowly, if you just opened it). */
+export function showLock(L: Live, shut: boolean, slowly = false): void {
+  const q = L.lock; if (!q) return; if (q.shut !== shut) { q.shut = shut; if (shut) game.colliders.push(...q.cols); else for (const c of q.cols) drop(game.colliders, c); }
+  q.k = shut ? 0 : slowly && q.high ? q.k : 1; q.g.position.y = -q.high * q.k; q.g.visible = q.k < 1;
+}
+export function lockTick(L: Live, dt: number): void { const q = L.lock!; if (q.shut || q.k >= 1) return; q.k = Math.min(1, q.k + dt * .8); q.g.position.y = -q.high * q.k; q.g.visible = q.k < 1; }
 
 /* ---------- placed things ---------- */
 /** What isn't being drawn costs nothing: three.js would otherwise work out where every hidden plank of it is, every frame. */
@@ -84,8 +99,10 @@ function makeObj(o: AreaObj, p: Prop): Live | null {
   const decks = (p.deck ? [p.deck].flat() : []).map(d => { const [a, b] = at(d.x || 0, d.z || 0), t = rot + (d.r || 0), dk: Deck = { x: a, z: b, c: Math.cos(t), s: Math.sin(t), hu: d.hu * s, hv: d.hv * s, y0: 0, y1: 0 }; AREA.decks.push(dk); return { d, dk }; });
   L.g = g; g.updateMatrixWorld(true); { const b = new THREE.Box3().setFromObject(g); L.r = b.isEmpty() ? 1 : b.getSize(new THREE.Vector3()).length() / 2; }
   L.seat = () => { const y = restY(o.k, o.x, o.z, up); g.position.y = y; for (const { d, dk } of decks) { dk.y0 = y + d.y0 * s; dk.y1 = y + d.y1 * s; } };
-  if (p.tick) L.tick = t => p.tick!(g, t); L.batch = !p.tick && !p.text && !BOATS[o.k]; rest(g);
-  L.gone = () => { islandG.remove(g); for (const q of cols) drop(game.colliders, q); for (const { dk } of decks) drop(AREA.decks, dk); if (seats.length) game.seatSpots = game.seatSpots.filter(q => q.room !== g); };
+  const gate = !!GATES[o.k] && !!o.l, door = hasDoor(o.k) && !!o.to; // a building's lock only matters once its door leads somewhere
+  if (gate || door) { const [a, b] = at(0, gate ? 0 : frontOf(o.k).stand); L.way = { o, gate, x: a, z: b }; if (o.l) addLock(L, o.l, { k: o.k }, o.x, o.z, rot, s); }
+  if (p.tick) L.tick = t => p.tick!(g, t); L.batch = !p.tick && !p.text && !BOATS[o.k] && !L.lock; rest(g);
+  L.gone = () => { islandG.remove(g); for (const q of [...cols, ...(L.lock?.cols || [])]) drop(game.colliders, q); for (const { dk } of decks) drop(AREA.decks, dk); if (seats.length) game.seatSpots = game.seatSpots.filter(q => q.room !== g); };
   return L;
 }
 
@@ -107,13 +124,6 @@ function makeNpc(d: AreaNpc): LiveNpc {
 }
 
 /* ---------- doors, chests and healing spots ---------- */
-const swirl = (col: string): THREE.Mesh => {
-  const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d')!, g = x.createRadialGradient(64, 64, 4, 64, 64, 62);
-  g.addColorStop(0, '#ffffff'); g.addColorStop(.35, col); g.addColorStop(1, '#2a1840'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-  x.strokeStyle = 'rgba(255,255,255,.55)'; x.lineWidth = 5; x.lineCap = 'round';
-  for (let k = 0; k < 3; k++) { x.beginPath(); for (let i = 0; i < 40; i++) { const a = k * 2.09 + i * .13, r = 6 + i * 1.35; x.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } x.stroke(); }
-  const m = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), side: THREE.DoubleSide })); m.userData.noFelt = true; return m;
-};
 function doorMesh(d: AreaDoor): THREE.Group {
   const q = new THREE.Group(); if (d.look === 'none') return q;
   const st = d.look === 'cave' ? '#94877f' : '#cfc4b2', dk = '#' + new THREE.Color(st).multiplyScalar(.82).getHexString();
@@ -123,7 +133,7 @@ function doorMesh(d: AreaDoor): THREE.Group {
     fPut(q, FC(1.7, 1.8, .12, 20), dk, 0, .02, 0);
   } else for (let i = 0; i <= 8; i++) { const a = i / 8 * Math.PI, m = fPut(q, new THREE.IcosahedronGeometry(.8, 1), i % 2 ? st : dk, Math.cos(a) * 1.55, .35 + Math.sin(a) * 2.2, -.25); m.rotation.set(i, i * 2, 0); }
   feltify(q); addOutline(q);
-  const s = swirl(d.look === 'cave' ? '#1c1230' : d.col); s.position.set(0, 1.55, d.look === 'cave' ? -.1 : 0); s.scale.set(.95, 1.5, 1); s.name = 'swirl'; q.add(s);
+  const f = d.look === 'cave' ? haze(d.col, 2.5, 2.7) : haze(d.col, 1.95, 2.95); if (d.look === 'cave') f.position.z = -.15; q.add(f);
   return q;
 }
 function chestMesh(): THREE.Group {
@@ -144,8 +154,10 @@ function still(d: { i: string; x: number; z: number; r?: number }, kind: Live['k
   return { id: d.i, sig: '', kind, g, x: d.x, z: d.z, r: 9, tick, seat: () => { g.position.y = landY(d.x, d.z); }, gone: () => { islandG.remove(g); for (const c of cols) drop(game.colliders, c); } };
 }
 function makeDoor(d: AreaDoor): Live {
-  const g = doorMesh(d), s = g.getObjectByName('swirl'), c = Math.cos(d.r), n = Math.sin(d.r);
-  return still(d, 'door', g, d.look === 'none' ? [] : [-1.25, 1.25].map(x => ({ x: d.x + x * c, z: d.z - x * n, r: .45, prop: true })), s ? t => { s.rotation.z = -t * .8; } : undefined);
+  const g = doorMesh(d), c = Math.cos(d.r), n = Math.sin(d.r);
+  const L = still(d, 'door', g, d.look === 'none' ? [] : [-1.25, 1.25].map(x => ({ x: d.x + x * c, z: d.z - x * n, r: .45, prop: true })));
+  if (d.l) addLock(L, d.l, { door: true }, d.x, d.z, d.r, 1);
+  return L;
 }
 const makeChest = (d: AreaChest): Live => still(d, 'chest', chestMesh(), [{ x: d.x, z: d.z, r: .55, prop: true }]);
 function makeZone(d: AreaZone): Live {

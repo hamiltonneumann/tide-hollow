@@ -9,6 +9,8 @@
 // sends where they are ten times a second, plus each thing they do (swing, dodge, draw...) as it happens. Everyone else
 // sends the hits they land. Each player checks the strangers' swings against themselves. XP orbs from a defeated
 // stranger appear only for the player who landed the last hit.
+import { allBroken, conditions, hitWith } from '../core/wear';
+import { loot, type Loot } from '../core/locks';
 import { stage } from '../render/stage';
 import * as THREE from 'three';
 import { game } from '../core/state';
@@ -24,7 +26,7 @@ import { NET } from '../net/room';
 import { view } from '../camera/view';
 import { floats, spark, puff, toast, addPart, flashChar, popBirds, CRIT } from './critters';
 import { sfx, sfxVol, rr } from '../audio/sound';
-import { gainXP, dropItem, clearBagDrag, addDrop } from '../ui/inventory';
+import { gainXP, dropItem, clearBagDrag, addDrop, renderBag } from '../ui/inventory';
 import { gW, gH } from '../core/screen';
 import { addOutline, tm, mesh } from '../render/materials';
 import { HP_BASE, renderMyBars, HEALFX } from '../net/party';
@@ -77,7 +79,7 @@ export interface Foe{/** on a path: the stop it's heading for, how long it's bee
  /** your swings at it lately, and backing off from a flurry before it jumps back in */spam:number[];retreat:number;hop?:boolean;
  /** what makes this one different (areas set these), and whether it's too far off to draw */o:FoeOpt;off?:boolean}
 /** How tough a stranger is. rs: seconds until it's back, 0 for never. */
-export interface FoeOpt{hp:number;dmg:number;spd:number;see:number;walk:number;xp:number;coins:number[];rs:number;size:number;name:string;/** the stops of its path, if it has one */route?:Stop[]}
+export interface FoeOpt{hp:number;dmg:number;spd:number;see:number;walk:number;xp:number;coins:number[];rs:number;size:number;name:string;/** the stops of its path, if it has one */route?:Stop[];/** what a beaten one can leave */drops?:Loot[]}
 const PLAIN=(): FoeOpt=>({hp:TUNE.foeHP,dmg:1,spd:1,see:TUNE.sight,walk:3.5,xp:TUNE.xpKill,coins:TUNE.coins,rs:TUNE.respawn,size:1,name:''});
 export const foes: Foe[]=[];
 let campOf: string|null=null;
@@ -178,7 +180,7 @@ function orbTick(dt: number){const me=game.me;for(let i=orbs.length-1;i>=0;i--){
 
 /* ---------- you ---------- */
 /** Holding the sword (it's an item) draws it; putting it away sheathes it. */
-export function drawSword(){const c=game.me!.c;if(c.swD||c.swim||game.indoor)return;if(c.act&&!SW[c.act.k])c.act=null;const k=BLADE[game.P.eq||'']?game.P.eq!:'sword';c.swD=true;c.wk=k;
+export function drawSword(){const c=game.me!.c;if(c.swD||c.swim||game.indoor)return;if(c.act&&!SW[c.act.k])c.act=null;const k=BLADE[game.P.eq||'']?game.P.eq!:'sword';if(isBroken(k))return;c.swD=true;c.wk=k;
  if(k==='dagger'){c.act=null;swordToHand(c,BLADE.dagger.scale);NET.fx(12,16)}/* a dagger is just there in your hand */
  else{startAct(c,'draw',()=>{swordToHand(c);if(k==='dual')sword2ToHand(c)});NET.fx(12,k==='dual'?12:1)}ME.out=0}
 export function sheathe(instant?: boolean){const c=game.me&&game.me.c;if(!c||!c.swD)return;c.swD=false;if(instant||c.swim){c.act=null;swordToBack(c)}else startAct(c,'sheathe',()=>swordToBack(c));NET.fx(12,2)}
@@ -187,6 +189,7 @@ function exhaust(){const me=game.me;if(!me)return;const was=ME.tired;ME.tired=tr
 /** The action button while holding the sword: swing. A door, seat or mailbox in reach wins, unless a fight is on. */
 export function swordAction(hasTarget: boolean){const c=game.me&&game.me.c;if(ME.ko>0)return true;const eq=game.P.eq;if(!c||!c.sword||!(BLADE[eq||'']||eq==='bow'))return false;
  const near=foes.some(f=>fighting(f)&&f.pos.distanceTo(game.me!.pos)<8);if(hasTarget&&!near)return false;
+ if(isBroken(eq)){sayBroken(eq!);return true}
  if(eq==='bow'){bowAction();return true}
  if(PRESS.on&&c.swD&&!ME.tired&&ME.stun<=0){ME.pend=true;ME.guarded=false;ME.hold=true;ME.holdAt=performance.now();return true}/* wait to see: a tap swings when you let go, a hold raises your guard (hamilton: holding must never swing) */
  swordAttack();return true}
@@ -257,9 +260,22 @@ function strike(n: number){const me=game.me;if(!me)return;const R=n===3?2.5:2.3,
  if(hit<0)return;if(!hit){let bt: any=null,bd=2.4;for(const t of game.trees){const tx=t.x-me.pos.x,tz=t.z-me.pos.z,td=Math.hypot(tx,tz);if(td<bd&&Math.abs(ang(Math.atan2(tx,tz)-me.yaw))<1.2){bd=td;bt=t}}if(bt){hitTree(bt);sfx('whack',.6,1.3)}}/* the blade knocks trees too (fruit falls) */
  if(hit){combat.hitstop=Math.max(combat.hitstop,crit?.12:n===3?.09:.075);view.camShake=Math.max(view.camShake,crit?.22:n===3?.16:.1);sfx('whack',1,rr(.06)*(crit?.85:1));if(crit)flash('crit')}}/* freeze a few frames, a small shake, a sharp whack */
 
+/** How many of a weapon you carry, and whether every one of them is broken. */
+const carried=(k: string)=>[...game.P.inv,...(game.P.packInv||[])].filter(q=>q===k).length;
+export const isBroken=(k: string|null|undefined)=>!!k&&allBroken(game.P.wear,k,carried(k));
+let brokeT=-1e9;
+/** Tells you your weapon is broken, now and then rather than on every tap. */
+function sayBroken(k: string){if(performance.now()-brokeT<2500)return;brokeT=performance.now();toast('Your '+(INAME[k]||'weapon').toLowerCase()+' is broken. A blacksmith can mend it.');sfx('tap',.8,.6)}
+/** A hit uses your weapon up a little; the last one breaks it. */
+function wearDown(k: string){const n=carried(k),was=conditions(game.P.wear,k,n).find(c=>c>0),r=hitWith(game.P.wear,k,n);if(r.left===null)return;game.P.wear=r.wear;store.set('th_player',game.P);
+ if(was===undefined||Math.ceil(was*20)!==Math.ceil(r.left*20))renderBag();
+ const me=game.me!;if(r.left<=0){for(let i=0;i<9;i++)spark(V.set(me.pos.x+Math.sin(me.yaw)*.6,me.pos.y+1.2,me.pos.z+Math.cos(me.yaw)*.6));sfx('whack',1,2.4);pop('Broken!',me.pos.x,me.pos.y+2.2,me.pos.z,'tired',1.1);if(isBroken(k)){brokeT=-1e9;sayBroken(k)}}
+ else if(was!==undefined&&was>.2&&r.left<=.2)toast('Your '+(INAME[k]||'weapon').toLowerCase()+' is nearly worn out')}
+
 /** Your blow (or arrow) reaching a stranger. 0: it dodged; -1: it blocked; 1: a hit; 2: a sneak attack or critical hit. */
 function landHit(f: Foe,base: number,ux: number,uz: number,heavy: boolean,sneakX: number,ranged=false){
  if(f.dodge>0){pop('Miss',f.pos.x,f.pos.y+2,f.pos.z,'tired',.6);return 0}/* dodged it */
+ wearDown(ranged?'bow':game.me!.c.wk||'sword');
  if(f.block>0){blockFx(f,ux,uz);return -1}/* guard up: bounced off */
  const behind=Math.abs(ang(Math.atan2(-ux,-uz)-f.yaw))>Math.PI*.55,sneak=!fighting(f)&&behind;/* you're outside what it can see, and it hasn't noticed you */
  const wk=ranged?'bow':game.me!.c.wk||'sword',up=(game.P as any).up?.[wk]|0;/* a blacksmith's work */
@@ -378,7 +394,7 @@ export function clearFoes(){clearSoul();for(const f of foes){scene.remove(f.c.g)
 /** A camp of three in a quiet spot away from where you arrive, the same spot every visit (seeded by the island's code). */
 /** An area's enemies: the ones placed there, in the same spots on every screen. */
 function spawnArea(key: string){clearFoes();campOf=key;const kinds: FoeWeapon[]=['sword','dual','dagger','bow'];
- for(const d of AREA.doc!.foes){const r=mulberry(hash(d.i)),turn=r()*6.28,o: FoeOpt={hp:d.hp,dmg:d.dmg,spd:d.spd,see:d.see,walk:d.walk,xp:d.xp,coins:[d.coin?Math.max(1,Math.round(d.coin*.6)):0,Math.round(d.coin*1.4)],rs:d.rs,size:d.size,name:d.name,route:d.mv==='path'&&d.path?.length?legs(d):undefined};if(d.mv==='auto')o.walk=3.5;
+ for(const d of AREA.doc!.foes){const r=mulberry(hash(d.i)),turn=r()*6.28,o: FoeOpt={hp:d.hp,dmg:d.dmg,spd:d.spd,see:d.see,walk:d.walk,xp:d.xp,coins:[d.coin?Math.max(1,Math.round(d.coin*.6)):0,Math.round(d.coin*1.4)],rs:d.rs,size:d.size,name:d.name,drops:d.drops,route:d.mv==='path'&&d.path?.length?legs(d):undefined};if(d.mv==='auto')o.walk=3.5;
   for(let n=0;n<d.n&&foes.length<MAX_FOES;n++){const wk=d.k==='random'?kinds[Math.floor(r()*4)]:d.k,a=turn+n/d.n*6.28;let x=d.x+(d.n>1?Math.cos(a)*d.rad:0),z=d.z+(d.n>1?Math.sin(a)*d.rad:0);if(!walkable(x,z)||isSwim(x,z)){x=d.x;z=d.z}const f=makeFoe(x,z,r,foes.length,wk,o,d);f.off2={x:x-d.x,z:z-d.z};if(o.route)f.wait=0;foes.push(f)}}}
 /** Far from every player, a placed enemy stands still and isn't drawn, so a big area with many of them stays quick. */
 function farOff(f: Foe,ts: Tgt[]){if(!AREA.on)return false;const me=game.me,mine=me?Math.hypot(me.pos.x-f.pos.x,me.pos.z-f.pos.z):99,off=mine>38;
@@ -436,11 +452,11 @@ function applyEv(k: string,f: Foe,a: any[],by: string){const c=f.c;
  else if(k==='ti'){f.tired=!!a[0];if(f.tired)pop('Exhausted!',f.pos.x,f.pos.y+2.1,f.pos.z,'tired',.8)}/* worn out: slow, and no swings for a while */
  else if(k==='bk'){blockFx(f,a[0],a[1]);if(by===myId()){ME.kb={x:-a[0]*5,z:-a[1]*5};ME.lunge=null}}
  else if(k==='hu'){if(by!==myId())hurtFx(f,a[0],a[1],a[2],a[3]|0);c.act=null;startAct(c,'hurt');f.kb={x:a[1]*7,z:a[2]*7}}
- else if(k==='po'){if(by!==myId())hurtFx(f,0,a[0],a[1],0);f.st='dead';f.t=0;c.act=null;f.bar.classList.add('hide');popFoe(f,a[0],a[1]);if(by===myId()){spawnOrbs(f.pos.x,f.pos.y+1,f.pos.z,Math.round(f.o.xp*(1+TUNE.luckXP*tr('luck'))));const[lo,hi]=f.o.coins;spawnCoins(f.pos.x,f.pos.y+1,f.pos.z,lo+Math.floor(Math.random()*(hi-lo+1)));if(Math.random()<TUNE.weaponDrop)dropWeapon(f)}if(ME.lockF===f)ME.lockF=null}/* XP only for whoever finished it */
+ else if(k==='po'){if(by!==myId())hurtFx(f,0,a[0],a[1],0);f.st='dead';f.t=0;c.act=null;f.bar.classList.add('hide');popFoe(f,a[0],a[1]);if(by===myId()){spawnOrbs(f.pos.x,f.pos.y+1,f.pos.z,Math.round(f.o.xp*(1+TUNE.luckXP*tr('luck'))));const[lo,hi]=f.o.coins;spawnCoins(f.pos.x,f.pos.y+1,f.pos.z,lo+Math.floor(Math.random()*(hi-lo+1)));if(Math.random()<TUNE.weaponDrop)dropAt(f.wk,f.pos)}if(f.o.drops)loot.fn(f.o.drops,f.pos,by===myId());if(ME.lockF===f)ME.lockF=null}/* XP only for whoever finished it */
  else if(k==='rs'){f.st='idle';f.block=0;f.hits=[];f.hp=f.o.hp;f.pos.set(f.home.x,groundY(f.home.x,f.home.z),f.home.z);f.nx=f.home.x;f.nz=f.home.z;c.emote=null;c.act=null;c.swD=false;swordToBack(c);c.rbow=0;f.drawT=0;f.en=FOE_EN.max;f.tired=false;c.g.visible=true;f.sus=0;f.q=false;f.search=0;f.plan=[];f.chain=0;f.jy=f.vy=0;c.air=-1;puff(f.pos.x,f.pos.z,f.cols[0],10)}}
 /** Now and then a beaten stranger leaves its weapon behind: a real item anyone can pick up (hamilton). */
-function dropWeapon(f: Foe){let x=f.pos.x,z=f.pos.z;for(let m=0;m<40&&isSwim(x,z);m++){x*=.97;z*=.97}const item={id:'d_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+'w',k:f.wk,x:Math.round(x*100)/100,z:Math.round(z*100)/100,by:NET.pid||game.P.id};
- const d=addDrop(item);if(d)d.mine=true;NET.send({t:'drop',...item});pop((INAME[f.wk]||'Weapon')+' dropped!',x,f.pos.y+2.4,z,'alert',.9)}
+export function dropAt(k: string,at: {x:number;y:number;z:number}){let{x,z}=at;for(let m=0;m<40&&isSwim(x,z);m++){x*=.97;z*=.97}const item={id:'d_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+'w',k,x:Math.round(x*100)/100,z:Math.round(z*100)/100,by:NET.pid||game.P.id};
+ const d=addDrop(item);if(d)d.mine=true;NET.send({t:'drop',...item});pop((INAME[k]||'Something')+' dropped!',x,at.y+2.4,z,'alert',.9)}
 /** A message about the strangers from another player. */
 export function onFoeMsg(m: any){const host=isHost();
  if(m.e&&!host){const[k,i,a,by]=m.e,f=foes[i|0];if(f)applyEv(String(k),f,Array.isArray(a)?a:[],String(by||''))}
@@ -557,7 +573,7 @@ export function combatTick(dt: number,raw=dt){for(const f of foes){if(f.fl>0){f.
  if(me&&game.mode==='play'&&ME.ko<=0){const c=me.c;
   const all=[...game.P.inv,...(game.P.packInv||[])],one=all.includes('sword')||all.includes('dual'),sp=SPECIAL_BLADES.filter(k=>all.includes(k)),was=String(game.P.app.kat||''),kat=sp.includes(game.P.eq||'')?game.P.eq!:BLADE[game.P.eq||'']?'':sp.includes(was)?was:one?'':sp[0]||'',own=one||sp.length>0,own2=all.includes('dual');/* the sheaths show while you own the blades, for everyone */
   if(c.swBack&&(c.swBack.visible!==own||(c.swBack2&&c.swBack2.visible!==own2)||(c.kat||'')!==kat)){c.swBack.visible=own;if(c.swBack2)c.swBack2.visible=own2;setBlade(c,kat);game.P.app.kat=kat;game.P.app.sword=own;game.P.app.dual=own2;NET.send({t:'look',app:game.P.app,name:game.P.username})}
-  const bl=BLADE[game.P.eq||'']?game.P.eq:null,want=!!bl&&!game.indoor&&!c.swim;
+  const bl=BLADE[game.P.eq||'']&&!isBroken(game.P.eq)?game.P.eq:null,want=!!bl&&!game.indoor&&!c.swim;
   if(want&&c.swD&&c.wk!==bl)sheathe(true);/* switching blades: put one away, out comes the other */
   if(want&&!c.swD)drawSword();else if(!want&&c.swD)sheathe(game.indoor||c.swim);
   /* holding the action button with a blade out: guard */

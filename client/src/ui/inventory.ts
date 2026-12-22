@@ -1,12 +1,14 @@
 /* Inventory (phase 2 split from main.ts, code moved verbatim): pockets and backpack, equipping, dropping and picking up items, XP. */
 import { isPack, fitPack, packByItem, packByWorn, slotsOf } from '../core/packs';
 import { AREA } from '../area/state';
+import { ring } from '../area/keyring';
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { NET } from '../net/room';
 import { toast, puff, flashChar, shimmer } from '../entities/critters';
-import { $, $$ } from '../core/util';
-import { ICON, BASKET_ICON } from './icons';
+import { $, $$, energyColor } from '../core/util';
+import { ICON, BASKET_ICON, KEY_ICON } from './icons';
+import { conditions, putIn, takeOut, wears } from '../core/wear';
 import { tapSound } from '../audio/sound';
 import { BUILDS, setHeld, heldOf, itemMesh, startAct } from '../entities/character';
 import { closeMap, mapTool } from './islandmap';
@@ -52,9 +54,14 @@ game.invSnap=null;
 export function invKnown(){const k=new Set([...game.P.inv,...(game.P.packInv||[])].filter(Boolean));if(game.P.pack)k.add(packItem());return k}
 export function noteInv(){const cur=invKnown();game.P.newI=(game.P.newI||[]).filter((k)=>cur.has(k)&&k!==game.P.eq);if(game.invSnap)for(const k of cur)if(!game.invSnap.has(k)&&k!==game.P.eq&&!game.P.newI.includes(k!))game.P.newI.push(k!);game.invSnap=cur}
 export function renderBagIcon(){noteInv();/* what you hold fills the button; else the worn pack; solid while the pack is on, dashed without it */const b=$('#bBag'),h=game.P.eq&&ICON[game.P.eq]?game.P.eq:null;b.innerHTML=h?ICON[h]+(h==='fruit'?'<i class="cnt">'+(game.P.fruit||0)+'</i>':''):game.P.pack?ICON[packItem()]:'';b.classList.toggle('worn',!!game.P.pack);b.classList.toggle('nopack',!game.P.pack&&!h);b.setAttribute('aria-label','Inventory');b.title='Inventory';if(game.P.newI!.length&&!bagOpen)b.insertAdjacentHTML('beforeend','<i class="nb" aria-hidden="true"></i>')}
-export function renderBag(){noteInv();const cell=(i: number)=>{const k=game.P.inv[i];return k?`<button data-slot="${i}" class="slot full ${game.P.eq===k||(k==='map'&&game.mapOpen)?'on':''}" data-item="${k}" aria-label="${INAME[k]}${game.P.newI!.includes(k)?', new':''}${game.P.eq===k?', holding: tap to put away':''}" title="${INAME[k]}">${ICON[k]}${k==='fruit'?'<i class="cnt">'+(game.P.fruit||0)+'</i>':''}${game.P.newI!.includes(k)?'<i class="nb" aria-hidden="true"></i>':''}</button>`:`<div class="slot" data-slot="${i}" aria-hidden="true"></div>`};
+/** How many of the same thing sit in the slots before this one. */
+const nthOf=(k: string,i: number)=>game.P.inv.slice(0,i).filter(q=>q===k).length;
+/** The little bar along the bottom of a worn weapon: green, yellow, red, and a cross once it's broken. */
+function wearBar(k: string,i: number){if(!wears(k))return'';const c=conditions(game.P.wear,k,bagOf().filter(q=>q===k).length)[nthOf(k,i)]??1;return c>=1?'':c<=0?'<i class="wbr" aria-hidden="true"></i>':`<i class="wbar" aria-hidden="true" style="--w:${Math.max(6,Math.round(c*100))}%;--c:${energyColor(c)}"></i>`}
+const keyCount=()=>Object.values(ring()).reduce((n,k)=>n+(k?.q||0),0);
+export function renderBag(){noteInv();const cell=(i: number)=>{const k=game.P.inv[i];return k?`<button data-slot="${i}" class="slot full ${game.P.eq===k||(k==='map'&&game.mapOpen)?'on':''}" data-item="${k}" aria-label="${INAME[k]}${game.P.newI!.includes(k)?', new':''}${game.P.eq===k?', holding: tap to put away':''}" title="${INAME[k]}">${ICON[k]}${k==='fruit'?'<i class="cnt">'+(game.P.fruit||0)+'</i>':''}${wearBar(k,i)}${game.P.newI!.includes(k)?'<i class="nb" aria-hidden="true"></i>':''}</button>`:`<div class="slot" data-slot="${i}" aria-hidden="true"></div>`};
  const fish=fishCount();
- $('#bag').innerHTML=(fish?`<button class="slot full" data-item="basket" aria-label="Fish basket, ${fish} fish" title="Fish basket">${BASKET_ICON}<i class="cnt">${fish}</i></button><div class="bsep" aria-hidden="true"></div>`:'')+cell(0)+cell(1)+(game.P.pack?'<div class="bsep" aria-hidden="true"></div><div class="bpk" style="--bc:'+(packSize()>7?Math.min(7,Math.ceil(packSize()/2)):packSize())+'">'+Array.from({length:packSize()},(_,n)=>POCKETS+n).map(cell).join('')+'</div>':'');renderBagIcon()}
+ $('#bag').innerHTML=(fish?`<button class="slot full" data-item="basket" aria-label="Fish basket, ${fish} fish" title="Fish basket">${BASKET_ICON}<i class="cnt">${fish}</i></button>`:'')+(keyCount()?`<button class="slot full" data-item="keys" aria-label="Keys, ${keyCount()}" title="Keys">${KEY_ICON}<i class="cnt">${keyCount()}</i></button>`:'')+(fish||keyCount()?'<div class="bsep" aria-hidden="true"></div>':'')+cell(0)+cell(1)+(game.P.pack?'<div class="bsep" aria-hidden="true"></div><div class="bpk" style="--bc:'+(packSize()>7?Math.min(7,Math.ceil(packSize()/2)):packSize())+'">'+Array.from({length:packSize()},(_,n)=>POCKETS+n).map(cell).join('')+'</div>':'');renderBagIcon()}
 export function renderEq(){renderBagIcon();const c=$('#eqChip'),show=game.mode==='play'&&(!!game.P.eq||game.mapOpen)&&!bagOpen&&game.P.eq!=='sign'&&!game.hall;c.setAttribute('aria-label',game.mapOpen?'Put the map away':'Put away');c.classList.toggle('hide',!show);document.documentElement.classList.toggle('camon',game.P.eq==='camera');$('#bBag').classList.toggle('on',bagOpen)}
 /** Tapping another backpack while wearing one trades them: your things move across and the old one takes its place. */
 export function swapPack(i: number){const P=game.P,k=P.inv[i],old=packItem(),next=packByItem(k);if(!next)return;const inv=P.inv.slice();inv[i]=old;const [fit,over]=fitPack(inv.slice(POCKETS),next.slots);
@@ -83,7 +90,7 @@ export const bagDrag: any={el:null,ate:false};
 export function clearBagDrag(){bagDrag.src=null;bagDrag.el=null;document.querySelectorAll('.bagghost').forEach(g=>g.remove());$('#bBag').classList.remove('lift','drop');document.querySelectorAll('#bag .slot.lift').forEach(x=>x.classList.remove('lift'))}
 $('#bBag').addEventListener('pointerdown',e=>{if(game.hall)return;if(bagDrag.src)return;clearBagDrag();const hi=game.P.eq?game.P.inv.indexOf(game.P.eq):-1;if(hi<0&&!game.P.pack)return;const g=gp(e);bagDrag.el=null;bagDrag.src={i:hi>=0?hi:'pk',k:hi>=0?game.P.eq:packItem(),b:$('#bBag'),x:g.x,y:g.y,id:e.pointerId}});
 /* the worn backpack lives on the bag button: drag it off from there */
-$('#bag').addEventListener('pointerdown',e=>{const b=(e.target as Element).closest<HTMLElement>('.slot.full');if(!b||b.dataset.item==='basket')return;if(bagDrag.src)return;clearBagDrag();const g=gp(e);bagDrag.el=null;bagDrag.src={i:+b.dataset.slot!,k:b.dataset.item,b,x:g.x,y:g.y,id:e.pointerId}});
+$('#bag').addEventListener('pointerdown',e=>{const b=(e.target as Element).closest<HTMLElement>('.slot.full');if(!b||b.dataset.item==='basket'||b.dataset.item==='keys')return;if(bagDrag.src)return;clearBagDrag();const g=gp(e);bagDrag.el=null;bagDrag.src={i:+b.dataset.slot!,k:b.dataset.item,b,x:g.x,y:g.y,id:e.pointerId}});
 addEventListener('pointermove',e=>{const d=bagDrag.src;if(!d||d.id!==e.pointerId)return;const g=gp(e);
  if(!bagDrag.el){if(Math.hypot(g.x-d.x,g.y-d.y)<10)return;const el=document.createElement('div');el.className='bagghost';el.innerHTML=ICON[d.k];$('#app').appendChild(el);bagDrag.el=el;d.b.classList.add('lift');d.b.classList.remove('press');if(d.b.id==='bBag'&&!bagOpen)toggleBag(true)}
  bagDrag.el.style.left=g.x+'px';bagDrag.el.style.top=g.y+'px';
@@ -105,11 +112,16 @@ game.drops=[];
 export const DROP_LIFE=300e3;
 /* dropped items vanish after 5 minutes if nobody picks them up */
 export function dropItem(i: number){const k=game.P.inv[i];if(!k||!game.me)return renderBag();if(game.indoor){toast('Drop things outside');return renderBag()}if(k==='fruit'){dropFruit(i);return}/* one at a time, off the stack */if(k==='npchome'||k==='dock'||OBJ_OF(k)){if(game.P.eq===k)equip(null);game.P.inv[i]=null;store.set('th_player',game.P);renderBag();renderEq();toast((OBJ_OF(k)?OBJS[OBJ_OF(k)!].name:k==='dock'?'The dock':'Thomas\'s house permit')+' went back to the town hall');return}if(k==='house'){if(game.P.eq===k)equip(null);game.P.inv[i]=null;store.set('th_player',game.P);renderBag();renderEq();toast('The house permit went back to the town hall');return}if(k==='townhall'){toast('The town hall can\'t be dropped. Hold it and press action to build it.');return renderBag()}
- if(isPermit(k)){if(game.P.eq===k)equip(null);game.P.inv[i]=null;store.set('th_player',game.P);renderBag();renderEq();toast('The '+INAME[k].toLowerCase()+' permit went back to the town hall');return}/* permits don't drop: they just go back */if(game.P.eq===k)equip(null);if(k==='map'&&game.mapOpen)closeMap();game.P.inv[i]=null;
+ if(isPermit(k)){if(game.P.eq===k)equip(null);game.P.inv[i]=null;store.set('th_player',game.P);renderBag();renderEq();toast('The '+INAME[k].toLowerCase()+' permit went back to the town hall');return}/* permits don't drop: they just go back */if(game.P.eq===k)equip(null);if(k==='map'&&game.mapOpen)closeMap();const nth=nthOf(k,i);wornOut=pullWear(k,nth);game.P.inv[i]=null;
  const ks=[k];if(isPack(k)){ks.push(...(game.P.packInv||[]).filter(Boolean) as string[]);game.P.packInv=null}store.set('th_player',game.P);spawnDrops(ks);renderBag()}
 /* set items down in front of you, fanned out a little; everyone sees them and anyone can pick them up */
-export function spawnDrops(ks: any[]){if(!game.me)return;ks.forEach((k: any,n: any)=>{const a=game.me!.yaw+(n?(n%2?1:-1)*Math.ceil(n/2)*.55:0),r=1.3+(n?.35:0);let x=game.me!.pos.x+Math.sin(a)*r,z=game.me!.pos.z+Math.cos(a)*r;for(let m=0;m<40&&isSwim(x,z);m++){x*=.97;z*=.97}
-  const item={id:'d_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+n,k,x:Math.round(x*100)/100,z:Math.round(z*100)/100,by:NET.pid||game.P.id};const d=addDrop(item);if(d)d.mine=true;NET.send({t:'drop',...item})});
+/** One copy of a weapon is leaving your bag: its wear goes with it. Call it while the copy is still in there. */
+export function pullWear(k: string,nth: number){const r=takeOut(game.P.wear,k,bagOf().filter(q=>q===k).length,nth);game.P.wear=r.wear;return r.used}
+let wornOut=-1;/* how used the single thing being dropped is; -1: look it up */
+export function spawnDrops(ks: any[]){if(!game.me)return;const gone: Record<string,number>={};for(const k of ks)if(wears(k))gone[k]=(gone[k]||0)+1;
+ const used=ks.map(k=>{if(wornOut>=0){const u=wornOut;wornOut=-1;return u}if(!wears(k))return 0;const r=takeOut(game.P.wear,k,bagOf().filter(q=>q===k).length+gone[k]--,0);game.P.wear=r.wear;return r.used});store.set('th_player',game.P);
+ ks.forEach((k: any,n: any)=>{const a=game.me!.yaw+(n?(n%2?1:-1)*Math.ceil(n/2)*.55:0),r=1.3+(n?.35:0);let x=game.me!.pos.x+Math.sin(a)*r,z=game.me!.pos.z+Math.cos(a)*r;for(let m=0;m<40&&isSwim(x,z);m++){x*=.97;z*=.97}
+  const item={id:'d_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+n,k,x:Math.round(x*100)/100,z:Math.round(z*100)/100,by:NET.pid||game.P.id,...(used[n]?{u:used[n]}:{})};const d=addDrop(item);if(d)d.mine=true;NET.send({t:'drop',...item})});
  toast(ks.length>1?'Backpack dropped, with everything in it':INAME[ks[0]]+' dropped. Anyone can pick it up with action.')}
 /* dropped items are shared: everyone on the island sees them and the first to press action next to one gets it */
 export function addDrop(item: any){if(game.drops.some((d)=>d.id===item.id))return game.drops.find((d)=>d.id===item.id);if(!ITEM_ID[item.k]&&item.k!=='map'&&!isPack(item.k))return null;
@@ -121,11 +133,12 @@ export function nearDrop(){if(!game.me)return null;let best=null,bd=1.9;for(cons
 export function grantItem(k: string | null,at?: number | null | undefined){const i=at!=null?at:freeSlot();if(i<0)return false;if(k)game.P.inv[i]=k;store.set('th_player',game.P);renderBag();tapSound();const bb=$('#bBag');bb.classList.remove('boing');void bb.offsetWidth;bb.classList.add('boing');setTimeout(()=>bb.classList.remove('boing'),400);return true}
 export function packStraightOn(k: string){return isPack(k)&&!game.P.pack&&freeSlot()<0}
 /* hamilton: full pockets + a backpack on the ground = wear it */
-export function takeItem(k: any){if(packStraightOn(k)){wearPack(true,k);toast('Backpack on: more room!');return true}return grantItem(k)}
+/** u: how used it is already, 0 to 100 (weapons). */
+export function takeItem(k: any,u: any=0){if(packStraightOn(k)){wearPack(true,k);toast('Backpack on: more room!');return true}const was=game.P.wear;game.P.wear=putIn(was,k,u);if(grantItem(k))return true;game.P.wear=was;return false}
 export function pickUp(d: any){if(freeSlot()<0&&!packStraightOn(d.k)){toast(game.P.pack?'Your backpack is full':'Your pockets are full');return}
  /* reach down with a hand, same as a whack, so everyone sees the grab */stopEmote();game.me!.yaw=Math.atan2(d.x-game.me!.pos.x,d.z-game.me!.pos.z);game.me!.c.act=null;startAct(game.me!.c,'whack',()=>{});NET.fx(4);
  if(NET.on&&NET.ws&&NET.ws.readyState===1){d.pending=true;NET.send({t:'pick',id:d.id});setTimeout(()=>{d.pending=false},3000);return}
- removeDrop(d.id);takeItem(d.k)}
+ removeDrop(d.id);takeItem(d.k,d.u)}
 export function updateDrops(dt: number){const now=performance.now();for(const d of[...game.drops]){if(now>d.exp){removeDrop(d.id);puff&&puff(d.x,d.z,'#fff7e8',8);if(d.mine)toast('Your '+INAME[d.k].toLowerCase()+' washed away');continue}d.g.visible=d.exp-now>20e3||Math.floor(now/180)%2===0;d.t+=dt;d.it.position.y=.14+Math.max(0,Math.sin(d.t*2.2))*.06;d.g.rotation.y+=dt*.6}}
 $('#bBag').onclick=()=>{if(bagDrag.ate){bagDrag.ate=false;return}toggleBag()};
 renderBagIcon();

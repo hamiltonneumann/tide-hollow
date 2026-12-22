@@ -2,7 +2,7 @@
 // ground, movement, combat and camera code can ask about it without importing the rest of the area code.
 import { GN, GO } from '../world/ground';
 import type * as THREE from 'three';
-import type { AreaDoc, AreaNpc } from './doc';
+import type { AreaDoc, AreaNpc, AreaObj } from './doc';
 
 /** A flat or sloping surface to walk on, above the ground: a platform or a flight of steps. Half sizes; the top rises from y0 to y1 along its length (u). */
 export interface Deck { x: number; z: number; c: number; s: number; hu: number; hv: number; y0: number; y1: number }
@@ -20,6 +20,10 @@ export interface Live {
   tree?: any; batch?: boolean;
   /** Its size, for hiding small things far away. */
   r: number;
+  /** Its padlock (and a gate's bars), if it has a lock: showLock in build.ts. */
+  lock?: { g: THREE.Object3D; cols: any[]; high: number; shut: boolean; /** 0 up, 1 sunk away */ k: number };
+  /** A way in: a building with a door that leads somewhere, or a gate with a lock, and the spot in front of it. */
+  way?: { o: AreaObj; gate: boolean; x: number; z: number };
 }
 export interface LiveNpc extends Live { d: AreaNpc; c: any; pos: THREE.Vector3; yaw: number; sit: any; talk: number }
 

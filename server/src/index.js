@@ -10,7 +10,7 @@ const NPC_NOTES = { thomas: ["Lost: one sunny nap spot. Last seen by the dock. R
 //   (all data goes through the Google Sheets Apps Script API)
 // - /ws/<CODE>: live room for one island, run by the Island Durable Object
 import { DurableObject } from 'cloudflare:workers';
-import { GN, GO, GCODE, GNAME, packGround, unpackGround, rotOf, clean, normCode, TOKEN_DAYS, b64u, hmac, signToken, verifyToken, appFromRow, isAdmin, memberFromRow, lookRow, isMaker, AREA_ID, AREA_MAX, areaHead } from './lib.js';
+import { GN, GO, GCODE, GNAME, packGround, unpackGround, rotOf, clean, normCode, TOKEN_DAYS, b64u, hmac, signToken, verifyToken, appFromRow, isAdmin, memberFromRow, lookRow, isMaker, AREA_ID, AREA_MAX, areaHead, areaKeys } from './lib.js';
 
 const BOAT_SEATS = { rowboat: 2, sailboat: 3, motorboat: 4 }, BOAT_HOME_MS = 90e3; // as in client/src/area/boatkinds.ts and boats.ts
 const boatState = (i, b) => ({ i, x: b.x, z: b.z, r: b.r, who: b.who, ago: b.who.length ? 0 : Date.now() - b.at });
@@ -408,7 +408,7 @@ export class Island extends DurableObject {
       case 'drop': { // an item set down on the ground: everyone sees it, anyone can pick it up (not saved with the island)
         const k = ['sign', 'axe', 'camera', 'map', 'backpack', 'sword', 'katana', 'greatsword', 'cutlass', 'dual', 'bow', 'dagger', 'satchel', 'bigpack', 'trailpack', 'giantpack', 'titanpack', 'pole', 'finepole', 'masterpole'].includes(m.k) ? m.k : null, x = +m.x, z = +m.z;
         if (!k || !/^d_[a-z0-9]{4,16}$/.test(String(m.id || '')) || !Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > (this.area ? 200 : 60) || Math.abs(z) > (this.area ? 200 : 60) || this.drops.length >= 60 || this.drops.some(d => d.id === m.id)) { if (k && m.id) this.send(ws, { t: 'drop_no', id: String(m.id).slice(0, 24), k }); return; } // refused: the sender gets it back
-        const d = { id: m.id, k, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, by: p.id, at: Date.now() };
+        const d = { id: m.id, k, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, by: p.id, at: Date.now() }, u = Math.round(+m.u) || 0; if (u > 0) d.u = Math.min(100, u); // u: how worn a weapon is
         this.liveDrops(); this.drops.push(d);
         this.others(ws, { t: 'drop', op: 'add', item: { ...d, age: 0 } });
         break;
@@ -427,7 +427,7 @@ export class Island extends DurableObject {
         this.liveDrops(); const i = this.drops.findIndex(d => d.id === m.id);
         if (i < 0) { this.send(ws, { t: 'pick', id: String(m.id || '').slice(0, 24), ok: false }); break; }
         const [d] = this.drops.splice(i, 1);
-        this.send(ws, { t: 'pick', id: d.id, k: d.k, ok: true });
+        this.send(ws, { t: 'pick', id: d.id, k: d.k, ...(d.u ? { u: d.u } : {}), ok: true });
         this.others(ws, { t: 'drop', op: 'remove', id: d.id, by: p.id, name: p.name });
         break;
       }
@@ -860,7 +860,7 @@ export class Atlas extends DurableObject {
       if (JSON.stringify(doc).length > AREA_MAX) return no('too_big', 413);
       if (a && a.rev !== b.rev && !b.force) return json({ ok: false, error: 'conflict', rev: a.rev, at: a.at }, 409); // changed somewhere else since it was opened
       if (!a && (await all()).length >= AREAS_MAX) return no('too_many');
-      const now = Date.now(), head = areaHead(doc), n = { id, name: head.name, rev: (a ? a.rev : 0) + 1, at: now, pub: a ? a.pub : null };
+      const now = Date.now(), head = areaHead(doc), n = { id, name: head.name, rev: (a ? a.rev : 0) + 1, at: now, pub: a ? a.pub : null, keys: areaKeys(doc) };
       if (op === 'publish') {
         n.pub = { ...head, at: now };
         const old = [...(await st.list({ prefix: 'v:' + id + ':' })).keys()];

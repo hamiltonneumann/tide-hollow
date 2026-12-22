@@ -2,9 +2,8 @@
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { $, hash, clamp } from '../core/util';
-import { store } from '../save/store';
 import { animChar } from '../entities/character';
-import { healMe, hpFull, spawnCoins, gainCoins } from '../entities/combat';
+import { healMe, hpFull, spawnCoins, gainCoins, dropAt } from '../entities/combat';
 import { resolve } from '../entities/player';
 import { toast, puff, V } from '../entities/critters';
 import { wNow } from '../entities/thomas';
@@ -16,14 +15,17 @@ import { namePill } from '../ui/chat';
 import { addDrop, freeSlot, takeItem } from '../ui/inventory';
 import { INAME } from '../ui/icons';
 import { AREA, type Live, type LiveNpc } from './state';
-import type { AreaChest, AreaDoor } from './doc';
-import { live, npcs, openLid } from './build';
+import type { AreaChest, AreaDoor, AreaObj } from './doc';
+import { live, npcs, openLid, showLock, lockTick } from './build';
 import { boatNear, getIn, riding } from './boats';
 import { fishName, fishOf } from '../core/fish';
 import { addFish, fireDist, openBasket, rawFish } from '../entities/fishing';
 import { setSlideDt } from './walk';
 import { goThrough } from './explore';
 import { OUTFITS, WEAR } from '../entities/appearance';
+import { hasGot, setGot, addKey, keyNamed, keysHeld, isOpen, tryLock } from './keyring';
+import { keyId, lockShort, loot, rolls, type Lock, type Loot } from '../core/locks';
+import { hazeTick } from './ways';
 import { hiddenByHill } from './sight';
 import { drawTogether, batchTick } from './batch';
 import { view } from '../camera/view';
@@ -34,24 +36,25 @@ import { unlockOutfit, unlockWear } from '../entities/thomas';
 
 const near = (x: number, z: number) => Math.hypot(x - game.me!.pos.x, z - game.me!.pos.z);
 
-/* ---------- once only: chests and presents remember who has had them ---------- */
-const gotKey = (id: string) => (game.P.kitCode || '') + '/' + (AREA.id || 'test') + '/' + id;
-const testGot = new Set<string>();
-const hasGot = (id: string): boolean => AREA.test ? testGot.has(id) : ((game.P as any).got || []).includes(gotKey(id));
-function setGot(id: string): void {
-  if (AREA.test) { testGot.add(id); return; }
-  const P = game.P as any; P.got = [...(P.got || []), gotKey(id)].slice(-600); store.set('th_player', P);
-}
-/** Starting a fresh test: every chest is shut again. */
-export const resetGot = (): void => testGot.clear();
+/* ---------- handing things over ---------- */
 function give(k: string): void {
   const [kind, a, b] = k.split(':'); // o:samurai is a whole outfit, w:hat:kasa one piece: straight into the wardrobe
   if (kind === 'o' || kind === 'w') { if (AREA.test) toast('Players get: ' + (kind === 'o' ? OUTFITS[a]?.name : WEAR[a]?.[b])); else if (kind === 'o') unlockOutfit(a); else unlockWear(a, b); return; }
+  if (keyId(k)) { addKey(k); toast('You got a key: ' + keyNamed(k)!.n); sfx('blip3', .8); return; }
   if (fishOf(k)) { toast(AREA.test || addFish(k) ? 'You got: ' + fishName(k) + '!' : 'Your fish basket is full'); return; }
   if (!INAME[k]) return;
   if (freeSlot() < 0 || !takeItem(k)) { addDrop({ id: 'd_' + Date.now().toString(36) + 'g', k, x: game.me!.pos.x, z: game.me!.pos.z + 1, by: 'area' }); toast('Your bag is full, so the ' + INAME[k].toLowerCase() + ' is at your feet'); }
   else toast('You got: ' + INAME[k] + '!');
 }
+/** What a beaten enemy leaves, as set in the maker. Items land on the ground for anyone; fish and clothes go to whoever
+    beat it. A key goes to every player close by who hasn't one, so nobody in a group is left outside. */
+loot.fn = (l: Loot[], at, mine) => {
+  if (!AREA.on || !game.me) return;
+  for (const q of rolls(l)) {
+    if (keyId(q.k)) { if (near(at.x, at.z) < 40 && !keysHeld(keyId(q.k))) give(q.k); }
+    else if (mine) { if (INAME[q.k] && !fishOf(q.k)) dropAt(q.k, at); else give(q.k); }
+  }
+};
 
 /* ---------- talking ---------- */
 let chat: { n: LiveNpc; page: number; t: number } | null = null;
@@ -70,7 +73,7 @@ export function talkTo(n: LiveNpc): void {
 function present(n: LiveNpc): void { if (n.d.gift && !hasGot(n.id)) { setGot(n.id); give(n.d.gift); sfx('tap', 1, 1.5); } }
 
 /* ---------- the action button ---------- */
-export interface AreaTarget { area: true; nohit: true; label: string; npc?: LiveNpc; door?: AreaDoor; chest?: Live; act?: () => void }
+export interface AreaTarget { area: true; nohit: true; label: string; npc?: LiveNpc; door?: AreaDoor; chest?: Live; /** a building with a door, or a locked gate */ way?: AreaObj; act?: () => void }
 export function areaTarget(): AreaTarget | null {
   const me = game.me; if (!me || me.sit || riding() || game.indoor || game.hp) return null;
   let best: AreaTarget | null = null, bd = 99;
@@ -79,14 +82,21 @@ export function areaTarget(): AreaTarget | null {
   for (const L of live.values()) {
     if (L.kind === 'npc' && isHired(L.id)) continue;
     if (L.kind === 'chest' && !hasGot(L.id)) offer(near(L.x, L.z), 2, () => ({ area: true, nohit: true, label: 'open chest', chest: L }));
-    else if (L.kind === 'door') { const d = AREA.doc!.doors.find(q => q.i === L.id); if (d) offer(near(L.x, L.z), 1.9, () => ({ area: true, nohit: true, label: 'go through', door: d })); }
+    else if (L.kind === 'door') { const d = AREA.doc!.doors.find(q => q.i === L.id); if (d) offer(near(L.x, L.z), 1.9, () => ({ area: true, nohit: true, label: isOpen(d) ? 'go through' : 'unlock', door: d })); }
+    else if (L.way) { const o = L.way.o; if (L.way.gate ? !isOpen(o) : true) offer(near(L.way.x, L.way.z), L.way.gate ? 2.4 : 1.7, () => ({ area: true, nohit: true, label: isOpen(o) ? 'go in' : 'unlock', way: o })); }
   }
   const boat = boatNear(); if (boat) offer(boat.d, 1.5, () => ({ area: true, nohit: true, label: boat.b.who.length ? 'hop in' : 'drive the boat', act: () => getIn(boat.b) }));
   if (rawFish()) offer(fireDist(), 2.2, () => ({ area: true, nohit: true, label: 'cook fish', act: openBasket }));
   return best;
 }
+/** Through a door, or into a building; or, for a gate, just opening it. The lock comes first. */
+function enter(o: AreaDoor | AreaObj, pressed: boolean): void {
+  const shut = !isOpen(o); if (!tryLock(o, pressed)) return;
+  const L = live.get(o.i); if (shut && L) showLock(L, false, true);
+  if ('look' in o) goThrough(o.to, o.col); else if (o.to) goThrough(o.to);
+}
 export function areaAct(t: AreaTarget): void {
-  if (t.act) t.act(); else if (t.npc) talkTo(t.npc); else if (t.door) goThrough(t.door);
+  if (t.act) t.act(); else if (t.npc) talkTo(t.npc); else if (t.door) enter(t.door, true); else if (t.way) enter(t.way, true);
   else if (t.chest) {
     const d = AREA.doc!.chests.find(c => c.i === t.chest!.id) as AreaChest | undefined; if (!d) return;
     setGot(d.i); const y = landY(d.x, d.z); lids.set(d.i, 0); puff(d.x, d.z, '#ffc93c', 16); sfx('whack', .6, 1.6);
@@ -126,8 +136,9 @@ function npcTick(n: LiveNpc, dt: number): void {
 
 const inZone = new Set<string>(); let healT = 0, armed = false, wasOn = false, cull = 0;
 /** Arriving: nothing goes off just because you landed on it. */
-export function arrive(): void { armed = false; inZone.clear(); endChat(); lids.clear(); for (const L of live.values()) if (L.kind === 'chest') openLid(L, hasGot(L.id)); }
+export function arrive(): void { armed = false; inZone.clear(); endChat(); lids.clear(); for (const L of live.values()) { if (L.kind === 'chest') openLid(L, hasGot(L.id)); if (L.lock) showLock(L, !hasGot('u' + L.id)); } }
 
+const need = (l: Lock) => lockShort(l, AREA.doc?.keys || []);
 const tags: HTMLElement[] = [];
 /** Small floating labels: where a door goes, and three dots over someone with something to say. */
 function labels(): void {
@@ -137,7 +148,8 @@ function labels(): void {
     if (e.textContent !== text) e.textContent = text; e.className = 'atag ' + cls; e.style.left = (V.x * .5 + .5) * gW() + 'px'; e.style.top = (-V.y * .5 + .5) * gH() + 'px';
   };
   if (on) for (const L of live.values()) {
-    if (L.kind === 'door') { const d = AREA.doc!.doors.find(q => q.i === L.id); if (d && d.name && near(d.x, d.z) < 11) put(d.name, d.x, L.g.position.y + (d.look === 'none' ? 1.6 : 3.7), d.z, ''); }
+    if (L.kind === 'door') { const d = AREA.doc!.doors.find(q => q.i === L.id); if (d && d.name && near(d.x, d.z) < 11) put(d.name, d.x, L.g.position.y + (d.look === 'none' ? 1.6 : 3.7), d.z, ''); if (d && d.l && !isOpen(d) && near(d.x, d.z) < 9) put(need(d.l), d.x, L.g.position.y + 2.15, d.z, 'shut'); }
+    else if (L.way && L.way.o.l && !isOpen(L.way.o) && near(L.way.x, L.way.z) < 8) put(need(L.way.o.l), L.way.x, L.g.position.y + (L.way.gate ? 2.1 : 1.75) * (L.way.o.s || 1), L.way.z, 'shut');
     else if (L.kind === 'npc') { const p = L as LiveNpc; if ((p.d.say.length || p.d.work) && !isHired(p.id) && !(chat && chat.n === p) && near(p.pos.x, p.pos.z) < 5) put('…', p.pos.x, p.pos.y + 2.15 * (p.c.h || 1) * p.d.size, p.pos.z, 'dots'); }
   }
   for (let i = n; i < tags.length; i++) tags[i].className = 'atag hide';
@@ -173,7 +185,8 @@ export function areaTick(dt: number): void {
   for (const n of npcs) npcTick(n, dt);
   if ((cull -= dt) <= 0) { cull = .15; sort(); }
   batchTick();
-  for (const L of live.values()) if (L.tick && L.g.visible) L.tick(game.T);
+  hazeTick(game.T);
+  for (const L of live.values()) { if (L.tick && L.g.visible) L.tick(game.T); if (L.lock) lockTick(L, dt); }
   for (const [id, k] of lids) { const L = live.get(id), l = L && L.g.getObjectByName('lid'); if (!l || k >= 1) { lids.delete(id); continue; } const u = Math.min(1, k + dt * 3); l.rotation.x = -1.9 * (1 - (1 - u) * (1 - u)); lids.set(id, u); }
   labels();
   const me = game.me; if (game.mode !== 'play' || !me) { endChat(); return; }
@@ -185,7 +198,7 @@ export function areaTick(dt: number): void {
   }
   if (game.paused) return;
   // walking right into a doorway takes you through, once you've been clear of every door since you arrived
-  let clear = true; for (const d of AREA.doc.doors) { const q = near(d.x, d.z); if (q < 2) clear = false; if (armed && q < .8) { armed = false; goThrough(d); return; } } if (clear) armed = true;
+  let clear = true; for (const d of AREA.doc.doors) { const q = near(d.x, d.z); if (q < 2) clear = false; if (armed && q < .8) { armed = false; enter(d, false); return; } } if (clear) armed = true;
   for (const z of AREA.doc.zones) {
     const inside = near(z.x, z.z) < z.rad;
     if (inside && !inZone.has(z.i)) { inZone.add(z.i); if (z.k === 'title' && z.text) bigTitle(z.text); } else if (!inside && near(z.x, z.z) > z.rad + 2) inZone.delete(z.i);
