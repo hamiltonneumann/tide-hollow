@@ -19,6 +19,7 @@ import { mapMesh } from '../ui/islandmap';
 import { PERMIT } from '../world/permits';
 import type { Char } from '../core/types';
 import { poleMesh } from './fishing';
+import { jobOf, toolMesh } from './tools';
 import { poleOf } from '../core/fish';
 import { SW, swordPose, swordStance, swordOnBack, swordOnBack2, restPose, swordMesh, katanaMesh, greatswordMesh, cutlassMesh, setBlade, bowMesh, arrowMesh, bowPose, bowString, GUARD_POSE } from './sword';
 
@@ -355,6 +356,7 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
   else if(e.k==='dance'){const b=Math.sin(t*8);py=Math.abs(b)*.14;ry=Math.sin(t*4)*.45;A0.rotation.z=-1.3-b*.9;A1.rotation.z=1.3-b*.9;A0.rotation.x=A1.rotation.x=0;L0.rotation.x=b*.35;L1.rotation.x=-b*.35;c.head.rotation.z=b*.15}
   else if(e.k==='sit'&&e.lie){/* lying on a bed: on your back, head toward the headboard */py=e.seat+.13;rx=-Math.PI/2;piv=0;L0.rotation.x=L1.rotation.x=0;L0.rotation.z=-.05;L1.rotation.z=.05;A0.rotation.x=A1.rotation.x=0;A0.rotation.z=-.22;A1.rotation.z=.22;c.head.rotation.z=Math.sin(t*.8)*.04}
   else if(e.k==='sit'){py=e.seat?e.seat+SIT_LIFT-.357*h:-(.42*h-.15);/* on a seat the hips rest on top of it */L0.rotation.x=L1.rotation.x=e.seat?-1.25:-1.45;L0.rotation.z=-.12;L1.rotation.z=.12;A0.rotation.x=A1.rotation.x=-.55;c.head.rotation.z=Math.sin(t*1.2)*.05}
+  else if(jobOf(e.k)){/* at work (tools.ts) */const p=jobOf(e.k)!.pose(t);A0.rotation.set(p.a0[0],p.a0[1],p.a0[2]);A1.rotation.set(p.a1[0],p.a1[1],p.a1[2]);rx=p.rx;ry=p.ry;py=p.py;L0.rotation.x=.1;L1.rotation.x=-.1;c.head.rotation.x=p.head}
   else if(e.k==='ko'){rx=-Math.PI/2;piv=0;py=.3;L0.rotation.x=.15;L1.rotation.x=-.2;L0.rotation.z=-.35;L1.rotation.z=.35;A0.rotation.x=A1.rotation.x=-.3;A0.rotation.z=-1.2;A1.rotation.z=1.2;c.head.rotation.z=.3}/* knocked out: flat on your back, arms flung out */
   else if(e.k==='sleep'){rx=-Math.PI/2;piv=0;py=.32;pz=.5*h;L0.rotation.x=L1.rotation.x=0;A0.rotation.z=-.2;A1.rotation.z=.2;A0.rotation.x=A1.rotation.x=0;c.head.rotation.z=.25;
    e.z=(e.z||.4)-dt;if(e.z<=0){e.z=1.2;c.head.getWorldPosition(V2);floatAt('z',V2.x+.3,V2.y+.5,V2.z)}}}
@@ -451,7 +453,7 @@ export function itemMesh(k: string){const g=new THREE.Group();
  if(k==='bow'){const b=bowMesh();g.add(b);const ar=arrowMesh();ar.rotation.x=Math.PI/2;ar.visible=false;b.add(ar);b.userData.arrow=ar;g.userData.strs=b.userData.strs;g.userData.arrow=ar;g.userData.bow=b}
  if(k==='dagger'){const d=swordMesh(true);d.scale.setScalar(.55);d.rotation.z=Math.PI/2;d.position.set(0,-.08,-.05);g.add(d)}
  if(k==='dual'){for(const s of[-1,1]){const sw=swordMesh(true);sw.rotation.set(0,s*.35,Math.PI/2);sw.position.set(s*.08,-.06,-.1);g.add(sw)}}
- if(poleOf(k))g.add(poleMesh(k));
+ if(poleOf(k)){const p=poleMesh(k);g.add(p);g.userData.poleTip=p.userData.poleTip}/* where the line leaves the rod */const tool=toolMesh(k);if(tool)g.add(tool);
  if(k==='cutlass'){const sw=cutlassMesh();sw.rotation.z=Math.PI/2;sw.position.set(0,-.06,-.1);g.add(sw)}
  if(k==='greatsword'){const sw=greatswordMesh();sw.rotation.z=Math.PI/2;sw.position.set(0,-.06,-.1);g.add(sw)}
  if(k==='katana'){const sw=katanaMesh();sw.rotation.z=Math.PI/2;sw.position.set(0,-.06,-.1);g.add(sw)}

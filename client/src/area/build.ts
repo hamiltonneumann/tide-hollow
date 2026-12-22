@@ -18,6 +18,8 @@ import { OAK, BEECH, PINE, BIRCH, CHERRY } from '../flora/trees';
 import { placeBushes } from '../flora/bushes';
 import { floraReset } from '../flora/flora';
 import { buildChar } from '../entities/character';
+import { jobOf } from '../entities/tools';
+import { handThem } from './working';
 import { randomApp, fixApp } from '../entities/appearance';
 import { scene } from '../render/scene';
 import { AREA, NO_WATER, waterAt, type Deck, type Live, type LiveNpc } from './state';
@@ -63,7 +65,7 @@ export function lockTick(L: Live, dt: number): void { const q = L.lock!; if (q.s
 function rest(g: THREE.Object3D): void { const go = g.updateMatrixWorld; g.updateMatrixWorld = function (force?: boolean) { if (this.visible) go.call(this, force); }; }
 function makeObj(o: AreaObj, p: Prop): Live | null {
   const s = o.s || 1, rot = o.r || 0, c = Math.cos(rot), sn = Math.sin(rot), up = o.y || 0;
-  const L: Live = { id: o.i, sig: '', kind: 'obj', g: null as any, x: o.x, z: o.z, r: 2, seat: () => {}, gone: () => {} };
+  const L: Live = { id: o.i, sig: '', kind: 'obj', k: o.k, g: null as any, x: o.x, z: o.z, r: 2, seat: () => {}, gone: () => {} };
   if (p.how === 'tree') {
     const r = mulberry(hash(o.i)), t: any = o.k === 'palm' ? palm(o.x, o.z, r) : tree(o.x, o.z, r, TREES[o.k]);
     t.g.scale.multiplyScalar(s); t.g.rotation.y += rot; t.r *= s; if (t.crown) t.crown *= s;
@@ -117,7 +119,7 @@ function makeNpc(d: AreaNpc): LiveNpc {
   const spot = d.act === 'sit' ? game.seatSpots.filter(p => p.room.parent === islandG).map(p => ({ p, d: Math.hypot(p.x - d.x, p.z - d.z) })).sort((a, b) => a.d - b.d)[0] : null, sit = spot && spot.d < 1.2 ? spot.p : null;
   if (sit) pos.set(sit.x, 0, sit.z);
   const col = { x: pos.x, z: pos.z, r: .32 * d.size, cat: true }; if (d.act !== 'walk') game.colliders.push(col);
-  const pose = () => { if (d.act === 'sit') c.emote = { k: 'sit', t: 0, ...(sit ? { seat: sit.y, lie: !!sit.lie } : {}) }; else if (d.act === 'dance' || d.act === 'wave') c.emote = { k: d.act, t: 0 }; }; pose();
+  const pose = () => { if (d.act === 'sit') c.emote = { k: 'sit', t: 0, ...(sit ? { seat: sit.y, lie: !!sit.lie } : {}) }; else if (d.act === 'dance' || d.act === 'wave' || jobOf(d.act)) c.emote = { k: d.act, t: 0 }; }; handThem(c, d); pose();
   const L: LiveNpc = { id: d.i, sig: '', kind: 'npc', g: c.g, x: d.x, z: d.z, r: 9, d, c, pos, yaw: sit ? sit.yaw : d.r, sit, talk: 0, col: d.act === 'walk' ? null : col, pose,
     seat: () => { pos.y = landY(pos.x, pos.z) + (sit ? 0 : d.y || 0); c.g.position.copy(pos); c.g.rotation.y = L.yaw; },
     gone: () => { dropChar(c); drop(game.colliders, col as any); drop(npcs, L); } };

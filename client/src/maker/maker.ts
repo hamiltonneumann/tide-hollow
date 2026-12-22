@@ -16,7 +16,7 @@ import { showTitle, hideGameUI, startPlay } from '../flow/flow';
 import { closeModals } from '../ui/modals';
 import { makeMe } from '../entities/player';
 import { toSpawn } from '../world/grid';
-import { landY } from '../world/terrain';
+import { landY, isSwim } from '../world/terrain';
 import { toast } from '../entities/critters';
 import { buildChar, setHeld } from '../entities/character';
 import { randomApp, wearOutfit, WEAPON_ACCENT, HAIRS, SKIN, HAIRC, WEAR, WEAR_DEF, OUTFITS, SPECIAL_BLADES, foeFit, foeCols, wearPal, outfitPalOf } from '../entities/appearance';
@@ -33,7 +33,7 @@ import { LAYOUTS, THEMES, boxOf, makePlan, onMap, overlaps, type Layout, type Pl
 import { FRONT, JOINTS, findJoin, neat, type Join } from '../area/joins';
 import { water } from '../world/island';
 import { CATS, catalogue, propMesh, propCols, canPeel, type Cat } from '../area/props';
-import { endChat } from '../area/play';
+import { endChat, stroll } from '../area/play';
 import { resetGot } from '../area/keyring';
 import { GATES, hasDoor } from '../area/ways';
 import { KEY_COLS, MAX_KEYS, MAX_LOOT, keyCode, keyId, type Key, type Lock } from '../core/locks';
@@ -41,6 +41,8 @@ import { G } from '../world/terrain';
 import { groundUnder, sculpt, ramp, begin, settle, showAll, paintCells, paintAll, dig, dry, flood, steepness, levelFor, levelUnder, paintPaths, type LandTool, type WaterTool } from './terrain';
 import { el, button, buttons, slider, toggle, choose, text, number, lines, stepper, colour, palette, ask } from './ui';
 import { dropWaiting } from './thumbs';
+import { ACTS, HOLDS, jobOf } from '../entities/tools';
+import { smallTalk, type Talk } from '../area/talk';
 import { JOBS, DISHES, MERC_WK, MAX_WARES, MAX_STOPS, UP_STEP, legs, newWork, type Job, type Move, type Route, type Ware, type Work } from '../area/jobs';
 import { sendHome, myMerc } from '../area/merc';
 import { wareName, openShop } from '../area/shop';
@@ -225,7 +227,20 @@ const typing = () => { const a = document.activeElement; return !!a && /^(INPUT|
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 const aim = (p: { x: number; y: number }) => { ndc.set(p.x / gW() * 2 - 1, -(p.y / gH()) * 2 + 1); ray.setFromCamera(ndc, cam); };
 const spot = (p: { x: number; y: number }): THREE.Vector3 | null => { aim(p); return groundUnder(ray.ray.origin, ray.ray.direction); };
-interface Hold { id: number; kind: 'stroke' | 'move' | 'turn' | 'look' | 'pan' | 'tap'; p: THREE.Vector3 | null; at: { x: number; y: number }; from: { x: number; y: number }; moved: boolean; off?: { x: number; z: number }; /** how it stood when it was picked up */ was?: { r: number; y: number }; /** a build, as it was when it was picked up */ grp?: Grab; last?: THREE.Vector3 }
+/** What people would stand on where you're pointing: a porch, a dock, a roof. y is how far that is off the ground. Pointing at a wall means the ground in front of it. */
+function surface(p: { x: number; y: number }): { at: THREE.Vector3; y: number | undefined } | null {
+  aim(p); const R = ray.ray, ground = groundUnder(R.origin, R.direction), far = ground ? ground.distanceTo(R.origin) : 1e9, c = new THREE.Vector3(), n = new THREE.Vector3(); let best: THREE.Intersection | null = null;
+  for (const L of live.values()) {
+    if (L.kind !== 'obj' || L.tree) continue; c.set(L.x, L.g.position.y + 1, L.z); if (R.distanceToPoint(c) > Math.max(3, L.r + 1, (L.wide || 0) * 1.5)) continue;
+    L.g.updateWorldMatrix(true, true); const q = ray.intersectObject(L.g, true).find(h => h.face && !(h.object as any).userData.isOl); if (q && q.distance < far && (!best || q.distance < best.distance)) best = q;
+  }
+  if (!best) return ground ? { at: ground, y: undefined } : null;
+  n.copy(best.face!.normal).transformDirection(best.object.matrixWorld); const at = best.point.clone(); if (n.dot(R.direction) > 0) n.negate();
+  if (n.y < .45) { at.addScaledVector(n.setY(0).normalize(), .5); return { at, y: undefined }; }
+  const y = Math.round((at.y - landY(at.x, at.z)) * 100) / 100; return { at, y: y > .06 ? Math.min(y, HIGHEST) : undefined };
+}
+interface Hold { /** people: how far on screen the pointer is from their feet */ feet?: { x: number; y: number }; id: number; kind: 'stroke' | 'move' | 'turn' | 'look' | 'pan' | 'tap'; p: THREE.Vector3 | null; at: { x: number; y: number }; from: { x: number; y: number }; moved: boolean; off?: { x: number; z: number }; /** how it stood when it was picked up */ was?: { r: number; y: number }; /** a build, as it was when it was picked up */ grp?: Grab; last?: THREE.Vector3 }
+const feetAt = (o: { x: number; z: number; y?: number }, g: { x: number; y: number }) => { const v = new THREE.Vector3(o.x, landY(o.x, o.z) + (o.y || 0), o.z).project(cam); return { x: (v.x * .5 + .5) * gW() - g.x, y: (-v.y * .5 + .5) * gH() - g.y }; };
 let hold: Hold | null = null; const touches = new Map<number, { x: number; y: number }>(); let pinch: { d: number; a: number; x: number; y: number } | null = null;
 const strokes = (): boolean => S.tool === 'land' || S.tool === 'paint' || S.tool === 'fence' || (S.tool === 'water' && S.wet !== 'fill') || (S.tool === 'place' && S.spray);
 const active = () => open && game.mode === 'maker' && !!S.id && !$('#mkAsk');
@@ -245,7 +260,7 @@ cv.addEventListener('pointerdown', e => {
   if (S.tool === 'build') { if (trial && p && inTry(p)) hold = { ...base, kind: 'move', p, off: { x: trial.x - p.x, z: trial.z - p.z }, grp: grab(TRY) }; else hold = { ...base, kind: 'tap', p }; return; }
   const hit = S.tool === 'place' || S.tool === 'water' ? null : pickAt(g);
   if (hit && onGroup() && hit.i === S.sel!.i && p) { const q = grab(hit.i); hold = { ...base, kind: 'move', p, off: { x: q.x - p.x, z: q.z - p.z }, grp: q }; return; }
-  if (hit && S.sel && hit.i === S.sel.i && p) { const o: any = S.sel.k === 'start' ? doc().start : selected(); hold = { ...base, kind: 'move', p, off: { x: o.x - p.x, z: o.z - p.z }, was: S.sel.k === 'obj' ? stood(o) : undefined }; return; }
+  if (hit && S.sel && hit.i === S.sel.i && p) { const o: any = S.sel.k === 'start' ? doc().start : selected(); hold = { ...base, kind: 'move', p, off: { x: o.x - p.x, z: o.z - p.z }, was: S.sel.k === 'obj' ? stood(o) : undefined, feet: S.sel.k === 'npc' || S.sel.k === 'foe' ? feetAt(o, g) : undefined }; return; }
   hold = { ...base, kind: 'tap', p };
 });
 cv.addEventListener('pointermove', e => {
@@ -260,6 +275,7 @@ cv.addEventListener('pointermove', e => {
   if (hold.kind === 'pan' || (hold.kind === 'tap' && hold.moved)) { const k = C.dist * 1.1 / gH(); pan(-dx * k, dy * k); return; } // dragging the land where there's nothing to draw with moves you over it
   if (hold.kind === 'turn') { const a = dialAngle(g); if (a !== null) turnTo(hold.was!.r + a, e.shiftKey); return; }
   const p = spot(g); if (p) { hold.p = p; hover(p); }
+  if (hold.kind === 'move' && hold.moved && hold.feet) { const q = surface({ x: g.x + hold.feet.x, y: g.y + hold.feet.y }), o: any = selected(); if (q && o) { if (q.y) o.y = q.y; else delete o.y; moveTo(q.at.x, q.at.z); } return; } // people step up onto whatever they're dragged over
   if (hold.kind === 'move' && hold.moved && p) moveTo(p.x + hold.off!.x, p.z + hold.off!.z);
 });
 const lift = (e: PointerEvent) => {
@@ -321,11 +337,11 @@ function tap(g: { x: number; y: number }, p: THREE.Vector3 | null): void {
   if (S.tool === 'water') { if (p) { if (flood(p.x, p.z, S.fill)) { settle(); commit(); } else toast(S.fill < .1 ? 'Raise the water level first' : 'The water would run off the edge. Tap inside a hollow or a valley.'); } return; }
   if (S.tool === 'place') { if (p && addObj(p.x, p.z)) changed(); return; }
   if (S.tool === 'build') { if (p && S.pick) { S.pick.x = p.x; S.pick.z = p.z; syncMarks(); side(); } else if (p && trial) { const q = grab(TRY); rigid(q, p.x - trial.x, p.z - trial.z, 0); shift(true); syncMarks(); } return; }
-  const hit = pickAt(g); if (hit) { select(hit); return; } if (S.tool === 'pick' || !p) { select(null); return; }
-  const d = doc(), x = snapTo(p.x), z = snapTo(p.z), face = Math.round((C.yaw % 6.283) * 100) / 100, i = newId();
+  const folk = S.tool === 'npc' || S.tool === 'foe', hit = pickAt(g); if (hit && !(folk && p && hit.k !== S.tool)) { select(hit); return; } if (S.tool === 'pick' || !p) { select(null); return; }
+  const top = folk ? surface(g) : null; if (top) p = top.at; const d = doc(), x = snapTo(p.x), z = snapTo(p.z), face = Math.round((C.yaw % 6.283) * 100) / 100, i = newId();
   if (S.tool === 'start') { Object.assign(d.start, { x: clamp(x, -lim() + 1, lim() - 1), z: clamp(z, -lim() + 1, lim() - 1) }); select({ k: 'start', i: 'start' }); }
-  else if (S.tool === 'foe') { if (d.foes.reduce((n, f) => n + f.n, 0) >= max().foes) { toast('That\'s the most enemies an area can hold (' + max().foes + ')'); return; } d.foes.push({ ...S.foe, i, x, z, path: undefined, y: undefined, ...(S.foe.mv === 'path' ? { mv: 'area' as Move } : {}) }); select({ k: 'foe', i }); }
-  else if (S.tool === 'npc') { if (d.npcs.length >= max().npcs) { toast('That\'s the most people an area can hold (' + max().npcs + ')'); return; } d.npcs.push(tidyNpc({ i, x, z, r: face, name: 'Islander', app: randomApp(), say: ['Hello there!'] })); select({ k: 'npc', i }); }
+  else if (S.tool === 'foe') { if (d.foes.reduce((n, f) => n + f.n, 0) >= max().foes) { toast('That\'s the most enemies an area can hold (' + max().foes + ')'); return; } d.foes.push({ ...S.foe, i, x, z, path: undefined, y: top?.y, ...(S.foe.mv === 'path' ? { mv: 'area' as Move } : {}) }); select({ k: 'foe', i }); }
+  else if (S.tool === 'npc') { if (d.npcs.length >= max().npcs) { toast('That\'s the most people an area can hold (' + max().npcs + ')'); return; } d.npcs.push(tidyNpc({ i, x, z, y: top?.y, r: face, name: 'Islander', app: randomApp(), say: ['Hello there!'] })); select({ k: 'npc', i }); }
   else if (S.tool === 'door') { if (d.doors.length >= max().doors) return; d.doors.push({ i, x, z, r: face, to: 'home', name: 'Way home', look: 'arch', col: '#dfe6ff' }); select({ k: 'door', i }); }
   else if (S.tool === 'chest') { if (d.chests.length >= max().chests) return; d.chests.push({ i, x, z, r: face, coins: 10, item: '' }); select({ k: 'chest', i }); }
   else if (S.tool === 'zone') { if (d.zones.length >= max().zones) return; d.zones.push({ i, x, z, rad: 4, k: 'title', text: 'Somewhere new' }); select({ k: 'zone', i }); }
@@ -696,15 +712,24 @@ function foePanel(b: HTMLElement, f: AreaFoe): void {
   b.append(choose('Who they are', RACES.map(r => [r.k, r.n]), f.race, v => go(() => { f.race = v; })), choose('Outfit', [['', 'What goes with their weapon'], ...Object.entries(OUTFITS).map(([k, o]) => [k, o.name] as [string, string])], f.fit || '', v => go(() => { f.fit = v; })), colour('Clothes', f.col, c => go(() => { f.col = c; }), ['#2a2630', '#8f2436', '#23456e', '#2f5d3a', '#5b3a7a', '#8a5a2b', '#e8e4dc', '#d9443b']), text('Name over their health bar', f.name, 24, v => { f.name = v; }, 'None', () => { if (!isNew) changed(); }));
   if (!isNew) b.append(el('p', '', 'The red ring is where they roam. The yellow ring is how far they see. "Never" lasts until everyone has left the area.'));
 }
+/** What they say, when, and whether they talk at all. */
+function talkPanel(b: HTMLElement, d: AreaNpc): void {
+  b.append(el('h4', '', 'Talking'), buttons(([['', 'My lines'], ['chat', 'Generic talk'], ['none', 'Doesn\'t talk']] as [Talk, string][]).map(([k, t]) => ({ t, on: (d.talk || '') === k, fn: () => now1(() => { if (k) d.talk = k; else delete d.talk; }) }))));
+  if (d.talk === 'none') { b.append(el('p', '', 'They keep quiet. Players can still trade with them or be given their item.')); return; }
+  if (d.talk === 'chat') b.append(el('p', '', 'Something different each time, to suit their clothes, their kind and what they do. For example: "' + smallTalk({ ...d, app: npcApp(d) })[0] + '"')); else b.append(lines('What they say (one line per page)', d.say, v => { d.say = v; }, 'Hello there!', () => changed()));
+  b.append(toggle('Say it only once', !!d.once, v => now1(() => { if (v) d.once = true; else delete d.once; }))); if (!d.once && !d.gift) return;
+  b.append(lines('Afterwards they say', d.after || [], v => { if (v.length) d.after = v; else delete d.after; }, d.once ? 'Nothing' : 'Generic talk', () => changed()), el('p', '', (d.gift ? 'Once a player has their item' : 'Once a player has heard them') + ', they say this instead. Left empty, ' + (d.once ? 'they have nothing more to say.' : 'they make small talk.')));
+}
 function npcPanel(b: HTMLElement, d: AreaNpc): void {
   const a = d.app = npcApp(d), R = raceOf(a.race), human = R.k === 'human', step = (label: string, names: string[], k: string) => { if (names.length > 1) b.append(stepper(label, names, Math.max(0, a[k] | 0), i => now1(() => { a[k] = i; }))); };
   const by = (label: string, ids: string[], names: string[], k: string) => b.append(stepper(label, names, Math.max(0, ids.indexOf(a[k])), i => now1(() => { a[k] = ids[i]; }))), cap = (t: string) => t[0].toUpperCase() + t.slice(1);
-  b.append(text('Name', d.name, 20, v => { d.name = v || 'Islander'; }, '', () => changed()), lines('What they say (one line per page)', d.say, v => { d.say = v; }, 'Hello there!', () => changed()));
+  b.append(text('Name', d.name, 20, v => { d.name = v || 'Islander'; }, '', () => changed())); talkPanel(b, d);
   jobPanel(b, d);
-  b.append(choose('What they do', [['stand', 'Stand still'], ['walk', 'Walk about'], ['sit', 'Sit (on a seat if one is close)'], ['wave', 'Wave'], ['dance', 'Dance']], d.act, v => now1(() => { d.act = v as AreaNpc['act']; }))); if (d.act === 'walk') movePanel(b, d, 'rad', true, now1); else b.append(facing(d));
+  b.append(choose('What they do', [['stand', 'Stand still'], ['walk', 'Walk about'], ['sit', 'Sit (on a seat if one is close)'], ['wave', 'Wave'], ['dance', 'Dance'], ...ACTS.map(a => [a.k, a.n] as [string, string])], d.act, v => now1(() => { d.act = v as AreaNpc['act']; }))); if (d.act === 'walk') movePanel(b, d, 'rad', true, now1); else b.append(facing(d)); if (jobOf(d.act)?.tip) b.append(el('p', '', jobOf(d.act)!.tip!));
+  b.append(choose('In their hand', HOLDS, d.hold || '', v => now1(() => { if (v) d.hold = v; else delete d.hold; }))); if (d.act === 'walk') b.append(toggle('Goes into deep water', !!d.wet, v => now1(() => { if (v) d.wet = true; else delete d.wet; })), el('p', '', d.wet ? 'They\'ll swim if they wander into it.' : 'They keep out of the water, unless you draw their path through it.'));
   if (d.act !== 'sit') highPanel(b, d, f => { f(); syncArea(); syncDial(); }, () => commit(), now1);
   b.append(toggle('Can be hurt', !d.safe, v => now1(() => { if (v) delete d.safe; else d.safe = true; }))); if (!d.safe) b.append(slider('Health', 10, 1000, 5, d.hp || FOLK_HP, v => { d.hp = v; }, () => changed())); b.append(el('p', '', d.safe ? 'Players can\'t harm them.' : 'Hurt, they run away. Beaten, they\'re gone until the player comes back from another place.'));
-  giftPick(b, 'Gives each player', d.gift, v => { d.gift = v; }); if (d.gift) b.append(el('p', '', 'Handed over once, after their last line.'));
+  giftPick(b, 'Gives each player', d.gift, v => { d.gift = v; }); if (d.gift) b.append(el('p', '', 'Handed over once, after their last line. Then they say what\'s in "Afterwards they say".'));
   b.append(el('h4', '', 'Looks'), button('Roll a random look', () => now1(() => { d.app = randomApp(); }), 'sky'), stepper('Kind', RACES.map(r => r.n), RACES.indexOf(R), i => now1(() => { d.app = randomApp(Math.random, RACES[i].k); for (const k of ['topC', 'botC', 'shoeC', ...Object.keys(WEAR)]) if (a[k]) d.app[k] = a[k]; })));
   if (human) { by('Hair', HAIRS, HAIRS.map(cap), 'hair'); b.append(colour('Hair colour', a.hairC, c => now1(() => { a.hairC = c; }), HAIRC), colourOnly('Skin', a.skin, SKIN, c => now1(() => { a.skin = c; }))); } else { step(R.k === 'chicken' ? 'Comb' : 'Ears', R.ears, 'ears'); step('Pattern', R.patterns.map(p => p.n), 'pattern'); step('Colours', R.pals.map((_, i) => 'Palette ' + (i + 1)), 'pal'); }
   step('Eyes', EYES, 'eyes'); step('Mouth', R.mouths, 'mouth');
@@ -737,4 +762,4 @@ function areaPanel(b: HTMLElement): void {
 }
 addEventListener('beforeunload', e => { if (open && S.id && S.dirty) { keepLocal(); e.preventDefault(); } });
 /** For tests: look at the editor from outside. */
-if (location.search.includes('debug')) (window as any).thMaker = { S, C, doc, packed, changed, test, edit, build, commit, select, setTool, startDoc, enlarge, bigger, propCols, catalogue, OUTFITS, AREA, live, foes, folk, topAt, scene, cam, game, openShop, myMerc, tryOut, placeTry, members, side };
+if (location.search.includes('debug')) (window as any).thMaker = { S, C, doc, packed, changed, test, edit, build, commit, select, setTool, startDoc, enlarge, bigger, propCols, catalogue, OUTFITS, AREA, live, foes, folk, topAt, scene, cam, game, stroll, isSwim, surface, openShop, myMerc, tryOut, placeTry, members, side };
