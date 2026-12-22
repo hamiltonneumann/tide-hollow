@@ -31,6 +31,8 @@ import { view } from '../camera/view';
 import { openShop } from './shop';
 import { isHired } from './merc';
 import { legs, along } from './jobs';
+import { folkTick, folkSync, isGone, isScared, feet } from './folk';
+import { footing } from './perch';
 import { unlockOutfit, unlockWear } from '../entities/thomas';
 
 const near = (x: number, z: number) => Math.hypot(x - game.me!.pos.x, z - game.me!.pos.z);
@@ -77,7 +79,7 @@ export function areaTarget(): AreaTarget | null {
   const me = game.me; if (!me || me.sit || riding() || game.indoor || game.hp) return null;
   let best: AreaTarget | null = null, bd = 99;
   const offer = (d: number, max: number, t: () => AreaTarget) => { if (d < max && d < bd) { bd = d; best = t(); } };
-  for (const n of npcs) offer(near(n.pos.x, n.pos.z), 1.6 + n.d.size * .9, () => ({ area: true, nohit: true, label: 'talk to ' + n.d.name, npc: n }));
+  for (const n of npcs) if (!isGone(n.id) && !isScared(n.id) && !isHired(n.id) && Math.abs(n.pos.y - me.pos.y) < 3) offer(near(n.pos.x, n.pos.z), 1.6 + n.d.size * .9, () => ({ area: true, nohit: true, label: 'talk to ' + n.d.name, npc: n }));
   for (const L of live.values()) {
     if (L.kind === 'npc' && isHired(L.id)) continue;
     if (L.kind === 'chest' && !hasGot(L.id)) offer(near(L.x, L.z), 2, () => ({ area: true, nohit: true, label: 'open chest', chest: L }));
@@ -116,19 +118,23 @@ export function stroll(d: { i: string; x: number; z: number; rad: number }, t: n
   return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, yaw: Math.atan2(b.x - a.x, b.z - a.z), moving: k < 1 };
 }
 const turn = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * Math.min(1, k);
+/** Where someone who walks about ought to be just now. */
+const walkSpot = (d: LiveNpc['d']) => d.mv === 'path' && d.path?.length ? along(legs(d), WALK, wNow() / 1000) : stroll(d.mv === 'auto' ? { ...d, rad: 4 } : d, wNow() / 1000);
 function npcTick(n: LiveNpc, dt: number): void {
-  n.c.g.visible = !isHired(n.id); if (!n.c.g.visible) return; // off with the player who hired them
+  n.c.g.visible = !isHired(n.id) && !isGone(n.id); if (!n.c.g.visible) return; // off with the player who hired them
   const me = game.mode === 'play' ? game.me : null, d = n.d, dist = me ? near(n.pos.x, n.pos.z) : 99, talking = !!chat && chat.n === n;
   const far = Math.hypot(n.pos.x - cam.position.x, n.pos.z - cam.position.z) > 55; if (far === !!n.c.g.parent) { if (far) scene.remove(n.c.g); else scene.add(n.c.g); }
+  if (folkTick(n, dt, () => d.act === 'walk' ? walkSpot(d) : { x: n.sit ? n.sit.x : d.x, z: n.sit ? n.sit.z : d.z })) { if (talking) endChat(); return; }
   let moving = false;
   if (d.act === 'walk' && !talking) {
-    const s = d.mv === 'path' && d.path?.length ? along(legs(d), WALK, wNow() / 1000) : stroll(d.mv === 'auto' ? { ...d, rad: 4 } : d, wNow() / 1000), [x, z] = resolve(s.x, s.z, .35), gap = Math.hypot(x - n.pos.x, z - n.pos.z);
+    const s = walkSpot(d), [x, z] = n.up ? [s.x, s.z] : resolve(s.x, s.z, .35), gap = Math.hypot(x - n.pos.x, z - n.pos.z);
     // after a chat they catch up at a brisk walk; from far off they're simply there
     const k = gap > 8 || far ? 1 : Math.min(1, WALK * (s.moving && gap < .3 ? 1.6 : 2) * dt / (gap || 1));
-    moving = gap > .02; n.pos.x += (x - n.pos.x) * k; n.pos.z += (z - n.pos.z) * k; n.pos.y = landY(n.pos.x, n.pos.z); n.x = n.pos.x; n.z = n.pos.z;
+    const nx = n.pos.x + (x - n.pos.x) * k, nz = n.pos.z + (z - n.pos.z) * k; moving = gap > .02 && (!n.up || footing(n.up, nx, nz)); /* up on a roof, they stop at the edge */ if (moving) { n.pos.x = nx; n.pos.z = nz; } n.pos.y = landY(n.pos.x, n.pos.z); n.x = n.pos.x; n.z = n.pos.z;
     if (moving) n.yaw = turn(n.yaw, gap > .3 ? Math.atan2(x - n.pos.x, z - n.pos.z) : s.yaw, dt * 7);
   }
   if (far) return;
+  if (d.y && !n.sit) { n.pos.y = feet(n, dt); if (isGone(n.id)) return; }
   if (!n.sit) { if (talking || (dist < 2.6 && !moving)) n.yaw = turn(n.yaw, Math.atan2(me!.pos.x - n.pos.x, me!.pos.z - n.pos.z), dt * 7); else if (d.act !== 'walk') n.yaw = turn(n.yaw, d.r, dt * 3); }
   n.c.g.position.copy(n.pos); n.c.g.rotation.y = n.yaw; animChar(n.c, dt, moving, moving ? .45 : 0);
 }
@@ -149,7 +155,7 @@ function labels(): void {
   if (on) for (const L of live.values()) {
     if (L.kind === 'door') { const d = AREA.doc!.doors.find(q => q.i === L.id); if (d && d.name && near(d.x, d.z) < 11) put(d.name, d.x, L.g.position.y + (d.look === 'none' ? 1.6 : 3.7), d.z, ''); if (d && d.l && !isOpen(d) && near(d.x, d.z) < 9) put(need(d.l), d.x, L.g.position.y + 2.15, d.z, 'shut'); }
     else if (L.way && L.way.o.l && !isOpen(L.way.o) && near(L.way.x, L.way.z) < 8) put(need(L.way.o.l), L.way.x, L.g.position.y + (L.way.gate ? 2.1 : 1.75) * (L.way.o.s || 1), L.way.z, 'shut');
-    else if (L.kind === 'npc') { const p = L as LiveNpc; if ((p.d.say.length || p.d.work) && !isHired(p.id) && !(chat && chat.n === p) && near(p.pos.x, p.pos.z) < 5) put('…', p.pos.x, p.pos.y + 2.15 * (p.c.h || 1) * p.d.size, p.pos.z, 'dots'); }
+    else if (L.kind === 'npc') { const p = L as LiveNpc; if ((p.d.say.length || p.d.work) && !isHired(p.id) && !isGone(p.id) && !isScared(p.id) && !(chat && chat.n === p) && near(p.pos.x, p.pos.z) < 5) put('…', p.pos.x, p.pos.y + 2.15 * (p.c.h || 1) * p.d.size, p.pos.z, 'dots'); }
   }
   for (let i = n; i < tags.length; i++) tags[i].className = 'atag hide';
 }
@@ -179,8 +185,8 @@ function sort(): void {
   const alone = drawTogether(many); for (const L of many) if (!alone.has(L)) L.g.visible = false;
 }
 export function areaTick(dt: number): void {
-  if (!AREA.on || !AREA.doc) { if (wasOn) { wasOn = false; endChat(); labels(); } return; }
-  wasOn = true;
+  if (!AREA.on || !AREA.doc) { if (wasOn) { wasOn = false; endChat(); labels(); folkSync(); } return; }
+  wasOn = true; folkSync();
   for (const n of npcs) npcTick(n, dt);
   if ((cull -= dt) <= 0) { cull = .15; sort(); }
   batchTick();

@@ -29,7 +29,7 @@ game.fenceG=null;
 game.fenceCols=[];
 export const olMatI=olMat.clone();
 olMatI.uniforms=olMat.uniforms;
-olMatI.vertexShader='uniform float w;uniform float asp;void main(){vec4 p=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*mat3(instanceMatrix)*normal);vec2 o=n.xy*w;o.x/=asp;p.xy+=o*p.w;gl_Position=p;}';
+olMatI.vertexShader='uniform float w;uniform float asp;void main(){vec4 p=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*mat3(instanceMatrix)*normal);vec2 o=n.xy*w;o.x/=asp;p.xy+=o*p.w;gl_Position=w>0.?p:vec4(2.,2.,2.,1.);}';
 export function fenceWhy(c: any){const px=c.x+.5,pz=c.z+.5;if(game.fenceMap.has(c.k))return{has:true};
  if(!walkable(px,pz)||isSwim(px,pz)||landY(px,pz)<-.05||game.gOv.get(c.k)==='water')return{why:'Fences go on dry land'};if(onDock(px,pz)||onRamp(px,pz)||bridgeY(px,pz)!=null)return{why:'Not on the dock'};
  if(allHomes().some(h=>Math.abs(h.x-px)<2.2&&Math.abs(h.z-pz)<2.2)||(game.civic.th&&Math.abs(game.civic.th.x-px)<4.5&&Math.abs(game.civic.th.z-pz)<2.5))return{why:'A building is here'};

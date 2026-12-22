@@ -5,9 +5,14 @@ import * as THREE from 'three';
 /* ---------- ink outline on characters ---------- */
 /** Outline width and aspect, updated on resize (and while drawing the small portrait renders). */
 export const OL = { w: { value: .004 }, asp: { value: 1 } };
+let full = .004;
+/** The outline's width in the world by day. */
+export function olSize(w: number, asp: number): void { full = OL.w.value = w; OL.asp.value = asp; }
+/** The ink isn't lit, so in the dark it would shine purple: it thins away at dusk and is gone by night (n: 0 by day, 1 at night). Portraits set their own width. */
+export function olNight(n: number): void { OL.w.value = full * Math.max(0, 1 - n * 1.8); }
 export const olMat = new THREE.ShaderMaterial({
   uniforms: { w: OL.w, asp: OL.asp, col: { value: new THREE.Color('#3a2342') } }, side: THREE.BackSide,
-  vertexShader: 'uniform float w;uniform float asp;void main(){vec4 q=vec4(position,1.);vec3 m=normal;\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;m=mat3(instanceMatrix)*m;\n#endif\nvec4 p=projectionMatrix*modelViewMatrix*q;vec3 n=normalize(normalMatrix*m);vec2 o=n.xy*w;o.x/=asp;p.xy+=o*p.w;gl_Position=p;}',
+  vertexShader: 'uniform float w;uniform float asp;void main(){vec4 q=vec4(position,1.);vec3 m=normal;\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;m=mat3(instanceMatrix)*m;\n#endif\nvec4 p=projectionMatrix*modelViewMatrix*q;vec3 n=normalize(normalMatrix*m);vec2 o=n.xy*w;o.x/=asp;p.xy+=o*p.w;gl_Position=w>0.?p:vec4(2.,2.,2.,1.);}',
   fragmentShader: 'uniform vec3 col;void main(){gl_FragColor=vec4(col,1.);}',
 });
 

@@ -17,6 +17,8 @@ export const JOINTS: Record<string, Joint[]> = {
   dock: [...ends('dock', 8, .42), ...[-6, -3, 0, 3, 6].flatMap(x => [j('dock', x, 1.5, 0, .42), j('dock', x, -1.5, Math.PI, .42)])], fishdock: sides('dock', 2, 1, .06),
   platform: sides('step', 1.5, 1.5, 1), block: sides('step', 1, 1, 1), stairs: [j('step', 1, 0, E, 1), j('step', -1, 0, -E, 0)],
 };
+/** Walls, gates and towers keep people out, so nobody jumps over them: otherwise a locked gate would mean nothing. */
+export const BARRIER = (k: string): boolean => !!JOINTS[k]?.some(q => q.f === 'wall');
 const ROUND = new Set(['castletower', 'tower']);
 /** These turn themselves to fit. */
 const FREE = new Set([...ROUND, 'drawbridge']);

@@ -18,6 +18,8 @@ export interface Live {
   top?: number; wide?: number;
   /** Its tree, if it is one, and whether it may be drawn together with others like it (batch.ts). */
   tree?: any; batch?: boolean;
+  /** Solid enough to jump up onto: rocks, logs, roofs. Not flowers, and not trees. */
+  solid?: boolean;
   /** Its size, for hiding small things far away. */
   r: number;
   /** Its padlock (and a gate's bars), if it has a lock: showLock in build.ts. */
@@ -25,7 +27,7 @@ export interface Live {
   /** A way in: a building with a door that leads somewhere, or a gate with a lock, and the spot in front of it. */
   way?: { o: AreaObj; gate: boolean; x: number; z: number };
 }
-export interface LiveNpc extends Live { d: AreaNpc; c: any; pos: THREE.Vector3; yaw: number; sit: any; talk: number }
+export interface LiveNpc extends Live { d: AreaNpc; c: any; pos: THREE.Vector3; yaw: number; sit: any; talk: number; /** what you bump into, unless they walk about */ col: any; /** back to sitting, dancing or waving */ pose: () => void; /** up on something, or on the way down (perch.ts); undefined until the area comes to life */ up?: Up | null }
 
 export const AREA = {
   /** True while an area (not an island) is the ground under your feet. */
@@ -77,3 +79,7 @@ export function deckY(x: number, z: number): number | null {
   }
   return top;
 }
+/** How someone off the ground is doing: how high their feet are, how fast they're falling and from where, and what's under them. */
+export interface Up { y: number; vy: number; from: number; top: number; x: number; z: number; t: number }
+/** What there is to stand on besides the ground, no higher than y: rocks, logs, roofs. perch.ts fills this in. */
+export const TOPS = { at: (_x: number, _z: number, _y: number): number => -1e9 };

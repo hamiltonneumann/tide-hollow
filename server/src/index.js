@@ -10,7 +10,7 @@ const NPC_NOTES = { thomas: ["Lost: one sunny nap spot. Last seen by the dock. R
 //   (all data goes through the Google Sheets Apps Script API)
 // - /ws/<CODE>: live room for one island, run by the Island Durable Object
 import { DurableObject } from 'cloudflare:workers';
-import { GN, GO, GCODE, GNAME, packGround, unpackGround, rotOf, clean, normCode, TOKEN_DAYS, b64u, hmac, signToken, verifyToken, appFromRow, isAdmin, memberFromRow, lookRow, isMaker, AREA_ID, AREA_MAX, areaHead, areaKeys } from './lib.js';
+import { GN, GO, GCODE, GNAME, packGround, unpackGround, rotOf, clean, normCode, TOKEN_DAYS, b64u, hmac, signToken, verifyToken, appFromRow, isAdmin, memberFromRow, lookRow, isMaker, AREA_ID, AREA_MAX, areaHead, areaKeys, buildFrom, BUILD_MAX, BUILDS_MAX } from './lib.js';
 
 const BOAT_SEATS = { rowboat: 2, sailboat: 3, motorboat: 4 }, BOAT_HOME_MS = 90e3; // as in client/src/area/boatkinds.ts and boats.ts
 const boatState = (i, b) => ({ i, x: b.x, z: b.z, r: b.r, who: b.who, ago: b.who.length ? 0 : Date.now() - b.at });
@@ -149,7 +149,7 @@ export default {
       // areas built in the world maker. Players see the published ones; only accounts in MAKER_IDS can change anything
       const atlas = (op, b) => env.ATLAS.get(env.ATLAS.idFromName('atlas')).fetch('https://atlas/' + op, { method: 'POST', body: JSON.stringify(b || {}) });
       if (p === '/api/areas') return json(await (await atlas('public')).json());
-      const mk = p.match(/^\/api\/maker\/(me|list|get|save|publish|unpublish|delete|versions|restore)$/);
+      const mk = p.match(/^\/api\/maker\/(me|list|get|save|publish|unpublish|delete|versions|restore|builds|buildsave|builddel)$/);
       if (mk && req.method === 'POST') {
         if (+(req.headers.get('content-length') || 0) > AREA_MAX * 3) return json({ ok: false, error: 'too_big' }, 413);
         const b = await body(req), pid = await verifyToken(env, b.token);
@@ -444,9 +444,9 @@ export class Island extends DurableObject {
         this.others(ws, { t: 'drop', op: 'remove', id: d.id, by: p.id, name: p.name });
         break;
       }
-      case 'foe': { // shared enemies (co-op): the lowest-slot player runs them and sends their state and actions; others send their hits. Passed along, small and stamped with the sender
+      case 'foe': { // shared enemies (co-op): the lowest-slot player runs them and sends their state and actions; others send their hits (p: an area's people running from someone). Passed along, small and stamped with the sender
         const s = JSON.stringify(m); if (s.length > 1500) break;
-        this.others(ws, { t: 'foe', e: m.e, s: m.s, o: m.o, h: m.h, a: m.a, by: p.id });
+        this.others(ws, { t: 'foe', e: m.e, s: m.s, o: m.o, h: m.h, a: m.a, p: m.p, by: p.id });
         break;
       }
       case 'hall': this.onHall(ws, p, m); break;
@@ -854,7 +854,7 @@ export class Mailbox extends DurableObject {
 
 /* ---------- the atlas: every area built in the world maker ----------
    a:<id> what's on the list, d:<id> the draft being worked on, p:<id> what players visit, v:<id>:<time> earlier published
-   versions, t:<id> the last draft of a deleted area. One object holds them all; the Worker checks who's asking first. */
+   versions, t:<id> the last draft of a deleted area, b:<id> a build saved to use again. One object holds them all; the Worker checks who's asking first. */
 const VERSIONS_KEPT = 10, AREAS_MAX = 100;
 export class Atlas extends DurableObject {
   async fetch(req) {
@@ -863,8 +863,16 @@ export class Atlas extends DurableObject {
     const all = async () => [...(await st.list({ prefix: 'a:' })).values()].sort((x, y) => y.at - x.at);
     if (op === 'public') return ok((await all()).filter(a => a.pub && a.pub.listed).map(a => ({ id: a.id, name: a.pub.name, blurb: a.pub.blurb })));
     if (op === 'list') return ok(await all());
+    // builds the maker saved to place again, in any area
+    if (op === 'builds') return ok([...(await st.list({ prefix: 'b:' })).values()].sort((x, y) => y.at - x.at));
     const id = String(b.id || '');
     if (!AREA_ID.test(id)) return no('bad_id');
+    if (op === 'buildsave') {
+      const n = buildFrom(b); if (!n) return no('bad_build'); if (JSON.stringify(n).length > BUILD_MAX) return no('too_big', 413);
+      if (!(await st.get('b:' + id)) && (await st.list({ prefix: 'b:' })).size >= BUILDS_MAX) return no('too_many');
+      await st.put('b:' + id, { ...n, at: Date.now() }); return ok({});
+    }
+    if (op === 'builddel') { await st.delete('b:' + id); return ok({}); }
     if (op === 'doc') { const doc = await st.get('p:' + id); return doc ? ok({ doc }) : no('no_area', 404); }
     const a = await st.get('a:' + id);
     if (op === 'save' || op === 'publish') {

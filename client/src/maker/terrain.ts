@@ -89,6 +89,36 @@ export function ramp(x: number, z: number, b: Brush): void {
 export function paintCells(t: number, x: number, z: number, r: number): void { let hit = false; cells(x, z, r, k => { if (AREA.g[k] !== t) { AREA.g[k] = t; hit = true; } }); if (hit) repaint(); }
 export function paintAll(t: number): void { AREA.g.fill(t); repaint(); }
 
+/* ---------- under a ready-made build ---------- */
+interface Spot { x: number; z: number; r: number }
+/** How far a point is outside a turned box, 0 inside it. */
+const outside = (x: number, z: number, at: Spot, hw: number, hd: number) => { const c = Math.cos(at.r), s = Math.sin(at.r), dx = x - at.x, dz = z - at.z, u = Math.abs(dx * c - dz * s) - hw, v = Math.abs(dx * s + dz * c) - hd; return Math.hypot(Math.max(0, u), Math.max(0, v)); };
+/** The height a build's ground is levelled to: the middle one of what's there, and never under water. */
+export function levelFor(at: Spot, hw: number, hd: number): number {
+  const c = Math.cos(at.r), s = Math.sin(at.r), ys: number[] = []; let wet = AREA.doc!.sea ? SEA_Y + .75 : -99;
+  for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) { const u = i / 4 * hw, v = j / 4 * hd, x = at.x + u * c + v * s, z = at.z - u * s + v * c; if (Math.abs(x) > GO - 1 || Math.abs(z) > GO - 1) continue; ys.push(landY(x, z)); const w = waterAt(x, z); if (w > landY(x, z) + .05) wet = Math.max(wet, w + .4); }
+  ys.sort((a, b) => a - b); return Math.max(ys[ys.length >> 1] ?? .3, wet);
+}
+/** Levels the ground under a build. Around it the land eases back to how it was, over a longer way where there's more to make up. */
+export function levelUnder(at: Spot, hw: number, hd: number, y: number): void {
+  const W = GN + 1; let most = 0; const near: [number, number][] = [];
+  for (let j = 0; j <= GN; j++) for (let i = 0; i <= GN; i++) { const d = outside(i - GO, j - GO, at, hw, hd); if (d > 16) continue; const k = j * W + i; near.push([k, d]); if (d < 5) most = Math.max(most, Math.abs(AREA.h[k] - y)); }
+  const m = clamp(most * 2.2, 4, 16); for (const [k, d] of near) { const t = clamp(1 - d / m, 0, 1), w = t * t * (3 - 2 * t); AREA.h[k] = clamp(AREA.h[k] + (y - AREA.h[k]) * w, MIN_H, MAX_H); }
+  touched = true;
+}
+/** Paints a build's paths, a little ragged at the edges. */
+export function paintPaths(paths: { x0: number; z0: number; x1: number; z1: number; w: number; field?: boolean }[], kind: number, at: Spot): void {
+  const c = Math.cos(at.r), s = Math.sin(at.r);
+  for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) {
+    const dx = i + .5 - GO - at.x, dz = j + .5 - GO - at.z; if (Math.hypot(dx, dz) > 90) continue; const x = dx * c - dz * s, z = dx * s + dz * c;
+    for (const p of paths) {
+      const lx = p.x1 - p.x0, lz = p.z1 - p.z0, L2 = lx * lx + lz * lz, t = L2 ? ((x - p.x0) * lx + (z - p.z0) * lz) / L2 : 0; if (p.field && (t < 0 || t > 1)) continue;
+      const q = clamp(t, 0, 1), d = Math.hypot(x - p.x0 - lx * q, z - p.z0 - lz * q); if (d < Math.max(.6, p.w + (p.field ? 0 : (noise(i * .7, j * .7) - .5) * .7))) { AREA.g[j * GN + i] = p.field ? 7 : kind; break; }
+    }
+  }
+  touched = true;
+}
+
 /* ---------- water ---------- */
 let riverY = 99;
 /** The surface a stroke began on, when it began in water: it carries on at that height rather than starting a pool on the bed. */
