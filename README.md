@@ -38,6 +38,7 @@ A cosy, landscape-only island game prototype. You create an account, build your 
 - Saving is automatic: player progress when you leave, the island when the last player leaves and every 3 minutes
 
 - Areas: places built in the world maker that players reach from the compass button (Explore), in their own copy per island. They have real hills and lakes, placed enemies, people, chests, doors and title spots
+- Pieces that click together: walls, gates, towers, fences, docks, blocks and steps join edge to edge at the same height as you place or drag them (`JOINTS` in `client/src/area/joins.ts`; add a piece's joints there). Anything picked shows a ring to turn it by, in 15 degree steps, with an arrow out of its front.
 - Area sizes: Small (96 m, like an island), Medium, Large and Huge (384 m), with room for more things in each (`SIZES` in `client/src/area/doc.ts`). An area can grow with everything staying in place. The ground grid takes the size of the place you're in (`setGrid`), so read `GN` and `GO` when needed and never keep a copy
 - Drawing less: ground and grass in squares, nothing behind a hill, and repeated objects in batches (`client/src/area/batch.ts`)
 - Characters: built from 40 to 60 pieces, then joined into one per moving part by `slimChar` (`client/src/entities/slim.ts`). Build one with `slimChar(buildChar(...))` and take it away with `dropChar`, which frees it. Menus that recolour single pieces use `buildChar` alone.

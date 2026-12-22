@@ -26,7 +26,8 @@ import { FENCE_COL } from '../world/fence';
 import { AREA, waterAt } from '../area/state';
 import { foes, gainCoins } from '../entities/combat';
 import { KINDS, ENEMIES, STARTS, SIZES, sizeOf, reach, enlarge, coast, landlocked, newId, startDoc, tidyDoc, tidyFoe, tidyNpc, packHeights, packKinds, packWater, type AreaDoc, type AreaFoe, type AreaNpc, type AreaObj, type AreaDoor, type AreaChest, type AreaZone } from '../area/doc';
-import { live, syncArea, npcApp, drawRim } from '../area/build';
+import { live, syncArea, npcApp, drawRim, restY } from '../area/build';
+import { FRONT, JOINTS, findJoin, neat, type Join } from '../area/joins';
 import { water } from '../world/island';
 import { CATS, catalogue, propMesh, propCols, canPeel, type Cat } from '../area/props';
 import { endChat } from '../area/play';
@@ -77,7 +78,7 @@ const deg = (v: number) => Math.round(v * 180 / Math.PI) + '°', m1 = (v: number
 const S = {
   id: '', rev: 0, dirty: false, saving: false, tool: 'land' as Tool, sel: null as null | { k: Kind; i: string },
   land: 'raise' as LandTool, brush: { size: 4, power: 1, hard: false }, target: 3, paint: 2, paintSize: 2, wet: 'dig' as WaterTool, depth: 1.2, fill: 1,
-  cat: 'nature' as Cat, item: 'oak', find: '', rot: 0, scale: 1, color: '', vary: false, spray: false, snap: false, fenceC: 0, unfence: false, steep: false, lit: true, settings: false,
+  cat: 'nature' as Cat, item: 'oak', find: '', rot: 0, scale: 1, color: '', vary: false, spray: false, snap: false, join: true, fenceC: 0, unfence: false, steep: false, lit: true, settings: false,
   route: '', foe: tidyFoe({}), pub: null as Row['pub'],
 };
 let root: HTMLElement | null = null, rows: Row[] = [], open = false, testing = false;
@@ -171,7 +172,7 @@ function edit(id: string, rev: number, d: unknown, pub: Row['pub']): void {
 }
 function build(d: unknown): void {
   game.mode = 'maker'; game.island = null; AREA.lit = S.lit; loadIsland({ code: 'MAKER', name: 'Maker', seed: 1, items: [] }, true, { id: '', doc: d }); clearMarks(); syncMarks(); view.maker = camTick; view.focus = { x: C.x, y: 0, z: C.z };
-  cam.near = .5; cam.far = 1100; cam.updateProjectionMatrix(); if (!ring.parent) scene.add(ring); steepness(S.steep, scene);
+  cam.near = .5; cam.far = 1100; cam.updateProjectionMatrix(); if (!ring.parent) scene.add(ring, dial, nose, joint); steepness(S.steep, scene);
 }
 
 /* ---------- trying it out ---------- */
@@ -211,7 +212,7 @@ const typing = () => { const a = document.activeElement; return !!a && /^(INPUT|
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 const aim = (p: { x: number; y: number }) => { ndc.set(p.x / gW() * 2 - 1, -(p.y / gH()) * 2 + 1); ray.setFromCamera(ndc, cam); };
 const spot = (p: { x: number; y: number }): THREE.Vector3 | null => { aim(p); return groundUnder(ray.ray.origin, ray.ray.direction); };
-interface Hold { id: number; kind: 'stroke' | 'move' | 'look' | 'pan' | 'tap'; p: THREE.Vector3 | null; at: { x: number; y: number }; from: { x: number; y: number }; moved: boolean; off?: { x: number; z: number }; last?: THREE.Vector3 }
+interface Hold { id: number; kind: 'stroke' | 'move' | 'turn' | 'look' | 'pan' | 'tap'; p: THREE.Vector3 | null; at: { x: number; y: number }; from: { x: number; y: number }; moved: boolean; off?: { x: number; z: number }; /** how it stood when it was picked up */ was?: { r: number; y: number }; last?: THREE.Vector3 }
 let hold: Hold | null = null; const touches = new Map<number, { x: number; y: number }>(); let pinch: { d: number; a: number; x: number; y: number } | null = null;
 const strokes = (): boolean => S.tool === 'land' || S.tool === 'paint' || S.tool === 'fence' || (S.tool === 'water' && S.wet !== 'fill') || (S.tool === 'place' && S.spray);
 const active = () => open && game.mode === 'maker' && !!S.id && !$('#mkAsk');
@@ -226,9 +227,10 @@ cv.addEventListener('pointerdown', e => {
   const base = { id: e.pointerId, at: g, from: g, moved: false };
   if (e.pointerType === 'mouse' && e.button === 2) { hold = { ...base, kind: 'look', p: null }; return; }
   if (e.pointerType === 'mouse' && e.button === 1) { hold = { ...base, kind: 'pan', p: null }; e.preventDefault(); return; }
+  const px = e.pointerType === 'mouse' ? 16 : 30, da = dialAt(g, px); if (da !== null && (onKnob(g, px) || pickAt(g)?.i !== S.sel!.i)) { hold = { ...base, kind: 'turn', p: null, was: { r: turnable()!.r - da, y: 0 } }; syncDial(); return; }
   const p = spot(g); if (strokes() && p) { hold = { ...base, kind: 'stroke', p }; begin(p.x, p.z); drawn = null; return; }
   const hit = S.tool === 'place' || S.tool === 'water' ? null : pickAt(g);
-  if (hit && S.sel && hit.i === S.sel.i && p) { const o: any = S.sel.k === 'start' ? doc().start : selected(); hold = { ...base, kind: 'move', p, off: { x: o.x - p.x, z: o.z - p.z } }; return; }
+  if (hit && S.sel && hit.i === S.sel.i && p) { const o: any = S.sel.k === 'start' ? doc().start : selected(); hold = { ...base, kind: 'move', p, off: { x: o.x - p.x, z: o.z - p.z }, was: S.sel.k === 'obj' ? stood(o) : undefined }; return; }
   hold = { ...base, kind: 'tap', p };
 });
 cv.addEventListener('pointermove', e => {
@@ -241,18 +243,20 @@ cv.addEventListener('pointermove', e => {
   const dx = g.x - hold.at.x, dy = g.y - hold.at.y; hold.at = g; if (Math.hypot(g.x - hold.from.x, g.y - hold.from.y) > 6) hold.moved = true;
   if (hold.kind === 'look') { C.yaw -= dx * .006; C.pitch = clamp(C.pitch + dy * .005, .12, 1.54); return; }
   if (hold.kind === 'pan' || (hold.kind === 'tap' && hold.moved)) { const k = C.dist * 1.1 / gH(); pan(-dx * k, dy * k); return; } // dragging the land where there's nothing to draw with moves you over it
+  if (hold.kind === 'turn') { const a = dialAngle(g); if (a !== null) turnTo(hold.was!.r + a, e.shiftKey); return; }
   const p = spot(g); if (p) { hold.p = p; hover(p); }
   if (hold.kind === 'move' && hold.moved && p) moveTo(p.x + hold.off!.x, p.z + hold.off!.z);
 });
 const lift = (e: PointerEvent) => {
   touches.delete(e.pointerId); if (touches.size < 2) pinch = null; if (!hold || hold.id !== e.pointerId) return; const h = hold; hold = null; if (!active()) return;
   if (h.kind === 'stroke') { if (h.p) { if (!drawn) strokeAt(h.p, 1 / 30, true); if (S.tool === 'land' && S.land === 'ramp') ramp(h.p.x, h.p.z, S.brush); } settle(); commit(); return; }
+  jointOff(); if (h.kind === 'turn') { commit(); syncMarks(); side(); return; }
   if (h.kind === 'move') { if (h.moved) { syncArea(); commit(); side(); } return; }
   if (h.kind === 'tap' && !h.moved && e.type !== 'pointercancel') tap(h.from, h.p);
 };
 cv.addEventListener('pointerup', lift); cv.addEventListener('pointercancel', lift);
 /** A second finger landed: that was a camera move, not a stroke. */
-function cancelHold(): void { if (hold && hold.kind === 'stroke' && drawn && now) { AREA.h.set(now.h); AREA.g.set(now.g); AREA.w.set(now.w); showAll(); const j = JSON.parse(now.json); doc().objs = j.objs; doc().fence = j.fence; syncArea(); } hold = null; }
+function cancelHold(): void { if (hold && hold.kind === 'stroke' && drawn && now) { AREA.h.set(now.h); AREA.g.set(now.g); AREA.w.set(now.w); showAll(); const j = JSON.parse(now.json); doc().objs = j.objs; doc().fence = j.fence; syncArea(); } const h = hold; hold = null; jointOff(); if (h && (h.kind === 'turn' || (h.kind === 'move' && h.moved))) { commit(); syncMarks(); side(); } }
 addEventListener('wheel', e => { if (active() && e.target === cv) C.dist = clamp(C.dist * Math.exp(e.deltaY * .0012), 5, zoom()); }, { passive: true });
 addEventListener('keydown', e => {
   if (!active() || typing()) return; const mod = e.ctrlKey || e.metaKey;
@@ -282,12 +286,18 @@ function strokeAt(p: THREE.Vector3, dt: number, tapOnly: boolean): void {
 function along(p: THREE.Vector3, f: (q: { x: number; z: number }) => void): void { const a = drawn || p, n = Math.max(1, Math.ceil(Math.hypot(p.x - a.x, p.z - a.z) / .6)); for (let i = 1; i <= n; i++) f({ x: a.x + (p.x - a.x) * i / n, z: a.z + (p.z - a.z) * i / n }); }
 
 /* ---------- placing and picking ---------- */
+/** Where a piece would click onto its neighbours, unless that's switched off. */
+const joinFor = (o: { i?: string; k: string; x: number; z: number; r?: number; s?: number }): Join | null => S.join && JOINTS[o.k] ? findJoin(o, doc().objs, restY) : null;
+const clip = (o: AreaObj, q: Join) => { const e = reach(doc().n); if (Math.abs(q.x) > e || Math.abs(q.z) > e) return false; o.x = q.x; o.z = q.z; o.r = q.r; if (q.up) o.y = q.up; else delete o.y; return true; };
+/** How a thing stands before it's dragged off. A height it only has from being clicked on isn't kept. */
+const stood = (o: AreaObj) => { const q = joinFor(o); return { r: o.r || 0, y: q && Math.hypot(q.x - o.x, q.z - o.z) < .06 && Math.abs(q.up - (o.y || 0)) < .06 ? 0 : o.y || 0 }; };
 const snapTo = (v: number) => S.snap ? Math.floor(v) + .5 : Math.round(v * 100) / 100;
 function addObj(x: number, z: number): AreaObj | null {
   if (doc().objs.length >= max().objs) { toast('That\'s the most an area can hold (' + max().objs + ')'); return null; }
   if (S.item === 'bush' && doc().objs.filter(q => q.k === 'bush').length >= 400) { toast('That\'s the most bushes an area can hold'); return null; }
   const nature = ['nature', 'rocks'].includes(catalogue()[S.item].cat) && S.vary, o: AreaObj = { i: newId(), k: S.item, x: snapTo(x), z: snapTo(z) };
   const r = nature ? Math.random() * 6.28 : S.rot, s = nature ? S.scale * (.82 + Math.random() * .4) : S.scale; if (r) o.r = Math.round(r * 100) / 100; if (s !== 1) o.s = clamp(Math.round(s * 100) / 100, .3, 4); if (S.color) o.c = S.color; if (catalogue()[S.item].text) o.t = 'Hello!';
+  if (!S.spray) { const q = joinFor(o); if (q) clip(o, q); }
   doc().objs.push(o); return o;
 }
 function tap(g: { x: number; y: number }, p: THREE.Vector3 | null): void {
@@ -321,7 +331,10 @@ function pickAt(g: { x: number; y: number }): { k: Kind; i: string } | null {
   hits.sort((a, b) => a.d - b.d); return hits.length ? { k: hits[0].k, i: hits[0].i } : null;
 }
 function select(s: typeof S.sel): void { if (!s || s.i !== S.route) S.route = ''; S.sel = s; S.settings = false; syncMarks(); side(); }
-function moveTo(x: number, z: number): void { const o: any = S.sel && S.sel.k === 'start' ? doc().start : selected(); if (!o) return; const e = S.sel!.k === 'start' ? lim() - 1 : reach(doc().n); o.x = clamp(snapTo(x), -e, e); o.z = clamp(snapTo(z), -e, e); syncArea(); syncMarks(); }
+function moveTo(x: number, z: number): void {
+  const o: any = S.sel && S.sel.k === 'start' ? doc().start : selected(); if (!o) return; const e = S.sel!.k === 'start' ? lim() - 1 : reach(doc().n); o.x = clamp(snapTo(x), -e, e); o.z = clamp(snapTo(z), -e, e);
+  const was = hold?.was; if (was) { if (was.r) o.r = was.r; else delete o.r; if (was.y) o.y = was.y; else delete o.y; const q = joinFor(o); if (q && clip(o, q)) jointAt(q); else jointOff(); } syncArea(); syncMarks();
+}
 function remove(): void { if (!S.sel || S.sel.k === 'start') return; const l = listOf(S.sel.k), i = l.findIndex(o => o.i === S.sel!.i); if (i >= 0) l.splice(i, 1); S.sel = null; changed(); side(); }
 function duplicate(): void {
   const o = selected(); if (!o || !S.sel) return; const e = reach(doc().n), l = listOf(S.sel.k), cap = ({ obj: max().objs, foe: max().spawns, npc: max().npcs, door: max().doors, chest: max().chests, zone: max().zones } as any)[S.sel.k]; if (l.length >= cap) { toast('There\'s no room for another'); return; }
@@ -343,22 +356,64 @@ function hover(p: THREE.Vector3 | null): void {
   if (S.tool === 'place') ghostAt(p); else ghostOff();
 }
 let ghost: THREE.Object3D | null = null, ghostKey = '';
-function ghostOff(): void { if (ghost) scene.remove(ghost); ghost = null; ghostKey = ''; }
+function ghostOff(): void { if (ghost) scene.remove(ghost); ghost = null; ghostKey = ''; nose.visible = false; if (!hold || hold.kind !== 'move') jointOff(); }
 function ghostAt(p: THREE.Vector3): void {
   const k = S.item + S.color + S.scale; if (k !== ghostKey) { ghostOff(); ghostKey = k; ghost = propMesh({ i: 'ghost', k: S.item, x: 0, z: 0, c: S.color || undefined, t: 'Hello!' }); if (ghost) { ghost.scale.setScalar(S.scale); scene.add(ghost); } }
-  if (ghost) { const x = snapTo(p.x), z = snapTo(p.z); ghost.position.set(x, landY(x, z), z); ghost.rotation.y = S.rot; }
+  if (ghost) { const x = snapTo(p.x), z = snapTo(p.z), q = S.spray ? null : joinFor({ k: S.item, x, z, r: S.rot, s: S.scale });
+    if (q) { ghost.position.set(q.x, restY(S.item, q.x, q.z, q.up), q.z); ghost.rotation.y = q.r; jointAt(q); } else { ghost.position.set(x, restY(S.item, x, z), z); ghost.rotation.y = S.rot; jointOff(); }
+    nose.position.copy(ghost.position); nose.position.y += .12; nose.rotation.y = ghost.rotation.y + (FRONT[S.item] || 0); nose.visible = true; }
 }
+/* where two pieces meet */
+const joint = new THREE.Mesh(new THREE.SphereGeometry(.2, 14, 10), new THREE.MeshBasicMaterial({ color: '#5fe39a', transparent: true, depthTest: false })); joint.renderOrder = 21; joint.visible = false;
+const jointAt = (q: Join) => { joint.position.set(q.at.x, landY(q.at.x, q.at.z) + .5, q.at.z); joint.visible = true; };
+const jointOff = () => { joint.visible = false; };
+/* the thing about to be placed gets an arrow out of its front */
+const flat = (g: THREE.BufferGeometry, c: string, o = 1) => { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthTest: false, depthWrite: false, side: THREE.DoubleSide })); m.renderOrder = 7; return m; };
+const arrowG = (from: number, to: number, w: number) => { const s = new THREE.Shape(); s.moveTo(-w * .32, from); s.lineTo(w * .32, from); s.lineTo(w * .32, to - w); s.lineTo(w, to - w); s.lineTo(0, to); s.lineTo(-w, to - w); s.lineTo(-w * .32, to - w); return new THREE.ShapeGeometry(s).rotateX(Math.PI / 2); }; // lies flat, pointing out of the front
+const nose = flat(arrowG(.4, 2.6, .42), '#ffc93c', .95); nose.visible = false;
+
+/* ---------- the dial: a ring round what's picked, turned by dragging it, with an arrow out of its front ---------- */
+const dial = new THREE.Group(); dial.visible = false; let dialKey = '', dialR = 2;
+const turnable = (): { x: number; z: number; r: number; k: string; y: number } | null => {
+  if (!S.sel || S.route || S.sel.k === 'foe' || S.sel.k === 'zone') return null; if (S.sel.k === 'start') { const s = doc().start; return { x: s.x, z: s.z, r: s.r, k: 'start', y: landY(s.x, s.z) }; }
+  const o: any = selected(); if (!o) return null; const k = S.sel.k === 'obj' ? o.k : S.sel.k; return { x: o.x, z: o.z, r: o.r || 0, k, y: S.sel.k === 'obj' ? restY(k, o.x, o.z, o.y || 0) : landY(o.x, o.z) };
+};
+function syncDial(): void {
+  const o = turnable(); if (!o || !root) { dial.visible = false; dialKey = ''; return; }
+  const ob: any = selected(), key = S.sel!.i + '|' + (ob?.s || 1);
+  if (key !== dialKey) {
+    dialKey = key; const L = live.get(S.sel!.i); let r = 1.5;
+    if (L && L.g && S.sel!.k !== 'npc') { L.g.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(L.g); if (!b.isEmpty()) r = Math.max(b.max.x - o.x, o.x - b.min.x, b.max.z - o.z, o.z - b.min.z) + .5; }
+    dialR = clamp(r, 1.5, 14); dial.traverse((m: any) => { if (m.isMesh) { m.geometry.dispose(); m.material.dispose(); } }); dial.clear();
+    const w = .07 + dialR * .02, band = flat(new THREE.RingGeometry(dialR - w, dialR + w, 72).rotateX(-Math.PI / 2), '#ffffff', .9); band.name = 'band';
+    const at = new THREE.Group(); at.name = 'at'; at.add(flat(arrowG(dialR * .35, dialR + 1.1 + dialR * .14, .34 + dialR * .07), '#ffc93c')); const knob = flat(new THREE.CircleGeometry(.26 + dialR * .05, 24).rotateX(-Math.PI / 2), '#ff6b5b'); knob.position.z = dialR; knob.renderOrder = 8; at.add(knob);
+    dial.add(band, at); for (let i = 0; i < 24; i++) { const big = i % 6 === 0, t = flat(new THREE.PlaneGeometry(big ? .14 : .07, big ? .6 : .32).rotateX(-Math.PI / 2), big ? '#ff6b5b' : '#ffffff', .9), a = i * Math.PI / 12; t.position.set(Math.sin(a) * dialR, 0, Math.cos(a) * dialR); t.rotation.y = a; dial.add(t); }
+  }
+  dial.position.set(o.x, Math.max(o.y, landY(o.x, o.z), waterAt(o.x, o.z)) + .15, o.z); dial.getObjectByName('at')!.rotation.y = o.r + (FRONT[o.k] || 0); dial.visible = true;
+  ((dial.getObjectByName('band') as THREE.Mesh).material as THREE.MeshBasicMaterial).color.set(hold?.kind === 'turn' ? '#ffc93c' : '#ffffff');
+}
+const DP = new THREE.Plane(), DV = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+/** Which way a point on the screen is from the middle of the dial. */
+function dialAngle(g: { x: number; y: number }): number | null { aim(g); DP.setFromNormalAndCoplanarPoint(UP, dial.position); const q = ray.ray.intersectPlane(DP, DV); return q ? Math.atan2(q.x - dial.position.x, q.z - dial.position.z) : null; }
+/** The same, but only for a point on the ring itself, give or take some pixels. */
+function dialAt(g: { x: number; y: number }, px: number): number | null {
+  if (!dial.visible) return null; const a = dialAngle(g); if (a === null) return null;
+  DV.set(dial.position.x + Math.sin(a) * dialR, dial.position.y, dial.position.z + Math.cos(a) * dialR).project(cam); return DV.z < 1 && Math.hypot((DV.x * .5 + .5) * gW() - g.x, (-DV.y * .5 + .5) * gH() - g.y) < px ? a : null;
+}
+/** Whether it's the round handle that's being touched. The rest of the ring gives way to the thing standing in front of it. */
+function onKnob(g: { x: number; y: number }, px: number): boolean { const o = turnable()!, a = o.r + (FRONT[o.k] || 0); DV.set(o.x + Math.sin(a) * dialR, dial.position.y, o.z + Math.cos(a) * dialR).project(cam); return Math.hypot((DV.x * .5 + .5) * gW() - g.x, (-DV.y * .5 + .5) * gH() - g.y) < px * 1.3; }
+function turnTo(r: number, fine: boolean): void { const o: any = S.sel!.k === 'start' ? doc().start : selected(); if (!o) return; const v = fine ? Math.round((((r % 6.2832) + 6.2832) % 6.2832) * 100) / 100 : neat(r); if (v === (o.r || 0)) return; o.r = v; syncArea(); syncMarks(); }
 interface Mark { g: THREE.Group; tag: HTMLElement; sig: string; top: number }
 const marks = new Map<string, Mark>();
-function clearMarks(): void { scene.remove(dots); for (const m of marks.values()) { scene.remove(m.g); m.tag.remove(); } marks.clear(); }
+function clearMarks(): void { scene.remove(dots); dial.visible = nose.visible = joint.visible = false; dialKey = ''; for (const m of marks.values()) { scene.remove(m.g); m.tag.remove(); } marks.clear(); }
 const every = (s: number) => s === 0 ? 'never back' : s < 60 ? 'back in ' + s + 's' : 'back in ' + Math.round(s / 6) / 10 + ' min';
 const circle = (r: number, c: string) => { const m = new THREE.Mesh(new THREE.RingGeometry(Math.max(.05, r - .12), r, 48), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .8, depthWrite: false, depthTest: false })); m.rotation.x = -Math.PI / 2; m.position.y = .1; m.renderOrder = 4; return m; };
 /** Enemies, the start and zones have no body of their own while you build, so they get stand-ins with labels. */
 function syncMarks(): void {
-  if (!root) return; const want = new Set<string>();
+  if (!root) return; syncDial(); const want = new Set<string>();
   const mark = (id: string, x: number, z: number, label: string, look: string, top: number, make: (g: THREE.Group) => void, r = 0) => {
     want.add(id); let m = marks.get(id); const on = !!S.sel && S.sel.i === id, sig = look + on; if (m && m.sig !== sig) { scene.remove(m.g); m.tag.remove(); marks.delete(id); m = undefined; }
-    if (!m) { m = { g: new THREE.Group(), tag: el('div', 'mktag'), sig, top }; make(m.g); if (on) m.g.add(circle(1.1, '#ff6b5b')); scene.add(m.g); root!.append(m.tag); marks.set(id, m); }
+    if (!m) { m = { g: new THREE.Group(), tag: el('div', 'mktag'), sig, top }; make(m.g); if (on && !dial.visible) m.g.add(circle(1.1, '#ff6b5b')); scene.add(m.g); root!.append(m.tag); marks.set(id, m); }
     m.g.position.set(x, landY(x, z), z); m.g.rotation.y = r; m.tag.textContent = label; m.tag.classList.toggle('sel', on);
   };
   for (const f of doc().foes) mark(f.i, f.x, f.z, (f.name || ENEMIES.find(e => e.k === f.k)!.n) + (f.n > 1 ? ' ×' + f.n : '') + ' · ' + every(f.rs), JSON.stringify([f.k, f.fit, f.race, f.col, f.size, f.n, f.rad, f.walk, f.see, f.mv]), 1.9 * f.size, g => {
@@ -367,7 +422,7 @@ function syncMarks(): void {
   { const s = doc().start; mark('start', s.x, s.z, 'Players start here', 'start', 2.4, g => { const p = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.2, 8), new THREE.MeshBasicMaterial({ color: '#3a2342' })), f = new THREE.Mesh(new THREE.ConeGeometry(.3, .8, 4), new THREE.MeshBasicMaterial({ color: '#ff6b5b' })), a = new THREE.Mesh(new THREE.ConeGeometry(.3, .7, 3), new THREE.MeshBasicMaterial({ color: '#ffc93c' })); p.position.y = 1.1; f.position.set(.4, 1.9, 0); f.rotation.z = -Math.PI / 2; a.position.set(0, .15, .9); a.rotation.x = Math.PI / 2; g.add(p, f, a, circle(.7, '#ff6b5b')); }, s.r); }
   for (const z of doc().zones) mark(z.i, z.x, z.z, z.k === 'heal' ? 'Healing spot' : 'Title: ' + (z.text || '...'), z.k + z.rad, 1.3, g => { const o = new THREE.Mesh(new THREE.OctahedronGeometry(.35), new THREE.MeshBasicMaterial({ color: z.k === 'heal' ? '#5fe39a' : '#7cc0ff' })); o.position.y = .9; g.add(o, circle(z.rad, z.k === 'heal' ? '#5fe39a' : '#7cc0ff')); });
   for (const d of doc().doors) mark(d.i, d.x, d.z, (d.name || 'Door') + (d.to ? '' : ' (goes nowhere yet)'), d.look, d.look === 'none' ? 1.4 : 3.6, g => { if (d.look === 'none') { const o = new THREE.Mesh(new THREE.OctahedronGeometry(.35), new THREE.MeshBasicMaterial({ color: '#8f6bff' })); o.position.y = .9; g.add(o); } });
-  const o = selected(); if (o && (S.sel!.k === 'obj' || S.sel!.k === 'npc' || S.sel!.k === 'chest')) mark(o.i, o.x, o.z, S.sel!.k === 'obj' ? catalogue()[(o as AreaObj).k]?.n || 'Object' : S.sel!.k === 'npc' ? (o as AreaNpc).name : 'Chest', 's', 2.2, () => {});
+  const o = selected(); if (o && (S.sel!.k === 'obj' || S.sel!.k === 'npc' || S.sel!.k === 'chest')) mark(o.i, o.x, o.z, (S.sel!.k === 'obj' ? catalogue()[(o as AreaObj).k]?.n || 'Object' : S.sel!.k === 'npc' ? (o as AreaNpc).name : 'Chest') + (hold?.kind === 'turn' ? ' · ' + deg((o as any).r || 0) : ''), 's', 2.2, () => {});
   trail(o && (S.sel!.k === 'foe' || (S.sel!.k === 'npc' && (o as AreaNpc).act === 'walk')) && (o as Route).mv === 'path' ? o as Item & Route : null, mark);
   for (const [id, m] of marks) if (!want.has(id)) { scene.remove(m.g); m.tag.remove(); marks.delete(id); }
 }
@@ -412,7 +467,7 @@ function side(): void {
 }
 const pickB = <T extends string>(list: [T, string][], v: T, f: (k: T) => void) => buttons(list.map(([k, t]) => ({ t, on: k === v, fn: () => { f(k); side(); } })));
 function toolPanel(b: HTMLElement): void {
-  if (S.tool === 'pick') { b.append(el('p', '', 'Tap anything to change it, then drag it to move it. Drag the ground to look around.'), el('p', '', 'Mouse: right-drag to turn, wheel to zoom, WASD to move. Touch: two fingers to move, pinch and twist.'), counts()); }
+  if (S.tool === 'pick') { b.append(el('p', '', 'Tap anything to change it, then drag it to move it. Drag the ring around it to turn it: the yellow arrow is its front. Drag the ground to look around.'), el('p', '', 'Mouse: right-drag to turn, wheel to zoom, WASD to move. Touch: two fingers to move, pinch and twist.'), counts()); }
   else if (S.tool === 'land') {
     b.append(pickB<LandTool>([['raise', 'Raise'], ['lower', 'Lower'], ['smooth', 'Smooth'], ['flat', 'Flatten'], ['level', 'Set height'], ['ramp', 'Ramp'], ['rough', 'Rough']], S.land, k => { S.land = k; }));
     b.append(el('p', '', { raise: 'Hold and drag to pull up hills and mountains.', lower: 'Hold and drag to press down valleys and pits.', smooth: 'Softens bumps and sharp edges.', flat: 'Levels the ground to the height where you start.', level: 'Brings the ground to one exact height. With a hard edge it cuts cliffs and terraces.', ramp: 'Drag from the bottom to the top for a straight slope.', rough: 'Adds natural bumps.' }[S.land]));
@@ -433,7 +488,7 @@ function toolPanel(b: HTMLElement): void {
     }
     b.append(palette(keysOf, S.item, k => { S.item = k; S.color = ''; ghostKey = ''; side(); })); if (!keysOf.length) b.append(el('p', '', 'Nothing by that name.'));
     b.append(slider('Size', .3, 4, .1, S.scale, v => { S.scale = v; ghostKey = ''; }, undefined, x1), slider('Turned', 0, 6.28, .05, S.rot < 0 ? S.rot + 6.283 : S.rot, v => { S.rot = v; }, undefined, deg)); if (it.c) b.append(colour('Colour', S.color || it.c, c => { S.color = c; ghostKey = ''; side(); }));
-    b.append(toggle('Drag to scatter many', S.spray, v => { S.spray = v; }), toggle('Random size and turn for plants and rocks', S.vary, v => { S.vary = v; }), toggle('Snap to the grid', S.snap, v => { S.snap = v; }), el('p', '', 'R turns, [ and ] change the size.'));
+    b.append(toggle('Drag to scatter many', S.spray, v => { S.spray = v; }), toggle('Random size and turn for plants and rocks', S.vary, v => { S.vary = v; }), ...(JOINTS[S.item] ? [joinToggle()] : []), toggle('Snap to the grid', S.snap, v => { S.snap = v; }), el('p', '', 'R turns, [ and ] change the size.'));
   } else if (S.tool === 'fence') { b.append(el('p', '', 'Drag along the ground to build. Pieces join up by themselves.'), pickB<string>([['', 'Build'], ['1', 'Remove']], S.unfence ? '1' : '', k => { S.unfence = !!k; }), colour('Colour', FENCE_COL[S.fenceC], c => { S.fenceC = Math.max(0, FENCE_COL.indexOf(c)); side(); }, FENCE_COL)); }
   else if (S.tool === 'foe') { b.append(el('p', '', 'Tap the ground to add a spawn point with these settings.')); foePanel(b, S.foe); }
   else b.append(el('p', '', { npc: 'Tap the ground to add someone, then build them here.', door: 'Tap the ground to add a doorway to another area or back home.', chest: 'Tap the ground to add a treasure chest. Each player can open it once.', zone: 'Tap the ground to add a spot that shows a title or heals players.' }[S.tool as string] || ''), counts());
@@ -454,9 +509,10 @@ function edgePanel(b: HTMLElement): void {
 /** Runs f, shows it, and keeps it as one undo step once the control is let go. */
 const set = (f: () => void) => { f(); changed(false); }, fix = () => commit(), now1 = (f: () => void) => { f(); changed(); side(); };
 const facing = (o: any) => slider('Turned', 0, 6.28, .05, (((o.r || 0) % 6.283) + 6.283) % 6.283, v => set(() => { o.r = v; }), fix, deg);
+const joinToggle = () => toggle('Click pieces together', S.join, v => { S.join = v; });
 function objPanel(b: HTMLElement, o: AreaObj): void {
   const p = catalogue()[o.k]; if (p?.text) b.append(text('What it says', o.t || '', 80, v => { o.t = v; }, '', () => changed()));
-  b.append(facing(o)); if (o.k !== 'o_bridge') b.append(slider('Size', .3, 4, .05, o.s || 1, v => set(() => { o.s = v; }), fix, x1)); b.append(slider('Height off the ground', -3, 15, .1, o.y || 0, v => set(() => { o.y = v; }), fix, m1)); if (p?.c) b.append(colour('Colour', o.c || p.c, c => now1(() => { o.c = c; }))); if (hasDoor(o.k)) { b.append(choose('Its door leads to', [['', 'Nowhere, it\'s just for show'], ...wayList()], o.to || '', v => now1(() => { if (v) o.to = v; else { delete o.to; delete o.l; } }))); if (o.to) lockPanel(b, o); } if (GATES[o.k]) lockPanel(b, o); if (canPeel(o.k)) b.append(toggle('Peeling paint', !!o.w, v => now1(() => { if (v) o.w = true; else delete o.w; })));
+  if (JOINTS[o.k]) b.append(joinToggle()); b.append(facing(o)); if (o.k !== 'o_bridge') b.append(slider('Size', .3, 4, .05, o.s || 1, v => set(() => { o.s = v; }), fix, x1)); b.append(slider('Height off the ground', -3, 15, .1, o.y || 0, v => set(() => { o.y = v; }), fix, m1)); if (p?.c) b.append(colour('Colour', o.c || p.c, c => now1(() => { o.c = c; }))); if (hasDoor(o.k)) { b.append(choose('Its door leads to', [['', 'Nowhere, it\'s just for show'], ...wayList()], o.to || '', v => now1(() => { if (v) o.to = v; else { delete o.to; delete o.l; } }))); if (o.to) lockPanel(b, o); } if (GATES[o.k]) lockPanel(b, o); if (canPeel(o.k)) b.append(toggle('Peeling paint', !!o.w, v => now1(() => { if (v) o.w = true; else delete o.w; })));
 }
 /** How a person or an enemy gets about. rad is where their circle's size is kept. */
 function movePanel(b: HTMLElement, o: (AreaFoe | AreaNpc) & Route, rad: 'walk' | 'rad', placed: boolean, go: (f: () => void) => void): void {
