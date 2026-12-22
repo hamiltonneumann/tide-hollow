@@ -23,7 +23,7 @@ import { stopEmote } from './emotes';
 import { keys } from '../core/keys';
 import { koHold, moveScale, swordAction, tooTired, aimSteer } from './combat';
 import { knockFruit, eatFruit } from './fruit';
-import { AREA, AREA_EDGE, waterAt } from '../area/state';
+import { AREA, areaEdge, waterAt } from '../area/state';
 import { climb, footing } from '../area/walk';
 import { areaTarget, areaAct } from '../area/play';
 
@@ -33,7 +33,7 @@ export const cellC=(v: number)=>Math.floor(v)+.5,HOUSE_CELLS=4;
 export function makeMe(){if(game.me)scene.remove(game.me.c.g);const c=buildChar(game.P.app,game.P.username||' ');setHeld(c,game.P.eq);scene.add(c.g);game.me={c,pos:game.me?game.me.pos:new THREE.Vector3(),yaw:game.me?game.me.yaw:0,jy:0,vy:0,land:0};c.g.position.copy(game.me.pos);c.g.rotation.y=game.me.yaw;if(!game.P.username&&c.tag)c.tag.visible=false}
 // how far out you can go: the usual swim limit, stretched around the dock so you can walk to its end and hop off into the water
 export function swimLimit(x: number,z: number){const R=SWIM_MAX*shapeF(Math.atan2(z,x)),d=dockUV(x,z);if(d&&d.u>0&&Math.abs(d.v)<5){const f=dockW(DOCK_L+2.2,d.v);return Math.max(R,Math.hypot(f.x,f.z))}return R}
-export function edge(x: number,z: number){if(x>ROOM.x-100)return[x,z];if(AREA.on)return[clamp(x,-AREA_EDGE,AREA_EDGE),clamp(z,-AREA_EDGE,AREA_EDGE)];if(onDock(x,z)||bridgeY(x,z)!=null)return[x,z];const d=Math.hypot(x,z),R=swimLimit(x,z);if(d<=R)return[x,z];return[x*R/d,z*R/d]}
+export function edge(x: number,z: number){if(x>ROOM.x-100)return[x,z];if(AREA.on)return[clamp(x,-areaEdge(),areaEdge()),clamp(z,-areaEdge(),areaEdge())];if(onDock(x,z)||bridgeY(x,z)!=null)return[x,z];const d=Math.hypot(x,z),R=swimLimit(x,z);if(d<=R)return[x,z];return[x*R/d,z*R/d]}
 // Swimming: past the sand you can swim a short way out (about 5 m) before the soft edge holds you back
 
 export function baseY(o: any,dt: number){const sw=o.c.swim,ty=sw?(AREA.on?waterAt(o.pos.x,o.pos.z):-.45)-.85*o.c.h+.1+Math.sin(game.T*3+o.c.h*9)*.04:AREA.on?footing(o.pos.x,o.pos.z):groundY(o.pos.x,o.pos.z);o.by=o.by===undefined?ty:lerp(o.by,ty,Math.min(1,dt*(sw?6:ty>o.by?16:12)));return o.by}

@@ -1,8 +1,12 @@
 // The island's painted-ground grid and its compact text form, shared with the room server
 // (server/src/index.js packGround/unpackGround). Keep the two in step.
 
-/** Cells per side of the ground grid (1 m each), and the offset from grid index to world coordinate. */
-export const GN = 96, GO = 48;
+/** An island's cells per side. Areas can be bigger (area/doc.ts SIZES). */
+export const ISLE_N = 96;
+/** Cells per side of the ground you're on now (1 m each), and the offset from grid index to world coordinate. They change
+ *  when a place of another size loads (world/terrain.ts setGrid), so read them when you need them; never keep a copy. */
+export let GN = ISLE_N, GO = ISLE_N / 2;
+export function setCells(n: number): void { GN = n; GO = n / 2; }
 
 export type GroundKind = 'path' | 'cobble' | 'grass' | 'sand' | 'water';
 export const GCODE: Record<GroundKind, string> = { path: 'p', cobble: 'c', grass: 'g', sand: 's', water: 'w' };
@@ -17,9 +21,9 @@ export function unpackGround(str: unknown): Record<string, GroundKind> {
   let i = 0;
   for (const m of String(str || '').matchAll(/(\d+)([.a-z])/g)) {
     const n = +m[1], c = m[2];
-    if (c !== '.' && GNAME[c]) for (let j = 0; j < n; j++) { const k = i + j; o[(k % GN - GO) + ',' + (Math.floor(k / GN) - GO)] = GNAME[c]; }
+    if (c !== '.' && GNAME[c]) for (let j = 0; j < n; j++) { const k = i + j; o[(k % ISLE_N - ISLE_N / 2) + ',' + (Math.floor(k / ISLE_N) - ISLE_N / 2)] = GNAME[c]; }
     i += n;
-    if (i > GN * GN) break;
+    if (i > ISLE_N * ISLE_N) break;
   }
   return o;
 }

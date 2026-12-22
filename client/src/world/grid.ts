@@ -1,8 +1,8 @@
 /* The grid world (phase 2 split from main.ts, code moved verbatim): the island's editable ground cells and their meshes. */
 import * as THREE from 'three';
 import { gCell, G_SEA, G, shapeF, G_GRASS, G_SAND, LV_Y, gIdx, FN, GS, pondF, FW, G_PATH, G_COBBLE, G_ROCK, G_SNOW, G_MUD, dockW, groundY, DOCK_L, onDock } from './terrain';
-import { GN, GO } from './ground';
-import { AREA, AREA_EDGE, waterAt } from '../area/state';
+import { GN, GO, ISLE_N } from './ground';
+import { AREA, areaEdge, waterAt } from '../area/state';
 import { clamp, lerp } from '../core/util';
 import { sm } from '../camera/camera';
 import { game } from '../core/state';
@@ -32,14 +32,14 @@ export function vnoise(x: number,z: number){const i=Math.floor(x),j=Math.floor(z
 /* pond field: a soft blob around every water cell, summed, so ponds come out as rounded shapes, not 1 m squares */
 /* next to a pond the real sea counts too, so water painted on the beach joins the sea with no ridge left at the old coastline */
 /* an area's cells come from what was painted, and its heights from its own corners (area/state.ts) instead of the island's levels */
-export function areaGrid(){for(let j=0;j<GN;j++)for(let i=0;i<GN;i++){const k=j*GN+i,x=i-GO+.5,z=j-GO+.5,W=GN+1,c=j*W+i,y=(AREA.h[c]+AREA.h[c+1]+AREA.h[c+W]+AREA.h[c+W+1])/4;
+export function areaGrid(i0=0,j0=0,i1=GN,j1=GN){for(let j=Math.max(0,j0);j<Math.min(GN,j1);j++)for(let i=Math.max(0,i0);i<Math.min(GN,i1);i++){const k=j*GN+i,x=i-GO+.5,z=j-GO+.5,W=GN+1,c=j*W+i,y=(AREA.h[c]+AREA.h[c+1]+AREA.h[c+W]+AREA.h[c+W+1])/4;
   G.t[k]=G.base[k]=AREA.g[k];G.lv[k]=0;G.gs[k]=AREA.g[k]===G_GRASS&&y>waterAt(x,z)-.05?1:0;G.ss[k]=clamp((waterAt(x,z)+.12-y)/.4,0,1);G.y[k]=y;G.pd[k]=0}}
 /* fills the half-metre heights from the corner heights for a patch of cells, and reshapes just that part of the ground mesh */
 export function areaHeights(i0=0,j0=0,i1=GN,j1=GN){const W=GN+1,a0=Math.max(0,i0*GS-1),b0=Math.max(0,j0*GS-1),a1=Math.min(FN,i1*GS+1),b1=Math.min(FN,j1*GS+1);
  for(let j=b0;j<=b1;j++)for(let i=a0;i<=a1;i++){const a=Math.min(i>>1,GN-1),b=Math.min(j>>1,GN-1),u=i/GS-a,v=j/GS-b,h=AREA.h;G.hf[j*FW+i]=lerp(lerp(h[b*W+a],h[b*W+a+1],u),lerp(h[(b+1)*W+a],h[(b+1)*W+a+1],u),v);if(G.htex)G.htex.image.data[(j*FW+i)*4]=Math.round(clamp((G.hf[j*FW+i]+1.5)/2,0,1)*255)}
- if(G.htex)G.htex.needsUpdate=true;if(!G.mesh)return;const ps=G.mesh.geometry.attributes.position,nm=G.mesh.geometry.attributes.normal,H=(i: number,j: number)=>G.hf[clamp(j,0,FN)*FW+clamp(i,0,FN)];
+ const all=b1-b0>=FN;if(G.htex&&(all||GN<=192))G.htex.needsUpdate=true;/* a big area's waits for the end of the stroke (repaint) */if(!G.mesh)return;const ps=G.mesh.geometry.attributes.position,nm=G.mesh.geometry.attributes.normal,H=(i: number,j: number)=>G.hf[clamp(j,0,FN)*FW+clamp(i,0,FN)];
  for(let j=Math.max(0,b0-1);j<=Math.min(FN,b1+1);j++)for(let i=Math.max(0,a0-1);i<=Math.min(FN,a1+1);i++){const n=j*FW+i,rim=i===0||j===0||i===FN||j===FN,nx=H(i-1,j)-H(i+1,j),nz=H(i,j-1)-H(i,j+1),l=Math.hypot(nx,2/GS,nz);ps.setY(n,rim?Math.min(-2,G.hf[n]):G.hf[n]);nm.setXYZ(n,nx/l,2/GS/l,nz/l)}/* the outermost edge drops below the sea, so you never see under the ground */
- ps.needsUpdate=nm.needsUpdate=true;tileBounds()}
+ for(const at of[ps,nm]){/* only the rows that changed go to the graphics chip */const lo=Math.max(0,b0-1)*FW*3,hi=(Math.min(FN,b1+1)+1)*FW*3,r=at.updateRange,more=r.count>=0/* not sent yet */,o=more?Math.min(r.offset,lo):lo,e=more?Math.max(r.offset+r.count,hi):hi;r.offset=o;r.count=e-o;at.needsUpdate=true}tileBounds(b0-1,b1+1)}
 export function gHeights(){if(AREA.on){areaHeights();return}const W=GN+1;let any=false;for(let k=0;k<GN*GN;k++){const p=isPondK(k);G.pd[k]=p?255:0;if(p)any=true}
  /* corner heights: the average of the land cells around them (a pond cell doesn't drag its banks down: the pond field below carves it) */
  for(let j=0;j<=GN;j++)for(let i=0;i<=GN;i++){let s=0,n=0,m=0;for(const[a,b]of[[i-1,j-1],[i,j-1],[i-1,j],[i,j]]){const k=gIdx(a,b);const y=k<0?-1.1:G.y[k];if(k>=0&&isPondK(k)){m++;continue}s+=y;n++}G.hv[j*W+i]=n?s/n:-1.1}
@@ -54,7 +54,7 @@ export function gHeights(){if(AREA.on){areaHeights();return}const W=GN+1;let any
 export function gReshape(){if(AREA.on){areaGrid();areaHeights();return}const geo=G.mesh&&G.mesh.geometry;gHeights();if(!geo)return;const ps=geo.attributes.position;for(let n=0;n<ps.count;n++){const i=Math.round((ps.getX(n)+GO)*GS),j=Math.round((ps.getZ(n)+GO)*GS);ps.setY(n,G.hf[j*FW+i])}ps.needsUpdate=true;geo.computeVertexNormals();tileBounds()}
 /* the splat: one texel per cell, r = grass, g = path. Read with soft blending in the ground shader, so edges come out round, never blocky */
 export function gPaint(){if(!G.splat)G.splat=new Uint8Array(GN*GN*4);const d=G.splat;for(let k=0;k<GN*GN;k++){const t=G.t[k];d[k*4]=Math.round(G.gs[k]*255);d[k*4+1]=t===G_PATH?255:0;d[k*4+2]=isPondK(k)?0:Math.round(G.ss[k]*255);d[k*4+3]=t===G_COBBLE?255:0;if(G.splat2){const e=G.splat2;e[k*4]=t===G_ROCK?255:0;e[k*4+1]=t===G_SNOW?255:0;e[k*4+2]=t===G_MUD?255:0}}/* a path keeps the ground under it (grass or sand), so lifting it gives that back */
- if(G.tex)G.tex.needsUpdate=true;if(G.tex2)G.tex2.needsUpdate=true}
+ if(G.tex)G.tex.needsUpdate=true;if(G.tex2)G.tex2.needsUpdate=true;if(AREA.on&&G.htex)G.htex.needsUpdate=true}
 export const WXCS=Array.from({length:8},()=>new THREE.Vector3(0,0,.001));
 export let WXU: any=null;
 export function makeTerrain(){G.mesh=null;if(!G.splat2)G.splat2=new Uint8Array(GN*GN*4);gPaint();if(!G.htex){G.htex=new THREE.DataTexture(new Uint8Array(FW*FW*4),FW,FW,THREE.RGBAFormat);G.htex.magFilter=G.htex.minFilter=THREE.LinearFilter;WU.uH.value=G.htex;WU.uOn.value=1}gHeights();G.tex=new THREE.DataTexture(G.splat,GN,GN,THREE.RGBAFormat);G.tex.magFilter=G.tex.minFilter=THREE.LinearFilter;G.tex.needsUpdate=true;
@@ -62,12 +62,12 @@ export function makeTerrain(){G.mesh=null;if(!G.splat2)G.splat2=new Uint8Array(G
  G.tex2=new THREE.DataTexture(G.splat2,GN,GN,THREE.RGBAFormat);G.tex2.magFilter=G.tex2.minFilter=THREE.LinearFilter;G.tex2.needsUpdate=true;
  const geo=new THREE.PlaneGeometry(GN,GN,FN,FN);geo.rotateX(-Math.PI/2);const ps=geo.attributes.position,uv=geo.attributes.uv;
  for(let n=0;n<ps.count;n++){const i=Math.round((ps.getX(n)+GO)*GS),j=Math.round((ps.getZ(n)+GO)*GS);ps.setY(n,G.hf[j*FW+i]);uv.setXY(n,i/FN,j/FN)}geo.computeVertexNormals();
- game.FELT=game.FELT||feltCanvas();const ft=new THREE.CanvasTexture(game.FELT);ft.wrapS=ft.wrapT=THREE.RepeatWrapping;ft.repeat.set(26,26);ft.anisotropy=8;
+ game.FELT=game.FELT||feltCanvas();const ft=new THREE.CanvasTexture(game.FELT);ft.wrapS=ft.wrapT=THREE.RepeatWrapping;ft.repeat.set(26*GN/ISLE_N,26*GN/ISLE_N);ft.anisotropy=8;
  const m=new THREE.MeshToonMaterial({color:0xffffff,map:ft,bumpMap:ft,bumpScale:.03});const col=(c: string | number | THREE.Color | undefined)=>{const q=new THREE.Color(c);q.offsetHSL(0,-.06,-.02);return q};
- const U={uSplat2:{value:G.tex2},uRocky:{value:AREA.on&&AREA.doc&&AREA.doc.rocky?1:0},uPond:{value:G.ptex},uSplat:{value:G.tex},uGrassC:{value:lawnTexture()},uSand:{value:col('#ffe1a0')},uPath:{value:col('#c9a070')},uRim:{value:col('#9a7346')},uStone:{value:col('#c4bcae')},uMortar:{value:col('#8f877a')},uWet:{value:col('#e6c27f')},uCS:{value:WXCS},uCK:{value:0}};WXU=U;m.userData={rocky:U.uRocky};if(AREA.on)m.defines={...m.defines,AREA_GROUND:''};/* islands skip the areas' extra ground kinds, so they draw as fast as ever */
+ const U={uGN:{value:GN},uSplat2:{value:G.tex2},uRocky:{value:AREA.on&&AREA.doc&&AREA.doc.rocky?1:0},uPond:{value:G.ptex},uSplat:{value:G.tex},uGrassC:{value:lawnTexture()},uSand:{value:col('#ffe1a0')},uPath:{value:col('#c9a070')},uRim:{value:col('#9a7346')},uStone:{value:col('#c4bcae')},uMortar:{value:col('#8f877a')},uWet:{value:col('#e6c27f')},uCS:{value:WXCS},uCK:{value:0}};WXU=U;m.userData={rocky:U.uRocky};if(AREA.on)m.defines={...m.defines,AREA_GROUND:''};/* islands skip the areas' extra ground kinds, so they draw as fast as ever */
  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vSp;varying float vY,vUp,vCl;varying vec2 vWp;uniform vec3 uCS[8];uniform float uCK;').replace('#include <uv_vertex>','#include <uv_vertex>\nvSp=uv;vUp=normal.y;vY=position.y;vWp=(modelMatrix*vec4(position,1.)).xz;float cs=0.;for(int i=0;i<8;i++)cs=max(cs,smoothstep(uCS[i].z,uCS[i].z*.35,distance(vWp,uCS[i].xy)));vCl=1.-cs*uCK;/* cloud shadows drifting over the island: soft, so every half metre is plenty */');
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vSp;varying float vY,vUp,vCl;varying vec2 vWp;uniform float uRocky;uniform sampler2D uSplat2,uSplat,uPond,uGrassC;uniform vec3 uSand,uPath,uRim,uWet,uStone,uMortar;')
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vSp;varying float vY,vUp,vCl;varying vec2 vWp;uniform float uRocky,uGN;uniform sampler2D uSplat2,uSplat,uPond,uGrassC;uniform vec3 uSand,uPath,uRim,uWet,uStone,uMortar;')
    .replace('#include <map_fragment>',`vec4 tx=texture2D(map,vUv);vec4 tq=texture2D(map,vUv*3.7+.31);vec4 sp=texture2D(uSplat,vSp);float wob=(tx.r-.82)*.9+(tq.g-.82)*.5;
     float gw=smoothstep(.44,.56,sp.r+wob*.35);vec3 col=mix(uSand,texture2D(uGrassC,vSp).rgb,gw);col=mix(col,uWet,smoothstep(.2,.6,sp.b)*.7);
     /* pond banks: dry sand where the ground starts to dip, wet sand at the waterline. Follows the carved height, so the shore wanders */
@@ -75,7 +75,7 @@ export function makeTerrain(){G.mesh=null;if(!G.splat2)G.splat2=new Uint8Array(G
     float pv=sp.g+wob*.3,pw=smoothstep(.44,.54,pv),rim=clamp(smoothstep(.3,.44,pv)-pw,0.,1.);col=mix(col,uRim,rim*.85);
     col=mix(col,uPath*(.92+tq.r*.12),pw);
     /* cobblestones: rounded stones in offset rows, grey mortar between */
-    vec2 wp=vSp*96.;vec2 q=wp*vec2(2.1,2.6);float row=floor(q.y);q.x+=mod(row,2.)*.5;vec2 cell=floor(q),f=fract(q)-.5;float hs=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453);
+    vec2 wp=vSp*uGN;vec2 q=wp*vec2(2.1,2.6);float row=floor(q.y);q.x+=mod(row,2.)*.5;vec2 cell=floor(q),f=fract(q)-.5;float hs=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453);
     float sd=length(max(abs(f)-vec2(.28,.24),0.))-.13;float stone=1.-smoothstep(-.02,.03,sd);vec3 sc=mix(uMortar,uStone*(.86+hs*.22),stone);
     float cv=sp.a+wob*.3,cw=smoothstep(.44,.54,cv),crim=clamp(smoothstep(.3,.44,cv)-cw,0.,1.);col=mix(col,uMortar,crim*.7);col=mix(col,sc,cw);
 #ifdef AREA_GROUND
@@ -97,7 +97,7 @@ function tiles(t: THREE.Mesh){const geo=t.geometry,all=geo.index!.array,T=FN/TIL
   const g=new THREE.BufferGeometry();for(const n of Object.keys(geo.attributes))g.setAttribute(n,geo.attributes[n]);g.setIndex(new THREE.BufferAttribute(idx,1));g.boundingSphere=new THREE.Sphere();
   const m=new THREE.Mesh(g,t.material);m.receiveShadow=true;m.userData.noFelt=true;m.renderOrder=1;m.matrixAutoUpdate=false;t.add(m);tileM.push(m)}
  geo.setDrawRange(0,0);tileBounds()}
-function tileBounds(){const T=FN/TILE;tileM.forEach((m,k)=>{const a=k%T,b=Math.floor(k/T);let lo=99,hi=-99;for(let j=b*TILE;j<=(b+1)*TILE;j++)for(let i=a*TILE;i<=(a+1)*TILE;i++){const y=G.hf[j*FW+i];if(y<lo)lo=y;if(y>hi)hi=y}lo=Math.min(lo,-2);const w=TILE/GS/2,s=m.geometry.boundingSphere!;s.center.set((a*2+1)*w-GO,(lo+hi)/2,(b*2+1)*w-GO);s.radius=Math.hypot(w,w,(hi-lo)/2)})}
+function tileBounds(j0=0,j1=FN){const T=FN/TILE;tileM.forEach((m,k)=>{const a=k%T,b=Math.floor(k/T);if((b+1)*TILE<j0||b*TILE>j1)return;let lo=99,hi=-99;for(let j=b*TILE;j<=(b+1)*TILE;j++)for(let i=a*TILE;i<=(a+1)*TILE;i++){const y=G.hf[j*FW+i];if(y<lo)lo=y;if(y>hi)hi=y}lo=Math.min(lo,-2);const w=TILE/GS/2,s=m.geometry.boundingSphere!;s.center.set((a*2+1)*w-GO,(lo+hi)/2,(b*2+1)*w-GO);s.radius=Math.hypot(w,w,(hi-lo)/2)})}
 /* where you arrive: the dock, or the town hall when there's no dock, else the middle of the island */
 export function spawnPt(){if(AREA.on&&AREA.doc){const s=AREA.doc.start;return{x:s.x,z:s.z,y:groundY(s.x,s.z),yaw:s.r}}if(game.dock){const p=dockW(2,0);return{x:p.x,z:p.z,y:.42,yaw:Math.atan2(-game.dock.c,game.dock.s)}}if(game.civic&&game.civic.th){const x=game.civic.th.x,z=game.civic.th.z+3.6;return{x,z,y:groundY(x,z),yaw:0}}return{x:0,z:0,y:groundY(0,0),yaw:0}}
 export function toSpawn(){const s=spawnPt();game.me!.pos.set(s.x,s.y,s.z);game.me!.yaw=s.yaw;game.me!.by=undefined}
@@ -110,7 +110,7 @@ export function dockMesh(ghost: boolean){const dk=new THREE.Group(),M=(c: string
  {const rp=mesh(new THREE.BoxGeometry(1.42,.12,2.5),M('#c98d5a'));rp.position.set(-.7,.2,0);rp.rotation.z=Math.atan2(.42,1.3);dk.add(rp)}/* a short ramp up from the beach */
  return dk}
 export function buildDock(raw?: boolean | undefined){if(game.dockG){islandG.remove(game.dockG);game.dockG=null}game.mapV++;if(!game.dock)return;game.dockG=dockMesh(false);game.dockG.position.set(game.dock.x,0,game.dock.z);game.dockG.rotation.y=game.dock.rot;islandG.add(game.dockG);if(!raw)feltify(game.dockG)}
-export const walkable=(x: number,z: number)=>AREA.on?Math.max(Math.abs(x),Math.abs(z))<AREA_EDGE:Math.hypot(x,z)<36*shapeF(Math.atan2(z,x))||onDock(x,z);
+export const walkable=(x: number,z: number)=>AREA.on?Math.max(Math.abs(x),Math.abs(z))<areaEdge():Math.hypot(x,z)<36*shapeF(Math.atan2(z,x))||onDock(x,z);
 export function polar(r: number,a: number){return[Math.cos(a)*r*shapeF(a),Math.sin(a)*r*shapeF(a)]}
 /* merge a group's meshes into one mesh with vertex colours (efficiency pass): same look, far fewer draw calls */
 export const TREE_M=new THREE.MeshToonMaterial({color:0xffffff,vertexColors:true}),LEAF_M=new THREE.MeshToonMaterial({color:0xffffff,vertexColors:true,flatShading:true} as THREE.MeshToonMaterialParameters);

@@ -16,6 +16,8 @@ export interface Live {
   tick?: (t: number) => void;
   /** Its height and half its width, measured the first time it matters (play.ts). */
   top?: number; wide?: number;
+  /** Its tree, if it is one, and whether it may be drawn together with others like it (batch.ts). */
+  tree?: any; batch?: boolean;
   /** Its size, for hiding small things far away. */
   r: number;
 }
@@ -47,7 +49,9 @@ export const AREA = {
 };
 export const NO_WATER = -99, SEA_Y = -.45;
 /** How far from the middle you can walk or swim. */
-export const AREA_EDGE = 46;
+export const areaEdge = (): number => GO - 2;
+/** Fresh arrays for an area n cells across (world/terrain.ts setGrid). */
+export function areaArrays(n: number): void { AREA.h = new Float32Array((n + 1) * (n + 1)); AREA.g = new Uint8Array(n * n); AREA.w = new Float32Array(n * n); AREA.wd = new Float32Array(n * n).fill(NO_WATER); }
 /** Steeper than this (metres up per metre along) and you can't walk up it. */
 export const MAX_SLOPE = 1.25;
 /** The biggest step up you take without jumping. */

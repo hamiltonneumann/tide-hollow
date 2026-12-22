@@ -191,8 +191,9 @@ const templates = new Map<string, THREE.Group>();
 export function propMesh(o: AreaObj): THREE.Group | null {
   const p = catalogue()[o.k]; if (!p || !p.make) return null;
   const c = o.c || p.c || '';
-  if (p.solo) return slim(p.make(c, mulberry(hash(o.i)), o));
-  const key = o.k + '|' + c; let t = templates.get(key);
-  if (!t) { t = p.make(c, mulberry(hash(o.k)), o); t = o.k.startsWith('f_') ? (addOutline(t), t) : slim(t); templates.set(key, t); }
+  if (p.solo && p.text) return slim(p.make(c, mulberry(hash(o.i)), o));
+  const kind = p.solo ? hash(o.i) % 6 : 0, key = o.k + '|' + c + '|' + kind; // rocks come in six shapes each, so a hillside of them can be drawn together
+  let t = templates.get(key);
+  if (!t) { t = p.make(c, mulberry(hash(o.k) + kind * 977), o); t = o.k.startsWith('f_') ? (addOutline(t), t) : slim(t); templates.set(key, t); }
   return t.clone();
 }

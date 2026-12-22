@@ -35,7 +35,7 @@ export function appFromRow(l) {
 /** Who may open the world maker: the player ids listed in the MAKER_IDS setting. With nobody listed, nobody can. */
 export function isMaker(env, pid) { return !!pid && String(env.MAKER_IDS || '').split(/[\s,]+/).filter(Boolean).includes(pid); }
 export const AREA_ID = /^[a-z0-9]{6,20}$/;
-export const AREA_MAX = 500000; // characters of JSON in one area
+export const AREA_MAX = 950000; // characters of JSON in one area
 /** What an area made in the world maker is called on lists. The game tidies the rest when it loads it (client/src/area/doc.ts). */
 export function areaHead(doc) { const t = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n); return { name: t(doc && doc.name, 28) || 'New area', blurb: t(doc && doc.blurb, 90), listed: !doc || doc.listed !== false }; }
 export function isAdmin(role) { return role === 'mayor' || role === 'co_mayor'; }

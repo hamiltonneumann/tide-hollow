@@ -22,6 +22,8 @@ import { setSlideDt } from './walk';
 import { goThrough } from './explore';
 import { OUTFITS, WEAR } from '../entities/appearance';
 import { hiddenByHill } from './sight';
+import { drawTogether, batchTick } from './batch';
+import { view } from '../camera/view';
 import { openShop } from './shop';
 import { isHired } from './merc';
 import { legs, along } from './jobs';
@@ -142,18 +144,29 @@ export function bigTitle(text: string, sub = ''): void {
   if (bigT) clearTimeout(bigT); bigT = setTimeout(() => e!.classList.remove('on'), 3400);
 }
 
-const SIZE = new THREE.Box3();
+const SIZE = new THREE.Box3(), SEEN = new THREE.Frustum(), PV = new THREE.Matrix4(), BALL = new THREE.Sphere();
+/** Decides what's drawn: nothing out of view, too far off to notice or behind a hill, and things that repeat are drawn together. */
+function sort(): void {
+  const making = game.mode === 'maker', back = making && view.focus ? cam.position.distanceTo(V.set(view.focus.x, view.focus.y, view.focus.z)) : 0;
+  const small = making ? Math.max(90, back * 1.2) : 46, big = making ? 1e9 : 125, me = !making && game.me ? game.me.pos : null, many: Live[] = [];
+  SEEN.setFromProjectionMatrix(PV.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  for (const L of live.values()) if (L.kind !== 'npc') {
+    if (L.top == null) { SIZE.setFromObject(L.g); L.top = SIZE.isEmpty() ? 2 : Math.max(1, SIZE.max.y - L.g.position.y); L.wide = SIZE.isEmpty() ? 1 : Math.max(SIZE.max.x - SIZE.min.x, SIZE.max.z - SIZE.min.z) / 2; }
+    const d = Math.hypot(L.x - cam.position.x, L.z - cam.position.z), y = L.g.position.y;
+    BALL.center.set(L.x, y + L.top / 2, L.z); BALL.radius = Math.max(L.top / 2, L.wide!) + 12; // 12 spare metres: long shadows, and quick turns
+    const show = d < (L.r >= 2.2 ? big : small) && SEEN.intersectsSphere(BALL) && !(!making && hiddenByHill(L.x, y, L.z, L.top, L.wide!));
+    L.g.visible = show;
+    // a tree near you shakes, drops its fruit and turns see-through, so it stays itself
+    if (show && L.batch && !(L.tree && (L.tree.fruitM || L.tree.shake > 0 || (me && Math.hypot(L.x - me.x, L.z - me.z) < 14)))) many.push(L);
+  }
+  const alone = drawTogether(many); for (const L of many) if (!alone.has(L)) L.g.visible = false;
+}
 export function areaTick(dt: number): void {
   if (!AREA.on || !AREA.doc) { if (wasOn) { wasOn = false; endChat(); labels(); } return; }
   wasOn = true; setSlideDt(dt);
   for (const n of npcs) npcTick(n, dt);
-  if ((cull -= dt) <= 0) { // small things far away aren't drawn
-    cull = .3; const far = game.mode === 'maker' ? 90 : 46;
-    for (const L of live.values()) if (L.kind !== 'npc') {
-      if (L.top == null) { SIZE.setFromObject(L.g); L.top = SIZE.isEmpty() ? 2 : Math.max(1, SIZE.max.y - L.g.position.y); L.wide = SIZE.isEmpty() ? 1 : Math.max(SIZE.max.x - SIZE.min.x, SIZE.max.z - SIZE.min.z) / 2; }
-      L.g.visible = (L.r >= 2.2 || Math.hypot(L.x - cam.position.x, L.z - cam.position.z) < far) && !(game.mode === 'play' && hiddenByHill(L.x, L.g.position.y, L.z, L.top, L.wide!)); // nor is anything a hill hides
-    }
-  }
+  if ((cull -= dt) <= 0) { cull = .15; sort(); }
+  batchTick();
   for (const L of live.values()) if (L.tick && L.g.visible) L.tick(game.T);
   for (const [id, k] of lids) { const L = live.get(id), l = L && L.g.getObjectByName('lid'); if (!l || k >= 1) { lids.delete(id); continue; } const u = Math.min(1, k + dt * 3); l.rotation.x = -1.9 * (1 - (1 - u) * (1 - u)); lids.set(id, u); }
   labels();

@@ -11,7 +11,9 @@ import { FU, floraMat } from './shader';
 import { AREA } from '../area/state';
 import { hiddenByHill } from '../area/sight';
 
-const CHUNK = 12, N = GN / CHUNK;
+const CHUNK = 12;
+/** Squares along a side of the place you're in. */
+let N = GN / CHUNK;
 
 function blade(segments: number) {
   const pos: number[] = [], nor: number[] = [], idx: number[] = [];
@@ -118,5 +120,5 @@ export class Grass {
   }
 
   /** A new island: start from bare ground. */
-  clear(): void { for (const c of this.chunks) if (c) { this.group.remove(c.mesh); this.drop(c.mesh.geometry); } this.chunks.fill(null); }
+  clear(): void { for (const c of this.chunks) if (c) { this.group.remove(c.mesh); this.drop(c.mesh.geometry); } N = GN / CHUNK; this.chunks = new Array(N * N).fill(null); }
 }

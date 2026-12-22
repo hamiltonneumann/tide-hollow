@@ -7,6 +7,7 @@ import { game } from '../core/state';
 import { wxNow as wxNowAt, WX_T } from './weather';
 import { addPart, toast } from '../entities/critters';
 import { groundY } from './terrain';
+import { GN, ISLE_N } from './ground';
 import { lerp, clamp, $ } from '../core/util';
 import { sm } from '../camera/camera';
 import { water } from './island';
@@ -60,7 +61,7 @@ export function wxTick(dt: number){if(game.mode==='title'||!game.island){if(wxRa
  /* rainbow, across from the afternoon sun, only by day */
  const ba=inside?0:K.b*day;wxBow.visible=ba>.02;if(wxBow.visible){wxBow.material.uniforms.uA.value=ba;wxBow.position.set(cam.position.x+18,-24,cam.position.z-125);wxBow.rotation.set(0,0,0)}
  /* clouds drift slowly; overcast fills the sky and greys them */
- wxClouds.visible=!inside&&!view.maker;/* they'd drift between the maker's camera and the ground */wxClouds.position.y=AREA.on?14:0;/* clear of the peaks */for(const q of wxClouds.children){q.position.x+=q.userData.sp*dt*(1+K.s*2);if(q.position.x>80)q.position.x-=160;const show=q.userData.i<3+K.c*11;q.visible=show}
+ wxClouds.visible=!inside&&!view.maker;/* they'd drift between the maker's camera and the ground */wxClouds.position.y=AREA.on?14:0;/* clear of the peaks */for(const q of wxClouds.children){q.position.x+=q.userData.sp*dt*(1+K.s*2);const mx=AREA.on&&GN>ISLE_N?cam.position.x:0;if(q.position.x>mx+80)q.position.x-=160;else if(mx&&q.position.x<mx-80)q.position.x+=160;if(mx){if(q.position.z>cam.position.z+80)q.position.z-=160;else if(q.position.z<cam.position.z-80)q.position.z+=160}/* in a big area they keep you company */const show=q.userData.i<3+K.c*11;q.visible=show}
  {let j=0;for(const q of wxClouds.children){if(!q.visible||j>=8)continue;const v=WXCS[j++];v.set(q.position.x+6,q.position.z+4,8+q.children.length*1.6)}for(;j<8;j++)WXCS[j].set(0,0,.001);if(WXU)WXU.uCK.value=inside?0:(.13+WX.k.c*.12)*(1-(TOD.n||0))*(1-WX.k.r*.6)}/* softer when it's all overcast (no sun to cast them) */
  wxClouds.userData.m.color.setRGB(1,1,1).lerp(WXC.cl,K.c*.5+K.s*.3).multiplyScalar(lerp(1,.35,TOD.n||0));
  /* storms: now and then the sky flashes, and thunder rolls a moment later */
@@ -76,7 +77,7 @@ export function updateTOD(){const hr=hostMinutes()/60;
  hemi.color.copy(HSK[0]).lerp(HSK[1],n);hemi.groundColor.copy(HGR[0]).lerp(HGR[1],n);hemi.intensity=lerp(.6,.2,n)+d*.04;
  sun.color.copy(SUNC[0]).lerp(SUNC[1],n).lerp(SUNC[2],d*.7);sun.intensity=lerp(.62,.12,n);
  {const K=WX.k;tmpC.lerp(WXC.gy,K.c*.45+K.s*.25);tmpC.lerp(WXC.fog,K.f*.55*(1-n));if(WX.flash>0)tmpC.lerp(WXC.w,WX.flash*.5);(scene.background as THREE.Color).copy(tmpC);skyPaint(tmpC);(scene.fog as THREE.Fog).color.copy(tmpC);/* weather on top of the hour */
-  sun.intensity*=1-K.c*.62-K.s*.2;hemi.intensity*=1-K.c*.18-K.s*.12+WX.flash*.9;hemi.color.lerp(WXC.gy,K.c*.35);(scene.fog as THREE.Fog).near=lerp(70,4,K.f);(scene.fog as THREE.Fog).far=lerp(170,34,K.f)-K.r*45;stars.material.opacity=n*(1-K.c);}
+  sun.intensity*=1-K.c*.62-K.s*.2;hemi.intensity*=1-K.c*.18-K.s*.12+WX.flash*.9;hemi.color.lerp(WXC.gy,K.c*.35);{const z=view.maker?4:1;/* building: see it all */(scene.fog as THREE.Fog).near=lerp(70,4,K.f)*z;(scene.fog as THREE.Fog).far=(lerp(170,34,K.f)-K.r*45)*z}stars.material.opacity=n*(1-K.c);}
  lamp.intensity=n*1.25;stars.material.opacity*=1;moon.material.opacity=n;moon.visible=n>.02;sky.position.copy(cam.position);
  TOD.n=n;TOD.hr=hr;const m=Math.floor(hostMinutes()),h12=(Math.floor(m/60)+11)%12+1,txt=h12+':'+String(m%60).padStart(2,'0')+(m<720?' AM':' PM');
  if(txt!==TOD.last){TOD.last=txt;$('#ckT').textContent=txt.slice(0,-3);$('#ckA').textContent=txt.slice(-2);
