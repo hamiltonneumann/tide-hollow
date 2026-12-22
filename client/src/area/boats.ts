@@ -128,3 +128,4 @@ export function boatsTick(dt: number): void {
     const spin = g.getObjectByName('spin'); if (spin) spin.rotation.z = game.T * b.v * 6; for (const e of [-1, 1]) { const o = g.getObjectByName(e < 0 ? 'oarL' : 'oarR'); if (o) { const w = Math.min(1, Math.abs(b.v) / 2), t = game.T * 5; o.rotation.set(0, Math.sin(t) * .5 * w * -e, e * (.22 + Math.cos(t) * .16 * w)); } }
   }
 }
+if (location.search.includes('debug')) (window as any).thBoats = boats;

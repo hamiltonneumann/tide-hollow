@@ -337,7 +337,7 @@ export class Island extends DurableObject {
       return;
     }
     if (!p || !p.ready) return;
-    if (this.area && !['look', 'stats', 'chat', 'mailping', 'drop', 'pick', 'foe'].includes(m.t)) return; // no building in an area
+    if (this.area && !['look', 'stats', 'chat', 'mailping', 'drop', 'pick', 'foe', 'boat'].includes(m.t)) return; // no building in an area
     switch (m.t) {
       case 'sign': { // place / edit / remove a sign; saved with the island
         const txt = s => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
