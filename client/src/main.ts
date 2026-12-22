@@ -21,6 +21,8 @@ import { WX,updateTOD,wxTick,sunDir } from './world/sky';
 import { updateThomas,missionTick,flies,updateFlies,thomasSync } from './entities/thomas';
 import { syncFriends,renderPassport } from './ui/passport';
 import { updateSays } from './ui/chat';
+import { boatsTick } from './area/boats';
+import { fishTick } from './entities/fishing';
 import { updateDrops } from './ui/inventory';
 import { updateMe } from './entities/player';
 import { updateBots } from './net/party';
@@ -104,9 +106,10 @@ function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.m
  for(const t of game.trees){if(t.shake>0){t.shake-=dt;t.leaves.rotation.z=Math.sin(t.shake*40)*t.shake*.15}else if(t.lod)t.leaves.rotation.z=0;/* the wind moves these itself (flora/shader.ts) */else{const w=game.T*(.9+WX.k.s*.9)+t.x*.31+t.z*.17,g=1+WX.k.r*.8+WX.k.s*3;t.leaves.rotation.z=(Math.sin(w)*.03+Math.sin(w*2.3+1)*.01)*g;t.leaves.rotation.x=Math.sin(w*.75+2)*.022*g}/* a gentle breeze, on this screen only (never sent) */if(t.rest>0)t.rest-=dt}
  if(game.mode==='play'&&!game.paused){updateMe(dt)}
  if(!game.paused){combatTick(dt,Math.min(raw,.05));mercTick(dt);fruitTick(dt)}
+ fishTick(dt);
  if(game.mode==='custom'&&game.me)animChar(game.me.c,dt,false);
  if(game.island&&game.mode!=='title')updateBots(dt);
- if(game.island)updateThomas(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);areaTick(dt);updateDrops(dt);updateMarker();updateHall(dt);updateHouses(dt);updateTOD();if(game.me)lamp.position.set(game.me.pos.x,game.me.pos.y+2.4,game.me.pos.z+.8);
+ if(game.island)updateThomas(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);areaTick(dt);boatsTick(dt);updateDrops(dt);updateMarker();updateHall(dt);updateHouses(dt);updateTOD();if(game.me)lamp.position.set(game.me.pos.x,game.me.pos.y+2.4,game.me.pos.z+.8);
  missionTick();roomTick();if(flies.length&&game.thomas&&game.me)updateFlies(dt);
  updateParts(dt);critTick(dt);objTick(dt);wxTick(dt);thomasSync(dt);
  NET.tick();syncFriends(dt);updateCam(dt);floraTick(dt);updateSays(dt);renderPassport(dt);

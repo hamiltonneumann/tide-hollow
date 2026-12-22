@@ -6,7 +6,7 @@ import { game } from '../core/state';
 import { NET } from '../net/room';
 import { toast, puff, flashChar, shimmer } from '../entities/critters';
 import { $, $$ } from '../core/util';
-import { ICON } from './icons';
+import { ICON, BASKET_ICON } from './icons';
 import { tapSound } from '../audio/sound';
 import { BUILDS, setHeld, heldOf, itemMesh, startAct } from '../entities/character';
 import { closeMap, mapTool } from './islandmap';
@@ -17,6 +17,8 @@ import { isPermit, permitHint } from '../world/permits';
 import { cancelHousePlace, startHousePlace, renderRot, rotateBuild } from '../world/houses';
 import { pathHL } from '../world/fence';
 import { bagPick } from './passport';
+import { fishCount } from '../entities/fishing';
+import { poleOf } from '../core/fish';
 import { OBJ_OF, OBJS } from '../world/objects';
 import { isSwim, groundY } from '../world/terrain';
 import { addOutline } from '../render/materials';
@@ -51,7 +53,8 @@ export function invKnown(){const k=new Set([...game.P.inv,...(game.P.packInv||[]
 export function noteInv(){const cur=invKnown();game.P.newI=(game.P.newI||[]).filter((k)=>cur.has(k)&&k!==game.P.eq);if(game.invSnap)for(const k of cur)if(!game.invSnap.has(k)&&k!==game.P.eq&&!game.P.newI.includes(k!))game.P.newI.push(k!);game.invSnap=cur}
 export function renderBagIcon(){noteInv();/* what you hold fills the button; else the worn pack; solid while the pack is on, dashed without it */const b=$('#bBag'),h=game.P.eq&&ICON[game.P.eq]?game.P.eq:null;b.innerHTML=h?ICON[h]+(h==='fruit'?'<i class="cnt">'+(game.P.fruit||0)+'</i>':''):game.P.pack?ICON[packItem()]:'';b.classList.toggle('worn',!!game.P.pack);b.classList.toggle('nopack',!game.P.pack&&!h);b.setAttribute('aria-label','Inventory');b.title='Inventory';if(game.P.newI!.length&&!bagOpen)b.insertAdjacentHTML('beforeend','<i class="nb" aria-hidden="true"></i>')}
 export function renderBag(){noteInv();const cell=(i: number)=>{const k=game.P.inv[i];return k?`<button data-slot="${i}" class="slot full ${game.P.eq===k||(k==='map'&&game.mapOpen)?'on':''}" data-item="${k}" aria-label="${INAME[k]}${game.P.newI!.includes(k)?', new':''}${game.P.eq===k?', holding: tap to put away':''}" title="${INAME[k]}">${ICON[k]}${k==='fruit'?'<i class="cnt">'+(game.P.fruit||0)+'</i>':''}${game.P.newI!.includes(k)?'<i class="nb" aria-hidden="true"></i>':''}</button>`:`<div class="slot" data-slot="${i}" aria-hidden="true"></div>`};
- $('#bag').innerHTML=cell(0)+cell(1)+(game.P.pack?'<div class="bsep" aria-hidden="true"></div><div class="bpk" style="--bc:'+(packSize()>7?Math.min(7,Math.ceil(packSize()/2)):packSize())+'">'+Array.from({length:packSize()},(_,n)=>POCKETS+n).map(cell).join('')+'</div>':'');renderBagIcon()}
+ const fish=fishCount();
+ $('#bag').innerHTML=(fish?`<button class="slot full" data-item="basket" aria-label="Fish basket, ${fish} fish" title="Fish basket">${BASKET_ICON}<i class="cnt">${fish}</i></button><div class="bsep" aria-hidden="true"></div>`:'')+cell(0)+cell(1)+(game.P.pack?'<div class="bsep" aria-hidden="true"></div><div class="bpk" style="--bc:'+(packSize()>7?Math.min(7,Math.ceil(packSize()/2)):packSize())+'">'+Array.from({length:packSize()},(_,n)=>POCKETS+n).map(cell).join('')+'</div>':'');renderBagIcon()}
 export function renderEq(){renderBagIcon();const c=$('#eqChip'),show=game.mode==='play'&&(!!game.P.eq||game.mapOpen)&&!bagOpen&&game.P.eq!=='sign'&&!game.hall;c.setAttribute('aria-label',game.mapOpen?'Put the map away':'Put away');c.classList.toggle('hide',!show);document.documentElement.classList.toggle('camon',game.P.eq==='camera');$('#bBag').classList.toggle('on',bagOpen)}
 /** Tapping another backpack while wearing one trades them: your things move across and the old one takes its place. */
 export function swapPack(i: number){const P=game.P,k=P.inv[i],old=packItem(),next=packByItem(k);if(!next)return;const inv=P.inv.slice();inv[i]=old;const [fit,over]=fitPack(inv.slice(POCKETS),next.slots);
@@ -80,7 +83,7 @@ export const bagDrag: any={el:null,ate:false};
 export function clearBagDrag(){bagDrag.src=null;bagDrag.el=null;document.querySelectorAll('.bagghost').forEach(g=>g.remove());$('#bBag').classList.remove('lift','drop');document.querySelectorAll('#bag .slot.lift').forEach(x=>x.classList.remove('lift'))}
 $('#bBag').addEventListener('pointerdown',e=>{if(game.hall)return;if(bagDrag.src)return;clearBagDrag();const hi=game.P.eq?game.P.inv.indexOf(game.P.eq):-1;if(hi<0&&!game.P.pack)return;const g=gp(e);bagDrag.el=null;bagDrag.src={i:hi>=0?hi:'pk',k:hi>=0?game.P.eq:packItem(),b:$('#bBag'),x:g.x,y:g.y,id:e.pointerId}});
 /* the worn backpack lives on the bag button: drag it off from there */
-$('#bag').addEventListener('pointerdown',e=>{const b=(e.target as Element).closest<HTMLElement>('.slot.full');if(!b)return;if(bagDrag.src)return;clearBagDrag();const g=gp(e);bagDrag.el=null;bagDrag.src={i:+b.dataset.slot!,k:b.dataset.item,b,x:g.x,y:g.y,id:e.pointerId}});
+$('#bag').addEventListener('pointerdown',e=>{const b=(e.target as Element).closest<HTMLElement>('.slot.full');if(!b||b.dataset.item==='basket')return;if(bagDrag.src)return;clearBagDrag();const g=gp(e);bagDrag.el=null;bagDrag.src={i:+b.dataset.slot!,k:b.dataset.item,b,x:g.x,y:g.y,id:e.pointerId}});
 addEventListener('pointermove',e=>{const d=bagDrag.src;if(!d||d.id!==e.pointerId)return;const g=gp(e);
  if(!bagDrag.el){if(Math.hypot(g.x-d.x,g.y-d.y)<10)return;const el=document.createElement('div');el.className='bagghost';el.innerHTML=ICON[d.k];$('#app').appendChild(el);bagDrag.el=el;d.b.classList.add('lift');d.b.classList.remove('press');if(d.b.id==='bBag'&&!bagOpen)toggleBag(true)}
  bagDrag.el.style.left=g.x+'px';bagDrag.el.style.top=g.y+'px';
@@ -110,7 +113,7 @@ export function spawnDrops(ks: any[]){if(!game.me)return;ks.forEach((k: any,n: a
  toast(ks.length>1?'Backpack dropped, with everything in it':INAME[ks[0]]+' dropped. Anyone can pick it up with action.')}
 /* dropped items are shared: everyone on the island sees them and the first to press action next to one gets it */
 export function addDrop(item: any){if(game.drops.some((d)=>d.id===item.id))return game.drops.find((d)=>d.id===item.id);if(!ITEM_ID[item.k]&&item.k!=='map'&&!isPack(item.k))return null;
- const g=new THREE.Group(),it=itemMesh(item.k);if(item.k==='axe'||item.k==='bow')it.rotation.z=Math.PI/2;it.position.set(0,.14,-.3);g.add(it);addOutline(it);
+ const g=new THREE.Group(),it=itemMesh(item.k);if(item.k==='axe'||item.k==='bow')it.rotation.z=Math.PI/2;if(poleOf(item.k))it.scale.setScalar(.6);it.position.set(0,.14,-.3);g.add(it);addOutline(it);
  const sh=new THREE.Mesh(new THREE.CircleGeometry(.42,20),new THREE.MeshBasicMaterial({color:0x3a2342,transparent:true,opacity:.18,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=.03;g.add(sh);
  g.scale.setScalar(1.35);g.position.set(item.x,groundY(item.x,item.z),item.z);islandG.add(g);const now=performance.now(),d={...item,g,it,t:0,born:now-(item.age||0),exp:now+DROP_LIFE-(item.age||0)};game.drops.push(d);return d}
 export function removeDrop(id: string){const d=game.drops.find((q)=>q.id===id);if(!d)return null;islandG.remove(d.g);game.drops.splice(game.drops.indexOf(d),1);return d}

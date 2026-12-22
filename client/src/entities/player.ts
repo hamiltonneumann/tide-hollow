@@ -26,6 +26,9 @@ import { koHold, moveScale, swordAction, tooTired, aimSteer } from './combat';
 import { knockFruit, eatFruit } from './fruit';
 import { AREA, areaEdge, waterAt } from '../area/state';
 import { climb, footing } from '../area/walk';
+import { fishAct } from './fishing';
+import { poleOf } from '../core/fish';
+import { getOut, rideAct, rideMe, riding } from '../area/boats';
 import { areaTarget, areaAct } from '../area/play';
 
 /* ---------- player ---------- */
@@ -39,11 +42,11 @@ export function edge(x: number,z: number){if(x>ROOM.x-100)return[x,z];if(AREA.on
 
 export function baseY(o: any,dt: number){const sw=o.c.swim,ty=sw?(AREA.on?waterAt(o.pos.x,o.pos.z):-.45)-.85*o.c.h+.1+Math.sin(game.T*3+o.c.h*9)*.04:AREA.on?footing(o.pos.x,o.pos.z):groundY(o.pos.x,o.pos.z);o.by=o.by===undefined?ty:lerp(o.by,ty,Math.min(1,dt*(sw?6:ty>o.by?16:12)));return o.by}
 // First jump is a kick; jump again in the air for a double jump that flips
-export function jump(){if(!game.me||game.mode!=='play'||game.me.c.swim||game.P.eq==='camera'||game.hall||missionOn())return;if(game.me.sit){standUp();return}if(game.mapOpen){closeMap();return}if(tooTired())return;/* exhausted: no jumping either */
+export function jump(){if(!game.me||game.mode!=='play'||game.me.c.swim||game.P.eq==='camera'||game.hall||missionOn())return;if(riding()){getOut();return}if(game.me.sit){standUp();return}if(game.mapOpen){closeMap();return}if(tooTired())return;/* exhausted: no jumping either */
  if(game.me.jy>0){if(game.me.dbl)return;game.me.dbl=true;game.me.vy=8.2;game.me.c.air=0;game.me.c.jst='flip';NET.fx(1,1);return}
  game.me.vy=8.5;game.me.jy=.001;game.me.dbl=false;game.me.c.air=0;game.me.c.jst='kick';stopEmote();NET.fx(1,0)}
 export function resolve(x: number,z: number,r: number){for(const c of solidsNear(x,z)){const dx=x-c.x,dz=z-c.z,d=Math.hypot(dx,dz),m=r+c.r;if(d<m&&d>1e-4){x=c.x+dx/d*m;z=c.z+dz/d*m}}return[x,z]}
-export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hallMe(dt);return}if(koHold(dt))return;let mx=0,mz=0;
+export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hallMe(dt);return}if(rideMe(dt)){target=null;return}if(koHold(dt))return;let mx=0,mz=0;
  if(game.me!.sit){/* seated (hamilton): the walk keys / stick swing the over-the-shoulder camera; only the action button or jump stands you up */
   {let ax=0,az=0;if(keys.KeyA||keys.ArrowLeft)ax-=1;if(keys.KeyD||keys.ArrowRight)ax+=1;if(keys.KeyW||keys.ArrowUp)az-=1;if(keys.KeyS||keys.ArrowDown)az+=1;if(sticks.L){ax+=sticks.L.dx/50;az+=sticks.L.dy/50}
    const sc=game.me!.sc||(game.me!.sc={a:0,p:0}),k=game.touchMode?1.3:1.7;sc.a=clamp(sc.a-ax*dt*k,-2.5,2.5);sc.p=clamp(sc.p-az*dt*k*.6,-.35,.5)}
@@ -107,10 +110,11 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
  else if(game.P.eq==='axe'){act.textContent=k+'swing stick';act.classList.remove('hide')}else act.classList.add('hide')}
 $('#act').addEventListener('click',()=>doAction());
 export function shakeTree(t: any){t.shake=.6}
-export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;if(missionOn()){talkThomas();return}if(game.hall)return;if(game.hp){hpConfirm();return}if(game.mapOpen){closeMap();return}
+export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;if(missionOn()){talkThomas();return}if(game.hall)return;if(game.hp){hpConfirm();return}if(game.mapOpen){closeMap();return}if(riding()){rideAct();return}
  if(swordAction(!!(target&&!target.nohit&&!target.sign&&(target.cat||target.area||target.door||target.townhall||target.mail||target.seat||target.stand||target.board||target.desk))))return;/* sword out: the action button swings it */
  if(target&&target.area){areaAct(target);return}
  {const dp=nearDrop();if(dp&&!(game.P.eq==='camera'&&game.me.c.camT>2.1)){pickUp(dp);return}}/* camera held but not raised still picks things up */
+ if(poleOf(game.P.eq)&&!game.indoor){fishAct();return}/* a pole in your hands: cast, hook, reel in */
  if(game.P.eq==='camera'){snap();return}
  if(game.P.eq==='fruit'&&!(target&&(target.door||target.townhall||target.mail||target.seat||target.stand))){eatFruit();return}/* holding fruit: eat one */
  if(target&&target.mail){openMailbox();return}

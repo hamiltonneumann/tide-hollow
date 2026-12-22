@@ -10,7 +10,7 @@ export const HAIR_OLD: Record<string, string>={tuft:'crop'};
 export const SKIN=['#ffe3cc','#f6c9a0','#e3a878','#c4865a','#8d5a3b','#5e3a26','#a8dcff','#c8b6ff'];
 export const HAIRC=['#2b1d16','#6b3e22','#c8742c','#f2c94c','#f7f1e3','#ff6fa8','#4fb6ff','#7a5cff','#3fbf7f'];
 export const CLOTH=['#ff5d5d','#ff9f43','#ffd93d','#6bd968','#2ec4b6','#4d9bff','#8f6bff','#ff7ac6','#ffffff','#3a3a4a'];
-export const WEAR: Record<string, Record<string, string>>={shirt:{tee:'T-shirt',buttonup:'Suit & tie',ninja:'Ninja gi',kimono:'Kimono',samurai:'Samurai armour',knight:'Knight armour',vest:'Cowboy vest',coat:'Captain\'s coat',sailor:'Sailor shirt'},pants:{pants:'Pants',ninja:'Ninja pants',hakama:'Hakama',greaves:'Knight greaves',chaps:'Cowboy chaps'},shoes:{sneakers:'Sneakers',dress:'Dress shoes',tabi:'Ninja tabi',sandals:'Straw sandals',sabatons:'Steel boots',boots:'Cowboy boots',seaboots:'Sea boots'},hat:{none:'No hat',ninja:'Ninja hood',kasa:'Straw hat',kabuto:'Samurai helmet',helm:'Knight helmet',crown:'Crown',cowboy:'Cowboy hat',captain:'Captain\'s hat',captainp:'Captain\'s hat and eye patch',bandana:'Bandana and eye patch',patch:'Eye patch'}},WEAR_DEF: Record<string, string>={shirt:'tee',pants:'pants',shoes:'sneakers',hat:'none'};
+export const WEAR: Record<string, Record<string, string>>={shirt:{tee:'T-shirt',buttonup:'Suit & tie',ninja:'Ninja gi',kimono:'Kimono',samurai:'Samurai armour',knight:'Knight armour',vest:'Cowboy vest',coat:'Captain\'s coat',sailor:'Sailor shirt',raincoat:'Raincoat'},pants:{pants:'Pants',ninja:'Ninja pants',hakama:'Hakama',greaves:'Knight greaves',chaps:'Cowboy chaps',waders:'Fishing waders'},shoes:{sneakers:'Sneakers',dress:'Dress shoes',tabi:'Ninja tabi',sandals:'Straw sandals',sabatons:'Steel boots',boots:'Cowboy boots',seaboots:'Sea boots',rubber:'Rubber boots'},hat:{none:'No hat',ninja:'Ninja hood',kasa:'Straw hat',kabuto:'Samurai helmet',helm:'Knight helmet',crown:'Crown',cowboy:'Cowboy hat',captain:'Captain\'s hat',captainp:'Captain\'s hat and eye patch',bandana:'Bandana and eye patch',patch:'Eye patch',bucket:'Bucket hat',rainhat:'Rain hat'}},WEAR_DEF: Record<string, string>={shirt:'tee',pants:'pants',shoes:'sneakers',hat:'none'};
 export function wearOf(a: Appearance | null,slot: string){const v=a&&a[slot];return WEAR[slot][v]?v:WEAR_DEF[slot]}
 const n6=(v: any,n: number)=>{v=Math.round(+v);return Number.isFinite(v)&&v>=0&&v<n?v:0};
 /** Tidies a saved look: looks from before the creator (2026-12-21) become humans, with the classic eyes (lashes if they
@@ -50,7 +50,9 @@ export const OUTFITS: Record<string, Outfit>={
  royal:{name:'King or queen',wear:{hat:'crown',shirt:'knight',pants:'greaves',shoes:'sabatons'},cols:{topC:'#8f2f6b',botC:'#5a6270',shoeC:'#8f98a6'}},
  cowboy:{name:'Cowboy outfit',wear:{hat:'cowboy',shirt:'vest',pants:'chaps',shoes:'boots'},cols:{topC:'#4d8fd0',botC:'#3d5a98',shoeC:'#8a5a34'}},
  captain:{name:'Pirate captain',wear:{hat:'captainp',shirt:'coat',pants:'pants',shoes:'seaboots'},cols:{topC:'#c8323c',botC:'#3a3a4a',shoeC:'#6b4630'}},
- pirate:{name:'Pirate crew',wear:{hat:'bandana',shirt:'sailor',pants:'pants',shoes:'seaboots'},cols:{topC:'#e8433f',botC:'#3d5a98',shoeC:'#6b4630'}}};
+ pirate:{name:'Pirate crew',wear:{hat:'bandana',shirt:'sailor',pants:'pants',shoes:'seaboots'},cols:{topC:'#e8433f',botC:'#3d5a98',shoeC:'#6b4630'}},
+ fisher:{name:'Fisherman',wear:{hat:'rainhat',shirt:'raincoat',pants:'pants',shoes:'rubber'},cols:{topC:'#ffc93c',botC:'#3d5a98',shoeC:'#2f8f6a'}},
+ angler:{name:'Angler',wear:{hat:'bucket',shirt:'tee',pants:'waders',shoes:'rubber'},cols:{topC:'#e8705b',botC:'#6f8f4a',shoeC:'#5a4636'}}};
 /** Blades that take the sword's place in its sheath (sword.ts). */
 export const SPECIAL_BLADES=['katana','greatsword','cutlass'];
 /** What an enemy wears: what was picked for it, or what goes with its weapon. */

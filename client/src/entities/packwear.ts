@@ -99,3 +99,25 @@ export function sailorTop(g: THREE.Group,col: string){const st=tm(col);add(g,new
 /** Tall sea boots with the top folded over and a gold buckle. */
 export function seaBoot(sk: THREE.Group,m: THREE.Material,col: string){const dk=tm(darker(col,.62));add(sk,SPH,m,0,-.002,.02).scale.set(.083,.066,.155);const so=add(sk,new THREE.CylinderGeometry(.084,.086,.026,16),dk,0,-.05,.015);so.scale.z=1.75;
  add(sk,new THREE.CylinderGeometry(.09,.076,.13,14),m,0,.06,-.035);add(sk,new THREE.CylinderGeometry(.116,.1,.07,16),tm(darker(col,.8)),0,.125,-.035);add(sk,box(.17,.026,.16),dk,0,.03,.02,false);add(sk,box(.055,.045,.02),tm(GOLD),0,.035,.105,false)}
+
+/* ---------- fisherman ---------- */
+/** A soft bucket hat with a band, a couple of lures stuck in it. */
+export function bucketHat(shape: THREE.Group,col: string,h: number){const g=new THREE.Group(),m=two(col),dk=tm(darker(col,.72));g.position.set(0,h*.6,-.02);g.rotation.x=-.08;shape.add(g);
+ add(g,new THREE.CylinderGeometry(.36,.47,.3,26,1,true),m,0,.15,0);add(g,new THREE.SphereGeometry(1,26,8,0,Math.PI*2,0,Math.PI/2),m,0,.295,0).scale.set(.36,.07,.36);add(g,new THREE.CylinderGeometry(.475,.7,.17,30,1,true),m,0,-.055,0,false);
+ ring(g,.462,.026,dk,.045);ring(g,.7,.016,dk,-.14,false);for(const[a,c]of[[.55,'#ff5d5d'],[.85,'#ffc93c']]as const){const l=add(g,SPH,tm(c),Math.sin(a)*.475,.075,Math.cos(a)*.475,false);l.scale.set(.03,.05,.03);l.rotation.z=.4}}
+/** A fisherman's rain hat: a round crown and a brim that's long at the back. */
+export function rainHat(shape: THREE.Group,col: string,h: number){const g=new THREE.Group(),m=two(col),dk=tm(darker(col,.8));g.position.set(0,h*.58,-.02);g.rotation.x=-.12;shape.add(g);
+ add(g,new THREE.SphereGeometry(1,28,14,0,Math.PI*2,0,Math.PI/2),m,0,.02,0).scale.set(.485,.42,.47);const b=new THREE.CylinderGeometry(.475,.68,.13,34,1,true),p=b.attributes.position;for(let i=0;i<p.count;i++)if(p.getY(i)<0){const z=p.getZ(i),k=Math.max(0,-z/.68);p.setZ(i,z*(1+.32*k));p.setY(i,p.getY(i)-.13*k+.07*Math.max(0,z/.68))}b.computeVertexNormals();add(g,b,m,0,-.03,0,false);
+ ring(g,.482,.018,dk,.03);for(let i=0;i<2;i++)add(g,new THREE.TorusGeometry(1,.02,5,24,Math.PI),dk,0,.03,0,false).scale.set(.488,.415,1);const s=g.children[g.children.length-1];s.rotation.y=Math.PI/2;s.scale.set(.472,.415,1)}
+/** A long raincoat in your top colour with a flap, toggles and big pockets. */
+export function raincoat(g: THREE.Group,col: string){const m=tm(col),dk=tm(darker(col,.8)),W=tm('#fffaf0');add(g,new THREE.CylinderGeometry(.22,.268,.37,24),m,0,.575,0);const sk=add(g,new THREE.CylinderGeometry(.268,.325,.2,24,1,true),two(col),0,.3,0);sk.name='';ring(g,.325,.015,dk,.205,false);
+ const c=add(g,new THREE.CylinderGeometry(.13,.215,.09,20),dk,0,.785,0);c.name='';const f=add(g,box(.09,.5,.02),dk,0,.52,.262);f.rotation.x=-.16;for(let i=0;i<4;i++){const y=.7-i*.115,z=.236+i*.0185;const t=add(g,new THREE.CylinderGeometry(.013,.013,.09,8),tm('#8b5a3c'),0,y,z+.028,false);t.rotation.z=Math.PI/2;add(g,SPH,W,.055,y,z+.018,false).scale.set(.014,.014,.01)}
+ for(const e of[-1,1]){const p=add(g,box(.13,.1,.025),dk,e*.165,.36,.245);p.rotation.y=e*.58;p.rotation.x=-.12;const l=add(g,box(.14,.035,.03),m,e*.168,.41,.243,false);l.rotation.y=e*.58}}
+export function raincoatArm(t: THREE.Group,col: string){const m=tm(col);add(t,new THREE.CylinderGeometry(.064,.092,.16,14),m,0,-.2,0);const r=add(t,new THREE.TorusGeometry(.088,.012,6,20),tm(darker(col,.8)),0,-.278,0,false);r.rotation.x=Math.PI/2}
+/** Chest waders: rubber trousers held up by braces, worn over your shirt. */
+export function waderBib(g: THREE.Group,col: string){const m=tm(col),dk=tm(darker(col,.7));add(g,new THREE.CylinderGeometry(.236,.262,.24,24),m,0,.475,0);add(g,SPH,m,0,.37,0).scale.set(.258,.09,.235);const b=add(g,box(.22,.14,.02),m,0,.62,.212);b.rotation.x=-.1;ring(g,.24,.014,dk,.59,false);
+ for(const e of[-1,1]){const s=add(g,box(.04,.3,.02),dk,e*.1,.7,.18,false);s.rotation.x=-.5;const k=add(g,box(.04,.34,.02),dk,e*.1,.68,-.2,false);k.rotation.x=.3;add(g,box(.04,.02,.26),dk,e*.1,.815,-.01,false);add(g,SPH,tm(GOLD),e*.085,.66,.226,false).scale.set(.018,.018,.012)}
+ const p=add(g,box(.12,.085,.02),dk,0,.58,.232,false);p.rotation.x=-.1}
+export function waderLeg(p: THREE.Group,col: string){add(p,new THREE.CylinderGeometry(.104,.122,.3,16),tm(col),0,-.15,0);const r=add(p,new THREE.TorusGeometry(.12,.012,6,18),tm(darker(col,.7)),0,-.29,0,false);r.rotation.x=Math.PI/2}
+/** Plain, shiny rubber boots with a light band at the top. */
+export function rubberBoot(sk: THREE.Group,m: THREE.Material,col: string){add(sk,SPH,m,0,0,.022).scale.set(.084,.068,.152);add(sk,new THREE.CylinderGeometry(.092,.08,.17,16),m,0,.075,-.035);const r=add(sk,new THREE.TorusGeometry(.092,.017,7,20),tm('#fffaf0'),0,.158,-.035);r.rotation.x=Math.PI/2;const so=add(sk,new THREE.CylinderGeometry(.086,.088,.028,16),tm(darker(col,.6)),0,-.05,.015);so.scale.z=1.75;add(sk,SPH,tm('#ffffff'),.035,.045,.1,false).scale.set(.014,.01,.026)}

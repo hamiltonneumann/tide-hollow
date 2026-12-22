@@ -57,6 +57,8 @@ export interface Kit {
   hpMax?: number;
   coins?: number;
   fruit?: number;
+  /** fish in the basket, raw (f:) and cooked (c:), by kind (core/fish.ts) */
+  fish?: Record<string, number>;
 }
 
 /** Your saved profile (save/profile.ts; stored as th_player). */
@@ -94,6 +96,8 @@ export interface Profile extends Kit {
   hpMax?: number;
   /** combat: fruit carried (0 to 5, in one inventory slot) */
   fruit?: number;
+  /** fish in the basket, raw (f:) and cooked (c:), by kind (core/fish.ts) */
+  fish?: Record<string, number>;
   /** player traits: skill points spent on each (hp, str, dex, acc, luck), for good */
   tr?: Record<string, number>;
 }

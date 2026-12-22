@@ -37,6 +37,7 @@ import { dropWaiting } from './thumbs';
 import { JOBS, DISHES, MERC_WK, MAX_WARES, MAX_STOPS, UP_STEP, legs, newWork, type Job, type Move, type Route, type Ware, type Work } from '../area/jobs';
 import { sendHome, myMerc } from '../area/merc';
 import { wareName, openShop } from '../area/shop';
+import { FISH_WARES, POLES, fishName, fishOf, fishPrice, poleOf } from '../core/fish';
 import { bagOf, takeItem } from '../ui/inventory';
 
 type Tool = 'pick' | 'land' | 'paint' | 'water' | 'place' | 'fence' | 'foe' | 'npc' | 'door' | 'chest' | 'zone' | 'start';
@@ -60,11 +61,11 @@ const TOOLS: { k: Tool; n: string; i: string; key: string }[] = [
   { k: 'start', n: 'Player', key: '=', i: '<path d="M6 21V4M6 4l12 4-12 5z" fill="#ff6b5b"/>' },
 ];
 /** Everything a chest or a person can hand over. */
-const GIFTS: [string, string][] = [['', 'Nothing'], ...['sword', 'katana', 'greatsword', 'cutlass', 'dual', 'bow', 'dagger', 'camera', 'map', ...PACKS.map(p => p.item)].map(k => [k, INAME[k] || k] as [string, string]),
+const GIFTS: [string, string][] = [['', 'Nothing'], ...['sword', 'katana', 'greatsword', 'cutlass', 'dual', 'bow', 'dagger', ...POLES.map(p => p.k), 'camera', 'map', ...PACKS.map(p => p.item)].map(k => [k, INAME[k] || k] as [string, string]),
   ...Object.entries(OUTFITS).map(([k, o]) => ['o:' + k, 'Outfit: ' + o.name] as [string, string]),
   ...Object.entries(WEAR).flatMap(([slot, set]) => Object.entries(set).filter(([id]) => WEAR_DEF[slot] !== id).map(([id, n]) => [`w:${slot}:${id}`, 'Clothes: ' + n] as [string, string]))];
 /** What a merchant can trade in: everything above, by its own name. */
-const GOODS: [string, string][] = [...GIFTS.slice(1), ['fruit', INAME.fruit || 'Fruit']];
+const GOODS: [string, string][] = [...GIFTS.slice(1), ['fruit', INAME.fruit || 'Fruit'], ...FISH_WARES.map(k => [k, 'Fish: ' + fishName(k)] as [string, string])];
 const deg = (v: number) => Math.round(v * 180 / Math.PI) + '°', m1 = (v: number) => v + ' m', x1 = (v: number) => '×' + v;
 
 /* ---------- what's open ---------- */
@@ -468,8 +469,8 @@ function jobPanel(b: HTMLElement, d: AreaNpc): void {
   b.append(choose('Purpose', JOBS.map(j => [j.k, j.n + ': ' + j.d.toLowerCase()]), d.work?.job || '', v => now1(() => { d.work = v ? newWork(v as Job) : undefined; }))); const w = d.work; if (!w) return;
   const nr = (label: string, k: 'fee' | 'mins' | 'up' | 'upMax' | 'hp' | 'dmg', lo: number, hi: number) => number(label, w[k], lo, hi, v => { w[k] = Math.round(v); changed(); });
   if (w.job === 'shop') {
-    warePanel(b, 'Sells', w.wares, GOODS, k => ({ k, p: 25 }));
-    b.append(toggle('Buys from players', w.buying, v => now1(() => { w.buying = v; if (v && !w.buys.length) w.buys = w.wares.filter(q => !/:/.test(q.k)).map(q => ({ k: q.k, p: Math.floor(q.p / 2) })); }))); if (w.buying) { warePanel(b, 'Buys', w.buys, GOODS.filter(([k]) => !/:/.test(k)), k => ({ k, p: Math.floor((priceOf(w, k) ?? 20) / 2) })); if (w.buys.some(q => (priceOf(w, q.k) ?? 1e9) < q.p)) b.append(el('p', '', 'Careful: they pay more for something than they sell it for, so players could make endless coins.')); }
+    warePanel(b, 'Sells', w.wares, GOODS, k => ({ k, p: fishPrice(k) || poleOf(k)?.p || 25 }));
+    b.append(toggle('Buys from players', w.buying, v => now1(() => { w.buying = v; if (v && !w.buys.length) w.buys = w.wares.filter(q => !/:/.test(q.k)).map(q => ({ k: q.k, p: Math.floor(q.p / 2) })); }))); if (w.buying) { warePanel(b, 'Buys', w.buys, GOODS.filter(([k]) => fishOf(k) || !/:/.test(k)), k => ({ k, p: fishPrice(k) || Math.floor((priceOf(w, k) ?? 20) / 2) })); const rest = FISH_WARES.filter(k => !w.buys.some(q => q.k === k)); if (rest.length && w.buys.length + rest.length <= MAX_WARES) b.append(button('Buys every fish', () => now1(() => { w.buys.push(...rest.map(k => ({ k, p: fishPrice(k) }))); }))); if (w.buys.some(q => (priceOf(w, q.k) ?? 1e9) < q.p)) b.append(el('p', '', 'Careful: they pay more for something than they sell it for, so players could make endless coins.')); }
   }
   if (w.job === 'cook') warePanel(b, 'Menu', w.wares, Object.entries(DISHES).map(([k, q]) => [k, q.n]), k => ({ k, p: DISHES[k].p, hp: DISHES[k].hp, en: DISHES[k].en }), true);
   if (w.job === 'heal') b.append(nr('Price to heal (0 = free)', 'fee', 0, 99999));

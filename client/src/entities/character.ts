@@ -1,7 +1,7 @@
 // Characters: building an islander (toy head, printed face, hair, clothes), Thomas and older looks,
 // poses and animation (walk, swim, sit, jumps, swings, emotes) and what they hold.
 // Moved out of main.ts unchanged (migration phase 2); strict types come in a later pass.
-import { knightTop, knightArm, knightLeg, sabaton, helm, crown, cowboyHat, cowboyTop, cowboyArm, chaps, cowboyBoot, captainHat, bandana, eyePatch, pirateCoat, pirateArm, sailorTop, seaBoot } from './packwear';
+import { knightTop, knightArm, knightLeg, sabaton, helm, crown, cowboyHat, cowboyTop, cowboyArm, chaps, cowboyBoot, captainHat, bandana, eyePatch, pirateCoat, pirateArm, sailorTop, seaBoot, bucketHat, rainHat, raincoat, raincoatArm, waderBib, waderLeg, rubberBoot } from './packwear';
 import { packByItem, packByWorn, type PackDef } from '../core/packs';
 import * as THREE from 'three';
 import { clamp, lerp } from '../core/util';
@@ -17,6 +17,8 @@ import { kickUp, spark, floatAt } from './critters';
 import { mapMesh } from '../ui/islandmap';
 import { PERMIT } from '../world/permits';
 import type { Char } from '../core/types';
+import { poleMesh } from './fishing';
+import { poleOf } from '../core/fish';
 import { SW, swordPose, swordStance, swordOnBack, swordOnBack2, restPose, swordMesh, katanaMesh, greatswordMesh, cutlassMesh, setBlade, bowMesh, arrowMesh, bowPose, bowString, GUARD_POSE } from './sword';
 
 export const HR=.42;
@@ -130,7 +132,7 @@ export function buildChar(a: any,name?: string | undefined): any{
   if(nPants)for(const wy of[-.18,-.125]){/* ninja pants: cloth wraps round the shins */const wr=mesh(new THREE.TorusGeometry(.091,.013,6,16),dk(a.botC),false);wr.rotation.x=Math.PI/2;wr.rotation.z=.15;wr.position.y=wy;p.add(wr)}
   if(hak){/* hakama: wide pleated legs that fall almost to the ground */cuff.visible=false;cuff.castShadow=false;const w=mesh(new THREE.CylinderGeometry(.098,.142,.29,14),bot);w.position.y=-.15;p.add(w);
    for(const q of[-.55,0,.55]){const f=mesh(new THREE.BoxGeometry(.012,.27,.014),dk(a.botC),false);f.position.set(Math.sin(q)*.122,-.15,Math.cos(q)*.122);f.rotation.set(-.15*Math.cos(q),q,0);p.add(f)}}
-  if(wearOf(a,'pants')==='greaves')knightLeg(p);else if(wearOf(a,'pants')==='chaps')chaps(p,s);
+  if(wearOf(a,'pants')==='greaves')knightLeg(p);else if(wearOf(a,'pants')==='chaps')chaps(p,s);else if(wearOf(a,'pants')==='waders')waderLeg(p,a.botC);
   const sk=new THREE.Group();sk.position.set(0,-.335,.05);sk.scale.setScalar(1.22);p.add(sk);
   if(wearOf(a,'shoes')==='dress'){/* dress shoes: a slim polished upper on a thin dark sole, small heel, nothing else (simple and clean) */const sc=a.shoeC==='#fbf6ec'?'#3b2a2e':a.shoeC,up=mesh(SPH,tm(sc));up.scale.set(.08,.058,.16);up.position.set(0,-.005,.01);sk.add(up);
    const so=mesh(new THREE.CylinderGeometry(.084,.086,.022,18),tm('#2a1d22'));so.scale.set(1,1,1.85);so.position.set(0,-.045,.015);sk.add(so);const hl=mesh(new THREE.BoxGeometry(.1,.035,.05),tm('#2a1d22'));hl.position.set(0,-.045,-.105);sk.add(hl);
@@ -138,7 +140,7 @@ export function buildChar(a: any,name?: string | undefined): any{
   else if(wearOf(a,'shoes')==='sandals'){/* straw sandals over a white split-toe sock, with a coloured strap */const sock=mesh(SPH,W);sock.scale.set(.074,.056,.13);sk.add(sock);const ank=mesh(new THREE.CylinderGeometry(.066,.07,.09,12),W);ank.position.set(0,.05,-.035);sk.add(ank);
    const so=mesh(new THREE.CylinderGeometry(.094,.094,.034,18),tm('#e3b565'));so.scale.set(1,1,1.72);so.position.set(0,-.045,.005);sk.add(so);const rim=mesh(new THREE.TorusGeometry(.094,.009,6,22),tm('#b98638'),false);rim.rotation.x=Math.PI/2;rim.scale.set(1,1.72,1);rim.position.set(0,-.03,.005);sk.add(rim);
    for(const e of[-1,1]){const st=mesh(new THREE.BoxGeometry(.026,.02,.13),shoe);st.position.set(e*.038,.03,.055);st.rotation.set(.42,-e*.5,0);sk.add(st)}}
-  else if(wearOf(a,'shoes')==='sabatons')sabaton(sk);else if(wearOf(a,'shoes')==='boots')cowboyBoot(sk,shoe,a.shoeC);else if(wearOf(a,'shoes')==='seaboots')seaBoot(sk,shoe,a.shoeC);
+  else if(wearOf(a,'shoes')==='sabatons')sabaton(sk);else if(wearOf(a,'shoes')==='boots')cowboyBoot(sk,shoe,a.shoeC);else if(wearOf(a,'shoes')==='seaboots')seaBoot(sk,shoe,a.shoeC);else if(wearOf(a,'shoes')==='rubber')rubberBoot(sk,shoe,a.shoeC);
   else if(wearOf(a,'shoes')==='tabi'){/* ninja tabi: a soft split-toe boot that rises over the ankle, on a thin dark sole */
    const up=mesh(SPH,shoe);up.scale.set(.082,.072,.15);sk.add(up);const ank=mesh(new THREE.CylinderGeometry(.078,.084,.1,14),shoe);ank.position.set(0,.06,-.035);sk.add(ank);
    const so=mesh(new THREE.CylinderGeometry(.084,.086,.02,18),tm('#1c1820'));so.scale.set(1,1,1.8);so.position.set(0,-.05,.005);sk.add(so);
@@ -178,7 +180,8 @@ export function buildChar(a: any,name?: string | undefined): any{
   const ob=mesh(new THREE.TorusGeometry(.262,.03,8,26),robe);ob.rotation.x=Math.PI/2;ob.position.y=.44;lower.add(ob);
   const crest=mesh(new THREE.CylinderGeometry(.052,.052,.02,18),gold);crest.rotation.x=Math.PI/2;crest.position.set(0,.6,.262);lower.add(crest);const c2=mesh(new THREE.CylinderGeometry(.024,.024,.024,12),top,false);c2.rotation.x=Math.PI/2;c2.position.set(0,.6,.264);lower.add(c2);
   for(let k=0;k<7;k++){const q=(k+.5)/7*Math.PI*2,pl=new THREE.Group();pl.position.set(Math.sin(q)*.255,.4,Math.cos(q)*.255);pl.rotation.set(0,q,0);const b=mesh(new THREE.BoxGeometry(.185,.15,.028),top);b.position.set(0,-.06,.012);b.rotation.x=-.24;pl.add(b);const t=mesh(new THREE.BoxGeometry(.187,.02,.034),gold,false);t.position.set(0,-.125,.028);t.rotation.x=-.24;pl.add(t);lower.add(pl)}}
- else if(kni)knightTop(lower,a.topC);else if(cow)cowboyTop(lower,a.topC);else if(cap)pirateCoat(lower,a.topC);else if(wearOf(a,'shirt')==='sailor')sailorTop(lower,a.topC);
+ else if(kni)knightTop(lower,a.topC);else if(cow)cowboyTop(lower,a.topC);else if(cap)pirateCoat(lower,a.topC);else if(wearOf(a,'shirt')==='sailor')sailorTop(lower,a.topC);else if(wearOf(a,'shirt')==='raincoat')raincoat(lower,a.topC);
+ if(wearOf(a,'pants')==='waders')waderBib(lower,a.botC);
  else if(!bu){const neck=mesh(new THREE.TorusGeometry(.12,.024,8,18),dk(a.topC));neck.rotation.x=Math.PI/2;neck.position.y=.79;lower.add(neck)}
  else{/* suit (hamilton: blazer vibe, tie that really stands out): the jacket is your top colour with darker lapels, a white shirt shows in a V, a bold outlined tie down the middle, white collar and cuffs, a pocket square */
   const Wsh=tm('#fbf6ec'),jc=new THREE.Color(a.topC),warm=jc.r>.6&&jc.g<.45,tie=tm(warm?'#f2b705':'#d9213b'),lap=dk(a.topC);
@@ -203,7 +206,7 @@ export function buildChar(a: any,name?: string | undefined): any{
   if(kim){/* wide hanging sleeves */const w=mesh(new THREE.CylinderGeometry(.066,.115,.24,12),top);w.scale.set(.8,1,1.15);w.position.y=-.17;t.add(w);const h=mesh(new THREE.TorusGeometry(.112,.012,6,18),tm('#fbf6ec'),false);h.rotation.x=Math.PI/2;h.scale.set(.8,1.15,1);h.position.y=-.288;t.add(h)}
   if(gi&&!kim){const wr=mesh(new THREE.CylinderGeometry(.058,.058,.05,10),dk(a.topC));wr.position.y=-.29;t.add(wr)}
   const sl=mesh(new THREE.CylinderGeometry(.074,.07,.14,10),top);sl.position.y=-.05;t.add(sl);
-  if(kni)knightArm(t,s);if(cow)cowboyArm(t,a.topC);if(cap)pirateArm(t,a.topC);
+  if(kni)knightArm(t,s);if(cow)cowboyArm(t,a.topC);if(cap)pirateArm(t,a.topC);if(wearOf(a,'shirt')==='raincoat')raincoatArm(t,a.topC);
   if(bu){const cf=mesh(new THREE.CylinderGeometry(.058,.058,.05,10),tm('#fbf6ec'));cf.position.y=-.29;t.add(cf)}
   t.add(mitten(handM,-.36,.098));lower.add(p);return p});
  const pd=packByWorn(a.pack);if(pd){/* the backpack you wear (core/packs.ts) */const bc=tm(pd.main),bd=tm(pd.dark),pk=new THREE.Group();pk.position.set(0,.57+(pd.scale[1]-1)*.06,-.25-(pd.scale[2]-1)*.09);pk.scale.set(...pd.scale);lower.add(pk);packGear(pk,pd);
@@ -212,9 +215,9 @@ export function buildChar(a: any,name?: string | undefined): any{
   const sx=bu?.165:.1;/* in a suit the straps sit wider so the lapels and tie show */for(const s of[-1,1]){const st=mesh(new THREE.BoxGeometry(.045,.035,.32),bd);st.position.set(s*sx,.8,-.04);lower.add(st);const fr=mesh(new THREE.BoxGeometry(.045,.24,.025),bd);fr.position.set(s*sx,.66,Math.sqrt(Math.max(.001,.215**2-sx*sx))+.01);fr.rotation.x=.12;lower.add(fr)}}
  // head
  const head=new THREE.Group();head.position.y=.845*h+.345;head.scale.setScalar(.82);/* smaller heads (hamilton) *//* a little gap under the head, halfway between floating and resting */rig.add(head);
- const hat=wearOf(a,'hat'),hood=hat==='ninja',kab=hat==='kabuto'||hat==='helm',tall=['spiky','quiff','twinbuns','bun','swoop','curly','messy'].includes(a.hair),hd=buildHead(['kasa','cowboy','crown','captain','captainp','bandana'].includes(hat)&&tall?{...a,hair:'crop'}:a,{hood:hood||kab}),shape=hd.shape;head.add(shape);/* a human with hair, or an animal (heads.ts) */
+ const hat=wearOf(a,'hat'),hood=hat==='ninja',kab=hat==='kabuto'||hat==='helm',tall=['spiky','quiff','twinbuns','bun','swoop','curly','messy'].includes(a.hair),hd=buildHead(['kasa','cowboy','crown','captain','captainp','bandana','bucket','rainhat'].includes(hat)&&tall?{...a,hair:'crop'}:a,{hood:hood||kab}),shape=hd.shape;head.add(shape);/* a human with hair, or an animal (heads.ts) */
  if(hood)ninjaHood(shape,a.accC||ACCENT_DEF);/* the hood covers the hair and ears */
- if(hat==='kabuto')kabuto(shape,a.topC);if(hat==='helm')helm(shape,a.topC,TW,TH,TD);if(hat==='crown')crown(shape,TH);if(hat==='cowboy')cowboyHat(shape,a.topC,TH);if(hat==='kasa')kasa(shape);if(hat==='captain'||hat==='captainp')captainHat(shape,a.topC,TH);if(hat==='bandana')bandana(shape,a.race||'human',a.topC);if(hat==='captainp'||hat==='bandana'||hat==='patch')eyePatch(shape,a.race||'human');
+ if(hat==='kabuto')kabuto(shape,a.topC);if(hat==='helm')helm(shape,a.topC,TW,TH,TD);if(hat==='crown')crown(shape,TH);if(hat==='cowboy')cowboyHat(shape,a.topC,TH);if(hat==='kasa')kasa(shape);if(hat==='captain'||hat==='captainp')captainHat(shape,a.topC,TH);if(hat==='bucket')bucketHat(shape,a.topC,TH);if(hat==='rainhat')rainHat(shape,a.topC,TH);if(hat==='bandana')bandana(shape,a.race||'human',a.topC);if(hat==='captainp'||hat==='bandana'||hat==='patch')eyePatch(shape,a.race||'human');
  const fm=hd.fm,face=fm('n'),grinF=fm('grin');grinF.visible=false;
  let tag=null;/* names no longer float over heads: they ride on the speech bubble instead */
  const swd=swordOnBack(lower,!!a.pack);swd.back.visible=!!a.sword;/* the sheath shows while you own a sword */
@@ -441,6 +444,7 @@ export function itemMesh(k: string){const g=new THREE.Group();
  if(k==='bow'){const b=bowMesh();g.add(b);const ar=arrowMesh();ar.rotation.x=Math.PI/2;ar.visible=false;b.add(ar);b.userData.arrow=ar;g.userData.strs=b.userData.strs;g.userData.arrow=ar;g.userData.bow=b}
  if(k==='dagger'){const d=swordMesh(true);d.scale.setScalar(.55);d.rotation.z=Math.PI/2;d.position.set(0,-.08,-.05);g.add(d)}
  if(k==='dual'){for(const s of[-1,1]){const sw=swordMesh(true);sw.rotation.set(0,s*.35,Math.PI/2);sw.position.set(s*.08,-.06,-.1);g.add(sw)}}
+ if(poleOf(k))g.add(poleMesh(k));
  if(k==='cutlass'){const sw=cutlassMesh();sw.rotation.z=Math.PI/2;sw.position.set(0,-.06,-.1);g.add(sw)}
  if(k==='greatsword'){const sw=greatswordMesh();sw.rotation.z=Math.PI/2;sw.position.set(0,-.06,-.1);g.add(sw)}
  if(k==='katana'){const sw=katanaMesh();sw.rotation.z=Math.PI/2;sw.position.set(0,-.06,-.1);g.add(sw)}
