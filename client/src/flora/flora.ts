@@ -9,6 +9,7 @@ import { Grass } from './grass';
 import { bushG, plantBushes, showBushes } from './bushes';
 import { blocks } from './lawn';
 import { FU } from './shader';
+import { view } from '../camera/view';
 
 const phone = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
 /** From lightest to fullest: the share of blades drawn, how far the grass reaches, and how near a tree gets its detailed model. */
@@ -45,7 +46,7 @@ export function floraTick(dt: number): void {
   if (!on) return;
   if ((check -= dt) <= 0) { check = .25; const s = signature(); if (s !== seen) { seen = s; const b = blocks(); grass.refresh(b); showBushes(b); } }
 
-  const q = LEVELS[level], title = game.mode === 'title' || !game.me;
+  const q = LEVELS[level], title = game.mode === 'title' || !game.me && !view.focus;
   FU.uTime.value = game.T % 3600;
   const a = .7 + Math.sin(game.T * .011) * .5 + Math.sin(game.T * .037) * .2; // the wind wanders, and picks up in rain and storms
   FU.uWindDir.value.set(Math.cos(a), Math.sin(a));
@@ -54,7 +55,8 @@ export function floraTick(dt: number): void {
   FU.uSunDir.value.copy(sun.position).sub(sun.target.position).normalize();
   FU.uSunCol.value.copy(sun.color).multiplyScalar(sun.intensity);
 
-  if (title) { const l = SH.list[SH.i % SH.list.length]; if (l && l.l) center.set(l.l[0], 0, l.l[2]); else center.set(0, 0, 0); } else center.copy(game.me!.pos);
+  if (view.focus) center.set(view.focus.x, view.focus.y, view.focus.z);
+  else if (title) { const l = SH.list[SH.i % SH.list.length]; if (l && l.l) center.set(l.l[0], 0, l.l[2]); else center.set(0, 0, 0); } else center.copy(game.me!.pos);
   FU.uCenter.value.copy(center);
   FU.uRadius.value = title ? q.radius + 6 : q.radius; FU.uThin.value = q.thin;
   FU.uTall.value = title ? 1 : 1 - .72 * (camF.top || 0); // it lies low while you place something, so the grid and outline show

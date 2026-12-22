@@ -22,6 +22,7 @@ import { closeMap } from '../ui/islandmap';
 import { openModal, closeModals } from '../ui/modals';
 import { NET, joinOnline } from '../net/room';
 import type { Kit } from '../core/types';
+import { titleShown } from '../area/explore';
 
 /* ---------- flow ---------- */
 export function hideGameUI(){cancelPlacing();clearBagDrag();if(typeof tGhost!=='undefined'&&tGhost)tGhost.g.visible=false;$('#bRot').classList.add('hide');closeMap();toggleBag(false);toggleEmotes(false);['#hud','#side','#act','#tools','#eqChip','#clock','#bubble','#chatBar'].forEach(s=>$(s).classList.add('hide'));for(const s of says)s.d.remove();says.length=0;sticks.L=null;$('#stickL').classList.add('hide')}
@@ -35,7 +36,7 @@ export function verCheck(){if(!NET.on||!MY_VER)return;fetch('/?vc='+Date.now(),{
  if(game.mode==='title'&&!rowing)location.reload();else if(!verTold){verTold=true;toast('A new version of Tidehollow is ready. Leave the island to update.')}}).catch(()=>{})}
 setInterval(verCheck,5*60000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')verCheck()});
-export function showTitle(){game.mode='title';setTimeout(verCheck,300);rowFree();hideGameUI();$('#title').classList.remove('hide');$('#gid').textContent=NET.on?'':'(offline demo)';
+export function showTitle(){game.mode='title';titleShown();setTimeout(verCheck,300);rowFree();hideGameUI();$('#title').classList.remove('hide');$('#gid').textContent=NET.on?'':'(offline demo)';
  if(!game.island){if(!loadTitleTown())loadIsland({code:'DEMO',name:'',seed:hash('demo'+Date.now()%7),items:[],title:true},true);shotsMake()}
  ['#tNew','#tJoin','#tAcct'].forEach(s=>$(s).classList.add('hide'));
  if(!signedIn())return showAcct();

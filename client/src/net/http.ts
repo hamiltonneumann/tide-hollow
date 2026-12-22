@@ -30,5 +30,5 @@ export async function apiCall<T = any>(path: string, body?: unknown): Promise<T>
 }
 
 /** The WebSocket address of an island's room. */
-export const roomUrl = (code: string): string =>
-  (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + '/ws/' + code;
+export const roomUrl = (code: string, area = ''): string =>
+  (location.protocol === 'https:' ? 'wss:' : 'ws:') + '//' + location.host + '/ws/' + code + (area ? '?area=' + encodeURIComponent(area) : '');

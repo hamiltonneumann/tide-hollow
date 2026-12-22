@@ -13,6 +13,7 @@ import { HALLR, DOCK_L, dockW, groundY, isSwim, onDock } from '../world/terrain'
 import { pmOn } from '../world/permits';
 import { homeDoorNear } from '../world/rooms';
 import { allHomes } from '../town/roles';
+import { AREA } from '../area/state';
 
 
 export const sm=(t: number)=>t*t*(3-2*t),V2=new THREE.Vector3();
@@ -61,6 +62,7 @@ export function updateFade(dt: number){dt=Math.min(.1,dt||.016);const want=new S
 export function updateCam(dt: number){updateFade(dt);{const on=!!game.indoor&&game.mode==='play'&&!!game.me&&(game.P.eq==='camera'&&game.me.c.camT>2.1||!!game.me.sit&&!(game.hall&&game.hall.phase==='meet'));/* only once you look through the lens, or sit down (the seated camera sees all around) */for(const g of[game.roomG,game.hallG])if(g&&g.userData.shut)g.userData.shut.visible=on&&g.parent&&(g===(game.RM===HALLR?game.hallG:game.roomG))}{const sh=!game.indoor;if(stage.sun.castShadow!==sh)stage.sun.castShadow=sh}/* no sun shadows inside homes (hamilton: glitchy) */if(game.me&&game.me.sit&&game.mode==='play'&&game.P.eq!=='camera'&&!(game.hall&&game.hall.phase==='meet')){seatCam(dt);return}if(game.indoor&&game.me&&game.mode==='play'&&game.P.eq!=='camera'&&!(game.hall&&game.hall.phase==='meet')){roomCam(dt);return}
  if(stage.cam.view&&stage.cam.view.enabled&&!(game.thomas&&game.thomas.talk>0)){stage.cam.clearViewOffset();if(game.thomas)game.thomas.camUp=0}/* talk shot shifts the picture down; undo it after */
  if(!Number.isFinite(stage.cam.position.x+stage.cam.position.y+stage.cam.position.z))stage.cam.position.set(0,30,58);/* never let a bad number blank the screen for good */
+ if(game.mode==='maker'){if(view.maker)view.maker(stage.cam,dt);return}
  if(game.mode==='title'){if(titleCam(dt))return;const a=game.T*.06;camT.set(Math.cos(a)*58,30,Math.sin(a)*58);stage.cam.position.lerp(camT,1-Math.exp(-dt*2));stage.cam.lookAt(0,0,0);return}
  if(game.mode==='intro')return;
  if(game.hall&&game.hall.phase==='meet'&&game.mode==='play'&&game.me){hallCam(dt);return}
@@ -92,8 +94,10 @@ export function updateCam(dt: number){updateFade(dt);{const on=!!game.indoor&&ga
   const lk=sm(view.low),h=view.aimYaw,fx=Math.sin(h),fz=Math.cos(h),rx=-Math.cos(h),rz=Math.sin(h),a=sm(view.aim),cp=Math.cos(view.aimPitch),sp=Math.sin(view.aimPitch);
   const D=lerp(3.4,2.4,a),Hh=lerp(1.8,1.12,a)-sp*1.1*a,side=-lerp(.35,.85,a);
   LT.set(p.x-fx*D*cp+rx*side,p.y+Hh,p.z-fz*D*cp+rz*side);LL.set(p.x+fx*14*cp+rx*side*.5,p.y+1.4+14*sp,p.z+fz*14*cp+rz*side*.5);
-  camT.lerp(LT,lk);camL.lerp(LL,lk)}stage.cam.position.lerp(camT,view.camSnap?1:1-Math.exp(-dt*(view.aim>.5?18:10)));view.camSnap=false;/* lower, looking across the island (hamilton's tuning, 2026-12-06) */
+  camT.lerp(LT,lk);camL.lerp(LL,lk)}if(AREA.on)overHills(camT,camL);stage.cam.position.lerp(camT,view.camSnap?1:1-Math.exp(-dt*(view.aim>.5?18:10)));view.camSnap=false;/* lower, looking across the island (hamilton's tuning, 2026-12-06) */
  if(view.camShake>0){view.camShake-=dt;const k=view.camShake*.9;camL.x+=(Math.random()-.5)*k;camL.y+=(Math.random()-.5)*k}stage.cam.lookAt(camL);if(view.hook)view.hook(stage.cam)}
+/* in an area the ground can rise between the camera and you: lift the camera until it sees over the top */
+function overHills(C: THREE.Vector3,T: THREE.Vector3){let up=0;for(let i=0;i<=8;i++){const t=i/8*.85,x=C.x+(T.x-C.x)*t,z=C.z+(T.z-C.z)*t,y=C.y+(T.y-C.y)*t,need=groundY(x,z)+1.1*(1-t)+.25-y;if(need>0)up=Math.max(up,need/(1-t))}C.y+=Math.min(up,16)}
 export const dragging=()=>false;
 export const angWrap=(a: number)=>Math.atan2(Math.sin(a),Math.cos(a));
 /* the player leads (hamilton): as you run, the camera swings gently round behind the way you're heading.

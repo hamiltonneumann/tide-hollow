@@ -1,0 +1,89 @@
+// The world maker, end to end: hamilton's editor builds, saves and publishes an area; another player visits it from their
+// island, fights what was placed there and comes home; and nobody else can open or save anything.
+import { test, expect, type Browser, type Page } from '@playwright/test';
+
+const API = 'http://127.0.0.1:8787';
+const call = async (path: string, body: object) => { const r = await fetch(API + path, { method: 'POST', body: JSON.stringify(body) }); return { status: r.status, ...(await r.json() as any) }; };
+
+/** A signed-in page. An id starting p_e2e keeps it as the player id, and p_e2emaker is in MAKER_IDS (playwright.config.ts). */
+async function signedIn(browser: Browser, pid: string, name: string) {
+  const { data } = await call('/api/login', { guest_id: pid });
+  await call('/api/profile', { token: data.token, username: name });
+  const ctx = await browser.newContext({ viewport: { width: 900, height: 600 } }), page = await ctx.newPage(), errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
+  await page.addInitScript((s) => { if (!localStorage.getItem('th_sess')) localStorage.setItem('th_sess', JSON.stringify(s)); }, { pid: data.player_id, token: data.token, username: name, google: false });
+  await page.goto('/?debug');
+  await expect(page.locator('#bNew')).toBeVisible();
+  return { ctx, page, errors, token: data.token as string };
+}
+const made = (page: Page) => page.evaluate(() => { const d = (window as any).thMaker.doc(); return { objs: d.objs.length, foes: d.foes.length, npcs: d.npcs.length, start: d.start }; });
+
+test.describe.configure({ timeout: 240_000 }); // drawn without a graphics card, so give it room
+
+test('world maker: build, undo, test and publish', async ({ browser }) => {
+  const { ctx, page, errors } = await signedIn(browser, 'p_e2emaker', 'Builder');
+  await page.click('#bMaker');
+  await page.locator('.mkst button').first().click();
+  await expect(page.locator('#mkRail')).toBeVisible();
+  const top = () => page.evaluate(() => Math.max(...(window as any).thMaker.AREA.h));
+  const flat = await top();
+  await page.mouse.move(420, 300); await page.mouse.down(); await page.waitForTimeout(1500); await page.mouse.up();
+  expect(await top()).toBeGreaterThan(flat + .5);
+  await page.keyboard.press('Control+z');
+  expect(await top()).toBeCloseTo(flat, 3);
+  await page.click('[data-tool=place]'); await page.mouse.click(420, 300);
+  await page.click('[data-tool=foe]'); await page.mouse.click(580, 260);
+  await page.selectOption('#mkBody select >> nth=0', 'bow'); await page.selectOption('#mkBody select >> nth=1', '0');
+  await page.click('[data-tool=npc]'); await page.mouse.click(560, 460); await page.fill('#mkBody input[type=text]', 'Juniper');
+  await page.click('[data-tool=start]'); await page.mouse.click(500, 560);
+  await expect.poll(() => made(page)).toMatchObject({ objs: 1, foes: 1, npcs: 1 });
+  expect((await made(page)).start.z).not.toBe(0);
+  expect(await page.evaluate(() => { const f = (window as any).thMaker.doc().foes[0]; return [f.k, f.rs]; })).toEqual(['bow', 0]);
+  // try it out: a real player among the real enemies, then back to building
+  await page.click('#mkTop button:text-is("Test")'); await page.click('#mkAsk button:text-is("From the start")');
+  await expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return [D.game.mode, D.foes.length, D.foes[0]?.wk].join(); })).toBe('play,1,bow');
+  await page.click('#mkPlay');
+  await expect(page.locator('#mkRail')).toBeVisible();
+  await page.click('#mkTop button:text-is("Publish")'); await page.click('#mkAsk button:text-is("Publish")');
+  await expect(page.locator('#mkTop .st')).toHaveText('Published');
+  expect(errors).toEqual([]);
+  await ctx.close();
+});
+
+test('areas: another player visits, fights, and comes home; only the maker can edit', async ({ browser }) => {
+  const maker = (await call('/api/login', { guest_id: 'p_e2emaker' })).data.token;
+  await call('/api/profile', { token: maker, username: 'Builder' });
+  const foe = { k: 'sword', n: 1, rad: 0, hp: 60, walk: 0, see: 2 }, id = 'e2earea1', old = await call('/api/maker/get', { token: maker, id });
+  const doc = { name: 'Test Dell', blurb: 'For testing', listed: true, start: { x: 0, z: 0, r: 0 }, foes: [{ ...foe, i: 'foeback01', x: 0, z: 10, rs: 2 }, { ...foe, i: 'foegone01', x: 14, z: 0, rs: 0 }], objs: [{ i: 'boulder01', k: 'boulder', x: -6, z: 0 }] };
+  expect((await call('/api/maker/publish', { token: maker, id, doc, rev: old.data?.rev || 0 })).ok).toBe(true);
+
+  const { ctx, page, errors, token } = await signedIn(browser, 'p_e2evisitor', 'Visitor');
+  await expect(page.locator('#bMaker')).toBeHidden();
+  for (const p of ['list', 'get', 'save', 'publish', 'delete']) expect((await call('/api/maker/' + p, { token, id, doc, rev: 0 })).status).toBe(403);
+
+  await page.click('#bNew'); await page.locator('#bCreate').click();
+  await expect(async () => {
+    for (const sel of ['#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) { const b = page.locator(sel).last(); if (await b.count()) await b.click({ timeout: 8000 }).catch(() => {}); }
+    await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 }); await expect(page.locator('.modal:visible')).toHaveCount(0, { timeout: 1000 });
+  }).toPass({ timeout: 60_000 });
+  await page.click('#bExplore'); await page.locator(`[data-area="${id}"]`).click();
+  await expect.poll(() => page.evaluate(() => (window as any).thDebug.foes.length)).toBe(2);
+
+  // beat both: one comes back after its 2 seconds, the other never does
+  const beat = async (n: number) => {
+    await page.evaluate((n) => { const D = (window as any).thDebug, f = D.foes[n], me = D.game.me; f.hp = 1; f.wait = 99; f.tgt = null; me.pos.set(f.pos.x - Math.sin(f.yaw) * 1.6, me.pos.y, f.pos.z - Math.cos(f.yaw) * 1.6); me.yaw = f.yaw; }, n);
+    if (!await page.evaluate(() => !!(window as any).thDebug.game.me.c.swIn)) await page.keyboard.press('Digit1');
+    await expect.poll(() => page.evaluate(() => !!(window as any).thDebug.game.me.c.swIn)).toBe(true);
+    await expect(async () => { await page.evaluate((n) => { const D = (window as any).thDebug, f = D.foes[n], me = D.game.me; if (f.st !== 'dead') { me.pos.set(f.pos.x - Math.sin(f.yaw) * 1.6, me.pos.y, f.pos.z - Math.cos(f.yaw) * 1.6); me.yaw = f.yaw; f.hp = 1; } }, n); await page.keyboard.press('KeyE'); await expect.poll(() => page.evaluate((n) => (window as any).thDebug.foes[n].st, n), { timeout: 2500 }).toBe('dead'); }).toPass({ timeout: 30_000 });
+  };
+  await beat(1); await beat(0);
+  await page.evaluate(() => { const me = (window as any).thDebug.game.me; me.pos.set(-20, me.pos.y, -20); });
+  await expect.poll(() => page.evaluate(() => (window as any).thDebug.foes[0].st), { timeout: 30_000 }).not.toBe('dead');
+  expect(await page.evaluate(() => (window as any).thDebug.foes[1].st)).toBe('dead');
+
+  await page.click('#bExplore'); await page.locator('.arow.home').click();
+  await expect.poll(() => page.evaluate(() => (window as any).thDebug.foes.length)).not.toBe(2);
+  expect(errors).toEqual([]);
+  await ctx.close();
+});

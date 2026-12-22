@@ -10,7 +10,7 @@ const NPC_NOTES = { thomas: ["Lost: one sunny nap spot. Last seen by the dock. R
 //   (all data goes through the Google Sheets Apps Script API)
 // - /ws/<CODE>: live room for one island, run by the Island Durable Object
 import { DurableObject } from 'cloudflare:workers';
-import { GN, GO, GCODE, GNAME, packGround, unpackGround, rotOf, clean, normCode, TOKEN_DAYS, b64u, hmac, signToken, verifyToken, appFromRow, isAdmin, memberFromRow, lookRow } from './lib.js';
+import { GN, GO, GCODE, GNAME, packGround, unpackGround, rotOf, clean, normCode, TOKEN_DAYS, b64u, hmac, signToken, verifyToken, appFromRow, isAdmin, memberFromRow, lookRow, isMaker, AREA_ID, AREA_MAX, areaHead } from './lib.js';
 
 const DROP_LIFE_MS = 5 * 60e3;
 const MAX_PLAYERS = 4;
@@ -138,12 +138,28 @@ export default {
         const r = await box(pid).fetch('https://mail/' + mm[1], { method: 'POST', body: JSON.stringify({ id: String(b.id || '') }) });
         return json(await r.json());
       }
+      // areas built in the world maker. Players see the published ones; only accounts in MAKER_IDS can change anything
+      const atlas = (op, b) => env.ATLAS.get(env.ATLAS.idFromName('atlas')).fetch('https://atlas/' + op, { method: 'POST', body: JSON.stringify(b || {}) });
+      if (p === '/api/areas') return json(await (await atlas('public')).json());
+      const mk = p.match(/^\/api\/maker\/(me|list|get|save|publish|unpublish|delete|versions|restore)$/);
+      if (mk && req.method === 'POST') {
+        if (+(req.headers.get('content-length') || 0) > AREA_MAX * 3) return json({ ok: false, error: 'too_big' }, 413);
+        const b = await body(req), pid = await verifyToken(env, b.token);
+        if (!pid) return json({ ok: false, error: 'signed out' }, 401);
+        if (mk[1] === 'me') return json({ ok: true, data: { maker: isMaker(env, pid) } });
+        if (!isMaker(env, pid)) return json({ ok: false, error: 'not_maker' }, 403);
+        delete b.token;
+        const r = await atlas(mk[1], b);
+        return json(await r.json(), r.status);
+      }
       const w = p.match(/^\/ws\/([A-Za-z0-9-]+)$/);
       if (w) {
         if (req.headers.get('upgrade') !== 'websocket') return json({ ok: false, error: 'expected websocket' }, 426);
         const code = normCode(w[1]);
         if (!CODE_RE.test(code)) return json({ ok: false, error: 'bad code' }, 400);
-        return env.ISLAND.get(env.ISLAND.idFromName(WORLD + code)).fetch(req);
+        const area = url.searchParams.get('area') || '';
+        if (area && !AREA_ID.test(area)) return json({ ok: false, error: 'bad area' }, 400);
+        return env.ISLAND.get(env.ISLAND.idFromName(WORLD + code + (area ? ':a:' + area : ''))).fetch(req); // each island's players share their own copy of an area
       }
       if (p.startsWith('/api/')) return json({ ok: false, error: 'not found' }, 404);
       return env.ASSETS.fetch(req);
@@ -164,6 +180,16 @@ export class Island extends DurableObject {
     this.drops = [];  // items set down on the ground: shared, live only while someone is on the island
     this.dirty = false;
     this.loading = null;
+    this.area = null;         // {id, doc} when this room is an area rather than the island itself: nothing is built or saved there
+  }
+
+  /** A room in an area: the island's members (for bans) and the area as it's published right now. */
+  async loadArea(code, id) {
+    const [ok, r] = await Promise.all([this.load(code), this.env.ATLAS.get(this.env.ATLAS.idFromName('atlas')).fetch('https://atlas/doc', { method: 'POST', body: JSON.stringify({ id }) }).then(q => q.json())]);
+    if (!ok) return 'no_island';
+    if (!r.ok) return 'no_area';
+    this.area = { id, doc: r.data.doc }; this.items = []; this.drops = [];
+    return '';
   }
 
   async load(code) {
@@ -193,7 +219,13 @@ export class Island extends DurableObject {
     server.accept();
     const fail = (error) => { server.send(JSON.stringify({ t: 'error', error })); server.close(4000, error); return new Response(null, { status: 101, webSocket: client }); };
     if (this.players.size >= MAX_PLAYERS) return fail('full');
-    if (!this.island) {
+    const area = new URL(req.url).searchParams.get('area') || '';
+    if (area) {
+      if (!this.area || this.players.size === 0) { // an empty room picks up the newest version
+        try { this.loading = this.loading || this.loadArea(code, area); const bad = await this.loading; this.loading = null; if (bad) return fail(bad); }
+        catch (e) { this.loading = null; return fail('load_failed'); }
+      }
+    } else if (!this.island) {
       try { this.loading = this.loading || this.load(code); const ok = await this.loading; this.loading = null; if (!ok) return fail('no_island'); }
       catch (e) { this.loading = null; return fail('load_failed'); }
     }
@@ -258,6 +290,14 @@ export class Island extends DurableObject {
       this.players.set(ws, me);
       const oldHost = this.hostId();
       let intro_needed = true;
+      if (this.area) {
+        if (this.roleOf(id) === 'banned') { this.players.delete(ws); this.send(ws, { t: 'error', error: 'banned' }); return ws.close(4006, 'banned'); }
+        me.ready = true;
+        this.send(ws, { t: 'welcome', island: this.island, area: this.area, items: [], drops: this.liveDrops(), owner: this.island.owner, players: this.list(), host: this.hostId(), tzo: this.hostTzo(), now: Date.now(), you: id, intro_needed: false });
+        this.others(ws, { t: 'join', player: this.pub(me) });
+        if (oldHost !== this.hostId()) this.others(null, { t: 'host', host: this.hostId(), tzo: this.hostTzo() });
+        return;
+      }
       const seenKey = 'seen:' + this.island.code + ':' + id, seen = await this.ctx.storage.get(seenKey);
       const visit = sheets(this.env, 'visit', { island_code: this.island.code, player_id: id }).then(v => {
         if (v.member) this.members.set(id, memberFromRow(v.member)); // fresh from the sheet, so a hand-edited ban or unban counts
@@ -294,6 +334,7 @@ export class Island extends DurableObject {
       return;
     }
     if (!p || !p.ready) return;
+    if (this.area && !['look', 'stats', 'chat', 'mailping', 'drop', 'pick', 'foe'].includes(m.t)) return; // no building in an area
     switch (m.t) {
       case 'sign': { // place / edit / remove a sign; saved with the island
         const txt = s => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -379,7 +420,7 @@ export class Island extends DurableObject {
       }
       case 'foe': { // shared enemies (co-op): the lowest-slot player runs them and sends their state and actions; others send their hits. Passed along, small and stamped with the sender
         const s = JSON.stringify(m); if (s.length > 1500) break;
-        this.others(ws, { t: 'foe', e: m.e, s: m.s, h: m.h, a: m.a, by: p.id });
+        this.others(ws, { t: 'foe', e: m.e, s: m.s, o: m.o, h: m.h, a: m.a, by: p.id });
         break;
       }
       case 'hall': this.onHall(ws, p, m); break;
@@ -559,10 +600,11 @@ export class Island extends DurableObject {
       if (this.hall.vote) this.tryResolve();
     }
     const newHost = this.hostId();
-    if (newHost && newHost !== oldHost) { this.others(null, { t: 'host', host: newHost, tzo: this.hostTzo() }); this.log(newHost, 'host_key', 'from ' + p.id); }
-    this.log(p.id, 'leave', p.name);
+    if (newHost && newHost !== oldHost) { this.others(null, { t: 'host', host: newHost, tzo: this.hostTzo() }); if (!this.area) this.log(newHost, 'host_key', 'from ' + p.id); }
+    if (!this.area) this.log(p.id, 'leave', p.name);
     this.ctx.waitUntil(sheets(this.env, 'savePlayer', { player_id: p.id, username: p.name, level: p.level, xp: p.xp }).catch(() => {}));
     const online = this.list().length;
+    if (this.area) { if (online === 0) this.drops = []; return; }
     if (online === 0) { this.drops = []; this.hall = null; if (this.civicT) this.ctx.waitUntil(this.saveCivic()); this.ctx.waitUntil(this.save('last_player_left', 0)); }
     else this.ctx.waitUntil(sheets(this.env, 'setOnline', { island_code: this.island.code, players_online: online }).catch(() => {}));
   }
@@ -775,4 +817,46 @@ export class Mailbox extends DurableObject {
   }
 }
 
-
+/* ---------- the atlas: every area built in the world maker ----------
+   a:<id> what's on the list, d:<id> the draft being worked on, p:<id> what players visit, v:<id>:<time> earlier published
+   versions, t:<id> the last draft of a deleted area. One object holds them all; the Worker checks who's asking first. */
+const VERSIONS_KEPT = 10, AREAS_MAX = 100;
+export class Atlas extends DurableObject {
+  async fetch(req) {
+    const op = new URL(req.url).pathname.slice(1), b = await req.json().catch(() => ({})), st = this.ctx.storage;
+    const ok = data => json({ ok: true, data }), no = (error, code = 400) => json({ ok: false, error }, code);
+    const all = async () => [...(await st.list({ prefix: 'a:' })).values()].sort((x, y) => y.at - x.at);
+    if (op === 'public') return ok((await all()).filter(a => a.pub && a.pub.listed).map(a => ({ id: a.id, name: a.pub.name, blurb: a.pub.blurb })));
+    if (op === 'list') return ok(await all());
+    const id = String(b.id || '');
+    if (!AREA_ID.test(id)) return no('bad_id');
+    if (op === 'doc') { const doc = await st.get('p:' + id); return doc ? ok({ doc }) : no('no_area', 404); }
+    const a = await st.get('a:' + id);
+    if (op === 'save' || op === 'publish') {
+      const doc = b.doc;
+      if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return no('bad_doc');
+      if (JSON.stringify(doc).length > AREA_MAX) return no('too_big', 413);
+      if (a && a.rev !== b.rev && !b.force) return json({ ok: false, error: 'conflict', rev: a.rev, at: a.at }, 409); // changed somewhere else since it was opened
+      if (!a && (await all()).length >= AREAS_MAX) return no('too_many');
+      const now = Date.now(), head = areaHead(doc), n = { id, name: head.name, rev: (a ? a.rev : 0) + 1, at: now, pub: a ? a.pub : null };
+      if (op === 'publish') {
+        n.pub = { ...head, at: now };
+        const old = [...(await st.list({ prefix: 'v:' + id + ':' })).keys()];
+        if (old.length >= VERSIONS_KEPT) await st.delete(old.slice(0, old.length - VERSIONS_KEPT + 1));
+        await st.put({ ['p:' + id]: doc, ['v:' + id + ':' + now]: doc });
+      }
+      await st.put({ ['a:' + id]: n, ['d:' + id]: doc });
+      return ok(n);
+    }
+    if (!a) return no('no_area', 404);
+    if (op === 'get') return ok({ ...a, doc: await st.get('d:' + id) });
+    if (op === 'unpublish') { a.pub = null; await st.put('a:' + id, a); await st.delete('p:' + id); return ok(a); }
+    if (op === 'delete') {
+      const doc = await st.get('d:' + id); await st.put('t:' + id, { ...a, doc, gone: Date.now() });
+      await st.delete(['a:' + id, 'd:' + id, 'p:' + id, ...(await st.list({ prefix: 'v:' + id + ':' })).keys()]); return ok({});
+    }
+    if (op === 'versions') return ok([...(await st.list({ prefix: 'v:' + id + ':' })).keys()].map(k => +k.split(':')[2]).reverse());
+    if (op === 'restore') { const doc = await st.get('v:' + id + ':' + (+b.at || 0)); return doc ? ok({ doc }) : no('no_version', 404); }
+    return no('not found', 404);
+  }
+}

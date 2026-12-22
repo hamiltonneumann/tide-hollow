@@ -27,7 +27,11 @@ function bushGeometry(seed: number): THREE.BufferGeometry {
 }
 
 export interface Bush { x: number; z: number; s: number; rot: number; variant: number; tint: number; shown: boolean }
-const MAX = 34;
+/** The most an island grows, and the most an area can hold. */
+const MAX = 34, ROOM_FOR = 400;
+/** An area's bushes stand exactly where they were placed. */
+let placed = false;
+export function placeBushes(list: Omit<Bush, 'shown'>[]): void { placed = true; bushes = list.slice(0, ROOM_FOR).map(b => ({ ...b, shown: false })); }
 /** This island's bushes, whether or not they're showing right now. */
 export let bushes: Bush[] = [];
 export const bushG = new THREE.Group();
@@ -36,7 +40,7 @@ const meshes: THREE.InstancedMesh[] = [];
 /** Picks this island's spots: mostly round the edge of the lawn and beside trees, often in twos and threes. */
 export function plantBushes(seed: number): void {
   const r = mulberry(seed ^ 0xb05e5), trees = game.trees.filter((t: any) => !t.palm);
-  bushes = [];
+  bushes = []; placed = false;
   const add = (x: number, z: number) => {
     if (bushes.length < MAX && lawnAt(x, z) > .9 && !bushes.some(b => Math.hypot(b.x - x, b.z - z) < .8))
       bushes.push({ x, z, s: .6 + r() * .55, rot: r() * 6.28, variant: r() < .5 ? 0 : 1, tint: .92 + r() * .16, shown: false });
@@ -54,14 +58,14 @@ export function showBushes(list: Block[]): void {
   if (!meshes.length) {
     const mat = floraMat({ wind: .16, windH: 1.2, leaf: .8 }, 0xffffff, 1.15);
     for (const v of [0, 1]) {
-      const m = new THREE.InstancedMesh(bushGeometry(700 + v * 31), mat, MAX);
+      const m = new THREE.InstancedMesh(bushGeometry(700 + v * 31), mat, ROOM_FOR);
       m.setColorAt(0, new THREE.Color()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
       meshes.push(m); bushG.add(m);
     }
   }
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), C = new THREE.Color(), n = [0, 0];
   for (const b of bushes) {
-    b.shown = !game.treeEd.rm.includes(Math.floor(b.x) + ',' + Math.floor(b.z)) && lawnAt(b.x, b.z) > .9 && !blocked(list, b.x, b.z, .55 * b.s);
+    b.shown = placed || !game.treeEd.rm.includes(Math.floor(b.x) + ',' + Math.floor(b.z)) && lawnAt(b.x, b.z) > .9 && !blocked(list, b.x, b.z, .55 * b.s);
     if (!b.shown) continue;
     const m = meshes[b.variant], i = n[b.variant]++;
     m.setMatrixAt(i, M.compose(new THREE.Vector3(b.x, landY(b.x, b.z) - .08, b.z), Q.setFromAxisAngle(UP, b.rot), new THREE.Vector3(b.s, b.s, b.s)));

@@ -4,7 +4,8 @@ import { test, expect, type Page, type Browser } from '@playwright/test';
 
 async function open(page: Page, path = '/') {
   const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('pageerror', (e) => { errors.push(e.message); console.log('page error:', e.message); });
+  page.on('websocket', (ws) => { ws.on('close', () => console.log('socket closed:', new URL(ws.url()).pathname)); ws.on('socketerror', (e) => console.log('socket error:', e)); });
   // keep the tests offline from Google
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
   await page.goto(path);
@@ -12,7 +13,7 @@ async function open(page: Page, path = '/') {
 }
 
 async function signUp(page: Page, name: string) {
-  await expect(page.locator('#aName')).toBeVisible();
+  await expect(page.locator('#aName')).toBeVisible({ timeout: 60_000 }); // a second player loads while the first one's game is drawing on the same machine
   await page.fill('#aName', name);
   await page.keyboard.press('Enter');
   await expect(page.locator('#bNew')).toBeVisible();
@@ -30,7 +31,11 @@ async function arrive(page: Page) {
     await expect(page.locator('#custom')).toBeHidden({ timeout: 1000 });
     await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 });
     await expect(page.locator('.modal:visible')).toHaveCount(0, { timeout: 1000 });
-  }).toPass({ timeout: 60_000 });
+  }).toPass({ timeout: 60_000 }).catch(async (e) => {
+    // say what was on screen: the CI log is often all there is to go on
+    const seen = await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 500)).catch(() => 'page gone');
+    throw new Error(`${(e as Error).message}\n\nOn screen: ${seen}`);
+  });
 }
 
 async function newIsland(page: Page) {
@@ -64,7 +69,7 @@ test('sign up, make an island, play, leave and rejoin', async ({ page }) => {
 });
 
 async function player(browser: Browser, name: string, path = '/') {
-  const ctx = await browser.newContext({ viewport: { width: 1000, height: 600 } });
+  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } });
   const page = await ctx.newPage();
   const net = { binIn: 0, binOut: 0, kinds: new Set<string>() };
   page.on('websocket', (ws) => {
@@ -77,7 +82,7 @@ async function player(browser: Browser, name: string, path = '/') {
 }
 
 test('two players meet on one island', async ({ browser }) => {
-  test.setTimeout(240_000); // two browsers on a software renderer are slow on CI
+  test.setTimeout(360_000); // two browsers on a software renderer are slow on CI
   const A = await player(browser, 'Alpha');
   await newIsland(A.page);
   const code = await A.page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('th_islands') || '{}')).find((k) => k !== 'DEMO'));
@@ -155,7 +160,7 @@ test('sword: draw, sneak up behind a stranger and strike', async ({ browser }) =
 });
 
 test('co-op: two players see and fight the same strangers', async ({ browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   const A = await player(browser, 'Hosta', '/?debug');
   await newIsland(A.page);
   const code = await A.page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('th_islands') || '{}')).find((k) => k !== 'DEMO'));
@@ -190,7 +195,7 @@ test('co-op: two players see and fight the same strangers', async ({ browser }) 
 });
 
 test('player traits: level up, spend skill points by holding Spend', async ({ browser }) => {
-  const ctx = await browser.newContext({ viewport: { width: 1000, height: 600 } }); const page = await ctx.newPage();
+  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }); const page = await ctx.newPage();
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
   await page.goto('/?debug');

@@ -4,11 +4,12 @@
   "main": "src/index.js",
   "compatibility_date": "2025-11-01",
   "assets": { "directory": "../dist" },
-  "durable_objects": { "bindings": [{ "name": "ISLAND", "class_name": "Island" }, { "name": "MAILBOX", "class_name": "Mailbox" }] },
+  "durable_objects": { "bindings": [{ "name": "ISLAND", "class_name": "Island" }, { "name": "MAILBOX", "class_name": "Mailbox" }, { "name": "ATLAS", "class_name": "Atlas" }] },
   // Workers AI: Thomas chats through it (no API key needed; billed to the Cloudflare account, free daily allowance)
   "ai": { "binding": "AI" },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Island"] }, { "tag": "v2", "new_sqlite_classes": ["Mailbox"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Island"] }, { "tag": "v2", "new_sqlite_classes": ["Mailbox"] }, { "tag": "v3", "new_sqlite_classes": ["Atlas"] }],
   // Google OAuth Web client id (public, not a secret). Empty = username-only accounts.
-  "vars": { "GOOGLE_CLIENT_ID": "308725205781-q7vkfgvt5rsnclaidptdv2ve33dtshtn.apps.googleusercontent.com" }
+  // MAKER_IDS: player ids (the player_id column of the Players tab) allowed to open the world maker, separated by commas. Empty = nobody.
+  "vars": { "GOOGLE_CLIENT_ID": "308725205781-q7vkfgvt5rsnclaidptdv2ve33dtshtn.apps.googleusercontent.com", "MAKER_IDS": "" }
   // Secrets (set in Cloudflare, never in this file): SHEETS_URL, SHEETS_SECRET
 }

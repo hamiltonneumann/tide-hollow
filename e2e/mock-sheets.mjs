@@ -13,6 +13,8 @@ function act(a, d) {
     case 'login': {
       const s = d.google_sub || d.username;
       if (DB.acc[s]) return { player_id: DB.acc[s], created: false };
+      // a guest id starting p_e2e keeps it as the player id, so a test can sign in as an account named in MAKER_IDS
+      const fixed = /^guest:(p_e2e[a-z0-9]+)$/.exec(s); if (fixed) { DB.acc[s] = fixed[1]; return { player_id: fixed[1], created: true }; }
       let pid = 'p_'; for (let i = 0; i < 8; i++) pid += pick('abcdefghijklmnopqrstuvwxyz');
       DB.acc[s] = pid; return { player_id: pid, created: true };
     }

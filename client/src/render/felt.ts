@@ -7,7 +7,9 @@ import { shapeF, near } from '../world/terrain';
 import { cellC } from '../entities/player';
 import { buildMailbox } from '../world/rooms';
 import { floraReset } from '../flora/flora';
-import { islandG, setDockPose, wake } from '../world/island';
+import { AREA } from '../area/state';
+import { buildArea } from '../area/build';
+import { islandG, setDockPose, wake, water } from '../world/island';
 import { makeGrid, makeTerrain, buildDock, polar, tree, palm } from '../world/grid';
 
 /* ---------- felted wool world (island only; characters stay plain) ---------- */
@@ -20,6 +22,7 @@ export function feltify(root: THREE.Object3D){root.updateMatrixWorld(true);const
 // Each island's layout comes from its seed: same island code = same trees for everyone.
 export function buildIsland(seed: number){
  clearGroup(islandG);game.colliders=[];game.trees=[];game.drops=[];game.mark=null;for(const id in game.houses)game.houses[id].lab.remove();game.houses={};for(const id in game.npcHouses)game.npcHouses[id].lab.remove();game.npcHouses={};game.hall=null;if(game.townhall)game.townhall.lab.remove();game.townhall=null;game.pathMesh=null;game.pathSet=new Set();game.gOv=new Map();game.objList=[];game.objKey='';game.bridges=[];game.fenceMap=new Map();game.fenceG=null;game.fenceCols=[];game.treeEd={rm:[],add:[]};game.civic={th:null,thReady:false};
+ if(AREA.on){buildArea();return}water.visible=true;
  const r=mulberry(seed);game.S={a:r()*6.28,b:r()*6.28,c:r()*6.28};
  /* the old white foam disc is gone: it sat over the whole island and washed out ponds. The sea shader draws foam from the real depth now */
  makeGrid();islandG.add(makeTerrain());/* the ground is a 1 m grid now (grass, sand, path, sea), drawn as one painted mesh */

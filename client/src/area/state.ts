@@ -1,0 +1,69 @@
+// Areas: places hamilton builds in the world maker. This leaf module holds the area you're in right now (if any), so the
+// ground, movement, combat and camera code can ask about it without importing the rest of the area code.
+import { GN, GO } from '../world/ground';
+import type * as THREE from 'three';
+import type { AreaDoc, AreaNpc } from './doc';
+
+/** A flat or sloping surface to walk on, above the ground: a platform or a flight of steps. Half sizes; the top rises from y0 to y1 along its length (u). */
+export interface Deck { x: number; z: number; c: number; s: number; hu: number; hv: number; y0: number; y1: number }
+
+/** Something standing in the area right now. */
+export interface Live {
+  id: string; sig: string; kind: 'obj' | 'npc' | 'door' | 'chest' | 'zone'; g: THREE.Object3D; x: number; z: number;
+  /** Puts it back on the ground after the ground moved. */
+  seat: () => void;
+  gone: () => void;
+  tick?: (t: number) => void;
+  /** Its size, for hiding small things far away. */
+  r: number;
+}
+export interface LiveNpc extends Live { d: AreaNpc; c: any; pos: THREE.Vector3; yaw: number; sit: any; talk: number }
+
+export const AREA = {
+  /** True while an area (not an island) is the ground under your feet. */
+  on: false,
+  doc: null as AreaDoc | null,
+  /** The area's id on the server; empty while it's only being tested. */
+  id: '',
+  /** Goes up whenever the area's enemies need setting out again. */
+  rev: 0,
+  /** Trying it out from the maker: nothing is sent, and leaving goes back to the maker. */
+  test: false,
+  /** Building in the maker with the working light on: always a bright late morning. */
+  lit: false,
+  /** What leaving does while testing. */
+  leave: null as null | (() => void),
+  /** Ground height at every cell corner, in metres. */
+  h: new Float32Array((GN + 1) * (GN + 1)),
+  /** Ground kind of every cell (the G_ codes in terrain.ts). */
+  g: new Uint8Array(GN * GN),
+  /** Water surface height over every cell, or NO_WATER. The sea isn't in here. */
+  w: new Float32Array(GN * GN),
+  /** The same, spread one cell past its edge so the water meets the bank (area/build.ts settleLakes). This is the one that's drawn and swum in. */
+  wd: new Float32Array(GN * GN).fill(-99),
+  decks: [] as Deck[],
+};
+export const NO_WATER = -99, SEA_Y = -.45;
+/** How far from the middle you can walk or swim. */
+export const AREA_EDGE = 46;
+/** Steeper than this (metres up per metre along) and you can't walk up it. */
+export const MAX_SLOPE = 1.25;
+/** The biggest step up you take without jumping. */
+export const STEP_UP = .55;
+
+/** The water surface at a spot (a lake's, or the sea's where there is one), or NO_WATER. */
+export function waterAt(x: number, z: number): number {
+  const i = Math.floor(x) + GO, j = Math.floor(z) + GO, sea = AREA.doc && AREA.doc.sea ? SEA_Y : NO_WATER;
+  return i < 0 || j < 0 || i >= GN || j >= GN ? sea : Math.max(sea, AREA.wd[j * GN + i]);
+}
+/** The top of the platform or steps at a spot, or null. */
+export function deckY(x: number, z: number): number | null {
+  let top: number | null = null;
+  for (const d of AREA.decks) {
+    const dx = x - d.x, dz = z - d.z, u = dx * d.c - dz * d.s, v = dx * d.s + dz * d.c;
+    if (Math.abs(u) > d.hu || Math.abs(v) > d.hv) continue;
+    const y = d.y0 + (d.y1 - d.y0) * (u / d.hu + 1) / 2;
+    if (top === null || y > top) top = y;
+  }
+  return top;
+}
