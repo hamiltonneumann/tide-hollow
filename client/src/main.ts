@@ -113,7 +113,7 @@ function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.m
  fishTick(dt);
  if(game.mode==='custom'&&game.me)animChar(game.me.c,dt,false);
  if(game.island&&game.mode!=='title')updateBots(dt);
- if(game.island)updateThomas(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);areaTick(dt);boatsTick(dt);shipTick(dt);voyageTick();updateDrops(dt);updateMarker();updateHall(dt);updateHouses(dt);updateTOD();if(game.me)lamp.position.set(game.me.pos.x,game.me.pos.y+2.4,game.me.pos.z+.8);
+ if(game.island)updateThomas(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);areaTick(dt);boatsTick(dt);shipTick(dt);voyageTick(dt);updateDrops(dt);updateMarker();updateHall(dt);updateHouses(dt);updateTOD();if(game.me)lamp.position.set(game.me.pos.x,game.me.pos.y+2.4,game.me.pos.z+.8);
  missionTick();roomTick();if(flies.length&&game.thomas&&game.me)updateFlies(dt);
  updateParts(dt);critTick(dt);objTick(dt);wxTick(dt);thomasSync(dt);
  NET.tick();syncFriends(dt);updateCam(dt);floraTick(dt);updateSays(dt);renderPassport(dt);

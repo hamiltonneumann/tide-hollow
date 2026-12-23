@@ -15,9 +15,11 @@ export const camp = (name: string) => ({ name, blurb: 'For testing', listed: tru
 
 /** Puts a player on the ship's deck beside Sailor Sam (or on the dock), without the walk there. The page needs ?debug. */
 export const stand = (page: Page, where: 'deck' | 'dock') => page.evaluate((u) => { const g = (window as any).thDebug.game, d = g.dock; g.me.pos.x = d.x + u * d.c; g.me.pos.z = d.z - u * d.s; g.me.wx = g.me.wz = 0; }, where === 'deck' ? 19.2 : 8);
-/** Goes aboard and asks Sam for a place. */
+/** Skips Sailor Sam's duel: he already knows this player. */
+export const befriend = (page: Page) => page.evaluate(() => { (window as any).thDebug.game.P.samPal = true; });
+/** Goes aboard and asks Sam for a place, as a friend of his. */
 export async function callTrip(page: Page, id: string) {
-  await stand(page, 'deck');
+  await befriend(page); await stand(page, 'deck');
   await expect(async () => { await page.keyboard.press('KeyE'); await expect(page.locator('#mSail')).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 40_000 });
   await page.locator(`[data-sail="${id}"]`).click();
 }

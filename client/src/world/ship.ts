@@ -43,7 +43,7 @@ function build(): THREE.Group {
   const p = catalogue().pirateship, q = p.make!(p.c!, mulberry(7), { i: 'ship', k: 'pirateship', x: 0, z: 0 } as AreaObj), [r0, r1] = q.userData.rig as [number, number];
   const parts = [...q.children], g = new THREE.Group(), rig = new THREE.Group(), pl = new THREE.Group(); rig.add(...parts.slice(r0, r1)); pl.add(parts[parts.length - 1]);
   plank = slim(pl); MOOR.rig = slim(rig); g.add(slim(q), MOOR.rig, plank); g.scale.setScalar(SIZE); tickSails = t => p.tick?.(g, t);
-  const c = slimChar(buildChar(fixApp(wearOutfit({ race: 'human', eyes: 0, mouth: 1, hair: 'crop', hairC: '#f7f1e3', skin: SKIN[2] }, 'pirate')), 'Sailor Sam'));
+  const c = slimChar(buildChar({ ...fixApp(wearOutfit({ race: 'human', eyes: 0, mouth: 1, hair: 'crop', hairC: '#f7f1e3', skin: SKIN[2] }, 'pirate')), sword: true, kat: 'cutlass' }, 'Sailor Sam'));
   c.g.scale.multiplyScalar(1 / SIZE); c.g.position.set(SAM_AT.x, DECK, SAM_AT.z); g.add(c.g); sam = { c, pos: new THREE.Vector3(), name: 'Sailor Sam' };
   scene.add(g); return g;
 }

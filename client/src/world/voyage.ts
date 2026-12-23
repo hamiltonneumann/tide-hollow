@@ -16,6 +16,7 @@ import { toast, V } from '../entities/critters';
 import { sfx } from '../audio/sound';
 import { onDeck } from './moor';
 import { moored, sam, samDist, shipLeaves } from './ship';
+import { armCrew, duelTick, dueling, nextPage, startDuel, stopDuel } from './duel';
 
 /** A trip being called: who asked for it, where to, and the ids of everyone aboard. */
 interface Voyage { by: string; name: string; area: string; title: string; who: string[] }
@@ -33,7 +34,7 @@ const aboard = (): boolean => !!game.me && !AREA.on && onDeck(game.me.pos.x, gam
 export function voyageReset(v: Voyage | null = null): void { trip = v; told = false; sailed.clear(); }
 export function sailMsg(m: any): void {
   if (m.op === 'no') { toast(m.why === 'busy' ? 'Someone is already planning a trip' : 'Sam can\'t find that place any more'); void loadPlaces(); return; }
-  if (m.op === 'go') { trip = null; closeModals(); toast('Setting sail for ' + m.title + '!'); shipLeaves(); travel(m.area); return; }
+  if (m.op === 'go') { trip = null; stopDuel(); closeModals(); toast('Setting sail for ' + m.title + '!' + armCrew()); shipLeaves(); travel(m.area); return; }
   if (m.op === 'left') { trip = null; for (const id of m.who) sailed.add(id); toast(names(m.names) + ' set sail for ' + m.title); shipLeaves(); return; }
   const was = trip; trip = m.v;
   if (trip && !was) { sfx('blip3', 1); if (trip.by !== myId()) toast(trip.name + ' is off to ' + trip.title + '! Hop aboard the pirate ship to go too.'); }
@@ -45,6 +46,7 @@ const LINES = ['Ahoy! Where shall we sail?', 'The wind is just right. Pick a pla
 const row = (id: string, title: string, sub: string) => `<button class="arow" data-sail="${esc(id)}" type="button"><b>${esc(title)}</b><small>${esc(sub)}</small></button>`;
 function showPlaces(): void { $('#sailList').innerHTML = places().map(a => row(a.id, a.name, a.blurb)).join('') || '<p class="muted">No places on Sam\'s map yet. Check back soon!</p>'; }
 function talk(): void {
+  if (!trip && !game.hall && !game.P.samPal) { startDuel(talk); return; } // first he makes sure you can fight
   if (!NET.on) { sayOver(sam, 'The sea is too quiet for a trip. Adventures need the online game.'); return; }
   if (game.hall) { sayOver(sam, 'Let\'s wait until the town meeting is over.'); return; }
   if (!trip) { const others = game.party.length > 1; $('#sailSay').textContent = LINES[Math.floor(Math.random() * LINES.length)] + (others ? ' Your friends will hear about it and can hop aboard.' : ''); showPlaces(); openModal('mSail'); void loadPlaces().then(showPlaces); return; }
@@ -53,6 +55,7 @@ function talk(): void {
 }
 function setSail(): void { if (aboard()) NET.send({ t: 'sail', op: 'go' }); else toast('Hop back aboard to set sail'); }
 export function samTarget(): AreaTarget | null {
+  if (dueling()) return game.paused ? null : { area: true, nohit: true, label: 'next', act: nextPage };
   return game.me && !game.me.sit && !game.indoor && !game.hp && samDist() < 2.6 ? { area: true, nohit: true, label: trip && trip.by === myId() ? 'set sail' : 'talk to Sailor Sam', act: talk } : null;
 }
 $('#sailList').addEventListener('click', e => { const b = (e.target as Element).closest<HTMLElement>('[data-sail]'); if (b) { closeModals(); NET.send({ t: 'sail', op: 'call', area: b.dataset.sail }); } });
@@ -61,7 +64,7 @@ $('#sailOff').onclick = () => NET.send({ t: 'sail', op: 'off' });
 
 /* ---------- the notice everyone sees while a trip is being called ---------- */
 function notice(): void {
-  const on = !!trip && game.mode === 'play' && !AREA.on && !game.hall && !game.mapOpen, box = $('#sailBar'); let sig = '';
+  const on = !!trip && game.mode === 'play' && !AREA.on && !game.hall && !game.mapOpen && !dueling(), box = $('#sailBar'); let sig = '';
   if (on && trip) {
     const mine = trip.by === myId(), here = aboard(), crew = names(trip.who.map(nameOf)).replace(/^you/, 'You');
     const line = mine ? here ? 'Aboard: ' + crew : 'Hop back aboard to set sail' : here ? `You're aboard! ${trip.name} sets sail when everyone is ready.` : `${trip.name} is going on an adventure. Board the ship to go too!`;
@@ -72,11 +75,11 @@ function notice(): void {
 }
 /** Three dots over Sam when you come near, like anyone else worth talking to. */
 function dots(): void {
-  const e = $('#samTag'), d = samDist(), on = d < 12 && game.mode === 'play' && !game.paused && !game.mapOpen && game.P.eq !== 'camera'; if (on && sam) V.set(sam.pos.x, sam.pos.y + 2.15, sam.pos.z).project(cam);
+  const e = $('#samTag'), d = samDist(), on = d < 12 && !dueling() && game.mode === 'play' && !game.paused && !game.mapOpen && game.P.eq !== 'camera'; if (on && sam) V.set(sam.pos.x, sam.pos.y + 2.15, sam.pos.z).project(cam);
   e.classList.toggle('hide', !on || V.z > 1 || V.y > .8 /* not under the boxes at the top */); if (!on) return; const t = d < 2.6 ? '…' : 'Sailor Sam'; if (e.textContent !== t) e.textContent = t; e.classList.toggle('dots', d < 2.6);
   e.style.left = (V.x * .5 + .5) * gW() + 'px'; e.style.top = (-V.y * .5 + .5) * gH() + 'px';
 }
-export function voyageTick(): void {
+export function voyageTick(dt: number): void {
   if (!AREA.on && game.island && game.mode !== 'title' && NET.on) { const on = moored() && aboard(); if (on !== told) { told = on; NET.send({ t: 'sail', op: 'aboard', on }); } }
-  notice(); dots();
+  duelTick(dt); notice(); dots();
 }

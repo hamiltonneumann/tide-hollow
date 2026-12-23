@@ -172,6 +172,40 @@ test('sword: draw, sneak up behind a stranger and strike', async ({ browser }) =
   await ctx.close();
 });
 
+test('duel: Sailor Sam gives you a cutlass, teaches each move, and only then takes you sailing', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { ctx, page, errors } = await player(browser, 'Rookie', '/?debug&plants=0');
+  await newIsland(page); await publish('e2ecamp3', camp('Duel Bay'));
+  const who = page.locator('#duelWho'), next = page.locator('#duelNext'), P = () => page.evaluate(() => { const p = (window as any).thDebug.game.P; return { cut: p.inv.filter((k: string) => k === 'cutlass').length, hp: p.hp ?? 100, pal: !!p.samPal, wear: p.wear?.cutlass?.length | 0 }; });
+  const ready = async (title: string) => { await expect(next).toHaveText('I\'m ready', { timeout: 40_000 }); await page.waitForTimeout(700); await next.click(); await expect(who).toContainText(title); };
+  // does a move again and again until Sam moves on to his next page
+  const until = async (move: () => Promise<void>) => { for (let i = 0; i < 80 && !await next.isVisible(); i++) await move(); await expect(next).toBeVisible(); };
+  await stand(page, 'deck');
+  await expect(async () => { await page.keyboard.press('KeyE'); await expect(who).toHaveText('Sailor Sam', { timeout: 2000 }); }).toPass({ timeout: 40_000 });
+  await expect(page.locator('#mSail')).toBeHidden();
+  for (const t of ['take this cutlass', 'duel me']) { await page.waitForTimeout(700); await next.click(); await expect(page.locator('#duelTxt')).toContainText(t); }
+  expect((await P()).cut).toBe(1);
+  await page.waitForTimeout(700); await next.click();
+  await ready('1 of 5: Shield');
+  // standing there does nothing for you: Sam hits, but it costs no health
+  await expect(page.locator('#duelTxt')).toContainText('He got you'); await expect(page.locator('#duelPips .on')).toHaveCount(0); expect((await P()).hp).toBe(100);
+  await page.keyboard.down('KeyE'); await expect(next).toBeVisible({ timeout: 60_000 }); await page.keyboard.up('KeyE');
+  await ready('2 of 5: Energy'); await until(async () => { await page.keyboard.press('KeyE'); await page.waitForTimeout(60); });
+  await ready('3 of 5: Attack'); await until(async () => { await page.keyboard.press('KeyE'); await page.waitForTimeout(150); });
+  await ready('4 of 5: Jump dodge'); await until(async () => { await page.keyboard.press('Space'); await page.waitForTimeout(250); });
+  await ready('5 of 5: Jump attack'); expect((await P()).pal).toBe(false);
+  await until(async () => { await page.keyboard.press('Space'); await page.waitForTimeout(150); await page.keyboard.press('KeyE'); await page.waitForTimeout(900); });
+  // friends now: he explains sailing, then opens his list
+  await expect(page.locator('#duelTxt')).toContainText('friends');
+  for (let i = 0; i < 5; i++) { await page.waitForTimeout(700); await next.click(); }
+  await expect(page.locator('#mSail')).toBeVisible(); await expect(page.locator('#duelCard')).toBeHidden();
+  expect(await P()).toEqual({ cut: 1, hp: 100, pal: true, wear: 0 });
+  await page.locator('[data-sail="e2ecamp3"]').click(); await landed(page, 'Duel Bay');
+  expect((await P()).cut).toBe(1);
+  expect(errors).toEqual([]);
+  await ctx.close();
+});
+
 test('co-op: friends board the ship, sail together and fight the same strangers; whoever stays ashore stays home', async ({ browser }) => {
   test.setTimeout(360_000);
   const A = await player(browser, 'Hosta', '/?debug&plants=0');
@@ -198,6 +232,8 @@ test('co-op: friends board the ship, sail together and fight the same strangers;
   await A.page.screenshot({ path: 'test-results/ship-crew.png' });
   await A.page.click('#sailGo');
   await landed(A.page, 'Shared Shore'); await landed(B.page, 'Shared Shore');
+  // neither had a weapon: Sam gave them each a cutlass as they left, already in hand
+  for (const p of [A.page, B.page]) expect(await p.evaluate(() => { const P = (window as any).thDebug.game.P; return [P.inv.filter((k: string) => k === 'cutlass').length, P.eq]; })).toEqual([1, 'cutlass']);
   const foesOf = (p: Page) => p.evaluate(() => (window as any).thDebug.foes.map((f: any) => [f.pos.x, f.pos.z, f.hp]));
   // B follows A's strangers: same places
   await expect(async () => {
@@ -208,8 +244,6 @@ test('co-op: friends board the ship, sail together and fight the same strangers;
   // B sneaks up and strikes: A sees the damage
   await B.page.evaluate(() => { const D = (window as any).thDebug, f = D.foes[0], me = D.game.me;
     me.pos.set(f.pos.x - Math.sin(f.yaw) * 2.2, me.pos.y, f.pos.z - Math.cos(f.yaw) * 2.2); me.yaw = f.yaw; });
-  await giveSword(B.page);
-  await B.page.keyboard.press('Digit1');
   await expect.poll(() => B.page.evaluate(() => !!(window as any).thDebug.game.me.c.swIn)).toBe(true);
   // the host keeps that stranger standing still (on a slow machine it can wander off between B's step and B's swing)
   await A.page.evaluate(() => { const f = (window as any).thDebug.foes[0]; f.wait = 999; f.tgt = null; });
@@ -218,12 +252,6 @@ test('co-op: friends board the ship, sail together and fight the same strangers;
       me.pos.set(f.pos.x - Math.sin(f.yaw) * 2.2, me.pos.y, f.pos.z - Math.cos(f.yaw) * 2.2); me.yaw = f.yaw; });
     await B.page.keyboard.press('KeyE');
     await expect.poll(async () => Math.min(...(await foesOf(A.page)).map((f: number[]) => f[2])), { timeout: 4_000 }).toBeLessThan(60);
-  }).toPass({ timeout: 30_000 });
-  // A has no weapon, so there's a chest with one by the landing spot
-  await A.page.evaluate(() => { const D = (window as any).thDebug, c = D.AREA.doc.chests.find((q: any) => q.i.startsWith('arms')); D.game.me.pos.x = c.x; D.game.me.pos.z = c.z + 1; });
-  await expect(async () => { // a slow machine can miss a press made before it has drawn the player beside the chest
-    await A.page.keyboard.press('KeyE');
-    await expect.poll(() => A.page.evaluate(() => (window as any).thDebug.game.P.inv.includes('cutlass')), { timeout: 3_000 }).toBe(true);
   }).toPass({ timeout: 30_000 });
   await A.page.evaluate(() => (window as any).thDebug.gainXP(5));
   // what they earned comes home with them
