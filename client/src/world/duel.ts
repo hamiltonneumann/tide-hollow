@@ -77,10 +77,12 @@ function struck(): void {
   if (at === 2) { const broke = step > 0 && ME.move <= step; step = ME.move - 1; if (ME.move <= 3) did(); else step = 0; if (broke) hint = 'Quicker! Swing again right after each hit'; }
   if (at === 4) { if (ME.move === 4) did(); else hint = 'Jump first, then attack while you\'re in the air'; }
 }
+/** Sam only swings at someone this close. Any further, and he asks you to step up. */
+const REACH = 2.6;
 /** Sam's own swing: a ! first, then the blade. */
 function swing(dt: number): void {
   const c = F!.c; if (cue > 0) { cue -= dt; if (cue <= 0) startAct(c, 'esw1', () => { if (!F || mode !== 'drill' || won) return; slashFx({ g: { position: F.pos, rotation: { y: F.yaw } } }, 1, '#ff8a8a'); sfx('swish', 1); judge(sparBlow(F)); }); return; }
-  if (c.act || ME.tired || ME.stun > 0 || samDist() > 2.6) return; cd -= dt; if (cd > 0) return;
+  if (c.act || ME.tired || ME.stun > 0 || samDist() > REACH) return; cd -= dt; if (cd > 0) return;
   cd = 1.3; cue = .3; popText('!', F!.pos.x, F!.pos.y + 2.15, F!.pos.z, 'alert');
 }
 function judge(r: ReturnType<typeof sparBlow>): void {
@@ -140,7 +142,7 @@ export function duelTick(dt: number): void {
 function card(): void {
   const on = mode !== 'off' && game.mode === 'play' && !game.mapOpen, L = LESSONS[Math.min(at, LESSONS.length - 1)]; let sig = '';
   if (on) {
-    const drill = mode === 'drill', head = drill ? `${at + 1} of ${LESSONS.length}: ${L.name}` : 'Sailor Sam', far = drill && at !== 1 && samDist() > 2.8;
+    const drill = mode === 'drill', head = drill ? `${at + 1} of ${LESSONS.length}: ${L.name}` : 'Sailor Sam', far = drill && at !== 1 && samDist() > REACH;
     const text = !drill ? pages[0].text : won > 0 ? 'That\'s it!' : !blade(game.P.eq) ? 'Take your blade in hand: open your bag and pick it' : far ? 'Step up close to Sam' : hint || L.goal();
     const n = drill ? Math.min(L.need, step) : 0, btn = drill ? '' : pages[0].btn || 'Next'; sig = [head, text, n, btn].join('|');
     if (sig !== shown) { $('#duelWho').textContent = head; $('#duelTxt').textContent = text; $('#duelPips').innerHTML = drill ? Array.from({ length: L.need }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('') : ''; $('#duelNext').textContent = btn; $('#duelNext').classList.toggle('hide', !btn); }
