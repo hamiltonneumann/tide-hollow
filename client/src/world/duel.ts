@@ -48,7 +48,7 @@ export const dueling = (): boolean => mode !== 'off';
 function say(p: Page[], next: () => void): void { mode = 'talk'; pages = p; then = next; since = performance.now(); unlock(); p[0].run?.(); }
 /** The action button or a tap turns the page, but not a stray one left over from fighting. */
 export function nextPage(): void { if (performance.now() - since > 500) turnPage(); }
-function turnPage(): void { if (mode !== 'talk') return; since = performance.now(); pages.shift(); sfx('tap', .8); if (pages.length) pages[0].run?.(); else then(); }
+function turnPage(): void { if (mode !== 'talk') return; since = performance.now(); pages.shift(); sfx('tap', .8); if (pages.length) pages[0].run?.(); else then(); card(); }
 
 function unlock(): void { view.side = 0; SPAR.drain = false; if (F && ME.lockF === F) ME.lockF = null; }
 function enter(): void {
