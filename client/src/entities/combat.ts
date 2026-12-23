@@ -95,7 +95,7 @@ let campOf: string|null=null;
 export const ME={feast:0,/* seconds of a good meal left: swings are free */tt:0,/** what's landing: swing 1 to 3, or 4 for the jump attack */move:0,en:TUNE.enMax,enT:0,tired:false,wasTired:false,stun:0,hold:false,holdAt:0,exT:0,guard:false,pend:false,guarded:false,aiming:false,bowT:0,lowOn:false,lowWalk:0,combo:0,out:99,ko:0,lunge:null as null|{x:number;z:number;t:number;then?:()=>void;f?:Foe},lockF:null as null|Foe,slam:false,kb:{x:0,z:0}};
 export const combat={hitstop:0,ME};
 /** Sailor Sam while he's teaching you (world/duel.ts): hitting him doesn't wear your weapon out, and you tire as you would in a real fight. */
-export const SPAR={f:null as Foe|null};
+export const SPAR={f:null as Foe|null,/** his energy lesson: nothing comes back until you've used it all up, so even slow swings get there */drain:false};
 /** The most enemies an area sets out at once (area/doc.ts MAX.foes). */
 const MAX_FOES=100;
 
@@ -621,7 +621,7 @@ export function combatTick(dt: number,raw=dt){for(const f of hittable()){if(f.fl
   /* energy: refills fast after a short pause; once you're exhausted it must fill all the way */
   if(ME.stun>0)ME.stun-=dt;if(ME.tired!==ME.wasTired){ME.wasTired=ME.tired;NET.fx(12,ME.tired?8:9)}/* let the others' strangers know */
   const calm=!SPAR.f&&!foes.some(f=>f.st!=='dead'&&(fighting(f)||f.pos.distanceTo(me.pos)<14));/* no strangers about: you get your breath back faster */
-  if(ME.feast>0)ME.feast-=dt;ME.enT+=dt;if(me.cl||me.slide){/* no rest on a wall, or sliding down one: only firm ground gives energy back */}else if(ME.guard)ME.en=Math.min(TUNE.enMax,ME.en+dt*TUNE.guardRegen*regenX());/* guarding: a slow trickle back */
+  if(ME.feast>0)ME.feast-=dt;ME.enT+=dt;if(me.cl||me.slide){/* no rest on a wall, or sliding down one: only firm ground gives energy back */}else if(SPAR.drain&&!ME.tired){}else if(ME.guard)ME.en=Math.min(TUNE.enMax,ME.en+dt*TUNE.guardRegen*regenX());/* guarding: a slow trickle back */
   else if(ME.enT>TUNE.enDelay||ME.tired)ME.en=Math.min(TUNE.enMax,ME.en+dt*(ME.tired?TUNE.tiredRegen:TUNE.enRegen)*regenX()*(calm?TUNE.calmX:1));if(ME.tired&&ME.en>=TUNE.enMax){ME.tired=false}c.tired=ME.tired?Math.min(1,(c.tired||0)+dt*6):Math.max(0,(c.tired||0)-dt*4);
   if(ME.slam&&((me.jy||0)<=0||c.swim)){ME.slam=false;if(!c.swim)slamLand()}
   if(ME.lunge){const L=ME.lunge;L.t-=dt;moveMe(L.x*dt,L.z*dt);if(L.f&&L.f.st!=='dead'){me.yaw=Math.atan2(L.f.pos.x-me.pos.x,L.f.pos.z-me.pos.z);c.g.rotation.y=me.yaw}if(L.t<=0){ME.lunge=null;if(L.then&&!(ME.stun>0))L.then()}}/* the dash ends in the swing */

@@ -50,7 +50,7 @@ function say(p: Page[], next: () => void): void { mode = 'talk'; pages = p; then
 export function nextPage(): void { if (performance.now() - since > 500) turnPage(); }
 function turnPage(): void { if (mode !== 'talk') return; since = performance.now(); pages.shift(); sfx('tap', .8); if (pages.length) pages[0].run?.(); else then(); }
 
-function unlock(): void { view.side = 0; if (F && ME.lockF === F) ME.lockF = null; }
+function unlock(): void { view.side = 0; SPAR.drain = false; if (F && ME.lockF === F) ME.lockF = null; }
 function enter(): void {
   const c = sam!.c; if (F) return;
   F = { c, pos: sam!.pos, yaw: 0, hp: 1, st: 'idle', fl: 0, dodge: 0, block: 0, kb: { x: 0, z: 0 }, wk: 'cutlass', o: { hp: 1, size: 1, name: '' }, cols: ['#c8433f', '#f7f1e3', '#ffcf4a', '#4a4452'], bar: document.createElement('div'), i: -1, folk: struck } as unknown as Foe;
@@ -74,7 +74,7 @@ function passed(): void { at++; if (at < LESSONS.length) lesson(PRAISE[at]); els
 /** Your blow landing on Sam. */
 function struck(): void {
   const c = F!.c; c.act = null; startAct(c, 'hurt'); cue = 0; if (mode !== 'drill' || won) return;
-  if (at === 2) { step = ME.move - 1; if (ME.move <= 3) did(); else step = 0; }
+  if (at === 2) { const broke = step > 0 && ME.move <= step; step = ME.move - 1; if (ME.move <= 3) did(); else step = 0; if (broke) hint = 'Quicker! Swing again right after each hit'; }
   if (at === 4) { if (ME.move === 4) did(); else hint = 'Jump first, then attack while you\'re in the air'; }
 }
 /** Sam's own swing: a ! first, then the blade. */
@@ -128,7 +128,7 @@ export function duelTick(dt: number): void {
     if (mode === 'drill' && F) {
       if (won > 0) { won -= dt; if (won <= 0) passed(); }
       else {
-        ME.lockF = F; view.side = .85; /* from the side, so you can see his blade coming */ if (at === 1) { F.c.guard = !step; F.block = step ? 0 : 1; if (step ? !ME.tired : ME.tired) did(); }
+        ME.lockF = F; view.side = .85; /* from the side, so you can see his blade coming */ SPAR.drain = at === 1 && !step; if (at === 1) { F.c.guard = !step; F.block = step ? 0 : 1; if (step ? !ME.tired : ME.tired) did(); }
         if (ME.guard) { game.me!.yaw = Math.atan2(F.pos.x - game.me!.pos.x, F.pos.z - game.me!.pos.z); }
         if (at === 0 || at === 3) swing(dt);
       }

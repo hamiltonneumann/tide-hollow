@@ -173,13 +173,13 @@ test('sword: draw, sneak up behind a stranger and strike', async ({ browser }) =
 });
 
 test('duel: Sailor Sam gives you a cutlass, teaches each move, and only then takes you sailing', async ({ browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(360_000);
   const { ctx, page, errors } = await player(browser, 'Rookie', '/?debug&plants=0');
   await newIsland(page); await publish('e2ecamp3', camp('Duel Bay'));
   const who = page.locator('#duelWho'), next = page.locator('#duelNext'), P = () => page.evaluate(() => { const p = (window as any).thDebug.game.P; return { cut: p.inv.filter((k: string) => k === 'cutlass').length, hp: p.hp ?? 100, pal: !!p.samPal, wear: p.wear?.cutlass?.length | 0 }; });
   const ready = async (title: string) => { await expect(next).toHaveText('I\'m ready', { timeout: 40_000 }); await next.click(); await expect(who).toContainText(title); };
   // does a move again and again until Sam moves on to his next page
-  const until = async (move: () => Promise<void>) => { for (let i = 0; i < 80 && !await next.isVisible(); i++) await move(); await expect(next).toBeVisible(); };
+  const until = async (move: () => Promise<void>) => { for (const t = Date.now(); Date.now() - t < 75_000 && !await next.isVisible();) await move(); await expect(next).toBeVisible(); };
   await stand(page, 'deck');
   await expect(async () => { await page.keyboard.press('KeyE'); await expect(who).toHaveText('Sailor Sam', { timeout: 2000 }); }).toPass({ timeout: 40_000 });
   await expect(page.locator('#mSail')).toBeHidden();
