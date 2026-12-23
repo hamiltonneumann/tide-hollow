@@ -16,18 +16,18 @@ export interface Fish {
   p: number;
 }
 export const FISH: Fish[] = [
-  { k: 'sardine', n: 'Sardine', rar: 'common', w: 'sea', c: ['#8fb4d9', '#eef6ff', '#6a8fb8'], len: .8, fat: .7, hp: 25, en: 0, p: 4 },
-  { k: 'mackerel', n: 'Mackerel', rar: 'common', w: 'sea', c: ['#3fa7a0', '#e9fbf2', '#2b7a78'], len: 1, fat: .75, hp: 30, en: 0, p: 5 },
-  { k: 'perch', n: 'Perch', rar: 'common', w: 'fresh', c: ['#8fbf4a', '#f6f3c2', '#ff8a3c'], len: .85, fat: .95, hp: 25, en: 0, p: 4 },
-  { k: 'trout', n: 'Trout', rar: 'common', w: 'fresh', c: ['#b58a5a', '#ffe3cc', '#e8705b'], len: 1, fat: .8, hp: 30, en: 0, p: 5 },
-  { k: 'bass', n: 'Bass', rar: 'uncommon', w: 'any', c: ['#4f8f5a', '#e6f4c8', '#35683f'], len: 1.05, fat: 1, hp: 45, en: 5, p: 10 },
-  { k: 'salmon', n: 'Salmon', rar: 'uncommon', w: 'any', c: ['#ff8a7a', '#ffe6df', '#d95f5a'], len: 1.15, fat: .85, hp: 50, en: 10, p: 12 },
-  { k: 'puffer', n: 'Pufferfish', rar: 'uncommon', w: 'sea', c: ['#ffd45e', '#fffaf0', '#e09a2a'], len: .8, fat: 1.7, hp: 40, en: 15, p: 14 },
-  { k: 'koi', n: 'Koi', rar: 'rare', w: 'fresh', c: ['#ff7a3c', '#fffaf0', '#fffaf0'], len: 1.05, fat: .95, hp: 60, en: 20, p: 30 },
-  { k: 'tuna', n: 'Tuna', rar: 'rare', w: 'sea', c: ['#3d5a98', '#dfe9f7', '#ffc93c'], len: 1.35, fat: 1.05, hp: 80, en: 15, p: 32 },
-  { k: 'angler', n: 'Anglerfish', rar: 'rare', w: 'any', night: true, c: ['#5a3f7a', '#8f6bb0', '#3e2a58'], len: .95, fat: 1.45, hp: 70, en: 30, p: 40 },
-  { k: 'swordfish', n: 'Swordfish', rar: 'epic', w: 'sea', c: ['#4d6fd9', '#eaf0ff', '#2f4aa0'], len: 1.6, fat: .8, hp: 100, en: 40, p: 80 },
-  { k: 'goldcarp', n: 'Golden carp', rar: 'legendary', w: 'any', c: ['#ffc93c', '#fff3b8', '#ff9f2e'], len: 1.2, fat: 1.1, hp: 200, en: 90, p: 200 },
+  { k: 'sardine', n: 'Sardine', rar: 'common', w: 'sea', c: ['#8fb4d9', '#eef6ff', '#6a8fb8'], len: .8, fat: .7, hp: 25, en: 0, p: 3 },
+  { k: 'mackerel', n: 'Mackerel', rar: 'common', w: 'sea', c: ['#3fa7a0', '#e9fbf2', '#2b7a78'], len: 1, fat: .75, hp: 30, en: 0, p: 4 },
+  { k: 'perch', n: 'Perch', rar: 'common', w: 'fresh', c: ['#8fbf4a', '#f6f3c2', '#ff8a3c'], len: .85, fat: .95, hp: 25, en: 0, p: 3 },
+  { k: 'trout', n: 'Trout', rar: 'common', w: 'fresh', c: ['#b58a5a', '#ffe3cc', '#e8705b'], len: 1, fat: .8, hp: 30, en: 0, p: 4 },
+  { k: 'bass', n: 'Bass', rar: 'uncommon', w: 'any', c: ['#4f8f5a', '#e6f4c8', '#35683f'], len: 1.05, fat: 1, hp: 45, en: 5, p: 8 },
+  { k: 'salmon', n: 'Salmon', rar: 'uncommon', w: 'any', c: ['#ff8a7a', '#ffe6df', '#d95f5a'], len: 1.15, fat: .85, hp: 50, en: 10, p: 9 },
+  { k: 'puffer', n: 'Pufferfish', rar: 'uncommon', w: 'sea', c: ['#ffd45e', '#fffaf0', '#e09a2a'], len: .8, fat: 1.7, hp: 40, en: 15, p: 10 },
+  { k: 'koi', n: 'Koi', rar: 'rare', w: 'fresh', c: ['#ff7a3c', '#fffaf0', '#fffaf0'], len: 1.05, fat: .95, hp: 60, en: 20, p: 22 },
+  { k: 'tuna', n: 'Tuna', rar: 'rare', w: 'sea', c: ['#3d5a98', '#dfe9f7', '#ffc93c'], len: 1.35, fat: 1.05, hp: 80, en: 15, p: 24 },
+  { k: 'angler', n: 'Anglerfish', rar: 'rare', w: 'any', night: true, c: ['#5a3f7a', '#8f6bb0', '#3e2a58'], len: .95, fat: 1.45, hp: 70, en: 30, p: 30 },
+  { k: 'swordfish', n: 'Swordfish', rar: 'epic', w: 'sea', c: ['#4d6fd9', '#eaf0ff', '#2f4aa0'], len: 1.6, fat: .8, hp: 100, en: 40, p: 60 },
+  { k: 'goldcarp', n: 'Golden carp', rar: 'legendary', w: 'any', c: ['#ffc93c', '#fff3b8', '#ff9f2e'], len: 1.2, fat: 1.1, hp: 200, en: 90, p: 150 },
 ];
 export const FISH_BY: Record<string, Fish> = Object.fromEntries(FISH.map(f => [f.k, f]));
 /** How often each rarity bites, how fast it pulls back while you reel, and its colour. */
