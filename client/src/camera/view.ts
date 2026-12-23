@@ -26,6 +26,8 @@ export const view = {
   inYaw: 0,
   /** The direction you were last pushing, on screen (radians), or null while you push nothing. */
   inS: null as null | number,
+  /** Locked on: how far round to the side of you both the camera sits, in radians (0 = right behind you). */
+  side: 0,
   /** Seconds left of a quicker catch-up after you push a new direction. */
   inFast: 0,
   /** The stranger you've locked on to (its position), or null: the camera keeps you both in view. */

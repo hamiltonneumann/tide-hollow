@@ -157,6 +157,7 @@ function npcTick(n: LiveNpc, dt: number): void {
   n.c.g.position.copy(n.pos); n.c.g.rotation.y = n.yaw; animChar(n.c, dt, moving, moving ? .45 : 0); workTick(n, dt, !!job && !talking, dist);
 }
 
+/* ---------- your first weapon ---------- */
 const inZone = new Set<string>(); let healT = 0, armed = false, wasOn = false, cull = 0;
 /** Arriving: nothing goes off just because you landed on it. */
 export function arrive(): void { armed = false; inZone.clear(); endChat(); lids.clear(); for (const L of live.values()) { if (L.kind === 'chest') openLid(L, hasGot(L.id)); if (L.lock) showLock(L, !hasGot('u' + L.id)); } }

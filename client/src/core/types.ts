@@ -36,6 +36,8 @@ export interface Kit {
   ward?: Record<string, string[]>;
   wNew?: string[];
   gotSuit?: boolean;
+  /** The day Sailor Sam last handed you a cutlass as you sailed. */
+  samDay?: number;
   inv?: (string | null)[];
   pack?: string | null;
   packInv?: (string | null)[] | null;
@@ -95,6 +97,8 @@ export interface Profile extends Kit {
   treeRot?: number;
   gotSuit?: boolean;
   hallTried?: boolean;
+  /** You've had your duel with Sailor Sam, and he sails with you (on every island). */
+  samPal?: boolean;
   coins?: number;
   hp?: number;
   hpMax?: number;

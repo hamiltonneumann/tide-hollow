@@ -11,6 +11,7 @@ import { floraReset } from '../flora/flora';
 import { AREA } from '../area/state';
 import { buildArea } from '../area/build';
 import { islandG, setDockPose, wake, water, WU } from '../world/island';
+import { placeShip } from '../world/ship';
 import { makeGrid, makeTerrain, buildDock, polar, tree, palm } from '../world/grid';
 
 /* ---------- felted wool world (island only; characters stay plain) ---------- */
@@ -29,7 +30,7 @@ export function buildIsland(seed: number){
  /* the old white foam disc is gone: it sat over the whole island and washed out ponds. The sea shader draws foam from the real depth now */
  makeGrid();islandG.add(makeTerrain());/* the ground is a 1 m grid now (grass, sand, path, sea), drawn as one painted mesh */
  // dock (east)
- const e=36*shapeF(0);game.DOCK0={x:e-6,z:0,rot:0};setDockPose(game.DOCK0);game.dockG=null;buildDock(true);/* the starting dock, east; civic.dock moves or lifts it */
+ const e=36*shapeF(0);game.DOCK0={x:e-6,z:0,rot:0};setDockPose(game.DOCK0);game.dockG=null;buildDock(true);placeShip(false,true);/* the starting dock, east, with the pirate ship at its end; civic.dock moves or lifts it */
  // trees on the grass, at random
  const keepClear=[{x:e-8,z:0,r:3}];const nT=16+Math.floor(r()*10);
  let tries=0;while(game.trees.length<nT&&tries++<800){const a=r()*6.28,d=Math.sqrt(r())*25.5;const[x,z]=polar(d,a);

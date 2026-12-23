@@ -1,0 +1,26 @@
+// What the browser tests share about adventures: publishing an area to sail to, and going there on the pirate ship.
+import { test, expect, type Page } from '@playwright/test';
+
+export const site = () => test.info().project.use.baseURL!.replace(/\/$/, '');
+export const call = async (path: string, body: object) => { const r = await fetch(site() + path, { method: 'POST', body: JSON.stringify(body) }); return { status: r.status, ...(await r.json() as any) }; };
+
+/** Publishes an area as the account named in MAKER_IDS (playwright.config.ts). */
+export async function publish(id: string, doc: object) {
+  const token = (await call('/api/login', { guest_id: 'p_e2emaker' })).data.token, old = await call('/api/maker/get', { token, id });
+  await call('/api/profile', { token, username: 'Builder' });
+  expect((await call('/api/maker/publish', { token, id, doc, rev: old.data?.rev || 0 })).ok).toBe(true);
+}
+/** Three strangers who stay where they're put, a little way from where you land. */
+export const camp = (name: string) => ({ name, blurb: 'For testing', listed: true, start: { x: 0, z: 0, r: 0 }, foes: [{ i: 'campfoe1', k: 'sword', n: 3, rad: 2, hp: 60, walk: 0, see: 2, x: 16, z: 16 }], objs: [] });
+
+/** Puts a player on the ship's deck beside Sailor Sam (or on the dock), without the walk there. The page needs ?debug. */
+export const stand = (page: Page, where: 'deck' | 'dock') => page.evaluate((u) => { const g = (window as any).thDebug.game, d = g.dock; g.me.pos.x = d.x + u * d.c; g.me.pos.z = d.z - u * d.s; g.me.wx = g.me.wz = 0; }, where === 'deck' ? 19.2 : 8);
+/** Skips Sailor Sam's duel: he already knows this player. */
+export const befriend = (page: Page) => page.evaluate(() => { (window as any).thDebug.game.P.samPal = true; });
+/** Goes aboard and asks Sam for a place, as a friend of his. */
+export async function callTrip(page: Page, id: string) {
+  await befriend(page); await stand(page, 'deck');
+  await expect(async () => { await page.keyboard.press('KeyE'); await expect(page.locator('#mSail')).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 40_000 });
+  await page.locator(`[data-sail="${id}"]`).click();
+}
+export const landed = (page: Page, title: string) => expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return D.AREA.on && D.game.mode === 'play' ? D.AREA.doc.name : ''; }), { timeout: 60_000 }).toBe(title);
