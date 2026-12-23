@@ -117,7 +117,7 @@ const high = (o: any): { y?: number } => { const y = r2(clampN(o.y, 0, HIGHEST, 
 export const HIGHEST = 30;
 export const tidyFoe = (o: any, n?: number): AreaFoe => ({ ...at(o, n), ...high(o), k: one(o.k, ENEMIES.map(e => e.k), 'sword'), n: Math.round(clampN(o.n, 1, 8, 1)), rad: r2(clampN(o.rad, 0, 12, 2)), rs: Math.round(clampN(o.rs, 0, 86400, 40)),
   hp: Math.round(clampN(o.hp, 1, 5000, 60)), dmg: r2(clampN(o.dmg, 0, 10, 1)), spd: r2(clampN(o.spd, .3, 2, 1)), see: r2(clampN(o.see, 2, 30, 9)), walk: r2(clampN(o.walk, 0, 15, 3.5)),
-  xp: Math.round(clampN(o.xp, 0, 1000, 15)), coin: Math.round(clampN(o.coin, 0, 50, 3)), size: r2(clampN(o.size, .6, 3, 1)), race: text(o.race || 'human', 12), col: colour(o.col, '#2a2630'), name: text(o.name, 24), ...(o.fit ? { fit: text(o.fit, 12) } : {}), ...(tidyLoot(o.drops).length ? { drops: tidyLoot(o.drops) } : {}), ...tidyRoute(o, reach(n || BIG)) });
+  xp: Math.round(clampN(o.xp, 0, 1000, 15)), coin: Math.round(clampN(o.coin, 0, 200, 3)), size: r2(clampN(o.size, .6, 3, 1)), race: text(o.race || 'human', 12), col: colour(o.col, '#2a2630'), name: text(o.name, 24), ...(o.fit ? { fit: text(o.fit, 12) } : {}), ...(tidyLoot(o.drops).length ? { drops: tidyLoot(o.drops) } : {}), ...tidyRoute(o, reach(n || BIG)) });
 /** How much a person can take before they're beaten: about five swings. */
 export const FOLK_HP = 60;
 const NPC_ACTS = ['stand', 'walk', 'sit', 'dance', 'wave', 'fish', 'cook', 'smith', 'chop', 'dig', 'sweep', 'read', 'drink', 'guard'] as const;

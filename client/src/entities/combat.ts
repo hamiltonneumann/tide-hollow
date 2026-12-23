@@ -57,10 +57,10 @@ export const TUNE={
  tiredRush:1.9,/* strangers attack this much faster at someone exhausted */blockHits:3,blockWin:1.5,blockOdds:.7,blockFor:.95,/* a flurry of hits: guard up */
  guardRegen:14,/* energy back per second while guarding */guardHit:10,/* and lost per blow taken on the guard */calmX:2.2,/* energy refills this much faster with no strangers about */
  bowCost:38,bowDmg:[14,30],/* a full draw takes half a stranger's health: two shots (hamilton) */bowDraw:.3,aimAssist:.4,arrowSpeed:34,/* the bow: costly in energy, about a sword's damage */
- lowHP:.35,lowDodge:2.2,/* hurt badly: much dodgier */hurtStun:.5,lockOn:5.5,lockFar:22,/* a locked-on stranger stays locked until it's this far off */weaponDrop:.12,/* a beaten stranger drops its weapon this often */spamN:3,spamWin:1.6,/* this many swings at it this fast: it backs off */slamR:2.9,slamX:1.35,/* the jump attack: reach of the shockwave and its damage against a swing 3 *//* your swing turns to a stranger this close and dashes in */dashSpd:16,searchFor:3.2,/* an unseen archer's arrow: seconds spent looking around *//* their hits hold you this long */coins:[1,5],/* dropped when beaten */hear:12/* others this close join a fight at once */};
+ lowHP:.35,lowDodge:2.2,/* hurt badly: much dodgier */hurtStun:.5,lockOn:5.5,lockFar:22,/* a locked-on stranger stays locked until it's this far off */weaponDrop:.12,/* a beaten stranger drops its weapon this often */spamN:3,spamWin:1.6,/* this many swings at it this fast: it backs off */slamR:2.9,slamX:1.35,/* the jump attack: reach of the shockwave and its damage against a swing 3 *//* your swing turns to a stranger this close and dashes in */dashSpd:16,searchFor:3.2,/* an unseen archer's arrow: seconds spent looking around *//* their hits hold you this long */coins:[3,9],/* dropped when beaten */hear:12/* others this close join a fight at once */};
 /** The blades: their swing moves, damage for swings 1 to 3, energy per swing (times the usual) and size in the hand. */
 const BLADE: Record<string,{pre:string;dmg:number[];cost:number;scale:number;fx:number}>={
- sword:{pre:'sw',dmg:[0,12,12,18],cost:1,scale:1.2,fx:2},/* longer and heavier: more damage, more energy */katana:{pre:'sw',dmg:[0,15,15,23],cost:1.25,scale:1.2,fx:2},greatsword:{pre:'sw',dmg:[0,20,20,31],cost:1.7,scale:1.25,fx:2},cutlass:{pre:'sw',dmg:[0,13,13,20],cost:.95,scale:1.2,fx:2},dual:{pre:'dw',dmg:[0,9,9,15],cost:.75,scale:1.2,fx:12},dagger:{pre:'dg',dmg:[0,4,4,7],cost:.55,scale:.7,fx:16}};
+ sword:{pre:'sw',dmg:[0,12,12,18],cost:1,scale:1.2,fx:2},/* longer and heavier: more damage, more energy */katana:{pre:'sw',dmg:[0,16,16,24],cost:1.15,scale:1.2,fx:2},greatsword:{pre:'sw',dmg:[0,24,24,37],cost:1.45,scale:1.25,fx:2},cutlass:{pre:'sw',dmg:[0,13,13,20],cost:.95,scale:1.2,fx:2},dual:{pre:'dw',dmg:[0,9,9,15],cost:.75,scale:1.2,fx:12},dagger:{pre:'dg',dmg:[0,5,5,9],cost:.5,scale:.7,fx:16}};
 /** What strangers fight with (hamilton): each carries one, picked at random. dmg per blow (or arrow), reach of a swing,
  *  how fast it moves, how soon it swings again, how often it strings a combo and how eager it is to dodge. */
 export type FoeWeapon='sword'|'katana'|'greatsword'|'cutlass'|'dual'|'dagger'|'bow';
@@ -82,7 +82,7 @@ export interface Foe{/** on a path: the stop it's heading for, how long it's bee
  pers:{spd:number;agg:number;flank:number};vel:{x:number;z:number};dash:number;hits:number[];block:number;
  /** its weapon, its energy (it tires too), where it wants to stand in the ring round you, and a bow's draw */wk:FoeWeapon;en:number;tired:boolean;/** seconds spent chasing without catching up */chaseT?:number;slot:number|null;drawT:number;
  /** your swings at it lately, and backing off from a flurry before it jumps back in */spam:number[];retreat:number;hop?:boolean;
- /** what makes this one different (areas set these), and whether it's too far off to draw */o:FoeOpt;off?:boolean;/** up on something: a roof, a wall */up?:Up|null;/** how long it's been trying to get back to a spot it can't walk to */upT?:number;
+ /** when a big one can next be staggered (game.T) */firm?:number;/** what makes this one different (areas set these), and whether it's too far off to draw */o:FoeOpt;off?:boolean;/** up on something: a roof, a wall */up?:Up|null;/** how long it's been trying to get back to a spot it can't walk to */upT?:number;
  /** one of an area's people rather than an enemy (area/folk.ts): what a blow does to them */folk?:(dmg:number,ux:number,uz:number)=>void}
 /** How tough a stranger is. rs: seconds until it's back, 0 for never. */
 export interface FoeOpt{hp:number;dmg:number;spd:number;see:number;walk:number;xp:number;coins:number[];rs:number;size:number;name:string;/** metres off the ground */y?:number;/** the stops of its path, if it has one */route?:Stop[];/** what a beaten one can leave */drops?:Loot[]}
@@ -300,7 +300,7 @@ function landHit(f: Foe,base: number,ux: number,uz: number,heavy: boolean,sneakX
  else if(Math.random()<Math.min(TUNE.critMax,TUNE.accCrit*tr('acc'))){dmg=Math.round(dmg*TUNE.critX);kind=2}/* ACCURACY: a critical hit */
  hurtFx(f,dmg,ux,uz,kind);if(kind)critFreeze(f);
  if(f.folk){f.folk(dmg,ux,uz);return kind?2:1}
- if(isHost())hurtApply(f,dmg,ux,uz,heavy,myId(),ranged);else{send({h:[f.i,dmg,+ux.toFixed(2),+uz.toFixed(2),heavy?1:0,ranged?1:0]});f.c.act=null;startAct(f.c,'hurt');f.kb={x:ux*7,z:uz*7}}
+ if(isHost())hurtApply(f,dmg,ux,uz,heavy,myId(),ranged);else{send({h:[f.i,dmg,+ux.toFixed(2),+uz.toFixed(2),heavy?1:0,ranged?1:0]});if(!firmFor(f)||!fighting(f)){f.c.act=null;startAct(f.c,'hurt');f.kb={x:ux*7,z:uz*7}}}
  return kind?2:1}
 
 /* ---------- the bow ---------- */
@@ -382,7 +382,7 @@ function hurtMe(dmg: number,ux: number,uz: number){const me=game.me!,c=me.c;
   if(ME.en<=0){ME.en=0;ME.tired=true;c.tired=1;ME.hold=false;pop('Guard broken!',me.pos.x,me.pos.y+2.5,me.pos.z,'tired')}return}
  setHP((game.P.hp??hpMax())-dmg);ME.out=0;ME.kb={x:ux*6,z:uz*6};ME.lunge=null;
  pop(dmg?'-'+dmg:'Oof!',me.pos.x,me.pos.y+1.9,me.pos.z,'hurt');blast(me.pos.x,me.pos.y+1,me.pos.z,ux,uz,[game.P.app.topC||'#ff5d6c',game.P.app.skin||'#f6c9a0'],10);flash('hurt');view.camShake=Math.max(view.camShake,.2);combat.hitstop=.07;sfx('whack',.9,.8);sfx('hurt',.8,rr(.05));
- if((game.P.hp??0)<=0){knockOut();return}c.act=null;startAct(c,'hurt');ME.stun=TUNE.hurtStun;me.comboQ=false;NET.fx(12,6)}/* reeling: a beat before you can hit back */
+ if((game.P.hp??0)<=0){knockOut();return}c.act=null;startAct(c,'hurt');ME.stun=TUNE.hurtStun;me.comboQ=false;NET.fx(12,6);if(game.thomas&&game.thomas.talk>0){game.thomas.talk=0;game.thomas.pages=null;$('#bubble').classList.add('hide')}/* no chatting through a fight */}/* reeling: a beat before you can hit back */
 /** Sam's practice swing reaching you, and what you did about it. It costs no health. */
 export function sparBlow(f: Foe): 'far'|'jump'|'clash'|'block'|'hit'{const me=game.me!,dx=me.pos.x-f.pos.x,dz=me.pos.z-f.pos.z,d=Math.hypot(dx,dz)||1;if(d>2.9)return'far';if(me.jy>.35)return'jump';if(mySwinging()){clash(f);return'clash'}
  const up=ME.guard;hurtMe(0,dx/d,dz/d);if(d>1.6)ME.kb.x=ME.kb.z=0;/* blow after blow mustn't push you out of his reach */return up?'block':'hit'}
@@ -432,12 +432,15 @@ function giveUp(f: Foe){if(f.st==='dead')return;f.st='return';f.tgt={...f.home};
 export function hurtFx(f: Foe,dmg: number,ux: number,uz: number,kind: number){const crit=kind>0;
  pop(String(dmg),f.pos.x,f.pos.y+1.9,f.pos.z,crit?'dmg crit':'dmg');if(crit)pop(kind===1?'Sneak attack!':'Critical!',f.pos.x,f.pos.y+2.4,f.pos.z,'sneak',1.1);
  blast(f.pos.x,f.pos.y+1,f.pos.z,ux,uz,f.cols,crit?22:14);flashWhite(f)}
+/** Seconds a tough one keeps its feet after being staggered, so swinging without a pause can't pin it down (hamilton's review, 2026-12-22). */
+const firmFor=(f: Foe)=>f.o.hp>=400?2.2:f.o.hp>=120?.9:0;
 /** The hit itself, on the screen that runs the strangers: damage, knock-back, stun, and the fight starting. */
 function hurtApply(f: Foe,dmg: number,ux: number,uz: number,heavy: boolean,by: string,ranged=false){if(f.st==='dead')return;
  if(f.block>0){ev('bk',f,[+ux.toFixed(2),+uz.toFixed(2)],by);return}/* guard up: the blade bounces off */
  const crit=!fighting(f)&&dmg>TUNE.dmg[3]+3;f.hp-=dmg;const now=game.T;f.hits=f.hits.filter(t=>now-t<TUNE.blockWin);f.hits.push(now);
  f.kb={x:ux*(heavy?9:7),z:uz*(heavy?9:7)};/* shoved back; it comes right back at you */
  if(f.hp<=0){f.st='dead';f.t=0;f.c.act=null;f.kb={x:0,z:0};ev('po',f,[+ux.toFixed(2),+uz.toFixed(2)],by);return}
+ if(fighting(f)&&firmFor(f)){if(game.T<(f.firm||0)){f.kb={x:ux*1.5,z:uz*1.5};ev('hu',f,[dmg,+ux.toFixed(2),+uz.toFixed(2),crit?5:4],by);return}/* it takes the blow and keeps coming */f.firm=game.T+firmFor(f)}
  ev('hu',f,[dmg,+ux.toFixed(2),+uz.toFixed(2),crit?1:0],by);f.stun=f.retreat>0?.08:heavy?.55:.36;f.cd=Math.max(f.cd,.45);f.glint=false;f.chain=0;
  /* hit again and again: next time it gets its guard up (once the stagger wears off) */
  if(fighting(f)&&f.wk!=='bow'&&f.hits.length>=TUNE.blockHits&&Math.random()<TUNE.blockOdds){f.hits=[];f.block=-1}
@@ -472,7 +475,7 @@ function applyEv(k: string,f: Foe,a: any[],by: string){const c=f.c;
  else if(k==='ar'){c.rbow=0;f.drawT=0;const fx=Math.sin(f.yaw),fz=Math.cos(f.yaw);spawnArrow(new THREE.Vector3(f.pos.x+fx*.45,f.pos.y+1.45,f.pos.z+fz*.45),new THREE.Vector3(a[0],a[1],a[2]).multiplyScalar(FOE_ARROW),false,(FOE_W.bow.dmg[0]+Math.floor(Math.random()*(FOE_W.bow.dmg[1]-FOE_W.bow.dmg[0]+1)))*f.o.dmg,true);sfx('swish',Math.max(.3,sfxVol(f.pos.x,f.pos.z)),1.35)}
  else if(k==='ti'){f.tired=!!a[0];if(f.tired)pop('Exhausted!',f.pos.x,f.pos.y+2.1,f.pos.z,'tired',.8)}/* worn out: slow, and no swings for a while */
  else if(k==='bk'){blockFx(f,a[0],a[1]);if(by===myId()){ME.kb={x:-a[0]*5,z:-a[1]*5};ME.lunge=null}}
- else if(k==='hu'){if(by!==myId())hurtFx(f,a[0],a[1],a[2],a[3]|0);c.act=null;startAct(c,'hurt');f.kb={x:a[1]*7,z:a[2]*7}}
+ else if(k==='hu'){if(by!==myId())hurtFx(f,a[0],a[1],a[2],(a[3]|0)&3);if((a[3]|0)&4)f.kb={x:a[1]*1.5,z:a[2]*1.5};else{c.act=null;startAct(c,'hurt');f.kb={x:a[1]*7,z:a[2]*7}}}
  else if(k==='po'){if(by!==myId())hurtFx(f,0,a[0],a[1],0);f.st='dead';f.t=0;c.act=null;f.bar.classList.add('hide');popFoe(f,a[0],a[1]);if(by===myId()){spawnOrbs(f.pos.x,f.pos.y+1,f.pos.z,Math.round(f.o.xp*(1+TUNE.luckXP*tr('luck'))));const[lo,hi]=f.o.coins;spawnCoins(f.pos.x,f.pos.y+1,f.pos.z,lo+Math.floor(Math.random()*(hi-lo+1)));if(Math.random()<TUNE.weaponDrop)dropAt(f.wk,f.pos)}if(f.o.drops)loot.fn(f.o.drops,f.pos,by===myId());if(ME.lockF===f)ME.lockF=null}/* XP only for whoever finished it */
  else if(k==='up'){puff(f.pos.x,f.pos.z,'#fff4dc',8);f.pos.x=f.nx=f.home.x;f.pos.z=f.nz=f.home.z;climbUp(f);f.st='idle';f.upT=0;puff(f.pos.x,f.pos.z,'#fff4dc',8)}/* back up on its roof */
  else if(k==='rs'){f.st='idle';f.block=0;f.hits=[];f.hp=f.o.hp;f.pos.set(f.home.x,groundY(f.home.x,f.home.z),f.home.z);f.nx=f.home.x;f.nz=f.home.z;climbUp(f);f.upT=0;c.emote=null;c.act=null;c.swD=false;swordToBack(c);c.rbow=0;f.drawT=0;f.en=FOE_EN.max;f.tired=false;c.g.visible=true;f.sus=0;f.q=false;f.search=0;f.plan=[];f.chain=0;f.jy=f.vy=0;c.air=-1;puff(f.pos.x,f.pos.z,f.cols[0],10)}}
