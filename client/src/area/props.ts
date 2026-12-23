@@ -173,7 +173,7 @@ export const propCols = (): string[] => [...OBJ_COL, '#b9b3ab', '#94877f', '#e87
 
 /* ---------- meshes ---------- */
 /** Melts a group's plain parts into one mesh and their outlines into another, so a hundred crates cost two hundred draws, not two thousand. */
-function slim(g: THREE.Group): THREE.Group {
+export function slim(g: THREE.Group): THREE.Group {
   g.updateMatrixWorld(true);
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], hull: number[] = [], edge: number[] = [], kill: THREE.Mesh[] = [], v = new THREE.Vector3(), n = new THREE.Vector3(), N = new THREE.Matrix3();
   g.traverse(o => {

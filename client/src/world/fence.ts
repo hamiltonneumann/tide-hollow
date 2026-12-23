@@ -16,6 +16,7 @@ import { makePlot } from '../render/plot';
 import { scene, cv } from '../render/scene';
 import { islandG, setDockPose } from './island';
 import { walkable, buildDock } from './grid';
+import { placeShip } from './ship';
 import { bagOpen, renderBag, freeSlot, equip, renderEq, grantItem } from '../ui/inventory';
 import { puff, toast } from '../entities/critters';
 import { objAt, OBJ_MAX, objWhy, OBJ_COL, objPlaceUpdate, renderObjs, OBJ_OF } from './objects';
@@ -65,7 +66,7 @@ $('#fenceBar').addEventListener('click',e=>{const a=(e.target as Element).closes
 $('#cbList').addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();$('#cbList').scrollBy({left:e.deltaY})}},{passive:false});
 ICON.fence='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><path d="M3 12h26v3H3zM3 20h26v3H3z" fill="#c98d5a"/><path d="M6 27V8l2-3 2 3v19zM15 27V8l2-3 2 3v19zM24 27V8l2-3 2 3v19z" fill="#e0a86e"/></svg>';
 export function setCivic(c: any){c=c||{};const was=game.civic.th,npc0=game.civic.npc,dk0=game.civic.dock;const ob0=game.civic.objs;game.civic={objs:Array.isArray(c.objs)?c.objs:(ob0||[]),th:c.th||null,thReady:!!c.thReady,npc:c.npc!==undefined?(c.npc||{}):(npc0||{}),dock:'dock' in c?c.dock:dk0,notes:Array.isArray(c.notes)?c.notes:(game.civic.notes||[]),npcNoteAt:c.npcNoteAt!==undefined?c.npcNoteAt:game.civic.npcNoteAt,npcUsed:c.npcUsed||game.civic.npcUsed};if(c.notes)renderBoard();renderNpcHomes(!!c.live);
- {const want=game.civic.dock===null?null:game.civic.dock||game.DOCK0;if(JSON.stringify(want&&[want.x,want.z,want.rot||0])!==JSON.stringify(game.dock&&[game.dock.x,game.dock.z,game.dock.rot])){setDockPose(want);buildDock();if(want&&c.live)placeSound('build');if(want&&c.live)puff(dockW(DOCK_L/2,0).x,dockW(DOCK_L/2,0).z,'#c98d5a',18)}}
+ {const want=game.civic.dock===null?null:game.civic.dock||game.DOCK0;if(JSON.stringify(want&&[want.x,want.z,want.rot||0])!==JSON.stringify(game.dock&&[game.dock.x,game.dock.z,game.dock.rot])){setDockPose(want);buildDock();if(want&&c.live)placeSound('build');if(want&&c.live)puff(dockW(DOCK_L/2,0).x,dockW(DOCK_L/2,0).z,'#c98d5a',18)}placeShip(!!c.live)}
  if(c.gp!=null){game.gOv=new Map(Object.entries(unpackGround(c.gp)));renderGround()}
  else if(c.ground||c.paths){game.gOv=new Map(Object.entries(c.ground||{}));if(c.paths)for(const q of c.paths)game.gOv.set(q[0]+','+q[1],'path');renderGround()}
  if(c.trees){game.treeEd={rm:(c.trees.rm||[]).slice(),add:(c.trees.add||[]).map((a: string | any[])=>a.slice())};applyTrees()}

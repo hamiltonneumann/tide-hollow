@@ -1,6 +1,7 @@
 // End-to-end checks of the real game in a browser: sign up, make an island, play, leave and
 // come back; two players on one island; and sound. Each test fails on any uncaught page error.
 import { test, expect, type Page, type Browser } from '@playwright/test';
+import { callTrip, camp, landed, publish, stand } from './sail';
 
 async function open(page: Page, path = '/') {
   const errors: string[] = [];
@@ -139,8 +140,13 @@ test('sword: draw, sneak up behind a stranger and strike', async ({ browser }) =
   await newIsland(page);
   // a new world starts with empty pockets and no backpack
   expect(await page.evaluate(() => { const P = (window as any).thDebug.game.P; return [P.inv.filter(Boolean).length, P.pack]; })).toEqual([0, null]);
+  // nobody to fight at home: alone on the island, picking a place sets sail at once
+  expect(await page.evaluate(() => (window as any).thDebug.foes.length)).toBe(0);
+  await publish('e2ecamp1', camp('Camp Cove'));
   await giveSword(page);
-  await expect.poll(() => page.evaluate(() => (window as any).thDebug.foes.length)).toBeGreaterThan(0);
+  await callTrip(page, 'e2ecamp1');
+  await landed(page, 'Camp Cove');
+  await expect.poll(() => page.evaluate(() => (window as any).thDebug.foes.length)).toBe(3);
   // stand 2.5 m behind the first stranger, facing its back, then draw and swing
   await page.evaluate(() => { const D = (window as any).thDebug, f = D.foes[0], me = D.game.me; f.wait = 99; f.tgt = null;
     me.pos.set(f.pos.x - Math.sin(f.yaw) * 2.5, me.pos.y, f.pos.z - Math.cos(f.yaw) * 2.5); me.yaw = f.yaw; });
@@ -166,7 +172,7 @@ test('sword: draw, sneak up behind a stranger and strike', async ({ browser }) =
   await ctx.close();
 });
 
-test('co-op: two players see and fight the same strangers', async ({ browser }) => {
+test('co-op: friends board the ship, sail together and fight the same strangers; whoever stays ashore stays home', async ({ browser }) => {
   test.setTimeout(360_000);
   const A = await player(browser, 'Hosta', '/?debug&plants=0');
   await newIsland(A.page);
@@ -176,6 +182,22 @@ test('co-op: two players see and fight the same strangers', async ({ browser }) 
   await B.page.fill('#iCode', code!);
   await B.page.click('#bGo');
   await arrive(B.page);
+  // A calls a trip: B hears about it wherever they are, and A can see who's aboard
+  await publish('e2ecamp2', camp('Shared Shore'));
+  const crew = (p: Page) => p.locator('#sailTxt');
+  await callTrip(A.page, 'e2ecamp2');
+  await expect(B.page.locator('#sailTo')).toHaveText('Sailing to Shared Shore');
+  await expect(B.page.locator('#sailBtns')).toBeHidden();
+  await expect(crew(A.page)).toHaveText('Aboard: You');
+  // only from the deck can A set sail
+  await stand(A.page, 'dock'); await expect(A.page.locator('#sailGo')).toBeDisabled();
+  await stand(A.page, 'deck'); await expect(A.page.locator('#sailGo')).toBeEnabled();
+  await stand(B.page, 'deck');
+  await expect(crew(A.page)).toHaveText('Aboard: You and Guesto');
+  await expect(crew(B.page)).toContainText('aboard');
+  await A.page.screenshot({ path: 'test-results/ship-crew.png' });
+  await A.page.click('#sailGo');
+  await landed(A.page, 'Shared Shore'); await landed(B.page, 'Shared Shore');
   const foesOf = (p: Page) => p.evaluate(() => (window as any).thDebug.foes.map((f: any) => [f.pos.x, f.pos.z, f.hp]));
   // B follows A's strangers: same places
   await expect(async () => {
@@ -197,6 +219,25 @@ test('co-op: two players see and fight the same strangers', async ({ browser }) 
     await B.page.keyboard.press('KeyE');
     await expect.poll(async () => Math.min(...(await foesOf(A.page)).map((f: number[]) => f[2])), { timeout: 4_000 }).toBeLessThan(60);
   }).toPass({ timeout: 30_000 });
+  // A has no weapon, so there's a chest with one by the landing spot
+  await A.page.evaluate(() => { const D = (window as any).thDebug, c = D.AREA.doc.chests.find((q: any) => q.i.startsWith('arms')); D.game.me.pos.x = c.x; D.game.me.pos.z = c.z + 1; });
+  await expect(async () => { // a slow machine can miss a press made before it has drawn the player beside the chest
+    await A.page.keyboard.press('KeyE');
+    await expect.poll(() => A.page.evaluate(() => (window as any).thDebug.game.P.inv.includes('cutlass')), { timeout: 3_000 }).toBe(true);
+  }).toPass({ timeout: 30_000 });
+  await A.page.evaluate(() => (window as any).thDebug.gainXP(5));
+  // what they earned comes home with them
+  const kit = (p: Page) => p.evaluate(() => { const P = (window as any).thDebug.game.P; return { inv: P.inv.filter(Boolean), coins: P.coins | 0, xp: P.xp, level: P.level }; }), had = await kit(A.page);
+  for (const p of [A.page, B.page]) { await p.click('#bExplore'); await p.locator('.arow.home').click(); await expect.poll(() => p.evaluate(() => { const D = (window as any).thDebug; return !D.AREA.on && !!D.game.dock; }), { timeout: 60_000 }).toBe(true); }
+  expect(await kit(A.page)).toEqual(had);
+  expect((await foesOf(A.page)).length).toBe(0);
+  // this time B calls the trip and A stays on the dock: only B goes
+  await expect.poll(() => B.page.evaluate(() => (window as any).thDebug.game.party.length)).toBe(2);
+  await stand(A.page, 'dock'); await callTrip(B.page, 'e2ecamp2');
+  await expect(crew(A.page)).toContainText('Guesto is going on an adventure');
+  await B.page.click('#sailGo'); await landed(B.page, 'Shared Shore');
+  await expect(A.page.locator('#sailBar')).toBeHidden();
+  await expect.poll(() => A.page.evaluate(() => { const D = (window as any).thDebug; return [D.AREA.on, D.game.party.length].join(); })).toBe('false,1');
   expect(A.errors).toEqual([]);
   expect(B.errors).toEqual([]);
   await A.ctx.close(); await B.ctx.close();

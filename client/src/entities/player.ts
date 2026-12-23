@@ -6,6 +6,8 @@ import { scene } from '../render/scene';
 import { buildChar, setHeld, animChar, startAct } from './character';
 import { SWIM_MAX, shapeF, dockUV, dockW, DOCK_L, ROOM, onDock, bridgeY, groundY, isSwim, HALLR } from '../world/terrain';
 import { lerp, clamp, $ } from '../core/util';
+import { MOOR, onDeck, shipY } from '../world/moor';
+import { samTarget } from '../world/voyage';
 import { missionOn, missionWas, TALK, talkThomas } from './thomas';
 import { standUp, roomClamp, homeDoorNear, HALL_BOARD_Z, HALL_DESK, seatNear, mailbox, snap, openMailbox, enterHome, openBoard, sitAt, askEnter } from '../world/rooms';
 import { closeMap } from '../ui/islandmap';
@@ -39,7 +41,7 @@ export const cellC=(v: number)=>Math.floor(v)+.5,HOUSE_CELLS=4;
 export function makeMe(){if(game.me)dropChar(game.me.c);const c=slimChar(buildChar(game.P.app,game.P.username||' '));setHeld(c,game.P.eq);scene.add(c.g);game.me={c,pos:game.me?game.me.pos:new THREE.Vector3(),yaw:game.me?game.me.yaw:0,jy:0,vy:0,land:0};c.g.position.copy(game.me.pos);c.g.rotation.y=game.me.yaw;if(!game.P.username&&c.tag)c.tag.visible=false}
 // how far out you can go: the usual swim limit, stretched around the dock so you can walk to its end and hop off into the water
 export function swimLimit(x: number,z: number){const R=SWIM_MAX*shapeF(Math.atan2(z,x)),d=dockUV(x,z);if(d&&d.u>0&&Math.abs(d.v)<5){const f=dockW(DOCK_L+2.2,d.v);return Math.max(R,Math.hypot(f.x,f.z))}return R}
-export function edge(x: number,z: number){if(x>ROOM.x-100)return[x,z];if(AREA.on)return[clamp(x,-areaEdge(),areaEdge()),clamp(z,-areaEdge(),areaEdge())];if(onDock(x,z)||bridgeY(x,z)!=null)return[x,z];const d=Math.hypot(x,z),R=swimLimit(x,z);if(d<=R)return[x,z];return[x*R/d,z*R/d]}
+export function edge(x: number,z: number){if(x>ROOM.x-100)return[x,z];if(AREA.on)return[clamp(x,-areaEdge(),areaEdge()),clamp(z,-areaEdge(),areaEdge())];if(onDock(x,z)||shipY(x,z)!=null||bridgeY(x,z)!=null)return[x,z];const d=Math.hypot(x,z),R=swimLimit(x,z);if(d<=R)return[x,z];return[x*R/d,z*R/d]}
 // Swimming: past the sand you can swim a short way out (about 5 m) before the soft edge holds you back
 
 export function baseY(o: any,dt: number){if(o.hang!=null){o.by=Math.min(o.hang,o.by+dt*7);if(o.by>=o.hang){o.hang=null;o.c.air=-1;o.land=.18}o.up=true;return o.by}
@@ -72,9 +74,9 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
  const sp=6*(M0.runK||.5)*(keys.ShiftLeft?1.5:1)*(game.me!.c.swim?.55:1)*moveScale();{/* ease into and out of a run instead of starting at full speed */const ka=1-Math.exp(-dt*(len>.15?11:14));game.me!.wx=lerp(game.me!.wx||0,mx*sp,ka);game.me!.wz=lerp(game.me!.wz||0,mz*sp,ka)}let sx=game.me!.wx*dt,sz=game.me!.wz*dt;
  if(game.P.eq==='camera'){if(game.me!.c.camT>1.2){const k=game.touchMode?.4:1;/* gentler on phones */game.me!.yaw-=mx*dt*1.5*k;view.camPitch=clamp(view.camPitch-mz*dt*k,-.55,.5)}sx=sz=0;len=0;game.me!.wx=game.me!.wz=0}// camera out: you stand still; the stick pans and tilts
  // soft shoreline: walking outward slows down over the last stretch of sand, so you glide along the edge instead of hitting a wall
- {const x=game.me!.pos.x,z=game.me!.pos.z,d=Math.hypot(x,z);if(!game.indoor&&!AREA.on&&d>1&&!onDock(x+sx,z+sz)&&bridgeY(x+sx,z+sz)==null&&bridgeY(x,z)==null){const Re=swimLimit(x,z),soft=2.2,ux=x/d,uz=z/d,out=sx*ux+sz*uz;
+ {const x=game.me!.pos.x,z=game.me!.pos.z,d=Math.hypot(x,z);if(!game.indoor&&!AREA.on&&d>1&&!onDock(x+sx,z+sz)&&shipY(x+sx,z+sz)==null&&shipY(x,z)==null&&bridgeY(x+sx,z+sz)==null&&bridgeY(x,z)==null){const Re=swimLimit(x,z),soft=2.2,ux=x/d,uz=z/d,out=sx*ux+sz*uz;
   if(out>0&&d>Re-soft){let k=clamp((Re-d)/soft,0,1);k=k*k*(3-2*k);sx-=ux*out*(1-k);sz-=uz*out*(1-k)}}}
- let nx=game.me!.pos.x+sx,nz=game.me!.pos.z+sz;{const m=game.me!;[nx,nz]=AREA.on&&(m.jy>0||m.vy>0||m.up)?resolveHigh(nx,nz,.42,(m.by??m.pos.y)+Math.max(0,m.jy),m.jy>0):resolve(nx,nz,.42)}
+ let nx=game.me!.pos.x+sx,nz=game.me!.pos.z+sz;{const m=game.me!;[nx,nz]=AREA.on&&(m.jy>0||m.vy>0||m.up)?resolveHigh(nx,nz,.42,(m.by??m.pos.y)+Math.max(0,m.jy),m.jy>0):resolve(nx,nz,.42);if(!AREA.on&&onDeck(m.pos.x,m.pos.z))[nx,nz]=MOOR.inside(nx,nz)}
  [nx,nz]=edge(nx,nz);if(game.indoor)[nx,nz]=roomClamp(nx,nz);else if(AREA.on){const me=game.me!,was=!!me.cl;[nx,nz]=climb(me,nx,nz,dt,len>.15&&!game.mapOpen,!tooTired()&&!ME.aiming&&game.P.eq!=='camera');/* hills, cliffs, steps and ledges */if(me.cl)climbCost(dt,!!me.clM);if(was!==!!me.cl){me.c.climb=!!me.cl;NET.fx(14,me.cl?1:0);if(me.cl){me.wx=me.wz=0;me.c.air=-1;me.c.act=null;stopEmote()}}me.c.climbM=!!me.clM}
  if(game.mapOpen){// the stick / arrow keys look around the map instead of walking
   if(len>.15){mapLook.on=true;mapLook.x=clamp(mapLook.x+mx*dt*1.1,-1,1);mapLook.y=clamp(mapLook.y+mz*dt*1.1,-1,1)}nx=game.me!.pos.x;nz=game.me!.pos.z;len=0;mx=mz=0;game.me!.wx=game.me!.wz=0}
@@ -97,6 +99,7 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
 export let target: any=null;
 export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=game.touchMode?'Tap: ':'E: ';
  if(AREA.on){const t=areaTarget();if(t){target=t;act.textContent=k+t.label;act.classList.remove('hide');return}}
+ {const t=samTarget();if(t){target=t;act.textContent=k+t.label;act.classList.remove('hide');return}}
  if(game.placing){updatePlacing();act.textContent=game.placing.ok?k+'put sign here':'Can\'t put a sign here';act.classList.remove('hide');return}
  if(!game.indoor&&!(isPermit(game.P.eq)&&!game.hp)){/* doors win over a chat (hamilton): no talking to Thomas by accident on the doorstep */
   if(game.townhall&&Math.hypot(game.townhall.x-game.me!.pos.x,game.townhall.z+2.7-game.me!.pos.z)<2.8){target=game.townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}

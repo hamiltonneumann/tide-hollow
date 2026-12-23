@@ -35,6 +35,7 @@ import type { Member } from '../core/types';
 import { AREA } from '../area/state';
 import { arrived, greet } from '../area/explore';
 import { boatMsg, passenger } from '../area/boats';
+import { justSailed, sailMsg, voyageReset } from '../world/voyage';
 import { netFish } from '../entities/fishing';
 import { dropChar, slimChar } from '../entities/slim';
 
@@ -74,7 +75,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
   ws.onclose=ev=>{if(ws!==this.ws)return;this.ws=null;if(area&&ev.reason==='no_area'&&game.island){/* it was taken down a moment ago: home instead */toast('That area isn\'t open any more');return AREA.on?this.connect(code,name):this.connect(code,name)}if(ev.reason==='auth'){this.signOut();toast('Please sign in again');game.island=null;if(game.me){scene.remove(game.me.c.g);game.me=null}return showTitle()}if(game.island&&game.mode!=='title'){toast(closeReasonText(ev.reason));leaveIsland()}else showTitle()}},
  on_(m: any){
   if(m.t==='error'){if(m.error==='auth'||m.error==='no_area')return;if(m.error==='banned'){toast('You\'re banned from this island.');return}if(m.error==='full')toast('That island is full (4 of 4)');else if(m.error==='no_island'||m.error==='deleted'){const n=(DB.islands()[NET.code]||{}).name;DB.dropIsland(NET.code);toast(m.error==='deleted'&&n?n+' was deleted by its mayor':n?n+' isn\'t there any more':'No island has that code')}else toast('The island could not load. Try again.');return}
-  if(m.t==='welcome'){if(m.tzo!=null)this.tzo=m.tzo;if(m.now)this.skew=m.now-Date.now();const is={...m.island,items:m.items};DB.putIsland({...is,owner:is.owner,last:Date.now(),items:[]});loadIsland(is,false,m.area);game.hostId=m.host;
+  if(m.t==='welcome'){if(m.tzo!=null)this.tzo=m.tzo;if(m.now)this.skew=m.now-Date.now();const is={...m.island,items:m.items};DB.putIsland({...is,owner:is.owner,last:Date.now(),items:[]});loadIsland(is,false,m.area);voyageReset(m.sail||null);game.hostId=m.host;
    for(const p of m.players){if(p.id===this.pid){game.party.push({id:p.id,you:true});this.slot=p.s}else netAdd(p,true)}
    for(const it of m.drops||[])addDrop(it);
    for(const q of m.boats||[])boatMsg(q);
@@ -85,7 +86,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
   if(!game.island)return;
   const who=(id: string)=>game.party.find(p=>p.id===id&&!p.you);
   if(m.t==='join'){netAdd(m.player);toast(m.player.name+' hopped off the boat!');renderHUD()}
-  if(m.t==='leave'){const b=who(m.id);if(b){dropChar(b.c);game.bots.splice(game.bots.indexOf(b),1);game.party.splice(game.party.indexOf(b),1);toast(b.name+' sailed home');renderHUD()}}
+  if(m.t==='leave'){const b=who(m.id);if(b){dropChar(b.c);game.bots.splice(game.bots.indexOf(b),1);game.party.splice(game.party.indexOf(b),1);if(!justSailed(b.id))toast(b.name+' sailed home');renderHUD()}}
   if(m.t==='host'){game.hostId=m.host;if(m.tzo!=null)this.tzo=m.tzo;const h=hostOf();if(h)renderHUD()}
   if(m.t==='drop'){if(m.op==='add')addDrop(m.item);if(m.op==='remove'){const d=removeDrop(m.id);if(d&&d.mine&&m.name)toast(m.name+' picked up your '+INAME[d.k].toLowerCase())}}
   if(m.t==='drop_no'){const d=removeDrop(m.id);if(d&&d.mine){if(!takeItem(d.k,d.u))toast('Couldn\'t drop that here')}return}/* the server refused it: back into your bag, never lost */
@@ -100,6 +101,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
   if(m.t==='lv'){const b=who(m.id);if(b){b.level=m.level;b.xp=0;renderHUD()}}
   if(m.t==='foe'){onFoeMsg(m);if(m.p)onFolkMsg(m)}
   if(m.t==='boat')boatMsg(m);
+  if(m.t==='sail')sailMsg(m);
   onWorld(m)}
 };
 export function netAdd(p: any,quiet?: boolean){if(game.party.some(q=>q.id===p.id))return;const b: any={id:p.id,slot:p.s,vx:0,vz:0,t0:performance.now(),name:p.name,home:p.home||'',app:p.app&&p.app.skin?p.app:randomApp(),level:p.level||1,xp:Math.min(100,(p.xp||0)/need(p.level||1)*100),net:true};

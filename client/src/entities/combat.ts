@@ -1,11 +1,11 @@
-// Combat: your sword, HP, damage and energy, and the sword-carrying strangers camped on each island.
+// Combat: your sword, HP, damage and energy, and the strangers you fight in areas. Home islands have none.
 // Strangers mind their own business until they notice you: they see in front of them (never behind) and sense you when
 // you're close, sooner when you run. Strike one from behind before it notices you for triple damage.
 // The sword is an item: hold it and it comes out of the sheath (the sheath shows while you own one). Swings land the
 // moment you tap. Each costs energy, which refills fast; spam until it runs dry and you're exhausted until it fills back up.
 // Health never comes back on its own: eat fruit (fruit.ts). Strangers fight in rhythms (swing, hop away, three quick
 // swings...) and sometimes dodge yours, hopping back or jumping up.
-// Co-op: everyone on an island fights the same strangers. The player in the lowest slot runs them (their brains) and
+// Co-op: everyone in an area fights the same strangers. The player in the lowest slot runs them (their brains) and
 // sends where they are ten times a second, plus each thing they do (swing, dodge, draw...) as it happens. Everyone else
 // sends the hits they land. Each player checks the strangers' swings against themselves. XP orbs from a defeated
 // stranger appear only for the player who landed the last hit.
@@ -22,7 +22,7 @@ import { randomApp, wearOutfit, WEAPON_ACCENT, SPECIAL_BLADES, foeFit, foeCols }
 import { setBlade, swordToHand, swordToBack, sword2ToHand, SW, arrowMesh } from './sword';
 import { mulberry, hash, clamp, $, energyColor } from '../core/util';
 import { resolve, edge, hitTree } from './player';
-import { walkable, polar, spawnPt, toSpawn } from '../world/grid';
+import { walkable, toSpawn } from '../world/grid';
 import { isSwim, groundY } from '../world/terrain';
 import { NET } from '../net/room';
 import { view } from '../camera/view';
@@ -38,6 +38,7 @@ import { passable, CLIMB, fallHurts } from '../area/walk';
 import { perch, resolveHigh, upAt, footing, landed } from '../area/perch';
 import type { Up } from '../area/state';
 import { AREA } from '../area/state';
+import { MOOR } from '../world/moor';
 import type { AreaFoe } from '../area/doc';
 import { INAME } from '../ui/icons';
 import { legs, UP_STEP, type Stop } from '../area/jobs';
@@ -410,7 +411,6 @@ function makeFoe(x: number,z: number,r: ()=>number,i: number,wk: FoeWeapon='swor
  const y=r()*Math.PI*2;return{c,pos:new THREE.Vector3(x,groundY(x,z),z),yaw:y,home:{x,z},hp:o.hp,o,st:'idle',t:0,wait:1+r()*3,tgt:null,sus:0,q:false,cd:1,stun:0,kb:{x:0,z:0},lost:0,side:r()<.5?-1:1,bar,glint:false,fl:0,plan:[],chain:0,dodge:0,dcd:0,jy:0,vy:0,i,who:null,cols:[app.topC,accent,app.skin,'#4a4452',accent],
   pers:{spd:(.88+r()*.3)*o.spd,agg:.5+r()*.7,flank:(r()<.5?-1:1)*(.25+r()*.5)},vel:{x:0,z:0},dash:0,hits:[],block:0,wk,en:FOE_EN.max,tired:false,slot:null,drawT:0,spam:[],retreat:0}}/* each one a bit different: quicker, pushier, comes at you from its own side */
 export function clearFoes(){clearSoul();for(const f of foes){dropChar(f.c);f.bar.remove()}foes.length=0;campOf=null;for(const b of bits)scene.remove(b.m);bits.length=0;for(const o of orbs)scene.remove(o.g);orbs.length=0}
-/** A camp of three in a quiet spot away from where you arrive, the same spot every visit (seeded by the island's code). */
 /** An area's enemies: the ones placed there, in the same spots on every screen. */
 function spawnArea(key: string){clearFoes();campOf=key;const kinds: FoeWeapon[]=['sword','dual','dagger','bow'];
  for(const d of AREA.doc!.foes){const r=mulberry(hash(d.i)),turn=r()*6.28,o: FoeOpt={hp:d.hp,dmg:d.dmg,spd:d.spd,see:d.see,walk:d.walk,xp:d.xp,coins:[d.coin?Math.max(1,Math.round(d.coin*.6)):0,Math.round(d.coin*1.4)],rs:d.rs,size:d.size,name:d.name,drops:d.drops,y:d.y,route:d.mv==='path'&&d.path?.length?legs(d):undefined};if(d.mv==='auto')o.walk=3.5;
@@ -418,9 +418,6 @@ function spawnArea(key: string){clearFoes();campOf=key;const kinds: FoeWeapon[]=
 /** Far from every player, a placed enemy stands still and isn't drawn, so a big area with many of them stays quick. */
 function farOff(f: Foe,ts: Tgt[]){if(!AREA.on)return false;const me=game.me,mine=me?Math.hypot(me.pos.x-f.pos.x,me.pos.z-f.pos.z):99,off=mine>38;
  if(off!==!!f.off){f.off=off;if(off)scene.remove(f.c.g);else scene.add(f.c.g)}return isHost()&&(f.st==='idle')&&!ts.some(t=>Math.hypot(t.pos.x-f.pos.x,t.pos.z-f.pos.z)<Math.max(26,f.o.see+4))}
-function spawnCamp(code: string){clearFoes();campOf=code;const r=mulberry(hash(code+':camp')),sp=spawnPt();let cx=0,cz=0;
- for(let k=0;k<80;k++){const[x,z]=polar(14+r()*16,r()*Math.PI*2);if(!walkable(x,z)||isSwim(x,z)||Math.hypot(x-sp.x,z-sp.z)<13)continue;cx=x;cz=z;break}/* terrain only, so every player on the island puts the camp in the same place */
- if(!cx&&!cz)return;let bows=0;for(let i=0;i<3;i++){const a=i*2.1+r(),x=cx+Math.cos(a)*1.8,z=cz+Math.sin(a)*1.8,q=r();let wk: FoeWeapon=q<.35?'sword':q<.55?'dual':q<.75?'dagger':'bow';if(wk==='bow'&&bows++)wk='sword';/* a random weapon each, never more than one archer to a camp */foes.push(makeFoe(x,z,r,foes.length,wk))}}
 /** Blades into its hands (both for a pair, a small one for a dagger); an archer's bow is always in hand. */
 function foeArm(f: Foe){const c=f.c;if(f.wk==='bow')return;swordToHand(c,FOE_W[f.wk].scale);if(f.wk==='dual')sword2ToHand(c)}
 function engage(f: Foe,who: string|null,quick=false){if(fighting(f)||f.st==='dead')return;f.st='alert';f.t=quick?.15:.4;f.sus=1;f.who=who;ev('al',f)}
@@ -600,7 +597,7 @@ function barTick(){for(const f of hittable()){const show=f.st!=='dead'&&f.hp<f.o
  e.classList.remove('hide');e.classList.toggle('tired',ME.tired);e.style.left=(V.x*.5+.5)*gW()+'px';e.style.top=(-V.y*.5+.5)*gH()+'px';const p=Math.max(0,ME.en)/TUNE.enMax;e.style.setProperty('--p',(p*100).toFixed(1));e.style.setProperty('--c',energyColor(p))}
 export function combatTick(dt: number,raw=dt){for(const f of hittable()){if(f.fl>0){f.fl-=raw;if(f.fl<=0)unflash(f)}
   if(f.block>0){f.block-=dt;if(f.block<=0){f.block=0;f.cd=0;f.chain=1+(Math.random()<.5?1:0)}}}/* guard down: straight into a counter */bitTick(dt);weaponClock();
- const code=!game.island||game.mode==='title'||game.mode==='maker'?null:AREA.on?'area:'+AREA.id+':'+AREA.rev:game.island.code;if(code!==campOf){if(code)AREA.on?spawnArea(code):spawnCamp(code);else clearFoes()}
+ const code=AREA.on&&game.island&&game.mode!=='title'&&game.mode!=='maker'?'area:'+AREA.id+':'+AREA.rev:null;if(code!==campOf){if(code)spawnArea(code);else clearFoes()}/* home islands are peaceful: enemies only live in areas (hamilton) */
  arcTick(dt);const me=game.me;
  if(me&&game.mode==='play'&&ME.ko<=0){const c=me.c;
   const all=[...game.P.inv,...(game.P.packInv||[])],one=all.includes('sword')||all.includes('dual'),sp=SPECIAL_BLADES.filter(k=>all.includes(k)),was=String(game.P.app.kat||''),kat=sp.includes(game.P.eq||'')?game.P.eq!:BLADE[game.P.eq||'']?'':sp.includes(was)?was:one?'':sp[0]||'',own=one||sp.length>0,own2=all.includes('dual');/* the sheaths show while you own the blades, for everyone */
@@ -654,5 +651,5 @@ export function netSword(c: any,a: number){if(!c.sword)return;
  else if(a===8||a===9)c.exh=a===8}/* exhausted, or rested again: strangers press harder while you're spent *//* knocked out: strangers leave them be */
 
 /* add ?debug to the address to poke at fights from the browser console */
-if(location.search.includes('debug'))(window as any).thDebug={game,stage,foes,folk,combat,TUNE,pickFoe,FOE_EN,arm:(i: number,wk: FoeWeapon)=>{const f=foes[i];f.wk=wk;swordToBack(f.c);f.c.swBack.visible=wk!=='bow';f.c.swBack2.visible=wk==='dual';setHeld(f.c,wk==='bow'?'bow':null)},cam,healMe,popBirds,crit:()=>CRIT,swordAttack,drawSword,sheathe,view,gainXP,dropItem,ME:combat.ME,PRESS,actRelease,
+if(location.search.includes('debug'))(window as any).thDebug={game,AREA,get NET(){return NET},MOOR,stage,foes,folk,combat,TUNE,pickFoe,FOE_EN,arm:(i: number,wk: FoeWeapon)=>{const f=foes[i];f.wk=wk;swordToBack(f.c);f.c.swBack.visible=wk!=='bow';f.c.swBack2.visible=wk==='dual';setHeld(f.c,wk==='bow'?'bow':null)},cam,healMe,popBirds,crit:()=>CRIT,swordAttack,drawSword,sheathe,view,gainXP,dropItem,ME:combat.ME,PRESS,actRelease,
  /* look at a character up close from angle a (radians around it) */orbit:(o: any,a: number,dist=3.2)=>{view.hook=o?(cm: any)=>{const p=o.c?o.c.g.position:o;cm.position.set(p.x+Math.sin(a)*dist,p.y+1.3,p.z+Math.cos(a)*dist);cm.lookAt(p.x,p.y+.75,p.z)}:null}};

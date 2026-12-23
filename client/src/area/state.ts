@@ -71,9 +71,9 @@ export function waterAt(x: number, z: number): number {
   return i < 0 || j < 0 || i >= GN || j >= GN ? sea : Math.max(sea, AREA.wd[j * GN + i]);
 }
 /** The top of the platform or steps at a spot, or null. */
-export function deckY(x: number, z: number): number | null {
+export function deckY(x: number, z: number, decks = AREA.decks): number | null {
   let top: number | null = null;
-  for (const d of AREA.decks) {
+  for (const d of decks) {
     const dx = x - d.x, dz = z - d.z, u = dx * d.c - dz * d.s, v = dx * d.s + dz * d.c;
     if (Math.abs(u) > d.hu || Math.abs(v) > d.hv) continue;
     const y = d.y0 + (d.y1 - d.y0) * (u / d.hu + 1) / 2;

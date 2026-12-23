@@ -15,6 +15,7 @@ import { pmOn } from '../world/permits';
 import { homeDoorNear } from '../world/rooms';
 import { allHomes } from '../town/roles';
 import { AREA } from '../area/state';
+import { MOOR, shipY } from '../world/moor';
 
 
 export const sm=(t: number)=>t*t*(3-2*t),V2=new THREE.Vector3();
@@ -26,7 +27,8 @@ export function shotAt(x: number,y: number,z: number,ang: number,d0: number,h: n
   return{a:[A.x,gy(A)+h,A.z],b:[B.x,gy(B)+h*.92,B.z],l:[x,y,z]}}return null}
 export function shotsMake(){const L: any[]=[];SH.i=0;SH.t=0;if(!game.island){SH.list=L;return}
  L.push({orbit:true,a0:Math.random()*6.28});
- if(game.dock){const e=dockW(DOCK_L+7,3),e2=dockW(DOCK_L+4.5,-1),l=dockW(2,0);L.push({a:[e.x,2.1,e.z],b:[e2.x,1.8,e2.z],l:[l.x,1.3,l.z]})}
+ if(game.dock){const e=dockW(DOCK_L-.5,4),e2=dockW(DOCK_L-2,1),l=dockW(0,0);L.push({a:[e.x,2.3,e.z],b:[e2.x,2,e2.z],l:[l.x,1.3,l.z]});
+  const f=dockW(3,9),f2=dockW(5,7),s=dockW(DOCK_L+3,0);L.push({a:[f.x,2.6,f.z],b:[f2.x,2.4,f2.z],l:[s.x,3.6,s.z]})/* the pirate ship */}
  if(game.townhall){const s=shotAt(game.townhall.x,2.4,game.townhall.z,0,12.5,2.2,5);if(s)L.push(s)}
  for(const h of allHomes().slice(0,6)){const r=h.rot||0,s=shotAt(h.x+Math.sin(r)*1.2,1.7,h.z+Math.cos(r)*1.2,r+.3,8.5,1.7,3.5);if(s)L.push(s)}
  for(const o of game.objList.slice(0,8)){const d=o.d;if(d.k==='fountain'){const s=shotAt(d.x,1,d.z,Math.random()*6.28,8,1.8,2.5);if(s)L.push(s)}
@@ -56,7 +58,8 @@ export function inTheWay(C: THREE.Vector3,T: THREE.Vector3,x: number,z: number,r
 export function updateFade(dt: number){dt=Math.min(.1,dt||.016);const want=new Set();/* anything between the camera and you is see-through, always (hamilton); during a talk, Thomas too */
  if(game.me&&game.mode==='play'){const C=stage.cam.position,talk=!!(game.thomas&&game.thomas.talk>0);
   const cand=[...game.trees.map(t=>[t.g,t.x,t.z,t.crown||1.7,!!t.lod/* a big crown right under the lens hides half the picture */]),...allHomes().map(h=>[h.g,h.x,h.z,2.4]),...(game.townhall?[[game.townhall.g,game.townhall.x,game.townhall.z,4.3]]:[]),...objCands()];
-  for(const[g,x,z,r,lens]of cand)if(g&&((talk&&inTheWay(C,game.thomas!.pos,x,z,r))||inTheWay(C,game.me.pos,x,z,r)||lens&&Math.hypot(C.x-x,C.z-z)<r+2.6))want.add(g)}
+  for(const[g,x,z,r,lens]of cand)if(g&&((talk&&inTheWay(C,game.thomas!.pos,x,z,r))||inTheWay(C,game.me.pos,x,z,r)||lens&&Math.hypot(C.x-x,C.z-z)<r+2.6))want.add(g);
+  /* aboard the ship, or with the camera over its deck, its sails would fill the picture */if(MOOR.rig&&!AREA.on&&(shipY(game.me.pos.x,game.me.pos.z)!=null||Math.hypot(C.x-MOOR.x,C.z-MOOR.z)<8||inTheWay(C,game.me.pos,MOOR.x,MOOR.z,3)))want.add(MOOR.rig)}
  for(const g of want){let st=fadeOn.get(g);if(!st){st=fadeStart(g);fadeOn.set(g,st)}st.to=1}
  for(const[g,st]of fadeOn){if(!want.has(g))st.to=0;const d=dt/FADE_T;st.k=st.to?Math.min(1,st.k+d):Math.max(0,st.k-d);
   if(!st.to&&st.k<=0||!g.parent){fadeEnd(st);fadeOn.delete(g)}else fadeApply(st)}}

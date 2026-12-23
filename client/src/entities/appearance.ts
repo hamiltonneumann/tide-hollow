@@ -33,7 +33,7 @@ export function randomApp(r=Math.random,race?: string){const R=race?raceOf(race)
  wearPal(a,Math.floor(r()*OUTFIT_START));return fixApp(a)}
 
 /* ---------- outfits: a set of wardrobe pieces worn together ----------
- * The ninja outfit (hamilton 2026-12-18): what the strangers camped on each island wear, all in black, and an outfit
+ * The ninja outfit (hamilton 2026-12-18): what most strangers wear, all in black, and an outfit
  * players will be able to buy later. Each piece is an ordinary wardrobe item (hood, gi, pants, tabi), so once bought it
  * goes in the wardrobe with unlockOutfit() (thomas.ts) and can be mixed with other clothes. */
 export const NINJA_BLACK='#2a2630';

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { game } from '../core/state';
 import { $, hash, clamp } from '../core/util';
 import { animChar } from '../entities/character';
-import { healMe, hpFull, spawnCoins, gainCoins, dropAt } from '../entities/combat';
+import { FOE_W, isBroken, healMe, hpFull, spawnCoins, gainCoins, dropAt } from '../entities/combat';
 import { resolve } from '../entities/player';
 import { toast, puff, V } from '../entities/critters';
 import { wNow } from '../entities/thomas';
@@ -16,7 +16,7 @@ import { addDrop, freeSlot, takeItem } from '../ui/inventory';
 import { INAME } from '../ui/icons';
 import { AREA, waterAt, type Live, type LiveNpc } from './state';
 import type { AreaChest, AreaDoor, AreaObj } from './doc';
-import { live, npcs, openLid, showLock, lockTick } from './build';
+import { live, npcs, openLid, showLock, lockTick, syncArea } from './build';
 import { boatNear, getIn, riding } from './boats';
 import { fishName, fishOf } from '../core/fish';
 import { addFish, fireDist, openBasket, rawFish } from '../entities/fishing';
@@ -157,9 +157,23 @@ function npcTick(n: LiveNpc, dt: number): void {
   n.c.g.position.copy(n.pos); n.c.g.rotation.y = n.yaw; animChar(n.c, dt, moving, moving ? .45 : 0); workTick(n, dt, !!job && !talking, dist);
 }
 
+/* ---------- your first weapon ---------- */
+const WEAPON = (k: string | null | undefined): boolean => !!k && k in FOE_W;
+/** Nobody has a weapon at home (hamilton), so a player who lands without one finds a chest with a cutlass by the landing
+    spot. Not where the area has a weapon chest of its own close by, and once a day for each area. */
+function firstWeapon(): void {
+  const doc = AREA.doc; if (!doc || AREA.test || !game.me || [...game.P.inv, ...(game.P.packInv || [])].some(k => WEAPON(k) && !isBroken(k))) return;
+  const s = doc.start, i = 'arms' + Math.floor(Date.now() / 864e5); if (hasGot(i) || doc.chests.some(c => c.i === i || (WEAPON(c.item) && !hasGot(c.i) && Math.hypot(c.x - s.x, c.z - s.z) < 30))) return;
+  for (const d of [2.6, 3.6, 5]) for (const a of [.5, -.5, 1.1, -1.1, 1.9, -1.9, 3.1]) {
+    const x = s.x + Math.sin(s.r + a) * d, z = s.z + Math.cos(s.r + a) * d, [rx, rz] = resolve(x, z, .8);
+    if (Math.hypot(rx - x, rz - z) > .01 || isSwim(x, z) || Math.abs(groundY(x, z) - landY(x, z)) > .05 || Math.abs(landY(x, z) - groundY(s.x, s.z)) > .8) continue;
+    doc.chests.push({ i, x, z, r: Math.atan2(s.x - x, s.z - z), coins: 0, item: 'cutlass' }); syncArea(); setTimeout(() => toast('Sam left you a chest. There\'s a cutlass in it!'), 3600); return;
+  }
+}
+
 const inZone = new Set<string>(); let healT = 0, armed = false, wasOn = false, cull = 0;
 /** Arriving: nothing goes off just because you landed on it. */
-export function arrive(): void { armed = false; inZone.clear(); endChat(); lids.clear(); for (const L of live.values()) { if (L.kind === 'chest') openLid(L, hasGot(L.id)); if (L.lock) showLock(L, !hasGot('u' + L.id)); } }
+export function arrive(): void { firstWeapon(); armed = false; inZone.clear(); endChat(); lids.clear(); for (const L of live.values()) { if (L.kind === 'chest') openLid(L, hasGot(L.id)); if (L.lock) showLock(L, !hasGot('u' + L.id)); } }
 
 const need = (l: Lock) => lockShort(l, AREA.doc?.keys || []);
 const tags: HTMLElement[] = [];
