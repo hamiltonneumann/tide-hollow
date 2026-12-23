@@ -1,0 +1,26 @@
+// The ready-made worlds have to come out the same every time, fit inside an area's limits, and be possible to finish.
+import { describe, expect, it } from 'vitest';
+import { READY } from '../src/maker/worlds';
+import { sizeOf, tidyDoc, unpackHeights } from '../src/area/doc';
+
+describe.each(READY)('$n', ({ world, n }) => {
+  const made = world(); // building one takes a second or two, so both tests look at the same one
+  it('is a huge area inside every limit, and always the same', async () => {
+    const w = await made, d = w.doc(), { max } = sizeOf(384), json = JSON.stringify(d);
+    expect(JSON.stringify((await world()).doc())).toBe(json); expect(d.name).toBe(n); expect(d.n).toBe(384);
+    expect(json.length).toBeLessThan(900_000); // the server takes 950,000
+    expect(w.objs.length).toBeLessThan(max.objs); expect(d.objs.length).toBe(w.objs.length); expect(d.foes.reduce((s, f) => s + f.n, 0)).toBeLessThanOrEqual(max.foes); expect(d.npcs.length).toBe(w.npcs.length);
+    expect(JSON.stringify(tidyDoc(JSON.parse(json)))).toBe(json); // nothing was cut short
+    const words = (w.npcs as any[]).flatMap(p => [p.name, ...p.say, ...(p.after || [])]), kept = d.npcs.flatMap(p => [p.name, ...p.say, ...(p.after || [])]); expect(kept).toEqual(words);
+    expect(new Set([...d.objs, ...d.foes, ...d.npcs, ...d.chests, ...d.zones].map(o => o.i)).size).toBe(d.objs.length + d.foes.length + d.npcs.length + d.chests.length + d.zones.length);
+  }, 30_000);
+  it('hands out every key it asks for, and has a calm, level place to land', async () => {
+    const d = (await made).doc(), given = new Set([...d.chests.map(c => c.item), ...d.npcs.map(p => p.gift || ''), ...d.foes.flatMap(f => (f.drops || []).filter(q => q.p === 100).map(q => q.k))].filter(k => k.startsWith('k:')).map(k => k.slice(2)));
+    for (const o of d.objs) if (o.l?.k === 'key') expect(given.has(o.l.key), o.l.key).toBe(true);
+    for (const k of d.keys!) expect(d.objs.some(o => o.l?.key === k.i), k.n).toBe(true);
+    const h = new Float32Array(385 * 385); unpackHeights(d.h, h); const { x, z } = d.start, near: number[] = [];
+    for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) if (Math.hypot(i, j) <= 4) near.push(h[(Math.round(z) + 192 + j) * 385 + Math.round(x) + 192 + i]);
+    expect(Math.min(...near)).toBeGreaterThan(-.2); expect(Math.max(...near) - Math.min(...near)).toBeLessThan(1);
+    for (const f of d.foes) expect(Math.hypot(f.x - x, f.z - z)).toBeGreaterThan(30);
+  }, 30_000);
+});

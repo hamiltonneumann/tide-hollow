@@ -188,7 +188,7 @@ test('duel: Sailor Sam gives you a cutlass, teaches each move, and only then tak
   await next.click();
   await ready('1 of 5: Shield');
   // standing there does nothing for you: Sam hits, but it costs no health
-  await expect(page.locator('#duelTxt')).toContainText('He got you'); await expect(page.locator('#duelPips .on')).toHaveCount(0); expect((await P()).hp).toBe(100);
+  await expect(page.locator('#duelTxt')).toContainText('He got you', { timeout: 60_000 }); /* his first swing takes 30 or 40 frames, which a machine with no graphics card can need over 20 seconds for */ await expect(page.locator('#duelPips .on')).toHaveCount(0); expect((await P()).hp).toBe(100);
   await page.keyboard.down('KeyE'); await expect(next).toBeVisible({ timeout: 60_000 }); await page.keyboard.up('KeyE');
   await ready('2 of 5: Energy'); await until(async () => { await page.keyboard.press('KeyE'); await page.waitForTimeout(60); });
   await ready('3 of 5: Attack'); await until(async () => { await page.keyboard.press('KeyE'); await page.waitForTimeout(150); });
