@@ -45,9 +45,10 @@ let at = 0, step = 0, met = false, hint = '', won = 0;
 let F: Partner | null = null, cd = 0, cue = 0, feast = 0, onDone: () => void = () => {}, shown = '';
 export const dueling = (): boolean => mode !== 'off';
 
-function say(p: Page[], next: () => void): void { mode = 'talk'; pages = p; then = next; since = 0; unlock(); p[0].run?.(); }
-/** The action button, a tap or the card's own button turns the page. A stray tap left over from fighting doesn't. */
-export function nextPage(): void { if (mode !== 'talk' || since < .5) return; since = 0; pages.shift(); sfx('tap', .8); if (pages.length) pages[0].run?.(); else then(); }
+function say(p: Page[], next: () => void): void { mode = 'talk'; pages = p; then = next; since = performance.now(); unlock(); p[0].run?.(); }
+/** The action button or a tap turns the page, but not a stray one left over from fighting. */
+export function nextPage(): void { if (performance.now() - since > 500) turnPage(); }
+function turnPage(): void { if (mode !== 'talk') return; since = performance.now(); pages.shift(); sfx('tap', .8); if (pages.length) pages[0].run?.(); else then(); }
 
 function unlock(): void { view.side = 0; if (F && ME.lockF === F) ME.lockF = null; }
 function enter(): void {
@@ -123,7 +124,6 @@ export function duelTick(dt: number): void {
     else if (shipY(me.pos.x, me.pos.z) === null || samDist() > 7) stopDuel(at || F ? 'Talk to Sam again to carry on with the duel' : '');
   }
   if (mode !== 'off' && !game.paused && game.mode === 'play') {
-    since += dt;
     if (F) F.yaw = Math.atan2(game.me!.pos.x - F.pos.x, game.me!.pos.z - F.pos.z);
     if (mode === 'drill' && F) {
       if (won > 0) { won -= dt; if (won <= 0) passed(); }
@@ -147,4 +147,4 @@ function card(): void {
   }
   shown = sig; $('#duelCard').classList.toggle('hide', !on); document.documentElement.classList.toggle('duel', on);
 }
-$('#duelNext').onclick = () => nextPage();
+$('#duelNext').onclick = () => turnPage();
