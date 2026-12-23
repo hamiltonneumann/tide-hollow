@@ -27,6 +27,7 @@ import { AREA, waterAt } from '../area/state';
 import { foes, folk, gainCoins } from '../entities/combat';
 import { topAt } from '../area/perch';
 import { FALL } from '../area/walk';
+import { READY, readyDoc } from './worlds';
 import { KINDS, ENEMIES, STARTS, SIZES, sizeOf, reach, enlarge, coast, landlocked, newId, startDoc, tidyDoc, tidyObj, tidyFoe, tidyNpc, HIGHEST, FOLK_HP, packHeights, packKinds, packWater, type AreaDoc, type AreaFoe, type AreaNpc, type AreaObj, type AreaDoor, type AreaChest, type AreaZone } from '../area/doc';
 import { live, syncArea, npcApp, drawRim, restY } from '../area/build';
 import { LAYOUTS, THEMES, boxOf, makePlan, onMap, overlaps, type Layout, type Plan, type Theme } from '../area/plans';
@@ -165,12 +166,18 @@ async function home(): Promise<void> {
   const top = el('div', 'mkt'); top.append(el('h2', '', 'World maker'), button('Close', quit)); c.append(top);
   const st = el('div', 'mkst'), sz = el('div'); const sizes = () => { sz.innerHTML = ''; sz.append(buttons(SIZES.map(s => ({ t: s.name, on: s.n === newN, fn: () => { newN = s.n; sizes(); } }))), el('p', '', `${newN} by ${newN} metres. ${sizeOf(newN).d}. You can make it bigger later.`)); }; sizes();
   for (const s of STARTS) { const b = button('', () => { const d = startDoc(s.k, 'New area', newN); edit(newId() + newId().slice(0, 4), 0, d, null); S.dirty = true; }); b.append(el('b', '', s.n), el('small', '', s.d)); st.append(b); }
-  c.append(el('h4', '', 'Start a new area'), sz, st); const l = el('div', 'mkl'); c.append(l); l.append(el('p', '', 'Loading your areas…'));
+  c.append(el('h4', '', 'Start a new area'), sz, st);
+  // the ready-made worlds: opening one makes a draft of your own, which players can't see until it's published
+  const rw = el('div', 'mkst mkrw'); for (const r of READY) { const b = button('', async () => { if (b.disabled) return; b.disabled = true; toast('Building ' + r.n + '…'); await new Promise(f => setTimeout(f, 60)); const d = await readyDoc(r.k); if (!open || S.id) return; if (d) { edit(newId() + newId().slice(0, 4), 0, d, null); S.dirty = true; dirtyAt = performance.now(); } b.disabled = false; }); b.append(el('b', '', r.n), el('small', '', r.d)); rw.append(b); }
+  c.append(el('h4', '', 'Ready-made worlds'), el('p', '', 'Five huge worlds, ready to play. Open one to look around, change anything you like, then publish it. Until you do, only you can see it.'), rw);
+  const l = el('div', 'mkl'); c.append(l); l.append(el('p', '', 'Loading your areas…'));
   try { rows = await api('list'); } catch (e: any) { l.innerHTML = ''; l.append(el('p', '', 'Your areas could not load (' + e.message + ').'), button('Try again', () => void home())); return; }
   if (S.id || !open) return; l.innerHTML = '';
   const kept = store.get<any>('th_mk', null); if (kept && kept.doc && !rows.some(r => r.id === kept.id && r.rev > kept.rev)) { const d = el('div'); d.append(el('b', '', kept.doc.name), el('small', '', 'Changes on this device that weren\'t saved'), button('Pick up where you left off', () => { edit(kept.id, kept.rev, kept.doc, rows.find(r => r.id === kept.id)?.pub || null); S.dirty = true; dirtyAt = performance.now(); }, 'go')); l.append(d); }
   if (!rows.length && !l.childNodes.length) l.append(el('p', '', 'Nothing here yet. Pick a starting shape above.'));
-  for (const r of rows) {
+  const live = rows.filter(r => r.pub), drafts = rows.filter(r => !r.pub);
+  for (const r of [...live, ...drafts]) {
+    if (r === live[0]) l.append(el('h4', '', 'Playable now')); if (r === drafts[0]) l.append(el('h4', '', 'Drafts, only you can see these'));
     const d = el('div'), a = el('div', 'ac'); d.append(el('b', '', r.name), el('small', '', (r.pub ? 'Live since ' + new Date(r.pub.at).toLocaleDateString() + (r.pub.listed ? '' : ', not listed') : 'Draft') + ' · edited ' + new Date(r.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })), a); l.append(d);
     a.append(button('Edit', () => void load(r.id), 'go'), button('Copy', async () => { const g = await api('get', { id: r.id }); const n = tidyDoc(g.doc); n.name = (n.name + ' copy').slice(0, 28); edit(newId() + newId().slice(0, 4), 0, n, null); S.dirty = true; }));
     if (r.pub) a.append(button('Take down', async () => { if (await ask('Take down ' + r.name + '?', 'Players can\'t visit it until you publish it again. Your draft stays.', [{ t: 'Keep it up' }, { t: 'Take down', cls: 'hot' }]) === 1) { await api('unpublish', { id: r.id }); void home(); } }));

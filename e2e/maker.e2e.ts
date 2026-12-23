@@ -104,3 +104,18 @@ test('areas: another player visits, fights, and comes home; only the maker can e
   expect(errors).toEqual([]);
   await ctx.close();
 });
+
+test('ready-made worlds: opened as a draft, tried out, and hidden from players until published', async ({ browser }) => {
+  const { ctx, page, errors, token } = await signedIn(browser, 'p_e2emaker', 'Builder');
+  await page.click('#bMaker'); await expect(page.locator('.mkrw button')).toHaveCount(5);
+  await page.locator('.mkrw button', { hasText: 'Pirate Bay' }).click(); await expect(page.locator('#mkRail')).toBeVisible();
+  expect(await page.evaluate(() => { const d = (window as any).thMaker.doc(); return [d.name, d.n, d.objs.length > 1500, d.keys.length].join(); })).toBe('Pirate Bay,384,true,4');
+  const listed = async () => ((await (await fetch(new URL('/api/areas', page.url()))).json()).data as { name: string }[]).some(a => a.name === 'Pirate Bay');
+  const rows = async () => ((await call('/api/maker/list', { token })).data as { name: string }[]).filter(a => a.name === 'Pirate Bay').length;
+  await expect.poll(rows).toBe(1); expect(await listed()).toBe(false); // it saved itself as a draft, and players can't see it
+  await page.click('#mkTop button:text-is("Test")'); await page.click('#mkAsk button:text-is("From the start")');
+  await expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return D.game.mode + (D.foes.length > 30); })).toBe('playtrue');
+  await page.click('#mkPlay'); await expect(page.locator('#mkRail')).toBeVisible();
+  await page.click('#mkTop button:text-is("Publish")'); await page.click('#mkAsk button:text-is("Publish")'); await expect(page.locator('#mkTop .st')).toHaveText('Published');
+  expect(await listed()).toBe(true); expect(errors).toEqual([]); await ctx.close();
+});
