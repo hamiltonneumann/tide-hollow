@@ -24,7 +24,13 @@ const cloths: Record<string, THREE.MeshToonMaterial> = {};
 const cloth = (c: string, w: number, h: number, k = .72) => cloths[c + w + h] ??= new THREE.MeshToonMaterial({ side: THREE.DoubleSide, map: fCanvas(Math.round(256 * w / h), 256, (x: Ctx, W: number, H: number) => { x.fillStyle = c; x.fillRect(0, 0, W, H); drawSkull(x, W / 2, H * .5, H * k, '#fffaf0', c); }) });
 
 /* the ship's outline: how wide it is (0 to 1) at u, from the stern (-1) to the bow (1) */
-const HALF = 5, WIDE = 1.75, DECK = 1.7, beam = (u: number) => u > .15 ? Math.sqrt(Math.max(0, 1 - ((u - .15) / .85) ** 2)) : 1 - .16 * ((.15 - u) / 1.15) ** 2;
+export const DECK = 1.7;
+const HALF = 5, WIDE = 1.75, beam = (u: number) => u > .15 ? Math.sqrt(Math.max(0, 1 - ((u - .15) / .85) ** 2)) : 1 - .16 * ((.15 - u) / 1.15) ** 2;
+/** The rail posts alone let you squeeze out where they narrow towards the bow, so the deck's own outline holds you too. */
+export function railed(x: number, z: number): [number, number] {
+  if (z > 0 && Math.abs(x) < .6) return [x, z]; // the way in
+  const u = Math.max(-2.6, Math.min(4.1, x)), w = Math.max(.05, beam(u / HALF) * WIDE - .4); return [u, Math.max(-w, Math.min(w, z))];
+}
 /** A slice of the hull between two heights, grown a little to make a stripe that stands proud of it. */
 function hull(y0: number, y1: number, grow = 0): THREE.BufferGeometry {
   const g = new THREE.BoxGeometry(2, 1, 2, 26, 4, 1), p = g.attributes.position;
@@ -58,11 +64,13 @@ export function pirateProps({ shade, cone, lump, sphere, row, lit, flames, flick
         /* the cabin at the back, with lit windows */
         fPut(q, FB(1.9, 1.5, 2.9), PLANK, -3.85, DECK + .75, 0); for (let i = 0; i < 4; i++) fPut(q, FB(1.93, .04, 2.93), shade(PLANK, .78), -3.85, DECK + .25 + i * .34, 0, { cast: false }); fPut(q, FB(2.3, .16, 3.3), c, -3.85, DECK + 1.55, 0); fPut(q, FB(2.4, .08, 3.4), GOLD, -3.85, DECK + 1.46, 0, { cast: false }); fPut(q, FB(.08, 1.1, .7), WOOD, -2.88, DECK + .56, 0); sphere(q, GOLD, -2.82, DECK + .55, .22, .05);
         for (const z of [-.95, 0, .95]) { fPut(q, FB(.1, .62, .62), GOLD, -4.8, DECK + .8, z); lit(q, FB(.1, .5, .5), '#ffe08a', -4.82, DECK + .8, z); } for (const e of [-1, 1]) { fPut(q, FB(.62, .62, .1), GOLD, -3.85, DECK + .8, e * 1.45); lit(q, FB(.5, .5, .1), '#ffe08a', -3.85, DECK + .8, e * 1.47); lit(q, FB(.1, .4, .4), '#ffe08a', -2.88, DECK + .85, e * .95); fPut(q, FC(.04, .04, .5, 6), GOLD, -4.85, DECK + 1.85, e * 1.35); lit(q, FC(.13, .1, .26, 8), '#ffd45e', -4.85, DECK + 2.15, e * 1.35); fPut(q, cone(.18, .16, 8), GOLD, -4.85, DECK + 2.36, e * 1.35); }
-        /* masts, sails, crow's nest, flag */
+        /* masts, sails, crow's nest, flag. world/ship.ts takes these pieces off as one, and the gangplank, which stays last */
+        const rig = q.children.length;
         fPut(q, FC(.11, .17, 7.4, 12), WOOD, 1.1, DECK + 3.7, 0); sail(q, c, 1.1, DECK + 3.55, 3.9, 2.9); fPut(q, FC(.5, .36, .5, 14), PLANK, 1.1, DECK + 5.9, 0); hoop(q, .5, GOLD, 1.1, DECK + 6.15, 0, .04); flag(q, '#2f2b3a', 1.1, DECK + 7.35, 0, 1.4, .9, Math.PI); sphere(q, GOLD, 1.1, DECK + 7.45, 0, .12);
         fPut(q, FC(.09, .13, 4.9, 12), WOOD, 3, DECK + 2.4, 0); sail(q, '#fff3df', 3, DECK + 3, 2.4, 1.9); sphere(q, GOLD, 3, DECK + 4.9, 0, .1);
         const bow = fPut(q, FC(.07, .13, 2.6, 10), WOOD, 5.7, DECK + .95, 0); bow.rotation.z = -1.15; sphere(q, GOLD, 6.85, DECK + 1.47, 0, .12);
         for (const e of [-1, 1]) for (const [x, y, z, X, Y] of [[-.6, DECK + .55, 1.7, 1.1, DECK + 5.6], [2.2, DECK + .55, 1.45, 1.1, DECK + 5.6]]) { const a = new THREE.Vector3(x, y, z * e), b = new THREE.Vector3(X, Y, 0), m = fPut(q, FC(.022, .022, a.distanceTo(b), 5), ROPE, 0, 0, 0, { cast: false }); m.position.copy(a).lerp(b, .5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.sub(a).normalize()); }
+        q.userData.rig = [rig, q.children.length];
         bones(q, 4.9, 1.35, 0, .62); q.children[q.children.length - 1].rotation.y = Math.PI / 2;
         for (const e of [-1, 1]) for (const x of [-2.1, 1.7]) { fPut(q, FB(.56, .5, .12), WOOD, x, .95, e * 1.52); cannon(q, IRON, x, .95, e * 1.55, e > 0 ? 0 : Math.PI, .7); }
         fPut(q, FB(.16, .9, .5), WOOD, -2.25, DECK + .4, 0); helmWheel(q, -2.1, DECK + .95, 0, .36, Math.PI / 2); barrel(q, '#a8703f', 3.9, DECK, .35, .6);

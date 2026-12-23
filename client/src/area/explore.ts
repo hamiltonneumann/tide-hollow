@@ -1,4 +1,5 @@
-// Getting to areas and back: the Explore button and its list, doors between areas, and the world maker's own button
+// Getting to areas and back: the list of published areas (Sailor Sam sails to them, world/voyage.ts), the compass home,
+// doors between areas, and the world maker's own button
 // (which only shows for an account the server knows as a maker).
 import { Color } from 'three';
 import { game } from '../core/state';
@@ -39,20 +40,20 @@ export function goThrough(to: string, haze = ''): void {
   if (to === 'home') travel('', haze); else if (to) travel(to, haze); else toast('This way isn\'t open yet');
 }
 
-/* ---------- the button and the list ---------- */
+/* ---------- the compass, only in an area: the way home ---------- */
 const COMPASS = '<svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round"><circle cx="16" cy="16" r="12" fill="#fff"/><path d="M21.5 10.5 18 18l-7.5 3.5L14 14z" fill="#ff6b5b"/></svg>';
-export function refreshButton(): void { const b = document.getElementById('bExplore'); if (b) b.classList.toggle('hide', !(areas.length || AREA.on)); }
-async function loadList(): Promise<void> { if (!NET.on) return; try { areas = await NET.api('/api/areas'); } catch { /* keep the last list */ } refreshButton(); }
+export function refreshButton(): void { const b = document.getElementById('bExplore'); if (b) b.classList.toggle('hide', !AREA.on); }
+export const places = (): AreaRow[] => areas;
+export async function loadPlaces(): Promise<void> { if (!NET.on) return; try { areas = await NET.api('/api/areas'); } catch { /* keep the last list */ } refreshButton(); }
 function render(): void {
-  const rows = areas.filter(a => a.id !== AREA.id).map(a => `<button class="arow" data-area="${esc(a.id)}"><b>${esc(a.name)}</b><small>${esc(a.blurb)}</small></button>`).join('');
-  $('#exList').innerHTML = (AREA.on ? `<button class="arow home" data-area=""><b>${AREA.test ? 'Back to the world maker' : 'Back to ' + esc(game.island ? game.island.name : 'your island')}</b><small>${AREA.test ? 'Stop testing' : 'Return home'}</small></button>` : '') + (AREA.test ? '' : rows) || '<p class="muted">Nowhere to explore yet.</p>';
+  $('#exList').innerHTML = `<button class="arow home" data-area=""><b>${AREA.test ? 'Back to the world maker' : 'Sail back to ' + esc(game.island ? game.island.name : 'your island')}</b><small>${AREA.test ? 'Stop testing' : 'You keep everything you\'ve found'}</small></button>`;
 }
 async function checkMaker(): Promise<void> {
   maker = false; if (NET.on && NET.token) try { maker = !!(await post('/api/maker/me')).maker; } catch { /* not a maker */ }
   $('#bMaker').classList.toggle('hide', !maker);
 }
 /** Opening the title screen: is this account a maker? */
-export function titleShown(): void { fade(false); going = false; void checkMaker(); void loadList(); }
+export function titleShown(): void { fade(false); going = false; void checkMaker(); void loadPlaces(); }
 /** The maker is its own download: nobody else's phone ever loads it. */
 async function openMaker(): Promise<void> {
   const b = $<HTMLButtonElement>('#bMaker'); b.disabled = true;
@@ -64,8 +65,8 @@ function makerPage(): void {
   $('#mkCopy').onclick = async () => { try { await navigator.clipboard.writeText(NET.pid || ''); toast('Copied'); } catch { toast('Copy was blocked. Press and hold the ID instead.'); } };
 }
 export function exploreInit(): void {
-  const b = document.createElement('button'); b.className = 'round hide'; b.id = 'bExplore'; b.title = 'Explore'; b.setAttribute('aria-label', 'Explore'); b.innerHTML = COMPASS; $('#side').prepend(b);
-  b.onclick = () => { render(); openModal('mExplore'); void loadList().then(render); };
+  const b = document.createElement('button'); b.className = 'round hide'; b.id = 'bExplore'; b.title = 'Sail home'; b.setAttribute('aria-label', 'Sail home'); b.innerHTML = COMPASS; $('#side').prepend(b);
+  b.onclick = () => { render(); openModal('mExplore'); };
   $('#exList').addEventListener('click', e => { const r = (e.target as Element).closest<HTMLElement>('[data-area]'); if (r) { closeModals(); travel(r.dataset.area!); } });
   $('#bMaker').onclick = () => { void openMaker(); };
   if (/[?&]maker\b/.test(location.search)) void checkMaker().then(() => maker ? openMaker() : makerPage());
