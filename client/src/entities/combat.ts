@@ -52,6 +52,7 @@ export const TUNE={
  senseStill:1.3,senseWalk:2.2,senseRun:4,/* how close it feels you from any side */
  enMax:100,enCost:20,enRegen:85,enDelay:.25,tiredRegen:45,/* energy */
  dodgeOdds:.35,xpKill:15,orbReach:2.9,respawn:40,
+ foeStun:.28,foeBeat:.2,firm:.9,foeCd:.6,clashCd:.2,openCd:.3,/* strangers with 50 to 119 health: how long a hit makes them reel, how soon they may swing after it, how long they then keep their feet, and how much sooner they swing in general, after blades clash and as a fight starts */
  str:2,/* damage per STR point */accCrit:.03,critMax:.6,critX:1.75,/* ACCURACY: crit chance per point */accDodge:.05,/* and fewer dodges */
  dexCost:.04,dexRegen:.06,/* DEX: cheaper swings, faster refill */luckXP:.1,/* LUCK: more XP */
  tiredRush:1.9,/* strangers attack this much faster at someone exhausted */blockHits:3,blockWin:1.5,blockOdds:.7,blockFor:.95,/* a flurry of hits: guard up */
@@ -264,7 +265,7 @@ function mySwinging(){const a=game.me&&game.me.c.act;if(!a||!/^(sw|dw|dg)\d/.tes
 function foeSwinging(f: Foe){const a=f.c.act;if(!a||!/^sw\d/.test(a.k))return false;const m=SW[a.k];return !!m&&a.t<m.hit+.02}
 /** Swings that meet: a clang, sparks, both knocked back, no damage to anyone (hamilton). */
 function clash(f: Foe){const me=game.me!;const dx=f.pos.x-me.pos.x,dz=f.pos.z-me.pos.z,d=Math.hypot(dx,dz)||1,ux=dx/d,uz=dz/d;
- f.c.act=null;me.c.act=null;me.comboQ=false;ME.lunge=null;ME.kb={x:-ux*7,z:-uz*7};f.kb={x:ux*7,z:uz*7};f.cd=Math.max(f.cd,.6);
+ f.c.act=null;me.c.act=null;me.comboQ=false;ME.lunge=null;ME.kb={x:-ux*7,z:-uz*7};f.kb={x:ux*7,z:uz*7};f.cd=Math.max(f.cd,quick(f)?TUNE.clashCd:.6);
  V.set((me.pos.x+f.pos.x)/2,me.pos.y+1.2,(me.pos.z+f.pos.z)/2);for(let i=0;i<10;i++)spark(V);pop('Clash!',V.x,V.y+.9,V.z,'tired',.8);
  sfx('whack',1,2.1);view.camShake=Math.max(view.camShake,.15);combat.hitstop=Math.max(combat.hitstop,.08)}
 function strike(n: number){const me=game.me;if(!me)return;const R=n===3?2.5:2.3,arc=n===3?.8:1.35;let hit=0,crit=false;ME.move=n;
@@ -425,15 +426,17 @@ function farOff(f: Foe,ts: Tgt[]){if(!AREA.on)return false;const me=game.me,mine
  if(off!==!!f.off){f.off=off;if(off)scene.remove(f.c.g);else scene.add(f.c.g)}return isHost()&&(f.st==='idle')&&!ts.some(t=>Math.hypot(t.pos.x-f.pos.x,t.pos.z-f.pos.z)<Math.max(26,f.o.see+4))}
 /** Blades into its hands (both for a pair, a small one for a dagger); an archer's bow is always in hand. */
 function foeArm(f: Foe){const c=f.c;if(f.wk==='bow')return;swordToHand(c,FOE_W[f.wk].scale);if(f.wk==='dual')sword2ToHand(c)}
-function engage(f: Foe,who: string|null,quick=false){if(fighting(f)||f.st==='dead')return;f.st='alert';f.t=quick?.15:.4;f.sus=1;f.who=who;ev('al',f)}
+function engage(f: Foe,who: string|null,soon=false){if(fighting(f)||f.st==='dead')return;f.st='alert';f.t=soon?.15:.4;if(quick(f))f.cd=Math.min(f.cd,TUNE.openCd);f.sus=1;f.who=who;ev('al',f)}
 function giveUp(f: Foe){if(f.st==='dead')return;f.st='return';f.tgt={...f.home};if(f.o.route){let bd=1e9;f.o.route.forEach((p,i)=>{const x=p.x+f.off2!.x,z=p.z+f.off2!.z,d=Math.hypot(x-f.pos.x,z-f.pos.z);if(d<bd){bd=d;f.leg=i;f.tgt={x,z}}})}/* back to the nearest point of its path */f.lost=0;f.sus=0;f.who=null;ev('gu',f)}
 /** What a hit looks and sounds like on a stranger (every screen shows it). */
 /** kind: 0 a plain hit, 1 a sneak attack, 2 a critical hit */
 export function hurtFx(f: Foe,dmg: number,ux: number,uz: number,kind: number){const crit=kind>0;
  pop(String(dmg),f.pos.x,f.pos.y+1.9,f.pos.z,crit?'dmg crit':'dmg');if(crit)pop(kind===1?'Sneak attack!':'Critical!',f.pos.x,f.pos.y+2.4,f.pos.z,'sneak',1.1);
  blast(f.pos.x,f.pos.y+1,f.pos.z,ux,uz,f.cols,crit?22:14);flashWhite(f)}
+/** Normal strangers strike quicker. The easy ones (under 50 health) stay gentle, and the tough ones are hard enough already. */
+const quick=(f: Foe)=>f.o.hp>=50&&f.o.hp<120;
 /** Seconds a tough one keeps its feet after being staggered, so swinging without a pause can't pin it down (hamilton's review, 2026-12-22). */
-const firmFor=(f: Foe)=>f.o.hp>=400?2.2:f.o.hp>=120?.9:0;
+const firmFor=(f: Foe)=>f.o.hp>=400?2.2:f.o.hp>=50?TUNE.firm:0;
 /** The hit itself, on the screen that runs the strangers: damage, knock-back, stun, and the fight starting. */
 function hurtApply(f: Foe,dmg: number,ux: number,uz: number,heavy: boolean,by: string,ranged=false){if(f.st==='dead')return;
  if(f.block>0){ev('bk',f,[+ux.toFixed(2),+uz.toFixed(2)],by);return}/* guard up: the blade bounces off */
@@ -441,7 +444,7 @@ function hurtApply(f: Foe,dmg: number,ux: number,uz: number,heavy: boolean,by: s
  f.kb={x:ux*(heavy?9:7),z:uz*(heavy?9:7)};/* shoved back; it comes right back at you */
  if(f.hp<=0){f.st='dead';f.t=0;f.c.act=null;f.kb={x:0,z:0};ev('po',f,[+ux.toFixed(2),+uz.toFixed(2)],by);return}
  if(fighting(f)&&firmFor(f)){if(game.T<(f.firm||0)){f.kb={x:ux*1.5,z:uz*1.5};ev('hu',f,[dmg,+ux.toFixed(2),+uz.toFixed(2),crit?5:4],by);return}/* it takes the blow and keeps coming */f.firm=game.T+firmFor(f)}
- ev('hu',f,[dmg,+ux.toFixed(2),+uz.toFixed(2),crit?1:0],by);f.stun=f.retreat>0?.08:heavy?.55:.36;f.cd=Math.max(f.cd,.45);f.glint=false;f.chain=0;
+ ev('hu',f,[dmg,+ux.toFixed(2),+uz.toFixed(2),crit?1:0],by);{const q=quick(f);f.stun=f.retreat>0?.08:heavy?.55:q?TUNE.foeStun:.36;f.cd=Math.max(f.cd,q?TUNE.foeBeat:.45)}f.glint=false;f.chain=0;
  /* hit again and again: next time it gets its guard up (once the stagger wears off) */
  if(fighting(f)&&f.wk!=='bow'&&f.hits.length>=TUNE.blockHits&&Math.random()<TUNE.blockOdds){f.hits=[];f.block=-1}
  if(ranged&&!fighting(f)){/* an arrow out of nowhere: it can't tell where you are yet, so it (and its friends) look around first (hamilton) */
@@ -567,7 +570,7 @@ function foeTick(f: Foe,dt: number,ts: Tgt[]){if(!isHost()){followTick(f,dt);ret
   else if(see&&f.retreat>0){turn(toMe,10);f.retreat-=dt;if(f.hop&&f.jy<=0){f.hop=false;c.act=null;dodgeOut(f,-dx/d,-dz/d)}if(d<4.6){mx=-dx/d;mz=-dz/d;sp=TUNE.foeRun*.85*f.pers.spd}else{mx=-dz/d*f.side;mz=dx/d*f.side;sp=1.2}/* backing off, eyes on you */
    if(f.retreat<=0&&!tiredNow&&d<6.5){f.dash=.24;f.chain=0;f.en-=FOE_EN.swing;foeSwing(f,'ec1');f.cd=(.5+Math.random()*.4)*FOE_W[f.wk].cd}}/* and straight back in with a dashing slash */
   else if(see&&f.chain>0&&d<2.7&&f.jy<=0&&!tiredNow){f.chain--;turn(toMe,30);f.en-=FOE_EN.swing*.6;foeSwing(f,f.chain%2?'ec2':'ec1');if(!f.chain)f.cd=(.6+Math.random()*.4)*W.cd}/* the next hit of a combo, straight away */
-  else if(see){turn(toMe,10);f.cd-=dt*(p!.tired?TUNE.tiredRush:1);/* you're spent: it presses in */f.chain=0;const busy=foes.some(o=>o!==f&&o.c.act&&/^e(sw|c)/.test(o.c.act.k));/* they take turns, one attacker at a time */
+  else if(see){turn(toMe,10);f.cd-=dt*(p!.tired?TUNE.tiredRush:1)/(quick(f)?TUNE.foeCd:1);/* you're spent: it presses in */f.chain=0;const busy=foes.some(o=>o!==f&&o.c.act&&/^e(sw|c)/.test(o.c.act.k));/* they take turns, one attacker at a time */
    const attack=f.cd<=0&&!busy&&!tiredNow,want=attack?W.reach*.66:2.7,P=f.pers,away=(p!.vx*dx+p!.vz*dz)/(d||1)/* how fast you're getting away */;
    /* the ring: each one holds its own spot around you (spread evenly, drifting round), so they surround you instead of bunching up */
    const sa=f.slot,ring=sa!=null&&!attack,gx=ring?p!.pos.x+Math.sin(sa!)*want:p!.pos.x,gz=ring?p!.pos.z+Math.cos(sa!)*want:p!.pos.z,gd=Math.hypot(gx-f.pos.x,gz-f.pos.z);
