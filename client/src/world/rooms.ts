@@ -9,7 +9,7 @@ import { AREA } from '../area/state';
 import { scene, cam, R } from '../render/scene';
 import { tapSound, placeSound, doorSound, shutterSound } from '../audio/sound';
 import { saveLocalCivic } from './permits';
-import { myId, roleOf, srv, allHomes, NPCS, roles } from '../town/roles';
+import { myId, roleOf, srv, allHomes, npcInfo, roles } from '../town/roles';
 import { vacantHome } from './houses';
 import { camF, V3, V4 } from '../camera/camera';
 import { view } from '../camera/view';
@@ -137,7 +137,7 @@ export function buildHall(){if(game.hallG)return game.hallG;const g=new THREE.Gr
  addOutline(g);g.userData.shut.visible=false;scene.add(g);game.hallG=g;game.hallCols=cols;return g}
 export function roomClamp(x: number,z: number){let rx=x-game.RM!.x,rz=z-game.RM!.z;const m=game.RM!.W/2-.45,door=Math.abs(rx)<(game.RM!.door||1.1);rx=clamp(rx,-m,m);rz=clamp(rz,-game.RM!.D/2+.45,door?game.RM!.D/2+.3:game.RM!.D/2-.45);return[game.RM!.x+rx,game.RM!.z+rz]}
 export function homeDoorNear(){if(!game.me||game.indoor)return null;for(const h of allHomes()){const id=Object.keys(game.houses).find(k=>game.houses[k]===h);if(id&&vacantHome(id))continue;const r=h.rot||0,dx=h.x+Math.sin(r)*2.1,dz=h.z+Math.cos(r)*2.1;if(Math.hypot(dx-game.me.pos.x,dz-game.me.pos.z)<1.5)return h}return null}
-export function homeName(h: Building){if(h.npc)return NPCS[h.npc].name+'\'s house';const id=Object.keys(game.houses).find(k=>game.houses[k]===h);if(id===myId())return'Your house';const m=roles.members[id!];return((m&&m.name)||'Someone')+'\'s house'}
+export function homeName(h: Building){if(h.npc)return npcInfo(h.npc).name+'\'s house';const id=Object.keys(game.houses).find(k=>game.houses[k]===h);if(id===myId())return'Your house';const m=roles.members[id!];return((m&&m.name)||'Someone')+'\'s house'}
 export let enterH: any=null;
 export function askEnter(h: any){enterH=h;$('#enT').textContent=homeName(h);$('#enP').textContent='Step inside? Walk back out through the door to leave.';openModal('mEnter')}
 $('#enGo').onclick=()=>{closeModals();if(enterH)enterHome(enterH)};

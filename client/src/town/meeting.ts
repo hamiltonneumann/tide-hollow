@@ -126,13 +126,15 @@ export function renderPick(){if(!hpick||!game.hall)return;const k=hpick.kind,meM
   if(meMayor&&r!=='mayor')o.push(['mayor','Promote to Mayor','Give them the island. You become a Co-Mayor.']);
   $('#pkList').innerHTML=o.length?o.map(([v,l,h])=>`<button class="btn ghost frow" data-to="${v}" type="button"><div class="fi"><span class="fn">${l}</span><span class="fh">${h}</span></div></button>`).join(''):'<p class="fempty">There\'s nothing higher to promote them to.</p>';return}
  const list=hallPeople((id: string)=>{const r=roleOf(id);if(k==='promote')return r!=='mayor'&&r!=='banned'&&(r!=='co_mayor'||meMayor);if(k==='demote')return r==='co_mayor'||r==='islander';if(k==='kick')return r!=='mayor';return true});
+ const folk=k==='kick'?Object.values(game.civic.folk||{}):[];/* villagers can be asked to leave from the meeting too */
  $('#pkTitle').textContent=(<Record<string, string>>{promote:'Promote',demote:'Demote',kick:'Kick',floor:'Give the Floor'})[k];
- $('#pkList').innerHTML=list.length?list.map(id=>{const r=roleOf(id),kk=(roles.members[id]||{}).kicks|0,hint=k==='kick'?(kk?'Kicked '+kk+' of 3 times':'3 kicks is a ban'):k==='demote'?(r==='co_mayor'?'Back to Islander':'Back to Visitor, and their house comes down'):k==='floor'?'Stands on the dock and talks to everyone':'';
-  return`<button class="btn ghost frow" data-pid="${esc(id)}" type="button"><div class="fi"><span class="fn">${esc(nameOfId(id))}</span><span class="fh">${ROLE_NAME[r]}${hint?' · '+hint:''}</span></div></button>`}).join('')
+ $('#pkList').innerHTML=list.length||folk.length?list.map(id=>{const r=roleOf(id),kk=(roles.members[id]||{}).kicks|0,hint=k==='kick'?(kk?'Kicked '+kk+' of 3 times':'3 kicks is a ban'):k==='demote'?(r==='co_mayor'?'Back to Islander':'Back to Visitor, and their house comes down'):k==='floor'?'Stands on the dock and talks to everyone':'';
+  return`<button class="btn ghost frow" data-pid="${esc(id)}" type="button"><div class="fi"><span class="fn">${esc(nameOfId(id))}</span><span class="fh">${ROLE_NAME[r]}${hint?' · '+hint:''}</span></div></button>`}).join('')+folk.map(v=>`<button class="btn ghost frow" data-vil="${esc(v.id)}" type="button"><div class="fi"><span class="fn">${esc(v.name)}</span><span class="fh">Villager · Moves away, and their house comes down</span></div></button>`).join('')
   :'<p class="fempty">'+(k==='demote'?'Nobody here can be demoted.':'Nobody here for that right now.')+'</p>'}
 export function armRow(b: any,txt: string){b.dataset.arm=1;b.classList.add('arm');const f=b.querySelector('.fh');if(f)f.textContent=txt;setTimeout(()=>{if(b.isConnected&&b.dataset.arm)renderPick()},3000)}
 $('#pkList').addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('button');if(!b||!hpick||!game.hall)return;
  if(b.dataset.to){const to=b.dataset.to,id=hpick.id;if(to==='mayor'&&!b.dataset.arm){armRow(b,'Tap again to give '+nameOfId(id)+' the island');return}closePick();srv({t:'hall',op:'promote',id,to});return}
+ if(b.dataset.vil){const v=(game.civic.folk||{})[b.dataset.vil];if(v&&!b.dataset.arm){armRow(b,'Tap again to ask '+v.name+' to leave');return}closePick();if(v)srv({t:'folk',op:'leave',id:v.id});return}
  const id=b.dataset.pid;if(!id)return;
  if(hpick.kind==='promote'){hpick.id=id;renderPick();return}
  if(hpick.kind==='floor'){closePick();srv({t:'hall',op:'floor',id});return}
