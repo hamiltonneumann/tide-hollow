@@ -39,7 +39,7 @@ import { passable, CLIMB, fallHurts } from '../area/walk';
 import { SWIM } from '../core/pace';
 import { perch, resolveHigh, upAt, footing, landed } from '../area/perch';
 import type { Up } from '../area/state';
-import { AREA } from '../area/state';
+import { AREA,inPeace } from '../area/state';
 import { MOOR, onDeck } from '../world/moor';
 import type { AreaFoe } from '../area/doc';
 import { INAME } from '../ui/icons';
@@ -118,6 +118,7 @@ const lastP=new Map<string,{x:number;z:number;vx:number;vz:number}>();
 function targets(dt: number): Tgt[]{const out: Tgt[]=[];if(visible())out.push({id:myId(),pos:game.me!.pos,speed:Math.hypot(game.me!.wx||0,game.me!.wz||0),swim:!!game.me!.c.swim,vx:0,vz:0,tired:ME.tired});
  for(const b of game.bots as any[])if(b.net&&!b.inside&&b.pos&&!(b.c&&b.c.koUntil>performance.now()))out.push({id:b.id,pos:b.pos,speed:Math.hypot(b.vx||0,b.vz||0),swim:!!b.c.swim,vx:0,vz:0,tired:!!b.c.exh});
  for(const m of mercTargets())out.push({id:m.id,pos:m.pos,speed:0,swim:false,vx:0,vz:0});
+ if(AREA.on)for(let i=out.length-1;i>=0;i--)if(inPeace(out[i].pos.x,out[i].pos.z))out.splice(i,1);/* in a no-weapon zone, nobody comes after you */
  for(const t of out){const l=lastP.get(t.id),k=Math.min(1,dt*6);if(l&&dt>0){l.vx+=((t.pos.x-l.x)/dt-l.vx)*k;l.vz+=((t.pos.z-l.z)/dt-l.vz)*k;l.x=t.pos.x;l.z=t.pos.z;t.vx=l.vx;t.vz=l.vz}else lastP.set(t.id,{x:t.pos.x,z:t.pos.z,vx:0,vz:0});t.speed=Math.max(t.speed,Math.hypot(t.vx,t.vz))}return out}/* how fast each is going, and which way */
 /** Slows the whole game for a few frames when a blow lands (hit-stop), which sells the impact. */
 export function timeScale(raw: number){if(combat.hitstop>0){combat.hitstop-=raw;return .05}return 1}
@@ -294,6 +295,7 @@ function wearDown(k: string){const n=carried(k),was=conditions(game.P.wear,k,n).
 
 /** Your blow (or arrow) reaching a stranger. 0: it dodged; -1: it blocked; 1: a hit; 2: a sneak attack or critical hit. */
 function landHit(f: Foe,base: number,ux: number,uz: number,heavy: boolean,sneakX: number,ranged=false){
+ if(AREA.on&&(inPeace(f.pos.x,f.pos.z)||inPeace(game.me!.pos.x,game.me!.pos.z))){pop('Safe here',f.pos.x,f.pos.y+2,f.pos.z,'tired',.7);return 0}/* no-weapon zones */
  if(f.dodge>0){pop('Miss',f.pos.x,f.pos.y+2,f.pos.z,'tired',.6);return 0}/* dodged it */
  if(f!==SPAR.f)wearDown(ranged?'bow':game.me!.c.wk||'sword');
  if(f.block>0){blockFx(f,ux,uz);return -1}/* guard up: bounced off */
@@ -379,7 +381,7 @@ function blockFx(f: Foe,ux: number,uz: number){const c=f.c;if(c.sword&&c.sword.u
  pop('Blocked',f.pos.x,f.pos.y+2.1,f.pos.z,'tired',.7);sfx('whack',Math.max(.3,sfxVol(f.pos.x,f.pos.z)),1.9);view.camShake=Math.max(view.camShake,.08);combat.hitstop=Math.max(combat.hitstop,.05);f.kb={x:ux*2,z:uz*2}}
 
 /** You take a hit. */
-function hurtMe(dmg: number,ux: number,uz: number){const me=game.me!,c=me.c;
+function hurtMe(dmg: number,ux: number,uz: number){const me=game.me!,c=me.c;if(inPeace(me.pos.x,me.pos.z))return;
  if(ME.guard){/* the bubble covers you all round */c.guardHit=.35;/* taken on your guard: no damage, a little energy */ME.en-=TUNE.guardHit;ME.enT=0;ME.kb={x:ux*3,z:uz*3};
   if(c.sword&&c.sword.userData.tip){c.sword.userData.tip.getWorldPosition(V);for(let i=0;i<6;i++)spark(V)}pop('Blocked',me.pos.x,me.pos.y+2.1,me.pos.z,'tired',.7);sfx('whack',.9,1.9);view.camShake=Math.max(view.camShake,.1);combat.hitstop=.05;
   if(ME.en<=0){ME.en=0;ME.tired=true;c.tired=1;ME.hold=false;pop('Guard broken!',me.pos.x,me.pos.y+2.5,me.pos.z,'tired')}return}
@@ -533,7 +535,7 @@ function ringSlots(ts: Tgt[]){for(const f of foes)f.slot=null;for(const t of ts)
   const n=g.length,step=Math.PI*2/n,A=g.map(f=>Math.atan2(f.pos.x-t.pos.x,f.pos.z-t.pos.z));const o=A.map((a,i)=>i).sort((i,j)=>A[i]-A[j]);
   let sx=0,sz=0;o.forEach((fi,k)=>{const a=A[fi]-k*step;sx+=Math.sin(a);sz+=Math.cos(a)});const base=Math.atan2(sx,sz)+.35;/* the best fit to where they are now, nudged on: they keep circling */
   o.forEach((fi,k)=>{g[fi].slot=base+k*step})}}
-function foeTick(f: Foe,dt: number,ts: Tgt[]){if(!isHost()){followTick(f,dt);return}const c=f.c;let mx=0,mz=0,sp=0;
+function foeTick(f: Foe,dt: number,ts: Tgt[]){if(!isHost()){followTick(f,dt);return}const calm=inPeace(f.pos.x,f.pos.z);if(calm)ts=[];/* one put inside a no-weapon zone picks no fights */const c=f.c;let mx=0,mz=0,sp=0;
  /* who it's looking at: the player it's fighting, else the nearest */
  let p: Tgt|null=null;if(f.who)p=ts.find(t=>t.id===f.who)||null;if(!p){let bd=1e9;for(const t of ts){const dd=Math.hypot(t.pos.x-f.pos.x,t.pos.z-f.pos.z);if(dd<bd){bd=dd;p=t}}if(p&&fighting(f))f.who=p.id}
  if(p&&f.who&&fighting(f)){const m=ts.find(t=>t.id==='m:'+f.who),D=(t: Tgt)=>Math.hypot(t.pos.x-f.pos.x,t.pos.z-f.pos.z);if(m&&D(m)<D(p)-.8)p=m}/* a mercenary standing nearer takes the heat */
@@ -608,7 +610,7 @@ function foeTick(f: Foe,dt: number,ts: Tgt[]){if(!isHost()){followTick(f,dt);ret
  if(f.st!=='dead'){for(const o of foes){if(o===f||o.st==='dead')continue;const ex=f.pos.x-o.pos.x,ez=f.pos.z-o.pos.z,ed=Math.hypot(ex,ez);if(ed<.9&&ed>1e-3){ox+=ex/ed*(.9-ed)*.5;oz+=ez/ed*(.9-ed)*.5}}
   if(see&&d<.95&&d>1e-3){ox-=dx/d*(.95-d);oz-=dz/d*(.95-d)}}
  if(f.dodge>0)f.dodge-=dt;if(f.dcd>0)f.dcd-=dt;if(f.jy>0||f.vy>0){f.vy-=26*dt;f.jy=Math.max(0,f.jy+f.vy*dt);if(f.jy===0){f.vy=0;c.air=-1}if(f.jy>0)ox=f.kb.x*dt,oz=f.kb.z*dt}/* in the air: no steering */
- const was=f.pos.clone();if(!isSwim(f.pos.x+ox,f.pos.z+oz)){if(!f.up)moveBy(f.pos,ox,oz,.42);else if((fighting(f)&&f.wk!=='bow')||f.kb.x||f.kb.z||footing(f.up,f.pos.x+ox*4,f.pos.z+oz*4)){f.pos.x+=ox;f.pos.z+=oz}else f.tgt=null}/* up on a roof nothing's in the way; it minds the edge until it's after you (an archer stays put and shoots) */
+ const was=f.pos.clone();if(!calm&&inPeace(f.pos.x+ox,f.pos.z+oz))f.tgt=null;/* no way into a no-weapon zone */else if(!isSwim(f.pos.x+ox,f.pos.z+oz)){if(!f.up)moveBy(f.pos,ox,oz,.42);else if((fighting(f)&&f.wk!=='bow')||f.kb.x||f.kb.z||footing(f.up,f.pos.x+ox*4,f.pos.z+oz*4)){f.pos.x+=ox;f.pos.z+=oz}else f.tgt=null}/* up on a roof nothing's in the way; it minds the edge until it's after you (an archer stays put and shoots) */
  const moved=Math.hypot(f.pos.x-was.x,f.pos.z-was.z)/Math.max(dt,1e-4);f.pos.y=footY(f,dt)+f.jy;c.g.position.copy(f.pos);c.g.rotation.y=f.yaw;animChar(c,dt,moved>.3,clamp(moved/4,.4,1.2))}
 
 /* ---------- each frame ---------- */
