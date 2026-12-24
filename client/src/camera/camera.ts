@@ -59,7 +59,7 @@ export function updateFade(dt: number){dt=Math.min(.1,dt||.016);const want=new S
  if(game.me&&game.mode==='play'){const C=stage.cam.position,talk=!!(game.thomas&&game.thomas.talk>0);
   const cand=[...game.trees.map(t=>[t.g,t.x,t.z,t.crown||1.7,!!t.lod/* a big crown right under the lens hides half the picture */]),...allHomes().map(h=>[h.g,h.x,h.z,2.4]),...(game.townhall?[[game.townhall.g,game.townhall.x,game.townhall.z,4.3]]:[]),...objCands()];
   for(const[g,x,z,r,lens]of cand)if(g&&((talk&&inTheWay(C,game.thomas!.pos,x,z,r))||inTheWay(C,game.me.pos,x,z,r)||lens&&Math.hypot(C.x-x,C.z-z)<r+2.6))want.add(g);
-  /* aboard the ship, or with the camera over its deck, its sails would fill the picture */if(MOOR.rig&&!AREA.on&&(shipY(game.me.pos.x,game.me.pos.z)!=null||Math.hypot(C.x-MOOR.x,C.z-MOOR.z)<8||inTheWay(C,game.me.pos,MOOR.x,MOOR.z,3)))want.add(MOOR.rig)}
+  /* aboard the ship, or with the camera over its deck, its sails would fill the picture */if(MOOR.rig&&!view.film&&(shipY(game.me.pos.x,game.me.pos.z)!=null||Math.hypot(C.x-MOOR.x,C.z-MOOR.z)<8||inTheWay(C,game.me.pos,MOOR.x,MOOR.z,3)))want.add(MOOR.rig)}
  for(const g of want){let st=fadeOn.get(g);if(!st){st=fadeStart(g);fadeOn.set(g,st)}st.to=1}
  for(const[g,st]of fadeOn){if(!want.has(g))st.to=0;const d=dt/FADE_T;st.k=st.to?Math.min(1,st.k+d):Math.max(0,st.k-d);
   if(!st.to&&st.k<=0||!g.parent){fadeEnd(st);fadeOn.delete(g)}else fadeApply(st)}}
@@ -69,6 +69,7 @@ export function updateCam(dt: number){updateFade(dt);{const on=!!game.indoor&&ga
  if(game.mode==='maker'){if(view.maker)view.maker(stage.cam,dt);return}
  if(game.mode==='title'){if(titleCam(dt))return;const a=game.T*.06;camT.set(Math.cos(a)*58,30,Math.sin(a)*58);stage.cam.position.lerp(camT,1-Math.exp(-dt*2));stage.cam.lookAt(0,0,0);return}
  if(game.mode==='intro')return;
+ if(view.film){view.film(stage.cam);return}
  if(game.hall&&game.hall.phase==='meet'&&game.mode==='play'&&game.me){hallCam(dt);return}
  if(game.mode==='custom'){const p=game.me!.pos,h=game.me!.c.h,dist=4.6;const half=dist*Math.tan(stage.cam.fov*Math.PI/360)*stage.cam.aspect;const off=gW()>700?half*.48:half*.42;
   camT.set(p.x,p.y+1.02*h,p.z+dist);camL.set(p.x+off,p.y+.8*h,p.z);stage.cam.position.lerp(camT,1-Math.exp(-dt*5));stage.cam.lookAt(camL);

@@ -1,5 +1,6 @@
 // What the browser tests share about adventures: publishing an area to sail to, and going there on the pirate ship.
 import { test, expect, type Page } from '@playwright/test';
+import { startDoc } from '../client/src/area/doc';
 
 export const site = () => test.info().project.use.baseURL!.replace(/\/$/, '');
 export const call = async (path: string, body: object) => { const r = await fetch(site() + path, { method: 'POST', body: JSON.stringify(body) }); return { status: r.status, ...(await r.json() as any) }; };
@@ -23,4 +24,9 @@ export async function callTrip(page: Page, id: string) {
   await expect(async () => { await page.keyboard.press('KeyE'); await expect(page.locator('#mSail')).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 40_000 });
   await page.locator(`[data-sail="${id}"]`).click();
 }
-export const landed = (page: Page, title: string) => expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return D.AREA.on && D.game.mode === 'play' ? D.AREA.doc.name : ''; }), { timeout: 60_000 }).toBe(title);
+/** The same strangers on an island of its own, so the ship can sail in. */
+export const isle = (name: string) => ({ ...startDoc('meadow', name, 96), ...camp(name) });
+/** Once the sailing is done (a camp has no sea, so there you just appear). */
+export const landed = (page: Page, title: string) => expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return D.AREA.on && D.game.mode === 'play' ? D.AREA.doc.name : ''; }), { timeout: 90_000 }).toBe(title);
+/** Leaves an area through the settings. */
+export async function goHome(page: Page) { await page.click('#bSettings'); await page.click('#setHome'); }

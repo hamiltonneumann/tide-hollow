@@ -9,6 +9,8 @@ import { onFigure } from '../core/util';
 import { AREA } from '../area/state';
 import { npcs } from '../area/build';
 import { talkTo } from '../area/play';
+import { sam } from '../world/ship';
+import { tapSam } from '../world/voyage';
 
 /** How close (in metres) you need to be for a tap on an islander to start a chat (the "talk to" prompt shows at 2.4). */
 export const NPC_TAP_RANGE = 3.6;
@@ -26,6 +28,7 @@ function on(g: { x: number; y: number }, c: any, x: number, z: number): boolean 
 /** The islander under game point g (from gp()) who is close enough to chat to, if any: Thomas, or someone living in an area. */
 export function npcAt(g: { x: number; y: number }): { talk: () => void } | null {
   const th = game.thomas; if (!game.me || game.mode !== 'play' || game.paused || game.indoor || game.hall || game.mapOpen) return null;
+  if (sam && on(g, sam.c, sam.pos.x, sam.pos.z)) { const talk = tapSam(); if (talk) return { talk }; }
   if (AREA.on) { const n = npcs.find(q => on(g, q.c, q.pos.x, q.pos.z)); return n ? { talk: () => talkTo(n) } : null; }
   return th && !(th.flee > 0) && on(g, th.c, th.pos.x, th.pos.z) ? { talk: talkThomas } : null;
 }

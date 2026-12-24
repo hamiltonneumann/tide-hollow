@@ -1,7 +1,7 @@
 // End-to-end checks of the real game in a browser: sign up, make an island, play, leave and
 // come back; two players on one island; and sound. Each test fails on any uncaught page error.
 import { test, expect, type Page, type Browser } from '@playwright/test';
-import { callTrip, camp, landed, publish, stand } from './sail';
+import { callTrip, camp, landed, publish, stand, goHome, isle } from './sail';
 
 async function open(page: Page, path = '/') {
   const errors: string[] = [];
@@ -176,28 +176,28 @@ test('duel: Sailor Sam gives you a cutlass, teaches each move, and only then tak
   test.setTimeout(360_000);
   const { ctx, page, errors } = await player(browser, 'Rookie', '/?debug&plants=0');
   await newIsland(page); await publish('e2ecamp3', camp('Duel Bay'));
-  const who = page.locator('#duelWho'), next = page.locator('#duelNext'), P = () => page.evaluate(() => { const p = (window as any).thDebug.game.P; return { cut: p.inv.filter((k: string) => k === 'cutlass').length, hp: p.hp ?? 100, pal: !!p.samPal, wear: p.wear?.cutlass?.length | 0 }; });
-  const ready = async (title: string) => { await expect(next).toHaveText('I\'m ready', { timeout: 40_000 }); await next.click(); await expect(who).toContainText(title); };
+  const who = page.locator('#duelWho'), says = page.locator('#bubble'), next = page.locator('#act'), P = () => page.evaluate(() => { const p = (window as any).thDebug.game.P; return { cut: p.inv.filter((k: string) => k === 'cutlass').length, hp: p.hp ?? 100, pal: !!p.samPal, wear: p.wear?.cutlass?.length | 0 }; });
+  const ready = async (title: string) => { await expect(next).toContainText('I\'m ready', { timeout: 40_000 }); await page.waitForTimeout(550); await next.click(); await expect(who).toContainText(title); };
   // does a move again and again until Sam moves on to his next page
-  const until = async (move: () => Promise<void>) => { for (const t = Date.now(); Date.now() - t < 75_000 && !await next.isVisible();) await move(); await expect(next).toBeVisible(); };
+  const until = async (move: () => Promise<void>) => { for (const t = Date.now(); Date.now() - t < 75_000 && !await says.isVisible();) await move(); await expect(says).toBeVisible(); };
   await stand(page, 'deck');
-  await expect(async () => { await page.keyboard.press('KeyE'); await expect(who).toHaveText('Sailor Sam', { timeout: 2000 }); }).toPass({ timeout: 40_000 });
+  await expect(async () => { await page.keyboard.press('KeyE'); await expect(says.locator('.snm')).toHaveText('Sailor Sam', { timeout: 2000 }); }).toPass({ timeout: 40_000 });
   await expect(page.locator('#mSail')).toBeHidden();
-  const read = async (t: string) => { while (!(await page.locator('#duelTxt').textContent())!.includes(t)) { await next.click(); await page.waitForTimeout(300); } }; // turns pages until this one
+  const read = async (t: string) => { while (!(await says.textContent())!.includes(t)) { await page.waitForTimeout(600); await next.click(); } }; // turns pages until this one
   await read('duel me'); expect((await P()).cut).toBe(1);
-  await next.click();
+  await page.waitForTimeout(600); await next.click();
   await ready('1 of 5: Shield');
   // standing there does nothing for you: Sam hits, but it costs no health
   await expect(page.locator('#duelTxt')).toContainText('He got you', { timeout: 60_000 }); /* his first swing takes 30 or 40 frames, which a machine with no graphics card can need over 20 seconds for */ await expect(page.locator('#duelPips .on')).toHaveCount(0); expect((await P()).hp).toBe(100);
-  await page.keyboard.down('KeyE'); await expect(next).toBeVisible({ timeout: 60_000 }); await page.keyboard.up('KeyE');
+  await page.keyboard.down('KeyE'); await expect(says).toBeVisible({ timeout: 60_000 }); await page.keyboard.up('KeyE');
   await ready('2 of 5: Energy'); await until(async () => { await page.keyboard.press('KeyE'); await page.waitForTimeout(60); });
   await ready('3 of 5: Attack'); await until(async () => { await page.keyboard.press('KeyE'); await page.waitForTimeout(150); });
   await ready('4 of 5: Jump dodge'); await until(async () => { await page.keyboard.press('Space'); await page.waitForTimeout(250); });
   await ready('5 of 5: Jump attack'); expect((await P()).pal).toBe(false);
-  await until(async () => { await page.keyboard.press('Space'); await page.waitForTimeout(150); if (!await next.isVisible()) await page.keyboard.press('KeyE'); await page.waitForTimeout(900); }); // (E would turn his next page)
+  await until(async () => { await page.keyboard.press('Space'); await page.waitForTimeout(150); if (!await says.isVisible()) await page.keyboard.press('KeyE'); await page.waitForTimeout(900); }); // (E would turn his next page)
   // friends now: he explains sailing, then opens his list
-  await expect(page.locator('#duelTxt')).toContainText('friends');
-  await read('Ready for your first'); await next.click();
+  await expect(says).toContainText('friends');
+  await read('Ready for your first'); await page.waitForTimeout(600); await next.click();
   await expect(page.locator('#mSail')).toBeVisible(); await expect(page.locator('#duelCard')).toBeHidden();
   expect(await P()).toEqual({ cut: 1, hp: 100, pal: true, wear: 0 });
   await page.locator('[data-sail="e2ecamp3"]').click(); await landed(page, 'Duel Bay');
@@ -217,7 +217,7 @@ test('co-op: friends board the ship, sail together and fight the same strangers;
   await B.page.click('#bGo');
   await arrive(B.page);
   // A calls a trip: B hears about it wherever they are, and A can see who's aboard
-  await publish('e2ecamp2', camp('Shared Shore'));
+  await publish('e2ecamp2', isle('Shared Shore'));
   const crew = (p: Page) => p.locator('#sailTxt');
   await callTrip(A.page, 'e2ecamp2');
   await expect(B.page.locator('#sailTo')).toHaveText('Sailing to Shared Shore');
@@ -231,7 +231,18 @@ test('co-op: friends board the ship, sail together and fight the same strangers;
   await expect(crew(B.page)).toContainText('aboard');
   await A.page.screenshot({ path: 'test-results/ship-crew.png' });
   await A.page.click('#sailGo');
+  await expect.poll(() => A.page.evaluate(() => (window as any).thDebug.game.mode)).toBe('film'); // you watch it sail
   await landed(A.page, 'Shared Shore'); await landed(B.page, 'Shared Shore');
+  // both came in on the ship, now tied up at a dock, and they walk ashore from it
+  for (const p of [A.page, B.page]) {
+    const deck = () => p.evaluate(() => { const D = (window as any).thDebug, on = (q: any) => D.MOOR.decks.length === 2 && !D.MOOR.away && q.y > 1 && Math.hypot(q.x - D.MOOR.x, q.z - D.MOOR.z) < 6; return [D.game.me, ...D.game.bots].map((b: any) => on(b.pos)).join(); });
+    await expect.poll(deck, { timeout: 60_000 }).toBe('true,true');
+  }
+  await A.page.screenshot({ path: 'test-results/ship-landed.png' });
+  await A.page.evaluate(() => { const D = (window as any).thDebug, l = D.AREA.land, p = D.MOOR; D.view.yaw = D.view.inYaw = Math.atan2(-l.c, -l.s); D.game.me.pos.x = p.x; D.game.me.pos.z = p.z; });
+  await A.page.keyboard.down('KeyW');
+  await expect.poll(() => A.page.evaluate(() => { const D = (window as any).thDebug, l = D.AREA.land, q = D.game.me.pos; return (q.x - l.x) * l.c - (q.z - l.z) * l.s < 13 && !D.game.me.c.swim; }), { timeout: 90_000, intervals: [200] }).toBe(true); // down the gangplank and onto the dock
+  await A.page.keyboard.up('KeyW');
   // neither had a weapon: Sam gave them each a cutlass as they left, already in hand
   for (const p of [A.page, B.page]) expect(await p.evaluate(() => { const P = (window as any).thDebug.game.P; return [P.inv.filter((k: string) => k === 'cutlass').length, P.eq]; })).toEqual([1, 'cutlass']);
   const foesOf = (p: Page) => p.evaluate(() => (window as any).thDebug.foes.map((f: any) => [f.pos.x, f.pos.z, f.hp]));
@@ -256,7 +267,7 @@ test('co-op: friends board the ship, sail together and fight the same strangers;
   await A.page.evaluate(() => (window as any).thDebug.gainXP(5));
   // what they earned comes home with them
   const kit = (p: Page) => p.evaluate(() => { const P = (window as any).thDebug.game.P; return { inv: P.inv.filter(Boolean), coins: P.coins | 0, xp: P.xp, level: P.level }; }), had = await kit(A.page);
-  for (const p of [A.page, B.page]) { await p.click('#bExplore'); await p.locator('.arow.home').click(); await expect.poll(() => p.evaluate(() => { const D = (window as any).thDebug; return !D.AREA.on && !!D.game.dock; }), { timeout: 60_000 }).toBe(true); }
+  for (const p of [A.page, B.page]) { await goHome(p); await expect.poll(() => p.evaluate(() => { const D = (window as any).thDebug; return !D.AREA.on && !!D.game.dock; }), { timeout: 60_000 }).toBe(true); }
   expect(await kit(A.page)).toEqual(had);
   expect((await foesOf(A.page)).length).toBe(0);
   // this time B calls the trip and A stays on the dock: only B goes
