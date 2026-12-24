@@ -271,7 +271,7 @@ test('co-op: friends board the ship, sail together and fight the same strangers;
   await A.page.evaluate(() => (window as any).thDebug.gainXP(5));
   // what they earned comes home with them
   const kit = (p: Page) => p.evaluate(() => { const P = (window as any).thDebug.game.P; return { inv: P.inv.filter(Boolean), coins: P.coins | 0, xp: P.xp, level: P.level, finds: P.finds }; }), had = await kit(A.page);
-  for (const p of [A.page, B.page]) { await p.click('#bExplore'); await p.locator('.arow.home').click(); await expect.poll(() => p.evaluate(() => { const D = (window as any).thDebug; return !D.AREA.on && !!D.game.dock; }), { timeout: 60_000 }).toBe(true); }
+  for (const p of [A.page, B.page]) { await goHome(p); await expect.poll(() => p.evaluate(() => { const D = (window as any).thDebug; return !D.AREA.on && !!D.game.dock; }), { timeout: 60_000 }).toBe(true); }
   expect(await kit(A.page)).toEqual(had);
   expect((await foesOf(A.page)).length).toBe(0);
   // this time B calls the trip and A stays on the dock: only B goes
