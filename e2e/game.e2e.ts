@@ -20,11 +20,11 @@ async function signUp(page: Page, name: string) {
   await expect(page.locator('#bNew')).toBeVisible();
 }
 
-/** Clicks through arrival (the character creator on a first visit, and any closing dialog) until the HUD shows.
+/** Clicks through arrival (waking up on the beach and the character creator on a first visit, and any closing dialog) until the HUD shows.
  *  A new world starts everyone with nothing: tests that need a sword call giveSword. */
 async function arrive(page: Page) {
   await expect(async () => {
-    for (const sel of ['#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) {
+    for (const sel of ['#skip:visible', '#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) {
       const b = page.locator(sel).last();
       if (await b.count()) await b.click({ timeout: 20_000 }).catch(() => {});
     }
@@ -132,6 +132,7 @@ test('sound plays once you are on an island', async ({ page }) => {
 });
 
 test('sword: draw, sneak up behind a stranger and strike', async ({ browser }) => {
+  test.setTimeout(360_000); // a dock to build and a ship to wait for, before the trip and the fight
   const ctx = await browser.newContext(); const page = await ctx.newPage();
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
@@ -207,7 +208,7 @@ test('duel: Sailor Sam gives you a cutlass, teaches each move, and only then tak
 });
 
 test('co-op: friends board the ship, sail together and fight the same strangers; whoever stays ashore stays home', async ({ browser }) => {
-  test.setTimeout(360_000);
+  test.setTimeout(480_000);
   const A = await player(browser, 'Hosta', '/?debug&plants=0');
   await newIsland(A.page);
   const B = await player(browser, 'Guesto', '/?debug&plants=0'); // only now: a second title screen drawing on the same slow machine kept the first player's clicks from landing
@@ -217,7 +218,7 @@ test('co-op: friends board the ship, sail together and fight the same strangers;
   await B.page.click('#bGo');
   await arrive(B.page);
   // A calls a trip: B hears about it wherever they are, and A can see who's aboard
-  await publish('e2ecamp2', isle('Shared Shore'));
+  await publish('e2ecamp2', { ...isle('Shared Shore'), finds: [{ i: 'findspot', x: -12, z: 0, rad: 0, n: 1, k: 't:shell', back: 60 }], zones: [{ i: 'calmzone', x: -12, z: -14, rad: 6, k: 'peace' }] });
   const crew = (p: Page) => p.locator('#sailTxt');
   await callTrip(A.page, 'e2ecamp2');
   await expect(B.page.locator('#sailTo')).toHaveText('Sailing to Shared Shore');
@@ -245,6 +246,9 @@ test('co-op: friends board the ship, sail together and fight the same strangers;
   await A.page.keyboard.up('KeyW');
   // neither had a weapon: Sam gave them each a cutlass as they left, already in hand
   for (const p of [A.page, B.page]) expect(await p.evaluate(() => { const P = (window as any).thDebug.game.P; return [P.inv.filter((k: string) => k === 'cutlass').length, P.eq]; })).toEqual([1, 'cutlass']);
+  // each finds their own seashell in the same spot, and weapons go away in the peaceful place and come back out after it
+  const go = (p: Page, x: number, z: number) => p.evaluate(([x, z]) => { const m = (window as any).thDebug.game.me; m.pos.x = x; m.pos.z = z; }, [x, z]), mine = (p: Page) => p.evaluate(() => { const P = (window as any).thDebug.game.P; return [P.finds?.['t:shell'] || 0, P.eq || ''].join(); });
+  for (const p of [A.page, B.page]) { expect(await mine(p)).toBe('0,cutlass'); await go(p, -12, 0); await expect.poll(() => mine(p)).toBe('1,cutlass'); await go(p, -12, -14); await expect.poll(() => mine(p)).toBe('1,'); await go(p, 0, 0); await expect.poll(() => mine(p)).toBe('1,cutlass'); }
   const foesOf = (p: Page) => p.evaluate(() => (window as any).thDebug.foes.map((f: any) => [f.pos.x, f.pos.z, f.hp]));
   // B follows A's strangers: same places
   await expect(async () => {
@@ -266,7 +270,7 @@ test('co-op: friends board the ship, sail together and fight the same strangers;
   }).toPass({ timeout: 30_000 });
   await A.page.evaluate(() => (window as any).thDebug.gainXP(5));
   // what they earned comes home with them
-  const kit = (p: Page) => p.evaluate(() => { const P = (window as any).thDebug.game.P; return { inv: P.inv.filter(Boolean), coins: P.coins | 0, xp: P.xp, level: P.level }; }), had = await kit(A.page);
+  const kit = (p: Page) => p.evaluate(() => { const P = (window as any).thDebug.game.P; return { inv: P.inv.filter(Boolean), coins: P.coins | 0, xp: P.xp, level: P.level, finds: P.finds }; }), had = await kit(A.page);
   for (const p of [A.page, B.page]) { await goHome(p); await expect.poll(() => p.evaluate(() => { const D = (window as any).thDebug; return !D.AREA.on && !!D.game.dock; }), { timeout: 60_000 }).toBe(true); }
   expect(await kit(A.page)).toEqual(had);
   expect((await foesOf(A.page)).length).toBe(0);

@@ -9,7 +9,7 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
   await page.goto('/?debug&plants=0');
   await page.fill('#aName', 'Mayor'); await page.keyboard.press('Enter'); await page.click('#bNew'); await page.locator('#bCreate').click();
   await expect(async () => {
-    for (const sel of ['#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) { const b = page.locator(sel).last(); if (await b.count()) await b.click().catch(() => {}); }
+    for (const sel of ['#skip:visible', '#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) { const b = page.locator(sel).last(); if (await b.count()) await b.click().catch(() => {}); }
     await expect(page.locator('#custom')).toBeHidden({ timeout: 1000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 60_000 });
   await publish('e2evillage', { name: 'Friendly Cove', blurb: 'For testing', listed: true, start: { x: 0, z: 0, r: 0 }, foes: [], objs: [], npcs: [{ i: 'bellacat1', x: 0, z: 2, name: 'Bella', app: { race: 'cat' }, say: ['Hello there!'], act: 'stand' }, { i: 'shopkeep1', x: 6, z: 2, name: 'Shop', app: {}, say: ['Buy!'], act: 'stand', work: { job: 'shop', wares: [{ k: 'backpack', p: 5 }] } }] });
