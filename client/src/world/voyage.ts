@@ -47,7 +47,7 @@ const row = (id: string, title: string, sub: string) => `<button class="arow" da
 function showPlaces(): void { $('#sailList').innerHTML = places().map(a => row(a.id, a.name, a.blurb)).join('') || '<p class="muted">No places on Sam\'s map yet. Check back soon!</p>'; }
 function openPlaces(): void { showPlaces(); openModal('mSail'); void loadPlaces().then(showPlaces); }
 function talk(): void {
-  if (AREA.on) { samSay([{ text: 'Had enough adventure for one day? You keep all you\'ve found.', btn: AREA.test ? 'back to the maker' : 'sail home' }], () => travel('')); return; }
+  if (AREA.on) { samSay([{ text: 'Ready to go home? Say the word again and we\'ll set sail. You keep all you\'ve found.', btn: 'sail home' }], () => travel('')); return; }
   if (!trip && !game.hall && !game.P.samPal) { startDuel(openPlaces); return; } // first he makes sure you can fight
   if (!NET.on) { samSay([{ text: 'The sea is too quiet for a trip. Adventures need the online game.' }]); return; }
   if (game.hall) { samSay([{ text: 'Let\'s wait until the town meeting is over.' }]); return; }

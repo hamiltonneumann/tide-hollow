@@ -10,6 +10,7 @@ import { BERTH as REACH, LANE } from '../area/landing';
 import type { AreaObj } from '../area/doc';
 import { NET } from '../net/room';
 import { startPlay } from '../flow/flow';
+import { view } from '../camera/view';
 import { cut, filmTick, filming, roll } from './film';
 import { DECK, railed } from '../area/pirateprops';
 import { catalogue, slim } from '../area/props';
@@ -115,7 +116,7 @@ export function backAshore(): void { key = '?'; placeShip(); toSpawn(); startPla
 export function sailIn(play: () => void): boolean {
   const l = AREA.land, me = game.me, sea = AREA.bySea; AREA.bySea = false; key = '?'; leg = null; wait = 0; cols = []; MOOR.decks = []; MOOR.away = false; if (!l || !me) return false;
   ship = ship || build(); tied = berth(l); moor(); if (!sea) return false;
-  const s = CREW_AT[(NET.slot | 0) % CREW_AT.length], p = spot(s[0], s[1]); me.pos.set(p.x, RIDE + DECK * SIZE, p.z); me.by = undefined; me.yaw = tied.r; me.c.swim = false;
+  const s = CREW_AT[(NET.slot | 0) % CREW_AT.length], p = spot(s[0], s[1]); me.pos.set(p.x, RIDE + DECK * SIZE, p.z); me.by = undefined; me.yaw = tied.r; me.c.swim = false; view.yaw = view.inYaw = Math.atan2(-l.c, -l.s); // you and the camera end up looking ashore
   const far = { x: tied.x + l.c * LANE, z: tied.z - l.s * LANE, r: Math.atan2(l.s, -l.c) }; at = { ...far }; MOOR.away = true; plank.visible = false;
   leg = { pts: [far, tied], len: LANE, went: 0, to: tied, fast: 9, then: cut };
   roll((c, t) => { // from behind, over the open sea, with the new land ahead
