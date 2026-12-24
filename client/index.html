@@ -164,6 +164,10 @@ textarea{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background
 #gBtn{min-height:44px;display:flex;justify-content:center}
 
 
+/* waking up: eyelids, what you mumble, and a way past it */
+#lids{position:fixed;inset:0;z-index:12;pointer-events:none}
+#say{position:fixed;z-index:13;left:50%;top:6%;transform:translateX(-50%);font-size:22px;font-weight:800;padding:8px 18px;pointer-events:none}
+#skip{position:fixed;z-index:13;right:max(14px,var(--sr));bottom:max(14px,var(--sb))}
 /* character creator (hamilton 2026-12-21): muted pastel green, palm trees drifting diagonally, your islander on the left, the menu on the right */
 #custom{position:fixed;inset:0;z-index:14;background:var(--palms) 0 0/160px 160px,#adc9a4;animation:palms 18s linear infinite;overflow:hidden}
 @keyframes palms{to{background-position:160px 160px,0 0}}
@@ -454,7 +458,7 @@ html.short #custom .cround{width:46px;height:46px}html.short #custom .ctab{width
 <div id="markArrow" class="hide"><svg viewBox="0 0 40 40"><path d="M36 20 12 6l5 14-5 14z" fill="#e8505b" stroke="#3a2342" stroke-width="3" stroke-linejoin="round"/></svg><span></span></div>
 
 <div id="title" class="hide">
-  <div id="ver">v0.64.0</div>
+  <div id="ver">v0.65.0</div>
   <div id="logo"><h1>Tidehollow</h1><p>A cosy island, a few good friends</p></div>
   <div id="tcard" class="card">
     <div id="tMain">
@@ -491,6 +495,9 @@ html.short #custom .cround{width:46px;height:46px}html.short #custom .ctab{width
   </div>
 </div>
 
+<div id="lids" class="hide"></div>
+<div id="say" class="card hide"></div>
+<button id="skip" class="btn ghost hide" type="button">Skip</button>
 <div id="custom" class="hide">
   <canvas id="cprev" aria-label="Your islander: drag to spin"></canvas>
   <button id="cRand" class="cround" aria-label="Roll a random islander"></button>
@@ -578,7 +585,7 @@ html.short #custom .cround{width:46px;height:46px}html.short #custom .ctab{width
 </div></div>
 <div id="mEnter" class="modal hide"><div class="card"><h2 id="enT">Enter home?</h2><p class="muted" id="enP" style="margin:0 0 12px"></p><div class="row2"><button class="btn ghost" data-close type="button">Close</button><button class="btn" id="enGo" type="button">Enter home</button></div></div></div>
 <div id="fadeBlk" aria-hidden="true"></div>
-<div id="mHouse" class="modal hide"><div class="card"><h2>Put your house here?</h2><p class="muted" id="hsSub" style="margin:0 0 12px">Once it's built it can't be moved.</p><div id="hsCol" class="sws hide" style="margin:0 0 14px"></div>
+<div id="mHouse" class="modal hide"><div class="card"><h2>Put your house here?</h2><p class="muted" id="hsSub" style="margin:0 0 12px">The shovel can lift it again later.</p><div id="hsCol" class="sws hide" style="margin:0 0 14px"></div>
   <div class="row2"><button class="btn ghost" id="hsNo" type="button">Not yet</button><button class="btn" id="hsYes" type="button">Build it here</button></div></div></div>
 <div id="mBoard" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Notice board <small class="muted" id="nbCount" style="margin-left:8px;font-size:15px"></small></h2>
  <div class="twlist nbList" id="nbList"></div>

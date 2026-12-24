@@ -12,6 +12,7 @@ import { updateHouses } from './world/houses';
 import { updateCamera,updateMailbox,roomTick,capturePhoto } from './world/rooms';
 import { updateSwimFx } from './render/ripples';
 import { showTitle } from './flow/flow';
+import { updateIntro } from './flow/intro';
 import { NET } from './net/room';
 import { objTick } from './world/objects';
 import { updateHall } from './town/meeting';
@@ -111,6 +112,7 @@ function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.m
  if(game.mode==='play'&&!game.paused){updateMe(dt)}
  if(!game.paused){combatTick(dt,Math.min(raw,.05));mercTick(dt);fruitTick(dt)}
  fishTick(dt);
+ if(game.mode==='intro')updateIntro(dt);
  if(game.mode==='custom'&&game.me)animChar(game.me.c,dt,false);
  if(game.island&&game.mode!=='title')updateBots(dt);
  if(game.island)updateThomas(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);areaTick(dt);boatsTick(dt);shipTick(dt);voyageTick(dt);updateDrops(dt);updateMarker();updateHall(dt);updateHouses(dt);updateTOD();if(game.me)lamp.position.set(game.me.pos.x,game.me.pos.y+2.4,game.me.pos.z+.8);

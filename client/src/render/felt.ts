@@ -39,6 +39,7 @@ export function buildIsland(seed: number){
  const nP=9+Math.floor(r()*8);let np=0;tries=0;while(np<nP&&tries++<400){const a=r()*6.28;if(Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))<.22)continue;
   const[x,z]=polar(30.5+r()*4,a);if(near(x,z,game.colliders,1.8))continue;const t=palm(cellC(x),cellC(z),r);game.trees.push(t);game.colliders.push(t);np++}
  buildMailbox(e-6+1.7,-2.75);
- const wa=Math.PI*.62;[wake.x,wake.y]=polar(32.5,wa);
+ /* where you wake up: the same bit of beach on every island, or as near to it as there's clear sky (a palm's leaves reach over the camera looking down on you) */
+ for(let i=0,best=0;i<24&&best<4;i++){const[x,z]=polar(32.5,Math.PI*.62+(i%2?1:-1)*Math.ceil(i/2)*.05),d=Math.min(...game.colliders.map(c=>Math.hypot(c.x-x,c.z-z)-(c.r||0)));if(d>best){best=d;[wake.x,wake.y]=[x,z]}}
  feltify(islandG);floraReset(seed);
 }

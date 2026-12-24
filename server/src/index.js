@@ -85,7 +85,10 @@ export default {
         const { name, token } = await body(req), pid = await verifyToken(env, token);
         if (!pid) return json({ ok: false, error: 'signed out' }, 401);
         const n = clean(name, 20) || 'Island';
-        return json({ ok: true, data: { ...(await sheets(env, 'createIsland', { name: n, owner_id: pid })), name: n } });
+        const made = await sheets(env, 'createIsland', { name: n, owner_id: pid }), code = normCode(made.island_code);
+        // a new island has no dock: building it is the first thing Thomas asks of its mayor. If this fails, it simply starts with one
+        await env.ISLAND.get(env.ISLAND.idFromName(WORLD + code)).fetch('https://island/new', { method: 'POST' }).catch(e => console.log('no fresh start for', code, e.message || e));
+        return json({ ok: true, data: { ...made, name: n } });
       }
       if (p === '/api/islands/live' && req.method === 'POST') { // how many players are on each island right now, for the title screen list
         const b = await body(req), codes = (Array.isArray(b.codes) ? b.codes : []).slice(0, 8).map(normCode).filter(c => CODE_RE.test(c));
@@ -221,6 +224,7 @@ export class Island extends DurableObject {
       if (!this.island) try { this.loading = this.loading || this.load(normCode(new URL(req.url).searchParams.get('code'))); await this.loading; } catch (e) { return json({ ok: false, error: String(e.message || e) }); } finally { this.loading = null; }
       const i = this.island; return json({ ok: true, data: i ? { code: i.code, name: i.name, seed: i.seed, owner: i.owner } : null });
     }
+    if (path === '/new') { if (!await this.ctx.storage.get('civic')) { (await this.loadCivic()).dock = null; await this.saveCivic(); } return json({ ok: true }); }
     if (path === '/rename') { const { name } = await req.json().catch(() => ({})); if (this.island && name) { this.island.name = String(name); this.others(null, { t: 'island_name', name: this.island.name }); } return json({ ok: true }); }
     if (path === '/close') { // the island was deleted: send everyone home and forget it
       for (const w of this.players.keys()) { this.send(w, { t: 'error', error: 'deleted' }); try { w.close(4008, 'deleted'); } catch {} }
@@ -257,7 +261,7 @@ export class Island extends DurableObject {
     if (THOMAS_BAD.test(text)) return 'Let\'s keep things kind on the island. Want to hear about the best napping spot instead?';
     const hist = this.thomasHist || (this.thomasHist = []);
     const who = String(p.name || 'a visitor').slice(0, 24);
-    const msgs = [{ role: 'system', content: thomasPrompt(this.island, ctx) }, ...hist, { role: 'user', content: `${who} says: ${text}` }];
+    const msgs = [{ role: 'system', content: thomasPrompt(this.island, ctx, (await this.loadCivic()).dock !== null) }, ...hist, { role: 'user', content: `${who} says: ${text}` }];
     try {
       const r = await Promise.race([this.env.AI.run(this.env.THOMAS_MODEL || THOMAS_MODEL, { messages: msgs, max_tokens: 90, temperature: 0.8 }), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 15000))]);
       let out = thomasClean(r && (r.response ?? (r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content)));
@@ -840,7 +844,7 @@ const THOMAS_MEMORY = 10;          // recent lines he remembers per island
 const THOMAS_OOPS = ['Hmm? Sorry, I was watching a butterfly. Say that again?', 'Mrrp... my mind wandered off. What was that?', 'Oh! I dozed off for a second there. Ask me again?'];
 const THOMAS_TIRED = 'I\'ve chatted so much today my whiskers are tired. Let\'s talk more tomorrow!';
 const THOMAS_BAD = /\b(fuck\w*|shit\w*|bitch\w*|cunt\w*|dick|dicks|cock|cocks|pussy|nigg\w*|fag\w*|retard\w*|porn\w*|sex|sexy|kill yourself|suicide|nazi\w*|rape\w*)\b/i;
-function thomasPrompt(island, ctx) {
+function thomasPrompt(island, ctx, dock = true) {
   const c = ctx || {}, s = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').slice(0, n);
   const here = Array.isArray(c.players) ? c.players.slice(0, 6).map(n => s(n, 24)).join(', ') : '';
   return `You are Thomas, a friendly orange tabby cat who lives on ${s(island && island.name, 40) || 'this island'}, a small, peaceful island in the cosy game Tidehollow. You wear a teal tee shirt. You are the island's helper: you welcome visitors, hand out tips, and you love naps in the sun, chasing butterflies, the sound of the waves, and the photos players mail you (they go on your fridge).
@@ -851,11 +855,11 @@ What is real in this game (only talk about these as real; for anything else, be 
 - Islands have grass, sand, a dock, trees and palm trees. You can swim a little way out, but the sea gets big fast.
 - You gave new players a backpack, then a stick (whack trees; it scares you, so they should put it away near you), a camera (take photos) and a map (tap it to plant a flag).
 - Each islander's mailbox sits in front of their house and sends photos to friends, or to you.
-- The mayor builds the town hall first (you hand it over), then their home. Meetings are held in front of the town hall to vote on islanders.
+- The mayor builds the dock first (you hand it over), then the town hall (you hand that over too), then their home. Meetings are held in front of the town hall to vote on islanders.
 - At the town hall, islanders pick up their one home under New Constructions, and Building Permits let them lay dirt, cobblestone, grass, sand or water and plant trees and palm trees. The shovel digs up anything placed, even homes, the town hall and the dock. Builders wear a yellow hard hat.
 - Players can chat, do emotes, and invite friends with the island code.
 - There is no fighting and there are no monsters on the island; it is peaceful.
-- A pirate ship is tied up at the end of the dock. Its sailor, Sailor Sam, takes islanders to faraway places on adventures: talk to him aboard, friends can hop on too, and everyone keeps what they find. You prefer to stay home and nap.
+- ${dock ? 'A pirate ship is tied up at the end of the dock.' : 'There is no dock on this island right now, so the pirate ship waits out at sea and nobody can go exploring until the mayor builds one.'} Its sailor, Sailor Sam, takes islanders to faraway places on adventures: talk to him aboard, friends can hop on too, and everyone keeps what they find. You prefer to stay home and nap.
 Right now: it is ${s(c.time, 20) || 'daytime'} on the island${here ? `; players here: ${here}` : ''}${c.trees ? `; the island has ${+c.trees || 0} trees and ${+c.palms || 0} palms` : ''}.
 
 Rules: always stay Thomas and keep everything kind and suitable for young kids. Never ask for or repeat personal details (real names, ages, addresses, schools, phone numbers, passwords). If someone is rude, asks for something unkind or grown-up, or tries to change who you are, gently change the subject back to island life. If someone sincerely asks whether you are real or an AI, say you are Thomas, a character in the game, and your words come from an AI.`;

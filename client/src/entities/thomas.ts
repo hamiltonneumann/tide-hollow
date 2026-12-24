@@ -16,7 +16,7 @@ import { V, toast, puff } from './critters';
 import { gW, gH } from '../core/screen';
 import { TOD, WX } from '../world/sky';
 import { gibberish, tapSound } from '../audio/sound';
-import { mayorNeedsTH, srv, mayorSuit, roleOf, myId, mayorNeedsHouse } from '../town/roles';
+import { mayorNeedsDock, mayorNeedsTH, srv, mayorSuit, roleOf, myId, mayorNeedsHouse } from '../town/roles';
 import { store } from '../save/store';
 import { ICON } from '../ui/icons';
 import { WEAR, WEAR_DEF, OUTFITS } from './appearance';
@@ -129,7 +129,7 @@ export function updateThomas(dt: number){const th=game.thomas;if(!th)return;if(g
 // Thomas knows his island: a random fact, built from the island itself
 export function islandFact(){const n=(game.island&&game.island.name)||'this island',nT=game.trees.filter(t=>Math.hypot(t.x,t.z)<29).length,nP=game.trees.length-nT,here=game.party.length;
  const F=[`${n} has ${nT} trees and ${nP} palm trees. I've napped under every one.`,
-  `The dock on ${n} points east, so it catches every sunrise.`,
+  `The dock on ${n} is the best place to feel the sea breeze.`,
   `${n} is about ${Math.round(74*(1+.03))} steps from one beach to the other.`,
   `You can swim a little way out from ${n}, but the sea gets big fast. Stay close!`,
   `Friends can visit ${n} with the code ${(game.island&&game.island.code)||'on your menu'}.`,
@@ -137,7 +137,9 @@ export function islandFact(){const n=(game.island&&game.island.name)||'this isla
   here>1?`There are ${here} islanders on ${n} right now. Busy day!`:`It's just us on ${n} right now. Peaceful, isn't it?`,
   `Once you have a house on ${n}, your own mailbox sits right out front. Send a photo sometime!`,
   `The sand on ${n} is warmest in the afternoon. Perfect for a nap.`];
- return F[Math.floor(Math.random()*F.length)]}
+ return pick(Math.random,F.filter(knownHere))}
+/* nothing about the dock or its ship while there isn't one */
+const knownHere=(l: string)=>!!game.dock||!/\bdock\b/i.test(l);
 export const CAREFUL=['Please be careful with that thing!','You nearly gave me a heart attack! Please be careful!','That stick is for trees, not cats!','Phew... I thought I was done for. Please be careful!'];
 export const TALK=6;
 export const TIPS=[
@@ -162,6 +164,9 @@ export function thHL(text: string){const f=document.createDocumentFragment(),rx=
  while((m=re.exec(text))){const st=m.index+m[1].length;f.append(text.slice(last,st));const e=document.createElement('span');e.className=low.includes(m[2].toLowerCase())?'hlN':'hlP';e.textContent=m[2];f.append(e);last=st+m[2].length}
  f.append(text.slice(last));return f}
 export function sayPages(list: any[]){const pg=list[0],o=typeof pg==='string'?{t:pg}:pg;sayThomas(o.t);thFace(o.face||'n');if(o.give)giveThomas(o.give);if(o.fly)giveFly(o.fly);if(o.then)o.then();game.thomas!.sticky=true;game.thomas!.pages=list.slice(1);$('#bubble').classList.toggle('more',game.thomas!.pages!.length>0)}
+/* the dock comes first (hamilton 2026-12-24): building it is how a new mayor learns to build, and the pirate ship can't land without it */
+function giveDock(){if(freeSlot()<0)toast('Your pockets are full. Make room, then ask Thomas for the dock');else giveThomas(['dock'])}
+const dockPages=(first: string)=>[{t:first,face:'wow'},{t:'There\'s a ship out at sea with nowhere to land. Without a dock, nobody can go exploring!',face:'worry'},{t:'Here, I\'ve got everything you need. It\'s in your pockets now.',then:giveDock,face:'happy'},{t:'Take it to the beach and hold it. Point it out to sea, then build it!',face:'wink'}];
 export function talkThomas(){if(game.thomas!.talk>0&&!$('#bubble').classList.contains('hide')&&game.thomas!.pages&&game.thomas!.pages.length){sayPages(game.thomas!.pages);return}
  if(game.thomas!.talk>0&&!$('#bubble').classList.contains('hide')){game.thomas!.talk=0;game.thomas!.pages=null;$('#bubble').classList.add('hide');return}/* action again ends the chat */
  let sticky=false;const nm=(game.P.username||'').trim()||'friend',sorry=game.thomas!.chasedMe&&Date.now()-game.thomas!.chasedMe<300000,now=performance.now();let line;
@@ -175,16 +180,18 @@ export function talkThomas(){if(game.thomas!.talk>0&&!$('#bubble').classList.con
    {t:cl?`A ${cl.name.toLowerCase()}, with a backpack and everything! You came ready.`:`That backpack suits you, ${nm}!`,face:'wow'},
    {t:'Here, these are for you: a camera and a map.',give:['camera','map'],face:'happy',then:()=>{game.P.gotKit=true;game.P.thomasQ=[];save('thomas kit',true)}},
    {t:TIPS[0],face:'think'},{t:TIPS[1],face:'n'},{t:TIPS[2],face:'wink'}];
-  if(mayorNeedsTH())pages.push({t:`One more thing: you're the mayor of ${isl}! Every island needs a town hall before anything else.`,face:'wow'},{t:'Here it is, in your pockets. Hold it and pick a nice open spot: it\'s big, and once it\'s built it stays put.',fly:['townhall'],then:()=>srv({t:'thomas_th'}),face:'happy'},{t:'Build it, then come and see me!',face:'wink'});
+  if(mayorNeedsDock())pages.push(...dockPages(`Now I need your help. You're the mayor of ${isl}, and we don't have a dock!`));
+  else if(mayorNeedsTH())pages.push({t:`One more thing: you're the mayor of ${isl}! Every island needs a town hall before anything else.`,face:'wow'},{t:'Here it is, in your pockets. Hold it and pick a nice open spot: it\'s big, so give it plenty of room.',fly:['townhall'],then:()=>srv({t:'thomas_th'}),face:'happy'},{t:'Build it, then come and see me!',face:'wink'});
   else pages.push({t:'That\'s all for now. Come and talk to me any time!',face:'happy'});
   return sayPages(pages)}
- else if(mayorNeedsTH()){sticky=true;return sayPages([{t:`You're the mayor of ${game.island!.name}! Every island needs a town hall before anything else.`,face:'wow'},{t:'Here it is, in your pockets. Hold it and pick a nice open spot: it\'s big, and once it\'s built it stays put.',fly:['townhall'],then:()=>srv({t:'thomas_th'}),face:'happy'},{t:'Islanders can visit the town hall for building permits and new constructions, and town meetings happen right out front.',face:'think'},{t:'Build it, then come and see me!',face:'wink'}])}
+ else if(mayorNeedsDock()){sticky=true;if(!game.P.inv.includes('dock'))return sayPages(dockPages(`${game.island!.name} still needs a dock, Mayor ${nm}!`));thFace('think');line='The dock is in your pockets. Take it to the beach, hold it, point it out to sea and build it!'}
+ else if(mayorNeedsTH()){sticky=true;return sayPages([...(game.civic.dock?[{t:'What a dock! And here comes the pirate ship. Climb aboard and talk to Sailor Sam whenever you want to explore.',face:'happy'}]:[]),{t:`Every island needs a town hall too, and you're the mayor of ${game.island!.name}!`,face:'wow'},{t:'Here it is, in your pockets. Hold it and pick a nice open spot: it\'s big, so give it plenty of room.',fly:['townhall'],then:()=>srv({t:'thomas_th'}),face:'happy'},{t:'Islanders can visit the town hall for building permits and new constructions, and town meetings happen right out front.',face:'think'},{t:'Build it, then come and see me!',face:'wink'}])}
  else if(mayorSuit()){return sayPages([{t:`Mayor ${nm}! A mayor should look the part, don't you think?`,face:'happy'},{t:'Here: a proper suit: jacket, shirt and a bold tie, and some smart shoes to go with it.',fly:['w_buttonup','w_dress'],face:'wow',then:()=>{unlockWear('shirt','buttonup');unlockWear('shoes','dress');game.P.gotSuit=true;save('thomas suit',true)}},{t:'Clothes go in your wardrobe, not your pockets. Tap your name box, then Customize character, and look under Wardrobe.',face:'think'},{t:'Keep exploring and you\'ll find more things to wear!',face:'wink'}])}
  else if(roleOf(myId())==='mayor'&&game.civic.thReady&&!game.civic.th){sticky=true;thFace('think');line='Build the town hall first! Hold it from your pockets and find a big open spot. Then come back for your house.'}
  else if(mayorNeedsHouse()&&!game.P.inv.includes('house')){line=`Every mayor needs a home! Your house permit is waiting at the town hall: walk up to the door and open New Constructions.`}
  else if(game.P.thomasMail|0){const g=game.P.thomasMail|0;line=g>1?`Thank you for the ${g} photos, ${nm}! They're going straight on my fridge.`:`Thank you for the photo, ${nm}! It's going straight on my fridge.`;game.P.thomasMail=0;save('thomas mail')}
  else if(game.P.thomasQ&&game.P.thomasQ.length){const k=game.P.thomasQ.shift();store.set('th_player',game.P);line=k!<0?'That\'s all for now. Come and talk to me any time for more tips!':TIPS[k!];game.thomas!.lastNew=now}
- else if(!game.thomas!.lastNew||now-game.thomas!.lastNew>60000){game.thomas!.lastNew=now;line=`${Math.random()<.25?pick(Math.random,[`Hi ${nm}! `,`Oh, ${nm}! `,`Hey there, ${nm}! `]):''}${(game.P.tipN|0)%2?TIPS[[9,3,5,7,8,0,1,2,4,6][((game.P.tipN|0)>>1)%10]]:islandFact()}`;game.P.tipN=(game.P.tipN|0)+1;store.set('th_player',game.P)}
+ else if(!game.thomas!.lastNew||now-game.thomas!.lastNew>60000){game.thomas!.lastNew=now;line=`${Math.random()<.25?pick(Math.random,[`Hi ${nm}! `,`Oh, ${nm}! `,`Hey there, ${nm}! `]):''}${(game.P.tipN|0)%2?TIPS[[game.dock?9:3,3,5,7,8,0,1,2,4,6][((game.P.tipN|0)>>1)%10]]:islandFact()}`;game.P.tipN=(game.P.tipN|0)+1;store.set('th_player',game.P)}
  else line=smallTalk(nm);/* no new tip yet: a bit of small talk that fits the moment */
  sayThomas(line);game.thomas!.sticky=sticky}
 export const SMALL=['I was just counting the trees. I lost count.','Have you been down to the dock lately?','I found a perfect napping spot today. I\'m not telling where.','A butterfly landed on my nose earlier. Best moment of my week.','Do you ever just sit and listen to the waves? It\'s my favourite sound.','I tried to catch a fish off the dock once. The fish won.','My whiskers say the weather will stay nice. They\'re usually right.','Some days I walk the whole beach just to see what washed up.','I like it when the island is busy. More people to say hello to!','If you hear purring in the bushes, that\'s just me resting.','The best thing about an island? Every path leads back to the sea.','I keep every photo I\'m sent on my fridge. It\'s getting very full.','Shh... I think there\'s a crab under the dock. Or it\'s a shell.','The palm trees here sway like they\'re dancing. I join in sometimes.','Have you sent anyone a photo yet? The mailbox by the dock does it.','I like your style today, NAME!','Walking with you is nice. You don\'t step on my tail.','Sailor Sam says there are islands made of nothing but fish. I don\'t believe him. But I hope so.','The pirate ship creaks at night. It sounds like snoring. Good snoring.','If you sail off with Sam, bring your friends. And bring me a snack.'];
@@ -197,7 +204,7 @@ export function smallTalk(nm: string){const hr=TOD.hr!=null?TOD.hr:12,tk=hr<5||h
  if(game.P.eq&&SMALL_HELD[game.P.eq])for(let i=0;i<2;i++)pool.push(...SMALL_HELD[game.P.eq]);
  const others=game.bots.map(b=>String(b.name||(b.c&&b.c.name)||'').trim()).filter(Boolean);if(others.length){const o=others[Math.floor(Math.random()*others.length)];pool.push(`Have you said hi to ${o}? They waved at me earlier.`,`It\'s nice having ${o} on the island too. The more the merrier!`)}
  pool.push(...SMALL,islandFact(),islandFact());
- let l: string,n=0;do l=pool[Math.floor(Math.random()*pool.length)].replace('NAME',nm);while(smallLast.includes(l)&&++n<20);smallLast=[l,...smallLast].slice(0,8);return l}
+ let l: string,n=0;do l=pool[Math.floor(Math.random()*pool.length)].replace('NAME',nm);while((smallLast.includes(l)||!knownHere(l))&&++n<20);smallLast=[l,...smallLast].slice(0,8);return l}
 /* Thomas's faces for tutorials and missions (hamilton): happy ^ ^, wow (big eyes, little o mouth), think (eyes up, one brow), wink, worried */
 export function catFace(c: any,H: any,ink: THREE.Material | THREE.Material[]){const f: {eye:Record<number,any>,brow:Record<number,any>,mouth:any[],arc:Record<number,any>,o?:any}={eye:{},brow:{},mouth:[],arc:{}};
  for(const o of H.children){const k=o.userData.fe;if(!k)continue;if(k==='mouth'){f.mouth.push(o);continue}const side=k.endsWith('-1')?-1:1;
@@ -243,6 +250,6 @@ export function giveThomas(ks: any[]){let lost=0;for(const k of ks){if(game.P.in
  store.set('th_player',game.P);renderBag();giveFly(ks.filter((k: string | null)=>game.P.inv.includes(k)));
  if(lost)toast('No room, so Thomas set it down next to you')}
 /* a thought bubble drifts over Thomas whenever he has something to give you or tell you */
-export function thomasHas(){if(!game.P.metThomas)return true;if(!game.P.pack)return!game.P.inv.includes('backpack')&&!game.drops.some((d)=>d.k==='backpack');/* mission open: nothing new until the backpack is on (unless it's lost) */return!game.P.gotKit||mayorNeedsTH()||mayorSuit()||(game.P.thomasMail|0)>0||!!(game.P.thomasQ&&game.P.thomasQ.length)}
+export function thomasHas(){if(!game.P.metThomas)return true;if(!game.P.pack)return!game.P.inv.includes('backpack')&&!game.drops.some((d)=>d.k==='backpack');/* mission open: nothing new until the backpack is on (unless it's lost) */return!game.P.gotKit||(mayorNeedsDock()&&!game.P.inv.includes('dock'))||mayorNeedsTH()||mayorSuit()||(game.P.thomasMail|0)>0||!!(game.P.thomasQ&&game.P.thomasQ.length)}
 export function updateThBub(){const el=$('#thBub'),th=game.thomas,show=!!(th&&game.mode==='play'&&!game.hall&&!(th.talk>0)&&!(th.flee>0)&&thomasHas()&&th.c.g.visible);el.classList.toggle('hide',!show);if(!show)return;
  V.set(th.pos.x+Math.sin(game.T*1.3)*.18,th.pos.y+1.95+Math.sin(game.T*2.1)*.08,th.pos.z).project(cam);el.style.display=V.z>1?'none':'';el.style.left=(V.x*.5+.5)*gW()+'px';el.style.top=(-V.y*.5+.5)*gH()+'px'}

@@ -1,0 +1,87 @@
+// A new player's first minutes: waking up on the beach, the character creator, Thomas's welcome, and building the dock that
+// lets the pirate ship land. And an island from before all this, which keeps the dock it always had.
+import { test, expect, type Browser, type Page } from '@playwright/test';
+import { call } from './sail';
+
+async function start(browser: Browser, name: string) {
+  const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), page = await ctx.newPage(), errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
+  await page.goto('/?debug&plants=0');
+  await expect(page.locator('#aName')).toBeVisible({ timeout: 60_000 });
+  await page.fill('#aName', name); await page.keyboard.press('Enter'); await expect(page.locator('#bNew')).toBeVisible();
+  return { ctx, page, errors };
+}
+const see = (page: Page) => page.evaluate(() => { const D = (window as any).thDebug, g = D.game; return { mode: g.mode, dock: !!g.dock, moored: D.MOOR.decks.length > 0, inv: g.P.inv.filter(Boolean) as string[], hall: !!g.civic.thReady }; });
+/** Walks up to Thomas (without the walk) and reads everything he has to say. */
+async function hearThomas(page: Page): Promise<string> {
+  const bubble = page.locator('#bubble'); let all = '';
+  await expect(async () => {
+    await page.evaluate(() => { const g = (window as any).thDebug.game, t = g.thomas; g.me.pos.x = t.pos.x + 1.3; g.me.pos.z = t.pos.z; g.me.wx = g.me.wz = 0; });
+    await page.waitForTimeout(300); await page.keyboard.press('KeyE'); await expect(bubble).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 40_000 });
+  for (let i = 0; i < 20 && await bubble.isVisible(); i++) { all += await bubble.textContent() + '\n'; await page.keyboard.press('KeyE'); await page.waitForTimeout(300); }
+  await expect(bubble).toBeHidden(); return all;
+}
+
+test('a new player wakes on the beach, meets Thomas, and builds the dock the ship lands at', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const { ctx, page, errors } = await start(browser, 'Castaway');
+  await page.click('#bNew'); await page.click('#bCreate');
+  // waking up, then the creator opens by itself
+  await expect(page.locator('#lids')).toBeVisible(); await expect(page.locator('#say')).toBeVisible({ timeout: 60_000 });
+  await page.screenshot({ path: 'test-results/start-wake.png' });
+  await expect(page.locator('#custom')).toBeVisible({ timeout: 60_000 }); await expect(page.locator('#lids')).toBeHidden();
+  await page.click('#cDone'); await expect(page.locator('#hud')).toBeVisible();
+  await page.screenshot({ path: 'test-results/start-beach.png' });
+  expect(await see(page)).toEqual({ mode: 'play', dock: false, moored: false, inv: [], hall: false });
+  // Thomas: a backpack, and once it's on, the camera, the map and the dock
+  expect(await hearThomas(page)).toContain('starter backpack');
+  expect(await hearThomas(page)).toContain('Put your backpack on');
+  await page.click('#bBag'); await page.locator('#bag [data-item=backpack]').click();
+  await expect.poll(() => page.evaluate(() => (window as any).thDebug.game.P.pack)).toBeTruthy();
+  expect(await hearThomas(page)).toContain('we don\'t have a dock');
+  expect((await see(page)).inv.sort()).toEqual(['camera', 'dock', 'map']);
+  // no town hall and no exploring until it's built
+  expect(await hearThomas(page)).toContain('The dock is in your pockets'); expect((await see(page)).hall).toBe(false);
+  // put away by mistake: he has it again
+  await page.evaluate(() => { const D = (window as any).thDebug; D.dropItem(D.game.P.inv.indexOf('dock')); });
+  expect((await see(page)).inv).not.toContain('dock');
+  expect(await hearThomas(page)).toContain('still needs a dock'); expect((await see(page)).inv).toContain('dock');
+  // build it on the beach, with the real tool: hold it, point, click, yes
+  await page.evaluate(() => { const g = (window as any).thDebug.game; g.me.pos.x = g.DOCK0.x - 4; g.me.pos.z = 0; g.me.wx = g.me.wz = 0; g.me.yaw = Math.PI / 2; });
+  await page.keyboard.press('Digit' + (1 + await page.evaluate(() => (window as any).thDebug.game.P.inv.indexOf('dock'))));
+  await expect.poll(() => page.evaluate(() => (window as any).thDebug.game.hp?.kind)).toBe('dock');
+  await page.waitForTimeout(1500); // the camera rises
+  await expect(async () => {
+    const at = await page.evaluate(() => { const D = (window as any).thDebug, g = D.game, v = g.me.pos.clone().set(g.DOCK0.x, .4, 0).project(D.cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; });
+    await page.mouse.move(at[0], at[1]); await page.waitForTimeout(400); await page.mouse.click(at[0], at[1]);
+    await expect(page.locator('#mHouse')).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 40_000 });
+  await page.screenshot({ path: 'test-results/start-placing.png' });
+  await page.click('#hsYes');
+  await expect.poll(async () => (await see(page)).dock).toBe(true);
+  await expect.poll(async () => (await see(page)).moored, { timeout: 120_000 }).toBe(true);
+  await page.screenshot({ path: 'test-results/start-ship.png' });
+  // the town hall comes next
+  expect(await hearThomas(page)).toContain('Sailor Sam'); await expect.poll(async () => (await see(page)).hall).toBe(true);
+  // still there after leaving, and nobody wakes on the beach twice
+  await page.locator('[data-go="leave"]').first().dispatchEvent('click'); await page.click('#bLeave');
+  await page.locator('#recent button[data-code]').first().click();
+  await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 }); await expect(page.locator('#custom')).toBeHidden();
+  await expect.poll(async () => (await see(page)).moored).toBe(true);
+  expect(errors).toEqual([]); await ctx.close();
+});
+
+test('an island from before keeps its dock, its ship and its player', async ({ browser }) => {
+  const { ctx, page, errors } = await start(browser, 'Oldtimer');
+  // made straight in the sheet, as every island was before new ones started without a dock
+  const sheet = async (action: string, data: object) => (await (await fetch('http://127.0.0.1:8790/', { method: 'POST', body: JSON.stringify({ action, data }) })).json()).data;
+  const pid = await page.evaluate(() => (window as any).thDebug.NET.pid), code = (await sheet('createIsland', { name: 'Old Cove', owner_id: pid })).island_code;
+  await sheet('introDone', { island_code: code, player_id: pid });
+  expect((await call('/api/islands/live', { codes: [code] })).ok).toBe(true);
+  await page.click('#bJoin'); await page.fill('#iCode', code); await page.click('#bGo');
+  await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 }); await expect(page.locator('#custom')).toBeHidden();
+  const s = await see(page); expect([s.mode, s.dock, s.moored]).toEqual(['play', true, true]);
+  expect(errors).toEqual([]); await ctx.close();
+});

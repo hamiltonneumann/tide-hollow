@@ -20,11 +20,11 @@ async function signUp(page: Page, name: string) {
   await expect(page.locator('#bNew')).toBeVisible();
 }
 
-/** Clicks through arrival (the character creator on a first visit, and any closing dialog) until the HUD shows.
+/** Clicks through arrival (waking up on the beach and the character creator on a first visit, and any closing dialog) until the HUD shows.
  *  A new world starts everyone with nothing: tests that need a sword call giveSword. */
 async function arrive(page: Page) {
   await expect(async () => {
-    for (const sel of ['#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) {
+    for (const sel of ['#skip:visible', '#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) {
       const b = page.locator(sel).last();
       if (await b.count()) await b.click({ timeout: 20_000 }).catch(() => {});
     }
