@@ -108,6 +108,7 @@ test('areas: another player visits, fights, and comes home; only the maker can e
 });
 
 test('ready-made worlds: opened as a draft, tried out, and hidden from players until published', async ({ browser }) => {
+  test.setTimeout(240_000);
   const { ctx, page, errors, token } = await signedIn(browser, 'p_e2emaker', 'Builder');
   await page.click('#bMaker'); await expect(page.locator('.mkrw button')).toHaveCount(5);
   await page.locator('.mkrw button', { hasText: 'Pirate Bay' }).click(); await expect(page.locator('#mkRail')).toBeVisible();
@@ -116,7 +117,7 @@ test('ready-made worlds: opened as a draft, tried out, and hidden from players u
   const rows = async () => ((await call('/api/maker/list', { token })).data as { name: string }[]).filter(a => a.name === 'Pirate Bay').length;
   await expect.poll(rows).toBe(1); expect(await listed()).toBe(false); // it saved itself as a draft, and players can't see it
   await page.click('#mkTop button:text-is("Test")'); await page.click('#mkAsk button:text-is("From the start")');
-  await expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return D.game.mode + (D.foes.length > 30); })).toBe('playtrue');
+  await expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return D.game.mode + (D.foes.length > 30); }), { timeout: 90_000 }).toBe('playtrue'); // the ship sails in first
   await page.click('#mkPlay'); await expect(page.locator('#mkRail')).toBeVisible();
   await page.click('#mkTop button:text-is("Publish")'); await page.click('#mkAsk button:text-is("Publish")'); await expect(page.locator('#mkTop .st')).toHaveText('Published');
   expect(await listed()).toBe(true); expect(errors).toEqual([]); await ctx.close();
