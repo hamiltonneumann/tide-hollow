@@ -28,6 +28,7 @@ import { hazeTick } from './ways';
 import { hiddenByHill } from './sight';
 import { drawTogether, batchTick } from './batch';
 import { view } from '../camera/view';
+import { isFading } from '../camera/seethrough';
 import { openShop } from './shop';
 import { isHired } from './merc';
 import { legs, along } from './jobs';
@@ -198,8 +199,8 @@ function sort(): void {
     BALL.center.set(L.x, y + L.top / 2, L.z); BALL.radius = Math.max(L.top / 2, L.wide!) + 12; // 12 spare metres: long shadows, and quick turns
     const show = d < (L.r >= 2.2 ? big : small) && SEEN.intersectsSphere(BALL) && !(!making && hiddenByHill(L.x, y, L.z, L.top, L.wide!));
     L.g.visible = show;
-    // a tree near you shakes, drops its fruit and turns see-through, so it stays itself
-    if (show && L.batch && !(L.tree && (L.tree.fruitM || L.tree.shake > 0 || (me && Math.hypot(L.x - me.x, L.z - me.z) < 14)))) many.push(L);
+    // a tree near you shakes and drops its fruit, and whatever is turning see-through does so alone, so they stay themselves
+    if (show && L.batch && !isFading(L.g) && !(L.tree && (L.tree.fruitM || L.tree.shake > 0 || (me && Math.hypot(L.x - me.x, L.z - me.z) < 14)))) many.push(L);
   }
   const alone = drawTogether(many); for (const L of many) if (!alone.has(L)) L.g.visible = false;
 }
