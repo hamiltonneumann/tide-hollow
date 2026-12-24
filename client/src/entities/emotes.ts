@@ -16,7 +16,7 @@ import type { Char } from '../core/types';
 /* the red X also folds the map away */
 
 /* ---------- emotes ---------- */
-ICON.npchome=ICON.house;
+ICON.npchome=ICON.vilhome=ICON.house;
 /* clothing pictures for the Clothes grid, drawn in the colour you picked */
 export function wearIcon(k: string,id: string,c: string){const S='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">',dk='#'+new THREE.Color(c).multiplyScalar(.78).getHexString(),jc=new THREE.Color(c),tie=jc.r>.6&&jc.g<.45?'#f2b705':'#d9213b';
  if(k==='shirt'&&id==='knight')return S+`<path d="M10 6h12l2 20H8z" fill="#c3ccd8"/><circle cx="7" cy="9" r="4.5" fill="#c3ccd8"/><circle cx="25" cy="9" r="4.5" fill="#c3ccd8"/><path d="M11.5 6h9L23 28H9z" fill="${c}"/><path d="M13 11h6v5c0 2-3 4-3 4s-3-2-3-4z" fill="#ffc93c" stroke-width="1.6"/><path d="M9.5 23h13" stroke="#7a4a28" stroke-width="2.6"/></svg>`;

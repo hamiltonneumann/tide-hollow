@@ -21,10 +21,11 @@ import { toggleBag, equip, renderBag } from '../ui/inventory';
 import { puff, flushToasts, V, toast } from '../entities/critters';
 import { OBJ_OF, objPlaceStart, objPlaceUpdate, objModal } from './objects';
 import { fenceBarShow } from './fence';
+import { houseFor } from '../town/villagers';
 import { closeModals, openModal } from '../ui/modals';
 import { TRASH_SVG, openDelBox } from '../flow/flow';
 import { mailbox } from './rooms';
-import { roleOf, myId, allHomes, NPCS, myMember, nameOfId, srv, upsertMember } from '../town/roles';
+import { roleOf, myId, allHomes, npcInfo, myMember, nameOfId, srv, upsertMember } from '../town/roles';
 import type { TownHall } from '../core/types';
 
 /* ---------- houses ---------- */
@@ -84,11 +85,11 @@ export function dockWhy(x: number,z: number,rot: number){const c=Math.cos(rot),s
 export function canRot(){return game.mode==='play'&&!game.hall&&((game.hp&&game.hp.kind!=='townhall')||(!game.hp&&!!PERMIT[game.P.eq!]&&(!!PERMIT[game.P.eq!].tr||!!PERMIT[game.P.eq!].fe)))}
 export function renderRot(){const b=$('#bRot');if(b)b.classList.toggle('hide',!canRot());fenceBarShow()}
 export function rotateBuild(){if(!canRot())return;tapSound();if(!game.hp&&game.P.eq==='fence'){game.P.fenceRot=game.P.fenceRot?0:1;store.set('th_player',game.P);toast(game.P.fenceRot?'A lone fence now runs front to back':'A lone fence now runs side to side');return}if(game.hp){game.hp.rot=(game.hp.rot+(game.hp.kind==='dock'||game.hp.obj==='bridge'?Math.PI/4:Math.PI/2))%(Math.PI*2);updateHousePlace();return}game.P.treeRot=((game.P.treeRot||0)+Math.PI/4)%(Math.PI*2)}
-export function startHousePlace(kind='house'){if(game.hp||!game.me)return;if(OBJ_OF(kind)){objPlaceStart(OBJ_OF(kind));return}const th=kind==='townhall',npc=kind==='npchome',dk=kind==='dock',g=dk?dockMesh(true):th?townhallMesh(true):npc?houseMesh(NPCS.thomas.roof,true,NPCS.thomas.wall):houseMesh(game.P.app.topC!,true);scene.add(g);const fx=Math.sin(game.me.yaw),fz=Math.cos(game.me.yaw),far=th?7:4.5;
+export function startHousePlace(kind='house'){if(game.hp||!game.me)return;if(kind==='vilhome'&&!houseFor())return;if(OBJ_OF(kind)){objPlaceStart(OBJ_OF(kind));return}const th=kind==='townhall',who=kind==='npchome'?'thomas':kind==='vilhome'?houseFor():'',npc=!!who,inf=npc?npcInfo(who):null,dk=kind==='dock',g=dk?dockMesh(true):th?townhallMesh(true):npc?houseMesh(inf.roof,true,inf.wall):houseMesh(game.P.app.topC!,true);scene.add(g);const fx=Math.sin(game.me.yaw),fz=Math.cos(game.me.yaw),far=th?7:4.5;
  const out=Math.round(-Math.atan2(game.me.pos.z,game.me.pos.x)/(Math.PI/4))*(Math.PI/4);/* a new dock points out to sea from where you stand */
  game.hp={kind,W:th?8:HOUSE_CELLS,D:th?4:HOUSE_CELLS,hl:dk?hlDock:th?hl8:hl3,g,x:0,z:0,rot:dk?out:0,ok:false,tx:game.me.pos.x+fx*far,tz:game.me.pos.z+fz*far};game.hp.hl.visible=true;toggleBag(false);renderRot();
- $('#mHouse h2').textContent=dk?'Build the dock here?':th?'Build the town hall here?':npc?'Build Thomas\'s house here?':'Put your house here?';$('#hsYes').textContent=th?'Build the town hall':'Build it here';
- const what=dk?'the dock':th?'the town hall':npc?'Thomas\'s house':'the house';toast(game.touchMode?`Drag ${what} where you want it, then tap it to build`:`Move ${what} with your mouse, then click to build`)}
+ $('#mHouse h2').textContent=dk?'Build the dock here?':th?'Build the town hall here?':npc?'Build '+inf.name+'\'s house here?':'Put your house here?';$('#hsYes').textContent=th?'Build the town hall':'Build it here';
+ const what=dk?'the dock':th?'the town hall':npc?inf.name+'\'s house':'the house';toast(game.touchMode?`Drag ${what} where you want it, then tap it to build`:`Move ${what} with your mouse, then click to build`)}
 export function cancelHousePlace(){if(!game.hp)return;if(game.hp.g)scene.remove(game.hp.g);game.hp.hl.visible=false;game.hp=null;renderRot();if($('#mHouse')&&!$('#mHouse').classList.contains('hide'))closeModals()}
 export function updateHousePlace(){if(game.hp.obj){objPlaceUpdate();return}const x=Math.round(game.hp.tx),z=Math.round(game.hp.tz),H=game.hp.W/2,HD=game.hp.D/2,TH=game.hp.kind==='townhall';/* snaps to the grid: a house plot is 4 by 4 cells, the town hall 8 by 4 */
  if(game.hp.kind==='dock'){const why=dockWhy(x,z,game.hp.rot);game.hp.x=x;game.hp.z=z;game.hp.ok=!why;game.hp.why=why;game.hp.g.position.set(x,0,z);game.hp.g.rotation.y=game.hp.rot;
@@ -131,4 +132,4 @@ game.homeT=0;
 $('#mHome').addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('[data-hk]');if(!b)return;const st={...myStyle(),[b.dataset.hk!]:b.dataset.v};
  upsertMember({id:myId(),style:st});renderHome();clearTimeout(game.homeT);game.homeT=setTimeout(()=>srv({t:'house_style',...st}),500)});
 /* shows right away, saves a moment later */
-$('#hsYes').onclick=()=>{closeModals();if(!game.hp||!game.hp.ok)return;const x=game.hp.x,z=game.hp.z,kind=game.hp.kind,rot=Math.round((game.hp.rot||0)*100)/100;if(game.hp.obj){const k=game.hp.obj,c=game.hp.c;equip(null);const i=game.P.inv.indexOf(kind);if(i>=0)game.P.inv[i]=null;store.set('th_player',game.P);renderBag();srv({t:'obj',op:'add',k,x,z,rot,c});placeSound('build');return}equip(null);if(kind==='npchome'||kind==='dock'){const i=game.P.inv.indexOf(kind);if(i>=0)game.P.inv[i]=null;store.set('th_player',game.P);renderBag();if(kind==='dock')toast('The dock is built! Here comes the pirate ship');srv(kind==='dock'?{t:'dock',op:'place',x,z,rot}:{t:'npc_home',npc:'thomas',x,z,rot});return}if(kind==='townhall'){const i=game.P.inv.indexOf('townhall');if(i>=0)game.P.inv[i]=null;game.civic.thReady=false;store.set('th_player',game.P);srv({t:'townhall',x,z})}else srv({t:'house',x,z,rot})};
+$('#hsYes').onclick=()=>{closeModals();if(!game.hp||!game.hp.ok)return;const x=game.hp.x,z=game.hp.z,kind=game.hp.kind,rot=Math.round((game.hp.rot||0)*100)/100;if(game.hp.obj){const k=game.hp.obj,c=game.hp.c;equip(null);const i=game.P.inv.indexOf(kind);if(i>=0)game.P.inv[i]=null;store.set('th_player',game.P);renderBag();srv({t:'obj',op:'add',k,x,z,rot,c});placeSound('build');return}equip(null);if(kind==='npchome'||kind==='vilhome'||kind==='dock'){const who=kind==='vilhome'?houseFor():'thomas';const i=game.P.inv.indexOf(kind);if(i>=0)game.P.inv[i]=null;store.set('th_player',game.P);renderBag();if(kind==='dock')toast('The dock is built! Here comes the pirate ship');srv(kind==='dock'?{t:'dock',op:'place',x,z,rot}:{t:'npc_home',npc:who,x,z,rot});return}if(kind==='townhall'){const i=game.P.inv.indexOf('townhall');if(i>=0)game.P.inv[i]=null;game.civic.thReady=false;store.set('th_player',game.P);srv({t:'townhall',x,z})}else srv({t:'house',x,z,rot})};
