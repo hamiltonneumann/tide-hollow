@@ -20,11 +20,11 @@ async function signUp(page: Page, name: string) {
   await expect(page.locator('#bNew')).toBeVisible();
 }
 
-/** Clicks through arrival (the character creator on a first visit, and any closing dialog) until the HUD shows.
+/** Clicks through arrival (waking up on the beach and the character creator on a first visit, and any closing dialog) until the HUD shows.
  *  A new world starts everyone with nothing: tests that need a sword call giveSword. */
 async function arrive(page: Page) {
   await expect(async () => {
-    for (const sel of ['#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) {
+    for (const sel of ['#skip:visible', '#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) {
       const b = page.locator(sel).last();
       if (await b.count()) await b.click({ timeout: 20_000 }).catch(() => {});
     }
@@ -132,6 +132,7 @@ test('sound plays once you are on an island', async ({ page }) => {
 });
 
 test('sword: draw, sneak up behind a stranger and strike', async ({ browser }) => {
+  test.setTimeout(240_000); // a dock to build and a ship to wait for, before the trip and the fight
   const ctx = await browser.newContext(); const page = await ctx.newPage();
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
