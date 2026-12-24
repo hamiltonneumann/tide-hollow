@@ -12,14 +12,17 @@ import { landY, groundY, isSwim } from '../world/terrain';
 import { cam, scene } from '../render/scene';
 import { gW, gH } from '../core/screen';
 import { namePill } from '../ui/chat';
-import { addDrop, freeSlot, takeItem } from '../ui/inventory';
+import { addDrop, equip, freeSlot, takeItem } from '../ui/inventory';
 import { INAME } from '../ui/icons';
-import { AREA, waterAt, type Live, type LiveNpc } from './state';
+import { AREA, PEACE, inPeace, waterAt, type Live, type LiveNpc } from './state';
 import type { AreaChest, AreaDoor, AreaObj } from './doc';
 import { live, npcs, openLid, showLock, lockTick } from './build';
 import { boatNear, getIn, riding } from './boats';
 import { fishName, fishOf } from '../core/fish';
 import { addFish, fireDist, openBasket, rawFish } from '../entities/fishing';
+import { findName, findOf } from '../core/finds';
+import { addFind, findsTick } from './finds';
+import { wears } from '../core/wear';
 import { goThrough } from './explore';
 import { OUTFITS, WEAR } from '../entities/appearance';
 import { hasGot, setGot, addKey, keyNamed, keysHeld, isOpen, tryLock } from './keyring';
@@ -46,6 +49,7 @@ function give(k: string): void {
   if (kind === 'o' || kind === 'w') { if (AREA.test) toast('Players get: ' + (kind === 'o' ? OUTFITS[a]?.name : WEAR[a]?.[b])); else if (kind === 'o') unlockOutfit(a); else unlockWear(a, b); return; }
   if (keyId(k)) { addKey(k); toast('You got a key: ' + keyNamed(k)!.n); sfx('blip3', .8); return; }
   if (fishOf(k)) { toast(AREA.test || addFish(k) ? 'You got: ' + fishName(k) + '!' : 'Your fish basket is full'); return; }
+  if (findOf(k)) { toast(addFind(k) ? 'You got: ' + findName(k) + '!' : 'You can\'t carry any more of those'); return; }
   if (!INAME[k]) return;
   if (freeSlot() < 0 || !takeItem(k)) { addDrop({ id: 'd_' + Date.now().toString(36) + 'g', k, x: game.me!.pos.x, z: game.me!.pos.z + 1, by: 'area' }); toast('Your bag is full, so the ' + INAME[k].toLowerCase() + ' is at your feet'); }
   else toast('You got: ' + INAME[k] + '!');
@@ -203,9 +207,16 @@ function sort(): void {
   }
   const alone = drawTogether(many); for (const L of many) if (!alone.has(L)) L.g.visible = false;
 }
+/* ---------- no-weapon zones ---------- */
+let calm = false, put = '';
+/** Stepping into one puts your weapon away, and stepping out gets the same one ready again. */
+function calmTick(x: number, z: number): void {
+  const here = inPeace(x, z); if (here !== calm) { calm = here; if (here) toast('Peaceful place: weapons stay away here'); else { const k = put; put = ''; if (k && !game.P.eq && game.P.inv.includes(k)) equip(k); } }
+  if (here && game.P.eq && wears(game.P.eq)) { put = game.P.eq; equip(null); }
+}
 export function areaTick(dt: number): void {
-  if (!AREA.on || !AREA.doc) { if (wasOn) { wasOn = false; endChat(); labels(); folkSync(); workSync([]); } return; }
-  wasOn = true; folkSync(); workSync(npcs);
+  if (!AREA.on || !AREA.doc) { if (wasOn) { wasOn = false; endChat(); labels(); folkSync(); workSync([]); PEACE.length = 0; calm = false; put = ''; findsTick(dt); } return; }
+  wasOn = true; PEACE.length = 0; for (const z of AREA.doc.zones) if (z.k === 'peace') PEACE.push(z); folkSync(); workSync(npcs);
   for (const n of npcs) npcTick(n, dt);
   if ((cull -= dt) <= 0) { cull = .15; sort(); }
   batchTick();
@@ -220,6 +231,7 @@ export function areaTick(dt: number): void {
       b.style.left = cx + 'px'; b.style.top = Math.max(game.SAFE_T + 16 + b.offsetHeight, (-V.y * .5 + .5) * gH() - 6) + 'px'; b.style.setProperty('--tx', clamp(hx - (cx - w / 2), 26, w - 26) + 'px');
     }
   }
+  calmTick(me.pos.x, me.pos.z); findsTick(dt);
   if (game.paused) return;
   // walking right into a doorway takes you through, once you've been clear of every door since you arrived
   let clear = true; for (const d of AREA.doc.doors) { const q = near(d.x, d.z); if (q < 2) clear = false; if (armed && q < .8) { armed = false; enter(d, false); return; } } if (clear) armed = true;
