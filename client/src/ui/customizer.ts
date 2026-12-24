@@ -186,7 +186,7 @@ $('#cRand').onclick=()=>{const A=game.A!,keep: any={};for(const k of Object.keys
 $('#cDone').onclick=()=>{const u=(game.A!.username||'').trim()||game.P.username||'Islander';
  const{username,...app}=fixApp(game.A!);game.P.app=app;game.P.username=u;NET.saveSess();makeMe();save('customize',true);DB.op('Customization','upsert',{player_id:game.P.id,...app});
  closeCustom();NET.send({t:'look',app:game.P.app,name:game.P.username});if(cFirst)NET.send({t:'intro_done'});if(game.me!.c.tag)game.me!.c.tag.visible=true;
- if(cFirst){game.P.visited[game.island!.code]=true;save('first visit',true);toast('Welcome to '+game.island!.name+', '+u+'!');setTimeout(()=>toast(game.touchMode||matchMedia('(pointer:coarse)').matches?'Left thumb walks. Tap to act, the arrow button jumps':'WASD to walk, E to act, Space to jump'),1200)}
+ if(cFirst){game.P.visited[game.island!.code]=true;save('first visit',true);toast('Welcome to '+game.island!.name+', '+u+'!');setTimeout(()=>toast(game.touchMode||matchMedia('(pointer:coarse)').matches?'Left thumb walks. Tap to act, the arrow button jumps':'WASD to walk, E to act, Space to jump'),1200);if(!game.P.metThomas)setTimeout(()=>{if(game.mode==='play'&&!game.P.metThomas)toast('There\'s a cat wandering about. Go and say hello!')},6500)}
  startPlay()};
 function closeCustom(){$('#custom').classList.add('hide');PV.on=false;if(PV.c){PV.sc.remove(PV.c.g);PV.c=null}}
 export function openCustom(first: boolean){cFirst=first;game.mode='custom';game.A={...fixApp({...game.P.app}),height:HEIGHT,username:game.P.username||''};

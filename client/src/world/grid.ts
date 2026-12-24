@@ -8,7 +8,7 @@ import { sm } from '../camera/camera';
 import { game } from '../core/state';
 import { feltCanvas, tm, mesh } from '../render/materials';
 import { feltify } from '../render/felt';
-import { WU, islandG } from './island';
+import { WU, islandG, wake } from './island';
 import { OAK, PINE, treeKind, treeModel } from '../flora/trees';
 import { lawnTexture } from '../flora/lawn';
 import { bearsAt } from '../entities/fruit';
@@ -100,8 +100,8 @@ function tiles(t: THREE.Mesh){const geo=t.geometry,all=geo.index!.array,T=FN/TIL
   const m=new THREE.Mesh(g,t.material);m.receiveShadow=true;m.userData.noFelt=true;m.renderOrder=1;m.matrixAutoUpdate=false;t.add(m);tileM.push(m)}
  geo.setDrawRange(0,0);tileBounds()}
 function tileBounds(j0=0,j1=FN){const T=FN/TILE;tileM.forEach((m,k)=>{const a=k%T,b=Math.floor(k/T);if((b+1)*TILE<j0||b*TILE>j1)return;let lo=99,hi=-99;for(let j=b*TILE;j<=(b+1)*TILE;j++)for(let i=a*TILE;i<=(a+1)*TILE;i++){const y=G.hf[j*FW+i];if(y<lo)lo=y;if(y>hi)hi=y}lo=Math.min(lo,-2);const w=TILE/GS/2,s=m.geometry.boundingSphere!;s.center.set((a*2+1)*w-GO,(lo+hi)/2,(b*2+1)*w-GO);s.radius=Math.hypot(w,w,(hi-lo)/2)})}
-/* where you arrive: the dock, or the town hall when there's no dock, else the middle of the island */
-export function spawnPt(){if(AREA.on&&AREA.doc){const s=AREA.doc.start;return{x:s.x,z:s.z,y:groundY(s.x,s.z),yaw:s.r}}if(game.dock){const p=dockW(2,0);return{x:p.x,z:p.z,y:.42,yaw:Math.atan2(-game.dock.c,game.dock.s)}}if(game.civic&&game.civic.th){const x=game.civic.th.x,z=game.civic.th.z+3.6;return{x,z,y:groundY(x,z),yaw:0}}return{x:0,z:0,y:groundY(0,0),yaw:0}}
+/* where you arrive: the dock, or the town hall when there's no dock, else the beach you woke up on */
+export function spawnPt(){if(AREA.on&&AREA.doc){const s=AREA.doc.start;return{x:s.x,z:s.z,y:groundY(s.x,s.z),yaw:s.r}}if(game.dock){const p=dockW(2,0);return{x:p.x,z:p.z,y:.42,yaw:Math.atan2(-game.dock.c,game.dock.s)}}if(game.civic&&game.civic.th){const x=game.civic.th.x,z=game.civic.th.z+3.6;return{x,z,y:groundY(x,z),yaw:0}}return{x:wake.x,z:wake.y,y:groundY(wake.x,wake.y),yaw:Math.atan2(-wake.x,-wake.y)}}
 export function toSpawn(){const s=spawnPt();game.me!.pos.set(s.x,s.y,s.z);game.me!.yaw=s.yaw;game.me!.by=undefined}
 /* does a W x D box centred at x,z (half sizes) touch the dock or its ramp? */
 export function nearDock(x: number,z: number,hw: number,hd: number,d0=game.dock){if(!d0)return false;const c=Math.cos(d0.rot||0),s=Math.sin(d0.rot||0);for(let u=-1.6;u<=DOCK_L;u+=.5)for(const v of[-1.55,0,1.55]){const px=d0.x+u*c+v*s,pz=d0.z-u*s+v*c;if(Math.abs(px-x)<hw&&Math.abs(pz-z)<hd)return true}return false}

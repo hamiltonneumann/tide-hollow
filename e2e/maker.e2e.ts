@@ -82,7 +82,7 @@ test('areas: another player visits, fights, and comes home; only the maker can e
 
   await page.click('#bNew'); await page.locator('#bCreate').click();
   await expect(async () => {
-    for (const sel of ['#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) { const b = page.locator(sel).last(); if (await b.count()) await b.click({ timeout: 8000 }).catch(() => {}); }
+    for (const sel of ['#skip:visible', '#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) { const b = page.locator(sel).last(); if (await b.count()) await b.click({ timeout: 8000 }).catch(() => {}); }
     await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 }); await expect(page.locator('.modal:visible')).toHaveCount(0, { timeout: 1000 });
   }).toPass({ timeout: 60_000 });
   await page.click('#bSettings'); await expect(page.locator('#mSet')).toBeVisible(); await expect(page.locator('#setHome')).toBeHidden(); await page.click('#mSet .x'); // the way home is only there when you're away
