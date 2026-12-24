@@ -161,6 +161,8 @@ export interface Civic {
   npc?: Record<string, any>;
   dock?: any;
   notes?: any[];
+  /** The painted flag (core/flag.ts), or '' for none. */
+  flag?: string;
   npcNoteAt?: number;
   npcUsed?: any;
   fence?: Record<string, any>;

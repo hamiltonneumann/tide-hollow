@@ -35,6 +35,7 @@ import type { Member } from '../core/types';
 import { AREA } from '../area/state';
 import { arrived, greet } from '../area/explore';
 import { boatMsg, passenger } from '../area/boats';
+import { flagKept } from '../world/flag';
 import { sailIn } from '../world/ship';
 import { justSailed, sailMsg, voyageReset } from '../world/voyage';
 import { netFish } from '../entities/fishing';
@@ -80,7 +81,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
    for(const p of m.players){if(p.id===this.pid){game.party.push({id:p.id,you:true});this.slot=p.s}else netAdd(p,true)}
    for(const it of m.drops||[])addDrop(it);
    for(const q of m.boats||[])boatMsg(q);
-   if(m.area){makeMe();toSpawn();if(!sailIn(startPlay))startPlay();arrived();greet();return}/* an area: no town, no Thomas, straight in */
+   if(m.area){flagKept();makeMe();toSpawn();if(!sailIn(startPlay))startPlay();arrived();greet();return}/* an area: no town, no Thomas, straight in */
    setRoles(m.owner,m.members);setCivic(m.civic||{});
    makeMe();if(m.intro_needed||!game.P.username)intro();else{toSpawn();toast('Back on '+is.name);startPlay()}arrived();
    const h=hostOf();if(h&&!h.you)setTimeout(()=>toast(h.name+' is hosting. Say hi!'),600);return}

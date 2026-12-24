@@ -9,7 +9,8 @@ import { lerp, clamp, $ } from '../core/util';
 import { MOOR, onDeck, shipY } from '../world/moor';
 import { samTarget } from '../world/voyage';
 import { missionOn, missionWas, TALK, talkThomas } from './thomas';
-import { standUp, roomClamp, homeDoorNear, HALL_BOARD_Z, HALL_DESK, seatNear, mailbox, snap, openMailbox, enterHome, openBoard, sitAt, askEnter } from '../world/rooms';
+import { openFlag } from '../ui/flagpaint';
+import { standUp, roomClamp, homeDoorNear, HALL_BOARD_Z, HALL_DESK, HALL_EASEL, seatNear, mailbox, snap, openMailbox, enterHome, openBoard, sitAt, askEnter } from '../world/rooms';
 import { closeMap } from '../ui/islandmap';
 import { NET } from '../net/room';
 import { hallMe } from '../town/meeting';
@@ -114,6 +115,7 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
  if(isPermit(game.P.eq)&&!game.hp){const q=PERMIT[game.P.eq!],c=pathCell(),st: any=permitAt(q,c);target={pathTile:true,nohit:true,c,has:!!st.has,why:st.why||''};act.textContent=st.has?k+(q.sh?'dig up':'remove'):st.why?st.why:k+(q.tr?'plant':'place');act.classList.toggle('hide',game.touchMode);return}/* phones tap the ground itself */
  if(game.townhall&&Math.hypot(game.townhall.x-game.me!.pos.x,game.townhall.z+2.7-game.me!.pos.z)<2.8){target=game.townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
  if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me!.pos.x-(HALLR.x-HALLR.W/2+1.1),game.me!.pos.z-(HALLR.z+HALL_BOARD_Z))<1.9){target={board:true,nohit:true};act.textContent=k+'notice board';act.classList.remove('hide');return}
+ if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me!.pos.x-(HALLR.x+HALL_EASEL.x-1),game.me!.pos.z-(HALLR.z+HALL_EASEL.z))<1.4){target={easel:true,nohit:true};act.textContent=k+'paint the flag';act.classList.remove('hide');return}
  if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me!.pos.x-(HALLR.x+HALL_DESK.x),game.me!.pos.z-(HALLR.z+HALL_DESK.z+1.2))<1.9){target={desk:true,nohit:true};act.textContent=k+'permit desk';act.classList.remove('hide');return}
  if(game.me!.sit){target={stand:true,nohit:true};act.textContent=k+(game.me!.sit.lie?'get up':'stand up');act.classList.remove('hide');return}
  {const p=seatNear();if(p){target={seat:p,nohit:true};act.textContent=k+(p.lie?'lie down':'sit down');act.classList.remove('hide');return}}
@@ -137,6 +139,7 @@ export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;i
  if(target&&target.mail){openMailbox();return}
  if(target&&target.townhall){enterHome(game.townhall);return}
  if(target&&target.desk){openTown();return}
+ if(target&&target.easel){openFlag();return}
  if(target&&target.board){openBoard();return}
  if(target&&target.stand){standUp();return}
  if(target&&target.seat){sitAt(target.seat);return}
