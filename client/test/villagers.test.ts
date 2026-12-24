@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { dayOf, folkAct, folkDay, folkId, FOLK_ID, FOLK_MAX, HEARTS, HEARTS_IN, IDLE_DAYS, PERSON, persOf, pickWant, saysYes, type FolkHome } from '../src/core/villagers';
+
+const now = Date.UTC(2026, 11, 24, 12), me = { pid: 'p_mayor', islander: true, admin: true, now }, guest = { pid: 'p_guest', islander: false, admin: false, now };
+const who = (n: number) => ({ id: folkId('area', 'npc' + n), name: 'Villager ' + n, app: { race: 'cat' }, s: 1 });
+const home = (n = 0): FolkHome => { const h: FolkHome = { npc: {} }; for (let i = 0; i < n; i++) folkAct(h, { op: 'join', v: who(i) }, me); return h; };
+
+describe('villagers', () => {
+  it('never says yes to a stranger, sometimes to a friend, always to a close one', () => { expect(saysYes(1, () => 0)).toBe(false); expect(saysYes(2, () => .1)).toBe(true); expect(saysYes(2, () => .9)).toBe(false); expect(saysYes(4, () => .999)).toBe(true); });
+  it('asks for something new each time', () => { let w = pickWant(Math.random, false); for (let i = 0; i < 60; i++) { const n = pickWant(Math.random, i % 2 > 0, w); expect(n).not.toEqual(w); expect(n.n).toBeGreaterThan(0); w = n; } for (let i = 0; i < 30; i++) expect(pickWant(Math.random, false).k).toBe('fruit'); });
+  it('moves in up to seven, and only for an islander', () => {
+    const h = home(FOLK_MAX); expect(Object.keys(h.folk!).length).toBe(7); expect(folkAct(h, { op: 'join', v: who(9) }, me)!.me).toMatchObject({ t: 'folk_no', why: 'full' });
+    expect(folkAct(home(), { op: 'join', v: who(1) }, guest)!.me.why).toBe('role'); expect(folkAct(home(), { op: 'join', v: { ...who(1), id: '__proto__' } }, me)!.me.why).toBe('role');
+    folkAct(h, { op: 'leave', id: who(0).id }, me); expect(folkAct(h, { op: 'join', v: who(9) }, me)!.all.op).toBe('in');
+  });
+  it('gains a heart for the right present, once', () => {
+    const h = home(1), id = who(0).id, v = h.folk![id], w = v.want!; expect(v.h).toBe(HEARTS_IN); expect(folkAct(h, { op: 'give', id, k: 'sword', n: 1 }, me)!.me.why).toBe('late'); expect(v.h).toBe(HEARTS_IN);
+    expect(folkAct(h, { op: 'give', id, ...w }, guest)!.all.op).toBe('gave'); expect(v.h).toBe(HEARTS_IN + 1); expect(folkAct(h, { op: 'give', id, ...w }, me)!.me).toMatchObject({ why: 'late', k: w.k, n: w.n });
+  });
+  it('is only asked to leave by the mayor or a co-mayor, and the house comes down too', () => { const h = home(1), id = who(0).id; h.npc![id] = { x: 1, z: 1 }; expect(folkAct(h, { op: 'leave', id }, guest)).toBe(null); expect(folkAct(h, { op: 'leave', id }, me)!.home).toBe(true); expect(h.npc![id]).toBeUndefined(); expect(h.folk![id]).toBeUndefined(); });
+  it('drifts away if nobody brings anything, on days somebody plays', () => {
+    const h = home(1), id = who(0).id; h.npc![id] = { x: 1, z: 1 }; let days = 0, left: { name: string }[] = []; h.folkDay = dayOf(now);
+    while (!left.length && days < 99) { days++; left = folkDay(h, now + days * 864e5).left; } expect(days).toBe(HEARTS_IN * IDLE_DAYS); expect(left[0].name).toBe('Villager 0'); expect(h.npc![id]).toBeUndefined();
+    const k = home(1); k.folkDay = dayOf(now); folkDay(k, now + 300 * 864e5); expect(k.folk![id].h).toBe(HEARTS_IN); /* a long break counts as one day */ expect(folkDay(k, now + 300 * 864e5).changed).toBe(false);
+  });
+  it('rarely has a present, for close friends, one chance a day each', () => {
+    const h = home(1), id = who(0).id, v = h.folk![id]; expect(folkAct(h, { op: 'chat', id }, me, () => 0)).toBe(null); v.h = HEARTS;
+    expect(folkAct(h, { op: 'chat', id }, me, () => 0)!.me.op).toBe('gift'); expect(folkAct(h, { op: 'chat', id }, me, () => 0)).toBe(null); expect(folkAct(h, { op: 'chat', id }, guest, () => .5)).toEqual({}); expect(folkAct(h, { op: 'chat', id }, { ...me, now: now + 864e5 }, () => 0)!.me.op).toBe('gift');
+  });
+  it('has a personality with something to say for everything', () => {
+    for (const p of Object.values(PERSON)) { for (const t of p.ask) expect(t).toContain('{want}'); expect(p.home.length).toBeGreaterThan(4); expect(p.low.length && p.thanks.length && p.maybe.length).toBeTruthy(); }
+    expect(new Set(Array.from({ length: 200 }, (_, i) => persOf(folkId('a', 'n' + i)))).size).toBe(Object.keys(PERSON).length); expect(folkId('a', 'b')).toMatch(FOLK_ID);
+  });
+});
