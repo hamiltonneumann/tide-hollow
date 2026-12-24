@@ -1,4 +1,5 @@
 /* Your player profile (phase 2 split from main.ts, code moved verbatim): loading and fixing the saved profile, pockets, the world reset, levels and saving. */
+import { tidyFinds } from '../core/finds';
 import { isPack, slotsOf, PACK_MAX } from '../core/packs';
 import { poleOf, tidyBasket } from '../core/fish';
 import { tidyWear } from '../core/wear';
@@ -46,7 +47,7 @@ export function giveSword(){const P=game.P,cl=classOf(P.cls);if(P.gotSword)retur
  P.gotSword=true;store.set('th_player',P)}
 giveSword();
 if(!game.P.inv.includes('fruit'))game.P.fruit=0;
-game.P.fish=tidyBasket(game.P.fish);game.P.wear=tidyWear(game.P.wear);
+game.P.fish=tidyBasket(game.P.fish);game.P.finds=tidyFinds(game.P.finds);game.P.wear=tidyWear(game.P.wear);
 if(game.P.app)game.P.app.pack=game.P.pack||null;
 game.P.eq=null;
 /* settings (moved here from the passport so they exist before any module reads them) */
