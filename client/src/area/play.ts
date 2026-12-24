@@ -31,6 +31,7 @@ import { view } from '../camera/view';
 import { isFading } from '../camera/seethrough';
 import { openShop } from './shop';
 import { isHired } from './merc';
+import { befriend, canBefriend, movedIn } from '../town/villagers';
 import { legs, along } from './jobs';
 import { folkTick, folkSync, isGone, isScared, feet } from './folk';
 import { footing } from './perch';
@@ -39,6 +40,8 @@ import { workTick, workSync, workYaw } from './working';
 import { jobOf } from '../entities/tools';
 import { unlockOutfit, unlockWear } from '../entities/thomas';
 
+/** Not here: off with whoever hired them, or living on your island now. */
+const away = (id: string) => isHired(id) || movedIn(id);
 const near = (x: number, z: number) => Math.hypot(x - game.me!.pos.x, z - game.me!.pos.z);
 
 /* ---------- handing things over ---------- */
@@ -67,15 +70,15 @@ let chat: { n: LiveNpc; page: number; t: number; say: string[] } | null = null;
 const heard = (n: LiveNpc) => !!n.d.once && hasGot('s' + n.id);
 const has = (n: LiveNpc) => talks(n.d, hasGot(n.id), heard(n));
 /** Is there any point in going up to them? */
-const meets = (n: LiveNpc) => has(n) || !!n.d.work || (!!n.d.gift && !hasGot(n.id));
+const meets = (n: LiveNpc) => has(n) || !!n.d.work || canBefriend(n) || (!!n.d.gift && !hasGot(n.id));
 function say(n: LiveNpc, page: number, all: string[]): void {
   chat = { n, page, t: 0, say: all }; const b = $('#bubble'), t = all[page] || '...';
-  b.innerHTML = ''; b.classList.add('named'); b.append(namePill(n.d.name, n.c.shirt), t); b.classList.toggle('more', page < all.length - 1 || !!n.d.work); b.classList.remove('hide');
+  b.innerHTML = ''; b.classList.add('named'); b.append(namePill(n.d.name, n.c.shirt), t); b.classList.toggle('more', page < all.length - 1 || !!n.d.work || canBefriend(n)); b.classList.remove('hide');
   gibberish(t, n.pos.x, n.pos.z);
 }
 export function endChat(): void { if (chat) { chat = null; $('#bubble').classList.add('hide'); } }
 export function talkTo(n: LiveNpc): void {
-  const trade = () => { if (n.d.work) openShop(n); };
+  const trade = () => { if (n.d.work) openShop(n); else if (canBefriend(n)) befriend(n); };
   if (!chat || chat.n !== n) { const all = speech(n.d, hasGot(n.id), heard(n)); if (all.length) return say(n, 0, all); present(n); return trade(); }
   if (chat.page < chat.say.length - 1) return say(n, chat.page + 1, chat.say);
   endChat(); if (n.d.once && !heard(n)) setGot('s' + n.id); present(n); trade();
@@ -88,9 +91,9 @@ export function areaTarget(): AreaTarget | null {
   const me = game.me; if (!me || me.sit || riding() || game.indoor || game.hp) return null;
   let best: AreaTarget | null = null, bd = 99;
   const offer = (d: number, max: number, t: () => AreaTarget) => { if (d < max && d < bd) { bd = d; best = t(); } };
-  for (const n of npcs) if (meets(n) && !isGone(n.id) && !isScared(n.id) && !isHired(n.id) && Math.abs(n.pos.y - me.pos.y) < 3) offer(near(n.pos.x, n.pos.z), 1.6 + n.d.size * .9, () => ({ area: true, nohit: true, label: (has(n) ? 'talk to ' : n.d.work ? 'trade with ' : 'greet ') + n.d.name, npc: n }));
+  for (const n of npcs) if (meets(n) && !isGone(n.id) && !isScared(n.id) && !away(n.id) && Math.abs(n.pos.y - me.pos.y) < 3) offer(near(n.pos.x, n.pos.z), 1.6 + n.d.size * .9, () => ({ area: true, nohit: true, label: (has(n) ? 'talk to ' : n.d.work ? 'trade with ' : 'greet ') + n.d.name, npc: n }));
   for (const L of live.values()) {
-    if (L.kind === 'npc' && isHired(L.id)) continue;
+    if (L.kind === 'npc' && away(L.id)) continue;
     if (L.kind === 'chest' && !hasGot(L.id)) offer(near(L.x, L.z), 2, () => ({ area: true, nohit: true, label: 'open chest', chest: L }));
     else if (L.kind === 'door') { const d = AREA.doc!.doors.find(q => q.i === L.id); if (d) offer(near(L.x, L.z), 1.9, () => ({ area: true, nohit: true, label: isOpen(d) ? 'go through' : 'unlock', door: d })); }
     else if (L.way) { const o = L.way.o; if (L.way.gate ? !isOpen(o) : true) offer(near(L.way.x, L.way.z), L.way.gate ? 2.4 : 1.7, () => ({ area: true, nohit: true, label: isOpen(o) ? 'go in' : 'unlock', way: o })); }
@@ -137,7 +140,7 @@ const turn = (from: number, to: number, k: number) => from + Math.atan2(Math.sin
 /** Where someone who walks about ought to be just now. */
 const walkSpot = (d: LiveNpc['d']) => d.mv === 'path' && d.path?.length ? along(legs(d), WALK, wNow() / 1000) : stroll(d.mv === 'auto' ? { ...d, rad: 4 } : d, wNow() / 1000);
 function npcTick(n: LiveNpc, dt: number): void {
-  n.c.g.visible = !isHired(n.id) && !isGone(n.id); if (!n.c.g.visible) { workTick(n, dt, false, 99); return; } // off with the player who hired them
+  n.c.g.visible = !away(n.id) && !isGone(n.id); if (!n.c.g.visible) { workTick(n, dt, false, 99); return; } // off with the player who hired them
   const me = game.mode === 'play' ? game.me : null, d = n.d, dist = me ? near(n.pos.x, n.pos.z) : 99, talking = !!chat && chat.n === n;
   const far = Math.hypot(n.pos.x - cam.position.x, n.pos.z - cam.position.z) > 55; if (far === !!n.c.g.parent) { if (far) scene.remove(n.c.g); else scene.add(n.c.g); }
   if (folkTick(n, dt, () => d.act === 'walk' ? walkSpot(d) : { x: n.sit ? n.sit.x : d.x, z: n.sit ? n.sit.z : d.z })) { if (talking) endChat(); workTick(n, dt, false, 99); return; }
@@ -175,7 +178,7 @@ function labels(): void {
   if (on) for (const L of live.values()) {
     if (L.kind === 'door') { const d = AREA.doc!.doors.find(q => q.i === L.id); if (d && d.name && near(d.x, d.z) < 11) put(d.name, d.x, L.g.position.y + (d.look === 'none' ? 1.6 : 3.7), d.z, ''); if (d && d.l && !isOpen(d) && near(d.x, d.z) < 9) put(need(d.l), d.x, L.g.position.y + 2.15, d.z, 'shut'); }
     else if (L.way && L.way.o.l && !isOpen(L.way.o) && near(L.way.x, L.way.z) < 8) put(need(L.way.o.l), L.way.x, L.g.position.y + (L.way.gate ? 2.1 : 1.75) * (L.way.o.s || 1), L.way.z, 'shut');
-    else if (L.kind === 'npc') { const p = L as LiveNpc; if (meets(p) && !isHired(p.id) && !isGone(p.id) && !isScared(p.id) && !(chat && chat.n === p) && near(p.pos.x, p.pos.z) < 5) put('…', p.pos.x, p.pos.y + 2.15 * (p.c.h || 1) * p.d.size, p.pos.z, 'dots'); }
+    else if (L.kind === 'npc') { const p = L as LiveNpc; if (meets(p) && !away(p.id) && !isGone(p.id) && !isScared(p.id) && !(chat && chat.n === p) && near(p.pos.x, p.pos.z) < 5) put('…', p.pos.x, p.pos.y + 2.15 * (p.c.h || 1) * p.d.size, p.pos.z, 'dots'); }
   }
   for (let i = n; i < tags.length; i++) tags[i].className = 'atag hide';
 }
