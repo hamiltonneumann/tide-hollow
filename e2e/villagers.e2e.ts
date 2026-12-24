@@ -1,0 +1,58 @@
+// Making friends with someone in an area, inviting them home, building their house, and asking them to leave.
+import { test, expect } from '@playwright/test';
+import { befriend, callTrip, landed, publish } from './sail';
+
+test('a villager: presents, the invitation, a house on the island, and leaving', async ({ page }) => {
+  test.setTimeout(360_000);
+  const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
+  await page.goto('/?debug&plants=0');
+  await page.fill('#aName', 'Mayor'); await page.keyboard.press('Enter'); await page.click('#bNew'); await page.locator('#bCreate').click();
+  await expect(async () => {
+    for (const sel of ['#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) { const b = page.locator(sel).last(); if (await b.count()) await b.click().catch(() => {}); }
+    await expect(page.locator('#custom')).toBeHidden({ timeout: 1000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 60_000 });
+  await publish('e2evillage', { name: 'Friendly Cove', blurb: 'For testing', listed: true, start: { x: 0, z: 0, r: 0 }, foes: [], objs: [], npcs: [{ i: 'bellacat1', x: 0, z: 2, name: 'Bella', app: { race: 'cat' }, say: ['Hello there!'], act: 'stand' }, { i: 'shopkeep1', x: 6, z: 2, name: 'Shop', app: {}, say: ['Buy!'], act: 'stand', work: { job: 'shop', wares: [{ k: 'backpack', p: 5 }] } }] });
+  await befriend(page); await callTrip(page, 'e2evillage'); await landed(page, 'Friendly Cove');
+  const game = <T>(f: (g: any) => T) => page.evaluate(`(${f})(window.thDebug.game)`) as Promise<T>;
+  await game((g) => { g.P.inv[1] = 'fruit'; g.P.fruit = 5; g.P.eq = null; g.me.pos.set(0, g.me.pos.y, .6); });
+  const card = page.locator('#mVil'), give = page.locator('#vGive'), invite = page.locator('#vInvite');
+  // her own line first, then the card
+  await expect(async () => { await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 2500 }); }).toPass({ timeout: 40_000 });
+  await expect(card).toContainText('Bella'); await expect(card.locator('.vhearts')).toHaveAttribute('aria-label', '0 of 5 hearts');
+  await invite.click(); await expect(card).toBeVisible(); // a stranger says no
+  for (let i = 1; i <= 4; i++) { await game((g) => { if (!g.P.inv.includes('fruit')) g.P.inv[g.P.inv.indexOf(null)] = 'fruit'; g.P.fruit = 5; }); if (i === 1) { await page.locator('#mVil [data-close]').click(); await page.waitForTimeout(300); await expect(async () => { await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 2500 }); }).toPass({ timeout: 40_000 }); }
+    await give.click(); await expect(card.locator('.vhearts')).toHaveAttribute('aria-label', i + ' of 5 hearts'); }
+  await page.screenshot({ path: 'test-results/villager-card.png' });
+  await invite.click(); await expect(card).toBeHidden(); expect(await game((g) => g.P.guests.map((q: any) => q.name))).toEqual(['Bella']);
+  // home again: she moves in, and roams
+  await page.click('#bExplore'); await page.locator('.arow.home').click();
+  await expect.poll(() => game((g) => Object.values(g.civic.folk || {}).map((v: any) => v.name + v.h).join()), { timeout: 60_000 }).toBe('Bella3');
+  await expect.poll(() => game((g) => [g.P.guests.length, g.P.folkIds.length].join())).toBe('0,1');
+  // she walks about, and can be talked to
+  await game((g) => { g.P.eq = null; });
+  const spot = () => page.evaluate(() => { const v = (window as any).thDebug.villagers()[0]; return v ? [v.x, v.z] : null; });
+  await expect.poll(spot).not.toBeNull(); const first = await spot();
+  await expect.poll(async () => { const q = await spot(); return Math.hypot(q![0] - first![0], q![1] - first![1]); }, { timeout: 90_000 }).toBeGreaterThan(1);
+  await expect(async () => {
+    const q = (await spot())!; await page.evaluate(([x, z]) => { (window as any).thDebug.game.me.pos.set(x + 1.2, (window as any).thDebug.game.me.pos.y, z); }, q);
+    await page.waitForTimeout(400); await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 4000 });
+  }).toPass({ timeout: 60_000 });
+  await page.screenshot({ path: 'test-results/villager-home.png' }); await page.locator('#mVil [data-close]').click(); await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/villager-walk.png' });
+  // the town hall, then her house
+  const send = (o: object) => page.evaluate((m) => (window as any).thDebug.NET.send(m), o), id = await game((g) => Object.keys(g.civic.folk)[0]);
+  await send({ t: 'thomas_th' }); await send({ t: 'townhall', x: -6, z: -6 }); await expect.poll(() => game((g) => !!g.townhall)).toBe(true);
+  await page.evaluate(() => { document.getElementById('twFolk')!.click(); document.getElementById('mTown')!.classList.remove('hide'); });
+  await expect(page.locator('#twVilItems')).toContainText('Bella'); await page.screenshot({ path: 'test-results/villager-hall.png' });
+  await game((g) => { g.P.inv = g.P.inv.map((k: any) => (k === 'fruit' ? null : k)); g.P.fruit = 0; }); // room for the house
+  await page.locator('[data-vhouse]').click(); expect(await game((g) => g.P.inv.includes('vilhome'))).toBe(true);
+  await page.locator('#mTown [data-close]').click();
+  await send({ t: 'npc_home', npc: id, x: 6, z: 6, rot: 0 });
+  await expect.poll(() => game((g) => Object.keys(g.npcHouses).length + ',' + g.P.inv.includes('vilhome'))).toBe('1,false'); // the permit goes once the house is up
+  await game((g) => { g.me.pos.set(6, g.me.pos.y, 13); }); await page.locator('#mTown').evaluate((m) => m.classList.add('hide')); await page.waitForTimeout(1500); await page.screenshot({ path: 'test-results/villager-house.png' });
+  // asked to leave: she goes, and so does the house
+  await page.evaluate(() => { document.getElementById('twFolk')!.click(); document.getElementById('mTown')!.classList.remove('hide'); });
+  await page.locator('[data-vout]').click(); await page.locator('#dGo').click();
+  await expect.poll(() => game((g) => Object.keys(g.civic.folk).length + ',' + Object.keys(g.npcHouses).length)).toBe('0,0');
+  expect(errors).toEqual([]);
+});

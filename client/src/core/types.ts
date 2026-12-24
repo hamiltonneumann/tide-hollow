@@ -1,5 +1,6 @@
 // Shapes of the game's shared state (see core/state.ts). Types only: nothing here exists at run time.
 import type * as THREE from 'three';
+import type { Villager, Want } from './villagers';
 
 /** A built character: the scene group, rig, parts and per-frame animation state (entities/character.ts buildChar).
  *  It carries many animation fields set from several modules, so only the common ones are named. */
@@ -38,6 +39,11 @@ export interface Kit {
   gotSuit?: boolean;
   /** The day Sailor Sam last handed you a cutlass as you sailed. */
   samDay?: number;
+  /** Friends you're making in areas, those on their way to live on this island, who lives here already, and whose house you're carrying (town/villagers.ts). */
+  pals?: Record<string, { h: number; want: Want; no?: boolean }> | null;
+  guests?: { id: string; name: string; app: any; s: number }[] | null;
+  folkIds?: string[] | null;
+  vilFor?: string | null;
   inv?: (string | null)[];
   pack?: string | null;
   packInv?: (string | null)[] | null;
@@ -162,6 +168,9 @@ export interface Civic {
   npcNoteAt?: number;
   npcUsed?: any;
   fence?: Record<string, any>;
+  /** Villagers living here, by id, and the day they last fancied something new (core/villagers.ts). */
+  folk?: Record<string, Villager>;
+  folkDay?: number;
 }
 
 /** The island you're on (flow/flow.ts enter, net/room.ts). */
