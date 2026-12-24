@@ -23,6 +23,7 @@ const made = (page: Page) => page.evaluate(() => { const d = (window as any).thM
 test.describe.configure({ timeout: 240_000 }); // drawn without a graphics card, so give it room
 
 test('world maker: build, undo, test and publish', async ({ browser }) => {
+  test.setTimeout(240_000);
   const { ctx, page, errors } = await signedIn(browser, 'p_e2emaker', 'Builder');
   await page.click('#bMaker');
   await page.locator('.mkst button').first().click();
@@ -54,7 +55,7 @@ test('world maker: build, undo, test and publish', async ({ browser }) => {
   // someone with a job: a merchant who sells a katana, and an enemy who walks a path
   await page.evaluate(() => { const M = (window as any).thMaker, d = M.doc(); d.npcs[0].work = { job: 'shop', wares: [{ k: 'katana', p: 90 }], buying: true, buys: [{ k: 'katana', p: 45 }] }; d.foes[0].mv = 'path'; d.foes[0].path = [{ x: 5, z: 5, w: 1 }]; M.changed(); });
   await page.click('#mkTop button:text-is("Test")'); await page.click('#mkAsk button:text-is("From the start")');
-  await expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return [D.game.mode, D.foes.length, D.foes[0]?.wk].join(); })).toBe('play,1,bow');
+  await expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return [D.game.mode, D.foes.length, D.foes[0]?.wk].join(); }), { timeout: 90_000 }).toBe('play,1,bow'); // the ship sails in first
   await page.evaluate(() => { const M = (window as any).thMaker; M.openShop([...M.live.values()].find((l: any) => l.kind === 'npc')); });
   await page.getByRole('button', { name: /^Buy Katana/ }).click(); const purse = () => page.evaluate(() => { const P = (window as any).thMaker.game.P; return [P.coins, P.inv.includes('katana')].join(); });
   await expect.poll(purse).toBe('910,true');
