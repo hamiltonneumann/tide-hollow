@@ -44,7 +44,7 @@ export function folkSync(): void {
   const live = new Set<LiveNpc>(AREA.on && game.mode === 'play' ? npcs : []);
   for (const [id, p] of people) if (!live.has(p.n)) drop(id);
   folk.length = 0;
-  for (const n of live) { if (n.d.safe || gone.has(n.id) || isHired(n.id)) continue; let p = people.get(n.id); if (!p) people.set(n.id, p = person(n)); p.f.yaw = n.yaw; p.f.off = !n.c.g.parent; folk.push(p.f); }
+  for (const n of live) { if (n.d.safe || n.d.in || gone.has(n.id) || isHired(n.id)) continue; let p = people.get(n.id); if (!p) people.set(n.id, p = person(n)); p.f.yaw = n.yaw; p.f.off = !n.c.g.parent; folk.push(p.f); }
 }
 
 function scare(p: Person, by: string): void {

@@ -14,7 +14,8 @@ import { gW, gH } from '../core/screen';
 import { namePill } from '../ui/chat';
 import { addDrop, freeSlot, takeItem } from '../ui/inventory';
 import { INAME } from '../ui/icons';
-import { AREA, waterAt, type Live, type LiveNpc } from './state';
+import { enterShop, isShop, shopName, shopTick } from './indoors';
+import { AREA, elsewhere, waterAt, type Live, type LiveNpc } from './state';
 import type { AreaChest, AreaDoor, AreaObj } from './doc';
 import { live, npcs, openLid, showLock, lockTick } from './build';
 import { boatNear, getIn, riding } from './boats';
@@ -84,15 +85,16 @@ function present(n: LiveNpc): void { if (n.d.gift && !hasGot(n.id)) { setGot(n.i
 /* ---------- the action button ---------- */
 export interface AreaTarget { area: true; nohit: true; label: string; npc?: LiveNpc; door?: AreaDoor; chest?: Live; /** a building with a door, or a locked gate */ way?: AreaObj; act?: () => void }
 export function areaTarget(): AreaTarget | null {
-  const me = game.me; if (!me || me.sit || riding() || game.indoor || game.hp) return null;
+  const me = game.me; if (!me || me.sit || riding() || (game.indoor && !AREA.shop) || game.hp) return null;
   let best: AreaTarget | null = null, bd = 99;
   const offer = (d: number, max: number, t: () => AreaTarget) => { if (d < max && d < bd) { bd = d; best = t(); } };
-  for (const n of npcs) if (meets(n) && !isGone(n.id) && !isScared(n.id) && !isHired(n.id) && Math.abs(n.pos.y - me.pos.y) < 3) offer(near(n.pos.x, n.pos.z), 1.6 + n.d.size * .9, () => ({ area: true, nohit: true, label: (has(n) ? 'talk to ' : n.d.work ? 'trade with ' : 'greet ') + n.d.name, npc: n }));
+  for (const n of npcs) if (!elsewhere(n.d) && meets(n) && !isGone(n.id) && !isScared(n.id) && !isHired(n.id) && Math.abs(n.pos.y - me.pos.y) < 3) offer(near(n.pos.x, n.pos.z), 1.6 + n.d.size * .9, () => ({ area: true, nohit: true, label: (has(n) ? 'talk to ' : n.d.work ? 'trade with ' : 'greet ') + n.d.name, npc: n }));
+  if (game.indoor) return best;
   for (const L of live.values()) {
     if (L.kind === 'npc' && isHired(L.id)) continue;
     if (L.kind === 'chest' && !hasGot(L.id)) offer(near(L.x, L.z), 2, () => ({ area: true, nohit: true, label: 'open chest', chest: L }));
     else if (L.kind === 'door') { const d = AREA.doc!.doors.find(q => q.i === L.id); if (d) offer(near(L.x, L.z), 1.9, () => ({ area: true, nohit: true, label: isOpen(d) ? 'go through' : 'unlock', door: d })); }
-    else if (L.way) { const o = L.way.o; if (L.way.gate ? !isOpen(o) : true) offer(near(L.way.x, L.way.z), L.way.gate ? 2.4 : 1.7, () => ({ area: true, nohit: true, label: isOpen(o) ? 'go in' : 'unlock', way: o })); }
+    else if (L.way) { const o = L.way.o; if (L.way.gate ? !isOpen(o) : o.to || isShop(o)) offer(near(L.way.x, L.way.z), L.way.gate ? 2.4 : 1.7, () => ({ area: true, nohit: true, label: isOpen(o) ? (isShop(o) ? 'visit ' + shopName(o) : 'go in') : 'unlock', way: o })); }
   }
   const boat = boatNear(); if (boat) offer(boat.d, 1.5, () => ({ area: true, nohit: true, label: boat.b.who.length ? 'hop in' : 'drive the boat', act: () => getIn(boat.b) }));
   if (rawFish()) offer(fireDist(), 2.2, () => ({ area: true, nohit: true, label: 'cook fish', act: openBasket }));
@@ -102,7 +104,7 @@ export function areaTarget(): AreaTarget | null {
 function enter(o: AreaDoor | AreaObj, pressed: boolean): void {
   const shut = !isOpen(o); if (!tryLock(o, pressed)) return;
   const L = live.get(o.i); if (shut && L) showLock(L, false, true);
-  if ('look' in o) goThrough(o.to, o.col); else if (o.to) goThrough(o.to);
+  if ('look' in o) goThrough(o.to, o.col); else if (isShop(o)) enterShop(o, () => bigTitle(shopName(o))); else if (o.to) goThrough(o.to);
 }
 export function areaAct(t: AreaTarget): void {
   if (t.act) t.act(); else if (t.npc) talkTo(t.npc); else if (t.door) enter(t.door, true); else if (t.way) enter(t.way, true);
@@ -136,6 +138,7 @@ const turn = (from: number, to: number, k: number) => from + Math.atan2(Math.sin
 /** Where someone who walks about ought to be just now. */
 const walkSpot = (d: LiveNpc['d']) => d.mv === 'path' && d.path?.length ? along(legs(d), WALK, wNow() / 1000) : stroll(d.mv === 'auto' ? { ...d, rad: 4 } : d, wNow() / 1000);
 function npcTick(n: LiveNpc, dt: number): void {
+  if (elsewhere(n.d)) { n.c.g.visible = false; return; }
   n.c.g.visible = !isHired(n.id) && !isGone(n.id); if (!n.c.g.visible) { workTick(n, dt, false, 99); return; } // off with the player who hired them
   const me = game.mode === 'play' ? game.me : null, d = n.d, dist = me ? near(n.pos.x, n.pos.z) : 99, talking = !!chat && chat.n === n;
   const far = Math.hypot(n.pos.x - cam.position.x, n.pos.z - cam.position.z) > 55; if (far === !!n.c.g.parent) { if (far) scene.remove(n.c.g); else scene.add(n.c.g); }
@@ -150,8 +153,8 @@ function npcTick(n: LiveNpc, dt: number): void {
   }
   if (far) { workTick(n, dt, false, 99); return; }
   const job = jobOf(d.act), swim = !n.sit && !n.up && isSwim(n.pos.x, n.pos.z);
-  if (job) { if (talking) n.c.emote = null; else if (!n.c.emote && !n.c.act) n.pose(); if (n.face === undefined) n.face = workYaw(n, live.values()); }
-  if (d.y && !n.sit) { n.pos.y = feet(n, dt); if (isGone(n.id)) return; }
+  if (job) { if (talking) n.c.emote = null; else if (!n.c.emote && !n.c.act) n.pose(); if (n.face === undefined) n.face = d.in ? d.r : workYaw(n, live.values()); }
+  if (d.in) n.pos.y = groundY(n.pos.x, n.pos.z) + (d.y || 0); else if (d.y && !n.sit) { n.pos.y = feet(n, dt); if (isGone(n.id)) return; }
   if (!n.sit) { if (talking || (dist < 2.6 && !moving && !job && has(n))) n.yaw = turn(n.yaw, Math.atan2(me!.pos.x - n.pos.x, me!.pos.z - n.pos.z), dt * 7); else if (d.act !== 'walk') n.yaw = turn(n.yaw, n.face ?? d.r, dt * 3); }
   n.c.swim = swim; n.c.swimMove = moving; if (swim) n.pos.y = waterAt(n.pos.x, n.pos.z) - (.85 * (n.c.h || 1) - .1) * d.size;
   n.c.g.position.copy(n.pos); n.c.g.rotation.y = n.yaw; animChar(n.c, dt, moving, moving ? .45 : 0); workTick(n, dt, !!job && !talking, dist);
@@ -174,7 +177,7 @@ function labels(): void {
   if (on) for (const L of live.values()) {
     if (L.kind === 'door') { const d = AREA.doc!.doors.find(q => q.i === L.id); if (d && d.name && near(d.x, d.z) < 11) put(d.name, d.x, L.g.position.y + (d.look === 'none' ? 1.6 : 3.7), d.z, ''); if (d && d.l && !isOpen(d) && near(d.x, d.z) < 9) put(need(d.l), d.x, L.g.position.y + 2.15, d.z, 'shut'); }
     else if (L.way && L.way.o.l && !isOpen(L.way.o) && near(L.way.x, L.way.z) < 8) put(need(L.way.o.l), L.way.x, L.g.position.y + (L.way.gate ? 2.1 : 1.75) * (L.way.o.s || 1), L.way.z, 'shut');
-    else if (L.kind === 'npc') { const p = L as LiveNpc; if (meets(p) && !isHired(p.id) && !isGone(p.id) && !isScared(p.id) && !(chat && chat.n === p) && near(p.pos.x, p.pos.z) < 5) put('…', p.pos.x, p.pos.y + 2.15 * (p.c.h || 1) * p.d.size, p.pos.z, 'dots'); }
+    else if (L.kind === 'npc') { const p = L as LiveNpc; if (!elsewhere(p.d) && meets(p) && !isHired(p.id) && !isGone(p.id) && !isScared(p.id) && !(chat && chat.n === p) && near(p.pos.x, p.pos.z) < 5) put('…', p.pos.x, p.pos.y + 2.15 * (p.c.h || 1) * p.d.size, p.pos.z, 'dots'); }
   }
   for (let i = n; i < tags.length; i++) tags[i].className = 'atag hide';
 }
@@ -208,7 +211,7 @@ export function areaTick(dt: number): void {
   wasOn = true; folkSync(); workSync(npcs);
   for (const n of npcs) npcTick(n, dt);
   if ((cull -= dt) <= 0) { cull = .15; sort(); }
-  batchTick();
+  batchTick(); shopTick();
   hazeTick(game.T);
   for (const L of live.values()) { if (L.tick && L.g.visible) L.tick(game.T); if (L.lock) lockTick(L, dt); }
   for (const [id, k] of lids) { const L = live.get(id), l = L && L.g.getObjectByName('lid'); if (!l || k >= 1) { lids.delete(id); continue; } const u = Math.min(1, k + dt * 3); l.rotation.x = -1.9 * (1 - (1 - u) * (1 - u)); lids.set(id, u); }
@@ -220,7 +223,7 @@ export function areaTick(dt: number): void {
       b.style.left = cx + 'px'; b.style.top = Math.max(game.SAFE_T + 16 + b.offsetHeight, (-V.y * .5 + .5) * gH() - 6) + 'px'; b.style.setProperty('--tx', clamp(hx - (cx - w / 2), 26, w - 26) + 'px');
     }
   }
-  if (game.paused) return;
+  if (game.paused || game.indoor) return;
   // walking right into a doorway takes you through, once you've been clear of every door since you arrived
   let clear = true; for (const d of AREA.doc.doors) { const q = near(d.x, d.z); if (q < 2) clear = false; if (armed && q < .8) { armed = false; enter(d, false); return; } } if (clear) armed = true;
   for (const z of AREA.doc.zones) {

@@ -6,7 +6,7 @@ import { cam } from '../render/scene';
 import { V } from './critters';
 import { talkThomas } from './thomas';
 import { onFigure } from '../core/util';
-import { AREA } from '../area/state';
+import { AREA, elsewhere } from '../area/state';
 import { npcs } from '../area/build';
 import { talkTo } from '../area/play';
 
@@ -25,7 +25,7 @@ function on(g: { x: number; y: number }, c: any, x: number, z: number): boolean 
 }
 /** The islander under game point g (from gp()) who is close enough to chat to, if any: Thomas, or someone living in an area. */
 export function npcAt(g: { x: number; y: number }): { talk: () => void } | null {
-  const th = game.thomas; if (!game.me || game.mode !== 'play' || game.paused || game.indoor || game.hall || game.mapOpen) return null;
-  if (AREA.on) { const n = npcs.find(q => on(g, q.c, q.pos.x, q.pos.z)); return n ? { talk: () => talkTo(n) } : null; }
+  const th = game.thomas; if (!game.me || game.mode !== 'play' || game.paused || (game.indoor && !AREA.shop) || game.hall || game.mapOpen) return null;
+  if (AREA.on) { const n = npcs.find(q => !elsewhere(q.d) && on(g, q.c, q.pos.x, q.pos.z)); return n ? { talk: () => talkTo(n) } : null; }
   return th && !(th.flee > 0) && on(g, th.c, th.pos.x, th.pos.z) ? { talk: talkThomas } : null;
 }
