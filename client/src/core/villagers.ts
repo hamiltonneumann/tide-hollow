@@ -1,0 +1,136 @@
+// Villagers (hamilton 2026-12-24): people you meet in areas who come to live on your island. This file is the rules and the
+// words: how friendship grows, who says yes, what they ask for, and when they leave. Plain data and arithmetic with no
+// imports from the scene, because the room server (server/src/index.js) and the offline demo (net/offline.ts) both run it.
+import { FISH } from './fish';
+
+/** The most villagers an island has room for. */
+export const FOLK_MAX = 7;
+/** Hearts: the most there are, how many a villager has on moving in, and how many it takes before they'd think of it. */
+export const HEARTS = 5, HEARTS_IN = 3, HEARTS_ASK = 2;
+/** Days without a present before a heart goes. Only days somebody plays on the island count, so a holiday costs nothing. */
+export const IDLE_DAYS = 4;
+/** The chance of a rare present, once a day for each player, from a villager with this many hearts. */
+export const GIFT_ODDS = .02, GIFT_HEARTS = 4;
+
+export interface Want { k: string; n: number }
+export interface Villager {
+  id: string; name: string; app: any; /** size */ s: number; /** which of PERSON */ pers: string; /** who invited them */ by: string;
+  /** hearts, and days since the last present */
+  h: number; idle: number;
+  /** what they'd like; null once they've had it, until tomorrow */
+  want: Want | null;
+  /** who has had their chance of a rare present, and on which day */
+  met: Record<string, number>;
+}
+export type Folk = Record<string, Villager>;
+/** The part of an island's shared state these rules touch. */
+export interface FolkHome { folk?: Folk; folkDay?: number; npc?: Record<string, any> }
+
+export const dayOf = (ms: number): number => Math.floor(ms / 864e5);
+const num = (s: string): number => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
+/** Someone from an area, known by one short id on every island. */
+export const folkId = (area: string, npc: string): string => 'v_' + num(area + '/' + npc).toString(36);
+export const FOLK_ID = /^v_[a-z0-9]{1,10}$/;
+
+/* ---------- what they ask for ---------- */
+const EASY_FISH = FISH.filter(f => f.rar === 'common').map(f => 'f:' + f.k);
+/** Fruit for anyone; a fish now and then for someone who can catch one. Never the same thing twice running. */
+export function pickWant(rnd: () => number, fisher: boolean, last?: Want | null): Want {
+  const pool: Want[] = [1, 2, 3].map(n => ({ k: 'fruit', n })); if (fisher) for (const k of EASY_FISH) pool.push({ k, n: 1 });
+  const fresh = pool.filter(w => !last || w.k !== last.k || w.n !== last.n); return fresh[Math.min(fresh.length - 1, Math.floor(rnd() * fresh.length))];
+}
+
+/* ---------- would they move? ---------- */
+/** They won't always say yes: not before you're friends, about half the time at first, and always once you're close. */
+export const saysYes = (hearts: number, rnd: () => number): boolean => hearts >= HEARTS_ASK && rnd() < (hearts >= HEARTS - 1 ? 1 : hearts >= 3 ? .75 : .45);
+
+/* ---------- who they are ---------- */
+export interface Person {
+  n: string;
+  /** asking for something: {want} is what */
+  ask: string[]; thanks: string[];
+  /** asked to move before you're friends, asked and not sure yet, and yes */
+  early: string; maybe: string[]; yes: string;
+  /** around the island */
+  home: string[];
+  /** no house yet, feeling forgotten, and handing over something special */
+  roof: string; low: string[]; gift: string;
+}
+export const PERSON: Record<string, Person> = {
+  sunny: { n: 'Cheerful', ask: ['Ooh, you know what would make today perfect? {want}!', 'I\'ve been dreaming about {want} all morning!'], thanks: ['You remembered! You\'re the best!', 'Yay! Best day ever!'],
+    early: 'Aw, that\'s so sweet! Let\'s get to know each other first, though.', maybe: ['Eek, I nearly said yes! Ask me again after one more little favour.', 'So tempting! I just need a bit longer to think.'], yes: 'Really?! YES! I\'ll pack right now! See you on your island!',
+    home: ['Good morning, sunshine! Even if it isn\'t morning!', 'I waved at a crab today. It waved back!', 'I\'ve named every tree here. That one is Gerald.', 'Living here is like a holiday that never ends!', 'I made up a song about the dock. It goes: dock, dock, dock!', 'You look like you could use a high five!'],
+    roof: 'Sleeping under the stars is an adventure! A house would be lovely too, though.', low: ['Oh... hi. I was starting to think you\'d forgotten me.', 'I\'ve been a bit lonely lately. Maybe I should move on.'], gift: 'Close your eyes and hold out your hands! I found something amazing, and it\'s for YOU!' },
+  grump: { n: 'Grumpy', ask: ['Hmph. If you must do something useful, bring me {want}.', 'My back hurts. {want} would help. Don\'t ask how.'], thanks: ['Hmph. It\'ll do. ...Thank you.', 'About time. It\'s exactly right, actually.'],
+    early: 'Move in with a stranger? In this economy? No.', maybe: ['Hmph. I\'ll think about it. Don\'t rush me.', 'Not today. My knee says it\'s going to rain.'], yes: 'Fine. FINE. But I\'m bringing my own chair, and nobody sits in it.',
+    home: ['Too much sun. Yesterday there was too much shade.', 'Those waves were at it all night. Whoosh, whoosh, whoosh.', 'I\'m not smiling. That\'s just my face.', 'Back in my day, islands were bigger. And quieter.', 'Someone said good morning to me. The nerve.', 'This place is... tolerable. Don\'t tell anyone I said so.'],
+    roof: 'I slept on a root last night. A ROOT. Where\'s my house?', low: ['Oh, so you do still live here.', 'I\'ve had my bag half packed for days. Not that you\'d notice.'], gift: 'Here. It was cluttering up the place. Don\'t make a fuss about it.' },
+  sleepy: { n: 'Sleepy', ask: ['*yawn* I\'d get up for {want}. Maybe.', 'I dreamt you brought me {want}. Was it a dream?'], thanks: ['Mmm, lovely. I\'ll have it after my nap.', 'You\'re so kind. Wake me if you need anything. Or don\'t.'],
+    early: 'Moving sounds like a lot of... zzz... a lot of work.', maybe: ['Let me sleep on it. I sleep on everything.', 'Mmm, maybe. Ask me when I\'m more awake.'], yes: 'Does your island have hammocks? Never mind. Yes. I\'ll bring my pillow.',
+    home: ['Five more minutes...', 'The best thing about sand is that it\'s already bed-shaped.', 'I\'m not asleep. I\'m resting my eyes while walking.', 'I counted sheep last night. One of them said hello.', 'Is it bedtime? It feels like bedtime.', 'I found a new napping spot. That makes eleven.'],
+    roof: 'I can sleep anywhere, but a bed with a roof over it... mmm.', low: ['I had a sad dream. You weren\'t in it.', 'Maybe I\'d sleep better somewhere else.'], gift: 'I woke up holding this. No idea where it came from. You have it.' },
+  sporty: { n: 'Sporty', ask: ['Big training day! I need {want} to keep me going!', 'Race you! Winner gets {want}. I win, so go and fetch it!'], thanks: ['Power up! You\'re a champ!', 'That\'s what I call teamwork!'],
+    early: 'Whoa, slow down! You have to warm up before the big jump!', maybe: ['Good try! One more lap and ask me again!', 'So close! Show me that team spirit one more time!'], yes: 'You\'re on! I\'ll race you there! Three, two, one, GO!',
+    home: ['I\'ve run round the whole island twice today!', 'Did you know jumping twice makes you flip? I taught myself that!', 'That sand is brilliant for the legs!', 'Push-ups with me? No? Tomorrow, then!', 'I raced a butterfly. It cheated.', 'Never skip breakfast. Or second breakfast.'],
+    roof: 'Camping toughens you up! But even champions need a front door.', low: ['It\'s no fun playing on a team of one.', 'I might be up for a transfer. Just saying.'], gift: 'First prize! I won this ages ago, and you deserve it more than I do!' },
+  posh: { n: 'Fancy', ask: ['One simply must have {want} with afternoon tea.', 'Be a dear and find me {want}, would you?'], thanks: ['Exquisite! You have marvellous taste.', 'Darling, you shouldn\'t have! But I\'m glad you did.'],
+    early: 'Darling, we\'ve barely been introduced!', maybe: ['I shall consult my diary. Do ask again.', 'Perhaps. A person of quality is never hasty.'], yes: 'An island residence! How very chic. I accept. Do mind the hat boxes.',
+    home: ['The sea view is simply divine this evening. Or morning. Whichever it is.', 'I\'ve decided to call the beach "the promenade".', 'Sand in one\'s shoes is terribly fashionable this season.', 'I do hope there\'s to be a ball at the town hall.', 'Pinkies up, darling. Always.', 'That cat has remarkable poise.'],
+    roof: 'A house, darling. With walls. I\'ve been sleeping on my luggage.', low: ['One does begin to feel overlooked.', 'I\'ve had an invitation from elsewhere. I may accept it.'], gift: 'A little something from my private collection. Wear it, use it, adore it.' },
+  shy: { n: 'Shy', ask: ['Um... if it\'s no trouble... could I have {want}?', 'I didn\'t want to ask, but... {want} would be nice.'], thanks: ['Oh! For me? Thank you so much...', 'That\'s the kindest thing anyone\'s done today.'],
+    early: 'Oh! Um. I don\'t really know you very well yet...', maybe: ['I want to. I\'m just a bit nervous. Ask me again?', 'M-maybe. New places are scary.'], yes: 'You really want me there? ...Okay. Yes. I\'d like that a lot.',
+    home: ['Oh! Hello. I was just talking to this flower.', 'I like it here. It\'s quiet in the good way.', 'I practised saying hello today. Hello!', 'I drew a picture of the island. Maybe I\'ll show you one day.', 'The crickets are good listeners.', 'You\'re easy to talk to.'],
+    roof: 'I don\'t want to be a bother, but... it does get cold at night without a house.', low: ['It\'s okay if you\'re busy. I understand.', 'I thought maybe you didn\'t want me here any more...'], gift: 'I, um... I\'ve been saving this for someone special. It\'s you. Here.' },
+  foodie: { n: 'Foodie', ask: ['My stomach is singing, and the song is called {want}.', 'I\'m writing a recipe, and all I\'m missing is {want}!'], thanks: ['Mmmf! Fank you! So good!', 'You\'ve just made my belly very happy!'],
+    early: 'Let\'s share a few snacks before we share an island!', maybe: ['Hmm, let me chew it over. Get it? Chew?', 'It needs to simmer a little longer. Ask again soon!'], yes: 'An island with fruit growing on the trees? I\'m in! Dinner\'s at mine!',
+    home: ['Do you think clouds taste like cream?', 'I\'ve planned breakfast, lunch, and three secret lunches.', 'Everything tastes better by the sea.', 'I tried a coconut. The outside bit is not the good bit.', 'Snack break! It\'s always snack break.', 'If you smell something delicious, that\'s my next idea.'],
+    roof: 'No house means no kitchen, and no kitchen is an emergency!', low: ['My snack jar is empty. So is my heart.', 'I hear other islands have better pantries...'], gift: 'I found this at the bottom of my picnic basket. It isn\'t food, so it\'s yours!' },
+  dreamer: { n: 'Dreamy', ask: ['The stars told me you\'d bring me {want}.', 'If I had {want}, I\'d paint its portrait first.'], thanks: ['It\'s beautiful. I\'ll remember this moment.', 'You have a kind sort of glow, you know.'],
+    early: 'Our stories have only just begun. Let\'s turn a few more pages.', maybe: ['The wind hasn\'t made up its mind. Neither have I.', 'I\'ll ask the moon tonight. Ask me again.'], yes: 'I saw an island in a dream once, and you were on it. Yes. I\'ll come.',
+    home: ['Every shell has a bit of the sea\'s diary in it.', 'I wonder what the fish think of us.', 'I saw a cloud shaped like a smaller cloud.', 'If you stand still, you can hear the grass gossiping.', 'Some days I feel like a lighthouse.', 'The horizon and I had a long talk.'],
+    roof: 'The sky is a fine ceiling, but it leaks.', low: ['I\'ve been watching the ships go by. One of them might be mine.', 'Even the tide goes out when nobody visits.'], gift: 'This washed up in a dream, and it was still here when I woke. It has your name on it.' },
+};
+export const persOf = (id: string): string => { const k = Object.keys(PERSON); return k[num('p' + id) % k.length]; };
+export const person = (k: string): Person => PERSON[k] || PERSON.sunny;
+
+/* ---------- the island's side ---------- */
+export interface Who { pid: string; islander: boolean; admin: boolean; now: number }
+/** What to tell everyone, what to tell only the player who asked, and whether a house came down with it. */
+export interface Told { all?: any; me?: any; home?: boolean }
+const app = (v: any): any => { try { return v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length < 2500 ? v : {}; } catch { return {}; } };
+const word = (v: unknown, n: number): string => String(v ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+function leave(h: FolkHome, id: string): boolean { delete h.folk![id]; const had = !!h.npc?.[id]; if (had) delete h.npc![id]; return had; }
+
+/** One message about villagers ({t: 'folk', op, ...}). Changes the island's state; null when there was nothing to do. */
+export function folkAct(h: FolkHome, m: any, who: Who, rnd: () => number = Math.random): Told | null {
+  const folk = h.folk ||= {}, id = String(m.op === 'join' ? m.v?.id : m.id), v = Object.hasOwn(folk, id) ? folk[id] : undefined, day = dayOf(who.now);
+  if (m.op === 'join') {
+    if (!who.islander || !FOLK_ID.test(id)) return { me: { t: 'folk_no', why: 'role', id } };
+    if (v) return { me: { t: 'folk', folk } }; // a friend asked them first
+    if (Object.keys(folk).length >= FOLK_MAX) return { me: { t: 'folk_no', why: 'full', id } };
+    const s = +m.v.s; folk[id] = { id, name: word(m.v.name, 20) || 'Islander', app: app(m.v.app), s: s >= .5 && s <= 2 ? s : 1, pers: persOf(id), by: who.pid, h: HEARTS_IN, idle: 0, want: pickWant(rnd, false), met: {} };
+    return { all: { t: 'folk', op: 'in', id, by: who.pid, folk } };
+  }
+  if (!v) return m.op === 'give' ? { me: { t: 'folk_no', why: 'late', id, k: m.k, n: m.n } } : null;
+  if (m.op === 'give') {
+    if (!v.want || v.want.k !== m.k || v.want.n !== m.n) return { me: { t: 'folk_no', why: 'late', id, k: m.k, n: m.n } }; // someone else was quicker: they get their things back
+    v.h = Math.min(HEARTS, v.h + 1); v.idle = 0; v.want = null; return { all: { t: 'folk', op: 'gave', id, by: who.pid, folk } };
+  }
+  if (m.op === 'chat') {
+    if (v.h < GIFT_HEARTS || v.met[who.pid] === day) return null;
+    v.met = { ...Object.fromEntries(Object.entries(v.met).filter(([, d]) => d === day)), [who.pid]: day };
+    return rnd() < GIFT_ODDS ? { me: { t: 'folk', op: 'gift', id } } : {};
+  }
+  if (m.op === 'leave') { if (!who.admin) return null; const name = v.name, home = leave(h, id); return { all: { t: 'folk', op: 'out', id, name, why: 'asked', folk }, home }; }
+  return null;
+}
+/** A new day on the island: everyone fancies something new, and anyone left without a present for too long loses a heart, then goes. */
+export function folkDay(h: FolkHome, now: number, rnd: () => number = Math.random): { changed: boolean; left: { id: string; name: string }[] } {
+  const day = dayOf(now), folk = h.folk ||= {}, left: { id: string; name: string }[] = []; if (h.folkDay === day) return { changed: false, left };
+  h.folkDay = day;
+  for (const v of Object.values(folk)) {
+    if (++v.idle >= IDLE_DAYS) { v.idle = 0; v.h--; }
+    if (v.h <= 0) { left.push({ id: v.id, name: v.name }); leave(h, v.id); } else v.want = pickWant(rnd, rnd() < .4, v.want);
+  }
+  return { changed: true, left };
+}
