@@ -8,6 +8,7 @@ import { talkThomas } from './thomas';
 import { onFigure } from '../core/util';
 import { AREA } from '../area/state';
 import { npcs } from '../area/build';
+import { talkVillager, villagersHere } from '../town/villagers';
 import { talkTo } from '../area/play';
 import { sam } from '../world/ship';
 import { tapSam } from '../world/voyage';
@@ -30,5 +31,6 @@ export function npcAt(g: { x: number; y: number }): { talk: () => void } | null 
   const th = game.thomas; if (!game.me || game.mode !== 'play' || game.paused || game.indoor || game.hall || game.mapOpen) return null;
   if (sam && on(g, sam.c, sam.pos.x, sam.pos.z)) { const talk = tapSam(); if (talk) return { talk }; }
   if (AREA.on) { const n = npcs.find(q => on(g, q.c, q.pos.x, q.pos.z)); return n ? { talk: () => talkTo(n) } : null; }
+  if (game.P.eq !== 'camera') for (const w of villagersHere()) if (on(g, w.c, w.pos.x, w.pos.z)) return { talk: () => talkVillager(w) };
   return th && !(th.flee > 0) && on(g, th.c, th.pos.x, th.pos.z) ? { talk: talkThomas } : null;
 }

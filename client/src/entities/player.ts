@@ -34,6 +34,7 @@ import { fishAct } from './fishing';
 import { dropChar, slimChar } from './slim';
 import { poleOf } from '../core/fish';
 import { getOut, rideAct, rideMe, riding } from '../area/boats';
+import { talkVillager, villagerNear } from '../town/villagers';
 import { areaTarget, areaAct } from '../area/play';
 
 /* ---------- player ---------- */
@@ -104,6 +105,7 @@ export let target: any=null;
 export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=game.touchMode?'Tap: ':'E: ';
  if(AREA.on){const t=areaTarget();if(t){target=t;act.textContent=k+t.label;act.classList.remove('hide');return}}
  {const t=samTarget();if(t){target=t;act.textContent=k+t.label;act.classList.remove('hide');return}}
+ {const w=villagerNear();if(w&&!(isPermit(game.P.eq)&&!game.hp)&&!homeDoorNear()){target={vil:w,nohit:true};act.textContent=k+'talk to '+w.name;act.classList.remove('hide');return}}
  if(game.placing){updatePlacing();act.textContent=game.placing.ok?k+'put sign here':'Can\'t put a sign here';act.classList.remove('hide');return}
  if(!game.indoor&&!(isPermit(game.P.eq)&&!game.hp)){/* doors win over a chat (hamilton): no talking to Thomas by accident on the doorstep */
   if(game.townhall&&Math.hypot(game.townhall.x-game.me!.pos.x,game.townhall.z+2.7-game.me!.pos.z)<2.8){target=game.townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
@@ -125,8 +127,9 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
 $('#act').addEventListener('click',()=>doAction());
 export function shakeTree(t: any){t.shake=.6}
 export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;if(missionOn()){talkThomas();return}if(game.hall)return;if(game.hp){hpConfirm();return}if(game.mapOpen){closeMap();return}if(riding()){rideAct();return}
- if(swordAction(!!(target&&(target.area||!target.nohit&&!target.sign&&(target.cat||target.door||target.townhall||target.mail||target.seat||target.stand||target.board||target.desk)))))return;/* sword out: the action button swings it */
+ if(swordAction(!!(target&&(target.area||target.vil||!target.nohit&&!target.sign&&(target.cat||target.door||target.townhall||target.mail||target.seat||target.stand||target.board||target.desk)))))return;/* sword out: the action button swings it */
  if(target&&target.area){areaAct(target);return}
+ if(target&&target.vil&&game.P.eq!=='camera'){talkVillager(target.vil);return}
  {const dp=nearDrop();if(dp&&!(game.P.eq==='camera'&&game.me.c.camT>2.1)){pickUp(dp);return}}/* camera held but not raised still picks things up */
  if(poleOf(game.P.eq)&&!game.indoor){fishAct();return}/* a pole in your hands: cast, hook, reel in */
  if(game.P.eq==='camera'){snap();return}
