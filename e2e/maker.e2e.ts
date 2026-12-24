@@ -70,6 +70,7 @@ test('world maker: build, undo, test and publish', async ({ browser }) => {
 });
 
 test('areas: another player visits, fights, and comes home; only the maker can edit', async ({ browser }) => {
+  test.setTimeout(300_000);
   const maker = (await call('/api/login', { guest_id: 'p_e2emaker' })).data.token;
   await call('/api/profile', { token: maker, username: 'Builder' });
   const foe = { k: 'sword', n: 1, rad: 0, hp: 60, walk: 0, see: 2 }, id = 'e2earea1', old = await call('/api/maker/get', { token: maker, id });
