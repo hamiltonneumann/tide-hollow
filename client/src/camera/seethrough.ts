@@ -1,5 +1,7 @@
-// Whatever stands between the camera and you turns see-through (hamilton: always, gradual, intentional): each thing eases
-// down to a sprinkle of dots over about half a second, and back once you're out from behind it.
+// Whatever stands between the camera and you turns see-through (hamilton: always, gradual, intentional): each thing slowly
+// dissolves to a sprinkle of dots, and back once you're out from behind it.
+// - In an area its neighbours thin out with it, less the further they are from the line of sight, so a hedge opens softly
+//   around you instead of losing one bamboo.
 // - Trees, homes and the town hall go by how near the line of sight they stand; everything placed in an area goes by its
 //   real shape (sightgrid.ts), so a gate you can see through stays solid and a wall that hides you doesn't.
 // - Bushes are drawn all at once, so they thin out in their shader instead (SIGHT in flora/shader.ts).
@@ -15,8 +17,12 @@ import { live } from '../area/build';
 import { view } from './view';
 import { gridOf, meets, type SightGrid } from './sightgrid';
 
-/** How much of a thing is left once it's out of the way, and how many seconds that takes. */
-const LO = .28, TIME = .45;
+/** How much of a thing is left once it's out of the way, and how many seconds that takes: for what hides you, and for its neighbours and coming back. */
+const LO = .28, TIME = .65, SOFT = 1.1;
+/** How far to each side of you the neighbours thin out too (metres), and how far each ring of them goes, against 1 for what hides you. */
+const RINGS: [number, number][] = [[1.1, .75], [2.1, .5], [3.2, .28]];
+/** Bigger than this (half its longer side) and it's a building, which only goes when it hides you itself. */
+const NEIGHBOUR = 2.6;
 
 /* ---------- materials that dissolve in dots ---------- */
 const DROP = 'if(opacity<.995&&vFadeY>uFrom&&flB2(.5*gl_FragCoord.xy)*.25+flB2(gl_FragCoord.xy)+.03125>opacity)discard;';
@@ -42,7 +48,7 @@ function dotted(m: any, from: { value: number }): any {
 
 /* ---------- fading one thing ---------- */
 interface Part { o: any; m0: any; ms: { m: any; m0: any; op: number }[] }
-interface Fade { k: number; to: number; rest: number; /** it fades from this height up */ from: { value: number }; parts: Part[] }
+interface Fade { k: number; /** how far it's going: 0 is solid, 1 all the way */ to: number; rest: number; /** it fades from this height up */ from: { value: number }; parts: Part[] }
 const fades = new Map<THREE.Object3D, Fade>();
 /** Is it fading, or faded? Then it's drawn by itself, not in a batch with others like it (area/play.ts). */
 export const isFading = (g: THREE.Object3D): boolean => fades.has(g);
@@ -95,30 +101,37 @@ function body(C: THREE.Vector3, p: { x: number; y: number; z: number }, from: nu
   SPOTS[2].set(p.x + sx, p.y + .95, p.z + sz); SPOTS[3].set(p.x - sx, p.y + .95, p.z - sz);
 }
 
-const GO = new THREE.Vector3(), want = new Set<THREE.Object3D>(), spots: THREE.Vector3[] = []; let next = 0;
+const GO = new THREE.Vector3(), want = new Map<THREE.Object3D, number>(), RING = Array.from({ length: 4 }, () => new THREE.Vector3()), spots: THREE.Vector3[] = []; let next = 0;
 function look(): void {
   want.clear(); const me = game.me; if (!me || game.mode !== 'play') return;
   const C = stage.cam.position, p = me.pos, T = game.thomas && game.thomas.talk > 0 ? game.thomas.pos : null; // during a talk, Thomas too
   if (C.distanceTo(p) < 2) return; // through the lens
-  const round = (g: any, x: number, z: number, r: number, lens = false) => { if (g && (beside(C, p, x, z, r) || T && beside(C, T, x, z, r) || lens && Math.hypot(C.x - x, C.z - z) < r + 2.6)) want.add(g); };
+  const round = (g: any, x: number, z: number, r: number, lens = false) => { if (g && (beside(C, p, x, z, r) || T && beside(C, T, x, z, r) || lens && Math.hypot(C.x - x, C.z - z) < r + 2.6)) want.set(g, 1); };
   for (const t of game.trees) if (Math.abs(t.x - p.x) < 30 && Math.abs(t.z - p.z) < 30) round(t.g, t.x, t.z, t.crown || 1.7, !!t.lod); // a big crown right under the lens hides half the picture
   if (!AREA.on) {
     for (const h of allHomes()) round(h.g, h.x, h.z, 2.4);
     if (game.townhall) round(game.townhall.g, game.townhall.x, game.townhall.z, 4.3);
     for (const o of game.objList) if (o.d.k === 'lamp') round(o.g, o.d.x, o.d.z, .75); // on an island only tall things fade (hamilton): fountains, bridges and fences stay solid
     // aboard the ship, or with the camera over its deck, its sails would fill the picture
-    if (MOOR.rig && (shipY(p.x, p.z) != null || Math.hypot(C.x - MOOR.x, C.z - MOOR.z) < 8 || beside(C, p, MOOR.x, MOOR.z, 3))) want.add(MOOR.rig);
+    if (MOOR.rig && (shipY(p.x, p.z) != null || Math.hypot(C.x - MOOR.x, C.z - MOOR.z) < 8 || beside(C, p, MOOR.x, MOOR.z, 3))) want.set(MOOR.rig, 1);
     return;
   }
   spots.length = 0; body(C, p, 0); spots.push(SPOTS[0], SPOTS[1], SPOTS[2], SPOTS[3]);
   if (view.lock) { const y = (view.lock as any).y ?? p.y; SPOTS[4].set(view.lock.x, y + 1.1, view.lock.z); spots.push(SPOTS[4]); } // and whoever you're fighting
-  const go = Math.hypot(me.wx || 0, me.wz || 0) > 1 ? GO.set(me.wx || 0, 0, me.wz || 0).multiplyScalar(.35) : null; if (go) go.clampLength(0, 3);
-  for (const L of live.values()) if (near(L, C, p)) { if (hides(L.g, C, spots, go)) want.add(L.g); }
+  const go = Math.hypot(me.wx || 0, me.wz || 0) > 1 ? GO.set(me.wx || 0, 0, me.wz || 0).multiplyScalar(.6) : null; if (go) go.clampLength(0, 4);
+  const rest: THREE.Object3D[] = []; let any = false;
+  for (const L of live.values()) if (near(L, C, p)) { if (hides(L.g, C, spots, go)) { want.set(L.g, 1); any = true; } else if (L.wide! < NEIGHBOUR) rest.push(L.g); }
+  if (!any) return; // nothing hides you: a gate you're standing in stays whole
+  const d = Math.hypot(p.x - C.x, p.z - C.z) || 1, sx = (p.z - C.z) / d, sz = -(p.x - C.x) / d;
+  for (const [out, k] of RINGS) {
+    [-1, 1].forEach((e, i) => { RING[i * 2].set(p.x + sx * out * e, p.y + .6, p.z + sz * out * e); RING[i * 2 + 1].copy(RING[i * 2]).setY(p.y + 1.3); });
+    for (const g of rest) if (!want.has(g) && hides(g, C, RING, go)) want.set(g, k);
+  }
 }
 /** Worth a closer look: a placed thing whose middle is near enough to the line of sight. */
 function near(L: Live, C: THREE.Vector3, p: THREE.Vector3): boolean {
   if (L.kind === 'npc' || L.kind === 'zone' || L.tree || L.wide == null || STAYS.has(L.k!)) return false;
-  const { x, z } = L.g.position, r = L.wide * 1.5 + 2; // wide is half of the longer side, and a corner sticks out further; the rest is room to run
+  const { x, z } = L.g.position, r = L.wide * 1.5 + 4; // wide is half of the longer side, and a corner sticks out further; the rest is room for neighbours and for running
   if (Math.abs(x - p.x) > 30 + r || Math.abs(z - p.z) > 30 + r) return false;
   return beside(C, p, x, z, r) || Math.hypot(x - p.x, z - p.z) < r || Math.hypot(x - C.x, z - C.z) < r || !!view.lock && beside(C, view.lock as THREE.Vector3, x, z, r);
 }
@@ -126,11 +139,11 @@ function near(L: Live, C: THREE.Vector3, p: THREE.Vector3): boolean {
 /** Every frame, before the camera moves. */
 export function updateFade(dt: number): void {
   dt = Math.min(.1, dt || .016); const me = game.me, on = !!me && game.mode === 'play';
-  if ((next -= dt) <= 0 || !on) { next = .08; look(); for (const g of want) { let f = fades.get(g); if (!f) fades.set(g, f = begin(g)); f.to = 1; f.rest = .2; } if (on && AREA.on) for (const [g, f] of fades) f.from.value = under(g, me.pos) ? me.pos.y + .25 : -1e9; }
+  if ((next -= dt) <= 0 || !on) { next = .08; look(); for (const [g, k] of want) { let f = fades.get(g); if (!f) fades.set(g, f = begin(g)); f.to = k; f.rest = .2; } if (on && AREA.on) for (const [g, f] of fades) f.from.value = under(g, me.pos) ? me.pos.y + .25 : -1e9; }
   if (on) { SIGHT.uEye.value.copy(stage.cam.position); SIGHT.uMe.value.set(me.pos.x, me.pos.y + .8, me.pos.z); } SIGHT.uSeeOn.value = on && !game.indoor ? 1 : 0;
   for (const [g, f] of fades) {
     if (!want.has(g) && (f.rest -= dt) <= 0) f.to = 0; // a moment's patience, so running past a row of posts doesn't flicker
-    if (f.to) { if (g.visible) f.k = Math.min(1, f.k + dt / TIME); } else f.k = Math.max(0, f.k - dt / TIME); // still in a batch: it starts once it's drawn by itself
+    const step = dt / (f.to === 1 ? TIME : SOFT); if (f.k > f.to) f.k = Math.max(f.to, f.k - step); else if (g.visible) f.k = Math.min(f.to, f.k + step); // still in a batch: it starts once it's drawn by itself
     if (!f.to && f.k <= 0 || !g.parent) { end(f); fades.delete(g); } else apply(f);
   }
 }
