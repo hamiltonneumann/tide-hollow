@@ -67,6 +67,8 @@ export interface Kit {
   fruit?: number;
   /** fish in the basket, raw (f:) and cooked (c:), by kind (core/fish.ts) */
   fish?: Record<string, number>;
+  /** little treasures in the pouch, by item code (core/finds.ts) */
+  finds?: Record<string, number>;
   /** how worn each weapon is (core/wear.ts) */
   wear?: Record<string, number[]>;
   /** the keys on your ring: name, colour and how many, by id (area/keyring.ts) */
@@ -112,6 +114,8 @@ export interface Profile extends Kit {
   fruit?: number;
   /** fish in the basket, raw (f:) and cooked (c:), by kind (core/fish.ts) */
   fish?: Record<string, number>;
+  /** little treasures in the pouch, by item code (core/finds.ts) */
+  finds?: Record<string, number>;
   /** player traits: skill points spent on each (hp, str, dex, acc, luck), for good */
   tr?: Record<string, number>;
 }

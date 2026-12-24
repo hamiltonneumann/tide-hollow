@@ -55,6 +55,10 @@ export const AREA = {
   wd: new Float32Array(GN * GN).fill(-99),
   decks: [] as Deck[],
 };
+/** The no-weapon zones round about (play.ts keeps this in step with the area). */
+export const PEACE: { x: number; z: number; rad: number }[] = [];
+/** Is this spot in a no-weapon zone? Nobody draws a blade, picks a fight or gets hurt there. */
+export const inPeace = (x: number, z: number): boolean => PEACE.some(p => Math.hypot(x - p.x, z - p.z) < p.rad);
 export const NO_WATER = -99, SEA_Y = -.45;
 /** How far from the middle you can walk or swim. */
 export const areaEdge = (): number => GO - 2;
