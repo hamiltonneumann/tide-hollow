@@ -132,6 +132,7 @@ test('sound plays once you are on an island', async ({ page }) => {
 });
 
 test('sword: draw, sneak up behind a stranger and strike', async ({ browser }) => {
+  test.setTimeout(240_000); // a dock to build and a ship to wait for, before the trip and the fight
   const ctx = await browser.newContext(); const page = await ctx.newPage();
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
