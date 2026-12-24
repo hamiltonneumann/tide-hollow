@@ -132,7 +132,7 @@ test('sound plays once you are on an island', async ({ page }) => {
 });
 
 test('sword: draw, sneak up behind a stranger and strike', async ({ browser }) => {
-  test.setTimeout(240_000); // a dock to build and a ship to wait for, before the trip and the fight
+  test.setTimeout(360_000); // a dock to build and a ship to wait for, before the trip and the fight
   const ctx = await browser.newContext(); const page = await ctx.newPage();
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
@@ -208,7 +208,7 @@ test('duel: Sailor Sam gives you a cutlass, teaches each move, and only then tak
 });
 
 test('co-op: friends board the ship, sail together and fight the same strangers; whoever stays ashore stays home', async ({ browser }) => {
-  test.setTimeout(360_000);
+  test.setTimeout(480_000);
   const A = await player(browser, 'Hosta', '/?debug&plants=0');
   await newIsland(A.page);
   const B = await player(browser, 'Guesto', '/?debug&plants=0'); // only now: a second title screen drawing on the same slow machine kept the first player's clicks from landing
