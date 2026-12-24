@@ -1,7 +1,6 @@
 // Tidehollow game client: the entry point. Loads every module, then runs the game loop.
 // The game itself lives in the modules under src/ (split out of this file in migration phase 2).
 import * as THREE from 'three';
-import { $ } from './core/util';
 import { game } from './core/state';
 import { gW,gH } from './core/screen';
 import { animChar } from './entities/character';
@@ -12,6 +11,7 @@ import { updateHouses } from './world/houses';
 import { updateCamera,updateMailbox,roomTick,capturePhoto } from './world/rooms';
 import { updateSwimFx } from './render/ripples';
 import { showTitle } from './flow/flow';
+import { hideLoad } from './ui/loading';
 import { NET } from './net/room';
 import { objTick } from './world/objects';
 import { updateHall } from './town/meeting';
@@ -123,5 +123,5 @@ function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.m
  if(game.mode!=='custom'){R.shadowMap.needsUpdate=(shadowN^=1)===1||!!game.snapQ;/* drawing the shadows is a second pass over everything: every other frame is plenty */R.render(scene,cam)}/* the creator covers the screen with its own picture */if(game.snapQ){game.snapQ=false;capturePhoto()}sfxFlush()}
 /* ---------- boot ---------- */
 try{const so=screen.orientation as any;so&&so.lock&&so.lock('landscape').catch(()=>{})}catch(e){}
-let booted=false;const boot=async()=>{if(booted)return;booted=true;await NET.init();exploreInit();$('#load').remove();showTitle();loop()};
+let booted=false;const boot=async()=>{if(booted)return;booted=true;await NET.init();exploreInit();showTitle();hideLoad();loop()};
 (document.fonts?document.fonts.ready:Promise.resolve()).then(boot);setTimeout(boot,2500);

@@ -23,6 +23,7 @@ import { openModal, closeModals } from '../ui/modals';
 import { NET, joinOnline } from '../net/room';
 import type { Kit } from '../core/types';
 import { titleShown } from '../area/explore';
+import { haptic } from '../ui/tactile';
 
 /* ---------- flow ---------- */
 export function hideGameUI(){cancelPlacing();clearBagDrag();if(typeof tGhost!=='undefined'&&tGhost)tGhost.g.visible=false;$('#bRot').classList.add('hide');closeMap();toggleBag(false);toggleEmotes(false);['#hud','#side','#act','#tools','#eqChip','#clock','#bubble','#chatBar'].forEach(s=>$(s).classList.add('hide'));for(const s of says)s.d.remove();says.length=0;sticks.L=null;$('#stickL').classList.add('hide')}
@@ -53,11 +54,17 @@ export function openDelBox(o: any){game.delCode=null;game.delFn=o.fn;$('#dTitle'
 export function askDelete(code: string){const i=DB.islands()[code];if(!i)return;game.delCode=code;game.delFn=null;$('#dWarn').innerHTML='<b>This can\'t be undone.</b> <span id="dWarnName"></span> will be deleted for everyone: every house, and everything built or left there, goes with it. Anyone on the island right now is sent home, and nobody can visit it again, even with the code.';const own=i.owner&&(i.owner===NET.pid||i.owner===game.P.id);$('#dTitle').textContent=(own?'Delete ':'Remove ')+i.name+'?';
  $('#dWarn').classList.toggle('hide',!own);$('#dTxt').classList.toggle('hide',own);$('#dTxt').textContent=own?'':'It disappears from your list, but the island stays. You can come back any time with its code.';$('#dWarnName').textContent=i.name;$('#dGo').textContent=own?'Delete forever':'Remove';$('#dErr').textContent='';$<HTMLButtonElement>('#dGo').disabled=false;openModal('mDel')}
 $('#dKeep').onclick=()=>{game.delCode=null;game.delFn=null;closeModals()};
-$('#dGo').onclick=async()=>{if(game.delFn){const f=game.delFn;game.delFn=null;closeModals();f();return}const code=game.delCode,i=code&&DB.islands()[code];if(!i)return closeModals();const own=i.owner&&(i.owner===NET.pid||i.owner===game.P.id);
- if(own&&NET.on){$<HTMLButtonElement>('#dGo').disabled=true;try{await NET.api('/api/island/'+encodeURIComponent(code)+'/delete',{token:NET.token})}catch(e: any){$<HTMLButtonElement>('#dGo').disabled=false;
+/* the server takes a few seconds to delete an island: say so the moment it's asked, and hold the box shut until it answers (hamilton) */
+let deleting=false;
+function delBusy(name: string|null){deleting=!!name;const m=$('#mDel');m.classList.toggle('busy',deleting);m.classList.toggle('keep',deleting);$('#dBusy').classList.toggle('hide',!deleting);$('#dBusy span').textContent=name?'Deleting '+name+'. This can take a few seconds…':'';
+ $<HTMLButtonElement>('#dGo').disabled=$<HTMLButtonElement>('#dKeep').disabled=deleting;if(deleting)$('#dGo').textContent='Deleting…'}
+$('#dGo').onclick=async()=>{if(deleting)return;if(game.delFn){const f=game.delFn;game.delFn=null;closeModals();f();return}const code=game.delCode,i=code&&DB.islands()[code];if(!i)return closeModals();const own=i.owner&&(i.owner===NET.pid||i.owner===game.P.id);
+ if(own&&NET.on){$('#dErr').textContent='';delBusy(i.name);const seen=new Promise(r=>setTimeout(r,600));/* long enough to read, however quick the answer */
+  try{await NET.api('/api/island/'+encodeURIComponent(code)+'/delete',{token:NET.token});await seen;delBusy(null)}catch(e: any){await seen;delBusy(null);$('#dGo').textContent='Try again';haptic();
+  if(!signedIn())return closeModals();
   if(e.message==='not_mayor'){DB.dropIsland(code);closeModals();toast('Only the mayor can delete '+i.name+'. It\'s off your list.');return showTitle()}
   $('#dErr').textContent=e.message==='sheet_update_needed'?'Deleting islands isn\'t switched on yet. Try again later.':'Could not delete it: '+e.message;return}}
- DB.dropIsland(code);game.delCode=null;closeModals();toast(own?i.name+' was deleted':i.name+' is off your list');showTitle()};
+ DB.dropIsland(code);game.delCode=null;closeModals();haptic();toast(own?i.name+' was deleted':i.name+' is off your list');showTitle()};
 // Account first: nobody reaches the island menu without one.
 export function showAcct(){$('#tMain').classList.add('hide');$('#tAcct').classList.remove('hide');$('#aErr').textContent='';
  const google=NET.on&&NET.gcid&&!NET.token;

@@ -29,7 +29,8 @@ A cosy, landscape-only island game prototype. You create an account, build your 
 ## What's in it
 
 - Account first: Google sign-in once `GOOGLE_CLIENT_ID` is set in `server/wrangler.jsonc`, otherwise a username-only account; then the island menu
-- Title screen: start a new island or join one with a code (`ABCD-1234`)
+- Title screen: start a new island or join one with a code (`ABCD-1234`). The island you visited last is at the top of the list
+- Loading screen (`#load` in `client/index.html`, `client/src/ui/loading.ts`): the creator's palms and Sam's ship as a silhouette, shown while the game opens, an island loads or you sail
 - Character creator on your first visit to an island (and from the menu any time): a human or a chicken, cat, dog, rabbit, horse, sheep, mouse, frog or bear, each with 6 ears (or hair), 10 eyes, 6 noses and mouths, 6 patterns and fixed 3-colour palettes; outfit pieces you own and outfit palettes. A dice rolls a random islander. Everyone is the same small height. Species and their options live in `client/src/entities/species.ts`, the heads in `heads.ts`
 - Island generated from its code's seed: a lawn of single grass blades that sway in the wind, sand, dock, and oaks, beeches, pines, birches, bushes and palms placed at random. Fewer blades are drawn when the frame rate drops; `?plants=0` to `4` in the address holds one level for testing
 - Top bar of player boxes (1x1 up to 1x4) with level, XP and the host crown

@@ -192,7 +192,3 @@ function closeCustom(){$('#custom').classList.add('hide');PV.on=false;if(PV.c){P
 export function openCustom(first: boolean){cFirst=first;game.mode='custom';game.A={...fixApp({...game.P.app}),height:HEIGHT,username:game.P.username||''};
  side=!first&&game.P.wNew.length?'outfit':'body';game.cTab=0;game.cYaw=0;game.me!.c.g.rotation.y=0;
  $('#custom').classList.remove('hide');hideGameUI();pvInit();pvSize();PV.yaw=-.35;PV.vel=0;pvBuild();renderCustom();if(!PV.on){PV.on=true;pvLast=0;requestAnimationFrame(pvLoop)}}
-/* the drifting palm trees behind it all */
-{const leaf='M0 0q10-13 27-9q4 1 6 4q-17-3-33 5z',palm=(x: number,y: number,s: number)=>`<g transform="translate(${x} ${y}) scale(${s})"><path d="M-3 38q-4-19 4-36l5 1.5q-7 17-3.5 34.5z"/>${[-160,-120,-70,-25,15].map(r=>`<path transform="translate(2 3) rotate(${r})" d="${leaf}"/>`).join('')}<circle cx="0" cy="6" r="2.6"/><circle cx="4.5" cy="6.5" r="2.4"/></g>`;
- const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160"><g fill="#c4dcbb">${palm(38,40,1)}${palm(118,118,.85)}</g></svg>`;
- $('#custom').style.setProperty('--palms',`url("data:image/svg+xml,${encodeURIComponent(svg)}")`)}
