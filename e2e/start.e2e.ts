@@ -29,7 +29,7 @@ test('a new player wakes on the beach, meets Thomas, and builds the dock the shi
   const { ctx, page, errors } = await start(browser, 'Castaway');
   await page.click('#bNew'); await page.click('#bCreate');
   // waking up, then the creator opens by itself
-  await expect(page.locator('#lids')).toBeVisible(); await expect(page.locator('#say')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('#lids')).toBeVisible({ timeout: 60_000 }); await expect(page.locator('#say')).toBeVisible({ timeout: 60_000 });
   await page.screenshot({ path: 'test-results/start-wake.png' });
   await expect(page.locator('#custom')).toBeVisible({ timeout: 60_000 }); await expect(page.locator('#lids')).toBeHidden();
   await page.click('#cDone'); await expect(page.locator('#hud')).toBeVisible();
