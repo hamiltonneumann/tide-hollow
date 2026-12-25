@@ -16,14 +16,14 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
   await befriend(page); await callTrip(page, 'e2evillage'); await landed(page, 'Friendly Cove');
   const game = <T>(f: (g: any) => T) => page.evaluate(`(${f})(window.thDebug.game)`) as Promise<T>;
   await game((g) => { g.P.inv[1] = 'fruit'; g.P.fruit = 5; g.P.eq = null; g.me.pos.set(0, g.me.pos.y, .6); });
-  const card = page.locator('#mVil'), give = page.locator('#vGive'), invite = page.locator('#vInvite');
+  const card = page.locator('#vilPane'), give = page.locator('#vGive'), invite = page.locator('#vInvite');
   // her own line first, then the card
   await expect(async () => { await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 2500 }); }).toPass({ timeout: 40_000 });
   await expect(card).toContainText('Bella'); await expect(card.locator('.vhearts')).toHaveAttribute('aria-label', '0 of 5 hearts');
   await invite.click(); await expect(card).toBeVisible(); // a stranger says no
-  for (let i = 1; i <= 4; i++) { await game((g) => { if (!g.P.inv.includes('fruit')) g.P.inv[g.P.inv.indexOf(null)] = 'fruit'; g.P.fruit = 5; }); if (i === 1) { await page.locator('#mVil [data-close]').click(); await page.waitForTimeout(300); await expect(async () => { await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 2500 }); }).toPass({ timeout: 40_000 }); }
+  for (let i = 1; i <= 4; i++) { await game((g) => { if (!g.P.inv.includes('fruit')) g.P.inv[g.P.inv.indexOf(null)] = 'fruit'; g.P.fruit = 5; }); if (i === 1) { await page.locator('#vilPane .vx').click(); await page.waitForTimeout(300); await expect(async () => { await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 2500 }); }).toPass({ timeout: 40_000 }); }
     await give.click(); await expect(card.locator('.vhearts')).toHaveAttribute('aria-label', i + ' of 5 hearts'); }
-  await page.screenshot({ path: 'test-results/villager-card.png' });
+  await page.screenshot({ path: 'test-results/villager-card.png' }); expect(await game((g) => !g.paused)).toBe(true); { const b = (await card.boundingBox())!; expect(b.width).toBeLessThan(300); expect(b.height).toBeLessThan(130); }
   await invite.click(); await expect(card).toBeHidden(); expect(await game((g) => g.P.guests.map((q: any) => q.name))).toEqual(['Bella']);
   // home again: she moves in, and roams
   await goHome(page); await atHome(page);
@@ -38,7 +38,7 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
     const q = (await spot())!; await page.evaluate(([x, z]) => { (window as any).thDebug.game.me.pos.set(x + 1.2, (window as any).thDebug.game.me.pos.y, z); }, q);
     await page.waitForTimeout(400); await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 4000 });
   }).toPass({ timeout: 60_000 });
-  await page.screenshot({ path: 'test-results/villager-home.png' }); await page.locator('#mVil [data-close]').click(); await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/villager-walk.png' });
+  await page.screenshot({ path: 'test-results/villager-home.png' }); await page.locator('#vilPane .vx').click(); await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/villager-walk.png' });
   // the town hall, then her house
   const send = (o: object) => page.evaluate((m) => (window as any).thDebug.NET.send(m), o), id = await game((g) => Object.keys(g.civic.folk)[0]);
   await send({ t: 'thomas_th' }); await send({ t: 'townhall', x: -6, z: -6 }); await expect.poll(() => game((g) => !!g.townhall)).toBe(true);
