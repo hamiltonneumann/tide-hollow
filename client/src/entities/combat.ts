@@ -27,7 +27,7 @@ import { walkable, toSpawn } from '../world/grid';
 import { isSwim, groundY } from '../world/terrain';
 import { NET } from '../net/room';
 import { view } from '../camera/view';
-import { floats, spark, puff, toast, addPart, flashChar, popBirds, CRIT } from './critters';
+import { floats, spark, puff, splash, toast, addPart, flashChar, popBirds, CRIT } from './critters';
 import { sfx, sfxVol, rr } from '../audio/sound';
 import { gainXP, dropItem, clearBagDrag, addDrop, renderBag } from '../ui/inventory';
 import { gW, gH } from '../core/screen';
@@ -36,6 +36,7 @@ import { HP_BASE, renderMyBars, HEALFX } from '../net/party';
 import { store } from '../save/store';
 import { tr } from '../ui/traits';
 import { passable, CLIMB, fallHurts } from '../area/walk';
+import { SWIM } from '../core/pace';
 import { perch, resolveHigh, upAt, footing, landed } from '../area/perch';
 import type { Up } from '../area/state';
 import { AREA,inPeace } from '../area/state';
@@ -392,22 +393,31 @@ export function sparBlow(f: Foe): 'far'|'jump'|'clash'|'block'|'hit'{const me=ga
  const up=ME.guard;hurtMe(0,dx/d,dz/d);if(d>1.6)ME.kb.x=ME.kb.z=0;/* blow after blow mustn't push you out of his reach */return up?'block':'hit'}
 /** Climbing tires you: about six seconds from full, a bit longer with DEX or a good meal. */
 export function climbCost(dt: number,moving: boolean){ME.enT=0;ME.en-=(moving?CLIMB.cost:CLIMB.hang)*dt*Math.max(.5,1-TUNE.dexCost*tr('dex'))*(ME.feast>0?.5:1);if(ME.en<=0){ME.en=0;exhaust()}}
+/** Swimming tires you, treading water less so, and nothing comes back until you're out. With no energy left you slip under, and after a few seconds you drown: knocked out, like in a fight. */
+const WET={/** seconds spent out of energy in the water */t:0,warned:false,pulse:0,/** the last firm ground you stood on */shore:null as {x:number;z:number}|null};
+export function swimCost(dt: number,wet: boolean,moving: boolean,fast: boolean){const me=game.me!;
+ if(!wet){WET.t=0;WET.warned=false;WET.pulse=0;me.sink=0;if(!(me.jy>0))WET.shore={x:me.pos.x,z:me.pos.z};return}
+ ME.enT=0;ME.en=Math.max(0,ME.en-(moving?fast?SWIM.fast:SWIM.cost:SWIM.tread)*dt*Math.max(.5,1-TUNE.dexCost*tr('dex'))*(ME.feast>0?.5:1));
+ if(ME.en>0){if(ME.en<SWIM.warn&&!WET.warned){WET.warned=true;pop('Getting tired!',me.pos.x,me.pos.y+2,me.pos.z,'alert',1.8)}return}
+ if(!WET.t){ME.tired=true;me.c.tired=1;/* words over your head, not a notice across the screen: that would hide the ring */pop('Going under!',me.pos.x,me.pos.y+2,me.pos.z,'alert',2.4)}WET.t+=dt;me.sink=Math.min(1,WET.t/SWIM.gasp)*.3;
+ if((WET.pulse-=dt)<=0){WET.pulse=.9;flash('hurt');sfx('step_water',.9,rr(.05));splash(me.pos.x,me.pos.z,6)}
+ if(WET.t>=SWIM.gasp){splash(me.pos.x,me.pos.z,12);WET.t=0;setHP(0);knockOut('You ran out of energy and drowned!',WET.shore);me.c.swim=false;me.c.swimMove=false}}
 /** Landing after a long drop: the further, the worse. A guard doesn't help. */
 export function fallHurt(m: number){const me=game.me!,k=fallHurts(m);puff(me.pos.x,me.pos.z,'#e8dcc0',Math.min(14,2+Math.round(m)));if(!k||ME.ko>0)return;ME.guard=false;me.c.guard=false;hurtMe(Math.max(3,Math.round(hpMax()*k)),0,0)}
-function knockOut(){const me=game.me!,c=me.c;ME.ko=2.6;me.cl=false;c.climb=false;NET.fx(14,0);dropSoul();clearBagDrag();sheathe(true);c.act=null;c.emote={k:'ko',t:0};toast('You were knocked out!');NET.fx(12,7);if(isHost())for(const f of foes)if(fighting(f)&&f.who===myId())giveUp(f)}
+function knockOut(why='You were knocked out!',at: {x:number;z:number}|null=null){const me=game.me!,c=me.c;ME.ko=2.6;me.cl=false;c.climb=false;NET.fx(14,0);dropSoul(at);clearBagDrag();sheathe(true);c.act=null;c.emote={k:'ko',t:0};toast(why);NET.fx(12,7);if(isHost())for(const f of foes)if(fighting(f)&&f.who===myId())giveUp(f)}
 /* ---------- your lost XP: knocked out, the XP you'd built toward your next level drops as one big blue orb holding half of it; get back to it before you're knocked out again, or it's gone (hamilton) ---------- */
 let soul: {g:THREE.Group;xp:number;t:number;x:number;y:number;z:number}|null=null;
 const SOUL_G=new THREE.SphereGeometry(.3,20,14);
 function clearSoul(){if(soul){scene.remove(soul.g);soul=null}}
-function dropSoul(){const me=game.me!;if(soul){clearSoul();toast('Your lost XP orb faded away')}const xp=Math.floor((game.P.xp||0)/2);if((game.P.xp||0)>0){game.P.xp=0;store.set('th_player',game.P);renderMyBars()}if(xp<=0)return;
- const g=new THREE.Group(),core=new THREE.Mesh(SOUL_G,ORB_M),glow=new THREE.Mesh(SOUL_G,GLOW_M);glow.scale.setScalar(1.8);g.add(core,glow);const y=groundY(me.pos.x,me.pos.z)+1;g.position.set(me.pos.x,y,me.pos.z);scene.add(g);
- soul={g,xp,t:0,x:me.pos.x,y,z:me.pos.z}}
+function dropSoul(at: {x:number;z:number}|null){const p=at||game.me!.pos;/* drowned: it washes up where you went in */if(soul){clearSoul();toast('Your lost XP orb faded away')}const xp=Math.floor((game.P.xp||0)/2);if((game.P.xp||0)>0){game.P.xp=0;store.set('th_player',game.P);renderMyBars()}if(xp<=0)return;
+ const g=new THREE.Group(),core=new THREE.Mesh(SOUL_G,ORB_M),glow=new THREE.Mesh(SOUL_G,GLOW_M);glow.scale.setScalar(1.8);g.add(core,glow);const y=groundY(p.x,p.z)+1;g.position.set(p.x,y,p.z);scene.add(g);
+ soul={g,xp,t:0,x:p.x,y,z:p.z}}
 function soulTick(dt: number){if(!soul)return;const s=soul,me=game.me;s.t+=dt;s.g.position.y=s.y+Math.sin(s.t*2.2)*.12;s.g.rotation.y+=dt;const k=1+Math.sin(s.t*4)*.06;s.g.children[1].scale.setScalar(1.8*k);
  if(Math.random()<dt*6){V.set(s.x+(Math.random()-.5)*.6,s.g.position.y+(Math.random()-.5)*.6,s.z+(Math.random()-.5)*.6);addPart(V.x,V.y,V.z,0,.6,0,.6,0x7cc0ff,.8,true)}
  if(me&&ME.ko<=0&&game.mode==='play'&&Math.hypot(me.pos.x-s.x,me.pos.z-s.z)<1.3){const n=s.xp;clearSoul();gainXP(n);pickRing(0x4a9bff);xpPop(n);pop('+'+n+' XP',me.pos.x,me.pos.y+2.2,me.pos.z,'alert',.9);sfx('blip5',1)}}
 /** Holds you still while you're knocked out; true while it lasts. Called by the player update. */
 export function koHold(dt: number){if(ME.ko<=0||!game.me)return false;const me=game.me;ME.ko-=dt;me.c.g.position.copy(me.pos);animChar(me.c,dt,false,0);
- if(ME.ko<=0){me.c.emote=null;toSpawn();me.c.g.position.copy(me.pos);me.c.g.rotation.y=me.yaw;setHP(hpMax());/* you wake up rested */ME.en=TUNE.enMax;ME.tired=false;me.c.tired=0;puff(me.pos.x,me.pos.z,'#fff4dc',14)}return true}
+ if(ME.ko<=0){me.c.emote=null;me.sink=0;me.runK=0;me.wx=me.wz=0;toSpawn();me.c.g.position.copy(me.pos);me.c.g.rotation.y=me.yaw;setHP(hpMax());/* you wake up rested */ME.en=TUNE.enMax;ME.tired=false;me.c.tired=0;puff(me.pos.x,me.pos.z,'#fff4dc',14)}return true}
 /** Your movement speed while fighting: rooted mid-swing, slow when exhausted. */
 export function moveScale(){const c=game.me&&game.me.c;if(!c)return 1;return (c.act&&SW[c.act.k]&&/^(sw|dw|dg)/.test(c.act.k)?.15:1)*(ME.tired?.55:1)*(ME.stun>0?.1:1)*(ME.guard?.35:1)*(ME.aiming?.5:1)}
 
@@ -632,7 +642,7 @@ export function combatTick(dt: number,raw=dt){for(const f of hittable()){if(f.fl
   /* energy: refills fast after a short pause; once you're exhausted it must fill all the way */
   if(ME.stun>0)ME.stun-=dt;if(ME.tired!==ME.wasTired){ME.wasTired=ME.tired;NET.fx(12,ME.tired?8:9)}/* let the others' strangers know */
   const calm=!SPAR.f&&!foes.some(f=>f.st!=='dead'&&(fighting(f)||f.pos.distanceTo(me.pos)<14));/* no strangers about: you get your breath back faster */
-  if(ME.feast>0)ME.feast-=dt;ME.enT+=dt;if(me.cl||me.slide){/* no rest on a wall, or sliding down one: only firm ground gives energy back */}else if(SPAR.drain&&!ME.tired){}else if(ME.guard)ME.en=Math.min(TUNE.enMax,ME.en+dt*TUNE.guardRegen*regenX());/* guarding: a slow trickle back */
+  if(ME.feast>0)ME.feast-=dt;ME.enT+=dt;if(me.cl||me.slide||c.swim){/* no rest on a wall, sliding down one, or in the water: only firm ground gives energy back */}else if(SPAR.drain&&!ME.tired){}else if(ME.guard)ME.en=Math.min(TUNE.enMax,ME.en+dt*TUNE.guardRegen*regenX());/* guarding: a slow trickle back */
   else if(ME.enT>TUNE.enDelay||ME.tired)ME.en=Math.min(TUNE.enMax,ME.en+dt*(ME.tired?TUNE.tiredRegen:TUNE.enRegen)*regenX()*(calm?TUNE.calmX:1));if(ME.tired&&ME.en>=TUNE.enMax){ME.tired=false}c.tired=ME.tired?Math.min(1,(c.tired||0)+dt*6):Math.max(0,(c.tired||0)-dt*4);
   if(ME.slam&&((me.jy||0)<=0||c.swim)){ME.slam=false;if(!c.swim)slamLand()}
   if(ME.lunge){const L=ME.lunge;L.t-=dt;moveMe(L.x*dt,L.z*dt);if(L.f&&L.f.st!=='dead'){me.yaw=Math.atan2(L.f.pos.x-me.pos.x,L.f.pos.z-me.pos.z);c.g.rotation.y=me.yaw}if(L.t<=0){ME.lunge=null;if(L.then&&!(ME.stun>0))L.then()}}/* the dash ends in the swing */

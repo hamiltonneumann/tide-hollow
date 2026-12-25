@@ -25,7 +25,7 @@ import { nearDrop, pickUp } from '../ui/inventory';
 import { openModal } from '../ui/modals';
 import { stopEmote } from './emotes';
 import { keys } from '../core/keys';
-import { koHold, moveScale, swordAction, tooTired, aimSteer, climbCost, fallHurt, ME, wearBlades, sendLook } from './combat';
+import { koHold, moveScale, swordAction, tooTired, aimSteer, climbCost, swimCost, fallHurt, ME, wearBlades, sendLook } from './combat';
 import { knockFruit, eatFruit } from './fruit';
 import { AREA, areaEdge, waterAt } from '../area/state';
 import { climb, dropped, footing, holdY, wall, PULL } from '../area/walk';
@@ -34,6 +34,7 @@ import { BERTH } from '../area/landing';
 import { fishAct } from './fishing';
 import { dropChar, slimChar } from './slim';
 import { poleOf } from '../core/fish';
+import { pace, RUN, SWIM } from '../core/pace';
 import { getOut, rideAct, rideMe, riding } from '../area/boats';
 import { talkVillager, villagerNear } from '../town/villagers';
 import { areaTarget, areaAct } from '../area/play';
@@ -51,7 +52,7 @@ export function edge(x: number,z: number){if(x>ROOM.x-100)return[x,z];if(AREA.on
 // Swimming: past the sand you can swim a short way out (about 5 m) before the soft edge holds you back
 
 export function baseY(o: any,dt: number){if(o.hang!=null){o.by=Math.min(o.hang,o.by+dt*7);if(o.by>=o.hang){o.hang=null;o.c.air=-1;o.land=.18}o.up=true;return o.by}
- const sw=o.c.swim,ty=sw?(AREA.on?waterAt(o.pos.x,o.pos.z):-.45)-.85*o.c.h+.1+Math.sin(game.T*3+o.c.h*9)*.04:AREA.on?holdY(o,o.pos.x,o.pos.z,o.net?PULL:undefined):groundY(o.pos.x,o.pos.z);if(AREA.on)o.up=!sw&&ty-footing(o.pos.x,o.pos.z)>.12;else o.up=false;o.by=o.by===undefined?ty:lerp(o.by,ty,Math.min(1,dt*(sw?6:ty>o.by?16:12)));return o.by}
+ const sw=o.c.swim,ty=sw?(AREA.on?waterAt(o.pos.x,o.pos.z):-.45)-.85*o.c.h+.1-(o.sink||0)+Math.sin(game.T*3+o.c.h*9)*.04:AREA.on?holdY(o,o.pos.x,o.pos.z,o.net?PULL:undefined):groundY(o.pos.x,o.pos.z);if(AREA.on)o.up=!sw&&ty-footing(o.pos.x,o.pos.z)>.12;else o.up=false;o.by=o.by===undefined?ty:lerp(o.by,ty,Math.min(1,dt*(sw?6:ty>o.by?16:12)));return o.by}
 // First jump is a kick; jump again in the air for a double jump that flips
 export function jump(){if(!game.me||game.me.hang!=null||game.mode!=='play'||game.me.c.swim||game.P.eq==='camera'||game.hall||missionOn())return;if(riding()){getOut();return}if(game.me.sit){standUp();return}if(game.mapOpen){closeMap();return}if(tooTired())return;/* exhausted: no jumping either */
  if(game.me.cl){/* pushing off the wall: out and away, not up */const me=game.me;me.cl=false;me.regrab=.5;me.vy=4.5;me.jy=Math.max(me.jy,.001);me.dbl=true;me.wx=-me.wallX!*6;me.wz=-me.wallZ!*6;me.c.air=0;me.c.jst='flip';NET.fx(1,1);return}
@@ -75,9 +76,10 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
    view.inFast=Math.max(0,view.inFast-dt);const d=Math.atan2(Math.sin(view.yaw-view.inYaw),Math.cos(view.yaw-view.inYaw));view.inYaw+=d*(1-Math.exp(-Math.min(dt,.1)*(view.inFast>0?3:.7)))}}
  {const fy=game.indoor?0:view.inYaw,h0=Math.PI-fy;/* the bow's low camera: walk relative to where it looks, turning back to the usual frame as the camera eases home */const k=view.low>0?view.low*view.low*(3-2*view.low):0,h=h0+Math.atan2(Math.sin(view.aimYaw-h0),Math.cos(view.aimYaw-h0))*k,f=-mz,r=mx;if(Math.abs(h-Math.PI)>1e-6){mx=f*Math.sin(h)-r*Math.cos(h);mz=f*Math.cos(h)+r*Math.sin(h)}}
  let len=Math.hypot(mx,mz);if(len>1){mx/=len;mz/=len;len=1}
- /* a run builds up: you set off at half speed and reach full speed in about half a second; the moment you do, a puff of dust kicks up behind you (hamilton) */
- const M0=game.me!;{const go=len>.15&&!M0.c.swim;const was=M0.runK||.5;M0.runK=go?Math.min(1,was+dt*1.1):.5;if(go&&was<1&&M0.runK>=1&&!game.indoor)for(let k=0;k<7;k++)kickUp(M0.pos.x-Math.sin(M0.yaw)*.3,M0.pos.z-Math.cos(M0.yaw)*.3,M0.yaw,7)}
- const sp=6*(M0.runK||.5)*(keys.ShiftLeft?1.5:1)*(game.me!.c.swim?.55:1)*moveScale();{/* ease into and out of a run instead of starting at full speed */const ka=1-Math.exp(-dt*(len>.15?11:14));game.me!.wx=lerp(game.me!.wx||0,mx*sp,ka);game.me!.wz=lerp(game.me!.wz||0,mz*sp,ka)}let sx=game.me!.wx*dt,sz=game.me!.wz*dt;
+ /* a run builds up: you set off at a jog and gain momentum over a couple of seconds (core/pace.ts); a sharp turn costs some of it, and the moment you reach full speed a puff of dust kicks up behind you (hamilton) */
+ const M0=game.me!,fast=keys.ShiftLeft?1.5:1;{const go=len>.15&&!M0.c.swim,v=Math.hypot(M0.wx||0,M0.wz||0);M0.runK=M0.c.swim?RUN.start:pace(M0.runK||RUN.start,go?len*fast:0,go&&v>1?(mx*M0.wx!+mz*M0.wz!)/(len*v):1,dt);
+  if(M0.runK<.8)M0.dusted=false;else if(go&&M0.runK>=1&&!M0.dusted){M0.dusted=true;if(!game.indoor)for(let k=0;k<7;k++)kickUp(M0.pos.x-Math.sin(M0.yaw)*.3,M0.pos.z-Math.cos(M0.yaw)*.3,M0.yaw,7)}}
+ const sp=(M0.c.swim?SWIM.speed*fast:len>0?RUN.top*Math.min(M0.runK,len*fast)/len:0)*moveScale();{/* ease into and out of a run instead of starting at full speed */const ka=1-Math.exp(-dt*(len>.15?11:14));game.me!.wx=lerp(game.me!.wx||0,mx*sp,ka);game.me!.wz=lerp(game.me!.wz||0,mz*sp,ka)}let sx=game.me!.wx*dt,sz=game.me!.wz*dt;
  if(game.P.eq==='camera'){if(game.me!.c.camT>1.2){const k=game.touchMode?.4:1;/* gentler on phones */game.me!.yaw-=mx*dt*1.5*k;view.camPitch=clamp(view.camPitch-mz*dt*k,-.55,.5)}sx=sz=0;len=0;game.me!.wx=game.me!.wz=0}// camera out: you stand still; the stick pans and tilts
  // soft shoreline: walking outward slows down over the last stretch of sand, so you glide along the edge instead of hitting a wall
  {const x=game.me!.pos.x,z=game.me!.pos.z,d=Math.hypot(x,z);if(!game.indoor&&!AREA.on&&d>1&&!onDock(x+sx,z+sz)&&shipY(x+sx,z+sz)==null&&shipY(x,z)==null&&bridgeY(x+sx,z+sz)==null&&bridgeY(x,z)==null){const Re=swimLimit(x,z),soft=2.2,ux=x/d,uz=z/d,out=sx*ux+sz*uz;
@@ -90,7 +92,7 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
  if(!game.me!.c.act&&game.me!.comboQ&&!game.me!.c.swD){game.me!.comboQ=false;swingAxe()}
  // jump
  if(game.me!.jy>0||game.me!.vy>0){game.me!.vy-=26*dt;game.me!.jy=Math.max(0,game.me!.jy+game.me!.vy*dt);if(game.me!.jy===0){game.me!.sl=Math.max(0,-game.me!.vy!)*.6;game.me!.vy=0;game.me!.land=.18;game.me!.c.air=-1;game.me!.dbl=false}}
- const sw=isSwim(nx,nz)&&!(game.me!.jy>0)&&!game.me!.up;if(sw&&!game.me!.c.swim){stopEmote();closeMap();splash(nx,nz,8)}if(!sw&&game.me!.c.swim)splash(nx,nz,5);game.me!.c.swim=sw;game.me!.c.swimMove=moving;
+ const sw=isSwim(nx,nz)&&!(game.me!.jy>0)&&!game.me!.up;if(sw&&!game.me!.c.swim){stopEmote();closeMap();splash(nx,nz,8)}if(!sw&&game.me!.c.swim)splash(nx,nz,5);game.me!.c.swim=sw;game.me!.c.swimMove=moving;swimCost(dt,sw,len>.15,fast>1);
  if(sw&&moving){game.me!.spl=(game.me!.spl||0)-dt;if(game.me!.spl<=0){game.me!.spl=.35;splash(nx,nz,3)}}
  game.me!.pos.y=baseY(game.me,dt)+game.me!.jy;
  if(AREA.on){const d=dropped(game.me);if(d)fallHurt(d)}

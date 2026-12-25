@@ -1,7 +1,7 @@
 // End-to-end checks of the real game in a browser: sign up, make an island, play, leave and
 // come back; two players on one island; and sound. Each test fails on any uncaught page error.
 import { test, expect, type Page, type Browser } from '@playwright/test';
-import { callTrip, camp, landed, publish, stand, goHome, atHome, isle } from './sail';
+import { callTrip, camp, docked, landed, publish, stand, goHome, atHome, isle } from './sail';
 
 async function open(page: Page, path = '/') {
   const errors: string[] = [];
@@ -331,6 +331,35 @@ test('player traits: level up, spend skill points by holding Spend', async ({ br
   // spent for good: it survives a reload
   await page.reload();
   await expect.poll(() => page.evaluate(() => (window as any).thDebug && (window as any).thDebug.game.P.tr)).toMatchObject({ hp: 1, str: 1 });
+  expect(errors).toEqual([]);
+  await ctx.close();
+});
+
+test('running gathers momentum, and swimming until your energy is gone drowns you', async ({ browser }) => {
+  const { ctx, page, errors } = await player(browser, 'Swimmer', '/?debug&plants=0');
+  await newIsland(page); await docked(page);
+  // every frame of a run along the dock: how long since setting off (in game time), and how fast
+  await page.evaluate(() => { const D = (window as any).thDebug, g = D.game, d = g.dock, log: number[][] = (window as any).__run = []; g.me.pos.x = d.x + 1 * d.c; g.me.pos.z = d.z - 1 * d.s; g.me.wx = g.me.wz = 0; let t0 = -1;
+    (function f() { const v = Math.hypot(g.me.wx, g.me.wz); if (t0 < 0 && v > .3) t0 = g.T; if (t0 >= 0 && v > .3) log.push([g.T - t0, v]); requestAnimationFrame(f); })(); });
+  await page.keyboard.down('w');
+  await expect.poll(() => page.evaluate(() => Math.max(0, ...(window as any).__run.map((r: number[]) => r[1]))), { timeout: 60_000 }).toBeGreaterThan(5.7);
+  await page.keyboard.up('w');
+  const run: number[][] = await page.evaluate(() => (window as any).__run);
+  expect(Math.max(...run.filter((r) => r[0] < .5).map((r) => r[1]))).toBeLessThan(3.6);
+  expect(run.find((r) => r[1] > 5.7)![0]).toBeGreaterThan(1.2);
+  // into the water, out past the beach on the far side from the dock
+  const wet = () => page.evaluate(() => { const D = (window as any).thDebug, m = D.game.me; return { swim: !!m.c.swim, en: D.ME.en, ko: D.ME.ko, r: Math.hypot(m.pos.x, m.pos.z) }; });
+  await page.evaluate(() => { const D = (window as any).thDebug, m = D.game.me, d = D.game.dock; m.pos.x = -d.c * 60; m.pos.z = d.s * 60; m.wx = m.wz = 0; D.ME.en = 100; D.ME.tired = false; D.game.P.xp = 10; });
+  await expect.poll(async () => (await wet()).swim).toBe(true);
+  await expect.poll(async () => (await wet()).en).toBeLessThan(99);
+  await page.evaluate(() => { (window as any).thDebug.ME.en = 1; });
+  await expect(page.locator('body')).toContainText('Going under');
+  await page.screenshot({ path: 'test-results/going-under.png' });
+  await expect(page.locator('body')).toContainText('drowned', { timeout: 60_000 });
+  await page.screenshot({ path: 'test-results/drowned.png' });
+  // then you wake up on dry land, rested, like after any knockout
+  await expect.poll(async () => { const w = await wet(); return !w.swim && w.ko <= 0 && w.en === 100; }, { timeout: 60_000 }).toBe(true);
+  expect(await page.evaluate(() => { const P = (window as any).thDebug.game.P; return P.hp === (P.hpMax || 100); })).toBe(true);
   expect(errors).toEqual([]);
   await ctx.close();
 });
