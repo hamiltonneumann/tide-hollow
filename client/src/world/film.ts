@@ -14,10 +14,11 @@ export function roll(cam: (c: any, t: number) => void, most: number, end: () => 
 }
 /** The scene is over. */
 export function cut(): void { if (now && !now.over) { now.over = true; now.end(); } }
-/** Seconds since the last frame of the scene (0 when there's none). A long hitch, like a new place loading, doesn't use the scene up. */
+/** Seconds since the last frame of the scene (0 when there's none). A long hitch, like a new place loading as it opens, doesn't use the scene up;
+ *  after that it keeps real time down to a frame a second, so it never drags on a slow device. */
 export function filmTick(): number {
   if (!now) return 0; if (game.mode !== 'film') { now = null; view.film = null; document.documentElement.classList.remove('film'); return 0; }
-  const n = performance.now(), dt = Math.min(.25, (n - now.at) / 1000); now.at = n; now.t += dt; if (now.t > now.most) cut(); return dt;
+  const n = performance.now(), dt = Math.min(now.t < .5 ? .25 : 1, (n - now.at) / 1000); now.at = n; now.t += dt; if (now.t > now.most) cut(); return dt;
 }
 function skip(): void { if (now && now.t > .8) cut(); }
 addEventListener('pointerdown', skip); addEventListener('keydown', e => { if (!e.repeat) skip(); });
