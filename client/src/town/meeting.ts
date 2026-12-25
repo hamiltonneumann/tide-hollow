@@ -5,6 +5,7 @@ import { isAdminMe, srv, myId, upsertMember, nameOfId, roleOf, roles, ROLE_NAME 
 import { game } from '../core/state';
 import { closeModals, openModal } from '../ui/modals';
 import { buildHall, leaveHome, enterNow } from '../world/rooms';
+import { cover, READ_MS } from '../ui/loading';
 import { HALLR, dockW, isSwim, groundY } from '../world/terrain';
 import { store } from '../save/store';
 import { cancelHousePlace } from '../world/houses';
@@ -61,7 +62,7 @@ export function startHall(m: any){if(!game.P.hallTried){game.P.hallTried=true;st
  const title=(m.role==='co_mayor'?'Co-Mayor ':'Mayor ')+(m.by===myId()?'You':m.name);banner((m.by===myId()?'You have':title+' has')+' called for a town meeting in…',String(HALL_COUNT))}
 export function enterMeeting(){game.hall!.phase='meet';hideBanner();document.documentElement.classList.add('hallon');
  closeModals();toggleBag(false);closeMap();toggleEmotes(false);if(game.P.eq)equip(null);cancelHousePlace();if(game.me){game.me.c.act=null;if(game.me.c.emote&&game.me.c.emote.k!=='sit')stopEmote()}
- if(hallSpot().in&&game.me){if(game.indoor&&game.indoor.h!==game.townhall)leaveHome(true,true);if(!game.indoor)enterNow(game.townhall);game.me.sit=null;$('#fadeBlk').classList.add('on');setTimeout(()=>$('#fadeBlk').classList.remove('on'),350)}
+ if(hallSpot().in&&game.me){if(game.indoor&&game.indoor.h!==game.townhall)leaveHome(true,true);if(!game.indoor)enterNow(game.townhall);game.me.sit=null;cover(true,'Gathering in the town hall…');setTimeout(()=>cover(false),READ_MS)}
  layoutHall();for(const b of game.bots)if(!b.net)b.tgt=null;renderHallBar();
  camT.set(game.hall!.spot.x-14,6,game.hall!.spot.z);if(game.hall!.spot.in)hallCam(0,true);cam.position.copy(camT)}
 export function layoutHall(){const S=hallSpot(),list=[...game.hall!.seats.filter((id: string)=>id!==game.hall!.by&&game.party.some(p=>p.id===id)),...(game.thomas?['thomas']:[])],seats=hallSeats(list.length);
