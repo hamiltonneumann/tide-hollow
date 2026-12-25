@@ -5,6 +5,7 @@ import { COIN, ICON, INAME, POUCH_ICON, keyIcon } from '../ui/icons';
 import { keyId } from '../core/locks';
 import { addKey, keyNamed, keysHeld } from './keyring';
 import { conditions, mend, mendPrice } from '../core/wear';
+import { rankOf, rarityOf, upsOf } from '../core/rarity';
 import { wearIcon } from '../entities/emotes';
 import { OUTFITS, WEAR } from '../entities/appearance';
 import { unlockOutfit, unlockWear } from '../entities/thomas';
@@ -39,15 +40,18 @@ function icon(k: string): string { if (fishOf(k)) return fishIcon(k); if (findOf
 
 /** Weapons you can have made stronger, and how many times yours has been. */
 const WEAPONS = [...MERC_WK, 'bow'];
-const upOf = (k: string): number => (game.P as any).up?.[k] | 0;
+const upOf = (k: string): number => upsOf(game.P.up, k);
+const pct = (u: number): string => '+' + Math.round(u * UP_STEP * 100) + '% damage';
+/** What the next upgrade does for it. */
+const nextUp = (u: number, full: boolean): string => full ? rarityOf(u).n + ', ' + pct(u) : rankOf(u + 1) > rankOf(u) ? 'Makes it ' + rarityOf(u + 1).n + ': ' + pct(u + 1) : rarityOf(u).n + ', next ' + pct(u + 1);
 const save = () => store.set('th_player', game.P);
 const coins = () => game.P.coins || 0;
 function pay(p: number): boolean { if (coins() < p) { toast('You need ' + (p - coins()) + ' more coins'); sfx('tap', .8, .6); return false; } if (p) gainCoins(-p); sfx('tap', 1, 1.5); return true; }
 const owned = (k: string): boolean => { if (keyId(k)) return keysHeld(keyId(k)) > 0; const [t, a, b] = k.split(':'), w = game.P.ward || {}; if (t === 'o') return !!OUTFITS[a] && Object.entries(OUTFITS[a].wear).every(([s, id]) => (w[s] || []).includes(id)); return t === 'w' && (w[a] || []).includes(b); };
 
 let box: HTMLElement | null = null, tab: 'buy' | 'sell' = 'buy';
-function row(pic: string, name: string, about: string, price: number, label: string, fn: () => void, off = ''): HTMLElement {
-  const r = el('div', 'shrow'), i = el('i'), t = el('div', 'sht'), b = el('button', 'btn'); i.innerHTML = pic; t.append(el('b', '', name)); if (about) t.append(el('small', '', about));
+function row(pic: string, name: string, about: string, price: number, label: string, fn: () => void, off = '', rank?: number): HTMLElement {
+  const r = el('div', 'shrow'), i = el('i'), t = el('div', 'sht'), b = el('button', 'btn'); i.innerHTML = pic; if (rank !== undefined) i.dataset.r = String(rank); t.append(el('b', '', name)); if (about) t.append(el('small', '', about));
   b.type = 'button'; b.disabled = !!off; b.setAttribute('aria-label', label + ' ' + name + (price ? ' for ' + price + ' coins' : '')); if (off) b.textContent = off; else { b.append(label); const c = el('span', 'shp'); c.innerHTML = price ? COIN : ''; c.append(price ? price.toLocaleString() : 'Free'); b.append(c); } b.onclick = fn; r.append(i, t, b); return r;
 }
 export function openShop(n: LiveNpc): void {
@@ -62,10 +66,10 @@ function draw(n: LiveNpc, w: Work): void {
   if (buys.length) { const t = el('div', 'shtabs'); for (const [k, l] of [['buy', 'Buy'], ['sell', 'Sell']] as const) { const b = el('button', tab === k ? 'on' : '', l); b.type = 'button'; b.onclick = () => { tab = k; draw(n, w); }; t.append(b); } c.append(t); }
   if (buys.length && tab === 'sell') sellRows(list, buys, again);
   else {
-    if (w.job === 'smith' && w.upMax > 0) for (const k of WEAPONS.filter(k => bag().includes(k))) { const u = upOf(k), full = u >= w.upMax; list.append(row(ANVIL, 'Sharpen your ' + INAME[k].toLowerCase(), u ? 'Now +' + Math.round(u * UP_STEP * 100) + '% damage' + (full ? '' : ', next +' + Math.round((u + 1) * UP_STEP * 100) + '%') : '+' + Math.round(UP_STEP * 100) + '% damage', w.up, 'Upgrade', () => { if (upOf(k) >= w.upMax || !pay(w.up)) return; const P = game.P as any; P.up = { ...(P.up || {}), [k]: upOf(k) + 1 }; save(); sfx('whack', 1, 1.9); toast('Your ' + INAME[k].toLowerCase() + ' hits harder now!'); again(); }, full ? 'Best' : '')); }
+    if (w.job === 'smith' && w.upMax > 0) for (const k of WEAPONS.filter(k => bag().includes(k))) { const u = upOf(k), full = u >= w.upMax; list.append(row(ICON[k] || ANVIL, 'Sharpen your ' + INAME[k].toLowerCase(), nextUp(u, full), w.up, 'Upgrade', () => { if (upOf(k) >= w.upMax || !pay(w.up)) return; const now = u + 1; game.P.up = { ...(game.P.up || {}), [k]: now }; save(); renderBag(); sfx('whack', 1, 1.9); toast('Your ' + INAME[k].toLowerCase() + (rankOf(now) > rankOf(u) ? ' is ' + rarityOf(now).n + ' now!' : ' hits harder now!')); again(); }, full ? 'Best' : '', rankOf(u))); }
     if (w.job === 'smith') for (const k of WEAPONS) {
       const n = bag().filter(q => q === k).length, c = n ? conditions(game.P.wear, k, n)[0] : 1; if (c >= 1) continue; const cost = mendPrice(game.P.wear, k, n, w.fix);
-      list.prepend(row(ICON[k] || ANVIL, 'Mend your ' + INAME[k].toLowerCase(), c <= 0 ? 'Broken' : Math.max(1, Math.round(c * 100)) + '% left', cost, 'Mend', () => { if (!pay(cost)) return; game.P.wear = mend(game.P.wear, k); save(); renderBag(); sfx('whack', 1, 1.7); toast('Your ' + INAME[k].toLowerCase() + ' is as good as new!'); again(); }));
+      list.prepend(row(ICON[k] || ANVIL, 'Mend your ' + INAME[k].toLowerCase(), c <= 0 ? 'Broken' : Math.max(1, Math.round(c * 100)) + '% left', cost, 'Mend', () => { if (!pay(cost)) return; game.P.wear = mend(game.P.wear, k); save(); renderBag(); sfx('whack', 1, 1.7); toast('Your ' + INAME[k].toLowerCase() + ' is as good as new!'); again(); }, '', rankOf(upOf(k))));
     }
     if (sells) for (const q of w.wares) list.append(row(icon(q.k), wareName(q.k), fishOf(q.k) ? '+' + fishFood(q.k).hp + ' health to eat' : '', q.p, 'Buy', () => buy(q, again), owned(q.k) ? 'Owned' : ''));
     if (w.job === 'cook') for (const q of w.wares) { const hp = q.hp || 0, en = q.en || 0; list.append(row(icon(q.k), wareName(q.k), [hp ? '+' + hp + ' health' : '', en ? en + ' s without tiring' : ''].filter(Boolean).join(', ') || 'Tasty', q.p, 'Eat', () => { if (!en && hp && hpFull()) { toast('You\'re already at full health'); return; } if (!pay(q.p)) return; if (hp) healMe(hp); if (en) feast(en); again(); })); }
@@ -95,7 +99,7 @@ function sellRows(list: HTMLElement, buys: Ware[], again: () => void): void {
       if (fish) { if (!takeFish(q.k)) return again(); gainCoins(q.p); sfx('tap', 1, 1.8); again(); return; }
       const i = game.P.inv.indexOf(q.k); if (i < 0) return again(); const n = game.P.inv.filter(k => k === q.k).length, all = bag().filter(k => k === q.k).length, best = conditions(game.P.wear, q.k, all).at(-1) ?? 1; if (WEAPONS.includes(q.k) && best <= 0) { toast('It\'s broken. Have it mended first.'); return; }
       if (isPack(q.k) && (game.P.packInv || []).some(Boolean)) { toast('Empty it first'); return; }
-      if (q.k === 'fruit' && (game.P.fruit || 0) > 1) game.P.fruit = (game.P.fruit || 0) - 1; else { if (game.P.eq === q.k && n < 2) equip(null); pullWear(q.k, all - 1); game.P.inv[i] = null; if (q.k === 'fruit') game.P.fruit = 0; if (WEAPONS.includes(q.k) && !bag().includes(q.k) && upOf(q.k)) { const P = game.P as any; P.up = { ...P.up }; delete P.up[q.k]; } }
+      if (q.k === 'fruit' && (game.P.fruit || 0) > 1) game.P.fruit = (game.P.fruit || 0) - 1; else { if (game.P.eq === q.k && n < 2) equip(null); pullWear(q.k, all - 1); game.P.inv[i] = null; if (q.k === 'fruit') game.P.fruit = 0; if (WEAPONS.includes(q.k) && !bag().includes(q.k) && upOf(q.k)) { game.P.up = { ...game.P.up }; delete game.P.up[q.k]; } }
       save(); gainCoins(q.p); renderBag(); sfx('tap', 1, 1.8); again();
     }));
   }

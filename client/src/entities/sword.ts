@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { tm, mesh, SPH, addOutline } from '../render/materials';
 import { lerp } from '../core/util';
+import { BLADE_C } from '../core/rarity';
 
 /** The sword: the grip is at the origin (where the hand holds it) and the blade points along +z. */
 export function swordMesh(dark=false){const g=new THREE.Group(),steel=tm('#e9eef5'),edge=tm('#aab6c4'),gold=tm(dark?'#c9d3e0':'#ffc93c'),wrap=tm(dark?'#2c2340':'#5a3446');
@@ -56,7 +57,16 @@ export function setBlade(c: any,kind: string){if(!SPECIAL[kind])kind='';if(!c.sw
   const sh=mesh(new THREE.BoxGeometry(d.w,.05,d.l),tm(d.col));sh.position.z=.15+d.l/2;bk.add(sh);
   for(const [z,l] of [[.17,.05],[.14+d.l,.06]]){const m=mesh(new THREE.BoxGeometry(d.w+.015,.062,l),tm('#ffc93c'));m.position.z=z;bk.add(m)}
   const cord=mesh(new THREE.BoxGeometry(d.w+.015,.066,.09),tm(d.band));cord.position.z=.32;bk.add(cord);addOutline(bk);sets[kind]={blade:k,sheath:bk,tip:k.userData.tip}}
- for(const [n,q] of Object.entries<any>(sets))q.blade.visible=q.sheath.visible=n===kind;S.userData.tip=sets[kind].tip}
+ for(const [n,q] of Object.entries<any>(sets))q.blade.visible=q.sheath.visible=n===kind;S.userData.tip=sets[kind].tip;if(c.rk)tintWeapons(c,c.rk)}
+
+const STEEL=['#e9eef5','#eef3fa','#dfe6ef','#8a5a34',...BLADE_C.slice(1)].map(c=>new THREE.Color(c)),near=(c: THREE.Color,r: number,g: number,b: number)=>Math.abs(c.r-r)+Math.abs(c.g-g)+Math.abs(c.b-b)<.004;
+/** Colours the steel of a blade (or the wood of a bow) by how rare it is, whether its pieces are still separate or joined up (slim.ts). */
+export function tintBlade(root: THREE.Object3D|null|undefined,rank: number,bow=false){if(!root)return;const hex=!rank&&bow?'#8a5a34':BLADE_C[rank],to=new THREE.Color(hex);
+ root.traverse(o=>{const m=o as THREE.Mesh;if(!m.isMesh||m.userData.isOl||Array.isArray(m.material))return;const at=m.geometry.attributes.color as THREE.BufferAttribute|undefined;
+  if(m.userData.slim&&at){for(let i=0;i<at.count;i++){const r=at.getX(i),g=at.getY(i),b=at.getZ(i);if(STEEL.some(c=>near(c,r,g,b)))at.setXYZ(i,to.r,to.g,to.b)}at.needsUpdate=true;return}
+  const c=(m.material as THREE.MeshToonMaterial).color;if((m.material as any).isMeshToonMaterial&&c&&STEEL.some(q=>near(q,c.r,c.g,c.b)))m.material=tm(hex)})}
+/** Everything a character fights with. */
+export function tintWeapons(c: any,rank: number){c.rk=rank;tintBlade(c.sword,rank);tintBlade(c.sword2,rank);if(c.heldK==='bow')tintBlade(c.held,rank,true)}
 
 /** Builds the sheath on a character's back with the sword in it. The hilt sits up by the right shoulder. */
 export function swordOnBack(lower: THREE.Object3D,pack: boolean){const back=new THREE.Group();
