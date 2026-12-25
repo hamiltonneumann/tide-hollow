@@ -37,6 +37,8 @@ export interface Kit {
   ward?: Record<string, string[]>;
   wNew?: string[];
   gotSuit?: boolean;
+  /** You've had Sailor Sam's lessons on this island, and he'll sail with you. */
+  samPal?: boolean;
   /** The day Sailor Sam last handed you a cutlass as you sailed. */
   samDay?: number;
   /** Friends you're making in areas, those on their way to live on this island, who lives here already, and whose house you're carrying (town/villagers.ts). */
@@ -105,8 +107,8 @@ export interface Profile extends Kit {
   treeRot?: number;
   gotSuit?: boolean;
   hallTried?: boolean;
-  /** You've had your duel with Sailor Sam, and he sails with you (on every island). */
-  samPal?: boolean;
+  /** Friends with Sam before that went per island (core/sam.ts). */
+  samWas?: boolean;
   coins?: number;
   hp?: number;
   hpMax?: number;
@@ -126,8 +128,10 @@ export interface LocalPlayer {
   cl?: boolean; clM?: boolean; /** up on an object: a rock, a roof */ up?: boolean; /** pulling yourself up onto something this high */ hang?: number | null; slide?: boolean; sl?: number; regrab?: number; wallX?: number; wallZ?: number; wallS?: number;
   /** Where you were last frame, and metres fallen so far. */
   last?: { x: number; y: number; z: number }; drop?: number;
-  /** how far into a run you are: .5 setting off, 1 at full speed */
-  runK?: number;
+  /** how far into a run you are (core/pace.ts): .4 setting off, 1 at full speed, up to 1.5 with Shift; and whether reaching full speed has kicked up its dust */
+  runK?: number; dusted?: boolean;
+  /** how far you've slipped under, out of energy in the water */
+  sink?: number;
   c: Char;
   pos: THREE.Vector3;
   yaw: number;

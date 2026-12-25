@@ -22,7 +22,9 @@ import { closeMap } from '../ui/islandmap';
 import { openModal, closeModals } from '../ui/modals';
 import { NET, joinOnline } from '../net/room';
 import type { Kit } from '../core/types';
+import { taughtHere } from '../core/sam';
 import { titleShown } from '../area/explore';
+import { haptic } from '../ui/tactile';
 import { clearIntro } from './intro';
 
 /* ---------- flow ---------- */
@@ -54,11 +56,17 @@ export function openDelBox(o: any){game.delCode=null;game.delFn=o.fn;$('#dTitle'
 export function askDelete(code: string){const i=DB.islands()[code];if(!i)return;game.delCode=code;game.delFn=null;$('#dWarn').innerHTML='<b>This can\'t be undone.</b> <span id="dWarnName"></span> will be deleted for everyone: every house, and everything built or left there, goes with it. Anyone on the island right now is sent home, and nobody can visit it again, even with the code.';const own=i.owner&&(i.owner===NET.pid||i.owner===game.P.id);$('#dTitle').textContent=(own?'Delete ':'Remove ')+i.name+'?';
  $('#dWarn').classList.toggle('hide',!own);$('#dTxt').classList.toggle('hide',own);$('#dTxt').textContent=own?'':'It disappears from your list, but the island stays. You can come back any time with its code.';$('#dWarnName').textContent=i.name;$('#dGo').textContent=own?'Delete forever':'Remove';$('#dErr').textContent='';$<HTMLButtonElement>('#dGo').disabled=false;openModal('mDel')}
 $('#dKeep').onclick=()=>{game.delCode=null;game.delFn=null;closeModals()};
-$('#dGo').onclick=async()=>{if(game.delFn){const f=game.delFn;game.delFn=null;closeModals();f();return}const code=game.delCode,i=code&&DB.islands()[code];if(!i)return closeModals();const own=i.owner&&(i.owner===NET.pid||i.owner===game.P.id);
- if(own&&NET.on){$<HTMLButtonElement>('#dGo').disabled=true;try{await NET.api('/api/island/'+encodeURIComponent(code)+'/delete',{token:NET.token})}catch(e: any){$<HTMLButtonElement>('#dGo').disabled=false;
+/* the server takes a few seconds to delete an island: say so the moment it's asked, and hold the box shut until it answers (hamilton) */
+let deleting=false;
+function delBusy(name: string|null){deleting=!!name;const m=$('#mDel');m.classList.toggle('busy',deleting);m.classList.toggle('keep',deleting);$('#dBusy').classList.toggle('hide',!deleting);$('#dBusy span').textContent=name?'Deleting '+name+'. This can take a few seconds…':'';
+ $<HTMLButtonElement>('#dGo').disabled=$<HTMLButtonElement>('#dKeep').disabled=deleting;if(deleting)$('#dGo').textContent='Deleting…'}
+$('#dGo').onclick=async()=>{if(deleting)return;if(game.delFn){const f=game.delFn;game.delFn=null;closeModals();f();return}const code=game.delCode,i=code&&DB.islands()[code];if(!i)return closeModals();const own=i.owner&&(i.owner===NET.pid||i.owner===game.P.id);
+ if(own&&NET.on){$('#dErr').textContent='';delBusy(i.name);const seen=new Promise(r=>setTimeout(r,600));/* long enough to read, however quick the answer */
+  try{await NET.api('/api/island/'+encodeURIComponent(code)+'/delete',{token:NET.token});await seen;delBusy(null)}catch(e: any){await seen;delBusy(null);$('#dGo').textContent='Try again';haptic();
+  if(!signedIn())return closeModals();
   if(e.message==='not_mayor'){DB.dropIsland(code);closeModals();toast('Only the mayor can delete '+i.name+'. It\'s off your list.');return showTitle()}
   $('#dErr').textContent=e.message==='sheet_update_needed'?'Deleting islands isn\'t switched on yet. Try again later.':'Could not delete it: '+e.message;return}}
- DB.dropIsland(code);game.delCode=null;closeModals();toast(own?i.name+' was deleted':i.name+' is off your list');showTitle()};
+ DB.dropIsland(code);game.delCode=null;closeModals();haptic();toast(own?i.name+' was deleted':i.name+' is off your list');showTitle()};
 // Account first: nobody reaches the island menu without one.
 export function showAcct(){$('#tMain').classList.add('hide');$('#tAcct').classList.remove('hide');$('#aErr').textContent='';
  const google=NET.on&&NET.gcid&&!NET.token;
@@ -103,11 +111,12 @@ $('#bGo').onclick=()=>{const code=$<HTMLInputElement>('#iCode').value;if(!/^[A-Z
  if(!is){const r=mulberry(hash(code));is={code,name:islandName(r),seed:hash(code),owner:'remote',created:Date.now(),items:[],remote:true};DB.putIsland(is)}
  else if(is.owner===game.P.id)join=false;enter(is,join)};
 /* each island has its own kit: arriving somewhere new means empty pockets and meeting Thomas again; level and looks come with you */
-export const KIT_KEYS: (keyof Kit)[]=['inv','pack','packInv','eq','metThomas','gotKit','thomasQ','newI','gotSword','cls','level','xp','tr','hp','hpMax','coins','fruit','fish','finds','up' as keyof Kit,'wear','keys','ward','wNew','gotSuit','samDay','pals','guests','folkIds','vilFor'];/* clothes you've found belong to the island too (hamilton) */
+export const KIT_KEYS: (keyof Kit)[]=['inv','pack','packInv','eq','metThomas','gotKit','thomasQ','newI','gotSword','cls','level','xp','tr','hp','hpMax','coins','fruit','fish','finds','up' as keyof Kit,'wear','keys','ward','wNew','gotSuit','samDay','samPal','pals','guests','folkIds','vilFor'];/* clothes you've found belong to the island too (hamilton) */
 export function switchKit(code: string){if(!code||game.P.kitCode===code)return;game.P.kits=game.P.kits||{};
  if(game.P.kitCode){const k: Record<string, any>={};for(const n of KIT_KEYS)k[n]=game.P[n]===undefined?null:JSON.parse(JSON.stringify(game.P[n]));game.P.kits[game.P.kitCode]=k}
  const k=game.P.kitCode?game.P.kits[code]:null;/* first time after this update: what you're carrying stays with the island you're on now */
- if(game.P.kitCode){if(k)for(const n of KIT_KEYS)(game.P as Record<keyof Kit, unknown>)[n]=k[n];else{game.P.inv=Array(INV_N).fill(null);game.P.pack=null;game.P.packInv=null;game.P.eq=null;(game.P as any).up={};game.P.wear={};game.P.keys={};game.P.metThomas=false;game.P.gotKit=false;game.P.thomasQ=[];game.P.gotSword=false;game.P.cls=null;game.P.ward={};game.P.wNew=[];game.P.gotSuit=false;game.P.samDay=0;game.P.pals={};game.P.guests=[];game.P.folkIds=[];game.P.vilFor=null}}
+ if(game.P.kitCode){if(k)for(const n of KIT_KEYS)(game.P as Record<keyof Kit, unknown>)[n]=k[n];else{game.P.samPal=false;game.P.inv=Array(INV_N).fill(null);game.P.pack=null;game.P.packInv=null;game.P.eq=null;(game.P as any).up={};game.P.wear={};game.P.keys={};game.P.metThomas=false;game.P.gotKit=false;game.P.thomasQ=[];game.P.gotSword=false;game.P.cls=null;game.P.ward={};game.P.wNew=[];game.P.gotSuit=false;game.P.samDay=0;game.P.pals={};game.P.guests=[];game.P.folkIds=[];game.P.vilFor=null}}
+ if(k&&k.samPal===undefined)game.P.samPal=!!game.P.samWas&&taughtHere(k);/* an island from before Sam's lessons went per island */
  if(game.P.kitCode&&!(game.P.level! >=1)){/* a new world (or one saved before progress went per island): a fresh start */game.P.level=1;game.P.xp=0;game.P.tr={};game.P.hp=undefined;game.P.hpMax=100;game.P.coins=0;game.P.fruit=0;game.P.fish={};game.P.finds={}}
  if(!Array.isArray(game.P.inv))game.P.inv=Array(INV_N).fill(null);game.P.inv=game.P.inv.slice(0,INV_N);game.P.inv=game.P.inv.map(k=>k==='axe'?null:k);if(game.P.packInv)game.P.packInv=game.P.packInv.map(k=>k==='axe'?null:k);if(game.P.eq==='axe')game.P.eq=null;/* the stick is gone (hamilton) */while(game.P.inv.length<INV_N)game.P.inv.push(null);/* kits saved before the big backpack had 6 slots */game.P.kitCode=code;game.P.app.pack=game.P.pack||null;
  if(!game.P.ward||typeof game.P.ward!=='object')game.P.ward={};if(!Array.isArray(game.P.wNew))game.P.wNew=[];

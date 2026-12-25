@@ -195,7 +195,12 @@ async function home(): Promise<void> {
     const d = el('div'), a = el('div', 'ac'); d.append(el('b', '', r.name), el('small', '', (r.pub ? 'Live since ' + new Date(r.pub.at).toLocaleDateString() + (r.pub.listed ? '' : ', not listed') : 'Draft') + ' · edited ' + new Date(r.at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })), a); l.append(d);
     a.append(button('Edit', () => void load(r.id), 'go'), button('Copy', async () => { const g = await api('get', { id: r.id }); const n = tidyDoc(g.doc); n.name = (n.name + ' copy').slice(0, 28); edit(newId() + newId().slice(0, 4), 0, n, null); S.dirty = true; }));
     if (r.pub) a.append(button('Take down', async () => { if (await ask('Take down ' + r.name + '?', 'Players can\'t visit it until you publish it again. Your draft stays.', [{ t: 'Keep it up' }, { t: 'Take down', cls: 'hot' }]) === 1) { await api('unpublish', { id: r.id }); void home(); } }));
-    a.append(button('Delete', async () => { if (await ask('Delete ' + r.name + '?', 'It disappears for players and from this list.', [{ t: 'Keep it' }, { t: 'Delete', cls: 'hot' }]) === 1) { await api('delete', { id: r.id }); void home(); } }));
+    const del = button('Delete', async () => {
+      if (await ask('Delete ' + r.name + '?', 'It disappears for players and from this list.', [{ t: 'Keep it' }, { t: 'Delete', cls: 'hot' }]) !== 1) return;
+      const all = d.querySelectorAll('button'); all.forEach(x => { x.disabled = true; }); d.classList.add('going'); del.textContent = 'Deleting…'; // say so at once: the server can take a few seconds
+      try { await api('delete', { id: r.id }); toast(r.name + ' was deleted'); if (open && !S.id) void home(); }
+      catch (e: any) { all.forEach(x => { x.disabled = false; }); d.classList.remove('going'); del.textContent = 'Delete'; toast('It could not be deleted: ' + e.message); }
+    }); a.append(del);
   }
 }
 async function load(id: string): Promise<void> { try { const r = await api('get', { id }); edit(id, r.rev, r.doc, r.pub); } catch (e: any) { toast('That area could not open: ' + e.message); } }

@@ -1,7 +1,7 @@
 // A new player's first minutes: waking up on the beach, the character creator, Thomas's welcome, and building the dock that
 // lets the pirate ship land. And an island from before all this, which keeps the dock it always had.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { call } from './sail';
+import { befriend, call, stand } from './sail';
 
 async function start(browser: Browser, name: string) {
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), page = await ctx.newPage(), errors: string[] = [];
@@ -83,5 +83,59 @@ test('an island from before keeps its dock, its ship and its player', async ({ b
   await page.click('#bJoin'); await page.fill('#iCode', code); await page.click('#bGo');
   await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 }); await expect(page.locator('#custom')).toBeHidden();
   const s = await see(page); expect([s.mode, s.dock, s.moored]).toEqual(['play', true, true]);
+  expect(errors).toEqual([]); await ctx.close();
+});
+
+test('a new island starts with nothing on your back, whatever you carried on the last one', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const { ctx, page, errors } = await start(browser, 'Starter');
+  const back = () => page.evaluate(() => { const g = (window as any).thDebug.game; return [g.mode, !!g.me?.c.swBack.visible, !!g.P.app.sword, !!g.A?.sword].join(); });
+  const begin = async () => { await page.click('#bNew'); await page.locator('#bCreate').click(); await expect(page.locator('#skip')).toBeVisible({ timeout: 60_000 }); };
+  const play = async () => { await page.locator('#skip').click(); await expect(page.locator('#custom')).toBeVisible({ timeout: 60_000 }); };
+  const done = async () => { await page.click('#cDone'); await expect(page.locator('#custom')).toBeHidden({ timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 }); };
+  await begin(); expect(await back()).toBe('intro,false,false,false'); await play(); await done();
+  // a cutlass, as Sam gives it: now it shows
+  await page.evaluate(() => { (window as any).thDebug.game.P.inv[0] = 'cutlass'; }); await expect.poll(back).toMatch(/^play,true,true/);
+  await page.locator('[data-go="leave"]').first().dispatchEvent('click'); await page.click('#bLeave');
+  // the next island: gone on the beach, in the creator, and after it
+  await begin(); expect(await back()).toMatch(/^intro,false,false/); await play(); expect(await back()).toBe('custom,false,false,false');
+  await page.screenshot({ path: 'test-results/start-creator.png' });
+  await done(); expect(await back()).toMatch(/^play,false,false/);
+  expect(errors).toEqual([]); await ctx.close();
+});
+
+test('Sailor Sam teaches you on every new island, even if he has taught you on another', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const { ctx, page, errors } = await start(browser, 'Twice'), pal = () => page.evaluate(() => !!(window as any).thDebug.game.P.samPal);
+  const fresh = async () => { await page.click('#bNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 }); };
+  await fresh(); await befriend(page);
+  await page.locator('[data-go="leave"]').first().dispatchEvent('click'); await page.click('#bLeave');
+  await fresh(); expect(await pal()).toBe(false);
+  await stand(page, 'deck'); const says = page.locator('#bubble');
+  await expect(async () => { await page.keyboard.press('KeyE'); await expect(says.locator('.snm')).toHaveText('Sailor Sam', { timeout: 2000 }); }).toPass({ timeout: 40_000 });
+  await expect(async () => { if (!(await says.textContent())!.includes('duel me')) await page.keyboard.press('KeyE'); await expect(says).toContainText('duel me', { timeout: 1000 }); }).toPass({ timeout: 60_000 });
+  await expect(page.locator('#mSail')).toBeHidden(); expect(await page.evaluate(() => (window as any).thDebug.game.P.inv.includes('cutlass'))).toBe(true);
+  expect(errors).toEqual([]); await ctx.close();
+});
+
+test('placing the dock with one thumb still walking: lifting that thumb always stops you', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const { ctx, page, errors } = await start(browser, 'Runner');
+  await page.click('#bNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 });
+  const touch = (type: string, id: number, x: number, y: number) => page.evaluate(([type, id, x, y]) => { document.querySelector('canvas')!.dispatchEvent(new PointerEvent(type as string, { pointerId: id as number, pointerType: 'touch', clientX: x as number, clientY: y as number, bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1 })); }, [type, id, x, y] as (string | number)[]);
+  const stick = page.locator('#stickL'), dragging = () => page.evaluate(() => (window as any).thDebug.game.hp?.drag?.id ?? 0);
+  await page.evaluate(() => { (window as any).thDebug.game.P.inv[0] = 'dock'; }); await page.keyboard.press('Digit1');
+  await expect.poll(() => page.evaluate(() => (window as any).thDebug.game.hp?.kind)).toBe('dock');
+  // small words say what a tap does, or why the dock can't go there
+  const hint = page.locator('#placeHint'), aim = (x: number) => page.evaluate((x) => { const g = (window as any).thDebug.game; g.hp.tx = x; g.hp.tz = g.DOCK0.z; g.hp.rot = 0; }, x), shore = await page.evaluate(() => (window as any).thDebug.game.DOCK0.x);
+  await aim(shore); await expect(hint).toHaveText(/^(Tap|Click) to confirm$/); await page.screenshot({ path: 'test-results/place-hint.png' });
+  await aim(0); await expect(hint).not.toContainText('confirm'); await expect(hint).toBeVisible();
+  for (const last of ['pointerup', 'pointercancel']) {
+    await touch('pointerdown', 11, 80, 250); await touch('pointermove', 11, 40, 250); await expect(stick).toBeVisible();
+    await touch('pointerdown', 12, 300, 200); await touch('pointermove', 12, 250, 200); expect(await dragging()).toBe(12); // the other finger drags the dock
+    await touch(last, 11, 40, 250); await expect(stick).toBeHidden(); expect(await dragging()).toBe(12); // no more walking, and the dock is still in hand
+    await touch('pointerup', 12, 250, 200); expect(await dragging()).toBe(0);
+  }
+  await page.keyboard.press('KeyQ'); await expect(hint).toBeHidden(); // put away
   expect(errors).toEqual([]); await ctx.close();
 });

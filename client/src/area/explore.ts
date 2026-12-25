@@ -9,10 +9,13 @@ import { DB } from '../save/db';
 import { openModal, closeModals } from '../ui/modals';
 import { toast } from '../entities/critters';
 import { renderHUD } from '../net/party';
+import { hideLoad, showLoad } from '../ui/loading';
 import { AREA } from './state';
 import { tidyDoc, unpackHeights, type AreaDoc } from './doc';
 import { dockObj, landing } from './landing';
-import { backAshore } from '../world/ship';
+import { backAshore, sailOff } from '../world/ship';
+import { filming } from '../world/film';
+import { riding } from './boats';
 import { arrive, bigTitle } from './play';
 
 export interface AreaRow { id: string; name: string; blurb: string }
@@ -29,20 +32,30 @@ function readyDock(d: AreaDoc): void {
 
 let going = false, trip = 0;
 export const underWay = (): boolean => going;
-const fade = (on: boolean) => $('#fadeBlk').classList.toggle('on', on);
-/** The screen fades through the door's haze, or through the usual dark for anything else. */
+/** Where you're off to, for the loading screen. */
+let bound = '';
+const fade = (on: boolean) => { const hazy = on && $('#fadeBlk').classList.contains('haze'); $('#fadeBlk').classList.toggle('on', hazy); if (on && !hazy) showLoad(bound); else hideLoad(); };
+/** The screen fades through the door's haze, or to the loading screen for anything else. */
 function hazeOf(col: string): void { const f = $('#fadeBlk'); f.classList.toggle('haze', !!col); if (col) f.style.setProperty('--hz', '#' + new Color(col).lerp(new Color('#ffffff'), .55).getHexString()); }
 /** The trip is over, one way or another. */
-export function arrived(): void { going = false; fade(false); if (AREA.on) arrive(); else if (game.mode === 'film') backAshore(); /* it never got there */ }
+export function arrived(): void { going = false; fade(false); if (AREA.on) arrive(); }
+/** It never got there: back to where you were. */
+function stranded(): void { going = false; fade(false); AREA.bySea = false; if (filming()) backAshore(); }
 /** Off to an area ('' = home). Everyone from your island who goes there meets up in the same one. sea: aboard the ship. */
 export function travel(id: string, haze = '', sea = false): void {
   if (going || !game.island) return;
   if (AREA.test) { if (id === '' && AREA.leave) AREA.leave(); else toast('Doors work once the area is published'); return; }
   if (!NET.on || !NET.code) { toast('Areas need the online game'); return; }
+  bound = id ? 'Sailing to ' + (areas.find(a => a.id === id)?.name || 'somewhere new') + '…' : 'Sailing home to ' + game.island.name + '…';
   if (game.hall) { toast('You can go once the town meeting is over'); return; }
-  const n = ++trip; /* so the give-up timer of an earlier trip can't end this one */ going = true; AREA.bySea = sea; closeModals(); hazeOf(haze); fade(true); NET.statT = 0; NET.stats();
+  const n = ++trip; /* so the give-up timer of an earlier trip can't end this one */ going = true; AREA.bySea = sea || !id; /* you always come home on the ship */ closeModals(); hazeOf(haze); fade(true); NET.statT = 0; NET.stats();
   setTimeout(() => { if (going && n === trip) NET.connect(NET.code, game.island ? game.island.name : '', id); }, haze ? 620 : 300);
-  setTimeout(() => { if (going && n === trip) arrived(); }, 15000);
+  setTimeout(() => { if (going && n === trip) stranded(); }, 15000);
+}
+/** Home from an area: you see the ship sail off with you aboard first, unless there's no ship here (or you're indoors or in a boat). */
+export function sailHome(): void {
+  if (going || filming()) return; if (AREA.test || !AREA.land || !NET.on || !NET.code || game.indoor || riding()) { travel(''); return; }
+  closeModals(); sailOff(() => { travel(''); if (!going) backAshore(); });
 }
 export function goThrough(to: string, haze = ''): void {
   if (to === 'home') travel('', haze); else if (to) travel(to, haze); else toast('This way isn\'t open yet');
@@ -58,7 +71,7 @@ async function checkMaker(): Promise<void> {
   $('#bMaker').classList.toggle('hide', !maker);
 }
 /** Opening the title screen: is this account a maker? */
-export function titleShown(): void { fade(false); going = false; void checkMaker(); void loadPlaces(); }
+export function titleShown(): void { fade(false); going = false; AREA.bySea = false; void checkMaker(); void loadPlaces(); }
 /** The maker is its own download: nobody else's phone ever loads it. */
 async function openMaker(): Promise<void> {
   const b = $<HTMLButtonElement>('#bMaker'); b.disabled = true;
@@ -71,7 +84,7 @@ function makerPage(): void {
 }
 export function exploreInit(): void {
   for (const id of ['#bSettings', '#bSet']) $(id).addEventListener('click', homeRow);
-  $('#setHome').onclick = () => { closeModals(); travel(''); };
+  $('#setHome').onclick = () => { closeModals(); sailHome(); };
   $('#bMaker').onclick = () => { void openMaker(); };
   if (/[?&]maker\b/.test(location.search)) void checkMaker().then(() => maker ? openMaker() : makerPage());
 }
