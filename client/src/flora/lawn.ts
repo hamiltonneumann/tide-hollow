@@ -1,4 +1,5 @@
 // What the plants ask about the ground: where the lawn is, what colour it is, and what already stands there.
+import { inFront } from '../core/plot';
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { GN, GO } from '../world/ground';
@@ -61,7 +62,7 @@ export function blocks(): Block[] {
     out.push({ x: o.x, z: o.z, r: o.g && (o.palm || o.leafy) ? .16 : o.fence || o.sign ? .1 : o.mail ? .2 : o.r || 0 });
   }
   for (const h of [...Object.values(game.houses), ...Object.values(game.npcHouses)] as any[]) out.push(box(h.x, h.z, 2.1, 2.2, h.rot || 0));
-  if (game.townhall) out.push(box(game.townhall.x, game.townhall.z + .4, 4, 2.7));
+  if (game.townhall) { const p = inFront(game.townhall, .4); out.push(box(p.x, p.z, 4, 2.7, game.townhall.rot || 0)); }
   for (const b of game.bridges) out.push({ x: b.x, z: b.z, r: Math.hypot(b.L, b.W) / 2, hw: b.L / 2, hd: b.W / 2, c: b.c, s: b.s });
   if (game.dock) out.push({ x: game.dock.x, z: game.dock.z, r: 1.9, hw: 1.5, hd: 1.4, c: game.dock.c, s: game.dock.s });
   return out;
