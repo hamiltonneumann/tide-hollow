@@ -39,5 +39,6 @@ describe.each(READY)('$n', ({ world, n }) => {
     for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) if (Math.hypot(i, j) <= 4) near.push(h[(Math.round(z) + 192 + j) * 385 + Math.round(x) + 192 + i]);
     expect(Math.min(...near)).toBeGreaterThan(-.2); expect(Math.max(...near) - Math.min(...near)).toBeLessThan(1);
     for (const f of d.foes) expect(Math.hypot(f.x - x, f.z - z)).toBeGreaterThan(30);
+    const lv = d.foes.filter(f => f.name).map(f => f.lv); expect(lv.filter(l => l === 3)).toHaveLength(1); expect(lv).toContain(1); expect(lv).toContain(2); expect(lv.every(Boolean)).toBe(true); // one legendary, the last boss's
   }, 30_000);
 });

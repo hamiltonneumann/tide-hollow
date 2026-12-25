@@ -265,7 +265,7 @@ export class World {
     if (act !== 'walk') { this.box({ x: X, z: Z, r: 0, hw: .5, hd: .5 }); this.clear(X, Z, 1.3); }
   }
   foe(tier: Tier, k: AreaFoe['k'], x: number, z: number, o: Partial<AreaFoe> & { drops?: Loot[] } = {}): void {
-    const n = o.n || 1, [X, Z] = this.spot(x, z, n > 1 ? 1.6 : .9); this.foes.push({ i: this.nid(), k, n, rad: n > 1 ? 2.2 : 0, walk: tier === 'boss' ? 2 : 3.5, race: 'human', col: '#2a2630', name: '', ...TIERS[tier], ...o, x: X, z: Z });
+    const n = o.n || 1, [X, Z] = this.spot(x, z, n > 1 ? 1.6 : .9); this.foes.push({ i: this.nid(), k, n, rad: n > 1 ? 2.2 : 0, walk: tier === 'boss' ? 2 : 3.5, race: 'human', col: '#2a2630', name: '', ...TIERS[tier], ...(o.name ? { lv: tier === 'boss' ? 3 : (o.hp || TIERS[tier].hp!) >= 300 ? 2 : 1 } : {}), ...o, x: X, z: Z }); // named ones carry a better weapon the further in they are: uncommon, then rare, then the boss's legendary
     if (tier === 'boss' || tier === 'elite') this.clear(X, Z, tier === 'boss' ? 8 : 6); // room to fight in
   }
   chest(x: number, z: number, coins: number, item = '', face?: P2): P2 { const [X, Z] = this.spot(x, z, .8), r = face ? Math.atan2(face[0] - X, face[1] - Z) : 0; this.chests.push({ i: this.nid(), x: X, z: Z, r: r2(r), coins, item }); this.box({ x: X, z: Z, r: 0, hw: .7, hd: .6 }); this.clear(X, Z, 1.6); return [X, Z]; }
