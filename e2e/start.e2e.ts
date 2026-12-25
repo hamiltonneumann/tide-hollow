@@ -1,7 +1,7 @@
 // A new player's first minutes: waking up on the beach, the character creator, Thomas's welcome, and building the dock that
 // lets the pirate ship land. And an island from before all this, which keeps the dock it always had.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { call } from './sail';
+import { befriend, call, stand } from './sail';
 
 async function start(browser: Browser, name: string) {
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), page = await ctx.newPage(), errors: string[] = [];
@@ -101,5 +101,19 @@ test('a new island starts with nothing on your back, whatever you carried on the
   await begin(); expect(await back()).toMatch(/^intro,false,false/); await play(); expect(await back()).toBe('custom,false,false,false');
   await page.screenshot({ path: 'test-results/start-creator.png' });
   await done(); expect(await back()).toMatch(/^play,false,false/);
+  expect(errors).toEqual([]); await ctx.close();
+});
+
+test('Sailor Sam teaches you on every new island, even if he has taught you on another', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const { ctx, page, errors } = await start(browser, 'Twice'), pal = () => page.evaluate(() => !!(window as any).thDebug.game.P.samPal);
+  const fresh = async () => { await page.click('#bNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 }); };
+  await fresh(); await befriend(page);
+  await page.locator('[data-go="leave"]').first().dispatchEvent('click'); await page.click('#bLeave');
+  await fresh(); expect(await pal()).toBe(false);
+  await stand(page, 'deck'); const says = page.locator('#bubble');
+  await expect(async () => { await page.keyboard.press('KeyE'); await expect(says.locator('.snm')).toHaveText('Sailor Sam', { timeout: 2000 }); }).toPass({ timeout: 40_000 });
+  await expect(async () => { if (!(await says.textContent())!.includes('duel me')) await page.keyboard.press('KeyE'); await expect(says).toContainText('duel me', { timeout: 1000 }); }).toPass({ timeout: 60_000 });
+  await expect(page.locator('#mSail')).toBeHidden(); expect(await page.evaluate(() => (window as any).thDebug.game.P.inv.includes('cutlass'))).toBe(true);
   expect(errors).toEqual([]); await ctx.close();
 });
