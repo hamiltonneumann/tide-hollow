@@ -9,7 +9,7 @@ import { DB } from '../save/db';
 import { openModal, closeModals } from '../ui/modals';
 import { toast } from '../entities/critters';
 import { renderHUD } from '../net/party';
-import { hideLoad, showLoad } from '../ui/loading';
+import { cover, hideLoad, showLoad } from '../ui/loading';
 import { AREA } from './state';
 import { tidyDoc, unpackHeights, type AreaDoc } from './doc';
 import { dockObj, landing } from './landing';
@@ -33,8 +33,8 @@ function readyDock(d: AreaDoc): void {
 let going = false, trip = 0;
 export const underWay = (): boolean => going;
 /** Where you're off to, for the loading screen. */
-let bound = '';
-const fade = (on: boolean) => { const hazy = on && $('#fadeBlk').classList.contains('haze'); $('#fadeBlk').classList.toggle('on', hazy); if (on && !hazy) showLoad(bound); else hideLoad(); };
+let bound = '', way = '';
+const fade = (on: boolean) => { const hazy = on && $('#fadeBlk').classList.contains('haze'); cover(hazy, way); if (on && !hazy) showLoad(bound); else hideLoad(); };
 /** The screen fades through the door's haze, or to the loading screen for anything else. */
 function hazeOf(col: string): void { const f = $('#fadeBlk'); f.classList.toggle('haze', !!col); if (col) f.style.setProperty('--hz', '#' + new Color(col).lerp(new Color('#ffffff'), .55).getHexString()); }
 /** The trip is over, one way or another. */
@@ -47,6 +47,7 @@ export function travel(id: string, haze = '', sea = false): void {
   if (AREA.test) { if (id === '' && AREA.leave) AREA.leave(); else toast('Doors work once the area is published'); return; }
   if (!NET.on || !NET.code) { toast('Areas need the online game'); return; }
   bound = id ? 'Sailing to ' + (areas.find(a => a.id === id)?.name || 'somewhere new') + '…' : 'Sailing home to ' + game.island.name + '…';
+  way = 'On the way to ' + (id ? areas.find(a => a.id === id)?.name || 'somewhere new' : game.island.name) + '…'; // on foot, through a coloured door
   if (game.hall) { toast('You can go once the town meeting is over'); return; }
   const n = ++trip; /* so the give-up timer of an earlier trip can't end this one */ going = true; AREA.bySea = sea || !id; /* you always come home on the ship */ closeModals(); hazeOf(haze); fade(true); NET.statT = 0; NET.stats();
   setTimeout(() => { if (going && n === trip) NET.connect(NET.code, game.island ? game.island.name : '', id); }, haze ? 620 : 300);

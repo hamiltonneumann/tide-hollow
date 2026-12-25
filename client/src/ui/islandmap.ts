@@ -9,6 +9,7 @@ import { AREA, areaEdge, waterAt } from '../area/state';
 import { GN, GO } from '../world/ground';
 import { gType as gKind } from '../world/grid';
 import { shapeF, SWIM_MAX, landY, DOCK_L, groundY } from '../world/terrain';
+import { allPainted, coverMap } from './unpainted';
 import { vacantHome } from '../world/houses';
 import { gW, gH } from '../core/screen';
 import { cam } from '../render/scene';
@@ -102,16 +103,16 @@ export function mapPin(x: CanvasRenderingContext2D,px: number,py: number,col: st
  x.fillStyle=col;x.strokeStyle='#3a2342';x.lineWidth=3;x.beginPath();x.arc(0,0,r,0,7);x.fill();x.stroke();
  x.font=mapFont(big?17:15,800);const w=x.measureText(label).width+14;x.fillStyle='#fff';x.lineWidth=2.5;x.beginPath();x.roundRect?x.roundRect(-w/2,-r-30,w,22,8):x.rect(-w/2,-r-30,w,22);x.fill();x.stroke();
  x.fillStyle='#3a2342';x.textAlign='center';x.textBaseline='middle';x.fillText(label,0,-r-19);x.restore()}
-export function drawMap(){const x=mapCv.getContext('2d')!;x.setTransform(MK,0,0,MK,0,0);x.drawImage(mapBase(),0,0);
+export function drawMap(){const x=mapCv.getContext('2d')!;x.setTransform(MK,0,0,MK,0,0);x.drawImage(mapBase(),0,0);if(AREA.on){/* land nobody has been to yet is blank paper */x.save();x.beginPath();x.rect(23,23,MW-46,MH-46);x.clip();coverMap(x,mX(-GO),mY(-GO),96*MS,!game.mapOpen||!game.me||game.me.c.mapW>.8);x.restore()}
  const cl=(v: number,a: number,b: number)=>clamp(v,a,b),pin=(p: THREE.Vector3,c: string,l: string,b: boolean)=>mapPin(x,cl(mX(p.x),40,MW-40),cl(mY(p.z),56,MH-40),c,l,b);
- if(game.thomas){const p=game.thomas.pos,px=mX(p.x),py=mY(p.z);x.fillStyle='#f4a04f';x.strokeStyle='#3a2342';x.lineWidth=2.5;x.beginPath();x.moveTo(px-8,py-4);x.lineTo(px-6,py-14);x.lineTo(px-1,py-7);x.lineTo(px+1,py-7);x.lineTo(px+6,py-14);x.lineTo(px+8,py-4);x.arc(px,py,8.5,0,Math.PI);x.closePath();x.fill();x.stroke();
+ if(game.thomas&&game.thomas.pos.x<900){const p=game.thomas.pos,px=mX(p.x),py=mY(p.z);x.fillStyle='#f4a04f';x.strokeStyle='#3a2342';x.lineWidth=2.5;x.beginPath();x.moveTo(px-8,py-4);x.lineTo(px-6,py-14);x.lineTo(px-1,py-7);x.lineTo(px+1,py-7);x.lineTo(px+6,py-14);x.lineTo(px+8,py-4);x.arc(px,py,8.5,0,Math.PI);x.closePath();x.fill();x.stroke();
   x.font=mapFont(13,800);x.fillStyle='#3a2342';x.textAlign='center';x.fillText('Thomas',px,py+22)}
  for(const b of game.bots)if(b.c&&b.c.g.parent)pin(b.pos,(b.app&&b.app.topC)||'#ffc93c',b.name||'Friend',false);
  if(game.mark){const px=mX(game.mark.x),py=mY(game.mark.z);x.save();x.translate(px,py);x.strokeStyle='#3a2342';x.lineWidth=3;x.fillStyle='#e8505b';
   x.beginPath();x.moveTo(0,0);x.lineTo(0,-30);x.stroke();x.beginPath();x.moveTo(0,-30);x.lineTo(18,-24);x.lineTo(0,-17);x.closePath();x.fill();x.stroke();
   x.fillStyle='rgba(232,80,91,.25)';x.beginPath();x.ellipse(0,0,9,4,0,0,7);x.fill();x.restore()}
  if(game.me){pin(game.me.pos,game.P.app.topC||'#ffc93c','You',true)}
- x.font=mapFont(14,800);x.fillStyle='rgba(58,35,66,.7)';x.textAlign='center';x.textBaseline='middle';x.fillText(game.mark?'Tap your flag to take it away':'Tap the map to drop a marker',MCX,MH-36);
+ x.font=mapFont(14,800);x.fillStyle='rgba(58,35,66,.7)';x.textAlign='center';x.textBaseline='middle';x.fillText(game.mark?'Tap your flag to take it away':AREA.on&&!allPainted()?'Explore to paint in the map. Tap it to drop a marker':'Tap the map to drop a marker',MCX,MH-36);
  mapTex.needsUpdate=true}
 /* map marker: tap the paper to plant a flag; an arrow by your feet points the way and it clears when you get there */
 game.mark=null;
