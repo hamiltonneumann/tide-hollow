@@ -59,9 +59,11 @@ export function syncHouseItem(){if(!game.island||game.island.title)return;const 
 /* hamilton: the suit waits until the mayor has built the town hall and a home and has tried a town hall meeting */
 export function mayorSuit(){return!!game.island&&!(game.P.ward.shirt||[]).includes('buttonup')&&roleOf(myId())==='mayor'&&!!game.P.gotKit&&!!game.townhall&&!!game.houses[myId()]&&!vacantHome(myId())&&!!game.P.hallTried}
 export function mayorNeedsHouse(){if(!game.island||roleOf(myId())!=='mayor'||!game.civic.th)return false;const m=myMember();return!m.house&&!m.ready}
-export function mayorNeedsTH(){return!!game.island&&roleOf(myId())==='mayor'&&!game.civic.th&&!game.civic.thReady&&!mayorNeedsDock()}
-/* the first thing a new mayor builds (hamilton 2026-12-24): no dock, no ship, no exploring. A dock dug up later comes back from the town hall instead */
-export function mayorNeedsDock(){return!!game.island&&roleOf(myId())==='mayor'&&game.civic.dock===null&&!game.civic.th&&!game.civic.thReady}
+export function mayorNeedsTH(){return!!game.island&&roleOf(myId())==='mayor'&&!game.civic.th&&!game.civic.thReady}
+/* then the dock (hamilton 2026-12-24: the town hall and learning to build come before it): no dock, no ship, no exploring */
+export function mayorNeedsDock(){return!!game.island&&roleOf(myId())==='mayor'&&!!game.civic.th&&game.civic.dock===null}
+/* has anything been built here yet besides the town hall? Any permit counts, so does a home or a decoration */
+export function hasBuilt(){return game.gOv.size>0||game.treeEd.add.length>0||game.treeEd.rm.length>0||game.fenceMap.size>0||(game.civic.objs||[]).length>0||!!myMember().house}
 /* one place for messages to the island: the live server, or a stand-in for the offline demo */
 export function srv(o: any){if(o.op==='add'&&(o.t==='obj'||o.t==='note'))o.id=(o.t==='obj'?'o':'n')+Date.now().toString(36)+Math.random().toString(36).slice(2,5).padEnd(3,'0');/* named here, so it's the same thing on both sides after a lost connection */
  if(NET.away){/* the host, offline for a moment: it happens here now, and on the island once they're back */if(o.t==='hall'){toast('Town meetings have to wait until you\'re back online');return}NET.send(o);if(o.t==='folk'){if(o.op!=='chat')toast('They\'ll get back to you once you\'re online again')}else localSrv(o);return}
