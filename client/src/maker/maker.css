@@ -37,3 +37,4 @@ html.making #toasts{top:56px;z-index:30}
 #mkBody .mkchips button{flex:none;white-space:nowrap;padding:6px 12px;min-height:36px}
 
 .mkware{display:flex;align-items:center;gap:6px;font-weight:700;font-size:13px}.mkware b{flex:1;min-width:0;line-height:1.1}#mk .mkware input{width:62px;min-height:32px;padding:3px 6px;flex:none}#mk .mkware button{min-height:32px;padding:0 9px;flex:none}.mkware.sub{justify-content:flex-end;margin-top:-4px}#mk .mkware.sub input{width:50px}
+.mkl>.going{animation:mkGoing .7s ease-in-out infinite alternate}@keyframes mkGoing{from{opacity:.75}to{opacity:.35}}

@@ -32,6 +32,7 @@ import { setCivic } from '../world/fence';
 import { INAME } from '../ui/icons';
 import { ITEM_ID, ID_ITEM, EMOTES, REACTS } from '../entities/actions';
 import type { Member } from '../core/types';
+import { showLoad } from '../ui/loading';
 import { AREA } from '../area/state';
 import { arrived, greet } from '../area/explore';
 import { boatMsg, passenger } from '../area/boats';
@@ -63,8 +64,9 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
    if(!mvd&&!L.moving&&dt<.1)return}
   const ox=game.indoor?game.RM!.x:0,oz=game.indoor?game.RM!.z:0;this.ws.send(encodeMove(game.me.pos.x-ox,game.me.pos.z-oz,game.me.yaw,vx,vz));/* 12 bytes */Object.assign(L,{x:game.me.pos.x,z:game.me.pos.z,yaw:game.me.yaw,t:n,moving:mvd,vx,vz})},
  close(){const w=this.ws;this.ws=null;if(w)try{w.close(1000,'leave')}catch(e: any){}},
- connect(code: string,name: string,area=''){this.close();this.code=code;this.area=area;this.last={x:0,z:0,yaw:0,t:0,vx:0,vz:0};$('#title').classList.add('hide');name=name||(DB.islands()[code]||{}).name;if(!area)toast('Rowing to '+(name||'the island')+'…');
+ connect(code: string,name: string,area=''){this.close();this.code=code;this.area=area;this.last={x:0,z:0,yaw:0,t:0,vx:0,vz:0};$('#title').classList.add('hide');name=name||(DB.islands()[code]||{}).name;if(!area){const say='Rowing to '+(name||'the island')+'…';if(game.mode==='title')showLoad(say);else toast(say)}
   const ws=new WebSocket(roomUrl(code,area));ws.binaryType='arraybuffer';this.ws=ws;
+  if(game.mode==='title')setTimeout(()=>{if(ws!==this.ws||game.mode!=='title')return;this.close();toast('The island is taking too long to answer. Try again.');showTitle()},30000);/* never stuck on the loading screen */
   ws.onopen=()=>ws.send(JSON.stringify({t:'hello',...(canUnzip?{gz:1}:{}),home:myHome(),tzo:-new Date().getTimezoneOffset(),eq:game.P.eq?ITEM_ID[game.P.eq]:0,token:this.token,name:game.P.username||'New islander',app:game.P.app,level:game.P.level,xp:game.P.xp}));
   let hold: any[]|null=null,doc: any=null;/* while an area unpacks, whatever arrives after it waits its turn */
   const got=(d: any)=>{if(ws!==this.ws)return;if(hold){hold.push(d);return}
