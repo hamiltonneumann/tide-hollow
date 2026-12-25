@@ -62,7 +62,10 @@ export function placeMyMailbox(){if(!mailbox)return;const h=vacantHome(myId())?n
  const mc=(h&&h.mail)||'#2ec4b6';for(const k of[1,2]){const o=mailbox.g.children[k];if(o&&o.material&&o.material.color)o.material.color.set(mc)}}
 /* an element's box in game coordinates (the game is turned sideways on portrait phones) */
 export function appRect(el: any){const r=el.getBoundingClientRect(),a=$('#app').getBoundingClientRect();if(Math.abs(a.width-gW())<2)return{left:r.left-a.left,top:r.top-a.top,right:r.right-a.left,bottom:r.bottom-a.top};return{left:el.offsetLeft,top:el.offsetTop,right:el.offsetLeft+el.offsetWidth,bottom:el.offsetTop+el.offsetHeight}}
-export function updateHouses(dt: number){flushToasts();if(!game.me)return;let hbs: ReturnType<typeof appRect>[]|null=null;/* measured only when a label is about to show: asking makes the browser lay the page out */
+/* while you're placing something, small words under it all say what a tap does, or why it can't go there (hamilton 2026-12-24) */
+let hintNow='';
+function placeHint(){const h=game.hp,t=h&&game.mode==='play'&&!game.paused&&!game.hall?h.ok?(game.touchMode?'Tap':'Click')+' to confirm':h.why||'':'';if(t===hintNow)return;hintNow=t;const e=$('#placeHint');if(t)e.textContent=t;e.classList.toggle('no',!!h&&!h.ok);e.classList.toggle('hide',!t)}
+export function updateHouses(dt: number){flushToasts();placeHint();if(!game.me)return;let hbs: ReturnType<typeof appRect>[]|null=null;/* measured only when a label is about to show: asking makes the browser lay the page out */
  /* walking up to a house (hamilton 2026-12-06): its owner's name pops up above YOUR head; only the closest house, within a few steps */
  let nearH=null,nd=6.2;for(const h of allHomes()){const d=Math.hypot(h.x-game.me.pos.x,h.z-game.me.pos.z);if(d<nd){nd=d;nearH=h}}
  for(const h of[...allHomes(),...(game.townhall?[game.townhall]:[])]){const free=!(game.P.eq==='camera')&&!game.hall&&game.mode==='play'&&!game.paused,on=free&&(h.townhall?Math.hypot(h.x-game.me.pos.x,h.z-game.me.pos.z)<12:h===nearH);

@@ -126,11 +126,16 @@ test('placing the dock with one thumb still walking: lifting that thumb always s
   const stick = page.locator('#stickL'), dragging = () => page.evaluate(() => (window as any).thDebug.game.hp?.drag?.id ?? 0);
   await page.evaluate(() => { (window as any).thDebug.game.P.inv[0] = 'dock'; }); await page.keyboard.press('Digit1');
   await expect.poll(() => page.evaluate(() => (window as any).thDebug.game.hp?.kind)).toBe('dock');
+  // small words say what a tap does, or why the dock can't go there
+  const hint = page.locator('#placeHint'), aim = (x: number) => page.evaluate((x) => { const g = (window as any).thDebug.game; g.hp.tx = x; g.hp.tz = g.DOCK0.z; g.hp.rot = 0; }, x), shore = await page.evaluate(() => (window as any).thDebug.game.DOCK0.x);
+  await aim(shore); await expect(hint).toHaveText(/^(Tap|Click) to confirm$/); await page.screenshot({ path: 'test-results/place-hint.png' });
+  await aim(0); await expect(hint).not.toContainText('confirm'); await expect(hint).toBeVisible();
   for (const last of ['pointerup', 'pointercancel']) {
     await touch('pointerdown', 11, 80, 250); await touch('pointermove', 11, 40, 250); await expect(stick).toBeVisible();
     await touch('pointerdown', 12, 300, 200); await touch('pointermove', 12, 250, 200); expect(await dragging()).toBe(12); // the other finger drags the dock
     await touch(last, 11, 40, 250); await expect(stick).toBeHidden(); expect(await dragging()).toBe(12); // no more walking, and the dock is still in hand
     await touch('pointerup', 12, 250, 200); expect(await dragging()).toBe(0);
   }
+  await page.keyboard.press('KeyQ'); await expect(hint).toBeHidden(); // put away
   expect(errors).toEqual([]); await ctx.close();
 });
