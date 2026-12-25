@@ -37,5 +37,7 @@ export async function callTrip(page: Page, id: string) {
 export const isle = (name: string) => ({ ...startDoc('meadow', name, 96), ...camp(name) });
 /** Once the sailing is done (a camp has no sea, so there you just appear). */
 export const landed = (page: Page, title: string) => expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return D.AREA.on && D.game.mode === 'play' ? D.AREA.doc.name : ''; }), { timeout: 90_000 }).toBe(title);
+/** Back on your own island, once the ship has brought you in and you can walk about. */
+export const atHome = (page: Page) => expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return !D.AREA.on && !!D.game.dock && D.game.mode === 'play'; }), { timeout: 120_000 }).toBe(true);
 /** Leaves an area through the settings. */
 export async function goHome(page: Page) { await page.click('#bSettings'); await page.click('#setHome'); }

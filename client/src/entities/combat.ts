@@ -619,13 +619,18 @@ function barTick(){for(const f of hittable()){const show=f.st!=='dead'&&f.hp<f.o
  let e=$('#enBar');if(!e){e=document.createElement('div');e.id='enBar';e.innerHTML='<b></b>';$('#app').appendChild(e)}const me=game.me;
  if(!me||game.mode!=='play'||(ME.en>=TUNE.enMax&&!ME.tired)){e.classList.add('hide');return}V.set(me.pos.x,me.pos.y+2.2,me.pos.z).project(cam);
  e.classList.remove('hide');e.classList.toggle('tired',ME.tired);e.style.left=(V.x*.5+.5)*gW()+'px';e.style.top=(-V.y*.5+.5)*gH()+'px';const p=Math.max(0,ME.en)/TUNE.enMax;e.style.setProperty('--p',(p*100).toFixed(1));e.style.setProperty('--c',energyColor(p))}
+/** What's on your back: the sheaths show while you own the blades, for everyone. kat: which special blade, if it's one of those. */
+function sheaths(){const all=[...game.P.inv,...(game.P.packInv||[])],one=all.includes('sword')||all.includes('dual'),sp=SPECIAL_BLADES.filter(k=>all.includes(k)),was=String(game.P.app.kat||''),kat=sp.includes(game.P.eq||'')?game.P.eq!:BLADE[game.P.eq||'']?'':sp.includes(was)?was:one?'':sp[0]||'';return{kat,own:one||sp.length>0,own2:all.includes('dual')}}
+/** Your look is saved and goes with you from island to island, but your blades don't: this makes it match your pockets. True if it changed. */
+export function wearBlades(): boolean{const a=game.P.app,{kat,own,own2}=sheaths();if(String(a.kat||'')===kat&&!!a.sword===own&&!!a.dual===own2)return false;a.kat=kat;a.sword=own;a.dual=own2;return true}
+export function sendLook(){NET.send({t:'look',app:game.P.app,name:game.P.username})}
 export function combatTick(dt: number,raw=dt){for(const f of hittable()){if(f.fl>0){f.fl-=raw;if(f.fl<=0)unflash(f)}
   if(f.block>0){f.block-=dt;if(f.block<=0){f.block=0;f.cd=0;f.chain=1+(Math.random()<.5?1:0)}}}/* guard down: straight into a counter */bitTick(dt);weaponClock();
  const code=AREA.on&&game.island&&game.mode!=='title'&&game.mode!=='maker'?'area:'+AREA.id+':'+AREA.rev:null;if(code!==campOf){if(code)spawnArea(code);else clearFoes()}/* home islands are peaceful: enemies only live in areas (hamilton) */
  arcTick(dt);const me=game.me;
  if(me&&game.mode==='play'&&ME.ko<=0){const c=me.c;
-  const all=[...game.P.inv,...(game.P.packInv||[])],one=all.includes('sword')||all.includes('dual'),sp=SPECIAL_BLADES.filter(k=>all.includes(k)),was=String(game.P.app.kat||''),kat=sp.includes(game.P.eq||'')?game.P.eq!:BLADE[game.P.eq||'']?'':sp.includes(was)?was:one?'':sp[0]||'',own=one||sp.length>0,own2=all.includes('dual');/* the sheaths show while you own the blades, for everyone */
-  if(c.swBack&&(c.swBack.visible!==own||(c.swBack2&&c.swBack2.visible!==own2)||(c.kat||'')!==kat)){c.swBack.visible=own;if(c.swBack2)c.swBack2.visible=own2;setBlade(c,kat);game.P.app.kat=kat;game.P.app.sword=own;game.P.app.dual=own2;NET.send({t:'look',app:game.P.app,name:game.P.username})}
+  const {kat,own,own2}=sheaths();
+  if(c.swBack&&(c.swBack.visible!==own||(c.swBack2&&c.swBack2.visible!==own2)||(c.kat||'')!==kat)){c.swBack.visible=own;if(c.swBack2)c.swBack2.visible=own2;setBlade(c,kat);wearBlades();sendLook()}
   const bl=BLADE[game.P.eq||'']&&!isBroken(game.P.eq)?game.P.eq:null,want=!!bl&&!game.indoor&&!c.swim&&!me.cl;
   if(want&&c.swD&&c.wk!==bl)sheathe(true);/* switching blades: put one away, out comes the other */
   if(want&&!c.swD)drawSword();else if(!want&&c.swD)sheathe(game.indoor||c.swim||!!me.cl);
