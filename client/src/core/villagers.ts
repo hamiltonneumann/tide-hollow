@@ -2,6 +2,7 @@
 // words: how friendship grows, who says yes, what they ask for, and when they leave. Plain data and arithmetic with no
 // imports from the scene, because the room server (server/src/index.js) and the offline demo (net/offline.ts) both run it.
 import { FISH } from './fish';
+import { FINDS } from './finds';
 
 /** The most villagers an island has room for. */
 export const FOLK_MAX = 7;
@@ -59,11 +60,25 @@ export const folkId = (area: string, npc: string): string => 'v_' + num(area + '
 export const FOLK_ID = /^v_[a-z0-9]{1,10}$/;
 
 /* ---------- what they ask for ---------- */
+/** Coins, as something to ask for. */
+export const COINS = 'coins';
 const EASY_FISH = FISH.filter(f => f.rar === 'common').map(f => 'f:' + f.k);
-/** Fruit for anyone; a fish now and then for someone who can catch one. Never the same thing twice running. */
+/** Weapons anyone can buy again without saving up for ages. Nothing a player couldn't replace belongs here. */
+const GEAR = ['dagger', 'sword', 'cutlass', 'katana', 'bow'];
+/** What people ask for, by kind, and how often each kind comes up. Only treasures that turn up all the time. */
+const WANTS: { odds: number; fish?: boolean; of: Want[] }[] = [
+  { odds: 3, of: [1, 2, 3].map(n => ({ k: 'fruit', n })) },
+  { odds: 4, of: FINDS.filter(f => f.w >= 3).flatMap(f => (f.w >= 8 ? [1, 2, 3] : [1]).map(n => ({ k: 't:' + f.k, n }))) },
+  { odds: 3, of: [10, 15, 20, 25, 30, 40].map(n => ({ k: COINS, n })) },
+  { odds: 3, of: GEAR.map(k => ({ k, n: 1 })) },
+  { odds: 3, fish: true, of: EASY_FISH.map(k => ({ k, n: 1 })) },
+];
+/** Something a player could have on them, picked at random (hamilton 2026-12-25): fruit, a treasure, coins, a weapon, or a fish
+    for someone who can catch one. Never the same kind twice running. */
 export function pickWant(rnd: () => number, fisher: boolean, last?: Want | null): Want {
-  const pool: Want[] = [1, 2, 3].map(n => ({ k: 'fruit', n })); if (fisher) for (const k of EASY_FISH) pool.push({ k, n: 1 });
-  const fresh = pool.filter(w => !last || w.k !== last.k || w.n !== last.n); return fresh[Math.min(fresh.length - 1, Math.floor(rnd() * fresh.length))];
+  const kinds = WANTS.filter(w => (fisher || !w.fish) && !w.of.some(q => q.k === last?.k)), at = (n: number) => Math.min(n - 1, Math.floor(rnd() * n));
+  let r = rnd() * kinds.reduce((s, w) => s + w.odds, 0); const kind = kinds.find(w => (r -= w.odds) < 0) || kinds[0];
+  return { ...kind.of[at(kind.of.length)] };
 }
 
 /* ---------- would they move? ---------- */
@@ -87,19 +102,19 @@ export const PERSON: Record<string, Person> = {
     early: 'Aw, that\'s so sweet! Let\'s get to know each other first, though.', maybe: ['Eek, I nearly said yes! Ask me again after one more little favour.', 'So tempting! I just need a bit longer to think.'], yes: 'Really?! YES! I\'ll pack right now! See you on your island!',
     home: ['Good morning, sunshine! Even if it isn\'t morning!', 'I waved at a crab today. It waved back!', 'I\'ve named every tree here. That one is Gerald.', 'Living here is like a holiday that never ends!', 'I made up a song about the dock. It goes: dock, dock, dock!', 'You look like you could use a high five!'],
     roof: 'Sleeping under the stars is an adventure! A house would be lovely too, though.', low: ['Oh... hi. I was starting to think you\'d forgotten me.', 'I\'ve been a bit lonely lately. Maybe I should move on.'], gift: 'Close your eyes and hold out your hands! I found something amazing, and it\'s for YOU!' },
-  grump: { n: 'Grumpy', ask: ['Hmph. If you must do something useful, bring me {want}.', 'My back hurts. {want} would help. Don\'t ask how.'], thanks: ['Hmph. It\'ll do. ...Thank you.', 'About time. It\'s exactly right, actually.'],
+  grump: { n: 'Grumpy', ask: ['Hmph. If you must do something useful, bring me {want}.', 'My back hurts, and {want} would help. Don\'t ask how.'], thanks: ['Hmph. It\'ll do. ...Thank you.', 'About time. It\'s exactly right, actually.'],
     early: 'Move in with a stranger? In this economy? No.', maybe: ['Hmph. I\'ll think about it. Don\'t rush me.', 'Not today. My knee says it\'s going to rain.'], yes: 'Fine. FINE. But I\'m bringing my own chair, and nobody sits in it.',
     home: ['Too much sun. Yesterday there was too much shade.', 'Those waves were at it all night. Whoosh, whoosh, whoosh.', 'I\'m not smiling. That\'s just my face.', 'Back in my day, islands were bigger. And quieter.', 'Someone said good morning to me. The nerve.', 'This place is... tolerable. Don\'t tell anyone I said so.'],
     roof: 'I slept on a root last night. A ROOT. Where\'s my house?', low: ['Oh, so you do still live here.', 'I\'ve had my bag half packed for days. Not that you\'d notice.'], gift: 'Here. It was cluttering up the place. Don\'t make a fuss about it.' },
-  sleepy: { n: 'Sleepy', ask: ['*yawn* I\'d get up for {want}. Maybe.', 'I dreamt you brought me {want}. Was it a dream?'], thanks: ['Mmm, lovely. I\'ll have it after my nap.', 'You\'re so kind. Wake me if you need anything. Or don\'t.'],
+  sleepy: { n: 'Sleepy', ask: ['*yawn* I\'d get up for {want}. Maybe.', 'I dreamt you brought me {want}. Was it a dream?'], thanks: ['Mmm, lovely. I\'ll enjoy it after my nap.', 'You\'re so kind. Wake me if you need anything. Or don\'t.'],
     early: 'Moving sounds like a lot of... zzz... a lot of work.', maybe: ['Let me sleep on it. I sleep on everything.', 'Mmm, maybe. Ask me when I\'m more awake.'], yes: 'Does your island have hammocks? Never mind. Yes. I\'ll bring my pillow.',
     home: ['Five more minutes...', 'The best thing about sand is that it\'s already bed-shaped.', 'I\'m not asleep. I\'m resting my eyes while walking.', 'I counted sheep last night. One of them said hello.', 'Is it bedtime? It feels like bedtime.', 'I found a new napping spot. That makes eleven.'],
     roof: 'I can sleep anywhere, but a bed with a roof over it... mmm.', low: ['I had a sad dream. You weren\'t in it.', 'Maybe I\'d sleep better somewhere else.'], gift: 'I woke up holding this. No idea where it came from. You have it.' },
-  sporty: { n: 'Sporty', ask: ['Big training day! I need {want} to keep me going!', 'Race you! Winner gets {want}. I win, so go and fetch it!'], thanks: ['Power up! You\'re a champ!', 'That\'s what I call teamwork!'],
+  sporty: { n: 'Sporty', ask: ['Big training day! I need {want} to keep me going!', 'Race you! Winner gets {want}. I win, so pay up!'], thanks: ['Power up! You\'re a champ!', 'That\'s what I call teamwork!'],
     early: 'Whoa, slow down! You have to warm up before the big jump!', maybe: ['Good try! One more lap and ask me again!', 'So close! Show me that team spirit one more time!'], yes: 'You\'re on! I\'ll race you there! Three, two, one, GO!',
     home: ['I\'ve run round the whole island twice today!', 'Did you know jumping twice makes you flip? I taught myself that!', 'That sand is brilliant for the legs!', 'Push-ups with me? No? Tomorrow, then!', 'I raced a butterfly. It cheated.', 'Never skip breakfast. Or second breakfast.'],
     roof: 'Camping toughens you up! But even champions need a front door.', low: ['It\'s no fun playing on a team of one.', 'I might be up for a transfer. Just saying.'], gift: 'First prize! I won this ages ago, and you deserve it more than I do!' },
-  posh: { n: 'Fancy', ask: ['One simply must have {want} with afternoon tea.', 'Be a dear and find me {want}, would you?'], thanks: ['Exquisite! You have marvellous taste.', 'Darling, you shouldn\'t have! But I\'m glad you did.'],
+  posh: { n: 'Fancy', ask: ['One simply must have {want} before afternoon tea.', 'Be a dear and find me {want}, would you?'], thanks: ['Exquisite! You have marvellous taste.', 'Darling, you shouldn\'t have! But I\'m glad you did.'],
     early: 'Darling, we\'ve barely been introduced!', maybe: ['I shall consult my diary. Do ask again.', 'Perhaps. A person of quality is never hasty.'], yes: 'An island residence! How very chic. I accept. Do mind the hat boxes.',
     home: ['The sea view is simply divine this evening. Or morning. Whichever it is.', 'I\'ve decided to call the beach "the promenade".', 'Sand in one\'s shoes is terribly fashionable this season.', 'I do hope there\'s to be a ball at the town hall.', 'Pinkies up, darling. Always.', 'That cat has remarkable poise.'],
     roof: 'A house, darling. With walls. I\'ve been sleeping on my luggage.', low: ['One does begin to feel overlooked.', 'I\'ve had an invitation from elsewhere. I may accept it.'], gift: 'A little something from my private collection. Wear it, use it, adore it.' },
@@ -107,11 +122,11 @@ export const PERSON: Record<string, Person> = {
     early: 'Oh! Um. I don\'t really know you very well yet...', maybe: ['I want to. I\'m just a bit nervous. Ask me again?', 'M-maybe. New places are scary.'], yes: 'You really want me there? ...Okay. Yes. I\'d like that a lot.',
     home: ['Oh! Hello. I was just talking to this flower.', 'I like it here. It\'s quiet in the good way.', 'I practised saying hello today. Hello!', 'I drew a picture of the island. Maybe I\'ll show you one day.', 'The crickets are good listeners.', 'You\'re easy to talk to.'],
     roof: 'I don\'t want to be a bother, but... it does get cold at night without a house.', low: ['It\'s okay if you\'re busy. I understand.', 'I thought maybe you didn\'t want me here any more...'], gift: 'I, um... I\'ve been saving this for someone special. It\'s you. Here.' },
-  foodie: { n: 'Foodie', ask: ['My stomach is singing, and the song is called {want}.', 'I\'m writing a recipe, and all I\'m missing is {want}!'], thanks: ['Mmmf! Fank you! So good!', 'You\'ve just made my belly very happy!'],
+  foodie: { n: 'Foodie', ask: ['I\'d swap my very last biscuit for {want}!', 'I want {want} even more than second breakfast!'], thanks: ['Ooh, delicious! I mean, delightful! Thank you!', 'This calls for a celebration snack!'],
     early: 'Let\'s share a few snacks before we share an island!', maybe: ['Hmm, let me chew it over. Get it? Chew?', 'It needs to simmer a little longer. Ask again soon!'], yes: 'An island with fruit growing on the trees? I\'m in! Dinner\'s at mine!',
     home: ['Do you think clouds taste like cream?', 'I\'ve planned breakfast, lunch, and three secret lunches.', 'Everything tastes better by the sea.', 'I tried a coconut. The outside bit is not the good bit.', 'Snack break! It\'s always snack break.', 'If you smell something delicious, that\'s my next idea.'],
     roof: 'No house means no kitchen, and no kitchen is an emergency!', low: ['My snack jar is empty. So is my heart.', 'I hear other islands have better pantries...'], gift: 'I found this at the bottom of my picnic basket. It isn\'t food, so it\'s yours!' },
-  dreamer: { n: 'Dreamy', ask: ['The stars told me you\'d bring me {want}.', 'If I had {want}, I\'d paint its portrait first.'], thanks: ['It\'s beautiful. I\'ll remember this moment.', 'You have a kind sort of glow, you know.'],
+  dreamer: { n: 'Dreamy', ask: ['The stars told me you\'d bring me {want}.', 'If I had {want}, I\'d write a poem about it tonight.'], thanks: ['It\'s beautiful. I\'ll remember this moment.', 'You have a kind sort of glow, you know.'],
     early: 'Our stories have only just begun. Let\'s turn a few more pages.', maybe: ['The wind hasn\'t made up its mind. Neither have I.', 'I\'ll ask the moon tonight. Ask me again.'], yes: 'I saw an island in a dream once, and you were on it. Yes. I\'ll come.',
     home: ['Every shell has a bit of the sea\'s diary in it.', 'I wonder what the fish think of us.', 'I saw a cloud shaped like a smaller cloud.', 'If you stand still, you can hear the grass gossiping.', 'Some days I feel like a lighthouse.', 'The horizon and I had a long talk.'],
     roof: 'The sky is a fine ceiling, but it leaks.', low: ['I\'ve been watching the ships go by. One of them might be mine.', 'Even the tide goes out when nobody visits.'], gift: 'This washed up in a dream, and it was still here when I woke. It has your name on it.' },
