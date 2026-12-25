@@ -1,4 +1,6 @@
 /* Rooms (phase 2 split from main.ts, code moved verbatim): going inside a home, room layouts, the town hall's inside, photos and mail. */
+import { homeRoom, openUp, placeProp } from '../town/village';
+import { homeSeat } from '../town/villagers';
 import * as THREE from 'three';
 import { mulberry, $, esc, clamp, hash, lerp } from '../core/util';
 import { tm, mesh, addOutline } from '../render/materials';
@@ -68,7 +70,7 @@ export function buildRoom(){if(game.roomG)return game.roomG;const g=new THREE.Gr
 
 /* hip pivot sits this far above the seat top */
 export function seatNear(){if(!game.me)return null;let b: any=null,bd=1.35;for(const p of game.seatSpots){if(!p.room.parent)continue;const d=Math.hypot(p.x-game.me.pos.x,p.z-game.me.pos.z);if(d<bd&&!seatTaken(p)){bd=d;b=p}}return b}
-export function seatTaken(p: any){return game.bots.some(b=>b.sit===p)||(game.thomas&&game.thomas.sit===p)}
+export function seatTaken(p: any){return game.bots.some(b=>b.sit===p)||(game.thomas&&game.thomas.sit===p)||homeSeat()===p}
 export function sitAt(p: any){if(!game.me||game.me.c.act)return;if(game.P.eq)equip(null);game.me.sit=p;game.me.sc={a:0,p:0};game.me.pos.set(p.x,game.me.pos.y,p.z);game.me.yaw=p.yaw;game.me.wx=game.me.wz=0;game.me.c.emote={k:'sit',t:0,seat:p.y,lie:!!p.lie};NET.fx(6,0);tapSound()}
 export function standUp(){if(!game.me||!game.me.sit)return;const p=game.me.sit;game.me.sit=null;game.me.pos.x=p.x+Math.sin(p.yaw)*.62;game.me.pos.z=p.z+Math.cos(p.yaw)*.62;if(game.me.c.emote&&game.me.c.emote.k==='sit')game.me.c.emote=null;game.me.by=undefined}
 /* ---------- the town hall inside: just a layout of FURN pieces ----------
@@ -130,9 +132,10 @@ export const NPC_ROOMS: Record<string, any>={thomas:[['bed',-2.9,-3.6,0,{quilt:'
  ['fishPainting',-2.9,-4.98,0,{y:2.05}],['window',1.1,-4.98,0,{y:2.1}],['bookshelf',3.6,-4.55,0],['dresser',-4.6,.4,Math.PI/2],['plant',-4.3,3.6,0,{s:.8}],
  ['armchair',2.9,-.6,-.7,{color:'#e8705b'}],['sideTable',3.95,-1.7],['teacup',3.95,-1.7,0,{y:.65,color:'#bfe9a8'}],['floorLamp',4.3,.7],['rugRect',-2.9,-1.4,0,{w:2.6,d:1.7}],['roundRug',1.2,.8,0,{r:1.7,c1:'#f4a04f',c2:'#7cc7c0',c3:'#fffaf0'}]]};
 export let decorG: any=null,decorCols: any[]=[];
+export const decorRoom=(): THREE.Group|null=>decorG;
 export function roomDecor(h: any){if(decorG){scene.remove(decorG);for(const c of decorCols){const i=game.colliders.indexOf(c);if(i>=0)game.colliders.splice(i,1)}game.seatSpots=game.seatSpots.filter(p=>p.room!==decorG);decorG=null;decorCols=[]}
- const L=h&&h.npc&&NPC_ROOMS[h.npc];if(!L)return;const g=new THREE.Group();g.position.set(ROOM.x,ROOM.y,ROOM.z);
- for(const[id,x,z,ry,o]of L){const op={...(o||{})};const p=placeFurn(g,id,x,z,ry||0,op);if(op.s){p.obj.scale.setScalar(op.s);for(const c of p.cols)c.r*=op.s}decorCols.push(...p.cols)}
+ const v=h&&h.npc&&(game.civic.folk||{})[h.npc],L=h&&h.npc&&(NPC_ROOMS[h.npc]||v&&homeRoom(v.id,v.pers));if(!L)return;const g=new THREE.Group();g.position.set(ROOM.x,ROOM.y,ROOM.z);
+ for(const[id,x,z,ry,o]of L){const op={...(o||{})};const p=id.startsWith('p:')?placeProp(g,id.slice(2),x,z,ry||0,op):placeFurn(g,id,x,z,ry||0,op);if(op.s){p.obj.scale.setScalar(op.s);for(const c of p.cols)c.r*=op.s}decorCols.push(...p.cols)}
  furnTexture(g);addOutline(g);scene.add(g);decorG=g;game.colliders.push(...decorCols)}
 export function buildHall(){if(game.hallG)return game.hallG;const g=new THREE.Group(),R0=HALLR;g.position.set(R0.x,R0.y,R0.z);const W=R0.W,D=R0.D,H=4.2,cols: any[]=[];
  /* the shell: floor, striped walls over a teal wainscot (a room, not furniture) */
@@ -149,7 +152,7 @@ export function buildHall(){if(game.hallG)return game.hallG;const g=new THREE.Gr
  addOutline(g);g.userData.shut.visible=false;scene.add(g);game.hallG=g;game.hallCols=cols;return g}
 export function roomClamp(x: number,z: number){let rx=x-game.RM!.x,rz=z-game.RM!.z;const m=game.RM!.W/2-.45,door=Math.abs(rx)<(game.RM!.door||1.1);rx=clamp(rx,-m,m);rz=clamp(rz,-game.RM!.D/2+.45,door?game.RM!.D/2+.3:game.RM!.D/2-.45);return[game.RM!.x+rx,game.RM!.z+rz]}
 export function homeDoorNear(){if(!game.me||game.indoor)return null;for(const h of allHomes()){const id=Object.keys(game.houses).find(k=>game.houses[k]===h);if(id&&vacantHome(id))continue;const r=h.rot||0,dx=h.x+Math.sin(r)*2.1,dz=h.z+Math.cos(r)*2.1;if(Math.hypot(dx-game.me.pos.x,dz-game.me.pos.z)<1.5)return h}return null}
-export function homeName(h: Building){if(h.npc)return npcInfo(h.npc).name+'\'s house';const id=Object.keys(game.houses).find(k=>game.houses[k]===h);if(id===myId())return'Your house';const m=roles.members[id!];return((m&&m.name)||'Someone')+'\'s house'}
+export function homeName(h: Building){if(h.npc)return npcInfo(h.npc)?.what||'House';const id=Object.keys(game.houses).find(k=>game.houses[k]===h);if(id===myId())return'Your house';const m=roles.members[id!];return((m&&m.name)||'Someone')+'\'s house'}
 export let enterH: any=null;
 export function askEnter(h: any){enterH=h;$('#enT').textContent=homeName(h);$('#enP').textContent='Step inside? Walk back out through the door to leave.';openModal('mEnter')}
 $('#enGo').onclick=()=>{closeModals();if(enterH)enterHome(enterH)};
@@ -162,11 +165,11 @@ export function enterHome(h: TownHall | null){if(!h||game.indoor||!game.me||cove
 /* players see each other indoors (hamilton): each room has a small key (town hall 1, a home = its owner's id hashed), sent with fx 11.
    Indoors, moves go out room-local (Int16 can't hold x 1000); receivers put them back in that room's space and show the player only if they're in the same room */
 export function roomKey(h: any){if(!h)return 0;if(h.townhall)return 1;if(h.shop)return 2+(hash('shop:'+h.shop)%30000);let id=Object.keys(game.houses).find(k=>game.houses[k]===h);if(!id){const n=Object.keys(game.npcHouses).find(k=>game.npcHouses[k]===h);id=n?'npc:'+n:'x'}return 2+(hash('room:'+id)%30000)}
-export const roomOf=(k: number)=>k===1?HALLR:AREA.on?SHOPR:ROOM;
+export const roomOf=(k: number)=>k===1?HALLR:AREA.on||Object.values(game.npcHouses).some(h=>h.shop&&roomKey(h)===k)?SHOPR:ROOM;
 export function botRoomVis(b: Member){b.c.g.visible=(b.room|0)===(game.indoor?roomKey(game.indoor.h):0)}
 /* same room (or both outside) */
 export function botsRoomVis(){for(const b of game.bots)if(b.net)botRoomVis(b)}
-export function enterNow(h: any){game.RM=h.townhall?HALLR:ROOM;if(h.townhall){buildHall();localNpcNote();hallMapRefresh();for(const c of game.hallCols)if(!game.colliders.includes(c))game.colliders.push(c)}else buildRoom();roomDecor(h.townhall?null:h);moveIn(h,game.RM)}
+export function enterNow(h: any){if(h.shop){openUp(h);moveIn(h,SHOPR);return}game.RM=h.townhall?HALLR:ROOM;if(h.townhall){buildHall();localNpcNote();hallMapRefresh();for(const c of game.hallCols)if(!game.colliders.includes(c))game.colliders.push(c)}else buildRoom();roomDecor(h.townhall?null:h);moveIn(h,game.RM)}
 /* you're in: just inside the door, looking at the room */
 export function moveIn(h: any,R0: any){game.RM=R0;game.indoor={h,back:{x:game.me!.pos.x,z:game.me!.pos.z}};game.me!.pos.set(R0.x,R0.y,R0.z+R0.D/2-1.6);game.me!.yaw=Math.PI;game.me!.wx=game.me!.wz=0;game.me!.by=undefined;game.me!.sit=null;camF.on=false;view.camSnap=true;
   document.documentElement.classList.add('indoor');NET.fx(11,roomKey(h));NET.last.t=0;botsRoomVis()}

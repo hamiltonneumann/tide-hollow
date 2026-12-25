@@ -13,6 +13,9 @@ import { DB } from '../save/db';
 import { islandG } from '../world/island';
 import { renderHUD } from '../net/party';
 import { onFolk } from './villagers';
+import { shopBuilding, shopPaint } from './village';
+import { signFor } from '../area/shops';
+import { shopLook, shopOwner } from '../core/villagers';
 import { equip, bagOpen, renderBag } from '../ui/inventory';
 import { catPath } from '../entities/thomas';
 import { puff, toast } from '../entities/critters';
@@ -29,19 +32,21 @@ game.hall=null;
 game.hp=null;
 game.npcHouses={};
 /* NPC homes (hamilton 2026-12-06): the mayor builds them from New Constructions for NPCs on the island, Thomas first. Stored in the island's civic data */
-export const NPCS: Record<string, any>={thomas:{name:'Thomas',roof:'#2ec4b6',wall:'#ffe1a0',mail:'#f4a04f'}};
+export const NPCS: Record<string, any>={thomas:{name:'Thomas',roof:'#2ec4b6',wall:'#ffe1a0',mail:'#f4a04f',what:'Thomas\'s house'}};
 /** Whoever an NPC home is for: Thomas, or a villager (town/villagers.ts). */
-export function npcInfo(id: string): any{if(NPCS[id])return NPCS[id];const v=(game.civic.folk||{})[id];if(!v)return null;const h=hash('home'+id),C=HOME_COL;return{name:v.name,roof:C.roof[h%C.roof.length],wall:C.wall[(h>>4)%7],mail:C.mail[(h>>8)%C.mail.length]}}
+export function npcInfo(id: string): any{if(NPCS[id])return NPCS[id];const own=shopOwner(id);if(own){const v=(game.civic.folk||{})[own];if(!v||!v.job)return null;return{name:v.name,what:signFor(v.job,v.name),shop:own,trade:v.job,...shopPaint(v.job,shopLook((game.civic.npc||{})[id]?.v))}}const v=(game.civic.folk||{})[id];if(!v)return null;const h=hash('home'+id),C=HOME_COL;return{name:v.name,roof:C.roof[h%C.roof.length],wall:C.wall[(h>>4)%7],what:v.name+'\'s house',mail:C.mail[(h>>8)%C.mail.length]}}
 export const allHomes=()=>[...Object.values(game.houses),...Object.values(game.npcHouses)];
 /* the camera asks these (camera/camera.ts) */
-export function addNpcHome(id: string,h: any,pop: any){const n=npcInfo(id);if(!n||game.npcHouses[id])return;game.mapV++;const g=houseMesh(n.roof,false,n.wall);g.position.set(h.x,groundY(h.x,h.z),h.z);g.rotation.y=h.rot||0;islandG.add(g);
- const lab=document.createElement('div');lab.className='htag hide';lab.textContent=n.name+'\'s house';$('#app').appendChild(lab);(lab as any).y=g.position.y+4.55;
- const col={x:h.x,z:h.z,r:1.95,house:'npc:'+id};game.colliders.push(col);const mb=decoMailbox(h,n.mail);
- game.npcHouses[id]={g,lab,col,mb,x:h.x,z:h.z,rot:h.rot||0,roof:n.roof,wall:n.wall,npc:id};if(pop){placeSound('build');puff(h.x,h.z,'#ffc93c',22);puff(h.x+1,h.z+1,'#ffffff',12)}
+export function addNpcHome(id: string,h: any,pop: any){const n=npcInfo(id);if(!n||game.npcHouses[id])return;game.mapV++;const g=n.shop?shopBuilding(n.trade,shopLook(h.v),n.what):houseMesh(n.roof,false,n.wall);g.position.set(h.x,groundY(h.x,h.z),h.z);g.rotation.y=h.rot||0;islandG.add(g);
+ const lab=document.createElement('div');lab.className='htag hide';lab.textContent=n.what;$('#app').appendChild(lab);(lab as any).y=g.position.y+4.55;
+ const col={x:h.x,z:h.z,r:1.95,house:'npc:'+id};game.colliders.push(col);const mb=n.shop?null:decoMailbox(h,n.mail);
+ game.npcHouses[id]={g,lab,col,mb,x:h.x,z:h.z,rot:h.rot||0,roof:n.roof,wall:n.wall,npc:id,sig:npcSig(id),...(n.shop?{shop:n.shop,trade:n.trade,v:shopLook(h.v)}:{})};if(pop){placeSound('build');puff(h.x,h.z,'#ffc93c',22);puff(h.x+1,h.z+1,'#ffffff',12)}
  if(id==='thomas'&&game.thomas&&game.island)setTimeout(()=>{if(game.thomas&&game.island)game.thomas.path=catPath(game.island.seed)},400)}
+/* a shop is built again when its keeper changes trade, or somebody picks it up and gives it another look */
+const npcSig=(id: string)=>{const n=npcInfo(id),h=(game.civic.npc||{})[id];return n&&n.shop?[n.trade,n.what,h&&h.v,h&&h.x,h&&h.z,h&&h.rot].join():''};
 /* he starts dropping by his new home on his walks */
 export function removeNpcHome(id: string){const h=game.npcHouses[id];if(!h)return;if(game.indoor&&game.indoor.h===h)leaveHome(true);game.mapV++;islandG.remove(h.g);h.lab.remove();if(h.mb)islandG.remove(h.mb);const i=game.colliders.indexOf(h.col);if(i>=0)game.colliders.splice(i,1);delete game.npcHouses[id]}
-export function renderNpcHomes(pop: boolean){for(const id in game.npcHouses)if(!(game.civic.npc||{})[id])removeNpcHome(id);for(const id in game.civic.npc||{})addNpcHome(id,game.civic.npc![id],pop)}
+export function renderNpcHomes(pop: boolean){for(const id in game.npcHouses)if(!(game.civic.npc||{})[id]||game.npcHouses[id].sig!==npcSig(id))removeNpcHome(id);for(const id in game.civic.npc||{})addNpcHome(id,game.civic.npc![id],pop)}
 export function myId(){return NET.on?NET.pid:game.P.id}
 export function roleOf(id: string){if(!id)return'visitor';if(id===roles.owner)return'mayor';const m=roles.members[id];return m?m.role:'visitor'}
 export const isAdminMe=()=>{const r=roleOf(myId());return r==='mayor'||r==='co_mayor'};
