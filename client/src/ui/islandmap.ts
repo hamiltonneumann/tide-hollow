@@ -112,7 +112,7 @@ export function drawMap(){const x=mapCv.getContext('2d')!;x.setTransform(MK,0,0,
   x.beginPath();x.moveTo(0,0);x.lineTo(0,-30);x.stroke();x.beginPath();x.moveTo(0,-30);x.lineTo(18,-24);x.lineTo(0,-17);x.closePath();x.fill();x.stroke();
   x.fillStyle='rgba(232,80,91,.25)';x.beginPath();x.ellipse(0,0,9,4,0,0,7);x.fill();x.restore()}
  if(game.me){pin(game.me.pos,game.P.app.topC||'#ffc93c','You',true)}
- x.font=mapFont(14,800);x.fillStyle='rgba(58,35,66,.7)';x.textAlign='center';x.textBaseline='middle';x.fillText(game.mark?'Tap your flag to take it away':AREA.on&&!allPainted()?'Explore to paint in the map. Tap it to drop a marker':'Tap the map to drop a marker',MCX,MH-36);
+ x.font=mapFont(14,800);x.fillStyle='rgba(58,35,66,.7)';x.textAlign='center';x.textBaseline='middle';{const tip=game.mark?'Tap your flag to take it away':AREA.on&&!allPainted()?'Explore to paint in the map. Tap it to drop a marker':'Tap the map to drop a marker';/* a paper edge round the letters, as most lands are painted in from the bottom up */x.strokeStyle='rgba(247,232,193,.92)';x.lineWidth=7;x.lineJoin='round';x.strokeText(tip,MCX,MH-36);x.fillText(tip,MCX,MH-36)}
  mapTex.needsUpdate=true}
 /* map marker: tap the paper to plant a flag; an arrow by your feet points the way and it clears when you get there */
 game.mark=null;
