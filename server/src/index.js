@@ -91,7 +91,7 @@ export default {
         if (!pid) return json({ ok: false, error: 'signed out' }, 401);
         const n = clean(name, 20) || 'Island';
         const made = await sheets(env, 'createIsland', { name: n, owner_id: pid }), code = normCode(made.island_code);
-        // a new island has no dock: building it is the first thing Thomas asks of its mayor. If this fails, it simply starts with one
+        // a new island has no dock: Thomas asks its mayor for one after the town hall. If this fails, it simply starts with one
         await env.ISLAND.get(env.ISLAND.idFromName(WORLD + code)).fetch('https://island/new', { method: 'POST' }).catch(e => console.log('no fresh start for', code, e.message || e));
         return json({ ok: true, data: { ...made, name: n } });
       }
@@ -878,7 +878,7 @@ What is real in this game (only talk about these as real; for anything else, be 
 - Islands have grass, sand, a dock, trees and palm trees. You can swim a little way out, but the sea gets big fast.
 - You gave new players a backpack, then a stick (whack trees; it scares you, so they should put it away near you), a camera (take photos) and a map (tap it to plant a flag).
 - Each islander's mailbox sits in front of their house and sends photos to friends, or to you.
-- The mayor builds the dock first (you hand it over), then the town hall (you hand that over too), then their home. Meetings are held in front of the town hall to vote on islanders.
+- The mayor builds the town hall first (you hand it over), tries out a building permit, then builds the dock (you hand that over too), then their home. Meetings are held in front of the town hall to vote on islanders.
 - At the town hall, islanders pick up their one home under New Constructions, and Building Permits let them lay dirt, cobblestone, grass, sand or water and plant trees and palm trees. The shovel digs up anything placed, even homes, the town hall and the dock. Builders wear a yellow hard hat.
 - Players can chat, do emotes, and invite friends with the island code.
 - There is no fighting and there are no monsters on the island; it is peaceful.
