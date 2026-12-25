@@ -95,12 +95,14 @@ test('a new island starts with nothing on your back, whatever you carried on the
   const done = async () => { await page.click('#cDone'); await expect(page.locator('#custom')).toBeHidden({ timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 }); };
   await begin(); expect(await back()).toBe('intro,false,false,false'); await play(); await done();
   // a cutlass, as Sam gives it: now it shows
+  await page.evaluate(() => (window as any).thDebug.gainCoins(40));
   await page.evaluate(() => { (window as any).thDebug.game.P.inv[0] = 'cutlass'; }); await expect.poll(back).toMatch(/^play,true,true/);
   await page.locator('[data-go="leave"]').first().dispatchEvent('click'); await page.click('#bLeave');
   // the next island: gone on the beach, in the creator, and after it
   await begin(); expect(await back()).toMatch(/^intro,false,false/); await play(); expect(await back()).toBe('custom,false,false,false');
   await page.screenshot({ path: 'test-results/start-creator.png' });
   await done(); expect(await back()).toMatch(/^play,false,false/);
+  expect(await page.evaluate(() => { const P = (window as any).thDebug.game.P; return [P.coins | 0, P.life.earned].join(); })).toBe('0,40'); // no coins here, but your lifetime totals carry on
   expect(errors).toEqual([]); await ctx.close();
 });
 
@@ -137,5 +139,28 @@ test('placing the dock with one thumb still walking: lifting that thumb always s
     await touch('pointerup', 12, 250, 200); expect(await dragging()).toBe(0);
   }
   await page.keyboard.press('KeyQ'); await expect(hint).toBeHidden(); // put away
+  expect(errors).toEqual([]); await ctx.close();
+});
+
+test('the town hall turns before you build it, and its door is where it faces', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { ctx, page, errors } = await start(browser, 'Turner'), ev = (f: (D: any) => unknown) => page.evaluate(`(${f})(window.thDebug)`) as Promise<any>;
+  await page.click('#bNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 });
+  await ev((D) => { D.NET.send({ t: 'thomas_th' }); }); await expect.poll(() => ev((D) => D.game.P.inv.includes('townhall'))).toBe(true);
+  // it starts out facing you, and the turn button takes it round
+  await ev((D) => { const g = D.game; g.me.pos.x = g.me.pos.z = 0; g.me.wx = g.me.wz = 0; });
+  await page.keyboard.press('Digit' + (1 + await ev((D) => D.game.P.inv.indexOf('townhall'))));
+  await expect(page.locator('#bRot')).toBeVisible();
+  const rot = () => ev((D) => { const h = D.game.hp; return Math.round(((h.rot / (Math.PI / 2)) % 4 + 4) % 4); }); expect(await rot()).toBe(0);
+  for (let i = 1; i <= 5; i++) { await page.click('#bRot'); expect(await rot()).toBe(i % 4); } // all the way round, and once more
+  // a clear spot for it, then build
+  await page.evaluate(async () => { const g = (window as any).thDebug.game, frame = () => new Promise(r => requestAnimationFrame(r)); for (let r = 0; r < 24; r += 3) for (let a = 0; a < 6.3; a += 6.3 / (r * 2 + 1)) { g.hp.tx = Math.cos(a) * r; g.hp.tz = Math.sin(a) * r; await frame(); await frame(); if (g.hp.ok) return; } });
+  expect(await ev((D) => D.game.hp.ok)).toBe(true); await page.screenshot({ path: 'test-results/hall-turning.png' });
+  await page.evaluate(() => (document.querySelector('#hsYes') as HTMLElement).click());
+  await expect.poll(() => ev((D) => !!D.game.townhall)).toBe(true);
+  const door = await ev((D) => { const h = D.game.townhall, s = Math.sin(h.rot), c = Math.cos(h.rot); D.game.me.pos.x = h.x + s * 3.2; D.game.me.pos.z = h.z + c * 3.2; D.game.me.wx = D.game.me.wz = 0; D.game.me.yaw = h.rot + Math.PI; D.view.yaw = D.view.inYaw = -h.rot; return [Math.round(((h.rot / (Math.PI / 2)) % 4 + 4) % 4), Math.abs(D.game.civic.th.rot - h.rot) < .01]; });
+  expect(door).toEqual([1, true]); await page.waitForTimeout(1200); await page.screenshot({ path: 'test-results/hall-turned.png' });
+  await expect(page.locator('#act')).toContainText('enter town hall'); await page.keyboard.press('KeyE');
+  await expect.poll(() => ev((D) => D.game.indoor?.h === D.game.townhall && !!D.game.indoor), { timeout: 30_000 }).toBe(true);
   expect(errors).toEqual([]); await ctx.close();
 });

@@ -1,4 +1,5 @@
 /* Town hall meetings (phase 2 split from main.ts, code moved verbatim): called from your passport, run from the meeting room. */
+import { inFront } from '../core/plot';
 import { $, esc } from '../core/util';
 import { isAdminMe, srv, myId, upsertMember, nameOfId, roleOf, roles, ROLE_NAME } from './roles';
 import { game } from '../core/state';
@@ -20,6 +21,8 @@ import { toast, puff } from '../entities/critters';
 import { closeMap } from '../ui/islandmap';
 import { DESK } from '../ui/icons';
 import { REACTS, REACT_NAME } from '../entities/actions';
+import { TRADES, TRADE_NAME } from '../core/villagers';
+import { JOBS } from '../area/jobs';
 import type { Member, ThomasState } from '../core/types';
 
 /* ---------- town hall: called from your passport, run from the meeting ---------- */
@@ -29,7 +32,7 @@ $('#adNo').onclick=()=>closeModals();
 $('#adHall').onclick=()=>{if(game.hall)return;closeModals();srv({t:'hall',op:'call'})};
 export const HALL_COUNT=5;
 export function hallSpot(){if(game.civic.th&&game.townhall){buildHall();const D=HALLR.D;return{in:true,x:HALLR.x,z:HALLR.z-D/2+.85,y:.41,a:Math.PI/2,step:{x:HALLR.x+1.25,z:HALLR.z-D/2+1.75}}}/* the meeting is held inside the town hall (hamilton) */
- if(game.civic.th)return{x:game.civic.th.x,z:game.civic.th.z+3.3,a:Math.PI/2};/* out front of the town hall, the crowd facing it */if(game.dock){const p=dockW(3.4,0);return{x:p.x,z:p.z,a:Math.atan2(game.dock.s,-game.dock.c)}}return{x:0,z:0,a:Math.PI/2}}
+ if(game.civic.th)return{...inFront(game.civic.th,3.3),a:Math.PI/2-(game.civic.th.rot||0)};/* out front of the town hall, the crowd facing it */if(game.dock){const p=dockW(3.4,0);return{x:p.x,z:p.z,a:Math.atan2(game.dock.s,-game.dock.c)}}return{x:0,z:0,a:Math.PI/2}}
 export const spotYaw=(S: any)=>Math.atan2(Math.cos(S.a),Math.sin(S.a)),stepTo=(S: any)=>S.step||({x:S.x+Math.cos(S.a)*1.15,z:S.z+Math.sin(S.a)*1.15});
 export function hallSeats(n: number){const S=hallSpot(),out=[];
  if(S.in){const sp=game.seatSpots.filter(p=>p.room===game.hallG).sort((a,b)=>a.z-b.z||Math.abs(a.x-HALLR.x)-Math.abs(b.x-HALLR.x));/* front rows first, middle first */
@@ -72,8 +75,8 @@ $('#reactBar').innerHTML=REACTS.map(k=>`<button class="btn ghost" data-react="${
 $('#reactBar').addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('[data-react]');if(b)doReact(b.dataset.react!)});
 export function renderHallBar(){renderReactBar();const bar=$('#hallBar'),show=!!game.hall&&game.hall.phase==='meet'&&game.hall.by===myId()&&!game.hall.welcome;bar.classList.toggle('hide',!show);if(!show)return;
  const busy=!!game.hall!.vote,mayor=roleOf(myId())==='mayor',given=game.hall!.floor!==game.hall!.by;
- $('#hbDemote').classList.toggle('hide',!mayor);$('#hbFloor').textContent=given?'Retake the floor':'Give the Floor';
- for(const q of['#hbPromote','#hbDemote','#hbKick','#hbFloor'])$<HTMLButtonElement>(q).disabled=busy}
+ $('#hbDemote').classList.toggle('hide',!mayor);$('#hbJob').classList.toggle('hide',!Object.keys(game.civic.folk||{}).length);$('#hbFloor').textContent=given?'Retake the floor':'Give the Floor';
+ for(const q of['#hbPromote','#hbDemote','#hbKick','#hbFloor','#hbJob'])$<HTMLButtonElement>(q).disabled=busy}
 export function endHallLocal(silent?: boolean){if(!game.hall)return;const H=game.hall;game.hall=null;document.documentElement.classList.remove('hallon');hideBanner();closePick();$('#hallTag').classList.add('hide');$('#reactBar').classList.add('hide');$('#hallBar').classList.add('hide');$('#voteCard').classList.add('hide');
  if(game.me){if(game.me.c.emote&&game.me.c.emote.k==='sit')game.me.c.emote=null;game.me.c.hand=0}
  for(const b of game.bots){if(b.c.emote&&b.c.emote.k==='sit')b.c.emote=null;b.c.hand=0;b.wait=1+Math.random()*2}
@@ -125,6 +128,10 @@ export function renderPick(){if(!hpick||!game.hall)return;const k=hpick.kind,meM
   if(r==='visitor'||r==='islander')o.push(['co_mayor','Promote to Co-Mayor','They can call and run town halls too.']);
   if(meMayor&&r!=='mayor')o.push(['mayor','Promote to Mayor','Give them the island. You become a Co-Mayor.']);
   $('#pkList').innerHTML=o.length?o.map(([v,l,h])=>`<button class="btn ghost frow" data-to="${v}" type="button"><div class="fi"><span class="fn">${l}</span><span class="fh">${h}</span></div></button>`).join(''):'<p class="fempty">There\'s nothing higher to promote them to.</p>';return}
+ if(k==='job'){const all=Object.values(game.civic.folk||{}),v=all.find(q=>q.id===hpick.id),r=(d: string,l: string,h: string)=>`<button class="btn ghost frow" ${d} type="button"><div class="fi"><span class="fn">${l}</span><span class="fh">${h}</span></div></button>`;
+  $('#pkTitle').textContent=v?'What should '+v.name+' do?':'Give a job';
+  $('#pkList').innerHTML=v?TRADES.filter(t=>t!==v.job).map(t=>r(`data-job="${t}"`,TRADE_NAME[t],JOBS.find(j=>j.k===t)!.d)).join('')+(v.job?r('data-job=""','No job','Their shop comes down'):'')
+   :all.length?all.map(q=>r(`data-jobfor="${esc(q.id)}"`,esc(q.name),q.job?TRADE_NAME[q.job]:'No job yet')).join(''):'<p class="fempty">No villagers live here yet.</p>';return}
  const list=hallPeople((id: string)=>{const r=roleOf(id);if(k==='promote')return r!=='mayor'&&r!=='banned'&&(r!=='co_mayor'||meMayor);if(k==='demote')return r==='co_mayor'||r==='islander';if(k==='kick')return r!=='mayor';return true});
  const folk=k==='kick'?Object.values(game.civic.folk||{}):[];/* villagers can be asked to leave from the meeting too */
  $('#pkTitle').textContent=(<Record<string, string>>{promote:'Promote',demote:'Demote',kick:'Kick',floor:'Give the Floor'})[k];
@@ -135,6 +142,8 @@ export function armRow(b: any,txt: string){b.dataset.arm=1;b.classList.add('arm'
 $('#pkList').addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('button');if(!b||!hpick||!game.hall)return;
  if(b.dataset.to){const to=b.dataset.to,id=hpick.id;if(to==='mayor'&&!b.dataset.arm){armRow(b,'Tap again to give '+nameOfId(id)+' the island');return}closePick();srv({t:'hall',op:'promote',id,to});return}
  if(b.dataset.vil){const v=(game.civic.folk||{})[b.dataset.vil];if(v&&!b.dataset.arm){armRow(b,'Tap again to ask '+v.name+' to leave');return}closePick();if(v)srv({t:'folk',op:'leave',id:v.id});return}
+ if(b.dataset.jobfor){hpick.id=b.dataset.jobfor;renderPick();return}
+ if(b.dataset.job!=null){const id=hpick.id;closePick();srv({t:'folk',op:'job',id,job:b.dataset.job});return}
  const id=b.dataset.pid;if(!id)return;
  if(hpick.kind==='promote'){hpick.id=id;renderPick();return}
  if(hpick.kind==='floor'){closePick();srv({t:'hall',op:'floor',id});return}
@@ -143,5 +152,6 @@ $('#pkList').addEventListener('click',e=>{const b=(e.target as Element).closest<
 $('#hbPromote').onclick=()=>openPick('promote');
 $('#hbDemote').onclick=()=>openPick('demote');
 $('#hbKick').onclick=()=>openPick('kick');
+$('#hbJob').onclick=()=>openPick('job');
 $('#hbFloor').onclick=()=>{if(!game.hall)return;if(game.hall.floor!==game.hall.by)srv({t:'hall',op:'floor',id:myId()});else openPick('floor')};
 $('#hbEnd').onclick=()=>{if(game.hall&&game.hall.by===myId())srv({t:'hall',op:'end'})};

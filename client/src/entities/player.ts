@@ -1,5 +1,6 @@
 /* The player (phase 2 split from main.ts, code moved verbatim): making your character, moving, swimming, the action button. */
 import { atCounter, openBank } from '../world/bank';
+import { atHallDoor } from '../world/townhall';
 import * as THREE from 'three';
 import { solidsNear } from '../world/nearby';
 import { game } from '../core/state';
@@ -38,6 +39,7 @@ import { poleOf } from '../core/fish';
 import { pace, RUN, SWIM } from '../core/pace';
 import { getOut, rideAct, rideMe, riding } from '../area/boats';
 import { talkVillager, villagerNear } from '../town/villagers';
+import { keeperNear, serve } from '../town/village';
 import { areaTarget, areaAct } from '../area/play';
 
 /* ---------- player ---------- */
@@ -109,14 +111,15 @@ export let target: any=null;
 export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=game.touchMode?'Tap: ':'E: ';
  if(AREA.on){const t=areaTarget();if(t){target=t;act.textContent=k+t.label;act.classList.remove('hide');return}}
  {const t=samTarget();if(t){target=t;act.textContent=k+t.label;act.classList.remove('hide');return}}
+ {const n=keeperNear();if(n){target={vil:n,keeper:true,nohit:true};act.textContent=k+'trade with '+n.d.name;act.classList.remove('hide');return}}
  {const w=villagerNear();if(w&&!(isPermit(game.P.eq)&&!game.hp)&&!homeDoorNear()){target={vil:w,nohit:true};act.textContent=k+'talk to '+w.name;act.classList.remove('hide');return}}
  if(game.placing){updatePlacing();act.textContent=game.placing.ok?k+'put sign here':'Can\'t put a sign here';act.classList.remove('hide');return}
  if(!game.indoor&&!(isPermit(game.P.eq)&&!game.hp)){/* doors win over a chat (hamilton): no talking to Thomas by accident on the doorstep */
-  if(game.townhall&&Math.hypot(game.townhall.x-game.me!.pos.x,game.townhall.z+2.7-game.me!.pos.z)<2.8){target=game.townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
-  const d=homeDoorNear();if(d){target={door:true,h:d};act.textContent=k+(d.npc==='bank'?'enter the bank':'enter home');act.classList.remove('hide');return}}
+  if(game.townhall&&atHallDoor(game.me!.pos)){target=game.townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
+  const d=homeDoorNear();if(d){target={door:true,h:d};act.textContent=k+(d.shop?'enter '+d.lab.textContent:d.npc==='bank'?'enter the bank':'enter home');act.classList.remove('hide');return}}
  if(game.thomas&&!(game.thomas.flee>0)&&Math.hypot(game.thomas.pos.x-game.me!.pos.x,game.thomas.pos.z-game.me!.pos.z)<2.4){target=game.thomas;act.textContent=k+'talk to Thomas';act.classList.remove('hide');return}
  if(isPermit(game.P.eq)&&!game.hp){const q=PERMIT[game.P.eq!],c=pathCell(),st: any=permitAt(q,c);target={pathTile:true,nohit:true,c,has:!!st.has,why:st.why||''};act.textContent=st.has?k+(q.sh?'dig up':'remove'):st.why?st.why:k+(q.tr?'plant':'place');act.classList.toggle('hide',game.touchMode);return}/* phones tap the ground itself */
- if(game.townhall&&Math.hypot(game.townhall.x-game.me!.pos.x,game.townhall.z+2.7-game.me!.pos.z)<2.8){target=game.townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
+ if(game.townhall&&atHallDoor(game.me!.pos)){target=game.townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
  if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me!.pos.x-(HALLR.x-HALLR.W/2+1.1),game.me!.pos.z-(HALLR.z+HALL_BOARD_Z))<1.9){target={board:true,nohit:true};act.textContent=k+'notice board';act.classList.remove('hide');return}
  if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me!.pos.x-(HALLR.x+HALL_EASEL.x-1),game.me!.pos.z-(HALLR.z+HALL_EASEL.z))<1.4){target={easel:true,nohit:true};act.textContent=k+'paint the flag';act.classList.remove('hide');return}
  if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me!.pos.x-(HALLR.x+HALL_DESK.x),game.me!.pos.z-(HALLR.z+HALL_DESK.z+1.2))<1.9){target={desk:true,nohit:true};act.textContent=k+'permit desk';act.classList.remove('hide');return}
@@ -135,6 +138,7 @@ export function shakeTree(t: any){t.shake=.6}
 export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;if(missionOn()){talkThomas();return}if(game.hall)return;if(game.hp){hpConfirm();return}if(game.mapOpen){closeMap();return}if(riding()){rideAct();return}
  if(swordAction(!!(target&&(target.area||target.vil||!target.nohit&&!target.sign&&(target.cat||target.door||target.townhall||target.mail||target.seat||target.stand||target.board||target.desk||target.bank)))))return;/* sword out: the action button swings it */
  if(target&&target.area){areaAct(target);return}
+ if(target&&target.keeper&&game.P.eq!=='camera'){serve();return}
  if(target&&target.vil&&game.P.eq!=='camera'){talkVillager(target.vil);return}
  {const dp=nearDrop();if(dp&&!(game.P.eq==='camera'&&game.me.c.camT>2.1)){pickUp(dp);return}}/* camera held but not raised still picks things up */
  if(poleOf(game.P.eq)&&!game.indoor){fishAct();return}/* a pole in your hands: cast, hook, reel in */
@@ -148,7 +152,7 @@ export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;i
  if(target&&target.board){openBoard();return}
  if(target&&target.stand){standUp();return}
  if(target&&target.seat){sitAt(target.seat);return}
- if(target&&target.door){if(target.h.npc==='bank')enterHome(target.h);else askEnter(target.h);return}
+ if(target&&target.door){if(target.h.shop||target.h.npc==='bank')enterHome(target.h);else askEnter(target.h);return}
  if(target&&target.pathTile){permitAct(PERMIT[game.P.eq!],target.c,target.has?'remove':'add');return}/* (Thomas has a .path of his own: his walking route) */
  if(target&&target.cat){talkThomas();return}
  if(game.placing){if(!game.placing.ok){toast('Can\'t put a sign there');return}game.signEdit={x:game.placing.x,z:game.placing.z,rot:game.placing.rot};openSignText('');return}

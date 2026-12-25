@@ -7,7 +7,7 @@ import { applyFloor } from '../town/meeting';
 import { OBJS, OBJ_MAX } from '../world/objects';
 import { isFlag } from '../core/flag';
 import { NET } from './room';
-import { folkAct, folkDay } from '../core/villagers';
+import { folkAct, folkDay, mayBuild, shopLook, shopOwner } from '../core/villagers';
 import { myId, onWorld, roles, nameOfId, roleOf, npcInfo, isAdminMe } from '../town/roles';
 
 /* ---------- offline demo: plays the server's part, with the test friends voting ---------- */
@@ -15,8 +15,8 @@ export function localSrv(o: any){if(!game.island)return;const me_=myId(),bc=(m: 
  const pub=(id: string)=>({...mem(id),id,name:nameOfId(id),role:roleOf(id)}),L: any=localSrv;
  if(o.t==='folk'){const h=JSON.parse(JSON.stringify({folk:game.civic.folk||{},folkDay:game.civic.folkDay,npc:game.civic.npc||{}})),now=Date.now(),civic=()=>bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,npc:h.npc});
   if(o.op==='day'){const r=folkDay(h,now);if(!r.changed)return;game.civic.folkDay=h.folkDay;bc({t:'folk',folk:h.folk});if(r.left.length)civic();for(const q of r.left)bc({t:'folk',op:'out',id:q.id,name:q.name,folk:h.folk});return}
-  const r=folkAct(h,o,{pid:me_,islander:isIslander(),admin:isAdminMe(),now});if(!r)return;if(!r.all)game.civic.folk=h.folk;if(r.all)bc(r.all);if(r.me)bc(r.me);if(r.home)civic();setTimeout(saveLocalCivic,80);return}
- if(o.t==='npc_home'&&o.op!=='lift'&&(o.npc==='thomas'||o.npc==='bank'&&!!game.civic.th?roleOf(me_)==='mayor':o.npc!=='bank'&&isIslander())&&npcInfo(o.npc)&&!(game.civic.npc||{})[o.npc]){bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,npc:{...(game.civic.npc||{}),[o.npc]:{x:Math.round(o.x),z:Math.round(o.z),rot:o.rot||0}}});setTimeout(saveLocalCivic,80);return}
+  const r=folkAct(h,o,{pid:me_,islander:isIslander(),admin:isAdminMe(),now,hall:!!game.hall});if(!r)return;if(!r.all)game.civic.folk=h.folk;if(r.all)bc(r.all);if(r.me)bc(r.me);if(r.home)civic();setTimeout(saveLocalCivic,80);return}
+ if(o.t==='npc_home'&&o.op!=='lift'&&(o.npc==='thomas'||o.npc==='bank'&&!!game.civic.th?roleOf(me_)==='mayor':isIslander()&&mayBuild(game.civic.folk,o.npc))&&npcInfo(o.npc)&&!(game.civic.npc||{})[o.npc]){bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,npc:{...(game.civic.npc||{}),[o.npc]:{x:Math.round(o.x),z:Math.round(o.z),rot:o.rot||0,...(shopOwner(o.npc)?{v:shopLook(o.v)}:{})}}});setTimeout(saveLocalCivic,80);return}
  if(o.t==='npc_home'&&o.op==='lift'&&roleOf(me_)==='mayor'&&(game.civic.npc||{})[o.npc]){const n={...game.civic.npc};delete n[o.npc];bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,npc:n});setTimeout(saveLocalCivic,80);return}
  if(o.t==='townhall'&&o.op==='lift'){if(roleOf(me_)==='mayor'&&game.civic.th)bc({t:'civic',th:null,thReady:true});setTimeout(saveLocalCivic,80);return}
  if(o.t==='flag'){if(isIslander()&&isFlag(o.flag))bc({t:'flag',flag:o.flag,by:me_});return}
@@ -25,7 +25,7 @@ export function localSrv(o: any){if(!game.island)return;const me_=myId(),bc=(m: 
  if(o.t==='dock'&&roleOf(me_)==='mayor'){if(o.op==='lift'&&game.civic.dock!==null)bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,dock:null});if(o.op==='place'&&game.civic.dock===null)bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,dock:{x:o.x,z:o.z,rot:o.rot||0}});setTimeout(saveLocalCivic,80);return}
  if(o.t==='house_lift'){const m=pub(me_);if(m.house)bc({t:'member',...m,ready:false,house:null});return}
  if(o.t==='thomas_th'&&roleOf(me_)==='mayor'&&!game.civic.th&&!game.civic.thReady)bc({t:'civic',th:null,thReady:true});
- if(o.t==='townhall'&&o.op!=='lift'&&roleOf(me_)==='mayor'&&!game.civic.th)bc({t:'civic',th:{x:o.x,z:o.z},thReady:false});
+ if(o.t==='townhall'&&o.op!=='lift'&&roleOf(me_)==='mayor'&&!game.civic.th)bc({t:'civic',th:{x:o.x,z:o.z,rot:o.rot||0},thReady:false});
  if(o.t==='note'){const N=(game.civic.notes||[]).slice();if(o.op==='add'){const text=String(o.text||'').replace(/\s+/g,' ').trim().slice(0,120);if(!text)return;if(N.length>=12){bc({t:'note_no',why:'full'});return}if(N.filter((n)=>n.by===me_).length>=3){bc({t:'note_no',why:'mine'});return}
   N.push({id:'n'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),by:me_,name:game.P.username||'You',text,c:Math.max(0,Math.min(4,o.c|0)),at:Date.now()})}else{const i=N.findIndex((n)=>n.id===o.id);if(i<0)return;N.splice(i,1)}bc({t:'notes',notes:N});return}
  if(o.t==='path'||o.t==='ground'||o.t==='tree'){}/* already drawn locally */

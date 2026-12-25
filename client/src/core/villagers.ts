@@ -12,6 +12,24 @@ export const IDLE_DAYS = 4;
 /** The chance of a rare present, once a day for each player, from a villager with this many hearts. */
 export const GIFT_ODDS = .02, GIFT_HEARTS = 4;
 
+/** The jobs a town meeting can give a villager, and the looks their shop can have (the same ones the world maker has). */
+export const TRADES = ['shop', 'cook', 'smith', 'heal', 'merc'] as const;
+export type Trade = typeof TRADES[number];
+export const SHOP_LOOKS = ['cosy', 'samurai', 'castle', 'cowboy', 'pirate', 'fishing'] as const;
+export type ShopLook = typeof SHOP_LOOKS[number];
+/** A villager's shop stands among the island's homes (FolkHome.npc) under this key; their house is under their own id. */
+export const shopKey = (id: string): string => 's_' + id;
+/** Whose shop a key is for, or '' if it isn't one. */
+export const shopOwner = (key: string): string => key.startsWith('s_v_') ? key.slice(2) : '';
+export const shopLook = (v: unknown): ShopLook => SHOP_LOOKS.includes(v as ShopLook) ? v as ShopLook : 'cosy';
+/** May this islander put up this building for a villager? Their house, or, once they have a job, their shop. */
+export function mayBuild(folk: Folk | undefined, key: string): boolean { const who = shopOwner(key), v = folk && Object.hasOwn(folk, who || key) ? folk[who || key] : null; return !!v && (!who || !!v.job); }
+
+/** How long someone stays in or out, in seconds, and how often they're found at home. */
+export const HOME_FOR = 300, HOME_ODDS = .3;
+/** Is someone with a house in it just now? Worked out from the shared clock, so everybody finds them in the same place. */
+export function atHome(id: string, sec: number): boolean { const off = num('h' + id) % HOME_FOR; return num(id + '@' + Math.floor((sec + off) / HOME_FOR)) % 1000 < HOME_ODDS * 1000; }
+
 export interface Want { k: string; n: number }
 export interface Villager {
   id: string; name: string; app: any; /** size */ s: number; /** which of PERSON */ pers: string; /** who invited them */ by: string;
@@ -21,6 +39,8 @@ export interface Villager {
   want: Want | null;
   /** who has had their chance of a rare present, and on which day */
   met: Record<string, number>;
+  /** what a town meeting made them, if anything */
+  job?: Trade;
 }
 export type Folk = Record<string, Villager>;
 /** The part of an island's shared state these rules touch. */
@@ -93,13 +113,24 @@ export const PERSON: Record<string, Person> = {
 export const persOf = (id: string): string => { const k = Object.keys(PERSON); return k[num('p' + id) % k.length]; };
 export const person = (k: string): Person => PERSON[k] || PERSON.sunny;
 
+/* ---------- at work ---------- */
+export const TRADE_NAME: Record<Trade, string> = { shop: 'Merchant', cook: 'Cook', smith: 'Blacksmith', heal: 'Healer', merc: 'Mercenary' };
+/** What they say as you come in, and out on a walk. */
+export const WORK_LINES: Record<Trade, { hello: string[]; out: string }> = {
+  shop: { hello: ['Welcome in! Have a look around.', 'I buy treasures too, if you\'ve found any.'], out: 'The shop\'s open! Pop in whenever you like.' },
+  cook: { hello: ['Sit down! Something\'s nearly ready.', 'You look hungry. I can fix that.'], out: 'I came out for some air. The stew can look after itself.' },
+  smith: { hello: ['Mind the sparks! What needs mending?', 'Bring that blade here. Let\'s have a look.'], out: 'Even a blacksmith needs a break from the heat.' },
+  heal: { hello: ['Come in, come in. Where does it hurt?', 'Take a deep breath. You\'re in good hands.'], out: 'Fresh air is the best medicine. Well, the second best.' },
+  merc: { hello: ['Looking for someone to watch your back?', 'Trouble out there? I\'m your blade.'], out: 'All quiet on the island. I don\'t mind, for once.' },
+};
+
 /* ---------- the island's side ---------- */
-export interface Who { pid: string; islander: boolean; admin: boolean; now: number }
+export interface Who { pid: string; islander: boolean; admin: boolean; now: number; /** a town meeting is on */ hall?: boolean }
 /** What to tell everyone, what to tell only the player who asked, and whether a house came down with it. */
 export interface Told { all?: any; me?: any; home?: boolean }
 const app = (v: any): any => { try { return v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length < 2500 ? v : {}; } catch { return {}; } };
 const word = (v: unknown, n: number): string => String(v ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
-function leave(h: FolkHome, id: string): boolean { delete h.folk![id]; const had = !!h.npc?.[id]; if (had) delete h.npc![id]; return had; }
+function leave(h: FolkHome, id: string): boolean { delete h.folk![id]; let had = false; for (const k of [id, shopKey(id)]) if (h.npc?.[k]) { delete h.npc[k]; had = true; } return had; }
 
 /** One message about villagers ({t: 'folk', op, ...}). Changes the island's state; null when there was nothing to do. */
 export function folkAct(h: FolkHome, m: any, who: Who, rnd: () => number = Math.random): Told | null {
@@ -120,6 +151,11 @@ export function folkAct(h: FolkHome, m: any, who: Who, rnd: () => number = Math.
     if (v.h < GIFT_HEARTS || v.met[who.pid] === day) return null;
     v.met = { ...Object.fromEntries(Object.entries(v.met).filter(([, d]) => d === day)), [who.pid]: day };
     return rnd() < GIFT_ODDS ? { me: { t: 'folk', op: 'gift', id } } : {};
+  }
+  if (m.op === 'job') { // given out at a town meeting. A new job keeps the shop where it stands; no job takes it down
+    const job = TRADES.find(t => t === m.job); if (!who.admin || !who.hall || job === v.job) return null;
+    if (job) v.job = job; else delete v.job; const shop = !job && !!h.npc?.[shopKey(id)]; if (shop) delete h.npc![shopKey(id)];
+    return { all: { t: 'folk', op: 'job', id, job: job || '', folk }, home: shop };
   }
   if (m.op === 'leave') { if (!who.admin) return null; const name = v.name, home = leave(h, id); return { all: { t: 'folk', op: 'out', id, name, why: 'asked', folk }, home }; }
   return null;

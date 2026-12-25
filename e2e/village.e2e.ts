@@ -1,0 +1,71 @@
+// A villager given a job at a town meeting: their shop, picked and placed, with them behind the counter; and their house, with them at home.
+import { test, expect } from '@playwright/test';
+import { atHome, folkId, shopKey } from '../client/src/core/villagers';
+
+test.use({ timezoneId: 'Asia/Tokyo' }); // daylight in the pictures, whenever this usually runs
+const vid = folkId('somewhere', 'bella');
+
+test('a villager gets a job, a shop with them in it, and a furnished house they are sometimes in', async ({ page }) => {
+  test.setTimeout(300_000);
+  const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
+  await page.goto('/?debug&plants=0');
+  await page.fill('#aName', 'Mayor'); await page.keyboard.press('Enter'); await page.click('#bNew'); await page.locator('#bCreate').click();
+  await expect(async () => {
+    for (const sel of ['#skip:visible', '#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) { const b = page.locator(sel).last(); if (await b.count()) await b.click({ timeout: 1000 }).catch(() => {}); }
+    await expect(page.locator('#custom')).toBeHidden({ timeout: 1000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 60_000 });
+  const game = <T>(f: (g: any) => T) => page.evaluate(`(${f})(window.thDebug.game)`) as Promise<T>, send = (o: object) => page.evaluate((m) => (window as any).thDebug.NET.send(m), o);
+  const go = (x: number, z: number) => page.evaluate(([a, b]) => { const m = (window as any).thDebug.game.me; m.pos.x = a; m.pos.z = b; m.wx = m.wz = 0; }, [x, z]);
+  const shot = (n: string) => page.screenshot({ path: `test-results/village-${n}.png` });
+  /** Turns the shared clock to a time when someone is in, or out. */
+  const clock = async (id: string, home: boolean) => { let s = Math.floor(Date.now() / 1000); while (atHome(id, s) !== home || atHome(id, s + 60) !== home) s += 20; await page.evaluate((t) => { (window as any).thDebug.NET.skew = t * 1000 - Date.now(); }, s); };
+  await game((g) => { g.P.gotKit = true; g.P.metThomas = true; g.P.coins = 100; g.P.inv = g.P.inv.map(() => null); });
+  await send({ t: 'folk', op: 'join', v: { id: vid, name: 'Bella', app: { race: 'cat' }, s: 1 } }); await expect.poll(() => game((g) => Object.keys(g.civic.folk).length)).toBe(1);
+  await send({ t: 'thomas_th' }); await send({ t: 'townhall', x: -8, z: -8 }); await expect.poll(() => game((g) => !!g.townhall)).toBe(true); await clock(vid, false);
+
+  // no job outside a meeting; at one, the mayor picks
+  await send({ t: 'folk', op: 'job', id: vid, job: 'cook' }); await send({ t: 'hall', op: 'call' }); await expect(page.locator('#hbJob')).toBeVisible({ timeout: 30_000 });
+  expect(await game((g) => (Object.values(g.civic.folk)[0] as any).job || '')).toBe(''); await shot('meeting');
+  await page.click('#hbJob'); await page.locator('[data-jobfor]').click(); await expect(page.locator('#pkList')).toContainText('Blacksmith'); await shot('jobs');
+  await page.locator('[data-job="cook"]').click(); await expect.poll(() => game((g) => (Object.values(g.civic.folk)[0] as any).job)).toBe('cook'); await page.click('#hbEnd'); await expect.poll(() => game((g) => !g.hall && !g.indoor)).toBe(true);
+
+  // the shop, from New Constructions, with a look picked while placing it
+  await page.waitForTimeout(600); await page.evaluate(() => { document.getElementById('twNew')!.click(); document.getElementById('mTown')!.classList.remove('hide'); });
+  await expect(page.locator('#twConsItems')).toContainText('Bella\'s Kitchen'); await shot('constructions');
+  await page.locator(`[data-take="shop:${vid}"]`).click(); expect(await game((g) => g.P.inv.includes('vilshop'))).toBe(true); await page.locator('#mTown [data-close]').click();
+  // somewhere there's room for it
+  const site = async () => { for (const [x, z] of [[6, 6], [8, -2], [2, 8], [-2, 10], [12, 4], [0, 0], [10, 10], [-10, 6], [4, -12], [14, -6]]) { const ok = await page.evaluate(([a, b]) => { const g = (window as any).thDebug.game; g.me.pos.x = a; g.me.pos.z = b + 9; g.hp.tx = a; g.hp.tz = b; return new Promise<boolean>((r) => setTimeout(() => { if (g.hp) { g.hp.tx = a; g.hp.tz = b; } setTimeout(() => r(!!g.hp?.ok && g.hp.x === a && g.hp.z === b), 250); }, 250)); }, [x, z]); if (ok) return [x, z]; } throw new Error('no room'); };
+  await page.keyboard.press('Digit' + (1 + await game((g) => g.P.inv.indexOf('vilshop')))); await expect.poll(() => game((g) => g.hp?.kind)).toBe('vilshop');
+  await site(); await page.locator('.cbLook', { hasText: 'Samurai' }).click(); await expect(page.locator('.cbLook.on')).toHaveText('Samurai'); await game((g) => { g.me.pos.z = g.hp.tz + 5; }); await page.waitForTimeout(1200); await shot('placing');
+  await page.keyboard.press('KeyE'); await page.locator('#hsYes').click(); await expect.poll(() => game((g) => Object.values(g.npcHouses).map((h: any) => h.trade + h.v).join())).toBe('cooksamurai');
+  expect(await game((g) => g.P.inv.includes('vilshop'))).toBe(false);
+  const shop = await game((g) => { const h: any = Object.values(g.npcHouses)[0]; return { x: h.x, z: h.z }; });
+  await go(shop.x, shop.z + 5); await page.waitForTimeout(1500); await shot('shop'); await go(shop.x, shop.z + 2.8); await expect(page.locator('#act')).toContainText('enter Bella\'s Kitchen');
+  await page.keyboard.press('KeyE'); await expect.poll(() => game((g) => g.indoor?.h.shop || '')).toBe(vid); await page.waitForTimeout(1600); await shot('inside');
+  await go(1400, .2); await page.waitForTimeout(6500); await shot('counter'); await expect(page.locator('#act')).toContainText('trade with Bella'); await page.keyboard.press('KeyE'); await expect(page.locator('#mShop')).toContainText('Hot soup'); await shot('menu');
+  await page.locator('#mShop .shrow', { hasText: 'Green tea' }).locator('button').click(); await expect.poll(() => game((g) => g.P.coins)).toBe(95); await page.locator('#mShop [data-close]').click();
+  await go(1400, 4.6); await expect.poll(() => game((g) => !g.indoor), { timeout: 20_000 }).toBe(true); expect(await game((g) => g.me.pos.x < 900)).toBe(true);
+
+  // her house: furnished, and she's in it when the clock says so
+  await game((g) => { g.P.inv[0] = 'vilhome'; }); await page.keyboard.press('Digit1'); await expect.poll(() => game((g) => g.hp?.kind)).toBe('vilhome'); await site(); await page.keyboard.press('KeyE'); await page.locator('#hsYes').click();
+  await expect.poll(() => page.evaluate((i) => !!(window as any).thDebug.game.npcHouses[i], vid)).toBe(true);
+  const visit = async (id: string) => { const h = await page.evaluate((i) => { const q = (window as any).thDebug.game.npcHouses[i]; return { x: q.x, z: q.z }; }, id); await go(h.x, h.z + 2.6); await expect(page.locator('#act')).toContainText('enter home'); await page.keyboard.press('KeyE'); await page.locator('#enGo').click(); await expect.poll(() => game((g) => g.indoor?.h.npc || '')).toBe(id); await page.waitForTimeout(1500); };
+  const leave = async () => { await go(1000, 5.4); await expect.poll(() => game((g) => !g.indoor), { timeout: 20_000 }).toBe(true); await page.waitForTimeout(500); };
+  const bella = () => page.evaluate(() => { const D = (window as any).thDebug, v = D.villagers()[0]; return { room: v.x > 900, seen: v.seen }; });
+  await visit(vid); await shot('house-empty'); expect((await bella()).room).toBe(false); await leave();
+  await clock(vid, true); await visit(vid); expect(await bella()).toEqual({ room: true, seen: true }); await shot('house-home');
+  { const v = await page.evaluate(() => (window as any).thDebug.villagers()[0]); await go(v.x + .9, v.z + 1.2); await expect(page.locator('#act')).toContainText('talk to Bella'); await page.keyboard.press('KeyE'); await expect(page.locator('#bubble')).toContainText('Bella'); }
+  await leave(); await expect.poll(async () => (await bella()).seen).toBe(false); // in, so not out walking
+  await clock(vid, false); await expect.poll(bella).toEqual({ room: false, seen: true });
+
+  // Thomas has a house too
+  await send({ t: 'npc_home', npc: 'thomas', x: shop.x, z: shop.z - 8, rot: 0 }); await send({ t: 'npc_home', npc: 'thomas', x: -14, z: 6, rot: 0 }); await expect.poll(() => game((g) => !!g.npcHouses.thomas)).toBe(true);
+  await game((g) => { g.P.gotSuit = true; g.P.ward = { ...g.P.ward, shirt: ['buttonup'] }; }); await send({ t: 'house_take' }); await clock('thomas', true); await visit('thomas'); await shot('thomas');
+  expect(await game((g) => [g.thomas.in, g.thomas.pos.x > 900, g.thomas.c.g.visible].join())).toBe('true,true,true'); await leave(); expect(await game((g) => g.thomas.c.g.visible)).toBe(false);
+  await clock('thomas', false); await expect.poll(() => game((g) => g.thomas.c.g.visible && g.thomas.pos.x < 900)).toBe(true);
+
+  // she moves away: her shop and her house go with her
+  expect(await page.evaluate((k) => k in (window as any).thDebug.game.civic.npc, shopKey(vid))).toBe(true); await send({ t: 'folk', op: 'leave', id: vid }); await expect.poll(() => game((g) => Object.keys(g.npcHouses).join())).toBe('thomas');
+  expect(errors).toEqual([]);
+});

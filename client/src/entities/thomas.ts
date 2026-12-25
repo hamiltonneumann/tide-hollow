@@ -8,7 +8,9 @@ import { buildChar, animChar, startAct } from './character';
 import { tm, mesh, SPH, addOutline } from '../render/materials';
 import { mulberry, clamp, $, pick, lerp } from '../core/util';
 import { onDock, onRamp, shapeF, dockW, DOCK_L, isSwim } from '../world/terrain';
-import { mailbox } from '../world/rooms';
+import { decorRoom, mailbox } from '../world/rooms';
+import { roomPlace } from '../town/village';
+import { atHome } from '../core/villagers';
 import { NET } from '../net/room';
 import { scene, cam } from '../render/scene';
 import { hallThomas } from '../town/meeting';
@@ -95,7 +97,18 @@ export function catStep(th: ThomasState,tx: number,tz: number,sp: number,dt: num
  th.pos.x=nx;th.pos.z=nz;return st}
 export function photog(th: ThomasState){if(game.me&&game.mode==='play'&&game.P.eq==='camera'&&game.me.c.camT>.9&&Math.hypot(game.me.pos.x-th.pos.x,game.me.pos.z-th.pos.z)<12)return game.me;for(const b of game.bots)if(b.c&&b.c.heldK==='camera'&&Math.hypot(b.pos.x-th.pos.x,b.pos.z-th.pos.z)<12)return b;return null}
 export const YELLS=['Meow!!','!@%!#@','HISS HISS','MRRROWW!','Put that DOWN!','#$%&!!','Not the stick!!','Hsssss!','Leave me ALONE!','Mew?! MEW!!'];
-export function updateThomas(dt: number){const th=game.thomas;if(!th)return;if(game.hall&&game.hall.phase==='meet'&&hallThomas(th,dt))return;const s=catAt(th.path,wNow()/1000);let moving=false,spd=.5;
+/* his own house (hamilton 2026-12-25): now and then he's in it, in the armchair or pottering about. The clock decides, so everyone finds him there together. Never while a new mayor still needs him */
+let inFor: any=null;
+function thomasIn(th: ThomasState,dt: number): {moving:boolean}|null{const h=(game.civic.npc||{}).thomas,room=game.indoor&&game.indoor.h.npc==='thomas'?decorRoom():null,door=h&&{x:h.x+Math.sin(h.rot||0)*2.5,z:h.z+Math.cos(h.rot||0)*2.5};
+ const out=()=>{if(!th.in)return null;th.in=false;inFor=null;th.sit=null;th.c.emote=null;th.c.g.visible=true;th.by=undefined;if(th.pos.x>900){const d=door||{x:0,z:3};th.pos.set(d.x,0,d.z);th.yaw=h?h.rot||0:0}return null};
+ if(room&&th.in&&inFor===room){}/* he stays as long as you do */
+ else if(!h||game.mode!=='play'||game.hall||!game.P.gotKit||mayorNeedsTH()||mayorNeedsHouse()||mayorSuit()||th.fol||(th.talk>0&&!th.in)||!atHome('thomas',wNow()/1000))return out();
+ if(room){if(inFor!==room){const p=roomPlace(room,Math.floor(wNow()/6e5));inFor=room;th.in=true;th.by=undefined;th.sit=p.seat;th.pos.set(p.x,0,p.z);th.yaw=p.yaw;th.c.g.visible=true;th.lagT=0}
+  if(th.talk>0){th.talk-=dt;if((th.pages&&th.pages.length)||th.sticky)th.talk=Math.max(th.talk,1.2);if(th.talk<=0)$('#bubble').classList.add('hide')}
+  if(th.sit){if(!th.c.emote||th.c.emote.k!=='sit')th.c.emote={k:'sit',t:0,seat:th.sit.y}}else if(game.me)th.yaw=turnTo(th.yaw,Math.atan2(game.me.pos.x-th.pos.x,game.me.pos.z-th.pos.z),dt*6);return{moving:false}}
+ if(!th.in){const d=Math.hypot(door!.x-th.pos.x,door!.z-th.pos.z);th.lagT=(th.lagT||0)+dt;if(d>.7&&th.lagT<25&&th.pos.x<900){th.c.emote=null;catStep(th,door!.x,door!.z,1.9,dt);th.yaw=turnTo(th.yaw,Math.atan2(door!.x-th.pos.x,door!.z-th.pos.z),dt*8);return{moving:true}}th.in=true;th.lagT=0}
+ inFor=null;th.sit=null;th.c.emote=null;th.c.g.visible=false;th.pos.set(2000,0,2000);return{moving:false}}
+export function updateThomas(dt: number){const th=game.thomas;if(!th)return;if(game.hall&&game.hall.phase==='meet'&&hallThomas(th,dt))return;const s=catAt(th.path,wNow()/1000);let moving=false,spd=.5,hm: {moving:boolean}|null=null;
  const thr=threatOf(th);th.scaredOf=thr;if(thr&&thr===game.me)th.chasedMe=Date.now();
  if(thr){th.fol=null;// run away, fast
   if(th.talk>0){th.talk=0;th.pages=null;$('#bubble').classList.add('hide')}th.c.emote=null;th.mim=false;th.flee=1.5;
@@ -104,6 +117,7 @@ export function updateThomas(dt: number){const th=game.thomas;if(!th)return;if(g
   // and he lets you know what he thinks of it
   th.yell=(th.yell||0)-dt;if(th.yell<=0){th.yell=1.5+Math.random()*1.3;let l;do l=YELLS[Math.floor(Math.random()*YELLS.length)];while(l===th.lastYell&&YELLS.length>1);th.lastYell=l;sayOver(th,l);const sy=says[says.length-1];if(sy&&sy.who===th)sy.life=1.6}
   catStep(th,th.pos.x+ax*3,th.pos.z+az*3,8.6,dt);th.yaw=turnTo(th.yaw,Math.atan2(ax,az),dt*14);moving=true;spd=1.5}
+ else if((hm=thomasIn(th,dt))){moving=hm.moving}
  else if(th.fol&&followStep(th,dt)){th.yell=0;moving=th.folMv!;spd=th.folSp!}
  else{th.yell=0;
  if(th.flee>0){th.flee-=dt;if(th.flee>0&&game.me)th.yaw=turnTo(th.yaw,Math.atan2(game.me.pos.x-th.pos.x,game.me.pos.z-th.pos.z),dt*6)}// catches his breath, watching you

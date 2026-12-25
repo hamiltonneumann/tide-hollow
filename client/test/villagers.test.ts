@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { dayOf, folkAct, folkDay, folkId, FOLK_ID, FOLK_MAX, HEARTS, HEARTS_IN, IDLE_DAYS, PERSON, persOf, pickWant, saysYes, type FolkHome } from '../src/core/villagers';
+import { THEMES } from '../src/area/plans';
+import { signFor, SHOPS } from '../src/area/shops';
+import { atHome, HOME_ODDS, mayBuild, SHOP_LOOKS, shopKey, shopLook, shopOwner, TRADES, WORK_LINES, dayOf, folkAct, folkDay, folkId, FOLK_ID, FOLK_MAX, HEARTS, HEARTS_IN, IDLE_DAYS, PERSON, persOf, pickWant, saysYes, type FolkHome } from '../src/core/villagers';
 
 const now = Date.UTC(2026, 11, 24, 12), me = { pid: 'p_mayor', islander: true, admin: true, now }, guest = { pid: 'p_guest', islander: false, admin: false, now };
 const who = (n: number) => ({ id: folkId('area', 'npc' + n), name: 'Villager ' + n, app: { race: 'cat' }, s: 1 });
@@ -31,4 +33,13 @@ describe('villagers', () => {
     for (const p of Object.values(PERSON)) { for (const t of p.ask) expect(t).toContain('{want}'); expect(p.home.length).toBeGreaterThan(4); expect(p.low.length && p.thanks.length && p.maybe.length).toBeTruthy(); }
     expect(new Set(Array.from({ length: 200 }, (_, i) => persOf(folkId('a', 'n' + i)))).size).toBe(Object.keys(PERSON).length); expect(folkId('a', 'b')).toMatch(FOLK_ID);
   });
+  it('is given a job only by the mayor or a co-mayor, and only at a meeting', () => {
+    const h = home(1), id = who(0).id, hall = { ...me, hall: true }; expect(folkAct(h, { op: 'job', id, job: 'cook' }, me)).toBe(null); expect(folkAct(h, { op: 'job', id, job: 'cook' }, { ...guest, hall: true })).toBe(null); expect(folkAct(h, { op: 'job', id, job: 'king' }, hall)).toBe(null);
+    expect(mayBuild(h.folk, shopKey(id))).toBe(false); expect(folkAct(h, { op: 'job', id, job: 'cook' }, hall)!.all).toMatchObject({ op: 'job', job: 'cook' }); expect(mayBuild(h.folk, shopKey(id))).toBe(true); expect(mayBuild(h.folk, id)).toBe(true); expect(mayBuild(h.folk, 'thomas')).toBe(false); expect(mayBuild(h.folk, '__proto__')).toBe(false);
+    h.npc![shopKey(id)] = { x: 1, z: 1 }; h.npc![id] = { x: 9, z: 9 }; expect(folkAct(h, { op: 'job', id, job: 'smith' }, hall)!.home).toBe(false); expect(h.npc![shopKey(id)]).toBeTruthy();
+    expect(folkAct(h, { op: 'job', id, job: '' }, hall)!.home).toBe(true); expect(h.npc![shopKey(id)]).toBeUndefined(); expect(h.npc![id]).toBeTruthy();
+    folkAct(h, { op: 'job', id, job: 'heal' }, hall); h.npc![shopKey(id)] = { x: 1, z: 1 }; folkAct(h, { op: 'leave', id }, me); expect(h.npc).toEqual({}); // both buildings go when they do
+  });
+  it('has a shop for every trade, in every look the world maker has', () => { expect([...SHOP_LOOKS].sort()).toEqual(THEMES.map(t => t.k).sort()); expect([...TRADES].sort()).toEqual(Object.keys(SHOPS).sort()); for (const t of TRADES) expect(WORK_LINES[t].hello.length).toBeGreaterThan(0); expect(shopLook('moon')).toBe('cosy'); expect(shopOwner(shopKey('v_abc'))).toBe('v_abc'); expect(shopOwner('thomas')).toBe(''); expect(signFor('cook', 'Bella')).toBe('Bella\'s Kitchen'); });
+  it('is found at home some of the time, the same for everyone', () => { let n = 0; for (let i = 0; i < 4000; i++) if (atHome('v_abc', i * 300)) n++; expect(Math.abs(n / 4000 - HOME_ODDS)).toBeLessThan(.05); expect(atHome('v_abc', 12345)).toBe(atHome('v_abc', 12345)); });
 });

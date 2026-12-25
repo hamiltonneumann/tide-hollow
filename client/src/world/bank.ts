@@ -13,7 +13,7 @@ import { ROOM } from './terrain';
 import { closeModals, openModal } from '../ui/modals';
 import { tapSound } from '../audio/sound';
 
-const GOLD = '#ffc93c', DARK = '#3a2342', CREAM = '#fff6e2', GREEN = '#3f9d6b', WOOD = '#8b5a3c', TOP = '#a8703f', STONE = '#e8dcc6', STEEL = '#9aa3b0', IRON = '#6b7280';
+const GOLD = '#ffc93c', DARK = '#3a2342', CREAM = '#fff6e2', GREEN = '#3f9d6b', WOOD = '#8b5a3c', TOP = '#a8703f', STONE = '#e8dcc6', STEEL = '#c6cedb', IRON = '#8d97a8';
 /** Where whoever works here stands, behind the counter and facing the door. Measured from the middle of the room. */
 export const BANK_CLERK = { x: 0, z: -2.6, yaw: 0 };
 const COUNTER_Z = -1.6;
@@ -42,7 +42,7 @@ Object.assign(FURN, {
   bankShell: { name: 'Bank panelling', cat: 'build', foot: [], make() { // marble tiles, and green panels over the back wall
     const q = new THREE.Group(), t = fCanvas(512, 512, (x: CanvasRenderingContext2D, w: number) => { const s = w / 8; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { x.fillStyle = (i + j) % 2 ? '#f1e6d2' : '#a9cdb9'; x.fillRect(i * s + 1, j * s + 1, s - 2, s - 2); } }, .5);
     fPut(q, FB(9.96, .02, 9.96), new THREE.MeshToonMaterial({ map: t }), 0, .012, 5, { cast: false });
-    fPut(q, FB(10, 3.1, .1), '#4b9a74', 0, 1.55, .08, { cast: false }); fPut(q, FB(10, .16, .2), CREAM, 0, 2.98, .16); fPut(q, FB(10, .3, .16), WOOD, 0, .15, .16);
+    fPut(q, FB(10, 3.1, .1), '#6cc398', 0, 1.55, .08, { cast: false }); fPut(q, FB(10, .16, .2), CREAM, 0, 2.98, .16); fPut(q, FB(10, .3, .16), WOOD, 0, .15, .16);
     for (const x of [-4.7, -2.1, 2.1, 4.7]) { fPut(q, FB(.42, 2.7, .16), CREAM, x, 1.5, .18); fPut(q, FB(.56, .16, .24), GOLD, x, 2.8, .2); } return q; } },
   bankCounter: { name: 'Bank counter', cat: 'civic', foot: [-2.2, -1.1, 0, 1.1, 2.2].map(x => [x, 0, .6]), make() {
     const q = new THREE.Group(); fPut(q, FB(5.4, 1, .85), TOP, 0, .5, 0); fPut(q, FB(5.6, .1, 1.05), CREAM, 0, 1.05, 0); fPut(q, FB(5.45, .14, .9), WOOD, 0, .07, 0); for (let i = -2; i <= 2; i++) fPut(q, FB(.86, .62, .04), GREEN, i * 1.05, .55, .44, { cast: false });
@@ -51,7 +51,7 @@ Object.assign(FURN, {
     return q; } },
   bankSign: { name: 'Bank sign', cat: 'wall', wall: true, foot: [], make() { const q = new THREE.Group(), m = new THREE.Mesh(new THREE.PlaneGeometry(3.2, .62), new THREE.MeshBasicMaterial({ map: sign('Achievements', 512, 100) })); m.position.z = .28; q.add(m); return q; } },
   vault: { name: 'Vault door', cat: 'civic', foot: [[0, .2, .9]], make() {
-    const q = new THREE.Group(), y = 1.3; fPut(q, FB(2.5, 2.5, .3), IRON, 0, 1.27, .2); const disc = (r: number, d: number, c: string, z: number) => fPut(q, FC(r, r, d, 32), c, 0, y, z, { rx: Math.PI / 2 }); disc(1.08, .2, '#4e5360', .4); disc(.96, .2, STEEL, .5); disc(.58, .06, '#b9c1cc', .63);
+    const q = new THREE.Group(), y = 1.3; fPut(q, FB(2.5, 2.5, .3), IRON, 0, 1.27, .2); const disc = (r: number, d: number, c: string, z: number) => fPut(q, FC(r, r, d, 32), c, 0, y, z, { rx: Math.PI / 2 }); disc(1.08, .2, '#6b7280', .4); disc(.96, .2, STEEL, .5); disc(.58, .06, '#e3e8ef', .63);
     for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5; fPut(q, FC(.06, .06, .08, 10), GOLD, Math.cos(a) * .78, y + Math.sin(a) * .78, .62, { rx: Math.PI / 2, cast: false }); }
     fPut(q, new THREE.TorusGeometry(.36, .045, 8, 24), GOLD, 0, y, .78); for (let i = 0; i < 3; i++) fPut(q, FB(.8, .06, .06), GOLD, 0, y, .76, { rz: i * Math.PI / 3 }); return q; } },
   coinSacks: { name: 'Sacks of coins', cat: 'decor', foot: [[0, 0, .55]], make() {
