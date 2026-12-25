@@ -45,4 +45,5 @@ test('a new land\'s map is painted in by the whole crew, and remembered', async 
   await go(a, 0, -30); await expect.poll(() => painted(a, spots), { timeout: 60_000 }).toBe('111');
   await look(a, 'test-results/map-painted-more.png');
   expect(errors).toEqual([]);
+  for (const c of browser.contexts()) await c.close(); // or both games keep running, and slow down the next test
 });
