@@ -169,10 +169,10 @@ const smooth = (k: number) => { k = Math.max(0, Math.min(1, k)); return k * k * 
 const swing = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * Math.min(1, k);
 function sailOn(dt: number): void {
   const L = leg!; if (L.slip) { slipOn(dt); return; }
-  const left = L.len - L.went; L.went = Math.min(L.len, L.went + Math.min(13, .4 + L.went * .8, .3 + left * .7) * dt);
+  const left = L.len - L.went; L.went = Math.min(L.len, L.went + Math.min(13, .3 + Math.sqrt(8 * L.went), .15 + Math.sqrt(10 * left)) * dt); // gathers way and slows down evenly
   let go = L.went, i = 1; while (i < L.pts.length - 1) { const s = Math.hypot(L.pts[i].x - L.pts[i - 1].x, L.pts[i].z - L.pts[i - 1].z); if (go <= s) break; go -= s; i++; }
   const a = L.pts[i - 1], b = L.pts[i], s = Math.hypot(b.x - a.x, b.z - a.z) || 1, k = Math.min(1, go / s); at.x = a.x + (b.x - a.x) * k; at.z = a.z + (b.z - a.z) * k;
-  const near = left < 12; { const aim = near ? L.to.r : Math.atan2(a.z - b.z, b.x - a.x), d = Math.atan2(Math.sin(aim - at.r), Math.cos(aim - at.r)), want = Math.max(-1, Math.min(1, d * 1.5)); spin += (want - spin) * Math.min(1, dt * 4); at.r += spin * dt; } // the bow points along its own +x
+  const near = left < 18; { const aim = near ? L.to.r : Math.atan2(a.z - b.z, b.x - a.x), d = Math.atan2(Math.sin(aim - at.r), Math.cos(aim - at.r)), want = Math.max(-1.3, Math.min(1.3, d * 2.4)); spin += (want - spin) * Math.min(1, dt * 7); at.r += spin * dt; } // the bow points along its own +x
   if (Math.random() < dt * 5) splash(at.x, at.z, 3);
   if (left < .02 && Math.abs(Math.atan2(Math.sin(at.r - L.to.r), Math.cos(at.r - L.to.r))) < .02) { at = { ...L.to }; leg = null; L.then(); if (moored() && !AREA.on && game.dock) { const p = dockW(DOCK_L, 0); puff(p.x, p.z, '#fff4dc', 10); } }
 }

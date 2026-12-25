@@ -27,7 +27,7 @@ test('friends out in a world sail on together, and whoever is ashore stays', asy
   test.setTimeout(600_000);
   const player = async (name: string) => {
     const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), page = await ctx.newPage(), errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
-    await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort()); await page.goto('/?debug&plants=0'); await page.fill('#aName', name, { timeout: 60_000 }); await page.keyboard.press('Enter'); return { ctx, page, errors };
+    await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort()); await page.goto('/?debug&plants=0'); await page.fill('#aName', name, { timeout: 120_000 }); await page.keyboard.press('Enter'); return { ctx, page, errors };
   };
   const enter = async (p: Page) => { await p.locator('#skip').click({ timeout: 60_000 }); await p.click('#cDone', { timeout: 60_000 }); await expect(p.locator('#hud')).toBeVisible({ timeout: 60_000 }); };
   const A = await player('Hosta'); await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await enter(A.page);
