@@ -38,4 +38,6 @@ export function bridgeDeck(b: any,u: number){const t=clamp((u+b.L/2)/b.L,0,1);re
 export function bridgeY(x: number,z: number){for(const b of game.bridges){const dx=x-b.x,dz=z-b.z,u=dx*b.c-dz*b.s,v=dx*b.s+dz*b.c;if(Math.abs(u)<=b.L/2+.05&&Math.abs(v)<b.W/2-.12)return bridgeDeck(b,u)}return null}
 
 export const HALLR={x:1200,y:-40,z:0,W:16,D:12,camH:8.6,camD:6.4,door:1.5};
+/* a shop in an area (area/shoproom.ts) */
+export const SHOPR={x:1400,y:-40,z:0,W:10,D:8.6,camH:6.9,camD:5,door:1.1};
 export const dockW=(u: number,v: number)=>({x:game.dock!.x+u*game.dock!.c+v*game.dock!.s,z:game.dock!.z-u*game.dock!.s+v*game.dock!.c});

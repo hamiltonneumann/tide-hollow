@@ -2,7 +2,7 @@
 import { World, need, pay, sells, drop, DIRT, GRASS, SAND, ROCK, SNOW, MUD, type P2 } from './kit';
 
 export function fishing(): World {
-  const w = new World('fc', 'Fisherman\'s Coast', 'Fish, sail and fight your way to the ghost ship of Old Saltbeard', { top: 18, topG: GRASS, road: DIRT }, 1492);
+  const w = new World('fc', 'Fisherman\'s Coast', 'Fish, sail and fight your way to the ghost ship of Old Saltbeard', { style: 'fishing', top: 18, topG: GRASS, road: DIRT }, 1492);
   const hub = w.area('Saltwick Harbour', 0, 84, 55, 53, .9), marsh = w.area('Reed Marsh', -114, 68, 46, 42, .8, GRASS), light = w.area('Lighthouse Point', -112, 147, 40, 18, 9.5, GRASS, 3), crab = w.area('Crab Cove', 114, 84, 45, 46, .8, SAND), gorge = w.area('Waterfall Gorge', 114, -28, 46, 44, 3, GRASS, 6);
   const deep = w.area('Deep Lagoon', 0, -38, 50, 41, .9, SAND), ice = w.area('Frozen Lake', 0, -134, 62, 30, 9, SNOW, 4), wreck = w.area('Saltbeard\'s Wreck', -114, -38, 45, 44, 1.2, SAND), grotto = w.area('Pearl Grotto', -128, -140, 33, 25, 3, SAND, 3);
   const pMar: [P2, P2] = [[-48, 74], [-80, 70]], pCra: [P2, P2] = [[48, 80], [80, 82]], pGor: [P2, P2] = [[114, 46], [114, 8]], pDeep: [P2, P2] = [[0, 38], [0, -4]], pIce: [P2, P2] = [[106, -66], [50, -126]], pWre: [P2, P2] = [[-54, -126], [-92, -66]], pGro: [P2, P2] = [[-120, -74], [-126, -122]];

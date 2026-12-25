@@ -10,7 +10,7 @@ import { sticks } from '../core/input';
 import { stage } from '../render/stage';
 import { view } from './view';
 import { MAPW, MAPH, mapLook } from '../ui/map';
-import { HALLR, DOCK_L, dockW, groundY, isSwim, onDock } from '../world/terrain';
+import { HALLR,SHOPR, DOCK_L, dockW, groundY, isSwim, onDock } from '../world/terrain';
 import { pmOn } from '../world/permits';
 import { homeDoorNear } from '../world/rooms';
 import { allHomes } from '../town/roles';
@@ -63,7 +63,7 @@ export function updateFade(dt: number){dt=Math.min(.1,dt||.016);const want=new S
  for(const g of want){let st=fadeOn.get(g);if(!st){st=fadeStart(g);fadeOn.set(g,st)}st.to=1}
  for(const[g,st]of fadeOn){if(!want.has(g))st.to=0;const d=dt/FADE_T;st.k=st.to?Math.min(1,st.k+d):Math.max(0,st.k-d);
   if(!st.to&&st.k<=0||!g.parent){fadeEnd(st);fadeOn.delete(g)}else fadeApply(st)}}
-export function updateCam(dt: number){updateFade(dt);{const on=!!game.indoor&&game.mode==='play'&&!!game.me&&(game.P.eq==='camera'&&game.me.c.camT>2.1||!!game.me.sit&&!(game.hall&&game.hall.phase==='meet'));/* only once you look through the lens, or sit down (the seated camera sees all around) */for(const g of[game.roomG,game.hallG])if(g&&g.userData.shut)g.userData.shut.visible=on&&g.parent&&(g===(game.RM===HALLR?game.hallG:game.roomG))}{const sh=!game.indoor;if(stage.sun.castShadow!==sh)stage.sun.castShadow=sh}/* no sun shadows inside homes (hamilton: glitchy) */if(game.me&&game.me.sit&&game.mode==='play'&&game.P.eq!=='camera'&&!(game.hall&&game.hall.phase==='meet')){seatCam(dt);return}if(game.indoor&&game.me&&game.mode==='play'&&game.P.eq!=='camera'&&!(game.hall&&game.hall.phase==='meet')){roomCam(dt);return}
+export function updateCam(dt: number){updateFade(dt);{const on=!!game.indoor&&game.mode==='play'&&!!game.me&&(game.P.eq==='camera'&&game.me.c.camT>2.1||!!game.me.sit&&!(game.hall&&game.hall.phase==='meet'));/* only once you look through the lens, or sit down (the seated camera sees all around) */for(const g of[game.roomG,game.hallG,game.shopG])if(g&&g.userData.shut)g.userData.shut.visible=on&&g.parent&&(g===(game.RM===HALLR?game.hallG:game.RM===SHOPR?game.shopG:game.roomG))}{const sh=!game.indoor;if(stage.sun.castShadow!==sh)stage.sun.castShadow=sh}/* no sun shadows inside homes (hamilton: glitchy) */if(game.me&&game.me.sit&&game.mode==='play'&&game.P.eq!=='camera'&&!(game.hall&&game.hall.phase==='meet')){seatCam(dt);return}if(game.indoor&&game.me&&game.mode==='play'&&game.P.eq!=='camera'&&!(game.hall&&game.hall.phase==='meet')){roomCam(dt);return}
  if(stage.cam.view&&stage.cam.view.enabled&&!(game.thomas&&game.thomas.talk>0)){stage.cam.clearViewOffset();if(game.thomas)game.thomas.camUp=0}/* talk shot shifts the picture down; undo it after */
  if(!Number.isFinite(stage.cam.position.x+stage.cam.position.y+stage.cam.position.z))stage.cam.position.set(0,30,58);/* never let a bad number blank the screen for good */
  if(game.mode==='maker'){if(view.maker)view.maker(stage.cam,dt);return}

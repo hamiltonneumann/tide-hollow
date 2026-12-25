@@ -4,7 +4,8 @@ import { mulberry, $, esc, clamp, hash, lerp } from '../core/util';
 import { tm, mesh, addOutline } from '../render/materials';
 import { FB, FC, fGrain, placeFurn, furnTexture, fPut, fCanvas } from '../render/furniture';
 import { game } from '../core/state';
-import { ROOM, HALLR, groundY } from './terrain';
+import { ROOM, HALLR, SHOPR, groundY } from './terrain';
+import { AREA } from '../area/state';
 import { scene, cam, R } from '../render/scene';
 import { tapSound, placeSound, doorSound, shutterSound } from '../audio/sound';
 import { saveLocalCivic } from './permits';
@@ -156,15 +157,17 @@ export function enterHome(h: TownHall | null){if(game.indoor||!game.me)return;if
  doorSound();fadeSwap(()=>enterNow(h))}
 /* players see each other indoors (hamilton): each room has a small key (town hall 1, a home = its owner's id hashed), sent with fx 11.
    Indoors, moves go out room-local (Int16 can't hold x 1000); receivers put them back in that room's space and show the player only if they're in the same room */
-export function roomKey(h: any){if(!h)return 0;if(h.townhall)return 1;let id=Object.keys(game.houses).find(k=>game.houses[k]===h);if(!id){const n=Object.keys(game.npcHouses).find(k=>game.npcHouses[k]===h);id=n?'npc:'+n:'x'}return 2+(hash('room:'+id)%30000)}
-export const roomOf=(k: number)=>k===1?HALLR:ROOM;
+export function roomKey(h: any){if(!h)return 0;if(h.townhall)return 1;if(h.shop)return 2+(hash('shop:'+h.shop)%30000);let id=Object.keys(game.houses).find(k=>game.houses[k]===h);if(!id){const n=Object.keys(game.npcHouses).find(k=>game.npcHouses[k]===h);id=n?'npc:'+n:'x'}return 2+(hash('room:'+id)%30000)}
+export const roomOf=(k: number)=>k===1?HALLR:AREA.on?SHOPR:ROOM;
 export function botRoomVis(b: Member){b.c.g.visible=(b.room|0)===(game.indoor?roomKey(game.indoor.h):0)}
 /* same room (or both outside) */
 export function botsRoomVis(){for(const b of game.bots)if(b.net)botRoomVis(b)}
-export function enterNow(h: any){game.RM=h.townhall?HALLR:ROOM;if(h.townhall){buildHall();localNpcNote();hallMapRefresh();for(const c of game.hallCols)if(!game.colliders.includes(c))game.colliders.push(c)}else buildRoom();roomDecor(h.townhall?null:h);game.indoor={h,back:{x:game.me!.pos.x,z:game.me!.pos.z}};game.me!.pos.set(game.RM.x,game.RM.y,game.RM.z+game.RM.D/2-1.6);game.me!.yaw=Math.PI;game.me!.wx=game.me!.wz=0;game.me!.by=undefined;game.me!.sit=null;camF.on=false;view.camSnap=true;
+export function enterNow(h: any){game.RM=h.townhall?HALLR:ROOM;if(h.townhall){buildHall();localNpcNote();hallMapRefresh();for(const c of game.hallCols)if(!game.colliders.includes(c))game.colliders.push(c)}else buildRoom();roomDecor(h.townhall?null:h);moveIn(h,game.RM)}
+/* you're in: just inside the door, looking at the room */
+export function moveIn(h: any,R0: any){game.RM=R0;game.indoor={h,back:{x:game.me!.pos.x,z:game.me!.pos.z}};game.me!.pos.set(R0.x,R0.y,R0.z+R0.D/2-1.6);game.me!.yaw=Math.PI;game.me!.wx=game.me!.wz=0;game.me!.by=undefined;game.me!.sit=null;camF.on=false;view.camSnap=true;
   document.documentElement.classList.add('indoor');NET.fx(11,roomKey(h));NET.last.t=0;botsRoomVis()}
-export function leaveHome(now?: boolean,quiet?: boolean){if(!game.indoor)return;if(game.me)game.me.sit=null;if(!now)doorSound();const h=game.indoor.h,go=()=>{const r=h.rot||0;game.indoor=null;roomDecor(null);document.documentElement.classList.remove('indoor');for(const c of game.hallCols){const i=game.colliders.indexOf(c);if(i>=0)game.colliders.splice(i,1)}game.RM=ROOM;
-  if(game.me){const od=h.townhall?3.6:2.6;game.me.pos.set(h.x+Math.sin(r)*od,0,h.z+Math.cos(r)*od);game.me.pos.y=groundY(game.me.pos.x,game.me.pos.z);game.me.yaw=r;game.me.wx=game.me.wz=0;game.me.by=undefined;camF.on=false;view.camSnap=true}if(!quiet)NET.fx(11,0);NET.last.t=0;botsRoomVis()};now?go():fadeSwap(go)}
+export function leaveHome(now?: boolean,quiet?: boolean){if(!game.indoor)return;if(game.me)game.me.sit=null;if(!now)doorSound();const h=game.indoor.h as any,go=()=>{if(!game.indoor||game.indoor.h!==h)return;const r=h.rot||0;game.indoor=null;if(h.left)h.left();roomDecor(null);document.documentElement.classList.remove('indoor');for(const c of game.hallCols){const i=game.colliders.indexOf(c);if(i>=0)game.colliders.splice(i,1)}game.RM=ROOM;
+  if(game.me){const od=h.out??(h.townhall?3.6:2.6);game.me.pos.set(h.x+Math.sin(r)*od,0,h.z+Math.cos(r)*od);game.me.pos.y=groundY(game.me.pos.x,game.me.pos.z);game.me.yaw=r;game.me.wx=game.me.wz=0;game.me.by=undefined;camF.on=false;view.camSnap=true}if(!quiet)NET.fx(11,0);NET.last.t=0;botsRoomVis()};now?go():fadeSwap(go)}
 export function roomTick(){if(game.indoor&&game.me&&game.mode==='play'&&game.me.pos.z-game.RM!.z>game.RM!.D/2+.15&&!game.indoor.leaving){game.indoor.leaving=true;leaveHome()}}
 /* seated: over the right shoulder, swung around by the walk keys / stick (me.sc), kept inside the room */
 

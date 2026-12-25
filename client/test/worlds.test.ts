@@ -1,6 +1,7 @@
 // The ready-made worlds have to come out the same every time, fit inside an area's limits, and be possible to finish.
 import { describe, expect, it } from 'vitest';
 import { READY } from '../src/maker/worlds';
+import { tradeOf } from '../src/area/shops';
 import { sizeOf, tidyDoc, unpackHeights } from '../src/area/doc';
 
 describe.each(READY)('$n', ({ world, n }) => {
@@ -13,6 +14,10 @@ describe.each(READY)('$n', ({ world, n }) => {
     expect(JSON.stringify(tidyDoc(JSON.parse(json)))).toBe(json); // nothing was cut short
     const words = (w.npcs as any[]).flatMap(p => [p.name, ...p.say, ...(p.after || [])]), kept = d.npcs.flatMap(p => [p.name, ...p.say, ...(p.after || [])]); expect(kept).toEqual(words);
     expect(new Set([...d.objs, ...d.foes, ...d.npcs, ...d.chests, ...d.zones].map(o => o.i)).size).toBe(d.objs.length + d.foes.length + d.npcs.length + d.chests.length + d.zones.length);
+  }, 30_000);
+  it('has a shop to walk into for everyone with a trade', async () => {
+    const d = (await made).doc(), traders = d.npcs.filter(p => p.work); expect(traders.length).toBeGreaterThanOrEqual(5); expect(new Set(traders.map(p => p.in)).size).toBe(traders.length);
+    for (const p of traders) { const o = d.objs.find(q => q.i === p.in)!; expect(tradeOf(o.k), p.name).toBe(p.work!.job); expect(o.v).toBeTruthy(); }
   }, 30_000);
   it('hands out every key it asks for, and has a calm, level place to land', async () => {
     const d = (await made).doc(), given = new Set([...d.chests.map(c => c.item), ...d.npcs.map(p => p.gift || ''), ...d.foes.flatMap(f => (f.drops || []).filter(q => q.p === 100).map(q => q.k))].filter(k => k.startsWith('k:')).map(k => k.slice(2)));

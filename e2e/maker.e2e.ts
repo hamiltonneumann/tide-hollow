@@ -124,3 +124,28 @@ test('ready-made worlds: opened as a draft, tried out, and hidden from players u
   await page.click('#mkTop button:text-is("Publish")'); await page.click('#mkAsk button:text-is("Publish")'); await expect(page.locator('#mkTop .st')).toHaveText('Published');
   expect(await listed()).toBe(true); expect(errors).toEqual([]); await ctx.close();
 });
+
+test('world maker: a shop comes with its keeper, and players walk in to trade', async ({ browser }) => {
+  const { ctx, page, errors } = await signedIn(browser, 'p_e2emaker', 'Builder');
+  await page.click('#bMaker'); await page.locator('.mkst button', { hasText: 'Blank' }).click(); await expect(page.locator('#mkRail')).toBeVisible();
+  const see = () => page.evaluate(() => { const d = (window as any).thMaker.doc(); return { objs: d.objs.map((o: any) => [o.k, o.v, o.t]), npcs: d.npcs.map((n: any) => [n.work?.job, n.in ? d.objs.findIndex((o: any) => o.i === n.in) : -1]) }; });
+  await page.click('[data-tool=place]'); await page.click('.mkchips button:text-is("Shops")'); await page.mouse.click(420, 300);
+  await expect.poll(async () => (await see()).npcs).toEqual([['smith', 0]]); expect((await see()).objs[0]).toEqual(['shop_smith', 'cosy', expect.stringMatching(/^\w+'s Forge$/)]);
+  // a merchant who stands about gets a shop of their own, and undo takes it back
+  await page.evaluate(() => { const M = (window as any).thMaker; M.doc().npcs.push({ ...JSON.parse(JSON.stringify(M.doc().npcs[0])), i: 'odo01', name: 'Odo', x: 14, z: 6, in: undefined, act: 'stand', work: { job: 'shop', wares: [{ k: 'dagger', p: 25 }], buying: false, buys: [] } }); M.changed(); M.select({ k: 'npc', i: 'odo01' }); });
+  await page.click('#mkBody button:text-is("Give them a shop")'); await expect.poll(async () => (await see()).npcs).toEqual([['smith', 0], ['shop', 1]]); expect((await see()).objs[1]).toEqual(['shop_goods', 'cosy', 'Odo\'s Goods']);
+  await page.click('#mkTop button:text-is("Undo")'); await expect.poll(async () => (await see()).npcs).toEqual([['smith', 0], ['shop', -1]]);
+  // taking a shop away leaves its keeper on the doorstep
+  await page.evaluate(() => { const M = (window as any).thMaker; M.select({ k: 'obj', i: M.doc().objs[0].i }); }); await page.keyboard.press('Delete'); await expect.poll(async () => (await see()).npcs).toEqual([['smith', -1], ['shop', -1]]);
+  await page.click('#mkTop button:text-is("Undo")'); await expect.poll(async () => (await see()).npcs).toEqual([['smith', 0], ['shop', -1]]);
+  // in through the door, trade over the anvil, and out again
+  await page.click('#mkTop button:text-is("Test")'); await page.click('#mkAsk button:text-is("From the start")'); await expect.poll(() => page.evaluate(() => (window as any).thDebug.game.mode), { timeout: 90_000 }).toBe('play');
+  await page.evaluate(() => { const G = (window as any).thDebug.game, o = (window as any).thMaker.doc().objs[0], r = o.r || 0; G.me.pos.x = o.x + Math.sin(r) * 2; G.me.pos.z = o.z + Math.cos(r) * 2; });
+  await expect(page.locator('#act')).toContainText('Forge'); await page.evaluate(() => (document.querySelector('#act') as HTMLElement).click());
+  const inside = () => page.evaluate(() => { const D = (window as any).thDebug; return !!D.game.indoor && D.AREA.shop !== ''; }); await expect.poll(inside).toBe(true);
+  await page.evaluate(() => { (window as any).thDebug.game.me.pos.z = .3; }); await expect(page.locator('#act')).toContainText('talk to');
+  await expect(async () => { await page.evaluate(() => (document.querySelector('#act') as HTMLElement).click()); await expect(page.locator('#mShop')).toBeVisible({ timeout: 1500 }); }).toPass(); await page.click('#mShop .x');
+  await page.evaluate(() => { (window as any).thDebug.game.me.pos.z = 4.55; }); await expect.poll(inside).toBe(false);
+  expect(await page.evaluate(() => { const G = (window as any).thDebug.game, o = (window as any).thMaker.doc().objs[0]; return [Math.hypot(G.me.pos.x - o.x, G.me.pos.z - o.z) < 4, G.me.pos.y > -2, G.colliders.some((c: any) => c.x > 900)]; })).toEqual([true, true, false]);
+  expect(errors).toEqual([]); await ctx.close();
+});

@@ -13,6 +13,8 @@ export interface Kit {
   sphere: (q: THREE.Group, c: any, x: number, y: number, z: number, sx: number, sy?: number, sz?: number, o?: any) => THREE.Mesh;
   row: (half: number, r?: number, z?: number) => number[][]; lit: (q: THREE.Group, geo: THREE.BufferGeometry, c: string, x: number, y: number, z: number) => THREE.Mesh;
   flames: (q: THREE.Group, y: number, s: number) => void; flicker: (g: THREE.Object3D, t: number) => void; sway: (g: THREE.Object3D, t: number) => void;
+  /** A curved tiled roof w by d, its eaves at y and h tall. */
+  tiled: (q: THREE.Group, c: string, w: number, d: number, y: number, h: number, ridge?: number) => void;
 }
 const G = () => new THREE.Group();
 const WOOD = '#8b5a3c', DARK = '#3a2c34', GOLD = '#ffc93c', CREAM = '#fff6e2', IRON = '#5b5f68', STONE = '#b9b3ab';

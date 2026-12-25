@@ -48,6 +48,8 @@ export const AREA = {
   test: false,
   /** Building in the maker with the working light on: always a bright late morning. */
   lit: false,
+  /** The building whose shop you're standing in, or ''. */
+  shop: '',
   /** What leaving does while testing. */
   leave: null as null | (() => void),
   /** Ground height at every cell corner, in metres. */
@@ -76,9 +78,12 @@ export const STEP_UP = .55;
 
 /** The water surface at a spot (a lake's, or the sea's where there is one), or NO_WATER. */
 export function waterAt(x: number, z: number): number {
+  if (x > 900) return NO_WATER; // rooms are out there, below the sea
   const i = Math.floor(x) + GO, j = Math.floor(z) + GO, sea = AREA.doc && AREA.doc.sea ? SEA_Y : NO_WATER;
   return i < 0 || j < 0 || i >= GN || j >= GN ? sea : Math.max(sea, AREA.wd[j * GN + i]);
 }
+/** Someone in a shop you're not in. All the shops share one room, so everybody else's keeper has to be left out. */
+export const elsewhere = (d: AreaNpc): boolean => !!d.in && d.in !== AREA.shop;
 /** The top of the platform or steps at a spot, or null. */
 export function deckY(x: number, z: number, decks = AREA.decks): number | null {
   let top: number | null = null;

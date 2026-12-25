@@ -5,6 +5,7 @@ import type { FindSpot, FindTheme } from '../../core/finds';
 import { noise, packHeights, packKinds, packWater, tidyDoc, type AreaDoc, type AreaFoe, type AreaNpc, type AreaObj, type AreaZone } from '../../area/doc';
 import { boxOf as planBox, makePlan, onMap, overlaps, ROOM, type Layout, type PlanObj, type Theme } from '../../area/plans';
 import { OUTFITS } from '../../entities/appearance';
+import { openShops } from '../../area/shops';
 import { newWork, type Stop, type Ware, type Work } from '../../area/jobs';
 import type { Key, Lock, Loot } from '../../core/locks';
 
@@ -66,7 +67,7 @@ export class World {
   private get treasure(): FindTheme { return ({ sa: 'samurai', pb: 'pirate', ck: 'castle', ww: 'cowboy', fc: 'sea' } as Record<string, FindTheme>)[this.id] || 'wild'; }
   start = { x: 0, z: 0, r: 0 }; /** the way out to sea, for the tests */
   private carves: Carve[] = []; private seas: Carve[] = []; private count = 0; private grid = new Map<number, { x: number; z: number; r: number; hw: number; hd: number }[]>(); private a: number;
-  constructor(public id: string, public name: string, public blurb: string, public look: { top: number; topG: number; road: number; sky?: AreaDoc['sky']; time?: number; glow?: boolean }, seed: number) { this.a = seed >>> 0; }
+  constructor(public id: string, public name: string, public blurb: string, public look: { /** the pack its shops are built from */ style: Theme; top: number; topG: number; road: number; sky?: AreaDoc['sky']; time?: number; glow?: boolean }, seed: number) { this.a = seed >>> 0; }
   rnd = (): number => { this.a = (this.a + 0x6d2b79f5) >>> 0; let t = this.a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   pick = <T>(l: readonly T[]): T => l[Math.floor(this.rnd() * l.length)];
   jit = (v: number): number => (this.rnd() - .5) * 2 * v;
@@ -271,6 +272,13 @@ export class World {
   spring(x: number, z: number, rad = 2.4): void { const [X, Z] = this.spot(x, z, 1); this.zones.push({ i: this.nid(), x: X, z: Z, rad, k: 'heal', text: '' }); this.clear(X, Z, rad); }
   sign(t: string, x: number, z: number, face: P2): void { const [X, Z] = this.spot(x, z, .5, true); this.put('sign', X, Z, { t, r: Math.atan2(face[0] - X, face[1] - Z) }); }
 
+  /** Everyone with a trade gets a shop: a home nearby becomes it, or one goes up beside them. */
+  private shops(): void {
+    const left = openShops(this.objs, this.npcs, { style: this.look.style, id: this.nid, spare: 40, free: (x, z, r, hw, hd) => {
+      const c = Math.cos(r), s = Math.sin(r), front: P2 = [x + s * (hd + 1.2), z + c * (hd + 1.2)]; if (!this.fits({ x, z, r, hw, hd }, .4) || !this.free(front[0], front[1], .7) || !this.dry(front[0], front[1])) return false;
+      const y = this.y(x, z); return [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd], [0, hd + 1.2]].every(([a, b]) => { const X = x + a * c + b * s, Z = z - a * s + b * c; return this.dry(X, Z) && Math.abs(this.y(X, Z) - y) < .45 && !this.deck[this.cell(X, Z)]; });
+    } }); if (left.length) throw new Error(`${this.name}: no shop for ${left.map(n => n.name).join(', ')}`);
+  }
   /** Little treasures beside the roads, so they can always be reached, a good walk apart. */
   private scatterFinds(): void {
     const roads: P2[] = []; for (let z = 8 - HALF; z < HALF - 8; z += 2) for (let x = 8 - HALF; x < HALF - 8; x += 2) if (this.keep[this.cell(x, z)] === 1 && this.dry(x, z, .2) && this.steep(x, z) < .5) roads.push([x, z]);
@@ -286,7 +294,7 @@ export class World {
     }
   }
   doc(): AreaDoc {
-    this.dress(); this.scatterFinds(); this.calmTowns(); const { sky = '', time = -1, glow } = this.look;
+    this.shops(); this.dress(); this.scatterFinds(); this.calmTowns(); const { sky = '', time = -1, glow } = this.look;
     return tidyDoc({ n: N, name: this.name, blurb: this.blurb, listed: true, sea: true, rocky: true, sky, time, ...(glow ? { glow } : {}), h: packHeights(this.h), g: packKinds(this.g), w: packWater(this.w), start: this.start, objs: this.objs, foes: this.foes, npcs: this.npcs, doors: [], chests: this.chests, zones: this.zones, finds: this.finds, fence: {}, keys: this.keys });
   }
 }

@@ -2,7 +2,7 @@
 import { World, need, pay, level, sells, drop, DIRT, GRASS, SAND, MUD, ROCK, type P2 } from './kit';
 
 export function pirate(): World {
-  const w = new World('pb', 'Pirate Bay', 'Two stolen keys open the Skull Fortress. Captain Blackfin is waiting', { top: 18, topG: GRASS, road: DIRT, sky: 'sunny' }, 1720);
+  const w = new World('pb', 'Pirate Bay', 'Two stolen keys open the Skull Fortress. Captain Blackfin is waiting', { style: 'pirate', top: 18, topG: GRASS, road: DIRT, sky: 'sunny' }, 1720);
   const port = w.area('Port Marrow', 0, 108, 53, 46, .8, SAND), lagoon = w.area('Blue Lagoon', 0, 0, 56, 43, .7, SAND), jungle = w.area('Monkey Jungle', -114, 8, 46, 48, 1.4), caves = w.area('Smugglers\' Caves', 119, 6, 42, 46, 1.4, ROCK, 6);
   const market = w.area('Black Market', 118, 114, 42, 39, 1.2, SAND), wrecks = w.area('Shipwreck Graveyard', -118, 118, 42, 37, .6, SAND), fort = w.area('Skull Fortress', 0, -120, 54, 42, 7, ROCK, 4), cove = w.area('Treasure Cove', 120, -116, 41, 42, 4, SAND), hide = w.area('Hidden Lagoon', -118, -116, 42, 38, 9.5, GRASS, 4);
   const pJun: [P2, P2] = [[-48, 4], [-78, 6]], pCav: [P2, P2] = [[48, 4], [88, 6]], pMar: [P2, P2] = [[46, 110], [84, 113]], pWre: [P2, P2] = [[-46, 110], [-84, 115]], pFort: [P2, P2] = [[0, -36], [0, -88]], pCove: [P2, P2] = [[48, -120], [86, -118]];
