@@ -1,6 +1,7 @@
 // Shapes of the game's shared state (see core/state.ts). Types only: nothing here exists at run time.
 import type * as THREE from 'three';
 import type { Villager, Want, Trade, ShopLook } from './villagers';
+import type { Painted } from './painted';
 
 /** A built character: the scene group, rig, parts and per-frame animation state (entities/character.ts buildChar).
  *  It carries many animation fields set from several modules, so only the common ones are named. */
@@ -121,6 +122,8 @@ export interface Profile extends Kit {
   fish?: Record<string, number>;
   /** little treasures in the pouch, by item code (core/finds.ts) */
   finds?: Record<string, number>;
+  /** the painted parts of each area's map, by island and area (core/painted.ts) */
+  maps?: Record<string, Painted>;
   /** player traits: skill points spent on each (hp, str, dex, acc, luck), for good */
   tr?: Record<string, number>;
 }

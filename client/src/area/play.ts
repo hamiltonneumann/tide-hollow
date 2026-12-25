@@ -23,6 +23,7 @@ import { fishName, fishOf } from '../core/fish';
 import { addFish, fireDist, openBasket, rawFish } from '../entities/fishing';
 import { findName, findOf } from '../core/finds';
 import { addFind, findsTick } from './finds';
+import { paintedTick } from './painted';
 import { wears } from '../core/wear';
 import { goThrough } from './explore';
 import { OUTFITS, WEAR } from '../entities/appearance';
@@ -222,6 +223,7 @@ function calmTick(x: number, z: number): void {
   if (here && game.P.eq && wears(game.P.eq)) { put = game.P.eq; equip(null); }
 }
 export function areaTick(dt: number): void {
+  paintedTick();
   if (!AREA.on || !AREA.doc) { if (wasOn) { wasOn = false; endChat(); labels(); folkSync(); workSync([]); PEACE.length = 0; calm = false; put = ''; findsTick(dt); } return; }
   wasOn = true; PEACE.length = 0; for (const z of AREA.doc.zones) if (z.k === 'peace') PEACE.push(z); folkSync(); workSync(npcs);
   for (const n of npcs) npcTick(n, dt);
