@@ -21,6 +21,15 @@ export function pace(p: number, want: number, along: number, dt: number): number
   return p;
 }
 
+/** How the legs move at a speed (metres a second), for legs this long: the share of a stride each foot spends on the ground, how far the legs
+ *  swing, and the metres two steps cover. Steps get longer before they get quicker, and as long as the legs can manage at a jog, so the
+ *  feet hold the ground and only hit their full beat at full speed. `reach` goes from 0 at a walk to 1 at a jog, `run` from a jog to a full run. */
+export function stride(v: number, leg: number): { down: number; swing: number; len: number; reach: number; run: number } {
+  const to = (a: number, b: number) => Math.max(0, Math.min(1, (v - a) / (b - a))), mix = (a: number, b: number, k: number) => a + (b - a) * k;
+  const reach = to(1, 2.4), run = to(2.4, 5.2), down = mix(.62, .42, reach), swing = mix(.6, .95, reach), hold = 2 * leg * Math.sin(swing) / down;
+  return { down, swing, len: mix(hold, Math.max(hold, 1.7), run), reach, run }; // a full run gets a little flight
+}
+
 export const SWIM = {
   /** Metres a second. */
   speed: 1.65,
