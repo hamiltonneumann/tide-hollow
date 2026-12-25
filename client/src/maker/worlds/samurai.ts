@@ -2,27 +2,31 @@
 import { World, need, pay, sells, drop, DIRT, GRASS, SAND, COBBLE, MUD, ROCK, type P2 } from './kit';
 
 export function samurai(): World {
-  const w = new World('sa', 'Samurai World', 'Win the keys of four masters and climb to the Shogun\'s castle', { style: 'samurai', top: 19, topG: GRASS, road: DIRT, sky: 'sunny' }, 4711);
+  const w = new World('s2', 'Samurai World', 'Win the keys of four masters and climb to the Shogun\'s castle', { style: 'samurai', top: 19, topG: GRASS, road: DIRT, sky: 'sunny' }, 4711);
   // the areas, then the passes between them
   const cove = w.area('Sakura Landing', 0, 154, 27, 15, .5, SAND, 3), hub = w.area('Sakura Village', 0, 76, 51, 45, 1.4), maze = w.area('Bamboo Maze', 116, 92, 52, 50, 2, GRASS, 4), lake = w.area('Lantern Lake', -116, 92, 54, 52, 1);
   const canyon = w.area('War Canyon', -114, -30, 52, 42, 2.4, DIRT, 7), rice = w.area('Rice Terraces', 116, -30, 52, 42, 2.4), castle = w.area('Shogun\'s Castle', 0, -124, 58, 46, 12, GRASS, 4), hot = w.area('Hidden Hot Springs', -120, -138, 42, 32, 10.5, GRASS, 4), moon = w.area('Moon Garden', 126, -134, 42, 34, 11, GRASS, 4);
-  const pBam: [P2, P2] = [[40, 82], [74, 90]], pLake: [P2, P2] = [[-41, 82], [-71, 86]], pWar: [P2, P2] = [[-112, 48], [-110, 2]], pRice: [P2, P2] = [[34, 48], [80, -8]], pMoon: [P2, P2] = [[42, -126], [90, -130]], climb: P2[] = [[0, 38], [-20, 12], [15, -16], [-14, -46], [0, -86]];
+  const pBam: [P2, P2] = [[40, 82], [74, 90]], pLake: [P2, P2] = [[-41, 82], [-71, 86]], pWar: [P2, P2] = [[-112, 48], [-110, 2]], pRice: [P2, P2] = [[34, 48], [80, -8]], pMoon: [P2, P2] = [[42, -126], [90, -130]], pHome: [P2, P2] = [[-78, -4], [-34, 50]], climb: P2[] = [[0, 38], [-20, 12], [15, -16], [-14, -46], [0, -86]];
   w.pass([[0, 144], [0, 116]], 6, .6, 1.4); w.pass(pBam, 4.5, 1.4, 2); w.pass(pLake, 3.6, 1.4, 1); w.pass(pWar, 3.6, 1, 2.4); w.pass(pRice, 3.6, 1.4, 2.4); w.pass(pMoon, 3.6, 12, 11);
   w.pass(climb, 3.6, 1.4, 12); w.pass([[-112, -66], [-118, -106]], 4, 2.4, 2.4, ROCK);
-  w.sea([[0, 190], [0, 200]], 24); w.shape();
+  w.sea([[0, 190], [0, 200]], 24); w.pass(pHome, 3.6, 2.4, 1.4); w.shape();
   const kBam = w.key('bamboo', 'Bamboo key', '#5fd38a'), kJade = w.key('jade', 'Jade key', '#4d9bff'), kWar = w.key('war', 'War key', '#ff5d6c'), kShogun = w.key('shogun', 'Shogun\'s key', '#ffc93c');
+
+  // a teahouse at the foot of the castle: the last quiet place before the Shogun
+  w.shop('Teamaster Ume', 33, -93, -Math.PI / 2, { fit: 'ronin', col: '#5fae4c', act: 'cook', say: ['Sit. Breathe. The Shogun has waited all day, he can wait for one cup more.'], work: { job: 'cook', wares: [{ k: 'tea', p: 5, hp: 10, en: 20 }, { k: 'sushi', p: 10, hp: 50, en: 10 }, { k: 'ramen', p: 12, hp: 60, en: 15 }] } });
+  w.put('teatable', 27, -87.5); w.put('parasol', 27, -88, { c: '#e8505b' }); w.put('toro', 30, -97); w.peace(28, -92, 9); w.spring(24, -92, 2);
 
   // Sakura Landing: the ship, and the way up to the village
   w.start = { x: 0, z: 153, r: Math.PI }; w.clear(0, 153, 5);
-  w.pier([-4, 161], [-4, 177]); w.put('pirateship', 10, 178, { r: Math.PI / 2 });
+  w.harbour([-4, 161], [-4, 177], { lamp: 'toro', goods: ['barrel', 'crate', 'bonsai', 'rock'], boats: ['rowboat', 'rowboat', 'sailboat'], flag: 'nobori' });
   w.gate('torii', 0, 137, Math.PI);
   w.sign('Sakura Village, straight up the road.', 3.5, 145, [0, 153]);
-  w.person('Boatman Kenji', -6, 151, { fit: 'fisher', face: [0, 153], say: ['Welcome to Samurai World! Keep your blade close, not everyone here is friendly.', 'Follow the lanterns to the village. Elder Haru knows how every gate here opens.'], safe: true });
+  w.person('Boatman Kenji', -6, 151, { fit: 'fisher', face: [0, 153], say: ['Welcome to Samurai World! Keep your blade close, not everyone here is friendly.', 'Follow the lanterns to the village. Elder Haru knows how every gate here opens.', 'Bring people here a present and they grow fond of you. Some would even move to your island!'], safe: true });
   // the village
   w.town('samurai', 'village', 2, 7, 0, 78, 0); const T: P2 = [0, 78];
   const main = w.road([0, 146], T, 1.8); w.along(main, ['toro', 'redlamp'], 7, 2.8);
   w.person('Elder Haru', 4, 106, { fit: 'ronin', face: [0, 118], col: '#7a4fa0', say: ['Four masters hold the keys of this land. Start east, in the Bamboo Maze. Its master carries the Bamboo key.', 'That key opens the west gate to Lantern Lake. The Jade key lies on the lake\'s last island.', 'Jade opens War Canyon. General Kuro there holds the War key, and that one opens the north gate.', 'Then it is only you, the mountain path and the Shogun.'] });
-  w.person('Merchant Aiko', -7, 100, { fit: 'ronin', face: [0, 100], col: '#e8705b', say: ['Packs, spare blades, and something nice to wear?'], work: { job: 'shop', wares: sells(['backpack', 30], ['bigpack', 90], ['dagger', 25], ['bow', 60], ['o:ronin', 80], ['o:samurai', 160]) } });
+  w.person('Merchant Aiko', -7, 100, { fit: 'ronin', face: [0, 100], col: '#e8705b', say: ['Packs, spare blades, and something nice to wear?', 'And if you find a pretty fan or a teacup out there, I buy those.'], work: { job: 'shop', wares: sells(['backpack', 30], ['bigpack', 90], ['dagger', 25], ['bow', 60], ['o:ronin', 80], ['o:samurai', 160]) } });
   w.person('Cook Mochi', 9, 98, { race: 'cat', face: [0, 98], act: 'cook', say: ['Eat before you fight. Ramen keeps your arms strong.'], work: { job: 'cook', wares: [{ k: 'sushi', p: 10, hp: 50, en: 10 }, { k: 'ramen', p: 12, hp: 60, en: 15 }, { k: 'tea', p: 5, hp: 10, en: 20 }] } });
   w.person('Smith Tetsu', -10, 62, { fit: 'samurai', face: [0, 62], act: 'smith', say: ['A dull blade is a heavy stick. Let me see yours.'], work: { job: 'smith', wares: sells(['katana', 45], ['dual', 80], ['greatsword', 95]) } });
   w.person('Healer Yuki', 10, 62, { fit: 'ronin', col: '#f4f8ff', face: [0, 62], say: ['Sit still. This only stings a little.'], work: { job: 'heal', fee: 5 } });
@@ -76,7 +80,7 @@ export function samurai(): World {
   w.along(up.filter(p => p[1] < 24), ['toro'], 9, 2.7); w.foe('tough', 'katana', -2, -30); w.foe('normal', 'bow', -6, -56, { n: 2 }); w.title('Shogun\'s Castle', 0, -88, 7);
   const cw = w.walls(0, -126, 10, 8, 0, { gate: 'torii', c: '#f0e6d8', roof: '#a83244', back: false }); w.road([0, -88], cw.front, 1.8, COBBLE); w.road(cw.front, [0, -124], 1.8, COBBLE);
   w.put('pagoda', 0, -132, { s: 1.6 }); for (const e of [-1, 1]) { w.put('dojo', e * 13, -131, { r: -e * Math.PI / 2 }); w.put('dojo', e * 13, -120, { r: -e * Math.PI / 2 }); w.put('cherry', e * 7, -136, { s: 1.1 }); w.put('taiko', e * 5, -123); w.put('armour', e * 4, -127); w.put('redlamp', e * 3.5, -117); w.put('nobori', e * 7, -113); w.put('nobori', e * 9.5, -106); w.put('swordrack', e * 9.5, -114); w.put('zen', e * 15, -139.5); }
-  w.foe('tough', 'katana', -4, -98, { n: 2, col: '#8f2f3a' }); w.foe('tough', 'katana', 32, -108, { n: 2 }); w.foe('tough', 'dual', -34, -130, { n: 2 }); w.foe('normal', 'bow', 34, -140, { n: 2 }); w.foe('normal', 'bow', -32, -106, { n: 2 });
+  w.foe('tough', 'katana', -4, -98, { n: 2, col: '#8f2f3a' }); w.foe('tough', 'katana', 38, -116, { n: 2 }); w.foe('tough', 'dual', -34, -130, { n: 2 }); w.foe('normal', 'bow', 34, -140, { n: 2 }); w.foe('normal', 'bow', -32, -106, { n: 2 });
   w.foe('boss', 'katana', 0, -120, { name: 'Shogun Takeda', col: '#1f1a24', drops: [drop(kShogun), { k: 'o:samurai', p: 100 }, { k: 'katana', p: 50 }] }); w.chest(-5, -137, 150, '', [0, -120]);
   w.scatter(['cherry', 'cherry', 'pine', 'bonsai', 'bush', 'flowers', 'boulder'], 130, castle, { gap: .7 }); w.foot(['pine', 'pine', 'cherry', 'rock', 'boulder'], 110, castle);
 
@@ -85,5 +89,19 @@ export function samurai(): World {
   w.pond(126, -140, 12, 9, 1.2, 10.9); w.put('dragon', 146, -128, { r: -Math.PI / 2, s: 1.8 }); w.put('zen', 112, -118); w.put('zen', 122, -116, { r: .5 }); w.put('koi', 108, -146); w.chest(140, -124, 500, 'titanpack', [120, -130]); w.chest(140, -132, 300, 'o:royal', [120, -130]);
   w.person('Moon Keeper Luna', 108, -128, { race: 'rabbit', fit: 'ronin', col: '#dfe6ff', face: [98, -130], say: ['No one has stood here in a hundred years. The treasure is yours.', 'Sail home when you\'re ready. The Shogun will want a rematch.'], safe: true });
   w.scatter(['cherry', 'bonsai', 'flowers', 'crystal', 'toro', 'petals'], 110, moon, { gap: .5 }); w.foot(['cherry', 'crystal', 'bush'], 80, moon);
+
+  // the way home from War Canyon: the general's key opens it from either side
+  w.gateOn(pHome[0], pHome[1], .5, 'torii', need(kWar), '#c8323c'); w.along(w.road([-84, -10], [-30, 54], 1.5), ['toro'], 9, 2.7); w.sign('Back to Sakura Village.', -83, -14, [-90, -20]);
+  // the people out here, any of whom might come home with you, and what's hidden
+  w.person('Bamboo Cutter Take', 82, 84, { race: 'horse', fit: 'ronin', col: '#5fd38a', act: 'chop', face: [88, 84], safe: true, say: ['The maze? Go round the outside first. The way into the inner ring is on the far side.', 'I dropped my jade charm in there somewhere. If you find it, it\'s yours.'] });
+  w.person('Painter Mizu', -74, 104, { fit: 'ronin', col: '#4d9bff', act: 'sit', face: [-96, 96], safe: true, say: ['I paint this lake every day, and every day it\'s a different blue.'] });
+  w.person('Deserter Ken', -96, 6, { fit: 'samurai', col: '#7a5640', face: [-108, 0], safe: true, say: ['I left Kuro\'s army. I\'d rather grow radishes.', 'His key opens the red gate behind me too. It\'s the quick way back to the village.'] });
+  w.person('Bath Keeper Sora', -130, -126, { race: 'frog', act: 'sweep', face: [-124, -134], safe: true, say: ['Shoes off, please! Oh, never mind, the water\'s warm either way.'] });
+  w.person('Rice Planter Emi', 92, -24, { race: 'rabbit', fit: 'ronin', col: '#ffc93c', act: 'dig', face: [100, -26], safe: true, say: ['Ankle-deep in mud since sunrise. I dream about living by the sea.'] });
+  w.person('Little Ryu', 126, -4, { race: 'cat', act: 'dance', face: [120, -10], safe: true, say: ['When I grow up I\'m going to be a hero too. Or a baker.'] });
+  w.person('Old Guard Isamu', 21, -89, { race: 'dog', fit: 'samurai', col: '#5a6b7c', act: 'drink', face: [28, -91], safe: true, say: ['I guarded that castle for forty years, until Takeda took it. Now I guard this teapot.', 'He swings wide and slow. Jump, don\'t block.'] });
+  w.person('Star Gazer Tsuki', 134, -114, { race: 'sheep', fit: 'ronin', col: '#a77bff', act: 'read', face: [126, -122], safe: true, say: ['Come back after dark. When the fireflies are out, this garden looks like the sky fell into it.'] });
+  w.gem('jade', 116, 120); w.gem('jade', -146, 112); w.gem('pearl', 104, -150); w.gem('teacup', -134, -152); w.gem('fan', 146, -56);
+  w.chest(36, 104, 25, '', [20, 96]); w.chest(-34, 104, 20, '', [-20, 96]); w.chest(-154, 74, 45, '', [-140, 80]); w.chest(-76, -44, 55, '', [-90, -40]); w.chest(-40, -148, 80, '', [-24, -140]);
   w.skyline(['pine', 'pine', 'cherry'], 260); void MUD; return w;
 }

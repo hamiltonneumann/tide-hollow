@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { READY } from '../src/maker/worlds';
 import { tradeOf } from '../src/area/shops';
+import { landing } from '../src/area/landing';
 import { sizeOf, tidyDoc, unpackHeights } from '../src/area/doc';
 
 describe.each(READY)('$n', ({ world, n }) => {
@@ -19,6 +20,17 @@ describe.each(READY)('$n', ({ world, n }) => {
     const d = (await made).doc(), traders = d.npcs.filter(p => p.work); expect(traders.length).toBeGreaterThanOrEqual(5); expect(new Set(traders.map(p => p.in)).size).toBe(traders.length);
     for (const p of traders) { const o = d.objs.find(q => q.i === p.in)!; expect(tradeOf(o.k), p.name).toBe(p.work!.job); expect(o.v).toBeTruthy(); }
   }, 30_000);
+  it('has its own dock for the ship, with nothing in the way', async () => {
+    const d = (await made).doc(), h = new Float32Array(385 * 385); unpackHeights(d.h, h); const l = landing(d, h); expect(l?.own).toBe(true); expect(l!.away).toEqual([]);
+  }, 30_000);
+  it('has someone to befriend and treasures to find in every area, and a shop far from town', async () => {
+    const w = await made, d = w.doc(), inside = (q: { x: number; z: number; rx: number; rz: number }, o: { x: number; z: number }) => Math.hypot((o.x - q.x) / q.rx, (o.z - q.z) / q.rz) < 1.1;
+    const friends = d.npcs.filter(p => !p.work && p.talk !== 'none' && p.say.length); expect(friends.length).toBeGreaterThanOrEqual(13);
+    for (const q of w.regions) { expect(friends.some(p => inside(q, p)), q.name).toBe(true); expect(d.finds.filter(f => inside(q, f)).length, q.name).toBeGreaterThanOrEqual(2); }
+    expect(d.finds.filter(f => f.k.startsWith('t:') && f.n === 1).length).toBeGreaterThanOrEqual(5);
+    for (const t of ['cook', 'shop', 'smith', 'heal']) expect(d.npcs.some(p => p.work?.job === t), t).toBe(true);
+    expect(d.npcs.some(p => p.work?.job === 'cook' && Math.hypot(p.x - d.start.x, p.z - d.start.z) > 100)).toBe(true);
+  }, 30_000);
   it('hands out every key it asks for, and has a calm, level place to land', async () => {
     const d = (await made).doc(), given = new Set([...d.chests.map(c => c.item), ...d.npcs.map(p => p.gift || ''), ...d.foes.flatMap(f => (f.drops || []).filter(q => q.p === 100).map(q => q.k))].filter(k => k.startsWith('k:')).map(k => k.slice(2)));
     for (const o of d.objs) if (o.l?.k === 'key') expect(given.has(o.l.key), o.l.key).toBe(true);
@@ -27,5 +39,6 @@ describe.each(READY)('$n', ({ world, n }) => {
     for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) if (Math.hypot(i, j) <= 4) near.push(h[(Math.round(z) + 192 + j) * 385 + Math.round(x) + 192 + i]);
     expect(Math.min(...near)).toBeGreaterThan(-.2); expect(Math.max(...near) - Math.min(...near)).toBeLessThan(1);
     for (const f of d.foes) expect(Math.hypot(f.x - x, f.z - z)).toBeGreaterThan(30);
+    const lv = d.foes.filter(f => f.name).map(f => f.lv); expect(lv.filter(l => l === 3)).toHaveLength(1); expect(lv).toContain(1); expect(lv).toContain(2); expect(lv.every(Boolean)).toBe(true); // one legendary, the last boss's
   }, 30_000);
 });

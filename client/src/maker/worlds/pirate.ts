@@ -2,21 +2,25 @@
 import { World, need, pay, level, sells, drop, DIRT, GRASS, SAND, MUD, ROCK, type P2 } from './kit';
 
 export function pirate(): World {
-  const w = new World('pb', 'Pirate Bay', 'Two stolen keys open the Skull Fortress. Captain Blackfin is waiting', { style: 'pirate', top: 18, topG: GRASS, road: DIRT, sky: 'sunny' }, 1720);
+  const w = new World('p2', 'Pirate Bay', 'Two stolen keys open the Skull Fortress. Captain Blackfin is waiting', { style: 'pirate', top: 18, topG: GRASS, road: DIRT, sky: 'sunny' }, 1720);
   const port = w.area('Port Marrow', 0, 108, 53, 46, .8, SAND), lagoon = w.area('Blue Lagoon', 0, 0, 56, 43, .7, SAND), jungle = w.area('Monkey Jungle', -114, 8, 46, 48, 1.4), caves = w.area('Smugglers\' Caves', 119, 6, 42, 46, 1.4, ROCK, 6);
   const market = w.area('Black Market', 118, 114, 42, 39, 1.2, SAND), wrecks = w.area('Shipwreck Graveyard', -118, 118, 42, 37, .6, SAND), fort = w.area('Skull Fortress', 0, -120, 54, 42, 7, ROCK, 4), cove = w.area('Treasure Cove', 120, -116, 41, 42, 4, SAND), hide = w.area('Hidden Lagoon', -118, -116, 42, 38, 9.5, GRASS, 4);
-  const pJun: [P2, P2] = [[-48, 4], [-78, 6]], pCav: [P2, P2] = [[48, 4], [88, 6]], pMar: [P2, P2] = [[46, 110], [84, 113]], pWre: [P2, P2] = [[-46, 110], [-84, 115]], pFort: [P2, P2] = [[0, -36], [0, -88]], pCove: [P2, P2] = [[48, -120], [86, -118]];
+  const pJun: [P2, P2] = [[-48, 4], [-78, 6]], pCav: [P2, P2] = [[48, 4], [88, 6]], pMar: [P2, P2] = [[46, 110], [84, 113]], pWre: [P2, P2] = [[-46, 110], [-84, 115]], pFort: [P2, P2] = [[0, -36], [0, -88]], pHome: [P2, P2] = [[90, 38], [40, 84]], pCove: [P2, P2] = [[48, -120], [86, -118]];
   w.pass([[0, 72], [0, 34]], 6, .8, .7); w.pass(pJun, 4.5, .7, 1.4); w.pass(pCav, 3.6, .7, 1.4); w.pass(pMar, 3.6, .8, 1.2); w.pass(pWre, 3.6, .8, .6); w.pass(pFort, 3.6, .7, 7); w.pass(pCove, 3.6, 7, 4); w.pass([[-114, -34], [-118, -86]], 4, 1.4, 1.4, ROCK);
-  w.sea([[0, 179], [0, 200]], 27); w.shape();
+  w.sea([[0, 179], [0, 200]], 27); w.pass(pHome, 3.6, 1.4, .8); w.shape();
   const kRusty = w.key('rusty', 'Rusty key', '#ff9f43'), kSmug = w.key('smug', 'Smuggler\'s key', '#4d9bff'), kBone = w.key('bone', 'Bone key', '#dfe6ef'), kBlack = w.key('black', 'Blackfin\'s key', '#ffc93c');
 
+  // a tavern on the lagoon, where every road on the island meets
+  w.shop('Innkeeper Grog', 30, 31, Math.PI, { fit: 'pirate', race: 'bear', act: 'cook', say: ['Jungle, caves or fortress, you\'ll want a full belly first.'], work: { job: 'cook', wares: [{ k: 'chowder', p: 11, hp: 60, en: 10 }, { k: 'roast', p: 20, hp: 100, en: 20 }, { k: 'bread', p: 3, hp: 20, en: 0 }] } });
+  w.shop('Bandage Bess', 38, 27, Math.PI, { col: '#f4f8ff', say: ['Everyone who goes to that fortress comes back to me. If they come back.'], work: { job: 'heal', fee: 8 } }); w.put('pirateflame', 25, 25); w.put('barrels', 26, 32); w.put('hammock', 25.5, 28.5, { r: 1.2 }); w.peace(32, 27, 9);
+
   // Port Marrow
-  w.start = { x: 0, z: 140, r: Math.PI }; w.clear(0, 140, 5); w.pier([-6, 146], [-6, 165]); w.pier([24, 143], [24, 158]); w.put('pirateship', 9, 166, { r: Math.PI / 2 }); w.float('rowboat', 28, 152); w.float('buoy', -20, 168); w.float('buoy', 22, 172);
+  w.start = { x: 0, z: 140, r: Math.PI }; w.clear(0, 140, 5); w.harbour([-6, 146], [-6, 162], { lamp: 'shiplamp', goods: ['barrels', 'crate', 'crabpot', 'anchor', 'barrel'], boats: ['rowboat', 'rowboat', 'rowboat'], flag: 'skullflag' }); w.pier([24, 143], [24, 158]); w.float('sailboat', 28, 153);
   w.sign('Port Marrow. Mind your pockets!', 3.5, 132, [0, 140]);
   const town: P2 = [0, 98]; w.town('pirate', 'village', 2, 11, 0, 98, 0); const main = w.road([0, 137], town, 1.8); w.along(main, ['shiplamp', 'barrels'], 8, 2.9);
-  w.person('Harbour Master Finn', -6, 137, { fit: 'pirate', face: [0, 140], safe: true, say: ['Welcome to Pirate Bay! Keep that blade of yours handy.', 'Talk to Old Marla up the road. She knows every lock on this island.'] });
+  w.person('Harbour Master Finn', -6, 137, { fit: 'pirate', face: [0, 140], safe: true, say: ['Welcome to Pirate Bay! Keep that blade of yours handy.', 'Talk to Old Marla up the road. She knows every lock on this island.', 'And be kind to folk! Bring them what they like and they might sail home with you.'] });
   w.person('Old Marla', 5, 120, { fit: 'captain', col: '#7a4fa0', face: [0, 124], say: ['Captain Blackfin sits in the Skull Fortress, north past the lagoon. Two gates, two keys.', 'The first is the Smuggler\'s key. The caves are locked, but the Monkey King in the jungle stole a Rusty key that fits.', 'The second is the Bone key, in the Shipwreck Graveyard to the west. They only let in sailors of level 3.', 'Beat Blackfin and his own key opens Treasure Cove. Nobody has come back with it yet.'] });
-  w.person('Quartermaster Bo', -9, 112, { fit: 'pirate', race: 'dog', face: [0, 112], say: ['Bags, blades, and a hat if you like.'], work: { job: 'shop', wares: sells(['backpack', 30], ['bigpack', 90], ['dagger', 25], ['bow', 60], ['pole', 20], ['o:pirate', 80]) } });
+  w.person('Quartermaster Bo', -9, 112, { fit: 'pirate', race: 'dog', face: [0, 112], say: ['Bags, blades, and a hat if you like.', 'Found any old coins or shells? I\'ll take them off you for a fair price.'], work: { job: 'shop', wares: sells(['backpack', 30], ['bigpack', 90], ['dagger', 25], ['bow', 60], ['pole', 20], ['o:pirate', 80]) } });
   w.person('Cook Barnacle', 9, 110, { race: 'frog', act: 'cook', face: [0, 110], say: ['Chowder! Mostly fish.'], work: { job: 'cook', wares: [{ k: 'chowder', p: 11, hp: 60, en: 10 }, { k: 'bread', p: 3, hp: 20, en: 0 }, { k: 'pie', p: 9, hp: 35, en: 15 }] } });
   w.person('Smith Ironhook', -12, 82, { fit: 'pirate', col: '#5a4636', act: 'smith', face: [0, 86], say: ['I sharpen, I mend, I sell.'], work: { job: 'smith', wares: sells(['cutlass', 40], ['sword', 45], ['dual', 80]) } });
   w.person('Doc Coral', 12, 84, { fit: 'fisher', col: '#f4f8ff', face: [0, 88], say: ['Bitten, stabbed or seasick?'], work: { job: 'heal', fee: 5 } }); w.person('Mad Molly', 0, 76, { fit: 'captain', act: 'guard', face: [0, 90], say: ['I\'ll fight anyone, for a price.'], work: { job: 'merc', fee: 45, wk: 'cutlass', hp: 170, dmg: 14, mins: 15 } });
@@ -69,5 +73,19 @@ export function pirate(): World {
   w.gateOn(pCove[0], pCove[1], .5, 'gate', need(kBlack), '#ffc93c'); const last = w.road([0, -94], [88, -118], 1.5); w.along(last.filter(p => p[0] > 50), ['pirateflame'], 8, 2.7); w.title('Treasure Cove', 90, -118, 8); w.pond(130, -106, 16, 12, 1.4, 3.8);
   w.chest(118, -134, 500, 'titanpack', [104, -118]); w.chest(126, -132, 300, 'o:captain', [104, -118]); w.put('xmark', 122, -128, { s: 1.6 }); for (const [x, z] of [[112, -136], [122, -138], [132, -136], [110, -130]] as P2[]) w.put('pirateloot', x, z, { r: w.rnd() * 6, s: 1.2 }); for (const [x, z] of [[138, -128], [106, -140]] as P2[]) w.put('piratechest', x, z, { r: w.rnd() * 6 }); w.put('shipwreck', 144, -124, { r: 1 });
   w.person('Parrot Polly', 104, -112, { race: 'chicken', col: '#e8433f', face: [92, -118], safe: true, say: ['Squawk! You beat Blackfin! You beat Blackfin!', 'Take the gold, take the gold! He\'ll be back, he always comes back. Squawk!'] });
-  w.scatter(['palm', 'palm', 'crystal', 'treasure', 'flowers', 'rock', 'bush'], 80, cove, { gap: .6 }); w.foot(['palm', 'boulder', 'crystal', 'bush'], 80, cove); w.skyline(['oak', 'pine', 'beech'], 240); void MUD; return w;
+  w.scatter(['palm', 'palm', 'crystal', 'treasure', 'flowers', 'rock', 'bush'], 80, cove, { gap: .6 }); w.foot(['palm', 'boulder', 'crystal', 'bush'], 80, cove);
+
+  // the way home from the caves: the Smuggler's key opens it from either side
+  w.gateOn(pHome[0], pHome[1], .5, 'gate', need(kSmug), '#4d9bff'); w.along(w.road([94, 32], [36, 88], 1.5), ['shiplamp'], 9, 2.7); w.sign('Back to Port Marrow.', 96, 36, [102, 28]);
+  // the people out here, any of whom might come home with you, and what's hidden
+  w.person('Castaway Cass', -86, 14, { race: 'cat', fit: 'fisher', act: 'sit', face: [-80, 6], safe: true, say: ['I\'ve been stranded here for two years. Well, I can see the port from here, but the food in the jungle is better.', 'The Monkey King hides pretty things among the pillars.'] });
+  w.person('Bat Watcher Nim', 88, -8, { race: 'mouse', fit: 'pirate', act: 'read', face: [94, 0], safe: true, say: ['Shhh. If you listen, you can hear the sea under the caves.', 'Vex\'s key opens the back tunnel to the port as well. Saves your feet.'] });
+  w.person('Deckhand Joss', -92, 128, { fit: 'pirate', col: '#5b8def', act: 'sweep', face: [-86, 116], safe: true, say: ['I\'m the only one of my crew who isn\'t a skeleton. It gets lonely.'] });
+  w.person('Card Sharp Lila', 104, 132, { race: 'rabbit', fit: 'captain', col: '#ff5d6c', act: 'sit', face: [118, 114], safe: true, say: ['Pick a card. No, not that one.', 'I\'d quit all this for a quiet island with a decent dock.'] });
+  w.person('Waterfall Kid Bo', -126, -106, { race: 'frog', act: 'dance', face: [-120, -118], safe: true, say: ['Ziggy says I can stay as long as I don\'t tell anyone about the pearl. Oops.'] });
+  w.person('Prisoner Mateo', -24, -92, { fit: 'pirate', col: '#dfe6ef', act: 'sit', face: [-6, -90], safe: true, say: ['I rowed for Blackfin for ten years. Beat him and I\'m a free man.', 'He keeps his best gold behind the skull.'] });
+  w.person('Turtle Tess', 134, -96, { race: 'sheep', fit: 'fisher', act: 'fish', face: [130, -106], safe: true, say: ['No one has fished here since Blackfin locked the gate. They\'re biting like mad!'] });
+  w.gem('pearl', 6, -19); w.gem('pearl', -142, -130); w.gem('spyglass', -146, -14); w.gem('bottle', -100, 142); w.gem('coin', 146, 96); w.gem('ruby', 152, 30);
+  w.chest(38, 128, 25, '', [24, 118]); w.chest(-40, 88, 20, '', [-24, 92]); w.chest(-146, 90, 45, '', [-130, 100]); w.chest(-42, -140, 80, '', [-28, -132]);
+  w.skyline(['oak', 'pine', 'beech'], 240); void MUD; return w;
 }

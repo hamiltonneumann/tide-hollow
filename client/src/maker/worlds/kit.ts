@@ -5,7 +5,7 @@ import type { FindSpot, FindTheme } from '../../core/finds';
 import { noise, packHeights, packKinds, packWater, tidyDoc, type AreaDoc, type AreaFoe, type AreaNpc, type AreaObj, type AreaZone } from '../../area/doc';
 import { boxOf as planBox, makePlan, onMap, overlaps, ROOM, type Layout, type PlanObj, type Theme } from '../../area/plans';
 import { OUTFITS } from '../../entities/appearance';
-import { openShops } from '../../area/shops';
+import { openShops, SHOPS, signFor, type Trade } from '../../area/shops';
 import { newWork, type Stop, type Ware, type Work } from '../../area/jobs';
 import type { Key, Lock, Loot } from '../../core/locks';
 
@@ -49,7 +49,7 @@ const TIERS: Record<Tier, Partial<AreaFoe>> = {
   easy: { hp: 35, dmg: .6, spd: .85, xp: 8, coin: 3, size: 1, see: 8, rs: 180 }, normal: { hp: 60, dmg: 1, spd: 1, xp: 15, coin: 6, size: 1, see: 9, rs: 180 },
   tough: { hp: 130, dmg: 1.3, spd: 1.05, xp: 35, coin: 15, size: 1.2, see: 10, rs: 300 }, elite: { hp: 280, dmg: 1.5, spd: 1.05, xp: 90, coin: 40, size: 1.5, see: 11, rs: 600 }, boss: { hp: 600, dmg: 1.8, spd: 1, xp: 220, coin: 120, size: 2, see: 14, rs: 900 },
 };
-export interface Folk { fit?: string; col?: string; race?: string; app?: Record<string, unknown>; say?: string[]; after?: string[]; act?: AreaNpc['act']; r?: number; face?: P2; work?: Partial<Work> & { job: Work['job'] }; gift?: string; hold?: string; chat?: boolean; once?: boolean; rad?: number; path?: P2[]; size?: number; safe?: boolean }
+export interface Folk { /** the building they work in */ in?: string; fit?: string; col?: string; race?: string; app?: Record<string, unknown>; say?: string[]; after?: string[]; act?: AreaNpc['act']; r?: number; face?: P2; work?: Partial<Work> & { job: Work['job'] }; gift?: string; hold?: string; chat?: boolean; once?: boolean; rad?: number; path?: P2[]; size?: number; safe?: boolean }
 export interface Put { r?: number; s?: number; c?: string; t?: string; y?: number; l?: Lock; w?: boolean; g?: string }
 export interface Town { x: number; z: number; r: number; hw: number; hd: number; /** where its roads end */ ends: P2[]; g: string }
 
@@ -62,16 +62,17 @@ export class World {
   /** Decks over water: bridges and piers. */
   deck = new Uint8Array(N * N);
   objs: AreaObj[] = []; foes: Partial<AreaFoe>[] = []; npcs: Partial<AreaNpc>[] = []; chests: object[] = []; zones: Partial<AreaZone>[] = []; keys: Key[] = []; regions: Region[] = []; finds: FindSpot[] = [];
+  private calm: { x: number; z: number; rad: number }[] = [];
   private towns: { x: number; z: number; hw: number; hd: number }[] = [];
   /** The sort of treasure that belongs in this world. */
-  private get treasure(): FindTheme { return ({ sa: 'samurai', pb: 'pirate', ck: 'castle', ww: 'cowboy', fc: 'sea' } as Record<string, FindTheme>)[this.id] || 'wild'; }
+  private get treasure(): FindTheme { const { style } = this.look; return style === 'fishing' ? 'sea' : style === 'cosy' ? 'wild' : style; }
   start = { x: 0, z: 0, r: 0 }; /** the way out to sea, for the tests */
   private carves: Carve[] = []; private seas: Carve[] = []; private count = 0; private grid = new Map<number, { x: number; z: number; r: number; hw: number; hd: number }[]>(); private a: number;
   constructor(public id: string, public name: string, public blurb: string, public look: { /** the pack its shops are built from */ style: Theme; top: number; topG: number; road: number; sky?: AreaDoc['sky']; time?: number; glow?: boolean }, seed: number) { this.a = seed >>> 0; }
   rnd = (): number => { this.a = (this.a + 0x6d2b79f5) >>> 0; let t = this.a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   pick = <T>(l: readonly T[]): T => l[Math.floor(this.rnd() * l.length)];
   jit = (v: number): number => (this.rnd() - .5) * 2 * v;
-  /** A new id. They start with the world's own letters, so what a player has opened in one world never counts in another. */
+  /** A new id. They start with the world's own letter and its edition, so what a player has opened in one world, or in an older version of it, never counts here. */
   nid = (): string => this.id + (this.count++).toString(36).padStart(3, '0');
 
   /* ---------- the land ---------- */
@@ -152,7 +153,7 @@ export class World {
   private onKeep(x: number, z: number, m: number): boolean { for (const [a, b] of [[0, 0], [m, 0], [-m, 0], [0, m], [0, -m]]) { const k = this.cell(x + a, z + b); if (k < 0 || this.keep[k]) return true; } return false; }
   /** The nearest open, level, dry spot to one that was asked for. */
   spot(x: number, z: number, rad = .6, road = true): P2 {
-    for (let q = 0; q < 400; q++) { const a = q * 2.4, d = Math.sqrt(q) * .55, X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d; if (this.dry(X, Z) && this.steep(X, Z) < .6 && this.free(X, Z, rad, .15) && (road || !this.onKeep(X, Z, rad))) return [r2(X), r2(Z)]; }
+    for (let q = 0; q < 400; q++) { const a = q * 2.4, d = Math.sqrt(q) * .55, X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d; if (this.dry(X, Z) && this.sd[(Math.floor(Z) + HALF) * W + Math.floor(X) + HALF] < -.5 && this.steep(X, Z) < .6 && this.free(X, Z, rad, .15) && (road || !this.onKeep(X, Z, rad))) return [r2(X), r2(Z)]; }
     throw new Error(`${this.name}: no room at ${x}, ${z}`);
   }
 
@@ -213,7 +214,7 @@ export class World {
   }
   private decks(x: number, z: number, r: number, hw: number, hl: number): void { for (let t = -hl; t <= hl; t += .4) for (let v = -hw; v <= hw; v += .4) { const k = this.cell(x + Math.sin(r) * t + Math.cos(r) * v, z + Math.cos(r) * t - Math.sin(r) * v); if (k >= 0) { this.deck[k] = 1; this.keep[k] = 1; } } }
   /** A wooden pier or boardwalk from one spot to another, laid from 16 m docks. */
-  pier(a: P2, b: P2): void { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), r = Math.atan2(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 15.9)); for (let i = 0; i < n; i++) { const t = n === 1 ? .5 : (8 + i * (L - 16) / (n - 1)) / L, x = lerp(a[0], b[0], t), z = lerp(a[1], b[1], t); this.put('dock', x, z, { r: r - Math.PI / 2 }); this.decks(x, z, r, 1.5, 8); } }
+  pier(a: P2, b: P2): void { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), r = Math.atan2(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil((L - .2) / 15.9)); for (let i = 0; i < n; i++) { const t = n === 1 ? .5 : (8 + i * (L - 16) / (n - 1)) / L, x = lerp(a[0], b[0], t), z = lerp(a[1], b[1], t); this.put('dock', x, z, { r: r - Math.PI / 2 }); this.decks(x, z, r, 1.5, 8); } }
   /** A gate part of the way (t, 0 to 1) from one spot to another, facing along the line. */
   gateOn(a: P2, b: P2, t: number, k: 'torii' | 'gate' | 'castlegate', lock?: Lock, c?: string): P2 { const x = lerp(a[0], b[0], t), z = lerp(a[1], b[1], t); this.gate(k, x, z, Math.atan2(a[0] - b[0], a[1] - b[1]), lock, c); return [x, z]; }
   /** A circle of the same thing standing shoulder to shoulder, with gaps to walk through. Gaps are angles; 0 is south, a quarter turn is east. */
@@ -260,17 +261,38 @@ export class World {
   person(name: string, x: number, z: number, o: Folk = {}): void {
     const [X, Z] = this.spot(x, z, .55), fit = o.fit ? OUTFITS[o.fit] : null, act = o.act || (o.path ? 'walk' : 'stand'), r = o.face ? Math.atan2(o.face[0] - X, o.face[1] - Z) : o.r ?? 0;
     const app: Record<string, unknown> = { race: o.race || 'human', ...(fit ? { ...fit.wear, ...fit.cols } : {}), ...(o.col ? { topC: o.col } : {}), ...o.app };
-    this.npcs.push({ i: this.nid(), x: X, z: Z, r: r2(r), name, app, say: o.say || [], act, ...(o.after ? { after: o.after } : {}), ...(o.gift ? { gift: o.gift } : {}), ...(o.hold ? { hold: o.hold } : {}), ...(o.chat ? { talk: 'chat' as const } : {}), ...(o.once ? { once: true } : {}), ...(o.safe || o.work || o.gift ? { safe: true } : {}), rad: o.rad || 4, size: o.size || 1, ...(o.path ? { mv: 'path' as const, back: true, path: o.path.map(([a, b]): Stop => { const q = this.spot(a, b, .5); return { x: q[0], z: q[1], w: 3 }; }) } : act === 'walk' ? { mv: 'area' as const } : {}), ...(o.work ? { work: { ...newWork(o.work.job), ...o.work } as Work } : {}) });
+    this.npcs.push({ i: this.nid(), x: X, z: Z, r: r2(r), name, app, say: o.say || [], act, ...(o.after ? { after: o.after } : {}), ...(o.gift ? { gift: o.gift } : {}), ...(o.hold ? { hold: o.hold } : {}), ...(o.chat ? { talk: 'chat' as const } : {}), ...(o.once ? { once: true } : {}), ...(o.in ? { in: o.in } : {}), ...(o.safe || o.work || o.gift ? { safe: true } : {}), rad: o.rad || 4, size: o.size || 1, ...(o.path ? { mv: 'path' as const, back: true, path: o.path.map(([a, b]): Stop => { const q = this.spot(a, b, .5); return { x: q[0], z: q[1], w: 3 }; }) } : act === 'walk' ? { mv: 'area' as const } : {}), ...(o.work ? { work: { ...newWork(o.work.job), ...o.work } as Work } : {}) });
     if (act !== 'walk') { this.box({ x: X, z: Z, r: 0, hw: .5, hd: .5 }); this.clear(X, Z, 1.3); }
   }
   foe(tier: Tier, k: AreaFoe['k'], x: number, z: number, o: Partial<AreaFoe> & { drops?: Loot[] } = {}): void {
-    const n = o.n || 1, [X, Z] = this.spot(x, z, n > 1 ? 1.6 : .9); this.foes.push({ i: this.nid(), k, n, rad: n > 1 ? 2.2 : 0, walk: tier === 'boss' ? 2 : 3.5, race: 'human', col: '#2a2630', name: '', ...TIERS[tier], ...o, x: X, z: Z });
+    const n = o.n || 1, [X, Z] = this.spot(x, z, n > 1 ? 1.6 : .9); this.foes.push({ i: this.nid(), k, n, rad: n > 1 ? 2.2 : 0, walk: tier === 'boss' ? 2 : 3.5, race: 'human', col: '#2a2630', name: '', ...TIERS[tier], ...(o.name ? { lv: tier === 'boss' ? 3 : (o.hp || TIERS[tier].hp!) >= 300 ? 2 : 1 } : {}), ...o, x: X, z: Z }); // named ones carry a better weapon the further in they are: uncommon, then rare, then the boss's legendary
     if (tier === 'boss' || tier === 'elite') this.clear(X, Z, tier === 'boss' ? 8 : 6); // room to fight in
   }
   chest(x: number, z: number, coins: number, item = '', face?: P2): P2 { const [X, Z] = this.spot(x, z, .8), r = face ? Math.atan2(face[0] - X, face[1] - Z) : 0; this.chests.push({ i: this.nid(), x: X, z: Z, r: r2(r), coins, item }); this.box({ x: X, z: Z, r: 0, hw: .7, hd: .6 }); this.clear(X, Z, 1.6); return [X, Z]; }
   title(text: string, x: number, z: number, rad: number): void { this.zones.push({ i: this.nid(), x, z, rad: Math.min(20, rad), k: 'title', text }); }
   spring(x: number, z: number, rad = 2.4): void { const [X, Z] = this.spot(x, z, 1); this.zones.push({ i: this.nid(), x: X, z: Z, rad, k: 'heal', text: '' }); this.clear(X, Z, rad); }
   sign(t: string, x: number, z: number, face: P2): void { const [X, Z] = this.spot(x, z, .5, true); this.put('sign', X, Z, { t, r: Math.atan2(face[0] - X, face[1] - Z) }); }
+
+  /** A shop put exactly here with its keeper inside, for places too wild to find a home to turn into one. */
+  shop(name: string, x: number, z: number, r: number, o: Folk & { work: NonNullable<Folk['work']> }): void {
+    const t = o.work.job as Trade, [, D] = ROOM[SHOPS[t].k]; this.level(x, z, 2.6, 3.6, r, this.y(x, z), 3);
+    const q = this.put(SHOPS[t].k, x, z, { r, t: signFor(t, name) }); q.v = this.look.style; const d = D + 1.3, front: P2 = [x + Math.sin(r) * d, z + Math.cos(r) * d]; this.clear(front[0], front[1], 1.6); this.person(name, front[0], front[1], { ...o, r, in: q.i });
+  }
+  /** No weapons here. Enemies have to be a good way off. */
+  peace(x: number, z: number, rad: number): void { this.calm.push({ x, z, rad }); }
+  /** What makes a pier a harbour: lamps and goods on the shore, small boats beside it, and nothing where the ship comes in.
+   *  a is the pier's landward end, b its seaward one. */
+  harbour(a: P2, b: P2, o: { lamp: string; goods: string[]; boats: string[]; flag: string }): void {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]), sx = (b[0] - a[0]) / L, sz = (b[1] - a[1]) / L, at = (u: number, v: number): P2 => [a[0] + sx * u - sz * v, a[1] + sz * u + sx * v], r = Math.atan2(sx, sz);
+    this.pier(a, b); for (const e of [-1, 1]) { this.fit(o.lamp, ...at(-2.8, e * 3.2), { r }, .1, true); this.fit(o.flag, ...at(-4.5, e * 4.4), { r: r + Math.PI }, .1, true); }
+    for (const e of [-1, 1]) for (let i = 0; i < 5; i++) this.fit(this.pick(o.goods), ...at(-2.5 - this.rnd() * 3.5, e * (5.5 + i * 1.9)), { r: this.rnd() * TAU }, .15);
+    o.boats.forEach((k, i) => { const [x, z] = at(6.5 + (i >> 1) * 3.5, (i % 2 ? 1 : -1) * (6.5 + (i >> 1) * 3)); if (!this.dry(x, z) && this.y(x, z) < SEA - .3) this.float(k, x, z, { r }); });
+    for (const e of [-1, 1]) { const [x, z] = at(L + 1, e * 11); if (this.y(x, z) < SEA - .5) this.float('buoy', x, z); }
+  }
+  /** Rows of trees that can bear fruit, for eating and for making friends with. */
+  orchard(k: string, x: number, z: number, nx: number, nz: number, gap = 3.6): void { for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) this.fit(k, x + (i - (nx - 1) / 2) * gap, z + (j - (nz - 1) / 2) * gap, { r: this.rnd() * TAU, s: 1 }, .2); }
+  /** One rare treasure in a hidden corner. It takes most of a day to come back. */
+  gem(k: string, x: number, z: number): void { const [X, Z] = this.spot(x, z, .8); this.finds.push({ i: this.nid(), x: X, z: Z, rad: .5, n: 1, k: 't:' + k, back: 720 }); this.clear(X, Z, 1.2); }
 
   /** Everyone with a trade gets a shop: a home nearby becomes it, or one goes up beside them. */
   private shops(): void {
@@ -279,14 +301,19 @@ export class World {
       const y = this.y(x, z); return [[-hw, -hd], [hw, -hd], [-hw, hd], [hw, hd], [0, hd + 1.2]].every(([a, b]) => { const X = x + a * c + b * s, Z = z - a * s + b * c; return this.dry(X, Z) && Math.abs(this.y(X, Z) - y) < .45 && !this.deck[this.cell(X, Z)]; });
     } }); if (left.length) throw new Error(`${this.name}: no shop for ${left.map(n => n.name).join(', ')}`);
   }
-  /** Little treasures beside the roads, so they can always be reached, a good walk apart. */
+  /** Little treasures in every area: some beside its roads, and as many off them, for whoever paints in the whole map. */
   private scatterFinds(): void {
-    const roads: P2[] = []; for (let z = 8 - HALF; z < HALF - 8; z += 2) for (let x = 8 - HALF; x < HALF - 8; x += 2) if (this.keep[this.cell(x, z)] === 1 && this.dry(x, z, .2) && this.steep(x, z) < .5) roads.push([x, z]);
-    const at: P2[] = []; for (let t = 0; t < 1500 && at.length < 44 && roads.length; t++) { const p = roads[Math.floor(this.rnd() * roads.length)]; if (at.every(q => Math.hypot(q[0] - p[0], q[1] - p[1]) > 17)) at.push(p); }
-    for (const [x, z] of at) this.finds.push({ i: this.nid(), x, z, rad: 9, n: this.rnd() < .5 ? 1 : 2, k: this.rnd() < .25 ? 'wild' : this.treasure, back: 30 });
+    const at: P2[] = []; for (const q of this.regions) {
+      const want = clamp(Math.round(q.rx * q.rz / 330), 3, 8); for (let t = 0, got = 0; t < 900 && got < want; t++) {
+        const a = this.rnd() * TAU, d = Math.sqrt(this.rnd()), x = r2(q.x + Math.cos(a) * d * q.rx), z = r2(q.z + Math.sin(a) * d * q.rz), k = this.cell(x, z); if (k < 0 || this.sd[(Math.floor(z) + HALF) * W + Math.floor(x) + HALF] > -3.5 || !this.dry(x, z, .2) || this.steep(x, z) > .5 || !this.free(x, z, .8)) continue;
+        if (t < 600 && (this.keep[k] === 1) !== (got % 2 === 0)) continue; if (at.some(p => Math.hypot(p[0] - x, p[1] - z) < 15)) continue;
+        at.push([x, z]); got++; this.finds.push({ i: this.nid(), x, z, rad: 6, n: this.rnd() < .7 ? 1 : 2, k: this.rnd() < .25 ? 'wild' : this.treasure, back: 30 });
+      }
+    }
   }
   /** Weapons stay away in every town with people in it, as far out as the nearest enemy allows. */
   private calmTowns(): void {
+    for (const c of this.calm) { const f = this.foes.find(f => Math.hypot(f.x! - c.x, f.z! - c.z) < c.rad + (f.rad || 0) + 5); if (f) throw new Error(`${this.name}: an enemy at ${f.x}, ${f.z} is too close to a place of peace`); this.zones.push({ i: this.nid(), ...c, k: 'peace', text: '' }); }
     for (const t of this.towns) {
       let rad = Math.min(60, Math.max(t.hw, t.hd) + 3); for (const f of this.foes) rad = Math.min(rad, Math.hypot(f.x! - t.x, f.z! - t.z) - (f.rad || 0) - 6);
       if (rad < 9 || !this.npcs.some(p => Math.hypot(p.x! - t.x, p.z! - t.z) < rad)) continue;
