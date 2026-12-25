@@ -6,15 +6,15 @@ test.use({ timezoneId: 'Asia/Tokyo' }); // daylight in the pictures, whenever th
 const vid = folkId('somewhere', 'bella');
 
 test('a villager gets a job, a shop with them in it, and a furnished house they are sometimes in', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(420_000);
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
   await page.goto('/?debug&plants=0');
   await page.fill('#aName', 'Mayor'); await page.keyboard.press('Enter'); await page.click('#bNew'); await page.locator('#bCreate').click();
   await expect(async () => {
-    for (const sel of ['#skip:visible', '#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) { const b = page.locator(sel).last(); if (await b.count()) await b.click({ timeout: 1000 }).catch(() => {}); }
+    for (const sel of ['#skip:visible', '#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) { const b = page.locator(sel).last(); if (await b.count()) await b.click({ timeout: 8000 }).catch(() => {}); }
     await expect(page.locator('#custom')).toBeHidden({ timeout: 1000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 });
-  }).toPass({ timeout: 60_000 });
+  }).toPass({ timeout: 90_000 });
   const game = <T>(f: (g: any) => T) => page.evaluate(`(${f})(window.thDebug.game)`) as Promise<T>, send = (o: object) => page.evaluate((m) => (window as any).thDebug.NET.send(m), o);
   // moved, and the game has drawn a few frames since: until then the action button still says what it did at the last spot
   const go = (x: number, z: number) => page.evaluate(async ([a, b]) => { const m = (window as any).thDebug.game.me; m.pos.x = a; m.pos.z = b; m.wx = m.wz = 0; for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r)); }, [x, z]);

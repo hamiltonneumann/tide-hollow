@@ -23,6 +23,7 @@ import { save } from '../save/profile';
 import { islandG } from './island';
 import { gp } from '../core/keys';
 import { flagCloth, flagMat } from './flag';
+import { BANK_ROOM } from './bank';
 import { equip, toggleBag } from '../ui/inventory';
 import { friends, fmtSeen } from '../ui/passport';
 import { toast } from '../entities/critters';
@@ -134,7 +135,7 @@ export const NPC_ROOMS: Record<string, any>={thomas:[['bed',-2.9,-3.6,0,{quilt:'
 export let decorG: any=null,decorCols: any[]=[];
 export const decorRoom=(): THREE.Group|null=>decorG;
 export function roomDecor(h: any){if(decorG){scene.remove(decorG);for(const c of decorCols){const i=game.colliders.indexOf(c);if(i>=0)game.colliders.splice(i,1)}game.seatSpots=game.seatSpots.filter(p=>p.room!==decorG);decorG=null;decorCols=[]}
- const v=h&&h.npc&&(game.civic.folk||{})[h.npc],L=h&&h.npc&&(NPC_ROOMS[h.npc]||v&&homeRoom(v.id,v.pers));if(!L)return;const g=new THREE.Group();g.position.set(ROOM.x,ROOM.y,ROOM.z);
+ const v=h&&h.npc&&(game.civic.folk||{})[h.npc],L=h&&h.npc&&(h.npc==='bank'?BANK_ROOM:NPC_ROOMS[h.npc]||v&&homeRoom(v.id,v.pers));if(!L)return;const g=new THREE.Group();g.position.set(ROOM.x,ROOM.y,ROOM.z);
  for(const[id,x,z,ry,o]of L){const op={...(o||{})};const p=id.startsWith('p:')?placeProp(g,id.slice(2),x,z,ry||0,op):placeFurn(g,id,x,z,ry||0,op);if(op.s){p.obj.scale.setScalar(op.s);for(const c of p.cols)c.r*=op.s}decorCols.push(...p.cols)}
  furnTexture(g);addOutline(g);scene.add(g);decorG=g;game.colliders.push(...decorCols)}
 export function buildHall(){if(game.hallG)return game.hallG;const g=new THREE.Group(),R0=HALLR;g.position.set(R0.x,R0.y,R0.z);const W=R0.W,D=R0.D,H=4.2,cols: any[]=[];

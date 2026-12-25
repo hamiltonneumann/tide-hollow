@@ -1,6 +1,7 @@
 // Villagers (hamilton 2026-12-24): making friends with an area's people, asking them to move to your island, and island life
 // once they have. The rules and what they say are in core/villagers.ts; the island's list is game.civic.folk, kept by the
 // room server, and their houses sit with Thomas's in game.civic.npc.
+import { tally } from '../save/life';
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { $, clamp, hash } from '../core/util';
@@ -134,7 +135,7 @@ export function syncVillagers(): void {
   if (game.island.title) return;
   const p = P(), ids = Object.keys(folk), arrived = guests().filter(g => ids.includes(g.id));
   for (const id of p.folkIds || []) if (!ids.includes(id) && p.pals?.[id]) p.pals[id] = { ...p.pals[id], h: 1, no: false }; // they went back to where you met: still friends, but you'd have to win them over again
-  p.folkIds = ids; if (arrived.length) p.guests = guests().filter(g => !ids.includes(g.id)); if (ids.length < FOLK_MAX) toldFull = false; save();
+  p.folkIds = ids; tally('friends', arrived.length); if (arrived.length) p.guests = guests().filter(g => !ids.includes(g.id)); if (ids.length < FOLK_MAX) toldFull = false; save();
 }
 /** Those who said yes move in once you're home, one at a time. */
 function bringHome(): void {

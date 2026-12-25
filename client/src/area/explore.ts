@@ -1,6 +1,7 @@
 // Getting to areas and back: the list of published areas (Sailor Sam sails to them, world/voyage.ts), the way home in the settings,
 // doors between areas, and the world maker's own button
 // (which only shows for an account the server knows as a maker).
+import { tally } from '../save/life';
 import { Color } from 'three';
 import { game } from '../core/state';
 import { $ } from '../core/util';
@@ -38,7 +39,7 @@ const fade = (on: boolean) => { const hazy = on && $('#fadeBlk').classList.conta
 /** The screen fades through the door's haze, or to the loading screen for anything else. */
 function hazeOf(col: string): void { const f = $('#fadeBlk'); f.classList.toggle('haze', !!col); if (col) f.style.setProperty('--hz', '#' + new Color(col).lerp(new Color('#ffffff'), .55).getHexString()); }
 /** The trip is over, one way or another. */
-export function arrived(): void { going = false; fade(false); if (AREA.on) arrive(); }
+export function arrived(): void { if (going && AREA.on && AREA.bySea) tally('trips'); going = false; fade(false); if (AREA.on) arrive(); }
 /** It never got there: back to where you were. */
 function stranded(): void { going = false; fade(false); AREA.bySea = false; if (filming()) backAshore(); }
 /** Off to an area ('' = home). Everyone from your island who goes there meets up in the same one. sea: aboard the ship. */

@@ -99,6 +99,7 @@ test('areas: another player visits, fights, and comes home; only the maker can e
     await expect(async () => { await page.evaluate((n) => { const D = (window as any).thDebug, f = D.foes[n], me = D.game.me; if (f.st !== 'dead') { me.pos.set(f.pos.x - Math.sin(f.yaw) * 1.6, me.pos.y, f.pos.z - Math.cos(f.yaw) * 1.6); me.yaw = f.yaw; f.hp = 1; } }, n); await page.keyboard.press('KeyE'); await expect.poll(() => page.evaluate((n) => (window as any).thDebug.foes[n].st, n), { timeout: 2500 }).toBe('dead'); }).toPass({ timeout: 30_000 });
   };
   await beat(1); await beat(0);
+  expect(await page.evaluate(() => (window as any).thDebug.game.P.life.foes)).toBe(2); // towards your lifetime achievements
   await page.evaluate(() => { const me = (window as any).thDebug.game.me; me.pos.set(130, me.pos.y, 120); });
   await expect.poll(() => page.evaluate(() => (window as any).thDebug.foes[0].st), { timeout: 90_000 }).not.toBe('dead');
   expect(await page.evaluate(() => (window as any).thDebug.foes[1].st)).toBe('dead');

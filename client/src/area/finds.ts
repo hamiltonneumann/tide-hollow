@@ -1,6 +1,7 @@
 // Finding things (hamilton 2026-12-24): the little treasures lying about an area, the pouch you keep them in, and taking
 // one out again. Everyone sees the same treasures in the same places and can each pick up their own, so nobody has to
 // race a friend for them and nothing has to be sent.
+import { tally } from '../save/life';
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { store } from '../save/store';
@@ -78,7 +79,7 @@ export function findsTick(dt: number): void {
 let fullT = 0;
 function take(q: Lying): void {
   if (!addFind(q.k)) { if (performance.now() - fullT > 6000) { fullT = performance.now(); toast('You can\'t carry any more of those. A merchant will buy them.'); } return; }
-  picked()[q.id] = Date.now() + q.back * 60e3; save(); popText(findName(q.k), q.x, q.y + 1.9, q.z, 'found'); sfx('blip' + (findPrice(q.k) >= 30 ? 5 : 2), .8); if (findPrice(q.k) >= 30) { sfx('pop', .8, 1.4, .1); toast('A rare find: ' + findName(q.k) + '!'); } lift(q);
+  tally('finds'); picked()[q.id] = Date.now() + q.back * 60e3; save(); popText(findName(q.k), q.x, q.y + 1.9, q.z, 'found'); sfx('blip' + (findPrice(q.k) >= 30 ? 5 : 2), .8); if (findPrice(q.k) >= 30) { sfx('pop', .8, 1.4, .1); toast('A rare find: ' + findName(q.k) + '!'); } lift(q);
 }
 
 /* ---------- looking at your treasures ---------- */

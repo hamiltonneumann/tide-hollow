@@ -1,0 +1,49 @@
+// The bank: nothing without a town hall, from New Constructions to the island, through its door, and your lifetime totals at the counter.
+import { test, expect } from '@playwright/test';
+
+test('the bank: built, walked into, and it knows what you have done', async ({ page }) => {
+  test.setTimeout(480_000);
+  const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
+  await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
+  await page.goto('/?debug&plants=0');
+  await page.fill('#aName', 'Banker'); await page.keyboard.press('Enter'); await page.click('#bNew'); await page.locator('#bCreate').click();
+  await expect(async () => {
+    for (const sel of ['#skip:visible', '#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) { const b = page.locator(sel).last(); if (await b.count()) await b.click().catch(() => {}); }
+    await expect(page.locator('#custom')).toBeHidden({ timeout: 1000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 60_000 });
+  const game = <T>(f: (g: any) => T) => page.evaluate(`(${f})(window.thDebug.game)`) as Promise<T>;
+  const send = (o: object) => page.evaluate((m) => (window as any).thDebug.NET.send(m), o);
+  // no town hall yet: the server won't have it
+  await send({ t: 'npc_home', npc: 'bank', x: 6, z: 6, rot: 0 }); await page.waitForTimeout(800); expect(await game((g) => !!g.npcHouses.bank)).toBe(false);
+  await send({ t: 'thomas_th' }); await send({ t: 'townhall', x: -6, z: -6 }); await expect.poll(() => game((g) => !!g.townhall)).toBe(true);
+  // from New Constructions into your pockets
+  await page.evaluate(() => { document.getElementById('twNew')!.click(); document.getElementById('mTown')!.classList.remove('hide'); });
+  await page.locator('[data-take="bank"]').click(); expect(await game((g) => g.P.inv.includes('bank'))).toBe(true); await page.screenshot({ path: 'test-results/bank-constructions.png' });
+  await page.locator('#mTown [data-close]').click();
+  // held, moved to a free spot, turned once, and built
+  await page.keyboard.press('Digit' + (1 + await game((g) => g.P.inv.indexOf('bank')))); await expect.poll(() => game((g) => g.hp?.kind)).toBe('bank');
+  await page.evaluate(async () => { const g = (window as any).thDebug.game, frame = () => new Promise(r => requestAnimationFrame(r)); for (let r = 6; r < 24; r += 3) for (let a = 0; a < 6.3; a += 6.3 / (r * 2 + 1)) { g.hp.tx = Math.cos(a) * r; g.hp.tz = Math.sin(a) * r; await frame(); await frame(); if (g.hp.ok) return; } });
+  await page.locator('#bRot').click(); await expect.poll(() => game((g) => g.hp.ok)).toBe(true);
+  await page.keyboard.press('KeyE'); await expect(page.locator('#mHouse')).toContainText('Build the bank here?'); await page.locator('#hsYes').click();
+  await expect.poll(() => game((g) => !!g.npcHouses.bank + ',' + g.P.inv.includes('bank'))).toBe('true,false');
+  const at = await game((g) => { const h = g.npcHouses.bank; return [h.x, h.z, h.rot]; }), front = (out: number) => page.evaluate(([x, z, r, o]) => { const m = (window as any).thDebug.game.me; m.pos.set(x + Math.sin(r) * o, m.pos.y, z + Math.cos(r) * o); }, [...at, out]);
+  expect(at[2]).toBeCloseTo(Math.PI / 2, 1);
+  await game((g) => { g.P.eq = null; }); await front(5.5); await page.waitForTimeout(1500); await page.screenshot({ path: 'test-results/bank-outside.png' });
+  // some of a life lived: spending, earning, and levels
+  const before = await game((g) => ({ ...g.P.life }));
+  await page.evaluate(() => { const d = (window as any).thDebug; d.gainCoins(300); d.gainCoins(-120); d.gainXP(100); });
+  expect(await game((g) => [g.P.life.earned, g.P.life.spent, g.P.life.levels > 0].join())).toBe(`${(before.earned || 0) + 300},${(before.spent || 0) + 120},true`);
+  // straight in through the door. On a slow machine you can still be on your way in when the wait runs out, so only knock again from outside
+  const inside = () => game((g) => g.indoor?.h.npc);
+  await expect(async () => { if (await inside() !== 'bank') { await front(2.6); await expect(page.locator('#act')).toContainText('enter the bank', { timeout: 5000 }); await page.keyboard.press('KeyE'); } await expect.poll(inside, { timeout: 10_000 }).toBe('bank'); }).toPass({ timeout: 120_000 });
+  await page.waitForTimeout(2500); await page.screenshot({ path: 'test-results/bank-inside.png' });
+  const card = page.locator('#mBank');
+  await expect(async () => { await game((g) => { g.me.pos.set(1000, g.me.pos.y, -.4); g.me.yaw = Math.PI; }); await expect(page.locator('#act')).toContainText('see your achievements', { timeout: 5000 }); await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 120_000 });
+  await expect(card.locator('[data-deed=spent]')).toContainText('120'); await expect(card.locator('[data-deed=spent]')).toContainText('Silver at 1,000'); await expect(card.locator('[data-deed=foes]')).toContainText('Bronze at 10');
+  await page.screenshot({ path: 'test-results/bank-achievements.png' }); await card.locator('[data-close]').click(); await page.waitForTimeout(600); await page.screenshot({ path: 'test-results/bank-counter.png' });
+  // the shovel's message takes it down again, and it can be built somewhere else
+  await send({ t: 'npc_home', op: 'lift', npc: 'bank' }); await expect.poll(() => game((g) => !!g.npcHouses.bank + ',' + !!g.indoor)).toBe('false,false');
+  // saved with your profile
+  await page.reload(); await expect.poll(() => page.evaluate(() => (window as any).thDebug?.game.P.life?.spent)).toBe((before.spent || 0) + 120);
+  expect(errors).toEqual([]);
+});
