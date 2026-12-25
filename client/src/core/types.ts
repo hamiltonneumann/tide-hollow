@@ -1,6 +1,6 @@
 // Shapes of the game's shared state (see core/state.ts). Types only: nothing here exists at run time.
 import type * as THREE from 'three';
-import type { Villager, Want } from './villagers';
+import type { Villager, Want, Trade, ShopLook } from './villagers';
 
 /** A built character: the scene group, rig, parts and per-frame animation state (entities/character.ts buildChar).
  *  It carries many animation fields set from several modules, so only the common ones are named. */
@@ -46,6 +46,9 @@ export interface Kit {
   guests?: { id: string; name: string; app: any; s: number }[] | null;
   folkIds?: string[] | null;
   vilFor?: string | null;
+  /** Whose shop you're carrying, and the look you last picked for one. */
+  shopFor?: string | null;
+  shopV?: string | null;
   inv?: (string | null)[];
   pack?: string | null;
   packInv?: (string | null)[] | null;
@@ -244,6 +247,8 @@ export interface ThomasState {
   col?: { x: number; z: number; r: number; cat?: boolean };
   sit?: any;
   by?: any;
+  /** He's in his house: out of sight, unless you're in there too. */
+  in?: boolean;
 }
 
 /** A house, the town hall or Thomas's home on the island (world/houses.ts, world/townhall.ts). */
@@ -268,6 +273,14 @@ export interface Building {
   hk?: string;
   /** Thomas's or another helper's home: whose it is. */
   npc?: string;
+  /** A villager's shop: whose, what they do, and its look. */
+  shop?: string;
+  trade?: Trade;
+  v?: ShopLook;
+  /** How far in front of its middle you come out, and what to tidy away then. */
+  out?: number;
+  left?: () => void;
+  sig?: string;
 }
 
 /** The town hall: a building with its own colliders. */

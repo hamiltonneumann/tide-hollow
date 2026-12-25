@@ -13,7 +13,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { GN, GO, GCODE, GNAME, packGround, unpackGround, rotOf, clean, normCode, TOKEN_DAYS, b64u, hmac, signToken, verifyToken, appFromRow, isAdmin, memberFromRow, lookRow, isMaker, AREA_ID, AREA_MAX, areaHead, areaKeys, buildFrom, BUILD_MAX, BUILDS_MAX } from './lib.js';
 import { onPlot } from '../../client/src/core/plot.ts';
 import { isFlag } from '../../client/src/core/flag.ts';
-import { folkAct, folkDay } from '../../client/src/core/villagers.ts'; // the rules for villagers, shared with the game
+import { folkAct, folkDay, mayBuild, shopLook, shopOwner } from '../../client/src/core/villagers.ts'; // the rules for villagers, shared with the game
 /** Too close to the town hall (8 by 4 cells, whichever way it's turned) for a house's middle to be here. */
 const nearHall = (th, x, z) => onPlot(th, x, z, 6, 4);
 
@@ -611,18 +611,18 @@ export class Island extends DurableObject {
       case 'npc_home': { // the mayor builds a home for an island NPC (Thomas for now): one each, 4 by 4 cells, can't be moved afterwards
         const cv = await this.loadCivic(), id = String(m.npc || ''), x = +m.x, z = +m.z;
         if (m.op === 'lift') { if (this.roleOf(p.id) !== 'mayor' || !cv.npc || !cv.npc[id]) return; delete cv.npc[id]; await this.saveCivic(); this.log(p.id, 'npc_home_lift', id); this.others(null, { t: 'civic', ...this.civicPub(false) }); break; } // the shovel: back to New Constructions
-        const lives = Object.hasOwn(cv.folk, id); // villagers' houses can go up by any islander's hand, Thomas's only by the mayor's
+        const lives = mayBuild(cv.folk, id); // villagers' houses and shops can go up by any islander's hand, Thomas's only by the mayor's
         if (!(lives ? ['mayor', 'co_mayor', 'islander'].includes(this.roleOf(p.id)) : this.roleOf(p.id) === 'mayor' && NPC_IDS.includes(id)) || (cv.npc && cv.npc[id]) || !Number.isFinite(x) || !Number.isFinite(z) || Math.hypot(x, z) > 34) return;
         const gx = Math.round(x), gz = Math.round(z);
         for (const o of this.members.values()) if (o.house && Math.abs(o.house.x - gx) < 4 && Math.abs(o.house.z - gz) < 4) return this.send(ws, { t: 'house_no' });
         for (const k in cv.npc || {}) { const o = cv.npc[k]; if (Math.abs(o.x - gx) < 4 && Math.abs(o.z - gz) < 4) return this.send(ws, { t: 'house_no' }); }
         if (cv.th && nearHall(cv.th, gx, gz)) return this.send(ws, { t: 'house_no', what: 'townhall' });
-        cv.npc = { ...(cv.npc || {}), [id]: { x: gx, z: gz, rot: rotOf(m.rot) } }; await this.saveCivic(); this.log(p.id, 'npc_home', id + ' ' + gx + ',' + gz);
+        cv.npc = { ...(cv.npc || {}), [id]: { x: gx, z: gz, rot: rotOf(m.rot), ...(shopOwner(id) ? { v: shopLook(m.v) } : {}) } }; await this.saveCivic(); this.log(p.id, 'npc_home', id + ' ' + gx + ',' + gz);
         this.others(null, { t: 'civic', ...this.civicPub(false) });
         break;
       }
       case 'folk': { // villagers: someone who said yes moves in, a present, a chat, or being asked to leave
-        const cv = await this.loadCivic(), role = this.roleOf(p.id), r = folkAct(cv, m, { pid: p.id, islander: ['mayor', 'co_mayor', 'islander'].includes(role), admin: isAdmin(role), now: Date.now() });
+        const cv = await this.loadCivic(), role = this.roleOf(p.id), r = folkAct(cv, m, { pid: p.id, islander: ['mayor', 'co_mayor', 'islander'].includes(role), admin: isAdmin(role), now: Date.now(), hall: !!this.hall });
         if (!r) return; if (r.me && !r.all && r.me.t === 'folk_no') return this.send(ws, r.me);
         await this.saveCivic(); if (r.all) { this.others(null, r.all); if (r.all.op !== 'gave') this.log(p.id, 'villager_' + r.all.op, r.all.id); } if (r.me) this.send(ws, r.me);
         if (r.home) this.others(null, { t: 'civic', ...this.civicPub(false) });

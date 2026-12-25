@@ -463,7 +463,7 @@ export function itemMesh(k: string){const g=new THREE.Group();
   for(const x of[-.08,.08]){const f=mesh(new THREE.BoxGeometry(.015,.035,.36),tm('#8fc27a'),false);f.position.set(x,-.045,.3);g.add(f)}
   const xm=mesh(new THREE.BoxGeometry(.1,.04,.025),tm('#e8505b'),false);xm.position.set(.15,-.04,.26);xm.rotation.y=.8;g.add(xm)}
  return g}
-export const BUILDS=['house','townhall','npchome','vilhome','dock','o_bridge','o_fountain','o_lamp','o_flagpole','o_flag'];
+export const BUILDS=['house','townhall','npchome','vilhome','vilshop','dock','o_bridge','o_fountain','o_lamp','o_flagpole','o_flag'];
 export function heldOf(k: string | null | undefined){if(!k||k==='sword'||k==='dual'||k==='dagger'||k==='katana'||k==='greatsword'||k==='cutlass')return null;/* the sword comes out of its sheath instead (see combat.ts) */if(k==='shovel')return'shovel';if(BUILDS.includes(k)||(typeof PERMIT!=='undefined'&&PERMIT[k]))return'hammer';return k}
 export function hardHat(){const g=new THREE.Group(),y=tm('#ffc93c'),yd=tm('#f2ae22'),DG=new THREE.SphereGeometry(1,24,12,0,Math.PI*2,0,Math.PI/2);
  const dome=mesh(DG,y);dome.scale.set(.6,.5,.58);g.add(dome);
