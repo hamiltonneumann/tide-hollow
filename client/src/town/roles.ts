@@ -63,7 +63,9 @@ export function mayorNeedsTH(){return!!game.island&&roleOf(myId())==='mayor'&&!g
 /* the first thing a new mayor builds (hamilton 2026-12-24): no dock, no ship, no exploring. A dock dug up later comes back from the town hall instead */
 export function mayorNeedsDock(){return!!game.island&&roleOf(myId())==='mayor'&&game.civic.dock===null&&!game.civic.th&&!game.civic.thReady}
 /* one place for messages to the island: the live server, or a stand-in for the offline demo */
-export function srv(o: any){if(NET.on&&NET.ws&&NET.ws.readyState===1)NET.send(o);else if(!NET.on)localSrv(o)}
+export function srv(o: any){if(o.op==='add'&&(o.t==='obj'||o.t==='note'))o.id=(o.t==='obj'?'o':'n')+Date.now().toString(36)+Math.random().toString(36).slice(2,5).padEnd(3,'0');/* named here, so it's the same thing on both sides after a lost connection */
+ if(NET.away){/* the host, offline for a moment: it happens here now, and on the island once they're back */if(o.t==='hall'){toast('Town meetings have to wait until you\'re back online');return}NET.send(o);if(o.t==='folk'){if(o.op!=='chat')toast('They\'ll get back to you once you\'re online again')}else localSrv(o);return}
+ if(NET.on&&NET.ws&&NET.ws.readyState===1)NET.send(o);else if(!NET.on)localSrv(o)}
 export function onWorld(m: any){
  if(m.t==='owner'){setRoles(m.owner,m.members);if(!NET.on&&game.island&&!game.island.remote){game.island.owner=m.owner;game.island.members=roles.members;DB.putIsland(game.island)}if(game.hall)renderHallBar();return}
  if(m.t==='member'){const before=roleOf(m.id);upsertMember(m);const you=m.id===myId();if(you)syncCivicItem();

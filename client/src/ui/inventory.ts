@@ -139,7 +139,7 @@ export function takeItem(k: any,u: any=0){if(packStraightOn(k)){wearPack(true,k)
 export function pickUp(d: any){if(freeSlot()<0&&!packStraightOn(d.k)){toast(game.P.pack?'Your backpack is full':'Your pockets are full');return}
  /* reach down with a hand, same as a whack, so everyone sees the grab */stopEmote();game.me!.yaw=Math.atan2(d.x-game.me!.pos.x,d.z-game.me!.pos.z);game.me!.c.act=null;startAct(game.me!.c,'whack',()=>{});NET.fx(4);
  if(NET.on&&NET.ws&&NET.ws.readyState===1){d.pending=true;NET.send({t:'pick',id:d.id});setTimeout(()=>{d.pending=false},3000);return}
- removeDrop(d.id);takeItem(d.k,d.u)}
+ if(NET.away)NET.picked.add(d.id);removeDrop(d.id);takeItem(d.k,d.u)}
 export function updateDrops(dt: number){const now=performance.now();for(const d of[...game.drops]){if(now>d.exp){removeDrop(d.id);puff&&puff(d.x,d.z,'#fff7e8',8);if(d.mine)toast('Your '+INAME[d.k].toLowerCase()+' washed away');continue}d.g.visible=d.exp-now>20e3||Math.floor(now/180)%2===0;d.t+=dt;d.it.position.y=.14+Math.max(0,Math.sin(d.t*2.2))*.06;d.g.rotation.y+=dt*.6}}
 $('#bBag').onclick=()=>{if(bagDrag.ate){bagDrag.ate=false;return}toggleBag()};
 renderBagIcon();

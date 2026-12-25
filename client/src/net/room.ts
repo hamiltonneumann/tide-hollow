@@ -41,8 +41,21 @@ import { sailIn } from '../world/ship';
 import { justSailed, sailMsg, voyageReset } from '../world/voyage';
 import { netFish } from '../entities/fishing';
 import { dropChar, slimChar } from '../entities/slim';
+import { AWAY_MS, LATE_MS, Outbox, PING_MS, QUIET_MS, retryIn, sameMap } from './steady';
+import { unpackGround } from '../world/ground';
+import { heldOf } from '../entities/character';
+import { roomKey } from '../world/rooms';
+import { endHallLocal } from '../town/meeting';
+import { roles, upsertMember } from '../town/roles';
+import { boatsAlone, boatBack } from '../area/boats';
 
 /* ---------- network (room server) ---------- */
+/** Changes to the island that the server isn't known to have yet. */
+const out=new Outbox();
+/** The island's own reasons for closing: trying again won't help. */
+const FINAL=['auth','kicked','banned','deleted','no_island'];
+/** Closed on purpose, or never let in: not a lost connection. */
+const NOT_LOST=['replaced','leave','full','host_away','load_failed','no_area'];
 export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,yaw:0,t:0},statT:0,
  async init(){const h=await checkHealth(2500);if(!h.on){this.on=false;return}
   this.on=true;this.gcid=h.googleClientId;const ss=store.get<any>('th_sess',null);
@@ -54,7 +67,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
  async api(path: string,body: unknown){try{return await apiCall(path,body)}catch(e: any){if(e instanceof ApiError&&e.signedOut){this.signOut();setTimeout(showTitle,0)}throw e}},
  fx(k: number,arg=0){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(encodeFx(k,arg))},/* 6 bytes */
  foes(rows: number[][]){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(encodeFoes(rows))},
- send(o: any){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(JSON.stringify(o))},
+ send(o: any){if(!this.on)return;const up=this.live&&this.ws&&this.ws.readyState===1,kept=(up||this.away)&&!AREA.on&&out.keep(o);if(up)this.ws.send(JSON.stringify(o));else if(kept)this.saveLate()},
  stats(){if(!this.on)return;const n=Date.now();if(n-this.statT<10000&&game.P.level===this.lvSent)return;this.lvSent=game.P.level;this.statT=n;this.send({t:'stats',level:game.P.level,xp:game.P.xp})},
  tick(){if(!this.on||(game.mode!=='play'&&game.mode!=='film')||!game.me||!this.ws||this.ws.readyState!==1)return;if(passenger())return;/* whoever steers the boat says where it is */const n=performance.now(),L=this.last,dt=(n-L.t)/1000;
   const mvd=Math.hypot(game.me.pos.x-L.x,game.me.pos.z-L.z)>.005,turned=Math.abs(game.me.yaw-L.yaw)>.03;
@@ -63,22 +76,89 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
    if(mvd&&L.moving){if(dt<.05)return;if(Math.hypot(vx-L.vx,vz-L.vz)<.6&&Math.abs(game.me.yaw-L.yaw)<.2&&dt<.25)return}/* a steady run needs 4 a second, a turn gets sent at once (up to 20) */
    if(!mvd&&!L.moving&&dt<.1)return}
   const ox=game.indoor?game.RM!.x:0,oz=game.indoor?game.RM!.z:0;this.ws.send(encodeMove(game.me.pos.x-ox,game.me.pos.z-oz,game.me.yaw,vx,vz));/* 12 bytes */Object.assign(L,{x:game.me.pos.x,z:game.me.pos.z,yaw:game.me.yaw,t:n,moving:mvd,vx,vz})},
- close(){const w=this.ws;this.ws=null;if(w)try{w.close(1000,'leave')}catch(e: any){}},
- connect(code: string,name: string,area=''){this.close();this.code=code;this.area=area;this.last={x:0,z:0,yaw:0,t:0,vx:0,vz:0};$('#title').classList.add('hide');name=name||(DB.islands()[code]||{}).name;if(!area&&!AREA.bySea/* sailing home: the loading screen says so */){const say='Rowing to '+(name||'the island')+'…';if(game.mode==='title')showLoad(say);else toast(say)}
+ close(){const w=this.ws;this.ws=null;this.live=false;if(w)try{w.close(1000,'leave')}catch(e: any){}this.endAway();out.clear()},
+
+ /* ----- the host's connection drops: they stay in the world, and it comes back by itself (steady.ts) ----- */
+ away:false,live:false,trial:null,picked:new Set<string>(),
+ /** Every few seconds: are we still being heard? A phone that loses its signal often never gets told that the socket is dead. */
+ beat(){const n=performance.now(),late=n-this.beatT>PING_MS*2;this.beatT=n;if(!this.live||!this.ws||this.ws.readyState!==1)return;
+  if(late||document.hidden)this.heard=n;/* the game itself was asleep: give it a moment */
+  if(this.ponged&&n-this.heard>QUIET_MS&&this.hosting()){this.dropLine();return}
+  this.ping()},
+ ping(){if(this.live&&this.ws&&this.ws.readyState===1)this.ws.send(JSON.stringify({t:'ping',n:out.ping(),...(document.hidden?{h:1}:{})}))},
+ hosting(){return!!game.island&&game.mode!=='title'&&!AREA.test&&game.hostId===this.pid},
+ dropLine(){const w=this.ws;this.ws=null;if(w)try{w.close(4002,'lost')}catch(e: any){}this.goAway()},
+ goAway(){if(this.away)return;this.away=true;this.live=false;this.awayAt=Date.now();this.tries=0;this.area=AREA.on?AREA.id:'';this.picked.clear();
+  endHallLocal(true);for(const b of game.bots)dropChar(b.c);game.bots=[];game.party=game.party.filter(p=>p.you);voyageReset();boatsAlone();renderHUD();this.saveLate();
+  $('#offl').classList.remove('hide');toast('Connection lost. Keep playing while we get it back!');this.again(300)},
+ again(ms: number){clearTimeout(this.againT);this.againT=setTimeout(()=>this.retry(),ms)},
+ /** What hasn't reached the island yet, kept on this device too, in case the game is closed before it's back. */
+ saveLate(){if(!this.code||!out.all.length)return;const l=store.get<any>('th_late',{});l[this.code]={at:Date.now(),q:out.all};store.set('th_late',l)},
+ lateFor(code: string): any[]{const l=store.get<any>('th_late',{})[code];return l&&Date.now()-l.at<LATE_MS&&Array.isArray(l.q)?l.q:[]},
+ dropLate(code: string){const l=store.get<any>('th_late',{});if(l[code]){delete l[code];store.set('th_late',l)}},
+ endAway(){this.away=false;clearTimeout(this.againT);const t=this.trial;this.trial=null;if(t)try{t.close(1000,'leave')}catch(e: any){}$('#offl').classList.add('hide')},
+ retry(){if(!this.away||this.trial)return;if(this.tries>0&&Date.now()-this.awayAt>AWAY_MS){leaveIsland();toast('Still no connection. What you built is kept, and gets sent the next time you visit.');return}
+  let ws: WebSocket;try{ws=new WebSocket(roomUrl(this.code,this.area))}catch(e: any){this.again(retryIn(this.tries++));return}
+  ws.binaryType='arraybuffer';this.trial=ws;const slow=setTimeout(()=>{try{ws.close(4002,'slow')}catch(e: any){}over('')},9000);
+  const over=(why: string)=>{clearTimeout(slow);if(ws===this.ws){this.lost(why);return}if(ws!==this.trial)return;this.trial=null;
+   if(why==='no_area'){const n=game.island!.name;toast('That area isn\'t open any more');this.connect(this.code,n);return}
+   if(FINAL.includes(why)){this.endAway();this.lost(why);return}
+   this.again(retryIn(this.tries++))};
+  ws.onopen=()=>{const me=game.me,R0=game.indoor?game.RM:null;ws.send(this.hello({resume:1,...(me?{x:me.pos.x-(R0?R0.x:0),z:me.pos.z-(R0?R0.z:0)}:{})}))};
+  ws.onmessage=e=>{const m=typeof e.data==='string'?parseMessage(e.data):null;if(ws===this.trial){if(!m)return;if(m.t==='welcome'){clearTimeout(slow);this.back(ws,m)}else if(m.t==='error'&&FINAL.includes(m.error))this.on_(m)}else if(ws===this.ws)this.take(e.data)};
+  ws.onclose=ev=>over(ev.reason)},
+ /** Back in the room we never left: the world stays as it is, and the two sides catch up with each other. */
+ back(ws: WebSocket,m: any){this.trial=null;this.ws=ws;this.live=true;this.heard=performance.now();this.ponged=false;const since=this.awayAt;this.endAway();
+  if(m.tzo!=null)this.tzo=m.tzo;if(m.now)this.skew=m.now-Date.now();game.hostId=m.host;voyageReset(m.sail||null);
+  for(const p of m.players){if(p.id===this.pid)this.slot=p.s;else netAdd(p,true)}
+  this.last={x:0,z:0,yaw:0,t:0,vx:0,vz:0};this.fx(7,ITEM_ID[heldOf(game.P.eq)!]||0);if(game.indoor)this.fx(11,roomKey(game.indoor.h));
+  for(const q of m.boats||[])boatMsg(q);boatBack();
+  /* things on the ground: what we picked up is gone for everyone, and what we dropped is there for everyone */
+  const there=new Set((m.drops||[]).map((d: any)=>d.id)),alone=m.players.length===1,T=performance.now()-(Date.now()-since);
+  for(const id of this.picked)if(there.has(id))ws.send(JSON.stringify({t:'pick',id,had:1}));
+  for(const d of game.drops)if(!there.has(d.id)&&(alone||(d.mine&&d.born>=T-QUIET_MS)))ws.send(JSON.stringify({t:'drop',id:d.id,k:d.k,x:d.x,z:d.z,...(d.u?{u:d.u}:{})}));
+  this.sendLate(AREA.on?[]:out.all);this.statT=0;this.stats();renderHUD();toast('You\'re back online!')},
+ sendLate(q: any[]){for(const o of q)this.ws.send(JSON.stringify(o));if(!AREA.on)this.dropLate(this.code);this.ws.send(JSON.stringify({t:'sync'}));this.ping()},
+ /** How the island stands on the server, once it has everything from us. Only what's different is drawn again. */
+ sync(m: any){const have=new Set((m.drops||[]).map((d: any)=>d.id));for(const d of[...game.drops])if(!have.has(d.id))removeDrop(d.id);for(const d of m.drops||[])addDrop(d);
+  if(AREA.on||!m.civic)return;
+  if(m.owner!==roles.owner)setRoles(m.owner,m.members);else for(const q of m.members){const o=roles.members[q.id];if(!o||JSON.stringify([o.role,o.ready,o.house,o.style,o.name])!==JSON.stringify([q.role,q.ready,q.house,q.style,q.name]))upsertMember(q)}
+  const{gp,trees,fence,...c}=m.civic,tr=(t: any)=>Object.fromEntries([...(t.rm||[]).map((k: string)=>['-'+k,1]),...(t.add||[]).map((a: any)=>[a[0]+','+a[1],[a[2],+a[3]||0]])]);
+  if(!sameMap(unpackGround(gp),Object.fromEntries(game.gOv)))c.gp=gp;if(!sameMap(tr(trees),tr(game.treeEd)))c.trees=trees;if(!sameMap(fence,Object.fromEntries(game.fenceMap)))c.fence=fence;
+  setCivic(c)},
+ /** The socket closed on the host for no reason of the island's: true if they're staying in the world. */
+ stay(why: string){if(FINAL.includes(why)||NOT_LOST.includes(why)||!this.hosting())return false;this.goAway();return true},
+
+ /* ----- a guest, or someone at the door, while the host is away: wait, and go in as soon as they're back ----- */
+ wait(w: any){this.waiting=w;showLoad((w.host||'The host')+' lost connection. Waiting for them to come back…');$('#loadX').classList.remove('hide');clearTimeout(this.waitT);this.waitT=setTimeout(()=>{if(this.waiting===w)this.connect(w.code,w.name,w.area)},3000)},
+ endWait(){this.waiting=null;clearTimeout(this.waitT);$('#loadX').classList.add('hide')},
+ hello(more: any={}){return JSON.stringify({t:'hello',...(canUnzip?{gz:1}:{}),home:myHome(),tzo:-new Date().getTimezoneOffset(),eq:game.P.eq?ITEM_ID[game.P.eq]:0,token:this.token,name:game.P.username||'New islander',app:game.P.app,level:game.P.level,xp:game.P.xp,...more})},
+ connect(code: string,name: string,area=''){this.close();this.code=code;this.area=area;this.last={x:0,z:0,yaw:0,t:0,vx:0,vz:0};$('#title').classList.add('hide');name=name||(DB.islands()[code]||{}).name;if(this.waiting){}/* its screen is up already */else if(!area&&!AREA.bySea/* sailing home: the loading screen says so */){const say='Rowing to '+(name||'the island')+'…';if(game.mode==='title')showLoad(say);else toast(say)}
   const ws=new WebSocket(roomUrl(code,area));ws.binaryType='arraybuffer';this.ws=ws;
-  if(game.mode==='title')setTimeout(()=>{if(ws!==this.ws||game.mode!=='title')return;this.close();toast('The island is taking too long to answer. Try again.');showTitle()},30000);/* never stuck on the loading screen */
-  ws.onopen=()=>ws.send(JSON.stringify({t:'hello',...(canUnzip?{gz:1}:{}),home:myHome(),tzo:-new Date().getTimezoneOffset(),eq:game.P.eq?ITEM_ID[game.P.eq]:0,token:this.token,name:game.P.username||'New islander',app:game.P.app,level:game.P.level,xp:game.P.xp}));
+  if(game.mode==='title')setTimeout(()=>{if(ws!==this.ws||game.mode!=='title')return;this.close();this.endWait();toast('The island is taking too long to answer. Try again.');showTitle()},30000);/* never stuck on the loading screen */
+  const late=area?[]:this.lateFor(code);/* built the last time, while the connection was gone */
+  ws.onopen=()=>ws.send(this.hello(late.length?{late:1}:{}));
   let hold: any[]|null=null,doc: any=null;/* while an area unpacks, whatever arrives after it waits its turn */
   const got=(d: any)=>{if(ws!==this.ws)return;if(hold){hold.push(d);return}
    if(typeof d!=='string'&&isDoc(d)){hold=[];readDoc(d).catch(()=>null).then(o=>{doc=o;const q=hold!;hold=null;if(!o){toast('That area could not load. Try again.');ws.close(4000,'load_failed');return}for(const x of q)got(x)});return}
-   if(typeof d!=='string'){const a=decodeBinary(d);if(!a)return;if(a.kind==='foes'){onFoeRows(a.rows);return}const b=game.bots.find(q=>q.net&&q.slot===a.slot);if(!b)return;/* binary: [kind, slot, ...] */
-    if(a.kind==='move'){const R0=b.inside?roomOf(b.room):null;b.tx=a.x+(R0?R0.x:0);b.tz=a.z+(R0?R0.z:0);if(b.snap){b.snap=false;b.pos.set(b.tx,groundY(b.tx,b.tz),b.tz);b.c.g.position.copy(b.pos)}b.tyaw=a.yaw;b.vx=a.vx;b.vz=a.vz;b.t0=performance.now()}
-    else netFx(b,a.k,a.arg);return}
-   const m=parseMessage(d);if(!m)return;if(m.t==='welcome'&&m.area&&!m.area.doc)m.area.doc=doc;this.on_(m)};
+   if(typeof d!=='string'){this.take(d);return}
+   const m=parseMessage(d);if(!m)return;if(m.t==='welcome'&&m.area&&!m.area.doc)m.area.doc=doc;this.heard=performance.now();
+   if(m.t==='welcome'){this.live=true;this.ponged=false;this.endWait();this.on_(m);if(late.length&&ws===this.ws)this.sendLate(late);return}
+   if(m.t==='error'&&m.error==='host_away')away={code,name,area,host:m.name};this.on_(m)};
+  let away: any=null;
   ws.onmessage=e=>got(e.data);
-  ws.onclose=ev=>{if(ws!==this.ws)return;this.ws=null;if(area&&ev.reason==='no_area'&&game.island){/* it was taken down a moment ago: home instead */toast('That area isn\'t open any more');return AREA.on?this.connect(code,name):this.connect(code,name)}if(ev.reason==='auth'){this.signOut();toast('Please sign in again');game.island=null;if(game.me){scene.remove(game.me.c.g);game.me=null}return showTitle()}if(game.island&&game.mode!=='title'){toast(closeReasonText(ev.reason));leaveIsland()}else showTitle()}},
+  ws.onclose=ev=>{if(ws!==this.ws)return;this.ws=null;
+   if(away){this.live=false;if(game.island&&game.mode!=='title'&&!AREA.test)leaveIsland();this.wait(away);return}
+   this.lost(ev.reason)}},
+ /** One message from the room we're in. */
+ take(d: any){this.heard=performance.now();if(typeof d==='string'){const m=parseMessage(d);if(m)this.on_(m);return}
+  const a=decodeBinary(d);if(!a)return;if(a.kind==='foes'){onFoeRows(a.rows);return}const b=game.bots.find(q=>q.net&&q.slot===a.slot);if(!b)return;/* binary: [kind, slot, ...] */
+    if(a.kind==='move'){const R0=b.inside?roomOf(b.room):null;b.tx=a.x+(R0?R0.x:0);b.tz=a.z+(R0?R0.z:0);if(b.snap){b.snap=false;b.pos.set(b.tx,groundY(b.tx,b.tz),b.tz);b.c.g.position.copy(b.pos)}b.tyaw=a.yaw;b.vx=a.vx;b.vz=a.vz;b.t0=performance.now()}
+    else netFx(b,a.k,a.arg)},
+ /** The room is gone, for this reason ('' when the connection just dropped). */
+ lost(why: string){this.ws=null;this.live=false;this.endWait();if(this.area&&why==='no_area'&&game.island){/* it was taken down a moment ago: home instead */toast('That area isn\'t open any more');return this.connect(this.code,game.island.name)}if(this.stay(why))return;if(why==='auth'){this.signOut();toast('Please sign in again');game.island=null;if(game.me){scene.remove(game.me.c.g);game.me=null}return showTitle()}if(game.island&&game.mode!=='title'){toast(closeReasonText(why));leaveIsland()}else showTitle()},
  on_(m: any){
-  if(m.t==='error'){if(m.error==='auth'||m.error==='no_area')return;if(m.error==='banned'){toast('You\'re banned from this island.');return}if(m.error==='full')toast('That island is full (4 of 4)');else if(m.error==='no_island'||m.error==='deleted'){const n=(DB.islands()[NET.code]||{}).name;DB.dropIsland(NET.code);toast(m.error==='deleted'&&n?n+' was deleted by its mayor':n?n+' isn\'t there any more':'No island has that code')}else toast('The island could not load. Try again.');return}
+  if(m.t==='error'){if(m.error==='auth'||m.error==='no_area'||m.error==='host_away')return;if(m.error==='banned'){toast('You\'re banned from this island.');return}if(m.error==='full')toast('That island is full (4 of 4)');else if(m.error==='no_island'||m.error==='deleted'){const n=(DB.islands()[NET.code]||{}).name;DB.dropIsland(NET.code);toast(m.error==='deleted'&&n?n+' was deleted by its mayor':n?n+' isn\'t there any more':'No island has that code')}else toast('The island could not load. Try again.');return}
   if(m.t==='welcome'){if(m.tzo!=null)this.tzo=m.tzo;if(m.now)this.skew=m.now-Date.now();const is={...m.island,items:m.items};DB.putIsland({...is,owner:is.owner,last:Date.now(),items:[]});loadIsland(is,false,m.area);voyageReset(m.sail||null);game.hostId=m.host;
    for(const p of m.players){if(p.id===this.pid){game.party.push({id:p.id,you:true});this.slot=p.s}else netAdd(p,true)}
    for(const it of m.drops||[])addDrop(it);
@@ -87,7 +167,9 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
    setRoles(m.owner,m.members);setCivic(m.civic||{});
    makeMe();if(m.intro_needed||!game.P.username){AREA.bySea=false;intro()}else{const back=()=>{toast('Back on '+is.name);startPlay()};toSpawn();if(!sailIn(back))back()}/* home from an adventure, you come in on the ship */arrived();
    const h=hostOf();if(h&&!h.you)setTimeout(()=>toast(h.name+' is hosting. Say hi!'),600);return}
+  if(m.t==='pong'){this.ponged=true;out.answered(m.n);return}
   if(!game.island)return;
+  if(m.t==='sync'){this.sync(m);return}
   const who=(id: string)=>game.party.find(p=>p.id===id&&!p.you);
   if(m.t==='join'){netAdd(m.player);toast(m.player.name+' hopped off the boat!');renderHUD()}
   if(m.t==='leave'){const b=who(m.id);if(b){dropChar(b.c);game.bots.splice(game.bots.indexOf(b),1);game.party.splice(game.party.indexOf(b),1);if(!justSailed(b.id))toast(b.name+' sailed home');renderHUD()}}
@@ -108,6 +190,11 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
   if(m.t==='sail')sailMsg(m);
   onWorld(m)}
 };
+setInterval(()=>NET.beat(),PING_MS);
+document.addEventListener('visibilitychange',()=>{NET.heard=Math.max(NET.heard||0,performance.now()-QUIET_MS/2);NET.ping();if(!document.hidden&&NET.away){NET.tries=0;NET.again(100)}});/* a phone that puts the game aside isn't one that lost its connection: the server is told which */
+addEventListener('online',()=>{if(NET.away){NET.tries=0;NET.again(100)}});
+addEventListener('offline',()=>{if(NET.live&&NET.ws&&NET.hosting())NET.dropLine()});
+$('#loadX').onclick=()=>{NET.endWait();NET.close();showTitle()};
 export function netAdd(p: any,quiet?: boolean){if(game.party.some(q=>q.id===p.id))return;const b: any={id:p.id,slot:p.s,vx:0,vz:0,t0:performance.now(),name:p.name,home:p.home||'',app:p.app&&p.app.skin?p.app:randomApp(),level:p.level||1,xp:Math.min(100,(p.xp||0)/need(p.level||1)*100),net:true};
  b.c=slimChar(buildChar(b.app,b.name));setHeld(b.c,ID_ITEM[p.eq|0]);{const sp=spawnPt();b.pos=new THREE.Vector3(p.x||sp.x,sp.y,p.z||sp.z)}b.tx=b.pos.x;b.tz=b.pos.z;b.tyaw=p.yaw||0;b.c.g.position.copy(b.pos);scene.add(b.c.g);if(p.in){b.inside=true;b.room=p.in;const R0=roomOf(p.in);b.pos.set((p.x||0)+R0.x,R0.y,(p.z||0)+R0.z);b.tx=b.pos.x;b.tz=b.pos.z;b.c.g.position.copy(b.pos);botRoomVis(b)}game.bots.push(b);game.party.push(b)}
 // Effects from other players: 1 jump (style), 3 shake tree, 4 hand whack, 5 axe swing (1-3), 6 emote (0 stops), 7 hold item (0 none, 1 sign, 2 axe, 3 camera), 8 map, 9 photo flash, 10 town hall reaction, 11 inside a home, 12 sword (1 draw, 2 put away, 3-5 swings, 6 hit)

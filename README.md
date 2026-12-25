@@ -36,6 +36,7 @@ A cosy, landscape-only island game prototype. You create an account, build your 
 - Island generated from its code's seed: a lawn of single grass blades that sway in the wind, sand, dock, and oaks, beeches, pines, birches, bushes and palms placed at random. Fewer blades are drawn when the frame rate drops; `?plants=0` to `4` in the address holds one level for testing
 - Top bar of player boxes (1x1 up to 1x4) with level, XP and the host crown
 - Simulated friends (offline demo) to test joining, leaving and host-key handoff
+- Losing the connection as the host: you stay in the world and play on alone while the game reconnects (`client/src/net/steady.ts`, the numbers are at the top). What you build meanwhile is sent when you're back. Everyone else waits outside and is let in again as soon as you return, or after 2 minutes without you (`HOLD_MS` in `server/src/index.js`). After 10 minutes you go to the menu, and what you built is sent on your next visit. Leaving, or putting the phone aside, hands the crown over as before
 - Share-your-island screen with a friendly invite
 - Saving is automatic: player progress when you leave, the island when the last player leaves and every 3 minutes
 

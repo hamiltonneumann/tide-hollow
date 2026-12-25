@@ -46,6 +46,7 @@ export function travel(id: string, haze = '', sea = false): void {
   if (going || !game.island) return;
   if (AREA.test) { if (id === '' && AREA.leave) AREA.leave(); else toast('Doors work once the area is published'); return; }
   if (!NET.on || !NET.code) { toast('Areas need the online game'); return; }
+  if (NET.away) { toast('You can sail again once you\'re back online'); return; }
   bound = id ? 'Sailing to ' + (areas.find(a => a.id === id)?.name || 'somewhere new') + '…' : 'Sailing home to ' + game.island.name + '…';
   if (game.hall) { toast('You can go once the town meeting is over'); return; }
   const n = ++trip; /* so the give-up timer of an earlier trip can't end this one */ going = true; AREA.bySea = sea || !id; /* you always come home on the ship */ closeModals(); hazeOf(haze); fade(true); NET.statT = 0; NET.stats();
@@ -54,7 +55,7 @@ export function travel(id: string, haze = '', sea = false): void {
 }
 /** Home from an area: you see the ship sail off with you aboard first, unless there's no ship here (or you're indoors or in a boat). */
 export function sailHome(): void {
-  if (going || filming()) return; if (AREA.test || !AREA.land || !NET.on || !NET.code || game.indoor || riding()) { travel(''); return; }
+  if (going || filming()) return; if (AREA.test || !AREA.land || !NET.on || !NET.code || NET.away || game.indoor || riding()) { travel(''); return; }
   closeModals(); sailOff(() => { travel(''); if (!going) backAshore(); });
 }
 export function goThrough(to: string, haze = ''): void {
