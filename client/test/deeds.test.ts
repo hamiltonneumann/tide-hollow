@@ -15,9 +15,9 @@ describe('lifetime achievements', () => {
   it('only ever counts up, in whole numbers', () => {
     const l = {}; addTo(l, 'foes', 1); addTo(l, 'foes', -5); addTo(l, 'foes', NaN); addTo(l, 'foes', 2); expect(l).toEqual({ foes: 3 });
   });
-  it('starts from every island once, without counting the one you are on twice', () => {
+  it('starts from the best island, never adding up levels and coins that were copied from one to the next', () => {
     const kits = { A: { level: 5, coins: 20, folkIds: ['x'] }, B: { level: 3, coins: 7, folkIds: null }, C: null };
-    expect(startLife(undefined, { level: 6, coins: 30, folkIds: ['x', 'y'] }, kits, 'A')).toEqual({ levels: 7, earned: 37, friends: 2 });
+    expect(startLife(undefined, { level: 6, coins: 30, folkIds: ['x', 'y'] }, kits, 'A')).toEqual({ levels: 5, earned: 30, friends: 2 });
     expect(startLife(undefined, { level: 1, coins: 0 }, undefined)).toEqual({});
   });
   it('keeps saved totals as they are, and drops nonsense', () => {

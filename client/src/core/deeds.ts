@@ -25,13 +25,15 @@ export function nextMedal(d: Deed, n: number): { name: string; at: number; k: nu
 export const addTo = (life: Life, k: string, n: number): void => { if (whole(n)) life[k] = whole(life[k]) + whole(n); };
 
 interface Past { level?: number | null; coins?: number | null; folkIds?: string[] | null }
-/** Totals as saved. The first time, they start from what can still be told from the islands a player has: levels gained, the
-    coins they hold (so at least that many were earned) and the villagers living with them. Nothing else was kept before. */
+/** Totals as saved. The first time, they start from what can still be told from the islands a player has: the highest
+    level and the most coins on any one of them, and the villagers living with them. Never added up: a new island used to begin with
+    a copy of the last one's level and coins, so a sum would count some twice. Nothing else was kept before. */
 export function startLife(saved: unknown, now: Past, kits: Record<string, Past | null> | undefined, here?: string | null): Life {
   const out: Life = {};
   if (saved && typeof saved === 'object') { for (const d of DEEDS) { const n = whole((saved as Life)[d.k]); if (n) out[d.k] = n; } return out; }
   for (const p of [now, ...Object.entries(kits || {}).filter(([c]) => c !== here).map(([, k]) => k)]) if (p) { // the island you're on has an older copy among the kits
-    addTo(out, 'levels', whole(p.level) - 1); addTo(out, 'earned', whole(p.coins)); addTo(out, 'friends', Array.isArray(p.folkIds) ? p.folkIds.length : 0);
+    for (const [k, n] of [['levels', whole(p.level) - 1], ['earned', whole(p.coins)]] as const) if (n > (out[k] || 0)) out[k] = n;
+    addTo(out, 'friends', Array.isArray(p.folkIds) ? p.folkIds.length : 0);
   }
   return out;
 }
