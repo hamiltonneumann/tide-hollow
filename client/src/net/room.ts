@@ -104,7 +104,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
    if(why==='no_area'){const n=game.island!.name;toast('That area isn\'t open any more');this.connect(this.code,n);return}
    if(FINAL.includes(why)){this.endAway();this.lost(why);return}
    this.again(retryIn(this.tries++))};
-  ws.onopen=()=>{const me=game.me,R0=game.indoor?game.RM:null;ws.send(this.hello({resume:1,...(me?{x:me.pos.x-(R0?R0.x:0),z:me.pos.z-(R0?R0.z:0)}:{})}))};
+  ws.onopen=()=>{const me=game.me,R0=game.indoor?game.RM:null;ws.send(this.hello({resume:1,lead:1,...(me?{x:me.pos.x-(R0?R0.x:0),z:me.pos.z-(R0?R0.z:0)}:{})}))};
   ws.onmessage=e=>{const m=typeof e.data==='string'?parseMessage(e.data):null;if(ws===this.trial){if(!m)return;if(m.t==='welcome'){clearTimeout(slow);this.back(ws,m)}else if(m.t==='error'&&FINAL.includes(m.error))this.on_(m)}else if(ws===this.ws)this.take(e.data)};
   ws.onclose=ev=>over(ev.reason)},
  /** Back in the room we never left: the world stays as it is, and the two sides catch up with each other. */
@@ -133,17 +133,17 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
  wait(w: any){this.waiting=w;showLoad((w.host||'The host')+' lost connection. Waiting for them to come back…');$('#loadX').classList.remove('hide');clearTimeout(this.waitT);this.waitT=setTimeout(()=>{if(this.waiting===w)this.connect(w.code,w.name,w.area)},3000)},
  endWait(){this.waiting=null;clearTimeout(this.waitT);$('#loadX').classList.add('hide')},
  hello(more: any={}){return JSON.stringify({t:'hello',...(canUnzip?{gz:1}:{}),home:myHome(),tzo:-new Date().getTimezoneOffset(),eq:game.P.eq?ITEM_ID[game.P.eq]:0,token:this.token,name:game.P.username||'New islander',app:game.P.app,level:game.P.level,xp:game.P.xp,...more})},
- connect(code: string,name: string,area=''){this.close();this.code=code;this.area=area;this.last={x:0,z:0,yaw:0,t:0,vx:0,vz:0};$('#title').classList.add('hide');name=name||(DB.islands()[code]||{}).name;if(this.waiting){}/* its screen is up already */else if(!area&&!AREA.bySea/* sailing home: the loading screen says so */){const say='Rowing to '+(name||'the island')+'…';if(game.mode==='title')showLoad(say);else toast(say)}
+ connect(code: string,name: string,area=''){const lead=code===this.code&&this.hosting();/* sailing out or home again: the host stays the host (hostId in server/src/index.js) */this.close();this.code=code;this.area=area;this.last={x:0,z:0,yaw:0,t:0,vx:0,vz:0};$('#title').classList.add('hide');name=name||(DB.islands()[code]||{}).name;if(this.waiting){}/* its screen is up already */else if(!area&&!AREA.bySea/* sailing home: the loading screen says so */){const say='Rowing to '+(name||'the island')+'…';if(game.mode==='title')showLoad(say);else toast(say)}
   const ws=new WebSocket(roomUrl(code,area));ws.binaryType='arraybuffer';this.ws=ws;
   if(game.mode==='title')setTimeout(()=>{if(ws!==this.ws||game.mode!=='title')return;this.close();this.endWait();toast('The island is taking too long to answer. Try again.');showTitle()},30000);/* never stuck on the loading screen */
   const late=area?[]:this.lateFor(code);/* built the last time, while the connection was gone */
-  ws.onopen=()=>ws.send(this.hello(late.length?{late:1}:{}));
+  ws.onopen=()=>ws.send(this.hello({...(late.length?{late:1}:{}),...(lead?{lead:1}:{})}));
   let hold: any[]|null=null,doc: any=null;/* while an area unpacks, whatever arrives after it waits its turn */
   const got=(d: any)=>{if(ws!==this.ws)return;if(hold){hold.push(d);return}
    if(typeof d!=='string'&&isDoc(d)){hold=[];readDoc(d).catch(()=>null).then(o=>{doc=o;const q=hold!;hold=null;if(!o){toast('That area could not load. Try again.');ws.close(4000,'load_failed');return}for(const x of q)got(x)});return}
    if(typeof d!=='string'){this.take(d);return}
    const m=parseMessage(d);if(!m)return;if(m.t==='welcome'&&m.area&&!m.area.doc)m.area.doc=doc;this.heard=performance.now();
-   if(m.t==='welcome'){this.live=true;this.ponged=false;this.endWait();this.on_(m);if(late.length&&ws===this.ws)this.sendLate(late);return}
+   if(m.t==='welcome'){this.live=true;this.ponged=false;this.endWait();this.on_(m);if(ws!==this.ws)return;if(late.length)this.sendLate(late);else this.ping();/* straight away: silence only counts as a lost connection once one of these has been answered */return}
    if(m.t==='error'&&m.error==='host_away')away={code,name,area,host:m.name};this.on_(m)};
   let away: any=null;
   ws.onmessage=e=>got(e.data);

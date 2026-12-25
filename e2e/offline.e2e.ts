@@ -84,7 +84,10 @@ test('on an adventure, the signal goes silently', async ({ browser }) => {
   const code = await D<string>(A.page, 'D.game.island.code');
   const B = await player(browser, 'Guesty', '/?debug&plants=0');
   const go = (p: Page) => D(p, `void D.NET.connect('${code}','',"e2elost")`);
-  await go(A.page); await landed(A.page, 'Lost Shore'); await go(B.page); await landed(B.page, 'Lost Shore');
+  // the friend's faster phone gets there first, but the island's host is still the host
+  await expect.poll(() => D(A.page, 'D.game.hostId===D.NET.pid')).toBe(true);
+  await go(B.page); await landed(B.page, 'Lost Shore'); await go(A.page); await landed(A.page, 'Lost Shore');
+  for (const p of [A.page, B.page]) await expect.poll(() => D(p, 'D.game.hostId')).toBe(await D(A.page, 'D.NET.pid'));
   await expect.poll(() => D(A.page, 'D.game.party.length')).toBe(2);
   const lay = (k: string) => D(A.page, `(D.game.P.inv[0]='${k}',D.dropItem(0))`), ground = (p: Page) => D<string>(p, 'D.game.drops.map(d=>d.k).sort().join()');
   await lay('axe'); await expect.poll(() => ground(B.page)).toBe('axe');
@@ -104,6 +107,10 @@ test('on an adventure, the signal goes silently', async ({ browser }) => {
   for (const p of [A.page, B.page]) { await expect.poll(() => D(p, 'D.game.party.length')).toBe(2); await expect.poll(() => ground(p)).toBe('sword'); }
   expect(await D(A.page, 'D.game.P.inv.filter(k=>k==="axe").length')).toBe(1);
   expect(await D(B.page, 'D.game.hostId')).toBe(await D(A.page, 'D.NET.pid'));
+  // and the same on the way home, with the friend back first
+  const back = (p: Page) => D(p, `void D.NET.connect('${code}','','')`), home = (p: Page) => expect.poll(() => D(p, '!D.AREA.on&&!!D.game.me&&D.NET.live'), { timeout: 90_000 }).toBe(true); // (the friend's first time here: they're making their character)
+  await back(B.page); await home(B.page); await back(A.page); await home(A.page);
+  for (const p of [A.page, B.page]) await expect.poll(() => D(p, 'D.game.hostId')).toBe(await D(A.page, 'D.NET.pid'));
   expect(A.errors).toEqual([]); expect(B.errors).toEqual([]);
   await A.ctx.close(); await B.ctx.close(); wire.close();
 });

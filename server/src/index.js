@@ -284,7 +284,9 @@ export class Island extends DurableObject {
   }
 
   hostTzo() { const id = this.hostId(); for (const p of this.players.values()) if (p.id === id) return p.tzo; return null; }
-  hostId() { let h = null; for (const p of this.players.values()) if (p.ready && (!h || p.joined < h.joined)) h = p; return h && h.id; }
+  /** The player who has been here longest. Someone who was the host in the room they sailed from (lead) stays the host here, even
+   *  if a friend's faster phone got in first: otherwise a trip hands the crown to whoever loads quickest. */
+  hostId() { let h = null; for (const p of this.players.values()) if (p.ready && (!h || (p.lead === h.lead ? p.joined < h.joined : p.lead))) h = p; return h && h.id; }
   list() { return [...this.players.values()].filter(p => p.ready).sort((a, b) => a.joined - b.joined).map(p => this.pub(p)); }
   pub(p) { return { id: p.id, s: p.slot, eq: p.eq | 0, in: p.in | 0, home: p.home || '', name: p.name, app: p.app, level: p.level, xp: p.xp, x: p.x, z: p.z, yaw: p.yaw }; }
   freeSlot() { const used = new Set([...this.players.values()].map(p => p.slot)); for (let i = 0; i < MAX_PLAYERS; i++) if (!used.has(i)) return i; return -1; }
@@ -325,7 +327,7 @@ export class Island extends DurableObject {
       else if (held) { this.send(ws, { t: 'error', error: 'host_away', name: held.name, secs: Math.ceil((held.until - Date.now()) / 1000) }); return ws.close(4010, 'host_away'); }
       const me = { id, name: clean(m.name, 14) || 'Islander', home: clean(m.home, 20), app: m.app && typeof m.app === 'object' ? m.app : {}, level: +m.level || 1, xp: +m.xp || 0,
         x: +m.x || 0, z: +m.z || 0, yaw: 0, eq: [0, 1, 2, 3].includes(+m.eq) ? +m.eq : 0,
-        tzo: Number.isFinite(+m.tzo) && Math.abs(+m.tzo) <= 840 ? Math.round(+m.tzo) : 0, joined: was ? was.joined : Date.now(), seen: Date.now(), ready: false, slot: -1 }; // tzo: minutes ahead of UTC (the host's clock sets island time)
+        tzo: Number.isFinite(+m.tzo) && Math.abs(+m.tzo) <= 840 ? Math.round(+m.tzo) : 0, joined: was ? was.joined : Date.now(), lead: was ? was.lead : !!m.lead, seen: Date.now(), ready: false, slot: -1 }; // tzo: minutes ahead of UTC (the host's clock sets island time)
       me.slot = was ? was.slot : this.freeSlot();
       this.players.set(ws, me);
       const oldHost = this.hostId();

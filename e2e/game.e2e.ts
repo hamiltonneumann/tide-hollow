@@ -234,6 +234,7 @@ test('co-op: friends board the ship, sail together and fight the same strangers;
   await A.page.click('#sailGo');
   await expect.poll(() => A.page.evaluate(() => (window as any).thDebug.game.mode)).toBe('film'); // you watch it sail
   await landed(A.page, 'Shared Shore'); await landed(B.page, 'Shared Shore');
+  for (const p of [A.page, B.page]) expect(await p.evaluate(() => (window as any).thDebug.game.P.life?.trips)).toBe(1); // it counts at the bank
   // both came in on the ship, now tied up at a dock, and they walk ashore from it
   for (const p of [A.page, B.page]) {
     const deck = () => p.evaluate(() => { const D = (window as any).thDebug, on = (q: any) => D.MOOR.decks.length === 2 && !D.MOOR.away && q.y > 1 && Math.hypot(q.x - D.MOOR.x, q.z - D.MOOR.z) < 6; return [D.game.me, ...D.game.bots].map((b: any) => on(b.pos)).join(); });
