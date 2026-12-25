@@ -16,7 +16,8 @@ test('a villager gets a job, a shop with them in it, and a furnished house they 
     await expect(page.locator('#custom')).toBeHidden({ timeout: 1000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 60_000 });
   const game = <T>(f: (g: any) => T) => page.evaluate(`(${f})(window.thDebug.game)`) as Promise<T>, send = (o: object) => page.evaluate((m) => (window as any).thDebug.NET.send(m), o);
-  const go = (x: number, z: number) => page.evaluate(([a, b]) => { const m = (window as any).thDebug.game.me; m.pos.x = a; m.pos.z = b; m.wx = m.wz = 0; }, [x, z]);
+  // moved, and the game has drawn a few frames since: until then the action button still says what it did at the last spot
+  const go = (x: number, z: number) => page.evaluate(async ([a, b]) => { const m = (window as any).thDebug.game.me; m.pos.x = a; m.pos.z = b; m.wx = m.wz = 0; for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r)); }, [x, z]);
   const shot = (n: string) => page.screenshot({ path: `test-results/village-${n}.png` });
   /** Turns the shared clock to a time when someone is in, or out. */
   const clock = async (id: string, home: boolean) => { let s = Math.floor(Date.now() / 1000); while (atHome(id, s) !== home || atHome(id, s + 60) !== home) s += 20; await page.evaluate((t) => { (window as any).thDebug.NET.skew = t * 1000 - Date.now(); }, s); };
