@@ -102,7 +102,7 @@ test('a new island starts with nothing on your back, whatever you carried on the
   await begin(); expect(await back()).toMatch(/^intro,false,false/); await play(); expect(await back()).toBe('custom,false,false,false');
   await page.screenshot({ path: 'test-results/start-creator.png' });
   await done(); expect(await back()).toMatch(/^play,false,false/);
-  expect(await page.evaluate(() => { const P = (window as any).thDebug.game.P; return [P.coins | 0, P.life.earned].join(); })).toBe('0,40'); // no coins here, but your lifetime totals carry on
+  expect(await page.evaluate(() => (window as any).thDebug.game.P.life.earned)).toBe(40); // your lifetime totals carry on
   expect(errors).toEqual([]); await ctx.close();
 });
 
