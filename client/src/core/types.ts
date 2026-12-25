@@ -126,8 +126,10 @@ export interface LocalPlayer {
   cl?: boolean; clM?: boolean; /** up on an object: a rock, a roof */ up?: boolean; /** pulling yourself up onto something this high */ hang?: number | null; slide?: boolean; sl?: number; regrab?: number; wallX?: number; wallZ?: number; wallS?: number;
   /** Where you were last frame, and metres fallen so far. */
   last?: { x: number; y: number; z: number }; drop?: number;
-  /** how far into a run you are: .5 setting off, 1 at full speed */
-  runK?: number;
+  /** how far into a run you are (core/pace.ts): .4 setting off, 1 at full speed, up to 1.5 with Shift; and whether reaching full speed has kicked up its dust */
+  runK?: number; dusted?: boolean;
+  /** how far you've slipped under, out of energy in the water */
+  sink?: number;
   c: Char;
   pos: THREE.Vector3;
   yaw: number;
