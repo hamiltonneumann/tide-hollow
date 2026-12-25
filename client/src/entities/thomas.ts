@@ -31,6 +31,7 @@ import { swimLimit, baseY } from './player';
 import { toggleBag, renderEq, freeSlot, addDrop, renderBag } from '../ui/inventory';
 import { sayOver, says, followStep, namePill, closeChat } from '../ui/chat';
 import type { LocalPlayer, Member, ThomasState } from '../core/types';
+import { bubbleMin } from '../camera/talkcam';
 
 /* ---------- Thomas, the island cat ---------- */
 view.camShake=0;
@@ -142,7 +143,7 @@ export function updateThomas(dt: number){const th=game.thomas;if(!th)return;if(g
  th.c.swim=isSwim(th.pos.x,th.pos.z);th.c.swimMove=moving;th.pos.y=baseY(th,dt);th.c.g.position.copy(th.pos);th.c.g.rotation.y=th.yaw;th.col!.x=th.pos.x;th.col!.z=th.pos.z;
  animChar(th.c,dt,moving,spd);if(thr){const A=th.c.arms,w=Math.sin(game.T*19);A[0].rotation.z=-2.5+w*.55;A[1].rotation.z=2.5+w*.55;A[0].rotation.x=A[1].rotation.x=Math.sin(game.T*11)*.3}/* arms flailing as he runs */if(th.talk>0){const k=Math.min(1,th.talk,TALK-th.talk);th.c.head.rotation.x=(Math.sin(game.T*6)*.035+.03)*k;th.c.head.rotation.z+=Math.sin(game.T*3)*.015*k/* a gentle nod, not a sway */}else th.c.head.rotation.x=0;th.c.tail.rotation.y=Math.sin(game.T*(thr?9:2.6))*.4;th.c.tail.rotation.x=(thr?-.9:-.15)+Math.sin(game.T*1.7)*.12;
  {const tk=th.talk>0;if(th.c.tag)th.c.tag.visible=!tk;if(game.me&&game.me.c.tag&&game.P.username)game.me.c.tag.visible=!tk}// name tags step aside for the close-up
- updateThBub();if(th.talk>0){V.set(th.pos.x,th.pos.y+1.6,th.pos.z).project(cam);const b=$('#bubble'),w=b.offsetWidth,hx=(V.x*.5+.5)*gW(),cx=clamp(hx,w/2+14,gW()-w/2-14);b.style.left=cx+'px';b.style.top=Math.max(game.SAFE_T+16+b.offsetHeight,(-V.y*.5+.5)*gH()-6)+'px';/* sits just over his head (hamilton: was floating too high) */b.style.setProperty('--tx',clamp(hx-(cx-w/2),26,w-26)+'px')}}
+ updateThBub();if(th.talk>0){V.set(th.pos.x,th.pos.y+1.6,th.pos.z).project(cam);const b=$('#bubble'),w=b.offsetWidth,hx=(V.x*.5+.5)*gW(),cx=clamp(hx,w/2+14,gW()-w/2-14);b.style.left=cx+'px';b.style.top=Math.max(bubbleMin(b),(-V.y*.5+.5)*gH()-6)+'px';/* sits just over his head (hamilton: was floating too high) */b.style.setProperty('--tx',clamp(hx-(cx-w/2),26,w-26)+'px')}}
 /* talk shot: the bubble sits at the top, the HUD steps aside (hamilton) */
 // Thomas knows his island: a random fact, built from the island itself
 export function islandFact(){const n=(game.island&&game.island.name)||'this island',nT=game.trees.filter(t=>Math.hypot(t.x,t.z)<29).length,nP=game.trees.length-nT,here=game.party.length;
