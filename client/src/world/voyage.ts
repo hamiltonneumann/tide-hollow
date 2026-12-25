@@ -28,7 +28,7 @@ export const justSailed = (id: string): boolean => sailed.delete(id);
 /** "Ana", "Ana and Bo", "Ana, Bo and Cy". */
 export const names = (l: string[]): string => l.length < 2 ? l[0] || '' : l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1];
 const nameOf = (id: string): string => id === myId() ? 'you' : game.party.find(p => p.id === id)?.name || 'a friend';
-const aboard = (): boolean => !!game.me && !AREA.on && onDeck(game.me.pos.x, game.me.pos.z);
+const aboard = (): boolean => !!game.me && onDeck(game.me.pos.x, game.me.pos.z);
 
 /** Stepping onto an island: nothing is known yet. */
 export function voyageReset(v: Voyage | null = null): void { trip = v; told = false; sailed.clear(); }
@@ -44,13 +44,18 @@ export function sailMsg(m: any): void {
 /* ---------- Sailor Sam ---------- */
 const LINES = ['Ahoy! Where shall we sail?', 'The wind is just right. Pick a place!', 'Climb aboard! Where to today?'];
 const row = (id: string, title: string, sub: string) => `<button class="arow" data-sail="${esc(id)}" type="button"><b>${esc(title)}</b><small>${esc(sub)}</small></button>`;
-function showPlaces(): void { $('#sailList').innerHTML = places().map(a => row(a.id, a.name, a.blurb)).join('') || '<p class="muted">No places on Sam\'s map yet. Check back soon!</p>'; }
+/** Every world but the one you're in. Out in a world, your own island comes first. */
+function showPlaces(): void {
+  $('#mSail h2').textContent = AREA.on ? 'Where to next?' : 'Where shall we sail?'; const home = AREA.on ? row('', game.island?.name || 'Your island', 'Sail home. You keep all you\'ve found.').replace('arow', 'arow home') : '';
+  $('#sailList').innerHTML = home + places().filter(a => !AREA.on || a.id !== AREA.id).map(a => row(a.id, a.name, a.blurb)).join('') || '<p class="muted">No places on Sam\'s map yet. Check back soon!</p>';
+}
 function openPlaces(): void { showPlaces(); openModal('mSail'); void loadPlaces().then(showPlaces); }
 function talk(): void {
-  if (AREA.on) { samSay([{ text: 'Ready to go home? Say the word again and we\'ll set sail. You keep all you\'ve found.', btn: 'sail home' }], sailHome); return; }
-  if (!trip && !game.hall && !game.P.samPal) { startDuel(openPlaces); return; } // first he makes sure you can fight
+  if (AREA.test) { samSay([{ text: 'That\'s the test sail done. Back to the maker?', btn: 'back to the maker' }], sailHome); return; }
+  if (!AREA.on && !trip && !game.hall && !game.P.samPal) { startDuel(openPlaces); return; } // first he makes sure you can fight
   if (!NET.on || NET.away) { samSay([{ text: 'The sea is too quiet for a trip. Adventures need the online game.' }]); return; }
   if (game.hall) { samSay([{ text: 'Let\'s wait until the town meeting is over.' }]); return; }
+  if (AREA.on && !trip) { void loadPlaces(); samSay([{ text: 'We\'ll stay as long as you like. When you\'re done here, tell me where to next: home, or another world.', btn: 'choose where to sail' }], openPlaces); return; }
   if (!trip) { const others = game.party.length > 1; void loadPlaces(); samSay([{ text: LINES[Math.floor(Math.random() * LINES.length)] + (others ? ' Your friends will hear about it and can hop aboard.' : ''), btn: 'show me the worlds' }], openPlaces); return; }
   if (trip.by === myId()) { setSail(); return; }
   samSay([{ text: `We're off to ${trip.title}! Stay aboard, and ${trip.name} will tell me when to go.` }]);
@@ -61,15 +66,15 @@ export function samTarget(): AreaTarget | null {
   if (dueling()) return game.paused ? null : { area: true, nohit: true, label: 'attack', act: () => {} };
   return game.me && !game.me.sit && !game.indoor && !game.hp && samDist() < 2.6 ? { area: true, nohit: true, label: trip && trip.by === myId() ? 'set sail' : 'talk to Sailor Sam', act: talk } : null;
 }
-$('#sailList').addEventListener('click', e => { const b = (e.target as Element).closest<HTMLElement>('[data-sail]'); if (b) { closeModals(); NET.send({ t: 'sail', op: 'call', area: b.dataset.sail }); } });
+$('#sailList').addEventListener('click', e => { const b = (e.target as Element).closest<HTMLElement>('[data-sail]'); if (!b) return; closeModals(); if (!b.dataset.sail) sailHome(); else NET.send({ t: 'sail', op: 'call', area: b.dataset.sail }); });
 $('#sailGo').onclick = () => setSail();
 $('#sailOff').onclick = () => NET.send({ t: 'sail', op: 'off' });
 
 /* ---------- the notice everyone sees while a trip is being called ---------- */
 function notice(): void {
-  const on = !!trip && game.mode === 'play' && !AREA.on && !game.hall && !game.mapOpen && !dueling(), box = $('#sailBar'); let sig = '';
+  const on = !!trip && game.mode === 'play' && !game.hall && !game.mapOpen && !dueling(), box = $('#sailBar'); let sig = '';
   if (on && trip) {
-    const mine = trip.by === myId(), here = aboard(), crew = names(trip.who.map(nameOf)).replace(/^you/, 'You');
+    const mine = trip.by === myId(), here = aboard(), crew = names([...trip.who].sort((a, b) => +(b === myId()) - +(a === myId())).map(nameOf)).replace(/^you/, 'You');
     const line = mine ? here ? 'Aboard: ' + crew : 'Hop back aboard to set sail' : here ? `You're aboard! ${trip.name} sets sail when everyone is ready.` : `${trip.name} is going on an adventure. Board the ship to go too!`;
     sig = [trip.title, line, mine, here].join('|');
     if (sig !== drawn) { $('#sailTo').textContent = 'Sailing to ' + trip.title; $('#sailTxt').textContent = line; $('#sailBtns').classList.toggle('hide', !mine); $<HTMLButtonElement>('#sailGo').disabled = !here; }
@@ -85,6 +90,6 @@ function dots(): void {
   e.style.left = (V.x * .5 + .5) * gW() + 'px'; e.style.top = (-V.y * .5 + .5) * gH() + 'px';
 }
 export function voyageTick(dt: number): void {
-  if (!AREA.on && game.island && game.mode !== 'title' && NET.on) { const on = moored() && aboard(); if (on !== told) { told = on; NET.send({ t: 'sail', op: 'aboard', on }); } }
+  if (!AREA.test && game.island && game.mode !== 'title' && NET.on) { const on = moored() && aboard(); if (on !== told) { told = on; NET.send({ t: 'sail', op: 'aboard', on }); } }
   duelTick(dt); samTalkTick(); notice(); dots();
 }
