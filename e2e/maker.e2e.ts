@@ -141,7 +141,7 @@ test('world maker: a shop comes with its keeper, and players walk in to trade', 
   // in through the door, trade over the anvil, and out again
   await page.click('#mkTop button:text-is("Test")'); await page.click('#mkAsk button:text-is("From the start")'); await expect.poll(() => page.evaluate(() => (window as any).thDebug.game.mode), { timeout: 90_000 }).toBe('play');
   await page.evaluate(() => { const G = (window as any).thDebug.game, o = (window as any).thMaker.doc().objs[0], r = o.r || 0; G.me.pos.x = o.x + Math.sin(r) * 2; G.me.pos.z = o.z + Math.cos(r) * 2; });
-  await expect(page.locator('#act')).toContainText('Forge'); await page.evaluate(() => (document.querySelector('#act') as HTMLElement).click());
+  await expect(page.locator('#act')).toContainText('Forge'); await page.evaluate(() => (document.querySelector('#act') as HTMLElement).click()); await expect(page.locator('#fadeTxt')).toHaveText(/^Stepping into \w+'s Forge…$/);
   const inside = () => page.evaluate(() => { const D = (window as any).thDebug; return !!D.game.indoor && D.AREA.shop !== ''; }); await expect.poll(inside).toBe(true);
   await page.evaluate(() => { (window as any).thDebug.game.me.pos.z = .3; }); await expect(page.locator('#act')).toContainText('talk to');
   await expect(async () => { await page.evaluate(() => (document.querySelector('#act') as HTMLElement).click()); await expect(page.locator('#mShop')).toBeVisible({ timeout: 1500 }); }).toPass(); await page.click('#mShop .x');
