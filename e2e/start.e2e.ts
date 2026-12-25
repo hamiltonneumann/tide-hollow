@@ -8,7 +8,7 @@ async function start(browser: Browser, name: string) {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
   await page.goto('/?debug&plants=0');
-  await expect(page.locator('#aName')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('#aName')).toBeVisible({ timeout: 150_000 });
   await page.fill('#aName', name); await page.keyboard.press('Enter'); await expect(page.locator('#bNew')).toBeVisible();
   return { ctx, page, errors };
 }
@@ -19,7 +19,7 @@ async function hearThomas(page: Page): Promise<string> {
   await expect(async () => {
     await page.evaluate(() => { const g = (window as any).thDebug.game, t = g.thomas; g.me.pos.x = t.pos.x + 1.3; g.me.pos.z = t.pos.z; g.me.wx = g.me.wz = 0; });
     await page.waitForTimeout(300); await page.keyboard.press('KeyE'); await expect(bubble).toBeVisible({ timeout: 2000 });
-  }).toPass({ timeout: 40_000 });
+  }).toPass({ timeout: 120_000 });
   for (let i = 0; i < 20 && await bubble.isVisible(); i++) { all += await bubble.textContent() + '\n'; await page.keyboard.press('KeyE'); await page.waitForTimeout(300); }
   await expect(bubble).toBeHidden(); return all;
 }
@@ -37,18 +37,18 @@ async function buildAt(page: Page, x: number, z: number, nudge = 0) {
   await expect(async () => {
     const at = await onScreen(page, x + nudge * (n++ % 5), z); await page.mouse.move(at[0], at[1]); await page.waitForTimeout(400); await page.mouse.click(at[0], at[1]);
     await expect(page.locator('#mHouse')).toBeVisible({ timeout: 2000 });
-  }).toPass({ timeout: 40_000 });
+  }).toPass({ timeout: 120_000 });
   await page.screenshot({ path: `test-results/start-build-${Math.round(x)}.png` }); await page.click('#hsYes');
 }
 
 test('a new player wakes on the beach, meets Thomas, learns to build, and makes the dock the ship lands at', async ({ browser }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(720_000); // GitHub's slowest machines draw about one frame a second, and the game only moves on by a twentieth of a second in each
   const { ctx, page, errors } = await start(browser, 'Castaway');
   await page.click('#bNew'); await page.click('#bCreate');
   // waking up, then the creator opens by itself
-  await expect(page.locator('#lids')).toBeVisible({ timeout: 60_000 }); await expect(page.locator('#say')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('#lids')).toBeVisible({ timeout: 150_000 }); await expect(page.locator('#say')).toBeVisible({ timeout: 150_000 });
   await page.screenshot({ path: 'test-results/start-wake.png' });
-  await expect(page.locator('#custom')).toBeVisible({ timeout: 60_000 }); await expect(page.locator('#lids')).toBeHidden();
+  await expect(page.locator('#custom')).toBeVisible({ timeout: 150_000 }); await expect(page.locator('#lids')).toBeHidden();
   await page.click('#cDone'); await expect(page.locator('#hud')).toBeVisible();
   await page.screenshot({ path: 'test-results/start-beach.png' });
   expect(await see(page)).toEqual({ mode: 'play', dock: false, moored: false, inv: [], hall: false });
@@ -67,20 +67,21 @@ test('a new player wakes on the beach, meets Thomas, learns to build, and makes 
     for (let x = -14; x <= 14; x++) for (let z = -14; z <= 14; z++) if (clear(x, z) > best) { best = clear(x, z); at = [x, z]; }
     for (const t of [...g.trees]) if (Math.abs(t.x - at[0]) < 6 && Math.abs(t.z - at[1]) < 9) { g.trees.splice(g.trees.indexOf(t), 1); const i = g.colliders.indexOf(t); if (i >= 0) g.colliders.splice(i, 1); }
     (window as any).__spot = at; g.me.pos.x = at[0]; g.me.pos.z = at[1] + 6; g.me.wx = g.me.wz = 0; });
-  const [hx, hz] = await page.evaluate(() => (window as any).__spot as number[]);
+  let [hx, hz] = await page.evaluate(() => (window as any).__spot as number[]);
   await buildAt(page, hx, hz); await expect.poll(() => page.evaluate(() => !!(window as any).thDebug.game.civic.th)).toBe(true);
+  [hx, hz] = await page.evaluate(() => { const t = (window as any).thDebug.game.townhall; return [t.x, t.z]; }); // where it really went: a click while the camera is still rising can land a step or two away
   // learning to build: no dock until something has been made with a permit
   expect(await hearThomas(page)).toContain('practise building'); expect((await see(page)).inv).not.toContain('dock');
   expect(await hearThomas(page)).toContain('Take a permit'); expect((await see(page)).inv).not.toContain('dock');
   // in at the door, over to the permit desk (4.9, -1.4 in the hall), and out again with a permit
   const at = (x: number, z: number) => page.evaluate(([x, z]) => { const m = (window as any).thDebug.game.me; m.pos.x = x; m.pos.z = z; m.wx = m.wz = 0; }, [x, z]), indoor = () => page.evaluate(() => !!(window as any).thDebug.game.indoor);
-  await expect(async () => { if (!await indoor()) { await at(hx, hz + 3.4); await page.waitForTimeout(300); await page.keyboard.press('KeyE'); } await expect.poll(indoor, { timeout: 4000 }).toBe(true); }).toPass({ timeout: 40_000 });
-  await expect(async () => { await at(1200 + 4.9, .2); await page.waitForTimeout(300); await page.keyboard.press('KeyE'); await expect(page.locator('#mTown')).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 40_000 });
+  await expect(async () => { if (!await indoor()) { await at(hx, hz + 3.4); await page.waitForTimeout(300); await page.keyboard.press('KeyE'); } await expect.poll(indoor, { timeout: 10_000 }).toBe(true); }).toPass({ timeout: 120_000 });
+  await expect(async () => { await at(1200 + 4.9, .2); await page.waitForTimeout(300); await page.keyboard.press('KeyE'); await expect(page.locator('#mTown')).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 120_000 });
   await page.click('#twPermits'); await page.click('#mTown [data-take=path]'); await page.locator('#mTown [data-close]').click();
-  await expect(async () => { if (await indoor()) await at(1200, 6.4); await expect.poll(indoor, { timeout: 3000 }).toBe(false); }).toPass({ timeout: 40_000 });
+  await expect(async () => { if (await indoor()) await at(1200, 6.4); await expect.poll(indoor, { timeout: 10_000 }).toBe(false); }).toPass({ timeout: 120_000 });
   await hold(page, 'path');
   await page.waitForTimeout(1500);
-  await expect(async () => { const at = await onScreen(page, hx + 2.5, hz + 5.5); await page.mouse.click(at[0], at[1]); await expect.poll(() => page.evaluate(() => (window as any).thDebug.game.gOv.size), { timeout: 2000 }).toBeGreaterThan(0); }).toPass({ timeout: 40_000 });
+  await expect(async () => { const at = await onScreen(page, hx + 2.5, hz + 5.5); await page.mouse.click(at[0], at[1]); await expect.poll(() => page.evaluate(() => (window as any).thDebug.game.gOv.size), { timeout: 2000 }).toBeGreaterThan(0); }).toPass({ timeout: 120_000 });
   // now the dock; put away by mistake, he has it again
   expect(await hearThomas(page)).toContain('needs a dock'); expect((await see(page)).inv).toContain('dock'); expect((await see(page)).dock).toBe(false);
   await page.evaluate(() => { const D = (window as any).thDebug; D.dropItem(D.game.P.inv.indexOf('dock')); });
@@ -95,7 +96,7 @@ test('a new player wakes on the beach, meets Thomas, learns to build, and makes 
   // still there after leaving, and nobody wakes on the beach twice
   await page.locator('[data-go="leave"]').first().dispatchEvent('click'); await page.click('#bLeave');
   await page.locator('#recent button[data-code]').first().click();
-  await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 }); await expect(page.locator('#custom')).toBeHidden();
+  await expect(page.locator('#hud')).toBeVisible({ timeout: 150_000 }); await expect(page.locator('#custom')).toBeHidden();
   await expect.poll(async () => (await see(page)).moored).toBe(true);
   expect(errors).toEqual([]); await ctx.close();
 });
@@ -108,7 +109,7 @@ test('an island from before keeps its dock, its ship and its player', async ({ b
   await sheet('introDone', { island_code: code, player_id: pid });
   expect((await call('/api/islands/live', { codes: [code] })).ok).toBe(true);
   await page.click('#bJoin'); await page.fill('#iCode', code); await page.click('#bGo');
-  await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 }); await expect(page.locator('#custom')).toBeHidden();
+  await expect(page.locator('#hud')).toBeVisible({ timeout: 150_000 }); await expect(page.locator('#custom')).toBeHidden();
   const s = await see(page); expect([s.mode, s.dock, s.moored]).toEqual(['play', true, true]);
   expect(errors).toEqual([]); await ctx.close();
 });
@@ -117,9 +118,9 @@ test('a new island starts with nothing on your back, whatever you carried on the
   test.setTimeout(300_000);
   const { ctx, page, errors } = await start(browser, 'Starter');
   const back = () => page.evaluate(() => { const g = (window as any).thDebug.game; return [g.mode, !!g.me?.c.swBack.visible, !!g.P.app.sword, !!g.A?.sword].join(); });
-  const begin = async () => { await page.click('#bNew'); await page.locator('#bCreate').click(); await expect(page.locator('#skip')).toBeVisible({ timeout: 60_000 }); };
-  const play = async () => { await page.locator('#skip').click(); await expect(page.locator('#custom')).toBeVisible({ timeout: 60_000 }); };
-  const done = async () => { await page.click('#cDone'); await expect(page.locator('#custom')).toBeHidden({ timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 }); };
+  const begin = async () => { await page.click('#bNew'); await page.locator('#bCreate').click(); await expect(page.locator('#skip')).toBeVisible({ timeout: 150_000 }); };
+  const play = async () => { await page.locator('#skip').click(); await expect(page.locator('#custom')).toBeVisible({ timeout: 150_000 }); };
+  const done = async () => { await page.click('#cDone'); await expect(page.locator('#custom')).toBeHidden({ timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 150_000 }); };
   await begin(); expect(await back()).toBe('intro,false,false,false'); await play(); await done();
   // a cutlass, as Sam gives it: now it shows
   await page.evaluate(() => (window as any).thDebug.gainCoins(40));
@@ -142,12 +143,12 @@ test('a new island starts with nothing on your back, whatever you carried on the
 test('Sailor Sam teaches you on every new island, even if he has taught you on another', async ({ browser }) => {
   test.setTimeout(300_000);
   const { ctx, page, errors } = await start(browser, 'Twice'), pal = () => page.evaluate(() => !!(window as any).thDebug.game.P.samPal);
-  const fresh = async () => { await page.click('#bNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 }); };
+  const fresh = async () => { await page.click('#bNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 150_000 }); };
   await fresh(); await befriend(page);
   await page.locator('[data-go="leave"]').first().dispatchEvent('click'); await page.click('#bLeave');
   await fresh(); expect(await pal()).toBe(false);
   await stand(page, 'deck'); const says = page.locator('#bubble');
-  await expect(async () => { await page.keyboard.press('KeyE'); await expect(says.locator('.snm')).toHaveText('Sailor Sam', { timeout: 2000 }); }).toPass({ timeout: 40_000 });
+  await expect(async () => { await page.keyboard.press('KeyE'); await expect(says.locator('.snm')).toHaveText('Sailor Sam', { timeout: 2000 }); }).toPass({ timeout: 120_000 });
   await expect(async () => { if (!(await says.textContent())!.includes('duel me')) await page.keyboard.press('KeyE'); await expect(says).toContainText('duel me', { timeout: 1000 }); }).toPass({ timeout: 60_000 });
   await expect(page.locator('#mSail')).toBeHidden(); expect(await page.evaluate(() => (window as any).thDebug.game.P.inv.includes('cutlass'))).toBe(true);
   expect(errors).toEqual([]); await ctx.close();
@@ -156,7 +157,7 @@ test('Sailor Sam teaches you on every new island, even if he has taught you on a
 test('placing the dock with one thumb still walking: lifting that thumb always stops you', async ({ browser }) => {
   test.setTimeout(180_000);
   const { ctx, page, errors } = await start(browser, 'Runner');
-  await page.click('#bNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 });
+  await page.click('#bNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 150_000 });
   const touch = (type: string, id: number, x: number, y: number) => page.evaluate(([type, id, x, y]) => { document.querySelector('canvas')!.dispatchEvent(new PointerEvent(type as string, { pointerId: id as number, pointerType: 'touch', clientX: x as number, clientY: y as number, bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1 })); }, [type, id, x, y] as (string | number)[]);
   const stick = page.locator('#stickL'), dragging = () => page.evaluate(() => (window as any).thDebug.game.hp?.drag?.id ?? 0);
   await page.evaluate(() => { (window as any).thDebug.game.P.inv[0] = 'dock'; }); await page.keyboard.press('Digit1');
@@ -178,7 +179,7 @@ test('placing the dock with one thumb still walking: lifting that thumb always s
 test('the town hall turns before you build it, and its door is where it faces', async ({ browser }) => {
   test.setTimeout(240_000);
   const { ctx, page, errors } = await start(browser, 'Turner'), ev = (f: (D: any) => unknown) => page.evaluate(`(${f})(window.thDebug)`) as Promise<any>;
-  await page.click('#bNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 });
+  await page.click('#bNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 150_000 });
   await ev((D) => { D.NET.send({ t: 'thomas_th' }); }); await expect.poll(() => ev((D) => D.game.P.inv.includes('townhall'))).toBe(true);
   // it starts out facing you, and the turn button takes it round
   await ev((D) => { const g = D.game; g.me.pos.x = g.me.pos.z = 0; g.me.wx = g.me.wz = 0; });
