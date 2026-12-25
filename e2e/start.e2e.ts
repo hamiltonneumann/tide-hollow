@@ -96,11 +96,17 @@ test('a new island starts with nothing on your back, whatever you carried on the
   await begin(); expect(await back()).toBe('intro,false,false,false'); await play(); await done();
   // a cutlass, as Sam gives it: now it shows
   await page.evaluate(() => { (window as any).thDebug.game.P.inv[0] = 'cutlass'; }); await expect.poll(back).toMatch(/^play,true,true/);
+  // and some rank and money, which stay behind too
+  const rank = () => page.evaluate(() => { const P = (window as any).thDebug.game.P; return [P.level, P.xp, P.coins | 0].join(); });
+  await page.evaluate(() => { const D = (window as any).thDebug; D.gainXP(500); D.game.P.coins = 90; }); const had = await rank(); expect(had).not.toMatch(/^1,/);
+  const first = await page.evaluate(() => (window as any).thDebug.game.island.code);
   await page.locator('[data-go="leave"]').first().dispatchEvent('click'); await page.click('#bLeave');
   // the next island: gone on the beach, in the creator, and after it
   await begin(); expect(await back()).toMatch(/^intro,false,false/); await play(); expect(await back()).toBe('custom,false,false,false');
   await page.screenshot({ path: 'test-results/start-creator.png' });
   await done(); expect(await back()).toMatch(/^play,false,false/);
+  expect(await rank()).toBe('1,0,0'); await expect(page.locator('#hud .pb.me')).toContainText('Lv 0');
+  expect(await page.evaluate((c) => { const k = (window as any).thDebug.game.P.kits[c]; return [k.level, k.xp, k.coins].join(); }, first)).toBe(had); // still there for when you go back
   expect(errors).toEqual([]); await ctx.close();
 });
 
