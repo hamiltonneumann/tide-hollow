@@ -39,7 +39,7 @@ import { poleOf } from '../core/fish';
 import { pace, RUN, SWIM } from '../core/pace';
 import { getOut, rideAct, rideMe, riding } from '../area/boats';
 import { talkVillager, villagerNear } from '../town/villagers';
-import { keeperNear, serve } from '../town/village';
+import { keeperLabel, keeperNear, serve } from '../town/village';
 import { areaTarget, areaAct } from '../area/play';
 
 /* ---------- player ---------- */
@@ -111,7 +111,7 @@ export let target: any=null;
 export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=game.touchMode?'Tap: ':'E: ';
  if(AREA.on){const t=areaTarget();if(t){target=t;act.textContent=k+t.label;act.classList.remove('hide');return}}
  {const t=samTarget();if(t){target=t;act.textContent=k+t.label;act.classList.remove('hide');return}}
- {const n=keeperNear();if(n){target={vil:n,keeper:true,nohit:true};act.textContent=k+'trade with '+n.d.name;act.classList.remove('hide');return}}
+ {const n=keeperNear();if(n){target={vil:n,keeper:true,nohit:true};act.textContent=k+keeperLabel();act.classList.remove('hide');return}}
  {const w=villagerNear();if(w&&!(isPermit(game.P.eq)&&!game.hp)&&!homeDoorNear()){target={vil:w,nohit:true};act.textContent=k+'talk to '+w.name;act.classList.remove('hide');return}}
  if(game.placing){updatePlacing();act.textContent=game.placing.ok?k+'put sign here':'Can\'t put a sign here';act.classList.remove('hide');return}
  if(!game.indoor&&!(isPermit(game.P.eq)&&!game.hp)){/* doors win over a chat (hamilton): no talking to Thomas by accident on the doorstep */
