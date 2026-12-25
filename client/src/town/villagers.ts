@@ -26,10 +26,13 @@ import { isSwim } from '../world/terrain';
 import { saveLocalCivic } from '../world/permits';
 import { isIslander } from '../world/townhall';
 import { fishIcon, fishName, fishOf, poleOf } from '../core/fish';
-import { atHome, dayOf, folkId, FOLK_MAX, shopKey, JOB_NAME, tradeOf, WORK_LINES, HEARTS, HEARTS_ASK, person, persOf, pickWant, saysYes, type Villager, type Want } from '../core/villagers';
+import { atHome, COINS, dayOf, folkId, FOLK_MAX, shopKey, JOB_NAME, tradeOf, WORK_LINES, HEARTS, HEARTS_ASK, person, persOf, pickWant, saysYes, type Villager, type Want } from '../core/villagers';
+import { findIcon, findName, findOf } from '../core/finds';
+import { conditions, wears } from '../core/wear';
+import { addFind, findCount, takeFind } from '../area/finds';
 import type { Kit } from '../core/types';
-import { ICON, INAME } from '../ui/icons';
-import { bagOf, equip, freeSlot, grantItem, renderBag, spawnDrops, takeItem, toggleBag } from '../ui/inventory';
+import { COIN, ICON, INAME } from '../ui/icons';
+import { bagOf, equip, freeSlot, grantItem, pullWear, renderBag, spawnDrops, takeItem, toggleBag } from '../ui/inventory';
 import { namePill, sayOver } from '../ui/chat';
 import { openDelBox } from '../flow/flow';
 import { isAdminMe, renderNpcHomes, srv } from './roles';
@@ -57,23 +60,44 @@ const homeless = (): Villager[] => Object.values(folkOf()).filter(v => !(game.ci
 export const movedIn = (npc: string): boolean => { if (!AREA.on || AREA.test || !AREA.id) return false; const id = folkId(AREA.id, npc); return (P().folkIds || []).includes(id) || (P().guests || []).some(g => g.id === id); };
 
 /* ---------- things to give ---------- */
-const have = (k: string): number => fishOf(k) ? game.P.fish?.[k] || 0 : k === 'fruit' ? (game.P.inv.includes('fruit') ? game.P.fruit || 0 : 0) : game.P.inv.filter(q => q === k).length;
-const pic = (k: string): string => fishOf(k) ? fishIcon(k) : ICON[k] || '';
-const nameOf = (k: string): string => fishOf(k) ? fishName(k) : INAME[k] || k;
-/** "2 pieces of fruit", "a trout". */
-export const wantText = (w: Want): string => { const n = nameOf(w.k).toLowerCase(); return w.k === 'fruit' ? (w.n > 1 ? w.n + ' pieces of fruit' : 'a piece of fruit') : w.n > 1 ? w.n + ' ' + n : (/^[aeiou]/.test(n) ? 'an ' : 'a ') + n; };
+/** Copies in your pockets and backpack that aren't broken: nobody wants a snapped sword. */
+const sound = (k: string): number[] => { const n = bagOf().filter(q => q === k).length; return wears(k) ? conditions(game.P.wear, k, n).flatMap((c, i) => c > 0 ? [i] : []) : Array.from({ length: n }, (_, i) => i); };
+const have = (k: string): number => k === COINS ? game.P.coins || 0 : fishOf(k) ? game.P.fish?.[k] || 0 : findOf(k) ? findCount(k) : k === 'fruit' ? (bagOf().includes('fruit') ? game.P.fruit || 0 : 0) : sound(k).length;
+const pic = (k: string): string => k === COINS ? COIN : fishOf(k) ? fishIcon(k) : findOf(k) ? findIcon(k) : ICON[k] || '';
+const nameOf = (k: string): string => k === COINS ? 'Coins' : fishOf(k) ? fishName(k) : findOf(k) ? findName(k) : INAME[k] || k;
+/** "2 pieces of fruit", "a trout", "3 seashells", "20 coins". */
+export const wantText = (w: Want): string => { const n = nameOf(w.k).toLowerCase(); return w.k === COINS ? w.n + ' coins' : w.k === 'fruit' ? (w.n > 1 ? w.n + ' pieces of fruit' : 'a piece of fruit') : w.n > 1 ? w.n + ' ' + n + 's' : (/^[aeiou]/.test(n) ? 'an ' : 'a ') + n; };
+/** How worn the last weapon you gave was, and its upgrades, in case it comes back. */
+let gave = { used: 0, up: 0 };
+/** One leaves your backpack, or your pockets if that's where the only one is. */
+function dropOne(k: string): void {
+  const P = game.P as any, i = bagOf().lastIndexOf(k), n = P.inv.length; if (i < n) P.inv[i] = null; else P.packInv[i - n] = null;
+  if (P.eq === k && !P.inv.includes(k)) equip(null);
+}
 function take(w: Want): boolean {
   if (have(w.k) < w.n) return false;
-  for (let i = 0; i < w.n; i++) {
-    if (fishOf(w.k)) { takeFish(w.k); continue; }
-    if (w.k === 'fruit' && (game.P.fruit || 0) > 1) { game.P.fruit = (game.P.fruit || 0) - 1; continue; }
-    const j = game.P.inv.indexOf(w.k); if (game.P.eq === w.k && have(w.k) < 2) equip(null); if (w.k === 'fruit') game.P.fruit = 0; game.P.inv[j] = null;
+  if (w.k === COINS) gainCoins(-w.n);
+  else for (let i = 0; i < w.n; i++) {
+    if (fishOf(w.k)) takeFish(w.k); else if (findOf(w.k)) takeFind(w.k);
+    else if (w.k === 'fruit') { game.P.fruit = (game.P.fruit || 1) - 1; if (!game.P.fruit) dropOne('fruit'); }
+    else { // the most worn one that still works, and like selling one, your last takes its upgrades along
+      const P = game.P as any; gave = { used: pullWear(w.k, sound(w.k)[0]), up: 0 }; dropOne(w.k);
+      if (!bagOf().includes(w.k) && P.up?.[w.k]) { gave.up = P.up[w.k]; P.up = { ...P.up }; delete P.up[w.k]; }
+    }
   }
   save(); renderBag(); return true;
 }
 /** Someone else gave it first: your things come back. */
 function giveBack(w: Want): void {
-  for (let i = 0; i < w.n; i++) if (fishOf(w.k)) addFish(w.k); else if (w.k === 'fruit' && game.P.inv.includes('fruit')) game.P.fruit = (game.P.fruit || 0) + 1; else if (freeSlot() >= 0) { if (w.k === 'fruit') game.P.fruit = 1; takeItem(w.k); }
+  const P = game.P as any;
+  if (w.k === COINS) gainCoins(w.n);
+  else for (let i = 0; i < w.n; i++) {
+    if (fishOf(w.k)) addFish(w.k); else if (findOf(w.k)) addFind(w.k);
+    else if (w.k === 'fruit' && bagOf().includes('fruit')) P.fruit = (P.fruit || 0) + 1;
+    else if (freeSlot() < 0) spawnDrops([w.k]);
+    else if (w.k === 'fruit') { P.fruit = 1; takeItem('fruit'); }
+    else { takeItem(w.k, gave.used); if (gave.up) P.up = { ...P.up, [w.k]: gave.up }; }
+  }
   save(); renderBag();
 }
 
@@ -88,10 +112,10 @@ function card(c: Card): void {
   if (!pane) { pane = el('div', 'vpane hide'); pane.id = 'vilPane'; document.getElementById('bag')!.after(pane); }
   if (document.documentElement.classList.contains('bagopen')) toggleBag(false);
   const who = mouth && mouth.c === c.who.c ? mouth : c.who; mouth = who; open = { card: c, who }; // the same speaker as before, so a new line replaces the last one
-  const top = el('div', 'vtop'), row = el('div', 'vrow'), x = el('button', 'vx', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Close'); x.onclick = closeCard;
-  top.append(el('b', '', who.name), el('small', '', person(persOf(who.id)).n), hearts(c.h), x);
+  const top = el('div', 'vtop'), row = el('div', 'vrow');
+  top.append(el('b', '', who.name), el('small', '', person(persOf(who.id)).n), hearts(c.h));
   if (c.want) {
-    const n = have(c.want.k), i = el('i'), t = el('span', 'vwant'), b = el('button', 'btn', 'Give'), w = wantText(c.want); i.innerHTML = pic(c.want.k); t.append(i, el('b', '', Math.min(n, c.want.n) + '/' + c.want.n)); t.title = w; t.setAttribute('aria-label', 'Would like ' + w + '. You have ' + n);
+    const n = have(c.want.k), i = el('i'), t = el('span', 'vwant'), b = el('button', 'btn', 'Give'), w = wantText(c.want); i.innerHTML = pic(c.want.k); const l = el('span'); l.append(el('small', '', nameOf(c.want.k)), el('b', '', Math.min(n, c.want.n) + '/' + c.want.n)); t.append(i, l); t.title = w; t.setAttribute('aria-label', 'Would like ' + w + '. You have ' + n);
     b.type = 'button'; b.id = 'vGive'; b.disabled = n < c.want.n; b.onclick = c.give; row.append(t, b);
   }
   if (c.invite) { const b = el('button', 'btn sun', c.far || 'Invite'); b.type = 'button'; b.id = 'vInvite'; b.disabled = !!c.far; b.onclick = c.invite; row.append(b); }
@@ -107,11 +131,13 @@ function cardTick(): void { if (open && (game.mode !== 'play' || !game.me || gam
 export const canBefriend = (n: LiveNpc): boolean => AREA.on && !AREA.test && !!AREA.id && !n.d.work && n.d.talk !== 'none' && (!n.d.gift || hasGot(n.id));
 const fisher = (): boolean => fishCount() > 0 || bagOf().some(k => !!poleOf(k));
 export function befriend(n: LiveNpc, line = ''): void {
-  const id = folkId(AREA.id, n.id), who = person(persOf(id)), all = pals(), p = all[id] ||= { h: 0, want: pickWant(Math.random, fisher()) }; save();
+  const id = folkId(AREA.id, n.id), who = person(persOf(id)), all = pals(), today = dayOf(Date.now()), p = all[id] ||= { h: 0, want: pickWant(Math.random, fisher()), day: today };
+  if (p.day !== today) { if (have(p.want.k) < p.want.n) p.want = pickWant(Math.random, fisher(), p.want); p.day = today; } // a new day, a new wish, so nobody waits for ever on something you can't find
+  save();
   const full = (P().folkIds || []).length + guests().length >= FOLK_MAX, again = (l: string) => befriend(n, l);
   card({
     who: { id, name: n.d.name, app: n.d.app, c: n.c, pos: n.pos }, h: p.h, want: p.h < HEARTS ? p.want : null, line: line || (p.h < HEARTS ? any(who.ask).replace('{want}', wantText(p.want)) : any(who.thanks)),
-    give: () => { if (!take(p.want)) return; p.h = Math.min(HEARTS, p.h + 1); p.no = false; p.want = pickWant(Math.random, fisher(), p.want); save(); glad(n.pos.x, n.pos.z); again(any(who.thanks)); },
+    give: () => { if (!take(p.want)) return; p.h = Math.min(HEARTS, p.h + 1); p.no = false; p.want = pickWant(Math.random, fisher(), p.want); p.day = today; save(); glad(n.pos.x, n.pos.z); again(any(who.thanks)); },
     note: full ? `${FOLK_MAX} villagers live on your island. Ask one to leave at the town hall first.` : p.no ? 'Give them a present, then ask again.' : '',
     far: full ? 'Island full' : p.no ? 'Not yet' : '',
     invite: () => {
@@ -152,7 +178,7 @@ function bringHome(): void {
 export function onFolk(m: any): void {
   if (AREA.on || !game.island) return;
   if (m.t === 'folk_no') {
-    if (m.why === 'late') { giveBack({ k: String(m.k), n: Math.min(9, m.n | 0) }); toast('Someone else brought it first, so you got yours back'); }
+    if (m.why === 'late') { giveBack({ k: String(m.k), n: Math.min(99, m.n | 0) }); toast('Someone else brought it first, so you got yours back'); }
     if (m.why === 'full') { const g = guests().find(q => q.id === m.id); toldFull = true; if (g) toast(`There's no room for ${g.name} yet. Ask a villager to leave at the town hall.`); }
     return;
   }

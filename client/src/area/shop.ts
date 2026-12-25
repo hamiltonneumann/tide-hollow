@@ -1,7 +1,7 @@
 // Doing business with someone in an area: buying and selling, a meal, a healing hand, a stronger blade, hired help.
 import { game } from '../core/state';
 import { store } from '../save/store';
-import { ICON, INAME, POUCH_ICON, keyIcon } from '../ui/icons';
+import { COIN, ICON, INAME, POUCH_ICON, keyIcon } from '../ui/icons';
 import { keyId } from '../core/locks';
 import { addKey, keyNamed, keysHeld } from './keyring';
 import { conditions, mend, mendPrice } from '../core/wear';
@@ -23,7 +23,6 @@ import { FIND_WARES, findIcon, findName, findOf, findPrice } from '../core/finds
 import { addFind, findCount, findsHeld, sellFinds, takeFind } from './finds';
 
 const el = <K extends keyof HTMLElementTagNameMap>(t: K, cls = '', text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(t); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-const COIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#ffc93c" stroke="#3a2342" stroke-width="2.4"/><path d="M12 7.5v9" stroke="#b97a12" stroke-width="2.6" stroke-linecap="round"/></svg>';
 const bowl = (inside: string, rim = '#e8505b') => `<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 15h24c0 7-5 12-12 12S4 22 4 15z" fill="${rim}"/><ellipse cx="16" cy="15" rx="12" ry="4" fill="${inside}"/><path d="M12 8c-1-2 1-2 0-4M17 8c-1-2 1-2 0-4" fill="none" stroke-width="1.6"/></svg>`;
 const art = (d: string) => `<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">${d}</svg>`;
 const FOOD: Record<string, string> = {
