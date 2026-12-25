@@ -5,11 +5,11 @@ import { addOutline } from '../render/materials';
 import { NIGHT } from '../render/night';
 import { KEY_COLS, type Key, type Lock } from '../core/locks';
 import { catalogue, propMesh } from './props';
+import { hasDoor } from './doorways';
 
 /** Gates: how wide the way through is, and how tall its bars. */
 export const GATES: Record<string, { w: number; h: number }> = { gate: { w: 2.5, h: 2.9 }, castlegate: { w: 2.6, h: 3 }, torii: { w: 3, h: 2.9 } };
-const HOUSES = new Set(['house', 'townhall', 'tent', 'dojo', 'pagoda', 'tower', 'saloon', 'sheriff', 'store', 'mine', 'keep', 'castletower', 'dockhut', 'beachhut', 'skullrock', 'baitshop', 'lighthouse']);
-export const hasDoor = (k: string): boolean => HOUSES.has(k);
+export { hasDoor };
 export const isGate = (k: string): boolean => k in GATES;
 
 /** Open-fronted ones, where a look from outside would find the back wall: how far forward the opening is. */

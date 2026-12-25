@@ -1,6 +1,6 @@
 // Making friends with someone in an area, inviting them home, building their house, and asking them to leave.
 import { test, expect } from '@playwright/test';
-import { befriend, callTrip, landed, publish } from './sail';
+import { befriend, callTrip, goHome, landed, publish } from './sail';
 
 test('a villager: presents, the invitation, a house on the island, and leaving', async ({ page }) => {
   test.setTimeout(360_000);
@@ -9,7 +9,7 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
   await page.goto('/?debug&plants=0');
   await page.fill('#aName', 'Mayor'); await page.keyboard.press('Enter'); await page.click('#bNew'); await page.locator('#bCreate').click();
   await expect(async () => {
-    for (const sel of ['#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) { const b = page.locator(sel).last(); if (await b.count()) await b.click().catch(() => {}); }
+    for (const sel of ['#skip:visible', '#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) { const b = page.locator(sel).last(); if (await b.count()) await b.click().catch(() => {}); }
     await expect(page.locator('#custom')).toBeHidden({ timeout: 1000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 60_000 });
   await publish('e2evillage', { name: 'Friendly Cove', blurb: 'For testing', listed: true, start: { x: 0, z: 0, r: 0 }, foes: [], objs: [], npcs: [{ i: 'bellacat1', x: 0, z: 2, name: 'Bella', app: { race: 'cat' }, say: ['Hello there!'], act: 'stand' }, { i: 'shopkeep1', x: 6, z: 2, name: 'Shop', app: {}, say: ['Buy!'], act: 'stand', work: { job: 'shop', wares: [{ k: 'backpack', p: 5 }] } }] });
@@ -26,7 +26,7 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
   await page.screenshot({ path: 'test-results/villager-card.png' });
   await invite.click(); await expect(card).toBeHidden(); expect(await game((g) => g.P.guests.map((q: any) => q.name))).toEqual(['Bella']);
   // home again: she moves in, and roams
-  await page.click('#bExplore'); await page.locator('.arow.home').click();
+  await goHome(page);
   await expect.poll(() => game((g) => Object.values(g.civic.folk || {}).map((v: any) => v.name + v.h).join()), { timeout: 60_000 }).toBe('Bella3');
   await expect.poll(() => game((g) => [g.P.guests.length, g.P.folkIds.length].join())).toBe('0,1');
   // she walks about, and can be talked to

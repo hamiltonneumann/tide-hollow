@@ -35,6 +35,8 @@ import type { Member } from '../core/types';
 import { AREA } from '../area/state';
 import { arrived, greet } from '../area/explore';
 import { boatMsg, passenger } from '../area/boats';
+import { flagKept } from '../world/flag';
+import { sailIn } from '../world/ship';
 import { justSailed, sailMsg, voyageReset } from '../world/voyage';
 import { netFish } from '../entities/fishing';
 import { dropChar, slimChar } from '../entities/slim';
@@ -53,7 +55,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
  foes(rows: number[][]){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(encodeFoes(rows))},
  send(o: any){if(this.on&&this.ws&&this.ws.readyState===1)this.ws.send(JSON.stringify(o))},
  stats(){if(!this.on)return;const n=Date.now();if(n-this.statT<10000&&game.P.level===this.lvSent)return;this.lvSent=game.P.level;this.statT=n;this.send({t:'stats',level:game.P.level,xp:game.P.xp})},
- tick(){if(!this.on||game.mode!=='play'||!game.me||!this.ws||this.ws.readyState!==1)return;if(passenger())return;/* whoever steers the boat says where it is */const n=performance.now(),L=this.last,dt=(n-L.t)/1000;
+ tick(){if(!this.on||(game.mode!=='play'&&game.mode!=='film')||!game.me||!this.ws||this.ws.readyState!==1)return;if(passenger())return;/* whoever steers the boat says where it is */const n=performance.now(),L=this.last,dt=(n-L.t)/1000;
   const mvd=Math.hypot(game.me.pos.x-L.x,game.me.pos.z-L.z)>.005,turned=Math.abs(game.me.yaw-L.yaw)>.03;
   const vx=mvd&&dt<.5?(game.me.pos.x-L.x)/dt:0,vz=mvd&&dt<.5?(game.me.pos.z-L.z)/dt:0;
   if(L.t){if(!mvd&&!turned&&!L.moving)return;/* standing still: nothing to send */
@@ -79,7 +81,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
    for(const p of m.players){if(p.id===this.pid){game.party.push({id:p.id,you:true});this.slot=p.s}else netAdd(p,true)}
    for(const it of m.drops||[])addDrop(it);
    for(const q of m.boats||[])boatMsg(q);
-   if(m.area){makeMe();toSpawn();startPlay();arrived();greet();return}/* an area: no town, no Thomas, straight in */
+   if(m.area){flagKept();makeMe();toSpawn();if(!sailIn(startPlay))startPlay();arrived();greet();return}/* an area: no town, no Thomas, straight in */
    setRoles(m.owner,m.members);setCivic(m.civic||{});
    makeMe();if(m.intro_needed||!game.P.username)intro();else{toSpawn();toast('Back on '+is.name);startPlay()}arrived();
    const h=hostOf();if(h&&!h.you)setTimeout(()=>toast(h.name+' is hosting. Say hi!'),600);return}

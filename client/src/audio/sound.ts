@@ -90,7 +90,7 @@ export function gibberish(text: string,x: number,z: number){if(!sndOn()||!text)r
 export function placeSound(k: string,remove?: boolean){if(remove&&k!=='shovel'){sfx('p_remove',1,rr());return}const m={path:'p_path',cobble:'p_cobble',grass:'p_grass',sand:'p_sand',water:'p_water',tree:'p_tree',palm:'p_tree',shovel:'p_shovel',build:'p_build',lift:'p_lift'}[k];sfx(m||'tap',1,rr(.04))}
 export const AMB: { on: boolean; bird: number; crk: number; acc: number; [k: string]: any }={on:false,bird:3,crk:1,acc:0};
 export function ambTick(dt: number){AMB.acc+=dt;if(AMB.acc<.25)return;const step=AMB.acc;AMB.acc=0;/* 4 times a second, never per frame */
- try{if(!audio.AC||audio.AC.state!=='running'||!SND.master)return;const t=audio.AC.currentTime,play=sndOn()&&!!game.me&&(game.mode==='play'||game.mode==='intro');
+ try{if(!audio.AC||audio.AC.state!=='running'||!SND.master)return;const t=audio.AC.currentTime,play=sndOn()&&!!game.me&&(game.mode==='play'||game.mode==='intro'||game.mode==='film');
   if(!AMB.on){if(!play)return;AMB.on=true;const n=audio.AC.sampleRate*2,b=audio.AC.createBuffer(1,n,audio.AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
    const mk=(type: BiquadFilterType,f: number,q: number)=>{const s=audio.AC!.createBufferSource();s.buffer=b;s.loop=true;const bf=audio.AC!.createBiquadFilter();bf.type=type;bf.frequency.value=f;bf.Q.value=q;const g=audio.AC!.createGain();g.gain.value=0;s.connect(bf);bf.connect(g);g.connect(SND.master!);s.start();return[g,bf]};
    [AMB.wg,AMB.wf]=mk('lowpass',520,.6);[AMB.bg,AMB.bf]=mk('bandpass',380,.4);[AMB.rg,AMB.rf]=mk('highpass',1400,.5)}

@@ -1,11 +1,14 @@
-// Where the pirate ship lies at an island, for whoever asks about the ground, the camera and the water (terrain.ts reads
-// this, so it imports next to nothing). world/ship.ts fills it in.
+// Where the pirate ship lies, for whoever asks about the ground, the camera and the water (terrain.ts reads this, so it
+// imports next to nothing). world/ship.ts fills it in.
 import type * as THREE from 'three';
 import { deckY, type Deck } from '../area/state';
 
 export const MOOR = {
-  /** Its deck, then its gangplank. Empty while it's sailing, so nobody can stand on it. */
+  /** Its deck, then its gangplank, where it's tied up. While it sails in or out these stay at the dock: that's where the
+   *  crew count as standing, and ship.ts draws them on the ship wherever it is. */
   decks: [] as Deck[],
+  /** On its way: nobody can step onto it. */
+  away: false,
   /** Keeps a spot inside its rails, except where the gangplank meets the deck. */
   inside: (x: number, z: number): [number, number] => [x, z],
   /** Its middle, wherever it is just now. */

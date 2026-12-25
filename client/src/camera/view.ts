@@ -18,6 +18,8 @@ export const view = {
   aimPitch: 0,
   /** The world maker's own camera while it's open, and the spot it looks at (the grass and shadows gather there). */
   maker: null as null | ((c: any, dt: number) => void),
+  /** A cutscene (world/film.ts) decides where the camera is. */
+  film: null as null | ((c: any) => void),
   focus: null as null | { x: number; y: number; z: number },
   /** Which way the outdoor camera faces, in radians (0 = the usual view, looking north). It follows the way you run. */
   yaw: 0,

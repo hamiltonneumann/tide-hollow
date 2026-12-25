@@ -53,7 +53,7 @@ export type ServerMessageType =
   | 'welcome' | 'error' | 'join' | 'leave' | 'host' | 'kicked'
   | 'drop' | 'drop_no' | 'pick' | 'sign' | 'look' | 'chat' | 'lv' | 'mail'
   | 'thomas' | 'thsay' | 'island_name' | 'owner' | 'member' | 'civic'
-  | 'ground' | 'path' | 'tree' | 'fence' | 'notes' | 'note_no'
+  | 'ground' | 'path' | 'tree' | 'fence' | 'notes' | 'note_no' | 'flag'
   | 'townhall' | 'hall' | 'house_no' | 'follow';
 
 /** A JSON message from the server. Payload fields depend on `t`; they are typed loosely until the handlers move out of main.ts. */

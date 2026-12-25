@@ -1,16 +1,18 @@
-// Getting to areas and back: the list of published areas (Sailor Sam sails to them, world/voyage.ts), the compass home,
+// Getting to areas and back: the list of published areas (Sailor Sam sails to them, world/voyage.ts), the way home in the settings,
 // doors between areas, and the world maker's own button
 // (which only shows for an account the server knows as a maker).
 import { Color } from 'three';
 import { game } from '../core/state';
-import { $, esc } from '../core/util';
+import { $ } from '../core/util';
 import { NET } from '../net/room';
 import { DB } from '../save/db';
 import { openModal, closeModals } from '../ui/modals';
 import { toast } from '../entities/critters';
 import { renderHUD } from '../net/party';
 import { AREA } from './state';
-import { tidyDoc } from './doc';
+import { tidyDoc, unpackHeights, type AreaDoc } from './doc';
+import { dockObj, landing } from './landing';
+import { backAshore } from '../world/ship';
 import { arrive, bigTitle } from './play';
 
 export interface AreaRow { id: string; name: string; blurb: string }
@@ -18,21 +20,27 @@ let areas: AreaRow[] = [], maker = false;
 const post = async (path: string, body: object = {}) => NET.api(path, { token: NET.token, ...body });
 
 /** Puts an area under your feet: the caller builds the scene right after (loadIsland). */
-export function setArea(id: string, doc: unknown, test = false): void { AREA.on = true; AREA.id = id; AREA.doc = tidyDoc(doc); AREA.rev++; AREA.test = test; }
+export function setArea(id: string, doc: unknown, test = false): void { AREA.on = true; AREA.id = id; AREA.doc = tidyDoc(doc); AREA.rev++; AREA.test = test; AREA.land = null; if (id || test) readyDock(AREA.doc); }
+/** The ship needs a dock: one that's already there, or one put there for it. */
+function readyDock(d: AreaDoc): void {
+  const h = new Float32Array((d.n + 1) ** 2); unpackHeights(d.h, h); const l = AREA.land = landing(d, h); if (!l) return;
+  d.objs = d.objs.filter(o => !l.away.includes(o.i)); if (!l.own) d.objs.push(dockObj(l));
+}
 
 let going = false, trip = 0;
+export const underWay = (): boolean => going;
 const fade = (on: boolean) => $('#fadeBlk').classList.toggle('on', on);
 /** The screen fades through the door's haze, or through the usual dark for anything else. */
 function hazeOf(col: string): void { const f = $('#fadeBlk'); f.classList.toggle('haze', !!col); if (col) f.style.setProperty('--hz', '#' + new Color(col).lerp(new Color('#ffffff'), .55).getHexString()); }
 /** The trip is over, one way or another. */
-export function arrived(): void { going = false; fade(false); if (AREA.on) arrive(); refreshButton(); }
-/** Off to an area ('' = home). Everyone from your island who goes there meets up in the same one. */
-export function travel(id: string, haze = ''): void {
+export function arrived(): void { going = false; fade(false); if (AREA.on) arrive(); else if (game.mode === 'film') backAshore(); /* it never got there */ }
+/** Off to an area ('' = home). Everyone from your island who goes there meets up in the same one. sea: aboard the ship. */
+export function travel(id: string, haze = '', sea = false): void {
   if (going || !game.island) return;
   if (AREA.test) { if (id === '' && AREA.leave) AREA.leave(); else toast('Doors work once the area is published'); return; }
   if (!NET.on || !NET.code) { toast('Areas need the online game'); return; }
   if (game.hall) { toast('You can go once the town meeting is over'); return; }
-  const n = ++trip; /* so the give-up timer of an earlier trip can't end this one */ going = true; closeModals(); hazeOf(haze); fade(true); NET.statT = 0; NET.stats();
+  const n = ++trip; /* so the give-up timer of an earlier trip can't end this one */ going = true; AREA.bySea = sea; closeModals(); hazeOf(haze); fade(true); NET.statT = 0; NET.stats();
   setTimeout(() => { if (going && n === trip) NET.connect(NET.code, game.island ? game.island.name : '', id); }, haze ? 620 : 300);
   setTimeout(() => { if (going && n === trip) arrived(); }, 15000);
 }
@@ -40,14 +48,11 @@ export function goThrough(to: string, haze = ''): void {
   if (to === 'home') travel('', haze); else if (to) travel(to, haze); else toast('This way isn\'t open yet');
 }
 
-/* ---------- the compass, only in an area: the way home ---------- */
-const COMPASS = '<svg viewBox="0 0 32 32" fill="none" stroke="#3a2342" stroke-width="2.6" stroke-linejoin="round"><circle cx="16" cy="16" r="12" fill="#fff"/><path d="M21.5 10.5 18 18l-7.5 3.5L14 14z" fill="#ff6b5b"/></svg>';
-export function refreshButton(): void { const b = document.getElementById('bExplore'); if (b) b.classList.toggle('hide', !AREA.on); }
+/* ---------- the places Sam knows, and the way home ---------- */
 export const places = (): AreaRow[] => areas;
-export async function loadPlaces(): Promise<void> { if (!NET.on) return; try { areas = await NET.api('/api/areas'); } catch { /* keep the last list */ } refreshButton(); }
-function render(): void {
-  $('#exList').innerHTML = `<button class="arow home" data-area=""><b>${AREA.test ? 'Back to the world maker' : 'Sail back to ' + esc(game.island ? game.island.name : 'your island')}</b><small>${AREA.test ? 'Stop testing' : 'You keep everything you\'ve found'}</small></button>`;
-}
+export async function loadPlaces(): Promise<void> { if (!NET.on) return; try { areas = await NET.api('/api/areas'); } catch { /* keep the last list */ } }
+/** The settings are opening: in an area they have the way home. */
+function homeRow(): void { const b = $('#setHome'); b.classList.toggle('hide', !AREA.on); b.textContent = AREA.test ? 'Back to the maker' : 'Sail home'; }
 async function checkMaker(): Promise<void> {
   maker = false; if (NET.on && NET.token) try { maker = !!(await post('/api/maker/me')).maker; } catch { /* not a maker */ }
   $('#bMaker').classList.toggle('hide', !maker);
@@ -65,9 +70,8 @@ function makerPage(): void {
   $('#mkCopy').onclick = async () => { try { await navigator.clipboard.writeText(NET.pid || ''); toast('Copied'); } catch { toast('Copy was blocked. Press and hold the ID instead.'); } };
 }
 export function exploreInit(): void {
-  const b = document.createElement('button'); b.className = 'round hide'; b.id = 'bExplore'; b.title = 'Sail home'; b.setAttribute('aria-label', 'Sail home'); b.innerHTML = COMPASS; $('#side').prepend(b);
-  b.onclick = () => { render(); openModal('mExplore'); };
-  $('#exList').addEventListener('click', e => { const r = (e.target as Element).closest<HTMLElement>('[data-area]'); if (r) { closeModals(); travel(r.dataset.area!); } });
+  for (const id of ['#bSettings', '#bSet']) $(id).addEventListener('click', homeRow);
+  $('#setHome').onclick = () => { closeModals(); travel(''); };
   $('#bMaker').onclick = () => { void openMaker(); };
   if (/[?&]maker\b/.test(location.search)) void checkMaker().then(() => maker ? openMaker() : makerPage());
 }
