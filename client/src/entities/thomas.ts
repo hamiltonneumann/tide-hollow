@@ -16,7 +16,7 @@ import { V, toast, puff } from './critters';
 import { gW, gH } from '../core/screen';
 import { TOD, WX } from '../world/sky';
 import { gibberish, tapSound } from '../audio/sound';
-import { mayorNeedsDock, mayorNeedsTH, srv, mayorSuit, roleOf, myId, mayorNeedsHouse } from '../town/roles';
+import { hasBuilt, mayorNeedsDock, mayorNeedsTH, srv, mayorSuit, roleOf, myId, mayorNeedsHouse } from '../town/roles';
 import { store } from '../save/store';
 import { ICON } from '../ui/icons';
 import { WEAR, WEAR_DEF, OUTFITS } from './appearance';
@@ -169,7 +169,10 @@ export function thHL(text: string){const f=document.createDocumentFragment(),rx=
  while((m=re.exec(text))){const st=m.index+m[1].length;f.append(text.slice(last,st));const e=document.createElement('span');e.className=low.includes(m[2].toLowerCase())?'hlN':'hlP';e.textContent=m[2];f.append(e);last=st+m[2].length}
  f.append(text.slice(last));return f}
 export function sayPages(list: any[]){const pg=list[0],o=typeof pg==='string'?{t:pg}:pg;sayThomas(o.t);thFace(o.face||'n');if(o.give)giveThomas(o.give);if(o.fly)giveFly(o.fly);if(o.then)o.then();game.thomas!.sticky=true;game.thomas!.pages=list.slice(1);$('#bubble').classList.toggle('more',game.thomas!.pages!.length>0)}
-/* the dock comes first (hamilton 2026-12-24): building it is how a new mayor learns to build, and the pirate ship can't land without it */
+/* a new mayor's first jobs (hamilton 2026-12-24): the town hall, then anything at all from its building permits, then the dock, which lets the pirate ship land */
+let lessonOn='';/* the island where he has already explained permits, so his thought bubble rests until there's something new */
+const hallPages=(first: string)=>[{t:first,face:'wow'},{t:'Here it is, in your pockets. Hold it and pick a nice open spot: it\'s big, so give it plenty of room.',fly:['townhall'],then:()=>srv({t:'thomas_th'}),face:'happy'},{t:'Move it around until its outline is black, not red. Then build it, and come and see me!',face:'wink'}];
+const lessonPages=()=>[{t:'What a town hall! Now let\'s practise building.',face:'happy'},{t:'Go inside, walk up to the permit desk and open Building Permits. A path, a tree, a fence: take whichever you like.',face:'think'},{t:'Hold the permit and pick a spot to build. Pick the same spot again to take it away.',face:'n',then:()=>{lessonOn=game.island!.code}},{t:'Build anything you like, then come and see me. I\'ve got a bigger job for you!',face:'wink'}];
 function giveDock(){if(freeSlot()<0)toast('Your pockets are full. Make room, then ask Thomas for the dock');else giveThomas(['dock'])}
 const dockPages=(first: string)=>[{t:first,face:'wow'},{t:'There\'s a ship out at sea with nowhere to land. Without a dock, nobody can go exploring!',face:'worry'},{t:'Here, I\'ve got everything you need. It\'s in your pockets now.',then:giveDock,face:'happy'},{t:'Take it to the beach and hold it. Point it out to sea, then build it!',face:'wink'}];
 export function talkThomas(){if(game.thomas!.talk>0&&!$('#bubble').classList.contains('hide')&&game.thomas!.pages&&game.thomas!.pages.length){sayPages(game.thomas!.pages);return}
@@ -185,15 +188,16 @@ export function talkThomas(){if(game.thomas!.talk>0&&!$('#bubble').classList.con
    {t:cl?`A ${cl.name.toLowerCase()}, with a backpack and everything! You came ready.`:`That backpack suits you, ${nm}!`,face:'wow'},
    {t:'Here, these are for you: a camera and a map.',give:['camera','map'],face:'happy',then:()=>{game.P.gotKit=true;game.P.thomasQ=[];save('thomas kit',true)}},
    {t:TIPS[0],face:'think'},{t:TIPS[1],face:'n'},{t:TIPS[2],face:'wink'}];
-  if(mayorNeedsDock())pages.push(...dockPages(`Now I need your help. You're the mayor of ${isl}, and we don't have a dock!`));
-  else if(mayorNeedsTH())pages.push({t:`One more thing: you're the mayor of ${isl}! Every island needs a town hall before anything else.`,face:'wow'},{t:'Here it is, in your pockets. Hold it and pick a nice open spot: it\'s big, so give it plenty of room.',fly:['townhall'],then:()=>srv({t:'thomas_th'}),face:'happy'},{t:'Build it, then come and see me!',face:'wink'});
+  if(mayorNeedsTH())pages.push(...hallPages(`One more thing: you're the mayor of ${isl}! Every island needs a town hall before anything else.`));
   else pages.push({t:'That\'s all for now. Come and talk to me any time!',face:'happy'});
   return sayPages(pages)}
- else if(mayorNeedsDock()){sticky=true;if(!game.P.inv.includes('dock'))return sayPages(dockPages(`${game.island!.name} still needs a dock, Mayor ${nm}!`));thFace('think');line='The dock is in your pockets. Take it to the beach, hold it, point it out to sea and build it!'}
- else if(mayorNeedsTH()){sticky=true;return sayPages([...(game.civic.dock?[{t:'What a dock! And here comes the pirate ship. Climb aboard and talk to Sailor Sam whenever you want to explore.',face:'happy'}]:[]),{t:`Every island needs a town hall too, and you're the mayor of ${game.island!.name}!`,face:'wow'},{t:'Here it is, in your pockets. Hold it and pick a nice open spot: it\'s big, so give it plenty of room.',fly:['townhall'],then:()=>srv({t:'thomas_th'}),face:'happy'},{t:'Islanders can visit the town hall for building permits and new constructions, and town meetings happen right out front.',face:'think'},{t:'Build it, then come and see me!',face:'wink'}])}
+ else if(mayorNeedsTH())return sayPages(hallPages(`You're the mayor of ${game.island!.name}! Every island needs a town hall.`));
+ else if(mayorNeedsDock()&&game.P.inv.includes('dock')){sticky=true;thFace('think');line='The dock is in your pockets. Take it to the beach, hold it, point it out to sea and build it!'}
+ else if(mayorNeedsDock()&&hasBuilt())return sayPages(dockPages(`You're a real builder now, Mayor ${nm}! And ${game.island!.name} needs a dock.`));
+ else if(mayorNeedsDock()){if(lessonOn!==game.island!.code)return sayPages(lessonPages());sticky=true;thFace('think');line='Take a permit from the desk in the town hall and build something with it. Anything you like! Then come and see me.'}
  else if(mayorSuit()){return sayPages([{t:`Mayor ${nm}! A mayor should look the part, don't you think?`,face:'happy'},{t:'Here: a proper suit: jacket, shirt and a bold tie, and some smart shoes to go with it.',fly:['w_buttonup','w_dress'],face:'wow',then:()=>{unlockWear('shirt','buttonup');unlockWear('shoes','dress');game.P.gotSuit=true;save('thomas suit',true)}},{t:'Clothes go in your wardrobe, not your pockets. Tap your name box, then Customize character, and look under Wardrobe.',face:'think'},{t:'Keep exploring and you\'ll find more things to wear!',face:'wink'}])}
- else if(roleOf(myId())==='mayor'&&game.civic.thReady&&!game.civic.th){sticky=true;thFace('think');line='Build the town hall first! Hold it from your pockets and find a big open spot. Then come back for your house.'}
- else if(mayorNeedsHouse()&&!game.P.inv.includes('house')){line=`Every mayor needs a home! Your house permit is waiting at the town hall: walk up to the door and open New Constructions.`}
+ else if(roleOf(myId())==='mayor'&&game.civic.thReady&&!game.civic.th){sticky=true;thFace('think');line='Build the town hall first! Hold it from your pockets and find a big open spot. Then come and see me.'}
+ else if(mayorNeedsHouse()&&!game.P.inv.includes('house')){line=`Every mayor needs a home! Your house permit is waiting at the town hall: go to the permit desk inside and open New Constructions.`}
  else if(game.P.thomasMail|0){const g=game.P.thomasMail|0;line=g>1?`Thank you for the ${g} photos, ${nm}! They're going straight on my fridge.`:`Thank you for the photo, ${nm}! It's going straight on my fridge.`;game.P.thomasMail=0;save('thomas mail')}
  else if(game.P.thomasQ&&game.P.thomasQ.length){const k=game.P.thomasQ.shift();store.set('th_player',game.P);line=k!<0?'That\'s all for now. Come and talk to me any time for more tips!':TIPS[k!];game.thomas!.lastNew=now}
  else if(!game.thomas!.lastNew||now-game.thomas!.lastNew>60000){game.thomas!.lastNew=now;line=`${Math.random()<.25?pick(Math.random,[`Hi ${nm}! `,`Oh, ${nm}! `,`Hey there, ${nm}! `]):''}${(game.P.tipN|0)%2?TIPS[[game.dock?9:3,3,5,7,8,0,1,2,4,6][((game.P.tipN|0)>>1)%10]]:islandFact()}`;game.P.tipN=(game.P.tipN|0)+1;store.set('th_player',game.P)}
@@ -255,6 +259,6 @@ export function giveThomas(ks: any[]){let lost=0;for(const k of ks){if(game.P.in
  store.set('th_player',game.P);renderBag();giveFly(ks.filter((k: string | null)=>game.P.inv.includes(k)));
  if(lost)toast('No room, so Thomas set it down next to you')}
 /* a thought bubble drifts over Thomas whenever he has something to give you or tell you */
-export function thomasHas(){if(!game.P.metThomas)return true;if(!game.P.pack)return!game.P.inv.includes('backpack')&&!game.drops.some((d)=>d.k==='backpack');/* mission open: nothing new until the backpack is on (unless it's lost) */return!game.P.gotKit||(mayorNeedsDock()&&!game.P.inv.includes('dock'))||mayorNeedsTH()||mayorSuit()||(game.P.thomasMail|0)>0||!!(game.P.thomasQ&&game.P.thomasQ.length)}
+export function thomasHas(){if(!game.P.metThomas)return true;if(!game.P.pack)return!game.P.inv.includes('backpack')&&!game.drops.some((d)=>d.k==='backpack');/* mission open: nothing new until the backpack is on (unless it's lost) */return!game.P.gotKit||(mayorNeedsDock()&&!game.P.inv.includes('dock')&&(hasBuilt()||lessonOn!==game.island!.code))||mayorNeedsTH()||mayorSuit()||(game.P.thomasMail|0)>0||!!(game.P.thomasQ&&game.P.thomasQ.length)}
 export function updateThBub(){const el=$('#thBub'),th=game.thomas,show=!!(th&&game.mode==='play'&&!game.hall&&!(th.talk>0)&&!(th.flee>0)&&thomasHas()&&th.c.g.visible);el.classList.toggle('hide',!show);if(!show)return;
  V.set(th.pos.x+Math.sin(game.T*1.3)*.18,th.pos.y+1.95+Math.sin(game.T*2.1)*.08,th.pos.z).project(cam);el.style.display=V.z>1?'none':'';el.style.left=(V.x*.5+.5)*gW()+'px';el.style.top=(-V.y*.5+.5)*gH()+'px'}
