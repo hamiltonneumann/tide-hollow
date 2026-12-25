@@ -45,12 +45,12 @@ test('world maker: build, undo, test and publish', async ({ browser }) => {
   await page.click('#mkTop button:text-is("Undo")'); await expect.poll(objs).toBe(0); await page.evaluate(() => Object.assign((window as any).thMaker.C, { dist: 34, x: 0, z: 0 })); await page.waitForTimeout(500);
   await page.click('[data-tool=place]'); await page.mouse.click(420, 300);
   await page.click('[data-tool=foe]'); await page.mouse.click(580, 260);
-  await page.selectOption('#mkBody select >> nth=0', 'bow'); await page.selectOption('#mkBody select >> nth=1', '0');
+  await page.selectOption('#mkBody select >> nth=0', 'bow'); await page.selectOption('#mkBody label:has-text("Weapon") select', '2'); await page.selectOption('#mkBody label:has-text("Come back after") select', '0');
   await page.click('[data-tool=npc]'); await page.mouse.click(560, 460); await page.fill('#mkBody input[type=text]', 'Juniper');
   await page.click('[data-tool=start]'); await page.mouse.click(500, 560);
   await expect.poll(() => made(page)).toMatchObject({ objs: 1, foes: 1, npcs: 1 });
   expect((await made(page)).start.z).not.toBe(0);
-  expect(await page.evaluate(() => { const f = (window as any).thMaker.doc().foes[0]; return [f.k, f.rs]; })).toEqual(['bow', 0]);
+  expect(await page.evaluate(() => { const f = (window as any).thMaker.doc().foes[0]; return [f.k, f.lv, f.rs]; })).toEqual(['bow', 2, 0]);
   // try it out: a real player among the real enemies, then back to building
   // someone with a job: a merchant who sells a katana, and an enemy who walks a path
   await page.evaluate(() => { const M = (window as any).thMaker, d = M.doc(); d.npcs[0].work = { job: 'shop', wares: [{ k: 'katana', p: 90 }], buying: true, buys: [{ k: 'katana', p: 45 }] }; d.foes[0].mv = 'path'; d.foes[0].path = [{ x: 5, z: 5, w: 1 }]; M.changed(); });

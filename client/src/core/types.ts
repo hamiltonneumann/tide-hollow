@@ -43,7 +43,7 @@ export interface Kit {
   /** The day Sailor Sam last handed you a cutlass as you sailed. */
   samDay?: number;
   /** Friends you're making in areas, those on their way to live on this island, who lives here already, and whose house you're carrying (town/villagers.ts). */
-  pals?: Record<string, { h: number; want: Want; no?: boolean }> | null;
+  pals?: Record<string, { h: number; want: Want; no?: boolean; /** when they asked for it (villagers.ts dayOf) */ day?: number }> | null;
   guests?: { id: string; name: string; app: any; s: number }[] | null;
   folkIds?: string[] | null;
   vilFor?: string | null;
@@ -77,6 +77,8 @@ export interface Kit {
   finds?: Record<string, number>;
   /** how worn each weapon is (core/wear.ts) */
   wear?: Record<string, number[]>;
+  /** how many times each kind of weapon has been upgraded (core/rarity.ts) */
+  up?: Record<string, number>;
   /** the keys on your ring: name, colour and how many, by id (area/keyring.ts) */
   keys?: Record<string, { n: string; c: string; q: number }>;
 }

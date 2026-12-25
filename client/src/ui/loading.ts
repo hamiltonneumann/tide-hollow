@@ -15,3 +15,13 @@ export function cover(on: boolean, text = ''): void {
 export const covered = (): boolean => $('#fadeBlk').classList.contains('on');
 /** How long the cover stays up: long enough to read. */
 export const READ_MS = 950;
+
+/* While the palms cover the screen, the page behind it is their green too, or an iPhone shows the sky's blue in the status bar and
+   in a strip at the bottom. Watching the classes catches every way they come and go. */
+const H = document.documentElement, SCREENS = ['#load', '#custom', '#fadeBlk'].map(q => $(q));
+function edges(): void {
+  const [load, custom, door] = SCREENS.map(e => e.classList), on = H.classList.contains('portrait') || load.contains('on') || !custom.contains('hide') || (door.contains('on') && !door.contains('haze'));
+  if (on === H.classList.contains('palms')) return; H.classList.toggle('palms', on);
+  const m = document.querySelector<HTMLMetaElement>('meta[name=theme-color]'); if (m) m.content = on ? '#adc9a4' : H.style.backgroundColor || '#8fe3ff';
+}
+const watch = new MutationObserver(edges); for (const e of [H, ...SCREENS]) watch.observe(e, { attributes: true, attributeFilter: ['class'] });

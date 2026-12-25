@@ -15,6 +15,18 @@ import * as THREE from 'three';
         mix( texture2DCompare( shadowMap, uv + vec2( 0.0, texelSize.y ), shadowCoord.z ), texture2DCompare( shadowMap, uv + texelSize, shadowCoord.z ), f.x ), f.y );
     ` + S[k].slice(b); }
 
+// Toon shading keeps the side of a thing that faces away from the sun nearly as bright as its sunny side, so a shadow it throws
+// on itself there shows: stair-stepped notches down rocks, and a bear's ear printed through its head onto the far side. Those
+// sides look their shadow up nearer to the sun, by the light's normalBias in metres, past the thing they belong to. Trees and
+// houses further off still shade them, and sides in the sun are left alone, so shadows still start right at your feet.
+{ const S = THREE.ShaderChunk as Record<string, string>, k = 'shadowmap_vertex', was = 'worldPosition + vec4( shadowWorldNormal * directionalLightShadows[ i ].shadowNormalBias, 0 );';
+  if (S[k].includes(was)) S[k] = S[k].replace(was, `worldPosition;
+		{
+			vec3 sunward = - normalize( vec3( directionalShadowMatrix[ i ][ 0 ].z, directionalShadowMatrix[ i ][ 1 ].z, directionalShadowMatrix[ i ][ 2 ].z ) );
+			float turnedAway = 1.0 - smoothstep( 0.0, 0.3, dot( shadowWorldNormal, sunward ) );
+			shadowWorldPosition.xyz += sunward * turnedAway * directionalLightShadows[ i ].shadowNormalBias;
+		}`); }
+
 export interface Stage {
   R: THREE.WebGLRenderer;
   scene: THREE.Scene;
@@ -34,7 +46,7 @@ export function createStage(canvas: HTMLCanvasElement, pixelRatio: number): Stag
   const hemi = new THREE.HemisphereLight(0xfff4e0, 0x6fb6c8, .78); scene.add(hemi);
   const lamp = new THREE.PointLight(0xffcf8a, 0, 10, 1.6); scene.add(lamp);
   const sun = new THREE.DirectionalLight(0xfff0d0, .82); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 90 }); sun.shadow.bias = -.0008;
+  Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 90 }); sun.shadow.bias = -.0008; sun.shadow.normalBias = 1.2; // metres, see above
   scene.add(sun, sun.target);
   return { R, scene, cam, hemi, lamp, sun };
 }
