@@ -30,7 +30,7 @@ export function pondF(x: number,z: number){const ci=Math.floor(x+GO),cj=Math.flo
 export const isPond=(x: number,z: number)=>landY(x,z)<-.55&&pondF(x,z)>.02;
 export function landY(x: number,z: number){const fx=clamp((x+GO)*GS,0,FN-.001),fz=clamp((z+GO)*GS,0,FN-.001),i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j,h=G.hf;
  return lerp(lerp(h[j*FW+i],h[j*FW+i+1],u),lerp(h[(j+1)*FW+i],h[(j+1)*FW+i+1],u),v)}
-export function groundY(x: number,z: number){if(x>ROOM.x-100)return ROOM.y;if(AREA.on){const l=landY(x,z),b=bridgeY(x,z),d=deckY(x,z);return Math.max(l,b??l,d??l)}{const sy=shipY(x,z);if(onDock(x,z))return Math.max(.42,sy??-9);if(sy!=null)return sy}{const by=bridgeY(x,z);if(by!=null)return Math.max(by,landY(x,z))}if(onRamp(x,z)){const u=(dockUV(x,z)!.u+1.4)/1.3;return lerp(landY(x,z),.42,clamp(u,0,1))}return landY(x,z)}
+export function groundY(x: number,z: number){if(x>ROOM.x-100)return ROOM.y;if(AREA.on){const l=landY(x,z),b=bridgeY(x,z),d=deckY(x,z),s=shipY(x,z);return Math.max(l,b??l,d??l,s??l)}{const sy=shipY(x,z);if(onDock(x,z))return Math.max(.42,sy??-9);if(sy!=null)return sy}{const by=bridgeY(x,z);if(by!=null)return Math.max(by,landY(x,z))}if(onRamp(x,z)){const u=(dockUV(x,z)!.u+1.4)/1.3;return lerp(landY(x,z),.42,clamp(u,0,1))}return landY(x,z)}
 export const near=(x: number,z: number,list: any[],d: number)=>list.some((o: any)=>Math.hypot(o.x-x,o.z-z)<d+(o.r||0));
 export const SWIM_AT=37.3,SWIM_MAX=42.5;
 export const isSwim=(x: number,z: number)=>AREA.on?waterAt(x,z)-groundY(x,z)>.55:x<ROOM.x-100&&!onDock(x,z)&&shipY(x,z)==null&&bridgeY(x,z)==null&&(Math.hypot(x,z)>SWIM_AT*shapeF(Math.atan2(z,x))||isPond(x,z));

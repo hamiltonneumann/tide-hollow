@@ -3,6 +3,7 @@
 import { GN, GO } from '../world/ground';
 import type * as THREE from 'three';
 import type { AreaDoc, AreaNpc, AreaObj } from './doc';
+import type { Landing } from './landing';
 
 /** A flat or sloping surface to walk on, above the ground: a platform or a flight of steps. Half sizes; the top rises from y0 to y1 along its length (u). */
 export interface Deck { x: number; z: number; c: number; s: number; hu: number; hv: number; y0: number; y1: number }
@@ -35,6 +36,10 @@ export const AREA = {
   /** True while an area (not an island) is the ground under your feet. */
   on: false,
   doc: null as AreaDoc | null,
+  /** Where the pirate ship ties up here, if it can get in. */
+  land: null as Landing | null,
+  /** You came on the ship, not through a door: it sails in with you aboard. */
+  bySea: false,
   /** The area's id on the server; empty while it's only being tested. */
   id: '',
   /** Goes up whenever the area's enemies need setting out again. */
@@ -57,6 +62,10 @@ export const AREA = {
   wd: new Float32Array(GN * GN).fill(-99),
   decks: [] as Deck[],
 };
+/** The no-weapon zones round about (play.ts keeps this in step with the area). */
+export const PEACE: { x: number; z: number; rad: number }[] = [];
+/** Is this spot in a no-weapon zone? Nobody draws a blade, picks a fight or gets hurt there. */
+export const inPeace = (x: number, z: number): boolean => PEACE.some(p => Math.hypot(x - p.x, z - p.z) < p.rad);
 export const NO_WATER = -99, SEA_Y = -.45;
 /** How far from the middle you can walk or swim. */
 export const areaEdge = (): number => GO - 2;

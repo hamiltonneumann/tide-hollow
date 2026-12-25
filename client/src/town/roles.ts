@@ -1,5 +1,6 @@
 /* Island roles (phase 2 split from main.ts, code moved verbatim): mayor, co-mayors and residents. */
 import { game } from '../core/state';
+import { setFlag } from '../world/flag';
 import { renderGround, saveLocalCivic, plantTree, treeAt, dropTree } from '../world/permits';
 import { HOME_COL, houseMesh, decoMailbox, removeHouse, addHouse, placeMyMailbox, houseKey, vacantHome } from '../world/houses';
 import { groundY } from '../world/terrain';
@@ -58,7 +59,9 @@ export function syncHouseItem(){if(!game.island||game.island.title)return;const 
 /* hamilton: the suit waits until the mayor has built the town hall and a home and has tried a town hall meeting */
 export function mayorSuit(){return!!game.island&&!(game.P.ward.shirt||[]).includes('buttonup')&&roleOf(myId())==='mayor'&&!!game.P.gotKit&&!!game.townhall&&!!game.houses[myId()]&&!vacantHome(myId())&&!!game.P.hallTried}
 export function mayorNeedsHouse(){if(!game.island||roleOf(myId())!=='mayor'||!game.civic.th)return false;const m=myMember();return!m.house&&!m.ready}
-export function mayorNeedsTH(){return!!game.island&&roleOf(myId())==='mayor'&&!game.civic.th&&!game.civic.thReady}
+export function mayorNeedsTH(){return!!game.island&&roleOf(myId())==='mayor'&&!game.civic.th&&!game.civic.thReady&&!mayorNeedsDock()}
+/* the first thing a new mayor builds (hamilton 2026-12-24): no dock, no ship, no exploring. A dock dug up later comes back from the town hall instead */
+export function mayorNeedsDock(){return!!game.island&&roleOf(myId())==='mayor'&&game.civic.dock===null&&!game.civic.th&&!game.civic.thReady}
 /* one place for messages to the island: the live server, or a stand-in for the offline demo */
 export function srv(o: any){if(NET.on&&NET.ws&&NET.ws.readyState===1)NET.send(o);else if(!NET.on)localSrv(o)}
 export function onWorld(m: any){
@@ -72,6 +75,7 @@ export function onWorld(m: any){
  if(m.t==='civic'){setCivic({...m,live:true})}
  if(m.t==='path'){if(m.op==='add')game.gOv.set(m.x+','+m.z,'path');else game.gOv.delete(m.x+','+m.z);renderGround()}
  if(m.t==='notes'){game.civic.notes=m.notes||[];renderBoard();saveLocalCivic()}
+ if(m.t==='flag'){game.civic.flag=m.flag||'';setFlag(m.flag);saveLocalCivic();if(m.by!==myId()&&m.name)toast(m.name+' painted a new flag for the island!')}
  if(m.t==='note_no'){toast((<Record<string, string>>{kind:'Let\'s keep notes kind',slow:'Wait a moment before pinning another',full:'The board is full. Take a note down first',mine:'You can pin 3 notes at a time',empty:'Write something first'})[m.why]||'That note didn\'t stick')}
  if(m.t==='fence'){for(const[x,z,v]of m.cells||[]){const k=x+','+z;if(v==null)game.fenceMap.delete(k);else game.fenceMap.set(k,v)}game.civic.fence=Object.fromEntries(game.fenceMap);renderFence()}
  if(m.t==='ground'){for(const[x,z,g]of m.cells||[[m.x,m.z,m.g]]){const k=x+','+z;if(g)game.gOv.set(k,g);else game.gOv.delete(k)}renderGround()}

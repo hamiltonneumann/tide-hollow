@@ -1,7 +1,7 @@
 // The world maker, end to end: hamilton's editor builds, saves and publishes an area; another player visits it from their
 // island, fights what was placed there and comes home; and nobody else can open or save anything.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { callTrip } from './sail';
+import { callTrip, goHome } from './sail';
 
 const site = () => test.info().project.use.baseURL!.replace(/\/$/, '');
 const call = async (path: string, body: object) => { const r = await fetch(site() + path, { method: 'POST', body: JSON.stringify(body) }); return { status: r.status, ...(await r.json() as any) }; };
@@ -23,6 +23,7 @@ const made = (page: Page) => page.evaluate(() => { const d = (window as any).thM
 test.describe.configure({ timeout: 240_000 }); // drawn without a graphics card, so give it room
 
 test('world maker: build, undo, test and publish', async ({ browser }) => {
+  test.setTimeout(240_000);
   const { ctx, page, errors } = await signedIn(browser, 'p_e2emaker', 'Builder');
   await page.click('#bMaker');
   await page.locator('.mkst button').first().click();
@@ -54,7 +55,7 @@ test('world maker: build, undo, test and publish', async ({ browser }) => {
   // someone with a job: a merchant who sells a katana, and an enemy who walks a path
   await page.evaluate(() => { const M = (window as any).thMaker, d = M.doc(); d.npcs[0].work = { job: 'shop', wares: [{ k: 'katana', p: 90 }], buying: true, buys: [{ k: 'katana', p: 45 }] }; d.foes[0].mv = 'path'; d.foes[0].path = [{ x: 5, z: 5, w: 1 }]; M.changed(); });
   await page.click('#mkTop button:text-is("Test")'); await page.click('#mkAsk button:text-is("From the start")');
-  await expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return [D.game.mode, D.foes.length, D.foes[0]?.wk].join(); })).toBe('play,1,bow');
+  await expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return [D.game.mode, D.foes.length, D.foes[0]?.wk].join(); }), { timeout: 90_000 }).toBe('play,1,bow'); // the ship sails in first
   await page.evaluate(() => { const M = (window as any).thMaker; M.openShop([...M.live.values()].find((l: any) => l.kind === 'npc')); });
   await page.getByRole('button', { name: /^Buy Katana/ }).click(); const purse = () => page.evaluate(() => { const P = (window as any).thMaker.game.P; return [P.coins, P.inv.includes('katana')].join(); });
   await expect.poll(purse).toBe('910,true');
@@ -69,6 +70,7 @@ test('world maker: build, undo, test and publish', async ({ browser }) => {
 });
 
 test('areas: another player visits, fights, and comes home; only the maker can edit', async ({ browser }) => {
+  test.setTimeout(300_000);
   const maker = (await call('/api/login', { guest_id: 'p_e2emaker' })).data.token;
   await call('/api/profile', { token: maker, username: 'Builder' });
   const foe = { k: 'sword', n: 1, rad: 0, hp: 60, walk: 0, see: 2 }, id = 'e2earea1', old = await call('/api/maker/get', { token: maker, id });
@@ -81,10 +83,10 @@ test('areas: another player visits, fights, and comes home; only the maker can e
 
   await page.click('#bNew'); await page.locator('#bCreate').click();
   await expect(async () => {
-    for (const sel of ['#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) { const b = page.locator(sel).last(); if (await b.count()) await b.click({ timeout: 8000 }).catch(() => {}); }
+    for (const sel of ['#skip:visible', '#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) { const b = page.locator(sel).last(); if (await b.count()) await b.click({ timeout: 8000 }).catch(() => {}); }
     await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 }); await expect(page.locator('.modal:visible')).toHaveCount(0, { timeout: 1000 });
   }).toPass({ timeout: 60_000 });
-  await expect(page.locator('#bExplore')).toBeHidden(); // the ship is the way out; the compass only leads home
+  await page.click('#bSettings'); await expect(page.locator('#mSet')).toBeVisible(); await expect(page.locator('#setHome')).toBeHidden(); await page.click('#mSet .x'); // the way home is only there when you're away
   await callTrip(page, id);
   await expect.poll(() => page.evaluate(() => (window as any).thDebug.foes.length)).toBe(2);
   expect(await page.evaluate(() => (window as any).thDebug.game.me.pos.x)).toBeCloseTo(150, 0);
@@ -101,13 +103,14 @@ test('areas: another player visits, fights, and comes home; only the maker can e
   await expect.poll(() => page.evaluate(() => (window as any).thDebug.foes[0].st), { timeout: 90_000 }).not.toBe('dead');
   expect(await page.evaluate(() => (window as any).thDebug.foes[1].st)).toBe('dead');
 
-  await page.click('#bExplore'); await page.locator('.arow.home').click();
+  await goHome(page);
   await expect.poll(() => page.evaluate(() => (window as any).thDebug.foes.length)).not.toBe(2);
   expect(errors).toEqual([]);
   await ctx.close();
 });
 
 test('ready-made worlds: opened as a draft, tried out, and hidden from players until published', async ({ browser }) => {
+  test.setTimeout(240_000);
   const { ctx, page, errors, token } = await signedIn(browser, 'p_e2emaker', 'Builder');
   await page.click('#bMaker'); await expect(page.locator('.mkrw button')).toHaveCount(5);
   await page.locator('.mkrw button', { hasText: 'Pirate Bay' }).click(); await expect(page.locator('#mkRail')).toBeVisible();
@@ -116,7 +119,7 @@ test('ready-made worlds: opened as a draft, tried out, and hidden from players u
   const rows = async () => ((await call('/api/maker/list', { token })).data as { name: string }[]).filter(a => a.name === 'Pirate Bay').length;
   await expect.poll(rows).toBe(1); expect(await listed()).toBe(false); // it saved itself as a draft, and players can't see it
   await page.click('#mkTop button:text-is("Test")'); await page.click('#mkAsk button:text-is("From the start")');
-  await expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return D.game.mode + (D.foes.length > 30); })).toBe('playtrue');
+  await expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return D.game.mode + (D.foes.length > 30); }), { timeout: 90_000 }).toBe('playtrue'); // the ship sails in first
   await page.click('#mkPlay'); await expect(page.locator('#mkRail')).toBeVisible();
   await page.click('#mkTop button:text-is("Publish")'); await page.click('#mkAsk button:text-is("Publish")'); await expect(page.locator('#mkTop .st')).toHaveText('Published');
   expect(await listed()).toBe(true); expect(errors).toEqual([]); await ctx.close();
@@ -136,7 +139,7 @@ test('world maker: a shop comes with its keeper, and players walk in to trade', 
   await page.evaluate(() => { const M = (window as any).thMaker; M.select({ k: 'obj', i: M.doc().objs[0].i }); }); await page.keyboard.press('Delete'); await expect.poll(async () => (await see()).npcs).toEqual([['smith', -1], ['shop', -1]]);
   await page.click('#mkTop button:text-is("Undo")'); await expect.poll(async () => (await see()).npcs).toEqual([['smith', 0], ['shop', -1]]);
   // in through the door, trade over the anvil, and out again
-  await page.click('#mkTop button:text-is("Test")'); await page.click('#mkAsk button:text-is("From the start")'); await expect.poll(() => page.evaluate(() => (window as any).thDebug.game.mode)).toBe('play');
+  await page.click('#mkTop button:text-is("Test")'); await page.click('#mkAsk button:text-is("From the start")'); await expect.poll(() => page.evaluate(() => (window as any).thDebug.game.mode), { timeout: 90_000 }).toBe('play');
   await page.evaluate(() => { const G = (window as any).thDebug.game, o = (window as any).thMaker.doc().objs[0], r = o.r || 0; G.me.pos.x = o.x + Math.sin(r) * 2; G.me.pos.z = o.z + Math.cos(r) * 2; });
   await expect(page.locator('#act')).toContainText('Forge'); await page.evaluate(() => (document.querySelector('#act') as HTMLElement).click());
   const inside = () => page.evaluate(() => { const D = (window as any).thDebug; return !!D.game.indoor && D.AREA.shop !== ''; }); await expect.poll(inside).toBe(true);

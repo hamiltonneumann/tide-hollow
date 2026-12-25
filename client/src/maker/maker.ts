@@ -16,6 +16,8 @@ import { showTitle, hideGameUI, startPlay } from '../flow/flow';
 import { closeModals } from '../ui/modals';
 import { makeMe } from '../entities/player';
 import { toSpawn } from '../world/grid';
+import { sailIn } from '../world/ship';
+import { dockObj, landing, type Landing } from '../area/landing';
 import { landY, isSwim } from '../world/terrain';
 import { toast } from '../entities/critters';
 import { buildChar, setHeld } from '../entities/character';
@@ -28,7 +30,7 @@ import { foes, folk, gainCoins } from '../entities/combat';
 import { topAt } from '../area/perch';
 import { FALL } from '../area/walk';
 import { READY, readyDoc } from './worlds';
-import { KINDS, ENEMIES, STARTS, SIZES, sizeOf, reach, enlarge, coast, landlocked, newId, startDoc, tidyDoc, tidyObj, tidyFoe, tidyNpc, HIGHEST, FOLK_HP, packHeights, packKinds, packWater, type AreaDoc, type AreaFoe, type AreaNpc, type AreaObj, type AreaDoor, type AreaChest, type AreaZone } from '../area/doc';
+import { KINDS, ENEMIES, STARTS, SIZES, sizeOf, reach, enlarge, coast, landlocked, newId, startDoc, tidyDoc, tidyObj, tidyFoe, tidyNpc, HIGHEST, FOLK_HP, packHeights, packKinds, packWater, zoneMax, type AreaDoc, type AreaFoe, type AreaNpc, type AreaObj, type AreaDoor, type AreaChest, type AreaZone } from '../area/doc';
 import { live, syncArea, npcApp, drawRim, restY } from '../area/build';
 import { LAYOUTS, THEMES, boxOf, makePlan, onMap, overlaps, type Layout, type Plan, type Theme } from '../area/plans';
 import { FRONT, JOINTS, findJoin, neat, type Join } from '../area/joins';
@@ -46,15 +48,17 @@ import { allShops, copyStaff, keepStaff, openUp, shopPanel, worksIn } from './sh
 import { ACTS, HOLDS, jobOf } from '../entities/tools';
 import { tradeOf } from '../area/shops';
 import { smallTalk, type Talk } from '../area/talk';
-import { JOBS, DISHES, MERC_WK, MAX_WARES, MAX_STOPS, UP_STEP, legs, newWork, type Job, type Move, type Route, type Ware, type Work } from '../area/jobs';
+import { JOBS, DISHES, MERC_WK, MAX_WARES, MAX_STOPS, UP_STEP, buysFinds, legs, newWork, type Job, type Move, type Route, type Ware, type Work } from '../area/jobs';
 import { sendHome, myMerc } from '../area/merc';
 import { wareName, openShop } from '../area/shop';
+import { FINDS, FIND_THEMES, FIND_WARES, MAX_AT, findName, findOf, findPrice, worth, type FindSpot } from '../core/finds';
+import { clear as openGround, resetFinds } from '../area/finds';
 import { FISH_WARES, POLES, fishName, fishOf, fishPrice, poleOf } from '../core/fish';
 import { bagOf, takeItem } from '../ui/inventory';
 
-type Tool = 'pick' | 'build' | 'land' | 'paint' | 'water' | 'place' | 'fence' | 'foe' | 'npc' | 'door' | 'chest' | 'zone' | 'start';
-type Kind = 'obj' | /** a build: everything marked as one */ 'grp' | 'foe' | 'npc' | 'door' | 'chest' | 'zone' | 'start';
-type Item = AreaObj | AreaFoe | AreaNpc | AreaDoor | AreaChest | AreaZone;
+type Tool = 'pick' | 'build' | 'land' | 'paint' | 'water' | 'place' | 'fence' | 'foe' | 'npc' | 'door' | 'chest' | 'zone' | 'find' | 'start';
+type Kind = 'obj' | /** a build: everything marked as one */ 'grp' | 'foe' | 'npc' | 'door' | 'chest' | 'zone' | 'find' | 'start';
+type Item = AreaObj | AreaFoe | AreaNpc | AreaDoor | AreaChest | AreaZone | FindSpot;
 interface Row { id: string; name: string; rev: number; at: number; pub: { name: string; at: number; listed: boolean } | null }
 
 const icon = (b: string) => `<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${b}</svg>`;
@@ -71,6 +75,7 @@ const TOOLS: { k: Tool; n: string; i: string; key: string }[] = [
   { k: 'door', n: 'Doors', key: '9', i: '<path d="M5 21V11a7 7 0 0 1 14 0v10z" fill="#8f6bff"/>' },
   { k: 'chest', n: 'Chests', key: '0', i: '<path d="M3 11a5 5 0 0 1 5-5h8a5 5 0 0 1 5 5v9H3z" fill="#c98d5a"/><path d="M3 12h18M12 10.500v4"/>' },
   { k: 'zone', n: 'Zones', key: '-', i: '<circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><path d="M12 8v8M8 12h8"/>' },
+  { k: 'find', n: 'Finds', key: ';', i: '<path d="M12 3l2.600 5.800 6.200.7-4.600 4.300 1.300 6.200-5.500-3.200L6.500 20l1.300-6.200L3.200 9.500l6.200-.7z" fill="#ff9fb2"/>' },
   { k: 'start', n: 'Player', key: '=', i: '<path d="M6 21V4M6 4l12 4-12 5z" fill="#ff6b5b"/>' },
 ];
 /** Everything a chest or a person can hand over. */
@@ -78,7 +83,7 @@ const GIFTS: [string, string][] = [['', 'Nothing'], ...['sword', 'katana', 'grea
   ...Object.entries(OUTFITS).map(([k, o]) => ['o:' + k, 'Outfit: ' + o.name] as [string, string]),
   ...Object.entries(WEAR).flatMap(([slot, set]) => Object.entries(set).filter(([id]) => WEAR_DEF[slot] !== id).map(([id, n]) => [`w:${slot}:${id}`, 'Clothes: ' + n] as [string, string]))];
 /** What a merchant can trade in: everything above, by its own name. */
-const GOODS: [string, string][] = [...GIFTS.slice(1), ['fruit', INAME.fruit || 'Fruit'], ...FISH_WARES.map(k => [k, 'Fish: ' + fishName(k)] as [string, string])];
+const GOODS: [string, string][] = [...GIFTS.slice(1), ['fruit', INAME.fruit || 'Fruit'], ...FISH_WARES.map(k => [k, 'Fish: ' + fishName(k)] as [string, string]), ...FIND_WARES.map(k => [k, 'Treasure: ' + findName(k)] as [string, string])];
 /** What an enemy can be set to leave. Its weapon isn't here: weapons drop by themselves now and then. */
 const LOOT: [string, string][] = GOODS.filter(([k]) => k !== 'fruit' && ![...MERC_WK, 'bow'].includes(k));
 const deg = (v: number) => Math.round(v * 180 / Math.PI) + '°', m1 = (v: number) => v + ' m', x1 = (v: number) => '×' + v;
@@ -87,14 +92,14 @@ const deg = (v: number) => Math.round(v * 180 / Math.PI) + '°', m1 = (v: number
 const S = {
   id: '', rev: 0, dirty: false, saving: false, tool: 'land' as Tool, sel: null as null | { k: Kind; i: string },
   land: 'raise' as LandTool, brush: { size: 4, power: 1, hard: false }, target: 3, paint: 2, paintSize: 2, wet: 'dig' as WaterTool, depth: 1.2, fill: 1,
-  cat: 'nature' as Cat, item: 'oak', find: '', rot: 0, scale: 1, color: '', vary: false, spray: false, snap: false, join: true, fenceC: 0, unfence: false, steep: false, lit: true, settings: false,
+  lay: { rad: 8, n: 4, k: '', back: 20 } as Omit<FindSpot, 'i' | 'x' | 'z'>, cat: 'nature' as Cat, item: 'oak', find: '', rot: 0, scale: 1, color: '', vary: false, spray: false, snap: false, join: true, fenceC: 0, unfence: false, steep: false, lit: true, settings: false,
   bd: { theme: 'cosy' as Theme | 'mine', layout: 'village' as Layout, size: 1 as 0 | 1 | 2, seed: 1, mine: '', level: true, paths: true, clear: true }, pick: null as null | { x: number; z: number; rad: number; name: string },
   route: '', foe: tidyFoe({ coin: 6 }), pub: null as Row['pub'],
 };
 let root: HTMLElement | null = null, rows: Row[] = [], open = false, testing = false;
 const doc = (): AreaDoc => AREA.doc!;
 const api = (path: string, body: object = {}) => NET.api('/api/maker/' + path, { token: NET.token, ...body });
-const listOf = (k: Kind): Item[] => { const d = doc(); return k === 'obj' ? d.objs : k === 'foe' ? d.foes : k === 'npc' ? d.npcs : k === 'door' ? d.doors : k === 'chest' ? d.chests : k === 'zone' ? d.zones : []; };
+const listOf = (k: Kind): Item[] => { const d = doc(); return k === 'obj' ? d.objs : k === 'foe' ? d.foes : k === 'npc' ? d.npcs : k === 'door' ? d.doors : k === 'chest' ? d.chests : k === 'zone' ? d.zones : k === 'find' ? d.finds : []; };
 /** What an area this size can hold. */
 const max = () => sizeOf(doc().n).max;
 const selected = (): Item | null => S.sel && S.sel.k !== 'start' ? listOf(S.sel.k).find(o => o.i === S.sel!.i) || null : null;
@@ -116,7 +121,7 @@ function snap(prev: Snap | null): Snap {
 /** One finished change: remembered for undo, and saved in a moment. */
 function commit(): void {
   const n = snap(now); if (now && n.json === now.json && n.h === now.h && n.g === now.g && n.w === now.w) return;
-  if (now) { past.push(now); if (past.length > 80 * 96 / doc().n) past.shift(); } now = n; future = []; S.dirty = true; dirtyAt = performance.now(); topBar();
+  if (now) { past.push(now); if (past.length > 80 * 96 / doc().n) past.shift(); } now = n; future = []; S.dirty = true; dirtyAt = performance.now(); topBar(); portSoon();
 }
 function put(s: Snap): void {
   const d = JSON.parse(s.json); if (d.n !== doc().n) { build({ ...d, h: packHeights(s.h), g: packKinds(s.g), w: packWater(s.w) }); now = snap(null); S.dirty = true; dirtyAt = performance.now(); if (!still()) S.sel = null; topBar(); side(); return; } // it was another size then
@@ -128,6 +133,12 @@ const redo = () => { const s = future.pop(); if (s && now) { past.push(now); put
 /** Whether what was picked is still there. */
 const still = () => S.sel?.k === 'start' || (onGroup() ? members(S.sel!.i).length > 0 : !!selected());
 /** Shows a change to what's placed. */
+/* ---------- where the pirate ship ties up ---------- */
+const NO_PORT = 'The pirate ship can\'t get in here. It needs deep, open water by the shore: turn on the sea, or clear some space.';
+let port: Landing | null = null, portT: ReturnType<typeof setTimeout> | 0 = 0;
+function findPort(): Landing | null { return port = landing({ ...doc(), objs: placed() }, AREA.h); }
+/** Looks again once you've stopped changing things: the whole coast takes a moment to search. */
+function portSoon(): void { if (portT) clearTimeout(portT); portT = setTimeout(() => { portT = 0; if (game.mode !== 'maker' || !AREA.doc) return; const was = JSON.stringify(port); if (JSON.stringify(findPort()) !== was) { syncMarks(); if (S.tool === 'start' || S.sel?.k === 'start') side(); } }, 500); }
 function changed(done = true): void { keepStaff(doc()); syncArea(); syncMarks(); if (done) commit(); }
 
 /* ---------- saving ---------- */
@@ -147,7 +158,8 @@ async function save(publish = false): Promise<boolean> {
   topBar(); return ok;
 }
 async function publish(): Promise<void> {
-  const c = await ask('Publish ' + doc().name + '?', doc().listed ? 'Players will see it on their Explore list and can walk in. Anyone inside the old version keeps it until they leave.' : 'It stays off the Explore list, so players only reach it through a door.', [{ t: 'Not yet' }, { t: 'Publish', cls: 'go' }]);
+  const port = findPort();
+  const c = await ask('Publish ' + doc().name + '?', doc().listed ? (port ? 'Sailor Sam will take players here. Anyone inside the old version keeps it until they leave.' : NO_PORT + ' Players will appear at the start instead.') : 'It stays off Sam\'s list, so players only reach it through a door.', [{ t: 'Not yet' }, { t: 'Publish', cls: 'go' }]);
   if (c === 1 && await save(true)) toast(doc().name + ' is live!'); else if (c === 1) toast('It could not be published. Try again.');
 }
 
@@ -195,16 +207,16 @@ function edit(id: string, rev: number, d: unknown, pub: Row['pub']): void {
   screen();
 }
 function build(d: unknown): void {
-  game.mode = 'maker'; game.island = null; AREA.lit = S.lit; loadIsland({ code: 'MAKER', name: 'Maker', seed: 1, items: [] }, true, { id: '', doc: d }); clearMarks(); syncMarks(); view.maker = camTick; view.focus = { x: C.x, y: 0, z: C.z };
+  game.mode = 'maker'; game.island = null; AREA.lit = S.lit; loadIsland({ code: 'MAKER', name: 'Maker', seed: 1, items: [] }, true, { id: '', doc: d }); findPort(); clearMarks(); syncMarks(); view.maker = camTick; view.focus = { x: C.x, y: 0, z: C.z };
   cam.near = .5; cam.far = 1100; cam.updateProjectionMatrix(); if (!ring.parent) scene.add(ring, dial, nose, joint); steepness(S.steep, scene);
 }
 
 /* ---------- trying it out ---------- */
 function test(here: boolean): void {
-  dropTry();  const d = packed(); if (here) d.start = { x: C.x, z: C.z, r: Math.PI + C.yaw }; keepLocal(); testing = true; resetGot(); ghostOff(); clearMarks(); ring.visible = false; steepness(false); AREA.lit = false; const realStart = { ...doc().start };
+  dropTry();  const d = packed(); if (here) d.start = { x: C.x, z: C.z, r: Math.PI + C.yaw }; keepLocal(); testing = true; resetGot(); resetFinds(); ghostOff(); clearMarks(); ring.visible = false; steepness(false); AREA.lit = false; const realStart = { ...doc().start };
   root!.innerHTML = ''; root!.append(button('Back to building', stop, 'mkc sky')); (root!.lastChild as HTMLElement).id = 'mkPlay'; view.maker = null; view.focus = null; lens();
   game.island = null; loadIsland({ code: 'MAKER', name: d.name, seed: 1, items: [] }, false, { id: '', doc: d, test: true }); AREA.leave = stop; game.party = [{ id: game.P.id, you: true } as any]; view.camSnap = true;
-  makeMe(); toSpawn(); startPlay();
+  AREA.bySea = !here; makeMe(); toSpawn(); if (!sailIn(startPlay)) startPlay();
   const P = game.P as any, hired = P.merc; P.merc = null; gainCoins(Math.max(0, 1000 - (P.coins || 0))); if (!bagOf().some(k => k === 'sword')) takeItem('sword'); /* something to try the shops and the enemies with */
   function stop(): void {
     if (P.merc) sendHome(); P.merc = hired;
@@ -356,6 +368,7 @@ function tap(g: { x: number; y: number }, p: THREE.Vector3 | null): void {
   else if (S.tool === 'door') { if (d.doors.length >= max().doors) return; d.doors.push({ i, x, z, r: face, to: 'home', name: 'Way home', look: 'arch', col: '#dfe6ff' }); select({ k: 'door', i }); }
   else if (S.tool === 'chest') { if (d.chests.length >= max().chests) return; d.chests.push({ i, x, z, r: face, coins: 10, item: '' }); select({ k: 'chest', i }); }
   else if (S.tool === 'zone') { if (d.zones.length >= max().zones) return; d.zones.push({ i, x, z, rad: 4, k: 'title', text: 'Somewhere new' }); select({ k: 'zone', i }); }
+  else if (S.tool === 'find') { if (d.finds.length >= max().finds) { toast('That\'s the most an area can hold (' + max().finds + ')'); return; } d.finds.push({ i, x, z, ...S.lay }); select({ k: 'find', i }); }
   changed();
 }
 /** What's under a point on the screen. A piece of a build stands for the whole of it. */
@@ -372,6 +385,7 @@ function pickOne(g: { x: number; y: number }): { k: Kind; i: string } | null {
   for (const f of doc().foes) near('foe', f.i, f.x, landY(f.x, f.z) + (f.y || 0), f.z, 1.8 * f.size, .7 * f.size);
   for (const o of doc().objs) if (o.k === 'bush') near('obj', o.i, o.x, landY(o.x, o.z), o.z, 1, .7 * (o.s || 1));
   for (const z of doc().zones) near('zone', z.i, z.x, landY(z.x, z.z), z.z, 1.4, .8);
+  for (const q of doc().finds) near('find', q.i, q.x, landY(q.x, q.z), q.z, 1.4, .8);
   for (const d of doc().doors) if (d.look === 'none') near('door', d.i, d.x, landY(d.x, d.z), d.z, 2, .9);
   { const s = doc().start; near('start', 'start', s.x, landY(s.x, s.z), s.z, 2, .7); }
   hits.sort((a, b) => a.d - b.d); return hits.length ? { k: hits[0].k, i: hits[0].i } : null;
@@ -385,7 +399,7 @@ function moveTo(x: number, z: number): void {
 function remove(): void { if (!S.sel || S.sel.k === 'start' || S.tool === 'build') return; if (onGroup()) { const g = S.sel.i; doc().objs = doc().objs.filter(o => o.g !== g); S.sel = null; changed(); side(); return; } const l = listOf(S.sel.k), i = l.findIndex(o => o.i === S.sel!.i); if (i >= 0) l.splice(i, 1); S.sel = null; changed(); side(); }
 function duplicate(): void {
   if (S.sel && onGroup()) { const l = members(S.sel.i), g = newId(); if (S.tool === 'build') return; if (placed().length + l.length > max().objs) { toast('There\'s no room for another'); return; } const q = grab(S.sel.i); for (const o of l) { const c = { ...JSON.parse(JSON.stringify(o)), i: newId(), g }; doc().objs.push(c); copyStaff(KEEP, o, c); } const n = grab(g); rigid(n, Math.min(q.far * 2 + 1, 30), 0, 0); S.sel = { k: 'grp', i: g }; changed(); side(); return; }
-  const o = selected(); if (!o || !S.sel) return; const e = reach(doc().n), l = listOf(S.sel.k), cap = ({ obj: max().objs, foe: max().spawns, npc: max().npcs, door: max().doors, chest: max().chests, zone: max().zones } as any)[S.sel.k]; if (l.length >= cap) { toast('There\'s no room for another'); return; }
+  const o = selected(); if (!o || !S.sel) return; const e = reach(doc().n), l = listOf(S.sel.k), cap = ({ obj: max().objs, foe: max().spawns, npc: max().npcs, door: max().doors, chest: max().chests, zone: max().zones, find: max().finds } as any)[S.sel.k]; if (l.length >= cap) { toast('There\'s no room for another'); return; }
   const n = { ...JSON.parse(JSON.stringify(o)), i: newId(), x: clamp(o.x + 1.5, -e, e), z: clamp(o.z + 1, -e, e) }; if (n.path) for (const p of n.path) { p.x = clamp(p.x + 1.5, -e, e); p.z = clamp(p.z + 1, -e, e); } (l as any[]).push(n); if (S.sel.k === 'obj') copyStaff(KEEP, o as AreaObj, n); S.sel = { k: S.sel.k, i: n.i }; changed(); side();
 }
 function spin(by: number): void { if (onGroup()) { const q = grab(S.sel!.i); rigid(q, 0, 0, by * Math.PI / 12); shift(true); if (S.tool !== 'build') commit(); syncMarks(); side(); return; } const step = S.snap ? Math.PI / 4 : Math.PI / 12, o: any = S.sel && S.sel.k === 'start' ? doc().start : selected(); if (S.tool === 'place') { S.rot = (S.rot + by * step) % (Math.PI * 2); ghostKey = ''; side(); } else if (o && 'r' in o || S.sel?.k === 'obj') { o.r = Math.round((((o.r || 0) + by * step) % (Math.PI * 2)) * 100) / 100; changed(); side(); } }
@@ -496,7 +510,7 @@ const nose = flat(arrowG(.4, 2.6, .42), '#ffc93c', .95); nose.visible = false;
 /* ---------- the dial: a ring round what's picked, turned by dragging it, with an arrow out of its front ---------- */
 const dial = new THREE.Group(); dial.visible = false; let dialKey = '', dialR = 2;
 const turnable = (): { x: number; z: number; r: number; k: string; y: number } | null => {
-  if (!S.sel || S.route || S.sel.k === 'foe' || S.sel.k === 'zone') return null; if (S.sel.k === 'start') { const s = doc().start; return { x: s.x, z: s.z, r: s.r, k: 'start', y: landY(s.x, s.z) }; }
+  if (!S.sel || S.route || S.sel.k === 'foe' || S.sel.k === 'zone' || S.sel.k === 'find') return null; if (S.sel.k === 'start') { const s = doc().start; return { x: s.x, z: s.z, r: s.r, k: 'start', y: landY(s.x, s.z) }; }
   if (onGroup()) { if (!members(S.sel.i).length) return null; const q = grab(S.sel.i); return { x: q.x, z: q.z, r: q.r, k: 'grp', y: landY(q.x, q.z) }; }
   const o: any = selected(); if (!o) return null; const k = S.sel.k === 'obj' ? o.k : S.sel.k; return { x: o.x, z: o.z, r: o.r || 0, k, y: S.sel.k === 'obj' ? restY(k, o.x, o.z, o.y || 0) : landY(o.x, o.z) + (S.sel.k === 'npc' ? o.y || 0 : 0) };
 };
@@ -545,7 +559,9 @@ function syncMarks(): void {
     const wk = f.k === 'random' ? 'sword' : f.k, fit = foeFit(wk, f.fit), c = buildChar({ ...foeCols(wearOutfit(randomApp(Math.random, f.race), fit, WEAPON_ACCENT[wk]), f.col, fit), kat: SPECIAL_BLADES.includes(wk) ? wk : '', sword: wk !== 'bow', dual: wk === 'dual', brows: 'mad' }, ''); if (wk === 'bow') setHeld(c, 'bow'); c.g.scale.setScalar(f.size); g.add(c.g, circle((f.n > 1 ? f.rad : 0) + (f.mv === 'path' ? .8 : f.mv === 'auto' ? 3.5 : f.walk), '#ff5d6c')); if (S.sel && S.sel.i === f.i) g.add(circle(f.see, '#ffc93c'));
   }, 0, f.y);
   { const s = doc().start; mark('start', s.x, s.z, 'Players start here', 'start', 2.4, g => { const p = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.2, 8), new THREE.MeshBasicMaterial({ color: '#3a2342' })), f = new THREE.Mesh(new THREE.ConeGeometry(.3, .8, 4), new THREE.MeshBasicMaterial({ color: '#ff6b5b' })), a = new THREE.Mesh(new THREE.ConeGeometry(.3, .7, 3), new THREE.MeshBasicMaterial({ color: '#ffc93c' })); p.position.y = 1.1; f.position.set(.4, 1.9, 0); f.rotation.z = -Math.PI / 2; a.position.set(0, .15, .9); a.rotation.x = Math.PI / 2; g.add(p, f, a, circle(.7, '#ff6b5b')); }, s.r); }
-  for (const z of doc().zones) mark(z.i, z.x, z.z, z.k === 'heal' ? 'Healing spot' : 'Title: ' + (z.text || '...'), z.k + z.rad, 1.3, g => { const o = new THREE.Mesh(new THREE.OctahedronGeometry(.35), new THREE.MeshBasicMaterial({ color: z.k === 'heal' ? '#5fe39a' : '#7cc0ff' })); o.position.y = .9; g.add(o, circle(z.rad, z.k === 'heal' ? '#5fe39a' : '#7cc0ff')); });
+  if (port) { const o = dockObj(port); mark('port', o.x, o.z, 'The pirate ship ties up here', 'port' + port.own, 2, g => { if (!port!.own) g.add(new THREE.Mesh(new THREE.BoxGeometry(16, .12, 3), new THREE.MeshBasicMaterial({ color: '#ffc93c', transparent: true, opacity: .45 }))); }, port.r, Math.max(0, .4 - landY(o.x, o.z))); }
+  for (const z of doc().zones) { const look = { heal: ['#5fe39a', 'Healing spot'], peace: ['#ffffff', 'No weapons'], title: ['#7cc0ff', 'Title: ' + (z.text || '...')] }[z.k]; mark(z.i, z.x, z.z, look[1], z.k + z.rad, 1.3, g => { const o = new THREE.Mesh(new THREE.OctahedronGeometry(.35), new THREE.MeshBasicMaterial({ color: look[0] })); o.position.y = .9; g.add(o, circle(z.rad, look[0])); }); }
+  for (const q of doc().finds) mark(q.i, q.x, q.z, findKind(q.k) + ' ×' + q.n, 'find' + q.rad, 1.3, g => { const o = new THREE.Mesh(new THREE.OctahedronGeometry(.3), new THREE.MeshBasicMaterial({ color: '#ff9fb2' })); o.position.y = .8; g.add(o, circle(Math.max(.6, q.rad), '#ff9fb2')); });
   for (const d of doc().doors) mark(d.i, d.x, d.z, (d.name || 'Door') + (d.to ? '' : ' (goes nowhere yet)'), d.look, d.look === 'none' ? 1.4 : 3.6, g => { if (d.look === 'none') { const o = new THREE.Mesh(new THREE.OctahedronGeometry(.35), new THREE.MeshBasicMaterial({ color: '#8f6bff' })); o.position.y = .9; g.add(o); } });
   const o = selected(); if (o && (S.sel!.k === 'obj' || S.sel!.k === 'npc' || S.sel!.k === 'chest')) mark(o.i, o.x, o.z, (S.sel!.k === 'obj' ? catalogue()[(o as AreaObj).k]?.n || 'Object' : S.sel!.k === 'npc' ? (o as AreaNpc).name : 'Chest') + (hold?.kind === 'turn' ? ' · ' + deg((o as any).r || 0) : ''), 's', 2.2, () => {});
   if (onGroup() && members(S.sel!.i).length) { const q = grab(S.sel!.i); mark(S.sel!.i, q.x, q.z, S.sel!.i === TRY ? 'Trying it out' : 'Build', 'g', 4, () => {}); }
@@ -589,8 +605,8 @@ function side(): void {
   if (S.settings) { title = 'This area'; areaPanel(b); }
   else if (S.tool === 'build') buildPanel(b);
   else if (onGroup() && S.sel) { title = 'Build'; groupPanel(b); b.append(buttons([{ t: 'Copy it', fn: duplicate }, { t: 'Delete', cls: 'hot', fn: remove }])); }
-  else if (o && S.sel) { title = S.sel.k === 'obj' ? catalogue()[(o as AreaObj).k]?.n || 'Object' : { foe: 'Enemies', npc: 'Person', door: 'Door', chest: 'Chest', zone: 'Zone' }[S.sel.k as string]!; ({ obj: objPanel, foe: foePanel, npc: npcPanel, door: doorPanel, chest: chestPanel, zone: zonePanel } as any)[S.sel.k](b, o); b.append(buttons([{ t: 'Copy it', fn: duplicate }, { t: 'Delete', cls: 'hot', fn: remove }])); }
-  else if (S.tool === 'start' || S.sel?.k === 'start') { title = 'Player start'; const s = doc().start; b.append(el('p', '', 'Tap the ground to choose where players arrive, and where they wake up after being knocked out.'), slider('Facing', 0, 6.28, .05, ((s.r % 6.283) + 6.283) % 6.283, v => { s.r = v; syncMarks(); }, commit, deg)); }
+  else if (o && S.sel) { title = S.sel.k === 'obj' ? catalogue()[(o as AreaObj).k]?.n || 'Object' : { foe: 'Enemies', npc: 'Person', door: 'Door', chest: 'Chest', zone: 'Zone', find: 'Treasures to find' }[S.sel.k as string]!; ({ obj: objPanel, foe: foePanel, npc: npcPanel, door: doorPanel, chest: chestPanel, zone: zonePanel, find: findPanel } as any)[S.sel.k](b, o); b.append(buttons([{ t: 'Copy it', fn: duplicate }, { t: 'Delete', cls: 'hot', fn: remove }])); }
+  else if (S.tool === 'start' || S.sel?.k === 'start') { title = 'Player start'; const s = doc().start; b.append(el('p', '', 'Tap the ground to choose where players wake up after being knocked out, and where doors bring them.'), el('p', '', port ? 'They arrive on the pirate ship. It ties up at ' + (port.own ? 'the dock nearest here.' : 'a dock of its own, on the nearest shore. Place a Dock yourself to choose where.') : NO_PORT + ' Until then, players arrive here.'), slider('Facing', 0, 6.28, .05, ((s.r % 6.283) + 6.283) % 6.283, v => { s.r = v; syncMarks(); }, commit, deg)); }
   else toolPanel(b);
   sideEl.innerHTML = ''; const h = el('header'), shut = sideEl.classList.contains('shut'); h.append(el('h3', '', title), button(shut ? 'Show' : 'Hide', () => { sideEl.classList.toggle('shut'); side(); })); sideEl.append(h, b); const k = title + S.cat + (S.sel ? S.sel.i : ''); sideEl.dataset.k = k; if (was === k) b.scrollTop = top;
 }
@@ -620,7 +636,7 @@ function toolPanel(b: HTMLElement): void {
     b.append(toggle('Drag to scatter many', S.spray, v => { S.spray = v; }), toggle('Random size and turn for plants and rocks', S.vary, v => { S.vary = v; }), ...(JOINTS[S.item] ? [joinToggle()] : []), toggle('Snap to the grid', S.snap, v => { S.snap = v; }), el('p', '', 'R turns, [ and ] change the size.'));
   } else if (S.tool === 'fence') { b.append(el('p', '', 'Drag along the ground to build. Pieces join up by themselves.'), pickB<string>([['', 'Build'], ['1', 'Remove']], S.unfence ? '1' : '', k => { S.unfence = !!k; }), colour('Colour', FENCE_COL[S.fenceC], c => { S.fenceC = Math.max(0, FENCE_COL.indexOf(c)); side(); }, FENCE_COL)); }
   else if (S.tool === 'foe') { b.append(el('p', '', 'Tap the ground to add a spawn point with these settings.')); foePanel(b, S.foe); }
-  else b.append(el('p', '', { npc: 'Tap the ground to add someone, then build them here.', door: 'Tap the ground to add a doorway to another area or back home.', chest: 'Tap the ground to add a treasure chest. Each player can open it once.', zone: 'Tap the ground to add a spot that shows a title or heals players.' }[S.tool as string] || ''), counts());
+  else b.append(el('p', '', { npc: 'Tap the ground to add someone, then build them here.', door: 'Tap the ground to add a doorway to another area or back home.', chest: 'Tap the ground to add a treasure chest. Each player can open it once.', zone: 'Tap the ground to add a spot that shows a title, heals players, or keeps weapons away.', find: 'Tap the ground to scatter little treasures there. Players pick them up by walking over them, and sell them to merchants.' }[S.tool as string] || ''), S.tool === 'find' ? scatterPanel() : counts());
 }
 let findT: ReturnType<typeof setTimeout> | undefined;
 const counts = () => { const d = doc(); return el('p', '', `${placed().length} of ${max().objs} objects, ${d.foes.reduce((n, f) => n + f.n, 0)} of ${max().foes} enemies, ${d.npcs.length} of ${max().npcs} people.`); };
@@ -699,8 +715,9 @@ function jobPanel(b: HTMLElement, d: AreaNpc): void {
   b.append(choose('Purpose', JOBS.map(j => [j.k, j.n + ': ' + j.d.toLowerCase()]), d.work?.job || '', v => now1(() => { d.work = v ? newWork(v as Job) : undefined; if (!v) delete d.in; }))); const w = d.work; if (!w) return;
   const nr = (label: string, k: 'fee' | 'mins' | 'up' | 'upMax' | 'fix' | 'hp' | 'dmg', lo: number, hi: number) => number(label, w[k], lo, hi, v => { w[k] = Math.round(v); changed(); });
   if (w.job === 'shop') {
-    warePanel(b, 'Sells', w.wares, [...GOODS, ...keyRows()], k => ({ k, p: fishPrice(k) || poleOf(k)?.p || (keyId(k) ? 50 : 25) }));
-    b.append(toggle('Buys from players', w.buying, v => now1(() => { w.buying = v; if (v && !w.buys.length) w.buys = w.wares.filter(q => !/:/.test(q.k)).map(q => ({ k: q.k, p: Math.floor(q.p / 2) })); }))); if (w.buying) { warePanel(b, 'Buys', w.buys, GOODS.filter(([k]) => fishOf(k) || !/:/.test(k)), k => ({ k, p: fishPrice(k) || Math.floor((priceOf(w, k) ?? 20) / 2) })); const rest = FISH_WARES.filter(k => !w.buys.some(q => q.k === k)); if (rest.length && w.buys.length + rest.length <= MAX_WARES) b.append(button('Buys every fish', () => now1(() => { w.buys.push(...rest.map(k => ({ k, p: fishPrice(k) }))); }))); if (w.buys.some(q => (priceOf(w, q.k) ?? 1e9) < q.p)) b.append(el('p', '', 'Careful: they pay more for something than they sell it for, so players could make endless coins.')); }
+    warePanel(b, 'Sells', w.wares, [...GOODS, ...keyRows()], k => ({ k, p: fishPrice(k) || findPrice(k) || poleOf(k)?.p || (keyId(k) ? 50 : 25) }));
+    b.append(toggle('Buys treasures players find', buysFinds(w), v => now1(() => { if (v) delete w.finds; else w.finds = false; })));
+    b.append(toggle('Buys from players', w.buying, v => now1(() => { w.buying = v; if (v && !w.buys.length) w.buys = w.wares.filter(q => !/:/.test(q.k)).map(q => ({ k: q.k, p: Math.floor(q.p / 2) })); }))); if (w.buying) { warePanel(b, 'Buys', w.buys, GOODS.filter(([k]) => fishOf(k) || findOf(k) || !/:/.test(k)), k => ({ k, p: fishPrice(k) || findPrice(k) || Math.floor((priceOf(w, k) ?? 20) / 2) })); const rest = FISH_WARES.filter(k => !w.buys.some(q => q.k === k)); if (rest.length && w.buys.length + rest.length <= MAX_WARES) b.append(button('Buys every fish', () => now1(() => { w.buys.push(...rest.map(k => ({ k, p: fishPrice(k) }))); }))); if (w.buys.some(q => (priceOf(w, q.k) ?? 1e9) < q.p)) b.append(el('p', '', 'Careful: they pay more for something than they sell it for, so players could make endless coins.')); }
   }
   if (w.job === 'cook') warePanel(b, 'Menu', w.wares, Object.entries(DISHES).map(([k, q]) => [k, q.n]), k => ({ k, p: DISHES[k].p, hp: DISHES[k].hp, en: DISHES[k].en }), true);
   if (w.job === 'heal') b.append(nr('Price to heal (0 = free)', 'fee', 0, 99999));
@@ -755,7 +772,25 @@ function doorPanel(b: HTMLElement, d: AreaDoor): void {
   b.append(pickB<AreaDoor['look']>([['arch', 'Archway'], ['cave', 'Cave'], ['none', 'Invisible']], d.look, k => { d.look = k; changed(); }), facing(d)); if (d.look !== 'none') b.append(colour('Colour of the fog', d.col, c => now1(() => { d.col = c; }), ['#dfe6ff', '#ffffff', '#8f6bff', '#6fd3ff', '#7fe08a', '#ffc93c', '#ff8a8a', '#4a4452'])); lockPanel(b, d); b.append(el('p', '', 'Players walk into it to go through.'));
 }
 function chestPanel(b: HTMLElement, d: AreaChest): void { b.append(slider('Coins inside', 0, 500, 5, d.coins, v => { d.coins = v; }, () => changed())); giftPick(b, 'Item inside', d.item, v => { d.item = v; }); b.append(facing(d)); }
-function zonePanel(b: HTMLElement, d: AreaZone): void { b.append(pickB<AreaZone['k']>([['title', 'Show a title'], ['heal', 'Heal players']], d.k, k => { d.k = k; changed(); })); if (d.k === 'title') b.append(text('Title', d.text, 60, v => { d.text = v; }, 'Whispering Woods', () => changed())); b.append(slider('How wide', 1, 20, .5, d.rad, v => { d.rad = v; syncMarks(); }, () => changed(), m1)); }
+function zonePanel(b: HTMLElement, d: AreaZone): void { b.append(pickB<AreaZone['k']>([['title', 'Show a title'], ['heal', 'Heal players'], ['peace', 'No weapons']], d.k, k => { d.k = k; d.rad = k === 'peace' && d.rad < 8 ? 12 : Math.min(d.rad, zoneMax(k)); changed(); side(); })); if (d.k === 'peace') b.append(el('p', '', 'Weapons are put away here, enemies stay out, and nobody can be hurt. Good for a village or a shop.')); if (d.k === 'title') b.append(text('Title', d.text, 60, v => { d.text = v; }, 'Whispering Woods', () => changed())); b.append(slider('How wide', 1, zoneMax(d.k), .5, d.rad, v => { d.rad = v; syncMarks(); }, () => changed(), m1)); }
+/** What turns up at a spot, in words. */
+const findKind = (k: string): string => findOf(k)?.n || FIND_THEMES.find(([t]) => t === k)?.[1] || 'Anything';
+/** For someone who'd rather not place each one: a spot every so often, wherever there's open ground. */
+function scatterPanel(): HTMLElement {
+  const w = el('div'), d = doc(), room = max().finds - d.finds.length;
+  w.append(choose('What turns up', [['', 'Anything'], ...FIND_THEMES.map(([k, n]) => [k, n + ' things'] as [string, string])], S.lay.k.startsWith('t:') ? '' : S.lay.k, v => { S.lay.k = v; }), button('Scatter them all over', () => {
+    const e = reach(d.n) - 4, gap = Math.max(20, d.n / 11), all: [number, number][] = []; for (let x = -e; x < e; x += gap) for (let z = -e; z < e; z += gap) all.push([x, z]); all.sort(() => Math.random() - .5); let n = 0;
+    for (const [x0, z0] of all) { if (n >= Math.min(room, 40)) break; for (let t = 0; t < 6; t++) { const x = Math.round(x0 + Math.random() * gap), z = Math.round(z0 + Math.random() * gap); if (Math.abs(x) > e || Math.abs(z) > e || !openGround(x, z) || d.finds.some(q => Math.hypot(q.x - x, q.z - z) < gap * .7)) continue; d.finds.push({ i: newId(), x, z, rad: 8, n: 1 + (Math.random() < .5 ? 1 : 0), k: S.lay.k.startsWith('t:') ? '' : S.lay.k, back: 20 }); n++; break; } }
+    if (n) changed(); side(); toast(n ? n + ' spots added. Undo takes them away again.' : room > 0 ? 'There\'s no open ground left for more' : 'There\'s no room for more');
+  }), el('p', '', d.finds.length + ' of ' + max().finds + ' spots, with ' + d.finds.reduce((n, q) => n + q.n, 0) + ' treasures.')); return w;
+}
+function findPanel(b: HTMLElement, d: FindSpot): void {
+  const keep = () => { S.lay = { rad: d.rad, n: d.n, k: d.k, back: d.back }; };
+  b.append(choose('What turns up', [['', 'Anything'], ...FIND_THEMES.map(([k, n]) => [k, n + ' things'] as [string, string]), ...FINDS.map(f => ['t:' + f.k, 'Only: ' + f.n + ' (' + f.p + ')'] as [string, string])], d.k, v => now1(() => { d.k = v; keep(); })),
+    slider('How many', 1, MAX_AT, 1, d.n, v => { d.n = v; syncMarks(); }, () => { keep(); changed(); }), slider('Spread out over', 0, 40, 1, d.rad, v => { d.rad = v; syncMarks(); }, () => { keep(); changed(); }, m1),
+    choose('Another turns up after', [['5', '5 minutes'], ['10', '10 minutes'], ['20', '20 minutes'], ['60', '1 hour'], ['240', '4 hours'], ['1440', 'A day']], String(d.back), v => now1(() => { d.back = +v; keep(); })),
+    el('p', '', 'All ' + d.n + ' are worth about ' + Math.round(worth(d.k) * d.n) + ' coins. Each player finds their own, so friends don\'t have to race. Merchants buy them unless you tell one not to.'));
+}
 /** Making the area bigger. */
 function sizePanel(b: HTMLElement): void {
   const d = doc(); b.append(el('h4', '', 'Size'), buttons(SIZES.map(s => ({ t: s.name, on: s.n === d.n, cls: s.n < d.n ? 'off' : '', fn: () => { if (s.n > d.n) void bigger(s.n); else if (s.n < d.n) toast('An area can grow but not shrink, so nothing gets cut off. Undo takes back a change of size.'); } }))), el('p', '', `${d.n} by ${d.n} metres. ${sizeOf(d.n).n === SIZES[SIZES.length - 1].n ? 'That\'s the biggest there is.' : 'Pick a bigger size to add room around the edge. Everything stays where you put it.'}`));

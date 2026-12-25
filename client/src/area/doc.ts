@@ -1,5 +1,6 @@
 // An area as it's saved: one JSON document, and the code that packs, unpacks and tidies it. Everything that comes from
 // the server goes through tidyDoc, so a damaged or older document can never break the game for players.
+import { MAX_AT, isFindKind, type FindSpot } from '../core/finds';
 import { tidyKeys, tidyLock, tidyLoot, type Key, type Lock, type Loot } from '../core/locks';
 import { THEMES, type Theme } from './plans';
 import { hasDoor } from './doorways';
@@ -7,10 +8,10 @@ import { tidyWork, tidyRoute, type Work, type Route } from './jobs';
 
 /** How big an area can be: cells (metres) along a side, and how much it can hold. Everything is measured from the middle, so a bigger size only adds land around the edge. */
 export const SIZES = [
-  { n: 96, name: 'Small', d: 'About the size of an island', max: { objs: 1200, foes: 40, spawns: 40, npcs: 24, doors: 16, chests: 40, zones: 40, fence: 1500 } },
-  { n: 192, name: 'Medium', d: '4 times the space', max: { objs: 2200, foes: 60, spawns: 60, npcs: 36, doors: 24, chests: 60, zones: 60, fence: 2500 } },
-  { n: 288, name: 'Large', d: '9 times the space', max: { objs: 3200, foes: 80, spawns: 80, npcs: 48, doors: 32, chests: 80, zones: 80, fence: 3500 } },
-  { n: 384, name: 'Huge', d: '16 times the space', max: { objs: 4000, foes: 100, spawns: 100, npcs: 60, doors: 40, chests: 100, zones: 100, fence: 4500 } },
+  { n: 96, name: 'Small', d: 'About the size of an island', max: { objs: 1200, foes: 40, spawns: 40, npcs: 24, doors: 16, chests: 40, zones: 40, finds: 40, fence: 1500 } },
+  { n: 192, name: 'Medium', d: '4 times the space', max: { objs: 2200, foes: 60, spawns: 60, npcs: 36, doors: 24, chests: 60, zones: 60, finds: 60, fence: 2500 } },
+  { n: 288, name: 'Large', d: '9 times the space', max: { objs: 3200, foes: 80, spawns: 80, npcs: 48, doors: 32, chests: 80, zones: 80, finds: 80, fence: 3500 } },
+  { n: 384, name: 'Huge', d: '16 times the space', max: { objs: 4000, foes: 100, spawns: 100, npcs: 60, doors: 40, chests: 100, zones: 100, finds: 100, fence: 4500 } },
 ] as const;
 export const sizeOf = (n: unknown) => SIZES.find(s => s.n === n) || SIZES[0];
 
@@ -38,7 +39,7 @@ export interface AreaDoor { i: string; x: number; z: number; r: number; to: stri
 /** A treasure chest: each player opens it once. */
 export interface AreaChest { i: string; x: number; z: number; r: number; coins: number; item: string }
 /** Something that happens when you walk in: a title on screen, or a place that heals you. */
-export interface AreaZone { i: string; x: number; z: number; rad: number; k: 'title' | 'heal'; text: string }
+export interface AreaZone { i: string; x: number; z: number; rad: number; k: 'title' | 'heal' | /** no weapons, and nobody gets hurt */ 'peace'; text: string }
 
 export interface AreaDoc {
   /** Cells along a side: one of SIZES. Areas from before there were sizes have none, and are small. */
@@ -53,12 +54,14 @@ export interface AreaDoc {
   /** Packed heights, ground and water: see packHeights, packKinds and packWater. */
   h: string; g: string; w: number[];
   start: { x: number; z: number; r: number };
-  objs: AreaObj[]; foes: AreaFoe[]; npcs: AreaNpc[]; doors: AreaDoor[]; chests: AreaChest[]; zones: AreaZone[];
+  objs: AreaObj[]; foes: AreaFoe[]; npcs: AreaNpc[]; doors: AreaDoor[]; chests: AreaChest[]; zones: AreaZone[]; /** where little treasures turn up (core/finds.ts) */ finds: FindSpot[];
   /** Fences: "x,z" -> colour * 2 + direction, like the islands'. */
   fence: Record<string, number>;
   /** The keys this area hands out or asks for. The same key can be in many areas. */
   keys?: Key[];
 }
+/** How wide a zone can be, in metres from its middle. */
+export const zoneMax = (k: string): number => k === 'peace' ? 60 : 20;
 /** Lines one person can say. */
 export const MAX_LINES = 12;
 export const MAX_H = 30, MIN_H = -6;
@@ -145,7 +148,8 @@ export function tidyDoc(d: any): AreaDoc {
     foes: list(d.foes, max.spawns, o => tidyFoe(o, n)), npcs: list(d.npcs, max.npcs, o => { const p = tidyNpc(o, n); if (p.in && !doors.has(p.in)) delete p.in; return p; }), // their shop is gone: they're back outside
     doors: list(d.doors, max.doors, o => ({ ...at(o, n), r: turn(o.r), to: goes(o.to), name: text(o.name, 28), look: one(o.look, ['arch', 'cave', 'none'] as const, 'arch'), col: colour(o.col, '#dfe6ff'), ...(tidyLock(o.l) ? { l: tidyLock(o.l) } : {}) })),
     chests: list(d.chests, max.chests, o => ({ ...at(o, n), r: turn(o.r), coins: Math.round(clampN(o.coins, 0, 500, 10)), item: text(o.item, 16) })),
-    zones: list(d.zones, max.zones, o => ({ ...at(o, n), rad: r2(clampN(o.rad, 1, 20, 4)), k: one(o.k, ['title', 'heal'] as const, 'title'), text: text(o.text, 60) })),
+    zones: list(d.zones, max.zones, o => ({ ...at(o, n), k: one(o.k, ['title', 'heal', 'peace'] as const, 'title'), rad: r2(clampN(o.rad, 1, zoneMax(o.k), 4)), text: text(o.text, 60) })),
+    finds: list(d.finds, max.finds, o => ({ ...at(o, n), rad: r2(clampN(o.rad, 0, 40, 6)), n: Math.round(clampN(o.n, 1, MAX_AT, 3)), k: isFindKind(text(o.k, 16)) ? text(o.k, 16) : '', back: Math.round(clampN(o.back, 1, 1440, 20)) })),
     fence, ...(tidyKeys(d.keys).length ? { keys: tidyKeys(d.keys) } : {}),
   };
 }
