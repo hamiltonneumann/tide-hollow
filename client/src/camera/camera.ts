@@ -1,5 +1,5 @@
-// The camera: following you outdoors, the shots for rooms, seats and the town meeting, the slow tour behind the
-// title screen, and fading out whatever stands between the camera and you.
+// The camera: following you outdoors, the shots for rooms, seats and the town meeting, and the slow tour behind the
+// title screen. Fading out whatever stands between the camera and you is in seethrough.ts.
 // Moved out of main.ts unchanged (migration phase 2); strict types come in a later pass.
 import * as THREE from 'three';
 import { solidsNear } from '../world/nearby';
@@ -14,8 +14,8 @@ import { HALLR,SHOPR, DOCK_L, dockW, groundY, isSwim, onDock } from '../world/te
 import { pmOn } from '../world/permits';
 import { homeDoorNear } from '../world/rooms';
 import { allHomes } from '../town/roles';
+import { updateFade } from './seethrough';
 import { AREA } from '../area/state';
-import { MOOR, shipY } from '../world/moor';
 
 
 export const sm=(t: number)=>t*t*(3-2*t),V2=new THREE.Vector3();
@@ -43,26 +43,6 @@ export function titleCam(dt: number){if(!game.island||!SH.list.length)return fal
  stage.cam.position.set(sh.a[0]+(sh.b[0]-sh.a[0])*e,sh.a[1]+(sh.b[1]-sh.a[1])*e,sh.a[2]+(sh.b[2]-sh.a[2])*e);stage.cam.lookAt(sh.l[0],sh.l[1],sh.l[2]);return true}
 export const camF: {x:number,y:number,z:number,vx:number,vz:number,on:boolean,top?:number,[k:string]:any}={x:0,y:0,z:0,vx:0,vz:0,on:false};
 export const CL=new THREE.Vector3(),camT=new THREE.Vector3(),camL=new THREE.Vector3(),QM=new THREE.Quaternion(),V3=new THREE.Vector3(),V4=new THREE.Vector3();
-/* talking to Thomas: anything standing between the camera and the two of you turns see-through */
-/* see-through: each object eases to .28 opacity over about a third of a second, and back (hamilton: gradual, intentional) */
-/* mostly solid: still writes depth, so a building's inside parts never flicker through */
-/* placed objects fade too (hamilton): lamps, fountains, bridges (a bridge checks a few spots along its length, and never while you're on it) */
-/* only tall things fade (hamilton): lamp posts; fountains, bridges and fences stay solid */
-export const fadeOn=new Map(),FADE_LO=.28,FADE_T=.45;
-export function fadeStart(g: any){const st={k:0,to:1,ms:[] as any[]};g.traverse((o: any)=>{if(!o.isMesh)return;const ol=!!o.userData.isOl,m0=o.material,mk=(m: any)=>{const f=m.clone();if(f.userData.dither)return f;/* plants dissolve in dots instead (flora/shader.ts) */f.transparent=true;f.depthWrite=false;return f};
- if(!ol)o.material=Array.isArray(m0)?m0.map(mk):mk(m0);else o.visible=false;/* outlines keep their own (shared, live) material and just hide */st.ms.push({o,m0,ol,op:([] as any[]).concat(m0).map(m=>m.opacity==null?1:m.opacity)})});return st}
-export function fadeEnd(st: any){for(const e of st.ms){if(e.ol){e.o.visible=true;continue}([] as any[]).concat(e.o.material).forEach(m=>m.dispose());e.o.material=e.m0}}
-export function fadeApply(st: any){const u=st.k*st.k*(3-2*st.k);for(const e of st.ms){if(e.ol){e.o.visible=false;continue}/* outline hulls can't be half see-through: they'd show as a solid shape through the faded walls */const a=1-(1-FADE_LO)*u;([] as any[]).concat(e.o.material).forEach((m,i)=>{m.opacity=e.op[i]*a;m.depthWrite=a>.75||!!m.userData.dither})}}
-export function objCands(){const L=[];for(const o of game.objList){const d=o.d;if(o.g&&d.k==='lamp')L.push([o.g,d.x,d.z,.75])}return L}
-export function inTheWay(C: THREE.Vector3,T: THREE.Vector3,x: number,z: number,r: number){const dx=T.x-C.x,dz=T.z-C.z,L=dx*dx+dz*dz||1,t=((x-C.x)*dx+(z-C.z)*dz)/L;if(t<=0||t>=.97)return false;return Math.hypot(C.x+dx*t-x,C.z+dz*t-z)<r}
-export function updateFade(dt: number){dt=Math.min(.1,dt||.016);const want=new Set();/* anything between the camera and you is see-through, always (hamilton); during a talk, Thomas too */
- if(game.me&&game.mode==='play'){const C=stage.cam.position,talk=!!(game.thomas&&game.thomas.talk>0);
-  const cand=[...game.trees.map(t=>[t.g,t.x,t.z,t.crown||1.7,!!t.lod/* a big crown right under the lens hides half the picture */]),...allHomes().map(h=>[h.g,h.x,h.z,2.4]),...(game.townhall?[[game.townhall.g,game.townhall.x,game.townhall.z,4.3]]:[]),...objCands()];
-  for(const[g,x,z,r,lens]of cand)if(g&&((talk&&inTheWay(C,game.thomas!.pos,x,z,r))||inTheWay(C,game.me.pos,x,z,r)||lens&&Math.hypot(C.x-x,C.z-z)<r+2.6))want.add(g);
-  /* aboard the ship, or with the camera over its deck, its sails would fill the picture */if(MOOR.rig&&!view.film&&(shipY(game.me.pos.x,game.me.pos.z)!=null||Math.hypot(C.x-MOOR.x,C.z-MOOR.z)<8||inTheWay(C,game.me.pos,MOOR.x,MOOR.z,3)))want.add(MOOR.rig)}
- for(const g of want){let st=fadeOn.get(g);if(!st){st=fadeStart(g);fadeOn.set(g,st)}st.to=1}
- for(const[g,st]of fadeOn){if(!want.has(g))st.to=0;const d=dt/FADE_T;st.k=st.to?Math.min(1,st.k+d):Math.max(0,st.k-d);
-  if(!st.to&&st.k<=0||!g.parent){fadeEnd(st);fadeOn.delete(g)}else fadeApply(st)}}
 export function updateCam(dt: number){updateFade(dt);{const on=!!game.indoor&&game.mode==='play'&&!!game.me&&(game.P.eq==='camera'&&game.me.c.camT>2.1||!!game.me.sit&&!(game.hall&&game.hall.phase==='meet'));/* only once you look through the lens, or sit down (the seated camera sees all around) */for(const g of[game.roomG,game.hallG,game.shopG])if(g&&g.userData.shut)g.userData.shut.visible=on&&g.parent&&(g===(game.RM===HALLR?game.hallG:game.RM===SHOPR?game.shopG:game.roomG))}{const sh=!game.indoor;if(stage.sun.castShadow!==sh)stage.sun.castShadow=sh}/* no sun shadows inside homes (hamilton: glitchy) */if(game.me&&game.me.sit&&game.mode==='play'&&game.P.eq!=='camera'&&!(game.hall&&game.hall.phase==='meet')){seatCam(dt);return}if(game.indoor&&game.me&&game.mode==='play'&&game.P.eq!=='camera'&&!(game.hall&&game.hall.phase==='meet')){roomCam(dt);return}
  if(stage.cam.view&&stage.cam.view.enabled&&!(game.thomas&&game.thomas.talk>0)){stage.cam.clearViewOffset();if(game.thomas)game.thomas.camUp=0}/* talk shot shifts the picture down; undo it after */
  if(!Number.isFinite(stage.cam.position.x+stage.cam.position.y+stage.cam.position.z))stage.cam.position.set(0,30,58);/* never let a bad number blank the screen for good */
