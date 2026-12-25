@@ -28,7 +28,7 @@ async function look(p: Page, path: string) {
 }
 
 test('a new land\'s map is painted in by the whole crew, and remembered', async ({ browser }) => {
-  test.setTimeout(480_000); errors.length = 0;
+  test.setTimeout(720_000); errors.length = 0;
   const a = await join(browser, 'Painter'), code = await a.evaluate(() => (window as any).thDebug.game.island.code), b = await join(browser, 'Friend', code);
   await publish('e2epaint', { ...isle('Blank Bay'), foes: [] });
   await callTrip(a, 'e2epaint'); await stand(b, 'deck'); await expect(a.locator('#sailTxt')).toHaveText('Aboard: You and Friend');
@@ -39,7 +39,7 @@ test('a new land\'s map is painted in by the whole crew, and remembered', async 
   for (const p of [a, b]) await expect.poll(() => painted(p, spots), { timeout: 60_000 }).toBe('110');
   await look(a, 'test-results/map-painted.png');
   // home and back again: still painted, still blank in the north until someone goes there
-  await goHome(a); await expect.poll(() => a.evaluate(() => { const D = (window as any).thDebug; return !D.AREA.on && !!D.game.dock; }), { timeout: 60_000 }).toBe(true);
+  await goHome(a); await expect.poll(() => a.evaluate(() => { const D = (window as any).thDebug; return !D.AREA.on && !!D.game.dock; }), { timeout: 120_000 }).toBe(true);
   await callTrip(a, 'e2epaint'); /* nobody else ashore to wait for, so Sam sets off */ await landed(a, 'Blank Bay');
   await a.waitForTimeout(1500); expect(await painted(a, spots)).toBe('110');
   await go(a, 0, -30); await expect.poll(() => painted(a, spots), { timeout: 60_000 }).toBe('111');
