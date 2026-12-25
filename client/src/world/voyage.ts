@@ -49,7 +49,7 @@ function openPlaces(): void { showPlaces(); openModal('mSail'); void loadPlaces(
 function talk(): void {
   if (AREA.on) { samSay([{ text: 'Ready to go home? Say the word again and we\'ll set sail. You keep all you\'ve found.', btn: 'sail home' }], sailHome); return; }
   if (!trip && !game.hall && !game.P.samPal) { startDuel(openPlaces); return; } // first he makes sure you can fight
-  if (!NET.on) { samSay([{ text: 'The sea is too quiet for a trip. Adventures need the online game.' }]); return; }
+  if (!NET.on || NET.away) { samSay([{ text: 'The sea is too quiet for a trip. Adventures need the online game.' }]); return; }
   if (game.hall) { samSay([{ text: 'Let\'s wait until the town meeting is over.' }]); return; }
   if (!trip) { const others = game.party.length > 1; void loadPlaces(); samSay([{ text: LINES[Math.floor(Math.random() * LINES.length)] + (others ? ' Your friends will hear about it and can hop aboard.' : ''), btn: 'show me the worlds' }], openPlaces); return; }
   if (trip.by === myId()) { setSail(); return; }

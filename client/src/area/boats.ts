@@ -56,6 +56,10 @@ export function boatMsg(m: any): void {
   b.who = who; b.left = who.length ? 0 : performance.now() - (m.ago || 0);
   if (who.includes(id)) { if (mine !== b) sitIn(b); } else if (mine === b) mine = null;
 }
+/** The connection is gone, and everyone else with it: whoever is left in a boat steers it. */
+export function boatsAlone(): void { for (const b of boats.values()) { b.who = b === mine ? [me()] : []; if (!b.who.length && !b.left) b.left = performance.now(); } }
+/** Back online while sitting in a boat: this is where it is now. */
+export function boatBack(): void { const b = mine; if (b) NET.send({ t: 'boat', op: 'in', i: b.id, x: b.x, z: b.z, r: b.r }); }
 function sitIn(b: Boat): void { mine = b; asked = 0; const m = game.me!; stopFishing(); if (game.P.eq && !poleOf(game.P.eq)) equip(null); m.wx = m.wz = 0; m.jy = 0; m.vy = 0; m.c.act = null; sfx('step_wood', 1); splash(b.x, b.z, 8); }
 /** The nearest boat with room, and how far its side is from you. */
 export function boatNear(): { b: Boat; d: number } | null {

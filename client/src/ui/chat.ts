@@ -50,7 +50,7 @@ export function followStep(th: ThomasState,dt: number){const f=th.fol;if(!f)retu
 export function askThomas(t: string){const th=game.thomas;if(!th||!game.me||game.mode!=='play'||(game.hall&&game.hall.phase==='meet')||th.talk>0||th.flee>0)return;const dd=(q: LocalPlayer | Member)=>Math.hypot(q.pos.x-th.pos.x,q.pos.z-th.pos.z);if(dd(game.me)>TH_EAR)return;
  const crowd=game.bots.some(b=>b.pos&&b.c&&b.c.g.parent&&dd(b)<TH_EAR+1.5);if(crowd&&!/^\s*thomas\b/i.test(t))return;
  if(FOLLOW_RX.test(t)){if(wantsFollow(game.me,t))startFollow(game.me);return}/* handled on every client, no AI needed */
- if(NET.on){if(NET.ws&&NET.ws.readyState===1)NET.send({t:'thomas',text:t,ctx:thomasCtx()});return}
+ if(NET.on&&!NET.away){if(NET.ws&&NET.ws.readyState===1)NET.send({t:'thomas',text:t,ctx:thomasCtx()});return}
  thomasHear({op:'think',id:myId()});setTimeout(()=>thomasHear({op:'say',id:myId(),text:/\?/.test(t)&&Math.random()<.5?islandFact():smallTalk((game.P.username||'').trim()||'friend')}),1200)}
 /* offline demo: no AI, so he answers with his usual lines */
 export function thomasCtx(){const nT=game.trees.filter(t=>Math.hypot(t.x,t.z)<29).length;return{time:($('#clock .t')||{}).textContent||'',trees:nT,palms:game.trees.length-nT,players:[game.P.username,...game.bots.map(b=>b.name||(b.c&&b.c.name))].filter(Boolean).slice(0,6)}}

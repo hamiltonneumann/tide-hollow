@@ -20,6 +20,10 @@ const nearHall = (th, x, z) => onPlot(th, x, z, 6, 4);
 const BOAT_SEATS = { rowboat: 2, sailboat: 3, motorboat: 4 }, BOAT_HOME_MS = 90e3; // as in client/src/area/boatkinds.ts and boats.ts
 const boatState = (i, b) => ({ i, x: b.x, z: b.z, r: b.r, who: b.who, ago: b.who.length ? 0 : Date.now() - b.at });
 const DROP_LIFE_MS = 5 * 60e3;
+// A host whose connection drops keeps playing on their own screen, and the room is kept for them: nobody else gets in until
+// they're back, or until this long has passed. SILENT_MS: a host who hasn't been heard from for this long has lost it, even
+// if the socket never closed (the game sends a ping every 4 s; see client/src/net/steady.ts).
+const HOLD_MS = 2 * 60e3, SILENT_MS = 30e3;
 const MAX_PLAYERS = 4;
 const AUTOSAVE_MS = 3 * 60 * 1000;
 const CODE_RE = /^[A-Z0-9]{4}-[A-Z0-9]{4}$/;
@@ -198,6 +202,7 @@ export class Island extends DurableObject {
     this.boats = new Map(); // areas: who sits in each boat, and where it was left
     this.dirty = false;
     this.loading = null;
+    this.held = null;         // the host lost their connection: {id, name, until}. The room waits for them
     this.area = null;         // {id, doc} when this room is an area rather than the island itself: nothing is built or saved there
   }
 
@@ -233,7 +238,7 @@ export class Island extends DurableObject {
     if (path === '/rename') { const { name } = await req.json().catch(() => ({})); if (this.island && name) { this.island.name = String(name); this.others(null, { t: 'island_name', name: this.island.name }); } return json({ ok: true }); }
     if (path === '/close') { // the island was deleted: send everyone home and forget it
       for (const w of this.players.keys()) { this.send(w, { t: 'error', error: 'deleted' }); try { w.close(4008, 'deleted'); } catch {} }
-      this.players.clear(); this.island = null; this.items = []; this.drops = []; this.hall = null; this.voyage = null; this.dirty = false;
+      this.players.clear(); this.island = null; this.items = []; this.drops = []; this.hall = null; this.voyage = null; this.held = null; this.dirty = false;
       return json({ ok: true });
     }
     const code = normCode(path.split('/').pop());
@@ -244,7 +249,7 @@ export class Island extends DurableObject {
     if (this.players.size >= MAX_PLAYERS) return fail('full');
     const area = new URL(req.url).searchParams.get('area') || '';
     if (area) {
-      if (!this.area || this.players.size === 0) { // an empty room picks up the newest version
+      if (!this.area || (this.players.size === 0 && !this.holding())) { // an empty room picks up the newest version
         try { this.loading = this.loading || this.loadArea(code, area); const bad = await this.loading; this.loading = null; if (bad) return fail(bad); }
         catch (e) { this.loading = null; return fail('load_failed'); }
       }
@@ -253,8 +258,9 @@ export class Island extends DurableObject {
       catch (e) { this.loading = null; return fail('load_failed'); }
     }
     server.addEventListener('message', ev => this.onMessage(server, ev.data).catch(e => console.log('msg error', e)));
-    server.addEventListener('close', () => this.onLeave(server));
-    server.addEventListener('error', () => this.onLeave(server));
+    // 1006: it just went dead; 4002: the game noticed first. Anything else is somebody leaving, or being asked to
+    server.addEventListener('close', ev => this.onLeave(server, ev.code === 1006 || ev.code === 4002));
+    server.addEventListener('error', () => this.onLeave(server, true));
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -287,8 +293,14 @@ export class Island extends DurableObject {
   others(ws, o) { const s = JSON.stringify(o); for (const [w, p] of this.players) if (w !== ws && p.ready) try { w.send(s); } catch {} }
   log(player_id, event, detail) { this.ctx.waitUntil(sheets(this.env, 'logSession', { island_code: this.island.code, player_id, event, detail }).catch(() => {})); }
 
+  /** Is the room being kept for a host who lost their connection? */
+  holding() { if (this.held && Date.now() > this.held.until) { this.held = null; if (!this.players.size) { this.drops = []; this.boats.clear(); } } return this.held; }
+  /** A host gone quiet without the socket closing (no signal, a dead battery). Phones that put the game aside said so first. */
+  sweep() { const id = this.hostId(); for (const [w, q] of this.players) if (q.id === id && q.pings && !q.away && Date.now() - q.seen > SILENT_MS) { this.onLeave(w, true); try { w.close(4009, 'silent'); } catch {} return; } }
+
   async onMessage(ws, raw) {
     const p = this.players.get(ws);
+    if (p) p.seen = Date.now();
     if (typeof raw !== 'string') { // binary Int16: [1, x, z, yaw, vx, vz] move (all *100) or [2, kind, arg] effect or [3, enemies...]; relayed as [kind, slot, ...]
       if (!p || !p.ready || raw.byteLength > 1202 || raw.byteLength % 2) return;
       const a = new Int16Array(raw), k = a[0];
@@ -305,11 +317,16 @@ export class Island extends DurableObject {
       if (this.players.size >= MAX_PLAYERS) { this.send(ws, { t: 'error', error: 'full' }); return ws.close(4000, 'full'); }
       const id = await verifyToken(this.env, m.token);
       if (!id) { this.send(ws, { t: 'error', error: 'auth' }); return ws.close(4003, 'auth'); }
-      for (const [w, q] of this.players) if (q.id === id) { this.players.delete(w); this.leaveBoats(q); try { w.close(4001, 'replaced'); } catch {} }
+      let was = null; // back before the room noticed they were gone: they keep their place, and the host key
+      for (const [w, q] of this.players) if (q.id === id) { this.players.delete(w); this.leaveBoats(q); if (m.resume && q.ready) was = q; try { w.close(4001, 'replaced'); } catch {} }
+      this.sweep();
+      const held = this.holding();
+      if (held && held.id === id) this.held = null;
+      else if (held) { this.send(ws, { t: 'error', error: 'host_away', name: held.name, secs: Math.ceil((held.until - Date.now()) / 1000) }); return ws.close(4010, 'host_away'); }
       const me = { id, name: clean(m.name, 14) || 'Islander', home: clean(m.home, 20), app: m.app && typeof m.app === 'object' ? m.app : {}, level: +m.level || 1, xp: +m.xp || 0,
         x: +m.x || 0, z: +m.z || 0, yaw: 0, eq: [0, 1, 2, 3].includes(+m.eq) ? +m.eq : 0,
-        tzo: Number.isFinite(+m.tzo) && Math.abs(+m.tzo) <= 840 ? Math.round(+m.tzo) : 0, joined: Date.now(), ready: false, slot: -1 }; // tzo: minutes ahead of UTC (the host's clock sets island time)
-      me.slot = this.freeSlot();
+        tzo: Number.isFinite(+m.tzo) && Math.abs(+m.tzo) <= 840 ? Math.round(+m.tzo) : 0, joined: was ? was.joined : Date.now(), seen: Date.now(), ready: false, slot: -1 }; // tzo: minutes ahead of UTC (the host's clock sets island time)
+      me.slot = was ? was.slot : this.freeSlot();
       this.players.set(ws, me);
       const oldHost = this.hostId();
       let intro_needed = true;
@@ -317,10 +334,11 @@ export class Island extends DurableObject {
         if (this.roleOf(id) === 'banned') { this.players.delete(ws); this.send(ws, { t: 'error', error: 'banned' }); return ws.close(4006, 'banned'); }
         // a big area is hundreds of kilobytes of text: it goes out squashed, once per room, just ahead of the welcome
         let area = this.area;
-        if (m.gz) try { const z = await (this.areaZ = this.areaZ || squash(area.doc)); if (!this.players.has(ws)) return; ws.send(z); area = { id: area.id }; } catch (e) { console.log('squash failed', e.message || e); }
+        if (m.resume) area = { id: area.id }; // they never left: they still have it
+        else if (m.gz) try { const z = await (this.areaZ = this.areaZ || squash(area.doc)); if (!this.players.has(ws)) return; ws.send(z); area = { id: area.id }; } catch (e) { console.log('squash failed', e.message || e); }
         me.ready = true;
         this.send(ws, { t: 'welcome', island: this.island, area, items: [], drops: this.liveDrops(), boats: [...this.boats].map(([i, b]) => boatState(i, b)), owner: this.island.owner, players: this.list(), host: this.hostId(), tzo: this.hostTzo(), now: Date.now(), you: id, intro_needed: false });
-        this.others(ws, { t: 'join', player: this.pub(me) });
+        if (!was) this.others(ws, { t: 'join', player: this.pub(me) });
         if (oldHost !== this.hostId()) this.others(null, { t: 'host', host: this.hostId(), tzo: this.hostTzo() });
         return;
       }
@@ -341,14 +359,14 @@ export class Island extends DurableObject {
       if (!this.players.has(ws)) return;
       if (this.roleOf(id) === 'banned') { this.players.delete(ws); this.send(ws, { t: 'error', error: 'banned' }); return ws.close(4006, 'banned'); }
       { const mm = this.members.get(id); if (mm && mm.name !== me.name) { mm.name = me.name; this.persist(id); } }
-      me.ready = true;
+      me.ready = true; me.catchUp = !!m.resume || !!m.late; // sending what they did offline, all at once
       { const cv = await this.loadCivic(), r = folkDay(cv, Date.now()); // the first arrival of the day: villagers fancy something new, and a neglected one may have gone
         if (r.changed) { await this.saveCivic(); this.others(ws, { t: 'folk', folk: cv.folk }); if (r.left.length) this.others(ws, { t: 'civic', ...this.civicPub(false) }); }
         me.missed = r.left; }
       const online = this.list().length;
       this.send(ws, { t: 'welcome', island: this.island, items: SIGNS_LIVE ? this.items : [], drops: this.liveDrops(), owner: this.island.owner, members: this.memberList(), players: this.list(), host: this.hostId(), tzo: this.hostTzo(), now: Date.now(), you: id, intro_needed, civic: this.civicPub(), sail: this.sailPub() });
       for (const q of me.missed) this.others(null, { t: 'folk', op: 'out', id: q.id, name: q.name, folk: this.civic.folk }); me.missed = null;
-      this.others(ws, { t: 'join', player: this.pub(me) });
+      if (!was) this.others(ws, { t: 'join', player: this.pub(me) });
       this.npcNote().catch(() => {});
       if (this.hall) { // a meeting is on: you're summoned straight to your seat
         const h = this.hall; if (h.by !== id && !h.seats.includes(id)) h.seats.push(id);
@@ -363,6 +381,12 @@ export class Island extends DurableObject {
       return;
     }
     if (!p || !p.ready) return;
+    if (m.t === 'ping') { p.pings = true; p.away = !!m.h; this.send(ws, { t: 'pong', n: +m.n || 0 }); this.sweep(); return; } // h: the game is in the background
+    if (m.t === 'sync') { // after sending what they did while offline: how everything stands now
+      const o = { t: 'sync', drops: this.liveDrops() };
+      if (!this.area) { await this.loadCivic(); Object.assign(o, { owner: this.island.owner, members: this.memberList(), civic: this.civicPub() }); p.catchUp = false; }
+      this.send(ws, o); return;
+    }
     if (this.area && !['look', 'stats', 'chat', 'mailping', 'drop', 'pick', 'foe', 'boat'].includes(m.t)) return; // no building in an area
     switch (m.t) {
       case 'sign': { // place / edit / remove a sign; saved with the island
@@ -444,16 +468,17 @@ export class Island extends DurableObject {
         if (m.op === 'in') {
           const o = (this.area.doc.objs || []).find(q => q.i === m.i && BOAT_SEATS[q.k]); if (!o) break;
           let b = this.boats.get(o.i); if (!b || (!b.who.length && Date.now() - b.at > BOAT_HOME_MS)) this.boats.set(o.i, b = { x: +o.x || 0, z: +o.z || 0, r: +o.r || 0, who: [], at: Date.now() });
+          if (!b.who.length && ['x', 'z', 'r'].every(k => Number.isFinite(m[k])) && Math.abs(m.x) <= 200 && Math.abs(m.z) <= 200) { b.x = m.x; b.z = m.z; b.r = m.r; } // back after a lost connection, still aboard
           if (!b.who.includes(p.id)) { this.leaveBoats(p); if (b.who.length < BOAT_SEATS[o.k]) b.who.push(p.id); }
           const s = { t: 'boat', ...boatState(o.i, b) }; this.send(ws, s); this.others(ws, s);
         } else if (m.op === 'out') this.leaveBoats(p, m);
         break;
       }
-      case 'pick': { // first one to ask gets it
+      case 'pick': { // first one to ask gets it (had: they took it while they were offline)
         this.liveDrops(); const i = this.drops.findIndex(d => d.id === m.id);
-        if (i < 0) { this.send(ws, { t: 'pick', id: String(m.id || '').slice(0, 24), ok: false }); break; }
+        if (i < 0) { if (!m.had) this.send(ws, { t: 'pick', id: String(m.id || '').slice(0, 24), ok: false }); break; }
         const [d] = this.drops.splice(i, 1);
-        this.send(ws, { t: 'pick', id: d.id, k: d.k, ...(d.u ? { u: d.u } : {}), ok: true });
+        if (!m.had) this.send(ws, { t: 'pick', id: d.id, k: d.k, ...(d.u ? { u: d.u } : {}), ok: true });
         this.others(ws, { t: 'drop', op: 'remove', id: d.id, by: p.id, name: p.name });
         break;
       }
@@ -507,7 +532,8 @@ export class Island extends DurableObject {
           const k = String(m.k || ''), x = Math.round(+m.x * 2) / 2, z = Math.round(+m.z * 2) / 2, c = String(m.c || '');
           if (!OBJ_KINDS.includes(k) || !Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 47 || Math.abs(z) > 47 || !/^#[0-9a-f]{6}$/i.test(c) || cv.objs.length >= 60) return;
           if (cv.objs.some(o => Math.hypot(o.x - x, o.z - z) < 1)) return;
-          cv.objs.push({ id: 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), k, x, z, rot: rotOf(m.rot), c, by: p.id });
+          const oid = /^o[a-z0-9]{8,16}$/.test(m.id || '') ? m.id : 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); if (cv.objs.some(o => o.id === oid)) return;
+          cv.objs.push({ id: oid, k, x, z, rot: rotOf(m.rot), c, by: p.id });
         } else if (m.op === 'lift') {
           const i = cv.objs.findIndex(o => o.id === m.id); if (i < 0) return;
           if (cv.objs[i].by !== p.id && role !== 'mayor' && role !== 'co_mayor') return;
@@ -595,10 +621,11 @@ export class Island extends DurableObject {
         if (m.op === 'add') {
           const text = String(m.text || '').replace(/[\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
           if (!text || THOMAS_BAD.test(text)) { this.send(ws, { t: 'note_no', why: text ? 'kind' : 'empty' }); return; }
-          const now = Date.now(); if (now - (p.noteT || 0) < 8000) { this.send(ws, { t: 'note_no', why: 'slow' }); return; }
+          const now = Date.now(); if (!p.catchUp && now - (p.noteT || 0) < 8000) { this.send(ws, { t: 'note_no', why: 'slow' }); return; }
           if (N.length >= 12) { this.send(ws, { t: 'note_no', why: 'full' }); return; }
           if (N.filter(n => n.by === p.id).length >= 3) { this.send(ws, { t: 'note_no', why: 'mine' }); return; }
-          p.noteT = now; N.push({ id: 'n' + now.toString(36) + Math.random().toString(36).slice(2, 5), by: p.id, name: String(p.name || '').slice(0, 24), text, c: Math.max(0, Math.min(4, m.c | 0)), at: now });
+          const nid = /^n[a-z0-9]{8,16}$/.test(m.id || '') ? m.id : 'n' + now.toString(36) + Math.random().toString(36).slice(2, 5); if (N.some(n => n.id === nid)) return; // the game names it, so something sent twice after a lost connection counts once
+          p.noteT = now; N.push({ id: nid, by: p.id, name: String(p.name || '').slice(0, 24), text, c: Math.max(0, Math.min(4, m.c | 0)), at: now });
         } else if (m.op === 'del') {
           const i = N.findIndex(n => n.id === m.id); if (i < 0) return;
           if (N[i].by !== p.id && !['mayor', 'co_mayor'].includes(role)) return;
@@ -642,10 +669,17 @@ export class Island extends DurableObject {
     }
   }
 
-  onLeave(ws) {
+  /** lost: the connection dropped, rather than the player leaving. */
+  onLeave(ws, lost = false) {
     const p = this.players.get(ws);
     if (!p) return;
     const oldHost = this.hostId();
+    if (lost && p.ready && p.id === oldHost && !p.away && this.island) { // the host: everyone else waits outside until they're back
+      this.held = { id: p.id, name: p.name, until: Date.now() + HOLD_MS };
+      const rest = [...this.players.keys()].filter(w => w !== ws);
+      for (const w of rest) { this.send(w, { t: 'error', error: 'host_away', name: p.name, secs: HOLD_MS / 1000 }); try { w.close(4010, 'host_away'); } catch {} }
+      for (const w of rest) this.onLeave(w);
+    }
     this.players.delete(ws);
     if (!p.ready) return;
     this.others(null, { t: 'leave', id: p.id });
@@ -660,8 +694,8 @@ export class Island extends DurableObject {
     if (!this.area) this.log(p.id, 'leave', p.name);
     this.ctx.waitUntil(sheets(this.env, 'savePlayer', { player_id: p.id, username: p.name, level: p.level, xp: p.xp }).catch(() => {}));
     const online = this.list().length;
-    if (this.area) { this.leaveBoats(p); if (online === 0) { this.drops = []; this.boats.clear(); } return; }
-    if (online === 0) { this.drops = []; this.hall = null; this.voyage = null; if (this.civicT) this.ctx.waitUntil(this.saveCivic()); this.ctx.waitUntil(this.save('last_player_left', 0)); }
+    if (this.area) { this.leaveBoats(p); if (online === 0 && !this.held) { this.drops = []; this.boats.clear(); } return; }
+    if (online === 0) { if (!this.held) this.drops = []; this.hall = null; this.voyage = null; if (this.civicT) this.ctx.waitUntil(this.saveCivic()); this.ctx.waitUntil(this.save('last_player_left', 0)); }
     else this.ctx.waitUntil(sheets(this.env, 'setOnline', { island_code: this.island.code, players_online: online }).catch(() => {}));
   }
 
@@ -840,13 +874,13 @@ export class Island extends DurableObject {
   async save(reason, online) {
     if (!this.island) return;
     if (!this.dirty) {
-      if (reason === 'last_player_left') { await sheets(this.env, 'setOnline', { island_code: this.island.code, players_online: 0 }).catch(() => {}); if (this.players.size === 0) { this.island = null; this.items = []; } }
+      if (reason === 'last_player_left') { await sheets(this.env, 'setOnline', { island_code: this.island.code, players_online: 0 }).catch(() => {}); if (this.players.size === 0 && !this.held) { this.island = null; this.items = []; } }
       return;
     }
     this.dirty = false;
     try { await sheets(this.env, 'saveIsland', { island_code: this.island.code, reason, items: this.items, players_online: online ?? this.list().length }); }
     catch (e) { this.dirty = true; console.log('save failed', e); }
-    if (online === 0 && this.players.size === 0) { this.island = null; this.items = []; } // next visitor reloads from the sheet
+    if (online === 0 && this.players.size === 0 && !this.held) { this.island = null; this.items = []; } // next visitor reloads from the sheet
   }
 
   async alarm() {
