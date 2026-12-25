@@ -21,8 +21,17 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
   await expect(async () => { await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 2500 }); }).toPass({ timeout: 40_000 });
   await expect(card).toContainText('Bella'); await expect(card.locator('.vhearts')).toHaveAttribute('aria-label', '0 of 5 hearts');
   await invite.click(); await expect(card).toBeVisible(); // a stranger says no
-  for (let i = 1; i <= 4; i++) { await game((g) => { if (!g.P.inv.includes('fruit')) g.P.inv[g.P.inv.indexOf(null)] = 'fruit'; g.P.fruit = 5; }); if (i === 1) { await page.locator('#vilPane .vx').click(); await page.waitForTimeout(300); await expect(async () => { await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 2500 }); }).toPass({ timeout: 40_000 }); }
-    await give.click(); await expect(card.locator('.vhearts')).toHaveAttribute('aria-label', i + ' of 5 hearts'); }
+  // no close button: walking off puts it away. Then four presents of different kinds, each really leaving your things
+  await expect(card.locator('button')).toHaveCount(2);
+  const gifts: { k: string; n: number; left: number }[] = [{ k: 'fruit', n: 2, left: 3 }, { k: 'coins', n: 20, left: 80 }, { k: 't:shell', n: 2, left: 1 }, { k: 'sword', n: 1, left: 0 }];
+  for (const [i, w] of gifts.entries()) {
+    await game((g) => { g.me.pos.z = -7; }); await expect(card).toBeHidden({ timeout: 15_000 });
+    await page.evaluate((w) => { const g = (window as any).thDebug.game, P = g.P; P.fruit = 5; P.coins = 100; P.finds = { 't:shell': 3 }; if (w.k === 'sword') { P.inv[2] = 'sword'; P.eq = 'sword'; } (Object.values(P.pals)[0] as any).want = { k: w.k, n: w.n }; g.me.pos.z = .6; }, w);
+    await expect(async () => { await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 2500 }); }).toPass({ timeout: 40_000 });
+    await expect(card.locator('.vwant')).toContainText(`${w.n}/${w.n}`); await page.screenshot({ path: `test-results/villager-want-${i}.png` }); await give.click(); await expect(card.locator('.vhearts')).toHaveAttribute('aria-label', i + 1 + ' of 5 hearts');
+    expect(await page.evaluate((k) => { const P = (window as any).thDebug.game.P; return k === 'fruit' ? P.fruit : k === 'coins' ? P.coins : k === 'sword' ? P.inv.filter((q: any) => q === k).length : P.finds[k] || 0; }, w.k)).toBe(w.left);
+  }
+  expect(await game((g) => g.P.eq)).toBe(null);
   await page.screenshot({ path: 'test-results/villager-card.png' }); expect(await game((g) => !g.paused)).toBe(true); { const b = (await card.boundingBox())!; expect(b.width).toBeLessThan(300); expect(b.height).toBeLessThan(130); }
   await invite.click(); await expect(card).toBeHidden(); expect(await game((g) => g.P.guests.map((q: any) => q.name))).toEqual(['Bella']);
   // home again: she moves in, and roams
@@ -38,7 +47,7 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
     const q = (await spot())!; await page.evaluate(([x, z]) => { (window as any).thDebug.game.me.pos.set(x + 1.2, (window as any).thDebug.game.me.pos.y, z); }, q);
     await page.waitForTimeout(400); await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 4000 });
   }).toPass({ timeout: 60_000 });
-  await page.screenshot({ path: 'test-results/villager-home.png' }); await page.locator('#vilPane .vx').click(); await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/villager-walk.png' });
+  await page.screenshot({ path: 'test-results/villager-home.png' }); await page.locator('#bBag').click(); await expect(card).toBeHidden(); await page.locator('#bBag').click(); await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/villager-walk.png' });
   // the town hall, then her house
   const send = (o: object) => page.evaluate((m) => (window as any).thDebug.NET.send(m), o), id = await game((g) => Object.keys(g.civic.folk)[0]);
   await send({ t: 'thomas_th' }); await send({ t: 'townhall', x: -6, z: -6 }); await expect.poll(() => game((g) => !!g.townhall)).toBe(true);
