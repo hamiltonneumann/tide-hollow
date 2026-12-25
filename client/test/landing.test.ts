@@ -8,10 +8,11 @@ const find = (d: AreaDoc) => { const h = new Float32Array((d.n + 1) ** 2); unpac
 const height = (d: AreaDoc, h: Float32Array, x: number, z: number) => h[Math.max(0, Math.min(d.n, Math.round(z + d.n / 2))) * (d.n + 1) + Math.max(0, Math.min(d.n, Math.round(x + d.n / 2)))];
 
 describe('the ship\'s landing place', () => {
-  it.each(READY)('$n: uses the pier by the start, and takes the place of the ship tied up there', async ({ world }) => {
-    const d = (await world()).doc(), { l } = find(d); expect(l).not.toBeNull();
+  it.each(READY)('$n: uses the pier by the start, and takes the place of a ship tied up there', async ({ world }) => {
+    const d = (await world()).doc(), { h, l } = find(d); expect(l).not.toBeNull();
     expect(l!.own).toBe(true); expect(Math.hypot(l!.x - d.start.x, l!.z - d.start.z)).toBeLessThan(30);
-    expect(l!.away.some(i => d.objs.find(o => o.i === i)!.k === 'pirateship')).toBe(true);
+    expect(l!.away).toEqual([]); // its berth is kept free, and one put there for show makes way
+    const show = { i: 'show', k: 'pirateship', x: l!.x + l!.c * BERTH, z: l!.z - l!.s * BERTH }, again = landing({ ...d, objs: [...d.objs, show] }, h)!; expect([again.x, again.z, again.own, again.away]).toEqual([l!.x, l!.z, true, ['show']]);
   }, 30_000);
   it.each([['meadow', 96], ['hills', 96], ['meadow', 192], ['peak', 192], ['hills', 384]])('a new %s of %i gets a dock of its own on the shore', (kind, size) => {
     const d = startDoc(kind as string, 'x', size as number), { h, l } = find(d); expect(l).not.toBeNull(); expect(l!.own).toBe(false);

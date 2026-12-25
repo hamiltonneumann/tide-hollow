@@ -182,7 +182,7 @@ async function home(): Promise<void> {
   for (const s of STARTS) { const b = button('', () => { const d = startDoc(s.k, 'New area', newN); edit(newId() + newId().slice(0, 4), 0, d, null); S.dirty = true; }); b.append(el('b', '', s.n), el('small', '', s.d)); st.append(b); }
   c.append(el('h4', '', 'Start a new area'), sz, st);
   // the ready-made worlds: opening one makes a draft of your own, which players can't see until it's published
-  const rw = el('div', 'mkst mkrw'); for (const r of READY) { const b = button('', async () => { if (b.disabled) return; b.disabled = true; toast('Building ' + r.n + '…'); await new Promise(f => setTimeout(f, 60)); const d = await readyDoc(r.k); if (!open || S.id) return; if (d) { edit(newId() + newId().slice(0, 4), 0, d, null); S.dirty = true; dirtyAt = performance.now(); } b.disabled = false; }); b.append(el('b', '', r.n), el('small', '', r.d)); rw.append(b); }
+  const rw = el('div', 'mkst mkrw'); for (const r of READY) { const b = button('', async () => { if (b.disabled) return; b.disabled = true; try { await openReady(r.k, r.n); } finally { b.disabled = false; } }); b.append(el('b', '', r.n), el('small', '', r.d)); rw.append(b); }
   c.append(el('h4', '', 'Ready-made worlds'), el('p', '', 'Five huge worlds, ready to play. Open one to look around, change anything you like, then publish it. Until you do, only you can see it.'), rw);
   const l = el('div', 'mkl'); c.append(l); l.append(el('p', '', 'Loading your areas…'));
   try { rows = await api('list'); } catch (e: any) { l.innerHTML = ''; l.append(el('p', '', 'Your areas could not load (' + e.message + ').'), button('Try again', () => void home())); return; }
@@ -204,6 +204,13 @@ async function home(): Promise<void> {
   }
 }
 async function load(id: string): Promise<void> { try { const r = await api('get', { id }); edit(id, r.rev, r.doc, r.pub); } catch (e: any) { toast('That area could not open: ' + e.message); } }
+/** Opens a ready-made world as a new draft, or puts it in place of the one with its name you already have. One undo brings the old one back. */
+async function openReady(k: string, n: string): Promise<void> {
+  const mine: Row[] = (await api('list').catch(() => rows)).filter((r: Row) => r.name === n), had = mine.find(r => r.pub) || mine[0]; if (!open || S.id) return;
+  const c = had ? await ask('You already have ' + n, 'Put the newest version in its place? ' + (had.pub ? 'Players keep the one they have until you press Publish. ' : '') + 'Changes you made to yours aren\'t in it, but Undo brings yours back until you close it.', [{ t: 'Start a separate one' }, { t: 'Replace mine', cls: 'go' }]) : 0; if (c < 0) return;
+  toast('Building ' + n + '…'); await new Promise(f => setTimeout(f, 60)); const d = await readyDoc(k); if (!d || !open || S.id) return;
+  if (c && had) { await load(had.id); if (S.id !== had.id) return; build(d); Object.assign(C, { x: d.start.x, z: d.start.z }); commit(); side(); } else { edit(newId() + newId().slice(0, 4), 0, d, null); S.dirty = true; dirtyAt = performance.now(); }
+}
 /** Opens an area for editing. */
 function edit(id: string, rev: number, d: unknown, pub: Row['pub']): void {
   trial = null; Object.assign(S, { id, rev, dirty: false, pick: null, sel: null, pub, settings: false }); saveMsg = ''; past = []; future = [];
