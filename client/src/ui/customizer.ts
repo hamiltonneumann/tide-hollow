@@ -162,11 +162,20 @@ function renderCustom(){const A=game.A!,R=raceOf(A.race),T=tabs();if(game.cTab>=
  else if(tab.k==='ocol'){const cur=outfitPalOf(A);h=`<div class="pals">${OUTFIT_PALS.slice(0,OUTFIT_START).map((p,i)=>strip(p,cur===i,`data-k="opal" data-v="${i}" aria-label="Outfit colours ${i+1}"`)).join('')}</div>`}
  else{const k=tab.k,own=(game.P.ward[k]||[WEAR_DEF[k]]).filter(o=>WEAR[k][o]),cur=wearOf(A,k);
   h=`<div class="cgrid g4">${own.map(o=>`<button class="ccell wc ${cur===o?'on':''}" data-k="${k}" data-v="${o}" aria-label="${WEAR[k][o]}"><i class="cpic"><img alt="" ${lazyWear(A,k,o)}></i><span>${WEAR[k][o]}</span>${game.P.wNew.includes(k+':'+o)?'<i class="nb"></i>':''}</button>`).join('')}</div>`}
- $('#crows').innerHTML=h;$('#crows').scrollTop=0;bar()}
+ $('#crows').innerHTML=h;$('#crows').scrollTop=0;fitGrid();bar()}
+/** Sizes the picture tiles so a whole set fits the panel without scrolling (hamilton): it tries each column count and keeps the one that gives the biggest tiles (up to 104px, at least 56px), preferring even rows. */
+function fitGrid(){const s=$('#crows'),g=s.querySelector<HTMLElement>('.cgrid');if(!g)return;const n=g.children.length,cs=getComputedStyle(s),W=s.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)-14,H=s.clientHeight-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom)-4;if(W<=0||H<=0||!n)return;
+ const gx=W<480?8:12,gy=gx+6;let best={c:0,w:0,e:99};
+ /* how much taller than wide a tile is (its label and margins), measured on a small tile */g.classList.add('tiny');g.style.gridTemplateColumns=`repeat(${n},76px)`;const lab=Math.max(...[...g.children].map(e=>(e as HTMLElement).offsetHeight))-76+2;
+ for(let c=1;c<=Math.min(8,n);c++){const rows=Math.ceil(n/c),byW=(W-gx*(c-1))/c,byH=(H-gy*(rows-1))/rows-lab-(byW>=84?8:0)/* a bigger tile has a bigger label */,w=Math.min(104,byW,byH),e=rows*c-n;
+  if(w<56)continue;if(w>best.w+10||(Math.abs(w-best.w)<=10&&e<best.e))best={c,w,e}}
+ if(!best.c){const c=Math.max(1,Math.min(n,Math.floor((W+gx)/(64+gx))));best={c,w:Math.min(104,(W-gx*(c-1))/c),e:99}}/* too many to fit: the smallest tiles that are still easy to tap, and it scrolls */
+ let w=Math.floor(best.w);const put=()=>{g.style.gridTemplateColumns=`repeat(${best.c},${w}px)`;g.classList.toggle('tiny',w<84)};g.style.justifyContent='center';g.style.gap=`${gy}px ${gx}px`;put();
+ if(best.e<99)for(let i=0;i<12&&w>56&&s.scrollHeight>s.clientHeight+1;i++){w-=3;put()}/* a label that wrapped to two lines: trim the tiles until it all fits */}
 /* the blue scroll bar: always there, so you can see when there's more below */
 function bar(){const s=$('#crows'),t=$('#cthumb'),tr=$('#cbar'),H=tr.clientHeight,k=s.clientHeight/Math.max(1,s.scrollHeight),th=Math.max(28,H*Math.min(1,k));
  t.style.height=th+'px';t.style.transform=`translateY(${(s.scrollHeight>s.clientHeight?s.scrollTop/(s.scrollHeight-s.clientHeight):0)*(H-th)}px)`;tr.classList.toggle('full',k>=.999)}
-$('#crows').addEventListener('scroll',bar,{passive:true});addEventListener('resize',()=>{if(game.mode==='custom')bar()});
+$('#crows').addEventListener('scroll',bar,{passive:true});addEventListener('resize',()=>{if(game.mode==='custom'){fitGrid();bar()}});
 {const t=$('#cthumb');let y0=0,s0=0;t.addEventListener('pointerdown',e=>{y0=gp(e).y;s0=$('#crows').scrollTop;t.setPointerCapture(e.pointerId);t.dataset.drag='1'});
  t.addEventListener('pointermove',e=>{if(!t.dataset.drag)return;const s=$('#crows'),H=$('#cbar').clientHeight-t.clientHeight;if(H>0)s.scrollTop=s0+(gp(e).y-y0)/H*(s.scrollHeight-s.clientHeight)});
  t.addEventListener('pointerup',()=>{delete t.dataset.drag})}
