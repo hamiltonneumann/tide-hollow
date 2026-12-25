@@ -74,7 +74,7 @@ $('#sailOff').onclick = () => NET.send({ t: 'sail', op: 'off' });
 function notice(): void {
   const on = !!trip && game.mode === 'play' && !game.hall && !game.mapOpen && !dueling(), box = $('#sailBar'); let sig = '';
   if (on && trip) {
-    const mine = trip.by === myId(), here = aboard(), crew = names(trip.who.map(nameOf)).replace(/^you/, 'You');
+    const mine = trip.by === myId(), here = aboard(), crew = names([...trip.who].sort((a, b) => +(b === myId()) - +(a === myId())).map(nameOf)).replace(/^you/, 'You');
     const line = mine ? here ? 'Aboard: ' + crew : 'Hop back aboard to set sail' : here ? `You're aboard! ${trip.name} sets sail when everyone is ready.` : `${trip.name} is going on an adventure. Board the ship to go too!`;
     sig = [trip.title, line, mine, here].join('|');
     if (sig !== drawn) { $('#sailTo').textContent = 'Sailing to ' + trip.title; $('#sailTxt').textContent = line; $('#sailBtns').classList.toggle('hide', !mine); $<HTMLButtonElement>('#sailGo').disabled = !here; }
