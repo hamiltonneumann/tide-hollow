@@ -2,6 +2,7 @@
 // poses and animation (walk, swim, sit, jumps, swings, emotes) and what they hold.
 // Moved out of main.ts unchanged (migration phase 2); strict types come in a later pass.
 import { measureLegs } from './slim';
+import { stride } from '../core/pace';
 import { knightTop, knightArm, knightLeg, sabaton, helm, crown, cowboyHat, cowboyTop, cowboyArm, chaps, cowboyBoot, captainHat, bandana, eyePatch, pirateCoat, pirateArm, sailorTop, seaBoot, bucketHat, rainHat, raincoat, raincoatArm, waderBib, waderLeg, rubberBoot } from './packwear';
 import { packByItem, packByWorn, type PackDef } from '../core/packs';
 import * as THREE from 'three';
@@ -308,20 +309,19 @@ export function animChar(c: Char,dt: number,moving: boolean,speed=1){/* the stri
  idleOff(c);
  const gp=c.g.position;let d=0;if(c.lx!=null){d=Math.hypot(gp.x-c.lx,gp.z-c.lz);if(d>1.5)d=0}c.lx=gp.x;c.lz=gp.z;
  if(c.airP!==undefined&&c.g.visible!==false){if(c.air>=0&&(c.airP<0||c.air<c.airP))jumpSound(gp.x,gp.z,c.airP>=0);else if(c.air<0&&c.airP>=0)landSound(gp.x,gp.z)}c.airP=c.air;/* jump, double-jump flip, landing */
- const v=dt>0?d/dt:0;c.spd=lerp(c.spd||0,moving?v:0,Math.min(1,dt*10));const sp=c.spd,run=clamp((sp-2.4)/2.8,0,1);
+ const v=dt>0?d/dt:0;c.spd=lerp(c.spd||0,moving?v:0,Math.min(1,dt*10));const sp=c.spd;
  if(sp>.8&&!c.swim&&c.air<0){c.dustT=(c.dustT||0)-dt*(.6+sp*.35);if(c.dustT<=0){c.dustT=.55+Math.random()*.35;kickUp(gp.x,gp.z,c.g.rotation.y,sp)}}/* every so often the ground kicks up a little: grass bits, sand, dirt, stone chips, wood dust */
  c.gw=lerp(c.gw||0,moving?1:0,Math.min(1,dt*(moving?9:7)));const w=c.gw;
- measureLegs(c);const L=c.footL,Aw=.6;
- const D=lerp(.62,.42,run),A=lerp(Aw,.95,run),cyc=lerp(2*L*Math.sin(Aw)/.62,1.7,run);/* stride length in metres (two steps): a walk is matched to the legs so the planted foot stays put; a run gets a little flight */
+ measureLegs(c);const L=c.footL,{down:D,swing:A,len:cyc,reach,run}=stride(sp,L);/* long, unhurried steps while a run builds up, quickest at full speed, so nobody looks like they're on ice (hamilton) */
  if(moving)c.walk+=Math.max(d/cyc*Math.PI*2,dt*5*speed);
  {const st=Math.floor(c.walk/Math.PI);if(c.stepN!==st){if(c.stepN!=null&&moving&&!c.swim&&c.air<0&&sp>.5&&c.g.visible!==false)stepSound(gp.x,gp.z,run>.3);c.stepN=st}}/* a footstep each time a foot comes down */
- const u0=(c.walk/(Math.PI*2))%1,f=Math.min(1,dt*50),lift=lerp(.06,.12,run);let drop=0;
+ const u0=(c.walk/(Math.PI*2))%1,f=Math.min(1,dt*50),lift=lerp(.06,.12,reach);let drop=0;
  for(let i=0;i<2;i++){const u=(u0+i*.5)%1;let an,up=0;/* stance: the foot slides back at a steady rate under the moving body; swing: it lifts and swings forward */
   if(u<D){an=lerp(-A,A,u/D)}else{const t=(u-D)/(1-D);an=lerp(A,-A,t*t*(3-2*t));up=Math.sin(t*Math.PI)*lift}
   const lg=c.legs[i];lg.rotation.x=lerp(lg.rotation.x,an*w,f);lg.position.y=c.hipY+up*w}
- const co=Math.cos(c.walk),cu=Math.cos(u0*Math.PI*2),arm=lerp(.45,.95,run)*w;
+ const co=Math.cos(c.walk),cu=Math.cos(u0*Math.PI*2),arm=lerp(lerp(.45,.7,reach),.95,run)*w;
  c.arms[0].rotation.x=lerp(c.arms[0].rotation.x,cu*arm,f);c.arms[1].rotation.x=lerp(c.arms[1].rotation.x,-cu*arm,f);
- drop=L*(1-Math.cos(A*w))*lerp(1,.4,run)*(.5+.5*Math.cos(u0*Math.PI*4));/* a smooth dip twice per stride, lowest when the feet are spread */const fl=run*.05*w*Math.max(0,-Math.cos(u0*Math.PI*4)),by=-drop+fl+w*.015;/* hips dip as the feet spread and rise as they pass, so the planted foot stays on the ground */
+ drop=L*(1-Math.cos(A*w))*lerp(1,.4,reach)*(.5+.5*Math.cos(u0*Math.PI*4));/* a smooth dip twice per stride, lowest when the feet are spread */const fl=lerp(reach*.5,1,run)*.05*w*Math.max(0,-Math.cos(u0*Math.PI*4)),by=-drop+fl+w*.015;/* hips dip as the feet spread and rise as they pass, so the planted foot stays on the ground */
  c.lower.position.y=lerp(c.lower.position.y,by,Math.min(1,dt*20));c.lower.rotation.y=-cu*.12*w;c.lower.rotation.z=co*.03*w*(1-run);
  c.lean=c.swim?0:w*lerp(.05,.16,run);
  c.head.position.y=(c.headY!=null?c.headY:.93*c.h+.4)+c.lower.position.y*.75+(moving?0:Math.sin(game.T*2)*.015*(1-w));c.head.rotation.z=lerp(c.head.rotation.z,moving?co*.025*w:Math.sin(game.T*1.3)*.03,Math.min(1,dt*8));poseChar(c,dt)}
