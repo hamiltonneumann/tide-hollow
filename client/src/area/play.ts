@@ -1,4 +1,5 @@
 // Being in an area: its people walk about and talk, doors lead on, chests open once, and healing springs heal.
+import { tally } from '../save/life';
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { $, hash, clamp } from '../core/util';
@@ -44,6 +45,7 @@ import { speech, talks } from './talk';
 import { workTick, workSync, workYaw } from './working';
 import { jobOf } from '../entities/tools';
 import { unlockOutfit, unlockWear } from '../entities/thomas';
+import { talkAt, bubbleMin } from '../camera/talkcam';
 
 /** Not here: off with whoever hired them, or living on your island now. */
 const away = (id: string) => isHired(id) || movedIn(id);
@@ -119,7 +121,7 @@ export function areaAct(t: AreaTarget): void {
   if (t.act) t.act(); else if (t.npc) talkTo(t.npc); else if (t.door) enter(t.door, true); else if (t.way) enter(t.way, true);
   else if (t.chest) {
     const d = AREA.doc!.chests.find(c => c.i === t.chest!.id) as AreaChest | undefined; if (!d) return;
-    setGot(d.i); const y = landY(d.x, d.z); lids.set(d.i, 0); puff(d.x, d.z, '#ffc93c', 16); sfx('whack', .6, 1.6);
+    setGot(d.i); tally('chests'); const y = landY(d.x, d.z); lids.set(d.i, 0); puff(d.x, d.z, '#ffc93c', 16); sfx('whack', .6, 1.6);
     if (d.coins) { const n = Math.min(12, d.coins); spawnCoins(d.x, y + .8, d.z, n); if (d.coins > n) { gainCoins(d.coins - n); toast('+' + d.coins + ' coins!'); } }
     if (d.item) give(d.item);
   }
@@ -236,8 +238,8 @@ export function areaTick(dt: number): void {
   const me = game.me; if (game.mode !== 'play' || !me) { endChat(); return; }
   if (chat) {
     chat.t += dt; const n = chat.n; if (near(n.pos.x, n.pos.z) > 4.5 || chat.t > 25) { endChat(); } else {
-      V.set(n.pos.x, n.pos.y + (n.d.act === 'sit' ? 1.5 : 1.95) * (n.c.h || 1) * n.d.size, n.pos.z).project(cam); const b = $('#bubble'), w = b.offsetWidth, hx = (V.x * .5 + .5) * gW(), cx = clamp(hx, w / 2 + 14, gW() - w / 2 - 14);
-      b.style.left = cx + 'px'; b.style.top = Math.max(game.SAFE_T + 16 + b.offsetHeight, (-V.y * .5 + .5) * gH() - 6) + 'px'; b.style.setProperty('--tx', clamp(hx - (cx - w / 2), 26, w - 26) + 'px');
+      talkAt(V.set(n.pos.x, n.pos.y + (n.d.act === 'sit' ? 1.5 : 1.95) * (n.c.h || 1) * n.d.size, n.pos.z)).project(cam); const b = $('#bubble'), w = b.offsetWidth, hx = (V.x * .5 + .5) * gW(), cx = clamp(hx, w / 2 + 14, gW() - w / 2 - 14);
+      b.style.left = cx + 'px'; b.style.top = Math.max(bubbleMin(b), (-V.y * .5 + .5) * gH() - 6) + 'px'; b.style.setProperty('--tx', clamp(hx - (cx - w / 2), 26, w - 26) + 'px');
     }
   }
   if (!game.indoor) calmTick(me.pos.x, me.pos.z); findsTick(dt); // a shop is as peaceful, or not, as the street outside it

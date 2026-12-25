@@ -8,6 +8,7 @@ import { namePill } from '../ui/chat';
 import { V } from '../entities/critters';
 import { gibberish, sfx } from '../audio/sound';
 import { sam, samDist } from './ship';
+import { talkAt, bubbleMin } from '../camera/talkcam';
 
 /** One thing he says. btn: what the action button says, if not "next". run: happens as he says it. */
 export interface Page { text: string; btn?: string; run?: () => void }
@@ -32,6 +33,6 @@ export function hush(): void { if (pages.length) { pages = []; $('#bubble').clas
 export function samTalkTick(): void {
   if (!pages.length) return; if (!sam || !game.me || game.mode !== 'play' || samDist() > 5) { hush(); return; }
   const b = $('#bubble'); if (mapOver !== !!game.mapOpen) { mapOver = !!game.mapOpen; b.classList.toggle('hide', mapOver); } if (mapOver) return;
-  V.set(sam.pos.x, sam.pos.y + 1.95, sam.pos.z).project(cam); const w = b.offsetWidth, hx = (V.x * .5 + .5) * gW(), cx = clamp(hx, w / 2 + 14, gW() - w / 2 - 14);
-  b.style.left = cx + 'px'; b.style.top = Math.max(game.SAFE_T + 16 + b.offsetHeight, (-V.y * .5 + .5) * gH() - 6) + 'px'; b.style.setProperty('--tx', clamp(hx - (cx - w / 2), 26, w - 26) + 'px');
+  talkAt(V.set(sam.pos.x, sam.pos.y + 1.95, sam.pos.z)).project(cam); const w = b.offsetWidth, hx = (V.x * .5 + .5) * gW(), cx = clamp(hx, w / 2 + 14, gW() - w / 2 - 14);
+  b.style.left = cx + 'px'; b.style.top = Math.max(bubbleMin(b), (-V.y * .5 + .5) * gH() - 6) + 'px'; b.style.setProperty('--tx', clamp(hx - (cx - w / 2), 26, w - 26) + 'px');
 }

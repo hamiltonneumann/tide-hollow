@@ -126,6 +126,8 @@ export interface Profile extends Kit {
   maps?: Record<string, Painted>;
   /** player traits: skill points spent on each (hp, str, dex, acc, luck), for good */
   tr?: Record<string, number>;
+  /** lifetime totals over all your islands (core/deeds.ts) */
+  life?: Record<string, number>;
 }
 
 /** You: your character and how you're moving (entities/player.ts makeMe). */

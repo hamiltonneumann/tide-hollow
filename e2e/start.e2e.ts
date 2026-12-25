@@ -123,6 +123,7 @@ test('a new island starts with nothing on your back, whatever you carried on the
   const done = async () => { await page.click('#cDone'); await expect(page.locator('#custom')).toBeHidden({ timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 150_000 }); };
   await begin(); expect(await back()).toBe('intro,false,false,false'); await play(); await done();
   // a cutlass, as Sam gives it: now it shows
+  await page.evaluate(() => (window as any).thDebug.gainCoins(40));
   await page.evaluate(() => { (window as any).thDebug.game.P.inv[0] = 'cutlass'; }); await expect.poll(back).toMatch(/^play,true,true/);
   // and some rank and money, which stay behind too
   const rank = () => page.evaluate(() => { const P = (window as any).thDebug.game.P; return [P.level, P.xp, P.coins | 0].join(); });
@@ -133,6 +134,7 @@ test('a new island starts with nothing on your back, whatever you carried on the
   await begin(); expect(await back()).toMatch(/^intro,false,false/); await play(); expect(await back()).toBe('custom,false,false,false');
   await page.screenshot({ path: 'test-results/start-creator.png' });
   await done(); expect(await back()).toMatch(/^play,false,false/);
+  expect(await page.evaluate(() => (window as any).thDebug.game.P.life.earned)).toBe(40); // your lifetime totals carry on
   expect(await rank()).toBe('1,0,0'); await expect(page.locator('#hud .pb.me')).toContainText('Lv 0');
   expect(await page.evaluate((c) => { const k = (window as any).thDebug.game.P.kits[c]; return [k.level, k.xp, k.coins].join(); }, first)).toBe(had); // still there for when you go back
   expect(errors).toEqual([]); await ctx.close();

@@ -1,4 +1,5 @@
 /* Inventory (phase 2 split from main.ts, code moved verbatim): pockets and backpack, equipping, dropping and picking up items, XP. */
+import { tally } from '../save/life';
 import { isPack, fitPack, packByItem, packByWorn, slotsOf } from '../core/packs';
 import { AREA, inPeace } from '../area/state';
 import { findCount } from '../area/finds';
@@ -37,7 +38,7 @@ import { ITEM_ID } from '../entities/actions';
 import { dropFruit } from '../entities/fruit';
 
 /* ---------- inventory ---------- */
-export function gainXP(n: number){game.P.xp+=n;let up=false;while(game.P.xp>=need(game.P.level)){game.P.xp-=need(game.P.level);game.P.level++;up=true}NET.stats();
+export function gainXP(n: number){game.P.xp+=n;let up=false;while(game.P.xp>=need(game.P.level)){game.P.xp-=need(game.P.level);game.P.level++;tally('levels');up=true}NET.stats();
  if(up){toast('Level up! You are now level '+shownLv(game.P.level));puff(game.me!.pos.x,game.me!.pos.z,'#ffc93c',20);if(game.me){flashChar(game.me.c,'#4a9bff',3,.09,.09);shimmer(()=>game.me?game.me.pos:null)}save('level up',true);renderHUD()}
  else{renderMyBars();store.set('th_player',game.P)}}
 export let bagOpen=false,emOpen=false;
