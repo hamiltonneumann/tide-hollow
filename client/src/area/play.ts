@@ -43,6 +43,7 @@ import { speech, talks } from './talk';
 import { workTick, workSync, workYaw } from './working';
 import { jobOf } from '../entities/tools';
 import { unlockOutfit, unlockWear } from '../entities/thomas';
+import { talkAt, bubbleMin } from '../camera/talkcam';
 
 /** Not here: off with whoever hired them, or living on your island now. */
 const away = (id: string) => isHired(id) || movedIn(id);
@@ -234,8 +235,8 @@ export function areaTick(dt: number): void {
   const me = game.me; if (game.mode !== 'play' || !me) { endChat(); return; }
   if (chat) {
     chat.t += dt; const n = chat.n; if (near(n.pos.x, n.pos.z) > 4.5 || chat.t > 25) { endChat(); } else {
-      V.set(n.pos.x, n.pos.y + (n.d.act === 'sit' ? 1.5 : 1.95) * (n.c.h || 1) * n.d.size, n.pos.z).project(cam); const b = $('#bubble'), w = b.offsetWidth, hx = (V.x * .5 + .5) * gW(), cx = clamp(hx, w / 2 + 14, gW() - w / 2 - 14);
-      b.style.left = cx + 'px'; b.style.top = Math.max(game.SAFE_T + 16 + b.offsetHeight, (-V.y * .5 + .5) * gH() - 6) + 'px'; b.style.setProperty('--tx', clamp(hx - (cx - w / 2), 26, w - 26) + 'px');
+      talkAt(V.set(n.pos.x, n.pos.y + (n.d.act === 'sit' ? 1.5 : 1.95) * (n.c.h || 1) * n.d.size, n.pos.z)).project(cam); const b = $('#bubble'), w = b.offsetWidth, hx = (V.x * .5 + .5) * gW(), cx = clamp(hx, w / 2 + 14, gW() - w / 2 - 14);
+      b.style.left = cx + 'px'; b.style.top = Math.max(bubbleMin(b), (-V.y * .5 + .5) * gH() - 6) + 'px'; b.style.setProperty('--tx', clamp(hx - (cx - w / 2), 26, w - 26) + 'px');
     }
   }
   if (!game.indoor) calmTick(me.pos.x, me.pos.z); findsTick(dt); // a shop is as peaceful, or not, as the street outside it

@@ -43,7 +43,7 @@ export function titleCam(dt: number){if(!game.island||!SH.list.length)return fal
  stage.cam.position.set(sh.a[0]+(sh.b[0]-sh.a[0])*e,sh.a[1]+(sh.b[1]-sh.a[1])*e,sh.a[2]+(sh.b[2]-sh.a[2])*e);stage.cam.lookAt(sh.l[0],sh.l[1],sh.l[2]);return true}
 export const camF: {x:number,y:number,z:number,vx:number,vz:number,on:boolean,top?:number,[k:string]:any}={x:0,y:0,z:0,vx:0,vz:0,on:false};
 export const CL=new THREE.Vector3(),camT=new THREE.Vector3(),camL=new THREE.Vector3(),QM=new THREE.Quaternion(),V3=new THREE.Vector3(),V4=new THREE.Vector3();
-export function updateCam(dt: number){updateFade(dt);{const on=!!game.indoor&&game.mode==='play'&&!!game.me&&(game.P.eq==='camera'&&game.me.c.camT>2.1||!!game.me.sit&&!(game.hall&&game.hall.phase==='meet'));/* only once you look through the lens, or sit down (the seated camera sees all around) */for(const g of[game.roomG,game.hallG,game.shopG])if(g&&g.userData.shut)g.userData.shut.visible=on&&g.parent&&(g===(game.RM===HALLR?game.hallG:game.RM===SHOPR?game.shopG:game.roomG))}{const sh=!game.indoor;if(stage.sun.castShadow!==sh)stage.sun.castShadow=sh}/* no sun shadows inside homes (hamilton: glitchy) */if(game.me&&game.me.sit&&game.mode==='play'&&game.P.eq!=='camera'&&!(game.hall&&game.hall.phase==='meet')){seatCam(dt);return}if(game.indoor&&game.me&&game.mode==='play'&&game.P.eq!=='camera'&&!(game.hall&&game.hall.phase==='meet')){roomCam(dt);return}
+export function updateCam(dt: number){updateFade(dt);{const on=!!game.indoor&&game.mode==='play'&&!!game.me&&(game.P.eq==='camera'&&game.me.c.camT>2.1||!!game.me.sit&&!(game.hall&&game.hall.phase==='meet')&&camInRoom());/* only once you look through the lens, or sit down (the seated camera sees all around), and only once the camera is inside the room: while it glides down to your seat it would otherwise see the ceiling from outside */for(const g of[game.roomG,game.hallG,game.shopG])if(g&&g.userData.shut)g.userData.shut.visible=on&&g.parent&&(g===(game.RM===HALLR?game.hallG:game.RM===SHOPR?game.shopG:game.roomG))}{const sh=!game.indoor;if(stage.sun.castShadow!==sh)stage.sun.castShadow=sh}/* no sun shadows inside homes (hamilton: glitchy) */camPrev=camMode;camMode='';if(game.indoor&&game.me&&game.mode==='play'&&game.P.eq!=='camera'&&!(game.hall&&game.hall.phase==='meet')){indoorCam(dt);return}if(game.me&&game.me.sit&&game.mode==='play'&&game.P.eq!=='camera'&&!(game.hall&&game.hall.phase==='meet')){seatCam(dt);return}
  if(stage.cam.view&&stage.cam.view.enabled&&!(game.thomas&&game.thomas.talk>0)){stage.cam.clearViewOffset();if(game.thomas)game.thomas.camUp=0}/* talk shot shifts the picture down; undo it after */
  if(!Number.isFinite(stage.cam.position.x+stage.cam.position.y+stage.cam.position.z))stage.cam.position.set(0,30,58);/* never let a bad number blank the screen for good */
  if(game.mode==='maker'){if(view.maker)view.maker(stage.cam,dt);return}
@@ -102,12 +102,30 @@ export function followYaw(dt: number){const me=game.me!,vx=me.wx||0,vz=me.wz||0,
  let d=angWrap(Math.atan2(vx,-vz)-view.yaw);const back=Math.abs(d)>2.4;if(back){if(Math.abs(d)>2.8&&camF.tsg)d=camF.tsg*Math.abs(d);camF.tsg=camF.tsg||Math.sign(d)||1}else camF.tsg=0;
  const step=d*(1-Math.exp(-dt*.9*Math.min(1,spd/6))),cap=(back?.6:.9)*dt;view.yaw=angWrap(view.yaw+clamp(step,-cap,cap))}
 const LT=new THREE.Vector3(),LL=new THREE.Vector3();
-export function seatCam(dt: number){const sc=game.me!.sc||(game.me!.sc={a:0,p:0}),H=V2;game.me!.c.head.getWorldPosition(H);const a=game.me!.yaw+sc.a,fx=Math.sin(a),fz=Math.cos(a),rx=-Math.cos(a),rz=Math.sin(a);
- if(game.me!.sit&&game.me!.sit.lie){/* in bed: a soft high shot from the side of the bed, swung by the stick */const b=a+Math.PI/2;camT.set(H.x+Math.sin(b)*2.3,H.y+1.9+sc.p*1.4,H.z+Math.cos(b)*2.3);camL.set(H.x+fx*.6,H.y,H.z+fz*.6)}
- else{camT.set(H.x-fx*2.6+rx*1.15,H.y+.6+sc.p*1.2,H.z-fz*2.6+rz*1.15);
- camL.set(H.x+fx*5+rx*.9,H.y+.1-sc.p*2.2,H.z+fz*5+rz*.9)}
- if(game.indoor&&game.RM){const w=game.RM.W/2-.35,d=game.RM.D/2-.35;camT.x=clamp(camT.x,game.RM.x-w,game.RM.x+w);camT.z=clamp(camT.z,game.RM.z-d,game.RM.z+d+1.5);camT.y=Math.min(camT.y,game.RM.y+3.2)}
- stage.cam.position.lerp(camT,view.camSnap?1:1-Math.exp(-dt*5));view.camSnap=false;CL.lerp(camL,1-Math.exp(-dt*7));stage.cam.lookAt(CL);
+/** Where the seated camera wants to be (over your shoulder, or beside the bed), into T and L. */
+function seatShot(T: THREE.Vector3,L: THREE.Vector3){const sc=game.me!.sc||(game.me!.sc={a:0,p:0}),H=V2;game.me!.c.head.getWorldPosition(H);const a=game.me!.yaw+sc.a,fx=Math.sin(a),fz=Math.cos(a),rx=-Math.cos(a),rz=Math.sin(a);
+ if(game.me!.sit&&game.me!.sit.lie||!game.me!.sit&&SEAT.lie){/* in bed: a soft high shot from the side of the bed, swung by the stick */const b=a+Math.PI/2;T.set(H.x+Math.sin(b)*2.3,H.y+1.9+sc.p*1.4,H.z+Math.cos(b)*2.3);L.set(H.x+fx*.6,H.y,H.z+fz*.6)}
+ else{T.set(H.x-fx*2.6+rx*1.15,H.y+.6+sc.p*1.2,H.z-fz*2.6+rz*1.15);
+ L.set(H.x+fx*5+rx*.9,H.y+.1-sc.p*2.2,H.z+fz*5+rz*.9)}
+ if(game.me!.sit)SEAT.lie=!!game.me!.sit.lie;
+ if(game.indoor&&game.RM){const w=game.RM.W/2-.35,d=game.RM.D/2-.35;T.x=clamp(T.x,game.RM.x-w,game.RM.x+w);T.z=clamp(T.z,game.RM.z-d,game.RM.z+d+1.5);T.y=Math.min(T.y,game.RM.y+3.2)}}
+/** Where the room's fixed camera wants to be, into T and L. */
+function roomShot(T: THREE.Vector3,L: THREE.Vector3){const rx=game.me!.pos.x-game.RM!.x,k=game.RM===HALLR?.45:.3;T.set(game.RM!.x+rx*k,game.RM!.y+(game.RM!.camH||7.4),game.RM!.z+game.RM!.D/2+(game.RM!.camD||5.2));L.set(game.RM!.x+rx*k,game.RM!.y+.6,game.RM!.z+.4)}
+/** Is the camera itself inside the current room (below its ceiling, within its walls)? */
+function camInRoom(){const R=game.RM,c=stage.cam.position;return !!R&&Math.abs(c.x-R.x)<R.W/2-.1&&Math.abs(c.z-R.z)<R.D/2+.05&&c.y<R.y+3.3}
+let camMode='',camPrev='';const SEAT={k:0,lie:false},RT=new THREE.Vector3(),RL=new THREE.Vector3();
+/** Coming from another kind of shot: start the eased look point where the camera is actually looking, so it never swings in from a stale spot. */
+function syncLook(L: THREE.Vector3){stage.cam.getWorldDirection(V3);CL.copy(stage.cam.position).addScaledVector(V3,Math.max(1,stage.cam.position.distanceTo(L)))}
+/* sitting down and standing up indoors (hamilton: smoother): the room shot and the seated shot blend on one eased curve over about a second,
+   position and look together, so the camera glides down to your shoulder (and back up) instead of swooping and snapping */
+export function indoorCam(dt: number){camMode='in';const sit=!!game.me!.sit,snap=view.camSnap;if(camPrev!=='in')syncLook(camL);
+ SEAT.k=snap?(sit?1:0):clamp(SEAT.k+(sit?dt/1.1:-dt/.9),0,1);roomShot(camT,camL);
+ if(SEAT.k>0){seatShot(RT,RL);const e=sm(SEAT.k);camT.lerp(RT,e);camL.lerp(RL,e)}
+ const g=snap?1:1-Math.exp(-dt*7);stage.cam.position.lerp(camT,g);if(snap)CL.copy(camL);else CL.lerp(camL,g);view.camSnap=false;stage.cam.lookAt(CL);
+ if(Math.abs(stage.cam.fov-view.baseFov)>.01){stage.cam.fov=view.baseFov;stage.cam.updateProjectionMatrix()}if(stage.cam.view&&stage.cam.view.enabled)stage.cam.clearViewOffset()}
+/** Seated outdoors (a bench by the path): ease in from wherever the camera was. */
+export function seatCam(dt: number){camMode='seat';seatShot(camT,camL);if(camPrev!=='seat')syncLook(camL);SEAT.k=1;
+ stage.cam.position.lerp(camT,view.camSnap?1:1-Math.exp(-dt*3.5));view.camSnap=false;CL.lerp(camL,1-Math.exp(-dt*4));stage.cam.lookAt(CL);
  if(Math.abs(stage.cam.fov-view.baseFov)>.01){stage.cam.fov=view.baseFov;stage.cam.updateProjectionMatrix()}if(stage.cam.view&&stage.cam.view.enabled)stage.cam.clearViewOffset()}
 export const CM={still:0,d:0,k:0,i:0,dx:0,dz:0,nx:0,nz:1};
 export function camMods(dt: number,far: number,tp: number){const p=game.me!.pos,moving=Math.hypot(game.me!.wx||0,game.me!.wz||0)>.25||!!sticks.L&&Math.hypot(sticks.L.dx,sticks.L.dy)>8||game.me!.c.air>=0;
@@ -122,8 +140,7 @@ export function camMods(dt: number,far: number,tp: number){const p=game.me!.pos,
   camT.x=lerp(camT.x,mx+CM.nx*5.4,k);camT.y=lerp(camT.y,p.y+2.9,k);camT.z=lerp(camT.z,mz+CM.nz*5.4,k);camL.x=lerp(camL.x,mx,k);camL.y=lerp(camL.y,p.y+1.25,k);camL.z=lerp(camL.z,mz,k)}
  if(CM.k>.002&&game.dock){const k=sm(CM.k),ox=game.dock.c,oz=-game.dock.s;/* out along the dock, toward the open sea */
   const sx=-oz,sz=ox;camT.x=lerp(camT.x,p.x-ox*5.6+sx*.9,k);camT.y=lerp(camT.y,p.y+2.3,k);camT.z=lerp(camT.z,p.z-oz*5.6+sz*.9,k);camL.x=lerp(camL.x,p.x+ox*14,k);camL.y=lerp(camL.y,p.y+.8,k);/* tilted down ~20% of the screen (hamilton): more sea, less sky */camL.z=lerp(camL.z,p.z+oz*14,k)}}
-export function roomCam(dt: number){const rx=game.me!.pos.x-game.RM!.x,k=game.RM===HALLR?.45:.3;camT.set(game.RM!.x+rx*k,game.RM!.y+(game.RM!.camH||7.4),game.RM!.z+game.RM!.D/2+(game.RM!.camD||5.2));stage.cam.position.lerp(camT,view.camSnap?1:1-Math.exp(-dt*6));view.camSnap=false;camL.set(game.RM!.x+rx*k,game.RM!.y+.6,game.RM!.z+.4);stage.cam.lookAt(camL);
- if(Math.abs(stage.cam.fov-view.baseFov)>.01){stage.cam.fov=view.baseFov;stage.cam.updateProjectionMatrix()}if(stage.cam.view&&stage.cam.view.enabled)stage.cam.clearViewOffset()}
+export function roomCam(dt: number){indoorCam(dt)}
 export function hallCam(dt: number,snap?: boolean | undefined){const S=game.hall!.spot;if(S.in){game.hall!.orbit+=dt*.16;const sw=Math.sin(game.hall!.orbit);camT.set(HALLR.x+sw*2.4,HALLR.y+6.6+Math.sin(game.hall!.orbit*.7)*.3,HALLR.z+HALLR.D/2+3);if(snap){stage.cam.position.copy(camT)}else stage.cam.position.lerp(camT,1-Math.exp(-dt*1.6));camL.set(HALLR.x+sw*.8,HALLR.y+.9,HALLR.z-1.4);stage.cam.lookAt(camL);
   if(Math.abs(stage.cam.fov-view.baseFov)>.01){stage.cam.fov=view.baseFov;stage.cam.updateProjectionMatrix()}if(stage.cam.view&&stage.cam.view.enabled)stage.cam.clearViewOffset();return}game.hall!.orbit+=dt*.16;const ang=S.a+Math.sin(game.hall!.orbit)*1.05,R=11.5;/* sweeps back and forth around the crowd, the speaker in the middle */
  camT.set(S.x+Math.cos(ang)*R,4.6+Math.sin(game.hall!.orbit*.7)*.8,S.z+Math.sin(ang)*R);stage.cam.position.lerp(camT,1-Math.exp(-dt*1.6));camL.set(S.x+Math.cos(S.a)*1.2,1.3,S.z+Math.sin(S.a)*1.2);stage.cam.lookAt(camL)}

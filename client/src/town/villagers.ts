@@ -33,6 +33,7 @@ import { namePill, sayOver } from '../ui/chat';
 import { closeModals, openModal } from '../ui/modals';
 import { openDelBox } from '../flow/flow';
 import { isAdminMe, srv } from './roles';
+import { talkAt, bubbleMin } from '../camera/talkcam';
 
 const el = <K extends keyof HTMLElementTagNameMap>(t: K, cls = '', text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(t); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 const any = (a: string[]): string => a[Math.floor(Math.random() * a.length)];
@@ -222,8 +223,8 @@ export function villagersTick(dt: number): void {
     w.c.g.visible = true; w.c.g.position.copy(w.pos); w.c.g.rotation.y = w.yaw; if (Math.hypot(w.pos.x - cam.position.x, w.pos.z - cam.position.z) < 60) animChar(w.c, dt, moving, spd);
   }
   if (chat) {
-    const w = chat.w; V.set(w.pos.x, w.pos.y + 1.95 * (w.c.h || 1) * w.v.s, w.pos.z).project(cam); const b = $('#bubble'), n = b.offsetWidth, hx = (V.x * .5 + .5) * gW(), cx = clamp(hx, n / 2 + 14, gW() - n / 2 - 14);
-    b.style.left = cx + 'px'; b.style.top = Math.max(game.SAFE_T + 16 + b.offsetHeight, (-V.y * .5 + .5) * gH() - 6) + 'px'; b.style.setProperty('--tx', clamp(hx - (cx - n / 2), 26, n - 26) + 'px');
+    const w = chat.w; talkAt(V.set(w.pos.x, w.pos.y + 1.95 * (w.c.h || 1) * w.v.s, w.pos.z)).project(cam); const b = $('#bubble'), n = b.offsetWidth, hx = (V.x * .5 + .5) * gW(), cx = clamp(hx, n / 2 + 14, gW() - n / 2 - 14);
+    b.style.left = cx + 'px'; b.style.top = Math.max(bubbleMin(b), (-V.y * .5 + .5) * gH() - 6) + 'px'; b.style.setProperty('--tx', clamp(hx - (cx - n / 2), 26, n - 26) + 'px');
   }
 }
 
