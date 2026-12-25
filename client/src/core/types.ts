@@ -77,6 +77,8 @@ export interface Kit {
   finds?: Record<string, number>;
   /** how worn each weapon is (core/wear.ts) */
   wear?: Record<string, number[]>;
+  /** how many times each kind of weapon has been upgraded (core/rarity.ts) */
+  up?: Record<string, number>;
   /** the keys on your ring: name, colour and how many, by id (area/keyring.ts) */
   keys?: Record<string, { n: string; c: string; q: number }>;
 }

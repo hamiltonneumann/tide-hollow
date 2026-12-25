@@ -22,7 +22,8 @@ import type { Char } from '../core/types';
 import { poleMesh } from './fishing';
 import { jobOf, toolMesh } from './tools';
 import { poleOf } from '../core/fish';
-import { SW, swordPose, swordStance, swordOnBack, swordOnBack2, restPose, swordMesh, katanaMesh, greatswordMesh, cutlassMesh, setBlade, bowMesh, arrowMesh, bowPose, bowString, GUARD_POSE } from './sword';
+import { rankOf } from '../core/rarity';
+import { SW, swordPose, swordStance, swordOnBack, swordOnBack2, restPose, swordMesh, katanaMesh, greatswordMesh, cutlassMesh, setBlade, tintBlade, tintWeapons, bowMesh, arrowMesh, bowPose, bowString, GUARD_POSE } from './sword';
 
 export const HR=.42;
 export const TW=.5,TH=.45,TD=.43,EXX=.8,EXY=.86,EXZ=.82;
@@ -228,7 +229,7 @@ export function buildChar(a: any,name?: string | undefined): any{
  const swd=swordOnBack(lower,!!a.pack);swd.back.visible=!!a.sword;/* the sheath shows while you own a sword */
  const swd2=swordOnBack2(lower,!!a.pack);swd2.back.visible=!!a.dual;/* and a second, crossing it, for a pair of blades */
  addOutline(rig);shape.traverse((o: any)=>{if(o.isMesh&&o.material===hairM)o.castShadow=false});/* hair doesn't throw a shadow band across the printed face */
- const out: any={g,rig,lower,legs,arms,grip,handY:-.36,sword:swd.sword,swBack:swd.back,sword2:swd2.sword,swBack2:swd2.back,headY:head.position.y,head,tag,name:name||'',shirt:a.topC||'#ffc93c',faceSet:{m:{n:face,grin:grinF},make:(k: any)=>fm(k)},exprK:'n',mouthParts:[face],smileParts:[grinF],smileT:0,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};if(a.kat)setBlade(out,a.kat);return out;
+ const out: any={g,rig,lower,legs,arms,grip,handY:-.36,sword:swd.sword,swBack:swd.back,sword2:swd2.sword,swBack2:swd2.back,headY:head.position.y,head,tag,name:name||'',shirt:a.topC||'#ffc93c',faceSet:{m:{n:face,grin:grinF},make:(k: any)=>fm(k)},exprK:'n',mouthParts:[face],smileParts:[grinF],smileT:0,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};if(a.kat)setBlade(out,a.kat);if(a.rk>0)tintWeapons(out,rankOf(a.rk));return out;
 }
 export function buildOld(a: any,name: any){/* the first build; Thomas still uses it */
  const g=new THREE.Group(),rig=new THREE.Group(),lower=new THREE.Group();g.add(rig);rig.add(lower);
@@ -476,7 +477,7 @@ export function hardHat(){const g=new THREE.Group(),y=tm('#ffc93c'),yd=tm('#f2ae
 export function setHat(c: any,on: boolean){if(!!c.hat===on)return;if(c.hat){c.hat.parent&&c.hat.parent.remove(c.hat);c.hat=null;for(const o of c.hatHid||[])o.visible=true;c.hatHid=null}if(!on||!c.head)return;const sh=c.head.children[0]||c.head,h=hardHat();sh.add(h);addOutline(h);c.hat=h;
  /* hair bits on top of the head (spikes, buns) would poke through the hat: tuck them away while it's on */c.hatHid=c.hatBits?c.hatBits.slice():sh.children.slice(2).filter((o: any)=>(o.isMesh||o.userData.ear)&&o!==h&&!(o.material&&o.material.map)&&o.position.y>.2&&o.visible);for(const o of c.hatHid)o.visible=false}
 export function setHeld(c: Char,k: string | null | undefined){k=heldOf(k);setHat(c,k==='hammer'||k==='shovel');c.camT=0;c.camU=0;if(c.held){c.held.parent&&c.held.parent.remove(c.held);c.held=null}c.heldK=k||null;if(!k)return;
- const it=itemMesh(k);it.position.y=c.handY||-.43;(k==='bow'&&c.grip?c.grip[1]:c.grip?c.grip[0]:c.arms[0]).add(it);addOutline(it);c.held=it;c.bowU=0}/* the bow goes in the left hand */
+ const it=itemMesh(k);it.position.y=c.handY||-.43;(k==='bow'&&c.grip?c.grip[1]:c.grip?c.grip[0]:c.arms[0]).add(it);addOutline(it);if(k==='bow'&&c.rk)tintBlade(it,c.rk,true);c.held=it;c.bowU=0}/* the bow goes in the left hand */
 export const SIT_LIFT=.08;
 
 // main.ts adds film grain to every built character; imports can't be reassigned from outside,

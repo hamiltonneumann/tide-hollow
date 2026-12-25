@@ -34,6 +34,7 @@ describe('area documents', () => {
   });
   it('keeps no respawn, a respawn time and the enemy type', () => {
     expect(tidyFoe({ rs: 0, k: 'bow' })).toMatchObject({ rs: 0, k: 'bow' }); expect(tidyFoe({ rs: 300 }).rs).toBe(300); expect(tidyFoe({ coin: 120 }).coin).toBe(120); expect(tidyFoe({ coin: 9999 }).coin).toBe(200);
+    expect([0, 3, 4, '2', undefined].map(lv => tidyFoe({ lv }).lv)).toEqual([0, 3, undefined, undefined, undefined]); // how good its weapon is
     expect(['sword', 'dual', 'dagger', 'bow', 'random']).toContain(tidyFoe({ k: 'dragon' } as any).k);
   });
   it('holds to the limits', () => {
