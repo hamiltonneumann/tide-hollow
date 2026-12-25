@@ -16,6 +16,8 @@ import { showTitle, hideGameUI, startPlay } from '../flow/flow';
 import { closeModals } from '../ui/modals';
 import { makeMe } from '../entities/player';
 import { toSpawn } from '../world/grid';
+import { sailIn } from '../world/ship';
+import { dockObj, landing, type Landing } from '../area/landing';
 import { landY, isSwim } from '../world/terrain';
 import { toast } from '../entities/critters';
 import { buildChar, setHeld } from '../entities/character';
@@ -42,7 +44,9 @@ import { G } from '../world/terrain';
 import { groundUnder, sculpt, ramp, begin, settle, showAll, paintCells, paintAll, dig, dry, flood, steepness, levelFor, levelUnder, paintPaths, type LandTool, type WaterTool } from './terrain';
 import { el, button, buttons, slider, toggle, choose, text, number, lines, stepper, colour, palette, ask } from './ui';
 import { dropWaiting } from './thumbs';
+import { allShops, copyStaff, keepStaff, openUp, shopPanel, worksIn } from './shops';
 import { ACTS, HOLDS, jobOf } from '../entities/tools';
+import { tradeOf } from '../area/shops';
 import { smallTalk, type Talk } from '../area/talk';
 import { JOBS, DISHES, MERC_WK, MAX_WARES, MAX_STOPS, UP_STEP, buysFinds, legs, newWork, type Job, type Move, type Route, type Ware, type Work } from '../area/jobs';
 import { sendHome, myMerc } from '../area/merc';
@@ -117,7 +121,7 @@ function snap(prev: Snap | null): Snap {
 /** One finished change: remembered for undo, and saved in a moment. */
 function commit(): void {
   const n = snap(now); if (now && n.json === now.json && n.h === now.h && n.g === now.g && n.w === now.w) return;
-  if (now) { past.push(now); if (past.length > 80 * 96 / doc().n) past.shift(); } now = n; future = []; S.dirty = true; dirtyAt = performance.now(); topBar();
+  if (now) { past.push(now); if (past.length > 80 * 96 / doc().n) past.shift(); } now = n; future = []; S.dirty = true; dirtyAt = performance.now(); topBar(); portSoon();
 }
 function put(s: Snap): void {
   const d = JSON.parse(s.json); if (d.n !== doc().n) { build({ ...d, h: packHeights(s.h), g: packKinds(s.g), w: packWater(s.w) }); now = snap(null); S.dirty = true; dirtyAt = performance.now(); if (!still()) S.sel = null; topBar(); side(); return; } // it was another size then
@@ -129,7 +133,13 @@ const redo = () => { const s = future.pop(); if (s && now) { past.push(now); put
 /** Whether what was picked is still there. */
 const still = () => S.sel?.k === 'start' || (onGroup() ? members(S.sel!.i).length > 0 : !!selected());
 /** Shows a change to what's placed. */
-function changed(done = true): void { syncArea(); syncMarks(); if (done) commit(); }
+/* ---------- where the pirate ship ties up ---------- */
+const NO_PORT = 'The pirate ship can\'t get in here. It needs deep, open water by the shore: turn on the sea, or clear some space.';
+let port: Landing | null = null, portT: ReturnType<typeof setTimeout> | 0 = 0;
+function findPort(): Landing | null { return port = landing({ ...doc(), objs: placed() }, AREA.h); }
+/** Looks again once you've stopped changing things: the whole coast takes a moment to search. */
+function portSoon(): void { if (portT) clearTimeout(portT); portT = setTimeout(() => { portT = 0; if (game.mode !== 'maker' || !AREA.doc) return; const was = JSON.stringify(port); if (JSON.stringify(findPort()) !== was) { syncMarks(); if (S.tool === 'start' || S.sel?.k === 'start') side(); } }, 500); }
+function changed(done = true): void { keepStaff(doc()); syncArea(); syncMarks(); if (done) commit(); }
 
 /* ---------- saving ---------- */
 let dirtyAt = 0, saveMsg = '';
@@ -148,7 +158,8 @@ async function save(publish = false): Promise<boolean> {
   topBar(); return ok;
 }
 async function publish(): Promise<void> {
-  const c = await ask('Publish ' + doc().name + '?', doc().listed ? 'Players will see it on their Explore list and can walk in. Anyone inside the old version keeps it until they leave.' : 'It stays off the Explore list, so players only reach it through a door.', [{ t: 'Not yet' }, { t: 'Publish', cls: 'go' }]);
+  const port = findPort();
+  const c = await ask('Publish ' + doc().name + '?', doc().listed ? (port ? 'Sailor Sam will take players here. Anyone inside the old version keeps it until they leave.' : NO_PORT + ' Players will appear at the start instead.') : 'It stays off Sam\'s list, so players only reach it through a door.', [{ t: 'Not yet' }, { t: 'Publish', cls: 'go' }]);
   if (c === 1 && await save(true)) toast(doc().name + ' is live!'); else if (c === 1) toast('It could not be published. Try again.');
 }
 
@@ -201,7 +212,7 @@ function edit(id: string, rev: number, d: unknown, pub: Row['pub']): void {
   screen();
 }
 function build(d: unknown): void {
-  game.mode = 'maker'; game.island = null; AREA.lit = S.lit; loadIsland({ code: 'MAKER', name: 'Maker', seed: 1, items: [] }, true, { id: '', doc: d }); clearMarks(); syncMarks(); view.maker = camTick; view.focus = { x: C.x, y: 0, z: C.z };
+  game.mode = 'maker'; game.island = null; AREA.lit = S.lit; loadIsland({ code: 'MAKER', name: 'Maker', seed: 1, items: [] }, true, { id: '', doc: d }); findPort(); clearMarks(); syncMarks(); view.maker = camTick; view.focus = { x: C.x, y: 0, z: C.z };
   cam.near = .5; cam.far = 1100; cam.updateProjectionMatrix(); if (!ring.parent) scene.add(ring, dial, nose, joint); steepness(S.steep, scene);
 }
 
@@ -210,7 +221,7 @@ function test(here: boolean): void {
   dropTry();  const d = packed(); if (here) d.start = { x: C.x, z: C.z, r: Math.PI + C.yaw }; keepLocal(); testing = true; resetGot(); resetFinds(); ghostOff(); clearMarks(); ring.visible = false; steepness(false); AREA.lit = false; const realStart = { ...doc().start };
   root!.innerHTML = ''; root!.append(button('Back to building', stop, 'mkc sky')); (root!.lastChild as HTMLElement).id = 'mkPlay'; view.maker = null; view.focus = null; lens();
   game.island = null; loadIsland({ code: 'MAKER', name: d.name, seed: 1, items: [] }, false, { id: '', doc: d, test: true }); AREA.leave = stop; game.party = [{ id: game.P.id, you: true } as any]; view.camSnap = true;
-  makeMe(); toSpawn(); startPlay();
+  AREA.bySea = !here; makeMe(); toSpawn(); if (!sailIn(startPlay)) startPlay();
   const P = game.P as any, hired = P.merc; P.merc = null; gainCoins(Math.max(0, 1000 - (P.coins || 0))); if (!bagOf().some(k => k === 'sword')) takeItem('sword'); /* something to try the shops and the enemies with */
   function stop(): void {
     if (P.merc) sendHome(); P.merc = hired;
@@ -345,8 +356,10 @@ function addObj(x: number, z: number): AreaObj | null {
   const nature = ['nature', 'rocks'].includes(catalogue()[S.item].cat) && S.vary, o: AreaObj = { i: newId(), k: S.item, x: snapTo(x), z: snapTo(z) };
   const r = nature ? Math.random() * 6.28 : S.rot, s = nature ? S.scale * (.82 + Math.random() * .4) : S.scale; if (r) o.r = Math.round(r * 100) / 100; if (s !== 1) o.s = clamp(Math.round(s * 100) / 100, .3, 4); if (S.color) o.c = S.color; if (catalogue()[S.item].text) o.t = 'Hello!';
   if (!S.spray) { const q = joinFor(o); if (q) clip(o, q); }
-  doc().objs.push(o); return o;
+  doc().objs.push(o); if (!S.spray) openUp(KEEP, o); return o;
 }
+/** What the shop panels need from here (shops.ts). */
+const KEEP = { doc: () => doc(), max: () => max(), now: (f: () => void) => now1(f), select: (s: { k: 'obj' | 'npc'; i: string }) => select(s) };
 function tap(g: { x: number; y: number }, p: THREE.Vector3 | null): void {
   if (S.route) { const o = selected() as (Item & Route) | null; if (o && o.i === S.route) { if (p) addStop(o, p); return; } S.route = ''; }
   if (S.tool === 'water') { if (p) { if (flood(p.x, p.z, S.fill)) { settle(); commit(); } else toast(S.fill < .1 ? 'Raise the water level first' : 'The water would run off the edge. Tap inside a hollow or a valley.'); } return; }
@@ -390,9 +403,9 @@ function moveTo(x: number, z: number): void {
 }
 function remove(): void { if (!S.sel || S.sel.k === 'start' || S.tool === 'build') return; if (onGroup()) { const g = S.sel.i; doc().objs = doc().objs.filter(o => o.g !== g); S.sel = null; changed(); side(); return; } const l = listOf(S.sel.k), i = l.findIndex(o => o.i === S.sel!.i); if (i >= 0) l.splice(i, 1); S.sel = null; changed(); side(); }
 function duplicate(): void {
-  if (S.sel && onGroup()) { const l = members(S.sel.i), g = newId(); if (S.tool === 'build') return; if (placed().length + l.length > max().objs) { toast('There\'s no room for another'); return; } const q = grab(S.sel.i); doc().objs.push(...l.map(o => ({ ...JSON.parse(JSON.stringify(o)), i: newId(), g }))); const n = grab(g); rigid(n, Math.min(q.far * 2 + 1, 30), 0, 0); S.sel = { k: 'grp', i: g }; changed(); side(); return; }
+  if (S.sel && onGroup()) { const l = members(S.sel.i), g = newId(); if (S.tool === 'build') return; if (placed().length + l.length > max().objs) { toast('There\'s no room for another'); return; } const q = grab(S.sel.i); for (const o of l) { const c = { ...JSON.parse(JSON.stringify(o)), i: newId(), g }; doc().objs.push(c); copyStaff(KEEP, o, c); } const n = grab(g); rigid(n, Math.min(q.far * 2 + 1, 30), 0, 0); S.sel = { k: 'grp', i: g }; changed(); side(); return; }
   const o = selected(); if (!o || !S.sel) return; const e = reach(doc().n), l = listOf(S.sel.k), cap = ({ obj: max().objs, foe: max().spawns, npc: max().npcs, door: max().doors, chest: max().chests, zone: max().zones, find: max().finds } as any)[S.sel.k]; if (l.length >= cap) { toast('There\'s no room for another'); return; }
-  const n = { ...JSON.parse(JSON.stringify(o)), i: newId(), x: clamp(o.x + 1.5, -e, e), z: clamp(o.z + 1, -e, e) }; if (n.path) for (const p of n.path) { p.x = clamp(p.x + 1.5, -e, e); p.z = clamp(p.z + 1, -e, e); } (l as any[]).push(n); S.sel = { k: S.sel.k, i: n.i }; changed(); side();
+  const n = { ...JSON.parse(JSON.stringify(o)), i: newId(), x: clamp(o.x + 1.5, -e, e), z: clamp(o.z + 1, -e, e) }; if (n.path) for (const p of n.path) { p.x = clamp(p.x + 1.5, -e, e); p.z = clamp(p.z + 1, -e, e); } (l as any[]).push(n); if (S.sel.k === 'obj') copyStaff(KEEP, o as AreaObj, n); S.sel = { k: S.sel.k, i: n.i }; changed(); side();
 }
 function spin(by: number): void { if (onGroup()) { const q = grab(S.sel!.i); rigid(q, 0, 0, by * Math.PI / 12); shift(true); if (S.tool !== 'build') commit(); syncMarks(); side(); return; } const step = S.snap ? Math.PI / 4 : Math.PI / 12, o: any = S.sel && S.sel.k === 'start' ? doc().start : selected(); if (S.tool === 'place') { S.rot = (S.rot + by * step) % (Math.PI * 2); ghostKey = ''; side(); } else if (o && 'r' in o || S.sel?.k === 'obj') { o.r = Math.round((((o.r || 0) + by * step) % (Math.PI * 2)) * 100) / 100; changed(); side(); } }
 function grow(by: number): void {
@@ -551,6 +564,7 @@ function syncMarks(): void {
     const wk = f.k === 'random' ? 'sword' : f.k, fit = foeFit(wk, f.fit), c = buildChar({ ...foeCols(wearOutfit(randomApp(Math.random, f.race), fit, WEAPON_ACCENT[wk]), f.col, fit), kat: SPECIAL_BLADES.includes(wk) ? wk : '', sword: wk !== 'bow', dual: wk === 'dual', brows: 'mad' }, ''); if (wk === 'bow') setHeld(c, 'bow'); c.g.scale.setScalar(f.size); g.add(c.g, circle((f.n > 1 ? f.rad : 0) + (f.mv === 'path' ? .8 : f.mv === 'auto' ? 3.5 : f.walk), '#ff5d6c')); if (S.sel && S.sel.i === f.i) g.add(circle(f.see, '#ffc93c'));
   }, 0, f.y);
   { const s = doc().start; mark('start', s.x, s.z, 'Players start here', 'start', 2.4, g => { const p = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.2, 8), new THREE.MeshBasicMaterial({ color: '#3a2342' })), f = new THREE.Mesh(new THREE.ConeGeometry(.3, .8, 4), new THREE.MeshBasicMaterial({ color: '#ff6b5b' })), a = new THREE.Mesh(new THREE.ConeGeometry(.3, .7, 3), new THREE.MeshBasicMaterial({ color: '#ffc93c' })); p.position.y = 1.1; f.position.set(.4, 1.9, 0); f.rotation.z = -Math.PI / 2; a.position.set(0, .15, .9); a.rotation.x = Math.PI / 2; g.add(p, f, a, circle(.7, '#ff6b5b')); }, s.r); }
+  if (port) { const o = dockObj(port); mark('port', o.x, o.z, 'The pirate ship ties up here', 'port' + port.own, 2, g => { if (!port!.own) g.add(new THREE.Mesh(new THREE.BoxGeometry(16, .12, 3), new THREE.MeshBasicMaterial({ color: '#ffc93c', transparent: true, opacity: .45 }))); }, port.r, Math.max(0, .4 - landY(o.x, o.z))); }
   for (const z of doc().zones) { const look = { heal: ['#5fe39a', 'Healing spot'], peace: ['#ffffff', 'No weapons'], title: ['#7cc0ff', 'Title: ' + (z.text || '...')] }[z.k]; mark(z.i, z.x, z.z, look[1], z.k + z.rad, 1.3, g => { const o = new THREE.Mesh(new THREE.OctahedronGeometry(.35), new THREE.MeshBasicMaterial({ color: look[0] })); o.position.y = .9; g.add(o, circle(z.rad, look[0])); }); }
   for (const q of doc().finds) mark(q.i, q.x, q.z, findKind(q.k) + ' ×' + q.n, 'find' + q.rad, 1.3, g => { const o = new THREE.Mesh(new THREE.OctahedronGeometry(.3), new THREE.MeshBasicMaterial({ color: '#ff9fb2' })); o.position.y = .8; g.add(o, circle(Math.max(.6, q.rad), '#ff9fb2')); });
   for (const d of doc().doors) mark(d.i, d.x, d.z, (d.name || 'Door') + (d.to ? '' : ' (goes nowhere yet)'), d.look, d.look === 'none' ? 1.4 : 3.6, g => { if (d.look === 'none') { const o = new THREE.Mesh(new THREE.OctahedronGeometry(.35), new THREE.MeshBasicMaterial({ color: '#8f6bff' })); o.position.y = .9; g.add(o); } });
@@ -597,7 +611,7 @@ function side(): void {
   else if (S.tool === 'build') buildPanel(b);
   else if (onGroup() && S.sel) { title = 'Build'; groupPanel(b); b.append(buttons([{ t: 'Copy it', fn: duplicate }, { t: 'Delete', cls: 'hot', fn: remove }])); }
   else if (o && S.sel) { title = S.sel.k === 'obj' ? catalogue()[(o as AreaObj).k]?.n || 'Object' : { foe: 'Enemies', npc: 'Person', door: 'Door', chest: 'Chest', zone: 'Zone', find: 'Treasures to find' }[S.sel.k as string]!; ({ obj: objPanel, foe: foePanel, npc: npcPanel, door: doorPanel, chest: chestPanel, zone: zonePanel, find: findPanel } as any)[S.sel.k](b, o); b.append(buttons([{ t: 'Copy it', fn: duplicate }, { t: 'Delete', cls: 'hot', fn: remove }])); }
-  else if (S.tool === 'start' || S.sel?.k === 'start') { title = 'Player start'; const s = doc().start; b.append(el('p', '', 'Tap the ground to choose where players arrive, and where they wake up after being knocked out.'), slider('Facing', 0, 6.28, .05, ((s.r % 6.283) + 6.283) % 6.283, v => { s.r = v; syncMarks(); }, commit, deg)); }
+  else if (S.tool === 'start' || S.sel?.k === 'start') { title = 'Player start'; const s = doc().start; b.append(el('p', '', 'Tap the ground to choose where players wake up after being knocked out, and where doors bring them.'), el('p', '', port ? 'They arrive on the pirate ship. It ties up at ' + (port.own ? 'the dock nearest here.' : 'a dock of its own, on the nearest shore. Place a Dock yourself to choose where.') : NO_PORT + ' Until then, players arrive here.'), slider('Facing', 0, 6.28, .05, ((s.r % 6.283) + 6.283) % 6.283, v => { s.r = v; syncMarks(); }, commit, deg)); }
   else toolPanel(b);
   sideEl.innerHTML = ''; const h = el('header'), shut = sideEl.classList.contains('shut'); h.append(el('h3', '', title), button(shut ? 'Show' : 'Hide', () => { sideEl.classList.toggle('shut'); side(); })); sideEl.append(h, b); const k = title + S.cat + (S.sel ? S.sel.i : ''); sideEl.dataset.k = k; if (was === k) b.scrollTop = top;
 }
@@ -648,7 +662,7 @@ const facing = (o: any) => slider('Turned', 0, 6.28, .05, (((o.r || 0) % 6.283) 
 const joinToggle = () => toggle('Click pieces together', S.join, v => { S.join = v; });
 function objPanel(b: HTMLElement, o: AreaObj): void {
   const p = catalogue()[o.k]; if (p?.text) b.append(text('What it says', o.t || '', 80, v => { o.t = v; }, '', () => changed()));
-  if (JOINTS[o.k]) b.append(joinToggle()); b.append(facing(o)); if (o.k !== 'o_bridge') b.append(slider('Size', .3, 4, .05, o.s || 1, v => set(() => { o.s = v; }), fix, x1)); b.append(slider('Height off the ground', -3, 15, .1, o.y || 0, v => set(() => { o.y = v; }), fix, m1)); if (p?.c) b.append(colour('Colour', o.c || p.c, c => now1(() => { o.c = c; }))); if (hasDoor(o.k)) { b.append(choose('Its door leads to', [['', 'Nowhere, it\'s just for show'], ...wayList()], o.to || '', v => now1(() => { if (v) o.to = v; else { delete o.to; delete o.l; } }))); if (o.to) lockPanel(b, o); } if (GATES[o.k]) lockPanel(b, o); if (canPeel(o.k)) b.append(toggle('Peeling paint', !!o.w, v => now1(() => { if (v) o.w = true; else delete o.w; })));
+  if (JOINTS[o.k]) b.append(joinToggle()); b.append(facing(o)); if (o.k !== 'o_bridge') b.append(slider('Size', .3, 4, .05, o.s || 1, v => set(() => { o.s = v; }), fix, x1)); b.append(slider('Height off the ground', -3, 15, .1, o.y || 0, v => set(() => { o.y = v; }), fix, m1)); if (p?.c) b.append(colour('Colour', o.c || p.c, c => now1(() => { o.c = c; }))); shopPanel(KEEP, b, o); if (hasDoor(o.k) && !tradeOf(o.k) && !doc().npcs.some(n => n.in === o.i)) { b.append(choose('Its door leads to', [['', 'Nowhere, it\'s just for show'], ...wayList()], o.to || '', v => now1(() => { if (v) o.to = v; else { delete o.to; delete o.l; } }))); if (o.to) lockPanel(b, o); } if (GATES[o.k]) lockPanel(b, o); if (canPeel(o.k)) b.append(toggle('Peeling paint', !!o.w, v => now1(() => { if (v) o.w = true; else delete o.w; })));
 }
 /** How high a person or an enemy stands: on a roof, a stump, a wall. */
 function highPanel(b: HTMLElement, o: AreaFoe | AreaNpc, live: (f: () => void) => void, done: () => void, now: (f: () => void) => void): void {
@@ -703,7 +717,7 @@ function lockPanel(b: HTMLElement, o: { l?: Lock }): void {
 const wayList = (): [string, string][] => [['home', 'The player\'s island'], ...rows.filter(r => r.id !== S.id).map(r => [r.id, r.name + (r.pub ? '' : ' (not published yet)')] as [string, string])];
 const priceOf = (w: Work, k: string) => w.wares.find(q => q.k === k)?.p;
 function jobPanel(b: HTMLElement, d: AreaNpc): void {
-  b.append(choose('Purpose', JOBS.map(j => [j.k, j.n + ': ' + j.d.toLowerCase()]), d.work?.job || '', v => now1(() => { d.work = v ? newWork(v as Job) : undefined; }))); const w = d.work; if (!w) return;
+  b.append(choose('Purpose', JOBS.map(j => [j.k, j.n + ': ' + j.d.toLowerCase()]), d.work?.job || '', v => now1(() => { d.work = v ? newWork(v as Job) : undefined; if (!v) delete d.in; }))); const w = d.work; if (!w) return;
   const nr = (label: string, k: 'fee' | 'mins' | 'up' | 'upMax' | 'fix' | 'hp' | 'dmg', lo: number, hi: number) => number(label, w[k], lo, hi, v => { w[k] = Math.round(v); changed(); });
   if (w.job === 'shop') {
     warePanel(b, 'Sells', w.wares, [...GOODS, ...keyRows()], k => ({ k, p: fishPrice(k) || findPrice(k) || poleOf(k)?.p || (keyId(k) ? 50 : 25) }));
@@ -743,7 +757,7 @@ function npcPanel(b: HTMLElement, d: AreaNpc): void {
   const a = d.app = npcApp(d), R = raceOf(a.race), human = R.k === 'human', step = (label: string, names: string[], k: string) => { if (names.length > 1) b.append(stepper(label, names, Math.max(0, a[k] | 0), i => now1(() => { a[k] = i; }))); };
   const by = (label: string, ids: string[], names: string[], k: string) => b.append(stepper(label, names, Math.max(0, ids.indexOf(a[k])), i => now1(() => { a[k] = ids[i]; }))), cap = (t: string) => t[0].toUpperCase() + t.slice(1);
   b.append(text('Name', d.name, 20, v => { d.name = v || 'Islander'; }, '', () => changed())); talkPanel(b, d);
-  jobPanel(b, d);
+  jobPanel(b, d); worksIn(KEEP, b, d);
   b.append(choose('What they do', [['stand', 'Stand still'], ['walk', 'Walk about'], ['sit', 'Sit (on a seat if one is close)'], ['wave', 'Wave'], ['dance', 'Dance'], ...ACTS.map(a => [a.k, a.n] as [string, string])], d.act, v => now1(() => { d.act = v as AreaNpc['act']; }))); if (d.act === 'walk') movePanel(b, d, 'rad', true, now1); else b.append(facing(d)); if (jobOf(d.act)?.tip) b.append(el('p', '', jobOf(d.act)!.tip!));
   b.append(choose('In their hand', HOLDS, d.hold || '', v => now1(() => { if (v) d.hold = v; else delete d.hold; }))); if (d.act === 'walk') b.append(toggle('Goes into deep water', !!d.wet, v => now1(() => { if (v) d.wet = true; else delete d.wet; })), el('p', '', d.wet ? 'They\'ll swim if they wander into it.' : 'They keep out of the water, unless you draw their path through it.'));
   if (d.act !== 'sit') highPanel(b, d, f => { f(); syncArea(); syncDial(); }, () => commit(), now1);
@@ -792,7 +806,7 @@ async function bigger(n: number): Promise<void> {
 }
 function areaPanel(b: HTMLElement): void {
   const d = doc(), clock = (v: number) => v < 0 ? 'Real time' : ((Math.floor(v / 60) + 11) % 12 + 1) + ':' + String(v % 60).padStart(2, '0') + (v < 720 ? ' am' : ' pm');
-  b.append(text('Name', d.name, 28, v => { d.name = v || 'New area'; }, '', () => { commit(); topBar(); }), text('One line about it', d.blurb, 90, v => { d.blurb = v; }, 'A quiet wood with something hiding in it', commit)); sizePanel(b); edgePanel(b);
+  b.append(text('Name', d.name, 28, v => { d.name = v || 'New area'; }, '', () => { commit(); topBar(); }), text('One line about it', d.blurb, 90, v => { d.blurb = v; }, 'A quiet wood with something hiding in it', commit)); sizePanel(b); edgePanel(b); allShops(KEEP, b);
   b.append(toggle('On players\' Explore list', d.listed, v => { d.listed = v; commit(); }), toggle('Stop the clock', d.time >= 0, v => { d.time = v ? 720 : -1; commit(); side(); })); if (d.time >= 0) b.append(slider('Time of day', 0, 1430, 10, d.time, v => { d.time = v; }, commit, clock));
   b.append(choose('Weather', [['', 'Whatever it really is'], ['sunny', 'Sunny'], ['cloudy', 'Cloudy'], ['rain', 'Rain'], ['storm', 'Storm'], ['fog', 'Fog']], d.sky, v => { d.sky = v as AreaDoc['sky']; commit(); }), toggle('Always daylight while I build', S.lit, v => { S.lit = AREA.lit = v; }), toggle('Water glows at night', !!d.glow, v => { if (v) d.glow = true; else delete d.glow; commit(); if (v && S.lit) toast('Turn off "Always daylight while I build" and set a night time to see it'); }), counts());
   if (S.pub) { b.append(el('h4', '', 'Earlier versions'), el('p', '', 'Every time you publish, that version is kept (the last 10).'), button('Show them', async () => { try { const v: number[] = await api('versions', { id: S.id }), c = await ask('Bring back a version', 'It opens as your draft. Players keep what\'s live until you publish.', [...v.slice(0, 10).map(t => ({ t: new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) })), { t: 'Cancel' }]); if (c >= 0 && c < Math.min(10, v.length)) { const r = await api('restore', { id: S.id, at: v[c] }); edit(S.id, S.rev, r.doc, S.pub); S.dirty = true; dirtyAt = performance.now(); topBar(); } } catch (e: any) { toast('Could not load them: ' + e.message); } })); }

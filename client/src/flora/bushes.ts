@@ -56,7 +56,7 @@ export function plantBushes(seed: number): void {
 /** Shows the bushes whose spots are still free. */
 export function showBushes(list: Block[]): void {
   if (!meshes.length) {
-    const mat = floraMat({ wind: .16, windH: 1.2, leaf: .8 }, 0xffffff, 1.15);
+    const mat = floraMat({ wind: .16, windH: 1.2, leaf: .8, sight: true }, 0xffffff, 1.15);
     for (const v of [0, 1]) {
       const m = new THREE.InstancedMesh(bushGeometry(700 + v * 31), mat, ROOM_FOR);
       m.setColorAt(0, new THREE.Color()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false;

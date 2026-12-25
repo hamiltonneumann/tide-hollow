@@ -1,0 +1,149 @@
+// Whatever stands between the camera and you turns see-through (hamilton: always, gradual, intentional): each thing slowly
+// dissolves to a sprinkle of dots, and back once you're out from behind it.
+// - In an area its neighbours thin out with it, less the further they are from the line of sight, so a hedge opens softly
+//   around you instead of losing one bamboo.
+// - Trees, homes and the town hall go by how near the line of sight they stand; everything placed in an area goes by its
+//   real shape (sightgrid.ts), so a gate you can see through stays solid and a wall that hides you doesn't.
+// - Bushes are drawn all at once, so they thin out in their shader instead (SIGHT in flora/shader.ts).
+// - What you're standing on stays: only the part of it above your feet fades, so a deck or a floor never goes.
+import * as THREE from 'three';
+import { game } from '../core/state';
+import { stage } from '../render/stage';
+import { DOTS, SIGHT } from '../flora/shader';
+import { MOOR, shipY } from '../world/moor';
+import { allHomes } from '../town/roles';
+import { AREA, type Live } from '../area/state';
+import { live } from '../area/build';
+import { view } from './view';
+import { gridOf, meets, type SightGrid } from './sightgrid';
+
+/** How much of a thing is left once it's out of the way, and how many seconds that takes: for what hides you, and for its neighbours and coming back. */
+const LO = .28, TIME = .65, SOFT = 1.1;
+/** How far to each side of you the neighbours thin out too (metres), and how far each ring of them goes, against 1 for what hides you. */
+const RINGS: [number, number][] = [[1.1, .75], [2.1, .5], [3.2, .28]];
+/** Bigger than this (half its longer side) and it's a building, which only goes when it hides you itself. */
+const NEIGHBOUR = 2.6;
+
+/* ---------- materials that dissolve in dots ---------- */
+const DROP = 'if(opacity<.995&&vFadeY>uFrom&&flB2(.5*gl_FragCoord.xy)*.25+flB2(gl_FragCoord.xy)+.03125>opacity)discard;';
+/** A copy of a material that can dissolve. Dots instead of blending, so the inside of a building never shows through its
+    walls and ten bamboos in a row fade as well as one. Only what's above `from` goes. */
+function dotted(m: any, from: { value: number }): any {
+  if (m.isShaderMaterial) { // the ink outline
+    const f = m.clone(); f.uniforms = { ...m.uniforms, opacity: { value: 1 }, uFrom: from };
+    f.vertexShader = 'varying float vFadeY;\n' + m.vertexShader.replace(/}\s*$/, 'vFadeY=(modelMatrix*vec4(position,1.)).y;}');
+    f.fragmentShader = 'uniform float opacity,uFrom;varying float vFadeY;\n' + DOTS + m.fragmentShader.replace('void main(){', 'void main(){' + DROP); return f;
+  }
+  const f = m.clone(); if (f.userData.dither) return f; // plants bring their own (flora/shader.ts)
+  if (m.transparent) { f.depthWrite = false; return f; } // glass, water and glows are see-through already: they just get fainter
+  f.userData.dither = true; const was = m.onBeforeCompile;
+  f.customProgramCacheKey = () => m.customProgramCacheKey() + '|dots';
+  f.onBeforeCompile = (sh: any, r: any) => {
+    was.call(m, sh, r); sh.uniforms.uFrom = from;
+    sh.vertexShader = 'varying float vFadeY;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvFadeY=(modelMatrix*vec4(transformed,1.)).y;');
+    sh.fragmentShader = 'uniform float uFrom;varying float vFadeY;\n' + DOTS + sh.fragmentShader.replace('#include <clipping_planes_fragment>', DROP).replace('vec4( diffuse, opacity )', 'vec4( diffuse, 1. )');
+  };
+  return f;
+}
+
+/* ---------- fading one thing ---------- */
+interface Part { o: any; m0: any; ms: { m: any; m0: any; op: number }[] }
+interface Fade { k: number; /** how far it's going: 0 is solid, 1 all the way */ to: number; rest: number; /** it fades from this height up */ from: { value: number }; parts: Part[] }
+const fades = new Map<THREE.Object3D, Fade>();
+/** Is it fading, or faded? Then it's drawn by itself, not in a batch with others like it (area/play.ts). */
+export const isFading = (g: THREE.Object3D): boolean => fades.has(g);
+function begin(g: THREE.Object3D): Fade {
+  const parts: Part[] = [], from = { value: -1e9 };
+  g.traverse((o: any) => {
+    if (!o.isMesh || !o.userData.isOl && o.material.isShaderMaterial) return; // a doorway's haze stays: it's mist already
+    const m0 = o.material, ms = [m0].flat().map((m: any) => ({ m: dotted(m, from), m0: m, op: m.opacity ?? 1 })); o.material = Array.isArray(m0) ? ms.map(q => q.m) : ms[0].m; parts.push({ o, m0, ms });
+  });
+  return { k: 0, to: 1, rest: 0, from, parts };
+}
+function end(f: Fade): void { for (const p of f.parts) { for (const q of p.ms) q.m.dispose(); p.o.material = p.m0; } }
+function apply(f: Fade): void {
+  const a = 1 - (1 - LO) * f.k * f.k * (3 - 2 * f.k);
+  for (const p of f.parts) for (const { m, m0, op } of p.ms) { m.opacity = op * a; if (m.uniforms) m.uniforms.opacity.value = a; else if (m0.color) m.color.copy(m0.color); } // lamps and windows keep changing with the hour
+}
+
+/* ---------- what's in the way ---------- */
+/** Is something r wide, standing at x, z, on the line from C to T (seen from above)? */
+function beside(C: THREE.Vector3, T: THREE.Vector3, x: number, z: number, r: number): boolean {
+  const dx = T.x - C.x, dz = T.z - C.z, L = dx * dx + dz * dz || 1, t = ((x - C.x) * dx + (z - C.z) * dz) / L;
+  return t > 0 && t < .97 && Math.hypot(C.x + dx * t - x, C.z + dz * t - z) < r;
+}
+const grids = new WeakMap<THREE.BufferGeometry, SightGrid>(), INV = new THREE.Matrix4(), A = new THREE.Vector3(), B = new THREE.Vector3(), BALL = new THREE.Sphere(), UP = new THREE.Vector3();
+/** Does any part of this thing cut one of the lines from the camera to these spots? Or will it in a moment, the way you're
+    running (go)? Then it can be out of the way by the time you're behind it. */
+function hides(g: THREE.Object3D, C: THREE.Vector3, spots: THREE.Vector3[], go: THREE.Vector3 | null): boolean {
+  let hit = false; g.updateWorldMatrix(true, true);
+  g.traverse((o: any) => {
+    if (hit || !o.isMesh || o.userData.isOl || !o.visible) return; const mt = [o.material].flat()[0]; if (mt.isShaderMaterial || mt.transparent && (fades.has(g) ? 1 : mt.opacity) < .4) return; // mist and faint glows hide nobody; falling water does
+    const geo = o.geometry; if (!geo.boundingSphere) geo.computeBoundingSphere(); BALL.copy(geo.boundingSphere).applyMatrix4(o.matrixWorld); if (BALL.radius < .3) return; // too small to hide anyone
+    let s = grids.get(geo); if (!s) grids.set(geo, s = gridOf(geo)); INV.copy(o.matrixWorld).invert();
+    for (const ahead of go ? [null, go] : [null]) {
+      A.copy(C); if (ahead) A.add(ahead); A.applyMatrix4(INV);
+      for (const p of spots) { B.copy(p); if (ahead) B.add(ahead); if (meets(s, A, B.applyMatrix4(INV))) { hit = true; return; } }
+    }
+  });
+  return hit;
+}
+const DOWN = [new THREE.Vector3()];
+/** Is there some of it right under these feet? */
+const under = (g: THREE.Object3D, p: THREE.Vector3): boolean => { DOWN[0].set(p.x, p.y - .5, p.z); return hides(g, UP.set(p.x, p.y + .4, p.z), DOWN, null); };
+/** Never see-through: they lie flat or are walked over, or are nothing but specks. */
+const STAYS = new Set(['o_bridge', 'petals', 'dock', 'fishdock', 'drawbridge']);
+const SPOTS = Array.from({ length: 5 }, () => new THREE.Vector3());
+/** The spots on someone that ought to be in view: hips, head, and an elbow either side as the camera sees them. */
+function body(C: THREE.Vector3, p: { x: number; y: number; z: number }, from: number): void {
+  const d = Math.hypot(p.x - C.x, p.z - C.z) || 1, sx = (p.z - C.z) / d * .32, sz = -(p.x - C.x) / d * .32;
+  SPOTS[from].set(p.x, p.y + .6, p.z); SPOTS[from + 1].set(p.x, p.y + 1.3, p.z); if (from) return;
+  SPOTS[2].set(p.x + sx, p.y + .95, p.z + sz); SPOTS[3].set(p.x - sx, p.y + .95, p.z - sz);
+}
+
+const GO = new THREE.Vector3(), want = new Map<THREE.Object3D, number>(), RING = Array.from({ length: 4 }, () => new THREE.Vector3()), spots: THREE.Vector3[] = []; let next = 0;
+function look(): void {
+  want.clear(); const me = game.me; if (!me || game.mode !== 'play') return;
+  const C = stage.cam.position, p = me.pos, T = game.thomas && game.thomas.talk > 0 ? game.thomas.pos : null; // during a talk, Thomas too
+  if (C.distanceTo(p) < 2) return; // through the lens
+  const round = (g: any, x: number, z: number, r: number, lens = false) => { if (g && (beside(C, p, x, z, r) || T && beside(C, T, x, z, r) || lens && Math.hypot(C.x - x, C.z - z) < r + 2.6)) want.set(g, 1); };
+  for (const t of game.trees) if (Math.abs(t.x - p.x) < 30 && Math.abs(t.z - p.z) < 30) round(t.g, t.x, t.z, t.crown || 1.7, !!t.lod); // a big crown right under the lens hides half the picture
+  // aboard the ship, or with the camera over its deck, its sails would fill the picture (not in a cutscene, which wants them)
+  if (MOOR.rig && !view.film && (shipY(p.x, p.z) != null || Math.hypot(C.x - MOOR.x, C.z - MOOR.z) < 8 || beside(C, p, MOOR.x, MOOR.z, 3))) want.set(MOOR.rig, 1);
+  if (!AREA.on) {
+    for (const h of allHomes()) round(h.g, h.x, h.z, 2.4);
+    if (game.townhall) round(game.townhall.g, game.townhall.x, game.townhall.z, 4.3);
+    for (const o of game.objList) if (o.d.k === 'lamp') round(o.g, o.d.x, o.d.z, .75); // on an island only tall things fade (hamilton): fountains, bridges and fences stay solid
+    return;
+  }
+  spots.length = 0; body(C, p, 0); spots.push(SPOTS[0], SPOTS[1], SPOTS[2], SPOTS[3]);
+  if (view.lock) { const y = (view.lock as any).y ?? p.y; SPOTS[4].set(view.lock.x, y + 1.1, view.lock.z); spots.push(SPOTS[4]); } // and whoever you're fighting
+  const go = Math.hypot(me.wx || 0, me.wz || 0) > 1 ? GO.set(me.wx || 0, 0, me.wz || 0).multiplyScalar(.6) : null; if (go) go.clampLength(0, 4);
+  const rest: THREE.Object3D[] = []; let any = false;
+  for (const L of live.values()) if (near(L, C, p)) { if (hides(L.g, C, spots, go)) { want.set(L.g, 1); any = true; } else if (L.wide! < NEIGHBOUR) rest.push(L.g); }
+  if (!any) return; // nothing hides you: a gate you're standing in stays whole
+  const d = Math.hypot(p.x - C.x, p.z - C.z) || 1, sx = (p.z - C.z) / d, sz = -(p.x - C.x) / d;
+  for (const [out, k] of RINGS) {
+    [-1, 1].forEach((e, i) => { RING[i * 2].set(p.x + sx * out * e, p.y + .6, p.z + sz * out * e); RING[i * 2 + 1].copy(RING[i * 2]).setY(p.y + 1.3); });
+    for (const g of rest) if (!want.has(g) && hides(g, C, RING, go)) want.set(g, k);
+  }
+}
+/** Worth a closer look: a placed thing whose middle is near enough to the line of sight. */
+function near(L: Live, C: THREE.Vector3, p: THREE.Vector3): boolean {
+  if (L.kind === 'npc' || L.kind === 'zone' || L.tree || L.wide == null || STAYS.has(L.k!)) return false;
+  const { x, z } = L.g.position, r = L.wide * 1.5 + 4; // wide is half of the longer side, and a corner sticks out further; the rest is room for neighbours and for running
+  if (Math.abs(x - p.x) > 30 + r || Math.abs(z - p.z) > 30 + r) return false;
+  return beside(C, p, x, z, r) || Math.hypot(x - p.x, z - p.z) < r || Math.hypot(x - C.x, z - C.z) < r || !!view.lock && beside(C, view.lock as THREE.Vector3, x, z, r);
+}
+
+/** Every frame, before the camera moves. */
+export function updateFade(dt: number): void {
+  dt = Math.min(.1, dt || .016); const me = game.me, on = !!me && game.mode === 'play';
+  if ((next -= dt) <= 0 || !on) { next = .08; look(); for (const [g, k] of want) { let f = fades.get(g); if (!f) fades.set(g, f = begin(g)); f.to = k; f.rest = .2; } if (on && AREA.on) for (const [g, f] of fades) f.from.value = under(g, me.pos) ? me.pos.y + .25 : -1e9; }
+  if (on) { SIGHT.uEye.value.copy(stage.cam.position); SIGHT.uMe.value.set(me.pos.x, me.pos.y + .8, me.pos.z); } SIGHT.uSeeOn.value = on && !game.indoor ? 1 : 0;
+  for (const [g, f] of fades) {
+    if (!want.has(g) && (f.rest -= dt) <= 0) f.to = 0; // a moment's patience, so running past a row of posts doesn't flicker
+    const step = dt / (f.to === 1 ? TIME : SOFT); if (f.k > f.to) f.k = Math.max(f.to, f.k - step); else if (g.visible) f.k = Math.min(f.to, f.k + step); // still in a batch: it starts once it's drawn by itself
+    if (!f.to && f.k <= 0 || !g.parent) { end(f); fades.delete(g); } else apply(f);
+  }
+}

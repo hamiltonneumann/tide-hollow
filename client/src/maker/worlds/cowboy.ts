@@ -2,7 +2,7 @@
 import { World, need, pay, sells, drop, DIRT, GRASS, SAND, ROCK, type P2 } from './kit';
 
 export function cowboy(): World {
-  const w = new World('ww', 'Wild West', 'Chase the Diablo gang from Dusty Gulch to the gold of Thunder Mesa', { top: 20, topG: SAND, road: DIRT, sky: 'sunny' }, 1881);
+  const w = new World('ww', 'Wild West', 'Chase the Diablo gang from Dusty Gulch to the gold of Thunder Mesa', { style: 'cowboy', top: 20, topG: SAND, road: DIRT, sky: 'sunny' }, 1881);
   const land = w.area('Driftwood Beach', -148, 98, 16, 21, .5, SAND, 2), hub = w.area('Dusty Gulch', -60, 96, 52, 45, 1.4, SAND), ranch = w.area('Cactus Ranch', 56, 112, 47, 41, 1.6, SAND), mine = w.area('Gold Mine', 118, 10, 45, 44, 2.4, ROCK, 6), canyon = w.area('Rattlesnake Canyon', 10, -2, 47, 37, 2, SAND, 7);
   const hide = w.area('Bandit Hideout', -112, -16, 48, 41, 2.4, DIRT, 6), ghost = w.area('Ghost Town', -88, -126, 58, 37, 3, DIRT, 4), mesa = w.area('Thunder Mesa', 88, -114, 62, 44, 9, SAND, 4), oasis = w.area('Secret Oasis', 137, 132, 25, 27, 10, GRASS, 3);
   const pMine: [P2, P2] = [[82, 86], [104, 44]], pCan: [P2, P2] = [[-42, 58], [-12, 24]], pHide: [P2, P2] = [[-32, -6], [-70, -12]], pGho: [P2, P2] = [[-108, -52], [-96, -96]], pMesa: [P2, P2] = [[-34, -124], [34, -118]];
