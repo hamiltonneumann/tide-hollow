@@ -18,8 +18,9 @@ test('fireflies come out at night, not by day or in the rain, and the camera hol
   await sky(23, 1); await expect.poll(async () => (await flies()).out, { timeout: 90_000 }).toBe(0);
   // standing on the dock: where the camera is, from you, doesn't change
   await sky(12, 0); await stand(page, 'dock'); const from = () => page.evaluate(() => { const D = (window as any).thDebug, p = D.game.me.pos, c = D.cam.position; return [c.x - p.x, c.y - p.y, c.z - p.z]; });
-  let was = await from(); await expect.poll(async () => { const n = await from(), d = Math.hypot(...n.map((v, i) => v - was[i])); was = n; return d; }, { timeout: 60_000, intervals: [1000] }).toBeLessThan(.02);
-  const t = () => page.evaluate(() => (window as any).thDebug.game.T), t0 = await t(); await expect.poll(async () => await t() - t0, { timeout: 90_000 }).toBeGreaterThan(5);
+  // let it catch up with the jump to the dock first, by the game's own clock: on a slow machine two looks can land on the same frame, and it seems still before it has moved
+  const t = () => page.evaluate(() => (window as any).thDebug.game.T), pass = async (s: number) => { const t0 = await t(); await expect.poll(async () => await t() - t0, { timeout: 90_000 }).toBeGreaterThan(s); };
+  await pass(3); const was = await from(); await pass(5);
   const now = await from(); expect(Math.hypot(...now.map((v, i) => v - was[i]))).toBeLessThan(.15);
   expect(errors).toEqual([]); await ctx.close();
 });
