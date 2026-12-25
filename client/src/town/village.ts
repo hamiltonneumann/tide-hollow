@@ -81,7 +81,8 @@ const voice = (n: LiveNpc) => ({ id: n.id, name: n.d.name, app: n.d.app, c: n.c,
 function staffPost(dt: number): void {
   const p = postHere(), v = p && Object.values(folk()).find(q => q.job === p && !isHired(q.id)) || null;
   if (keeper && keeper.id !== v?.id) shutOff(keeper); if (!p || !v) return;
-  if (!keeper) { const s = POST[p].at(); stand(v, { i: v.id, x: s.x, z: s.z, r: 0, name: v.name, app: v.app, say: [], act: 'stand', rad: 0, gift: '', size: v.s }); keeper!.yaw = s.yaw; if (!game.hall) greet(WORK_LINES[p].hello); }
+  if (!keeper) { const s = POST[p].at(); stand(v, { i: v.id, x: s.x, z: s.z, r: 0, y: .42 / v.s, name: v.name, app: v.app, say: [], act: 'stand', rad: 0, gift: '', size: v.s }); // on a step, so you can see them over the counter
+    keeper!.yaw = s.yaw; if (!game.hall) greet(WORK_LINES[p].hello); }
   const n = keeper!, me = game.me!, near = !game.hall && Math.hypot(n.pos.x - me.pos.x, n.pos.z - me.pos.z) < 5;
   n.yaw = turnTo(n.yaw, near ? Math.atan2(me.pos.x - n.pos.x, me.pos.z - n.pos.z) : POST[p].at().yaw, dt * 6); n.c.g.rotation.y = n.yaw; animChar(n.c, dt, false, 0);
 }
