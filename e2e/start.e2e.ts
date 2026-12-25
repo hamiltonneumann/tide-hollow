@@ -85,3 +85,21 @@ test('an island from before keeps its dock, its ship and its player', async ({ b
   const s = await see(page); expect([s.mode, s.dock, s.moored]).toEqual(['play', true, true]);
   expect(errors).toEqual([]); await ctx.close();
 });
+
+test('a new island starts with nothing on your back, whatever you carried on the last one', async ({ browser }) => {
+  test.setTimeout(300_000);
+  const { ctx, page, errors } = await start(browser, 'Starter');
+  const back = () => page.evaluate(() => { const g = (window as any).thDebug.game; return [g.mode, !!g.me?.c.swBack.visible, !!g.P.app.sword, !!g.A?.sword].join(); });
+  const begin = async () => { await page.click('#bNew'); await page.locator('#bCreate').click(); await expect(page.locator('#skip')).toBeVisible({ timeout: 60_000 }); };
+  const play = async () => { await page.locator('#skip').click(); await expect(page.locator('#custom')).toBeVisible({ timeout: 60_000 }); };
+  const done = async () => { await page.click('#cDone'); await expect(page.locator('#custom')).toBeHidden({ timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 }); };
+  await begin(); expect(await back()).toBe('intro,false,false,false'); await play(); await done();
+  // a cutlass, as Sam gives it: now it shows
+  await page.evaluate(() => { (window as any).thDebug.game.P.inv[0] = 'cutlass'; }); await expect.poll(back).toMatch(/^play,true,true/);
+  await page.locator('[data-go="leave"]').first().dispatchEvent('click'); await page.click('#bLeave');
+  // the next island: gone on the beach, in the creator, and after it
+  await begin(); expect(await back()).toMatch(/^intro,false,false/); await play(); expect(await back()).toBe('custom,false,false,false');
+  await page.screenshot({ path: 'test-results/start-creator.png' });
+  await done(); expect(await back()).toMatch(/^play,false,false/);
+  expect(errors).toEqual([]); await ctx.close();
+});
