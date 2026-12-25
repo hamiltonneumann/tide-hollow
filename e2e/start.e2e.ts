@@ -67,8 +67,9 @@ test('a new player wakes on the beach, meets Thomas, learns to build, and makes 
     for (let x = -14; x <= 14; x++) for (let z = -14; z <= 14; z++) if (clear(x, z) > best) { best = clear(x, z); at = [x, z]; }
     for (const t of [...g.trees]) if (Math.abs(t.x - at[0]) < 6 && Math.abs(t.z - at[1]) < 9) { g.trees.splice(g.trees.indexOf(t), 1); const i = g.colliders.indexOf(t); if (i >= 0) g.colliders.splice(i, 1); }
     (window as any).__spot = at; g.me.pos.x = at[0]; g.me.pos.z = at[1] + 6; g.me.wx = g.me.wz = 0; });
-  const [hx, hz] = await page.evaluate(() => (window as any).__spot as number[]);
+  let [hx, hz] = await page.evaluate(() => (window as any).__spot as number[]);
   await buildAt(page, hx, hz); await expect.poll(() => page.evaluate(() => !!(window as any).thDebug.game.civic.th)).toBe(true);
+  [hx, hz] = await page.evaluate(() => { const t = (window as any).thDebug.game.townhall; return [t.x, t.z]; }); // where it really went: a click while the camera is still rising can land a step or two away
   // learning to build: no dock until something has been made with a permit
   expect(await hearThomas(page)).toContain('practise building'); expect((await see(page)).inv).not.toContain('dock');
   expect(await hearThomas(page)).toContain('Take a permit'); expect((await see(page)).inv).not.toContain('dock');
