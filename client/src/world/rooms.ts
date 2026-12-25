@@ -2,9 +2,10 @@
 import * as THREE from 'three';
 import { mulberry, $, esc, clamp, hash, lerp } from '../core/util';
 import { tm, mesh, addOutline } from '../render/materials';
-import { FB, fGrain, placeFurn, furnTexture, fPut, fCanvas } from '../render/furniture';
+import { FB, FC, fGrain, placeFurn, furnTexture, fPut, fCanvas } from '../render/furniture';
 import { game } from '../core/state';
-import { ROOM, HALLR, groundY } from './terrain';
+import { ROOM, HALLR, SHOPR, groundY } from './terrain';
+import { AREA } from '../area/state';
 import { scene, cam, R } from '../render/scene';
 import { tapSound, placeSound, doorSound, shutterSound } from '../audio/sound';
 import { saveLocalCivic } from './permits';
@@ -18,6 +19,7 @@ import { fixApp } from '../entities/appearance';
 import { save } from '../save/profile';
 import { islandG } from './island';
 import { gp } from '../core/keys';
+import { flagCloth, flagMat } from './flag';
 import { equip, toggleBag } from '../ui/inventory';
 import { friends, fmtSeen } from '../ui/passport';
 import { toast } from '../entities/critters';
@@ -72,6 +74,15 @@ export function standUp(){if(!game.me||!game.me.sit)return;const p=game.me.sit;g
    back wall: stage + lectern, the island's own map framed between two banners. right: the permit desk (walk up to it for the town hall menu).
    left: notice board, bookshelf. middle: a round rug and benches facing the stage. Pendant lamps, tall windows, plants. */
 export const HALL_DESK={x:4.9,z:-1.4};
+/* the easel with the island's flag on it: walk up to paint (hamilton 2026-12-24) */
+export const HALL_EASEL={x:5.9,z:3.3};
+function hallFlags(g: THREE.Group,D: number,cols: any[]){
+ for(const s of[-1,1]){const q=new THREE.Group();q.position.set(s*3.15-.95,3.8,-D/2+.22);g.add(q);const f=flagCloth(1.9,1.27);f.position.y=-.02;q.add(f);fPut(q,FC(.04,.04,2.2,8),'#8b5a3c',.95,.02,0,{rz:Math.PI/2});for(const e of[-.18,2.08])fPut(q,new THREE.SphereGeometry(.07,8,6),'#ffc93c',e,.02,0)}
+ const e=new THREE.Group(),wd='#a8703f';e.position.set(HALL_EASEL.x,0,HALL_EASEL.z);e.rotation.y=-Math.PI/2;g.add(e);
+ for(const s of[-1,1])fPut(e,FB(.09,2.5,.09),wd,s*.62,1.22,-.12,{rx:-.14});fPut(e,FB(.09,2.3,.09),wd,0,1.1,-.62,{rx:.28});fPut(e,FB(1.9,.09,.24),wd,0,.86,.12);
+ const b=new THREE.Group();b.position.set(0,1.52,.08);b.rotation.x=-.14;e.add(b);fPut(b,FB(1.92,1.32,.06),'#fffaf0',0,0,0);const p=new THREE.Mesh(new THREE.PlaneGeometry(1.74,1.16),flagMat());p.position.z=.04;p.userData.noFelt=true;p.castShadow=false;b.add(p);
+ ['#d9443b','#ffc93c','#5b8def','#2ec4b6'].forEach((c,i)=>{const x=-.72+i*.2;fPut(e,FC(.07,.06,.12,10),'#fffaf0',x,.96,.14);fPut(e,FC(.055,.055,.02,10),c,x,1.02,.14,{cast:false})});
+ for(const z of[-.6,0,.6])cols.push({x:HALLR.x+HALL_EASEL.x+.15,z:HALLR.z+HALL_EASEL.z+z,r:.42})}
 /* the island's name, woven into the welcome mat (hamilton: put the island name inside) */
 export let hallMat: any=null;
 export function matText(x: CanvasRenderingContext2D,w: number,h: number){x.clearRect(0,0,w,h);const nm=((game.island&&game.island.name)||'Our island').toUpperCase();x.fillStyle='#fffaf0';x.textAlign='center';x.textBaseline='middle';
@@ -108,7 +119,7 @@ export const HALL_LAYOUT=(W: number,D: number,H: number): any[][]=>[
  ['column',-W/2+.45,-D/2+.45],['column',W/2-.45,-D/2+.45],['column',-W/2+.45,D/2-.6],['column',W/2-.45,D/2-.6],
  ['window',-W/2+.02,-3.7,Math.PI/2,{y:2.3}],['window',-W/2+.02,3.1,Math.PI/2,{y:2.3}],['window',W/2-.02,-2.6,-Math.PI/2,{y:2.3}],['window',W/2-.02,1.6,-Math.PI/2,{y:2.3}],
  ['stage',0,-D/2+1.3],['lectern',0,-D/2+1.6,0,{y:.4,s:.7}],
- ['frame',0,-D/2+.02,0,{y:2.75,map:'hallMap'}],['banner',-3.1,-D/2+.04,0,{y:3.85,color:'#3fb3a6'}],['banner',3.1,-D/2+.04,0,{y:3.85,color:'#e8705b'}],
+ ['frame',0,-D/2+.02,0,{y:2.75,map:'hallMap'}],/* the island's flags hang either side (buildHall) */
  ['permitDesk',HALL_DESK.x,HALL_DESK.z],['noticeBoard',-W/2+.03,HALL_BOARD_Z,Math.PI/2,{y:2.05,tex:'hallBoard'}],['bookshelf',-5.4,-D/2+.45],['tallClock',5.6,-D/2+.4],
  ['roundRug',-.3,1.3],...[-.6,1.2,3].flatMap(z=>[['bench',-2.9,z],['bench',2.1,z]]),
  ['plant',-7.1,4.9],['plant',7.1,4.9],['plant',-3.9,-D/2+.7,0,{s:.9}],['plant',3.9,-D/2+.7,0,{s:.9}],['plant',7.05,-.1,0,{s:.85}],
@@ -131,6 +142,7 @@ export function buildHall(){if(game.hallG)return game.hallG;const g=new THREE.Gr
  wall(W+.24,0,-D/2-.12,0);wall(D,-W/2-.12,0,Math.PI/2);wall(D,W/2+.12,0,-Math.PI/2);g.userData.shut=roomShut(g,wall,W,D,H,R0.door,'#f6ead4');for(const s of[-1,1])fPut(g,FB(W/2-R0.door-.2,.4,.24),'#5f8f8a',s*(W/4+R0.door/2+.1),.2,D/2+.12,{cast:false});
  hallMap=fCanvas(512,366,(x: CanvasRenderingContext2D,w: number,h: number)=>{x.fillStyle='#f3e2b8';x.fillRect(0,0,w,h)},0);hallMat=fCanvas(640,250,matText,0);hallBoard=fCanvas(416,288,boardDraw,0);
  for(const[id,x,z,ry,o]of HALL_LAYOUT(W,D,H)){const op={...(o||{})};if(op.map==='hallMap')op.map=hallMap;if(op.tex==='hallMat')op.tex=hallMat;if(op.tex==='hallBoard')op.tex=hallBoard;const p=placeFurn(g,id,x,z,ry||0,op);if(op.s){p.obj.scale.setScalar(op.s);for(const c of p.cols)c.r*=op.s}cols.push(...p.cols)}
+ hallFlags(g,D,cols);
  for(const[x,z]of[[-3,0],[3,0]]){const pl=new THREE.PointLight(0xffe2b0,.42,18,1.5);pl.position.set(x,H-1.3,z);g.add(pl)}
  furnTexture(g);const v=new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshBasicMaterial({color:0x1d1320}));v.rotation.x=-Math.PI/2;v.position.y=-.32;v.userData.noFelt=true;g.add(v);
  addOutline(g);g.userData.shut.visible=false;scene.add(g);game.hallG=g;game.hallCols=cols;return g}
@@ -145,15 +157,17 @@ export function enterHome(h: TownHall | null){if(game.indoor||!game.me)return;if
  doorSound();fadeSwap(()=>enterNow(h))}
 /* players see each other indoors (hamilton): each room has a small key (town hall 1, a home = its owner's id hashed), sent with fx 11.
    Indoors, moves go out room-local (Int16 can't hold x 1000); receivers put them back in that room's space and show the player only if they're in the same room */
-export function roomKey(h: any){if(!h)return 0;if(h.townhall)return 1;let id=Object.keys(game.houses).find(k=>game.houses[k]===h);if(!id){const n=Object.keys(game.npcHouses).find(k=>game.npcHouses[k]===h);id=n?'npc:'+n:'x'}return 2+(hash('room:'+id)%30000)}
-export const roomOf=(k: number)=>k===1?HALLR:ROOM;
+export function roomKey(h: any){if(!h)return 0;if(h.townhall)return 1;if(h.shop)return 2+(hash('shop:'+h.shop)%30000);let id=Object.keys(game.houses).find(k=>game.houses[k]===h);if(!id){const n=Object.keys(game.npcHouses).find(k=>game.npcHouses[k]===h);id=n?'npc:'+n:'x'}return 2+(hash('room:'+id)%30000)}
+export const roomOf=(k: number)=>k===1?HALLR:AREA.on?SHOPR:ROOM;
 export function botRoomVis(b: Member){b.c.g.visible=(b.room|0)===(game.indoor?roomKey(game.indoor.h):0)}
 /* same room (or both outside) */
 export function botsRoomVis(){for(const b of game.bots)if(b.net)botRoomVis(b)}
-export function enterNow(h: any){game.RM=h.townhall?HALLR:ROOM;if(h.townhall){buildHall();localNpcNote();hallMapRefresh();for(const c of game.hallCols)if(!game.colliders.includes(c))game.colliders.push(c)}else buildRoom();roomDecor(h.townhall?null:h);game.indoor={h,back:{x:game.me!.pos.x,z:game.me!.pos.z}};game.me!.pos.set(game.RM.x,game.RM.y,game.RM.z+game.RM.D/2-1.6);game.me!.yaw=Math.PI;game.me!.wx=game.me!.wz=0;game.me!.by=undefined;game.me!.sit=null;camF.on=false;view.camSnap=true;
+export function enterNow(h: any){game.RM=h.townhall?HALLR:ROOM;if(h.townhall){buildHall();localNpcNote();hallMapRefresh();for(const c of game.hallCols)if(!game.colliders.includes(c))game.colliders.push(c)}else buildRoom();roomDecor(h.townhall?null:h);moveIn(h,game.RM)}
+/* you're in: just inside the door, looking at the room */
+export function moveIn(h: any,R0: any){game.RM=R0;game.indoor={h,back:{x:game.me!.pos.x,z:game.me!.pos.z}};game.me!.pos.set(R0.x,R0.y,R0.z+R0.D/2-1.6);game.me!.yaw=Math.PI;game.me!.wx=game.me!.wz=0;game.me!.by=undefined;game.me!.sit=null;camF.on=false;view.camSnap=true;
   document.documentElement.classList.add('indoor');NET.fx(11,roomKey(h));NET.last.t=0;botsRoomVis()}
-export function leaveHome(now?: boolean,quiet?: boolean){if(!game.indoor)return;if(game.me)game.me.sit=null;if(!now)doorSound();const h=game.indoor.h,go=()=>{const r=h.rot||0;game.indoor=null;roomDecor(null);document.documentElement.classList.remove('indoor');for(const c of game.hallCols){const i=game.colliders.indexOf(c);if(i>=0)game.colliders.splice(i,1)}game.RM=ROOM;
-  if(game.me){const od=h.townhall?3.6:2.6;game.me.pos.set(h.x+Math.sin(r)*od,0,h.z+Math.cos(r)*od);game.me.pos.y=groundY(game.me.pos.x,game.me.pos.z);game.me.yaw=r;game.me.wx=game.me.wz=0;game.me.by=undefined;camF.on=false;view.camSnap=true}if(!quiet)NET.fx(11,0);NET.last.t=0;botsRoomVis()};now?go():fadeSwap(go)}
+export function leaveHome(now?: boolean,quiet?: boolean){if(!game.indoor)return;if(game.me)game.me.sit=null;if(!now)doorSound();const h=game.indoor.h as any,go=()=>{if(!game.indoor||game.indoor.h!==h)return;const r=h.rot||0;game.indoor=null;if(h.left)h.left();roomDecor(null);document.documentElement.classList.remove('indoor');for(const c of game.hallCols){const i=game.colliders.indexOf(c);if(i>=0)game.colliders.splice(i,1)}game.RM=ROOM;
+  if(game.me){const od=h.out??(h.townhall?3.6:2.6);game.me.pos.set(h.x+Math.sin(r)*od,0,h.z+Math.cos(r)*od);game.me.pos.y=groundY(game.me.pos.x,game.me.pos.z);game.me.yaw=r;game.me.wx=game.me.wz=0;game.me.by=undefined;camF.on=false;view.camSnap=true}if(!quiet)NET.fx(11,0);NET.last.t=0;botsRoomVis()};now?go():fadeSwap(go)}
 export function roomTick(){if(game.indoor&&game.me&&game.mode==='play'&&game.me.pos.z-game.RM!.z>game.RM!.D/2+.15&&!game.indoor.leaving){game.indoor.leaving=true;leaveHome()}}
 /* seated: over the right shoulder, swung around by the walk keys / stick (me.sc), kept inside the room */
 

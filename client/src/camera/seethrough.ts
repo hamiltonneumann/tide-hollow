@@ -108,12 +108,12 @@ function look(): void {
   if (C.distanceTo(p) < 2) return; // through the lens
   const round = (g: any, x: number, z: number, r: number, lens = false) => { if (g && (beside(C, p, x, z, r) || T && beside(C, T, x, z, r) || lens && Math.hypot(C.x - x, C.z - z) < r + 2.6)) want.set(g, 1); };
   for (const t of game.trees) if (Math.abs(t.x - p.x) < 30 && Math.abs(t.z - p.z) < 30) round(t.g, t.x, t.z, t.crown || 1.7, !!t.lod); // a big crown right under the lens hides half the picture
+  // aboard the ship, or with the camera over its deck, its sails would fill the picture (not in a cutscene, which wants them)
+  if (MOOR.rig && !view.film && (shipY(p.x, p.z) != null || Math.hypot(C.x - MOOR.x, C.z - MOOR.z) < 8 || beside(C, p, MOOR.x, MOOR.z, 3))) want.set(MOOR.rig, 1);
   if (!AREA.on) {
     for (const h of allHomes()) round(h.g, h.x, h.z, 2.4);
     if (game.townhall) round(game.townhall.g, game.townhall.x, game.townhall.z, 4.3);
     for (const o of game.objList) if (o.d.k === 'lamp') round(o.g, o.d.x, o.d.z, .75); // on an island only tall things fade (hamilton): fountains, bridges and fences stay solid
-    // aboard the ship, or with the camera over its deck, its sails would fill the picture
-    if (MOOR.rig && (shipY(p.x, p.z) != null || Math.hypot(C.x - MOOR.x, C.z - MOOR.z) < 8 || beside(C, p, MOOR.x, MOOR.z, 3))) want.set(MOOR.rig, 1);
     return;
   }
   spots.length = 0; body(C, p, 0); spots.push(SPOTS[0], SPOTS[1], SPOTS[2], SPOTS[3]);

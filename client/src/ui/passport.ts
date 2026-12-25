@@ -1,4 +1,5 @@
 /* The passport (phase 2 split from main.ts, code moved verbatim): tap a name at the top. */
+import { openFinds } from '../area/finds';
 import { openKeys } from '../area/keyring';
 import { openBasket } from '../entities/fishing';
 import * as THREE from 'three';
@@ -75,7 +76,7 @@ function aimFill(){const el=$<HTMLInputElement>('#setAim');const lo=+el.min,hi=+
 $<HTMLInputElement>('#setAim').addEventListener('input',e=>{const v=+(e.target as HTMLInputElement).value;game.P.set.aim=v;$('#setAimV').textContent=v.toFixed(1)+'x';aimFill();store.set('th_player',game.P)});
 $('#setSound').onchange=e=>{game.P.set.sound=(e.target as HTMLInputElement).checked;store.set('th_player',game.P);if(game.P.set.sound)tapSound()};
 $('#setBag').onchange=e=>{game.P.set.keepBag=(e.target as HTMLInputElement).checked;store.set('th_player',game.P)};
-export function bagPick(k: string | null | undefined){if(k==='basket'){toggleBag(false);openBasket();return}if(k==='keys'){toggleBag(false);openKeys();return}equip(k);if(!game.P.set.keepBag&&bagOpen)toggleBag(false)}
+export function bagPick(k: string | null | undefined){if(k==='basket'){toggleBag(false);openBasket();return}if(k==='finds'){toggleBag(false);openFinds();return}if(k==='keys'){toggleBag(false);openKeys();return}equip(k);if(!game.P.set.keepBag&&bagOpen)toggleBag(false)}
 export function openMine(){const m=game.party.find(p=>p.you);if(m&&game.mode==='play')openPassport(m.id)}
 /* the mayor renames their home island */
 $('#pHomeEdit').onclick=()=>{const h=myHomeIsland();if(!h)return;$('#pHome').classList.add('hide');$('#pHomeEdit').classList.add('hide');const f=$('#pHomeForm'),i=$<HTMLInputElement>('#pHomeIn');f.classList.remove('hide');i.value=h.name||'';i.focus();i.select()};

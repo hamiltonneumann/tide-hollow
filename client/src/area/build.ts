@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { game } from '../core/state';
 import { mulberry, hash } from '../core/util';
 import { GN, GO } from '../world/ground';
-import { landY } from '../world/terrain';
+import { groundY, landY } from '../world/terrain';
 import { islandG, setDockPose, water, WU } from '../world/island';
 import { NIGHT, WATER_FN, waterLight } from '../render/night';
 import { makeGrid, makeTerrain, tree, palm, areaGrid, areaHeights, gPaint } from '../world/grid';
@@ -29,6 +29,8 @@ import { clearBatches } from './batch';
 import { BOATS } from './boatkinds';
 import { catalogue, propMesh, type Prop } from './props';
 import { BARRIER } from './joins';
+import { isShop } from './indoors';
+import { roomSpot } from './shoproom';
 import { GATES, frontOf, hasDoor, haze, lockMesh } from './ways';
 
 export const live = new Map<string, Live>();
@@ -103,8 +105,8 @@ function makeObj(o: AreaObj, p: Prop): Live | null {
   const decks = (p.deck ? [p.deck].flat() : []).map(d => { const [a, b] = at(d.x || 0, d.z || 0), t = rot + (d.r || 0), dk: Deck = { x: a, z: b, c: Math.cos(t), s: Math.sin(t), hu: d.hu * s, hv: d.hv * s, y0: 0, y1: 0 }; AREA.decks.push(dk); return { d, dk }; });
   L.g = g; L.solid = solid; g.updateMatrixWorld(true); { const b = new THREE.Box3().setFromObject(g); L.r = b.isEmpty() ? 1 : b.getSize(new THREE.Vector3()).length() / 2; }
   L.seat = () => { const y = restY(o.k, o.x, o.z, up); g.position.y = y; for (const { d, dk } of decks) { dk.y0 = y + d.y0 * s; dk.y1 = y + d.y1 * s; } };
-  const gate = !!GATES[o.k] && !!o.l, door = hasDoor(o.k) && !!o.to; // a building's lock only matters once its door leads somewhere
-  if (gate || door) { const [a, b] = at(0, gate ? 0 : frontOf(o.k).stand); L.way = { o, gate, x: a, z: b }; if (o.l) addLock(L, o.l, { k: o.k }, o.x, o.z, rot, s); }
+  const gate = !!GATES[o.k] && !!o.l, door = hasDoor(o.k); // where its door leads, or whether anyone works inside, is looked up when someone comes near
+  if (gate || door) { const [a, b] = at(0, gate ? 0 : frontOf(o.k).stand); L.way = { o, gate, x: a, z: b }; if (o.l && (gate || o.to || isShop(o))) addLock(L, o.l, { k: o.k }, o.x, o.z, rot, s); }
   if (p.tick) L.tick = t => p.tick!(g, t); L.batch = !p.tick && !p.text && !BOATS[o.k] && !L.lock; rest(g);
   L.gone = () => { islandG.remove(g); for (const q of [...cols, ...(L.lock?.cols || [])]) drop(game.colliders, q); for (const { dk } of decks) drop(AREA.decks, dk); if (seats.length) game.seatSpots = game.seatSpots.filter(q => q.room !== g); };
   return L;
@@ -113,15 +115,16 @@ function makeObj(o: AreaObj, p: Prop): Live | null {
 /* ---------- people ---------- */
 export const npcApp = (d: AreaNpc): any => fixApp({ ...randomApp(mulberry(hash(d.i))), ...d.app });
 function makeNpc(d: AreaNpc): LiveNpc {
+  if (d.in) d = roomSpot(d, AREA.doc!);
   const c = slimChar(buildChar(npcApp(d), d.name)), pos = new THREE.Vector3(d.x, 0, d.z);
   c.g.scale.setScalar(d.size); scene.add(c.g);
   // someone sitting takes the chair or bench they were put next to
   const spot = d.act === 'sit' ? game.seatSpots.filter(p => p.room.parent === islandG).map(p => ({ p, d: Math.hypot(p.x - d.x, p.z - d.z) })).sort((a, b) => a.d - b.d)[0] : null, sit = spot && spot.d < 1.2 ? spot.p : null;
   if (sit) pos.set(sit.x, 0, sit.z);
-  const col = { x: pos.x, z: pos.z, r: .32 * d.size, cat: true }; if (d.act !== 'walk') game.colliders.push(col);
+  const col = { x: pos.x, z: pos.z, r: .32 * d.size, cat: true }; if (d.act !== 'walk' && !d.in) game.colliders.push(col); // in a shop you only bump into them once you're in there too
   const pose = () => { if (d.act === 'sit') c.emote = { k: 'sit', t: 0, ...(sit ? { seat: sit.y, lie: !!sit.lie } : {}) }; else if (d.act === 'dance' || d.act === 'wave' || jobOf(d.act)) c.emote = { k: d.act, t: 0 }; }; handThem(c, d); pose();
   const L: LiveNpc = { id: d.i, sig: '', kind: 'npc', g: c.g, x: d.x, z: d.z, r: 9, d, c, pos, yaw: sit ? sit.yaw : d.r, sit, talk: 0, col: d.act === 'walk' ? null : col, pose,
-    seat: () => { pos.y = landY(pos.x, pos.z) + (sit ? 0 : d.y || 0); c.g.position.copy(pos); c.g.rotation.y = L.yaw; },
+    seat: () => { pos.y = (d.in ? groundY(pos.x, pos.z) : landY(pos.x, pos.z)) + (sit ? 0 : d.y || 0); c.g.position.copy(pos); c.g.rotation.y = L.yaw; },
     gone: () => { dropChar(c); drop(game.colliders, col as any); drop(npcs, L); } };
   npcs.push(L);
   return L;

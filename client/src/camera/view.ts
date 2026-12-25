@@ -18,6 +18,8 @@ export const view = {
   aimPitch: 0,
   /** The world maker's own camera while it's open, and the spot it looks at (the grass and shadows gather there). */
   maker: null as null | ((c: any, dt: number) => void),
+  /** A cutscene (world/film.ts) decides where the camera is. */
+  film: null as null | ((c: any) => void),
   focus: null as null | { x: number; y: number; z: number },
   /** Which way the outdoor camera faces, in radians (0 = the usual view, looking north). It follows the way you run. */
   yaw: 0,
@@ -34,6 +36,10 @@ export const view = {
   lock: null as null | { x: number; z: number },
   /** How far into the locked-on view (0 to 1). */
   lockK: 0,
+  /** How far you've tilted the outdoor camera with a drag: up to -0.5 (lower, more horizon) or 0.6 (higher, looking down). It eases home as you run. */
+  tilt: 0,
+  /** When a drag last turned the camera (ms); the follow rules hold off for a moment so they never fight your finger. */
+  dragT: 0,
   /** Field of view for the current screen shape (wider on tall screens). */
   baseFov: 42,
 };

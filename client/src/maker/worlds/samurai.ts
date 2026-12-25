@@ -2,7 +2,7 @@
 import { World, need, pay, sells, drop, DIRT, GRASS, SAND, COBBLE, MUD, ROCK, type P2 } from './kit';
 
 export function samurai(): World {
-  const w = new World('sa', 'Samurai World', 'Win the keys of four masters and climb to the Shogun\'s castle', { top: 19, topG: GRASS, road: DIRT, sky: 'sunny' }, 4711);
+  const w = new World('sa', 'Samurai World', 'Win the keys of four masters and climb to the Shogun\'s castle', { style: 'samurai', top: 19, topG: GRASS, road: DIRT, sky: 'sunny' }, 4711);
   // the areas, then the passes between them
   const cove = w.area('Sakura Landing', 0, 154, 27, 15, .5, SAND, 3), hub = w.area('Sakura Village', 0, 76, 51, 45, 1.4), maze = w.area('Bamboo Maze', 116, 92, 52, 50, 2, GRASS, 4), lake = w.area('Lantern Lake', -116, 92, 54, 52, 1);
   const canyon = w.area('War Canyon', -114, -30, 52, 42, 2.4, DIRT, 7), rice = w.area('Rice Terraces', 116, -30, 52, 42, 2.4), castle = w.area('Shogun\'s Castle', 0, -124, 58, 46, 12, GRASS, 4), hot = w.area('Hidden Hot Springs', -120, -138, 42, 32, 10.5, GRASS, 4), moon = w.area('Moon Garden', 126, -134, 42, 34, 11, GRASS, 4);

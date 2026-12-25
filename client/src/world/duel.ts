@@ -14,6 +14,7 @@ import { sfx } from '../audio/sound';
 import { view } from '../camera/view';
 import { shipY } from './moor';
 import { sam, samDist } from './ship';
+import { hush, samSay, talking, type Page } from './samtalk';
 
 /* ---------- a weapon from Sam ---------- */
 const works = (k: string | null | undefined): boolean => !!k && k in FOE_W && !isBroken(k), blade = (k: string | null | undefined): boolean => works(k) && k !== 'bow';
@@ -38,17 +39,13 @@ const LESSONS: Lesson[] = [
 ];
 /** Sam, as someone your blade can hit. */
 type Partner = Foe;
-interface Page { text: string; btn?: string; run?: () => void }
-let mode: 'off' | 'talk' | 'drill' = 'off', pages: Page[] = [], then: () => void = () => {}, since = 0;
+let mode: 'off' | 'talk' | 'drill' = 'off';
 /** The lesson you're on (kept if you walk away) and how much of it you've done. */
 let at = 0, step = 0, met = false, hint = '', won = 0;
 let F: Partner | null = null, cd = 0, cue = 0, feast = 0, onDone: () => void = () => {}, shown = '';
 export const dueling = (): boolean => mode !== 'off';
 
-function say(p: Page[], next: () => void): void { mode = 'talk'; pages = p; then = next; since = performance.now(); unlock(); p[0].run?.(); }
-/** The action button or a tap turns the page, but not a stray one left over from fighting. */
-export function nextPage(): void { if (performance.now() - since > 500) turnPage(); }
-function turnPage(): void { if (mode !== 'talk') return; since = performance.now(); pages.shift(); sfx('tap', .8); if (pages.length) pages[0].run?.(); else then(); card(); }
+function say(p: Page[], next: () => void): void { mode = 'talk'; unlock(); samSay(p, next); }
 
 function unlock(): void { view.side = 0; SPAR.drain = false; if (F && ME.lockF === F) ME.lockF = null; }
 function enter(): void {
@@ -59,7 +56,7 @@ function enter(): void {
 }
 function leave(): void {
   unlock(); if (F) { const i = folk.indexOf(F); if (i >= 0) folk.splice(i, 1); const c = F.c; c.guard = false; c.act = null; startAct(c, 'sheathe', () => swordToBack(c)); ME.feast = Math.max(ME.feast, feast); }
-  F = SPAR.f = null; mode = 'off'; pages = [];
+  F = SPAR.f = null; mode = 'off'; hush();
 }
 /** Sailing off, a town meeting, or walking away: the lesson you're on waits for you. */
 export function stopDuel(note = ''): void { if (mode === 'off') return; leave(); if (note) toast(note); }
@@ -99,7 +96,7 @@ function friends(): void {
     { text: 'Ha! I yield! You fight like a true pirate. From today, you and I are friends.' },
     { text: 'So let\'s talk sailing. I know the way to all sorts of worlds. Come aboard, talk to me, and pick one from my list.' },
     { text: 'Friends on the island hear about every trip you plan. They can hop aboard too, and when everyone\'s on deck, you press Set sail. Whoever stays ashore stays home.' },
-    { text: 'Out there you\'ll find enemies, coins and treasure. All you earn is yours to keep, and so is your blade. To come home, use the compass at the top.' },
+    { text: 'Out there you\'ll find enemies, coins and treasure. All you earn is yours to keep, and so is your blade. To come home, open the settings and press Sail home, or come and tell me.' },
     { text: 'Ready for your first adventure?', btn: 'Show me the worlds' },
   ], () => { leave(); onDone(); });
 }
@@ -124,6 +121,7 @@ export function duelTick(dt: number): void {
     const me = game.me; if (!me || AREA.on || game.mode === 'title') stopDuel();
     else if (game.hall) stopDuel('Sam will wait until the meeting is over');
     else if (shipY(me.pos.x, me.pos.z) === null || samDist() > 7) stopDuel(at || F ? 'Talk to Sam again to carry on with the duel' : '');
+    else if (mode === 'talk' && !talking()) stopDuel(at || F ? 'Talk to Sam again to carry on with the duel' : '');
   }
   if (mode !== 'off' && !game.paused && game.mode === 'play') {
     if (F) F.yaw = Math.atan2(game.me!.pos.x - F.pos.x, game.me!.pos.z - F.pos.z);
@@ -138,15 +136,13 @@ export function duelTick(dt: number): void {
   }
   card();
 }
-/** What Sam says, or what there is to do, at the bottom of the screen. */
+/** What there is to do, at the bottom of the screen. */
 function card(): void {
-  const on = mode !== 'off' && game.mode === 'play' && !game.mapOpen, L = LESSONS[Math.min(at, LESSONS.length - 1)]; let sig = '';
+  const on = mode === 'drill' && game.mode === 'play' && !game.mapOpen, L = LESSONS[Math.min(at, LESSONS.length - 1)]; let sig = '';
   if (on) {
-    const drill = mode === 'drill', head = drill ? `${at + 1} of ${LESSONS.length}: ${L.name}` : 'Sailor Sam', far = drill && at !== 1 && samDist() > REACH;
-    const text = !drill ? pages[0].text : won > 0 ? 'That\'s it!' : !blade(game.P.eq) ? 'Take your blade in hand: open your bag and pick it' : far ? 'Step up close to Sam' : hint || L.goal();
-    const n = drill ? Math.min(L.need, step) : 0, btn = drill ? '' : pages[0].btn || 'Next'; sig = [head, text, n, btn].join('|');
-    if (sig !== shown) { $('#duelWho').textContent = head; $('#duelTxt').textContent = text; $('#duelPips').innerHTML = drill ? Array.from({ length: L.need }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join('') : ''; $('#duelNext').textContent = btn; $('#duelNext').classList.toggle('hide', !btn); }
+    const head = `${at + 1} of ${LESSONS.length}: ${L.name}`, n = Math.min(L.need, step);
+    const text = won > 0 ? 'That\'s it!' : !blade(game.P.eq) ? 'Take your blade in hand: open your bag and pick it' : at !== 1 && samDist() > REACH ? 'Step up close to Sam' : hint || L.goal(); sig = [head, text, n].join('|');
+    if (sig !== shown) { $('#duelWho').textContent = head; $('#duelTxt').textContent = text; $('#duelPips').innerHTML = Array.from({ length: L.need }, (_, i) => `<i${i < n ? ' class="on"' : ''}></i>`).join(''); }
   }
-  shown = sig; $('#duelCard').classList.toggle('hide', !on); document.documentElement.classList.toggle('duel', on);
+  shown = sig; $('#duelCard').classList.toggle('hide', !on); document.documentElement.classList.toggle('duel', mode !== 'off');
 }
-$('#duelNext').onclick = () => turnPage();
