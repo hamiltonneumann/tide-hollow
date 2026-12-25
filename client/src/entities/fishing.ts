@@ -2,6 +2,7 @@
 // to dip and the "!", press at once to hook it, then keep pressing to reel it in before it pulls free. What bites depends
 // on the water, the hour and the pole (core/fish.ts). Your catch goes in a basket of its own, opened from the inventory:
 // eat from it, or cook what's in it beside a campfire.
+import { tally } from '../save/life';
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { $, clamp } from '../core/util';
@@ -103,7 +104,7 @@ export function fishAct(): void {
   cast.got += .13 + p.luck * .025; sfx('tap', .5, 1 + cast.got * .8); const l = lines.get('me'); if (l) splash(l.x, l.z, 2);
 }
 function land(f: Fish): void {
-  const l = lines.get('me')!; leap(f, () => game.me!.c, l.x, l.y, l.z); addFish('f:' + f.k); NET.fx(13, 10 + FISH.indexOf(f)); stopFishing(false); sfx('pop', 1, 1); sfx('tap', 1, 1.8, .15);
+  const l = lines.get('me')!; leap(f, () => game.me!.c, l.x, l.y, l.z); addFish('f:' + f.k); tally('fish'); NET.fx(13, 10 + FISH.indexOf(f)); stopFishing(false); sfx('pop', 1, 1); sfx('tap', 1, 1.8, .15);
   toast(f.rar === 'common' ? 'You caught a ' + f.n.toLowerCase() + '!' : RARE[f.rar].n + '! You caught ' + (/^[aeiou]/i.test(f.n) ? 'an ' : 'a ') + f.n.toLowerCase() + '!');
 }
 let ring: HTMLElement | null = null;

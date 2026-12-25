@@ -24,6 +24,7 @@ import { sayOver } from '../ui/chat';
 import { groundY, HALLR, ROOM, SHOPR } from '../world/terrain';
 import { HALL_DESK } from '../world/rooms';
 import { openTown } from '../world/permits';
+import { BANK_CLERK, openBank } from '../world/bank';
 import { POSTS, shopKey, shopLook, tradeOf, WORK_LINES, type Post, type ShopLook, type Trade, type Villager } from '../core/villagers';
 import type { Building } from '../core/types';
 import { npcInfo } from './roles';
@@ -67,7 +68,7 @@ export function serve(): void { if (!keeper || !game.me) return; game.me.yaw = M
 /** The posts: where the worker stands in their room, what the action button says, and what they do for you. */
 const POST: Record<Post, { at: () => { x: number; z: number; yaw: number }; label: string; act: () => void }> = {
   hall: { at: () => ({ x: HALLR.x + HALL_DESK.x, z: HALLR.z + HALL_DESK.z - 1.1, yaw: 0 }), label: 'ask {n} about permits', act: () => openTown() },
-  bank: { at: () => ({ x: ROOM.x, z: ROOM.z - 2.6, yaw: 0 }), label: 'talk to {n}', act: () => { if (keeper) sayOver(voice(keeper), WORK_LINES.bank.hello[1], 100); } },
+  bank: { at: () => ({ x: ROOM.x + BANK_CLERK.x, z: ROOM.z + BANK_CLERK.z, yaw: BANK_CLERK.yaw }), label: 'ask {n} for your records', act: () => openBank() },
 };
 /** The post that belongs to the building you're in, if it has one. */
 const postHere = (): Post | null => { const h = game.indoor?.h; return !h ? null : h.townhall ? 'hall' : h.npc === 'bank' ? 'bank' : null; };

@@ -162,7 +162,7 @@ export function renderCons(){const built=!!myMember().house,hold=game.P.inv.incl
   +row('house',ICON.house,'Home',built,hold)
   +(roleOf(myId())==='mayor'&&game.civic.dock===null?row('dock',ICON.dock,'Dock<small class="twsub">Where everyone arrives. Mayor only</small>',false,game.P.inv.includes('dock')):'')
   +OBJ_IDS.filter(k=>k!=='lamp').map(k=>row('o_'+k,ICON['o_'+k],OBJS[k].name+`<small class="twsub">${OBJS[k].sub}</small>`,false,game.P.inv.includes('o_'+k))).join('')
-  +(roleOf(myId())==='mayor'?(()=>{const nb=!!(game.civic.npc&&game.civic.npc.thomas),nh=game.P.inv.includes('npchome');return row('npchome',ICON.house,'Thomas\'s home<small class="twsub">For island NPCs. Mayor only</small>',nb,nh)})():'')}
+  +(roleOf(myId())==='mayor'?(()=>{const nb=!!(game.civic.npc&&game.civic.npc.thomas),nh=game.P.inv.includes('npchome');return row('npchome',ICON.house,'Thomas\'s home<small class="twsub">For island NPCs. Mayor only</small>',nb,nh)+row('bank',ICON.bank,'Bank<small class="twsub">Keeps everyone\'s lifetime achievements. Mayor only</small>',!!(game.civic.npc&&game.civic.npc.bank),game.P.inv.includes('bank'))})():'')}
 export function renderPermits(){
  $('#twItems').innerHTML=PERMITS.map(q=>{const have=game.P.inv.includes(q.k);return`<div class="twitem"><span class="ic">${ICON[q.k]}</span><b>${q.name}${q.sh?'<small class="twsub">Digs up anything that was placed</small>':''}</b>${have?`<button class="btn ghost" data-back="${q.k}" type="button" title="Put it back">In your pockets</button>`:`<button class="btn leaf" data-take="${q.k}" type="button">Take</button>`}</div>`}).join('')}
 /* first time you hold a permit, a one-line how-to */
