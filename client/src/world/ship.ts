@@ -20,7 +20,7 @@ import { SKIN, fixApp, wearOutfit } from '../entities/appearance';
 import { puff, splash } from '../entities/critters';
 import { DOCK_L, dockW, onDock } from './terrain';
 import { toSpawn } from './grid';
-import { MOOR, shipY } from './moor';
+import { MOOR, onDeck, shipY } from './moor';
 import { dressShip } from './flag';
 
 /** How much bigger than the world maker's ship it is, and how deep it sits. */
@@ -100,28 +100,40 @@ export function shipLeaves(): void {
   if (me && !filming() && shipY(me.pos.x, me.pos.z) !== null && !onDock(me.pos.x, me.pos.z)) ashore();
   plank.visible = false; MOOR.away = true; wait = 0; leg = { pts: [at, o], len: Math.hypot(o.x - at.x, o.z - at.z), went: 0, to: o, then: gone };
 }
+/** Which way is out to sea from where it's tied up: along the dock in an area, straight away from the island at home. */
+function seaward(): [number, number] { const l = AREA.on && AREA.land, d = Math.hypot(tied.x, tied.z) || 1; return l ? [l.c, -l.s] : [tied.x / d, tied.z / d]; }
+/** Puts you at your own spot on its deck. */
+function aboard(): void {
+  const me = game.me!, s = CREW_AT[(NET.slot | 0) % CREW_AT.length], p = spot(s[0], s[1]); me.pos.set(p.x, RIDE + DECK * SIZE, p.z); me.by = undefined; me.yaw = tied.r; me.wx = me.wz = 0; me.c.swim = false;
+}
 /** You're aboard as it leaves: a short film of it sailing off, and then `go`. */
 export function sailOff(go: () => void): void {
-  const d = game.dock, from = { ...tied }; if (!ship || !d || !moored()) { shipLeaves(); go(); return; }
-  const l = Math.hypot(from.x, from.z) || 1, ox = from.x / l, oz = from.z / l; // it heads straight out from the island
+  const from = { ...tied }, me = game.me; if (!ship || !me || !moored()) { if (!AREA.on) shipLeaves(); go(); return; }
+  const [ox, oz] = seaward();
   roll((c, t) => {
     if (t < 2.3) { c.position.set(from.x + ox * 13 - oz * 10, 3.4 + t * .3, from.z + oz * 13 + ox * 10); c.lookAt(at.x, 2.8, at.z); } // it comes past you
-    else { const k = (t - 2.3) * .5; c.position.set(at.x + ox * (9 - k * 2) + oz * (7 + k), 4.3 + k * .5, at.z + oz * (9 - k * 2) - ox * (7 + k)); c.lookAt(at.x, 2.6, at.z); } // alongside, with home behind
+    else { const k = (t - 2.3) * .5; c.position.set(at.x + ox * (9 - k * 2) + oz * (7 + k), 4.3 + k * .5, at.z + oz * (9 - k * 2) - ox * (7 + k)); c.lookAt(at.x, 2.6, at.z); } // alongside, with the land behind
   }, OFF_S, go);
-  shipLeaves();
+  if (!AREA.on) { shipLeaves(); return; }
+  if (!onDeck(me.pos.x, me.pos.z)) aboard(); // going home from anywhere in the area: you're on it as it leaves
+  const o = { x: from.x + ox * LANE, z: from.z + oz * LANE, r: from.r }; plank.visible = false; MOOR.away = true; leg = { pts: [from, o], len: LANE, went: 0, to: o, then: () => {} };
 }
 /** The trip fell through: everything's back where it was. */
-export function backAshore(): void { key = '?'; placeShip(); toSpawn(); startPlay(); }
+export function backAshore(): void { if (AREA.on) { AREA.bySea = false; sailIn(() => {}); } else { key = '?'; placeShip(); } toSpawn(); startPlay(); }
 
-/** In an area: ties the ship up at its dock. If you came by sea, you sail in on it first (true), and `play` comes after. */
+/** Ties the ship up at an area's dock (at home placeShip has done that). If you came by sea, you sail in on it first (true), and `play` comes after. */
 export function sailIn(play: () => void): boolean {
-  const l = AREA.land, me = game.me, sea = AREA.bySea; AREA.bySea = false; key = '?'; leg = null; wait = 0; cols = []; MOOR.decks = []; MOOR.away = false; if (!l || !me) return false;
-  ship = ship || build(); tied = berth(l); moor(); if (!sea) return false;
-  const s = CREW_AT[(NET.slot | 0) % CREW_AT.length], p = spot(s[0], s[1]); me.pos.set(p.x, RIDE + DECK * SIZE, p.z); me.by = undefined; me.yaw = tied.r; me.c.swim = false; view.yaw = view.inYaw = Math.atan2(-l.c, -l.s); // you and the camera end up looking ashore
-  const far = { x: tied.x + l.c * LANE, z: tied.z - l.s * LANE, r: Math.atan2(l.s, -l.c) }; at = { ...far }; MOOR.away = true; plank.visible = false;
+  const l = AREA.on ? AREA.land : game.dock, me = game.me, sea = AREA.bySea; AREA.bySea = false;
+  if (AREA.on) {
+    key = '?'; for (const c of cols) { const i = game.colliders.indexOf(c); if (i >= 0) game.colliders.splice(i, 1); } leg = null; wait = 0; cols = []; MOOR.decks = []; MOOR.away = false; if (!l || !me) return false;
+    ship = ship || build(); tied = berth(l); moor();
+  }
+  if (!sea || !l || !me || !moored()) return false;
+  aboard(); view.yaw = view.inYaw = Math.atan2(-l.c, -l.s); // you and the camera end up looking ashore
+  const [ox, oz] = seaward(), far = { x: tied.x + ox * LANE, z: tied.z + oz * LANE, r: Math.atan2(oz, -ox) }; at = { ...far }; MOOR.away = true; plank.visible = false;
   leg = { pts: [far, tied], len: LANE, went: 0, to: tied, fast: 9, then: cut };
-  roll((c, t) => { // from behind, over the open sea, with the new land ahead
-    const k = Math.min(1, t / 7), back = 15 - k * 3, side = 9 - k * 3; c.position.set(at.x + l.c * back + l.s * side, 8.5 - k * 1.5, at.z - l.s * back + l.c * side); c.lookAt(at.x - l.c * 9, 2.5, at.z + l.s * 9);
+  roll((c, t) => { // from behind, over the open sea, with the land ahead
+    const k = Math.min(1, t / 7), back = 15 - k * 3, side = 9 - k * 3; c.position.set(at.x + ox * back - oz * side, 8.5 - k * 1.5, at.z + oz * back + ox * side); c.lookAt(at.x - ox * 9, 2.5, at.z - oz * 9);
   }, 14, () => { leg = null; at = { ...tied }; MOOR.away = false; plank.visible = true; const e = { x: tied.x - l.c * 3.6, z: tied.z + l.s * 3.6 }; puff(e.x, e.z, '#fff4dc', 10); play(); });
   return true;
 }

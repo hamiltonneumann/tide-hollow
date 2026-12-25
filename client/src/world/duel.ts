@@ -41,7 +41,7 @@ const LESSONS: Lesson[] = [
 type Partner = Foe;
 let mode: 'off' | 'talk' | 'drill' = 'off';
 /** The lesson you're on (kept if you walk away) and how much of it you've done. */
-let at = 0, step = 0, met = false, hint = '', won = 0;
+let at = 0, step = 0, met = false, hint = '', won = 0, isle: string | null | undefined;
 let F: Partner | null = null, cd = 0, cue = 0, feast = 0, onDone: () => void = () => {}, shown = '';
 export const dueling = (): boolean => mode !== 'off';
 
@@ -102,7 +102,7 @@ function friends(): void {
 }
 /** Talking to Sam before you're friends. done: what happens once you are. */
 export function startDuel(done: () => void): void {
-  if (mode !== 'off' || !sam) return; onDone = done;
+  if (mode !== 'off' || !sam) return; onDone = done; if (isle !== game.P.kitCode) { isle = game.P.kitCode; at = step = 0; met = false; } // another island, from the top
   const has = bag().some(blade), full = !has && freeSlot() < 0;
   if (full) { say([{ text: 'I have a cutlass for you, but your pockets are full! Make some room, then talk to me again.', btn: 'OK' }], leave); return; }
   const go = () => { enter(); lesson(); };

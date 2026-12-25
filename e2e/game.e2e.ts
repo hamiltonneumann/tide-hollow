@@ -1,7 +1,7 @@
 // End-to-end checks of the real game in a browser: sign up, make an island, play, leave and
 // come back; two players on one island; and sound. Each test fails on any uncaught page error.
 import { test, expect, type Page, type Browser } from '@playwright/test';
-import { callTrip, camp, docked, landed, publish, stand, goHome, isle } from './sail';
+import { callTrip, camp, docked, landed, publish, stand, goHome, atHome, isle } from './sail';
 
 async function open(page: Page, path = '/') {
   const errors: string[] = [];
@@ -271,7 +271,12 @@ test('co-op: friends board the ship, sail together and fight the same strangers;
   await A.page.evaluate(() => (window as any).thDebug.gainXP(5));
   // what they earned comes home with them
   const kit = (p: Page) => p.evaluate(() => { const P = (window as any).thDebug.game.P; return { inv: P.inv.filter(Boolean), coins: P.coins | 0, xp: P.xp, level: P.level, finds: P.finds }; }), had = await kit(A.page);
-  for (const p of [A.page, B.page]) { await goHome(p); await expect.poll(() => p.evaluate(() => { const D = (window as any).thDebug; return !D.AREA.on && !!D.game.dock; }), { timeout: 60_000 }).toBe(true); }
+  // and they see both halves of the trip: the ship leaving that shore, then coming in to their own dock with them on deck
+  const film = (p: Page, area: boolean) => expect.poll(() => p.evaluate(() => { const D = (window as any).thDebug; return D.game.mode + D.AREA.on; }), { timeout: 60_000, intervals: [100] }).toBe('film' + area);
+  for (const p of [A.page, B.page]) {
+    await goHome(p); await film(p, true); await film(p, false); if (p === A.page) await p.screenshot({ path: 'test-results/ship-home.png' }); await atHome(p);
+    expect(await p.evaluate(() => { const D = (window as any).thDebug, q = D.game.me.pos; return D.MOOR.decks.length === 2 && !D.MOOR.away && Math.hypot(q.x - D.MOOR.x, q.z - D.MOOR.z) < 6; })).toBe(true);
+  }
   expect(await kit(A.page)).toEqual(had);
   expect((await foesOf(A.page)).length).toBe(0);
   // this time B calls the trip and A stays on the dock: only B goes

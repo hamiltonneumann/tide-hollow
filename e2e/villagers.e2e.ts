@@ -1,6 +1,6 @@
 // Making friends with someone in an area, inviting them home, building their house, and asking them to leave.
 import { test, expect } from '@playwright/test';
-import { befriend, callTrip, goHome, landed, publish } from './sail';
+import { befriend, callTrip, atHome, goHome, landed, publish } from './sail';
 
 test('a villager: presents, the invitation, a house on the island, and leaving', async ({ page }) => {
   test.setTimeout(360_000);
@@ -26,7 +26,7 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
   await page.screenshot({ path: 'test-results/villager-card.png' });
   await invite.click(); await expect(card).toBeHidden(); expect(await game((g) => g.P.guests.map((q: any) => q.name))).toEqual(['Bella']);
   // home again: she moves in, and roams
-  await goHome(page);
+  await goHome(page); await atHome(page);
   await expect.poll(() => game((g) => Object.values(g.civic.folk || {}).map((v: any) => v.name + v.h).join()), { timeout: 60_000 }).toBe('Bella3');
   await expect.poll(() => game((g) => [g.P.guests.length, g.P.folkIds.length].join())).toBe('0,1');
   // she walks about, and can be talked to
