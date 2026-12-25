@@ -79,7 +79,7 @@ export function mapBase(){const key=(game.island&&game.island.seed)+'|'+game.map
   const rw=(w-.5)*MS/2,rd=(d-.5)*MS/2;x.fillStyle=roof;x.fillRect(-rw,-rd,rw*2,rd*2);x.lineWidth=1.5;x.strokeRect(-rw,-rd,rw*2,rd*2);x.beginPath();
   if(ridge){x.moveTo(-rw,0);x.lineTo(rw,0)}else{x.moveTo(-rw,-rd);x.lineTo(rw,rd);x.moveTo(rw,-rd);x.lineTo(-rw,rd)}x.stroke();
   x.fillStyle='#8b5a3c';x.fillRect(-2.5,d/2*MS-1,5,3.5);x.restore()};
- if(game.civic.th)bld(game.civic.th.x,game.civic.th.z,0,7,3.2,'#ffffff','#5b8def',true);
+ if(game.civic.th)bld(game.civic.th.x,game.civic.th.z,game.civic.th.rot||0,7,3.2,'#ffffff','#5b8def',true);
  for(const id in game.npcHouses){const h=game.npcHouses[id];bld(h.x,h.z,h.rot||0,3.4,2.8,h.wall,h.roof,false)}
  for(const id in game.houses){const h=game.houses[id];bld(h.x,h.z,h.rot||0,3.4,2.8,vacantHome(id)?'#d9d2c4':(h.wall||'#fff1d0'),vacantHome(id)?'#a59c8c':h.roof||'#ff7a6b',false)}
  // trees and palms

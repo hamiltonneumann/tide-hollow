@@ -1,4 +1,5 @@
 /* Building permits (phase 2 split from main.ts, code moved verbatim): painting the ground, planting and clearing trees, the shovel, permit mode and the town hall's permit counter. Painted cells and tree edits live on game (gOv, treeEd); the two highlight meshes (pathHL, pathX) are built in main.ts once the scene exists. */
+import { onPlot } from '../core/plot';
 import { game } from '../core/state';
 import { G, isSwim, landY, gCell, G_SEA, G_PATH, G_COBBLE, G_GRASS, G_SAND, onDock, onRamp, SWIM_AT, shapeF, isPond, groundY, dockUV, dockW, DOCK_L } from './terrain';
 import { GN } from './ground';
@@ -62,7 +63,7 @@ export function permitAt(q: any,c: any): any{const px=c.x+.5,pz=c.z+.5;
  if(q.lp)return lampWhy(c);
  if(q.tr){const t=treeAt(c);if(t)return(t.palm?'palm':'tree')===q.tr?{has:true,t}:{why:t.palm?'That\'s a palm tree':'That\'s a tree'};
   if(!walkable(px,pz)||isSwim(px,pz)||onDock(px,pz)||onRamp(px,pz)||gType(px,pz)===G_SEA||landY(px,pz)<-.05)return{why:'Trees need dry land'};
-  if(allHomes().some(h=>Math.abs(h.x-px)<3&&Math.abs(h.z-pz)<3)||(game.civic.th&&Math.abs(game.civic.th.x-px)<5&&Math.abs(game.civic.th.z-pz)<3.5))return{why:'Too close to a building'};
+  if(allHomes().some(h=>Math.abs(h.x-px)<3&&Math.abs(h.z-pz)<3)||(game.civic.th&&onPlot(game.civic.th,px,pz,5,3.5)))return{why:'Too close to a building'};
   if(game.colliders.some(o=>!o.cat&&Math.hypot(o.x-px,o.z-pz)<(o.r||0)+1.1))return{why:'Too close to something'};
   if(game.gOv.get(c.k)==='path'||game.gOv.get(c.k)==='cobble')return{why:'Not on a path'};
   if(game.treeEd.add.length>=400)return{why:'The island has all the new trees it can hold'};return{}}
@@ -70,7 +71,7 @@ export function permitAt(q: any,c: any): any{const px=c.x+.5,pz=c.z+.5;
  if(cur==='water')return{why:'That\'s water. Use the shovel to fill it in'};
  if(onDock(px,pz)||onRamp(px,pz))return{why:'Not on the dock'};
  {const k0=gCell(px,pz);if(k0<0||G.base[k0]===G_SEA||Math.hypot(px,pz)>SWIM_AT*shapeF(Math.atan2(pz,px)))return{why:q.g==='water'?'Already water':'Not in the water'}}/* right up to the water's edge (hamilton 2026-12-07): any cell that is land, even the wet sand */
- if(allHomes().some(h=>Math.abs(h.x-px)<2&&Math.abs(h.z-pz)<2)||(game.civic.th&&Math.abs(game.civic.th.x-px)<4&&Math.abs(game.civic.th.z-pz)<2))return{why:'A building is here'};
+ if(allHomes().some(h=>Math.abs(h.x-px)<2&&Math.abs(h.z-pz)<2)||(game.civic.th&&onPlot(game.civic.th,px,pz,4,2)))return{why:'A building is here'};
  if((q.g==='path'||q.g==='cobble'||q.g==='water')&&game.trees.some(t=>Math.hypot(t.x-px,t.z-pz)<.75))return{why:'A tree is in the way'};
  if(q.g==='water'&&(game.colliders.some(o=>o===mailbox?!mailbox.off&&Math.hypot(o.x-px,o.z-pz)<1.3:false)||(game.me&&Math.abs(game.me.pos.x-px)<.9&&Math.abs(game.me.pos.z-pz)<.9&&!isPond(game.me.pos.x,game.me.pos.z))))return{why:game.me&&Math.abs(game.me.pos.x-px)<.9&&Math.abs(game.me.pos.z-pz)<.9?'You\'re standing there':'Something is in the way'};
  const k=gCell(px,pz),base=k<0?G_SEA:G.base[k];if(!cur&&((q.g==='grass'&&base===G_GRASS&&G.gs[k]>.6)||(q.g==='sand'&&base===G_SAND&&G.gs[k]<.4)))return{why:q.g==='grass'?'Already grass':'Already sand',same:true};
@@ -81,7 +82,7 @@ export function shovelAt(c: any){const px=c.x+.5,pz=c.z+.5,me_=myId(),may=roleOf
  const t=treeAt(c);if(t)return{has:true,kind:'tree',t};if(bushAt(c.x,c.z))return{has:true,kind:'bush'};
  for(const id in game.houses){const h=game.houses[id];if(!onHome(h,px,pz))continue;if(id===me_)return{has:true,kind:'house',id,h};if(vacantHome(id))return may?{has:true,kind:'vacant',id,h}:{why:'Only the mayor can clear an empty home'};return{why:'That\'s '+nameOfId(id)+'\'s home'}}
  for(const id in game.npcHouses){const h=game.npcHouses[id];if(onHome(h,px,pz))return may?{has:true,kind:'npc',id,h}:{why:'Only the mayor can move '+npcInfo(id).name+'\'s home'}}
- if(game.civic.th&&Math.abs(game.civic.th.x-px)<4&&Math.abs(game.civic.th.z-pz)<2)return may?{has:true,kind:'th',h:game.civic.th}:{why:'Only the mayor can move the town hall'};
+ if(game.civic.th&&onPlot(game.civic.th,px,pz,4,2))return may?{has:true,kind:'th',h:game.civic.th}:{why:'Only the mayor can move the town hall'};
  if(game.dock&&[[0,0],[.35,.35],[-.35,.35],[.35,-.35],[-.35,-.35]].some(([a,b])=>onDock(px+a,pz+b)||onRamp(px+a,pz+b)))return may?{has:true,kind:'dock'}:{why:'Only the mayor can move the dock'};
  if(game.fenceMap.has(c.k))return{has:true,kind:'fence'};
  {const o=objAt(px,pz);if(o)return(o.by===me_||may||roleOf(me_)==='co_mayor')?{has:true,kind:'obj',o}:{why:'Only whoever built it, or the mayor, can move that'}}
