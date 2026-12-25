@@ -351,7 +351,7 @@ html.short .ph{min-height:calc(var(--gh) - 132px)}
 /* the palms, drifting slowly down and to the right wherever they are: the creator, loading, turning the phone, going through a door */
 #custom::before,#load::before,#turn::before,#fadeBlk:not(.haze)::before{content:"";position:absolute;z-index:-1;inset:-160px 0 0 -160px;background:var(--palms) 0 0/160px 160px;animation:palms 24s linear infinite}#load:not(.on) *{animation-play-state:paused}
 #load svg{position:relative;width:min(56vw,calc(var(--gh)*.72),440px);fill:#4d7a57;overflow:hidden;-webkit-mask:linear-gradient(90deg,transparent,#000 18% 82%,transparent);mask:linear-gradient(90deg,transparent,#000 18% 82%,transparent)}#load .bob{transform-origin:200px 195px;animation:loadBob 3.4s ease-in-out infinite alternate}#load .w1{fill:#8fb68d;animation:loadWave 3s linear infinite}#load .w2{fill:#7aa67c;animation:loadWave 4.4s linear infinite reverse}
-#loadTxt{position:relative;font-weight:800;font-size:24px;line-height:1.2;text-align:center;padding:0 24px;text-shadow:0 0 10px #adc9a4,0 0 10px #adc9a4}
+#fadeTxt{position:absolute;inset:0;display:grid;place-items:center;color:#2f5138}#loadTxt,#fadeTxt{font-weight:800;font-size:24px;line-height:1.2;text-align:center;padding:0 24px;text-shadow:0 0 10px #adc9a4,0 0 10px #adc9a4}
 @keyframes palms{to{transform:translate(160px,160px)}}@keyframes loadBob{from{transform:translateY(-2px) rotate(-1.6deg)}to{transform:translateY(3px) rotate(1.6deg)}}@keyframes loadWave{to{transform:translateX(-60px)}}
 /* deleting: the box says so the moment you tap, and until it's done */
 #dBusy{display:flex;flex-direction:column;gap:7px;margin-top:10px;font-weight:800}#dBusy.hide{display:none}#dBusy i{display:block;height:14px;border:3px solid var(--ink);border-radius:9px;background:#fff;overflow:hidden}#dBusy i::before{content:"";display:block;width:40%;height:100%;border-radius:5px;background:var(--coral);animation:dBusy 1.1s ease-in-out infinite alternate}@keyframes dBusy{from{transform:translateX(-20%)}to{transform:translateX(170%)}}
@@ -601,7 +601,7 @@ html.short #custom .cround{width:46px;height:46px}html.short #custom .ctab{width
 <div id="mEnter" class="modal hide"><div class="card"><h2 id="enT">Enter home?</h2><p class="muted" id="enP" style="margin:0 0 12px"></p><div class="row2"><button class="btn ghost" data-close type="button">Close</button><button class="btn" id="enGo" type="button">Enter home</button></div></div></div>
 <div id="placeHint" class="hide" role="status"></div>
 <div id="filmSkip" aria-hidden="true">Tap to skip</div>
-<div id="fadeBlk" aria-hidden="true"></div>
+<div id="fadeBlk"><div id="fadeTxt" role="status"></div></div>
 <div id="mHouse" class="modal hide"><div class="card"><h2>Put your house here?</h2><p class="muted" id="hsSub" style="margin:0 0 12px">The shovel can lift it again later.</p><div id="hsCol" class="sws hide" style="margin:0 0 14px"></div>
   <div class="row2"><button class="btn ghost" id="hsNo" type="button">Not yet</button><button class="btn" id="hsYes" type="button">Build it here</button></div></div></div>
 <div id="mBoard" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Notice board <small class="muted" id="nbCount" style="margin-left:8px;font-size:15px"></small></h2>

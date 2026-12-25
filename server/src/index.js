@@ -11,8 +11,11 @@ const NPC_NOTES = { thomas: ["Lost: one sunny nap spot. Last seen by the dock. R
 // - /ws/<CODE>: live room for one island, run by the Island Durable Object
 import { DurableObject } from 'cloudflare:workers';
 import { GN, GO, GCODE, GNAME, packGround, unpackGround, rotOf, clean, normCode, TOKEN_DAYS, b64u, hmac, signToken, verifyToken, appFromRow, isAdmin, memberFromRow, lookRow, isMaker, AREA_ID, AREA_MAX, areaHead, areaKeys, buildFrom, BUILD_MAX, BUILDS_MAX } from './lib.js';
+import { onPlot } from '../../client/src/core/plot.ts';
 import { isFlag } from '../../client/src/core/flag.ts';
 import { folkAct, folkDay } from '../../client/src/core/villagers.ts'; // the rules for villagers, shared with the game
+/** Too close to the town hall (8 by 4 cells, whichever way it's turned) for a house's middle to be here. */
+const nearHall = (th, x, z) => onPlot(th, x, z, 6, 4);
 
 const BOAT_SEATS = { rowboat: 2, sailboat: 3, motorboat: 4 }, BOAT_HOME_MS = 90e3; // as in client/src/area/boatkinds.ts and boats.ts
 const boatState = (i, b) => ({ i, x: b.x, z: b.z, r: b.r, who: b.who, ago: b.who.length ? 0 : Date.now() - b.at });
@@ -467,7 +470,7 @@ export class Island extends DurableObject {
         if (!Number.isFinite(x) || !Number.isFinite(z) || Math.hypot(x, z) > 34) return;
         const gx = Math.round(x), gz = Math.round(z); // houses sit on the grid, 4 by 4 cells each
         for (const o of this.members.values()) if (o.house && Math.abs(o.house.x - gx) < 4 && Math.abs(o.house.z - gz) < 4) return this.send(ws, { t: 'house_no' });
-        { const cv = await this.loadCivic(), th = cv.th; if (th && Math.abs(th.x - gx) < 6 && Math.abs(th.z - gz) < 4) return this.send(ws, { t: 'house_no', what: 'townhall' }); for (const k in cv.npc || {}) { const o = cv.npc[k]; if (Math.abs(o.x - gx) < 4 && Math.abs(o.z - gz) < 4) return this.send(ws, { t: 'house_no' }); } } // the town hall is 8 by 4 cells
+        { const cv = await this.loadCivic(), th = cv.th; if (th && nearHall(th, gx, gz)) return this.send(ws, { t: 'house_no', what: 'townhall' }); for (const k in cv.npc || {}) { const o = cv.npc[k]; if (Math.abs(o.x - gx) < 4 && Math.abs(o.z - gz) < 4) return this.send(ws, { t: 'house_no' }); } } // the town hall is 8 by 4 cells
         mm.house = { x: gx, z: gz, rot: Math.round((+m.rot || 0) * 100) / 100 }; mm.ready = false;
         this.persist(p.id); this.log(p.id, 'house', mm.house.x + ',' + mm.house.z);
         this.ctx.waitUntil(sheets(this.env, 'addStats', { island_code: this.island.code, items_placed: 1 }).catch(() => {}));
@@ -543,10 +546,10 @@ export class Island extends DurableObject {
         const cv = await this.loadCivic(), x = +m.x, z = +m.z;
         if (m.op === 'lift') { if (this.roleOf(p.id) !== 'mayor' || !cv.th) return; cv.th = null; cv.thReady = true; await this.saveCivic(); this.log(p.id, 'townhall_lift', ''); this.others(null, { t: 'civic', ...this.civicPub(false) }); break; }
         if (this.roleOf(p.id) !== 'mayor' || cv.th || !cv.thReady || !Number.isFinite(x) || !Number.isFinite(z) || Math.hypot(x, z) > 34) return;
-        const gx = Math.round(x), gz = Math.round(z);
-        for (const o of this.members.values()) if (o.house && Math.abs(o.house.x - gx) < 6 && Math.abs(o.house.z - gz) < 4) return this.send(ws, { t: 'house_no', what: 'townhall' });
-        for (const k in cv.npc || {}) { const o = cv.npc[k]; if (Math.abs(o.x - gx) < 6 && Math.abs(o.z - gz) < 4) return this.send(ws, { t: 'house_no', what: 'townhall' }); }
-        cv.th = { x: gx, z: gz }; cv.thReady = false; await this.saveCivic(); this.log(p.id, 'townhall', gx + ',' + gz);
+        const gx = Math.round(x), gz = Math.round(z), th = { x: gx, z: gz, rot: (((Math.round((+m.rot || 0) / (Math.PI / 2)) % 4) + 4) % 4) * Math.PI / 2 }; // quarter turns only
+        for (const o of this.members.values()) if (o.house && nearHall(th, o.house.x, o.house.z)) return this.send(ws, { t: 'house_no', what: 'townhall' });
+        for (const k in cv.npc || {}) { const o = cv.npc[k]; if (nearHall(th, o.x, o.z)) return this.send(ws, { t: 'house_no', what: 'townhall' }); }
+        cv.th = th; cv.thReady = false; await this.saveCivic(); this.log(p.id, 'townhall', gx + ',' + gz);
         this.ctx.waitUntil(sheets(this.env, 'addStats', { island_code: this.island.code, items_placed: 1 }).catch(() => {}));
         this.others(null, { t: 'civic', ...this.civicPub(false) });
         break;
@@ -613,7 +616,7 @@ export class Island extends DurableObject {
         const gx = Math.round(x), gz = Math.round(z);
         for (const o of this.members.values()) if (o.house && Math.abs(o.house.x - gx) < 4 && Math.abs(o.house.z - gz) < 4) return this.send(ws, { t: 'house_no' });
         for (const k in cv.npc || {}) { const o = cv.npc[k]; if (Math.abs(o.x - gx) < 4 && Math.abs(o.z - gz) < 4) return this.send(ws, { t: 'house_no' }); }
-        if (cv.th && Math.abs(cv.th.x - gx) < 6 && Math.abs(cv.th.z - gz) < 4) return this.send(ws, { t: 'house_no', what: 'townhall' });
+        if (cv.th && nearHall(cv.th, gx, gz)) return this.send(ws, { t: 'house_no', what: 'townhall' });
         cv.npc = { ...(cv.npc || {}), [id]: { x: gx, z: gz, rot: rotOf(m.rot) } }; await this.saveCivic(); this.log(p.id, 'npc_home', id + ' ' + gx + ',' + gz);
         this.others(null, { t: 'civic', ...this.civicPub(false) });
         break;

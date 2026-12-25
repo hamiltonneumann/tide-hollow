@@ -1,9 +1,11 @@
 /* Town hall meetings (phase 2 split from main.ts, code moved verbatim): called from your passport, run from the meeting room. */
+import { inFront } from '../core/plot';
 import { $, esc } from '../core/util';
 import { isAdminMe, srv, myId, upsertMember, nameOfId, roleOf, roles, ROLE_NAME } from './roles';
 import { game } from '../core/state';
 import { closeModals, openModal } from '../ui/modals';
 import { buildHall, leaveHome, enterNow } from '../world/rooms';
+import { cover, READ_MS } from '../ui/loading';
 import { HALLR, dockW, isSwim, groundY } from '../world/terrain';
 import { store } from '../save/store';
 import { cancelHousePlace } from '../world/houses';
@@ -29,7 +31,7 @@ $('#adNo').onclick=()=>closeModals();
 $('#adHall').onclick=()=>{if(game.hall)return;closeModals();srv({t:'hall',op:'call'})};
 export const HALL_COUNT=5;
 export function hallSpot(){if(game.civic.th&&game.townhall){buildHall();const D=HALLR.D;return{in:true,x:HALLR.x,z:HALLR.z-D/2+.85,y:.41,a:Math.PI/2,step:{x:HALLR.x+1.25,z:HALLR.z-D/2+1.75}}}/* the meeting is held inside the town hall (hamilton) */
- if(game.civic.th)return{x:game.civic.th.x,z:game.civic.th.z+3.3,a:Math.PI/2};/* out front of the town hall, the crowd facing it */if(game.dock){const p=dockW(3.4,0);return{x:p.x,z:p.z,a:Math.atan2(game.dock.s,-game.dock.c)}}return{x:0,z:0,a:Math.PI/2}}
+ if(game.civic.th)return{...inFront(game.civic.th,3.3),a:Math.PI/2-(game.civic.th.rot||0)};/* out front of the town hall, the crowd facing it */if(game.dock){const p=dockW(3.4,0);return{x:p.x,z:p.z,a:Math.atan2(game.dock.s,-game.dock.c)}}return{x:0,z:0,a:Math.PI/2}}
 export const spotYaw=(S: any)=>Math.atan2(Math.cos(S.a),Math.sin(S.a)),stepTo=(S: any)=>S.step||({x:S.x+Math.cos(S.a)*1.15,z:S.z+Math.sin(S.a)*1.15});
 export function hallSeats(n: number){const S=hallSpot(),out=[];
  if(S.in){const sp=game.seatSpots.filter(p=>p.room===game.hallG).sort((a,b)=>a.z-b.z||Math.abs(a.x-HALLR.x)-Math.abs(b.x-HALLR.x));/* front rows first, middle first */
@@ -58,7 +60,7 @@ export function startHall(m: any){if(!game.P.hallTried){game.P.hallTried=true;st
  const title=(m.role==='co_mayor'?'Co-Mayor ':'Mayor ')+(m.by===myId()?'You':m.name);banner((m.by===myId()?'You have':title+' has')+' called for a town meeting in…',String(HALL_COUNT))}
 export function enterMeeting(){game.hall!.phase='meet';hideBanner();document.documentElement.classList.add('hallon');
  closeModals();toggleBag(false);closeMap();toggleEmotes(false);if(game.P.eq)equip(null);cancelHousePlace();if(game.me){game.me.c.act=null;if(game.me.c.emote&&game.me.c.emote.k!=='sit')stopEmote()}
- if(hallSpot().in&&game.me){if(game.indoor&&game.indoor.h!==game.townhall)leaveHome(true,true);if(!game.indoor)enterNow(game.townhall);game.me.sit=null;$('#fadeBlk').classList.add('on');setTimeout(()=>$('#fadeBlk').classList.remove('on'),350)}
+ if(hallSpot().in&&game.me){if(game.indoor&&game.indoor.h!==game.townhall)leaveHome(true,true);if(!game.indoor)enterNow(game.townhall);game.me.sit=null;cover(true,'Gathering in the town hall…');setTimeout(()=>cover(false),READ_MS)}
  layoutHall();for(const b of game.bots)if(!b.net)b.tgt=null;renderHallBar();
  camT.set(game.hall!.spot.x-14,6,game.hall!.spot.z);if(game.hall!.spot.in)hallCam(0,true);cam.position.copy(camT)}
 export function layoutHall(){const S=hallSpot(),list=[...game.hall!.seats.filter((id: string)=>id!==game.hall!.by&&game.party.some(p=>p.id===id)),...(game.thomas?['thomas']:[])],seats=hallSeats(list.length);

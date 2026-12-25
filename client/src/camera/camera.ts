@@ -1,6 +1,8 @@
 // The camera: following you outdoors, the shots for rooms, seats and the town meeting, and the slow tour behind the
 // title screen. Fading out whatever stands between the camera and you is in seethrough.ts.
 // Moved out of main.ts unchanged (migration phase 2); strict types come in a later pass.
+import { atHallDoor } from '../world/townhall';
+import { inFront } from '../core/plot';
 import * as THREE from 'three';
 import { solidsNear } from '../world/nearby';
 import { clamp, lerp, $ } from '../core/util';
@@ -29,7 +31,7 @@ export function shotsMake(){const L: any[]=[];SH.i=0;SH.t=0;if(!game.island){SH.
  L.push({orbit:true,a0:Math.random()*6.28});
  if(game.dock){const e=dockW(DOCK_L-.5,4),e2=dockW(DOCK_L-2,1),l=dockW(0,0);L.push({a:[e.x,2.3,e.z],b:[e2.x,2,e2.z],l:[l.x,1.3,l.z]});
   const f=dockW(3,9),f2=dockW(5,7),s=dockW(DOCK_L+3,0);L.push({a:[f.x,2.6,f.z],b:[f2.x,2.4,f2.z],l:[s.x,3.6,s.z]})/* the pirate ship */}
- if(game.townhall){const s=shotAt(game.townhall.x,2.4,game.townhall.z,0,12.5,2.2,5);if(s)L.push(s)}
+ if(game.townhall){const s=shotAt(game.townhall.x,2.4,game.townhall.z,game.townhall.rot||0,12.5,2.2,5);if(s)L.push(s)}
  for(const h of allHomes().slice(0,6)){const r=h.rot||0,s=shotAt(h.x+Math.sin(r)*1.2,1.7,h.z+Math.cos(r)*1.2,r+.3,8.5,1.7,3.5);if(s)L.push(s)}
  for(const o of game.objList.slice(0,8)){const d=o.d;if(d.k==='fountain'){const s=shotAt(d.x,1,d.z,Math.random()*6.28,8,1.8,2.5);if(s)L.push(s)}
   else if(d.k==='bridge'){const r=d.rot||0,s=shotAt(d.x,1,d.z,r,9,1.3,4);if(s)L.push(s)}}
@@ -112,7 +114,7 @@ export function seatCam(dt: number){const sc=game.me!.sc||(game.me!.sc={a:0,p:0}
 export const CM={still:0,d:0,k:0,i:0,dx:0,dz:0,nx:0,nz:1};
 export function camMods(dt: number,far: number,tp: number){const p=game.me!.pos,moving=Math.hypot(game.me!.wx||0,game.me!.wz||0)>.25||!!sticks.L&&Math.hypot(sticks.L.dx,sticks.L.dy)>8||game.me!.c.air>=0;
  CM.still=moving?0:CM.still+dt;const ok=CM.still>.55&&tp<.05&&!game.me!.c.swim&&!game.mapOpen&&!game.indoor;
- let door=null;if(ok){if(game.townhall&&Math.hypot(game.townhall.x-p.x,game.townhall.z+2.7-p.z)<2.8)door={x:game.townhall.x,z:game.townhall.z+2.7,nx:0,nz:1};else{const h=homeDoorNear();if(h){const r=h.rot||0;door={x:h.x+Math.sin(r)*2.1,z:h.z+Math.cos(r)*2.1,nx:Math.sin(r),nz:Math.cos(r)}}}}
+ let door=null;if(ok){if(game.townhall&&atHallDoor(p)){const r=game.townhall.rot||0;door={...inFront(game.townhall,2.7),nx:Math.sin(r),nz:Math.cos(r)}}else{const h=homeDoorNear();if(h){const r=h.rot||0;door={x:h.x+Math.sin(r)*2.1,z:h.z+Math.cos(r)*2.1,nx:Math.sin(r),nz:Math.cos(r)}}}}
  const dk=ok&&!door&&game.dock&&onDock(p.x,p.z);
  if(door){CM.dx=door.x;CM.dz=door.z;CM.nx=door.nx;CM.nz=door.nz}
  CM.d=lerp(CM.d,door?1:0,1-Math.exp(-dt*(door?1.8:4)));CM.k=dk?Math.min(1,CM.k+dt/5):Math.max(0,CM.k-dt*1.6);/* dock: a slow 5 s drift down behind you (hamilton) */
