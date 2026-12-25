@@ -117,3 +117,20 @@ test('Sailor Sam teaches you on every new island, even if he has taught you on a
   await expect(page.locator('#mSail')).toBeHidden(); expect(await page.evaluate(() => (window as any).thDebug.game.P.inv.includes('cutlass'))).toBe(true);
   expect(errors).toEqual([]); await ctx.close();
 });
+
+test('placing the dock with one thumb still walking: lifting that thumb always stops you', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const { ctx, page, errors } = await start(browser, 'Runner');
+  await page.click('#bNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 });
+  const touch = (type: string, id: number, x: number, y: number) => page.evaluate(([type, id, x, y]) => { document.querySelector('canvas')!.dispatchEvent(new PointerEvent(type as string, { pointerId: id as number, pointerType: 'touch', clientX: x as number, clientY: y as number, bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1 })); }, [type, id, x, y] as (string | number)[]);
+  const stick = page.locator('#stickL'), dragging = () => page.evaluate(() => (window as any).thDebug.game.hp?.drag?.id ?? 0);
+  await page.evaluate(() => { (window as any).thDebug.game.P.inv[0] = 'dock'; }); await page.keyboard.press('Digit1');
+  await expect.poll(() => page.evaluate(() => (window as any).thDebug.game.hp?.kind)).toBe('dock');
+  for (const last of ['pointerup', 'pointercancel']) {
+    await touch('pointerdown', 11, 80, 250); await touch('pointermove', 11, 40, 250); await expect(stick).toBeVisible();
+    await touch('pointerdown', 12, 300, 200); await touch('pointermove', 12, 250, 200); expect(await dragging()).toBe(12); // the other finger drags the dock
+    await touch(last, 11, 40, 250); await expect(stick).toBeHidden(); expect(await dragging()).toBe(12); // no more walking, and the dock is still in hand
+    await touch('pointerup', 12, 250, 200); expect(await dragging()).toBe(0);
+  }
+  expect(errors).toEqual([]); await ctx.close();
+});
