@@ -208,7 +208,7 @@ test('duel: Sailor Sam gives you a cutlass, teaches each move, and only then tak
 });
 
 test('co-op: friends board the ship, sail together and fight the same strangers; whoever stays ashore stays home', async ({ browser }) => {
-  test.setTimeout(480_000);
+  test.setTimeout(720_000); // five minutes on a good machine, over eight on GitHub's slowest
   const A = await player(browser, 'Hosta', '/?debug&plants=0');
   await newIsland(A.page);
   const B = await player(browser, 'Guesto', '/?debug&plants=0'); // only now: a second title screen drawing on the same slow machine kept the first player's clicks from landing
