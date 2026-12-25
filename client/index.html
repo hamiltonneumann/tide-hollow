@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="palms">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Tidehollow">
-<meta name="theme-color" content="#19bfd0">
+<meta name="theme-color" content="#adc9a4">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
@@ -31,11 +31,14 @@
 :root{--gw:100vw;--gh:100vh;--sw:100vw;--st:0px;--sr:0px;--sb:0px;--sl:0px;--ink:#3a2342;--cream:#fff7e8;--coral:#ff6b5b;--sun:#ffc93c;--teal:#19bfd0;--leaf:#5fcf52;--pink:#ff7ac6;color-scheme:light}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#8fe3ff;font:16px/1.4 "Baloo 2",system-ui,sans-serif;color:var(--ink);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;overscroll-behavior:none}
+/* an iPhone home-screen app can't draw in the strip at the bottom, and tints the status bar itself: both take the page's own colour.
+   It's the sky's while you play (skyPaint) and the palms' green while they cover the screen (ui/loading.ts) */
+html.palms,html.palms body{background:#adc9a4!important}
 #app{position:fixed;left:0;top:0;width:var(--gw);height:var(--gh);overflow:hidden}
 /* Always sideways: on a portrait screen the whole game is turned 90 degrees */
 html.rot #app{transform-origin:0 0;transform:translateX(var(--sw)) rotate(90deg)}
 #fadeBlk{position:fixed;inset:0;z-index:30;background:#adc9a4;overflow:hidden;opacity:0;pointer-events:none;transition:opacity .28s ease}#fadeBlk.on{opacity:1}
-#turn{display:none;position:fixed;inset:0;z-index:999;background:#adc9a4;overflow:hidden;color:#2f5138;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:6px;touch-action:none}html.portrait #turn{display:flex}#turn h2{margin:18px 0 0;font-size:26px}#turn p{margin:0;max-width:280px;font-weight:700}#turn h2,#turn p{text-shadow:0 0 10px #adc9a4,0 0 10px #adc9a4}#turn .tphone{width:74px;animation:tTurn 2.4s cubic-bezier(.5,0,.3,1) infinite}@keyframes tTurn{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+#turn{display:none;position:fixed;inset:0;z-index:999;background:#adc9a4;overflow:hidden;color:#2f5138;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:6px;touch-action:none}html.portrait #turn{display:flex;bottom:auto;height:max(100%,var(--gh))}#turn h2{margin:18px 0 0;font-size:26px}#turn p{margin:0;max-width:280px;font-weight:700}#turn h2,#turn p{text-shadow:0 0 10px #adc9a4,0 0 10px #adc9a4}#turn .tphone{width:74px;animation:tTurn 2.4s cubic-bezier(.5,0,.3,1) infinite}@keyframes tTurn{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 input,textarea{touch-action:manipulation}
 button{font:inherit;color:inherit;cursor:pointer}
@@ -477,7 +480,7 @@ html.short #custom .cround{width:46px;height:46px}html.short #custom .ctab{width
 <div id="markArrow" class="hide"><svg viewBox="0 0 40 40"><path d="M36 20 12 6l5 14-5 14z" fill="#e8505b" stroke="#3a2342" stroke-width="3" stroke-linejoin="round"/></svg><span></span></div>
 
 <div id="title" class="hide">
-  <div id="ver">v0.87.0</div>
+  <div id="ver">v0.88.0</div>
   <div id="logo"><h1>Tidehollow</h1><p>A cosy island, a few good friends</p></div>
   <div id="tcard" class="card">
     <div id="tMain">
