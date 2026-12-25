@@ -1,4 +1,5 @@
 /* Wooden fences (phase 2 split from main.ts, code moved verbatim): a permit you paint one 1 m cell at a time, in a colour from the bar. */
+import { inFront, onPlot } from '../core/plot';
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { olMat, tm } from '../render/materials';
@@ -35,7 +36,7 @@ olMatI.uniforms=olMat.uniforms;
 olMatI.vertexShader='uniform float w;uniform float asp;void main(){vec4 p=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*mat3(instanceMatrix)*normal);vec2 o=n.xy*w;o.x/=asp;p.xy+=o*p.w;gl_Position=w>0.?p:vec4(2.,2.,2.,1.);}';
 export function fenceWhy(c: any){const px=c.x+.5,pz=c.z+.5;if(game.fenceMap.has(c.k))return{has:true};
  if(!walkable(px,pz)||isSwim(px,pz)||landY(px,pz)<-.05||game.gOv.get(c.k)==='water')return{why:'Fences go on dry land'};if(onDock(px,pz)||onRamp(px,pz)||bridgeY(px,pz)!=null)return{why:'Not on the dock'};
- if(allHomes().some(h=>Math.abs(h.x-px)<2.2&&Math.abs(h.z-pz)<2.2)||(game.civic.th&&Math.abs(game.civic.th.x-px)<4.5&&Math.abs(game.civic.th.z-pz)<2.5))return{why:'A building is here'};
+ if(allHomes().some(h=>Math.abs(h.x-px)<2.2&&Math.abs(h.z-pz)<2.2)||(game.civic.th&&onPlot(game.civic.th,px,pz,4.5,2.5)))return{why:'A building is here'};
  if(game.trees.some(t=>Math.hypot(t.x-px,t.z-pz)<.8))return{why:'A tree is in the way'};if(objAt(px,pz))return{why:'Something is in the way'};
  if(game.me&&Math.abs(game.me.pos.x-px)<.75&&Math.abs(game.me.pos.z-pz)<.75)return{why:'You\'re standing there'};if(game.fenceMap.size>=1500)return{why:'The island has all the fence it can hold'};return{}}
 export function lampWhy(c: any){const px=c.x+.5,pz=c.z+.5,me_=myId();const o=(game.civic.objs||[]).find((q)=>q.k==='lamp'&&Math.hypot(q.x-px,q.z-pz)<.6);
@@ -82,10 +83,10 @@ export function syncCivicItem(){if(!game.island||game.island.title)return;const 
  {const i=game.P.inv.indexOf('vilhome');if(i>=0&&(!isIslander()||!houseFor())){game.P.inv[i]=null;if(game.P.eq==='vilhome')equip(null)}}/* everyone who lives here has a house */
  if(!isIslander())for(const q of PERMITS){const k=game.P.inv.indexOf(q.k);if(k>=0){game.P.inv[k]=null;if(game.P.eq===q.k)equip(null)}}/* permits are for islanders */
  store.set('th_player',game.P)}
-export function addTownhall(t: any,pop: boolean){game.mapV++;const g=townhallMesh(false);g.position.set(t.x,groundY(t.x,t.z),t.z);islandG.add(g);
+export function addTownhall(t: any,pop: boolean){game.mapV++;const g=townhallMesh(false);g.position.set(t.x,groundY(t.x,t.z),t.z);g.rotation.y=t.rot||0;islandG.add(g);
  const lab=document.createElement('div') as HTMLDivElement & { y: number };lab.className='htag hide townhall';lab.textContent='Town Hall';$('#app').appendChild(lab);lab.y=g.position.y+5.9;
- const cols=[];for(let dx=-3.1;dx<=3.11;dx+=.62){cols.push({x:t.x+dx,z:t.z+.35,r:.95,townhall:true},{x:t.x+dx,z:t.z-.75,r:.95,townhall:true})}for(let dx=-3.3;dx<=3.31;dx+=.6)cols.push({x:t.x+dx,z:t.z+1.6,r:.4,townhall:true});/* walls and the whole porch: you stand on the steps, never inside a pillar */game.colliders.push(...cols);
- game.townhall={townhall:true,nohit:true,g,lab,cols,x:t.x,z:t.z};if(pop){placeSound('build');puff(t.x,t.z+2,'#ffc93c',26);puff(t.x+2,t.z+2,'#ffffff',14)}}
+ const cols=[];for(let dx=-3.1;dx<=3.11;dx+=.62){cols.push({...inFront(t,.35,dx),r:.95,townhall:true},{...inFront(t,-.75,dx),r:.95,townhall:true})}for(let dx=-3.3;dx<=3.31;dx+=.6)cols.push({...inFront(t,1.6,dx),r:.4,townhall:true});/* walls and the whole porch: you stand on the steps, never inside a pillar */game.colliders.push(...cols);
+ game.townhall={townhall:true,nohit:true,g,lab,cols,x:t.x,z:t.z,rot:t.rot||0};if(pop){placeSound('build');const a=inFront(t,2),b=inFront(t,2,2);puff(a.x,a.z,'#ffc93c',26);puff(b.x,b.z,'#ffffff',14)}}
 export function removeTownhall(){game.mapV++;if(!game.townhall)return;if(game.indoor&&game.indoor.h===game.townhall)leaveHome(true);islandG.remove(game.townhall.g);game.townhall.lab.remove();for(const c of game.townhall.cols){const i=game.colliders.indexOf(c);if(i>=0)game.colliders.splice(i,1)}game.townhall=null}
 game.gOv=new Map();
 game.treeEd={rm:[],add:[]};
