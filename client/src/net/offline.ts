@@ -5,6 +5,7 @@ import { isIslander } from '../world/townhall';
 import { removeBot } from './party';
 import { applyFloor } from '../town/meeting';
 import { OBJS, OBJ_MAX } from '../world/objects';
+import { isFlag } from '../core/flag';
 import { NET } from './room';
 import { folkAct, folkDay } from '../core/villagers';
 import { myId, onWorld, roles, nameOfId, roleOf, npcInfo, isAdminMe } from '../town/roles';
@@ -18,6 +19,7 @@ export function localSrv(o: any){if(!game.island)return;const me_=myId(),bc=(m: 
  if(o.t==='npc_home'&&o.op!=='lift'&&(o.npc==='thomas'?roleOf(me_)==='mayor':isIslander())&&npcInfo(o.npc)&&!(game.civic.npc||{})[o.npc]){bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,npc:{...(game.civic.npc||{}),[o.npc]:{x:Math.round(o.x),z:Math.round(o.z),rot:o.rot||0}}});setTimeout(saveLocalCivic,80);return}
  if(o.t==='npc_home'&&o.op==='lift'&&roleOf(me_)==='mayor'&&(game.civic.npc||{})[o.npc]){const n={...game.civic.npc};delete n[o.npc];bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,npc:n});setTimeout(saveLocalCivic,80);return}
  if(o.t==='townhall'&&o.op==='lift'){if(roleOf(me_)==='mayor'&&game.civic.th)bc({t:'civic',th:null,thReady:true});setTimeout(saveLocalCivic,80);return}
+ if(o.t==='flag'){if(isIslander()&&isFlag(o.flag))bc({t:'flag',flag:o.flag,by:me_});return}
  if(o.t==='fence'){setTimeout(saveLocalCivic,80);return}
  if(o.t==='obj'){const ob=(game.civic.objs||[]).slice();if(o.op==='add'&&OBJS[o.k]&&ob.length<OBJ_MAX&&isIslander())ob.push({id:'o'+Date.now().toString(36),k:o.k,x:Math.round(o.x*2)/2,z:Math.round(o.z*2)/2,rot:o.rot||0,c:o.c,by:me_});else if(o.op==='lift'){const i=ob.findIndex((q)=>q.id===o.id);if(i<0)return;ob.splice(i,1)}else return;bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,objs:ob});setTimeout(saveLocalCivic,80);return}
  if(o.t==='dock'&&roleOf(me_)==='mayor'){if(o.op==='lift'&&game.civic.dock!==null)bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,dock:null});if(o.op==='place'&&game.civic.dock===null)bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,dock:{x:o.x,z:o.z,rot:o.rot||0}});setTimeout(saveLocalCivic,80);return}

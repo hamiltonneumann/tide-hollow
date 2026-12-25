@@ -1,5 +1,6 @@
 /* Island roles (phase 2 split from main.ts, code moved verbatim): mayor, co-mayors and residents. */
 import { game } from '../core/state';
+import { setFlag } from '../world/flag';
 import { renderGround, saveLocalCivic, plantTree, treeAt, dropTree } from '../world/permits';
 import { HOME_COL, houseMesh, decoMailbox, removeHouse, addHouse, placeMyMailbox, houseKey, vacantHome } from '../world/houses';
 import { groundY } from '../world/terrain';
@@ -74,6 +75,7 @@ export function onWorld(m: any){
  if(m.t==='civic'){setCivic({...m,live:true})}
  if(m.t==='path'){if(m.op==='add')game.gOv.set(m.x+','+m.z,'path');else game.gOv.delete(m.x+','+m.z);renderGround()}
  if(m.t==='notes'){game.civic.notes=m.notes||[];renderBoard();saveLocalCivic()}
+ if(m.t==='flag'){game.civic.flag=m.flag||'';setFlag(m.flag);saveLocalCivic();if(m.by!==myId()&&m.name)toast(m.name+' painted a new flag for the island!')}
  if(m.t==='note_no'){toast((<Record<string, string>>{kind:'Let\'s keep notes kind',slow:'Wait a moment before pinning another',full:'The board is full. Take a note down first',mine:'You can pin 3 notes at a time',empty:'Write something first'})[m.why]||'That note didn\'t stick')}
  if(m.t==='fence'){for(const[x,z,v]of m.cells||[]){const k=x+','+z;if(v==null)game.fenceMap.delete(k);else game.fenceMap.set(k,v)}game.civic.fence=Object.fromEntries(game.fenceMap);renderFence()}
  if(m.t==='ground'){for(const[x,z,g]of m.cells||[[m.x,m.z,m.g]]){const k=x+','+z;if(g)game.gOv.set(k,g);else game.gOv.delete(k)}renderGround()}
