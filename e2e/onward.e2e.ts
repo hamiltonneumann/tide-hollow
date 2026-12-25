@@ -33,13 +33,15 @@ test('friends out in a world sail on together, and whoever is ashore stays', asy
   const A = await player('Hosta'); await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await enter(A.page);
   const B = await player('Guesto'), code = await A.page.evaluate(() => (window as any).thDebug.NET.code); await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.click('#bGo'); await enter(B.page);
   await publish('e2eleft', isle('Left Bay')); await publish('e2eright', isle('Right Bay'));
+  // asks again until it's heard: the game says you're aboard on its next frame, which a slow machine can take seconds over, and until then the server doesn't listen
+  const call = (id: string) => expect(async () => { await A.page.evaluate((id) => (window as any).thDebug.NET.send({ t: 'sail', op: 'call', area: id }), id); await expect(A.page.locator('#sailBar')).toBeVisible({ timeout: 4000 }); }).toPass({ timeout: 60_000 });
   const go = A.page.locator('#sailGo'), to = async (id: string, title: string) => { // A asks, both are aboard, A sets sail
-    await A.page.evaluate((id) => (window as any).thDebug.NET.send({ t: 'sail', op: 'call', area: id }), id); await expect(B.page.locator('#sailTo')).toHaveText('Sailing to ' + title);
+    await call(id); await expect(B.page.locator('#sailTo')).toHaveText('Sailing to ' + title);
     await expect(A.page.locator('#sailTxt')).toHaveText('Aboard: You and Guesto'); await go.click(); await landed(A.page, title); await landed(B.page, title);
   };
   await stand(A.page, 'deck'); await stand(B.page, 'deck'); await to('e2eleft', 'Left Bay'); await to('e2eright', 'Right Bay');
   // B walks off, and A sails on alone
-  await B.page.evaluate(() => { const D = (window as any).thDebug, m = D.game.me; m.pos.x = m.pos.z = 0; }); await A.page.evaluate(() => (window as any).thDebug.NET.send({ t: 'sail', op: 'call', area: 'e2eleft' }));
+  await B.page.evaluate(() => { const D = (window as any).thDebug, m = D.game.me; m.pos.x = m.pos.z = 0; }); await call('e2eleft');
   await expect(A.page.locator('#sailTxt')).toHaveText('Aboard: You'); await go.click(); await landed(A.page, 'Left Bay');
   expect(await B.page.evaluate(() => (window as any).thDebug.AREA.doc.name)).toBe('Right Bay');
   expect([...A.errors, ...B.errors]).toEqual([]); await A.ctx.close(); await B.ctx.close();
