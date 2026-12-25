@@ -16,6 +16,8 @@ import { showTitle, hideGameUI, startPlay } from '../flow/flow';
 import { closeModals } from '../ui/modals';
 import { makeMe } from '../entities/player';
 import { toSpawn } from '../world/grid';
+import { sailIn } from '../world/ship';
+import { dockObj, landing, type Landing } from '../area/landing';
 import { landY, isSwim } from '../world/terrain';
 import { toast } from '../entities/critters';
 import { buildChar, setHeld } from '../entities/character';
@@ -117,7 +119,7 @@ function snap(prev: Snap | null): Snap {
 /** One finished change: remembered for undo, and saved in a moment. */
 function commit(): void {
   const n = snap(now); if (now && n.json === now.json && n.h === now.h && n.g === now.g && n.w === now.w) return;
-  if (now) { past.push(now); if (past.length > 80 * 96 / doc().n) past.shift(); } now = n; future = []; S.dirty = true; dirtyAt = performance.now(); topBar();
+  if (now) { past.push(now); if (past.length > 80 * 96 / doc().n) past.shift(); } now = n; future = []; S.dirty = true; dirtyAt = performance.now(); topBar(); portSoon();
 }
 function put(s: Snap): void {
   const d = JSON.parse(s.json); if (d.n !== doc().n) { build({ ...d, h: packHeights(s.h), g: packKinds(s.g), w: packWater(s.w) }); now = snap(null); S.dirty = true; dirtyAt = performance.now(); if (!still()) S.sel = null; topBar(); side(); return; } // it was another size then
@@ -129,6 +131,12 @@ const redo = () => { const s = future.pop(); if (s && now) { past.push(now); put
 /** Whether what was picked is still there. */
 const still = () => S.sel?.k === 'start' || (onGroup() ? members(S.sel!.i).length > 0 : !!selected());
 /** Shows a change to what's placed. */
+/* ---------- where the pirate ship ties up ---------- */
+const NO_PORT = 'The pirate ship can\'t get in here. It needs deep, open water by the shore: turn on the sea, or clear some space.';
+let port: Landing | null = null, portT: ReturnType<typeof setTimeout> | 0 = 0;
+function findPort(): Landing | null { return port = landing({ ...doc(), objs: placed() }, AREA.h); }
+/** Looks again once you've stopped changing things: the whole coast takes a moment to search. */
+function portSoon(): void { if (portT) clearTimeout(portT); portT = setTimeout(() => { portT = 0; if (game.mode !== 'maker' || !AREA.doc) return; const was = JSON.stringify(port); if (JSON.stringify(findPort()) !== was) { syncMarks(); if (S.tool === 'start' || S.sel?.k === 'start') side(); } }, 500); }
 function changed(done = true): void { syncArea(); syncMarks(); if (done) commit(); }
 
 /* ---------- saving ---------- */
@@ -148,7 +156,8 @@ async function save(publish = false): Promise<boolean> {
   topBar(); return ok;
 }
 async function publish(): Promise<void> {
-  const c = await ask('Publish ' + doc().name + '?', doc().listed ? 'Players will see it on their Explore list and can walk in. Anyone inside the old version keeps it until they leave.' : 'It stays off the Explore list, so players only reach it through a door.', [{ t: 'Not yet' }, { t: 'Publish', cls: 'go' }]);
+  const port = findPort();
+  const c = await ask('Publish ' + doc().name + '?', doc().listed ? (port ? 'Sailor Sam will take players here. Anyone inside the old version keeps it until they leave.' : NO_PORT + ' Players will appear at the start instead.') : 'It stays off Sam\'s list, so players only reach it through a door.', [{ t: 'Not yet' }, { t: 'Publish', cls: 'go' }]);
   if (c === 1 && await save(true)) toast(doc().name + ' is live!'); else if (c === 1) toast('It could not be published. Try again.');
 }
 
@@ -196,7 +205,7 @@ function edit(id: string, rev: number, d: unknown, pub: Row['pub']): void {
   screen();
 }
 function build(d: unknown): void {
-  game.mode = 'maker'; game.island = null; AREA.lit = S.lit; loadIsland({ code: 'MAKER', name: 'Maker', seed: 1, items: [] }, true, { id: '', doc: d }); clearMarks(); syncMarks(); view.maker = camTick; view.focus = { x: C.x, y: 0, z: C.z };
+  game.mode = 'maker'; game.island = null; AREA.lit = S.lit; loadIsland({ code: 'MAKER', name: 'Maker', seed: 1, items: [] }, true, { id: '', doc: d }); findPort(); clearMarks(); syncMarks(); view.maker = camTick; view.focus = { x: C.x, y: 0, z: C.z };
   cam.near = .5; cam.far = 1100; cam.updateProjectionMatrix(); if (!ring.parent) scene.add(ring, dial, nose, joint); steepness(S.steep, scene);
 }
 
@@ -205,7 +214,7 @@ function test(here: boolean): void {
   dropTry();  const d = packed(); if (here) d.start = { x: C.x, z: C.z, r: Math.PI + C.yaw }; keepLocal(); testing = true; resetGot(); resetFinds(); ghostOff(); clearMarks(); ring.visible = false; steepness(false); AREA.lit = false; const realStart = { ...doc().start };
   root!.innerHTML = ''; root!.append(button('Back to building', stop, 'mkc sky')); (root!.lastChild as HTMLElement).id = 'mkPlay'; view.maker = null; view.focus = null; lens();
   game.island = null; loadIsland({ code: 'MAKER', name: d.name, seed: 1, items: [] }, false, { id: '', doc: d, test: true }); AREA.leave = stop; game.party = [{ id: game.P.id, you: true } as any]; view.camSnap = true;
-  makeMe(); toSpawn(); startPlay();
+  AREA.bySea = !here; makeMe(); toSpawn(); if (!sailIn(startPlay)) startPlay();
   const P = game.P as any, hired = P.merc; P.merc = null; gainCoins(Math.max(0, 1000 - (P.coins || 0))); if (!bagOf().some(k => k === 'sword')) takeItem('sword'); /* something to try the shops and the enemies with */
   function stop(): void {
     if (P.merc) sendHome(); P.merc = hired;
@@ -546,6 +555,7 @@ function syncMarks(): void {
     const wk = f.k === 'random' ? 'sword' : f.k, fit = foeFit(wk, f.fit), c = buildChar({ ...foeCols(wearOutfit(randomApp(Math.random, f.race), fit, WEAPON_ACCENT[wk]), f.col, fit), kat: SPECIAL_BLADES.includes(wk) ? wk : '', sword: wk !== 'bow', dual: wk === 'dual', brows: 'mad' }, ''); if (wk === 'bow') setHeld(c, 'bow'); c.g.scale.setScalar(f.size); g.add(c.g, circle((f.n > 1 ? f.rad : 0) + (f.mv === 'path' ? .8 : f.mv === 'auto' ? 3.5 : f.walk), '#ff5d6c')); if (S.sel && S.sel.i === f.i) g.add(circle(f.see, '#ffc93c'));
   }, 0, f.y);
   { const s = doc().start; mark('start', s.x, s.z, 'Players start here', 'start', 2.4, g => { const p = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.2, 8), new THREE.MeshBasicMaterial({ color: '#3a2342' })), f = new THREE.Mesh(new THREE.ConeGeometry(.3, .8, 4), new THREE.MeshBasicMaterial({ color: '#ff6b5b' })), a = new THREE.Mesh(new THREE.ConeGeometry(.3, .7, 3), new THREE.MeshBasicMaterial({ color: '#ffc93c' })); p.position.y = 1.1; f.position.set(.4, 1.9, 0); f.rotation.z = -Math.PI / 2; a.position.set(0, .15, .9); a.rotation.x = Math.PI / 2; g.add(p, f, a, circle(.7, '#ff6b5b')); }, s.r); }
+  if (port) { const o = dockObj(port); mark('port', o.x, o.z, 'The pirate ship ties up here', 'port' + port.own, 2, g => { if (!port!.own) g.add(new THREE.Mesh(new THREE.BoxGeometry(16, .12, 3), new THREE.MeshBasicMaterial({ color: '#ffc93c', transparent: true, opacity: .45 }))); }, port.r, Math.max(0, .4 - landY(o.x, o.z))); }
   for (const z of doc().zones) { const look = { heal: ['#5fe39a', 'Healing spot'], peace: ['#ffffff', 'No weapons'], title: ['#7cc0ff', 'Title: ' + (z.text || '...')] }[z.k]; mark(z.i, z.x, z.z, look[1], z.k + z.rad, 1.3, g => { const o = new THREE.Mesh(new THREE.OctahedronGeometry(.35), new THREE.MeshBasicMaterial({ color: look[0] })); o.position.y = .9; g.add(o, circle(z.rad, look[0])); }); }
   for (const q of doc().finds) mark(q.i, q.x, q.z, findKind(q.k) + ' ×' + q.n, 'find' + q.rad, 1.3, g => { const o = new THREE.Mesh(new THREE.OctahedronGeometry(.3), new THREE.MeshBasicMaterial({ color: '#ff9fb2' })); o.position.y = .8; g.add(o, circle(Math.max(.6, q.rad), '#ff9fb2')); });
   for (const d of doc().doors) mark(d.i, d.x, d.z, (d.name || 'Door') + (d.to ? '' : ' (goes nowhere yet)'), d.look, d.look === 'none' ? 1.4 : 3.6, g => { if (d.look === 'none') { const o = new THREE.Mesh(new THREE.OctahedronGeometry(.35), new THREE.MeshBasicMaterial({ color: '#8f6bff' })); o.position.y = .9; g.add(o); } });
@@ -592,7 +602,7 @@ function side(): void {
   else if (S.tool === 'build') buildPanel(b);
   else if (onGroup() && S.sel) { title = 'Build'; groupPanel(b); b.append(buttons([{ t: 'Copy it', fn: duplicate }, { t: 'Delete', cls: 'hot', fn: remove }])); }
   else if (o && S.sel) { title = S.sel.k === 'obj' ? catalogue()[(o as AreaObj).k]?.n || 'Object' : { foe: 'Enemies', npc: 'Person', door: 'Door', chest: 'Chest', zone: 'Zone', find: 'Treasures to find' }[S.sel.k as string]!; ({ obj: objPanel, foe: foePanel, npc: npcPanel, door: doorPanel, chest: chestPanel, zone: zonePanel, find: findPanel } as any)[S.sel.k](b, o); b.append(buttons([{ t: 'Copy it', fn: duplicate }, { t: 'Delete', cls: 'hot', fn: remove }])); }
-  else if (S.tool === 'start' || S.sel?.k === 'start') { title = 'Player start'; const s = doc().start; b.append(el('p', '', 'Tap the ground to choose where players arrive, and where they wake up after being knocked out.'), slider('Facing', 0, 6.28, .05, ((s.r % 6.283) + 6.283) % 6.283, v => { s.r = v; syncMarks(); }, commit, deg)); }
+  else if (S.tool === 'start' || S.sel?.k === 'start') { title = 'Player start'; const s = doc().start; b.append(el('p', '', 'Tap the ground to choose where players wake up after being knocked out, and where doors bring them.'), el('p', '', port ? 'They arrive on the pirate ship. It ties up at ' + (port.own ? 'the dock nearest here.' : 'a dock of its own, on the nearest shore. Place a Dock yourself to choose where.') : NO_PORT + ' Until then, players arrive here.'), slider('Facing', 0, 6.28, .05, ((s.r % 6.283) + 6.283) % 6.283, v => { s.r = v; syncMarks(); }, commit, deg)); }
   else toolPanel(b);
   sideEl.innerHTML = ''; const h = el('header'), shut = sideEl.classList.contains('shut'); h.append(el('h3', '', title), button(shut ? 'Show' : 'Hide', () => { sideEl.classList.toggle('shut'); side(); })); sideEl.append(h, b); const k = title + S.cat + (S.sel ? S.sel.i : ''); sideEl.dataset.k = k; if (was === k) b.scrollTop = top;
 }

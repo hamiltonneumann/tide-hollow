@@ -1,5 +1,6 @@
 // What the browser tests share about adventures: publishing an area to sail to, and going there on the pirate ship.
 import { test, expect, type Page } from '@playwright/test';
+import { startDoc } from '../client/src/area/doc';
 
 export const site = () => test.info().project.use.baseURL!.replace(/\/$/, '');
 export const call = async (path: string, body: object) => { const r = await fetch(site() + path, { method: 'POST', body: JSON.stringify(body) }); return { status: r.status, ...(await r.json() as any) }; };
@@ -17,7 +18,7 @@ export const camp = (name: string) => ({ name, blurb: 'For testing', listed: tru
  *  tutorial (e2e/start.e2e.ts plays that), and everyone waits for the ship to tie up. The page needs ?debug. */
 export async function docked(page: Page) {
   await page.evaluate(() => { const D = (window as any).thDebug, g = D.game, d = g.DOCK0; if (!g.dock && g.island.owner === D.NET.pid) D.NET.send({ t: 'dock', op: 'place', x: d.x, z: d.z, rot: 0 }); });
-  await expect.poll(() => page.evaluate(() => (window as any).thDebug.MOOR.decks.length), { timeout: 120_000 }).toBeGreaterThan(0);
+  await expect.poll(() => page.evaluate(() => { const M = (window as any).thDebug.MOOR; return M.decks.length > 0 && !M.away; }), { timeout: 120_000 }).toBe(true);
 }
 /** Puts a player on the ship's deck beside Sailor Sam (or on the dock), without the walk there. The page needs ?debug. */
 export async function stand(page: Page, where: 'deck' | 'dock') {
@@ -32,4 +33,9 @@ export async function callTrip(page: Page, id: string) {
   await expect(async () => { await page.keyboard.press('KeyE'); await expect(page.locator('#mSail')).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 40_000 });
   await page.locator(`[data-sail="${id}"]`).click();
 }
-export const landed = (page: Page, title: string) => expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return D.AREA.on && D.game.mode === 'play' ? D.AREA.doc.name : ''; }), { timeout: 60_000 }).toBe(title);
+/** The same strangers on an island of its own, so the ship can sail in. */
+export const isle = (name: string) => ({ ...startDoc('meadow', name, 96), ...camp(name) });
+/** Once the sailing is done (a camp has no sea, so there you just appear). */
+export const landed = (page: Page, title: string) => expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return D.AREA.on && D.game.mode === 'play' ? D.AREA.doc.name : ''; }), { timeout: 90_000 }).toBe(title);
+/** Leaves an area through the settings. */
+export async function goHome(page: Page) { await page.click('#bSettings'); await page.click('#setHome'); }
