@@ -1,4 +1,5 @@
 /* Houses (phase 2 split from main.ts, code moved verbatim): house meshes, mailboxes, placing a house and the building plot. */
+import { onPlot, sideways } from '../core/plot';
 import * as THREE from 'three';
 import { tm, mesh, addOutline } from '../render/materials';
 import { game } from '../core/state';
@@ -62,7 +63,10 @@ export function placeMyMailbox(){if(!mailbox)return;const h=vacantHome(myId())?n
  const mc=(h&&h.mail)||'#2ec4b6';for(const k of[1,2]){const o=mailbox.g.children[k];if(o&&o.material&&o.material.color)o.material.color.set(mc)}}
 /* an element's box in game coordinates (the game is turned sideways on portrait phones) */
 export function appRect(el: any){const r=el.getBoundingClientRect(),a=$('#app').getBoundingClientRect();if(Math.abs(a.width-gW())<2)return{left:r.left-a.left,top:r.top-a.top,right:r.right-a.left,bottom:r.bottom-a.top};return{left:el.offsetLeft,top:el.offsetTop,right:el.offsetLeft+el.offsetWidth,bottom:el.offsetTop+el.offsetHeight}}
-export function updateHouses(dt: number){flushToasts();if(!game.me)return;let hbs: ReturnType<typeof appRect>[]|null=null;/* measured only when a label is about to show: asking makes the browser lay the page out */
+/* while you're placing something, small words under it all say what a tap does, or why it can't go there (hamilton 2026-12-24) */
+let hintNow='';
+function placeHint(){const h=game.hp,t=h&&game.mode==='play'&&!game.paused&&!game.hall?h.ok?(game.touchMode?'Tap':'Click')+' to confirm':h.why||'':'';if(t===hintNow)return;hintNow=t;const e=$('#placeHint');if(t)e.textContent=t;e.classList.toggle('no',!!h&&!h.ok);e.classList.toggle('hide',!t)}
+export function updateHouses(dt: number){flushToasts();placeHint();if(!game.me)return;let hbs: ReturnType<typeof appRect>[]|null=null;/* measured only when a label is about to show: asking makes the browser lay the page out */
  /* walking up to a house (hamilton 2026-12-06): its owner's name pops up above YOUR head; only the closest house, within a few steps */
  let nearH=null,nd=6.2;for(const h of allHomes()){const d=Math.hypot(h.x-game.me.pos.x,h.z-game.me.pos.z);if(d<nd){nd=d;nearH=h}}
  for(const h of[...allHomes(),...(game.townhall?[game.townhall]:[])]){const free=!(game.P.eq==='camera')&&!game.hall&&game.mode==='play'&&!game.paused,on=free&&(h.townhall?Math.hypot(h.x-game.me.pos.x,h.z-game.me.pos.z)<12:h===nearH);
@@ -78,38 +82,38 @@ export function dockWhy(x: number,z: number,rot: number){const c=Math.cos(rot),s
  if(landY(ax,az)>.2)return'Start the dock on the beach, not the grass';
  const[fx,fz]=W(DOCK_L,0);if(Math.hypot(fx,fz)<SWIM_AT*shapeF(Math.atan2(fz,fx)))return'The dock needs to reach out over the sea';
  for(let u=-1.6;u<=DOCK_L;u+=.5)for(const v of[-1.6,0,1.6]){const[px,pz]=W(u,v);
-  if(allHomes().some(h=>Math.abs(h.x-px)<2.3&&Math.abs(h.z-pz)<2.3)||(game.civic.th&&Math.abs(game.civic.th.x-px)<4.3&&Math.abs(game.civic.th.z-pz)<2.8))return'A building is in the way';
+  if(allHomes().some(h=>Math.abs(h.x-px)<2.3&&Math.abs(h.z-pz)<2.3)||(game.civic.th&&onPlot(game.civic.th,px,pz,4.3,2.8)))return'A building is in the way';
   if(game.trees.some(t=>Math.hypot(t.x-px,t.z-pz)<t.r+.3))return'A tree is in the way'}
  return''}
 /* turning (hamilton 2026-12-07): homes and docks while placing, trees before planting. Not paths, not the town hall */
-export function canRot(){return game.mode==='play'&&!game.hall&&((game.hp&&game.hp.kind!=='townhall')||(!game.hp&&!!PERMIT[game.P.eq!]&&(!!PERMIT[game.P.eq!].tr||!!PERMIT[game.P.eq!].fe)))}
+export function canRot(){return game.mode==='play'&&!game.hall&&(game.hp||(!game.hp&&!!PERMIT[game.P.eq!]&&(!!PERMIT[game.P.eq!].tr||!!PERMIT[game.P.eq!].fe)))}
 export function renderRot(){const b=$('#bRot');if(b)b.classList.toggle('hide',!canRot());fenceBarShow()}
 export function rotateBuild(){if(!canRot())return;tapSound();if(!game.hp&&game.P.eq==='fence'){game.P.fenceRot=game.P.fenceRot?0:1;store.set('th_player',game.P);toast(game.P.fenceRot?'A lone fence now runs front to back':'A lone fence now runs side to side');return}if(game.hp){game.hp.rot=(game.hp.rot+(game.hp.kind==='dock'||game.hp.obj==='bridge'?Math.PI/4:Math.PI/2))%(Math.PI*2);updateHousePlace();return}game.P.treeRot=((game.P.treeRot||0)+Math.PI/4)%(Math.PI*2)}
 export function startHousePlace(kind='house'){if(game.hp||!game.me)return;if(kind==='vilhome'&&!houseFor())return;if(OBJ_OF(kind)){objPlaceStart(OBJ_OF(kind));return}const th=kind==='townhall',who=kind==='npchome'?'thomas':kind==='vilhome'?houseFor():'',npc=!!who,inf=npc?npcInfo(who):null,dk=kind==='dock',g=dk?dockMesh(true):th?townhallMesh(true):npc?houseMesh(inf.roof,true,inf.wall):houseMesh(game.P.app.topC!,true);scene.add(g);const fx=Math.sin(game.me.yaw),fz=Math.cos(game.me.yaw),far=th?7:4.5;
  const out=Math.round(-Math.atan2(game.me.pos.z,game.me.pos.x)/(Math.PI/4))*(Math.PI/4);/* a new dock points out to sea from where you stand */
- game.hp={kind,W:th?8:HOUSE_CELLS,D:th?4:HOUSE_CELLS,hl:dk?hlDock:th?hl8:hl3,g,x:0,z:0,rot:dk?out:0,ok:false,tx:game.me.pos.x+fx*far,tz:game.me.pos.z+fz*far};game.hp.hl.visible=true;toggleBag(false);renderRot();
+ game.hp={kind,W:th?8:HOUSE_CELLS,D:th?4:HOUSE_CELLS,hl:dk?hlDock:th?hl8:hl3,g,x:0,z:0,rot:dk?out:0/* its door faces the camera (which swings back to the usual side while you place) until you turn it */,ok:false,tx:game.me.pos.x+fx*far,tz:game.me.pos.z+fz*far};game.hp.hl.visible=true;toggleBag(false);renderRot();
  $('#mHouse h2').textContent=dk?'Build the dock here?':th?'Build the town hall here?':npc?'Build '+inf.name+'\'s house here?':'Put your house here?';$('#hsYes').textContent=th?'Build the town hall':'Build it here';
  const what=dk?'the dock':th?'the town hall':npc?inf.name+'\'s house':'the house';toast(game.touchMode?`Drag ${what} where you want it, then tap it to build`:`Move ${what} with your mouse, then click to build`)}
 export function cancelHousePlace(){if(!game.hp)return;if(game.hp.g)scene.remove(game.hp.g);game.hp.hl.visible=false;game.hp=null;renderRot();if($('#mHouse')&&!$('#mHouse').classList.contains('hide'))closeModals()}
-export function updateHousePlace(){if(game.hp.obj){objPlaceUpdate();return}const x=Math.round(game.hp.tx),z=Math.round(game.hp.tz),H=game.hp.W/2,HD=game.hp.D/2,TH=game.hp.kind==='townhall';/* snaps to the grid: a house plot is 4 by 4 cells, the town hall 8 by 4 */
+export function updateHousePlace(){if(game.hp.obj){objPlaceUpdate();return}const x=Math.round(game.hp.tx),z=Math.round(game.hp.tz),TH=game.hp.kind==='townhall',side=TH&&sideways(game.hp.rot),H=(side?game.hp.D:game.hp.W)/2,HD=(side?game.hp.W:game.hp.D)/2;/* snaps to the grid: a house plot is 4 by 4 cells, the town hall 8 by 4 */
  if(game.hp.kind==='dock'){const why=dockWhy(x,z,game.hp.rot);game.hp.x=x;game.hp.z=z;game.hp.ok=!why;game.hp.why=why;game.hp.g.position.set(x,0,z);game.hp.g.rotation.y=game.hp.rot;
   const c=Math.cos(game.hp.rot),s=Math.sin(game.hp.rot),u=(DOCK_L-1.4)/2;game.hp.hl.position.set(x+u*c,.48,z-u*s);game.hp.hl.rotation.y=game.hp.rot;game.hp.hl.children.slice(0,4).forEach((b: any)=>b.material.color.set(game.hp.ok?0x111111:0xd63a2c));game.hp.hl.userData.fill.material.color.set(game.hp.ok?0x111111:0xd63a2c);return}
  let why='';
  for(let cx=x-H;cx<x+H&&!why;cx++)for(let cz=z-HD;cz<z+HD&&!why;cz++){const px=cx+.5,pz=cz+.5;if(!walkable(px,pz)||isSwim(px,pz)||Math.hypot(px,pz)>32*shapeF(Math.atan2(pz,px)))why=TH?'The town hall needs to be on dry land':'Houses need to be on dry land'}
  if(!why&&nearDock(x,z,H+2,HD+2))why='Too close to the dock';
  if(!why&&allHomes().some(h=>Math.abs(h.x-x)<H+2&&Math.abs(h.z-z)<HD+2))why='That spot is taken by a house';
- if(!why&&game.civic.th&&!TH&&Math.abs(game.civic.th.x-x)<H+4&&Math.abs(game.civic.th.z-z)<HD+2)why='That spot is taken by the town hall';
+ if(!why&&game.civic.th&&!TH&&onPlot(game.civic.th,x,z,H+4,HD+2))why='That spot is taken by the town hall';
  if(!why){for(let cx=x-H;cx<x+H&&!why;cx++)for(let cz=z-HD;cz<z+HD&&!why;cz++)if(game.gOv.get(cx+','+cz)==='water')why='Not on the water'}
  if(!why&&game.colliders.some(c=>!c.house&&!c.townhall&&c!==mailbox&&Math.abs(c.x-x)<H+(c.r||0)*.7&&Math.abs(c.z-z)<HD+(c.r||0)*.7))why='Something is in the way';
  if(!why&&game.thomas&&Math.abs(game.thomas.pos.x-x)<H+.4&&Math.abs(game.thomas.pos.z-z)<HD+.4)why='Thomas is in the way';
- game.hp.x=x;game.hp.z=z;game.hp.ok=!why;game.hp.why=why;const y=groundY(x,z);game.hp.g.position.set(x,y,z);game.hp.g.rotation.y=TH?0:game.hp.rot;/* the door faces the camera until you turn it */
- game.hp.hl.position.set(x,y+.04,z);game.hp.hl.children.slice(0,4).forEach((b: any)=>b.material.color.set(game.hp.ok?0x111111:0xd63a2c));game.hp.hl.userData.fill.material.color.set(game.hp.ok?0x111111:0xd63a2c)}
+ game.hp.x=x;game.hp.z=z;game.hp.ok=!why;game.hp.why=why;const y=groundY(x,z);game.hp.g.position.set(x,y,z);game.hp.g.rotation.y=game.hp.rot;
+ game.hp.hl.position.set(x,y+.04,z);game.hp.hl.rotation.y=game.hp.rot;game.hp.hl.children.slice(0,4).forEach((b: any)=>b.material.color.set(game.hp.ok?0x111111:0xd63a2c));game.hp.hl.userData.fill.material.color.set(game.hp.ok?0x111111:0xd63a2c)}
 /* point at the ground to move the plot: drag with a finger, or just move the mouse; tap or click the house to build */
 export const hpRay=new THREE.Raycaster(),hpNdc=new THREE.Vector2(),hpPlane=new THREE.Plane(new THREE.Vector3(0,1,0),-.4),hpHit=new THREE.Vector3();
 export function hpAim(g: any){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setFromCamera(hpNdc,cam);if(!hpRay.ray.intersectPlane(hpPlane,hpHit))return false;
  const d=Math.hypot(hpHit.x-game.me!.pos.x,hpHit.z-game.me!.pos.z);if(d>22){hpHit.x=game.me!.pos.x+(hpHit.x-game.me!.pos.x)*22/d;hpHit.z=game.me!.pos.z+(hpHit.z-game.me!.pos.z)*22/d}game.hp.tx=hpHit.x;game.hp.tz=hpHit.z;return true}
 export function hpOnHouse(g: any){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setFromCamera(hpNdc,cam);if(game.hp.g&&hpRay.intersectObject(game.hp.g,true).length)return true;/* on the see-through house, or on its plot */
- if(!hpRay.ray.intersectPlane(hpPlane,hpHit))return false;return Math.abs(hpHit.x-game.hp.x)<game.hp.W/2+.2&&Math.abs(hpHit.z-game.hp.z)<game.hp.D/2+.2}
+ if(!hpRay.ray.intersectPlane(hpPlane,hpHit))return false;return onPlot(game.hp,hpHit.x,hpHit.z,game.hp.W/2+.2,game.hp.D/2+.2)}
 export function hpConfirm(){if(!game.hp)return;if(!game.hp.ok){toast(game.hp.why||'You can\'t build there');return}objModal();openModal('mHouse')}
 export function hpDown(e: PointerEvent){const g=gp(e);game.hp.drag={id:e.pointerId,x:g.x,y:g.y,t:performance.now(),moved:false,on:hpOnHouse(g)};if(e.pointerType==='mouse'){if(hpAim(g)){updateHousePlace();hpConfirm()}game.hp.drag=null}}
 cv.addEventListener('pointermove',e=>{if(!game.hp||game.mode!=='play')return;const g=gp(e);
@@ -132,4 +136,4 @@ game.homeT=0;
 $('#mHome').addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('[data-hk]');if(!b)return;const st={...myStyle(),[b.dataset.hk!]:b.dataset.v};
  upsertMember({id:myId(),style:st});renderHome();clearTimeout(game.homeT);game.homeT=setTimeout(()=>srv({t:'house_style',...st}),500)});
 /* shows right away, saves a moment later */
-$('#hsYes').onclick=()=>{closeModals();if(!game.hp||!game.hp.ok)return;const x=game.hp.x,z=game.hp.z,kind=game.hp.kind,rot=Math.round((game.hp.rot||0)*100)/100;if(game.hp.obj){const k=game.hp.obj,c=game.hp.c;equip(null);const i=game.P.inv.indexOf(kind);if(i>=0)game.P.inv[i]=null;store.set('th_player',game.P);renderBag();srv({t:'obj',op:'add',k,x,z,rot,c});placeSound('build');return}equip(null);if(kind==='npchome'||kind==='vilhome'||kind==='dock'){const who=kind==='vilhome'?houseFor():'thomas';const i=game.P.inv.indexOf(kind);if(i>=0)game.P.inv[i]=null;store.set('th_player',game.P);renderBag();if(kind==='dock')toast('The dock is built! Here comes the pirate ship');srv(kind==='dock'?{t:'dock',op:'place',x,z,rot}:{t:'npc_home',npc:who,x,z,rot});return}if(kind==='townhall'){const i=game.P.inv.indexOf('townhall');if(i>=0)game.P.inv[i]=null;game.civic.thReady=false;store.set('th_player',game.P);srv({t:'townhall',x,z})}else srv({t:'house',x,z,rot})};
+$('#hsYes').onclick=()=>{closeModals();if(!game.hp||!game.hp.ok)return;const x=game.hp.x,z=game.hp.z,kind=game.hp.kind,rot=Math.round((game.hp.rot||0)*100)/100;if(game.hp.obj){const k=game.hp.obj,c=game.hp.c;equip(null);const i=game.P.inv.indexOf(kind);if(i>=0)game.P.inv[i]=null;store.set('th_player',game.P);renderBag();srv({t:'obj',op:'add',k,x,z,rot,c});placeSound('build');return}equip(null);if(kind==='npchome'||kind==='vilhome'||kind==='dock'){const who=kind==='vilhome'?houseFor():'thomas';const i=game.P.inv.indexOf(kind);if(i>=0)game.P.inv[i]=null;store.set('th_player',game.P);renderBag();if(kind==='dock')toast('The dock is built! Here comes the pirate ship');srv(kind==='dock'?{t:'dock',op:'place',x,z,rot}:{t:'npc_home',npc:who,x,z,rot});return}if(kind==='townhall'){const i=game.P.inv.indexOf('townhall');if(i>=0)game.P.inv[i]=null;game.civic.thReady=false;store.set('th_player',game.P);srv({t:'townhall',x,z,rot})}else srv({t:'house',x,z,rot})};

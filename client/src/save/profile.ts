@@ -6,6 +6,7 @@ import { tidyWear } from '../core/wear';
 import { classOf } from '../core/classes';
 import { game } from '../core/state';
 import type { Profile } from '../core/types';
+import { taughtHere } from '../core/sam';
 import { ROOM } from '../world/terrain';
 import { store } from './store';
 import { uid } from '../core/util';
@@ -47,6 +48,7 @@ export function giveSword(){const P=game.P,cl=classOf(P.cls);if(P.gotSword)retur
  P.gotSword=true;store.set('th_player',P)}
 giveSword();
 if(!game.P.inv.includes('fruit'))game.P.fruit=0;
+if(game.P.samWas===undefined){game.P.samWas=!!game.P.samPal;game.P.samPal=game.P.samWas&&taughtHere(game.P);store.set('th_player',game.P)}/* Sam's lessons went per island */
 game.P.fish=tidyBasket(game.P.fish);game.P.finds=tidyFinds(game.P.finds);game.P.wear=tidyWear(game.P.wear);
 if(game.P.app)game.P.app.pack=game.P.pack||null;
 game.P.eq=null;
