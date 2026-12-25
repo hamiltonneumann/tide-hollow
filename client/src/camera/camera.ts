@@ -95,6 +95,8 @@ export function updateCam(dt: number){updateFade(dt);{const on=!!game.indoor&&ga
  followYaw(dt);view.lockK=clamp(view.lockK+(view.lock?dt/.5:-dt/.8),0,1);if(view.lockK>0&&view.lock){/* locked on: frame the pair, looking at the point between you, pulled back a little when they're far */const k=sm(view.lockK),L=view.lock,mx=(L.x-p.x)*.45*k,mz=(L.z-p.z)*.45*k,dd=Math.hypot(L.x-p.x,L.z-p.z),out=1+clamp((dd-4)/14,0,.45)*k;
   camL.x+=mx;camL.z+=mz;camT.x+=mx;camT.z+=mz;camT.set(camL.x+(camT.x-camL.x)*out,camL.y+(camT.y-camL.y)*out,camL.z+(camT.z-camL.z)*out)}
  {const a=view.yaw;if(Math.abs(a)>1e-4){const ox=camT.x-camL.x,oz=camT.z-camL.z,c=Math.cos(a),sn=Math.sin(a);camT.x=camL.x+ox*c-oz*sn;camT.z=camL.z+ox*sn+oz*c}}
+ {/* a drag's tilt (hamilton): raise or lower the camera around you; running eases it home, like the follow rules */const me=game.me!;if(Math.hypot(me.wx||0,me.wz||0)>1.5&&performance.now()-view.dragT>400)view.tilt*=Math.exp(-Math.min(dt,.1)*.5);
+  if(Math.abs(view.tilt)>1e-3&&!view.lock){const hy=camT.y-camL.y;camT.y=camL.y+hy*(1+view.tilt*.9);const k=1-Math.max(0,view.tilt)*.25,ox=camT.x-camL.x,oz=camT.z-camL.z;camT.x=camL.x+ox*k;camT.z=camL.z+oz*k}}
  camMods(dt,far,tp);if(view.low>.001&&!game.indoor){/* the bow: blend toward a low camera over your left shoulder (the bow hand), looking where you aim */
   const lk=sm(view.low),h=view.aimYaw,fx=Math.sin(h),fz=Math.cos(h),rx=-Math.cos(h),rz=Math.sin(h),a=sm(view.aim),cp=Math.cos(view.aimPitch),sp=Math.sin(view.aimPitch);
   const D=lerp(3.4,2.4,a),Hh=lerp(1.8,1.12,a)-sp*1.1*a,side=-lerp(.35,.85,a);
@@ -114,7 +116,7 @@ export function followYaw(dt: number){const me=game.me!,vx=me.wx||0,vz=me.wz||0,
  if(game.me&&game.me.cl)return;/* climbing: the camera keeps still, so up stays up */
  if(view.low>.05){view.yaw=angWrap(Math.PI-view.aimYaw);return}/* drawing the bow: stay behind where you aim, so letting go eases straight back */
  if(view.lock&&!game.mapOpen){/* locked on: swing round behind you, facing the stranger, so neither of you leaves the screen */const d=angWrap(Math.atan2(view.lock.x-me.pos.x,-(view.lock.z-me.pos.z))+view.side-view.yaw),cap=1.7*dt;view.yaw=angWrap(view.yaw+clamp(d*(1-Math.exp(-dt*3)),-cap,cap));return}
- if(spd<1.5||game.mapOpen){camF.tsg=0;return}
+ if(spd<1.5||game.mapOpen||performance.now()-view.dragT<400){camF.tsg=0;return}/* a finger is turning it: let it */
  /* running toward the camera (hamilton): it swings round behind you too, a little slower, and keeps turning the same way
     instead of flip-flopping while you're pointed almost straight at it */
  let d=angWrap(Math.atan2(vx,-vz)-view.yaw);const back=Math.abs(d)>2.4;if(back){if(Math.abs(d)>2.8&&camF.tsg)d=camF.tsg*Math.abs(d);camF.tsg=camF.tsg||Math.sign(d)||1}else camF.tsg=0;
