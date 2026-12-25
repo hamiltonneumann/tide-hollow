@@ -1,0 +1,122 @@
+// Villagers' buildings (hamilton 2026-12-25): the shop a villager gets with a job, going in and finding them behind the
+// counter, and the furnished houses they live in. Who has which job is in core/villagers.ts; the buildings and rooms are the
+// ones areas use (area/shopprops.ts, area/shoproom.ts), and shops stand among the island's homes in game.civic.npc.
+import * as THREE from 'three';
+import { game } from '../core/state';
+import { hash } from '../core/util';
+import { scene } from '../render/scene';
+import { catalogue, propMesh } from '../area/props';
+import { STYLES } from '../area/shopprops';
+import { SHOPS } from '../area/shops';
+import { hideRoom, KEEPERS, roomMoves, showRoom, STEP } from '../area/shoproom';
+import { frontOf } from '../area/ways';
+import { DISHES, newWork, type Work } from '../area/jobs';
+import { handThem, workTick } from '../area/working';
+import { isHired } from '../area/merc';
+import { openShop } from '../area/shop';
+import { AREA, type LiveNpc } from '../area/state';
+import type { AreaNpc } from '../area/doc';
+import { animChar, buildChar } from '../entities/character';
+import { dropChar, slimChar } from '../entities/slim';
+import { turnTo } from '../entities/thomas';
+import { toast } from '../entities/critters';
+import { sayOver } from '../ui/chat';
+import { groundY, SHOPR } from '../world/terrain';
+import { shopKey, shopLook, WORK_LINES, type ShopLook, type Trade, type Villager } from '../core/villagers';
+import type { Building } from '../core/types';
+import { npcInfo } from './roles';
+
+const folk = (): Record<string, Villager> => game.civic.folk || {};
+
+/* ---------- the building ---------- */
+/** Its colours, for the map. */
+export const shopPaint = (t: Trade, v: ShopLook): { wall: string; roof: string } => ({ wall: STYLES[v].wall, roof: catalogue()[SHOPS[t].k].c! });
+/** The shop itself, or a see-through one to place. */
+export function shopBuilding(t: Trade, v: ShopLook, sign: string, ghost = false): THREE.Group {
+  const g = propMesh({ i: 'vil' + t, k: SHOPS[t].k, x: 0, z: 0, v, t: sign })!; if (!ghost) return g;
+  const thin = (m: THREE.Material) => { const q = m.clone(); q.transparent = true; q.opacity = Math.min(q.opacity, .6); q.depthWrite = false; return q; };
+  g.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; if (m.userData.isOl) m.visible = false; else m.material = Array.isArray(m.material) ? m.material.map(thin) : thin(m.material); }); return g;
+}
+/** Villagers with a job and nowhere to do it. */
+export const shopsToBuild = (): Villager[] => Object.values(folk()).filter(v => v.job && !(game.civic.npc || {})[shopKey(v.id)]);
+/** Whose shop is in your pockets. */
+export const shopFor = (): string => { const l = shopsToBuild(); return (l.find(v => v.id === game.P.shopFor) || l[0])?.id || ''; };
+/** Another look picked while placing it. */
+export function restyle(): void {
+  const h = game.hp, v = folk()[shopFor()]; if (!h || h.kind !== 'vilshop' || !v?.job) return;
+  const g = shopBuilding(v.job, shopLook(game.P.shopV), npcInfo(shopKey(v.id)).what, true); g.position.copy(h.g.position); g.rotation.copy(h.g.rotation); scene.remove(h.g); scene.add(g); h.g = g;
+}
+
+/* ---------- the keeper ---------- */
+const ware = (k: string, p: number) => ({ k, p }), dish = (k: string) => ({ k, p: DISHES[k].p, hp: DISHES[k].hp, en: DISHES[k].en });
+/** What each trade offers at home. */
+export function homeWork(t: Trade): Work {
+  const w = newWork(t);
+  if (t === 'shop') w.wares = [ware('backpack', 30), ware('bigpack', 90), ware('pole', 15), ware('dagger', 25), ware('bow', 60)];
+  if (t === 'cook') w.wares = ['bread', 'soup', 'pie', 'stew', 'tea', 'roast'].map(dish);
+  if (t === 'smith') w.wares = [ware('sword', 40), ware('cutlass', 45), ware('katana', 45), ware('dual', 80), ware('greatsword', 95)];
+  if (t === 'heal') w.fee = 5; if (t === 'merc') { w.fee = 40; w.mins = 30; } return w;
+}
+let keeper: LiveNpc | null = null;
+export const keeperHere = (): LiveNpc | null => keeper;
+/** Close enough across the counter to do business. */
+export const keeperNear = (): LiveNpc | null => keeper && game.me && !game.me.sit && Math.hypot(keeper.pos.x - game.me.pos.x, keeper.pos.z - game.me.pos.z) < 2.9 ? keeper : null;
+export function serve(): void { if (!keeper || !game.me) return; game.me.yaw = Math.atan2(keeper.pos.x - game.me.pos.x, keeper.pos.z - game.me.pos.z); openShop(keeper); }
+/** Puts up the room behind a shop's door, with its keeper in it. world/rooms.ts brings you in. */
+export function openUp(h: Building): void {
+  const v = folk()[h.shop!], t = h.trade!; showRoom(t, h.v || 'cosy'); h.out = frontOf(SHOPS[t].k).stand; h.left = shut; if (!v) return;
+  if (isHired(v.id)) { setTimeout(() => toast(v.name + ' is out with you, so nobody\'s behind the counter'), 700); return; }
+  const [x, z] = KEEPERS[0], d: AreaNpc = { i: v.id, x: SHOPR.x + x, z: SHOPR.z + z, r: 0, y: STEP[t], name: v.name, app: v.app, say: [], act: t === 'cook' || t === 'smith' ? t : 'stand', rad: 0, gift: '', size: v.s, work: homeWork(t), in: h.npc };
+  const c = slimChar(buildChar(v.app, v.name)), pos = new THREE.Vector3(d.x, groundY(d.x, d.z) + d.y!, d.z); c.g.scale.setScalar(v.s); c.g.position.copy(pos); scene.add(c.g); handThem(c, d);
+  const pose = () => { if (d.act !== 'stand') c.emote = { k: d.act, t: 0 }; }; pose();
+  const col = { x: d.x, z: d.z, r: .32 * v.s, cat: true }; game.colliders.push(col);
+  keeper = { id: v.id, sig: '', kind: 'npc', g: c.g, x: d.x, z: d.z, r: 9, d, c, pos, yaw: 0, sit: null, talk: 0, col, pose, seat: () => {}, gone: () => { dropChar(c); const i = game.colliders.indexOf(col); if (i >= 0) game.colliders.splice(i, 1); } };
+  const me = keeper, hello = WORK_LINES[t].hello; setTimeout(() => { if (keeper === me) sayOver({ id: v.id, name: v.name, app: v.app, c, pos }, hello[Math.floor(Math.random() * hello.length)], 100); }, 900);
+}
+function shut(): void { if (keeper) { workTick(keeper, 0, false, 99); keeper.gone(); keeper = null; } hideRoom(); }
+/** Each frame: smoke from the chimneys outside, and whoever is behind the counter. */
+export function villageTick(dt: number): void {
+  if (AREA.on) return; const me = game.me;
+  if (!game.indoor) { for (const id in game.npcHouses) { const h = game.npcHouses[id]; if (h.shop && me && Math.hypot(h.x - me.pos.x, h.z - me.pos.z) < 40) catalogue()[SHOPS[h.trade!].k].tick?.(h.g, game.T); } return; }
+  if (!game.indoor.h?.shop) return; roomMoves(game.T); const n = keeper; if (!n || !me) return;
+  if (isHired(n.id)) { shutOff(n); return; }
+  const d = Math.hypot(n.pos.x - me.pos.x, n.pos.z - me.pos.z), busy = n.d.act !== 'stand' && d > 3.2;
+  if (!busy) n.c.emote = null; else if (!n.c.emote) n.pose(); // they look up from their work when you come to the counter
+  n.yaw = turnTo(n.yaw, busy ? 0 : Math.atan2(me.pos.x - n.pos.x, me.pos.z - n.pos.z), dt * 6); n.c.g.rotation.y = n.yaw; animChar(n.c, dt, false, 0); workTick(n, dt, busy, d);
+}
+/** Hired from behind their own counter: off they come. */
+function shutOff(n: LiveNpc): void { n.gone(); keeper = null; }
+
+/* ---------- a furnished house ---------- */
+/** A thing from the world maker's catalogue, put in a room like a piece of furniture. */
+export function placeProp(room: THREE.Group, k: string, x: number, z: number, ry: number, o: { y?: number; c?: string }): { obj: THREE.Object3D; cols: { x: number; z: number; r: number }[] } {
+  const g = propMesh({ i: 'home' + k, k, x: 0, z: 0, ...(o.c ? { c: o.c } : {}) }) || new THREE.Group(), c = Math.cos(ry), s = Math.sin(ry); g.position.set(x, o.y || 0, z); g.rotation.y = ry; g.userData.noFelt = true; room.add(g);
+  return { obj: g, cols: (catalogue()[k]?.cols || []).map(([a, b, r]) => ({ x: room.position.x + x + a * c + b * s, z: room.position.z + z - a * s + b * c, r })) };
+}
+type Piece = [string, number, number, number?, object?];
+const COLOURS = [['#7cc7c0', '#e8705b', '#f4a04f'], ['#ff8fc7', '#9b6bd6', '#ffd0dd'], ['#5b8def', '#ffc93c', '#c9f0e6'], ['#7bd389', '#c98d5a', '#fff2a8'], ['#e8505b', '#5d6472', '#ffe0b0'], ['#9b6bd6', '#2ec4b6', '#d8e6ff']];
+/** What gives away whose house it is. Kept to the back right corner and the left wall, so there's always a way through. */
+const TOUCH: Record<string, Piece[]> = {
+  sunny: [['p:flowers', 3.9, -4.2], ['p:flowers', -4.3, 1.6], ['plant', 4.3, 3.7]],
+  grump: [['tallClock', 3.9, -4.6], ['p:barrel', -4.3, 1.6]],
+  sleepy: [['rugRect', 2.6, -3.3, 0, { w: 2.6, d: 1.8 }], ['p:hammock', 3, -3.9], ['tableLamp', -4.4, 1.6]],
+  sporty: [['p:weaponrack', 3.6, -4.3], ['p:hay', -4.2, 1.8]],
+  posh: [['p:statue', 3.8, -3.9, 0, { s: .8 }], ['banner', 1.9, -4.98, 0, { y: 2.2 }], ['tallClock', -4.6, 1.8, Math.PI / 2]],
+  shy: [['bookshelf', 3.6, -4.55], ['p:luckycat', -4.3, 1.7, Math.PI / 2]],
+  foodie: [['p:cookpot', 3.7, -3.9], ['p:pumpkin', -4.2, 1.7], ['p:fishcrate', 4.3, 3.6]],
+  dreamer: [['p:crystal', 3.9, -4, 0, { s: .7 }], ['p:shiplamp', -4.2, 1.8]],
+};
+/** Someone's room: always the same one for the same villager. */
+export function homeRoom(id: string, pers: string): Piece[] {
+  const h = hash('room' + id), [a, b, c] = COLOURS[h % COLOURS.length], wood = ['#c98d5a', '#8b5a3c', '#a8703f'][(h >> 3) % 3], side = (h >> 5) % 2;
+  return [
+    ['bed', -2.9, -3.6, 0, { quilt: a, accent: '#fffaf0', wood }], ['nightstand', -1.55, -4.4, 0, { wood }], [(h >> 6) % 2 ? 'tableLamp' : 'teacup', -1.55, -4.4, 0, { y: .65, color: c }], ['window', .6, -4.98, 0, { y: 2.1 }],
+    ['rugRect', -2.9, -1.4, 0, { w: 2.6, d: 1.7 }], ['roundRug', 1.1, .8, 0, { r: 1.7, c1: a, c2: c, c3: '#fffaf0' }], ['dresser', -4.6, -.6, Math.PI / 2, { wood }],
+    ['armchair', 3, side ? -.6 : .3, -.7, { color: b }], ['sideTable', 4.1, side ? -1.6 : -.8, 0, { wood }], ['teacup', 4.1, side ? -1.6 : -.8, 0, { y: .65, color: a }], ['floorLamp', 4.4, side ? .7 : 1.6], ['plant', -4.3, 3.7, 0, { s: .8, pot: b }],
+    ...(TOUCH[pers] || TOUCH.sunny),
+  ];
+}
+/** Where someone who's in is to be found: in the armchair, or up and about. n picks which. */
+export function roomPlace(room: THREE.Group, n: number): { x: number; z: number; yaw: number; seat: any } {
+  const chair = game.seatSpots.find(p => p.room === room && !p.lie); return n % 3 && chair ? { x: chair.x, z: chair.z, yaw: chair.yaw, seat: chair } : { x: room.position.x + .3, z: room.position.z - .6, yaw: 0, seat: null };
+}
