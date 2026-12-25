@@ -15,7 +15,7 @@ import { renderHUD } from '../net/party';
 import { onFolk } from './villagers';
 import { shopBuilding, shopPaint } from './village';
 import { signFor } from '../area/shops';
-import { shopLook, shopOwner } from '../core/villagers';
+import { shopLook, shopOwner, tradeOf } from '../core/villagers';
 import { equip, bagOpen, renderBag } from '../ui/inventory';
 import { catPath } from '../entities/thomas';
 import { puff, toast } from '../entities/critters';
@@ -34,7 +34,7 @@ game.npcHouses={};
 /* NPC homes (hamilton 2026-12-06): the mayor builds them from New Constructions for NPCs on the island, Thomas first. Stored in the island's civic data */
 export const NPCS: Record<string, any>={thomas:{name:'Thomas',roof:'#2ec4b6',wall:'#ffe1a0',mail:'#f4a04f',what:'Thomas\'s house'}};
 /** Whoever an NPC home is for: Thomas, or a villager (town/villagers.ts). */
-export function npcInfo(id: string): any{if(NPCS[id])return NPCS[id];const own=shopOwner(id);if(own){const v=(game.civic.folk||{})[own];if(!v||!v.job)return null;return{name:v.name,what:signFor(v.job,v.name),shop:own,trade:v.job,...shopPaint(v.job,shopLook((game.civic.npc||{})[id]?.v))}}const v=(game.civic.folk||{})[id];if(!v)return null;const h=hash('home'+id),C=HOME_COL;return{name:v.name,roof:C.roof[h%C.roof.length],wall:C.wall[(h>>4)%7],what:v.name+'\'s house',mail:C.mail[(h>>8)%C.mail.length]}}
+export function npcInfo(id: string): any{if(NPCS[id])return NPCS[id];const own=shopOwner(id);if(own){const v=(game.civic.folk||{})[own];const t=tradeOf(v?.job);if(!t)return null;return{name:v.name,what:signFor(t,v.name),shop:own,trade:t,...shopPaint(t,shopLook((game.civic.npc||{})[id]?.v))}}const v=(game.civic.folk||{})[id];if(!v)return null;const h=hash('home'+id),C=HOME_COL;return{name:v.name,roof:C.roof[h%C.roof.length],wall:C.wall[(h>>4)%7],what:v.name+'\'s house',mail:C.mail[(h>>8)%C.mail.length]}}
 export const allHomes=()=>[...Object.values(game.houses),...Object.values(game.npcHouses)];
 /* the camera asks these (camera/camera.ts) */
 export function addNpcHome(id: string,h: any,pop: any){const n=npcInfo(id);if(!n||game.npcHouses[id])return;game.mapV++;const g=n.shop?shopBuilding(n.trade,shopLook(h.v),n.what):houseMesh(n.roof,false,n.wall);g.position.set(h.x,groundY(h.x,h.z),h.z);g.rotation.y=h.rot||0;islandG.add(g);

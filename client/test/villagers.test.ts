@@ -33,6 +33,12 @@ describe('villagers', () => {
     for (const p of Object.values(PERSON)) { for (const t of p.ask) expect(t).toContain('{want}'); expect(p.home.length).toBeGreaterThan(4); expect(p.low.length && p.thanks.length && p.maybe.length).toBeTruthy(); }
     expect(new Set(Array.from({ length: 200 }, (_, i) => persOf(folkId('a', 'n' + i)))).size).toBe(Object.keys(PERSON).length); expect(folkId('a', 'b')).toMatch(FOLK_ID);
   });
+  it('holds a post alone, gives up a shop for it, and needs the bank to be there', () => {
+    const h = home(2), a = who(0).id, b = who(1).id, hall = { ...me, hall: true }; folkAct(h, { op: 'job', id: a, job: 'cook' }, hall); h.npc![shopKey(a)] = { x: 1, z: 1 };
+    expect(folkAct(h, { op: 'job', id: a, job: 'hall' }, hall)!.home).toBe(true); expect(h.npc![shopKey(a)]).toBeUndefined(); expect(mayBuild(h.folk, shopKey(a))).toBe(false);
+    folkAct(h, { op: 'job', id: b, job: 'hall' }, hall); expect([h.folk![a].job, h.folk![b].job]).toEqual([undefined, 'hall']);
+    expect(folkAct(h, { op: 'job', id: a, job: 'bank' }, hall)).toBe(null); h.npc!.bank = { x: 5, z: 5 }; expect(folkAct(h, { op: 'job', id: a, job: 'bank' }, hall)!.all.job).toBe('bank');
+  });
   it('is given a job only by the mayor or a co-mayor, and only at a meeting', () => {
     const h = home(1), id = who(0).id, hall = { ...me, hall: true }; expect(folkAct(h, { op: 'job', id, job: 'cook' }, me)).toBe(null); expect(folkAct(h, { op: 'job', id, job: 'cook' }, { ...guest, hall: true })).toBe(null); expect(folkAct(h, { op: 'job', id, job: 'king' }, hall)).toBe(null);
     expect(mayBuild(h.folk, shopKey(id))).toBe(false); expect(folkAct(h, { op: 'job', id, job: 'cook' }, hall)!.all).toMatchObject({ op: 'job', job: 'cook' }); expect(mayBuild(h.folk, shopKey(id))).toBe(true); expect(mayBuild(h.folk, id)).toBe(true); expect(mayBuild(h.folk, 'thomas')).toBe(false); expect(mayBuild(h.folk, '__proto__')).toBe(false);

@@ -6,7 +6,7 @@ test.use({ timezoneId: 'Asia/Tokyo' }); // daylight in the pictures, whenever th
 const vid = folkId('somewhere', 'bella');
 
 test('a villager gets a job, a shop with them in it, and a furnished house they are sometimes in', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(420_000);
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
   await page.goto('/?debug&plants=0');
@@ -65,7 +65,15 @@ test('a villager gets a job, a shop with them in it, and a furnished house they 
   expect(await game((g) => [g.thomas.in, g.thomas.pos.x > 900, g.thomas.c.g.visible].join())).toBe('true,true,true'); await leave(); expect(await game((g) => g.thomas.c.g.visible)).toBe(false);
   await clock('thomas', false); await expect.poll(() => game((g) => g.thomas.c.g.visible && g.thomas.pos.x < 900)).toBe(true);
 
-  // she moves away: her shop and her house go with her
-  expect(await page.evaluate((k) => k in (window as any).thDebug.game.civic.npc, shopKey(vid))).toBe(true); await send({ t: 'folk', op: 'leave', id: vid }); await expect.poll(() => game((g) => Object.keys(g.npcHouses).join())).toBe('thomas');
+  // a post at the town hall: her shop comes down, and she's behind the permit desk
+  await send({ t: 'hall', op: 'call' }); await expect(page.locator('#hbJob')).toBeVisible({ timeout: 30_000 }); await page.click('#hbJob'); await page.locator('[data-jobfor]').click();
+  await expect(page.locator('[data-job="bank"]')).toHaveCount(0); await page.locator('[data-job="hall"]').scrollIntoViewIfNeeded(); await expect(page.locator('[data-job="hall"]')).toContainText('Their shop comes down'); await shot('posts'); await page.locator('[data-job="hall"]').click();
+  await expect.poll(() => game((g) => Object.keys(g.npcHouses).sort().join())).toBe([vid, 'thomas'].sort().join()); await page.waitForTimeout(800); await shot('clerk-meeting'); await page.click('#hbEnd'); await expect.poll(() => game((g) => !g.hall && !g.indoor)).toBe(true); await page.waitForTimeout(800);
+  { const t = await game((g) => ({ x: g.townhall.x, z: g.townhall.z })); await go(t.x, t.z + 3.4); } await expect(page.locator('#act')).toContainText('enter town hall'); await page.keyboard.press('KeyE'); await page.locator('#enGo').click({ timeout: 4000 }).catch(() => {});
+  await expect.poll(() => game((g) => !!g.indoor?.h.townhall)).toBe(true); await go(1204.9, .2); await expect(page.locator('#act')).toContainText('ask Bella about permits'); await page.waitForTimeout(2500); await shot('clerk');
+  await page.keyboard.press('KeyE'); await expect(page.locator('#mTown')).toBeVisible(); await page.locator('#mTown [data-close]').click(); await go(1200, 6.4); await expect.poll(() => game((g) => !g.indoor), { timeout: 20_000 }).toBe(true);
+
+  // she moves away, and her house goes with her
+  expect(await page.evaluate((k) => k in (window as any).thDebug.game.civic.npc, shopKey(vid))).toBe(false); await send({ t: 'folk', op: 'leave', id: vid }); await expect.poll(() => game((g) => Object.keys(g.npcHouses).join())).toBe('thomas');
   expect(errors).toEqual([]);
 });

@@ -21,7 +21,8 @@ import { toast, puff } from '../entities/critters';
 import { closeMap } from '../ui/islandmap';
 import { DESK } from '../ui/icons';
 import { REACTS, REACT_NAME } from '../entities/actions';
-import { TRADES, TRADE_NAME } from '../core/villagers';
+import { TRADES, JOB_NAME, tradeOf } from '../core/villagers';
+import { postsOpen } from './village';
 import { JOBS } from '../area/jobs';
 import type { Member, ThomasState } from '../core/types';
 
@@ -130,8 +131,8 @@ export function renderPick(){if(!hpick||!game.hall)return;const k=hpick.kind,meM
   $('#pkList').innerHTML=o.length?o.map(([v,l,h])=>`<button class="btn ghost frow" data-to="${v}" type="button"><div class="fi"><span class="fn">${l}</span><span class="fh">${h}</span></div></button>`).join(''):'<p class="fempty">There\'s nothing higher to promote them to.</p>';return}
  if(k==='job'){const all=Object.values(game.civic.folk||{}),v=all.find(q=>q.id===hpick.id),r=(d: string,l: string,h: string)=>`<button class="btn ghost frow" ${d} type="button"><div class="fi"><span class="fn">${l}</span><span class="fh">${h}</span></div></button>`;
   $('#pkTitle').textContent=v?'What should '+v.name+' do?':'Give a job';
-  $('#pkList').innerHTML=v?TRADES.filter(t=>t!==v.job).map(t=>r(`data-job="${t}"`,TRADE_NAME[t],JOBS.find(j=>j.k===t)!.d)).join('')+(v.job?r('data-job=""','No job','Their shop comes down'):'')
-   :all.length?all.map(q=>r(`data-jobfor="${esc(q.id)}"`,esc(q.name),q.job?TRADE_NAME[q.job]:'No job yet')).join(''):'<p class="fempty">No villagers live here yet.</p>';return}
+  $('#pkList').innerHTML=v?TRADES.filter(t=>t!==v.job).map(t=>r(`data-job="${t}"`,JOB_NAME[t],JOBS.find(j=>j.k===t)!.d)).join('')+postsOpen().filter(p=>p!==v.job).map(p=>{const o=all.find(q=>q.job===p);return r(`data-job="${p}"`,JOB_NAME[p],(p==='hall'?'Helps with permits at the town hall desk':'Looks after everyone\'s records at the bank')+(o?'. Takes over from '+esc(o.name):'')+(tradeOf(v.job)?'. Their shop comes down':''))}).join('')+(v.job?r('data-job=""','No job',tradeOf(v.job)?'Their shop comes down':'Free to wander all day'):'')
+   :all.length?all.map(q=>r(`data-jobfor="${esc(q.id)}"`,esc(q.name),q.job?JOB_NAME[q.job]:'No job yet')).join(''):'<p class="fempty">No villagers live here yet.</p>';return}
  const list=hallPeople((id: string)=>{const r=roleOf(id);if(k==='promote')return r!=='mayor'&&r!=='banned'&&(r!=='co_mayor'||meMayor);if(k==='demote')return r==='co_mayor'||r==='islander';if(k==='kick')return r!=='mayor';return true});
  const folk=k==='kick'?Object.values(game.civic.folk||{}):[];/* villagers can be asked to leave from the meeting too */
  $('#pkTitle').textContent=(<Record<string, string>>{promote:'Promote',demote:'Demote',kick:'Kick',floor:'Give the Floor'})[k];

@@ -1,4 +1,5 @@
 /* Building permits (phase 2 split from main.ts, code moved verbatim): painting the ground, planting and clearing trees, the shovel, permit mode and the town hall's permit counter. Painted cells and tree edits live on game (gOv, treeEd); the two highlight meshes (pathHL, pathX) are built in main.ts once the scene exists. */
+import { tradeOf } from '../core/villagers';
 import { shopFor, shopsToBuild } from '../town/village';
 import { signFor } from '../area/shops';
 import { onPlot } from '../core/plot';
@@ -157,7 +158,7 @@ export function openTown(){if(!isIslander()){toast('Only islanders can use the t
 export function twView(v: string){for(const id of['twMain','twPerm','twCons','twVil'])$('#'+id).classList.toggle('hide',id!==v);$('#twTitle').textContent=v==='twPerm'?'Building Permits':v==='twCons'?'New Constructions':v==='twVil'?'Villagers':'Town Hall';if(v==='twVil')renderVillagers();if(v==='twPerm')renderPermits();if(v==='twCons')renderCons()}
 export function renderCons(){const built=!!myMember().house,hold=game.P.inv.includes('house');
  const row=(k: string,ic: string,title: string,done: boolean,hold: boolean)=>`<div class="twitem"><span class="ic">${ic}</span><b>${title}</b>${hold?`<button class="btn ghost" data-back="${k}" type="button" title="Put it back">In your pockets</button>`:`<button class="btn ${done?'ghost':'leaf'}" data-take="${k}" type="button" ${done?'disabled':''}>${done?'Built':'Take'}</button>`}</div>`;
- $('#twConsItems').innerHTML=shopsToBuild().map(v=>row('shop:'+v.id,ICON.house,esc(signFor(v.job!,v.name))+`<small class="twsub">${esc(v.name)}'s shop. Pick a style as you place it</small>`,false,shopFor()===v.id&&game.P.inv.includes('vilshop'))).join('')
+ $('#twConsItems').innerHTML=shopsToBuild().map(v=>row('shop:'+v.id,ICON.house,esc(signFor(tradeOf(v.job)!,v.name))+`<small class="twsub">${esc(v.name)}'s shop. Pick a style as you place it</small>`,false,shopFor()===v.id&&game.P.inv.includes('vilshop'))).join('')
   +row('house',ICON.house,'Home',built,hold)
   +(roleOf(myId())==='mayor'&&game.civic.dock===null?row('dock',ICON.dock,'Dock<small class="twsub">Where everyone arrives. Mayor only</small>',false,game.P.inv.includes('dock')):'')
   +OBJ_IDS.filter(k=>k!=='lamp').map(k=>row('o_'+k,ICON['o_'+k],OBJS[k].name+`<small class="twsub">${OBJS[k].sub}</small>`,false,game.P.inv.includes('o_'+k))).join('')

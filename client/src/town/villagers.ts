@@ -25,7 +25,7 @@ import { isSwim } from '../world/terrain';
 import { saveLocalCivic } from '../world/permits';
 import { isIslander } from '../world/townhall';
 import { fishIcon, fishName, fishOf, poleOf } from '../core/fish';
-import { atHome, dayOf, folkId, FOLK_MAX, shopKey, TRADE_NAME, WORK_LINES, HEARTS, HEARTS_ASK, person, persOf, pickWant, saysYes, type Villager, type Want } from '../core/villagers';
+import { atHome, dayOf, folkId, FOLK_MAX, shopKey, JOB_NAME, tradeOf, WORK_LINES, HEARTS, HEARTS_ASK, person, persOf, pickWant, saysYes, type Villager, type Want } from '../core/villagers';
 import type { Kit } from '../core/types';
 import { ICON, INAME } from '../ui/icons';
 import { bagOf, equip, freeSlot, grantItem, renderBag, spawnDrops, takeItem } from '../ui/inventory';
@@ -152,7 +152,7 @@ export function onFolk(m: any): void {
   if (m.folk) { game.civic.folk = m.folk; syncVillagers(); renderNpcHomes(false); }
   const w = m.id ? live.get(m.id) : null;
   if (m.op === 'in' && v) toast(v.name + ' moved to the island! Pick a spot for their house at the town hall');
-  if (m.op === 'job' && v) toast(v.job ? `${v.name} is the island's ${TRADE_NAME[v.job].toLowerCase()} now! ` + ((game.civic.npc || {})[shopKey(v.id)] ? 'Their shop has been done up to match' : 'Their shop is ready to build: see New Constructions at the town hall') : v.name + ' has no job now');
+  if (m.op === 'job' && v) toast(v.job ? `${v.name} is the island's ${JOB_NAME[v.job].toLowerCase()} now! ` + (!tradeOf(v.job) ? `Find them at the ${v.job === 'bank' ? 'bank' : 'town hall'}` : (game.civic.npc || {})[shopKey(v.id)] ? 'Their shop has been done up to match' : 'Their shop is ready to build: see New Constructions at the town hall') : v.name + ' has no job now');
   if (m.op === 'gave' && w) { glad(w.pos.x, w.pos.z); const l = any(person(w.v.pers).thanks); if (chat?.w === w) say(w, l); else sayOver(w, l); }
   if (m.op === 'out') toast(m.why === 'asked' ? m.name + ' packed up and left the island' : m.name + ' felt forgotten and moved away');
   if (m.op === 'gift' && w) present(w);
@@ -272,7 +272,7 @@ export const houseFor = (): string => { const h = homeless(); return (h.find(v =
 export function renderVillagers(): void {
   const list = $('#twVilItems'), all = Object.values(folkOf()); list.replaceChildren(); $('#twVilN').textContent = `${all.length} of ${FOLK_MAX} villagers live here. Meet people while exploring, bring them what they ask for, then invite them.`;
   for (const v of all) {
-    const r = el('div', 'twitem'), b = el('b', '', v.name), acts = el('div', 'vacts'); b.append(hearts(v.h), el('small', 'twsub', (v.job ? TRADE_NAME[v.job] + ', ' + person(v.pers).n.toLowerCase() : person(v.pers).n) + (v.want ? ', would like ' + wantText(v.want) : ', happy for today')));
+    const r = el('div', 'twitem'), b = el('b', '', v.name), acts = el('div', 'vacts'); b.append(hearts(v.h), el('small', 'twsub', (v.job ? JOB_NAME[v.job] + ', ' + person(v.pers).n.toLowerCase() : person(v.pers).n) + (v.want ? ', would like ' + wantText(v.want) : ', happy for today')));
     if (!(game.civic.npc || {})[v.id]) {
       const held = game.P.inv.includes('vilhome') && houseFor() === v.id, h = el('button', 'btn ' + (held ? 'ghost' : 'leaf'), held ? 'In your pockets' : 'Take house'); h.type = 'button'; h.dataset.vhouse = v.id;
       if (held) h.dataset.back = 'vilhome';
