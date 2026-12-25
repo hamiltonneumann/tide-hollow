@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { mulberry } from '../core/util';
-import { scene } from '../render/scene';
+import { cam, scene } from '../render/scene';
 import { AREA } from '../area/state';
 import { BERTH as REACH, LANE } from '../area/landing';
 import type { AreaObj } from '../area/doc';
@@ -19,20 +19,21 @@ import { slimChar } from '../entities/slim';
 import { SKIN, fixApp, wearOutfit } from '../entities/appearance';
 import { puff, splash } from '../entities/critters';
 import { DOCK_L, dockW, onDock } from './terrain';
+import { timeOut, turned, wayOut } from './slip';
 import { toSpawn } from './grid';
 import { MOOR, onDeck, shipY } from './moor';
 import { dressShip } from './flag';
 
 /** How much bigger than the world maker's ship it is, and how deep it sits. */
 const SIZE = 1.3, RIDE = -1;
-/** Out at sea it keeps this far from the island's middle; off on an adventure it goes this far. */
-const RING = 64, GONE = 100, AWAY_S = 5;
+/** Out at sea it keeps this far from the island's middle; off on an adventure it goes this far (AWAY: from the dock). */
+const RING = 64, GONE = 100, AWAY = 80, AWAY_S = 5;
 /** Where Sam stands, in the ship's own measure. */
 const SAM_AT = { x: -.95, z: -.55 };
 /** Where the crew stands as it sails in. */
 const CREW_AT = [[0, .7], [2, .8], [.4, -.85], [2.1, -.75]];
 /** Seconds you watch it sail off. */
-const OFF_S = 5;
+const OFF_S = 5.5;
 export interface Pose { x: number; z: number; r: number }
 
 /** The ship's place at a dock: across its end, the gangplank facing land. */
@@ -49,7 +50,7 @@ export let sam: { c: any; pos: THREE.Vector3; name: string } | null = null;
 /** Where it is just now, and the place it's tied up at (or on its way to, or from). */
 let at: Pose = { x: 0, z: 0, r: 0 }, tied: Pose = at, key = '?', cols: any[] = [];
 /** The leg being sailed: how far along it is, and what happens at the end. */
-let leg: { pts: { x: number; z: number }[]; len: number; went: number; to: Pose; /** its speed at sea, if it was already sailing */ fast?: number; then: () => void } | null = null, wait = 0;
+let leg: { pts: { x: number; z: number }[]; len: number; went: number; to: Pose; /** straight out from a dock or in to it (slip.ts): which, and for how long so far */ slip?: 'out' | 'in'; t?: number; then: () => void } | null = null, wait = 0, spin = 0, swell = .35;
 
 function build(): THREE.Group {
   const p = catalogue().pirateship, q = p.make!(p.c!, mulberry(7), { i: 'ship', k: 'pirateship', x: 0, z: 0 } as AreaObj), [r0, r1] = q.userData.rig as [number, number];
@@ -82,7 +83,7 @@ function moor(): void {
   MOOR.decks = [p.deck!].flat().map(d => { const o = spot(d.x || 0, d.z || 0), t = tied.r + (d.r || 0); return { x: o.x, z: o.z, c: Math.cos(t), s: Math.sin(t), hu: d.hu * SIZE, hv: d.hv * SIZE, y0: RIDE + d.y0 * SIZE, y1: RIDE + d.y1 * SIZE }; });
   cols = [...p.cols!, [SAM_AT.x, SAM_AT.z, .3]].map(([x, z, r]) => ({ ...spot(x, z), r: r * SIZE, cat: true })); game.colliders.push(...cols); // cat: Thomas plans his walks without looking at the ship
 }
-function sail(to: Pose, then: () => void, pts = course(at, to)): void { let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); castOff(); wait = 0; tied = to; leg = { pts, len, went: 0, to, then }; }
+function sail(to: Pose, then: () => void, pts = course(at, to)): void { let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); castOff(); wait = 0; spin = 0; tied = to; leg = { pts, len, went: 0, to, then }; }
 const off = (p: Pose, d: number): Pose => { const l = Math.hypot(p.x, p.z) || 1; return { x: p.x / l * d, z: p.z / l * d, r: p.r }; };
 
 /** Ties the ship up at the dock as it is now. live: the dock was moved while you're here, so you see it sail over. */
@@ -98,10 +99,20 @@ export function shipLeaves(): void {
   if (!ship || AREA.on) return; const me = game.me, o = off(at, GONE), gone = () => { castOff(); wait = AWAY_S; };
   if (!moored()) { sail(o, gone, [at, o]); return; }
   if (me && !filming() && shipY(me.pos.x, me.pos.z) !== null && !onDock(me.pos.x, me.pos.z)) ashore();
-  plank.visible = false; MOOR.away = true; wait = 0; leg = { pts: [at, o], len: Math.hypot(o.x - at.x, o.z - at.z), went: 0, to: o, then: gone };
+  wait = 0; slipOut(AWAY, gone);
 }
-/** Which way is out to sea from where it's tied up: along the dock in an area, straight away from the island at home. */
-function seaward(): [number, number] { const l = AREA.on && AREA.land, d = Math.hypot(tied.x, tied.z) || 1; return l ? [l.c, -l.s] : [tied.x / d, tied.z / d]; }
+/** Which way is out to sea from where it's tied up: on along the dock. */
+function seaward(): [number, number] { return [-Math.sin(tied.r), -Math.cos(tied.r)]; }
+/** Away from the dock, from a standstill. It counts as tied up there until it's gone: see MOOR. */
+function slipOut(len: number, then: () => void): void { const [ox, oz] = seaward(); plank.visible = false; MOOR.away = true; leg = { pts: [], len, went: 0, to: { x: tied.x + ox * len, z: tied.z + oz * len, r: tied.r }, slip: 'out', t: 0, then }; }
+/** In to the dock from that far out. */
+function slipIn(len: number, then: () => void): void { leg = { pts: [], len, went: 0, to: tied, slip: 'in', t: 0, then }; slipOn(0); }
+function slipOn(dt: number): void {
+  const L = leg!, inn = L.slip === 'in', [ox, oz] = seaward(), T = timeOut(L.len); L.t! += dt; const u = Math.min(L.len, wayOut(inn ? T - L.t! : L.t!)); L.went = inn ? L.len - u : u;
+  at.x = tied.x + ox * u; at.z = tied.z + oz * u; at.r = swing(tied.r, inn ? Math.atan2(oz, -ox) : Math.atan2(-oz, ox), turned(u));
+  if (u > 2 && u < 70 && Math.random() < dt * 5) splash(at.x, at.z, 3);
+  if (L.t! >= T) { leg = null; if (inn) at = { ...tied }; L.then(); if (inn && moored() && !AREA.on && game.dock) { const p = dockW(DOCK_L, 0); puff(p.x, p.z, '#fff4dc', 10); } }
+}
 /** Puts you at your own spot on its deck. */
 function aboard(): void {
   const me = game.me!, s = CREW_AT[(NET.slot | 0) % CREW_AT.length], p = spot(s[0], s[1]); me.pos.set(p.x, RIDE + DECK * SIZE, p.z); me.by = undefined; me.yaw = tied.r; me.wx = me.wz = 0; me.c.swim = false;
@@ -109,14 +120,16 @@ function aboard(): void {
 /** You're aboard as it leaves: a short film of it sailing off, and then `go`. */
 export function sailOff(go: () => void): void {
   const from = { ...tied }, me = game.me; if (!ship || !me || !moored()) { if (!AREA.on) shipLeaves(); go(); return; }
-  const [ox, oz] = seaward();
-  roll((c, t) => {
-    if (t < 2.3) { c.position.set(from.x + ox * 13 - oz * 10, 3.4 + t * .3, from.z + oz * 13 + ox * 10); c.lookAt(at.x, 2.8, at.z); } // it comes past you
-    else { const k = (t - 2.3) * .5; c.position.set(at.x + ox * (9 - k * 2) + oz * (7 + k), 4.3 + k * .5, at.z + oz * (9 - k * 2) - ox * (7 + k)); c.lookAt(at.x, 2.6, at.z); } // alongside, with the land behind
+  const [ox, oz] = seaward(), p0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), home = !AREA.on; let first = true;
+  roll((c, t) => { // one shot: it lifts away from where you were looking, and hangs back as the ship makes for the open sea
+    if (first) { first = false; p0.copy(c.position); q0.copy(c.quaternion); }
+    const u = Math.max(0, (at.x - from.x) * ox + (at.z - from.z) * oz), k = smooth(t / 2.2); view.shade = at;
+    c.position.set(from.x + ox * (u * .5 - 1) - oz * 14, 6 + u * .06, from.z + oz * (u * .5 - 1) + ox * 14); c.lookAt(at.x, 2.4, at.z);
+    q1.copy(c.quaternion); c.position.lerpVectors(p0, c.position, k); c.quaternion.slerpQuaternions(q0, q1, k);
   }, OFF_S, go);
-  if (!AREA.on) { shipLeaves(); return; }
+  if (home) { shipLeaves(); return; }
   if (!onDeck(me.pos.x, me.pos.z)) aboard(); // going home from anywhere in the area: you're on it as it leaves
-  const o = { x: from.x + ox * LANE, z: from.z + oz * LANE, r: from.r }; plank.visible = false; MOOR.away = true; leg = { pts: [from, o], len: LANE, went: 0, to: o, then: () => {} };
+  slipOut(LANE, () => {});
 }
 /** The trip fell through: everything's back where it was. */
 export function backAshore(): void { if (AREA.on) { AREA.bySea = false; sailIn(() => {}); } else { key = '?'; placeShip(); } toSpawn(); startPlay(); }
@@ -130,11 +143,12 @@ export function sailIn(play: () => void): boolean {
   }
   if (!sea || !l || !me || !moored()) return false;
   aboard(); view.yaw = view.inYaw = Math.atan2(-l.c, -l.s); // you and the camera end up looking ashore
-  const [ox, oz] = seaward(), far = { x: tied.x + ox * LANE, z: tied.z + oz * LANE, r: Math.atan2(oz, -ox) }; at = { ...far }; MOOR.away = true; plank.visible = false;
-  leg = { pts: [far, tied], len: LANE, went: 0, to: tied, fast: 9, then: cut };
+  const [ox, oz] = seaward(); swell = 1; MOOR.away = true; plank.visible = false; slipIn(LANE, cut);
   roll((c, t) => { // from behind, over the open sea, with the land ahead
-    const k = Math.min(1, t / 7), back = 15 - k * 3, side = 9 - k * 3; c.position.set(at.x + ox * back - oz * side, 8.5 - k * 1.5, at.z + oz * back + ox * side); c.lookAt(at.x - ox * 9, 2.5, at.z - oz * 9);
-  }, 14, () => { leg = null; at = { ...tied }; MOOR.away = false; plank.visible = true; const e = { x: tied.x - l.c * 3.6, z: tied.z + l.s * 3.6 }; puff(e.x, e.z, '#fff4dc', 10); play(); });
+    view.shade = at; const k = smooth(t / 7.5), back = 15 - k * 3, side = 9 - k * 3; c.position.set(at.x + ox * back - oz * side, 8.5 - k * 1.5, at.z + oz * back + ox * side); c.lookAt(at.x - ox * 9, 2.5, at.z - oz * 9);
+  }, 14, () => { // tied up: the camera glides on to you, or cuts there if you skipped the rest
+    const near = Math.hypot(at.x - tied.x, at.z - tied.z) < 3; if (near) view.glide = { p: cam.position.clone(), q: cam.quaternion.clone(), t: 0 }; else view.camSnap = true;
+    leg = null; at = { ...tied }; MOOR.away = false; plank.visible = true; const e = { x: tied.x - l.c * 3.6, z: tied.z + l.s * 3.6 }; puff(e.x, e.z, '#fff4dc', 10); play(); });
   return true;
 }
 export const moored = (): boolean => MOOR.decks.length > 0 && !MOOR.away;
@@ -143,7 +157,7 @@ export const samDist = (): number => sam && game.me && moored() ? Math.hypot(sam
 
 /** While it sails, whoever stands on it goes along: they're drawn on its deck, looking ahead. */
 function carry(dt: number): void {
-  const me = game.me, L = leg; if (!L || !MOOR.away) return; const c = Math.cos(at.r), s = Math.sin(at.r), k = L.fast ? Math.min(1, Math.max(0, (L.len - L.went - 6) / 10)) : Math.min(1, L.went / 8);
+  const me = game.me, L = leg; if (!L || !MOOR.away) return; const c = Math.cos(at.r), s = Math.sin(at.r), k = smooth(L.slip === 'in' ? (L.len - L.went - 3) / 12 : L.went / 8);
   for (const o of [me, ...game.bots] as any[]) {
     if (!o || o.inside || shipY(o.pos.x, o.pos.z) === null || o === me && !filming()) continue; const [x, z] = local(o.pos.x, o.pos.z), g = o.c.g;
     if (o === me) { o.c.swim = false; animChar(o.c, dt, false, 0); }
@@ -151,20 +165,22 @@ function carry(dt: number): void {
   }
 }
 
+const smooth = (k: number) => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
 const swing = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * Math.min(1, k);
 function sailOn(dt: number): void {
-  const L = leg!, left = L.len - L.went; L.went = Math.min(L.len, L.went + Math.min(L.fast || (MOOR.away ? 9 : 13), L.fast || 2 + L.went * .8, 1 + left * .7) * dt);
+  const L = leg!; if (L.slip) { slipOn(dt); return; }
+  const left = L.len - L.went; L.went = Math.min(L.len, L.went + Math.min(13, .4 + L.went * .8, .3 + left * .7) * dt);
   let go = L.went, i = 1; while (i < L.pts.length - 1) { const s = Math.hypot(L.pts[i].x - L.pts[i - 1].x, L.pts[i].z - L.pts[i - 1].z); if (go <= s) break; go -= s; i++; }
   const a = L.pts[i - 1], b = L.pts[i], s = Math.hypot(b.x - a.x, b.z - a.z) || 1, k = Math.min(1, go / s); at.x = a.x + (b.x - a.x) * k; at.z = a.z + (b.z - a.z) * k;
-  const near = left < 12; at.r = swing(at.r, near ? L.to.r : Math.atan2(a.z - b.z, b.x - a.x), dt * (near ? 1.6 : 1.1)); // the bow points along its own +x
+  const near = left < 12; { const aim = near ? L.to.r : Math.atan2(a.z - b.z, b.x - a.x), d = Math.atan2(Math.sin(aim - at.r), Math.cos(aim - at.r)), want = Math.max(-1, Math.min(1, d * 1.5)); spin += (want - spin) * Math.min(1, dt * 4); at.r += spin * dt; } // the bow points along its own +x
   if (Math.random() < dt * 5) splash(at.x, at.z, 3);
   if (left < .02 && Math.abs(Math.atan2(Math.sin(at.r - L.to.r), Math.cos(at.r - L.to.r))) < .02) { at = { ...L.to }; leg = null; L.then(); if (moored() && !AREA.on && game.dock) { const p = dockW(DOCK_L, 0); puff(p.x, p.z, '#fff4dc', 10); } }
 }
 export function shipTick(dt: number): void {
   dt = filmTick() || dt;
   if (!ship) return; const show = !!game.island && game.mode !== 'maker' && (!AREA.on || !!AREA.land); ship.visible = show; if (!show) { MOOR.x = 1e6; return; }
-  if (leg) sailOn(dt); else if (wait > 0 && (wait -= dt) <= 0 && !AREA.on && game.dock) sail(berth(game.dock), moor, [at, berth(game.dock)]);
-  MOOR.x = at.x; MOOR.z = at.z; const sea = leg ? 1 : .35; ship.position.set(at.x, RIDE + Math.sin(game.T * 1.1) * .05 * sea, at.z); ship.rotation.set(Math.sin(game.T * .8) * .02 * sea, at.r, Math.sin(game.T * .6 + 1) * .012 * sea, 'YXZ');
+  if (leg) sailOn(dt); else if (wait > 0 && (wait -= dt) <= 0 && !AREA.on && game.dock) { tied = berth(game.dock); slipIn(AWAY, moor); }
+  MOOR.x = at.x; MOOR.z = at.z; const sea = swell += ((leg ? 1 : .35) - swell) * Math.min(1, dt * .8); ship.position.set(at.x, RIDE + Math.sin(game.T * 1.1) * .05 * sea, at.z); ship.rotation.set(Math.sin(game.T * .8) * .02 * sea, at.r, Math.sin(game.T * .6 + 1) * .012 * sea, 'YXZ');
   tickSails(game.T); carry(dt); if (!sam) return;
   const p = spot(SAM_AT.x, SAM_AT.z, at); sam.pos.set(p.x, RIDE + DECK * SIZE, p.z); const near = samDist() < 5;
   sam.c.g.rotation.y = swing(sam.c.g.rotation.y, near ? Math.atan2(game.me!.pos.x - p.x, game.me!.pos.z - p.z) - at.r : 0, dt * 5); animChar(sam.c, dt, false, 0);

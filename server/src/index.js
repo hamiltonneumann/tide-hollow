@@ -339,7 +339,7 @@ export class Island extends DurableObject {
         if (m.resume) area = { id: area.id }; // they never left: they still have it
         else if (m.gz) try { const z = await (this.areaZ = this.areaZ || squash(area.doc)); if (!this.players.has(ws)) return; ws.send(z); area = { id: area.id }; } catch (e) { console.log('squash failed', e.message || e); }
         me.ready = true;
-        this.send(ws, { t: 'welcome', island: this.island, area, items: [], drops: this.liveDrops(), boats: [...this.boats].map(([i, b]) => boatState(i, b)), owner: this.island.owner, players: this.list(), host: this.hostId(), tzo: this.hostTzo(), now: Date.now(), you: id, intro_needed: false });
+        this.send(ws, { t: 'welcome', island: this.island, area, items: [], drops: this.liveDrops(), boats: [...this.boats].map(([i, b]) => boatState(i, b)), owner: this.island.owner, players: this.list(), host: this.hostId(), tzo: this.hostTzo(), now: Date.now(), you: id, intro_needed: false, sail: this.sailPub() });
         if (!was) this.others(ws, { t: 'join', player: this.pub(me) });
         if (oldHost !== this.hostId()) this.others(null, { t: 'host', host: this.hostId(), tzo: this.hostTzo() });
         return;
@@ -389,7 +389,7 @@ export class Island extends DurableObject {
       if (!this.area) { await this.loadCivic(); Object.assign(o, { owner: this.island.owner, members: this.memberList(), civic: this.civicPub() }); p.catchUp = false; }
       this.send(ws, o); return;
     }
-    if (this.area && !['look', 'stats', 'chat', 'mailping', 'drop', 'pick', 'foe', 'boat'].includes(m.t)) return; // no building in an area
+    if (this.area && !['look', 'stats', 'chat', 'mailping', 'drop', 'pick', 'foe', 'boat', 'sail'].includes(m.t)) return; // no building in an area
     switch (m.t) {
       case 'sign': { // place / edit / remove a sign; saved with the island
         const txt = s => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -751,7 +751,7 @@ export class Island extends DurableObject {
     if (m.op === 'aboard') { p.aboard = !!m.on; if (this.voyage) this.sailNews(); return; }
     if (m.op === 'call') {
       const busy = () => this.voyage || this.hall; if (busy()) return this.send(ws, { t: 'sail', op: 'no', why: 'busy' }); if (!p.aboard) return;
-      const r = await (await this.env.ATLAS.get(this.env.ATLAS.idFromName('atlas')).fetch('https://atlas/public', { method: 'POST', body: '{}' })).json(), a = r.ok && r.data.find(q => q.id === m.area);
+      const r = await (await this.env.ATLAS.get(this.env.ATLAS.idFromName('atlas')).fetch('https://atlas/public', { method: 'POST', body: '{}' })).json(), a = r.ok && r.data.find(q => q.id === m.area && !(this.area && this.area.id === q.id));
       if (!this.players.has(ws)) return; if (!a || busy()) return this.send(ws, { t: 'sail', op: 'no', why: a ? 'busy' : 'gone' }); // someone else may have asked meanwhile
       this.voyage = { by: p.id, name: p.name, area: a.id, title: a.name }; this.log(p.id, 'voyage', a.id);
       if (this.list().length === 1 && p.aboard) return this.setSail(); // nobody to wait for
