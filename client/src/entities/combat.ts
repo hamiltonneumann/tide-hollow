@@ -9,6 +9,7 @@
 // sends where they are ten times a second, plus each thing they do (swing, dodge, draw...) as it happens. Everyone else
 // sends the hits they land. Each player checks the strangers' swings against themselves. XP orbs from a defeated
 // stranger appear only for the player who landed the last hit.
+import { tally } from '../save/life';
 import { villagersHere } from '../town/villagers';
 import { FOE_N } from '../net/protocol';
 import { dropChar, slimChar } from './slim';
@@ -179,7 +180,7 @@ const COIN_G=new THREE.CylinderGeometry(.13,.13,.04,16),COIN_M=tm('#ffcf4a');
 function spawnOrbs(x: number,y: number,z: number,total: number){const n=5;for(let i=0;i<n;i++){const g=new THREE.Group(),m=new THREE.Mesh(ORB_G,ORB_M),h=new THREE.Mesh(ORB_G,GLOW_M);h.scale.setScalar(2);g.add(m,h);g.position.set(x,y,z);scene.add(g);
   const a=Math.random()*Math.PI*2,s=1.5+Math.random()*2;orbs.push({g,v:new THREE.Vector3(Math.cos(a)*s,4+Math.random()*2,Math.sin(a)*s),t:0,xp:Math.round(total/n),pull:false})}}
 /** Straight into your purse. */
-export function gainCoins(n: number){game.P.coins=(game.P.coins||0)+n;store.set('th_player',game.P);const mo=$('#hud .money span');if(mo)mo.textContent=game.P.coins.toLocaleString();hudBump('#hud .money','bump')}
+export function gainCoins(n: number){tally(n<0?'spent':'earned',Math.abs(n));game.P.coins=(game.P.coins||0)+n;store.set('th_player',game.P);const mo=$('#hud .money span');if(mo)mo.textContent=game.P.coins.toLocaleString();hudBump('#hud .money','bump')}
 /** Coins from a beaten stranger: they hop out and spin on the ground until you walk over (only you see yours). */
 export function spawnCoins(x: number,y: number,z: number,n: number){for(let i=0;i<n;i++){const g=new THREE.Group(),m=mesh(COIN_G,COIN_M);m.rotation.x=Math.PI/2;g.add(m);addOutline(m);g.position.set(x,y,z);scene.add(g);
   const a=Math.random()*Math.PI*2,s=1.2+Math.random()*1.8;orbs.push({g,v:new THREE.Vector3(Math.cos(a)*s,5+Math.random()*2,Math.sin(a)*s),t:-.15*i,xp:0,pull:false,coin:true})}}
@@ -404,7 +405,7 @@ export function swimCost(dt: number,wet: boolean,moving: boolean,fast: boolean){
  if(WET.t>=SWIM.gasp){splash(me.pos.x,me.pos.z,12);WET.t=0;setHP(0);knockOut('You ran out of energy and drowned!',WET.shore);me.c.swim=false;me.c.swimMove=false}}
 /** Landing after a long drop: the further, the worse. A guard doesn't help. */
 export function fallHurt(m: number){const me=game.me!,k=fallHurts(m);puff(me.pos.x,me.pos.z,'#e8dcc0',Math.min(14,2+Math.round(m)));if(!k||ME.ko>0)return;ME.guard=false;me.c.guard=false;hurtMe(Math.max(3,Math.round(hpMax()*k)),0,0)}
-function knockOut(why='You were knocked out!',at: {x:number;z:number}|null=null){const me=game.me!,c=me.c;ME.ko=2.6;me.cl=false;c.climb=false;NET.fx(14,0);dropSoul(at);clearBagDrag();sheathe(true);c.act=null;c.emote={k:'ko',t:0};toast(why);NET.fx(12,7);if(isHost())for(const f of foes)if(fighting(f)&&f.who===myId())giveUp(f)}
+function knockOut(why='You were knocked out!',at: {x:number;z:number}|null=null){const me=game.me!,c=me.c;tally('kos');ME.ko=2.6;me.cl=false;c.climb=false;NET.fx(14,0);dropSoul(at);clearBagDrag();sheathe(true);c.act=null;c.emote={k:'ko',t:0};toast(why);NET.fx(12,7);if(isHost())for(const f of foes)if(fighting(f)&&f.who===myId())giveUp(f)}
 /* ---------- your lost XP: knocked out, the XP you'd built toward your next level drops as one big blue orb holding half of it; get back to it before you're knocked out again, or it's gone (hamilton) ---------- */
 let soul: {g:THREE.Group;xp:number;t:number;x:number;y:number;z:number}|null=null;
 const SOUL_G=new THREE.SphereGeometry(.3,20,14);
@@ -492,7 +493,7 @@ function applyEv(k: string,f: Foe,a: any[],by: string){const c=f.c;
  else if(k==='ti'){f.tired=!!a[0];if(f.tired)pop('Exhausted!',f.pos.x,f.pos.y+2.1,f.pos.z,'tired',.8)}/* worn out: slow, and no swings for a while */
  else if(k==='bk'){blockFx(f,a[0],a[1]);if(by===myId()){ME.kb={x:-a[0]*5,z:-a[1]*5};ME.lunge=null}}
  else if(k==='hu'){if(by!==myId())hurtFx(f,a[0],a[1],a[2],(a[3]|0)&3);if((a[3]|0)&4)f.kb={x:a[1]*1.5,z:a[2]*1.5};else{c.act=null;startAct(c,'hurt');f.kb={x:a[1]*7,z:a[2]*7}}}
- else if(k==='po'){if(by!==myId())hurtFx(f,0,a[0],a[1],0);f.st='dead';f.t=0;c.act=null;f.bar.classList.add('hide');popFoe(f,a[0],a[1]);if(by===myId()){spawnOrbs(f.pos.x,f.pos.y+1,f.pos.z,Math.round(f.o.xp*(1+TUNE.luckXP*tr('luck'))));const[lo,hi]=f.o.coins;spawnCoins(f.pos.x,f.pos.y+1,f.pos.z,lo+Math.floor(Math.random()*(hi-lo+1)));if(Math.random()<TUNE.weaponDrop)dropAt(f.wk,f.pos)}if(f.o.drops)loot.fn(f.o.drops,f.pos,by===myId());if(ME.lockF===f)ME.lockF=null}/* XP only for whoever finished it */
+ else if(k==='po'){if(by!==myId())hurtFx(f,0,a[0],a[1],0);f.st='dead';f.t=0;c.act=null;f.bar.classList.add('hide');popFoe(f,a[0],a[1]);if(by===myId()){tally('foes');spawnOrbs(f.pos.x,f.pos.y+1,f.pos.z,Math.round(f.o.xp*(1+TUNE.luckXP*tr('luck'))));const[lo,hi]=f.o.coins;spawnCoins(f.pos.x,f.pos.y+1,f.pos.z,lo+Math.floor(Math.random()*(hi-lo+1)));if(Math.random()<TUNE.weaponDrop)dropAt(f.wk,f.pos)}if(f.o.drops)loot.fn(f.o.drops,f.pos,by===myId());if(ME.lockF===f)ME.lockF=null}/* XP only for whoever finished it */
  else if(k==='up'){puff(f.pos.x,f.pos.z,'#fff4dc',8);f.pos.x=f.nx=f.home.x;f.pos.z=f.nz=f.home.z;climbUp(f);f.st='idle';f.upT=0;puff(f.pos.x,f.pos.z,'#fff4dc',8)}/* back up on its roof */
  else if(k==='rs'){f.st='idle';f.block=0;f.hits=[];f.hp=f.o.hp;f.pos.set(f.home.x,groundY(f.home.x,f.home.z),f.home.z);f.nx=f.home.x;f.nz=f.home.z;climbUp(f);f.upT=0;c.emote=null;c.act=null;c.swD=false;swordToBack(c);c.rbow=0;f.drawT=0;f.en=FOE_EN.max;f.tired=false;c.g.visible=true;f.sus=0;f.q=false;f.search=0;f.plan=[];f.chain=0;f.jy=f.vy=0;c.air=-1;puff(f.pos.x,f.pos.z,f.cols[0],10)}}
 /** Now and then a beaten stranger leaves its weapon behind: a real item anyone can pick up (hamilton). */

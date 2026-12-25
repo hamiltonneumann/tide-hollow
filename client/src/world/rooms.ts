@@ -20,6 +20,7 @@ import { save } from '../save/profile';
 import { islandG } from './island';
 import { gp } from '../core/keys';
 import { flagCloth, flagMat } from './flag';
+import { BANK_ROOM } from './bank';
 import { equip, toggleBag } from '../ui/inventory';
 import { friends, fmtSeen } from '../ui/passport';
 import { toast } from '../entities/critters';
@@ -130,7 +131,7 @@ export const NPC_ROOMS: Record<string, any>={thomas:[['bed',-2.9,-3.6,0,{quilt:'
  ['armchair',2.9,-.6,-.7,{color:'#e8705b'}],['sideTable',3.95,-1.7],['teacup',3.95,-1.7,0,{y:.65,color:'#bfe9a8'}],['floorLamp',4.3,.7],['rugRect',-2.9,-1.4,0,{w:2.6,d:1.7}],['roundRug',1.2,.8,0,{r:1.7,c1:'#f4a04f',c2:'#7cc7c0',c3:'#fffaf0'}]]};
 export let decorG: any=null,decorCols: any[]=[];
 export function roomDecor(h: any){if(decorG){scene.remove(decorG);for(const c of decorCols){const i=game.colliders.indexOf(c);if(i>=0)game.colliders.splice(i,1)}game.seatSpots=game.seatSpots.filter(p=>p.room!==decorG);decorG=null;decorCols=[]}
- const L=h&&h.npc&&NPC_ROOMS[h.npc];if(!L)return;const g=new THREE.Group();g.position.set(ROOM.x,ROOM.y,ROOM.z);
+ const L=h&&h.npc&&(h.npc==='bank'?BANK_ROOM:NPC_ROOMS[h.npc]);if(!L)return;const g=new THREE.Group();g.position.set(ROOM.x,ROOM.y,ROOM.z);
  for(const[id,x,z,ry,o]of L){const op={...(o||{})};const p=placeFurn(g,id,x,z,ry||0,op);if(op.s){p.obj.scale.setScalar(op.s);for(const c of p.cols)c.r*=op.s}decorCols.push(...p.cols)}
  furnTexture(g);addOutline(g);scene.add(g);decorG=g;game.colliders.push(...decorCols)}
 export function buildHall(){if(game.hallG)return game.hallG;const g=new THREE.Group(),R0=HALLR;g.position.set(R0.x,R0.y,R0.z);const W=R0.W,D=R0.D,H=4.2,cols: any[]=[];
@@ -148,7 +149,7 @@ export function buildHall(){if(game.hallG)return game.hallG;const g=new THREE.Gr
  addOutline(g);g.userData.shut.visible=false;scene.add(g);game.hallG=g;game.hallCols=cols;return g}
 export function roomClamp(x: number,z: number){let rx=x-game.RM!.x,rz=z-game.RM!.z;const m=game.RM!.W/2-.45,door=Math.abs(rx)<(game.RM!.door||1.1);rx=clamp(rx,-m,m);rz=clamp(rz,-game.RM!.D/2+.45,door?game.RM!.D/2+.3:game.RM!.D/2-.45);return[game.RM!.x+rx,game.RM!.z+rz]}
 export function homeDoorNear(){if(!game.me||game.indoor)return null;for(const h of allHomes()){const id=Object.keys(game.houses).find(k=>game.houses[k]===h);if(id&&vacantHome(id))continue;const r=h.rot||0,dx=h.x+Math.sin(r)*2.1,dz=h.z+Math.cos(r)*2.1;if(Math.hypot(dx-game.me.pos.x,dz-game.me.pos.z)<1.5)return h}return null}
-export function homeName(h: Building){if(h.npc)return npcInfo(h.npc).name+'\'s house';const id=Object.keys(game.houses).find(k=>game.houses[k]===h);if(id===myId())return'Your house';const m=roles.members[id!];return((m&&m.name)||'Someone')+'\'s house'}
+export function homeName(h: Building){if(h.npc==='bank')return'Bank';if(h.npc)return npcInfo(h.npc).name+'\'s house';const id=Object.keys(game.houses).find(k=>game.houses[k]===h);if(id===myId())return'Your house';const m=roles.members[id!];return((m&&m.name)||'Someone')+'\'s house'}
 export let enterH: any=null;
 export function askEnter(h: any){enterH=h;$('#enT').textContent=homeName(h);$('#enP').textContent='Step inside? Walk back out through the door to leave.';openModal('mEnter')}
 $('#enGo').onclick=()=>{closeModals();if(enterH)enterHome(enterH)};

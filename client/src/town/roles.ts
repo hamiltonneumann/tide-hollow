@@ -19,6 +19,7 @@ import { puff, toast } from '../entities/critters';
 import { hpick, renderPick, renderHallBar, hallMsg } from './meeting';
 import { syncCivicItem, setCivic, renderFence } from '../world/fence';
 import { NET } from '../net/room';
+import { bankMesh } from '../world/bank';
 import { leaveHome, renderBoard } from '../world/rooms';
 
 /* ---------- island roles: mayor, co-mayors, residents ---------- */
@@ -29,14 +30,14 @@ game.hall=null;
 game.hp=null;
 game.npcHouses={};
 /* NPC homes (hamilton 2026-12-06): the mayor builds them from New Constructions for NPCs on the island, Thomas first. Stored in the island's civic data */
-export const NPCS: Record<string, any>={thomas:{name:'Thomas',roof:'#2ec4b6',wall:'#ffe1a0',mail:'#f4a04f'}};
+export const NPCS: Record<string, any>={thomas:{name:'Thomas',roof:'#2ec4b6',wall:'#ffe1a0',mail:'#f4a04f'},/* not a person: the bank stands with the homes (world/bank.ts) */bank:{name:'Bank',roof:'#3f9d6b',wall:'#fff6e2',mail:''}};
 /** Whoever an NPC home is for: Thomas, or a villager (town/villagers.ts). */
 export function npcInfo(id: string): any{if(NPCS[id])return NPCS[id];const v=(game.civic.folk||{})[id];if(!v)return null;const h=hash('home'+id),C=HOME_COL;return{name:v.name,roof:C.roof[h%C.roof.length],wall:C.wall[(h>>4)%7],mail:C.mail[(h>>8)%C.mail.length]}}
 export const allHomes=()=>[...Object.values(game.houses),...Object.values(game.npcHouses)];
 /* the camera asks these (camera/camera.ts) */
-export function addNpcHome(id: string,h: any,pop: any){const n=npcInfo(id);if(!n||game.npcHouses[id])return;game.mapV++;const g=houseMesh(n.roof,false,n.wall);g.position.set(h.x,groundY(h.x,h.z),h.z);g.rotation.y=h.rot||0;islandG.add(g);
- const lab=document.createElement('div');lab.className='htag hide';lab.textContent=n.name+'\'s house';$('#app').appendChild(lab);(lab as any).y=g.position.y+4.55;
- const col={x:h.x,z:h.z,r:1.95,house:'npc:'+id};game.colliders.push(col);const mb=decoMailbox(h,n.mail);
+export function addNpcHome(id: string,h: any,pop: any){const n=npcInfo(id);if(!n||game.npcHouses[id])return;game.mapV++;const bank=id==='bank',g=bank?bankMesh():houseMesh(n.roof,false,n.wall);g.position.set(h.x,groundY(h.x,h.z),h.z);g.rotation.y=h.rot||0;islandG.add(g);
+ const lab=document.createElement('div');lab.className='htag hide';lab.textContent=bank?'Bank':n.name+'\'s house';$('#app').appendChild(lab);(lab as any).y=g.position.y+4.55;
+ const col={x:h.x,z:h.z,r:1.95,house:'npc:'+id};game.colliders.push(col);const mb=bank?null:decoMailbox(h,n.mail);
  game.npcHouses[id]={g,lab,col,mb,x:h.x,z:h.z,rot:h.rot||0,roof:n.roof,wall:n.wall,npc:id};if(pop){placeSound('build');puff(h.x,h.z,'#ffc93c',22);puff(h.x+1,h.z+1,'#ffffff',12)}
  if(id==='thomas'&&game.thomas&&game.island)setTimeout(()=>{if(game.thomas&&game.island)game.thomas.path=catPath(game.island.seed)},400)}
 /* he starts dropping by his new home on his walks */
