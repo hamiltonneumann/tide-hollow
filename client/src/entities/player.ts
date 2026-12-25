@@ -9,7 +9,8 @@ import { lerp, clamp, $ } from '../core/util';
 import { MOOR, onDeck, shipY } from '../world/moor';
 import { samTarget } from '../world/voyage';
 import { missionOn, missionWas, TALK, talkThomas } from './thomas';
-import { standUp, roomClamp, homeDoorNear, HALL_BOARD_Z, HALL_DESK, seatNear, mailbox, snap, openMailbox, enterHome, openBoard, sitAt, askEnter } from '../world/rooms';
+import { openFlag } from '../ui/flagpaint';
+import { standUp, roomClamp, homeDoorNear, HALL_BOARD_Z, HALL_DESK, HALL_EASEL, seatNear, mailbox, snap, openMailbox, enterHome, openBoard, sitAt, askEnter } from '../world/rooms';
 import { closeMap } from '../ui/islandmap';
 import { NET } from '../net/room';
 import { hallMe } from '../town/meeting';
@@ -29,6 +30,7 @@ import { knockFruit, eatFruit } from './fruit';
 import { AREA, areaEdge, waterAt } from '../area/state';
 import { climb, dropped, footing, holdY, wall, PULL } from '../area/walk';
 import { resolveHigh } from '../area/perch';
+import { BERTH } from '../area/landing';
 import { fishAct } from './fishing';
 import { dropChar, slimChar } from './slim';
 import { poleOf } from '../core/fish';
@@ -43,7 +45,10 @@ export const cellC=(v: number)=>Math.floor(v)+.5,HOUSE_CELLS=4;
 export function makeMe(){if(game.me)dropChar(game.me.c);const c=slimChar(buildChar(game.P.app,game.P.username||' '));setHeld(c,game.P.eq);scene.add(c.g);game.me={c,pos:game.me?game.me.pos:new THREE.Vector3(),yaw:game.me?game.me.yaw:0,jy:0,vy:0,land:0};c.g.position.copy(game.me.pos);c.g.rotation.y=game.me.yaw;if(!game.P.username&&c.tag)c.tag.visible=false}
 // how far out you can go: the usual swim limit, stretched around the dock so you can walk to its end and hop off into the water
 export function swimLimit(x: number,z: number){const R=SWIM_MAX*shapeF(Math.atan2(z,x)),d=dockUV(x,z);if(d&&d.u>0&&Math.abs(d.v)<5){const f=dockW(DOCK_L+2.2,d.v);return Math.max(R,Math.hypot(f.x,f.z))}return R}
-export function edge(x: number,z: number){if(x>ROOM.x-100)return[x,z];if(AREA.on)return[clamp(x,-areaEdge(),areaEdge()),clamp(z,-areaEdge(),areaEdge())];if(onDock(x,z)||shipY(x,z)!=null||bridgeY(x,z)!=null)return[x,z];const d=Math.hypot(x,z),R=swimLimit(x,z);if(d<=R)return[x,z];return[x*R/d,z*R/d]}
+/* an area ends at its edge, except around the ship's dock, which can run out past it: there, whichever is nearer holds you */
+function areaBounds(x: number,z: number): number[]{const E=areaEdge(),ax=clamp(x,-E,E),az=clamp(z,-E,E),L=AREA.land;if(!L||(ax===x&&az===z))return[ax,az];const dx=x-L.x,dz=z-L.z,u=clamp(dx*L.c-dz*L.s,-2,BERTH+4),v=clamp(dx*L.s+dz*L.c,-8,8),bx=L.x+u*L.c+v*L.s,bz=L.z-u*L.s+v*L.c;
+ return Math.hypot(bx-x,bz-z)<Math.hypot(ax-x,az-z)?[bx,bz]:[ax,az]}
+export function edge(x: number,z: number){if(x>ROOM.x-100)return[x,z];if(AREA.on)return areaBounds(x,z);if(onDock(x,z)||shipY(x,z)!=null||bridgeY(x,z)!=null)return[x,z];const d=Math.hypot(x,z),R=swimLimit(x,z);if(d<=R)return[x,z];return[x*R/d,z*R/d]}
 // Swimming: past the sand you can swim a short way out (about 5 m) before the soft edge holds you back
 
 export function baseY(o: any,dt: number){if(o.hang!=null){o.by=Math.min(o.hang,o.by+dt*7);if(o.by>=o.hang){o.hang=null;o.c.air=-1;o.land=.18}o.up=true;return o.by}
@@ -79,7 +84,7 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
  // soft shoreline: walking outward slows down over the last stretch of sand, so you glide along the edge instead of hitting a wall
  {const x=game.me!.pos.x,z=game.me!.pos.z,d=Math.hypot(x,z);if(!game.indoor&&!AREA.on&&d>1&&!onDock(x+sx,z+sz)&&shipY(x+sx,z+sz)==null&&shipY(x,z)==null&&bridgeY(x+sx,z+sz)==null&&bridgeY(x,z)==null){const Re=swimLimit(x,z),soft=2.2,ux=x/d,uz=z/d,out=sx*ux+sz*uz;
   if(out>0&&d>Re-soft){let k=clamp((Re-d)/soft,0,1);k=k*k*(3-2*k);sx-=ux*out*(1-k);sz-=uz*out*(1-k)}}}
- let nx=game.me!.pos.x+sx,nz=game.me!.pos.z+sz;{const m=game.me!;[nx,nz]=AREA.on&&(m.jy>0||m.vy>0||m.up)?resolveHigh(nx,nz,.42,(m.by??m.pos.y)+Math.max(0,m.jy),m.jy>0):resolve(nx,nz,.42);if(!AREA.on&&onDeck(m.pos.x,m.pos.z))[nx,nz]=MOOR.inside(nx,nz)}
+ let nx=game.me!.pos.x+sx,nz=game.me!.pos.z+sz;{const m=game.me!;[nx,nz]=AREA.on&&(m.jy>0||m.vy>0||m.up)?resolveHigh(nx,nz,.42,(m.by??m.pos.y)+Math.max(0,m.jy),m.jy>0):resolve(nx,nz,.42);if(onDeck(m.pos.x,m.pos.z))[nx,nz]=MOOR.inside(nx,nz);/* the ship is out: there's nothing to step onto */else if(MOOR.away&&shipY(nx,nz)!=null&&shipY(m.pos.x,m.pos.z)==null&&!onDock(nx,nz)){nx=m.pos.x;nz=m.pos.z}}
  [nx,nz]=edge(nx,nz);if(game.indoor)[nx,nz]=roomClamp(nx,nz);else if(AREA.on){const me=game.me!,was=!!me.cl;[nx,nz]=climb(me,nx,nz,dt,len>.15&&!game.mapOpen,!tooTired()&&!ME.aiming&&game.P.eq!=='camera');/* hills, cliffs, steps and ledges */if(me.cl)climbCost(dt,!!me.clM);if(was!==!!me.cl){me.c.climb=!!me.cl;NET.fx(14,me.cl?1:0);if(me.cl){me.wx=me.wz=0;me.c.air=-1;me.c.act=null;stopEmote()}}me.c.climbM=!!me.clM}
  if(game.mapOpen){// the stick / arrow keys look around the map instead of walking
   if(len>.15){mapLook.on=true;mapLook.x=clamp(mapLook.x+mx*dt*1.1,-1,1);mapLook.y=clamp(mapLook.y+mz*dt*1.1,-1,1)}nx=game.me!.pos.x;nz=game.me!.pos.z;len=0;mx=mz=0;game.me!.wx=game.me!.wz=0}
@@ -112,6 +117,7 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
  if(isPermit(game.P.eq)&&!game.hp){const q=PERMIT[game.P.eq!],c=pathCell(),st: any=permitAt(q,c);target={pathTile:true,nohit:true,c,has:!!st.has,why:st.why||''};act.textContent=st.has?k+(q.sh?'dig up':'remove'):st.why?st.why:k+(q.tr?'plant':'place');act.classList.toggle('hide',game.touchMode);return}/* phones tap the ground itself */
  if(game.townhall&&Math.hypot(game.townhall.x-game.me!.pos.x,game.townhall.z+2.7-game.me!.pos.z)<2.8){target=game.townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
  if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me!.pos.x-(HALLR.x-HALLR.W/2+1.1),game.me!.pos.z-(HALLR.z+HALL_BOARD_Z))<1.9){target={board:true,nohit:true};act.textContent=k+'notice board';act.classList.remove('hide');return}
+ if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me!.pos.x-(HALLR.x+HALL_EASEL.x-1),game.me!.pos.z-(HALLR.z+HALL_EASEL.z))<1.4){target={easel:true,nohit:true};act.textContent=k+'paint the flag';act.classList.remove('hide');return}
  if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me!.pos.x-(HALLR.x+HALL_DESK.x),game.me!.pos.z-(HALLR.z+HALL_DESK.z+1.2))<1.9){target={desk:true,nohit:true};act.textContent=k+'permit desk';act.classList.remove('hide');return}
  if(game.me!.sit){target={stand:true,nohit:true};act.textContent=k+(game.me!.sit.lie?'get up':'stand up');act.classList.remove('hide');return}
  {const p=seatNear();if(p){target={seat:p,nohit:true};act.textContent=k+(p.lie?'lie down':'sit down');act.classList.remove('hide');return}}
@@ -135,6 +141,7 @@ export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;i
  if(target&&target.mail){openMailbox();return}
  if(target&&target.townhall){enterHome(game.townhall);return}
  if(target&&target.desk){openTown();return}
+ if(target&&target.easel){openFlag();return}
  if(target&&target.board){openBoard();return}
  if(target&&target.stand){standUp();return}
  if(target&&target.seat){sitAt(target.seat);return}

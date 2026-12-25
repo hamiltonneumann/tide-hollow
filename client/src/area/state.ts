@@ -3,6 +3,7 @@
 import { GN, GO } from '../world/ground';
 import type * as THREE from 'three';
 import type { AreaDoc, AreaNpc, AreaObj } from './doc';
+import type { Landing } from './landing';
 
 /** A flat or sloping surface to walk on, above the ground: a platform or a flight of steps. Half sizes; the top rises from y0 to y1 along its length (u). */
 export interface Deck { x: number; z: number; c: number; s: number; hu: number; hv: number; y0: number; y1: number }
@@ -35,6 +36,10 @@ export const AREA = {
   /** True while an area (not an island) is the ground under your feet. */
   on: false,
   doc: null as AreaDoc | null,
+  /** Where the pirate ship ties up here, if it can get in. */
+  land: null as Landing | null,
+  /** You came on the ship, not through a door: it sails in with you aboard. */
+  bySea: false,
   /** The area's id on the server; empty while it's only being tested. */
   id: '',
   /** Goes up whenever the area's enemies need setting out again. */
@@ -43,6 +48,8 @@ export const AREA = {
   test: false,
   /** Building in the maker with the working light on: always a bright late morning. */
   lit: false,
+  /** The building whose shop you're standing in, or ''. */
+  shop: '',
   /** What leaving does while testing. */
   leave: null as null | (() => void),
   /** Ground height at every cell corner, in metres. */
@@ -71,9 +78,12 @@ export const STEP_UP = .55;
 
 /** The water surface at a spot (a lake's, or the sea's where there is one), or NO_WATER. */
 export function waterAt(x: number, z: number): number {
+  if (x > 900) return NO_WATER; // rooms are out there, below the sea
   const i = Math.floor(x) + GO, j = Math.floor(z) + GO, sea = AREA.doc && AREA.doc.sea ? SEA_Y : NO_WATER;
   return i < 0 || j < 0 || i >= GN || j >= GN ? sea : Math.max(sea, AREA.wd[j * GN + i]);
 }
+/** Someone in a shop you're not in. All the shops share one room, so everybody else's keeper has to be left out. */
+export const elsewhere = (d: AreaNpc): boolean => !!d.in && d.in !== AREA.shop;
 /** The top of the platform or steps at a spot, or null. */
 export function deckY(x: number, z: number, decks = AREA.decks): number | null {
   let top: number | null = null;

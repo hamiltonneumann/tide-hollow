@@ -27,6 +27,11 @@ export const FU = {
   uTall: { value: 1 },
 };
 
+/** The line from the camera to you: bushes on it thin out (camera/seethrough.ts sets it). */
+export const SIGHT = { uEye: { value: new THREE.Vector3() }, uMe: { value: new THREE.Vector3() }, uSeeOn: { value: 0 } };
+/** An even sprinkle of dots, for dissolving things without blending them. */
+export const DOTS = 'float flB2(vec2 a){a=floor(a);return fract(dot(a,vec2(.5,a.y*.75)));}\n';
+
 const VERT = /* glsl */ `
 uniform float uTime,uWind,uCK,uRadius,uThin,uTall,uStiff,uWindH;
 uniform sampler2D uNoise;
@@ -55,8 +60,7 @@ varying float vCloud;
 #ifdef FL_GRASS
 varying float vBladeH,vGust;
 #endif
-float flB2(vec2 a){a=floor(a);return fract(dot(a,vec2(.5,a.y*.75)));}
-`;
+${DOTS}`;
 
 export interface FloraOpts {
   /** How far it sways, in metres at `windH` high. */
@@ -64,13 +68,15 @@ export interface FloraOpts {
   /** Sunlight through the leaves, 0 to 1 (and lighter and darker clumps of leaves). */
   leaf?: number;
   grass?: boolean; fade?: boolean;
+  /** Drawn many at once (bushes): each one thins out by itself when it stands between the camera and you. */
+  sight?: boolean;
 }
 
 function patch(m: THREE.Material, o: FloraOpts): void {
   const key = 'flora' + JSON.stringify(o);
   m.customProgramCacheKey = () => key;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, FU, { uStiff: { value: o.wind }, uWindH: { value: o.windH || 1 }, uLeaf: { value: o.leaf || 0 } });
+    Object.assign(sh.uniforms, FU, o.sight ? SIGHT : {}, { uStiff: { value: o.wind }, uWindH: { value: o.windH || 1 }, uLeaf: { value: o.leaf || 0 } });
     const defs = o.grass ? '#define FL_GRASS\n' : '';
     let vs = defs + VERT + sh.vertexShader, fs = defs + FRAG + sh.fragmentShader;
     if (o.grass) {
@@ -87,6 +93,15 @@ function patch(m: THREE.Material, o: FloraOpts): void {
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal=vec3(0.,1.,0.);');
       // a blade is lit like the ground it grows from, whichever side of it you see
       fs = fs.replace('( gl_FrontFacing ) ? vIndirectFront : vIndirectBack', 'vIndirectFront').replace('( gl_FrontFacing ) ? vLightFront : vLightBack', 'vLightFront');
+    }
+    if (o.sight) { // how near its middle is to the line of sight, against its size
+      vs = 'uniform vec3 uEye,uMe;uniform float uSeeOn;varying float vSee;\n' + vs.replace('#include <project_vertex>', /* glsl */ `#include <project_vertex>
+      vSee=1.;
+      #ifdef USE_INSTANCING
+      float sR=length(instanceMatrix[1].xyz);vec3 sP=(modelMatrix*instanceMatrix*vec4(0.,.55,0.,1.)).xyz,sD=uMe-uEye;
+      float sT=clamp(dot(sP-uEye,sD)/dot(sD,sD),0.,1.);vSee=mix(1.,mix(.28,1.,smoothstep(.95,1.5,distance(uEye+sD*sT,sP)/sR)),uSeeOn);
+      #endif`);
+      fs = 'varying float vSee;\n' + fs.replace('#include <clipping_planes_fragment>', 'if(vSee<.995&&flB2(.5*gl_FragCoord.xy)*.25+flB2(gl_FragCoord.xy)+.03125>vSee)discard;');
     }
     vs = vs.replace('#include <project_vertex>', /* glsl */ `
       vec4 fW=vec4(transformed,1.);

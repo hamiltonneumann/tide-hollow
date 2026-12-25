@@ -2,7 +2,7 @@
 import { World, need, pay, sells, drop, DIRT, GRASS, SAND, COBBLE, MUD, ROCK, SNOW, type P2 } from './kit';
 
 export function castle(): World {
-  const w = new World('ck', 'Castle Kingdom', 'Woods, quarry, crypt and dragon: win back the kingdom from the Black King', { top: 19, topG: GRASS, road: DIRT, sky: 'sunny' }, 1066);
+  const w = new World('ck', 'Castle Kingdom', 'Woods, quarry, crypt and dragon: win back the kingdom from the Black King', { style: 'castle', top: 19, topG: GRASS, road: DIRT, sky: 'sunny' }, 1066);
   const land = w.area('King\'s Landing', 0, 156, 25, 12, .5, SAND, 2), farm = w.area('Golden Fields', 0, 104, 47, 29, 1.2), hub = w.area('Kingsbridge', 0, 14, 53, 43, 1.8), woods = w.area('Whispering Woods', -114, 28, 46, 52, 2, GRASS, 6), tomb = w.area('Old Graveyard', -110, 132, 46, 27, 1.4, GRASS, 4), quarry = w.area('Crystal Quarry', 119, 26, 43, 48, 2, ROCK, 6);
   const joust = w.area('Tournament Grounds', 112, 126, 45, 31, 1.4), ridge = w.area('Dragon Ridge', 122, -106, 40, 50, 10, SNOW), king = w.area('The King\'s Castle', 0, -112, 54, 52, 3.4, GRASS, 4), vault = w.area('Royal Gardens', -121, -106, 39, 46, 4);
   const pWood: [P2, P2] = [[-48, 18], [-78, 22]], pTomb: [P2, P2] = [[-112, 74], [-110, 112]], pQua: [P2, P2] = [[48, 18], [84, 22]], pJou: [P2, P2] = [[40, 108], [76, 120]], pRid: [P2, P2] = [[114, -16], [116, -66]], pKing: [P2, P2] = [[0, -24], [0, -68]], pVau: [P2, P2] = [[-50, -100], [-84, -106]];
