@@ -25,7 +25,7 @@ export function pirate(): World {
   w.person('Smith Ironhook', -12, 82, { fit: 'pirate', col: '#5a4636', act: 'smith', face: [0, 86], say: ['I sharpen, I mend, I sell.'], work: { job: 'smith', wares: sells(['cutlass', 40], ['sword', 45], ['dual', 80]) } });
   w.person('Doc Coral', 12, 84, { fit: 'fisher', col: '#f4f8ff', face: [0, 88], say: ['Bitten, stabbed or seasick?'], work: { job: 'heal', fee: 5 } }); w.person('Mad Molly', 0, 76, { fit: 'captain', act: 'guard', face: [0, 90], say: ['I\'ll fight anyone, for a price.'], work: { job: 'merc', fee: 45, wk: 'cutlass', hp: 170, dmg: 14, mins: 15 } });
   w.person('Pip', 6, 102, { race: 'mouse', act: 'dance', chat: true, say: ['I saw a waterfall of light above the jungle cliffs. I bet you could climb up there!'] }); w.person('Sailor Tom', -10, 102, { fit: 'pirate', act: 'drink', say: ['The lagoon islands? Take a rowboat. There\'s a chest on every one.'] }); w.person('Gull', 0, 106, { race: 'chicken', act: 'walk', rad: 9, chat: true, say: ['Squawk! Shiny! Squawk!'] });
-  w.title('Port Marrow', 0, 126, 7); w.spring(20, 122); w.scatter(['palm', 'palm', 'bush', 'crate', 'barrel', 'flowers', 'pebbles'], 70, port, { gap: .8 }); w.foot(['rock', 'boulder', 'bush', 'palm'], 90, port);
+  w.title('Port Marrow', 0, 126, 7); w.glade('palm', 20, 122); w.scatter(['palm', 'palm', 'bush', 'crate', 'barrel', 'flowers', 'pebbles'], 70, port, { gap: .8 }); w.foot(['rock', 'boulder', 'bush', 'palm'], 90, port);
 
   // Blue Lagoon: rowboats, and a chest on each islet
   w.pond(0, -2, 42, 30, 1.6); const isles: [number, number, number][] = [[-20, -4, 6], [16, 7, 7], [6, -17, 6]]; for (const [x, z, r] of isles) w.islet(x, z, r, .6);
@@ -41,7 +41,7 @@ export function pirate(): World {
   for (const [x, z] of [[-96, 2], [-104, -14], [-100, 22]] as P2[]) w.foe('easy', 'dagger', x, z, { n: 2, col: '#7a5640' }); w.foe('normal', 'bow', -130, 24, { n: 2, col: '#5a4636' }); w.foe('normal', 'dual', -136, -8, { n: 2, col: '#7a5640' });
   w.foe('elite', 'dual', -118, 8, { name: 'The Monkey King', race: 'bear', col: '#e08a3c', hp: 240, drops: [drop(kRusty), { k: 'satchel', p: 60 }] }); w.chest(-146, 20, 40, 'dagger', [-118, 8]); w.chest(-124, 44, 35, '', [-118, 8]); void j1;
   w.scatter(['oak', 'beech', 'palm', 'bush', 'bigshroom', 'flowers', 'reeds'], 210, jungle, { gap: .4, big: 1.5 }); w.foot(['oak', 'bush', 'rock', 'boulder'], 100, jungle); w.sign('Rough rock. Good for climbing.', -114, -42, [-114, -34]);
-  w.pond(-120, -122, 17, 13, 1.4, 9.4); w.title('Hidden Lagoon', -118, -92, 8); w.spring(-104, -112, 3); w.cascade(-120, -124, Math.PI); w.person('Hermit Ziggy', -106, -100, { race: 'sheep', fit: 'pirate', face: [-116, -92], say: ['Forty years up here and you\'re my first guest! Take this old pack.'], after: ['The water fixes everything. Except boredom.'], gift: 'bigpack' }); w.chest(-142, -112, 130, 'o:pirate', [-120, -122]);
+  w.pond(-120, -122, 17, 13, 1.4, 9.4); w.title('Hidden Lagoon', -118, -92, 8); w.glade('palm', -104, -112, 3); w.cascade(-120, -124, Math.PI); w.person('Hermit Ziggy', -106, -100, { race: 'sheep', fit: 'pirate', face: [-116, -92], say: ['Forty years up here and you\'re my first guest! Take this old pack.'], after: ['The view fixes everything. Except boredom.'], gift: 'bigpack' }); w.chest(-142, -112, 130, 'o:pirate', [-120, -122]);
   w.scatter(['palm', 'cherry', 'flowers', 'bush', 'crystal'], 80, hide, { gap: .6 }); w.foot(['oak', 'rock', 'bush'], 70, hide);
 
   // Smugglers' Caves

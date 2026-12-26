@@ -6,8 +6,8 @@ import { FINDS } from './finds';
 
 /** The most villagers an island has room for. */
 export const FOLK_MAX = 7;
-/** Hearts: the most there are, how many a villager has on moving in, and how many it takes before they'd think of it. */
-export const HEARTS = 5, HEARTS_IN = 3, HEARTS_ASK = 2;
+/** Hearts: the most there are, how many a villager has on moving in, and how many make them a friend and not a stranger. */
+export const HEARTS = 5, HEARTS_IN = 3, HEARTS_PAL = 2;
 /** Days without a present before a heart goes. Only days somebody plays on the island count, so a holiday costs nothing. */
 export const IDLE_DAYS = 4;
 /** The chance of a rare present, once a day for each player, from a villager with this many hearts. */
@@ -82,15 +82,17 @@ export function pickWant(rnd: () => number, fisher: boolean, last?: Want | null)
 }
 
 /* ---------- would they move? ---------- */
-/** They won't always say yes: not before you're friends, about half the time at first, and always once you're close. */
-export const saysYes = (hearts: number, rnd: () => number): boolean => hearts >= HEARTS_ASK && rnd() < (hearts >= HEARTS - 1 ? 1 : hearts >= 3 ? .75 : .45);
+/** The chance they say yes, by hearts (hamilton 2026-12-26): anyone might, and every heart helps. Certain at the most, because by then there's nothing left to bring them before asking again. */
+export const YES_ODDS = [.1, .25, .45, .65, .85, 1];
+export const yesOdds = (hearts: number): number => YES_ODDS[Math.max(0, Math.min(HEARTS, hearts | 0))];
+export const saysYes = (hearts: number, rnd: () => number): boolean => rnd() < yesOdds(hearts);
 
 /* ---------- who they are ---------- */
 export interface Person {
   n: string;
   /** asking for something: {want} is what */
   ask: string[]; thanks: string[];
-  /** asked to move before you're friends, asked and not sure yet, and yes */
+  /** saying no as a stranger, saying no as a friend, and yes */
   early: string; maybe: string[]; yes: string;
   /** around the island */
   home: string[];
@@ -168,7 +170,7 @@ export function folkAct(h: FolkHome, m: any, who: Who, rnd: () => number = Math.
   if (!v) return m.op === 'give' ? { me: { t: 'folk_no', why: 'late', id, k: m.k, n: m.n } } : null;
   if (m.op === 'give') {
     if (!v.want || v.want.k !== m.k || v.want.n !== m.n) return { me: { t: 'folk_no', why: 'late', id, k: m.k, n: m.n } }; // someone else was quicker: they get their things back
-    v.h = Math.min(HEARTS, v.h + 1); v.idle = 0; v.want = null; return { all: { t: 'folk', op: 'gave', id, by: who.pid, folk } };
+    v.h = Math.min(HEARTS, v.h + 1); v.idle = 0; v.want = null; return { all: { t: 'folk', op: 'gave', id, by: who.pid, k: m.k, n: m.n, folk } };
   }
   if (m.op === 'chat') {
     if (v.h < GIFT_HEARTS || v.met[who.pid] === day) return null;

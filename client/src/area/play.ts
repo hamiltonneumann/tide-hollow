@@ -13,7 +13,7 @@ import { landY, groundY, isSwim } from '../world/terrain';
 import { cam, scene } from '../render/scene';
 import { gW, gH } from '../core/screen';
 import { namePill } from '../ui/chat';
-import { addDrop, equip, freeSlot, takeItem } from '../ui/inventory';
+import { addDrop, bagOpen, equip, freeSlot, renderBag, takeItem } from '../ui/inventory';
 import { INAME } from '../ui/icons';
 import { enterShop, isShop, shopName, shopTick } from './indoors';
 import { AREA, PEACE, elsewhere, inPeace, waterAt, type Live, type LiveNpc } from './state';
@@ -219,14 +219,16 @@ function sort(): void {
 }
 /* ---------- no-weapon zones ---------- */
 let calm = false, put = '';
+/** Greys out the weapons in your bag (html.calm in index.html), or brings them back. */
+function setCalm(on: boolean): void { if (calm === on) return; calm = on; document.documentElement.classList.toggle('calm', on); if (bagOpen) renderBag(); }
 /** Stepping into one puts your weapon away, and stepping out gets the same one ready again. */
 function calmTick(x: number, z: number): void {
-  const here = inPeace(x, z); if (here !== calm) { calm = here; if (here) toast('Peaceful place: weapons stay away here'); else { const k = put; put = ''; if (k && !game.P.eq && game.P.inv.includes(k)) equip(k); } }
+  const here = inPeace(x, z); if (here !== calm) { setCalm(here); if (!here) { const k = put; put = ''; if (k && !game.P.eq && game.P.inv.includes(k)) equip(k); } }
   if (here && game.P.eq && wears(game.P.eq)) { put = game.P.eq; equip(null); }
 }
 export function areaTick(dt: number): void {
   paintedTick();
-  if (!AREA.on || !AREA.doc) { if (wasOn) { wasOn = false; endChat(); labels(); folkSync(); workSync([]); PEACE.length = 0; calm = false; put = ''; } findsTick(dt); return; }
+  if (!AREA.on || !AREA.doc) { if (wasOn) { wasOn = false; endChat(); labels(); folkSync(); workSync([]); PEACE.length = 0; setCalm(false); put = ''; } findsTick(dt); return; }
   wasOn = true; PEACE.length = 0; for (const z of AREA.doc.zones) if (z.k === 'peace') PEACE.push(z); folkSync(); workSync(npcs);
   for (const n of npcs) npcTick(n, dt);
   if ((cull -= dt) <= 0) { cull = .15; sort(); }
