@@ -19,8 +19,8 @@ test('a villager gets a job, a shop with them in it, and a furnished house they 
   // moved, and the game has drawn a few frames since: until then the action button still says what it did at the last spot
   const go = (x: number, z: number) => page.evaluate(async ([a, b]) => { const m = (window as any).thDebug.game.me; m.pos.x = a; m.pos.z = b; m.wx = m.wz = 0; for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r)); }, [x, z]);
   const shot = (n: string) => page.screenshot({ path: `test-results/village-${n}.png` });
-  /** Turns the shared clock to a time when someone is in, or out. */
-  const clock = async (id: string, home: boolean) => { let s = Math.floor(Date.now() / 1000); while (atHome(id, s) !== home || atHome(id, s + 60) !== home) s += 20; await page.evaluate((t) => { (window as any).thDebug.NET.skew = t * 1000 - Date.now(); }, s); };
+  /** Turns the shared clock to a time when someone is in, or out, and stays so for nearly five minutes: a slow machine takes a while to get to their door. */
+  const clock = async (id: string, home: boolean) => { let s = Math.floor(Date.now() / 1000); while ([0, 70, 140, 210, 280].some((k) => atHome(id, s + k) !== home)) s += 5; await page.evaluate((t) => { (window as any).thDebug.NET.skew = t * 1000 - Date.now(); }, s); };
   await game((g) => { g.P.gotKit = true; g.P.metThomas = true; g.P.coins = 100; g.P.inv = g.P.inv.map(() => null); });
   await send({ t: 'folk', op: 'join', v: { id: vid, name: 'Bella', app: { race: 'cat' }, s: 1 } }); await expect.poll(() => game((g) => Object.keys(g.civic.folk).length)).toBe(1);
   await send({ t: 'thomas_th' }); await send({ t: 'townhall', x: -8, z: -8 }); await expect.poll(() => game((g) => !!g.townhall)).toBe(true); await clock(vid, false);
@@ -55,7 +55,7 @@ test('a villager gets a job, a shop with them in it, and a furnished house they 
   const visit = async (id: string) => { const h = await page.evaluate((i) => { const q = (window as any).thDebug.game.npcHouses[i]; return { x: q.x, z: q.z }; }, id); await go(h.x, h.z + 2.6); await expect(page.locator('#act')).toContainText('enter home'); await page.keyboard.press('KeyE'); await page.locator('#enGo').click(); await expect.poll(() => game((g) => g.indoor?.h.npc || '')).toBe(id); await page.waitForTimeout(1500); };
   const leave = async () => { await go(1000, 5.4); await expect.poll(() => game((g) => !g.indoor), { timeout: 20_000 }).toBe(true); await page.waitForTimeout(500); };
   const bella = () => page.evaluate(() => { const D = (window as any).thDebug, v = D.villagers()[0]; return { room: v.x > 900, seen: v.seen }; });
-  await visit(vid); await shot('house-empty'); expect((await bella()).room).toBe(false); await leave();
+  await clock(vid, false); await visit(vid); await shot('house-empty'); expect((await bella()).room).toBe(false); await leave();
   await clock(vid, true); await visit(vid); expect(await bella()).toEqual({ room: true, seen: true }); await shot('house-home');
   { const v = await page.evaluate(() => (window as any).thDebug.villagers()[0]); await go(v.x + .9, v.z + 1.2); await expect(page.locator('#act')).toContainText('talk to Bella'); await page.keyboard.press('KeyE'); await expect(page.locator('#bubble')).toContainText('Bella'); }
   await leave(); await expect.poll(async () => (await bella()).seen).toBe(false); // in, so not out walking
