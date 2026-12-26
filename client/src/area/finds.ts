@@ -6,16 +6,19 @@ import * as THREE from 'three';
 import { game } from '../core/state';
 import { store } from '../save/store';
 import { islandG } from '../world/island';
-import { view } from '../camera/view';
-import { groundY, isSwim } from '../world/terrain';
-import { walkable } from '../world/grid';
+import { G_COBBLE, G_GRASS, G_PATH, G_SAND, groundY, isSwim, onDock, shapeF } from '../world/terrain';
+import { gType, walkable } from '../world/grid';
+import { GO } from '../world/ground';
 import { toast } from '../entities/critters';
 import { resolve } from '../entities/player';
 import { gainCoins, popText } from '../entities/combat';
 import { sfx } from '../audio/sound';
 import { renderBag } from '../ui/inventory';
 import { closeModals, openModal } from '../ui/modals';
-import { FINDS, POUCH, dice, findIcon, findName, findOf, findPrice, pickFind, tidyPicked, type FindSpot } from '../core/finds';
+import { FINDS, POUCH, dice, findIcon, findName, findOf, findPrice, pickFind, tidyPicked, type FindSpot, type Place } from '../core/finds';
+import { findMesh } from './findmodels';
+import { shimmerTick } from '../render/shimmer';
+import { FU } from '../flora/shader';
 import { AREA, NO_WATER, waterAt } from './state';
 
 /* ---------- the pouch: trying an area out has one of its own, so a test never touches your real things ---------- */
@@ -31,55 +34,87 @@ export function addFind(code: string): boolean { const p = pouch(); if (!findOf(
 export function takeFind(code: string): boolean { const p = pouch(); if (!p[code]) return false; if (--p[code] <= 0) delete p[code]; save(); renderBag(); return true; }
 
 /* ---------- lying about ---------- */
-interface Lying { id: string; k: string; g: THREE.Sprite; x: number; y: number; z: number; back: number }
-const lying = new Map<string, Lying>(), mats: Record<string, THREE.SpriteMaterial> = {};
-/** A treasure's own picture with a white edge round it, standing up on the ground and always facing you. */
-function matOf(k: string): THREE.SpriteMaterial {
-  if (mats[k]) return mats[k]; const cv = document.createElement('canvas'); cv.width = cv.height = 128;
-  const t = new THREE.CanvasTexture(cv), m = mats[k] = new THREE.SpriteMaterial({ map: t, transparent: true, alphaTest: .3, opacity: 0 }), art = findOf(k)!.art, img = new Image();
-  img.onload = () => { cv.getContext('2d')!.drawImage(img, 0, 0, 128, 128); t.needsUpdate = true; m.opacity = 1; };
-  img.src = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="-3 -3 38 38" stroke-linejoin="round" stroke-linecap="round"><g stroke="#fff" stroke-width="6.500">${art.replace(/stroke(-width)?="[^"]*"/g, '')}</g><g stroke="#3a2342" stroke-width="2.200">${art}</g></svg>`);
-  return m;
-}
+interface Lying { id: string; k: string; g: THREE.Mesh; x: number; y: number; z: number; back: number }
+const lying = new Map<string, Lying>();
+/** Just picked up: on their way into your bag. */
+const rising: { g: THREE.Mesh; t: number; x: number; y: number; z: number }[] = [];
 /** Dry ground you can stand on, with nothing in the way. */
 export function clear(x: number, z: number): boolean {
   if (!walkable(x, z) || isSwim(x, z)) return false; const y = groundY(x, z), w = waterAt(x, z); if (w !== NO_WATER && w > y - .02) return false;
   if (Math.max(Math.abs(groundY(x + .5, z) - y), Math.abs(groundY(x, z + .5) - y)) > .6) return false;
   const [a, b] = resolve(x, z, .5); return Math.hypot(a - x, b - z) < .01;
 }
-const idOf = (s: FindSpot, n: number) => (game.P.kitCode || '') + '/' + (AREA.id || 'test') + '/' + s.i + '#' + n;
+/** Water to swim or paddle in. */
+const wet = (x: number, z: number): boolean => AREA.on ? waterAt(x, z) > groundY(x, z) + .02 : isSwim(x, z);
+const nearWater = (x: number, z: number): boolean => { for (const d of [2.5, 5, 7.5]) for (let i = 0; i < 8; i++) if (wet(x + Math.cos(i * Math.PI / 4) * d, z + Math.sin(i * Math.PI / 4) * d)) return true; return false; };
+/** What kind of ground this is, which decides what turns up on it. */
+export function placeAt(x: number, z: number): Place {
+  const t = gType(x, z); if (t === G_SAND && nearWater(x, z)) return 'beach'; if (t === G_PATH || t === G_COBBLE) return 'road';
+  if (t !== G_SAND && game.trees.some(q => !q.palm && Math.hypot(q.x - x, q.z - z) < 3.2)) return 'trees'; return t === G_GRASS ? 'grass' : 'bare';
+}
+
+/* Beaches have things washed up on them everywhere, and home islands a few in the woods too, without anyone having to put them there. */
+let washed: FindSpot[] = [];
+/** A beach has about one thing every GAP metres; another washes up after BACK minutes. */
+const GAP = 17, BACK = 30, MOST = 30;
+function washUp(): FindSpot[] {
+  const out: FindSpot[] = [], add = (i: string, x: number, z: number, k: string, rad: number) => { if (!out.some(q => Math.hypot(q.x - x, q.z - z) < GAP)) out.push({ i, x, z, rad, n: 1, k, back: BACK }); };
+  if (!AREA.on) {
+    const r = dice('wash' + (game.P.kitCode || ''));
+    for (let i = 0; i < 40; i++) { const a = r() * Math.PI * 2, d = (32 + r() * 3) * shapeF(a); add('sea' + i, Math.cos(a) * d, Math.sin(a) * d, 'sea', 2.5); }
+    for (let i = 0; i < 4; i++) { const a = (i + r()) * Math.PI / 2, d = 8 + r() * 14; add('wood' + i, Math.cos(a) * d, Math.sin(a) * d, 'wild', 5); }
+    return out;
+  }
+  const r = dice('wash' + AREA.id), e = GO - 4, own = AREA.doc!.finds;
+  for (let i = 0; i < GO * 60 && out.length < MOST; i++) { const x = (r() * 2 - 1) * e, z = (r() * 2 - 1) * e; if (gType(x, z) === G_SAND && !wet(x, z) && !own.some(q => Math.hypot(q.x - x, q.z - z) < 6) && nearWater(x, z)) add('sea' + i, x, z, 'sea', 2); }
+  return out;
+}
+const idOf = (s: FindSpot, n: number) => (game.P.kitCode || '') + '/' + (AREA.on ? AREA.id || 'test' : 'home') + '/' + s.i + '#' + n;
+const UP = new THREE.Vector3(0, 1, 0), lean = new THREE.Vector3(), turn = new THREE.Quaternion();
+/** Sets it down at an angle of its own, lying along the slope of the ground. */
+function rest(g: THREE.Mesh, x: number, y: number, z: number, yaw: number): void {
+  lean.set(groundY(x - .3, z) - groundY(x + .3, z), .6, groundY(x, z - .3) - groundY(x, z + .3)).normalize(); g.position.set(x, y, z); g.quaternion.setFromUnitVectors(UP, lean).multiply(turn.setFromAxisAngle(UP, yaw));
+}
 function lay(s: FindSpot, n: number, id: string): void {
   // the clock is in the dice, so what lies here (and where) changes about as often as it comes back
-  const r = dice(s.i + n + ':' + Math.floor(Date.now() / (s.back * 60e3))); r(); const k = 't:' + pickFind(s.k, r()).k;
+  const r = dice(s.i + n + ':' + Math.floor(Date.now() / (s.back * 60e3))); r(); const u = r(), one = findOf(s.k), yaw = r() * Math.PI * 2; let at: { x: number; z: number; f: string } | null = null;
   for (let t = 0; t < 14; t++) {
-    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * s.rad, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d; if (!clear(x, z) || Math.abs(groundY(x, z) - groundY(s.x, s.z)) > 3 || [...lying.values()].some(q => Math.hypot(q.x - x, q.z - z) < 1)) continue;
-    const g = new THREE.Sprite(matOf(k)); g.scale.setScalar(.72); const y = groundY(x, z); g.position.set(x, y + .4, z); islandG.add(g); lying.set(id, { id, k, g, x, y, z, back: s.back }); return;
+    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * s.rad, x = s.x + Math.cos(a) * d, z = s.z + Math.sin(a) * d; if (!clear(x, z) || onDock(x, z) || Math.abs(groundY(x, z) - groundY(s.x, s.z)) > 3 || [...lying.values()].some(q => Math.hypot(q.x - x, q.z - z) < 1)) continue;
+    // a spot for one certain thing always has it, on the right ground if there's any; the rest depends on where it landed
+    const on = placeAt(x, z); if (one) { const right = one.on.includes(on); if (right || !at) at = { x, z, f: one.k }; if (right) break; } else { at = { x, z, f: pickFind(s.k, u, on).k }; break; }
   }
+  if (!at) return; const { x, z } = at, y = groundY(x, z), g = findMesh(at.f); rest(g, x, y, z, yaw); islandG.add(g); lying.set(id, { id, k: 't:' + at.f, g, x, y, z, back: s.back });
 }
 function lift(q: Lying): void { islandG.remove(q.g); lying.delete(q.id); }
 function tidy(): void { for (const q of [...lying.values()]) lift(q); }
 let look = 0, where = '';
+/** Presses the grass flat around the nearest ones. It springs back as one is picked up. */
+function nests(x: number, z: number): void {
+  const all = [...[...lying.values()].map(q => { const d = Math.hypot(q.x - x, q.z - z); return { q, d, k: Math.min(1, Math.max(0, (20 - d) / 5)) }; }), ...rising.map(q => ({ q, d: 0, k: 1 - q.t }))].sort((a, b) => a.d - b.d);
+  FU.uNest.value.forEach((v, i) => { const n = all[i]; if (n) v.set(n.q.x, n.q.z, Math.max(0, n.k)); else v.set(0, 0, 0); });
+}
 /** Sets out what's near you, and picks up what you walk over. */
 export function findsTick(dt: number): void {
-  const doc = AREA.on ? AREA.doc : null, me = game.me, here = doc ? AREA.id + ':' + AREA.rev + ':' + AREA.test : ''; if (here !== where) { where = here; look = 0; tidy(); if (!AREA.test) (game.P as any).picked = tidyPicked((game.P as any).picked); }
-  if (!doc || !me || game.mode !== 'play') { if (lying.size) tidy(); return; }
+  shimmerTick(game.T); const me = game.me, here = AREA.on ? AREA.doc ? AREA.id + ':' + AREA.rev + ':' + AREA.test : '' : game.island ? 'home:' + (game.P.kitCode || '') : '', on = here && me && game.mode === 'play';
+  if (!on) where = ''; else if (here !== where) { where = here; look = 0; tidy(); washed = washUp(); if (!AREA.test) (game.P as any).picked = tidyPicked((game.P as any).picked); }
+  for (let i = rising.length - 1; i >= 0; i--) { const q = rising[i], u = q.t += dt / .28; if (u >= 1 || !me) { islandG.remove(q.g); rising.splice(i, 1); continue; } q.g.position.set(q.x + (me.pos.x - q.x) * u * u, q.y + (me.pos.y + .9 - q.y) * u + Math.sin(u * Math.PI) * .35, q.z + (me.pos.z - q.z) * u * u); q.g.scale.setScalar(1.1 - u * u * .9); }
+  if (!on || !me) { if (lying.size) { tidy(); nests(0, 0); } return; }
   if ((look -= dt) <= 0) {
     look = .7; const now = Date.now(), gone = picked();
-    for (const s of doc.finds) {
+    for (const s of AREA.on ? [...AREA.doc!.finds, ...washed] : washed) {
       const d = Math.hypot(s.x - me.pos.x, s.z - me.pos.z) - s.rad;
-      for (let n = 0; n < s.n; n++) { const id = idOf(s, n), q = lying.get(id); if (q) { if (d > 60) lift(q); } else if (d < 48 && !(gone[id] > now)) lay(s, n, id); }
+      for (let n = 0; n < s.n; n++) { const id = idOf(s, n), q = lying.get(id); if (q) { if (d > 60) lift(q); else if (q.g.parent !== islandG) islandG.add(q.g); } else if (d < 48 && !(gone[id] > now)) lay(s, n, id); }
     }
   }
-  for (const q of [...lying.values()]) {
-    const d = Math.hypot(q.x - me.pos.x, q.z - me.pos.z), beat = game.T * 2.2 + q.x; q.g.visible = d < 48 && !(view.low > .6 && d < 1.2);
-    q.g.position.y = q.y + .42 + Math.sin(beat) * .05; q.g.scale.setScalar(.72 + Math.max(0, Math.sin(beat * 1.5) - .8) * .5);
-    if (d < .95 && Math.abs(me.pos.y - q.y) < 1.2) take(q);
-  }
+  for (const q of [...lying.values()]) { const d = Math.hypot(q.x - me.pos.x, q.z - me.pos.z); q.g.visible = d < 48; if (d < .95 && Math.abs(me.pos.y - q.y) < 1.2) take(q); }
+  nests(me.pos.x, me.pos.z);
 }
+/** What's lying about near you, and on what kind of ground (for the tests). */
+export const findsNear = () => [...lying.values()].map(q => ({ k: q.k, x: q.x, z: q.z, on: placeAt(q.x, q.z) }));
 let fullT = 0;
 function take(q: Lying): void {
   if (!addFind(q.k)) { if (performance.now() - fullT > 6000) { fullT = performance.now(); toast('You can\'t carry any more of those. A merchant will buy them.'); } return; }
-  tally('finds'); picked()[q.id] = Date.now() + q.back * 60e3; save(); popText(findName(q.k), q.x, q.y + 1.9, q.z, 'found'); sfx('blip' + (findPrice(q.k) >= 30 ? 5 : 2), .8); if (findPrice(q.k) >= 30) { sfx('pop', .8, 1.4, .1); toast('A rare find: ' + findName(q.k) + '!'); } lift(q);
+  tally('finds'); picked()[q.id] = Date.now() + q.back * 60e3; save(); popText(findName(q.k), q.x, q.y + 1.9, q.z, 'found'); sfx('blip' + (findPrice(q.k) >= 30 ? 5 : 2), .8); if (findPrice(q.k) >= 30) { sfx('pop', .8, 1.4, .1); toast('A rare find: ' + findName(q.k) + '!'); } lying.delete(q.id); rising.push({ g: q.g, t: 0, x: q.x, y: q.y, z: q.z });
 }
 
 /* ---------- looking at your treasures ---------- */

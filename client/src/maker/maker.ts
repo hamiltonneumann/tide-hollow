@@ -804,7 +804,7 @@ function findPanel(b: HTMLElement, d: FindSpot): void {
   b.append(choose('What turns up', [['', 'Anything'], ...FIND_THEMES.map(([k, n]) => [k, n + ' things'] as [string, string]), ...FINDS.map(f => ['t:' + f.k, 'Only: ' + f.n + ' (' + f.p + ')'] as [string, string])], d.k, v => now1(() => { d.k = v; keep(); })),
     slider('How many', 1, MAX_AT, 1, d.n, v => { d.n = v; syncMarks(); }, () => { keep(); changed(); }), slider('Spread out over', 0, 40, 1, d.rad, v => { d.rad = v; syncMarks(); }, () => { keep(); changed(); }, m1),
     choose('Another turns up after', [['5', '5 minutes'], ['10', '10 minutes'], ['20', '20 minutes'], ['60', '1 hour'], ['240', '4 hours'], ['1440', 'A day']], String(d.back), v => now1(() => { d.back = +v; keep(); })),
-    el('p', '', 'All ' + d.n + ' are worth about ' + Math.round(worth(d.k) * d.n) + ' coins. Each player finds their own, so friends don\'t have to race. Merchants buy them unless you tell one not to.'));
+    el('p', '', 'All ' + d.n + ' are worth about ' + Math.round(worth(d.k) * d.n) + ' coins. What turns up suits the ground: seashells on beaches, acorns under trees. Each player finds their own, so friends don\'t have to race. Merchants buy them unless you tell one not to.'));
 }
 /** Making the area bigger. */
 function sizePanel(b: HTMLElement): void {

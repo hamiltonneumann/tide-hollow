@@ -13,6 +13,7 @@ import { gainCoins, healMe, hpFull, feast } from '../entities/combat';
 import { bagOf as bag, equip, freeSlot, packStraightOn, pullWear, renderBag, takeItem } from '../ui/inventory';
 import { isPack } from '../core/packs';
 import { openModal, closeModals } from '../ui/modals';
+import { onHold } from '../ui/hold';
 import { toast } from '../entities/critters';
 import { sfx } from '../audio/sound';
 import { type LiveNpc } from './state';
@@ -52,7 +53,7 @@ const owned = (k: string): boolean => { if (keyId(k)) return keysHeld(keyId(k)) 
 let box: HTMLElement | null = null, tab: 'buy' | 'sell' = 'buy';
 function row(pic: string, name: string, about: string, price: number, label: string, fn: () => void, off = '', rank?: number): HTMLElement {
   const r = el('div', 'shrow'), i = el('i'), t = el('div', 'sht'), b = el('button', 'btn'); i.innerHTML = pic; if (rank !== undefined) i.dataset.r = String(rank); t.append(el('b', '', name)); if (about) t.append(el('small', '', about));
-  b.type = 'button'; b.disabled = !!off; b.setAttribute('aria-label', label + ' ' + name + (price ? ' for ' + price + ' coins' : '')); if (off) b.textContent = off; else { b.append(label); const c = el('span', 'shp'); c.innerHTML = price ? COIN : ''; c.append(price ? price.toLocaleString() : 'Free'); b.append(c); } b.onclick = fn; r.append(i, t, b); return r;
+  b.type = 'button'; b.disabled = !!off; b.setAttribute('aria-label', label + ' ' + name + (price ? ' for ' + price + ' coins' : '')); if (off) b.textContent = off; else { b.append(el('span', '', label)); const c = el('span', 'shp'); c.innerHTML = price ? COIN : ''; c.append(price ? price.toLocaleString() : 'Free'); b.append(c); } onHold(b, fn, () => toast('Hold it down to ' + label.toLowerCase())); r.append(i, t, b); return r;
 }
 export function openShop(n: LiveNpc): void {
   if (!n.d.work) return; if (!box) { box = el('div', 'modal hide'); box.id = 'mShop'; document.getElementById('mShare')!.after(box); box.onclick = e => { if (e.target === box) closeModals(); }; }

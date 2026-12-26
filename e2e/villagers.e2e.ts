@@ -20,7 +20,9 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
   // her own line first, then the card
   await expect(async () => { await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 2500 }); }).toPass({ timeout: 40_000 });
   await expect(card).toContainText('Bella'); await expect(card.locator('.vhearts')).toHaveAttribute('aria-label', '0 of 5 hearts');
-  await invite.click(); await expect(card).toBeVisible(); // a stranger says no
+  // a stranger might say yes, but probably won't: the dice are fixed here, first for a no
+  const dice = (n: number | null) => page.evaluate((n) => { const w = window as any; w.realDice ||= Math.random; Math.random = n === null ? w.realDice : () => n; }, n);
+  await expect(invite).toContainText('10%'); await dice(.99); await invite.click(); await expect(invite).toBeDisabled(); await dice(null); expect(await game((g) => (g.P.guests || []).length)).toBe(0);
   // no close button: walking off puts it away. Then four presents of different kinds, each really leaving your things
   await expect(card.locator('button')).toHaveCount(2);
   const gifts: { k: string; n: number; left: number }[] = [{ k: 'fruit', n: 2, left: 3 }, { k: 'coins', n: 20, left: 80 }, { k: 't:shell', n: 2, left: 1 }, { k: 'sword', n: 1, left: 0 }];
@@ -28,12 +30,12 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
     await game((g) => { g.me.pos.z = -7; }); await expect(card).toBeHidden({ timeout: 15_000 });
     await page.evaluate((w) => { const g = (window as any).thDebug.game, P = g.P; P.fruit = 5; P.coins = 100; P.finds = { 't:shell': 3 }; if (w.k === 'sword') { P.inv[2] = 'sword'; P.eq = 'sword'; } (Object.values(P.pals)[0] as any).want = { k: w.k, n: w.n }; g.me.pos.z = .6; }, w);
     await expect(async () => { await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 2500 }); }).toPass({ timeout: 40_000 });
-    await expect(card.locator('.vwant')).toContainText(`${w.n}/${w.n}`); await page.screenshot({ path: `test-results/villager-want-${i}.png` }); await give.click(); await expect(card.locator('.vhearts')).toHaveAttribute('aria-label', i + 1 + ' of 5 hearts');
+    await expect(card.locator('.vwant')).toContainText(`${w.n}/${w.n}`); await page.screenshot({ path: `test-results/villager-want-${i}.png` }); await give.click(); if (i === 1) { await expect(page.locator('.giftHeart').first()).toBeAttached(); await page.screenshot({ path: 'test-results/villager-joy.png' }); } await expect(card.locator('.vhearts')).toHaveAttribute('aria-label', i + 1 + ' of 5 hearts');
     expect(await page.evaluate((k) => { const P = (window as any).thDebug.game.P; return k === 'fruit' ? P.fruit : k === 'coins' ? P.coins : k === 'sword' ? P.inv.filter((q: any) => q === k).length : P.finds[k] || 0; }, w.k)).toBe(w.left);
   }
   expect(await game((g) => g.P.eq)).toBe(null);
   await page.screenshot({ path: 'test-results/villager-card.png' }); expect(await game((g) => !g.paused)).toBe(true); { const b = (await card.boundingBox())!; expect(b.width).toBeLessThan(300); expect(b.height).toBeLessThan(130); }
-  await invite.click(); await expect(card).toBeHidden(); expect(await game((g) => g.P.guests.map((q: any) => q.name))).toEqual(['Bella']);
+  await expect(invite).toContainText('85%'); await dice(.5); await invite.click(); await dice(null); await expect(card).toBeHidden(); expect(await game((g) => g.P.guests.map((q: any) => q.name))).toEqual(['Bella']);
   // home again: she moves in, and roams
   await goHome(page); await atHome(page);
   await expect.poll(() => game((g) => Object.values(g.civic.folk || {}).map((v: any) => v.name + v.h).join()), { timeout: 60_000 }).toBe('Bella3');
@@ -43,10 +45,15 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
   const spot = () => page.evaluate(() => { const v = (window as any).thDebug.villagers()[0]; return v ? [v.x, v.z] : null; });
   await expect.poll(spot).not.toBeNull(); const first = await spot();
   await expect.poll(async () => { const q = await spot(); return Math.hypot(q![0] - first![0], q![1] - first![1]); }, { timeout: 90_000 }).toBeGreaterThan(1);
-  await expect(async () => {
+  const visit = () => expect(async () => {
     const q = (await spot())!; await page.evaluate(([x, z]) => { (window as any).thDebug.game.me.pos.set(x + 1.2, (window as any).thDebug.game.me.pos.y, z); }, q);
     await page.waitForTimeout(400); await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 4000 });
   }).toPass({ timeout: 60_000 });
+  await visit();
+  // a present at home goes by way of the island: everyone sees it land, and she keeps the new heart
+  await page.locator('#bBag').click(); await expect(card).toBeHidden(); await page.locator('#bBag').click();
+  await game((g) => { const w = (Object.values(g.civic.folk)[0] as any).want, P = g.P; P.coins = 500; P.finds = { ...P.finds, [w.k]: 5 }; P.inv[1] = 'fruit'; P.fruit = 5; if (!['coins', 'fruit'].includes(w.k) && !w.k.startsWith('t:')) P.inv[2] = w.k; });
+  await visit(); await give.click(); await expect(card.locator('.vhearts')).toHaveAttribute('aria-label', '4 of 5 hearts', { timeout: 20_000 }); await expect(give).toHaveCount(0); expect(await game((g) => (Object.values(g.civic.folk)[0] as any).h)).toBe(4);
   await page.screenshot({ path: 'test-results/villager-home.png' }); await page.locator('#bBag').click(); await expect(card).toBeHidden(); await page.locator('#bBag').click(); await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/villager-walk.png' });
   // the town hall, then her house
   const send = (o: object) => page.evaluate((m) => (window as any).thDebug.NET.send(m), o), id = await game((g) => Object.keys(g.civic.folk)[0]);
