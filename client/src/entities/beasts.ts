@@ -126,8 +126,9 @@ export function beastHurt(f: Foe, wk: string): void {
 const seenBy = (f: Foe, ts: Tgt[]) => ts.some(t => { const dx = f.pos.x - t.pos.x, dz = f.pos.z - t.pos.z, d = Math.hypot(dx, dz); return t.yaw != null && d < STONE.sees && Math.cos(Math.atan2(dx, dz) - t.yaw) > STONE.faces; });
 /** The ones that lie in wait notice you in their own way. True if this is one of them. */
 export function beastWaits(f: Foe, ts: Tgt[]): boolean {
-  const b = f.b!; if (b.k !== 'stonewing') return false; let p: Tgt | null = null, bd = f.o.see; for (const t of ts) { const d = Math.hypot(t.pos.x - f.pos.x, t.pos.z - f.pos.z); if (d < bd) { bd = d; p = t; } }
-  if (b.stone !== (f.st === 'idle')) ev('sf', f, [+(f.st === 'idle')]); if (p) { f.who = p.id; f.cd = .6; f.lost = 0; b.alone = 0; ev('sn', f); } return true;
+  const b = f.b!, cap = b.k === 'capling'; if (!cap && b.k !== 'stonewing') return false; let p: Tgt | null = null, bd = cap ? Math.min(CLOUD.wakes, f.o.see) : f.o.see; // a Capling feels you come close, whichever way it faces
+  for (const t of ts) { const d = Math.hypot(t.pos.x - f.pos.x, t.pos.z - f.pos.z); if (d < bd) { bd = d; p = t; } }
+  if (!cap && b.stone !== (f.st === 'idle')) ev('sf', f, [+(f.st === 'idle')]); if (p) { f.who = p.id; f.cd = .6; f.lost = 0; b.alone = 0; ev('sn', f); } return true;
 }
 /** It's beaten: your coins fall out of the sack, and the rest of the gang lose their nerve without the one with the lid. */
 export function beastGone(f: Foe): void {

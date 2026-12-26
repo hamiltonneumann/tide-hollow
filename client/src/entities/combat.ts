@@ -32,6 +32,7 @@ import { NET } from '../net/room';
 import { view } from '../camera/view';
 import { floats, spark, puff, splash, toast, addPart, flashChar, popBirds, CRIT } from './critters';
 import { sfx, sfxVol, rr } from '../audio/sound';
+import { findsNear } from '../area/finds';
 import { gainXP, dropItem, clearBagDrag, addDrop, renderBag , pickUp } from '../ui/inventory';
 import { gW, gH } from '../core/screen';
 import { addOutline, tm, mesh } from '../render/materials';
@@ -51,9 +52,10 @@ import { legs, UP_STEP, type Stop } from '../area/jobs';
 import { mercTargets, mercHit } from '../area/merc';
 import { beastDmg, beastFate, BEASTS, BOLT, CLOUD, HEAP, isBeast, partOf, type BeastPart } from '../core/beasts';
 import { beastEv, beastFight, beastGone, beastHow, beastHurt, beastPose, beastWaits, endBeast, heapTick, hopping, lidRing, lidUp, makeBeast, miniOf, resetBeast, type Beast } from './beasts';
-import { bolts, clearMagic, magicTick } from './beastmagic';
+import { bolts, clearMagic, incoming, magicTick } from './beastmagic';
 import { TOD, WX } from '../world/sky';
 import { fireflies } from '../world/fireflies';
+import { lampsLit } from '../world/lamplight';
 
 /* ---------- tuning (numbers to play with) ---------- */
 export const TUNE={
@@ -242,13 +244,14 @@ export function swordAttack(){const me=game.me!,c=me.c;if(!c.swD){drawSword();re
  if(ME.en<cost){exhaust();return}
  ME.en-=cost;ME.enT=0;if(ME.en<cost){exhaust()}
  const chain=performance.now()-(c.lastEnd||0)<420||(a&&a.k.startsWith(B.pre));const n=chain?ME.combo%3+1:1;ME.combo=n;
- const f=nearestFoe(TUNE.lockOn);/* lock on (hamilton): turn to the nearest one in reach and close the gap before the blade comes round */
+ const inc=incoming(),f=inc?null:nearestFoe(TUNE.lockOn);if(inc){me.yaw=inc.yaw;c.g.rotation.y=me.yaw}/* a Hexcowl's magic on its way: stand your ground and hit it back, no dash */
+ /* lock on (hamilton): turn to the nearest one in reach and close the gap before the blade comes round */
  const swing=()=>{if(isHost()){for(const o of foes)maybeDodge(o,me.pos.x,me.pos.z,me.yaw,tr('acc'))}else send({a:[+me.pos.x.toFixed(2),+me.pos.z.toFixed(2),+me.yaw.toFixed(2),tr('acc')]});/* whoever runs the strangers decides who dodges */
   startAct(c,B.pre+n,()=>strike(n));slashFx(c,n,'#eaf8ff');sfx('swish',1,rr(.08)*(1+n*.06)*(c.wk==='dagger'?1.2:1));NET.fx(12,B.fx+n);ME.out=0};
  if(f){const dx=f.pos.x-me.pos.x,dz=f.pos.z-me.pos.z,d=Math.hypot(dx,dz);me.yaw=Math.atan2(dx,dz);c.g.rotation.y=me.yaw;const go=Math.max(0,d-1.25-fatOf(f));
   if(go>.9){/* a real gap: a quick dash in, then the swing */const t=clamp(go/TUNE.dashSpd,.08,.26);ME.lunge={x:dx/d*go/t,z:dz/d*go/t,t,then:swing,f};puff(me.pos.x,me.pos.z,'#fff4dc',6);sfx('swish',.7,.7);ME.out=0;return}
   if(go>.05)ME.lunge={x:dx/d*go/.06,z:dz/d*go/.06,t:.06}}
- else ME.lunge={x:Math.sin(me.yaw)*5,z:Math.cos(me.yaw)*5,t:.05};
+ else if(!inc)ME.lunge={x:Math.sin(me.yaw)*5,z:Math.cos(me.yaw)*5,t:.05};
  swing()}
 /** The jump attack landing: a shockwave that hits every stranger close by and throws them back. */
 function slamLand(){const me=game.me!,c=me.c,B=BLADE[c.wk||'sword'];let hit=0;ME.move=4;
@@ -713,5 +716,5 @@ export function netSword(c: any,a: number){if(!c.sword)return;
  else if(a===8||a===9)c.exh=a===8}/* exhausted, or rested again: strangers press harder while you're spent *//* knocked out: strangers leave them be */
 
 /* add ?debug to the address to poke at fights from the browser console */
-if(location.search.includes('debug'))(window as any).thDebug={game,srv,pickUp,get TOD(){return TOD},get WX(){return WX},get fireflies(){return fireflies},villagers:()=>[...villagersHere()].map(w=>({name:w.name,x:w.pos.x,z:w.pos.z,seen:w.c.g.visible})),AREA,get NET(){return NET},MOOR,stage,foes,folk,combat,bolts,TUNE,pickFoe,FOE_EN,arm:(i: number,wk: FoeWeapon)=>{const f=foes[i];f.wk=wk;swordToBack(f.c);f.c.swBack.visible=wk!=='bow';f.c.swBack2.visible=wk==='dual';setHeld(f.c,wk==='bow'?'bow':null)},cam,healMe,popBirds,crit:()=>CRIT,swordAttack,drawSword,sheathe,view,gainXP,gainCoins,dropItem,ME:combat.ME,PRESS,actRelease,
+if(location.search.includes('debug'))(window as any).thDebug={game,srv,findsNear:()=>findsNear(),pickUp,get TOD(){return TOD},get WX(){return WX},get fireflies(){return fireflies},get lampsLit(){return lampsLit},villagers:()=>[...villagersHere()].map(w=>({name:w.name,x:w.pos.x,z:w.pos.z,seen:w.c.g.visible})),AREA,get NET(){return NET},MOOR,stage,foes,folk,combat,bolts,TUNE,pickFoe,FOE_EN,arm:(i: number,wk: FoeWeapon)=>{const f=foes[i];f.wk=wk;swordToBack(f.c);f.c.swBack.visible=wk!=='bow';f.c.swBack2.visible=wk==='dual';setHeld(f.c,wk==='bow'?'bow':null)},cam,healMe,popBirds,crit:()=>CRIT,swordAttack,drawSword,sheathe,view,gainXP,gainCoins,dropItem,ME:combat.ME,PRESS,actRelease,
  /* look at a character up close from angle a (radians around it) */orbit:(o: any,a: number,dist=3.2)=>{view.hook=o?(cm: any)=>{const p=o.c?o.c.g.position:o;cm.position.set(p.x+Math.sin(a)*dist,p.y+1.3,p.z+Math.cos(a)*dist);cm.lookAt(p.x,p.y+.75,p.z)}:null}};

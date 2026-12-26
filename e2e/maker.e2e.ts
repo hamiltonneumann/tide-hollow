@@ -55,13 +55,20 @@ test('world maker: build, undo, test and publish', async ({ browser }) => {
   expect(await page.evaluate(() => { const f = (window as any).thMaker.doc().foes[0]; return [f.k, f.lv, f.rs]; })).toEqual(['bow', 2, 0]);
   // try it out: a real player among the real enemies, then back to building
   // someone with a job: a merchant who sells a katana, and an enemy who walks a path
-  await page.evaluate(() => { const M = (window as any).thMaker, d = M.doc(); d.npcs[0].work = { job: 'shop', wares: [{ k: 'katana', p: 90 }], buying: true, buys: [{ k: 'katana', p: 45 }] }; d.foes[0].mv = 'path'; d.foes[0].path = [{ x: 5, z: 5, w: 1 }]; M.changed(); });
+  await page.evaluate(() => { const M = (window as any).thMaker, d = M.doc(); d.npcs[0].work = { job: 'shop', wares: [{ k: 'katana', p: 90 }, ...['dagger', 'bow', 'sword', 'greatsword', 'cutlass'].map(k => ({ k, p: 25 }))], buying: true, buys: [{ k: 'katana', p: 45 }] }; d.foes[0].mv = 'path'; d.foes[0].path = [{ x: 5, z: 5, w: 1 }]; M.changed(); });
   await page.click('#mkTop button:text-is("Test")'); await page.click('#mkAsk button:text-is("From the start")');
   await expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return [D.game.mode, D.foes.length, D.foes[0]?.wk].join(); }), { timeout: 90_000 }).toBe('play,1,bow'); // the ship sails in first
   await page.evaluate(() => { const M = (window as any).thMaker; M.openShop([...M.live.values()].find((l: any) => l.kind === 'npc')); });
-  await page.getByRole('button', { name: /^Buy Katana/ }).click(); const purse = () => page.evaluate(() => { const P = (window as any).thMaker.game.P; return [P.coins, P.inv.includes('katana')].join(); });
-  await expect.poll(purse).toBe('910,true');
-  await page.locator('#mShop').getByRole('button', { name: 'Sell', exact: true }).click(); await page.getByRole('button', { name: /^Sell Katana/ }).click(); await expect.poll(purse).toBe('955,false');
+  const purse = () => page.evaluate(() => { const P = (window as any).thMaker.game.P; return [P.coins, P.inv.includes('katana')].join(); });
+  // a tap buys nothing, a finger that starts on a button scrolls the list, and holding it down buys
+  const katana = page.getByRole('button', { name: /^Buy Katana/ }), list = page.locator('#mShop .shlist'), size = page.viewportSize()!; await page.setViewportSize({ width: 844, height: 390 });
+  await katana.click(); await page.waitForTimeout(1000); expect(await purse()).toBe('1000,false');
+  const at = (await katana.boundingBox())!, cdp = await ctx.newCDPSession(page); const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', up = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: at.x + at.width / 2, y: at.y + at.height / 2 - up }] });
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true }); await finger('touchStart'); for (let up = 10; up <= 120; up += 10) await finger('touchMove', up); await page.waitForTimeout(1000); await finger('touchEnd'); await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  expect(await list.evaluate(l => l.scrollTop)).toBeGreaterThan(60); await page.waitForTimeout(1000); expect(await purse()).toBe('1000,false');
+  await list.evaluate(l => { l.scrollTop = 1e4; }); await expect(page.locator('#mShop .shrow').last().locator('button')).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize(size); await katana.click({ delay: 1100 }); await expect.poll(purse).toBe('910,true');
+  await page.locator('#mShop').getByRole('button', { name: 'Sell', exact: true }).click(); await page.getByRole('button', { name: /^Sell Katana/ }).click({ delay: 1100 }); await expect.poll(purse).toBe('955,false');
   await page.locator('#mShop .x').click();
   await page.click('#mkPlay');
   await expect(page.locator('#mkRail')).toBeVisible();

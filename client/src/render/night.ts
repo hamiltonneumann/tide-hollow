@@ -6,7 +6,7 @@ let now = 0;
 /** A window or lamp: one shared material per pair of colours, plain by day and bright at night. */
 export function nightMat(day: string, night: string): THREE.MeshBasicMaterial {
   const k = day + night; if (made[k]) return made[k];
-  const m = new THREE.MeshBasicMaterial({ color: day }); m.userData.toned = 1; const l = { m, day: new THREE.Color(day), night: new THREE.Color(night) }; lamps.push(l); m.color.lerpColors(l.day, l.night, now); return made[k] = m;
+  const m = new THREE.MeshBasicMaterial({ color: day }); m.userData.toned = 1; m.userData.night = new THREE.Color(night); /* what it shines like (lamplight.ts) */ const l = { m, day: new THREE.Color(day), night: new THREE.Color(night) }; lamps.push(l); m.color.lerpColors(l.day, l.night, now); return made[k] = m;
 }
 export const GLASS = '#8fd6e4', LAMPLIGHT = '#ffd77a';
 /** n: 0 by day, 1 at night. Windows come on early in the dusk. */

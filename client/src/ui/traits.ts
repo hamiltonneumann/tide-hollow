@@ -9,6 +9,7 @@ import { save } from '../save/profile';
 import { renderHUD } from '../net/party';
 import { tapSound } from '../audio/sound';
 import { toast } from '../entities/critters';
+import { HOLD_MS } from './hold';
 
 export const HP_PER=10;
 export const TRAITS: {k:string;name:string;what:string;icon:string}[]=[
@@ -50,7 +51,7 @@ function render(){const el=$('#pTr'),free=spFree()-staged(),n=staged(),pts=`${n}
  holdStop();renderTraitDot()}
 /* Hold to confirm: the Spend button fills left to right while it's held, and spends when full. Letting go early (or
    sliding off it) empties it again. Space or Enter held down works the same on a keyboard. */
-const HOLD_MS=800;let holdB: HTMLElement|null=null,holdT0=0,holdTimer=0,holdKey='';
+let holdB: HTMLElement|null=null,holdT0=0,holdTimer=0,holdKey='';
 function holdStop(){clearTimeout(holdTimer);if(holdB&&holdB.isConnected)holdB.classList.remove('held');holdB=null;holdKey=''}
 function holdStart(b: HTMLElement){holdStop();holdB=b;holdT0=performance.now();b.style.setProperty('--holdms',HOLD_MS+'ms');b.classList.add('held');
  holdTimer=window.setTimeout(()=>{const ok=!!holdB&&holdB.isConnected;holdB=null;holdKey='';if(ok)spend()},HOLD_MS)}

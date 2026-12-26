@@ -45,6 +45,11 @@ export function bolt(f: Foe, id: number, vx: number, vz: number, dmg: number): v
 }
 /** Someone hit one back (every screen turns theirs round). */
 export function boltBack(f: Foe, id: number): void { const b = bolts.find(b => b.f === f && b.id === id); if (b && !b.back) { b.back = true; b.t = 0; } }
+/** Magic about to reach you, and which way it's coming from: a swing now goes for that. */
+export function incoming(): { yaw: number } | null {
+  const me = game.me; if (!me) return null; let b: Bolt | null = null, bd = 4.5; for (const q of bolts) { if (q.back) continue; const dx = q.x - me.pos.x, dz = q.z - me.pos.z, d = Math.hypot(dx, dz); if (d < bd && dx * q.vx + dz * q.vz < 0) { bd = d; b = q; } }
+  return b && { yaw: Math.atan2(b.x - me.pos.x, b.z - me.pos.z) };
+}
 function boltTick(dt: number): void {
   const me = game.me;
   for (let i = bolts.length - 1; i >= 0; i--) {
@@ -53,7 +58,7 @@ function boltTick(dt: number): void {
     b.x += b.vx * v * dt; b.z += b.vz * v * dt; b.g.position.set(b.x, groundY(b.x, b.z) + 1.15 + Math.sin(b.t * 7) * .06, b.z); b.g.rotation.y = Math.atan2(b.vx, b.vz); b.g.scale.setScalar(1 + Math.sin(b.t * 18) * .1);
     if (!b.back && !gone && me && visible()) {
       const dx = b.x - me.pos.x, dz = b.z - me.pos.z, d = Math.hypot(dx, dz), level = Math.abs(b.g.position.y - 1 - me.pos.y) < 1.4;
-      if (level && d < 2.1 && mySwinging() && Math.abs(ang(Math.atan2(dx, dz) - me.yaw)) < 1.25) { // your blade meets it: back where it came from
+      if (level && d < 2.6 && mySwinging() && Math.abs(ang(Math.atan2(dx, dz) - me.yaw)) < 1.25) { // your blade meets it: back where it came from
         b.back = b.mine = true; b.t = 0; for (let k = 0; k < 10; k++) spark(b.g.position); popText('Sent back!', me.pos.x, me.pos.y + 2.3, me.pos.z, 'alert'); sfx('whack', 1, 1.9 + rr(.05) * .05); view.camShake = Math.max(view.camShake, .12); combat.hitstop = Math.max(combat.hitstop, .06); send(isHost() ? { e: ['bb', b.f.i, [b.id], ''] } : { h: [b.f.i, 1, b.id, 0, 0, 0, 'back'] });
       } else if (level && d < .6) { gone = true; hurtMe(Math.max(1, Math.round(b.dmg)), b.vx, b.vz); }
     }
