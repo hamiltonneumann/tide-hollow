@@ -232,6 +232,7 @@ function template(k: BeastKind, part: BeastPart): Made {
     const at = (x: number, y: number, z: number, s: number) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(s, s, s)); t.bits = [{ g: SPH, m: tm('#fff3f8'), at: 'b', M: at(0, .3, 0, .165), r: .17 }];
     for (let i = 0; i < 16; i++) { const a = i * 2.4, s = .07 + i % 4 * .035; t.bits.push({ g: SPH, m: tm(['#5fd6f0', '#1b9fd0', '#bff4ff'][i % 3]), at: 'b', M: at(sin(a) * .4, .15 + i * .045, cos(a) * .4, s), r: s }); }
   }
+  if (k === 'hollow') for (const i of [0, 2]) t.g.getObjectByName('lamp' + i)!.visible = false; // gold until it says otherwise
   made.set(id, t); return t;
 }
 /** One of them, ready to stand in the world: its parts by name, and the pieces it bursts into (what a character has, as far as the fights need). */

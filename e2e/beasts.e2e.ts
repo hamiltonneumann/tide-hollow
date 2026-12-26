@@ -179,9 +179,9 @@ test('two players fight the bosses: one cuts the other free, and both see the sa
   await step(A.page, `const [id] = [...D.wraps.keys()], b = D.game.bots.find(b => b.id === id), m = D.game.me; if (!b) return D.wraps.size === 0; D.ME.en = 100; D.ME.stun = 0; if (D.ME.wrap > 0) D.ME.wrap = .01; m.pos.x = b.pos.x + 1.2; m.pos.z = b.pos.z; m.yaw = -Math.PI / 2; if (!m.c.act) D.swordAttack(); return false;`, long);
   await expect.poll(() => D(B.page, (D) => D.ME.wrap)).toBe(0); await D(A.page, (D) => { D.game.me.pos.x = 0; D.game.me.pos.z = 0; });
   // the guest breaks her legs, and she's over for both
-  await step(B.page, near(0, 2.6) + `if (!m.c.act) D.swordAttack(); return f.b.open > 0;`, long); expect(await D(A.page, (D) => [D.foes[0].b.legs, D.foes[0].b.open > 0].join())).toBe('4,true');
+  await step(B.page, near(0, 2.6) + `if (!m.c.act) D.swordAttack(); return f.b.open > 0;`, long); await expect.poll(() => D(A.page, (D) => [D.foes[0].b.legs, D.foes[0].b.open > 0].join()), { intervals: [50] }).toBe('4,true');
   // The Hollow, for the guest alone: the light and the tide are the same for both
-  await D(A.page, (D) => { D.foes[1].hp = 990; }); await step(B.page, `D.game.me.pos.x = D.foes[1].pos.x + 6; D.game.me.pos.z = D.foes[1].pos.z; if (D.foes[1].st === 'idle') return false; return true;`, 1).catch(() => {}); await D(A.page, (D) => { D.foes[1].yaw = Math.PI / 2; });
-  await hold(B.page, 'sword'); await step(B.page, near(1, 2.4) + `if (!m.c.act) D.swordAttack(); return D.tides.length > 0 && D.tides[0].k >= 1;`, long); expect(await D(A.page, (D) => D.tides.length)).toBe(1); await expect(async () => expect(await D(A.page, (D) => D.foes[1].b.lamp)).toBe(await D(B.page, (D) => D.foes[1].b.lamp))).toPass({ timeout: 5000 });
+  for (const p of [A.page, B.page]) await D(p, (D) => { D.foes[1].hp = 990; D.foes[1].yaw = Math.PI / 2; });
+  await hold(B.page, 'sword'); await step(B.page, near(1, 2.4) + `if (!m.c.act) D.swordAttack(); return D.tides.length > 0 && D.tides[0].k >= 1;`, long); await expect.poll(() => D(A.page, (D) => D.tides.length)).toBe(1); await expect(async () => expect(await D(A.page, (D) => D.foes[1].b.lamp)).toBe(await D(B.page, (D) => D.foes[1].b.lamp))).toPass({ timeout: 5000 });
   expect(A.errors).toEqual([]); expect(B.errors).toEqual([]);
 });

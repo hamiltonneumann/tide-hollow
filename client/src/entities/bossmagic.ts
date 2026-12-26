@@ -64,7 +64,8 @@ function shotTick(dt: number): void {
   }
 }
 /** Who's wrapped up, for how much longer, and what it looks like. */
-export const wraps = new Map<string, { t: number; g: THREE.Object3D; f: Foe; sent: number }>();
+interface Wrap { t: number; g: THREE.Object3D; f: Foe; sent: number }
+export const wraps = new Map<string, Wrap>();
 function cocoon(): THREE.Object3D {
   const g = new THREE.Group(), b = new THREE.Mesh(SPH, tm('#f1eef8')); b.position.y = .62; b.scale.set(.5, .68, .46); b.castShadow = true; g.add(b); for (let i = 0; i < 5; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(1, .06, 6, 18), tm('#cfc6e2')), y = -.55 + i * .28, k = Math.sqrt(1 - y * y); r.position.y = .62 + y * .68; r.rotation.set(PI / 2 + (i % 2 ? .18 : -.18), 0, 0); r.scale.set(.51 * k, .47 * k, .6); g.add(r); } addOutline(g); return g;
 }
@@ -109,9 +110,10 @@ function tideTick(dt: number): void {
 }
 
 /* ---------- lightning ---------- */
-const zaps: { f: Foe; x: number; z: number; t: number; m: THREE.Mesh; b: THREE.Mesh | null; dmg: number }[] = [];
+interface Zap { x: number; z: number; t: number; m: THREE.Mesh; b: THREE.Mesh | null; dmg: number }
+const zaps: Zap[] = [];
 const ZAP_G = new THREE.RingGeometry(.8, 1, 32).rotateX(-PI / 2);
-export function zap(f: Foe, x: number, z: number, dmg: number): void { const m = new THREE.Mesh(ZAP_G, glow('#ffe27a', .9)); m.position.set(x, groundY(x, z) + .22, z); m.renderOrder = 3; scene.add(m); zaps.push({ f, x, z, t: 0, m, b: null, dmg }); }
+export function zap(x: number, z: number, dmg: number): void { const m = new THREE.Mesh(ZAP_G, glow('#ffe27a', .9)); m.position.set(x, groundY(x, z) + .22, z); m.renderOrder = 3; scene.add(m); zaps.push({ x, z, t: 0, m, b: null, dmg }); }
 function zapTick(dt: number): void {
   for (let i = zaps.length - 1; i >= 0; i--) {
     const q = zaps[i], me = game.me, W = TIDE.warn; q.t += dt; q.m.scale.setScalar(TIDE.zap * (1.5 - .5 * Math.min(1, q.t / W)));

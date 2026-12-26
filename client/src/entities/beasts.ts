@@ -100,7 +100,7 @@ export function beastEv(k: string, f: Foe, a: any[]): boolean {
   else if (k === 'lg') { b.legs = a[0] | 0; if (b.legs) { say(f, b.legs < QUEEN.legs ? 'Crack!' : ''); sfx('whack', hear(f), 1.2); puff(f.pos.x, f.pos.z, f.cols[0], 8); } else puff(f.pos.x, f.pos.z, '#ffffff', 14); }
   else if (k === 'wc') cutWeb(f, a[0] | 0);
   else if (k === 'lc') { b.lamp = clamp(a[0] | 0, 0, 2); say(f, LAMP.says[b.lamp]); popText(LAMP.says[b.lamp], f.pos.x, f.pos.y + 2, f.pos.z, 'alert'); sfx('blip3', hear(f), .7); }
-  else if (k === 'zp') zap(f, +a[0] || 0, +a[1] || 0, (BEASTS.hollow.dmg[0] + 3 * Math.random()) * .7 * foeHits(f));
+  else if (k === 'zp') zap(+a[0] || 0, +a[1] || 0, (BEASTS.hollow.dmg[0] + 3 * Math.random()) * .7 * foeHits(f));
   else if (k === 'cl') (b.kids || []).forEach((i, n) => { const q = foes[i]; if (!q || q.st !== 'dead') return; resetBeast(q); const t = n * 1.6 + .8, x = f.pos.x + sin(t) * 3.6, z = f.pos.z + Math.cos(t) * 3.6; q.pos.set(x, groundY(x, z), z); q.nx = x; q.nz = z; q.home = { x, z }; q.hp = q.o.hp; q.st = 'fight'; q.who = f.who; q.cd = 1 + n * .5; q.stun = .6; q.lost = 0; q.kb = { x: 0, z: 0 }; q.c.act = null; q.c.g.visible = true; puff(x, z, '#aeeefa', 14); splash(x, z, 8); });
   else if (k === 'st') { b.sack += +a[0] || 0; b.away = 3.2; say(f, 'Hee hee!'); }
   else return false; return true;
