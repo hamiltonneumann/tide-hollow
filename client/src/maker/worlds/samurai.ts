@@ -14,7 +14,7 @@ export function samurai(): World {
 
   // a teahouse at the foot of the castle: the last quiet place before the Shogun
   w.shop('Teamaster Ume', 33, -93, -Math.PI / 2, { fit: 'ronin', col: '#5fae4c', act: 'cook', say: ['Sit. Breathe. The Shogun has waited all day, he can wait for one cup more.'], work: { job: 'cook', wares: [{ k: 'tea', p: 5, hp: 10, en: 20 }, { k: 'sushi', p: 10, hp: 50, en: 10 }, { k: 'ramen', p: 12, hp: 60, en: 15 }] } });
-  w.put('teatable', 27, -87.5); w.put('parasol', 27, -88, { c: '#e8505b' }); w.put('toro', 30, -97); w.peace(28, -92, 9); w.spring(24, -92, 2);
+  w.put('teatable', 27, -87.5); w.put('parasol', 27, -88, { c: '#e8505b' }); w.put('toro', 30, -97); w.peace(28, -92, 9); w.glade('bonsai', 24, -92, 2);
 
   // Sakura Landing: the ship, and the way up to the village
   w.start = { x: 0, z: 153, r: Math.PI }; w.clear(0, 153, 5);
@@ -32,7 +32,7 @@ export function samurai(): World {
   w.person('Healer Yuki', 10, 62, { fit: 'ronin', col: '#f4f8ff', face: [0, 62], say: ['Sit still. This only stings a little.'], work: { job: 'heal', fee: 5 } });
   w.person('Ronin Jiro', -5, 46, { fit: 'samurai', face: [0, 60], act: 'guard', say: ['My sword is for hire, and it has never lost.'], work: { job: 'merc', fee: 45, wk: 'katana', hp: 180, dmg: 14, mins: 15 } });
   w.person('Hana', 0, 88, { race: 'rabbit', act: 'walk', chat: true, rad: 9, say: ['Follow the petals, they always fall toward the village.'] }); w.person('Old Taro', -14, 84, { race: 'dog', act: 'sweep', say: ['Petals, petals. Every single day.'] }); w.person('Kiko', 14, 82, { race: 'mouse', act: 'dance', chat: true, say: ['There are warm pools behind War Canyon! You have to climb the wall to find them.'] });
-  w.title('Sakura Village', 0, 112, 7); w.spring(T[0] + 18, 104);
+  w.title('Sakura Village', 0, 112, 7); w.glade('cherry', T[0] + 18, 104);
   w.scatter(['cherry', 'cherry', 'cherry', 'pine', 'bush', 'flowers'], 90, hub, { gap: .8 }); w.foot(['cherry', 'bush', 'rock', 'pine', 'boulder'], 100, hub); w.foot(['palm', 'rock', 'bush', 'boulder'], 22, cove); w.scatter(['petals', 'flowers'], 30, hub, { gap: .2 });
 
   // Bamboo Maze: two rings, one way in through each, and its master in the middle
@@ -48,7 +48,7 @@ export function samurai(): World {
   const e2 = w.road(T, [-76, 87], 1.5); w.along(e2, ['toro'], 9, 2.6); w.gateOn(pLake[0], pLake[1], .5, 'torii', need(kBam));
   w.pond(-120, 90, 38, 34, 1.6); const isles: [number, number, number][] = [[-97, 88, 7], [-115, 99, 7], [-116, 77, 7], [-134, 88, 8.5]]; for (const [x, z, r] of isles) w.islet(x, z, r, .55);
   const span = (a: P2, b: P2) => w.bridge((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, Math.atan2(b[0] - a[0], b[1] - a[1])); span([-72, 88], [-97, 88]); span([-97, 88], [-115, 99]); span([-115, 99], [-134, 88]); span([-97, 88], [-116, 77]);
-  w.put('pagoda', -137, 88, { r: Math.PI / 2, s: 1.3 }); w.chest(-130, 88, 60, 'k:' + kJade, [-115, 99]); w.put('teatable', -116, 75); w.spring(-119, 79, 2);
+  w.put('pagoda', -137, 88, { r: Math.PI / 2, s: 1.3 }); w.chest(-130, 88, 60, 'k:' + kJade, [-115, 99]); w.put('teatable', -116, 75); w.glade('bonsai', -119, 79, 2);
   for (const [x, z] of isles) w.ring('toro', x, z, 5.6, 5, {}, .5); for (let i = 0; i < 26; i++) { const x = -120 + w.jit(32), z = 88 + w.jit(28); if (!w.dry(x, z) && w.free(x, z, 1, 1)) w.float('lily', x, z, { r: w.rnd() * 6 }); }
   w.title('Lantern Lake', -78, 87, 7); w.foe('normal', 'katana', -99, 91); w.foe('normal', 'katana', -113, 101); w.foe('tough', 'katana', -131, 92, { name: 'Lake Guardian', col: '#3d5a98' }); w.foe('normal', 'bow', -114, 79); w.foe('normal', 'sword', -84, 62, { n: 2 }); w.foe('normal', 'sword', -88, 118, { n: 2 }); w.foe('normal', 'dagger', -112, 54, { n: 2 });
   w.person('Fisher Umi', -82, 100, { race: 'frog', fit: 'fisher', act: 'fish', face: [-100, 96], say: ['The Jade key? In the chest by the pagoda. Cross the long way round, by the south island.'] });
@@ -61,9 +61,9 @@ export function samurai(): World {
   w.foe('elite', 'greatsword', -110, -56, { name: 'General Kuro', fit: 'samurai', col: '#c8323c', hp: 380, drops: [drop(kWar), { k: 'greatsword', p: 35 }] });
   w.chest(-142, -46, 70, 'bow', [-110, -40]); w.scatter(['rock', 'boulder', 'spire', 'pebbles', 'pine', 'cherry'], 100, canyon, { gap: .8 }); w.foot(['rock', 'boulder', 'cliff', 'pine'], 100, canyon);
   // up the wall behind it
-  w.sign('The rock is rough here. It could be climbed.', -113, -72, [-112, -62]); w.pond(-124, -138, 11, 8, 1.1, 10.4); w.spring(-111, -130, 3); w.title('Hidden Hot Springs', -120, -112, 9);
+  w.sign('The rock is rough here. It could be climbed.', -113, -72, [-112, -62]); w.pond(-124, -138, 11, 8, 1.1, 10.4); w.glade('toro', -111, -130, 3); w.title('Hidden Hot Springs', -120, -112, 9);
   w.put('zen', -140, -128, { r: 1 }); w.put('parasol', -110, -140); w.put('teatable', -109, -136, { r: .4 }); w.ring('rock', -124, -138, 13.5, 14, { s: 1.1 });
-  w.person('Grandmother Nori', -108, -122, { race: 'sheep', fit: 'ronin', face: [-118, -110], say: ['You climbed all that way? Then you have earned this, dear.'], after: ['Rest your feet in the water. It mends everything.'], gift: 'bigpack' }); w.chest(-140, -144, 120, 'o:ninja', [-124, -138]);
+  w.person('Grandmother Nori', -108, -122, { race: 'sheep', fit: 'ronin', face: [-118, -110], say: ['You climbed all that way? Then you have earned this, dear.'], after: ['Rest your feet in the water. Nobody will find you up here.'], gift: 'bigpack' }); w.chest(-140, -144, 120, 'o:ninja', [-124, -138]);
   w.scatter(['cherry', 'bonsai', 'bush', 'flowers', 'pine'], 80, hot, { gap: .6 }); w.foot(['pine', 'rock', 'bush'], 70, hot);
 
   // Rice Terraces: a toll, and good money for anyone who clears out the bandits
