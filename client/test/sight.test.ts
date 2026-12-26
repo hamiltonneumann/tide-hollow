@@ -1,7 +1,7 @@
 // What counts as standing in the way: the solid parts of a shape, not the gaps in it.
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { gridOf, meets } from '../src/camera/sightgrid';
+import { body, gridOf, meets } from '../src/camera/sightgrid';
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 /** A gateway: two posts and a beam across the top. */
@@ -22,4 +22,8 @@ describe('sight', () => {
     expect(meets(gate, v(1.65, 2, 8), v(1.65, 1, -2))).toBe(true); expect(meets(gate, v(0, 5, 6), v(0, 1.4, -6))).toBe(true);
   });
   it('a flat sheet still counts', () => { expect(meets(gridOf(new THREE.PlaneGeometry(2, 2)), v(0, 0, 3), v(.2, .1, -3))).toBe(true); });
+  it('a house you stand right in front of covers nothing of you, and covers all of you from behind it', () => {
+    const house = gridOf(new THREE.BoxGeometry(4, 6, 4)), covered = (camZ: number, z: number) => body(v(0, 7, z + camZ), v(0, 0, z), [v(0, 0, 0), v(0, 0, 0), v(0, 0, 0), v(0, 0, 0)]).filter(p => meets(house, v(0, 7, z + camZ), p)).length;
+    expect(covered(9, 2.1)).toBe(0); expect(covered(9, -2.5)).toBe(4);
+  });
 });

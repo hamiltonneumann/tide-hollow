@@ -20,7 +20,7 @@ test('a sword goes from common to legendary, and enemies carry rare ones too', a
   const shop = page.locator('#mShop'), row = shop.locator('.shrow').first(), slot = page.locator('#bag [data-item="sword"]');
   await expect(async () => { await page.keyboard.press('KeyE'); await expect(shop).toBeVisible({ timeout: 2500 }); }).toPass({ timeout: 40_000 });
   for (const [i, next] of ['Uncommon', 'Rare', 'Legendary'].entries()) {
-    await expect(row.locator('i')).toHaveAttribute('data-r', String(i)); await expect(row).toContainText('Makes it ' + next); await row.locator('button').click();
+    await expect(row.locator('i')).toHaveAttribute('data-r', String(i)); await expect(row).toContainText('Makes it ' + next); await row.locator('button').click({ delay: 1100 });
   }
   await expect(row).toContainText('Legendary, +45% damage'); await expect(row.locator('button')).toBeDisabled();
   await page.screenshot({ path: 'test-results/rarity-smith.png' }); await shop.locator('[data-close]').click();

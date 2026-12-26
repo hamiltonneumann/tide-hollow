@@ -2,8 +2,8 @@
 // dissolves to a sprinkle of dots, and back once you're out from behind it.
 // - In an area its neighbours thin out with it, less the further they are from the line of sight, so a hedge opens softly
 //   around you instead of losing one bamboo.
-// - Trees, homes and the town hall go by how near the line of sight they stand; everything placed in an area goes by its
-//   real shape (sightgrid.ts), so a gate you can see through stays solid and a wall that hides you doesn't.
+// - Only what really covers you fades (hamilton): it goes by a thing's real shape (sightgrid.ts), so a house you walk up to
+//   stays solid until you go behind it, and so does a gate you can see through.
 // - Bushes are drawn all at once, so they thin out in their shader instead (SIGHT in flora/shader.ts).
 // - What you're standing on stays: only the part of it above your feet fades, so a deck or a floor never goes.
 import * as THREE from 'three';
@@ -15,7 +15,7 @@ import { allHomes } from '../town/roles';
 import { AREA, type Live } from '../area/state';
 import { live } from '../area/build';
 import { view } from './view';
-import { gridOf, meets, type SightGrid } from './sightgrid';
+import { body, gridOf, meets, type SightGrid } from './sightgrid';
 
 /** How much of a thing is left once it's out of the way, and how many seconds that takes: for what hides you, and for its neighbours and coming back. */
 const LO = .28, TIME = .65, SOFT = 1.1;
@@ -73,65 +73,55 @@ function beside(C: THREE.Vector3, T: THREE.Vector3, x: number, z: number, r: num
   return t > 0 && t < .97 && Math.hypot(C.x + dx * t - x, C.z + dz * t - z) < r;
 }
 const grids = new WeakMap<THREE.BufferGeometry, SightGrid>(), INV = new THREE.Matrix4(), A = new THREE.Vector3(), B = new THREE.Vector3(), BALL = new THREE.Sphere(), UP = new THREE.Vector3();
-/** Does any part of this thing cut one of the lines from the camera to these spots? Or will it in a moment, the way you're
-    running (go)? Then it can be out of the way by the time you're behind it. */
-function hides(g: THREE.Object3D, C: THREE.Vector3, spots: THREE.Vector3[], go: THREE.Vector3 | null): boolean {
-  let hit = false; g.updateWorldMatrix(true, true);
+/** Does this thing cut the lines from the camera to at least `need` of these spots? */
+function hides(g: THREE.Object3D, C: THREE.Vector3, spots: THREE.Vector3[], need: number): boolean {
+  let cut = 0, n = 0; g.updateWorldMatrix(true, true);
   g.traverse((o: any) => {
-    if (hit || !o.isMesh || o.userData.isOl || !o.visible) return; const mt = [o.material].flat()[0]; if (mt.isShaderMaterial || mt.transparent && (fades.has(g) ? 1 : mt.opacity) < .4) return; // mist and faint glows hide nobody; falling water does
+    if (n >= need || !o.isMesh || o.userData.isOl || !o.visible) return; const mt = [o.material].flat()[0]; if (mt.isShaderMaterial || mt.transparent && (fades.has(g) ? 1 : mt.opacity) < .4) return; // mist and faint glows hide nobody; falling water does
     const geo = o.geometry; if (!geo.boundingSphere) geo.computeBoundingSphere(); BALL.copy(geo.boundingSphere).applyMatrix4(o.matrixWorld); if (BALL.radius < .3) return; // too small to hide anyone
-    let s = grids.get(geo); if (!s) grids.set(geo, s = gridOf(geo)); INV.copy(o.matrixWorld).invert();
-    for (const ahead of go ? [null, go] : [null]) {
-      A.copy(C); if (ahead) A.add(ahead); A.applyMatrix4(INV);
-      for (const p of spots) { B.copy(p); if (ahead) B.add(ahead); if (meets(s, A, B.applyMatrix4(INV))) { hit = true; return; } }
-    }
+    let s = grids.get(geo); if (!s) grids.set(geo, s = gridOf(geo)); A.copy(C).applyMatrix4(INV.copy(o.matrixWorld).invert());
+    spots.forEach((p, i) => { if (!(cut & 1 << i) && meets(s!, A, B.copy(p).applyMatrix4(INV))) { cut |= 1 << i; n++; } });
   });
-  return hit;
+  return n >= need;
 }
 const DOWN = [new THREE.Vector3()];
 /** Is there some of it right under these feet? */
-const under = (g: THREE.Object3D, p: THREE.Vector3): boolean => { DOWN[0].set(p.x, p.y - .5, p.z); return hides(g, UP.set(p.x, p.y + .4, p.z), DOWN, null); };
+const under = (g: THREE.Object3D, p: THREE.Vector3): boolean => { DOWN[0].set(p.x, p.y - .5, p.z); return hides(g, UP.set(p.x, p.y + .4, p.z), DOWN, 1); };
 /** Never see-through: they lie flat or are walked over, or are nothing but specks. */
 const STAYS = new Set(['o_bridge', 'petals', 'dock', 'fishdock', 'drawbridge']);
-const SPOTS = Array.from({ length: 5 }, () => new THREE.Vector3());
-/** The spots on someone that ought to be in view: hips, head, and an elbow either side as the camera sees them. */
-function body(C: THREE.Vector3, p: { x: number; y: number; z: number }, from: number): void {
-  const d = Math.hypot(p.x - C.x, p.z - C.z) || 1, sx = (p.z - C.z) / d * .32, sz = -(p.x - C.x) / d * .32;
-  SPOTS[from].set(p.x, p.y + .6, p.z); SPOTS[from + 1].set(p.x, p.y + 1.3, p.z); if (from) return;
-  SPOTS[2].set(p.x + sx, p.y + .95, p.z + sz); SPOTS[3].set(p.x - sx, p.y + .95, p.z - sz);
-}
-
-const GO = new THREE.Vector3(), want = new Map<THREE.Object3D, number>(), RING = Array.from({ length: 4 }, () => new THREE.Vector3()), spots: THREE.Vector3[] = []; let next = 0;
+const spotList = (n: number) => Array.from({ length: n }, () => new THREE.Vector3()), YOU = spotList(4), THEM = spotList(2), RING = spotList(4);
+/** How much of someone has to be covered before anything fades: two of these spots. A wall you stand in front of, or one that only brushes your elbow, stays (hamilton). */
+const COVERED = 2;
+const want = new Map<THREE.Object3D, number>(); let next = 0;
 function look(): void {
   want.clear(); const me = game.me; if (!me || game.mode !== 'play') return;
   const C = stage.cam.position, p = me.pos, T = game.thomas && game.thomas.talk > 0 ? game.thomas.pos : null; // during a talk, Thomas too
   if (C.distanceTo(p) < 2) return; // through the lens
-  const round = (g: any, x: number, z: number, r: number, lens = false) => { if (g && (beside(C, p, x, z, r) || T && beside(C, T, x, z, r) || lens && Math.hypot(C.x - x, C.z - z) < r + 2.6)) want.set(g, 1); };
+  body(C, p, YOU); const them = T || view.lock && { x: view.lock.x, y: (view.lock as any).y ?? p.y, z: view.lock.z }; if (them) body(C, them, THEM); // and whoever you're fighting
+  const blocks = (g: THREE.Object3D) => hides(g, C, YOU, COVERED) || !!them && hides(g, C, THEM, COVERED);
+  const round = (g: any, x: number, z: number, r: number, lens = false) => { if (g && (lens && Math.hypot(C.x - x, C.z - z) < r + 2.6 || (beside(C, p, x, z, r) || them && beside(C, them as THREE.Vector3, x, z, r)) && blocks(g))) want.set(g, 1); };
   for (const t of game.trees) if (Math.abs(t.x - p.x) < 30 && Math.abs(t.z - p.z) < 30) round(t.g, t.x, t.z, t.crown || 1.7, !!t.lod); // a big crown right under the lens hides half the picture
   // aboard the ship, or with the camera over its deck, its sails would fill the picture (not in a cutscene, which wants them)
   if (MOOR.rig && !view.film && (shipY(p.x, p.z) != null || Math.hypot(C.x - MOOR.x, C.z - MOOR.z) < 8 || beside(C, p, MOOR.x, MOOR.z, 3))) want.set(MOOR.rig, 1);
   if (!AREA.on) {
-    for (const h of allHomes()) round(h.g, h.x, h.z, 2.4);
-    if (game.townhall) round(game.townhall.g, game.townhall.x, game.townhall.z, 4.3);
+    for (const h of allHomes()) round(h.g, h.x, h.z, 3.6);
+    if (game.townhall) round(game.townhall.g, game.townhall.x, game.townhall.z, 6);
     for (const o of game.objList) if (o.d.k === 'lamp') round(o.g, o.d.x, o.d.z, .75); // on an island only tall things fade (hamilton): fountains, bridges and fences stay solid
     return;
   }
-  spots.length = 0; body(C, p, 0); spots.push(SPOTS[0], SPOTS[1], SPOTS[2], SPOTS[3]);
-  if (view.lock) { const y = (view.lock as any).y ?? p.y; SPOTS[4].set(view.lock.x, y + 1.1, view.lock.z); spots.push(SPOTS[4]); } // and whoever you're fighting
-  const go = Math.hypot(me.wx || 0, me.wz || 0) > 1 ? GO.set(me.wx || 0, 0, me.wz || 0).multiplyScalar(.6) : null; if (go) go.clampLength(0, 4);
   const rest: THREE.Object3D[] = []; let any = false;
-  for (const L of live.values()) if (near(L, C, p)) { if (hides(L.g, C, spots, go)) { want.set(L.g, 1); any = true; } else if (L.wide! < NEIGHBOUR) rest.push(L.g); }
+  for (const L of live.values()) if (near(L, C, p)) { if (blocks(L.g)) { want.set(L.g, 1); any = true; } else if (L.wide! < NEIGHBOUR) rest.push(L.g); }
   if (!any) return; // nothing hides you: a gate you're standing in stays whole
   const d = Math.hypot(p.x - C.x, p.z - C.z) || 1, sx = (p.z - C.z) / d, sz = -(p.x - C.x) / d;
   for (const [out, k] of RINGS) {
     [-1, 1].forEach((e, i) => { RING[i * 2].set(p.x + sx * out * e, p.y + .6, p.z + sz * out * e); RING[i * 2 + 1].copy(RING[i * 2]).setY(p.y + 1.3); });
-    for (const g of rest) if (!want.has(g) && hides(g, C, RING, go)) want.set(g, k);
+    for (const g of rest) if (!want.has(g) && hides(g, C, RING, 1)) want.set(g, k);
   }
 }
 /** Worth a closer look: a placed thing whose middle is near enough to the line of sight. */
 function near(L: Live, C: THREE.Vector3, p: THREE.Vector3): boolean {
   if (L.kind === 'npc' || L.kind === 'zone' || L.tree || L.wide == null || STAYS.has(L.k!)) return false;
-  const { x, z } = L.g.position, r = L.wide * 1.5 + 4; // wide is half of the longer side, and a corner sticks out further; the rest is room for neighbours and for running
+  const { x, z } = L.g.position, r = L.wide * 1.5 + 4; // wide is half of the longer side, and a corner sticks out further; the rest is room for neighbours
   if (Math.abs(x - p.x) > 30 + r || Math.abs(z - p.z) > 30 + r) return false;
   return beside(C, p, x, z, r) || Math.hypot(x - p.x, z - p.z) < r || Math.hypot(x - C.x, z - C.z) < r || !!view.lock && beside(C, view.lock as THREE.Vector3, x, z, r);
 }
