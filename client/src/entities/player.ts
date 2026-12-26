@@ -78,6 +78,7 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
    a new direction catches up a little faster for a moment, so switching keys still feels like the screen */const sa=Math.atan2(mx,mz);if(view.inS==null||Math.abs(Math.atan2(Math.sin(sa-view.inS),Math.cos(sa-view.inS)))>.6)view.inFast=.35;view.inS=sa;
    view.inFast=Math.max(0,view.inFast-dt);const d=Math.atan2(Math.sin(view.yaw-view.inYaw),Math.cos(view.yaw-view.inYaw));view.inYaw+=d*(1-Math.exp(-Math.min(dt,.1)*(view.inFast>0?3:.7)))}}
  {const fy=game.indoor?0:view.inYaw,h0=Math.PI-fy;/* the bow's low camera: walk relative to where it looks, turning back to the usual frame as the camera eases home */const k=view.low>0?view.low*view.low*(3-2*view.low):0,h=h0+Math.atan2(Math.sin(view.aimYaw-h0),Math.cos(view.aimYaw-h0))*k,f=-mz,r=mx;if(Math.abs(h-Math.PI)>1e-6){mx=f*Math.sin(h)-r*Math.cos(h);mz=f*Math.cos(h)+r*Math.sin(h)}}
+ if(ME.dizzy>0){mx=-mx;mz=-mz}/* a Capling's cloud turns you around (beastmagic.ts) */
  let len=Math.hypot(mx,mz);if(len>1){mx/=len;mz/=len;len=1}
  /* a run builds up: you set off at a jog and gain momentum over a couple of seconds (core/pace.ts); a sharp turn costs some of it, and the moment you reach full speed a puff of dust kicks up behind you (hamilton) */
  const M0=game.me!,fast=keys.ShiftLeft?1.5:1;{const go=len>.15&&!M0.c.swim,v=Math.hypot(M0.wx||0,M0.wz||0);M0.runK=M0.c.swim?RUN.start:pace(M0.runK||RUN.start,go?len*fast:0,go&&v>1?(mx*M0.wx!+mz*M0.wz!)/(len*v):1,dt);

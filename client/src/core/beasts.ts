@@ -1,9 +1,9 @@
 // The enemies that aren't ninjas (hamilton picked them, 2026-12-26): what they are and the rules for beating them. Plain data
 // and arithmetic, shared by the fights (entities/beasts.ts), the world maker and the tests. Each has one weapon that suits it
 // best, and any weapon can still win.
-export type BeastKind = 'bones' | 'puddlet' | 'grubbin';
-/** Which of a gang it is, or a small Puddlet split off a big one. */
-export type BeastPart = '' | 'lid' | 'sack' | 'mini';
+export type BeastKind = 'bones' | 'puddlet' | 'grubbin' | 'capling' | 'stonewing' | 'hexcowl' | 'grumbolt';
+/** Which of a gang it is, a small Puddlet split off a big one, or a Capling with another cap. */
+export type BeastPart = '' | 'lid' | 'sack' | 'mini' | 'orange' | 'gold';
 export interface BeastInfo {
   n: string; d: string;
   /** Said in the world maker, under the list. */
@@ -14,16 +14,32 @@ export interface BeastInfo {
   reach: number; run: number; cd: number;
   /** What it bursts into. */
   cols: string[];
+  /** How far its body reaches past an islander's, and whether a blow never makes it stagger. */
+  fat?: number; solid?: boolean;
   /** Something of its own it leaves now and then: a treasure (core/finds.ts) and the chance in percent. */
   leaves?: { k: string; n: string; p: number };
   /** What the world maker fills in when it's picked. */
   start: { n: number; rad: number; hp: number; xp: number; coin: number };
+  /** Now and then it leaves a weapon this good or better (core/rarity.ts), with this chance in percent. */
+  arms?: { lv: number; p: number };
 }
 export const BEASTS: Record<BeastKind, BeastInfo> = {
   bones: { n: 'Rattlebones', d: 'A skeleton that gets back up', tip: 'Beaten, it falls into a heap and pulls itself together after 5 seconds, unless its skull is smashed first. A greatsword keeps it down in one go.', dmg: [8, 11], reach: 2.1, run: 4.2, cd: 1.5, cols: ['#dfcdaa', '#b99e7a', '#e8433f', '#fffaf0', '#7dffd0'], leaves: { k: 't:coin', n: 'an old coin', p: 25 }, start: { n: 1, rad: 2, hp: 45, xp: 15, coin: 5 } },
   puddlet: { n: 'Puddlet', d: 'Bounces after you and belly-flops', tip: 'It lands where you were standing. A greatsword or katana splits it into two small ones, and a dagger bursts it at once. Best in groups of 3 to 5.', dmg: [6, 9], reach: 1.25, run: 4.6, cd: 1.7, cols: ['#5fd6f0', '#1b9fd0', '#bff4ff', '#7be6fb', '#fff3f8'], leaves: { k: 't:pearl', n: 'its pearl', p: 5 }, start: { n: 3, rad: 2.5, hp: 35, xp: 8, coin: 3 } },
   grubbin: { n: 'Grubbins', d: 'A gang of goblins after your coins', tip: 'The first one hides behind a pot lid, and the rest grab coins and run. Beaten, they give them back. Without the one with the lid, the others panic. Best in groups of 3 to 5.', dmg: [5, 7], reach: 1.9, run: 5, cd: 1.4, cols: ['#8cc152', '#6f9f3d', '#a8643c', '#c98f4e', '#ffc93c'], start: { n: 3, rad: 2, hp: 30, xp: 8, coin: 4 } },
+  capling: { n: 'Caplings', d: 'Mushrooms that wait for you to walk past', tip: 'They sit still until you come close, then puff out a cloud that turns your controls around. It makes other enemies dizzy too. Beaten, the cloud goes off, so a bow is best. Good in groups of 2 to 4.', dmg: [4, 6], reach: 2.7, run: 2.4, cd: 2.6, cols: ['#e8504a', '#f3e3c8', '#fff6e0', '#c8f06a'], leaves: { k: 'fruit', n: 'a fruit', p: 25 }, start: { n: 3, rad: 2.5, hp: 40, xp: 10, coin: 3 } },
+  stonewing: { n: 'Stonewing', d: 'A statue for as long as you look at it', tip: 'It swoops when nobody faces it. Turn round in time and it drops like a rock, and is easy to hurt until it gets up. On its feet it is stone, and only a greatsword does much.', dmg: [13, 17], reach: 1.7, run: 3.4, cd: 1.4, fat: .1, cols: ['#8f9bb3', '#6f7b94', '#dfe5f2', '#ffb43c'], leaves: { k: 't:crystal', n: 'a crystal', p: 40 }, start: { n: 1, rad: 0, hp: 150, xp: 45, coin: 18 } },
+  hexcowl: { n: 'Hexcowl', d: 'Throws slow balls of magic, and vanishes', tip: 'Swing as the magic reaches you and it flies straight back, which leaves the Hexcowl stunned. It vanishes when you get close.', dmg: [11, 15], reach: .7, run: 3.2, cd: 2, cols: ['#5b3f9e', '#432d7a', '#ffcf4a', '#ff5bd0'], arms: { lv: 1, p: 15 }, start: { n: 1, rad: 0, hp: 90, xp: 30, coin: 12 } },
+  grumbolt: { n: 'Grumbolt', d: 'An ogre whose club shakes the ground', tip: 'Jump over the shockwave, and the club is stuck for a moment. Each blow with a katana then cuts it shorter. It throws any Grubbins close by, so put some next to it.', dmg: [20, 26], reach: 2.2, run: 2.7, cd: 1.6, fat: .75, solid: true, cols: ['#e09a72', '#c47d58', '#7d5a40', '#8a5a3c', '#f2bf98'], arms: { lv: 2, p: 25 }, start: { n: 1, rad: 0, hp: 350, xp: 110, coin: 50 } },
 };
+/** How long a Capling's cloud hangs there, how long you're dizzy, and how close you have to be for one to wake. */
+export const CLOUD = { for: 2.4, dizzy: 2.5, stun: 2, wakes: 3.6 };
+/** A Hexcowl's magic: how fast it comes and goes back, what one sent back does, and how long that stuns. */
+export const BOLT = { fast: 6.5, back: 15, dmg: 26, stun: 3.5, life: 3.2 };
+/** A Stonewing: seconds it lies there once it has dropped, and how well you have to face it to hold it still (cosine). */
+export const STONE = { down: 2.8, faces: .5, sees: 20 };
+/** Grumbolt's shockwave: how fast and how far it runs with a whole club, and how many cuts the club takes. */
+export const QUAKE = { fast: 7.5, far: 6, club: 3 };
 export const isBeast = (k: unknown): k is BeastKind => typeof k === 'string' && Object.prototype.hasOwnProperty.call(BEASTS, k);
 
 /** Seconds a Rattlebones lies in a heap, how long it takes to fall into it (nothing hurts it then), how much of its health its skull has, and how much it gets back when it rises. */
@@ -37,11 +53,14 @@ export const LID = { blows: 3, gap: 2.5, open: 1.4, wide: 1.1 };
 /** The most coins one Grubbin's sack holds, and what it grabs at a time. */
 export const SACK = { max: 24, grab: [3, 7] };
 
-/** What a blow with this weapon really does to it. */
-export function beastDmg(k: BeastKind, wk: string, dmg: number, hp: number, full: number): number {
+/** What a blow with this weapon really does to it. how: down on the ground and helpless, or solid stone. */
+export function beastDmg(k: BeastKind, wk: string, dmg: number, hp: number, full: number, how: '' | 'down' | 'stone' = ''): number {
   if (k === 'puddlet' && wk === 'dagger') return full <= 150 ? Math.max(dmg, Math.ceil(hp)) : dmg * 4; // straight to the pearl; a giant one takes a few
   if (k === 'bones' && wk === 'greatsword') return dmg * 2;
   if (k === 'grubbin' && wk === 'cutlass') return Math.round(dmg * 1.5);
+  if (k === 'capling' && wk === 'bow') return Math.round(dmg * 1.5);
+  if (k === 'stonewing') return how === 'down' ? Math.round(dmg * (wk === 'greatsword' ? 2.5 : 1.5)) : how === 'stone' && wk !== 'greatsword' ? Math.max(1, Math.round(dmg * .3)) : dmg;
+  if (k === 'grumbolt' && wk === 'katana') return Math.round(dmg * 1.25);
   return dmg;
 }
 /** What becomes of it after a blow: it carries on, falls into a heap, splits in two, or it's beaten. */
@@ -51,6 +70,6 @@ export function beastFate(k: BeastKind, part: BeastPart, wk: string, hp: number,
   return k === 'bones' && !heaped && wk !== 'greatsword' ? 'heap' : 'beaten';
 }
 /** What part each of a group plays: the first Grubbin has the lid, the others the sacks. */
-export const partOf = (k: BeastKind, n: number): BeastPart => k === 'grubbin' ? n ? 'sack' : 'lid' : '';
+export const partOf = (k: BeastKind, n: number): BeastPart => k === 'grubbin' ? n ? 'sack' : 'lid' : k === 'capling' ? (['', 'orange', 'gold'] as const)[n % 3] : '';
 /** How many coins a grab takes: never more than you have, or than the sack still holds. */
 export const grabs = (purse: number, sack: number, r: number): number => Math.max(0, Math.min(Math.floor(purse), SACK.max - sack, SACK.grab[0] + Math.floor(r * (SACK.grab[1] - SACK.grab[0] + 1))));

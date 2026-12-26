@@ -59,6 +59,37 @@ test('each new enemy has its own trick, and each trick has its answer', async ({
   expect(errors).toEqual([]);
 });
 
+/** Four more, each far from the others. */
+const lair = { name: 'Lair', blurb: 'For testing', time: 720, listed: true, start: { x: 0, z: 0, r: 0 }, objs: [], foes: [{ i: 'caps0001', k: 'capling', n: 1, rad: 0, hp: 40, x: 30, z: 0, coin: 0 }, { i: 'stone001', k: 'stonewing', n: 1, rad: 0, hp: 150, see: 9, x: -30, z: 0, coin: 0 }, { i: 'hexer001', k: 'hexcowl', n: 1, rad: 0, hp: 90, see: 9, walk: 0, x: 0, z: 30, coin: 0 }, { i: 'ogre0001', k: 'grumbolt', n: 1, rad: 0, hp: 350, see: 9, walk: 0, x: 0, z: -30, coin: 0 }, { i: 'grubs002', k: 'grubbin', n: 2, rad: 1.5, hp: 30, see: 9, walk: 0, x: 0, z: -33, coin: 0 }] };
+/** Runs something every frame in the page until it gives something back. */
+const frames = (p: Page, fn: (D: Dbg) => unknown, ms = 60_000) => p.evaluate(([f, ms]) => new Promise((done, fail) => { const D = (window as any).thDebug, go = new Function('D', 'return (' + f + ')(D)'), t0 = performance.now(), tick = () => { D.game.P.hp = 100; const r = go(D); if (r) done(r); else if (performance.now() - t0 > (ms as number)) fail(new Error('never happened: ' + f)); else requestAnimationFrame(tick); }; tick(); }), [fn.toString(), ms] as const);
+const hold = (p: Page, wk: string) => frames(p, new Function('D', `const P = D.game.P, c = D.game.me.c; P.inv[0] = P.eq = '${wk}'; D.ME.en = 100; return c.swIn && c.wk === '${wk}' && !c.act;`) as any);
+
+test('Caplings, a Stonewing, a Hexcowl and Grumbolt each have a trick too', async ({ browser }) => {
+  test.setTimeout(400_000);
+  const { page, errors } = await player(browser, 'Seeker'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  await publish('e2elair', lair); await callTrip(page, 'e2elair'); await landed(page, 'Lair'); await hold(page, 'greatsword');
+  // a Capling is one more mushroom until you're beside it; its cloud turns your controls around
+  await D(page, (D) => { D.game.me.pos.set(24, D.game.me.pos.y, 0); }); await page.waitForTimeout(1200); expect(await st(page, 0)).toBe('idle');
+  await frames(page, (D) => { const m = D.game.me.pos; m.x = 28.5; m.z = 0; return D.ME.dizzy > 0; }); await shot(page, 'cloud');
+  // a Stonewing keeps still while you face it, swoops when you turn your back, and drops when you spin round
+  await D(page, (D) => { const m = D.game.me; m.pos.set(-24, m.pos.y, 0); m.yaw = -Math.PI / 2; }); await expect.poll(() => st(page, 1), { timeout: 40_000 }).toBe('fight'); await page.waitForTimeout(1500);
+  expect(await D(page, (D) => [D.foes[1].b.stone, Math.round(D.foes[1].pos.x)].join())).toBe('true,-30'); await shot(page, 'statue');
+  await frames(page, (D) => { const f = D.foes[1], m = D.game.me; m.yaw = Math.PI / 2; return f.c.act && f.c.act.k === 'b:swoop' && f.c.act.t > .5; }); await shot(page, 'swoop');
+  await frames(page, (D) => { const f = D.foes[1], m = D.game.me; m.yaw = Math.atan2(f.pos.x - m.pos.x, f.pos.z - m.pos.z); return f.b.open > 0 || f.c.act?.t > 1.1; });
+  if (!await D(page, (D) => D.foes[1].b.open > 0)) await frames(page, (D) => { const f = D.foes[1], m = D.game.me, up = f.c.act && f.c.act.k === 'b:swoop' && f.c.act.t > .4; m.pos.set(-24, m.pos.y, 0); m.yaw = Math.atan2(f.pos.x + (up ? 0 : 0) - m.pos.x, f.pos.z - m.pos.z) + (up ? 0 : Math.PI); return f.b.open > 0; }); // on a slow machine it can have arrived already: once more
+  await page.waitForTimeout(400); await shot(page, 'dropped');
+  // a Hexcowl's magic goes back to it, and stuns it
+  await hold(page, 'sword'); await D(page, (D) => { const m = D.game.me; m.pos.set(0, m.pos.y, 24); m.yaw = 0; });
+  await frames(page, (D) => { const f = D.foes[2], m = D.game.me, b = D.bolts.find((b: any) => !b.back); if (Math.hypot(f.pos.x - m.pos.x, f.pos.z - m.pos.z) > 9) m.pos.set(f.pos.x, m.pos.y, f.pos.z - 6); D.ME.en = 100; D.ME.stun = 0; if (b && Math.hypot(b.x - m.pos.x, b.z - m.pos.z) < 2.6 && !m.c.act) { m.yaw = Math.atan2(b.x - m.pos.x, b.z - m.pos.z); D.swordAttack(); } return D.bolts.some((b: any) => b.back); }); await shot(page, 'sentback');
+  await frames(page, (D) => D.foes[2].b.open > 0); expect(await D(page, (D) => D.foes[2].hp)).toBeLessThan(90); await page.waitForTimeout(300); await shot(page, 'stunned');
+  // Grumbolt throws a Grubbin, shakes the ground, and a katana cuts the club while it's stuck
+  await hold(page, 'katana'); await D(page, (D) => { D.game.me.pos.set(0, D.game.me.pos.y, -22); D.game.me.yaw = Math.PI; });
+  await frames(page, (D) => { const f = D.foes[3], m = D.game.me; if (Math.hypot(f.pos.x - m.pos.x, f.pos.z - m.pos.z) < 6) m.pos.z += .2; return D.foes.some((q: any) => q.c.act && q.c.act.k === 'b:thrown' && q.c.act.t > .8); }); await shot(page, 'thrown');
+  await frames(page, (D) => { const f = D.foes[3], m = D.game.me, a = f.c.act, d = Math.hypot(f.pos.x - m.pos.x, f.pos.z - m.pos.z); for (const q of D.foes.slice(4)) if (q.st !== 'dead') { q.b.panic = 1; q.st = 'fight'; } if (d > 3 || d < 1.8) m.pos.set(f.pos.x + Math.sin(f.yaw) * 2.4, m.pos.y, f.pos.z + Math.cos(f.yaw) * 2.4); D.ME.en = 100; D.ME.stun = 0; m.yaw = Math.atan2(f.pos.x - m.pos.x, f.pos.z - m.pos.z); if (a && a.k === 'b:quake' && a.t > 1.02 && !m.c.act) D.swordAttack(); return f.b.club < 3; }, 90_000); await shot(page, 'club');
+  expect(errors).toEqual([]);
+});
+
 test('two players fight the same new enemies', async ({ browser }) => {
   test.setTimeout(600_000);
   const A = await player(browser, 'Hosto'), B = await player(browser, 'Guesto'); await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
