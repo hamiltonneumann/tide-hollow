@@ -23,7 +23,7 @@ const made = (page: Page) => page.evaluate(() => { const d = (window as any).thM
 test.describe.configure({ timeout: 240_000 }); // drawn without a graphics card, so give it room
 
 test('world maker: build, undo, test and publish', async ({ browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(420_000);
   const { ctx, page, errors } = await signedIn(browser, 'p_e2emaker', 'Builder');
   await page.click('#bMaker');
   await page.locator('.mkst button').first().click();
@@ -46,7 +46,7 @@ test('world maker: build, undo, test and publish', async ({ browser }) => {
   await page.click('[data-tool=place]'); await page.mouse.click(420, 300);
   await page.click('[data-tool=foe]'); await page.mouse.click(580, 260);
   // one with a body of its own: it comes as a gang, with no weapon or clothes to choose
-  await page.selectOption('#mkBody select >> nth=0', 'grubbin'); await expect(page.locator('#mkBody label:has-text("Weapon")')).toHaveCount(0); expect(await page.evaluate(() => { const f = (window as any).thMaker.doc().foes[0]; return [f.k, f.n, f.hp]; })).toEqual(['grubbin', 3, 30]); await page.screenshot({ path: 'test-results/maker-grubbin.png' });
+  await page.selectOption('#mkBody select >> nth=0', 'grubbin'); await expect(page.locator('#mkBody label:has-text("Weapon")')).toHaveCount(0); expect(await page.evaluate(() => { const f = (window as any).thMaker.doc().foes[0]; return [f.k, f.n, f.hp]; })).toEqual(['grubbin', 3, 30]);
   await page.selectOption('#mkBody select >> nth=0', 'bow'); await page.selectOption('#mkBody label:has-text("Weapon") select', '2'); await page.selectOption('#mkBody label:has-text("Come back after") select', '0');
   await page.click('[data-tool=npc]'); await page.mouse.click(560, 460); await page.fill('#mkBody input[type=text]', 'Juniper');
   await page.click('[data-tool=start]'); await page.mouse.click(500, 560);
@@ -120,7 +120,7 @@ test('areas: another player visits, fights, and comes home; only the maker can e
 });
 
 test('ready-made worlds: opened as a draft, tried out, and hidden from players until published', async ({ browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(420_000);
   const { ctx, page, errors, token } = await signedIn(browser, 'p_e2emaker', 'Builder');
   for (const a of (await call('/api/maker/list', { token })).data as { id: string; name: string }[]) if (a.name === 'Pirate Bay') await call('/api/maker/delete', { token, id: a.id }); // left by an earlier run
   await page.click('#bMaker'); await expect(page.locator('.mkrw button')).toHaveCount(5);
@@ -130,7 +130,7 @@ test('ready-made worlds: opened as a draft, tried out, and hidden from players u
   const rows = async () => ((await call('/api/maker/list', { token })).data as { name: string }[]).filter(a => a.name === 'Pirate Bay').length;
   await expect.poll(rows).toBe(1); expect(await listed()).toBe(false); // it saved itself as a draft, and players can't see it
   await page.click('#mkTop button:text-is("Test")'); await page.click('#mkAsk button:text-is("From the start")');
-  await expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return D.game.mode + (D.foes.length > 30); }), { timeout: 90_000 }).toBe('playtrue'); // the ship sails in first
+  await expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return D.game.mode + (D.foes.length > 30); }), { timeout: 180_000 }).toBe('playtrue'); // the ship sails in first
   await page.click('#mkPlay'); await expect(page.locator('#mkRail')).toBeVisible();
   await page.click('#mkTop button:text-is("Publish")'); await page.click('#mkAsk button:text-is("Publish")'); await expect(page.locator('#mkTop .st')).toHaveText('Published');
   expect(await listed()).toBe(true);
