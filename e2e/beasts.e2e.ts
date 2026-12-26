@@ -7,6 +7,8 @@ import { callTrip, landed, publish, stand } from './sail';
 /** Each kind has its own corner, out of sight of the others and of where you land. */
 const den = (name: string) => ({ name, blurb: 'For testing', listed: true, start: { x: 0, z: 0, r: 0 }, objs: [], foes: [{ i: 'bones001', k: 'bones', n: 1, rad: 0, hp: 45, walk: 0, see: 2, x: 24, z: 0, coin: 0 }, { i: 'puddle01', k: 'puddlet', n: 1, rad: 0, hp: 35, walk: 0, see: 2, x: -24, z: 0, coin: 0 }, { i: 'grubs001', k: 'grubbin', n: 3, rad: 2, hp: 30, walk: 0, see: 2, x: 0, z: 26, coin: 0 }] });
 
+test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); }); // or the games keep running, and slow down every test after this one
+
 test('each new enemy has its own trick, and each trick has its answer', async ({ browser }) => {
   test.setTimeout(900_000);
   const { page, errors } = await player(browser, 'Hunter'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
