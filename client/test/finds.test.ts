@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { FINDS, FIND_THEMES, FIND_WARES, POUCH, dice, findIcon, findName, findOf, findPrice, isFindKind, mixOf, pickFind, tidyFinds, tidyPicked, worth } from '../src/core/finds';
+import { FINDS, FIND_THEMES, FIND_WARES, PLACES, POUCH, dice, findIcon, findName, findOf, findPrice, isFindKind, mixAt, mixOf, pickFind, tidyFinds, tidyPicked, worth } from '../src/core/finds';
 import { startDoc, tidyDoc } from '../src/area/doc';
 import { buysFinds, newWork, tidyWork } from '../src/area/jobs';
+import { MODELS, findMesh } from '../src/area/findmodels';
 import { READY } from '../src/maker/worlds';
 
 describe('little treasures', () => {
@@ -17,6 +18,17 @@ describe('little treasures', () => {
     const a = dice('x1'), b = dice('x1'); expect([a(), a(), a()]).toEqual([b(), b(), b()]);
     let rare = 0; for (let i = 0; i < 4000; i++) { const r = dice('spot' + i); r(); if (pickFind('pirate', r()).k === 'pearl') rare++; } expect(rare).toBeGreaterThan(20); expect(rare).toBeLessThan(200);
     expect(pickFind('t:jade', .5).k).toBe('jade');
+  });
+  it('each is a solid thing of its own, small enough to pick up and resting on the ground', () => {
+    expect(Object.keys(MODELS).sort()).toEqual(FINDS.map(f => f.k).sort());
+    for (const f of FINDS) { const b = findMesh(f.k).geometry.boundingBox!; expect(Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z), f.k).toBeCloseTo(MODELS[f.k].size, 2); expect(b.min.y, f.k).toBeLessThanOrEqual(.001); expect(b.min.y, f.k).toBeGreaterThan(-.08); expect(b.max.y, f.k).toBeGreaterThan(.08); }
+  });
+  it('turns up where it belongs: seashells on beaches and nowhere else', () => {
+    for (const k of ['', ...FIND_THEMES.map(([t]) => t)]) for (const on of PLACES) {
+      const all = mixAt(k, on); expect(all.length, k + ' ' + on).toBeGreaterThan(0); for (const f of all) expect(f.on, f.k).toContain(on);
+      expect(all.some(f => f.k === 'shell')).toBe(on === 'beach'); expect(all.reduce((s, f) => s + f.w * f.p, 0) / all.reduce((s, f) => s + f.w, 0), k + ' ' + on).toBeLessThan(12);
+    }
+    expect(mixAt('wild', 'trees').map(f => f.k)).toContain('acorn'); expect(pickFind('t:jade', .5, 'beach').k).toBe('jade');
   });
   it('tidies a saved pouch, and forgets what has come back', () => {
     expect(tidyFinds({ 't:shell': 3, 't:nope': 2, shell: 1, 't:coin': 1e6, 't:pearl': -1 })).toEqual({ 't:shell': 3, 't:coin': POUCH }); expect(tidyFinds(null)).toEqual({});
