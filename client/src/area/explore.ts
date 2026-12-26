@@ -10,7 +10,7 @@ import { DB } from '../save/db';
 import { openModal, closeModals } from '../ui/modals';
 import { toast } from '../entities/critters';
 import { renderHUD } from '../net/party';
-import { cover, hideLoad, showLoad } from '../ui/loading';
+import { hideLoad, showLoad } from '../ui/loading';
 import { AREA } from './state';
 import { tidyDoc, unpackHeights, type AreaDoc } from './doc';
 import { dockObj, landing } from './landing';
@@ -36,9 +36,10 @@ let going = false, trip = 0, voyage = false;
 export const underWay = (): boolean => going;
 /** Where you're off to, for the loading screen. */
 let bound = '', way = '';
-const fade = (on: boolean) => { const hazy = on && $('#fadeBlk').classList.contains('haze'); cover(hazy, way); if (on && !hazy) showLoad(bound); else hideLoad(); };
-/** The screen fades through the door's haze, or to the loading screen for anything else. */
-function hazeOf(col: string): void { const f = $('#fadeBlk'); f.classList.toggle('haze', !!col); if (col) f.style.setProperty('--hz', '#' + new Color(col).lerp(new Color('#ffffff'), .55).getHexString()); }
+let hazy = ''; // the colour of the door you're going through, if it has one
+const fade = (on: boolean) => { if (on) showLoad(hazy ? way : bound, hazy); else hideLoad(); };
+/** The loading screen takes the door's haze, or has the palms for anything else. */
+function hazeOf(col: string): void { hazy = col ? '#' + new Color(col).lerp(new Color('#ffffff'), .55).getHexString() : ''; }
 /** The trip is over, one way or another. */
 export function arrived(): void { if (going && AREA.on && voyage) tally('trips'); going = false; fade(false); if (AREA.on) arrive(); }
 /** It never got there: back to where you were. */
