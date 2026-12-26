@@ -37,6 +37,8 @@ test('each new enemy has its own trick, and each trick has its answer', async ({
   // five of them, and the Puddlet's two halves waiting out of sight
   expect(await D(page, (D) => D.foes.map((f: any) => f.b.k + f.b.part + f.st).join())).toBe('bonesidle,puddletidle,grubbinlididle,grubbinsackidle,grubbinsackidle,puddletminidead,puddletminidead');
 
+  expect(await D(page, (D) => D.foes.slice(0, 5).every((f: any) => Math.hypot(f.c.g.position.x, f.c.g.position.z) > 20))).toBe(true); // drawn where they stand, even before anyone comes near
+
   // Rattlebones: beaten, it's a heap; left alone, it's back on its feet; its skull smashed, it stays down
   await swingUntil(page, 0, 'sword', async () => await st(page, 0) === 'heap');  await page.waitForTimeout(700); await shot(page, 'heap');
   await expect.poll(() => st(page, 0), { timeout: 90_000 }).toBe('fight'); expect(await D(page, (D) => D.foes[0].hp)).toBe(27);
