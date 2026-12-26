@@ -170,7 +170,7 @@ export function folkAct(h: FolkHome, m: any, who: Who, rnd: () => number = Math.
   if (!v) return m.op === 'give' ? { me: { t: 'folk_no', why: 'late', id, k: m.k, n: m.n } } : null;
   if (m.op === 'give') {
     if (!v.want || v.want.k !== m.k || v.want.n !== m.n) return { me: { t: 'folk_no', why: 'late', id, k: m.k, n: m.n } }; // someone else was quicker: they get their things back
-    v.h = Math.min(HEARTS, v.h + 1); v.idle = 0; v.want = null; return { all: { t: 'folk', op: 'gave', id, by: who.pid, folk } };
+    v.h = Math.min(HEARTS, v.h + 1); v.idle = 0; v.want = null; return { all: { t: 'folk', op: 'gave', id, by: who.pid, k: m.k, n: m.n, folk } };
   }
   if (m.op === 'chat') {
     if (v.h < GIFT_HEARTS || v.met[who.pid] === day) return null;

@@ -22,7 +22,7 @@ describe('villagers', () => {
   });
   it('gains a heart for the right present, once', () => {
     const h = home(1), id = who(0).id, v = h.folk![id], w = v.want!; expect(v.h).toBe(HEARTS_IN); expect(folkAct(h, { op: 'give', id, k: 'camera', n: 1 }, me)!.me.why).toBe('late'); expect(v.h).toBe(HEARTS_IN);
-    expect(folkAct(h, { op: 'give', id, ...w }, guest)!.all.op).toBe('gave'); expect(v.h).toBe(HEARTS_IN + 1); expect(folkAct(h, { op: 'give', id, ...w }, me)!.me).toMatchObject({ why: 'late', k: w.k, n: w.n });
+    expect(folkAct(h, { op: 'give', id, ...w }, guest)!.all).toMatchObject({ op: 'gave', by: guest.pid, ...w }); expect(v.h).toBe(HEARTS_IN + 1); expect(folkAct(h, { op: 'give', id, ...w }, me)!.me).toMatchObject({ why: 'late', k: w.k, n: w.n });
   });
   it('is only asked to leave by the mayor or a co-mayor, and the house comes down too', () => { const h = home(1), id = who(0).id; h.npc![id] = { x: 1, z: 1 }; expect(folkAct(h, { op: 'leave', id }, guest)).toBe(null); expect(folkAct(h, { op: 'leave', id }, me)!.home).toBe(true); expect(h.npc![id]).toBeUndefined(); expect(h.folk![id]).toBeUndefined(); });
   it('drifts away if nobody brings anything, on days somebody plays', () => {
