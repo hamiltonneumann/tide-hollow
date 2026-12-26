@@ -1,6 +1,6 @@
 // The two bosses, played for real: Queen Silkmaw's webs and legs, and The Hollow's light, tide and storm.
 import { test, expect } from '@playwright/test';
-import { D, player, arrive, shot, hold, near, step } from './fights';
+import { D, player, arrive, shot, hold, near, caught, step } from './fights';
 import { callTrip, landed, publish } from './sail';
 
 const court = { name: 'Court', blurb: 'For testing', time: 720, sky: 'sunny', listed: true, start: { x: 0, z: 0, r: 0 }, objs: [], foes: [{ i: 'queen001', k: 'silkmaw', n: 1, rad: 0, hp: 900, see: 10, x: 28, z: 0, coin: 0 }, { i: 'giant001', k: 'hollow', n: 1, rad: 0, hp: 1500, see: 11, x: -28, z: 0, coin: 0 }] };
@@ -16,7 +16,7 @@ test('Queen Silkmaw: webs, a wrapping, a drop from above, and legs that break', 
   await step(page, `const w = D.webs[7], m = D.game.me; m.pos.x = w.x; m.pos.z = w.z; return D.ME.web > 0 && D.foes[0].st === 'fight';`); await shot(page, 'web');
   await step(page, `const m = D.game.me, w = D.webs.find(w => w.id === 8); if (!w) return true; D.ME.en = 100; D.ME.stun = 0; m.pos.x = w.x + 1; m.pos.z = w.z; m.yaw = -Math.PI / 2; if (!m.c.act) D.swordAttack(); return false;`);
   // caught in one she spits, or under her when she drops, you're wrapped up until you've wriggled free
-  await step(page, near(0, 7) + `return ME.wrap > 0;`); expect(await D(page, (D) => D.wraps.size)).toBe(1); await page.waitForTimeout(250); await shot(page, 'wrapped');
+  await step(page, caught, 300_000); expect(await D(page, (D) => D.wraps.size)).toBe(1); await page.waitForTimeout(250); await shot(page, 'wrapped');
   await step(page, `D.swordAttack(); return D.ME.wrap <= 0;`); await expect.poll(() => D(page, (D) => D.wraps.size), { timeout: 2000 }).toBe(0);
   await step(page, near(0, 7) + `return f.c.act && f.c.act.k === 'b:climb' && f.c.act.t > 1.9;`); await shot(page, 'climb');
   // four broken legs and she's over

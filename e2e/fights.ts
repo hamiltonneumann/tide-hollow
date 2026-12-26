@@ -31,4 +31,7 @@ export const frames = (p: Page, fn: (D: Dbg) => unknown, ms = 150_000) => p.eval
 export const hold = (p: Page, wk: string) => frames(p, new Function('D', `const P = D.game.P, c = D.game.me.c; P.inv[0] = P.eq = '${wk}'; D.ME.en = 100; return c.swIn && c.wk === '${wk}' && !c.act;`) as any);
 /** Stands near one of them, facing it, unhurt and full of energy. Goes in front of what a frames() step does. */
 export const near = (i: number, far: number) => `const f = D.foes[${i}], m = D.game.me, ME = D.ME; ME.en = 100; ME.stun = 0; { const dx = m.pos.x - f.pos.x, dz = m.pos.z - f.pos.z, d = Math.hypot(dx, dz) || 1; if (d > ${far} + .6 || d < ${far} - .8) { m.pos.x = f.pos.x + dx / d * ${far}; m.pos.z = f.pos.z + dz / d * ${far}; } m.yaw = Math.atan2(f.pos.x - m.pos.x, f.pos.z - m.pos.z); }`;
+/** Stands still in front of Queen Silkmaw until she has them wrapped up. She aims her web ahead of anyone who moves, and drops on where they
+ *  stood, so near(), which keeps moving them back, makes her miss. This one only steps back between her attacks, when she's come close. */
+export const caught = `const f = D.foes[0], m = D.game.me, ME = D.ME; ME.en = 100; ME.stun = 0; { const dx = m.pos.x - f.pos.x, dz = m.pos.z - f.pos.z, d = Math.hypot(dx, dz) || 1; if (!f.c.act && (d < 3.5 || d > 9)) { m.pos.x = f.pos.x + dx / d * 7; m.pos.z = f.pos.z + dz / d * 7; } } return ME.wrap > 0;`;
 export const step = (p: Page, code: string, ms?: number) => frames(p, new Function('D', code) as any, ms);
