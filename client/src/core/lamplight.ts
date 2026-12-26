@@ -28,6 +28,6 @@ export function paint(f: Field, glows: Glow[], x0: number, z0: number): number[]
       C[a] += w * g.c[0]; C[a + 1] += w * g.c[1]; C[a + 2] += w * g.c[2]; F[a] += dx * q; F[a + 1] += dz * q; F[a + 2] += g.y * w; F[a + 3] += w;
     }
   }
-  for (const k of now) { const a = k * 4, s = 1 / (1 + Math.max(0, F[a + 3] - .5) * .8); C[a] *= s; C[a + 1] *= s; C[a + 2] *= s; } // where many overlap it's brighter, never blinding
+  for (const k of now) { const a = k * 4, s = 1 / (1 + Math.max(0, F[a + 3] - .8) * .8); C[a] *= s; C[a + 1] *= s; C[a + 2] *= s; } // where many overlap it's brighter, never blinding
   f.lit = now; return was.concat(now);
 }
