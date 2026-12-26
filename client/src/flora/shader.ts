@@ -25,6 +25,8 @@ export const FU = {
   uRadius: { value: 36 },
   uThin: { value: 1 },
   uTall: { value: 1 },
+  /** Small things lying in the grass, which is pressed flat around them so they show: x, z and how flat, 0 to 1 (area/finds.ts). */
+  uNest: { value: Array.from({ length: 6 }, () => new THREE.Vector3()) },
 };
 
 /** The line from the camera to you: bushes on it thin out (camera/seethrough.ts sets it). */
@@ -36,7 +38,7 @@ const VERT = /* glsl */ `
 uniform float uTime,uWind,uCK,uRadius,uThin,uTall,uStiff,uWindH;
 uniform sampler2D uNoise;
 uniform vec2 uWindDir;
-uniform vec3 uCS[8],uCenter;
+uniform vec3 uCS[8],uCenter,uNest[6];
 varying vec3 vFW;
 varying float vCloud;
 #ifdef FL_GRASS
@@ -86,7 +88,8 @@ function patch(m: THREE.Material, o: FloraOpts): void {
         /* the grass thins with distance by leaving out blades by rank; each one shrinks away first, so nothing pops */
         float fDens=(1.-smoothstep(uRadius*.35,uRadius,fD)*.85)*uThin;
         float fVis=(1.-smoothstep(fDens-.12,fDens,aParams.w))*(1.-smoothstep(uRadius-6.,uRadius,fD));
-        float fH=position.y,fT=aParams.x*uTall*fVis,cs=cos(aOffset.w),sn=sin(aOffset.w);
+        float fNest=1.;for(int i=0;i<6;i++)fNest=min(fNest,1.-uNest[i].z*.84*smoothstep(.85,.3,distance(aOffset.xz,uNest[i].xy)));
+        float fH=position.y,fT=aParams.x*uTall*fVis*fNest,cs=cos(aOffset.w),sn=sin(aOffset.w);
         vec3 transformed=vec3(position.x*aParams.y*mix(1.45,1.,uThin)*step(.001,fVis),fH*fT,aParams.z*fH*fH*fT);
         transformed=vec3(transformed.x*cs-transformed.z*sn,transformed.y,transformed.x*sn+transformed.z*cs)+aOffset.xyz;
         vBladeH=fH;vGust=flGust(aOffset.xz);`)
