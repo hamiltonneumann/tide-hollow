@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { BEASTS, beastDmg, beastFate, grabs, HEAP, isBeast, MINI, partOf, SACK, type BeastKind } from '../src/core/beasts';
+import { ENEMIES, tidyDoc, tidyFoe, startDoc } from '../src/area/doc';
+import { findOf } from '../src/core/finds';
+
+const kinds = Object.keys(BEASTS) as BeastKind[];
+describe('Rattlebones, Puddlets and Grubbins', () => {
+  it('can be placed in the world maker, and are kept when an area is saved', () => {
+    for (const k of kinds) { expect(ENEMIES.some(e => e.k === k)).toBe(true); expect(tidyFoe({ k, ...BEASTS[k].start })).toMatchObject({ k, ...BEASTS[k].start }); expect(tidyDoc({ ...startDoc('flat', 'Den'), foes: [{ i: 'den00001', k, x: 1, z: 1 }] }).foes[0].k).toBe(k); }
+    expect(isBeast('sword')).toBe(false); expect(isBeast('toString')).toBe(false); expect(isBeast(undefined)).toBe(false);
+  });
+  it('leave things that exist', () => { for (const k of kinds) { const l = BEASTS[k].leaves; if (l) expect(findOf(l.k)).toBeTruthy(); } });
+  it('Rattlebones falls into a heap once, and a blow to its skull there ends it', () => {
+    expect(beastFate('bones', '', 'sword', 10, false)).toBe('on'); expect(beastFate('bones', '', 'sword', 0, false)).toBe('heap'); expect(beastFate('bones', '', 'sword', -3, true)).toBe('beaten'); expect(beastFate('bones', '', 'greatsword', 0, false)).toBe('beaten');
+    expect(beastDmg('bones', 'greatsword', 24, 45, 45)).toBeGreaterThanOrEqual(45); // one blow
+    expect(HEAP.back).toBeLessThan(1);
+  });
+  it('a heavy blade splits a Puddlet once, a dagger bursts it, and any other weapon just wears it down', () => {
+    for (const wk of ['greatsword', 'katana']) { expect(beastFate('puddlet', '', wk, 20, false)).toBe('split'); expect(beastFate('puddlet', '', wk, -9, false)).toBe('split'); expect(beastFate('puddlet', 'mini', wk, -9, false)).toBe('beaten'); }
+    expect(beastDmg('puddlet', 'dagger', 5, 34.5, 35)).toBe(35); expect(beastDmg('puddlet', 'dagger', 5, 600, 600)).toBe(20); expect(beastDmg('puddlet', 'sword', 12, 35, 35)).toBe(12); expect(beastFate('puddlet', '', 'sword', 0, false)).toBe('beaten');
+    expect(MINI.hp * 2).toBeLessThan(1);
+  });
+  it('the first Grubbin has the lid, and a grab never takes more than you have or the sack holds', () => {
+    expect([0, 1, 2].map(n => partOf('grubbin', n))).toEqual(['lid', 'sack', 'sack']); expect(partOf('bones', 0)).toBe('');
+    expect(grabs(0, 0, .9)).toBe(0); expect(grabs(2, 0, .9)).toBe(2); expect(grabs(99, SACK.max, .5)).toBe(0); expect(grabs(99, 0, 0)).toBe(SACK.grab[0]); expect(grabs(99, 0, .999)).toBe(SACK.grab[1]);
+  });
+});
