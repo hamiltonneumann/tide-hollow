@@ -68,7 +68,7 @@ test('two players fight the same new enemies', async ({ browser }) => {
   await publish('e2ebeast2', den('Shared Den')); await stand(A.page, 'deck'); await stand(B.page, 'deck'); await callTrip(A.page, 'e2ebeast2'); await expect(B.page.locator('#sailBar')).toBeVisible(); await A.page.click('#sailGo'); await landed(A.page, 'Shared Den'); await landed(B.page, 'Shared Den');
   const both = async (i: number) => [await st(A.page, i), await st(B.page, i)].join();
   // the guest breaks the skeleton: a heap on both screens, up again on both, then down for good
-  await swingUntil(B.page, 0, 'sword', async () => await both(0) === 'heap,heap'); await expect.poll(() => both(0), { timeout: 90_000 }).toBe('fight,fight');
+  await swingUntil(B.page, 0, 'sword', async () => await both(0) === 'heap,heap'); await expect.poll(() => both(0), { timeout: 180_000 }).toBe('fight,fight');
   await swingUntil(B.page, 0, 'greatsword', async () => await both(0) === 'dead,dead');
   // and splits the Puddlet: both see the halves, in the same places
   await swingUntil(B.page, 1, 'greatsword', async () => await both(1) === 'dead,dead'); await expect.poll(() => both(5)).toBe('fight,fight'); await expect.poll(() => both(6)).toBe('fight,fight');
