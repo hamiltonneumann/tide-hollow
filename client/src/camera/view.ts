@@ -38,6 +38,9 @@ export const view = {
   inFast: 0,
   /** The stranger you've locked on to (its position), or null: the camera keeps you both in view. */
   lock: null as null | { x: number; z: number },
+  /** A boss you're fighting, and how tall it is: the camera stands further back and higher, so all of it fits (0 to 1 in bigK). */
+  big: null as null | { x: number; z: number; h: number },
+  bigK: 0,
   /** How far into the locked-on view (0 to 1). */
   lockK: 0,
   /** How far you've tilted the outdoor camera with a drag: up to -0.5 (lower, more horizon) or 0.6 (higher, looking down). It eases home as you run. */

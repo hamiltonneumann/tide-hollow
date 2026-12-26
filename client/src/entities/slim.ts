@@ -14,7 +14,7 @@ const mats: (THREE.Material | null)[] = [null, null];
 const matOf = (two: boolean): THREE.Material => mats[+two] || (mats[+two] = grainCharMat(new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, side: two ? THREE.DoubleSide : THREE.FrontSide })));
 
 /** What joined pieces are drawn with: their colours are in their points. */
-export const pieceMat = (): THREE.Material => matOf(false);
+export const pieceMat = (two = false): THREE.Material => matOf(two);
 
 /** Joins pieces into one geometry in their part's own space. */
 export function join(ps: Piece[]): THREE.BufferGeometry {

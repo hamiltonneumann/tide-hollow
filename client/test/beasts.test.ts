@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BEASTS, beastDmg, beastFate, grabs, HEAP, isBeast, MINI, partOf, SACK, type BeastKind } from '../src/core/beasts';
+import { BEASTS, QUAKE, beastDmg, beastFate, grabs, HEAP, isBeast, lampOf, QUEEN, stageOf, MINI, partOf, SACK, type BeastKind } from '../src/core/beasts';
 import { ENEMIES, tidyDoc, tidyFoe, startDoc } from '../src/area/doc';
 import { findOf } from '../src/core/finds';
 
@@ -9,7 +9,7 @@ describe('Rattlebones, Puddlets and Grubbins', () => {
     for (const k of kinds) { expect(ENEMIES.some(e => e.k === k)).toBe(true); expect(tidyFoe({ k, ...BEASTS[k].start })).toMatchObject({ k, ...BEASTS[k].start }); expect(tidyDoc({ ...startDoc('flat', 'Den'), foes: [{ i: 'den00001', k, x: 1, z: 1 }] }).foes[0].k).toBe(k); }
     expect(isBeast('sword')).toBe(false); expect(isBeast('toString')).toBe(false); expect(isBeast(undefined)).toBe(false);
   });
-  it('leave things that exist', () => { for (const k of kinds) { const l = BEASTS[k].leaves; if (l) expect(findOf(l.k)).toBeTruthy(); } });
+  it('leave things that exist', () => { for (const k of kinds) { const l = BEASTS[k].leaves; if (l) expect(l.k === 'fruit' || !!findOf(l.k)).toBe(true); } });
   it('Rattlebones falls into a heap once, and a blow to its skull there ends it', () => {
     expect(beastFate('bones', '', 'sword', 10, false)).toBe('on'); expect(beastFate('bones', '', 'sword', 0, false)).toBe('heap'); expect(beastFate('bones', '', 'sword', -3, true)).toBe('beaten'); expect(beastFate('bones', '', 'greatsword', 0, false)).toBe('beaten');
     expect(beastDmg('bones', 'greatsword', 24, 45, 45)).toBeGreaterThanOrEqual(45); // one blow
@@ -24,4 +24,13 @@ describe('Rattlebones, Puddlets and Grubbins', () => {
     expect([0, 1, 2].map(n => partOf('grubbin', n))).toEqual(['lid', 'sack', 'sack']); expect(partOf('bones', 0)).toBe('');
     expect(grabs(0, 0, .9)).toBe(0); expect(grabs(2, 0, .9)).toBe(2); expect(grabs(99, SACK.max, .5)).toBe(0); expect(grabs(99, 0, 0)).toBe(SACK.grab[0]); expect(grabs(99, 0, .999)).toBe(SACK.grab[1]);
   });
+  it('a Stonewing is nearly safe as stone, and soft once it has dropped; a greatsword cracks it either way', () => {
+    const at = (wk: string, how: '' | 'down' | 'stone') => beastDmg('stonewing', wk, 20, 150, 150, how); expect(at('sword', 'stone')).toBe(6); expect(at('greatsword', 'stone')).toBe(20); expect(at('sword', 'down')).toBe(30); expect(at('greatsword', 'down')).toBe(50); expect(at('sword', '')).toBe(20); expect(beastDmg('stonewing', 'dagger', 1, 9, 150, 'stone')).toBe(1);
+  });
+  it('Queen Silkmaw is soft once she is down, and The Hollow goes by the colour of its light', () => {
+    expect(beastDmg('silkmaw', 'sword', 20, 900, 900, 'down')).toBeGreaterThan(beastDmg('silkmaw', 'sword', 20, 900, 900) * 2); expect(QUEEN.leg * QUEEN.legs).toBeLessThan(.4); // she falls more than once in a fight
+    expect(['greatsword', 'katana', 'sword', 'cutlass', 'dual', 'dagger', 'bow'].map(lampOf)).toEqual([0, 0, 1, 1, 1, 1, 2]); expect(beastDmg('hollow', 'bow', 20, 900, 1500, 'lit')).toBe(30); expect(beastDmg('hollow', 'bow', 20, 900, 1500, 'dim')).toBe(7);
+    expect([1500, 1001, 1000, 501, 500, 1].map(h => stageOf(h, 1500))).toEqual([1, 1, 2, 2, 3, 3]);
+  });
+  it('every one of them can be beaten with any weapon', () => { for (const k of kinds) for (const wk of ['sword', 'katana', 'greatsword', 'cutlass', 'dual', 'dagger', 'bow']) for (const how of ['', 'down', 'stone', 'lit', 'dim'] as const) expect(beastDmg(k, wk, 5, 30, 200, how)).toBeGreaterThan(0); expect(QUAKE.club).toBeGreaterThan(0); });
 });

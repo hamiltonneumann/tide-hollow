@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6] # the tests split six ways, side by side
+        shard: [1, 2, 3, 4, 5, 6, 7, 8] # the tests split eight ways, side by side
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -48,7 +48,7 @@ jobs:
           name: dist
           path: dist/
       - run: npx playwright install --with-deps chromium
-      - run: npm run e2e -- --shard=${{ matrix.shard }}/6
+      - run: npm run e2e -- --shard=${{ matrix.shard }}/8
         env:
           CI: 'true'
       - uses: actions/upload-artifact@v4
