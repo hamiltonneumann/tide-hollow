@@ -46,7 +46,7 @@ export function skyPaint(c: THREE.Color){const h='#'+c.getHexString();if(h===sky
 export const WXC={gy:C3('#9fb0bd'),fog:C3('#dfe6ea'),w:C3('#ffffff'),cl:C3('#9aa6b2')},WX: any={k:{c:0,r:0,s:0,f:0,b:0},kind:'sunny',force:null,flash:0,thT:0};
 /* the sound engine reads the weather and the host clock */
 export const wxIsland=()=>(game.island&&game.island.code)||'demo',wxHour=()=>((hostMinutes()/60)+24)%24;
-export const wxNow=()=>wxNowAt(wxIsland(),Date.now(),wxHour(),AREA.lit?'sunny':(AREA.on&&AREA.doc&&AREA.doc.sky)||WX.force);
+export const wxNow=()=>wxNowAt(wxIsland(),Date.now(),wxHour(),AREA.lit?'sunny':AREA.on&&AREA.storm?'storm':(AREA.on&&AREA.doc&&AREA.doc.sky)||WX.force);
 export let wxRain: any=null,wxBow: any=null,wxClouds: any=null;
 export const DUMMY=new THREE.Object3D();
 export function wxInit(){if(wxRain)return;const N=700,g=new THREE.BoxGeometry(.022,.75,.022);g.translate(0,.375,0);

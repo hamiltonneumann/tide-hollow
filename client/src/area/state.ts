@@ -33,6 +33,8 @@ export interface Live {
 export interface LiveNpc extends Live { /** which way they face at their work, once it's been looked up */ face?: number; d: AreaNpc; c: any; pos: THREE.Vector3; yaw: number; sit: any; talk: number; /** what you bump into, unless they walk about */ col: any; /** back to sitting, dancing or waving */ pose: () => void; /** up on something, or on the way down (perch.ts); undefined until the area comes to life */ up?: Up | null }
 
 export const AREA = {
+  /** The Hollow has called up a storm (entities/bossmagic.ts). */
+  storm: false,
   /** True while an area (not an island) is the ground under your feet. */
   on: false,
   doc: null as AreaDoc | null,

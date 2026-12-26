@@ -234,6 +234,7 @@ input[type=range]{width:100%;accent-color:var(--coral);height:40px}
 .slot .cnt,#bBag .cnt{position:absolute;right:2px;bottom:1px;font:800 12px/1 "Baloo 2",system-ui,sans-serif;color:#fff;text-shadow:0 1px 0 var(--ink),0 0 3px var(--ink);pointer-events:none}.slot,#bBag{position:relative}
 /* combat: damage numbers, alerts, enemy HP bars, your energy bar, hit flashes */
 .ft.dmg{color:#fff;font-size:22px}.ft.dmg.crit{color:#ffd23c;font-size:30px}.ft.hurt{color:#ff5d6c;font-size:22px}.ft.alert{color:#ffd23c;font-size:30px}.ft.sneak{color:#ffd23c;font-size:15px;letter-spacing:.04em}.ft.tired{color:#ffb3b3;font-size:14px}.ft.found{color:#fff;font-size:17px}
+#bossBar{position:fixed;z-index:4;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translateX(-50%);width:min(34vw,340px);text-align:center;pointer-events:none;color:#fff;text-shadow:0 1px 2px #000,0 0 3px #3a2342;font-weight:800}#bossBar span{display:block;font-size:15px;line-height:1.2}#bossBar div{height:12px;margin:3px 0;border:2px solid var(--ink);border-radius:7px;background:#3a2342;overflow:hidden}#bossBar b{display:block;height:100%;background:linear-gradient(90deg,#ff4d5e,#ff8a5c)}#bossBar i{display:block;font-size:13px;line-height:1.2;font-style:normal;min-height:16px}
 .fhp.nm{overflow:visible}.fhp i{position:absolute;left:50%;bottom:7px;transform:translateX(-50%);white-space:nowrap;font:800 12px/1.2 inherit;font-style:normal;font-family:inherit;color:#fff;text-shadow:0 1px 2px #000,0 0 3px #3a2342}
 .fhp{position:fixed;z-index:4;width:54px;height:7px;transform:translate(-50%,-50%);border-radius:4px;border:2px solid var(--ink);background:#3a2342;overflow:hidden;pointer-events:none}.fhp b{display:block;height:100%;background:linear-gradient(90deg,#ff4d5e,#ff8a5c)}
 /* energy: a ring over your head that empties as you spend it and fills back up, shown only while it isn't full (hamilton) */#enBar{position:fixed;z-index:4;width:32px;height:32px;transform:translate(-50%,-50%);border-radius:50%;pointer-events:none;--p:100;--c:#ffc93c;background:conic-gradient(var(--c) calc(var(--p)*1%),#3a2342b3 0);-webkit-mask:radial-gradient(circle,transparent 9px,#000 9.5px);mask:radial-gradient(circle,transparent 9px,#000 9.5px);filter:drop-shadow(0 1px 1px #3a234299)}#enBar b{display:none}#enBar.tired{--c:#ff7a7a;animation:enBlink .3s steps(2) infinite}@keyframes enBlink{50%{opacity:.45}}
@@ -488,7 +489,7 @@ html.short #custom .cround{width:46px;height:46px}html.short #custom .ctab{width
 <div id="markArrow" class="hide"><svg viewBox="0 0 40 40"><path d="M36 20 12 6l5 14-5 14z" fill="#e8505b" stroke="#3a2342" stroke-width="3" stroke-linejoin="round"/></svg><span></span></div>
 
 <div id="title" class="hide">
-  <div id="ver">v0.97.0</div>
+  <div id="ver">v0.98.0</div>
   <div id="logo"><h1>Tidehollow</h1><p>A cosy island, a few good friends</p></div>
   <div id="tcard" class="card">
     <div id="tMain">

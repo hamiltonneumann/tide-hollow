@@ -57,7 +57,7 @@ export function edge(x: number,z: number){if(x>ROOM.x-100)return[x,z];if(AREA.on
 export function baseY(o: any,dt: number){if(o.hang!=null){o.by=Math.min(o.hang,o.by+dt*7);if(o.by>=o.hang){o.hang=null;o.c.air=-1;o.land=.18}o.up=true;return o.by}
  const sw=o.c.swim,ty=sw?(AREA.on?waterAt(o.pos.x,o.pos.z):-.45)-.85*o.c.h+.1-(o.sink||0)+Math.sin(game.T*3+o.c.h*9)*.04:AREA.on?holdY(o,o.pos.x,o.pos.z,o.net?PULL:undefined):groundY(o.pos.x,o.pos.z);if(AREA.on)o.up=!sw&&ty-footing(o.pos.x,o.pos.z)>.12;else o.up=false;o.by=o.by===undefined?ty:lerp(o.by,ty,Math.min(1,dt*(sw?6:ty>o.by?16:12)));return o.by}
 // First jump is a kick; jump again in the air for a double jump that flips
-export function jump(){if(!game.me||game.me.hang!=null||game.mode!=='play'||game.me.c.swim||game.P.eq==='camera'||game.hall||missionOn())return;if(riding()){getOut();return}if(game.me.sit){standUp();return}if(game.mapOpen){closeMap();return}if(tooTired())return;/* exhausted: no jumping either */
+export function jump(){if(!game.me||game.me.hang!=null||game.mode!=='play'||game.me.c.swim||ME.wrap>0||game.P.eq==='camera'||game.hall||missionOn())return;if(riding()){getOut();return}if(game.me.sit){standUp();return}if(game.mapOpen){closeMap();return}if(tooTired())return;/* exhausted: no jumping either */
  if(game.me.cl){/* pushing off the wall: out and away, not up */const me=game.me;me.cl=false;me.regrab=.5;me.vy=4.5;me.jy=Math.max(me.jy,.001);me.dbl=true;me.wx=-me.wallX!*6;me.wz=-me.wallZ!*6;me.c.air=0;me.c.jst='flip';NET.fx(1,1);return}
  if(AREA.on&&!(game.me.jy>0)&&(game.me.slide||!game.me.up&&wall(game.me.pos.x,game.me.pos.z)))return;/* no footing on a steep slope: this is what let players hop up mountains (hamilton) */
  if(game.me.jy>0){if(game.me.dbl)return;game.me.dbl=true;game.me.vy=8.2;game.me.c.air=0;game.me.c.jst='flip';NET.fx(1,1);return}
@@ -78,6 +78,7 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
    a new direction catches up a little faster for a moment, so switching keys still feels like the screen */const sa=Math.atan2(mx,mz);if(view.inS==null||Math.abs(Math.atan2(Math.sin(sa-view.inS),Math.cos(sa-view.inS)))>.6)view.inFast=.35;view.inS=sa;
    view.inFast=Math.max(0,view.inFast-dt);const d=Math.atan2(Math.sin(view.yaw-view.inYaw),Math.cos(view.yaw-view.inYaw));view.inYaw+=d*(1-Math.exp(-Math.min(dt,.1)*(view.inFast>0?3:.7)))}}
  {const fy=game.indoor?0:view.inYaw,h0=Math.PI-fy;/* the bow's low camera: walk relative to where it looks, turning back to the usual frame as the camera eases home */const k=view.low>0?view.low*view.low*(3-2*view.low):0,h=h0+Math.atan2(Math.sin(view.aimYaw-h0),Math.cos(view.aimYaw-h0))*k,f=-mz,r=mx;if(Math.abs(h-Math.PI)>1e-6){mx=f*Math.sin(h)-r*Math.cos(h);mz=f*Math.cos(h)+r*Math.sin(h)}}
+ if(ME.dizzy>0){mx=-mx;mz=-mz}/* a Capling's cloud turns you around (beastmagic.ts) */
  let len=Math.hypot(mx,mz);if(len>1){mx/=len;mz/=len;len=1}
  /* a run builds up: you set off at a jog and gain momentum over a couple of seconds (core/pace.ts); a sharp turn costs some of it, and the moment you reach full speed a puff of dust kicks up behind you (hamilton) */
  const M0=game.me!,fast=keys.ShiftLeft?1.5:1;{const go=len>.15&&!M0.c.swim,v=Math.hypot(M0.wx||0,M0.wz||0);M0.runK=M0.c.swim?RUN.start:pace(M0.runK||RUN.start,go?len*fast:0,go&&v>1?(mx*M0.wx!+mz*M0.wz!)/(len*v):1,dt);
