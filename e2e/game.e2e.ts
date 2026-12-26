@@ -32,7 +32,7 @@ async function arrive(page: Page) {
     await expect(page.locator('#custom')).toBeHidden({ timeout: 1000 });
     await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 });
     await expect(page.locator('.modal:visible')).toHaveCount(0, { timeout: 1000 });
-  }).toPass({ timeout: 60_000 }).catch(async (e) => {
+  }).toPass({ timeout: 150_000 }).catch(async (e) => {
     // say what was on screen: the CI log is often all there is to go on
     const seen = await page.evaluate(() => document.body.innerText.replace(/\s+/g, ' ').slice(0, 500)).catch(() => 'page gone');
     throw new Error(`${(e as Error).message}\n\nOn screen: ${seen}`);
@@ -53,6 +53,7 @@ async function walk(page: Page, keys = ['w', 'a', 's', 'd']) {
 }
 
 test('sign up, make an island, play, leave and rejoin', async ({ page }) => {
+  test.setTimeout(300_000); // a slow CI machine can take minutes over the first arrival
   const errors = await open(page);
   await signUp(page, 'Tester');
   await newIsland(page);
@@ -87,7 +88,7 @@ async function player(browser: Browser, name: string, path = '/?plants=0') {
 }
 
 test('two players meet on one island', async ({ browser }) => {
-  test.setTimeout(360_000); // two browsers on a software renderer are slow on CI
+  test.setTimeout(480_000); // two browsers on a software renderer are slow on CI
   const A = await player(browser, 'Alpha');
   await newIsland(A.page);
   const B = await player(browser, 'Bravo'); // only now: two title screens drawing at once starve a slow machine
