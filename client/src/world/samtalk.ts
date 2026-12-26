@@ -4,7 +4,7 @@ import { game } from '../core/state';
 import { $, clamp } from '../core/util';
 import { gW, gH } from '../core/screen';
 import { cam } from '../render/scene';
-import { namePill } from '../ui/chat';
+import { bigTalk, namePill } from '../ui/chat';
 import { V } from '../entities/critters';
 import { gibberish, sfx } from '../audio/sound';
 import { sam, samDist } from './ship';
@@ -21,7 +21,7 @@ export const turnLabel = (): string => pages[0]?.btn || (pages.length > 1 ? 'nex
 export function samSay(p: Page[], next: () => void = () => {}): void { pages = [...p]; then = next; show(); }
 function show(): void {
   const b = $('#bubble'), p = pages[0]; since = performance.now(); p.run?.(); if (!sam || pages[0] !== p) return;
-  b.innerHTML = ''; b.classList.add('named'); b.append(namePill(sam.name, sam.c.shirt), p.text); b.classList.toggle('more', pages.length > 1 || !!p.btn); b.classList.remove('hide'); gibberish(p.text, sam.pos.x, sam.pos.z);
+  bigTalk(sam.c); b.innerHTML = ''; b.classList.add('named'); b.append(namePill(sam.name, sam.c.shirt), p.text); b.classList.toggle('more', pages.length > 1 || !!p.btn); b.classList.remove('hide'); gibberish(p.text, sam.pos.x, sam.pos.z);
 }
 /** The next line, but not on a stray press left over from fighting. */
 export function turnPage(): void {

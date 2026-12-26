@@ -12,7 +12,7 @@ import { gibberish, sfx } from '../audio/sound';
 import { landY, groundY, isSwim } from '../world/terrain';
 import { cam, scene } from '../render/scene';
 import { gW, gH } from '../core/screen';
-import { namePill } from '../ui/chat';
+import { bigTalk, namePill } from '../ui/chat';
 import { addDrop, bagOpen, equip, freeSlot, renderBag, takeItem } from '../ui/inventory';
 import { INAME } from '../ui/icons';
 import { enterShop, isShop, shopName, shopTick } from './indoors';
@@ -80,7 +80,7 @@ const has = (n: LiveNpc) => talks(n.d, hasGot(n.id), heard(n));
 /** Is there any point in going up to them? */
 const meets = (n: LiveNpc) => has(n) || !!n.d.work || canBefriend(n) || (!!n.d.gift && !hasGot(n.id));
 function say(n: LiveNpc, page: number, all: string[]): void {
-  chat = { n, page, t: 0, say: all }; const b = $('#bubble'), t = all[page] || '...';
+  chat = { n, page, t: 0, say: all }; bigTalk(n.c, endChat); const b = $('#bubble'), t = all[page] || '...';
   b.innerHTML = ''; b.classList.add('named'); b.append(namePill(n.d.name, n.c.shirt), t); b.classList.toggle('more', page < all.length - 1 || !!n.d.work || canBefriend(n)); b.classList.remove('hide');
   gibberish(t, n.pos.x, n.pos.z);
 }
