@@ -1,5 +1,6 @@
 // An area as it's saved: one JSON document, and the code that packs, unpacks and tidies it. Everything that comes from
 // the server goes through tidyDoc, so a damaged or older document can never break the game for players.
+import { BEASTS, type BeastKind } from '../core/beasts';
 import { MAX_AT, isFindKind, type FindSpot } from '../core/finds';
 import { tidyKeys, tidyLock, tidyLoot, type Key, type Lock, type Loot } from '../core/locks';
 import { THEMES, type Theme } from './plans';
@@ -23,10 +24,11 @@ export const KINDS = [
 ] as const;
 const T_OF: Record<string, number> = Object.fromEntries(KINDS.map(k => [k.c, k.t])), C_OF: Record<number, string> = Object.fromEntries(KINDS.map(k => [k.t, k.c]));
 
-export type EnemyKind = 'sword' | 'katana' | 'greatsword' | 'cutlass' | 'dual' | 'dagger' | 'bow' | 'random';
+export type EnemyKind = 'sword' | 'katana' | 'greatsword' | 'cutlass' | 'dual' | 'dagger' | 'bow' | 'random' | BeastKind;
 export const ENEMIES: { k: EnemyKind; n: string; d: string }[] = [
   { k: 'sword', n: 'Sword ninja', d: 'An all-rounder' }, { k: 'dual', n: 'Twin-blade ninja', d: 'Fast combos' }, { k: 'katana', n: 'Samurai', d: 'Armoured, slow and hits hard' },
-  { k: 'greatsword', n: 'Knight', d: 'Slow, huge hits, hard to stop' }, { k: 'cutlass', n: 'Pirate', d: 'Swings often, hard to pin down' }, { k: 'dagger', n: 'Dagger ninja', d: 'Quick, dodges a lot' }, { k: 'bow', n: 'Archer ninja', d: 'Keeps away and shoots' }, { k: 'random', n: 'Surprise me', d: 'A mix' },
+  { k: 'greatsword', n: 'Knight', d: 'Slow, huge hits, hard to stop' }, { k: 'cutlass', n: 'Pirate', d: 'Swings often, hard to pin down' }, { k: 'dagger', n: 'Dagger ninja', d: 'Quick, dodges a lot' }, { k: 'bow', n: 'Archer ninja', d: 'Keeps away and shoots' }, { k: 'random', n: 'Surprise me', d: 'A mix of ninjas' },
+  ...(Object.keys(BEASTS) as BeastKind[]).map(k => ({ k, n: BEASTS[k].n, d: BEASTS[k].d })),
 ];
 
 /** Something placed: a tree, a rock, a building, a bench... k names it in the catalogue (area/props.ts). */

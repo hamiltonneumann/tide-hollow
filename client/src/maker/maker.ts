@@ -29,6 +29,8 @@ import { INAME } from '../ui/icons';
 import { FENCE_COL } from '../world/fence';
 import { AREA, waterAt } from '../area/state';
 import { foes, folk, gainCoins } from '../entities/combat';
+import { beastBody } from '../entities/beastbody';
+import { BEASTS, isBeast, partOf } from '../core/beasts';
 import { topAt } from '../area/perch';
 import { FALL } from '../area/walk';
 import { READY, readyDoc } from './worlds';
@@ -570,7 +572,9 @@ function syncMarks(): void {
     m.up = up; m.g.position.set(x, landY(x, z) + up, z); m.g.rotation.y = r; m.tag.textContent = label; m.tag.classList.toggle('sel', on);
   };
   for (const f of doc().foes) mark(f.i, f.x, f.z, (f.name || ENEMIES.find(e => e.k === f.k)!.n) + (f.n > 1 ? ' ×' + f.n : '') + ' · ' + every(f.rs), JSON.stringify([f.k, f.lv, f.fit, f.race, f.col, f.size, f.n, f.rad, f.walk, f.see, f.mv]), 1.9 * f.size, g => {
-    const wk = f.k === 'random' ? 'sword' : f.k, fit = foeFit(wk, f.fit), c = buildChar({ ...foeCols(wearOutfit(randomApp(Math.random, f.race), fit, WEAPON_ACCENT[wk]), f.col, fit), kat: SPECIAL_BLADES.includes(wk) ? wk : '', sword: wk !== 'bow', dual: wk === 'dual', brows: 'mad' }, ''); if (wk === 'bow') setHeld(c, 'bow'); if (f.lv) tintWeapons(c, f.lv); c.g.scale.setScalar(f.size); g.add(c.g, circle((f.n > 1 ? f.rad : 0) + (f.mv === 'path' ? .8 : f.mv === 'auto' ? 3.5 : f.walk), '#ff5d6c')); if (S.sel && S.sel.i === f.i) g.add(circle(f.see, '#ffc93c'));
+    const ring = circle((f.n > 1 ? f.rad : 0) + (f.mv === 'path' ? .8 : f.mv === 'auto' ? 3.5 : f.walk), '#ff5d6c'), sees = () => { if (S.sel && S.sel.i === f.i) g.add(circle(f.see, '#ffc93c')); };
+    if (isBeast(f.k)) { const c = beastBody(f.k, partOf(f.k, 0)); c.g.scale.setScalar(f.size); g.add(c.g, ring); sees(); return; }
+    const wk = f.k === 'random' ? 'sword' : f.k, fit = foeFit(wk, f.fit), c = buildChar({ ...foeCols(wearOutfit(randomApp(Math.random, f.race), fit, WEAPON_ACCENT[wk]), f.col, fit), kat: SPECIAL_BLADES.includes(wk) ? wk : '', sword: wk !== 'bow', dual: wk === 'dual', brows: 'mad' }, ''); if (wk === 'bow') setHeld(c, 'bow'); if (f.lv) tintWeapons(c, f.lv); c.g.scale.setScalar(f.size); g.add(c.g, ring); sees();
   }, 0, f.y);
   { const s = doc().start; mark('start', s.x, s.z, 'Players start here', 'start', 2.4, g => { const p = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, 2.2, 8), new THREE.MeshBasicMaterial({ color: '#3a2342' })), f = new THREE.Mesh(new THREE.ConeGeometry(.3, .8, 4), new THREE.MeshBasicMaterial({ color: '#ff6b5b' })), a = new THREE.Mesh(new THREE.ConeGeometry(.3, .7, 3), new THREE.MeshBasicMaterial({ color: '#ffc93c' })); p.position.y = 1.1; f.position.set(.4, 1.9, 0); f.rotation.z = -Math.PI / 2; a.position.set(0, .15, .9); a.rotation.x = Math.PI / 2; g.add(p, f, a, circle(.7, '#ff6b5b')); }, s.r); }
   if (port) { const o = dockObj(port); mark('port', o.x, o.z, 'The pirate ship ties up here', 'port' + port.own, 2, g => { if (!port!.own) g.add(new THREE.Mesh(new THREE.BoxGeometry(16, .12, 3), new THREE.MeshBasicMaterial({ color: '#ffc93c', transparent: true, opacity: .45 }))); }, port.r, Math.max(0, .4 - landY(o.x, o.z))); }
@@ -740,8 +744,9 @@ function jobPanel(b: HTMLElement, d: AreaNpc): void {
 }
 function foePanel(b: HTMLElement, f: AreaFoe): void {
   const isNew = f === S.foe, go = (g: () => void) => { g(); if (!isNew) changed(); Object.assign(S.foe, { ...f, i: S.foe.i }); side(); }, live1 = (g: () => void) => { g(); if (!isNew) syncMarks(); }, ok = () => { if (!isNew) commit(); Object.assign(S.foe, { ...f, i: S.foe.i }); };
-  b.append(choose('Type', ENEMIES.map(e => [e.k, e.n + ': ' + e.d.toLowerCase()]), f.k, v => go(() => { f.k = v as AreaFoe['k']; })));
-  b.append(choose('Weapon', [['', 'Better the tougher they are'], ...RARITY.map((q, i) => [String(i), q.n + (i ? ': +' + Math.round(i * UP_STEP * 100) + '% damage' : '')] as [string, string])], f.lv === undefined ? '' : String(f.lv), v => go(() => { if (v) f.lv = +v; else delete f.lv; })), el('p', '', 'Better weapons hit harder, and are left behind less often.'));
+  b.append(choose('Type', ENEMIES.map(e => [e.k, e.n + ': ' + e.d.toLowerCase()]), f.k, v => go(() => { const was = isBeast(f.k); f.k = v as AreaFoe['k']; if (isBeast(f.k)) { const { n, rad, hp, xp, coin } = BEASTS[f.k].start; Object.assign(f, { n, rad, hp, xp, coin, dmg: 1, spd: 1, size: 1 }); delete f.lv; } else if (was) Object.assign(f, { n: 1, hp: 60, xp: 15, coin: 6 }); })));
+  const own = isBeast(f.k) ? BEASTS[f.k] : null; if (own) b.append(el('p', '', own.tip)); // a body and a way of fighting of its own: no weapon, clothes or kind to choose
+  else b.append(choose('Weapon', [['', 'Better the tougher they are'], ...RARITY.map((q, i) => [String(i), q.n + (i ? ': +' + Math.round(i * UP_STEP * 100) + '% damage' : '')] as [string, string])], f.lv === undefined ? '' : String(f.lv), v => go(() => { if (v) f.lv = +v; else delete f.lv; })), el('p', '', 'Better weapons hit harder, and are left behind less often.'));
   b.append(el('h4', '', 'How tough'), buttons([['Easy', 35, .6, .85, 8, 3, 1], ['Normal', 60, 1, 1, 15, 6, 1], ['Tough', 140, 1.5, 1.1, 40, 20, 1.2], ['Boss', 600, 1.8, 1, 200, 120, 2]].map(([t, hp, dmg, spd, xp, coin, size]: any) => ({ t, on: f.hp === hp && f.dmg === dmg, fn: () => go(() => Object.assign(f, { hp, dmg, spd, xp, coin, size, ...(t === 'Boss' ? { n: 1 } : {}) })) }))));
   b.append(slider('How many', 1, 8, 1, f.n, v => live1(() => { f.n = v; }), ok)); if (f.n > 1) b.append(slider('Spread out over', 0, 12, .5, f.rad, v => live1(() => { f.rad = v; }), ok, m1));
   const presets = [0, 15, 40, 120, 300, 900, 3600]; b.append(choose('Come back after', [['0', 'Never (once beaten, gone)'], ['15', '15 seconds'], ['40', '40 seconds'], ['120', '2 minutes'], ['300', '5 minutes'], ['900', '15 minutes'], ['3600', '1 hour'], ['x', 'My own time…']], presets.includes(f.rs) ? String(f.rs) : 'x', v => go(() => { f.rs = v === 'x' ? 60 : +v; if (v === 'x') f.rs = 61; }))); if (!presets.includes(f.rs)) b.append(number('Seconds until they\'re back', f.rs, 1, 86400, v => go(() => { f.rs = v; })));
@@ -749,10 +754,11 @@ function foePanel(b: HTMLElement, f: AreaFoe): void {
   const drops = f.drops || [], put = (l: typeof drops) => go(() => { if (l.length) f.drops = l; else delete f.drops; }); b.append(el('h4', '', 'Drops when beaten')); // always a new list: the next enemy placed starts from a copy of this one
   drops.forEach((q, i) => { const r = el('div', 'mkware'), n = el('input'), x = button('×', () => put(drops.filter((_, j) => j !== i)), 'hot'), nm = wareName(q.k); n.type = 'number'; n.min = '1'; n.max = '100'; n.value = String(q.p); n.setAttribute('aria-label', 'Chance of ' + nm + ' in percent'); n.onchange = () => put(drops.map((d, j) => j === i ? { ...d, p: Math.round(clamp(+n.value || 1, 1, 100)) } : d)); x.setAttribute('aria-label', 'Take ' + nm + ' off'); r.append(el('b', '', nm), n, el('span', '', '% chance'), x); b.append(r); if (keyId(q.k)) keyEdit(b, keyId(q.k)); });
   if (drops.length < MAX_LOOT) b.append(choose('Add', [['', 'Pick something…'], ...[...keyRows(), ...LOOT].filter(([k]) => !drops.some(q => q.k === k))], '', v => { const k = v && pickedKey(v); if (k) put([...drops, { k, p: keyId(k) ? 100 : 25 }]); }));
-  b.append(el('p', '', 'It also drops its weapon now and then, by itself.'));
+  if (!own) b.append(el('p', '', 'It also drops its weapon now and then, by itself.')); else if (own.leaves) b.append(el('p', '', 'It also leaves ' + own.leaves.n + ' now and then, by itself.'));
   if (!isNew) highPanel(b, f, live1, ok, go);
   movePanel(b, f, 'walk', !isNew, go);
-  b.append(choose('Who they are', RACES.map(r => [r.k, r.n]), f.race, v => go(() => { f.race = v; })), choose('Outfit', [['', 'What goes with their weapon'], ...Object.entries(OUTFITS).map(([k, o]) => [k, o.name] as [string, string])], f.fit || '', v => go(() => { f.fit = v; })), colour('Clothes', f.col, c => go(() => { f.col = c; }), ['#2a2630', '#8f2436', '#23456e', '#2f5d3a', '#5b3a7a', '#8a5a2b', '#e8e4dc', '#d9443b']), text('Name over their health bar', f.name, 24, v => { f.name = v; }, 'None', () => { if (!isNew) changed(); }));
+  if (!own) b.append(choose('Who they are', RACES.map(r => [r.k, r.n]), f.race, v => go(() => { f.race = v; })), choose('Outfit', [['', 'What goes with their weapon'], ...Object.entries(OUTFITS).map(([k, o]) => [k, o.name] as [string, string])], f.fit || '', v => go(() => { f.fit = v; })), colour('Clothes', f.col, c => go(() => { f.col = c; }), ['#2a2630', '#8f2436', '#23456e', '#2f5d3a', '#5b3a7a', '#8a5a2b', '#e8e4dc', '#d9443b']));
+  b.append(text('Name over their health bar', f.name, 24, v => { f.name = v; }, 'None', () => { if (!isNew) changed(); }));
   if (!isNew) b.append(el('p', '', 'The red ring is where they roam. The yellow ring is how far they see. "Never" lasts until everyone has left the area.'));
 }
 /** What they say, when, and whether they talk at all. */

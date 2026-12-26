@@ -45,6 +45,8 @@ test('world maker: build, undo, test and publish', async ({ browser }) => {
   await page.click('#mkTop button:text-is("Undo")'); await expect.poll(objs).toBe(0); await page.evaluate(() => Object.assign((window as any).thMaker.C, { dist: 34, x: 0, z: 0 })); await page.waitForTimeout(500);
   await page.click('[data-tool=place]'); await page.mouse.click(420, 300);
   await page.click('[data-tool=foe]'); await page.mouse.click(580, 260);
+  // one with a body of its own: it comes as a gang, with no weapon or clothes to choose
+  await page.selectOption('#mkBody select >> nth=0', 'grubbin'); await expect(page.locator('#mkBody label:has-text("Weapon")')).toHaveCount(0); expect(await page.evaluate(() => { const f = (window as any).thMaker.doc().foes[0]; return [f.k, f.n, f.hp]; })).toEqual(['grubbin', 3, 30]); await page.screenshot({ path: 'test-results/maker-grubbin.png' });
   await page.selectOption('#mkBody select >> nth=0', 'bow'); await page.selectOption('#mkBody label:has-text("Weapon") select', '2'); await page.selectOption('#mkBody label:has-text("Come back after") select', '0');
   await page.click('[data-tool=npc]'); await page.mouse.click(560, 460); await page.fill('#mkBody input[type=text]', 'Juniper');
   await page.click('[data-tool=start]'); await page.mouse.click(500, 560);
