@@ -23,7 +23,7 @@ const made = (page: Page) => page.evaluate(() => { const d = (window as any).thM
 test.describe.configure({ timeout: 240_000 }); // drawn without a graphics card, so give it room
 
 test('world maker: build, undo, test and publish', async ({ browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(420_000);
   const { ctx, page, errors } = await signedIn(browser, 'p_e2emaker', 'Builder');
   await page.click('#bMaker');
   await page.locator('.mkst button').first().click();
@@ -45,6 +45,8 @@ test('world maker: build, undo, test and publish', async ({ browser }) => {
   await page.click('#mkTop button:text-is("Undo")'); await expect.poll(objs).toBe(0); await page.evaluate(() => Object.assign((window as any).thMaker.C, { dist: 34, x: 0, z: 0 })); await page.waitForTimeout(500);
   await page.click('[data-tool=place]'); await page.mouse.click(420, 300);
   await page.click('[data-tool=foe]'); await page.mouse.click(580, 260);
+  // one with a body of its own: it comes as a gang, with no weapon or clothes to choose
+  await page.selectOption('#mkBody select >> nth=0', 'grubbin'); await expect(page.locator('#mkBody label:has-text("Weapon")')).toHaveCount(0); expect(await page.evaluate(() => { const f = (window as any).thMaker.doc().foes[0]; return [f.k, f.n, f.hp]; })).toEqual(['grubbin', 3, 30]);
   await page.selectOption('#mkBody select >> nth=0', 'bow'); await page.selectOption('#mkBody label:has-text("Weapon") select', '2'); await page.selectOption('#mkBody label:has-text("Come back after") select', '0');
   await page.click('[data-tool=npc]'); await page.mouse.click(560, 460); await page.fill('#mkBody input[type=text]', 'Juniper');
   await page.click('[data-tool=start]'); await page.mouse.click(500, 560);
@@ -53,13 +55,20 @@ test('world maker: build, undo, test and publish', async ({ browser }) => {
   expect(await page.evaluate(() => { const f = (window as any).thMaker.doc().foes[0]; return [f.k, f.lv, f.rs]; })).toEqual(['bow', 2, 0]);
   // try it out: a real player among the real enemies, then back to building
   // someone with a job: a merchant who sells a katana, and an enemy who walks a path
-  await page.evaluate(() => { const M = (window as any).thMaker, d = M.doc(); d.npcs[0].work = { job: 'shop', wares: [{ k: 'katana', p: 90 }], buying: true, buys: [{ k: 'katana', p: 45 }] }; d.foes[0].mv = 'path'; d.foes[0].path = [{ x: 5, z: 5, w: 1 }]; M.changed(); });
+  await page.evaluate(() => { const M = (window as any).thMaker, d = M.doc(); d.npcs[0].work = { job: 'shop', wares: [{ k: 'katana', p: 90 }, ...['dagger', 'bow', 'sword', 'greatsword', 'cutlass'].map(k => ({ k, p: 25 }))], buying: true, buys: [{ k: 'katana', p: 45 }] }; d.foes[0].mv = 'path'; d.foes[0].path = [{ x: 5, z: 5, w: 1 }]; M.changed(); });
   await page.click('#mkTop button:text-is("Test")'); await page.click('#mkAsk button:text-is("From the start")');
   await expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return [D.game.mode, D.foes.length, D.foes[0]?.wk].join(); }), { timeout: 90_000 }).toBe('play,1,bow'); // the ship sails in first
   await page.evaluate(() => { const M = (window as any).thMaker; M.openShop([...M.live.values()].find((l: any) => l.kind === 'npc')); });
-  await page.getByRole('button', { name: /^Buy Katana/ }).click(); const purse = () => page.evaluate(() => { const P = (window as any).thMaker.game.P; return [P.coins, P.inv.includes('katana')].join(); });
-  await expect.poll(purse).toBe('910,true');
-  await page.locator('#mShop').getByRole('button', { name: 'Sell', exact: true }).click(); await page.getByRole('button', { name: /^Sell Katana/ }).click(); await expect.poll(purse).toBe('955,false');
+  const purse = () => page.evaluate(() => { const P = (window as any).thMaker.game.P; return [P.coins, P.inv.includes('katana')].join(); });
+  // a tap buys nothing, a finger that starts on a button scrolls the list, and holding it down buys
+  const katana = page.getByRole('button', { name: /^Buy Katana/ }), list = page.locator('#mShop .shlist'), size = page.viewportSize()!; await page.setViewportSize({ width: 844, height: 390 });
+  await katana.click(); await page.waitForTimeout(1000); expect(await purse()).toBe('1000,false');
+  const at = (await katana.boundingBox())!, cdp = await ctx.newCDPSession(page); const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', up = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: at.x + at.width / 2, y: at.y + at.height / 2 - up }] });
+  await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true }); await Promise.all([finger('touchStart'), ...Array.from({ length: 12 }, (_, i) => finger('touchMove', (i + 1) * 10))]); /* one quick swipe: waiting for the page after each step makes it a long press on a slow machine */ await page.waitForTimeout(1000); await finger('touchEnd'); await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
+  expect(await list.evaluate(l => l.scrollTop)).toBeGreaterThan(60); await page.waitForTimeout(1000); expect(await purse()).toBe('1000,false');
+  await list.evaluate(l => { l.scrollTop = 1e4; }); await expect(page.locator('#mShop .shrow').last().locator('button')).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize(size); await katana.click({ delay: 1100 }); await expect.poll(purse).toBe('910,true');
+  await page.locator('#mShop').getByRole('button', { name: 'Sell', exact: true }).click(); await page.getByRole('button', { name: /^Sell Katana/ }).click({ delay: 1100 }); await expect.poll(purse).toBe('955,false');
   await page.locator('#mShop .x').click();
   await page.click('#mkPlay');
   await expect(page.locator('#mkRail')).toBeVisible();
@@ -111,7 +120,7 @@ test('areas: another player visits, fights, and comes home; only the maker can e
 });
 
 test('ready-made worlds: opened as a draft, tried out, and hidden from players until published', async ({ browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(420_000);
   const { ctx, page, errors, token } = await signedIn(browser, 'p_e2emaker', 'Builder');
   for (const a of (await call('/api/maker/list', { token })).data as { id: string; name: string }[]) if (a.name === 'Pirate Bay') await call('/api/maker/delete', { token, id: a.id }); // left by an earlier run
   await page.click('#bMaker'); await expect(page.locator('.mkrw button')).toHaveCount(5);
@@ -121,7 +130,7 @@ test('ready-made worlds: opened as a draft, tried out, and hidden from players u
   const rows = async () => ((await call('/api/maker/list', { token })).data as { name: string }[]).filter(a => a.name === 'Pirate Bay').length;
   await expect.poll(rows).toBe(1); expect(await listed()).toBe(false); // it saved itself as a draft, and players can't see it
   await page.click('#mkTop button:text-is("Test")'); await page.click('#mkAsk button:text-is("From the start")');
-  await expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return D.game.mode + (D.foes.length > 30); }), { timeout: 90_000 }).toBe('playtrue'); // the ship sails in first
+  await expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return D.game.mode + (D.foes.length > 30); }), { timeout: 180_000 }).toBe('playtrue'); // the ship sails in first
   await page.click('#mkPlay'); await expect(page.locator('#mkRail')).toBeVisible();
   await page.click('#mkTop button:text-is("Publish")'); await page.click('#mkAsk button:text-is("Publish")'); await expect(page.locator('#mkTop .st')).toHaveText('Published');
   expect(await listed()).toBe(true);

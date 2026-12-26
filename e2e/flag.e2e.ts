@@ -18,6 +18,8 @@ const send = (page: Page, o: object) => page.evaluate((m) => (window as any).thD
 /** What the ship's mainsail and flag are made of: how many carry the painted flag. */
 const flown = (page: Page) => page.evaluate(() => { let n = 0; (window as any).thDebug.MOOR.rig.traverse((o: any) => { if (o.userData.ownFlag && !o.visible && o.userData.painted.visible) n++; }); return n; });
 
+test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); }); // or the games keep running, and slow down every test after this one
+
 test('a flag painted in the town hall flies for everyone', async ({ browser }) => {
   test.setTimeout(540_000); errors.length = 0;
   const a = await join(browser, 'Painter'), code = await game(a, (g) => g.island.code), b = await join(browser, 'Friend', code);

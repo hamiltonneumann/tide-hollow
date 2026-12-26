@@ -13,6 +13,9 @@ interface Piece { g: THREE.BufferGeometry; M: THREE.Matrix4; c: THREE.Color | nu
 const mats: (THREE.Material | null)[] = [null, null];
 const matOf = (two: boolean): THREE.Material => mats[+two] || (mats[+two] = grainCharMat(new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true, side: two ? THREE.DoubleSide : THREE.FrontSide })));
 
+/** What joined pieces are drawn with: their colours are in their points. */
+export const pieceMat = (): THREE.Material => matOf(false);
+
 /** Joins pieces into one geometry in their part's own space. */
 export function join(ps: Piece[]): THREE.BufferGeometry {
   let n = 0, ni = 0; for (const p of ps) { const c = p.g.attributes.position.count; n += c; ni += p.g.index ? p.g.index.count : c; }
