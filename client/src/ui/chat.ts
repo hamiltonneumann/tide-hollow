@@ -23,8 +23,14 @@ export const says: any[]=[];
 export function namePill(name: string,col: string){const b=document.createElement('b');b.className='snm';b.textContent=name;col=col||'#ffc93c';b.style.background=col;
  const c=new THREE.Color(col),l=.2126*c.r+.7152*c.g+.0722*c.b;b.style.color=l>.45?'#3a2342':'#fff';return b}
 export function speakerName(who: any){return String((who===game.me?game.P.username:who.name||who.c.name)||'').trim()}
-export function sayOver(who: any,text: any,max?: number){text=String(text||'').replace(/\s+/g,' ').trim().slice(0,max||80);if(!text||!who||!who.c)return;if(who===game.thomas&&text!=='...')gibberish(text,who.pos.x,who.pos.z);
- for(let i=says.length-1;i>=0;i--)if(says[i].who===who){says[i].d.remove();says.splice(i,1)}
+/* one text box each (hamilton 2026-12-26): a conversation has the big bubble (#bubble), everything else floats over a head, and nobody has both at once */
+let big: {c: any;end?: () => void}|null=null;
+/** Takes away what's floating over somebody's head. */
+export function hushOver(c: any){for(let i=says.length-1;i>=0;i--)if(says[i].who.c===c){says[i].d.remove();says.splice(i,1)}}
+/** Whoever this is has the big bubble now. end closes that conversation if they say something else; without it, what they're telling you comes first and the something else is dropped. */
+export function bigTalk(c: any,end?: () => void){hushOver(c);big={c,end}}
+export function sayOver(who: any,text: any,max?: number){text=String(text||'').replace(/\s+/g,' ').trim().slice(0,max||80);if(!text||!who||!who.c)return;if(big&&big.c===who.c&&!$('#bubble').classList.contains('hide')){if(!big.end)return;big.end()}if(who===game.thomas&&text!=='...')gibberish(text,who.pos.x,who.pos.z);
+ hushOver(who.c);
  if(game.hall&&game.hall.phase==='meet'&&(who===game.me?myId():who.id)===game.hall.floor)game.hall.talk=Math.min(6,2+text.length*.06);/* everyone nods along */
  const d=document.createElement('div');d.className='say';const nm=speakerName(who);if(nm){d.classList.add('named');d.append(namePill(nm,who===game.me?game.P.app.topC:(who.app&&who.app.topC)||who.c.shirt))}const tx=document.createElement('span');if(who===game.thomas)tx.append(thHL(text));else tx.textContent=text;d.append(tx);$('#says').appendChild(d);says.push({who,d,life:Math.min(9,3.5+text.length*.08)})}
 export function updateSays(dt: number){for(let i=says.length-1;i>=0;i--){const s=says[i];s.life-=dt;const c=s.who.c;

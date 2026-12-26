@@ -23,6 +23,10 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
   // a stranger might say yes, but probably won't: the dice are fixed here, first for a no
   const dice = (n: number | null) => page.evaluate((n) => { const w = window as any; w.realDice ||= Math.random; Math.random = n === null ? w.realDice : () => n; }, n);
   await expect(invite).toContainText('10%'); await dice(.99); await invite.click(); await expect(invite).toBeDisabled(); await dice(null); expect(await game((g) => (g.P.guests || []).length)).toBe(0);
+  // one text box each: her no floats over her head, and talking to her again takes it away before the big one opens
+  const boxes = () => page.evaluate(() => [...document.querySelectorAll('#says .say, #bubble:not(.hide)')].filter(e => e.textContent!.includes('Bella')).map(e => e.id || 'over'));
+  await expect.poll(boxes).toEqual(['over']); await page.screenshot({ path: 'test-results/villager-no.png' }); await page.keyboard.press('KeyE'); await expect(page.locator('#bubble')).toBeVisible(); expect(await boxes()).toEqual(['bubble']); await page.screenshot({ path: 'test-results/villager-again.png' });
+  await page.keyboard.press('KeyE'); await expect(page.locator('#bubble')).toBeHidden(); expect(await boxes()).toEqual(['over']);
   // no close button: walking off puts it away. Then four presents of different kinds, each really leaving your things
   await expect(card.locator('button')).toHaveCount(2);
   const gifts: { k: string; n: number; left: number }[] = [{ k: 'fruit', n: 2, left: 3 }, { k: 'coins', n: 20, left: 80 }, { k: 't:shell', n: 2, left: 1 }, { k: 'sword', n: 1, left: 0 }];
