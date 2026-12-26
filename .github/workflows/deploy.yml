@@ -42,3 +42,8 @@ jobs:
           npx wrangler deploy
           printf '%s' "$SHEETS_URL" | npx wrangler secret put SHEETS_URL
           printf '%s' "$SHEETS_SECRET" | npx wrangler secret put SHEETS_SECRET
+      - name: Check the live game answers, and list the worlds players can sail to
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          for i in 1 2 3 4 5 6; do curl -fsS -m 60 https://tidehollow.hamiltonneumann.workers.dev/api/areas && exit 0; sleep 10; done
+          exit 1

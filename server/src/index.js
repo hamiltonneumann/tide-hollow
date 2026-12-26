@@ -13,6 +13,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { GN, GO, GCODE, GNAME, packGround, unpackGround, rotOf, clean, normCode, TOKEN_DAYS, b64u, hmac, signToken, verifyToken, appFromRow, isAdmin, memberFromRow, lookRow, isMaker, AREA_ID, AREA_MAX, areaHead, areaKeys, buildFrom, BUILD_MAX, BUILDS_MAX } from './lib.js';
 import { onPlot } from '../../client/src/core/plot.ts';
 import { isFlag } from '../../client/src/core/flag.ts';
+import { RECAST, madeFrom, recast } from '../../client/src/core/recast.ts'; // the creatures in the ready-made worlds
 import { folkAct, folkDay, mayBuild, shopLook, shopOwner } from '../../client/src/core/villagers.ts'; // the rules for villagers, shared with the game
 /** Too close to the town hall (8 by 4 cells, whichever way it's turned) for a house's middle to be here. */
 const nearHall = (th, x, z) => onPlot(th, x, z, 6, 4);
@@ -952,7 +953,30 @@ export class Mailbox extends DurableObject {
    versions, t:<id> the last draft of a deleted area, b:<id> a build saved to use again. One object holds them all; the Worker checks who's asking first. */
 const VERSIONS_KEPT = 10, AREAS_MAX = 100;
 export class Atlas extends DurableObject {
+  /** Once, after the release that brings the creatures: the ready-made worlds get them and go live (hamilton 2026-12-26). The maker's own
+   *  changes stay, a draft with unpublished work stays a draft, and what players had before is kept as an earlier version. */
+  async creatures() {
+    const st = this.ctx.storage, KEY = 'up:creatures'; if (this.upToDate || (this.upToDate = await st.get(KEY))) return;
+    const heads = [...(await st.list({ prefix: 'a:' })).values()].sort((x, y) => y.at - x.at), put = {}, log = [], mine = [];
+    for (const a of heads) { const doc = await st.get('d:' + a.id), w = doc && madeFrom(doc); if (w) mine.push({ a, w, doc }); }
+    const gone = [...(await st.list({ prefix: 't:' })).values()].map(t => t.doc && madeFrom(t.doc)?.k);
+    const now = Date.now(), live = async (id, doc) => { const old = [...(await st.list({ prefix: 'v:' + id + ':' })).keys()]; if (old.length >= VERSIONS_KEPT) await st.delete(old.slice(0, old.length - VERSIONS_KEPT + 1)); put['p:' + id] = put['v:' + id + ':' + now] = doc; return { ...areaHead(doc), at: now }; };
+    for (const w of RECAST) {
+      const own = mine.filter(m => m.w === w), up = own.filter(m => m.a.pub);
+      for (const m of own) {
+        const d = recast(m.doc) || m.doc, pub = m.a.pub ? await st.get('p:' + m.a.id) : null, n = { ...m.a, rev: m.a.rev + 1, keys: areaKeys(d) };
+        if (pub) { const p = recast(pub); if (p) n.pub = await live(m.a.id, p); } else if (!up.length && m === own[0]) n.pub = await live(m.a.id, d);
+        put['a:' + m.a.id] = n; put['d:' + m.a.id] = d; log.push(w.k + (n.pub ? ' live' : ' draft'));
+      }
+      if (own.length || gone.includes(w.k)) continue; // one the maker deleted stays deleted
+      const r = await this.env.ASSETS.fetch('https://assets/ready/' + w.k + '.json'); if (!r.ok) throw new Error('no ready-made ' + w.k); const doc = await r.json(), id = 'ready' + w.k;
+      put['a:' + id] = { id, name: areaHead(doc).name, rev: 1, at: now, pub: await live(id, doc), keys: areaKeys(doc) }; put['d:' + id] = doc; log.push(w.k + ' new');
+    }
+    await st.transaction(async t => { for (const [k, v] of Object.entries(put)) await t.put(k, v); await t.put(KEY, { at: now, log }); }); this.upToDate = true;
+  }
   async fetch(req) {
+    // a failed update must never keep anyone out of the worlds that are there: it's tried again at the next start
+    if (this.env.AUTO_WORLDS && !this.upToDate && !this.tried) { this.tried = true; await this.ctx.blockConcurrencyWhile(() => this.creatures().catch(e => console.error('creatures', e))); }
     const op = new URL(req.url).pathname.slice(1), b = await req.json().catch(() => ({})), st = this.ctx.storage;
     const ok = data => json({ ok: true, data }), no = (error, code = 400) => json({ ok: false, error }, code);
     const all = async () => [...(await st.list({ prefix: 'a:' })).values()].sort((x, y) => y.at - x.at);
