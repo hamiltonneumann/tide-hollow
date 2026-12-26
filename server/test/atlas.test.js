@@ -35,7 +35,7 @@ describe('the ready-made worlds go live with their creatures', () => {
     const draft = structuredClone(pub); draft.name = 'My Bay, half done'; const { m, make, call } = atlas(head('mybay1', 50, draft, pub)); await call(make(), 'public');
     const p = m.get('p:mybay1'), d = m.get('d:mybay1'); expect(p.name).toBe('My Bay'); expect(d.name).toBe('My Bay, half done'); expect(m.get('a:mybay1')).toMatchObject({ rev: 4, pub: { name: 'My Bay' } });
     for (const q of [p, d]) { expect(q.objs).toEqual(pub.objs); expect(q.foes.some(f => f.i === took.i)).toBe(false); expect(kinds(q)).toBe(kinds(ready.pirate) - 1); expect(q.zones.filter(z => z.k === 'heal').map(z => z.i)).toEqual(['mine1']); }
-    const kept = [...m.keys()].filter(k => k.startsWith('v:mybay1:')); expect(kept).toHaveLength(3); expect(kept.map(k => m.get(k))).toEqual([pub, draft, p]); // both as they were, then the new one expect(m.has('a:readypirate')).toBe(false);
+    const kept = [...m.keys()].filter(k => k.startsWith('v:mybay1:')).sort(); expect(kept).toHaveLength(3); expect(kept.map(k => m.get(k))).toEqual([pub, draft, p]); // both as they were, then the new one expect(m.has('a:readypirate')).toBe(false);
   });
   it('publishes the newest of several drafts, and not one the maker deleted', async () => {
     const { m, make, call } = atlas({ ...head('older1', 10, before.castle), ...head('newer1', 20, before.castle), 't:gone11': { id: 'gone11', doc: before.cowboy }, ...head('own111', 30, { name: 'Mine', foes: [], zones: [], keys: [] }) });
