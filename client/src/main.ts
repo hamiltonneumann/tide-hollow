@@ -16,6 +16,7 @@ import { updateIntro } from './flow/intro';
 import { NET } from './net/room';
 import { objTick } from './world/objects';
 import { fireflyTick } from './world/fireflies';
+import { lampTick } from './world/lamplight';
 import { horizonTick } from './world/horizon';
 import { flagTick } from './world/flag';
 import { updateHall } from './town/meeting';
@@ -123,7 +124,7 @@ function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.m
  if(game.island&&game.mode!=='title')updateBots(dt);
  if(game.island)updateThomas(dt);villagersTick(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);areaTick(dt);boatsTick(dt);shipTick(dt);voyageTick(dt);presentTick();updateDrops(dt);updateMarker();updateHall(dt);updateHouses(dt);updateTOD();if(game.me)lamp.position.set(game.me.pos.x,game.me.pos.y+2.4,game.me.pos.z+.8);
  missionTick();roomTick();if(flies.length&&game.thomas&&game.me)updateFlies(dt);
- updateParts(dt);critTick(dt);fireflyTick(dt);horizonTick();objTick(dt);flagTick();wxTick(dt);thomasSync(dt);
+ updateParts(dt);critTick(dt);fireflyTick(dt);lampTick(dt);horizonTick();objTick(dt);flagTick();wxTick(dt);thomasSync(dt);
  NET.tick();syncFriends(dt);updateCam(dt);applyTalkUp(dt);floraTick(dt);updateSays(dt);renderPassport(dt);
  {const[sx,sy,sz]=sunDir(),at=view.focus||view.shade||(game.me&&game.me.pos);if(at){const g=2,fx=Math.round(at.x/g)*g,fz=Math.round(at.z/g)*g,fy=AREA.on?Math.round(landY(fx,fz)/3)*3:0;sun.position.set(fx+sx,fy+sy,fz+sz);sun.target.position.set(fx,fy,fz)}/* follows you on the ground (not up into a jump), in steps, so shadows don't jump or shimmer */else{sun.position.set(sx,sy,sz);sun.target.position.set(0,0,0)}}
  for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.life-=dt;V.set(f.x,f.y+(1.2-f.life)*1.2,f.z).project(cam);f.d.style.left=(V.x*.5+.5)*gW()+'px';f.d.style.top=(-V.y*.5+.5)*gH()+'px';f.d.style.opacity=Math.min(1,f.life*2);if(f.life<=0){f.d.remove();floats.splice(i,1)}}

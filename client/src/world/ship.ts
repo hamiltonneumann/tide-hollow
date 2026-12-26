@@ -58,7 +58,7 @@ function build(): THREE.Group {
   plank = slim(pl); MOOR.rig = slim(rig); dressShip(); g.add(slim(q), MOOR.rig, plank); g.scale.setScalar(SIZE); tickSails = t => p.tick?.(g, t);
   const c = slimChar(buildChar({ ...fixApp(wearOutfit({ race: 'human', eyes: 0, mouth: 1, hair: 'crop', hairC: '#f7f1e3', skin: SKIN[2] }, 'pirate')), sword: true, kat: 'cutlass' }, 'Sailor Sam'));
   c.g.scale.multiplyScalar(1 / SIZE); c.g.position.set(SAM_AT.x, DECK, SAM_AT.z); g.add(c.g); sam = { c, pos: new THREE.Vector3(), name: 'Sailor Sam' };
-  scene.add(g); return g;
+  g.userData.shines = true; scene.add(g); return g;
 }
 /** From the ship's own measure to the island's. */
 const spot = (x: number, z: number, p = tied): { x: number; z: number } => { const c = Math.cos(p.r), s = Math.sin(p.r); return { x: p.x + (x * c + z * s) * SIZE, z: p.z + (-x * s + z * c) * SIZE }; };
