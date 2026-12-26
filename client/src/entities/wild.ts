@@ -182,7 +182,7 @@ function follow(q: Pal, o: THREE.Vector3, oyaw: number, aboard: boolean, mine: b
   else {
     const dx = bx - px, dz = bz - pz, d = Math.hypot(dx, dz);
     const far = q.on ? .2 : beside && !q.by ? .35 : 1.3; if (beside && !q.on && d <= far) q.by = true;
-    if (d > far && (beside && !q.by || gap > (q.on ? .7 : 1.6))) { q.on = true; const s = clamp(d * 2.6, 1, q.s.run) * dt, k = Math.min(1, s / d); moveBy(q.pos, dx * k, dz * k, .25); q.yaw = turn(q.yaw, Math.atan2(dx, dz), dt * 10); if (beside && q.rest > 3) q.by = true; /* something's in the way: here will do */ } else q.on = false;
+    if (d > far && (beside ? !q.by || gap > 3 : gap > (q.on ? .7 : 1.6))) { q.on = true; const s = clamp(d * 2.6, 1, q.s.run) * dt, k = Math.min(1, s / d); moveBy(q.pos, dx * k, dz * k, .25); q.yaw = turn(q.yaw, Math.atan2(dx, dz), dt * 10); if (beside && q.rest > 3) { q.by = true; q.on = false; } /* something's in the way: here will do */ } else q.on = false;
     v = Math.hypot(q.pos.x - px, q.pos.z - pz) / Math.max(dt, 1e-4);
   }
   if (mine && game.indoor) [q.pos.x, q.pos.z] = roomClamp(q.pos.x, q.pos.z);

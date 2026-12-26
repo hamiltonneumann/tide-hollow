@@ -3,13 +3,13 @@
 import * as THREE from 'three';
 
 export interface SightGrid { min: THREE.Vector3; cell: number; nx: number; ny: number; nz: number; full: Uint8Array }
-/** How many boxes the longest side is cut into. */
-const FINE = 24;
+/** How many boxes the longest side is cut into: about 20 cm each, within reason. */
+const fine = (size: number) => Math.max(24, Math.min(48, Math.ceil(size / .2)));
 
 /** Every box a face of the shape passes through. */
 export function gridOf(geo: THREE.BufferGeometry): SightGrid {
   const p = geo.attributes.position, ix = geo.index, box = new THREE.Box3().setFromBufferAttribute(p as THREE.BufferAttribute), size = box.getSize(new THREE.Vector3());
-  const cell = Math.max(size.x, size.y, size.z, .01) / FINE, n = (v: number) => Math.min(FINE, Math.floor(v / cell) + 1), nx = n(size.x), ny = n(size.y), nz = n(size.z);
+  const most = Math.max(size.x, size.y, size.z, .01), FINE = fine(most), cell = most / FINE, n = (v: number) => Math.min(FINE, Math.floor(v / cell) + 1), nx = n(size.x), ny = n(size.y), nz = n(size.z);
   const g: SightGrid = { min: box.min, cell, nx, ny, nz, full: new Uint8Array(nx * ny * nz) }, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), q = new THREE.Vector3();
   const count = ix ? ix.count : p.count, at = (i: number) => ix ? ix.getX(i) : i;
   for (let i = 0; i + 2 < count; i += 3) {
@@ -36,4 +36,12 @@ export function meets(g: SightGrid, a: THREE.Vector3, b: THREE.Vector3): boolean
     if (x >= 0 && y >= 0 && z >= 0 && x < g.nx && y < g.ny && z < g.nz && g.full[(y * g.nz + z) * g.nx + x]) return true;
   }
   return false;
+}
+
+/** The spots on someone that ought to be in view: hips, head, and (for you) an elbow either side as the camera sees them. Each is
+    a step nearer the camera than they are, so what they're leaning against doesn't count. */
+export function body(C: THREE.Vector3, p: { x: number; y: number; z: number }, out: THREE.Vector3[]): THREE.Vector3[] {
+  const d = Math.hypot(p.x - C.x, p.z - C.z) || 1, fx = (C.x - p.x) / d, fz = (C.z - p.z) / d, x = p.x + fx * .3, z = p.z + fz * .3, up = (C.y - p.y) / d * .3;
+  out[0].set(x, p.y + .6 + up, z); out[1].set(x, p.y + 1.3 + up, z); if (out.length > 2) { out[2].set(x - fz * .32, p.y + .72 + up, z + fx * .32); out[3].set(x + fz * .32, p.y + .72 + up, z - fx * .32); }
+  return out;
 }

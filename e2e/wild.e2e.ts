@@ -33,10 +33,10 @@ test('a wild animal: food, a name, following, a friend sees it, and only ever on
   const name = page.locator('#petName'); await expect(name).toBeVisible({ timeout: 30_000 }); await name.fill('Biscuit'); await page.click('#petYes');
   await expect(page.locator('#petChip')).toContainText('Biscuit');
   expect((await wild(page)).here.some(w => w.id === one.id)).toBe(false); expect((await wild(page)).pals.map(p => p.id + p.k)).toEqual(['me' + one.k]);
-  // it keeps up, and sits down once you stop
+  // it keeps up, and sits down once you stop: a few seconds on the game's own clock, which runs several times slower where there's no graphics card
   const gap = async () => { const p = (await wild(page)).pals[0], m = await page.evaluate(() => { const g = (window as any).thDebug.game.me.pos; return [g.x, g.z]; }); return Math.hypot(p.x - m[0], p.z - m[1]); };
   await page.keyboard.down('KeyW'); await page.waitForTimeout(2500); await page.keyboard.up('KeyW');
-  await expect.poll(gap, { timeout: 20_000 }).toBeLessThan(2.6); await expect.poll(async () => (await wild(page)).pals[0].sat, { timeout: 20_000 }).toBe(true); await page.screenshot({ path: 'test-results/wild-pet.png' });
+  await expect.poll(gap, { timeout: 60_000 }).toBeLessThan(2.6); await expect.poll(async () => (await wild(page)).pals[0].sat, { timeout: 75_000 }).toBe(true); await page.screenshot({ path: 'test-results/wild-pet.png' });
   // a friend on the island sees it too
   const code = await page.evaluate(() => (window as any).thDebug.game.island.code), ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), pal = await ctx.newPage();
   await signUp(pal, 'Guest'); await pal.click('#bJoin'); await pal.fill('#iCode', code); await pal.locator('#bGo').click(); await intoGame(pal);
