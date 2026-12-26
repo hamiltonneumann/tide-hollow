@@ -20,7 +20,9 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
   // her own line first, then the card
   await expect(async () => { await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 2500 }); }).toPass({ timeout: 40_000 });
   await expect(card).toContainText('Bella'); await expect(card.locator('.vhearts')).toHaveAttribute('aria-label', '0 of 5 hearts');
-  await invite.click(); await expect(card).toBeVisible(); // a stranger says no
+  // a stranger might say yes, but probably won't: the dice are fixed here, first for a no
+  const dice = (n: number | null) => page.evaluate((n) => { const w = window as any; w.realDice ||= Math.random; Math.random = n === null ? w.realDice : () => n; }, n);
+  await expect(invite).toContainText('10%'); await dice(.99); await invite.click(); await expect(invite).toBeDisabled(); await dice(null); expect(await game((g) => (g.P.guests || []).length)).toBe(0);
   // no close button: walking off puts it away. Then four presents of different kinds, each really leaving your things
   await expect(card.locator('button')).toHaveCount(2);
   const gifts: { k: string; n: number; left: number }[] = [{ k: 'fruit', n: 2, left: 3 }, { k: 'coins', n: 20, left: 80 }, { k: 't:shell', n: 2, left: 1 }, { k: 'sword', n: 1, left: 0 }];
@@ -33,7 +35,7 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
   }
   expect(await game((g) => g.P.eq)).toBe(null);
   await page.screenshot({ path: 'test-results/villager-card.png' }); expect(await game((g) => !g.paused)).toBe(true); { const b = (await card.boundingBox())!; expect(b.width).toBeLessThan(300); expect(b.height).toBeLessThan(130); }
-  await invite.click(); await expect(card).toBeHidden(); expect(await game((g) => g.P.guests.map((q: any) => q.name))).toEqual(['Bella']);
+  await expect(invite).toContainText('85%'); await dice(.5); await invite.click(); await dice(null); await expect(card).toBeHidden(); expect(await game((g) => g.P.guests.map((q: any) => q.name))).toEqual(['Bella']);
   // home again: she moves in, and roams
   await goHome(page); await atHome(page);
   await expect.poll(() => game((g) => Object.values(g.civic.folk || {}).map((v: any) => v.name + v.h).join()), { timeout: 60_000 }).toBe('Bella3');

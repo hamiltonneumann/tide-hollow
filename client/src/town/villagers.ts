@@ -26,7 +26,7 @@ import { isSwim } from '../world/terrain';
 import { saveLocalCivic } from '../world/permits';
 import { isIslander } from '../world/townhall';
 import { fishIcon, fishName, fishOf, poleOf } from '../core/fish';
-import { atHome, COINS, dayOf, folkId, FOLK_MAX, shopKey, JOB_NAME, tradeOf, WORK_LINES, HEARTS, HEARTS_ASK, person, persOf, pickWant, saysYes, type Villager, type Want } from '../core/villagers';
+import { atHome, COINS, dayOf, folkId, FOLK_MAX, shopKey, JOB_NAME, tradeOf, WORK_LINES, HEARTS, HEARTS_PAL, person, persOf, pickWant, saysYes, yesOdds, type Villager, type Want } from '../core/villagers';
 import { findIcon, findName, findOf } from '../core/finds';
 import { conditions, wears } from '../core/wear';
 import { addFind, findCount, takeFind } from '../area/finds';
@@ -118,7 +118,7 @@ function card(c: Card): void {
     const n = have(c.want.k), i = el('i'), t = el('span', 'vwant'), b = el('button', 'btn', 'Give'), w = wantText(c.want); i.innerHTML = pic(c.want.k); const l = el('span'); l.append(el('small', '', nameOf(c.want.k)), el('b', '', Math.min(n, c.want.n) + '/' + c.want.n)); t.append(i, l); t.title = w; t.setAttribute('aria-label', 'Would like ' + w + '. You have ' + n);
     b.type = 'button'; b.id = 'vGive'; b.disabled = n < c.want.n; b.onclick = c.give; row.append(t, b);
   }
-  if (c.invite) { const b = el('button', 'btn sun', c.far || 'Invite'); b.type = 'button'; b.id = 'vInvite'; b.disabled = !!c.far; b.onclick = c.invite; row.append(b); }
+  if (c.invite) { const b = el('button', 'btn sun', c.far || 'Invite'); if (!c.far) { const o = Math.round(yesOdds(c.h) * 100) + '%'; b.append(' ', el('small', '', o)); b.setAttribute('aria-label', `Invite, ${o} chance of a yes`); } b.type = 'button'; b.id = 'vInvite'; b.disabled = !!c.far; b.onclick = c.invite; row.append(b); }
   pane.replaceChildren(top); if (row.childNodes.length) pane.append(row); if (c.note) pane.append(el('p', 'vnote', c.note));
   pane.classList.remove('hide'); document.documentElement.classList.add('vilopen'); sayOver(who, c.line, 140);
 }
@@ -141,8 +141,7 @@ export function befriend(n: LiveNpc, line = ''): void {
     note: full ? `${FOLK_MAX} villagers live on your island. Ask one to leave at the town hall first.` : p.no ? 'Give them a present, then ask again.' : '',
     far: full ? 'Island full' : p.no ? 'Not yet' : '',
     invite: () => {
-      if (p.h < HEARTS_ASK) return again(who.early);
-      if (!saysYes(p.h, Math.random)) { p.no = true; save(); sfx('tap', .8, .7); return again(any(who.maybe)); }
+      if (!saysYes(p.h, Math.random)) { p.no = true; save(); sfx('tap', .8, .7); return again(p.h < HEARTS_PAL ? who.early : any(who.maybe)); }
       guests().push({ id, name: n.d.name, app: npcApp(n.d), s: n.d.size }); save(); closeCard(); glad(n.pos.x, n.pos.z); gibberish(who.yes, n.pos.x, n.pos.z);
       toast(n.d.name + ': ' + who.yes); setTimeout(() => toast(n.d.name + ' will be on your island when you get home'), 2600);
     },
@@ -305,7 +304,7 @@ export function villagersTick(dt: number): void {
 /** Whose house the permit in your pockets is for. */
 export const houseFor = (): string => { const h = homeless(); return (h.find(v => v.id === P().vilFor) || h[0])?.id || ''; };
 export function renderVillagers(): void {
-  const list = $('#twVilItems'), all = Object.values(folkOf()); list.replaceChildren(); $('#twVilN').textContent = `${all.length} of ${FOLK_MAX} villagers live here. Meet people while exploring, bring them what they ask for, then invite them.`;
+  const list = $('#twVilItems'), all = Object.values(folkOf()); list.replaceChildren(); $('#twVilN').textContent = `${all.length} of ${FOLK_MAX} villagers live here. Meet people while exploring, then invite them. Anyone might say yes, and every heart makes it likelier.`;
   for (const v of all) {
     const r = el('div', 'twitem'), b = el('b', '', v.name), acts = el('div', 'vacts'); b.append(hearts(v.h), el('small', 'twsub', (v.job ? JOB_NAME[v.job] + ', ' + person(v.pers).n.toLowerCase() : person(v.pers).n) + (v.want ? ', would like ' + wantText(v.want) : ', happy for today')));
     if (!(game.civic.npc || {})[v.id]) {
