@@ -62,7 +62,7 @@ export const movedIn = (npc: string): boolean => { if (!AREA.on || AREA.test || 
 /* ---------- things to give ---------- */
 /** Copies in your pockets and backpack that aren't broken: nobody wants a snapped sword. */
 const sound = (k: string): number[] => { const n = bagOf().filter(q => q === k).length; return wears(k) ? conditions(game.P.wear, k, n).flatMap((c, i) => c > 0 ? [i] : []) : Array.from({ length: n }, (_, i) => i); };
-const have = (k: string): number => k === COINS ? game.P.coins || 0 : fishOf(k) ? game.P.fish?.[k] || 0 : findOf(k) ? findCount(k) : k === 'fruit' ? (bagOf().includes('fruit') ? game.P.fruit || 0 : 0) : sound(k).length;
+export const have = (k: string): number => k === COINS ? game.P.coins || 0 : fishOf(k) ? game.P.fish?.[k] || 0 : findOf(k) ? findCount(k) : k === 'fruit' ? (bagOf().includes('fruit') ? game.P.fruit || 0 : 0) : sound(k).length;
 const pic = (k: string): string => k === COINS ? COIN : fishOf(k) ? fishIcon(k) : findOf(k) ? findIcon(k) : ICON[k] || '';
 const nameOf = (k: string): string => k === COINS ? 'Coins' : fishOf(k) ? fishName(k) : findOf(k) ? findName(k) : INAME[k] || k;
 /** "2 pieces of fruit", "a trout", "3 seashells", "20 coins". */
@@ -74,7 +74,7 @@ function dropOne(k: string): void {
   const P = game.P as any, i = bagOf().lastIndexOf(k), n = P.inv.length; if (i < n) P.inv[i] = null; else P.packInv[i - n] = null;
   if (P.eq === k && !P.inv.includes(k)) equip(null);
 }
-function take(w: Want): boolean {
+export function take(w: Want): boolean {
   if (have(w.k) < w.n) return false;
   if (w.k === COINS) gainCoins(-w.n);
   else for (let i = 0; i < w.n; i++) {

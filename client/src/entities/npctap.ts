@@ -13,6 +13,7 @@ import { keeperHere, serve } from '../town/village';
 import { talkTo } from '../area/play';
 import { sam } from '../world/ship';
 import { tapSam } from '../world/voyage';
+import { tappable } from './wild';
 
 /** How close (in metres) you need to be for a tap on an islander to start a chat (the "talk to" prompt shows at 2.4). */
 export const NPC_TAP_RANGE = 3.6;
@@ -27,12 +28,14 @@ function on(g: { x: number; y: number }, c: any, x: number, z: number): boolean 
   V.set(x, c.g.position.y + top, z).project(cam);
   return onFigure(g.x, g.y, fx, fy, (V.x * .5 + .5) * w, (-V.y * .5 + .5) * hh);
 }
+/** Your companion or a wild animal under your finger, after anyone who can talk. */
+function onFours(g: { x: number; y: number }): { talk: () => void } | null { if (game.P.eq !== 'camera') for (const q of tappable()) if (on(g, q.c, q.x, q.z)) return { talk: q.talk }; return null; }
 /** The islander under game point g (from gp()) who is close enough to chat to, if any: Thomas, or someone living in an area. */
 export function npcAt(g: { x: number; y: number }): { talk: () => void } | null {
   const th = game.thomas; if (!game.me || game.mode !== 'play' || game.paused || (game.indoor && !AREA.shop && !keeperHere() && !homeSomeone()) || game.hall || game.mapOpen) return null;
   if (sam && on(g, sam.c, sam.pos.x, sam.pos.z)) { const talk = tapSam(); if (talk) return { talk }; }
-  if (AREA.on) { const n = npcs.find(q => !elsewhere(q.d) && on(g, q.c, q.pos.x, q.pos.z)); return n ? { talk: () => talkTo(n) } : null; }
+  if (AREA.on) { const n = npcs.find(q => !elsewhere(q.d) && on(g, q.c, q.pos.x, q.pos.z)); if (n) return { talk: () => talkTo(n) }; return onFours(g); }
   { const n = keeperHere(); if (n && on(g, n.c, n.pos.x, n.pos.z)) return { talk: serve }; }
   if (game.P.eq !== 'camera') for (const w of villagersHere()) if (on(g, w.c, w.pos.x, w.pos.z)) return { talk: () => talkVillager(w) };
-  return th && !(th.flee > 0) && on(g, th.c, th.pos.x, th.pos.z) ? { talk: talkThomas } : null;
+  return th && !(th.flee > 0) && on(g, th.c, th.pos.x, th.pos.z) ? { talk: talkThomas } : onFours(g);
 }
