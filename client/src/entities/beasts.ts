@@ -155,6 +155,7 @@ export function beastFight(f: Foe, dt: number, p: Tgt, dx: number, dz: number, d
     const a = to + PI + sin(game.T * 3 + f.i * 1.7) * .7; turn(a, 12); return [sin(a), Math.cos(a), (b.panic > 0 ? 6.6 : 6) * f.pers.spd];
   }
   if (b.k === 'hexcowl') { const m = hexMove(f, dt, p, d, ux, uz); if (m) { turn(to, 9); return m; } }
+  if (b.k === 'grumbolt') for (const o of foes) if (o.b?.k === 'grubbin' && o.st === 'idle' && Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z) < 11) { o.who = f.who; o.cd = .8; o.lost = 0; ev('sn', o); } // his Grubbins join in
   if (b.k === 'grumbolt' && f.cd <= 0 && d > 3.5 && d < ACTS.throw.from) { // any Grubbin within reach will do
     const q = foes.find(o => o.b?.k === 'grubbin' && o.st === 'fight' && !o.c.act && o.b.panic <= 0 && Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z) < 4.5);
     if (q && walkable(p.pos.x, p.pos.z) && !isSwim(p.pos.x, p.pos.z)) { turn(to, 30); f.cd = ACTS.throw.d + B.cd * 1.3; ev('ba', f, ['throw']); q.cd = 2.5; ev('ba', q, ['thrown', +(p.pos.x + p.vx * .4).toFixed(2), +(p.pos.z + p.vz * .4).toFixed(2), f.i]); return [0, 0, 0]; }
@@ -200,7 +201,7 @@ export function beastPose(f: Foe, dt: number, moving: boolean, speed: number): v
     act.t += dt; if (!act.hit && act.k.startsWith('b:') && act.t >= act.hitT) { act.hit = true; act.onHit(); }
     if (c.act === act) { if (act.t >= act.dur) c.act = null; else if (act.k === 'hurt') hurt = 1 - act.t / act.dur; else { id = act.k.slice(2); at = act.t; const u = act.t / act.hitT; w = u < .85 ? ez(u / .85) : clamp((1 - u) / .15, 0, 1); h = u < .85 ? 0 : u < 1 ? (u - .85) / .15 : 1 - ez((act.t - act.hitT) / (act.dur - act.hitT) * 1.4 - .2); } }
   }
-  if (b.mark) { if (id !== 'flop') unmark(b); else { const r = BEASTS.puddlet.reach * Math.max(b.part === 'mini' ? .7 : 1, f.o.size * .85), k = .35 + .65 * Math.min(1, at / CROUCH); b.mark.scale.set(r * k, 1, r * k); } }
+  if (b.mark) { if (id !== 'flop' && id !== 'thrown') unmark(b); else { const r = BEASTS.puddlet.reach * Math.max(b.part === 'mini' ? .7 : 1, f.o.size * .85), k = .35 + .65 * Math.min(1, at / CROUCH); b.mark.scale.set(r * k, 1, r * k); } }
   const set = (k: string, x: number, y = 0, z = 0) => n[k].quaternion.copy(b.rest[k].q).multiply(Q.setFromEuler(E.set(x, y, z)));
   const walk = moving ? sin(t * 9 * clamp(speed, .7, 1.7)) : 0;
   if (b.k === 'puddlet') {
