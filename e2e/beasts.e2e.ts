@@ -30,6 +30,8 @@ const swingUntil = (p: Page, i: number, wk: string, done: () => Promise<boolean>
 const st = (p: Page, i: number) => D(p, (D, i) => D.foes[i].st as string, i);
 const shot = (p: Page, n: string) => p.screenshot({ path: `test-results/beasts-${n}.png` });
 
+test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); }); // or the games keep running, and slow down every test after this one
+
 test('each new enemy has its own trick, and each trick has its answer', async ({ browser }) => {
   test.setTimeout(900_000);
   const { page, errors } = await player(browser, 'Hunter'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
