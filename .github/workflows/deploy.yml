@@ -45,5 +45,5 @@ jobs:
       - name: Check the live game answers, and list the worlds players can sail to
         if: steps.check.outputs.ready == 'true'
         run: |
-          for i in 1 2 3 4 5 6; do curl -fsS -m 60 https://tidehollow.hamiltonneumann.workers.dev/api/areas && exit 0; sleep 10; done
+          for i in 1 2 3 4 5 6; do curl -fsS -m 60 https://tidehollow.hamiltonneumann.workers.dev/api/areas && echo && curl -fsS -m 60 https://tidehollow.hamiltonneumann.workers.dev/api/areas/update && exit 0; sleep 10; done
           exit 1
