@@ -28,6 +28,7 @@ describe.each(READY)('$n', ({ world, n }) => {
     const friends = d.npcs.filter(p => !p.work && p.talk !== 'none' && p.say.length); expect(friends.length).toBeGreaterThanOrEqual(13);
     for (const q of w.regions) { expect(friends.some(p => inside(q, p)), q.name).toBe(true); expect(d.finds.filter(f => inside(q, f)).length, q.name).toBeGreaterThanOrEqual(2); }
     expect(d.finds.filter(f => f.k.startsWith('t:') && f.n === 1).length).toBeGreaterThanOrEqual(5);
+    expect(d.zones.some(z => z.k === 'heal')).toBe(false); // no healing pools (hamilton): healers, cooks and food do that
     for (const t of ['cook', 'shop', 'smith', 'heal']) expect(d.npcs.some(p => p.work?.job === t), t).toBe(true);
     expect(d.npcs.some(p => p.work?.job === 'cook' && Math.hypot(p.x - d.start.x, p.z - d.start.z) > 100)).toBe(true);
   }, 30_000);
