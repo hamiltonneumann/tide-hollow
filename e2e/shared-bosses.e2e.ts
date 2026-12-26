@@ -5,6 +5,8 @@ import { callTrip, landed, publish, stand } from './sail';
 
 const court = { name: 'Court', blurb: 'For testing', time: 720, sky: 'sunny', listed: true, start: { x: 0, z: 0, r: 0 }, objs: [], foes: [{ i: 'queen001', k: 'silkmaw', n: 1, rad: 0, hp: 900, see: 10, x: 28, z: 0, coin: 0 }, { i: 'giant001', k: 'hollow', n: 1, rad: 0, hp: 1500, see: 11, x: -28, z: 0, coin: 0 }] };
 
+test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); }); // or the games keep running, and slow down every test after this one
+
 test('two players fight the bosses: one cuts the other free, and both see the same legs, light and tide', async ({ browser }) => {
   test.setTimeout(1_200_000);
   const A = await player(browser, 'Hosto'), B = await player(browser, 'Guesto'), long = 150_000; await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);

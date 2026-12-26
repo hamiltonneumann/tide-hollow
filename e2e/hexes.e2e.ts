@@ -6,6 +6,8 @@ import { callTrip, landed, publish, stand } from './sail';
 /** Four more, each far from the others. */
 const lair = { name: 'Lair', blurb: 'For testing', time: 720, sky: 'sunny', listed: true, start: { x: 0, z: 0, r: 0 }, objs: [], foes: [{ i: 'caps0001', k: 'capling', n: 1, rad: 0, hp: 40, x: 30, z: 0, coin: 0 }, { i: 'stone001', k: 'stonewing', n: 1, rad: 0, hp: 150, see: 9, x: -30, z: 0, coin: 0 }, { i: 'hexer001', k: 'hexcowl', n: 1, rad: 0, hp: 90, see: 9, walk: 0, x: 0, z: 30, coin: 0 }, { i: 'ogre0001', k: 'grumbolt', n: 1, rad: 0, hp: 350, see: 9, walk: 0, x: 0, z: -30, coin: 0 }, { i: 'grubs002', k: 'grubbin', n: 2, rad: 1.5, hp: 30, see: 9, walk: 0, x: 0, z: -33, coin: 0 }] };
 
+test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); }); // or the games keep running, and slow down every test after this one
+
 test('Caplings, a Stonewing, a Hexcowl and Grumbolt each have a trick too', async ({ browser }) => {
   test.setTimeout(900_000);
   const { page, errors } = await player(browser, 'Seeker'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
