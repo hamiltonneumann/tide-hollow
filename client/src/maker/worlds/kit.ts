@@ -1,6 +1,7 @@
 // The tools the ready-made worlds are built with (hamilton 2026-12-22): a high, rocky land with areas carved out of it.
 // Areas are joined only by narrow passes, so a gate in a pass really does shut off what's behind it. Plain numbers and
 // a seed, no scene: the same world comes out every time, and the tests can look at it without a browser.
+import { recast } from '../../core/recast';
 import type { FindSpot, FindTheme } from '../../core/finds';
 import { noise, packHeights, packKinds, packWater, tidyDoc, type AreaDoc, type AreaFoe, type AreaNpc, type AreaObj, type AreaZone } from '../../area/doc';
 import { boxOf as planBox, makePlan, onMap, overlaps, ROOM, type Layout, type PlanObj, type Theme } from '../../area/plans';
@@ -323,7 +324,8 @@ export class World {
   }
   doc(): AreaDoc {
     this.shops(); this.dress(); this.scatterFinds(); this.calmTowns(); const { sky = '', time = -1, glow } = this.look;
-    return tidyDoc({ n: N, name: this.name, blurb: this.blurb, listed: true, sea: true, rocky: true, sky, time, ...(glow ? { glow } : {}), h: packHeights(this.h), g: packKinds(this.g), w: packWater(this.w), start: this.start, objs: this.objs, foes: this.foes, npcs: this.npcs, doors: [], chests: this.chests, zones: this.zones, finds: this.finds, fence: {}, keys: this.keys });
+    const d = tidyDoc({ n: N, name: this.name, blurb: this.blurb, listed: true, sea: true, rocky: true, sky, time, ...(glow ? { glow } : {}), h: packHeights(this.h), g: packKinds(this.g), w: packWater(this.w), start: this.start, objs: this.objs, foes: this.foes, npcs: this.npcs, doors: [], chests: this.chests, zones: this.zones, finds: this.finds, fence: {}, keys: this.keys });
+    return (recast(d) ?? d) as AreaDoc; // creatures take the place of some of the fighters
   }
 }
 export const need = (key: string): Lock => ({ k: 'key', n: 1, key });
