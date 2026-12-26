@@ -45,8 +45,8 @@ test('a villager gets a job, a shop with them in it, and a furnished house they 
   const shop = await game((g) => { const h: any = Object.values(g.npcHouses)[0]; return { x: h.x, z: h.z }; });
   await go(shop.x, shop.z + 5); await page.waitForTimeout(1500); await shot('shop'); await go(shop.x, shop.z + 2.8); await expect(page.locator('#act')).toContainText('enter Bella\'s Kitchen');
   await page.keyboard.press('KeyE'); await expect.poll(() => game((g) => g.indoor?.h.shop || '')).toBe(vid); await page.waitForTimeout(1600); await shot('inside');
-  await go(1400, .2); await page.waitForTimeout(6500); await shot('counter'); await expect(page.locator('#act')).toContainText('trade with Bella'); await page.keyboard.press('KeyE'); await expect(page.locator('#mShop')).toContainText('Hot soup'); await shot('menu');
-  await page.locator('#mShop .shrow', { hasText: 'Green tea' }).locator('button').click({ delay: 1100 }); await expect.poll(() => game((g) => g.P.coins)).toBe(95); await page.locator('#mShop [data-close]').click();
+  await go(1400, .2); await page.waitForTimeout(6500); await shot('counter'); await expect(page.locator('#act')).toContainText('trade with Bella'); await page.keyboard.press('KeyE'); await expect(page.locator('#mShop').getByRole('button', { name: /^Hot soup/ })).toBeVisible(); await shot('menu');
+  await page.getByRole('button', { name: /^Green tea/ }).click(); await page.getByRole('button', { name: /^Eat Green tea/ }).click({ delay: 1100 }); await expect.poll(() => game((g) => g.P.coins)).toBe(95); await page.locator('#mShop [data-close]').click();
   await go(1400, 4.6); await expect.poll(() => game((g) => !g.indoor), { timeout: 20_000 }).toBe(true); expect(await game((g) => g.me.pos.x < 900)).toBe(true);
 
   // her house: furnished, and she's in it when the clock says so

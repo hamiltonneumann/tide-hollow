@@ -54,23 +54,30 @@ const owned = (k: string): boolean => { if (keyId(k)) return keysHeld(keyId(k)) 
 const AWNING: Record<string, string> = { shop: '#4d9bff', cook: '#ff6b5b', heal: '#5fcf52', smith: '#8a94a3', merc: '#a06bff' };
 const awning = (col: string): string => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="26" stroke="#3a2342" stroke-width="3"><path d="M0-3v14a16 12 0 0 0 32 0V-3z" fill="${col}"/><path d="M32-3v14a16 12 0 0 0 32 0V-3z" fill="#fffaf0"/></svg>`)}")`;
 let box: HTMLElement | null = null, tab: 'buy' | 'sell' = 'buy';
+/** What the big card on the left shows for each tile in the list, and the tile last tapped (by what it does, so it stays picked as things are bought). */
+const cards = new WeakMap<Element, HTMLElement>(); let pick = '';
+const priceTag = (n: number): HTMLElement => { const p = el('span', 'shp'); p.innerHTML = n ? COIN : ''; p.append(n ? n.toLocaleString() : 'Free'); return p; };
+/** One thing on offer: a tile to tap, and a big card with the button that does it. */
 function row(pic: string, name: string, about: string, price: number, label: string, fn: () => void, off = '', rank?: number): HTMLElement {
-  const r = el('div', 'shrow'), i = el('i'), t = el('div', 'sht'), b = el('button', 'btn'); i.innerHTML = pic; if (rank !== undefined) i.dataset.r = String(rank); t.append(el('b', '', name)); if (about) t.append(el('small', '', about));
-  const lack = off || label === 'Sell' ? 0 : Math.max(0, price - coins()); // short of coins: the button is a jar filling up with what you have, and can't be pressed
-  b.type = 'button'; b.disabled = !!off || lack > 0; b.setAttribute('aria-label', label + ' ' + name + (price ? ' for ' + price + ' coins' : '') + (lack ? '. ' + lack + ' to go' : '')); b.append(el('span', '', off || (lack ? lack.toLocaleString() + ' to go' : label)));
-  if (lack) { r.classList.add('poor'); b.style.setProperty('--have', Math.round(coins() / price * 100) + '%'); }
-  onHold(b, fn, () => toast('Hold it down to ' + label.toLowerCase())); r.append(i, t, b); if (!off) { const p = el('span', 'shp'); p.innerHTML = price ? COIN : ''; p.append(price ? price.toLocaleString() : 'Free'); r.append(p); } return r;
+  const lack = off || label === 'Sell' ? 0 : Math.max(0, price - coins()), art = () => { const i = el('i'); i.innerHTML = pic; if (rank !== undefined) i.dataset.r = String(rank); return i; };
+  const r = el('button', 'shrow'), big = el('div', 'shbig'), b = el('button', 'btn'); r.type = b.type = 'button'; r.dataset.key = label + ' ' + name; if (off || lack) r.dataset.no = '1';
+  r.setAttribute('aria-label', name + (off ? ', ' + off.toLowerCase() : price ? ', ' + price + ' coins' : ', free') + (label === 'Buy' || label === 'Sell' ? '' : ', ' + label.toLowerCase())); r.append(art(), off ? el('small', '', off) : priceTag(price)); if (label === 'Upgrade' || label === 'Mend') r.prepend(el('em', '', label));
+  big.append(art(), el('b', '', name)); if (about) big.append(el('small', '', about)); if (lack) big.append(priceTag(price));
+  // short of coins: in place of the button is a bar that fills with what you have, and it can't be pressed
+  b.disabled = !!off || lack > 0; b.setAttribute('aria-label', label + ' ' + name + (price ? ' for ' + price + ' coins' : '') + (lack ? '. ' + lack + ' to go' : '')); b.append(el('span', '', off || (lack ? lack.toLocaleString() + ' to go' : label))); if (!off && !lack) b.append(priceTag(price));
+  if (lack) { for (const e of [r, big]) e.classList.add('poor'); b.style.setProperty('--have', Math.round(coins() / price * 100) + '%'); }
+  onHold(b, fn, () => toast('Hold it down to ' + label.toLowerCase())); big.append(b); cards.set(r, big); return r;
 }
 export function openShop(n: LiveNpc): void {
   if (!n.d.work) return; if (!box) { box = el('div', 'modal hide'); box.id = 'mShop'; document.getElementById('mShare')!.after(box); box.onclick = e => { if (e.target === box) closeModals(); }; }
-  tab = 'buy'; draw(n, n.d.work); openModal('mShop');
+  tab = 'buy'; pick = ''; draw(n, n.d.work); openModal('mShop');
 }
-function draw(n: LiveNpc, w: Work): void {
-  const c = el('div', 'card'), x = el('button', 'x', '×'), h = el('h2', '', n.d.name), purse = el('div', 'shc'), list = el('div', 'shlist'), again = () => { const y = list.scrollTop; draw(n, w); box!.querySelector('.shlist')!.scrollTop = y; };
+function draw(n: LiveNpc, w: Work, at = 0): void {
+  const c = el('div', 'card'), x = el('button', 'x', '×'), h = el('h2', '', n.d.name), purse = el('div', 'shc'), list = el('div', 'shlist'), again = () => { const y = list.scrollTop; at = tiles().findIndex(t => t.dataset.key === pick); draw(n, w, at); const l = box!.querySelector('.shlist'); if (l) l.scrollTop = y; }, tiles = () => [...list.querySelectorAll<HTMLElement>('.shrow')];
   x.setAttribute('aria-label', 'Close'); x.setAttribute('data-close', ''); purse.innerHTML = COIN; purse.append(coins().toLocaleString()); const top = el('div', 'shtop'); top.style.backgroundImage = awning(AWNING[w.job] || AWNING.shop); c.append(top, x, h, purse);
   const sells = w.job === 'shop' || w.job === 'smith';
   const buys = w.job !== 'shop' ? [] : [...(w.buying ? w.buys : []), ...(buysFinds(w) ? FIND_WARES.filter(k => !w.buying || !w.buys.some(q => q.k === k)).map(k => ({ k, p: findPrice(k) })) : [])];
-  if (buys.length) { const t = el('div', 'shtabs'); for (const [k, l] of [['buy', 'Buy'], ['sell', 'Sell']] as const) { const b = el('button', tab === k ? 'on' : '', l); b.type = 'button'; b.onclick = () => { tab = k; draw(n, w); }; t.append(b); } h.append(t); }
+  if (buys.length) { const t = el('div', 'shtabs'); for (const [k, l] of [['buy', 'Buy'], ['sell', 'Sell']] as const) { const b = el('button', tab === k ? 'on' : '', l); b.type = 'button'; b.onclick = () => { if (tab !== k) pick = ''; tab = k; draw(n, w); }; t.append(b); } h.append(t); }
   if (buys.length && tab === 'sell') sellRows(list, buys, again);
   else {
     if (w.job === 'smith' && w.upMax > 0) for (const k of WEAPONS.filter(k => bag().includes(k))) { const u = upOf(k), full = u >= w.upMax; list.append(row(ICON[k] || ANVIL, 'Sharpen your ' + INAME[k].toLowerCase(), nextUp(u, full), w.up, 'Upgrade', () => { if (upOf(k) >= w.upMax || !pay(w.up)) return; const now = u + 1; game.P.up = { ...(game.P.up || {}), [k]: now }; save(); renderBag(); sfx('whack', 1, 1.9); toast('Your ' + INAME[k].toLowerCase() + (rankOf(now) > rankOf(u) ? ' is ' + rarityOf(now).n + ' now!' : ' hits harder now!')); again(); }, full ? 'Best' : '', rankOf(u))); }
@@ -84,7 +91,10 @@ function draw(n: LiveNpc, w: Work): void {
     if (w.job === 'merc') { const m = myMerc(), mine = isHired(n.id); list.append(row(ICON[w.wk] || '', mine ? 'Hired already' : 'Hire ' + n.d.name, w.hp + ' health, ' + w.dmg + ' damage, ' + (w.mins ? 'stays ' + w.mins + ' minutes' : 'stays until you say goodbye'), w.fee, 'Hire', () => { if (!pay(w.fee)) return; hire(n, w); closeModals(); }, mine ? 'With you' : '')); if (m && !mine) list.append(el('p', '', m.name + ' will go home if you hire ' + n.d.name + '.')); }
   }
   if (!list.childNodes.length) list.append(el('p', '', tab === 'sell' ? 'You have nothing they want to buy.' : 'Nothing for sale right now.'));
-  list.classList.toggle('few', list.querySelectorAll('.shrow').length < 3); c.append(list); box!.replaceChildren(c);
+  const all = tiles(), duo = el('div', 'shduo'), show = (t: HTMLElement) => { pick = t.dataset.key!; for (const q of all) { q.classList.toggle('on', q === t); q.setAttribute('aria-pressed', String(q === t)); } const old = duo.querySelector('.shbig'); if (old) old.replaceWith(cards.get(t)!); else duo.prepend(cards.get(t)!); };
+  for (const t of all) t.onclick = () => { sfx('tap', .6, 1.3); show(t); };
+  if (all.length) { duo.append(list); show(all.find(t => t.dataset.key === pick) || (pick ? all[Math.min(Math.max(at, 0), all.length - 1)] : all.find(t => !t.dataset.no)) || all[0]); if (all.length < 2) { duo.classList.add('one'); all[0].remove(); } c.append(duo); } else c.append(list);
+  box!.replaceChildren(c);
 }
 function buy(q: Ware, again: () => void): void {
   const [t, a, b] = q.k.split(':');
