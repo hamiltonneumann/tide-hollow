@@ -23,14 +23,14 @@ export const roomTrade = (o: AreaObj): Trade => (staff(o.i)[0]?.work?.job || tra
 export const shopName = (o: AreaObj): string => o.t || SHOPS[roomTrade(o)].sign;
 
 const keepers = (id: string): LiveNpc[] => npcs.filter(n => n.d.in === id);
-/** In through the door. then: once you're standing inside. */
-export function enterShop(o: AreaObj, then: () => void): void {
+/** In through the door. The loading screen has its name. */
+export function enterShop(o: AreaObj): void {
   if (game.indoor || !game.me || covered()) return; if (game.P.eq && game.P.eq !== 'camera') equip(null); closeMap(); toggleBag(false); doorSound();
   fadeSwap(() => {
     if (!AREA.on || !game.me || game.indoor || game.mode !== 'play') return; const me = game.me, s = o.s || 1; AREA.shop = o.i; showRoom(roomTrade(o), o.v || 'cosy');
     me.jy = 0; me.vy = 0; me.up = false; me.cl = undefined; me.c.climb = false;
     const cols = keepers(o.i).slice(0, KEEPERS.length).map(n => n.col).filter(Boolean); game.colliders.push(...cols);
-    moveIn({ shop: o.i, x: o.x, z: o.z, rot: o.r || 0, out: frontOf(o.k).stand * s, left: () => { AREA.shop = ''; hideRoom(); for (const c of cols) { const i = game.colliders.indexOf(c); if (i >= 0) game.colliders.splice(i, 1); } } }, SHOPR); then();
+    moveIn({ shop: o.i, x: o.x, z: o.z, rot: o.r || 0, out: frontOf(o.k).stand * s, left: () => { AREA.shop = ''; hideRoom(); for (const c of cols) { const i = game.colliders.indexOf(c); if (i >= 0) game.colliders.splice(i, 1); } } }, SHOPR);
   }, 'Stepping into ' + (o.t || 'the ' + SHOPS[roomTrade(o)].n.toLowerCase()) + '…');
 }
 export const shopTick = (): void => { if (AREA.shop) roomMoves(game.T); };

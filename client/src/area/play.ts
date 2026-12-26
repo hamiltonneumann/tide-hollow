@@ -115,7 +115,7 @@ export function areaTarget(): AreaTarget | null {
 function enter(o: AreaDoor | AreaObj, pressed: boolean): void {
   const shut = !isOpen(o); if (!tryLock(o, pressed)) return;
   const L = live.get(o.i); if (shut && L) showLock(L, false, true);
-  if ('look' in o) goThrough(o.to, o.col); else if (isShop(o)) enterShop(o, () => bigTitle(shopName(o))); else if (o.to) goThrough(o.to);
+  if ('look' in o) goThrough(o.to, o.col); else if (isShop(o)) enterShop(o); else if (o.to) goThrough(o.to);
 }
 export function areaAct(t: AreaTarget): void {
   if (t.act) t.act(); else if (t.npc) talkTo(t.npc); else if (t.door) enter(t.door, true); else if (t.way) enter(t.way, true);
