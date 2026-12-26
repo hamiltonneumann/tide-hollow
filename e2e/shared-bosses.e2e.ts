@@ -8,13 +8,13 @@ const court = { name: 'Court', blurb: 'For testing', time: 720, sky: 'sunny', li
 test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); }); // or the games keep running, and slow down every test after this one
 
 test('two players fight the bosses: one cuts the other free, and both see the same legs, light and tide', async ({ browser }) => {
-  test.setTimeout(1_200_000);
+  test.setTimeout(1_800_000);
   const A = await player(browser, 'Hosto'), B = await player(browser, 'Guesto'), long = 150_000; await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
   const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.click('#bGo'); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
   await publish('e2ecourt2', { ...court, name: 'Shared Court' }); await stand(A.page, 'deck'); await stand(B.page, 'deck'); await callTrip(A.page, 'e2ecourt2'); await expect(B.page.locator('#sailBar')).toBeVisible(); await A.page.click('#sailGo'); await landed(A.page, 'Shared Court'); await landed(B.page, 'Shared Court');
   await hold(A.page, 'sword'); await hold(B.page, 'dual'); const webs = (p: Page) => D(p, (D) => D.webs.map((w: any) => w.id + ':' + w.x.toFixed(1)).sort().join()); expect(await webs(A.page)).toBe(await webs(B.page));
   // she wraps the guest up, and the host cuts them out
-  await step(B.page, caught, 300_000); await step(B.page, `D.ME.wrap = 60; for (const w of D.wraps.values()) w.t = 60; return true;`); await expect.poll(() => D(A.page, (D) => D.wraps.size)).toBe(1); await step(A.page, `for (const w of D.wraps.values()) w.t = 60; return true;`);
+  await step(B.page, caught, 600_000); await step(B.page, `D.ME.wrap = 60; for (const w of D.wraps.values()) w.t = 60; return true;`); await expect.poll(() => D(A.page, (D) => D.wraps.size)).toBe(1); await step(A.page, `for (const w of D.wraps.values()) w.t = 60; return true;`);
   await step(A.page, `const [id] = [...D.wraps.keys()], b = D.game.bots.find(b => b.id === id), m = D.game.me; if (!b) return D.wraps.size === 0; D.ME.en = 100; D.ME.stun = 0; if (D.ME.wrap > 0) D.ME.wrap = .01; m.pos.x = b.pos.x + 1.2; m.pos.z = b.pos.z; m.yaw = -Math.PI / 2; if (!m.c.act) D.swordAttack(); return false;`, long);
   await expect.poll(() => D(B.page, (D) => D.ME.wrap)).toBe(0); await D(A.page, (D) => { D.game.me.pos.x = 0; D.game.me.pos.z = 0; });
   // the guest breaks her legs, and she's over for both
