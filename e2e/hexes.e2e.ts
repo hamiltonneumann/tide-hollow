@@ -46,6 +46,6 @@ test('two players: the tricks of the next four work for the one who joined, and 
   // the guest sends magic back: it stuns the Hexcowl for both, and hurts it once
   await hold(B.page, 'sword'); await D(B.page, (D) => { const m = D.game.me; m.pos.set(0, m.pos.y, 24); m.yaw = 0; }); for (const p of [A.page, B.page]) await D(p, (D) => { D.foes[2].yaw = Math.PI; });
   await frames(B.page, (D) => { const f = D.foes[2], m = D.game.me, b = D.bolts.find((b: any) => !b.back); if (Math.hypot(f.pos.x - m.pos.x, f.pos.z - m.pos.z) > 9) m.pos.set(f.pos.x, m.pos.y, f.pos.z - 6); D.ME.en = 100; D.ME.stun = 0; if (b && Math.hypot(b.x - m.pos.x, b.z - m.pos.z) < 3 && !m.c.act) D.swordAttack(); return f.b.open > 0; }, long);
-  await expect.poll(() => D(A.page, (D) => D.foes[2].b.open > 0)).toBe(true); const hp = (p: Page) => D(p, (D) => D.foes[2].hp as number); expect(await hp(B.page)).toBeLessThan(90); await expect(async () => expect(await hp(A.page)).toBe(await hp(B.page))).toPass({ timeout: 60_000 });
+  await expect.poll(() => D(A.page, (D) => D.foes[2].b.open > 0)).toBe(true); const hp = (p: Page) => D(p, (D) => D.foes[2].hp as number); await expect.poll(() => hp(B.page), { timeout: 60_000 }).toBeLessThan(90); /* the guest hears it's stunned first, and its health with the next update */ await expect(async () => expect(await hp(A.page)).toBe(await hp(B.page))).toPass({ timeout: 60_000 });
   expect(A.errors).toEqual([]); expect(B.errors).toEqual([]);
 });
