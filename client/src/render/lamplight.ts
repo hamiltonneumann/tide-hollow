@@ -29,11 +29,12 @@ vec3 lampLight(vec3 p,vec3 n){
   const L = THREE.ShaderLib as Record<string, THREE.Shader>, own = { uLampC: { value: colour }, uLampF: { value: from }, uLampAt: { value: at } };
   const { toon, lambert } = L; Object.assign(toon.uniforms, own); Object.assign(lambert.uniforms, own);
   toon.fragmentShader = toon.fragmentShader.replace('#include <common>', '#include <common>' + FN).replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse+=lampLight(geometry.position,geometry.normal)*diffuseColor.rgb;');
-  // plants work their light out at their points, not at every dot on the screen
+  // plants work their light out at their points, not at every dot on the screen. PI is as bright as the ground; they get some more, as light
+  // shines through leaves. It goes with the light from all around, which the moon's shadows leave alone
   lambert.vertexShader = lambert.vertexShader.replace('#include <common>', '#include <common>' + FN).replace('#include <lights_lambert_vertex>', `#include <lights_lambert_vertex>
-vLightFront+=PI*lampLight(geometry.position,geometry.normal);
+vIndirectFront+=4.4*lampLight(geometry.position,geometry.normal);
 #ifdef DOUBLE_SIDED
-vLightBack+=PI*lampLight(geometry.position,-geometry.normal);
+vIndirectBack+=4.4*lampLight(geometry.position,-geometry.normal);
 #endif`);
 }
 
