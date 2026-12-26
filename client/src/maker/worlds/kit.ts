@@ -270,7 +270,8 @@ export class World {
   }
   chest(x: number, z: number, coins: number, item = '', face?: P2): P2 { const [X, Z] = this.spot(x, z, .8), r = face ? Math.atan2(face[0] - X, face[1] - Z) : 0; this.chests.push({ i: this.nid(), x: X, z: Z, r: r2(r), coins, item }); this.box({ x: X, z: Z, r: 0, hw: .7, hd: .6 }); this.clear(X, Z, 1.6); return [X, Z]; }
   title(text: string, x: number, z: number, rad: number): void { this.zones.push({ i: this.nid(), x, z, rad: Math.min(20, rad), k: 'title', text }); }
-  spring(x: number, z: number, rad = 2.4): void { const [X, Z] = this.spot(x, z, 1); this.zones.push({ i: this.nid(), x: X, z: Z, rad, k: 'heal', text: '' }); this.clear(X, Z, rad); }
+  /** One thing standing in a little open ground. */
+  glade(k: string, x: number, z: number, rad = 2.4): void { const [X, Z] = this.spot(x, z, 1); this.put(k, X, Z); this.clear(X, Z, rad); }
   sign(t: string, x: number, z: number, face: P2): void { const [X, Z] = this.spot(x, z, .5, true); this.put('sign', X, Z, { t, r: Math.atan2(face[0] - X, face[1] - Z) }); }
 
   /** A shop put exactly here with its keeper inside, for places too wild to find a home to turn into one. */
