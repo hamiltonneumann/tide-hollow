@@ -41,6 +41,7 @@ import { getOut, rideAct, rideMe, riding } from '../area/boats';
 import { talkVillager, villagerNear } from '../town/villagers';
 import { keeperLabel, keeperNear, serve } from '../town/village';
 import { areaTarget, areaAct } from '../area/play';
+import { meet, wildLabel, wildNear } from './wild';
 
 /* ---------- player ---------- */
 /* the world is a grid of 1 m cells: trees take a cell, a house takes 4 by 4 */
@@ -130,6 +131,7 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
  if(game.indoor){target=null;act.classList.add('hide');return}
  {const d=homeDoorNear();if(d){target={door:true,h:d};act.textContent=k+(d.npc==='bank'?'enter the bank':'enter home');act.classList.remove('hide');return}}
  if(mailbox&&!mailbox.off&&Math.hypot(mailbox.x-game.me!.pos.x,mailbox.z-game.me!.pos.z)<2.3){target=mailbox;act.textContent=k+'check mail';act.classList.remove('hide');return}
+ {const w=wildNear();if(w){target={wild:w,nohit:true};act.textContent=k+wildLabel(w);act.classList.remove('hide');return}}
  let best=null,bd=2.6;for(const g of signs){const d=Math.hypot(g.x-game.me!.pos.x,g.z-game.me!.pos.z);if(d<bd){bd=d;best=g}}
  if(!best){bd=2.6;for(const t of game.trees){const d=Math.hypot(t.x-game.me!.pos.x,t.z-game.me!.pos.z);if(d<bd){bd=d;best=t}}}
  target=best;if(best){act.textContent=k+(best.sign?'edit or remove sign':game.P.eq==='axe'?'whack tree':'shake tree');act.classList.remove('hide')}
@@ -137,11 +139,12 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
 $('#act').addEventListener('click',()=>doAction());
 export function shakeTree(t: any){t.shake=.6}
 export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;if(missionOn()){talkThomas();return}if(game.hall)return;if(game.hp){hpConfirm();return}if(game.mapOpen){closeMap();return}if(riding()){rideAct();return}
- if(swordAction(!!(target&&(target.area||target.vil||!target.nohit&&!target.sign&&(target.cat||target.door||target.townhall||target.mail||target.seat||target.stand||target.board||target.desk||target.bank)))))return;/* sword out: the action button swings it */
+ if(swordAction(!!(target&&(target.area||target.vil||target.wild||!target.nohit&&!target.sign&&(target.cat||target.door||target.townhall||target.mail||target.seat||target.stand||target.board||target.desk||target.bank)))))return;/* sword out: the action button swings it */
  if(target&&target.area){areaAct(target);return}
  if(target&&target.keeper&&game.P.eq!=='camera'){serve();return}
  if(target&&target.vil&&game.P.eq!=='camera'){talkVillager(target.vil);return}
  {const dp=nearDrop();if(dp&&!(game.P.eq==='camera'&&game.me.c.camT>2.1)){pickUp(dp);return}}/* camera held but not raised still picks things up */
+ if(target&&target.wild&&game.P.eq!=='camera'){meet(target.wild);return}
  if(poleOf(game.P.eq)&&!game.indoor){fishAct();return}/* a pole in your hands: cast, hook, reel in */
  if(game.P.eq==='camera'){snap();return}
  if(game.P.eq==='fruit'&&!(target&&(target.door||target.townhall||target.mail||target.seat||target.stand))){eatFruit();return}/* holding fruit: eat one */

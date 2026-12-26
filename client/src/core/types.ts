@@ -2,6 +2,7 @@
 import type * as THREE from 'three';
 import type { Villager, Want, Trade, ShopLook } from './villagers';
 import type { Painted } from './painted';
+import type { Met, Pet } from './wild';
 
 /** A built character: the scene group, rig, parts and per-frame animation state (entities/character.ts buildChar).
  *  It carries many animation fields set from several modules, so only the common ones are named. */
@@ -128,6 +129,9 @@ export interface Profile extends Kit {
   maps?: Record<string, Painted>;
   /** player traits: skill points spent on each (hp, str, dex, acc, luck), for good */
   tr?: Record<string, number>;
+  /** The animal that follows you, on every island, and how far you've got with today's wild ones (core/wild.ts). */
+  pet?: Pet | null;
+  met?: Met;
   /** lifetime totals over all your islands (core/deeds.ts) */
   life?: Record<string, number>;
 }
