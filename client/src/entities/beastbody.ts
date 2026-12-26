@@ -156,6 +156,47 @@ function grumbolt(): THREE.Group {
 }
 const W2 = '#6b4630';
 
+/* ---------- Queen Silkmaw ---------- */
+function silkmaw(): THREE.Group {
+  const C = '#5a3a72', D = '#432a58', Y = '#ffb84a', g = G(null), b = G(g, 0, 1.55, 0, 'b'), ab = G(b, 0, .35, -1.25, 'ab'); ab.rotation.x = -.18; ball(ab, C, 0, .35, 0, 1.15, 1.02, 1.3);
+  for (const [y, z, sx, sz] of [[1.28, .25, .3, .24], [1.36, -.2, .42, .28], [1.2, -.68, .28, .26]]) ball(ab, Y, 0, y, z, sx, .1, sz, false).rotation.x = z * -.55;
+  for (const e of [-1, 1]) for (const [y, z, s] of [[.85, .5, .17], [.75, -.1, .2], [.7, -.65, .15]]) ball(ab, '#8f5fa8', e * .93, y, z, s * .6, s, s, false);
+  cone(ab, D, 0, .2, -1.35, .2, .4).rotation.x = -PI / 2; ball(ab, '#d9b7e6', 0, -.42, .1, .8, .32, .95); ball(b, C, 0, .1, .15, .72, .56, .75); ball(b, '#d9b7e6', 0, -.28, .15, .5, .24, .52);
+  const hd = G(b, 0, .12, .88, 'hd'); ball(hd, C, 0, 0, 0, .56, .5, .46);
+  for (const [x, y, z, r] of [[.2, .06, .4, .15], [.42, .2, .24, .095], [.18, .33, .3, .08]]) for (const e of [-1, 1]) { ball(hd, INK, e * x, y, z, r, r * 1.1, r * .6, false); ball(hd, glow('#ff5b6b'), e * x, y, z + r * .42, r * .55, r * .62, r * .3, false); ball(hd, glow('#ffffff'), e * x + r * .2, y + r * .3, z + r * .68, r * .18, r * .2, r * .1, false); }
+  [-1, 1].forEach((e, i) => { const p = G(hd, e * .17, -.25, .33, 'fang' + i); ball(p, D, 0, -.05, .05, .14, .17, .14); cone(p, '#fffaf0', 0, -.33, .08, .075, .42, 9).rotation.x = PI - .15; });
+  const cr = G(hd, 0, .46, -.05); cr.rotation.x = -.15; cyl(cr, '#ffc93c', 0, 0, 0, .3, .27, .13); for (let i = 0; i < 6; i++) { const a = i / 6 * PI * 2; cone(cr, '#ffc93c', sin(a) * .27, .16, cos(a) * .27, .075, .24, 6); } ball(cr, '#ff5b6b', 0, 0, .29, .055, .055, .03, false);
+  [-1, 1].forEach((e, s) => { for (let i = 0; i < 4; i++) {
+    const p = G(b, e * .5, .1, .5 - i * .28, 'l' + (s * 4 + i)), L = i === 0 || i === 3 ? 1.12 : 1; p.rotation.y = -e * [.85, .3, -.25, -.75][i]; bone(p, [0, 0, 0], [e * .95 * L, .95, 0], .11, C);
+    const kn = G(p, e * .95 * L, .95, 0, 'k' + (s * 4 + i)); bone(kn, [0, 0, 0], [e * .75 * L, -1, 0], .09, D); bone(kn, [e * .75 * L, -1, 0], [e * .95 * L, -2.5, 0], .065, C); ring(kn, Y, e * .36 * L, -.48, 0, .115, .04, 14).rotation.set(PI / 2, 0, e * .6);
+  } });
+  return g;
+}
+
+/* ---------- The Hollow ---------- */
+/** The three colours of its light: red, gold, blue. */
+export const LAMP_COL = ['#ff5a48', '#ffc93c', '#4fb4ff'];
+function hollow(): THREE.Group {
+  const W = '#a87f5a', D = '#7d5a40', L = '#c9a37a', K = '#3a3148', g = G(null), b = G(g, 0, 2.5, 0, 'b');
+  // the ribs: bent driftwood round an empty chest with a lantern in it
+  for (let i = 0; i < 5; i++) for (const e of [-1, 1]) { const y = .25 + i * .42, r = [.75, .95, 1.1, 1.18, 1.05][i]; tube(b, i % 2 ? W : L, [[0, y - .05, -.75], [e * r * .8, y + .05, -.55], [e * r * 1.05, y + .06, .1], [e * r * .85, y - .06, .62], [e * r * .5, y - .14, .84]], .1); }
+  tube(b, D, [[0, -.3, -.6], [0, .8, -.85], [0, 1.8, -.75], [0, 2.4, -.3]], .2); const lan = G(b, 0, 1, 0); cyl(lan, K, 0, .54, 0, .18, .46, .16); cyl(lan, K, 0, -.52, 0, .46, .4, .12); for (let i = 0; i < 4; i++) { const a = i / 4 * PI * 2 + .78; cyl(lan, K, sin(a) * .46, 0, cos(a) * .46, .025, .025, .95); } cyl(lan, K, 0, .8, 0, .02, .02, .7);
+  LAMP_COL.forEach((c, i) => { const q = G(b, 0, 1, 0, 'lamp' + i); ball(q, glow(c), 0, 0, 0, .42, .48, .42, false); ball(q, glow(c, .3), 0, 0, 0, .74, .8, .74, false); });
+  ball(b, D, 0, -.15, -.05, .78, .34, .6); for (const e of [-1, 1]) box(b, e < 0 ? W : L, e * .95, 2.2, -.1, 1.3, .42, .8, true).rotation.z = -e * .32;
+  const hd = G(b, 0, 2.75, .25, 'hd'); cyl(hd, W, 0, .25, 0, .5, .62, 1.05, true, 9); cyl(hd, D, 0, .8, 0, .52, .52, .1, true, 9);
+  for (const e of [-1, 1]) { ball(hd, INK, e * .24, .32, .47, .16, .19, .12, false); ball(hd, glow('#ffd45e'), e * .24, .3, .56, .075, .09, .05, false); box(hd, D, e * .26, .57, .52, .42, .11, .14, true).rotation.z = e * .32; tube(hd, L, [[e * .35, .75, -.05], [e * .75, 1.15, -.1], [e * .85, 1.65, .05]], .09); tube(hd, L, [[e * .72, 1.12, -.1], [e * 1.1, 1.25, 0], [e * 1.3, 1.55, .05]], .065); }
+  const mo = G(hd, 0, -.05, .5, 'mouth'); ball(mo, INK, 0, 0, .04, .3, .11, .09, false); for (let i = -1; i <= 1; i++) box(mo, '#fff2cf', i * .17, .05, .12, .09, .12, .06);
+  // kelp and barnacles
+  ([[b, -1.35, 2.05, .3, 5], [b, 1.2, 2.05, .35, 6], [b, -.7, 2.1, .42, 4], [hd, .5, .7, .2, 4], [b, .7, 2, -.5, 5]] as [THREE.Group, number, number, number, number][]).forEach(([p, x, y, z, n], j) => { for (let i = 0; i < n; i++) ball(p, '#3f9a6a', x + sin(i * 1.1 + j) * .04, y - .12 - i * .24, z, .09 - i * .008, .17, .05); });
+  for (const [x, y, z, s] of [[-1.3, 2.42, .2, .15], [-1.05, 2.4, .28, .11], [1.5, 2.2, .2, .13]]) cone(b, '#fff7e8', x, y + .06, z, s, s * 1.4, 8);
+  [-1, 1].forEach((e, i) => {
+    const s = G(b, e * 1.6, 2.05, 0, 'a' + i); cyl(s, W, 0, -.65, 0, .24, .2, 1.4, true, 8); const el = G(s, 0, -1.35, 0, 'e' + i); ball(el, D, 0, 0, 0, .27); cyl(el, L, 0, -.65, 0, .26, .36, 1.3, true, 8); ball(el, D, 0, -1.45, 0, .48, .42, .48); for (let k = 0; k < 4; k++) cyl(el, W, -.33 + k * .22, -1.71, .3, .1, .08, .44, true, 7).rotation.x = -.5;
+    if (i) tube(el, '#d8c39a', [[-.32, -.4, .1], [0, -.5, .36], [.33, -.6, .08], [0, -.7, -.33], [-.33, -.8, .06], [0, -.9, .38]], .045); else ring(el, '#e8433f', 0, -.75, 0, .36, .07).rotation.x = PI / 2;
+    const p = G(g, e * .55, 2.3, -.05, 'l' + i); cyl(p, W, 0, -.55, 0, .3, .26, 1.2, true, 8); ball(p, D, 0, -1.12, .03, .29); cyl(p, L, 0, -1.65, 0, .27, .4, 1.1, true, 8); ball(p, D, 0, -2.15, .2, .46, .2, .62);
+  });
+  return g;
+}
+
 /* ---------- joining the pieces, and copies ---------- */
 const flat = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true });
 interface Made { g: THREE.Group; bits: { g: THREE.BufferGeometry; m: THREE.Material; at: string; M: THREE.Matrix4; r: number }[] }
@@ -186,7 +227,7 @@ function fuse(g: THREE.Group): Made {
 const made = new Map<string, Made>();
 function template(k: BeastKind, part: BeastPart): Made {
   const id = k + (part === 'mini' ? '' : part); let t = made.get(id); if (t) return t;
-  t = fuse({ puddlet, bones, grubbin: () => grubbin(part !== 'sack'), capling: () => capling(part === 'orange' ? '#ff9f43' : part === 'gold' ? '#ffc93c' : '#e8504a', !part), stonewing, hexcowl, grumbolt }[k]());
+  t = fuse({ puddlet, bones, grubbin: () => grubbin(part !== 'sack'), capling: () => capling(part === 'orange' ? '#ff9f43' : part === 'gold' ? '#ffc93c' : '#e8504a', !part), stonewing, hexcowl, grumbolt, silkmaw, hollow }[k]());
   if (k === 'puddlet') { // water bursts into drops, and out rolls the pearl
     const at = (x: number, y: number, z: number, s: number) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(s, s, s)); t.bits = [{ g: SPH, m: tm('#fff3f8'), at: 'b', M: at(0, .3, 0, .165), r: .17 }];
     for (let i = 0; i < 16; i++) { const a = i * 2.4, s = .07 + i % 4 * .035; t.bits.push({ g: SPH, m: tm(['#5fd6f0', '#1b9fd0', '#bff4ff'][i % 3]), at: 'b', M: at(sin(a) * .4, .15 + i * .045, cos(a) * .4, s), r: s }); }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BEASTS, QUAKE, beastDmg, beastFate, grabs, HEAP, isBeast, MINI, partOf, SACK, type BeastKind } from '../src/core/beasts';
+import { BEASTS, QUAKE, beastDmg, beastFate, grabs, HEAP, isBeast, lampOf, QUEEN, stageOf, MINI, partOf, SACK, type BeastKind } from '../src/core/beasts';
 import { ENEMIES, tidyDoc, tidyFoe, startDoc } from '../src/area/doc';
 import { findOf } from '../src/core/finds';
 
@@ -27,5 +27,10 @@ describe('Rattlebones, Puddlets and Grubbins', () => {
   it('a Stonewing is nearly safe as stone, and soft once it has dropped; a greatsword cracks it either way', () => {
     const at = (wk: string, how: '' | 'down' | 'stone') => beastDmg('stonewing', wk, 20, 150, 150, how); expect(at('sword', 'stone')).toBe(6); expect(at('greatsword', 'stone')).toBe(20); expect(at('sword', 'down')).toBe(30); expect(at('greatsword', 'down')).toBe(50); expect(at('sword', '')).toBe(20); expect(beastDmg('stonewing', 'dagger', 1, 9, 150, 'stone')).toBe(1);
   });
-  it('every one of them can be beaten with any weapon', () => { for (const k of kinds) for (const wk of ['sword', 'katana', 'greatsword', 'cutlass', 'dual', 'dagger', 'bow']) for (const how of ['', 'down', 'stone'] as const) expect(beastDmg(k, wk, 5, 30, 200, how)).toBeGreaterThan(0); expect(QUAKE.club).toBeGreaterThan(0); });
+  it('Queen Silkmaw is soft once she is down, and The Hollow goes by the colour of its light', () => {
+    expect(beastDmg('silkmaw', 'sword', 20, 900, 900, 'down')).toBeGreaterThan(beastDmg('silkmaw', 'sword', 20, 900, 900) * 2); expect(QUEEN.leg * QUEEN.legs).toBeLessThan(.4); // she falls more than once in a fight
+    expect(['greatsword', 'katana', 'sword', 'cutlass', 'dual', 'dagger', 'bow'].map(lampOf)).toEqual([0, 0, 1, 1, 1, 1, 2]); expect(beastDmg('hollow', 'bow', 20, 900, 1500, 'lit')).toBe(30); expect(beastDmg('hollow', 'bow', 20, 900, 1500, 'dim')).toBe(7);
+    expect([1500, 1001, 1000, 501, 500, 1].map(h => stageOf(h, 1500))).toEqual([1, 1, 2, 2, 3, 3]);
+  });
+  it('every one of them can be beaten with any weapon', () => { for (const k of kinds) for (const wk of ['sword', 'katana', 'greatsword', 'cutlass', 'dual', 'dagger', 'bow']) for (const how of ['', 'down', 'stone', 'lit', 'dim'] as const) expect(beastDmg(k, wk, 5, 30, 200, how)).toBeGreaterThan(0); expect(QUAKE.club).toBeGreaterThan(0); });
 });

@@ -90,6 +90,47 @@ test('Caplings, a Stonewing, a Hexcowl and Grumbolt each have a trick too', asyn
   expect(errors).toEqual([]);
 });
 
+const court = { name: 'Court', blurb: 'For testing', time: 720, sky: 'sunny', listed: true, start: { x: 0, z: 0, r: 0 }, objs: [], foes: [{ i: 'queen001', k: 'silkmaw', n: 1, rad: 0, hp: 900, see: 10, x: 28, z: 0, coin: 0 }, { i: 'giant001', k: 'hollow', n: 1, rad: 0, hp: 1500, see: 11, x: -28, z: 0, coin: 0 }] };
+/** Stands near one of them, facing it, unhurt and full of energy. Goes in front of what a frames() step does. */
+const near = (i: number, far: number) => `const f = D.foes[${i}], m = D.game.me, ME = D.ME; ME.en = 100; ME.stun = 0; { const dx = m.pos.x - f.pos.x, dz = m.pos.z - f.pos.z, d = Math.hypot(dx, dz) || 1; if (d > ${far} + .6 || d < ${far} - .8) { m.pos.x = f.pos.x + dx / d * ${far}; m.pos.z = f.pos.z + dz / d * ${far}; } m.yaw = Math.atan2(f.pos.x - m.pos.x, f.pos.z - m.pos.z); }`;
+const step = (p: Page, code: string, ms?: number) => frames(p, new Function('D', code) as any, ms);
+
+test('Queen Silkmaw: webs, a wrapping, a drop from above, and legs that break', async ({ browser }) => {
+  test.setTimeout(400_000);
+  const { page, errors } = await player(browser, 'Seeker'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  await publish('e2ecourt', court); await callTrip(page, 'e2ecourt'); await landed(page, 'Court'); await hold(page, 'dual');
+  expect(await D(page, (D) => D.webs.length)).toBe(8);
+  // a web slows you, she feels you on it, and a swing cuts it
+  await step(page, `const w = D.webs[7], m = D.game.me; m.pos.x = w.x; m.pos.z = w.z; return D.ME.web > 0 && D.foes[0].st === 'fight';`); await shot(page, 'web');
+  await step(page, `const m = D.game.me, w = D.webs.find(w => w.id === 8); if (!w) return true; D.ME.en = 100; D.ME.stun = 0; m.pos.x = w.x + 1; m.pos.z = w.z; m.yaw = -Math.PI / 2; if (!m.c.act) D.swordAttack(); return false;`);
+  // caught in one she spits, or under her when she drops, you're wrapped up until you've wriggled free
+  await step(page, near(0, 7) + `return ME.wrap > 0;`, 90_000); expect(await D(page, (D) => D.wraps.size)).toBe(1); await page.waitForTimeout(250); await shot(page, 'wrapped');
+  await step(page, `D.swordAttack(); return D.ME.wrap <= 0;`); await expect.poll(() => D(page, (D) => D.wraps.size), { timeout: 2000 }).toBe(0);
+  await step(page, near(0, 7) + `return f.c.act && f.c.act.k === 'b:climb' && f.c.act.t > 1.9;`, 90_000); await shot(page, 'climb');
+  // four broken legs and she's over
+  await step(page, near(0, 2.6) + `if (!m.c.act) D.swordAttack(); return f.b.legs === 2;`, 90_000); await shot(page, 'legs');
+  await step(page, near(0, 2.6) + `if (!m.c.act) D.swordAttack(); return f.b.open > 0;`, 90_000); const hp = await D(page, (D) => D.foes[0].hp); await page.waitForTimeout(700); await shot(page, 'fallen');
+  await D(page, (D) => { D.foes[0].hp = 30; }); await step(page, near(0, 2.6) + `if (!m.c.act) D.swordAttack(); return f.st === 'dead';`); expect(hp).toBeLessThan(900);
+  await expect.poll(() => D(page, (D) => [...D.game.drops].some((d: any) => d.lv >= 2))).toBe(true); expect(errors).toEqual([]);
+});
+
+test('The Hollow: a light that says what hurts it, a slam, the tide, and a storm', async ({ browser }) => {
+  test.setTimeout(400_000);
+  const { page, errors } = await player(browser, 'Seeker'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  await publish('e2ecourt', court); await callTrip(page, 'e2ecourt'); await landed(page, 'Court'); await hold(page, 'sword');
+  await D(page, (D) => { D.game.me.pos.x = -19; D.game.me.pos.z = 0; }); await step(page, near(1, 6) + `f.yaw = f.st === 'idle' ? Math.PI / 2 : f.yaw; return f.c.act && f.c.act.k === 'b:slam' && f.c.act.t > .8;`); await shot(page, 'slam');
+  // the right colour does over four times what the wrong one does
+  const blow = async (lamp: number) => { await step(page, `const f = D.foes[1]; f.b.lamp = ${lamp}; f.b.lampT = 60; window.was = f.hp; return true;`); await step(page, near(1, 2.4) + `if (!m.c.act) D.swordAttack(); return f.hp < window.was;`); return D(page, (D) => (window as any).was - D.foes[1].hp) as Promise<number>; };
+  const dim = await blow(0), lit = await blow(1); expect(lit).toBeGreaterThan(dim * 2);
+  // the second stage: the water costs you energy, a plank keeps you out of it
+  await D(page, (D) => { D.foes[1].hp = 900; }); await step(page, `return D.tides.length && D.tides[0].k >= 1;`); await step(page, `const t = D.tides[0], m = D.game.me; m.pos.x = t.f.home.x + 11.8; m.pos.z = t.f.home.z; return D.ME.wet > 0;`); await shot(page, 'tide');
+  await step(page, `const t = D.tides[0], m = D.game.me, r = t.rafts.find(r => r.down <= 0); m.pos.x = r.x; m.pos.z = r.z; return D.ME.wet <= 0;`); await shot(page, 'plank');
+  // the last: a storm, and creatures you've met
+  await D(page, (D) => { D.foes[1].hp = 450; }); await step(page, `D.game.me.pos.x = D.foes[1].home.x + 10; D.game.me.pos.z = D.foes[1].home.z; return D.foes[1].b.kids.every(i => D.foes[i].st !== 'dead');`, 90_000); await page.waitForTimeout(1200); await shot(page, 'storm'); expect(await D(page, (D) => D.AREA.storm)).toBe(true);
+  await D(page, (D) => { D.foes[1].hp = 5; D.foes[1].b.lamp = 1; }); await step(page, near(1, 2.4) + `if (!m.c.act) D.swordAttack(); return f.st === 'dead';`); await expect.poll(() => D(page, (D) => D.foes[1].b.kids.every((i: number) => D.foes[i].st === 'dead') && !D.AREA.storm)).toBe(true);
+  await expect.poll(() => D(page, (D) => [...D.game.drops].some((d: any) => d.lv === 3))).toBe(true); expect(errors).toEqual([]);
+});
+
 test('two players fight the same new enemies', async ({ browser }) => {
   test.setTimeout(600_000);
   const A = await player(browser, 'Hosto'), B = await player(browser, 'Guesto'); await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
@@ -124,5 +165,23 @@ test('two players: the tricks of the next four work for the one who joined, and 
   await hold(B.page, 'sword'); await D(B.page, (D) => { const m = D.game.me; m.pos.set(0, m.pos.y, 24); m.yaw = 0; });
   await frames(B.page, (D) => { const f = D.foes[2], m = D.game.me, b = D.bolts.find((b: any) => !b.back); if (Math.hypot(f.pos.x - m.pos.x, f.pos.z - m.pos.z) > 9) m.pos.set(f.pos.x, m.pos.y, f.pos.z - 6); D.ME.en = 100; D.ME.stun = 0; if (b && Math.hypot(b.x - m.pos.x, b.z - m.pos.z) < 3 && !m.c.act) D.swordAttack(); return f.b.open > 0; }, long);
   await expect.poll(() => D(A.page, (D) => D.foes[2].b.open > 0)).toBe(true); const hp = (p: Page) => D(p, (D) => D.foes[2].hp as number); expect(await hp(B.page)).toBeLessThan(90); await expect(async () => expect(await hp(A.page)).toBe(await hp(B.page))).toPass({ timeout: 10_000 });
+  expect(A.errors).toEqual([]); expect(B.errors).toEqual([]);
+});
+
+test('two players fight the bosses: one cuts the other free, and both see the same legs, light and tide', async ({ browser }) => {
+  test.setTimeout(600_000);
+  const A = await player(browser, 'Hosto'), B = await player(browser, 'Guesto'), long = 150_000; await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
+  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.click('#bGo'); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
+  await publish('e2ecourt2', { ...court, name: 'Shared Court' }); await stand(A.page, 'deck'); await stand(B.page, 'deck'); await callTrip(A.page, 'e2ecourt2'); await expect(B.page.locator('#sailBar')).toBeVisible(); await A.page.click('#sailGo'); await landed(A.page, 'Shared Court'); await landed(B.page, 'Shared Court');
+  await hold(A.page, 'sword'); await hold(B.page, 'dual'); const webs = (p: Page) => D(p, (D) => D.webs.map((w: any) => w.id + ':' + w.x.toFixed(1)).sort().join()); expect(await webs(A.page)).toBe(await webs(B.page));
+  // she wraps the guest up, and the host cuts them out
+  await step(B.page, near(0, 7) + `return ME.wrap > 0;`, long); await step(B.page, `D.ME.wrap = 60; for (const w of D.wraps.values()) w.t = 60; return true;`); await expect.poll(() => D(A.page, (D) => D.wraps.size)).toBe(1); await step(A.page, `for (const w of D.wraps.values()) w.t = 60; return true;`);
+  await step(A.page, `const [id] = [...D.wraps.keys()], b = D.game.bots.find(b => b.id === id), m = D.game.me; if (!b) return D.wraps.size === 0; D.ME.en = 100; D.ME.stun = 0; if (D.ME.wrap > 0) D.ME.wrap = .01; m.pos.x = b.pos.x + 1.2; m.pos.z = b.pos.z; m.yaw = -Math.PI / 2; if (!m.c.act) D.swordAttack(); return false;`, long);
+  await expect.poll(() => D(B.page, (D) => D.ME.wrap)).toBe(0); await D(A.page, (D) => { D.game.me.pos.x = 0; D.game.me.pos.z = 0; });
+  // the guest breaks her legs, and she's over for both
+  await step(B.page, near(0, 2.6) + `if (!m.c.act) D.swordAttack(); return f.b.open > 0;`, long); expect(await D(A.page, (D) => [D.foes[0].b.legs, D.foes[0].b.open > 0].join())).toBe('4,true');
+  // The Hollow, for the guest alone: the light and the tide are the same for both
+  await D(A.page, (D) => { D.foes[1].hp = 990; }); await step(B.page, `D.game.me.pos.x = D.foes[1].pos.x + 6; D.game.me.pos.z = D.foes[1].pos.z; if (D.foes[1].st === 'idle') return false; return true;`, 1).catch(() => {}); await D(A.page, (D) => { D.foes[1].yaw = Math.PI / 2; });
+  await hold(B.page, 'sword'); await step(B.page, near(1, 2.4) + `if (!m.c.act) D.swordAttack(); return D.tides.length > 0 && D.tides[0].k >= 1;`, long); expect(await D(A.page, (D) => D.tides.length)).toBe(1); await expect(async () => expect(await D(A.page, (D) => D.foes[1].b.lamp)).toBe(await D(B.page, (D) => D.foes[1].b.lamp))).toPass({ timeout: 5000 });
   expect(A.errors).toEqual([]); expect(B.errors).toEqual([]);
 });

@@ -11,6 +11,7 @@ import { groundY } from '../world/terrain';
 import { inPeace } from '../area/state';
 import { sfx, sfxVol, rr } from '../audio/sound';
 import { addPart, puff, spark } from './critters';
+import { bossTick, clearBosses } from './bossmagic';
 import { boltHit, combat, hurtMe, isHost, mySwinging, popText, send, visible, type Foe } from './combat';
 
 const ang = (a: number) => Math.atan2(Math.sin(a), Math.cos(a)), hear = (x: number, z: number) => Math.max(.3, sfxVol(x, z));
@@ -82,5 +83,5 @@ function waveTick(dt: number): void {
   }
 }
 
-export function magicTick(dt: number): void { cloudTick(dt); boltTick(dt); waveTick(dt); }
-export function clearMagic(): void { for (const c of clouds) scene.remove(c.g); for (const b of bolts) scene.remove(b.g); for (const w of waves) scene.remove(w.m); clouds.length = bolts.length = waves.length = 0; combat.ME.dizzy = 0; }
+export function magicTick(dt: number): void { cloudTick(dt); boltTick(dt); waveTick(dt); bossTick(dt); }
+export function clearMagic(): void { for (const c of clouds) scene.remove(c.g); for (const b of bolts) scene.remove(b.g); for (const w of waves) scene.remove(w.m); clouds.length = bolts.length = waves.length = 0; combat.ME.dizzy = 0; clearBosses(); }

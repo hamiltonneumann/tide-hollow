@@ -50,9 +50,10 @@ import { INAME } from '../ui/icons';
 import { DROP_ODDS, foeRank, rankOf, rarityOf, upsOf } from '../core/rarity';
 import { legs, UP_STEP, type Stop } from '../area/jobs';
 import { mercTargets, mercHit } from '../area/merc';
-import { beastDmg, beastFate, BEASTS, BOLT, CLOUD, HEAP, isBeast, partOf, type BeastPart } from '../core/beasts';
-import { beastEv, beastFight, beastGone, beastHow, beastHurt, beastPose, beastWaits, endBeast, heapTick, hopping, lidRing, lidUp, makeBeast, miniOf, resetBeast, type Beast } from './beasts';
+import { beastDmg, beastFate, BEASTS, BOLT, CALLS, CLOUD, HEAP, isBeast, partOf, type BeastPart } from '../core/beasts';
+import { beastEv, beastFight, beastGone, beastHow, beastHurt, beastPose, beastWaits, endBeast, heapTick, callOf, hopping, lidRing, lidUp, makeBeast, miniOf, resetBeast, type Beast } from './beasts';
 import { bolts, clearMagic, incoming, magicTick } from './beastmagic';
+import { layWebs, tides, webs, wraps, wrapped, wriggle } from './bossmagic';
 import { TOD, WX } from '../world/sky';
 import { fireflies } from '../world/fireflies';
 import { lampsLit } from '../world/lamplight';
@@ -106,7 +107,7 @@ export const foes: Foe[]=[];
 export const folk: Foe[]=[];
 const hittable=()=>folk.length?[...foes,...folk]:foes;
 let campOf: string|null=null;
-export const ME={/* seconds left of a Capling's cloud: your controls are turned around */dizzy:0,feast:0,/* seconds of a good meal left: swings are free */tt:0,/** what's landing: swing 1 to 3, or 4 for the jump attack */move:0,en:TUNE.enMax,enT:0,tired:false,wasTired:false,stun:0,hold:false,holdAt:0,exT:0,guard:false,pend:false,guarded:false,aiming:false,bowT:0,lowOn:false,lowWalk:0,combo:0,out:99,ko:0,lunge:null as null|{x:number;z:number;t:number;then?:()=>void;f?:Foe},lockF:null as null|Foe,slam:false,kb:{x:0,z:0}};
+export const ME={/* seconds left of a Capling's cloud: your controls are turned around */dizzy:0,/** seconds left on one of Queen Silkmaw's webs, wrapped up in it, and standing in The Hollow's tide */web:0,wrap:0,wet:0,feast:0,/* seconds of a good meal left: swings are free */tt:0,/** what's landing: swing 1 to 3, or 4 for the jump attack */move:0,en:TUNE.enMax,enT:0,tired:false,wasTired:false,stun:0,hold:false,holdAt:0,exT:0,guard:false,pend:false,guarded:false,aiming:false,bowT:0,lowOn:false,lowWalk:0,combo:0,out:99,ko:0,lunge:null as null|{x:number;z:number;t:number;then?:()=>void;f?:Foe},lockF:null as null|Foe,slam:false,kb:{x:0,z:0}};
 export const combat={hitstop:0,ME};
 /** Sailor Sam while he's teaching you (world/duel.ts): hitting him doesn't wear your weapon out, and you tire as you would in a real fight. */
 export const SPAR={f:null as Foe|null,/** his energy lesson: nothing comes back until you've used it all up, so even slow swings get there */drain:false};
@@ -233,6 +234,7 @@ function nearestFoe(R: number){const me=game.me!;const L=ME.lockF;if(L&&L.st!=='
 /** Exhausted: no swings and no jumps until the energy is back (said once, when it happens; extra taps stay quiet). */
 export function tooTired(){return !!(ME.tired&&game.me)}
 export function swordAttack(){const me=game.me!,c=me.c;if(!c.swD){drawSword();return}
+ if(ME.wrap>0){wriggle();return}
  if(tooTired()||ME.stun>0)return;
  if(ME.lunge&&ME.lunge.then)return;/* already dashing in to swing */
  if(ME.slam)return;
@@ -323,7 +325,7 @@ function landHit(f: Foe,base: number,ux: number,uz: number,heavy: boolean,sneakX
  const wk=ranged?'bow':game.me!.c.wk||'sword',up=upsOf(game.P.up,wk);/* a blacksmith's work */
  let dmg=Math.round(base*(1+UP_STEP*up))+TUNE.str*tr('str')+Math.floor(Math.random()*4),kind=0;if(sneak){dmg=Math.round(dmg*sneakX);kind=1}
  else if(Math.random()<Math.min(TUNE.critMax,TUNE.accCrit*tr('acc'))){dmg=Math.round(dmg*TUNE.critX);kind=2}/* ACCURACY: a critical hit */
- if(f.b)dmg=beastDmg(f.b.k,wk,dmg,f.hp,f.o.hp,beastHow(f));
+ if(f.b)dmg=beastDmg(f.b.k,wk,dmg,f.hp,f.o.hp,beastHow(f,wk));
  hurtFx(f,dmg,ux,uz,kind);if(kind)critFreeze(f);
  if(f.folk){f.folk(dmg,ux,uz);return kind?2:1}
  if(isHost())hurtApply(f,dmg,ux,uz,heavy,myId(),ranged,wk);else{send({h:[f.i,dmg,+ux.toFixed(2),+uz.toFixed(2),heavy?1:0,ranged?1:0,wk]});if(!firmFor(f)||!fighting(f)){f.c.act=null;startAct(f.c,'hurt');f.kb={x:ux*7,z:uz*7}}}
@@ -333,7 +335,7 @@ function landHit(f: Foe,base: number,ux: number,uz: number,heavy: boolean,sneakX
 const bowCost=()=>TUNE.bowCost*Math.max(.5,1-TUNE.dexCost*tr('dex'));
 const xhair=()=>{let e=$('#xhair');if(!e){e=document.createElement('div');e.id='xhair';e.className='hide';e.innerHTML='<i></i><i></i><i></i><i></i><b></b>';$('#app').appendChild(e)}return e};
 /** The action button with the bow: hold to aim (a low camera over your shoulder and a crosshair), let go to shoot. */
-function bowAction(){const me=game.me!;if(ME.aiming||tooTired()||ME.stun>0)return;
+function bowAction(){const me=game.me!;if(ME.wrap>0){wriggle();return}if(ME.aiming||tooTired()||ME.stun>0)return;
  if(ME.en<bowCost()){exhaust();return}
  if(!PRESS.on){shoot(.6,me.yaw,.03,null);return}/* tapped a button rather than held: a quick shot straight ahead */
  ME.aiming=true;ME.bowT=0;ME.lowOn=true;ME.lowWalk=0;if(view.low<.5)view.aimYaw=me.yaw;xhair().classList.remove('on','hit');view.aimPitch=.03;xhair().classList.remove('hide');NET.fx(12,20)}
@@ -440,7 +442,7 @@ function soulTick(dt: number){if(!soul)return;const s=soul,me=game.me;s.t+=dt;s.
 export function koHold(dt: number){if(ME.ko<=0||!game.me)return false;const me=game.me;ME.ko-=dt;me.c.g.position.copy(me.pos);animChar(me.c,dt,false,0);
  if(ME.ko<=0){me.c.emote=null;me.sink=0;me.runK=0;me.wx=me.wz=0;toSpawn();me.c.g.position.copy(me.pos);me.c.g.rotation.y=me.yaw;setHP(hpMax());/* you wake up rested */ME.en=TUNE.enMax;ME.tired=false;me.c.tired=0;puff(me.pos.x,me.pos.z,'#fff4dc',14)}return true}
 /** Your movement speed while fighting: rooted mid-swing, slow when exhausted. */
-export function moveScale(){const c=game.me&&game.me.c;if(!c)return 1;return (c.act&&SW[c.act.k]&&/^(sw|dw|dg)/.test(c.act.k)?.15:1)*(ME.tired?.55:1)*(ME.stun>0?.1:1)*(ME.guard?.35:1)*(ME.aiming?.5:1)}
+export function moveScale(){const c=game.me&&game.me.c;if(!c)return 1;return (c.act&&SW[c.act.k]&&/^(sw|dw|dg)/.test(c.act.k)?.15:1)*(ME.tired?.55:1)*(ME.stun>0?.1:1)*(ME.wrap>0?0:ME.web>0?.45:ME.wet>0?.6:1)*(ME.guard?.35:1)*(ME.aiming?.5:1)}
 
 /* ---------- strangers ---------- */
 function makeFoe(x: number,z: number,r: ()=>number,i: number,wk: FoeWeapon='sword',o=PLAIN(),look?: AreaFoe,part: BeastPart=''): Foe{const accent=WEAPON_ACCENT[wk];
@@ -453,10 +455,11 @@ function makeFoe(x: number,z: number,r: ()=>number,i: number,wk: FoeWeapon='swor
 export function clearFoes(){clearSoul();clearMagic();for(const f of foes){if(f.b)endBeast(f);dropChar(f.c);f.bar.remove()}foes.length=0;campOf=null;for(const b of bits)scene.remove(b.m);bits.length=0;for(const o of orbs)scene.remove(o.g);orbs.length=0}
 /** An area's enemies: the ones placed there, in the same spots on every screen. */
 function spawnArea(key: string){clearFoes();campOf=key;const kinds: FoeWeapon[]=['sword','dual','dagger','bow'];
- for(const d of AREA.doc!.foes){const r=mulberry(hash(d.i)),luck=mulberry(hash(d.i+'lv')),turn=r()*6.28,o: FoeOpt={hp:d.hp,dmg:d.dmg,spd:d.spd,see:d.see,walk:d.walk,xp:d.xp,coins:[d.coin?Math.max(1,Math.round(d.coin*.6)):0,Math.round(d.coin*1.4)],rs:d.rs,size:d.size,name:d.name,drops:d.drops,y:d.y,route:d.mv==='path'&&d.path?.length?legs(d):undefined};if(d.mv==='auto')o.walk=3.5;if(d.k==='capling'||d.k==='stonewing'){o.walk=0;if(d.k==='capling')o.see=Math.min(o.see,CLOUD.wakes)}/* these sit still until you're close */
+ for(const d of AREA.doc!.foes){const r=mulberry(hash(d.i)),luck=mulberry(hash(d.i+'lv')),turn=r()*6.28,o: FoeOpt={hp:d.hp,dmg:d.dmg,spd:d.spd,see:d.see,walk:d.walk,xp:d.xp,coins:[d.coin?Math.max(1,Math.round(d.coin*.6)):0,Math.round(d.coin*1.4)],rs:d.rs,size:d.size,name:d.name,drops:d.drops,y:d.y,route:d.mv==='path'&&d.path?.length?legs(d):undefined};if(d.mv==='auto')o.walk=3.5;if(isBeast(d.k)&&BEASTS[d.k].boss)o.walk=0;if(d.k==='capling'||d.k==='stonewing'){o.walk=0;if(d.k==='capling')o.see=Math.min(o.see,CLOUD.wakes)}/* these sit still until you're close */
   for(let n=0;n<d.n&&foes.length<MAX_FOES;n++){const kin=isBeast(d.k)?d.k:null,wk=d.k==='random'?kinds[Math.floor(r()*4)]:isBeast(d.k)?'sword':d.k,a=turn+n/d.n*6.28;let x=d.x+(d.n>1?Math.cos(a)*d.rad:0),z=d.z+(d.n>1?Math.sin(a)*d.rad:0);if(!walkable(x,z)||isSwim(x,z)){x=d.x;z=d.z}const f=makeFoe(x,z,r,foes.length,wk,o,d,kin?partOf(kin,n):'');f.lv=kin?0:d.lv??foeRank(d.hp,luck());if(f.lv)tintWeapons(f.c,f.lv);f.off2={x:x-d.x,z:z-d.z};if(o.route)f.wait=0;climbUp(f);f.c.g.position.copy(f.pos);f.c.g.rotation.y=f.yaw;if(f.b)beastPose(f,0,false,0);/* already where it belongs: one that's far from everyone isn't moved until someone comes, and would be seen in the middle of the area */foes.push(f)}}
  /* the two halves of every Puddlet wait out of sight, last in the list, so everyone's screen counts them the same */
- for(const f of [...foes])if(f.b?.k==='puddlet'){const d=AREA.doc!.foes.find(q=>q.i===f.b!.gang)!;f.b.kids=[0,1].map(()=>{const q=makeFoe(f.home.x,f.home.z,mulberry(hash(d.i+foes.length)),foes.length,'sword',miniOf(f.o),d,'mini');q.lv=0;q.st='dead';q.c.g.visible=false;foes.push(q);return q.i})}}
+ for(const f of [...foes])if(f.b?.k==='puddlet'){const d=AREA.doc!.foes.find(q=>q.i===f.b!.gang)!;f.b.kids=[0,1].map(()=>{const q=makeFoe(f.home.x,f.home.z,mulberry(hash(d.i+foes.length)),foes.length,'sword',miniOf(f.o),d,'mini');q.lv=0;q.st='dead';q.c.g.visible=false;foes.push(q);return q.i})}
+ for(const f of [...foes])if(f.b?.k==='silkmaw')layWebs(f);else if(f.b?.k==='hollow'){/* what it calls up later */const d=AREA.doc!.foes.find(q=>q.i===f.b!.gang)!;f.b.kids=CALLS.map((k,n)=>{const q=makeFoe(f.home.x,f.home.z,mulberry(hash(d.i+foes.length)),foes.length,'sword',callOf(f.o,k),{...d,k},partOf(k,k==='grubbin'?1:n));q.lv=0;q.st='dead';q.c.g.visible=false;foes.push(q);return q.i})}}
 /** Far from every player, a placed enemy stands still and isn't drawn, so a big area with many of them stays quick. */
 function farOff(f: Foe,ts: Tgt[]){if(!AREA.on)return false;const me=game.me,mine=me?Math.hypot(me.pos.x-f.pos.x,me.pos.z-f.pos.z):99,off=mine>38;
  if(off!==!!f.off){f.off=off;if(off)scene.remove(f.c.g);else scene.add(f.c.g)}return isHost()&&(f.st==='idle')&&!ts.some(t=>Math.hypot(t.pos.x-f.pos.x,t.pos.z-f.pos.z)<Math.max(26,f.o.see+4))}
@@ -484,7 +487,7 @@ function hurtApply(f: Foe,dmg: number,ux: number,uz: number,heavy: boolean,by: s
  if(fate==='heap'){f.hp=Math.max(1,Math.round(f.o.hp*HEAP.skull));ev('hp',f,at,by);return}/* not beaten yet: its skull is still in one piece */
  if(fate==='split'){if(!f.who)f.who=by;ev('sp',f,at,by);return}
  if(f.st==='heap'&&f.hp>0){ev('hu',f,[dmg,...at,4],by);return}
- if(f.b&&f.hp>0){beastHurt(f,wk);if(BEASTS[f.b.k].solid||f.b.stone){ev('hu',f,[dmg,...at,4],by);if(!fighting(f))engage(f,by,true);return}}/* too big, or too hard, to be knocked about */
+ if(f.b&&f.hp>0){beastHurt(f,wk,dmg);if(BEASTS[f.b.k].solid||f.b.stone){ev('hu',f,[dmg,...at,4],by);if(!fighting(f))engage(f,by,true);return}}/* too big, or too hard, to be knocked about */
  if(f.hp<=0){f.st='dead';f.t=0;f.c.act=null;f.kb={x:0,z:0};ev('po',f,[+ux.toFixed(2),+uz.toFixed(2)],by);return}
  if(fighting(f)&&firmFor(f)){if(game.T<(f.firm||0)){f.kb={x:ux*1.5,z:uz*1.5};ev('hu',f,[dmg,+ux.toFixed(2),+uz.toFixed(2),crit?5:4],by);return}/* it takes the blow and keeps coming */f.firm=game.T+firmFor(f)}
  ev('hu',f,[dmg,+ux.toFixed(2),+uz.toFixed(2),crit?1:0],by);{const q=quick(f);f.stun=Math.max(f.b?f.stun:0,f.retreat>0?.08:heavy?.55:q?TUNE.foeStun:.36);f.cd=Math.max(f.cd,q?TUNE.foeBeat:.45)}f.glint=false;f.chain=0;
@@ -511,6 +514,7 @@ const ST=['idle','alert','draw','fight','return','dead','heap'] as const;
 export function ev(k: string,f: Foe,a: any[]=[],by: string=''){applyEv(k,f,a,by);send({e:[k,f.i,a,by]})}
 function applyEv(k: string,f: Foe,a: any[],by: string){const c=f.c;
  if(k==='dz'){c.act=null;if(f.b)f.b.open=0;pop('Dizzy!',f.pos.x,f.pos.y+2.1,f.pos.z,'alert',1);return}/* caught in a Capling's cloud */
+ if(k==='wr'){if(f.b)wrapped(f,by,!!a[0]);return}
  if(f.b&&beastEv(k,f,a)){if(k==='sp'&&f.o.drops)loot.fn(f.o.drops,f.pos,by===myId());return}/* what it carried falls out when it splits */
  if(k==='al'){f.st='alert';pop('!',f.pos.x,f.pos.y+2.15,f.pos.z,'alert',.8)}
  else if(k==='sq'){pop('?',f.pos.x,f.pos.y+2.15,f.pos.z,'alert',.9)}/* hit from nowhere: where did that come from? */
@@ -524,7 +528,7 @@ function applyEv(k: string,f: Foe,a: any[],by: string){const c=f.c;
  else if(k==='ti'){f.tired=!!a[0];if(f.tired)pop('Exhausted!',f.pos.x,f.pos.y+2.1,f.pos.z,'tired',.8)}/* worn out: slow, and no swings for a while */
  else if(k==='bk'){blockFx(f,a[0],a[1]);if(by===myId()){ME.kb={x:-a[0]*5,z:-a[1]*5};ME.lunge=null}}
  else if(k==='hu'){if(by!==myId())hurtFx(f,a[0],a[1],a[2],(a[3]|0)&3);if((a[3]|0)&4)f.kb={x:a[1]*1.5,z:a[2]*1.5};else{c.act=null;startAct(c,'hurt');f.kb={x:a[1]*7,z:a[2]*7}}}
- else if(k==='po'){if(by!==myId())hurtFx(f,0,a[0],a[1],0);f.st='dead';f.t=0;c.act=null;f.bar.classList.add('hide');popFoe(f,a[0],a[1]);if(by===myId()){tally('foes');spawnOrbs(f.pos.x,f.pos.y+1,f.pos.z,Math.round(f.o.xp*(1+TUNE.luckXP*tr('luck'))));const[lo,hi]=f.o.coins;spawnCoins(f.pos.x,f.pos.y+1,f.pos.z,lo+Math.floor(Math.random()*(hi-lo+1)));if(f.b){const{leaves:q,arms:w}=BEASTS[f.b.k];if(q&&f.b.part!=='mini')loot.fn([q],f.pos,true);if(w&&Math.random()*100<w.p){const ks=Object.keys(FOE_W);dropAt(ks[Math.floor(Math.random()*ks.length)],f.pos,Math.min(3,w.lv+(Math.random()<.2?1:0)))}}else if(Math.random()<DROP_ODDS[f.lv||0])dropAt(f.wk,f.pos,f.lv)}if(f.b)beastGone(f);if(f.o.drops)loot.fn(f.o.drops,f.pos,by===myId());if(ME.lockF===f)ME.lockF=null}/* XP only for whoever finished it */
+ else if(k==='po'){if(by!==myId())hurtFx(f,0,a[0],a[1],0);f.st='dead';f.t=0;c.act=null;f.bar.classList.add('hide');popFoe(f,a[0],a[1]);if(by===myId()||f.b&&BEASTS[f.b.k].boss&&visible()){tally('foes');spawnOrbs(f.pos.x,f.pos.y+1,f.pos.z,Math.round(f.o.xp*(1+TUNE.luckXP*tr('luck'))));const[lo,hi]=f.o.coins;spawnCoins(f.pos.x,f.pos.y+1,f.pos.z,lo+Math.floor(Math.random()*(hi-lo+1)));if(f.b){const{leaves:q,arms:w}=BEASTS[f.b.k];if(q&&f.b.part!=='mini')loot.fn([q],f.pos,true);if(w&&Math.random()*100<w.p){const ks=Object.keys(FOE_W);dropAt(ks[Math.floor(Math.random()*ks.length)],f.pos,Math.min(3,w.lv+(Math.random()<.2?1:0)))}}else if(Math.random()<DROP_ODDS[f.lv||0])dropAt(f.wk,f.pos,f.lv)}if(f.b)beastGone(f);if(f.o.drops)loot.fn(f.o.drops,f.pos,by===myId());if(ME.lockF===f)ME.lockF=null}/* XP only for whoever finished it */
  else if(k==='up'){puff(f.pos.x,f.pos.z,'#fff4dc',8);f.pos.x=f.nx=f.home.x;f.pos.z=f.nz=f.home.z;climbUp(f);f.st='idle';f.upT=0;puff(f.pos.x,f.pos.z,'#fff4dc',8)}/* back up on its roof */
  else if(k==='rs'){f.st='idle';if(f.b)resetBeast(f);f.block=0;f.hits=[];f.hp=f.o.hp;f.pos.set(f.home.x,groundY(f.home.x,f.home.z),f.home.z);f.nx=f.home.x;f.nz=f.home.z;climbUp(f);f.upT=0;c.emote=null;c.act=null;c.swD=false;swordToBack(c);c.rbow=0;f.drawT=0;f.en=FOE_EN.max;f.tired=false;c.g.visible=true;f.sus=0;f.q=false;f.search=0;f.plan=[];f.chain=0;f.jy=f.vy=0;c.air=-1;puff(f.pos.x,f.pos.z,f.cols[0],10)}}
 /** Now and then a beaten stranger leaves its weapon behind: a real item anyone can pick up (hamilton). */
@@ -539,7 +543,7 @@ export function onFoeRows(a: Int16Array){if(isHost())return;for(let i=0;i<a.leng
 export function onFoeMsg(m: any){const host=isHost();
  if(m.e&&!host){const[k,i,a,by]=m.e,f=foes[i|0];if(f)applyEv(String(k),f,Array.isArray(a)?a:[],String(by||''))}
  else if(m.s&&!host)m.s.forEach((q: number[],i: number)=>{if(Array.isArray(q))foeRow(i+(m.o|0),q)});/* a player on yesterday's version still sends them as text */
- else if(m.h&&host){const[i,dmg,ux,uz,heavy,rg,wk]=m.h,f=foes[i|0];if(!f||!isFinite(dmg)||!(dmg>0&&dmg<=400))return;if(wk==='lid')lidRing(f);else if(wk==='back')ev('bb',f,[ux|0],String(m.by||''));else if(wk==='coins'){if(f.b&&f.st!=='dead')ev('st',f,[dmg|0],String(m.by||''))}else hurtApply(f,dmg,+ux||0,+uz||0,!!heavy,String(m.by||''),!!rg,String(wk||'sword'))}
+ else if(m.h&&host){const[i,dmg,ux,uz,heavy,rg,wk]=m.h,f=foes[i|0];if(!f||!isFinite(dmg)||!(dmg>0&&dmg<=400))return;if(wk==='lid')lidRing(f);else if(wk==='back')ev('bb',f,[ux|0],String(m.by||''));else if(wk==='coins'){if(f.b&&f.st!=='dead')ev('st',f,[dmg|0],String(m.by||''))}else if(wk==='web')ev('wc',f,[ux|0]);else if(wk==='wrap')ev('wr',f,[1],String(m.by||''));else if(String(wk).startsWith('free:'))ev('wr',f,[0],String(wk).slice(5,60));else hurtApply(f,dmg,+ux||0,+uz||0,!!heavy,String(m.by||''),!!rg,String(wk||'sword'))}
  else if(m.a&&host){const[x,z,y,acc]=m.a;if([x,z,y].every(isFinite))for(const f of foes)maybeDodge(f,x,z,y,clamp(+acc||0,0,99))}}
 let snapT=0;
 const sent: {r:number[];t:number}[]=[];
@@ -649,7 +653,7 @@ function foeTick(f: Foe,dt: number,ts: Tgt[]){if(!isHost()){followTick(f,dt);ret
  const moved=Math.hypot(f.pos.x-was.x,f.pos.z-was.z)/Math.max(dt,1e-4);f.pos.y=footY(f,dt)+f.jy;c.g.position.copy(f.pos);c.g.rotation.y=f.yaw;if(f.b)beastPose(f,dt,moved>.3,moved/4);else animChar(c,dt,moved>.3,clamp(moved/4,.4,1.2))}
 
 /* ---------- each frame ---------- */
-function barTick(){for(const f of hittable()){const show=f.st!=='dead'&&f.hp<f.o.hp&&f.c.g.visible&&!f.off;/* only once you've landed a hit */if(!show){f.bar.classList.add('hide');continue}
+function barTick(){for(const f of hittable()){const show=f.st!=='dead'&&f.hp<f.o.hp&&f.c.g.visible&&!f.off&&!(f.b&&BEASTS[f.b.k].boss);/* only once you've landed a hit; a boss's is along the top (bossmagic.ts) */if(!show){f.bar.classList.add('hide');continue}
   V.set(f.pos.x,f.pos.y+.3+(f.b?f.b.top:1.75)*f.o.size,f.pos.z).project(cam);if(V.z>1){f.bar.classList.add('hide');continue}f.bar.classList.remove('hide');f.bar.style.left=(V.x*.5+.5)*gW()+'px';f.bar.style.top=(-V.y*.5+.5)*gH()+'px';(f.bar.firstChild as HTMLElement).style.width=(f.hp/f.o.hp*100).toFixed(1)+'%'}
  let e=$('#enBar');if(!e){e=document.createElement('div');e.id='enBar';e.innerHTML='<b></b>';$('#app').appendChild(e)}const me=game.me;
  if(!me||game.mode!=='play'||(ME.en>=TUNE.enMax&&!ME.tired)){e.classList.add('hide');return}V.set(me.pos.x,me.pos.y+2.2,me.pos.z).project(cam);
@@ -716,5 +720,5 @@ export function netSword(c: any,a: number){if(!c.sword)return;
  else if(a===8||a===9)c.exh=a===8}/* exhausted, or rested again: strangers press harder while you're spent *//* knocked out: strangers leave them be */
 
 /* add ?debug to the address to poke at fights from the browser console */
-if(location.search.includes('debug'))(window as any).thDebug={game,srv,findsNear:()=>findsNear(),pickUp,get TOD(){return TOD},get WX(){return WX},get fireflies(){return fireflies},get lampsLit(){return lampsLit},villagers:()=>[...villagersHere()].map(w=>({name:w.name,x:w.pos.x,z:w.pos.z,seen:w.c.g.visible})),AREA,get NET(){return NET},MOOR,stage,foes,folk,combat,bolts,TUNE,pickFoe,FOE_EN,arm:(i: number,wk: FoeWeapon)=>{const f=foes[i];f.wk=wk;swordToBack(f.c);f.c.swBack.visible=wk!=='bow';f.c.swBack2.visible=wk==='dual';setHeld(f.c,wk==='bow'?'bow':null)},cam,healMe,popBirds,crit:()=>CRIT,swordAttack,drawSword,sheathe,view,gainXP,gainCoins,dropItem,ME:combat.ME,PRESS,actRelease,
+if(location.search.includes('debug'))(window as any).thDebug={game,srv,findsNear:()=>findsNear(),pickUp,get TOD(){return TOD},get WX(){return WX},get fireflies(){return fireflies},get lampsLit(){return lampsLit},villagers:()=>[...villagersHere()].map(w=>({name:w.name,x:w.pos.x,z:w.pos.z,seen:w.c.g.visible})),AREA,get NET(){return NET},MOOR,stage,foes,folk,combat,bolts,webs,wraps,tides,TUNE,pickFoe,FOE_EN,arm:(i: number,wk: FoeWeapon)=>{const f=foes[i];f.wk=wk;swordToBack(f.c);f.c.swBack.visible=wk!=='bow';f.c.swBack2.visible=wk==='dual';setHeld(f.c,wk==='bow'?'bow':null)},cam,healMe,popBirds,crit:()=>CRIT,swordAttack,drawSword,sheathe,view,gainXP,gainCoins,dropItem,ME:combat.ME,PRESS,actRelease,
  /* look at a character up close from angle a (radians around it) */orbit:(o: any,a: number,dist=3.2)=>{view.hook=o?(cm: any)=>{const p=o.c?o.c.g.position:o;cm.position.set(p.x+Math.sin(a)*dist,p.y+1.3,p.z+Math.cos(a)*dist);cm.lookAt(p.x,p.y+.75,p.z)}:null}};
