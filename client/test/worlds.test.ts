@@ -1,6 +1,7 @@
 // The ready-made worlds have to come out the same every time, fit inside an area's limits, and be possible to finish.
 import { describe, expect, it } from 'vitest';
 import { READY } from '../src/maker/worlds';
+import { BEASTS, isBeast, type BeastKind } from '../src/core/beasts';
 import { madeFrom, RECAST } from '../src/core/recast';
 import { tradeOf } from '../src/area/shops';
 import { landing } from '../src/area/landing';
@@ -12,7 +13,7 @@ describe.each(READY)('$n', ({ world, n }) => {
     const w = await made, d = w.doc(), { max } = sizeOf(384), json = JSON.stringify(d);
     expect(JSON.stringify((await world()).doc())).toBe(json); expect(d.name).toBe(n); expect(d.n).toBe(384);
     expect(json.length).toBeLessThan(900_000); // the server takes 950,000
-    expect(w.objs.length).toBeLessThan(max.objs); expect(d.objs.length).toBe(w.objs.length); expect(d.foes.reduce((s, f) => s + f.n, 0)).toBeLessThanOrEqual(max.foes); expect(d.npcs.length).toBe(w.npcs.length);
+    expect(w.objs.length).toBeLessThan(max.objs); expect(w.objs.length - d.objs.length).toBeLessThan(30); /* what a boss needed out of its way */ expect(d.foes.reduce((s, f) => s + f.n, 0)).toBeLessThanOrEqual(max.foes); expect(d.npcs.length).toBe(w.npcs.length);
     expect(JSON.stringify(tidyDoc(JSON.parse(json)))).toBe(json); // nothing was cut short
     const words = (w.npcs as any[]).flatMap(p => [p.name, ...p.say, ...(p.after || [])]), kept = d.npcs.flatMap(p => [p.name, ...p.say, ...(p.after || [])]); expect(kept).toEqual(words);
     expect(new Set([...d.objs, ...d.foes, ...d.npcs, ...d.chests, ...d.zones].map(o => o.i)).size).toBe(d.objs.length + d.foes.length + d.npcs.length + d.chests.length + d.zones.length);
@@ -29,7 +30,9 @@ describe.each(READY)('$n', ({ world, n }) => {
     const friends = d.npcs.filter(p => !p.work && p.talk !== 'none' && p.say.length); expect(friends.length).toBeGreaterThanOrEqual(13);
     for (const q of w.regions) { expect(friends.some(p => inside(q, p)), q.name).toBe(true); expect(d.finds.filter(f => inside(q, f)).length, q.name).toBeGreaterThanOrEqual(2); }
     expect(d.finds.filter(f => f.k.startsWith('t:') && f.n === 1).length).toBeGreaterThanOrEqual(5);
-    const who = RECAST.find(q => madeFrom(d) === q)!; expect(d.foes.filter(f => ['puddlet', 'bones', 'grubbin'].includes(f.k)).length).toBe(who.swaps.length); // every creature on the list found its spot
+    const who = RECAST.find(q => madeFrom(d) === q)!; expect(d.foes.filter(f => isBeast(f.k)).length).toBe(who.swaps.length + who.more.filter(m => !m[5]).length); for (const m of who.more) expect(d.foes.some(f => f.k === m[2] && Math.hypot(f.x - (m[4] || m)[0], f.z - (m[4] || m)[1]) < 3.5), m.join()).toBe(true); expect(d.foes.filter(f => BEASTS[f.k as BeastKind]?.boss).length).toBe(1);
+    expect(d.foes.reduce((s, f) => s + f.n * (f.k === 'puddlet' ? 3 : f.k === 'hollow' ? 5 : 1), 0)).toBeLessThanOrEqual(100); // with the ones that wait out of sight
+    // every creature on the list found its spot
     expect(d.zones.some(z => z.k === 'heal')).toBe(false); // no healing pools (hamilton): healers, cooks and food do that
     for (const t of ['cook', 'shop', 'smith', 'heal']) expect(d.npcs.some(p => p.work?.job === t), t).toBe(true);
     expect(d.npcs.some(p => p.work?.job === 'cook' && Math.hypot(p.x - d.start.x, p.z - d.start.z) > 100)).toBe(true);

@@ -954,23 +954,25 @@ export class Mailbox extends DurableObject {
    versions, t:<id> the last draft of a deleted area, b:<id> a build saved to use again. One object holds them all; the Worker checks who's asking first. */
 const VERSIONS_KEPT = 10, AREAS_MAX = 100;
 export class Atlas extends DurableObject {
-  /** Once, after the release that brings the creatures: the ready-made worlds get them and go live (hamilton 2026-12-26). The maker's own
+  /** Once for each release that brings creatures: the ready-made worlds get them, and the first time they all go live (hamilton 2026-12-26).
+   *  After that one that isn't published stays that way. The maker's own
    *  changes stay, a draft with unpublished work stays a draft, and each one as it was, draft and published, is kept as an earlier version. */
   async creatures() {
-    const st = this.ctx.storage, KEY = 'up:creatures'; if (this.upToDate || (this.upToDate = await st.get(KEY))) return;
-    const heads = [...(await st.list({ prefix: 'a:' })).values()].sort((x, y) => y.at - x.at), put = {}, log = [], mine = [];
+    const st = this.ctx.storage, KEY = 'up:creatures2'; if (this.upToDate || (this.upToDate = await st.get(KEY))) return;
+    const first = !(await st.get('up:creatures')), heads = [...(await st.list({ prefix: 'a:' })).values()].sort((x, y) => y.at - x.at), put = {}, log = [], mine = [];
     for (const a of heads) { const doc = await st.get('d:' + a.id), w = doc && madeFrom(doc); if (w) mine.push({ a, w, doc }); }
     const gone = [...(await st.list({ prefix: 't:' })).values()].map(t => t.doc && madeFrom(t.doc)?.k);
     const now = Date.now(), live = (id, doc) => { put['p:' + id] = put['v:' + id + ':' + now] = doc; return { ...areaHead(doc), at: now }; };
     for (const w of RECAST) {
       const own = mine.filter(m => m.w === w), up = own.filter(m => m.a.pub);
       for (const m of own) {
-        const d = recast(m.doc) || m.doc, pub = m.a.pub ? await st.get('p:' + m.a.id) : null, n = { ...m.a, rev: m.a.rev + 1, keys: areaKeys(d) };
-        if (pub) { const p = recast(pub); if (p) n.pub = live(m.a.id, p); if (!(await st.get('v:' + m.a.id + ':' + m.a.pub.at))) put['v:' + m.a.id + ':' + (now - 2)] = pub; } else if (!up.length && m === own[0]) n.pub = live(m.a.id, d);
+        const d = recast(m.doc, !first) || m.doc, pub = m.a.pub ? await st.get('p:' + m.a.id) : null; if (!first && d === m.doc && !(pub && recast(pub, true))) { log.push(w.k + ': nothing to change'); continue; }
+        const n = { ...m.a, rev: m.a.rev + 1, keys: areaKeys(d) };
+        if (pub) { const p = recast(pub, !first); if (p) n.pub = live(m.a.id, p); if (!(await st.get('v:' + m.a.id + ':' + m.a.pub.at))) put['v:' + m.a.id + ':' + (now - 2)] = pub; } else if (first && !up.length && m === own[0]) n.pub = live(m.a.id, d);
         put['v:' + m.a.id + ':' + (now - 1)] = m.doc;
         put['a:' + m.a.id] = n; put['d:' + m.a.id] = d; log.push(w.k + (pub ? ': was live, updated' : n.pub ? ': published from a draft' : ': another draft, updated'));
       }
-      if (own.length) continue; if (gone.includes(w.k)) { log.push(w.k + ': deleted by the maker, left out'); continue; }
+      if (own.length || !first) continue; if (gone.includes(w.k)) { log.push(w.k + ': deleted by the maker, left out'); continue; }
       const r = await this.env.ASSETS.fetch('https://assets/ready/' + w.k + '.json'); if (!r.ok) throw new Error('no ready-made ' + w.k); const doc = await r.json(), id = 'ready' + w.k;
       put['a:' + id] = { id, name: areaHead(doc).name, rev: 1, at: now, pub: live(id, doc), keys: areaKeys(doc) }; put['d:' + id] = doc; log.push(w.k + ': new');
     }
@@ -983,7 +985,7 @@ export class Atlas extends DurableObject {
     const ok = data => json({ ok: true, data }), no = (error, code = 400) => json({ ok: false, error }, code);
     const all = async () => [...(await st.list({ prefix: 'a:' })).values()].sort((x, y) => y.at - x.at);
     if (op === 'public') return ok((await all()).filter(a => a.pub && a.pub.listed).map(a => ({ id: a.id, name: a.pub.name, blurb: a.pub.blurb })));
-    if (op === 'creatures') return ok((await st.get('up:creatures'))?.log || []);
+    if (op === 'creatures') return ok((await st.get('up:creatures2'))?.log || []);
     if (op === 'list') return ok(await all());
     // builds the maker saved to place again, in any area
     if (op === 'builds') return ok([...(await st.list({ prefix: 'b:' })).values()].sort((x, y) => y.at - x.at));
