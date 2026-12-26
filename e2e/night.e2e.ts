@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { stand } from './sail';
 
 test('fireflies come out at night, not by day or in the rain, and the camera holds still on the dock', async ({ browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(480_000); // two and a half minutes on a quick machine, over four on GitHub's slowest
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), page = await ctx.newPage(), errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort()); await page.goto('/?debug&plants=0');
   await page.fill('#aName', 'Nightowl', { timeout: 60_000 }); await page.keyboard.press('Enter');

@@ -322,10 +322,11 @@ export class World {
       this.zones.push({ i: this.nid(), x: t.x, z: t.z, rad: Math.floor(rad * 2) / 2, k: 'peace', text: '' });
     }
   }
-  doc(): AreaDoc {
+  /** With plain, before any creatures moved in: how the maker's older copies look. */
+  doc(plain = false): AreaDoc {
     this.shops(); this.dress(); this.scatterFinds(); this.calmTowns(); const { sky = '', time = -1, glow } = this.look;
     const d = tidyDoc({ n: N, name: this.name, blurb: this.blurb, listed: true, sea: true, rocky: true, sky, time, ...(glow ? { glow } : {}), h: packHeights(this.h), g: packKinds(this.g), w: packWater(this.w), start: this.start, objs: this.objs, foes: this.foes, npcs: this.npcs, doors: [], chests: this.chests, zones: this.zones, finds: this.finds, fence: {}, keys: this.keys });
-    return (recast(d) ?? d) as AreaDoc; // creatures take the place of some of the fighters
+    return plain ? d : (recast(d) ?? d) as AreaDoc; // creatures take the place of some of the fighters
   }
 }
 export const need = (key: string): Lock => ({ k: 'key', n: 1, key });
