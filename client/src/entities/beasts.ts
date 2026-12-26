@@ -164,7 +164,7 @@ export function beastGone(f: Foe): void {
 }
 
 /** In a heap: it lies there, then gets up again. Where the enemies are run. */
-export function heapTick(f: Foe, dt: number, p: Tgt | null): void { f.t += dt; if (f.t < HEAP.for) return; f.stun = .4; f.cd = .8; f.who = p ? p.id : null; f.lost = 0; ev('ri', f); }
+export function heapTick(f: Foe, dt: number, p: Tgt | null): void { f.t += dt; if (f.b!.down < HEAP.for) return; /* counted on every screen (beastPose), so it doesn't start again when someone else takes over running them */ f.stun = .4; f.cd = .8; f.who = p ? p.id : null; f.lost = 0; ev('ri', f); }
 
 /** One of them in a fight: where it wants to go (a direction and a speed), and when it strikes. */
 export function beastFight(f: Foe, dt: number, p: Tgt, dx: number, dz: number, d: number, turn: (to: number, k: number) => void, ts: Tgt[]): [number, number, number] {

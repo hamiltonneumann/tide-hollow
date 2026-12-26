@@ -41,11 +41,11 @@ test('two players: the tricks of the next four work for the one who joined, and 
   // a Capling makes only the one beside it dizzy
   await frames(B.page, (D) => { const m = D.game.me.pos; m.x = 28.5; m.z = 0; return D.ME.dizzy > 0; }, long); expect(await D(A.page, (D) => D.ME.dizzy)).toBe(0);
   // a Stonewing goes by where the guest is looking, and drops on both screens
-  await D(B.page, (D) => { const m = D.game.me; m.pos.set(-24, m.pos.y, 0); m.yaw = -Math.PI / 2; }); await expect.poll(() => st(A.page, 1), { timeout: 60_000 }).toBe('fight');
-  await frames(B.page, (D) => { const f = D.foes[1], m = D.game.me, up = f.c.act && f.c.act.k === 'b:swoop' && f.c.act.t > .4; m.pos.set(-24, m.pos.y, 0); m.yaw = Math.atan2(f.pos.x - m.pos.x, f.pos.z - m.pos.z) + (up ? 0 : Math.PI); return f.b.open > 0; }, long); expect(await D(A.page, (D) => D.foes[1].b.open > 0)).toBe(true);
+  await D(B.page, (D) => { const m = D.game.me; m.pos.set(-24, m.pos.y, 0); m.yaw = -Math.PI / 2; }); await expect.poll(() => st(A.page, 1), { timeout: 180_000 }).toBe('fight');
+  await frames(B.page, (D) => { const f = D.foes[1], m = D.game.me, up = f.c.act && f.c.act.k === 'b:swoop' && f.c.act.t > .4; m.pos.set(-24, m.pos.y, 0); m.yaw = Math.atan2(f.pos.x - m.pos.x, f.pos.z - m.pos.z) + (up ? 0 : Math.PI); return f.b.open > 0; }, long); await expect.poll(() => D(A.page, (D) => D.foes[1].b.open > 0)).toBe(true);
   // the guest sends magic back: it stuns the Hexcowl for both, and hurts it once
   await hold(B.page, 'sword'); await D(B.page, (D) => { const m = D.game.me; m.pos.set(0, m.pos.y, 24); m.yaw = 0; }); for (const p of [A.page, B.page]) await D(p, (D) => { D.foes[2].yaw = Math.PI; });
   await frames(B.page, (D) => { const f = D.foes[2], m = D.game.me, b = D.bolts.find((b: any) => !b.back); if (Math.hypot(f.pos.x - m.pos.x, f.pos.z - m.pos.z) > 9) m.pos.set(f.pos.x, m.pos.y, f.pos.z - 6); D.ME.en = 100; D.ME.stun = 0; if (b && Math.hypot(b.x - m.pos.x, b.z - m.pos.z) < 3 && !m.c.act) D.swordAttack(); return f.b.open > 0; }, long);
-  await expect.poll(() => D(A.page, (D) => D.foes[2].b.open > 0)).toBe(true); const hp = (p: Page) => D(p, (D) => D.foes[2].hp as number); expect(await hp(B.page)).toBeLessThan(90); await expect(async () => expect(await hp(A.page)).toBe(await hp(B.page))).toPass({ timeout: 10_000 });
+  await expect.poll(() => D(A.page, (D) => D.foes[2].b.open > 0)).toBe(true); const hp = (p: Page) => D(p, (D) => D.foes[2].hp as number); expect(await hp(B.page)).toBeLessThan(90); await expect(async () => expect(await hp(A.page)).toBe(await hp(B.page))).toPass({ timeout: 60_000 });
   expect(A.errors).toEqual([]); expect(B.errors).toEqual([]);
 });

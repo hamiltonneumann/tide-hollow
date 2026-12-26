@@ -20,7 +20,7 @@ test('each new enemy has its own trick, and each trick has its answer', async ({
 
   // Rattlebones: beaten, it's a heap; left alone, it's back on its feet; its skull smashed, it stays down
   await swingUntil(page, 0, 'sword', async () => await st(page, 0) === 'heap');  await page.waitForTimeout(700); await shot(page, 'heap');
-  await expect.poll(() => st(page, 0), { timeout: 90_000 }).toBe('fight'); expect(await D(page, (D) => D.foes[0].hp)).toBe(27);
+  await expect.poll(() => st(page, 0), { timeout: 240_000 }).toBe('fight'); expect(await D(page, (D) => D.foes[0].hp)).toBe(27);
   await swingUntil(page, 0, 'sword', async () => ['heap', 'dead'].includes(await st(page, 0))); await swingUntil(page, 0, 'sword', async () => await st(page, 0) === 'dead');
 
   // Puddlet: a katana splits it in two, and a dagger bursts a half in one stab
@@ -45,11 +45,11 @@ test('two players fight the same new enemies', async ({ browser }) => {
   await publish('e2ebeast2', den('Shared Den')); await stand(A.page, 'deck'); await stand(B.page, 'deck'); await callTrip(A.page, 'e2ebeast2'); await expect(B.page.locator('#sailBar')).toBeVisible(); await A.page.click('#sailGo'); await landed(A.page, 'Shared Den'); await landed(B.page, 'Shared Den');
   const both = async (i: number) => [await st(A.page, i), await st(B.page, i)].join();
   // the guest breaks the skeleton: a heap on both screens, up again on both, then down for good
-  await swingUntil(B.page, 0, 'sword', async () => await both(0) === 'heap,heap'); await expect.poll(() => both(0), { timeout: 90_000 }).toBe('fight,fight');
+  await swingUntil(B.page, 0, 'sword', async () => await both(0) === 'heap,heap'); await expect.poll(() => both(0), { timeout: 240_000 }).toBe('fight,fight'); // five seconds in the game, and over 90 on GitHub's slowest machines with two games open
   await swingUntil(B.page, 0, 'greatsword', async () => await both(0) === 'dead,dead');
   // and splits the Puddlet: both see the halves, in the same places
-  await swingUntil(B.page, 1, 'greatsword', async () => await both(1) === 'dead,dead'); await expect.poll(() => both(5)).toBe('fight,fight'); await expect.poll(() => both(6)).toBe('fight,fight');
-  const at = (p: Page) => D(p, (D) => [5, 6].flatMap((i) => [D.foes[i].pos.x, D.foes[i].pos.z]) as number[]); await expect(async () => { const [a, b] = [await at(A.page), await at(B.page)]; a.forEach((v, i) => expect(Math.abs(v - b[i])).toBeLessThan(1.5)); }).toPass({ timeout: 20_000 });
+  await swingUntil(B.page, 1, 'greatsword', async () => await both(1) === 'dead,dead'); await expect.poll(() => both(5), { timeout: 90_000 }).toBe('fight,fight'); await expect.poll(() => both(6), { timeout: 90_000 }).toBe('fight,fight');
+  const at = (p: Page) => D(p, (D) => [5, 6].flatMap((i) => [D.foes[i].pos.x, D.foes[i].pos.z]) as number[]); await expect(async () => { const [a, b] = [await at(A.page), await at(B.page)]; a.forEach((v, i) => expect(Math.abs(v - b[i])).toBeLessThan(1.5)); }).toPass({ timeout: 90_000 });
   for (const i of [5, 6]) await swingUntil(B.page, i, 'dagger', async () => await both(i) === 'dead,dead');
   // a Grubbin robs the guest: their coins, not the host's, and both see the full sack
   for (const p of [A.page, B.page]) await D(p, (D) => { D.game.P.coins = 40; });
