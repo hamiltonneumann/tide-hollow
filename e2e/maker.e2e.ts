@@ -62,6 +62,9 @@ test('world maker: build, undo, test and publish', async ({ browser }) => {
   const purse = () => page.evaluate(() => { const P = (window as any).thMaker.game.P; return [P.coins, P.inv.includes('katana')].join(); });
   // a tap buys nothing, a finger that starts on a button scrolls the list, and holding it down buys
   const katana = page.getByRole('button', { name: /^Buy Katana/ }), list = page.locator('#mShop .shlist'), size = page.viewportSize()!; await page.setViewportSize({ width: 844, height: 390 });
+  // too few coins: the button says how many are missing and can't be pressed, while cheaper things still can
+  const coins = async (n: number) => { await page.evaluate(n => { (window as any).thMaker.game.P.coins = n; }, n); await page.locator('#mShop').getByRole('button', { name: 'Buy', exact: true }).click(); };
+  await coins(30); await expect(katana).toBeDisabled(); await expect(katana).toContainText('Need 60 more'); await expect(page.getByRole('button', { name: /^Buy Dagger/ })).toBeEnabled(); await coins(1000); await expect(katana).toBeEnabled();
   await katana.click(); await page.waitForTimeout(1000); expect(await purse()).toBe('1000,false');
   const at = (await katana.boundingBox())!, cdp = await ctx.newCDPSession(page); const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', up = 0) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: at.x + at.width / 2, y: at.y + at.height / 2 - up }] });
   await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true }); await Promise.all([finger('touchStart'), ...Array.from({ length: 12 }, (_, i) => finger('touchMove', (i + 1) * 10))]); /* one quick swipe: waiting for the page after each step makes it a long press on a slow machine */ await page.waitForTimeout(1000); await finger('touchEnd'); await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: false });
