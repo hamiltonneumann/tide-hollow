@@ -94,7 +94,7 @@ const deg = (v: number) => Math.round(v * 180 / Math.PI) + '°', m1 = (v: number
 
 /* ---------- what's open ---------- */
 const S = {
-  id: '', rev: 0, dirty: false, saving: false, tool: 'land' as Tool, sel: null as null | { k: Kind; i: string },
+  id: '', rev: 0, dirty: false, saving: false, tool: 'pick' as Tool, sel: null as null | { k: Kind; i: string },
   land: 'raise' as LandTool, brush: { size: 4, power: 1, hard: false }, target: 3, paint: 2, paintSize: 2, wet: 'dig' as WaterTool, depth: 1.2, fill: 1,
   lay: { rad: 8, n: 4, k: '', back: 20 } as Omit<FindSpot, 'i' | 'x' | 'z'>, cat: 'nature' as Cat, item: 'oak', find: '', rot: 0, scale: 1, color: '', vary: false, spray: false, snap: false, join: true, fenceC: 0, unfence: false, steep: false, lit: true, settings: false,
   bd: { theme: 'cosy' as Theme | 'mine', layout: 'village' as Layout, size: 1 as 0 | 1 | 2, seed: 1, mine: '', level: true, paths: true, clear: true }, pick: null as null | { x: number; z: number; rad: number; name: string },
@@ -218,7 +218,7 @@ async function openReady(k: string, n: string): Promise<void> {
 /** Opens an area for editing. */
 function edit(id: string, rev: number, d: unknown, pub: Row['pub']): void {
   trial = null; Object.assign(S, { id, rev, dirty: false, pick: null, sel: null, pub, settings: false }); saveMsg = ''; past = []; future = [];
-  const first = !testing; build(d); now = snap(null);
+  const first = !testing; if (first) S.tool = 'pick'; /* an area always opens with Select, so a stray tap or drag changes nothing (hamilton 2026-12-26) */ build(d); now = snap(null);
   if (first) { const s = doc().start; Object.assign(C, { x: s.x, z: s.z, yaw: 0, pitch: .85, dist: 34 }); }
   screen();
 }
