@@ -12,7 +12,7 @@ import { gibberish, sfx } from '../audio/sound';
 import { landY, groundY, isSwim } from '../world/terrain';
 import { cam, scene } from '../render/scene';
 import { gW, gH } from '../core/screen';
-import { namePill } from '../ui/chat';
+import { bigTalk, namePill } from '../ui/chat';
 import { addDrop, bagOpen, equip, freeSlot, renderBag, takeItem } from '../ui/inventory';
 import { INAME } from '../ui/icons';
 import { enterShop, isShop, shopName, shopTick } from './indoors';
@@ -80,7 +80,7 @@ const has = (n: LiveNpc) => talks(n.d, hasGot(n.id), heard(n));
 /** Is there any point in going up to them? */
 const meets = (n: LiveNpc) => has(n) || !!n.d.work || canBefriend(n) || (!!n.d.gift && !hasGot(n.id));
 function say(n: LiveNpc, page: number, all: string[]): void {
-  chat = { n, page, t: 0, say: all }; const b = $('#bubble'), t = all[page] || '...';
+  chat = { n, page, t: 0, say: all }; bigTalk(n.c, endChat); const b = $('#bubble'), t = all[page] || '...';
   b.innerHTML = ''; b.classList.add('named'); b.append(namePill(n.d.name, n.c.shirt), t); b.classList.toggle('more', page < all.length - 1 || !!n.d.work || canBefriend(n)); b.classList.remove('hide');
   gibberish(t, n.pos.x, n.pos.z);
 }
@@ -115,7 +115,7 @@ export function areaTarget(): AreaTarget | null {
 function enter(o: AreaDoor | AreaObj, pressed: boolean): void {
   const shut = !isOpen(o); if (!tryLock(o, pressed)) return;
   const L = live.get(o.i); if (shut && L) showLock(L, false, true);
-  if ('look' in o) goThrough(o.to, o.col); else if (isShop(o)) enterShop(o, () => bigTitle(shopName(o))); else if (o.to) goThrough(o.to);
+  if ('look' in o) goThrough(o.to, o.col); else if (isShop(o)) enterShop(o); else if (o.to) goThrough(o.to);
 }
 export function areaAct(t: AreaTarget): void {
   if (t.act) t.act(); else if (t.npc) talkTo(t.npc); else if (t.door) enter(t.door, true); else if (t.way) enter(t.way, true);

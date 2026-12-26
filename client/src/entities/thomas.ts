@@ -29,7 +29,7 @@ import { polar } from '../world/grid';
 import { renderHUD } from '../net/party';
 import { swimLimit, baseY } from './player';
 import { toggleBag, renderEq, freeSlot, addDrop, renderBag } from '../ui/inventory';
-import { sayOver, says, followStep, namePill, closeChat } from '../ui/chat';
+import { bigTalk, sayOver, says, followStep, namePill, closeChat } from '../ui/chat';
 import type { LocalPlayer, Member, ThomasState } from '../core/types';
 import { bubbleMin } from '../camera/talkcam';
 
@@ -172,7 +172,7 @@ export const TIPS=[
  'Tap a player\'s name at the top to see their passport and add them as a friend.',
  'Take my picture and send it to me from your Photos. I love getting mail!',
  'See the pirate ship at the end of the dock? Climb aboard and talk to Sailor Sam. He sails to all sorts of places!'];
-export function sayThomas(t: string){if(game.thomas)game.thomas.sticky=false;for(let i=says.length-1;i>=0;i--)if(says[i].who===game.thomas){says[i].d.remove();says.splice(i,1)}/* one bubble at a time */const b=$('#bubble');b.innerHTML='';b.classList.add('named');b.append(namePill('Thomas',game.thomas&&game.thomas.c.shirt),thHL(t));b.classList.remove('more');b.classList.remove('hide');game.thomas!.talk=TALK;gibberish(t,game.thomas!.pos.x,game.thomas!.pos.z);if(NET.on&&NET.ws&&NET.ws.readyState===1)NET.send({t:'thsay',text:String(t).slice(0,170)})}
+export function sayThomas(t: string){if(game.thomas)game.thomas.sticky=false;if(game.thomas)bigTalk(game.thomas.c);const b=$('#bubble');b.innerHTML='';b.classList.add('named');b.append(namePill('Thomas',game.thomas&&game.thomas.c.shirt),thHL(t));b.classList.remove('more');b.classList.remove('hide');game.thomas!.talk=TALK;gibberish(t,game.thomas!.pos.x,game.thomas!.pos.z);if(NET.on&&NET.ws&&NET.ws.readyState===1)NET.send({t:'thsay',text:String(t).slice(0,170)})}
 /* everyone else sees what he says to you (hamilton) */
 /* tutorial and mission talks play as one paged conversation (action shows the next page); random facts and tips stay one per chat */
 /* Thomas's lines: places and items in red, player names in blue */

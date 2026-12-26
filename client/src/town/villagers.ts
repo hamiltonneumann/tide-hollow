@@ -33,7 +33,7 @@ import { addFind, findCount, takeFind } from '../area/finds';
 import type { Kit } from '../core/types';
 import { COIN, ICON, INAME } from '../ui/icons';
 import { bagOf, equip, freeSlot, grantItem, pullWear, renderBag, spawnDrops, takeItem, toggleBag } from '../ui/inventory';
-import { namePill, sayOver } from '../ui/chat';
+import { bigTalk, namePill, sayOver } from '../ui/chat';
 import { openDelBox } from '../flow/flow';
 import { isAdminMe, myId, renderNpcHomes, srv } from './roles';
 import { joy, present as fly, type Body } from './present';
@@ -110,13 +110,13 @@ function giveBack(w: Want): void {
 const heart = (on: boolean) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C5 16 2.500 12.500 3 8.500c.8-4.500 6.500-5.500 9-1.500 2.500-4 8.200-3 9 1.500.5 4-2 7.500-9 12.500z" fill="${on ? '#ff5d6c' : '#fff'}" stroke="#3a2342" stroke-width="2.200" stroke-linejoin="round"/></svg>`;
 /** pop: the heart just won, which makes an entrance. */
 const hearts = (h: number, pop = false): HTMLElement => { const e = el('div', 'vhearts'); e.innerHTML = Array.from({ length: HEARTS }, (_, i) => heart(i < h)).join(''); if (pop) e.children[h - 1]?.classList.add('new'); e.setAttribute('role', 'img'); e.setAttribute('aria-label', h + ' of ' + HEARTS + ' hearts'); return e; };
-let pane: HTMLElement | null = null, open: { card: Card; who: Speaker } | null = null, mouth: Speaker | null = null;
+let pane: HTMLElement | null = null, open: { card: Card; who: Speaker } | null = null;
 interface Speaker { id: string; name: string; app: any; c: any; pos: THREE.Vector3 }
 interface Card { who: Speaker; h: number; line: string; want: Want | null; give: () => void; note?: string; invite?: () => void; far?: string; /** they've just had a present */ pop?: boolean }
 function card(c: Card): void {
   if (!pane) { pane = el('div', 'vpane hide'); pane.id = 'vilPane'; document.getElementById('bag')!.after(pane); }
   if (document.documentElement.classList.contains('bagopen')) toggleBag(false);
-  const who = mouth && mouth.c === c.who.c ? mouth : c.who; mouth = who; open = { card: c, who }; // the same speaker as before, so a new line replaces the last one
+  const who = c.who; open = { card: c, who };
   const top = el('div', 'vtop'), row = el('div', 'vrow');
   top.append(el('b', '', who.name), el('small', '', person(persOf(who.id)).n), hearts(c.h, c.pop));
   if (c.want) {
@@ -142,17 +142,17 @@ export function befriend(n: LiveNpc, line = '', pop = false): void {
   const id = folkId(AREA.id, n.id), who = person(persOf(id)), all = pals(), today = dayOf(Date.now()), p = all[id] ||= { h: 0, want: pickWant(Math.random, fisher()), day: today };
   if (p.day !== today) { if (have(p.want.k) < p.want.n) p.want = pickWant(Math.random, fisher(), p.want); p.day = today; } // a new day, a new wish, so nobody waits for ever on something you can't find
   save();
-  const full = (P().folkIds || []).length + guests().length >= FOLK_MAX, again = (l: string, pop = false) => befriend(n, l, pop), me: Speaker = { id, name: n.d.name, app: n.d.app, c: n.c, pos: n.pos }, voice = () => mouth?.c === n.c ? mouth : me;
+  const full = (P().folkIds || []).length + guests().length >= FOLK_MAX, again = (l: string, pop = false) => befriend(n, l, pop), me: Speaker = { id, name: n.d.name, app: n.d.app, c: n.c, pos: n.pos };
   card({
     pop,    who: me, h: p.h, want: p.h < HEARTS ? p.want : null, line: line || (p.h < HEARTS ? any(who.ask).replace('{want}', wantText(p.want)) : any(who.thanks)),
     give: () => { const w = p.want, area = AREA.id; if (!take(w)) return; p.h = Math.min(HEARTS, p.h + 1); p.no = false; p.want = pickWant(Math.random, fisher(), p.want); p.day = today; save(); busy();
-      fly({ to: n, from: game.me, pic: pic(w.k), n: flown(w), best: p.h >= HEARTS, land: () => { if (AREA.on && AREA.id === area && open?.who.c === n.c) again(any(who.thanks), true); else sayOver(voice(), any(who.thanks)); } }); },
+      fly({ to: n, from: game.me, pic: pic(w.k), n: flown(w), best: p.h >= HEARTS, land: () => { if (AREA.on && AREA.id === area && open?.who.c === n.c) again(any(who.thanks), true); else sayOver(me, any(who.thanks)); } }); },
     note: full ? `${FOLK_MAX} villagers live on your island. Ask one to leave at the town hall first.` : p.no ? 'Give them a present, then ask again.' : '',
     far: full ? 'Island full' : p.no ? 'Not yet' : '',
     invite: () => {
       if (!saysYes(p.h, Math.random)) { p.no = true; save(); sfx('tap', .8, .7); return again(p.h < HEARTS_PAL ? who.early : any(who.maybe)); }
       party[id] = performance.now() + PARTY; const area = AREA.id; guests().push({ id, name: n.d.name, app: npcApp(n.d), s: n.d.size }); save(); closeCard(); joy(n, true, n.d.name + ' said yes!'); gibberish(who.yes, n.pos.x, n.pos.z);
-      sayOver(voice(), who.yes, 140); setTimeout(() => { if (AREA.on && AREA.id === area) { puff(n.pos.x, n.pos.z, '#fff4dc', 18); sfx('swish', .6, 1.2); } toast(n.d.name + ' will be on your island when you get home'); }, PARTY);
+      sayOver(me, who.yes, 140); setTimeout(() => { if (AREA.on && AREA.id === area) { puff(n.pos.x, n.pos.z, '#fff4dc', 18); sfx('swish', .6, 1.2); } toast(n.d.name + ' will be on your island when you get home'); }, PARTY);
     },
   });
 }
@@ -221,7 +221,7 @@ export function villagerNear(): Walker | null {
 export const villagersHere = (): Iterable<Walker> => live.values();
 function say(w: Walker, t: string): void {
   if (game.thomas && game.thomas.talk > 0) { game.thomas.talk = 0; game.thomas.pages = null; }
-  chat = { w, t: 0, line: t }; const b = $('#bubble'); b.innerHTML = ''; b.classList.add('named', 'more'); b.append(namePill(w.name, w.c.shirt), t); b.classList.remove('hide'); gibberish(t, w.pos.x, w.pos.z);
+  chat = { w, t: 0, line: t }; bigTalk(w.c, endTalk); const b = $('#bubble'); b.innerHTML = ''; b.classList.add('named', 'more'); b.append(namePill(w.name, w.c.shirt), t); b.classList.remove('hide'); gibberish(t, w.pos.x, w.pos.z);
 }
 export function endTalk(): void { if (!chat) return; chat = null; if (!(game.thomas && game.thomas.talk > 0)) $('#bubble').classList.add('hide'); }
 function lineOf(w: Walker): string {
