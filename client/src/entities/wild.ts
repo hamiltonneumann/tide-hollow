@@ -216,7 +216,7 @@ export function* tappable(): Iterable<{ c: { g: THREE.Object3D; h: number }; x: 
 }
 
 /* ---------- the paw in your passport, and the warning when it has fainted ---------- */
-const PAW = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="#ff9f6b" stroke="#3a2342" stroke-width="1.8"><ellipse cx="12" cy="16" rx="5.500" ry="4.500"/><circle cx="5" cy="10.500" r="2.300"/><circle cx="9.500" cy="6" r="2.400"/><circle cx="14.500" cy="6" r="2.400"/><circle cx="19" cy="10.500" r="2.300"/></g></svg>';
+const PAW = '<svg viewBox="2 2.500 28 28" aria-hidden="true" fill="currentColor"><path d="M16 14.800c3.500 0 5.200 2.400 6.800 4.600 1.300 1.800 2.900 3.100 2.900 5.500 0 2.700-2 4.400-4.400 4.400-2 0-3.300-1-5.300-1s-3.300 1-5.300 1c-2.400 0-4.400-1.700-4.400-4.400 0-2.400 1.600-3.700 2.900-5.500 1.600-2.200 3.300-4.600 6.800-4.600z"/><ellipse cx="5.700" cy="14.400" rx="3" ry="4" transform="rotate(-24 5.700 14.400)"/><ellipse cx="11.800" cy="7.900" rx="3.200" ry="4.500" transform="rotate(-8 11.800 7.900)"/><ellipse cx="20.200" cy="7.900" rx="3.200" ry="4.500" transform="rotate(8 20.200 7.900)"/><ellipse cx="26.300" cy="14.400" rx="3" ry="4" transform="rotate(24 26.300 14.400)"/></svg>';
 /** The paw on the corner of your picture in the passport (hamilton 2026-12-26), with a dot in the colour of its rarity. A tap opens its card. */
 export function petPaw(you: boolean): void {
   const b = document.getElementById('pPaw')!, p = you ? P().pet = tidyPet(P().pet) : null; b.classList.toggle('hide', !p); if (!p) return;
