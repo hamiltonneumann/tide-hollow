@@ -52,6 +52,8 @@ interface Fade { k: number; /** how far it's going: 0 is solid, 1 all the way */
 const fades = new Map<THREE.Object3D, Fade>();
 /** Is it fading, or faded? Then it's drawn by itself, not in a batch with others like it (area/play.ts). */
 export const isFading = (g: THREE.Object3D): boolean => fades.has(g);
+/** What a piece of something is made of when it isn't fading. */
+export const solidOf = (g: THREE.Object3D, o: THREE.Mesh): THREE.Material | THREE.Material[] => fades.get(g)?.parts.find(p => p.o === o)?.m0 ?? o.material;
 function begin(g: THREE.Object3D): Fade {
   const parts: Part[] = [], from = { value: -1e9 };
   g.traverse((o: any) => {
