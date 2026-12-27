@@ -29,7 +29,7 @@ import { findNear, pickFindUp } from '../area/finds';
 import { openModal } from '../ui/modals';
 import { stopEmote } from './emotes';
 import { keys } from '../core/keys';
-import { dodgeRoll, koHold, moveScale, swordAction, tooTired, aimSteer, climbCost, swimCost, fallHurt, ME, wearBlades, sendLook } from './combat';
+import { dodgeRoll, ghostWhack, koHold, moveScale, swordAction, tooTired, aimSteer, climbCost, swimCost, fallHurt, ME, wearBlades, sendLook } from './combat';
 import { knockFruit, eatFruit } from './fruit';
 import { AREA, areaEdge, waterAt } from '../area/state';
 import { climb, dropped, footing, holdY, wall, PULL } from '../area/walk';
@@ -151,6 +151,7 @@ $('#act').addEventListener('click',()=>doAction());
 export function shakeTree(t: any){t.shake=.6}
 export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;if(missionOn()){talkThomas();return}if(game.hall)return;if(game.hp){hpConfirm();return}if(game.mapOpen){closeMap();return}if(riding()){rideAct();return}
  if(target&&target.revive){revive();return}/* first of all, even with enemies about: there isn't long */
+ if(ghostWhack())return;
  if(swordAction(!!(target&&(target.area||target.find||target.dig||target.vil||target.wild||!target.nohit&&!target.sign&&(target.cat||target.door||target.townhall||target.mail||target.seat||target.stand||target.board||target.desk||target.bank)))))return;/* sword out: the action button swings it */
  if(target&&target.find){pickFindUp(target.find);return}
  if(target&&target.dig){digHere();return}

@@ -1,4 +1,4 @@
-// Knocked out, you drop half your coins and your progress to the next level, and can go back for them.
+// Knocked out, a little ghost takes half your coins and your progress to the next level. Three hits get it all back.
 import { test, expect } from '@playwright/test';
 import { D, player, arrive, step } from './fights';
 import { atHome, callTrip, camp, goHome, landed, publish } from './sail';
@@ -25,9 +25,22 @@ test('what you drop when knocked out waits for you, until you are knocked out ag
   await goHome(page); await atHome(page); await step(page, `return !D.lostSeen()`); await callTrip(page, 'e2elost'); await landed(page, 'Lost Cove'); await step(page, `return D.lostSeen()`);
   await D(page, (D) => { for (const f of D.foes) f.o.see = 0; });
 
-  // back you go
-  await D(page, (D) => { const m = D.game.me, l = D.game.P.lost; m.pos.x = l.x + .5; m.pos.z = l.z; });
-  await step(page, `return !D.game.P.lost`); expect(await D(page, (D) => [D.game.P.xp, D.game.P.coins])).toEqual([5, 51]); expect(await drawn()).toBe(false);
+  // walking up to it isn't enough
+  const beside = () => D(page, (D) => { const m = D.game.me, l = D.game.P.lost; m.pos.x = l.x + 1.3; m.pos.z = l.z; m.yaw = -Math.PI / 2; D.ME.en = 100; D.ME.stun = 0; D.t0 = D.game.T; });
+  await beside(); await step(page, `return D.game.T > D.t0 + .5`); expect(await D(page, (D) => [D.game.P.lost.coins, D.game.P.coins])).toEqual([25, 26]);
+  // a blow from your weapon each gives back a share, and how many it has taken is remembered
+  const hits = (n: number, how: string) => step(page, `const l = D.game.P.lost; if (!l || (l.hits | 0) >= ${n}) return true; D.ME.en = 100; ${how}`);
+  const swing = `D.game.me.yaw = -Math.PI / 2; if (!D.game.me.c.act) D.swordAttack();`, own = () => D(page, (D) => { const l = D.game.P.lost; return [D.game.P.xp, D.game.P.coins, l && [l.xp, l.coins, l.hits]]; });
+  await hits(1, swing); expect(await own()).toEqual([2, 35, [3, 16, 1]]); await page.screenshot({ path: 'test-results/lost-hit.png' });
+  await beside(); await hits(2, swing); expect(await own()).toEqual([4, 43, [1, 8, 2]]);
+  await beside(); await hits(3, swing); expect(await own()).toEqual([5, 51, null]); expect(await drawn()).toBe(false);
+  await step(page, `return !D.orbs.length`); expect((await own()).slice(0, 2)).toEqual([5, 51]); // what flew over was only for show
+
+  // without a weapon, bare hands do it
+  expect((await down(8, 40, 101)).lost).toEqual([20, 50, 8]); await step(page, `return D.lostSeen() && D.ME.ko <= 0`);
+  await D(page, (D) => { const P = D.game.P; P.inv = P.inv.map((k: string) => k === 'map' ? k : null); P.packInv = null; P.eq = null; }); await beside();
+  for (const n of [1, 2, 3]) { await expect(async () => { await beside(); await page.keyboard.press('KeyE'); await page.waitForTimeout(600); expect(await D(page, (D) => D.game.P.lost ? D.game.P.lost.hits | 0 : 3)).toBeGreaterThanOrEqual(n); }).toPass({ timeout: 60_000 }); }
+  expect(await own()).toEqual([20, 101, null]);
 
   // with nothing to lose, nothing is dropped
   expect(await down(8, 0, 0)).toEqual({ xp: 0, coins: 0, lost: null, ko: true });
