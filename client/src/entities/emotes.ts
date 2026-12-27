@@ -11,6 +11,7 @@ import { closeMap } from '../ui/islandmap';
 import { NET } from '../net/room';
 import { INAME } from '../ui/icons';
 import { EMOTES, REACTS } from './actions';
+import { hue } from '../ui/cards';
 import type { Char } from '../core/types';
 
 /* the red X also folds the map away */
@@ -68,7 +69,7 @@ export const EICON: Record<string, string>={wave:'<svg viewBox="0 0 24 24" fill=
  dance:'<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linecap="round"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="3" fill="#ff7ac6"/><circle cx="17.5" cy="16" r="3" fill="#ff7ac6"/></svg>',
  sleep:'<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h7l-7 8h7M14 4h6l-6 7h6"/></svg>',
  sit:'<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v10h11v8M7 13v8M7 9h9"/></svg>'};
-export function renderEmotes(){const cur=game.me&&game.me.c.emote&&game.me.c.emote.k;$('#emotes').innerHTML=EMOTES.map(k=>`<button type="button" class="btn ghost ${cur===k?'on':''}" data-em="${k}">${EICON[k]}${cap(k)}</button>`).join('')}
+export function renderEmotes(){const cur=game.me&&game.me.c.emote&&game.me.c.emote.k;$('#emotes').innerHTML=EMOTES.map((k,i)=>`<button type="button" class="ccard ${cur===k?'on':''}" style="--c:${hue(i)}" data-em="${k}"><i class="cic">${EICON[k]}</i><b>${cap(k)}</b></button>`).join('')}
 // emotes sit in the chat panel now: T opens it without the keyboard
 export function toggleEmotes(v?: boolean){const open=!$('#chatBar').classList.contains('hide'),want=v===undefined?!open:v;if(want)openChat(true);else if(open)closeChat()}
 export function doEmote(k: string){if(!game.me||game.hall)return;closeMap();if(game.me.c.emote&&game.me.c.emote.k===k){stopEmote();return}game.me.c.act=null;game.me.c.emote={k,t:0};NET.fx(6,EMOTES.indexOf(k)+1)}

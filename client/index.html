@@ -272,10 +272,6 @@ html.mission #bag,html.mission #chatBar,html.mission #stickL{display:none!import
 .slot span{position:absolute;left:4px;top:-1px;font-size:12px;font-weight:800}
 .slot svg{width:70%;height:70%}
 html.bagopen #act,html.bagopen #cancelPlace{bottom:calc(max(10px,var(--sb)) + max(var(--slot),var(--bagh,0px) - 12px) + 30px)}
-#emotes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-#emotes .btn{display:flex;align-items:center;gap:8px;padding:6px 10px;font-size:16px;min-height:48px}
-#emotes svg{width:24px;height:24px;flex:none}
-#emotes .on{background:var(--sun)}
 /* clock: island time (the host's clock), bottom left; taps pass through to the walk stick */
 #clock{position:fixed;left:max(18px,var(--sl));bottom:max(12px,var(--sb));z-index:4;pointer-events:none;color:#fffdf5;text-shadow:0 2px 0 rgba(58,35,66,.55),0 0 10px rgba(58,35,66,.35);line-height:1}
 #clock .t{font-size:50px;font-weight:800;letter-spacing:.02em;display:flex;align-items:baseline;gap:8px}
@@ -322,9 +318,9 @@ html.hallrun #reactBar{bottom:calc(max(14px,var(--sb)) + 62px)}
 #bubble .noAns{order:-1;align-self:flex-end;flex:none;position:static;margin:0 0 -44px;pointer-events:auto;color:var(--ink);text-shadow:none}
 html.talking :is(#side,#says,#enBar,#xhair,#thBub,#areaT,.atag,.htag){visibility:hidden!important}html.talking #vilPane{right:max(34px,var(--sr))}
 /* chat */
-#chatBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(8px,var(--st)) + 76px);z-index:9;display:flex;flex-direction:column;gap:8px;padding:8px;width:min(560px,calc(var(--gw) - 24px))}
-#chatBar .crow{display:flex;gap:8px}
-#chatBar input{flex:1;min-width:0}#chatBar .btn{flex:none;min-height:48px;padding:6px 14px}
+#chatBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(8px,var(--st)) + 76px);z-index:9;display:flex;flex-direction:column;gap:11px;padding:11px 12px 13px;width:min(640px,calc(var(--gw) - 24px))}
+#chatBar .crow{display:flex;align-items:center;gap:9px}#chatBar .crow .cic{width:48px;height:48px}#chatBar #chatIn{border-radius:99px;padding:8px 18px}#chatBar #chatIn::placeholder{color:var(--ink);opacity:.5}
+#chatBar input{flex:1;min-width:0}#chatBar .btn{flex:none;min-height:48px;padding:6px 20px}#chatBar .x{position:static;flex:none;width:48px;height:48px;color:var(--ink)}
 .say.think span{display:inline-block;animation:thk 1s ease-in-out infinite alternate}@keyframes thk{from{opacity:.35}to{opacity:1}}.hlP{color:#e0433a}.hlN{color:#1f8fc4}.say{position:fixed;z-index:4;transform:translate(-50%,-100%);font-weight:800;font-size:16px;line-height:1.2;padding:5px 12px;pointer-events:none;max-width:260px;text-align:center;overflow-wrap:anywhere;background:#fff;border:3px solid var(--ink);border-radius:14px;box-shadow:0 2px 0 var(--ink);animation:pop .3s cubic-bezier(.3,1.6,.5,1)}
 .snm{position:absolute;left:10px;top:-15px;font-size:14px;line-height:1;padding:5px 11px 4px;border:3px solid var(--ink);border-radius:999px;box-shadow:0 2px 0 var(--ink);white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis;transform:rotate(-3deg)}
 .say.named{padding-top:13px;min-width:min(120px,calc(var(--gw) - 40px));margin-top:-8px}
@@ -410,6 +406,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 #mSet .card>.setList{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin:0;padding:2px}#mSet .setList>*{margin:0!important}#mSet :is(.tgl,.rng){display:flex;flex-direction:column;align-items:center;gap:7px;padding:13px 12px 16px}#mSet :is(.tgl,.rng) span{flex:1;width:100%;align-content:start}#mSet .setList b{font-weight:800}#mSet .setList small{font-size:13.5px;opacity:.85}#mSet .tgl i{flex:0 0 34px;width:64px}#mSet .setActs{margin:0}
 #mSet .rng{position:relative}#mSet .rng input{flex:none;margin:10px 0}#mSet .rng output{position:absolute;right:10px;top:10px;background:#fff}
 html.short .modal .card.cards{padding:11px 15px 13px;gap:9px}html.short .cards h2{font-size:22px;margin:0}html.short .ccard{min-height:98px}html.short .cards .cgrid2 .cic{width:52px;height:52px}
+#emotes{display:grid;grid-template-columns:repeat(auto-fit,minmax(60px,1fr));gap:8px}#emotes .ccard{min-height:78px;padding:6px 2px 8px;gap:3px;border-radius:15px}#emotes .cic{width:42px;height:42px}#emotes b{font-size:13px}/* on a phone they're one low row, so you can still see yourself */html.short #emotes .ccard{flex-direction:row;gap:8px;min-height:50px;padding:3px 6px 6px}html.short #emotes .cic{width:36px;height:36px}html.short #emotes b{font-size:15px}html.short #chatBar{gap:9px;padding:9px 11px 11px}
 @media (max-width:720px){.ccard b{font-size:13px}.cards .frow .fn{font-size:15px}}
 @media (max-height:350px){html.short .ccard{min-height:84px}html.short .cards .cgrid2 .cic{width:42px;height:42px}html.short #mSet .cic:not(h2 *){width:44px;height:44px}html.short #mSet :is(.tgl,.rng){padding:8px 9px 11px;gap:4px}}
 </style>
@@ -530,7 +527,7 @@ html.short #custom .cround{width:46px;height:46px}html.short #custom .ctab{width
 <div id="zoomBox" class="hide"><button class="round" id="zIn" aria-label="Zoom in">+</button><button class="round" id="zOut" aria-label="Zoom out">−</button></div>
 <button id="shutter" class="hide" aria-label="Take a photo"></button>
 <div id="flash"></div>
-<form id="chatBar" class="card hide" autocomplete="off"><div class="crow"><input type="text" id="chatIn" maxlength="80" placeholder="Say something…" aria-label="Chat message" enterkeyhint="send"><button class="btn" id="chatSend" type="submit">Say</button><button class="btn ghost" id="chatX" type="button" aria-label="Close chat">×</button></div><div id="emotes"></div></form>
+<form id="chatBar" class="card hide" autocomplete="off"><div class="crow"><i class="cic" data-pic="chat"></i><input type="text" id="chatIn" maxlength="80" placeholder="Say something…" aria-label="Chat message" enterkeyhint="send"><button class="btn leaf" id="chatSend" type="submit">Say</button><button class="x" id="chatX" type="button" aria-label="Close chat">×</button></div><div id="emotes"></div></form>
 <div id="says"></div>
 <button id="cancelPlace" class="btn ghost hide">Cancel</button>
 <div id="toasts"></div>
