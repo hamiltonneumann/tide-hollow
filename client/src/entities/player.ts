@@ -1,5 +1,5 @@
 /* The player (phase 2 split from main.ts, code moved verbatim): making your character, moving, swimming, the action button. */
-import { atCounter, openBank } from '../world/bank';
+import { atCounter, bankUI } from '../world/bank';
 import { atHallDoor } from '../world/townhall';
 import * as THREE from 'three';
 import { solidsNear } from '../world/nearby';
@@ -165,7 +165,7 @@ export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;i
  if(target&&target.mail){openMailbox();return}
  if(target&&target.townhall){enterHome(game.townhall);return}
  if(target&&target.desk){openTown();return}
- if(target&&target.bank){openBank();return}
+ if(target&&target.bank){bankUI.open();return}
  if(target&&target.easel){openFlag();return}
  if(target&&target.board){openBoard();return}
  if(target&&target.stand){standUp();return}

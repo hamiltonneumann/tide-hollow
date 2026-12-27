@@ -49,7 +49,14 @@ test('the bank: built, walked into, and it knows what you have done', async ({ p
   const card = page.locator('#mBank');
   await expect(async () => { await game((g) => { g.me.pos.set(1000, g.me.pos.y, -.4); g.me.yaw = Math.PI; }); await expect(page.locator('#act')).toContainText('see your achievements', { timeout: 5000 }); await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 120_000 });
   await expect(card.locator('[data-deed=spent]')).toContainText('120'); await expect(card.locator('[data-deed=spent]')).toContainText('Silver at 1,000'); await expect(card.locator('[data-deed=foes]')).toContainText('Bronze at 10');
-  await page.screenshot({ path: 'test-results/bank-achievements.png' }); await card.locator('[data-close]').click(); await page.waitForTimeout(600); await page.screenshot({ path: 'test-results/bank-counter.png' });
+  // a finished tier unlocks its reward when it's pressed, and the next one stays locked
+  const tier = (deed: string, t: number) => card.locator(`[data-deed=${deed}] [data-tier="${t}"]`);
+  await expect(card.locator('.muted').first()).toContainText('ready'); await expect(tier('earned', 0)).toHaveClass(/ready/); await expect(tier('earned', 1)).toHaveClass(/locked/); await page.waitForTimeout(3000);
+  await page.screenshot({ path: 'test-results/bank-achievements.png' }); await tier('earned', 0).click(); await expect(card).toContainText('Unlocked: banker\'s trousers and spats!'); await page.waitForTimeout(1500); await page.screenshot({ path: 'test-results/bank-unlocked.png' });
+  await card.getByRole('button', { name: 'Wear it now' }).click(); await expect(card.getByRole('button', { name: 'You\'re using it' })).toBeDisabled(); expect(await game((g) => [g.P.won.join(), g.P.app.pants, g.P.app.shoes].join(' '))).toBe('earned:0 banker spats');
+  await card.getByRole('button', { name: 'Back' }).click(); await expect(tier('earned', 0)).toHaveClass(/won/);
+  await tier('earned', 1).click(); await expect(card).toContainText('300 of 2,500'); await expect(card.getByRole('button', { name: 'Wear it now' })).toHaveCount(0); await card.getByRole('button', { name: 'Back' }).click();
+  await card.locator('[data-close]').click(); await page.waitForTimeout(600); await page.screenshot({ path: 'test-results/bank-counter.png' });
   // a villager can be given the job at a meeting, and helps you at the counter from then on
   await page.evaluate(() => { const m = (window as any).thDebug.game.me; m.pos.z = 5.6; }); await expect.poll(() => game((g) => !g.indoor), { timeout: 20_000 }).toBe(true); await page.waitForTimeout(600);
   const id = folkId('somewhere', 'bella'); await send({ t: 'folk', op: 'join', v: { id, name: 'Bella', app: { race: 'cat' }, s: 1 } }); await expect.poll(() => game((g) => Object.keys(g.civic.folk || {}).length)).toBe(1);
@@ -62,6 +69,6 @@ test('the bank: built, walked into, and it knows what you have done', async ({ p
   // the shovel's message takes it down again, and it can be built somewhere else
   await send({ t: 'npc_home', op: 'lift', npc: 'bank' }); await expect.poll(() => game((g) => !!g.npcHouses.bank + ',' + !!g.indoor)).toBe('false,false');
   // saved with your profile
-  await page.reload(); await expect.poll(() => page.evaluate(() => (window as any).thDebug?.game.P.life?.spent)).toBe((before.spent || 0) + 120);
+  await page.reload(); await expect.poll(() => page.evaluate(() => (window as any).thDebug?.game.P.life?.spent)).toBe((before.spent || 0) + 120); expect(await game((g) => g.P.won.join() + ' ' + g.P.app.pants)).toBe('earned:0 banker');
   expect(errors).toEqual([]);
 });

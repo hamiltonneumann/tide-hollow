@@ -22,6 +22,7 @@ import { feast, healMe, hpFull } from './combat';
 import { stopEmote } from './emotes';
 import { renderBag } from '../ui/inventory';
 import { cardMenu, hue, openCards, says } from '../ui/cards';
+import { RODS } from '../core/bankrewards';
 import { BASKET, FISH, RARE, countOf, fishFood, fishIcon, fishName, fishOf, pickFish, poleOf, type Fish } from '../core/fish';
 import type { Char } from '../core/types';
 
@@ -47,9 +48,11 @@ export function fishMesh(f: Fish, cooked = false): THREE.Group {
   return g;
 }
 /** A fishing pole held by its grip, pointing along +z. */
-export function poleMesh(k: string): THREE.Group {
+export function poleMesh(k: string, skin = ''): THREE.Group {
   const p = poleOf(k)!, g = new THREE.Group(), rod = (r0: number, r1: number, z0: number, z1: number, c: string) => { const m = mesh(new THREE.CylinderGeometry(r1, r0, z1 - z0, 8), tm(c)); m.rotation.x = Math.PI / 2; m.position.z = (z0 + z1) / 2; g.add(m); };
-  rod(.028, .026, -.18, .2, p.grip); rod(.018, .013, .2, 1, p.c); rod(.013, .006, 1, 1.75, p.luck ? '#fffaf0' : p.c);
+  const s = RODS[skin]; rod(.028, .026, -.18, .2, s ? s.grip : p.grip);
+  if (s) { const N = s.a === s.b ? 1 : 10, r = (i: number) => .018 - .012 * i / N; for (let i = 0; i < N; i++) rod(r(i), r(i + 1), .2 + 1.55 * i / N, .2 + 1.55 * (i + 1) / N, i % 2 ? s.b : s.a); } // stripes, or one colour all along
+  else { rod(.018, .013, .2, 1, p.c); rod(.013, .006, 1, 1.75, p.luck ? '#fffaf0' : p.c); }
   if (p.luck) { const r = mesh(new THREE.CylinderGeometry(.055, .055, .05, 14), tm(p.luck > 1 ? '#c8323c' : '#8a94a3')); r.rotation.z = Math.PI / 2; r.position.set(0, -.06, .17); g.add(r); const h = mesh(new THREE.BoxGeometry(.02, .07, .02), tm('#3a2342')); h.position.set(.04, -.09, .17); g.add(h); }
   else for (const z of [.4, .65, .9]) { const r = mesh(new THREE.TorusGeometry(.017, .006, 5, 10), tm('#a87c34'), false); r.position.z = z; g.add(r); }
   for (const z of [.6, 1.1, 1.72]) { const r = mesh(new THREE.TorusGeometry(.018, .005, 5, 10), tm('#c3ccd8'), false); r.position.set(0, -.022, z); g.add(r); }

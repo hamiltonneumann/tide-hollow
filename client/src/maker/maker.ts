@@ -55,6 +55,7 @@ import { smallTalk, type Talk } from '../area/talk';
 import { JOBS, DISHES, MERC_WK, MAX_WARES, MAX_STOPS, UP_STEP, buysFinds, legs, newWork, type Job, type Move, type Route, type Ware, type Work } from '../area/jobs';
 import { sendHome, myMerc } from '../area/merc';
 import { wareName, openShop } from '../area/shop';
+import { BANK_ONLY } from '../core/bankrewards';
 import { FINDS, FIND_THEMES, FIND_WARES, MAX_AT, findName, findOf, findPrice, worth, type FindSpot } from '../core/finds';
 import { clear as openGround, resetFinds } from '../area/finds';
 import { FISH_WARES, POLES, fishName, fishOf, fishPrice, poleOf } from '../core/fish';
@@ -85,7 +86,7 @@ const TOOLS: { k: Tool; n: string; i: string; key: string }[] = [
 /** Everything a chest or a person can hand over. */
 const GIFTS: [string, string][] = [['', 'Nothing'], ...['sword', 'katana', 'greatsword', 'cutlass', 'dual', 'bow', 'dagger', 'spade', ...POLES.map(p => p.k), 'camera', 'map', ...PACKS.map(p => p.item)].map(k => [k, INAME[k] || k] as [string, string]),
   ...Object.entries(OUTFITS).map(([k, o]) => ['o:' + k, 'Outfit: ' + o.name] as [string, string]),
-  ...Object.entries(WEAR).flatMap(([slot, set]) => Object.entries(set).filter(([id]) => WEAR_DEF[slot] !== id).map(([id, n]) => [`w:${slot}:${id}`, 'Clothes: ' + n] as [string, string]))];
+  ...Object.entries(WEAR).flatMap(([slot, set]) => Object.entries(set).filter(([id]) => WEAR_DEF[slot] !== id && !BANK_ONLY.has(slot + ':' + id)).map(([id, n]) => [`w:${slot}:${id}`, 'Clothes: ' + n] as [string, string]))];
 /** What a merchant can trade in: everything above, by its own name. */
 const GOODS: [string, string][] = [...GIFTS.slice(1), ['fruit', INAME.fruit || 'Fruit'], ...FISH_WARES.map(k => [k, 'Fish: ' + fishName(k)] as [string, string]), ...FIND_WARES.map(k => [k, 'Treasure: ' + findName(k)] as [string, string])];
 /** What an enemy can be set to leave. Its weapon isn't here: weapons drop by themselves now and then. */

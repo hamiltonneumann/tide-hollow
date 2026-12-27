@@ -22,7 +22,7 @@ import { puff, toast } from '../entities/critters';
 import { hpick, renderPick, renderHallBar, hallMsg } from './meeting';
 import { syncCivicItem, setCivic, renderFence } from '../world/fence';
 import { NET } from '../net/room';
-import { bankMesh } from '../world/bank';
+import { bankMesh, bankUI } from '../world/bank';
 import { leaveHome, renderBoard } from '../world/rooms';
 
 /* ---------- island roles: mayor, co-mayors, residents ---------- */
@@ -42,6 +42,7 @@ export function addNpcHome(id: string,h: any,pop: any){const n=npcInfo(id);if(!n
  const lab=document.createElement('div');lab.className='htag hide';lab.textContent=id==='bank'?'Bank':n.what;$('#app').appendChild(lab);(lab as any).y=g.position.y+4.55;
  const col={x:h.x,z:h.z,r:1.95,house:'npc:'+id};game.colliders.push(col);const mb=n.shop||id==='bank'?null:decoMailbox(h,n.mail);
  game.npcHouses[id]={g,lab,col,mb,x:h.x,z:h.z,rot:h.rot||0,roof:n.roof,wall:n.wall,npc:id,sig:npcSig(id),...(n.shop?{shop:n.shop,trade:n.trade,v:shopLook(h.v)}:{})};if(pop){placeSound('build');puff(h.x,h.z,'#ffc93c',22);puff(h.x+1,h.z+1,'#ffffff',12)}
+ if(id==='bank')bankUI.dot();
  if(id==='thomas'&&game.thomas&&game.island)setTimeout(()=>{if(game.thomas&&game.island)game.thomas.path=catPath(game.island.seed)},400)}
 /* a shop is built again when its keeper changes trade, or somebody picks it up and gives it another look */
 const npcSig=(id: string)=>{const n=npcInfo(id),h=(game.civic.npc||{})[id];return n&&n.shop?[n.trade,n.what,h&&h.v,h&&h.x,h&&h.z,h&&h.rot].join():''};

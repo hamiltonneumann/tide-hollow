@@ -3,6 +3,7 @@
 import type { Appearance } from '../core/types';
 import { pick } from '../core/util';
 import { CLASSES } from '../core/classes';
+import { COATS, COAT0, bankWear } from '../core/bankrewards';
 import { RACES, raceOf, EYES, HEIGHT, OUTFIT_PALS, OUTFIT_START, BODY_START, colsOf } from './species';
 
 export const HAIRS=['crop','messy','spiky','swoop','quiff','curly','bob','bangs','wavy','long','pony','bun','twinbuns','braid','pigtails','none'];
@@ -10,15 +11,17 @@ export const HAIR_OLD: Record<string, string>={tuft:'crop'};
 export const SKIN=['#ffe3cc','#f6c9a0','#e3a878','#c4865a','#8d5a3b','#5e3a26','#a8dcff','#c8b6ff'];
 export const HAIRC=['#2b1d16','#6b3e22','#c8742c','#f2c94c','#f7f1e3','#ff6fa8','#4fb6ff','#7a5cff','#3fbf7f'];
 export const CLOTH=['#ff5d5d','#ff9f43','#ffd93d','#6bd968','#2ec4b6','#4d9bff','#8f6bff','#ff7ac6','#ffffff','#3a3a4a'];
-export const WEAR: Record<string, Record<string, string>>={shirt:{tee:'T-shirt',buttonup:'Suit & tie',ninja:'Ninja gi',kimono:'Kimono',samurai:'Samurai armour',knight:'Knight armour',vest:'Cowboy vest',coat:'Captain\'s coat',sailor:'Sailor shirt',raincoat:'Raincoat'},pants:{pants:'Pants',ninja:'Ninja pants',hakama:'Hakama',greaves:'Knight greaves',chaps:'Cowboy chaps',waders:'Fishing waders'},shoes:{sneakers:'Sneakers',dress:'Dress shoes',tabi:'Ninja tabi',sandals:'Straw sandals',sabatons:'Steel boots',boots:'Cowboy boots',seaboots:'Sea boots',rubber:'Rubber boots'},hat:{none:'No hat',ninja:'Ninja hood',kasa:'Straw hat',kabuto:'Samurai helmet',helm:'Knight helmet',crown:'Crown',cowboy:'Cowboy hat',captain:'Captain\'s hat',captainp:'Captain\'s hat and eye patch',bandana:'Bandana and eye patch',patch:'Eye patch',bucket:'Bucket hat',rainhat:'Rain hat'}},WEAR_DEF: Record<string, string>={shirt:'tee',pants:'pants',shoes:'sneakers',hat:'none'};
+export const WEAR: Record<string, Record<string, string>>={shirt:{tee:'T-shirt',buttonup:'Suit & tie',ninja:'Ninja gi',kimono:'Kimono',samurai:'Samurai armour',knight:'Knight armour',vest:'Cowboy vest',banker:'Banker\'s waistcoat',coat:'Captain\'s coat',sailor:'Sailor shirt',raincoat:'Raincoat'},pants:{pants:'Pants',ninja:'Ninja pants',hakama:'Hakama',greaves:'Knight greaves',chaps:'Cowboy chaps',waders:'Fishing waders',banker:'Pinstripe trousers'},shoes:{sneakers:'Sneakers',dress:'Dress shoes',tabi:'Ninja tabi',sandals:'Straw sandals',sabatons:'Steel boots',boots:'Cowboy boots',seaboots:'Sea boots',rubber:'Rubber boots',spats:'Spats'},hat:{none:'No hat',ninja:'Ninja hood',kasa:'Straw hat',kabuto:'Samurai helmet',helm:'Knight helmet',crown:'Crown',cowboy:'Cowboy hat',captain:'Captain\'s hat',captainp:'Captain\'s hat and eye patch',bandana:'Bandana and eye patch',patch:'Eye patch',bucket:'Bucket hat',rainhat:'Rain hat',tophat:'Top hat',headband:'Fighter\'s headband',laurel:'Golden laurels',explorer:'Explorer\'s helmet',flowers:'Flower crown',sailorcap:'Sailor cap'}},WEAR_DEF: Record<string, string>={shirt:'tee',pants:'pants',shoes:'sneakers',hat:'none'};
 export function wearOf(a: Appearance | null,slot: string){const v=a&&a[slot];return WEAR[slot][v]?v:WEAR_DEF[slot]}
+/** What you can wear in one slot: this island's wardrobe, and what the bank gave you, which is yours everywhere. */
+export const closet=(P: {ward?: Record<string, string[]>;won?: string[]},slot: string): string[]=>[...new Set([...(P.ward?.[slot]||[WEAR_DEF[slot]]),...bankWear(P.won||[],slot)])];
 const n6=(v: any,n: number)=>{v=Math.round(+v);return Number.isFinite(v)&&v>=0&&v<n?v:0};
 /** Tidies a saved look: looks from before the creator (2026-12-21) become humans, with the classic eyes (lashes if they
  *  were a girl), the smallest height, and their skin, hair and clothes kept. Animals keep their skin as their main colour. */
 export const fixApp=(a: any)=>{if(!a||a.legacy)return a;
  if(!RACES.some(r=>r.k===a.race))a.race='human';const R=raceOf(a.race);
  if(typeof a.eyes!=='number')a.eyes=a.gender==='girl'?4:0;a.eyes=n6(a.eyes,EYES.length);delete a.gender;
- a.mouth=n6(a.mouth,6);a.ears=n6(a.ears,R.ears.length||6);a.pattern=n6(a.pattern,6);a.pal=R.pals.length?n6(a.pal,R.pals.length):0;a.height=HEIGHT;
+ a.mouth=n6(a.mouth,6);a.ears=n6(a.ears,R.ears.length||6);a.pattern=n6(a.pattern,6);a.pal=!R.pals.length?0:COATS[a.pal-COAT0]?a.pal:n6(a.pal,R.pals.length);a.height=HEIGHT;
  a.hair=HAIR_OLD[a.hair]||a.hair;if(!HAIRS.includes(a.hair))a.hair='crop';if(!a.skin)a.skin=SKIN[1];if(!a.hairC)a.hairC=HAIRC[1];
  if(R.pals.length)a.skin=colsOf(a)[0];else if(!SKIN.includes(a.skin))a.skin=SKIN[1];/* back to a human from an animal */
  for(const[k,i]of[['topC',0],['botC',1],['shoeC',2]]as const)if(!a[k])a[k]=OUTFIT_PALS[0][i];

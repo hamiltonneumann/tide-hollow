@@ -14,7 +14,7 @@ import { DB } from '../save/db';
 import { toggleEmotes } from '../entities/emotes';
 import { renderHUD } from '../net/party';
 import { cancelPlacing, startPlacing } from '../world/signs';
-import { WEAR_DEF } from '../entities/appearance';
+import { WEAR_DEF, closet } from '../entities/appearance';
 import { toggleBag, renderEq, renderBag, renderBagIcon, clearBagDrag } from '../ui/inventory';
 import { says } from '../ui/chat';
 import { toast } from '../entities/critters';
@@ -121,4 +121,4 @@ export function switchKit(code: string,first=false){if(!code||game.P.kitCode===c
  if(first&&!k||game.P.kitCode&&!(game.P.level! >=1)){/* a new world (or one saved before progress went per island): a fresh start */game.P.level=1;game.P.xp=0;game.P.tr={};game.P.hp=undefined;game.P.hpMax=100;game.P.coins=0;game.P.fruit=0;game.P.fish={};game.P.finds={}}
  if(!Array.isArray(game.P.inv))game.P.inv=Array(INV_ALL).fill(null);game.P.inv=game.P.inv.slice(0,INV_ALL);game.P.inv=game.P.inv.map(k=>k==='axe'?null:k);if(game.P.packInv)game.P.packInv=game.P.packInv.map(k=>k==='axe'?null:k);if(game.P.eq==='axe')game.P.eq=null;/* the stick is gone (hamilton) */while(game.P.inv.length<INV_ALL)game.P.inv.push(null);/* kits saved before the big backpack had 6 slots */game.P.kitCode=code;game.P.app.pack=game.P.pack||null;
  if(!game.P.ward||typeof game.P.ward!=='object')game.P.ward={};if(!Array.isArray(game.P.wNew))game.P.wNew=[];
- for(const sl of Object.keys(WEAR_DEF)){const own=game.P.ward[sl]||[WEAR_DEF[sl]];if(game.P.app[sl]&&!own.includes(game.P.app[sl]))game.P.app[sl]=WEAR_DEF[sl]}/* take off anything you don't own on this island */game.P.newI=game.P.newI||[];game.invSnap=null;refreshHPMax();store.set('th_player',game.P);giveSword();renderBag();renderBagIcon()}
+ for(const sl of Object.keys(WEAR_DEF)){const own=closet(game.P,sl);if(game.P.app[sl]&&!own.includes(game.P.app[sl]))game.P.app[sl]=WEAR_DEF[sl]}/* take off anything you don't own on this island */game.P.newI=game.P.newI||[];game.invSnap=null;refreshHPMax();store.set('th_player',game.P);giveSword();renderBag();renderBagIcon()}
