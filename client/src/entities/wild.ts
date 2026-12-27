@@ -25,8 +25,8 @@ import { moveBy } from './combat';
 import { animAnimal, dropAnimal, makeAnimal, type Animal } from './animals';
 import { bulge, dress, wears } from './petgear';
 import { carrying, fetchLook, fetchTick, fetchWorld, type Runner } from './fetch';
-import { downFor, faintClock, freshPet, heartsTick, petFight, petHp, revive } from './petfight';
-import { does, fed, herd, JOB_NAME, petMax, petName, rareName, scareAt, SHY, speciesOf, tidyMet, tidyPet, TRUST, wildHere, type Food, type Kind, type Met, type Pet, type Species, type Wild } from '../core/wild';
+import { downFor, faintClock, freshPet, heartsTick, petFight, revive } from './petfight';
+import { does, fed, herd, JOB_NAME, petName, rareName, scareAt, SHY, speciesOf, tidyMet, tidyPet, TRUST, wildHere, type Food, type Kind, type Met, type Pet, type Species, type Wild } from '../core/wild';
 
 const P = () => game.P as any, save = () => store.set('th_player', game.P);
 export const myPet = (): Pet | null => P().pet || null;
@@ -148,7 +148,7 @@ const waterY = (x: number, z: number) => AREA.on ? waterAt(x, z) : -.45;
 /* ---------- one of them is yours ---------- */
 /** Tells the others who's with you now, or that nobody is. */
 function show(): void { const p = myPet(), A = game.P.app as any; if (p) A.pet = { ...p }; else delete A.pet; if (game.me) NET.send({ t: 'look', app: game.P.app, name: game.P.username }); }
-const setPet = (p: Pet | null) => { P().pet = p; save(); show(); shown = ''; };
+const setPet = (p: Pet | null) => { P().pet = p; save(); show(); };
 let box: HTMLElement | null = null;
 const el = <K extends keyof HTMLElementTagNameMap>(t: K, cls = '', text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(t); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 /** The one window all of this uses: a title, a line, a name to fill in, and two buttons. */
@@ -215,14 +215,21 @@ export function* tappable(): Iterable<{ c: { g: THREE.Object3D; h: number }; x: 
   if (!game.indoor) for (const o of ones) if (o.a && o.st !== 'run' && o.st !== 'eat') yield { c: { g: o.a.g, h: o.s.h }, x: o.pos.x, z: o.pos.z, talk: () => meet(o) };
 }
 
-/* ---------- the little card under your coins ---------- */
-let chip: HTMLButtonElement | null = null, shown = '';
-const PAW = '<svg viewBox="0 0 24 24" aria-hidden="true"><g fill="#ff9f6b" stroke="#3a2342" stroke-width="1.8"><ellipse cx="12" cy="16" rx="5.500" ry="4.500"/><circle cx="5" cy="10.500" r="2.300"/><circle cx="9.500" cy="6" r="2.400"/><circle cx="14.500" cy="6" r="2.400"/><circle cx="19" cy="10.500" r="2.300"/></g></svg>';
+/* ---------- the paw in your passport, and the warning when it has fainted ---------- */
+const PAW = '<svg viewBox="2 2.500 28 28" aria-hidden="true" fill="currentColor"><path d="M16 14.800c3.500 0 5.200 2.400 6.800 4.600 1.300 1.800 2.900 3.100 2.900 5.500 0 2.700-2 4.400-4.400 4.400-2 0-3.300-1-5.300-1s-3.300 1-5.300 1c-2.400 0-4.400-1.700-4.400-4.400 0-2.400 1.600-3.700 2.900-5.500 1.600-2.200 3.300-4.600 6.800-4.600z"/><ellipse cx="5.700" cy="14.400" rx="3" ry="4" transform="rotate(-24 5.700 14.400)"/><ellipse cx="11.800" cy="7.900" rx="3.200" ry="4.500" transform="rotate(-8 11.800 7.900)"/><ellipse cx="20.200" cy="7.900" rx="3.200" ry="4.500" transform="rotate(8 20.200 7.900)"/><ellipse cx="26.300" cy="14.400" rx="3" ry="4" transform="rotate(24 26.300 14.400)"/></svg>';
+/** The paw on the corner of your picture in the passport (hamilton 2026-12-26), with a dot in the colour of its rarity. A tap opens its card. */
+export function petPaw(you: boolean): void {
+  const b = document.getElementById('pPaw')!, p = you ? P().pet = tidyPet(P().pet) : null; b.classList.toggle('hide', !p); if (!p) return;
+  const gem = el('i'); gem.dataset.r = String(p.r); b.innerHTML = PAW; b.append(gem); b.setAttribute('aria-label', `${p.n}, your ${rareName(p.r).toLowerCase()} ${speciesOf(p.k)!.n.toLowerCase()}${downFor() ? '. It has fainted' : ''}. Tap to see more`);
+}
+{ const b = document.getElementById('pPaw')!; b.onclick = () => petCard(); b.addEventListener('pointerdown', e => e.stopPropagation()); } // or the picture takes the finger to spin you round
+let chip: HTMLButtonElement | null = null, shown = 0;
+/** While it lies there, how long you have left shows under your coins, where you can't miss it. */
 function chipTick(): void {
-  const p: Pet | null = game.mode === 'play' ? P().pet = tidyPet(P().pet) : null; if (!p) { chip?.remove(); shown = ''; return; }
+  const p: Pet | null = game.mode === 'play' ? P().pet = tidyPet(P().pet) : null, left = p ? Math.ceil(downFor()) : 0; if (!p || !left) { chip?.remove(); shown = 0; return; }
   if (!chip) { chip = el('button'); chip.type = 'button'; chip.id = 'petChip'; chip.onclick = petCard; }
-  const at = document.querySelector('#hud .mecol'); if (at && chip.parentNode !== at) at.append(chip); const left = Math.ceil(downFor()), hp = Math.round(petHp() / petMax(p) * 20) * 5, s = [p.n, p.r, p.j, left, hp].join('|'); if (shown === s) return; shown = s;
-  chip.innerHTML = PAW; const gem = el('i', 'gem'); gem.dataset.r = String(p.r); chip.append(el('b', '', p.n)); chip.classList.toggle('down', left > 0); if (left) chip.append(el('small', '', Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'))); else chip.append(gem); if (!left && hp < 100) { const bar = el('u'); bar.style.setProperty('--hp', hp + '%'); chip.append(bar); } chip.setAttribute('aria-label', `${p.n}, your ${rareName(p.r).toLowerCase()} ${speciesOf(p.k)!.n.toLowerCase()}${left ? '. It has fainted' : ''}. Tap to see more`);
+  const at = document.querySelector('#hud .mecol'); if (at && chip.parentNode !== at) at.append(chip); if (shown === left) return; shown = left;
+  chip.innerHTML = PAW; chip.append(el('b', '', p.n), el('small', '', Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'))); chip.setAttribute('aria-label', p.n + ' has fainted. Tap to see more');
 }
 function petCard(): void {
   const p = myPet(); if (!p) return; const n = speciesOf(p.k)!.n.toLowerCase();
