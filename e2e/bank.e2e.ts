@@ -36,7 +36,15 @@ test('the bank: built, walked into, and it knows what you have done', async ({ p
   expect(await game((g) => [g.P.life.earned, g.P.life.spent, g.P.life.levels > 0].join())).toBe(`${(before.earned || 0) + 300},${(before.spent || 0) + 120},true`);
   // straight in through the door. On a slow machine you can still be on your way in when the wait runs out, so only knock again from outside
   const inside = () => game((g) => g.indoor?.h.npc);
-  await expect(async () => { if (await inside() !== 'bank') { await front(2.6); await expect(page.locator('#act')).toContainText('enter the bank', { timeout: 5000 }); await page.keyboard.press('KeyE'); } await expect.poll(inside, { timeout: 10_000 }).toBe('bank'); }).toPass({ timeout: 120_000 });
+  const knock = () => expect(async () => {
+    if (await inside() !== 'bank') {
+      await front(2.6); const act = page.locator('#act'); await expect(act).toContainText(/enter the bank|pick up/, { timeout: 5000 });
+      if ((await act.textContent())!.includes('pick up')) { await page.keyboard.press('KeyE'); await expect(act).toContainText('enter the bank', { timeout: 5000 }); } // something washed up right on the doorstep, and that comes first
+      await page.keyboard.press('KeyE');
+    }
+    await expect.poll(inside, { timeout: 10_000 }).toBe('bank');
+  }).toPass({ timeout: 120_000 });
+  await knock();
   await page.waitForTimeout(2500); await page.screenshot({ path: 'test-results/bank-inside.png' });
   const card = page.locator('#mBank');
   await expect(async () => { await game((g) => { g.me.pos.set(1000, g.me.pos.y, -.4); g.me.yaw = Math.PI; }); await expect(page.locator('#act')).toContainText('see your achievements', { timeout: 5000 }); await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 120_000 });
@@ -47,7 +55,7 @@ test('the bank: built, walked into, and it knows what you have done', async ({ p
   const id = folkId('somewhere', 'bella'); await send({ t: 'folk', op: 'join', v: { id, name: 'Bella', app: { race: 'cat' }, s: 1 } }); await expect.poll(() => game((g) => Object.keys(g.civic.folk || {}).length)).toBe(1);
   await send({ t: 'hall', op: 'call' }); await expect(page.locator('#hbJob')).toBeVisible({ timeout: 30_000 }); await page.click('#hbJob'); await page.locator('[data-jobfor]').click(); await page.locator('[data-job="bank"]').click();
   await expect.poll(() => game((g) => (Object.values(g.civic.folk)[0] as any).job)).toBe('bank'); await page.click('#hbEnd'); await expect.poll(() => game((g) => !g.hall && !g.indoor)).toBe(true); await page.waitForTimeout(600);
-  await expect(async () => { await front(2.6); await expect(page.locator('#act')).toContainText('enter the bank', { timeout: 1500 }); await page.keyboard.press('KeyE'); await expect.poll(() => game((g) => g.indoor?.h.npc), { timeout: 3000 }).toBe('bank'); }).toPass({ timeout: 40_000 });
+  await knock();
   await page.waitForTimeout(2500); await page.screenshot({ path: 'test-results/bank-worker.png' });
   await expect(async () => { await game((g) => { g.me.pos.set(1000, g.me.pos.y, -.4); g.me.yaw = Math.PI; }); await expect(page.locator('#act')).toContainText('ask Bella for your records', { timeout: 1500 }); await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 40_000 });
   await card.locator('[data-close]').click();
