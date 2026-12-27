@@ -70,7 +70,7 @@ export function shopProps({ shade, cone, lump, sphere, lit, flames, flicker, til
     emblem(q, t, 0, E, F + (v === 'samurai' ? .62 : v === 'cowboy' ? .16 : .48), v === 'cowboy' ? 1.15 : 1.05); board(q, sign, 2.5, .5, 0, 2.42, F + (t === 'cook' || t === 'shop' ? .55 : .17), t === 'smith' ? '#4a4452' : t === 'merc' ? '#6e2430' : undefined, t === 'smith' || t === 'merc' ? '#ffe2a8' : undefined); return q;
   };
   const cols = [[-.95, -.75, .85], [0, -.75, .85], [.95, -.75, .85], [-.9, .2, .85], [0, .2, .85], [.9, .2, .85]];
-  const shop = (t: Trade, more: number[][], dress: (q: THREE.Group, c: string, v: Theme, trim: string) => void): Prop => ({ n: SHOPS[t].n, cat: 'shops', c: ROOFS[t], text: true, solo: true, cols: [...cols, ...more], tick, make: (c, _r, o) => { const q = shell(t, c, o); dress(q, c, o.v || 'cosy', STYLES[o.v || 'cosy'].trim); return q; } });
+  const shop = (t: Trade, more: number[][], dress: (q: THREE.Group, c: string, v: Theme, trim: string) => void): Prop => ({ n: SHOPS[t].n, cat: 'shops', c: ROOFS[t], text: true, solo: true, cols: [...cols, ...more], deck: { hu: .75, hv: .3, y0: .1, y1: .1, z: 1.35 }, tick, make: (c, _r, o) => { const q = shell(t, c, o); dress(q, c, o.v || 'cosy', STYLES[o.v || 'cosy'].trim); return q; } });
 
   return {
     [SHOPS.smith.k]: shop('smith', [[-1.3, 1.45, .42], [1.25, 1.5, .36]], q => {

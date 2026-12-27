@@ -1,6 +1,6 @@
 // Shapes of the game's shared state (see core/state.ts). Types only: nothing here exists at run time.
 import type * as THREE from 'three';
-import type { Villager, Want, Trade, ShopLook } from './villagers';
+import type { Villager, Trade, ShopLook } from './villagers';
 import type { Painted } from './painted';
 import type { Met, Pet } from './wild';
 
@@ -44,7 +44,7 @@ export interface Kit {
   /** The day Sailor Sam last handed you a cutlass as you sailed. */
   samDay?: number;
   /** Friends you're making in areas, those on their way to live on this island, who lives here already, and whose house you're carrying (town/villagers.ts). */
-  pals?: Record<string, { h: number; want: Want; no?: boolean; /** when they asked for it (villagers.ts dayOf) */ day?: number }> | null;
+  pals?: Record<string, { h: number; no?: boolean; /** what they were last given, and when (villagers.ts dayOf) */ last?: string; day?: number }> | null;
   guests?: { id: string; name: string; app: any; s: number }[] | null;
   folkIds?: string[] | null;
   vilFor?: string | null;

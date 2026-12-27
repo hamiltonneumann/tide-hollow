@@ -20,7 +20,6 @@ import { baseY } from '../entities/player';
 import { toggleBag, equip, renderEq } from '../ui/inventory';
 import { toast, puff } from '../entities/critters';
 import { closeMap } from '../ui/islandmap';
-import { DESK } from '../ui/icons';
 import { REACTS, REACT_NAME } from '../entities/actions';
 import { TRADES, JOB_NAME, tradeOf } from '../core/villagers';
 import { postsOpen } from './village';
@@ -28,7 +27,8 @@ import { JOBS } from '../area/jobs';
 import type { Member, ThomasState } from '../core/types';
 
 /* ---------- town hall: called from your passport, run from the meeting ---------- */
-$('#bAdmin').innerHTML=DESK;
+/* a gavel, one solid shape like the paw on your picture (hamilton 2026-12-26) */
+$('#bAdmin').innerHTML='<svg viewBox="0.500 0.200 31 31" fill="currentColor" aria-hidden="true"><g transform="rotate(-45 13 12)"><rect x="8.600" y="6" width="8.800" height="12"/><rect x="4" y="4.300" width="3.700" height="15.400" rx="1.850"/><rect x="18.300" y="4.300" width="3.700" height="15.400" rx="1.850"/><rect x="10.900" y="19" width="4.200" height="14.500" rx="2.100"/></g><rect x="2.500" y="25.800" width="14.500" height="4.200" rx="2.100"/></svg>';
 $('#bAdmin').onclick=()=>{if(game.hall||!isAdminMe())return;closeModals();openModal('mAdmin')};
 $('#adNo').onclick=()=>closeModals();
 $('#adHall').onclick=()=>{if(game.hall)return;closeModals();srv({t:'hall',op:'call'})};
