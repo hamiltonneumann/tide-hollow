@@ -48,6 +48,7 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
   await goHome(page); await atHome(page);
   await expect.poll(() => game((g) => Object.values(g.civic.folk || {}).map((v: any) => v.name + v.h).join()), { timeout: 60_000 }).toBe('Bella3');
   await expect.poll(() => game((g) => [g.P.guests.length, g.P.folkIds.length].join())).toBe('0,1');
+  await expect.poll(() => game((g) => g.P.level)).toBeGreaterThan(1); // somebody moving in is worth a level early on
   // she walks about, and can be talked to
   await game((g) => { g.P.eq = null; });
   const spot = () => page.evaluate(() => { const v = (window as any).thDebug.villagers()[0]; return v ? [v.x, v.z] : null; });

@@ -23,7 +23,7 @@ import { renderHUD } from '../net/party';
 import { gp } from '../core/keys';
 import { makeMe } from '../entities/player';
 import { equip, bagOpen, toggleBag, weaponOff } from './inventory';
-import { resetTraits, lockPassHeight } from './traits';
+import { renderTraitDot } from './traits';
 import type { Member } from '../core/types';
 
 /* ---------- passport: tap a name at the top ---------- */
@@ -61,11 +61,11 @@ $('#flist').addEventListener('click',e=>{const b=(e.target as Element).closest<H
 export function openPassport(id: string){let pl=game.party.find(p=>p.id===id),off=null;if(!pl){off=friends().find((f)=>f.id===id);if(!off)return;pl=off}passScene();
  const you=!!pl!.you,app=you?game.P.app:pl!.app,name=you?(game.P.username||'You'):pl!.name,home=you?myHome():pl!.home;PS.id=id;PS.you=you;PS.unf=false;
  $('#pPhoto').prepend(PS.r.domElement);/* your companion's passport borrows it */PS.w=0;if(PS.c)PS.scene.remove(PS.c.g);PS.c=buildChar(app||{});setHeld(PS.c,you?game.P.eq:pl!.c&&pl!.c.heldK);PS.scene.add(PS.c.g);PS.yaw=-.35;
- $('#pName').textContent=name!;$('#pHome').textContent=home||'Not set yet';$('#pHomeEdit').classList.toggle('hide',!(you&&myHomeIsland()));$('#pHomeForm').classList.add('hide');$('#pHome').classList.remove('hide');$('#pLv').textContent=String(shownLv(you?game.P.level:pl!.level));
+ $('#pName').textContent=name!;$('#pName').classList.toggle('gold',!!(app&&app.plate));$('#pHome').textContent=home||'Not set yet';$('#pHomeEdit').classList.toggle('hide',!(you&&myHomeIsland()));$('#pHomeForm').classList.add('hide');$('#pHome').classList.remove('hide');$('#pLv').textContent=String(shownLv(you?game.P.level:pl!.level));
  $('#pSinceRow').classList.toggle('hide',!you);$('#pSince').textContent=you?new Date(game.P.created||Date.now()).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
  $('#pSeen').textContent=off?fmtSeen(off.seen):'Online now';renderFriendBtn();{const rl=off?null:roleOf(id);$('#pRoleRow').classList.toggle('hide',!rl);if(rl)$('#pRole').textContent=ROLE_NAME[rl]}$('#bAdmin').classList.toggle('hide',!(you&&isAdminMe()&&!game.hall&&game.mode==='play'));$('#bSet').classList.add('hide');/* settings moved to the button beside chat */
- ['.pbtns','#pEdit','#pActs'].forEach(q=>$(q).classList.toggle('hide',!you));$('#pNameForm').classList.add('hide');$('.pnrow').classList.remove('hide');resetTraits();
- petPaw(you);openModal('mPass');PS.open=true;lockPassHeight(you)}
+ ['.pbtns','#pEdit','#pActs'].forEach(q=>$(q).classList.toggle('hide',!you));$('#pNameForm').classList.add('hide');$('.pnrow').classList.remove('hide');renderTraitDot();
+ petPaw(you);openModal('mPass');PS.open=true}
 export function renderPassport(dt: number){if(!PS.open||!PS.c)return;if($('#mPass').classList.contains('hide')){PS.open=false;PS.scene.remove(PS.c.g);PS.c=null;return}
  const el=$('#pPhoto'),w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;
  if(PS.w!==w||PS.h!==h){PS.w=w;PS.h=h;PS.r.setSize(w,h,false);PS.cam.aspect=w/h;PS.cam.updateProjectionMatrix()}

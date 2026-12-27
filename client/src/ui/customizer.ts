@@ -190,7 +190,7 @@ $('#crows').addEventListener('click',e=>{const b=(e.target as Element).closest<H
  tapSound();applyA();const st=$('#crows').scrollTop;renderCustom();$('#crows').scrollTop=st;bar()});
 /** Puts the look being made on your islander, here and out on the island. */
 export function applyA(){const A=game.A!;fixApp(A);const{username,...app}=A;app.pack=game.P.pack||null;game.P.app=app;const keep=game.P.username;game.P.username=username!.trim()||' ';makeMe();game.P.username=keep;if(game.me!.c.tag)game.me!.c.tag.visible=!!username!.trim();pvBuild()}
-$('#cRand').onclick=()=>{const A=game.A!,keep: any={};for(const k of Object.keys(WEAR_DEF))keep[k]=A[k];game.A={...randomApp(),...keep,username:A.username};
+$('#cRand').onclick=()=>{const A=game.A!,keep: any={};for(const k of[...Object.keys(WEAR_DEF),'cape','trail','plate'])if(A[k]!==undefined)keep[k]=A[k];game.A={...randomApp(),...keep,username:A.username};
  const d=$('#cRand');d.classList.remove('roll');void d.offsetWidth;d.classList.add('roll');PV.vel=9;tapSound();applyA();renderCustom()};
 $('#cDone').onclick=()=>{const u=(game.A!.username||'').trim()||game.P.username||'Islander';
  const{username,...app}=fixApp(game.A!);game.P.app=app;game.P.username=u;NET.saveSess();makeMe();save('customize',true);DB.op('Customization','upsert',{player_id:game.P.id,...app});

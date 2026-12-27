@@ -4,6 +4,7 @@
 import { measureLegs } from './slim';
 import { stride } from '../core/pace';
 import { knightTop, knightArm, knightLeg, sabaton, helm, crown, cowboyHat, cowboyTop, cowboyArm, chaps, cowboyBoot, captainHat, bandana, eyePatch, pirateCoat, pirateArm, sailorTop, seaBoot, bucketHat, rainHat, raincoat, raincoatArm, waderBib, waderLeg, rubberBoot } from './packwear';
+import { launch } from './fireworks';
 import { packByItem, packByWorn, type PackDef } from '../core/packs';
 import * as THREE from 'three';
 import { clamp, lerp } from '../core/util';
@@ -225,11 +226,19 @@ export function buildChar(a: any,name?: string | undefined): any{
  if(hat==='kabuto')kabuto(shape,a.topC);if(hat==='helm')helm(shape,a.topC,TW,TH,TD);if(hat==='crown')crown(shape,TH);if(hat==='cowboy')cowboyHat(shape,a.topC,TH);if(hat==='kasa')kasa(shape);if(hat==='captain'||hat==='captainp')captainHat(shape,a.topC,TH);if(hat==='bucket')bucketHat(shape,a.topC,TH);if(hat==='rainhat')rainHat(shape,a.topC,TH);if(hat==='bandana')bandana(shape,a.race||'human',a.topC);if(hat==='captainp'||hat==='bandana'||hat==='patch')eyePatch(shape,a.race||'human');
  const fm=hd.fm,face=fm('n'),grinF=fm('grin');grinF.visible=false;
  let tag=null;/* names no longer float over heads: they ride on the speech bubble instead */
+ const cape=a.cape?capeMesh(a.cape,!!pd):null;if(cape)lower.add(cape);
  const swd=swordOnBack(lower,!!a.pack);swd.back.visible=!!a.sword;/* the sheath shows while you own a sword */
  const swd2=swordOnBack2(lower,!!a.pack);swd2.back.visible=!!a.dual;/* and a second, crossing it, for a pair of blades */
  addOutline(rig);shape.traverse((o: any)=>{if(o.isMesh&&o.material===hairM)o.castShadow=false});/* hair doesn't throw a shadow band across the printed face */
- const out: any={g,rig,lower,legs,arms,grip,handY:-.36,sword:swd.sword,swBack:swd.back,sword2:swd2.sword,swBack2:swd2.back,headY:head.position.y,head,tag,name:name||'',shirt:a.topC||'#ffc93c',faceSet:{m:{n:face,grin:grinF},make:(k: any)=>fm(k)},exprK:'n',mouthParts:[face],smileParts:[grinF],smileT:0,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};if(a.kat)setBlade(out,a.kat);if(a.rk>0)tintWeapons(out,rankOf(a.rk));return out;
+ const out: any={g,rig,lower,legs,arms,grip,handY:-.36,sword:swd.sword,swBack:swd.back,sword2:swd2.sword,swBack2:swd2.back,headY:head.position.y,head,tag,name:name||'',shirt:a.topC||'#ffc93c',faceSet:{m:{n:face,grin:grinF},make:(k: any)=>fm(k)},exprK:'n',mouthParts:[face],smileParts:[grinF],smileT:0,walk:0,h,cape,trail:a.trail||null,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};if(a.kat)setBlade(out,a.kat);if(a.rk>0)tintWeapons(out,rankOf(a.rk));return out;
 }
+/** The cape, a level reward (core/rewards.ts): cloth curved round the back, wider toward the hem. It hangs from the shoulders, outside a backpack. */
+function capeMesh(col: string,pack: boolean){const g=new THREE.Group(),L=.62,geo=new THREE.BoxGeometry(1,L,.022,10,8,1),p=geo.attributes.position as THREE.BufferAttribute;
+ for(let i=0;i<p.count;i++){const u=p.getX(i)*2,d=Math.max(0,.5-p.getY(i)/L),z=p.getZ(i),w=lerp(.17,.33,Math.pow(d,.8)),f=Math.cos(u*Math.PI*2.5)*.022*d;p.setXYZ(i,Math.sin(u*1.15)/Math.sin(1.15)*w,-d*L,(1-Math.cos(u*1.15))*w*1.05-d*.05+f+z)}
+ geo.computeVertexNormals();g.add(mesh(geo,tm(col)));const clasp=mesh(new THREE.TorusGeometry(.17,.028,8,22),tm(new THREE.Color(col).multiplyScalar(.8).getHex()));clasp.rotation.x=Math.PI/2;clasp.position.set(0,.005,pack?.36:.235);if(!pack)g.add(clasp);
+ g.position.set(0,.775,pack?-.36:-.235);return g}
+/** It lifts as you run and settles when you stop. */
+function capeSway(c: any,dt: number){const v=c.cape.userData,run=Math.min(1,(c.spd||0)/6),want=.05+run*.62+(c.air>=0?.45:0)+(c.emote&&c.emote.k==='spin'?.7:0);v.a=lerp(v.a??want,want,Math.min(1,dt*6));v.t=(v.t||0)+dt*(2+run*9);c.cape.rotation.x=v.a+Math.sin(v.t)*(.02+run*.05);c.cape.rotation.z=Math.sin(v.t*.6)*(.015+run*.03)}
 export function buildOld(a: any,name: any){/* the first build; Thomas still uses it */
  const g=new THREE.Group(),rig=new THREE.Group(),lower=new THREE.Group();g.add(rig);rig.add(lower);
  const h=a.height||1;lower.scale.set(.92+.08*h,h,.92+.08*h);
@@ -358,10 +367,15 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
   else if(e.k==='dance'){const b=Math.sin(t*8);py=Math.abs(b)*.14;ry=Math.sin(t*4)*.45;A0.rotation.z=-1.3-b*.9;A1.rotation.z=1.3-b*.9;A0.rotation.x=A1.rotation.x=0;L0.rotation.x=b*.35;L1.rotation.x=-b*.35;c.head.rotation.z=b*.15}
   else if(e.k==='sit'&&e.lie){/* lying on a bed: on your back, head toward the headboard */py=e.seat+.13;rx=-Math.PI/2;piv=0;L0.rotation.x=L1.rotation.x=0;L0.rotation.z=-.05;L1.rotation.z=.05;A0.rotation.x=A1.rotation.x=0;A0.rotation.z=-.22;A1.rotation.z=.22;c.head.rotation.z=Math.sin(t*.8)*.04}
   else if(e.k==='sit'){py=e.seat?e.seat+SIT_LIFT-.357*h:-(.42*h-.15);/* on a seat the hips rest on top of it */L0.rotation.x=L1.rotation.x=e.seat?-1.25:-1.45;L0.rotation.z=-.12;L1.rotation.z=.12;A0.rotation.x=A1.rotation.x=-.55;c.head.rotation.z=Math.sin(t*1.2)*.05}
+  else if(e.k==='cheer'){/* both fists up, hopping */const b=Math.abs(Math.sin(t*7.5));py=b*.26;A0.rotation.z=-2.45-b*.25;A1.rotation.z=2.45+b*.25;A0.rotation.x=A1.rotation.x=0;L0.rotation.x=-b*.35;L1.rotation.x=b*.25;c.head.rotation.x=-.12;if(t>2.5)c.emote=null}
+  else if(e.k==='spin'){/* two turns on the spot, arms out */const u=sm(clamp(t/1.25,0,1)),w=Math.sin(Math.min(1,t/1.25)*Math.PI);ry=u*Math.PI*4;py=w*.1;A0.rotation.x=A1.rotation.x=0;A0.rotation.z=-1.45*w;A1.rotation.z=1.45*w;L0.rotation.x=-.5*w;if(t>1.25)c.emote=null}
+  else if(e.k==='takebow'){/* one hand on the belly, the other out behind */const w=t<.4?sm(t/.4):t<1.3?1:1-sm(clamp((t-1.3)/.4,0,1));rx=.75*w;piv=.42*h;L0.rotation.x=L1.rotation.x=-.75*w;A0.rotation.x=-1.05*w;A0.rotation.z=.75*w;A1.rotation.x=.8*w;A1.rotation.z=.75*w;c.head.rotation.x=.2*w;if(t>1.75)c.emote=null}
+  else if(e.k==='fireworks'){/* held up high, and off it goes */const w=t<.35?sm(t/.35):t<1.9?1:1-sm(clamp((t-1.9)/.3,0,1));A1.rotation.z=2.75*w;A1.rotation.x=0;c.head.rotation.x=-.35*w;if(t>.5&&!e.fired){e.fired=true;launch(c.g.position.x+.3,c.g.position.y+1.7*h,c.g.position.z)}if(t>2.2)c.emote=null}
   else if(jobOf(e.k)){/* at work (tools.ts) */const p=jobOf(e.k)!.pose(t);A0.rotation.set(p.a0[0],p.a0[1],p.a0[2]);A1.rotation.set(p.a1[0],p.a1[1],p.a1[2]);rx=p.rx;ry=p.ry;py=p.py;L0.rotation.x=.1;L1.rotation.x=-.1;c.head.rotation.x=p.head}
   else if(e.k==='ko'){rx=-Math.PI/2;piv=0;py=.3;L0.rotation.x=.15;L1.rotation.x=-.2;L0.rotation.z=-.35;L1.rotation.z=.35;A0.rotation.x=A1.rotation.x=-.3;A0.rotation.z=-1.2;A1.rotation.z=1.2;c.head.rotation.z=.3}/* knocked out: flat on your back, arms flung out */
   else if(e.k==='sleep'){rx=-Math.PI/2;piv=0;py=.32;pz=.5*h;L0.rotation.x=L1.rotation.x=0;A0.rotation.z=-.2;A1.rotation.z=.2;A0.rotation.x=A1.rotation.x=0;c.head.rotation.z=.25;
    e.z=(e.z||.4)-dt;if(e.z<=0){e.z=1.2;c.head.getWorldPosition(V2);floatAt('z',V2.x+.3,V2.y+.5,V2.z)}}}
+ if(c.cape)capeSway(c,dt);
  const rc=c.react;/* town hall reactions: upper body only, so you stay seated */
  if(rc){rc.t+=dt;const t=rc.t,H=c.head,fade=Math.min(1,t*5,Math.max(0,(rc.d-t)*4));
   if(rc.k==='clap'){const s=(Math.sin(t*17)+1)/2;A0.rotation.x=A1.rotation.x=-1.25*fade;A0.rotation.z=(.05+.42*s)*fade;A1.rotation.z=-(.05+.42*s)*fade}
@@ -374,7 +388,8 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
   if(t>=rc.d){c.react=null;H.rotation.y=0;H.rotation.z=0}}
  c.exprWant=c.react?EXPR[c.react.k]:c.emote?EXPR[c.emote.k]:null;applyFace(c);
  if(c.air>=0){c.air+=dt;const ph=Math.min(1,c.air/.66),w=Math.sin(ph*Math.PI);
-  if(c.jst==='flip'){rx=sm(ph)*Math.PI*2;L0.rotation.x=L1.rotation.x=-1.7*w;A0.rotation.x=A1.rotation.x=-1.3*w;A0.rotation.z=-.4*w;A1.rotation.z=.4*w}
+  if(c.jst==='roll'){/* a low, tight tumble (Dodge roll) */const q=Math.min(1,c.air/.32),u=Math.sin(q*Math.PI);rx=q*Math.PI*2;L0.rotation.x=L1.rotation.x=-2*u;A0.rotation.x=A1.rotation.x=-1.6*u;c.head.rotation.x=.5*u}
+  else if(c.jst==='flip'){rx=sm(ph)*Math.PI*2;L0.rotation.x=L1.rotation.x=-1.7*w;A0.rotation.x=A1.rotation.x=-1.3*w;A0.rotation.z=-.4*w;A1.rotation.z=.4*w}
   else if(c.jst==='star'){ry=sm(ph)*Math.PI*2;A0.rotation.z=-2.5*w;A1.rotation.z=2.5*w;A0.rotation.x=A1.rotation.x=0;L0.rotation.z=-.6*w;L1.rotation.z=.6*w;L0.rotation.x=L1.rotation.x=0}
   else{const k=Math.sin(ph*Math.PI*3);L0.rotation.x=(k*1.1-.25)*w;L1.rotation.x=(-k*1.1-.25)*w;A0.rotation.x=-k*1.6*w;A1.rotation.x=k*1.6*w;A0.rotation.z=-.5*w;A1.rotation.z=.5*w;rx=.18*w}}
  const a=c.act;
@@ -395,8 +410,8 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
   else if(SW[a.k]){const m=SW[a.k],p=swordPose(a.k,t,restPose(!!c.swD,!!c.sw2In)),lw=1-(c.gw||0);/* sword moves (see sword.ts) */
    A0.rotation.x=p[0];A0.rotation.y=p[1];A0.rotation.z=p[2];A1.rotation.x=p[3];A1.rotation.z=p[4];A1.rotation.y=p[11]||0;ry=p[5];rx+=p[6];py+=p[7];if(c.sword&&c.swIn)c.sword.rotation.x=p[8];if(c.sword2&&c.sw2In)c.sword2.rotation.x=p[8];
    L0.rotation.x=lerp(L0.rotation.x,p[9],lw);L1.rotation.x=lerp(L1.rotation.x,p[10],lw);
-   if(m.trail&&t>m.trail[0]&&t<m.trail[1]&&c.sword&&c.swIn){c.sword.userData.tip.getWorldPosition(V2);spark(V2);if(c.sw2In&&c.sword2){c.sword2.userData.tip.getWorldPosition(V2);spark(V2)}}}
-  if(trail&&c.held&&c.held.userData.tip){c.held.userData.tip.getWorldPosition(V2);spark(V2)}
+   if(m.trail&&t>m.trail[0]&&t<m.trail[1]&&c.sword&&c.swIn){c.sword.userData.tip.getWorldPosition(V2);spark(V2,c.trail);if(c.sw2In&&c.sword2){c.sword2.userData.tip.getWorldPosition(V2);spark(V2,c.trail)}}}
+  if(trail&&c.held&&c.held.userData.tip){c.held.userData.tip.getWorldPosition(V2);spark(V2,c.trail)}
   if(!a.hit&&t>=a.hitT){a.hit=true;if(a.onHit)a.onHit()}
   if(t>=a.dur){c.act=null;c.lastEnd=performance.now()}}
  c.gk=lerp(c.gk||0,c.guard&&c.swIn?1:0,Math.min(1,dt*16));guardShield(c,dt);
@@ -465,7 +480,7 @@ export function itemMesh(k: string){const g=new THREE.Group();
   for(const x of[-.08,.08]){const f=mesh(new THREE.BoxGeometry(.015,.035,.36),tm('#8fc27a'),false);f.position.set(x,-.045,.3);g.add(f)}
   const xm=mesh(new THREE.BoxGeometry(.1,.04,.025),tm('#e8505b'),false);xm.position.set(.15,-.04,.26);xm.rotation.y=.8;g.add(xm)}
  return g}
-export const BUILDS=['house','townhall','npchome','vilhome','vilshop','bank','dock','o_bridge','o_fountain','o_lamp','o_flagpole','o_flag'];
+export const BUILDS=['house','townhall','npchome','vilhome','vilshop','bank','dock','o_bridge','o_fountain','o_lamp','o_flagpole','o_flag','o_statue'];
 export function heldOf(k: string | null | undefined){if(!k||k==='sword'||k==='dual'||k==='dagger'||k==='katana'||k==='greatsword'||k==='cutlass')return null;/* the sword comes out of its sheath instead (see combat.ts) */if(k==='shovel')return'shovel';if(BUILDS.includes(k)||(typeof PERMIT!=='undefined'&&PERMIT[k]))return'hammer';return k}
 export function hardHat(){const g=new THREE.Group(),y=tm('#ffc93c'),yd=tm('#f2ae22'),DG=new THREE.SphereGeometry(1,24,12,0,Math.PI*2,0,Math.PI/2);
  const dome=mesh(DG,y);dome.scale.set(.6,.5,.58);g.add(dome);

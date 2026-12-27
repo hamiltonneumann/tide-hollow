@@ -23,6 +23,8 @@ import { renderVillagers } from '../town/villagers';
 import { puff, toast } from '../entities/critters';
 import { mapTapAt } from '../ui/islandmap';
 import { objAt, OBJS, OBJ_COL, OBJ_IDS } from './objects';
+import { hasReward } from '../core/rewards';
+import { bestLv } from '../save/profile';
 import { fenceWhy, lampWhy, fenceSet, pathHL, pathX } from './fence';
 import { ICON } from '../ui/icons';
 import { openModal } from '../ui/modals';
@@ -161,7 +163,7 @@ export function renderCons(){const mayor=roleOf(myId())==='mayor',inv=game.P.inv
  deskThings('twCons',[...shopsToBuild().map(v=>({k:'shop:'+v.id,pic:ICON.house,name:signFor(tradeOf(v.job)!,v.name),about:`${v.name}'s shop. Pick a style as you place it.`,held:shopFor()===v.id&&inv.includes('vilshop')})),
   {k:'house',pic:ICON.house,name:'Home',about:'One for each islander.',done:!!myMember().house,held:inv.includes('house')},
   ...(mayor&&game.civic.dock===null?[{k:'dock',pic:ICON.dock,name:'Dock',about:'Where everyone arrives. Only the mayor can place it.',held:inv.includes('dock')}]:[]),
-  ...OBJ_IDS.filter(k=>k!=='lamp').map(k=>({k:'o_'+k,pic:ICON['o_'+k],name:OBJS[k].name,about:OBJS[k].sub+'.',held:inv.includes('o_'+k)})),
+  ...OBJ_IDS.filter(k=>k!=='lamp'&&(k!=='statue'||hasReward('statue',bestLv()))).map(k=>({k:'o_'+k,pic:ICON['o_'+k],name:OBJS[k].name,about:OBJS[k].sub+'.',done:k==='statue'&&(game.civic.objs||[]).some((o: any)=>o.k==='statue'&&o.by===myId()),held:inv.includes('o_'+k)})),
   ...(mayor?[{k:'npchome',pic:ICON.house,name:'Thomas\'s home',about:'Only the mayor can place it.',done:!!npc.thomas,held:inv.includes('npchome')},{k:'bank',pic:ICON.bank,name:'Bank',about:'Keeps everyone\'s lifetime achievements. Only the mayor can place it.',done:!!npc.bank,held:inv.includes('bank')}]:[])])}
 export function renderPermits(){deskThings('twPerm',PERMITS.map(q=>({k:q.k,pic:ICON[q.k],name:q.name,about:q.sh?'Digs up anything that was placed.':q.tr?'Plant one, or clear one away.':q.fe||q.lp?'Place as many as you like.':'Lay it on the ground, or take it up again.',held:game.P.inv.includes(q.k)})))}
 /* first time you hold a permit, a one-line how-to */

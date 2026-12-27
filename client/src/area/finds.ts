@@ -1,6 +1,8 @@
 // Finding things (hamilton 2026-12-24): the little treasures lying about an area, the pouch you keep them in, and taking
 // one out again. Everyone sees the same treasures in the same places and can each pick up their own, so nobody has to
 // race a friend for them and nothing has to be sent.
+import { earnXP } from '../entities/combat';
+import { xpFind } from '../core/xp';
 import { tally } from '../save/life';
 import * as THREE from 'three';
 import { game } from '../core/state';
@@ -124,7 +126,7 @@ export function findNear(): { q: Lying; d: number; name: string } | null {
 export function pickFindUp(q: Lying): void {
   const me = game.me!; if (!lying.has(q.id)) return; stopEmote(); me.yaw = Math.atan2(q.x - me.pos.x, q.z - me.pos.z); me.c.act = null; startAct(me.c, 'whack', () => {}); NET.fx(4); // everyone sees the grab
   if (!addFind(q.k)) { toast('You can\'t carry any more of those. A merchant will buy them.'); return; }
-  tally('finds'); picked()[q.id] = Date.now() + q.back * 60e3; save(); popText(findName(q.k), q.x, q.y + 1.9, q.z, 'found'); sfx('blip' + (findPrice(q.k) >= 30 ? 5 : 2), .8); if (findPrice(q.k) >= 30) { sfx('pop', .8, 1.4, .1); toast('A rare find: ' + findName(q.k) + '!'); } lying.delete(q.id); rising.push({ g: q.g, t: 0, x: q.x, y: q.y, z: q.z });
+  tally('finds'); earnXP(xpFind(findPrice(q.k))); picked()[q.id] = Date.now() + q.back * 60e3; save(); popText(findName(q.k), q.x, q.y + 1.9, q.z, 'found'); sfx('blip' + (findPrice(q.k) >= 30 ? 5 : 2), .8); if (findPrice(q.k) >= 30) { sfx('pop', .8, 1.4, .1); toast('A rare find: ' + findName(q.k) + '!'); } lying.delete(q.id); rising.push({ g: q.g, t: 0, x: q.x, y: q.y, z: q.z });
 }
 
 /* ---------- looking at your treasures ---------- */

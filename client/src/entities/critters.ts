@@ -63,7 +63,8 @@ export function kickUp(x: number,z: number,yaw: number,sp: number){if(parts.leng
  const cols=KICK[k],n=k==='cobble'||k==='dock'?1:1+(sp>3.5?1:0)+(Math.random()<.4?1:0),y=onDock(x,z)?.42:groundY(x,z);
  for(let j=0;j<n;j++){const bx=-Math.sin(yaw),bz=-Math.cos(yaw),s2=.5+Math.random()*.8;/* thrown back from the heel */
   addPart(x+bx*.12+(Math.random()-.5)*.25,y+.06,z+bz*.12+(Math.random()-.5)*.25,bx*s2+(Math.random()-.5)*.6,1.4+Math.random()*1.2,bz*s2+(Math.random()-.5)*.6,.42,cols[j%2],k==='grass'?.42:.34)}}
-export function spark(p: THREE.Vector3){addPart(p.x,p.y,p.z,0,.5,0,.22,Math.random()<.5?0xffffff:0xffe27a,1,true)}
+/** A glint where a blade passes; in your own color, bigger and longer lasting, with a weapon trail (core/rewards.ts). */
+export function spark(p: THREE.Vector3,col?: string|null){if(col)addPart(p.x,p.y,p.z,0,.3,0,.34,Math.random()<.2?0xffffff:col,1.9,true);else addPart(p.x,p.y,p.z,0,.5,0,.22,Math.random()<.5?0xffffff:0xffe27a,1,true)}
 export function splash(x: number,z: number,n: number){for(let i=0;i<n;i++){const a=Math.random()*6.28;addPart(x+(Math.random()-.5)*.6,(AREA.on?waterAt(x,z):-.45)+.05,z+(Math.random()-.5)*.6,Math.cos(a)*1.5,2.5+Math.random()*2,Math.sin(a)*1.5,.45,0xffffff)}}
 export const floats: any[]=[];
 export const V=new THREE.Vector3();

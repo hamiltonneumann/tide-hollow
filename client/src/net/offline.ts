@@ -1,4 +1,5 @@
 /* Offline demo (phase 2 split from main.ts, code moved verbatim): plays the server's part, with the test friends voting. */
+import { statueLook } from '../core/rewards';
 import { game } from '../core/state';
 import { saveLocalCivic } from '../world/permits';
 import { isIslander } from '../world/townhall';
@@ -21,7 +22,7 @@ export function localSrv(o: any){if(!game.island)return;const me_=myId(),bc=(m: 
  if(o.t==='townhall'&&o.op==='lift'){if(roleOf(me_)==='mayor'&&game.civic.th)bc({t:'civic',th:null,thReady:true});setTimeout(saveLocalCivic,80);return}
  if(o.t==='flag'){if(isIslander()&&isFlag(o.flag))bc({t:'flag',flag:o.flag,by:me_});return}
  if(o.t==='fence'){setTimeout(saveLocalCivic,80);return}
- if(o.t==='obj'){const ob=(game.civic.objs||[]).slice();if(o.op==='add'&&OBJS[o.k]&&ob.length<OBJ_MAX&&isIslander())ob.push({id:o.id,k:o.k,x:Math.round(o.x*2)/2,z:Math.round(o.z*2)/2,rot:o.rot||0,c:o.c,by:me_});else if(o.op==='lift'){const i=ob.findIndex((q)=>q.id===o.id);if(i<0)return;ob.splice(i,1)}else return;bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,objs:ob});setTimeout(saveLocalCivic,80);return}
+ if(o.t==='obj'){const ob=(game.civic.objs||[]).slice();if(o.op==='add'&&OBJS[o.k]&&ob.length<OBJ_MAX&&isIslander())ob.push({id:o.id,k:o.k,x:Math.round(o.x*2)/2,z:Math.round(o.z*2)/2,rot:o.rot||0,c:o.c,by:me_,...(o.k==='statue'?{look:statueLook(game.P.app),who:game.P.username}:{})});else if(o.op==='lift'){const i=ob.findIndex((q)=>q.id===o.id);if(i<0)return;ob.splice(i,1)}else return;bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,objs:ob});setTimeout(saveLocalCivic,80);return}
  if(o.t==='dock'&&roleOf(me_)==='mayor'){if(o.op==='lift'&&game.civic.dock!==null)bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,dock:null});if(o.op==='place'&&game.civic.dock===null)bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,dock:{x:o.x,z:o.z,rot:o.rot||0}});setTimeout(saveLocalCivic,80);return}
  if(o.t==='house_lift'){const m=pub(me_);if(m.house)bc({t:'member',...m,ready:false,house:null});return}
  if(o.t==='thomas_th'&&roleOf(me_)==='mayor'&&!game.civic.th&&!game.civic.thReady)bc({t:'civic',th:null,thReady:true});
