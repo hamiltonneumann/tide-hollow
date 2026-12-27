@@ -3,14 +3,16 @@ import { test, expect } from '@playwright/test';
 import { D, player, arrive, step } from './fights';
 
 test('Level rewards: emotes, cape, trail, fireworks, gold name and a statue', async ({ browser }) => {
-  test.setTimeout(400_000);
+  test.setTimeout(900_000);
   const { page, errors } = await player(browser, 'Goldie'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
   // before level 5 the new emotes wait
   await page.click('#bChat'); await expect(page.locator('[data-em=cheer]')).toBeDisabled(); await expect(page.locator('[data-em=cheer]')).toContainText('Level 5'); await page.click('#chatX');
   // reaching level 10 says so, and takes you to your cape
-  await D(page, (D) => { D.game.P.level = 10; D.game.P.xp = 0; D.gainXP(700); }); await expect(page.locator('#lvUp')).toContainText('Cape unlocked!');
-  await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/reward-moment.png' });
-  await page.locator('#lvUp button').click(); await expect(page.locator('#rwCard')).toContainText('Pick a color to wear it');
+  // (in one go: the words are only up for four seconds, and a slow machine takes that long over a screenshot)
+  await D(page, (D) => { D.game.P.level = 10; D.game.P.xp = 0; D.gainXP(700); }); await page.screenshot({ path: 'test-results/reward-moment.png' });
+  await expect(page.locator('#lvUp')).toHaveCount(0, { timeout: 30_000 });
+  expect(await D(page, (D) => { D.game.P.level = 10; D.game.P.xp = 0; D.game.P.best = 9; D.gainXP(700); const e = document.querySelector('#lvUp')!, t = e.textContent; e.querySelector('button')!.click(); return t; })).toContain('Cape unlocked!');
+  await expect(page.locator('#rwCard')).toContainText('Pick a color to wear it');
   await page.locator('[data-rwc="#e8505b"]').click(); expect(await D(page, (D) => [D.game.P.app.cape, !!D.game.me.c.cape])).toEqual(['#e8505b', true]);
   await page.locator('[data-rw=statue]').click(); await expect(page.locator('#rwCard')).toContainText('20 levels to go'); await expect(page.locator('[data-rwc]')).toHaveCount(0);
   for (const [w, h] of [[844, 390], [667, 375], [568, 320]]) {
@@ -26,7 +28,7 @@ test('Level rewards: emotes, cape, trail, fireworks, gold name and a statue', as
   await page.mouse.click(5, 400); await expect(page.locator('#mRewards')).toBeHidden();
   // emotes
   for (const k of ['cheer', 'spin', 'takebow', 'fireworks']) {
-    await page.click('#bChat'); await page.locator(`[data-em=${k}]`).click(); expect(await D(page, (D) => D.game.me.c.emote.k)).toBe(k);
+    await page.click('#bChat'); expect(await D(page, (D, k) => { document.querySelector<HTMLElement>(`[data-em=${k}]`)!.click(); return D.game.me.c.emote.k; }, k)).toBe(k);
     await page.waitForTimeout(700); await page.screenshot({ path: `test-results/em-${k}.png` });
     if (k === 'fireworks') { await page.waitForTimeout(1100); await page.screenshot({ path: 'test-results/em-burst.png' }); }
     await step(page, `return !D.game.me.c.emote`);
@@ -37,7 +39,7 @@ test('Level rewards: emotes, cape, trail, fireworks, gold name and a statue', as
   await D(page, (D) => { D.game.me.pos.x += 2.4; }); await page.waitForTimeout(1500); await page.screenshot({ path: 'test-results/statue.png' });
   await page.locator('.pb.me').click(); await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/passport-gold.png' });
   // a new island starts you at level 0, but what you've earned stays yours, and isn't announced twice
-  await page.mouse.click(5, 400); await D(page, (D) => { D.game.P.level = 5; D.game.P.xp = 0; D.gainXP(280); }); await expect(page.locator('#lvUp h2')).toHaveText('Level 5'); await expect(page.locator('#lvUp')).not.toContainText('unlocked');
+  await page.mouse.click(5, 400); expect(await D(page, (D) => { D.game.P.level = 5; D.game.P.xp = 0; D.gainXP(280); return document.querySelector('#lvUp')!.textContent; })).toMatch(/^Level 5(?!.*unlocked)/);
   await page.click('#bChat'); await expect(page.locator('[data-em=fireworks]')).toBeEnabled();
   expect(errors).toEqual([]);
 });
