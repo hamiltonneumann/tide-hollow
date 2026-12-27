@@ -47,9 +47,10 @@ test('in a fight: a Feral one bites who you hit, a Support one heals you, and a 
   // and one big one when you're nearly beaten, once a fight
   await expect(async () => { await D(page, (D) => { const f = D.foes[0]; D.game.me.pos.set(f.pos.x - 2.5, D.game.me.pos.y, f.pos.z); if (D.game.P.hp > 25 || D.game.P.hp <= 0) D.game.P.hp = 20; D.ME.out = 0; }); await expect.poll(() => D(page, (D) => D.game.P.hp as number), { timeout: 6000, intervals: [100] }).toBeGreaterThanOrEqual(85); }).toPass({ timeout: 120_000 }); await shot(page, 'clutch');
   // one blow too many, and it faints
-  await D(page, (D) => { D.game.P.fruit = 2; D.game.P.inv[1] = 'fruit'; }); await pet(page, 'feral', 0);
+  await pet(page, 'feral', 0);
   await expect(async () => { await D(page, (D) => { D.game.P.hp = 100; D.game.P.petHp = Math.min(1, D.game.P.petHp ?? 1); D.TUNE.foeDmg = [9, 9]; }); await face(page, 0, 'sword'); await page.keyboard.press('KeyE'); await page.waitForTimeout(500); expect(await D(page, (D) => D.game.P.petDown || 0)).toBeGreaterThan(0); }).toPass({ timeout: 150_000, intervals: [50] });
-  await D(page, (D) => { D.game.P.hp = 100; D.game.me.pos.set(0, D.game.me.pos.y, 0); }); await expect(page.locator('#petChip')).toHaveClass(/down/); await shot(page, 'down');
+  // the fruit comes only now: with one in hand, the action button wakes it up before it swings a sword
+  await D(page, (D) => { D.TUNE.foeDmg = [0, 0]; D.game.P.fruit = 2; D.game.P.inv[1] = 'fruit'; D.game.P.hp = 100; D.game.me.pos.set(0, D.game.me.pos.y, 0); }); await expect(page.locator('#petChip')).toHaveClass(/down/); await shot(page, 'down');
   await expect(async () => { if (await D(page, (D) => D.game.P.petDown === 0)) return; await D(page, (D) => { const a = D.wild().pals[0]; D.game.P.hp = 100; D.game.me.pos.x = a.x + 1; D.game.me.pos.z = a.z; }); await expect(page.locator('#act')).toContainText('give Biscuit a fruit', { timeout: 4000 }); await page.keyboard.press('KeyE'); await expect.poll(() => D(page, (D) => D.game.P.petDown), { timeout: 4000 }).toBe(0); }).toPass({ timeout: 100_000 });
   await expect.poll(() => D(page, (D) => [D.game.P.petDown, D.game.P.fruit, D.game.P.petHp > 20].join())).toBe('0,1,true'); await expect(page.locator('#petChip')).not.toHaveClass(/down/);
   expect(errors).toEqual([]);
