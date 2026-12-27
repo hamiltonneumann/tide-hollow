@@ -19,11 +19,12 @@ async function feed(page: Page, id: string, hearts: number) {
   }).toPass({ timeout: 60_000, intervals: [1000] });
 }
 
+const petName = (page: Page) => page.evaluate(() => (window as any).thDebug.game.P.pet?.n || '') as Promise<string>;
 /** A new island, with somebody already at your heels if you say who. */
 async function island(page: Page, pet?: { k: string; c: number; n: string }): Promise<string[]> {
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await signUp(page, 'Ranger'); await page.click('#bNew'); await page.locator('#bCreate').click(); await intoGame(page);
-  if (pet) { await page.evaluate((p) => { (window as any).thDebug.game.P.pet = p; }, pet); await expect(page.locator('#petChip')).toContainText(pet.n); }
+  if (pet) { await page.evaluate((p) => { (window as any).thDebug.game.P.pet = p; }, pet); await expect.poll(() => petName(page)).toBe(pet.n); }
   return errors;
 }
 /** Plenty of what they all like, and two different animals to give it to. */
@@ -43,7 +44,7 @@ test('a wild animal: food, a name, and it follows you', async ({ page }) => {
   await page.waitForTimeout(2500); await feed(page, one.id, 3);
   // it finishes eating first: 2.3 seconds on the game's own clock, about 46 frames, and a busy computer with no graphics card can take over half a second for each
   const name = page.locator('#petName'); await expect(name).toBeVisible({ timeout: 90_000 }); await name.fill('Biscuit'); await page.click('#petYes');
-  await expect(page.locator('#petChip')).toContainText('Biscuit');
+  await expect.poll(() => petName(page)).toBe('Biscuit');
   expect((await wild(page)).here.some(w => w.id === one.id)).toBe(false); expect((await wild(page)).pals.map(p => p.id + p.k)).toEqual(['me' + one.k]);
   // it keeps up, and sits down once you stop: a few seconds on the game's own clock, which runs several times slower where there's no graphics card
   const gap = async () => { const p = (await wild(page)).pals[0], m = await page.evaluate(() => { const g = (window as any).thDebug.game.me.pos; return [g.x, g.z]; }); return Math.hypot(p.x - m[0], p.z - m[1]); };
@@ -65,16 +66,16 @@ test('a friend on the island sees the animal that follows you', async ({ page, b
 test('only ever one animal follows you: a swap, a reload, and goodbye', async ({ page }) => {
   test.setTimeout(300_000);
   const errors = await island(page), [one, two] = await pocketful(page), name = page.locator('#petName');
-  await page.evaluate((k) => { (window as any).thDebug.game.P.pet = { k, c: 0, n: 'Biscuit' }; }, one.k); await expect(page.locator('#petChip')).toContainText('Biscuit');
+  await page.evaluate((k) => { (window as any).thDebug.game.P.pet = { k, c: 0, n: 'Biscuit' }; }, one.k); await expect.poll(() => petName(page)).toBe('Biscuit');
   // another one wants to come: first no, then yes, and there's still only one
   for (const yes of [false, true]) {
     await feed(page, two.id, 3); await expect(page.locator('#mPet')).toContainText('only travel with one', { timeout: 30_000 }); await expect(page.locator('#mPet .rareTag')).toHaveCount(0); /* nothing tells you how rare it is until it's yours */ await page.click(yes ? '#petYes' : '#petNo');
-    if (!yes) { expect((await wild(page)).pals[0].k).toBe(one.k); await expect(page.locator('#petChip')).toContainText('Biscuit'); }
+    if (!yes) { expect((await wild(page)).pals[0].k).toBe(one.k); await expect.poll(() => petName(page)).toBe('Biscuit'); }
   }
   await expect(name).toBeVisible(); await page.click('#petYes'); await expect.poll(async () => (await wild(page)).pals.map(p => p.k)).toEqual([two.k]);
   // and it's still there after a reload; then goodbye
   await page.reload(); await expect.poll(() => page.evaluate(() => (window as any).thDebug?.game.P.pet?.k)).toBe(two.k);
-  await page.locator('#recent [data-code]').first().click(); await intoGame(page); await expect(page.locator('#petChip')).toBeVisible({ timeout: 30_000 });
-  await page.click('#petChip'); await page.click('#petNo'); await page.click('#petYes'); await expect(page.locator('#petChip')).toHaveCount(0); expect((await wild(page)).pals).toEqual([]);
+  await page.locator('#recent [data-code]').first().click(); await intoGame(page); await expect.poll(async () => (await wild(page)).pals.length, { timeout: 30_000 }).toBe(1);
+  await page.click('#hud .pb.me'); await page.click('#pPaw'); await page.click('#petNo'); await page.click('#petYes'); await page.click('#hud .pb.me'); await expect(page.locator('#pPhoto')).toBeVisible(); await expect(page.locator('#pPaw')).toBeHidden(); await page.keyboard.press('Escape'); expect((await wild(page)).pals).toEqual([]);
   expect(errors).toEqual([]);
 });

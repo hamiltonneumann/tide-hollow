@@ -37,7 +37,7 @@ import { view } from '../camera/view';
 import { isFading } from '../camera/seethrough';
 import { openShop } from './shop';
 import { isHired } from './merc';
-import { befriend, canBefriend, movedIn } from '../town/villagers';
+import { befriend, canBefriend, closeCard, movedIn } from '../town/villagers';
 import { legs, along } from './jobs';
 import { folkTick, folkSync, isGone, isScared, feet } from './folk';
 import { footing } from './perch';
@@ -80,7 +80,7 @@ const has = (n: LiveNpc) => talks(n.d, hasGot(n.id), heard(n));
 /** Is there any point in going up to them? */
 const meets = (n: LiveNpc) => has(n) || !!n.d.work || canBefriend(n) || (!!n.d.gift && !hasGot(n.id));
 function say(n: LiveNpc, page: number, all: string[]): void {
-  chat = { n, page, t: 0, say: all }; bigTalk(n.c, endChat); const b = $('#bubble'), t = all[page] || '...';
+  closeCard(); chat = { n, page, t: 0, say: all }; bigTalk(n.c, endChat); const b = $('#bubble'), t = all[page] || '...';
   b.innerHTML = ''; b.classList.add('named'); b.append(namePill(n.d.name, n.c.shirt), t); b.classList.toggle('more', page < all.length - 1 || !!n.d.work || canBefriend(n)); b.classList.remove('hide');
   gibberish(t, n.pos.x, n.pos.z);
 }
