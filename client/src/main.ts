@@ -8,6 +8,7 @@ import { updateCam } from './camera/camera';
 import { sfxFlush,ambTick } from './audio/sound';
 import { R,cam,scene,sun,lamp,PR_MAX } from './render/scene';
 import { updateHouses } from './world/houses';
+import { ajarTick } from './world/ajar';
 import { updateCamera,updateMailbox,roomTick,capturePhoto } from './world/rooms';
 import { updateSwimFx } from './render/ripples';
 import { showTitle } from './flow/flow';
@@ -127,7 +128,7 @@ function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.m
  if(game.mode==='intro')updateIntro(dt);
  if(game.mode==='custom'&&game.me)animChar(game.me.c,dt,false);
  if(game.island&&game.mode!=='title')updateBots(dt);
- if(game.island)updateThomas(dt);villagersTick(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);areaTick(dt);boatsTick(dt);shipTick(dt);voyageTick(dt);presentTick();updateDrops(dt);updateMarker();updateHall(dt);updateHouses(dt);updateTOD();if(game.me)lamp.position.set(game.me.pos.x,game.me.pos.y+2.4,game.me.pos.z+.8);
+ if(game.island)updateThomas(dt);villagersTick(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);areaTick(dt);boatsTick(dt);shipTick(dt);voyageTick(dt);presentTick();updateDrops(dt);updateMarker();updateHall(dt);updateHouses(dt);ajarTick(dt);updateTOD();if(game.me)lamp.position.set(game.me.pos.x,game.me.pos.y+2.4,game.me.pos.z+.8);
  missionTick();roomTick();if(flies.length&&game.thomas&&game.me)updateFlies(dt);
  updateParts(dt);critTick(dt);fireflyTick(dt);lampTick(dt);horizonTick();objTick(dt);flagTick();wxTick(dt);thomasSync(dt);
  NET.tick();syncFriends(dt);updateCam(dt);talkCam(dt);floraTick(dt);updateSays(dt);renderPassport(dt);
