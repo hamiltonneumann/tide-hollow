@@ -27,11 +27,15 @@ export async function stand(page: Page, where: 'deck' | 'dock') {
 }
 /** Skips Sailor Sam's duel: he already knows this player. */
 export const befriend = (page: Page) => page.evaluate(() => { (window as any).thDebug.game.P.samPal = true; });
+/** Picks a place from Sam's list. He takes no answer in the first third of a second (it could be a tap meant for the line before), and a test can be quicker than that. */
+export async function pickPlace(page: Page, place: string) {
+  const list = page.locator('#sailList'); await expect(async () => { if (await list.isVisible()) await list.locator(place).click({ timeout: 2000 }); await expect(list).toBeHidden({ timeout: 1000 }); }).toPass({ timeout: 30_000 });
+}
 /** Goes aboard and asks Sam for a place, as a friend of his. */
 export async function callTrip(page: Page, id: string) {
   await befriend(page); await stand(page, 'deck');
   await expect(async () => { await page.keyboard.press('KeyE'); await expect(page.locator('#sailList')).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 40_000 });
-  await page.locator(`[data-sail="${id}"]`).click();
+  await pickPlace(page, `[data-sail="${id}"]`);
 }
 /** The same strangers on an island of its own, so the ship can sail in. */
 export const isle = (name: string) => ({ ...startDoc('meadow', name, 96), ...camp(name) });
