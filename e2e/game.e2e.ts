@@ -250,7 +250,7 @@ test('co-op: friends board the ship, sail together and fight the same strangers;
   for (const p of [A.page, B.page]) expect(await p.evaluate(() => { const P = (window as any).thDebug.game.P; return [P.inv.filter((k: string) => k === 'cutlass').length, P.eq]; })).toEqual([1, 'cutlass']);
   // each finds their own seashell in the same spot, and weapons go away in the peaceful place and come back out after it
   const go = (p: Page, x: number, z: number) => p.evaluate(([x, z]) => { const m = (window as any).thDebug.game.me; m.pos.x = x; m.pos.z = z; }, [x, z]), mine = (p: Page) => p.evaluate(() => { const P = (window as any).thDebug.game.P; return [P.finds?.['t:shell'] || 0, P.eq || ''].join(); });
-  for (const p of [A.page, B.page]) { expect(await mine(p)).toBe('0,cutlass'); await go(p, -12, 0); await expect.poll(() => mine(p)).toBe('1,cutlass'); await go(p, -12, -14); await expect.poll(() => mine(p)).toBe('1,'); await go(p, 0, 0); await expect.poll(() => mine(p)).toBe('1,cutlass'); }
+  for (const p of [A.page, B.page]) { expect(await mine(p)).toBe('0,cutlass'); await go(p, -12, 0); await expect(p.locator('#act')).toContainText('pick up seashell'); expect(await mine(p)).toBe('0,cutlass'); await p.keyboard.press('KeyE'); await expect.poll(() => mine(p)).toBe('1,cutlass'); await go(p, -12, -14); await expect.poll(() => mine(p)).toBe('1,'); await go(p, 0, 0); await expect.poll(() => mine(p)).toBe('1,cutlass'); }
   const foesOf = (p: Page) => p.evaluate(() => (window as any).thDebug.foes.map((f: any) => [f.pos.x, f.pos.z, f.hp]));
   // B follows A's strangers: same places
   await expect(async () => {
