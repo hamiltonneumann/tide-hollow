@@ -57,8 +57,9 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
     const q = (await spot())!; await page.evaluate(([x, z]) => { (window as any).thDebug.game.me.pos.set(x + 1.2, (window as any).thDebug.game.me.pos.y, z); }, q);
     await page.waitForTimeout(400); await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 4000 });
   }).toPass({ timeout: 60_000 });
-  // the HUD is out of the way while she talks. Letting go and pushing again walks away, and brings it back
-  const walkOff = async () => { await expect(page.locator('html')).toHaveClass(/\btalking\b/); await expect(page.locator('#hud')).toHaveCSS('opacity', '0'); await page.waitForTimeout(600); await page.keyboard.down('KeyS'); await expect(card).toBeHidden(); await page.keyboard.up('KeyS'); await expect(talk).toBeHidden(); await expect(page.locator('#hud')).toHaveCSS('opacity', '1'); };
+  // the HUD is out of the way while she talks. Letting go and pushing again walks away, and brings it back.
+  // Hold on until her words go: after her last present today there's no card to wait for, and a slow machine misses a quick tap
+  const walkOff = async () => { await expect(page.locator('html')).toHaveClass(/\btalking\b/); await expect(page.locator('#hud')).toHaveCSS('opacity', '0'); await page.waitForTimeout(600); await page.keyboard.down('KeyS'); await expect(talk).toBeHidden(); await page.keyboard.up('KeyS'); await expect(card).toBeHidden(); await expect(page.locator('#hud')).toHaveCSS('opacity', '1'); };
   await visit();
   // a present at home goes by way of the island: everyone sees it land, and she keeps the new heart
   await walkOff();
