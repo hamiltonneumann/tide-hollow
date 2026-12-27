@@ -222,6 +222,10 @@ const runs={coin:{n:0,at:-9},xp:{n:0,at:-9}};
 function inARow(k: 'coin'|'xp'){const r=runs[k];r.n=game.T-r.at<MAGNET.run?r.n+1:0;r.at=game.T;return r.n}
 function caughtOrb(o: typeof orbs[number]){if(o.coin){if(o.own)purse(1);else gainCoins(1);pickRing(0xffcf4a);sfx('tap',.7,Math.min(2,1.4+inARow('coin')*.05))}
  else{gainXP(o.xp);hudBump('#hud .pb.me .bar:not(.hp)','xpb');pickRing(0x4a9bff);xpPop(o.xp);sfx('blip'+Math.min(5,inARow('xp')),.8)}}
+let owed=0;
+/** XP for something other than a fight (core/xp.ts). Luck adds to it as usual. It lands once you're up and about with no window open, so leveling up is never hidden behind one. Trying out an area in the world maker gives none. */
+export function earnXP(n: number){if(!(AREA.on&&AREA.test))owed+=Math.round(n*(1+TUNE.luckXP*tr('luck')))}
+function payXP(){if(!owed||!game.me||game.mode!=='play'||game.paused||ME.ko>0)return;const n=owed;owed=0;gainXP(n);hudBump('#hud .pb.me .bar:not(.hp)','xpb');pickRing(0x4a9bff);xpPop(n)}
 const ORB_TO=new THREE.Vector3();
 function orbTick(dt: number){const me=game.me;for(let i=orbs.length-1;i>=0;i--){const o=orbs[i],g=o.g;o.t+=dt;if(o.coin)g.rotation.y+=dt*(o.fly?12:4);
   if(me){ORB_TO.set(me.pos.x,me.pos.y+1,me.pos.z);if(!o.fly&&o.t>MAGNET.wait&&game.mode==='play'){const d=g.position.distanceTo(ORB_TO);if(d<MAGNET.reach)o.fly=flight(g.position,o.v,d)}
@@ -699,7 +703,7 @@ function sheaths(){const all=[...game.P.inv,...(game.P.packInv||[])],one=all.inc
 /** Your look is saved and goes with you from island to island, but your blades don't: this makes it match your pockets. True if it changed. */
 export function wearBlades(): boolean{const a=game.P.app,{kat,own,own2,rk}=sheaths();if((a.rk||0)===rk&&String(a.kat||'')===kat&&!!a.sword===own&&!!a.dual===own2)return false;a.kat=kat;a.sword=own;a.dual=own2;a.rk=rk;return true}
 export function sendLook(){NET.send({t:'look',app:game.P.app,name:game.P.username})}
-export function combatTick(dt: number,raw=dt){for(const f of hittable()){if((f.down||0)>0&&(f.down!-=dt)<=0&&f.st!=='dead'&&f.c.emote?.k==='ko')f.c.emote=null;/* back on its feet */
+export function combatTick(dt: number,raw=dt){payXP();for(const f of hittable()){if((f.down||0)>0&&(f.down!-=dt)<=0&&f.st!=='dead'&&f.c.emote?.k==='ko')f.c.emote=null;/* back on its feet */
   if(f.fl>0){f.fl-=raw;if(f.fl<=0)unflash(f)}
   if(f.block>0){f.block-=dt;if(f.block<=0){f.block=0;f.cd=0;f.chain=1+(Math.random()<.5?1:0)}}}/* guard down: straight into a counter */bitTick(dt);weaponClock();
  const code=AREA.on&&game.island&&game.mode!=='title'&&game.mode!=='maker'?'area:'+AREA.id+':'+AREA.rev:null;if(code!==campOf){if(code)spawnArea(code);else clearFoes()}/* home islands are peaceful: enemies only live in areas (hamilton) */

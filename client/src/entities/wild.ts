@@ -2,6 +2,7 @@
 // is where they live, how they take to you, winning one over, and having it follow you. Which animals live where comes from the
 // place and the day, so friends see the same ones, but each player makes friends in their own game: nobody races for one, and
 // nothing is sent. A companion travels with the player's look (app.pet), the way hired help does, so everyone sees it.
+import { XP_PET } from '../core/xp';
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { clamp, mulberry } from '../core/util';
@@ -21,7 +22,7 @@ import { fishPrice } from '../core/fish';
 import { closeModals, openModal } from '../ui/modals';
 import { groundKind, rr, sfx, sfxVol } from '../audio/sound';
 import { addPart, puff, toast } from './critters';
-import { moveBy } from './combat';
+import { earnXP, moveBy } from './combat';
 import { animAnimal, dropAnimal, makeAnimal, type Animal } from './animals';
 import { bulge, dress, wears } from './petgear';
 import { carrying, fetchLook, fetchTick, fetchWorld, type Runner } from './fetch';
@@ -170,7 +171,7 @@ const FIRST = 45;
 /** Its name, once and for all. */
 function christen(n: string): void { const p = myPet(); if (p) { const { nn: _, ...q } = p; setPet({ ...q, n: n || p.n }); } }
 function join(o: One, name: string): void {
-  const old = myPet(); if (old) partWays(); met().gone.push(o.w.id); ones = ones.filter(q => q !== o); const pet: Pet = { k: o.w.k, c: o.w.c, n: name, r: o.w.r, j: o.w.j, nn: true }; freshPet(); P().petGo = FIRST; setPet(pet);
+  const old = myPet(); if (old) partWays(); met().gone.push(o.w.id); ones = ones.filter(q => q !== o); const pet: Pet = { k: o.w.k, c: o.w.c, n: name, r: o.w.r, j: o.w.j, nn: true }; freshPet(); P().petGo = FIRST; setPet(pet); earnXP(XP_PET);
   if (o.a) { const id = myKey(); pals.set(id, { p: pet, key: keyOf(pet), a: o.a, s: o.s, pos: o.pos.clone(), yaw: o.yaw, still: 0, on: false, ox: 0, oz: 0, rest: 0, by: false }); o.a.hop = 1; o.a = null; } away(o);
   ask(`You made a friend!`, `This ${o.s.n.toLowerCase()} will follow you wherever you go. ${does(pet)} What will you call it? Its name is for good, so choose well.`, name, null, ['That\'s the one', n => christen(n)], pet);
 }

@@ -1,10 +1,11 @@
 // Being in an area: its people walk about and talk, doors lead on, chests open once, and healing springs heal.
+import { XP_CHEST } from '../core/xp';
 import { tally } from '../save/life';
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { $, hash } from '../core/util';
 import { animChar } from '../entities/character';
-import { healMe, hpFull, spawnCoins, gainCoins, dropAt } from '../entities/combat';
+import { earnXP, healMe, hpFull, spawnCoins, gainCoins, dropAt } from '../entities/combat';
 import { resolve } from '../entities/player';
 import { toast, puff, V } from '../entities/critters';
 import { wNow } from '../entities/thomas';
@@ -121,7 +122,7 @@ export function areaAct(t: AreaTarget): void {
   if (t.act) t.act(); else if (t.npc) talkTo(t.npc); else if (t.door) enter(t.door, true); else if (t.way) enter(t.way, true);
   else if (t.chest) {
     const d = AREA.doc!.chests.find(c => c.i === t.chest!.id) as AreaChest | undefined; if (!d) return;
-    setGot(d.i); tally('chests'); const y = landY(d.x, d.z); lids.set(d.i, 0); puff(d.x, d.z, '#ffc93c', 16); sfx('whack', .6, 1.6);
+    setGot(d.i); tally('chests'); earnXP(XP_CHEST); const y = landY(d.x, d.z); lids.set(d.i, 0); puff(d.x, d.z, '#ffc93c', 16); sfx('whack', .6, 1.6);
     if (d.coins) { const n = Math.min(12, d.coins); spawnCoins(d.x, y + .8, d.z, n); if (d.coins > n) { gainCoins(d.coins - n); toast('+' + d.coins + ' coins!'); } }
     if (d.item) give(d.item);
   }

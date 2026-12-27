@@ -17,6 +17,7 @@ test('seashells and the like lie on the beach, and only the action button picks 
   // walking onto it isn't enough: it waits for the action button
   await go(one.x, one.z); await expect(page.locator('#act')).toContainText('pick up', { timeout: 60_000 }); const t = () => page.evaluate(() => (window as any).thDebug.game.T), t0 = await t(); await expect.poll(async () => await t() - t0, { timeout: 60_000 }).toBeGreaterThan(1); expect(await have()).toBe(had);
   await page.keyboard.press('KeyE'); await expect.poll(have, { timeout: 60_000 }).toBe(had + 1);
+  await expect.poll(() => page.evaluate(() => (window as any).thDebug.game.P.xp)).toBeGreaterThan(3); // a treasure is worth some XP
   expect((await near()).some((f) => Math.hypot(f.x - one.x, f.z - one.z) < .1)).toBe(false);
   expect(errors).toEqual([]);
 });
