@@ -41,6 +41,7 @@ import { store } from '../save/store';
 import { tr } from '../ui/traits';
 import { passable, CLIMB, fallHurts } from '../area/walk';
 import { SWIM } from '../core/pace';
+import { flight, fly, MAGNET, type Flight } from '../core/magnet';
 import { perch, resolveHigh, upAt, footing, landed } from '../area/perch';
 import type { Up } from '../area/state';
 import { AREA,inPeace } from '../area/state';
@@ -68,7 +69,7 @@ export const TUNE={
  sight:9,sightCos:.5,/* sees about 60 degrees either side of straight ahead */
  senseStill:1.3,senseWalk:2.2,senseRun:4,/* how close it feels you from any side */
  enMax:100,enCost:20,enRegen:85,enDelay:.25,tiredRegen:45,/* energy */
- dodgeOdds:.35,xpKill:15,orbReach:2.9,respawn:40,
+ dodgeOdds:.35,xpKill:15,respawn:40,
  foeStun:.28,foeBeat:.2,firm:.9,foeCd:.6,clashCd:.2,openCd:.3,/* strangers with 50 to 119 health: how long a hit makes them reel, how soon they may swing after it, how long they then keep their feet, and how much sooner they swing in general, after blades clash and as a fight starts */
  str:2,/* damage per STR point */accCrit:.03,critMax:.6,critX:1.75,/* ACCURACY: crit chance per point */accDodge:.05,/* and fewer dodges */
  dexCost:.04,dexRegen:.06,/* DEX: cheaper swings, faster refill */luckXP:.1,/* LUCK: more XP */
@@ -187,19 +188,19 @@ function bitTick(dt: number){for(let i=bits.length-1;i>=0;i--){const b=bits[i],m
   const gy=groundY(m.position.x,m.position.z)+.03;if(m.position.y<gy){m.position.y=gy;b.v.y*=-.35;b.v.x*=.55;b.v.z*=.55;b.w.multiplyScalar(.6)}
   if(b.t>1){const k=Math.max(0,1-(b.t-1)/.6);m.scale.copy(b.s0).multiplyScalar(k);if(k<=0){scene.remove(m);bits.splice(i,1);if(Math.random()<.3)puff(m.position.x,m.position.z,'#e9dcc6',2)}}}}/* crumble */
 
-/* ---------- XP orbs: only the player who landed the last hit sees theirs; walk close and they fly to you ---------- */
+/* ---------- XP orbs: only the player who landed the last hit sees theirs; come close and they fly to you (core/magnet.ts) ---------- */
 const ORB_G=new THREE.SphereGeometry(.09,12,10),ORB_M=new THREE.MeshBasicMaterial({color:'#4a9bff'}),GLOW_M=new THREE.MeshBasicMaterial({color:'#a9d4ff',transparent:true,opacity:.35,depthWrite:false});
-const orbs: {g:THREE.Group;v:THREE.Vector3;t:number;xp:number;pull:boolean;coin?:boolean;own?:boolean}[]=[];
+const orbs: {g:THREE.Group;v:THREE.Vector3;t:number;xp:number;fly?:Flight;coin?:boolean;own?:boolean}[]=[];
 const COIN_G=new THREE.CylinderGeometry(.13,.13,.04,16),COIN_M=tm('#ffcf4a');
 function spawnOrbs(x: number,y: number,z: number,total: number){const n=5;for(let i=0;i<n;i++){const g=new THREE.Group(),m=new THREE.Mesh(ORB_G,ORB_M),h=new THREE.Mesh(ORB_G,GLOW_M);h.scale.setScalar(2);g.add(m,h);g.position.set(x,y,z);scene.add(g);
-  const a=Math.random()*Math.PI*2,s=1.5+Math.random()*2;orbs.push({g,v:new THREE.Vector3(Math.cos(a)*s,4+Math.random()*2,Math.sin(a)*s),t:0,xp:Math.round(total/n),pull:false})}}
+  const a=Math.random()*Math.PI*2,s=1.5+Math.random()*2;orbs.push({g,v:new THREE.Vector3(Math.cos(a)*s,4+Math.random()*2,Math.sin(a)*s),t:-MAGNET.gap*i,xp:Math.round(total/n)})}}
 /** Into your purse or out of it, without counting as earned or spent: a Grubbin's grab, and getting it back. */
 export function purse(n: number){game.P.coins=(game.P.coins||0)+n;store.set('th_player',game.P);const mo=$('#hud .money span');if(mo)mo.textContent=game.P.coins.toLocaleString();hudBump('#hud .money','bump')}
 /** Straight into your purse. */
 export function gainCoins(n: number){tally(n<0?'spent':'earned',Math.abs(n));purse(n)}
-/** Coins from a beaten stranger: they hop out and spin on the ground until you walk over (only you see yours). own: they were yours to begin with. */
+/** Coins from a beaten stranger: they hop out and spin on the ground until you come near (only you see yours). own: they were yours to begin with. */
 export function spawnCoins(x: number,y: number,z: number,n: number,own=false){for(let i=0;i<n;i++){const g=new THREE.Group(),m=mesh(COIN_G,COIN_M);m.rotation.x=Math.PI/2;g.add(m);addOutline(m);g.position.set(x,y,z);scene.add(g);
-  const a=Math.random()*Math.PI*2,s=1.2+Math.random()*1.8;orbs.push({g,v:new THREE.Vector3(Math.cos(a)*s,5+Math.random()*2,Math.sin(a)*s),t:-.15*i,xp:0,pull:false,coin:true,own})}}
+  const a=Math.random()*Math.PI*2,s=1.2+Math.random()*1.8;orbs.push({g,v:new THREE.Vector3(Math.cos(a)*s,5+Math.random()*2,Math.sin(a)*s),t:-MAGNET.gap*i,xp:0,coin:true,own})}}
 /** Picking up coins or XP: a thin ring of light ripples out at your feet (gold or blue). Small on purpose. */
 const RING_G=new THREE.RingGeometry(.92,1,40),rings: {m:THREE.Mesh;t:number}[]=[];
 function pickRing(col: number){const me=game.me;if(!me)return;const live=rings.filter(r=>r.t<.4);if(live.length>2)return;/* a burst of pickups is one ripple, not a flood */
@@ -207,12 +208,22 @@ function pickRing(col: number){const me=game.me;if(!me)return;const live=rings.f
 function ringTick(dt: number){const me=game.me;for(let i=rings.length-1;i>=0;i--){const r=rings[i];r.t+=dt;const k=r.t/.45;if(k>=1){scene.remove(r.m);(r.m.material as THREE.Material).dispose();rings.splice(i,1);continue}
  if(me)r.m.position.set(me.pos.x,me.pos.y+.06,me.pos.z);r.m.scale.setScalar(.35+.75*(1-(1-k)*(1-k)));(r.m.material as THREE.MeshBasicMaterial).opacity=.85*(1-k)}}
 /** Picking up coins or XP: the counter or bar gives a little bounce. */
-function hudBump(sel: string,cls: string){const e=document.querySelector<HTMLElement>(sel);if(!e)return;e.classList.remove(cls);void e.offsetWidth;e.classList.add(cls)}
-function xpPop(n: number){const b=document.querySelector<HTMLElement>('#hud .pb.me .bar:not(.hp)');if(!b)return;const r=b.getBoundingClientRect(),p=document.createElement('div');p.className='xpPop';p.textContent='+'+n+' XP';p.style.left=(r.right+6)+'px';p.style.top=(r.top-8)+'px';document.body.appendChild(p);setTimeout(()=>p.remove(),820)}
-function orbTick(dt: number){const me=game.me;for(let i=orbs.length-1;i>=0;i--){const o=orbs[i],g=o.g;o.t+=dt;
-  if(me&&o.t>.6&&game.mode==='play'){const dx=me.pos.x-g.position.x,dy=me.pos.y+1-g.position.y,dz=me.pos.z-g.position.z,d=Math.hypot(dx,dy,dz);if(d<TUNE.orbReach)o.pull=true;
-   if(o.pull){const s=Math.min(d/dt,4+o.t*6);g.position.x+=dx/d*s*dt;g.position.y+=dy/d*s*dt;g.position.z+=dz/d*s*dt;if(d<.45){if(o.coin){if(o.own)purse(1);else gainCoins(1);pickRing(0xffcf4a);sfx('tap',.8,1.6+Math.random()*.2)}else{gainXP(o.xp);hudBump('#hud .pb.me .bar:not(.hp)','xpb');pickRing(0x4a9bff);xpPop(o.xp);sfx('blip'+Math.min(5,(orbs.length%6)),.8)}scene.remove(g);orbs.splice(i,1)}continue}}
-  if(o.coin)g.rotation.y+=dt*4;o.v.y-=14*dt;g.position.addScaledVector(o.v,dt);const gy=groundY(g.position.x,g.position.z)+.35+Math.sin(o.t*3+i)*.06;if(g.position.y<gy){g.position.y=gy;o.v.set(0,0,0)}
+const bumped: Record<string,number>={};
+function hudBump(sel: string,cls: string){const e=document.querySelector<HTMLElement>(sel),now=performance.now();if(!e||now-(bumped[sel]||-1e4)<140)return;bumped[sel]=now;/* a stream of coins keeps it bouncing: starting over with each one would hold it still */e.classList.remove(cls);void e.offsetWidth;e.classList.add(cls)}
+let xpUp: {p:HTMLElement;n:number;at:number}|null=null;
+function xpPop(n: number){const b=document.querySelector<HTMLElement>('#hud .pb.me .bar:not(.hp)');if(!b)return;const now=performance.now();
+ if(xpUp&&now-xpUp.at<MAGNET.run*1000&&xpUp.p.isConnected){xpUp.n+=n;xpUp.at=now;xpUp.p.textContent='+'+xpUp.n+' XP';return}/* orbs that land together add up in one number */
+ const r=b.getBoundingClientRect(),p=document.createElement('div');p.className='xpPop';p.textContent='+'+n+' XP';p.style.left=(r.right+6)+'px';p.style.top=(r.top-8)+'px';document.body.appendChild(p);xpUp={p,n,at:now};setTimeout(()=>p.remove(),820)}
+/** How many coins or orbs have landed in a row, so each sounds a little higher than the last. */
+const runs={coin:{n:0,at:-9},xp:{n:0,at:-9}};
+function inARow(k: 'coin'|'xp'){const r=runs[k];r.n=game.T-r.at<MAGNET.run?r.n+1:0;r.at=game.T;return r.n}
+function caughtOrb(o: typeof orbs[number]){if(o.coin){if(o.own)purse(1);else gainCoins(1);pickRing(0xffcf4a);sfx('tap',.7,Math.min(2,1.4+inARow('coin')*.05))}
+ else{gainXP(o.xp);hudBump('#hud .pb.me .bar:not(.hp)','xpb');pickRing(0x4a9bff);xpPop(o.xp);sfx('blip'+Math.min(5,inARow('xp')),.8)}}
+const ORB_TO=new THREE.Vector3();
+function orbTick(dt: number){const me=game.me;for(let i=orbs.length-1;i>=0;i--){const o=orbs[i],g=o.g;o.t+=dt;if(o.coin)g.rotation.y+=dt*(o.fly?12:4);
+  if(me){ORB_TO.set(me.pos.x,me.pos.y+1,me.pos.z);if(!o.fly&&o.t>MAGNET.wait&&game.mode==='play'){const d=g.position.distanceTo(ORB_TO);if(d<MAGNET.reach)o.fly=flight(g.position,o.v,d)}
+   if(o.fly){const k=fly(o.fly,ORB_TO,dt,g.position);if(k){g.scale.setScalar(k);if(Math.random()<dt*30)addPart(g.position.x,g.position.y,g.position.z,0,.2,0,.25,o.coin?0xffdf7a:0x7cc0ff,.5,true)}else{scene.remove(g);orbs.splice(i,1);caughtOrb(o)}continue}}
+  o.v.y-=14*dt;g.position.addScaledVector(o.v,dt);const gy=groundY(g.position.x,g.position.z)+.35+Math.sin(o.t*3+i)*.06;if(g.position.y<gy){g.position.y=gy;o.v.set(0,0,0)}
   if(o.t>90){scene.remove(g);orbs.splice(i,1)}}}
 
 /* ---------- you ---------- */
@@ -724,5 +735,5 @@ export function netSword(c: any,a: number){if(!c.sword)return;
  else if(a===8||a===9)c.exh=a===8}/* exhausted, or rested again: strangers press harder while you're spent *//* knocked out: strangers leave them be */
 
 /* add ?debug to the address to poke at fights from the browser console */
-if(location.search.includes('debug'))(window as any).thDebug={game,wild:()=>wildLook(),sendOff:(dig: boolean)=>sendOff(dig),srv,findsNear:()=>findsNear(),pickUp,get TOD(){return TOD},get WX(){return WX},get fireflies(){return fireflies},get lampsLit(){return lampsLit},villagers:()=>[...villagersHere()].map(w=>({name:w.name,x:w.pos.x,z:w.pos.z,seen:w.c.g.visible})),AREA,get NET(){return NET},MOOR,stage,foes,folk,combat,get bolts(){return bolts},get webs(){return webs},get wraps(){return wraps},get tides(){return tides},TUNE,pickFoe,FOE_EN,arm:(i: number,wk: FoeWeapon)=>{const f=foes[i];f.wk=wk;swordToBack(f.c);f.c.swBack.visible=wk!=='bow';f.c.swBack2.visible=wk==='dual';setHeld(f.c,wk==='bow'?'bow':null)},cam,healMe,popBirds,crit:()=>CRIT,swordAttack,drawSword,sheathe,view,gainXP,gainCoins,dropItem,ME:combat.ME,PRESS,actRelease,
+if(location.search.includes('debug'))(window as any).thDebug={game,wild:()=>wildLook(),sendOff:(dig: boolean)=>sendOff(dig),srv,findsNear:()=>findsNear(),pickUp,get TOD(){return TOD},get WX(){return WX},get fireflies(){return fireflies},get lampsLit(){return lampsLit},villagers:()=>[...villagersHere()].map(w=>({name:w.name,x:w.pos.x,z:w.pos.z,seen:w.c.g.visible})),AREA,get NET(){return NET},MOOR,stage,foes,folk,combat,get bolts(){return bolts},get webs(){return webs},get wraps(){return wraps},get tides(){return tides},TUNE,pickFoe,FOE_EN,arm:(i: number,wk: FoeWeapon)=>{const f=foes[i];f.wk=wk;swordToBack(f.c);f.c.swBack.visible=wk!=='bow';f.c.swBack2.visible=wk==='dual';setHeld(f.c,wk==='bow'?'bow':null)},cam,healMe,popBirds,crit:()=>CRIT,swordAttack,drawSword,sheathe,view,gainXP,gainCoins,spawnCoins,spawnOrbs,orbs,dropItem,ME:combat.ME,PRESS,actRelease,
  /* look at a character up close from angle a (radians around it) */orbit:(o: any,a: number,dist=3.2)=>{view.hook=o?(cm: any)=>{const p=o.c?o.c.g.position:o;cm.position.set(p.x+Math.sin(a)*dist,p.y+1.3,p.z+Math.cos(a)*dist);cm.lookAt(p.x,p.y+.75,p.z)}:null}};
