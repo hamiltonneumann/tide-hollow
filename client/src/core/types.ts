@@ -254,7 +254,6 @@ export interface ThomasState {
   lastYell?: string;
   lastNew?: number;
   waveCD?: number;
-  camUp?: number;
   col?: { x: number; z: number; r: number; cat?: boolean };
   sit?: any;
   by?: any;

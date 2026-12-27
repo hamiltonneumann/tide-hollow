@@ -31,7 +31,7 @@ import { swimLimit, baseY } from './player';
 import { toggleBag, renderEq, freeSlot, addDrop, renderBag } from '../ui/inventory';
 import { bigTalk, sayOver, says, followStep, namePill, closeChat } from '../ui/chat';
 import type { LocalPlayer, Member, ThomasState } from '../core/types';
-import { bubbleMin } from '../camera/talkcam';
+import { closeUp } from '../camera/talkcam';
 
 /* ---------- Thomas, the island cat ---------- */
 view.camShake=0;
@@ -143,8 +143,7 @@ export function updateThomas(dt: number){const th=game.thomas;if(!th)return;if(g
  th.c.swim=isSwim(th.pos.x,th.pos.z);th.c.swimMove=moving;th.pos.y=baseY(th,dt);th.c.g.position.copy(th.pos);th.c.g.rotation.y=th.yaw;th.col!.x=th.pos.x;th.col!.z=th.pos.z;
  animChar(th.c,dt,moving,spd);if(thr){const A=th.c.arms,w=Math.sin(game.T*19);A[0].rotation.z=-2.5+w*.55;A[1].rotation.z=2.5+w*.55;A[0].rotation.x=A[1].rotation.x=Math.sin(game.T*11)*.3}/* arms flailing as he runs */if(th.talk>0){const k=Math.min(1,th.talk,TALK-th.talk);th.c.head.rotation.x=(Math.sin(game.T*6)*.035+.03)*k;th.c.head.rotation.z+=Math.sin(game.T*3)*.015*k/* a gentle nod, not a sway */}else th.c.head.rotation.x=0;th.c.tail.rotation.y=Math.sin(game.T*(thr?9:2.6))*.4;th.c.tail.rotation.x=(thr?-.9:-.15)+Math.sin(game.T*1.7)*.12;
  {const tk=th.talk>0;if(th.c.tag)th.c.tag.visible=!tk;if(game.me&&game.me.c.tag&&game.P.username)game.me.c.tag.visible=!tk}// name tags step aside for the close-up
- updateThBub();if(th.talk>0){V.set(th.pos.x,th.pos.y+1.6,th.pos.z).project(cam);const b=$('#bubble'),w=b.offsetWidth,hx=(V.x*.5+.5)*gW(),cx=clamp(hx,w/2+14,gW()-w/2-14);b.style.left=cx+'px';b.style.top=Math.max(bubbleMin(b),(-V.y*.5+.5)*gH()-6)+'px';/* sits just over his head (hamilton: was floating too high) */b.style.setProperty('--tx',clamp(hx-(cx-w/2),26,w-26)+'px')}}
-/* talk shot: the bubble sits at the top, the HUD steps aside (hamilton) */
+ updateThBub();if(th.talk>0){closeUp(th,{face:th.sit?th.yaw:undefined,end:th.sticky?undefined:()=>{th.talk=0;th.pages=null;$('#bubble').classList.add('hide')}})}}
 // Thomas knows his island: a random fact, built from the island itself
 export function islandFact(){const n=(game.island&&game.island.name)||'this island',nT=game.trees.filter(t=>Math.hypot(t.x,t.z)<29).length,nP=game.trees.length-nT,here=game.party.length;
  const F=[`${n} has ${nT} trees and ${nP} palm trees. I've napped under every one.`,
@@ -192,7 +191,7 @@ const dockPages=(first: string)=>[{t:first,face:'wow'},{t:'There\'s a ship out a
 export function talkThomas(){if(game.thomas!.talk>0&&!$('#bubble').classList.contains('hide')&&game.thomas!.pages&&game.thomas!.pages.length){sayPages(game.thomas!.pages);return}
  if(game.thomas!.talk>0&&!$('#bubble').classList.contains('hide')){game.thomas!.talk=0;game.thomas!.pages=null;$('#bubble').classList.add('hide');return}/* action again ends the chat */
  let sticky=false;const nm=(game.P.username||'').trim()||'friend',sorry=game.thomas!.chasedMe&&Date.now()-game.thomas!.chasedMe<300000,now=performance.now();let line;
- game.thomas!.pages=null;stopEmote();thFace('n');game.me!.yaw=Math.atan2(game.thomas!.pos.x-game.me!.pos.x,game.thomas!.pos.z-game.me!.pos.z);game.thomas!.talkYaw=Math.atan2(game.me!.pos.x-game.thomas!.pos.x,game.me!.pos.z-game.thomas!.pos.z)+1.05;/* he faces the camera, with you just off to one side */
+ game.thomas!.pages=null;stopEmote();thFace('n');game.me!.yaw=Math.atan2(game.thomas!.pos.x-game.me!.pos.x,game.thomas!.pos.z-game.me!.pos.z);game.thomas!.talkYaw=Math.atan2(game.me!.pos.x-game.thomas!.pos.x,game.me!.pos.z-game.thomas!.pos.z);
  if(sorry){line=CAREFUL[Math.floor(Math.random()*CAREFUL.length)];game.thomas!.chasedMe=0}
  else if(!game.P.metThomas&&!game.P.pack){game.P.metThomas=true;save('met thomas',true);return sayPages([{t:`Hi ${nm}! I'm Thomas. Welcome to ${(game.island&&game.island.name)||'the island'}!`,face:'happy'},{t:'You\'ll need somewhere to keep your things, so here\'s a starter backpack. I\'ll pop it in your pockets.',give:['backpack'],face:'wow'},{t:'Tap the empty box in the corner to see your pockets, then drag the backpack onto the box to wear it.',face:'think'},{t:'Come and find me once it\'s on. I have a few more things for you!',face:'wink'}])}
  else if(!game.P.pack){sticky=true;if(!game.P.inv.includes('backpack')&&!game.drops.some((d)=>d.k==='backpack')){giveThomas(['backpack']);thFace('worry');line='Lost your backpack? Here, I had a spare. Drag it onto the empty box to put it on!'}else{thFace('think');line='Put your backpack on first! Open your pockets and drag it onto the empty box.'}}
@@ -266,7 +265,7 @@ export function updateFlies(dt: number){for(let i=flies.length-1;i>=0;i--){const
 export function talkOn(){return!!(game.thomas&&game.thomas.talk>0&&game.mode==='play'&&!$('#bubble').classList.contains('hide'))}
 export function missionOn(){return!!(game.thomas&&game.thomas.talk>0&&game.thomas.sticky&&game.mode==='play'&&!$('#bubble').classList.contains('hide'))}
 export let missionWas=false;
-export function missionTick(){document.documentElement.classList.toggle('talking',talkOn());const on=missionOn();if(on!==missionWas){missionWas=on;document.documentElement.classList.toggle('mission',on);
+export function missionTick(){const on=missionOn();if(on!==missionWas){missionWas=on;document.documentElement.classList.toggle('mission',on);
  if(on){toggleBag(false);try{closeChat()}catch(e: any){}toggleEmotes(false);if(sticks.L){sticks.L=null;$('#stickL').classList.add('hide')}}renderEq()}
  if(game.thomas&&game.thomas.talk<=0&&game.thomas.c.faceK&&game.thomas.c.faceK!=='n')thFace('n')}
 export function giveThomas(ks: any[]){let lost=0;for(const k of ks){if(game.P.inv.includes(k))continue;const i=freeSlot();if(i<0){lost++;game.drops.length<99&&addDrop({id:'d_'+Date.now().toString(36)+k,k,x:game.me!.pos.x,z:game.me!.pos.z+1,by:'thomas'});continue}game.P.inv[i]=k}

@@ -1,54 +1,134 @@
-// Talking (hamilton 2026-12-25): whoever is talking (Sam, villagers, merchants, people in areas), the camera
-// tips the picture so their speech bubble sits fully below the HUD's top row, never under it.
-// Thomas has his own talk shot (and the HUD fades for him), so he is left out here.
+// Talking (hamilton 2026-12-26): whoever you talk to fills the left of the screen, their words sit beside them, the HUD
+// steps aside, and the camera cuts to a new angle with every line (the shots are in shots.ts). It's the same for everyone:
+// Thomas, Sam, villagers, merchants, people in areas. Each of them calls closeUp every frame while their words are up.
+import * as THREE from 'three';
 import { game } from '../core/state';
 import { gW, gH } from '../core/screen';
 import { $ } from '../core/util';
 import { stage } from '../render/stage';
+import { view } from './view';
+import { choose, lens, type Framed, type Shot } from './shots';
+import { solidsNear } from '../world/nearby';
+import { HALLR, SHOPR, groundY } from '../world/terrain';
+import { MOOR, onDeck } from '../world/moor';
+import { AREA } from '../area/state';
+import { npcs } from '../area/build';
+import { mercBodies } from '../area/merc';
+import { tappable } from '../entities/wild';
+import { villagersHere } from '../town/villagers';
 
-/** Who is talking right now: the top of their head, and when a talk tick last said so (ms). */
-const talker = { x: 0, y: 0, z: 0, t: 0 };
-/** How far the picture is shifted down for the bubble, in pixels (eased). */
-let up = 0;
-const P = { x: 0, y: 0, z: 0 } as any;
+interface Talker { c: any; pos: THREE.Vector3 }
+export interface TalkOpts {
+  /** Closes the conversation, for when you walk away. Without it you stay put until it's over. */
+  end?: () => void;
+  /** The way they look, if they don't turn to you (somebody in a chair). */
+  face?: number;
+}
+let who: Talker | null = null, opts: TalkOpts = {}, seen = 0, words = '';
+/** The shot, the one the last line had, seconds into it, and the head it's aimed at (steadied, so it doesn't bob as they breathe). */
+let shot: Framed | null = null, last: Shot | null = null, t = 0;
+/** How far in we are: 0 the game's own view, 1 the close-up. */
+let k = 0, free = false, since = 0;
+/** Seconds of easing back to the game's view, all of it and what's left. */
+const BACK = .8; let out = 0;
+const ease = (x: number): number => x * x * (3 - 2 * x);
+const HEAD = new THREE.Vector3(), H = new THREE.Vector3(), AT = new THREE.Vector3(), SC = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
+/** The usual size of a head, and from its pivot to the middle of the face. */
+const SIZE = .83, FACE = .17;
+const CALM = matchMedia('(prefers-reduced-motion:reduce)');
 
-/** A talk tick calls this with the speaker's head (before projecting it), every frame the bubble shows. */
-export function talkAt<T extends { x: number; y: number; z: number }>(v: T): T {
-  talker.x = v.x; talker.y = v.y; talker.z = v.z; talker.t = performance.now(); return v;
+/** Somebody's words are up: called every frame by whoever is talking. */
+export function closeUp(w: Talker, o: TalkOpts = {}): void {
+  if (!who || who.c !== w.c) { last = null; words = ''; shot = null; free = false; since = 0; HEAD.set(0, 0, 0); }
+  who = w; opts = o; seen = performance.now();
+}
+/** Are you in a conversation? A moment's patience, so the end of one line and the start of the next are the same talk. */
+export function inTalk(): boolean { return !!who && game.mode === 'play' && !game.mapOpen && !game.hall && !view.film && game.P.eq !== 'camera' && performance.now() - seen < 250 && !!who.c.g.parent && !$('#bubble').classList.contains('hide'); }
+/** Who the camera is on, for what fades out of its way (seethrough.ts). */
+export const talkingTo = (): THREE.Vector3 | null => k > 0 && who ? who.pos : null;
+/** Is the camera close to them, rather than on its way there or back? */
+export const closeIn = (): boolean => k > .5;
+/** Your stick or keys during a talk (push: how hard). True: you stay where you are. Letting go and pushing again walks away. */
+export function stay(push: number): boolean {
+  if (!inTalk()) return false; if (push < .15) { free = true; return true; }
+  if (!free || since < .4 || !opts.end) return true; opts.end(); who = null; return false;
 }
 
-/** The bottom of the HUD's top row (the passport card and the buttons on the right), in game pixels. */
-export function hudBand(): number {
-  if (document.documentElement.classList.contains('talking')) return game.SAFE_T; /* Thomas: the HUD has stepped aside */
-  let y = game.SAFE_T;
-  for (const sel of ['#hud', '#side']) {
-    const el = document.querySelector<HTMLElement>(sel); if (!el || !el.getClientRects().length) continue; /* (fixed elements have no offsetParent) */
-    for (const k of Array.from(el.children) as HTMLElement[]) {
-      if (!k.getClientRects().length || getComputedStyle(k).opacity === '0' || getComputedStyle(k).visibility === 'hidden') continue;
-      const r = k.getBoundingClientRect(), pr = el.getBoundingClientRect();
-      const b = el.offsetTop + (game.ROT ? pr.right - r.left : r.bottom - pr.top);
-      if (b < gH() / 3) y = Math.max(y, b);
+/** Rails and posts hide nobody, as long as the lens isn't in one. */
+const THIN = .35;
+/** Spots on a face that all have to show, across and up from its middle. */
+const FACES = [[0, 0], [0, -.2], [-.28, 0], [.28, 0], [0, .3]], RAY = new THREE.Raycaster();
+/** Everything there is in the room you're in. */
+function things(): THREE.Object3D[] {
+  const out: THREE.Object3D[] = [], walk = (o: any): void => { if (!o.visible) return; if (o.isMesh && !o.userData.isOl) out.push(o); o.children.forEach(walk); };
+  const g = game.RM === HALLR ? game.hallG : game.RM === SHOPR ? game.shopG : game.roomG; if (g) for (const o of g.children) if (o !== g.userData.shut) walk(o);
+  return out;
+}
+/** How far the lens can go from their head that way, up to dist, with nothing in between. */
+function room(a: number, dist: number, up: number): number {
+  const s = Math.sin(a), c = Math.cos(a), R = game.indoor && game.RM; let d = dist;
+  if (R) {
+    const w = R.W / 2 - .3, l = R.D / 2 - .3; if (s) d = Math.min(d, ((s > 0 ? R.x + w : R.x - w) - H.x) / s); if (c) d = Math.min(d, ((c > 0 ? R.z + l : R.z - l) - H.z) / c);
+    if (up > 2.6) return .6; AT.set(H.x + s * d, H.y + up, H.z + c * d); // and nothing hanging or standing in the way: a lamp, a jar on the counter
+    for (const [x, y] of FACES) { RAY.ray.origin.set(H.x + c * x, H.y + y, H.z - s * x); RAY.ray.direction.copy(AT).sub(RAY.ray.origin); RAY.far = RAY.ray.direction.length(); RAY.ray.direction.normalize(); const hit = RAY.intersectObjects(things(), false)[0]; if (hit) d = Math.min(d, hit.distance - .35); }
+    return Math.max(.6, d);
+  }
+  for (let r = .9; r <= d + .01; r += .3) {
+    const x = H.x + s * r, z = H.z + c * r; if (groundY(x, z) > H.y + up * r / dist - .3) return Math.max(.6, r - .5);
+    for (const q of solidsNear(x, z)) if (q !== (who as any).col && Math.hypot(q.x - who!.pos.x, q.z - who!.pos.z) > .2 && q.r < 6 && (q.r > THIN || r > d - .6) && Math.hypot(q.x - x, q.z - z) < (r > d - 1 && q.crown || q.r) + .25) return Math.max(.6, r - .5);
+  }
+  return d;
+}
+
+/** After the game has placed its camera: move to the talk's shot, or ease back out of it. */
+export function talkCam(dt: number): void {
+  const on = inTalk(), cam = stage.cam, root = document.documentElement; root.classList.toggle('talking', on); dt = Math.min(dt, .1);
+  if (!on) {
+    if (k > 0) { // the usual camera glides on from the last picture
+      if (game.mode === 'play' && !view.film && game.P.eq !== 'camera') { view.glide = { p: LAST.p.clone(), q: LAST.q.clone(), t: 0, len: BACK }; cam.position.copy(LAST.p); cam.quaternion.copy(LAST.q); out = BACK; }
+      k = 0; shot = null; who = null; cam.clearViewOffset();
     }
+    if (out > 0) {
+      out -= dt; if (!view.glide || out <= 0) { out = 0; cam.clearViewOffset(); cam.fov = view.baseFov; cam.updateProjectionMatrix(); return; }
+      const e = ease(out / BACK); cam.fov = view.baseFov + (LAST.fov - view.baseFov) * e; cam.setViewOffset(gW(), gH(), LAST.x * gW() * e, 0, gW(), gH());
+    }
+    return;
   }
-  return y;
+  const w = who!, me = game.me!; since += dt; t += dt;
+  w.c.head.getWorldPosition(H); w.c.head.getWorldScale(SC); const u = SC.y / SIZE; H.y += FACE * u;
+  if (HEAD.distanceTo(H) > 1) { HEAD.copy(H); shot = null; } else HEAD.lerp(H, 1 - Math.exp(-dt * 5)); H.copy(HEAD);
+  const now = $('#bubble').textContent || ''; if (now !== words) { words = now; shot = null; }
+  if (!shot) {
+    const gap = Math.hypot(me.pos.x - w.pos.x, me.pos.z - w.pos.z), face = opts.face ?? Math.atan2(me.pos.x - w.pos.x, me.pos.z - w.pos.z);
+    shot = choose(last, face, gap, u, gW() / gH(), room); last = shot.shot; t = 0;
+  }
+  const p = lens(shot, H, u, CALM.matches ? 0 : t); if (!game.indoor) p.y = Math.max(p.y, groundY(p.x, p.z) + .5);
+  if (!k) { FROM.p.copy(cam.position); FROM.q.copy(cam.quaternion); view.glide = null; }
+  k = Math.min(1, k + dt / .7); const e = ease(k); // in from the usual view on the first line; after that it cuts
+  AT.set(p.x, p.y, p.z); Q.setFromRotationMatrix(M.lookAt(AT, H, UP));
+  cam.position.lerpVectors(FROM.p, AT, e); cam.quaternion.slerpQuaternions(FROM.q, Q, e); LAST.p.copy(cam.position); LAST.q.copy(cam.quaternion);
+  LAST.fov = view.baseFov + (shot.fov - view.baseFov) * e; LAST.x = (.5 - shot.shot.x) * e;
+  cam.fov = LAST.fov; cam.setViewOffset(gW(), gH(), LAST.x * gW(), 0, gW(), gH());
 }
+const pose = () => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 42, x: 0 }), FROM = pose(), LAST = pose();
 
-/** The highest a bubble's bottom edge may sit, so the whole bubble stays below the HUD. */
-export function bubbleMin(b: HTMLElement): number { return hudBand() + 12 + b.offsetHeight; }
-
-/** After the camera is placed: shift the picture down just enough that the talker's bubble clears the HUD. */
-export function applyTalkUp(dt: number): void {
-  const cam = stage.cam, b = $('#bubble');
-  const live = game.mode === 'play' && performance.now() - talker.t < 250 && !b.classList.contains('hide') && !(game.thomas && game.thomas.talk > 0);
-  let want = 0;
-  if (live) {
-    if (cam.view && cam.view.enabled) cam.clearViewOffset();
-    P.x = talker.x; P.y = talker.y; P.z = talker.z;
-    const v = cam.position.clone().set(P.x, P.y, P.z).project(cam), hy = (-v.y * .5 + .5) * gH();
-    const need = hudBand() + 12 + b.offsetHeight + 6 - hy; /* the bubble's bottom sits 6 px over the head */
-    want = Math.max(0, Math.min(need, gH() * .62 - hy)); /* never push the speaker into the bottom of the screen */
+/** Everyone else who could be standing about. */
+function* others(): Iterable<any> {
+  for (const b of game.bots) if (b.c) yield b.c.g;
+  if (game.thomas) yield game.thomas.c.g;
+  for (const n of AREA.on ? npcs : villagersHere()) yield n.c.g;
+  for (const a of tappable()) yield a.c.g;
+  yield* mercBodies();
+}
+/** Just before the picture is drawn: whoever stands in the way of the close-up is left out of it, and so are you, unless the
+ *  shot is over your shoulder. Gives back what puts them all back. */
+export function clearShot(): () => void {
+  if (k < .5 || !who || !shot || !game.me) return () => {}; const gone: any[] = [], c = stage.cam.position, hide = (g: any) => { if (g && g.visible) { g.visible = false; gone.push(g); } };
+  if (!shot.shot.both) hide(game.me.c.g);
+  const dx = H.x - c.x, dz = H.z - c.z, L = Math.hypot(dx, dz) || 1;
+  for (const g of others()) {
+    if (g === who.c.g) continue; const gx = g.position.x - c.x, gz = g.position.z - c.z, f = (gx * dx + gz * dz) / L; if (Math.hypot(gx, gz) < 1.3 || (f > 0 && f < L + .4 && Math.abs(gx * dz - gz * dx) / L < .9)) hide(g);
   }
-  up += (want - up) * Math.min(1, dt * 5);
-  if (up < .5 && !live) { if (up > 0 && cam.view && cam.view.enabled) cam.clearViewOffset(); up = 0; return; }
-  cam.setViewOffset(gW(), gH(), 0, -up, gW(), gH());
+  if (MOOR.rig && !AREA.on && onDeck(who.pos.x, who.pos.z)) hide(MOOR.rig); // the ship's sails hang right across the deck
+  return () => { for (const g of gone) g.visible = true; };
 }
