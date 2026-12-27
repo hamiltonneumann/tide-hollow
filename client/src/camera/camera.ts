@@ -1,10 +1,8 @@
-// The camera: following you outdoors, the shots for rooms, seats and the town meeting, and the slow tour behind the
-// title screen. Fading out whatever stands between the camera and you is in seethrough.ts.
+// The camera: following you outdoors, the shots for rooms, seats and the town meeting, and the title screen (world/signpost.ts). Fading out whatever stands between the camera and you is in seethrough.ts.
 // Moved out of main.ts unchanged (migration phase 2); strict types come in a later pass.
 import { atHallDoor } from '../world/townhall';
 import { inFront } from '../core/plot';
 import * as THREE from 'three';
-import { solidsNear } from '../world/nearby';
 import { clamp, lerp, $ } from '../core/util';
 import { game } from '../core/state';
 import { gW, gH } from '../core/screen';
@@ -12,37 +10,15 @@ import { sticks } from '../core/input';
 import { stage } from '../render/stage';
 import { view } from './view';
 import { MAPW, MAPH, mapLook } from '../ui/map';
-import { HALLR,SHOPR, DOCK_L, dockW, groundY, isSwim, onDock } from '../world/terrain';
+import { HALLR,SHOPR, groundY, onDock } from '../world/terrain';
 import { pmOn } from '../world/permits';
 import { homeDoorNear } from '../world/rooms';
-import { allHomes } from '../town/roles';
 import { updateFade } from './seethrough';
+import { signCam } from '../world/signpost';
 import { AREA } from '../area/state';
 
 
 export const sm=(t: number)=>t*t*(3-2*t),V2=new THREE.Vector3();
-export const SH={list:[] as any[],i:0,t:0,len:6};
-export function shotClear(ax: number,az: number,bx: number,bz: number,near: number){const d=Math.hypot(bx-ax,bz-az);if(isSwim(ax,az)&&groundY(ax,az)<-3)return true;
- for(let i=0;i<=12;i++){const u=i/12,x=ax+(bx-ax)*u,z=az+(bz-az)*u;if(d*(1-u)<near)break;for(const c of solidsNear(x,z)){if(c.r>3)continue;if(Math.hypot(c.x-x,c.z-z)<c.r+(i<3?(c.g&&!c.obj?c.crown||1.7:.6):.6))return false/* a tree's leaves spread past its trunk: keep the lens well clear */}}return true}
-export function shotAt(x: number,y: number,z: number,ang: number,d0: number,h: number,near: number){for(const d of[d0,d0*.75,d0*1.3])for(const k of[0,.35,-.35,.7,-.7,1.05,-1.05]){const a=ang+k,pt=(aa: number,dd: number)=>({x:x+Math.sin(aa)*dd,z:z+Math.cos(aa)*dd}),A=pt(a-.13,d+1.2),B=pt(a+.13,d-.6);
-  if(!shotClear(A.x,A.z,x,z,near)||!shotClear(B.x,B.z,x,z,near))continue;const gy=(q: any)=>Math.max(groundY(q.x,q.z),0);
-  return{a:[A.x,gy(A)+h,A.z],b:[B.x,gy(B)+h*.92,B.z],l:[x,y,z]}}return null}
-export function shotsMake(){const L: any[]=[];SH.i=0;SH.t=0;if(!game.island){SH.list=L;return}
- L.push({orbit:true,a0:Math.random()*6.28});
- if(game.dock){const e=dockW(DOCK_L-.5,4),e2=dockW(DOCK_L-2,1),l=dockW(0,0);L.push({a:[e.x,2.3,e.z],b:[e2.x,2,e2.z],l:[l.x,1.3,l.z]});
-  const f=dockW(3,9),f2=dockW(5,7),s=dockW(DOCK_L+3,0);L.push({a:[f.x,2.6,f.z],b:[f2.x,2.4,f2.z],l:[s.x,3.6,s.z]})/* the pirate ship */}
- if(game.townhall){const s=shotAt(game.townhall.x,2.4,game.townhall.z,game.townhall.rot||0,12.5,2.2,5);if(s)L.push(s)}
- for(const h of allHomes().slice(0,6)){const r=h.rot||0,s=shotAt(h.x+Math.sin(r)*1.2,1.7,h.z+Math.cos(r)*1.2,r+.3,8.5,1.7,3.5);if(s)L.push(s)}
- for(const o of game.objList.slice(0,8)){const d=o.d;if(d.k==='fountain'){const s=shotAt(d.x,1,d.z,Math.random()*6.28,8,1.8,2.5);if(s)L.push(s)}
-  else if(d.k==='bridge'){const r=d.rot||0,s=shotAt(d.x,1,d.z,r,9,1.3,4);if(s)L.push(s)}}
- /* one wide shot, then the close ones in a shuffled order */
- const rest=L.slice(1);for(let i=rest.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[rest[i],rest[j]]=[rest[j],rest[i]]}
- SH.list=[L[0],...rest]}
-export function titleCam(dt: number){if(!game.island||!SH.list.length)return false;{const w=gW(),h=gH();if(w>h*1.2)stage.cam.setViewOffset(w,h,w*.2,0,w,h)}/* the menu card covers the right side: the picture slides so the subject sits on the left */SH.t+=Math.min(dt,.1);const sh=SH.list[SH.i%SH.list.length],len=sh.orbit?SH.len*1.4:SH.len;
- if(SH.t>len){SH.t=0;SH.i++;return titleCam(0)}
- const u=SH.t/len,e=u*u*(3-2*u)*.4+u*.6;/* mostly even, a little ease at the ends */
- if(sh.orbit){const a=sh.a0+u*.5;stage.cam.position.set(Math.cos(a)*52,26-u*3,Math.sin(a)*52);stage.cam.lookAt(0,1,0);return true}
- stage.cam.position.set(sh.a[0]+(sh.b[0]-sh.a[0])*e,sh.a[1]+(sh.b[1]-sh.a[1])*e,sh.a[2]+(sh.b[2]-sh.a[2])*e);stage.cam.lookAt(sh.l[0],sh.l[1],sh.l[2]);return true}
 export const camF: {x:number,y:number,z:number,vx:number,vz:number,on:boolean,top?:number,[k:string]:any}={x:0,y:0,z:0,vx:0,vz:0,on:false};
 export const CL=new THREE.Vector3(),camT=new THREE.Vector3(),camL=new THREE.Vector3(),QM=new THREE.Quaternion(),V3=new THREE.Vector3(),V4=new THREE.Vector3();
 /** The shot, and after a cutscene a glide from its last picture to the game's own view. */
@@ -52,7 +28,7 @@ function aimCam(dt: number){updateFade(dt);{const on=!!game.indoor&&game.mode===
  if(stage.cam.view&&stage.cam.view.enabled&&!(game.thomas&&game.thomas.talk>0)){stage.cam.clearViewOffset();if(game.thomas)game.thomas.camUp=0}/* talk shot shifts the picture down; undo it after */
  if(!Number.isFinite(stage.cam.position.x+stage.cam.position.y+stage.cam.position.z))stage.cam.position.set(0,30,58);/* never let a bad number blank the screen for good */
  if(game.mode==='maker'){if(view.maker)view.maker(stage.cam,dt);return}
- if(game.mode==='title'){if(titleCam(dt))return;const a=game.T*.06;camT.set(Math.cos(a)*58,30,Math.sin(a)*58);stage.cam.position.lerp(camT,1-Math.exp(-dt*2));stage.cam.lookAt(0,0,0);return}
+ if(game.mode==='title'){if(signCam(dt))return;const a=game.T*.06;camT.set(Math.cos(a)*58,30,Math.sin(a)*58);stage.cam.position.lerp(camT,1-Math.exp(-dt*2));stage.cam.lookAt(0,0,0);return}
  if(game.mode==='intro')return;
  if(view.film){view.film(stage.cam);return}
  if(game.hall&&game.hall.phase==='meet'&&game.mode==='play'&&game.me){hallCam(dt);return}

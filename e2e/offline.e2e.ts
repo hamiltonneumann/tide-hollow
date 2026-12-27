@@ -124,7 +124,7 @@ test('quitting while offline: what was built goes out on the next visit', async 
   await D(A.page, `D.srv({t:'ground',cells:[[5,5,'cobble']]})`);
   await A.page.locator('[data-go="leave"]').first().dispatchEvent('click'); await A.page.locator('#bLeave').click();
   await expect(A.page.locator('#title')).toBeVisible(); await expect(A.page.locator('#offl')).toBeHidden();
-  wire.mend(); await A.page.locator('#recent button:visible').first().click(); await arrive(A.page);
+  wire.mend(); await A.page.click('#bPlay'); await arrive(A.page);
   await expect.poll(() => D(A.page, 'D.game.civic.objs.length+(D.game.gOv.get("5,5")||"")')).toBe('1cobble');
   expect(await D(A.page, 'Object.keys(JSON.parse(localStorage.getItem("th_late")||"{}")).length')).toBe(0);
   expect(A.errors).toEqual([]); await A.ctx.close(); wire.close();

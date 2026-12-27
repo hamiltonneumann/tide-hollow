@@ -5,7 +5,8 @@ import { sticks } from '../core/input';
 import { game } from '../core/state';
 import { checkMail } from '../world/rooms';
 import { loadTitleTown, loadIsland, enter } from './titletown';
-import { shotsMake } from '../camera/camera';
+import { showSignpost } from '../world/signpost';
+import { headPic } from '../ui/customizer';
 import { store } from '../save/store';
 import { islandName } from '../world/names';
 import { INV_N, giveSword } from '../save/profile';
@@ -40,12 +41,18 @@ export function verCheck(){if(!NET.on||!MY_VER)return;fetch('/?vc='+Date.now(),{
 setInterval(verCheck,5*60000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')verCheck()});
 export function showTitle(){game.mode='title';clearIntro();titleShown();setTimeout(verCheck,300);rowFree();hideGameUI();$('#title').classList.remove('hide');$('#gid').textContent=NET.on?'':'(offline demo)';
- if(!game.island){if(!loadTitleTown())loadIsland({code:'DEMO',name:'',seed:hash('demo'+Date.now()%7),items:[],title:true},true);shotsMake()}
- ['#tNew','#tJoin','#tAcct'].forEach(s=>$(s).classList.add('hide'));
- if(!signedIn())return showAcct();
- $('#tMain').classList.remove('hide');$('#acctName').textContent=game.P.username;
+ if(!game.island){if(!loadTitleTown())loadIsland({code:'DEMO',name:'',seed:hash('demo'+Date.now()%7),items:[],title:true},true)}
+ const inn=signedIn();$('#bMe').classList.toggle('hide',!inn);$('#bHi').classList.toggle('hide',inn);for(const id of['#bPlay','#bIsles','#bNew','#bJoin'])$(id).classList.toggle('hide',!inn);panel(null);
+ if(!inn){showAcct();return showSignpost()}
+ $('#acctName').textContent=$('#meName').textContent=game.P.username;$<HTMLImageElement>('#meFace').src=headPic(game.P.app);
  const all=DB.islands(),mine=Object.values(all).sort((a,b)=>(b.last||b.created)-(a.last||a.created)).slice(0,4);
- $('#recentWrap').classList.toggle('hide',!mine.length);$('#recent').innerHTML=mine.map(i=>`<div class="irow"><button data-code="${esc(i.code)}"><span>${esc(i.name)}</span><small class="live" data-live="${esc(i.code)}">${NET.on?'–':'0'}/4</small></button><button class="idel" data-del="${esc(i.code)}" aria-label="Delete ${esc(i.name)}" title="Delete">${TRASH_SVG}</button></div>`).join('');liveCounts(mine.map(i=>i.code))}
+ const last=mine[0];$('#bPlay').classList.toggle('hide',!last);$('#bIsles').classList.toggle('hide',!last);if(last){$('#bPlay').textContent='Play '+last.name;$('#bPlay').dataset.code=last.code}
+ $('#recent').innerHTML=mine.map(i=>`<div class="irow"><button data-code="${esc(i.code)}"><span>${esc(i.name)}</span><small class="live" data-live="${esc(i.code)}">${NET.on?'–':'0'}/4</small></button><button class="idel" data-del="${esc(i.code)}" aria-label="Delete ${esc(i.name)}" title="Delete">${TRASH_SVG}</button></div>`).join('');liveCounts(mine.map(i=>i.code));showSignpost()}
+/* the card beside the signpost: one thing at a time, or none, which leaves the picture clear */
+const PANELS=['recentWrap','tNew','tJoin','tAcct','tMe'];
+export function panel(id: string|null){for(const p of PANELS)$('#'+p).classList.toggle('hide',p!==id);$('#tcard').classList.toggle('hide',!id);$('#title').classList.toggle('open',!!id&&id!=='tAcct')/* the name of the game stays up while you sign up */}
+/** After an island leaves the list: back to the list, if there's any of it left. */
+function showIsles(){showTitle();if(signedIn()&&$('#recent').childElementCount)panel('recentWrap')}
 export const TRASH_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>';
 /* how many players are on each island right now */
 export async function liveCounts(codes: string | any[]){if(!NET.on||!codes.length)return;try{const r=await NET.api('/api/islands/live',{codes});for(const c of codes){const el=document.querySelector(`[data-live="${c}"]`);if(el)el.textContent=(r.live[c]|0)+'/'+(r.max||4)}}catch(e: any){}}
@@ -64,11 +71,11 @@ $('#dGo').onclick=async()=>{if(deleting)return;if(game.delFn){const f=game.delFn
  if(own&&NET.on){$('#dErr').textContent='';delBusy(i.name);const seen=new Promise(r=>setTimeout(r,600));/* long enough to read, however quick the answer */
   try{await NET.api('/api/island/'+encodeURIComponent(code)+'/delete',{token:NET.token});await seen;delBusy(null)}catch(e: any){await seen;delBusy(null);$('#dGo').textContent='Try again';haptic();
   if(!signedIn())return closeModals();
-  if(e.message==='not_mayor'){DB.dropIsland(code);closeModals();toast('Only the mayor can delete '+i.name+'. It\'s off your list.');return showTitle()}
+  if(e.message==='not_mayor'){DB.dropIsland(code);closeModals();toast('Only the mayor can delete '+i.name+'. It\'s off your list.');return showIsles()}
   $('#dErr').textContent=e.message==='sheet_update_needed'?'Deleting islands isn\'t switched on yet. Try again later.':'Could not delete it: '+e.message;return}}
- DB.dropIsland(code);game.delCode=null;closeModals();haptic();toast(own?i.name+' was deleted':i.name+' is off your list');showTitle()};
+ DB.dropIsland(code);game.delCode=null;closeModals();haptic();toast(own?i.name+' was deleted':i.name+' is off your list');showIsles()};
 // Account first: nobody reaches the island menu without one.
-export function showAcct(){$('#tMain').classList.add('hide');$('#tAcct').classList.remove('hide');$('#aErr').textContent='';
+export function showAcct(){panel('tAcct');$('#aErr').textContent='';
  const google=NET.on&&NET.gcid&&!NET.token;
  $('#gWrap').classList.toggle('hide',!google);$('#aNameWrap').classList.toggle('hide',!!google);
  $('#aTitle').textContent=NET.token?'Pick a username':'Create your account';
@@ -91,14 +98,18 @@ $<HTMLButtonElement>('#bAcct').onclick=async()=>{const u=$<HTMLInputElement>('#a
 $('#bOut').onclick=()=>{NET.signOut();showTitle()};
 /* loading an island: one tap only, and the button says Rowing… until you're there (hamilton) */
 export let rowing=false;
-export function rowLock(b: any){rowing=true;b.dataset.txt=b.dataset.txt||b.innerHTML;b.classList.add('rowing');b.innerHTML='<span>Rowing…</span>';$$<HTMLButtonElement>('#recent button,#bGo').forEach(x=>x.disabled=true)}
-export function rowFree(){rowing=false;$$<HTMLButtonElement>('#recent button,#bGo').forEach(x=>{x.disabled=false;x.classList.remove('rowing');if(x.dataset.txt){x.innerHTML=x.dataset.txt;x.removeAttribute('data-txt')}})}
+export function rowLock(b: any){rowing=true;b.dataset.txt=b.dataset.txt||b.innerHTML;b.classList.add('rowing');b.innerHTML='<span>Rowing…</span>';$$<HTMLButtonElement>('#recent button,#bGo,#signs button').forEach(x=>x.disabled=true)}
+export function rowFree(){rowing=false;$$<HTMLButtonElement>('#recent button,#bGo,#signs button').forEach(x=>{x.disabled=false;x.classList.remove('rowing');if(x.dataset.txt){x.innerHTML=x.dataset.txt;x.removeAttribute('data-txt')}})}
 export function rowGo(b: HTMLElement,fn: ((value: void) => void | PromiseLike<void>) | null | undefined){if(rowing)return;rowLock(b);Promise.resolve().then(fn).catch(()=>{}).finally(()=>{if(game.mode==='title'&&!NET.ws)rowFree();else setTimeout(()=>{if(game.mode==='title')rowFree()},6000)})}
-$('#recent').addEventListener('click',e=>{if(rowing)return;const d=(e.target as Element).closest<HTMLElement>('[data-del]');if(d){askDelete(d.dataset.del!);return}const b=(e.target as Element).closest<HTMLElement>('[data-code]');if(!b)return;const c=b.dataset.code!;rowGo(b,()=>NET.on?joinOnline(c):enter(DB.getIsland(c),false))});
-$('#bNew').onclick=()=>{$('#tMain').classList.add('hide');$('#tNew').classList.remove('hide');$<HTMLInputElement>('#iName').value=islandName(Math.random)};
+const row=(b: HTMLElement)=>{const c=b.dataset.code!;rowGo(b,()=>NET.on?joinOnline(c):enter(DB.getIsland(c),false))};
+$('#bPlay').onclick=()=>{panel(null);row($('#bPlay'))};
+$('#bIsles').onclick=()=>{panel('recentWrap');liveCounts([...$$('#recent [data-live]')].map(e=>e.dataset.live!))};
+$('#bMe').onclick=()=>panel($('#tMe').classList.contains('hide')?'tMe':null);
+$('#recent').addEventListener('click',e=>{if(rowing)return;const d=(e.target as Element).closest<HTMLElement>('[data-del]');if(d){askDelete(d.dataset.del!);return}const b=(e.target as Element).closest<HTMLElement>('[data-code]');if(b)row(b)});
+$('#bNew').onclick=()=>{panel('tNew');$<HTMLInputElement>('#iName').value=islandName(Math.random)};
 $('#bDice').onclick=()=>{$<HTMLInputElement>('#iName').value=islandName(Math.random)};
-$('#bJoin').onclick=()=>{$('#tMain').classList.add('hide');$('#tJoin').classList.remove('hide');$('#cErr').textContent='';$<HTMLInputElement>('#iCode').value=''};
-$$('[data-back]').forEach(b=>b.onclick=()=>{['#tNew','#tJoin'].forEach(s=>$(s).classList.add('hide'));$('#tMain').classList.remove('hide')});
+$('#bJoin').onclick=()=>{panel('tJoin');$('#cErr').textContent='';$<HTMLInputElement>('#iCode').value=''};
+$$('[data-back]').forEach(b=>b.onclick=()=>panel(null));
 $<HTMLButtonElement>('#bCreate').onclick=async()=>{const n=$<HTMLInputElement>('#iName').value.trim().slice(0,20)||islandName(Math.random);
  if(!NET.on)return enter(DB.createIsland(n,game.P.id),false);
  const b=$<HTMLButtonElement>('#bCreate');b.disabled=true;b.textContent='Setting sail…';

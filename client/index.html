@@ -167,11 +167,12 @@ textarea{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background
 .muted{opacity:.75;font-size:14px;font-weight:600}
 
 /* title */
-#ver{position:absolute;left:14px;bottom:10px;font:700 12px/1 "Baloo 2",system-ui,sans-serif;color:var(--ink);background:rgba(255,247,232,.8);padding:4px 8px;border-radius:8px;pointer-events:none}#title{position:fixed;inset:0;z-index:15;display:flex;align-items:center;justify-content:space-between;gap:24px;background:linear-gradient(90deg,rgba(255,247,232,.0) 30%,rgba(58,35,66,.25))}
-#logo{padding-left:max(24px,var(--sl));align-self:flex-start;margin-top:max(18px,var(--st))}
-#logo h1{margin:0;font-size:clamp(44px,calc(var(--gw)*.08),92px);line-height:.9;color:#fff;font-weight:800;text-shadow:0 5px 0 var(--ink),0 0 0 var(--ink);-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;letter-spacing:.01em;transform:rotate(-3deg);transform-origin:left}
-#logo p{margin:10px 0 0;font-weight:800;color:var(--ink);background:var(--sun);display:inline-block;border:3px solid var(--ink);border-radius:12px;padding:2px 12px;transform:rotate(-2deg)}
-#tcard{width:min(380px,calc(var(--gw)*.46));margin-right:max(24px,var(--sr));padding:16px;display:grid;gap:10px;max-height:calc(100% - 24px);overflow:auto}
+#ver{position:absolute;left:14px;bottom:10px;font:700 12px/1 "Baloo 2",system-ui,sans-serif;color:var(--ink);background:rgba(255,247,232,.8);padding:4px 8px;border-radius:8px;pointer-events:none}#title{position:fixed;inset:0;z-index:15}
+#logo{position:absolute;left:50.5%;top:max(26px,var(--st));pointer-events:none}#title.open #logo{display:none}#title:not(.open) #tcard{top:58%}
+#logo h1{margin:0;font-size:clamp(40px,calc(var(--gw)*.062),92px);line-height:.9;color:#fff;font-weight:800;text-shadow:0 5px 0 var(--ink);-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;letter-spacing:.01em;transform:rotate(-3deg);transform-origin:left}
+#signs button{position:absolute;margin:0;padding:0;border:0;background:none;color:transparent;font-size:12px;overflow:hidden;border-radius:10px;touch-action:manipulation}#signs button:focus-visible{outline:4px solid #fff;outline-offset:2px}
+#bMe{position:absolute;left:max(18px,var(--sl));top:max(14px,var(--st));height:46px;display:flex;align-items:center;gap:8px;padding:0 14px 0 4px;border:3px solid var(--ink);border-radius:26px;background:var(--cream);box-shadow:0 2px 0 var(--ink);font-weight:800}#bMe:active{transform:translateY(1px);box-shadow:0 1px 0 var(--ink)}#bMe img{width:34px;height:34px;border-radius:50%;border:2.5px solid var(--ink);background:#9fe0f2;object-fit:cover}
+#tcard{position:absolute;right:max(24px,var(--sr));top:50%;transform:translateY(-50%);width:min(380px,calc(var(--gw)*.46));padding:16px;display:grid;gap:10px;max-height:calc(100% - 24px);overflow:auto}
 #tcard h3{margin:0;font-size:20px;line-height:1.1}
 .recent{display:grid;gap:6px}.irow{display:flex;gap:6px}.irow>[data-code]{flex:1;align-items:center}.recent small.live{font-weight:800;opacity:.75}.recent .idel{flex:0 0 44px;justify-content:center;align-items:center;padding:0;color:#1d1320;background:#ff8fc8;box-shadow:0 2px 0 var(--ink)}.recent .idel svg{width:24px;height:24px}.pedit.sm{display:inline-grid;width:26px;height:26px;margin-left:6px;vertical-align:middle}#pHomeForm{margin-top:4px}#pHomeIn{font-size:16px;width:160px;padding:6px 8px}.htag .hdel{background:#ff8fc8;color:#1d1320}.htag.vacant{background:#efe7f2;color:#6b5a72}.dwarn{background:#ffe3df;border:3px solid #d23b31;border-radius:12px;padding:8px 10px;color:#7a1d16;font-weight:700;line-height:1.3;margin-top:6px}
 .recent button{text-align:left;background:#fff;border:3px solid var(--ink);border-radius:12px;padding:6px 10px;font-weight:700;min-height:44px;display:flex;justify-content:space-between;gap:8px}
@@ -379,7 +380,7 @@ html.short .ph{min-height:calc(var(--gh) - 132px)}
 /* deleting: the box says so the moment you tap, and until it's done */
 #dBusy{display:flex;flex-direction:column;gap:7px;margin-top:10px;font-weight:800}#dBusy.hide{display:none}#dBusy i{display:block;height:14px;border:3px solid var(--ink);border-radius:9px;background:#fff;overflow:hidden}#dBusy i::before{content:"";display:block;width:40%;height:100%;border-radius:5px;background:var(--coral);animation:dBusy 1.1s ease-in-out infinite alternate}@keyframes dBusy{from{transform:translateX(-20%)}to{transform:translateX(170%)}}
 #mDel.busy .x{visibility:hidden}#mDel.busy .btn{opacity:.55}
-html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.short .pacts{padding-top:8px;gap:6px}html.short .pacts .btn,html.short #pCustom,html.short #pTraits{min-height:38px}html.short .modal h2{font-size:22px}html.short #tcard{padding:12px;gap:8px}html.short .btn{min-height:44px;font-size:16px;padding:6px 14px}html.short #logo h1{font-size:clamp(40px,calc(var(--gw)*.07),64px)}
+html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.short .pacts{padding-top:8px;gap:6px}html.short .pacts .btn,html.short #pCustom,html.short #pTraits{min-height:38px}html.short .modal h2{font-size:22px}html.short #tcard{padding:12px;gap:8px}html.short .btn{min-height:44px;font-size:16px;padding:6px 14px}
 @media (prefers-reduced-motion:reduce){.pb,.toast,#load .bob{animation:none}}
 </style>
 <style>/* paper speckle grain on menus (hamilton, 2026-12-06) */
@@ -502,17 +503,26 @@ html.short #custom .cround{width:46px;height:46px}html.short #custom .ctab{width
 <div id="markArrow" class="hide"><svg viewBox="0 0 40 40"><path d="M36 20 12 6l5 14-5 14z" fill="#e8505b" stroke="#3a2342" stroke-width="3" stroke-linejoin="round"/></svg><span></span></div>
 
 <div id="title" class="hide">
-  <div id="ver">v0.113.0</div>
-  <div id="logo"><h1>Tidehollow</h1><p>A cosy island, a few good friends</p></div>
-  <div id="tcard" class="card">
-    <div id="tMain">
-      <div class="acct"><h3>Hi, <span id="acctName"></span>! <small class="muted" id="gid"></small></h3><button class="link" id="bOut">Sign out</button></div>
-      <div class="menu">
-        <button class="btn" id="bNew">Start a new island</button>
-        <button class="btn alt" id="bJoin">Join a friend's island</button>
-        <button class="btn leaf hide" id="bMaker" type="button">World maker</button>
-      </div>
-      <div id="recentWrap" class="hide" style="margin-top:12px"><h3 style="margin-bottom:6px">Your islands</h3><div class="recent" id="recent"></div></div>
+  <div id="ver">v0.117.0</div>
+  <div id="logo"><h1>Tidehollow</h1></div>
+  <button id="bMe" class="hide" type="button" aria-label="Your account"><img id="meFace" alt=""><span id="meName"></span></button>
+  <!-- the boards on the signpost: world/signpost.ts paints each one from its button here, top to bottom. data-w is a board's length in metres -->
+  <nav id="signs" aria-label="Main menu">
+    <button id="bHi" class="hide" type="button" tabindex="-1" aria-hidden="true" data-w="1.9" data-col="#ffc93c" data-ink="#3a2342">Welcome!</button>
+    <button id="bPlay" class="hide" type="button" data-w="2.7" data-col="#ff6b5b">Play</button>
+    <button id="bIsles" class="hide" type="button" data-w="1.9" data-col="#ffc93c" data-ink="#3a2342">My islands</button>
+    <button id="bNew" class="hide" type="button" data-w="2.6" data-col="#19bfd0">Start a new island</button>
+    <button id="bJoin" class="hide" type="button" data-w="2.0" data-col="#5fcf52">Join a friend</button>
+    <button id="bMaker" class="hide" type="button" data-w="2.2" data-col="#9b6bd6">World maker</button>
+  </nav>
+  <div id="tcard" class="card hide">
+    <div id="recentWrap" class="hide">
+      <div class="acct"><h3>My islands</h3><button class="link" data-back>Close</button></div>
+      <div class="recent" id="recent"></div>
+    </div>
+    <div id="tMe" class="hide">
+      <div class="acct"><h3>Hi, <span id="acctName"></span>! <small class="muted" id="gid"></small></h3><button class="link" data-back>Close</button></div>
+      <button class="btn ghost" id="bOut" type="button" style="width:100%">Sign out</button>
     </div>
     <div id="tAcct" class="hide">
       <h3 id="aTitle">Create your account</h3>

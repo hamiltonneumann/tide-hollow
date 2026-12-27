@@ -25,6 +25,7 @@ test('the island you visited last is at the top of the menu, with a loading scre
   expect(await names(page)).toEqual(['Second', 'First']);
   // the phone's storage is full to the brim (photos do that): the list still has to move, new islands included
   await page.evaluate(() => { let n = 1 << 20, s = ''; for (; n >= 1;) try { localStorage.setItem('fill', s + 'x'.repeat(n)); s += 'x'.repeat(n); } catch { n >>= 1; } });
+  await expect(page.locator('#bPlay')).toHaveText('Play Second'); await page.click('#bIsles');
   await page.locator('#recent [data-code]', { hasText: 'First' }).click();
   await expect(page.locator('#load')).toBeVisible(); await expect(page.locator('#loadTxt')).toHaveText('Rowing to First…');
   await ashore(page); await leave(page);
@@ -37,11 +38,27 @@ test('deleting an island shows it is working until the server answers', async ({
   const errors = await start(page); await make(page, 'Goner');
   let answer = () => {}, tries = 0; const held = new Promise<void>(r => { answer = r; });
   await page.route('**/delete', async r => { if (++tries === 1) { await held; await r.fulfill({ status: 503, json: { ok: false, error: 'busy' } }); } else await r.continue(); });
-  await page.click('#recent .idel'); await page.click('#dGo');
+  await page.click('#bIsles'); await page.click('#recent .idel'); await page.click('#dGo');
   await expect(page.locator('#dBusy')).toBeVisible(); await expect(page.locator('#dBusy')).toContainText('Deleting Goner'); await expect(page.locator('#dGo')).toBeDisabled();
   await page.screenshot({ path: 'test-results/deleting.png' });
   await page.mouse.click(5, 200); await expect(page.locator('#mDel')).toBeVisible(); // it can't be tapped away half done
   answer(); await expect(page.locator('#dErr')).toContainText('Could not delete it'); await expect(page.locator('#dBusy')).toBeHidden();
-  await page.click('#dGo'); await expect(page.locator('#mDel')).toBeHidden(); await expect(page.locator('#recentWrap')).toBeHidden(); await expect(page.locator('.toast', { hasText: 'Goner was deleted' })).toBeVisible();
+  await page.click('#dGo'); await expect(page.locator('#mDel')).toBeHidden(); await expect(page.locator('#recentWrap')).toBeHidden(); await expect(page.locator('#bPlay')).toBeHidden(); await expect(page.locator('#bIsles')).toBeHidden(); await expect(page.locator('.toast', { hasText: 'Goner was deleted' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('the signpost: every board is a button you can press, one card at a time', async ({ page }) => {
+  const errors = await start(page); await expect(page.locator('#bPlay')).toBeHidden(); await expect(page.locator('#tcard')).toBeHidden(); // a new account has no island yet
+  await make(page, 'Coral Hollow');
+  for (const size of [{ width: 844, height: 390 }, { width: 667, height: 375 }, { width: 1024, height: 768 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(size); const box = async (s: string) => (await page.locator(s).boundingBox())!; await expect.poll(async () => { const b = await box('#bPlay'); return b.x > 0 && b.y > 0 && b.width > 100; }).toBe(true); await page.waitForTimeout(500);
+    let under = 0; for (const s of ['#bPlay', '#bIsles', '#bNew', '#bJoin']) { const b = await box(s); expect(b.x).toBeGreaterThan(0); expect(b.x + b.width).toBeLessThan(size.width * .62); expect(b.height).toBeGreaterThan(38); expect(b.y).toBeGreaterThan(under - b.height * .25); under = b.y + b.height; expect(under).toBeLessThan(size.height); }
+    await page.screenshot({ path: `test-results/signpost-${size.width}.png` });
+  }
+  await page.setViewportSize({ width: 844, height: 390 }); await page.waitForTimeout(500);
+  await page.click('#bJoin'); await expect(page.locator('#tJoin')).toBeVisible(); await page.click('#bNew'); await expect(page.locator('#tNew')).toBeVisible(); await expect(page.locator('#tJoin')).toBeHidden();
+  await page.screenshot({ path: 'test-results/signpost-new.png' }); await page.locator('#tNew [data-back]').click(); await expect(page.locator('#tcard')).toBeHidden();
+  await page.click('#bIsles'); await page.screenshot({ path: 'test-results/signpost-isles.png' }); await page.click('#bMe'); await expect(page.locator('#bOut')).toBeVisible(); await expect(page.locator('#recentWrap')).toBeHidden(); await page.click('#bMe'); await expect(page.locator('#tcard')).toBeHidden();
+  await page.click('#bPlay'); await expect(page.locator('#loadTxt')).toHaveText('Rowing to Coral Hollow…'); await ashore(page);
   expect(errors).toEqual([]);
 });

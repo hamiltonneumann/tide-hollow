@@ -75,7 +75,7 @@ test('only ever one animal follows you: a swap, a reload, and goodbye', async ({
   await expect(name).toBeVisible(); await page.click('#petYes'); await expect.poll(async () => (await wild(page)).pals.map(p => p.k)).toEqual([two.k]);
   // and it's still there after a reload; then goodbye
   await page.reload(); await expect.poll(() => page.evaluate(() => (window as any).thDebug?.game.P.pet?.k)).toBe(two.k);
-  await page.locator('#recent [data-code]').first().click(); await intoGame(page); await expect.poll(async () => (await wild(page)).pals.length, { timeout: 30_000 }).toBe(1);
+  await page.click('#bPlay'); await intoGame(page); await expect.poll(async () => (await wild(page)).pals.length, { timeout: 30_000 }).toBe(1);
   await page.click('#hud .pb.me'); await page.click('#pPaw'); await page.click('#petNo'); await page.click('#petYes'); await page.click('#hud .pb.me'); await expect(page.locator('#pPhoto')).toBeVisible(); await expect(page.locator('#pPaw')).toBeHidden(); await page.keyboard.press('Escape'); expect((await wild(page)).pals).toEqual([]);
   expect(errors).toEqual([]);
 });
