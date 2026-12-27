@@ -10,6 +10,7 @@ import { SWIM_MAX, shapeF, dockUV, dockW, DOCK_L, ROOM, onDock, bridgeY, groundY
 import { lerp, clamp, $ } from '../core/util';
 import { MOOR, onDeck, shipY } from '../world/moor';
 import { samTarget } from '../world/voyage';
+import { inTalk, stay } from '../camera/talkcam';
 import { missionOn, missionWas, TALK, talkThomas } from './thomas';
 import { openFlag } from '../ui/flagpaint';
 import { standUp, roomClamp, homeDoorNear, HALL_BOARD_Z, HALL_DESK, HALL_EASEL, seatNear, mailbox, snap, openMailbox, enterHome, openBoard, sitAt, askEnter } from '../world/rooms';
@@ -74,9 +75,9 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
   if(!game.me!.sit.room.parent)standUp();else{const p=game.me!.sit;game.me!.pos.set(p.x,groundY(p.x,p.z),p.z);game.me!.yaw=p.yaw;if(!game.me!.c.emote||game.me!.c.emote.k!=='sit')game.me!.c.emote={k:'sit',t:0,seat:p.y,lie:!!p.lie};game.me!.c.swim=false;game.me!.c.g.position.copy(game.me!.pos);game.me!.c.g.rotation.y=game.me!.yaw;animChar(game.me!.c,dt,false,0);updateTarget();return}}
  if(keys.KeyW||keys.ArrowUp)mz-=1;if(keys.KeyS||keys.ArrowDown)mz+=1;if(keys.KeyA||keys.ArrowLeft)mx-=1;if(keys.KeyD||keys.ArrowRight)mx+=1;
  if(sticks.L){mx+=sticks.L.dx/50;mz+=sticks.L.dy/50}
- if(missionWas){mx=mz=0}/* a tutorial talk holds you in place until it's read */
+ if(missionWas||stay(Math.hypot(mx,mz))){mx=mz=0}/* a tutorial talk holds you in place until it's read */
  let aiming=false;{/* drawing the bow: you can still walk (stick or WASD, a slow strafe); the arrow keys, a drag or the mouse aim (hamilton) */let ax=0,az=0;if(keys.ArrowLeft)ax-=1;if(keys.ArrowRight)ax+=1;if(keys.ArrowUp)az-=1;if(keys.ArrowDown)az+=1;
-  if(aimSteer(dt,ax,az)){aiming=true;mx=mz=0;if(keys.KeyW)mz-=1;if(keys.KeyS)mz+=1;if(keys.KeyA)mx-=1;if(keys.KeyD)mx+=1;if(sticks.L){mx+=sticks.L.dx/50;mz+=sticks.L.dy/50}if(missionWas)mx=mz=0}}
+  if(aimSteer(dt,ax,az)){aiming=true;mx=mz=0;if(keys.KeyW)mz-=1;if(keys.KeyS)mz+=1;if(keys.KeyA)mx-=1;if(keys.KeyD)mx+=1;if(sticks.L){mx+=sticks.L.dx/50;mz+=sticks.L.dy/50}if(missionWas||inTalk())mx=mz=0}}
  {/* walk relative to the camera (it follows the way you run): up is always away from the camera */const l0=Math.hypot(mx,mz);
   if(game.me!.cl&&l0>=.15){/* on a wall the stick keeps meaning what it did when you grabbed on */}else if(game.indoor){view.inYaw=0;view.inS=null}else if(l0<.15){view.inYaw=view.yaw;view.inS=null}else{/* while you hold the stick, its frame eases round to match the camera (hamilton: smooth, no snap);
    a new direction catches up a little faster for a moment, so switching keys still feels like the screen */const sa=Math.atan2(mx,mz);if(view.inS==null||Math.abs(Math.atan2(Math.sin(sa-view.inS),Math.cos(sa-view.inS)))>.6)view.inFast=.35;view.inS=sa;

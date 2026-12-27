@@ -45,7 +45,7 @@ let at = 0, step = 0, met = false, hint = '', won = 0, isle: string | null | und
 let F: Partner | null = null, cd = 0, cue = 0, feast = 0, onDone: () => void = () => {}, shown = '';
 export const dueling = (): boolean => mode !== 'off';
 
-function say(p: Page[], next: () => void): void { mode = 'talk'; unlock(); samSay(p, next); }
+function say(p: Page[], next: () => void): void { mode = 'talk'; unlock(); samSay(p, next, true); }
 
 function unlock(): void { view.side = 0; SPAR.drain = false; if (F && ME.lockF === F) ME.lockF = null; }
 function enter(): void {
