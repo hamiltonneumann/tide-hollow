@@ -103,6 +103,8 @@ export interface Profile extends Kit {
   fenceC: number;
   kits?: Record<string, Kit>;
   kitCode?: string | null;
+  /** Rewards unlocked at the bank, on all your islands (core/bankrewards.ts). */
+  won?: string[];
   set: { sound: boolean; keepBag: boolean; [k: string]: any };
   friends?: any[];
   /** Removed when the profile loads (old saves had it). */

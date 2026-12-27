@@ -1,6 +1,7 @@
 /* Your player profile (phase 2 split from main.ts, code moved verbatim): loading and fixing the saved profile, pockets, the world reset, levels and saving. */
 import { tidyFinds } from '../core/finds';
 import { startLife } from '../core/deeds';
+import { tidyWon } from '../core/bankrewards';
 import { isPack, slotsOf, PACK_MAX } from '../core/packs';
 import { poleOf, tidyBasket } from '../core/fish';
 import { tidyWear } from '../core/wear';
@@ -51,7 +52,7 @@ giveSword();
 if(!game.P.inv.includes('fruit'))game.P.fruit=0;
 if(game.P.samWas===undefined){game.P.samWas=!!game.P.samPal;game.P.samPal=game.P.samWas&&taughtHere(game.P);store.set('th_player',game.P)}/* Sam's lessons went per island */
 game.P.fish=tidyBasket(game.P.fish);game.P.finds=tidyFinds(game.P.finds);game.P.wear=tidyWear(game.P.wear);
-game.P.life=startLife(game.P.life,game.P,game.P.kits,game.P.kitCode);/* lifetime totals: never part of an island's kit */
+game.P.life=startLife(game.P.life,game.P,game.P.kits,game.P.kitCode);/* lifetime totals: never part of an island's kit */game.P.won=tidyWon(game.P.won);/* nor what the bank gave for them */
 if(game.P.app)game.P.app.pack=game.P.pack||null;
 game.P.eq=null;
 /* settings (moved here from the passport so they exist before any module reads them) */

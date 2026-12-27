@@ -104,6 +104,7 @@ import './entities/combat';
 import './entities/fruit';
 import './flora/flora';
 import { clearShot,talkCam } from './camera/talkcam';
+import './ui/achievements';
 
 /* ---------- loop ---------- */
 const clock=new THREE.Clock();

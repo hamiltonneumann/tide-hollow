@@ -3,6 +3,8 @@
 // 10 eye styles. A palette is a fixed strip of 3 colours (main, markings, accent): you unlock more as you play.
 // Humans get hair instead of ears, the default nose with 6 mouths, no patterns, and skin tone and hair colour.
 
+import { COATS, COAT0 } from '../core/bankrewards';
+
 export type Pal3 = [string, string, string];
 export interface PatternDef { k: string; n: string }
 export interface RaceDef {
@@ -84,7 +86,7 @@ export const HEIGHT = .8;
 
 /** The three colours an animal's look uses (main, markings, accent). */
 export function colsOf(a: { race?: string; pal?: number; skin?: string }): Pal3 {
-  const r = raceOf(a.race);
+  const r = raceOf(a.race), coat = COATS[(a.pal || 0) - COAT0];
   if (!r.pals.length) return [a.skin || '#f6c9a0', '#ffffff', '#ff9fb4'];
-  return r.pals[Math.max(0, Math.min(r.pals.length - 1, (a.pal || 0) | 0))];
+  return coat ? coat.c : r.pals[Math.max(0, Math.min(r.pals.length - 1, (a.pal || 0) | 0))];
 }
