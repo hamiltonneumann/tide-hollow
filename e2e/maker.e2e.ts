@@ -30,6 +30,11 @@ test('world maker: build, undo, test and publish', async ({ browser }) => {
   await expect(page.locator('#mkRail')).toBeVisible();
   const top = () => page.evaluate(() => Math.max(...(window as any).thMaker.AREA.h));
   const flat = await top();
+  // it opens with Select: holding and dragging on the ground moves the view and leaves the land alone
+  await expect(page.locator('#mkRail button.on')).toHaveAttribute('data-tool', 'pick');
+  const land = () => page.evaluate(() => { const d = (window as any).thMaker.packed(); return JSON.stringify([d.h, d.g, d.w, d.objs]); }), before = await land();
+  await page.mouse.move(420, 300); await page.mouse.down(); await page.waitForTimeout(1500); await page.mouse.move(470, 330, { steps: 4 }); await page.mouse.up(); expect(await land()).toBe(before);
+  await page.evaluate(() => Object.assign((window as any).thMaker.C, { x: 0, z: 0 })); await page.click('[data-tool=land]');
   await page.mouse.move(420, 300); await page.mouse.down(); await expect.poll(top).toBeGreaterThan(flat + .5); await page.mouse.up();
   await page.keyboard.press('Control+z');
   expect(await top()).toBeCloseTo(flat, 3);
@@ -72,6 +77,8 @@ test('world maker: build, undo, test and publish', async ({ browser }) => {
   await list.evaluate(l => { l.scrollTop = 1e4; }); await expect(page.locator('#mShop .shrow').last()).toBeInViewport({ ratio: 1 }); await expect(katana).toBeVisible();
   await page.setViewportSize(size); await katana.click({ delay: 1100 }); await expect.poll(purse).toBe('910,true');
   await page.locator('#mShop').getByRole('button', { name: 'Sell', exact: true }).click(); await page.getByRole('button', { name: /^Sell Katana/ }).click({ delay: 1100 }); await expect.poll(purse).toBe('955,false');
+  // every merchant has a treasure shovel too, whatever else they sell (it waits until now because there's one pocket)
+  await page.locator('#mShop').getByRole('button', { name: 'Buy', exact: true }).click(); await page.getByRole('button', { name: /^Treasure shovel/ }).click(); await page.getByRole('button', { name: /^Buy Treasure shovel/ }).click({ delay: 1100 }); await expect.poll(purse).toBe('925,false'); expect(await page.evaluate(() => (window as any).thMaker.game.P.inv.includes('spade'))).toBe(true);
   await page.locator('#mShop .x').click();
   await page.click('#mkPlay');
   await expect(page.locator('#mkRail')).toBeVisible();

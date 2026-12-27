@@ -43,6 +43,8 @@ import { talkVillager, villagerNear } from '../town/villagers';
 import { keeperLabel, keeperNear, serve } from '../town/village';
 import { areaTarget, areaAct } from '../area/play';
 import { meet, wildLabel, wildNear } from './wild';
+import { revive, reviveLabel, reviveNear } from './petfight';
+import { digHere, digLabel, digNear } from './fetch';
 
 /* ---------- player ---------- */
 /* the world is a grid of 1 m cells: trees take a cell, a house takes 4 by 4 */
@@ -114,6 +116,8 @@ export let target: any=null;
 export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=game.touchMode?'Tap: ':'E: ';
  const found=game.placing||game.hp||isPermit(game.P.eq)||riding()?null:findNear(),reach=()=>{target={find:found!.q,nohit:true};act.textContent=k+'pick up '+found!.name;act.classList.remove('hide')};
  if(found&&found.d<.8){reach();return}/* right at your feet: before anyone standing by */
+ if(!game.placing&&!game.hp&&reviveNear()){target={revive:true,nohit:true};act.textContent=k+reviveLabel();act.classList.remove('hide');return}
+ if(!game.placing&&!game.hp&&digNear()){target={dig:true,nohit:true};act.textContent=k+digLabel();act.classList.remove('hide');return}
  if(AREA.on){const t=areaTarget();if(t){target=t;act.textContent=k+t.label;act.classList.remove('hide');return}}
  {const t=samTarget();if(t){target=t;act.textContent=k+t.label;act.classList.remove('hide');return}}
  {const n=keeperNear();if(n){target={vil:n,keeper:true,nohit:true};act.textContent=k+keeperLabel();act.classList.remove('hide');return}}
@@ -143,8 +147,10 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
 $('#act').addEventListener('click',()=>doAction());
 export function shakeTree(t: any){t.shake=.6}
 export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;if(missionOn()){talkThomas();return}if(game.hall)return;if(game.hp){hpConfirm();return}if(game.mapOpen){closeMap();return}if(riding()){rideAct();return}
- if(swordAction(!!(target&&(target.area||target.find||target.vil||target.wild||!target.nohit&&!target.sign&&(target.cat||target.door||target.townhall||target.mail||target.seat||target.stand||target.board||target.desk||target.bank)))))return;/* sword out: the action button swings it */
+ if(target&&target.revive){revive();return}/* first of all, even with enemies about: there isn't long */
+ if(swordAction(!!(target&&(target.area||target.find||target.dig||target.vil||target.wild||!target.nohit&&!target.sign&&(target.cat||target.door||target.townhall||target.mail||target.seat||target.stand||target.board||target.desk||target.bank)))))return;/* sword out: the action button swings it */
  if(target&&target.find){pickFindUp(target.find);return}
+ if(target&&target.dig){digHere();return}
  if(target&&target.area){areaAct(target);return}
  if(target&&target.keeper&&game.P.eq!=='camera'){serve();return}
  if(target&&target.vil&&game.P.eq!=='camera'){talkVillager(target.vil);return}

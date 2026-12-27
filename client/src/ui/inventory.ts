@@ -37,6 +37,8 @@ import { makeMe, jump } from '../entities/player';
 import { startPlacing, cancelPlacing } from '../world/signs';
 import { INAME } from './icons';
 import { ITEM_ID } from '../entities/actions';
+import { digsLeft } from '../entities/fetch';
+import { DIGS } from '../core/wild';
 import { dropFruit } from '../entities/fruit';
 
 /* ---------- inventory ---------- */
@@ -70,7 +72,7 @@ function nope(k: string){for(const e of bagOpen?$$(`#bag .slot[data-item="${k}"]
 const rankAt=(k: string,i: number)=>!wears(k)?null:nthOf(k,i)?0:rankOf(upsOf(game.P.up,k));
 const nameAt=(k: string,i: number)=>{const r=rankAt(k,i);return(r?rarityOf(r).n+' ':'')+INAME[k]};
 const keyCount=()=>Object.values(ring()).reduce((n,k)=>n+(k?.q||0),0);
-export function renderBag(){noteInv();const cell=(i: number)=>{const k=game.P.inv[i];return k?`<button data-slot="${i}" class="slot full ${game.P.eq===k||(k==='map'&&game.mapOpen)?'on':''}" data-item="${k}"${rankAt(k,i)===null?'':` data-r="${rankAt(k,i)}"`} aria-label="${nameAt(k,i)}${game.P.newI!.includes(k)?', new':''}${game.P.eq===k?', holding: tap to put away':''}${weaponOff(k)?', can\'t be used here" aria-disabled="true':''}" title="${nameAt(k,i)}">${ICON[k]}${k==='fruit'?'<i class="cnt">'+(game.P.fruit||0)+'</i>':''}${wearBar(k,i)}${game.P.newI!.includes(k)?'<i class="nb" aria-hidden="true"></i>':''}</button>`:`<div class="slot" data-slot="${i}" aria-hidden="true"></div>`};
+export function renderBag(){noteInv();const cell=(i: number)=>{const k=game.P.inv[i];return k?`<button data-slot="${i}" class="slot full ${game.P.eq===k||(k==='map'&&game.mapOpen)?'on':''}" data-item="${k}"${rankAt(k,i)===null?'':` data-r="${rankAt(k,i)}"`} aria-label="${nameAt(k,i)}${game.P.newI!.includes(k)?', new':''}${game.P.eq===k?', holding: tap to put away':''}${weaponOff(k)?', can\'t be used here" aria-disabled="true':''}" title="${nameAt(k,i)}">${ICON[k]}${k==='fruit'?'<i class="cnt">'+(game.P.fruit||0)+'</i>':k==='spade'?'<i class="cnt">'+(nthOf(k,i)?DIGS:digsLeft())+'</i>':''}${wearBar(k,i)}${game.P.newI!.includes(k)?'<i class="nb" aria-hidden="true"></i>':''}</button>`:`<div class="slot" data-slot="${i}" aria-hidden="true"></div>`};
  const fish=fishCount(),tr=findCount();
  $('#bag').innerHTML=(fish?`<button class="slot full" data-item="basket" aria-label="Fish basket, ${fish} fish" title="Fish basket">${BASKET_ICON}<i class="cnt">${fish}</i></button>`:'')+(keyCount()?`<button class="slot full" data-item="keys" aria-label="Keys, ${keyCount()}" title="Keys">${KEY_ICON}<i class="cnt">${keyCount()}</i></button>`:'')+(tr?`<button class="slot full" data-item="finds" aria-label="Treasures, ${tr}" title="Treasures">${POUCH_ICON}<i class="cnt">${tr}</i></button>`:'')+(fish||tr||keyCount()?'<div class="bsep" aria-hidden="true"></div>':'')+cell(0)+cell(1)+(game.P.pack?'<div class="bsep" aria-hidden="true"></div><div class="bpk" style="--bc:'+(packSize()>7?Math.min(7,Math.ceil(packSize()/2)):packSize())+'">'+Array.from({length:packSize()},(_,n)=>POCKETS+n).map(cell).join('')+'</div>':'');renderBagIcon()}
 export function renderEq(){renderBagIcon();const c=$('#eqChip'),show=game.mode==='play'&&(!!game.P.eq||game.mapOpen)&&!bagOpen&&game.P.eq!=='sign'&&!game.hall;c.setAttribute('aria-label',game.mapOpen?'Put the map away':'Put away');c.classList.toggle('hide',!show);document.documentElement.classList.toggle('camon',game.P.eq==='camera');$('#bBag').classList.toggle('on',bagOpen)}
