@@ -37,7 +37,7 @@ export const BEASTS: Record<BeastKind, BeastInfo> = {
   hollow: { n: 'The Hollow', d: 'Final boss: a driftwood giant, in three stages', tip: 'The light in its chest shows what hurts it: red for greatswords and katanas, gold for faster blades, blue for bows. It slams the ground, then the tide comes in and you fight from planks, then a storm brings lightning and creatures you have met. Needs about 28 metres of open, flat ground.', dmg: [19, 25], reach: 2.4, run: 1.9, cd: 1.5, fat: 1.1, solid: true, boss: true, cols: ['#a87f5a', '#7d5a40', '#c9a37a', '#ffc23c', '#3f9a6a'], arms: { lv: 3, p: 100 }, start: { n: 1, rad: 0, hp: 1500, xp: 700, coin: 200 } },
 };
 /** Queen Silkmaw. webs: how many she starts with, and how wide. A leg breaks after this much of her health; four broken and she's down for so long. A web she spits takes fly seconds; being wrapped lasts wrap, and each tap takes wriggle off it. When she climbs, she comes down at drop, and the ring shows where from aim on. */
-export const QUEEN = { webs: 8, web: 1.7, max: 14, leg: .07, legs: 4, down: 5.5, fly: .7, wrap: 5, wriggle: .45, aim: 1.6, drop: 2.6, wide: 2.7 };
+export const QUEEN = { webs: 8, web: 1.7, max: 14, leg: .07, legs: 4, down: 5.5, fly: .7, wrap: 5, free: 3, wriggle: .45, aim: 1.6, drop: 2.6, wide: 2.7 };
 /** The Hollow's sea: how wide and deep, its planks, how long one stays under after a slam, the energy it costs to stand in the water, and its lightning (how wide, and how long you're warned). */
 export const TIDE = { wide: 13, deep: .2, rafts: 8, raft: 1.45, under: 6, drain: 16, zap: 1.5, warn: 1.1 };
 /** How long The Hollow's light keeps one colour, and what the wrong and the right weapon do. */
@@ -48,8 +48,13 @@ export const lampOf = (wk: string): number => wk === 'greatsword' || wk === 'kat
 export const stageOf = (hp: number, full: number): 1 | 2 | 3 => hp > full * 2 / 3 ? 1 : hp > full / 3 ? 2 : 3;
 /** The creatures The Hollow calls up. */
 export const CALLS: BeastKind[] = ['bones', 'grubbin', 'capling', 'bones'];
-/** How long a Capling's cloud hangs there, how long you're dizzy, and how close you have to be for one to wake. */
-export const CLOUD = { for: 2.4, dizzy: 2.5, stun: 2, wakes: 3.6 };
+/** How long a Capling's cloud hangs there, how long you're dizzy, how long your head then stays clear, and how close you have to be for one to wake. */
+export const CLOUD = { for: 2.4, dizzy: 2.5, clear: 5, stun: 2, wakes: 3.6 };
+/** Something bad that lasts a while and then leaves you alone for a while: seconds left of it, and of the time after it when it can't happen
+ *  again. More of the same doesn't start it over, or a group of them could keep it going for good. */
+export function spell(left: number, clear: number, hit: boolean, lasts: number, rest: number, dt: number): [left: number, clear: number] {
+  if (left > 0) return left > dt ? [left - dt, 0] : [0, rest]; if (clear > 0) return [0, Math.max(0, clear - dt)]; return hit ? [lasts, 0] : [0, 0];
+}
 /** A Hexcowl's magic: how fast it comes and goes back, what one sent back does, and how long that stuns. */
 export const BOLT = { fast: 6.5, back: 15, dmg: 26, stun: 3.5, life: 3.2 };
 /** A Stonewing: seconds it lies there once it has dropped, and how well you have to face it to hold it still (cosine). */
