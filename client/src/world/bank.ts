@@ -29,8 +29,8 @@ export function bankMesh(ghost?: boolean): THREE.Group {
   put(new THREE.BoxGeometry(3.8, .3, .8), M(CREAM), 0, 3.06, 1.3); put(gable(3.7, 1.05, .12), M(CREAM), 0, 3.2, 1.62); // the beam over the porch, and the front of the gable
   const coin = put(new THREE.CylinderGeometry(.34, .34, .1, 24), M(GOLD), 0, 3.6, 1.76); coin.rotation.x = Math.PI / 2; put(new THREE.BoxGeometry(.09, .36, .05), M('#b97a12'), 0, 3.6, 1.83, false);
   for (const x of [-1.6, -.72, .72, 1.6]) { put(new THREE.CylinderGeometry(.13, .16, 2.55, 12), M('#ffffff'), x, .24 + 1.32, 1.42); for (const y of [.33, 2.84]) put(new THREE.BoxGeometry(.4, .16, .4), M(STONE), x, y, 1.42); }
-  put(new THREE.BoxGeometry(1, 2.15, .08), M(WOOD), 0, .24 + 1.075, 1.02); put(new THREE.BoxGeometry(.04, 2.15, .1), M('#5e3a24'), 0, .24 + 1.075, 1.04, false);
-  for (const e of [-1, 1]) { put(new THREE.SphereGeometry(.06, 8, 6), M(GOLD), e * .14, 1.3, 1.09, false); put(new THREE.BoxGeometry(.5, .95, .06), ghost ? M('#7fd3e6') : nightMat('#7fd3e6', LAMPLIGHT), e * 1.1, 1.75, 1.01); for (const dx of [-.12, .12]) put(new THREE.BoxGeometry(.035, .95, .04), M(IRON), e * 1.1 + dx, 1.75, 1.05, false); }
+  for (const e of [-1, 1]) for (const o of [put(new THREE.BoxGeometry(.5, 2.15, .08), M(WOOD), e * .25, .24 + 1.075, 1.02), put(new THREE.BoxGeometry(.02, 2.15, .1), M('#5e3a24'), e * .01, .24 + 1.075, 1.04, false), put(new THREE.SphereGeometry(.06, 8, 6), M(GOLD), e * .14, 1.3, 1.09, false)]) o.name = e < 0 ? 'leafL' : 'leafR';
+  for (const e of [-1, 1]) { put(new THREE.BoxGeometry(.5, .95, .06), ghost ? M('#7fd3e6') : nightMat('#7fd3e6', LAMPLIGHT), e * 1.1, 1.75, 1.01); for (const dx of [-.12, .12]) put(new THREE.BoxGeometry(.035, .95, .04), M(IRON), e * 1.1 + dx, 1.75, 1.05, false); }
   put(new THREE.BoxGeometry(1.7, .12, .4), M('#d9b779'), 0, .06, 1.9);
   if (!ghost) { feltify(g); addOutline(g); } return g;
 }

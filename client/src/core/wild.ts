@@ -69,6 +69,8 @@ export const petMax = (p: { r: number; j: Job }): number => Math.round([60, 75, 
 
 /** What it does for you, in words. */
 export const does = (p: { r: number; j: Job }): string => p.j === 'feral' ? `In a fight it goes for whoever you attack, and bites for ${BITE[p.r]} damage.` : p.j === 'support' ? `In a fight it tosses you a heart worth ${HEAL[p.r]} health every ${HEAL_EVERY} seconds. Once a fight, when you're nearly beaten, it rushes over with one worth ${CLUTCH[p.r]}.${p.r >= WARY ? ' It keeps away from enemies.' : ''}` : finds(p.r);
+/** The same without the numbers, for its passport. */
+export const can = (p: { r: number; j: Job }): string => p.j === 'feral' ? 'Fights at your side. It goes for whoever you attack, and leaves everyone else alone.' : p.j === 'support' ? `Tosses you hearts in a fight, and rushes over with a big one when you're nearly beaten.${p.r >= WARY ? ' It keeps away from enemies.' : ''}` : 'Goes off to find you treasures, and sniffs out places to dig. Bring a treasure shovel to dig them up.';
 const finds = (r: number): string => `It goes off to find you something about every ${TRIPS[r] >= 120 ? Math.round(TRIPS[r] / 60 * 2) / 2 + ' minutes' : TRIPS[r] + ' seconds'}.`;
 export const rareName = (r: number): string => RARITY[r].n;
 

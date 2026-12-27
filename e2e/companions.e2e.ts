@@ -6,8 +6,6 @@ import { callTrip, landed, publish } from './sail';
 
 test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); });
 const shot = (p: Page, n: string) => p.screenshot({ path: `test-results/companion-${n}.png` });
-/** Its card, by way of the paw on your picture in the passport. */
-const card = async (p: Page) => { await p.click('#hud .pb.me'); await p.click('#pPaw'); };
 /** Gives them a companion of a kind, well and with nothing on its mind. */
 const pet = async (p: Page, j: string, r: number, more: object = {}) => { await D(p, (D, [j, r, more]) => { const P = D.game.P; P.pet = { k: 'fox', c: 0, n: 'Biscuit', r, j, ...more }; delete P.petHp; delete P.petDown; P.petGo = 9999; }, [j, r, more]); await expect.poll(() => D(p, (D) => D.wild().pals[0]?.on)).toBe(j); };
 /** Waits until the game has drawn a few frames: until then the action button still says, and does, what it did at the last spot. */
@@ -20,7 +18,11 @@ test('a Scout brings things back and finds places to dig, and a shovel breaks on
   await D(page, (D) => { D.game.me.pos.x = 0; D.game.me.pos.z = 6; const P = D.game.P; P.gotKit = true; P.finds = {}; P.coins = 0; P.inv = P.inv.map(() => null); }); await pet(page, 'scout', 2, { nn: true });
   // its card says what it is, and takes a name once
   await expect(page.locator('#petChip')).toHaveCount(0); await page.click('#hud .pb.me'); await expect(page.locator('#pPaw i')).toHaveAttribute('data-r', '2'); await page.waitForTimeout(600); await shot(page, 'passport'); await page.click('#pPaw'); await expect(page.locator('#mPet .rareTag')).toContainText('Scout'); await page.fill('#petName', 'Pepper'); await shot(page, 'name'); await page.click('#petYes'); expect(await D(page, (D) => D.game.P.pet.n)).toBe('Pepper');
-  await card(page); await expect(page.locator('#mPet h2')).toHaveText('Pepper'); await expect(page.locator('#petYes')).toBeVisible(); await expect(page.locator('#petName')).toBeHidden(); await shot(page, 'card'); await page.click('#petYes');
+  // then its passport opens: what it is, how rare and what it can do, and no numbers. Your face takes you back to your own
+  const pass = page.locator('#mPetPass'); await expect(page.locator('#ppName')).toHaveText('Pepper'); await expect(page.locator('#ppKind')).toHaveText('Fox'); await expect(page.locator('#ppRare')).toHaveText('Rare'); await expect(page.locator('#ppDoes')).toContainText('places to dig'); await expect(page.locator('#ppPhoto canvas')).toBeVisible(); expect(await pass.innerText()).not.toMatch(/\d/); await page.waitForTimeout(600); await shot(page, 'card');
+  await page.click('#ppMe'); await expect(pass).toBeHidden(); await expect(page.locator('#pPhoto canvas')).toBeVisible(); await page.click('#pPaw'); await page.click('#ppBack'); await expect(page.locator('#pPhoto canvas')).toBeVisible(); await page.click('#pPaw');
+  // a tap on Release Pet lets nobody go
+  await page.click('#ppFree'); await expect(pass).toBeVisible(); expect(await D(page, (D) => D.game.P.pet.n)).toBe('Pepper'); await page.keyboard.press('Escape'); await pass.click({ position: { x: 5, y: 200 } }).catch(() => {}); await expect(pass).toBeHidden();
   // off it goes, and back with something
   const found = () => D(page, (D) => Object.values(D.game.P.finds || {}).reduce((a: number, b: any) => a + b, 0) as number);
   await D(page, (D) => D.sendOff(false)); await expect.poll(() => trip(page), { timeout: 150_000, intervals: [100] }).toBe('back'); await shot(page, 'fetch'); await expect.poll(found, { timeout: 150_000 }).toBe(1);

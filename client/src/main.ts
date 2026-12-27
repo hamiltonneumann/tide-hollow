@@ -8,6 +8,7 @@ import { updateCam } from './camera/camera';
 import { sfxFlush,ambTick } from './audio/sound';
 import { R,cam,scene,sun,lamp,PR_MAX } from './render/scene';
 import { updateHouses } from './world/houses';
+import { ajarTick } from './world/ajar';
 import { updateCamera,updateMailbox,roomTick,capturePhoto } from './world/rooms';
 import { updateSwimFx } from './render/ripples';
 import { showTitle } from './flow/flow';
@@ -25,6 +26,7 @@ import { V,updateParts,critTick,floats } from './entities/critters';
 import { WX,updateTOD,wxTick,sunDir } from './world/sky';
 import { updateThomas,missionTick,flies,updateFlies,thomasSync } from './entities/thomas';
 import { syncFriends,renderPassport } from './ui/passport';
+import { renderPetPass } from './ui/petpass';
 import { updateSays } from './ui/chat';
 import { boatsTick } from './area/boats';
 import { fishTick } from './entities/fishing';
@@ -45,6 +47,7 @@ import { villagersTick } from './town/villagers';
 import { presentTick } from './town/present';
 import { AREA } from './area/state';
 import { landY } from './world/terrain';
+import { aimSun } from './render/stage';
 import { exploreInit } from './area/explore';
 import { shipTick } from './world/ship';
 import { voyageTick } from './world/voyage';
@@ -107,11 +110,13 @@ import { clearShot,talkCam } from './camera/talkcam';
 
 /* ---------- loop ---------- */
 const clock=new THREE.Clock();
-const PERF={acc:0,n:0,good:0,crawl:0};
+const PERF={acc:0,n:0,good:0,crawl:0,half:false,halved:0};
 /* adaptive resolution (efficiency pass): every 2 s look at the frame time; slow (under ~40 fps) steps the pixel ratio down a notch, steady 55+ fps for 10 s steps it back up */
 function perfTick(raw: number){if(document.hidden)return;if(raw>.25){if(raw<2&&++PERF.crawl>=6){PERF.crawl=0;floraStep(-9)}return}/* one long frame is a hitch; six in a row and the plants thin right out */PERF.crawl=0;PERF.acc+=raw;PERF.n++;if(PERF.acc<2)return;const ft=PERF.acc/PERF.n;PERF.acc=0;PERF.n=0;
  if(ft>.025&&floraStep(-1))PERF.good=0;/* grass goes first: thinner grass shows less than a blurrier picture */
  else if(ft>.025&&game.prNow>1){game.prNow=Math.max(1,+(game.prNow-.25).toFixed(2));R.setPixelRatio(game.prNow);resize();PERF.good=0}
+ else if(ft>.025){if(!PERF.half){PERF.half=true;PERF.halved++}}/* last of all: shadows every other frame, half the work but jittery behind anyone moving */
+ else if(ft<.018&&PERF.half&&PERF.halved<2){if(++PERF.good>=5){PERF.half=false;PERF.good=0}}/* one more try, not back and forth forever */
  else if(ft<.018&&game.prNow<PR_MAX){if(++PERF.good>=5){game.prNow=Math.min(PR_MAX,+(game.prNow+.25).toFixed(2));R.setPixelRatio(game.prNow);resize();PERF.good=0}}
  else if(ft<.018){if(++PERF.good>=8){floraStep(1);PERF.good=0}}else PERF.good=0}
 let shadowN=0;
@@ -124,13 +129,13 @@ function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.m
  if(game.mode==='intro')updateIntro(dt);
  if(game.mode==='custom'&&game.me)animChar(game.me.c,dt,false);
  if(game.island&&game.mode!=='title')updateBots(dt);
- if(game.island)updateThomas(dt);villagersTick(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);areaTick(dt);boatsTick(dt);shipTick(dt);voyageTick(dt);presentTick();updateDrops(dt);updateMarker();updateHall(dt);updateHouses(dt);updateTOD();if(game.me)lamp.position.set(game.me.pos.x,game.me.pos.y+2.4,game.me.pos.z+.8);
+ if(game.island)updateThomas(dt);villagersTick(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);areaTick(dt);boatsTick(dt);shipTick(dt);voyageTick(dt);presentTick();updateDrops(dt);updateMarker();updateHall(dt);updateHouses(dt);ajarTick(dt);updateTOD();if(game.me)lamp.position.set(game.me.pos.x,game.me.pos.y+2.4,game.me.pos.z+.8);
  missionTick();roomTick();if(flies.length&&game.thomas&&game.me)updateFlies(dt);
  updateParts(dt);critTick(dt);fireflyTick(dt);lampTick(dt);horizonTick();objTick(dt);flagTick();wxTick(dt);thomasSync(dt);
- NET.tick();syncFriends(dt);updateCam(dt);talkCam(dt);floraTick(dt);updateSays(dt);renderPassport(dt);
- {const[sx,sy,sz]=sunDir(),at=view.focus||view.shade||(game.me&&game.me.pos);if(at){const g=2,fx=Math.round(at.x/g)*g,fz=Math.round(at.z/g)*g,fy=AREA.on?Math.round(landY(fx,fz)/3)*3:0;sun.position.set(fx+sx,fy+sy,fz+sz);sun.target.position.set(fx,fy,fz)}/* follows you on the ground (not up into a jump), in steps, so shadows don't jump or shimmer */else{sun.position.set(sx,sy,sz);sun.target.position.set(0,0,0)}}
+ NET.tick();syncFriends(dt);updateCam(dt);talkCam(dt);floraTick(dt);updateSays(dt);renderPassport(dt);renderPetPass(dt);
+ {const at=view.focus||view.shade||(game.me&&game.me.pos);if(at)aimSun(sun,at.x,AREA.on?Math.round(landY(at.x,at.z)/3)*3:0,at.z,sunDir());/* follows you on the ground, not up into a jump */else aimSun(sun,0,0,0,sunDir())}
  for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.life-=dt;V.set(f.x,f.y+(1.2-f.life)*1.2,f.z).project(cam);f.d.style.left=(V.x*.5+.5)*gW()+'px';f.d.style.top=(-V.y*.5+.5)*gH()+'px';f.d.style.opacity=Math.min(1,f.life*2);if(f.life<=0){f.d.remove();floats.splice(i,1)}}
- if(game.mode!=='custom'){R.shadowMap.needsUpdate=(shadowN^=1)===1||!!game.snapQ||!!view.film/* a moving ship's shadow would trail behind it every other frame */;/* drawing the shadows is a second pass over everything: every other frame is plenty */const back=clearShot();R.render(scene,cam);back()}/* the creator covers the screen with its own picture */if(game.snapQ){game.snapQ=false;capturePhoto()}sfxFlush()}
+ if(game.mode!=='custom'){R.shadowMap.needsUpdate=!PERF.half||(shadowN^=1)===1||!!game.snapQ||!!view.film;/* every frame: at every other one, the shadow of anyone moving drops back and catches up, over and over */const back=clearShot();R.render(scene,cam);back()}/* the creator covers the screen with its own picture */if(game.snapQ){game.snapQ=false;capturePhoto()}sfxFlush()}
 /* ---------- boot ---------- */
 try{const so=screen.orientation as any;so&&so.lock&&so.lock('landscape').catch(()=>{})}catch(e){}
 let booted=false;const boot=async()=>{if(booted)return;booted=true;await NET.init();exploreInit();showTitle();hideLoad();loop()};
