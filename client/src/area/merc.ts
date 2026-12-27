@@ -111,7 +111,7 @@ export function mercTick(dt: number): void {
   };
   if (m && m.until && Date.now() > m.until) sendHome('\'s time is up. They went home.');
   else if (m) { if (!(game.P.app as any).merc) show(); if (!game.indoor && !game.hall) one(myId(), game.me.pos, game.me.yaw, m.a, m.name, m.size, m.wk, m); if ((saveT += dt) > 10) { saveT = 0; save(); } }
-  for (const b of game.bots as any[]) { const q = b.app?.merc; if (q && b.net && !b.inside && b.pos && q.a && typeof q.a === 'object') one(b.id, b.pos, b.c.g.rotation.y, q.a, String(q.n || '').slice(0, 20), +q.s || 1, String(q.w), null); }
+  for (const b of game.bots as any[]) { const q = b.app?.merc; if (q && b.net && !game.hall && !b.inside && b.pos && q.a && typeof q.a === 'object') one(b.id, b.pos, b.c.g.rotation.y, q.a, String(q.n || '').slice(0, 20), +q.s || 1, String(q.w), null); }
   for (const id of [...ents.keys()]) if (!here.has(id)) { dropChar(ents.get(id)!.c); ents.delete(id); }
   chip();
 }

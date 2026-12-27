@@ -71,8 +71,8 @@ const POST: Record<Post, { at: () => { x: number; z: number; yaw: number }; labe
   hall: { at: () => ({ x: HALLR.x + HALL_DESK.x, z: HALLR.z + HALL_DESK.z - 1.1, yaw: 0 }), label: 'ask {n} about permits', act: () => openTown() },
   bank: { at: () => ({ x: ROOM.x + BANK_CLERK.x, z: ROOM.z + BANK_CLERK.z, yaw: BANK_CLERK.yaw }), label: 'ask {n} for your records', act: () => openBank() },
 };
-/** The post that belongs to the building you're in, if it has one. */
-const postHere = (): Post | null => { const h = game.indoor?.h; return !h ? null : h.townhall ? 'hall' : h.npc === 'bank' ? 'bank' : null; };
+/** The post that belongs to the building you're in, if it has one. None during a town meeting: whoever works there has a seat at it. */
+const postHere = (): Post | null => { const h = game.indoor?.h; return !h || game.hall?.phase === 'meet' ? null : h.townhall ? 'hall' : h.npc === 'bank' ? 'bank' : null; };
 /** Can someone be given this post? Only once its building stands. */
 export const postOpen = (p: Post): boolean => p === 'hall' ? !!game.townhall : !!(game.civic.npc || {}).bank;
 export const postsOpen = (): Post[] => POSTS.filter(postOpen);
