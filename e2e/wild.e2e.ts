@@ -41,7 +41,8 @@ test('a wild animal: food, a name, and it follows you', async ({ page }) => {
   await feed(page, one.id, 2); await page.screenshot({ path: 'test-results/wild-fed.png' });
   expect(await page.evaluate(() => { const P = (window as any).thDebug.game.P; return P.fruit + P.fish['f:perch']; })).toBe(9);
   await page.waitForTimeout(2500); await feed(page, one.id, 3);
-  const name = page.locator('#petName'); await expect(name).toBeVisible({ timeout: 30_000 }); await name.fill('Biscuit'); await page.click('#petYes');
+  // it finishes eating first: 2.3 seconds on the game's own clock, about 46 frames, and a busy computer with no graphics card can take over half a second for each
+  const name = page.locator('#petName'); await expect(name).toBeVisible({ timeout: 90_000 }); await name.fill('Biscuit'); await page.click('#petYes');
   await expect(page.locator('#petChip')).toContainText('Biscuit');
   expect((await wild(page)).here.some(w => w.id === one.id)).toBe(false); expect((await wild(page)).pals.map(p => p.id + p.k)).toEqual(['me' + one.k]);
   // it keeps up, and sits down once you stop: a few seconds on the game's own clock, which runs several times slower where there's no graphics card
