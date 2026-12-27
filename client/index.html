@@ -326,10 +326,10 @@ html.talking :is(#side,#says,#enBar,#xhair,#thBub,#areaT,.atag,.htag){visibility
 #chatBar{position:fixed;left:50%;transform:translateX(-50%);top:calc(max(8px,var(--st)) + 76px);z-index:9;display:flex;flex-direction:column;gap:11px;padding:11px 12px 13px;width:min(640px,calc(var(--gw) - 24px))}
 #chatBar .crow{display:flex;align-items:center;gap:9px}#chatBar .crow .cic{width:48px;height:48px}#chatBar #chatIn{border-radius:99px;padding:8px 18px}#chatBar #chatIn::placeholder{color:var(--ink);opacity:.5}
 #chatBar input{flex:1;min-width:0}#chatBar .btn{flex:none;min-height:48px;padding:6px 20px}#chatBar .x{position:static;flex:none;width:48px;height:48px;color:var(--ink)}
-.say.think span{display:inline-block;animation:thk 1s ease-in-out infinite alternate}@keyframes thk{from{opacity:.35}to{opacity:1}}.hlP{color:#e0433a}.hlN{color:#1f8fc4}.say{position:fixed;z-index:4;transform:translate(-50%,-100%);font-weight:800;font-size:16px;line-height:1.2;padding:5px 12px;pointer-events:none;max-width:260px;text-align:center;overflow-wrap:anywhere;background:#fff;border:3px solid var(--ink);border-radius:14px;box-shadow:0 2px 0 var(--ink);animation:pop .3s cubic-bezier(.3,1.6,.5,1)}
+.say.think span{display:inline-block;animation:thk 1s ease-in-out infinite alternate}@keyframes thk{from{opacity:.35}to{opacity:1}}.hlP{color:#e0433a}.hlN{color:#1f8fc4}.say{position:fixed;z-index:4;transform:translate(-50%,-100%);font-weight:800;font-size:16px;line-height:1.2;padding:5px 12px;pointer-events:none;width:max-content;max-width:290px;text-align:center;overflow-wrap:anywhere;background:#fff;border:3px solid var(--ink);border-radius:14px;box-shadow:0 2px 0 var(--ink);animation:pop .3s cubic-bezier(.3,1.6,.5,1)}
 .snm{position:absolute;left:10px;top:-15px;font-size:14px;line-height:1;padding:5px 11px 4px;border:3px solid var(--ink);border-radius:999px;box-shadow:0 2px 0 var(--ink);white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis;transform:rotate(-3deg)}
-.say.named{padding-top:13px;min-width:min(120px,calc(var(--gw) - 40px));margin-top:-8px}
-.say::after{content:"";position:absolute;left:calc(50% - 8px);bottom:-12px;border:8px solid transparent;border-top:10px solid var(--ink)}
+.say.named{padding-top:18px;min-width:min(120px,calc(var(--gw) - 40px))}
+.say.byL::after{left:-19px;bottom:auto;top:calc(var(--at) - 11px);border:8px solid transparent;border-right:10px solid var(--ink)}.say.byR::after{left:auto;right:-19px;bottom:auto;top:calc(var(--at) - 11px);border:8px solid transparent;border-left:10px solid var(--ink)}.say::after{content:"";position:absolute;left:calc(var(--at,50%) - 11px);bottom:-19px;border:8px solid transparent;border-top:10px solid var(--ink)}
 /* passport */
 .pb{cursor:pointer}
 .modal .card.pass{width:min(660px,100%);background:#fff7e8 repeating-linear-gradient(135deg,transparent 0 14px,rgba(25,191,208,.06) 14px 15px)}
@@ -546,7 +546,7 @@ html.short #custom .cround{width:46px;height:46px}html.short #custom .ctab{width
 <div id="markArrow" class="hide"><svg viewBox="0 0 40 40"><path d="M36 20 12 6l5 14-5 14z" fill="#e8505b" stroke="#3a2342" stroke-width="3" stroke-linejoin="round"/></svg><span></span></div>
 
 <div id="title" class="hide">
-  <div id="ver">v0.120.0</div>
+  <div id="ver">v0.123.0</div>
   <div id="logo"><h1>Tidehollow</h1><p>A cosy island, a few good friends</p></div>
   <div id="tcard" class="card">
     <div id="tMain">
