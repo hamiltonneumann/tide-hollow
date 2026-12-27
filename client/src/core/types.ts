@@ -54,6 +54,8 @@ export interface Kit {
   inv?: (string | null)[];
   pack?: string | null;
   packInv?: (string | null)[] | null;
+  /** The backpack you gave your pet on this island (a Packer), as `pack` names them. What's in its bag is at the end of `inv`. */
+  petBag?: string | null;
   eq?: string | null;
   metThomas?: boolean;
   gotKit?: boolean;

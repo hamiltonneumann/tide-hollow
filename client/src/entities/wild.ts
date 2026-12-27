@@ -20,6 +20,7 @@ import { dayOf } from '../core/villagers';
 import { fishPrice } from '../core/fish';
 import { closeModals, openModal } from '../ui/modals';
 import { openPetPass } from '../ui/petpass';
+import { tidyPetBag } from '../ui/inventory';
 import { groundKind, rr, sfx, sfxVol } from '../audio/sound';
 import { addPart, puff, toast } from './critters';
 import { moveBy } from './combat';
@@ -28,7 +29,7 @@ import { bulge, dress, wears } from './petgear';
 import { carrying, fetchLook, fetchTick, fetchWorld, type Runner } from './fetch';
 import { inTalk } from '../camera/talkcam';
 import { downFor, faintClock, freshPet, heartsTick, petFight, revive } from './petfight';
-import { does, fed, herd, JOB_NAME, petName, rareName, scareAt, SHY, speciesOf, tidyMet, tidyPet, TRUST, wildHere, type Food, type Kind, type Met, type Pet, type Species, type Wild } from '../core/wild';
+import { bagOn, does, fed, herd, JOB_NAME, petName, rareName, scareAt, SHY, speciesOf, tidyMet, tidyPet, TRUST, wildHere, type Food, type Kind, type Met, type Pet, type Species, type Wild } from '../core/wild';
 
 const P = () => game.P as any, save = () => store.set('th_player', game.P);
 export const myPet = (): Pet | null => P().pet || null;
@@ -188,7 +189,7 @@ function follow(q: Pal, o: THREE.Vector3, oyaw: number, aboard: boolean, mine: b
   const a = q.a, px = q.pos.x, pz = q.pos.z, mv = Math.hypot(o.x - q.ox, o.z - q.oz) / Math.max(dt, 1e-4); q.ox = o.x; q.oz = o.z; q.rest = mv > .4 ? 0 : q.rest + dt; if (!q.rest) q.by = false;
   // at your heels while you walk; once you stop it comes round and sits beside you, where you can see it from the front and the back
   const beside = q.rest > .3, c = Math.cos(oyaw), n = Math.sin(oyaw), side = (px - o.x) * c - (pz - o.z) * n < 0 ? -1 : 1, back = beside ? -.1 : .8, out = (beside ? 1 : .85) * side, bx = o.x - n * back + c * out, bz = o.z - c * back - n * out;
-  dress(a, q.p.j); if (mine) bulge(a, carrying(), dt);
+  dress(a, q.p.j, bagOn(q.p) || ''); if (mine) bulge(a, carrying(), dt);
   if (mine && !aboard && (petFight(q, dt, stand) || q.p.j === 'scout' && fetchTick(q, dt, stand))) { q.on = false; q.rest = 0; q.by = false; return; }
   if (aboard) { q.pos.set(o.x + Math.sin(oyaw) * .5, o.y + .1, o.z + Math.cos(oyaw) * .5); q.yaw = oyaw; q.still = 9; a.g.position.copy(q.pos); a.g.rotation.y = q.yaw; animAnimal(a, dt, game.T, 0, { sit: true }); return; } // hops in with you
   const gap = Math.hypot(o.x - px, o.z - pz); let v = 0;
@@ -218,7 +219,7 @@ export function* tappable(): Iterable<{ c: { g: THREE.Object3D; h: number }; x: 
 }
 
 /* ---------- the paw in your passport, and the warning when it has fainted ---------- */
-const PAW = '<svg viewBox="2 2.500 28 28" aria-hidden="true" fill="currentColor"><path d="M16 14.800c3.500 0 5.200 2.400 6.800 4.600 1.300 1.800 2.900 3.100 2.900 5.500 0 2.700-2 4.400-4.400 4.400-2 0-3.300-1-5.300-1s-3.300 1-5.300 1c-2.400 0-4.400-1.700-4.400-4.400 0-2.400 1.600-3.700 2.900-5.500 1.600-2.200 3.300-4.600 6.800-4.600z"/><ellipse cx="5.700" cy="14.400" rx="3" ry="4" transform="rotate(-24 5.700 14.400)"/><ellipse cx="11.800" cy="7.900" rx="3.200" ry="4.500" transform="rotate(-8 11.800 7.900)"/><ellipse cx="20.200" cy="7.900" rx="3.200" ry="4.500" transform="rotate(8 20.200 7.900)"/><ellipse cx="26.300" cy="14.400" rx="3" ry="4" transform="rotate(24 26.300 14.400)"/></svg>';
+export const PAW = '<svg viewBox="2 2.500 28 28" aria-hidden="true" fill="currentColor"><path d="M16 14.800c3.500 0 5.200 2.400 6.800 4.600 1.300 1.800 2.900 3.100 2.900 5.500 0 2.700-2 4.400-4.400 4.400-2 0-3.300-1-5.300-1s-3.300 1-5.300 1c-2.400 0-4.400-1.700-4.400-4.400 0-2.400 1.600-3.700 2.900-5.500 1.600-2.200 3.300-4.600 6.800-4.600z"/><ellipse cx="5.700" cy="14.400" rx="3" ry="4" transform="rotate(-24 5.700 14.400)"/><ellipse cx="11.800" cy="7.900" rx="3.200" ry="4.500" transform="rotate(-8 11.800 7.900)"/><ellipse cx="20.200" cy="7.900" rx="3.200" ry="4.500" transform="rotate(8 20.200 7.900)"/><ellipse cx="26.300" cy="14.400" rx="3" ry="4" transform="rotate(24 26.300 14.400)"/></svg>';
 /** The paw on the corner of your picture in the passport (hamilton 2026-12-26), with a dot in the colour of its rarity. A tap opens its card. */
 export function petPaw(you: boolean): void {
   const b = document.getElementById('pPaw')!, p = you ? P().pet = tidyPet(P().pet) : null; b.classList.toggle('hide', !p); if (!p) return;
@@ -242,7 +243,7 @@ function petCard(): void {
 
 /* ---------- each frame ---------- */
 export function wildTick(dt: number): void {
-  chipTick(); const me = game.me;
+  chipTick(); const me = game.me; if (game.mode === 'play' && game.island && !game.island.title) tidyPetBag();
   if (game.mode !== 'play' || !me || !game.island) { fetchWorld('', dt); if (ones.length || where) { for (const o of ones) away(o); ones = []; where = ''; } for (const q of pals.values()) dropAnimal(q.a); pals.clear(); was.clear(); for (const q of tosses) scene.remove(q.m); tosses.length = 0; return; }
   const place = (AREA.on ? AREA.test ? '' : 'a:' + AREA.id : 'i:' + game.island.code), key = place && place + '|' + today() + '|' + AREA.rev; if (key !== where) { where = key; settle(); }
   fetchWorld(place, dt); tossTick(dt); heartsTick(dt); const who = people(dt);
