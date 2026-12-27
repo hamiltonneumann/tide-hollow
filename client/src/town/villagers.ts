@@ -147,8 +147,8 @@ const tip = (t: string): HTMLElement => el('p', 'vtip', t);
 const button = (id: string, cls: string, icon: string, text: string, go: () => void): HTMLButtonElement => { const b = el('button', cls, text); b.type = 'button'; b.id = id; b.insertAdjacentHTML('afterbegin', icon); b.onclick = go; return b; };
 function choices(): void {
   const c = open!.card, row = el('div', 'vrow');
-  if (c.give) row.append(button('vGive', 'btn pink', GIVE_ICON, 'Give item?', () => { tapSound(); picking(); }));
-  if (c.invite) { const b = button('vInvite', 'btn sun', INVITE_ICON, c.far || 'Invite?', c.invite); b.disabled = !!c.far; row.append(b); }
+  if (c.give) row.append(button('vGive', 'btn pink', GIVE_ICON, 'Give item', () => { tapSound(); picking(); }));
+  if (c.invite) { const b = button('vInvite', 'btn sun', INVITE_ICON, c.far || 'Invite', c.invite); b.disabled = !!c.far; row.append(b); }
   pane!.replaceChildren(row, ...(c.note ? [tip(c.note)] : [])); pane!.classList.toggle('hide', !row.childNodes.length && !c.note); pane!.classList.toggle('bare', !row.childNodes.length);
 }
 /** Everything you own in one row. Tapping something picks it and says what it is; only the Give button hands it over. */
