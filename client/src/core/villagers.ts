@@ -1,8 +1,9 @@
 // Villagers (hamilton 2026-12-24): people you meet in areas who come to live on your island. This file is the rules and the
-// words: how friendship grows, who says yes, what they ask for, and when they leave. Plain data and arithmetic with no
+// words: how friendship grows, who says yes, what they like, and when they leave. Plain data and arithmetic with no
 // imports from the scene, because the room server (server/src/index.js) and the offline demo (net/offline.ts) both run it.
-import { FISH } from './fish';
-import { FINDS } from './finds';
+import { fishOf } from './fish';
+import { findOf } from './finds';
+import { wears } from './wear';
 
 /** The most villagers an island has room for. */
 export const FOLK_MAX = 7;
@@ -42,8 +43,8 @@ export interface Villager {
   id: string; name: string; app: any; /** size */ s: number; /** which of PERSON */ pers: string; /** who invited them */ by: string;
   /** hearts, and days since the last present */
   h: number; idle: number;
-  /** what they'd like; null once they've had it, until tomorrow */
-  want: Want | null;
+  /** the day of their last present (dayOf): one a day counts */
+  given?: number;
   /** who has had their chance of a rare present, and on which day */
   met: Record<string, number>;
   /** what a town meeting made them, if anything */
@@ -59,27 +60,24 @@ const num = (s: string): number => { let h = 2166136261; for (let i = 0; i < s.l
 export const folkId = (area: string, npc: string): string => 'v_' + num(area + '/' + npc).toString(36);
 export const FOLK_ID = /^v_[a-z0-9]{1,10}$/;
 
-/* ---------- what they ask for ---------- */
-/** Coins, as something to ask for. */
-export const COINS = 'coins';
-const EASY_FISH = FISH.filter(f => f.rar === 'common').map(f => 'f:' + f.k);
-/** Weapons anyone can buy again without saving up for ages. Nothing a player couldn't replace belongs here. */
-const GEAR = ['dagger', 'sword', 'cutlass', 'katana', 'bow'];
-/** What people ask for, by kind, and how often each kind comes up. Only treasures that turn up all the time. */
-const WANTS: { odds: number; fish?: boolean; of: Want[] }[] = [
-  { odds: 3, of: [1, 2, 3].map(n => ({ k: 'fruit', n })) },
-  { odds: 4, of: FINDS.filter(f => f.w >= 3).flatMap(f => (f.w >= 8 ? [1, 2, 3] : [1]).map(n => ({ k: 't:' + f.k, n }))) },
-  { odds: 3, of: [10, 15, 20, 25, 30, 40].map(n => ({ k: COINS, n })) },
-  { odds: 3, of: GEAR.map(k => ({ k, n: 1 })) },
-  { odds: 3, fish: true, of: EASY_FISH.map(k => ({ k, n: 1 })) },
-];
-/** Something a player could have on them, picked at random (hamilton 2026-12-25): fruit, a treasure, coins, a weapon, or a fish
-    for someone who can catch one. Never the same kind twice running. */
-export function pickWant(rnd: () => number, fisher: boolean, last?: Want | null): Want {
-  const kinds = WANTS.filter(w => (fisher || !w.fish) && !w.of.some(q => q.k === last?.k)), at = (n: number) => Math.min(n - 1, Math.floor(rnd() * n));
-  let r = rnd() * kinds.reduce((s, w) => s + w.odds, 0); const kind = kinds.find(w => (r -= w.odds) < 0) || kinds[0];
-  return { ...kind.of[at(kind.of.length)] };
-}
+/* ---------- what they like ---------- */
+/** Something to give, and how many. */
+export interface Item { k: string; n: number }
+/** Everyone loves one kind of thing (hamilton 2026-12-27) and hints at it when you talk: `hint` goes where a line says {want}. */
+export type Taste = 'weapon' | 'find' | 'food' | 'fish';
+export const TASTES: Record<Taste, { hint: string[]; has: (k: string) => boolean }> = {
+  weapon: { hint: ['a fine new weapon', 'something with a good sharp edge', 'a weapon, any weapon at all'], has: wears },
+  find: { hint: ['a little treasure for my collection', 'something pretty you found lying about', 'a new collectible to put on my shelf'], has: k => !!findOf(k) },
+  food: { hint: ['something tasty to eat', 'a piece of fruit or a nice cooked fish', 'a really good snack'], has: k => k === 'fruit' || !!fishOf(k)?.cooked },
+  fish: { hint: ['a fresh fish', 'something straight out of the water', 'a good catch, still wriggling'], has: k => !!fishOf(k) && !fishOf(k)!.cooked },
+};
+const TASTE = Object.keys(TASTES) as Taste[];
+/** What someone loves never changes, and is the same for every player. A foodie is always after food. */
+export const tasteOf = (id: string): Taste => persOf(id) === 'foodie' ? 'food' : TASTE[num('t' + id) % TASTE.length];
+export const likes = (id: string, k: string): boolean => TASTES[tasteOf(id)].has(k);
+/** What they say to something they don't care for, and to the same thing twice in a day. */
+export const NOT_THAT = ['That\'s kind, but you keep it. What I\'d really love is {want}.', 'Oh, I couldn\'t take that from you. Now, {want}, that would make my day!', 'It\'s nice, but it isn\'t really me. I\'m more for {want}.'];
+export const SAME_AGAIN = ['Another one? You\'re sweet, but surprise me with something different!', 'I\'ve already got one of those today. Something else, maybe?'];
 
 /* ---------- would they move? ---------- */
 /** The chance they say yes, by hearts (hamilton 2026-12-26): anyone might, and every heart helps. Certain at the most, because by then there's nothing left to bring them before asking again. */
@@ -90,7 +88,7 @@ export const saysYes = (hearts: number, rnd: () => number): boolean => rnd() < y
 /* ---------- who they are ---------- */
 export interface Person {
   n: string;
-  /** asking for something: {want} is what */
+  /** hinting at what they like: {want} is one of its TASTES hints */
   ask: string[]; thanks: string[];
   /** saying no as a stranger, saying no as a friend, and yes */
   early: string; maybe: string[]; yes: string;
@@ -164,13 +162,13 @@ export function folkAct(h: FolkHome, m: any, who: Who, rnd: () => number = Math.
     if (!who.islander || !FOLK_ID.test(id)) return { me: { t: 'folk_no', why: 'role', id } };
     if (v) return { me: { t: 'folk', folk } }; // a friend asked them first
     if (Object.keys(folk).length >= FOLK_MAX) return { me: { t: 'folk_no', why: 'full', id } };
-    const s = +m.v.s; folk[id] = { id, name: word(m.v.name, 20) || 'Islander', app: app(m.v.app), s: s >= .5 && s <= 2 ? s : 1, pers: persOf(id), by: who.pid, h: HEARTS_IN, idle: 0, want: pickWant(rnd, false), met: {} };
+    const s = +m.v.s; folk[id] = { id, name: word(m.v.name, 20) || 'Islander', app: app(m.v.app), s: s >= .5 && s <= 2 ? s : 1, pers: persOf(id), by: who.pid, h: HEARTS_IN, idle: 0, met: {} };
     return { all: { t: 'folk', op: 'in', id, by: who.pid, folk } };
   }
   if (!v) return m.op === 'give' ? { me: { t: 'folk_no', why: 'late', id, k: m.k, n: m.n } } : null;
   if (m.op === 'give') {
-    if (!v.want || v.want.k !== m.k || v.want.n !== m.n) return { me: { t: 'folk_no', why: 'late', id, k: m.k, n: m.n } }; // someone else was quicker: they get their things back
-    v.h = Math.min(HEARTS, v.h + 1); v.idle = 0; v.want = null; return { all: { t: 'folk', op: 'gave', id, by: who.pid, k: m.k, n: m.n, folk } };
+    if (v.given === day || !likes(id, String(m.k)) || m.n !== 1) return { me: { t: 'folk_no', why: 'late', id, k: m.k, n: m.n } }; // someone else was quicker: they get their things back
+    v.h = Math.min(HEARTS, v.h + 1); v.idle = 0; v.given = day; return { all: { t: 'folk', op: 'gave', id, by: who.pid, k: m.k, n: m.n, folk } };
   }
   if (m.op === 'chat') {
     if (v.h < GIFT_HEARTS || v.met[who.pid] === day) return null;
@@ -186,13 +184,13 @@ export function folkAct(h: FolkHome, m: any, who: Who, rnd: () => number = Math.
   if (m.op === 'leave') { if (!who.admin) return null; const name = v.name, home = leave(h, id); return { all: { t: 'folk', op: 'out', id, name, why: 'asked', folk }, home }; }
   return null;
 }
-/** A new day on the island: everyone fancies something new, and anyone left without a present for too long loses a heart, then goes. */
-export function folkDay(h: FolkHome, now: number, rnd: () => number = Math.random): { changed: boolean; left: { id: string; name: string }[] } {
+/** A new day on the island: anyone left without a present for too long loses a heart, then goes. */
+export function folkDay(h: FolkHome, now: number): { changed: boolean; left: { id: string; name: string }[] } {
   const day = dayOf(now), folk = h.folk ||= {}, left: { id: string; name: string }[] = []; if (h.folkDay === day) return { changed: false, left };
   h.folkDay = day;
   for (const v of Object.values(folk)) {
     if (++v.idle >= IDLE_DAYS) { v.idle = 0; v.h--; }
-    if (v.h <= 0) { left.push({ id: v.id, name: v.name }); leave(h, v.id); } else v.want = pickWant(rnd, rnd() < .4, v.want);
+    if (v.h <= 0) { left.push({ id: v.id, name: v.name }); leave(h, v.id); } else delete (v as any).want; // from when they asked for one exact thing
   }
   return { changed: true, left };
 }
