@@ -23,6 +23,7 @@ import { closeMap } from '../ui/islandmap';
 import { REACTS, REACT_NAME } from '../entities/actions';
 import { TRADES, JOB_NAME, tradeOf } from '../core/villagers';
 import { postsOpen } from './village';
+import { folkOf, villagerChar } from './villagers';
 import { JOBS } from '../area/jobs';
 import type { Member, ThomasState } from '../core/types';
 
@@ -66,7 +67,8 @@ export function enterMeeting(){game.hall!.phase='meet';hideBanner();document.doc
  if(hallSpot().in&&game.me){if(game.indoor&&game.indoor.h!==game.townhall)leaveHome(true,true);if(!game.indoor)enterNow(game.townhall);game.me.sit=null;cover(true,'Gathering in the town hall…');setTimeout(()=>cover(false),READ_MS)}
  layoutHall();for(const b of game.bots)if(!b.net)b.tgt=null;renderHallBar();
  camT.set(game.hall!.spot.x-14,6,game.hall!.spot.z);if(game.hall!.spot.in)hallCam(0,true);cam.position.copy(camT)}
-export function layoutHall(){const S=hallSpot(),list=[...game.hall!.seats.filter((id: string)=>id!==game.hall!.by&&game.party.some(p=>p.id===id)),...(game.thomas?['thomas']:[])],seats=hallSeats(list.length);
+/* everyone who lives here comes: players first, then Thomas, then the villagers (hamilton 2026-12-27) */
+export function layoutHall(){const S=hallSpot(),list=[...game.hall!.seats.filter((id: string)=>id!==game.hall!.by&&game.party.some(p=>p.id===id)),...(game.thomas?['thomas']:[]),...Object.keys(folkOf())],seats=hallSeats(list.length);
  game.hall!.spot=S;game.hall!.base={};list.forEach((id,i)=>game.hall!.base[id]=seats[i]);game.hall!.base[game.hall!.by]={x:S.x,z:S.z,y:S.y,yaw:spotYaw(S),stand:true};applyFloor()}
 /* whoever has the floor stands on the dock; the one who called the meeting takes their seat */
 export function applyFloor(){const S=game.hall!.spot,f=game.hall!.base[game.hall!.floor]?game.hall!.floor:game.hall!.by;game.hall!.floor=f;game.hall!.at={...game.hall!.base};
@@ -87,7 +89,7 @@ export function endHallLocal(silent?: boolean){if(!game.hall)return;const H=game
   for(const b of game.bots){if(b.pos.x>900){const a=Math.random()*Math.PI,r=3.6+Math.random()*2.5;b.pos.set(t.x+Math.cos(a)*r,0,t.z+Math.sin(a)*r);b.pos.y=groundY(b.pos.x,b.pos.z);b.tx=b.pos.x;b.tz=b.pos.z;b.c.g.position.copy(b.pos)}b.c.g.visible=!b.inside}
   if(game.thomas&&game.thomas.pos.x>900){game.thomas.pos.set(t.x+1.5,0,t.z+3.8);game.thomas.pos.y=groundY(game.thomas.pos.x,game.thomas.pos.z)}}
  renderEq()}
-export function seatedC(id: string){if(id===myId())return game.me&&game.me.c;if(id==='thomas')return game.thomas&&game.thomas.c;const p=game.bots.find(b=>b.id===id);return p&&p.c}
+export function seatedC(id: string){if(id===myId())return game.me&&game.me.c;if(id==='thomas')return game.thomas&&game.thomas.c;const p=game.bots.find(b=>b.id===id);return p?p.c:villagerChar(id)}
 export function hallStepY(){return game.hall&&game.hall.spot&&game.hall.spot.in?.41:0}
 /* the walk-up ends on the stage */
 export function walksUp(id: string){const w=game.hall!.welcome;return!!w&&w.id===id&&id!==game.hall!.floor}
