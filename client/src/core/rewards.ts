@@ -1,5 +1,5 @@
 // Level rewards (hamilton 2026-12-27): every fifth level gives you something to do, wear, show off or put on your island. They
-// belong to your islander, so they come along to every island. Plain data and rules, shared with the tests and the server.
+// are yours to keep: levels start over on a new island, but what you earned comes along (save/profile.ts bestLv). Plain data and rules, shared with the tests and the server.
 export const REWARD_EVERY = 5;
 export interface Reward { /** the level, as shown on screen */ at: number; k: 'emotes' | 'cape' | 'trail' | 'fireworks' | 'plate' | 'statue'; n: string; /** what it is, in a line */ d: string; /** once it's yours: where to find it */ how: string }
 export const REWARDS: Reward[] = [

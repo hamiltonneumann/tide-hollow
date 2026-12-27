@@ -12,7 +12,7 @@ import { NET } from '../net/room';
 import { INAME } from '../ui/icons';
 import { EMOTES, REACTS, EM_NAME, EM_REWARD } from './actions';
 import { hasReward, rewardOf } from '../core/rewards';
-import { shownLv } from '../save/profile';
+import { bestLv } from '../save/profile';
 import { toast } from './critters';
 import type { Char } from '../core/types';
 
@@ -76,7 +76,7 @@ export const EICON: Record<string, string>={wave:'<svg viewBox="0 0 24 24" fill=
  takebow:'<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="10" r="3" fill="#ffc93c"/><path d="M9 8c5-2 8 0 8 4v9M11 9l-1 7"/></svg>',
  fireworks:'<svg viewBox="0 0 24 24" fill="none" stroke="#e8505b" stroke-width="2.6" stroke-linecap="round"><path d="M12 9V3M12 15v6M9 12H3M15 12h6"/><path d="M10 10L6 6M14 10l4-4M10 14l-4 4M14 14l4 4" stroke="#e39a00"/></svg>'};
 /** The ones from level rewards wait, greyed out, for their level. */
-const emLock=(k: string)=>EM_REWARD[k]&&!hasReward(EM_REWARD[k],shownLv(game.P.level))?rewardOf(EM_REWARD[k]).at:0;
+const emLock=(k: string)=>EM_REWARD[k]&&!hasReward(EM_REWARD[k],bestLv())?rewardOf(EM_REWARD[k]).at:0;
 export function renderEmotes(){const cur=game.me&&game.me.c.emote&&game.me.c.emote.k;$('#emotes').innerHTML=EMOTES.map(k=>{const at=emLock(k);return`<button type="button" class="btn ghost ${cur===k?'on':''}" data-em="${k}" ${at?'disabled':''}>${EICON[k]}<span>${EM_NAME[k]||cap(k)}${at?`<small>Level ${at}</small>`:''}</span></button>`}).join('')}
 // emotes sit in the chat panel now: T opens it without the keyboard
 export function toggleEmotes(v?: boolean){const open=!$('#chatBar').classList.contains('hide'),want=v===undefined?!open:v;if(want)openChat(true);else if(open)closeChat()}

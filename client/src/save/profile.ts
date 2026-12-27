@@ -59,6 +59,8 @@ game.P.set=Object.assign({sound:true,keepBag:false},game.P.set||{});
 /* you always arrive on an island empty-handed */
 /** Levels are counted from 0 on screen (a fresh world starts you at 0); inside, the first level is still 1. */
 export const shownLv=(l: any)=>Math.max(0,(l|0)-1);
+/** The highest level you've ever reached (as shown), on any island. Levels start over on a new island, but the rewards that came with them are yours to keep. */
+export function bestLv(){const P=game.P,b=Math.max(P.best||0,shownLv(P.level),...Object.values(P.kits||{}).map(k=>shownLv(k&&k.level)));if(b>(P.best||0))P.best=b;return b}
 export const need=(l: number)=>Math.round(30*Math.pow(l,1.35));
 export let lastSave=0;
 export function save(why?: string,force?: boolean){NET.stats();const n=Date.now();if(force||n-lastSave>6000){DB.savePlayer(game.P,why);lastSave=n}else store.set('th_player',game.P)}
