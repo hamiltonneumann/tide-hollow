@@ -1,5 +1,5 @@
 // Talking (hamilton 2026-12-26): whoever you talk to fills the left of the screen, their words sit beside them, the HUD
-// steps aside, and the camera cuts to a new angle with every line (the shots are in shots.ts). It's the same for everyone:
+// steps aside, and the camera keeps moving and cuts on its own rhythm (the shots are in shots.ts). It's the same for everyone:
 // Thomas, Sam, villagers, merchants, people in areas. Each of them calls closeUp every frame while their words are up.
 import * as THREE from 'three';
 import { game } from '../core/state';
@@ -7,7 +7,7 @@ import { gW, gH } from '../core/screen';
 import { $ } from '../core/util';
 import { stage } from '../render/stage';
 import { view } from './view';
-import { choose, lens, type Framed, type Shot } from './shots';
+import { choose, lens, slide, type Framed, type Shot } from './shots';
 import { solidsNear } from '../world/nearby';
 import { HALLR, SHOPR, groundY } from '../world/terrain';
 import { MOOR, onDeck } from '../world/moor';
@@ -24,22 +24,29 @@ export interface TalkOpts {
   /** The way they look, if they don't turn to you (somebody in a chair). */
   face?: number;
 }
-let who: Talker | null = null, opts: TalkOpts = {}, seen = 0, words = '';
-/** The shot, the one the last line had, seconds into it, and the head it's aimed at (steadied, so it doesn't bob as they breathe). */
-let shot: Framed | null = null, last: Shot | null = null, t = 0;
+let who: Talker | null = null, opts: TalkOpts = {}, seen = 0;
+/** The shot, the kind the last one was, seconds into it, from the middle of their face to the top of their head, and the head it's aimed at (steadied, so it doesn't bob as they breathe). */
+let shot: Framed | null = null, last: Shot | null = null, t = 0, top = 0;
 /** How far in we are: 0 the game's own view, 1 the close-up. */
 let k = 0, free = false, since = 0;
 /** Seconds of easing back to the game's view, all of it and what's left. */
 const BACK = .8; let out = 0;
 const ease = (x: number): number => x * x * (3 - 2 * x);
 const HEAD = new THREE.Vector3(), H = new THREE.Vector3(), AT = new THREE.Vector3(), SC = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
-/** The usual size of a head, and from its pivot to the middle of the face. */
-const SIZE = .83, FACE = .17;
+/** The usual size of a head, from its pivot to the middle of the face, and from there to its chin; and the tallest that fits the shots as they are. */
+const SIZE = .83, FACE = .17, CHIN = .45, TALL = .95, BOX = new THREE.Box3();
+/** How high up a head goes, ears, hat and all. */
+function crown(head: any): number {
+  let y = -Infinity; const walk = (o: any): void => {
+    if (!o.visible) return; if (o.isMesh && !o.userData.isOl) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); y = Math.max(y, BOX.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).max.y); }
+    o.children.forEach(walk);
+  }; walk(head); return y;
+}
 const CALM = matchMedia('(prefers-reduced-motion:reduce)');
 
 /** Somebody's words are up: called every frame by whoever is talking. */
 export function closeUp(w: Talker, o: TalkOpts = {}): void {
-  if (!who || who.c !== w.c) { last = null; words = ''; shot = null; free = false; since = 0; HEAD.set(0, 0, 0); }
+  if (!who || who.c !== w.c) { last = null; shot = null; free = false; since = 0; HEAD.set(0, 0, 0); }
   who = w; opts = o; seen = performance.now();
 }
 /** Are you in a conversation? A moment's patience, so the end of one line and the start of the next are the same talk. */
@@ -57,7 +64,7 @@ export function stay(push: number): boolean {
 /** Rails and posts hide nobody, as long as the lens isn't in one. */
 const THIN = .35;
 /** Spots on a face that all have to show, across and up from its middle. */
-const FACES = [[0, 0], [0, -.2], [-.28, 0], [.28, 0], [0, .3]], RAY = new THREE.Raycaster();
+const FACES = [[0, 0], [0, -.34], [.15, -.25], [-.15, -.25], [-.28, 0], [.28, 0], [0, .3]], RAY = new THREE.Raycaster();
 /** Everything there is in the room you're in. */
 function things(): THREE.Object3D[] {
   const out: THREE.Object3D[] = [], walk = (o: any): void => { if (!o.visible) return; if (o.isMesh && !o.userData.isOl) out.push(o); o.children.forEach(walk); };
@@ -70,7 +77,7 @@ function room(a: number, dist: number, up: number): number {
   if (R) {
     const w = R.W / 2 - .3, l = R.D / 2 - .3; if (s) d = Math.min(d, ((s > 0 ? R.x + w : R.x - w) - H.x) / s); if (c) d = Math.min(d, ((c > 0 ? R.z + l : R.z - l) - H.z) / c);
     if (up > 2.6) return .6; AT.set(H.x + s * d, H.y + up, H.z + c * d); // and nothing hanging or standing in the way: a lamp, a jar on the counter
-    for (const [x, y] of FACES) { RAY.ray.origin.set(H.x + c * x, H.y + y, H.z - s * x); RAY.ray.direction.copy(AT).sub(RAY.ray.origin); RAY.far = RAY.ray.direction.length(); RAY.ray.direction.normalize(); const hit = RAY.intersectObjects(things(), false)[0]; if (hit) d = Math.min(d, hit.distance - .35); }
+    const all = things(); for (const [x, y] of FACES) { RAY.ray.origin.set(H.x + c * x, H.y + y, H.z - s * x); RAY.ray.direction.copy(AT).sub(RAY.ray.origin); RAY.far = RAY.ray.direction.length(); RAY.ray.direction.normalize(); const hit = RAY.intersectObjects(all, false)[0]; if (hit) d = Math.min(d, hit.distance - .35); }
     return Math.max(.6, d);
   }
   for (let r = .9; r <= d + .01; r += .3) {
@@ -90,27 +97,28 @@ export function talkCam(dt: number): void {
     }
     if (out > 0) {
       out -= dt; if (!view.glide || out <= 0) { out = 0; cam.clearViewOffset(); cam.fov = view.baseFov; cam.updateProjectionMatrix(); return; }
-      const e = ease(out / BACK); cam.fov = view.baseFov + (LAST.fov - view.baseFov) * e; cam.setViewOffset(gW(), gH(), LAST.x * gW() * e, 0, gW(), gH());
+      const e = ease(out / BACK); cam.fov = view.baseFov + (LAST.fov - view.baseFov) * e; cam.setViewOffset(gW(), gH(), LAST.x * gW() * e, LAST.y * gH() * e, gW(), gH());
     }
     return;
   }
   const w = who!, me = game.me!; since += dt; t += dt;
   w.c.head.getWorldPosition(H); w.c.head.getWorldScale(SC); const u = SC.y / SIZE; H.y += FACE * u;
   if (HEAD.distanceTo(H) > 1) { HEAD.copy(H); shot = null; } else HEAD.lerp(H, 1 - Math.exp(-dt * 5)); H.copy(HEAD);
-  const now = $('#bubble').textContent || ''; if (now !== words) { words = now; shot = null; }
-  if (!shot) {
+  if (!shot || (t >= shot.shot.hold && !CALM.matches)) {
     const gap = Math.hypot(me.pos.x - w.pos.x, me.pos.z - w.pos.z), face = opts.face ?? Math.atan2(me.pos.x - w.pos.x, me.pos.z - w.pos.z);
-    shot = choose(last, face, gap, u, gW() / gH(), room); last = shot.shot; t = 0;
+    top = Math.max(.3 * u, crown(w.c.head) - H.y); // a tall hat is filmed from further back, so it fits in too
+    shot = choose(last, face, gap, u * Math.min(1.6, Math.max(1, (top / u + CHIN) / TALL)), gW() / gH(), room); last = shot.shot; t = 0;
   }
   const p = lens(shot, H, u, CALM.matches ? 0 : t); if (!game.indoor) p.y = Math.max(p.y, groundY(p.x, p.z) + .5);
   if (!k) { FROM.p.copy(cam.position); FROM.q.copy(cam.quaternion); view.glide = null; }
-  k = Math.min(1, k + dt / .7); const e = ease(k); // in from the usual view on the first line; after that it cuts
+  k = Math.min(1, k + dt / .7); const e = ease(k); // in from the usual view on the first line; after that it only cuts
   AT.set(p.x, p.y, p.z); Q.setFromRotationMatrix(M.lookAt(AT, H, UP));
   cam.position.lerpVectors(FROM.p, AT, e); cam.quaternion.slerpQuaternions(FROM.q, Q, e); LAST.p.copy(cam.position); LAST.q.copy(cam.quaternion);
   LAST.fov = view.baseFov + (shot.fov - view.baseFov) * e; LAST.x = (.5 - shot.shot.x) * e;
-  cam.fov = LAST.fov; cam.setViewOffset(gW(), gH(), LAST.x * gW(), 0, gW(), gH());
+  LAST.y = slide(Math.hypot(p.x - H.x, p.z - H.z), p.y - H.y, top, shot.fov) * e;
+  cam.fov = LAST.fov; cam.setViewOffset(gW(), gH(), LAST.x * gW(), LAST.y * gH(), gW(), gH());
 }
-const pose = () => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 42, x: 0 }), FROM = pose(), LAST = pose();
+const pose = () => ({ p: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 42, x: 0, y: 0 }), FROM = pose(), LAST = pose();
 
 /** Everyone else who could be standing about. */
 function* others(): Iterable<any> {

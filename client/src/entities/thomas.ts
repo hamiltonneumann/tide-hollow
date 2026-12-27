@@ -31,7 +31,7 @@ import { swimLimit, baseY } from './player';
 import { toggleBag, renderEq, freeSlot, addDrop, renderBag } from '../ui/inventory';
 import { bigTalk, sayOver, says, followStep, namePill, closeChat } from '../ui/chat';
 import type { LocalPlayer, Member, ThomasState } from '../core/types';
-import { closeUp } from '../camera/talkcam';
+import { closeIn, closeUp } from '../camera/talkcam';
 
 /* ---------- Thomas, the island cat ---------- */
 view.camShake=0;
@@ -259,7 +259,7 @@ export function giveFly(ks: any[]){if(!game.thomas||!game.me)return;try{startAct
 export function updateFlies(dt: number){for(let i=flies.length-1;i>=0;i--){const f=flies[i];f.t+=dt;if(f.t<0)continue;const u=Math.min(1,f.t/f.d),e=u*u*(3-2*u);f.sp.visible=true;
  const a=game.thomas!.pos,b=game.me!.pos,ax=a.x+(b.x-a.x)*.18,az=a.z+(b.z-a.z)*.18;
  f.sp.position.set(lerp(ax,b.x,e),lerp(a.y+.7,b.y+.8,e)+Math.sin(u*Math.PI)*.45,lerp(az,b.z,e));
- f.sp.scale.setScalar(u<.15?u/.15*.55:u>.85?.55*(1-(u-.85)/.15*.7):.55+Math.sin(u*Math.PI)*.1);
+ f.sp.scale.setScalar(u<.15?u/.15*.55:u>.85?.55*(1-(u-.85)/.15*.7):.55+Math.sin(u*Math.PI)*.1);if(closeIn())f.sp.scale.multiplyScalar(clamp((f.sp.position.distanceTo(cam.position)-1)/2.4,.001,1));/* it flies right past a close-up's lens */
  if(u>=1){scene.remove(f.sp);f.sp.material.dispose();flies.splice(i,1);puff(b.x,b.z,'#ffe27a',8);tapSound();if(!game.me!.c.act)try{startAct(game.me!.c,'whack',()=>{})}catch(e: any){}}}}
 /* a tutorial or mission talk holds you until it's read: no walking off, no bag or chat over it */
 export function talkOn(){return!!(game.thomas&&game.thomas.talk>0&&game.mode==='play'&&!$('#bubble').classList.contains('hide'))}
