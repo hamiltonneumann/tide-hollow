@@ -6,8 +6,10 @@ import { callTrip, landed, publish } from './sail';
 
 test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); });
 const shot = (p: Page, n: string) => p.screenshot({ path: `test-results/companion-${n}.png` });
+/** Its card, by way of the paw on your picture in the passport. */
+const card = async (p: Page) => { await p.click('#hud .pb.me'); await p.click('#pPaw'); };
 /** Gives them a companion of a kind, well and with nothing on its mind. */
-const pet = async (p: Page, j: string, r: number, more: object = {}) => { await D(p, (D, [j, r, more]) => { const P = D.game.P; P.pet = { k: 'fox', c: 0, n: 'Biscuit', r, j, ...more }; delete P.petHp; delete P.petDown; P.petGo = 9999; }, [j, r, more]); await expect(p.locator('#petChip .gem')).toHaveAttribute('data-r', String(r)); await expect.poll(() => D(p, (D) => D.wild().pals[0]?.on)).toBe(j); };
+const pet = async (p: Page, j: string, r: number, more: object = {}) => { await D(p, (D, [j, r, more]) => { const P = D.game.P; P.pet = { k: 'fox', c: 0, n: 'Biscuit', r, j, ...more }; delete P.petHp; delete P.petDown; P.petGo = 9999; }, [j, r, more]); await expect.poll(() => D(p, (D) => D.wild().pals[0]?.on)).toBe(j); };
 /** Waits until the game has drawn a few frames: until then the action button still says, and does, what it did at the last spot. */
 const settle = (p: Page) => p.evaluate(async () => { for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r)); });
 const trip = (p: Page) => D(p, (D) => D.wild().st as string);
@@ -17,8 +19,8 @@ test('a Scout brings things back and finds places to dig, and a shovel breaks on
   const { page, errors } = await player(browser, 'Digger'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
   await D(page, (D) => { D.game.me.pos.x = 0; D.game.me.pos.z = 6; const P = D.game.P; P.gotKit = true; P.finds = {}; P.coins = 0; P.inv = P.inv.map(() => null); }); await pet(page, 'scout', 2, { nn: true });
   // its card says what it is, and takes a name once
-  await page.click('#petChip'); await expect(page.locator('#mPet .rareTag')).toContainText('Scout'); await page.fill('#petName', 'Pepper'); await shot(page, 'name'); await page.click('#petYes'); await expect(page.locator('#petChip')).toContainText('Pepper');
-  await page.click('#petChip'); await expect(page.locator('#petYes')).toBeVisible(); await expect(page.locator('#petName')).toBeHidden(); await shot(page, 'card'); await page.click('#petYes');
+  await expect(page.locator('#petChip')).toHaveCount(0); await page.click('#hud .pb.me'); await expect(page.locator('#pPaw i')).toHaveAttribute('data-r', '2'); await page.waitForTimeout(600); await shot(page, 'passport'); await page.click('#pPaw'); await expect(page.locator('#mPet .rareTag')).toContainText('Scout'); await page.fill('#petName', 'Pepper'); await shot(page, 'name'); await page.click('#petYes'); expect(await D(page, (D) => D.game.P.pet.n)).toBe('Pepper');
+  await card(page); await expect(page.locator('#mPet h2')).toHaveText('Pepper'); await expect(page.locator('#petYes')).toBeVisible(); await expect(page.locator('#petName')).toBeHidden(); await shot(page, 'card'); await page.click('#petYes');
   // off it goes, and back with something
   const found = () => D(page, (D) => Object.values(D.game.P.finds || {}).reduce((a: number, b: any) => a + b, 0) as number);
   await D(page, (D) => D.sendOff(false)); await expect.poll(() => trip(page), { timeout: 150_000, intervals: [100] }).toBe('back'); await shot(page, 'fetch'); await expect.poll(found, { timeout: 150_000 }).toBe(1);
@@ -34,7 +36,7 @@ test('a Scout brings things back and finds places to dig, and a shovel breaks on
     }).toPass({ timeout: 180_000 }); expect(await found() + await D(page, (D) => D.game.P.coins as number)).toBeGreaterThan(had); expect(await D(page, (D) => D.game.P.inv.includes('spade'))).toBe(n < 1);
   }
   // fainted, with nobody bringing it a fruit: it's gone
-  await D(page, (D) => { D.game.P.fruit = 0; D.game.P.petHp = 0; D.game.P.petDown = 4; }); await expect(page.locator('#petChip')).toHaveClass(/down/); await shot(page, 'fainted'); await expect(page.locator('#petChip')).toHaveCount(0, { timeout: 150_000 }); expect(await D(page, (D) => D.game.P.pet)).toBeNull();
+  await D(page, (D) => { D.game.P.fruit = 0; D.game.P.petHp = 0; D.game.P.petDown = 4; }); await expect(page.locator('#petChip')).toContainText('0:0'); await shot(page, 'fainted'); await expect(page.locator('#petChip')).toHaveCount(0, { timeout: 150_000 }); expect(await D(page, (D) => D.game.P.pet)).toBeNull();
   expect(errors).toEqual([]);
 });
 
@@ -55,8 +57,8 @@ test('in a fight: a Feral one bites who you hit, a Support one heals you, and a 
   await pet(page, 'feral', 0);
   await expect(async () => { await D(page, (D) => { D.game.P.hp = 100; D.game.P.petHp = Math.min(1, D.game.P.petHp ?? 1); D.TUNE.foeDmg = [9, 9]; }); await face(page, 0, 'sword'); await page.keyboard.press('KeyE'); await page.waitForTimeout(500); expect(await D(page, (D) => D.game.P.petDown || 0)).toBeGreaterThan(0); }).toPass({ timeout: 150_000, intervals: [50] });
   // the fruit comes only now: with one in hand, the action button wakes it up before it swings a sword
-  await D(page, (D) => { D.TUNE.foeDmg = [0, 0]; D.game.P.fruit = 2; D.game.P.inv[1] = 'fruit'; D.game.P.hp = 100; D.game.me.pos.set(0, D.game.me.pos.y, 0); }); await expect(page.locator('#petChip')).toHaveClass(/down/); await shot(page, 'down');
+  await D(page, (D) => { D.TUNE.foeDmg = [0, 0]; D.game.P.fruit = 2; D.game.P.inv[1] = 'fruit'; D.game.P.hp = 100; D.game.me.pos.set(0, D.game.me.pos.y, 0); }); await expect(page.locator('#petChip')).toContainText('Biscuit'); await shot(page, 'down');
   await expect(async () => { if (await D(page, (D) => D.game.P.petDown === 0)) return; await D(page, (D) => { const a = D.wild().pals[0]; D.game.P.hp = 100; D.game.me.pos.x = a.x + 1; D.game.me.pos.z = a.z; }); await expect(page.locator('#act')).toContainText('give Biscuit a fruit', { timeout: 4000 }); await page.keyboard.press('KeyE'); await expect.poll(() => D(page, (D) => D.game.P.petDown), { timeout: 4000 }).toBe(0); }).toPass({ timeout: 100_000 });
-  await expect.poll(() => D(page, (D) => [D.game.P.petDown, D.game.P.fruit, D.game.P.petHp > 20].join())).toBe('0,1,true'); await expect(page.locator('#petChip')).not.toHaveClass(/down/);
+  await expect.poll(() => D(page, (D) => [D.game.P.petDown, D.game.P.fruit, D.game.P.petHp > 20].join())).toBe('0,1,true'); await expect(page.locator('#petChip')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
