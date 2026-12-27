@@ -51,3 +51,21 @@ test('what you drop when knocked out waits for you, until you are knocked out ag
   await step(page, `return D.game.T > D.t0 + .5`); expect([await drawn(), await D(page, (D) => !!D.game.P.lost)]).toEqual([false, true]);
   expect(errors).toEqual([]); await ctx.close();
 });
+
+test('a jump attack and an arrow count as hits on the ghost too', async ({ browser }) => {
+  test.setTimeout(400_000);
+  const { page, ctx, errors } = await player(browser, 'Archie'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const yaw = 2.76, ghost = (far: number, wk: string) => D(page, (D, [far, wk, yaw]) => { const P = D.game.P, m = D.game.me; P.inv[0] = 'sword'; P.inv[1] = 'bow'; P.eq = wk; m.yaw = yaw; P.lost = { at: 'home', x: m.pos.x + Math.sin(yaw) * far, y: m.pos.y, z: m.pos.z + Math.cos(yaw) * far, xp: 9, coins: 9 }; }, [far, wk, yaw]);
+  const taken = () => D(page, (D) => D.game.P.lost.hits | 0);
+  await ghost(1.5, 'sword'); await step(page, `if (!D.game.me.c.swD) D.drawSword(); return D.game.me.c.swIn && !D.game.me.c.act && D.lostSeen()`);
+  await D(page, (D) => { const m = D.game.me; m.vy = 8.5; m.jy = .5; }); await step(page, `if (D.game.P.lost.hits) return true; if (D.game.me.jy > .6 && !D.ME.slam) D.swordAttack()`);
+  expect([await taken(), await D(page, (D) => D.ME.move)]).toEqual([1, 4]);
+
+  await step(page, `return !D.game.me.c.act && !(D.game.me.jy > 0)`); await ghost(6, 'bow'); await step(page, `return D.lostSeen() && !D.game.me.c.act`);
+  let pitch = -.05; // a little lower with each shot
+  await expect(async () => {
+    pitch -= .05; await D(page, (D) => { D.ME.en = 100; D.ME.tired = false; }); await page.keyboard.down('KeyE'); await step(page, `D.game.me.yaw = D.view.aimYaw = ${yaw}; D.view.aimPitch = ${pitch}; return D.ME.bowT > .8`); await page.keyboard.up('KeyE');
+    await D(page, (D) => { D.t0 = D.game.T; }); await step(page, `return D.game.T > D.t0 + 1`); const n = await taken(); console.log('aimed', pitch.toFixed(2), 'hits', n); expect(n).toBeGreaterThan(0);
+  }).toPass({ timeout: 120_000 });
+  expect(errors).toEqual([]); await ctx.close();
+});
