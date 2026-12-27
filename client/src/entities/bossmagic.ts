@@ -69,7 +69,9 @@ export const wraps = new Map<string, Wrap>();
 function cocoon(): THREE.Object3D {
   const g = new THREE.Group(), b = new THREE.Mesh(SPH, tm('#f1eef8')); b.position.y = .62; b.scale.set(.5, .68, .46); b.castShadow = true; g.add(b); for (let i = 0; i < 5; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(1, .06, 6, 18), tm('#cfc6e2')), y = -.55 + i * .28, k = Math.sqrt(1 - y * y); r.position.y = .62 + y * .68; r.rotation.set(PI / 2 + (i % 2 ? .18 : -.18), 0, 0); r.scale.set(.51 * k, .47 * k, .6); g.add(r); } addOutline(g); return g;
 }
-export function wrapMe(f: Foe): void { const me = game.me; if (!me || combat.ME.wrap > 0 || combat.ME.ko > 0 || combat.ME.guard || inPeace(me.pos.x, me.pos.z)) return; combat.ME.wrap = QUEEN.wrap; me.c.act = null; say('Wrapped up! Tap to wriggle free'); if (isHost()) ev('wr', f, [1], myId()); else send({ h: [f.i, 1, 1, 0, 0, 0, 'wrap'] }); }
+/** Seconds since getting out in which you can't be wrapped up again, or one web after another could hold you for good. */
+let loose = 0;
+export function wrapMe(f: Foe): void { const me = game.me; if (!me || combat.ME.wrap > 0 || loose > 0 || combat.ME.ko > 0 || combat.ME.guard || inPeace(me.pos.x, me.pos.z)) return; combat.ME.wrap = QUEEN.wrap; me.c.act = null; say('Wrapped up! Tap to wriggle free'); if (isHost()) ev('wr', f, [1], myId()); else send({ h: [f.i, 1, 1, 0, 0, 0, 'wrap'] }); }
 /** A tap while you're wrapped up loosens it. */
 export function wriggle(): void { const ME = combat.ME, me = game.me; if (!(ME.wrap > 0) || !me) return; ME.wrap -= QUEEN.wriggle; me.yaw += (Math.random() - .5) * .5; sfx('swish', .5, 1.8); }
 /** Someone was wrapped up (on) or got out of it, on every screen. */
@@ -79,7 +81,7 @@ export function wrapped(f: Foe, id: string, on: boolean): void {
 }
 function free(f: Foe, id: string): void { if (isHost()) ev('wr', f, [0], id); else send({ h: [f.i, 1, 0, 0, 0, 0, 'free:' + id] }); }
 function wrapTick(dt: number): void {
-  const ME = combat.ME, me = game.me, mine = myId(); ME.wrap = ME.ko > 0 ? 0 : Math.max(0, ME.wrap - dt); const own = wraps.get(mine); if (own && ME.wrap <= 0 && own.sent < performance.now()) { own.sent = performance.now() + 700; free(own.f, mine); }
+  const ME = combat.ME, me = game.me, mine = myId(); ME.wrap = ME.ko > 0 ? 0 : Math.max(0, ME.wrap - dt); loose = ME.wrap > 0 || wraps.has(mine) ? QUEEN.free : Math.max(0, loose - dt); const own = wraps.get(mine); if (own && ME.wrap <= 0 && own.sent < performance.now()) { own.sent = performance.now() + 700; free(own.f, mine); }
   for (const [id, w] of [...wraps]) {
     const o: any = id === mine ? me : (game.bots as any[]).find(b => b.id === id); w.t -= dt; if (!o || w.t <= 0) { scene.remove(w.g); wraps.delete(id); continue; }
     w.g.position.copy(o.pos); w.g.rotation.set(0, o.yaw || 0, sin(game.T * 13) * .05); if (id !== mine && me && visible() && ME.wrap <= 0 && w.sent < performance.now() && cutting(o.pos.x, o.pos.z, 2.3)) { w.sent = performance.now() + 700; free(w.f, id); }
@@ -135,5 +137,5 @@ function barTick(): void {
 export function bossTick(dt: number): void { barTick(); webTick(dt); shotTick(dt); wrapTick(dt); tideTick(dt); zapTick(dt); if (combat.ME.web > 0 && Math.random() < dt * 4 && game.me) addPart(game.me.pos.x, game.me.pos.y + .1, game.me.pos.z, 0, 1, 0, .3, 0xffffff, .8); }
 export function clearBosses(): void {
   for (const w of webs) scene.remove(w.g); for (const s of shots) scene.remove(s.g); for (const w of wraps.values()) scene.remove(w.g); for (const t of tides) scene.remove(t.g); for (const q of zaps) { scene.remove(q.m); if (q.b) scene.remove(q.b); }
-  webs.length = shots.length = tides.length = zaps.length = 0; wraps.clear(); AREA.storm = false; view.big = null; bar?.classList.add('hide'); const ME = combat.ME; ME.web = ME.wrap = ME.wet = 0;
+  webs.length = shots.length = tides.length = zaps.length = 0; wraps.clear(); AREA.storm = false; view.big = null; bar?.classList.add('hide'); const ME = combat.ME; ME.web = ME.wrap = ME.wet = loose = 0;
 }

@@ -26,8 +26,16 @@ export const away = (p: Page, i: number) => D(p, (D, i) => { const f = D.foes[i]
 export const swingUntil = (p: Page, i: number, wk: string, done: () => Promise<boolean>, back = false) => expect(async () => { await face(p, i, wk, back); await expect.poll(() => D(p, (D, wk) => { const c = D.game.me.c; return c.swIn && c.wk === wk && (!c.act || c.act.k !== 'draw'); }, wk)).toBe(true); await face(p, i, wk, back); await p.keyboard.press('KeyE'); await p.waitForTimeout(350); if (await done()) { await away(p, i); return; } expect('still ' + await st(p, i)).toBe('done'); }).toPass({ timeout: 180_000, intervals: [50] });
 export const st = (p: Page, i: number) => D(p, (D, i) => D.foes[i].st as string, i);
 export const shot = (p: Page, n: string) => p.screenshot({ path: `test-results/beasts-${n}.png` });
-/** Runs something every frame in the page until it gives something back. */
-export const frames = (p: Page, fn: (D: Dbg) => unknown, ms = 150_000) => p.evaluate(([f, ms]) => new Promise((done, fail) => { const D = (window as any).thDebug, go = new Function('D', 'return (' + f + ')(D)'), t0 = performance.now(), tick = () => { D.game.P.hp = 100; const r = go(D); if (r) done(r); else if (performance.now() - t0 > (ms as number)) fail(new Error('never happened: ' + f)); else requestAnimationFrame(tick); }; tick(); }), [fn.toString(), ms] as const);
+/** Runs something every frame in the page until it gives something back. It gives up after 45 seconds in the game, not on the clock: GitHub's slowest
+ *  machines fit only about a second of the game into 25 real ones. `ms` is the least real time it gets, and ten minutes the most. */
+export const frames = (p: Page, fn: (D: Dbg) => unknown, ms = 150_000) => p.evaluate(([f, ms]) => new Promise((done, fail) => {
+  const D = (window as any).thDebug, go = new Function('D', 'return (' + f + ')(D)'), t0 = performance.now(), T0 = D.game.T;
+  const tick = () => {
+    D.game.P.hp = 100; const r = go(D), real = performance.now() - t0, inGame = D.game.T - T0; if (r) { done(r); return; }
+    if (real > 600_000 || real > (ms as number) && inGame > 45) { const m = D.game.me; fail(new Error(`never happened in ${inGame.toFixed(1)} game seconds (${(real / 1000).toFixed(0)} real): ${f}\nme ${JSON.stringify({ x: m.pos.x, z: m.pos.z, act: m.c.act?.k, wk: m.c.wk, mode: D.game.mode, wrap: D.ME.wrap, tired: D.ME.tired })}\nfoes ${JSON.stringify(D.foes.map((q: any) => ({ k: q.b?.k, st: q.st, hp: q.hp, x: q.pos.x, z: q.pos.z, act: q.c.act?.k, legs: q.b?.legs, open: q.b?.open })))}`)); return; }
+    requestAnimationFrame(tick);
+  }; tick();
+}), [fn.toString(), ms] as const);
 export const hold = (p: Page, wk: string) => frames(p, new Function('D', `const P = D.game.P, c = D.game.me.c; P.inv[0] = P.eq = '${wk}'; D.ME.en = 100; return c.swIn && c.wk === '${wk}' && !c.act;`) as any);
 /** Stands near one of them, facing it, unhurt and full of energy. Goes in front of what a frames() step does. */
 export const near = (i: number, far: number) => `const f = D.foes[${i}], m = D.game.me, ME = D.ME; ME.en = 100; ME.stun = 0; { const dx = m.pos.x - f.pos.x, dz = m.pos.z - f.pos.z, d = Math.hypot(dx, dz) || 1; if (d > ${far} + .6 || d < ${far} - .8) { m.pos.x = f.pos.x + dx / d * ${far}; m.pos.z = f.pos.z + dz / d * ${far}; } m.yaw = Math.atan2(f.pos.x - m.pos.x, f.pos.z - m.pos.z); }`;

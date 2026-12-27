@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BEASTS, QUAKE, beastDmg, beastFate, grabs, HEAP, isBeast, lampOf, QUEEN, stageOf, MINI, partOf, SACK, type BeastKind } from '../src/core/beasts';
+import { BEASTS, CLOUD, spell, QUAKE, beastDmg, beastFate, grabs, HEAP, isBeast, lampOf, QUEEN, stageOf, MINI, partOf, SACK, type BeastKind } from '../src/core/beasts';
 import { ENEMIES, tidyDoc, tidyFoe, startDoc } from '../src/area/doc';
 import { findOf } from '../src/core/finds';
 
@@ -33,4 +33,13 @@ describe('Rattlebones, Puddlets and Grubbins', () => {
     expect([1500, 1001, 1000, 501, 500, 1].map(h => stageOf(h, 1500))).toEqual([1, 1, 2, 2, 3, 3]);
   });
   it('every one of them can be beaten with any weapon', () => { for (const k of kinds) for (const wk of ['sword', 'katana', 'greatsword', 'cutlass', 'dual', 'dagger', 'bow']) for (const how of ['', 'down', 'stone', 'lit', 'dim'] as const) expect(beastDmg(k, wk, 5, 30, 200, how)).toBeGreaterThan(0); expect(QUAKE.club).toBeGreaterThan(0); });
+});
+
+describe('being dizzy', () => {
+  /** Seconds dizzy at a time, and between times, over a minute in which a cloud reaches you whenever `hit` says so. */
+  const minute = (hit: (t: number) => boolean) => { let left = 0, clear = 0, on: number[] = [], off: number[] = [], run = 0, was = false; for (let t = 0; t < 60; t += .05) { [left, clear] = spell(left, clear, hit(t), CLOUD.dizzy, CLOUD.clear, .05); if (left > 0 !== was) { (was ? on : off).push(run); run = 0; was = !was; } run += .05; } return { on, off: off.slice(1) }; };
+  it('always wears off, even in one cloud after another, and leaves you alone for a while', () => {
+    const { on, off } = minute(() => true); expect(on.length).toBeGreaterThan(5); expect(Math.max(...on)).toBeLessThan(CLOUD.dizzy + .11); expect(Math.min(...off)).toBeGreaterThan(CLOUD.clear - .11);
+  });
+  it('lasts as long as ever after a single cloud, once', () => { const { on } = minute(t => t > 1 && t < 1.2); expect(on).toHaveLength(1); expect(on[0]).toBeCloseTo(CLOUD.dizzy, 0); });
 });
