@@ -19,6 +19,7 @@ import { have, take } from '../town/villagers';
 import { dayOf } from '../core/villagers';
 import { fishPrice } from '../core/fish';
 import { closeModals, openModal } from '../ui/modals';
+import { openPetPass } from '../ui/petpass';
 import { groundKind, rr, sfx, sfxVol } from '../audio/sound';
 import { addPart, puff, toast } from './critters';
 import { moveBy } from './combat';
@@ -233,10 +234,9 @@ function chipTick(): void {
 }
 function petCard(): void {
   const p = myPet(); if (!p) return; const n = speciesOf(p.k)!.n.toLowerCase();
-  const bye = () => ask(`Say goodbye to ${p.n}?`, 'It goes back to the wild, and you can make friends with another animal.', null, ['Stay together', () => {}], ['Say goodbye', goodbye]);
   if (downFor()) return ask(p.n + ' has fainted', `Give it a fruit in the next ${Math.ceil(downFor())} seconds and it wakes up. After that it's gone for good. Trees have fruit: shake one, then stand beside ${p.n}.`, null, null, ['OK', () => {}], p);
-  if (p.nn) ask('Your ' + n, `${does(p)} What will you call it? Its name is for good, so choose well.`, p.n, ['Say goodbye', bye], ['That\'s the one', christen], p); // the window was closed before it had its name
-  else ask(p.n, `Your ${n} follows you everywhere. ${does(p)}`, null, ['Say goodbye', bye], ['Stay together', () => {}], p);
+  if (p.nn) ask('Your ' + n, `${does(p)} What will you call it? Its name is for good, so choose well.`, p.n, null, ['That\'s the one', n => { christen(n); petCard(); }], p); // the window was closed before it had its name
+  else openPetPass(p, goodbye);
 }
 
 /* ---------- each frame ---------- */
