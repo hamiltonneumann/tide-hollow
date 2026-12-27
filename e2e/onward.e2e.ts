@@ -15,11 +15,11 @@ test('in a new world Sam stays put, then takes you on to another world or home, 
   const list = page.locator('#sailList'), ask = async (p: Page) => expect(async () => { await p.keyboard.press('KeyE'); await expect(list).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 60_000 });
   await expect(async () => { await page.keyboard.press('KeyE'); await expect(page.locator('#bubble')).toContainText('Where to next?', { timeout: 2000 }); }).toPass({ timeout: 40_000 });
   await ask(page); expect(await here()).toBe('Left Bay,play,true');
-  await expect(page.locator('html')).toHaveClass(/\btalking\b/); await expect(list.locator('.arow').first()).toContainText(home);
+  await expect(page.locator('html')).toHaveClass(/\btalking\b/); await expect(list.locator('.ans').first()).toContainText(home);
   await expect(list.locator('[data-sail="e2eleft"]')).toHaveCount(0); await page.screenshot({ path: 'test-results/where-next.png' });
   await page.waitForTimeout(400); await page.getByRole('button', { name: 'Stay here' }).click(); await expect(list).toBeHidden(); expect(await here()).toBe('Left Bay,play,true'); // saying no means staying
   await ask(page); await list.locator('[data-sail="e2eright"]').click(); await landed(page, 'Right Bay');
-  await ask(page); await list.locator('.arow.home').click(); await atHome(page);
+  await ask(page); await list.locator('.ans.home').click(); await atHome(page);
   expect(errors).toEqual([]); await ctx.close();
 });
 

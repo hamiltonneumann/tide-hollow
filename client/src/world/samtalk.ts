@@ -3,12 +3,11 @@
 import { game } from '../core/state';
 import { $ } from '../core/util';
 import { bigTalk, namePill } from '../ui/chat';
+import { putAnswers, type Answers } from '../ui/answers';
 import { gibberish, sfx } from '../audio/sound';
 import { sam, samDist } from './ship';
 import { closeUp } from '../camera/talkcam';
 
-/** Answers to pick from under his words, and one beside his name for picking none of them. */
-export interface Answers { list: HTMLElement; none: HTMLElement }
 /** One thing he says. btn: what the action button says, if not "next". run: happens as he says it. pick: he waits for one of these. */
 export interface Page { text: string; btn?: string; run?: () => void; pick?: Answers }
 let pages: Page[] = [], then: () => void = () => {}, since = 0, mapOver = false, stuck = false;
@@ -21,7 +20,7 @@ export function samSay(p: Page[], next: () => void = () => {}, hold = false): vo
 function show(): void {
   const b = $('#bubble'), p = pages[0]; since = performance.now(); p.run?.(); if (!sam || pages[0] !== p) return;
   bigTalk(sam.c); b.innerHTML = ''; b.classList.add('named'); b.append(namePill(sam.name, sam.c.shirt), p.text); b.classList.toggle('more', pages.length > 1 || !!p.btn);
-  b.classList.toggle('pick', !!p.pick); if (p.pick) b.append(p.pick.none, p.pick.list); b.classList.remove('hide'); gibberish(p.text, sam.pos.x, sam.pos.z);
+  if (p.pick) putAnswers(b, p.pick); b.classList.remove('hide'); gibberish(p.text, sam.pos.x, sam.pos.z);
 }
 /** The next line, but not on a stray press left over from fighting. */
 export function turnPage(): void {

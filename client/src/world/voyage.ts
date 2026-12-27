@@ -12,6 +12,7 @@ import { NET } from '../net/room';
 import { myId } from '../town/roles';
 import { closeModals } from '../ui/modals';
 import { ICON } from '../ui/icons';
+import { answerRow, answers } from '../ui/answers';
 import { toast, V } from '../entities/critters';
 import { sfx } from '../audio/sound';
 import { onDeck } from './moor';
@@ -44,24 +45,22 @@ export function sailMsg(m: any): void {
 
 /* ---------- Sailor Sam ---------- */
 const LINES = ['Ahoy! Where shall we sail?', 'The wind is just right. Pick a place!', 'Climb aboard! Where to today?'];
-const el = (tag: string, id: string, cls: string): HTMLElement => { const e = document.createElement(tag); e.id = id; e.className = cls; return e; };
 /** The places he'll take you, picked from beside him while he talks (hamilton 2026-12-27), and the way to stay where you are. */
-const list = el('div', 'sailList', 'exlist'), stay = el('button', 'sailNo', 'btn ghost') as HTMLButtonElement; stay.type = 'button';
-const row = (id: string, title: string, sub: string, cls = '', icon = 'map') => `<button class="arow${cls}" data-sail="${esc(id)}" type="button">${ICON[icon]}<span><b>${esc(title)}</b><small>${esc(sub)}</small></span></button>`;
+const picks = answers('sailList'), { list, none: stay } = picks, COLORS = ['alt', 'leaf', '', 'pink'];
 let listed = '';
 /** Every world but the one you're in. Out in a world, your own island comes first. */
 function showPlaces(): void {
-  stay.textContent = AREA.on ? 'Stay here' : 'Not now'; const home = AREA.on ? row('', game.island?.name || 'Your island', 'Sail home. You keep all you\'ve found.', ' home', 'house') : '';
-  const html = home + places().filter(a => !AREA.on || a.id !== AREA.id).map(a => row(a.id, a.name, a.blurb)).join('') || '<p>No places on my map yet. Check back soon!</p>';
+  stay.ariaLabel = AREA.on ? 'Stay here' : 'Not now'; const home = AREA.on ? answerRow({ icon: ICON.house, title: game.island?.name || 'Your island', sub: 'Sail home. You keep all you\'ve found.', color: 'sun', cls: 'home', attrs: 'data-sail=""' }) : '';
+  const html = home + places().filter(a => !AREA.on || a.id !== AREA.id).map((a, i) => answerRow({ icon: ICON.map, title: a.name, sub: a.blurb, color: COLORS[i % COLORS.length], attrs: `data-sail="${esc(a.id)}"` })).join('') || '<p>No places on my map yet. Check back soon!</p>';
   if (html !== listed) list.innerHTML = listed = html; // the same again leaves it scrolled where it is
 }
-function ask(text: string): void { showPlaces(); samSay([{ text, pick: { list, none: stay } }]); list.scrollTop = 0; void loadPlaces().then(showPlaces); }
+function ask(text: string): void { showPlaces(); samSay([{ text, pick: picks }]); void loadPlaces().then(showPlaces); }
 function talk(): void {
   if (AREA.test) { samSay([{ text: 'That\'s the test sail done. Back to the maker?', btn: 'back to the maker' }], sailHome); return; }
   if (!AREA.on && !trip && !game.hall && !game.P.samPal) { startDuel(() => ask('Where to first?')); return; } // first he makes sure you can fight
   if (!NET.on || NET.away) { samSay([{ text: 'The sea is too quiet for a trip. Adventures need the online game.' }]); return; }
   if (game.hall) { samSay([{ text: 'Let\'s wait until the town meeting is over.' }]); return; }
-  if (AREA.on && !trip) { ask('Where to next? We can stay as long as you like.'); return; }
+  if (AREA.on && !trip) { ask('Where to next? There\'s no rush.'); return; }
   if (!trip) { ask(LINES[Math.floor(Math.random() * LINES.length)] + (game.party.length > 1 ? ' Your friends can hop aboard too.' : '')); return; }
   if (trip.by === myId()) { setSail(); return; }
   samSay([{ text: `We're off to ${trip.title}! Stay aboard, and ${trip.name} will tell me when to go.` }]);
