@@ -108,6 +108,10 @@ function pump(){if($('#custom').classList.contains('hide')&&!document.querySelec
  if(PQ.length)setTimeout(pump,Math.min(250,Math.max(30,(performance.now()-t0)*1.5)));else pqOn=false}
 /** Name plates show a little portrait of the player's real head, making any of the faces in heads.ts. */
 export const headPic=(a: any,kind='n')=>portrait(a,'head',128,false,kind);
+/** Your own face, if it has been drawn before (this visit, or kept on the phone from the last one), or ''. The main menu asks for
+    it this way because drawing one starts a second renderer, which held up signing in by many seconds on a slow machine. */
+export function knownFace(a: any): string{const key=headKey(fixApp({...(a||{})}))+'|head128',kept=store.get<any>('th_face',null),url=PIC[key];
+ if(!url)return kept&&kept.k===key?kept.url:'';if(!kept||kept.k!==key)store.set('th_face',{k:key,url});return url}
 
 /* ---------- the live preview: your islander on the left, on their own little stage ---------- */
 const PV: any={on:false,yaw:0,vel:0,c:null};

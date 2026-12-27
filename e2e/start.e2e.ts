@@ -95,7 +95,7 @@ test('a new player wakes on the beach, meets Thomas, learns to build, and makes 
   await page.screenshot({ path: 'test-results/start-ship.png' });
   // still there after leaving, and nobody wakes on the beach twice
   await page.locator('[data-go="leave"]').first().dispatchEvent('click'); await page.click('#bLeave');
-  await page.locator('#recent button[data-code]').first().click();
+  await page.click('#bPlay');
   await expect(page.locator('#hud')).toBeVisible({ timeout: 150_000 }); await expect(page.locator('#custom')).toBeHidden();
   await expect.poll(async () => (await see(page)).moored).toBe(true);
   expect(errors).toEqual([]); await ctx.close();

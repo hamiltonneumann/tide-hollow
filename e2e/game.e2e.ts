@@ -65,7 +65,7 @@ test('sign up, make an island, play, leave and rejoin', async ({ page }) => {
   await page.locator('#bLeave').click();
   await expect(page.locator('#title')).toBeVisible();
 
-  const recent = page.locator('#recent button:visible').first();
+  await page.click('#bIsles'); const recent = page.locator('#recent button:visible').first();
   await expect(recent).toBeVisible();
   await recent.click();
   await arrive(page);

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { scene, sun, cam } from '../render/scene';
-import { SH, camF } from '../camera/camera';
+import { camF } from '../camera/camera';
 import { WX } from '../world/sky';
 import { WXCS, WXU } from '../world/grid';
 import { Grass } from './grass';
@@ -56,7 +56,7 @@ export function floraTick(dt: number): void {
   FU.uSunCol.value.copy(sun.color).multiplyScalar(sun.intensity);
 
   if (view.focus) center.set(view.focus.x, view.focus.y, view.focus.z);
-  else if (title) { const l = SH.list[SH.i % SH.list.length]; if (l && l.l) center.set(l.l[0], 0, l.l[2]); else center.set(0, 0, 0); } else center.copy(game.me!.pos);
+  else if (title) center.set(0, 0, 0); else center.copy(game.me!.pos);
   FU.uCenter.value.copy(center);
   FU.uRadius.value = title ? q.radius + 6 : q.radius; FU.uThin.value = q.thin;
   FU.uTall.value = title ? 1 : 1 - .72 * (camF.top || 0); // it lies low while you place something, so the grid and outline show
