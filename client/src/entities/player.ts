@@ -1,5 +1,5 @@
 /* The player (phase 2 split from main.ts, code moved verbatim): making your character, moving, swimming, the action button. */
-import { atCounter, openBank } from '../world/bank';
+import { atCounter, bankUI } from '../world/bank';
 import { atHallDoor } from '../world/townhall';
 import * as THREE from 'three';
 import { solidsNear } from '../world/nearby';
@@ -29,7 +29,7 @@ import { findNear, pickFindUp } from '../area/finds';
 import { openModal } from '../ui/modals';
 import { stopEmote } from './emotes';
 import { keys } from '../core/keys';
-import { koHold, moveScale, swordAction, tooTired, aimSteer, climbCost, swimCost, fallHurt, ME, wearBlades, sendLook } from './combat';
+import { dodgeRoll, koHold, moveScale, swordAction, tooTired, aimSteer, climbCost, swimCost, fallHurt, ME, wearBlades, sendLook } from './combat';
 import { knockFruit, eatFruit } from './fruit';
 import { AREA, areaEdge, waterAt } from '../area/state';
 import { climb, dropped, footing, holdY, wall, PULL } from '../area/walk';
@@ -67,6 +67,8 @@ export function jump(){if(!game.me||game.me.hang!=null||game.mode!=='play'||game
  if(AREA.on&&!(game.me.jy>0)&&(game.me.slide||!game.me.up&&wall(game.me.pos.x,game.me.pos.z)))return;/* no footing on a steep slope: this is what let players hop up mountains (hamilton) */
  if(game.me.jy>0){if(game.me.dbl)return;game.me.dbl=true;game.me.vy=8.2;game.me.c.air=0;game.me.c.jst='flip';NET.fx(1,1);return}
  game.me.vy=8.5;game.me.jy=.001;game.me.dbl=false;game.me.c.air=0;game.me.c.jst='kick';stopEmote();NET.fx(1,0)}
+/** Dodge roll, once you have it: on the ground, free to move and out in the open. */
+export function roll(){const me=game.me;if(!me||me.hang!=null||game.mode!=='play'||game.indoor||me.sit||ME.wrap>0||game.P.eq==='camera'||game.hall||missionOn()||riding()||game.mapOpen)return;stopEmote();dodgeRoll()}
 export function resolve(x: number,z: number,r: number){for(const c of solidsNear(x,z)){const dx=x-c.x,dz=z-c.z,d=Math.hypot(dx,dz),m=r+c.r;if(d<m&&d>1e-4){x=c.x+dx/d*m;z=c.z+dz/d*m}}return[x,z]}
 export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hallMe(dt);return}if(rideMe(dt)){target=null;return}if(koHold(dt))return;let mx=0,mz=0;
  if(game.me!.sit){/* seated (hamilton): the walk keys / stick swing the over-the-shoulder camera; only the action button or jump stands you up */
@@ -163,7 +165,7 @@ export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;i
  if(target&&target.mail){openMailbox();return}
  if(target&&target.townhall){enterHome(game.townhall);return}
  if(target&&target.desk){openTown();return}
- if(target&&target.bank){openBank();return}
+ if(target&&target.bank){bankUI.open();return}
  if(target&&target.easel){openFlag();return}
  if(target&&target.board){openBoard();return}
  if(target&&target.stand){standUp();return}

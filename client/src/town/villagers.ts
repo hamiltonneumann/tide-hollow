@@ -1,6 +1,8 @@
 // Villagers (hamilton 2026-12-24): making friends with an area's people, asking them to move to your island, and island life
 // once they have. The rules and what they say are in core/villagers.ts; the island's list is game.civic.folk, kept by the
 // room server, and their houses sit with Thomas's in game.civic.npc.
+import { deskSays } from '../ui/desk';
+import { XP_VILLAGER } from '../core/xp';
 import { tally } from '../save/life';
 import * as THREE from 'three';
 import { game } from '../core/state';
@@ -17,12 +19,12 @@ import { dropChar, slimChar } from '../entities/slim';
 import { catAt, catPath, catStep, planned, turnTo, unlockOutfit, wNow } from '../entities/thomas';
 import { OUTFITS } from '../entities/appearance';
 import { baseY } from '../entities/player';
-import { gainCoins } from '../entities/combat';
+import { earnXP, gainCoins } from '../entities/combat';
 import { BUILDS } from '../entities/character';
 import { addFish, takeFish } from '../entities/fishing';
 import { puff, toast } from '../entities/critters';
 import { gibberish, sfx, tapSound } from '../audio/sound';
-import { isSwim } from '../world/terrain';
+import { groundY, isSwim } from '../world/terrain';
 import { isPermit, saveLocalCivic } from '../world/permits';
 import { isIslander } from '../world/townhall';
 import { fishIcon, fishName, fishOf } from '../core/fish';
@@ -38,6 +40,7 @@ import { bigTalk, namePill, sayOver } from '../ui/chat';
 import { openDelBox } from '../flow/flow';
 import { isAdminMe, myId, renderNpcHomes, srv } from './roles';
 import { joy, present as fly, type Body } from './present';
+import { layoutHall } from './meeting';
 import { roomPlace, villageTick } from './village';
 import { decorRoom } from '../world/rooms';
 import { isHired } from '../area/merc';
@@ -200,7 +203,7 @@ export function befriend(n: LiveNpc, line = '', pop = false): void {
 }
 
 /* ---------- on your island ---------- */
-interface Walker { id: string; v: Villager; look: string; c: any; name: string; app: any; pos: THREE.Vector3; yaw: number; path: any; plan: number; by?: number; lagT: number; col: any; quiet: number; /** in their house, out of sight unless you're in there too */ in: boolean; /** how long they've been trying to get to the door */ way: number }
+interface Walker { id: string; v: Villager; look: string; c: any; name: string; app: any; pos: THREE.Vector3; yaw: number; path: any; plan: number; by?: number; lagT: number; col: any; quiet: number; /** in their house, out of sight unless you're in there too */ in: boolean; /** how long they've been trying to get to the door */ way: number; /** in their seat at a town meeting */ met?: boolean }
 const live = new Map<string, Walker>();
 let isle: any = null, chat: { w: Walker; t: number; line: string } | null = null, planT = 0, asked: Record<string, number> = {}, toldFull = false;
 const lookOf = (v: Villager) => v.name + v.s + JSON.stringify(v.app);
@@ -217,7 +220,7 @@ export function syncVillagers(): void {
   if (game.island.title) return;
   const p = P(), ids = Object.keys(folk), arrived = guests().filter(g => ids.includes(g.id));
   for (const id of p.folkIds || []) if (!ids.includes(id) && p.pals?.[id]) p.pals[id] = { ...p.pals[id], h: 1, no: false }; // they went back to where you met: still friends, but you'd have to win them over again
-  p.folkIds = ids; tally('friends', arrived.length); if (arrived.length) p.guests = guests().filter(g => !ids.includes(g.id)); if (ids.length < FOLK_MAX) toldFull = false; save();
+  p.folkIds = ids; tally('friends', arrived.length); if (arrived.length) earnXP(XP_VILLAGER * arrived.length); if (arrived.length) p.guests = guests().filter(g => !ids.includes(g.id)); if (ids.length < FOLK_MAX) toldFull = false; save();
 }
 /** Those who said yes move in once you're home, one at a time. */
 function bringHome(): void {
@@ -232,7 +235,7 @@ export function onFolk(m: any): void {
     return;
   }
   const v: Villager | null = m.id ? (m.folk || {})[m.id] : null;
-  if (m.folk) { game.civic.folk = m.folk; syncVillagers(); renderNpcHomes(false); }
+  if (m.folk) { game.civic.folk = m.folk; syncVillagers(); renderNpcHomes(false); if (game.hall?.phase === 'meet') layoutHall(); } // a seat for whoever just moved in
   const w = m.id ? live.get(m.id) : null;
   if (m.op === 'in' && v) toast(v.name + ' moved to the island! Pick a spot for their house at the town hall');
   if (m.op === 'job' && v) toast(v.job ? `${v.name} is the island's ${JOB_NAME[v.job].toLowerCase()} now! ` + (!tradeOf(v.job) ? `Find them at the ${v.job === 'bank' ? 'bank' : 'town hall'}` : (game.civic.npc || {})[shopKey(v.id)] ? 'Their shop has been done up to match' : 'Their shop is ready to build: see New Constructions at the town hall') : v.name + ' has no job now');
@@ -323,6 +326,21 @@ function indoors(w: Walker, now: number, dt: number, me: any): boolean {
   w.c.swim = isSwim(w.pos.x, w.pos.z); w.c.swimMove = true; w.pos.y = baseY(w, dt); w.col.x = w.pos.x; w.col.z = w.pos.z; w.c.g.position.copy(w.pos); w.c.g.rotation.y = w.yaw; animChar(w.c, dt, true, .6); return true;
 }
 
+/* ---------- at a town meeting ---------- */
+export const villagerChar = (id: string): any => live.get(id)?.c;
+/** True while they're in their seat (town/meeting.ts hands those out), wherever they were before: walking, at home or at work. */
+function atMeeting(w: Walker, dt: number): boolean {
+  const a = game.hall?.phase === 'meet' && game.hall.at?.[w.id];
+  if (!a) {
+    if (w.met) { w.met = false; w.c.emote = null; w.by = undefined; if (w.pos.x > 900) { w.c.g.visible = false; if (w.path) { const s = catAt(w.path, now0()); w.pos.set(s.x, 0, s.z); w.yaw = s.yaw; } } } // from the hall straight back to their day
+    return false;
+  }
+  const i = game.colliders.indexOf(w.col); if (i >= 0) game.colliders.splice(i, 1);
+  w.met = true; w.in = false; w.way = 0; w.pos.set(a.x, groundY(a.x, a.z), a.z); w.yaw = a.yaw; w.c.swim = false;
+  if (a.stand) w.c.emote = null; else { if (w.c.emote?.k !== 'sit') w.c.emote = { k: 'sit', t: 0 }; w.c.emote.seat = a.seat && a.seat / w.v.s; }
+  w.c.g.visible = true; w.c.g.position.copy(w.pos); w.c.g.rotation.y = w.yaw; animChar(w.c, dt, false, .5); return true;
+}
+
 /* ---------- each frame ---------- */
 export function villagersTick(dt: number): void {
   cardTick();
@@ -336,7 +354,7 @@ export function villagersTick(dt: number): void {
   }
   if (chat && (!me || near(chat.w.pos) > 4.5 || (chat.t += dt) > 14 || game.hall || (game.thomas && game.thomas.talk > 0) || game.P.eq === 'camera')) endTalk();
   for (const w of live.values()) {
-    if (!w.path) continue; if (indoors(w, now, dt, me)) continue; if (!game.colliders.includes(w.col)) game.colliders.push(w.col);
+    if (atMeeting(w, dt) || !w.path) continue; if (indoors(w, now, dt, me)) continue; if (!game.colliders.includes(w.col)) game.colliders.push(w.col);
     const s = catAt(w.path, now), d = me && !game.indoor ? near(w.pos) : 99, talking = chat?.w === w || open?.card.who.c === w.c; let moving = false, spd = .5;
     if (talking || d < 1.9) { w.yaw = turnTo(w.yaw, Math.atan2(me!.pos.x - w.pos.x, me!.pos.z - w.pos.z), dt * 7); w.lagT = 0; }
     else {
@@ -359,7 +377,7 @@ export function villagersTick(dt: number): void {
 /** Whose house the permit in your pockets is for. */
 export const houseFor = (): string => { const h = homeless(); return (h.find(v => v.id === P().vilFor) || h[0])?.id || ''; };
 export function renderVillagers(): void {
-  const list = $('#twVilItems'), all = Object.values(folkOf()); list.replaceChildren(); $('#twVilN').textContent = `${all.length} of ${FOLK_MAX} villagers live here. Meet people while exploring, then invite them. Anyone might say yes, and every heart makes it likelier.`;
+  const list = $('#twVilItems'), all = Object.values(folkOf()); list.replaceChildren(); deskSays(`${all.length} of ${FOLK_MAX} villagers live here. Invite people you meet while exploring. Every heart helps.`);
   for (const v of all) {
     const r = el('div', 'twitem'), b = el('b', '', v.name), acts = el('div', 'vacts'); b.append(hearts(v.h), el('small', 'twsub', (v.job ? JOB_NAME[v.job] + ', ' + person(v.pers).n.toLowerCase() : person(v.pers).n) + (v.given === dayOf(Date.now()) ? ', happy for today' : '')));
     if (!(game.civic.npc || {})[v.id]) {

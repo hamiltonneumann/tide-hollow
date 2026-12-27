@@ -1,6 +1,7 @@
 // What your companion brings home (hamilton 2026-12-26): now and then it runs off with its nose to the ground, and either comes
 // back with a little treasure or finds a place to dig and waits there for you. How often is up to its rarity. The odds are in
 // core/wild.ts. All of it happens in your own game: on a friend's screen your animal stays at your side, and the spot is yours alone.
+import { XP_DIG, xpFind } from '../core/xp';
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { store } from '../save/store';
@@ -19,7 +20,7 @@ import { sfx } from '../audio/sound';
 import { startAct } from './character';
 import { stopEmote } from './emotes';
 import { addPart, puff, toast } from './critters';
-import { fighting, foes, gainCoins, moveBy, popText } from './combat';
+import { earnXP, fighting, foes, gainCoins, moveBy, popText } from './combat';
 import type { Animal } from './animals';
 import { DIG_ODDS, DIGS, dugUp, nextTrip, type Pet, type Species } from '../core/wild';
 
@@ -68,9 +69,9 @@ function wearSpade(): void {
 function unearth(s: Spot): void {
   const got = dugUp(Math.random(), Math.random()), code = got.k ? 't:' + got.k : ''; puff(s.x, s.z, '#8a5a38', 14); puff(s.x, s.z, '#ffd86b', 8); sfx('pop', .9, 1.2);
   if (code && addFind(code)) {
-    const m = findMesh(got.k!); m.position.set(s.x, s.y + .3, s.z); scene.add(m); rises.push({ m, t: 0, y: s.y + .3 }); tally('finds');
+    const m = findMesh(got.k!); m.position.set(s.x, s.y + .3, s.z); scene.add(m); rises.push({ m, t: 0, y: s.y + .3 }); tally('finds'); earnXP(xpFind(findPrice(code)));
     popText(findName(code), s.x, s.y + 2, s.z, 'found'); sfx('blip5', .8); toast('You dug up a rare find: ' + findName(code) + '!');
-  } else { const n = code ? findPrice(code) : got.coins; gainCoins(n); popText('+' + n + ' coins', s.x, s.y + 2, s.z, 'found'); sfx('blip5', .8); toast('You dug up ' + n + ' coins!'); }
+  } else { const n = code ? findPrice(code) : got.coins; gainCoins(n); earnXP(XP_DIG); popText('+' + n + ' coins', s.x, s.y + 2, s.z, 'found'); sfx('blip5', .8); toast('You dug up ' + n + ' coins!'); }
   fill(); wearSpade();
 }
 function spotTick(dt: number): void {
@@ -140,5 +141,5 @@ export function fetchTick(q: Runner, dt: number, stand: Stand): boolean {
 /** It drops what it found at your feet, straight into your pouch. */
 function give(q: Runner, code: string): void {
   const n = findName(code); if (!FIND_BY[code.slice(2)]) return; if (!addFind(code)) { toast(q.p.n + ' brought you something, but you can\'t carry any more of those.'); return; }
-  const me = game.me!; tally('finds'); popText(n, me.pos.x, me.pos.y + 2.2, me.pos.z, 'found'); sfx('blip' + (findPrice(code) >= 30 ? 5 : 2), .8); toast(q.p.n + ' brought you: ' + n + (findPrice(code) >= 30 ? '. A rare find!' : ''));
+  const me = game.me!; tally('finds'); earnXP(xpFind(findPrice(code))); popText(n, me.pos.x, me.pos.y + 2.2, me.pos.z, 'found'); sfx('blip' + (findPrice(code) >= 30 ? 5 : 2), .8); toast(q.p.n + ' brought you: ' + n + (findPrice(code) >= 30 ? '. A rare find!' : ''));
 }

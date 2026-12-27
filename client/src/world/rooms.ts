@@ -30,6 +30,7 @@ import { friends, fmtSeen } from '../ui/passport';
 import { toast } from '../entities/critters';
 import { mapBase, closeMap } from '../ui/islandmap';
 import { openModal, closeModals } from '../ui/modals';
+import { hue, nothing, PICS } from '../ui/cards';
 import { headPic } from '../ui/customizer';
 import { NET } from '../net/room';
 import { setSmile } from '../render/ripples';
@@ -216,7 +217,7 @@ export function savePhotos(){for(;;){if(store.trySet('th_photos',game.photos))re
 export function addPhoto(ph: any){game.photos.unshift({id:'ph'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),t:Date.now(),...ph});if(game.photos.length>PH_MAX)game.photos.length=PH_MAX;savePhotos()}
 game.curPhoto=null;
 game.delArm=false;
-export function openPhotos(){const g=$('#pgrid');g.innerHTML=game.photos.length?game.photos.map((p)=>`<button data-ph="${p.id}" aria-label="Photo${p.from?' from '+esc(p.from):''}"><img src="${p.src}" alt=""></button>`).join(''):'<p class="fempty">No photos yet. Take the camera out of your backpack and tap to snap one.</p>';openModal('mPhotos')}
+export function openPhotos(){const g=$('#pgrid');g.innerHTML=game.photos.length?game.photos.map((p,i)=>`<button data-ph="${p.id}" style="--c:${hue(i)}" aria-label="Photo${p.from?' from '+esc(p.from):''}"><img src="${p.src}" alt=""></button>`).join(''):nothing(PICS.photos,'No photos yet. Take the camera out of your backpack and tap to snap one.');openModal('mPhotos')}
 $('#pgrid').addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('[data-ph]');if(b)openPhoto(b.dataset.ph!)});
 export function openPhoto(id: string){game.curPhoto=game.photos.find((p)=>p.id===id);if(!game.curPhoto)return;game.delArm=false;$('#phDel').textContent='Delete';$<HTMLImageElement>('#phImg').src=game.curPhoto.src;
  $('#phFrom').classList.toggle('hide',!game.curPhoto.from);$('#phFrom').textContent=game.curPhoto.from?'From '+game.curPhoto.from:'';
@@ -237,8 +238,8 @@ $('#phSave').onclick=async()=>{if(!game.curPhoto)return;const d=new Date(game.cu
  catch(e: any){toast('Could not save. Press and hold the photo to save it instead.')}};
 $('#phDel').onclick=()=>{if(!game.curPhoto)return;if(!game.delArm){game.delArm=true;$('#phDel').textContent='Tap again to delete';return}game.photos=game.photos.filter((p)=>p!==game.curPhoto);savePhotos();game.curPhoto=null;toast('Photo deleted');openPhotos()};
 $('#phSend').onclick=()=>{if(!game.curPhoto)return;const fl=friends();
- $('#sendList').innerHTML=`<button class="btn ghost frow" data-to="thomas"><div class="av cat"></div><div class="fi"><span class="fn">Thomas</span><span class="fh">The island cat</span></div></button>`+
-  (fl.length?fl.map((f)=>{const a=fixApp({...(f.app||{})});return`<button class="btn ghost frow" data-to="${esc(f.id)}"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="fi"><span class="fn">${esc(f.name)}</span><span class="fh">${esc(f.home||'')}</span></div></button>`}).join('')
+ $('#sendList').innerHTML=`<button class="frow" style="--c:#ffad5a" data-to="thomas"><div class="av cat"></div><div class="fi"><span class="fn">Thomas</span><span class="fh">The island cat</span></div></button>`+
+  (fl.length?fl.map((f,i)=>{const a=fixApp({...(f.app||{})});return`<button class="frow" style="--c:${hue(i+2)}" data-to="${esc(f.id)}"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="fi"><span class="fn">${esc(f.name)}</span><span class="fh">${esc(f.home||'')}</span></div></button>`}).join('')
   :'<p class="fempty">Add friends from their passport to send them photos too.</p>');openModal('mSend')};
 $('#sendList').addEventListener('click',async e=>{const b=(e.target as Element).closest<HTMLButtonElement>('[data-to]');if(!b||!game.curPhoto||b.disabled)return;const to=b.dataset.to;
  if(to==='thomas'){game.P.thomasMail=(game.P.thomasMail|0)+1;save('mail thomas',true);closeModals();toast('Sent to Thomas! Say hi to him next time.');return}
@@ -266,12 +267,12 @@ export function updateMailbox(dt: number){if(!mailbox)return;const on=game.mailN
  if(game.mode==='play'){mailT-=dt;if(mailT<=0)checkMail()}}
 export async function checkMail(){mailT=45;if(!NET.on||!NET.token)return;try{const d=await NET.api('/api/mail/count',{token:NET.token});game.mailN=d.n|0;}catch(e: any){}}
 export async function openMailbox(){const L: any=$('#mailList');openModal('mMail');
- if(!NET.on||!NET.token){L.innerHTML='<p class="fempty">No mail right now. (In the offline demo, mail can\'t arrive.)</p>';return}
- L.innerHTML='<p class="fempty">Opening the mailbox…</p>';
- try{const d=await NET.api('/api/mail/list',{token:NET.token});const items=(d.items||[]).sort((a: any,b: any)=>b.t-a.t);game.mailN=items.length;renderMail(items)}catch(e: any){L.innerHTML='<p class="fempty">The mailbox is stuck. Try again in a moment.</p>'}}
+ if(!NET.on||!NET.token){L.innerHTML=nothing(PICS.mail,'No mail right now. (In the offline demo, mail can\'t arrive.)');return}
+ L.innerHTML=nothing(PICS.mail,'Opening the mailbox…');
+ try{const d=await NET.api('/api/mail/list',{token:NET.token});const items=(d.items||[]).sort((a: any,b: any)=>b.t-a.t);game.mailN=items.length;renderMail(items)}catch(e: any){L.innerHTML=nothing(PICS.mail,'The mailbox is stuck. Try again in a moment.')}}
 export function renderMail(items: any[]){const L: any=$('#mailList');L._items=items;
- L.innerHTML=items.length?items.map((m: any)=>`<div class="mrow"><div class="th"><img src="${m.img}" alt=""></div><div class="mi">Photo from ${esc(m.fromName||'a friend')}<small>${esc(fmtSeen(m.t))}</small></div><button class="btn alt" data-keep="${esc(m.id)}">Keep</button><button class="btn ghost" data-drop="${esc(m.id)}">Discard</button></div>`).join('')
-  :'<p class="fempty">No mail right now. Photos your friends send you will show up here.</p>'}
+ L.innerHTML=items.length?items.map((m: any,i: number)=>`<div class="mrow" style="--c:${hue(i+2)}"><div class="th"><img src="${m.img}" alt=""></div><div class="mi">From ${esc(m.fromName||'a friend')}<small>${esc(fmtSeen(m.t))}</small></div><div class="mb"><button class="btn ghost" data-drop="${esc(m.id)}">Discard</button><button class="btn leaf" data-keep="${esc(m.id)}">Keep</button></div></div>`).join('')
+  :nothing(PICS.mail,'No mail right now. Photos your friends send you will show up here.')}
 $('#mailList').addEventListener('click',async e=>{const b=(e.target as Element).closest<HTMLButtonElement>('[data-keep],[data-drop]');if(!b)return;const L: any=$('#mailList'),id=b.dataset.keep||b.dataset.drop,m=(L._items||[]).find((x: any)=>x.id===id);if(!m)return;
  b.disabled=true;try{await NET.api('/api/mail/take',{token:NET.token,id});if(b.dataset.keep){addPhoto({src:m.img,from:m.fromName||'a friend'});toast('Saved to Photos')}else toast('Discarded');
   L._items=L._items.filter((x: any)=>x!==m);game.mailN=L._items.length;renderMail(L._items)}catch(err: any){b.disabled=false;toast('Could not reach the mailbox: '+err.message)}});

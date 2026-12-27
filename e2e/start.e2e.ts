@@ -77,7 +77,7 @@ test('a new player wakes on the beach, meets Thomas, learns to build, and makes 
   const at = (x: number, z: number) => page.evaluate(([x, z]) => { const m = (window as any).thDebug.game.me; m.pos.x = x; m.pos.z = z; m.wx = m.wz = 0; }, [x, z]), indoor = () => page.evaluate(() => !!(window as any).thDebug.game.indoor);
   await expect(async () => { if (!await indoor()) { await at(hx, hz + 3.4); await page.waitForTimeout(300); await page.keyboard.press('KeyE'); } await expect.poll(indoor, { timeout: 10_000 }).toBe(true); }).toPass({ timeout: 120_000 });
   await expect(async () => { await at(1200 + 4.9, .2); await page.waitForTimeout(300); await page.keyboard.press('KeyE'); await expect(page.locator('#mTown')).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 120_000 });
-  await page.click('#twPermits'); await page.click('#mTown [data-take=path]'); await page.locator('#mTown [data-close]').click();
+  await expect(page.locator('#twTitle')).toHaveText('Thomas, town clerk'); /* until a villager has the job */ await page.click('#twPermits'); await page.click('#mTown [data-pick=path]'); await page.click('#mTown [data-take=path]'); await page.locator('#mTown [data-close]').click();
   await expect(async () => { if (await indoor()) await at(1200, 6.4); await expect.poll(indoor, { timeout: 10_000 }).toBe(false); }).toPass({ timeout: 120_000 });
   await hold(page, 'path');
   await page.waitForTimeout(1500);
@@ -95,7 +95,7 @@ test('a new player wakes on the beach, meets Thomas, learns to build, and makes 
   await page.screenshot({ path: 'test-results/start-ship.png' });
   // still there after leaving, and nobody wakes on the beach twice
   await page.locator('[data-go="leave"]').first().dispatchEvent('click'); await page.click('#bLeave');
-  await page.locator('#recent button[data-code]').first().click();
+  await page.click('#bPlay');
   await expect(page.locator('#hud')).toBeVisible({ timeout: 150_000 }); await expect(page.locator('#custom')).toBeHidden();
   await expect.poll(async () => (await see(page)).moored).toBe(true);
   expect(errors).toEqual([]); await ctx.close();
@@ -150,7 +150,7 @@ test('Sailor Sam teaches you on every new island, even if he has taught you on a
   await stand(page, 'deck'); const says = page.locator('#bubble');
   await expect(async () => { await page.keyboard.press('KeyE'); await expect(says.locator('.snm')).toHaveText('Sailor Sam', { timeout: 2000 }); }).toPass({ timeout: 120_000 });
   await expect(async () => { if (!(await says.textContent())!.includes('duel me')) await page.keyboard.press('KeyE'); await expect(says).toContainText('duel me', { timeout: 1000 }); }).toPass({ timeout: 60_000 });
-  await expect(page.locator('#mSail')).toBeHidden(); expect(await page.evaluate(() => (window as any).thDebug.game.P.inv.includes('cutlass'))).toBe(true);
+  await expect(page.locator('#sailList')).toBeHidden(); expect(await page.evaluate(() => (window as any).thDebug.game.P.inv.includes('cutlass'))).toBe(true);
   expect(errors).toEqual([]); await ctx.close();
 });
 

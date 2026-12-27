@@ -2,17 +2,28 @@
 // the day/night cycle in main.ts still changes the lights' colours and intensities as time passes.
 import * as THREE from 'three';
 
-// Soft shadows from 4 looks at the shadow map for every dot on the screen instead of three.js's 16, blended the same way:
-// the edge is a few centimetres crisper, and it was the most expensive thing the ground and the grass did.
+// Soft shadows: each dot on the screen blends the 3 x 3 patch of the shadow map around it, so an edge melts over about 7 cm with no
+// stair steps, and slides instead of ticking over from one square to the next as someone walks. Shadows are the most expensive
+// thing the ground and the grass do, so it looks at the middle and the corners first: where those 5 agree (nearly everywhere)
+// that's the answer, and only the edges pay for the other 4. three.js's own version always takes 16.
 { const S = THREE.ShaderChunk as Record<string, string>, k = 'shadowmap_pars_fragment', a = S[k].indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )'), b = S[k].indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', a);
   if (a > 0 && b > a) S[k] = S[k].slice(0, a) + `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
-      vec2 texelSize = vec2( 1.0 ) / shadowMapSize;
-      vec2 uv = shadowCoord.xy;
-      vec2 f = fract( uv * shadowMapSize + 0.5 );
-      uv -= f * texelSize;
-      shadow = mix(
-        mix( texture2DCompare( shadowMap, uv, shadowCoord.z ), texture2DCompare( shadowMap, uv + vec2( texelSize.x, 0.0 ), shadowCoord.z ), f.x ),
-        mix( texture2DCompare( shadowMap, uv + vec2( 0.0, texelSize.y ), shadowCoord.z ), texture2DCompare( shadowMap, uv + texelSize, shadowCoord.z ), f.x ), f.y );
+      vec2 texel = vec2( 1.0 ) / shadowMapSize;
+      vec2 at = shadowCoord.xy * shadowMapSize;
+      vec2 f = fract( at ) - 0.5;
+      vec2 uv = ( floor( at ) + 0.5 ) * texel;
+      #define SHADOW_AT( x, y ) texture2DCompare( shadowMap, uv + vec2( x, y ) * texel, shadowCoord.z )
+      float mid = SHADOW_AT( 0.0, 0.0 );
+      vec4 corner = vec4( SHADOW_AT( -1.0, -1.0 ), SHADOW_AT( 1.0, -1.0 ), SHADOW_AT( -1.0, 1.0 ), SHADOW_AT( 1.0, 1.0 ) );
+      float lit = mid + dot( corner, vec4( 1.0 ) );
+      if ( lit < 0.5 || lit > 4.5 ) shadow = mid;
+      else {
+        vec2 lo = 0.5 * ( 0.5 - f ) * ( 0.5 - f ), hi = 0.5 * ( 0.5 + f ) * ( 0.5 + f ), c = 1.0 - lo - hi;
+        shadow = mid * c.x * c.y + dot( corner, vec4( lo.x * lo.y, hi.x * lo.y, lo.x * hi.y, hi.x * hi.y ) )
+          + ( SHADOW_AT( -1.0, 0.0 ) * lo.x + SHADOW_AT( 1.0, 0.0 ) * hi.x ) * c.y
+          + ( SHADOW_AT( 0.0, -1.0 ) * lo.y + SHADOW_AT( 0.0, 1.0 ) * hi.y ) * c.x;
+      }
+      #undef SHADOW_AT
     ` + S[k].slice(b); }
 
 // Toon shading keeps the side of a thing that faces away from the sun nearly as bright as its sunny side, so a shadow it throws
@@ -40,15 +51,26 @@ export interface Stage {
 export function createStage(canvas: HTMLCanvasElement, pixelRatio: number): Stage {
   const R = new THREE.WebGLRenderer({ canvas, antialias: true });
   R.setPixelRatio(pixelRatio); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
-  R.shadowMap.autoUpdate = false; // the loop in main.ts asks for new shadows every other frame
+  R.shadowMap.autoUpdate = false; // the loop in main.ts asks for new shadows (every frame, unless the phone can't keep up)
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8fe3ff); scene.fog = new THREE.Fog(0x8fe3ff, 70, 170);
   const cam = new THREE.PerspectiveCamera(42, 1, .1, 500);
   const hemi = new THREE.HemisphereLight(0xfff4e0, 0x6fb6c8, .78); scene.add(hemi);
   const lamp = new THREE.PointLight(0xffcf8a, 0, 10, 1.6); scene.add(lamp);
-  const sun = new THREE.DirectionalLight(0xfff0d0, .82); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+  const sun = new THREE.DirectionalLight(0xfff0d0, .82); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); // about 2 cm to a square
   Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 90 }); sun.shadow.bias = -.0008; sun.shadow.normalBias = 1.2; // metres, see above
   scene.add(sun, sun.target);
   return { R, scene, cam, hemi, lamp, sun };
+}
+
+const across = new THREE.Vector3(), along = new THREE.Vector3(), toSun = new THREE.Vector3();
+/** Points the sun, and the square of ground its shadows cover, at a spot. The square only ever moves by whole squares of the shadow
+ *  map as the sun sees them, so the shadows of things standing still are drawn the same each time and don't shimmer as you walk. */
+export function aimSun(sun: THREE.DirectionalLight, x: number, y: number, z: number, dir: readonly number[]): void {
+  const c = sun.shadow.camera as THREE.OrthographicCamera, size = (c.right - c.left) / sun.shadow.mapSize.x, at = sun.target.position.set(x, y, z);
+  toSun.set(dir[0], dir[1], dir[2]).normalize(); across.crossVectors(c.up, toSun).normalize(); along.crossVectors(toSun, across);
+  const u = at.dot(across), v = at.dot(along);
+  at.addScaledVector(across, Math.round(u / size) * size - u).addScaledVector(along, Math.round(v / size) * size - v);
+  sun.position.set(at.x + dir[0], at.y + dir[1], at.z + dir[2]);
 }
 
 /** The game's one stage, filled in by initStage at start-up so any module can reach the camera or scene. */

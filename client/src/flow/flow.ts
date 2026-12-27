@@ -5,16 +5,17 @@ import { sticks } from '../core/input';
 import { game } from '../core/state';
 import { checkMail } from '../world/rooms';
 import { loadTitleTown, loadIsland, enter } from './titletown';
-import { shotsMake } from '../camera/camera';
+import { showCrew } from '../world/crew';
+import { knownFace } from '../ui/customizer';
 import { store } from '../save/store';
 import { islandName } from '../world/names';
-import { INV_N, giveSword } from '../save/profile';
+import { INV_ALL, giveSword } from '../save/profile';
 import { refreshHPMax } from '../ui/traits';
 import { DB } from '../save/db';
 import { toggleEmotes } from '../entities/emotes';
 import { renderHUD } from '../net/party';
 import { cancelPlacing, startPlacing } from '../world/signs';
-import { WEAR_DEF } from '../entities/appearance';
+import { WEAR_DEF, closet } from '../entities/appearance';
 import { toggleBag, renderEq, renderBag, renderBagIcon, clearBagDrag } from '../ui/inventory';
 import { says } from '../ui/chat';
 import { toast } from '../entities/critters';
@@ -40,15 +41,22 @@ export function verCheck(){if(!NET.on||!MY_VER)return;fetch('/?vc='+Date.now(),{
 setInterval(verCheck,5*60000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')verCheck()});
 export function showTitle(){game.mode='title';clearIntro();titleShown();setTimeout(verCheck,300);rowFree();hideGameUI();$('#title').classList.remove('hide');$('#gid').textContent=NET.on?'':'(offline demo)';
- if(!game.island){if(!loadTitleTown())loadIsland({code:'DEMO',name:'',seed:hash('demo'+Date.now()%7),items:[],title:true},true);shotsMake()}
- ['#tNew','#tJoin','#tAcct'].forEach(s=>$(s).classList.add('hide'));
- if(!signedIn())return showAcct();
- $('#tMain').classList.remove('hide');$('#acctName').textContent=game.P.username;
+ if(!game.island){if(!loadTitleTown())loadIsland({code:'DEMO',name:'',seed:hash('demo'+Date.now()%7),items:[],title:true},true)}
+ const inn=signedIn();$('#bMe').classList.toggle('hide',!inn);for(const id of['#bPlay','#bIsles','#bNew','#bJoin'])$(id).classList.toggle('hide',!inn);panel(null);
+ if(!inn){showAcct();return showCrew()}
+ $('#acctName').textContent=$('#meName').textContent=game.P.username;const face=knownFace(game.P.app);$('#bMe').classList.toggle('noface',!face);if(face)$<HTMLImageElement>('#meFace').src=face;
  const all=DB.islands(),mine=Object.values(all).sort((a,b)=>(b.last||b.created)-(a.last||a.created)).slice(0,4);
- $('#recentWrap').classList.toggle('hide',!mine.length);$('#recent').innerHTML=mine.map(i=>`<div class="irow"><button data-code="${esc(i.code)}"><span>${esc(i.name)}</span><small class="live" data-live="${esc(i.code)}">${NET.on?'–':'0'}/4</small></button><button class="idel" data-del="${esc(i.code)}" aria-label="Delete ${esc(i.name)}" title="Delete">${TRASH_SVG}</button></div>`).join('');liveCounts(mine.map(i=>i.code))}
+ const last=mine[0];$('#bPlay').classList.toggle('hide',!last);$('#bIsles').classList.toggle('hide',!last);if(last){$('#playName').textContent=last.name;$('#playInfo').textContent='Keep playing';$('#bPlay').dataset.code=last.code}
+ $('#recent').innerHTML=mine.map(i=>`<div class="irow"><button data-code="${esc(i.code)}"><span>${esc(i.name)}</span><small class="live" data-live="${esc(i.code)}">${NET.on?'–':'0'}/4</small></button><button class="idel" data-del="${esc(i.code)}" aria-label="Delete ${esc(i.name)}" title="Delete">${TRASH_SVG}</button></div>`).join('');liveCounts(mine.map(i=>i.code));showCrew()}
+/* the menu's buttons, or one card in their place */
+const PANELS=['recentWrap','tNew','tJoin','tAcct','tMe'];
+export function panel(id: string|null){for(const p of PANELS)$('#'+p).classList.toggle('hide',p!==id);$('#tcard').classList.toggle('hide',!id);$('#signs').classList.toggle('hide',!!id)}
+/** After an island leaves the list: back to the list, if there's any of it left. */
+function showIsles(){showTitle();if(signedIn()&&$('#recent').childElementCount)panel('recentWrap')}
 export const TRASH_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 13h9l1-13M10 11v6M14 11v6"/></svg>';
 /* how many players are on each island right now */
-export async function liveCounts(codes: string | any[]){if(!NET.on||!codes.length)return;try{const r=await NET.api('/api/islands/live',{codes});for(const c of codes){const el=document.querySelector(`[data-live="${c}"]`);if(el)el.textContent=(r.live[c]|0)+'/'+(r.max||4)}}catch(e: any){}}
+export async function liveCounts(codes: string | any[]){if(!NET.on||!codes.length)return;try{const r=await NET.api('/api/islands/live',{codes});for(const c of codes){const el=document.querySelector(`[data-live="${c}"]`);if(el)el.textContent=(r.live[c]|0)+'/'+(r.max||4)}
+ const n=r.live[$('#bPlay').dataset.code||'']|0;$('#playInfo').textContent='Keep playing'+(n?'. '+n+(n>1?' people are':' person is')+' there now':'')}catch(e: any){}}
 /* trash: your own island is deleted for everyone (kept in an admin-only archive); someone else's just leaves your list */
 game.delCode=null;
 game.delFn=null;
@@ -64,11 +72,11 @@ $('#dGo').onclick=async()=>{if(deleting)return;if(game.delFn){const f=game.delFn
  if(own&&NET.on){$('#dErr').textContent='';delBusy(i.name);const seen=new Promise(r=>setTimeout(r,600));/* long enough to read, however quick the answer */
   try{await NET.api('/api/island/'+encodeURIComponent(code)+'/delete',{token:NET.token});await seen;delBusy(null)}catch(e: any){await seen;delBusy(null);$('#dGo').textContent='Try again';haptic();
   if(!signedIn())return closeModals();
-  if(e.message==='not_mayor'){DB.dropIsland(code);closeModals();toast('Only the mayor can delete '+i.name+'. It\'s off your list.');return showTitle()}
+  if(e.message==='not_mayor'){DB.dropIsland(code);closeModals();toast('Only the mayor can delete '+i.name+'. It\'s off your list.');return showIsles()}
   $('#dErr').textContent=e.message==='sheet_update_needed'?'Deleting islands isn\'t switched on yet. Try again later.':'Could not delete it: '+e.message;return}}
- DB.dropIsland(code);game.delCode=null;closeModals();haptic();toast(own?i.name+' was deleted':i.name+' is off your list');showTitle()};
+ DB.dropIsland(code);game.delCode=null;closeModals();haptic();toast(own?i.name+' was deleted':i.name+' is off your list');showIsles()};
 // Account first: nobody reaches the island menu without one.
-export function showAcct(){$('#tMain').classList.add('hide');$('#tAcct').classList.remove('hide');$('#aErr').textContent='';
+export function showAcct(){panel('tAcct');$('#aErr').textContent='';
  const google=NET.on&&NET.gcid&&!NET.token;
  $('#gWrap').classList.toggle('hide',!google);$('#aNameWrap').classList.toggle('hide',!!google);
  $('#aTitle').textContent=NET.token?'Pick a username':'Create your account';
@@ -91,14 +99,18 @@ $<HTMLButtonElement>('#bAcct').onclick=async()=>{const u=$<HTMLInputElement>('#a
 $('#bOut').onclick=()=>{NET.signOut();showTitle()};
 /* loading an island: one tap only, and the button says Rowing… until you're there (hamilton) */
 export let rowing=false;
-export function rowLock(b: any){rowing=true;b.dataset.txt=b.dataset.txt||b.innerHTML;b.classList.add('rowing');b.innerHTML='<span>Rowing…</span>';$$<HTMLButtonElement>('#recent button,#bGo').forEach(x=>x.disabled=true)}
-export function rowFree(){rowing=false;$$<HTMLButtonElement>('#recent button,#bGo').forEach(x=>{x.disabled=false;x.classList.remove('rowing');if(x.dataset.txt){x.innerHTML=x.dataset.txt;x.removeAttribute('data-txt')}})}
+export function rowLock(b: any){rowing=true;b.dataset.txt=b.dataset.txt||b.innerHTML;b.classList.add('rowing');b.innerHTML='<span>Rowing…</span>';$$<HTMLButtonElement>('#recent button,#bGo,#signs button').forEach(x=>x.disabled=true)}
+export function rowFree(){rowing=false;$$<HTMLButtonElement>('#recent button,#bGo,#signs button').forEach(x=>{x.disabled=false;x.classList.remove('rowing');if(x.dataset.txt){x.innerHTML=x.dataset.txt;x.removeAttribute('data-txt')}})}
 export function rowGo(b: HTMLElement,fn: ((value: void) => void | PromiseLike<void>) | null | undefined){if(rowing)return;rowLock(b);Promise.resolve().then(fn).catch(()=>{}).finally(()=>{if(game.mode==='title'&&!NET.ws)rowFree();else setTimeout(()=>{if(game.mode==='title')rowFree()},6000)})}
-$('#recent').addEventListener('click',e=>{if(rowing)return;const d=(e.target as Element).closest<HTMLElement>('[data-del]');if(d){askDelete(d.dataset.del!);return}const b=(e.target as Element).closest<HTMLElement>('[data-code]');if(!b)return;const c=b.dataset.code!;rowGo(b,()=>NET.on?joinOnline(c):enter(DB.getIsland(c),false))});
-$('#bNew').onclick=()=>{$('#tMain').classList.add('hide');$('#tNew').classList.remove('hide');$<HTMLInputElement>('#iName').value=islandName(Math.random)};
+const row=(b: HTMLElement)=>{const c=b.dataset.code!;rowGo(b,()=>NET.on?joinOnline(c):enter(DB.getIsland(c),false))};
+$('#bPlay').onclick=()=>row($('#bPlay'));
+$('#bIsles').onclick=()=>{panel('recentWrap');liveCounts([...$$('#recent [data-live]')].map(e=>e.dataset.live!))};
+$('#bMe').onclick=()=>panel($('#tMe').classList.contains('hide')?'tMe':null);
+$('#recent').addEventListener('click',e=>{if(rowing)return;const d=(e.target as Element).closest<HTMLElement>('[data-del]');if(d){askDelete(d.dataset.del!);return}const b=(e.target as Element).closest<HTMLElement>('[data-code]');if(b)row(b)});
+$('#bNew').onclick=()=>{panel('tNew');$<HTMLInputElement>('#iName').value=islandName(Math.random)};
 $('#bDice').onclick=()=>{$<HTMLInputElement>('#iName').value=islandName(Math.random)};
-$('#bJoin').onclick=()=>{$('#tMain').classList.add('hide');$('#tJoin').classList.remove('hide');$('#cErr').textContent='';$<HTMLInputElement>('#iCode').value=''};
-$$('[data-back]').forEach(b=>b.onclick=()=>{['#tNew','#tJoin'].forEach(s=>$(s).classList.add('hide'));$('#tMain').classList.remove('hide')});
+$('#bJoin').onclick=()=>{panel('tJoin');$('#cErr').textContent='';$<HTMLInputElement>('#iCode').value=''};
+$$('[data-back]').forEach(b=>b.onclick=()=>panel(null));
 $<HTMLButtonElement>('#bCreate').onclick=async()=>{const n=$<HTMLInputElement>('#iName').value.trim().slice(0,20)||islandName(Math.random);
  if(!NET.on)return enter(DB.createIsland(n,game.P.id),false);
  const b=$<HTMLButtonElement>('#bCreate');b.disabled=true;b.textContent='Setting sail…';
@@ -111,14 +123,14 @@ $('#bGo').onclick=()=>{const code=$<HTMLInputElement>('#iCode').value;if(!/^[A-Z
  if(!is){const r=mulberry(hash(code));is={code,name:islandName(r),seed:hash(code),owner:'remote',created:Date.now(),items:[],remote:true};DB.putIsland(is)}
  else if(is.owner===game.P.id)join=false;enter(is,join)};
 /* each island has its own kit: arriving somewhere new means empty pockets, rank 0, no coins and meeting Thomas again; only your looks come with you */
-export const KIT_KEYS: (keyof Kit)[]=['inv','pack','packInv','eq','metThomas','gotKit','thomasQ','newI','gotSword','cls','level','xp','tr','hp','hpMax','coins','fruit','fish','finds','up','wear','keys','ward','wNew','gotSuit','samDay','samPal','pals','guests','folkIds','vilFor','shopFor','shopV'];/* clothes you've found belong to the island too (hamilton) */
+export const KIT_KEYS: (keyof Kit)[]=['inv','pack','packInv','petBag','eq','metThomas','gotKit','thomasQ','newI','gotSword','cls','level','xp','tr','hp','hpMax','coins','fruit','fish','finds','up','wear','keys','ward','wNew','gotSuit','samDay','samPal','pals','guests','folkIds','vilFor','shopFor','shopV'];/* clothes you've found belong to the island too (hamilton) */
 /* first: the island has never seen you, so a rank that came with your account doesn't count here either */
 export function switchKit(code: string,first=false){if(!code||game.P.kitCode===code)return;game.P.kits=game.P.kits||{};
  if(game.P.kitCode){const k: Record<string, any>={};for(const n of KIT_KEYS)k[n]=game.P[n]===undefined?null:JSON.parse(JSON.stringify(game.P[n]));game.P.kits[game.P.kitCode]=k}
  const k=game.P.kitCode?game.P.kits[code]:null;/* first time after this update: what you're carrying stays with the island you're on now */
- if(game.P.kitCode){if(k)for(const n of KIT_KEYS)(game.P as Record<keyof Kit, unknown>)[n]=k[n];else{game.P.level=undefined as any;/* rank, money and the rest start over just below */game.P.samPal=false;game.P.inv=Array(INV_N).fill(null);game.P.pack=null;game.P.packInv=null;game.P.eq=null;game.P.up={};game.P.wear={};game.P.keys={};game.P.metThomas=false;game.P.gotKit=false;game.P.thomasQ=[];game.P.gotSword=false;game.P.cls=null;game.P.ward={};game.P.wNew=[];game.P.gotSuit=false;game.P.samDay=0;game.P.pals={};game.P.guests=[];game.P.folkIds=[];game.P.vilFor=null;game.P.shopFor=null;game.P.shopV=null}}
+ if(game.P.kitCode){if(k)for(const n of KIT_KEYS)(game.P as Record<keyof Kit, unknown>)[n]=k[n];else{game.P.level=undefined as any;/* rank, money and the rest start over just below */game.P.samPal=false;game.P.inv=Array(INV_ALL).fill(null);game.P.pack=null;game.P.packInv=null;game.P.petBag=null;game.P.eq=null;game.P.up={};game.P.wear={};game.P.keys={};game.P.metThomas=false;game.P.gotKit=false;game.P.thomasQ=[];game.P.gotSword=false;game.P.cls=null;game.P.ward={};game.P.wNew=[];game.P.gotSuit=false;game.P.samDay=0;game.P.pals={};game.P.guests=[];game.P.folkIds=[];game.P.vilFor=null;game.P.shopFor=null;game.P.shopV=null}}
  if(k&&k.samPal===undefined)game.P.samPal=!!game.P.samWas&&taughtHere(k);/* an island from before Sam's lessons went per island */
  if(first&&!k||game.P.kitCode&&!(game.P.level! >=1)){/* a new world (or one saved before progress went per island): a fresh start */game.P.level=1;game.P.xp=0;game.P.tr={};game.P.hp=undefined;game.P.hpMax=100;game.P.coins=0;game.P.fruit=0;game.P.fish={};game.P.finds={}}
- if(!Array.isArray(game.P.inv))game.P.inv=Array(INV_N).fill(null);game.P.inv=game.P.inv.slice(0,INV_N);game.P.inv=game.P.inv.map(k=>k==='axe'?null:k);if(game.P.packInv)game.P.packInv=game.P.packInv.map(k=>k==='axe'?null:k);if(game.P.eq==='axe')game.P.eq=null;/* the stick is gone (hamilton) */while(game.P.inv.length<INV_N)game.P.inv.push(null);/* kits saved before the big backpack had 6 slots */game.P.kitCode=code;game.P.app.pack=game.P.pack||null;
+ if(!Array.isArray(game.P.inv))game.P.inv=Array(INV_ALL).fill(null);game.P.inv=game.P.inv.slice(0,INV_ALL);game.P.inv=game.P.inv.map(k=>k==='axe'?null:k);if(game.P.packInv)game.P.packInv=game.P.packInv.map(k=>k==='axe'?null:k);if(game.P.eq==='axe')game.P.eq=null;/* the stick is gone (hamilton) */while(game.P.inv.length<INV_ALL)game.P.inv.push(null);/* kits saved before the big backpack had 6 slots */game.P.kitCode=code;game.P.app.pack=game.P.pack||null;
  if(!game.P.ward||typeof game.P.ward!=='object')game.P.ward={};if(!Array.isArray(game.P.wNew))game.P.wNew=[];
- for(const sl of Object.keys(WEAR_DEF)){const own=game.P.ward[sl]||[WEAR_DEF[sl]];if(game.P.app[sl]&&!own.includes(game.P.app[sl]))game.P.app[sl]=WEAR_DEF[sl]}/* take off anything you don't own on this island */game.P.newI=game.P.newI||[];game.invSnap=null;refreshHPMax();store.set('th_player',game.P);giveSword();renderBag();renderBagIcon()}
+ for(const sl of Object.keys(WEAR_DEF)){const own=closet(game.P,sl);if(game.P.app[sl]&&!own.includes(game.P.app[sl]))game.P.app[sl]=WEAR_DEF[sl]}/* take off anything you don't own on this island */game.P.newI=game.P.newI||[];game.invSnap=null;refreshHPMax();store.set('th_player',game.P);giveSword();renderBag();renderBagIcon()}

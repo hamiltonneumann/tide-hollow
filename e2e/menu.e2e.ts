@@ -25,6 +25,7 @@ test('the island you visited last is at the top of the menu, with a loading scre
   expect(await names(page)).toEqual(['Second', 'First']);
   // the phone's storage is full to the brim (photos do that): the list still has to move, new islands included
   await page.evaluate(() => { let n = 1 << 20, s = ''; for (; n >= 1;) try { localStorage.setItem('fill', s + 'x'.repeat(n)); s += 'x'.repeat(n); } catch { n >>= 1; } });
+  await expect(page.locator('#playName')).toHaveText('Second'); await page.click('#bIsles');
   await page.locator('#recent [data-code]', { hasText: 'First' }).click();
   await expect(page.locator('#load')).toBeVisible(); await expect(page.locator('#loadTxt')).toHaveText('Rowing to First…');
   await ashore(page); await leave(page);
@@ -37,11 +38,27 @@ test('deleting an island shows it is working until the server answers', async ({
   const errors = await start(page); await make(page, 'Goner');
   let answer = () => {}, tries = 0; const held = new Promise<void>(r => { answer = r; });
   await page.route('**/delete', async r => { if (++tries === 1) { await held; await r.fulfill({ status: 503, json: { ok: false, error: 'busy' } }); } else await r.continue(); });
-  await page.click('#recent .idel'); await page.click('#dGo');
+  await page.click('#bIsles'); await page.click('#recent .idel'); await page.click('#dGo');
   await expect(page.locator('#dBusy')).toBeVisible(); await expect(page.locator('#dBusy')).toContainText('Deleting Goner'); await expect(page.locator('#dGo')).toBeDisabled();
-  await page.screenshot({ path: 'test-results/deleting.png' });
+ 
   await page.mouse.click(5, 200); await expect(page.locator('#mDel')).toBeVisible(); // it can't be tapped away half done
   answer(); await expect(page.locator('#dErr')).toContainText('Could not delete it'); await expect(page.locator('#dBusy')).toBeHidden();
-  await page.click('#dGo'); await expect(page.locator('#mDel')).toBeHidden(); await expect(page.locator('#recentWrap')).toBeHidden(); await expect(page.locator('.toast', { hasText: 'Goner was deleted' })).toBeVisible();
+  await page.click('#dGo'); await expect(page.locator('#mDel')).toBeHidden(); await expect(page.locator('#recentWrap')).toBeHidden(); await expect(page.locator('#bPlay')).toBeHidden(); await expect(page.locator('#bIsles')).toBeHidden(); await expect(page.locator('.toast', { hasText: 'Goner was deleted' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('the menu: play first, every button on screen, one card at a time', async ({ page }) => {
+  test.slow(); // four screen sizes, the big ones drawn without a graphics card
+  const errors = await start(page); await expect(page.locator('#bPlay')).toBeHidden(); await expect(page.locator('#tcard')).toBeHidden(); // a new account has no island yet
+  await make(page, 'Coral Hollow'); await expect(page.locator('#playName')).toHaveText('Coral Hollow');
+  for (const size of [{ width: 667, height: 375 }, { width: 1024, height: 768 }, { width: 1440, height: 900 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(size); await page.waitForTimeout(700); let under = 0;
+    for (const s of ['#bMe', '#bPlay', '#bIsles', '#bNew', '#bJoin']) { const b = (await page.locator(s).boundingBox())!; expect(b.x).toBeGreaterThan(size.width * .5); expect(b.x + b.width).toBeLessThan(size.width); expect(b.height).toBeGreaterThanOrEqual(44); expect(b.y).toBeGreaterThan(under); under = b.y + b.height; expect(under).toBeLessThan(size.height); }
+   
+  }
+  await page.click('#bJoin'); await expect(page.locator('#tJoin')).toBeVisible(); await expect(page.locator('#signs')).toBeHidden(); await page.locator('#tJoin [data-back]').click(); await expect(page.locator('#tcard')).toBeHidden();
+  await page.click('#bNew'); await expect(page.locator('#tNew')).toBeVisible(); await page.click('#bMe'); await expect(page.locator('#bOut')).toBeVisible(); await expect(page.locator('#tNew')).toBeHidden(); await page.click('#bMe');
+  await page.click('#bIsles'); await expect(page.locator('#recent [data-code]')).toHaveCount(1); await page.locator('#recentWrap [data-back]').click();
+  await page.click('#bPlay'); await expect(page.locator('#loadTxt')).toHaveText('Rowing to Coral Hollow…'); await ashore(page);
   expect(errors).toEqual([]);
 });

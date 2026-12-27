@@ -2,6 +2,7 @@
 // food, and it follows you everywhere. Only ever one at a time. This file is the rules and the numbers, with no imports from
 // the scene, so they can be tested alone. What the animals look like is in entities/animals.ts, what they do in entities/wild.ts.
 import { FINDS } from './finds';
+import { PACKS, slotsOf, type PackDef } from './packs';
 import { RARITY } from './rarity';
 import { hash, mulberry } from './util';
 
@@ -49,9 +50,9 @@ export function dugUp(u: number, v: number): { k?: string; coins: number } {
   const all = FINDS.filter(f => f.p >= DUG.good); return { k: all[Math.min(all.length - 1, Math.floor(v * all.length))].k, coins: 0 };
 }
 /** What an animal is good at, and how likely each is. It comes with it, like its rarity, and you find out both together. */
-export type Job = 'scout' | 'feral' | 'support';
-export const JOB_NAME: Record<Job, string> = { scout: 'Scout', feral: 'Feral', support: 'Support' };
-export const JOB_ODDS: [Job, number][] = [['scout', .5], ['feral', .25], ['support', .25]];
+export type Job = 'scout' | 'feral' | 'support' | 'packer';
+export const JOB_NAME: Record<Job, string> = { scout: 'Scout', feral: 'Feral', support: 'Support', packer: 'Packer' };
+export const JOB_ODDS: [Job, number][] = [['scout', .4], ['feral', .2], ['support', .2], ['packer', .2]];
 /** u: a random number, 0 to 1. */
 export function jobOf(u: number): Job { for (const [j, k] of JOB_ODDS) if ((u -= k) < 0) return j; return 'scout'; }
 /** What a Feral one's bite does, by rarity, and the seconds between bites. */
@@ -62,25 +63,34 @@ export const HEAL = [8, 14, 22, 32], HEAL_EVERY = 10;
 export const CLUTCH = [25, 35, 50, 70], CLUTCH_AT = .25;
 /** From this rarity up (Rare), a Support one keeps away from the enemies. */
 export const WARY = 2;
+/** A Packer carries a bag for you (hamilton 2026-12-27): the little satchel to begin with, or a backpack you give it. The rarer it is, the
+ *  bigger the bag it can carry: a Common one up to the starter backpack, a Legendary one any there is. */
+export const PET_BAG = 'satchel', CARRY = ['brown', 'big', 'trail', 'titan'];
+export const canCarry = (r: number, d: PackDef): boolean => d.slots <= slotsOf(CARRY[r]);
+/** The bag on its back (as P.pack names them), or null if it isn't one that carries. */
+export const bagOn = (p: { j: Job; b?: string } | null): string | null => p?.j === 'packer' ? p.b || PET_BAG : null;
 /** Seconds you have to bring a fainted companion a fruit. */
 export const REVIVE = 120;
 /** How much it can take before it faints. The ones that go looking for a fight can take more. */
 export const petMax = (p: { r: number; j: Job }): number => Math.round([60, 75, 90, 110][p.r] * (p.j === 'feral' ? 1.6 : 1));
 
 /** What it does for you, in words. */
-export const does = (p: { r: number; j: Job }): string => p.j === 'feral' ? `In a fight it goes for whoever you attack, and bites for ${BITE[p.r]} damage.` : p.j === 'support' ? `In a fight it tosses you a heart worth ${HEAL[p.r]} health every ${HEAL_EVERY} seconds. Once a fight, when you're nearly beaten, it rushes over with one worth ${CLUTCH[p.r]}.${p.r >= WARY ? ' It keeps away from enemies.' : ''}` : finds(p.r);
+export const does = (p: { r: number; j: Job; b?: string }): string => p.j === 'packer' ? `It carries a bag for you, with ${slotsOf(bagOn(p))} more places for your things. Give it a backpack and it carries that instead: ${topBag(p.r)}` : p.j === 'feral' ? `In a fight it goes for whoever you attack, and bites for ${BITE[p.r]} damage.` : p.j === 'support' ? `In a fight it tosses you a heart worth ${HEAL[p.r]} health every ${HEAL_EVERY} seconds. Once a fight, when you're nearly beaten, it rushes over with one worth ${CLUTCH[p.r]}.${p.r >= WARY ? ' It keeps away from enemies.' : ''}` : finds(p.r);
+const topBag = (r: number): string => r >= CARRY.length - 1 ? 'it can carry any there is.' : `it can carry up to a ${PACKS.find(d => d.worn === CARRY[r])!.name.toLowerCase()}.`;
+/** The same without the numbers, for its passport. */
+export const can = (p: { r: number; j: Job }): string => p.j === 'packer' ? `Carries a bag for you, so you have more room. Give it a backpack: ${topBag(p.r)}` : p.j === 'feral' ? 'Fights at your side. It goes for whoever you attack, and leaves everyone else alone.' : p.j === 'support' ? `Tosses you hearts in a fight, and rushes over with a big one when you're nearly beaten.${p.r >= WARY ? ' It keeps away from enemies.' : ''}` : 'Goes off to find you treasures, and sniffs out places to dig. Bring a treasure shovel to dig them up.';
 const finds = (r: number): string => `It goes off to find you something about every ${TRIPS[r] >= 120 ? Math.round(TRIPS[r] / 60 * 2) / 2 + ' minutes' : TRIPS[r] + ' seconds'}.`;
 export const rareName = (r: number): string => RARITY[r].n;
 
 /** The animal that's with you: what it is, which coat, its name, how rare it is, what it's good at, and whether it's still to be given its name for good. */
-export interface Pet { k: Kind; c: number; n: string; r: number; j: Job; nn?: true }
+export interface Pet { k: Kind; c: number; n: string; r: number; j: Job; nn?: true; /** the backpack a Packer was given; without one it has its little satchel */ b?: string }
 export const petName = (v: unknown): string => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
 /** A saved companion, or one another player says they have: only what the game knows how to draw gets through. */
 export function tidyPet(v: unknown): Pet | null {
   const q = v as Partial<Pet> | null, s = q && typeof q === 'object' ? speciesOf(q.k) : undefined; if (!s) return null;
   const c = Math.max(0, Math.min(s.coats.length - 1, Math.floor(Number(q!.c)) || 0)), n = petName(q!.n) || s.n;
   // one from before there was such a thing as rarity gets its own, the same every time it's asked
-  const r = typeof q!.r === 'number' && RARE_ODDS[q!.r] ? q!.r : rareOf(mulberry(hash(s.k + c + n))()); return { k: s.k, c, n, r, j: Object.hasOwn(JOB_NAME, String(q!.j)) ? q!.j! : 'scout', ...(q!.nn ? { nn: true as const } : {}) };
+  const r = typeof q!.r === 'number' && RARE_ODDS[q!.r] ? q!.r : rareOf(mulberry(hash(s.k + c + n))()); return { k: s.k, c, n, r, j: Object.hasOwn(JOB_NAME, String(q!.j)) ? q!.j! : 'scout', ...(q!.nn ? { nn: true as const } : {}), ...(q!.j === 'packer' && PACKS.some(d => d.worn === q!.b) ? { b: q!.b } : {}) };
 }
 
 /** Today's strangers: how far you've got with each, and which are gone because they came with you. */

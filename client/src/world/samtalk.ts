@@ -3,12 +3,13 @@
 import { game } from '../core/state';
 import { $ } from '../core/util';
 import { bigTalk, namePill } from '../ui/chat';
+import { putAnswers, type Answers } from '../ui/answers';
 import { gibberish, sfx } from '../audio/sound';
 import { sam, samDist } from './ship';
 import { closeUp } from '../camera/talkcam';
 
-/** One thing he says. btn: what the action button says, if not "next". run: happens as he says it. */
-export interface Page { text: string; btn?: string; run?: () => void }
+/** One thing he says. btn: what the action button says, if not "next". run: happens as he says it. pick: he waits for one of these. */
+export interface Page { text: string; btn?: string; run?: () => void; pick?: Answers }
 let pages: Page[] = [], then: () => void = () => {}, since = 0, mapOver = false, stuck = false;
 export const talking = (): boolean => pages.length > 0;
 /** What the action button does now. */
@@ -18,13 +19,16 @@ export const turnLabel = (): string => pages[0]?.btn || (pages.length > 1 ? 'nex
 export function samSay(p: Page[], next: () => void = () => {}, hold = false): void { pages = [...p]; then = next; stuck = hold; show(); }
 function show(): void {
   const b = $('#bubble'), p = pages[0]; since = performance.now(); p.run?.(); if (!sam || pages[0] !== p) return;
-  bigTalk(sam.c); b.innerHTML = ''; b.classList.add('named'); b.append(namePill(sam.name, sam.c.shirt), p.text); b.classList.toggle('more', pages.length > 1 || !!p.btn); b.classList.remove('hide'); gibberish(p.text, sam.pos.x, sam.pos.z);
+  bigTalk(sam.c); b.innerHTML = ''; b.classList.add('named'); b.append(namePill(sam.name, sam.c.shirt), p.text); b.classList.toggle('more', pages.length > 1 || !!p.btn);
+  if (p.pick) putAnswers(b, p.pick); b.classList.remove('hide'); gibberish(p.text, sam.pos.x, sam.pos.z);
 }
 /** The next line, but not on a stray press left over from fighting. */
 export function turnPage(): void {
-  if (!pages.length || performance.now() - since < 500) return; sfx('tap', .8); pages.shift(); if (pages.length) { show(); return; }
+  if (!pages.length || pages[0].pick || performance.now() - since < 500) return; sfx('tap', .8); pages.shift(); if (pages.length) { show(); return; }
   $('#bubble').classList.add('hide'); const go = then; then = () => {}; go();
 }
+/** Did the answers only just come up? Then a tap was meant for the line before. */
+export const tooSoon = (): boolean => performance.now() - since < 350;
 /** He stops talking, and nothing comes of it. */
 export function hush(): void { if (pages.length) { pages = []; $('#bubble').classList.add('hide'); } }
 export function samTalkTick(): void {

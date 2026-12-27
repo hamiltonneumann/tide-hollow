@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BITE, CLUTCH, DIGS, does, DUG, dugUp, FAV, fed, HEAL, herd, jobOf, petMax, nextTrip, petName, RARE_ODDS, rareOf, scareAt, SPADE_P, SPECIES, tidyMet, tidyPet, TRIPS, TRUST, wildHere } from '../src/core/wild';
+import { PACKS } from '../src/core/packs';
+import { bagOn, BITE, can, canCarry, CLUTCH, DIGS, does, DUG, dugUp, FAV, fed, HEAL, herd, jobOf, petMax, nextTrip, petName, RARE_ODDS, rareOf, scareAt, SPADE_P, SPECIES, tidyMet, tidyPet, TRIPS, TRUST, wildHere } from '../src/core/wild';
 import { FIND_BY, findPrice } from '../src/core/finds';
 import { forSale, newWork } from '../src/area/jobs';
 
@@ -41,14 +42,24 @@ describe('what a companion finds', () => {
     const shop = newWork('shop'); expect(forSale(shop).at(-1)).toEqual({ k: 'spade', p: SPADE_P }); shop.wares.push({ k: 'spade', p: 5 }); expect(forSale(shop).filter(q => q.k === 'spade')).toEqual([{ k: 'spade', p: 5 }]); expect(forSale(newWork('cook')).some(q => q.k === 'spade')).toBe(false);
   });
 });
+describe('a companion that carries a bag', () => {
+  it('starts with the little satchel, and the rarer it is the bigger the bag it can carry', () => {
+    expect(bagOn({ j: 'packer' })).toBe('satchel'); expect(bagOn({ j: 'packer', b: 'big' })).toBe('big'); expect(bagOn({ j: 'scout', b: 'big' })).toBeNull(); expect(bagOn(null)).toBeNull();
+    const n = [0, 1, 2, 3].map(r => PACKS.filter(d => canCarry(r, d)).length); expect(n).toEqual([2, 3, 4, PACKS.length]);
+  });
+  it('shows others the bag it was given, if there is such a bag', () => { const p = { k: 'fox', c: 0, n: 'A', r: 2, j: 'packer' }; expect(tidyPet({ ...p, b: 'trail' })!.b).toBe('trail'); expect(tidyPet({ ...p, b: 'nope' })).not.toHaveProperty('b'); expect(tidyPet({ ...p, j: 'scout', b: 'trail' })).not.toHaveProperty('b'); });
+});
+describe('its passport', () => {
+  it('says what each kind can do, without any numbers', () => { const all = (['scout', 'feral', 'support', 'packer'] as const).map(j => can({ r: 2, j })); expect(new Set(all).size).toBe(4); for (const t of all) expect(t).not.toMatch(/\d/); });
+});
 describe('a companion in a fight', () => {
   it('is as strong, or heals as much, as it is rare', () => {
     for (let r = 1; r < 4; r++) { expect(BITE[r]).toBeGreaterThan(BITE[r - 1]); expect(HEAL[r]).toBeGreaterThan(HEAL[r - 1]); expect(petMax({ r, j: 'scout' })).toBeGreaterThan(petMax({ r: r - 1, j: 'scout' })); }
     expect(petMax({ r: 0, j: 'feral' })).toBeGreaterThan(petMax({ r: 0, j: 'support' })); expect(does({ r: 1, j: 'feral' })).toContain('10 damage'); expect(does({ r: 2, j: 'support' })).toContain('22 health');
     expect(does({ r: 1, j: 'support' })).not.toContain('keeps away'); expect(does({ r: 2, j: 'support' })).toContain('keeps away'); for (let r = 0; r < 4; r++) expect(CLUTCH[r]).toBeGreaterThan(HEAL[r]);
   });
-  it('is one of three kinds, and all three turn up', () => {
-    expect([0, .49, .51, .74, .76, .999].map(jobOf)).toEqual(['scout', 'scout', 'feral', 'feral', 'support', 'support']); expect(new Set(Array.from({ length: 30 }, (_, d) => wildHere('i:X', d, 3)).flat().map(w => w.j)).size).toBe(3);
+  it('is one of four kinds, and all four turn up', () => {
+    expect([0, .39, .41, .59, .61, .79, .81, .999].map(jobOf)).toEqual(['scout', 'scout', 'feral', 'feral', 'support', 'support', 'packer', 'packer']); expect(new Set(Array.from({ length: 30 }, (_, d) => wildHere('i:X', d, 3)).flat().map(w => w.j)).size).toBe(4);
     expect(tidyPet({ k: 'fox', c: 0, n: 'A', j: 'toString' })!.j).toBe('scout');
   });
 });

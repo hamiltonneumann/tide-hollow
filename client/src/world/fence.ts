@@ -103,7 +103,8 @@ cv.addEventListener('pointermove',e=>{if(pmOn()&&game.mode==='play')pmMove(e)});
 $('#twPermits').onclick=()=>twView('twPerm');
 $('#twNew').onclick=()=>twView('twCons');
 $('#twFolk').onclick=()=>twView('twVil');
-$('#mTown').addEventListener('click',e=>{if((e.target as Element).closest<HTMLElement>('[data-twback]'))twView('twMain');
+$('#mTown').addEventListener('click',e=>{{const p=(e.target as Element).closest<HTMLElement>('[data-pick]');if(p){const page=p.closest<HTMLElement>('.twlist')!;page.dataset.at=p.dataset.pick;if(page.id==='twPerm')renderPermits();else renderCons();return}}
+ if((e.target as Element).closest<HTMLElement>('[data-twback]'))twView('twMain');
  const bk=(e.target as Element).closest<HTMLElement>('[data-back]');if(bk){const k=bk.dataset.back!.startsWith('shop:')?'vilshop':bk.dataset.back!,i=game.P.inv.indexOf(k);if(i>=0){if(game.P.eq===k)equip(null);game.P.inv[i]=null;game.P.newI=(game.P.newI||[]).filter((x)=>x!==k);store.set('th_player',game.P);renderBag();renderEq();tapSound()}renderPermits();renderCons();renderVillagers();return}/* tapping "In your pockets" hands it back */
  {const b=(e.target as Element).closest<HTMLElement>('[data-take]');if(b&&b.dataset.take==='dock'){if(roleOf(myId())!=='mayor'||game.civic.dock!==null||game.P.inv.includes('dock'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}game.P.inv[j]='dock';grantItem(null,j);renderCons();return}}
  const b=(e.target as Element).closest<HTMLElement>('[data-take]');if(b&&b.dataset.take==='npchome'){if(roleOf(myId())!=='mayor'||(game.civic.npc&&game.civic.npc.thomas)||game.P.inv.includes('npchome'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}game.P.inv[j]='npchome';grantItem(null,j);renderCons();return}

@@ -54,6 +54,8 @@ export interface Kit {
   inv?: (string | null)[];
   pack?: string | null;
   packInv?: (string | null)[] | null;
+  /** The backpack you gave your pet on this island (a Packer), as `pack` names them. What's in its bag is at the end of `inv`. */
+  petBag?: string | null;
   eq?: string | null;
   metThomas?: boolean;
   gotKit?: boolean;
@@ -103,11 +105,17 @@ export interface Profile extends Kit {
   fenceC: number;
   kits?: Record<string, Kit>;
   kitCode?: string | null;
+  /** Rewards unlocked at the bank, on all your islands (core/bankrewards.ts). */
+  won?: string[];
   set: { sound: boolean; keepBag: boolean; [k: string]: any };
   friends?: any[];
   /** Removed when the profile loads (old saves had it). */
   bag?: unknown;
   hint?: Record<string, any>;
+  /** The highest level reached on any island, as shown (save/profile.ts bestLv). */
+  best?: number;
+  /** The highest level reward you've looked at (ui/rewards.ts). */
+  rwSeen?: number;
   objC?: Record<string, number>;
   fenceRot?: number;
   lampC?: number;

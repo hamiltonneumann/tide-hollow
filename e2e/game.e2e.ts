@@ -1,7 +1,7 @@
 // End-to-end checks of the real game in a browser: sign up, make an island, play, leave and
 // come back; two players on one island; and sound. Each test fails on any uncaught page error.
 import { test, expect, type Page, type Browser } from '@playwright/test';
-import { callTrip, camp, docked, landed, publish, stand, goHome, atHome, isle } from './sail';
+import { callTrip, camp, docked, landed, pickPlace, publish, stand, goHome, atHome, isle } from './sail';
 
 async function open(page: Page, path = '/') {
   const errors: string[] = [];
@@ -65,7 +65,7 @@ test('sign up, make an island, play, leave and rejoin', async ({ page }) => {
   await page.locator('#bLeave').click();
   await expect(page.locator('#title')).toBeVisible();
 
-  const recent = page.locator('#recent button:visible').first();
+  await page.click('#bIsles'); const recent = page.locator('#recent button:visible').first();
   await expect(recent).toBeVisible();
   await recent.click();
   await arrive(page);
@@ -184,7 +184,7 @@ test('duel: Sailor Sam gives you a cutlass, teaches each move, and only then tak
   const until = async (move: () => Promise<void>) => { for (const t = Date.now(); Date.now() - t < 150_000 && !await says.isVisible();) await move(); await expect(says).toBeVisible(); };
   await stand(page, 'deck');
   await expect(async () => { await page.keyboard.press('KeyE'); await expect(says.locator('.snm')).toHaveText('Sailor Sam', { timeout: 2000 }); }).toPass({ timeout: 40_000 });
-  await expect(page.locator('#mSail')).toBeHidden();
+  await expect(page.locator('#sailList')).toBeHidden();
   const read = async (t: string) => { while (!(await says.textContent())!.includes(t)) { await page.waitForTimeout(600); await page.keyboard.press('KeyE'); } }; // turns pages until this one
   await read('duel me'); expect((await P()).cut).toBe(1);
   await page.waitForTimeout(600); await page.keyboard.press('KeyE');
@@ -200,9 +200,9 @@ test('duel: Sailor Sam gives you a cutlass, teaches each move, and only then tak
   // friends now: he explains sailing, then opens his list
   await expect(says).toContainText('friends');
   await read('Ready for your first'); await page.waitForTimeout(600); await page.keyboard.press('KeyE');
-  await expect(page.locator('#mSail')).toBeVisible(); await expect(page.locator('#duelCard')).toBeHidden();
+  await expect(page.locator('#sailList')).toBeVisible(); await expect(page.locator('#duelCard')).toBeHidden();
   expect(await P()).toEqual({ cut: 1, hp: 100, pal: true, wear: 0 });
-  await page.locator('[data-sail="e2ecamp3"]').click(); await landed(page, 'Duel Bay');
+  await pickPlace(page, '[data-sail="e2ecamp3"]'); await landed(page, 'Duel Bay');
   expect((await P()).cut).toBe(1);
   expect(errors).toEqual([]);
   await ctx.close();
@@ -309,14 +309,26 @@ test('player traits: level up, spend skill points by holding Spend', async ({ br
   await expect(page.locator('#pTraits .nb')).toBeVisible();
   await page.locator('#pTraits').click();
   await expect(page.locator('#pTr')).toBeVisible();
-  await expect(page.locator('.pinfo dl')).toBeHidden();
-  await expect(page.locator('.trHead b')).toHaveText(String(lv - 1));
+  await expect(page.locator('.trCard')).toHaveCount(5);
+  await expect(page.locator('.trLeft b')).toHaveText(String(lv - 1));
   await page.locator('[data-add=hp]').click();
   await page.locator('[data-add=str]').click();
+  // the bottom shows the trait you picked: what it gives you, and what's next
+  await expect(page.locator('.trCard.on')).toHaveAttribute('data-card', 'str');
+  await expect(page.locator('.trNext')).toContainText('Heavy finish at 5');
+  await page.locator('[data-add=luck]').click(); await page.locator('[data-sub=luck]').click();
+  await expect(page.locator('[data-sub=luck]')).toBeDisabled();
+  await page.locator('[data-card=hp] .trSel').click();
+  await expect(page.locator('.trHave')).toContainText('110 max health'); await expect(page.locator('.trNext')).toContainText('120 max health'); await expect(page.locator('.trNext')).toContainText('Second wind at 5');
+  // nothing is cut off, on this phone or a smaller one
+  for (const [width, height] of [[667, 375], [568, 320], [844, 390]]) {
+    await page.setViewportSize({ width, height }); await page.waitForTimeout(400); await page.screenshot({ path: `test-results/traits-${width}.png` });
+    expect(await page.evaluate(() => { const c = document.querySelector('#pTr')!; return c.scrollHeight - c.clientHeight; }), `at ${width} by ${height}`).toBeLessThanOrEqual(1);
+  }
   await page.screenshot({ path: 'test-results/traits.png' });
   // tapping outside with points staged asks first instead of closing
   await page.mouse.click(5, 300);
-  await expect(page.locator('#mPass')).toBeVisible();
+  await expect(page.locator('#mTraits')).toBeVisible();
   await expect(page.locator('[data-tr=discard]')).toBeVisible();
   // a quick tap on Spend does nothing: it has to be held until it fills
   const spendBtn = page.locator('[data-tr=spend]');
@@ -329,7 +341,7 @@ test('player traits: level up, spend skill points by holding Spend', async ({ br
   const P = await page.evaluate(() => { const P = (window as any).thDebug.game.P; return { tr: P.tr, hpMax: P.hpMax }; });
   expect(P.tr).toMatchObject({ hp: 1, str: 1 });
   expect(P.hpMax).toBe(110); // 100, +10 for the point spent
-  await expect(page.locator('.trHead b')).toHaveText(String(lv - 3));
+  await expect(page.locator('.trLeft b')).toHaveText(String(lv - 3));
   // spent for good: it survives a reload
   await page.reload();
   await expect.poll(() => page.evaluate(() => (window as any).thDebug && (window as any).thDebug.game.P.tr)).toMatchObject({ hp: 1, str: 1 });

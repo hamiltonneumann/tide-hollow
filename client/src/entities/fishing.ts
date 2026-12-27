@@ -2,6 +2,8 @@
 // to dip and the "!", press at once to hook it, then keep pressing to reel it in before it pulls free. What bites depends
 // on the water, the hour and the pole (core/fish.ts). Your catch goes in a basket of its own, opened from the inventory:
 // eat from it, or cook what's in it beside a campfire.
+import { earnXP } from './combat';
+import { XP_FISH } from '../core/xp';
 import { tally } from '../save/life';
 import * as THREE from 'three';
 import { game } from '../core/state';
@@ -19,7 +21,8 @@ import { toast, puff, splash } from './critters';
 import { feast, healMe, hpFull } from './combat';
 import { stopEmote } from './emotes';
 import { renderBag } from '../ui/inventory';
-import { openModal, closeModals } from '../ui/modals';
+import { cardMenu, hue, openCards, says } from '../ui/cards';
+import { RODS } from '../core/bankrewards';
 import { BASKET, FISH, RARE, countOf, fishFood, fishIcon, fishName, fishOf, pickFish, poleOf, type Fish } from '../core/fish';
 import type { Char } from '../core/types';
 
@@ -45,9 +48,11 @@ export function fishMesh(f: Fish, cooked = false): THREE.Group {
   return g;
 }
 /** A fishing pole held by its grip, pointing along +z. */
-export function poleMesh(k: string): THREE.Group {
+export function poleMesh(k: string, skin = ''): THREE.Group {
   const p = poleOf(k)!, g = new THREE.Group(), rod = (r0: number, r1: number, z0: number, z1: number, c: string) => { const m = mesh(new THREE.CylinderGeometry(r1, r0, z1 - z0, 8), tm(c)); m.rotation.x = Math.PI / 2; m.position.z = (z0 + z1) / 2; g.add(m); };
-  rod(.028, .026, -.18, .2, p.grip); rod(.018, .013, .2, 1, p.c); rod(.013, .006, 1, 1.75, p.luck ? '#fffaf0' : p.c);
+  const s = RODS[skin]; rod(.028, .026, -.18, .2, s ? s.grip : p.grip);
+  if (s) { const N = s.a === s.b ? 1 : 10, r = (i: number) => .018 - .012 * i / N; for (let i = 0; i < N; i++) rod(r(i), r(i + 1), .2 + 1.55 * i / N, .2 + 1.55 * (i + 1) / N, i % 2 ? s.b : s.a); } // stripes, or one colour all along
+  else { rod(.018, .013, .2, 1, p.c); rod(.013, .006, 1, 1.75, p.luck ? '#fffaf0' : p.c); }
   if (p.luck) { const r = mesh(new THREE.CylinderGeometry(.055, .055, .05, 14), tm(p.luck > 1 ? '#c8323c' : '#8a94a3')); r.rotation.z = Math.PI / 2; r.position.set(0, -.06, .17); g.add(r); const h = mesh(new THREE.BoxGeometry(.02, .07, .02), tm('#3a2342')); h.position.set(.04, -.09, .17); g.add(h); }
   else for (const z of [.4, .65, .9]) { const r = mesh(new THREE.TorusGeometry(.017, .006, 5, 10), tm('#a87c34'), false); r.position.z = z; g.add(r); }
   for (const z of [.6, 1.1, 1.72]) { const r = mesh(new THREE.TorusGeometry(.018, .005, 5, 10), tm('#c3ccd8'), false); r.position.set(0, -.022, z); g.add(r); }
@@ -104,7 +109,7 @@ export function fishAct(): void {
   cast.got += .13 + p.luck * .025; sfx('tap', .5, 1 + cast.got * .8); const l = lines.get('me'); if (l) splash(l.x, l.z, 2);
 }
 function land(f: Fish): void {
-  const l = lines.get('me')!; leap(f, () => game.me!.c, l.x, l.y, l.z); addFish('f:' + f.k); tally('fish'); NET.fx(13, 10 + FISH.indexOf(f)); stopFishing(false); sfx('pop', 1, 1); sfx('tap', 1, 1.8, .15);
+  const l = lines.get('me')!; leap(f, () => game.me!.c, l.x, l.y, l.z); addFish('f:' + f.k); tally('fish'); earnXP(XP_FISH[f.rar]); NET.fx(13, 10 + FISH.indexOf(f)); stopFishing(false); sfx('pop', 1, 1); sfx('tap', 1, 1.8, .15);
   toast(f.rar === 'common' ? 'You caught a ' + f.n.toLowerCase() + '!' : RARE[f.rar].n + '! You caught ' + (/^[aeiou]/i.test(f.n) ? 'an ' : 'a ') + f.n.toLowerCase() + '!');
 }
 let ring: HTMLElement | null = null;
@@ -146,24 +151,17 @@ export const FIRES = ['campfire', 'brazier'];
 export function fireDist(): number { const m = game.me; let d = 99; if (m && AREA.on && AREA.doc) for (const o of AREA.doc.objs) if (FIRES.includes(o.k)) d = Math.min(d, Math.hypot(o.x - m.pos.x, o.z - m.pos.z) - .3 * (o.s || 1)); return d; }
 export const rawFish = (): boolean => Object.keys(game.P.fish || {}).some(k => k.startsWith('f:'));
 const el = <K extends keyof HTMLElementTagNameMap>(t: K, cls = '', text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(t); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-let box: HTMLElement | null = null;
-export function openBasket(): void {
-  if (!box) { box = el('div', 'modal hide'); box.id = 'mFish'; document.getElementById('mShare')!.after(box); box.onclick = e => { if (e.target === box) closeModals(); }; }
-  draw(); openModal('mFish');
-}
-function draw(): void {
-  const c = el('div', 'card'), x = el('button', 'x', '×'), list = el('div', 'shlist'), b = basket(), hot = fireDist() < 2.6, y = box!.querySelector('.shlist')?.scrollTop || 0;
-  x.setAttribute('aria-label', 'Close'); x.setAttribute('data-close', ''); c.append(x, el('h2', '', 'Fish basket'), el('p', 'fbn', fishCount() + ' of ' + BASKET + (rawFish() && !hot ? '. Stand by a campfire to cook.' : '')));
-  const order = FISH.flatMap(f => ['c:' + f.k, 'f:' + f.k]).filter(k => b[k] > 0);
-  for (const k of order) {
-    const q = fishOf(k)!, food = fishFood(k), r = el('div', 'shrow'), i = el('i'), t = el('div', 'sht'), btn = (label: string, fn: () => void, off = false) => { const e = el('button', 'btn', label); e.type = 'button'; e.disabled = off; e.setAttribute('aria-label', label + ' ' + fishName(k).toLowerCase()); e.onclick = () => { fn(); draw(); }; r.append(e); };
-    i.innerHTML = fishIcon(k); const nm = el('b', '', fishName(k) + ' ×' + b[k]); t.append(nm, el('small', '', '+' + food.hp + ' health' + (food.en ? ', ' + food.en + ' s without tiring' : ''))); r.append(i, t);
-    if (!q.cooked && hot) btn('Cook', () => { if (takeFish(k)) { addFish('c:' + q.f.k); sfx('munch', .5, .6); sfx('pop', .8, 1.3, .12); } });
-    btn('Eat', () => { if (!food.en && hpFull()) return; if (!takeFish(k)) return; healMe(food.hp); if (food.en) feast(food.en); sfx('munch', 1, rr(.06)); }, !food.en && hpFull());
-    if (!q.cooked) btn('Let go', () => { takeFish(k); sfx('step_water', .7, 1.2); });
-    list.append(r);
-  }
-  if (!order.length) list.append(el('p', '', 'No fish yet. Hold a fishing pole by the water and press action to cast.'));
-  c.append(list); box!.replaceChildren(c); list.scrollTop = y;
+export function openBasket(): void { openCards(draw()); }
+function draw(): HTMLElement {
+  const b = basket(), hot = fireDist() < 2.6, order = FISH.flatMap((f, i) => ['c:' + f.k, 'f:' + f.k].map(k => ({ k, i }))).filter(q => b[q.k] > 0);
+  const box = cardMenu('mFish', 'Fish basket', fishIcon('f:' + FISH[0].k), order.map(({ k, i }) => ({ k, pic: fishIcon(k), name: fishName(k), n: b[k], c: k.startsWith('c:') ? '#ffad5a' : hue([9, 2, 6, 5, 3, 0][i % 6]) })), k => {
+    const q = fishOf(k)!, food = fishFood(k), out: HTMLElement[] = [says(fishName(k), '+' + food.hp + ' health' + (food.en ? ', ' + food.en + ' s without tiring' : '') + (q.cooked || hot ? '' : '. Stand by a campfire to cook it.'))];
+    const btn = (label: string, cls: string, fn: () => void, off = false) => { const e = el('button', 'btn ' + cls, label); e.type = 'button'; e.disabled = off; e.setAttribute('aria-label', label + ' ' + fishName(k).toLowerCase()); e.onclick = () => { fn(); draw(); }; out.push(e); };
+    if (!q.cooked) btn('Let go', 'ghost', () => { takeFish(k); sfx('step_water', .7, 1.2); });
+    if (!q.cooked && hot) btn('Cook', 'sun', () => { if (takeFish(k)) { addFish('c:' + q.f.k); sfx('munch', .5, .6); sfx('pop', .8, 1.3, .12); } });
+    btn('Eat', 'leaf', () => { if (!food.en && hpFull()) return; if (!takeFish(k)) return; healMe(food.hp); if (food.en) feast(food.en); sfx('munch', 1, rr(.06)); }, !food.en && hpFull());
+    return out;
+  }, 'No fish yet. Hold a fishing pole by the water and press action to cast.');
+  if (order.length) { const n = el('small', '', fishCount() + ' of ' + BASKET); box.querySelector('h2')!.append(n); } return box;
 }
 export const isFish = (ware: string): boolean => !!fishOf(ware);

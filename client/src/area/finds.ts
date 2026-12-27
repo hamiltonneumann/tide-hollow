@@ -1,6 +1,8 @@
 // Finding things (hamilton 2026-12-24): the little treasures lying about an area, the pouch you keep them in, and taking
 // one out again. Everyone sees the same treasures in the same places and can each pick up their own, so nobody has to
 // race a friend for them and nothing has to be sent.
+import { earnXP } from '../entities/combat';
+import { xpFind } from '../core/xp';
 import { tally } from '../save/life';
 import * as THREE from 'three';
 import { game } from '../core/state';
@@ -13,11 +15,12 @@ import { toast } from '../entities/critters';
 import { resolve } from '../entities/player';
 import { gainCoins, popText } from '../entities/combat';
 import { sfx } from '../audio/sound';
+import { COIN } from '../ui/icons';
 import { NET } from '../net/room';
 import { startAct } from '../entities/character';
 import { stopEmote } from '../entities/emotes';
 import { renderBag } from '../ui/inventory';
-import { closeModals, openModal } from '../ui/modals';
+import { cardMenu, hue, openCards, says } from '../ui/cards';
 import { FINDS, POUCH, dice, findIcon, findName, findOf, findPrice, pickFind, tidyPicked, type FindSpot, type Place } from '../core/finds';
 import { findMesh } from './findmodels';
 import { shimmerTick } from '../render/shimmer';
@@ -123,20 +126,18 @@ export function findNear(): { q: Lying; d: number; name: string } | null {
 export function pickFindUp(q: Lying): void {
   const me = game.me!; if (!lying.has(q.id)) return; stopEmote(); me.yaw = Math.atan2(q.x - me.pos.x, q.z - me.pos.z); me.c.act = null; startAct(me.c, 'whack', () => {}); NET.fx(4); // everyone sees the grab
   if (!addFind(q.k)) { toast('You can\'t carry any more of those. A merchant will buy them.'); return; }
-  tally('finds'); picked()[q.id] = Date.now() + q.back * 60e3; save(); popText(findName(q.k), q.x, q.y + 1.9, q.z, 'found'); sfx('blip' + (findPrice(q.k) >= 30 ? 5 : 2), .8); if (findPrice(q.k) >= 30) { sfx('pop', .8, 1.4, .1); toast('A rare find: ' + findName(q.k) + '!'); } lying.delete(q.id); rising.push({ g: q.g, t: 0, x: q.x, y: q.y, z: q.z });
+  tally('finds'); earnXP(xpFind(findPrice(q.k))); picked()[q.id] = Date.now() + q.back * 60e3; save(); popText(findName(q.k), q.x, q.y + 1.9, q.z, 'found'); sfx('blip' + (findPrice(q.k) >= 30 ? 5 : 2), .8); if (findPrice(q.k) >= 30) { sfx('pop', .8, 1.4, .1); toast('A rare find: ' + findName(q.k) + '!'); } lying.delete(q.id); rising.push({ g: q.g, t: 0, x: q.x, y: q.y, z: q.z });
 }
 
 /* ---------- looking at your treasures ---------- */
-let box: HTMLElement | null = null;
-const el = (t: string, cls = '', text = ''): HTMLElement => { const e = document.createElement(t); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 /** The treasures you have, in the order of the list. */
 export const findsHeld = (): string[] => FINDS.map(f => 't:' + f.k).filter(k => findCount(k));
 export function openFinds(): void {
-  if (!box) { box = el('div', 'modal hide'); box.id = 'mFinds'; document.getElementById('mShare')!.after(box); box.onclick = e => { if (e.target === box) closeModals(); }; }
-  const c = el('div', 'card'), x = el('button', 'x', '×'), list = el('div', 'shlist'); x.setAttribute('aria-label', 'Close'); x.setAttribute('data-close', '');
-  for (const k of findsHeld()) { const r = el('div', 'shrow'), i = el('i'), t = el('div', 'sht'), n = findCount(k); i.innerHTML = findIcon(k); t.append(el('b', '', findName(k) + (n > 1 ? ' ×' + n : '')), el('small', '', 'Worth ' + findPrice(k) + ' coins' + (n > 1 ? ' each' : ''))); r.append(i, t); list.append(r); }
-  if (!list.childNodes.length) list.append(el('p', '', 'No treasures yet.'));
-  c.append(x, el('h2', '', 'Treasures'), el('p', 'fbn', 'Merchants buy these.'), list); box.replaceChildren(c); openModal('mFinds');
+  const held = findsHeld(), all = held.reduce((s, k) => s + findPrice(k) * findCount(k), 0);
+  openCards(cardMenu('mFinds', 'Treasures', findIcon('t:shell'), held.map(k => ({ k, pic: findIcon(k), name: findName(k), n: findCount(k), c: hue(FINDS.findIndex(f => 't:' + f.k === k)) })), k => {
+    const sum = document.createElement('span'); sum.className = 'csum'; sum.innerHTML = COIN; sum.append(all.toLocaleString() + ' in all');
+    return [says(findName(k), 'Merchants pay ' + findPrice(k) + ' coins' + (findCount(k) > 1 ? ' for each one.' : ' for it.')), sum];
+  }, 'No treasures yet. Look for things that shimmer while you explore.'));
 }
 /** Sells every treasure at the going prices. */
 export function sellFinds(price: (k: string) => number): number { let sum = 0; for (const k of findsHeld()) { sum += price(k) * findCount(k); delete pouch()[k]; } if (sum) gainCoins(sum); save(); renderBag(); return sum; }

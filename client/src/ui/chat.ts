@@ -13,6 +13,7 @@ import { NET } from '../net/room';
 import { renderEmotes } from '../entities/emotes';
 import { target } from '../entities/player';
 import { bagOpen, toggleBag } from './inventory';
+import { place, type Screen } from './sayplace';
 import type { LocalPlayer, Member, ThomasState } from '../core/types';
 
 /* ---------- jump style ---------- */
@@ -28,14 +29,18 @@ let big: {c: any;end?: () => void}|null=null;
 /** Takes away what's floating over somebody's head. */
 export function hushOver(c: any){for(let i=says.length-1;i>=0;i--)if(says[i].who.c===c){says[i].d.remove();says.splice(i,1)}}
 /** Whoever this is has the big bubble now. end closes that conversation if they say something else; without it, what they're telling you comes first and the something else is dropped. */
-export function bigTalk(c: any,end?: () => void){hushOver(c);big={c,end}}
+export function bigTalk(c: any,end?: () => void){$('#bubble').classList.remove('pick');hushOver(c);big={c,end}}
 export function sayOver(who: any,text: any,max?: number){text=String(text||'').replace(/\s+/g,' ').trim().slice(0,max||80);if(!text||!who||!who.c)return;if(big&&big.c===who.c&&!$('#bubble').classList.contains('hide')){if(!big.end)return;big.end()}if(who===game.thomas&&text!=='...')gibberish(text,who.pos.x,who.pos.z);
  hushOver(who.c);
  if(game.hall&&game.hall.phase==='meet'&&(who===game.me?myId():who.id)===game.hall.floor)game.hall.talk=Math.min(6,2+text.length*.06);/* everyone nods along */
- const d=document.createElement('div');d.className='say';const nm=speakerName(who);if(nm){d.classList.add('named');d.append(namePill(nm,who===game.me?game.P.app.topC:(who.app&&who.app.topC)||who.c.shirt))}const tx=document.createElement('span');if(who===game.thomas)tx.append(thHL(text));else tx.textContent=text;d.append(tx);$('#says').appendChild(d);says.push({who,d,life:Math.min(9,3.5+text.length*.08)})}
+ const d=document.createElement('div');d.className='say';const nm=speakerName(who);if(nm){d.classList.add('named');const pill=namePill(nm,who===game.me?game.P.app.topC:(who.app&&who.app.topC)||who.c.shirt);if((who===game.me?game.P.app:who.app)?.plate)pill.classList.add('gold');d.append(pill)}const tx=document.createElement('span');if(who===game.thomas)tx.append(thHL(text));else tx.textContent=text;d.append(tx);$('#says').appendChild(d);says.push({who,d,life:Math.min(9,3.5+text.length*.08),n:0})}
 export function updateSays(dt: number){for(let i=says.length-1;i>=0;i--){const s=says[i];s.life-=dt;const c=s.who.c;
  if(s.life<=0||!c||!c.g.parent){s.d.remove();says.splice(i,1);continue}
- c.head.getWorldPosition(V2);V.set(V2.x,V2.y+1.05,V2.z).project(cam);s.d.style.left=(V.x*.5+.5)*gW()+'px';s.d.style.top=Math.max((-V.y*.5+.5)*gH(),s.d.offsetHeight+84)+'px';/* stays clear of the name boxes */s.d.style.opacity=Math.min(1,s.life*2);s.d.style.display=V.z>1?'none':''}}
+ s.d.style.opacity=Math.min(1,s.life*2);c.head.getWorldPosition(V2);const ppm=gH()/2/Math.tan(cam.fov*Math.PI/360)/Math.max(1,V2.distanceTo(cam.position)),up=(y: number)=>{V.set(V2.x,V2.y+y,V2.z).project(cam);return(-V.y*.5+.5)*gH()},over=up(1.05),y=up(.17);s.d.style.display=V.z>1?'none':'';if(V.z>1)continue;
+ if(!s.w||!(s.n=(s.n+1)%30)){s.w=s.d.offsetWidth;s.h=s.d.offsetHeight;s.scr=corners()}/* reading sizes is slow: now and then will do */
+ const q=place({x:(V.x*.5+.5)*gW(),y,over:over-8,r:.5*ppm*c.g.scale.y},s.w,s.h,s.scr,s.tail);s.tail=q.tail;s.d.classList.toggle('byL',q.tail==='left');s.d.classList.toggle('byR',q.tail==='right');s.d.style.setProperty('--at',q.at+'px');s.d.style.left=q.x+'px';s.d.style.top=q.y+'px'}}
+/** The boxes in the top corners, which nobody's words cover: everyone's names, and the round buttons. */
+function corners(): Screen{const hud=$('#hud'),me=hud.lastElementChild as HTMLElement|null,side=$('#side');let down=0;for(const e of hud.children as any)down=Math.max(down,e.offsetHeight);return{w:gW(),h:gH(),left:me?hud.offsetLeft+me.offsetLeft+me.offsetWidth:0,leftDown:me?hud.offsetTop+down:0,right:side.offsetWidth?side.offsetLeft:gW(),rightDown:side.offsetTop+side.offsetHeight}}
 export function openChat(noKeys?: boolean){if(game.mode!=='play')return;if(bagOpen)toggleBag(false);renderEmotes();$('#chatBar').classList.remove('hide');$('#bChat').classList.add('on');
  if(!noKeys&&!(game.touchMode||matchMedia('(pointer:coarse)').matches))setTimeout(()=>$('#chatIn').focus(),30)}
 /* on phones the keyboard waits for a tap on the text box, so the emotes stay in view */

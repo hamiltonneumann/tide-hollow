@@ -1,22 +1,20 @@
 // The bank: a building the mayor gets from New Constructions, with a counter that keeps everyone's lifetime achievements
-// (core/deeds.ts). It holds no money. It stands on a 4 by 4 plot and is kept with the island's other homes, as
+// (core/deeds.ts, shown by ui/achievements.ts). It holds no money. It stands on a 4 by 4 plot and is kept with the island's other homes, as
 // game.civic.npc.bank, so placing it, its door and the shovel work the way they do for Thomas's house.
 import * as THREE from 'three';
 import { game } from '../core/state';
-import { DEEDS, medals, nextMedal } from '../core/deeds';
-import { lifeOf } from '../save/life';
 import { addOutline, mesh, tm } from '../render/materials';
 import { FB, FC, FURN, fCanvas, fPut } from '../render/furniture';
 import { feltify } from '../render/felt';
 import { detailed, nightMat, LAMPLIGHT } from '../render/night';
 import { ROOM } from './terrain';
-import { closeModals, openModal } from '../ui/modals';
-import { tapSound } from '../audio/sound';
 
-const GOLD = '#ffc93c', DARK = '#3a2342', CREAM = '#fff6e2', GREEN = '#3f9d6b', WOOD = '#8b5a3c', TOP = '#a8703f', STONE = '#e8dcc6', STEEL = '#c6cedb', IRON = '#8d97a8';
+const GOLD = '#ffc93c', CREAM = '#fff6e2', GREEN = '#3f9d6b', WOOD = '#8b5a3c', TOP = '#a8703f', STONE = '#e8dcc6', STEEL = '#c6cedb', IRON = '#8d97a8';
 /** Where whoever works here stands, behind the counter and facing the door. Measured from the middle of the room. */
 export const BANK_CLERK = { x: 0, z: -2.6, yaw: 0 };
 const COUNTER_Z = -1.6;
+/** What the counter shows, and the dot on the sign. Filled in by ui/achievements.ts, which main.ts loads last because it needs nearly everything else. */
+export const bankUI = { open(): void {}, dot(): void {} };
 
 /* ---------- outside ---------- */
 export function bankMesh(ghost?: boolean): THREE.Group {
@@ -29,8 +27,8 @@ export function bankMesh(ghost?: boolean): THREE.Group {
   put(new THREE.BoxGeometry(3.8, .3, .8), M(CREAM), 0, 3.06, 1.3); put(gable(3.7, 1.05, .12), M(CREAM), 0, 3.2, 1.62); // the beam over the porch, and the front of the gable
   const coin = put(new THREE.CylinderGeometry(.34, .34, .1, 24), M(GOLD), 0, 3.6, 1.76); coin.rotation.x = Math.PI / 2; put(new THREE.BoxGeometry(.09, .36, .05), M('#b97a12'), 0, 3.6, 1.83, false);
   for (const x of [-1.6, -.72, .72, 1.6]) { put(new THREE.CylinderGeometry(.13, .16, 2.55, 12), M('#ffffff'), x, .24 + 1.32, 1.42); for (const y of [.33, 2.84]) put(new THREE.BoxGeometry(.4, .16, .4), M(STONE), x, y, 1.42); }
-  put(new THREE.BoxGeometry(1, 2.15, .08), M(WOOD), 0, .24 + 1.075, 1.02); put(new THREE.BoxGeometry(.04, 2.15, .1), M('#5e3a24'), 0, .24 + 1.075, 1.04, false);
-  for (const e of [-1, 1]) { put(new THREE.SphereGeometry(.06, 8, 6), M(GOLD), e * .14, 1.3, 1.09, false); put(new THREE.BoxGeometry(.5, .95, .06), ghost ? M('#7fd3e6') : nightMat('#7fd3e6', LAMPLIGHT), e * 1.1, 1.75, 1.01); for (const dx of [-.12, .12]) put(new THREE.BoxGeometry(.035, .95, .04), M(IRON), e * 1.1 + dx, 1.75, 1.05, false); }
+  for (const e of [-1, 1]) for (const o of [put(new THREE.BoxGeometry(.5, 2.15, .08), M(WOOD), e * .25, .24 + 1.075, 1.02), put(new THREE.BoxGeometry(.02, 2.15, .1), M('#5e3a24'), e * .01, .24 + 1.075, 1.04, false), put(new THREE.SphereGeometry(.06, 8, 6), M(GOLD), e * .14, 1.3, 1.09, false)]) o.name = e < 0 ? 'leafL' : 'leafR';
+  for (const e of [-1, 1]) { put(new THREE.BoxGeometry(.5, .95, .06), ghost ? M('#7fd3e6') : nightMat('#7fd3e6', LAMPLIGHT), e * 1.1, 1.75, 1.01); for (const dx of [-.12, .12]) put(new THREE.BoxGeometry(.035, .95, .04), M(IRON), e * 1.1 + dx, 1.75, 1.05, false); }
   put(new THREE.BoxGeometry(1.7, .12, .4), M('#d9b779'), 0, .06, 1.9);
   if (!ghost) { feltify(g); addOutline(g); } return g;
 }
@@ -70,21 +68,3 @@ export const BANK_ROOM: any[][] = [
 export const inBank = (): boolean => !!game.indoor && game.indoor.h.npc === 'bank';
 /** Standing at the counter? */
 export const atCounter = (): boolean => inBank() && !!game.me && Math.abs(game.me.pos.x - ROOM.x) < 2.6 && Math.abs(game.me.pos.z - (ROOM.z + COUNTER_Z + 1.2)) < 1;
-
-/* ---------- your lifetime achievements ---------- */
-const el = <K extends keyof HTMLElementTagNameMap>(t: K, cls = '', text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(t); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-const COLS = ['#d8d2c8', '#d08a4e', '#c3ccd8', GOLD];
-const medal = (n: number) => `<svg viewBox="0 0 32 32" stroke="${DARK}" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l3 9h-6zM23 3h-6l-3 9h6z" fill="${n ? '#4d9bff' : '#eee8dd'}"/><circle cx="16" cy="20" r="9" fill="${COLS[n]}"/><path d="M16 15l1.600 3.200 3.500.500-2.500 2.500.600 3.500L16 23l-3.200 1.700.600-3.500-2.500-2.500 3.500-.500z" fill="${n ? '#fffaf0' : 'none'}" stroke-width="1.300"/></svg>`;
-let box: HTMLElement | null = null;
-export function openBank(): void {
-  if (!box) { box = el('div', 'modal hide'); box.id = 'mBank'; document.getElementById('mShare')!.after(box); box.onclick = e => { if (e.target === box) closeModals(); }; }
-  const life = lifeOf(), c = el('div', 'card'), x = el('button', 'x', '×'), list = el('div', 'bklist'), feats = DEEDS.filter(d => d.at), won = feats.reduce((s, d) => s + medals(d, life[d.k] || 0), 0);
-  x.setAttribute('aria-label', 'Close'); x.setAttribute('data-close', ''); c.append(x, el('h2', '', 'Lifetime achievements'), el('p', 'muted', `Everything you've done, on all your islands. ${won} of ${feats.length * 3} medals.`));
-  for (const d of DEEDS) {
-    const n = life[d.k] || 0, m = medals(d, n), next = nextMedal(d, n), r = el('div', 'bkrow'), i = el('i'), t = el('div', 'bkt'), b = el('b', '', n.toLocaleString()); r.dataset.deed = d.k;
-    if (d.at) i.innerHTML = medal(m); t.append(el('span', '', d.n));
-    if (next) { const bar = el('div', 'bkbar'), f = el('i'); f.style.width = next.k * 100 + '%'; bar.append(f); t.append(bar, el('small', '', `${next.name} at ${next.at.toLocaleString()}`)); } else if (d.at) t.append(el('small', '', 'All three medals won!'));
-    r.append(i, t, b); list.append(r);
-  }
-  c.append(list); box.replaceChildren(c); openModal('mBank'); tapSound();
-}

@@ -8,7 +8,7 @@ import { gainCoins } from '../entities/combat';
 import { keyIcon } from '../ui/icons';
 import { renderBag } from '../ui/inventory';
 import { shownLv } from '../save/profile';
-import { openModal, closeModals } from '../ui/modals';
+import { cardMenu, hue, openCards, says } from '../ui/cards';
 import { keyId, lockSays, meets, type Has, type Key, type Lock } from '../core/locks';
 
 /* ---------- once only: chests, presents and locks remember who has had them ---------- */
@@ -49,11 +49,7 @@ export function tryLock(o: { i: string; l?: Lock }, pressed: boolean): boolean {
 }
 
 /* ---------- looking at your keys ---------- */
-let box: HTMLElement | null = null;
-const el = (t: string, cls = '', text = ''): HTMLElement => { const e = document.createElement(t); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 export function openKeys(): void {
-  if (!box) { box = el('div', 'modal hide'); box.id = 'mKeys'; document.getElementById('mShare')!.after(box); box.onclick = e => { if (e.target === box) closeModals(); }; }
-  const c = el('div', 'card'), x = el('button', 'x', '×'), list = el('div', 'shlist'); x.setAttribute('aria-label', 'Close'); x.setAttribute('data-close', '');
-  for (const k of Object.values(ring())) { const r = el('div', 'shrow'), i = el('i'), t = el('div', 'sht'); i.innerHTML = keyIcon(k.c); t.append(el('b', '', k.n + (k.q > 1 ? ' ×' + k.q : ''))); r.append(i, t); list.append(r); }
-  c.append(x, el('h2', '', 'Keys'), list); box.replaceChildren(c); openModal('mKeys');
+  const keys = Object.entries(ring());
+  openCards(cardMenu('mKeys', 'Keys', keyIcon(), keys.map(([k, q], i) => ({ k, pic: keyIcon(q.c), name: q.n, n: q.q, c: hue(i + 4) })), k => [says(ring()[k].n, 'Opens something out in the world. Try it on locked doors, gates and chests.')], 'No keys yet.'));
 }

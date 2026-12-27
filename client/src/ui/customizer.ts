@@ -7,7 +7,9 @@ import * as THREE from 'three';
 import { game } from '../core/state';
 import { buildChar, animChar } from '../entities/character';
 import { addOutline, OL } from '../render/materials';
-import { fixApp, HAIRS, SKIN, HAIRC, WEAR_DEF, WEAR, wearOf, randomApp, outfitPalOf, wearPal } from '../entities/appearance';
+import { CLOTHS, COATS, COAT0, RODS, SHOVELS, unlockedIds, type Reward } from '../core/bankrewards';
+import { itemMesh } from '../entities/character';
+import { closet, fixApp, HAIRS, SKIN, HAIRC, WEAR_DEF, WEAR, wearOf, randomApp, outfitPalOf, wearPal } from '../entities/appearance';
 import { RACES, raceOf, EYES, OUTFIT_PALS, OUTFIT_START, BODY_START, HEIGHT } from '../entities/species';
 import { buildHead, headKey, hiGeo } from '../entities/heads';
 import { $, cap, esc } from '../core/util';
@@ -86,6 +88,15 @@ function wearPortrait(a: any,k: string,o: string,size: number){const key='w|'+he
 function lazyWear(a: any,k: string,o: string){const S=picSize(),key='w|'+headKey(fixApp({...a}))+'|'+k+o+S;if(PIC[key])return`src="${PIC[key]}"`;
  const id=PID[key]||(PID[key]='p'+(++pidN));if(!PQ.some(q=>q.id===id))PQ.push({id,run:()=>wearPortrait(fixApp({...a}),k,o,S)});
  if(!pqOn){pqOn=true;requestAnimationFrame(pump)}return`src="${BLANK}" data-pk="${id}"`}
+/** A picture of something from the bank, in its real colours: your islander wearing it, up close, or the tool by itself. Empty until it's drawn. */
+export function lazyReward(a: any,r: Reward){const S=picSize(),key='r|'+(r.kind==='shovel'||r.kind==='pole'?r.kind+r.id:JSON.stringify([r,headKey(a),a.topC,a.botC,a.shoeC,a.shirt,a.pants,a.shoes,a.hat]))+S;return lazy(key,()=>rewardPic(a,r,S,key))}
+function rewardPic(a: any,r: Reward,size: number,key: string){if(PIC[key])return PIC[key];portrait(a,'head',8,true);/* sets up the renderer */
+ const g=new THREE.Group(),cam=HIR.cam as THREE.PerspectiveCamera,D=1/Math.tan(THREE.MathUtils.degToRad(15))/2;let c=[0,0,0],span=1;
+ if(r.kind==='shovel'||r.kind==='pole'){const it=itemMesh(r.kind==='shovel'?'shovel':'finepole',r.id);it.updateMatrixWorld(true);const b=new THREE.Box3().setFromObject(it),m=b.getCenter(new THREE.Vector3());it.position.sub(m);const t=new THREE.Group();t.add(it);t.rotation.set(-Math.PI/2+.5,0,0);const u=new THREE.Group();u.add(t);u.rotation.z=-.65;g.add(u);span=b.getSize(new THREE.Vector3()).z*(r.kind==='pole'?.5:.86);if(r.kind==='pole')u.position.set(.33,.4,0)}
+ else{const{username,...app}=a,ch=buildChar({...app,pack:null},''),top=new THREE.Box3().setFromObject(ch.g).max.y,k=r.kind==='wear'?r.wear.length>1?'legs':r.wear[0][0]:r.kind==='coat'?'hat':'all',[y,w]=({hat:[.76,.62],shirt:[.335,.42],legs:[.17,.4],all:[.5,1.06]} as Record<string,[number,number]>)[k];ch.g.rotation.y=.35;g.add(ch.g);c=[0,top*y,0];span=top*w}
+ addOutline(g);HIR.sc.add(g);HIR.toon.visible=true;HIR.studio.visible=false;cam.position.set(c[0],c[1]+span*.12,span*D*1.02);cam.lookAt(c[0],c[1],c[2]);const w0=OL.w.value,a0=OL.asp.value;HIR.r.setSize(size,size);OL.w.value=.018;OL.asp.value=1;
+ HIR.r.render(HIR.sc,cam);const url=HIR.r.domElement.toDataURL();HIR.sc.remove(g);OL.w.value=w0;OL.asp.value=a0;return PIC[key]=url}
+function lazy(key: string,run: ()=>string){if(PIC[key])return`src="${PIC[key]}"`;const id=PID[key]||(PID[key]='p'+(++pidN));if(!PQ.some(q=>q.id===id))PQ.push({id,run});if(!pqOn){pqOn=true;requestAnimationFrame(pump)}return`src="${BLANK}" data-pk="${id}"`}
 /* the menu's pictures are drawn a few at a time after the tab opens, so switching tabs never stalls */
 const PQ: {id: string; run: ()=>string}[]=[],PID: Record<string, string>={};let pqOn=false,pidN=0;
 const BLANK='data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
@@ -93,10 +104,14 @@ function lazyPic(a: any,frame: Frame){const S=picSize(),key=headKey(fixApp({...a
  const id=PID[key]||(PID[key]='p'+(++pidN));if(!PQ.some(q=>q.id===id))PQ.push({id,run:()=>portrait(a,frame,S,true)});
  if(!pqOn){pqOn=true;requestAnimationFrame(pump)}return`src="${BLANK}" data-pk="${id}"`}
 /* the menu pictures render a few at a time between frames, leaving the page free to answer taps (slow machines render one in hundreds of ms) */
-function pump(){if($('#custom').classList.contains('hide')){PQ.length=0;pqOn=false;return}const t0=performance.now();while(PQ.length&&performance.now()-t0<10){const q=PQ.shift()!,ims=document.querySelectorAll<HTMLImageElement>(`img[data-pk="${q.id}"]`);if(!ims.length)continue;/* its tab was left: skip it */const q0=performance.now(),url=q.run();picMs+=performance.now()-q0;if(++picN>=3&&!LITE&&picMs/picN>120){LITE=true;console.info("[creator] slow pictures ("+Math.round(picMs/picN)+"ms each): drawing them lighter")}ims.forEach(im=>{im.src=url;im.removeAttribute('data-pk')})}
+function pump(){if($('#custom').classList.contains('hide')&&!document.querySelector('#mBank:not(.hide)')){PQ.length=0;pqOn=false;return}const t0=performance.now();while(PQ.length&&performance.now()-t0<10){const q=PQ.shift()!,ims=document.querySelectorAll<HTMLImageElement>(`img[data-pk="${q.id}"]`);if(!ims.length)continue;/* its tab was left: skip it */const q0=performance.now(),url=q.run();picMs+=performance.now()-q0;if(++picN>=3&&!LITE&&picMs/picN>120){LITE=true;console.info("[creator] slow pictures ("+Math.round(picMs/picN)+"ms each): drawing them lighter")}ims.forEach(im=>{im.src=url;im.removeAttribute('data-pk')})}
  if(PQ.length)setTimeout(pump,Math.min(250,Math.max(30,(performance.now()-t0)*1.5)));else pqOn=false}
 /** Name plates show a little portrait of the player's real head, making any of the faces in heads.ts. */
 export const headPic=(a: any,kind='n')=>portrait(a,'head',128,false,kind);
+/** Your own face, if it has been drawn before (this visit, or kept on the phone from the last one), or ''. The main menu asks for
+    it this way because drawing one starts a second renderer, which held up signing in by many seconds on a slow machine. */
+export function knownFace(a: any): string{const key=headKey(fixApp({...(a||{})}))+'|head128',kept=store.get<any>('th_face',null),url=PIC[key];
+ if(!url)return kept&&kept.k===key?kept.url:'';if(!kept||kept.k!==key)store.set('th_face',{k:key,url});return url}
 
 /* ---------- the live preview: your islander on the left, on their own little stage ---------- */
 const PV: any={on:false,yaw:0,vel:0,c:null};
@@ -135,13 +150,15 @@ const IC: Record<string, string>={
  hat:sv('<path class="f" d="M5.5 14.6c0-5.4 2.9-8.6 6.5-8.6s6.5 3.2 6.5 8.6z"/><path class="f" d="M1.8 15.7c0-.8.7-1.4 1.5-1.4h17.4c.8 0 1.5.6 1.5 1.4 0 1.7-4.4 3.1-10.2 3.1S1.8 17.4 1.8 15.7z"/><path class="d" d="M5.8 12.2h12.4c.2.7.3 1.5.3 2.4h-13c0-.9.1-1.7.3-2.4z"/>'),
  face:sv('<path class="f" d="M5.2 4.1c1.6-.4 3.5.8 4.4 2.3.8-.2 1.6-.3 2.4-.3s1.6.1 2.4.3c.9-1.5 2.8-2.7 4.4-2.3.9 1.6.7 3.9-.1 5.4.9 1.2 1.4 2.6 1.4 4.1 0 4.2-3.6 6.9-8.1 6.9s-8.1-2.7-8.1-6.9c0-1.5.5-2.9 1.4-4.1-.8-1.5-1-3.8-.1-5.4z"/><circle class="d" cx="9" cy="13" r="1.35"/><circle class="d" cx="15" cy="13" r="1.35"/><path class="d" d="M10.8 15.5h2.4L12 16.9z"/>'),
  dice:sv('<g transform="rotate(-12 12 12)"><rect class="f" x="3.8" y="3.8" width="16.4" height="16.4" rx="4.6"/><g class="d"><circle cx="8.5" cy="8.5" r="1.75"/><circle cx="15.5" cy="8.5" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="8.5" cy="15.5" r="1.75"/><circle cx="15.5" cy="15.5" r="1.75"/></g></g>'),
+ tools:sv('<path class="f" d="M18.9 2.2l2.9 2.900-2.200.600-6.300 6.300 1.700 1.700-5.200 6.300c-2 2-4.900 1.900-6.200.6s-1.400-4.200.6-6.200l6.300-5.200 1.700 1.700 6.300-6.300z"/>'),
  lock:sv('<path class="ds" d="M8 10.5V8.2a4 4 0 0 1 8 0v2.3"/><rect class="f" x="5" y="10" width="14" height="10.5" rx="2.6"/><circle class="d" cx="12" cy="14.6" r="1.6"/>')};
 $('#cRand').innerHTML=IC.dice;$('#cmBody').innerHTML=IC.face;$('#cmOutfit').innerHTML=IC.shirt;
 
 /* ---------- the menu ---------- */
+const mine=(k: 'cloth'|'coat'|'shovel'|'pole')=>unlockedIds(game.P.won||[],k);/* what the bank has given you */
 interface Tab { k: string; n: string; icon: string }
 function tabs(): Tab[]{const human=raceOf(game.A!.race).k==='human';
- if(side==='outfit')return[{k:'shirt',n:'Tops',icon:'shirt'},{k:'pants',n:'Bottoms',icon:'pants'},{k:'shoes',n:'Shoes',icon:'shoes'},{k:'hat',n:'Hats',icon:'hat'},{k:'ocol',n:'Colours',icon:'palette'}];
+ if(side==='outfit')return[{k:'shirt',n:'Tops',icon:'shirt'},{k:'pants',n:'Bottoms',icon:'pants'},{k:'shoes',n:'Shoes',icon:'shoes'},{k:'hat',n:'Hats',icon:'hat'},{k:'ocol',n:'Colours',icon:'palette'},...(mine('shovel').length+mine('pole').length?[{k:'tools',n:'Tools',icon:'tools'}]:[])];
  return[{k:'race',n:'Body',icon:'body'},human?{k:'hair',n:'Hair',icon:'hair'}:{k:'ears',n:raceOf(game.A!.race).k==='chicken'?'Comb':'Ears',icon:'ears'},{k:'eyes',n:'Eyes',icon:'eyes'},{k:'mouth',n:human?'Mouth':'Nose & mouth',icon:'mouth'},
   ...(human?[]:[{k:'pattern',n:'Pattern',icon:'pattern'}]),{k:'pal',n:'Palette',icon:'palette'}]}
 const strip=(p: string[],on: boolean,attrs: string)=>`<button class="pal3 ${on?'on':''}" ${attrs}>${p.map(c=>`<i style="background:${c}"></i>`).join('')}</button>`;
@@ -157,10 +174,11 @@ function renderCustom(){const A=game.A!,R=raceOf(A.race),T=tabs();if(game.cTab>=
  else if(tab.k==='mouth')h=`<div class="cgrid g3">${R.mouths.map((n,i)=>cell(lazyPic(set('mouth',i),'face'),n,A.mouth===i,'mouth',i)).join('')}</div>`;
  else if(tab.k==='pattern')h=`<div class="cgrid g3">${R.patterns.map((p,i)=>cell(lazyPic(set('pattern',i),'cell'),p.n,A.pattern===i,'pattern',i)).join('')}</div>`;
  else if(tab.k==='pal'){if(R.k==='human')h=`<div class="crow"><span>Skin tone</span><div class="sws">${SKIN.map(c=>`<button class="sw ${A.skin===c?'on':''}" style="background:${c}" data-k="skin" data-v="${c}" aria-label="Skin tone ${c}"></button>`).join('')}</div></div>`+
-   `<div class="crow"><span>Hair colour</span><div class="sws">${HAIRC.map(c=>`<button class="sw ${A.hairC===c?'on':''}" style="background:${c}" data-k="hairC" data-v="${c}" aria-label="Hair colour ${c}"></button>`).join('')}</div></div>`;
-  else h=`<div class="pals">${R.pals.slice(0,BODY_START).map((p,i)=>strip(p,A.pal===i,`data-k="pal" data-v="${i}" aria-label="Palette ${i+1}"`)).join('')}</div>`}
- else if(tab.k==='ocol'){const cur=outfitPalOf(A);h=`<div class="pals">${OUTFIT_PALS.slice(0,OUTFIT_START).map((p,i)=>strip(p,cur===i,`data-k="opal" data-v="${i}" aria-label="Outfit colours ${i+1}"`)).join('')}</div>`}
- else{const k=tab.k,own=(game.P.ward[k]||[WEAR_DEF[k]]).filter(o=>WEAR[k][o]),cur=wearOf(A,k);
+   `<div class="crow"><span>Hair colour</span><div class="sws">${[...HAIRC,...COATS.filter(c=>mine('coat').includes(c.id)).map(c=>c.hair)].map(c=>`<button class="sw ${A.hairC===c?'on':''}" style="background:${c}" data-k="hairC" data-v="${c}" aria-label="Hair colour ${c}"></button>`).join('')}</div></div>`;
+  else h=`<div class="pals">${R.pals.slice(0,BODY_START).map((p,i)=>strip(p,A.pal===i,`data-k="pal" data-v="${i}" aria-label="Palette ${i+1}"`)).join('')}${COATS.map((c,i)=>mine('coat').includes(c.id)?strip(c.c,A.pal===COAT0+i,`data-k="pal" data-v="${COAT0+i}" aria-label="${c.n}"`):'').join('')}</div>`}
+ else if(tab.k==='ocol'){const cur=outfitPalOf(A);h=`<div class="pals">${OUTFIT_PALS.slice(0,OUTFIT_START).map((p,i)=>strip(p,cur===i,`data-k="opal" data-v="${i}" aria-label="Outfit colours ${i+1}"`)).join('')}${mine('cloth').map(id=>{const{n,c}=CLOTHS[id];return strip(c,A.topC===c[0]&&A.botC===c[1]&&A.shoeC===c[2],`data-k="bpal" data-v="${id}" aria-label="${n}"`)}).join('')}</div>`}
+ else if(tab.k==='tools')h=(['shovel','pole'] as const).filter(k=>mine(k).length).map(k=>{const f=k==='shovel'?'shovel':'rod',L: Record<string,{n: string}>=k==='shovel'?SHOVELS:RODS;return`<div class="cgrid g4">${['',...mine(k)].map(id=>cell(lazyReward(A,{kind:k,id}),id?L[id].n:k==='shovel'?'Plain shovel':'Plain pole',(A[f]||'')===id,f,id)).join('')}</div>`}).join('')
+ else{const k=tab.k,own=closet(game.P,k).filter(o=>WEAR[k][o]),cur=wearOf(A,k);
   h=`<div class="cgrid g4">${own.map(o=>`<button class="ccell wc ${cur===o?'on':''}" data-k="${k}" data-v="${o}" aria-label="${WEAR[k][o]}"><i class="cpic"><img alt="" ${lazyWear(A,k,o)}></i><span>${WEAR[k][o]}</span>${game.P.wNew.includes(k+':'+o)?'<i class="nb"></i>':''}</button>`).join('')}</div>`}
  $('#crows').innerHTML=h;$('#crows').scrollTop=0;fitGrid();bar()}
 /** Sizes the picture tiles so a whole set fits the panel without scrolling (hamilton): it tries each column count and keeps the one that gives the biggest tiles (up to 104px, at least 56px), preferring even rows. */
@@ -184,13 +202,13 @@ const goSide=(s: 'body'|'outfit')=>{if(side===s)return;side=s;game.cTab=0;tapSou
 $('#cmBody').onclick=()=>goSide('body');$('#cmOutfit').onclick=()=>goSide('outfit');
 $('#crows').addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('[data-k][data-v]');if(!b)return;const A=game.A!,k=b.dataset.k!,v=b.dataset.v!;
  if(k==='race'){if(A.race===v)return;A.race=v;A.ears=0;A.pattern=0;A.pal=0}/* a new animal starts from its first ears, pattern and palette */
- else if(k==='opal')wearPal(A,+v);
+ else if(k==='opal')wearPal(A,+v);else if(k==='bpal')[A.topC,A.botC,A.shoeC]=CLOTHS[v].c;
  else if(['ears','eyes','mouth','pattern','pal'].includes(k))A[k]=+v;else A[k]=v;
  {const j=game.P.wNew.indexOf(k+':'+v);if(j>=0){game.P.wNew.splice(j,1);store.set('th_player',game.P);renderHUD()}}
  tapSound();applyA();const st=$('#crows').scrollTop;renderCustom();$('#crows').scrollTop=st;bar()});
 /** Puts the look being made on your islander, here and out on the island. */
 export function applyA(){const A=game.A!;fixApp(A);const{username,...app}=A;app.pack=game.P.pack||null;game.P.app=app;const keep=game.P.username;game.P.username=username!.trim()||' ';makeMe();game.P.username=keep;if(game.me!.c.tag)game.me!.c.tag.visible=!!username!.trim();pvBuild()}
-$('#cRand').onclick=()=>{const A=game.A!,keep: any={};for(const k of Object.keys(WEAR_DEF))keep[k]=A[k];game.A={...randomApp(),...keep,username:A.username};
+$('#cRand').onclick=()=>{const A=game.A!,keep: any={};for(const k of[...Object.keys(WEAR_DEF),'shovel','rod','cape','trail','plate'])if(A[k]!==undefined)keep[k]=A[k];game.A={...randomApp(),...keep,username:A.username};
  const d=$('#cRand');d.classList.remove('roll');void d.offsetWidth;d.classList.add('roll');PV.vel=9;tapSound();applyA();renderCustom()};
 $('#cDone').onclick=()=>{const u=(game.A!.username||'').trim()||game.P.username||'Islander';
  const{username,...app}=fixApp(game.A!);game.P.app=app;game.P.username=u;NET.saveSess();makeMe();save('customize',true);DB.op('Customization','upsert',{player_id:game.P.id,...app});

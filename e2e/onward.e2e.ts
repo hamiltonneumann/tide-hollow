@@ -1,6 +1,6 @@
 // Out in a world, Sailor Sam waits until you say where to next: your own island, by name, or another world.
 import { test, expect, type Page } from '@playwright/test';
-import { atHome, callTrip, isle, landed, publish, stand } from './sail';
+import { atHome, callTrip, isle, landed, pickPlace, publish, stand } from './sail';
 
 test('in a new world Sam stays put, then takes you on to another world or home, whichever you pick', async ({ browser }) => {
   test.setTimeout(420_000);
@@ -11,15 +11,15 @@ test('in a new world Sam stays put, then takes you on to another world or home, 
   await publish('e2eleft', isle('Left Bay')); await publish('e2eright', isle('Right Bay'));
   const home = await page.evaluate(() => (window as any).thDebug.game.island.name), here = () => page.evaluate(() => { const D = (window as any).thDebug; return [D.AREA.on ? D.AREA.doc.name : '', D.game.mode, D.MOOR.decks.length > 0 && !D.MOOR.away].join(); });
   await callTrip(page, 'e2eleft'); await landed(page, 'Left Bay');
-  // you start on deck beside Sam: talking to him only talks
-  const list = page.locator('#mSail'), ask = async (p: Page) => expect(async () => { await p.keyboard.press('KeyE'); await expect(list).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 60_000 });
-  await expect(async () => { await page.keyboard.press('KeyE'); await expect(page.locator('#bubble')).toContainText('where to next', { timeout: 2000 }); }).toPass({ timeout: 40_000 });
+  // you start on deck beside Sam: talking to him only talks, and the places to go are right there beside him
+  const list = page.locator('#sailList'), ask = async (p: Page) => expect(async () => { await p.keyboard.press('KeyE'); await expect(list).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 60_000 });
+  await expect(async () => { await page.keyboard.press('KeyE'); await expect(page.locator('#bubble')).toContainText('Where to next?', { timeout: 2000 }); }).toPass({ timeout: 40_000 });
   await ask(page); expect(await here()).toBe('Left Bay,play,true');
-  await expect(list.locator('h2')).toHaveText('Where to next?'); await expect(list.locator('.arow').first()).toContainText(home);
+  await expect(page.locator('html')).toHaveClass(/\btalking\b/); await expect(list.locator('.ans').first()).toContainText(home);
   await expect(list.locator('[data-sail="e2eleft"]')).toHaveCount(0); await page.screenshot({ path: 'test-results/where-next.png' });
-  await list.locator('[data-close]').click(); await expect(list).toBeHidden(); expect(await here()).toBe('Left Bay,play,true'); // closing it means staying
-  await ask(page); await list.locator('[data-sail="e2eright"]').click(); await landed(page, 'Right Bay');
-  await ask(page); await list.locator('.arow.home').click(); await atHome(page);
+  await page.waitForTimeout(400); await page.getByRole('button', { name: 'Stay here' }).click(); await expect(list).toBeHidden(); expect(await here()).toBe('Left Bay,play,true'); // saying no means staying
+  await ask(page); await pickPlace(page, '[data-sail="e2eright"]'); await landed(page, 'Right Bay');
+  await ask(page); await pickPlace(page, '.ans.home'); await atHome(page);
   expect(errors).toEqual([]); await ctx.close();
 });
 
