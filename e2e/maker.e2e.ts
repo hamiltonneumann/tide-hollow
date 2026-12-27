@@ -77,6 +77,8 @@ test('world maker: build, undo, test and publish', async ({ browser }) => {
   await list.evaluate(l => { l.scrollTop = 1e4; }); await expect(page.locator('#mShop .shrow').last()).toBeInViewport({ ratio: 1 }); await expect(katana).toBeVisible();
   await page.setViewportSize(size); await katana.click({ delay: 1100 }); await expect.poll(purse).toBe('910,true');
   await page.locator('#mShop').getByRole('button', { name: 'Sell', exact: true }).click(); await page.getByRole('button', { name: /^Sell Katana/ }).click({ delay: 1100 }); await expect.poll(purse).toBe('955,false');
+  // every merchant has a treasure shovel too, whatever else they sell (it waits until now because there's one pocket)
+  await page.locator('#mShop').getByRole('button', { name: 'Buy', exact: true }).click(); await page.getByRole('button', { name: /^Treasure shovel/ }).click(); await page.getByRole('button', { name: /^Buy Treasure shovel/ }).click({ delay: 1100 }); await expect.poll(purse).toBe('925,false'); expect(await page.evaluate(() => (window as any).thMaker.game.P.inv.includes('spade'))).toBe(true);
   await page.locator('#mShop .x').click();
   await page.click('#mkPlay');
   await expect(page.locator('#mkRail')).toBeVisible();

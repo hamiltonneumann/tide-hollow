@@ -434,7 +434,7 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
 export function itemMesh(k: string){const g=new THREE.Group();
  if(k==='hammer'){const wd=tm('#a8743f'),mt=tm('#8d939e');const hd=mesh(new THREE.CylinderGeometry(.028,.034,.5,8),wd);hd.rotation.x=Math.PI/2;hd.position.z=.22;g.add(hd);
   const head=mesh(new THREE.BoxGeometry(.08,.2,.08),mt);head.position.set(0,.02,.48);g.add(head);const face=mesh(new THREE.CylinderGeometry(.05,.05,.05,10),mt);face.position.set(0,.13,.48);g.add(face)}
- if(k==='shovel'){const wd=tm('#a8743f'),mt=tm('#8d939e');const hd=mesh(new THREE.CylinderGeometry(.026,.03,.78,8),wd);hd.rotation.x=Math.PI/2;hd.position.z=.32;g.add(hd);
+ if(k==='shovel'||k==='spade'){/* the one for treasure is red and gold */const wd=tm(k==='spade'?'#d8374a':'#a8743f'),mt=tm(k==='spade'?'#ffc93c':'#8d939e');const hd=mesh(new THREE.CylinderGeometry(.026,.03,.78,8),wd);hd.rotation.x=Math.PI/2;hd.position.z=.32;g.add(hd);
   const grip=mesh(new THREE.BoxGeometry(.16,.035,.035),wd);grip.position.z=-.07;g.add(grip);
   const bl=mesh(new THREE.BoxGeometry(.2,.025,.24),mt);bl.position.set(0,-.01,.82);g.add(bl);const tip=mesh(new THREE.CylinderGeometry(.1,.1,.025,14,1,false,0,Math.PI),mt);tip.position.set(0,-.01,.94);g.add(tip)}
  if(k==='axe'){/* a plain stick for now (hamilton): still counts as a weapon */g.scale.setScalar(1.35);const bk=tm('#a8743f');

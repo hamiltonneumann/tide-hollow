@@ -17,7 +17,8 @@ import { onHold } from '../ui/hold';
 import { toast } from '../entities/critters';
 import { sfx } from '../audio/sound';
 import { type LiveNpc } from './state';
-import { DISHES, MERC_WK, buysFinds, UP_STEP, type Ware, type Work } from './jobs';
+import { DIGS } from '../core/wild';
+import { DISHES, MERC_WK, buysFinds, forSale, UP_STEP, type Ware, type Work } from './jobs';
 import { hire, isHired, myMerc } from './merc';
 import { fishFood, fishIcon, fishName, fishOf } from '../core/fish';
 import { addFish, takeFish } from '../entities/fishing';
@@ -85,7 +86,7 @@ function draw(n: LiveNpc, w: Work, at = 0): void {
       const n = bag().filter(q => q === k).length, c = n ? conditions(game.P.wear, k, n)[0] : 1; if (c >= 1) continue; const cost = mendPrice(game.P.wear, k, n, w.fix);
       list.prepend(row(ICON[k] || ANVIL, 'Mend your ' + INAME[k].toLowerCase(), c <= 0 ? 'Broken' : Math.max(1, Math.round(c * 100)) + '% left', cost, 'Mend', () => { if (!pay(cost)) return; game.P.wear = mend(game.P.wear, k); save(); renderBag(); sfx('whack', 1, 1.7); toast('Your ' + INAME[k].toLowerCase() + ' is as good as new!'); again(); }, '', rankOf(upOf(k))));
     }
-    if (sells) for (const q of w.wares) list.append(row(icon(q.k), wareName(q.k), fishOf(q.k) ? '+' + fishFood(q.k).hp + ' health to eat' : '', q.p, 'Buy', () => buy(q, again), owned(q.k) ? 'Owned' : ''));
+    if (sells) for (const q of forSale(w)) list.append(row(icon(q.k), wareName(q.k), fishOf(q.k) ? '+' + fishFood(q.k).hp + ' health to eat' : q.k === 'spade' ? 'For the dig spots your animal finds. Breaks after ' + DIGS + ' digs' : '', q.p, 'Buy', () => buy(q, again), owned(q.k) ? 'Owned' : ''));
     if (w.job === 'cook') for (const q of w.wares) { const hp = q.hp || 0, en = q.en || 0; list.append(row(icon(q.k), wareName(q.k), [hp ? '+' + hp + ' health' : '', en ? en + ' s without tiring' : ''].filter(Boolean).join(', ') || 'Tasty', q.p, 'Eat', () => { if (!en && hp && hpFull()) { toast('You\'re already at full health'); return; } if (!pay(q.p)) return; if (hp) healMe(hp); if (en) feast(en); again(); })); }
     if (w.job === 'heal') list.append(row(HEART, 'Heal me', hpFull() ? 'You\'re already at full health' : 'All your health back', w.fee, 'Heal', () => { if (hpFull() || !pay(w.fee)) return; healMe(1e5); closeModals(); }, hpFull() ? 'Healthy' : ''));
     if (w.job === 'merc') { const m = myMerc(), mine = isHired(n.id); list.append(row(ICON[w.wk] || '', mine ? 'Hired already' : 'Hire ' + n.d.name, w.hp + ' health, ' + w.dmg + ' damage, ' + (w.mins ? 'stays ' + w.mins + ' minutes' : 'stays until you say goodbye'), w.fee, 'Hire', () => { if (!pay(w.fee)) return; hire(n, w); closeModals(); }, mine ? 'With you' : '')); if (m && !mine) list.append(el('p', '', m.name + ' will go home if you hire ' + n.d.name + '.')); }
@@ -103,7 +104,7 @@ function buy(q: Ware, again: () => void): void {
   if (findOf(q.k)) { if (coins() < q.p) { pay(q.p); return; } if (!addFind(q.k)) { toast('You can\'t carry any more of those'); return; } pay(q.p); toast('You bought: ' + findName(q.k)); again(); return; }
   if (keyId(q.k)) { if (!owned(q.k) && pay(q.p) && addKey(q.k)) { toast('You bought: ' + wareName(q.k)); again(); } return; }
   if (!INAME[q.k]) return; if (freeSlot() < 0 && !packStraightOn(q.k)) { toast(game.P.pack ? 'Your backpack is full' : 'Your pockets are full'); return; }
-  if (!pay(q.p)) return; takeItem(q.k); toast('You bought: ' + INAME[q.k]); again();
+  if (!pay(q.p)) return; if (q.k === 'spade' && !bag().includes('spade')) (game.P as any).spade = 0; takeItem(q.k); toast('You bought: ' + INAME[q.k]); again();
 }
 /** What they'd buy that you're carrying. A worn backpack isn't for sale, and neither is one with things in it. */
 function sellRows(list: HTMLElement, buys: Ware[], again: () => void): void {
