@@ -49,7 +49,7 @@ function clay(g: THREE.Object3D){g.traverse((o: any)=>{if(!o.isMesh||o.userData.
 const picSize=()=>LITE?128:Math.min(512,Math.round(192*Math.min(2.6,Math.max(1,devicePixelRatio||1)))/16)*16;
 /** On a slow device (each picture taking over ~120ms) the pictures drop to plain geometry at a smaller size, so the menu stays quick to tap. */
 let LITE=false,picMs=0,picN=0;
-export function portrait(a: any,frame: Frame='cell',size=128,model=true){a=fixApp({...(a||{})});const key=headKey(a)+'|'+frame+size+(model?'m':'');if(PIC[key])return PIC[key];
+export function portrait(a: any,frame: Frame='cell',size=128,model=true,kind='n'){a=fixApp({...(a||{})});const key=headKey(a)+'|'+frame+size+(model?'m':'')+(kind==='n'?'':kind);if(PIC[key])return PIC[key];
  if(!HIR){HIR={r:new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true}),sc:new THREE.Scene(),cam:new THREE.PerspectiveCamera(30,1,.1,10)};HIR.r.setClearColor(0,0);
   /* the name plates' flat light */const toon=new THREE.Group();toon.add(new THREE.HemisphereLight('#ffffff','#d8cdbd',.62));const d=new THREE.DirectionalLight('#fffaf0',.42);d.position.set(1.5,2,3);toon.add(d);
   /* the menu's studio light: a warm key from the upper left, a cool fill, and a rim behind to lift the edges off the card */
@@ -58,9 +58,9 @@ export function portrait(a: any,frame: Frame='cell',size=128,model=true){a=fixAp
   HIR.sc.add(toon,studio);HIR.toon=toon;HIR.studio=studio}
  HIR.toon.visible=!model;HIR.studio.visible=model;
  const R=raceOf(a.race),tall=['rabbit','horse','mouse'].includes(R.k)||(R.k==='cat'&&a.ears===1);
- const g=new THREE.Group(),{shape,fm}=buildHead(a,{hi:model&&!LITE});g.add(shape);fm('n');if(model)clay(g);addOutline(g);g.rotation.y=frame==='face'?.08:.18;HIR.sc.add(g);
+ const g=new THREE.Group(),{shape,fm}=buildHead(a,{hi:model&&!LITE});g.add(shape);fm(kind);if(model)clay(g);addOutline(g);g.rotation.y=frame==='face'?.08:.18;HIR.sc.add(g);
  const cam=HIR.cam as THREE.PerspectiveCamera;
- if(frame==='head'){cam.position.set(.22,.14,2.2);cam.lookAt(0,.02,0)}
+ if(frame==='head'){const near=kind==='n'||R.k==='frog'?1:.9;/* a face it's making is seen closer, or it's too small to read */cam.position.set(.22*near,.14*near,2.2*near);cam.lookAt(0,near<1?.01:.02,0)}
  else if(frame==='face'){cam.position.set(.12,0,2.05);cam.lookAt(0,-.06,0)}
  else{const up=tall?.26:.1,d=tall?3.3:2.7;cam.position.set(.35,up+.12,d);cam.lookAt(0,up,0)}
  const w0=OL.w.value,a0=OL.asp.value;HIR.r.setSize(size,size);OL.w.value=frame==='head'?.045:model?.019:.03;OL.asp.value=1;
@@ -95,8 +95,8 @@ function lazyPic(a: any,frame: Frame){const S=picSize(),key=headKey(fixApp({...a
 /* the menu pictures render a few at a time between frames, leaving the page free to answer taps (slow machines render one in hundreds of ms) */
 function pump(){if($('#custom').classList.contains('hide')){PQ.length=0;pqOn=false;return}const t0=performance.now();while(PQ.length&&performance.now()-t0<10){const q=PQ.shift()!,ims=document.querySelectorAll<HTMLImageElement>(`img[data-pk="${q.id}"]`);if(!ims.length)continue;/* its tab was left: skip it */const q0=performance.now(),url=q.run();picMs+=performance.now()-q0;if(++picN>=3&&!LITE&&picMs/picN>120){LITE=true;console.info("[creator] slow pictures ("+Math.round(picMs/picN)+"ms each): drawing them lighter")}ims.forEach(im=>{im.src=url;im.removeAttribute('data-pk')})}
  if(PQ.length)setTimeout(pump,Math.min(250,Math.max(30,(performance.now()-t0)*1.5)));else pqOn=false}
-/** Name plates show a little portrait of the player's real head. */
-export const headPic=(a: any)=>portrait(a,'head',128,false);
+/** Name plates show a little portrait of the player's real head, making any of the faces in heads.ts. */
+export const headPic=(a: any,kind='n')=>portrait(a,'head',128,false,kind);
 
 /* ---------- the live preview: your islander on the left, on their own little stage ---------- */
 const PV: any={on:false,yaw:0,vel:0,c:null};
