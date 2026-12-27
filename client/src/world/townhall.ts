@@ -30,8 +30,7 @@ export function townhallMesh(ghost?: boolean){const g=new THREE.Group(),M=(c: st
  const clock=mesh(new THREE.CylinderGeometry(.3,.3,.06,20),M('#ffffff'));clock.rotation.x=Math.PI/2;clock.position.set(0,pb+.42,1.85);g.add(clock);
  for(const[r,l]of[[0,.22],[1.9,.16]]){const hnd=mesh(new THREE.BoxGeometry(.045,l,.03),M('#3a2342'),false);hnd.position.set(Math.sin(r)*l/2,pb+.42+Math.cos(r)*l/2,1.9);hnd.rotation.z=-r;g.add(hnd)}
  for(const x of[-2.5,-.95,.95,2.5]){const c=mesh(new THREE.CylinderGeometry(.2,.24,H-.3,12),M('#ffffff'));c.position.set(x,.3+(H-.3)/2,1.6);g.add(c)}
- const door=mesh(new THREE.BoxGeometry(1.5,2.3,.08),M('#8b5a3c'));door.position.set(0,.3+1.15,1.32);g.add(door);
- const split=mesh(new THREE.BoxGeometry(.05,2.3,.1),M('#5e3a24'),false);split.position.set(0,.3+1.15,1.37);g.add(split);
+ for(const e of[-1,1]){const door=mesh(new THREE.BoxGeometry(.75,2.3,.08),M('#8b5a3c')),split=mesh(new THREE.BoxGeometry(.025,2.3,.1),M('#5e3a24'),false);door.position.set(e*.375,.3+1.15,1.32);split.position.set(e*.0125,.3+1.15,1.37);door.name=split.name=e<0?'leafL':'leafR';g.add(door,split)}
  for(const x of[-2.6,-1.6,1.6,2.6]){const w=mesh(new THREE.BoxGeometry(.6,1.1,.06),ghost?M('#7fd3e6'):nightMat('#7fd3e6',LAMPLIGHT));w.position.set(x,.3+1.9,1.31);g.add(w)}
  for(const[i,z]of[[0,2.05],[1,2.4]]){const st=mesh(new THREE.BoxGeometry(2.4-i*.4,.15,.4),M('#d9b779'));st.position.set(0,.3-.15*(i+1)+.075,z);g.add(st)}
  const pole=mesh(new THREE.CylinderGeometry(.04,.04,1.6,8),M('#8b5a3c'));pole.position.set(2.9,.3+H+1.3,-.2);g.add(pole);

@@ -66,7 +66,7 @@ export function shopProps({ shade, cone, lump, sphere, lit, flames, flicker, til
       fPut(q, FB(.2, .2, D + .8), v === 'pirate' ? shade(S.trim, .8) : shade(c, .8), 0, H + up - .02, Z + .05);
     }
     // the door
-    const dc = { smith: '#5a4636', cook: '#e08a4a', shop: '#4d8fd0', heal: '#7cc79a', merc: '#8c2f3a' }[t]; fPut(q, FB(1.16, 2.1, .1), S.trim, 0, 1.05, F + .02); fPut(q, FB(.94, 1.98, .1), dc, 0, .99, F + .05); for (const y of [.55, 1.42]) fPut(q, FB(.66, y < 1 ? .6 : .7, .04), shade(dc, .86), 0, y, F + .1, { cast: false }); if (t !== 'smith' && t !== 'merc') lit(q, FB(.5, .5, .04), PANE, 0, 1.48, F + .125); sphere(q, GOLD, .34, 1, F + .14, .05);
+    const dc = { smith: '#5a4636', cook: '#e08a4a', shop: '#4d8fd0', heal: '#7cc79a', merc: '#8c2f3a' }[t]; fPut(q, FB(1.16, 2.1, .1), S.trim, 0, 1.05, F + .02); const n = q.children.length; fPut(q, FB(.94, 1.98, .1), dc, 0, .99, F + .05); for (const y of [.55, 1.42]) fPut(q, FB(.66, y < 1 ? .6 : .7, .04), shade(dc, .86), 0, y, F + .1, { cast: false }); if (t !== 'smith' && t !== 'merc') lit(q, FB(.5, .5, .04), PANE, 0, 1.48, F + .125); sphere(q, GOLD, .34, 1, F + .14, .05); for (const o of q.children.slice(n)) o.name = 'leaf';
     emblem(q, t, 0, E, F + (v === 'samurai' ? .62 : v === 'cowboy' ? .16 : .48), v === 'cowboy' ? 1.15 : 1.05); board(q, sign, 2.5, .5, 0, 2.42, F + (t === 'cook' || t === 'shop' ? .55 : .17), t === 'smith' ? '#4a4452' : t === 'merc' ? '#6e2430' : undefined, t === 'smith' || t === 'merc' ? '#ffe2a8' : undefined); return q;
   };
   const cols = [[-.95, -.75, .85], [0, -.75, .85], [.95, -.75, .85], [-.9, .2, .85], [0, .2, .85], [.9, .2, .85]];

@@ -1,7 +1,7 @@
 // The world maker, end to end: hamilton's editor builds, saves and publishes an area; another player visits it from their
 // island, fights what was placed there and comes home; and nobody else can open or save anything.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { callTrip, goHome } from './sail';
+import { callTrip, goHome, landed } from './sail';
 
 const site = () => test.info().project.use.baseURL!.replace(/\/$/, '');
 const call = async (path: string, body: object) => { const r = await fetch(site() + path, { method: 'POST', body: JSON.stringify(body) }); return { status: r.status, ...(await r.json() as any) }; };
@@ -89,7 +89,7 @@ test('world maker: build, undo, test and publish', async ({ browser }) => {
 });
 
 test('areas: another player visits, fights, and comes home; only the maker can edit', async ({ browser }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   const maker = (await call('/api/login', { guest_id: 'p_e2emaker' })).data.token;
   await call('/api/profile', { token: maker, username: 'Builder' });
   const foe = { k: 'sword', n: 1, rad: 0, hp: 60, walk: 0, see: 2 }, id = 'e2earea1', old = await call('/api/maker/get', { token: maker, id });
@@ -104,9 +104,9 @@ test('areas: another player visits, fights, and comes home; only the maker can e
   await expect(async () => {
     for (const sel of ['#skip:visible', '#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) { const b = page.locator(sel).last(); if (await b.count()) await b.click({ timeout: 8000 }).catch(() => {}); }
     await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 }); await expect(page.locator('.modal:visible')).toHaveCount(0, { timeout: 1000 });
-  }).toPass({ timeout: 60_000 });
+  }).toPass({ timeout: 120_000 });
   await page.click('#bSettings'); await expect(page.locator('#mSet')).toBeVisible(); await expect(page.locator('#setHome')).toBeHidden(); await page.click('#mSet .x'); // the way home is only there when you're away
-  await callTrip(page, id);
+  await callTrip(page, id); await landed(page, 'Test Dell'); // the sailing alone can take over 20 seconds on a slow machine
   await expect.poll(() => page.evaluate(() => (window as any).thDebug.foes.length)).toBe(2);
   expect(await page.evaluate(() => (window as any).thDebug.game.me.pos.x)).toBeCloseTo(150, 0);
 
