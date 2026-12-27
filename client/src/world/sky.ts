@@ -1,5 +1,5 @@
 /* Time of day and weather in the sky (phase 2 split from main.ts, code moved verbatim): the host's clock, sky colour, rain, rainbows and clouds. */
-import { SUNSET } from './signpost';
+import { MORNING, sunTurn } from './crew';
 import * as THREE from 'three';
 import { scene, cam, hemi, sun, lamp } from '../render/scene';
 import { NET } from '../net/room';
@@ -37,7 +37,7 @@ export const dusk=(()=>{const u={uA:{value:0},uTop:{value:new THREE.Color()},uHo
  for(int i=0;i<3;i++){float f=float(i),b=smoothstep(.035,.0,abs(y-(.13+f*.075)-.018*sin(atan(d.z,d.x)*(5.+f*2.)+f*2.)));c=mix(c,vec3(1.,.83,.72),b*.28);}
  float q=dot(d,s);c+=vec3(1.,.62,.28)*pow(max(0.,q),14.)*.38;c=mix(c,vec3(1.,.95,.76),smoothstep(.9962,.997,q));gl_FragColor=vec4(c,uA);}`}));
  m.renderOrder=-20;m.frustumCulled=false;m.visible=false;sky.add(m);return m})();
-export function hostMinutes(){if(game.mode==='title')return SUNSET;if(AREA.lit)return 660;if(AREA.on&&AREA.doc&&AREA.doc.time>=0)return AREA.doc.time;/* an area can stop the clock */const tzo=NET.on&&NET.tzo!=null?NET.tzo:-new Date().getTimezoneOffset();return((Date.now()/60000+tzo+TOD.shift*60)%1440+1440)%1440}
+export function hostMinutes(){if(game.mode==='title')return MORNING;if(AREA.lit)return 660;if(AREA.on&&AREA.doc&&AREA.doc.time>=0)return AREA.doc.time;/* an area can stop the clock */const tzo=NET.on&&NET.tzo!=null?NET.tzo:-new Date().getTimezoneOffset();return((Date.now()/60000+tzo+TOD.shift*60)%1440+1440)%1440}
 /* paint the page behind the game (status bar, toolbars, rotation edges) the sky colour so no light-blue bars show */
 export let skyHex='';
 export const themeM=document.querySelector<HTMLMetaElement>('meta[name=theme-color]');
@@ -96,6 +96,6 @@ export function updateTOD(){const hr=hostMinutes()/60;
  if(txt!==TOD.last){TOD.last=txt;$('#ckT').textContent=txt.slice(0,-3);$('#ckA').textContent=txt.slice(-2);
   const tzo=NET.on&&NET.tzo!=null?NET.tzo:-new Date().getTimezoneOffset(),dd=new Date(Date.now()+(tzo+TOD.shift*60)*60000);// the host's calendar date
   $('#ckD').textContent=dd.toLocaleDateString('en-US',{month:'long',day:'numeric',timeZone:'UTC'});$('#ckW').textContent=dd.toLocaleDateString('en-US',{weekday:'short',timeZone:'UTC'})+'.'}}
-export function sunDir(){const hr=TOD.hr||12;if(TOD.n>.5)return[-14,30,10];const a=clamp((hr-6)/12,0,1)*Math.PI;return[Math.cos(a)*24,Math.max(14,6+Math.sin(a)*26),12]}
+export function sunDir(){const hr=TOD.hr||12;if(TOD.n>.5)return[-14,30,10];const a=clamp((hr-6)/12,0,1)*Math.PI;const x=Math.cos(a)*24,r=sunTurn();return[x*Math.cos(r)-12*Math.sin(r),Math.max(14,6+Math.sin(a)*26),x*Math.sin(r)+12*Math.cos(r)]}
 // Testing: [ and ] move the island clock back or forward an hour on this screen only
 addEventListener('keydown',e=>{if((e.target as HTMLElement).tagName==='INPUT'||(e.target as HTMLElement).tagName==='TEXTAREA'||view.maker)return;if(e.code==='BracketLeft')TOD.shift--;if(e.code==='BracketRight')TOD.shift++;if(e.code==='BracketLeft'||e.code==='BracketRight')toast('Island time: '+(updateTOD(),TOD.last))});

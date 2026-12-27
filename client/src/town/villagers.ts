@@ -5,7 +5,6 @@ import { tally } from '../save/life';
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { $, clamp, hash } from '../core/util';
-import { gW, gH } from '../core/screen';
 import { store } from '../save/store';
 import { cam, scene } from '../render/scene';
 import { NET } from '../net/room';
@@ -21,7 +20,7 @@ import { baseY } from '../entities/player';
 import { gainCoins } from '../entities/combat';
 import { BUILDS } from '../entities/character';
 import { addFish, takeFish } from '../entities/fishing';
-import { puff, toast, V } from '../entities/critters';
+import { puff, toast } from '../entities/critters';
 import { gibberish, sfx, tapSound } from '../audio/sound';
 import { isSwim } from '../world/terrain';
 import { isPermit, saveLocalCivic } from '../world/permits';
@@ -42,7 +41,7 @@ import { joy, present as fly, type Body } from './present';
 import { roomPlace, villageTick } from './village';
 import { decorRoom } from '../world/rooms';
 import { isHired } from '../area/merc';
-import { talkAt, bubbleMin } from '../camera/talkcam';
+import { closeUp } from '../camera/talkcam';
 
 const el = <K extends keyof HTMLElementTagNameMap>(t: K, cls = '', text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(t); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 const any = (a: string[]): string => a[Math.floor(Math.random() * a.length)];
@@ -106,7 +105,7 @@ function giveBack(w: Item): void {
 }
 
 /* ---------- the friendship card ----------
-   They talk in the usual bubble, with your hearts in a pill on its corner, and what you can do about it sits where the bag
+   Their words sit beside them in the close-up (camera/talkcam.ts), with your hearts in a pill, and what you can do about it sits where the bag
    opens, in a box the bag's size: give them something, or ask them home. Giving turns the box into a row of everything you
    own, to swipe through (hamilton 2026-12-27). */
 const heart = (on: boolean) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C5 16 2.500 12.500 3 8.500c.8-4.500 6.500-5.500 9-1.500 2.500-4 8.200-3 9 1.500.5 4-2 7.500-9 12.500z" fill="${on ? '#ff5d6c' : '#fff'}" stroke="#3a2342" stroke-width="2.200" stroke-linejoin="round"/></svg>`;
@@ -115,8 +114,8 @@ const GIVE_ICON = ART('<path d="M6 15h20v12H6z" fill="#fff"/><path d="M4 10h24v5
 const INVITE_ICON = ART('<path d="M7 15h18v12H7z" fill="#fff"/><path d="M4 16 16 5l12 11z" fill="#ff7a6b"/><path d="M13.500 27v-7h5v7"/>'), BACK_ICON = ART('<path d="M20 6 10 16l10 10" stroke-width="4"/>');
 /** pop: the heart just won, which makes an entrance. */
 const hearts = (h: number, pop = false): HTMLElement => { const e = el('div', 'vhearts'); e.innerHTML = Array.from({ length: HEARTS }, (_, i) => heart(i < h)).join(''); if (pop) e.children[h - 1]?.classList.add('new'); e.setAttribute('role', 'img'); e.setAttribute('aria-label', h + ' of ' + HEARTS + ' hearts'); return e; };
-/** up: how high over their feet the bubble sits. */
-interface Speaker { id: string; name: string; c: any; pos: THREE.Vector3; up: number }
+/** face: which way they look, if they're sitting down. */
+interface Speaker { id: string; name: string; c: any; pos: THREE.Vector3; face?: number }
 interface Card {
   who: Speaker; h: number; line: string; note?: string; /** they've just had a present */ pop?: boolean;
   /** hands it over once it's something they like; missing when they can't have any more */
@@ -124,14 +123,9 @@ interface Card {
   invite?: () => void; /** why asking is no use just now */ far?: string;
 }
 let pane: HTMLElement | null = null, open: { card: Card; /** in the bubble; gone once somebody else talks */ said: HTMLElement } | null = null;
-/** Puts words in the usual bubble. */
+/** Puts their words up. */
 function bubble(who: { name: string; c: any; pos: THREE.Vector3 }, t: string, more: boolean): HTMLElement {
   const b = $('#bubble'); b.innerHTML = ''; b.classList.add('named'); b.classList.toggle('more', more); b.append(namePill(who.name, who.c.shirt), t); b.classList.remove('hide'); gibberish(t, who.pos.x, who.pos.z); return b;
-}
-/** Keeps it over their head, inside the screen. */
-function bubbleAt(x: number, y: number, z: number): void {
-  talkAt(V.set(x, y, z)).project(cam); const b = $('#bubble'), n = b.offsetWidth, hx = (V.x * .5 + .5) * gW(), cx = clamp(hx, n / 2 + 14, gW() - n / 2 - 14);
-  b.style.left = cx + 'px'; b.style.top = Math.max(bubbleMin(b), (-V.y * .5 + .5) * gH() - 6) + 'px'; b.style.setProperty('--tx', clamp(hx - (cx - n / 2), 26, n - 26) + 'px');
 }
 /** Something they like, in their own way of putting it. */
 const hint = (id: string, lines: string[] = person(persOf(id)).ask): string => any(lines).replace('{want}', any(TASTES[tasteOf(id)].hint));
@@ -181,7 +175,7 @@ const busy = (): void => pane!.querySelectorAll('button').forEach(b => { b.disab
 function cardTick(): void {
   if (!open) return; const w = open.card.who;
   if (game.mode !== 'play' || !game.me || game.paused || game.hall || game.hp || !w.c.g.parent || near(w.pos) > 4.5 || document.documentElement.classList.contains('bagopen') || !open.said.isConnected || $('#bubble').classList.contains('hide')) return closeCard();
-  bubbleAt(w.pos.x, w.pos.y + w.up, w.pos.z);
+  closeUp(w, { end: closeCard, face: w.face });
 }
 
 /* ---------- out in the world ---------- */
@@ -189,7 +183,7 @@ function cardTick(): void {
 export const canBefriend = (n: LiveNpc): boolean => AREA.on && !AREA.test && !!AREA.id && !n.d.work && n.d.talk !== 'none' && (!n.d.gift || hasGot(n.id)) && !coming(folkId(AREA.id, n.id));
 export function befriend(n: LiveNpc, line = '', pop = false): void {
   const id = folkId(AREA.id, n.id), who = person(persOf(id)), today = dayOf(Date.now()), p = pals()[id] ||= { h: 0 }; save();
-  const full = (P().folkIds || []).length + guests().length >= FOLK_MAX, again = (l: string, pop = false) => befriend(n, l, pop), me: Speaker = { id, name: n.d.name, c: n.c, pos: n.pos, up: (n.d.act === 'sit' ? 1.5 : 1.95) * (n.c.h || 1) * n.d.size };
+  const full = (P().folkIds || []).length + guests().length >= FOLK_MAX, again = (l: string, pop = false) => befriend(n, l, pop), me: Speaker = { id, name: n.d.name, c: n.c, pos: n.pos, face: n.sit ? n.yaw : undefined };
   card({
     pop, who: me, h: p.h, line: line || (p.h < HEARTS ? hint(id) : any(who.thanks)),
     had: k => p.last === k && p.day === today,
@@ -287,7 +281,7 @@ export function talkVillager(w: Walker): void {
 function homeCard(w: Walker, line = '', pop = false): void {
   const v = w.v, built = !!(game.civic.npc || {})[w.id], had = v.given === dayOf(Date.now());
   card({
-    who: { id: w.id, name: w.name, c: w.c, pos: w.pos, up: 1.95 * (w.c.h || 1) * v.s }, h: v.h, pop, line: line || (had ? 'You\'ve already made my day. Come back tomorrow!' : hint(w.id)),
+    who: { id: w.id, name: w.name, c: w.c, pos: w.pos, face: seated(w) }, h: v.h, pop, line: line || (had ? 'You\'ve already made my day. Come back tomorrow!' : hint(w.id)),
     give: had ? undefined : k => { if (!take({ k, n: 1 })) return; busy(); srv({ t: 'folk', op: 'give', id: w.id, k, n: 1 }); },
     note: [v.h <= 1 ? w.name + ' is thinking about leaving. A present would help.' : '', built ? '' : w.name + ' needs a house. Get one at the town hall.'].filter(Boolean).join(' '),
   });
@@ -296,6 +290,8 @@ function homeCard(w: Walker, line = '', pop = false): void {
 /* ---------- in their house ---------- */
 /** Whoever you've found at home, and where they are in the room. */
 let guest: { w: Walker; h: any; x: number; z: number; yaw: number; seat: any } | null = null, seenIn: any = null;
+/** The way they face in their chair, if they're in one. */
+const seated = (w: Walker): number | undefined => guest?.w === w && guest.seat ? w.yaw : undefined;
 /** The chair they're in, so you don't sit on them. */
 /** Is anybody in this house with you: its villager, or Thomas? */
 export const homeSomeone = (): boolean => !!guest || !!game.thomas?.in && game.indoor?.h?.npc === 'thomas';
@@ -355,7 +351,7 @@ export function villagersTick(dt: number): void {
     w.c.g.visible = true; w.c.g.position.copy(w.pos); w.c.g.rotation.y = w.yaw; if (Math.hypot(w.pos.x - cam.position.x, w.pos.z - cam.position.z) < 60) animChar(w.c, dt, moving, spd);
   }
   if (chat) {
-    const w = chat.w; bubbleAt(w.pos.x, w.pos.y + 1.95 * (w.c.h || 1) * w.v.s, w.pos.z);
+    closeUp(chat.w, { end: endTalk, face: seated(chat.w) });
   }
 }
 

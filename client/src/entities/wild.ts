@@ -25,6 +25,7 @@ import { moveBy } from './combat';
 import { animAnimal, dropAnimal, makeAnimal, type Animal } from './animals';
 import { bulge, dress, wears } from './petgear';
 import { carrying, fetchLook, fetchTick, fetchWorld, type Runner } from './fetch';
+import { inTalk } from '../camera/talkcam';
 import { downFor, faintClock, freshPet, heartsTick, petFight, revive } from './petfight';
 import { does, fed, herd, JOB_NAME, petName, rareName, scareAt, SHY, speciesOf, tidyMet, tidyPet, TRUST, wildHere, type Food, type Kind, type Met, type Pet, type Species, type Wild } from '../core/wild';
 
@@ -141,7 +142,7 @@ function live(o: One, dt: number, who: ReturnType<typeof people>): void {
   if (d < 9 && o.quiet <= 0) { o.quiet = 12 + Math.random() * 20; call(o.s, o.pos.x, o.pos.z); }
   const sw = isSwim(o.pos.x, o.pos.z); o.pos.y = sw ? waterY(o.pos.x, o.pos.z) - o.s.h * .42 : groundY(o.pos.x, o.pos.z);
   a.g.position.copy(o.pos); a.g.rotation.y = o.yaw; animAnimal(a, dt, game.T, v, { swim: sw, look, eat: o.st === 'eat' ? o.t < 1.8 : o.st === 'idle' && d > SHY.notice && Math.sin(game.T * .35 + o.w.seed) > .2, wag: o.h > 0 && d < 5 ? 1 : 0 });
-  showHearts(o, d < 6.5 && !game.indoor && (o.h > 0 || d < 4) && o.st !== 'run');
+  showHearts(o, d < 6.5 && !game.indoor && !inTalk() && (o.h > 0 || d < 4) && o.st !== 'run');
 }
 const waterY = (x: number, z: number) => AREA.on ? waterAt(x, z) : -.45;
 

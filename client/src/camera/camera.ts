@@ -1,11 +1,11 @@
-// The camera: following you outdoors, the shots for rooms, seats and the town meeting, and the title screen (world/signpost.ts). Fading out whatever stands between the camera and you is in seethrough.ts.
+// The camera: following you outdoors, the shots for rooms, seats and the town meeting, and the title screen (world/crew.ts). Fading out whatever stands between the camera and you is in seethrough.ts.
 // Moved out of main.ts unchanged (migration phase 2); strict types come in a later pass.
 import { atHallDoor } from '../world/townhall';
 import { inFront } from '../core/plot';
 import * as THREE from 'three';
-import { clamp, lerp, $ } from '../core/util';
+import { clamp, lerp } from '../core/util';
 import { game } from '../core/state';
-import { gW, gH } from '../core/screen';
+import { gW } from '../core/screen';
 import { sticks } from '../core/input';
 import { stage } from '../render/stage';
 import { view } from './view';
@@ -14,34 +14,28 @@ import { HALLR,SHOPR, groundY, onDock } from '../world/terrain';
 import { pmOn } from '../world/permits';
 import { homeDoorNear } from '../world/rooms';
 import { updateFade } from './seethrough';
-import { signCam } from '../world/signpost';
+import { crewCam } from '../world/crew';
 import { AREA } from '../area/state';
+import { closeIn } from './talkcam';
 
 
 export const sm=(t: number)=>t*t*(3-2*t),V2=new THREE.Vector3();
 export const camF: {x:number,y:number,z:number,vx:number,vz:number,on:boolean,top?:number,[k:string]:any}={x:0,y:0,z:0,vx:0,vz:0,on:false};
 export const CL=new THREE.Vector3(),camT=new THREE.Vector3(),camL=new THREE.Vector3(),QM=new THREE.Quaternion(),V3=new THREE.Vector3(),V4=new THREE.Vector3();
 /** The shot, and after a cutscene a glide from its last picture to the game's own view. */
-export function updateCam(dt: number){aimCam(dt);const g=view.glide;if(!g||view.film)return;if(game.mode!=='play'||(g.t+=dt)>1.4){view.glide=null;return}
- const k=sm(g.t/1.4),c=stage.cam;c.position.lerpVectors(g.p,camT,k);QM.copy(c.quaternion);c.quaternion.slerpQuaternions(g.q,QM,k)}
-function aimCam(dt: number){updateFade(dt);{const on=!!game.indoor&&game.mode==='play'&&!!game.me&&(game.P.eq==='camera'&&game.me.c.camT>2.1||!!game.me.sit&&!(game.hall&&game.hall.phase==='meet')&&camInRoom());/* only once you look through the lens, or sit down (the seated camera sees all around), and only once the camera is inside the room: while it glides down to your seat it would otherwise see the ceiling from outside */for(const g of[game.roomG,game.hallG,game.shopG])if(g&&g.userData.shut)g.userData.shut.visible=on&&g.parent&&(g===(game.RM===HALLR?game.hallG:game.RM===SHOPR?game.shopG:game.roomG))}{const sh=!game.indoor;if(stage.sun.castShadow!==sh)stage.sun.castShadow=sh}/* no sun shadows inside homes (hamilton: glitchy) */camPrev=camMode;camMode='';if(game.indoor&&game.me&&game.mode==='play'&&game.P.eq!=='camera'&&!(game.hall&&game.hall.phase==='meet')){indoorCam(dt);return}if(game.me&&game.me.sit&&game.mode==='play'&&game.P.eq!=='camera'&&!(game.hall&&game.hall.phase==='meet')){seatCam(dt);return}
- if(stage.cam.view&&stage.cam.view.enabled&&!(game.thomas&&game.thomas.talk>0)){stage.cam.clearViewOffset();if(game.thomas)game.thomas.camUp=0}/* talk shot shifts the picture down; undo it after */
+export function updateCam(dt: number){aimCam(dt);const g=view.glide;if(!g||view.film)return;if(game.mode!=='play'||(g.t+=dt)>(g.len||1.4)){view.glide=null;return}
+ const k=sm(g.t/(g.len||1.4)),c=stage.cam;c.position.lerpVectors(g.p,camT,k);QM.copy(c.quaternion);c.quaternion.slerpQuaternions(g.q,QM,k)}
+function aimCam(dt: number){updateFade(dt);{const on=!!game.indoor&&game.mode==='play'&&!!game.me&&(game.P.eq==='camera'&&game.me.c.camT>2.1||!!game.me.sit&&!(game.hall&&game.hall.phase==='meet')&&camInRoom()||closeIn()&&camInRoom());/* only once you look through the lens, sit down or talk to somebody (the seated camera sees all around), and only once the camera is inside the room: while it glides down to your seat it would otherwise see the ceiling from outside */for(const g of[game.roomG,game.hallG,game.shopG])if(g&&g.userData.shut)g.userData.shut.visible=on&&g.parent&&(g===(game.RM===HALLR?game.hallG:game.RM===SHOPR?game.shopG:game.roomG))}{const sh=!game.indoor;if(stage.sun.castShadow!==sh)stage.sun.castShadow=sh}/* no sun shadows inside homes (hamilton: glitchy) */camPrev=camMode;camMode='';if(game.indoor&&game.me&&game.mode==='play'&&game.P.eq!=='camera'&&!(game.hall&&game.hall.phase==='meet')){indoorCam(dt);return}if(game.me&&game.me.sit&&game.mode==='play'&&game.P.eq!=='camera'&&!(game.hall&&game.hall.phase==='meet')){seatCam(dt);return}
+ if(stage.cam.view&&stage.cam.view.enabled)stage.cam.clearViewOffset();/* the title and the talk shots (talkcam.ts) slide the picture aside; undo it after */
  if(!Number.isFinite(stage.cam.position.x+stage.cam.position.y+stage.cam.position.z))stage.cam.position.set(0,30,58);/* never let a bad number blank the screen for good */
  if(game.mode==='maker'){if(view.maker)view.maker(stage.cam,dt);return}
- if(game.mode==='title'){if(signCam(dt))return;const a=game.T*.06;camT.set(Math.cos(a)*58,30,Math.sin(a)*58);stage.cam.position.lerp(camT,1-Math.exp(-dt*2));stage.cam.lookAt(0,0,0);return}
+ if(game.mode==='title'){if(crewCam(dt))return;const a=game.T*.06;camT.set(Math.cos(a)*58,30,Math.sin(a)*58);stage.cam.position.lerp(camT,1-Math.exp(-dt*2));stage.cam.lookAt(0,0,0);return}
  if(game.mode==='intro')return;
  if(view.film){view.film(stage.cam);return}
  if(game.hall&&game.hall.phase==='meet'&&game.mode==='play'&&game.me){hallCam(dt);return}
  if(game.mode==='custom'){const p=game.me!.pos,h=game.me!.c.h,dist=4.6;const half=dist*Math.tan(stage.cam.fov*Math.PI/360)*stage.cam.aspect;const off=gW()>700?half*.48:half*.42;
   camT.set(p.x,p.y+1.02*h,p.z+dist);camL.set(p.x+off,p.y+.8*h,p.z);stage.cam.position.lerp(camT,1-Math.exp(-dt*5));stage.cam.lookAt(camL);
   if(!dragging())game.me!.c.g.rotation.y=lerp(game.me!.c.g.rotation.y,game.cYaw,.1);return}
- // talking to Thomas: swing round to a front shot of him, looking past your shoulder
- if(game.thomas&&game.thomas.talk>0){/* talk shot (hamilton: well composed, no headroom): you and Thomas fill the space from just under the bubble to the bottom of the screen */
-  const th=game.thomas,fx=Math.sin(th.talkYaw!),fz=Math.cos(th.talkYaw!),mx=(th.pos.x+game.me!.pos.x)/2,mz=(th.pos.z+game.me!.pos.z)/2,gy=Math.min(th.pos.y,game.me!.pos.y),bb=$('#bubble');
-  const top=bb.classList.contains('hide')?gH()*.18:game.SAFE_T+16+bb.offsetHeight+18,bot=gH()-Math.max(14,gH()*.04),f=Math.max(.3,(bot-top)/gH()),tn=Math.tan(stage.cam.fov*Math.PI/360);
-  const FH=1.98,sep=Math.hypot(th.pos.x-game.me!.pos.x,th.pos.z-game.me!.pos.z)+1.4,D=Math.max(FH/(f*2*tn),sep/(2*tn*stage.cam.aspect*.8),2.6);
-  camT.set(mx+fx*D,gy+FH*.62,mz+fz*D);stage.cam.position.lerp(camT,1-Math.exp(-dt*4));camL.set(mx,gy+FH*.5,mz);stage.cam.lookAt(camL);
-  const want=(top+bot)/2-gH()/2;th.camUp=lerp(th.camUp||0,want,Math.min(1,dt*5));stage.cam.setViewOffset(gW(),gH(),0,-th.camUp,gW(),gH());return}
  if(game.mapOpen&&game.me!.c.mapG&&game.me!.c.mapW>.35){const f=game.me!.c.mapG.userData.face;f.getWorldPosition(camL);V2.set(0,0,1).applyQuaternion(f.getWorldQuaternion(QM));
   const d=(MAPH*.5)/Math.tan(stage.cam.fov*Math.PI/360)/.84,dw=(MAPW*.5)/Math.tan(stage.cam.fov*Math.PI/360)/stage.cam.aspect/.9;mapLook.k=lerp(mapLook.k,mapLook.on?1:0,Math.min(1,dt*4));const q=QM,k=mapLook.k;V3.set(1,0,0).applyQuaternion(q);V4.set(0,1,0).applyQuaternion(q);
   camL.addScaledVector(V3,mapLook.x*MAPW*.3*k).addScaledVector(V4,-mapLook.y*MAPH*.3*k);// look around: pan and lean in closer

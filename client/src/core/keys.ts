@@ -7,6 +7,7 @@ import { PRESS, actRelease, pickFoe, ME } from '../entities/combat';
 import { view } from '../camera/view';
 import { openMine } from '../ui/passport';
 import { cv } from '../render/scene';
+import { inTalk } from '../camera/talkcam';
 import { missionOn, talkThomas } from '../entities/thomas';
 import { gW } from './screen';
 import { PLACE_WALK, pmOn, pmDown, pm, pmUp } from '../world/permits';
@@ -51,7 +52,7 @@ cv.addEventListener('pointerdown',e=>{if(game.mode!=='play')return;
 /** A finger (or the right mouse button) turning the camera. */
 let CAMD: null|{id:number,x0:number,y0:number,lx:number,ly:number,drag:boolean,defer:boolean,t:number,sw:boolean}=null;
 /** Outdoors, walking about, with no bow, raised camera, seat, map, lock-on or placing in charge of the view. */
-function camDragOk(){const me=game.me;return !!me&&game.mode==='play'&&!game.indoor&&!me.sit&&!game.mapOpen&&!game.hp&&!game.placing&&!pmOn()&&!view.lock&&game.P.eq!=='bow'&&game.P.eq!=='camera'&&!game.hall&&!missionOn()}
+function camDragOk(){const me=game.me;return !!me&&game.mode==='play'&&!game.indoor&&!me.sit&&!game.mapOpen&&!game.hp&&!game.placing&&!pmOn()&&!view.lock&&game.P.eq!=='bow'&&game.P.eq!=='camera'&&!game.hall&&!missionOn()&&!inTalk()}
 cv.addEventListener('pointermove',e=>{const d=CAMD;if(!d||d.id!==e.pointerId)return;const dx=e.clientX-d.lx,dy=e.clientY-d.ly;d.lx=e.clientX;d.ly=e.clientY;
  if(!d.drag){if(Math.hypot(e.clientX-d.x0,e.clientY-d.y0)<14)return;d.drag=true;if(d.sw&&!ME.guarded){ME.pend=false;ME.hold=false}}/* turned into a look before the guard came up: no swing, no guard */
  if(!camDragOk())return;let rx=dx,ry=dy;if(game.ROT){rx=dy;ry=-dx}/* the game turns itself sideways on a portrait screen */
