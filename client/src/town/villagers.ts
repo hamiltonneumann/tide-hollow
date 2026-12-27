@@ -19,19 +19,21 @@ import { catAt, catPath, catStep, planned, turnTo, unlockOutfit, wNow } from '..
 import { OUTFITS } from '../entities/appearance';
 import { baseY } from '../entities/player';
 import { gainCoins } from '../entities/combat';
-import { addFish, fishCount, takeFish } from '../entities/fishing';
+import { BUILDS } from '../entities/character';
+import { addFish, takeFish } from '../entities/fishing';
 import { puff, toast, V } from '../entities/critters';
 import { gibberish, sfx, tapSound } from '../audio/sound';
 import { isSwim } from '../world/terrain';
-import { saveLocalCivic } from '../world/permits';
+import { isPermit, saveLocalCivic } from '../world/permits';
 import { isIslander } from '../world/townhall';
-import { fishIcon, fishName, fishOf, poleOf } from '../core/fish';
-import { atHome, COINS, dayOf, folkId, FOLK_MAX, shopKey, JOB_NAME, tradeOf, WORK_LINES, HEARTS, HEARTS_PAL, person, persOf, pickWant, saysYes, yesOdds, type Villager, type Want } from '../core/villagers';
+import { fishIcon, fishName, fishOf } from '../core/fish';
+import { atHome, dayOf, folkId, FOLK_MAX, shopKey, JOB_NAME, tradeOf, WORK_LINES, HEARTS, HEARTS_PAL, likes, NOT_THAT, person, persOf, SAME_AGAIN, saysYes, tasteOf, TASTES, type Item, type Villager } from '../core/villagers';
 import { findIcon, findName, findOf } from '../core/finds';
 import { conditions, wears } from '../core/wear';
-import { addFind, findCount, takeFind } from '../area/finds';
+import { rankOf, rarityOf, upsOf } from '../core/rarity';
+import { addFind, findCount, findsHeld, takeFind } from '../area/finds';
 import type { Kit } from '../core/types';
-import { COIN, ICON, INAME } from '../ui/icons';
+import { ICON, INAME } from '../ui/icons';
 import { bagOf, equip, freeSlot, grantItem, pullWear, renderBag, spawnDrops, takeItem, toggleBag } from '../ui/inventory';
 import { bigTalk, namePill, sayOver } from '../ui/chat';
 import { openDelBox } from '../flow/flow';
@@ -47,7 +49,7 @@ const any = (a: string[]): string => a[Math.floor(Math.random() * a.length)];
 const near = (p: { x: number; z: number }) => Math.hypot(p.x - game.me!.pos.x, p.z - game.me!.pos.z);
 
 /* ---------- what you remember about people, kept with this island's things ---------- */
-/** Someone you're getting to know out in the world: hearts, what they've asked for, and whether they've turned you down since the last present. */
+/** Someone you're getting to know out in the world: hearts, their last present, and whether they've turned you down since the last present. */
 type Pal = NonNullable<NonNullable<Kit['pals']>[string]>;
 type Guest = NonNullable<Kit['guests']>[number];
 const P = () => game.P;
@@ -66,11 +68,11 @@ export const movedIn = (npc: string): boolean => { if (!AREA.on || AREA.test || 
 /* ---------- things to give ---------- */
 /** Copies in your pockets and backpack that aren't broken: nobody wants a snapped sword. */
 const sound = (k: string): number[] => { const n = bagOf().filter(q => q === k).length; return wears(k) ? conditions(game.P.wear, k, n).flatMap((c, i) => c > 0 ? [i] : []) : Array.from({ length: n }, (_, i) => i); };
-export const have = (k: string): number => k === COINS ? game.P.coins || 0 : fishOf(k) ? game.P.fish?.[k] || 0 : findOf(k) ? findCount(k) : k === 'fruit' ? (bagOf().includes('fruit') ? game.P.fruit || 0 : 0) : sound(k).length;
-const pic = (k: string): string => k === COINS ? COIN : fishOf(k) ? fishIcon(k) : findOf(k) ? findIcon(k) : ICON[k] || '';
-const nameOf = (k: string): string => k === COINS ? 'Coins' : fishOf(k) ? fishName(k) : findOf(k) ? findName(k) : INAME[k] || k;
-/** "2 pieces of fruit", "a trout", "3 seashells", "20 coins". */
-export const wantText = (w: Want): string => { const n = nameOf(w.k).toLowerCase(); return w.k === COINS ? w.n + ' coins' : w.k === 'fruit' ? (w.n > 1 ? w.n + ' pieces of fruit' : 'a piece of fruit') : w.n > 1 ? w.n + ' ' + n + 's' : (/^[aeiou]/.test(n) ? 'an ' : 'a ') + n; };
+export const have = (k: string): number => fishOf(k) ? game.P.fish?.[k] || 0 : findOf(k) ? findCount(k) : k === 'fruit' ? (bagOf().includes('fruit') ? game.P.fruit || 0 : 0) : sound(k).length;
+const pic = (k: string): string => fishOf(k) ? fishIcon(k) : findOf(k) ? findIcon(k) : ICON[k] || '';
+const nameOf = (k: string): string => fishOf(k) ? fishName(k) : findOf(k) ? findName(k) : INAME[k] || k;
+/** Everything you could hand over, each kind once: what works in your pockets and backpack, your catch, and your treasures. */
+const givable = (): string[] => [...new Set([...bagOf().filter((k): k is string => !!k && !isPermit(k) && !BUILDS.includes(k)), ...Object.keys(game.P.fish || {}), ...findsHeld()])].filter(k => have(k) > 0);
 /** How worn the last weapon you gave was, and its upgrades, in case it comes back. */
 let gave = { used: 0, up: 0 };
 /** One leaves your backpack, or your pockets if that's where the only one is. */
@@ -78,10 +80,9 @@ function dropOne(k: string): void {
   const P = game.P as any, i = bagOf().lastIndexOf(k), n = P.inv.length; if (i < n) P.inv[i] = null; else P.packInv[i - n] = null;
   if (P.eq === k && !P.inv.includes(k)) equip(null);
 }
-export function take(w: Want): boolean {
+export function take(w: Item): boolean {
   if (have(w.k) < w.n) return false;
-  if (w.k === COINS) gainCoins(-w.n);
-  else for (let i = 0; i < w.n; i++) {
+  for (let i = 0; i < w.n; i++) {
     if (fishOf(w.k)) takeFish(w.k); else if (findOf(w.k)) takeFind(w.k);
     else if (w.k === 'fruit') { game.P.fruit = (game.P.fruit || 1) - 1; if (!game.P.fruit) dropOne('fruit'); }
     else { // the most worn one that still works, and like selling one, your last takes its upgrades along
@@ -92,10 +93,9 @@ export function take(w: Want): boolean {
   save(); renderBag(); return true;
 }
 /** Someone else gave it first: your things come back. */
-function giveBack(w: Want): void {
+function giveBack(w: Item): void {
   const P = game.P as any;
-  if (w.k === COINS) gainCoins(w.n);
-  else for (let i = 0; i < w.n; i++) {
+  for (let i = 0; i < w.n; i++) {
     if (fishOf(w.k)) addFish(w.k); else if (findOf(w.k)) addFind(w.k);
     else if (w.k === 'fruit' && bagOf().includes('fruit')) P.fruit = (P.fruit || 0) + 1;
     else if (freeSlot() < 0) spawnDrops([w.k]);
@@ -105,54 +105,102 @@ function giveBack(w: Want): void {
   save(); renderBag();
 }
 
-/* ---------- the friendship panel ----------
-   Small, where the bag opens, so you still see who you're talking to (hamilton 2026-12-24). What they say goes over their head. */
+/* ---------- the friendship card ----------
+   They talk in the usual bubble, with your hearts in a pill on its corner, and what you can do about it sits where the bag
+   opens, in a box the bag's size: give them something, or ask them home. Giving turns the box into a row of everything you
+   own, to swipe through (hamilton 2026-12-27). */
 const heart = (on: boolean) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C5 16 2.500 12.500 3 8.500c.8-4.500 6.500-5.500 9-1.500 2.500-4 8.200-3 9 1.500.5 4-2 7.500-9 12.500z" fill="${on ? '#ff5d6c' : '#fff'}" stroke="#3a2342" stroke-width="2.200" stroke-linejoin="round"/></svg>`;
+const ART = (d: string) => `<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">${d}</svg>`;
+const GIVE_ICON = ART('<path d="M6 15h20v12H6z" fill="#fff"/><path d="M4 10h24v5H4z" fill="#ffc93c"/><path d="M16 10v17M16 10c-7 0-8-6-4.500-6S16 10 16 10s1-6 4.500-6S23 10 16 10z"/>');
+const INVITE_ICON = ART('<path d="M7 15h18v12H7z" fill="#fff"/><path d="M4 16 16 5l12 11z" fill="#ff7a6b"/><path d="M13.500 27v-7h5v7"/>'), BACK_ICON = ART('<path d="M20 6 10 16l10 10" stroke-width="4"/>');
 /** pop: the heart just won, which makes an entrance. */
 const hearts = (h: number, pop = false): HTMLElement => { const e = el('div', 'vhearts'); e.innerHTML = Array.from({ length: HEARTS }, (_, i) => heart(i < h)).join(''); if (pop) e.children[h - 1]?.classList.add('new'); e.setAttribute('role', 'img'); e.setAttribute('aria-label', h + ' of ' + HEARTS + ' hearts'); return e; };
-let pane: HTMLElement | null = null, open: { card: Card; who: Speaker } | null = null;
-interface Speaker { id: string; name: string; app: any; c: any; pos: THREE.Vector3 }
-interface Card { who: Speaker; h: number; line: string; want: Want | null; give: () => void; note?: string; invite?: () => void; far?: string; /** they've just had a present */ pop?: boolean }
+/** up: how high over their feet the bubble sits. */
+interface Speaker { id: string; name: string; c: any; pos: THREE.Vector3; up: number }
+interface Card {
+  who: Speaker; h: number; line: string; note?: string; /** they've just had a present */ pop?: boolean;
+  /** hands it over once it's something they like; missing when they can't have any more */
+  give?: (k: string) => void; /** they've had this very thing already today */ had?: (k: string) => boolean;
+  invite?: () => void; /** why asking is no use just now */ far?: string;
+}
+let pane: HTMLElement | null = null, open: { card: Card; /** in the bubble; gone once somebody else talks */ said: HTMLElement } | null = null;
+/** Puts words in the usual bubble. */
+function bubble(who: { name: string; c: any; pos: THREE.Vector3 }, t: string, more: boolean): HTMLElement {
+  const b = $('#bubble'); b.innerHTML = ''; b.classList.add('named'); b.classList.toggle('more', more); b.append(namePill(who.name, who.c.shirt), t); b.classList.remove('hide'); gibberish(t, who.pos.x, who.pos.z); return b;
+}
+/** Keeps it over their head, inside the screen. */
+function bubbleAt(x: number, y: number, z: number): void {
+  talkAt(V.set(x, y, z)).project(cam); const b = $('#bubble'), n = b.offsetWidth, hx = (V.x * .5 + .5) * gW(), cx = clamp(hx, n / 2 + 14, gW() - n / 2 - 14);
+  b.style.left = cx + 'px'; b.style.top = Math.max(bubbleMin(b), (-V.y * .5 + .5) * gH() - 6) + 'px'; b.style.setProperty('--tx', clamp(hx - (cx - n / 2), 26, n - 26) + 'px');
+}
+/** Something they like, in their own way of putting it. */
+const hint = (id: string, lines: string[] = person(persOf(id)).ask): string => any(lines).replace('{want}', any(TASTES[tasteOf(id)].hint));
 function card(c: Card): void {
   if (!pane) { pane = el('div', 'vpane hide'); pane.id = 'vilPane'; document.getElementById('bag')!.after(pane); }
   if (document.documentElement.classList.contains('bagopen')) toggleBag(false);
-  const who = c.who; open = { card: c, who };
-  const top = el('div', 'vtop'), row = el('div', 'vrow');
-  top.append(el('b', '', who.name), el('small', '', person(persOf(who.id)).n), hearts(c.h, c.pop));
-  if (c.want) {
-    const n = have(c.want.k), i = el('i'), t = el('span', 'vwant'), b = el('button', 'btn', 'Give'), w = wantText(c.want); i.innerHTML = pic(c.want.k); const l = el('span'); l.append(el('small', '', nameOf(c.want.k)), el('b', '', Math.min(n, c.want.n) + '/' + c.want.n)); t.append(i, l); t.title = w; t.setAttribute('aria-label', 'Would like ' + w + '. You have ' + n);
-    b.type = 'button'; b.id = 'vGive'; b.disabled = n < c.want.n; b.onclick = c.give; row.append(t, b);
-  }
-  if (c.invite) { const b = el('button', 'btn sun', c.far || 'Invite'); if (!c.far) { const o = Math.round(yesOdds(c.h) * 100) + '%'; b.append(' ', el('small', c.pop ? 'up' : '', o)); b.setAttribute('aria-label', `Invite, ${o} chance of a yes`); } b.type = 'button'; b.id = 'vInvite'; b.disabled = !!c.far; b.onclick = c.invite; row.append(b); }
-  pane.replaceChildren(top); if (row.childNodes.length) pane.append(row); if (c.note) pane.append(el('p', 'vnote', c.note));
-  pane.classList.remove('hide'); document.documentElement.classList.add('vilopen'); sayOver(who, c.line, 140);
+  bigTalk(c.who.c); open = { card: c, said: hearts(c.h, c.pop) }; speak(c.line); choices();
+  document.documentElement.classList.add('vilopen');
 }
-export function closeCard(): void { if (!open) return; open = null; pane!.classList.add('hide'); document.documentElement.classList.remove('vilopen'); }
+function speak(line: string): void { const o = open!; bubble(o.card.who, line, false).append(o.said); }
+/** A word over the box, which keeps its height. */
+const tip = (t: string): HTMLElement => el('p', 'vtip', t);
+const button = (id: string, cls: string, icon: string, text: string, go: () => void): HTMLButtonElement => { const b = el('button', cls, text); b.type = 'button'; b.id = id; b.insertAdjacentHTML('afterbegin', icon); b.onclick = go; return b; };
+function choices(): void {
+  const c = open!.card, row = el('div', 'vrow');
+  if (c.give) row.append(button('vGive', 'btn pink', GIVE_ICON, 'Give item?', () => { tapSound(); picking(); }));
+  if (c.invite) { const b = button('vInvite', 'btn sun', INVITE_ICON, c.far || 'Invite?', c.invite); b.disabled = !!c.far; row.append(b); }
+  pane!.replaceChildren(row, ...(c.note ? [tip(c.note)] : [])); pane!.classList.toggle('hide', !row.childNodes.length && !c.note); pane!.classList.toggle('bare', !row.childNodes.length);
+}
+/** Everything you own in one row. Tapping something picks it and says what it is; only the Give button hands it over. */
+function picking(): void {
+  const row = el('div', 'vrow'), list = el('div', 'vlist'), all = givable(), back = button('vBack', 'vback', BACK_ICON, '', () => { tapSound(); choices(); speak(hint(open!.card.who.id)); }), give = button('vHand', 'btn pink', '', 'Give', () => offer(sel)), name = tip(all.length ? '' : 'You have nothing to give yet'); let sel = '';
+  back.setAttribute('aria-label', 'Back'); give.disabled = !all.length;
+  const over = () => { const b = list.querySelector<HTMLElement>('.on'); if (b) name.style.left = clamp(list.offsetLeft + b.offsetLeft - list.scrollLeft + b.offsetWidth / 2, list.offsetLeft, list.offsetLeft + list.offsetWidth) + 'px'; };
+  const pick = (k: string) => {
+    sel = k; const r = wears(k) ? rankOf(upsOf(game.P.up, k)) : 0; name.textContent = (r ? rarityOf(r).n + ' ' : '') + nameOf(k); give.setAttribute('aria-label', 'Give ' + name.textContent);
+    for (const b of list.querySelectorAll<HTMLElement>('.slot')) { const on = b.dataset.give === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); if (on) list.scrollTo({ left: b.offsetLeft - (list.offsetWidth - b.offsetWidth) / 2, behavior: 'smooth' }); } over();
+  };
+  for (const k of all) {
+    const n = have(k), b = el('button', 'slot full'); b.type = 'button'; b.dataset.give = k; b.innerHTML = pic(k) + (n > 1 ? `<i class="cnt">${n}</i>` : ''); b.title = nameOf(k); b.setAttribute('aria-label', nameOf(k) + (n > 1 ? ', ' + n : ''));
+    if (wears(k)) b.dataset.r = String(rankOf(upsOf(game.P.up, k))); b.onclick = () => { tapSound(); pick(k); }; list.append(b);
+  }
+  if (all.length) name.classList.add('at'); list.onscroll = over; list.addEventListener('wheel', e => { list.scrollLeft += e.deltaY || e.deltaX; e.preventDefault(); }, { passive: false }); // a mouse can't swipe
+  row.append(back, list, give); pane!.replaceChildren(row, name); pane!.classList.remove('hide', 'bare'); if (all.length) pick(all[0]); speak('For me? What have you got?');
+}
+/** Only what they like changes hands. Anything else stays yours, and they say what they'd rather have. */
+function offer(k: string): void {
+  const c = open!.card, id = c.who.id; if (!c.give) return; tapSound();
+  if (!likes(id, k)) speak(hint(id, NOT_THAT)); else if (c.had?.(k)) speak(any(SAME_AGAIN)); else c.give(k);
+}
+export function closeCard(): void {
+  if (!open) return; const mine = open.said.isConnected; open = null; pane!.classList.add('hide'); document.documentElement.classList.remove('vilopen'); if (mine) $('#bubble').classList.add('hide');
+}
 /** Nothing to press while a present is on its way over. */
 const busy = (): void => pane!.querySelectorAll('button').forEach(b => { b.disabled = true; });
-const flown = (w: Want): number => w.k === COINS ? 5 : w.n;
-/** It goes away by itself when you walk off, open your bag, or something bigger opens. */
-function cardTick(): void { if (open && (game.mode !== 'play' || !game.me || game.paused || game.hall || game.hp || !open.who.c.g.parent || near(open.who.pos) > 4.5 || document.documentElement.classList.contains('bagopen'))) closeCard(); }
+/** It goes away by itself when you walk off, open your bag, or somebody else starts talking. */
+function cardTick(): void {
+  if (!open) return; const w = open.card.who;
+  if (game.mode !== 'play' || !game.me || game.paused || game.hall || game.hp || !w.c.g.parent || near(w.pos) > 4.5 || document.documentElement.classList.contains('bagopen') || !open.said.isConnected || $('#bubble').classList.contains('hide')) return closeCard();
+  bubbleAt(w.pos.x, w.pos.y + w.up, w.pos.z);
+}
 
 /* ---------- out in the world ---------- */
 /** Can you make friends with them? Anyone who isn't there for business, has nothing left to hand over, and isn't meant to be silent. */
 export const canBefriend = (n: LiveNpc): boolean => AREA.on && !AREA.test && !!AREA.id && !n.d.work && n.d.talk !== 'none' && (!n.d.gift || hasGot(n.id)) && !coming(folkId(AREA.id, n.id));
-const fisher = (): boolean => fishCount() > 0 || bagOf().some(k => !!poleOf(k));
 export function befriend(n: LiveNpc, line = '', pop = false): void {
-  const id = folkId(AREA.id, n.id), who = person(persOf(id)), all = pals(), today = dayOf(Date.now()), p = all[id] ||= { h: 0, want: pickWant(Math.random, fisher()), day: today };
-  if (p.day !== today) { if (have(p.want.k) < p.want.n) p.want = pickWant(Math.random, fisher(), p.want); p.day = today; } // a new day, a new wish, so nobody waits for ever on something you can't find
-  save();
-  const full = (P().folkIds || []).length + guests().length >= FOLK_MAX, again = (l: string, pop = false) => befriend(n, l, pop), me: Speaker = { id, name: n.d.name, app: n.d.app, c: n.c, pos: n.pos };
+  const id = folkId(AREA.id, n.id), who = person(persOf(id)), today = dayOf(Date.now()), p = pals()[id] ||= { h: 0 }; save();
+  const full = (P().folkIds || []).length + guests().length >= FOLK_MAX, again = (l: string, pop = false) => befriend(n, l, pop), me: Speaker = { id, name: n.d.name, c: n.c, pos: n.pos, up: (n.d.act === 'sit' ? 1.5 : 1.95) * (n.c.h || 1) * n.d.size };
   card({
-    pop,    who: me, h: p.h, want: p.h < HEARTS ? p.want : null, line: line || (p.h < HEARTS ? any(who.ask).replace('{want}', wantText(p.want)) : any(who.thanks)),
-    give: () => { const w = p.want, area = AREA.id; if (!take(w)) return; p.h = Math.min(HEARTS, p.h + 1); p.no = false; p.want = pickWant(Math.random, fisher(), p.want); p.day = today; save(); busy();
-      fly({ to: n, from: game.me, pic: pic(w.k), n: flown(w), best: p.h >= HEARTS, land: () => { if (AREA.on && AREA.id === area && open?.who.c === n.c) again(any(who.thanks), true); else sayOver(me, any(who.thanks)); } }); },
+    pop, who: me, h: p.h, line: line || (p.h < HEARTS ? hint(id) : any(who.thanks)),
+    had: k => p.last === k && p.day === today,
+    give: p.h >= HEARTS ? undefined : k => { const area = AREA.id; if (!take({ k, n: 1 })) return; p.h = Math.min(HEARTS, p.h + 1); p.no = false; p.last = k; p.day = today; save(); busy();
+      fly({ to: n, from: game.me, pic: pic(k), n: 1, best: p.h >= HEARTS, land: () => { if (AREA.on && AREA.id === area && open?.card.who.c === n.c) again(any(who.thanks), true); else sayOver({ ...me, app: n.d.app }, any(who.thanks)); } }); },
     note: full ? `${FOLK_MAX} villagers live on your island. Ask one to leave at the town hall first.` : p.no ? 'Give them a present, then ask again.' : '',
     far: full ? 'Island full' : p.no ? 'Not yet' : '',
     invite: () => {
       if (!saysYes(p.h, Math.random)) { p.no = true; save(); sfx('tap', .8, .7); return again(p.h < HEARTS_PAL ? who.early : any(who.maybe)); }
       party[id] = performance.now() + PARTY; const area = AREA.id; guests().push({ id, name: n.d.name, app: npcApp(n.d), s: n.d.size }); save(); closeCard(); joy(n, true, n.d.name + ' said yes!'); gibberish(who.yes, n.pos.x, n.pos.z);
-      sayOver(me, who.yes, 140); setTimeout(() => { if (AREA.on && AREA.id === area) { puff(n.pos.x, n.pos.z, '#fff4dc', 18); sfx('swish', .6, 1.2); } toast(n.d.name + ' will be on your island when you get home'); }, PARTY);
+      sayOver({ ...me, app: n.d.app }, who.yes, 140); setTimeout(() => { if (AREA.on && AREA.id === area) { puff(n.pos.x, n.pos.z, '#fff4dc', 18); sfx('swish', .6, 1.2); } toast(n.d.name + ' will be on your island when you get home'); }, PARTY);
     },
   });
 }
@@ -195,8 +243,8 @@ export function onFolk(m: any): void {
   if (m.op === 'in' && v) toast(v.name + ' moved to the island! Pick a spot for their house at the town hall');
   if (m.op === 'job' && v) toast(v.job ? `${v.name} is the island's ${JOB_NAME[v.job].toLowerCase()} now! ` + (!tradeOf(v.job) ? `Find them at the ${v.job === 'bank' ? 'bank' : 'town hall'}` : (game.civic.npc || {})[shopKey(v.id)] ? 'Their shop has been done up to match' : 'Their shop is ready to build: see New Constructions at the town hall') : v.name + ' has no job now');
   if (m.op === 'gave' && w) {
-    const mine = m.by === myId(), from = mine ? game.me : (game.bots.find(b => b.id === m.by) as Body | undefined) || null, l = any(person(w.v.pers).thanks), g: Want = { k: String(m.k), n: Math.min(99, m.n | 0) };
-    fly({ to: w, from: w.c.g.visible ? from : null, pic: pic(g.k), n: flown(g), best: w.v.h >= HEARTS, land: () => { if (mine && open?.who.c === w.c) homeCard(w, l, true); else if (chat?.w === w) say(w, l); else sayOver(w, l); } });
+    const mine = m.by === myId(), from = mine ? game.me : (game.bots.find(b => b.id === m.by) as Body | undefined) || null, l = any(person(w.v.pers).thanks), k = String(m.k);
+    fly({ to: w, from: w.c.g.visible ? from : null, pic: pic(k), n: 1, best: w.v.h >= HEARTS, land: () => { if (mine && open?.card.who.c === w.c) homeCard(w, l, true); else if (chat?.w === w) say(w, l); else sayOver(w, l); } });
   }
   if (m.op === 'out') toast(m.why === 'asked' ? m.name + ' packed up and left the island' : m.name + ' felt forgotten and moved away');
   if (m.op === 'gift' && w) present(w);
@@ -221,12 +269,13 @@ export function villagerNear(): Walker | null {
 export const villagersHere = (): Iterable<Walker> => live.values();
 function say(w: Walker, t: string): void {
   if (game.thomas && game.thomas.talk > 0) { game.thomas.talk = 0; game.thomas.pages = null; }
-  chat = { w, t: 0, line: t }; bigTalk(w.c, endTalk); const b = $('#bubble'); b.innerHTML = ''; b.classList.add('named', 'more'); b.append(namePill(w.name, w.c.shirt), t); b.classList.remove('hide'); gibberish(t, w.pos.x, w.pos.z);
+  closeCard(); chat = { w, t: 0, line: t }; bigTalk(w.c, endTalk); bubble(w, t, true);
 }
 export function endTalk(): void { if (!chat) return; chat = null; if (!(game.thomas && game.thomas.talk > 0)) $('#bubble').classList.add('hide'); }
 function lineOf(w: Walker): string {
   const p = person(w.v.pers); if (w.v.h <= 1) return any(p.low); if (!(game.civic.npc || {})[w.id] && Math.random() < .5) return p.roof;
   if (w.v.job && !w.in && Math.random() < .3) return WORK_LINES[w.v.job].out;
+  if (Math.random() < .25) return hint(w.id);
   return Math.random() < .7 ? any(p.home) : any(smallTalk({ app: w.app, act: 'walk' }));
 }
 /** First a word, then, pressing again, the friendship card. */
@@ -236,10 +285,10 @@ export function talkVillager(w: Walker): void {
   endTalk(); homeCard(w);
 }
 function homeCard(w: Walker, line = '', pop = false): void {
-  const v = w.v, p = person(v.pers), want = v.want, built = !!(game.civic.npc || {})[w.id];
+  const v = w.v, built = !!(game.civic.npc || {})[w.id], had = v.given === dayOf(Date.now());
   card({
-    who: w, h: v.h, pop, want, line: line || (want ? any(p.ask).replace('{want}', wantText(want)) : 'You\'ve already made ' + w.name + '\'s day. Come back tomorrow!'),
-    give: () => { if (!want || !take(want)) return; busy(); srv({ t: 'folk', op: 'give', id: w.id, k: want.k, n: want.n }); },
+    who: { id: w.id, name: w.name, c: w.c, pos: w.pos, up: 1.95 * (w.c.h || 1) * v.s }, h: v.h, pop, line: line || (had ? 'You\'ve already made my day. Come back tomorrow!' : hint(w.id)),
+    give: had ? undefined : k => { if (!take({ k, n: 1 })) return; busy(); srv({ t: 'folk', op: 'give', id: w.id, k, n: 1 }); },
     note: [v.h <= 1 ? w.name + ' is thinking about leaving. A present would help.' : '', built ? '' : w.name + ' needs a house. Get one at the town hall.'].filter(Boolean).join(' '),
   });
 }
@@ -292,7 +341,7 @@ export function villagersTick(dt: number): void {
   if (chat && (!me || near(chat.w.pos) > 4.5 || (chat.t += dt) > 14 || game.hall || (game.thomas && game.thomas.talk > 0) || game.P.eq === 'camera')) endTalk();
   for (const w of live.values()) {
     if (!w.path) continue; if (indoors(w, now, dt, me)) continue; if (!game.colliders.includes(w.col)) game.colliders.push(w.col);
-    const s = catAt(w.path, now), d = me && !game.indoor ? near(w.pos) : 99, talking = chat?.w === w; let moving = false, spd = .5;
+    const s = catAt(w.path, now), d = me && !game.indoor ? near(w.pos) : 99, talking = chat?.w === w || open?.card.who.c === w.c; let moving = false, spd = .5;
     if (talking || d < 1.9) { w.yaw = turnTo(w.yaw, Math.atan2(me!.pos.x - w.pos.x, me!.pos.z - w.pos.z), dt * 7); w.lagT = 0; }
     else {
       const dx = s.x - w.pos.x, dz = s.z - w.pos.z, gap = Math.hypot(dx, dz); w.lagT = gap > 1.5 ? w.lagT + dt : 0;
@@ -301,13 +350,12 @@ export function villagersTick(dt: number): void {
       moving = gap > .08 || s.moving; if (gap > .15) w.yaw = turnTo(w.yaw, Math.atan2(dx, dz), dt * 8); else if (s.moving) w.yaw = turnTo(w.yaw, s.yaw, dt * 8);
     }
     // now and then they call out as you pass
-    if (me && !talking && d < 6 && !chat && (w.quiet -= dt) <= 0) { w.quiet = 60 + Math.random() * 60; sayOver(w, any(person(w.v.pers).home), 100); }
+    if (me && !talking && d < 6 && !chat && !open && (w.quiet -= dt) <= 0) { w.quiet = 60 + Math.random() * 60; sayOver(w, any(person(w.v.pers).home), 100); }
     w.c.swim = isSwim(w.pos.x, w.pos.z); w.c.swimMove = moving; w.pos.y = baseY(w, dt); w.col.x = w.pos.x; w.col.z = w.pos.z;
     w.c.g.visible = true; w.c.g.position.copy(w.pos); w.c.g.rotation.y = w.yaw; if (Math.hypot(w.pos.x - cam.position.x, w.pos.z - cam.position.z) < 60) animChar(w.c, dt, moving, spd);
   }
   if (chat) {
-    const w = chat.w; talkAt(V.set(w.pos.x, w.pos.y + 1.95 * (w.c.h || 1) * w.v.s, w.pos.z)).project(cam); const b = $('#bubble'), n = b.offsetWidth, hx = (V.x * .5 + .5) * gW(), cx = clamp(hx, n / 2 + 14, gW() - n / 2 - 14);
-    b.style.left = cx + 'px'; b.style.top = Math.max(bubbleMin(b), (-V.y * .5 + .5) * gH() - 6) + 'px'; b.style.setProperty('--tx', clamp(hx - (cx - n / 2), 26, n - 26) + 'px');
+    const w = chat.w; bubbleAt(w.pos.x, w.pos.y + 1.95 * (w.c.h || 1) * w.v.s, w.pos.z);
   }
 }
 
@@ -317,7 +365,7 @@ export const houseFor = (): string => { const h = homeless(); return (h.find(v =
 export function renderVillagers(): void {
   const list = $('#twVilItems'), all = Object.values(folkOf()); list.replaceChildren(); $('#twVilN').textContent = `${all.length} of ${FOLK_MAX} villagers live here. Meet people while exploring, then invite them. Anyone might say yes, and every heart makes it likelier.`;
   for (const v of all) {
-    const r = el('div', 'twitem'), b = el('b', '', v.name), acts = el('div', 'vacts'); b.append(hearts(v.h), el('small', 'twsub', (v.job ? JOB_NAME[v.job] + ', ' + person(v.pers).n.toLowerCase() : person(v.pers).n) + (v.want ? ', would like ' + wantText(v.want) : ', happy for today')));
+    const r = el('div', 'twitem'), b = el('b', '', v.name), acts = el('div', 'vacts'); b.append(hearts(v.h), el('small', 'twsub', (v.job ? JOB_NAME[v.job] + ', ' + person(v.pers).n.toLowerCase() : person(v.pers).n) + (v.given === dayOf(Date.now()) ? ', happy for today' : '')));
     if (!(game.civic.npc || {})[v.id]) {
       const held = game.P.inv.includes('vilhome') && houseFor() === v.id, h = el('button', 'btn ' + (held ? 'ghost' : 'leaf'), held ? 'In your pockets' : 'Take house'); h.type = 'button'; h.dataset.vhouse = v.id;
       if (held) h.dataset.back = 'vilhome';

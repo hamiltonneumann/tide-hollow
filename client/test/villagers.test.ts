@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { THEMES } from '../src/area/plans';
+import { FISH } from '../src/core/fish';
 import { signFor, SHOPS } from '../src/area/shops';
-import { atHome, HOME_ODDS, mayBuild, SHOP_LOOKS, shopKey, shopLook, shopOwner, TRADES, WORK_LINES, dayOf, folkAct, folkDay, folkId, FOLK_ID, FOLK_MAX, HEARTS, HEARTS_IN, IDLE_DAYS, PERSON, persOf, pickWant, saysYes, yesOdds, type FolkHome } from '../src/core/villagers';
+import { atHome, HOME_ODDS, mayBuild, SHOP_LOOKS, shopKey, shopLook, shopOwner, TRADES, WORK_LINES, dayOf, folkAct, folkDay, folkId, FOLK_ID, FOLK_MAX, HEARTS, HEARTS_IN, IDLE_DAYS, PERSON, likes, NOT_THAT, persOf, saysYes, tasteOf, TASTES, yesOdds, type FolkHome } from '../src/core/villagers';
 
 const now = Date.UTC(2026, 11, 24, 12), me = { pid: 'p_mayor', islander: true, admin: true, now }, guest = { pid: 'p_guest', islander: false, admin: false, now };
 const who = (n: number) => ({ id: folkId('area', 'npc' + n), name: 'Villager ' + n, app: { race: 'cat' }, s: 1 });
@@ -9,11 +10,13 @@ const home = (n = 0): FolkHome => { const h: FolkHome = { npc: {} }; for (let i 
 
 describe('villagers', () => {
   it('might say yes at any number of hearts, likelier with each, and surely with all of them', () => { for (let h = 0; h <= HEARTS; h++) { expect(saysYes(h, () => 0)).toBe(true); expect(yesOdds(h)).toBeGreaterThan(h ? yesOdds(h - 1) : 0); if (h < HEARTS) expect(saysYes(h, () => .99)).toBe(false); } expect(saysYes(HEARTS, () => .999)).toBe(true); });
-  it('asks for something new each time', () => { let w = pickWant(Math.random, false); for (let i = 0; i < 60; i++) { const n = pickWant(Math.random, i % 2 > 0, w); expect(n.k).not.toBe(w.k); expect(n.n).toBeGreaterThan(0); w = n; } });
-  it('asks for all sorts, but never for a fish from someone who can\'t catch one, or for something you can\'t replace', () => {
-    const got = new Set(Array.from({ length: 3000 }, () => pickWant(Math.random, false).k)); for (const k of ['fruit', 'coins', 'sword', 't:shell']) expect(got).toContain(k);
-    expect([...got].some(k => k.startsWith('f:'))).toBe(false); expect(Array.from({ length: 300 }, () => pickWant(Math.random, true).k).some(k => k.startsWith('f:'))).toBe(true);
-    for (const k of ['camera', 'map', 'greatsword', 't:pearl', 'vilhome', 'backpack']) expect(got).not.toContain(k);
+  it('loves one kind of thing, always the same one, and every kind has its fans', () => {
+    const ids = Array.from({ length: 400 }, (_, i) => folkId('a', 'n' + i)), n: Record<string, number> = {}; for (const id of ids) { n[tasteOf(id)] = (n[tasteOf(id)] || 0) + 1; expect(tasteOf(id)).toBe(tasteOf(id)); if (persOf(id) === 'foodie') expect(tasteOf(id)).toBe('food'); }
+    for (const t of Object.keys(TASTES)) expect(n[t]).toBeGreaterThan(50); for (const t of NOT_THAT) expect(t).toContain('{want}');
+  });
+  it('takes anything of its kind, and nothing else', () => {
+    const kinds = (k: string) => Object.keys(TASTES).filter(t => TASTES[t as keyof typeof TASTES].has(k)).join();
+    for (const [k, t] of [['sword', 'weapon'], ['greatsword', 'weapon'], ['bow', 'weapon'], ['t:shell', 'find'], ['t:pearl', 'find'], ['fruit', 'food'], ['c:' + FISH[0].k, 'food'], ['f:' + FISH[0].k, 'fish'], ['camera', ''], ['map', ''], ['coins', ''], ['t:nothing', '']]) expect(kinds(k), k).toBe(t);
   });
   it('moves in up to seven, and only for an islander', () => {
     const h = home(FOLK_MAX); expect(Object.keys(h.folk!).length).toBe(7); expect(folkAct(h, { op: 'join', v: who(9) }, me)!.me).toMatchObject({ t: 'folk_no', why: 'full' });
@@ -21,8 +24,10 @@ describe('villagers', () => {
     folkAct(h, { op: 'leave', id: who(0).id }, me); expect(folkAct(h, { op: 'join', v: who(9) }, me)!.all.op).toBe('in');
   });
   it('gains a heart for the right present, once', () => {
-    const h = home(1), id = who(0).id, v = h.folk![id], w = v.want!; expect(v.h).toBe(HEARTS_IN); expect(folkAct(h, { op: 'give', id, k: 'camera', n: 1 }, me)!.me.why).toBe('late'); expect(v.h).toBe(HEARTS_IN);
-    expect(folkAct(h, { op: 'give', id, ...w }, guest)!.all).toMatchObject({ op: 'gave', by: guest.pid, ...w }); expect(v.h).toBe(HEARTS_IN + 1); expect(folkAct(h, { op: 'give', id, ...w }, me)!.me).toMatchObject({ why: 'late', k: w.k, n: w.n });
+    const h = home(1), id = who(0).id, v = h.folk![id], [w, wrong] = ['sword', 't:shell', 'fruit', 'f:' + FISH[0].k].sort((a, b) => +likes(id, b) - +likes(id, a)); expect(v.h).toBe(HEARTS_IN);
+    for (const m of [{ k: wrong, n: 1 }, { k: w, n: 5 }, { n: 1 }]) expect(folkAct(h, { op: 'give', id, ...m }, me)!.me.why).toBe('late'); expect(v.h).toBe(HEARTS_IN);
+    expect(folkAct(h, { op: 'give', id, k: w, n: 1 }, guest)!.all).toMatchObject({ op: 'gave', by: guest.pid, k: w }); expect(v.h).toBe(HEARTS_IN + 1); expect(folkAct(h, { op: 'give', id, k: w, n: 1 }, me)!.me).toMatchObject({ why: 'late', k: w, n: 1 });
+    expect(folkAct(h, { op: 'give', id, k: w, n: 1 }, { ...me, now: now + 864e5 })!.all.op).toBe('gave'); expect(v.h).toBe(HEARTS_IN + 2);
   });
   it('is only asked to leave by the mayor or a co-mayor, and the house comes down too', () => { const h = home(1), id = who(0).id; h.npc![id] = { x: 1, z: 1 }; expect(folkAct(h, { op: 'leave', id }, guest)).toBe(null); expect(folkAct(h, { op: 'leave', id }, me)!.home).toBe(true); expect(h.npc![id]).toBeUndefined(); expect(h.folk![id]).toBeUndefined(); });
   it('drifts away if nobody brings anything, on days somebody plays', () => {

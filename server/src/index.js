@@ -364,7 +364,7 @@ export class Island extends DurableObject {
       if (this.roleOf(id) === 'banned') { this.players.delete(ws); this.send(ws, { t: 'error', error: 'banned' }); return ws.close(4006, 'banned'); }
       { const mm = this.members.get(id); if (mm && mm.name !== me.name) { mm.name = me.name; this.persist(id); } }
       me.ready = true; me.catchUp = !!m.resume || !!m.late; // sending what they did offline, all at once
-      { const cv = await this.loadCivic(), r = folkDay(cv, Date.now()); // the first arrival of the day: villagers fancy something new, and a neglected one may have gone
+      { const cv = await this.loadCivic(), r = folkDay(cv, Date.now()); // the first arrival of the day: a neglected villager may have gone
         if (r.changed) { await this.saveCivic(); this.others(ws, { t: 'folk', folk: cv.folk }); if (r.left.length) this.others(ws, { t: 'civic', ...this.civicPub(false) }); }
         me.missed = r.left; }
       const online = this.list().length;
