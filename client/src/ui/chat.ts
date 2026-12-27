@@ -28,7 +28,7 @@ let big: {c: any;end?: () => void}|null=null;
 /** Takes away what's floating over somebody's head. */
 export function hushOver(c: any){for(let i=says.length-1;i>=0;i--)if(says[i].who.c===c){says[i].d.remove();says.splice(i,1)}}
 /** Whoever this is has the big bubble now. end closes that conversation if they say something else; without it, what they're telling you comes first and the something else is dropped. */
-export function bigTalk(c: any,end?: () => void){hushOver(c);big={c,end}}
+export function bigTalk(c: any,end?: () => void){$('#bubble').classList.remove('pick');hushOver(c);big={c,end}}
 export function sayOver(who: any,text: any,max?: number){text=String(text||'').replace(/\s+/g,' ').trim().slice(0,max||80);if(!text||!who||!who.c)return;if(big&&big.c===who.c&&!$('#bubble').classList.contains('hide')){if(!big.end)return;big.end()}if(who===game.thomas&&text!=='...')gibberish(text,who.pos.x,who.pos.z);
  hushOver(who.c);
  if(game.hall&&game.hall.phase==='meet'&&(who===game.me?myId():who.id)===game.hall.floor)game.hall.talk=Math.min(6,2+text.length*.06);/* everyone nods along */

@@ -184,7 +184,7 @@ test('duel: Sailor Sam gives you a cutlass, teaches each move, and only then tak
   const until = async (move: () => Promise<void>) => { for (const t = Date.now(); Date.now() - t < 150_000 && !await says.isVisible();) await move(); await expect(says).toBeVisible(); };
   await stand(page, 'deck');
   await expect(async () => { await page.keyboard.press('KeyE'); await expect(says.locator('.snm')).toHaveText('Sailor Sam', { timeout: 2000 }); }).toPass({ timeout: 40_000 });
-  await expect(page.locator('#mSail')).toBeHidden();
+  await expect(page.locator('#sailList')).toBeHidden();
   const read = async (t: string) => { while (!(await says.textContent())!.includes(t)) { await page.waitForTimeout(600); await page.keyboard.press('KeyE'); } }; // turns pages until this one
   await read('duel me'); expect((await P()).cut).toBe(1);
   await page.waitForTimeout(600); await page.keyboard.press('KeyE');
@@ -200,7 +200,7 @@ test('duel: Sailor Sam gives you a cutlass, teaches each move, and only then tak
   // friends now: he explains sailing, then opens his list
   await expect(says).toContainText('friends');
   await read('Ready for your first'); await page.waitForTimeout(600); await page.keyboard.press('KeyE');
-  await expect(page.locator('#mSail')).toBeVisible(); await expect(page.locator('#duelCard')).toBeHidden();
+  await expect(page.locator('#sailList')).toBeVisible(); await expect(page.locator('#duelCard')).toBeHidden();
   expect(await P()).toEqual({ cut: 1, hp: 100, pal: true, wear: 0 });
   await page.locator('[data-sail="e2ecamp3"]').click(); await landed(page, 'Duel Bay');
   expect((await P()).cut).toBe(1);

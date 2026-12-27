@@ -10,13 +10,14 @@ import type { AreaTarget } from '../area/play';
 import { places, loadPlaces, sailHome, travel, underWay } from '../area/explore';
 import { NET } from '../net/room';
 import { myId } from '../town/roles';
-import { openModal, closeModals } from '../ui/modals';
+import { closeModals } from '../ui/modals';
+import { ICON } from '../ui/icons';
 import { toast, V } from '../entities/critters';
 import { sfx } from '../audio/sound';
 import { onDeck } from './moor';
 import { backAshore, moored, sailOff, sam, samDist, shipLeaves } from './ship';
 import { armCrew, duelTick, dueling, startDuel, stopDuel } from './duel';
-import { hush, samSay, samTalkTick, talking, turnLabel, turnPage } from './samtalk';
+import { hush, samSay, samTalkTick, talking, tooSoon, turnLabel, turnPage } from './samtalk';
 
 /** A trip being called: who asked for it, where to, and the ids of everyone aboard. */
 interface Voyage { by: string; name: string; area: string; title: string; who: string[] }
@@ -43,20 +44,25 @@ export function sailMsg(m: any): void {
 
 /* ---------- Sailor Sam ---------- */
 const LINES = ['Ahoy! Where shall we sail?', 'The wind is just right. Pick a place!', 'Climb aboard! Where to today?'];
-const row = (id: string, title: string, sub: string) => `<button class="arow" data-sail="${esc(id)}" type="button"><b>${esc(title)}</b><small>${esc(sub)}</small></button>`;
+const el = (tag: string, id: string, cls: string): HTMLElement => { const e = document.createElement(tag); e.id = id; e.className = cls; return e; };
+/** The places he'll take you, picked from beside him while he talks (hamilton 2026-12-27), and the way to stay where you are. */
+const list = el('div', 'sailList', 'exlist'), stay = el('button', 'sailNo', 'btn ghost') as HTMLButtonElement; stay.type = 'button';
+const row = (id: string, title: string, sub: string, cls = '', icon = 'map') => `<button class="arow${cls}" data-sail="${esc(id)}" type="button">${ICON[icon]}<span><b>${esc(title)}</b><small>${esc(sub)}</small></span></button>`;
+let listed = '';
 /** Every world but the one you're in. Out in a world, your own island comes first. */
 function showPlaces(): void {
-  $('#mSail h2').textContent = AREA.on ? 'Where to next?' : 'Where shall we sail?'; const home = AREA.on ? row('', game.island?.name || 'Your island', 'Sail home. You keep all you\'ve found.').replace('arow', 'arow home') : '';
-  $('#sailList').innerHTML = home + places().filter(a => !AREA.on || a.id !== AREA.id).map(a => row(a.id, a.name, a.blurb)).join('') || '<p class="muted">No places on Sam\'s map yet. Check back soon!</p>';
+  stay.textContent = AREA.on ? 'Stay here' : 'Not now'; const home = AREA.on ? row('', game.island?.name || 'Your island', 'Sail home. You keep all you\'ve found.', ' home', 'house') : '';
+  const html = home + places().filter(a => !AREA.on || a.id !== AREA.id).map(a => row(a.id, a.name, a.blurb)).join('') || '<p>No places on my map yet. Check back soon!</p>';
+  if (html !== listed) list.innerHTML = listed = html; // the same again leaves it scrolled where it is
 }
-function openPlaces(): void { showPlaces(); openModal('mSail'); void loadPlaces().then(showPlaces); }
+function ask(text: string): void { showPlaces(); samSay([{ text, pick: { list, none: stay } }]); list.scrollTop = 0; void loadPlaces().then(showPlaces); }
 function talk(): void {
   if (AREA.test) { samSay([{ text: 'That\'s the test sail done. Back to the maker?', btn: 'back to the maker' }], sailHome); return; }
-  if (!AREA.on && !trip && !game.hall && !game.P.samPal) { startDuel(openPlaces); return; } // first he makes sure you can fight
+  if (!AREA.on && !trip && !game.hall && !game.P.samPal) { startDuel(() => ask('Where to first?')); return; } // first he makes sure you can fight
   if (!NET.on || NET.away) { samSay([{ text: 'The sea is too quiet for a trip. Adventures need the online game.' }]); return; }
   if (game.hall) { samSay([{ text: 'Let\'s wait until the town meeting is over.' }]); return; }
-  if (AREA.on && !trip) { void loadPlaces(); samSay([{ text: 'We\'ll stay as long as you like. When you\'re done here, tell me where to next: home, or another world.', btn: 'choose where to sail' }], openPlaces); return; }
-  if (!trip) { const others = game.party.length > 1; void loadPlaces(); samSay([{ text: LINES[Math.floor(Math.random() * LINES.length)] + (others ? ' Your friends will hear about it and can hop aboard.' : ''), btn: 'show me the worlds' }], openPlaces); return; }
+  if (AREA.on && !trip) { ask('Where to next? We can stay as long as you like.'); return; }
+  if (!trip) { ask(LINES[Math.floor(Math.random() * LINES.length)] + (game.party.length > 1 ? ' Your friends can hop aboard too.' : '')); return; }
   if (trip.by === myId()) { setSail(); return; }
   samSay([{ text: `We're off to ${trip.title}! Stay aboard, and ${trip.name} will tell me when to go.` }]);
 }
@@ -66,7 +72,8 @@ export function samTarget(): AreaTarget | null {
   if (dueling()) return game.paused ? null : { area: true, nohit: true, label: 'attack', act: () => {} };
   return game.me && !game.me.sit && !game.indoor && !game.hp && samDist() < 2.6 ? { area: true, nohit: true, label: trip && trip.by === myId() ? 'set sail' : 'talk to Sailor Sam', act: talk } : null;
 }
-$('#sailList').addEventListener('click', e => { const b = (e.target as Element).closest<HTMLElement>('[data-sail]'); if (!b) return; closeModals(); if (!b.dataset.sail) sailHome(); else NET.send({ t: 'sail', op: 'call', area: b.dataset.sail }); });
+list.addEventListener('click', e => { const b = (e.target as Element).closest<HTMLElement>('[data-sail]'); if (!b || tooSoon()) return; hush(); if (!b.dataset.sail) sailHome(); else NET.send({ t: 'sail', op: 'call', area: b.dataset.sail }); });
+stay.onclick = () => { if (!tooSoon()) hush(); };
 $('#sailGo').onclick = () => setSail();
 $('#sailOff').onclick = () => NET.send({ t: 'sail', op: 'off' });
 

@@ -30,7 +30,7 @@ export const befriend = (page: Page) => page.evaluate(() => { (window as any).th
 /** Goes aboard and asks Sam for a place, as a friend of his. */
 export async function callTrip(page: Page, id: string) {
   await befriend(page); await stand(page, 'deck');
-  await expect(async () => { await page.keyboard.press('KeyE'); await expect(page.locator('#mSail')).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 40_000 });
+  await expect(async () => { await page.keyboard.press('KeyE'); await expect(page.locator('#sailList')).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 40_000 });
   await page.locator(`[data-sail="${id}"]`).click();
 }
 /** The same strangers on an island of its own, so the ship can sail in. */
