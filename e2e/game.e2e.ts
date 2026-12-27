@@ -1,7 +1,7 @@
 // End-to-end checks of the real game in a browser: sign up, make an island, play, leave and
 // come back; two players on one island; and sound. Each test fails on any uncaught page error.
 import { test, expect, type Page, type Browser } from '@playwright/test';
-import { callTrip, camp, docked, landed, publish, stand, goHome, atHome, isle } from './sail';
+import { callTrip, camp, docked, landed, pickPlace, publish, stand, goHome, atHome, isle } from './sail';
 
 async function open(page: Page, path = '/') {
   const errors: string[] = [];
@@ -202,7 +202,7 @@ test('duel: Sailor Sam gives you a cutlass, teaches each move, and only then tak
   await read('Ready for your first'); await page.waitForTimeout(600); await page.keyboard.press('KeyE');
   await expect(page.locator('#sailList')).toBeVisible(); await expect(page.locator('#duelCard')).toBeHidden();
   expect(await P()).toEqual({ cut: 1, hp: 100, pal: true, wear: 0 });
-  await page.locator('[data-sail="e2ecamp3"]').click(); await landed(page, 'Duel Bay');
+  await pickPlace(page, '[data-sail="e2ecamp3"]'); await landed(page, 'Duel Bay');
   expect((await P()).cut).toBe(1);
   expect(errors).toEqual([]);
   await ctx.close();

@@ -1,6 +1,6 @@
 // Out in a world, Sailor Sam waits until you say where to next: your own island, by name, or another world.
 import { test, expect, type Page } from '@playwright/test';
-import { atHome, callTrip, isle, landed, publish, stand } from './sail';
+import { atHome, callTrip, isle, landed, pickPlace, publish, stand } from './sail';
 
 test('in a new world Sam stays put, then takes you on to another world or home, whichever you pick', async ({ browser }) => {
   test.setTimeout(420_000);
@@ -18,8 +18,8 @@ test('in a new world Sam stays put, then takes you on to another world or home, 
   await expect(page.locator('html')).toHaveClass(/\btalking\b/); await expect(list.locator('.ans').first()).toContainText(home);
   await expect(list.locator('[data-sail="e2eleft"]')).toHaveCount(0); await page.screenshot({ path: 'test-results/where-next.png' });
   await page.waitForTimeout(400); await page.getByRole('button', { name: 'Stay here' }).click(); await expect(list).toBeHidden(); expect(await here()).toBe('Left Bay,play,true'); // saying no means staying
-  await ask(page); await list.locator('[data-sail="e2eright"]').click(); await landed(page, 'Right Bay');
-  await ask(page); await list.locator('.ans.home').click(); await atHome(page);
+  await ask(page); await pickPlace(page, '[data-sail="e2eright"]'); await landed(page, 'Right Bay');
+  await ask(page); await pickPlace(page, '.ans.home'); await atHome(page);
   expect(errors).toEqual([]); await ctx.close();
 });
 
