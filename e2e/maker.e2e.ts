@@ -1,7 +1,7 @@
 // The world maker, end to end: hamilton's editor builds, saves and publishes an area; another player visits it from their
 // island, fights what was placed there and comes home; and nobody else can open or save anything.
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { callTrip, goHome, landed } from './sail';
+import { callTrip, goHome, landed, openSettings } from './sail';
 
 const site = () => test.info().project.use.baseURL!.replace(/\/$/, '');
 const call = async (path: string, body: object) => { const r = await fetch(site() + path, { method: 'POST', body: JSON.stringify(body) }); return { status: r.status, ...(await r.json() as any) }; };
@@ -105,7 +105,7 @@ test('areas: another player visits, fights, and comes home; only the maker can e
     for (const sel of ['#skip:visible', '#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) { const b = page.locator(sel).last(); if (await b.count()) await b.click({ timeout: 8000 }).catch(() => {}); }
     await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 }); await expect(page.locator('.modal:visible')).toHaveCount(0, { timeout: 1000 });
   }).toPass({ timeout: 120_000 }); // a slow machine takes over a minute to get you on your feet
-  await page.click('#bSettings'); await expect(page.locator('#mSet')).toBeVisible(); await expect(page.locator('#setHome')).toBeHidden(); await page.click('#mSet .x'); // the way home is only there when you're away
+  await openSettings(page); await expect(page.locator('#mSet')).toBeVisible(); await expect(page.locator('#setHome')).toBeHidden(); await page.click('#mSet .x'); // the way home is only there when you're away
   await callTrip(page, id); await landed(page, 'Test Dell'); // the sailing alone can take over 20 seconds on a slow machine
   await expect.poll(() => page.evaluate(() => (window as any).thDebug.foes.length), { timeout: 60_000 }).toBe(2);
   expect(await page.evaluate(() => (window as any).thDebug.game.me.pos.x)).toBeCloseTo(150, 0);

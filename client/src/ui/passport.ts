@@ -63,7 +63,7 @@ export function openPassport(id: string){let pl=game.party.find(p=>p.id===id),of
  $('#pPhoto').prepend(PS.r.domElement);/* your companion's passport borrows it */PS.w=0;if(PS.c)PS.scene.remove(PS.c.g);PS.c=buildChar(app||{});setHeld(PS.c,you?game.P.eq:pl!.c&&pl!.c.heldK);PS.scene.add(PS.c.g);PS.yaw=-.35;
  $('#pName').textContent=name!;$('#pName').classList.toggle('gold',!!(app&&app.plate));$('#pHome').textContent=home||'Not set yet';$('#pHomeEdit').classList.toggle('hide',!(you&&myHomeIsland()));$('#pHomeForm').classList.add('hide');$('#pHome').classList.remove('hide');$('#pLv').textContent=String(shownLv(you?game.P.level:pl!.level));
  $('#pSinceRow').classList.toggle('hide',!you);$('#pSince').textContent=you?new Date(game.P.created||Date.now()).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
- $('#pSeen').textContent=off?fmtSeen(off.seen):'Online now';renderFriendBtn();{const rl=off?null:roleOf(id);$('#pRoleRow').classList.toggle('hide',!rl);if(rl)$('#pRole').textContent=ROLE_NAME[rl]}$('#bAdmin').classList.toggle('hide',!(you&&isAdminMe()&&!game.hall&&game.mode==='play'));$('#bSet').classList.add('hide');/* settings moved to the button beside chat */
+ $('#pSeen').textContent=off?fmtSeen(off.seen):'Online now';renderFriendBtn();{const rl=off?null:roleOf(id);$('#pRoleRow').classList.toggle('hide',!rl);if(rl)$('#pRole').textContent=ROLE_NAME[rl]}$('#bAdmin').classList.toggle('hide',!(you&&isAdminMe()&&!game.hall&&game.mode==='play'));$('#bSettings').classList.toggle('hide',!you);$('#mPass').classList.toggle('mine',you);/* settings live here (hamilton 2026-12-27) */
  ['.pbtns','#pEdit','#pActs'].forEach(q=>$(q).classList.toggle('hide',!you));$('#pNameForm').classList.add('hide');$('.pnrow').classList.remove('hide');renderTraitDot();
  petPaw(you);openModal('mPass');PS.open=true}
 export function renderPassport(dt: number){if(!PS.open||!PS.c)return;if($('#mPass').classList.contains('hide')){PS.open=false;PS.scene.remove(PS.c.g);PS.c=null;return}
@@ -73,7 +73,7 @@ export function renderPassport(dt: number){if(!PS.open||!PS.c)return;if($('#mPas
  PS.c.g.rotation.y=PS.yaw;animChar(PS.c,dt,false);
  const ow=OL.w.value,oa=OL.asp.value;OL.w.value=4/h;OL.asp.value=w/h;PS.r.render(PS.scene,PS.cam);OL.w.value=ow;OL.asp.value=oa}
 /* settings (hamilton): sound on/off; keep the inventory open while picking items (off by default: it closes after a pick) */
-$('#bSettings').onclick=$('#bSet').onclick=()=>{closeModals();$<HTMLInputElement>('#setSound').checked=game.P.set.sound!==false;$<HTMLInputElement>('#setBag').checked=!!game.P.set.keepBag;const a=+game.P.set.aim||1;$<HTMLInputElement>('#setAim').value=String(a);$('#setAimV').textContent=a.toFixed(1)+'x';aimFill();openModal('mSet')};
+$('#bSettings').onclick=()=>{closeModals();$<HTMLInputElement>('#setSound').checked=game.P.set.sound!==false;$<HTMLInputElement>('#setBag').checked=!!game.P.set.keepBag;const a=+game.P.set.aim||1;$<HTMLInputElement>('#setAim').value=String(a);$('#setAimV').textContent=a.toFixed(1)+'x';aimFill();openModal('mSet')};
 /** paints the teal part of the aim slider up to the thumb */
 function aimFill(){const el=$<HTMLInputElement>('#setAim');const lo=+el.min,hi=+el.max;el.style.setProperty('--p',((+el.value-lo)/(hi-lo)*100).toFixed(1)+'%')}
 $<HTMLInputElement>('#setAim').addEventListener('input',e=>{const v=+(e.target as HTMLInputElement).value;game.P.set.aim=v;$('#setAimV').textContent=v.toFixed(1)+'x';aimFill();store.set('th_player',game.P)});
@@ -96,6 +96,6 @@ $('#pNameForm').addEventListener('submit',async e=>{e.preventDefault();const u=$
  b.disabled=true;try{if(NET.on&&NET.token)await NET.api('/api/profile',{token:NET.token,username:u,app:game.P.app});
   game.P.username=u;NET.saveSess();save('rename',true);const ps=game.me&&{pos:game.me.pos.clone(),yaw:game.me.yaw};makeMe();if(ps){game.me!.pos.copy(ps.pos);game.me!.yaw=ps.yaw}NET.send({t:'look',app:game.P.app,name:u});renderHUD();
   $('#pName').textContent=u;done();toast('You\'re now '+u)}catch(err: any){toast('Could not change your name: '+err.message)}finally{b.disabled=false}});
-$('#mPass').addEventListener('pointerdown',e=>{if(!(e.target as Element).closest<HTMLElement>('.card'))closeModals()});
+$('#mPass').addEventListener('pointerdown',e=>{if(!(e.target as Element).closest<HTMLElement>('.card,#bSettings'))closeModals()});
 $('#hud').addEventListener('animationend',e=>{if(e.animationName==='pop'&&(e.target as HTMLElement).classList.contains('pb'))(e.target as HTMLElement).classList.add('seen')});
 $('#hud').addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('.pb');if(b&&game.mode==='play')openPassport(b.dataset.id!)});

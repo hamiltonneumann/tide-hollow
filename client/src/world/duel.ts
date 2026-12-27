@@ -96,7 +96,7 @@ function friends(): void {
     { text: 'Ha! I yield! You fight like a true pirate. From today, you and I are friends.' },
     { text: 'So let\'s talk sailing. I know the way to all sorts of worlds. Come aboard, talk to me, and pick one from my list.' },
     { text: 'Friends on the island hear about every trip you plan. They can hop aboard too, and when everyone\'s on deck, you press Set sail. Whoever stays ashore stays home.' },
-    { text: 'Out there you\'ll find enemies, coins and treasure. All you earn is yours to keep, and so is your blade. To come home, open the settings and press Sail home, or come and tell me.' },
+    { text: 'Out there you\'ll find enemies, coins and treasure. All you earn is yours to keep, and so is your blade. To come home, open your passport, tap the gear and press Sail home, or come and tell me.' },
     { text: 'Ready for your first adventure?', btn: 'Show me the worlds' },
   ], () => { leave(); onDone(); });
 }
