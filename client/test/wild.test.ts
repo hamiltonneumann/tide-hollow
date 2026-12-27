@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BITE, CLUTCH, DIGS, does, DUG, dugUp, FAV, fed, HEAL, herd, jobOf, petMax, nextTrip, petName, RARE_ODDS, rareOf, scareAt, SPADE_P, SPECIES, tidyMet, tidyPet, TRIPS, TRUST, wildHere } from '../src/core/wild';
+import { BITE, can, CLUTCH, DIGS, does, DUG, dugUp, FAV, fed, HEAL, herd, jobOf, petMax, nextTrip, petName, RARE_ODDS, rareOf, scareAt, SPADE_P, SPECIES, tidyMet, tidyPet, TRIPS, TRUST, wildHere } from '../src/core/wild';
 import { FIND_BY, findPrice } from '../src/core/finds';
 import { forSale, newWork } from '../src/area/jobs';
 
@@ -40,6 +40,9 @@ describe('what a companion finds', () => {
   it('needs the shovel every shop has, at a price of its own if it was given one', () => {
     const shop = newWork('shop'); expect(forSale(shop).at(-1)).toEqual({ k: 'spade', p: SPADE_P }); shop.wares.push({ k: 'spade', p: 5 }); expect(forSale(shop).filter(q => q.k === 'spade')).toEqual([{ k: 'spade', p: 5 }]); expect(forSale(newWork('cook')).some(q => q.k === 'spade')).toBe(false);
   });
+});
+describe('its passport', () => {
+  it('says what each kind can do, without any numbers', () => { const all = (['scout', 'feral', 'support'] as const).map(j => can({ r: 2, j })); expect(new Set(all).size).toBe(3); for (const t of all) expect(t).not.toMatch(/\d/); });
 });
 describe('a companion in a fight', () => {
   it('is as strong, or heals as much, as it is rare', () => {

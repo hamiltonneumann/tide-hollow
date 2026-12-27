@@ -32,8 +32,9 @@ export const PS: any={r:null,scene:null,cam:null,c:null,yaw:0,drag:null,open:fal
 export function passScene(){if(PS.r)return;PS.r=new THREE.WebGLRenderer({antialias:true,alpha:true});PS.r.setPixelRatio(Math.min(devicePixelRatio,2));
  PS.scene=new THREE.Scene();PS.scene.add(new THREE.HemisphereLight(0xfff4e0,0x6fb6c8,.8));const d=new THREE.DirectionalLight(0xfff0d0,.75);d.position.set(2,4,5);PS.scene.add(d);
  PS.cam=new THREE.PerspectiveCamera(30,1,.1,50);
- const el=$('#pPhoto');el.prepend(PS.r.domElement);
- el.addEventListener('pointerdown',e=>{PS.drag=gp(e).x;el.setPointerCapture(e.pointerId)});
+ spins($('#pPhoto'))}
+/** Dragging across a passport's picture turns whoever is in it. */
+export function spins(el: HTMLElement){el.addEventListener('pointerdown',e=>{PS.drag=gp(e).x;el.setPointerCapture(e.pointerId)});
  el.addEventListener('pointermove',e=>{if(PS.drag===null)return;const x=gp(e).x;PS.yaw+=(x-PS.drag)*.014;PS.drag=x});
  el.addEventListener('pointerup',()=>PS.drag=null);el.addEventListener('pointercancel',()=>PS.drag=null)}
 export const friends=()=>game.P.friends||(game.P.friends=[]),isFriend=(id: string)=>friends().some((f)=>f.id===id);
@@ -58,13 +59,13 @@ export function renderFList(){const fl=friends(),el=$('#flist');$('#bSim').class
 $('#flist').addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('[data-fid]');if(b)openPassport(b.dataset.fid!)});
 export function openPassport(id: string){let pl=game.party.find(p=>p.id===id),off=null;if(!pl){off=friends().find((f)=>f.id===id);if(!off)return;pl=off}passScene();
  const you=!!pl!.you,app=you?game.P.app:pl!.app,name=you?(game.P.username||'You'):pl!.name,home=you?myHome():pl!.home;PS.id=id;PS.you=you;PS.unf=false;
- if(PS.c)PS.scene.remove(PS.c.g);PS.c=buildChar(app||{});setHeld(PS.c,you?game.P.eq:pl!.c&&pl!.c.heldK);PS.scene.add(PS.c.g);PS.yaw=-.35;
+ $('#pPhoto').prepend(PS.r.domElement);/* your companion's passport borrows it */PS.w=0;if(PS.c)PS.scene.remove(PS.c.g);PS.c=buildChar(app||{});setHeld(PS.c,you?game.P.eq:pl!.c&&pl!.c.heldK);PS.scene.add(PS.c.g);PS.yaw=-.35;
  $('#pName').textContent=name!;$('#pHome').textContent=home||'Not set yet';$('#pHomeEdit').classList.toggle('hide',!(you&&myHomeIsland()));$('#pHomeForm').classList.add('hide');$('#pHome').classList.remove('hide');$('#pLv').textContent=String(shownLv(you?game.P.level:pl!.level));
  $('#pSinceRow').classList.toggle('hide',!you);$('#pSince').textContent=you?new Date(game.P.created||Date.now()).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
  $('#pSeen').textContent=off?fmtSeen(off.seen):'Online now';renderFriendBtn();{const rl=off?null:roleOf(id);$('#pRoleRow').classList.toggle('hide',!rl);if(rl)$('#pRole').textContent=ROLE_NAME[rl]}$('#bAdmin').classList.toggle('hide',!(you&&isAdminMe()&&!game.hall&&game.mode==='play'));$('#bSet').classList.add('hide');/* settings moved to the button beside chat */
  ['.pbtns','#pEdit','#pActs'].forEach(q=>$(q).classList.toggle('hide',!you));$('#pNameForm').classList.add('hide');$('.pnrow').classList.remove('hide');resetTraits();
  petPaw(you);openModal('mPass');PS.open=true;lockPassHeight(you)}
-export function renderPassport(dt: number){if(!PS.open||!PS.c)return;if($('#mPass').classList.contains('hide')){PS.open=false;return}
+export function renderPassport(dt: number){if(!PS.open||!PS.c)return;if($('#mPass').classList.contains('hide')){PS.open=false;PS.scene.remove(PS.c.g);PS.c=null;return}
  const el=$('#pPhoto'),w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;
  if(PS.w!==w||PS.h!==h){PS.w=w;PS.h=h;PS.r.setSize(w,h,false);PS.cam.aspect=w/h;PS.cam.updateProjectionMatrix()}
  const ch=PS.c.h,dist=w/h<.8?5.4:4.1;PS.cam.position.set(0,1.05*ch+.4,dist);PS.cam.lookAt(0,.78*ch+.2,0);
