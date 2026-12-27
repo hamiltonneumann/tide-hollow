@@ -4,17 +4,18 @@ import { D, player, arrive, face, step } from './fights';
 import { callTrip, camp, landed, publish } from './sail';
 
 test('Perks: knock down, survive, roll, strike first and find treasure; and leveling up is a moment', async ({ browser }) => {
-  test.setTimeout(400_000);
+  test.setTimeout(900_000);
   const { page, ctx, errors } = await player(browser, 'Perky'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
   // leveling up: big words, health back, and a button to the traits, since nobody is after you here
-  await D(page, (D) => { D.game.P.hp = 40; D.gainXP(120); });
-  await expect(page.locator('#lvUp h2')).toHaveText('Level 2'); await expect(page.locator('#lvUp')).toContainText('+2 skill points'); await expect(page.locator('#lvUp')).toContainText('Health refilled');
-  expect(await D(page, (D) => D.game.P.hp)).toBe(100);
-  await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/level-up.png' });
-  await page.locator('#lvUp button').click(); await expect(page.locator('#pTr')).toBeVisible(); await expect(page.locator('#lvUp')).toHaveCount(0);
+  // (read in one go: the words are only up for four seconds, and a slow machine takes that long over a screenshot)
+  const up = (xp: number) => D(page, (D, xp) => { D.gainXP(xp); const e = document.querySelector('#lvUp')!, b = e.querySelector('button')!; return [e.querySelector('h2')!.textContent, e.querySelector('p')!.textContent, b.classList.contains('hide'), D.game.P.hp]; }, xp);
+  await D(page, (D) => { D.game.P.hp = 40; }); expect(await up(120)).toEqual(['Level 2', '+2 skill pointsHealth refilled', false, 100]);
+  await page.screenshot({ path: 'test-results/level-up.png' });
+  // it goes away by itself, and says nothing about health you hadn't lost
+  await expect(page.locator('#lvUp')).toHaveCount(0, { timeout: 30_000 }); expect((await up(130))[1]).toBe('+1 skill point');
+  await D(page, (D) => { D.gainXP(400); document.querySelector<HTMLElement>('#lvUp button')!.click(); });
+  await expect(page.locator('#pTr')).toBeVisible(); await expect(page.locator('#lvUp')).toHaveCount(0);
   await page.mouse.click(5, 300); await expect(page.locator('#mTraits')).toBeHidden();
-  // it goes away by itself too, and says nothing about health you hadn't lost
-  await D(page, (D) => D.gainXP(130)); await expect(page.locator('#lvUp')).not.toContainText('Health'); await expect(page.locator('#lvUp')).toHaveCount(0, { timeout: 30_000 });
 
   await publish('e2eperks', camp('Perk Cove')); await D(page, (D) => { D.game.P.inv[0] = 'sword'; }); await callTrip(page, 'e2eperks'); await landed(page, 'Perk Cove');
   await expect.poll(() => D(page, (D) => D.foes.length)).toBe(3);
@@ -30,8 +31,7 @@ test('Perks: knock down, survive, roll, strike first and find treasure; and leve
 
   // Heavy finish: no knockdown without it, and with it the third swing in a row floors the enemy
   await D(page, (D) => { D.game.P.tr = { str: 5 }; });
-  await step(page, ready + `if (f.hp < 100) f.hp = 380; if (f.down > 0) return true; const dx = m.pos.x - f.pos.x, dz = m.pos.z - f.pos.z, d = Math.hypot(dx, dz) || 1; m.pos.x = f.pos.x + dx / d * 1.4; m.pos.z = f.pos.z + dz / d * 1.4; m.yaw = Math.atan2(f.pos.x - m.pos.x, f.pos.z - m.pos.z); m.comboQ = true;`);
-  expect(await D(page, (D) => [D.foes[0].c.emote?.k, D.foes[0].stun > 0, D.ME.move])).toEqual(['ko', true, 3]);
+  expect(await step(page, ready + `if (f.hp < 100) f.hp = 380; if (f.down > 0) return [f.c.emote?.k, f.stun > 0, ME.move]; const dx = m.pos.x - f.pos.x, dz = m.pos.z - f.pos.z, d = Math.hypot(dx, dz) || 1; m.pos.x = f.pos.x + dx / d * 1.4; m.pos.z = f.pos.z + dz / d * 1.4; m.yaw = Math.atan2(f.pos.x - m.pos.x, f.pos.z - m.pos.z); m.comboQ = true;`)).toEqual(['ko', true, 3]);
   await D(page, (D) => { D.game.me.comboQ = false; }); await page.screenshot({ path: 'test-results/knocked-down.png' });
   await step(page, `return !(D.foes[0].down > 0) && !D.foes[0].c.emote`); // and gets up again
 
@@ -39,8 +39,8 @@ test('Perks: knock down, survive, roll, strike first and find treasure; and leve
   await D(page, (D) => { D.game.P.tr = {}; D.ME.en = 100; D.ME.stun = 0; }); await page.keyboard.press('KeyF'); expect(await D(page, (D) => D.ME.roll)).toBeLessThanOrEqual(0);
   await D(page, (D) => { D.game.P.tr = { dex: 5 }; D.game.P.hp = 100; D.ME.stun = 0; D.ME.lunge = null; });
   await step(page, `const m = D.game.me; D.ME.stun = 0; return !(m.jy > 0) && D.ME.ko <= 0`);
-  const from = await D(page, (D) => [D.game.me.pos.x, D.game.me.pos.z]); await page.keyboard.press('KeyF');
-  expect(await D(page, (D) => { const was = D.game.P.hp; D.hurtMe(30, 1, 0); return [D.ME.roll > 0, D.game.P.hp === was]; })).toEqual([true, true]);
+  const from = await D(page, (D) => [D.game.me.pos.x, D.game.me.pos.z]);
+  expect(await D(page, (D) => { dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', key: 'f' })); const was = D.game.P.hp; D.hurtMe(30, 1, 0); return [D.ME.roll > 0, D.game.P.hp === was]; })).toEqual([true, true]);
   await page.screenshot({ path: 'test-results/roll.png' }); await step(page, `return D.ME.roll <= 0 && !(D.game.me.jy > 0)`);
   expect(await D(page, (D, a) => Math.hypot(D.game.me.pos.x - a[0], D.game.me.pos.z - a[1]), from)).toBeGreaterThan(1);
 
