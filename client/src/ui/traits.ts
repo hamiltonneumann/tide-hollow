@@ -16,6 +16,7 @@ import { need, shownLv } from '../save/profile';
 import { headPic } from './customizer';
 import { openModal, closeModals } from './modals';
 import { openMine } from './passport';
+import { openRewards, rewardsNew } from './rewards';
 
 export const HP_PER=10;
 const HITS=['sword','katana','greatsword','cutlass','dual','dagger','bow'];
@@ -51,6 +52,7 @@ const stage: Record<string,number>={};
 const staged=()=>TRAITS.reduce((s,t)=>s+(stage[t.k]|0),0);
 let mode: 'edit'|'guard'='edit',open=false,sel='hp';
 const sign=(d: string)=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/></svg>`,MINUS=sign('M6 12h12'),PLUS=sign('M6 12h12M12 6v12');
+const GIFT='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 15h20v12H6z" fill="#ff8fa8"/><path d="M4 10h24v6H4z" fill="#ff5d6c"/><path d="M16 10v17" stroke="#ffd84a" stroke-width="4"/><path d="M16 10c-7 0-8-6-4-6 3 0 4 6 4 6s1-6 4-6c4 0 3 6-4 6z" fill="#ffd84a"/></svg>';
 const pts=(n: number)=>`${n} point${n===1?'':'s'}`;
 /** The bar toward the next perk: points spent, then the ones you're adding, in fifths. */
 function toward(v: number,s: number){const nx=nextPerk(v);if(!nx)return'<i style="width:100%"></i>';const w=100/PERK_EVERY;return`<i style="width:${nx.have*w}%"></i><i class="new" style="width:${Math.min(s,PERK_EVERY-nx.have)*w}%"></i>`}
@@ -62,7 +64,7 @@ function strip(){const t=TRAITS.find(q=>q.k===sel)!,v=tr(t.k),s=stage[t.k]|0,p=p
  return`<div class="trHave"><small>${s?`With ${pts(s)} more`:'You have'}</small><b>${t.now(v+s,s)}</b>${r?`<p class="${r>rankAt(v)?'new':''}">${PERK_PIC[t.k]}<span><b>${p.n}${r>1?' '+r:''}:</b> ${p.d[r-1]}</span></p>`:''}${b?`<em>+${b} from your ${classOf(game.P.cls)!.name} class</em>`:''}</div>`+
   `<div class="trNext"><small>Next point</small><b>${t.now(v+s+1,s+1)}</b>${nx?`<p>${PERK_PIC[t.k]}<span><b>${nx.rank>1?`${p.n} ${nx.rank}`:p.n} at ${nx.at}:</b> ${p.d[nx.rank-1]}</span></p>`:''}</div>`}
 function render(){const el=$('#pTr'),n=staged(),free=spFree()-n,P=game.P,xp=Math.max(0,Math.min(100,P.xp/need(P.level)*100)),go=mode==='guard';
- el.innerHTML=`<div class="trHead"><img alt="" src="${headPic(P.app)}"><h2>Level ${shownLv(P.level)}</h2><span class="trXp" role="img" aria-label="${Math.floor(xp)}% of the way to the next level"><i style="width:${xp}%"></i></span><span class="trLeft${free>0?'':' none'}"><b>${free}</b> ${free===1?'point':'points'} left</span></div>`+
+ el.innerHTML=`<div class="trHead"><img alt="" src="${headPic(P.app)}"><h2>Level ${shownLv(P.level)}</h2><span class="trXp" role="img" aria-label="${Math.floor(xp)}% of the way to the next level"><i style="width:${xp}%"></i></span><button class="trRw" type="button" data-tr="rewards">${GIFT}<span>Rewards</span>${rewardsNew()?'<i class="nb"></i>':''}</button><span class="trLeft${free>0?'':' none'}"><b>${free}</b> ${free===1?'point':'points'} left</span></div>`+
   `<div class="trCards">${TRAITS.map(t=>cardOf(t,free)).join('')}</div>`+
   `<div class="trFoot">${strip()}<div class="trDo"><button class="btn ${go?'trGo':'sun'} trHold" type="button" data-tr="spend" ${n?'':'disabled'} aria-label="Hold to spend ${pts(n)}"><span>${n?'Hold to spend '+n:'Spend'}</span></button><button class="btn ghost" type="button" data-tr="${go?'discard':'back'}">${go?'Discard':'Back'}</button></div></div>`;
  holdStop();renderTraitDot()}
@@ -73,7 +75,7 @@ function holdStop(){clearTimeout(holdTimer);if(holdB&&holdB.isConnected)holdB.cl
 function holdStart(b: HTMLElement){holdStop();holdB=b;holdT0=performance.now();b.style.setProperty('--holdms',HOLD_MS+'ms');b.classList.add('held');
  holdTimer=window.setTimeout(()=>{const ok=!!holdB&&holdB.isConnected;holdB=null;holdKey='';if(ok)spend()},HOLD_MS)}
 /** The new-points dot on the Player traits button (the HUD's passport card gets one in renderHUD). */
-export function renderTraitDot(){const b=$('#pTraits');if(!b)return;let d=b.querySelector('.nb');if(spFree()>0&&!d){d=document.createElement('i');d.className='nb';b.append(d)}else if(spFree()<=0&&d)d.remove()}
+export function renderTraitDot(){const b=$('#pTraits');if(!b)return;let d=b.querySelector('.nb');const on=spFree()>0||rewardsNew();if(on&&!d){d=document.createElement('i');d.className='nb';b.append(d)}else if(!on&&d)d.remove()}
 function show(on: boolean){open=on;mode='edit';for(const k in stage)stage[k]=0;if(on){render();openModal('mTraits')}}
 /** The traits window, over whatever was open. */
 export function openTraits(){if(game.mode==='play')show(true)}
@@ -91,7 +93,7 @@ $('#pTr').addEventListener('click',e=>{const t=e.target as Element,card=t.closes
  if(card){const k=card.dataset.card!,was=sel;sel=k;/* any tap on a card picks it, so the bottom always shows the one you're changing */
   if(b&&!b.disabled&&b.dataset.add&&spFree()-staged()>0)stage[k]=(stage[k]|0)+1;else if(b&&!b.disabled&&b.dataset.sub)stage[k]=Math.max(0,(stage[k]|0)-1);else if(was===k)return;
   tapSound();mode='edit';render();return}
- if(!b||b.disabled)return;const a=b.dataset.tr;if(a==='back'){if(staged()){mode='guard';render()}else leave()}else if(a==='discard')leave()});
+ if(!b||b.disabled)return;const a=b.dataset.tr;if(a==='back'){if(staged()){mode='guard';render()}else leave()}else if(a==='discard')leave();else if(a==='rewards'){if(staged()){mode='guard';render()}else{show(false);openRewards()}}});
 const holdBtn=(e: Event)=>{const b=(e.target as Element).closest<HTMLButtonElement>('[data-tr=spend]');return b&&!b.disabled?b:null};
 $('#pTr').addEventListener('pointerdown',e=>{const b=holdBtn(e);if(!b||(e.pointerType==='mouse'&&e.button!==0))return;e.preventDefault();holdStart(b)});
 document.addEventListener('pointerup',()=>{if(!holdB||holdKey)return;const quick=performance.now()-holdT0<300;holdStop();if(quick)toast('Hold it down to spend')});

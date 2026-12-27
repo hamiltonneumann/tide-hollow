@@ -47,7 +47,7 @@ export function slimChar<T extends Char>(ch: T): T {
   const c = ch as any; if (c.slim) return ch; measureLegs(c); c.hipY = null; const made: THREE.Mesh[] = c.slim = [], bits: Bit[] = c.bits = [], cat = !!c.tail, shape: THREE.Object3D = c.head.children[0];
   const parts: THREE.Object3D[] = [c.lower, ...c.legs, ...(c.grip || c.arms)]; if (cat) parts.push(c.tail); else parts.push(shape);
   for (const [S, B] of [[c.sword, c.swBack], [c.sword2, c.swBack2]]) if (S && B) { const sets = S.userData.sets; if (sets) for (const q of Object.values<any>(sets)) parts.push(q.blade, q.sheath); else parts.push(S, B); }
-  const own = new Set<THREE.Object3D>([...parts, ...c.legs, ...c.arms, c.head, c.sword, c.sword2, c.swBack, c.swBack2].filter(Boolean));
+  const own = new Set<THREE.Object3D>([...parts, ...c.legs, ...c.arms, c.head, c.sword, c.sword2, c.swBack, c.swBack2, c.cape].filter(Boolean));
   for (const part of parts) {
     const groups = new Map<string, Piece[]>(), body = part === c.lower || part === shape || c.legs.includes(part) || (c.grip || c.arms).includes(part);
     const add = (k: string, p: Piece) => { const l = groups.get(k); if (l) l.push(p); else groups.set(k, [p]); }, gone: THREE.Object3D[] = [];

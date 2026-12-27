@@ -159,12 +159,12 @@ export function moveBy(p: THREE.Vector3,dx: number,dz: number,r=.42){let[x,z]=re
 
 /* ---------- slash arcs: a pale crescent that flashes along the blade's path ---------- */
 const ARC_G=new THREE.RingGeometry(.5,1.5,24,1,-1.15,2.3);
-const arcs: {g:THREE.Group;m:THREE.Mesh;t:number}[]=[];
-export function slashFx(c: any,n: number,col: string){const mat=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false});
+const arcs: {g:THREE.Group;m:THREE.Mesh;t:number;l:number}[]=[];
+export function slashFx(c: any,n: number,col: string){const mat=new THREE.MeshBasicMaterial({color:c.trail||col/* a weapon trail in your own color, core/rewards.ts */,transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false});
  const m=new THREE.Mesh(ARC_G,mat);m.rotation.x=-Math.PI/2;const w=new THREE.Group();w.rotation.y=-Math.PI/2;w.add(m);
  const tilt=new THREE.Group();tilt.rotation.z=n===1?.22:n===2?-.5:Math.PI/2;tilt.add(w);/* the crescent leans with the swing: flat, rising, or straight down */
- const g=new THREE.Group();g.position.copy(c.g.position);g.position.y+=.8;g.rotation.y=c.g.rotation.y;g.add(tilt);scene.add(g);arcs.push({g,m,t:0})}
-function arcTick(dt: number){for(let i=arcs.length-1;i>=0;i--){const a=arcs[i];a.t+=dt;const u=a.t/.16;a.g.scale.setScalar(.85+u*.3);(a.m.material as THREE.MeshBasicMaterial).opacity=.85*(1-u);if(u>=1){scene.remove(a.g);(a.m.material as THREE.Material).dispose();arcs.splice(i,1)}}}
+ const g=new THREE.Group();g.position.copy(c.g.position);g.position.y+=.8;g.rotation.y=c.g.rotation.y;g.add(tilt);scene.add(g);arcs.push({g,m,t:0,l:c.trail?.3:.16})}
+function arcTick(dt: number){for(let i=arcs.length-1;i>=0;i--){const a=arcs[i];a.t+=dt;const u=a.t/a.l;a.g.scale.setScalar(.85+u*.3);(a.m.material as THREE.MeshBasicMaterial).opacity=.85*(1-u);if(u>=1){scene.remove(a.g);(a.m.material as THREE.Material).dispose();arcs.splice(i,1)}}}
 
 /* ---------- hit feedback: white flash, a blast of bits in the direction of the blow, and popping like a balloon ---------- */
 const WHITE=new THREE.MeshBasicMaterial({color:0xffffff});

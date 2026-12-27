@@ -108,6 +108,8 @@ export interface Profile extends Kit {
   /** Removed when the profile loads (old saves had it). */
   bag?: unknown;
   hint?: Record<string, any>;
+  /** The highest level reward you've looked at (ui/rewards.ts). */
+  rwSeen?: number;
   objC?: Record<string, number>;
   fenceRot?: number;
   lampC?: number;
