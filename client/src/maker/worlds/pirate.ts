@@ -15,7 +15,7 @@ export function pirate(): World {
   w.shop('Bandage Bess', 38, 27, Math.PI, { col: '#f4f8ff', say: ['Everyone who goes to that fortress comes back to me. If they come back.'], work: { job: 'heal', fee: 8 } }); w.put('pirateflame', 25, 25); w.put('barrels', 26, 32); w.put('hammock', 25.5, 28.5, { r: 1.2 }); w.peace(32, 27, 9);
 
   // Port Marrow
-  w.start = { x: 0, z: 140, r: Math.PI }; w.clear(0, 140, 5); w.harbour([-6, 146], [-6, 162], { lamp: 'shiplamp', goods: ['barrels', 'crate', 'crabpot', 'anchor', 'barrel'], boats: ['rowboat', 'rowboat', 'rowboat'], flag: 'skullflag' }); w.pier([24, 143], [24, 158]); w.float('sailboat', 28, 153);
+  w.start = { x: 0, z: 140, r: Math.PI }; w.clear(0, 140, 5); w.harbour([-6, 146], [-6, 162], { lamp: 'shiplamp', goods: ['barrels', 'crate', 'crabpot', 'anchor', 'barrel'], boats: ['rowboat', 'rowboat', 'rowboat'], flag: 'skullflag' }); w.pier([24, 143], [24, 158]); w.float('sailboat', 12.5, 153);
   w.sign('Port Marrow. Mind your pockets!', 3.5, 132, [0, 140]);
   const town: P2 = [0, 98]; w.town('pirate', 'village', 2, 11, 0, 98, 0); const main = w.road([0, 137], town, 1.8); w.along(main, ['shiplamp', 'barrels'], 8, 2.9);
   w.person('Harbour Master Finn', -6, 137, { fit: 'pirate', face: [0, 140], safe: true, say: ['Welcome to Pirate Bay! Keep that blade of yours handy.', 'Talk to Old Marla up the road. She knows every lock on this island.', 'And be kind to folk! Bring them what they like and they might sail home with you.'] });
@@ -30,7 +30,7 @@ export function pirate(): World {
   // Blue Lagoon: rowboats, and a chest on each islet
   w.pond(0, -2, 42, 30, 1.6); const isles: [number, number, number][] = [[-20, -4, 6], [16, 7, 7], [6, -17, 6]]; for (const [x, z, r] of isles) w.islet(x, z, r, .6);
   const shore = w.road([0, 78], [0, 34], 1.8); w.along(shore, ['shiplamp'], 9, 3.4); w.title('Blue Lagoon', 0, 38, 8);
-  for (const [x, z, r] of [[-6, 19, 0], [4, 20, .3], [-13, 18, -.4]] as [number, number, number][]) w.float('rowboat', x, z, { r }); w.put('xmark', -20, -6); w.chest(-22, -3, 45, 'bow', [0, 0]); w.chest(18, 9, 60, 'satchel', [0, 20]); w.chest(6, -18, 80, 'dual', [0, 20]); w.foe('normal', 'cutlass', 14, 4); w.foe('normal', 'cutlass', 4, -14); w.foe('easy', 'cutlass', -17, -5);
+  for (const [x, z, r] of [[-6, 19, 0], [4, 20, .3], [-11.5, 12.5, -.4]] as [number, number, number][]) w.float('rowboat', x, z, { r }); w.put('xmark', -20, -6); w.chest(-22, -3, 45, 'bow', [0, 0]); w.chest(18, 9, 60, 'satchel', [0, 20]); w.chest(6, -18, 80, 'dual', [0, 20]); w.foe('normal', 'cutlass', 14, 4); w.foe('normal', 'cutlass', 4, -14); w.foe('easy', 'cutlass', -17, -5);
   for (const [x, z] of isles) w.scatter(['palm', 'palm', 'rock', 'bush', 'pirateflame'], 6, { x, z, rx: 5, rz: 5 }, { gap: .2 });
   w.road([0, 36], [-50, 4], 1.5); w.road([0, 36], [50, 4], 1.5); w.road([-44, 0], [0, -38], 1.4); w.road([44, 0], [0, -38], 1.4);
   w.person('Ferryman Skip', 10, 32, { fit: 'pirate', face: [0, 36], say: ['Those boats are free. Hop in and steer for the islands!'] }); w.scatter(['palm', 'palm', 'rock', 'bush', 'crabpot', 'reeds'], 50, lagoon, { gap: .8 }); w.foot(['boulder', 'rock', 'palm', 'bush'], 80, lagoon);

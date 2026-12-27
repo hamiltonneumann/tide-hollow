@@ -4,6 +4,7 @@ import { READY } from '../src/maker/worlds';
 import { BEASTS, isBeast, type BeastKind } from '../src/core/beasts';
 import { madeFrom, RECAST } from '../src/core/recast';
 import { tradeOf } from '../src/area/shops';
+import { AFLOAT, BOATS } from '../src/area/boatkinds';
 import { landing } from '../src/area/landing';
 import { sizeOf, tidyDoc, unpackHeights } from '../src/area/doc';
 
@@ -24,6 +25,9 @@ describe.each(READY)('$n', ({ world, n }) => {
   }, 30_000);
   it('has its own dock for the ship, with nothing in the way', async () => {
     const d = (await made).doc(), h = new Float32Array(385 * 385); unpackHeights(d.h, h); const l = landing(d, h); expect(l?.own).toBe(true); expect(l!.away).toEqual([]);
+  }, 30_000);
+  it('has every boat you can drive in the water, since one on land stays there', async () => {
+    const w = await made; for (const o of w.doc().objs) if (BOATS[o.k]) expect(w.wet(o.x, o.z) - w.y(o.x, o.z), `${o.k} at ${o.x}, ${o.z}`).toBeGreaterThan(AFLOAT);
   }, 30_000);
   it('has someone to befriend and treasures to find in every area, and a shop far from town', async () => {
     const w = await made, d = w.doc(), inside = (q: { x: number; z: number; rx: number; rz: number }, o: { x: number; z: number }) => Math.hypot((o.x - q.x) / q.rx, (o.z - q.z) / q.rz) < 1.1;

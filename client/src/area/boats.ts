@@ -14,12 +14,12 @@ import { ME } from '../entities/combat';
 import { poleOf } from '../core/fish';
 import { fishAct, fishing, stopFishing } from '../entities/fishing';
 import { equip } from '../ui/inventory';
-import { splash } from '../entities/critters';
+import { splash, toast } from '../entities/critters';
 import { sfx } from '../audio/sound';
 import { NET } from '../net/room';
 import { AREA, areaEdge, waterAt, NO_WATER, type Live } from './state';
 import { live } from './build';
-import { BOATS, type BoatKind } from './boatkinds';
+import { AFLOAT, BOATS, pushesOff, type BoatKind } from './boatkinds';
 import type { AreaObj } from './doc';
 
 interface Boat { id: string; k: BoatKind; s: number; L: Live; hx: number; hz: number; hr: number; x: number; z: number; r: number; v: number; who: string[]; left: number; wake: number; lean: number }
@@ -94,9 +94,11 @@ function floats(b: Boat, x: number, z: number, r: number): boolean {
   for (const o of boats.values()) if (o !== b && Math.hypot(o.x - x, o.z - z) < (o.k.wide * o.s + b.k.wide * b.s) * 1.25) return false;
   return true;
 }
+let told = -1e9;
 function steer(b: Boat, dt: number): void {
   let mx = 0, mz = 0; if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1; if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1; if (sticks.L) { mx += sticks.L.dx / 50; mz += sticks.L.dy / 50; }
   const len = Math.min(1, Math.hypot(mx, mz)); let go = 0, lean = 0;
+  if (depth(b.x, b.z) < AFLOAT) { b.v = b.lean = 0; if (len > .15 && performance.now() - told > 6000) { told = performance.now(); toast('This boat is on land. It only goes on water.'); } return; }
   if (len > .15) {
     // towards wherever you push, seen from the camera; the boat has to come round to it
     const h = Math.PI - view.yaw, f = -mz, X = f * Math.sin(h) - mx * Math.cos(h), Z = f * Math.cos(h) + mx * Math.sin(h), want = Math.atan2(X, Z), off = Math.atan2(Math.sin(want - b.r), Math.cos(want - b.r)), t = clamp(off, -1, 1) * b.k.turn * dt * (.45 + .55 * Math.min(1, Math.abs(b.v) / b.k.speed * 2));
@@ -104,10 +106,12 @@ function steer(b: Boat, dt: number): void {
   }
   b.v += (go - b.v) * (1 - Math.exp(-dt * (go > b.v ? b.k.pull : 1.1))); b.lean += (lean - b.lean) * Math.min(1, dt * 4);
   const x = b.x + Math.sin(b.r) * b.v * dt, z = b.z + Math.cos(b.r) * b.v * dt;
-  // a boat placed on a beach, or left touching something, can always be pushed towards deeper water
+  // a boat in the shallows, or left touching something, can still be pushed towards deeper water
   if (floats(b, x, z, b.r) || (!floats(b, b.x, b.z, b.r) && deeper(b, x, z))) { b.x = x; b.z = z; } else { if (Math.abs(b.v) > 2) { sfx('step_wood', 1, .7); splash(b.x + Math.sin(b.r) * b.k.len, b.z + Math.cos(b.r) * b.k.len, 6); } b.v *= -.25; }
 }
-const deeper = (b: Boat, x: number, z: number): boolean => { const E = areaEdge(), d = (X: number, Z: number) => waterAt(X, Z) - landY(X, Z); return Math.abs(x) < E && Math.abs(z) < E && waterAt(x, z) !== NO_WATER && (d(x, z) >= d(b.x, b.z) - .01 || d(x, z) > .5); };
+/** How deep the water is at a spot: below zero on dry land. */
+const depth = (x: number, z: number): number => waterAt(x, z) - landY(x, z);
+const deeper = (b: Boat, x: number, z: number): boolean => { const E = areaEdge(); return Math.abs(x) < E && Math.abs(z) < E && pushesOff(depth(b.x, b.z), depth(x, z)); };
 /** You, sitting in a boat. True while you are. */
 export function rideMe(dt: number): boolean {
   const b = mine, m = game.me; if (!b || !m) return false; if (ME.ko > 0) { getOut(); return false; }
