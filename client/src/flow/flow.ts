@@ -6,7 +6,7 @@ import { game } from '../core/state';
 import { checkMail } from '../world/rooms';
 import { loadTitleTown, loadIsland, enter } from './titletown';
 import { showCrew } from '../world/crew';
-import { headPic } from '../ui/customizer';
+import { knownFace } from '../ui/customizer';
 import { store } from '../save/store';
 import { islandName } from '../world/names';
 import { INV_N, giveSword } from '../save/profile';
@@ -44,7 +44,7 @@ export function showTitle(){game.mode='title';clearIntro();titleShown();setTimeo
  if(!game.island){if(!loadTitleTown())loadIsland({code:'DEMO',name:'',seed:hash('demo'+Date.now()%7),items:[],title:true},true)}
  const inn=signedIn();$('#bMe').classList.toggle('hide',!inn);for(const id of['#bPlay','#bIsles','#bNew','#bJoin'])$(id).classList.toggle('hide',!inn);panel(null);
  if(!inn){showAcct();return showCrew()}
- $('#acctName').textContent=$('#meName').textContent=game.P.username;$<HTMLImageElement>('#meFace').src=headPic(game.P.app);
+ $('#acctName').textContent=$('#meName').textContent=game.P.username;const face=knownFace(game.P.app);$('#bMe').classList.toggle('noface',!face);if(face)$<HTMLImageElement>('#meFace').src=face;
  const all=DB.islands(),mine=Object.values(all).sort((a,b)=>(b.last||b.created)-(a.last||a.created)).slice(0,4);
  const last=mine[0];$('#bPlay').classList.toggle('hide',!last);$('#bIsles').classList.toggle('hide',!last);if(last){$('#playName').textContent=last.name;$('#playInfo').textContent='Keep playing';$('#bPlay').dataset.code=last.code}
  $('#recent').innerHTML=mine.map(i=>`<div class="irow"><button data-code="${esc(i.code)}"><span>${esc(i.name)}</span><small class="live" data-live="${esc(i.code)}">${NET.on?'–':'0'}/4</small></button><button class="idel" data-del="${esc(i.code)}" aria-label="Delete ${esc(i.name)}" title="Delete">${TRASH_SVG}</button></div>`).join('');liveCounts(mine.map(i=>i.code));showCrew()}
