@@ -24,6 +24,7 @@ import { updatePathHL, isPermit, PERMIT, pathCell, permitAt, openTown, permitAct
 import { updatePlacing, signs, openSignText } from '../world/signs';
 import { hpConfirm } from '../world/houses';
 import { nearDrop, pickUp } from '../ui/inventory';
+import { findNear, pickFindUp } from '../area/finds';
 import { openModal } from '../ui/modals';
 import { stopEmote } from './emotes';
 import { keys } from '../core/keys';
@@ -111,6 +112,8 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
  updateTarget()}
 export let target: any=null;
 export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=game.touchMode?'Tap: ':'E: ';
+ const found=game.placing||game.hp||isPermit(game.P.eq)||riding()?null:findNear(),reach=()=>{target={find:found!.q,nohit:true};act.textContent=k+'pick up '+found!.name;act.classList.remove('hide')};
+ if(found&&found.d<.8){reach();return}/* right at your feet: before anyone standing by */
  if(AREA.on){const t=areaTarget();if(t){target=t;act.textContent=k+t.label;act.classList.remove('hide');return}}
  {const t=samTarget();if(t){target=t;act.textContent=k+t.label;act.classList.remove('hide');return}}
  {const n=keeperNear();if(n){target={vil:n,keeper:true,nohit:true};act.textContent=k+keeperLabel();act.classList.remove('hide');return}}
@@ -131,6 +134,7 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
  if(game.indoor){target=null;act.classList.add('hide');return}
  {const d=homeDoorNear();if(d){target={door:true,h:d};act.textContent=k+(d.npc==='bank'?'enter the bank':'enter home');act.classList.remove('hide');return}}
  if(mailbox&&!mailbox.off&&Math.hypot(mailbox.x-game.me!.pos.x,mailbox.z-game.me!.pos.z)<2.3){target=mailbox;act.textContent=k+'check mail';act.classList.remove('hide');return}
+ if(found){reach();return}
  {const w=wildNear();if(w){target={wild:w,nohit:true};act.textContent=k+wildLabel(w);act.classList.remove('hide');return}}
  let best=null,bd=2.6;for(const g of signs){const d=Math.hypot(g.x-game.me!.pos.x,g.z-game.me!.pos.z);if(d<bd){bd=d;best=g}}
  if(!best){bd=2.6;for(const t of game.trees){const d=Math.hypot(t.x-game.me!.pos.x,t.z-game.me!.pos.z);if(d<bd){bd=d;best=t}}}
@@ -139,7 +143,8 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
 $('#act').addEventListener('click',()=>doAction());
 export function shakeTree(t: any){t.shake=.6}
 export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;if(missionOn()){talkThomas();return}if(game.hall)return;if(game.hp){hpConfirm();return}if(game.mapOpen){closeMap();return}if(riding()){rideAct();return}
- if(swordAction(!!(target&&(target.area||target.vil||target.wild||!target.nohit&&!target.sign&&(target.cat||target.door||target.townhall||target.mail||target.seat||target.stand||target.board||target.desk||target.bank)))))return;/* sword out: the action button swings it */
+ if(swordAction(!!(target&&(target.area||target.find||target.vil||target.wild||!target.nohit&&!target.sign&&(target.cat||target.door||target.townhall||target.mail||target.seat||target.stand||target.board||target.desk||target.bank)))))return;/* sword out: the action button swings it */
+ if(target&&target.find){pickFindUp(target.find);return}
  if(target&&target.area){areaAct(target);return}
  if(target&&target.keeper&&game.P.eq!=='camera'){serve();return}
  if(target&&target.vil&&game.P.eq!=='camera'){talkVillager(target.vil);return}

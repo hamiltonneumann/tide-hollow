@@ -2,9 +2,8 @@
 // one mesh and one ink outline each, so a beach full of them costs next to nothing to draw. Their flat pictures
 // (core/finds.ts) are only for the menus. To add one, give it an entry here under the same id.
 import * as THREE from 'three';
-import { olMat } from '../render/materials';
 import { join } from '../entities/slim';
-import { shimmerMat } from '../render/shimmer';
+import { shimmerMat, softInk } from '../render/shimmer';
 
 type V3 = [number, number, number];
 interface Piece { g: THREE.BufferGeometry; M: THREE.Matrix4; c: THREE.Color }
@@ -63,11 +62,11 @@ function rounded(g: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 const made: Record<string, { solid: THREE.BufferGeometry; ink: THREE.BufferGeometry }> = {};
 function shapeOf(k: string): { solid: THREE.BufferGeometry; ink: THREE.BufferGeometry } {
-  if (made[k]) return made[k]; const m = MODELS[k], kit = new Kit(); m.make(kit); const solid = join(kit.ps), ink = join(kit.ps.map(p => ({ ...p, g: rounded(p.g), c: null })));
+  if (made[k]) return made[k]; const m = MODELS[k], kit = new Kit(); m.make(kit); const solid = join(kit.ps), ink = join(kit.ps.map(p => ({ ...p, g: rounded(p.g) })));
   solid.computeBoundingBox(); const b = solid.boundingBox!, d = b.getSize(new THREE.Vector3()), s = m.size / Math.max(d.x, d.y, d.z), M = new THREE.Matrix4().makeScale(s, s, s).multiply(new THREE.Matrix4().makeTranslation(-(b.min.x + b.max.x) / 2, -b.min.y - (m.sink || 0) / s, -(b.min.z + b.max.z) / 2));
   for (const g of [solid, ink]) { g.applyMatrix4(M); g.computeBoundingSphere(); g.computeBoundingBox(); } return made[k] = { solid, ink };
 }
 /** One treasure, ready to be set on the ground: k is its id without the 't:'. What it's made of is shared, so there's nothing to free. */
 export function findMesh(k: string): THREE.Mesh {
-  const g = shapeOf(k), m = new THREE.Mesh(g.solid, shimmerMat()), l = new THREE.Mesh(g.ink, olMat); m.castShadow = m.receiveShadow = true; m.userData.ol = true; l.userData.isOl = true; m.add(l); return m;
+  const g = shapeOf(k), m = new THREE.Mesh(g.solid, shimmerMat()), l = new THREE.Mesh(g.ink, softInk()); m.castShadow = m.receiveShadow = true; m.userData.ol = true; l.userData.isOl = true; m.add(l); return m;
 }

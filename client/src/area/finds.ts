@@ -13,6 +13,9 @@ import { toast } from '../entities/critters';
 import { resolve } from '../entities/player';
 import { gainCoins, popText } from '../entities/combat';
 import { sfx } from '../audio/sound';
+import { NET } from '../net/room';
+import { startAct } from '../entities/character';
+import { stopEmote } from '../entities/emotes';
 import { renderBag } from '../ui/inventory';
 import { closeModals, openModal } from '../ui/modals';
 import { FINDS, POUCH, dice, findIcon, findName, findOf, findPrice, pickFind, tidyPicked, type FindSpot, type Place } from '../core/finds';
@@ -93,7 +96,7 @@ function nests(x: number, z: number): void {
   const all = [...[...lying.values()].map(q => { const d = Math.hypot(q.x - x, q.z - z); return { q, d, k: Math.min(1, Math.max(0, (20 - d) / 5)) }; }), ...rising.map(q => ({ q, d: 0, k: 1 - q.t }))].sort((a, b) => a.d - b.d);
   FU.uNest.value.forEach((v, i) => { const n = all[i]; if (n) v.set(n.q.x, n.q.z, Math.max(0, n.k)); else v.set(0, 0, 0); });
 }
-/** Sets out what's near you, and picks up what you walk over. */
+/** Sets out what's near you. Nothing is picked up until you reach for it (pickFindUp). */
 export function findsTick(dt: number): void {
   shimmerTick(game.T); const me = game.me, here = AREA.on ? AREA.doc ? AREA.id + ':' + AREA.rev + ':' + AREA.test : '' : game.island ? 'home:' + (game.P.kitCode || '') : '', on = here && me && game.mode === 'play';
   if (!on) where = ''; else if (here !== where) { where = here; look = 0; tidy(); washed = washUp(); if (!AREA.test) (game.P as any).picked = tidyPicked((game.P as any).picked); }
@@ -106,14 +109,20 @@ export function findsTick(dt: number): void {
       for (let n = 0; n < s.n; n++) { const id = idOf(s, n), q = lying.get(id); if (q) { if (d > 60) lift(q); else if (q.g.parent !== islandG) islandG.add(q.g); } else if (d < 48 && !(gone[id] > now)) lay(s, n, id); }
     }
   }
-  for (const q of [...lying.values()]) { const d = Math.hypot(q.x - me.pos.x, q.z - me.pos.z); q.g.visible = d < 48; if (d < .95 && Math.abs(me.pos.y - q.y) < 1.2) take(q); }
+  for (const q of [...lying.values()]) { const d = Math.hypot(q.x - me.pos.x, q.z - me.pos.z); q.g.visible = d < 48; }
   nests(me.pos.x, me.pos.z);
 }
 /** What's lying about near you, and on what kind of ground (for the tests). */
 export const findsNear = () => [...lying.values()].map(q => ({ k: q.k, x: q.x, z: q.z, on: placeAt(q.x, q.z) }));
-let fullT = 0;
-function take(q: Lying): void {
-  if (!addFind(q.k)) { if (performance.now() - fullT > 6000) { fullT = performance.now(); toast('You can\'t carry any more of those. A merchant will buy them.'); } return; }
+/** The one you could reach down for: the nearest within a step and a half, and how far off it is. */
+export function findNear(): { q: Lying; d: number; name: string } | null {
+  const me = game.me; if (!me || me.sit || me.cl || game.indoor || game.P.eq === 'camera') return null; let best: Lying | null = null, bd = 1.6;
+  for (const q of lying.values()) { const d = Math.hypot(q.x - me.pos.x, q.z - me.pos.z); if (d < bd && Math.abs(me.pos.y - q.y) < 1.2) { bd = d; best = q; } } return best && { q: best, d: bd, name: findName(best.k).toLowerCase() };
+}
+/** The action button: reach down and pick it up. */
+export function pickFindUp(q: Lying): void {
+  const me = game.me!; if (!lying.has(q.id)) return; stopEmote(); me.yaw = Math.atan2(q.x - me.pos.x, q.z - me.pos.z); me.c.act = null; startAct(me.c, 'whack', () => {}); NET.fx(4); // everyone sees the grab
+  if (!addFind(q.k)) { toast('You can\'t carry any more of those. A merchant will buy them.'); return; }
   tally('finds'); picked()[q.id] = Date.now() + q.back * 60e3; save(); popText(findName(q.k), q.x, q.y + 1.9, q.z, 'found'); sfx('blip' + (findPrice(q.k) >= 30 ? 5 : 2), .8); if (findPrice(q.k) >= 30) { sfx('pop', .8, 1.4, .1); toast('A rare find: ' + findName(q.k) + '!'); } lying.delete(q.id); rising.push({ g: q.g, t: 0, x: q.x, y: q.y, z: q.z });
 }
 
