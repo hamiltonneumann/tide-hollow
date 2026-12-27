@@ -19,7 +19,7 @@ test('the bank: built, walked into, and it knows what you have done', async ({ p
   await send({ t: 'thomas_th' }); await send({ t: 'townhall', x: -6, z: -6 }); await expect.poll(() => game((g) => !!g.townhall)).toBe(true);
   // from New Constructions into your pockets
   await page.evaluate(() => { document.getElementById('twNew')!.click(); document.getElementById('mTown')!.classList.remove('hide'); });
-  await page.locator('[data-take="bank"]').click(); expect(await game((g) => g.P.inv.includes('bank'))).toBe(true); await page.screenshot({ path: 'test-results/bank-constructions.png' });
+  await page.locator('[data-pick="bank"]').click(); await page.locator('[data-take="bank"]').click(); expect(await game((g) => g.P.inv.includes('bank'))).toBe(true); await page.screenshot({ path: 'test-results/bank-constructions.png' });
   await page.locator('#mTown [data-close]').click();
   // held, moved to a free spot, turned once, and built
   await page.keyboard.press('Digit' + (1 + await game((g) => g.P.inv.indexOf('bank')))); await expect.poll(() => game((g) => g.hp?.kind)).toBe('bank');

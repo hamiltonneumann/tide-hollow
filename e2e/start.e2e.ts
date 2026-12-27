@@ -77,7 +77,7 @@ test('a new player wakes on the beach, meets Thomas, learns to build, and makes 
   const at = (x: number, z: number) => page.evaluate(([x, z]) => { const m = (window as any).thDebug.game.me; m.pos.x = x; m.pos.z = z; m.wx = m.wz = 0; }, [x, z]), indoor = () => page.evaluate(() => !!(window as any).thDebug.game.indoor);
   await expect(async () => { if (!await indoor()) { await at(hx, hz + 3.4); await page.waitForTimeout(300); await page.keyboard.press('KeyE'); } await expect.poll(indoor, { timeout: 10_000 }).toBe(true); }).toPass({ timeout: 120_000 });
   await expect(async () => { await at(1200 + 4.9, .2); await page.waitForTimeout(300); await page.keyboard.press('KeyE'); await expect(page.locator('#mTown')).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 120_000 });
-  await page.click('#twPermits'); await page.click('#mTown [data-take=path]'); await page.locator('#mTown [data-close]').click();
+  await page.click('#twPermits'); await page.click('#mTown [data-pick=path]'); await page.click('#mTown [data-take=path]'); await page.locator('#mTown [data-close]').click();
   await expect(async () => { if (await indoor()) await at(1200, 6.4); await expect.poll(indoor, { timeout: 10_000 }).toBe(false); }).toPass({ timeout: 120_000 });
   await hold(page, 'path');
   await page.waitForTimeout(1500);

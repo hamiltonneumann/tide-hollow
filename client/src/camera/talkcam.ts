@@ -23,6 +23,8 @@ export interface TalkOpts {
   end?: () => void;
   /** The way they look, if they don't turn to you (somebody in a chair). */
   face?: number;
+  /** For a menu in place of words (the town hall desk): is it still up? */
+  menu?: () => boolean;
 }
 let who: Talker | null = null, opts: TalkOpts = {}, seen = 0, quiet = 0; // when they last spoke up, and frames since
 /** The shot, the kind the last one was, seconds into it, from the middle of their face to the top of their head, and the head it's aimed at (steadied, so it doesn't bob as they breathe). */
@@ -50,7 +52,7 @@ export function closeUp(w: Talker, o: TalkOpts = {}): void {
   who = w; opts = o; seen = performance.now(); quiet = 0;
 }
 /** Are you in a conversation? A moment's patience, so the end of one line and the start of the next are the same talk; and never less than a frame, however slow the game runs. */
-export function inTalk(): boolean { return !!who && game.mode === 'play' && !game.mapOpen && !game.hall && !view.film && game.P.eq !== 'camera' && (quiet < 2 || performance.now() - seen < 250) && !!who.c.g.parent && !$('#bubble').classList.contains('hide'); }
+export function inTalk(): boolean { return !!who && game.mode === 'play' && !game.mapOpen && !game.hall && !view.film && game.P.eq !== 'camera' && (quiet < 2 || performance.now() - seen < 250) && !!who.c.g.parent && (opts.menu ? opts.menu() : !$('#bubble').classList.contains('hide')); }
 /** Who the camera is on, for what fades out of its way (seethrough.ts). */
 export const talkingTo = (): THREE.Vector3 | null => k > 0 && who ? who.pos : null;
 /** Is the camera close to them, rather than on its way there or back? */
@@ -102,7 +104,7 @@ export function talkCam(dt: number): void {
     }
     return;
   }
-  const w = who!, me = game.me!; since += dt; t += dt;
+  const w = who!, me = game.me!; since += dt; t += dt; w.c.head.updateMatrixWorld(true); // somebody who only just walked in hasn't been drawn yet, and would be measured wrong
   w.c.head.getWorldPosition(H); w.c.head.getWorldScale(SC); const u = SC.y / SIZE; H.y += FACE * u;
   if (HEAD.distanceTo(H) > 1) { HEAD.copy(H); shot = null; } else HEAD.lerp(H, 1 - Math.exp(-dt * 5)); H.copy(HEAD);
   if (!shot || (t >= shot.shot.hold && !CALM.matches)) {
@@ -133,7 +135,7 @@ function* others(): Iterable<any> {
  *  shot is over your shoulder. Gives back what puts them all back. */
 export function clearShot(): () => void {
   if (k < .5 || !who || !shot || !game.me) return () => {}; const gone: any[] = [], c = stage.cam.position, hide = (g: any) => { if (g && g.visible) { g.visible = false; gone.push(g); } };
-  if (!shot.shot.both) hide(game.me.c.g);
+  if (!shot.shot.both && who.c !== game.me.c) hide(game.me.c.g);
   const dx = H.x - c.x, dz = H.z - c.z, L = Math.hypot(dx, dz) || 1;
   for (const g of others()) {
     if (g === who.c.g) continue; const gx = g.position.x - c.x, gz = g.position.z - c.z, f = (gx * dx + gz * dz) / L; if (Math.hypot(gx, gz) < 1.3 || (f > 0 && f < L + .4 && Math.abs(gx * dz - gz * dx) / L < .9)) hide(g);

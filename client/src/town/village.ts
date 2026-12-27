@@ -24,6 +24,7 @@ import { sayOver } from '../ui/chat';
 import { groundY, HALLR, ROOM, SHOPR } from '../world/terrain';
 import { HALL_DESK } from '../world/rooms';
 import { openTown } from '../world/permits';
+import { deskTick } from '../ui/desk';
 import { BANK_CLERK, openBank } from '../world/bank';
 import { POSTS, shopKey, shopLook, tradeOf, WORK_LINES, type Post, type ShopLook, type Trade, type Villager } from '../core/villagers';
 import type { Building } from '../core/types';
@@ -107,7 +108,7 @@ function shut(): void { if (keeper) { workTick(keeper, 0, false, 99); keeper.gon
 export function villageTick(dt: number): void {
   if (AREA.on) return; const me = game.me;
   if (!game.indoor) { if (keeper) shutOff(keeper); for (const id in game.npcHouses) { const h = game.npcHouses[id]; if (h.shop && me && Math.hypot(h.x - me.pos.x, h.z - me.pos.z) < 40) catalogue()[SHOPS[h.trade!].k].tick?.(h.g, game.T); } return; }
-  if (!game.indoor.h?.shop) { staffPost(dt); return; } roomMoves(game.T); const n = keeper; if (!n || !me) return;
+  if (!game.indoor.h?.shop) { staffPost(dt); deskTick(dt); return; } roomMoves(game.T); const n = keeper; if (!n || !me) return;
   if (isHired(n.id)) { shutOff(n); return; }
   const d = Math.hypot(n.pos.x - me.pos.x, n.pos.z - me.pos.z), busy = n.d.act !== 'stand' && d > 3.2;
   if (!busy) n.c.emote = null; else if (!n.c.emote) n.pose(); // they look up from their work when you come to the counter

@@ -1,4 +1,5 @@
 /* Building permits (phase 2 split from main.ts, code moved verbatim): painting the ground, planting and clearing trees, the shovel, permit mode and the town hall's permit counter. Painted cells and tree edits live on game (gOv, treeEd); the two highlight meshes (pathHL, pathX) are built in main.ts once the scene exists. */
+import { deskHello, deskName, deskSays, deskThings, deskOpen } from '../ui/desk';
 import { tradeOf } from '../core/villagers';
 import { shopFor, shopsToBuild } from '../town/village';
 import { signFor } from '../area/shops';
@@ -6,7 +7,7 @@ import { onPlot } from '../core/plot';
 import { game } from '../core/state';
 import { G, isSwim, landY, gCell, G_SEA, G_PATH, G_COBBLE, G_GRASS, G_SAND, onDock, onRamp, SWIM_AT, shapeF, isPond, groundY, dockUV, dockW, DOCK_L } from './terrain';
 import { GN } from './ground';
-import { mulberry, hash, clamp, $, esc } from '../core/util';
+import { mulberry, hash, clamp, $ } from '../core/util';
 import { placeSound, doorSound } from '../audio/sound';
 import { gW, gH } from '../core/screen';
 import { sticks } from '../core/input';
@@ -154,17 +155,15 @@ export function pmMove(e: PointerEvent){const g=gp(e);if(e.pointerType==='mouse'
   let px=x0,pz=z0;for(let i=1;i<=n;i++){const x=Math.round(x0+(c.x-x0)*i/n),z=Math.round(z0+(c.z-z0)*i/n);if(x!==px&&z!==pz)pmPaint({x,z:pz,k:x+','+pz},d.op,true);/* no corner-only joins */pmPaint({x,z,k:x+','+z},d.op,true);px=x;pz=z}d.k=c.k}}
 export function pmUp(e: any){const d=pm.drag;pm.drag=null;if(e.type==='pointercancel'||d.op)return;pmStart(d,gp(e))}
 /* the town hall menu */
-export function openTown(){if(!isIslander()){toast('Only islanders can use the town hall. Ask the mayor at a town meeting!');return}twView('twMain');openModal('mTown');doorSound()}
-export function twView(v: string){for(const id of['twMain','twPerm','twCons','twVil'])$('#'+id).classList.toggle('hide',id!==v);$('#twTitle').textContent=v==='twPerm'?'Building Permits':v==='twCons'?'New Constructions':v==='twVil'?'Villagers':'Town Hall';if(v==='twVil')renderVillagers();if(v==='twPerm')renderPermits();if(v==='twCons')renderCons()}
-export function renderCons(){const built=!!myMember().house,hold=game.P.inv.includes('house');
- const row=(k: string,ic: string,title: string,done: boolean,hold: boolean)=>`<div class="twitem"><span class="ic">${ic}</span><b>${title}</b>${hold?`<button class="btn ghost" data-back="${k}" type="button" title="Put it back">In your pockets</button>`:`<button class="btn ${done?'ghost':'leaf'}" data-take="${k}" type="button" ${done?'disabled':''}>${done?'Built':'Take'}</button>`}</div>`;
- $('#twConsItems').innerHTML=shopsToBuild().map(v=>row('shop:'+v.id,ICON.house,esc(signFor(tradeOf(v.job)!,v.name))+`<small class="twsub">${esc(v.name)}'s shop. Pick a style as you place it</small>`,false,shopFor()===v.id&&game.P.inv.includes('vilshop'))).join('')
-  +row('house',ICON.house,'Home',built,hold)
-  +(roleOf(myId())==='mayor'&&game.civic.dock===null?row('dock',ICON.dock,'Dock<small class="twsub">Where everyone arrives. Mayor only</small>',false,game.P.inv.includes('dock')):'')
-  +OBJ_IDS.filter(k=>k!=='lamp').map(k=>row('o_'+k,ICON['o_'+k],OBJS[k].name+`<small class="twsub">${OBJS[k].sub}</small>`,false,game.P.inv.includes('o_'+k))).join('')
-  +(roleOf(myId())==='mayor'?(()=>{const nb=!!(game.civic.npc&&game.civic.npc.thomas),nh=game.P.inv.includes('npchome');return row('npchome',ICON.house,'Thomas\'s home<small class="twsub">For island NPCs. Mayor only</small>',nb,nh)+row('bank',ICON.bank,'Bank<small class="twsub">Keeps everyone\'s lifetime achievements. Mayor only</small>',!!(game.civic.npc&&game.civic.npc.bank),game.P.inv.includes('bank'))})():'')}
-export function renderPermits(){
- $('#twItems').innerHTML=PERMITS.map(q=>{const have=game.P.inv.includes(q.k);return`<div class="twitem"><span class="ic">${ICON[q.k]}</span><b>${q.name}${q.sh?'<small class="twsub">Digs up anything that was placed</small>':''}</b>${have?`<button class="btn ghost" data-back="${q.k}" type="button" title="Put it back">In your pockets</button>`:`<button class="btn leaf" data-take="${q.k}" type="button">Take</button>`}</div>`}).join('')}
+export function openTown(){if(!isIslander()){toast('Only islanders can use the town hall. Ask the mayor at a town meeting!');return}twView('twMain');deskOpen();openModal('mTown');doorSound()}
+export function twView(v: string){for(const id of['twMain','twPerm','twCons','twVil'])$('#'+id).classList.toggle('hide',id!==v);$('#twTitle').textContent=deskName(v==='twPerm'?'Building Permits':v==='twCons'?'New Constructions':v==='twVil'?'Villagers':'Town Hall');if(v==='twMain')deskSays(deskHello());if(v==='twVil')renderVillagers();if(v==='twPerm')renderPermits();if(v==='twCons')renderCons()}
+export function renderCons(){const mayor=roleOf(myId())==='mayor',inv=game.P.inv,npc=game.civic.npc||{};
+ deskThings('twCons',[...shopsToBuild().map(v=>({k:'shop:'+v.id,pic:ICON.house,name:signFor(tradeOf(v.job)!,v.name),about:`${v.name}'s shop. Pick a style as you place it.`,held:shopFor()===v.id&&inv.includes('vilshop')})),
+  {k:'house',pic:ICON.house,name:'Home',about:'One for each islander.',done:!!myMember().house,held:inv.includes('house')},
+  ...(mayor&&game.civic.dock===null?[{k:'dock',pic:ICON.dock,name:'Dock',about:'Where everyone arrives. Only the mayor can place it.',held:inv.includes('dock')}]:[]),
+  ...OBJ_IDS.filter(k=>k!=='lamp').map(k=>({k:'o_'+k,pic:ICON['o_'+k],name:OBJS[k].name,about:OBJS[k].sub+'.',held:inv.includes('o_'+k)})),
+  ...(mayor?[{k:'npchome',pic:ICON.house,name:'Thomas\'s home',about:'Only the mayor can place it.',done:!!npc.thomas,held:inv.includes('npchome')},{k:'bank',pic:ICON.bank,name:'Bank',about:'Keeps everyone\'s lifetime achievements. Only the mayor can place it.',done:!!npc.bank,held:inv.includes('bank')}]:[])])}
+export function renderPermits(){deskThings('twPerm',PERMITS.map(q=>({k:q.k,pic:ICON[q.k],name:q.name,about:q.sh?'Digs up anything that was placed.':q.tr?'Plant one, or clear one away.':q.fe||q.lp?'Place as many as you like.':'Lay it on the ground, or take it up again.',held:game.P.inv.includes(q.k)})))}
 /* first time you hold a permit, a one-line how-to */
 export function permitHint(k: any){const q=PERMIT[k];if(!q)return;game.P.hint=game.P.hint||{};if(game.P.hint[k])return;game.P.hint[k]=1;
   const v=game.touchMode?'Tap':'Click';toast(q.sh?`${v} anything that was placed to dig it up.`:q.tr?`${v} a spot to plant a ${q.name.toLowerCase()}. ${v} one to clear it.`:`${v} the ground to lay ${q.name.toLowerCase()}. ${v} it again to remove it.`)}

@@ -1,6 +1,7 @@
 // Villagers (hamilton 2026-12-24): making friends with an area's people, asking them to move to your island, and island life
 // once they have. The rules and what they say are in core/villagers.ts; the island's list is game.civic.folk, kept by the
 // room server, and their houses sit with Thomas's in game.civic.npc.
+import { deskSays } from '../ui/desk';
 import { tally } from '../save/life';
 import * as THREE from 'three';
 import { game } from '../core/state';
@@ -359,7 +360,7 @@ export function villagersTick(dt: number): void {
 /** Whose house the permit in your pockets is for. */
 export const houseFor = (): string => { const h = homeless(); return (h.find(v => v.id === P().vilFor) || h[0])?.id || ''; };
 export function renderVillagers(): void {
-  const list = $('#twVilItems'), all = Object.values(folkOf()); list.replaceChildren(); $('#twVilN').textContent = `${all.length} of ${FOLK_MAX} villagers live here. Meet people while exploring, then invite them. Anyone might say yes, and every heart makes it likelier.`;
+  const list = $('#twVilItems'), all = Object.values(folkOf()); list.replaceChildren(); deskSays(`${all.length} of ${FOLK_MAX} villagers live here. Invite people you meet while exploring. Every heart helps.`);
   for (const v of all) {
     const r = el('div', 'twitem'), b = el('b', '', v.name), acts = el('div', 'vacts'); b.append(hearts(v.h), el('small', 'twsub', (v.job ? JOB_NAME[v.job] + ', ' + person(v.pers).n.toLowerCase() : person(v.pers).n) + (v.given === dayOf(Date.now()) ? ', happy for today' : '')));
     if (!(game.civic.npc || {})[v.id]) {

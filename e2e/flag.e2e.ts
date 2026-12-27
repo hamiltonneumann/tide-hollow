@@ -38,7 +38,7 @@ test('a flag painted in the town hall flies for everyone', async ({ browser }) =
   for (const p of [a, b]) { await expect.poll(() => inks(p), { timeout: 40_000 }).toBe('600,true,false'); expect(await flown(p)).toBe(2); }
   // a flagpole from the hall's list
   await a.evaluate(() => { document.getElementById('twNew')!.click(); document.getElementById('mTown')!.classList.remove('hide'); });
-  await a.click('[data-take="o_flagpole"]'); expect(await game(a, (g) => g.P.inv.includes('o_flagpole'))).toBe(true); await a.locator('#mTown [data-close]').click();
+  await a.click('[data-pick="o_flagpole"]'); await a.click('[data-take="o_flagpole"]'); expect(await game(a, (g) => g.P.inv.includes('o_flagpole'))).toBe(true); await a.locator('#mTown [data-close]').click();
   await send(a, { t: 'obj', op: 'add', k: 'flagpole', x: 2, z: 2, rot: 0, c: '#fffaf0' }); await send(a, { t: 'obj', op: 'add', k: 'flag', x: 4, z: 3, rot: 0, c: '#a8703f' });
   for (const p of [a, b]) await expect.poll(() => game(p, (g) => g.objList.map((o: any) => o.d.k).join()), { timeout: 40_000 }).toBe('flagpole,flag');
   // a visitor can't change it, and nor can nonsense

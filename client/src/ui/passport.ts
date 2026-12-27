@@ -14,6 +14,7 @@ import { headPic } from './customizer';
 import { buildChar, setHeld, animChar } from '../entities/character';
 import { roleOf, ROLE_NAME, isAdminMe } from '../town/roles';
 import { openModal, closeModals } from './modals';
+import { hue, nothing, PICS } from './cards';
 import { OL } from '../render/materials';
 import { tapSound } from '../audio/sound';
 import { save, shownLv } from '../save/profile';
@@ -52,9 +53,9 @@ $('#pFriend').onclick=()=>{const id=PS.id;if(!id)return;
  else{const f=friends().find((f)=>f.id===id);game.P.friends=friends().filter((f)=>f.id!==id);save('friend');toast('Removed '+(f?f.name:'them')+' from friends');PS.unf=false;if(!$('#mFList').dataset.from)renderFList()}
  renderFriendBtn()};
 export function renderFList(){const fl=friends(),el=$('#flist');$('#bSim').classList.toggle('hide',NET.on||!game.island||game.party.length>=4);
- if(!fl.length){el.innerHTML='<p class="fempty">No friends yet. Tap a player\'s name at the top of the screen to open their passport, then press Add Friend.</p>';return}
- el.innerHTML=fl.slice().sort((a,b)=>(+game.party.some(p=>p.id===b.id)-+game.party.some(p=>p.id===a.id))||a.name.localeCompare(b.name)).map((f)=>{const a=fixApp({...(f.app||{})}),here=game.party.some(p=>p.id===f.id);
-  return`<button class="btn ghost frow" data-fid="${esc(f.id)}"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="fi"><span class="fn">${esc(f.name)}</span><span class="fh">${esc(f.home||'Home island not set')}</span></div>${here?'<span class="on">● Here now</span>':''}</button>`}).join('')}
+ if(!fl.length){el.innerHTML=nothing(PICS.friends,'No friends yet. Tap a player\'s name at the top of the screen to open their passport, then press Add Friend.');return}
+ el.innerHTML=fl.slice().sort((a,b)=>(+game.party.some(p=>p.id===b.id)-+game.party.some(p=>p.id===a.id))||a.name.localeCompare(b.name)).map((f,i)=>{const a=fixApp({...(f.app||{})}),here=game.party.some(p=>p.id===f.id);
+  return`<button class="frow" style="--c:${hue(i)}" data-fid="${esc(f.id)}"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="fi"><span class="fn">${esc(f.name)}</span><span class="fh">${esc(f.home||'Home island not set')}</span></div>${here?'<span class="on">Here now</span>':''}</button>`}).join('')}
 $('#flist').addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('[data-fid]');if(b)openPassport(b.dataset.fid!)});
 export function openPassport(id: string){let pl=game.party.find(p=>p.id===id),off=null;if(!pl){off=friends().find((f)=>f.id===id);if(!off)return;pl=off}passScene();
  const you=!!pl!.you,app=you?game.P.app:pl!.app,name=you?(game.P.username||'You'):pl!.name,home=you?myHome():pl!.home;PS.id=id;PS.you=you;PS.unf=false;

@@ -34,7 +34,7 @@ test('a villager gets a job, a shop with them in it, and a furnished house they 
   // the shop, from New Constructions, with a look picked while placing it
   await page.waitForTimeout(600); await page.evaluate(() => { document.getElementById('twNew')!.click(); document.getElementById('mTown')!.classList.remove('hide'); });
   await expect(page.locator('#twConsItems')).toContainText('Bella\'s Kitchen'); await shot('constructions');
-  await page.locator(`[data-take="shop:${vid}"]`).click(); expect(await game((g) => g.P.inv.includes('vilshop'))).toBe(true); await page.locator('#mTown [data-close]').click();
+  await page.locator(`[data-pick="shop:${vid}"]`).click(); await page.locator(`[data-take="shop:${vid}"]`).click(); expect(await game((g) => g.P.inv.includes('vilshop'))).toBe(true); await page.locator('#mTown [data-close]').click();
   // somewhere there's room for it
   const site = async () => { for (const [x, z] of [[6, 6], [8, -2], [2, 8], [-2, 10], [12, 4], [0, 0], [10, 10], [-10, 6], [4, -12], [14, -6]]) { const ok = await page.evaluate(([a, b]) => { const g = (window as any).thDebug.game; g.me.pos.x = a; g.me.pos.z = b + 9; g.hp.tx = a; g.hp.tz = b; return new Promise<boolean>((r) => setTimeout(() => { if (g.hp) { g.hp.tx = a; g.hp.tz = b; } setTimeout(() => r(!!g.hp?.ok && g.hp.x === a && g.hp.z === b), 250); }, 250)); }, [x, z]); if (ok) return [x, z]; } throw new Error('no room'); };
   await page.keyboard.press('Digit' + (1 + await game((g) => g.P.inv.indexOf('vilshop')))); await expect.poll(() => game((g) => g.hp?.kind)).toBe('vilshop');
