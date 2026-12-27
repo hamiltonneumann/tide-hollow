@@ -111,6 +111,7 @@ export function drawMap(){const x=mapCv.getContext('2d')!;x.setTransform(MK,0,0,
  if(game.mark){const px=mX(game.mark.x),py=mY(game.mark.z);x.save();x.translate(px,py);x.strokeStyle='#3a2342';x.lineWidth=3;x.fillStyle='#e8505b';
   x.beginPath();x.moveTo(0,0);x.lineTo(0,-30);x.stroke();x.beginPath();x.moveTo(0,-30);x.lineTo(18,-24);x.lineTo(0,-17);x.closePath();x.fill();x.stroke();
   x.fillStyle='rgba(232,80,91,.25)';x.beginPath();x.ellipse(0,0,9,4,0,0,7);x.fill();x.restore()}
+ {const l=game.P.lost;if(l&&l.at===(AREA.on?'area:'+AREA.id:'home'))pin(l as any,'#ffffff','Your things',false)}
  if(game.me){pin(game.me.pos,game.P.app.topC||'#ffc93c','You',true)}
  x.font=mapFont(14,800);x.fillStyle='rgba(58,35,66,.7)';x.textAlign='center';x.textBaseline='middle';{const tip=game.mark?'Tap your flag to take it away':AREA.on&&!allPainted()?'Explore to paint in the map. Tap it to drop a marker':'Tap the map to drop a marker';/* a paper edge round the letters, as most lands are painted in from the bottom up */x.strokeStyle='rgba(247,232,193,.92)';x.lineWidth=7;x.lineJoin='round';x.strokeText(tip,MCX,MH-36);x.fillText(tip,MCX,MH-36)}
  mapTex.needsUpdate=true}
