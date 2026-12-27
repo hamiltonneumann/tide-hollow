@@ -73,6 +73,8 @@ export interface Kit {
   hp?: number;
   hpMax?: number;
   coins?: number;
+  /** what you dropped when you were last knocked out, until you pick it up (core/lost.ts) */
+  lost?: import('./lost').Lost | null;
   fruit?: number;
   /** fish in the basket, raw (f:) and cooked (c:), by kind (core/fish.ts) */
   fish?: Record<string, number>;

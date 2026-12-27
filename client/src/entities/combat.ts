@@ -46,6 +46,8 @@ import { findName, pickFind } from '../core/finds';
 import { passable, CLIMB, fallHurts } from '../area/walk';
 import { SWIM } from '../core/pace';
 import { flight, fly, MAGNET, type Flight } from '../core/magnet';
+import { canGrab, lostSays, spill, type Lost } from '../core/lost';
+import { LOST_LOOKS, type LostLook, type LostStyle } from '../render/lostmodels';
 import { perch, resolveHigh, upAt, footing, landed } from '../area/perch';
 import type { Up } from '../area/state';
 import { AREA,inPeace } from '../area/state';
@@ -466,17 +468,21 @@ export function dodgeRoll(){const me=game.me,cost0=perkAt('dex',tr('dex'));if(!m
 /** On a phone the roll has a button, there while a weapon is out. */
 let rollOn=false;
 function rollBtn(){const c=game.me!.c,on=perkAt('dex',tr('dex'))>0&&(!!c.swD||game.P.eq==='bow')&&!game.indoor;if(on!==rollOn){rollOn=on;$('#bRoll').classList.toggle('hide',!on)}}
-function knockOut(why='You were knocked out!',at: {x:number;z:number}|null=null){const me=game.me!,c=me.c;tally('kos');ME.ko=2.6;me.cl=false;c.climb=false;NET.fx(14,0);dropSoul(at);clearBagDrag();sheathe(true);c.act=null;c.emote={k:'ko',t:0};toast(why);NET.fx(12,7);if(isHost())for(const f of foes)if(fighting(f)&&f.who===myId())giveUp(f)}
-/* ---------- your lost XP: knocked out, the XP you'd built toward your next level drops as one big blue orb holding half of it; get back to it before you're knocked out again, or it's gone (hamilton) ---------- */
-let soul: {g:THREE.Group;xp:number;t:number;x:number;y:number;z:number}|null=null;
-const SOUL_G=new THREE.SphereGeometry(.3,20,14);
-function clearSoul(){if(soul){scene.remove(soul.g);soul=null}}
-function dropSoul(at: {x:number;z:number}|null){const p=at||game.me!.pos;/* drowned: it washes up where you went in */if(soul){clearSoul();toast('Your lost XP orb faded away')}const xp=Math.floor((game.P.xp||0)/2);if((game.P.xp||0)>0){game.P.xp=0;store.set('th_player',game.P);renderMyBars()}if(xp<=0)return;
- const g=new THREE.Group(),core=new THREE.Mesh(SOUL_G,ORB_M),glow=new THREE.Mesh(SOUL_G,GLOW_M);glow.scale.setScalar(1.8);g.add(core,glow);const y=groundY(p.x,p.z)+1;g.position.set(p.x,y,p.z);scene.add(g);
- soul={g,xp,t:0,x:p.x,y,z:p.z}}
-function soulTick(dt: number){if(!soul)return;const s=soul,me=game.me;s.t+=dt;s.g.position.y=s.y+Math.sin(s.t*2.2)*.12;s.g.rotation.y+=dt;const k=1+Math.sin(s.t*4)*.06;s.g.children[1].scale.setScalar(1.8*k);
- if(Math.random()<dt*6){V.set(s.x+(Math.random()-.5)*.6,s.g.position.y+(Math.random()-.5)*.6,s.z+(Math.random()-.5)*.6);addPart(V.x,V.y,V.z,0,.6,0,.6,0x7cc0ff,.8,true)}
- if(me&&ME.ko<=0&&game.mode==='play'&&Math.hypot(me.pos.x-s.x,me.pos.z-s.z)<1.3){const n=s.xp;clearSoul();gainXP(n);pickRing(0x4a9bff);xpPop(n);pop('+'+n+' XP',me.pos.x,me.pos.y+2.2,me.pos.z,'alert',.9);sfx('blip5',1)}}
+function knockOut(why='You were knocked out!',at: {x:number;z:number}|null=null){const me=game.me!,c=me.c;tally('kos');ME.ko=2.6;me.cl=false;c.climb=false;NET.fx(14,0);clearBagDrag();sheathe(true);c.act=null;c.emote={k:'ko',t:0};toast(why);dropLost(at);NET.fx(12,7);if(isHost())for(const f of foes)if(fighting(f)&&f.who===myId())giveUp(f)}
+/* ---------- what you drop when you're knocked out (hamilton): half your coins and the XP you'd built toward your next level, of which half is left to find. Go back for it before you're knocked out again, or it's gone. The rules are in core/lost.ts ---------- */
+let lostStyle: LostStyle='pouch',lost: {of:Lost;look:LostLook;t:number}|null=null;
+const lostHere=()=>AREA.on?'area:'+AREA.id:'home';
+function clearLost(){if(lost){scene.remove(lost.look.g);lost=null}}/* only what you see of it: it's still in game.P.lost */
+function dropLost(at: {x:number;z:number}|null){if(AREA.on&&AREA.test)return;/* trying out an area costs nothing */const P=game.P,me=game.me!,p=at||me.c.swim&&WET.shore||me.pos;/* in the water: it washes up where you went in */
+ const old=P.lost,had=spill(P.xp||0,P.coins||0);clearLost();P.lost=null;P.xp=0;if(had.coins)purse(-had.coins);
+ if(had.xp||had.coins)P.lost={at:lostHere(),x:p.x,y:p===me.pos&&me.up?me.pos.y-me.jy:groundY(p.x,p.z),z:p.z,...had};store.set('th_player',P);renderMyBars();
+ const now=P.lost?'You dropped '+lostSays(P.lost)+'. Go back and pick it up!':'';toast(now+(old?(now?' ':'')+'What you dropped before is gone.':''))}
+function lostTick(dt: number){const l=game.P.lost,me=game.me;if(!l||!me||l.at!==lostHere()||game.mode!=='play'){if(lost)clearLost();return}
+ if(!lost||lost.of!==l){clearLost();const look=LOST_LOOKS[lostStyle]();look.g.position.set(l.x,l.y,l.z);scene.add(look.g);lost={of:l,look,t:0}}
+ lost.t+=dt;lost.look.tick(lost.t,Math.atan2(me.pos.x-l.x,me.pos.z-l.z),Math.atan2(cam.position.x-l.x,cam.position.z-l.z));
+ if(Math.random()<dt*5)addPart(l.x+(Math.random()-.5)*.8,l.y+.3+Math.random()*.6,l.z+(Math.random()-.5)*.8,0,.6,0,.7,Math.random()<.5?0xffdf7a:0xbfeeff,.7,true);
+ if(ME.ko<=0&&canGrab(l,me.pos)){game.P.lost=null;clearLost();puff(l.x,l.z,'#fff4dc',10);if(l.coins){purse(l.coins);pickRing(0xffcf4a)}if(l.xp){gainXP(l.xp);pickRing(0x4a9bff);xpPop(l.xp)}store.set('th_player',game.P);
+  pop('+'+lostSays(l),me.pos.x,me.pos.y+2.2,me.pos.z,'alert',1.4);sfx('tap',.8,1.5);sfx('blip5',1)}}
 /** Holds you still while you're knocked out; true while it lasts. Called by the player update. */
 export function koHold(dt: number){if(ME.ko<=0||!game.me)return false;const me=game.me;ME.ko-=dt;me.c.g.position.copy(me.pos);animChar(me.c,dt,false,0);
  if(ME.ko<=0){me.c.emote=null;me.sink=0;me.runK=0;me.wx=me.wz=0;toSpawn();me.c.g.position.copy(me.pos);me.c.g.rotation.y=me.yaw;setHP(hpMax());ME.winded=false;/* you wake up rested */ME.en=TUNE.enMax;ME.tired=false;me.c.tired=0;puff(me.pos.x,me.pos.z,'#fff4dc',14)}return true}
@@ -491,7 +497,7 @@ function makeFoe(x: number,z: number,r: ()=>number,i: number,wk: FoeWeapon='swor
  scene.add(c.g);const bar=document.createElement('div');bar.className='fhp hide';bar.innerHTML='<b></b>';if(o.name){const n=document.createElement('i');n.textContent=o.name;bar.append(n);bar.classList.add('nm')}$('#app').appendChild(bar);
  const y=r()*Math.PI*2;return{c,pos:new THREE.Vector3(x,groundY(x,z),z),yaw:y,home:{x,z},hp:o.hp,o,st:'idle',t:0,wait:1+r()*3,tgt:null,sus:0,q:false,cd:1,stun:0,kb:{x:0,z:0},lost:0,side:r()<.5?-1:1,bar,glint:false,fl:0,plan:[],chain:0,dodge:0,dcd:0,jy:0,vy:0,i,...(own?{b:own.b}:{}),who:null,cols:kin?BEASTS[kin].cols:[app.topC,accent,app.skin,'#4a4452',accent],
   pers:{spd:(.88+r()*.3)*o.spd,agg:.5+r()*.7,flank:(r()<.5?-1:1)*(.25+r()*.5)},vel:{x:0,z:0},dash:0,hits:[],block:0,wk,en:FOE_EN.max,tired:false,slot:null,drawT:0,spam:[],retreat:0}}/* each one a bit different: quicker, pushier, comes at you from its own side */
-export function clearFoes(){clearSoul();clearMagic();for(const f of foes){if(f.b)endBeast(f);dropChar(f.c);f.bar.remove()}foes.length=0;campOf=null;for(const b of bits)scene.remove(b.m);bits.length=0;for(const o of orbs)scene.remove(o.g);orbs.length=0}
+export function clearFoes(){clearMagic();for(const f of foes){if(f.b)endBeast(f);dropChar(f.c);f.bar.remove()}foes.length=0;campOf=null;for(const b of bits)scene.remove(b.m);bits.length=0;for(const o of orbs)scene.remove(o.g);orbs.length=0}
 /** An area's enemies: the ones placed there, in the same spots on every screen. */
 function spawnArea(key: string){clearFoes();campOf=key;const kinds: FoeWeapon[]=['sword','dual','dagger','bow'];
  for(const d of AREA.doc!.foes){const r=mulberry(hash(d.i)),luck=mulberry(hash(d.i+'lv')),turn=r()*6.28,o: FoeOpt={hp:d.hp,dmg:d.dmg,spd:d.spd,see:d.see,walk:d.walk,xp:d.xp,coins:[d.coin?Math.max(1,Math.round(d.coin*.6)):0,Math.round(d.coin*1.4)],rs:d.rs,size:d.size,name:d.name,drops:d.drops,y:d.y,route:d.mv==='path'&&d.path?.length?legs(d):undefined};if(d.mv==='auto')o.walk=3.5;if(isBeast(d.k)&&BEASTS[d.k].boss)o.walk=0;if(d.k==='capling'||d.k==='stonewing'){o.walk=0;if(d.k==='capling')o.see=Math.min(o.see,CLOUD.wakes)}/* these sit still until you're close */
@@ -734,7 +740,7 @@ export function combatTick(dt: number,raw=dt){payXP();for(const f of hittable())
   if(ME.roll>0)ME.roll-=dt;if(ME.rollCd>0)ME.rollCd-=dt;rollBtn();
   ME.out=foes.some(fighting)?0:ME.out+dt;if(ME.out>6)ME.winded=false}/* no health regeneration: eat fruit */
  targetRings(dt);bowTick(dt);arrowTick(dt);magicTick(dt);
- const ts=targets(dt);if(isHost())ringSlots(ts);for(const f of foes)if(!farOff(f,ts))foeTick(f,dt,ts);if(isHost())snapshot(dt);orbTick(dt);ringTick(dt);soulTick(dt);barTick()}
+ const ts=targets(dt);if(isHost())ringSlots(ts);for(const f of foes)if(!farOff(f,ts))foeTick(f,dt,ts);if(isHost())snapshot(dt);orbTick(dt);ringTick(dt);lostTick(dt);barTick()}
 
 
 /* ---------- the clock shows the weapon you're holding ---------- */
@@ -764,5 +770,5 @@ export function netSword(c: any,a: number){if(!c.sword)return;
  else if(a===8||a===9)c.exh=a===8}/* exhausted, or rested again: strangers press harder while you're spent *//* knocked out: strangers leave them be */
 
 /* add ?debug to the address to poke at fights from the browser console */
-if(location.search.includes('debug'))(window as any).thDebug={game,openBank:()=>bankUI.open(),ajar:()=>ajarNow(),wild:()=>wildLook(),sendOff:(dig: boolean)=>sendOff(dig),srv,findsNear:()=>findsNear(),pickUp,get TOD(){return TOD},get WX(){return WX},get fireflies(){return fireflies},get lampsLit(){return lampsLit},villagers:()=>[...villagersHere()].map(w=>({name:w.name,x:w.pos.x,z:w.pos.z,seen:w.c.g.visible})),AREA,get NET(){return NET},MOOR,stage,foes,folk,combat,get bolts(){return bolts},get webs(){return webs},get wraps(){return wraps},get tides(){return tides},TUNE,pickFoe,FOE_EN,arm:(i: number,wk: FoeWeapon)=>{const f=foes[i];f.wk=wk;swordToBack(f.c);f.c.swBack.visible=wk!=='bow';f.c.swBack2.visible=wk==='dual';setHeld(f.c,wk==='bow'?'bow':null)},cam,healMe,popBirds,crit:()=>CRIT,swordAttack,drawSword,sheathe,hurtMe,view,gainXP,gainCoins,spawnCoins,spawnOrbs,orbs,dropItem,takeItem,ME:combat.ME,PRESS,actRelease,
+if(location.search.includes('debug'))(window as any).thDebug={game,openBank:()=>bankUI.open(),ajar:()=>ajarNow(),wild:()=>wildLook(),sendOff:(dig: boolean)=>sendOff(dig),srv,findsNear:()=>findsNear(),pickUp,get TOD(){return TOD},get WX(){return WX},get fireflies(){return fireflies},get lampsLit(){return lampsLit},villagers:()=>[...villagersHere()].map(w=>({name:w.name,x:w.pos.x,z:w.pos.z,seen:w.c.g.visible})),AREA,get NET(){return NET},MOOR,stage,foes,folk,combat,get bolts(){return bolts},get webs(){return webs},get wraps(){return wraps},get tides(){return tides},TUNE,pickFoe,FOE_EN,arm:(i: number,wk: FoeWeapon)=>{const f=foes[i];f.wk=wk;swordToBack(f.c);f.c.swBack.visible=wk!=='bow';f.c.swBack2.visible=wk==='dual';setHeld(f.c,wk==='bow'?'bow':null)},cam,healMe,popBirds,crit:()=>CRIT,swordAttack,drawSword,sheathe,hurtMe,view,gainXP,gainCoins,spawnCoins,spawnOrbs,orbs,lostLook:(k: LostStyle)=>{lostStyle=k;clearLost()},lostSeen:()=>!!lost,dropItem,takeItem,ME:combat.ME,PRESS,actRelease,
  /* look at a character up close from angle a (radians around it) */orbit:(o: any,a: number,dist=3.2)=>{view.hook=o?(cm: any)=>{const p=o.c?o.c.g.position:o;cm.position.set(p.x+Math.sin(a)*dist,p.y+1.3,p.z+Math.cos(a)*dist);cm.lookAt(p.x,p.y+.75,p.z)}:null}};
