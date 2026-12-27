@@ -134,7 +134,7 @@ test('ready-made worlds: opened as a draft, tried out, and hidden from players u
   const { ctx, page, errors, token } = await signedIn(browser, 'p_e2emaker', 'Builder');
   for (const a of (await call('/api/maker/list', { token })).data as { id: string; name: string }[]) if (a.name === 'Pirate Bay') await call('/api/maker/delete', { token, id: a.id }); // left by an earlier run
   await page.click('#bMaker'); await expect(page.locator('.mkrw button')).toHaveCount(5);
-  await page.locator('.mkrw button', { hasText: 'Pirate Bay' }).click(); await expect(page.locator('#mkRail')).toBeVisible();
+  await page.locator('.mkrw button', { hasText: 'Pirate Bay' }).click(); await expect(page.locator('#mkRail')).toBeVisible({ timeout: 60_000 }); // a huge world takes a slow machine over 20 seconds to open
   expect(await page.evaluate(() => { const d = (window as any).thMaker.doc(); return [d.name, d.n, d.objs.length > 1500, d.keys.length].join(); })).toBe('Pirate Bay,384,true,4');
   const listed = async () => ((await (await fetch(new URL('/api/areas', page.url()))).json()).data as { name: string }[]).some(a => a.name === 'Pirate Bay');
   const rows = async () => ((await call('/api/maker/list', { token })).data as { name: string }[]).filter(a => a.name === 'Pirate Bay').length;
