@@ -17,7 +17,7 @@ test('a sword goes from common to legendary, and enemies carry rare ones too', a
   await callTrip(page, 'e2erarity'); await landed(page, 'Forge Field');
   const game = <T>(f: (g: any) => T) => page.evaluate(`(${f})(window.thDebug.game)`) as Promise<T>;
   await game((g) => { g.P.inv[0] = 'sword'; g.P.inv[1] = null; g.P.up = {}; g.P.eq = null; g.P.coins = 500; g.me.pos.set(0, g.me.pos.y, .6); });
-  const shop = page.locator('#mShop'), row = shop.locator('.shrow').first(), slot = page.locator('#bag [data-item="sword"]');
+  const shop = page.locator('#mShop'), row = shop.locator('.shbig'), slot = page.locator('#bag [data-item="sword"]');
   await expect(async () => { await page.keyboard.press('KeyE'); await expect(shop).toBeVisible({ timeout: 2500 }); }).toPass({ timeout: 40_000 });
   for (const [i, next] of ['Uncommon', 'Rare', 'Legendary'].entries()) {
     await expect(row.locator('i')).toHaveAttribute('data-r', String(i)); await expect(row).toContainText('Makes it ' + next); await row.locator('button').click({ delay: 1100 });
