@@ -1,6 +1,5 @@
 // The page itself: a style block that lost its "<" in a merge shows up as text, and everything in it goes unstyled.
 import { expect, test } from 'vitest';
-// @ts-ignore -- Vite reads the file as text; the project has no types for that
 import page from '../index.html?raw';
 
 test('every style block in the page opens and closes', () => {
