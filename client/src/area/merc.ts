@@ -45,6 +45,8 @@ function drop(id: string): void { const e = ents.get(id); if (!e) return; if (e.
 /** Mercenaries an enemy can go for: whose they are, and where. */
 export function mercTargets(): { id: string; pos: THREE.Vector3 }[] { return [...ents].filter(([, e]) => e.ko <= 0).map(([id, e]) => ({ id: 'm:' + id, pos: e.pos })); }
 /** An enemy's blade comes round: does it catch yours, or your animal? */
+/** Their bodies, for keeping them out of a close-up. */
+export function mercBodies(): THREE.Object3D[] { return [...ents.values()].map(e => e.c.g); }
 export function mercHit(x: number, z: number, yaw: number, reach: number, dmg: number): void {
   petHit(x, z, yaw, reach, dmg);
   const e = ents.get(myId()), m = myMerc(); if (!e || !m || e.ko > 0) return;

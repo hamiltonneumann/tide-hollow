@@ -1,4 +1,5 @@
 /* Rooms (phase 2 split from main.ts, code moved verbatim): going inside a home, room layouts, the town hall's inside, photos and mail. */
+import { inTalk } from '../camera/talkcam';
 import { homeRoom, openUp, placeProp } from '../town/village';
 import { homeSeat } from '../town/villagers';
 import * as THREE from 'three';
@@ -260,7 +261,7 @@ export function buildMailbox(x: number,z: number){const g=new THREE.Group();g.po
  x2.fillStyle='#fff';x2.lineWidth=6;x2.beginPath();x2.rect(32,44,64,42);x2.fill();x2.stroke();x2.beginPath();x2.moveTo(32,44);x2.lineTo(64,70);x2.lineTo(96,44);x2.stroke();
  const badge=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),depthTest:false}));badge.scale.set(.8,.8,.8);badge.renderOrder=5;badge.visible=false;islandG.add(badge);
  mailbox={x,z,r:.4,mail:true,g,flag:fp,badge};game.colliders.push(mailbox)}
-export function updateMailbox(dt: number){if(!mailbox)return;const on=game.mailN>0&&!mailbox.off;mailbox.badge.visible=on;if(on)mailbox.badge.position.set(mailbox.x,mailbox.g.position.y+2.75+Math.sin(game.T*3)*.12,mailbox.z);
+export function updateMailbox(dt: number){if(!mailbox)return;const on=game.mailN>0&&!mailbox.off&&!inTalk();mailbox.badge.visible=on;if(on)mailbox.badge.position.set(mailbox.x,mailbox.g.position.y+2.75+Math.sin(game.T*3)*.12,mailbox.z);
  mailbox.flag.rotation.x=lerp(mailbox.flag.rotation.x,on?0:1.4,Math.min(1,dt*5));
  if(game.mode==='play'){mailT-=dt;if(mailT<=0)checkMail()}}
 export async function checkMail(){mailT=45;if(!NET.on||!NET.token)return;try{const d=await NET.api('/api/mail/count',{token:NET.token});game.mailN=d.n|0;}catch(e: any){}}

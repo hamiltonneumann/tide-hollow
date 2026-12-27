@@ -15,6 +15,7 @@ import { allHomes } from '../town/roles';
 import { AREA, type Live } from '../area/state';
 import { live } from '../area/build';
 import { view } from './view';
+import { talkingTo } from './talkcam';
 import { body, gridOf, meets, type SightGrid } from './sightgrid';
 
 /** How much of a thing is left once it's out of the way, and how many seconds that takes: for what hides you, and for its neighbours and coming back. */
@@ -97,9 +98,9 @@ const COVERED = 2;
 const want = new Map<THREE.Object3D, number>(); let next = 0;
 function look(): void {
   want.clear(); const me = game.me; if (!me || game.mode !== 'play') return;
-  const C = stage.cam.position, p = me.pos, T = game.thomas && game.thomas.talk > 0 ? game.thomas.pos : null; // during a talk, Thomas too
-  if (C.distanceTo(p) < 2) return; // through the lens
-  body(C, p, YOU); const them = T || view.lock && { x: view.lock.x, y: (view.lock as any).y ?? p.y, z: view.lock.z }; if (them) body(C, them, THEM); // and whoever you're fighting
+  const C = stage.cam.position, talk = talkingTo(), p = talk || me.pos; // in a talk it's them the camera is on
+  if (!talk && C.distanceTo(p) < 2) return; // through the lens
+  body(C, p, YOU); const them = !talk && view.lock && { x: view.lock.x, y: (view.lock as any).y ?? p.y, z: view.lock.z }; if (them) body(C, them, THEM); // and whoever you're fighting
   const blocks = (g: THREE.Object3D) => hides(g, C, YOU, COVERED) || !!them && hides(g, C, THEM, COVERED);
   const round = (g: any, x: number, z: number, r: number, lens = false) => { if (g && (lens && Math.hypot(C.x - x, C.z - z) < r + 2.6 || (beside(C, p, x, z, r) || them && beside(C, them as THREE.Vector3, x, z, r)) && blocks(g))) want.set(g, 1); };
   for (const t of game.trees) if (Math.abs(t.x - p.x) < 30 && Math.abs(t.z - p.z) < 30) round(t.g, t.x, t.z, t.crown || 1.7, !!t.lod); // a big crown right under the lens hides half the picture
@@ -132,7 +133,7 @@ function near(L: Live, C: THREE.Vector3, p: THREE.Vector3): boolean {
 export function updateFade(dt: number): void {
   dt = Math.min(.1, dt || .016); const me = game.me, on = !!me && game.mode === 'play';
   if ((next -= dt) <= 0 || !on) { next = .08; look(); for (const [g, k] of want) { let f = fades.get(g); if (!f) fades.set(g, f = begin(g)); f.to = k; f.rest = .2; } if (on && AREA.on) for (const [g, f] of fades) f.from.value = under(g, me.pos) ? me.pos.y + .25 : -1e9; }
-  if (on) { SIGHT.uEye.value.copy(stage.cam.position); SIGHT.uMe.value.set(me.pos.x, me.pos.y + .8, me.pos.z); } SIGHT.uSeeOn.value = on && !game.indoor ? 1 : 0;
+  if (on) { SIGHT.uEye.value.copy(stage.cam.position); const p = talkingTo() || me.pos; SIGHT.uMe.value.set(p.x, p.y + .8, p.z); } SIGHT.uSeeOn.value = on && !game.indoor ? 1 : 0;
   for (const [g, f] of fades) {
     if (!want.has(g) && (f.rest -= dt) <= 0) f.to = 0; // a moment's patience, so running past a row of posts doesn't flicker
     const step = dt / (f.to === 1 ? TIME : SOFT); if (f.k > f.to) f.k = Math.max(f.to, f.k - step); else if (g.visible) f.k = Math.min(f.to, f.k + step); // still in a batch: it starts once it's drawn by itself
