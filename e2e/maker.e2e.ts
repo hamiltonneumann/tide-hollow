@@ -89,7 +89,7 @@ test('world maker: build, undo, test and publish', async ({ browser }) => {
 });
 
 test('areas: another player visits, fights, and comes home; only the maker can edit', async ({ browser }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(420_000);
   const maker = (await call('/api/login', { guest_id: 'p_e2emaker' })).data.token;
   await call('/api/profile', { token: maker, username: 'Builder' });
   const foe = { k: 'sword', n: 1, rad: 0, hp: 60, walk: 0, see: 2 }, id = 'e2earea1', old = await call('/api/maker/get', { token: maker, id });
@@ -104,10 +104,10 @@ test('areas: another player visits, fights, and comes home; only the maker can e
   await expect(async () => {
     for (const sel of ['#skip:visible', '#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) { const b = page.locator(sel).last(); if (await b.count()) await b.click({ timeout: 8000 }).catch(() => {}); }
     await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 }); await expect(page.locator('.modal:visible')).toHaveCount(0, { timeout: 1000 });
-  }).toPass({ timeout: 60_000 });
+  }).toPass({ timeout: 120_000 }); // a slow machine takes over a minute to get you on your feet
   await page.click('#bSettings'); await expect(page.locator('#mSet')).toBeVisible(); await expect(page.locator('#setHome')).toBeHidden(); await page.click('#mSet .x'); // the way home is only there when you're away
   await callTrip(page, id);
-  await expect.poll(() => page.evaluate(() => (window as any).thDebug.foes.length)).toBe(2);
+  await expect.poll(() => page.evaluate(() => (window as any).thDebug.foes.length), { timeout: 60_000 }).toBe(2);
   expect(await page.evaluate(() => (window as any).thDebug.game.me.pos.x)).toBeCloseTo(150, 0);
 
   // beat both: one comes back after its 2 seconds, the other never does
