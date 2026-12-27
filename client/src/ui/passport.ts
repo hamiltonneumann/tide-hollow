@@ -62,7 +62,7 @@ export function openPassport(id: string){let pl=game.party.find(p=>p.id===id),of
  $('#pName').textContent=name!;$('#pHome').textContent=home||'Not set yet';$('#pHomeEdit').classList.toggle('hide',!(you&&myHomeIsland()));$('#pHomeForm').classList.add('hide');$('#pHome').classList.remove('hide');$('#pLv').textContent=String(shownLv(you?game.P.level:pl!.level));
  $('#pSinceRow').classList.toggle('hide',!you);$('#pSince').textContent=you?new Date(game.P.created||Date.now()).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
  $('#pSeen').textContent=off?fmtSeen(off.seen):'Online now';renderFriendBtn();{const rl=off?null:roleOf(id);$('#pRoleRow').classList.toggle('hide',!rl);if(rl)$('#pRole').textContent=ROLE_NAME[rl]}$('#bAdmin').classList.toggle('hide',!(you&&isAdminMe()&&!game.hall&&game.mode==='play'));$('#bSet').classList.add('hide');/* settings moved to the button beside chat */
- ['.pbtns','#pEdit','#pActs'].forEach(q=>$(q).classList.toggle('hide',!you));$('#pNameForm').classList.add('hide');$('.pnrow').classList.remove('hide');resetTraits();$('#pStamp').textContent=home||(game.island&&game.island.name)||'Tidehollow';
+ ['.pbtns','#pEdit','#pActs'].forEach(q=>$(q).classList.toggle('hide',!you));$('#pNameForm').classList.add('hide');$('.pnrow').classList.remove('hide');resetTraits();
  petPaw(you);openModal('mPass');PS.open=true;lockPassHeight(you)}
 export function renderPassport(dt: number){if(!PS.open||!PS.c)return;if($('#mPass').classList.contains('hide')){PS.open=false;return}
  const el=$('#pPhoto'),w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;
@@ -82,7 +82,7 @@ export function openMine(){const m=game.party.find(p=>p.you);if(m&&game.mode==='
 /* the mayor renames their home island */
 $('#pHomeEdit').onclick=()=>{const h=myHomeIsland();if(!h)return;$('#pHome').classList.add('hide');$('#pHomeEdit').classList.add('hide');const f=$('#pHomeForm'),i=$<HTMLInputElement>('#pHomeIn');f.classList.remove('hide');i.value=h.name||'';i.focus();i.select()};
 $('#pHomeForm').addEventListener('submit',async e=>{e.preventDefault();const h=myHomeIsland(),n=$<HTMLInputElement>('#pHomeIn').value.replace(/[^\w ]/g,'').replace(/\s+/g,' ').trim().slice(0,20),b=(e.target as Element).querySelector('button')!;if(!h||!n)return;
- const done=(nm: string | null)=>{h.name=nm;DB.putIsland(h);if(game.island&&game.island.code===h.code){game.island.name=nm!;renderHUD()}$('#pHome').textContent=nm;$('#pStamp').textContent=nm;$('#pHomeForm').classList.add('hide');$('#pHome').classList.remove('hide');$('#pHomeEdit').classList.remove('hide');toast('Your island is now called '+nm)};
+ const done=(nm: string | null)=>{h.name=nm;DB.putIsland(h);if(game.island&&game.island.code===h.code){game.island.name=nm!;renderHUD()}$('#pHome').textContent=nm;$('#pHomeForm').classList.add('hide');$('#pHome').classList.remove('hide');$('#pHomeEdit').classList.remove('hide');toast('Your island is now called '+nm)};
  if(n===h.name)return done(n);if(!NET.on)return done(n);b.disabled=true;
  try{const r=await NET.api('/api/island/'+encodeURIComponent(h.code)+'/rename',{token:NET.token,name:n});done(r.name)}catch(err: any){toast(err.message==='sheet_update_needed'?'Renaming islands isn\'t switched on yet':err.message==='not_mayor'?'Only the mayor can rename it':'Could not rename: '+err.message)}finally{b.disabled=false}});
 $('#pEdit').onclick=()=>{$('.pnrow').classList.add('hide');const f=$('#pNameForm'),i=$<HTMLInputElement>('#pNameIn');f.classList.remove('hide');i.value=(game.P.username||'').trim();i.focus();i.select()};
