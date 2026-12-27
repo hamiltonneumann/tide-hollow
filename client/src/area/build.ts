@@ -100,7 +100,7 @@ function makeObj(o: AreaObj, p: Prop): Live | null {
   const at = (x: number, z: number) => [o.x + (x * c + z * sn) * s, o.z + (-x * sn + z * c) * s];
   const solid = !!p.cols?.length && !BARRIER(o.k), cols = up > 2 ? [] : (p.cols || []).map(([x, z, r]) => { const [a, b] = at(x, z); return { x: a, z: b, r: r * s, prop: true, hop: solid }; });
   game.colliders.push(...cols);
-  const seats = (p.seats || []).map(q => { const [a, b] = at(q.x, q.z); return { x: a, z: b, y: up + q.y * s, yaw: rot + q.yaw, room: g, furn: o.k, lie: q.lie }; });
+  const seats = (p.seats || []).map(q => { const [a, b] = at(q.x, q.z); return { x: a, z: b, /* measured from your feet, which are higher on a porch or a platform */ get y() { return up + q.y * s - groundY(a, b) + landY(a, b); }, yaw: rot + q.yaw, room: g, furn: o.k, lie: q.lie }; });
   game.seatSpots.push(...seats);
   const decks = (p.deck ? [p.deck].flat() : []).map(d => { const [a, b] = at(d.x || 0, d.z || 0), t = rot + (d.r || 0), dk: Deck = { x: a, z: b, c: Math.cos(t), s: Math.sin(t), hu: d.hu * s, hv: d.hv * s, y0: 0, y1: 0 }; AREA.decks.push(dk); return { d, dk }; });
   L.g = g; L.solid = solid; g.updateMatrixWorld(true); { const b = new THREE.Box3().setFromObject(g); L.r = b.isEmpty() ? 1 : b.getSize(new THREE.Vector3()).length() / 2; }
