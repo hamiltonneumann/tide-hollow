@@ -1,12 +1,15 @@
 // What your dropped coins and XP look like while they wait for you (core/lost.ts). Gold is your coins and the little stars are your XP.
 import * as THREE from 'three';
-import { addOutline, mesh, SPH, tm } from './materials';
+import { addOutline, mesh, SPH } from './materials';
 
 /** The model, standing on the ground at 0, and what moves it: t is how long it has been there, turn the way to the player, look the way to the camera. */
 export interface LostLook { g: THREE.Group; tick(t: number, turn: number, look: number): void }
 export type LostStyle = 'pouch' | 'chest' | 'jar' | 'ghost';
 
 const GOLD = '#ffcf4a', STAR = '#8fe3ff', ROPE = '#e9d2a0';
+/** Its colours glow a little, or it would be a black shape in the dark. */
+const mats: Record<string, THREE.MeshToonMaterial> = {};
+const tm = (c: string) => mats[c] ||= new THREE.MeshToonMaterial({ color: c, emissive: c, emissiveIntensity: .3 });
 const put = (p: THREE.Object3D, g: THREE.BufferGeometry, c: string | THREE.Material, x = 0, y = 0, z = 0, r: [number, number, number] = [0, 0, 0]): THREE.Mesh => {
   const m = mesh(g, typeof c === 'string' ? tm(c) : c); m.position.set(x, y, z); m.rotation.set(...r); p.add(m); return m;
 };
