@@ -38,7 +38,7 @@ function mouth(x: CanvasRenderingContext2D,cx: number,my: number,s: number,frog:
  if(kind==='grin'||kind==='happy'){const w=42*W;x.beginPath();x.moveTo(cx-w,my-16);x.quadraticCurveTo(cx,my-8,cx+w,my-16);x.quadraticCurveTo(cx,my+44,cx-w,my-16);x.fillStyle=RED;x.fill();x.stroke();if(!frog){x.fillStyle='#fff';x.fillRect(cx-26,my-12,52,9)}return}
  if(kind==='sleep'||kind==='wow'){const k=kind==='wow';ell(cx,my-8,k?17:11,k?21:12,RED);x.beginPath();x.ellipse(cx,my-8,k?17:11,k?21:12,0,0,Math.PI*2);x.stroke();return}
  if(kind==='meh'){x.beginPath();x.moveTo(cx-24*W,my-10);x.lineTo(cx+24*W,my-10);x.stroke();return}
- if(kind==='oops'){x.beginPath();x.moveTo(cx-34,my-6);for(let i=1;i<=4;i++)x.quadraticCurveTo(cx-34+i*17-8.5,my-6+(i%2?-12:12),cx-34+i*17,my-6);x.stroke();return}
+ if(kind==='oops'||kind==='dizzy'){x.beginPath();x.moveTo(cx-34,my-6);for(let i=1;i<=4;i++)x.quadraticCurveTo(cx-34+i*17-8.5,my-6+(i%2?-12:12),cx-34+i*17,my-6);x.stroke();return}
  if(mad){x.beginPath();x.arc(cx,my+18,30,Math.PI*1.2,Math.PI*1.8);x.stroke();return}
  const smile=(r: number)=>{x.beginPath();x.arc(cx,my-26-(r-34)*.55,r,Math.PI*.2,Math.PI*.8);x.stroke()};
  const st=(frog?['wide','grin','small','tongue','kitty','o']:['small','kitty','grin','o','smirk','tongue'])[s]||'small';
@@ -78,6 +78,7 @@ export function faceTex2(o: FaceOpts){const kind=o.kind||'n',key=[o.eyes,o.mouth
   if(kind==='happy'||kind==='soft')arcEye(X,true);
   else if(kind==='sleep'||kind==='blink')arcEye(X,false);/* blink: eyes shut, the mouth stays as it is */
   else if(kind==='oops'){x.strokeStyle=INK;x.lineWidth=12;x.beginPath();x.moveTo(X-sd*22,ey-20);x.lineTo(X+sd*20,ey);x.lineTo(X-sd*22,ey+20);x.stroke()}
+  else if(kind==='dizzy'){ell(X,ey,48,48,'#fff');x.strokeStyle=INK;x.lineWidth=12;x.beginPath();for(let i=0;i<=44;i++){const a=i/44*Math.PI*3.4,q=2+i/44*40;x.lineTo(X+Math.cos(a*sd)*q,ey+Math.sin(a*sd)*q)}x.stroke()}/* a Capling's cloud: eyes going round and round */
   else if(kind==='meh'){x.save();x.beginPath();x.rect(X-40,ey-4,80,60);x.clip();ell(X,ey,24,34,INK);ell(X-7,ey+12,4,4,'#fff');x.restore();x.strokeStyle=INK;x.lineWidth=9;x.beginPath();x.moveTo(X-28,ey-4);x.lineTo(X+28,ey-4);x.stroke()}
   else eye(x,X,ey,o.eyes,sd,(kind==='wow'?1.12:1)*(o.mode==='frog'?1.15:1));
   if(o.mad){x.strokeStyle=INK;x.lineWidth=20;x.beginPath();x.moveTo(X+sd*42,ey-82);x.lineTo(X-sd*30,ey-50);x.stroke()}}
