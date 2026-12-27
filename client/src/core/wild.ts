@@ -1,6 +1,8 @@
 // Wild animals and companions (hamilton 2026-12-25): animals live on the islands and in the areas, you win one over with
 // food, and it follows you everywhere. Only ever one at a time. This file is the rules and the numbers, with no imports from
 // the scene, so they can be tested alone. What the animals look like is in entities/animals.ts, what they do in entities/wild.ts.
+import { FINDS } from './finds';
+import { RARITY } from './rarity';
 import { hash, mulberry } from './util';
 
 /** Hearts it takes to win an animal over, and how many its favourite food and any other food are worth. */
@@ -29,13 +31,56 @@ export const SPECIES: Species[] = [
 ];
 export const speciesOf = (k: unknown): Species | undefined => SPECIES.find(s => s.k === k);
 
-/** The animal that's with you: what it is, which coat, its name, and the wild one it was. */
-export interface Pet { k: Kind; c: number; n: string }
+/** How rare an animal is (0 common to 3 legendary, core/rarity.ts), and the odds of each. You only find out once it's yours. */
+export const RARE_ODDS = [.6, .25, .11, .04];
+/** u: a random number, 0 to 1. */
+export function rareOf(u: number): number { let r = 0; while (r < RARE_ODDS.length - 1 && (u -= RARE_ODDS[r]) >= 0) r++; return r; }
+/** Seconds between the times it goes off to look for something, on the whole, by rarity. Only time spent out and about with you counts. */
+export const TRIPS = [300, 210, 135, 75];
+export const nextTrip = (r: number, u: number): number => TRIPS[r] * (.75 + u * .5);
+/** How often it finds a place to dig, rather than something to bring back. */
+export const DIG_ODDS = .3;
+/** The treasure shovel: how many digs before it breaks, and what a shop asks for one unless it's been given a price of its own. */
+export const DIGS = 3, SPADE_P = 30;
+/** What's down there: a treasure worth `good` or more, or coins. */
+export const DUG = { coins: .45, least: 25, most: 60, good: 12 };
+export function dugUp(u: number, v: number): { k?: string; coins: number } {
+  if (u < DUG.coins) return { coins: Math.round(DUG.least + v * (DUG.most - DUG.least)) };
+  const all = FINDS.filter(f => f.p >= DUG.good); return { k: all[Math.min(all.length - 1, Math.floor(v * all.length))].k, coins: 0 };
+}
+/** What an animal is good at, and how likely each is. It comes with it, like its rarity, and you find out both together. */
+export type Job = 'scout' | 'feral' | 'support';
+export const JOB_NAME: Record<Job, string> = { scout: 'Scout', feral: 'Feral', support: 'Support' };
+export const JOB_ODDS: [Job, number][] = [['scout', .5], ['feral', .25], ['support', .25]];
+/** u: a random number, 0 to 1. */
+export function jobOf(u: number): Job { for (const [j, k] of JOB_ODDS) if ((u -= k) < 0) return j; return 'scout'; }
+/** What a Feral one's bite does, by rarity, and the seconds between bites. */
+export const BITE = [7, 10, 14, 20], BITE_CD = 1.1;
+/** How much health a Support one gives you, by rarity, and the seconds of fighting between. */
+export const HEAL = [8, 14, 22, 32], HEAL_EVERY = 10;
+/** Once a fight, when you're down to this much of your health, it rushes over with a bigger one. */
+export const CLUTCH = [25, 35, 50, 70], CLUTCH_AT = .25;
+/** From this rarity up (Rare), a Support one keeps away from the enemies. */
+export const WARY = 2;
+/** Seconds you have to bring a fainted companion a fruit. */
+export const REVIVE = 120;
+/** How much it can take before it faints. The ones that go looking for a fight can take more. */
+export const petMax = (p: { r: number; j: Job }): number => Math.round([60, 75, 90, 110][p.r] * (p.j === 'feral' ? 1.6 : 1));
+
+/** What it does for you, in words. */
+export const does = (p: { r: number; j: Job }): string => p.j === 'feral' ? `In a fight it goes for whoever you attack, and bites for ${BITE[p.r]} damage.` : p.j === 'support' ? `In a fight it tosses you a heart worth ${HEAL[p.r]} health every ${HEAL_EVERY} seconds. Once a fight, when you're nearly beaten, it rushes over with one worth ${CLUTCH[p.r]}.${p.r >= WARY ? ' It keeps away from enemies.' : ''}` : finds(p.r);
+const finds = (r: number): string => `It goes off to find you something about every ${TRIPS[r] >= 120 ? Math.round(TRIPS[r] / 60 * 2) / 2 + ' minutes' : TRIPS[r] + ' seconds'}.`;
+export const rareName = (r: number): string => RARITY[r].n;
+
+/** The animal that's with you: what it is, which coat, its name, how rare it is, what it's good at, and whether it's still to be given its name for good. */
+export interface Pet { k: Kind; c: number; n: string; r: number; j: Job; nn?: true }
 export const petName = (v: unknown): string => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
 /** A saved companion, or one another player says they have: only what the game knows how to draw gets through. */
 export function tidyPet(v: unknown): Pet | null {
   const q = v as Partial<Pet> | null, s = q && typeof q === 'object' ? speciesOf(q.k) : undefined; if (!s) return null;
-  return { k: s.k, c: Math.max(0, Math.min(s.coats.length - 1, Math.floor(Number(q!.c)) || 0)), n: petName(q!.n) || s.n };
+  const c = Math.max(0, Math.min(s.coats.length - 1, Math.floor(Number(q!.c)) || 0)), n = petName(q!.n) || s.n;
+  // one from before there was such a thing as rarity gets its own, the same every time it's asked
+  const r = typeof q!.r === 'number' && RARE_ODDS[q!.r] ? q!.r : rareOf(mulberry(hash(s.k + c + n))()); return { k: s.k, c, n, r, j: Object.hasOwn(JOB_NAME, String(q!.j)) ? q!.j! : 'scout', ...(q!.nn ? { nn: true as const } : {}) };
 }
 
 /** Today's strangers: how far you've got with each, and which are gone because they came with you. */
@@ -50,12 +95,12 @@ export const scareAt = (h: number): number => Math.max(0, SHY.far - h * SHY.less
 
 /** How many live in a place this many metres from its middle to its edge: three on an island, up to twelve in the biggest area. */
 export const herd = (half: number): number => Math.max(3, Math.min(12, Math.round(half / 15)));
-export interface Wild { id: string; k: Kind; c: number; name: string; /** for choosing where it lives */ seed: number }
+export interface Wild { id: string; k: Kind; c: number; name: string; /** how rare it turns out to be, and what it's good at */ r: number; j: Job; /** for choosing where it lives */ seed: number }
 /** Who lives here today. Everyone who comes sees the same animals, and tomorrow there are others. No kind turns up twice until all six have. */
 export function wildHere(place: string, day: number, n: number): Wild[] {
   const r = mulberry(hash(place + '#' + day)), out: Wild[] = [], land = shuffle(SPECIES.filter(s => s.on === 'grass'), r), shore = shuffle(SPECIES.filter(s => s.on === 'shore'), r);
   const order = [land[0], shore[0], land[1], land[2], shore[1], land[3]];
-  for (let i = 0; i < n; i++) { const s = order[i % order.length]; out.push({ id: place + '#' + i, k: s.k, c: Math.floor(r() * s.coats.length), name: s.names[Math.floor(r() * s.names.length)], seed: Math.floor(r() * 2 ** 31) }); }
+  for (let i = 0; i < n; i++) { const s = order[i % order.length]; out.push({ id: place + '#' + i, k: s.k, c: Math.floor(r() * s.coats.length), name: s.names[Math.floor(r() * s.names.length)], r: rareOf(mulberry(hash(place + '#' + day + '#' + i + 'rare'))()), j: jobOf(mulberry(hash(place + '#' + day + '#' + i + 'job'))()), seed: Math.floor(r() * 2 ** 31) }); }
   return out;
 }
 function shuffle<T>(a: T[], r: () => number): T[] { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }

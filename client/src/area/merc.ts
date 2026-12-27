@@ -9,6 +9,7 @@ import { scene } from '../render/scene';
 import { buildChar, animChar, startAct } from '../entities/character';
 import { SPECIAL_BLADES } from '../entities/appearance';
 import { swordToHand, sword2ToHand, swordToBack } from '../entities/sword';
+import { petHit } from '../entities/petfight';
 import { foes, fighting, allyHit, moveBy, slashFx, popText, type Foe } from '../entities/combat';
 import { groundY, isSwim } from '../world/terrain';
 import { puff, toast } from '../entities/critters';
@@ -43,8 +44,9 @@ function drop(id: string): void { const e = ents.get(id); if (!e) return; if (e.
 
 /** Mercenaries an enemy can go for: whose they are, and where. */
 export function mercTargets(): { id: string; pos: THREE.Vector3 }[] { return [...ents].filter(([, e]) => e.ko <= 0).map(([id, e]) => ({ id: 'm:' + id, pos: e.pos })); }
-/** An enemy's blade comes round: does it catch yours? */
+/** An enemy's blade comes round: does it catch yours, or your animal? */
 export function mercHit(x: number, z: number, yaw: number, reach: number, dmg: number): void {
+  petHit(x, z, yaw, reach, dmg);
   const e = ents.get(myId()), m = myMerc(); if (!e || !m || e.ko > 0) return;
   const dx = e.pos.x - x, dz = e.pos.z - z, d = Math.hypot(dx, dz) || 1, off = Math.atan2(dx, dz) - yaw; if (d > reach || Math.cos(off) < .36) return;
   m.hp = Math.max(0, m.hp - Math.round(dmg)); e.calm = 0; e.kb = { x: dx / d * 5, z: dz / d * 5 }; popText('-' + Math.round(dmg), e.pos.x, e.pos.y + 1.9, e.pos.z, 'hurt'); sfx('whack', .6, .9);
