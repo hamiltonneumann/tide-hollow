@@ -24,6 +24,7 @@ A cosy, landscape-only island game prototype. You create an account, build your 
 | Walk | Left thumb (touch anywhere on the left half) | WASD or arrow keys |
 | Act (shake tree, wave) | Single tap on the right half | Click or E |
 | Jump | Double tap on the right half | Double click or Space |
+| Dodge roll (Dexterity 5) | Roll button, with a weapon out | F |
 | Menu | ☰ top right | ☰ or Esc |
 
 ## What's in it
@@ -35,6 +36,7 @@ A cosy, landscape-only island game prototype. You create an account, build your 
 - Character creator on your first visit to an island (and from the menu any time): a human or a chicken, cat, dog, rabbit, horse, sheep, mouse, frog or bear, each with 6 ears (or hair), 10 eyes, 6 noses and mouths, 6 patterns and fixed 3-colour palettes; outfit pieces you own and outfit palettes. A dice rolls a random islander. Everyone is the same small height. Species and their options live in `client/src/entities/species.ts`, the heads in `heads.ts`
 - Island generated from its code's seed: a lawn of single grass blades that sway in the wind, sand, dock, and oaks, beeches, pines, birches, bushes and palms placed at random. Fewer blades are drawn when the frame rate drops; `?plants=0` to `4` in the address holds one level for testing
 - Top bar of player boxes (1x1 up to 1x4) with level, XP and the host crown
+- Leveling up: one skill point per level, spent on five traits in a window of cards (`client/src/ui/traits.ts`). Every fifth point in a trait unlocks a perk, stronger at 10 and 15 (`client/src/core/perks.ts`): Second wind, Heavy finish, Dodge roll (F, or its button on a phone), First strike and Lucky find
 - Simulated friends (offline demo) to test joining, leaving and host-key handoff
 - Losing the connection as the host: you stay in the world and play on alone while the game reconnects (`client/src/net/steady.ts`, the numbers are at the top). What you build meanwhile is sent when you're back. Everyone else waits outside and is let in again as soon as you return, or after 2 minutes without you (`HOLD_MS` in `server/src/index.js`). After 10 minutes you go to the menu, and what you built is sent on your next visit. Leaving, or putting the phone aside, hands the crown over as before
 - Share-your-island screen with a friendly invite

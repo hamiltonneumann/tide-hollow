@@ -28,22 +28,24 @@ import { poleOf } from '../core/fish';
 import { OBJ_OF, OBJS } from '../world/objects';
 import { isSwim, groundY } from '../world/terrain';
 import { addOutline } from '../render/materials';
-import { need, save, POCKETS, INV_N, shownLv } from '../save/profile';
+import { need, save, POCKETS, INV_N } from '../save/profile';
 import { stopEmote } from '../entities/emotes';
 import { islandG } from '../world/island';
 import { renderHUD, renderMyBars } from '../net/party';
 import { gp } from '../core/keys';
-import { makeMe, jump } from '../entities/player';
+import { makeMe, jump, roll } from '../entities/player';
 import { startPlacing, cancelPlacing } from '../world/signs';
 import { INAME } from './icons';
+import { combat, healMe } from '../entities/combat';
+import { levelUpShow } from './levelup';
 import { ITEM_ID } from '../entities/actions';
 import { digsLeft } from '../entities/fetch';
 import { DIGS } from '../core/wild';
 import { dropFruit } from '../entities/fruit';
 
 /* ---------- inventory ---------- */
-export function gainXP(n: number){game.P.xp+=n;let up=false;while(game.P.xp>=need(game.P.level)){game.P.xp-=need(game.P.level);game.P.level++;tally('levels');up=true}NET.stats();
- if(up){toast('Level up! You are now level '+shownLv(game.P.level));puff(game.me!.pos.x,game.me!.pos.z,'#ffc93c',20);if(game.me){flashChar(game.me.c,'#4a9bff',3,.09,.09);shimmer(()=>game.me?game.me.pos:null)}save('level up',true);renderHUD()}
+export function gainXP(n: number){game.P.xp+=n;let up=0;while(game.P.xp>=need(game.P.level)){game.P.xp-=need(game.P.level);game.P.level++;tally('levels');up++}NET.stats();
+ if(up){{const hurt=combat.ME.ko<=0&&(game.P.hp??1e9)<(game.P.hpMax||100);if(hurt)healMe(1e4);levelUpShow(up,hurt)}puff(game.me!.pos.x,game.me!.pos.z,'#ffc93c',20);if(game.me){flashChar(game.me.c,'#4a9bff',3,.09,.09);shimmer(()=>game.me?game.me.pos:null)}save('level up',true);renderHUD()}
  else{renderMyBars();store.set('th_player',game.P)}}
 export let bagOpen=false,emOpen=false;
 /** Backpacks come in several sizes (core/packs.ts). Worn, P.pack names which one. */
@@ -158,5 +160,6 @@ export function updateDrops(dt: number){const now=performance.now();for(const d 
 $('#bBag').onclick=()=>{if(bagDrag.ate){bagDrag.ate=false;return}toggleBag()};
 renderBagIcon();
 $('#bJump').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();jump()});
+$('#bRoll').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();roll()});
 $('#eqChip').onclick=()=>{if(game.mapOpen){closeMap();return}equip(null)};
 $('#bRot').onclick=e=>{e.stopPropagation();rotateBuild()};

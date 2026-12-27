@@ -309,14 +309,26 @@ test('player traits: level up, spend skill points by holding Spend', async ({ br
   await expect(page.locator('#pTraits .nb')).toBeVisible();
   await page.locator('#pTraits').click();
   await expect(page.locator('#pTr')).toBeVisible();
-  await expect(page.locator('.pinfo dl')).toBeHidden();
-  await expect(page.locator('.trHead b')).toHaveText(String(lv - 1));
+  await expect(page.locator('.trCard')).toHaveCount(5);
+  await expect(page.locator('.trLeft b')).toHaveText(String(lv - 1));
   await page.locator('[data-add=hp]').click();
   await page.locator('[data-add=str]').click();
+  // the bottom shows the trait you picked: what it gives you, and what's next
+  await expect(page.locator('.trCard.on')).toHaveAttribute('data-card', 'str');
+  await expect(page.locator('.trNext')).toContainText('Heavy finish at 5');
+  await page.locator('[data-add=luck]').click(); await page.locator('[data-sub=luck]').click();
+  await expect(page.locator('[data-sub=luck]')).toBeDisabled();
+  await page.locator('[data-card=hp] .trSel').click();
+  await expect(page.locator('.trHave')).toContainText('110 max health'); await expect(page.locator('.trNext')).toContainText('120 max health'); await expect(page.locator('.trNext')).toContainText('Second wind at 5');
+  // nothing is cut off, on this phone or a smaller one
+  for (const [width, height] of [[667, 375], [568, 320], [844, 390]]) {
+    await page.setViewportSize({ width, height }); await page.waitForTimeout(400); await page.screenshot({ path: `test-results/traits-${width}.png` });
+    expect(await page.evaluate(() => { const c = document.querySelector('#pTr')!; return c.scrollHeight - c.clientHeight; }), `at ${width} by ${height}`).toBeLessThanOrEqual(1);
+  }
   await page.screenshot({ path: 'test-results/traits.png' });
   // tapping outside with points staged asks first instead of closing
   await page.mouse.click(5, 300);
-  await expect(page.locator('#mPass')).toBeVisible();
+  await expect(page.locator('#mTraits')).toBeVisible();
   await expect(page.locator('[data-tr=discard]')).toBeVisible();
   // a quick tap on Spend does nothing: it has to be held until it fills
   const spendBtn = page.locator('[data-tr=spend]');
@@ -329,7 +341,7 @@ test('player traits: level up, spend skill points by holding Spend', async ({ br
   const P = await page.evaluate(() => { const P = (window as any).thDebug.game.P; return { tr: P.tr, hpMax: P.hpMax }; });
   expect(P.tr).toMatchObject({ hp: 1, str: 1 });
   expect(P.hpMax).toBe(110); // 100, +10 for the point spent
-  await expect(page.locator('.trHead b')).toHaveText(String(lv - 3));
+  await expect(page.locator('.trLeft b')).toHaveText(String(lv - 3));
   // spent for good: it survives a reload
   await page.reload();
   await expect.poll(() => page.evaluate(() => (window as any).thDebug && (window as any).thDebug.game.P.tr)).toMatchObject({ hp: 1, str: 1 });
