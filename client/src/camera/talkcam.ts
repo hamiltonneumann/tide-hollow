@@ -24,7 +24,7 @@ export interface TalkOpts {
   /** The way they look, if they don't turn to you (somebody in a chair). */
   face?: number;
 }
-let who: Talker | null = null, opts: TalkOpts = {}, seen = 0;
+let who: Talker | null = null, opts: TalkOpts = {}, seen = 0, quiet = 0; // when they last spoke up, and frames since
 /** The shot, the kind the last one was, seconds into it, from the middle of their face to the top of their head, and the head it's aimed at (steadied, so it doesn't bob as they breathe). */
 let shot: Framed | null = null, last: Shot | null = null, t = 0, top = 0;
 /** How far in we are: 0 the game's own view, 1 the close-up. */
@@ -47,10 +47,10 @@ const CALM = matchMedia('(prefers-reduced-motion:reduce)');
 /** Somebody's words are up: called every frame by whoever is talking. */
 export function closeUp(w: Talker, o: TalkOpts = {}): void {
   if (!who || who.c !== w.c) { last = null; shot = null; free = false; since = 0; HEAD.set(0, 0, 0); }
-  who = w; opts = o; seen = performance.now();
+  who = w; opts = o; seen = performance.now(); quiet = 0;
 }
-/** Are you in a conversation? A moment's patience, so the end of one line and the start of the next are the same talk. */
-export function inTalk(): boolean { return !!who && game.mode === 'play' && !game.mapOpen && !game.hall && !view.film && game.P.eq !== 'camera' && performance.now() - seen < 250 && !!who.c.g.parent && !$('#bubble').classList.contains('hide'); }
+/** Are you in a conversation? A moment's patience, so the end of one line and the start of the next are the same talk; and never less than a frame, however slow the game runs. */
+export function inTalk(): boolean { return !!who && game.mode === 'play' && !game.mapOpen && !game.hall && !view.film && game.P.eq !== 'camera' && (quiet < 2 || performance.now() - seen < 250) && !!who.c.g.parent && !$('#bubble').classList.contains('hide'); }
 /** Who the camera is on, for what fades out of its way (seethrough.ts). */
 export const talkingTo = (): THREE.Vector3 | null => k > 0 && who ? who.pos : null;
 /** Is the camera close to them, rather than on its way there or back? */
@@ -89,6 +89,7 @@ function room(a: number, dist: number, up: number): number {
 
 /** After the game has placed its camera: move to the talk's shot, or ease back out of it. */
 export function talkCam(dt: number): void {
+  quiet++;
   const on = inTalk(), cam = stage.cam, root = document.documentElement; root.classList.toggle('talking', on); dt = Math.min(dt, .1);
   if (!on) {
     if (k > 0) { // the usual camera glides on from the last picture
