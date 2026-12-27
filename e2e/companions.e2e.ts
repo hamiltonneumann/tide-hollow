@@ -8,6 +8,8 @@ test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) awai
 const shot = (p: Page, n: string) => p.screenshot({ path: `test-results/companion-${n}.png` });
 /** Gives them a companion of a kind, well and with nothing on its mind. */
 const pet = async (p: Page, j: string, r: number, more: object = {}) => { await D(p, (D, [j, r, more]) => { const P = D.game.P; P.pet = { k: 'fox', c: 0, n: 'Biscuit', r, j, ...more }; delete P.petHp; delete P.petDown; P.petGo = 9999; }, [j, r, more]); await expect(p.locator('#petChip .gem')).toHaveAttribute('data-r', String(r)); await expect.poll(() => D(p, (D) => D.wild().pals[0]?.on)).toBe(j); };
+/** Waits until the game has drawn a few frames: until then the action button still says, and does, what it did at the last spot. */
+const settle = (p: Page) => p.evaluate(async () => { for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r)); });
 const trip = (p: Page) => D(p, (D) => D.wild().st as string);
 
 test('a Scout brings things back and finds places to dig, and a shovel breaks on its last dig', async ({ browser }) => {
@@ -23,10 +25,13 @@ test('a Scout brings things back and finds places to dig, and a shovel breaks on
   // places to dig: the first without a shovel, which does nothing, and then with one that has two digs left. A dig is a few seconds on the game's own clock, and over a minute on GitHub's slowest machines
   for (let n = 0; n < 2; n++) {
     await D(page, (D) => D.sendOff(true)); await expect.poll(() => D(page, (D) => !!D.wild().spot), { timeout: 150_000 }).toBe(true);
-    await D(page, (D) => { const s = D.wild().spot, m = D.game.me; m.pos.x = s.x; m.pos.z = s.z + 1.2; m.wx = m.wz = 0; }); await expect(page.locator('#act')).toContainText(n ? 'dig here' : 'look at the dig spot', { timeout: 30_000 });
-    if (!n) { await page.keyboard.press('KeyE'); await expect(page.locator('body')).toContainText('need a treasure shovel'); await shot(page, 'spot'); await D(page, (D) => { D.game.P.inv[0] = 'spade'; D.game.P.spade = 1; }); await expect(page.locator('#act')).toContainText('dig here', { timeout: 30_000 }); }
+    await D(page, (D) => { const s = D.wild().spot, m = D.game.me; m.pos.x = s.x; m.pos.z = s.z + 1.2; m.wx = m.wz = 0; }); await settle(page); await expect(page.locator('#act')).toContainText(n ? 'dig here' : 'look at the dig spot', { timeout: 30_000 });
+    if (!n) { await page.keyboard.press('KeyE'); await expect(page.locator('body')).toContainText('need a treasure shovel'); await shot(page, 'spot'); await D(page, (D) => { D.game.P.inv[0] = 'spade'; D.game.P.spade = 1; }); await settle(page); await expect(page.locator('#act')).toContainText('dig here', { timeout: 30_000 }); }
     const had = await found() + await D(page, (D) => D.game.P.coins as number); await page.keyboard.press('KeyE'); if (!n) { await page.waitForTimeout(700); await shot(page, 'dig'); }
-    await expect.poll(() => D(page, (D) => !D.wild().spot), { timeout: 180_000 }).toBe(true); expect(await found() + await D(page, (D) => D.game.P.coins as number)).toBeGreaterThan(had); expect(await D(page, (D) => D.game.P.inv.includes('spade'))).toBe(n < 1);
+    await expect(async () => { // a press can still land between two frames on a very slow machine: say what the game was up to, and press again
+      const dug = expect.poll(() => D(page, (D) => D.wild().spot ? JSON.stringify([D.game.P.eq, D.game.P.inv[0], D.wild().spot, D.game.me.pos, D.game.T, document.getElementById('act')!.textContent]) : 'dug'), { timeout: 30_000 }).toBe('dug');
+      await dug.catch(async (e) => { console.log('dig', n, 'not done yet:', e.message); await page.keyboard.press('KeyE'); throw e; });
+    }).toPass({ timeout: 180_000 }); expect(await found() + await D(page, (D) => D.game.P.coins as number)).toBeGreaterThan(had); expect(await D(page, (D) => D.game.P.inv.includes('spade'))).toBe(n < 1);
   }
   // fainted, with nobody bringing it a fruit: it's gone
   await D(page, (D) => { D.game.P.fruit = 0; D.game.P.petHp = 0; D.game.P.petDown = 4; }); await expect(page.locator('#petChip')).toHaveClass(/down/); await shot(page, 'fainted'); await expect(page.locator('#petChip')).toHaveCount(0, { timeout: 150_000 }); expect(await D(page, (D) => D.game.P.pet)).toBeNull();
