@@ -1,5 +1,5 @@
 /* Building permits (phase 2 split from main.ts, code moved verbatim): painting the ground, planting and clearing trees, the shovel, permit mode and the town hall's permit counter. Painted cells and tree edits live on game (gOv, treeEd); the two highlight meshes (pathHL, pathX) are built in main.ts once the scene exists. */
-import { deskHello, deskName, deskSays, deskThings, deskOpen } from '../ui/desk';
+import { deskName, deskSays, deskThings, deskOpen } from '../ui/desk';
 import { tradeOf } from '../core/villagers';
 import { shopFor, shopsToBuild } from '../town/village';
 import { signFor } from '../area/shops';
@@ -156,7 +156,7 @@ export function pmMove(e: PointerEvent){const g=gp(e);if(e.pointerType==='mouse'
 export function pmUp(e: any){const d=pm.drag;pm.drag=null;if(e.type==='pointercancel'||d.op)return;pmStart(d,gp(e))}
 /* the town hall menu */
 export function openTown(){if(!isIslander()){toast('Only islanders can use the town hall. Ask the mayor at a town meeting!');return}twView('twMain');deskOpen();openModal('mTown');doorSound()}
-export function twView(v: string){for(const id of['twMain','twPerm','twCons','twVil'])$('#'+id).classList.toggle('hide',id!==v);$('#twTitle').textContent=deskName(v==='twPerm'?'Building Permits':v==='twCons'?'New Constructions':v==='twVil'?'Villagers':'Town Hall');if(v==='twMain')deskSays(deskHello());if(v==='twVil')renderVillagers();if(v==='twPerm')renderPermits();if(v==='twCons')renderCons()}
+export function twView(v: string){for(const id of['twMain','twPerm','twCons','twVil'])$('#'+id).classList.toggle('hide',id!==v);$('#twTitle').textContent=deskName(v==='twPerm'?'Building Permits':v==='twCons'?'New Constructions':v==='twVil'?'Villagers':'Town Hall');if(v==='twMain')deskSays('What can I do for you?');if(v==='twVil')renderVillagers();if(v==='twPerm')renderPermits();if(v==='twCons')renderCons()}
 export function renderCons(){const mayor=roleOf(myId())==='mayor',inv=game.P.inv,npc=game.civic.npc||{};
  deskThings('twCons',[...shopsToBuild().map(v=>({k:'shop:'+v.id,pic:ICON.house,name:signFor(tradeOf(v.job)!,v.name),about:`${v.name}'s shop. Pick a style as you place it.`,held:shopFor()===v.id&&inv.includes('vilshop')})),
   {k:'house',pic:ICON.house,name:'Home',about:'One for each islander.',done:!!myMember().house,held:inv.includes('house')},

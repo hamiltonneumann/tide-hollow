@@ -135,7 +135,7 @@ function* others(): Iterable<any> {
  *  shot is over your shoulder. Gives back what puts them all back. */
 export function clearShot(): () => void {
   if (k < .5 || !who || !shot || !game.me) return () => {}; const gone: any[] = [], c = stage.cam.position, hide = (g: any) => { if (g && g.visible) { g.visible = false; gone.push(g); } };
-  if (!shot.shot.both && who.c !== game.me.c) hide(game.me.c.g);
+  if (!shot.shot.both) hide(game.me.c.g);
   const dx = H.x - c.x, dz = H.z - c.z, L = Math.hypot(dx, dz) || 1;
   for (const g of others()) {
     if (g === who.c.g) continue; const gx = g.position.x - c.x, gz = g.position.z - c.z, f = (gx * dx + gz * dz) / L; if (Math.hypot(gx, gz) < 1.3 || (f > 0 && f < L + .4 && Math.abs(gx * dz - gz * dx) / L < .9)) hide(g);

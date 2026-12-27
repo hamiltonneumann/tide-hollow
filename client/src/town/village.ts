@@ -18,7 +18,7 @@ import { AREA, type LiveNpc } from '../area/state';
 import type { AreaNpc } from '../area/doc';
 import { animChar, buildChar } from '../entities/character';
 import { dropChar, slimChar } from '../entities/slim';
-import { turnTo } from '../entities/thomas';
+import { buildCat, turnTo } from '../entities/thomas';
 import { toast } from '../entities/critters';
 import { sayOver } from '../ui/chat';
 import { groundY, HALLR, ROOM, SHOPR } from '../world/terrain';
@@ -79,12 +79,16 @@ export const postsOpen = (): Post[] => POSTS.filter(postOpen);
 /** What the action button says at the counter. */
 export const keeperLabel = (): string => { const p = postHere(); return (p ? POST[p].label : 'trade with {n}').replace('{n}', keeper?.d.name || ''); };
 const voice = (n: LiveNpc) => ({ id: n.id, name: n.d.name, app: n.d.app, c: n.c, pos: n.pos });
+/** Thomas minds the town hall until somebody has the job, and while they're out with you (hamilton 2026-12-27). He's still about the
+ *  island for everyone else: this one is only at the desk while you're in. Not during a meeting: he has a seat there. */
+const THOMAS: Villager = { id: 'thomas', name: 'Thomas', app: { topC: '#2ec4b6' }, s: 1, pers: '', by: '', h: 0, idle: 0, met: {} };
+const THOMAS_HELLO = ['Welcome to the town hall! I only napped on a few of the permits.', 'Need something built? You\'ve come to the right cat.'];
 /** Whoever has the post comes to the counter while you're in, and goes if they lose it, move away or are out with you. */
 function staffPost(dt: number): void {
-  const p = postHere(), v = p && Object.values(folk()).find(q => q.job === p && !isHired(q.id)) || null;
+  const p = postHere(), v = p && Object.values(folk()).find(q => q.job === p && !isHired(q.id)) || (p === 'hall' && !game.hall ? THOMAS : null);
   if (keeper && keeper.id !== v?.id) shutOff(keeper); if (!p || !v) return;
   if (!keeper) { const s = POST[p].at(); stand(v, { i: v.id, x: s.x, z: s.z, r: 0, y: .42 / v.s, name: v.name, app: v.app, say: [], act: 'stand', rad: 0, gift: '', size: v.s }); // on a step, so you can see them over the counter
-    keeper!.yaw = s.yaw; if (!game.hall) greet(WORK_LINES[p].hello); }
+    keeper!.yaw = s.yaw; if (!game.hall) greet(v === THOMAS ? THOMAS_HELLO : WORK_LINES[p].hello); }
   const n = keeper!, me = game.me!, near = !game.hall && Math.hypot(n.pos.x - me.pos.x, n.pos.z - me.pos.z) < 5;
   n.yaw = turnTo(n.yaw, near ? Math.atan2(me.pos.x - n.pos.x, me.pos.z - n.pos.z) : POST[p].at().yaw, dt * 6); n.c.g.rotation.y = n.yaw; animChar(n.c, dt, false, 0);
 }
@@ -97,7 +101,7 @@ export function openUp(h: Building): void {
 }
 /** Puts a worker behind their counter. */
 function stand(v: Villager, d: AreaNpc): void {
-  const c = slimChar(buildChar(v.app, v.name)), pos = new THREE.Vector3(d.x, groundY(d.x, d.z) + (d.y || 0), d.z); c.g.scale.setScalar(v.s); c.g.position.copy(pos); scene.add(c.g); handThem(c, d);
+  const c = v === THOMAS ? buildCat() : slimChar(buildChar(v.app, v.name)), pos = new THREE.Vector3(d.x, groundY(d.x, d.z) + (d.y || 0), d.z); c.g.scale.setScalar(v.s); c.g.position.copy(pos); scene.add(c.g); handThem(c, d);
   const pose = () => { if (d.act !== 'stand') c.emote = { k: d.act, t: 0 }; }; pose();
   const col = { x: d.x, z: d.z, r: .32 * v.s, cat: true }; game.colliders.push(col);
   keeper = { id: v.id, sig: '', kind: 'npc', g: c.g, x: d.x, z: d.z, r: 9, d, c, pos, yaw: 0, sit: null, talk: 0, col, pose, seat: () => {}, gone: () => { dropChar(c); const i = game.colliders.indexOf(col); if (i >= 0) game.colliders.splice(i, 1); } };
@@ -108,7 +112,7 @@ function shut(): void { if (keeper) { workTick(keeper, 0, false, 99); keeper.gon
 export function villageTick(dt: number): void {
   if (AREA.on) return; const me = game.me;
   if (!game.indoor) { if (keeper) shutOff(keeper); for (const id in game.npcHouses) { const h = game.npcHouses[id]; if (h.shop && me && Math.hypot(h.x - me.pos.x, h.z - me.pos.z) < 40) catalogue()[SHOPS[h.trade!].k].tick?.(h.g, game.T); } return; }
-  if (!game.indoor.h?.shop) { staffPost(dt); deskTick(dt); return; } roomMoves(game.T); const n = keeper; if (!n || !me) return;
+  if (!game.indoor.h?.shop) { staffPost(dt); deskTick(); return; } roomMoves(game.T); const n = keeper; if (!n || !me) return;
   if (isHired(n.id)) { shutOff(n); return; }
   const d = Math.hypot(n.pos.x - me.pos.x, n.pos.z - me.pos.z), busy = n.d.act !== 'stand' && d > 3.2;
   if (!busy) n.c.emote = null; else if (!n.c.emote) n.pose(); // they look up from their work when you come to the counter
