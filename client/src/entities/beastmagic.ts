@@ -2,7 +2,7 @@
 // Grumbolt's shockwave. Every screen draws them, and each player checks them against themselves.
 import * as THREE from 'three';
 import { game } from '../core/state';
-import { BOLT, CLOUD } from '../core/beasts';
+import { BOLT, CLOUD, spell } from '../core/beasts';
 import { clamp } from '../core/util';
 import { scene } from '../render/scene';
 import { SPH } from '../render/materials';
@@ -25,15 +25,17 @@ export function cloud(x: number, z: number, r: number): void {
   for (let i = 0; i < 20; i++) { const a = i * 2.4, d = r * Math.sqrt((i + .5) / 20) * .9, o = new THREE.Mesh(SPH, m[i % 2]); o.position.set(Math.sin(a) * d, .3 + i % 4 * .3, Math.cos(a) * d); o.scale.setScalar(.38 + i % 3 * .12); o.renderOrder = 4; g.add(o); }
   scene.add(g); clouds.push({ g, x, z, r, t: 0, m }); puff(x, z, '#c8f06a', 14); sfx('pop', hear(x, z), .6);
 }
-let stars = 0;
+/** Seconds your head stays clear after being dizzy. */
+let stars = 0, clear = 0;
 function cloudTick(dt: number): void {
-  const me = game.me, ME = combat.ME;
+  const me = game.me, ME = combat.ME; let hit = false;
   for (let i = clouds.length - 1; i >= 0; i--) {
     const c = clouds[i], k = c.t / CLOUD.for; c.t += dt; const grow = .25 + .75 * Math.min(1, c.t / .3); c.g.scale.set(grow, grow * (1 + k * .3), grow); c.g.rotation.y += dt * .3; for (const m of c.m) m.opacity = .5 * Math.min(1, (1 - k) * 2.5);
-    if (me && visible() && c.t > .15 && k < .85 && Math.hypot(me.pos.x - c.x, me.pos.z - c.z) < c.r * grow && Math.abs(me.pos.y - c.g.position.y) < 2.5 && !inPeace(me.pos.x, me.pos.z)) { if (ME.dizzy <= 0) { popText('Dizzy!', me.pos.x, me.pos.y + 2.3, me.pos.z, 'alert'); sfx('hurt', .5, 1.5); } ME.dizzy = CLOUD.dizzy; }
+    if (me && visible() && c.t > .15 && k < .85 && Math.hypot(me.pos.x - c.x, me.pos.z - c.z) < c.r * grow && Math.abs(me.pos.y - c.g.position.y) < 2.5 && !inPeace(me.pos.x, me.pos.z)) hit = true;
     if (k >= 1) { scene.remove(c.g); for (const m of c.m) m.dispose(); clouds.splice(i, 1); }
   }
-  if (ME.dizzy > 0) { ME.dizzy = ME.ko > 0 ? 0 : ME.dizzy - dt; if (me && (stars -= dt) <= 0) { stars = .09; const a = performance.now() / 160; addPart(me.pos.x + Math.sin(a) * .45, me.pos.y + 1.85, me.pos.z + Math.cos(a) * .45, 0, .2, 0, .4, 0xffe27a, 1.1, true); } }
+  const was = ME.dizzy; [ME.dizzy, clear] = ME.ko > 0 ? [0, 0] : spell(was, clear, hit, CLOUD.dizzy, CLOUD.clear, dt); if (me && was <= 0 && ME.dizzy > 0) { popText('Dizzy!', me.pos.x, me.pos.y + 2.3, me.pos.z, 'alert'); sfx('hurt', .5, 1.5); }
+  if (ME.dizzy > 0) { if (me && (stars -= dt) <= 0) { stars = .09; const a = performance.now() / 160; addPart(me.pos.x + Math.sin(a) * .45, me.pos.y + 1.85, me.pos.z + Math.cos(a) * .45, 0, .2, 0, .4, 0xffe27a, 1.1, true); } }
 }
 
 /* ---------- magic: it can be hit back ---------- */
@@ -84,4 +86,4 @@ function waveTick(dt: number): void {
 }
 
 export function magicTick(dt: number): void { cloudTick(dt); boltTick(dt); waveTick(dt); bossTick(dt); }
-export function clearMagic(): void { for (const c of clouds) scene.remove(c.g); for (const b of bolts) scene.remove(b.g); for (const w of waves) scene.remove(w.m); clouds.length = bolts.length = waves.length = 0; combat.ME.dizzy = 0; clearBosses(); }
+export function clearMagic(): void { for (const c of clouds) scene.remove(c.g); for (const b of bolts) scene.remove(b.g); for (const w of waves) scene.remove(w.m); clouds.length = bolts.length = waves.length = 0; combat.ME.dizzy = clear = 0; clearBosses(); }
