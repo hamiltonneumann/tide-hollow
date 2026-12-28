@@ -33,7 +33,8 @@ import { civicGround, isPermit } from '../world/permits';
    The last island you played is kept on this phone (th_town: seed, homes, town hall, dock, ground, trees, fence, objects),
    so the menu shows YOUR town straight away, with no network. */
 export function cacheTown(){if(!game.island||AREA.on||game.island.title||game.island.code==='DEMO'||game.mode==='title'||game.indoor)return;
- try{store.set('th_town',{v:1,code:game.island.code,name:game.island.name,seed:game.island.seed,owner:roles.owner,members:Object.values(roles.members||{}),civic:{...game.civic,notes:[],ground:civicGround(),trees:game.treeEd,fence:Object.fromEntries(game.fenceMap)},at:Date.now()})}catch(e){}}
+ try{const tw={v:1,code:game.island.code,name:game.island.name,seed:game.island.seed,owner:roles.owner,members:Object.values(roles.members||{}),civic:{...game.civic,notes:[],ground:civicGround(),trees:game.treeEd,fence:Object.fromEntries(game.fenceMap)},at:Date.now()};store.set('th_town',tw);
+  /* and the last few, for their pictures on the sea chart */const all=store.get<Record<string,any>>('th_towns',{})||{};all[tw.code]=tw;const keep=Object.values(all).sort((a,b)=>b.at-a.at).slice(0,4);store.trySet('th_towns',Object.fromEntries(keep.map(t=>[t.code,t])))}catch(e){}}
 setInterval(()=>{if(game.mode==='play')cacheTown()},20000);
 export function loadTitleTown(){const tw=store.get<any>('th_town',null);if(!tw||tw.seed==null)return false;
  try{loadIsland({code:tw.code,name:tw.name,seed:tw.seed,items:[],title:true},true);setRoles(tw.owner,tw.members||[]);setCivic(tw.civic||{});return true}catch(e){console.warn('title town',e);return false}}

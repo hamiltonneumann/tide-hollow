@@ -181,8 +181,20 @@ textarea{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background
 #signs #bPlay{min-height:72px!important;border-radius:22px}#bPlay svg{width:36px;height:36px}#bPlay span{display:block;overflow:hidden}#bPlay b{display:block;font-size:25px;line-height:1.05;overflow:hidden;text-overflow:ellipsis}#bPlay small{display:block;font-size:14px;line-height:1.2;text-shadow:none}
 #bMe{position:absolute;right:max(22px,var(--sr));top:max(14px,var(--st));height:46px;display:flex;align-items:center;gap:8px;padding:0 14px 0 4px;border:3px solid var(--ink);border-radius:26px;background:var(--cream);box-shadow:0 2px 0 var(--ink);font-weight:800}#bMe:active{transform:translateY(1px);box-shadow:0 1px 0 var(--ink)}#bMe img{width:34px;height:34px;border-radius:50%;border:2.5px solid var(--ink);background:#9fe0f2;object-fit:cover}#bMe svg{display:none;width:34px;height:34px;padding:3px;border-radius:50%;border:2.5px solid var(--ink);background:#9fe0f2}#bMe.noface img{display:none}#bMe.noface svg{display:block}
 #tcard{width:min(380px,calc(var(--gw)*.46));padding:16px;display:grid;gap:10px;max-height:calc(100% - 92px);overflow:auto}
+/* My islands: the sea chart */
+#title.has #bNew,#title.has #bJoin,#title.has #bMaker,#title.charted #logo{display:none}
+#recentWrap{position:absolute;inset:0;background:#2fb3bd;overflow:hidden}#cSea{position:absolute;inset:0;width:100%;height:100%}#cRose{position:absolute;left:50%;top:max(10px,var(--st));width:64px;height:64px;transform:translateX(-50%)}
+#cHead{position:absolute;left:max(16px,var(--sl));top:max(14px,var(--st));display:flex;align-items:center;gap:12px}#cHead .round{position:static;width:46px;height:46px;flex:none;display:grid;place-items:center;padding:0}#cHead .round svg{width:24px;height:24px}#cHead h2{margin:0;font-size:clamp(28px,calc(var(--gw)*.042),50px);line-height:1;color:#fff;text-shadow:0 3px 0 var(--ink);-webkit-text-stroke:5px var(--ink);paint-order:stroke fill}
+#cShip{position:absolute;pointer-events:none;translate:-50% -50%;animation:cbob 3.6s ease-in-out infinite}@keyframes cbob{50%{transform:translateY(-4px) rotate(1.5deg)}}
+.recent .isle{position:absolute;transform:translate(-50%,-50%);cursor:pointer}.isle canvas{display:block;width:100%}.itag{position:absolute;width:max-content;left:50%;top:76%;transform:translateX(-50%);display:flex;gap:6px}
+.recent .itag button{flex:none;min-height:44px;align-items:center;gap:8px;background:var(--cream);border-radius:14px;padding:4px 12px;box-shadow:0 2px 0 var(--ink);font-size:16px;font-weight:800}.recent .itag span{max-width:calc(var(--gw)*.12);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.recent .itag .live{display:flex;align-items:center;gap:5px;opacity:1;font-size:13px;white-space:nowrap}.itag .live:before{content:"";width:9px;height:9px;border-radius:50%;border:2px solid var(--ink);background:#cfc4bb}.itag .live.on:before{background:var(--leaf)}
+.recent .itag [data-code]{display:grid;gap:0;text-align:center;line-height:1.1;justify-items:center}.recent .itag .live{font-size:12px}.recent .big .itag{top:82%}.recent .itag [data-code].rowing{align-content:center}.recent .big [data-code]{grid-template-columns:auto auto;column-gap:10px;justify-items:start;background:var(--coral);color:#fff;font-size:20px;border-radius:18px;min-height:56px;padding:4px 16px;text-shadow:0 2px 0 rgba(58,35,66,.35)}.recent .big span{max-width:calc(var(--gw)*.2)}.big [data-code] svg{grid-row:1/3;width:28px;height:28px;flex:none}.recent .big .live{text-shadow:none}
+.recent .itag .idel{flex:none;width:44px;padding:0;background:#ff8fc8}.recent .itag .idel svg{width:20px;height:20px}.recent .big .idel{align-self:center}
+#cBar{position:absolute;right:max(22px,var(--sr));bottom:max(16px,var(--sb));display:flex;gap:10px}#cBar .btn{display:flex;align-items:center;gap:8px;min-height:46px;padding:4px 16px;font-size:16px;white-space:nowrap}#cBar .btn svg{width:20px;height:20px;flex:none}#cMaker{background-color:#9b6bd6}
+#title.carded #cBar{visibility:hidden}@media(max-width:760px){#cBar{gap:6px}#cBar .btn{font-size:14px;padding:4px 10px;gap:5px}.recent .itag button{font-size:14px;padding:4px 8px}.recent .big [data-code]{font-size:17px}}
 #tcard h3{margin:0;font-size:20px;line-height:1.1}
-.recent{display:grid;gap:6px}.irow{display:flex;gap:6px}.irow>[data-code]{flex:1;align-items:center}.recent small.live{font-weight:800;opacity:.75}.recent .idel{flex:0 0 44px;justify-content:center;align-items:center;padding:0;color:#1d1320;background:#ff8fc8;box-shadow:0 2px 0 var(--ink)}.recent .idel svg{width:24px;height:24px}.pedit.sm{display:inline-grid;width:26px;height:26px;margin-left:6px;vertical-align:middle}#pHomeForm{margin-top:4px}#pHomeIn{font-size:16px;width:160px;padding:6px 8px}.htag .hdel{background:#ff8fc8;color:#1d1320}.htag.vacant{background:#efe7f2;color:#6b5a72}.dwarn{background:#ffe3df;border:3px solid #d23b31;border-radius:12px;padding:8px 10px;color:#7a1d16;font-weight:700;line-height:1.3;margin-top:6px}
+.recent{display:grid;gap:6px}.recent small.live{font-weight:800;opacity:.75}.recent .idel{flex:0 0 44px;justify-content:center;align-items:center;padding:0;color:#1d1320;background:#ff8fc8;box-shadow:0 2px 0 var(--ink)}.recent .idel svg{width:24px;height:24px}.pedit.sm{display:inline-grid;width:26px;height:26px;margin-left:6px;vertical-align:middle}#pHomeForm{margin-top:4px}#pHomeIn{font-size:16px;width:160px;padding:6px 8px}.htag .hdel{background:#ff8fc8;color:#1d1320}.htag.vacant{background:#efe7f2;color:#6b5a72}.dwarn{background:#ffe3df;border:3px solid #d23b31;border-radius:12px;padding:8px 10px;color:#7a1d16;font-weight:700;line-height:1.3;margin-top:6px}
 .recent button{text-align:left;background:#fff;border:3px solid var(--ink);border-radius:12px;padding:6px 10px;font-weight:700;min-height:44px;display:flex;justify-content:space-between;gap:8px}
 .recent small{opacity:.7}
 .err{color:#d63a2c;font-weight:800;font-size:14px;min-height:0}
@@ -578,6 +590,18 @@ html.short .modal .card#rwCard{gap:9px;padding:10px 14px 12px}@media (max-width:
 
 <div id="title" class="hide">
   <div id="cut"></div>
+  <div id="recentWrap" class="hide" role="group" aria-label="My islands">
+    <svg id="cSea" aria-hidden="true"><defs><pattern id="cGrid" width="94" height="78" patternUnits="userSpaceOnUse"><path d="M94 0V78H0" fill="none" stroke="#fff7e8" stroke-width="1.5" opacity=".2"/></pattern><pattern id="cWave" width="260" height="170" patternUnits="userSpaceOnUse"><path d="M34 40q5-5 10 0t10 0M168 22q5-5 10 0t10 0M96 118q5-5 10 0t10 0M214 134q5-5 10 0t10 0" fill="none" stroke="#8fe3e2" stroke-width="3" stroke-linecap="round"/></pattern></defs><rect width="100%" height="100%" fill="url(#cGrid)"/><rect width="100%" height="100%" fill="url(#cWave)"/><path id="cRoute" fill="none" stroke="#fff7e8" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 13"/></svg>
+    <svg id="cRose" viewBox="-48 -48 96 96" aria-hidden="true"><circle r="34" fill="none" stroke="#fff7e8" stroke-width="2" opacity=".7"/><g stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><path d="M20-20L8.500 0 20 20 0 8.500-20 20-8.500 0-20-20 0-8.500z" fill="#ffc93c"/><path d="M0-44L6-6 44 0 6 6 0 44-6 6-44 0-6-6z" fill="#fff7e8"/></g></svg>
+    <div class="recent" id="recent"></div>
+    <img id="cShip" alt="">
+    <div id="cHead"><button id="cBack" class="round" type="button" data-back aria-label="Back to the menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2>My islands</h2></div>
+    <div id="cBar">
+      <button id="cNew" class="btn alt" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New island</button>
+      <button id="cMaker" class="btn hide" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3"/></svg>World maker</button>
+      <button id="cJoin" class="btn leaf" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/></svg>Join a friend</button>
+    </div>
+  </div>
   <div id="ver">v0.131.0</div>
   <div id="logo"><h1>Tidehollow</h1></div>
   <button id="bMe" class="hide" type="button" aria-label="Your account"><img id="meFace" alt=""><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8.5" r="4.5"/><path d="M3.5 21.5a8.5 7.5 0 0 1 17 0z"/></svg><span id="meName"></span></button>
@@ -589,10 +613,6 @@ html.short .modal .card#rwCard{gap:9px;padding:10px 14px 12px}@media (max-width:
     <button id="bMaker" class="btn hide" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3"/></svg>World maker</button>
   </nav>
   <div id="tcard" class="card hide">
-    <div id="recentWrap" class="hide">
-      <div class="acct"><h3>My islands</h3><button class="link" data-back>Close</button></div>
-      <div class="recent" id="recent"></div>
-    </div>
     <div id="tMe" class="hide">
       <div class="acct"><h3>Hi, <span id="acctName"></span>! <small class="muted" id="gid"></small></h3><button class="link" data-back>Close</button></div>
       <button class="btn ghost" id="bOut" type="button" style="width:100%">Sign out</button>

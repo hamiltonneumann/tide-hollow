@@ -27,6 +27,8 @@ export const view = {
   /** What the sun's shadows gather round instead of you (the ship, as it sails). */
   shade: null as null | { x: number; z: number },
   focus: null as null | { x: number; y: number; z: number },
+  /** The sea chart covers the menu: the world behind it isn't drawn. */
+  chart: false,
   /** Which way the outdoor camera faces, in radians (0 = the usual view, looking north). It follows the way you run. */
   yaw: 0,
   /** The frame your stick and keys are read in. While you hold a direction it eases smoothly round to the camera,

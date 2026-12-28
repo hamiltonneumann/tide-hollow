@@ -73,7 +73,7 @@ export async function loadPlaces(): Promise<void> { if (!NET.on) return; try { a
 function homeRow(): void { const b = $('#setHome'); b.classList.toggle('hide', !AREA.on); b.textContent = AREA.test ? 'Back to the maker' : 'Sail home'; }
 async function checkMaker(): Promise<void> {
   maker = false; if (NET.on && NET.token) try { maker = !!(await post('/api/maker/me')).maker; } catch { /* not a maker */ }
-  $('#bMaker').classList.toggle('hide', !maker);
+  $('#bMaker').classList.toggle('hide', !maker); $('#cMaker').classList.toggle('hide', !maker);
 }
 /** Opening the title screen: is this account a maker? */
 export function titleShown(): void { fade(false); going = false; AREA.bySea = false; void checkMaker(); void loadPlaces(); }
