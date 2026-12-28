@@ -1,6 +1,7 @@
 // Menus as big colour cards (hamilton 2026-12-27): treasures, fish, keys, mail, photos, friends and settings, in the look of the
 // traits window. Styles are under "colour cards" in index.html.
 import { ICON } from './icons';
+import { CHAT_ART } from '../core/emoteart';
 import { closeModals, openModal } from './modals';
 
 /** One card: what it stands for, its picture, its name and how many there are. */
@@ -12,7 +13,7 @@ const svg = (d: string): string => `<svg viewBox="0 0 32 32" fill="none" stroke=
 export const PICS: Record<string, string> = {
   mail: svg('<rect x="4" y="8" width="24" height="17" rx="3" fill="#fffaf0"/><path d="M5 10l11 9 11-9"/><circle cx="25" cy="8" r="4" fill="#ff5b6b"/>'),
   photos: ICON.camera,
-  chat: svg('<path d="M5 8a3 3 0 0 1 3-3h16a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H14l-6 5v-5a3 3 0 0 1-3-3z" fill="#7fdcff"/><path d="M11 11.500h10M11 16h6"/>'),
+  chat: CHAT_ART,
   friends: svg('<path d="M16 27C6 20 4 15 4 11.500 4 5 12 3.500 16 9.500 20 3.500 28 5 28 11.500 28 15 26 20 16 27z" fill="#ff7a90"/><path d="M9 11q.5-2 2.500-2.500" stroke="#fff"/>'),
   settings: svg('<path d="M13.600 3.500h4.800l.8 3.600 2.400 1.400 3.500-1.200 2.400 4.200-2.700 2.500v2.800l2.700 2.500-2.400 4.200-3.500-1.200-2.400 1.400-.8 3.600h-4.800l-.8-3.600-2.400-1.400-3.500 1.200-2.400-4.200 2.700-2.500v-2.800L4.500 11.500l2.400-4.200 3.500 1.200 2.400-1.400z" fill="#ffc93c"/><circle cx="16" cy="15.500" r="4.200" fill="#fff7e8"/>'),
   sound: svg('<path d="M5 12.500h5L17 6v20l-7-6.500H5z" fill="#ffc93c"/><path d="M21 12q3 4 0 8M25 9q5.500 7 0 14"/>'),
