@@ -25,7 +25,7 @@ export function deskOpen(): void { for (const i of $('twMain').querySelectorAll<
 export function deskTick(): void { const n = open() && clerk(); if (n) closeUp(n, { menu: open }); }
 
 /** In place of a locked building's picture. */
-const LOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M7 11V8a5 5 0 0 1 10 0v3"/><rect x="5" y="11" width="14" height="9" rx="2" fill="currentColor"/></svg>';
+const LOCK = '<svg viewBox="0 0 32 32" stroke-linejoin="round" stroke-linecap="round"><g fill="none"><path d="M10 15v-4.5a6 6 0 0 1 12 0V15" stroke="#8b8590" stroke-width="6.4"/><path d="M10 15v-4.5a6 6 0 0 1 12 0V15" stroke="#cfcad3" stroke-width="2.6"/></g><rect x="4.5" y="13.5" width="23" height="16" rx="5" fill="#cfcad3" stroke="#8b8590" stroke-width="2.2"/><circle cx="16" cy="20.4" r="2.3" fill="#8b8590"/><path d="M16 21v3.6" stroke="#8b8590" stroke-width="2.4"/></svg>';
 const shut = (t: Thing): boolean => !!t.lock && !t.held && !t.done;
 /** A page of things to take: tap one to hear about it, then take it. */
 export function deskThings(page: string, things: Thing[]): void {
