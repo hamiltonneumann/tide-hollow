@@ -62,6 +62,7 @@ import './entities/appearance';
 import './save/db';
 import './save/profile';
 import './render/scene';
+import './render/warm';
 import './core/viewport';
 import './entities/character';
 import './world/island';

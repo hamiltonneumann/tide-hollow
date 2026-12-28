@@ -29,7 +29,7 @@ const NEIGHBOUR = 2.6;
 const DROP = 'if(opacity<.995&&vFadeY>uFrom&&flB2(.5*gl_FragCoord.xy)*.25+flB2(gl_FragCoord.xy)+.03125>opacity)discard;';
 /** A copy of a material that can dissolve. Dots instead of blending, so the inside of a building never shows through its
     walls and ten bamboos in a row fade as well as one. Only what's above `from` goes. */
-function dotted(m: any, from: { value: number }): any {
+export function dotted(m: any, from: { value: number }): any {
   if (m.isShaderMaterial) { // the ink outline
     const f = m.clone(); f.uniforms = { ...m.uniforms, opacity: { value: 1 }, uFrom: from };
     f.vertexShader = 'varying float vFadeY;\n' + m.vertexShader.replace(/}\s*$/, 'vFadeY=(modelMatrix*vec4(position,1.)).y;}');
@@ -63,7 +63,14 @@ function begin(g: THREE.Object3D): Fade {
   });
   return { k: 0, to: 1, rest: 0, from, parts };
 }
-function end(f: Fade): void { for (const p of f.parts) { for (const q of p.ms) q.m.dispose(); p.o.material = p.m0; } }
+const held = new Set<any>();
+/** three.js throws a program away with the last material that uses it, and making it again for the next tree stops the game for a
+    frame or two. This keeps the ones a see-through copy was drawn with: there are only a few dozen, and every copy shares them. */
+export function holdPrograms(m: THREE.Material): void {
+  const all: Map<string, any> | undefined = (stage.R as any).properties.get(m).programs;
+  if (all) for (const p of all.values()) if (!held.has(p)) { held.add(p); p.usedTimes++; }
+}
+function end(f: Fade): void { for (const p of f.parts) { for (const q of p.ms) { holdPrograms(q.m); q.m.dispose(); } p.o.material = p.m0; } }
 function apply(f: Fade): void {
   const a = 1 - (1 - LO) * f.k * f.k * (3 - 2 * f.k);
   for (const p of f.parts) for (const { m, m0, op } of p.ms) { m.opacity = op * a; if (m.uniforms) m.uniforms.opacity.value = a; else if (m0.color) m.color.copy(m0.color); } // lamps and windows keep changing with the hour
