@@ -8,6 +8,7 @@ import { talkThomas } from './thomas';
 import { onFigure } from '../core/util';
 import { AREA, elsewhere } from '../area/state';
 import { npcs } from '../area/build';
+import { resting } from '../core/rest';
 import { homeSomeone, talkVillager, villagersHere } from '../town/villagers';
 import { keeperHere, serve } from '../town/village';
 import { talkTo } from '../area/play';
@@ -39,5 +40,5 @@ export function npcAt(g: { x: number; y: number }): { talk: () => void } | null 
   if (AREA.on) { const n = npcs.find(q => !elsewhere(q.d) && on(g, q.c, q.pos.x, q.pos.z)); if (n) return { talk: () => talkTo(n) }; return onFours(g); }
   { const n = keeperHere(); if (n && on(g, n.c, n.pos.x, n.pos.z)) return { talk: serve }; }
   if (game.P.eq !== 'camera') for (const w of villagersHere()) if (on(g, w.c, w.pos.x, w.pos.z)) return { talk: () => talkVillager(w) };
-  return th && !(th.flee > 0) && on(g, th.c, th.pos.x, th.pos.z) ? { talk: talkThomas } : onFours(g);
+  return th && !(th.flee > 0) && !resting(th.c) && on(g, th.c, th.pos.x, th.pos.z) ? { talk: talkThomas } : onFours(g);
 }

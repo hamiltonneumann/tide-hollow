@@ -43,6 +43,7 @@ import { dropChar, slimChar } from './slim';
 import { poleOf } from '../core/fish';
 import { pace, RUN, SWIM } from '../core/pace';
 import { getOut, rideAct, rideMe, riding } from '../area/boats';
+import { justTalked, resting } from '../core/rest';
 import { talkVillager, villagerNear } from '../town/villagers';
 import { keeperLabel, keeperNear, noBanker, serve } from '../town/village';
 import { areaTarget, areaAct } from '../area/play';
@@ -132,7 +133,7 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
  if(!game.indoor&&!(isPermit(game.P.eq)&&!game.hp)){/* doors win over a chat (hamilton): no talking to Thomas by accident on the doorstep */
   if(game.townhall&&atHallDoor(game.me!.pos)){target=game.townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
   const d=homeDoorNear();if(d){target={door:true,h:d};act.textContent=k+(d.shop?'enter '+d.lab.textContent:isPublic(d.npc)?'enter '+npcInfo(d.npc).what:'enter home');act.classList.remove('hide');return}}
- if(game.thomas&&!(game.thomas.flee>0)&&Math.hypot(game.thomas.pos.x-game.me!.pos.x,game.thomas.pos.z-game.me!.pos.z)<2.4){target=game.thomas;act.textContent=k+'talk to Thomas';act.classList.remove('hide');return}
+ if(game.thomas&&!(game.thomas.flee>0)&&!resting(game.thomas.c)&&Math.hypot(game.thomas.pos.x-game.me!.pos.x,game.thomas.pos.z-game.me!.pos.z)<2.4){target=game.thomas;act.textContent=k+'talk to Thomas';act.classList.remove('hide');return}
  if(isPermit(game.P.eq)&&!game.hp){const q=PERMIT[game.P.eq!],c=pathCell(),st: any=permitAt(q,c);target={pathTile:true,nohit:true,c,has:!!st.has,why:st.why||''};act.textContent=st.has?k+(q.sh?'dig up':'remove'):st.why?st.why:k+(q.tr?'plant':'place');act.classList.toggle('hide',game.touchMode);return}/* phones tap the ground itself */
  if(game.townhall&&atHallDoor(game.me!.pos)){target=game.townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
  if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me!.pos.x-(HALLR.x-HALLR.W/2+1.1),game.me!.pos.z-(HALLR.z+HALL_BOARD_Z))<1.9){target={board:true,nohit:true};act.textContent=k+'notice board';act.classList.remove('hide');return}
@@ -155,6 +156,7 @@ $('#act').addEventListener('click',()=>doAction());
 export function shakeTree(t: any){t.shake=.6}
 export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;if(missionOn()){talkThomas();return}if(game.hall)return;if(game.hp){hpConfirm();return}if(game.mapOpen){closeMap();return}if(riding()){rideAct();return}
  if(target&&target.revive){revive();return}/* first of all, even with enemies about: there isn't long */
+ if(justTalked())return;
  if(ghostWhack())return;
  if(swordAction(!!(target&&(target.area||target.find||target.dig||target.vil||target.wild||!target.nohit&&!target.sign&&(target.cat||target.door||target.townhall||target.mail||target.seat||target.stand||target.board||target.desk||target.bank||target.stall!==undefined)))))return;/* sword out: the action button swings it */
  if(target&&target.find){pickFindUp(target.find);return}

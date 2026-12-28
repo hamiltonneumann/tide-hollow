@@ -1,4 +1,5 @@
 /* Thomas, the island cat (phase 2 split from main.ts, code moved verbatim). */
+import { restNow } from '../core/rest';
 import { dropChar, slimChar } from './slim';
 import * as THREE from 'three';
 import { view } from '../camera/view';
@@ -189,7 +190,7 @@ const lessonPages=()=>[{t:'What a town hall! Now let\'s practise building.',face
 function giveDock(){if(freeSlot()<0)toast('Your pockets are full. Make room, then ask Thomas for the dock');else giveThomas(['dock'])}
 const dockPages=(first: string)=>[{t:first,face:'wow'},{t:'There\'s a ship out at sea with nowhere to land. Without a dock, nobody can go exploring!',face:'worry'},{t:'Here, I\'ve got everything you need. It\'s in your pockets now.',then:giveDock,face:'happy'},{t:'Take it to the beach and hold it. Point it out to sea, then build it!',face:'wink'}];
 export function talkThomas(){if(game.thomas!.talk>0&&!$('#bubble').classList.contains('hide')&&game.thomas!.pages&&game.thomas!.pages.length){sayPages(game.thomas!.pages);return}
- if(game.thomas!.talk>0&&!$('#bubble').classList.contains('hide')){game.thomas!.talk=0;game.thomas!.pages=null;$('#bubble').classList.add('hide');return}/* action again ends the chat */
+ if(game.thomas!.talk>0&&!$('#bubble').classList.contains('hide')){game.thomas!.talk=0;game.thomas!.pages=null;$('#bubble').classList.add('hide');restNow(game.thomas!.c);return}/* action again ends the chat */
  let sticky=false;const nm=(game.P.username||'').trim()||'friend',sorry=game.thomas!.chasedMe&&Date.now()-game.thomas!.chasedMe<300000,now=performance.now();let line;
  game.thomas!.pages=null;stopEmote();thFace('n');game.me!.yaw=Math.atan2(game.thomas!.pos.x-game.me!.pos.x,game.thomas!.pos.z-game.me!.pos.z);game.thomas!.talkYaw=Math.atan2(game.me!.pos.x-game.thomas!.pos.x,game.me!.pos.z-game.thomas!.pos.z);
  if(sorry){line=CAREFUL[Math.floor(Math.random()*CAREFUL.length)];game.thomas!.chasedMe=0}
