@@ -26,8 +26,8 @@ test('your house: decorating it with what you have unlocked', async ({ browser }
   // finished: it's saved, and it's there after coming back
   await page.locator('[data-do="done"]').click(); await expect(deco).toBeHidden(); await page.waitForTimeout(800); await shot(page, 'done'); expect(await D(page, (D) => D.game.paused)).toBe(false); await page.reload(); await expect.poll(() => layout().catch(() => ''), { timeout: 90_000 }).toBe('["bed","chest","nightstand","rug"]');
   // everything open: every single thing can be put in the room, and every wall and floor
-  await page.locator('#bPlay').click(); await arrive(page); await D(page, (D) => { const P = D.game.P; P.level = 31; P.beat = ['takeda', 'blackfin', 'king', 'diablo', 'saltbeard', 'silkmaw', 'hollow']; P.worlds = ['s2', 'c2', 'w2', 'p2', 'f2']; P.life = { friends: 20, finds: 200, fish: 60, chests: 30 }; P.petsMade = 5; }); await goIn(); await page.locator('#bDeco').click({ timeout: 60_000 });
-  for (const k of ['lv', 'boss', 'world', 'friends', 'pets', 'got']) {
+  await page.locator('#bPlay').click(); await arrive(page); await D(page, (D) => { const P = D.game.P; P.level = 31; P.beat = ['takeda', 'blackfin', 'king', 'diablo', 'saltbeard', 'silkmaw', 'hollow']; P.worlds = ['s2', 'c2', 'w2', 'p2', 'f2']; P.life = { friends: 20, finds: 200, fish: 60, chests: 30, boatwins: 10, footwins: 10 }; P.races = { lagoon: { t: 50, wins: 10 }, sakura: { t: 40, wins: 10 } }; P.petsMade = 5; }); await goIn(); await page.locator('#bDeco').click({ timeout: 60_000 });
+  for (const k of ['lv', 'boss', 'world', 'friends', 'pets', 'got', 'race']) {
     await tab(k); await expect(page.locator('.dcGrid .shut')).toHaveCount(0); await page.waitForTimeout(1500); await shot(page, 'page-' + k); const all = await page.locator('[data-ware]').evaluateAll(b => b.map(q => (q as HTMLElement).dataset.ware!));
     for (const q of all) { await ware(q).click(); await expect(page.locator('.dcTools')).toBeVisible(); await page.locator('[data-do="away"]').click(); }
   }

@@ -246,3 +246,4 @@ function hudTick(dt: number): void {
   if (count <= 0 && !me.done) { lost = me.off > R!.wide ? lost + .1 : 0; if (lost > .5) big('Back to the arrows!', 'warn'); else if (shown.startsWith('Back')) big(''); }
 }
 if (location.search.includes('debug')) (window as any).thRace = { get me() { return me; }, get all() { return all; }, get T() { return T; }, get R() { return R; }, get clock() { return clock; }, get total() { return total; }, get block() { return block; }, startRace, askRace };
+if (location.search.includes('debug')) (window as any).thRaceBoard = () => AREA.doc && raceIn(AREA.doc.name)?.board;
