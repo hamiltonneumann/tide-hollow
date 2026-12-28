@@ -11,7 +11,8 @@ test('A tree in front of you turns see-through without a freeze', async ({ brows
   const trees = await D(page, (D) => [D.game.trees.findIndex((t: any) => t.lod), D.game.trees.findIndex((t: any) => !t.lod)].filter((i: number) => i >= 0)); expect(trees.length).toBeGreaterThan(0);
   for (const i of [...trees, ...trees]) {
     await expect(async () => { await D(page, (D, i) => { const t = D.game.trees[i], m = D.game.me, c = D.cam.position, d = Math.hypot(m.pos.x - c.x, m.pos.z - c.z) || 1; m.pos.x = t.x + (m.pos.x - c.x) / d * 1.6; m.pos.z = t.z + (m.pos.z - c.z) / d * 1.6; m.wx = m.wz = 0; }, i); await expect.poll(() => faded(i), { timeout: 6000 }).toBeGreaterThan(0); }).toPass({ timeout: 90_000 });
-    await D(page, (D) => { D.game.me.pos.x = 0; D.game.me.pos.z = 0; }); await expect.poll(() => faded(i), { timeout: 60_000 }).toBe(0);
+    // and out to where it's 10 steps ahead: the middle of the island won't do, because this tree may stand right there
+    await D(page, (D, i) => { const t = D.game.trees[i], m = D.game.me, c = D.cam.position, d = Math.hypot(m.pos.x - c.x, m.pos.z - c.z) || 1, x = t.x - (m.pos.x - c.x) / d * 10, z = t.z - (m.pos.z - c.z) / d * 10; m.pos.x = x; m.pos.z = z; m.wx = m.wz = 0; }, i); await expect.poll(() => faded(i), { timeout: 60_000 }).toBe(0);
   }
   expect(await page.evaluate(() => (window as any).__made)).toBe(0); expect(errors).toEqual([]); await ctx.close();
 });
