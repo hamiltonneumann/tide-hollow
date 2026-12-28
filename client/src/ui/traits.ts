@@ -10,6 +10,7 @@ import { renderHUD } from '../net/party';
 import { tapSound } from '../audio/sound';
 import { toast } from '../entities/critters';
 import { HOLD_MS } from './hold';
+import { roomFor } from './room';
 import { nextPerk, perkOf, PERK_EVERY, rankAt } from '../core/perks';
 import { swordStats } from '../entities/combat';
 import { need, shownLv } from '../save/profile';
@@ -59,14 +60,20 @@ function toward(v: number,s: number){const nx=nextPerk(v);if(!nx)return'<i style
 function cardOf(t: typeof TRAITS[number],free: number){const v=tr(t.k),s=stage[t.k]|0;
  return`<div class="trCard${sel===t.k?' on':''}${s?' up':''}" data-card="${t.k}" style="--c:${t.c}"><button class="trSel" type="button" aria-pressed="${sel===t.k}" aria-label="${t.name}, ${pts(v+s)}"><span class="trIc">${t.icon}</span><b>${t.name}</b><span class="trBar">${toward(v,s)}</span></button>`+
   `<div class="trPm"><button class="trSub" type="button" data-sub="${t.k}" ${s?'':'disabled'} aria-label="Take a point back from ${t.name}">${MINUS}</button><u>${v+s}</u><button class="trAdd" type="button" data-add="${t.k}" ${free>0?'':'disabled'} aria-label="Add a point to ${t.name}">${PLUS}</button></div></div>`}
+/** Points at which a trait has the most to say: with no perk yet, and with each rank of it. */
+const LONGEST=[4,9,14,15];
+/** What every trait could say in the two columns along the bottom. Out of sight, it keeps the window one size whichever card you pick. */
+const stripRoom=()=>TRAITS.map(t=>{const p=perkOf(t.k),b=clsBonus(t.k),em=b?`<em>+${b} from your ${classOf(game.P.cls)!.name} class</em>`:'',gh=(cls: string,h: string)=>`<div class="${cls} trRoom" aria-hidden="true">${h}</div>`;
+ return LONGEST.map(n=>{const r=rankAt(n),nx=nextPerk(n);return gh('trL',`<small>You have</small><b>${t.now(n,n)}</b>${r?`<p>${PERK_PIC[t.k]}<span><b>${p.n} ${r}:</b> ${p.d[r-1]}</span></p>`:''}${em}`)+
+  gh('trR',`<small>Next point</small><b>${t.now(n+1,n+1)}</b>${nx?`<p>${PERK_PIC[t.k]}<span><b>${p.n} ${nx.rank} at ${nx.at}:</b> ${p.d[nx.rank-1]}</span></p>`:''}`)}).join('')}).join('');
 /** Along the bottom, for the card you picked: what you have, and what more points will earn you. */
 function strip(){const t=TRAITS.find(q=>q.k===sel)!,v=tr(t.k),s=stage[t.k]|0,p=perkOf(t.k),r=rankAt(v+s),nx=nextPerk(v+s),b=clsBonus(t.k);
- return`<div class="trHave"><small>${s?`With ${pts(s)} more`:'You have'}</small><b>${t.now(v+s,s)}</b>${r?`<p class="${r>rankAt(v)?'new':''}">${PERK_PIC[t.k]}<span><b>${p.n}${r>1?' '+r:''}:</b> ${p.d[r-1]}</span></p>`:''}${b?`<em>+${b} from your ${classOf(game.P.cls)!.name} class</em>`:''}</div>`+
-  `<div class="trNext"><small>Next point</small><b>${t.now(v+s+1,s+1)}</b>${nx?`<p>${PERK_PIC[t.k]}<span><b>${nx.rank>1?`${p.n} ${nx.rank}`:p.n} at ${nx.at}:</b> ${p.d[nx.rank-1]}</span></p>`:''}</div>`}
-function render(){const el=$('#pTr'),n=staged(),free=spFree()-n,P=game.P,xp=Math.max(0,Math.min(100,P.xp/need(P.level)*100)),go=mode==='guard';
- el.innerHTML=`<div class="trHead"><img alt="" src="${headPic(P.app)}"><h2>Level ${shownLv(P.level)}</h2><span class="trXp" role="img" aria-label="${Math.floor(xp)}% of the way to the next level"><i style="width:${xp}%"></i></span><button class="trRw" type="button" data-tr="rewards">${GIFT}<span>Rewards</span>${rewardsNew()?'<i class="nb"></i>':''}</button><span class="trLeft${free>0?'':' none'}"><b>${free}</b> ${free===1?'point':'points'} left</span></div>`+
+ return`<div class="trHave trL"><small>${s?`With ${pts(s)} more`:'You have'}</small><b>${t.now(v+s,s)}</b>${r?`<p class="${r>rankAt(v)?'new':''}">${PERK_PIC[t.k]}<span><b>${p.n}${r>1?' '+r:''}:</b> ${p.d[r-1]}</span></p>`:''}${b?`<em>+${b} from your ${classOf(game.P.cls)!.name} class</em>`:''}</div>`+
+  `<div class="trNext trR"><small>Next point</small><b>${t.now(v+s+1,s+1)}</b>${nx?`<p>${PERK_PIC[t.k]}<span><b>${nx.rank>1?`${p.n} ${nx.rank}`:p.n} at ${nx.at}:</b> ${p.d[nx.rank-1]}</span></p>`:''}</div>`}
+function render(){const el=$('#pTr'),n=staged(),free=spFree()-n,P=game.P,xp=Math.max(0,Math.min(100,P.xp/need(P.level)*100)),go=mode==='guard',most=String(Math.max(1,P.level-1)).replace(/\d/g,'0');/* as wide as all your points would be */
+ el.innerHTML=`<div class="trHead"><img alt="" src="${headPic(P.app)}"><h2>Level ${shownLv(P.level)}</h2><span class="trXp" role="img" aria-label="${Math.floor(xp)}% of the way to the next level"><i style="width:${xp}%"></i></span><button class="trRw" type="button" data-tr="rewards">${GIFT}<span>Rewards</span>${rewardsNew()?'<i class="nb"></i>':''}</button><span class="trLeft room${free>0?'':' none'}"><span><b>${free}</b> ${free===1?'point':'points'} left</span>${roomFor([most+' points left'])}</span></div>`+
   `<div class="trCards">${TRAITS.map(t=>cardOf(t,free)).join('')}</div>`+
-  `<div class="trFoot">${strip()}<div class="trDo"><button class="btn ${go?'trGo':'sun'} trHold" type="button" data-tr="spend" ${n?'':'disabled'} aria-label="Hold to spend ${pts(n)}"><span>${n?'Hold to spend '+n:'Spend'}</span></button><button class="btn ghost" type="button" data-tr="${go?'discard':'back'}">${go?'Discard':'Back'}</button></div></div>`;
+  `<div class="trFoot">${stripRoom()}${strip()}<div class="trDo"><button class="btn ${go?'trGo':'sun'} trHold" type="button" data-tr="spend" ${n?'':'disabled'} aria-label="Hold to spend ${pts(n)}"><span class="room"><span>${n?'Hold to spend '+n:'Spend'}</span>${roomFor(['Hold to spend '+most])}</span></button><button class="btn ghost" type="button" data-tr="${go?'discard':'back'}">${go?'Discard':'Back'}</button></div></div>`;
  holdStop();renderTraitDot()}
 /* Hold to confirm: the Spend button fills left to right while it's held, and spends when full. Letting go early (or
    sliding off it) empties it again. Space or Enter held down works the same on a keyboard. */

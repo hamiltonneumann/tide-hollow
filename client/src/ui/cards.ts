@@ -2,6 +2,7 @@
 // traits window. Styles are under "colour cards" in index.html.
 import { ICON } from './icons';
 import { closeModals, openModal } from './modals';
+import { words } from './room';
 
 /** One card: what it stands for, its picture, its name and how many there are. */
 export interface Card { k: string; pic: string; name: string; n?: number; c: string }
@@ -37,8 +38,8 @@ export function cardMenu(id: string, title: string, pic: string, cards: Card[], 
   }
   grid.classList.toggle('few', cards.length < 5); c.append(grid, bar); show(cards.some(q => q.k === me.dataset.pick) ? me.dataset.pick! : cards[0].k); grid.scrollTop = y; return box;
 }
-/** The words at the left of the bottom bar. */
-export function says(name: string, about: string): HTMLElement { const d = el('div', 'csay'), b = el('b'), s = el('small'); b.textContent = name; s.textContent = about; d.append(b, s); return d; }
+/** The words at the left of the bottom bar. all: what the menu's other cards say there, so it keeps one height. */
+export function says(name: string, about: string, all: string[] = []): HTMLElement { const d = el('div', 'csay'), b = el('b'), s = el('small', '', words(about, all)); b.textContent = name; d.append(b, s); return d; }
 export const openCards = (box: HTMLElement): void => openModal(box.id);
 /** The menus written out in index.html get their pictures here. */
 for (const e of document.querySelectorAll<HTMLElement>('[data-pic]')) e.innerHTML = PICS[e.dataset.pic!];
