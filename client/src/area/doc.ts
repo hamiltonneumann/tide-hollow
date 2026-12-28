@@ -1,5 +1,6 @@
 // An area as it's saved: one JSON document, and the code that packs, unpacks and tidies it. Everything that comes from
 // the server goes through tidyDoc, so a damaged or older document can never break the game for players.
+import { tidyLv } from '../core/worldlocks';
 import { BEASTS, type BeastKind } from '../core/beasts';
 import { MAX_AT, isFindKind, type FindSpot } from '../core/finds';
 import { tidyKeys, tidyLock, tidyLoot, type Key, type Lock, type Loot } from '../core/locks';
@@ -49,6 +50,8 @@ export interface AreaDoc {
   v: 1; name: string; blurb: string; listed: boolean; sea: boolean; rocky: boolean;
   /** Time of day in minutes (-1 = the real clock) and weather ('' = the real weather). */
   time: number; sky: string;
+  /** The level it opens at (core/worldlocks.ts). Without: its ready-made world's, or open to everyone. */
+  lv?: number;
   /** Its water glows at night. */
   glow?: boolean;
   /** Mountains stand all around it, just past the edge. Without: the sea if there is one, or open country. */
@@ -143,7 +146,7 @@ export function tidyDoc(d: any): AreaDoc {
   const objs = list(d.objs, max.objs, o => tidyObj(o, n)), doors = new Set(objs.filter(o => hasDoor(o.k)).map(o => o.i));
   return {
     n, v: 1, name: text(d.name, 28) || 'New area', blurb: text(d.blurb, 90), listed: d.listed !== false, sea: d.sea !== false, rocky: d.rocky !== false,
-    time: Math.round(clampN(d.time, -1, 1439, -1)), sky: one(d.sky, ['', 'sunny', 'cloudy', 'rain', 'storm', 'fog'] as const, ''), ...(d.glow ? { glow: true } : {}), ...(d.peaks ? { peaks: true } : {}),
+    time: Math.round(clampN(d.time, -1, 1439, -1)), sky: one(d.sky, ['', 'sunny', 'cloudy', 'rain', 'storm', 'fog'] as const, ''), ...(tidyLv(d.lv) !== undefined ? { lv: tidyLv(d.lv) } : {}), ...(d.glow ? { glow: true } : {}), ...(d.peaks ? { peaks: true } : {}),
     h: typeof d.h === 'string' ? d.h : '', g: typeof d.g === 'string' ? d.g : '', w: Array.isArray(d.w) ? d.w : [],
     start: { x: r2(clampN(s.x, -S, S, 0)), z: r2(clampN(s.z, -S, S, 0)), r: turn(s.r) },
     objs,

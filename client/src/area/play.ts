@@ -13,6 +13,7 @@ import { gibberish, sfx } from '../audio/sound';
 import { landY, groundY, isSwim } from '../world/terrain';
 import { cam, scene } from '../render/scene';
 import { gW, gH } from '../core/screen';
+import { restNow, resting } from '../core/rest';
 import { bigTalk, namePill } from '../ui/chat';
 import { addDrop, bagOpen, equip, freeSlot, renderBag, takeItem } from '../ui/inventory';
 import { INAME } from '../ui/icons';
@@ -40,12 +41,13 @@ import { view } from '../camera/view';
 import { isFading } from '../camera/seethrough';
 import { openShop } from './shop';
 import { isHired } from './merc';
-import { befriend, canBefriend, closeCard, movedIn } from '../town/villagers';
+import { befriend, canBefriend, cardOn, closeCard, movedIn, nextLine, sayMore } from '../town/villagers';
 import { legs, along } from './jobs';
 import { folkTick, folkSync, isGone, isScared, feet } from './folk';
 import { footing } from './perch';
 import { speech, talks } from './talk';
 import { workTick, workSync, workYaw } from './working';
+import { joinIn, joining } from '../entities/joinin';
 import { jobOf } from '../entities/tools';
 import { unlockOutfit, unlockWear } from '../entities/thomas';
 import { closeUp } from '../camera/talkcam';
@@ -84,15 +86,26 @@ const has = (n: LiveNpc) => talks(n.d, hasGot(n.id), heard(n));
 const meets = (n: LiveNpc) => has(n) || !!n.d.work || canBefriend(n) || (!!n.d.gift && !hasGot(n.id));
 function say(n: LiveNpc, page: number, all: string[]): void {
   closeCard(); chat = { n, page, t: 0, say: all }; bigTalk(n.c, endChat); const b = $('#bubble'), t = all[page] || '...';
-  b.innerHTML = ''; b.classList.add('named'); b.append(namePill(n.d.name, n.c.shirt), t); b.classList.toggle('more', page < all.length - 1 || !!n.d.work || canBefriend(n)); b.classList.remove('hide');
+  b.innerHTML = ''; b.classList.add('named'); b.append(namePill(n.d.name, n.c.shirt), t); b.classList.toggle('more', page < all.length - 1 || !!n.d.work); b.classList.remove('hide');
   gibberish(t, n.pos.x, n.pos.z);
 }
 export function endChat(): void { if (chat) { chat = null; $('#bubble').classList.add('hide'); } }
 export function talkTo(n: LiveNpc): void {
-  const trade = () => { if (n.d.work) openShop(n); else if (canBefriend(n)) befriend(n); };
+  if (canBefriend(n)) return talkFriend(n);
+  if (resting(n.c)) return;
+  const trade = () => { if (n.d.work) openShop(n); };
   if (!chat || chat.n !== n) { const all = speech(n.d, hasGot(n.id), heard(n)); if (all.length) return say(n, 0, all); present(n); return trade(); }
   if (chat.page < chat.say.length - 1) return say(n, chat.page + 1, chat.say);
-  endChat(); if (n.d.once && !heard(n)) setGot('s' + n.id); present(n); trade();
+  endChat(); if (!n.d.work) restNow(n.c); if (n.d.once && !heard(n)) setGot('s' + n.id); present(n); trade();
+}
+/** Someone you can be friends with says what they have to say on their card, so the hearts and Give item are up from the first word to the last. */
+let told: { n: LiveNpc; page: number; say: string[] } | null = null;
+function talkFriend(n: LiveNpc): void {
+  endChat(); const on = cardOn(n.c) && told?.n === n; if (on && told!.page >= told!.say.length - 1) return nextLine(); if (!cardOn(n.c) && resting(n.c)) return;
+  if (on) told!.page++; else told = { n, page: 0, say: speech(n.d, hasGot(n.id), heard(n)) };
+  const t = told!, line = (t.say[t.page] || '').replace(/_/g, ' '); // _ would light words up
+  if (on) sayMore(line || '...'); else befriend(n, line);
+  if (t.page >= t.say.length - 1) { if (n.d.once && !heard(n)) setGot('s' + n.id); present(n); }
 }
 function present(n: LiveNpc): void { if (n.d.gift && !hasGot(n.id)) { setGot(n.id); give(n.d.gift); sfx('tap', 1, 1.5); } }
 
@@ -102,7 +115,7 @@ export function areaTarget(): AreaTarget | null {
   const me = game.me; if (!me || me.sit || riding() || RACING.on || (game.indoor && !AREA.shop) || game.hp) return null;
   let best: AreaTarget | null = null, bd = 99;
   const offer = (d: number, max: number, t: () => AreaTarget) => { if (d < max && d < bd) { bd = d; best = t(); } };
-  for (const n of npcs) if (!elsewhere(n.d) && meets(n) && !isGone(n.id) && !isScared(n.id) && !away(n.id) && Math.abs(n.pos.y - me.pos.y) < 3) offer(near(n.pos.x, n.pos.z), 1.6 + n.d.size * .9, () => ({ area: true, nohit: true, label: (has(n) ? 'talk to ' : n.d.work ? 'trade with ' : 'greet ') + n.d.name, npc: n }));
+  for (const n of npcs) if (!elsewhere(n.d) && meets(n) && !isGone(n.id) && !isScared(n.id) && !away(n.id) && !resting(n.c) && Math.abs(n.pos.y - me.pos.y) < 3) offer(near(n.pos.x, n.pos.z), 1.6 + n.d.size * .9, () => ({ area: true, nohit: true, label: (has(n) ? 'talk to ' : n.d.work ? 'trade with ' : 'greet ') + n.d.name, npc: n }));
   if (game.indoor) return best;
   for (const L of live.values()) {
     if (L.kind === 'npc' && away(L.id)) continue;
@@ -152,14 +165,16 @@ export function stroll(d: { i: string; x: number; z: number; rad: number; y?: nu
 const turn = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * Math.min(1, k);
 /** Where someone who walks about ought to be just now. */
 const walkSpot = (d: LiveNpc['d']) => d.mv === 'path' && d.path?.length ? along(legs(d), WALK, wNow() / 1000) : stroll(d.mv === 'auto' ? { ...d, rad: 4 } : d, wNow() / 1000);
+/** Who has stopped to join in with a player's emote: they stay put for it. */
+const dancing = new Set<string>();
 function npcTick(n: LiveNpc, dt: number): void {
   if (elsewhere(n.d)) { n.c.g.visible = false; return; }
   n.c.g.visible = !away(n.id) && !isGone(n.id); if (!n.c.g.visible) { workTick(n, dt, false, 99); return; } // off with the player who hired them
-  const me = game.mode === 'play' ? game.me : null, d = n.d, dist = me ? near(n.pos.x, n.pos.z) : 99, talking = !!chat && chat.n === n;
+  const me = game.mode === 'play' ? game.me : null, d = n.d, dist = me ? near(n.pos.x, n.pos.z) : 99, talking = !!chat && chat.n === n || cardOn(n.c);
   const far = Math.hypot(n.pos.x - cam.position.x, n.pos.z - cam.position.z) > 55; if (far === !!n.c.g.parent) { if (far) scene.remove(n.c.g); else scene.add(n.c.g); }
-  if (folkTick(n, dt, () => d.act === 'walk' ? walkSpot(d) : { x: n.sit ? n.sit.x : d.x, z: n.sit ? n.sit.z : d.z })) { if (talking) endChat(); workTick(n, dt, false, 99); return; }
+  if (folkTick(n, dt, () => d.act === 'walk' ? walkSpot(d) : { x: n.sit ? n.sit.x : d.x, z: n.sit ? n.sit.z : d.z })) { if (talking) { endChat(); if (cardOn(n.c)) closeCard(); } workTick(n, dt, false, 99); return; }
   let moving = false;
-  if (d.act === 'walk' && !talking) {
+  if (d.act === 'walk' && !talking && !dancing.has(n.id)) {
     const s = walkSpot(d), [x, z] = n.up ? [s.x, s.z] : resolve(s.x, s.z, .35), gap = Math.hypot(x - n.pos.x, z - n.pos.z);
     // after a chat they catch up at a brisk walk; from far off they're simply there
     const k = gap > 8 || far ? 1 : Math.min(1, WALK * (s.moving && gap < .3 ? 1.6 : 2) * dt / (gap || 1));
@@ -167,12 +182,15 @@ function npcTick(n: LiveNpc, dt: number): void {
     if (moving) n.yaw = turn(n.yaw, gap > .3 ? Math.atan2(x - n.pos.x, z - n.pos.z) : s.yaw, dt * 7);
   }
   if (far) { workTick(n, dt, false, 99); return; }
+  const fan = isScared(n.id) || d.talk === 'none' ? null : joinIn(n.id, n.c, n.pos, !!n.sit || !!d.in);
+  if (fan) dancing.add(n.id); else dancing.delete(n.id);
   const job = jobOf(d.act), swim = !n.sit && !n.up && isSwim(n.pos.x, n.pos.z);
-  if (job) { if (talking) n.c.emote = null; else if (!n.c.emote && !n.c.act) n.pose(); if (n.face === undefined) n.face = d.in ? d.r : workYaw(n, live.values()); }
+  if (job) { if (talking || (fan && !joining(n.c))) n.c.emote = null; else if (!n.c.emote && !n.c.act) n.pose(); if (n.face === undefined) n.face = d.in ? d.r : workYaw(n, live.values()); }
+  else if (!fan && !n.c.emote && !n.c.act && !talking && (d.act === 'sit' || d.act === 'dance')) n.pose(); // back to what they were at
   if (d.in) n.pos.y = groundY(n.pos.x, n.pos.z) + (d.y || 0); else if (d.y && !n.sit) { n.pos.y = feet(n, dt); if (isGone(n.id)) return; }
-  if (!n.sit) { if (talking || (dist < 2.6 && !moving && !job && has(n))) n.yaw = turn(n.yaw, Math.atan2(me!.pos.x - n.pos.x, me!.pos.z - n.pos.z), dt * 7); else if (d.act !== 'walk') n.yaw = turn(n.yaw, n.face ?? d.r, dt * 3); }
+  if (!n.sit) { if (fan) n.yaw = turn(n.yaw, Math.atan2(fan.pos.x - n.pos.x, fan.pos.z - n.pos.z), dt * 7); else if (talking || (dist < 2.6 && !moving && !job && has(n))) n.yaw = turn(n.yaw, Math.atan2(me!.pos.x - n.pos.x, me!.pos.z - n.pos.z), dt * 7); else if (d.act !== 'walk') n.yaw = turn(n.yaw, n.face ?? d.r, dt * 3); }
   n.c.swim = swim; n.c.swimMove = moving; if (swim) n.pos.y = waterAt(n.pos.x, n.pos.z) - (.85 * (n.c.h || 1) - .1) * d.size;
-  n.c.g.position.copy(n.pos); n.c.g.rotation.y = n.yaw; animChar(n.c, dt, moving, moving ? .45 : 0); workTick(n, dt, !!job && !talking, dist);
+  n.c.g.position.copy(n.pos); n.c.g.rotation.y = n.yaw; animChar(n.c, dt, moving, moving ? .45 : 0); workTick(n, dt, !!job && !talking && !fan, dist);
 }
 
 /* ---------- your first weapon ---------- */

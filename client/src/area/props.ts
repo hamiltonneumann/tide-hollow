@@ -47,7 +47,7 @@ export interface Prop {
 
 /* ---------- helpers ---------- */
 const G = () => new THREE.Group();
-const shade = (c: string, k: number) => '#' + new THREE.Color(c).multiplyScalar(k).getHexString();
+const shade = (c: string, k: number) => { const q = new THREE.Color(c).multiplyScalar(k); return '#' + q.setRGB(Math.min(1, q.r), Math.min(1, q.g), Math.min(1, q.b)).getHexString(); }; // or a bright colour made lighter spills over into another one
 const lump = (q: THREE.Group, r: number, seed: number, c: string, x: number, y: number, z: number, squash = .8, detail = 1) => fPut(q, blobGeometry(r, detail, seed, .34, squash).toNonIndexed(), c, x, y, z);
 const sphere = (q: THREE.Group, c: any, x: number, y: number, z: number, sx: number, sy = sx, sz = sx, o: any = {}) => { const m = fPut(q, SPH, c, x, y, z, o); m.scale.set(sx, sy, sz); return m; };
 /** A leaf is so small that a few faces do: a clump of bamboo has fifty, and a maze is made of hundreds of clumps. */

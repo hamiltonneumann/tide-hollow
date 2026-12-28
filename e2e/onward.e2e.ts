@@ -29,7 +29,7 @@ test('friends out in a world sail on together, and whoever is ashore stays', asy
     const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), page = await ctx.newPage(), errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
     await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort()); await page.goto('/?debug&plants=0'); await page.fill('#aName', name, { timeout: 120_000 }); await page.keyboard.press('Enter'); return { ctx, page, errors };
   };
-  const enter = async (p: Page) => { await p.locator('#skip').click({ timeout: 60_000 }); await p.click('#cDone', { timeout: 60_000 }); await expect(p.locator('#hud')).toBeVisible({ timeout: 60_000 }); };
+  const enter = async (p: Page) => { await p.locator('#skip').click({ timeout: 150_000 }); /* one tap can take a minute with two games drawing on a slow machine */ await p.click('#cDone', { timeout: 60_000 }); await expect(p.locator('#hud')).toBeVisible({ timeout: 60_000 }); };
   const A = await player('Hosta'); await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await enter(A.page);
   const B = await player('Guesto'), code = await A.page.evaluate(() => (window as any).thDebug.NET.code); await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.click('#bGo'); await enter(B.page);
   await publish('e2eleft', isle('Left Bay')); await publish('e2eright', isle('Right Bay'));

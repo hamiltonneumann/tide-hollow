@@ -43,7 +43,7 @@ describe('villagers', () => {
     expect(folkAct(h, { op: 'chat', id }, me, () => 0)!.me.op).toBe('gift'); expect(folkAct(h, { op: 'chat', id }, me, () => 0)).toBe(null); expect(folkAct(h, { op: 'chat', id }, guest, () => .5)).toEqual({}); expect(folkAct(h, { op: 'chat', id }, { ...me, now: now + 864e5 }, () => 0)!.me.op).toBe('gift');
   });
   it('has a personality with something to say for everything', () => {
-    for (const p of Object.values(PERSON)) { for (const t of p.ask) expect(t).toContain('{want}'); expect(p.home.length).toBeGreaterThan(4); expect(p.low.length && p.thanks.length && p.maybe.length).toBeTruthy(); }
+    for (const p of Object.values(PERSON)) { for (const t of p.ask) expect(t).toContain('{want}'); expect(p.home.length).toBeGreaterThan(4); expect(p.bye.length).toBeGreaterThan(1); expect(p.low.length && p.thanks.length && p.maybe.length).toBeTruthy(); }
     expect(new Set(Array.from({ length: 200 }, (_, i) => persOf(folkId('a', 'n' + i)))).size).toBe(Object.keys(PERSON).length); expect(folkId('a', 'b')).toMatch(FOLK_ID);
   });
   it('holds a post alone, gives up a shop for it, and needs the bank to be there', () => {

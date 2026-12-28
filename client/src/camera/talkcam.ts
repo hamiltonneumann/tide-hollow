@@ -7,7 +7,7 @@ import { gW, gH } from '../core/screen';
 import { $ } from '../core/util';
 import { stage } from '../render/stage';
 import { view } from './view';
-import { choose, lens, slide, type Framed, type Shot } from './shots';
+import { HANDS, choose, lens, slide, type Framed, type Shot } from './shots';
 import { solidsNear } from '../world/nearby';
 import { HALLR, SHOPR, groundY } from '../world/terrain';
 import { MOOR, onDeck } from '../world/moor';
@@ -35,8 +35,8 @@ let k = 0, free = false, since = 0;
 const BACK = .8; let out = 0;
 const ease = (x: number): number => x * x * (3 - 2 * x);
 const HEAD = new THREE.Vector3(), H = new THREE.Vector3(), AT = new THREE.Vector3(), SC = new THREE.Vector3(), Q = new THREE.Quaternion(), M = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
-/** The usual size of a head, from its pivot to the middle of the face, and from there to its chin; and the tallest that fits the shots as they are. */
-const SIZE = .83, FACE = .17, CHIN = .45, TALL = .95, BOX = new THREE.Box3();
+/** The usual size of a head, from its pivot to the middle of the face, and the tallest top of a head, from there, that fits the shots as they are. */
+const SIZE = .83, FACE = .17, TALL = .5, BOX = new THREE.Box3();
 /** How high up a head goes, ears, hat and all. */
 function crown(head: any): number {
   let y = -Infinity; const walk = (o: any): void => {
@@ -110,7 +110,7 @@ export function talkCam(dt: number): void {
   if (!shot || (t >= shot.shot.hold && !CALM.matches)) {
     const gap = Math.hypot(me.pos.x - w.pos.x, me.pos.z - w.pos.z), face = opts.face ?? Math.atan2(me.pos.x - w.pos.x, me.pos.z - w.pos.z);
     top = Math.max(.3 * u, crown(w.c.head) - H.y); // a tall hat is filmed from further back, so it fits in too
-    shot = choose(last, face, gap, u * Math.min(1.6, Math.max(1, (top / u + CHIN) / TALL)), gW() / gH(), room); last = shot.shot; t = 0;
+    shot = choose(last, face, gap, u * Math.min(1.6, Math.max(1, (top / u + HANDS) / (TALL + HANDS))), gW() / gH(), room); last = shot.shot; t = 0;
   }
   const p = lens(shot, H, u, CALM.matches ? 0 : t); if (!game.indoor) p.y = Math.max(p.y, groundY(p.x, p.z) + .5);
   if (!k) { FROM.p.copy(cam.position); FROM.q.copy(cam.quaternion); view.glide = null; }
@@ -134,8 +134,8 @@ function* others(): Iterable<any> {
 /** Just before the picture is drawn: whoever stands in the way of the close-up is left out of it, and so are you, unless the
  *  shot is over your shoulder. Gives back what puts them all back. */
 export function clearShot(): () => void {
-  if (view.pen) { // up close at a pen: whoever is between the lens and the two of you
-    const c = stage.cam.position, dx = view.pen.x - c.x, dz = view.pen.z - c.z, L = Math.hypot(dx, dz) || 1, gone: any[] = [];
+  const at = view.pen || view.show; if (at) { // up close at a pen, or on you with your catch: whoever is between the lens and that
+    const c = stage.cam.position, dx = at.x - c.x, dz = at.z - c.z, L = Math.hypot(dx, dz) || 1, gone: any[] = [];
     for (const g of others()) { const gx = g.position.x - c.x, gz = g.position.z - c.z, f = (gx * dx + gz * dz) / L; if (g.visible && (Math.hypot(gx, gz) < 1.2 || (f > 0 && f < L - .5 && Math.abs(gx * dz - gz * dx) / L < 1.1))) { g.visible = false; gone.push(g); } }
     return () => { for (const g of gone) g.visible = true; };
   }

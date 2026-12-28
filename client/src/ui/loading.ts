@@ -6,9 +6,12 @@ let n = 0, mine = -1;
 const L = $('#load');
 /** Covers the screen until hideLoad. Calling it again only changes the text. haze: a coloured door's own colour instead of the palms. */
 export function showLoad(text: string, haze = ''): void { n++; $('#loadTxt').textContent = text; L.classList.remove('door'); L.classList.toggle('haze', !!haze); if (haze) L.style.setProperty('--hz', haze); L.classList.add('on'); }
+const ready: (() => void)[] = [];
+/** Something to get done while the screen is still covered, just before it lifts. */
+export const beforeLift = (fn: () => void): void => { ready.push(fn); };
 /** Lifts it once the new place has been drawn: the first picture of an island takes a moment longer than the ones after it. */
 export function hideLoad(): void {
-  const was = ++n; requestAnimationFrame(() => requestAnimationFrame(() => { if (was !== n) return; L.classList.remove('on'); setTimeout(() => { if (was === n) L.classList.remove('haze', 'door'); }, 650); }));
+  const was = ++n; requestAnimationFrame(() => requestAnimationFrame(() => { if (was !== n) return; for (const f of ready) try { f(); } catch (e) { console.warn('loading', e); } L.classList.remove('on'); setTimeout(() => { if (was === n) L.classList.remove('haze', 'door'); }, 650); }));
 }
 
 /** The same screen, for the moment it takes to go through a door. If it's up already for something longer, it's left alone. */
