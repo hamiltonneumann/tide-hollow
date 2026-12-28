@@ -51,6 +51,7 @@ async function newIsland(page: Page) {
 async function walk(page: Page, keys = ['w', 'a', 's', 'd']) {
   for (const k of keys) { await page.keyboard.down(k); await page.waitForTimeout(700); await page.keyboard.up(k); }
 }
+test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); }); // or the games keep running, and slow down every test after this one
 
 test('sign up, make an island, play, leave and rejoin', async ({ page }) => {
   test.setTimeout(300_000); // a slow CI machine can take minutes over the first arrival

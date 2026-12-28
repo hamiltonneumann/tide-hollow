@@ -1,6 +1,7 @@
 // Coins and XP hop out and fly to you, and keep up with you when you run off.
 import { test, expect } from '@playwright/test';
 import { D, player, arrive, frames } from './fights';
+test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); }); // or the games keep running, and slow down every test after this one
 
 test('coins and XP fly to you, even while you run away', async ({ browser }) => {
   test.setTimeout(300_000);
