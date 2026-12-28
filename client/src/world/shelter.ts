@@ -37,7 +37,7 @@ export function shelterMesh(ghost?: boolean): THREE.Group {
 
 /* ---------- inside ---------- */
 /** The stalls stand along the back wall. Measured from the middle of the room: the middle of each, and where its fence is. */
-export const STALL = { x: Array.from({ length: BOARD }, (_, i) => (i - (BOARD - 1) / 2) * 2.45), z: -3.65, half: { x: .72, z: .62 }, front: -2.5 };
+export const STALL = { x: Array.from({ length: BOARD }, (_, i) => (i - (BOARD - 1) / 2) * 2.45), z: -3.65, half: { x: .72, z: .62 }, front: -2.5, /** face to face over the fence: where the animal stands, and where you do */ nose: -3.1, you: -1.88 };
 /** The desk, and where you stand at it. */
 const DESK = { x: -3.2, z: .5 };
 const paws = (x: CanvasRenderingContext2D, cx: number, cy: number, s: number, c: string, turn = 0) => { x.save(); x.translate(cx, cy); x.rotate(turn); x.fillStyle = c; for (const [a, b, w, h] of PADS) { x.beginPath(); x.ellipse(a * s, -b * s, w * s, h * s, 0, 0, 7); x.fill(); } x.restore(); };
@@ -55,7 +55,7 @@ Object.assign(FURN, {
     const q = new THREE.Group(), f = STALL.front - STALL.z, c = ['#ff8fc7', '#ffc93c', '#5b8def', '#9b6bd6'][o.n % 4];
     fPut(q, FB(2.38, .04, 2.4), STRAW, 0, .03, 0, { cast: false }); for (let i = 0; i < 16; i++) fPut(q, FB(.26, .015, .03), i % 2 ? '#fbe39a' : '#dcb253', Math.sin(i * 7.3) * 1, .058, Math.cos(i * 4.1) * 1, { ry: i * 1.7, cast: false });
     for (const y of [.2, .46]) fPut(q, FB(2.4, .09, .07), CREAM, 0, y, f); for (const x of [-1.2, -.6, 0, .6, 1.2]) fPut(q, FB(.12, .66, .12), Math.abs(x) > 1 ? TEAL : CREAM, x, .33, f);
-    if (o.n < BOARD - 1) fPut(q, FB(.1, .8, 2.3), CREAM, 1.225, .4, 0); fPut(q, FB(.12, .1, 2.34), TEAL, 1.225, .84, 0);
+    if (o.n < BOARD - 1) fPut(q, FB(.1, .42, 2.3), CREAM, 1.225, .21, 0); fPut(q, FB(.12, .1, 2.34), TEAL, 1.225, .46, 0);
     fPut(q, FC(.46, .5, .14, 20), c, -.62, .1, -.72); fPut(q, FC(.36, .36, .06, 20), '#fffaf0', -.62, .17, -.72, { cast: false });
     fPut(q, FC(.17, .22, .12, 16), '#5b8def', .78, .1, .6); fPut(q, FC(.14, .14, .02, 16), '#c98d5a', .78, .165, .6, { cast: false });
     const t = fCanvas(300, 96, () => {}, 0); writeSign(t, ''); const s = new THREE.Mesh(new THREE.PlaneGeometry(1.7, .54), new THREE.MeshBasicMaterial({ map: t })); s.name = 'sign' + o.n; s.position.set(0, 1.75, -1.17); q.add(s); fPut(q, FB(1.84, .68, .06), WOOD, 0, 1.75, -1.215); return q; } },

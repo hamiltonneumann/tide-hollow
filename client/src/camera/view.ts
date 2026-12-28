@@ -18,6 +18,8 @@ export const view = {
   aimPitch: 0,
   /** The world maker's own camera while it's open, and the spot it looks at (the grass and shadows gather there). */
   maker: null as null | ((c: any, dt: number) => void),
+  /** Up close with a boarded animal: the middle of the two of you (pencam.ts). */
+  pen: null as null | { x: number; y: number; z: number },
   /** A cutscene (world/film.ts) decides where the camera is. */
   film: null as null | ((c: any) => void),
   /** Where the picture was when a cutscene ended: the game's own camera glides on from there. t: seconds since; len: how long it takes. */

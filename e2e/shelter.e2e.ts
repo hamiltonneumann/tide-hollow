@@ -36,19 +36,26 @@ test('the animal shelter: built, five animals, and only one with you', async ({ 
   await knock(); await expect.poll(() => drawn(page)).toBe('Biscuit - - -');
   /** Stands at a stall's fence, or the desk (-1), until the button says so. */
   const at = (n: number, says: string) => expect(async () => { await D(page, (D, n) => { const m = D.game.me; m.pos.x = 1000 + (n < 0 ? -3.2 : (n - 1.5) * 2.45); m.pos.z = n < 0 ? 1.6 : -1.7; m.yaw = Math.PI; m.wx = m.wz = 0; }, n); await expect(act).toContainText(says, { timeout: 5000 }); }).toPass({ timeout: 90_000 });
-  // an empty stall takes whoever is with you, straight away; the rest fill up
-  await give(page, PETS.maple); await at(2, 'board Maple'); await page.keyboard.press('KeyE'); await expect.poll(() => who(page)).toBe('- Biscuit - Maple -');
-  await give(page, PETS.fern); await at(1, 'board Fern'); await page.keyboard.press('KeyE'); await give(page, PETS.shelly); await at(3, 'board Shelly'); await page.keyboard.press('KeyE'); await give(page, PETS.otto);
+  // an empty stall takes whoever is with you, straight away, and you see it settle in; the rest fill up
+  const done = async () => { await page.click('#penBox .x'); await expect(page.locator('#penBox')).toHaveCount(0); };
+  await give(page, PETS.maple); await at(2, 'board Maple'); await page.keyboard.press('KeyE'); await expect.poll(() => who(page)).toBe('- Biscuit - Maple -'); await done();
+  await give(page, PETS.fern); await at(1, 'board Fern'); await page.keyboard.press('KeyE'); await done(); await give(page, PETS.shelly); await at(3, 'board Shelly'); await page.keyboard.press('KeyE'); await page.waitForTimeout(3500); await shot(page, 'close-small'); await done(); await give(page, PETS.otto);
   await expect.poll(() => who(page)).toBe('Otto Biscuit Fern Maple Shelly'); await expect.poll(() => drawn(page)).toBe('Biscuit Fern Maple Shelly'); await D(page, (D) => { D.game.me.pos.x = 1000; D.game.me.pos.z = .6; }); await page.waitForTimeout(3000); await shot(page, 'inside');
   // the desk shows all five. There's no stall left for a sixth, so yours can only be let go
   await at(-1, 'see your animals'); await page.keyboard.press('KeyE'); await expect(card).toBeVisible(); await expect(card.locator('.ccard')).toHaveCount(5); await expect(card.locator('#shBoard')).toHaveCount(0); await expect(card.locator('#shFree')).toBeVisible(); await page.waitForTimeout(500); await shot(page, 'window');
-  // swap at the stall: the two trade places
-  await card.locator('[data-close]').first().click(); await at(2, 'see Maple'); await shot(page, 'visit'); await page.keyboard.press('KeyE'); await expect(card.locator('#shTake')).toHaveText('Swap with Otto'); await page.waitForTimeout(500); await shot(page, 'swap'); await card.locator('#shTake').click();
+  // at the pen the camera comes right in on the two of you, and walking off lets go again
+  const pen = page.locator('#penBox'), lens = () => D(page, (D) => { const c = D.cam.position, m = D.game.me.pos; return Math.hypot(c.x - m.x, c.y - m.y, c.z - m.z) as number; }), wide = await lens();
+  await card.locator('[data-close]').first().click(); await at(0, 'see Biscuit'); await page.keyboard.press('KeyE'); await expect(pen).toContainText('Biscuit'); await expect(card).toBeHidden(); await expect.poll(lens, { timeout: 60_000 }).toBeLessThan(wide * .5); await page.waitForTimeout(2500); await shot(page, 'close-left');
+  await page.click('#penPet'); await page.waitForTimeout(400); await shot(page, 'close-pet'); await page.keyboard.down('KeyS'); await expect(pen).toHaveCount(0); await page.keyboard.up('KeyS'); await expect.poll(lens, { timeout: 60_000 }).toBeGreaterThan(wide * .8);
+  // swap there: the two trade places
+  await at(2, 'see Maple'); await page.keyboard.press('KeyE'); await expect(pen.locator('#penTake')).toContainText('Swap with Otto'); await page.waitForTimeout(3500); await shot(page, 'close-right'); await pen.locator('#penTake').click(); await expect(pen).toHaveCount(0);
   await expect.poll(() => who(page)).toBe('Maple Biscuit Fern Otto Shelly'); await expect.poll(() => drawn(page)).toBe('Biscuit Fern Otto Shelly'); await expect.poll(() => D(page, (D) => D.wild().pals.map((q: any) => q.k).join())).toBe('raccoon'); await page.waitForTimeout(1200); await shot(page, 'swapped');
   // a fainted one can't be left behind
-  await D(page, (D) => { D.game.P.petHp = 0; D.game.P.petDown = 100; }); await at(0, 'see Biscuit'); await page.keyboard.press('KeyE'); await card.locator('#shTake').click(); await expect(page.locator('body')).toContainText('Maple has fainted'); expect(await who(page)).toBe('Maple Biscuit Fern Otto Shelly'); await D(page, (D) => { delete D.game.P.petHp; delete D.game.P.petDown; });
+  await D(page, (D) => { D.game.P.petHp = 0; D.game.P.petDown = 100; }); await at(0, 'see Biscuit'); await page.keyboard.press('KeyE'); await pen.locator('#penTake').click(); await expect(page.locator('body')).toContainText('Maple has fainted'); expect(await who(page)).toBe('Maple Biscuit Fern Otto Shelly'); await D(page, (D) => { delete D.game.P.petHp; delete D.game.P.petDown; });
   // a tap lets nobody go; holding it down does
-  await card.locator('#shFree').click(); expect(await who(page)).toBe('Maple Biscuit Fern Otto Shelly'); await holdDown(page, '#mShelter #shFree'); await expect.poll(() => who(page)).toBe('Maple - Fern Otto Shelly'); await card.locator('[data-close]').first().click(); await expect.poll(() => drawn(page)).toBe('- Fern Otto Shelly');
+  await pen.locator('#penFree').click(); expect(await who(page)).toBe('Maple Biscuit Fern Otto Shelly'); await holdDown(page, '#penFree'); await expect.poll(() => who(page)).toBe('Maple - Fern Otto Shelly'); await expect(pen).toHaveCount(0); await expect.poll(() => drawn(page)).toBe('- Fern Otto Shelly');
+  // the same from the desk's window: board, and take along again
+  await at(-1, 'see your animals'); await page.keyboard.press('KeyE'); await card.locator('#shBoard').click(); await expect.poll(() => who(page)).toBe('- Maple Fern Otto Shelly'); await at(-1, 'see your animals'); await page.keyboard.press('KeyE'); await card.locator('[data-card="0"]').click(); await page.waitForTimeout(400); await shot(page, 'swap'); await expect(card.locator('#shTake')).toHaveText('Take along'); await card.locator('#shTake').click(); await expect.poll(() => who(page)).toBe('Maple - Fern Otto Shelly');
   // still yours after a reload, and after the building is taken down
   await page.waitForTimeout(1500); await page.reload(); await expect.poll(() => D(page, (D) => D?.game.P.pet?.n).catch(() => ''), { timeout: 90_000 }).toBe('Maple'); expect(await who(page)).toBe('Maple - Fern Otto Shelly');
   expect(errors).toEqual([]);
