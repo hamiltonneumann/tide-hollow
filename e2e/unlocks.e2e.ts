@@ -1,17 +1,22 @@
 // Buildings that are locked until the island is ready: what the town hall says, what opens them, and a world boss that counts back home.
-import { test, expect } from '@playwright/test';
+import { test, expect, type Browser } from '@playwright/test';
 import { folkId } from '../client/src/core/villagers';
 import { D, player, arrive, hold, near, step } from './fights';
 import { atHome, callTrip, goHome, landed, publish } from './sail';
 
-test('buildings stay locked until the level, the villagers and the world bosses are there', async ({ browser }) => {
-  test.setTimeout(600_000);
+/** A new island with its town hall up, and what both tests do at the town hall desk. */
+async function island(browser: Browser) {
   const { page, ctx, errors } = await player(browser, 'Mayor'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
   const send = (o: object) => D(page, (D, m) => D.NET.send(m), o), shot = (n: string) => page.screenshot({ path: `test-results/unlocks-${n}.png` });
   await D(page, (D) => { const P = D.game.P; P.gotKit = P.metThomas = true; P.inv = P.inv.map(() => null); });
   await send({ t: 'thomas_th' }); await send({ t: 'townhall', x: -8, z: -8 }); await expect.poll(() => D(page, (D) => !!D.game.townhall)).toBe(true);
   const open = () => page.evaluate(() => { document.getElementById('twNew')!.click(); document.getElementById('mTown')!.classList.remove('hide'); }), close = () => page.locator('#mTown [data-close]').click();
   const cons = page.locator('#twCons'), needs = cons.locator('.dneed'), pick = (k: string) => cons.locator(`[data-pick="${k}"]`).click();
+  return { page, ctx, errors, send, shot, open, close, cons, needs, pick };
+}
+
+test('buildings stay locked until the level and the villagers are there, and a shop can stand empty', async ({ browser }) => {
+  test.setTimeout(600_000); const { page, ctx, errors, send, shot, open, close, cons, needs, pick } = await island(browser);
 
   // a new island: a home can be taken, the bank and the shops can't, and it says why
   await open(); await expect(cons.locator('.dtile.shut')).toHaveCount(6); await expect(cons.locator('[data-pick="house"]')).not.toHaveClass(/shut/); await shot('new-island');
@@ -27,7 +32,7 @@ test('buildings stay locked until the level, the villagers and the world bosses 
   await page.evaluate(async () => { const g = (window as any).thDebug.game, frame = () => new Promise(r => requestAnimationFrame(r)); for (let r = 4; r < 24; r += 3) for (let a = 0; a < 6.3; a += 6.3 / (r * 2 + 1)) { g.hp.tx = Math.cos(a) * r; g.hp.tz = Math.sin(a) * r; await frame(); await frame(); if (g.hp.ok) return; } });
   await page.keyboard.press('KeyE'); await page.locator('#hsYes').click(); await expect.poll(() => D(page, (D) => Object.keys(D.game.npcHouses).join())).toBe('s_cook');
   const door = async (out: number) => D(page, (D, o) => { const g = D.game, h = g.npcHouses[Object.keys(g.npcHouses).find((k) => k.startsWith('s_'))!]; g.P.eq = null; g.me.pos.x = h.x + Math.sin(h.rot) * o; g.me.pos.z = h.z + Math.cos(h.rot) * o; }, out), act = page.locator('#act');
-  const enter = () => expect(async () => { if (!await D(page, (D) => !!D.game.indoor)) { await door(2.8); await expect(act).toContainText(/enter|pick up/, { timeout: 3000 }); await page.keyboard.press('KeyE'); } await expect.poll(() => D(page, (D) => D.game.indoor?.h.trade || ''), { timeout: 6000 }).toBe('cook'); }).toPass({ timeout: 90_000 });
+  const enter = () => expect(async () => { if (await D(page, (D) => !!D.game.indoor && !D.game.indoor.h.trade)) await out(); /* another door was nearer */ if (!await D(page, (D) => !!D.game.indoor)) { await door(2.8); await expect(act).toContainText(/enter|pick up/, { timeout: 3000 }); await page.keyboard.press('KeyE'); } await expect.poll(() => D(page, (D) => D.game.indoor?.h.trade || ''), { timeout: 6000 }).toBe('cook'); }).toPass({ timeout: 90_000 });
   const counter = () => D(page, (D) => { D.game.me.pos.x = 1400; D.game.me.pos.z = .2; }), out = async () => { await D(page, (D) => { D.game.me.pos.x = 1400; D.game.me.pos.z = 4.6; }); await expect.poll(() => D(page, (D) => !D.game.indoor)).toBe(true); await page.waitForTimeout(600); };
   await door(6); await page.waitForTimeout(900); await shot('kitchen-outside'); await enter(); await expect(page.locator('#toasts')).toContainText('Nobody works here yet'); await counter(); await page.waitForTimeout(1500); await expect(act).not.toContainText('trade'); await shot('kitchen-empty'); await out();
   // a town meeting gives somebody the job, and it's their shop from then on
@@ -37,8 +42,11 @@ test('buildings stay locked until the level, the villagers and the world bosses 
   // once it has stood here it stays open, whatever your level
   await D(page, (D) => { D.game.P.inv = D.game.P.inv.map(() => null); D.game.P.level = 1; }); await send({ t: 'npc_home', npc: 'bank', x: -14, z: 8, rot: 0 }); await expect.poll(() => D(page, (D) => !!D.game.npcHouses.bank)).toBe(true);
   await send({ t: 'npc_home', op: 'lift', npc: 'bank' }); await expect.poll(() => D(page, (D) => !!D.game.npcHouses.bank)).toBe(false); await open(); await pick('bank'); await expect(cons.locator('[data-take="bank"]')).toBeEnabled(); await close();
+  expect(errors).toEqual([]); await ctx.close();
+});
 
-  // a world boss beaten out there counts once you're home, and the island remembers it
+test('a world boss beaten out there counts once you\'re home, and the island remembers it', async ({ browser }) => {
+  test.setTimeout(600_000); const { page, ctx, errors, shot, open, needs, pick } = await island(browser);
   await publish('e2eboss', { name: 'Boss Rock', blurb: 'For testing', listed: true, start: { x: 0, z: 0, r: 0 }, objs: [], foes: [{ i: 'bossfoe1', k: 'katana', n: 1, rad: 0, hp: 10, walk: 0, see: 2, x: 16, z: 16, name: 'Shogun Takeda' }] });
   await callTrip(page, 'e2eboss'); await landed(page, 'Boss Rock'); await hold(page, 'sword');
   await step(page, near(0, 1.6) + `if (f.st === 'dead') return true; if (!m.c.act) D.swordAttack(); return false;`); expect(await D(page, (D) => D.game.P.beat)).toEqual(['takeda']); await shot('boss');
