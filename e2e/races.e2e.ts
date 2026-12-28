@@ -1,21 +1,23 @@
 // Racing the locals: the board, a boat race and a foot race won, and what winning gives you, still there after coming back.
 import { test, expect, type Page } from '@playwright/test';
 import { D, player, arrive } from './fights';
-import { callTrip, landed, publish, site } from './sail';
+import { callTrip, publish, site } from './sail';
 
 const shot = (p: Page, n: string) => p.screenshot({ path: `test-results/race-${n}.png` });
 const world = async (k: string) => (await fetch(`${site()}/ready/${k}.json`)).json() as Promise<object>;
-const done = async (page: Page) => { await page.locator('#rcEnd').click(); await expect.poll(() => page.evaluate(() => !(window as any).thRace.R), { timeout: 60_000 }).toBe(true); };
+/** These are whole worlds, far bigger than the other tests' camps: GitHub's slowest machines take minutes to build one. */
+const landed = (page: Page, title: string) => expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return D.AREA.on && D.game.mode === 'play' ? D.AREA.doc.name : ''; }), { timeout: 300_000 }).toBe(title);
+const done = async (page: Page) => { await page.locator('#rcEnd').click(); await expect.poll(() => page.evaluate(() => !(window as any).thRace.R), { timeout: 120_000 }).toBe(true); };
 /** Talks to the board, starts, and is put just short of the line once the race is on. */
 async function win(page: Page, name: string) {
   await expect(async () => {
     await page.evaluate(() => { const D = (window as any).thDebug, m = D.game.me, b = (window as any).thRaceBoard(); m.pos.x = b.x + Math.sin(b.r) * 1.5; m.pos.z = b.z + Math.cos(b.r) * 1.5; m.wx = m.wz = 0; });
-    await page.waitForTimeout(600); await page.keyboard.press('KeyE'); await expect(page.locator('#rcGo')).toBeVisible({ timeout: 3000 });
-  }).toPass({ timeout: 90_000 });
+    await expect(page.locator('#act')).toContainText('race', { timeout: 60_000 }); await page.keyboard.press('KeyE'); await expect(page.locator('#rcGo')).toBeVisible({ timeout: 30_000 });
+  }).toPass({ timeout: 240_000 });
   await expect(page.locator('#mRace')).toContainText(name); await shot(page, name.split(' ')[0] + '-card'); await page.locator('#rcGo').click();
   await expect.poll(() => page.evaluate(() => { const r = (window as any).thRace; return !!r.R && r.clock > .2; }), { timeout: 120_000 }).toBe(true); await shot(page, name.split(' ')[0] + '-on');
   await page.evaluate(() => { const r = (window as any).thRace, q = r.me, p = r.T.at(r.total + .5), m = (window as any).thDebug.game.me; q.s = r.total - .5; if (q.boat) { q.boat.x = p.x; q.boat.z = p.z; } else { m.pos.x = p.x; m.pos.z = p.z; } });
-  await expect(page.locator('#rcEnd')).toBeVisible({ timeout: 90_000 }); await page.waitForTimeout(500); await shot(page, name.split(' ')[0] + '-won');
+  await expect(page.locator('#rcEnd')).toBeVisible({ timeout: 300_000 }); await page.waitForTimeout(500); await shot(page, name.split(' ')[0] + '-won');
 }
 /** High enough a level for every world. A new island may still be setting you back to level 1, so it's checked that it stays. */
 const seasoned = (page: Page) => expect(async () => { await D(page, (D) => { D.game.P.level = 40; D.NET.stats(); }); await page.waitForTimeout(3000); expect(await D(page, (D) => D.game.P.level)).toBe(40); }).toPass({ timeout: 60_000 });
@@ -24,7 +26,7 @@ const P = <T>(page: Page, f: (P: any) => T) => D(page, new Function('D', `return
 test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); }); // or the games keep running, and slow down every test after this one
 
 test('a boat race: won twice, and the prizes for a first win come once', async ({ browser }) => {
-  test.setTimeout(600_000); await publish('e2eraceboat', await world('pirate'));
+  test.setTimeout(1_200_000); await publish('e2eraceboat', await world('pirate'));
   const { page, errors } = await player(browser, 'Sailor'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page); await seasoned(page);
   await callTrip(page, 'e2eraceboat'); await landed(page, 'Pirate Bay'); await arrive(page); const coins = await P(page, (P) => P.life.earned || 0), card = page.locator('#mRace');
   await win(page, 'Blue Lagoon Regatta'); await expect(card.locator('h2')).toHaveText('You won!'); for (const t of ['+60 coins', 'Rare cutlass', 'model sailboat']) await expect(card).toContainText(t);
@@ -34,7 +36,7 @@ test('a boat race: won twice, and the prizes for a first win come once', async (
 });
 
 test('a foot race: with a full bag, the prize waits at the board', async ({ browser }) => {
-  test.setTimeout(600_000); await publish('e2eracefoot', await world('samurai'));
+  test.setTimeout(1_200_000); await publish('e2eracefoot', await world('samurai'));
   const { page, errors } = await player(browser, 'Runner'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page); await seasoned(page);
   await callTrip(page, 'e2eracefoot'); await landed(page, 'Samurai World'); await arrive(page);
   const bag = await P(page, (P) => { const was = P.inv.slice(); P.inv = P.inv.map((k: string | null) => k || 'fruit'); return was; }), card = page.locator('#mRace');
