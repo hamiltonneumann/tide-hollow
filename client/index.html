@@ -172,7 +172,7 @@ textarea{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background
 .muted{opacity:.75;font-size:14px;font-weight:600}
 
 /* title */
-#ver{position:absolute;left:14px;bottom:10px;font:700 12px/1 "Baloo 2",system-ui,sans-serif;color:var(--ink);background:rgba(255,247,232,.8);padding:4px 8px;border-radius:8px;pointer-events:none}#title{position:fixed;inset:0;z-index:15}
+#ver{position:absolute;left:14px;bottom:10px;font:700 12px/1 "Baloo 2",system-ui,sans-serif;color:var(--ink);background:rgba(255,247,232,.8);padding:4px 8px;border-radius:8px;pointer-events:none}#title{position:fixed;inset:0;z-index:15}#cut{position:absolute;inset:0;background:#cdeefa;opacity:0;pointer-events:none}/* the fade between two places */
 #logo{position:absolute;left:max(26px,var(--sl));top:max(26px,var(--st));pointer-events:none}
 #logo h1{margin:0;font-size:clamp(46px,calc(var(--gw)*.078),104px);line-height:.9;color:#fff;font-weight:800;text-shadow:0 5px 0 var(--ink);-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;letter-spacing:.01em;transform:rotate(-3deg);transform-origin:left}
 #signs,#tcard{position:absolute;right:max(22px,var(--sr));bottom:max(20px,var(--sb))}
@@ -577,6 +577,7 @@ html.short .modal .card#rwCard{gap:9px;padding:10px 14px 12px}@media (max-width:
 <div id="markArrow" class="hide"><svg viewBox="0 0 40 40"><path d="M36 20 12 6l5 14-5 14z" fill="#e8505b" stroke="#3a2342" stroke-width="3" stroke-linejoin="round"/></svg><span></span></div>
 
 <div id="title" class="hide">
+  <div id="cut"></div>
   <div id="ver">v0.130.0</div>
   <div id="logo"><h1>Tidehollow</h1></div>
   <button id="bMe" class="hide" type="button" aria-label="Your account"><img id="meFace" alt=""><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8.5" r="4.5"/><path d="M3.5 21.5a8.5 7.5 0 0 1 17 0z"/></svg><span id="meName"></span></button>
