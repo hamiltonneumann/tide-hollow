@@ -76,7 +76,7 @@ export function openShop(n: LiveNpc): void {
 }
 function draw(n: LiveNpc, w: Work, at = 0): void {
   const c = el('div', 'card'), x = el('button', 'x', '×'), h = el('h2', '', n.d.name), purse = el('div', 'shc'), list = el('div', 'shlist'), again = () => { const y = list.scrollTop; at = tiles().findIndex(t => t.dataset.key === pick); draw(n, w, at); const l = box!.querySelector('.shlist'); if (l) l.scrollTop = y; }, tiles = () => [...list.querySelectorAll<HTMLElement>('.shrow')];
-  x.setAttribute('aria-label', 'Close'); x.setAttribute('data-close', ''); purse.innerHTML = COIN; purse.append(coins().toLocaleString()); if (w.tag) { const t = el('span', 'skill', w.tag.n); if (w.tag.r !== undefined) t.dataset.r = String(w.tag.r); h.append(t); } const top = el('div', 'shtop'); top.style.backgroundImage = awning(AWNING[w.job] || AWNING.shop); c.append(top, x, h, purse);
+  x.setAttribute('aria-label', 'Close'); x.setAttribute('data-close', ''); purse.innerHTML = COIN; purse.append(coins().toLocaleString()); if (w.tag) h.insertAdjacentHTML('beforeend', w.tag); const top = el('div', 'shtop'); top.style.backgroundImage = awning(AWNING[w.job] || AWNING.shop); c.append(top, x, h, purse);
   const sells = w.job === 'shop' || w.job === 'smith';
   const buys = w.job !== 'shop' ? [] : [...(w.buying ? w.buys : []), ...(buysFinds(w) ? FIND_WARES.filter(k => !w.buying || !w.buys.some(q => q.k === k)).map(k => ({ k, p: findPrice(k) })) : [])];
   if (buys.length) { const t = el('div', 'shtabs'); for (const [k, l] of [['buy', 'Buy'], ['sell', 'Sell']] as const) { const b = el('button', tab === k ? 'on' : '', l); b.type = 'button'; b.onclick = () => { if (tab !== k) pick = ''; tab = k; draw(n, w); }; t.append(b); } h.append(t); }

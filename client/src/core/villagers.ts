@@ -75,12 +75,12 @@ export const KNOW_TRADE = 3, KNOW_RARE = 5;
 export function skillOf(id: string, isle: string): Skill { let u = num('r' + isle + id) / 2 ** 32, r = 0; while (r < SKILL_ODDS.length - 1 && (u -= SKILL_ODDS[r]) >= 0) r++; return { t: TRADES[num('s' + isle + id) % TRADES.length], r }; }
 /** How much of it is known, from their hearts. */
 export const known = (q: { h: number; top?: number }): { trade: boolean; rare: boolean } => { const h = Math.max(q.h, q.top || 0); return { trade: h >= KNOW_TRADE, rare: h >= KNOW_RARE }; };
-/** The same in words: 'Rare cook', 'Cook', or '' while it's a secret. */
-export const skillName = (s: Skill, q: { h: number; top?: number }): string => { const k = known(q); return k.rare ? RARITY[s.r].n + ' ' + JOB_NAME[s.t].toLowerCase() : k.trade ? JOB_NAME[s.t] : ''; };
+/** Their specialty in a box, which takes the colour of their rarity once that's known, or '' while it's all a secret (hamilton: nothing else tells the player). */
+export const skillBox = (s: Skill, q: { h: number; top?: number }): string => { const k = known(q), n = JOB_NAME[s.t]; return k.trade ? `<span class="skill" role="img" aria-label="${k.rare ? RARITY[s.r].n + ' ' + n.toLowerCase() : n}"${k.rare ? ` data-r="${s.r}"` : ''}>${n}</span>` : ''; };
 /** How good their shop is: nobody shows all they can do until you're close friends. */
 export const shopRank = (v: Villager): number => v.sk && known(v).rare ? v.sk.r : 0;
 /** Telling you, the first time. {job} is the trade. */
-export const TELL_TRADE = ['Can I tell you something? I\'m a {job}! Give me a shop and I\'ll show you.', 'You know, I\'ve always been good at one thing. I\'m a {job}!'];
+export const TELL_TRADE = ['Can I tell you something? I\'m a {job}!', 'You know, I\'ve always been good at one thing. I\'m a {job}!'];
 export const TELL_RARE = ['I\'m still learning my trade, but you\'ll always get my best.', 'I don\'t like to boast, but I\'m better at my trade than most.', 'I\'ll let you in on a secret: there are very few as good at this as I am.', 'I\'ve never told anyone here, but where I come from, they call me a legend.'];
 /** Gives everyone who moved in before this their specialty. Whoever has a shop already is good at that. */
 function settle(h: FolkHome, isle: string): boolean { let any = false; for (const v of Object.values(h.folk || {})) if (!v.sk) { const s = skillOf(v.id, isle); const t = tradeOf(v.job); v.sk = { t: t || s.t, r: s.r }; if (t) v.top = Math.max(KNOW_TRADE, v.top || 0, v.h); any = true; } return any; }

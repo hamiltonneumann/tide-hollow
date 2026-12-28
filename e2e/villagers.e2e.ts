@@ -1,6 +1,6 @@
 // Making friends with someone in an area, inviting them home, building their house, and asking them to leave.
 import { test, expect } from '@playwright/test';
-import { folkId, skillName, skillOf, tasteOf } from '../client/src/core/villagers';
+import { folkId, JOB_NAME, skillOf, tasteOf } from '../client/src/core/villagers';
 import { befriend, callTrip, atHome, goHome, landed, publish } from './sail';
 
 test('a villager: presents, the invitation, a house on the island, and leaving', async ({ page }) => {
@@ -21,11 +21,11 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
   const item = (k: string) => page.locator(`#vilPane [data-give="${k}"]`); expect(tasteOf(folkId('e2evillage', 'bellacat1'))).toBe('fish');
   // her own line first, then the card: hearts on her text box, and a box the bag's height with what you can do
   await expect(async () => { await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 2500 }); }).toPass({ timeout: 40_000 });
-  const isle = await game((g) => g.P.kitCode), skill = skillOf(folkId('e2evillage', 'bellacat1'), isle), chip = page.locator('#bubble .vskill');
-  await expect(chip).toContainText('Find out at 3 hearts'); await expect(talk).toContainText('Bella'); await expect(love).toHaveAttribute('aria-label', '0 of 5 hearts'); await expect(card.locator('button')).toHaveCount(2); expect(await card.innerText()).not.toContain('%');
+  const isle = await game((g) => g.P.kitCode), skill = skillOf(folkId('e2evillage', 'bellacat1'), isle), chip = page.locator('#bubble .vname .skill');
+  await expect(talk).toContainText('Bella'); await expect(chip).toHaveCount(0); await expect(love).toHaveAttribute('aria-label', '0 of 5 hearts'); await expect(card.locator('button')).toHaveCount(2); expect(await card.innerText()).not.toContain('%');
   // a stranger might say yes, but probably won't: the dice are fixed here, first for a no
   const dice = (n: number | null) => page.evaluate((n) => { const w = window as any; w.realDice ||= Math.random; Math.random = n === null ? w.realDice : () => n; }, n);
-  await dice(.99); await invite.click(); await expect(invite).toBeDisabled(); await dice(null); expect(await game((g) => (g.P.guests || []).length)).toBe(0);
+  await dice(.99); await invite.click(); await expect(invite).toBeDisabled(); await expect(card.locator('.vtip')).toHaveCount(0); await dice(null); expect(await game((g) => (g.P.guests || []).length)).toBe(0);
   // one text box each: her no is in the big one, and so is whatever she says next
   const boxes = () => page.evaluate(() => [...document.querySelectorAll('#says .say, #bubble:not(.hide)')].filter(e => e.textContent!.includes('Bella')).map(e => e.id || 'over'));
   await expect.poll(boxes).toEqual(['bubble']); await page.screenshot({ path: 'test-results/villager-no.png' });
@@ -39,7 +39,7 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
   await expect(card.locator('.vtip')).toContainText('Cooked trout'); await page.screenshot({ path: 'test-results/villager-notthat.png' }); expect(await owned()).toBe('1,5,3,2,100');
   await item('f:sardine').click(); await hand.click(); await expect(page.locator('.giftHeart').first()).toBeAttached(); await page.screenshot({ path: 'test-results/villager-joy.png' }); await expect(love).toHaveAttribute('aria-label', '1 of 5 hearts'); expect(await owned()).toBe('1,5,3,1,100');
   await expect(give).toBeEnabled(); await give.click(); await item('f:sardine').click(); await hand.click(); await expect(talk).toContainText(/different|Something else/); expect(await owned()).toBe('1,5,3,1,100'); await page.locator('#vBack').click();
-  for (const [i, k] of ['f:perch', 'f:trout', 'f:mackerel'].entries()) { await give.click(); await item(k).click(); await hand.click(); await expect(love).toHaveAttribute('aria-label', i + 2 + ' of 5 hearts'); if (i === 1) { await expect(chip).toContainText(skillName(skill, { h: 3 }) + 'How good?'); await page.screenshot({ path: 'test-results/villager-trade.png' }); } await expect(give).toBeEnabled(); }
+  for (const [i, k] of ['f:perch', 'f:trout', 'f:mackerel'].entries()) { await give.click(); await item(k).click(); await hand.click(); await expect(love).toHaveAttribute('aria-label', i + 2 + ' of 5 hearts'); if (i === 1) { await expect(chip).toHaveText(JOB_NAME[skill.t]); await expect(chip).not.toHaveAttribute('data-r'); await page.screenshot({ path: 'test-results/villager-trade.png' }); } await expect(give).toBeEnabled(); }
   // no close button: walking off puts it all away
   await game((g) => { g.me.pos.z = -7; }); await expect(card).toBeHidden({ timeout: 15_000 }); await expect(talk).toBeHidden(); await game((g) => { g.me.pos.z = .6; });
   await expect(async () => { await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 2500 }); }).toPass({ timeout: 40_000 });
@@ -67,7 +67,7 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
   await walkOff();
   await game((g) => { g.P.fish = { 'f:sardine': 2 }; });
   await visit(); await give.click(); await item('f:sardine').click(); await hand.click(); await expect(love).toHaveAttribute('aria-label', '5 of 5 hearts', { timeout: 20_000 }); await expect(give).toHaveCount(0); expect(await game((g) => (Object.values(g.civic.folk)[0] as any).h + ',' + g.P.fish['f:sardine'])).toBe('5,1');
-  await expect(chip).toHaveText(skillName(skill, { h: 5 })); // the last heart gives away how good she is
+  await expect(chip).toHaveText(JOB_NAME[skill.t]); await expect(chip).toHaveAttribute('data-r', String(skill.r)); // the last heart gives away how good she is
   await page.screenshot({ path: 'test-results/villager-home.png' }); await walkOff(); await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/villager-walk.png' });
   // the town hall, then her house
   const send = (o: object) => page.evaluate((m) => (window as any).thDebug.NET.send(m), o), id = await game((g) => Object.keys(g.civic.folk)[0]);

@@ -21,7 +21,7 @@ import { toggleBag, equip, renderEq } from '../ui/inventory';
 import { toast, puff } from '../entities/critters';
 import { closeMap } from '../ui/islandmap';
 import { REACTS, REACT_NAME } from '../entities/actions';
-import { JOB_NAME, KNOW_TRADE, known, skillName, skillOf, tradeOf, type Villager } from '../core/villagers';
+import { JOB_NAME, known, skillBox, skillOf, tradeOf, type Villager } from '../core/villagers';
 import { postsOpen } from './village';
 import { folkOf, villagerChar } from './villagers';
 import { JOBS } from '../area/jobs';
@@ -134,8 +134,8 @@ export function renderPick(){if(!hpick||!game.hall)return;const k=hpick.kind,meM
   $('#pkList').innerHTML=o.length?o.map(([v,l,h])=>`<button class="btn ghost frow" data-to="${v}" type="button"><div class="fi"><span class="fn">${l}</span><span class="fh">${h}</span></div></button>`).join(''):'<p class="fempty">There\'s nothing higher to promote them to.</p>';return}
  if(k==='job'){const sk=(q: Villager)=>q.sk||skillOf(q.id,game.island!.code),all: Villager[]=Object.values(game.civic.folk||{}),v=all.find(q=>q.id===hpick.id),r=(d: string,l: string,h: string)=>`<button class="btn ghost frow" ${d} type="button"><div class="fi"><span class="fn">${l}</span><span class="fh">${h}</span></div></button>`;
   $('#pkTitle').textContent=v?'What should '+v.name+' do?':'Give a job';
-  $('#pkList').innerHTML=v?(!known(v).trade?`<p class="fempty">You don't know what ${esc(v.name)} is good at yet. They'll tell you at ${KNOW_TRADE} hearts.</p>`:sk(v).t===v.job?'':r(`data-job="${sk(v).t}"`,skillName(sk(v),v),JOBS.find(j=>j.k===sk(v).t)!.d+', in a shop of their own'))+postsOpen().filter(p=>p!==v.job).map(p=>{const o=all.find(q=>q.job===p);return r(`data-job="${p}"`,JOB_NAME[p],(p==='hall'?'Helps with permits at the town hall desk':'Looks after everyone\'s records at the bank')+(o?'. Takes over from '+esc(o.name):'')+(tradeOf(v.job)?'. Their shop comes down':''))}).join('')+(v.job?r('data-job=""','No job',tradeOf(v.job)?'Their shop comes down':'Free to wander all day'):'')
-   :all.length?all.map(q=>r(`data-jobfor="${esc(q.id)}"`,esc(q.name),(q.job?'Works as '+JOB_NAME[q.job].toLowerCase():'No job yet')+' · '+(skillName(sk(q),q)||'Specialty unknown'))).join(''):'<p class="fempty">No villagers live here yet.</p>';return}
+  $('#pkList').innerHTML=v?(!known(v).trade||sk(v).t===v.job?'':r(`data-job="${sk(v).t}"`,skillBox(sk(v),v),JOBS.find(j=>j.k===sk(v).t)!.d+', in a shop of their own'))+postsOpen().filter(p=>p!==v.job).map(p=>{const o=all.find(q=>q.job===p);return r(`data-job="${p}"`,JOB_NAME[p],(p==='hall'?'Helps with permits at the town hall desk':'Looks after everyone\'s records at the bank')+(o?'. Takes over from '+esc(o.name):'')+(tradeOf(v.job)?'. Their shop comes down':''))}).join('')+(v.job?r('data-job=""','No job',tradeOf(v.job)?'Their shop comes down':'Free to wander all day'):'')
+   :all.length?all.map(q=>r(`data-jobfor="${esc(q.id)}"`,esc(q.name)+skillBox(sk(q),q),q.job?JOB_NAME[q.job]:'No job yet')).join(''):'<p class="fempty">No villagers live here yet.</p>';return}
  const list=hallPeople((id: string)=>{const r=roleOf(id);if(k==='promote')return r!=='mayor'&&r!=='banned'&&(r!=='co_mayor'||meMayor);if(k==='demote')return r==='co_mayor'||r==='islander';if(k==='kick')return r!=='mayor';return true});
  const folk=k==='kick'?Object.values(game.civic.folk||{}):[];/* villagers can be asked to leave from the meeting too */
  $('#pkTitle').textContent=(<Record<string, string>>{promote:'Promote',demote:'Demote',kick:'Kick',floor:'Give the Floor'})[k];

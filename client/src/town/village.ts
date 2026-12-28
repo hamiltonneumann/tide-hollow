@@ -26,7 +26,7 @@ import { HALL_DESK } from '../world/rooms';
 import { openTown } from '../world/permits';
 import { deskTick } from '../ui/desk';
 import { BANK_CLERK, bankUI } from '../world/bank';
-import { KNOW_RARE, known, POSTS, shopKey, shopRank, skillName, shopLook, tradeOf, WORK_LINES, type Post, type ShopLook, type Trade, type Villager } from '../core/villagers';
+import { POSTS, shopKey, shopRank, skillBox, shopLook, tradeOf, WORK_LINES, type Post, type ShopLook, type Trade, type Villager } from '../core/villagers';
 import type { Building } from '../core/types';
 import { npcInfo } from './roles';
 
@@ -105,7 +105,7 @@ function staffPost(dt: number): void {
 export function openUp(h: Building): void {
   const v = folk()[h.shop!], t = h.trade!; showRoom(t, h.v || 'cosy'); h.out = frontOf(SHOPS[t].k).stand; h.left = shut; if (!v) return;
   if (isHired(v.id)) { setTimeout(() => toast(v.name + ' is out with you, so nobody\'s behind the counter'), 700); return; }
-  const [x, z] = KEEPERS[0], d: AreaNpc = { i: v.id, x: SHOPR.x + x, z: SHOPR.z + z, r: 0, y: STEP[t], name: v.name, app: v.app, say: [], act: t === 'cook' || t === 'smith' ? t : 'stand', rad: 0, gift: '', size: v.s, work: { ...homeWork(t, shopRank(v)), tag: v.sk && known(v).rare ? { n: skillName(v.sk, v), r: v.sk.r } : { n: `Shows you more at ${KNOW_RARE} hearts` } }, in: h.npc };
+  const [x, z] = KEEPERS[0], d: AreaNpc = { i: v.id, x: SHOPR.x + x, z: SHOPR.z + z, r: 0, y: STEP[t], name: v.name, app: v.app, say: [], act: t === 'cook' || t === 'smith' ? t : 'stand', rad: 0, gift: '', size: v.s, work: { ...homeWork(t, shopRank(v)), tag: v.sk && skillBox(v.sk, v) }, in: h.npc };
   stand(v, d); greet(WORK_LINES[t].hello);
 }
 /** Puts a worker behind their counter. */

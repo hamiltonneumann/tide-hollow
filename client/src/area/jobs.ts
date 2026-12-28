@@ -24,8 +24,8 @@ export interface Work {
   up: number; upMax: number;
   /** A healer's extra: seconds you can fight without tiring afterwards. */
   en?: number;
-  /** On the shop's window: how good they are at it (r: rarity), or what's still to come. */
-  tag?: { n: string; r?: number };
+  /** Their specialty in its box, beside their name (skillBox). */
+  tag?: string;
   /** What mending a fully broken weapon costs (0 = free). One that's only a bit worn costs less. */
   fix: number;
 }
