@@ -141,7 +141,8 @@ function card(c: Card): void {
 function speak(line: string): void { const o = open!, c = o.card; bubble(c.who, line, false, skillBox(c.sk, c)).append(o.said); }
 /** What they tell you when a new heart lets you in on something, or '' if it doesn't. */
 function secret(s: Skill, was: { h: number; top?: number }, is: { h: number; top?: number }): string {
-  const a = known(was), b = known(is); return b.rare && !a.rare ? TELL_RARE[s.r] : b.trade && !a.trade ? any(TELL_TRADE).replace('{job}', JOB_NAME[s.t].toLowerCase()) : '';
+  const a = known(s, was), b = known(s, is), job = any(TELL_TRADE).replace('{job}', JOB_NAME[s.t].toLowerCase()), rare = b.rare && !a.rare ? TELL_RARE[s.r] : '';
+  return b.trade && !a.trade ? job + (rare && ' ' + rare) : rare;
 }
 const mySkill = (v: Villager): Skill => v.sk || skillOf(v.id, game.island!.code);
 /** A word over the box, which keeps its height. */

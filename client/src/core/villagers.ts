@@ -81,17 +81,21 @@ export const FOLK_ID = /^v_[a-z0-9]{1,10}$/;
 /* ---------- what they're good at (hamilton 2026-12-28) ---------- */
 /** Everyone who can move in has one trade they're good at, and a rarity (0 common to 3 legendary, core/rarity.ts) that decides what
  *  their shop has. Thomas and Sailor Sam aren't villagers, so they have neither. */
-export interface Skill { t: Trade; r: number }
+export interface Skill { t: Trade; r: number; /** the heart at which they tell you (TELL_ODDS) */ at: number }
 /** The odds of each rarity. */
 export const SKILL_ODDS = [.5, .28, .16, .06];
-/** The hearts it takes to find out their trade, and how rare they are at it. What's been found out stays known. */
-export const KNOW_TRADE = 3, KNOW_RARE = 5;
+/** How likely they are to have told you their trade by each heart, for each rarity (hamilton 2026-12-28): someone ordinary tells you early, someone
+ *  special holds out, and the last heart always does it. What's been found out stays known. */
+export const TELL_ODDS = [[.5, .8, 1, 1, 1], [0, .2, .6, 1, 1], [0, 0, 0, .5, 1], [0, 0, 0, .2, 1]];
 /** What someone is good at if they live on this island: chance decides, but it's the same for every player there, before they move in and after. */
-export function skillOf(id: string, isle: string): Skill { let u = num('r' + isle + id) / 2 ** 32, r = 0; while (r < SKILL_ODDS.length - 1 && (u -= SKILL_ODDS[r]) >= 0) r++; return { t: TRADES[num('s' + isle + id) % TRADES.length], r }; }
-/** How much of it is known, from their hearts. */
-export const known = (q: { h: number; top?: number }): { trade: boolean; rare: boolean } => { const h = Math.max(q.h, q.top || 0); return { trade: h >= KNOW_TRADE, rare: h >= KNOW_RARE }; };
-/** The stars you've seen so far: one for a Common, four for a Legendary. The first comes with their trade, the second a heart later, the rest at KNOW_RARE. */
-export const starsOf = (s: Skill, q: { h: number; top?: number }): number => { const k = known(q); return k.rare ? s.r + 1 : k.trade ? Math.min(s.r + 1, Math.max(q.h, q.top || 0) - KNOW_TRADE + 1) : 0; };
+export function skillOf(id: string, isle: string): Skill {
+  let u = num('r' + isle + id) / 2 ** 32, r = 0; while (r < SKILL_ODDS.length - 1 && (u -= SKILL_ODDS[r]) >= 0) r++;
+  const luck = num('t' + isle + id) / 2 ** 32; return { t: TRADES[num('s' + isle + id) % TRADES.length], r, at: TELL_ODDS[r].findIndex(o => luck < o) + 1 };
+}
+/** The stars you've seen so far, up to one for a Common and four for a Legendary. The first comes with their trade, then one a heart, and the last heart shows them all. */
+export const starsOf = (s: Skill, q: { h: number; top?: number }): number => { const h = Math.max(q.h, q.top || 0); return h >= HEARTS ? s.r + 1 : h >= s.at ? Math.min(s.r + 1, h - s.at + 1) : 0; };
+/** How much of it is known, from their hearts: their trade, and all their stars. */
+export const known = (s: Skill, q: { h: number; top?: number }): { trade: boolean; rare: boolean } => { const n = starsOf(s, q); return { trade: n > 0, rare: n > s.r }; };
 const STAR = (on: boolean): string => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500l2.900 6.100 6.600.900-4.800 4.600 1.200 6.700L12 17.600l-5.900 3.200 1.200-6.700L2.500 9.500l6.600-.900z"${on ? ' fill="currentColor"' : ''}/></svg>`;
 /** Their specialty in a box, with blank stars that fill in as you become friends, or '' while it's all a secret (hamilton: nothing else tells the player). */
 export const skillBox = (s: Skill, q: { h: number; top?: number }): string => { const n = starsOf(s, q); return n ? `<span class="skill" role="img" data-stars="${n}" aria-label="${JOB_NAME[s.t]}, ${n} of ${RARITY.length} stars">${JOB_NAME[s.t]}<i>${RARITY.map((_, i) => STAR(i < n)).join('')}</i></span>` : ''; };
@@ -100,8 +104,15 @@ export const shopRank = (v: Villager): number => v.sk ? Math.max(0, starsOf(v.sk
 /** Telling you, the first time. {job} is the trade. */
 export const TELL_TRADE = ['Can I tell you something? I\'m a _{job}_!', 'You know, I\'ve always been good at one thing. I\'m a _{job}_!'];
 export const TELL_RARE = ['I\'m still learning my trade, but you\'ll always get my best.', 'I don\'t like to boast, but I\'m better at my trade than most.', 'I\'ll let you in on a secret: there are very few as good at this as I am.', 'I\'ve never told anyone here, but where I come from, they call me a legend.'];
-/** Gives everyone who moved in before this their specialty. Whoever has a shop already is good at that. */
-function settle(h: FolkHome, isle: string): boolean { let any = false; for (const v of Object.values(h.folk || {})) if (!v.sk) { const s = skillOf(v.id, isle); const t = tradeOf(v.job); v.sk = { t: t || s.t, r: s.r }; if (t) v.top = Math.max(KNOW_TRADE, v.top || 0, v.h); any = true; } return any; }
+/** Brings everyone who moved in earlier up to date. Whoever has a shop already is good at that, and what players had been told (it took 3 hearts for everyone, before TELL_ODDS) stays told. */
+function settle(h: FolkHome, isle: string): boolean {
+  let any = false;
+  for (const v of Object.values(h.folk || {})) {
+    if (v.sk?.at) continue; const s = skillOf(v.id, isle), t = tradeOf(v.job), told = !!t || !!v.sk && Math.max(v.h, v.top || 0) >= 3; any = true;
+    v.sk = { t: t || v.sk?.t || s.t, r: v.sk?.r ?? s.r, at: told ? Math.min(s.at, 3) : s.at }; if (t) v.top = Math.max(3, v.top || 0, v.h);
+  }
+  return any;
+}
 
 /* ---------- what they like ---------- */
 /** Something to give, and how many. */
@@ -222,7 +233,7 @@ export function folkAct(h: FolkHome, m: any, who: Who, rnd: () => number = Math.
     return rnd() < GIFT_ODDS ? { me: { t: 'folk', op: 'gift', id } } : {};
   }
   if (m.op === 'job') { // given out at a town meeting: a shop's trade, only the one they're good at and once you know what that is, or a post, which anyone can have. The shop they had stays where it is, empty, for the next one with that trade; an empty one for the new trade is theirs at once
-    const post = POSTS.find(t => t === m.job), job = tradeOf(m.job) || post; if (!who.admin || !who.hall || job === v.job || job && !post && (job !== v.sk!.t || !known(v).trade) || post === 'bank' && !h.npc?.bank) return null;
+    const post = POSTS.find(t => t === m.job), job = tradeOf(m.job) || post; if (!who.admin || !who.hall || job === v.job || job && !post && (job !== v.sk!.t || !known(v.sk!, v).trade) || post === 'bank' && !h.npc?.bank) return null;
     if (post) for (const o of Object.values(folk)) if (o.job === post) delete o.job; // one at a time: whoever had it is free again
     const out = vacate(h, id, tradeOf(v.job)); if (job) v.job = job; else delete v.job; const shop = moveIntoShops(h) || out;
     return { all: { t: 'folk', op: 'job', id, job: job || '', folk }, home: shop };
