@@ -30,7 +30,7 @@ test('menus hold still: traits, rewards, the town hall desk and the passport', a
       await hide(); await D(page, (D, open) => { D.game.P.level = 3; document.getElementById(open)!.click(); document.getElementById('mTown')!.classList.remove('hide'); }, open);
       const same = await still(page, `#mTown .card,#twTitle,#twSay,#${pg},#${pg} .dgrid,#${pg} .dtile,#${pg} .dfoot .btn`);
       for (const k of await page.locator(`#${pg} .dtile`).evaluateAll(l => l.map(e => (e as HTMLElement).dataset.pick!))) await same('picking ' + k, `#${pg} [data-pick="${k}"]`);
-      await same('picking the first', `#${pg} .dtile`); await same('taking it', `#${pg} [data-take]`); await same('putting it back', `#${pg} .dact [data-back]`);
+      await same('picking the first', `#${pg} .dtile`); await same('taking it', `#${pg} [data-take]`); await same('putting it back', `#${pg} .dact [data-back]`); await expect(page.locator('#twSay')).toContainText(await page.locator(`#${pg} .dtile b`).first().innerText());
     }
     // your passport, with its two names being changed
     await hide(); await click('#hud .pb.me'); await expect(page.locator('#mPass')).toBeVisible(); { const same = await still(page, '#mPass .card,#mPass .pinfo dt,#mPass .btn:not(form *),#pPhoto'); await same('renaming the island', '#pHomeEdit'); await expect(page.locator('#pHomeIn')).toBeVisible(); await page.screenshot({ path: `test-results/steady-passport-${width}.png` }); }
