@@ -3,6 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { D, player, arrive } from './fights';
 
 const shot = (p: Page, n: string) => p.screenshot({ path: `test-results/deco-${n}.png` });
+test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); }); // or the games keep running, and slow down every test after this one
 test('your house: decorating it with what you have unlocked', async ({ browser }) => {
   test.setTimeout(600_000);
   const { page, errors } = await player(browser, 'Homebody'); await page.addInitScript(() => { const s = document.createElement('style'); s.textContent = '#mission,#mTask,#toasts{visibility:hidden}'; addEventListener('DOMContentLoaded', () => document.head.append(s)); }); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);

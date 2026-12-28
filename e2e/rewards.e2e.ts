@@ -1,6 +1,7 @@
 // Level rewards: the window with the track, and each reward doing its thing, for you and for a friend on the island.
 import { test, expect } from '@playwright/test';
 import { D, player, arrive, step } from './fights';
+test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); }); // or the games keep running, and slow down every test after this one
 
 test('Level rewards: emotes, cape, trail, fireworks, gold name and a statue', async ({ browser }) => {
   test.setTimeout(900_000);
