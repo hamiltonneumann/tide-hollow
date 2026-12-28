@@ -40,6 +40,7 @@ import { climb, dropped, footing, holdY, wall, PULL } from '../area/walk';
 import { resolveHigh } from '../area/perch';
 import { BERTH } from '../area/landing';
 import { fishAct } from './fishing';
+import { catchStay } from './catch';
 import { dropChar, slimChar } from './slim';
 import { poleOf } from '../core/fish';
 import { pace, RUN, SWIM } from '../core/pace';
@@ -82,7 +83,7 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
   if(!game.me!.sit.room.parent)standUp();else{const p=game.me!.sit;game.me!.pos.set(p.x,groundY(p.x,p.z),p.z);game.me!.yaw=p.yaw;if(!game.me!.c.emote||game.me!.c.emote.k!=='sit')game.me!.c.emote={k:'sit',t:0,seat:p.y,lie:!!p.lie};game.me!.c.swim=false;game.me!.c.g.position.copy(game.me!.pos);game.me!.c.g.rotation.y=game.me!.yaw;animChar(game.me!.c,dt,false,0);updateTarget();return}}
  if(keys.KeyW||keys.ArrowUp)mz-=1;if(keys.KeyS||keys.ArrowDown)mz+=1;if(keys.KeyA||keys.ArrowLeft)mx-=1;if(keys.KeyD||keys.ArrowRight)mx+=1;
  if(sticks.L){mx+=sticks.L.dx/50;mz+=sticks.L.dy/50}
- if(missionWas||penStay(Math.hypot(mx,mz))||stay(Math.hypot(mx,mz))){mx=mz=0}/* a tutorial talk holds you in place until it's read */
+ if(missionWas||penStay(Math.hypot(mx,mz))||stay(Math.hypot(mx,mz))||catchStay(Math.hypot(mx,mz))){mx=mz=0}/* a tutorial talk holds you in place until it's read */
  let aiming=false;{/* drawing the bow: you can still walk (stick or WASD, a slow strafe); the arrow keys, a drag or the mouse aim (hamilton) */let ax=0,az=0;if(keys.ArrowLeft)ax-=1;if(keys.ArrowRight)ax+=1;if(keys.ArrowUp)az-=1;if(keys.ArrowDown)az+=1;
   if(aimSteer(dt,ax,az)){aiming=true;mx=mz=0;if(keys.KeyW)mz-=1;if(keys.KeyS)mz+=1;if(keys.KeyA)mx-=1;if(keys.KeyD)mx+=1;if(sticks.L){mx+=sticks.L.dx/50;mz+=sticks.L.dy/50}if(missionWas||inTalk())mx=mz=0}}
  {/* walk relative to the camera (it follows the way you run): up is always away from the camera */const l0=Math.hypot(mx,mz);
