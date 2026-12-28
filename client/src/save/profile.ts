@@ -1,6 +1,7 @@
 /* Your player profile (phase 2 split from main.ts, code moved verbatim): loading and fixing the saved profile, pockets, the world reset, levels and saving. */
 import { tidyStalls } from '../core/wild';
 import { tidyChest } from '../core/chest';
+import { tidyHome } from '../core/homewares';
 import { tidyFinds } from '../core/finds';
 import { startLife } from '../core/deeds';
 import { tidyWon } from '../core/bankrewards';
@@ -41,7 +42,7 @@ export const isItem=(k: string)=>k==='camera'||k==='map'||isPack(k)||k==='sword'
  if((game.P.invV|0)<4){/* 2026-12-06: everyone starts over with empty pockets and gets the starter backpack from Thomas */inv=inv.map(()=>null);game.P.pack=null;game.P.metThomas=false;game.P.gotKit=false;game.P.tipN=0;game.P.thomasQ=[];game.P.gotSword=false;game.P.invV=4}game.P.inv=inv}
 /* world reset (hamilton 2026-12-06): every island, kit and item starts over; your account, looks, level, friends and photos stay */
 export const WORLD_EPOCH=2;
-if((store.get('th_world',1) as number)!==WORLD_EPOCH){store.set('th_islands',{});store.set('th_town',null);game.P.kits={};game.P.kitCode=null;game.P.inv=Array(INV_ALL).fill(null);game.P.petBag=null;game.P.pack=null;game.P.packInv=null;game.P.chest=null;game.P.metThomas=false;game.P.gotKit=false;game.P.thomasQ=[];game.P.newI=[];game.P.tipN=0;game.P.gotSword=false;game.P.visited={};store.set('th_player',game.P);store.set('th_world',WORLD_EPOCH)}
+if((store.get('th_world',1) as number)!==WORLD_EPOCH){store.set('th_islands',{});store.set('th_town',null);game.P.kits={};game.P.kitCode=null;game.P.inv=Array(INV_ALL).fill(null);game.P.petBag=null;game.P.pack=null;game.P.packInv=null;game.P.chest=null;game.P.home=null;game.P.metThomas=false;game.P.gotKit=false;game.P.thomasQ=[];game.P.newI=[];game.P.tipN=0;game.P.gotSword=false;game.P.visited={};store.set('th_player',game.P);store.set('th_world',WORLD_EPOCH)}
 /** Everyone starts with nothing (hamilton 2026-12-21): no weapon and no backpack, on every new world. Islands that were
     started with a class before that still get its kit, once. Waits for a free slot if they're all full. */
 export function giveSword(){const P=game.P,cl=classOf(P.cls);if(P.gotSword)return;if(!cl){P.gotSword=true;store.set('th_player',P);return}
@@ -56,7 +57,7 @@ giveSword();
 if(!game.P.inv.includes('fruit'))game.P.fruit=0;
 if(game.P.samWas===undefined){game.P.samWas=!!game.P.samPal;game.P.samPal=game.P.samWas&&taughtHere(game.P);store.set('th_player',game.P)}/* Sam's lessons went per island */
 game.P.fish=tidyBasket(game.P.fish);game.P.finds=tidyFinds(game.P.finds);game.P.wear=tidyWear(game.P.wear);if(game.P.chest)game.P.chest=tidyChest(game.P.chest,isItem);
-game.P.life=startLife(game.P.life,game.P,game.P.kits,game.P.kitCode);/* lifetime totals: never part of an island's kit */game.P.won=tidyWon(game.P.won);game.P.boarded=tidyStalls(game.P.boarded);/* nor what the bank gave for them */
+game.P.life=startLife(game.P.life,game.P,game.P.kits,game.P.kitCode);/* lifetime totals: never part of an island's kit */game.P.won=tidyWon(game.P.won);game.P.boarded=tidyStalls(game.P.boarded);if(game.P.home)game.P.home=tidyHome(game.P.home);/* nor what the bank gave for them */
 if(game.P.app)game.P.app.pack=game.P.pack||null;
 game.P.eq=null;
 /* settings (moved here from the passport so they exist before any module reads them) */

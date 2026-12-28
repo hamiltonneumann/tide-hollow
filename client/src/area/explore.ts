@@ -6,6 +6,7 @@ import { Color } from 'three';
 import { game } from '../core/state';
 import { $ } from '../core/util';
 import { NET } from '../net/room';
+import { store } from '../save/store';
 import { DB } from '../save/db';
 import { openModal, closeModals } from '../ui/modals';
 import { toast } from '../entities/critters';
@@ -41,7 +42,7 @@ const fade = (on: boolean) => { if (on) showLoad(hazy ? way : bound, hazy); else
 /** The loading screen takes the door's haze, or has the palms for anything else. */
 function hazeOf(col: string): void { hazy = col ? '#' + new Color(col).lerp(new Color('#ffffff'), .55).getHexString() : ''; }
 /** The trip is over, one way or another. */
-export function arrived(): void { if (going && AREA.on && voyage) tally('trips'); going = false; fade(false); if (AREA.on) arrive(); }
+export function arrived(): void { if (going && AREA.on && voyage) tally('trips'); going = false; fade(false); if (!AREA.on) return; if (!AREA.test && AREA.id && !(game.P.worlds || []).includes(AREA.id)) { game.P.worlds = [...(game.P.worlds || []), AREA.id]; store.set('th_player', game.P); } arrive(); }
 /** It never got there: back to where you were. */
 function stranded(): void { going = false; fade(false); AREA.bySea = false; if (filming()) backAshore(); }
 /** Off to an area ('' = home). Everyone from your island who goes there meets up in the same one. sea: aboard the ship. */

@@ -141,8 +141,9 @@ function shutOff(n: LiveNpc): void { n.gone(); keeper = null; }
 
 /* ---------- a furnished house ---------- */
 /** A thing from the world maker's catalogue, put in a room like a piece of furniture. */
-export function placeProp(room: THREE.Group, k: string, x: number, z: number, ry: number, o: { y?: number; c?: string }): { obj: THREE.Object3D; cols: { x: number; z: number; r: number }[] } {
-  const g = propMesh({ i: 'home' + k, k, x: 0, z: 0, ...(o.c ? { c: o.c } : {}) }) || new THREE.Group(), c = Math.cos(ry), s = Math.sin(ry); g.position.set(x, o.y || 0, z); g.rotation.y = ry; g.userData.noFelt = true; room.add(g);
+export function placeProp(room: THREE.Group, k: string, x: number, z: number, ry: number, o: { y?: number; c?: string; sit?: boolean }): { obj: THREE.Object3D; cols: { x: number; z: number; r: number }[] } {
+  const g = propMesh({ i: 'home' + k, k, x: 0, z: 0, ...(o.c ? { c: o.c } : {}) }) || new THREE.Group(), c = Math.cos(ry), s = Math.sin(ry); g.position.set(x, o.y || 0, z); g.rotation.y = ry; g.userData.noFelt = true; g.userData.furn = 'p:' + k; room.add(g);
+  if (o.sit) for (const q of catalogue()[k]?.seats || []) game.seatSpots.push({ x: room.position.x + x + q.x * c + q.z * s, z: room.position.z + z - q.x * s + q.z * c, y: (o.y || 0) + q.y, yaw: ry + q.yaw, room, furn: k, lie: q.lie });
   return { obj: g, cols: (catalogue()[k]?.cols || []).map(([a, b, r]) => ({ x: room.position.x + x + a * c + b * s, z: room.position.z + z - a * s + b * c, r })) };
 }
 type Piece = [string, number, number, number?, object?];

@@ -1,5 +1,6 @@
 // Tidehollow game client: the entry point. Loads every module, then runs the game loop.
 // The game itself lives in the modules under src/ (split out of this file in migration phase 2).
+import { decorTick } from './ui/decorate';
 import * as THREE from 'three';
 import { game } from './core/state';
 import { gW,gH } from './core/screen';
@@ -134,7 +135,7 @@ function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.m
  if(game.mode==='custom'&&game.me)animChar(game.me.c,dt,false);
  if(game.island&&game.mode!=='title')updateBots(dt);
  if(game.island)updateThomas(dt);villagersTick(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);areaTick(dt);boatsTick(dt);shipTick(dt);voyageTick(dt);presentTick();updateDrops(dt);updateMarker();updateHall(dt);updateHouses(dt);ajarTick(dt);updateTOD();if(game.me)lamp.position.set(game.me.pos.x,game.me.pos.y+2.4,game.me.pos.z+.8);
- missionTick();roomTick();if(flies.length&&game.thomas&&game.me)updateFlies(dt);
+ missionTick();roomTick();decorTick();if(flies.length&&game.thomas&&game.me)updateFlies(dt);
  updateParts(dt);fireworkTick(dt);critTick(dt);fireflyTick(dt);lampTick(dt);horizonTick();objTick(dt);flagTick();wxTick(dt);thomasSync(dt);
  NET.tick();syncFriends(dt);updateCam(dt);talkCam(dt);floraTick(dt);updateSays(dt);renderPassport(dt);renderPetPass(dt);
  {const at=view.focus||view.shade||(game.me&&game.me.pos);if(at)aimSun(sun,at.x,AREA.on?Math.round(landY(at.x,at.z)/3)*3:0,at.z,sunDir());/* follows you on the ground, not up into a jump */else aimSun(sun,0,0,0,sunDir())}

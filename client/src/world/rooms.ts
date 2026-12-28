@@ -25,6 +25,8 @@ import { islandG } from './island';
 import { gp } from '../core/keys';
 import { flagCloth, flagMat } from './flag';
 import { BANK_ROOM } from './bank';
+import { homeLayout } from './homelayout';
+import { paper } from './papers';
 import { SHELTER_ROOM } from './shelter';
 import { equip, toggleBag } from '../ui/inventory';
 import { friends, fmtSeen } from '../ui/passport';
@@ -55,7 +57,7 @@ export function roomShut(g: THREE.Group,wall: any,W: any,D: number,H: number,doo
  for(const z of[-D/4,D/4]){const b=new THREE.Mesh(new THREE.BoxGeometry(W,.16,.22),tm('#c9a27a'));b.position.set(0,H-.08,z);sh.add(b)}return sh}
 export function buildRoom(){if(game.roomG)return game.roomG;const g=new THREE.Group();g.position.set(ROOM.x,ROOM.y,ROOM.z);const W=ROOM.W,D=ROOM.D,H=3.1;
  const ft=roomTex('floor');ft.repeat.set(2.5,2.5);const fl=mesh(new THREE.BoxGeometry(W,.3,D),new THREE.MeshToonMaterial({map:ft,color:0xffffff}));fl.position.y=-.15;fl.receiveShadow=true;g.add(fl);
- const wt=roomTex('wall');wt.repeat.set(3,1);const wm=new THREE.MeshToonMaterial({map:wt,color:0xffffff}),wain=tm('#a8c6a0'),trim=tm('#f7efe0'),base=tm('#8b5a3c');
+ const wt=roomTex('wall');wt.repeat.set(3,1);const wm=new THREE.MeshToonMaterial({map:wt,color:0xffffff}),wain=tm('#a8c6a0').clone(),trim=tm('#f7efe0'),base=tm('#8b5a3c');
  const wall=(w: number | undefined,x: number,z: number,ry: number)=>{const q=new THREE.Group();q.position.set(x,0,z);q.rotation.y=ry;const p=mesh(new THREE.BoxGeometry(w,H,.24),wm);p.position.y=H/2;q.add(p);
   const lo=mesh(new THREE.BoxGeometry(w,1,.06),wain);lo.position.set(0,.5,.15);q.add(lo);const rail=mesh(new THREE.BoxGeometry(w,.09,.12),trim);rail.position.set(0,1.02,.18);q.add(rail);
   const bb=mesh(new THREE.BoxGeometry(w,.14,.1),base);bb.position.set(0,.07,.19);q.add(bb);g.add(q);return q};
@@ -65,7 +67,9 @@ export function buildRoom(){if(game.roomG)return game.roomG;const g=new THREE.Gr
  const mat=mesh(new THREE.BoxGeometry(2,.04,1),tm('#d9644f'));mat.position.set(0,.02,D/2-.6);g.add(mat);const mt=mesh(new THREE.BoxGeometry(1.6,.045,.12),tm('#f7efe0'));mt.position.set(0,.03,D/2-.6);g.add(mt);
  const pl=new THREE.PointLight(0xffe2b0,.45,16,1.6);pl.position.set(0,2.8,0);g.add(pl);
  const voidM=new THREE.MeshBasicMaterial({color:0x1d1320});const v=new THREE.Mesh(new THREE.PlaneGeometry(200,200),voidM);v.rotation.x=-Math.PI/2;v.position.y=-.32;g.add(v);
- g.userData.shut=roomShut(g,wall,W,D,H,1.1,'#f3e6cf');addOutline(g);g.userData.shut.visible=false;scene.add(g);game.roomG=g;return g}
+ g.userData.shut=roomShut(g,wall,W,D,H,1.1,'#f3e6cf');addOutline(g);g.userData.shut.visible=false;g.userData.dress={fl:fl.material,wm,wain};scene.add(g);game.roomG=g;return g}
+/** Puts wallpaper up and a floor down. Every house shares the one room, so everybody else's goes back to how it was. */
+export function dressRoom(wall='cottage',floor='oak'){const d=game.roomG?.userData.dress;if(!d)return;const w=paper('wall',wall),f=paper('floor',floor);d.wm.map=w.t;d.wain.color.set(w.wain!);d.fl.map=f.t;d.wm.needsUpdate=d.fl.needsUpdate=true}
 /* ---------- furniture assets (hamilton 2026-12-07: every piece used in a room is an asset we'll reuse to build homes later) ----------
    FURN[id] = {name, cat, wall?, make(opts) -> THREE.Group with its origin on the floor (or the wall face for wall pieces), foot: [[x,z,r],...] colliders in its own space}.
    placeFurn(room, id, x, z, ry, opts) drops one into a room group and returns its world colliders. Rooms are just a list of placements. */
@@ -135,13 +139,13 @@ export const HALL_LAYOUT=(W: number,D: number,H: number): any[][]=>[
 export const NPC_ROOMS: Record<string, any>={thomas:[['bed',-2.9,-3.6,0,{quilt:'#7cc7c0',accent:'#fffaf0'}],['nightstand',-1.55,-4.4],['tableLamp',-1.55,-4.4,0,{y:.65}],['teacup',-1.4,-4.25,0,{y:.65}],
  ['fishPainting',-2.9,-4.98,0,{y:2.05}],['window',1.1,-4.98,0,{y:2.1}],['bookshelf',3.6,-4.55,0],['dresser',-4.6,.4,Math.PI/2],['plant',-4.3,3.6,0,{s:.8}],
  ['armchair',2.9,-.6,-.7,{color:'#e8705b'}],['sideTable',3.95,-1.7],['teacup',3.95,-1.7,0,{y:.65,color:'#bfe9a8'}],['floorLamp',4.3,.7],['rugRect',-2.9,-1.4,0,{w:2.6,d:1.7}],['roundRug',1.2,.8,0,{r:1.7,c1:'#f4a04f',c2:'#7cc7c0',c3:'#fffaf0'}]]};
-/** What every islander's own house has in it from the start (hamilton 2026-12-28): a bed in the colour of the roof, and a chest. */
-export const starterRoom=(h: any): any[][]=>[['bed',-3.2,-3.6,0,{quilt:h.roof||'#7cc7c0',accent:'#fffaf0'}],['chest',-1.2,-4.35,0,{s:1.15}]];
 export let decorG: any=null,decorCols: any[]=[];
+/** The pieces in the room you're in, in the order of its layout. */
+export let decorObjs: THREE.Object3D[]=[];
 export const decorRoom=(): THREE.Group|null=>decorG;
-export function roomDecor(h: any){if(decorG){scene.remove(decorG);for(const c of decorCols){const i=game.colliders.indexOf(c);if(i>=0)game.colliders.splice(i,1)}game.seatSpots=game.seatSpots.filter(p=>p.room!==decorG);decorG=null;decorCols=[]}
- const v=h&&h.npc&&(game.civic.folk||{})[h.npc],L=h&&h.npc&&(h.npc==='bank'?BANK_ROOM:h.npc==='shelter'?SHELTER_ROOM:NPC_ROOMS[h.npc]||v&&homeRoom(v.id,v.pers))||h&&!h.npc&&!h.townhall&&!h.shop&&starterRoom(h);if(!L)return;const g=new THREE.Group();g.position.set(ROOM.x,ROOM.y,ROOM.z);
- for(const[id,x,z,ry,o]of L){const op={...(o||{})};const p=id.startsWith('p:')?placeProp(g,id.slice(2),x,z,ry||0,op):placeFurn(g,id,x,z,ry||0,op);if(op.s){p.obj.scale.setScalar(op.s);for(const c of p.cols)c.r*=op.s}decorCols.push(...p.cols)}
+export function roomDecor(h: any){if(decorG){scene.remove(decorG);for(const c of decorCols){const i=game.colliders.indexOf(c);if(i>=0)game.colliders.splice(i,1)}game.seatSpots=game.seatSpots.filter(p=>p.room!==decorG);decorG=null;decorCols=[];decorObjs=[]}
+ const v=h&&h.npc&&(game.civic.folk||{})[h.npc],L=h&&h.npc&&(h.npc==='bank'?BANK_ROOM:h.npc==='shelter'?SHELTER_ROOM:NPC_ROOMS[h.npc]||v&&homeRoom(v.id,v.pers))||h&&!h.npc&&!h.townhall&&!h.shop&&homeLayout(h);if(h&&!h.townhall&&!h.shop){const own=h===game.houses[myId()]?game.P.home:null;dressRoom(own?.wall,own?.floor)}if(!L)return;const g=new THREE.Group();g.position.set(ROOM.x,ROOM.y,ROOM.z);
+ for(const[id,x,z,ry,o]of L){const op={...(o||{})};const p=id.startsWith('p:')?placeProp(g,id.slice(2),x,z,ry||0,op):placeFurn(g,id,x,z,ry||0,op);if(op.s){p.obj.scale.setScalar(op.s);for(const c of p.cols)c.r*=op.s}decorCols.push(...p.cols);decorObjs.push(p.obj)}
  furnTexture(g);addOutline(g);scene.add(g);decorG=g;game.colliders.push(...decorCols)}
 export function buildHall(){if(game.hallG)return game.hallG;const g=new THREE.Group(),R0=HALLR;g.position.set(R0.x,R0.y,R0.z);const W=R0.W,D=R0.D,H=4.2,cols: any[]=[];
  /* the shell: floor, striped walls over a teal wainscot (a room, not furniture) */
