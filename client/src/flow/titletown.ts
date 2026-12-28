@@ -18,6 +18,7 @@ import { addBot } from '../net/party';
 import { makeMe } from '../entities/player';
 import { cancelPlacing, loadSigns } from '../world/signs';
 import { clearCrew } from '../world/crew';
+import { closeChart } from '../ui/seachart';
 import { makeThomas } from '../entities/thomas';
 import { toast } from '../entities/critters';
 import { endHallLocal } from '../town/meeting';
@@ -33,11 +34,12 @@ import { civicGround, isPermit } from '../world/permits';
    The last island you played is kept on this phone (th_town: seed, homes, town hall, dock, ground, trees, fence, objects),
    so the menu shows YOUR town straight away, with no network. */
 export function cacheTown(){if(!game.island||AREA.on||game.island.title||game.island.code==='DEMO'||game.mode==='title'||game.indoor)return;
- try{store.set('th_town',{v:1,code:game.island.code,name:game.island.name,seed:game.island.seed,owner:roles.owner,members:Object.values(roles.members||{}),civic:{...game.civic,notes:[],ground:civicGround(),trees:game.treeEd,fence:Object.fromEntries(game.fenceMap)},at:Date.now()})}catch(e){}}
+ try{const tw={v:1,code:game.island.code,name:game.island.name,seed:game.island.seed,owner:roles.owner,members:Object.values(roles.members||{}),civic:{...game.civic,notes:[],ground:civicGround(),trees:game.treeEd,fence:Object.fromEntries(game.fenceMap)},at:Date.now()};store.set('th_town',tw);
+  /* and the last few, for their pictures on the sea chart */const all=store.get<Record<string,any>>('th_towns',{})||{};all[tw.code]=tw;const keep=Object.values(all).sort((a,b)=>b.at-a.at).slice(0,4);store.trySet('th_towns',Object.fromEntries(keep.map(t=>[t.code,t])))}catch(e){}}
 setInterval(()=>{if(game.mode==='play')cacheTown()},20000);
 export function loadTitleTown(){const tw=store.get<any>('th_town',null);if(!tw||tw.seed==null)return false;
  try{loadIsland({code:tw.code,name:tw.name,seed:tw.seed,items:[],title:true},true);setRoles(tw.owner,tw.members||[]);setCivic(tw.civic||{});return true}catch(e){console.warn('title town',e);return false}}
-export function loadIsland(is: any,demo?: boolean,area?: {id:string;doc:any;test?:boolean}|null,first=false){clearCrew();if(AREA.on)clearArea();view.yaw=view.inYaw=0;view.inS=null;view.tilt=0;/* a new island starts in the usual view */if(game.indoor)leaveHome(true,true);if(!demo)switchKit(is.code,first);game.island=is;cancelPlacing();if(area)setArea(area.id,area.doc,!!area.test);buildIsland(is.seed);if(area){/* Thomas stays home, and so do building permits */if(game.thomas){scene.remove(game.thomas.c.g);game.thomas=null}$('#thBub').classList.add('hide');if(isPermit(game.P.eq)||game.P.eq==='sign'||game.P.eq==='house')game.P.eq=null}else makeThomas(is.seed);loadSigns(area?[]:is.items);for(const b of game.bots)scene.remove(b.c.g);game.bots=[];game.party=[]}
+export function loadIsland(is: any,demo?: boolean,area?: {id:string;doc:any;test?:boolean}|null,first=false){if(!demo)closeChart();/* somewhere real: the chart stops drawing the others */clearCrew();if(AREA.on)clearArea();view.yaw=view.inYaw=0;view.inS=null;view.tilt=0;/* a new island starts in the usual view */if(game.indoor)leaveHome(true,true);if(!demo)switchKit(is.code,first);game.island=is;cancelPlacing();if(area)setArea(area.id,area.doc,!!area.test);buildIsland(is.seed);if(area){/* Thomas stays home, and so do building permits */if(game.thomas){scene.remove(game.thomas.c.g);game.thomas=null}$('#thBub').classList.add('hide');if(isPermit(game.P.eq)||game.P.eq==='sign'||game.P.eq==='house')game.P.eq=null}else makeThomas(is.seed);loadSigns(area?[]:is.items);for(const b of game.bots)scene.remove(b.c.g);game.bots=[];game.party=[]}
 export function enter(is: any,joining?: boolean){$('#title').classList.add('hide');is.last=Date.now();DB.putIsland(is);loadIsland(is);
  if(joining){const r=mulberry(hash(is.code)+1);addBot(pick(r,FRIENDS),randomApp(r),true);game.party[0].joined!-=99999}
  game.party.push({id:game.P.id,you:true,joined:Date.now()});DB.session(is.code,'join',game.P.username||'new player');

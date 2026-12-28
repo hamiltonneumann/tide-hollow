@@ -3,6 +3,9 @@
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { befriend, call, stand } from './sail';
 
+/** From the menu to naming a new island: on the sea chart once you have one. */
+const nameIsland = async (page: Page) => { await expect(page.locator('#signs')).toBeVisible(); if (await page.locator('#bIsles').isVisible()) { await page.click('#bIsles'); await page.click('#cNew'); } else await page.click('#bNew'); };
+
 async function start(browser: Browser, name: string) {
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), page = await ctx.newPage(), errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -118,7 +121,7 @@ test('a new island starts with nothing on your back, whatever you carried on the
   test.setTimeout(300_000);
   const { ctx, page, errors } = await start(browser, 'Starter');
   const back = () => page.evaluate(() => { const g = (window as any).thDebug.game; return [g.mode, !!g.me?.c.swBack.visible, !!g.P.app.sword, !!g.A?.sword].join(); });
-  const begin = async () => { await page.click('#bNew'); await page.locator('#bCreate').click(); await expect(page.locator('#skip')).toBeVisible({ timeout: 150_000 }); };
+  const begin = async () => { await nameIsland(page); await page.locator('#bCreate').click(); await expect(page.locator('#skip')).toBeVisible({ timeout: 150_000 }); };
   const play = async () => { await page.locator('#skip').click(); await expect(page.locator('#custom')).toBeVisible({ timeout: 150_000 }); };
   const done = async () => { await page.click('#cDone'); await expect(page.locator('#custom')).toBeHidden({ timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 150_000 }); };
   await begin(); expect(await back()).toBe('intro,false,false,false'); await play(); await done();
@@ -143,7 +146,7 @@ test('a new island starts with nothing on your back, whatever you carried on the
 test('Sailor Sam teaches you on every new island, even if he has taught you on another', async ({ browser }) => {
   test.setTimeout(300_000);
   const { ctx, page, errors } = await start(browser, 'Twice'), pal = () => page.evaluate(() => !!(window as any).thDebug.game.P.samPal);
-  const fresh = async () => { await page.click('#bNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 150_000 }); };
+  const fresh = async () => { await nameIsland(page); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 150_000 }); };
   await fresh(); await befriend(page);
   await page.locator('[data-go="leave"]').first().dispatchEvent('click'); await page.click('#bLeave');
   await fresh(); expect(await pal()).toBe(false);
