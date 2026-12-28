@@ -15,6 +15,8 @@ export const NEEDS: Record<Place, Need> = {
   smith: { lv: 10, wins: 1 },
   merc: { lv: 12, folk: 5, wins: 2 },
 };
+/** What each is called when a level opens it. */
+export const PLACE_NAME: Record<Place, string> = { shop: 'Merchant\'s shop', shelter: 'Animal shelter', cook: 'Cook\'s kitchen', heal: 'Healer\'s house', bank: 'Bank', smith: 'Blacksmith', merc: 'Mercenary hall' };
 const isPlace = (k: unknown): k is Place => typeof k === 'string' && Object.hasOwn(NEEDS, k);
 
 /* ---------- world bosses ---------- */
@@ -46,3 +48,13 @@ export function asks(p: Place, now: Now): Ask[] {
   count(now.folk, n.folk, 'islander', 'islanders'); count(now.wins, n.wins, 'world boss', 'world bosses'); if (n.pet) out.push({ t: 'Befriend an animal', ok: now.pet }); return out;
 }
 export const isOpen = (p: Place, now: Now): boolean => asks(p, now).every(a => a.ok);
+
+/* ---------- leveling up ---------- */
+export interface Opened { p: Place; n: string; /** what it waits for besides the level, or '' when it can be built right away */ wait: string }
+/** The buildings whose level you reached going from one level to another, bar those the island has had. */
+export function placesBetween(from: number, to: number, now: Now): Opened[] {
+  const more = (have: number, want: number | undefined, one: string, many: string) => { const k = (want || 0) - have; return k > 0 ? [`${k} more ${k > 1 ? many : one}`] : []; };
+  return (Object.keys(NEEDS) as Place[]).filter(p => NEEDS[p].lv > from && NEEDS[p].lv <= to && !now.had.includes(p)).map(p => {
+    const n = NEEDS[p]; return { p, n: PLACE_NAME[p], wait: [...more(now.folk, n.folk, 'islander', 'islanders'), ...more(now.wins, n.wins, 'world boss', 'world bosses'), ...(n.pet && !now.pet ? ['an animal friend'] : [])].join(' and ') };
+  });
+}
