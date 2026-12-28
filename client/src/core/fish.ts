@@ -1,6 +1,7 @@
 // Fish and fishing poles (hamilton 2026-12-21): what can be caught, where, and with what. Plain data and arithmetic, shared
 // by the fishing itself (entities/fishing.ts), the shops and the world maker.
 // Fish live in a basket of their own (P.fish), not in your pockets. Raw ones are 'f:<id>', cooked ones 'c:<id>'.
+import { TONE, soft, toneOf } from './softart';
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 export interface Fish {
   k: string; n: string; rar: Rarity;
@@ -76,9 +77,10 @@ const drawn: Record<string, string> = {};
 /** A picture of a fish, raw or on the grill. */
 export function fishIcon(ware: string): string {
   if (drawn[ware]) return drawn[ware]; const q = fishOf(ware); if (!q) return ''; const { f, cooked } = q;
-  const [b, u, fin] = cooked ? ['#c98a4a', '#eec07e', '#9a5f2e'] : f.c, h = Math.min(9.5, 6.4 * f.fat), w = Math.min(11.5, 9.5 * Math.sqrt(f.len)), x = 14.5, y = 16.5;
-  const nose = f.k === 'swordfish' ? `<path d="M${x - w + 1} ${y - 1}L1 ${y - 2.5}" fill="none" stroke-width="2.6"/>` : '', lamp = f.k === 'angler' && !cooked ? `<path d="M${x - 3} ${y - h + 1}c-2-5-7-5-8 0" fill="none"/><circle cx="${x - 11}" cy="${y - h + 2}" r="2" fill="#fff3a0"/>` : '';
-  const spikes = f.k === 'puffer' ? `<path d="M8 8 7 5M14 6V3M20 8l1-3M8 25l-1 3M14 27v3M20 25l1 3" stroke-width="1.8"/>` : '', spots = f.k === 'koi' && !cooked ? `<circle cx="17" cy="${y - 2}" r="2.6" fill="#fffaf0" stroke="none"/>` : '';
-  const grill = cooked ? `<path d="M${x - 3} ${y - 4}l-2 8M${x + 1.5} ${y - 4}l-2 8M${x + 6} ${y - 3.5}l-2 7" stroke="#6b3a1c" stroke-width="1.8" fill="none"/>` : '';
-  return drawn[ware] = `<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${nose}${lamp}${spikes}<path d="M${x + w - 3} ${y}l8-6.500c-1 4-1 9 0 13z" fill="${fin}"/><path d="M${x - 2} ${y - h + 1}c3-4 7-3 8 1z" fill="${fin}"/><ellipse cx="${x}" cy="${y}" rx="${w}" ry="${h}" fill="${b}"/><path d="M${x - w + 1.2} ${y + 1.5}c4 ${h * .9} ${w * 1.5} ${h * .9} ${w * 1.8} 0z" fill="${u}" stroke="none"/>${spots}${grill}<circle cx="${x - w * .55}" cy="${y - 1.5}" r="1.500" fill="#3a2342" stroke="none"/></svg>`;
+  // its own colour, soft (core/softart.ts); a cooked one is golden brown and keeps its own tail, so you can still tell which it was
+  const own = toneOf(f.c[0]), [b, l] = cooked ? TONE.brown : own, h = Math.min(10.5, 7.4 * f.fat), sword = f.k === 'swordfish', w = sword ? 9.5 : Math.min(11.8, 9.8 * Math.sqrt(f.len)), x = sword ? 16.5 : 13.5, y = 16.5, n = (v: number) => Math.round(v * 10) / 10;
+  const nose = sword ? `<path d="M${n(x - w + 2)} ${y - .5} 1.800 ${y - 2}" stroke-width="3.2"/>` : '', lamp = f.k === 'angler' ? `<path d="M${x - 1} ${n(y - h + 1)}c-1-5-8-5-9 0" fill="none"/><circle cx="${x - 10.5}" cy="${n(y - h + 1.5)}" r="2.2" fill="${TONE.amber[0]}" stroke="${TONE.amber[1]}" stroke-width="1.8"/>` : '';
+  const spikes = f.k === 'puffer' ? `<path d="M7.500 8.500 5.500 5.500M13.500 6V2.500M19.500 8.500l2-3M7.500 24.500l-2 3M13.500 27v3.500M19.500 24.500l2 3" stroke-width="2.6"/>` : '', spots = f.k === 'koi' && !cooked ? `<circle cx="16" cy="${y - 2.5}" r="2.8" fill="#fff" stroke="none"/><circle cx="20" cy="${y + 2}" r="1.8" fill="#fff" stroke="none"/>` : '';
+  const grill = cooked ? `<path d="M${x - .5} ${y - 3}l-2 6M${x + 4.5} ${y - 3}l-2 6" stroke="#fff" stroke-width="2.4"/>` : '', fin = cooked || f.k === 'koi' ? '' : `<path d="M${x + 1} ${y - .5}c3 0 4 2 3.500 4" fill="none" stroke="#fff"/>`;
+  return drawn[ware] = soft([b, l], `${nose}${lamp}${spikes}<path d="M${n(x + w - 2.5)} ${y}c2-4 4-6 7-6.500-1 4.500-1 8.500 0 13-3-.5-5-2.500-7-6.500z" fill="${own[0]}" stroke="${own[1]}"/><path d="M${x - 3} ${n(y - h + 1.5)}c2-4.500 7-4.500 8.500-.5z"/><ellipse cx="${x}" cy="${y}" rx="${n(w)}" ry="${n(h)}"/>${spots}${grill}${fin}<circle cx="${n(x - w * .52)}" cy="${y - 1.5}" r="1.700" fill="${l}" stroke="none"/>`);
 }
