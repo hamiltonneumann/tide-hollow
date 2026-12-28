@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { asks, BOSSES, bossOf, everBuilt, isOpen, NEEDS, placeOf, tidyWins, type Now, type Place } from '../src/core/unlocks';
+import { asks, BOSSES, bossOf, everBuilt, isOpen, NEEDS, placeOf, placesBetween, tidyWins, type Now, type Place } from '../src/core/unlocks';
 import { FOLK_MAX, folkAct, shopKey, TRADES, type FolkHome } from '../src/core/villagers';
 import { BEASTS } from '../src/core/beasts';
 
@@ -15,6 +15,11 @@ describe('locked buildings', () => {
   it('say what is still missing', () => {
     expect(asks('merc', now({ lv: 6, folk: 5, wins: 1 }))).toEqual([{ t: 'Level 6 of 12', ok: false }, { t: '5 islanders', ok: true }, { t: '1 of 2 world bosses', ok: false }]);
     expect(asks('smith', now({ lv: 10 })).map(a => a.t)).toEqual(['Level 10', '0 of 1 world boss']);
+  });
+  it('are announced by the level that opens them, with what else they wait for', () => {
+    expect(placesBetween(2, 3, now({ lv: 3 }))).toEqual([{ p: 'shop', n: 'Merchant\'s shop', wait: '' }]); expect(placesBetween(3, 3, now({ lv: 3 }))).toEqual([]);
+    expect(placesBetween(7, 12, now({ lv: 12, folk: 3 })).map(o => [o.p, o.wait])).toEqual([['bank', '1 more islander'], ['smith', '1 more world boss'], ['merc', '2 more islanders and 2 more world bosses']]);
+    expect(placesBetween(3, 4, now({ lv: 4 }))[0].wait).toBe('an animal friend'); expect(placesBetween(7, 8, now({ lv: 8, had: ['bank'] }))).toEqual([]);
   });
   it('stay open for good once the island has had one', () => {
     const h = home('smith'); h.npc = { thomas: {}, bank: {}, [shopKey(id)]: {}, [id]: {} }; expect(everBuilt(undefined, h).sort()).toEqual(['bank', 'smith']);

@@ -23,7 +23,7 @@ test('Level rewards: emotes, cape, trail, fireworks, gold name and a statue', as
   // (in one go: the words are only up for four seconds, and a slow machine takes that long over a screenshot)
   await D(page, (D) => { D.game.P.level = 10; D.game.P.xp = 0; D.gainXP(700); }); await page.screenshot({ path: 'test-results/reward-moment.png' });
   await expect(page.locator('#lvUp')).toHaveCount(0, { timeout: 30_000 });
-  expect(await D(page, (D) => { D.game.P.level = 10; D.game.P.xp = 0; D.game.P.best = 9; D.gainXP(700); const e = document.querySelector('#lvUp')!, t = e.textContent; e.querySelector('button')!.click(); return t; })).toContain('Cape unlocked!');
+  expect(await D(page, (D) => { D.game.P.level = 10; D.game.P.xp = 0; D.game.P.best = 9; D.gainXP(700); const e = document.querySelector('#lvUp')!, t = e.textContent; e.querySelector('button')!.click(); return t; })).toMatch(/Cape unlocked.*Blacksmith\s*Needs 1 more world boss/);
   await expect(page.locator('#rwCard')).toContainText('Pick a color to wear it');
   await page.locator('[data-rwc="#e8505b"]').click(); expect(await D(page, (D) => [D.game.P.app.cape, !!D.game.me.c.cape])).toEqual(['#e8505b', true]);
   await page.locator('[data-rw=statue]').click(); await expect(page.locator('#rwCard')).toContainText('20 levels to go'); await expect(page.locator('[data-rwc]')).toHaveCount(0);
@@ -51,7 +51,7 @@ test('Level rewards: emotes, cape, trail, fireworks, gold name and a statue', as
   await D(page, (D) => { D.game.me.pos.x += 2.4; }); await page.waitForTimeout(1500); await page.screenshot({ path: 'test-results/statue.png' });
   await page.locator('.pb.me').click(); await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/passport-gold.png' });
   // a new island starts you at level 0, but what you've earned stays yours, and isn't announced twice
-  await page.mouse.click(5, 400); expect(await D(page, (D) => { D.game.P.level = 5; D.game.P.xp = 0; D.gainXP(280); return document.querySelector('#lvUp')!.textContent; })).toMatch(/^Level 5(?!.*unlocked)/);
+  await page.mouse.click(5, 400); expect(await D(page, (D) => { D.game.P.level = 5; D.game.P.xp = 0; D.gainXP(280); return document.querySelector('#lvUp')!.textContent; })).toMatch(/^Level up! 5\b(?!.*emotes)/);
   await page.click('#bChat'); await expect(page.locator('[data-em=fireworks]')).toBeEnabled();
   expect(errors).toEqual([]);
 });
