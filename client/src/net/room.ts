@@ -21,6 +21,7 @@ import { V2 } from '../camera/camera';
 import { need } from '../save/profile';
 import { DB } from '../save/db';
 import { react } from '../entities/emotes';
+import { askFolk, onAlong, tellAlong } from '../town/villagers';
 import { toSpawn, spawnPt } from '../world/grid';
 import { hostOf, renderHUD } from './party';
 import { makeMe, shakeTree } from '../entities/player';
@@ -119,7 +120,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
   const there=new Set((m.drops||[]).map((d: any)=>d.id)),alone=m.players.length===1,T=performance.now()-(Date.now()-since);
   for(const id of this.picked)if(there.has(id))ws.send(JSON.stringify({t:'pick',id,had:1}));
   for(const d of game.drops)if(!there.has(d.id)&&(alone||(d.mine&&d.born>=T-QUIET_MS)))ws.send(JSON.stringify({t:'drop',id:d.id,k:d.k,x:d.x,z:d.z,...(d.u?{u:d.u}:{}),...(d.lv?{lv:d.lv}:{})}));
-  this.sendLate(AREA.on?[]:out.all);this.statT=0;this.stats();renderHUD();toast('You\'re back online!')},
+  this.sendLate(AREA.on?[]:out.all);tellAlong();this.statT=0;this.stats();renderHUD();toast('You\'re back online!')},
  sendLate(q: any[]){for(const o of q)this.ws.send(JSON.stringify(o));if(!AREA.on)this.dropLate(this.code);this.ws.send(JSON.stringify({t:'sync'}));this.ping()},
  /** How the island stands on the server, once it has everything from us. Only what's different is drawn again. */
  sync(m: any){const have=new Set((m.drops||[]).map((d: any)=>d.id));for(const d of[...game.drops])if(!have.has(d.id))removeDrop(d.id);for(const d of m.drops||[])addDrop(d);
@@ -166,7 +167,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
    for(const it of m.drops||[])addDrop(it);
    for(const q of m.boats||[])boatMsg(q);
    if(m.area){flagKept();makeMe();toSpawn();if(!sailIn(startPlay))startPlay();arrived();greet();return}/* an area: no town, no Thomas, straight in */
-   setRoles(m.owner,m.members);setCivic(m.civic||{});tellWins();tellHome();
+   setRoles(m.owner,m.members);setCivic(m.civic||{});onAlong(m.along||{});tellWins();tellHome();
    makeMe();if(m.intro_needed||!game.P.username){AREA.bySea=false;intro()}else{const back=()=>{toast('Back on '+is.name);startPlay()};toSpawn();if(!sailIn(back))back()}/* home from an adventure, you come in on the ship */arrived();
    const h=hostOf();if(h&&!h.you)setTimeout(()=>toast(h.name+' is hosting. Say hi!'),600);return}
   if(m.t==='pong'){this.ponged=true;out.answered(m.n);return}
@@ -181,7 +182,8 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
   if(m.t==='pick'){const d=removeDrop(m.id);if(m.ok){if(!takeItem(m.k,m.u,m.lv))NET.send({t:'drop',...{u:m.u||0,lv:m.lv||0,id:'d_'+Date.now().toString(36)+'r',k:m.k,x:game.me!.pos.x,z:game.me!.pos.z}})}else if(d)toast('Someone grabbed it first')}
   if(m.t==='sign'&&SIGNS_ON){if(m.op==='add'&&!signs.some(s=>s.id===m.item.id))addSign(m.item,true);const s=signs.find(q=>q.id===m.id);if(s&&m.op==='edit')retextSign(s,m.text);if(s&&m.op==='remove')dropSign(s)}
   if(m.t==='look'){const b=who(m.id);if(b){b.app=m.app;b.name=m.name;dropChar(b.c);const hk=b.c.heldK;b.c=slimChar(buildChar(b.app,b.name));setHeld(b.c,hk);b.c.g.position.copy(b.pos);scene.add(b.c.g);renderHUD()}}
-  if(m.t==='chat'){const b=who(m.id);if(b){sayOver(b,m.text);if(wantsFollow(b,m.text)&&game.thomas&&!(game.thomas.talk>0))startFollow(b)}}
+  if(m.t==='chat'){const b=who(m.id);if(b){sayOver(b,m.text);if(!askFolk(b,m.text,false)&&wantsFollow(b,m.text)&&game.thomas&&!(game.thomas.talk>0))startFollow(b)}}
+  if(m.t==='along')onAlong(m.along||{});
   if(m.t==='thomas')thomasHear(m);
   if(m.t==='thsay'&&game.thomas&&m.text){const q=game.party.find(p=>p.id===m.id&&!p.you);if(!(game.thomas.talk>0)){sayOver(game.thomas,m.text,170);game.thomas.listen=Math.min(9,2.5+m.text.length*.06);if(q)game.thomas.listenTo=q}}/* his lines to another player: a bubble over his head, he looks at them (your own close-up chat wins) */
   if(m.t==='island_name'&&game.island){game.island.name=m.name;const d=DB.islands()[game.island.code];if(d){d.name=m.name;DB.putIsland(d)}renderHUD();toast('The island is now called '+m.name)}

@@ -389,6 +389,7 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
   else if(rc.k==='shake'){H.rotation.y=Math.sin(t*13)*.42*fade}
   else if(rc.k==='nod'){H.rotation.x=Math.abs(Math.sin(t*7))*.32*fade}
   else if(rc.k==='facepalm'){A1.rotation.x=-1.55*fade;A1.rotation.z=-.3*fade;H.rotation.x=.35*fade;H.rotation.z=Math.sin(t*2.2)*.06*fade}/* the hand meets the face from below as the head drops into it */
+  else if(rc.k==='dance'){/* up out of the chair, if they're in one, and down again after */const b=Math.sin(t*8),up=c.emote&&c.emote.k==='sit';py=lerp(py,Math.abs(b)*.14,fade);if(up)pz+=.38*fade;ry=lerp(ry,Math.sin(t*4)*.45,fade);L0.rotation.x=lerp(L0.rotation.x,b*.35,fade);L1.rotation.x=lerp(L1.rotation.x,-b*.35,fade);A0.rotation.x=lerp(A0.rotation.x,0,fade);A1.rotation.x=lerp(A1.rotation.x,0,fade);A0.rotation.z=(-1.3-b*.9)*fade;A1.rotation.z=(1.3-b*.9)*fade;H.rotation.z=b*.15*fade}
   else if(rc.k==='laugh'){H.rotation.x=(-.22+Math.sin(t*20)*.07)*fade;py+=Math.abs(Math.sin(t*20))*.03*fade;A0.rotation.x=A1.rotation.x=-.75*fade;A0.rotation.z=.35*fade;A1.rotation.z=-.35*fade;
    rc.f=(rc.f||.2)-dt;if(rc.f<=0&&t<rc.d-.4){rc.f=.55;H.getWorldPosition(V2);floatAt('ha',V2.x+(Math.random()-.5)*.6,V2.y+.45,V2.z)}}
   if(t>=rc.d){c.react=null;H.rotation.y=0;H.rotation.z=0}}

@@ -12,6 +12,7 @@ import { gW, gH } from '../core/screen';
 import { NET } from '../net/room';
 import { renderEmotes } from '../entities/emotes';
 import { target } from '../entities/player';
+import { askFolk } from '../town/villagers';
 import { bagOpen, toggleBag } from './inventory';
 import { place, type Screen } from './sayplace';
 import type { LocalPlayer, Member, ThomasState } from '../core/types';
@@ -50,7 +51,7 @@ export function openChat(noKeys?: boolean){if(game.mode!=='play')return;if(bagOp
 export function closeChat(){$('#chatIn').blur();$('#chatBar').classList.add('hide');$('#bChat').classList.remove('on')}
 $('#bChat').onclick=()=>$('#chatBar').classList.contains('hide')?openChat():closeChat();
 $('#chatX').onclick=closeChat;
-$('#chatBar').addEventListener('submit',e=>{e.preventDefault();const t=$<HTMLInputElement>('#chatIn').value.replace(/\s+/g,' ').trim().slice(0,80);$<HTMLInputElement>('#chatIn').value='';if(t&&game.me){sayOver(game.me,t);NET.send({t:'chat',text:t});askThomas(t)}closeChat()});
+$('#chatBar').addEventListener('submit',e=>{e.preventDefault();const t=$<HTMLInputElement>('#chatIn').value.replace(/\s+/g,' ').trim().slice(0,80);$<HTMLInputElement>('#chatIn').value='';if(t&&game.me){sayOver(game.me,t);NET.send({t:'chat',text:t});if(!askFolk(game.me,t))askThomas(t)}closeChat()});
 /* talking to Thomas: say something near him and he answers (an AI on the server writes his lines); with other players close by, start with "Thomas" */
 export const TH_EAR=5.5;
 /* "follow me": Thomas tags along behind whoever asked for about 15 s, then goes back to his day. Every client sees the chat, so each one runs the same follow. */

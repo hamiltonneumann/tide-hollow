@@ -14,6 +14,7 @@ import { foes, fighting, allyHit, moveBy, slashFx, popText, type Foe } from '../
 import { groundY, isSwim } from '../world/terrain';
 import { puff, toast } from '../entities/critters';
 import { sfx } from '../audio/sound';
+import { joinIn, leaveOff } from '../entities/joinin';
 import { NET } from '../net/room';
 import { myId } from '../town/roles';
 import { openModal, closeModals } from '../ui/modals';
@@ -84,6 +85,7 @@ function tickOne(e: Ent, o: THREE.Vector3, oyaw: number, mine: Merc | null, dt: 
       if (mine && e.calm > 6 && mine.hp < mine.max) mine.hp = Math.min(mine.max, mine.hp + mine.max * .05 * dt);
     }
   }
+  const fan = e.ko <= 0 && e.calm > 1.5 && away < 5 ? joinIn('m:' + e.key, c, e.pos) : leaveOff(c); if (fan) { vx = vz = 0; e.yaw = turn(e.yaw, Math.atan2(fan.pos.x - e.pos.x, fan.pos.z - e.pos.z), dt * 7); }
   const k = Math.exp(-dt * 9); vx += e.kb.x; vz += e.kb.z; e.kb.x *= k; e.kb.z *= k; if (vx || vz) moveBy(e.pos, vx * dt, vz * dt, .4);
   const speed = Math.hypot(e.pos.x - px, e.pos.z - pz) / Math.max(dt, 1e-4); c.swim = isSwim(e.pos.x, e.pos.z); c.swimMove = speed > .3; e.pos.y = groundY(e.pos.x, e.pos.z);
   c.g.position.copy(e.pos); c.g.rotation.y = e.yaw; animChar(c, dt, speed > .3 && speed < 40, clamp(speed / 5, .4, 1.3));
