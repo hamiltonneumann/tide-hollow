@@ -55,10 +55,14 @@ export function critTick(dt: number){if(!game.me||game.mode!=='play'||!game.isla
   if(w.peck>0){w.peck-=dt;u.h.rotation.x=Math.sin(w.peck/.45*Math.PI*2)>0?.6:0}else u.h.rotation.x=0}}
 export function addPart(x: number,y: number,z: number,vx: number,vy: number,vz: number,life: number,col: string | number | THREE.Color | undefined,s?: number | undefined,ng?: boolean | undefined){if(parts.length>=PMAX)return;parts.push({x,y,z,vx,vy,vz,life,l0:life,s:s||1,ng:!!ng,c:new THREE.Color(col)})}
 export function updateParts(dt: number){for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;if(p.life<=0){parts[i]=parts[parts.length-1];parts.pop();continue}if(!p.ng)p.vy-=12*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt}
- for(let i=0;i<parts.length;i++){const p=parts[i],k=Math.max(.01,p.life/p.l0)*(p.ng?.6:1)*p.s;PM.makeScale(k,k,k);PM.setPosition(p.x,p.y,p.z);PTS.setMatrixAt(i,PM);PTS.setColorAt(i,p.c)}
+ for(let i=0;i<parts.length;i++){const p=parts[i],u=p.life/p.l0,k=Math.max(.01,p.swell?Math.min(1,(1-u)*5+.3)*Math.sqrt(u):u)*(p.ng?.6:1)*p.s;PM.makeScale(k,k,k);PM.setPosition(p.x,p.y,p.z);PTS.setMatrixAt(i,PM);PTS.setColorAt(i,p.c)}
  PTS.count=parts.length;if(parts.length){PTS.instanceMatrix.needsUpdate=true;PTS.instanceColor!.needsUpdate=true}}
 export function puff(x: number,z: number,col: string,n=12){const y=groundY(x,z)+.4;for(let i=0;i<n;i++){const a=Math.random()*6.28,s=2+Math.random()*3;addPart(x,y,z,Math.cos(a)*s,3+Math.random()*3,Math.sin(a)*s,.7,col)}}
 export const KICK: Record<string, any>={grass:[0x4fb848,0x7bd36a],sand:[0xf3d28f,0xe6c27f],path:[0xb88f5f,0x9a7346],cobble:[0xa49c8f,0x8f877a],dock:[0xc98d5a,0xa8703f]};
+/** A small puff of smoke at someone's heels as they hit full speed: soft round blobs that swell, drift back and shrink away. */
+export function smokePuff(x: number,y: number,z: number,yaw: number){if(parts.length>200)return;const bx=-Math.sin(yaw),bz=-Math.cos(yaw);
+ for(let i=0;i<12;i++){const side=((i%3)-1)*.16+(Math.random()-.5)*.1,back=.1+Math.random()*.3,out=side*1.6,v=.3+Math.random()*.7;
+  addPart(x+bx*back-bz*side,y+.08+Math.random()*.1,z+bz*back+bx*side,bx*v-bz*out,.1+Math.random()*.35,bz*v+bx*out,.45+Math.random()*.2,i%4?0xffffff:0xe9e4ee,1.6+Math.random()*1.3,true);parts[parts.length-1].swell=true}}
 export function kickUp(x: number,z: number,yaw: number,sp: number){if(parts.length>160||!G.splat)return;let k='sand';if(onDock(x,z)||onRamp(x,z))k='dock';else{const i=gCell(x,z),t=i<0?G_SEA:G.t[i];if(t===G_SEA||landY(x,z)<(AREA.on?waterAt(x,z)+.1:-.3))return;k=t===G_PATH?'path':t===G_COBBLE?'cobble':G.gs[i]>.5?'grass':'sand'}
  const cols=KICK[k],n=k==='cobble'||k==='dock'?1:1+(sp>3.5?1:0)+(Math.random()<.4?1:0),y=onDock(x,z)?.42:groundY(x,z);
  for(let j=0;j<n;j++){const bx=-Math.sin(yaw),bz=-Math.cos(yaw),s2=.5+Math.random()*.8;/* thrown back from the heel */

@@ -2,7 +2,7 @@
 // poses and animation (walk, swim, sit, jumps, swings, emotes) and what they hold.
 // Moved out of main.ts unchanged (migration phase 2); strict types come in a later pass.
 import { measureLegs } from './slim';
-import { stride } from '../core/pace';
+import { DASH, flatOut, stride } from '../core/pace';
 import { SHOVELS } from '../core/bankrewards';
 import { bankerTop, bankerArm, pinstripes, spat, topHat, headband, laurel, flowerCrown, explorerHat, sailorCap } from './bankwear';
 import { knightTop, knightArm, knightLeg, sabaton, helm, crown, cowboyHat, cowboyTop, cowboyArm, chaps, cowboyBoot, captainHat, bandana, eyePatch, pirateCoat, pirateArm, sailorTop, seaBoot, bucketHat, rainHat, raincoat, raincoatArm, waderBib, waderLeg, rubberBoot } from './packwear';
@@ -18,7 +18,7 @@ import { raceOf } from './species';
 import { MAPW } from '../ui/map';
 import { sm, V2 } from '../camera/camera';
 import { jumpSound, landSound, stepSound } from '../audio/sound';
-import { kickUp, spark, floatAt } from './critters';
+import { kickUp, smokePuff, spark, floatAt } from './critters';
 import { mapMesh } from '../ui/islandmap';
 import { PERMIT } from '../world/permits';
 import type { Char } from '../core/types';
@@ -335,7 +335,10 @@ export function animChar(c: Char,dt: number,moving: boolean,speed=1){/* the stri
  c.arms[0].rotation.x=lerp(c.arms[0].rotation.x,cu*arm,f);c.arms[1].rotation.x=lerp(c.arms[1].rotation.x,-cu*arm,f);
  drop=L*(1-Math.cos(A*w))*lerp(1,.4,reach)*(.5+.5*Math.cos(u0*Math.PI*4));/* a smooth dip twice per stride, lowest when the feet are spread */const fl=lerp(reach*.5,1,run)*.05*w*Math.max(0,-Math.cos(u0*Math.PI*4)),by=-drop+fl+w*.015;/* hips dip as the feet spread and rise as they pass, so the planted foot stays on the ground */
  c.lower.position.y=lerp(c.lower.position.y,by,Math.min(1,dt*20));c.lower.rotation.y=-cu*.12*w;c.lower.rotation.z=co*.03*w*(1-run);
- c.lean=c.swim?0:w*lerp(.05,.16,run);
+ {/* a player at full speed leans into it, and a puff of smoke pops at their heels the moment they get there; in the air they keep what they had (hamilton) */
+  if(c.runner&&c.air<0){const was=!!c.dash;c.dash=moving&&!c.swim&&flatOut(was,sp);if(c.dash&&!was&&!game.indoor&&c.g.visible!==false)smokePuff(gp.x,gp.y,gp.z,c.g.rotation.y)}
+  c.dashW=lerp(c.dashW||0,c.dash?1:0,1-Math.exp(-dt*7))}
+ c.lean=c.swim?0:w*(lerp(.05,.16,run)+DASH.lean*c.dashW);
  c.head.position.y=(c.headY!=null?c.headY:.93*c.h+.4)+c.lower.position.y*.75+(moving?0:Math.sin(game.T*2)*.015*(1-w));c.head.rotation.z=lerp(c.head.rotation.z,moving?co*.025*w:Math.sin(game.T*1.3)*.03,Math.min(1,dt*8));poseChar(c,dt)}
 export function startAct(c: Char,k: string,onHit?: any){const D=(<Record<string, number[]>>{eat:[1.15,.8],whack:[.4,.2],axe1:[.44,.23],axe2:[.62,.34],axe3:[.76,.47]})[k]||(SW[k]&&[SW[k].d,SW[k].hit]);if(!D)return;c.act={k,t:0,dur:D[0],hitT:D[1],hit:false,onHit};c.emote=null}
 export const HQ0=new THREE.Quaternion(),HQ1=new THREE.Quaternion(),HQ2=new THREE.Quaternion(),HQI=new THREE.Quaternion(),HE=new THREE.Euler(),HV0=new THREE.Vector3(),HV1=new THREE.Vector3(),HV2=new THREE.Vector3(),HUP=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2);
@@ -354,7 +357,7 @@ export function idleOn(c: any,dt: number): any{const ok=!c.emote&&!c.act&&c.air<
  const o=[h0?0:(sw*.14+sh*.05)*k,h0?0:-(.08+(b*.5+.5)*.17-sh*.03)*k,camUp?0:(-sw*.14+sh*.05)*k,camUp?0:(.08+(b*.5+.5)*.17+sh*.03)*k];/* hands sway up and down more (hamilton) */
  c.arms[0].rotation.x+=o[0];c.arms[0].rotation.z+=o[1];c.arms[1].rotation.x+=o[2];c.arms[1].rotation.z+=o[3];c.idO=o}
 export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c.legs[0],L1=c.legs[1],h=c.h,f=Math.min(1,dt*14);
- idleOff(c);
+ idleOff(c);c.head.rotation.x-=c.chin||0;c.chin=0;
  if(c.faceSet){/* a blink every few seconds, idle or not (hamilton) */c.blT=(c.blT==null?1+Math.random()*3:c.blT)-dt;const on=c.blT<.13;if(c.blT<0)c.blT=2.4+Math.random()*3.2;if(on!==!!c.blinkOn){c.blinkOn=on;applyFace(c)}}
  let rx=0,ry=0,px=0,py=0,pz=0,piv=.85*h;
  for(const q of[A0,A1,L0,L1])q.rotation.z=lerp(q.rotation.z,0,f);A0.rotation.y=lerp(A0.rotation.y,0,Math.min(1,dt*20));A1.rotation.y=lerp(A1.rotation.y,0,Math.min(1,dt*20));
@@ -446,7 +449,7 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
   L0.rotation.x=lerp(L0.rotation.x,-.55+s*.5,w);L1.rotation.x=lerp(L1.rotation.x,-.55-s*.5,w);L0.rotation.z=lerp(L0.rotation.z,-.25,w);L1.rotation.z=lerp(L1.rotation.z,.25,w);
   c.head.rotation.x=lerp(c.head.rotation.x,-.35,w);ry=lerp(ry,s*.09,w);py=lerp(py,Math.abs(s)*.03,w);rx=lerp(rx,Math.max(0,Math.PI/2-Math.atan(c.climbS||2))*.8,w)}
  if(c.held)c.held.visible=!c.swIn&&!(c.climbW>.3)&&!(c.swimW>.3)&&!(c.mapW>.05)&&!(c.heldK==='camera'&&(c.camT||0)<.55);
- if(c.lean&&!c.emote&&!c.act&&c.air<0)rx+=c.lean;c.rig.rotation.set(rx,ry,0);
+ c.leanW=lerp(c.leanW??1,c.emote||c.act||c.air>=0?0:1,f);{const k=(c.lean||0)*c.leanW;rx+=k;py-=piv*(1-Math.cos(k))/* the feet stay on the ground */;c.chin=-.7*DASH.lean*(c.dashW||0)*c.leanW;c.head.rotation.x+=c.chin/* chin up, eyes on where you're going */}c.rig.rotation.set(rx,ry,0);
  if(piv&&rx)c.rig.position.set(px,py+piv-piv*Math.cos(rx),pz-piv*Math.sin(rx));else c.rig.position.set(px,py,pz);idleOn(c,dt)}
 /** skin: a look from the bank, for shovels and fishing poles (core/bankrewards.ts). */
 export function itemMesh(k: string,skin=''){const g=new THREE.Group();
