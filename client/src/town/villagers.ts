@@ -445,7 +445,7 @@ export function villagersTick(dt: number): void {
 /** Whose house the permit in your pockets is for. */
 export const houseFor = (): string => { const h = homeless(); return (h.find(v => v.id === P().vilFor) || h[0])?.id || ''; };
 export function renderVillagers(): void {
-  const list = $('#twVilItems'), all = Object.values(folkOf()); list.replaceChildren(); deskSays(`${all.length} of ${FOLK_MAX} villagers live here. Invite people you meet while exploring. Every heart helps.`);
+  const list = $('#twVilItems'), all = Object.values(folkOf()); list.replaceChildren(); if (!$('#twVil').classList.contains('hide')) /* not over what another page is saying */ deskSays(`${all.length} of ${FOLK_MAX} villagers live here. Invite people you meet while exploring. Every heart helps.`);
   for (const v of all) {
     const r = el('div', 'twitem'), b = el('b', '', v.name), acts = el('div', 'vacts'); b.insertAdjacentHTML('beforeend', ' ' + skillBox(mySkill(v), v)); b.append(hearts(v.h), el('small', 'twsub', (v.job && !tradeOf(v.job) ? JOB_NAME[v.job] + ', ' : '') + person(v.pers).n + (v.given === dayOf(Date.now()) ? ', happy for today' : '')));
     if (!(game.civic.npc || {})[v.id]) {
