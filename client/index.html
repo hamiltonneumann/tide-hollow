@@ -277,7 +277,7 @@ html.mission #bag,html.mission #chatBar,html.mission #stickL{display:none!import
 .slot.on{background:var(--sun);box-shadow:0 0 0 3px #fff,0 0 0 6px var(--ink)}
 /* how rare a weapon is (core/rarity.ts): common white, uncommon blue, rare purple, legendary gold with a shine. The ring alone says it's in your hand */
 [data-r="0"]{--rare:#fff}[data-r="1"]{--rare:linear-gradient(#8cc8ff,#4d9bff)}[data-r="2"]{--rare:linear-gradient(#d3b1ff,#a06bff)}[data-r="3"]{--rare:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.85) 50%,transparent 60%) 130% 0/260% 100% no-repeat,linear-gradient(#ffe27a,#ffab1a)}
-.slot.full[data-r],.bagghost[data-r],.shrow>i[data-r],#bBag:not([data-r="0"])[data-r],#bBag.on[data-r="0"],#clock #ckWr{background:var(--rare)}[data-r="3"]{animation:rareShine 3.2s ease-in-out infinite}@keyframes rareShine{0%,55%{background-position:130% 0,0 0}100%{background-position:-60% 0,0 0}}
+.slot.full[data-r],.bagghost[data-r],.shrow>i[data-r],#bBag:not([data-r="0"])[data-r],#bBag.on[data-r="0"],#clock #ckWr{background:var(--rare)}/* a soft weapon keeps a white edge on a coloured tile */:is(.slot,.bagghost,.shrow>i,#bBag):is([data-r="1"],[data-r="2"],[data-r="3"]) svg{filter:drop-shadow(1px 0 #fff) drop-shadow(-1px 0 #fff) drop-shadow(0 1px #fff) drop-shadow(0 -1px #fff)}[data-r="3"]{animation:rareShine 3.2s ease-in-out infinite}@keyframes rareShine{0%,55%{background-position:130% 0,0 0}100%{background-position:-60% 0,0 0}}
 .shrow>i[data-r]{border:2.5px solid var(--ink);border-radius:10px;padding:3px;box-sizing:border-box}#clock #ckWr{display:none;align-self:center;font-size:16px;line-height:1.3;color:var(--ink);text-shadow:none;border:2.5px solid var(--ink);border-radius:99px;padding:0 10px}#clock.wpn #ckWr{display:inline-block}
 .slot span{position:absolute;left:4px;top:-1px;font-size:12px;font-weight:800}
 .slot svg{width:70%;height:70%}
@@ -579,7 +579,7 @@ html.short .modal .card#rwCard{gap:9px;padding:10px 14px 12px}@media (max-width:
 
 <div id="title" class="hide">
   <div id="cut"></div>
-  <div id="ver">v0.131.0</div>
+  <div id="ver">v0.135.0</div>
   <div id="logo"><h1>Tidehollow</h1></div>
   <button id="bMe" class="hide" type="button" aria-label="Your account"><img id="meFace" alt=""><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8.5" r="4.5"/><path d="M3.5 21.5a8.5 7.5 0 0 1 17 0z"/></svg><span id="meName"></span></button>
   <nav id="signs" aria-label="Main menu">
