@@ -25,8 +25,8 @@ export const MORNING = 570;
 type Spot = { x: number; z: number };
 /** Where the camera is, seen from the crew: how far off, how far round from straight ahead, how high, and the height it looks at. */
 interface Cam { d: number; turn: number; h: number; look: number }
-/** One place the menu visits (mine: your own house). at: where the crew's middle stands t seconds in, and which way (a, an angle on the map) the camera is from there. */
-interface Shot { at(t: number): Spot & { a: number }; from: Cam; to: Cam; walk: boolean; mine?: boolean }
+/** One place the menu visits (mine: your own house, sun: how far the sun is turned there). at: where the crew's middle stands t seconds in, and which way (a, an angle on the map) the camera is from there. */
+interface Shot { at(t: number): Spot & { a: number }; from: Cam; to: Cam; walk: boolean; mine?: boolean; sun?: number }
 interface Mate { c: any; em: string; wait: number }
 interface Crew { crew: Mate[]; key: string; isle: unknown; shots: Shot[]; cast: Look[][]; i: number; t: number; focus: { x: number; y: number; z: number } }
 let crew: Crew | null = null;
@@ -48,13 +48,13 @@ const buildings = (): any[] => [...Object.values(game.houses), ...Object.values(
 /** How far o is from the line between a and b. */
 const gap = (o: Spot, a: Spot, b: Spot): number => { const dx = b.x - a.x, dz = b.z - a.z, u = clamp(((o.x - a.x) * dx + (o.z - a.z) * dz) / (dx * dx + dz * dz || 1), 0, 1); return Math.hypot(o.x - a.x - dx * u, o.z - a.z - dz * u); };
 /** The trees and bushes in the way of a shot, or null when it can't be filmed there: no room to stand, or something is between the crew and the camera. */
-function inTheWay(s: Shot, ground?: number): Set<any> | null {
+function inTheWay(s: Shot, posts: Spot[], ground?: number): Set<any> | null {
   const trees = new Set<any>(), town = buildings(), w = wide();
   for (let k = 0; k <= 8; k++) {
     const t = LEN * k / 8, c = camAt(s, t, w), feet = STAND.map(q => off(c.p, c.p.a, q.fwd, q.side)), y = groundY(c.p.x, c.p.z);
     if (feet.some(q => isSwim(q.x, q.z) || Math.abs(groundY(q.x, q.z) - y) > .45 || (ground !== undefined && gType(q.x, q.z) !== ground))) return null;
     if (town.some(o => gap(o, c, c.p) < (o === game.townhall ? 5.5 : 4.4)) || game.objList.some((o: any) => gap(o.d, c, c.p) < 2.4)) return null;
-    for (const key of game.fenceMap.keys()) { const [x, z] = key.split(',').map(Number); if (gap({ x: x + .5, z: z + .5 }, c, c.p) < 1.7) return null; }
+    if (posts.some(o => gap(o, c, c.p) < 1.7)) return null;
     for (let u = .2; u < 1; u += .2) if (groundY(lerp(c.p.x, c.x, u), lerp(c.p.z, c.z, u)) > lerp(y + .5, c.y, u)) return null; // a hill hides them
     for (const o of game.trees) if (gap(o, c, c.p) < 2.6) trees.add(o);
     for (const b of bushes) if (gap(b, c, c.p) < 2.5) trees.add(b);
@@ -101,13 +101,23 @@ function meadow(): Shot[] {
   for (const r of [16, 21, 11]) for (let i = 0; i < 12; i++) add(Math.cos(i * Math.PI / 6) * r, Math.sin(i * Math.PI / 6) * r);
   return L;
 }
+/** Turns the sun to light their faces from the side, but not so that it skims along a wall nearby: a shadow there has a saw-toothed edge. */
+function sunFor(s: Shot): number {
+  const p = s.at(LEN / 2), near = buildings().filter(o => Math.hypot(o.x - p.x, o.z - p.z) < 22); let best = p.a + .2, top = -1;
+  for (let k = -8; k <= 6; k++) {
+    const turn = p.a + .2 + k * .06, way = turn + .69; let skim = 1; // at half past nine the sun stands .69 round from where it's turned (sunDir)
+    for (const o of near) { const q = way + (o.rot || 0); skim = Math.min(skim, Math.abs(Math.sin(q)), Math.abs(Math.cos(q))); }
+    const n = Math.min(skim, .55) - Math.abs(k) * .008; if (n > top) { top = n; best = turn; }
+  }
+  return best;
+}
 /** Every place the menu visits on this island, in order. It opens on the beach. Trees and bushes in the way go: this island is only
     the menu's picture of yours, and the real one keeps them. */
 function findShots(): Shot[] {
-  const out: Shot[] = [], gone = new Set<any>(), taken: Spot[] = [];
+  const out: Shot[] = [], gone = new Set<any>(), taken: Spot[] = [], posts = [...game.fenceMap.keys()].map(k => { const [x, z] = k.split(',').map(Number); return { x: x + .5, z: z + .5 }; });
   const pick = (L: Shot[], ground?: number, apart = 0): void => {
     let best: Shot | null = null, trees: Set<any> | null = null;
-    for (const s of L) { const p = s.at(LEN / 2); if (taken.some(q => Math.hypot(q.x - p.x, q.z - p.z) < apart)) continue; const w = inTheWay(s, ground); if (w && (!trees || w.size < trees.size - 2)) { best = s; trees = w; if (w.size < 3) break; } } // the first good one, unless a later one spares a good few trees
+    for (const s of L) { const p = s.at(LEN / 2); if (taken.some(q => Math.hypot(q.x - p.x, q.z - p.z) < apart)) continue; const w = inTheWay(s, posts, ground); if (w && (!trees || w.size < trees.size - 2)) { best = s; trees = w; if (w.size < 3) break; } } // the first good one, unless a later one spares a good few trees
     if (best) { out.push(best); taken.push(best.at(LEN / 2)); for (const t of trees!) gone.add(t); }
   };
   const own = game.houses[game.P.id], homes = [...(own ? [own] : []), ...Object.values(game.houses).filter((h: any) => h !== own), ...Object.values(game.npcHouses)] as any[];
@@ -123,7 +133,9 @@ function findShots(): Shot[] {
     const trees = game.trees.filter((t: any) => gone.has(t)), keys = [...trees.map(tKey), ...bushes.filter(b => gone.has(b)).map(b => Math.floor(b.x) + ',' + Math.floor(b.z))];
     game.treeEd = { rm: [...game.treeEd.rm, ...keys], add: game.treeEd.add.filter((a: any) => !keys.includes(a[0] + ',' + a[1])) }; for (const t of trees) t.planted = false; applyTrees();
   }
-  return out.length ? out : [beach()[0]];
+  if (!out.length) out.push(beach()[0]);
+  for (const s of out) s.sun = sunFor(s);
+  return out;
 }
 /** Before your first island there's no town to show, so the picture has one of its own. */
 function pictureTown(): void {
@@ -185,4 +197,4 @@ export function crewCam(dt: number): boolean {
   return true;
 }
 /** How far the morning sun is turned, so it always lights their faces. */
-export const sunTurn = (): number => { if (!crew || game.mode !== 'title') return 0; return crew.shots[crew.i].at(LEN / 2).a + .2; };
+export const sunTurn = (): number => (crew && game.mode === 'title' && crew.shots[crew.i].sun) || 0;
