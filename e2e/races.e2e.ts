@@ -21,6 +21,8 @@ async function win(page: Page, name: string) {
 const seasoned = (page: Page) => expect(async () => { await D(page, (D) => { D.game.P.level = 40; D.NET.stats(); }); await page.waitForTimeout(3000); expect(await D(page, (D) => D.game.P.level)).toBe(40); }).toPass({ timeout: 60_000 });
 const P = <T>(page: Page, f: (P: any) => T) => D(page, new Function('D', `return (${f})(D.game.P)`) as any) as Promise<T>;
 
+test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); }); // or the games keep running, and slow down every test after this one
+
 test('a boat race: won twice, and the prizes for a first win come once', async ({ browser }) => {
   test.setTimeout(600_000); await publish('e2eraceboat', await world('pirate'));
   const { page, errors } = await player(browser, 'Sailor'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page); await seasoned(page);
