@@ -28,7 +28,7 @@ import { groundY, isSwim } from '../world/terrain';
 import { isPermit, saveLocalCivic } from '../world/permits';
 import { isIslander } from '../world/townhall';
 import { fishIcon, fishName, fishOf } from '../core/fish';
-import { atHome, dayOf, folkId, FOLK_MAX, shopKey, JOB_NAME, tradeOf, WORK_LINES, HEARTS, HEARTS_PAL, likes, NOT_THAT, person, persOf, SAME_AGAIN, saysYes, tasteOf, TASTES, type Item, type Villager } from '../core/villagers';
+import { known, KNOW_RARE, KNOW_TRADE, skillName, skillOf, TELL_RARE, TELL_TRADE, type Skill, atHome, dayOf, folkId, FOLK_MAX, shopKey, JOB_NAME, tradeOf, WORK_LINES, HEARTS, HEARTS_PAL, likes, NOT_THAT, person, persOf, SAME_AGAIN, saysYes, tasteOf, TASTES, type Item, type Villager } from '../core/villagers';
 import { findIcon, findName, findOf } from '../core/finds';
 import { conditions, wears } from '../core/wear';
 import { rankOf, rarityOf, upsOf } from '../core/rarity';
@@ -120,7 +120,7 @@ const hearts = (h: number, pop = false): HTMLElement => { const e = el('div', 'v
 /** face: which way they look, if they're sitting down. */
 interface Speaker { id: string; name: string; c: any; pos: THREE.Vector3; face?: number }
 interface Card {
-  who: Speaker; h: number; line: string; note?: string; /** they've just had a present */ pop?: boolean;
+  who: Speaker; h: number; /** what they're good at, and how much of it you've been told */ sk: Skill; top?: number; line: string; note?: string; /** they've just had a present */ pop?: boolean;
   /** hands it over once it's something they like; missing when they can't have any more */
   give?: (k: string) => void; /** they've had this very thing already today */ had?: (k: string) => boolean;
   invite?: () => void; /** why asking is no use just now */ far?: string;
@@ -138,7 +138,17 @@ function card(c: Card): void {
   bigTalk(c.who.c); open = { card: c, said: hearts(c.h, c.pop) }; speak(c.line); choices();
   document.documentElement.classList.add('vilopen');
 }
-function speak(line: string): void { const o = open!; bubble(o.card.who, line, false).append(o.said); }
+function speak(line: string): void { const o = open!; bubble(o.card.who, line, false).append(o.said, chip(o.card.sk, o.card)); }
+/** Under their words: what they're good at, or how many hearts until they tell you. */
+function chip(s: Skill, q: { h: number; top?: number }): HTMLElement {
+  const k = known(q), e = el('div', 'vskill'), a = el('span', 'skill', skillName(s, q) || 'Specialty: ?'); if (k.rare) a.dataset.r = String(s.r);
+  e.append(a); if (!k.rare) e.append(k.trade ? `How good? Find out at ${KNOW_RARE} hearts` : `Find out at ${KNOW_TRADE} hearts`); return e;
+}
+/** What they tell you when a new heart lets you in on something, or '' if it doesn't. */
+function secret(s: Skill, was: { h: number; top?: number }, is: { h: number; top?: number }): string {
+  const a = known(was), b = known(is); return b.rare && !a.rare ? TELL_RARE[s.r] : b.trade && !a.trade ? any(TELL_TRADE).replace('{job}', JOB_NAME[s.t].toLowerCase()) : '';
+}
+const mySkill = (v: Villager): Skill => v.sk || skillOf(v.id, game.island!.code);
 /** A word over the box, which keeps its height. */
 const tip = (t: string): HTMLElement => el('p', 'vtip', t);
 const button = (id: string, cls: string, icon: string, text: string, go: () => void): HTMLButtonElement => { const b = el('button', cls, text); b.type = 'button'; b.id = id; b.insertAdjacentHTML('afterbegin', icon); b.onclick = go; return b; };
@@ -185,18 +195,18 @@ function cardTick(): void {
 /** Can you make friends with them? Anyone who isn't there for business, has nothing left to hand over, and isn't meant to be silent. */
 export const canBefriend = (n: LiveNpc): boolean => AREA.on && !AREA.test && !!AREA.id && !n.d.work && n.d.talk !== 'none' && (!n.d.gift || hasGot(n.id)) && !coming(folkId(AREA.id, n.id));
 export function befriend(n: LiveNpc, line = '', pop = false): void {
-  const id = folkId(AREA.id, n.id), who = person(persOf(id)), today = dayOf(Date.now()), p = pals()[id] ||= { h: 0 }; save();
+  const id = folkId(AREA.id, n.id), who = person(persOf(id)), today = dayOf(Date.now()), p = pals()[id] ||= { h: 0 }, sk = skillOf(id, game.P.kitCode || ''); save();
   const full = (P().folkIds || []).length + guests().length >= FOLK_MAX, again = (l: string, pop = false) => befriend(n, l, pop), me: Speaker = { id, name: n.d.name, c: n.c, pos: n.pos, face: n.sit ? n.yaw : undefined };
   card({
-    pop, who: me, h: p.h, line: line || (p.h < HEARTS ? hint(id) : any(who.thanks)),
+    pop, who: me, h: p.h, sk, top: p.top, line: line || (p.h < HEARTS ? hint(id) : any(who.thanks)),
     had: k => p.last === k && p.day === today,
-    give: p.h >= HEARTS ? undefined : k => { const area = AREA.id; if (!take({ k, n: 1 })) return; p.h = Math.min(HEARTS, p.h + 1); p.no = false; p.last = k; p.day = today; save(); busy();
-      fly({ to: n, from: game.me, pic: pic(k), n: 1, best: p.h >= HEARTS, land: () => { if (AREA.on && AREA.id === area && open?.card.who.c === n.c) again(any(who.thanks), true); else sayOver({ ...me, app: n.d.app }, any(who.thanks)); } }); },
+    give: p.h >= HEARTS ? undefined : k => { const area = AREA.id; if (!take({ k, n: 1 })) return; const was = { h: p.h, top: p.top }; p.h = Math.min(HEARTS, p.h + 1); p.top = Math.max(p.top || 0, p.h); const thanks = secret(sk, was, p) || any(who.thanks); p.no = false; p.last = k; p.day = today; save(); busy();
+      fly({ to: n, from: game.me, pic: pic(k), n: 1, best: p.h >= HEARTS, land: () => { if (AREA.on && AREA.id === area && open?.card.who.c === n.c) again(thanks, true); else sayOver({ ...me, app: n.d.app }, thanks); } }); },
     note: full ? `${FOLK_MAX} villagers live on your island. Ask one to leave at the town hall first.` : p.no ? 'Give them a present, then ask again.' : '',
     far: full ? 'Island full' : p.no ? 'Not yet' : '',
     invite: () => {
       if (!saysYes(p.h, Math.random)) { p.no = true; save(); sfx('tap', .8, .7); return again(p.h < HEARTS_PAL ? who.early : any(who.maybe)); }
-      party[id] = performance.now() + PARTY; const area = AREA.id; guests().push({ id, name: n.d.name, app: npcApp(n.d), s: n.d.size }); save(); closeCard(); joy(n, true, n.d.name + ' said yes!'); gibberish(who.yes, n.pos.x, n.pos.z);
+      party[id] = performance.now() + PARTY; const area = AREA.id; guests().push({ id, name: n.d.name, app: npcApp(n.d), s: n.d.size, h: p.h }); save(); closeCard(); joy(n, true, n.d.name + ' said yes!'); gibberish(who.yes, n.pos.x, n.pos.z);
       sayOver({ ...me, app: n.d.app }, who.yes, 140); setTimeout(() => { if (AREA.on && AREA.id === area) { puff(n.pos.x, n.pos.z, '#fff4dc', 18); sfx('swish', .6, 1.2); } toast(n.d.name + ' will be on your island when you get home'); }, PARTY);
     },
   });
@@ -220,6 +230,7 @@ export function syncVillagers(): void {
   if (game.island.title) return;
   const p = P(), ids = Object.keys(folk), arrived = guests().filter(g => ids.includes(g.id));
   for (const id of p.folkIds || []) if (!ids.includes(id) && p.pals?.[id]) p.pals[id] = { ...p.pals[id], h: 1, no: false }; // they went back to where you met: still friends, but you'd have to win them over again
+  for (const v of Object.values(folk)) { const q = p.pals?.[v.id]; if (q) q.top = Math.max(q.top || 0, v.top || 0, v.h); } // what they've told you at home stays known out there
   p.folkIds = ids; tally('friends', arrived.length); if (arrived.length) earnXP(XP_VILLAGER * arrived.length); if (arrived.length) p.guests = guests().filter(g => !ids.includes(g.id)); if (ids.length < FOLK_MAX) toldFull = false; save();
 }
 /** Those who said yes move in once you're home, one at a time. */
@@ -234,13 +245,14 @@ export function onFolk(m: any): void {
     if (m.why === 'full') { const g = guests().find(q => q.id === m.id); toldFull = true; if (g) toast(`There's no room for ${g.name} yet. Ask a villager to leave at the town hall.`); }
     return;
   }
-  const v: Villager | null = m.id ? (m.folk || {})[m.id] : null;
+  const v: Villager | null = m.id ? (m.folk || {})[m.id] : null, was = m.id ? folkOf()[m.id] : null;
   if (m.folk) { game.civic.folk = m.folk; syncVillagers(); renderNpcHomes(false); if (game.hall?.phase === 'meet') layoutHall(); } // a seat for whoever just moved in
   const w = m.id ? live.get(m.id) : null;
   if (m.op === 'in' && v) toast(v.name + ' moved to the island! Pick a spot for their house at the town hall');
   if (m.op === 'job' && v) toast(v.job ? `${v.name} is the island's ${JOB_NAME[v.job].toLowerCase()} now! ` + (!tradeOf(v.job) ? `Find them at the ${v.job === 'bank' ? 'bank' : 'town hall'}` : (game.civic.npc || {})[shopKey(v.id)] ? 'Their shop has been done up to match' : 'Their shop is ready to build: see New Constructions at the town hall') : v.name + ' has no job now');
   if (m.op === 'gave' && w) {
-    const mine = m.by === myId(), from = mine ? game.me : (game.bots.find(b => b.id === m.by) as Body | undefined) || null, l = any(person(w.v.pers).thanks), k = String(m.k);
+    const mine = m.by === myId(), from = mine ? game.me : (game.bots.find(b => b.id === m.by) as Body | undefined) || null, told = v && was ? secret(mySkill(v), was, v) : '', l = told || any(person(w.v.pers).thanks), k = String(m.k);
+    if (told && v && !mine) toast(known(v).rare ? `${v.name} is ${v.sk?.r === 1 ? 'an' : 'a'} ${skillName(mySkill(v), v).toLowerCase()}!` + (tradeOf(v.job) && v.sk?.r ? ' There\'s more in their shop now' : '') : `${v.name} is a ${JOB_NAME[mySkill(v).t].toLowerCase()}! Give them a shop at a town meeting`);
     fly({ to: w, from: w.c.g.visible ? from : null, pic: pic(k), n: 1, best: w.v.h >= HEARTS, land: () => { if (mine && open?.card.who.c === w.c) homeCard(w, l, true); else if (chat?.w === w) say(w, l); else sayOver(w, l); } });
   }
   if (m.op === 'out') toast(m.why === 'asked' ? m.name + ' packed up and left the island' : m.name + ' felt forgotten and moved away');
@@ -284,7 +296,7 @@ export function talkVillager(w: Walker): void {
 function homeCard(w: Walker, line = '', pop = false): void {
   const v = w.v, built = !!(game.civic.npc || {})[w.id], had = v.given === dayOf(Date.now());
   card({
-    who: { id: w.id, name: w.name, c: w.c, pos: w.pos, face: seated(w) }, h: v.h, pop, line: line || (had ? 'You\'ve already made my day. Come back tomorrow!' : hint(w.id)),
+    who: { id: w.id, name: w.name, c: w.c, pos: w.pos, face: seated(w) }, h: v.h, sk: mySkill(v), top: v.top, pop, line: line || (had ? 'You\'ve already made my day. Come back tomorrow!' : hint(w.id)),
     give: had ? undefined : k => { if (!take({ k, n: 1 })) return; busy(); srv({ t: 'folk', op: 'give', id: w.id, k, n: 1 }); },
     note: [v.h <= 1 ? w.name + ' is thinking about leaving. A present would help.' : '', built ? '' : w.name + ' needs a house. Get one at the town hall.'].filter(Boolean).join(' '),
   });
@@ -379,7 +391,7 @@ export const houseFor = (): string => { const h = homeless(); return (h.find(v =
 export function renderVillagers(): void {
   const list = $('#twVilItems'), all = Object.values(folkOf()); list.replaceChildren(); deskSays(`${all.length} of ${FOLK_MAX} villagers live here. Invite people you meet while exploring. Every heart helps.`);
   for (const v of all) {
-    const r = el('div', 'twitem'), b = el('b', '', v.name), acts = el('div', 'vacts'); b.append(hearts(v.h), el('small', 'twsub', (v.job ? JOB_NAME[v.job] + ', ' + person(v.pers).n.toLowerCase() : person(v.pers).n) + (v.given === dayOf(Date.now()) ? ', happy for today' : '')));
+    const r = el('div', 'twitem'), b = el('b', '', v.name), acts = el('div', 'vacts'); b.append(hearts(v.h), el('small', 'twsub', (v.job && !tradeOf(v.job) ? JOB_NAME[v.job] + ', ' : '') + (skillName(mySkill(v), v) || 'Specialty unknown') + ', ' + person(v.pers).n.toLowerCase() + (v.given === dayOf(Date.now()) ? ', happy for today' : '')));
     if (!(game.civic.npc || {})[v.id]) {
       const held = game.P.inv.includes('vilhome') && houseFor() === v.id, h = el('button', 'btn ' + (held ? 'ghost' : 'leaf'), held ? 'In your pockets' : 'Take house'); h.type = 'button'; h.dataset.vhouse = v.id;
       if (held) h.dataset.back = 'vilhome';

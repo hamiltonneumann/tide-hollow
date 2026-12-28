@@ -1,9 +1,9 @@
 // A villager given a job at a town meeting: their shop, picked and placed, with them behind the counter; and their house, with them at home.
 import { test, expect } from '@playwright/test';
-import { atHome, folkId, shopKey } from '../client/src/core/villagers';
+import { atHome, folkId, shopKey, skillOf } from '../client/src/core/villagers';
 
 test.use({ timezoneId: 'Asia/Tokyo' }); // daylight in the pictures, whenever this usually runs
-const vid = folkId('somewhere', 'bella');
+let vid = ''; // somebody who's a cook on this island, and a Rare one
 
 test('a villager gets a job, a shop with them in it, and a furnished house they are sometimes in', async ({ page }) => {
   test.setTimeout(420_000);
@@ -22,13 +22,14 @@ test('a villager gets a job, a shop with them in it, and a furnished house they 
   /** Turns the shared clock to a time when someone is in, or out, and stays so for nearly five minutes: a slow machine takes a while to get to their door. */
   const clock = async (id: string, home: boolean) => { let s = Math.floor(Date.now() / 1000); while ([0, 70, 140, 210, 280].some((k) => atHome(id, s + k) !== home)) s += 5; await page.evaluate((t) => { const skew = t * 1000 - Date.now(); Object.defineProperty((window as any).thDebug.NET, 'skew', { configurable: true, get: () => skew, set: () => {} }); }, s); }; // kept, even if the game reconnects and hears the real time
   await game((g) => { g.P.gotKit = true; g.P.metThomas = true; g.P.coins = 100; g.P.inv = g.P.inv.map(() => null); });
+  { const isle = await game((g) => g.island.code); for (let i = 0; ; i++) { vid = folkId('somewhere', 'bella' + i); const s = skillOf(vid, isle); if (s.t === 'cook' && s.r === 2) break; } }
   await send({ t: 'folk', op: 'join', v: { id: vid, name: 'Bella', app: { race: 'cat' }, s: 1 } }); await expect.poll(() => game((g) => Object.keys(g.civic.folk).length)).toBe(1);
   await send({ t: 'thomas_th' }); await send({ t: 'townhall', x: -8, z: -8 }); await expect.poll(() => game((g) => !!g.townhall)).toBe(true); await clock(vid, false);
 
   // no job outside a meeting; at one, the mayor picks
   await send({ t: 'folk', op: 'job', id: vid, job: 'cook' }); await send({ t: 'hall', op: 'call' }); await expect(page.locator('#hbJob')).toBeVisible({ timeout: 30_000 });
   expect(await game((g) => (Object.values(g.civic.folk)[0] as any).job || '')).toBe(''); await shot('meeting');
-  await page.click('#hbJob'); await page.locator('[data-jobfor]').click(); await expect(page.locator('#pkList')).toContainText('Blacksmith'); await shot('jobs');
+  await page.click('#hbJob'); await page.locator('[data-jobfor]').click(); await expect(page.locator('#pkList [data-job]')).toHaveCount(2); await expect(page.locator('#pkList')).toContainText('Cook'); await shot('jobs'); // what she's good at, or the town hall desk
   await page.locator('[data-job="cook"]').click(); await expect.poll(() => game((g) => (Object.values(g.civic.folk)[0] as any).job)).toBe('cook'); await page.click('#hbEnd'); await expect.poll(() => game((g) => !g.hall && !g.indoor)).toBe(true);
 
   // the shop, from New Constructions, with a look picked while placing it
@@ -45,9 +46,14 @@ test('a villager gets a job, a shop with them in it, and a furnished house they 
   const shop = await game((g) => { const h: any = Object.values(g.npcHouses)[0]; return { x: h.x, z: h.z }; });
   await go(shop.x, shop.z + 5); await page.waitForTimeout(1500); await shot('shop'); await go(shop.x, shop.z + 2.8); await expect(page.locator('#act')).toContainText('enter Bella\'s Kitchen');
   await page.keyboard.press('KeyE'); await expect.poll(() => game((g) => g.indoor?.h.shop || '')).toBe(vid); await page.waitForTimeout(1600); await shot('inside');
-  await go(1400, .2); await page.waitForTimeout(6500); await shot('counter'); await expect(page.locator('#act')).toContainText('trade with Bella'); await page.keyboard.press('KeyE'); await expect(page.locator('#mShop').getByRole('button', { name: /^Hot soup/ })).toBeVisible(); await shot('menu');
+  await go(1400, .2); await page.waitForTimeout(6500); await shot('counter'); await expect(page.locator('#act')).toContainText('trade with Bella'); await page.keyboard.press('KeyE'); await expect(page.locator('#mShop').getByRole('button', { name: /^Hot soup/ })).toBeVisible(); await expect(page.locator('#mShop .skill')).toHaveText('Shows you more at 5 hearts'); await expect(page.getByRole('button', { name: /^Ramen/ })).toHaveCount(0); await shot('menu');
   await page.getByRole('button', { name: /^Green tea/ }).click(); await page.getByRole('button', { name: /^Eat Green tea/ }).click({ delay: 1100 }); await expect.poll(() => game((g) => g.P.coins)).toBe(95); await page.locator('#mShop [data-close]').click();
   await go(1400, 4.6); await expect.poll(() => game((g) => !g.indoor), { timeout: 20_000 }).toBe(true); expect(await game((g) => g.me.pos.x < 900)).toBe(true);
+
+  // close friends now: her shop says how good she is, and has more to eat
+  await page.evaluate((i) => { (window as any).thDebug.game.civic.folk[i].top = 5; }, vid); await go(shop.x, shop.z + 2.8); await expect(page.locator('#act')).toContainText('enter Bella\'s Kitchen'); await page.keyboard.press('KeyE'); await expect.poll(() => game((g) => g.indoor?.h.shop || '')).toBe(vid); await page.waitForTimeout(1600);
+  await go(1400, .2); await expect(page.locator('#act')).toContainText('trade with Bella'); await page.keyboard.press('KeyE'); await expect(page.locator('#mShop .skill')).toHaveText('Rare cook'); await expect(page.getByRole('button', { name: /^Ramen/ })).toBeVisible(); await expect(page.getByRole('button', { name: /^Island feast/ })).toHaveCount(0); await shot('menu-rare');
+  await page.locator('#mShop [data-close]').click(); await go(1400, 4.6); await expect.poll(() => game((g) => !g.indoor), { timeout: 20_000 }).toBe(true);
 
   // her house: furnished, and she's in it when the clock says so
   await game((g) => { g.P.inv[0] = 'vilhome'; }); await page.keyboard.press('Digit1'); await expect.poll(() => game((g) => g.hp?.kind)).toBe('vilhome'); await site(); await page.keyboard.press('KeyE'); await page.locator('#hsYes').click();

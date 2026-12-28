@@ -3,6 +3,7 @@
 // imports from the scene, because the room server (server/src/index.js) and the offline demo (net/offline.ts) both run it.
 import { fishOf } from './fish';
 import { findOf } from './finds';
+import { RARITY } from './rarity';
 import { wears } from './wear';
 
 /** The most villagers an island has room for. */
@@ -49,6 +50,8 @@ export interface Villager {
   met: Record<string, number>;
   /** what a town meeting made them, if anything */
   job?: Job;
+  /** what they're good at (see skillOf), and the most hearts they've ever had, which is what decides how much of it is known */
+  sk?: Skill; top?: number;
 }
 export type Folk = Record<string, Villager>;
 /** The part of an island's shared state these rules touch. */
@@ -59,6 +62,28 @@ const num = (s: string): number => { let h = 2166136261; for (let i = 0; i < s.l
 /** Someone from an area, known by one short id on every island. */
 export const folkId = (area: string, npc: string): string => 'v_' + num(area + '/' + npc).toString(36);
 export const FOLK_ID = /^v_[a-z0-9]{1,10}$/;
+
+/* ---------- what they're good at (hamilton 2026-12-28) ---------- */
+/** Everyone who can move in has one trade they're good at, and a rarity (0 common to 3 legendary, core/rarity.ts) that decides what
+ *  their shop has. Thomas and Sailor Sam aren't villagers, so they have neither. */
+export interface Skill { t: Trade; r: number }
+/** The odds of each rarity. */
+export const SKILL_ODDS = [.5, .28, .16, .06];
+/** The hearts it takes to find out their trade, and how rare they are at it. What's been found out stays known. */
+export const KNOW_TRADE = 3, KNOW_RARE = 5;
+/** What someone is good at if they live on this island: chance decides, but it's the same for every player there, before they move in and after. */
+export function skillOf(id: string, isle: string): Skill { let u = num('r' + isle + id) / 2 ** 32, r = 0; while (r < SKILL_ODDS.length - 1 && (u -= SKILL_ODDS[r]) >= 0) r++; return { t: TRADES[num('s' + isle + id) % TRADES.length], r }; }
+/** How much of it is known, from their hearts. */
+export const known = (q: { h: number; top?: number }): { trade: boolean; rare: boolean } => { const h = Math.max(q.h, q.top || 0); return { trade: h >= KNOW_TRADE, rare: h >= KNOW_RARE }; };
+/** The same in words: 'Rare cook', 'Cook', or '' while it's a secret. */
+export const skillName = (s: Skill, q: { h: number; top?: number }): string => { const k = known(q); return k.rare ? RARITY[s.r].n + ' ' + JOB_NAME[s.t].toLowerCase() : k.trade ? JOB_NAME[s.t] : ''; };
+/** How good their shop is: nobody shows all they can do until you're close friends. */
+export const shopRank = (v: Villager): number => v.sk && known(v).rare ? v.sk.r : 0;
+/** Telling you, the first time. {job} is the trade. */
+export const TELL_TRADE = ['Can I tell you something? I\'m a {job}! Give me a shop and I\'ll show you.', 'You know, I\'ve always been good at one thing. I\'m a {job}!'];
+export const TELL_RARE = ['I\'m still learning my trade, but you\'ll always get my best.', 'I don\'t like to boast, but I\'m better at my trade than most.', 'I\'ll let you in on a secret: there are very few as good at this as I am.', 'I\'ve never told anyone here, but where I come from, they call me a legend.'];
+/** Gives everyone who moved in before this their specialty. Whoever has a shop already is good at that. */
+function settle(h: FolkHome, isle: string): boolean { let any = false; for (const v of Object.values(h.folk || {})) if (!v.sk) { const s = skillOf(v.id, isle); const t = tradeOf(v.job); v.sk = { t: t || s.t, r: s.r }; if (t) v.top = Math.max(KNOW_TRADE, v.top || 0, v.h); any = true; } return any; }
 
 /* ---------- what they like ---------- */
 /** Something to give, and how many. */
@@ -148,7 +173,7 @@ export const WORK_LINES: Record<Job, { hello: string[]; out: string }> = {
 };
 
 /* ---------- the island's side ---------- */
-export interface Who { pid: string; islander: boolean; admin: boolean; now: number; /** a town meeting is on */ hall?: boolean }
+export interface Who { pid: string; islander: boolean; admin: boolean; now: number; /** a town meeting is on */ hall?: boolean; /** the island's code */ isle?: string }
 /** What to tell everyone, what to tell only the player who asked, and whether a house came down with it. */
 export interface Told { all?: any; me?: any; home?: boolean }
 const app = (v: any): any => { try { return v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length < 2500 ? v : {}; } catch { return {}; } };
@@ -157,26 +182,28 @@ function leave(h: FolkHome, id: string): boolean { delete h.folk![id]; let had =
 
 /** One message about villagers ({t: 'folk', op, ...}). Changes the island's state; null when there was nothing to do. */
 export function folkAct(h: FolkHome, m: any, who: Who, rnd: () => number = Math.random): Told | null {
-  const folk = h.folk ||= {}, id = String(m.op === 'join' ? m.v?.id : m.id), v = Object.hasOwn(folk, id) ? folk[id] : undefined, day = dayOf(who.now);
+  const folk = h.folk ||= {}, id = String(m.op === 'join' ? m.v?.id : m.id), v = Object.hasOwn(folk, id) ? folk[id] : undefined, day = dayOf(who.now), isle = who.isle || '';
+  settle(h, isle);
   if (m.op === 'join') {
     if (!who.islander || !FOLK_ID.test(id)) return { me: { t: 'folk_no', why: 'role', id } };
     if (v) return { me: { t: 'folk', folk } }; // a friend asked them first
     if (Object.keys(folk).length >= FOLK_MAX) return { me: { t: 'folk_no', why: 'full', id } };
-    const s = +m.v.s; folk[id] = { id, name: word(m.v.name, 20) || 'Islander', app: app(m.v.app), s: s >= .5 && s <= 2 ? s : 1, pers: persOf(id), by: who.pid, h: HEARTS_IN, idle: 0, met: {} };
+    const s = +m.v.s, h0 = Math.max(HEARTS_IN, Math.min(HEARTS, m.v.h | 0)); // the friendship you built out there comes with them
+    folk[id] = { id, name: word(m.v.name, 20) || 'Islander', app: app(m.v.app), s: s >= .5 && s <= 2 ? s : 1, pers: persOf(id), by: who.pid, h: h0, top: h0, idle: 0, met: {}, sk: skillOf(id, isle) };
     return { all: { t: 'folk', op: 'in', id, by: who.pid, folk } };
   }
   if (!v) return m.op === 'give' ? { me: { t: 'folk_no', why: 'late', id, k: m.k, n: m.n } } : null;
   if (m.op === 'give') {
     if (v.given === day || !likes(id, String(m.k)) || m.n !== 1) return { me: { t: 'folk_no', why: 'late', id, k: m.k, n: m.n } }; // someone else was quicker: they get their things back
-    v.h = Math.min(HEARTS, v.h + 1); v.idle = 0; v.given = day; return { all: { t: 'folk', op: 'gave', id, by: who.pid, k: m.k, n: m.n, folk } };
+    v.top = Math.max(v.top || 0, v.h); v.h = Math.min(HEARTS, v.h + 1); v.top = Math.max(v.top, v.h); v.idle = 0; v.given = day; return { all: { t: 'folk', op: 'gave', id, by: who.pid, k: m.k, n: m.n, folk } };
   }
   if (m.op === 'chat') {
     if (v.h < GIFT_HEARTS || v.met[who.pid] === day) return null;
     v.met = { ...Object.fromEntries(Object.entries(v.met).filter(([, d]) => d === day)), [who.pid]: day };
     return rnd() < GIFT_ODDS ? { me: { t: 'folk', op: 'gift', id } } : {};
   }
-  if (m.op === 'job') { // given out at a town meeting. Another trade keeps the shop where it stands; a post, or no job, takes it down
-    const post = POSTS.find(t => t === m.job), job = tradeOf(m.job) || post; if (!who.admin || !who.hall || job === v.job || post === 'bank' && !h.npc?.bank) return null;
+  if (m.op === 'job') { // given out at a town meeting: a shop for what they're good at, once you know what that is, or a post, which anyone can have. A post, or no job, takes the shop down
+    const post = POSTS.find(t => t === m.job), job = tradeOf(m.job) || post; if (!who.admin || !who.hall || job === v.job || job && !post && (job !== v.sk!.t || !known(v).trade) || post === 'bank' && !h.npc?.bank) return null;
     if (post) for (const o of Object.values(folk)) if (o.job === post) delete o.job; // one at a time: whoever had it is free again
     if (job) v.job = job; else delete v.job; const shop = !tradeOf(job) && !!h.npc?.[shopKey(id)]; if (shop) delete h.npc![shopKey(id)];
     return { all: { t: 'folk', op: 'job', id, job: job || '', folk }, home: shop };
@@ -185,11 +212,11 @@ export function folkAct(h: FolkHome, m: any, who: Who, rnd: () => number = Math.
   return null;
 }
 /** A new day on the island: anyone left without a present for too long loses a heart, then goes. */
-export function folkDay(h: FolkHome, now: number): { changed: boolean; left: { id: string; name: string }[] } {
-  const day = dayOf(now), folk = h.folk ||= {}, left: { id: string; name: string }[] = []; if (h.folkDay === day) return { changed: false, left };
+export function folkDay(h: FolkHome, now: number, isle = ''): { changed: boolean; left: { id: string; name: string }[] } {
+  const day = dayOf(now), folk = h.folk ||= {}, left: { id: string; name: string }[] = []; const fresh = settle(h, isle); if (h.folkDay === day) return { changed: fresh, left };
   h.folkDay = day;
   for (const v of Object.values(folk)) {
-    if (++v.idle >= IDLE_DAYS) { v.idle = 0; v.h--; }
+    if (++v.idle >= IDLE_DAYS) { v.idle = 0; v.top = Math.max(v.top || 0, v.h); v.h--; }
     if (v.h <= 0) { left.push({ id: v.id, name: v.name }); leave(h, v.id); } else delete (v as any).want; // from when they asked for one exact thing
   }
   return { changed: true, left };
