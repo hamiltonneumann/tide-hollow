@@ -25,7 +25,7 @@ test('buildings stay locked until the level and the villagers are there, and a s
   await cons.locator('[data-pick="bank"]').evaluate((b) => { const t = document.createElement('i'); t.dataset.take = 'bank'; b.append(t); t.click(); t.remove(); }); expect(await D(page, (D) => D.game.P.inv.includes('bank'))).toBe(false);
   await pick('shelter'); await expect(needs).toContainText('Level 0 of 4'); await expect(needs).toContainText('Befriend an animal'); await shot('shelter'); await pick('bank'); await close();
   // some of the way there, then all of it. The first of them is good at cooking, so the kitchen can be theirs
-  const isle = await D(page, (D) => D.game.island.code as string); let cook = ''; for (let i = 0; !cook; i++) { const q = folkId('x', 'cook' + i); if (skillOf(q, isle).t === 'cook') cook = q; }
+  const isle = await D(page, (D) => D.game.island.code as string); let cook = ''; for (let i = 0; !cook; i++) { const q = folkId('x', 'cook' + i); const s = skillOf(q, isle); if (s.t === 'cook' && s.at <= 3) cook = q; }
   for (const k of ['a', 'b', 'c', 'd']) await send({ t: 'folk', op: 'join', v: { id: k === 'a' ? cook : folkId('x', k), name: 'Guest ' + k, app: {}, s: 1 } }); await expect.poll(() => D(page, (D) => Object.keys(D.game.civic.folk || {}).length)).toBe(4);
   await D(page, (D) => { D.game.P.level = 7; }); await open(); await pick('bank'); await expect(needs.locator('.ok')).toHaveText('✓ 4 islanders'); await expect(needs).toContainText('Level 6 of 8'); await shot('bank-nearly');
   // the kitchen is open by now, and goes up with nobody to work in it

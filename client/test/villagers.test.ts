@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { THEMES } from '../src/area/plans';
 import { FISH } from '../src/core/fish';
 import { signFor, SHOPS } from '../src/area/shops';
-import { known, shopRank, skillBox, skillOf, SKILL_ODDS, starsOf, TELL_TRADE, type Trade, atHome, HOME_ODDS, mayBuild, SHOP_LOOKS, shopKey, shopLook, shopOwner, TRADES, WORK_LINES, dayOf, folkAct, folkDay, folkId, FOLK_ID, FOLK_MAX, HEARTS, HEARTS_IN, IDLE_DAYS, PERSON, likes, NOT_THAT, persOf, saysYes, tasteOf, TASTES, yesOdds, type FolkHome } from '../src/core/villagers';
+import { known, shopRank, skillBox, skillOf, SKILL_ODDS, starsOf, TELL_ODDS, TELL_TRADE, type Trade, atHome, HOME_ODDS, mayBuild, SHOP_LOOKS, shopKey, shopLook, shopOwner, TRADES, WORK_LINES, dayOf, folkAct, folkDay, folkId, FOLK_ID, FOLK_MAX, HEARTS, HEARTS_IN, IDLE_DAYS, PERSON, likes, NOT_THAT, persOf, saysYes, tasteOf, TASTES, yesOdds, type FolkHome } from '../src/core/villagers';
 
 const now = Date.UTC(2026, 11, 24, 12), me = { pid: 'p_mayor', islander: true, admin: true, now }, guest = { pid: 'p_guest', islander: false, admin: false, now };
 const who = (n: number) => ({ id: folkId('area', 'npc' + n), name: 'Villager ' + n, app: { race: 'cat' }, s: 1 });
 /** Good at this, whatever chance says. */
-const good = (h: FolkHome, id: string, t: Trade) => { h.folk![id].sk = { t, r: 2 }; };
+const good = (h: FolkHome, id: string, t: Trade) => { h.folk![id].sk = { t, r: 2, at: 3 }; };
 const home = (n = 0): FolkHome => { const h: FolkHome = { npc: {} }; for (let i = 0; i < n; i++) folkAct(h, { op: 'join', v: who(i) }, me); return h; };
 
 describe('villagers', () => {
@@ -72,16 +72,25 @@ describe('villagers', () => {
     for (let i = 0; i < 8000; i++) { const id = folkId('a', 'n' + i % 400), isle = 'ABCD-' + (1000 + (i / 400 | 0)), s = skillOf(id, isle); expect(skillOf(id, isle)).toEqual(s); n[s.r]++; t[s.t] = (t[s.t] || 0) + 1; if (skillOf(id, 'WXYZ-1234').t === s.t) same++; }
     SKILL_ODDS.forEach((o, r) => expect(Math.abs(n[r] / 8000 - o)).toBeLessThan(.03)); for (const k of TRADES) expect(Math.abs(t[k] / 8000 - .2)).toBeLessThan(.04); expect(same / 8000).toBeLessThan(.3);
   });
+  it('tells you sooner the more ordinary they are, a bit likelier with every heart, and always by the last', () => {
+    const at = [0, 1, 2, 3].map(() => [0, 0, 0, 0, 0]); for (let i = 0; i < 20000; i++) { const s = skillOf(folkId('a', 'n' + i), 'ABCD-1234'); expect(s.at).toBeGreaterThan(0); at[s.r][s.at - 1]++; }
+    at.forEach((n, r) => { const all = n.reduce((a, b) => a + b); let sum = 0; n.forEach((k, i) => { sum += k; expect(Math.abs(sum / all - TELL_ODDS[r][i])).toBeLessThan(.05); expect(TELL_ODDS[r][i]).toBeLessThanOrEqual(r ? TELL_ODDS[r - 1][i] : 1); }); });
+    const s = { t: 'cook' as Trade, r: 3, at: 5 }; expect([3, 4, 5].map(h => starsOf(s, { h }))).toEqual([0, 0, 4]); expect(known({ ...s, r: 0, at: 1 }, { h: 1 })).toEqual({ trade: true, rare: true }); expect(known({ ...s, at: 4 }, { h: 4 })).toEqual({ trade: true, rare: false });
+  });
+  it('doesn\'t take back what you\'d been told when everyone told you at three hearts', () => {
+    const h = home(2), [a, b] = [0, 1].map(i => h.folk![who(i).id]); h.folkDay = dayOf(now); let isle = ''; for (let i = 0; !isle; i++) if (skillOf(a.id, 'I' + i).at === 5 && skillOf(b.id, 'I' + i).at === 5) isle = 'I' + i;
+    a.sk = { t: 'cook', r: 3 } as any; a.h = 1; a.top = 3; b.sk = { t: 'smith', r: 2 } as any; b.h = b.top = 2; expect(folkDay(h, now, isle).changed).toBe(true); expect([a.sk, b.sk]).toEqual([{ t: 'cook', r: 3, at: 3 }, { t: 'smith', r: 2, at: 5 }]); expect(known(a.sk!, a).trade).toBe(true); expect(folkDay(h, now, isle).changed).toBe(false);
+  });
   it('lets you in on it as you become friends, and it stays known', () => {
-    const h = home(1), v = h.folk![who(0).id]; v.sk = { t: 'cook', r: 2 }; v.h = v.top = 2; expect([skillBox(v.sk, v), shopRank(v)]).toEqual(['', 0]);
-    v.h = 3; expect(skillBox(v.sk, v)).toContain('Cook, 1 of 4 stars'); expect(shopRank(v)).toBe(0); v.h = 4; expect([starsOf(v.sk, v), shopRank(v)]).toEqual([2, 1]); expect(starsOf({ t: 'cook', r: 0 }, v)).toBe(1);
-    v.h = v.top = 5; expect(skillBox(v.sk, v)).toContain('Cook, 3 of 4 stars'); expect([0, 1, 2, 3].map(r => starsOf({ t: 'cook', r }, v))).toEqual([1, 2, 3, 4]); expect(shopRank(v)).toBe(2);
-    h.folkDay = dayOf(now); for (let i = 1; i <= IDLE_DAYS * 4; i++) folkDay(h, now + i * 864e5); expect(v.h).toBe(1); expect(known(v)).toEqual({ trade: true, rare: true });
+    const h = home(1), v = h.folk![who(0).id]; v.sk = { t: 'cook', r: 2, at: 3 }; v.h = v.top = 2; expect([skillBox(v.sk, v), shopRank(v)]).toEqual(['', 0]);
+    v.h = 3; expect(skillBox(v.sk, v)).toContain('Cook, 1 of 4 stars'); expect(shopRank(v)).toBe(0); v.h = 4; expect([starsOf(v.sk, v), shopRank(v)]).toEqual([2, 1]); expect(starsOf({ t: 'cook', r: 0, at: 3 }, v)).toBe(1);
+    v.h = v.top = 5; expect(skillBox(v.sk, v)).toContain('Cook, 3 of 4 stars'); expect([0, 1, 2, 3].map(r => starsOf({ t: 'cook', r, at: 3 }, v))).toEqual([1, 2, 3, 4]); expect(shopRank(v)).toBe(2);
+    h.folkDay = dayOf(now); for (let i = 1; i <= IDLE_DAYS * 4; i++) folkDay(h, now + i * 864e5); expect(v.h).toBe(1); expect(known(v.sk!, v)).toEqual({ trade: true, rare: true });
   });
   it('can\'t be given a shop before you know what they\'re good at', () => { const h = home(1), v = h.folk![who(0).id], hall = { ...me, hall: true }; good(h, v.id, 'smith'); v.h = v.top = 2; expect(folkAct(h, { op: 'job', id: v.id, job: 'smith' }, hall)).toBe(null); expect(folkAct(h, { op: 'job', id: v.id, job: 'hall' }, hall)!.all.job).toBe('hall'); v.h = 3; expect(folkAct(h, { op: 'job', id: v.id, job: 'smith' }, hall)!.all.job).toBe('smith'); });
   it('brings the hearts you won along', () => { const h = home(), at = (n: number, hh: unknown) => { folkAct(h, { op: 'join', v: { ...who(n), h: hh } }, me); return h.folk![who(n).id].h; }; expect([at(0, undefined), at(1, 1), at(2, 4), at(3, 99), at(4, 'x')]).toEqual([HEARTS_IN, HEARTS_IN, 4, HEARTS, HEARTS_IN]); });
   it('gives those who lived here already a specialty: the shop they have, if they have one', () => {
     const h = home(3), [a, b, c] = [0, 1, 2].map(i => h.folk![who(i).id]); for (const v of [a, b, c]) { delete v.sk; delete v.top; } a.job = 'heal'; a.h = 1; b.job = 'hall'; h.folkDay = dayOf(now);
-    expect(folkDay(h, now, 'ABCD-1234').changed).toBe(true); expect(a.sk!.t).toBe('heal'); expect(known(a).trade).toBe(true); expect(b.sk).toEqual(skillOf(b.id, 'ABCD-1234')); expect(c.sk).toEqual(skillOf(c.id, 'ABCD-1234')); expect([a.job, b.job]).toEqual(['heal', 'hall']); expect(folkDay(h, now, 'ABCD-1234').changed).toBe(false);
+    expect(folkDay(h, now, 'ABCD-1234').changed).toBe(true); expect(a.sk!.t).toBe('heal'); expect(known(a.sk!, a).trade).toBe(true); expect(b.sk).toEqual(skillOf(b.id, 'ABCD-1234')); expect(c.sk).toEqual(skillOf(c.id, 'ABCD-1234')); expect([a.job, b.job]).toEqual(['heal', 'hall']); expect(folkDay(h, now, 'ABCD-1234').changed).toBe(false);
   });
 });
