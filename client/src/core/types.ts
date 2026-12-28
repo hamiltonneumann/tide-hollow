@@ -47,6 +47,8 @@ export interface Kit {
   pals?: Record<string, { h: number; no?: boolean; /** what they were last given, and when (villagers.ts dayOf) */ last?: string; day?: number }> | null;
   guests?: { id: string; name: string; app: any; s: number }[] | null;
   folkIds?: string[] | null;
+  /** World bosses beaten on trips from this island (core/unlocks.ts). */
+  beat?: string[] | null;
   vilFor?: string | null;
   /** Whose shop you're carrying, and the look you last picked for one. */
   shopFor?: string | null;
@@ -143,6 +145,8 @@ export interface Profile extends Kit {
   tr?: Record<string, number>;
   /** The animal that follows you, on every island, and how far you've got with today's wild ones (core/wild.ts). */
   pet?: Pet | null;
+  /** Has ever befriended an animal, whatever became of it (core/unlocks.ts). */
+  tamed?: boolean;
   met?: Met;
   /** Your animals in the shelter's stalls. Like `pet`, they're yours on every island (core/wild.ts). */
   boarded?: Stalls;
@@ -195,6 +199,9 @@ export interface Civic {
   thReady: boolean;
   objs?: any[];
   npc?: Record<string, any>;
+  /** Kinds of building the island has ever had, and world bosses its people have beaten (core/unlocks.ts). */
+  had?: string[];
+  wins?: string[];
   dock?: any;
   notes?: any[];
   /** The painted flag (core/flag.ts), or '' for none. */

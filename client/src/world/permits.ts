@@ -1,8 +1,9 @@
 /* Building permits (phase 2 split from main.ts, code moved verbatim): painting the ground, planting and clearing trees, the shovel, permit mode and the town hall's permit counter. Painted cells and tree edits live on game (gOv, treeEd); the two highlight meshes (pathHL, pathX) are built in main.ts once the scene exists. */
-import { deskName, deskSays, deskThings, deskOpen } from '../ui/desk';
-import { tradeOf } from '../core/villagers';
-import { shopFor, shopsToBuild } from '../town/village';
-import { signFor } from '../area/shops';
+import { deskName, deskSays, deskThings, deskOpen, type Thing } from '../ui/desk';
+import { tradeOf, JOB_NAME } from '../core/villagers';
+import { lockOn } from '../town/unlocks';
+import { emptyToBuild, shopFor, shopsToBuild } from '../town/village';
+import { signFor, SHOPS } from '../area/shops';
 import { onPlot } from '../core/plot';
 import { game } from '../core/state';
 import { G, isSwim, landY, gCell, G_SEA, G_PATH, G_COBBLE, G_GRASS, G_SAND, onDock, onRamp, SWIM_AT, shapeF, isPond, groundY, dockUV, dockW, DOCK_L } from './terrain';
@@ -160,11 +161,12 @@ export function pmUp(e: any){const d=pm.drag;pm.drag=null;if(e.type==='pointerca
 export function openTown(){if(!isIslander()){toast('Only islanders can use the town hall. Ask the mayor at a town meeting!');return}twView('twMain');deskOpen();openModal('mTown');doorSound()}
 export function twView(v: string){for(const id of['twMain','twPerm','twCons','twVil'])$('#'+id).classList.toggle('hide',id!==v);$('#twTitle').textContent=deskName(v==='twPerm'?'Building Permits':v==='twCons'?'New Constructions':v==='twVil'?'Villagers':'Town Hall');if(v==='twMain')deskSays('What can I do for you?');if(v==='twVil')renderVillagers();if(v==='twPerm')renderPermits();if(v==='twCons')renderCons()}
 export function renderCons(){const mayor=roleOf(myId())==='mayor',inv=game.P.inv,npc=game.civic.npc||{};
- deskThings('twCons',[...shopsToBuild().map(v=>({k:'shop:'+v.id,pic:ICON.house,name:signFor(tradeOf(v.job)!,v.name),about:`${v.name}'s shop. Pick a style as you place it.`,held:shopFor()===v.id&&inv.includes('vilshop')})),
+ deskThings('twCons',([...shopsToBuild().map(v=>({k:'shop:'+v.id,pic:ICON.house,name:signFor(tradeOf(v.job)!,v.name),about:`${v.name}'s shop. Pick a style as you place it.`,held:shopFor()===v.id&&inv.includes('vilshop'),lock:lockOn(tradeOf(v.job)!)})),
   {k:'house',pic:ICON.house,name:'Home',about:'One for each islander.',done:!!myMember().house,held:inv.includes('house')},
   ...(mayor&&game.civic.dock===null?[{k:'dock',pic:ICON.dock,name:'Dock',about:'Where everyone arrives. Only the mayor can place it.',held:inv.includes('dock')}]:[]),
   ...OBJ_IDS.filter(k=>k!=='lamp'&&(k!=='statue'||hasReward('statue',bestLv()))).map(k=>({k:'o_'+k,pic:ICON['o_'+k],name:OBJS[k].name,about:OBJS[k].sub+'.',done:k==='statue'&&(game.civic.objs||[]).some((o: any)=>o.k==='statue'&&o.by===myId()),held:inv.includes('o_'+k)})),
-  ...(mayor?[{k:'npchome',pic:ICON.house,name:'Thomas\'s home',about:'Only the mayor can place it.',done:!!npc.thomas,held:inv.includes('npchome')},{k:'bank',pic:ICON.bank,name:'Bank',about:'Keeps everyone\'s lifetime achievements. Only the mayor can place it.',done:!!npc.bank,held:inv.includes('bank')},{k:'shelter',pic:ICON.shelter,name:'Animal shelter',about:'Boards up to 4 animals for each of you, besides the one at your side. Only the mayor can place it.',done:!!npc.shelter,held:inv.includes('shelter')}]:[])])}
+  ...(mayor?[{k:'npchome',pic:ICON.house,name:'Thomas\'s home',about:'Only the mayor can place it.',done:!!npc.thomas,held:inv.includes('npchome')},{k:'bank',pic:ICON.bank,name:'Bank',about:'For everyone\'s lifetime achievements. It opens once a villager is the banker.',done:!!npc.bank,held:inv.includes('bank'),lock:lockOn('bank')},{k:'shelter',pic:ICON.shelter,name:'Animal shelter',about:'Boards up to 4 animals for each of you, besides the one at your side. Only the mayor can place it.',done:!!npc.shelter,held:inv.includes('shelter'),lock:lockOn('shelter')}]:[]),
+  /* a shop can go up before anybody works there */...emptyToBuild().map(t=>({k:'shop:'+t,pic:ICON.house,name:t==='smith'?'Blacksmith':SHOPS[t].n,about:`It opens once a villager is the ${JOB_NAME[t].toLowerCase()}.`,held:shopFor()===t&&inv.includes('vilshop'),lock:lockOn(t)}))] as (Thing&{done?: boolean})[]).filter(t=>!t.done||t.held)/* what there's only one of leaves the list once it stands */)}
 export function renderPermits(){deskThings('twPerm',PERMITS.map(q=>({k:q.k,pic:ICON[q.k],name:q.name,about:q.sh?'Digs up anything that was placed.':q.tr?'Plant one, or clear one away.':q.fe||q.lp?'Place as many as you like.':'Lay it on the ground, or take it up again.',held:game.P.inv.includes(q.k)})))}
 /* first time you hold a permit, a one-line how-to */
 export function permitHint(k: any){const q=PERMIT[k];if(!q)return;game.P.hint=game.P.hint||{};if(game.P.hint[k])return;game.P.hint[k]=1;

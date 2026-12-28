@@ -45,16 +45,22 @@ describe('villagers', () => {
   });
   it('holds a post alone, gives up a shop for it, and needs the bank to be there', () => {
     const h = home(2), a = who(0).id, b = who(1).id, hall = { ...me, hall: true }; folkAct(h, { op: 'job', id: a, job: 'cook' }, hall); h.npc![shopKey(a)] = { x: 1, z: 1 };
-    expect(folkAct(h, { op: 'job', id: a, job: 'hall' }, hall)!.home).toBe(true); expect(h.npc![shopKey(a)]).toBeUndefined(); expect(mayBuild(h.folk, shopKey(a))).toBe(false);
+    expect(folkAct(h, { op: 'job', id: a, job: 'hall' }, hall)!.home).toBe(true); expect(h.npc).toEqual({ s_cook: { x: 1, z: 1 } }); expect(mayBuild(h.folk, shopKey(a))).toBe(false); // it stays, empty
     folkAct(h, { op: 'job', id: b, job: 'hall' }, hall); expect([h.folk![a].job, h.folk![b].job]).toEqual([undefined, 'hall']);
     expect(folkAct(h, { op: 'job', id: a, job: 'bank' }, hall)).toBe(null); h.npc!.bank = { x: 5, z: 5 }; expect(folkAct(h, { op: 'job', id: a, job: 'bank' }, hall)!.all.job).toBe('bank');
   });
   it('is given a job only by the mayor or a co-mayor, and only at a meeting', () => {
     const h = home(1), id = who(0).id, hall = { ...me, hall: true }; expect(folkAct(h, { op: 'job', id, job: 'cook' }, me)).toBe(null); expect(folkAct(h, { op: 'job', id, job: 'cook' }, { ...guest, hall: true })).toBe(null); expect(folkAct(h, { op: 'job', id, job: 'king' }, hall)).toBe(null);
     expect(mayBuild(h.folk, shopKey(id))).toBe(false); expect(folkAct(h, { op: 'job', id, job: 'cook' }, hall)!.all).toMatchObject({ op: 'job', job: 'cook' }); expect(mayBuild(h.folk, shopKey(id))).toBe(true); expect(mayBuild(h.folk, id)).toBe(true); expect(mayBuild(h.folk, 'thomas')).toBe(false); expect(mayBuild(h.folk, '__proto__')).toBe(false);
-    h.npc![shopKey(id)] = { x: 1, z: 1 }; h.npc![id] = { x: 9, z: 9 }; expect(folkAct(h, { op: 'job', id, job: 'smith' }, hall)!.home).toBe(false); expect(h.npc![shopKey(id)]).toBeTruthy();
-    expect(folkAct(h, { op: 'job', id, job: '' }, hall)!.home).toBe(true); expect(h.npc![shopKey(id)]).toBeUndefined(); expect(h.npc![id]).toBeTruthy();
-    folkAct(h, { op: 'job', id, job: 'heal' }, hall); h.npc![shopKey(id)] = { x: 1, z: 1 }; folkAct(h, { op: 'leave', id }, me); expect(h.npc).toEqual({}); // both buildings go when they do
+    h.npc![shopKey(id)] = { x: 1, z: 1 }; h.npc![id] = { x: 9, z: 9 }; expect(folkAct(h, { op: 'job', id, job: 'smith' }, hall)!.home).toBe(true); expect(Object.keys(h.npc!).sort()).toEqual(['s_cook', id].sort());
+    expect(folkAct(h, { op: 'job', id, job: '' }, hall)!.home).toBe(false); expect(h.npc![id]).toBeTruthy();
+    folkAct(h, { op: 'job', id, job: 'heal' }, hall); h.npc![shopKey(id)] = { x: 1, z: 1 }; folkAct(h, { op: 'leave', id }, me); expect(Object.keys(h.npc!).sort()).toEqual(['s_cook', 's_heal']); // their house goes when they do, and the shop waits for someone new
+  });
+  it('can work in a shop that was built before anybody had the job', () => {
+    const h = home(2), a = who(0).id, b = who(1).id, hall = { ...me, hall: true }, job = (id: string, j: string) => folkAct(h, { op: 'job', id, job: j }, hall)!.home;
+    expect(mayBuild(h.folk, 's_cook', h.npc)).toBe(true); expect(mayBuild(h.folk, 's_king', h.npc)).toBe(false); h.npc!.s_cook = { x: 1, z: 1, v: 'pirate' }; expect(mayBuild(h.folk, 's_cook', h.npc)).toBe(false);
+    expect(job(b, 'smith')).toBe(false); expect(job(a, 'cook')).toBe(true); expect(h.npc).toEqual({ [shopKey(a)]: { x: 1, z: 1, v: 'pirate' } }); expect(mayBuild(h.folk, 's_cook', h.npc)).toBe(false);
+    job(b, 'cook'); expect(mayBuild(h.folk, shopKey(b), h.npc)).toBe(true); expect(job(a, '')).toBe(true); expect(Object.keys(h.npc!)).toEqual([shopKey(b)]); // the other cook had none, and takes it over
   });
   it('has a shop for every trade, in every look the world maker has', () => { expect([...SHOP_LOOKS].sort()).toEqual(THEMES.map(t => t.k).sort()); expect([...TRADES].sort()).toEqual(Object.keys(SHOPS).sort()); for (const t of TRADES) expect(WORK_LINES[t].hello.length).toBeGreaterThan(0); expect(shopLook('moon')).toBe('cosy'); expect(shopOwner(shopKey('v_abc'))).toBe('v_abc'); expect(shopOwner('thomas')).toBe(''); expect(signFor('cook', 'Bella')).toBe('Bella\'s Kitchen'); });
   it('is found at home some of the time, the same for everyone', () => { let n = 0; for (let i = 0; i < 4000; i++) if (atHome('v_abc', i * 300)) n++; expect(Math.abs(n / 4000 - HOME_ODDS)).toBeLessThan(.05); expect(atHome('v_abc', 12345)).toBe(atHome('v_abc', 12345)); });

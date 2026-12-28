@@ -25,13 +25,28 @@ export type Job = Trade | Post;
 export const tradeOf = (j: Job | undefined): Trade | null => TRADES.find(t => t === j) || null;
 export const SHOP_LOOKS = ['cosy', 'samurai', 'castle', 'cowboy', 'pirate', 'fishing'] as const;
 export type ShopLook = typeof SHOP_LOOKS[number];
-/** A villager's shop stands among the island's homes (FolkHome.npc) under this key; their house is under their own id. */
+/** A villager's shop stands among the island's homes (FolkHome.npc) under this key; their house is under their own id. A shop nobody
+ *  works in yet goes by its trade instead: s_cook. */
 export const shopKey = (id: string): string => 's_' + id;
-/** Whose shop a key is for, or '' if it isn't one. */
-export const shopOwner = (key: string): string => key.startsWith('s_v_') ? key.slice(2) : '';
+/** Whose shop a key is for, or its trade while it's empty, or '' if it isn't one. */
+export const shopOwner = (key: string): string => key.startsWith('s_v_') || key.startsWith('s_') && TRADES.includes(key.slice(2) as Trade) ? key.slice(2) : '';
+/** The trade of the shop with this key. */
+export const shopTrade = (folk: Folk | undefined, key: string): Trade | null => { const who = shopOwner(key); return !who ? null : tradeOf(who as Trade) || (folk && Object.hasOwn(folk, who) ? tradeOf(folk[who].job) : null); };
+/** Does the island have a shop for this trade, with or without anybody in it? */
+export const hasShop = (h: FolkHome, t: Trade): boolean => Object.keys(h.npc || {}).some(k => shopTrade(h.folk, k) === t);
+/** Empty shops go to whoever has the job and no shop yet. Was there one? */
+export function moveIntoShops(h: FolkHome): boolean {
+  let any = false; const npc = h.npc || {};
+  for (const t of TRADES) { const v = npc[shopKey(t)] && Object.values(h.folk || {}).find(v => v.job === t && !npc[shopKey(v.id)]); if (v) { npc[shopKey(v.id)] = npc[shopKey(t)]; delete npc[shopKey(t)]; any = true; } }
+  return any;
+}
+/** Someone gives up their shop: it stays, empty, unless there's an empty one like it already. t is the trade it was for. */
+function vacate(h: FolkHome, id: string, t: Trade | null): boolean {
+  const s = h.npc?.[shopKey(id)]; if (!s) return false; delete h.npc![shopKey(id)]; if (t && !h.npc![shopKey(t)]) h.npc![shopKey(t)] = s; return true;
+}
 export const shopLook = (v: unknown): ShopLook => SHOP_LOOKS.includes(v as ShopLook) ? v as ShopLook : 'cosy';
-/** May this islander put up this building for a villager? Their house, or, once they have a job, their shop. */
-export function mayBuild(folk: Folk | undefined, key: string): boolean { const who = shopOwner(key), v = folk && Object.hasOwn(folk, who || key) ? folk[who || key] : null; return !!v && (!who || !!tradeOf(v.job)); }
+/** May this islander put up this building for a villager? Their house, their shop once they have a job, or an empty shop if the island has none like it. */
+export function mayBuild(folk: Folk | undefined, key: string, npc?: Record<string, any>): boolean { const empty = tradeOf(shopOwner(key) as Trade); if (empty) return !hasShop({ folk, npc }, empty); const who = shopOwner(key), v = folk && Object.hasOwn(folk, who || key) ? folk[who || key] : null; return !!v && (!who || !!tradeOf(v.job)); }
 
 /** How long someone stays in or out, in seconds, and how often they're found at home. */
 export const HOME_FOR = 300, HOME_ODDS = .3;
@@ -153,7 +168,7 @@ export interface Who { pid: string; islander: boolean; admin: boolean; now: numb
 export interface Told { all?: any; me?: any; home?: boolean }
 const app = (v: any): any => { try { return v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length < 2500 ? v : {}; } catch { return {}; } };
 const word = (v: unknown, n: number): string => String(v ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
-function leave(h: FolkHome, id: string): boolean { delete h.folk![id]; let had = false; for (const k of [id, shopKey(id)]) if (h.npc?.[k]) { delete h.npc[k]; had = true; } return had; }
+function leave(h: FolkHome, id: string): boolean { const t = tradeOf(h.folk![id].job); delete h.folk![id]; let had = vacate(h, id, t); if (h.npc?.[id]) { delete h.npc[id]; had = true; } moveIntoShops(h); return had; }
 
 /** One message about villagers ({t: 'folk', op, ...}). Changes the island's state; null when there was nothing to do. */
 export function folkAct(h: FolkHome, m: any, who: Who, rnd: () => number = Math.random): Told | null {
@@ -175,10 +190,10 @@ export function folkAct(h: FolkHome, m: any, who: Who, rnd: () => number = Math.
     v.met = { ...Object.fromEntries(Object.entries(v.met).filter(([, d]) => d === day)), [who.pid]: day };
     return rnd() < GIFT_ODDS ? { me: { t: 'folk', op: 'gift', id } } : {};
   }
-  if (m.op === 'job') { // given out at a town meeting. Another trade keeps the shop where it stands; a post, or no job, takes it down
+  if (m.op === 'job') { // given out at a town meeting. The shop they had stays where it is, empty, for the next one with that trade; an empty one for the new trade is theirs at once
     const post = POSTS.find(t => t === m.job), job = tradeOf(m.job) || post; if (!who.admin || !who.hall || job === v.job || post === 'bank' && !h.npc?.bank) return null;
     if (post) for (const o of Object.values(folk)) if (o.job === post) delete o.job; // one at a time: whoever had it is free again
-    if (job) v.job = job; else delete v.job; const shop = !tradeOf(job) && !!h.npc?.[shopKey(id)]; if (shop) delete h.npc![shopKey(id)];
+    const out = vacate(h, id, tradeOf(v.job)); if (job) v.job = job; else delete v.job; const shop = moveIntoShops(h) || out;
     return { all: { t: 'folk', op: 'job', id, job: job || '', folk }, home: shop };
   }
   if (m.op === 'leave') { if (!who.admin) return null; const name = v.name, home = leave(h, id); return { all: { t: 'folk', op: 'out', id, name, why: 'asked', folk }, home }; }
