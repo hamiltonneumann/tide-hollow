@@ -1,6 +1,6 @@
 // A run that gathers momentum, and swims that end.
 import { describe, expect, it } from 'vitest';
-import { pace, RUN, stride, SWIM } from '../src/core/pace';
+import { DASH, flatOut, pace, RUN, stride, SWIM } from '../src/core/pace';
 
 const DT = 1 / 60;
 /** Pace after this long pushing one way. */
@@ -23,10 +23,17 @@ it('a full bar swims well past the shallows round an island, and there is time t
   expect(SWIM.warn / SWIM.cost + SWIM.gasp).toBeGreaterThan(10);
 });
 
+it('leans in only at full speed, and holds it through a wobble', () => {
+  const v = (share: number) => RUN.top * share;
+  expect(flatOut(false, v(.9))).toBe(false); expect(flatOut(false, v(1))).toBe(true);
+  expect(flatOut(true, v(.88))).toBe(true); expect(flatOut(true, v(.75))).toBe(false);
+  expect(DASH.off).toBeLessThan(DASH.on);
+});
+
 describe('steps', () => {
   for (const leg of [.25, .3, .35, .4]) it(`with legs ${leg} m long, never get slower as you speed up, and are quickest at full speed`, () => {
     const beat = (v: number) => v / stride(v, leg).len; // strides a second
-    for (let v = 2.4; v < 6; v += .1) expect(beat(v + .1), 'at ' + v.toFixed(1)).toBeGreaterThanOrEqual(beat(v) - 1e-9);
+    for (let v = 2.4; v < RUN.top; v += .1) expect(beat(v + .1), 'at ' + v.toFixed(1)).toBeGreaterThanOrEqual(beat(v) - 1e-9);
     expect(beat(RUN.top * RUN.start)).toBeLessThan(beat(RUN.top) * .75);
   });
   it('hold the ground from a walk up to a jog', () => { for (const v of [.8, 1.5, 2, 2.4]) { const s = stride(v, .3); expect(s.len).toBeCloseTo(2 * .3 * Math.sin(s.swing) / s.down); } });
