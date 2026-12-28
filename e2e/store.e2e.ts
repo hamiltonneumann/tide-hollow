@@ -22,11 +22,14 @@ test('a store sells out until tomorrow, celebrates each deal, and buys what you 
   const open = async () => expect(async () => { await page.keyboard.press('KeyE'); await expect(shop).toBeVisible({ timeout: 2500 }); }).toPass({ timeout: 40_000 });
   const hold = () => big.locator('button').click({ delay: 1100 });
 
+  // whatever's picked, the button and the picture stay where they are
+  { await open(); const spot = async () => JSON.stringify([await big.boundingBox(), await big.locator('.btn').boundingBox(), await big.locator('i').first().boundingBox()]); await tile('Sword').click(); const first = await spot(); for (const n of ['Pirate', 'Treasure shovel']) { await tile(n).click(); expect(await spot()).toBe(first); } await shot('shovel'); await game((g) => { g.P.coins = 10; }); await shop.getByRole('button', { name: 'Buy', exact: true }).click(); await tile('Treasure shovel').click(); expect(await spot()).toBe(first); await shot('poor'); await game((g) => { g.P.coins = 500; }); await shop.locator('[data-close]').click(); }
+
   // one sword a day: it's yours with a cheer, and then sold out, whatever you do, until tomorrow
   await open(); await tile('Sword').click(); await expect(big).toContainText('1 left today'); await shot('stock'); await hold();
-  await expect(shop.locator('.chr')).toContainText('Sword is in your pocket'); await shot('bought'); await expect.poll(purse).toBe(460); expect(await game((g) => g.P.inv.filter((k: string) => k === 'sword').length)).toBe(1);
-  await expect(big.locator('button')).toBeDisabled(); await expect(big.locator('button')).toContainText('Sold out'); await expect(big).toContainText('New stock in'); await expect(shop.locator('.chr')).toHaveCount(0); await expect(shop.locator('.shc')).toHaveText('460'); await shot('sold-out');
-  await tile('Treasure shovel').click(); await expect(big).toContainText('3 left today'); await hold(); await expect(big).toContainText('2 left today'); await expect.poll(purse).toBe(430);
+  await expect(shop.locator('.got')).toContainText('SwordIn your pocketPurchased'); await shot('bought'); await expect.poll(purse).toBe(460); expect(await game((g) => g.P.inv.filter((k: string) => k === 'sword').length)).toBe(1);
+  await expect(big.locator('button')).toBeDisabled(); await expect(big.locator('button')).toContainText('Sold out'); await expect(big).toContainText('New stock in'); await expect(shop.locator('.got, .chr')).toHaveCount(0); await expect(shop.locator('.shc')).toHaveText('460'); await shot('sold-out');
+  await tile('Treasure shovel').click(); await expect(big).toContainText('3 left today'); await hold(); await shop.locator('.got').click(); await expect(shop.locator('.got')).toHaveCount(0, { timeout: 2000 }); await expect(shop).toBeVisible(); /* a tap puts the card away, not the store */ await expect(big).toContainText('2 left today'); await expect.poll(purse).toBe(430);
   // clothes have no limit, only the one you own
   await tile('Pirate').click(); await expect(big).not.toContainText('left today'); await hold(); await expect(big.locator('button')).toContainText('Owned');
   await shop.locator('[data-close]').click(); await open(); await expect(tile('Sword')).toContainText('Sold out');
@@ -39,11 +42,11 @@ test('a store sells out until tomorrow, celebrates each deal, and buys what you 
   for (const n of ['Camera', 'Map', 'Shovel', 'House']) await expect(tile(n)).toHaveCount(0);
   for (const n of ['Giant backpack', 'Legendary Katana']) await expect(tile(n)).toContainText('store');
   await expect(tile('Bass')).toContainText('8'); await expect(tile('Cooked bass')).toContainText('12'); // cooked is worth more
-  await tile('Trail backpack').click(); await hold(); await expect(shop.locator('.chr')).toContainText('+53 coins'); await shot('sold'); await expect.poll(() => game((g) => [g.P.coins, g.P.inv.includes('trailpack')].join())).toBe('53,false');
+  await tile('Trail backpack').click(); await hold(); await expect(shop.locator('.chr')).toContainText('Sold'); await expect(shop.locator('.got')).toHaveCount(0); await shot('sold'); await expect.poll(() => game((g) => [g.P.coins, g.P.inv.includes('trailpack')].join())).toBe('53,false');
   const n = await shop.locator('.shrow[aria-label^="Bandana"], .shrow[aria-label*="hat"]').count(); expect(n).toBeGreaterThan(0); // the pirate's clothes are in there too
   await shop.locator('[data-close]').click();
 
   // a cook: five loaves a day
-  await game((g) => { g.P.hp = 10; g.me.pos.x = 14; }); await page.waitForTimeout(600); await open(); await tile('Fresh bread').click(); await expect(big).toContainText('5 left today'); await hold(); await expect(shop.locator('.chr')).toContainText('+20 health'); await shot('ate'); await expect(big).toContainText('4 left today');
+  await game((g) => { g.P.hp = 10; g.me.pos.x = 14; }); await page.waitForTimeout(600); await open(); await tile('Fresh bread').click(); await expect(big).toContainText('5 left today'); await hold(); await expect(shop.locator('.got')).toContainText('+20 health'); await shot('ate'); await expect(big).toContainText('4 left today');
   expect(errors).toEqual([]);
 });
