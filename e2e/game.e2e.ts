@@ -294,6 +294,7 @@ test('co-op: friends board the ship, sail together and fight the same strangers;
 });
 
 test('player traits: level up, spend skill points by holding Spend', async ({ browser }) => {
+  test.setTimeout(240_000); // GitHub's slowest machines need just over two minutes
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }); const page = await ctx.newPage();
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());

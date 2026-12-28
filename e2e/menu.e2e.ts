@@ -18,7 +18,9 @@ async function ashore(page: Page) {
 async function leave(page: Page) {
   await page.locator('[data-go="leave"]').first().dispatchEvent('click'); await page.locator('#bLeave').click(); await expect(page.locator('#title')).toBeVisible();
 }
-async function make(page: Page, name: string) { await page.click('#bNew'); await page.fill('#iName', name); await page.click('#bCreate'); await ashore(page); await leave(page); }
+/** From the menu to naming a new island: on the sea chart once you have one. */
+const nameIsland = async (page: Page) => { await expect(page.locator('#signs')).toBeVisible(); if (await page.locator('#bIsles').isVisible()) { await page.click('#bIsles'); await page.click('#cNew'); } else await page.click('#bNew'); };
+async function make(page: Page, name: string) { await nameIsland(page); await page.fill('#iName', name); await page.click('#bCreate'); await ashore(page); await leave(page); }
 
 test('the island you visited last is at the top of the menu, with a loading screen on the way there', async ({ page }) => {
   const errors = await start(page); await make(page, 'First'); await make(page, 'Second');
@@ -53,12 +55,13 @@ test('the menu: play first, every button on screen, one card at a time', async (
   await make(page, 'Coral Hollow'); await expect(page.locator('#playName')).toHaveText('Coral Hollow');
   for (const size of [{ width: 667, height: 375 }, { width: 1024, height: 768 }, { width: 1440, height: 900 }, { width: 844, height: 390 }]) {
     await page.setViewportSize(size); await page.waitForTimeout(700); let under = 0;
-    for (const s of ['#bMe', '#bPlay', '#bIsles', '#bNew', '#bJoin']) { const b = (await page.locator(s).boundingBox())!; expect(b.x).toBeGreaterThan(size.width * .5); expect(b.x + b.width).toBeLessThan(size.width); expect(b.height).toBeGreaterThanOrEqual(44); expect(b.y).toBeGreaterThan(under); under = b.y + b.height; expect(under).toBeLessThan(size.height); }
+    for (const s of ['#bMe', '#bPlay', '#bIsles']) { const b = (await page.locator(s).boundingBox())!; expect(b.x).toBeGreaterThan(size.width * .5); expect(b.x + b.width).toBeLessThan(size.width); expect(b.height).toBeGreaterThanOrEqual(44); expect(b.y).toBeGreaterThan(under); under = b.y + b.height; expect(under).toBeLessThan(size.height); }
    
   }
-  await page.click('#bJoin'); await expect(page.locator('#tJoin')).toBeVisible(); await expect(page.locator('#signs')).toBeHidden(); await page.locator('#tJoin [data-back]').click(); await expect(page.locator('#tcard')).toBeHidden();
-  await page.click('#bNew'); await expect(page.locator('#tNew')).toBeVisible(); await page.click('#bMe'); await expect(page.locator('#bOut')).toBeVisible(); await expect(page.locator('#tNew')).toBeHidden(); await page.click('#bMe');
-  await page.click('#bIsles'); await expect(page.locator('#recent [data-code]')).toHaveCount(1); await page.locator('#recentWrap [data-back]').click();
+  await expect(page.locator('#bNew')).toBeHidden(); await expect(page.locator('#bJoin')).toBeHidden(); // they're on the chart now
+  await page.click('#bIsles'); await page.click('#cJoin'); await expect(page.locator('#tJoin')).toBeVisible(); await expect(page.locator('#signs')).toBeHidden(); await page.locator('#tJoin [data-back]').click(); await expect(page.locator('#tcard')).toBeHidden(); await expect(page.locator('#recentWrap')).toBeVisible();
+  await page.click('#cNew'); await expect(page.locator('#tNew')).toBeVisible(); await page.click('#bMe'); await expect(page.locator('#bOut')).toBeVisible(); await expect(page.locator('#tNew')).toBeHidden(); await page.click('#bMe');
+  await expect(page.locator('#recent [data-code]')).toHaveCount(1); await page.locator('#recentWrap [data-back]').click(); await expect(page.locator('#recentWrap')).toBeHidden();
   await page.click('#bPlay'); await expect(page.locator('#loadTxt')).toHaveText('Rowing to Coral Hollow…'); await ashore(page);
   expect(errors).toEqual([]);
 });
@@ -68,5 +71,27 @@ test('the menu\'s camera moves and visits other places, on a phone set to reduce
   const cam = () => page.evaluate(() => { const c = (window as any).thDebug.stage.cam.position; return { x: c.x, z: c.z }; }), a = await cam(), far = async () => { const b = await cam(); return Math.hypot(b.x - a.x, b.z - a.z); };
   await expect.poll(far, { timeout: 60_000 }).toBeGreaterThan(.3); // it glides
   await expect.poll(far, { timeout: 90_000 }).toBeGreaterThan(12); // and then it's somewhere else
+  expect(errors).toEqual([]);
+});
+
+test('the sea chart: every island drawn from the game, all on screen, and the menu\'s own town back after it', async ({ page }) => {
+  test.slow(); const errors = await start(page), world = await page.evaluate(() => localStorage.getItem('th_world'));
+  // four islands on this phone, one of them with a long name
+  await page.addInitScript((world) => {
+    const is: Record<string, object> = {}; ['Coral Hollow', 'Mango Bay', 'Driftwood', 'Pelican Point Harbour'].forEach((name, i) => { const code = 'ABCD-000' + i; is[code] = { code, name, seed: 77123 + i * 911, owner: 'someone', created: 1, last: 9 - i, items: [] }; });
+    localStorage.setItem('th_world', world!); localStorage.setItem('th_islands', JSON.stringify(is)); localStorage.setItem('th_town', JSON.stringify({ v: 1, code: 'ABCD-0000', name: 'Coral Hollow', seed: 77123, owner: 'someone', members: [], civic: {}, at: 5 }));
+  }, world);
+  await page.reload(); await page.click('#bIsles', { timeout: 60_000 }); expect(await names(page)).toEqual(['Coral Hollow', 'Mango Bay', 'Driftwood', 'Pelican Point Harbour']);
+  // trees and shadows make a picture of hundreds of colours. the plain drawing before it has a handful
+  const colours = () => page.evaluate(() => [...document.querySelectorAll<HTMLCanvasElement>('#recent canvas')].map(c => { const d = c.getContext('2d')!.getImageData(c.width * .3 | 0, c.height * .3 | 0, c.width * .4 | 0, c.height * .4 | 0).data, s = new Set<number>(); for (let i = 0; i < d.length; i += 16) s.add(d[i] << 16 | d[i + 1] << 8 | d[i + 2]); return s.size > 150; }));
+  await expect.poll(colours, { timeout: 90_000 }).toEqual([true, true, true, true]);
+  const town = () => page.evaluate(() => (window as any).thDebug.game.island?.code); await expect.poll(town, { timeout: 60_000 }).toBe('ABCD-0000');
+  for (const size of [{ width: 667, height: 375 }, { width: 1024, height: 768 }, { width: 844, height: 390 }]) {
+    await page.setViewportSize(size); await page.waitForTimeout(500); const boxes: { x: number; y: number; width: number; height: number }[] = [];
+    for (const b of await page.locator('#recentWrap button:visible').all()) { const q = (await b.boundingBox())!; expect(q.x).toBeGreaterThanOrEqual(0); expect(q.x + q.width).toBeLessThanOrEqual(size.width); expect(q.y + q.height).toBeLessThanOrEqual(size.height); expect(q.height).toBeGreaterThanOrEqual(43.9); boxes.push(q); }
+    expect(boxes.length).toBe(11); for (const [i, a] of boxes.entries()) for (const b of boxes.slice(i + 1)) expect(a.x + a.width <= b.x + .5 || b.x + b.width <= a.x + .5 || a.y + a.height <= b.y + .5 || b.y + b.height <= a.y + .5).toBe(true); // nothing on top of anything
+  }
+  await page.screenshot({ path: 'test-results/sea-chart.png' });
+  await page.click('#cBack'); await expect(page.locator('#signs')).toBeVisible(); expect(await town()).toBe('ABCD-0000');
   expect(errors).toEqual([]);
 });
