@@ -1,6 +1,6 @@
 // Making friends with someone in an area, inviting them home, building their house, and asking them to leave.
 import { test, expect } from '@playwright/test';
-import { folkId, JOB_NAME, skillOf, starsOf, tasteOf } from '../client/src/core/villagers';
+import { folkId, JOB_NAME, PERSON, skillOf, starsOf, tasteOf } from '../client/src/core/villagers';
 import { befriend, callTrip, atHome, goHome, landed, publish } from './sail';
 
 test('a villager: presents, the invitation, a house on the island, and leaving', async ({ page }) => {
@@ -29,7 +29,15 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
   // one text box each: her no is in the big one, and so is whatever she says next
   const boxes = () => page.evaluate(() => [...document.querySelectorAll('#says .say, #bubble:not(.hide)')].filter(e => e.textContent!.includes('Bella')).map(e => e.id || 'over'));
   await expect.poll(boxes).toEqual(['bubble']); await page.screenshot({ path: 'test-results/villager-no.png' });
-  await page.keyboard.press('KeyE'); await expect(card).toBeHidden(); expect(await boxes()).toEqual(['bubble']); await page.keyboard.press('KeyE'); await expect(card).toBeVisible(); expect(await boxes()).toEqual(['bubble']);
+  // pressing again: one more line, a goodbye, and it's over. The hearts and Give item don't move, and she takes a breather before the next talk
+  const byes = Object.values(PERSON).flatMap((p) => p.bye);
+  const through = async () => {
+    const at = async () => (await Promise.all([love, give, talk.locator('.snm')].map(async (l) => { const b = (await l.boundingBox())!; return [b.x + b.width, b.y].map(Math.round).join(); }))).join(' '), a = await at(), saidBye = async () => { const t = await talk.innerText(); return byes.some((b) => t.includes(b)); };
+    let n = 0; while (!await saidBye()) { expect(n++).toBeLessThan(4); await page.keyboard.press('KeyE'); await page.waitForTimeout(400); expect(await at()).toBe(a); }
+    await page.keyboard.press('KeyE'); await expect(card).toBeHidden(); await expect(talk).toBeHidden(); await page.keyboard.press('KeyE'); await page.waitForTimeout(500); await expect(card).toBeHidden(); return n;
+  };
+  await through(); await expect(async () => { await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 1500 }); }).toPass({ timeout: 40_000 });
+  expect(await boxes()).toEqual(['bubble']);
   // everything you own is in the row. She hands back what isn't her thing, takes any fish, but not the same one twice in a day
   await game((g) => { const P = g.P; P.inv[0] = 'sword'; P.coins = 100; P.finds = { 't:shell': 3, 't:acorn': 1, 't:clover': 1 }; P.fish = { 'f:sardine': 2, 'f:perch': 1, 'f:trout': 1, 'f:mackerel': 1, 'c:trout': 1 }; });
   const owned = () => game((g) => [g.P.inv.filter((q: any) => q === 'sword').length, g.P.fruit, g.P.finds['t:shell'], g.P.fish['f:sardine'] || 0, g.P.coins].join());
@@ -60,13 +68,16 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
     await page.waitForTimeout(400); await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 4000 });
   }).toPass({ timeout: 60_000 });
   // the HUD is out of the way while she talks. Letting go and pushing again walks away, and brings it back.
-  // Hold on until her words go: after her last present today there's no card to wait for, and a slow machine misses a quick tap
+  // Hold on until her words go: a slow machine misses a quick tap
   const walkOff = async () => { await expect(page.locator('html')).toHaveClass(/\btalking\b/); await expect(page.locator('#hud')).toHaveCSS('opacity', '0'); await page.waitForTimeout(600); await page.keyboard.down('KeyS'); await expect(talk).toBeHidden(); await page.keyboard.up('KeyS'); await expect(card).toBeHidden(); await expect(page.locator('#hud')).toHaveCSS('opacity', '1'); };
-  await visit();
+  // the buttons are in their place the moment the card is up, before the next frame is drawn
+  await page.evaluate(() => { const w = window as any, root = document.documentElement; new MutationObserver(() => { const g = document.getElementById('vGive'); if (g && root.classList.contains('vilopen')) w.giveAt ??= Math.round(g.getBoundingClientRect().right); }).observe(root, { attributes: true, attributeFilter: ['class'] }); });
+  await visit(); await page.waitForTimeout(400); { const b = (await give.boundingBox())!; expect(await page.evaluate(() => (window as any).giveAt)).toBe(Math.round(b.x + b.width)); }
+  await expect(love).toBeVisible(); await expect(give).toBeEnabled(); expect(await through()).toBe(2); await visit();
   // a present at home goes by way of the island: everyone sees it land, and she keeps the new heart
   await walkOff();
   await game((g) => { g.P.fish = { 'f:sardine': 2 }; });
-  await visit(); await give.click(); await item('f:sardine').click(); await hand.click(); await expect(love).toHaveAttribute('aria-label', '5 of 5 hearts', { timeout: 20_000 }); await expect(give).toHaveCount(0); expect(await game((g) => (Object.values(g.civic.folk)[0] as any).h + ',' + g.P.fish['f:sardine'])).toBe('5,1');
+  await visit(); await give.click(); await item('f:sardine').click(); await hand.click(); await expect(love).toHaveAttribute('aria-label', '5 of 5 hearts', { timeout: 20_000 }); await expect(give).toBeVisible(); await expect(give).toBeDisabled(); expect(await game((g) => (Object.values(g.civic.folk)[0] as any).h + ',' + g.P.fish['f:sardine'])).toBe('5,1');
   await expect(chip).toHaveText(JOB_NAME[skill.t]); await expect(chip).toHaveAttribute('data-stars', String(skill.r + 1)); await expect(chip.locator('svg')).toHaveCount(4); // the last heart gives away how good she is
   await page.screenshot({ path: 'test-results/villager-home.png' }); await walkOff(); await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/villager-walk.png' });
   // the town hall, then her house

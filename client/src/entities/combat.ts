@@ -10,6 +10,8 @@
 // sends the hits they land. Each player checks the strangers' swings against themselves. XP orbs from a defeated
 // stranger appear only for the player who landed the last hit.
 // Enemies that aren't ninjas (Rattlebones, Puddlets, Grubbins) share all of this and have f.b: see beasts.ts for how they fight.
+import { openDecorate } from '../ui/decorate';
+import { withWhom } from '../town/tagalong';
 import { ajarNow } from '../world/ajar';
 import { srv } from '../town/roles';
 import { tally } from '../save/life';
@@ -231,7 +233,7 @@ function caughtOrb(o: typeof orbs[number]){if(o.coin){if(o.show)hudBump('#hud .m
 let owed=0;
 /** XP for something other than a fight (core/xp.ts). Luck adds to it as usual. It lands once you're up and about with no window open, so leveling up is never hidden behind one. Trying out an area in the world maker gives none. */
 export function earnXP(n: number){if(!(AREA.on&&AREA.test))owed+=Math.round(n*(1+TUNE.luckXP*tr('luck')))}
-function payXP(){if(!owed||!game.me||game.mode!=='play'||game.paused||ME.ko>0)return;const n=owed;owed=0;gainXP(n);hudBump('#hud .pb.me .bar:not(.hp)','xpb');pickRing(0x4a9bff);xpPop(n)}
+function payXP(){if(!owed||view.show/* once you've shown off your catch */||!game.me||game.mode!=='play'||game.paused||ME.ko>0)return;const n=owed;owed=0;gainXP(n);hudBump('#hud .pb.me .bar:not(.hp)','xpb');pickRing(0x4a9bff);xpPop(n)}
 const ORB_TO=new THREE.Vector3();
 function orbTick(dt: number){const me=game.me;for(let i=orbs.length-1;i>=0;i--){const o=orbs[i],g=o.g;o.t+=dt;if(o.coin||o.show)g.rotation.y+=dt*(o.fly?12:4);
   if(me){ORB_TO.set(me.pos.x,me.pos.y+1,me.pos.z);if(!o.fly&&o.t>MAGNET.wait&&game.mode==='play'){const d=g.position.distanceTo(ORB_TO);if(d<MAGNET.reach)o.fly=flight(g.position,o.v,d)}
@@ -792,5 +794,5 @@ export function netSword(c: any,a: number){if(!c.sword)return;
  else if(a===8||a===9)c.exh=a===8}/* exhausted, or rested again: strangers press harder while you're spent *//* knocked out: strangers leave them be */
 
 /* add ?debug to the address to poke at fights from the browser console */
-if(location.search.includes('debug'))(window as any).thDebug={game,openBank:()=>bankUI.open(),ajar:()=>ajarNow(),wild:()=>wildLook(),shelter:()=>shelterLook(),sendOff:(dig: boolean)=>sendOff(dig),srv,findsNear:()=>findsNear(),pickUp,get TOD(){return TOD},get WX(){return WX},get fireflies(){return fireflies},get lampsLit(){return lampsLit},villagers:()=>[...villagersHere()].map(w=>({name:w.name,x:w.pos.x,z:w.pos.z,seen:w.c.g.visible})),AREA,get NET(){return NET},MOOR,stage,foes,folk,combat,get bolts(){return bolts},get webs(){return webs},get wraps(){return wraps},get tides(){return tides},TUNE,pickFoe,FOE_EN,arm:(i: number,wk: FoeWeapon)=>{const f=foes[i];f.wk=wk;swordToBack(f.c);f.c.swBack.visible=wk!=='bow';f.c.swBack2.visible=wk==='dual';setHeld(f.c,wk==='bow'?'bow':null)},cam,healMe,popBirds,crit:()=>CRIT,swordAttack,drawSword,sheathe,hurtMe,view,gainXP,gainCoins,spawnCoins,spawnOrbs,orbs,lostSeen:()=>!!lost,dropItem,takeItem,ME:combat.ME,PRESS,actRelease,
+if(location.search.includes('debug'))(window as any).thDebug={game,withWhom,decorate:()=>openDecorate(),openBank:()=>bankUI.open(),ajar:()=>ajarNow(),wild:()=>wildLook(),shelter:()=>shelterLook(),sendOff:(dig: boolean)=>sendOff(dig),srv,findsNear:()=>findsNear(),pickUp,get TOD(){return TOD},get WX(){return WX},get fireflies(){return fireflies},get lampsLit(){return lampsLit},villagers:()=>[...villagersHere()].map(w=>({name:w.name,x:w.pos.x,z:w.pos.z,seen:w.c.g.visible,emote:w.c.emote?.k,react:w.c.react?.k})),AREA,get NET(){return NET},MOOR,stage,foes,folk,combat,get bolts(){return bolts},get webs(){return webs},get wraps(){return wraps},get tides(){return tides},TUNE,pickFoe,FOE_EN,arm:(i: number,wk: FoeWeapon)=>{const f=foes[i];f.wk=wk;swordToBack(f.c);f.c.swBack.visible=wk!=='bow';f.c.swBack2.visible=wk==='dual';setHeld(f.c,wk==='bow'?'bow':null)},cam,healMe,popBirds,crit:()=>CRIT,swordAttack,drawSword,sheathe,hurtMe,view,gainXP,gainCoins,spawnCoins,spawnOrbs,orbs,lostSeen:()=>!!lost,dropItem,takeItem,ME:combat.ME,PRESS,actRelease,
  /* look at a character up close from angle a (radians around it) */orbit:(o: any,a: number,dist=3.2)=>{view.hook=o?(cm: any)=>{const p=o.c?o.c.g.position:o;cm.position.set(p.x+Math.sin(a)*dist,p.y+1.3,p.z+Math.cos(a)*dist);cm.lookAt(p.x,p.y+.75,p.z)}:null}};

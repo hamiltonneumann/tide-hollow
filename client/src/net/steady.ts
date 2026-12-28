@@ -13,9 +13,9 @@ const MOST = 3000;
 
 /** Messages that change the island, so they have to get through. Talk, movement and fighting are only worth sending live. */
 const LASTING = new Set(['sign', 'house', 'house_style', 'house_lift', 'house_del', 'house_take', 'thomas_house', 'thomas_th', 'townhall', 'npc_home',
-  'dock', 'obj', 'fence', 'ground', 'path', 'tree', 'flag', 'note', 'folk', 'look', 'intro_done']);
+  'dock', 'obj', 'fence', 'ground', 'path', 'tree', 'flag', 'note', 'folk', 'look', 'room', 'intro_done']);
 /** Only the newest of these matters. */
-const LATEST = new Set(['flag', 'look']);
+const LATEST = new Set(['flag', 'look', 'room']);
 
 /** The wait before the next try, in ms: quick at first, then every few seconds. */
 export const retryIn = (tries: number): number => Math.min(6000, Math.round(700 * 1.6 ** tries));

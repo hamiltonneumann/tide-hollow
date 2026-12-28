@@ -7,11 +7,13 @@ import { thHL, catStep, turnTo, islandFact, smallTalk } from '../entities/thomas
 import { $ } from '../core/util';
 import { V2 } from '../camera/camera';
 import { V } from '../entities/critters';
-import { cam } from '../render/scene';
+import { cam, cv } from '../render/scene';
 import { gW, gH } from '../core/screen';
+import { gp } from '../core/keys';
 import { NET } from '../net/room';
 import { renderEmotes } from '../entities/emotes';
 import { target } from '../entities/player';
+import { askFolk } from '../town/villagers';
 import { bagOpen, toggleBag } from './inventory';
 import { place, type Screen } from './sayplace';
 import type { LocalPlayer, Member, ThomasState } from '../core/types';
@@ -49,8 +51,9 @@ export function openChat(noKeys?: boolean){if(game.mode!=='play')return;if(bagOp
 /* on phones the keyboard waits for a tap on the text box, so the emotes stay in view */
 export function closeChat(){$('#chatIn').blur();$('#chatBar').classList.add('hide');$('#bChat').classList.remove('on')}
 $('#bChat').onclick=()=>$('#chatBar').classList.contains('hide')?openChat():closeChat();
-$('#chatX').onclick=closeChat;
-$('#chatBar').addEventListener('submit',e=>{e.preventDefault();const t=$<HTMLInputElement>('#chatIn').value.replace(/\s+/g,' ').trim().slice(0,80);$<HTMLInputElement>('#chatIn').value='';if(t&&game.me){sayOver(game.me,t);NET.send({t:'chat',text:t});askThomas(t)}closeChat()});
+/* there's no X: a tap anywhere outside closes it. On the island that tap does nothing else (no swing, nothing picked up), except that a thumb on the left still starts you walking; a button outside does its job as well */
+document.addEventListener('pointerdown',e=>{const t=e.target as Element;if($('#chatBar').classList.contains('hide')||t.closest('#chatBar,#bChat'))return;closeChat();if(t===cv&&(e.pointerType==='mouse'||gp(e).x>=gW()*.5)){e.stopImmediatePropagation();e.preventDefault()}},true);
+$('#chatBar').addEventListener('submit',e=>{e.preventDefault();const t=$<HTMLInputElement>('#chatIn').value.replace(/\s+/g,' ').trim().slice(0,80);$<HTMLInputElement>('#chatIn').value='';if(t&&game.me){sayOver(game.me,t);NET.send({t:'chat',text:t});if(!askFolk(game.me,t))askThomas(t)}closeChat()});
 /* talking to Thomas: say something near him and he answers (an AI on the server writes his lines); with other players close by, start with "Thomas" */
 export const TH_EAR=5.5;
 /* "follow me": Thomas tags along behind whoever asked for about 15 s, then goes back to his day. Every client sees the chat, so each one runs the same follow. */

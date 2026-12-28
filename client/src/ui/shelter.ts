@@ -21,6 +21,7 @@ import { penShot } from '../camera/pencam';
 import { cardMenu, openCards, says, type Card } from './cards';
 import { onHold } from './hold';
 import { closeModals } from './modals';
+import { words } from './room';
 import { passScene, PS } from './passport';
 
 /* ---------- in the stalls ---------- */
@@ -104,17 +105,22 @@ function picture(p: Pet): string {
   PS.w = 0; PS.r.setSize(120, 120, false); PS.cam.aspect = 1; PS.cam.updateProjectionMatrix(); PS.cam.position.set(c.x, c.y + far * .2, c.z + far); PS.cam.lookAt(c); OL.w.value = .03; OL.asp.value = 1; PS.r.render(PS.scene, PS.cam); const url = PS.r.domElement.toDataURL();
   OL.w.value = w; OL.asp.value = s; dropAnimal(a); for (const o of others) o.visible = true; const pic = `<img alt="" src="${url}">`; pics.set(id, pic); return pic;
 }
-const button = (text: string, cls: string, go?: () => void): HTMLButtonElement => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + cls; const s = document.createElement('span'); s.textContent = text; b.append(s); if (go) b.onclick = go; return b; };
+const button = (text: string, cls: string, go?: () => void, all: string[] = []): HTMLButtonElement => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ' + cls; b.insertAdjacentHTML('beforeend', words(text, all)); if (go) b.onclick = go; return b; };
 /** Your five animals: the one that's with you first, and then the stalls. */
 export function openShelter(): void {
   const mine = myPet(), all = stalls(), HUE = ['#fff4dc', '#8fb0ff', '#c39bff', '#ffd45e'], free = '#e9dcc3';
   const card = (k: string, p: Pet | null, none: string): Card => ({ k, pic: p ? picture(p) : PAW, name: p ? p.n : none, c: p ? HUE[p.r] : free });
   const gone = (p: Pet, go: () => void) => { const b = button('Release', 'ghost trGo'); b.id = 'shFree'; onHold(b, () => { go(); openShelter(); }, () => toast(`Hold it down to release ${p.n}`)); return b; };
-  const boardIt = (n?: number) => { const b = button('Board ' + mine!.n, 'leaf', () => { if (boardPet(n)) { closeModals(); doorSound(); } }); b.id = 'shBoard'; return b; };
+  // both buttons keep their places whichever card is picked: the same width whatever they say, and an empty spot where there's nothing to do
+  const does = mine ? ['Board ' + mine.n, 'Swap with ' + mine.n] : ['Take along'], gap = (b: HTMLButtonElement) => { b.classList.add('gap'); b.disabled = true; b.setAttribute('aria-hidden', 'true'); return b; };
+  const noGone = () => gap(button('', 'ghost', undefined, ['Release'])), noDoes = () => gap(button('', 'leaf', undefined, does));
+  const lone = all.some(Boolean) ? 'Pick one of your animals to take it along.' : 'Win over a wild animal with food, and it comes with you.', free1 = mine ? `${mine.n} could stay here. You can come and visit any time.` : 'Room for another animal.';
+  const every = [...all.map(p => p ? about(p) : free1), mine ? about(mine) : lone], tell = (name: string, text: string) => says(name, text, every);
+  const boardIt = (n?: number) => { const b = button('Board ' + mine!.n, 'leaf', () => { if (boardPet(n)) { closeModals(); doorSound(); } }, does); b.id = 'shBoard'; return b; };
   const box = cardMenu('mShelter', 'Animal shelter', PAW, [card('me', mine, 'Nobody'), ...all.map((p, n) => card(String(n), p, 'Free stall'))], k => {
-    if (k === 'me') { if (!mine) return [says('Nobody is with you', all.some(Boolean) ? 'Pick one of your animals to take it along.' : 'Win over a wild animal with food, and it comes with you.')]; return [says(mine.n + ' is with you', about(mine)), gone(mine, release), ...(all.some(p => !p) ? [boardIt()] : [])]; }
-    const n = +k, p = all[n]; if (!p) return [says('A free stall', mine ? `${mine.n} could stay here. You can come and visit any time.` : 'Room for another animal.'), ...(mine ? [boardIt(n)] : [])];
-    const b = button(mine ? 'Swap with ' + mine.n : 'Take along', 'leaf', () => { if (fetchFrom(n)) { closeModals(); doorSound(); } }); b.id = 'shTake'; return [says(p.n, about(p)), gone(p, () => releaseBoarded(n)), b];
+    if (k === 'me') return mine ? [tell(mine.n + ' is with you', about(mine)), gone(mine, release), all.some(p => !p) ? boardIt() : noDoes()] : [tell('Nobody is with you', lone), noGone(), noDoes()];
+    const n = +k, p = all[n]; if (!p) return [tell('A free stall', free1), noGone(), mine ? boardIt(n) : noDoes()];
+    const b = button(mine ? 'Swap with ' + mine.n : 'Take along', 'leaf', () => { if (fetchFrom(n)) { closeModals(); doorSound(); } }, does); b.id = 'shTake'; return [tell(p.n, about(p)), gone(p, () => releaseBoarded(n)), b];
   }, '');
   box.querySelector('[data-card="me"]')?.insertAdjacentHTML('beforeend', '<small class="shme">With you</small>'); openCards(box); tapSound();
 }
