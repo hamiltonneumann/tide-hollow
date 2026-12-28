@@ -135,10 +135,12 @@ export const HALL_LAYOUT=(W: number,D: number,H: number): any[][]=>[
 export const NPC_ROOMS: Record<string, any>={thomas:[['bed',-2.9,-3.6,0,{quilt:'#7cc7c0',accent:'#fffaf0'}],['nightstand',-1.55,-4.4],['tableLamp',-1.55,-4.4,0,{y:.65}],['teacup',-1.4,-4.25,0,{y:.65}],
  ['fishPainting',-2.9,-4.98,0,{y:2.05}],['window',1.1,-4.98,0,{y:2.1}],['bookshelf',3.6,-4.55,0],['dresser',-4.6,.4,Math.PI/2],['plant',-4.3,3.6,0,{s:.8}],
  ['armchair',2.9,-.6,-.7,{color:'#e8705b'}],['sideTable',3.95,-1.7],['teacup',3.95,-1.7,0,{y:.65,color:'#bfe9a8'}],['floorLamp',4.3,.7],['rugRect',-2.9,-1.4,0,{w:2.6,d:1.7}],['roundRug',1.2,.8,0,{r:1.7,c1:'#f4a04f',c2:'#7cc7c0',c3:'#fffaf0'}]]};
+/** What every islander's own house has in it from the start (hamilton 2026-12-28): a bed in the colour of the roof, and a chest. */
+export const starterRoom=(h: any): any[][]=>[['bed',-3.2,-3.6,0,{quilt:h.roof||'#7cc7c0',accent:'#fffaf0'}],['chest',-1.2,-4.35,0,{s:1.15}]];
 export let decorG: any=null,decorCols: any[]=[];
 export const decorRoom=(): THREE.Group|null=>decorG;
 export function roomDecor(h: any){if(decorG){scene.remove(decorG);for(const c of decorCols){const i=game.colliders.indexOf(c);if(i>=0)game.colliders.splice(i,1)}game.seatSpots=game.seatSpots.filter(p=>p.room!==decorG);decorG=null;decorCols=[]}
- const v=h&&h.npc&&(game.civic.folk||{})[h.npc],L=h&&h.npc&&(h.npc==='bank'?BANK_ROOM:h.npc==='shelter'?SHELTER_ROOM:NPC_ROOMS[h.npc]||v&&homeRoom(v.id,v.pers));if(!L)return;const g=new THREE.Group();g.position.set(ROOM.x,ROOM.y,ROOM.z);
+ const v=h&&h.npc&&(game.civic.folk||{})[h.npc],L=h&&h.npc&&(h.npc==='bank'?BANK_ROOM:h.npc==='shelter'?SHELTER_ROOM:NPC_ROOMS[h.npc]||v&&homeRoom(v.id,v.pers))||h&&!h.npc&&!h.townhall&&!h.shop&&starterRoom(h);if(!L)return;const g=new THREE.Group();g.position.set(ROOM.x,ROOM.y,ROOM.z);
  for(const[id,x,z,ry,o]of L){const op={...(o||{})};const p=id.startsWith('p:')?placeProp(g,id.slice(2),x,z,ry||0,op):placeFurn(g,id,x,z,ry||0,op);if(op.s){p.obj.scale.setScalar(op.s);for(const c of p.cols)c.r*=op.s}decorCols.push(...p.cols)}
  furnTexture(g);addOutline(g);scene.add(g);decorG=g;game.colliders.push(...decorCols)}
 export function buildHall(){if(game.hallG)return game.hallG;const g=new THREE.Group(),R0=HALLR;g.position.set(R0.x,R0.y,R0.z);const W=R0.W,D=R0.D,H=4.2,cols: any[]=[];

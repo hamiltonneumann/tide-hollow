@@ -58,6 +58,8 @@ export interface Kit {
   packInv?: (string | null)[] | null;
   /** The backpack you gave your pet on this island (a Packer), as `pack` names them. What's in its bag is at the end of `inv`. */
   petBag?: string | null;
+  /** What's in the chest in your house on this island (core/chest.ts). */
+  chest?: import('./chest').Chest | null;
   /** This island has an animal shelter. Kept here because an area doesn't know what's been built at home. */
   shelter?: boolean | null;
   eq?: string | null;

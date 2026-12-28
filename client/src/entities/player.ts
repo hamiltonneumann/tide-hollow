@@ -1,5 +1,6 @@
 /* The player (phase 2 split from main.ts, code moved verbatim): making your character, moving, swimming, the action button. */
 import { atCounter } from '../world/bank';
+import { chestNear, openChest } from '../ui/chest';
 import { shelterSpot } from '../world/shelter';
 import { penStay, shelterAct, shelterLabel } from '../ui/shelter';
 import { isPublic, npcInfo } from '../town/roles';
@@ -140,6 +141,7 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
  if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me!.pos.x-(HALLR.x+HALL_DESK.x),game.me!.pos.z-(HALLR.z+HALL_DESK.z+1.2))<1.9){target={desk:true,nohit:true};act.textContent=k+'permit desk';act.classList.remove('hide');return}
  if(atCounter()&&!game.me!.sit){target={bank:true,nohit:true};act.textContent=k+'look for the banker';/* nobody's behind the counter, or keeperNear had them: no records without one (hamilton 2026-12-28) */act.classList.remove('hide');return}
  if(!game.me!.sit){const n=shelterSpot(),t=n===null?'':shelterLabel(n);if(t){target={stall:n,nohit:true};act.textContent=k+t;act.classList.remove('hide');return}}
+ if(!game.me!.sit&&chestNear()){target={chest:true,nohit:true};act.textContent=k+'open your chest';act.classList.remove('hide');return}
  if(game.me!.sit){target={stand:true,nohit:true};act.textContent=k+(game.me!.sit.lie?'get up':'stand up');act.classList.remove('hide');return}
  {const p=seatNear();if(p){target={seat:p,nohit:true};act.textContent=k+(p.lie?'lie down':'sit down');act.classList.remove('hide');return}}
  if(game.indoor){target=null;act.classList.add('hide');return}
@@ -156,7 +158,7 @@ export function shakeTree(t: any){t.shake=.6}
 export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;if(missionOn()){talkThomas();return}if(game.hall)return;if(game.hp){hpConfirm();return}if(game.mapOpen){closeMap();return}if(riding()){rideAct();return}
  if(target&&target.revive){revive();return}/* first of all, even with enemies about: there isn't long */
  if(ghostWhack())return;
- if(swordAction(!!(target&&(target.area||target.find||target.dig||target.vil||target.wild||!target.nohit&&!target.sign&&(target.cat||target.door||target.townhall||target.mail||target.seat||target.stand||target.board||target.desk||target.bank||target.stall!==undefined)))))return;/* sword out: the action button swings it */
+ if(swordAction(!!(target&&(target.area||target.find||target.dig||target.vil||target.wild||!target.nohit&&!target.sign&&(target.cat||target.door||target.townhall||target.mail||target.seat||target.stand||target.board||target.desk||target.bank||target.chest||target.stall!==undefined)))))return;/* sword out: the action button swings it */
  if(target&&target.find){pickFindUp(target.find);return}
  if(target&&target.dig){digHere();return}
  if(target&&target.area){areaAct(target);return}
@@ -171,6 +173,7 @@ export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;i
  if(target&&target.townhall){enterHome(game.townhall);return}
  if(target&&target.desk){openTown();return}
  if(target&&target.bank){noBanker();return}
+ if(target&&target.chest){openChest();return}
  if(target&&target.stall!==undefined){shelterAct(target.stall);return}
  if(target&&target.easel){openFlag();return}
  if(target&&target.board){openBoard();return}

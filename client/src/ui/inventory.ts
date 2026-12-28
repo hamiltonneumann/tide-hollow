@@ -68,9 +68,11 @@ export function invKnown(){const k=new Set([...game.P.inv,...(game.P.packInv||[]
 export function noteInv(){const cur=invKnown();game.P.newI=(game.P.newI||[]).filter((k)=>cur.has(k)&&k!==game.P.eq);if(game.invSnap)for(const k of cur)if(!game.invSnap.has(k)&&k!==game.P.eq&&!game.P.newI.includes(k!))game.P.newI.push(k!);game.invSnap=cur}
 export function renderBagIcon(){noteInv();/* what you hold fills the button; else the worn pack; solid while the pack is on, dashed without it */const b=$('#bBag'),h=game.P.eq&&ICON[game.P.eq]?game.P.eq:null;b.innerHTML=h?ICON[h]+(h==='fruit'?'<i class="cnt">'+(game.P.fruit||0)+'</i>':''):game.P.pack?ICON[packItem()]:'';if(h&&wears(h))b.dataset.r=String(rankOf(upsOf(game.P.up,h)));else delete b.dataset.r;b.classList.toggle('worn',!!game.P.pack);b.classList.toggle('nopack',!game.P.pack&&!h);b.setAttribute('aria-label','Inventory');b.title='Inventory';if(game.P.newI!.length&&!bagOpen)b.insertAdjacentHTML('beforeend','<i class="nb" aria-hidden="true"></i>')}
 /** How many of the same thing sit in the slots before this one. */
-const nthOf=(k: string,i: number)=>game.P.inv.slice(0,i).filter(q=>q===k).length;
+export const nthOf=(k: string,i: number)=>game.P.inv.slice(0,i).filter(q=>q===k).length;
 /** The little bar along the bottom of a worn weapon: green, yellow, red, and a cross once it's broken. */
-function wearBar(k: string,i: number){if(!wears(k))return'';const c=conditions(game.P.wear,k,bagOf().filter(q=>q===k).length)[nthOf(k,i)]??1;return c>=1?'':c<=0?'<i class="wbr" aria-hidden="true"></i>':`<i class="wbar" aria-hidden="true" style="--w:${Math.max(6,Math.round(c*100))}%;--c:${energyColor(c)}"></i>`}
+/** That bar for something in this condition, from 1 (new) to 0 (broken). */
+export const wearLine=(c: number)=>c>=1?'':c<=0?'<i class="wbr" aria-hidden="true"></i>':`<i class="wbar" aria-hidden="true" style="--w:${Math.max(6,Math.round(c*100))}%;--c:${energyColor(c)}"></i>`;
+function wearBar(k: string,i: number){return wears(k)?wearLine(conditions(game.P.wear,k,bagOf().filter(q=>q===k).length)[nthOf(k,i)]??1):''}
 /** Weapons can't be used where you're standing: the bag shows them greyed out (html.calm), and that says it all, no message (hamilton 2026-12-26). */
 export const weaponOff=(k: string)=>wears(k)&&!!game.me&&inPeace(game.me.pos.x,game.me.pos.z);
 /** A greyed out weapon shakes its head when you tap it; picked with a number key while the bag is closed, the bag button does. */
@@ -78,8 +80,11 @@ function nope(k: string){for(const e of bagOpen?$$(`#bag .slot[data-item="${k}"]
 /** How rare the weapon in slot i is, 0 to 3 (core/rarity.ts); null for anything else. */
 const rankAt=(k: string,i: number)=>!wears(k)?null:nthOf(k,i)?0:rankOf(upsOf(game.P.up,k));
 const nameAt=(k: string,i: number)=>{const r=rankAt(k,i);return(r?rarityOf(r).n+' ':'')+INAME[k]};
+const countOn=(k: string,i: number)=>k==='fruit'?'<i class="cnt">'+(game.P.fruit||0)+'</i>':k==='spade'?'<i class="cnt">'+(nthOf(k,i)?DIGS:digsLeft())+'</i>':'';
+/** How slot i of your bag looks somewhere else (the chest's window): its picture with the count and wear on it, its name and how rare it is. */
+export function bagFace(i: number){const k=game.P.inv[i];return k?{k,name:nameAt(k,i),r:rankAt(k,i),html:ICON[k]+countOn(k,i)+wearBar(k,i)}:null}
 const keyCount=()=>Object.values(ring()).reduce((n,k)=>n+(k?.q||0),0);
-export function renderBag(){noteInv();const cell=(i: number)=>{const k=game.P.inv[i];return k?`<button data-slot="${i}" class="slot full ${game.P.eq===k||(k==='map'&&game.mapOpen)?'on':''}" data-item="${k}"${rankAt(k,i)===null?'':` data-r="${rankAt(k,i)}"`} aria-label="${nameAt(k,i)}${game.P.newI!.includes(k)?', new':''}${game.P.eq===k?', holding: tap to put away':''}${weaponOff(k)?', can\'t be used here" aria-disabled="true':''}" title="${nameAt(k,i)}">${ICON[k]}${k==='fruit'?'<i class="cnt">'+(game.P.fruit||0)+'</i>':k==='spade'?'<i class="cnt">'+(nthOf(k,i)?DIGS:digsLeft())+'</i>':''}${wearBar(k,i)}${game.P.newI!.includes(k)?'<i class="nb" aria-hidden="true"></i>':''}</button>`:`<div class="slot" data-slot="${i}" aria-hidden="true"></div>`};
+export function renderBag(){noteInv();const cell=(i: number)=>{const k=game.P.inv[i];return k?`<button data-slot="${i}" class="slot full ${game.P.eq===k||(k==='map'&&game.mapOpen)?'on':''}" data-item="${k}"${rankAt(k,i)===null?'':` data-r="${rankAt(k,i)}"`} aria-label="${nameAt(k,i)}${game.P.newI!.includes(k)?', new':''}${game.P.eq===k?', holding: tap to put away':''}${weaponOff(k)?', can\'t be used here" aria-disabled="true':''}" title="${nameAt(k,i)}">${ICON[k]}${countOn(k,i)}${wearBar(k,i)}${game.P.newI!.includes(k)?'<i class="nb" aria-hidden="true"></i>':''}</button>`:`<div class="slot" data-slot="${i}" aria-hidden="true"></div>`};
  const fish=fishCount(),tr=findCount(),pn=petSize(),pk=game.P.pack?packSize():0,narrow=(n: number)=>n>7?Math.min(7,Math.ceil(n/2)):n,
   /* your pet's bag beside your own if there's room for both, or else under it, and then both as wide as they can be so they stay low */
   room=Math.floor((innerWidth-150-64)/45)-2-(fish?1:0)-(tr?1:0)-(keyCount()?1:0),two=!!pn&&!!pk&&narrow(pk)+narrow(pn)>room,cols=(n: number)=>two?Math.min(n,Math.max(5,Math.min(10,room))):narrow(n);
@@ -103,15 +108,15 @@ export function takePack(): boolean{const P=game.P,p=packer();if(!p||!P.petBag)r
  if(over.length){toast(`Take some things out of ${p.n}'s bag first`);return false}const i=P.inv.findIndex((k,n)=>!k&&n<INV_N&&slotOpen(n));if(i<0){toast('You need a free place for it');return false}
  P.inv[i]=d.item;petHas(null,fit);toast(`You have the ${d.name.toLowerCase()} back`);return true}
 /** Permits and buildings can't lie on the ground: the town hall has them back. */
-const civic=(k: string)=>isPermit(k)||BUILDS.includes(k)||!!OBJ_OF(k);
+export const isCivic=(k: string)=>isPermit(k)||BUILDS.includes(k)||!!OBJ_OF(k);
 /** Keeps what's in your pet's bag right, whatever became of the pet: released, gone for good, or another one since you were last on this
     island. Things that have no place there any more go to your own free places, and the rest onto the ground beside you. */
 export function tidyPetBag(): void{const P=game.P,p=packer(),b=p&&P.petBag||undefined;if(p&&p.b!==b){if(b)p.b=b;else delete p.b;P.app.pet={...p};if(game.me)NET.send({t:'look',app:P.app,name:P.username})}
  const d=P.petBag?packByWorn(P.petBag)!:null,lose=!!d&&(!p||!canCarry(p.r,d)),size=lose&&p?slotsOf(bagOn({j:'packer'})):petSize();
  if((!lose&&!P.inv.some((k,n)=>k&&n>=INV_N+size))||!game.me||game.indoor||game.hall)return;
- const [fit,over]=fitPack(petInv(),size),out: string[]=over.filter(k=>!civic(k));if(lose){out.push(d!.item);P.petBag=null}for(let n=INV_N;n<INV_ALL;n++)P.inv[n]=fit[n-INV_N]||null;
+ const [fit,over]=fitPack(petInv(),size),out: string[]=over.filter(k=>!isCivic(k));if(lose){out.push(d!.item);P.petBag=null}for(let n=INV_N;n<INV_ALL;n++)P.inv[n]=fit[n-INV_N]||null;
  out.sort((a,b)=>+(b==='fruit')-+(a==='fruit'));const left: string[]=[];for(const k of out){const i=P.inv.findIndex((q,n)=>!q&&n<INV_N&&slotOpen(n));if(i>=0){P.inv[i]=k;continue}
-  if(k==='fruit'){const j=P.inv.findIndex((q,n)=>!!q&&n<INV_N&&slotOpen(n)&&!civic(q)&&!isPack(q)&&q!==P.eq);if(j>=0){left.push(P.inv[j]!);P.inv[j]=k}else P.fruit=0;/* a stack can't lie on the ground */continue}left.push(k)}
+  if(k==='fruit'){const j=P.inv.findIndex((q,n)=>!!q&&n<INV_N&&slotOpen(n)&&!isCivic(q)&&!isPack(q)&&q!==P.eq);if(j>=0){left.push(P.inv[j]!);P.inv[j]=k}else P.fruit=0;/* a stack can't lie on the ground */continue}left.push(k)}
  if(P.eq&&!P.inv.includes(P.eq))equip(null);store.set('th_player',P);if(left.length){spawnDrops(left);toast('What your pet was carrying is on the ground beside you')}else if(out.length)toast('You have what your pet was carrying');renderBag();if(lose&&p)tidyPetBag()}
 /* putting the backpack on: it leaves your pockets, shows on your back and opens 4 more slots */
 export function wearPack(ground?: boolean | undefined,kind?: string){const i=kind?game.P.inv.indexOf(kind):game.P.inv.findIndex(isPack);if(i<0&&!ground)return;if(game.P.pack){if(i>=0&&!ground)swapPack(i);return}const k=kind||(i>=0?game.P.inv[i]:'backpack');if(i>=0&&!ground)game.P.inv[i]=null;game.P.pack=packByItem(k)?.worn||'brown';game.P.app.pack=game.P.pack;const [fit,over]=fitPack(game.P.packInv||[],packSize());for(let n=0;n<packSize();n++)game.P.inv[POCKETS+n]=fit[n]||null;game.P.packInv=null;if(over.length)spawnDrops(over);/* a smaller pack than the one they came out of */save('backpack on',true);
