@@ -119,7 +119,7 @@ const PERF={acc:0,n:0,good:0,crawl:0,half:false,halved:0};
 function perfTick(raw: number){if(document.hidden)return;if(raw>.25){if(raw<2&&++PERF.crawl>=6){PERF.crawl=0;floraStep(-9)}return}/* one long frame is a hitch; six in a row and the plants thin right out */PERF.crawl=0;PERF.acc+=raw;PERF.n++;if(PERF.acc<2)return;const ft=PERF.acc/PERF.n;PERF.acc=0;PERF.n=0;
  if(ft>.025&&floraStep(-1))PERF.good=0;/* grass goes first: thinner grass shows less than a blurrier picture */
  else if(ft>.025&&game.prNow>1){game.prNow=Math.max(1,+(game.prNow-.25).toFixed(2));R.setPixelRatio(game.prNow);resize();PERF.good=0}
- else if(ft>.025){if(!PERF.half){PERF.half=true;PERF.halved++}}/* last of all: shadows every other frame, half the work but jittery behind anyone moving */
+ else if(ft>.025){if(!PERF.half){PERF.half=true;PERF.halved++}}/* last of all: shadows every other frame, half the work but jittery behind anyone moving (never in the menu) */
  else if(ft<.018&&PERF.half&&PERF.halved<2){if(++PERF.good>=5){PERF.half=false;PERF.good=0}}/* one more try, not back and forth forever */
  else if(ft<.018&&game.prNow<PR_MAX){if(++PERF.good>=5){game.prNow=Math.min(PR_MAX,+(game.prNow+.25).toFixed(2));R.setPixelRatio(game.prNow);resize();PERF.good=0}}
  else if(ft<.018){if(++PERF.good>=8){floraStep(1);PERF.good=0}}else PERF.good=0}
@@ -139,7 +139,7 @@ function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.m
  NET.tick();syncFriends(dt);updateCam(dt);talkCam(dt);floraTick(dt);updateSays(dt);renderPassport(dt);renderPetPass(dt);
  {const at=view.focus||view.shade||(game.me&&game.me.pos);if(at)aimSun(sun,at.x,AREA.on?Math.round(landY(at.x,at.z)/3)*3:0,at.z,sunDir());/* follows you on the ground, not up into a jump */else aimSun(sun,0,0,0,sunDir())}
  for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.life-=dt;V.set(f.x,f.y+(1.2-f.life)*1.2,f.z).project(cam);f.d.style.left=(V.x*.5+.5)*gW()+'px';f.d.style.top=(-V.y*.5+.5)*gH()+'px';f.d.style.opacity=Math.min(1,f.life*2);if(f.life<=0){f.d.remove();floats.splice(i,1)}}
- if(game.mode!=='custom'){R.shadowMap.needsUpdate=!PERF.half||(shadowN^=1)===1||!!game.snapQ||!!view.film;/* every frame: at every other one, the shadow of anyone moving drops back and catches up, over and over */const back=clearShot();R.render(scene,cam);back()}/* the creator covers the screen with its own picture */if(game.snapQ){game.snapQ=false;capturePhoto()}sfxFlush()}
+ if(game.mode!=='custom'){R.shadowMap.needsUpdate=!PERF.half||(shadowN^=1)===1||!!game.snapQ||!!view.film||game.mode==='title';/* always in the menu, where the camera glides close past people and it shows. every frame: at every other one, the shadow of anyone moving drops back and catches up, over and over */const back=clearShot();R.render(scene,cam);back()}/* the creator covers the screen with its own picture */if(game.snapQ){game.snapQ=false;capturePhoto()}sfxFlush()}
 /* ---------- boot ---------- */
 try{const so=screen.orientation as any;so&&so.lock&&so.lock('landscape').catch(()=>{})}catch(e){}
 let booted=false;const boot=async()=>{if(booted)return;booted=true;await NET.init();exploreInit();showTitle();hideLoad();loop()};
