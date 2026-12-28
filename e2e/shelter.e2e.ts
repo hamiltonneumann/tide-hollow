@@ -20,6 +20,7 @@ test('the animal shelter: built, five animals, and only one with you', async ({ 
   await give(page, PETS.biscuit); await openPass(); await expect(page.locator('#ppFree')).toBeVisible(); await expect(page.locator('#ppBoard')).toBeHidden(); await page.keyboard.press('Escape'); if (await pass.isVisible()) await pass.click({ position: { x: 5, y: 200 } }); await expect(pass).toBeHidden();
   await send({ t: 'npc_home', npc: 'shelter', x: 6, z: 6, rot: 0 }); await page.waitForTimeout(800); expect(await D(page, (D) => !!D.game.npcHouses.shelter)).toBe(false);
   await send({ t: 'thomas_th' }); await send({ t: 'townhall', x: -6, z: -6 }); await expect.poll(() => D(page, (D) => !!D.game.townhall)).toBe(true);
+  await D(page, (D) => { D.game.P.level = 9; }); // it's locked until then (e2e/unlocks.e2e.ts)
   await page.evaluate(() => { document.getElementById('twNew')!.click(); document.getElementById('mTown')!.classList.remove('hide'); });
   await page.locator('[data-pick="shelter"]').click(); await shot(page, 'permit'); await page.locator('[data-take="shelter"]').click(); expect(await D(page, (D) => D.game.P.inv.includes('shelter'))).toBe(true); await page.locator('#mTown [data-close]').click();
   await page.keyboard.press('Digit' + (1 + await D(page, (D) => D.game.P.inv.indexOf('shelter') as number))); await expect.poll(() => D(page, (D) => D.game.hp?.kind)).toBe('shelter');

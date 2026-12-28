@@ -33,6 +33,7 @@ const FOOD: Record<string, string> = {
   roast: art('<ellipse cx="16" cy="24" rx="13" ry="4" fill="#c3ccd8"/><path d="M8 20c-1-7 4-11 9-10 6 0 9 5 7 10-3 3-13 3-16 0z" fill="#c8742c"/><path d="M24 13l4-4" stroke-width="4"/><circle cx="28" cy="8" r="2" fill="#fff6e2"/>'),
   sushi: art('<rect x="5" y="15" width="22" height="9" rx="4" fill="#fffaf0"/><path d="M4 15c2-6 22-6 24 0-2 3-22 3-24 0z" fill="#ff8a5c"/><path d="M10 11l2 5M16 10l2 6M22 11l1 4" stroke="#ffd9c7" stroke-width="1.6"/><path d="M14 16h5v8h-5z" fill="#2f5d3a"/>'),
   tea: art('<path d="M7 11h17v8c0 5-3 8-8 8s-9-3-9-8z" fill="#7fb35a"/><path d="M24 13c5-1 5 7 0 7" fill="none"/><ellipse cx="15.5" cy="11" rx="8.5" ry="2.6" fill="#c9e59a"/><path d="M12 6c-1-2 1-2 0-3M17 6c-1-2 1-2 0-3" fill="none" stroke-width="1.6"/>'),
+  feast: art('<ellipse cx="16" cy="25" rx="14" ry="4" fill="#ffc93c"/><path d="M7 23c-1-8 3-13 9-13s10 5 9 13c-4 3-14 3-18 0z" fill="#e8505b"/><path d="M11 18c1-3 2-4 4-5" fill="none" stroke="#ffd9c7"/><circle cx="6" cy="22" r="3" fill="#7bd389"/><circle cx="26" cy="22" r="3" fill="#ff9f43"/><path d="M16 10V6M13 4l3 2 3-2" fill="none"/>'),
   pie: art('<path d="M5 18h22l-3 8H8z" fill="#d9a05a"/><path d="M4 18c0-6 5-9 12-9s12 3 12 9z" fill="#f2c987"/><path d="M11 13l2 2M16 12v3M21 13l-2 2" stroke="#8f2f6b"/>'),
   cake: art('<path d="M5 15h22v11H5z" fill="#ffe08a"/><path d="M5 15c0-5 22-5 22 0v2c-2 3-4 0-6 1s-3 2-5 0-3 1-5 0-4 1-6-1z" fill="#fffaf0"/><circle cx="16" cy="8" r="2.6" fill="#e8505b"/>'),
 };
@@ -75,7 +76,7 @@ export function openShop(n: LiveNpc): void {
 }
 function draw(n: LiveNpc, w: Work, at = 0): void {
   const c = el('div', 'card'), x = el('button', 'x', '×'), h = el('h2', '', n.d.name), purse = el('div', 'shc'), list = el('div', 'shlist'), again = () => { const y = list.scrollTop; at = tiles().findIndex(t => t.dataset.key === pick); draw(n, w, at); const l = box!.querySelector('.shlist'); if (l) l.scrollTop = y; }, tiles = () => [...list.querySelectorAll<HTMLElement>('.shrow')];
-  x.setAttribute('aria-label', 'Close'); x.setAttribute('data-close', ''); purse.innerHTML = COIN; purse.append(coins().toLocaleString()); const top = el('div', 'shtop'); top.style.backgroundImage = awning(AWNING[w.job] || AWNING.shop); c.append(top, x, h, purse);
+  x.setAttribute('aria-label', 'Close'); x.setAttribute('data-close', ''); purse.innerHTML = COIN; purse.append(coins().toLocaleString()); if (w.tag) h.insertAdjacentHTML('beforeend', w.tag); const top = el('div', 'shtop'); top.style.backgroundImage = awning(AWNING[w.job] || AWNING.shop); c.append(top, x, h, purse);
   const sells = w.job === 'shop' || w.job === 'smith';
   const buys = w.job !== 'shop' ? [] : [...(w.buying ? w.buys : []), ...(buysFinds(w) ? FIND_WARES.filter(k => !w.buying || !w.buys.some(q => q.k === k)).map(k => ({ k, p: findPrice(k) })) : [])];
   if (buys.length) { const t = el('div', 'shtabs'); for (const [k, l] of [['buy', 'Buy'], ['sell', 'Sell']] as const) { const b = el('button', tab === k ? 'on' : '', l); b.type = 'button'; b.onclick = () => { if (tab !== k) pick = ''; tab = k; draw(n, w); }; t.append(b); } h.append(t); }
@@ -88,7 +89,7 @@ function draw(n: LiveNpc, w: Work, at = 0): void {
     }
     if (sells) for (const q of forSale(w)) list.append(row(icon(q.k), wareName(q.k), fishOf(q.k) ? '+' + fishFood(q.k).hp + ' health to eat' : q.k === 'spade' ? 'For the dig spots your animal finds. Breaks after ' + DIGS + ' digs' : '', q.p, 'Buy', () => buy(q, again), owned(q.k) ? 'Owned' : ''));
     if (w.job === 'cook') for (const q of w.wares) { const hp = q.hp || 0, en = q.en || 0; list.append(row(icon(q.k), wareName(q.k), [hp ? '+' + hp + ' health' : '', en ? en + ' s without tiring' : ''].filter(Boolean).join(', ') || 'Tasty', q.p, 'Eat', () => { if (!en && hp && hpFull()) { toast('You\'re already at full health'); return; } if (!pay(q.p)) return; if (hp) healMe(hp); if (en) feast(en); again(); })); }
-    if (w.job === 'heal') list.append(row(HEART, 'Heal me', hpFull() ? 'You\'re already at full health' : 'All your health back', w.fee, 'Heal', () => { if (hpFull() || !pay(w.fee)) return; healMe(1e5); closeModals(); }, hpFull() ? 'Healthy' : ''));
+    if (w.job === 'heal') list.append(row(HEART, 'Heal me', hpFull() ? 'You\'re already at full health' : 'All your health back' + (w.en ? ', and ' + w.en + ' s without tiring' : ''), w.fee, 'Heal', () => { if (hpFull() || !pay(w.fee)) return; healMe(1e5); if (w.en) feast(w.en); closeModals(); }, hpFull() ? 'Healthy' : ''));
     if (w.job === 'merc') { const m = myMerc(), mine = isHired(n.id); list.append(row(ICON[w.wk] || '', mine ? 'Hired already' : 'Hire ' + n.d.name, w.hp + ' health, ' + w.dmg + ' damage, ' + (w.mins ? 'stays ' + w.mins + ' minutes' : 'stays until you say goodbye'), w.fee, 'Hire', () => { if (!pay(w.fee)) return; hire(n, w); closeModals(); }, mine ? 'With you' : '')); if (m && !mine) list.append(el('p', '', m.name + ' will go home if you hire ' + n.d.name + '.')); }
   }
   if (!list.childNodes.length) list.append(el('p', '', tab === 'sell' ? 'You have nothing they want to buy.' : 'Nothing for sale right now.'));

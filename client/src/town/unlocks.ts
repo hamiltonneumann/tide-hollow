@@ -8,7 +8,7 @@ import { AREA } from '../area/state';
 import { toast } from '../entities/critters';
 import { srv } from './roles';
 
-const now = (): Now => ({ lv: shownLv(game.P.level), folk: Object.keys(game.civic.folk || {}).length, wins: (game.civic.wins || []).length, pet: !!game.P.pet || !!game.P.tamed, had: game.civic.had || [] });
+const now = (): Now => ({ lv: shownLv(game.P.level), folk: Object.keys(game.civic.folk || {}).length, wins: (game.civic.wins || []).length, pet: !!game.P.pet || !!game.P.tamed || (game.P.boarded || []).some(Boolean), had: game.civic.had || [] });
 /** What a kind of building still asks for, or undefined when it's open. */
 export function lockOn(p: Place): Ask[] | undefined { const n = now(); return isOpen(p, n) ? undefined : asks(p, n); }
 /** Is the building with this key in civic.npc still locked? */

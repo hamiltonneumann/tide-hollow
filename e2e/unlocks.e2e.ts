@@ -1,6 +1,6 @@
 // Buildings that are locked until the island is ready: what the town hall says, what opens them, and a world boss that counts back home.
 import { test, expect, type Browser } from '@playwright/test';
-import { folkId } from '../client/src/core/villagers';
+import { folkId, skillOf } from '../client/src/core/villagers';
 import { D, player, arrive, hold, near, step } from './fights';
 import { atHome, callTrip, goHome, landed, publish } from './sail';
 
@@ -19,12 +19,14 @@ test('buildings stay locked until the level and the villagers are there, and a s
   test.setTimeout(600_000); const { page, ctx, errors, send, shot, open, close, cons, needs, pick } = await island(browser);
 
   // a new island: a home can be taken, the bank and the shops can't, and it says why
-  await open(); await expect(cons.locator('.dtile.shut')).toHaveCount(6); await expect(cons.locator('[data-pick="house"]')).not.toHaveClass(/shut/); await shot('new-island');
+  await open(); await expect(cons.locator('.dtile.shut')).toHaveCount(7); await expect(cons.locator('[data-pick="house"]')).not.toHaveClass(/shut/); await shot('new-island');
   await pick('bank'); await expect(needs).toContainText('Level 0 of 8'); await expect(needs).toContainText('0 of 4 islanders'); await expect(cons.getByRole('button', { name: 'Locked', exact: true })).toBeDisabled(); await shot('bank');
   await pick('shop:merc'); await expect(needs).toContainText('0 of 2 world bosses'); await shot('mercenary');
-  await cons.locator('[data-pick="bank"]').evaluate((b) => { const t = document.createElement('i'); t.dataset.take = 'bank'; b.append(t); t.click(); t.remove(); }); expect(await D(page, (D) => D.game.P.inv.includes('bank'))).toBe(false); await close();
-  // some of the way there, then all of it
-  for (const k of ['a', 'b', 'c', 'd']) await send({ t: 'folk', op: 'join', v: { id: folkId('x', k), name: 'Guest ' + k, app: {}, s: 1 } }); await expect.poll(() => D(page, (D) => Object.keys(D.game.civic.folk || {}).length)).toBe(4);
+  await cons.locator('[data-pick="bank"]').evaluate((b) => { const t = document.createElement('i'); t.dataset.take = 'bank'; b.append(t); t.click(); t.remove(); }); expect(await D(page, (D) => D.game.P.inv.includes('bank'))).toBe(false);
+  await pick('shelter'); await expect(needs).toContainText('Level 0 of 4'); await expect(needs).toContainText('Befriend an animal'); await shot('shelter'); await pick('bank'); await close();
+  // some of the way there, then all of it. The first of them is good at cooking, so the kitchen can be theirs
+  const isle = await D(page, (D) => D.game.island.code as string); let cook = ''; for (let i = 0; !cook; i++) { const q = folkId('x', 'cook' + i); if (skillOf(q, isle).t === 'cook') cook = q; }
+  for (const k of ['a', 'b', 'c', 'd']) await send({ t: 'folk', op: 'join', v: { id: k === 'a' ? cook : folkId('x', k), name: 'Guest ' + k, app: {}, s: 1 } }); await expect.poll(() => D(page, (D) => Object.keys(D.game.civic.folk || {}).length)).toBe(4);
   await D(page, (D) => { D.game.P.level = 7; }); await open(); await pick('bank'); await expect(needs.locator('.ok')).toHaveText('✓ 4 islanders'); await expect(needs).toContainText('Level 6 of 8'); await shot('bank-nearly');
   // the kitchen is open by now, and goes up with nobody to work in it
   await pick('shop:cook'); await expect(needs).toHaveCount(0); await cons.locator('[data-take="shop:cook"]').click(); await shot('kitchen'); await close();
@@ -36,7 +38,7 @@ test('buildings stay locked until the level and the villagers are there, and a s
   const counter = () => D(page, (D) => { D.game.me.pos.x = 1400; D.game.me.pos.z = .2; }), out = async () => { await D(page, (D) => { D.game.me.pos.x = 1400; D.game.me.pos.z = 4.6; }); await expect.poll(() => D(page, (D) => !D.game.indoor)).toBe(true); await page.waitForTimeout(600); };
   await door(6); await page.waitForTimeout(900); await shot('kitchen-outside'); await enter(); await expect(page.locator('#toasts')).toContainText('Nobody works here yet'); await counter(); await page.waitForTimeout(1500); await expect(act).not.toContainText('trade'); await shot('kitchen-empty'); await out();
   // a town meeting gives somebody the job, and it's their shop from then on
-  await send({ t: 'hall', op: 'call' }); await expect(page.locator('#hbJob')).toBeVisible({ timeout: 30_000 }); await send({ t: 'folk', op: 'job', id: folkId('x', 'a'), job: 'cook' }); await expect.poll(() => D(page, (D) => Object.keys(D.game.npcHouses).join())).toBe('s_' + folkId('x', 'a'));
+  await send({ t: 'hall', op: 'call' }); await expect(page.locator('#hbJob')).toBeVisible({ timeout: 30_000 }); await send({ t: 'folk', op: 'job', id: cook, job: 'cook' }); await expect.poll(() => D(page, (D) => Object.keys(D.game.npcHouses).join())).toBe('s_' + cook);
   await page.click('#hbEnd'); await expect.poll(() => D(page, (D) => !D.game.hall && !D.game.indoor)).toBe(true); await page.waitForTimeout(600); await enter(); await counter(); await expect(act).toContainText('trade with Guest a'); await shot('kitchen-staffed'); await out();
   await D(page, (D) => { D.game.P.level = 9; }); await open(); await pick('bank'); await cons.locator('[data-take="bank"]').click(); expect(await D(page, (D) => D.game.P.inv.includes('bank'))).toBe(true); await close();
   // once it has stood here it stays open, whatever your level
@@ -48,10 +50,10 @@ test('buildings stay locked until the level and the villagers are there, and a s
 test('what there is only one of leaves the list once it stands, and comes back if it is picked up', async ({ browser }) => {
   test.setTimeout(300_000); const { page, ctx, errors, send, shot, open, close, cons } = await island(browser);
   for (const k of ['a', 'b', 'c', 'd', 'e']) await send({ t: 'folk', op: 'join', v: { id: folkId('x', k), name: 'Guest ' + k, app: {}, s: 1 } }); await expect.poll(() => D(page, (D) => Object.keys(D.game.civic.folk || {}).length)).toBe(5);
-  await D(page, (D) => { D.game.P.level = 40; }); const once = ['house', 'dock', 'npchome', 'bank', 'shop:cook', 'o_statue'], listed = async () => { await open(); const l = await cons.locator('[data-pick]').evaluateAll((b) => b.map((x) => (x as HTMLElement).dataset.pick!)); await close(); return l; };
+  await D(page, (D) => { D.game.P.level = 40; D.game.P.tamed = true; }); const once = ['house', 'dock', 'npchome', 'bank', 'shelter', 'shop:cook', 'o_statue'], listed = async () => { await open(); const l = await cons.locator('[data-pick]').evaluateAll((b) => b.map((x) => (x as HTMLElement).dataset.pick!)); await close(); return l; };
   expect(await listed()).toEqual(expect.arrayContaining([...once, 'o_bridge'])); await shot('before-building');
   await send({ t: 'house_take' }); await send({ t: 'house', x: 10, z: -10, rot: 0 });
-  for (const [npc, x, z] of [['thomas', -14, 8], ['bank', 10, 10], ['s_cook', 0, 14]]) await send({ t: 'npc_home', npc, x, z, rot: 0 });
+  for (const [npc, x, z] of [['thomas', -14, 8], ['bank', 10, 10], ['shelter', 14, 0], ['s_cook', 0, 14]]) await send({ t: 'npc_home', npc, x, z, rot: 0 });
   await D(page, (D) => { const d = D.game.DOCK0; D.NET.send({ t: 'dock', op: 'place', x: d.x, z: d.z, rot: 0 }); }); for (const [k, x] of [['statue', 3], ['bridge', 6]]) await send({ t: 'obj', op: 'add', k, x, z: 3, rot: 0, c: '#e8b53c' });
   await expect.poll(async () => (await listed()).filter((k) => once.includes(k))).toEqual([]); expect(await listed()).toContain('o_bridge'); /* as many of those as you like */ await open(); await shot('all-built'); await close();
   await send({ t: 'npc_home', op: 'lift', npc: 'bank' }); await expect.poll(listed).toContain('bank');

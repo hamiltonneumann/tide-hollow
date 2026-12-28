@@ -366,7 +366,7 @@ export class Island extends DurableObject {
       if (this.roleOf(id) === 'banned') { this.players.delete(ws); this.send(ws, { t: 'error', error: 'banned' }); return ws.close(4006, 'banned'); }
       { const mm = this.members.get(id); if (mm && mm.name !== me.name) { mm.name = me.name; this.persist(id); } }
       me.ready = true; me.catchUp = !!m.resume || !!m.late; // sending what they did offline, all at once
-      { const cv = await this.loadCivic(), r = folkDay(cv, Date.now()); // the first arrival of the day: a neglected villager may have gone
+      { const cv = await this.loadCivic(), r = folkDay(cv, Date.now(), this.island.code); // the first arrival of the day: a neglected villager may have gone
         if (r.changed) { await this.saveCivic(); this.others(ws, { t: 'folk', folk: cv.folk }); if (r.left.length) this.others(ws, { t: 'civic', ...this.civicPub(false) }); }
         me.missed = r.left; }
       const online = this.list().length;
@@ -656,7 +656,7 @@ export class Island extends DurableObject {
         break;
       }
       case 'folk': { // villagers: someone who said yes moves in, a present, a chat, or being asked to leave
-        const cv = await this.loadCivic(), role = this.roleOf(p.id), r = folkAct(cv, m, { pid: p.id, islander: ['mayor', 'co_mayor', 'islander'].includes(role), admin: isAdmin(role), now: Date.now(), hall: !!this.hall });
+        const cv = await this.loadCivic(), role = this.roleOf(p.id), r = folkAct(cv, m, { pid: p.id, islander: ['mayor', 'co_mayor', 'islander'].includes(role), admin: isAdmin(role), now: Date.now(), hall: !!this.hall, isle: this.island.code });
         if (!r) return; if (r.me && !r.all && r.me.t === 'folk_no') return this.send(ws, r.me);
         await this.saveCivic(); if (r.all) { this.others(null, r.all); if (r.all.op !== 'gave') this.log(p.id, 'villager_' + r.all.op, r.all.id); } if (r.me) this.send(ws, r.me);
         if (r.home) this.others(null, { t: 'civic', ...this.civicPub(false) });

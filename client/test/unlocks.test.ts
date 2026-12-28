@@ -22,7 +22,7 @@ describe('locked buildings', () => {
   });
   it('can\'t be got round by giving a standing shop to another trade, and empty shops count as built', () => {
     const who = { pid: 'p', islander: true, admin: true, hall: true, now: 0 }, h = home('shop'); h.npc![shopKey(id)] = { x: 1, z: 1 };
-    folkAct(h, { op: 'job', id, job: 'merc' }, who); expect(Object.keys(h.npc!)).toEqual(['s_shop']); expect(everBuilt([], h)).toEqual(['shop']); expect(placeOf(h, 's_merc')).toBe('merc');
+    h.folk![id].sk = { t: 'merc', r: 0 }; folkAct(h, { op: 'job', id, job: 'merc' }, who); expect(Object.keys(h.npc!)).toEqual(['s_shop']); expect(everBuilt([], h)).toEqual(['shop']); expect(placeOf(h, 's_merc')).toBe('merc');
   });
   it('know the world bosses, and nobody else', () => {
     expect(bossOf('Shogun Takeda')?.k).toBe('takeda'); expect(bossOf('Rex')).toBeUndefined(); expect(bossOf(undefined, 'silkmaw')?.k).toBe('silkmaw'); expect(bossOf('', 'grubbin')).toBeUndefined();

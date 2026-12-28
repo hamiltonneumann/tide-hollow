@@ -10,7 +10,7 @@ import { STYLES } from '../area/shopprops';
 import { SHOPS } from '../area/shops';
 import { hideRoom, KEEPERS, roomMoves, showRoom, STEP } from '../area/shoproom';
 import { frontOf } from '../area/ways';
-import { DISHES, newWork, type Work } from '../area/jobs';
+import { DISHES, newWork, type Ware, type Work } from '../area/jobs';
 import { handThem, workTick } from '../area/working';
 import { isHired } from '../area/merc';
 import { openShop } from '../area/shop';
@@ -26,7 +26,7 @@ import { HALL_DESK } from '../world/rooms';
 import { openTown } from '../world/permits';
 import { deskTick } from '../ui/desk';
 import { BANK_CLERK, bankUI } from '../world/bank';
-import { hasShop, JOB_NAME, POSTS, shopTrade, TRADES, shopKey, shopLook, tradeOf, WORK_LINES, type Post, type ShopLook, type Trade, type Villager } from '../core/villagers';
+import { hasShop, JOB_NAME, POSTS, shopTrade, TRADES, shopKey, shopRank, skillBox, shopLook, tradeOf, WORK_LINES, type Post, type ShopLook, type Trade, type Villager } from '../core/villagers';
 import type { Building } from '../core/types';
 import { npcInfo } from './roles';
 
@@ -58,13 +58,22 @@ export function restyle(): void {
 
 /* ---------- the keeper ---------- */
 const ware = (k: string, p: number) => ({ k, p }), dish = (k: string) => ({ k, p: DISHES[k].p, hp: DISHES[k].hp, en: DISHES[k].en });
-/** What each trade offers at home. */
-export function homeWork(t: Trade): Work {
+/** What each trade offers at home. r: how rare the villager is at it, 0 to 3 (shopRank). Everyone has the first lot; each step up adds to it. */
+const GOODS: Record<'shop' | 'cook' | 'smith', Ware[][]> = {
+  shop: [[ware('backpack', 30), ware('bigpack', 90), ware('pole', 15), ware('dagger', 25), ware('bow', 60)], [ware('finepole', 60), ware('trailpack', 160)], [ware('giantpack', 300)], [ware('masterpole', 200), ware('titanpack', 600)]],
+  cook: [['bread', 'soup', 'pie', 'stew', 'tea', 'roast'].map(dish), ['sushi', 'cake'].map(dish), ['ramen', 'chowder'].map(dish), [dish('feast')]],
+  smith: [[ware('sword', 40), ware('cutlass', 45), ware('katana', 45), ware('dual', 80), ware('greatsword', 95)], [ware('dagger', 25)], [ware('bow', 60)], []],
+};
+/** By rarity: a blacksmith's most upgrades and price of mending, a healer's price and boost, and a mercenary's fee, minutes, health, damage and blade. */
+const SMITH = [[3, 20], [4, 15], [5, 10], [6, 0]], HEALER = [[5, 0], [4, 15], [2, 30], [0, 60]];
+const MERC: [number, number, number, number, string][] = [[40, 30, 120, 12, 'sword'], [50, 35, 160, 15, 'katana'], [65, 45, 210, 19, 'greatsword'], [80, 60, 280, 24, 'dual']];
+export function homeWork(t: Trade, r = 0): Work {
   const w = newWork(t);
-  if (t === 'shop') w.wares = [ware('backpack', 30), ware('bigpack', 90), ware('pole', 15), ware('dagger', 25), ware('bow', 60)];
-  if (t === 'cook') w.wares = ['bread', 'soup', 'pie', 'stew', 'tea', 'roast'].map(dish);
-  if (t === 'smith') w.wares = [ware('sword', 40), ware('cutlass', 45), ware('katana', 45), ware('dual', 80), ware('greatsword', 95)];
-  if (t === 'heal') w.fee = 5; if (t === 'merc') { w.fee = 40; w.mins = 30; } return w;
+  if (t === 'shop' || t === 'cook' || t === 'smith') w.wares = GOODS[t].slice(0, r + 1).flat();
+  if (t === 'smith') [w.upMax, w.fix] = SMITH[r];
+  if (t === 'heal') [w.fee, w.en] = HEALER[r];
+  if (t === 'merc') [w.fee, w.mins, w.hp, w.dmg, w.wk] = MERC[r];
+  return w;
 }
 let keeper: LiveNpc | null = null;
 export const keeperHere = (): LiveNpc | null => keeper;
@@ -105,7 +114,7 @@ export function noBanker(): void { const v = Object.values(folk()).find(q => q.j
 export function openUp(h: Building): void {
   const v = folk()[h.shop!], t = h.trade!; showRoom(t, h.v || 'cosy'); h.out = frontOf(SHOPS[t].k).stand; h.left = shut; if (!v) { setTimeout(() => toast(nobody(t)), 700); return; }
   if (isHired(v.id)) { setTimeout(() => toast(v.name + ' is out with you, so nobody\'s behind the counter'), 700); return; }
-  const [x, z] = KEEPERS[0], d: AreaNpc = { i: v.id, x: SHOPR.x + x, z: SHOPR.z + z, r: 0, y: STEP[t], name: v.name, app: v.app, say: [], act: t === 'cook' || t === 'smith' ? t : 'stand', rad: 0, gift: '', size: v.s, work: homeWork(t), in: h.npc };
+  const [x, z] = KEEPERS[0], d: AreaNpc = { i: v.id, x: SHOPR.x + x, z: SHOPR.z + z, r: 0, y: STEP[t], name: v.name, app: v.app, say: [], act: t === 'cook' || t === 'smith' ? t : 'stand', rad: 0, gift: '', size: v.s, work: { ...homeWork(t, shopRank(v)), tag: v.sk && skillBox(v.sk, v) }, in: h.npc };
   stand(v, d); greet(WORK_LINES[t].hello);
 }
 /** Puts a worker behind their counter. */
