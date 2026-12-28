@@ -22,8 +22,8 @@ test('a villager gets a job, a shop with them in it, and a furnished house they 
   /** Turns the shared clock to a time when someone is in, or out, and stays so for nearly five minutes: a slow machine takes a while to get to their door. */
   const clock = async (id: string, home: boolean) => { let s = Math.floor(Date.now() / 1000); while ([0, 70, 140, 210, 280].some((k) => atHome(id, s + k) !== home)) s += 5; await page.evaluate((t) => { const skew = t * 1000 - Date.now(); Object.defineProperty((window as any).thDebug.NET, 'skew', { configurable: true, get: () => skew, set: () => {} }); }, s); }; // kept, even if the game reconnects and hears the real time
   await game((g) => { g.P.gotKit = true; g.P.metThomas = true; g.P.coins = 100; g.P.inv = g.P.inv.map(() => null); });
-  { const isle = await game((g) => g.island.code); for (let i = 0; ; i++) { vid = folkId('somewhere', 'bella' + i); const s = skillOf(vid, isle); if (s.t === 'cook' && s.r === 2) break; } }
-  await send({ t: 'folk', op: 'join', v: { id: vid, name: 'Bella', app: { race: 'cat' }, s: 1 } }); await expect.poll(() => game((g) => Object.keys(g.civic.folk).length)).toBe(1);
+  { const isle = await game((g) => g.island.code); for (let i = 0; ; i++) { vid = folkId('somewhere', 'bella' + i); const s = skillOf(vid, isle); if (s.t === 'cook' && s.r === 2 && s.at === 4) break; } }
+  await send({ t: 'folk', op: 'join', v: { id: vid, name: 'Bella', app: { race: 'cat' }, s: 1, h: 4 } }); await expect.poll(() => game((g) => Object.keys(g.civic.folk).length)).toBe(1);
   await send({ t: 'thomas_th' }); await send({ t: 'townhall', x: -8, z: -8 }); await expect.poll(() => game((g) => !!g.townhall)).toBe(true); await clock(vid, false);
 
   // no job outside a meeting; at one, the mayor picks
