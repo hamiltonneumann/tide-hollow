@@ -65,7 +65,7 @@ export function sailHome(): void {
   closeModals(); sailOff(() => { travel(''); if (!going) backAshore(); });
 }
 export function goThrough(to: string, haze = ''): void {
-  const a = areas.find(q => q.id === to); if (a && !AREA.test && !worldOpen(a, shownLv(game.P.level))) { toast(`${a.name} opens at level ${a.lv}`); return; }
+  const a = areas.find(q => q.id === to); if (a && !AREA.test && !worldOpen(a, shownLv(game.P.level))) { toast(`${a.name} unlocks at level ${a.lv}`); return; }
   if (to === 'home') travel('', haze); else if (to) travel(to, haze); else toast('This way isn\'t open yet');
 }
 

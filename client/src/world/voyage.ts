@@ -55,7 +55,7 @@ const lv = (): number => shownLv(game.P.level);
 function showPlaces(): void {
   stay.ariaLabel = AREA.on ? 'Stay here' : 'Not now'; const home = AREA.on ? answerRow({ icon: ICON.house, title: game.island?.name || 'Your island', sub: 'Sail home. You keep all you\'ve found.', color: 'sun', cls: 'home', attrs: 'data-sail=""' }) : '';
   const html = home + places().filter(a => !AREA.on || a.id !== AREA.id).map((a, i) => worldOpen(a, lv()) ? answerRow({ icon: ICON.map, title: a.name, sub: a.blurb, color: COLORS[i % COLORS.length], attrs: `data-sail="${esc(a.id)}"` })
-    : answerRow({ icon: PADLOCK, title: a.name, sub: `Level ${lv()} of ${a.lv}`, cls: 'shut', attrs: `data-shut="${esc(a.id)}" aria-label="${esc(a.name)}, locked until level ${a.lv}"` })).join('') || '<p>No places on my map yet. Check back soon!</p>';
+    : answerRow({ icon: PADLOCK, title: a.name, sub: `Unlocks at level ${a.lv}`, cls: 'shut', attrs: `data-shut="${esc(a.id)}" aria-label="${esc(a.name)}, locked until level ${a.lv}"` })).join('') || '<p>No places on my map yet. Check back soon!</p>';
   if (html !== listed) list.innerHTML = listed = html; // the same again leaves it scrolled where it is
 }
 function ask(text: string): void { showPlaces(); samSay([{ text, pick: picks }]); void loadPlaces().then(showPlaces); }

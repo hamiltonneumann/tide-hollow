@@ -12,8 +12,8 @@ test('a world stays locked on Sam\'s list until you reach its level', async ({ b
   const level = (shown: number) => D(page, (D, l) => { D.game.P.level = l + 1; D.NET.stats(); }, shown);
   await befriend(page); await stand(page, 'deck'); await level(1); await talk();
 
-  // the open one can be picked; the others say how far along you are, easiest first
-  await expect(row('e2elockno')).toBeVisible(); await expect(shut('e2elocklo')).toContainText('Level 1 of 3'); await expect(shut('e2elockhi')).toContainText('Level 1 of 6');
+  // the open one can be picked; the others say when they unlock, easiest first
+  await expect(row('e2elockno')).toBeVisible(); await expect(shut('e2elocklo')).toContainText('Unlocks at level 3'); await expect(shut('e2elockhi')).toContainText('Unlocks at level 6');
   expect(await list.locator('b').allTextContents()).toEqual(expect.arrayContaining(['First Shore', 'Near Cove', 'Far Peaks']));
   const order = (await list.locator('b').allTextContents()); expect(order.indexOf('Near Cove')).toBeLessThan(order.indexOf('Far Peaks'));
   await page.waitForTimeout(1200); await page.screenshot({ path: 'test-results/worldlocks-list.png' });
@@ -23,7 +23,7 @@ test('a world stays locked on Sam\'s list until you reach its level', async ({ b
   await D(page, (D) => D.NET.send({ t: 'sail', op: 'call', area: 'e2elocklo' })); await expect(page.locator('#toasts')).toContainText('higher level'); expect(await D(page, (D) => D.AREA.on)).toBe(false);
 
   // at its level it opens, and only that one
-  await page.locator('#bubble .noAns').click(); await expect(list).toBeHidden(); await level(3); await talk(); await expect(row('e2elocklo')).toBeVisible(); await expect(shut('e2elockhi')).toContainText('Level 3 of 6');
+  await page.locator('#bubble .noAns').click(); await expect(list).toBeHidden(); await level(3); await talk(); await expect(row('e2elocklo')).toBeVisible(); await expect(shut('e2elockhi')).toContainText('Unlocks at level 6');
   await pickPlace(page, '[data-sail="e2elocklo"]'); await landed(page, 'Near Cove');
   expect(errors).toEqual([]); await ctx.close();
 });
