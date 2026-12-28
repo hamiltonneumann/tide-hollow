@@ -114,7 +114,7 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
  if(game.mapOpen&&!moving){let dy=Math.PI-game.me!.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));game.me!.yaw+=dy*Math.min(1,dt*8)}
  if(len>.15&&game.P.eq!=='camera'&&!aiming){const ty=Math.atan2(mx,mz);/* only steer while you're pushing: easing to a stop keeps your facing */let dy=ty-game.me!.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));game.me!.yaw+=dy*Math.min(1,dt*14)}
  if(game.me!.cl){const w=Math.atan2(game.me!.wallX!,game.me!.wallZ!);game.me!.yaw+=Math.atan2(Math.sin(w-game.me!.yaw),Math.cos(w-game.me!.yaw))*Math.min(1,dt*12);game.me!.c.climbS=game.me!.wallS}/* chest to the wall */
- game.me!.c.g.position.copy(game.me!.pos);game.me!.c.g.rotation.y=game.me!.yaw;animChar(game.me!.c,dt,moving&&game.me!.jy===0&&!game.me!.cl,len);
+ game.me!.c.g.position.copy(game.me!.pos);game.me!.c.g.rotation.y=game.me!.yaw;game.me!.c.runner=true;animChar(game.me!.c,dt,moving&&game.me!.jy===0&&!game.me!.cl,len);
  if(game.me!.land>0){game.me!.land-=dt;const k=Math.sin(game.me!.land/.18*Math.PI)*.05;game.me!.c.g.scale.set(1+k,1-k,1+k)}else game.me!.c.g.scale.set(1,1,1);
  /* XP only comes from combat (not in the game yet), so walking gives none */
  updateTarget()}

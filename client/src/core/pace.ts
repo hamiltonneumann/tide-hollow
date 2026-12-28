@@ -2,7 +2,7 @@
 
 export const RUN = {
   /** Full speed, metres a second (holding Shift goes half again as fast). */
-  top: 6,
+  top: 6.6,
   /** The pace you set off at, as a share of full speed. Pushing the stick only this far gets you there at once. */
   start: .4,
   /** Pace gained a second just after setting off, and once you're near full speed: slow to get going, then you're flying. */
@@ -20,6 +20,11 @@ export function pace(p: number, want: number, along: number, dt: number): number
   if (along < .5) p = Math.max(RUN.start, p - RUN.turn * (.5 - along) / 1.5 * dt);
   return p;
 }
+
+/** Flat out: at full speed you lean into the run, with a puff of smoke at your heels as you hit it (character.ts). Shares of full speed:
+ *  where it begins, and where it ends once you slow down (lower, so a wobble in speed doesn't make you bob or puff again). */
+export const DASH = { on: .94, off: .82, /** how far forward you lean, in radians, on top of the slight lean of any run */ lean: .3 };
+export const flatOut = (was: boolean, v: number): boolean => v > RUN.top * (was ? DASH.off : DASH.on);
 
 /** How the legs move at a speed (metres a second), for legs this long: the share of a stride each foot spends on the ground, how far the legs
  *  swing, and the metres two steps cover. Steps get longer before they get quicker, and as long as the legs can manage at a jog, so the
