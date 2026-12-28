@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { asks, clash, FLOORS, fresh, heightOf, isOpen, MOST, settle, spotFor, starter, tidyHome, turned, WALLS, WARES, wareOf, WORLDS, type Done, type Put, type Size } from '../src/core/homewares';
+import { asks, clash, FLOORS, fresh, heightOf, isOpen, levelWares, MOST, settle, spotFor, starter, tidyHome, turned, WALLS, WARES, wareOf, WORLDS, type Done, type Put, type Size } from '../src/core/homewares';
 import { BOSSES } from '../src/core/unlocks';
 import { READY } from '../src/maker/worlds';
 
@@ -19,6 +19,7 @@ describe('what opens things up', () => {
     expect(isOpen('throne', wareOf('throne')!.need, { ...none, boss: ['king'] })).toBe(true); expect(asks(wareOf('throne')!.need!, none).t).toBe('Beat The Black King');
     expect(asks(wareOf('luckycat')!.need!, { ...none, friends: 2 })).toEqual({ t: 'Bring 5 villagers home', got: 2, of: 5 }); expect(fresh({ ...none, lv: 2 })).toEqual(['rug', 'nightstand']); expect(fresh({ ...none, lv: 2, had: ['rug'] })).toEqual(['nightstand']);
   });
+  it('tells the level-up screen what a level opens', () => { expect(levelWares(0, 1)).toEqual([]); expect(levelWares(4, 5)).toEqual([{ n: 'Armchair' }]); expect(levelWares(8, 9)).toEqual([{ n: 'Blue sky wallpaper' }]); expect(levelWares(1, 4)).toEqual([{ n: '8 new things for your house' }]); });
   it('stays open for good', () => { expect(isOpen('clock', wareOf('clock')!.need, { ...none, had: ['clock'] })).toBe(true); });
 });
 

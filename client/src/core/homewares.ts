@@ -114,6 +114,12 @@ export function fresh(d: Done): string[] {
     .filter(([k, n]) => n && !d.had.includes(k) && met(n, d)).map(([k]) => k);
 }
 
+/** What going from one level to another opens for your house, for the level-up screen: the names, or how many when there are more than two. */
+export function levelWares(from: number, to: number): { n: string }[] {
+  const by = (n?: Need) => n?.by === 'lv' && n.n! > from && n.n! <= to, all = [...WARES.filter(w => by(w.need)).map(w => w.n), ...WALLS.filter(p => by(p.need)).map(p => p.n + ' wallpaper'), ...FLOORS.filter(p => by(p.need)).map(p => p.n + ' floor')];
+  return all.length > 2 ? [{ n: `${all.length} new things for your house` }] : all.map(n => ({ n }));
+}
+
 /* ---------- a furnished room ---------- */
 /** One thing in the room: which, where (from the middle), quarter turns, and a colour if you picked one. */
 export interface Put { k: string; x: number; z: number; r: number; c?: string }
