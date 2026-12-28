@@ -15,7 +15,7 @@ import { onPlot } from '../../client/src/core/plot.ts';
 import { statueLook } from '../../client/src/core/rewards.ts';
 import { isFlag } from '../../client/src/core/flag.ts';
 import { RECAST, madeFrom, recast } from '../../client/src/core/recast.ts'; // the creatures in the ready-made worlds
-import { worldLv, worldOpen } from '../../client/src/core/worldlocks.ts'; // the level each world opens at
+import { worldKind, worldLv, worldOpen } from '../../client/src/core/worldlocks.ts'; // the level each world opens at
 import { everBuilt, tidyWins } from '../../client/src/core/unlocks.ts'; // which buildings are unlocked
 import { folkAct, folkDay, mayBuild, moveIntoShops, shopLook, shopOwner } from '../../client/src/core/villagers.ts'; // the rules for villagers, shared with the game
 /** Too close to the town hall (8 by 4 cells, whichever way it's turned) for a house's middle to be here. */
@@ -996,10 +996,10 @@ export class Atlas extends DurableObject {
     const all = async () => [...(await st.list({ prefix: 'a:' })).values()].sort((x, y) => y.at - x.at);
     if (op === 'public') {
       const up = (await all()).filter(a => a.pub && a.pub.listed);
-      for (const a of up) if (a.pub.lv === undefined) { // published before worlds had levels: worked out once, then kept
-        const lv = worldLv(await st.get('p:' + a.id)), now = await st.get('a:' + a.id); a.pub.lv = lv; if (now && now.pub && now.pub.at === a.pub.at) { now.pub.lv = lv; await st.put('a:' + a.id, now); }
+      for (const a of up) if (a.pub.lv === undefined || a.pub.k === undefined) { // published before worlds had levels or their own icons: worked out once, then kept
+        const doc = await st.get('p:' + a.id), lv = worldLv(doc), k = worldKind(doc), now = await st.get('a:' + a.id); a.pub.lv = lv; a.pub.k = k; if (now && now.pub && now.pub.at === a.pub.at) { now.pub.lv = lv; now.pub.k = k; await st.put('a:' + a.id, now); }
       }
-      return ok(up.map(a => ({ id: a.id, name: a.pub.name, blurb: a.pub.blurb, lv: a.pub.lv })));
+      return ok(up.map(a => ({ id: a.id, name: a.pub.name, blurb: a.pub.blurb, lv: a.pub.lv, k: a.pub.k })));
     }
     if (op === 'creatures') return ok((await st.get('up:creatures2'))?.log || []);
     if (op === 'list') return ok(await all());

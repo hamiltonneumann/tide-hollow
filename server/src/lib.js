@@ -1,7 +1,7 @@
 // Pure helpers for the room server: the ground codec, input cleaning, session tokens and sheet-row mapping.
 // Kept apart from index.js (which needs the Workers runtime) so they can be unit-tested in Node.
 // painted ground, packed (efficiency pass 2026-12-07): one letter per 1 m cell of the 96x96 grid, run-length encoded ("812.3p40.") so the whole island is a few hundred bytes
-import { worldLv } from '../../client/src/core/worldlocks.ts'; // the level a world opens at
+import { worldKind, worldLv } from '../../client/src/core/worldlocks.ts'; // the level a world opens at
 export const GN = 96, GO = 48, GCODE = { path: 'p', cobble: 'c', grass: 'g', sand: 's', water: 'w' }, GNAME = { p: 'path', c: 'cobble', g: 'grass', s: 'sand', w: 'water' };
 export function packGround(obj) { const a = new Array(GN * GN).fill('.'); for (const k in obj) { const [x, z] = k.split(',').map(Number), i = (z + GO) * GN + (x + GO); if (x >= -GO && x < GO && z >= -GO && z < GO && GCODE[obj[k]]) a[i] = GCODE[obj[k]]; }
   let out = '', run = 1; for (let i = 1; i <= a.length; i++) { if (i < a.length && a[i] === a[i - 1]) run++; else { out += run + a[i - 1]; run = 1; } } return out; }
@@ -38,7 +38,7 @@ export function isMaker(env, pid) { return !!pid && String(env.MAKER_IDS || '').
 export const AREA_ID = /^[a-z0-9]{6,20}$/;
 export const AREA_MAX = 950000; // characters of JSON in one area
 /** What an area made in the world maker is called on lists. The game tidies the rest when it loads it (client/src/area/doc.ts). */
-export function areaHead(doc) { const t = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n); return { name: t(doc && doc.name, 28) || 'New area', blurb: t(doc && doc.blurb, 90), listed: !doc || doc.listed !== false, lv: worldLv(doc) }; }
+export function areaHead(doc) { const t = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, n); return { name: t(doc && doc.name, 28) || 'New area', blurb: t(doc && doc.blurb, 90), listed: !doc || doc.listed !== false, lv: worldLv(doc), k: worldKind(doc) }; }
 export const BUILD_MAX = 120000, BUILDS_MAX = 60; // characters of JSON in one saved build, and how many are kept
 /** A build to keep: a name and what it's made of. The game tidies each piece when it loads them. */
 export function buildFrom(b) { const objs = Array.isArray(b.objs) ? b.objs.filter(o => o && typeof o === 'object' && typeof o.k === 'string').slice(0, 600) : []; return objs.length ? { id: String(b.id), name: String(b.name ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, 24) || 'My build', objs } : null; }

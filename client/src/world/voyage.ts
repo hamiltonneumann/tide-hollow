@@ -7,11 +7,11 @@ import { gW, gH } from '../core/screen';
 import { cam } from '../render/scene';
 import { AREA } from '../area/state';
 import type { AreaTarget } from '../area/play';
-import { places, loadPlaces, sailHome, travel, underWay } from '../area/explore';
+import { type AreaRow, places, loadPlaces, sailHome, travel, underWay } from '../area/explore';
 import { NET } from '../net/room';
 import { myId } from '../town/roles';
 import { closeModals } from '../ui/modals';
-import { ICON, PADLOCK } from '../ui/icons';
+import { ICON, PADLOCK, WORLD_ICON } from '../ui/icons';
 import { worldOpen } from '../core/worldlocks';
 import { shownLv } from '../save/profile';
 import { answerRow, answers } from '../ui/answers';
@@ -50,12 +50,14 @@ const LINES = ['Ahoy! Where shall we sail?', 'The wind is just right. Pick a pla
 /** The places he'll take you, picked from beside him while he talks (hamilton 2026-12-27), and the way to stay where you are. */
 const picks = answers('sailList'), { list, none: stay } = picks, COLORS = ['alt', 'leaf', '', 'pink'];
 let listed = '';
+/** Its world's own icon. A locked one goes grey with a small padlock, so you can still see what's waiting. */
+const picture = (a: AreaRow): string => WORLD_ICON[a.k || ''] || ICON.map, shutPicture = (a: AreaRow): string => WORLD_ICON[a.k || ''] ? WORLD_ICON[a.k!] + PADLOCK : PADLOCK;
 const lv = (): number => shownLv(game.P.level);
 /** Every world but the one you're in, the ones you're not ready for with a padlock (core/worldlocks.ts). Out in a world, your own island comes first. */
 function showPlaces(): void {
   stay.ariaLabel = AREA.on ? 'Stay here' : 'Not now'; const home = AREA.on ? answerRow({ icon: ICON.house, title: game.island?.name || 'Your island', sub: 'Sail home. You keep all you\'ve found.', color: 'sun', cls: 'home', attrs: 'data-sail=""' }) : '';
-  const html = home + places().filter(a => !AREA.on || a.id !== AREA.id).map((a, i) => worldOpen(a, lv()) ? answerRow({ icon: ICON.map, title: a.name, sub: a.blurb, color: COLORS[i % COLORS.length], attrs: `data-sail="${esc(a.id)}"` })
-    : answerRow({ icon: PADLOCK, title: a.name, sub: `Unlocks at level ${a.lv}`, cls: 'shut', attrs: `data-shut="${esc(a.id)}" aria-label="${esc(a.name)}, locked until level ${a.lv}"` })).join('') || '<p>No places on my map yet. Check back soon!</p>';
+  const html = home + places().filter(a => !AREA.on || a.id !== AREA.id).map((a, i) => worldOpen(a, lv()) ? answerRow({ icon: picture(a), title: a.name, sub: a.blurb, color: COLORS[i % COLORS.length], attrs: `data-sail="${esc(a.id)}"` })
+    : answerRow({ icon: shutPicture(a), title: a.name, sub: `Unlocks at level ${a.lv}`, cls: 'shut', attrs: `data-shut="${esc(a.id)}" aria-label="${esc(a.name)}, locked until level ${a.lv}"` })).join('') || '<p>No places on my map yet. Check back soon!</p>';
   if (html !== listed) list.innerHTML = listed = html; // the same again leaves it scrolled where it is
 }
 function ask(text: string): void { showPlaces(); samSay([{ text, pick: picks }]); void loadPlaces().then(showPlaces); }

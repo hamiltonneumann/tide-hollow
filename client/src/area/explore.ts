@@ -21,7 +21,7 @@ import { filming } from '../world/film';
 import { riding } from './boats';
 import { arrive, bigTitle } from './play';
 
-export interface AreaRow { id: string; name: string; blurb: string; /** the level it opens at */ lv?: number }
+export interface AreaRow { id: string; name: string; blurb: string; /** the level it opens at */ lv?: number; /** the ready-made world it came from, for its icon */ k?: string }
 let areas: AreaRow[] = [], maker = false;
 const post = async (path: string, body: object = {}) => NET.api(path, { token: NET.token, ...body });
 

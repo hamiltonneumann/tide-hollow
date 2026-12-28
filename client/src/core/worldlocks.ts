@@ -10,6 +10,8 @@ export const MAX_WORLD_LV = 30;
 export const tidyLv = (v: unknown): number | undefined => typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(MAX_WORLD_LV, Math.round(v))) : undefined;
 /** The level an area opens at: what the maker chose, else its ready-made world's, else open to everyone. */
 export const worldLv = (d: unknown): number => { const own = tidyLv((d as { lv?: unknown } | null)?.lv); if (own !== undefined) return own; const w = madeFrom(d as Parameters<typeof madeFrom>[0]); return w ? WORLD_LV[w.k] ?? 0 : 0; };
+/** Which ready-made world an area came from ('samurai', 'pirate'...), or '' for one of the maker's own. */
+export const worldKind = (d: unknown): string => madeFrom(d as Parameters<typeof madeFrom>[0])?.k || '';
 /** Can someone at this level (as shown on screen) call a trip there? */
 export const worldOpen = (a: { lv?: number }, lv: number): boolean => lv >= (a.lv || 0);
 /** The worlds that open on the way from one level to another, for the level-up moment. */

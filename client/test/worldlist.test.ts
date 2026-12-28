@@ -10,7 +10,7 @@ describe('the list of worlds', () => {
     const old = (id: string, name: string, foe: string, listed = true) => { m.set('a:' + id, { id, name, rev: 4, at: 1, pub: { name, blurb: '', listed, at: 1 } }); m.set('p:' + id, { name, foes: [{ i: foe }] }); };
     old('one', 'Castle Kingdom', 'c2001'); old('two', 'My wood', 'zz1'); old('hid', 'Behind a door', 'p2001', false);
     const atlas = new (Atlas as any)({ storage }, {}), ask = async () => Object.fromEntries((await (await atlas.fetch(new Request('https://atlas/public', { method: 'POST', body: '{}' }))).json()).data.map((a: any) => [a.id, a.lv]));
-    expect(await ask()).toEqual({ one: 6, two: 0 }); expect(m.get('a:one')).toEqual({ id: 'one', name: 'Castle Kingdom', rev: 4, at: 1, pub: { name: 'Castle Kingdom', blurb: '', listed: true, at: 1, lv: 6 } });
+    expect(await ask()).toEqual({ one: 6, two: 0 }); expect(m.get('a:one')).toEqual({ id: 'one', name: 'Castle Kingdom', rev: 4, at: 1, pub: { name: 'Castle Kingdom', blurb: '', listed: true, at: 1, lv: 6, k: 'castle' } });
     get.mockClear(); expect(await ask()).toEqual({ one: 6, two: 0 }); expect(get).not.toHaveBeenCalledWith('p:one');
   });
 });
