@@ -26,7 +26,7 @@ import { HALL_DESK } from '../world/rooms';
 import { openTown } from '../world/permits';
 import { deskTick } from '../ui/desk';
 import { BANK_CLERK, bankUI } from '../world/bank';
-import { POSTS, shopKey, shopLook, tradeOf, WORK_LINES, type Post, type ShopLook, type Trade, type Villager } from '../core/villagers';
+import { hasShop, JOB_NAME, POSTS, shopTrade, TRADES, shopKey, shopLook, tradeOf, WORK_LINES, type Post, type ShopLook, type Trade, type Villager } from '../core/villagers';
 import type { Building } from '../core/types';
 import { npcInfo } from './roles';
 
@@ -43,12 +43,17 @@ export function shopBuilding(t: Trade, v: ShopLook, sign: string, ghost = false)
 }
 /** Villagers with a job and nowhere to do it. */
 export const shopsToBuild = (): Villager[] => Object.values(folk()).filter(v => tradeOf(v.job) && !(game.civic.npc || {})[shopKey(v.id)]);
-/** Whose shop is in your pockets. */
-export const shopFor = (): string => { const l = shopsToBuild(); return (l.find(v => v.id === game.P.shopFor) || l[0])?.id || ''; };
+/** Whose shop is in your pockets, or its trade if nobody works there yet. */
+export const shopFor = (): string => {
+  const l = shopsToBuild(), w = game.P.shopFor, t = tradeOf(w as Trade); if (!t) return (l.find(v => v.id === w) || l[0])?.id || '';
+  return l.find(v => v.job === t)?.id || (emptyToBuild().includes(t) ? t : ''); // somebody got the job since you took it: it's theirs
+};
+/** Trades with no shop on the island and nobody waiting for one: these can be built empty, and filled later. */
+export const emptyToBuild = (): Trade[] => TRADES.filter(t => !hasShop(game.civic, t) && !shopsToBuild().some(v => v.job === t));
 /** Another look picked while placing it. */
 export function restyle(): void {
-  const h = game.hp, v = folk()[shopFor()], t = tradeOf(v?.job); if (!h || h.kind !== 'vilshop' || !t) return;
-  const g = shopBuilding(t, shopLook(game.P.shopV), npcInfo(shopKey(v.id)).what, true); g.position.copy(h.g.position); g.rotation.copy(h.g.rotation); scene.remove(h.g); scene.add(g); h.g = g;
+  const h = game.hp, key = shopKey(shopFor()), t = shopTrade(folk(), key); if (!h || h.kind !== 'vilshop' || !t) return;
+  const g = shopBuilding(t, shopLook(game.P.shopV), npcInfo(key).what, true); g.position.copy(h.g.position); g.rotation.copy(h.g.rotation); scene.remove(h.g); scene.add(g); h.g = g;
 }
 
 /* ---------- the keeper ---------- */
@@ -92,9 +97,13 @@ function staffPost(dt: number): void {
   const n = keeper!, me = game.me!, near = !game.hall && Math.hypot(n.pos.x - me.pos.x, n.pos.z - me.pos.z) < 5;
   n.yaw = turnTo(n.yaw, near ? Math.atan2(me.pos.x - n.pos.x, me.pos.z - n.pos.z) : POST[p].at().yaw, dt * 6); n.c.g.rotation.y = n.yaw; animChar(n.c, dt, false, 0);
 }
+/** What an empty counter tells you. */
+export const nobody = (j: Trade | Post): string => `Nobody works here yet. The mayor can make a villager the ${JOB_NAME[j].toLowerCase()} at a town meeting`;
+/** At the bank's counter with nobody behind it. */
+export function noBanker(): void { const v = Object.values(folk()).find(q => q.job === 'bank'); toast(v ? v.name + ' is out with you, so nobody\'s behind the counter' : nobody('bank')); }
 /** Puts up the room behind a shop's door, with its keeper in it. world/rooms.ts brings you in. */
 export function openUp(h: Building): void {
-  const v = folk()[h.shop!], t = h.trade!; showRoom(t, h.v || 'cosy'); h.out = frontOf(SHOPS[t].k).stand; h.left = shut; if (!v) return;
+  const v = folk()[h.shop!], t = h.trade!; showRoom(t, h.v || 'cosy'); h.out = frontOf(SHOPS[t].k).stand; h.left = shut; if (!v) { setTimeout(() => toast(nobody(t)), 700); return; }
   if (isHired(v.id)) { setTimeout(() => toast(v.name + ' is out with you, so nobody\'s behind the counter'), 700); return; }
   const [x, z] = KEEPERS[0], d: AreaNpc = { i: v.id, x: SHOPR.x + x, z: SHOPR.z + z, r: 0, y: STEP[t], name: v.name, app: v.app, say: [], act: t === 'cook' || t === 'smith' ? t : 'stand', rad: 0, gift: '', size: v.s, work: homeWork(t), in: h.npc };
   stand(v, d); greet(WORK_LINES[t].hello);

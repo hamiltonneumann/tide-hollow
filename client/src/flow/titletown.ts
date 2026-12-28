@@ -3,6 +3,7 @@ import { view } from '../camera/view';
 import { game } from '../core/state';
 import { store } from '../save/store';
 import { roles, setRoles } from '../town/roles';
+import { tellWins } from '../town/unlocks';
 import { leaveHome } from '../world/rooms';
 import { scene } from '../render/scene';
 import { $, mulberry, hash, pick } from '../core/util';
@@ -40,7 +41,7 @@ export function loadIsland(is: any,demo?: boolean,area?: {id:string;doc:any;test
 export function enter(is: any,joining?: boolean){$('#title').classList.add('hide');is.last=Date.now();DB.putIsland(is);loadIsland(is);
  if(joining){const r=mulberry(hash(is.code)+1);addBot(pick(r,FRIENDS),randomApp(r),true);game.party[0].joined!-=99999}
  game.party.push({id:game.P.id,you:true,joined:Date.now()});DB.session(is.code,'join',game.P.username||'new player');
- setRoles(is.owner==='remote'?'remote':is.owner||game.P.id,is.members?Object.values(is.members):[]);setCivic(is.civic||{});
+ setRoles(is.owner==='remote'?'remote':is.owner||game.P.id,is.members?Object.values(is.members):[]);setCivic(is.civic||{});tellWins();
  if(joining)setTimeout(()=>toast(game.party[0].name+' is hosting. Say hi!'),400);
  makeMe();
  if(!game.P.visited[is.code]||!game.P.username)intro();else{toSpawn();toast('Back on '+is.name);startPlay()}}

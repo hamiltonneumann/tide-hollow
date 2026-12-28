@@ -1,5 +1,5 @@
 /* The player (phase 2 split from main.ts, code moved verbatim): making your character, moving, swimming, the action button. */
-import { atCounter, bankUI } from '../world/bank';
+import { atCounter } from '../world/bank';
 import { atHallDoor } from '../world/townhall';
 import * as THREE from 'three';
 import { solidsNear } from '../world/nearby';
@@ -41,7 +41,7 @@ import { poleOf } from '../core/fish';
 import { pace, RUN, SWIM } from '../core/pace';
 import { getOut, rideAct, rideMe, riding } from '../area/boats';
 import { talkVillager, villagerNear } from '../town/villagers';
-import { keeperLabel, keeperNear, serve } from '../town/village';
+import { keeperLabel, keeperNear, noBanker, serve } from '../town/village';
 import { areaTarget, areaAct } from '../area/play';
 import { meet, wildLabel, wildNear } from './wild';
 import { revive, reviveLabel, reviveNear } from './petfight';
@@ -135,7 +135,7 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
  if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me!.pos.x-(HALLR.x-HALLR.W/2+1.1),game.me!.pos.z-(HALLR.z+HALL_BOARD_Z))<1.9){target={board:true,nohit:true};act.textContent=k+'notice board';act.classList.remove('hide');return}
  if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me!.pos.x-(HALLR.x+HALL_EASEL.x-1),game.me!.pos.z-(HALLR.z+HALL_EASEL.z))<1.4){target={easel:true,nohit:true};act.textContent=k+'paint the flag';act.classList.remove('hide');return}
  if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me!.pos.x-(HALLR.x+HALL_DESK.x),game.me!.pos.z-(HALLR.z+HALL_DESK.z+1.2))<1.9){target={desk:true,nohit:true};act.textContent=k+'permit desk';act.classList.remove('hide');return}
- if(atCounter()&&!game.me!.sit){target={bank:true,nohit:true};act.textContent=k+'see your achievements';act.classList.remove('hide');return}
+ if(atCounter()&&!game.me!.sit){target={bank:true,nohit:true};act.textContent=k+'look for the banker';/* nobody's behind the counter, or keeperNear had them: no records without one (hamilton 2026-12-28) */act.classList.remove('hide');return}
  if(game.me!.sit){target={stand:true,nohit:true};act.textContent=k+(game.me!.sit.lie?'get up':'stand up');act.classList.remove('hide');return}
  {const p=seatNear();if(p){target={seat:p,nohit:true};act.textContent=k+(p.lie?'lie down':'sit down');act.classList.remove('hide');return}}
  if(game.indoor){target=null;act.classList.add('hide');return}
@@ -166,7 +166,7 @@ export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;i
  if(target&&target.mail){openMailbox();return}
  if(target&&target.townhall){enterHome(game.townhall);return}
  if(target&&target.desk){openTown();return}
- if(target&&target.bank){bankUI.open();return}
+ if(target&&target.bank){noBanker();return}
  if(target&&target.easel){openFlag();return}
  if(target&&target.board){openBoard();return}
  if(target&&target.stand){standUp();return}
