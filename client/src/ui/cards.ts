@@ -17,6 +17,7 @@ export const PICS: Record<string, string> = {
   friends: svg('<path d="M16 27C6 20 4 15 4 11.500 4 5 12 3.500 16 9.500 20 3.500 28 5 28 11.500 28 15 26 20 16 27z" fill="#ff7a90"/><path d="M9 11q.5-2 2.500-2.500" stroke="#fff"/>'),
   settings: svg('<path d="M13.600 3.500h4.800l.8 3.600 2.400 1.400 3.500-1.200 2.400 4.200-2.700 2.500v2.800l2.700 2.500-2.400 4.200-3.500-1.200-2.400 1.400-.8 3.600h-4.800l-.8-3.600-2.400-1.400-3.500 1.200-2.400-4.200 2.700-2.500v-2.800L4.500 11.500l2.400-4.200 3.500 1.200 2.400-1.400z" fill="#ffc93c"/><circle cx="16" cy="15.500" r="4.200" fill="#fff7e8"/>'),
   sound: svg('<path d="M5 12.500h5L17 6v20l-7-6.500H5z" fill="#ffc93c"/><path d="M21 12q3 4 0 8M25 9q5.500 7 0 14"/>'),
+  fps: svg('<path d="M4 24a12.500 12.500 0 1 1 24 0z" fill="#fffaf0"/><path d="M16 22l6-8.500M8 19.500l2 .7M11 12.500l1.300 1.700M16 10v2"/><circle cx="16" cy="22" r="2.200" fill="#ff5b6b"/>'),
   bag: ICON.backpack,
   folk: svg('<circle cx="12" cy="11" r="5" fill="#ffd9b0"/><path d="M3.500 27c0-7 4-10 8.500-10s8.500 3 8.500 10z" fill="#5fcf52"/><circle cx="22.500" cy="13" r="4" fill="#d9925f"/><path d="M20 19c5-1.500 9 2 9 8h-8.500" fill="#ff7ac6"/>'),
   aim: svg('<circle cx="16" cy="16" r="11" fill="#ff7a80"/><circle cx="16" cy="16" r="6.500" fill="#fffaf0"/><circle cx="16" cy="16" r="2" fill="#ff5b6b"/><path d="M16 2.500v5M16 24.500v5M2.500 16h5M24.500 16h5"/>'),
