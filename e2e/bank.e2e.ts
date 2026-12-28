@@ -17,9 +17,11 @@ test('the bank: built, walked into, and it knows what you have done', async ({ p
   // no town hall yet: the server won't have it
   await send({ t: 'npc_home', npc: 'bank', x: 6, z: 6, rot: 0 }); await page.waitForTimeout(800); expect(await game((g) => !!g.npcHouses.bank)).toBe(false);
   await send({ t: 'thomas_th' }); await send({ t: 'townhall', x: -6, z: -6 }); await expect.poll(() => game((g) => !!g.townhall)).toBe(true);
-  // from New Constructions into your pockets
+  // from New Constructions into your pockets, for a level 8 with four villagers (e2e/unlocks.e2e.ts has the locks). Then it's a new island again
+  const guests = ['a', 'b', 'c', 'd'].map((k) => folkId('somewhere', k)); for (const g of guests) await send({ t: 'folk', op: 'join', v: { id: g, name: 'Guest', app: {}, s: 1 } }); await expect.poll(() => game((g) => Object.keys(g.civic.folk || {}).length)).toBe(4); await game((g) => { g.P.level = 9; });
   await page.evaluate(() => { document.getElementById('twNew')!.click(); document.getElementById('mTown')!.classList.remove('hide'); });
   await page.locator('[data-pick="bank"]').click(); await page.locator('[data-take="bank"]').click(); expect(await game((g) => g.P.inv.includes('bank'))).toBe(true); await page.screenshot({ path: 'test-results/bank-constructions.png' });
+  await game((g) => { g.P.level = 1; }); for (const g of guests) await send({ t: 'folk', op: 'leave', id: g }); await expect.poll(() => game((g) => Object.keys(g.civic.folk || {}).length)).toBe(0);
   await page.locator('#mTown [data-close]').click();
   // held, moved to a free spot, turned once, and built
   await page.keyboard.press('Digit' + (1 + await game((g) => g.P.inv.indexOf('bank')))); await expect.poll(() => game((g) => g.hp?.kind)).toBe('bank');
@@ -46,8 +48,15 @@ test('the bank: built, walked into, and it knows what you have done', async ({ p
   }).toPass({ timeout: 120_000 });
   await knock();
   await page.waitForTimeout(2500); await page.screenshot({ path: 'test-results/bank-inside.png' });
-  const card = page.locator('#mBank');
-  await expect(async () => { await game((g) => { g.me.pos.set(1000, g.me.pos.y, -.4); g.me.yaw = Math.PI; }); await expect(page.locator('#act')).toContainText('see your achievements', { timeout: 5000 }); await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 120_000 });
+  // nobody to help you until a villager is the banker (hamilton 2026-12-28)
+  const card = page.locator('#mBank'), counter = async (says: string) => expect(async () => { await game((g) => { g.me.pos.set(1000, g.me.pos.y, -.4); g.me.yaw = Math.PI; }); await expect(page.locator('#act')).toContainText(says, { timeout: 5000 }); }).toPass({ timeout: 120_000 });
+  await counter('look for the banker'); await page.keyboard.press('KeyE'); await expect(page.locator('#toasts')).toContainText('Nobody works here yet'); await expect(card).toBeHidden();
+  await page.evaluate(() => { const m = (window as any).thDebug.game.me; m.pos.z = 5.6; }); await expect.poll(() => game((g) => !g.indoor), { timeout: 20_000 }).toBe(true); await page.waitForTimeout(600);
+  const id = folkId('somewhere', 'bella'); await send({ t: 'folk', op: 'join', v: { id, name: 'Bella', app: { race: 'cat' }, s: 1 } }); await expect.poll(() => game((g) => Object.keys(g.civic.folk || {}).length)).toBe(1);
+  await send({ t: 'hall', op: 'call' }); await expect(page.locator('#hbJob')).toBeVisible({ timeout: 30_000 }); await page.click('#hbJob'); await page.locator('[data-jobfor]').click(); await page.locator('[data-job="bank"]').click();
+  await expect.poll(() => game((g) => (Object.values(g.civic.folk)[0] as any).job)).toBe('bank'); await page.click('#hbEnd'); await expect.poll(() => game((g) => !g.hall && !g.indoor)).toBe(true); await page.waitForTimeout(600);
+  await knock(); await page.waitForTimeout(2500); await page.screenshot({ path: 'test-results/bank-worker.png' });
+  await expect(async () => { await game((g) => { g.me.pos.set(1000, g.me.pos.y, -.4); g.me.yaw = Math.PI; }); await expect(page.locator('#act')).toContainText('ask Bella for your records', { timeout: 5000 }); await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 120_000 });
   await expect(card.locator('[data-deed=spent]')).toContainText('120'); await expect(card.locator('[data-deed=spent]')).toContainText('Silver at 1,000'); await expect(card.locator('[data-deed=foes]')).toContainText('Bronze at 10');
   // a finished tier unlocks its reward when it's pressed, and the next one stays locked
   const tier = (deed: string, t: number) => card.locator(`[data-deed=${deed}] [data-tier="${t}"]`);
@@ -57,15 +66,6 @@ test('the bank: built, walked into, and it knows what you have done', async ({ p
   await card.getByRole('button', { name: 'Back' }).click(); await expect(tier('earned', 0)).toHaveClass(/won/);
   await tier('earned', 1).click(); await expect(card).toContainText('300 of 2,500'); await expect(card.getByRole('button', { name: 'Wear it now' })).toHaveCount(0); await card.getByRole('button', { name: 'Back' }).click();
   await card.locator('[data-close]').click(); await page.waitForTimeout(600); await page.screenshot({ path: 'test-results/bank-counter.png' });
-  // a villager can be given the job at a meeting, and helps you at the counter from then on
-  await page.evaluate(() => { const m = (window as any).thDebug.game.me; m.pos.z = 5.6; }); await expect.poll(() => game((g) => !g.indoor), { timeout: 20_000 }).toBe(true); await page.waitForTimeout(600);
-  const id = folkId('somewhere', 'bella'); await send({ t: 'folk', op: 'join', v: { id, name: 'Bella', app: { race: 'cat' }, s: 1 } }); await expect.poll(() => game((g) => Object.keys(g.civic.folk || {}).length)).toBe(1);
-  await send({ t: 'hall', op: 'call' }); await expect(page.locator('#hbJob')).toBeVisible({ timeout: 30_000 }); await page.click('#hbJob'); await page.locator('[data-jobfor]').click(); await page.locator('[data-job="bank"]').click();
-  await expect.poll(() => game((g) => (Object.values(g.civic.folk)[0] as any).job)).toBe('bank'); await page.click('#hbEnd'); await expect.poll(() => game((g) => !g.hall && !g.indoor)).toBe(true); await page.waitForTimeout(600);
-  await knock();
-  await page.waitForTimeout(2500); await page.screenshot({ path: 'test-results/bank-worker.png' });
-  await expect(async () => { await game((g) => { g.me.pos.set(1000, g.me.pos.y, -.4); g.me.yaw = Math.PI; }); await expect(page.locator('#act')).toContainText('ask Bella for your records', { timeout: 1500 }); await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 40_000 });
-  await card.locator('[data-close]').click();
   // the shovel's message takes it down again, and it can be built somewhere else
   await send({ t: 'npc_home', op: 'lift', npc: 'bank' }); await expect.poll(() => game((g) => !!g.npcHouses.bank + ',' + !!g.indoor)).toBe('false,false');
   // saved with your profile

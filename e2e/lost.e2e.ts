@@ -39,7 +39,9 @@ test('what you drop when knocked out waits for you, until you are knocked out ag
   // without a weapon, bare hands do it
   expect((await down(8, 40, 101)).lost).toEqual([20, 50, 8]); await step(page, `return D.lostSeen() && D.ME.ko <= 0`);
   await D(page, (D) => { const P = D.game.P; P.inv = P.inv.map((k: string) => k === 'map' ? k : null); P.packInv = null; P.eq = null; }); await beside();
-  for (const n of [1, 2, 3]) { await expect(async () => { await beside(); await page.keyboard.press('KeyE'); await page.waitForTimeout(600); expect(await D(page, (D) => D.game.P.lost ? D.game.P.lost.hits | 0 : 3)).toBeGreaterThanOrEqual(n); }).toPass({ timeout: 60_000 }); }
+  const taken = () => D(page, (D) => D.game.P.lost ? D.game.P.lost.hits | 0 : 3);
+  // on a slow machine a hit can land after we've stopped waiting for it: look again before going up to a ghost that may be gone
+  for (const n of [1, 2, 3]) { await expect(async () => { if (await taken() >= n) return; await beside(); await page.keyboard.press('KeyE'); await page.waitForTimeout(600); expect(await taken()).toBeGreaterThanOrEqual(n); }).toPass({ timeout: 60_000 }); }
   expect(await own()).toEqual([20, 101, null]);
 
   // with nothing to lose, nothing is dropped

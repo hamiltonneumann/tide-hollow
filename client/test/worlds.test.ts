@@ -4,6 +4,7 @@ import { READY } from '../src/maker/worlds';
 import { BEASTS, isBeast, type BeastKind } from '../src/core/beasts';
 import { madeFrom, RECAST } from '../src/core/recast';
 import { tradeOf } from '../src/area/shops';
+import { bossOf } from '../src/core/unlocks';
 import { landing } from '../src/area/landing';
 import { sizeOf, tidyDoc, unpackHeights } from '../src/area/doc';
 
@@ -12,6 +13,7 @@ describe.each(READY)('$n', ({ world, n }) => {
   it('is a huge area inside every limit, and always the same', async () => {
     const w = await made, d = w.doc(), { max } = sizeOf(384), json = JSON.stringify(d);
     expect(JSON.stringify((await world()).doc())).toBe(json); expect(d.name).toBe(n); expect(d.n).toBe(384);
+    expect(new Set(d.foes.map(f => bossOf(f.name, isBeast(f.k) ? f.k : undefined)).filter(Boolean)).size).toBe(2); // the one who rules it, and a creature: both count towards buildings at home
     expect(json.length).toBeLessThan(900_000); // the server takes 950,000
     expect(w.objs.length).toBeLessThan(max.objs); expect(w.objs.length - d.objs.length).toBeLessThan(30); /* what a boss needed out of its way */ expect(d.foes.reduce((s, f) => s + f.n, 0)).toBeLessThanOrEqual(max.foes); expect(d.npcs.length).toBe(w.npcs.length);
     expect(JSON.stringify(tidyDoc(JSON.parse(json)))).toBe(json); // nothing was cut short

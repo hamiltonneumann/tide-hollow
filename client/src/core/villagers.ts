@@ -3,6 +3,7 @@
 // imports from the scene, because the room server (server/src/index.js) and the offline demo (net/offline.ts) both run it.
 import { fishOf } from './fish';
 import { findOf } from './finds';
+import { RARITY } from './rarity';
 import { wears } from './wear';
 
 /** The most villagers an island has room for. */
@@ -25,13 +26,28 @@ export type Job = Trade | Post;
 export const tradeOf = (j: Job | undefined): Trade | null => TRADES.find(t => t === j) || null;
 export const SHOP_LOOKS = ['cosy', 'samurai', 'castle', 'cowboy', 'pirate', 'fishing'] as const;
 export type ShopLook = typeof SHOP_LOOKS[number];
-/** A villager's shop stands among the island's homes (FolkHome.npc) under this key; their house is under their own id. */
+/** A villager's shop stands among the island's homes (FolkHome.npc) under this key; their house is under their own id. A shop nobody
+ *  works in yet goes by its trade instead: s_cook. */
 export const shopKey = (id: string): string => 's_' + id;
-/** Whose shop a key is for, or '' if it isn't one. */
-export const shopOwner = (key: string): string => key.startsWith('s_v_') ? key.slice(2) : '';
+/** Whose shop a key is for, or its trade while it's empty, or '' if it isn't one. */
+export const shopOwner = (key: string): string => key.startsWith('s_v_') || key.startsWith('s_') && TRADES.includes(key.slice(2) as Trade) ? key.slice(2) : '';
+/** The trade of the shop with this key. */
+export const shopTrade = (folk: Folk | undefined, key: string): Trade | null => { const who = shopOwner(key); return !who ? null : tradeOf(who as Trade) || (folk && Object.hasOwn(folk, who) ? tradeOf(folk[who].job) : null); };
+/** Does the island have a shop for this trade, with or without anybody in it? */
+export const hasShop = (h: FolkHome, t: Trade): boolean => Object.keys(h.npc || {}).some(k => shopTrade(h.folk, k) === t);
+/** Empty shops go to whoever has the job and no shop yet. Was there one? */
+export function moveIntoShops(h: FolkHome): boolean {
+  let any = false; const npc = h.npc || {};
+  for (const t of TRADES) { const v = npc[shopKey(t)] && Object.values(h.folk || {}).find(v => v.job === t && !npc[shopKey(v.id)]); if (v) { npc[shopKey(v.id)] = npc[shopKey(t)]; delete npc[shopKey(t)]; any = true; } }
+  return any;
+}
+/** Someone gives up their shop: it stays, empty, unless there's an empty one like it already. t is the trade it was for. */
+function vacate(h: FolkHome, id: string, t: Trade | null): boolean {
+  const s = h.npc?.[shopKey(id)]; if (!s) return false; delete h.npc![shopKey(id)]; if (t && !h.npc![shopKey(t)]) h.npc![shopKey(t)] = s; return true;
+}
 export const shopLook = (v: unknown): ShopLook => SHOP_LOOKS.includes(v as ShopLook) ? v as ShopLook : 'cosy';
-/** May this islander put up this building for a villager? Their house, or, once they have a job, their shop. */
-export function mayBuild(folk: Folk | undefined, key: string): boolean { const who = shopOwner(key), v = folk && Object.hasOwn(folk, who || key) ? folk[who || key] : null; return !!v && (!who || !!tradeOf(v.job)); }
+/** May this islander put up this building for a villager? Their house, their shop once they have a job, or an empty shop if the island has none like it. */
+export function mayBuild(folk: Folk | undefined, key: string, npc?: Record<string, any>): boolean { const empty = tradeOf(shopOwner(key) as Trade); if (empty) return !hasShop({ folk, npc }, empty); const who = shopOwner(key), v = folk && Object.hasOwn(folk, who || key) ? folk[who || key] : null; return !!v && (!who || !!tradeOf(v.job)); }
 
 /** How long someone stays in or out, in seconds, and how often they're found at home. */
 export const HOME_FOR = 300, HOME_ODDS = .3;
@@ -49,6 +65,8 @@ export interface Villager {
   met: Record<string, number>;
   /** what a town meeting made them, if anything */
   job?: Job;
+  /** what they're good at (see skillOf), and the most hearts they've ever had, which is what decides how much of it is known */
+  sk?: Skill; top?: number;
 }
 export type Folk = Record<string, Villager>;
 /** The part of an island's shared state these rules touch. */
@@ -60,16 +78,42 @@ const num = (s: string): number => { let h = 2166136261; for (let i = 0; i < s.l
 export const folkId = (area: string, npc: string): string => 'v_' + num(area + '/' + npc).toString(36);
 export const FOLK_ID = /^v_[a-z0-9]{1,10}$/;
 
+/* ---------- what they're good at (hamilton 2026-12-28) ---------- */
+/** Everyone who can move in has one trade they're good at, and a rarity (0 common to 3 legendary, core/rarity.ts) that decides what
+ *  their shop has. Thomas and Sailor Sam aren't villagers, so they have neither. */
+export interface Skill { t: Trade; r: number }
+/** The odds of each rarity. */
+export const SKILL_ODDS = [.5, .28, .16, .06];
+/** The hearts it takes to find out their trade, and how rare they are at it. What's been found out stays known. */
+export const KNOW_TRADE = 3, KNOW_RARE = 5;
+/** What someone is good at if they live on this island: chance decides, but it's the same for every player there, before they move in and after. */
+export function skillOf(id: string, isle: string): Skill { let u = num('r' + isle + id) / 2 ** 32, r = 0; while (r < SKILL_ODDS.length - 1 && (u -= SKILL_ODDS[r]) >= 0) r++; return { t: TRADES[num('s' + isle + id) % TRADES.length], r }; }
+/** How much of it is known, from their hearts. */
+export const known = (q: { h: number; top?: number }): { trade: boolean; rare: boolean } => { const h = Math.max(q.h, q.top || 0); return { trade: h >= KNOW_TRADE, rare: h >= KNOW_RARE }; };
+/** The stars you've seen so far: one for a Common, four for a Legendary. The first comes with their trade, the second a heart later, the rest at KNOW_RARE. */
+export const starsOf = (s: Skill, q: { h: number; top?: number }): number => { const k = known(q); return k.rare ? s.r + 1 : k.trade ? Math.min(s.r + 1, Math.max(q.h, q.top || 0) - KNOW_TRADE + 1) : 0; };
+const STAR = (on: boolean): string => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500l2.900 6.100 6.600.900-4.800 4.600 1.200 6.700L12 17.600l-5.900 3.200 1.200-6.700L2.500 9.500l6.600-.900z"${on ? ' fill="currentColor"' : ''}/></svg>`;
+/** Their specialty in a box, with blank stars that fill in as you become friends, or '' while it's all a secret (hamilton: nothing else tells the player). */
+export const skillBox = (s: Skill, q: { h: number; top?: number }): string => { const n = starsOf(s, q); return n ? `<span class="skill" role="img" data-stars="${n}" aria-label="${JOB_NAME[s.t]}, ${n} of ${RARITY.length} stars">${JOB_NAME[s.t]}<i>${RARITY.map((_, i) => STAR(i < n)).join('')}</i></span>` : ''; };
+/** How good their shop is: as good as the stars you've seen, so there's more in it as you become friends. */
+export const shopRank = (v: Villager): number => v.sk ? Math.max(0, starsOf(v.sk, v) - 1) : 0;
+/** Telling you, the first time. {job} is the trade. */
+export const TELL_TRADE = ['Can I tell you something? I\'m a _{job}_!', 'You know, I\'ve always been good at one thing. I\'m a _{job}_!'];
+export const TELL_RARE = ['I\'m still learning my trade, but you\'ll always get my best.', 'I don\'t like to boast, but I\'m better at my trade than most.', 'I\'ll let you in on a secret: there are very few as good at this as I am.', 'I\'ve never told anyone here, but where I come from, they call me a legend.'];
+/** Gives everyone who moved in before this their specialty. Whoever has a shop already is good at that. */
+function settle(h: FolkHome, isle: string): boolean { let any = false; for (const v of Object.values(h.folk || {})) if (!v.sk) { const s = skillOf(v.id, isle); const t = tradeOf(v.job); v.sk = { t: t || s.t, r: s.r }; if (t) v.top = Math.max(KNOW_TRADE, v.top || 0, v.h); any = true; } return any; }
+
 /* ---------- what they like ---------- */
 /** Something to give, and how many. */
 export interface Item { k: string; n: number }
-/** Everyone loves one kind of thing (hamilton 2026-12-27) and hints at it when you talk: `hint` goes where a line says {want}. */
+/** Everyone loves one kind of thing (hamilton 2026-12-27) and hints at it when you talk: `hint` goes where a line says {want}.
+ *  The words between _ and _ are what to listen for, and light up (hamilton 2026-12-28; hlWords in ui/chat.ts). */
 export type Taste = 'weapon' | 'find' | 'food' | 'fish';
 export const TASTES: Record<Taste, { hint: string[]; has: (k: string) => boolean }> = {
-  weapon: { hint: ['a fine new weapon', 'something with a good sharp edge', 'a weapon, any weapon at all'], has: wears },
-  find: { hint: ['a little treasure for my collection', 'something pretty you found lying about', 'a new collectible to put on my shelf'], has: k => !!findOf(k) },
-  food: { hint: ['something tasty to eat', 'a piece of fruit or a nice cooked fish', 'a really good snack'], has: k => k === 'fruit' || !!fishOf(k)?.cooked },
-  fish: { hint: ['a fresh fish', 'something straight out of the water', 'a good catch, still wriggling'], has: k => !!fishOf(k) && !fishOf(k)!.cooked },
+  weapon: { hint: ['a fine new _weapon_', 'something with a good _sharp edge_', 'a _weapon_, any weapon at all'], has: wears },
+  find: { hint: ['a little _treasure_ for my collection', 'something pretty you _found lying about_', 'a new _collectible_ to put on my shelf'], has: k => !!findOf(k) },
+  food: { hint: ['something _tasty to eat_', 'a piece of _fruit_ or a nice _cooked fish_', 'a really good _snack_'], has: k => k === 'fruit' || !!fishOf(k)?.cooked },
+  fish: { hint: ['a _fresh fish_', 'something _straight out of the water_', 'a _good catch_, still wriggling'], has: k => !!fishOf(k) && !fishOf(k)!.cooked },
 };
 const TASTE = Object.keys(TASTES) as Taste[];
 /** What someone loves never changes, and is the same for every player. A foodie is always after food. */
@@ -140,7 +184,7 @@ export const JOB_NAME: Record<Job, string> = { shop: 'Merchant', cook: 'Cook', s
 export const WORK_LINES: Record<Job, { hello: string[]; out: string }> = {
   shop: { hello: ['Welcome in! Have a look around.', 'I buy treasures too, if you\'ve found any.'], out: 'The shop\'s open! Pop in whenever you like.' },
   cook: { hello: ['Sit down! Something\'s nearly ready.', 'You look hungry. I can fix that.'], out: 'I came out for some air. The stew can look after itself.' },
-  smith: { hello: ['Mind the sparks! What needs mending?', 'Bring that blade here. Let\'s have a look.'], out: 'Even a blacksmith needs a break from the heat.' },
+  smith: { hello: ['Mind the sparks! What needs mending?', 'Bring that blade here. Let\'s have a look.'], out: 'Even a _blacksmith_ needs a break from the heat.' },
   heal: { hello: ['Come in, come in. Where does it hurt?', 'Take a deep breath. You\'re in good hands.'], out: 'Fresh air is the best medicine. Well, the second best.' },
   merc: { hello: ['Looking for someone to watch your back?', 'Trouble out there? I\'m your blade.'], out: 'All quiet on the island. I don\'t mind, for once.' },
   hall: { hello: ['Welcome to the town hall! Need a permit?', 'Permits, plans, paint. I\'ve got the forms right here.'], out: 'If you need a permit, come and find me at the town hall.' },
@@ -148,48 +192,50 @@ export const WORK_LINES: Record<Job, { hello: string[]; out: string }> = {
 };
 
 /* ---------- the island's side ---------- */
-export interface Who { pid: string; islander: boolean; admin: boolean; now: number; /** a town meeting is on */ hall?: boolean }
+export interface Who { pid: string; islander: boolean; admin: boolean; now: number; /** a town meeting is on */ hall?: boolean; /** the island's code */ isle?: string }
 /** What to tell everyone, what to tell only the player who asked, and whether a house came down with it. */
 export interface Told { all?: any; me?: any; home?: boolean }
 const app = (v: any): any => { try { return v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length < 2500 ? v : {}; } catch { return {}; } };
 const word = (v: unknown, n: number): string => String(v ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
-function leave(h: FolkHome, id: string): boolean { delete h.folk![id]; let had = false; for (const k of [id, shopKey(id)]) if (h.npc?.[k]) { delete h.npc[k]; had = true; } return had; }
+function leave(h: FolkHome, id: string): boolean { const t = tradeOf(h.folk![id].job); delete h.folk![id]; let had = vacate(h, id, t); if (h.npc?.[id]) { delete h.npc[id]; had = true; } moveIntoShops(h); return had; }
 
 /** One message about villagers ({t: 'folk', op, ...}). Changes the island's state; null when there was nothing to do. */
 export function folkAct(h: FolkHome, m: any, who: Who, rnd: () => number = Math.random): Told | null {
-  const folk = h.folk ||= {}, id = String(m.op === 'join' ? m.v?.id : m.id), v = Object.hasOwn(folk, id) ? folk[id] : undefined, day = dayOf(who.now);
+  const folk = h.folk ||= {}, id = String(m.op === 'join' ? m.v?.id : m.id), v = Object.hasOwn(folk, id) ? folk[id] : undefined, day = dayOf(who.now), isle = who.isle || '';
+  settle(h, isle);
   if (m.op === 'join') {
     if (!who.islander || !FOLK_ID.test(id)) return { me: { t: 'folk_no', why: 'role', id } };
     if (v) return { me: { t: 'folk', folk } }; // a friend asked them first
     if (Object.keys(folk).length >= FOLK_MAX) return { me: { t: 'folk_no', why: 'full', id } };
-    const s = +m.v.s; folk[id] = { id, name: word(m.v.name, 20) || 'Islander', app: app(m.v.app), s: s >= .5 && s <= 2 ? s : 1, pers: persOf(id), by: who.pid, h: HEARTS_IN, idle: 0, met: {} };
+    const s = +m.v.s, h0 = Math.max(HEARTS_IN, Math.min(HEARTS, m.v.h | 0)); // the friendship you built out there comes with them
+    folk[id] = { id, name: word(m.v.name, 20) || 'Islander', app: app(m.v.app), s: s >= .5 && s <= 2 ? s : 1, pers: persOf(id), by: who.pid, h: h0, top: h0, idle: 0, met: {}, sk: skillOf(id, isle) };
     return { all: { t: 'folk', op: 'in', id, by: who.pid, folk } };
   }
   if (!v) return m.op === 'give' ? { me: { t: 'folk_no', why: 'late', id, k: m.k, n: m.n } } : null;
   if (m.op === 'give') {
     if (v.given === day || !likes(id, String(m.k)) || m.n !== 1) return { me: { t: 'folk_no', why: 'late', id, k: m.k, n: m.n } }; // someone else was quicker: they get their things back
-    v.h = Math.min(HEARTS, v.h + 1); v.idle = 0; v.given = day; return { all: { t: 'folk', op: 'gave', id, by: who.pid, k: m.k, n: m.n, folk } };
+    v.top = Math.max(v.top || 0, v.h); v.h = Math.min(HEARTS, v.h + 1); v.top = Math.max(v.top, v.h); v.idle = 0; v.given = day; return { all: { t: 'folk', op: 'gave', id, by: who.pid, k: m.k, n: m.n, folk } };
   }
   if (m.op === 'chat') {
     if (v.h < GIFT_HEARTS || v.met[who.pid] === day) return null;
     v.met = { ...Object.fromEntries(Object.entries(v.met).filter(([, d]) => d === day)), [who.pid]: day };
     return rnd() < GIFT_ODDS ? { me: { t: 'folk', op: 'gift', id } } : {};
   }
-  if (m.op === 'job') { // given out at a town meeting. Another trade keeps the shop where it stands; a post, or no job, takes it down
-    const post = POSTS.find(t => t === m.job), job = tradeOf(m.job) || post; if (!who.admin || !who.hall || job === v.job || post === 'bank' && !h.npc?.bank) return null;
+  if (m.op === 'job') { // given out at a town meeting: a shop's trade, only the one they're good at and once you know what that is, or a post, which anyone can have. The shop they had stays where it is, empty, for the next one with that trade; an empty one for the new trade is theirs at once
+    const post = POSTS.find(t => t === m.job), job = tradeOf(m.job) || post; if (!who.admin || !who.hall || job === v.job || job && !post && (job !== v.sk!.t || !known(v).trade) || post === 'bank' && !h.npc?.bank) return null;
     if (post) for (const o of Object.values(folk)) if (o.job === post) delete o.job; // one at a time: whoever had it is free again
-    if (job) v.job = job; else delete v.job; const shop = !tradeOf(job) && !!h.npc?.[shopKey(id)]; if (shop) delete h.npc![shopKey(id)];
+    const out = vacate(h, id, tradeOf(v.job)); if (job) v.job = job; else delete v.job; const shop = moveIntoShops(h) || out;
     return { all: { t: 'folk', op: 'job', id, job: job || '', folk }, home: shop };
   }
   if (m.op === 'leave') { if (!who.admin) return null; const name = v.name, home = leave(h, id); return { all: { t: 'folk', op: 'out', id, name, why: 'asked', folk }, home }; }
   return null;
 }
 /** A new day on the island: anyone left without a present for too long loses a heart, then goes. */
-export function folkDay(h: FolkHome, now: number): { changed: boolean; left: { id: string; name: string }[] } {
-  const day = dayOf(now), folk = h.folk ||= {}, left: { id: string; name: string }[] = []; if (h.folkDay === day) return { changed: false, left };
+export function folkDay(h: FolkHome, now: number, isle = ''): { changed: boolean; left: { id: string; name: string }[] } {
+  const day = dayOf(now), folk = h.folk ||= {}, left: { id: string; name: string }[] = []; const fresh = settle(h, isle); if (h.folkDay === day) return { changed: fresh, left };
   h.folkDay = day;
   for (const v of Object.values(folk)) {
-    if (++v.idle >= IDLE_DAYS) { v.idle = 0; v.h--; }
+    if (++v.idle >= IDLE_DAYS) { v.idle = 0; v.top = Math.max(v.top || 0, v.h); v.h--; }
     if (v.h <= 0) { left.push({ id: v.id, name: v.name }); leave(h, v.id); } else delete (v as any).want; // from when they asked for one exact thing
   }
   return { changed: true, left };

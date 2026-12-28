@@ -62,3 +62,11 @@ test('the menu: play first, every button on screen, one card at a time', async (
   await page.click('#bPlay'); await expect(page.locator('#loadTxt')).toHaveText('Rowing to Coral Hollow…'); await ashore(page);
   expect(errors).toEqual([]);
 });
+
+test('the menu\'s camera moves and visits other places, on a phone set to reduce motion too', async ({ page }) => {
+  test.slow(); await page.emulateMedia({ reducedMotion: 'reduce' }); const errors = await start(page);
+  const cam = () => page.evaluate(() => { const c = (window as any).thDebug.stage.cam.position; return { x: c.x, z: c.z }; }), a = await cam(), far = async () => { const b = await cam(); return Math.hypot(b.x - a.x, b.z - a.z); };
+  await expect.poll(far, { timeout: 60_000 }).toBeGreaterThan(.3); // it glides
+  await expect.poll(far, { timeout: 90_000 }).toBeGreaterThan(12); // and then it's somewhere else
+  expect(errors).toEqual([]);
+});

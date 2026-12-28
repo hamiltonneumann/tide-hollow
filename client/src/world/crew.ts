@@ -28,13 +28,12 @@ interface Cam { d: number; turn: number; h: number; look: number }
 /** One place the menu visits (mine: your own house, sun: how far the sun is turned there). at: where the crew's middle stands t seconds in, and which way (a, an angle on the map) the camera is from there. */
 interface Shot { at(t: number): Spot & { a: number }; from: Cam; to: Cam; walk: boolean; mine?: boolean; sun?: number }
 interface Mate { c: any; em: string; wait: number }
-interface Crew { crew: Mate[]; key: string; isle: unknown; shots: Shot[]; cast: Look[][]; i: number; t: number; focus: { x: number; y: number; z: number } }
+interface Crew { crew: Mate[]; key: string; isle: unknown; shots: Shot[]; cast: Look[][]; i: number; t: number; at: number; focus: { x: number; y: number; z: number } }
 let crew: Crew | null = null;
 
 /** How long the camera stays in one place, and how long the picture takes to fade out or in between two, in seconds. */
 const LEN = 8, FADE = .45, WALK = 1.35;
 const STAND = [{ side: 0, fwd: .35 }, { side: -1.45, fwd: -.35 }, { side: 1.5, fwd: -.3 }]; // you, then a friend on each side of you
-const still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const off = (p: Spot, a: number, fwd: number, side: number): Spot => ({ x: p.x + Math.cos(a) * fwd - Math.sin(a) * side, z: p.z + Math.sin(a) * fwd + Math.cos(a) * side });
 const camAt = (s: Shot, t: number, wide: number): { x: number; y: number; z: number; look: number; p: Spot & { a: number } } => {
@@ -176,7 +175,7 @@ function place(p: Crew, s: Shot, t: number, turn: number): void {
 export function showCrew(): void {
   if (!crew || crew.isle !== game.island) {
     clearCrew(); if (game.island?.code === 'DEMO') pictureTown();
-    crew = { crew: [], key: '', isle: game.island, shots: findShots(), cast: [], i: 0, t: 0, focus: { x: 0, y: 0, z: 0 } }; view.focus = crew.focus;
+    crew = { crew: [], key: '', isle: game.island, shots: findShots(), cast: [], i: 0, t: 0, at: performance.now(), focus: { x: 0, y: 0, z: 0 } }; view.focus = crew.focus;
   }
   refresh(crew);
 }
@@ -187,13 +186,14 @@ function refresh(p: Crew): void { const l = casts(p.shots), k = JSON.stringify(l
 /** The menu's camera, every frame. False when the crew isn't up. */
 export function crewCam(dt: number): boolean {
   if (!crew || crew.isle !== game.island) return false;
-  const p = crew, c = stage.cam, hold = still.matches; if (hold) p.t = LEN * .9; else if ((p.t += dt) >= LEN) go(p, p.i + 1);
+  const p = crew, c = stage.cam; const now = performance.now(), real = Math.min((now - p.at) / 1000, .5); p.at = now; // by the clock, not the frames: a slow phone glides just as fast
+  if ((p.t += real) >= LEN) go(p, p.i + 1); // on phones set to reduce motion too: holding still there looked broken (hamilton 2026-12-27)
   const s = p.shots[p.i], q = camAt(s, p.t, wide() * .384 / Math.tan(view.baseFov * Math.PI / 360));
   if (Math.abs(c.fov - view.baseFov) > .01) { c.fov = view.baseFov; c.updateProjectionMatrix(); }
   c.position.set(q.x, q.y, q.z); c.lookAt(q.p.x, q.look, q.p.z); c.setViewOffset(gW(), gH(), gW() * .19, 0, gW(), gH()); // the buttons are on the right, so the crew is on the left
-  $('#cut').style.opacity = hold ? '0' : clamp(1 - Math.min(p.t, LEN - p.t) / FADE, 0, 1).toFixed(2);
+  $('#cut').style.opacity = clamp(1 - Math.min(p.t, LEN - p.t) / FADE, 0, 1).toFixed(2);
   place(p, s, p.t, 1 - Math.exp(-dt * 4));
-  p.crew.forEach((m, i) => { if (!s.walk && (m.wait -= dt) <= 0) { if (m.c.emote) { m.c.emote = null; m.wait = REST[i]; } else { m.c.emote = { k: m.em, t: 0 }; m.wait = 4; } } m.c.stepN = null; animChar(m.c, dt, s.walk && !hold, WALK / 4); }); // stepN: no footsteps to hear in the menu
+  p.crew.forEach((m, i) => { if (!s.walk && (m.wait -= dt) <= 0) { if (m.c.emote) { m.c.emote = null; m.wait = REST[i]; } else { m.c.emote = { k: m.em, t: 0 }; m.wait = 4; } } m.c.stepN = null; animChar(m.c, dt, s.walk, WALK / 4); }); // stepN: no footsteps to hear in the menu
   return true;
 }
 /** How far the morning sun is turned, so it always lights their faces. */

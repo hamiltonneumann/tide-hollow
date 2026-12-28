@@ -175,7 +175,7 @@ const FIRST = 45;
 /** Its name, once and for all. */
 function christen(n: string): void { const p = myPet(); if (p) { const { nn: _, ...q } = p; setPet({ ...q, n: n || p.n }); } }
 function join(o: One, name: string): void {
-  const old = myPet(); if (old) partWays(); met().gone.push(o.w.id); ones = ones.filter(q => q !== o); const pet: Pet = { k: o.w.k, c: o.w.c, n: name, r: o.w.r, j: o.w.j, nn: true }; freshPet(); P().petGo = FIRST; setPet(pet); earnXP(XP_PET);
+  const old = myPet(); if (old) partWays(); met().gone.push(o.w.id); ones = ones.filter(q => q !== o); const pet: Pet = { k: o.w.k, c: o.w.c, n: name, r: o.w.r, j: o.w.j, nn: true }; freshPet(); P().petGo = FIRST; P().tamed = true; setPet(pet); earnXP(XP_PET);
   if (o.a) { const id = myKey(); pals.set(id, { p: pet, key: keyOf(pet), a: o.a, s: o.s, pos: o.pos.clone(), yaw: o.yaw, still: 0, on: false, ox: 0, oz: 0, rest: 0, by: false }); o.a.hop = 1; o.a = null; } away(o);
   ask(`You made a friend!`, `This ${o.s.n.toLowerCase()} will follow you wherever you go. ${does(pet)} What will you call it? Its name is for good, so choose well.`, name, null, ['That\'s the one', n => christen(n)], pet);
 }
