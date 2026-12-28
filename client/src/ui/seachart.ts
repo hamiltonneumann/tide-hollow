@@ -21,7 +21,7 @@ export const SPOTS: [number, number, number][][] = [
   [[.27, .47, .4]],
   [[.24, .47, .36], [.72, .4, .27]],
   [[.21, .47, .34], [.59, .34, .22], [.85, .5, .22]],
-  [[.18, .47, .3], [.48, .31, .18], [.68, .51, .18], [.885, .31, .17]],
+  [[.18, .47, .3], [.48, .31, .18], [.68, .51, .18], [.87, .31, .17]],
 ];
 
 /* ---------- the camera in the air ---------- */
@@ -94,7 +94,7 @@ function arrange(): void {
   const at = SPOTS[n - 1].map(([x, y, w]) => ({ x: left + x * W, y: y * H, w: Math.min(w * W, H * .82 * w / SPOTS[n - 1][0][2]) }));
   tiles.forEach((t, i) => { t.style.left = at[i].x + 'px'; t.style.top = at[i].y + 'px'; t.style.width = at[i].w + 'px'; });
   const a = at[0], b = at[1] || { x: bar.offsetLeft + nb.offsetLeft + nb.offsetWidth / 2, y: bar.offsetTop, w: 0 }, wide = Math.min(W * .14, H * .3); // with one island, the route leads to a new one
-  const sail = n === 1 ? { x: left + W * .64, y: H * .42 } : { x: (a.x + a.w / 2 + b.x - b.w / 2) / 2, y: H * (n === 2 ? .5 : .62) };
+  const sail = n === 1 ? { x: left + W * .64, y: H * .42 } : { x: (a.x + a.w / 2 + b.x - b.w / 2) / 2 + (n === 2 ? 0 : W * .045), y: H * (n === 2 ? .5 : .62) };
   let d = `M${a.x} ${a.y}Q${(a.x + sail.x) / 2} ${sail.y + H * .04} ${sail.x} ${sail.y + wide * .3}T${b.x} ${b.y}`;
   at.slice(2).forEach((q, i) => { const p = at[i + 1]; d += `M${p.x} ${p.y}Q${(p.x + q.x) / 2} ${(p.y + q.y) / 2 + (i % 2 ? -1 : 1) * H * .05} ${q.x} ${q.y}`; }); $('#cRoute').setAttribute('d', d);
   const s = $('#cShip'); s.style.width = wide + 'px'; s.style.left = sail.x + 'px'; s.style.top = sail.y + 'px';
