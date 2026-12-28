@@ -14,6 +14,8 @@ export interface Race {
   /** Where the race board stands. */ board: { x: number; z: number; r: number };
   boat?: string; rivals: Rival[]; /** arrows that speed you up */ fast: Along[]; /** barrels to steer round, or fences to jump */ block: Along[];
   /** Coins for first, second and third place. */ coins: [number, number, number];
+  /** The first win also gives a weapon that's already Rare, and something for your house (core/homewares.ts). */ prize: { k: string; ware: string };
+  /** A treasure from that world, now and then, for winning again. */ luck: string;
 }
 
 export const RACES: Race[] = [
@@ -26,7 +28,7 @@ export const RACES: Race[] = [
       { who: 'Mad Molly', pace: .92, c: '#a06bff', brag: 'Out of my way or into the water!' },
       { who: 'Pip', pace: .88, c: '#5fcf52', brag: 'I can barely see over the side. Wheee!' },
     ],
-    fast: [[.13, 1.5], [.45, -2], [.72, 1]], block: [[.25, -1.5], [.36, 2], [.58, 0], [.85, -1.5], [.9, 2.5]], coins: [30, 15, 8],
+    fast: [[.13, 1.5], [.45, -2], [.72, 1]], block: [[.25, -1.5], [.36, 2], [.58, 0], [.85, -1.5], [.9, 2.5]], coins: [30, 15, 8], prize: { k: 'cutlass', ware: 'modelboat' }, luck: 't:pearl',
   },
   {
     id: 'sakura', world: 'Samurai World', name: 'Sakura Village Dash', kind: 'foot', laps: 1, loop: false, wide: 8,
@@ -37,9 +39,13 @@ export const RACES: Race[] = [
       { who: 'Hana', pace: .93, c: '#ff7ac6', brag: 'Rabbits don\'t lose foot races. Ask a tortoise.' },
       { who: 'Kiko', pace: .89, c: '#ffc93c', brag: 'Small steps, but so many of them!' },
     ],
-    fast: [[.2, 0], [.5, 0], [.68, 0], [.86, 0]], block: [[.12, 0], [.3, 0], [.43, 0], [.6, 0], [.76, 0]], coins: [30, 15, 8],
+    fast: [[.2, 0], [.5, 0], [.68, 0], [.86, 0]], block: [[.12, 0], [.3, 0], [.43, 0], [.6, 0], [.76, 0]], coins: [30, 15, 8], prize: { k: 'katana', ware: 'redlamp' }, luck: 't:jade',
   },
 ];
+/** How many upgrades the prize weapon has: Rare (core/rarity.ts). */
+export const PRIZE_LV = 2;
+/** How often winning again gives a treasure. */
+export const LUCK = .2;
 export const raceIn = (world?: string): Race | undefined => RACES.find(r => r.world === world);
 
 /* ---------- the course as a line ---------- */

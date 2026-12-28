@@ -1,11 +1,18 @@
 // Racing the locals (hamilton 2026-12-28): a board by the water or the road, three people who live there to beat, and a
 // course round a part of their world. The courses and the sums are in core/races.ts. A race happens on your own screen only.
 import * as THREE from 'three';
-import { chase, clockOf, nth, raceIn, RACING, standings, Track, type Race, type Rival } from '../core/races';
+import { chase, clockOf, LUCK, nth, PRIZE_LV, raceIn, RACING, standings, Track, type Race, type Rival } from '../core/races';
 import { game } from '../core/state';
 import { RUN, pace } from '../core/pace';
 import { $, clamp, esc, lerp } from '../core/util';
 import { store } from '../save/store';
+import { save } from '../save/profile';
+import { tally } from '../save/life';
+import { rarityOf } from '../core/rarity';
+import { wareOf } from '../core/homewares';
+import { findName } from '../core/finds';
+import { INAME } from '../ui/icons';
+import { addFind } from './finds';
 import { view } from '../camera/view';
 import { mesh, tm } from '../render/materials';
 import { fCanvas } from '../render/furniture';
@@ -17,13 +24,13 @@ import { fadeSwap } from '../world/rooms';
 import { covered } from '../ui/loading';
 import { closeModals, openModal } from '../ui/modals';
 import { headPic } from '../ui/customizer';
-import { bagOpen, equip, toggleBag } from '../ui/inventory';
+import { bagOpen, equip, freeSlot, renderBag, takeItem, toggleBag } from '../ui/inventory';
 import { closeMap } from '../ui/islandmap';
 import { animChar, buildChar } from '../entities/character';
 import { dropChar, slimChar } from '../entities/slim';
 import { gainCoins } from '../entities/combat';
 import { launch } from '../entities/fireworks';
-import { puff, splash } from '../entities/critters';
+import { puff, splash, toast } from '../entities/critters';
 import { resolve } from '../entities/player';
 import { sfx } from '../audio/sound';
 import { AREA, waterAt } from './state';
@@ -44,7 +51,16 @@ let R: Race | null = null, T: Track, all: Racer[] = [], me: Racer, fast: Thing[]
 let aground = 0, clock = 0, total = 0, from = 0, count = 0, shown = '', lost = 0, wait = 0, startedIn = '';
 export const racing = (): boolean => !!R;
 const wet = (): boolean => R!.kind === 'boat', surface = (x: number, z: number): number => wet() ? waterAt(x, z) : groundY(x, z);
-const best = (): Record<string, { t: number; wins: number }> => store.get('th_races', {});
+type Mark = { t: number; wins: number; got?: boolean };
+/** Your best times and wins. Trying a world out in the maker keeps them only until you leave. */
+let trial: Record<string, Mark> = {};
+const best = (): Record<string, Mark> => AREA.test ? trial : game.P.races ||= {};
+const rare = (k: string): string => `<b style="color:#8a4fe0">${rarityOf(PRIZE_LV).n} ${INAME[k].toLowerCase()}</b>`;
+/** The prize weapon for a first win. If your bag is full it waits for you at the board. */
+function prize(r: Race): 'given' | 'waiting' | '' {
+  const b = best()[r.id]; if (!b?.wins || b.got) return ''; if (!AREA.test && (freeSlot() < 0 || !takeItem(r.prize.k, 0, PRIZE_LV))) return 'waiting';
+  b.got = true; store.set('th_player', game.P); renderBag(); return 'given';
+}
 
 /* ---------- what stands about ---------- */
 const flagTex = (() => { let t: THREE.Texture | null = null; return () => t ||= fCanvas(256, 64, (x: CanvasRenderingContext2D, w: number, h: number) => { for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#3a2342' : '#fffaf0'; x.fillRect(i * w / 16, j * h / 4, w / 16 + 1, h / 4 + 1); } }, 0); })();
@@ -84,16 +100,18 @@ function card(html: string): HTMLElement {
 }
 const lookOf = (q: Rival) => npcs.find(n => n.d.name === q.who), face = (app: any, mood = 'n') => { try { return headPic(app, mood); } catch { return ''; } };
 export function askRace(): void {
-  const r = AREA.doc && raceIn(AREA.doc.name); if (!r || R) return; const b = best()[r.id];
-  const e = card(`<button class="x" data-close aria-label="Close">×</button><h2>${esc(r.name)}</h2><p class="rcSub">${r.kind === 'boat' ? 'Boat race' : 'Foot race'}, ${r.laps > 1 ? r.laps + ' laps' : 'once round the village'}. ${r.kind === 'boat' ? 'Steer round the barrels.' : 'Jump the fences.'} Pink arrows make you faster.${b ? ' <b>Your best: ' + clockOf(b.t) + '</b>' : ''}</p>
+  const r = AREA.doc && raceIn(AREA.doc.name); if (!r || R) return; const late = prize(r) === 'given', b = best()[r.id]; if (late) toast('Your prize was waiting here: a ' + rarityOf(PRIZE_LV).n + ' ' + INAME[r.prize.k].toLowerCase() + '!');
+  const e = card(`<button class="x" data-close aria-label="Close">×</button><h2>${esc(r.name)}</h2><p class="rcSub">${r.kind === 'boat' ? 'Boat race' : 'Foot race'}, ${r.laps > 1 ? r.laps + ' laps' : 'once round the village'}. ${r.kind === 'boat' ? 'Steer round the barrels.' : 'Jump the fences.'} Pink arrows make you faster.${b ? ' <b>Your best: ' + clockOf(b.t) + '</b>' : ''}</p>${b?.wins ? '' : `<p class="rcSub rcWin">Your first win gives you a ${rare(r.prize.k)}, a ${esc(small(wareOf(r.prize.ware)!.n))} for your house and ${r.coins[0] * 2} coins.</p>`}
 <div class="rcWho">${r.rivals.map(q => { const n = lookOf(q); return `<div style="--c:${q.c}"><img src="${n ? face(npcApp(n.d)) : ''}" alt=""><b>${esc(q.who)}</b><small>${esc(q.brag)}</small></div>`; }).join('')}</div><div class="row2"><button class="btn leaf" id="rcGo">Race!</button></div>`);
   e.querySelector<HTMLElement>('#rcGo')!.onclick = () => startRace(r);
 }
 function results(): void {
   const r = R!, order = standings(all), place = order.indexOf(me) + 1, old = best(), was = old[r.id], record = !was || me.done < was.t, first = place === 1 && !was?.wins;
-  const won = place < 4 ? r.coins[place - 1] * (first ? 2 : 1) : 0; old[r.id] = { t: record ? me.done : was.t, wins: (was?.wins || 0) + (place === 1 ? 1 : 0) }; store.set('th_races', old); if (won) gainCoins(won);
+  const won = place < 4 ? r.coins[place - 1] * (first ? 2 : 1) : 0; old[r.id] = { ...was, t: record ? me.done : was!.t, wins: (was?.wins || 0) + (place === 1 ? 1 : 0) }; if (place === 1) tally(r.kind === 'boat' ? 'boatwins' : 'footwins'); if (won) gainCoins(won);
+  const p = prize(r), luck = place === 1 && !first && Math.random() < LUCK && (AREA.test || addFind(r.luck)); store.set('th_player', game.P); if (place === 1) save('race');
+  const got = [first ? `a ${esc(small(wareOf(r.prize.ware)!.n))} for your house` : '', p === 'given' ? 'a ' + rare(r.prize.k) : '', luck ? `a ${esc(findName(r.luck).toLowerCase())}` : ''].filter(Boolean).join(' and ');
   const e = card(`<h2>${place === 1 ? 'You won!' : 'You came ' + nth(place)}</h2><div class="rcList">${order.map((q, i) => `<div class="${q === me ? 'me' : ''}" style="--c:${q.c}"><u>${i + 1}</u><img src="${face(q.app, i ? 'n' : 'happy')}" alt=""><b>${esc(q.name)}</b><span>${clockOf(q.done)}</span></div>`).join('')}</div>
-<p class="rcSub">${won ? `<b>+${won} coins</b>${first ? ' (double for your first win here)' : ''}. ` : ''}${record ? (was ? 'A new best time!' : 'That\'s your time to beat.') : 'Your best is ' + clockOf(was!.t) + '.'}</p><div class="row2"><button class="btn sun" id="rcAgain">Race again</button><button class="btn leaf" id="rcEnd">Done</button></div>`);
+<p class="rcSub">${won ? `<b>+${won} coins</b>${first ? ' (double for your first win here)' : ''}. ` : ''}${got ? 'You also got ' + got + '! ' : ''}${p === 'waiting' ? `Your bag is full, so your ${rare(r.prize.k)} is waiting at the race board. ` : ''}${record ? (was ? 'A new best time!' : 'That\'s your time to beat.') : 'Your best is ' + clockOf(was!.t) + '.'}</p><div class="row2"><button class="btn sun" id="rcAgain">Race again</button><button class="btn leaf" id="rcEnd">Done</button></div>`);
   e.querySelector<HTMLElement>('#rcAgain')!.onclick = () => startRace(r); e.querySelector<HTMLElement>('#rcEnd')!.onclick = () => endRace();
 }
 let hud: HTMLElement | null = null;
@@ -142,6 +160,7 @@ export function endRace(): void {
 }
 
 /* ---------- racing ---------- */
+const small = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 const turnTo = (a: number, b: number): number => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 /** The next thing in someone's way, or worth heading for. */
 const ahead = (q: Racer, list: Thing[], reach: number): Thing | undefined => { const s = R!.loop ? q.s % T.len : q.s; return list.find(t => { const d = R!.loop ? ((t.s - s) % T.len + T.len) % T.len : t.s - s; return d > 0 && d < reach && t.hit < .5; }); };

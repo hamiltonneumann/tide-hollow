@@ -8,7 +8,7 @@ const fish = DEEDS.find(d => d.k === 'fish')!;
 describe('bank rewards', () => {
   it('has three for every achievement with tiers, all different, and all real', () => {
     expect(Object.keys(REWARDS).sort()).toEqual(DEEDS.filter(d => d.at).map(d => d.k).sort());
-    const all = Object.values(REWARDS).flat(); expect(new Set(all.map(rewardName)).size).toBe(27);
+    const all = Object.values(REWARDS).flat(); expect(new Set(all.map(rewardName)).size).toBe(33);
     for (const r of all) if (r.kind === 'wear') for (const [s, id] of r.wear) expect(WEAR[s][id]).toBeTruthy(); else expect(r.kind === 'cloth' ? CLOTHS[r.id] : r.kind === 'coat' ? COATS.find(c => c.id === r.id) : r.kind === 'shovel' ? SHOVELS[r.id] : RODS[r.id]).toBeTruthy();
   });
   it('waits at the counter from the moment a tier is finished until it is pressed', () => {
