@@ -42,9 +42,12 @@ import { isAdminMe, myId, renderNpcHomes, srv } from './roles';
 import { joy, present as fly, type Body } from './present';
 import { layoutHall } from './meeting';
 import { roomPlace, villageTick } from './village';
-import { decorRoom } from '../world/rooms';
+import { decorRoom, roomClamp } from '../world/rooms';
 import { isHired } from '../area/merc';
 import { closeUp } from '../camera/talkcam';
+import { joinIn, joining, leaveOff } from '../entities/joinin';
+import { heard, type Near } from '../core/joinin';
+import { isOut, withWhom } from './tagalong';
 
 const el = <K extends keyof HTMLElementTagNameMap>(t: K, cls = '', text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(t); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 const any = (a: string[]): string => a[Math.floor(Math.random() * a.length)];
@@ -114,7 +117,7 @@ function giveBack(w: Item): void {
 const heart = (on: boolean) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C5 16 2.500 12.500 3 8.500c.8-4.500 6.500-5.500 9-1.500 2.500-4 8.200-3 9 1.500.5 4-2 7.500-9 12.500z" fill="${on ? '#ff5d6c' : '#fff'}" stroke="#3a2342" stroke-width="2.200" stroke-linejoin="round"/></svg>`;
 const ART = (d: string) => `<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">${d}</svg>`;
 const GIVE_ICON = ART('<path d="M6 15h20v12H6z" fill="#fff"/><path d="M4 10h24v5H4z" fill="#ffc93c"/><path d="M16 10v17M16 10c-7 0-8-6-4.500-6S16 10 16 10s1-6 4.500-6S23 10 16 10z"/>');
-const INVITE_ICON = ART('<path d="M7 15h18v12H7z" fill="#fff"/><path d="M4 16 16 5l12 11z" fill="#ff7a6b"/><path d="M13.500 27v-7h5v7"/>'), BACK_ICON = ART('<path d="M20 6 10 16l10 10" stroke-width="4"/>');
+const INVITE_ICON = ART('<path d="M7 15h18v12H7z" fill="#fff"/><path d="M4 16 16 5l12 11z" fill="#ff7a6b"/><path d="M13.500 27v-7h5v7"/>'), FOLLOW_ICON = ART('<ellipse cx="11" cy="20" rx="4" ry="6" fill="#fff"/><ellipse cx="21" cy="11" rx="4" ry="6" fill="#fff"/><path d="M8 28.500h6M18 19.500h6"/>'), BACK_ICON = ART('<path d="M20 6 10 16l10 10" stroke-width="4"/>');
 /** pop: the heart just won, which makes an entrance. */
 const hearts = (h: number, pop = false): HTMLElement => { const e = el('div', 'vhearts'); e.innerHTML = Array.from({ length: HEARTS }, (_, i) => heart(i < h)).join(''); if (pop) e.children[h - 1]?.classList.add('new'); e.setAttribute('role', 'img'); e.setAttribute('aria-label', h + ' of ' + HEARTS + ' hearts'); return e; };
 /** face: which way they look, if they're sitting down. */
@@ -123,6 +126,7 @@ interface Card {
   who: Speaker; h: number; /** what they're good at, and how much of it you've been told */ sk: Skill; top?: number; line: string; note?: string; /** they've just had a present */ pop?: boolean;
   /** hands it over once it's something they like; missing when they can't have any more */
   give?: (k: string) => void; /** they've had this very thing already today */ had?: (k: string) => boolean;
+  /** ask them along, or to stop */ follow?: { text: string; go: () => void };
   invite?: () => void; /** why asking is no use just now */ far?: string;
 }
 let pane: HTMLElement | null = null, open: { card: Card; /** in the bubble; gone once somebody else talks */ said: HTMLElement } | null = null;
@@ -150,6 +154,7 @@ const tip = (t: string): HTMLElement => el('p', 'vtip', t);
 const button = (id: string, cls: string, icon: string, text: string, go: () => void): HTMLButtonElement => { const b = el('button', cls, text); b.type = 'button'; b.id = id; b.insertAdjacentHTML('afterbegin', icon); b.onclick = go; return b; };
 function choices(): void {
   const c = open!.card, row = el('div', 'vrow');
+  if (c.follow) row.append(button('vFollow', 'btn leaf', FOLLOW_ICON, c.follow.text, c.follow.go));
   if (c.give) row.append(button('vGive', 'btn pink', GIVE_ICON, 'Give item', () => { tapSound(); picking(); }));
   if (c.invite) { const b = button('vInvite', 'btn sun', INVITE_ICON, c.far || 'Invite', c.invite); b.disabled = !!c.far; row.append(b); }
   pane!.replaceChildren(row, ...(c.note ? [tip(c.note)] : [])); pane!.classList.toggle('hide', !row.childNodes.length && !c.note);
@@ -209,11 +214,11 @@ export function befriend(n: LiveNpc, line = '', pop = false): void {
 }
 
 /* ---------- on your island ---------- */
-interface Walker { id: string; v: Villager; look: string; c: any; name: string; app: any; pos: THREE.Vector3; yaw: number; path: any; plan: number; by?: number; lagT: number; col: any; quiet: number; /** in their house, out of sight unless you're in there too */ in: boolean; /** how long they've been trying to get to the door */ way: number; /** in their seat at a town meeting */ met?: boolean }
+interface Walker { id: string; v: Villager; look: string; c: any; name: string; app: any; pos: THREE.Vector3; yaw: number; path: any; plan: number; by?: number; lagT: number; col: any; quiet: number; /** in their house, out of sight unless you're in there too */ in: boolean; /** how long they've been trying to get to the door */ way: number; /** on the move behind you */ going?: boolean; /** in their seat at a town meeting */ met?: boolean; /** kept from their walk by a dance or by following you: they walk back to it instead of popping there */ late?: boolean }
 const live = new Map<string, Walker>();
 let isle: any = null, chat: { w: Walker; t: number; line: string } | null = null, planT = 0, asked: Record<string, number> = {}, toldFull = false;
 const lookOf = (v: Villager) => v.name + v.s + JSON.stringify(v.app);
-function gone(w: Walker): void { if (guest?.w === w) guest = null; if (chat?.w === w) endTalk(); dropChar(w.c); const i = game.colliders.indexOf(w.col); if (i >= 0) game.colliders.splice(i, 1); live.delete(w.id); }
+function gone(w: Walker): void { withWhom.delete(w.id); if (guest?.w === w) guest = null; if (chat?.w === w) endTalk(); dropChar(w.c); const i = game.colliders.indexOf(w.col); if (i >= 0) game.colliders.splice(i, 1); live.delete(w.id); }
 /** Brings the people walking about in step with the island's list. */
 export function syncVillagers(): void {
   if (!game.island || AREA.on) return; if (isle !== game.island) { for (const w of [...live.values()]) gone(w); isle = game.island; asked = {}; toldFull = false; }
@@ -221,7 +226,7 @@ export function syncVillagers(): void {
   for (const w of [...live.values()]) { const v = folk[w.id]; if (!v || lookOf(v) !== w.look) gone(w); else w.v = v; }
   for (const v of Object.values(folk)) if (!live.has(v.id)) {
     const c = slimChar(buildChar(v.app, v.name)); c.g.scale.setScalar(v.s); const w: Walker = { id: v.id, v, look: lookOf(v), c, name: v.name, app: v.app, pos: new THREE.Vector3(), yaw: 0, path: null, plan: -1, lagT: 0, col: { x: 0, z: 0, r: .34 * v.s, cat: true }, quiet: 20 + hash(v.id) % 40, in: false, way: 0 };
-    c.g.visible = false; scene.add(c.g); live.set(v.id, w);
+    c.g.visible = false; scene.add(c.g); live.set(v.id, w); if (told[v.id]) withWhom.set(v.id, told[v.id]);
   }
   if (game.island.title) return;
   const p = P(), ids = Object.keys(folk), arrived = guests().filter(g => ids.includes(g.id));
@@ -266,8 +271,8 @@ function present(w: Walker): void {
 /* ---------- talking at home ---------- */
 export interface VilTarget { vil: Walker; nohit: true }
 export function villagerNear(): Walker | null {
-  if (!game.me || AREA.on || game.hall || game.hp || (game.indoor && !guest)) return null; let best: Walker | null = null, bd = 2.2;
-  for (const w of live.values()) { const d = near(w.pos); if (w.c.g.visible && d < bd) { bd = d; best = w; } } return best;
+  if (!game.me || AREA.on || game.hall || game.hp) return null; let best: Walker | null = null, bd = 2.2;
+  for (const w of live.values()) { const d = near(w.pos) + (isOut(w.id) ? .6 : 0); if (w.c.g.visible && d < bd) { bd = d; best = w; } } return best;
 }
 /** Everyone walking about, for tapping on them (entities/npctap.ts). */
 export const villagersHere = (): Iterable<Walker> => live.values();
@@ -293,9 +298,60 @@ function homeCard(w: Walker, line = '', pop = false): void {
   card({
     who: { id: w.id, name: w.name, c: w.c, pos: w.pos, face: seated(w) }, h: v.h, sk: mySkill(v), top: v.top, pop, line: line || (had ? 'You\'ve already made my day. Come back tomorrow!' : hint(w.id)),
     give: had ? undefined : k => { if (!take({ k, n: 1 })) return; busy(); srv({ t: 'folk', op: 'give', id: w.id, k, n: 1 }); },
+    follow: { text: isOut(w.id) && withWhom.get(w.id) === myId() ? 'Stop following' : 'Follow me', go: () => { tapSound(); closeCard(); const stay = withWhom.get(w.id) === myId(), t = w.name + (stay ? ', you can stay here' : ', follow me!'); sayOver(game.me, t); NET.send({ t: 'chat', text: t }); if (stay) stayPut(w); else comeAlong(w, myId()); share([w.id], !stay); } },
     note: built ? '' : w.name + ' needs a house. Get one at the town hall.',
   });
 }
+
+/* ---------- "follow me" (hamilton 2026-12-28) ---------- */
+const EARSHOT = 7, COMING = ['Lead the way!', 'Right behind you!', 'Ooh, where are we going?', 'I could use a walk!'], STAYING = ['Okay! That was fun.', 'See you around!', 'Back to my day, then!'];
+function comeAlong(w: Walker, who: string): void {
+  if (guest?.w === w) { guest = null; w.c.emote = null; w.by = undefined; } if (chat?.w === w) endTalk();
+  withWhom.set(w.id, who); w.in = false; w.way = 0; w.late = true; const i = game.colliders.indexOf(w.col); if (i >= 0) game.colliders.splice(i, 1); sayOver(w, any(COMING));
+}
+function stayPut(w: Walker, quiet = false): void {
+  if (!withWhom.delete(w.id)) return; w.late = true; if (!quiet) sayOver(w, any(STAYING));
+  if (w.pos.x > 900) { const h = game.indoor?.h as any, r = h?.rot || 0; w.by = undefined; if (h) w.pos.set(h.x + Math.sin(r) * 3.6, 0, h.z + Math.cos(r) * 3.6); else if (w.path) { const s = catAt(w.path, now0()); w.pos.set(s.x, 0, s.z); } } // out through the door
+}
+const share = (ids: string[], on: boolean): void => { if (NET.on && !NET.away) NET.send({ t: 'along', ids, on }); };
+/** Back online: the room forgot who was with you when the line dropped. */
+export const tellAlong = (): void => { const ids = [...withWhom].filter(([, p]) => p === myId()).map(([v]) => v); if (ids.length) share(ids, true); };
+/** What the room last said, for villagers who aren't on their feet yet when you arrive. */
+let told: Record<string, string> = {};
+/** Who's out with whom, from the room: the same for everyone. */
+export function onAlong(m: Record<string, string>): void {
+  told = m; for (const w of live.values()) { const id = m[w.id]; if (id && withWhom.get(w.id) !== id) comeAlong(w, id); else if (!id && withWhom.has(w.id)) stayPut(w); }
+}
+/** Something said in the chat, by you or a friend: does it ask a villager along, or to stay? False leaves it for Thomas.
+ *  Only the game of whoever said it acts on it (act), and the room tells the others, so nobody sees a different villager go. */
+export function askFolk(q: any, text: string, act = true): boolean {
+  if (AREA.on || !q?.pos || game.mode !== 'play' || game.hall?.phase === 'meet') return false; const id = q === game.me ? myId() : q.id, by = (p: { x: number; z: number }) => Math.hypot(p.x - q.pos.x, p.z - q.pos.z), th = game.thomas;
+  const near: Near[] = [...live.values()].filter(w => !isHired(w.id) && (w.c.g.visible || withWhom.get(w.id) === id) && by(w.pos) < EARSHOT).map(w => ({ id: w.id, name: w.name, d: by(w.pos), mine: withWhom.get(w.id) === id }));
+  if (th && by(th.pos) < EARSHOT) near.push({ id: 'thomas', name: 'Thomas', d: by(th.pos), mine: false });
+  const h = heard(text, near); if (!h) return false; const ws = h.ids.map(i => live.get(i)).filter((w): w is Walker => !!w);
+  if (act && ws.length) share(ws.map(w => w.id), h.go === 'come'); if (act) for (const w of ws) if (h.go === 'come') comeAlong(w, id); else stayPut(w);
+  return ws.length > 0 && !h.ids.includes('thomas');
+}
+/** Walks behind whoever they're with, into buildings too. True while they are. */
+function tagAlong(w: Walker, dt: number): boolean {
+  const id = withWhom.get(w.id); if (!id) return false; const q: any = id === myId() ? game.me : game.bots.find(b => b.id === id);
+  if (!q || isHired(w.id)) { stayPut(w, true); return false; }
+  if (game.mode !== 'play') return true;
+  if (q !== game.me && !q.c.g.visible) { w.c.g.visible = false; w.pos.x = q.pos.x; w.pos.z = q.pos.z; w.by = undefined; return true; } // in another room than you
+  const room = q.pos.x > 900, n = [...withWhom].filter(([, p]) => p === id).findIndex(([v]) => v === w.id), sea = !room && isSwim(q.pos.x, q.pos.z); let dx = q.pos.x - w.pos.x, dz = q.pos.z - w.pos.z, d = Math.hypot(dx, dz), moving = false, spd = .5;
+  if (d > 17 && !sea) { const yaw = q === game.me ? game.me!.yaw : q.c.g.rotation.y, a = yaw + Math.PI + (n % 3 - 1) * .7; let x = q.pos.x + Math.sin(a) * 1.4, z = q.pos.z + Math.cos(a) * 1.4; if (room && game.indoor) [x, z] = roomClamp(x, z); w.pos.set(x, 0, z); w.by = undefined; w.yaw = yaw; if (!room) puff(x, z, '#fff4dc', 8); dx = q.pos.x - x; dz = q.pos.z - z; d = Math.hypot(dx, dz); }
+  const talking = chat?.w === w || open?.card.who.c === w.c, fan = d < 6 ? joinIn(w.id, w.c, w.pos) : leaveOff(w.c), gap = 1.7 + n * .55; // one behind the other
+  if (fan || talking) { const o = talking ? game.me! : fan!; w.yaw = turnTo(w.yaw, Math.atan2(o.pos.x - w.pos.x, o.pos.z - w.pos.z), dt * 7); w.going = false; }
+  else {
+    if (d > gap + (w.going ? 0 : .5)) { const sp = d > gap + 1.5 ? 8 : Math.max(2, (d - gap) * 5); w.going = moving = true; spd = sp > 4 ? 1.2 : .6; const st = Math.min(d - gap, sp * dt); if (room) { w.pos.x += dx / d * st; w.pos.z += dz / d * st; if (game.indoor) [w.pos.x, w.pos.z] = roomClamp(w.pos.x, w.pos.z); aside(w); } else if (!sea || !isSwim(w.pos.x + dx / d, w.pos.z + dz / d)) catStep(w as any, w.pos.x + dx, w.pos.z + dz, sp, dt); else moving = false; } // they won't follow you into the sea
+    else w.going = false;
+    w.yaw = turnTo(w.yaw, Math.atan2(dx, dz), dt * (moving ? 10 : 6));
+  }
+  w.c.swim = !room && isSwim(w.pos.x, w.pos.z); w.c.swimMove = moving; w.pos.y = baseY(w, dt); w.col.x = w.pos.x; w.col.z = w.pos.z;
+  w.c.g.visible = true; w.c.g.position.copy(w.pos); w.c.g.rotation.y = w.yaw; animChar(w.c, dt, moving, spd); return true;
+}
+/** Round the furniture. */
+function aside(w: Walker): void { for (const c of game.colliders) { if (c === w.col) continue; const x = w.pos.x - c.x, z = w.pos.z - c.z, d = Math.hypot(x, z), m = .36 + (c.r || 0); if (d < m && d > 1e-4) { w.pos.x = c.x + x / d * m; w.pos.z = c.z + z / d * m; } } }
 
 /* ---------- in their house ---------- */
 /** Whoever you've found at home, and where they are in the room. */
@@ -304,7 +360,7 @@ let guest: { w: Walker; h: any; x: number; z: number; yaw: number; seat: any } |
 const seated = (w: Walker): number | undefined => guest?.w === w && guest.seat ? w.yaw : undefined;
 /** The chair they're in, so you don't sit on them. */
 /** Is anybody in this house with you: its villager, or Thomas? */
-export const homeSomeone = (): boolean => !!guest || !!game.thomas?.in && game.indoor?.h?.npc === 'thomas';
+export const homeSomeone = (): boolean => !!guest || [...live.values()].some(w => isOut(w.id) && w.c.g.visible) || !!game.thomas?.in && game.indoor?.h?.npc === 'thomas';
 export const homeSeat = (): any => guest?.seat || null;
 const now0 = () => wNow() / 1000;
 const doorOf = (id: string) => { const h = (game.civic.npc || {})[id]; return h ? { x: h.x + Math.sin(h.rot || 0) * 2.5, z: h.z + Math.cos(h.rot || 0) * 2.5, yaw: h.rot || 0 } : null; };
@@ -320,7 +376,7 @@ function indoors(w: Walker, now: number, dt: number, me: any): boolean {
   const off = () => { const i = game.colliders.indexOf(w.col); if (i >= 0) game.colliders.splice(i, 1); };
   if (guest?.w === w && me) {
     const talking = chat?.w === w, d = near(w.pos); if (guest.seat) w.c.emote = w.c.emote?.k === 'sit' ? w.c.emote : { k: 'sit', t: 0, seat: guest.seat.y }; else w.yaw = turnTo(w.yaw, talking || d < 3 ? Math.atan2(me.pos.x - w.pos.x, me.pos.z - w.pos.z) : guest.yaw, dt * 6);
-    w.c.swim = false; w.pos.y = baseY(w, dt); w.col.x = w.pos.x; w.col.z = w.pos.z; if (!guest.seat && !game.colliders.includes(w.col)) game.colliders.push(w.col); w.c.g.visible = true; w.c.g.position.copy(w.pos); w.c.g.rotation.y = w.yaw; animChar(w.c, dt, false, 0); return true;
+    w.c.swim = false; w.pos.y = baseY(w, dt); w.col.x = w.pos.x; w.col.z = w.pos.z; if (!guest.seat && !game.colliders.includes(w.col)) game.colliders.push(w.col); w.c.g.visible = true; w.c.g.position.copy(w.pos); w.c.g.rotation.y = w.yaw; joinIn(w.id, w.c, w.pos, !!guest.seat); animChar(w.c, dt, false, 0); return true;
   }
   if (isHired(w.id)) { off(); w.c.g.visible = false; return true; }
   const door = doorOf(w.id), home = !!door && atHome(w.id, now);
@@ -345,7 +401,7 @@ function atMeeting(w: Walker, dt: number): boolean {
   const i = game.colliders.indexOf(w.col); if (i >= 0) game.colliders.splice(i, 1);
   w.met = true; w.in = false; w.way = 0; w.pos.set(a.x, groundY(a.x, a.z), a.z); w.yaw = a.yaw; w.c.swim = false;
   if (a.stand) w.c.emote = null; else { if (w.c.emote?.k !== 'sit') w.c.emote = { k: 'sit', t: 0 }; w.c.emote.seat = a.seat && a.seat / w.v.s; }
-  w.c.g.visible = true; w.c.g.position.copy(w.pos); w.c.g.rotation.y = w.yaw; animChar(w.c, dt, false, .5); return true;
+  w.c.g.visible = true; w.c.g.position.copy(w.pos); w.c.g.rotation.y = w.yaw; joinIn(w.id, w.c, w.pos, true); animChar(w.c, dt, false, .5); return true;
 }
 
 /* ---------- each frame ---------- */
@@ -361,12 +417,13 @@ export function villagersTick(dt: number): void {
   }
   if (chat && (!me || near(chat.w.pos) > 4.5 || (chat.t += dt) > 14 || game.hall || (game.thomas && game.thomas.talk > 0) || game.P.eq === 'camera')) endTalk();
   for (const w of live.values()) {
-    if (atMeeting(w, dt) || !w.path) continue; if (indoors(w, now, dt, me)) continue; if (!game.colliders.includes(w.col)) game.colliders.push(w.col);
-    const s = catAt(w.path, now), d = me && !game.indoor ? near(w.pos) : 99, talking = chat?.w === w || open?.card.who.c === w.c; let moving = false, spd = .5;
-    if (talking || d < 1.9) { w.yaw = turnTo(w.yaw, Math.atan2(me!.pos.x - w.pos.x, me!.pos.z - w.pos.z), dt * 7); w.lagT = 0; }
+    if (atMeeting(w, dt) || !w.path || tagAlong(w, dt)) continue; if (!joining(w.c) && indoors(w, now, dt, me)) continue; if (!game.colliders.includes(w.col)) game.colliders.push(w.col);
+    const s = catAt(w.path, now), d = me && !game.indoor ? near(w.pos) : 99, talking = chat?.w === w || open?.card.who.c === w.c; let moving = false, spd = .5; const fan = joinIn(w.id, w.c, w.pos);
+    if (fan && !talking) { w.yaw = turnTo(w.yaw, Math.atan2(fan.pos.x - w.pos.x, fan.pos.z - w.pos.z), dt * 7); w.lagT = 0; w.late = true; }
+    else if (talking || d < 1.9) { w.yaw = turnTo(w.yaw, Math.atan2(me!.pos.x - w.pos.x, me!.pos.z - w.pos.z), dt * 7); w.lagT = 0; }
     else {
-      const dx = s.x - w.pos.x, dz = s.z - w.pos.z, gap = Math.hypot(dx, dz); w.lagT = gap > 1.5 ? w.lagT + dt : 0;
-      if (gap > 14 || w.lagT > 8) { w.pos.x = s.x; w.pos.z = s.z; w.lagT = 0; w.by = undefined; } // stuck behind something, or after a long chat: back on the walk everyone else sees
+      const dx = s.x - w.pos.x, dz = s.z - w.pos.z, gap = Math.hypot(dx, dz); w.lagT = gap > 1.5 ? w.lagT + dt : 0; if (gap < 1.5) w.late = false;
+      if (w.late && d < 20 ? w.lagT > 25 : gap > 14 || w.lagT > 8) { w.pos.x = s.x; w.pos.z = s.z; w.lagT = 0; w.by = undefined; } // stuck behind something, or after a long chat: back on the walk everyone else sees
       else if (gap > .01) { catStep(w as any, s.x, s.z, gap > 1.5 ? 3.2 : Math.max(1.7, gap * 4), dt); spd = gap > 1.5 ? .9 : .5; }
       moving = gap > .08 || s.moving; if (gap > .15) w.yaw = turnTo(w.yaw, Math.atan2(dx, dz), dt * 8); else if (s.moving) w.yaw = turnTo(w.yaw, s.yaw, dt * 8);
     }

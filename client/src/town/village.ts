@@ -13,6 +13,8 @@ import { frontOf } from '../area/ways';
 import { DISHES, newWork, type Ware, type Work } from '../area/jobs';
 import { handThem, workTick } from '../area/working';
 import { isHired } from '../area/merc';
+import { joinIn } from '../entities/joinin';
+import { isOut, withWhom } from './tagalong';
 import { openShop } from '../area/shop';
 import { AREA, type LiveNpc } from '../area/state';
 import type { AreaNpc } from '../area/doc';
@@ -28,7 +30,7 @@ import { deskTick } from '../ui/desk';
 import { BANK_CLERK, bankUI } from '../world/bank';
 import { hasShop, JOB_NAME, POSTS, shopTrade, TRADES, shopKey, shopRank, skillBox, shopLook, tradeOf, WORK_LINES, type Post, type ShopLook, type Trade, type Villager } from '../core/villagers';
 import type { Building } from '../core/types';
-import { npcInfo } from './roles';
+import { myId, npcInfo } from './roles';
 
 const folk = (): Record<string, Villager> => game.civic.folk || {};
 
@@ -99,21 +101,22 @@ const THOMAS: Villager = { id: 'thomas', name: 'Thomas', app: { topC: '#2ec4b6' 
 const THOMAS_HELLO = ['Welcome to the town hall! I only napped on a few of the permits.', 'Need something built? You\'ve come to the right cat.'];
 /** Whoever has the post comes to the counter while you're in, and goes if they lose it, move away or are out with you. */
 function staffPost(dt: number): void {
-  const p = postHere(), v = p && Object.values(folk()).find(q => q.job === p && !isHired(q.id)) || (p === 'hall' && !game.hall ? THOMAS : null);
+  const p = postHere(), v = p && Object.values(folk()).find(q => q.job === p && !isHired(q.id) && !isOut(q.id)) || (p === 'hall' && !game.hall ? THOMAS : null);
   if (keeper && keeper.id !== v?.id) shutOff(keeper); if (!p || !v) return;
   if (!keeper) { const s = POST[p].at(); stand(v, { i: v.id, x: s.x, z: s.z, r: 0, y: .42 / v.s, name: v.name, app: v.app, say: [], act: 'stand', rad: 0, gift: '', size: v.s }); // on a step, so you can see them over the counter
     keeper!.yaw = s.yaw; if (!game.hall) greet(v === THOMAS ? THOMAS_HELLO : WORK_LINES[p].hello); }
   const n = keeper!, me = game.me!, near = !game.hall && Math.hypot(n.pos.x - me.pos.x, n.pos.z - me.pos.z) < 5;
-  n.yaw = turnTo(n.yaw, near ? Math.atan2(me.pos.x - n.pos.x, me.pos.z - n.pos.z) : POST[p].at().yaw, dt * 6); n.c.g.rotation.y = n.yaw; animChar(n.c, dt, false, 0);
+  n.yaw = turnTo(n.yaw, near ? Math.atan2(me.pos.x - n.pos.x, me.pos.z - n.pos.z) : POST[p].at().yaw, dt * 6); n.c.g.rotation.y = n.yaw; joinIn(n.id, n.c, n.pos, true); animChar(n.c, dt, false, 0);
 }
+const away = (v: Villager): string => v.name + (isHired(v.id) || withWhom.get(v.id) === myId() ? ' is out with you' : ' is out with a friend') + ', so nobody\'s behind the counter';
 /** What an empty counter tells you. */
 export const nobody = (j: Trade | Post): string => `Nobody works here yet. The mayor can make a villager the ${JOB_NAME[j].toLowerCase()} at a town meeting`;
 /** At the bank's counter with nobody behind it. */
-export function noBanker(): void { const v = Object.values(folk()).find(q => q.job === 'bank'); toast(v ? v.name + ' is out with you, so nobody\'s behind the counter' : nobody('bank')); }
+export function noBanker(): void { const v = Object.values(folk()).find(q => q.job === 'bank'); toast(v ? away(v) : nobody('bank')); }
 /** Puts up the room behind a shop's door, with its keeper in it. world/rooms.ts brings you in. */
 export function openUp(h: Building): void {
   const v = folk()[h.shop!], t = h.trade!; showRoom(t, h.v || 'cosy'); h.out = frontOf(SHOPS[t].k).stand; h.left = shut; if (!v) { setTimeout(() => toast(nobody(t)), 700); return; }
-  if (isHired(v.id)) { setTimeout(() => toast(v.name + ' is out with you, so nobody\'s behind the counter'), 700); return; }
+  if (isHired(v.id) || isOut(v.id)) { setTimeout(() => toast(away(v)), 700); return; }
   const [x, z] = KEEPERS[0], d: AreaNpc = { i: v.id, x: SHOPR.x + x, z: SHOPR.z + z, r: 0, y: STEP[t], name: v.name, app: v.app, say: [], act: t === 'cook' || t === 'smith' ? t : 'stand', rad: 0, gift: '', size: v.s, work: { ...homeWork(t, shopRank(v)), tag: v.sk && skillBox(v.sk, v) }, in: h.npc };
   stand(v, d); greet(WORK_LINES[t].hello);
 }
@@ -131,8 +134,8 @@ export function villageTick(dt: number): void {
   if (AREA.on) return; const me = game.me;
   if (!game.indoor) { if (keeper) shutOff(keeper); for (const id in game.npcHouses) { const h = game.npcHouses[id]; if (h.shop && me && Math.hypot(h.x - me.pos.x, h.z - me.pos.z) < 40) catalogue()[SHOPS[h.trade!].k].tick?.(h.g, game.T); } return; }
   if (!game.indoor.h?.shop) { staffPost(dt); deskTick(); return; } roomMoves(game.T); const n = keeper; if (!n || !me) return;
-  if (isHired(n.id)) { shutOff(n); return; }
-  const d = Math.hypot(n.pos.x - me.pos.x, n.pos.z - me.pos.z), busy = n.d.act !== 'stand' && d > 3.2;
+  if (isHired(n.id) || isOut(n.id)) { shutOff(n); return; }
+  const d = Math.hypot(n.pos.x - me.pos.x, n.pos.z - me.pos.z), fan = joinIn(n.id, n.c, n.pos, true), busy = !fan && n.d.act !== 'stand' && d > 3.2;
   if (!busy) n.c.emote = null; else if (!n.c.emote) n.pose(); // they look up from their work when you come to the counter
   n.yaw = turnTo(n.yaw, busy ? 0 : Math.atan2(me.pos.x - n.pos.x, me.pos.z - n.pos.z), dt * 6); n.c.g.rotation.y = n.yaw; animChar(n.c, dt, false, 0); workTick(n, dt, busy, d);
 }

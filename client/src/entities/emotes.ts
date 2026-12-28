@@ -11,6 +11,7 @@ import { closeMap } from '../ui/islandmap';
 import { NET } from '../net/room';
 import { INAME } from '../ui/icons';
 import { EMOTES, REACTS, EM_NAME, EM_REWARD } from './actions';
+import { AT_MEETING } from '../core/joinin';
 import { hasReward, rewardOf } from '../core/rewards';
 import { bestLv } from '../save/profile';
 import { toast } from './critters';
@@ -81,8 +82,8 @@ const emLock=(k: string)=>EM_REWARD[k]&&!hasReward(EM_REWARD[k],bestLv())?reward
 export function renderEmotes(){const cur=game.me&&game.me.c.emote&&game.me.c.emote.k;$('#emotes').innerHTML=EMOTES.map((k,i)=>{const at=emLock(k);return`<button type="button" class="ccard ${cur===k?'on':''}" style="--c:${hue(i)}" data-em="${k}" ${at?'disabled':''}><i class="cic">${EICON[k]}</i><b>${EM_NAME[k]||cap(k)}</b>${at?`<small>Level ${at}</small>`:''}</button>`}).join('')}
 // emotes sit in the chat panel now: T opens it without the keyboard
 export function toggleEmotes(v?: boolean){const open=!$('#chatBar').classList.contains('hide'),want=v===undefined?!open:v;if(want)openChat(true);else if(open)closeChat()}
-export function doEmote(k: string){if(!game.me||game.hall||emLock(k))return;if(k==='fireworks'&&game.indoor){toast('Set those off outside');return}closeMap();if(game.me.c.emote&&game.me.c.emote.k===k){stopEmote();return}game.me.c.act=null;game.me.c.emote={k,t:0};NET.fx(6,EMOTES.indexOf(k)+1)}
-export function react(c: Char,k: string){c.react={k,t:0,d:(<Record<string, number>>{clap:2.2,wave:2.4,shake:1.6,nod:1.6,facepalm:2.4,laugh:2.2})[k]||2}}
+export function doEmote(k: string){if(!game.me||emLock(k))return;if(game.hall){if(AT_MEETING[k])doReact(AT_MEETING[k]);return}if(k==='fireworks'&&game.indoor){toast('Set those off outside');return}closeMap();if(game.me.c.emote&&game.me.c.emote.k===k){stopEmote();return}game.me.c.act=null;game.me.c.emote={k,t:0};NET.fx(6,EMOTES.indexOf(k)+1)}
+export function react(c: Char,k: string){c.react={k,t:0,d:(<Record<string, number>>{clap:2.2,wave:2.4,shake:1.6,nod:1.6,facepalm:2.4,laugh:2.2,dance:5})[k]||2}}
 export function doReact(k: string){if(!game.me||!game.hall||game.hall.phase!=='meet')return;react(game.me.c,k);NET.fx(10,REACTS.indexOf(k)+1)}
 export function stopEmote(){if(game.me&&game.me.c.emote){game.me.c.emote=null;NET.fx(6,0)}}
 $('#emotes').addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('[data-em]');if(!b)return;e.preventDefault();doEmote(b.dataset.em!);closeChat()});

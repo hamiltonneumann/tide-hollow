@@ -370,7 +370,7 @@ export class Island extends DurableObject {
         if (r.changed) { await this.saveCivic(); this.others(ws, { t: 'folk', folk: cv.folk }); if (r.left.length) this.others(ws, { t: 'civic', ...this.civicPub(false) }); }
         me.missed = r.left; }
       const online = this.list().length;
-      this.send(ws, { t: 'welcome', island: this.island, items: SIGNS_LIVE ? this.items : [], drops: this.liveDrops(), owner: this.island.owner, members: this.memberList(), players: this.list(), host: this.hostId(), tzo: this.hostTzo(), now: Date.now(), you: id, intro_needed, civic: this.civicPub(), sail: this.sailPub() });
+      this.send(ws, { t: 'welcome', island: this.island, items: SIGNS_LIVE ? this.items : [], drops: this.liveDrops(), owner: this.island.owner, members: this.memberList(), players: this.list(), host: this.hostId(), tzo: this.hostTzo(), now: Date.now(), you: id, intro_needed, civic: this.civicPub(), along: this.along || {}, sail: this.sailPub() });
       for (const q of me.missed) this.others(null, { t: 'folk', op: 'out', id: q.id, name: q.name, folk: this.civic.folk }); me.missed = null;
       if (!was) this.others(ws, { t: 'join', player: this.pub(me) });
       this.npcNote().catch(() => {});
@@ -662,6 +662,12 @@ export class Island extends DurableObject {
         if (r.home) this.others(null, { t: 'civic', ...this.civicPub(false) });
         break;
       }
+      case 'along': { // "follow me": which villagers are out with whom. Only for as long as that player is here, so it's never saved
+        const folk = (await this.loadCivic()).folk || {}, was = JSON.stringify(this.along ||= {});
+        for (const id of (Array.isArray(m.ids) ? m.ids.slice(0, 20) : []).map(String)) if (m.on ? Object.hasOwn(folk, id) : this.along[id] === p.id) { if (m.on) this.along[id] = p.id; else delete this.along[id]; }
+        if (JSON.stringify(this.along) !== was) this.others(null, { t: 'along', along: this.along });
+        break;
+      }
       case 'wins': { // someone is back from a trip on which a world boss was beaten: it counts for the whole island. What it takes to unlock a building is checked by the game
         const cv = await this.loadCivic(), wins = tidyWins([...cv.wins, ...(Array.isArray(m.k) ? m.k.slice(0, 20) : [])]); if (wins.length === cv.wins.length) return;
         cv.wins = wins; await this.saveCivic(); this.log(p.id, 'wins', wins.join()); this.others(null, { t: 'civic', ...this.civicPub(false) });
@@ -695,6 +701,7 @@ export class Island extends DurableObject {
     this.players.delete(ws);
     if (!p.ready) return;
     this.others(null, { t: 'leave', id: p.id });
+    if (Object.values(this.along || {}).includes(p.id)) { this.along = Object.fromEntries(Object.entries(this.along).filter(([, q]) => q !== p.id)); this.others(null, { t: 'along', along: this.along }); }
     if (this.voyage) { if (this.voyage.by === p.id) this.callOff(); else if (p.aboard) this.sailNews(); }
     if (this.hall && this.hall.by === p.id) this.endHall('left');
     else if (this.hall) {

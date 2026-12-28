@@ -44,6 +44,7 @@ import { folkTick, folkSync, isGone, isScared, feet } from './folk';
 import { footing } from './perch';
 import { speech, talks } from './talk';
 import { workTick, workSync, workYaw } from './working';
+import { joinIn, joining } from '../entities/joinin';
 import { jobOf } from '../entities/tools';
 import { unlockOutfit, unlockWear } from '../entities/thomas';
 import { closeUp } from '../camera/talkcam';
@@ -149,6 +150,8 @@ export function stroll(d: { i: string; x: number; z: number; rad: number; y?: nu
 const turn = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * Math.min(1, k);
 /** Where someone who walks about ought to be just now. */
 const walkSpot = (d: LiveNpc['d']) => d.mv === 'path' && d.path?.length ? along(legs(d), WALK, wNow() / 1000) : stroll(d.mv === 'auto' ? { ...d, rad: 4 } : d, wNow() / 1000);
+/** Who has stopped to join in with a player's emote: they stay put for it. */
+const dancing = new Set<string>();
 function npcTick(n: LiveNpc, dt: number): void {
   if (elsewhere(n.d)) { n.c.g.visible = false; return; }
   n.c.g.visible = !away(n.id) && !isGone(n.id); if (!n.c.g.visible) { workTick(n, dt, false, 99); return; } // off with the player who hired them
@@ -156,7 +159,7 @@ function npcTick(n: LiveNpc, dt: number): void {
   const far = Math.hypot(n.pos.x - cam.position.x, n.pos.z - cam.position.z) > 55; if (far === !!n.c.g.parent) { if (far) scene.remove(n.c.g); else scene.add(n.c.g); }
   if (folkTick(n, dt, () => d.act === 'walk' ? walkSpot(d) : { x: n.sit ? n.sit.x : d.x, z: n.sit ? n.sit.z : d.z })) { if (talking) endChat(); workTick(n, dt, false, 99); return; }
   let moving = false;
-  if (d.act === 'walk' && !talking) {
+  if (d.act === 'walk' && !talking && !dancing.has(n.id)) {
     const s = walkSpot(d), [x, z] = n.up ? [s.x, s.z] : resolve(s.x, s.z, .35), gap = Math.hypot(x - n.pos.x, z - n.pos.z);
     // after a chat they catch up at a brisk walk; from far off they're simply there
     const k = gap > 8 || far ? 1 : Math.min(1, WALK * (s.moving && gap < .3 ? 1.6 : 2) * dt / (gap || 1));
@@ -164,12 +167,15 @@ function npcTick(n: LiveNpc, dt: number): void {
     if (moving) n.yaw = turn(n.yaw, gap > .3 ? Math.atan2(x - n.pos.x, z - n.pos.z) : s.yaw, dt * 7);
   }
   if (far) { workTick(n, dt, false, 99); return; }
+  const fan = isScared(n.id) || d.talk === 'none' ? null : joinIn(n.id, n.c, n.pos, !!n.sit || !!d.in);
+  if (fan) dancing.add(n.id); else dancing.delete(n.id);
   const job = jobOf(d.act), swim = !n.sit && !n.up && isSwim(n.pos.x, n.pos.z);
-  if (job) { if (talking) n.c.emote = null; else if (!n.c.emote && !n.c.act) n.pose(); if (n.face === undefined) n.face = d.in ? d.r : workYaw(n, live.values()); }
+  if (job) { if (talking || (fan && !joining(n.c))) n.c.emote = null; else if (!n.c.emote && !n.c.act) n.pose(); if (n.face === undefined) n.face = d.in ? d.r : workYaw(n, live.values()); }
+  else if (!fan && !n.c.emote && !n.c.act && !talking && (d.act === 'sit' || d.act === 'dance')) n.pose(); // back to what they were at
   if (d.in) n.pos.y = groundY(n.pos.x, n.pos.z) + (d.y || 0); else if (d.y && !n.sit) { n.pos.y = feet(n, dt); if (isGone(n.id)) return; }
-  if (!n.sit) { if (talking || (dist < 2.6 && !moving && !job && has(n))) n.yaw = turn(n.yaw, Math.atan2(me!.pos.x - n.pos.x, me!.pos.z - n.pos.z), dt * 7); else if (d.act !== 'walk') n.yaw = turn(n.yaw, n.face ?? d.r, dt * 3); }
+  if (!n.sit) { if (fan) n.yaw = turn(n.yaw, Math.atan2(fan.pos.x - n.pos.x, fan.pos.z - n.pos.z), dt * 7); else if (talking || (dist < 2.6 && !moving && !job && has(n))) n.yaw = turn(n.yaw, Math.atan2(me!.pos.x - n.pos.x, me!.pos.z - n.pos.z), dt * 7); else if (d.act !== 'walk') n.yaw = turn(n.yaw, n.face ?? d.r, dt * 3); }
   n.c.swim = swim; n.c.swimMove = moving; if (swim) n.pos.y = waterAt(n.pos.x, n.pos.z) - (.85 * (n.c.h || 1) - .1) * d.size;
-  n.c.g.position.copy(n.pos); n.c.g.rotation.y = n.yaw; animChar(n.c, dt, moving, moving ? .45 : 0); workTick(n, dt, !!job && !talking, dist);
+  n.c.g.position.copy(n.pos); n.c.g.rotation.y = n.yaw; animChar(n.c, dt, moving, moving ? .45 : 0); workTick(n, dt, !!job && !talking && !fan, dist);
 }
 
 /* ---------- your first weapon ---------- */
