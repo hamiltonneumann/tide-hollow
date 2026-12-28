@@ -70,7 +70,10 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
   // the HUD is out of the way while she talks. Letting go and pushing again walks away, and brings it back.
   // Hold on until her words go: a slow machine misses a quick tap
   const walkOff = async () => { await expect(page.locator('html')).toHaveClass(/\btalking\b/); await expect(page.locator('#hud')).toHaveCSS('opacity', '0'); await page.waitForTimeout(600); await page.keyboard.down('KeyS'); await expect(talk).toBeHidden(); await page.keyboard.up('KeyS'); await expect(card).toBeHidden(); await expect(page.locator('#hud')).toHaveCSS('opacity', '1'); };
-  await visit(); await expect(love).toBeVisible(); await expect(give).toBeEnabled(); expect(await through()).toBe(2); await visit();
+  // the buttons are in their place the moment the card is up, before the next frame is drawn
+  await page.evaluate(() => { const w = window as any, root = document.documentElement; new MutationObserver(() => { const g = document.getElementById('vGive'); if (g && root.classList.contains('vilopen')) w.giveAt ??= Math.round(g.getBoundingClientRect().right); }).observe(root, { attributes: true, attributeFilter: ['class'] }); });
+  await visit(); await page.waitForTimeout(400); { const b = (await give.boundingBox())!; expect(await page.evaluate(() => (window as any).giveAt)).toBe(Math.round(b.x + b.width)); }
+  await expect(love).toBeVisible(); await expect(give).toBeEnabled(); expect(await through()).toBe(2); await visit();
   // a present at home goes by way of the island: everyone sees it land, and she keeps the new heart
   await walkOff();
   await game((g) => { g.P.fish = { 'f:sardine': 2 }; });
