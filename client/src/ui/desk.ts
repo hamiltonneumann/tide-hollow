@@ -5,6 +5,7 @@ import { esc } from '../core/util';
 import type { Ask } from '../core/unlocks';
 import { ICON, PADLOCK } from './icons';
 import { PICS } from './cards';
+import { words } from './room';
 import { closeUp } from '../camera/talkcam';
 import { keeperHere } from '../town/village';
 import { HALLR } from '../world/terrain';
@@ -18,7 +19,8 @@ const atDesk = (): boolean => !!game.me && !!game.indoor && game.RM === HALLR &&
 const clerk = () => atDesk() ? keeperHere() : null;
 /** Whose name is on the pill, or what the page is called when nobody is there. */
 export const deskName = (title: string): string => { const n = clerk(); return n ? n.d.name + ', town clerk' : title; };
-export const deskSays = (text: string): void => { $('twSay').textContent = text; };
+/** all: everything the page can say, so the list under it stays put. */
+export const deskSays = (text: string, all: string[] = []): void => { $('twSay').innerHTML = words(text, all); };
 /** The menu comes up: its buttons get their pictures, which aren't all there yet when the page loads. */
 export function deskOpen(): void { for (const i of $('twMain').querySelectorAll<HTMLElement>('[data-ic]')) i.innerHTML = PICS[i.dataset.ic!] || ICON[i.dataset.ic!]; }
 /** Every frame: the camera stays with them while the menu is up. */
@@ -31,6 +33,8 @@ export function deskThings(page: string, things: Thing[]): void {
   box.dataset.at = q.k; const y = grid.scrollTop;
   grid.innerHTML = things.map(t => `<button class="dtile${t === q ? ' on' : ''}${shut(t) ? ' shut' : ''}" type="button" data-pick="${esc(t.k)}" aria-pressed="${t === q}"><i${shut(t) ? ' role="img" aria-label="Locked"' : ''}>${shut(t) ? PADLOCK : t.pic}</i><b>${esc(t.name).replace('lestone', 'le&shy;stone')}</b>${t.held ? '<u aria-hidden="true">✓</u>' : ''}</button>`).join(''); grid.scrollTop = y;
   box.querySelector('.dact')!.innerHTML = q.held ? `<button class="btn sun" type="button" data-back="${esc(q.k)}">Put it back</button>` : `<button class="btn leaf" type="button" data-take="${esc(q.k)}" ${shut(q) ? 'disabled' : ''}>${shut(q) ? 'Locked' : 'Take it'}</button>`;
-  box.querySelector('.dneed')?.remove(); if (shut(q)) box.querySelector('.dfoot')!.insertAdjacentHTML('beforebegin', `<ul class="dneed">${q.lock!.map(a => `<li class="${a.ok ? 'ok' : ''}">${a.ok ? '✓ ' : ''}${esc(a.t)}</li>`).join('')}</ul>`);
-  if (!box.classList.contains('hide')) deskSays(q.name + '. ' + (q.held ? 'It\'s in your pockets.' : q.about));
+  // a page with locked things keeps a line for what they ask for
+  box.querySelector('.dneeds')?.remove(); const locked = things.filter(shut), asks = (t: Thing) => t.lock!.map(a => `<li class="${a.ok ? 'ok' : ''}">${a.ok ? '✓ ' : ''}${esc(a.t)}</li>`).join('');
+  if (locked.length) box.querySelector('.dfoot')!.insertAdjacentHTML('beforebegin', `<div class="dneeds room">${locked.map(t => `<ul class="gh" aria-hidden="true">${asks(t)}</ul>`).join('')}${shut(q) ? `<ul class="dneed">${asks(q)}</ul>` : ''}</div>`);
+  const about = (t: Thing) => t.name + '. ' + (t.held ? 'It\'s in your pockets.' : t.about); if (!box.classList.contains('hide')) deskSays(about(q), things.map(about));
 }

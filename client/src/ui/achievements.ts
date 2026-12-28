@@ -17,6 +17,7 @@ import { renderPassDot } from '../entities/thomas';
 import { closeModals, openModal } from './modals';
 import { bankUI } from '../world/bank';
 import { lazyReward } from './customizer';
+import { words } from './room';
 
 const el = <K extends keyof HTMLElementTagNameMap>(t: K, cls = '', text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(t); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 const won = (): string[] => game.P.won ||= [];
@@ -91,7 +92,7 @@ function sheet(d: Deed, t: number, fresh: boolean): HTMLElement[] {
   const back = el('button', 'btn ghost', 'Back'); back.type = 'button'; back.onclick = () => { open = null; tapSound(); draw(); }; acts.append(back);
   if (st === 'locked') { const bar = el('div', 'bkbar'), f = el('i'); f.style.width = Math.min(1, total / at) * 100 + '%'; bar.append(f); txt.append(bar, el('p', 'muted', `${total.toLocaleString()} of ${at.toLocaleString()}`)); }
   else {
-    const on = using(r), go = el('button', 'btn', on ? 'You\'re using it' : r.kind === 'wear' ? 'Wear it now' : 'Use it now'); go.type = 'button'; go.disabled = on; go.onclick = () => { use(r); sfx('blip3', .8); draw(); }; acts.append(go);
+    const on = using(r), go = el('button', 'btn'), can = r.kind === 'wear' ? 'Wear it now' : 'Use it now', used = 'You\'re using it'; go.innerHTML = words(on ? used : can, [can, used]); go.type = 'button'; go.disabled = on; go.onclick = () => { use(r); sfx('blip3', .8); draw(); }; acts.append(go);
     txt.append(el('p', 'muted', `It's yours on every island. Change it any time under Customize character, in ${where(r)}.`));
   }
   txt.append(acts); wrap.append(show, txt); return [wrap];

@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { atHome, folkId } from '../client/src/core/villagers';
 
 test('every villager comes to a town meeting, and leaves when it ends', async ({ page }) => {
-  test.setTimeout(480_000);
+  test.setTimeout(1_200_000);
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
   await page.goto('/?debug&plants=0');
@@ -28,7 +28,9 @@ test('every villager comes to a town meeting, and leaves when it ends', async ({
   // one of them is at home, out of sight, when it's called
   await send({ t: 'npc_home', npc: id('Bella'), x: 8, z: 8, rot: 0 }); await expect.poll(() => game((g) => Object.keys(g.npcHouses).length)).toBe(1);
   let s = Math.floor(Date.now() / 1000); while ([0, 70, 140, 210].some((k) => !atHome(id('Bella'), s + k))) s += 5; await page.evaluate((t) => { const skew = t * 1000 - Date.now(); Object.defineProperty((window as any).thDebug.NET, 'skew', { configurable: true, get: () => skew, set: () => {} }); }, s); // kept, even if the game reconnects and hears the real time
-  await expect.poll(async () => (await people()).find((v) => v.name === 'Bella')!.seen, { timeout: 200_000 }).toBe(false); // she walks home first: up to 25 seconds in the game, and a slow machine's game runs several times slower than the clock
+  // she walks home first: up to 25 seconds in the game, however long a slow machine takes over those
+  const from = await game((g) => g.T); await expect.poll(async () => !(await people()).find((v) => v.name === 'Bella')!.seen ? 'in' : (await game((g) => g.T)) - from > 40 ? 'still out' : 'walking', { timeout: 600_000 }).not.toBe('walking');
+  expect((await people()).find((v) => v.name === 'Bella')!.seen).toBe(false);
   await call(); await expect.poll(seated).toBe(6); await page.waitForTimeout(2500); await page.screenshot({ path: 'test-results/meeting-everyone.png' });
 
   // the clerk leaves the desk for it, someone who moves in gets a seat, and someone asked to leave gives theirs up

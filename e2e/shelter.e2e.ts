@@ -2,6 +2,7 @@
 // another one wants to come with you.
 import { test, expect, type Page } from '@playwright/test';
 import { D, player, arrive } from './fights';
+import { still } from './still';
 
 const shot = (p: Page, n: string) => p.screenshot({ path: `test-results/shelter-${n}.png` });
 const PETS = { biscuit: { k: 'fox', c: 0, n: 'Biscuit', r: 1, j: 'scout' }, maple: { k: 'raccoon', c: 0, n: 'Maple', r: 3, j: 'feral' }, fern: { k: 'fawn', c: 0, n: 'Fern', r: 2, j: 'support' }, shelly: { k: 'turtle', c: 0, n: 'Shelly', r: 0, j: 'scout' }, otto: { k: 'otter', c: 0, n: 'Otto', r: 1, j: 'feral' } };
@@ -44,6 +45,7 @@ test('the animal shelter: built, five animals, and only one with you', async ({ 
   await expect.poll(() => who(page)).toBe('Otto Biscuit Fern Maple Shelly'); await expect.poll(() => drawn(page)).toBe('Biscuit Fern Maple Shelly'); await D(page, (D) => { D.game.me.pos.x = 1000; D.game.me.pos.z = .6; }); await page.waitForTimeout(3000); await shot(page, 'inside');
   // the desk shows all five. There's no stall left for a sixth, so yours can only be let go
   await at(-1, 'see your animals'); await page.keyboard.press('KeyE'); await expect(card).toBeVisible(); await expect(card.locator('.ccard')).toHaveCount(5); await expect(card.locator('#shBoard')).toHaveCount(0); await expect(card.locator('#shFree')).toBeVisible(); await page.waitForTimeout(500); await shot(page, 'window');
+  { const same = await still(page, '#mShelter .card,#mShelter .ccard,#mShelter .cic,#mShelter .cfoot .btn'); for (const k of ['0', '1', '2', '3', 'me']) await same('picking ' + k, `#mShelter [data-card="${k}"]`); }
   // at the pen the camera comes right in on the two of you, and walking off lets go again
   const pen = page.locator('#penBox'), lens = () => D(page, (D) => { const c = D.cam.position, m = D.game.me.pos; return Math.hypot(c.x - m.x, c.y - m.y, c.z - m.z) as number; }), wide = await lens();
   await card.locator('[data-close]').first().click(); await at(0, 'see Biscuit'); await page.keyboard.press('KeyE'); await expect(pen).toContainText('Biscuit'); await expect(card).toBeHidden(); await expect.poll(lens, { timeout: 60_000 }).toBeLessThan(wide * .5); await page.waitForTimeout(2500); await shot(page, 'close-left');
