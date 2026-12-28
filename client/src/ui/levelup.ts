@@ -12,12 +12,15 @@ import { inFight } from '../entities/combat';
 import { openTraits, spFree } from './traits';
 import { openRewards } from './rewards';
 import { levelPlaces } from '../town/unlocks';
+import { places } from '../area/explore';
+import { worldsOpened } from '../core/worldlocks';
+import { levelWares } from '../core/homewares';
 import type { Reward } from '../core/rewards';
 
 /** One thing a level opens, for the right side of the badge. */
 export interface Unlock { n: string; /** what it still waits for besides the level */ wait?: string }
 /** Everything going from one level to another opens besides the level rewards. Anything new that a level opens (worlds, things for your house) gets its line here, and shows up by itself. */
-export const opensBetween = (from: number, to: number): Unlock[] => [...levelPlaces(from, to)];
+export const opensBetween = (from: number, to: number): Unlock[] => [...levelPlaces(from, to), ...worldsOpened(places(), from, to).map(w => ({ n: w.name })), ...levelWares(from, to)];
 /** How long it stays, and how much longer for each label past the first two. The most labels on the right: the rest are counted. */
 const LASTS = 4200, EACH = 600, MOST = 5, V = new THREE.Vector3();
 const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C5 16 2.5 12.5 3 8.5c.8-4.5 6.5-5.5 9-1.5 2.5-4 8.200-3 9 1.500.5 4-2 7.500-9 12.500z" fill="#ff4d5e" stroke="#3a2342" stroke-width="2.400"/></svg>';

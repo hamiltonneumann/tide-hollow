@@ -16,6 +16,7 @@ import { statueLook } from '../../client/src/core/rewards.ts';
 import { isFlag } from '../../client/src/core/flag.ts';
 import { RECAST, madeFrom, recast } from '../../client/src/core/recast.ts'; // the creatures in the ready-made worlds
 import { tidyHome } from '../../client/src/core/homewares.ts'; // how a house is furnished
+import { worldKind, worldLv, worldOpen } from '../../client/src/core/worldlocks.ts'; // the level each world opens at
 import { everBuilt, tidyWins } from '../../client/src/core/unlocks.ts'; // which buildings are unlocked
 import { folkAct, folkDay, mayBuild, moveIntoShops, shopLook, shopOwner } from '../../client/src/core/villagers.ts'; // the rules for villagers, shared with the game
 /** Too close to the town hall (8 by 4 cells, whichever way it's turned) for a house's middle to be here. */
@@ -777,6 +778,7 @@ export class Island extends DurableObject {
       const busy = () => this.voyage || this.hall; if (busy()) return this.send(ws, { t: 'sail', op: 'no', why: 'busy' }); if (!p.aboard) return;
       const r = await (await this.env.ATLAS.get(this.env.ATLAS.idFromName('atlas')).fetch('https://atlas/public', { method: 'POST', body: '{}' })).json(), a = r.ok && r.data.find(q => q.id === m.area && !(this.area && this.area.id === q.id));
       if (!this.players.has(ws)) return; if (!a || busy()) return this.send(ws, { t: 'sail', op: 'no', why: a ? 'busy' : 'gone' }); // someone else may have asked meanwhile
+      if (!worldOpen(a, Math.max(0, p.level - 1))) return this.send(ws, { t: 'sail', op: 'no', why: 'level' }); // only whoever asks needs the level: friends can come along. On screen, levels start at 0
       this.voyage = { by: p.id, name: p.name, area: a.id, title: a.name }; this.log(p.id, 'voyage', a.id);
       if (this.list().length === 1 && p.aboard) return this.setSail(); // nobody to wait for
       return this.sailNews();
@@ -1006,7 +1008,13 @@ export class Atlas extends DurableObject {
     const op = new URL(req.url).pathname.slice(1), b = await req.json().catch(() => ({})), st = this.ctx.storage;
     const ok = data => json({ ok: true, data }), no = (error, code = 400) => json({ ok: false, error }, code);
     const all = async () => [...(await st.list({ prefix: 'a:' })).values()].sort((x, y) => y.at - x.at);
-    if (op === 'public') return ok((await all()).filter(a => a.pub && a.pub.listed).map(a => ({ id: a.id, name: a.pub.name, blurb: a.pub.blurb })));
+    if (op === 'public') {
+      const up = (await all()).filter(a => a.pub && a.pub.listed);
+      for (const a of up) if (a.pub.lv === undefined || a.pub.k === undefined) { // published before worlds had levels or their own icons: worked out once, then kept
+        const doc = await st.get('p:' + a.id), lv = worldLv(doc), k = worldKind(doc), now = await st.get('a:' + a.id); a.pub.lv = lv; a.pub.k = k; if (now && now.pub && now.pub.at === a.pub.at) { now.pub.lv = lv; now.pub.k = k; await st.put('a:' + a.id, now); }
+      }
+      return ok(up.map(a => ({ id: a.id, name: a.pub.name, blurb: a.pub.blurb, lv: a.pub.lv, k: a.pub.k })));
+    }
     if (op === 'creatures') return ok((await st.get('up:creatures2'))?.log || []);
     if (op === 'list') return ok(await all());
     // builds the maker saved to place again, in any area
