@@ -1,7 +1,7 @@
 // Worlds that open at a level: the padlocks on Sailor Sam's list, the room server turning down a trip, and sailing there once you're ready.
 import { test, expect } from '@playwright/test';
 import { D, player, arrive } from './fights';
-import { befriend, isle, landed, pickPlace, publish, stand } from './sail';
+import { befriend, call, isle, landed, pickPlace, publish, stand } from './sail';
 
 test('a world stays locked on Sam\'s list until you reach its level', async ({ browser }) => {
   test.setTimeout(420_000);
@@ -26,4 +26,15 @@ test('a world stays locked on Sam\'s list until you reach its level', async ({ b
   await page.locator('#bubble .noAns').click(); await expect(list).toBeHidden(); await level(3); await talk(); await expect(row('e2elocklo')).toBeVisible(); await expect(shut('e2elockhi')).toContainText('Level 3 of 6');
   await pickPlace(page, '[data-sail="e2elocklo"]'); await landed(page, 'Near Cove');
   expect(errors).toEqual([]); await ctx.close();
+});
+
+test('the world maker sets the level a world opens at', async ({ browser }) => {
+  const { data } = await call('/api/login', { guest_id: 'p_e2emaker' }); await call('/api/profile', { token: data.token, username: 'Builder' });
+  const ctx = await browser.newContext({ viewport: { width: 900, height: 600 } }), page = await ctx.newPage();
+  await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
+  await page.addInitScript((s) => localStorage.setItem('th_sess', JSON.stringify(s)), { pid: data.player_id, token: data.token, username: 'Builder', google: false });
+  await page.goto('/?debug'); await page.click('#bMaker'); await page.locator('.mkst button', { hasText: 'Blank' }).click(); await expect(page.locator('#mkRail')).toBeVisible();
+  await page.locator('button.nm').click(); const s = page.locator('label.mkr', { hasText: 'Opens at level' }); await expect(s.locator('output')).toHaveText('Open to everyone');
+  await s.locator('input').fill('7'); await expect(s.locator('output')).toHaveText('7'); await s.scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/worldlocks-maker.png' });
+  expect(await page.evaluate(() => (window as any).thMaker.packed().lv)).toBe(7); await ctx.close();
 });
