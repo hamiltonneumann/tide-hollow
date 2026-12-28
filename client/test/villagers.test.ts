@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { THEMES } from '../src/area/plans';
 import { FISH } from '../src/core/fish';
 import { signFor, SHOPS } from '../src/area/shops';
-import { known, shopRank, skillBox, skillOf, SKILL_ODDS, type Trade, atHome, HOME_ODDS, mayBuild, SHOP_LOOKS, shopKey, shopLook, shopOwner, TRADES, WORK_LINES, dayOf, folkAct, folkDay, folkId, FOLK_ID, FOLK_MAX, HEARTS, HEARTS_IN, IDLE_DAYS, PERSON, likes, NOT_THAT, persOf, saysYes, tasteOf, TASTES, yesOdds, type FolkHome } from '../src/core/villagers';
+import { known, shopRank, skillBox, skillOf, SKILL_ODDS, TELL_TRADE, type Trade, atHome, HOME_ODDS, mayBuild, SHOP_LOOKS, shopKey, shopLook, shopOwner, TRADES, WORK_LINES, dayOf, folkAct, folkDay, folkId, FOLK_ID, FOLK_MAX, HEARTS, HEARTS_IN, IDLE_DAYS, PERSON, likes, NOT_THAT, persOf, saysYes, tasteOf, TASTES, yesOdds, type FolkHome } from '../src/core/villagers';
 
 const now = Date.UTC(2026, 11, 24, 12), me = { pid: 'p_mayor', islander: true, admin: true, now }, guest = { pid: 'p_guest', islander: false, admin: false, now };
 const who = (n: number) => ({ id: folkId('area', 'npc' + n), name: 'Villager ' + n, app: { race: 'cat' }, s: 1 });
@@ -15,6 +15,7 @@ describe('villagers', () => {
   it('loves one kind of thing, always the same one, and every kind has its fans', () => {
     const ids = Array.from({ length: 400 }, (_, i) => folkId('a', 'n' + i)), n: Record<string, number> = {}; for (const id of ids) { n[tasteOf(id)] = (n[tasteOf(id)] || 0) + 1; expect(tasteOf(id)).toBe(tasteOf(id)); if (persOf(id) === 'foodie') expect(tasteOf(id)).toBe('food'); }
     for (const t of Object.keys(TASTES)) expect(n[t]).toBeGreaterThan(50); for (const t of NOT_THAT) expect(t).toContain('{want}');
+    for (const t of [...Object.values(TASTES).flatMap(q => q.hint), ...TELL_TRADE]) { const n = t.split('_').length; expect(n > 1 && n % 2, t).toBe(1); } // something lit up in each, and every mark has its other half
   });
   it('takes anything of its kind, and nothing else', () => {
     const kinds = (k: string) => Object.keys(TASTES).filter(t => TASTES[t as keyof typeof TASTES].has(k)).join();
@@ -67,7 +68,7 @@ describe('villagers', () => {
   });
   it('lets you in on it as you become friends, and it stays known', () => {
     const h = home(1), v = h.folk![who(0).id]; v.sk = { t: 'cook', r: 2 }; v.h = v.top = 2; expect([skillBox(v.sk, v), shopRank(v)]).toEqual(['', 0]);
-    v.h = 3; expect(skillBox(v.sk, v)).toMatch(/"Cook">Cook</); expect(shopRank(v)).toBe(0); v.h = v.top = 5; expect(skillBox(v.sk, v)).toMatch(/"Rare cook" data-r="2">Cook</); expect(shopRank(v)).toBe(2);
+    v.h = 3; expect(skillBox(v.sk, v)).toMatch(/"Cook">Cook</); expect(shopRank(v)).toBe(0); v.h = v.top = 5; expect(skillBox(v.sk, v)).toMatch(/"Rare cook" data-star="2">Cook</); expect(shopRank(v)).toBe(2);
     h.folkDay = dayOf(now); for (let i = 1; i <= IDLE_DAYS * 4; i++) folkDay(h, now + i * 864e5); expect(v.h).toBe(1); expect(known(v)).toEqual({ trade: true, rare: true });
   });
   it('can\'t be given a shop before you know what they\'re good at', () => { const h = home(1), v = h.folk![who(0).id], hall = { ...me, hall: true }; good(h, v.id, 'smith'); v.h = v.top = 2; expect(folkAct(h, { op: 'job', id: v.id, job: 'smith' }, hall)).toBe(null); expect(folkAct(h, { op: 'job', id: v.id, job: 'hall' }, hall)!.all.job).toBe('hall'); v.h = 3; expect(folkAct(h, { op: 'job', id: v.id, job: 'smith' }, hall)!.all.job).toBe('smith'); });

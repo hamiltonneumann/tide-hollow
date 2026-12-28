@@ -75,12 +75,12 @@ export const KNOW_TRADE = 3, KNOW_RARE = 5;
 export function skillOf(id: string, isle: string): Skill { let u = num('r' + isle + id) / 2 ** 32, r = 0; while (r < SKILL_ODDS.length - 1 && (u -= SKILL_ODDS[r]) >= 0) r++; return { t: TRADES[num('s' + isle + id) % TRADES.length], r }; }
 /** How much of it is known, from their hearts. */
 export const known = (q: { h: number; top?: number }): { trade: boolean; rare: boolean } => { const h = Math.max(q.h, q.top || 0); return { trade: h >= KNOW_TRADE, rare: h >= KNOW_RARE }; };
-/** Their specialty in a box, which takes the colour of their rarity once that's known, or '' while it's all a secret (hamilton: nothing else tells the player). */
-export const skillBox = (s: Skill, q: { h: number; top?: number }): string => { const k = known(q), n = JOB_NAME[s.t]; return k.trade ? `<span class="skill" role="img" aria-label="${k.rare ? RARITY[s.r].n + ' ' + n.toLowerCase() : n}"${k.rare ? ` data-r="${s.r}"` : ''}>${n}</span>` : ''; };
+/** Their specialty in a box, with a small star in the colour of their rarity once that's known, or '' while it's all a secret (hamilton: nothing else tells the player). */
+export const skillBox = (s: Skill, q: { h: number; top?: number }): string => { const k = known(q), n = JOB_NAME[s.t]; return k.trade ? `<span class="skill" role="img" aria-label="${k.rare ? RARITY[s.r].n + ' ' + n.toLowerCase() : n}"${k.rare ? ` data-star="${s.r}"` : ''}>${n}${k.rare ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500l2.900 6.100 6.600.900-4.800 4.600 1.200 6.700L12 17.600l-5.900 3.200 1.200-6.700L2.500 9.500l6.600-.900z" fill="${RARITY[s.r].c}" stroke="#3a2342" stroke-width="2.400" stroke-linejoin="round"/></svg>` : ''}</span>` : ''; };
 /** How good their shop is: nobody shows all they can do until you're close friends. */
 export const shopRank = (v: Villager): number => v.sk && known(v).rare ? v.sk.r : 0;
 /** Telling you, the first time. {job} is the trade. */
-export const TELL_TRADE = ['Can I tell you something? I\'m a {job}!', 'You know, I\'ve always been good at one thing. I\'m a {job}!'];
+export const TELL_TRADE = ['Can I tell you something? I\'m a _{job}_!', 'You know, I\'ve always been good at one thing. I\'m a _{job}_!'];
 export const TELL_RARE = ['I\'m still learning my trade, but you\'ll always get my best.', 'I don\'t like to boast, but I\'m better at my trade than most.', 'I\'ll let you in on a secret: there are very few as good at this as I am.', 'I\'ve never told anyone here, but where I come from, they call me a legend.'];
 /** Gives everyone who moved in before this their specialty. Whoever has a shop already is good at that. */
 function settle(h: FolkHome, isle: string): boolean { let any = false; for (const v of Object.values(h.folk || {})) if (!v.sk) { const s = skillOf(v.id, isle); const t = tradeOf(v.job); v.sk = { t: t || s.t, r: s.r }; if (t) v.top = Math.max(KNOW_TRADE, v.top || 0, v.h); any = true; } return any; }
@@ -88,13 +88,14 @@ function settle(h: FolkHome, isle: string): boolean { let any = false; for (cons
 /* ---------- what they like ---------- */
 /** Something to give, and how many. */
 export interface Item { k: string; n: number }
-/** Everyone loves one kind of thing (hamilton 2026-12-27) and hints at it when you talk: `hint` goes where a line says {want}. */
+/** Everyone loves one kind of thing (hamilton 2026-12-27) and hints at it when you talk: `hint` goes where a line says {want}.
+ *  The words between _ and _ are what to listen for, and light up (hamilton 2026-12-28; hlWords in ui/chat.ts). */
 export type Taste = 'weapon' | 'find' | 'food' | 'fish';
 export const TASTES: Record<Taste, { hint: string[]; has: (k: string) => boolean }> = {
-  weapon: { hint: ['a fine new weapon', 'something with a good sharp edge', 'a weapon, any weapon at all'], has: wears },
-  find: { hint: ['a little treasure for my collection', 'something pretty you found lying about', 'a new collectible to put on my shelf'], has: k => !!findOf(k) },
-  food: { hint: ['something tasty to eat', 'a piece of fruit or a nice cooked fish', 'a really good snack'], has: k => k === 'fruit' || !!fishOf(k)?.cooked },
-  fish: { hint: ['a fresh fish', 'something straight out of the water', 'a good catch, still wriggling'], has: k => !!fishOf(k) && !fishOf(k)!.cooked },
+  weapon: { hint: ['a fine new _weapon_', 'something with a good _sharp edge_', 'a _weapon_, any weapon at all'], has: wears },
+  find: { hint: ['a little _treasure_ for my collection', 'something pretty you _found lying about_', 'a new _collectible_ to put on my shelf'], has: k => !!findOf(k) },
+  food: { hint: ['something _tasty to eat_', 'a piece of _fruit_ or a nice _cooked fish_', 'a really good _snack_'], has: k => k === 'fruit' || !!fishOf(k)?.cooked },
+  fish: { hint: ['a _fresh fish_', 'something _straight out of the water_', 'a _good catch_, still wriggling'], has: k => !!fishOf(k) && !fishOf(k)!.cooked },
 };
 const TASTE = Object.keys(TASTES) as Taste[];
 /** What someone loves never changes, and is the same for every player. A foodie is always after food. */
@@ -165,7 +166,7 @@ export const JOB_NAME: Record<Job, string> = { shop: 'Merchant', cook: 'Cook', s
 export const WORK_LINES: Record<Job, { hello: string[]; out: string }> = {
   shop: { hello: ['Welcome in! Have a look around.', 'I buy treasures too, if you\'ve found any.'], out: 'The shop\'s open! Pop in whenever you like.' },
   cook: { hello: ['Sit down! Something\'s nearly ready.', 'You look hungry. I can fix that.'], out: 'I came out for some air. The stew can look after itself.' },
-  smith: { hello: ['Mind the sparks! What needs mending?', 'Bring that blade here. Let\'s have a look.'], out: 'Even a blacksmith needs a break from the heat.' },
+  smith: { hello: ['Mind the sparks! What needs mending?', 'Bring that blade here. Let\'s have a look.'], out: 'Even a _blacksmith_ needs a break from the heat.' },
   heal: { hello: ['Come in, come in. Where does it hurt?', 'Take a deep breath. You\'re in good hands.'], out: 'Fresh air is the best medicine. Well, the second best.' },
   merc: { hello: ['Looking for someone to watch your back?', 'Trouble out there? I\'m your blade.'], out: 'All quiet on the island. I don\'t mind, for once.' },
   hall: { hello: ['Welcome to the town hall! Need a permit?', 'Permits, plans, paint. I\'ve got the forms right here.'], out: 'If you need a permit, come and find me at the town hall.' },
