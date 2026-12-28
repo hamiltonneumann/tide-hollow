@@ -1,7 +1,7 @@
 // The conversation shots: never the same angle twice running, always moving, always somewhere there's room, and the same headroom in all of them.
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { HEADROOM, SHOTS, choose, lens, slide, type Framed } from '../src/camera/shots';
+import { HANDS, HEADROOM, SHOTS, choose, lens, slide, type Framed } from '../src/camera/shots';
 
 const clear = () => Infinity, PHONE = 874 / 402, H = { x: 5, y: 1, z: -3 };
 /** n shots in a row. */
@@ -29,6 +29,13 @@ describe('talk shots', () => {
       const p = lens(f, H, 1, t), cam = new THREE.PerspectiveCamera(f.fov, PHONE, .1, 100); cam.position.set(p.x, p.y, p.z); cam.lookAt(H.x, H.y, H.z);
       cam.setViewOffset(874, 402, 0, slide(Math.hypot(p.x - H.x, p.z - H.z), p.y - H.y, top, f.fov) * 402, 874, 402); cam.updateMatrixWorld();
       expect((1 - new THREE.Vector3(H.x, H.y + top, H.z).project(cam).y) / 2).toBeCloseTo(HEADROOM, 5);
+    }
+  });
+  it('has their hands in the picture in every shot, all the way through', () => {
+    for (const f of run(SHOTS.length)) for (const t of [0, 3, f.shot.hold]) {
+      const p = lens(f, H, 1, t), cam = new THREE.PerspectiveCamera(f.fov, PHONE, .1, 100); cam.position.set(p.x, p.y, p.z); cam.lookAt(H.x, H.y, H.z);
+      cam.setViewOffset(874, 402, (.5 - f.shot.x) * 874, slide(Math.hypot(p.x - H.x, p.z - H.z), p.y - H.y, .5, f.fov) * 402, 874, 402); cam.updateMatrixWorld();
+      for (const [x, z] of [[.4, 0], [-.4, 0], [0, .4], [0, -.4]]) { const q = new THREE.Vector3(H.x + x, H.y - HANDS, H.z + z).project(cam); expect(q.y).toBeGreaterThan(-.96); expect(q.x).toBeGreaterThan(-.98); }
     }
   });
   it('checks the way is clear for the whole move, not only where it starts', () => {
