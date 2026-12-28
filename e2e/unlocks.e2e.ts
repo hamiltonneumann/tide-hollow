@@ -45,6 +45,19 @@ test('buildings stay locked until the level and the villagers are there, and a s
   expect(errors).toEqual([]); await ctx.close();
 });
 
+test('what there is only one of leaves the list once it stands, and comes back if it is picked up', async ({ browser }) => {
+  test.setTimeout(300_000); const { page, ctx, errors, send, shot, open, close, cons } = await island(browser);
+  for (const k of ['a', 'b', 'c', 'd', 'e']) await send({ t: 'folk', op: 'join', v: { id: folkId('x', k), name: 'Guest ' + k, app: {}, s: 1 } }); await expect.poll(() => D(page, (D) => Object.keys(D.game.civic.folk || {}).length)).toBe(5);
+  await D(page, (D) => { D.game.P.level = 40; }); const once = ['house', 'dock', 'npchome', 'bank', 'shop:cook', 'o_statue'], listed = async () => { await open(); const l = await cons.locator('[data-pick]').evaluateAll((b) => b.map((x) => (x as HTMLElement).dataset.pick!)); await close(); return l; };
+  expect(await listed()).toEqual(expect.arrayContaining([...once, 'o_bridge'])); await shot('before-building');
+  await send({ t: 'house_take' }); await send({ t: 'house', x: 10, z: -10, rot: 0 });
+  for (const [npc, x, z] of [['thomas', -14, 8], ['bank', 10, 10], ['s_cook', 0, 14]]) await send({ t: 'npc_home', npc, x, z, rot: 0 });
+  await D(page, (D) => { const d = D.game.DOCK0; D.NET.send({ t: 'dock', op: 'place', x: d.x, z: d.z, rot: 0 }); }); for (const [k, x] of [['statue', 3], ['bridge', 6]]) await send({ t: 'obj', op: 'add', k, x, z: 3, rot: 0, c: '#e8b53c' });
+  await expect.poll(async () => (await listed()).filter((k) => once.includes(k))).toEqual([]); expect(await listed()).toContain('o_bridge'); /* as many of those as you like */ await open(); await shot('all-built'); await close();
+  await send({ t: 'npc_home', op: 'lift', npc: 'bank' }); await expect.poll(listed).toContain('bank');
+  expect(errors).toEqual([]); await ctx.close();
+});
+
 test('a world boss beaten out there counts once you\'re home, and the island remembers it', async ({ browser }) => {
   test.setTimeout(600_000); const { page, ctx, errors, shot, open, needs, pick } = await island(browser);
   await publish('e2eboss', { name: 'Boss Rock', blurb: 'For testing', listed: true, start: { x: 0, z: 0, r: 0 }, objs: [], foes: [{ i: 'bossfoe1', k: 'katana', n: 1, rad: 0, hp: 10, walk: 0, see: 2, x: 16, z: 16, name: 'Shogun Takeda' }] });
