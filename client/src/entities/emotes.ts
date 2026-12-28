@@ -20,7 +20,6 @@ import type { Char } from '../core/types';
 /* the red X also folds the map away */
 
 /* ---------- emotes ---------- */
-ICON.npchome=ICON.vilhome=ICON.vilshop=ICON.house;
 /* clothing pictures for the Clothes grid, drawn in the colour you picked */
 export function wearIcon(k: string,id: string,c: string){const S='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">',dk='#'+new THREE.Color(c).multiplyScalar(.78).getHexString(),jc=new THREE.Color(c),tie=jc.r>.6&&jc.g<.45?'#f2b705':'#d9213b';
  if(k==='shirt'&&id==='knight')return S+`<path d="M10 6h12l2 20H8z" fill="#c3ccd8"/><circle cx="7" cy="9" r="4.5" fill="#c3ccd8"/><circle cx="25" cy="9" r="4.5" fill="#c3ccd8"/><path d="M11.5 6h9L23 28H9z" fill="${c}"/><path d="M13 11h6v5c0 2-3 4-3 4s-3-2-3-4z" fill="#ffc93c" stroke-width="1.6"/><path d="M9.5 23h13" stroke="#7a4a28" stroke-width="2.6"/></svg>`;
@@ -63,9 +62,6 @@ export function wearIcon(k: string,id: string,c: string){const S='<svg viewBox="
 ICON.w_buttonup=wearIcon('shirt','buttonup','#2b3a67');
 ICON.w_dress=wearIcon('shoes','dress','#3b2a2e');
 ICON.w_ninja=wearIcon('hat','ninja',NINJA_BLACK);
-ICON.shovel='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-linejoin="round" stroke-linecap="round"><path d="M26 5 13 18" stroke-width="5"/><path d="M26 5 13 18" stroke="#a8743f" stroke-width="2.4"/><path d="M23 3l6 6" stroke-width="4.4"/><path d="M23 3l6 6" stroke="#a8743f" stroke-width="1.8"/><path d="M15 12l5 5-7 8c-2.4 2.4-5.6 2.4-7.4.6S4 20.4 6.6 18z" fill="#c9ced6" stroke-width="2.2"/></svg>';
-ICON.spade=ICON.shovel.replaceAll('#a8743f','#d8374a').replace('#c9ced6','#ffc93c');
-ICON.water='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.3" stroke-linejoin="round"><rect x="5" y="5" width="22" height="22" rx="4" fill="#26c6da"/><path d="M9 13c2-2 3.5 2 5.5 0s3.5 2 5.5 0 3 2 3 0M9 20c2-2 3.5 2 5.5 0s3.5 2 5.5 0 3 2 3 0" fill="none" stroke="#e8fbff" stroke-width="1.8" stroke-linecap="round"/></svg>';
 ICON.dock='<svg viewBox="0 0 32 32" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M9 15v9M23 15v9" stroke="#a5713f" stroke-width="4"/><path d="M4 26.5c2-2.2 4-2.2 6 0s4 2.2 6 0 4-2.2 6 0 4 2.2 6 0" fill="none" stroke="#8fc4dd" stroke-width="2.8"/><rect x="3.5" y="7" width="25" height="9" rx="3" fill="#e0ad78" stroke="#a5713f"/></svg>';
 Object.assign(INAME,{shovel:'Shovel',spade:'Treasure shovel',water:'Water',dock:'Dock'});
 export const EICON: Record<string, string>={wave:'<svg viewBox="0 0 24 24" fill="#ffd2a8" stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><path d="M7 21c-3-3-4-6-4-9l2-1 3 3V4a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-7a1.5 1.5 0 0 1 3 0v8-5a1.5 1.5 0 0 1 3 0v8c0 4-3 8-7 8z"/></svg>',
