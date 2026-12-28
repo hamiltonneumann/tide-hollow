@@ -13,7 +13,6 @@ import { allHomes, myId, roleOf, srv, renderNpcHomes, houseOk, isPublic } from '
 import { $ } from '../core/util';
 import { store } from '../save/store';
 import { tapSound, placeSound } from '../audio/sound';
-import { ICON } from '../ui/icons';
 import { renderBoard, leaveHome } from './rooms';
 import { unpackGround } from './ground';
 import { renderGround, applyTrees, saveLocalCivic, PERMITS, pmOn, pmMove, twView, renderPermits, renderCons, PERMIT } from './permits';
@@ -74,7 +73,6 @@ export function fenceBarShow(){const b=$('#fenceBar');if(!b)return;const ob=game
  placeFenceBar()}
 $('#fenceBar').addEventListener('click',e=>{const a=(e.target as Element).closest<HTMLElement>('[data-cs]');if(a){$('#cbList').scrollBy({left:+a.dataset.cs!*140});return}const b=(e.target as Element).closest<HTMLElement>('[data-fc]');if(!b)return;const i=+b.dataset.fc!;if(game.hp&&game.hp.kind==='vilshop'){game.P.shopV=THEMES[i].k;store.set('th_player',game.P);restyle()}else if(game.hp&&game.hp.obj){game.hp.c=OBJ_COL[i];game.P.objC=game.P.objC||{};game.P.objC[game.hp.obj]=game.hp.c;store.set('th_player',game.P);objPlaceUpdate()}else if(game.P.eq==='lamp'){game.P.lampC=i;store.set('th_player',game.P)}else{game.P.fenceC=i;store.set('th_player',game.P)}$('#cbList').dataset.k='';fenceBarShow();tapSound()});
 $('#cbList').addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();$('#cbList').scrollBy({left:e.deltaY})}},{passive:false});
-ICON.fence='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><path d="M3 12h26v3H3zM3 20h26v3H3z" fill="#c98d5a"/><path d="M6 27V8l2-3 2 3v19zM15 27V8l2-3 2 3v19zM24 27V8l2-3 2 3v19z" fill="#e0a86e"/></svg>';
 export function setCivic(c: any){c=c||{};const was=game.civic.th,npc0=game.civic.npc,dk0=game.civic.dock;const ob0=game.civic.objs,had0=game.civic.had;game.civic={objs:Array.isArray(c.objs)?c.objs:(ob0||[]),th:c.th||null,thReady:!!c.thReady,npc:c.npc!==undefined?(c.npc||{}):(npc0||{}),dock:'dock' in c?c.dock:dk0,notes:Array.isArray(c.notes)?c.notes:(game.civic.notes||[]),npcNoteAt:c.npcNoteAt!==undefined?c.npcNoteAt:game.civic.npcNoteAt,npcUsed:c.npcUsed||game.civic.npcUsed,folk:c.folk!==undefined?(c.folk||{}):(game.civic.folk||{}),folkDay:c.folkDay??game.civic.folkDay,wins:tidyWins(c.wins??game.civic.wins),flag:c.flag??game.civic.flag??''};game.civic.had=everBuilt(c.had??had0,game.civic);setFlag(game.civic.flag);syncVillagers();if(c.notes)renderBoard();renderNpcHomes(!!c.live);
  {const want=game.civic.dock===null?null:game.civic.dock||game.DOCK0;if(JSON.stringify(want&&[want.x,want.z,want.rot||0])!==JSON.stringify(game.dock&&[game.dock.x,game.dock.z,game.dock.rot])){setDockPose(want);buildDock();if(want&&c.live)placeSound('build');if(want&&c.live)puff(dockW(DOCK_L/2,0).x,dockW(DOCK_L/2,0).z,'#c98d5a',18)}placeShip(!!c.live)}
  if(c.gp!=null){game.gOv=new Map(Object.entries(unpackGround(c.gp)));renderGround()}
