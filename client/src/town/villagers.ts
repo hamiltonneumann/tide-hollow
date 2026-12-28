@@ -131,7 +131,7 @@ function bubble(who: { name: string; c: any; pos: THREE.Vector3 }, t: string, mo
   const b = $('#bubble'); b.innerHTML = ''; b.classList.add('named'); b.classList.toggle('more', more); const top = el('div', 'vname'); top.append(namePill(who.name, who.c.shirt)); top.insertAdjacentHTML('beforeend', box); b.append(top, hlWords(t)); b.classList.remove('hide'); gibberish(t.replace(/_/g, ''), who.pos.x, who.pos.z); return b;
 }
 /** Something they like, in their own way of putting it. */
-const hint = (id: string, lines: string[] = person(persOf(id)).ask): string => any(lines).replace('{want}', any(TASTES[tasteOf(id)].hint));
+const hint = (id: string, lines: string[] = person(persOf(id)).ask): string => any(lines).replace(/(^|[.?!] )?\{want\}/, (_, start?: string) => { const w = any(TASTES[tasteOf(id)].hint); return start === undefined ? w : start + w.replace(/[a-z]/, c => c.toUpperCase()); });
 function card(c: Card): void {
   if (!pane) { pane = el('div', 'vpane hide'); pane.id = 'vilPane'; document.getElementById('bag')!.after(pane); }
   if (document.documentElement.classList.contains('bagopen')) toggleBag(false);
@@ -151,7 +151,7 @@ function choices(): void {
   const c = open!.card, row = el('div', 'vrow');
   if (c.give) row.append(button('vGive', 'btn pink', GIVE_ICON, 'Give item', () => { tapSound(); picking(); }));
   if (c.invite) { const b = button('vInvite', 'btn sun', INVITE_ICON, c.far || 'Invite', c.invite); b.disabled = !!c.far; row.append(b); }
-  pane!.replaceChildren(row, ...(c.note ? [tip(c.note)] : [])); pane!.classList.toggle('hide', !row.childNodes.length && !c.note); pane!.classList.toggle('bare', !row.childNodes.length);
+  pane!.replaceChildren(row, ...(c.note ? [tip(c.note)] : [])); pane!.classList.toggle('hide', !row.childNodes.length && !c.note);
 }
 /** Everything you own in one row. Tapping something picks it and says what it is; only the Give button hands it over. */
 function picking(): void {
@@ -167,7 +167,7 @@ function picking(): void {
     if (wears(k)) b.dataset.r = String(rankOf(upsOf(game.P.up, k))); b.onclick = () => { tapSound(); pick(k); }; list.append(b);
   }
   if (all.length) name.classList.add('at'); list.onscroll = over; list.addEventListener('wheel', e => { list.scrollLeft += e.deltaY || e.deltaX; e.preventDefault(); }, { passive: false }); // a mouse can't swipe
-  row.append(back, list, give); pane!.replaceChildren(row, name); pane!.classList.remove('hide', 'bare'); if (all.length) pick(all[0]); speak('For me? What have you got?');
+  row.append(back, list, give); pane!.replaceChildren(row, name); pane!.classList.remove('hide'); if (all.length) pick(all[0]); speak('For me? What have you got?');
 }
 /** Only what they like changes hands. Anything else stays yours, and they say what they'd rather have. */
 function offer(k: string): void {

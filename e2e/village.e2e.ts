@@ -56,7 +56,8 @@ test('a villager gets a job, a shop with them in it, and a furnished house they 
   await page.locator('#mShop [data-close]').click(); await go(1400, 4.6); await expect.poll(() => game((g) => !g.indoor), { timeout: 20_000 }).toBe(true);
 
   // her house: furnished, and she's in it when the clock says so
-  await game((g) => { g.P.inv[0] = 'vilhome'; }); await page.keyboard.press('Digit1'); await expect.poll(() => game((g) => g.hp?.kind)).toBe('vilhome'); await site(); await page.keyboard.press('KeyE'); await page.locator('#hsYes').click();
+  await game((g) => { g.P.inv[0] = 'vilhome'; }); await page.keyboard.press('Digit1'); await expect.poll(() => game((g) => g.hp?.kind)).toBe('vilhome'); await site();
+  await expect(async () => { if (!await game((g) => g.hp?.ok)) await site(); await page.keyboard.press('KeyE'); await page.locator('#hsYes').click({ timeout: 4000 }); }).toPass({ timeout: 90_000 }); // same again if somebody wanders onto it
   await expect.poll(() => page.evaluate((i) => !!(window as any).thDebug.game.npcHouses[i], vid)).toBe(true);
   const visit = async (id: string) => { const h = await page.evaluate((i) => { const q = (window as any).thDebug.game.npcHouses[i]; return { x: q.x, z: q.z }; }, id); await go(h.x, h.z + 2.6); await expect(async () => { const t = await page.locator('#act').textContent({ timeout: 2000 }); if (t?.includes('pick up')) await page.keyboard.press('KeyE'); /* something can wash up on the doorstep */ expect(t).toContain('enter home'); }).toPass({ timeout: 20_000 }); await page.keyboard.press('KeyE'); await page.locator('#enGo').click(); await expect.poll(() => game((g) => g.indoor?.h.npc || '')).toBe(id); await page.waitForTimeout(1500); };
   const leave = async () => { await go(1000, 5.4); await expect.poll(() => game((g) => !g.indoor), { timeout: 20_000 }).toBe(true); await page.waitForTimeout(500); };
