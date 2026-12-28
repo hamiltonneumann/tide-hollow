@@ -88,7 +88,7 @@ function makerPage(): void {
   $('#mkCopy').onclick = async () => { try { await navigator.clipboard.writeText(NET.pid || ''); toast('Copied'); } catch { toast('Copy was blocked. Press and hold the ID instead.'); } };
 }
 export function exploreInit(): void {
-  for (const id of ['#bSettings', '#bSet']) $(id).addEventListener('click', homeRow);
+  $('#bSettings').addEventListener('click', homeRow);
   $('#setHome').onclick = () => { closeModals(); sailHome(); };
   $('#bMaker').onclick = () => { void openMaker(); };
   if (/[?&]maker\b/.test(location.search)) void checkMaker().then(() => maker ? openMaker() : makerPage());

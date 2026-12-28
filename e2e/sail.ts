@@ -43,5 +43,7 @@ export const isle = (name: string) => ({ ...startDoc('meadow', name, 96), ...cam
 export const landed = (page: Page, title: string) => expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return D.AREA.on && D.game.mode === 'play' ? D.AREA.doc.name : ''; }), { timeout: 90_000 }).toBe(title);
 /** Back on your own island, once the ship has brought you in and you can walk about. */
 export const atHome = (page: Page) => expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return !D.AREA.on && !!D.game.dock && D.game.mode === 'play'; }), { timeout: 120_000 }).toBe(true);
+/** The settings are in the corner of your own passport. */
+export async function openSettings(page: Page) { await page.click('#hud .pb.me'); await page.click('#bSettings'); }
 /** Leaves an area through the settings. */
-export async function goHome(page: Page) { await page.click('#bSettings'); await page.click('#setHome'); }
+export async function goHome(page: Page) { await openSettings(page); await page.click('#setHome'); }
