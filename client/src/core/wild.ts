@@ -93,6 +93,18 @@ export function tidyPet(v: unknown): Pet | null {
   const r = typeof q!.r === 'number' && RARE_ODDS[q!.r] ? q!.r : rareOf(mulberry(hash(s.k + c + n))()); return { k: s.k, c, n, r, j: Object.hasOwn(JOB_NAME, String(q!.j)) ? q!.j! : 'scout', ...(q!.nn ? { nn: true as const } : {}), ...(q!.j === 'packer' && PACKS.some(d => d.worn === q!.b) ? { b: q!.b } : {}) };
 }
 
+/* ---------- the animal shelter ---------- */
+/** How many the shelter keeps for each player, besides the one that's with them: five animals in all (hamilton 2026-12-27). */
+export const BOARD = 4;
+/** Who's in your stalls, in order. An empty stall is null. */
+export type Stalls = (Pet | null)[];
+export const tidyStalls = (v: unknown): Stalls => Array.from({ length: BOARD }, (_, i) => rested(tidyPet(Array.isArray(v) ? v[i] : null)));
+/** A Packer's backpack stays with you and not with the animal: it has its own little satchel again. */
+const rested = (p: Pet | null): Pet | null => { if (!p) return null; const { b: _, ...q } = p; return q; };
+export const freeStall = (s: Stalls): number => s.findIndex(p => !p);
+/** Trades places: whoever is in stall i comes with you, and whoever was with you goes in. Either can be nobody. */
+export function trade(out: Pet | null, s: Stalls, i: number): { out: Pet | null; stalls: Stalls } { return { out: s[i], stalls: s.map((p, n) => n === i ? rested(out) : p) }; }
+
 /** Today's strangers: how far you've got with each, and which are gone because they came with you. */
 export interface Met { day: number; h: Record<string, number>; gone: string[] }
 export function tidyMet(v: unknown, day: number): Met {

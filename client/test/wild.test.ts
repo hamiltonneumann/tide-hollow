@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PACKS } from '../src/core/packs';
-import { bagOn, BITE, can, canCarry, CLUTCH, DIGS, does, DUG, dugUp, FAV, fed, HEAL, herd, jobOf, petMax, nextTrip, petName, RARE_ODDS, rareOf, scareAt, SPADE_P, SPECIES, tidyMet, tidyPet, TRIPS, TRUST, wildHere } from '../src/core/wild';
+import { BOARD, freeStall, tidyStalls, trade, bagOn, BITE, can, canCarry, CLUTCH, DIGS, does, DUG, dugUp, FAV, fed, HEAL, herd, jobOf, petMax, nextTrip, petName, RARE_ODDS, rareOf, scareAt, SPADE_P, SPECIES, tidyMet, tidyPet, TRIPS, TRUST, wildHere } from '../src/core/wild';
 import { FIND_BY, findPrice } from '../src/core/finds';
 import { forSale, newWork } from '../src/area/jobs';
 
@@ -26,6 +26,19 @@ describe('a companion', () => {
   it('from before rarity gets one of its own, and keeps it', () => { const old = { k: 'fox', c: 1, n: 'Maple' }, a = tidyPet(old)!; expect(RARE_ODDS[a.r]).toBeGreaterThan(0); expect(a.j).toBe('scout'); expect(tidyPet(old)).toEqual(a); expect(tidyPet(a)).toEqual(a); for (const r of [-1, 4, 1.5, '2']) expect(RARE_ODDS[tidyPet({ ...old, r })!.r]).toBeGreaterThan(0); });
   it('has a short, plain name', () => { expect(petName('  <b>Sir   Digsalot the Third ')).toBe('bSir Digsalo'); expect(petName(null)).toBe(''); });
   it('starts over with strangers each day', () => { const m = { day: 5, h: { a: 2 }, gone: ['b'] }; expect(tidyMet(m, 5)).toBe(m); expect(tidyMet(m, 6)).toEqual({ day: 6, h: {}, gone: [] }); expect(tidyMet('x', 1).day).toBe(1); });
+});
+describe('the animal shelter', () => {
+  const pet = (n: string, more = {}) => ({ k: 'fox' as const, c: 0, n, r: 1, j: 'scout' as const, ...more });
+  it('has four stalls, whatever was saved', () => {
+    for (const bad of [undefined, null, 'x', {}, [], [1, 'fox', { k: 'dragon' }]]) expect(tidyStalls(bad)).toEqual([null, null, null, null]);
+    expect(tidyStalls([null, pet('A'), null, pet('B'), pet('C')])).toEqual([null, pet('A'), null, pet('B')]); expect(BOARD).toBe(4);
+  });
+  it('boards, fetches and swaps without losing anybody', () => {
+    let s = tidyStalls(null), out: any = pet('A'); ({ out, stalls: s } = trade(out, s, freeStall(s))); expect(out).toBeNull(); expect(s[0]!.n).toBe('A'); expect(freeStall(s)).toBe(1);
+    ({ out, stalls: s } = trade(pet('B'), s, 0)); expect(out.n).toBe('A'); expect(s.map(p => p?.n)).toEqual(['B', undefined, undefined, undefined]);
+    ({ out, stalls: s } = trade(null, s, 0)); expect(out.n).toBe('B'); expect(s.every(p => !p)).toBe(true); expect(freeStall([pet('A'), pet('B'), pet('C'), pet('D')])).toBe(-1);
+  });
+  it('leaves a Packer\'s backpack with you', () => { const b = PACKS[0].worn; expect(trade(tidyPet(pet('A', { j: 'packer', b })), tidyStalls(null), 0).stalls[0]).toEqual(pet('A', { j: 'packer' })); });
 });
 describe('what a companion finds', () => {
   it('is up to its rarity: the rarer, the oftener, and the fewer of them', () => {

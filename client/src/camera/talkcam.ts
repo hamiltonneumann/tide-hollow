@@ -92,7 +92,7 @@ function room(a: number, dist: number, up: number): number {
 /** After the game has placed its camera: move to the talk's shot, or ease back out of it. */
 export function talkCam(dt: number): void {
   quiet++;
-  const on = inTalk(), cam = stage.cam, root = document.documentElement; root.classList.toggle('talking', on); dt = Math.min(dt, .1);
+  const on = inTalk(), cam = stage.cam, root = document.documentElement; root.classList.toggle('talking', on || !!view.pen); dt = Math.min(dt, .1);
   if (!on) {
     if (k > 0) { // the usual camera glides on from the last picture
       if (game.mode === 'play' && !view.film && game.P.eq !== 'camera') { view.glide = { p: LAST.p.clone(), q: LAST.q.clone(), t: 0, len: BACK }; cam.position.copy(LAST.p); cam.quaternion.copy(LAST.q); out = BACK; }
@@ -134,6 +134,11 @@ function* others(): Iterable<any> {
 /** Just before the picture is drawn: whoever stands in the way of the close-up is left out of it, and so are you, unless the
  *  shot is over your shoulder. Gives back what puts them all back. */
 export function clearShot(): () => void {
+  if (view.pen) { // up close at a pen: whoever is between the lens and the two of you
+    const c = stage.cam.position, dx = view.pen.x - c.x, dz = view.pen.z - c.z, L = Math.hypot(dx, dz) || 1, gone: any[] = [];
+    for (const g of others()) { const gx = g.position.x - c.x, gz = g.position.z - c.z, f = (gx * dx + gz * dz) / L; if (g.visible && (Math.hypot(gx, gz) < 1.2 || (f > 0 && f < L - .5 && Math.abs(gx * dz - gz * dx) / L < 1.1))) { g.visible = false; gone.push(g); } }
+    return () => { for (const g of gone) g.visible = true; };
+  }
   if (k < .5 || !who || !shot || !game.me) return () => {}; const gone: any[] = [], c = stage.cam.position, hide = (g: any) => { if (g && g.visible) { g.visible = false; gone.push(g); } };
   if (!shot.shot.both) hide(game.me.c.g);
   const dx = H.x - c.x, dz = H.z - c.z, L = Math.hypot(dx, dz) || 1;

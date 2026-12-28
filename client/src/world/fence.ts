@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { game } from '../core/state';
 import { olMat, tm } from '../render/materials';
 import { isSwim, landY, onDock, onRamp, bridgeY, groundY, dockW, DOCK_L } from './terrain';
-import { allHomes, myId, roleOf, srv, renderNpcHomes, houseOk } from '../town/roles';
+import { allHomes, myId, roleOf, srv, renderNpcHomes, houseOk, isPublic } from '../town/roles';
 import { $ } from '../core/util';
 import { store } from '../save/store';
 import { tapSound, placeSound } from '../audio/sound';
@@ -24,6 +24,7 @@ import { placeShip } from './ship';
 import { setFlag } from './flag';
 import { houseFor, renderVillagers, syncVillagers } from '../town/villagers';
 import { bagOpen, renderBag, freeSlot, equip, renderEq, grantItem } from '../ui/inventory';
+import { AREA } from '../area/state';
 import { puff, toast } from '../entities/critters';
 import { objAt, OBJ_MAX, objWhy, OBJ_COL, objPlaceUpdate, renderObjs, OBJ_OF } from './objects';
 
@@ -79,6 +80,7 @@ export function setCivic(c: any){c=c||{};const was=game.civic.th,npc0=game.civic
  if(c.trees){game.treeEd={rm:(c.trees.rm||[]).slice(),add:(c.trees.add||[]).map((a: string | any[])=>a.slice())};applyTrees()}
  if(JSON.stringify(was)!==JSON.stringify(game.civic.th)){removeTownhall();if(game.civic.th)addTownhall(game.civic.th,!was&&!!c.live)}
  if(c.fence&&typeof c.fence==='object'){game.fenceMap=new Map(Object.entries(c.fence).map(([k,v])=>[k,+(v as number)]));renderFence()}game.civic.fence=Object.fromEntries(game.fenceMap);renderObjs(!!c.live);saveLocalCivic();
+ if(!game.island?.title&&!AREA.on)game.P.shelter=!!game.civic.npc?.shelter;
  syncCivicItem();if(bagOpen)renderBag()}
 export function syncCivicItem(){if(!game.island||game.island.title)return;const want=game.civic.thReady&&!game.civic.th&&roleOf(myId())==='mayor',i=game.P.inv.indexOf('townhall');
  if(want&&i<0){const j=freeSlot();if(j>=0){game.P.inv[j]='townhall'}}
@@ -86,7 +88,7 @@ export function syncCivicItem(){if(!game.island||game.island.title)return;const 
  {const d=game.P.inv.indexOf('dock');if(d>=0&&(game.civic.dock!==null||roleOf(myId())!=='mayor')){game.P.inv[d]=null;if(game.P.eq==='dock')equip(null)}}
  {const i=game.P.inv.indexOf('vilhome');if(i>=0&&(!isIslander()||!houseFor())){game.P.inv[i]=null;if(game.P.eq==='vilhome')equip(null)}}/* everyone who lives here has a house */
  {const i=game.P.inv.indexOf('vilshop');if(i>=0&&(!isIslander()||!shopFor())){game.P.inv[i]=null;if(game.P.eq==='vilshop')equip(null)}}
- {const i=game.P.inv.indexOf('bank');if(i>=0&&((game.civic.npc&&game.civic.npc.bank)||roleOf(myId())!=='mayor')){game.P.inv[i]=null;if(game.P.eq==='bank')equip(null)}}
+ for(const b of['bank','shelter']){const i=game.P.inv.indexOf(b);if(i>=0&&((game.civic.npc&&game.civic.npc[b])||roleOf(myId())!=='mayor')){game.P.inv[i]=null;if(game.P.eq===b)equip(null)}}
  if(!isIslander())for(const q of PERMITS){const k=game.P.inv.indexOf(q.k);if(k>=0){game.P.inv[k]=null;if(game.P.eq===q.k)equip(null)}}/* permits are for islanders */
  store.set('th_player',game.P)}
 export function addTownhall(t: any,pop: boolean){game.mapV++;const g=townhallMesh(false);g.position.set(t.x,groundY(t.x,t.z),t.z);g.rotation.y=t.rot||0;islandG.add(g);
@@ -109,7 +111,7 @@ $('#mTown').addEventListener('click',e=>{{const p=(e.target as Element).closest<
  {const b=(e.target as Element).closest<HTMLElement>('[data-take]');if(b&&b.dataset.take==='dock'){if(roleOf(myId())!=='mayor'||game.civic.dock!==null||game.P.inv.includes('dock'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}game.P.inv[j]='dock';grantItem(null,j);renderCons();return}}
  const b=(e.target as Element).closest<HTMLElement>('[data-take]');if(b&&b.dataset.take==='npchome'){if(roleOf(myId())!=='mayor'||(game.civic.npc&&game.civic.npc.thomas)||game.P.inv.includes('npchome'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}game.P.inv[j]='npchome';grantItem(null,j);renderCons();return}
  if(b&&b.dataset.take!.startsWith('shop:')){game.P.shopFor=b.dataset.take!.slice(5);if(game.P.inv.includes('vilshop')){store.set('th_player',game.P);renderCons();return}const j=freeSlot();if(j<0){toast('Your pockets are full');return}game.P.inv[j]='vilshop';grantItem(null,j);renderCons();return}
- if(b&&b.dataset.take==='bank'){if(roleOf(myId())!=='mayor'||(game.civic.npc&&game.civic.npc.bank)||game.P.inv.includes('bank'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}game.P.inv[j]='bank';grantItem(null,j);renderCons();return}
+ if(b&&isPublic(b.dataset.take)){const q=b.dataset.take;if(roleOf(myId())!=='mayor'||(game.civic.npc&&game.civic.npc[q])||game.P.inv.includes(q))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}game.P.inv[j]=q;grantItem(null,j);renderCons();return}
  if(b&&OBJ_OF(b.dataset.take)){const k=b.dataset.take!;if(game.P.inv.includes(k))return;if((game.civic.objs||[]).length>=OBJ_MAX){toast('This island has all the decorations it can hold');return}const j=freeSlot();if(j<0){toast('Your pockets are full');return}game.P.inv[j]=k;grantItem(null,j);renderCons();return}
  if(b&&b.dataset.take==='house'){if(!houseOk()||game.P.inv.includes('house'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}
   game.P.inv[j]='house';srv({t:'house_take'});grantItem(null,j);renderCons();return}/* one house each: the server holds you to it */

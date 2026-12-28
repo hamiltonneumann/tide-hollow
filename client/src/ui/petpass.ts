@@ -16,7 +16,7 @@ import { closeModals, openModal } from './modals';
 import { openMine, passScene, PS, spins } from './passport';
 
 const at = (id: string) => document.getElementById(id)!;
-let pet: Animal | null = null, free: () => void = () => {}, wired = false, w = 0, h = 0, tall = 0;
+let pet: Animal | null = null, free: () => void = () => {}, lodge: (() => boolean) | null = null, wired = false, w = 0, h = 0, tall = 0;
 /** How far off the camera has to be to fit it in from any side, and how tall it is. */
 let far = 3, high = 1;
 
@@ -24,6 +24,7 @@ function wire(): void {
   if (wired) return; wired = true; const pic = at('ppPhoto'), me = at('ppMe'); spins(pic);
   me.addEventListener('pointerdown', e => e.stopPropagation()); // or the picture takes the finger to spin the animal round
   me.onclick = at('ppBack').onclick = () => openMine();
+  at('ppBoard').onclick = () => { if (lodge?.()) closeModals(); };
   onHold(at('ppFree') as HTMLButtonElement, () => { closeModals(); free(); }, () => toast('Hold it down to release your pet'));
 }
 /** A Packer's bag: which one it has, and the backpacks you have with you that it can carry instead. */
@@ -34,9 +35,9 @@ function bagRow(p: Pet): void {
   const mine = [...new Set(P.inv)].map(packByItem).filter(d => d && canCarry(p.r, d) && d.worn !== b).sort((x, y) => y!.slots - x!.slots).slice(0, 2);
   for (const d of mine) button(`Give it your ${d!.name.toLowerCase()}`, ICON[d!.item] + '<i>+</i>', () => givePack(P.inv.indexOf(d!.item)));
 }
-/** Opens it. `release` is what happens once Release Pet has been held down. */
-export function openPetPass(p: Pet, release: () => void): void {
-  passScene(); wire(); free = release; tall = document.querySelector<HTMLElement>('#mPass .card.pass')!.offsetHeight || tall;
+/** Opens it. `release` is what happens once Release Pet has been held down, and `board` sends it to the animal shelter, if the island has one. */
+export function openPetPass(p: Pet, release: () => void, board: (() => boolean) | null): void {
+  passScene(); wire(); free = release; lodge = board; at('ppBoard').classList.toggle('hide', !board); tall = document.querySelector<HTMLElement>('#mPass .card.pass')!.offsetHeight || tall;
   if (pet) dropAnimal(pet); pet = makeAnimal(p.k, p.c); dress(pet, p.j, bagOn(p) || ''); const box = new THREE.Box3().setFromObject(pet.g), size = box.getSize(new THREE.Vector3());
   high = box.max.y; far = Math.hypot(size.x, size.y, size.z) / 2 / Math.sin(Math.PI / 12); PS.scene.add(pet.g); PS.yaw = .55; PS.drag = null;
   at('ppName').textContent = p.n; at('ppKind').textContent = speciesOf(p.k)!.n; const r = at('ppRare'); r.textContent = rareName(p.r); r.dataset.r = String(p.r);

@@ -17,6 +17,7 @@ import { updateFade } from './seethrough';
 import { crewCam } from '../world/crew';
 import { AREA } from '../area/state';
 import { closeIn } from './talkcam';
+import { penCam } from './pencam';
 
 
 export const sm=(t: number)=>t*t*(3-2*t),V2=new THREE.Vector3();
@@ -25,7 +26,7 @@ export const CL=new THREE.Vector3(),camT=new THREE.Vector3(),camL=new THREE.Vect
 /** The shot, and after a cutscene a glide from its last picture to the game's own view. */
 export function updateCam(dt: number){aimCam(dt);const g=view.glide;if(!g||view.film)return;if(game.mode!=='play'||(g.t+=dt)>(g.len||1.4)){view.glide=null;return}
  const k=sm(g.t/(g.len||1.4)),c=stage.cam;c.position.lerpVectors(g.p,camT,k);QM.copy(c.quaternion);c.quaternion.slerpQuaternions(g.q,QM,k)}
-function aimCam(dt: number){updateFade(dt);{const on=!!game.indoor&&game.mode==='play'&&!!game.me&&(game.P.eq==='camera'&&game.me.c.camT>2.1||!!game.me.sit&&!(game.hall&&game.hall.phase==='meet')&&camInRoom()||closeIn()&&camInRoom());/* only once you look through the lens, sit down or talk to somebody (the seated camera sees all around), and only once the camera is inside the room: while it glides down to your seat it would otherwise see the ceiling from outside */for(const g of[game.roomG,game.hallG,game.shopG])if(g&&g.userData.shut)g.userData.shut.visible=on&&g.parent&&(g===(game.RM===HALLR?game.hallG:game.RM===SHOPR?game.shopG:game.roomG))}{const sh=!game.indoor;if(stage.sun.castShadow!==sh)stage.sun.castShadow=sh}/* no sun shadows inside homes (hamilton: glitchy) */camPrev=camMode;camMode='';if(game.indoor&&game.me&&game.mode==='play'&&game.P.eq!=='camera'&&!(game.hall&&game.hall.phase==='meet')){indoorCam(dt);return}if(game.me&&game.me.sit&&game.mode==='play'&&game.P.eq!=='camera'&&!(game.hall&&game.hall.phase==='meet')){seatCam(dt);return}
+function aimCam(dt: number){updateFade(dt);{const on=!!game.indoor&&game.mode==='play'&&!!game.me&&(game.P.eq==='camera'&&game.me.c.camT>2.1||!!game.me.sit&&!(game.hall&&game.hall.phase==='meet')&&camInRoom()||(closeIn()||!!view.pen)&&camInRoom());/* only once you look through the lens, sit down or talk to somebody (the seated camera sees all around), and only once the camera is inside the room: while it glides down to your seat it would otherwise see the ceiling from outside */for(const g of[game.roomG,game.hallG,game.shopG])if(g&&g.userData.shut)g.userData.shut.visible=on&&g.parent&&(g===(game.RM===HALLR?game.hallG:game.RM===SHOPR?game.shopG:game.roomG))}{const sh=!game.indoor;if(stage.sun.castShadow!==sh)stage.sun.castShadow=sh}/* no sun shadows inside homes (hamilton: glitchy) */camPrev=camMode;camMode='';if(game.indoor&&game.me&&game.mode==='play'&&game.P.eq!=='camera'&&!(game.hall&&game.hall.phase==='meet')){indoorCam(dt);return}if(game.me&&game.me.sit&&game.mode==='play'&&game.P.eq!=='camera'&&!(game.hall&&game.hall.phase==='meet')){seatCam(dt);return}
  if(stage.cam.view&&stage.cam.view.enabled)stage.cam.clearViewOffset();/* the title and the talk shots (talkcam.ts) slide the picture aside; undo it after */
  if(!Number.isFinite(stage.cam.position.x+stage.cam.position.y+stage.cam.position.z))stage.cam.position.set(0,30,58);/* never let a bad number blank the screen for good */
  if(game.mode==='maker'){if(view.maker)view.maker(stage.cam,dt);return}
@@ -100,7 +101,7 @@ export function indoorCam(dt: number){camMode='in';const sit=!!game.me!.sit,snap
  SEAT.k=snap?(sit?1:0):clamp(SEAT.k+(sit?dt/1.1:-dt/.9),0,1);roomShot(camT,camL);
  if(SEAT.k>0){seatShot(RT,RL);const e=sm(SEAT.k);camT.lerp(RT,e);camL.lerp(RL,e)}
  const g=snap?1:1-Math.exp(-dt*7);stage.cam.position.lerp(camT,g);if(snap)CL.copy(camL);else CL.lerp(camL,g);view.camSnap=false;stage.cam.lookAt(CL);
- if(Math.abs(stage.cam.fov-view.baseFov)>.01){stage.cam.fov=view.baseFov;stage.cam.updateProjectionMatrix()}if(stage.cam.view&&stage.cam.view.enabled)stage.cam.clearViewOffset()}
+ if(Math.abs(stage.cam.fov-view.baseFov)>.01){stage.cam.fov=view.baseFov;stage.cam.updateProjectionMatrix()}if(stage.cam.view&&stage.cam.view.enabled)stage.cam.clearViewOffset();penCam(stage.cam,camT,camL,dt)}
 /** Seated outdoors (a bench by the path): ease in from wherever the camera was. */
 export function seatCam(dt: number){camMode='seat';seatShot(camT,camL);if(camPrev!=='seat')syncLook(camL);SEAT.k=1;
  stage.cam.position.lerp(camT,view.camSnap?1:1-Math.exp(-dt*3.5));view.camSnap=false;CL.lerp(camL,1-Math.exp(-dt*4));stage.cam.lookAt(CL);
