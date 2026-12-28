@@ -2,7 +2,7 @@
 import type * as THREE from 'three';
 import type { Villager, Trade, ShopLook } from './villagers';
 import type { Painted } from './painted';
-import type { Met, Pet } from './wild';
+import type { Met, Pet, Stalls } from './wild';
 
 /** A built character: the scene group, rig, parts and per-frame animation state (entities/character.ts buildChar).
  *  It carries many animation fields set from several modules, so only the common ones are named. */
@@ -56,6 +56,8 @@ export interface Kit {
   packInv?: (string | null)[] | null;
   /** The backpack you gave your pet on this island (a Packer), as `pack` names them. What's in its bag is at the end of `inv`. */
   petBag?: string | null;
+  /** This island has an animal shelter. Kept here because an area doesn't know what's been built at home. */
+  shelter?: boolean | null;
   eq?: string | null;
   metThomas?: boolean;
   gotKit?: boolean;
@@ -142,6 +144,8 @@ export interface Profile extends Kit {
   /** The animal that follows you, on every island, and how far you've got with today's wild ones (core/wild.ts). */
   pet?: Pet | null;
   met?: Met;
+  /** Your animals in the shelter's stalls. Like `pet`, they're yours on every island (core/wild.ts). */
+  boarded?: Stalls;
   /** lifetime totals over all your islands (core/deeds.ts) */
   life?: Record<string, number>;
 }

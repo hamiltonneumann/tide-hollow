@@ -30,15 +30,15 @@ import { bulge, dress, wears } from './petgear';
 import { carrying, fetchLook, fetchTick, fetchWorld, type Runner } from './fetch';
 import { inTalk } from '../camera/talkcam';
 import { downFor, faintClock, freshPet, heartsTick, petFight, revive } from './petfight';
-import { bagOn, does, fed, herd, JOB_NAME, petName, rareName, scareAt, SHY, speciesOf, tidyMet, tidyPet, TRUST, wildHere, type Food, type Kind, type Met, type Pet, type Species, type Wild } from '../core/wild';
+import { BOARD, bagOn, does, fed, freeStall, herd, JOB_NAME, petName, rareName, scareAt, SHY, speciesOf, tidyMet, tidyPet, tidyStalls, trade, TRUST, wildHere, type Food, type Kind, type Met, type Pet, type Species, type Stalls, type Wild } from '../core/wild';
 
 const P = () => game.P as any, save = () => store.set('th_player', game.P);
 export const myPet = (): Pet | null => P().pet || null;
 const today = (): number => dayOf(Date.now());
 const met = (): Met => (P().met = tidyMet(P().met, today()));
 const turn = (a: number, b: number, k: number) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * Math.min(1, k);
-const call = (s: Species, x: number, z: number, up = 1) => { const v = sfxVol(x, z); sfx('critter', v, s.v * up * rr(.05)); };
-const love = (x: number, y: number, z: number, n = 9) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, r = .3 + Math.random() * .5; addPart(x + Math.cos(a) * r * .5, y + .3, z + Math.sin(a) * r * .5, Math.cos(a) * r, 1 + Math.random(), Math.sin(a) * r, .8 + Math.random() * .4, i % 3 ? '#ff8fc7' : '#ff5d6c', .9, true); } };
+export const call = (s: Species, x: number, z: number, up = 1) => { const v = sfxVol(x, z); sfx('critter', v, s.v * up * rr(.05)); };
+export const love = (x: number, y: number, z: number, n = 9) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, r = .3 + Math.random() * .5; addPart(x + Math.cos(a) * r * .5, y + .3, z + Math.sin(a) * r * .5, Math.cos(a) * r, 1 + Math.random(), Math.sin(a) * r, .8 + Math.random() * .4, i % 3 ? '#ff8fc7' : '#ff5d6c', .9, true); } };
 
 /* ---------- strangers ---------- */
 interface One { w: Wild; s: Species; a: Animal | null; x0: number; z0: number; pos: THREE.Vector3; yaw: number; st: 'idle' | 'walk' | 'run' | 'come' | 'eat'; t: number; to: number; tx: number; tz: number; h: number; hearts: THREE.Sprite | null; shown: number; quiet: number }
@@ -156,17 +156,19 @@ const setPet = (p: Pet | null) => { P().pet = p; save(); show(); };
 let box: HTMLElement | null = null;
 const el = <K extends keyof HTMLElementTagNameMap>(t: K, cls = '', text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(t); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 /** The one window all of this uses: a title, a line, a name to fill in, and two buttons. */
-function ask(title: string, text: string, name: string | null, no: [string, () => void] | null, yes: [string, (n: string) => void], rare?: Pet): void {
+function ask(title: string, text: string, name: string | null, no: [string, () => void] | null, yes: [string, (n: string) => void], rare?: Pet, /** a third way out, between the two */ or?: [string, () => void]): void {
   if (!box) { box = el('div', 'modal hide'); box.id = 'mPet'; document.getElementById('mShare')!.after(box); box.onclick = e => { if (e.target === box) closeModals(); }; }
   const c = el('div', 'card'), x = el('button', 'x', '×'), row = el('div', 'mercB'), a = el('button', 'btn ghost', no?.[0]), b = el('button', 'btn', yes[0]); x.setAttribute('aria-label', 'Close'); x.setAttribute('data-close', ''); a.type = b.type = x.type = 'button'; a.id = 'petNo'; b.id = 'petYes';
   let inp: HTMLInputElement | null = null; c.append(x, el('h2', '', title)); if (rare !== undefined) { const b = el('span', 'rareTag', rareName(rare.r) + ' ' + JOB_NAME[rare.j]); b.dataset.r = String(rare.r); c.append(b); } c.append(el('p', '', text));
   if (name !== null) { inp = el('input'); inp.type = 'text'; inp.id = 'petName'; inp.maxLength = 12; inp.value = name; inp.autocomplete = 'off'; inp.setAttribute('aria-label', 'Its name'); inp.onkeydown = e => { if (e.key === 'Enter') b.click(); }; c.append(inp); }
-  if (no) a.onclick = () => { closeModals(); no[1](); }; b.onclick = () => { closeModals(); yes[1](petName(inp?.value) || name || ''); }; if (no) row.append(a); row.append(b); c.append(row); box.replaceChildren(c); openModal('mPet');
+  if (no) a.onclick = () => { closeModals(); no[1](); }; b.onclick = () => { closeModals(); yes[1](petName(inp?.value) || name || ''); }; if (no) row.append(a); if (or) { b.classList.add('leaf'); const o = el('button', 'btn', or[0]); o.type = 'button'; o.id = 'petOr'; o.onclick = () => { closeModals(); or[1](); }; row.append(o); } row.append(b); c.append(row); box.replaceChildren(c); openModal('mPet');
 }
 /** It trusts you all the way. With nobody at your side it comes along; otherwise you choose, because you only ever have one. */
 function won(o: One): void {
   const n = o.s.n.toLowerCase(), had = myPet(); if (!had) { sfx('blip3', .9); return join(o, o.w.name); }
-  ask(`The ${n} wants to come with you`, `You can only travel with one animal. If you take the ${n}, ${had.n} goes back to the wild.`, null, [`Stay with ${had.n}`, () => { o.h = TRUST - 1; met().h[o.w.id] = o.h; save(); }], ['Take the ' + n, () => join(o, o.w.name)]);
+  const title = `The ${n} wants to come with you`, stay: [string, () => void] = [`Stay with ${had.n}`, () => { o.h = TRUST - 1; met().h[o.w.id] = o.h; save(); }], take = () => join(o, o.w.name);
+  if (hasShelter() && !downFor() && freeStall(stalls()) >= 0) return ask(title, `You can only travel with one animal. ${had.n} can board at the animal shelter, where you can visit, or go back to the wild for good.`, null, stay, ['Board ' + had.n, () => { if (boardPet()) take(); }], undefined, ['Release ' + had.n, take]);
+  ask(title, `You can only travel with one animal${hasShelter() && !downFor() ? ', and all ' + BOARD + ' stalls at the shelter are taken' : ''}. If you take the ${n}, ${had.n} goes back to the wild.`, null, stay, ['Take the ' + n, take]);
 }
 /** Seconds until a new friend first goes off to find something, so you see what it does. */
 const FIRST = 45;
@@ -179,7 +181,32 @@ function join(o: One, name: string): void {
 }
 /** The one that was yours trots off, and is gone in a puff. */
 function partWays(): void { const q = pals.get(myKey()); if (!q) return; puff(q.pos.x, q.pos.z, '#fff4dc', 12); dropAnimal(q.a); pals.delete(myKey()); }
-function goodbye(): void { const p = myPet(); if (!p) return; partWays(); freshPet(); setPet(null); toast(p.n + ' went back to the wild'); }
+export function release(): void { const p = myPet(); if (!p) return; partWays(); freshPet(); setPet(null); toast(p.n + ' went back to the wild'); }
+
+/* ---------- boarding at the animal shelter (hamilton 2026-12-27) ----------
+   One at your side and up to four in the stalls. They're yours and nobody else's, on every island, like the one that follows you; an island
+   needs a shelter for you to get at them. You can send one there from anywhere, but only fetch one by going in. */
+/** Does the island you're living on have one? */
+export const hasShelter = (): boolean => !!game.P.shelter && !AREA.test;
+/** Who's boarded, stall by stall. */
+export const stalls = (): Stalls => (P().boarded = Array.isArray(P().boarded) && P().boarded.length === BOARD ? P().boarded : tidyStalls(P().boarded));
+/** The two trade places. False if it can't be done now. */
+function change(i: number): boolean {
+  const had = myPet(); if (!had && !stalls()[i]) return false; if (had && downFor()) { toast(had.n + ' has fainted. Give it a fruit first'); return false; }
+  const r = trade(had, stalls(), i); partWays(); freshPet(); delete P().petGo; P().boarded = r.stalls; setPet(r.out); return true;
+}
+/** Yours goes to a stall: this one, or the first that's free. */
+export function boardPet(i = freeStall(stalls())): boolean {
+  const p = myPet(); if (!p || !hasShelter()) return false; if (i < 0 || stalls()[i]) { toast('Every stall at the shelter is taken'); return false; } if (!change(i)) return false; toast(p.n + ' is staying at the animal shelter'); return true;
+}
+/** The one in stall i comes along, from there, and whoever was with you takes its place. */
+export function takeOut(i: number, from: { x: number; z: number }): boolean {
+  const p = stalls()[i], had = myPet(); if (!p || !change(i)) return false; const a = makeAnimal(p.k, p.c), s = speciesOf(p.k)!; scene.add(a.g); a.hop = .7;
+  pals.set(myKey(), { p, key: keyOf(p), a, s, pos: new THREE.Vector3(from.x, groundY(from.x, from.z), from.z), yaw: 0, still: 0, on: false, ox: game.me!.pos.x, oz: game.me!.pos.z, rest: 0, by: false }); love(from.x, groundY(from.x, from.z) + s.h, from.z); call(s, from.x, from.z, 1.15);
+  toast(had ? `${p.n} is coming with you, and ${had.n} is staying here` : p.n + ' is coming with you'); return true;
+}
+/** Lets go of the one in stall i, for good. */
+export function releaseBoarded(i: number): void { const p = stalls()[i]; if (!p) return; stalls()[i] = null; save(); toast(p.n + ' went back to the wild'); }
 
 /** Nobody brought it a fruit in time. */
 function lost(): void { const p = myPet(); if (!p) return; partWays(); freshPet(); setPet(null); toast(`${p.n} didn't wake up in time, and is gone for good.`); sfx('hurt', .6, .7); }
@@ -239,7 +266,7 @@ function petCard(): void {
   const p = myPet(); if (!p) return; const n = speciesOf(p.k)!.n.toLowerCase();
   if (downFor()) return ask(p.n + ' has fainted', `Give it a fruit in the next ${Math.ceil(downFor())} seconds and it wakes up. After that it's gone for good. Trees have fruit: shake one, then stand beside ${p.n}.`, null, null, ['OK', () => {}], p);
   if (p.nn) ask('Your ' + n, `${does(p)} What will you call it? Its name is for good, so choose well.`, p.n, null, ['That\'s the one', n => { christen(n); petCard(); }], p); // the window was closed before it had its name
-  else openPetPass(p, goodbye);
+  else openPetPass(p, release, hasShelter() ? () => boardPet() : null);
 }
 
 /* ---------- each frame ---------- */

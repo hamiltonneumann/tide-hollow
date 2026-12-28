@@ -9,7 +9,7 @@ import { OBJS, OBJ_MAX } from '../world/objects';
 import { isFlag } from '../core/flag';
 import { NET } from './room';
 import { folkAct, folkDay, mayBuild, shopLook, shopOwner } from '../core/villagers';
-import { myId, onWorld, roles, nameOfId, roleOf, npcInfo, isAdminMe } from '../town/roles';
+import { myId, onWorld, roles, nameOfId, roleOf, npcInfo, isAdminMe, isPublic } from '../town/roles';
 
 /* ---------- offline demo: plays the server's part, with the test friends voting ---------- */
 export function localSrv(o: any){if(!game.island)return;const me_=myId(),bc=(m: any)=>setTimeout(()=>{NET.on_?NET.on_(m):onWorld(m)},30),mem=(id: string)=>roles.members[id]||{id,name:nameOfId(id),role:'visitor',kicks:0,ready:false,house:null};
@@ -17,7 +17,7 @@ export function localSrv(o: any){if(!game.island)return;const me_=myId(),bc=(m: 
  if(o.t==='folk'){const h=JSON.parse(JSON.stringify({folk:game.civic.folk||{},folkDay:game.civic.folkDay,npc:game.civic.npc||{}})),now=Date.now(),civic=()=>bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,npc:h.npc});
   if(o.op==='day'){const r=folkDay(h,now);if(!r.changed)return;game.civic.folkDay=h.folkDay;bc({t:'folk',folk:h.folk});if(r.left.length)civic();for(const q of r.left)bc({t:'folk',op:'out',id:q.id,name:q.name,folk:h.folk});return}
   const r=folkAct(h,o,{pid:me_,islander:isIslander(),admin:isAdminMe(),now,hall:!!game.hall});if(!r)return;if(!r.all)game.civic.folk=h.folk;if(r.all)bc(r.all);if(r.me)bc(r.me);if(r.home)civic();setTimeout(saveLocalCivic,80);return}
- if(o.t==='npc_home'&&o.op!=='lift'&&(o.npc==='thomas'||o.npc==='bank'&&!!game.civic.th?roleOf(me_)==='mayor':isIslander()&&mayBuild(game.civic.folk,o.npc))&&npcInfo(o.npc)&&!(game.civic.npc||{})[o.npc]){bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,npc:{...(game.civic.npc||{}),[o.npc]:{x:Math.round(o.x),z:Math.round(o.z),rot:o.rot||0,...(shopOwner(o.npc)?{v:shopLook(o.v)}:{})}}});setTimeout(saveLocalCivic,80);return}
+ if(o.t==='npc_home'&&o.op!=='lift'&&(o.npc==='thomas'||isPublic(o.npc)&&!!game.civic.th?roleOf(me_)==='mayor':isIslander()&&mayBuild(game.civic.folk,o.npc))&&npcInfo(o.npc)&&!(game.civic.npc||{})[o.npc]){bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,npc:{...(game.civic.npc||{}),[o.npc]:{x:Math.round(o.x),z:Math.round(o.z),rot:o.rot||0,...(shopOwner(o.npc)?{v:shopLook(o.v)}:{})}}});setTimeout(saveLocalCivic,80);return}
  if(o.t==='npc_home'&&o.op==='lift'&&roleOf(me_)==='mayor'&&(game.civic.npc||{})[o.npc]){const n={...game.civic.npc};delete n[o.npc];bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,npc:n});setTimeout(saveLocalCivic,80);return}
  if(o.t==='townhall'&&o.op==='lift'){if(roleOf(me_)==='mayor'&&game.civic.th)bc({t:'civic',th:null,thReady:true});setTimeout(saveLocalCivic,80);return}
  if(o.t==='flag'){if(isIslander()&&isFlag(o.flag))bc({t:'flag',flag:o.flag,by:me_});return}

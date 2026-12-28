@@ -1,5 +1,8 @@
 /* The player (phase 2 split from main.ts, code moved verbatim): making your character, moving, swimming, the action button. */
 import { atCounter, bankUI } from '../world/bank';
+import { shelterSpot } from '../world/shelter';
+import { shelterAct, shelterLabel } from '../ui/shelter';
+import { isPublic, npcInfo } from '../town/roles';
 import { atHallDoor } from '../world/townhall';
 import * as THREE from 'three';
 import { solidsNear } from '../world/nearby';
@@ -128,7 +131,7 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
  if(game.placing){updatePlacing();act.textContent=game.placing.ok?k+'put sign here':'Can\'t put a sign here';act.classList.remove('hide');return}
  if(!game.indoor&&!(isPermit(game.P.eq)&&!game.hp)){/* doors win over a chat (hamilton): no talking to Thomas by accident on the doorstep */
   if(game.townhall&&atHallDoor(game.me!.pos)){target=game.townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
-  const d=homeDoorNear();if(d){target={door:true,h:d};act.textContent=k+(d.shop?'enter '+d.lab.textContent:d.npc==='bank'?'enter the bank':'enter home');act.classList.remove('hide');return}}
+  const d=homeDoorNear();if(d){target={door:true,h:d};act.textContent=k+(d.shop?'enter '+d.lab.textContent:isPublic(d.npc)?'enter '+npcInfo(d.npc).what:'enter home');act.classList.remove('hide');return}}
  if(game.thomas&&!(game.thomas.flee>0)&&Math.hypot(game.thomas.pos.x-game.me!.pos.x,game.thomas.pos.z-game.me!.pos.z)<2.4){target=game.thomas;act.textContent=k+'talk to Thomas';act.classList.remove('hide');return}
  if(isPermit(game.P.eq)&&!game.hp){const q=PERMIT[game.P.eq!],c=pathCell(),st: any=permitAt(q,c);target={pathTile:true,nohit:true,c,has:!!st.has,why:st.why||''};act.textContent=st.has?k+(q.sh?'dig up':'remove'):st.why?st.why:k+(q.tr?'plant':'place');act.classList.toggle('hide',game.touchMode);return}/* phones tap the ground itself */
  if(game.townhall&&atHallDoor(game.me!.pos)){target=game.townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
@@ -136,10 +139,11 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
  if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me!.pos.x-(HALLR.x+HALL_EASEL.x-1),game.me!.pos.z-(HALLR.z+HALL_EASEL.z))<1.4){target={easel:true,nohit:true};act.textContent=k+'paint the flag';act.classList.remove('hide');return}
  if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me!.pos.x-(HALLR.x+HALL_DESK.x),game.me!.pos.z-(HALLR.z+HALL_DESK.z+1.2))<1.9){target={desk:true,nohit:true};act.textContent=k+'permit desk';act.classList.remove('hide');return}
  if(atCounter()&&!game.me!.sit){target={bank:true,nohit:true};act.textContent=k+'see your achievements';act.classList.remove('hide');return}
+ if(!game.me!.sit){const n=shelterSpot(),t=n===null?'':shelterLabel(n);if(t){target={stall:n,nohit:true};act.textContent=k+t;act.classList.remove('hide');return}}
  if(game.me!.sit){target={stand:true,nohit:true};act.textContent=k+(game.me!.sit.lie?'get up':'stand up');act.classList.remove('hide');return}
  {const p=seatNear();if(p){target={seat:p,nohit:true};act.textContent=k+(p.lie?'lie down':'sit down');act.classList.remove('hide');return}}
  if(game.indoor){target=null;act.classList.add('hide');return}
- {const d=homeDoorNear();if(d){target={door:true,h:d};act.textContent=k+(d.npc==='bank'?'enter the bank':'enter home');act.classList.remove('hide');return}}
+ {const d=homeDoorNear();if(d){target={door:true,h:d};act.textContent=k+(isPublic(d.npc)?'enter '+npcInfo(d.npc).what:'enter home');act.classList.remove('hide');return}}
  if(mailbox&&!mailbox.off&&Math.hypot(mailbox.x-game.me!.pos.x,mailbox.z-game.me!.pos.z)<2.3){target=mailbox;act.textContent=k+'check mail';act.classList.remove('hide');return}
  if(found){reach();return}
  {const w=wildNear();if(w){target={wild:w,nohit:true};act.textContent=k+wildLabel(w);act.classList.remove('hide');return}}
@@ -152,7 +156,7 @@ export function shakeTree(t: any){t.shake=.6}
 export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;if(missionOn()){talkThomas();return}if(game.hall)return;if(game.hp){hpConfirm();return}if(game.mapOpen){closeMap();return}if(riding()){rideAct();return}
  if(target&&target.revive){revive();return}/* first of all, even with enemies about: there isn't long */
  if(ghostWhack())return;
- if(swordAction(!!(target&&(target.area||target.find||target.dig||target.vil||target.wild||!target.nohit&&!target.sign&&(target.cat||target.door||target.townhall||target.mail||target.seat||target.stand||target.board||target.desk||target.bank)))))return;/* sword out: the action button swings it */
+ if(swordAction(!!(target&&(target.area||target.find||target.dig||target.vil||target.wild||!target.nohit&&!target.sign&&(target.cat||target.door||target.townhall||target.mail||target.seat||target.stand||target.board||target.desk||target.bank||target.stall!==undefined)))))return;/* sword out: the action button swings it */
  if(target&&target.find){pickFindUp(target.find);return}
  if(target&&target.dig){digHere();return}
  if(target&&target.area){areaAct(target);return}
@@ -167,11 +171,12 @@ export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;i
  if(target&&target.townhall){enterHome(game.townhall);return}
  if(target&&target.desk){openTown();return}
  if(target&&target.bank){bankUI.open();return}
+ if(target&&target.stall!==undefined){shelterAct(target.stall);return}
  if(target&&target.easel){openFlag();return}
  if(target&&target.board){openBoard();return}
  if(target&&target.stand){standUp();return}
  if(target&&target.seat){sitAt(target.seat);return}
- if(target&&target.door){if(target.h.shop||target.h.npc==='bank')enterHome(target.h);else askEnter(target.h);return}
+ if(target&&target.door){if(target.h.shop||isPublic(target.h.npc))enterHome(target.h);else askEnter(target.h);return}
  if(target&&target.pathTile){permitAct(PERMIT[game.P.eq!],target.c,target.has?'remove':'add');return}/* (Thomas has a .path of his own: his walking route) */
  if(target&&target.cat){talkThomas();return}
  if(game.placing){if(!game.placing.ok){toast('Can\'t put a sign there');return}game.signEdit={x:game.placing.x,z:game.placing.z,rot:game.placing.rot};openSignText('');return}
