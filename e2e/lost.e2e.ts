@@ -26,7 +26,7 @@ test('what you drop when knocked out waits for you, until you are knocked out ag
   await D(page, (D) => { for (const f of D.foes) f.o.see = 0; });
 
   // walking up to it isn't enough
-  const beside = () => D(page, (D) => { const m = D.game.me, l = D.game.P.lost; m.pos.x = l.x + 1.3; m.pos.z = l.z; m.yaw = -Math.PI / 2; D.ME.en = 100; D.ME.stun = 0; D.t0 = D.game.T; });
+  const beside = () => D(page, (D) => { const m = D.game.me, l = D.game.P.lost; if (!l) return; /* on a slow machine the last blow can land after we looked, and then it's gone already */ m.pos.x = l.x + 1.3; m.pos.z = l.z; m.yaw = -Math.PI / 2; D.ME.en = 100; D.ME.stun = 0; D.t0 = D.game.T; });
   await beside(); await step(page, `return D.game.T > D.t0 + .5`); expect(await D(page, (D) => [D.game.P.lost.coins, D.game.P.coins])).toEqual([25, 26]);
   // a blow from your weapon each gives back a share, and how many it has taken is remembered
   const hits = (n: number, how: string) => step(page, `const l = D.game.P.lost; if (!l || (l.hits | 0) >= ${n}) return true; D.ME.en = 100; ${how}`);
