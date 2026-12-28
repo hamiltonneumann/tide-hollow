@@ -6,7 +6,19 @@ test('Level rewards: emotes, cape, trail, fireworks, gold name and a statue', as
   test.setTimeout(900_000);
   const { page, errors } = await player(browser, 'Goldie'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
   // before level 5 the new emotes wait
-  await page.click('#bChat'); await expect(page.locator('[data-em=cheer]')).toBeDisabled(); await expect(page.locator('[data-em=cheer]')).toContainText('Level 5'); await page.click('#chatX');
+  await page.click('#bChat'); await expect(page.locator('[data-em=cheer]')).toBeDisabled(); await expect(page.locator('[data-em=cheer]')).toContainText('Level 5');
+  // every name (and the level a locked one waits for) stays inside its own button, on every size of phone
+  for (const [w, h] of [[874, 402], [667, 375], [568, 320], [844, 390]]) {
+    await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(250); await page.screenshot({ path: `test-results/emotes-${w}.png` });
+    expect(await page.locator('#emotes').evaluate(e => [...e.querySelectorAll('.ccard')].flatMap(c => { const r = c.getBoundingClientRect(); return [...c.querySelectorAll('b,small')].filter(t => { const g = document.createRange(); g.selectNodeContents(t); const q = g.getBoundingClientRect(); return q.left < r.left + 2 || q.right > r.right - 2; }).map(t => t.textContent); }))).toEqual([]);
+    expect(await page.locator('#emotes').evaluate(e => new Set([...e.children].map(c => (c as HTMLElement).offsetTop)).size)).toBe(1);
+  }
+  // a tap outside closes it, and does nothing else; a tap inside leaves it open
+  await page.mouse.click(440, 100); await expect(page.locator('#chatBar')).toBeVisible();
+  await page.evaluate(() => { (window as any).got = 0; document.querySelector('#c')!.addEventListener('pointerdown', () => { (window as any).got++; }); });
+  await page.mouse.click(600, 330); await expect(page.locator('#chatBar')).toBeHidden(); expect(await page.evaluate(() => (window as any).got)).toBe(0);
+  // the button in the corner still opens and closes it
+  await page.click('#bChat'); await expect(page.locator('#chatBar')).toBeVisible(); await page.click('#bChat'); await expect(page.locator('#chatBar')).toBeHidden();
   // reaching level 10 says so, and takes you to your cape
   // (in one go: the words are only up for four seconds, and a slow machine takes that long over a screenshot)
   await D(page, (D) => { D.game.P.level = 10; D.game.P.xp = 0; D.gainXP(700); }); await page.screenshot({ path: 'test-results/reward-moment.png' });
