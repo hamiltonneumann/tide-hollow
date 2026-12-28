@@ -75,10 +75,13 @@ export const KNOW_TRADE = 3, KNOW_RARE = 5;
 export function skillOf(id: string, isle: string): Skill { let u = num('r' + isle + id) / 2 ** 32, r = 0; while (r < SKILL_ODDS.length - 1 && (u -= SKILL_ODDS[r]) >= 0) r++; return { t: TRADES[num('s' + isle + id) % TRADES.length], r }; }
 /** How much of it is known, from their hearts. */
 export const known = (q: { h: number; top?: number }): { trade: boolean; rare: boolean } => { const h = Math.max(q.h, q.top || 0); return { trade: h >= KNOW_TRADE, rare: h >= KNOW_RARE }; };
-/** Their specialty in a box, with a small star in the colour of their rarity once that's known, or '' while it's all a secret (hamilton: nothing else tells the player). */
-export const skillBox = (s: Skill, q: { h: number; top?: number }): string => { const k = known(q), n = JOB_NAME[s.t]; return k.trade ? `<span class="skill" role="img" aria-label="${k.rare ? RARITY[s.r].n + ' ' + n.toLowerCase() : n}"${k.rare ? ` data-star="${s.r}"` : ''}>${n}${k.rare ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500l2.900 6.100 6.600.900-4.800 4.600 1.200 6.700L12 17.600l-5.900 3.200 1.200-6.700L2.500 9.500l6.600-.900z" fill="${RARITY[s.r].c}" stroke="#3a2342" stroke-width="2.400" stroke-linejoin="round"/></svg>` : ''}</span>` : ''; };
-/** How good their shop is: nobody shows all they can do until you're close friends. */
-export const shopRank = (v: Villager): number => v.sk && known(v).rare ? v.sk.r : 0;
+/** The stars you've seen so far: one for a Common, four for a Legendary. The first comes with their trade, the second a heart later, the rest at KNOW_RARE. */
+export const starsOf = (s: Skill, q: { h: number; top?: number }): number => { const k = known(q); return k.rare ? s.r + 1 : k.trade ? Math.min(s.r + 1, Math.max(q.h, q.top || 0) - KNOW_TRADE + 1) : 0; };
+const STAR = (on: boolean): string => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500l2.900 6.100 6.600.900-4.800 4.600 1.200 6.700L12 17.600l-5.900 3.200 1.200-6.700L2.500 9.500l6.600-.900z"${on ? ' fill="currentColor"' : ''}/></svg>`;
+/** Their specialty in a box, with blank stars that fill in as you become friends, or '' while it's all a secret (hamilton: nothing else tells the player). */
+export const skillBox = (s: Skill, q: { h: number; top?: number }): string => { const n = starsOf(s, q); return n ? `<span class="skill" role="img" data-stars="${n}" aria-label="${JOB_NAME[s.t]}, ${n} of ${RARITY.length} stars">${JOB_NAME[s.t]}<i>${RARITY.map((_, i) => STAR(i < n)).join('')}</i></span>` : ''; };
+/** How good their shop is: as good as the stars you've seen, so there's more in it as you become friends. */
+export const shopRank = (v: Villager): number => v.sk ? Math.max(0, starsOf(v.sk, v) - 1) : 0;
 /** Telling you, the first time. {job} is the trade. */
 export const TELL_TRADE = ['Can I tell you something? I\'m a _{job}_!', 'You know, I\'ve always been good at one thing. I\'m a _{job}_!'];
 export const TELL_RARE = ['I\'m still learning my trade, but you\'ll always get my best.', 'I don\'t like to boast, but I\'m better at my trade than most.', 'I\'ll let you in on a secret: there are very few as good at this as I am.', 'I\'ve never told anyone here, but where I come from, they call me a legend.'];

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { THEMES } from '../src/area/plans';
 import { FISH } from '../src/core/fish';
 import { signFor, SHOPS } from '../src/area/shops';
-import { known, shopRank, skillBox, skillOf, SKILL_ODDS, TELL_TRADE, type Trade, atHome, HOME_ODDS, mayBuild, SHOP_LOOKS, shopKey, shopLook, shopOwner, TRADES, WORK_LINES, dayOf, folkAct, folkDay, folkId, FOLK_ID, FOLK_MAX, HEARTS, HEARTS_IN, IDLE_DAYS, PERSON, likes, NOT_THAT, persOf, saysYes, tasteOf, TASTES, yesOdds, type FolkHome } from '../src/core/villagers';
+import { known, shopRank, skillBox, skillOf, SKILL_ODDS, starsOf, TELL_TRADE, type Trade, atHome, HOME_ODDS, mayBuild, SHOP_LOOKS, shopKey, shopLook, shopOwner, TRADES, WORK_LINES, dayOf, folkAct, folkDay, folkId, FOLK_ID, FOLK_MAX, HEARTS, HEARTS_IN, IDLE_DAYS, PERSON, likes, NOT_THAT, persOf, saysYes, tasteOf, TASTES, yesOdds, type FolkHome } from '../src/core/villagers';
 
 const now = Date.UTC(2026, 11, 24, 12), me = { pid: 'p_mayor', islander: true, admin: true, now }, guest = { pid: 'p_guest', islander: false, admin: false, now };
 const who = (n: number) => ({ id: folkId('area', 'npc' + n), name: 'Villager ' + n, app: { race: 'cat' }, s: 1 });
@@ -68,7 +68,8 @@ describe('villagers', () => {
   });
   it('lets you in on it as you become friends, and it stays known', () => {
     const h = home(1), v = h.folk![who(0).id]; v.sk = { t: 'cook', r: 2 }; v.h = v.top = 2; expect([skillBox(v.sk, v), shopRank(v)]).toEqual(['', 0]);
-    v.h = 3; expect(skillBox(v.sk, v)).toMatch(/"Cook">Cook</); expect(shopRank(v)).toBe(0); v.h = v.top = 5; expect(skillBox(v.sk, v)).toMatch(/"Rare cook" data-star="2">Cook</); expect(shopRank(v)).toBe(2);
+    v.h = 3; expect(skillBox(v.sk, v)).toContain('Cook, 1 of 4 stars'); expect(shopRank(v)).toBe(0); v.h = 4; expect([starsOf(v.sk, v), shopRank(v)]).toEqual([2, 1]); expect(starsOf({ t: 'cook', r: 0 }, v)).toBe(1);
+    v.h = v.top = 5; expect(skillBox(v.sk, v)).toContain('Cook, 3 of 4 stars'); expect([0, 1, 2, 3].map(r => starsOf({ t: 'cook', r }, v))).toEqual([1, 2, 3, 4]); expect(shopRank(v)).toBe(2);
     h.folkDay = dayOf(now); for (let i = 1; i <= IDLE_DAYS * 4; i++) folkDay(h, now + i * 864e5); expect(v.h).toBe(1); expect(known(v)).toEqual({ trade: true, rare: true });
   });
   it('can\'t be given a shop before you know what they\'re good at', () => { const h = home(1), v = h.folk![who(0).id], hall = { ...me, hall: true }; good(h, v.id, 'smith'); v.h = v.top = 2; expect(folkAct(h, { op: 'job', id: v.id, job: 'smith' }, hall)).toBe(null); expect(folkAct(h, { op: 'job', id: v.id, job: 'hall' }, hall)!.all.job).toBe('hall'); v.h = 3; expect(folkAct(h, { op: 'job', id: v.id, job: 'smith' }, hall)!.all.job).toBe('smith'); });
