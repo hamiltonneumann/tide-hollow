@@ -1,6 +1,6 @@
 // The camera shots a conversation is filmed in (hamilton 2026-12-26): a close-up first, and the camera never stops
 // moving. It cuts to another angle on its own rhythm, whatever the words are doing. Every shot leaves the same small gap
-// over their head. Whoever is talking stays on the left of the picture, so the words
+// over their head, and is loose enough to take in their hands (hamilton 2026-12-28). Whoever is talking stays on the left of the picture, so the words
 // have the right side to themselves. Plain numbers and no imports from the scene, so it can be tested on its own.
 
 /** Angles in radians, distances in metres for someone of the usual size. */
@@ -19,14 +19,16 @@ export interface Shot {
   both?: boolean;
 }
 export const SHOTS: Shot[] = [
-  { turn: .45, side: 0, dist: 3.2, up: .3, fov: 26, x: .26, hold: 7.5, push: .14, swing: -.2, rise: -.1 }, // the close-up
-  { turn: .57, side: 1, dist: 4.5, up: .95, fov: 29, x: .37, hold: 6.5, push: .06, swing: -.11, rise: -.15, both: true }, // over your shoulder
-  { turn: .7, side: 0, dist: 3.4, up: -.15, fov: 25, x: .25, hold: 7, push: .04, swing: -.36, rise: .12 }, // low, sliding past them
-  { turn: .12, side: 0, dist: 2.8, up: .08, fov: 25, x: .27, hold: 5.5, push: .1, swing: .14, rise: .05 }, // right up close
+  { turn: .45, side: 0, dist: 3.95, up: .3, fov: 26, x: .26, hold: 7.5, push: .14, swing: -.2, rise: -.1 }, // the close-up
+  { turn: .57, side: 1, dist: 4.7, up: .95, fov: 29, x: .37, hold: 6.5, push: .06, swing: -.11, rise: -.15, both: true }, // over your shoulder
+  { turn: .7, side: 0, dist: 3.9, up: -.15, fov: 25, x: .25, hold: 7, push: .04, swing: -.36, rise: .12 }, // low, sliding past them
+  { turn: .12, side: 0, dist: 3.9, up: .08, fov: 25, x: .27, hold: 5.5, push: .1, swing: .14, rise: .05 }, // nearly face to face
   { turn: 1.05, side: 0, dist: 4.4, up: .9, fov: 28, x: .27, hold: 8, push: .1, swing: -.36, rise: -.35 }, // from the side, further back
 ];
 /** The gap over their head, as a part of the picture's height: neither cropped nor sunk down the frame. */
 export const HEADROOM = .13;
+/** From the middle of the face down to the fingertips of hanging arms, for someone of the usual size: every shot reaches that far. */
+export const HANDS = .68;
 export interface P3 { x: number; y: number; z: number }
 export interface Framed { shot: Shot; /** which side of them it's on (1 or -1), and its direction from them */ side: number; a: number; dist: number; up: number; fov: number }
 
