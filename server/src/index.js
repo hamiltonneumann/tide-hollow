@@ -15,6 +15,7 @@ import { onPlot } from '../../client/src/core/plot.ts';
 import { statueLook } from '../../client/src/core/rewards.ts';
 import { isFlag } from '../../client/src/core/flag.ts';
 import { RECAST, madeFrom, recast } from '../../client/src/core/recast.ts'; // the creatures in the ready-made worlds
+import { tidyHome } from '../../client/src/core/homewares.ts'; // how a house is furnished
 import { everBuilt, tidyWins } from '../../client/src/core/unlocks.ts'; // which buildings are unlocked
 import { folkAct, folkDay, mayBuild, moveIntoShops, shopLook, shopOwner } from '../../client/src/core/villagers.ts'; // the rules for villagers, shared with the game
 /** Too close to the town hall (8 by 4 cells, whichever way it's turned) for a house's middle to be here. */
@@ -515,6 +516,11 @@ export class Island extends DurableObject {
         this.persist(p.id); this.others(null, { t: 'member', ...this.pubMember(p.id) });
         break;
       }
+      case 'room': { // how your own house is furnished, so whoever visits sees it too. What's unlocked is checked by the game
+        if (!m.h || !Array.isArray(m.h.put) || !['mayor', 'co_mayor', 'islander'].includes(this.roleOf(p.id))) return;
+        const cv = await this.loadCivic(), h = tidyHome(m.h); cv.rooms[p.id] = h; await this.ctx.storage.put('room:' + p.id, h); this.others(null, { t: 'room', id: p.id, h });
+        break;
+      }
       case 'house_lift': { // the shovel: you pick up your own house; it goes back to New Constructions (its look, and later its inside, are kept)
         const mm = this.members.get(p.id);
         if (!mm || !mm.house || !['mayor', 'co_mayor', 'islander'].includes(this.roleOf(p.id))) return;
@@ -566,7 +572,7 @@ export class Island extends DurableObject {
       case 'house_del': { // the mayor clears a vacant home (its owner is no longer an islander); they get a new one if they're voted back in
         const id = String(m.id || ''), mm = this.members.get(id);
         if (this.roleOf(p.id) !== 'mayor' || !mm || !mm.house || ['mayor', 'co_mayor', 'islander'].includes(this.roleOf(id))) return;
-        mm.house = null; mm.ready = false; mm.style = null; this.persist(id); this.log(p.id, 'house_del', id);
+        mm.house = null; mm.ready = false; mm.style = null; this.persist(id); this.log(p.id, 'house_del', id); delete (await this.loadCivic()).rooms[id]; await this.ctx.storage.delete('room:' + id); this.others(null, { t: 'room', id, h: null });
         this.others(null, { t: 'member', ...this.pubMember(id) });
         break;
       }
@@ -722,12 +728,13 @@ export class Island extends DurableObject {
       if (Array.isArray(c.paths)) for (const q of c.paths) ground[q[0] + ',' + q[1]] = 'path';
       const trees = { rm: (c.trees && Array.isArray(c.trees.rm)) ? c.trees.rm : [], add: (c.trees && Array.isArray(c.trees.add)) ? c.trees.add : [] };
       this.civic = { wins: tidyWins(c.wins), had: everBuilt(c.had, c), th: c.th || null, thReady: !!c.thReady, ground, trees, npc: (c.npc && typeof c.npc === 'object') ? c.npc : {}, notes: Array.isArray(c.notes) ? c.notes.slice(0, 12) : [], npcNoteAt: +c.npcNoteAt || 0, npcUsed: Array.isArray(c.npcUsed) ? c.npcUsed : [], objs: Array.isArray(c.objs) ? c.objs.slice(0, 60) : [], fence: (c.fence && typeof c.fence === 'object') ? c.fence : {}, folk: (c.folk && typeof c.folk === 'object') ? c.folk : {}, folkDay: +c.folkDay || 0, flag: isFlag(c.flag) ? c.flag : '' };
+      this.civic.rooms = Object.fromEntries([...await this.ctx.storage.list({ prefix: 'room:' })].map(([k, h]) => [k.slice(5), h])); // each furnished house has a key of its own, so none of it counts towards what one key can hold
       if ('dock' in c) this.civic.dock = c.dock; // absent = the starting dock; null = dug up; {x,z,rot} = moved
     }
     return this.civic;
   }
   // civic is saved in two keys: the small stuff, and the packed ground (a few hundred bytes instead of up to ~120 KB of "x,z":"path" pairs)
-  async saveCivic() { clearTimeout(this.civicT); this.civicT = null; const { ground, ...rest } = this.civic; await this.ctx.storage.put({ civic: rest, ground: packGround(ground) }); }
+  async saveCivic() { clearTimeout(this.civicT); this.civicT = null; const { ground, rooms: _, ...rest } = this.civic; await this.ctx.storage.put({ civic: rest, ground: packGround(ground) }); }
   // painting and planting happen in quick runs: write storage at most every 2 s instead of on every cell
   // at most one roll every 6 h per island (a miss tries again in 3 h): Thomas pins a line he hasn't used lately, keeping 2 of his own up at most
   async npcNote() {
@@ -743,7 +750,7 @@ export class Island extends DurableObject {
     this.saveCivicSoon(); this.others(null, { t: 'notes', notes: N });
   }
   saveCivicSoon() { if (this.civicT) return; this.civicT = setTimeout(() => { this.civicT = null; this.ctx.waitUntil(this.saveCivic()); }, 2000); }
-  civicPub(withAll = true) { const c = this.civic || { th: null, thReady: false, ground: {}, trees: { rm: [], add: [] }, npc: {} }; return withAll ? { wins: c.wins || [], had: c.had || [], th: c.th, thReady: c.thReady, gp: packGround(c.ground), trees: c.trees, npc: c.npc || {}, dock: c.dock, notes: c.notes || [], objs: c.objs || [], fence: c.fence || {}, folk: c.folk || {}, flag: c.flag || '' } : { th: c.th, thReady: c.thReady, npc: c.npc || {}, dock: c.dock, objs: c.objs || [], wins: c.wins || [], had: c.had || [] }; }
+  civicPub(withAll = true) { const c = this.civic || { th: null, thReady: false, ground: {}, trees: { rm: [], add: [] }, npc: {} }; return withAll ? { wins: c.wins || [], had: c.had || [], th: c.th, thReady: c.thReady, gp: packGround(c.ground), trees: c.trees, npc: c.npc || {}, dock: c.dock, notes: c.notes || [], objs: c.objs || [], fence: c.fence || {}, folk: c.folk || {}, flag: c.flag || '', rooms: c.rooms || {} } : { th: c.th, thReady: c.thReady, npc: c.npc || {}, dock: c.dock, objs: c.objs || [], wins: c.wins || [], had: c.had || [] }; }
   member(id) { let m = this.members.get(id); if (!m) { m = { name: this.nameOf(id) || '', role: 'visitor', kicks: 0, ready: false, house: null }; this.members.set(id, m); } if (id === this.island.owner) m.role = 'mayor'; return m; }
   nameOf(id) { for (const q of this.players.values()) if (q.id === id) return q.name; const m = this.members.get(id); return m && m.name; }
   pubMember(id) { const m = this.members.get(id) || {}; return { id, name: m.name || this.nameOf(id) || '', role: this.roleOf(id), kicks: m.kicks | 0, ready: !!m.ready, house: m.house || null, style: m.style || null }; }

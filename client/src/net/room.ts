@@ -1,4 +1,5 @@
 /* The room server connection (phase 2 split from main.ts, code moved verbatim): messages in and out. */
+import { tellHome } from '../world/homelayout';
 import * as THREE from 'three';
 import { checkHealth, apiCall, ApiError, roomUrl } from './http';
 import { store } from '../save/store';
@@ -165,7 +166,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
    for(const it of m.drops||[])addDrop(it);
    for(const q of m.boats||[])boatMsg(q);
    if(m.area){flagKept();makeMe();toSpawn();if(!sailIn(startPlay))startPlay();arrived();greet();return}/* an area: no town, no Thomas, straight in */
-   setRoles(m.owner,m.members);setCivic(m.civic||{});tellWins();
+   setRoles(m.owner,m.members);setCivic(m.civic||{});tellWins();tellHome();
    makeMe();if(m.intro_needed||!game.P.username){AREA.bySea=false;intro()}else{const back=()=>{toast('Back on '+is.name);startPlay()};toSpawn();if(!sailIn(back))back()}/* home from an adventure, you come in on the ship */arrived();
    const h=hostOf();if(h&&!h.you)setTimeout(()=>toast(h.name+' is hosting. Say hi!'),600);return}
   if(m.t==='pong'){this.ponged=true;out.answered(m.n);return}

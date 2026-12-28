@@ -1,10 +1,12 @@
 // Your furnished house as a list of pieces the room is built from, in the same form as the other rooms (NPC_ROOMS in rooms.ts).
 import * as THREE from 'three';
 import { game } from '../core/state';
-import { heightOf, starter, wareOf, type Home, type Put, type Size, type Ware } from '../core/homewares';
+import { heightOf, starter, tidyHome, wareOf, type Home, type Put, type Size, type Ware } from '../core/homewares';
 import { FURN } from '../render/furniture';
 import { propMesh } from '../area/props';
-import { myId } from '../town/roles';
+import { myId, srv } from '../town/roles';
+import { saveLocalCivic } from './permits';
+import { roomDecor, standUp } from './rooms';
 
 /** How your house is now: as you left it, or as every house starts. */
 export const myHome = (): Home => game.P.home || starter();
@@ -24,7 +26,14 @@ export function sizeOf(k: string): Size {
 export function pieceOf(p: Put, others: readonly Put[], roof?: string): [string, number, number, number, Record<string, unknown>] {
   const w = wareOf(p.k)!; return [w.m, p.x, p.z, p.r * Math.PI / 2, { ...made(w, p.c, roof), y: heightOf(p, others, sizeOf) }];
 }
-/** Your own house as you furnished it. Everybody else's has the bed and the chest, for now. */
-export function homeLayout(h: { roof?: string }): unknown[][] {
-  const own = h === game.houses[myId()], put = (own ? myHome() : starter()).put; return put.map((p, i) => pieceOf(p, wareOf(p.k)?.on === 'small' ? put : put.slice(0, i), h.roof));
+/** How this house is furnished: yours as you left it, anybody else's as the island heard it from them. */
+export function homeIn(h: unknown): Home { if (h === game.houses[myId()]) return myHome(); const id = Object.keys(game.houses).find(k => game.houses[k] === h), r = id && game.civic.rooms?.[id]; return r ? tidyHome(r) : starter(); }
+export function homeLayout(h: { roof?: string }): unknown[][] { const put = homeIn(h).put; return put.map((p, i) => pieceOf(p, wareOf(p.k)?.on === 'small' ? put : put.slice(0, i), h.roof)); }
+
+/** Tells the island how your house looks now, if it doesn't know yet (you may have done it up while you were offline). */
+export function tellHome(): void { const h = game.P.home; if (h && game.P.kitCode === game.island?.code && JSON.stringify(h) !== JSON.stringify(game.civic.rooms?.[myId()] || null)) srv({ t: 'room', h }); }
+/** Somebody did up their house. If you're standing in it, it changes around you. */
+export function roomSent(id: string, h: Home | null): void {
+  const all = game.civic.rooms ||= {}; if (h) all[id] = h; else delete all[id]; saveLocalCivic(); const at = game.indoor?.h; if (id === myId() || !at || at !== game.houses[id]) return;
+  if (game.me?.sit) standUp(); roomDecor(at);
 }

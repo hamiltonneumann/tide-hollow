@@ -10,7 +10,7 @@ import { gH, gW } from '../core/screen';
 import { cam, scene } from '../render/scene';
 import { view } from '../camera/view';
 import { ROOM } from '../world/terrain';
-import { myHome, sizeOf } from '../world/homelayout';
+import { myHome, sizeOf, tellHome } from '../world/homelayout';
 import { paper } from '../world/papers';
 import { decorObjs, roomDecor } from '../world/rooms';
 import { myId } from '../town/roles';
@@ -156,7 +156,7 @@ export function openDecorate(): void {
 }
 function shut(): void {
   if (!open) return; open = false; drag = null; sel = -1; if (mark) mark.visible = false; view.film = null; view.camSnap = true; cam.clearViewOffset(); game.paused = false; box!.classList.add('hide'); document.documentElement.classList.remove('decorating'); if (game.me) game.me.c.g.visible = true;
-  save('home', true); const me = game.me; if (me && own() && game.colliders.some(c => Math.hypot(c.x - me.pos.x, c.z - me.pos.z) < c.r + .3)) { me.pos.x = ROOM.x; me.pos.z = ROOM.z + 3.4; } // something stands where you were
+  save('home', true); tellHome(); const me = game.me; if (me && own() && game.colliders.some(c => Math.hypot(c.x - me.pos.x, c.z - me.pos.z) < c.r + .3)) { me.pos.x = ROOM.x; me.pos.z = ROOM.z + 3.4; } // something stands where you were
 }
 
 /* ---------- the button in your house ---------- */
