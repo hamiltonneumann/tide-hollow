@@ -251,9 +251,10 @@ test('co-op: friends board the ship, sail together and fight the same strangers;
   for (const p of [A.page, B.page]) expect(await p.evaluate(() => { const P = (window as any).thDebug.game.P; return [P.inv.filter((k: string) => k === 'cutlass').length, P.eq]; })).toEqual([1, 'cutlass']);
   // each finds their own seashell in the same spot, and weapons go away in the peaceful place and come back out after it
   const go = (p: Page, x: number, z: number) => p.evaluate(([x, z]) => { const m = (window as any).thDebug.game.me; m.pos.x = x; m.pos.z = z; }, [x, z]), mine = (p: Page) => p.evaluate(() => { const P = (window as any).thDebug.game.P; return [P.finds?.['t:shell'] || 0, P.eq || ''].join(); });
-  // about one run in twenty the seashell isn't offered, and nobody knows why yet: this says where they stood and what lay there
-  const stateOf = (p: Page) => p.evaluate(() => { const D = (window as any).thDebug, m = D.game.me; return JSON.stringify({ mode: D.game.mode, T: D.game.T, pos: m.pos, sit: !!m.sit, cl: !!m.cl, hp: D.game.P.hp, eq: D.game.P.eq, finds: D.findsNear?.(), foes: D.foes.map((f: any) => [f.pos.x, f.pos.z]) }); });
-  for (const p of [A.page, B.page]) { expect(await mine(p)).toBe('0,cutlass'); await go(p, -12, 0); await expect(p.locator('#act')).toContainText('pick up seashell').catch(async (e) => { console.log('no seashell:', await stateOf(p)); throw e; }); expect(await mine(p)).toBe('0,cutlass'); await p.keyboard.press('KeyE'); await expect.poll(() => mine(p)).toBe('1,cutlass'); await go(p, -12, -14); await expect.poll(() => mine(p)).toBe('1,'); await go(p, 0, 0); await expect.poll(() => mine(p)).toBe('1,cutlass'); }
+  // Treasures are set out once you're within 48 metres, with a look round every 14 frames or so. The ship can tie up further off than that, and nobody but this test
+  // jumps straight to one, so on GitHub's slowest machines (under a frame a second, with two games) it takes a while to be there
+  const slow = { timeout: 90_000 };
+  for (const p of [A.page, B.page]) { expect(await mine(p)).toBe('0,cutlass'); await go(p, -12, 0); await expect(p.locator('#act')).toContainText('pick up seashell', slow); expect(await mine(p)).toBe('0,cutlass'); await p.keyboard.press('KeyE'); await expect.poll(() => mine(p), slow).toBe('1,cutlass'); await go(p, -12, -14); await expect.poll(() => mine(p), slow).toBe('1,'); await go(p, 0, 0); await expect.poll(() => mine(p), slow).toBe('1,cutlass'); }
   const foesOf = (p: Page) => p.evaluate(() => (window as any).thDebug.foes.map((f: any) => [f.pos.x, f.pos.z, f.hp]));
   // B follows A's strangers: same places
   await expect(async () => {
