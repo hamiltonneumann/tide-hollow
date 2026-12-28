@@ -7,11 +7,13 @@ import { gW, gH } from '../core/screen';
 import { cam } from '../render/scene';
 import { AREA } from '../area/state';
 import type { AreaTarget } from '../area/play';
-import { places, loadPlaces, sailHome, travel, underWay } from '../area/explore';
+import { type AreaRow, places, loadPlaces, sailHome, travel, underWay } from '../area/explore';
 import { NET } from '../net/room';
 import { myId } from '../town/roles';
 import { closeModals } from '../ui/modals';
-import { ICON } from '../ui/icons';
+import { ICON, PADLOCK, WORLD_ICON } from '../ui/icons';
+import { worldOpen } from '../core/worldlocks';
+import { shownLv } from '../save/profile';
 import { answerRow, answers } from '../ui/answers';
 import { toast, V } from '../entities/critters';
 import { sfx } from '../audio/sound';
@@ -35,7 +37,7 @@ const aboard = (): boolean => !!game.me && onDeck(game.me.pos.x, game.me.pos.z);
 /** Stepping onto an island: nothing is known yet. */
 export function voyageReset(v: Voyage | null = null): void { trip = v; told = false; sailed.clear(); }
 export function sailMsg(m: any): void {
-  if (m.op === 'no') { toast(m.why === 'busy' ? 'Someone is already planning a trip' : 'Sam can\'t find that place any more'); void loadPlaces(); return; }
+  if (m.op === 'no') { toast(m.why === 'level' ? 'You need a higher level to sail there' : m.why === 'busy' ? 'Someone is already planning a trip' : 'Sam can\'t find that place any more'); void loadPlaces(); return; }
   if (m.op === 'go') { trip = null; stopDuel(); hush(); closeModals(); toast('Setting sail for ' + m.title + '!' + armCrew()); sailOff(() => { travel(m.area, '', true); if (!underWay()) backAshore(); }); return; }
   if (m.op === 'left') { trip = null; for (const id of m.who) sailed.add(id); toast(names(m.names) + ' set sail for ' + m.title); shipLeaves(); return; }
   const was = trip; trip = m.v;
@@ -48,10 +50,14 @@ const LINES = ['Ahoy! Where shall we sail?', 'The wind is just right. Pick a pla
 /** The places he'll take you, picked from beside him while he talks (hamilton 2026-12-27), and the way to stay where you are. */
 const picks = answers('sailList'), { list, none: stay } = picks, COLORS = ['alt', 'leaf', '', 'pink'];
 let listed = '';
-/** Every world but the one you're in. Out in a world, your own island comes first. */
+/** Its world's own icon. A locked one goes grey with a small padlock, so you can still see what's waiting. */
+const picture = (a: AreaRow): string => WORLD_ICON[a.k || ''] || ICON.map, shutPicture = (a: AreaRow): string => WORLD_ICON[a.k || ''] ? WORLD_ICON[a.k!] + PADLOCK : PADLOCK;
+const lv = (): number => shownLv(game.P.level);
+/** Every world but the one you're in, the ones you're not ready for with a padlock (core/worldlocks.ts). Out in a world, your own island comes first. */
 function showPlaces(): void {
   stay.ariaLabel = AREA.on ? 'Stay here' : 'Not now'; const home = AREA.on ? answerRow({ icon: ICON.house, title: game.island?.name || 'Your island', sub: 'Sail home. You keep all you\'ve found.', color: 'sun', cls: 'home', attrs: 'data-sail=""' }) : '';
-  const html = home + places().filter(a => !AREA.on || a.id !== AREA.id).map((a, i) => answerRow({ icon: ICON.map, title: a.name, sub: a.blurb, color: COLORS[i % COLORS.length], attrs: `data-sail="${esc(a.id)}"` })).join('') || '<p>No places on my map yet. Check back soon!</p>';
+  const html = home + places().filter(a => !AREA.on || a.id !== AREA.id).map((a, i) => worldOpen(a, lv()) ? answerRow({ icon: picture(a), title: a.name, sub: a.blurb, color: COLORS[i % COLORS.length], attrs: `data-sail="${esc(a.id)}"` })
+    : answerRow({ icon: shutPicture(a), title: a.name, sub: `Unlocks at level ${a.lv}`, cls: 'shut', attrs: `data-shut="${esc(a.id)}" aria-label="${esc(a.name)}, locked until level ${a.lv}"` })).join('') || '<p>No places on my map yet. Check back soon!</p>';
   if (html !== listed) list.innerHTML = listed = html; // the same again leaves it scrolled where it is
 }
 function ask(text: string): void { showPlaces(); samSay([{ text, pick: picks }]); void loadPlaces().then(showPlaces); }
@@ -71,7 +77,10 @@ export function samTarget(): AreaTarget | null {
   if (dueling()) return game.paused ? null : { area: true, nohit: true, label: 'attack', act: () => {} };
   return game.me && !game.me.sit && !game.indoor && !game.hp && samDist() < 2.6 ? { area: true, nohit: true, label: trip && trip.by === myId() ? 'set sail' : 'talk to Sailor Sam', act: talk } : null;
 }
-list.addEventListener('click', e => { const b = (e.target as Element).closest<HTMLElement>('[data-sail]'); if (!b || tooSoon()) return; hush(); if (!b.dataset.sail) sailHome(); else NET.send({ t: 'sail', op: 'call', area: b.dataset.sail }); });
+list.addEventListener('click', e => {
+  const no = (e.target as Element).closest<HTMLElement>('[data-shut]'), shut = no && places().find(a => a.id === no.dataset.shut); if (shut) { if (!tooSoon()) ask(`${shut.name} is too dangerous for you yet. Come back at level ${shut.lv}!`); return; }
+  const b = (e.target as Element).closest<HTMLElement>('[data-sail]'); if (!b || tooSoon()) return; hush(); if (!b.dataset.sail) sailHome(); else NET.send({ t: 'sail', op: 'call', area: b.dataset.sail });
+});
 stay.onclick = () => { if (!tooSoon()) hush(); };
 $('#sailGo').onclick = () => setSail();
 $('#sailOff').onclick = () => NET.send({ t: 'sail', op: 'off' });

@@ -5,7 +5,10 @@ import { tally } from '../save/life';
 import { Color } from 'three';
 import { game } from '../core/state';
 import { $ } from '../core/util';
+import { worldOpen } from '../core/worldlocks';
+import { shownLv } from '../save/profile';
 import { NET } from '../net/room';
+import { store } from '../save/store';
 import { DB } from '../save/db';
 import { openModal, closeModals } from '../ui/modals';
 import { toast } from '../entities/critters';
@@ -19,7 +22,7 @@ import { filming } from '../world/film';
 import { riding } from './boats';
 import { arrive, bigTitle } from './play';
 
-export interface AreaRow { id: string; name: string; blurb: string }
+export interface AreaRow { id: string; name: string; blurb: string; /** the level it opens at */ lv?: number; /** the ready-made world it came from, for its icon */ k?: string }
 let areas: AreaRow[] = [], maker = false;
 const post = async (path: string, body: object = {}) => NET.api(path, { token: NET.token, ...body });
 
@@ -41,7 +44,7 @@ const fade = (on: boolean) => { if (on) showLoad(hazy ? way : bound, hazy); else
 /** The loading screen takes the door's haze, or has the palms for anything else. */
 function hazeOf(col: string): void { hazy = col ? '#' + new Color(col).lerp(new Color('#ffffff'), .55).getHexString() : ''; }
 /** The trip is over, one way or another. */
-export function arrived(): void { if (going && AREA.on && voyage) tally('trips'); going = false; fade(false); if (AREA.on) arrive(); }
+export function arrived(): void { if (going && AREA.on && voyage) tally('trips'); going = false; fade(false); if (!AREA.on) return; if (!AREA.test && AREA.id && !(game.P.worlds || []).includes(AREA.id)) { game.P.worlds = [...(game.P.worlds || []), AREA.id]; store.set('th_player', game.P); } arrive(); }
 /** It never got there: back to where you were. */
 function stranded(): void { going = false; fade(false); AREA.bySea = false; if (filming()) backAshore(); }
 /** Off to an area ('' = home). Everyone from your island who goes there meets up in the same one. sea: aboard the ship. */
@@ -63,17 +66,18 @@ export function sailHome(): void {
   closeModals(); sailOff(() => { travel(''); if (!going) backAshore(); });
 }
 export function goThrough(to: string, haze = ''): void {
+  const a = areas.find(q => q.id === to); if (a && !AREA.test && !worldOpen(a, shownLv(game.P.level))) { toast(`${a.name} unlocks at level ${a.lv}`); return; }
   if (to === 'home') travel('', haze); else if (to) travel(to, haze); else toast('This way isn\'t open yet');
 }
 
 /* ---------- the places Sam knows, and the way home ---------- */
 export const places = (): AreaRow[] => areas;
-export async function loadPlaces(): Promise<void> { if (!NET.on) return; try { areas = await NET.api('/api/areas'); } catch { /* keep the last list */ } }
+export async function loadPlaces(): Promise<void> { if (!NET.on) return; try { areas = ((await NET.api('/api/areas')) as AreaRow[]).sort((a, b) => (a.lv || 0) - (b.lv || 0)); } catch { /* keep the last list */ } }
 /** The settings are opening: in an area they have the way home. */
 function homeRow(): void { const b = $('#setHome'); b.classList.toggle('hide', !AREA.on); b.textContent = AREA.test ? 'Back to the maker' : 'Sail home'; }
 async function checkMaker(): Promise<void> {
   maker = false; if (NET.on && NET.token) try { maker = !!(await post('/api/maker/me')).maker; } catch { /* not a maker */ }
-  $('#bMaker').classList.toggle('hide', !maker);
+  $('#bMaker').classList.toggle('hide', !maker); $('#cMaker').classList.toggle('hide', !maker);
 }
 /** Opening the title screen: is this account a maker? */
 export function titleShown(): void { fade(false); going = false; AREA.bySea = false; void checkMaker(); void loadPlaces(); }

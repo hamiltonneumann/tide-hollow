@@ -34,6 +34,7 @@ import { BEASTS, isBeast, partOf } from '../core/beasts';
 import { topAt } from '../area/perch';
 import { FALL } from '../area/walk';
 import { READY, readyDoc } from './worlds';
+import { MAX_WORLD_LV, worldLv } from '../core/worldlocks';
 import { KINDS, ENEMIES, STARTS, SIZES, sizeOf, reach, enlarge, coast, landlocked, newId, startDoc, tidyDoc, tidyObj, tidyFoe, tidyNpc, HIGHEST, FOLK_HP, packHeights, packKinds, packWater, zoneMax, type AreaDoc, type AreaFoe, type AreaNpc, type AreaObj, type AreaDoor, type AreaChest, type AreaZone } from '../area/doc';
 import { live, syncArea, npcApp, drawRim, restY } from '../area/build';
 import { LAYOUTS, THEMES, boxOf, makePlan, onMap, overlaps, type Layout, type Plan, type Theme } from '../area/plans';
@@ -824,7 +825,7 @@ async function bigger(n: number): Promise<void> {
 function areaPanel(b: HTMLElement): void {
   const d = doc(), clock = (v: number) => v < 0 ? 'Real time' : ((Math.floor(v / 60) + 11) % 12 + 1) + ':' + String(v % 60).padStart(2, '0') + (v < 720 ? ' am' : ' pm');
   b.append(text('Name', d.name, 28, v => { d.name = v || 'New area'; }, '', () => { commit(); topBar(); }), text('One line about it', d.blurb, 90, v => { d.blurb = v; }, 'A quiet wood with something hiding in it', commit)); sizePanel(b); edgePanel(b); allShops(KEEP, b);
-  b.append(toggle('On players\' Explore list', d.listed, v => { d.listed = v; commit(); }), toggle('Stop the clock', d.time >= 0, v => { d.time = v ? 720 : -1; commit(); side(); })); if (d.time >= 0) b.append(slider('Time of day', 0, 1430, 10, d.time, v => { d.time = v; }, commit, clock));
+  b.append(toggle('On players\' Explore list', d.listed, v => { d.listed = v; commit(); }), slider('Opens at level', 0, MAX_WORLD_LV, 1, worldLv(d), v => { d.lv = v; }, commit, v => v ? String(v) : 'Open to everyone'), toggle('Stop the clock', d.time >= 0, v => { d.time = v ? 720 : -1; commit(); side(); })); if (d.time >= 0) b.append(slider('Time of day', 0, 1430, 10, d.time, v => { d.time = v; }, commit, clock));
   b.append(choose('Weather', [['', 'Whatever it really is'], ['sunny', 'Sunny'], ['cloudy', 'Cloudy'], ['rain', 'Rain'], ['storm', 'Storm'], ['fog', 'Fog']], d.sky, v => { d.sky = v as AreaDoc['sky']; commit(); }), toggle('Always daylight while I build', S.lit, v => { S.lit = AREA.lit = v; }), toggle('Water glows at night', !!d.glow, v => { if (v) d.glow = true; else delete d.glow; commit(); if (v && S.lit) toast('Turn off "Always daylight while I build" and set a night time to see it'); }), counts());
   if (S.pub) { b.append(el('h4', '', 'Earlier versions'), el('p', '', 'Every time you publish, that version is kept (the last 10).'), button('Show them', async () => { try { const v: number[] = await api('versions', { id: S.id }), c = await ask('Bring back a version', 'It opens as your draft. Players keep what\'s live until you publish.', [...v.slice(0, 10).map(t => ({ t: new Date(t).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) })), { t: 'Cancel' }]); if (c >= 0 && c < Math.min(10, v.length)) { const r = await api('restore', { id: S.id, at: v[c] }); edit(S.id, S.rev, r.doc, S.pub); S.dirty = true; dirtyAt = performance.now(); topBar(); } } catch (e: any) { toast('Could not load them: ' + e.message); } })); }
 }

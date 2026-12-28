@@ -14,6 +14,7 @@ import { cam } from '../render/scene';
 import { animChar } from '../entities/character';
 import { NET } from '../net/room';
 import { tapSound } from '../audio/sound';
+import { joinIn } from '../entities/joinin';
 import { toggleEmotes, stopEmote, doReact, react } from '../entities/emotes';
 import { walkable } from '../world/grid';
 import { baseY } from '../entities/player';
@@ -105,7 +106,7 @@ export function hallBot(b: Member,dt: number){const a=game.hall!.at[b.id];if(!a)
  else{b.pos.x=a.x;b.pos.z=a.z;b.c.g.rotation.y=a.yaw;if(!a.stand&&(!b.c.emote||b.c.emote.k!=='sit'))b.c.emote={k:'sit',t:0,seat:a.seat}}
  b.c.g.visible=true;b.c.swim=false;b.pos.y=groundY(b.pos.x,b.pos.z)+(walksUp(b.id)?hallStepY():a.y||0);b.c.g.position.copy(b.pos);animChar(b.c,dt,moving,.8);return true}
 export function hallThomas(th: ThomasState,dt: number){const a=game.hall!.at.thomas;if(!a)return false;th.pos.x=a.x;th.pos.z=a.z;th.yaw=a.yaw;th.talk=0;th.mim=false;
- if(!th.c.emote||th.c.emote.k!=='sit')th.c.emote={k:'sit',t:0,seat:a.seat};th.pos.y=groundY(a.x,a.z);th.c.g.position.copy(th.pos);th.c.g.rotation.y=a.yaw;animChar(th.c,dt,false,.5);return true}
+ if(!th.c.emote||th.c.emote.k!=='sit')th.c.emote={k:'sit',t:0,seat:a.seat};th.pos.y=groundY(a.x,a.z);th.c.g.position.copy(th.pos);th.c.g.rotation.y=a.yaw;joinIn('thomas',th.c,th.pos,true);animChar(th.c,dt,false,.5);return true}
 export function updateHall(dt: number){if(!game.hall)return;game.hall.t+=dt;
  if(game.hall.phase==='count'){const n=Math.ceil(HALL_COUNT-(performance.now()-game.hall.t0)/1000);/* wall clock, so slow phones keep in step */if(n>0)$('#hallN').textContent=String(n);else enterMeeting();return}
  game.hall.talk=Math.max(0,game.hall.talk-dt);const k=Math.min(1,game.hall.talk*2);let i=0;/* heads bob while the speaker talks */

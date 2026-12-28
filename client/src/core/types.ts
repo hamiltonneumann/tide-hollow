@@ -61,6 +61,10 @@ export interface Kit {
   packInv?: (string | null)[] | null;
   /** The backpack you gave your pet on this island (a Packer), as `pack` names them. What's in its bag is at the end of `inv`. */
   petBag?: string | null;
+  /** What's in the chest in your house on this island (core/chest.ts). */
+  chest?: import('./chest').Chest | null;
+  /** How your house on this island is furnished (core/homewares.ts). None until you change something. */
+  home?: import('./homewares').Home | null;
   /** This island has an animal shelter. Kept here because an area doesn't know what's been built at home. */
   shelter?: boolean | null;
   eq?: string | null;
@@ -150,6 +154,10 @@ export interface Profile extends Kit {
   pet?: Pet | null;
   /** Has ever befriended an animal, whatever became of it (core/unlocks.ts). */
   tamed?: boolean;
+  /** How many animals you've befriended, the worlds you've been to, and the things for your house that have opened up. All for good (core/homewares.ts). */
+  petsMade?: number;
+  worlds?: string[];
+  wares?: string[];
   met?: Met;
   /** Your animals in the shelter's stalls. Like `pet`, they're yours on every island (core/wild.ts). */
   boarded?: Stalls;
@@ -204,6 +212,8 @@ export interface Civic {
   npc?: Record<string, any>;
   /** Kinds of building the island has ever had, and world bosses its people have beaten (core/unlocks.ts). */
   had?: string[];
+  /** How each islander's house is furnished, by their id (core/homewares.ts). */
+  rooms?: Record<string, import('./homewares').Home | null>;
   wins?: string[];
   dock?: any;
   notes?: any[];

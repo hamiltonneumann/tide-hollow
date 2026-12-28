@@ -8,11 +8,11 @@ test('Perks: knock down, survive, roll, strike first and find treasure; and leve
   const { page, ctx, errors } = await player(browser, 'Perky'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
   // leveling up: big words, health back, and a button to the traits, since nobody is after you here
   // (read in one go: the words are only up for four seconds, and a slow machine takes that long over a screenshot)
-  const up = (xp: number) => D(page, (D, xp) => { D.gainXP(xp); const e = document.querySelector('#lvUp')!, b = e.querySelector('button')!; return [e.querySelector('h2')!.textContent, e.querySelector('p')!.textContent, b.classList.contains('hide'), D.game.P.hp]; }, xp);
-  await D(page, (D) => { D.game.P.hp = 40; }); expect(await up(120)).toEqual(['Level 2', '+2 skill pointsHealth refilled', false, 100]);
+  const up = (xp: number) => D(page, (D, xp) => { D.gainXP(xp); const e = document.querySelector('#lvUp')!, b = e.querySelector('button')!; return [e.querySelector('h2')!.textContent, e.querySelector('.lvGot')!.textContent, b.classList.contains('hide'), D.game.P.hp]; }, xp);
+  await D(page, (D) => { D.game.P.hp = 40; }); expect(await up(120)).toEqual(['Level up! 2', '+2 pointsRefilled', false, 100]);
   await page.screenshot({ path: 'test-results/level-up.png' });
   // it goes away by itself, and says nothing about health you hadn't lost
-  await expect(page.locator('#lvUp')).toHaveCount(0, { timeout: 30_000 }); expect((await up(130))[1]).toBe('+1 skill point');
+  await expect(page.locator('#lvUp')).toHaveCount(0, { timeout: 30_000 }); expect((await up(130))[1]).toBe('+1 point');
   await D(page, (D) => { D.gainXP(400); document.querySelector<HTMLElement>('#lvUp button')!.click(); });
   await expect(page.locator('#pTr')).toBeVisible(); await expect(page.locator('#lvUp')).toHaveCount(0);
   await page.mouse.click(5, 300); await expect(page.locator('#mTraits')).toBeHidden();

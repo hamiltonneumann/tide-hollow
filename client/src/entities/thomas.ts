@@ -1,4 +1,5 @@
 /* Thomas, the island cat (phase 2 split from main.ts, code moved verbatim). */
+import { restNow } from '../core/rest';
 import { dropChar, slimChar } from './slim';
 import * as THREE from 'three';
 import { view } from '../camera/view';
@@ -25,6 +26,7 @@ import { WEAR, WEAR_DEF, OUTFITS } from './appearance';
 import { sticks } from '../core/input';
 import { save } from '../save/profile';
 import { stopEmote, toggleEmotes } from './emotes';
+import { joinIn } from './joinin';
 import { polar } from '../world/grid';
 import { renderHUD } from '../net/party';
 import { swimLimit, baseY } from './player';
@@ -106,7 +108,7 @@ function thomasIn(th: ThomasState,dt: number): {moving:boolean}|null{const h=(ga
  else if(!h||game.mode!=='play'||game.hall||!game.P.gotKit||mayorNeedsTH()||mayorNeedsHouse()||mayorSuit()||th.fol||(th.talk>0&&!th.in)||!atHome('thomas',wNow()/1000))return out();
  if(room){if(inFor!==room){const p=roomPlace(room,Math.floor(wNow()/6e5));inFor=room;th.in=true;th.by=undefined;th.sit=p.seat;th.pos.set(p.x,0,p.z);th.yaw=p.yaw;th.c.g.visible=true;th.lagT=0}
   if(th.talk>0){th.talk-=dt;if((th.pages&&th.pages.length)||th.sticky)th.talk=Math.max(th.talk,1.2);if(th.talk<=0)$('#bubble').classList.add('hide')}
-  if(th.sit){if(!th.c.emote||th.c.emote.k!=='sit')th.c.emote={k:'sit',t:0,seat:th.sit.y}}else if(game.me)th.yaw=turnTo(th.yaw,Math.atan2(game.me.pos.x-th.pos.x,game.me.pos.z-th.pos.z),dt*6);return{moving:false}}
+  if(th.sit){if(!th.c.emote||th.c.emote.k!=='sit')th.c.emote={k:'sit',t:0,seat:th.sit.y}}else if(game.me)th.yaw=turnTo(th.yaw,Math.atan2(game.me.pos.x-th.pos.x,game.me.pos.z-th.pos.z),dt*6);joinIn('thomas',th.c,th.pos,!!th.sit);return{moving:false}}
  if(!th.in){const d=Math.hypot(door!.x-th.pos.x,door!.z-th.pos.z);th.lagT=(th.lagT||0)+dt;if(d>.7&&th.lagT<25&&th.pos.x<900){th.c.emote=null;catStep(th,door!.x,door!.z,1.9,dt);th.yaw=turnTo(th.yaw,Math.atan2(door!.x-th.pos.x,door!.z-th.pos.z),dt*8);return{moving:true}}th.in=true;th.lagT=0}
  inFor=null;th.sit=null;th.c.emote=null;th.c.g.visible=false;th.pos.set(2000,0,2000);return{moving:false}}
 export function updateThomas(dt: number){const th=game.thomas;if(!th)return;if(game.hall&&game.hall.phase==='meet'&&hallThomas(th,dt))return;const s=catAt(th.path,wNow()/1000);let moving=false,spd=.5,hm: {moving:boolean}|null=null;
@@ -189,7 +191,7 @@ const lessonPages=()=>[{t:'What a town hall! Now let\'s practise building.',face
 function giveDock(){if(freeSlot()<0)toast('Your pockets are full. Make room, then ask Thomas for the dock');else giveThomas(['dock'])}
 const dockPages=(first: string)=>[{t:first,face:'wow'},{t:'There\'s a ship out at sea with nowhere to land. Without a dock, nobody can go exploring!',face:'worry'},{t:'Here, I\'ve got everything you need. It\'s in your pockets now.',then:giveDock,face:'happy'},{t:'Take it to the beach and hold it. Point it out to sea, then build it!',face:'wink'}];
 export function talkThomas(){if(game.thomas!.talk>0&&!$('#bubble').classList.contains('hide')&&game.thomas!.pages&&game.thomas!.pages.length){sayPages(game.thomas!.pages);return}
- if(game.thomas!.talk>0&&!$('#bubble').classList.contains('hide')){game.thomas!.talk=0;game.thomas!.pages=null;$('#bubble').classList.add('hide');return}/* action again ends the chat */
+ if(game.thomas!.talk>0&&!$('#bubble').classList.contains('hide')){game.thomas!.talk=0;game.thomas!.pages=null;$('#bubble').classList.add('hide');restNow(game.thomas!.c);return}/* action again ends the chat */
  let sticky=false;const nm=(game.P.username||'').trim()||'friend',sorry=game.thomas!.chasedMe&&Date.now()-game.thomas!.chasedMe<300000,now=performance.now();let line;
  game.thomas!.pages=null;stopEmote();thFace('n');game.me!.yaw=Math.atan2(game.thomas!.pos.x-game.me!.pos.x,game.thomas!.pos.z-game.me!.pos.z);game.thomas!.talkYaw=Math.atan2(game.me!.pos.x-game.thomas!.pos.x,game.me!.pos.z-game.thomas!.pos.z);
  if(sorry){line=CAREFUL[Math.floor(Math.random()*CAREFUL.length)];game.thomas!.chasedMe=0}

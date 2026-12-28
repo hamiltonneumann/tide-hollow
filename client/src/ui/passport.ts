@@ -24,6 +24,7 @@ import { gp } from '../core/keys';
 import { makeMe } from '../entities/player';
 import { equip, bagOpen, toggleBag, weaponOff } from './inventory';
 import { renderTraitDot } from './traits';
+import { words } from './room';
 import type { Member } from '../core/types';
 
 /* ---------- passport: tap a name at the top ---------- */
@@ -47,7 +48,7 @@ export let fSync=0;
 export function syncFriends(dt: number){fSync-=dt;if(fSync>0||!game.P||!game.P.friends||!game.P.friends.length)return;fSync=5;let ch=false;
  for(const pl of game.party){if(pl.you)continue;const i=game.P.friends.findIndex((f)=>f.id===pl.id);if(i>=0){game.P.friends[i]={...game.P.friends[i],...friendSnap(pl)};ch=true}}if(ch)store.set('th_player',game.P)}
 export function renderFriendBtn(){const b=$('#pFriend'),id=PS.id;b.classList.toggle('hide',!id||PS.you);if(!id||PS.you)return;
- const f=isFriend(id);b.className='btn '+(PS.unf?'':f?'ghost':'sun');b.textContent=PS.unf?'Remove friend?':f?'★ Friends':'+ Add Friend'}
+ const f=isFriend(id);b.className='btn '+(PS.unf?'':f?'ghost':'sun');const says=['Remove friend?','★ Friends','+ Add Friend'];b.innerHTML=words(says[PS.unf?0:f?1:2],says)}
 $('#pFriend').onclick=()=>{const id=PS.id;if(!id)return;
  if(!isFriend(id)){const pl=game.party.find(p=>p.id===id);if(!pl)return;friends().push({...friendSnap(pl),added:Date.now()});save('friend');toast(pl.name+' is now your friend!');PS.unf=false}
  else if(!PS.unf){PS.unf=true;clearTimeout(PS.unfT);PS.unfT=setTimeout(()=>{PS.unf=false;renderFriendBtn()},3000)}
