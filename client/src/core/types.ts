@@ -1,6 +1,7 @@
 // Shapes of the game's shared state (see core/state.ts). Types only: nothing here exists at run time.
 import type * as THREE from 'three';
 import type { Villager, Trade, ShopLook } from './villagers';
+import type { Stock } from './trade';
 import type { Painted } from './painted';
 import type { Met, Pet, Stalls } from './wild';
 
@@ -41,6 +42,8 @@ export interface Kit {
   gotSuit?: boolean;
   /** You've had Sailor Sam's lessons on this island, and he'll sail with you. */
   samPal?: boolean;
+  /** What you've bought in stores today (core/trade.ts). */
+  stock?: Stock | null;
   /** The day Sailor Sam last handed you a cutlass as you sailed. */
   samDay?: number;
   /** Friends you're making in areas, those on their way to live on this island, who lives here already, and whose house you're carrying (town/villagers.ts). */

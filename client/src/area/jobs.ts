@@ -14,7 +14,7 @@ export interface Work {
   job: Job; wares: Ware[];
   /** What they'll buy from players, and for how much. */
   buying: boolean; buys: Ware[];
-  /** Every merchant buys the little treasures players find (core/finds.ts), unless this is false. */
+  /** Every merchant buys the little treasures players find, and their gear, fish and clothes (resale in core/trade.ts), unless this is false. */
   finds?: false;
   /** The healer's price, or what hiring costs. */
   fee: number;
