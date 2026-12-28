@@ -22,7 +22,7 @@ export function bankMesh(ghost?: boolean): THREE.Group {
   const put = (geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, line = true) => { const o = mesh(geo, m, line); o.position.set(x, y, z); g.add(o); return o; };
   const gable = (w: number, h: number, d: number) => { const s = new THREE.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(0, h); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }); };
   put(new THREE.BoxGeometry(3.8, .24, 3.3), M(STONE), 0, .12, .1);
-  put(new THREE.BoxGeometry(3.3, 2.7, 2.4), ghost ? M(CREAM) : detailed(CREAM, 'planks', 1.5, 2), 0, .24 + 1.35, -.2);
+  put(new THREE.BoxGeometry(3.3, 2.96, 2.4), ghost ? M(CREAM) : detailed(CREAM, 'planks', 1.5, 2), 0, .24 + 1.48, -.2); // up to the roof at 3.2
   const roof = put(gable(3.9, 1.15, 3.3), ghost ? M(GREEN) : detailed(GREEN, 'tiles', .62, .62), 0, 3.2, -1.65); roof.name = 'roof';
   put(new THREE.BoxGeometry(3.8, .3, .8), M(CREAM), 0, 3.06, 1.3); put(gable(3.7, 1.05, .12), M(CREAM), 0, 3.2, 1.62); // the beam over the porch, and the front of the gable
   const coin = put(new THREE.CylinderGeometry(.34, .34, .1, 24), M(GOLD), 0, 3.6, 1.76); coin.rotation.x = Math.PI / 2; put(new THREE.BoxGeometry(.09, .36, .05), M('#b97a12'), 0, 3.6, 1.83, false);
