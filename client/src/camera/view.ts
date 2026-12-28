@@ -20,6 +20,8 @@ export const view = {
   maker: null as null | ((c: any, dt: number) => void),
   /** Up close with a boarded animal: the middle of the two of you (pencam.ts). */
   pen: null as null | { x: number; y: number; z: number },
+  /** You're holding up what you caught: your spot, while the camera is on you (catchcam.ts). */
+  show: null as null | { x: number; y: number; z: number },
   /** A cutscene (world/film.ts) decides where the camera is. */
   film: null as null | ((c: any) => void),
   /** Where the picture was when a cutscene ended: the game's own camera glides on from there. t: seconds since; len: how long it takes. */

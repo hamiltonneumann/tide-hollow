@@ -392,7 +392,7 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
   else if(rc.k==='laugh'){H.rotation.x=(-.22+Math.sin(t*20)*.07)*fade;py+=Math.abs(Math.sin(t*20))*.03*fade;A0.rotation.x=A1.rotation.x=-.75*fade;A0.rotation.z=.35*fade;A1.rotation.z=-.35*fade;
    rc.f=(rc.f||.2)-dt;if(rc.f<=0&&t<rc.d-.4){rc.f=.55;H.getWorldPosition(V2);floatAt('ha',V2.x+(Math.random()-.5)*.6,V2.y+.45,V2.z)}}
   if(t>=rc.d){c.react=null;H.rotation.y=0;H.rotation.z=0}}
- c.exprWant=c.react?EXPR[c.react.k]:c.emote?EXPR[c.emote.k]:null;applyFace(c);
+ c.exprWant=c.show?'grin':c.react?EXPR[c.react.k]:c.emote?EXPR[c.emote.k]:null;applyFace(c);
  if(c.air>=0){c.air+=dt;const ph=Math.min(1,c.air/.66),w=Math.sin(ph*Math.PI);
   if(c.jst==='roll'){/* a low, tight tumble (Dodge roll) */const q=Math.min(1,c.air/.32),u=Math.sin(q*Math.PI);rx=q*Math.PI*2;L0.rotation.x=L1.rotation.x=-2*u;A0.rotation.x=A1.rotation.x=-1.6*u;c.head.rotation.x=.5*u}
   else if(c.jst==='flip'){rx=sm(ph)*Math.PI*2;L0.rotation.x=L1.rotation.x=-1.7*w;A0.rotation.x=A1.rotation.x=-1.3*w;A0.rotation.z=-.4*w;A1.rotation.z=.4*w}
@@ -427,6 +427,10 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
  if(c.heldK==='bow'&&!c.act&&!c.emote&&!c.sit&&!(c.swimW>.3)){if(c.rbow!=null)c.bowU=lerp(c.bowU||0,c.rbow,Math.min(1,dt*10));/* someone else's bow */const u=c.bowU||0,p=bowPose(u);/* the bow: low at the ready, drawn up to the cheek */
   A0.rotation.x=p[0];A0.rotation.y=p[1];A0.rotation.z=p[2];A1.rotation.x=p[3];A1.rotation.z=p[4];A1.rotation.y=p[11];ry=lerp(ry,p[5],.5+u*.5);rx+=p[6];
   if(c.held&&c.held.userData.bow)bowString(c.held.userData.bow,u)}
+ /* holding up a catch (catch.ts): both hands under it, a hop as it lands in them */
+ c.showW=lerp(c.showW||0,c.show?1:0,Math.min(1,dt*(c.show?22:9)));
+ if(c.showW>.01){const w=c.showW,t=c.show?c.show.t:9,b=Math.sin(Math.min(1,t/.3)*Math.PI),s=Math.sin(t*6)*.04;A0.rotation.x=lerp(A0.rotation.x,-1.3+s,w);A1.rotation.x=lerp(A1.rotation.x,-1.3+s,w);A0.rotation.y=lerp(A0.rotation.y,0,w);A1.rotation.y=lerp(A1.rotation.y,0,w);A0.rotation.z=lerp(A0.rotation.z,.12,w);A1.rotation.z=lerp(A1.rotation.z,-.12,w);
+  py+=b*.16*w;rx=lerp(rx,-.06,w);ry=lerp(ry,0,w);c.head.rotation.x=lerp(c.head.rotation.x,-.05,w)}
  // reading the map: both hands up holding it open
  c.mapW=lerp(c.mapW||0,c.map?1:0,Math.min(1,dt*7));
  if(c.mapW>.01){const w=c.mapW;A0.rotation.x=lerp(A0.rotation.x,-1.3,w);A1.rotation.x=lerp(A1.rotation.x,-1.3,w);A0.rotation.z=lerp(A0.rotation.z,-.5,w);A1.rotation.z=lerp(A1.rotation.z,.5,w);// hands out on the rollers, clear of the map
@@ -448,7 +452,7 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
   A0.rotation.x=lerp(A0.rotation.x,-2.55-s*.5+h,w);A1.rotation.x=lerp(A1.rotation.x,-2.55+s*.5+h,w);A0.rotation.z=lerp(A0.rotation.z,-.3,w);A1.rotation.z=lerp(A1.rotation.z,.3,w);
   L0.rotation.x=lerp(L0.rotation.x,-.55+s*.5,w);L1.rotation.x=lerp(L1.rotation.x,-.55-s*.5,w);L0.rotation.z=lerp(L0.rotation.z,-.25,w);L1.rotation.z=lerp(L1.rotation.z,.25,w);
   c.head.rotation.x=lerp(c.head.rotation.x,-.35,w);ry=lerp(ry,s*.09,w);py=lerp(py,Math.abs(s)*.03,w);rx=lerp(rx,Math.max(0,Math.PI/2-Math.atan(c.climbS||2))*.8,w)}
- if(c.held)c.held.visible=!c.swIn&&!(c.climbW>.3)&&!(c.swimW>.3)&&!(c.mapW>.05)&&!(c.heldK==='camera'&&(c.camT||0)<.55);
+ if(c.held)c.held.visible=!c.swIn&&!c.show&&!(c.climbW>.3)&&!(c.swimW>.3)&&!(c.mapW>.05)&&!(c.heldK==='camera'&&(c.camT||0)<.55);
  c.leanW=lerp(c.leanW??1,c.emote||c.act||c.air>=0?0:1,f);{const k=(c.lean||0)*c.leanW;rx+=k;py-=piv*(1-Math.cos(k))/* the feet stay on the ground */;c.chin=-.7*DASH.lean*(c.dashW||0)*c.leanW;c.head.rotation.x+=c.chin/* chin up, eyes on where you're going */}c.rig.rotation.set(rx,ry,0);
  if(piv&&rx)c.rig.position.set(px,py+piv-piv*Math.cos(rx),pz-piv*Math.sin(rx));else c.rig.position.set(px,py,pz);idleOn(c,dt)}
 /** skin: a look from the bank, for shovels and fishing poles (core/bankrewards.ts). */

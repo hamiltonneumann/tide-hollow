@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { game } from './core/state';
 import { gW,gH } from './core/screen';
 import { animChar } from './entities/character';
-import { updateCam } from './camera/camera';
+import { updateCam,camT,camL } from './camera/camera';
+import { catchCam } from './camera/catchcam';
 import { sfxFlush,ambTick } from './audio/sound';
 import { R,cam,scene,sun,lamp,PR_MAX } from './render/scene';
 import { updateHouses } from './world/houses';
@@ -136,7 +137,7 @@ function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.m
  if(game.island)updateThomas(dt);villagersTick(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);areaTick(dt);boatsTick(dt);shipTick(dt);voyageTick(dt);presentTick();updateDrops(dt);updateMarker();updateHall(dt);updateHouses(dt);ajarTick(dt);updateTOD();if(game.me)lamp.position.set(game.me.pos.x,game.me.pos.y+2.4,game.me.pos.z+.8);
  missionTick();roomTick();if(flies.length&&game.thomas&&game.me)updateFlies(dt);
  updateParts(dt);fireworkTick(dt);critTick(dt);fireflyTick(dt);lampTick(dt);horizonTick();objTick(dt);flagTick();wxTick(dt);thomasSync(dt);
- NET.tick();syncFriends(dt);updateCam(dt);talkCam(dt);floraTick(dt);updateSays(dt);renderPassport(dt);renderPetPass(dt);
+ NET.tick();syncFriends(dt);updateCam(dt);catchCam(cam,camT,camL,dt);talkCam(dt);floraTick(dt);updateSays(dt);renderPassport(dt);renderPetPass(dt);
  {const at=view.focus||view.shade||(game.me&&game.me.pos);if(at)aimSun(sun,at.x,AREA.on?Math.round(landY(at.x,at.z)/3)*3:0,at.z,sunDir());/* follows you on the ground, not up into a jump */else aimSun(sun,0,0,0,sunDir())}
  for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.life-=dt;V.set(f.x,f.y+(1.2-f.life)*1.2,f.z).project(cam);f.d.style.left=(V.x*.5+.5)*gW()+'px';f.d.style.top=(-V.y*.5+.5)*gH()+'px';f.d.style.opacity=Math.min(1,f.life*2);if(f.life<=0){f.d.remove();floats.splice(i,1)}}
  if(game.mode!=='custom'){R.shadowMap.needsUpdate=!PERF.half||(shadowN^=1)===1||!!game.snapQ||!!view.film||game.mode==='title';/* always in the menu, where the camera glides close past people and it shows. every frame: at every other one, the shadow of anyone moving drops back and catches up, over and over */const back=clearShot();R.render(scene,cam);back()}/* the creator covers the screen with its own picture */if(game.snapQ){game.snapQ=false;capturePhoto()}sfxFlush()}

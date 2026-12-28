@@ -11,13 +11,15 @@ import { $, clamp } from '../core/util';
 import { gW, gH } from '../core/screen';
 import { mesh, tm, SPH, addOutline } from '../render/materials';
 import { scene, cam } from '../render/scene';
+import { view } from '../camera/view';
 import { isSwim, isPond } from '../world/terrain';
 import { TOD } from '../world/sky';
 import { AREA, SEA_Y, waterAt } from '../area/state';
 import { store } from '../save/store';
 import { NET } from '../net/room';
 import { sfx, rr } from '../audio/sound';
-import { toast, puff, splash } from './critters';
+import { toast, splash } from './critters';
+import { LEAP, catchTick, gotIt, holdUp, showing, startCatch, tapCatch } from './catch';
 import { feast, healMe, hpFull } from './combat';
 import { stopEmote } from './emotes';
 import { renderBag } from '../ui/inventory';
@@ -79,8 +81,8 @@ function lineTick(l: Line, dt: number): void {
   for (let i = 0; i < 13; i++) { const k = i / 12; p.setXYZ(i, a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k - Math.sin(k * Math.PI) * sag, a.z + (b.z - a.z) * k); } p.needsUpdate = true;
 }
 /** Fish on their way from the water into someone's hands. */
-const leaps: { g: THREE.Group; c: () => Char; from: THREE.Vector3; t: number }[] = [];
-function leap(f: Fish, c: () => Char, x: number, y: number, z: number): void { const g = fishMesh(f); g.scale.setScalar(1.6); addOutline(g); g.position.set(x, y, z); scene.add(g); leaps.push({ g, c, from: new THREE.Vector3(x, y, z), t: 0 }); splash(x, z, 14); }
+const leaps: { g: THREE.Group; c: () => Char; f: Fish; from: THREE.Vector3; t: number }[] = [];
+function leap(f: Fish, c: () => Char, x: number, y: number, z: number): void { const g = fishMesh(f); g.scale.setScalar(1.6); addOutline(g); g.position.set(x, y, z); scene.add(g); leaps.push({ g, c, f, from: new THREE.Vector3(x, y, z), t: 0 }); splash(x, z, 14); }
 
 /* ---------- your own cast ---------- */
 type Phase = 'wait' | 'bite' | 'reel';
@@ -97,9 +99,9 @@ export const lineOut = (id: string): void => dropLine(id);
 const isSea = (x: number, z: number): boolean => AREA.on ? !!AREA.doc?.sea && waterAt(x, z) <= SEA_Y + .01 : !isPond(x, z);
 /** The action button with a pole in your hands: cast, hook, reel. */
 export function fishAct(): void {
-  const m = game.me, p = poleOf(game.P.eq); if (!m || !p || m.c.act) return;
+  const m = game.me, p = poleOf(game.P.eq); if (!m || !p || m.c.act) return; if (showing()) { tapCatch(); return; }
   if (!cast) {
-    if (game.indoor || m.c.swim || m.jy > 0) return; if (fishCount() >= BASKET) { toast('Your fish basket is full'); return; }
+    if (game.indoor || m.c.swim || m.jy > 0) return; if (fishCount() >= BASKET) { toast('Your fish basket is full. Eat, cook or sell some first'); return; }
     const w = waterAhead(); if (!w) { toast('Face some deeper water to fish'); return; }
     stopEmote(); const y = surface(w.x, w.z), sea = isSea(w.x, w.z); throwLine('me', () => game.me!.c, w.x, y, w.z); sfx('swish', .7, 1.2); NET.fx(13, 1);
     cast = { ph: 'wait', t: 0, next: FLY + (2.2 + Math.random() * 5.5) * (1 - p.luck * .18), f: pickFish(p.luck, sea, TOD.n > .5), got: 0, at: m.pos.clone(), pole: p.k, nib: 1.2 + Math.random() }; return;
@@ -109,8 +111,7 @@ export function fishAct(): void {
   cast.got += .13 + p.luck * .025; sfx('tap', .5, 1 + cast.got * .8); const l = lines.get('me'); if (l) splash(l.x, l.z, 2);
 }
 function land(f: Fish): void {
-  const l = lines.get('me')!; leap(f, () => game.me!.c, l.x, l.y, l.z); addFish('f:' + f.k); tally('fish'); earnXP(XP_FISH[f.rar]); NET.fx(13, 10 + FISH.indexOf(f)); stopFishing(false); sfx('pop', 1, 1); sfx('tap', 1, 1.8, .15);
-  toast(f.rar === 'common' ? 'You caught a ' + f.n.toLowerCase() + '!' : RARE[f.rar].n + '! You caught ' + (/^[aeiou]/i.test(f.n) ? 'an ' : 'a ') + f.n.toLowerCase() + '!');
+  const l = lines.get('me')!; leap(f, () => game.me!.c, l.x, l.y, l.z); addFish('f:' + f.k); tally('fish'); earnXP(XP_FISH[f.rar]); NET.fx(13, 10 + FISH.indexOf(f)); stopFishing(false); sfx('step_water', 1, 1.2); startCatch(f);
 }
 let ring: HTMLElement | null = null;
 /** The "!" over the float when something bites, and how close the fish is to being yours. */
@@ -122,8 +123,8 @@ function show(): void {
 }
 export function fishTick(dt: number): void {
   for (const [id, l] of lines) { if (id !== 'me' && !id.startsWith('npc:') && !game.bots.some(b => b.id === id && poleOf(b.c.heldK))) { dropLine(id); continue; } lineTick(l, dt); }
-  for (let i = leaps.length - 1; i >= 0; i--) { const q = leaps[i]; q.t += dt; const u = Math.min(1, q.t / .7), h = q.c().g.position; q.g.position.set(q.from.x + (h.x - q.from.x) * u, q.from.y + (h.y + 1.1 - q.from.y) * u + Math.sin(u * Math.PI) * 1.8, q.from.z + (h.z - q.from.z) * u); q.g.rotation.set(q.t * 9, q.t * 5, 0); if (u >= 1) { scene.remove(q.g); puff(h.x, h.z, '#d9f3ff', 6); leaps.splice(i, 1); } }
-  const m = game.me, l = lines.get('me'); if (!cast) return;
+  for (let i = leaps.length - 1; i >= 0; i--) { const q = leaps[i]; q.t += dt; const u = Math.min(1, q.t / LEAP), h = q.c().g.position; q.g.position.set(q.from.x + (h.x - q.from.x) * u, q.from.y + (h.y + 1.1 - q.from.y) * u + Math.sin(u * Math.PI) * 1.8, q.from.z + (h.z - q.from.z) * u); q.g.rotation.set(q.t * 9, q.t * 5, 0); if (u >= 1) { scene.remove(q.g); leaps.splice(i, 1); const c = q.c(); if (c !== game.me?.c) holdUp(c, q.f, q.g); else if (view.show) { holdUp(c, q.f, q.g); gotIt(q.f); } } }
+  catchTick(dt); const m = game.me, l = lines.get('me'); if (!cast) return;
   if (!m || !l || game.mode !== 'play' || game.P.eq !== cast.pole || game.indoor || m.c.swim || m.jy > 0 || m.pos.distanceTo(cast.at) > .5) { stopFishing(); return; }
   if (game.paused) return; cast.t += dt; l.dip = 0;
   if (cast.ph === 'wait') {
@@ -157,7 +158,6 @@ function draw(): HTMLElement {
   const box = cardMenu('mFish', 'Fish basket', fishIcon('f:' + FISH[0].k), order.map(({ k, i }) => ({ k, pic: fishIcon(k), name: fishName(k), n: b[k], c: k.startsWith('c:') ? '#ffad5a' : hue([9, 2, 6, 5, 3, 0][i % 6]) })), k => {
     const q = fishOf(k)!, food = fishFood(k), out: HTMLElement[] = [says(fishName(k), '+' + food.hp + ' health' + (food.en ? ', ' + food.en + ' s without tiring' : '') + (q.cooked || hot ? '' : '. Stand by a campfire to cook it.'))];
     const btn = (label: string, cls: string, fn: () => void, off = false) => { const e = el('button', 'btn ' + cls, label); e.type = 'button'; e.disabled = off; e.setAttribute('aria-label', label + ' ' + fishName(k).toLowerCase()); e.onclick = () => { fn(); draw(); }; out.push(e); };
-    if (!q.cooked) btn('Let go', 'ghost', () => { takeFish(k); sfx('step_water', .7, 1.2); });
     if (!q.cooked && hot) btn('Cook', 'sun', () => { if (takeFish(k)) { addFish('c:' + q.f.k); sfx('munch', .5, .6); sfx('pop', .8, 1.3, .12); } });
     btn('Eat', 'leaf', () => { if (!food.en && hpFull()) return; if (!takeFish(k)) return; healMe(food.hp); if (food.en) feast(food.en); sfx('munch', 1, rr(.06)); }, !food.en && hpFull());
     return out;

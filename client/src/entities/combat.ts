@@ -231,7 +231,7 @@ function caughtOrb(o: typeof orbs[number]){if(o.coin){if(o.show)hudBump('#hud .m
 let owed=0;
 /** XP for something other than a fight (core/xp.ts). Luck adds to it as usual. It lands once you're up and about with no window open, so leveling up is never hidden behind one. Trying out an area in the world maker gives none. */
 export function earnXP(n: number){if(!(AREA.on&&AREA.test))owed+=Math.round(n*(1+TUNE.luckXP*tr('luck')))}
-function payXP(){if(!owed||!game.me||game.mode!=='play'||game.paused||ME.ko>0)return;const n=owed;owed=0;gainXP(n);hudBump('#hud .pb.me .bar:not(.hp)','xpb');pickRing(0x4a9bff);xpPop(n)}
+function payXP(){if(!owed||view.show/* once you've shown off your catch */||!game.me||game.mode!=='play'||game.paused||ME.ko>0)return;const n=owed;owed=0;gainXP(n);hudBump('#hud .pb.me .bar:not(.hp)','xpb');pickRing(0x4a9bff);xpPop(n)}
 const ORB_TO=new THREE.Vector3();
 function orbTick(dt: number){const me=game.me;for(let i=orbs.length-1;i>=0;i--){const o=orbs[i],g=o.g;o.t+=dt;if(o.coin||o.show)g.rotation.y+=dt*(o.fly?12:4);
   if(me){ORB_TO.set(me.pos.x,me.pos.y+1,me.pos.z);if(!o.fly&&o.t>MAGNET.wait&&game.mode==='play'){const d=g.position.distanceTo(ORB_TO);if(d<MAGNET.reach)o.fly=flight(g.position,o.v,d)}
