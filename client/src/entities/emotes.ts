@@ -11,10 +11,10 @@ import { closeMap } from '../ui/islandmap';
 import { NET } from '../net/room';
 import { INAME } from '../ui/icons';
 import { EMOTES, REACTS, EM_NAME, EM_REWARD } from './actions';
+import { EMOTE_ART } from '../core/emoteart';
 import { hasReward, rewardOf } from '../core/rewards';
 import { bestLv } from '../save/profile';
 import { toast } from './critters';
-import { hue } from '../ui/cards';
 import type { Char } from '../core/types';
 
 /* the red X also folds the map away */
@@ -64,17 +64,9 @@ ICON.w_dress=wearIcon('shoes','dress','#3b2a2e');
 ICON.w_ninja=wearIcon('hat','ninja',NINJA_BLACK);
 ICON.dock='<svg viewBox="0 0 32 32" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M9 15v9M23 15v9" stroke="#a5713f" stroke-width="4"/><path d="M4 26.5c2-2.2 4-2.2 6 0s4 2.2 6 0 4-2.2 6 0 4 2.2 6 0" fill="none" stroke="#8fc4dd" stroke-width="2.8"/><rect x="3.5" y="7" width="25" height="9" rx="3" fill="#e0ad78" stroke="#a5713f"/></svg>';
 Object.assign(INAME,{shovel:'Shovel',spade:'Treasure shovel',water:'Water',dock:'Dock'});
-export const EICON: Record<string, string>={wave:'<svg viewBox="0 0 24 24" fill="#ffd2a8" stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><path d="M7 21c-3-3-4-6-4-9l2-1 3 3V4a1.5 1.5 0 0 1 3 0v6-8a1.5 1.5 0 0 1 3 0v8-7a1.5 1.5 0 0 1 3 0v8-5a1.5 1.5 0 0 1 3 0v8c0 4-3 8-7 8z"/></svg>',
- dance:'<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linecap="round"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="3" fill="#ff7ac6"/><circle cx="17.5" cy="16" r="3" fill="#ff7ac6"/></svg>',
- sleep:'<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h7l-7 8h7M14 4h6l-6 7h6"/></svg>',
- sit:'<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v10h11v8M7 13v8M7 9h9"/></svg>',
- cheer:'<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="3" fill="#ffc93c"/><path d="M4 4l5 8v9M20 4l-5 8v9M9 13h6"/></svg>',
- spin:'<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 9a8 8 0 1 0 1 5"/><path d="M20 3v6h-6" fill="#4fb6ff"/></svg>',
- takebow:'<svg viewBox="0 0 24 24" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="5.5" cy="10" r="3" fill="#ffc93c"/><path d="M9 8c5-2 8 0 8 4v9M11 9l-1 7"/></svg>',
- fireworks:'<svg viewBox="0 0 24 24" fill="none" stroke="#e8505b" stroke-width="2.6" stroke-linecap="round"><path d="M12 9V3M12 15v6M9 12H3M15 12h6"/><path d="M10 10L6 6M14 10l4-4M10 14l-4 4M14 14l4 4" stroke="#e39a00"/></svg>'};
 /** The ones from level rewards wait, greyed out, for their level. */
 const emLock=(k: string)=>EM_REWARD[k]&&!hasReward(EM_REWARD[k],bestLv())?rewardOf(EM_REWARD[k]).at:0;
-export function renderEmotes(){const cur=game.me&&game.me.c.emote&&game.me.c.emote.k;$('#emotes').innerHTML=EMOTES.map((k,i)=>{const at=emLock(k);return`<button type="button" class="ccard ${cur===k?'on':''}" style="--c:${hue(i)}" data-em="${k}" ${at?'disabled':''}><i class="cic">${EICON[k]}</i><b>${EM_NAME[k]||cap(k)}</b>${at?`<small>Level ${at}</small>`:''}</button>`}).join('')}
+export function renderEmotes(){const cur=game.me&&game.me.c.emote&&game.me.c.emote.k;$('#emotes').innerHTML=EMOTES.map(k=>{const at=emLock(k);return`<button type="button" class="ccard ${cur===k?'on':''}" data-em="${k}" ${at?'disabled':''}><i class="cic">${EMOTE_ART[k]}</i><b>${EM_NAME[k]||cap(k)}</b>${at?`<small>Level ${at}</small>`:''}</button>`}).join('')}
 // emotes sit in the chat panel now: T opens it without the keyboard
 export function toggleEmotes(v?: boolean){const open=!$('#chatBar').classList.contains('hide'),want=v===undefined?!open:v;if(want)openChat(true);else if(open)closeChat()}
 export function doEmote(k: string){if(!game.me||game.hall||emLock(k))return;if(k==='fireworks'&&game.indoor){toast('Set those off outside');return}closeMap();if(game.me.c.emote&&game.me.c.emote.k===k){stopEmote();return}game.me.c.act=null;game.me.c.emote={k,t:0};NET.fx(6,EMOTES.indexOf(k)+1)}
