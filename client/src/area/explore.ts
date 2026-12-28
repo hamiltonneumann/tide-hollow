@@ -5,6 +5,8 @@ import { tally } from '../save/life';
 import { Color } from 'three';
 import { game } from '../core/state';
 import { $ } from '../core/util';
+import { worldOpen } from '../core/worldlocks';
+import { shownLv } from '../save/profile';
 import { NET } from '../net/room';
 import { DB } from '../save/db';
 import { openModal, closeModals } from '../ui/modals';
@@ -19,7 +21,7 @@ import { filming } from '../world/film';
 import { riding } from './boats';
 import { arrive, bigTitle } from './play';
 
-export interface AreaRow { id: string; name: string; blurb: string }
+export interface AreaRow { id: string; name: string; blurb: string; /** the level it opens at */ lv?: number }
 let areas: AreaRow[] = [], maker = false;
 const post = async (path: string, body: object = {}) => NET.api(path, { token: NET.token, ...body });
 
@@ -63,12 +65,13 @@ export function sailHome(): void {
   closeModals(); sailOff(() => { travel(''); if (!going) backAshore(); });
 }
 export function goThrough(to: string, haze = ''): void {
+  const a = areas.find(q => q.id === to); if (a && !AREA.test && !worldOpen(a, shownLv(game.P.level))) { toast(`${a.name} opens at level ${a.lv}`); return; }
   if (to === 'home') travel('', haze); else if (to) travel(to, haze); else toast('This way isn\'t open yet');
 }
 
 /* ---------- the places Sam knows, and the way home ---------- */
 export const places = (): AreaRow[] => areas;
-export async function loadPlaces(): Promise<void> { if (!NET.on) return; try { areas = await NET.api('/api/areas'); } catch { /* keep the last list */ } }
+export async function loadPlaces(): Promise<void> { if (!NET.on) return; try { areas = ((await NET.api('/api/areas')) as AreaRow[]).sort((a, b) => (a.lv || 0) - (b.lv || 0)); } catch { /* keep the last list */ } }
 /** The settings are opening: in an area they have the way home. */
 function homeRow(): void { const b = $('#setHome'); b.classList.toggle('hide', !AREA.on); b.textContent = AREA.test ? 'Back to the maker' : 'Sail home'; }
 async function checkMaker(): Promise<void> {
