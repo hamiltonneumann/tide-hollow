@@ -34,7 +34,6 @@ let crew: Crew | null = null;
 /** How long the camera stays in one place, and how long the picture takes to fade out or in between two, in seconds. */
 const LEN = 8, FADE = .45, WALK = 1.35;
 const STAND = [{ side: 0, fwd: .35 }, { side: -1.45, fwd: -.35 }, { side: 1.5, fwd: -.3 }]; // you, then a friend on each side of you
-const still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 const off = (p: Spot, a: number, fwd: number, side: number): Spot => ({ x: p.x + Math.cos(a) * fwd - Math.sin(a) * side, z: p.z + Math.sin(a) * fwd + Math.cos(a) * side });
 const camAt = (s: Shot, t: number, wide: number): { x: number; y: number; z: number; look: number; p: Spot & { a: number } } => {
@@ -187,13 +186,13 @@ function refresh(p: Crew): void { const l = casts(p.shots), k = JSON.stringify(l
 /** The menu's camera, every frame. False when the crew isn't up. */
 export function crewCam(dt: number): boolean {
   if (!crew || crew.isle !== game.island) return false;
-  const p = crew, c = stage.cam, hold = still.matches; if (hold) p.t = LEN * .9; else if ((p.t += dt) >= LEN) go(p, p.i + 1);
+  const p = crew, c = stage.cam; if ((p.t += dt) >= LEN) go(p, p.i + 1); // on phones set to reduce motion too: holding still there looked broken (hamilton 2026-12-27)
   const s = p.shots[p.i], q = camAt(s, p.t, wide() * .384 / Math.tan(view.baseFov * Math.PI / 360));
   if (Math.abs(c.fov - view.baseFov) > .01) { c.fov = view.baseFov; c.updateProjectionMatrix(); }
   c.position.set(q.x, q.y, q.z); c.lookAt(q.p.x, q.look, q.p.z); c.setViewOffset(gW(), gH(), gW() * .19, 0, gW(), gH()); // the buttons are on the right, so the crew is on the left
-  $('#cut').style.opacity = hold ? '0' : clamp(1 - Math.min(p.t, LEN - p.t) / FADE, 0, 1).toFixed(2);
+  $('#cut').style.opacity = clamp(1 - Math.min(p.t, LEN - p.t) / FADE, 0, 1).toFixed(2);
   place(p, s, p.t, 1 - Math.exp(-dt * 4));
-  p.crew.forEach((m, i) => { if (!s.walk && (m.wait -= dt) <= 0) { if (m.c.emote) { m.c.emote = null; m.wait = REST[i]; } else { m.c.emote = { k: m.em, t: 0 }; m.wait = 4; } } m.c.stepN = null; animChar(m.c, dt, s.walk && !hold, WALK / 4); }); // stepN: no footsteps to hear in the menu
+  p.crew.forEach((m, i) => { if (!s.walk && (m.wait -= dt) <= 0) { if (m.c.emote) { m.c.emote = null; m.wait = REST[i]; } else { m.c.emote = { k: m.em, t: 0 }; m.wait = 4; } } m.c.stepN = null; animChar(m.c, dt, s.walk, WALK / 4); }); // stepN: no footsteps to hear in the menu
   return true;
 }
 /** How far the morning sun is turned, so it always lights their faces. */
