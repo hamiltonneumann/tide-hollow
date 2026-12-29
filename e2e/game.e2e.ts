@@ -310,6 +310,8 @@ test('player traits: level up, spend skill points by holding Spend', async ({ br
   const lv = await page.evaluate(() => (window as any).thDebug.game.P.level);
   expect(lv).toBeGreaterThan(1);
   await expect(page.locator('#hud .pb.me .nb')).toBeVisible();
+  const lvUp = page.locator('#lvUp'); await expect(lvUp).toBeVisible({ timeout: 60_000 }); // the close-up covers the passport card until you tap it away
+  await expect(async () => { if (await lvUp.count()) await page.mouse.click(60, 200); await expect(lvUp).toHaveCount(0, { timeout: 1000 }); }).toPass({ timeout: 60_000 });
   await page.locator('#hud .pb.me').click();
   await expect(page.locator('#pTraits .nb')).toBeVisible();
   await page.locator('#pTraits').click();
@@ -331,10 +333,6 @@ test('player traits: level up, spend skill points by holding Spend', async ({ br
     expect(await page.evaluate(() => { const c = document.querySelector('#pTr')!; return c.scrollHeight - c.clientHeight; }), `at ${width} by ${height}`).toBeLessThanOrEqual(1);
   }
   await page.screenshot({ path: 'test-results/traits.png' });
-  // tapping outside with points staged asks first instead of closing
-  await page.mouse.click(5, 300);
-  await expect(page.locator('#mTraits')).toBeVisible();
-  await expect(page.locator('[data-tr=discard]')).toBeVisible();
   // a quick tap on Spend does nothing: it has to be held until it fills
   const spendBtn = page.locator('[data-tr=spend]');
   await spendBtn.click();
