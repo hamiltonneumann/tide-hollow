@@ -2,7 +2,7 @@
 // and boots, and the pirate's hats, eye patch, coat, sailor shirt and boots. Each function adds one piece to a character while buildChar (character.ts) puts it together.
 import * as THREE from 'three';
 import { tm, mesh, SPH } from '../render/materials';
-import { headPt, headGeo } from './heads';
+import { headPt } from './heads';
 
 const STEEL='#c3ccd8',MAIL='#8a94a3',GOLD='#ffc93c',LEATHER='#7a4a28';
 const darker=(c: string,k=.8)=>'#'+new THREE.Color(c).multiplyScalar(k).getHexString();
@@ -74,11 +74,14 @@ export function captainHat(shape: THREE.Group,col: string,h: number){const g=new
  const k=new THREE.Group();k.position.set(0,.2,.525);k.rotation.x=.1;g.add(k);for(const e of[-1,1]){const b=add(k,new THREE.CylinderGeometry(.014,.014,.25,6),bone,0,-.035,0,false);b.rotation.z=e*1.1;for(const f of[-1,1])add(k,SPH,bone,f*.115,-.035-e*f*.058,0,false).scale.setScalar(.024)}
  add(k,SPH,bone,0,.03,.01).scale.set(.085,.078,.04);add(k,box(.08,.05,.05),bone,0,-.04,.015,false);for(const e of[-1,1])add(k,SPH,tm('#2a1d22'),e*.033,.03,.043,false).scale.set(.023,.026,.014);
  const fe=new THREE.CatmullRomCurve3([new THREE.Vector3(.4,.1,.3),new THREE.Vector3(.5,.4,.12),new THREE.Vector3(.46,.56,-.16),new THREE.Vector3(.34,.5,-.42)]);for(let i=0;i<=8;i++){const q=fe.getPoint(i/8),r=.03+Math.sin(i/8*Math.PI)*.055;add(g,SPH,tm(i%2?col:darker(col,.88)),q.x,q.y,q.z,i<7).scale.set(r*.6,r,r*1.3)}}
-/** A spotted bandana tied at the back. */
-export function bandana(shape: THREE.Group,race: string,col: string){const K=1.15,TOP=1.16,m=two(col),dk=tm(darker(col)),wt=tm('#fffaf0');shape.add(mesh(headGeo(race,K,36,12,0,Math.PI*2,0,TOP),m));
- const edge: THREE.Vector3[]=[];for(let i=0;i<32;i++)edge.push(headPt(race,i/32*Math.PI*2,TOP,K));add(shape,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge,true),64,.026,6,true),dk,0,0,0);
- for(let i=0;i<20;i++){const p=headPt(race,i*2.4,.3+(i%4)*.2,K+.004),d=add(shape,SPH,wt,p.x,p.y,p.z,false);d.scale.set(.034,.034,.008);d.lookAt(d.position.clone().multiplyScalar(2))}
- const b=headPt(race,Math.PI,TOP,K+.05);add(shape,SPH,dk,b.x,b.y,b.z).scale.set(.075,.06,.05);for(const e of[-1,1]){const t=add(shape,SPH,tm(col),b.x+e*.1,b.y-.13,b.z-.04);t.scale.set(.05,.15,.022);t.rotation.z=e*.5}}
+/** The icon's bandana: a band across the brow in front of the ears, a row of big dots, and a two-loop knot at the side. */
+export function bandana(shape: THREE.Group,race: string,col: string){const m=two(col),wt=tm('#fffaf0'),N=72,H=7,K=1.05,P: number[]=[],I: number[]=[];
+ const at=(a: number,v: number)=>{const f=(1+Math.cos(a))/2;return headPt(race,a,(.98+.3*(1-f))-(race==='frog'?.85:.34+.02*f)*v,K+.035*Math.sin(v*Math.PI))};
+ for(let i=0;i<=N;i++)for(let j=0;j<=H;j++){const p=at(i/N*Math.PI*2-Math.PI,j/H);P.push(p.x,p.y,p.z);if(i<N&&j<H){const q=i*(H+1)+j;I.push(q,q+H+1,q+1,q+1,q+H+1,q+H+2)}}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(new Array(P.length/3*2).fill(0),2));g.setIndex(I);g.computeVertexNormals();shape.add(mesh(g,m));
+ for(let i=0;i<13;i++){const a=(i-6)*.42;const p=at(a,.5),d=add(shape,SPH,wt,p.x,p.y,p.z,false);d.scale.set(.042,.042,.008);const u=at(a+.02,.5).sub(p),v=at(a,.52).sub(p),n=new THREE.Vector3().crossVectors(u,v).normalize();if(n.dot(p)<0)n.negate();d.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),n)}
+ const b=headPt(race,1.62,1.12,K+.05);add(shape,SPH,tm(col),b.x,b.y,b.z).scale.set(.06,.06,.06);
+ for(const[up,l]of[[.5,.15],[-.75,.13]]){const t=add(shape,SPH,tm(col),b.x+Math.cos(up)*l,b.y+Math.sin(up)*l,b.z);t.scale.set(l,.07,.05);t.rotation.z=up}}
 /** A black patch over one eye, with its strap running round the head. */
 export function eyePatch(shape: THREE.Group,race: string){const ink=tm('#2a2630'),fr=race==='frog',ea=fr?.51:.323,et=fr?1.25:race==='human'?1.555:1.49,s=fr?1.15:1,P: number[]=[],I: number[]=[],N=22;
  const c=headPt(race,ea,et,1.1);P.push(c.x,c.y,c.z);for(let r=1;r<=2;r++)for(let i=0;i<N;i++){const q=i/N*Math.PI*2,w=r/2*s,p=headPt(race,ea+Math.cos(q)*.235*w,et+(Math.sin(q)*.27+(Math.sin(q)<0?.05:0))*w,r===1?1.085:1.03);P.push(p.x,p.y,p.z)}

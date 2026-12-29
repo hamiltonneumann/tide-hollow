@@ -1,7 +1,7 @@
 // Tidehollow room server.
 // World epoch (hamilton 2026-12-06 full reset): islands live in Durable Objects named WORLD + code, so bumping it starts every island fresh. Player data is untouched.
 const WORLD = 'w2:';
-const OBJ_KINDS = ['bridge', 'fountain', 'lamp', 'flagpole', 'flag', 'statue', 'dummy'];
+const OBJ_KINDS = ['bridge', 'fountain', 'lamp', 'flagpole', 'flag', 'statue', 'dummy', 'fishdock', 'rowboat', 'sailboat', 'motorboat'];
 const NPC_IDS = ['thomas', 'bank', 'shelter']; // the bank and the animal shelter aren't anyone's home, but they're built and moved like one
 // island NPCs pin notes on the town hall board now and then, in character (hamilton 2026-12-07)
 const NPC_NOTES = { thomas: ["Lost: one sunny nap spot. Last seen by the dock. Reward: a purr.", "Reminder: the palms on {island}'s beach are best for napping between 2 and 4.", "Fish of the week: whoever catches it, please share. I'm not asking for me. (I am.)", "Please do not move my favourite rock. You know which one.", "Town meeting idea: more benches in the sun.", "Found: one shiny shell. It is mine now. Finders keepers.", "Paths are nice, but have you tried walking on warm sand? Highly recommend.", "If you hear singing at night, it's the crickets. Not me. Definitely not me.", "Welcome to all new islanders! Say hi to the cat. I am the cat.", "The tide comes in and out every day and nobody asks how it's doing. How are you, tide?", "Pond rules: no splashing the cat.", "Trees make shade. Shade makes naps. Plant more trees. Thank you.", "To whoever left a fish by the town hall: I know nothing about where it went.", "Today's weather report: warm, breezy, perfect for doing nothing.", "Help wanted: someone to throw a stick. I will not fetch it.", "{island} is the best island. I have checked all of them. (I have checked one.)", "Look at the stars tonight. I'll be up on a roof somewhere, judging them.", "Please wave when you pass me. I will pretend not to notice. I notice.", "Beach cleanup sign-up: ____ ____ ____ (Thomas will supervise)", "To Sailor Sam: please bring me back a fish. Any fish. A big fish.", "The mayor is doing a great job. This note was not written in exchange for a snack."] }; // NPCs the mayor can build a home for
@@ -18,12 +18,13 @@ import { RECAST, madeFrom, recast } from '../../client/src/core/recast.ts'; // t
 import { isLook } from '../../client/src/core/homelooks.ts'; // the styles a house can have
 import { tidyHome } from '../../client/src/core/homewares.ts'; // how a house is furnished
 import { worldKind, worldLv, worldOpen } from '../../client/src/core/worldlocks.ts'; // the level each world opens at
+import { boatWare, takeBoat, tidyOwn, withBoat } from '../../client/src/core/boatshop.ts'; // the boats Sailor Sam sells
 import { everBuilt, tidyWins } from '../../client/src/core/unlocks.ts'; // which buildings are unlocked
 import { FOLK_MAX, folkAct, folkDay, mayBuild, moveIntoShops, shopLook, shopOwner } from '../../client/src/core/villagers.ts'; // the rules for villagers, shared with the game
 /** Too close to the town hall (8 by 4 cells, whichever way it's turned) for a house's middle to be here. */
 const nearHall = (th, x, z) => onPlot(th, x, z, 6, 4);
 
-const BOAT_SEATS = { rowboat: 2, sailboat: 3, motorboat: 4 }, BOAT_HOME_MS = 90e3; // as in client/src/area/boatkinds.ts and boats.ts
+const BOAT_SEATS = { rowboat: 2, sailboat: 3, motorboat: 4 }, BOAT_HOME_MS = 180e3; // as in client/src/area/boatkinds.ts and boats.ts
 const boatState = (i, b) => ({ i, x: b.x, z: b.z, r: b.r, who: b.who, ago: b.who.length ? 0 : Date.now() - b.at });
 const DROP_LIFE_MS = 5 * 60e3;
 // A host whose connection drops keeps playing on their own screen, and the room is kept for them: nobody else gets in until
@@ -314,7 +315,7 @@ export class Island extends DurableObject {
       if (!p || !p.ready || raw.byteLength > 1202 || raw.byteLength % 2) return;
       const a = new Int16Array(raw), k = a[0];
       if (k === 1 && a.length === 6) { p.x = a[1] / 100; p.z = a[2] / 100; p.yaw = a[3] / 100; }
-      else if (k === 2 && a.length === 3 && a[1] >= 1 && a[1] <= 14) { if (a[1] === 7) p.eq = a[2] >= 0 && a[2] <= 20 ? a[2] : 0; if (a[1] === 11) p.in = a[2] > 0 ? a[2] : 0; } // 11: inside a home (hidden), remembered for late joiners // held item is remembered for late joiners
+      else if (k === 2 && a.length === 3 && a[1] >= 1 && a[1] <= 15) { if (a[1] === 7) p.eq = a[2] >= 0 && a[2] <= 20 ? a[2] : 0; if (a[1] === 11) p.in = a[2] > 0 ? a[2] : 0; } // 11: inside a home (hidden), remembered for late joiners // held item is remembered for late joiners
       else if (!(k === 3 && a.length > 1 && (a.length - 1) % 6 === 0)) return; // 3: where the enemies are, 6 numbers each, from the player who runs them
       const out = new Int16Array(a.length + 1); out[0] = k; out[1] = p.slot; out.set(a.subarray(1), 2);
       for (const [w, q] of this.players) if (w !== ws && q.ready) try { w.send(out); } catch {}
@@ -373,7 +374,7 @@ export class Island extends DurableObject {
         if (r.changed) { await this.saveCivic(); this.others(ws, { t: 'folk', folk: cv.folk }); if (r.left.length) this.others(ws, { t: 'civic', ...this.civicPub(false) }); }
         me.missed = r.left; }
       const online = this.list().length;
-      this.send(ws, { t: 'welcome', island: this.island, items: SIGNS_LIVE ? this.items : [], drops: this.liveDrops(), owner: this.island.owner, members: this.memberList(), players: this.list(), host: this.hostId(), tzo: this.hostTzo(), now: Date.now(), you: id, intro_needed, civic: this.civicPub(), along: this.along || {}, sail: this.sailPub() });
+      this.send(ws, { t: 'welcome', island: this.island, items: SIGNS_LIVE ? this.items : [], drops: this.liveDrops(), boats: [...this.boats].map(([i, b]) => boatState(i, b)), owner: this.island.owner, members: this.memberList(), players: this.list(), host: this.hostId(), tzo: this.hostTzo(), now: Date.now(), you: id, intro_needed, civic: this.civicPub(), along: this.along || {}, sail: this.sailPub() });
       for (const q of me.missed) this.others(null, { t: 'folk', op: 'out', id: q.id, name: q.name, folk: this.civic.folk }); me.missed = null;
       if (!was) this.others(ws, { t: 'join', player: this.pub(me) });
       this.npcNote().catch(() => {});
@@ -472,12 +473,11 @@ export class Island extends DurableObject {
         this.others(ws, { t: 'drop', op: 'add', item: { ...d, age: 0 } });
         break;
       }
-      case 'boat': { // getting in and out of the boats placed in an area. The first aboard steers; the server only keeps who sits where
-        if (!this.area) break;
+      case 'boat': { // getting in and out of the boats placed in an area, or built on the island. The first aboard steers; the server only keeps who sits where
         if (m.op === 'in') {
-          const o = (this.area.doc.objs || []).find(q => q.i === m.i && BOAT_SEATS[q.k]); if (!o) break;
+          const o = this.area ? (this.area.doc.objs || []).find(q => q.i === m.i && BOAT_SEATS[q.k]) : ((await this.loadCivic()).objs || []).filter(q => q.id === m.i && BOAT_SEATS[q.k]).map(q => ({ i: q.id, k: q.k, x: q.x, z: q.z, r: q.rot }))[0]; if (!o) break;
           let b = this.boats.get(o.i); if (!b || (!b.who.length && Date.now() - b.at > BOAT_HOME_MS)) this.boats.set(o.i, b = { x: +o.x || 0, z: +o.z || 0, r: +o.r || 0, who: [], at: Date.now() });
-          if (!b.who.length && ['x', 'z', 'r'].every(k => Number.isFinite(m[k])) && Math.abs(m.x) <= 200 && Math.abs(m.z) <= 200) { b.x = m.x; b.z = m.z; b.r = m.r; } // back after a lost connection, still aboard
+          if (!b.who.length && ['x', 'z', 'r'].every(k => Number.isFinite(m[k])) && Math.abs(m.x) <= 320 && Math.abs(m.z) <= 320) { b.x = m.x; b.z = m.z; b.r = m.r; } // back after a lost connection, still aboard
           if (!b.who.includes(p.id)) { this.leaveBoats(p); if (b.who.length < BOAT_SEATS[o.k]) b.who.push(p.id); }
           const s = { t: 'boat', ...boatState(o.i, b) }; this.send(ws, s); this.others(ws, s);
         } else if (m.op === 'out') this.leaveBoats(p, m);
@@ -546,15 +546,17 @@ export class Island extends DurableObject {
         if (!['mayor', 'co_mayor', 'islander'].includes(role)) return;
         if (m.op === 'add') {
           const k = String(m.k || ''), x = Math.round(+m.x * 2) / 2, z = Math.round(+m.z * 2) / 2, c = String(m.c || '');
-          if (!OBJ_KINDS.includes(k) || !Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 47 || Math.abs(z) > 47 || !/^#[0-9a-f]{6}$/i.test(c) || cv.objs.length >= 60) return;
+          if (!OBJ_KINDS.includes(k) || !Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 60 || Math.abs(z) > 60 /* boats and fishing docks lie off the shore */ || !/^#[0-9a-f]{6}$/i.test(c) || cv.objs.length >= 60) return;
           if (cv.objs.some(o => Math.hypot(o.x - x, o.z - z) < 1)) return;
           const oid = /^o[a-z0-9]{8,16}$/.test(m.id || '') ? m.id : 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); if (cv.objs.some(o => o.id === oid)) return;
           if (k === 'statue' && cv.objs.some(o => o.k === 'statue' && o.by === p.id)) return; // a level reward, one each (the level may be from another island, so the game checks that)
+          if (boatWare(k)) { const own = takeBoat(cv.own, cv.objs, p.id, k, Math.max(0, p.level - 1), !!m.buy); if (!own) return; cv.own = own; }
           cv.objs.push({ id: oid, k, x, z, rot: rotOf(m.rot), c, by: p.id, ...(k === 'statue' ? { look: statueLook(p.app), who: p.name } : {}) });
         } else if (m.op === 'lift') {
           const i = cv.objs.findIndex(o => o.id === m.id); if (i < 0) return;
           if (cv.objs[i].by !== p.id && role !== 'mayor' && role !== 'co_mayor') return;
-          cv.objs.splice(i, 1);
+          if (boatWare(cv.objs[i].k)) cv.own = withBoat(cv.own, cv.objs[i].by, cv.objs[i].k); // still theirs: Sam brings it back
+          cv.objs.splice(i, 1); this.boats.delete(m.id);
         } else return;
         await this.saveCivic(); this.log(p.id, 'obj', m.op + ' ' + (m.k || m.id));
         this.others(null, { t: 'civic', ...this.civicPub(false) });
@@ -728,7 +730,7 @@ export class Island extends DurableObject {
     this.ctx.waitUntil(sheets(this.env, 'savePlayer', { player_id: p.id, username: p.name, level: p.level, xp: p.xp }).catch(() => {}));
     const online = this.list().length;
     if (this.area) { this.leaveBoats(p); if (online === 0 && !this.held) { this.drops = []; this.boats.clear(); } return; }
-    if (online === 0) { if (!this.held) this.drops = []; this.hall = null; this.voyage = null; if (this.civicT) this.ctx.waitUntil(this.saveCivic()); this.ctx.waitUntil(this.save('last_player_left', 0)); }
+    this.leaveBoats(p); if (online === 0) { if (!this.held) { this.drops = []; this.boats.clear(); } this.hall = null; this.voyage = null; if (this.civicT) this.ctx.waitUntil(this.saveCivic()); this.ctx.waitUntil(this.save('last_player_left', 0)); }
     else this.ctx.waitUntil(sheets(this.env, 'setOnline', { island_code: this.island.code, players_online: online }).catch(() => {}));
   }
 
@@ -742,7 +744,7 @@ export class Island extends DurableObject {
       const ground = typeof gp === 'string' ? unpackGround(gp) : (c.ground && typeof c.ground === 'object') ? c.ground : {}; // packed key since 2026-12-07; older islands kept it inside civic
       if (Array.isArray(c.paths)) for (const q of c.paths) ground[q[0] + ',' + q[1]] = 'path';
       const trees = { rm: (c.trees && Array.isArray(c.trees.rm)) ? c.trees.rm : [], add: (c.trees && Array.isArray(c.trees.add)) ? c.trees.add : [] };
-      this.civic = { wins: tidyWins(c.wins), had: everBuilt(c.had, c), th: c.th || null, thReady: !!c.thReady, ground, trees, npc: (c.npc && typeof c.npc === 'object') ? c.npc : {}, notes: Array.isArray(c.notes) ? c.notes.slice(0, 12) : [], npcNoteAt: +c.npcNoteAt || 0, npcUsed: Array.isArray(c.npcUsed) ? c.npcUsed : [], objs: Array.isArray(c.objs) ? c.objs.slice(0, 60) : [], fence: (c.fence && typeof c.fence === 'object') ? c.fence : {}, folk: (c.folk && typeof c.folk === 'object') ? c.folk : {}, folkDay: +c.folkDay || 0, flag: isFlag(c.flag) ? c.flag : '', looks: (c.looks && typeof c.looks === 'object') ? c.looks : {} /* the style of each player's house */ };
+      this.civic = { wins: tidyWins(c.wins), own: tidyOwn(c.own), had: everBuilt(c.had, c), th: c.th || null, thReady: !!c.thReady, ground, trees, npc: (c.npc && typeof c.npc === 'object') ? c.npc : {}, notes: Array.isArray(c.notes) ? c.notes.slice(0, 12) : [], npcNoteAt: +c.npcNoteAt || 0, npcUsed: Array.isArray(c.npcUsed) ? c.npcUsed : [], objs: Array.isArray(c.objs) ? c.objs.slice(0, 60) : [], fence: (c.fence && typeof c.fence === 'object') ? c.fence : {}, folk: (c.folk && typeof c.folk === 'object') ? c.folk : {}, folkDay: +c.folkDay || 0, flag: isFlag(c.flag) ? c.flag : '', looks: (c.looks && typeof c.looks === 'object') ? c.looks : {} /* the style of each player's house */ };
       this.civic.rooms = Object.fromEntries([...await this.ctx.storage.list({ prefix: 'room:' })].map(([k, h]) => [k.slice(5), h])); // each furnished house has a key of its own, so none of it counts towards what one key can hold
       if ('dock' in c) this.civic.dock = c.dock; // absent = the starting dock; null = dug up; {x,z,rot} = moved
     }
@@ -765,7 +767,7 @@ export class Island extends DurableObject {
     this.saveCivicSoon(); this.others(null, { t: 'notes', notes: N });
   }
   saveCivicSoon() { if (this.civicT) return; this.civicT = setTimeout(() => { this.civicT = null; this.ctx.waitUntil(this.saveCivic()); }, 2000); }
-  civicPub(withAll = true) { const c = this.civic || { th: null, thReady: false, ground: {}, trees: { rm: [], add: [] }, npc: {} }; return withAll ? { wins: c.wins || [], had: c.had || [], th: c.th, thReady: c.thReady, gp: packGround(c.ground), trees: c.trees, npc: c.npc || {}, dock: c.dock, notes: c.notes || [], objs: c.objs || [], fence: c.fence || {}, folk: c.folk || {}, flag: c.flag || '', rooms: c.rooms || {} } : { th: c.th, thReady: c.thReady, npc: c.npc || {}, dock: c.dock, objs: c.objs || [], wins: c.wins || [], had: c.had || [] }; }
+  civicPub(withAll = true) { const c = this.civic || { th: null, thReady: false, ground: {}, trees: { rm: [], add: [] }, npc: {} }; return withAll ? { wins: c.wins || [], own: c.own || {}, had: c.had || [], th: c.th, thReady: c.thReady, gp: packGround(c.ground), trees: c.trees, npc: c.npc || {}, dock: c.dock, notes: c.notes || [], objs: c.objs || [], fence: c.fence || {}, folk: c.folk || {}, flag: c.flag || '', rooms: c.rooms || {} } : { th: c.th, thReady: c.thReady, npc: c.npc || {}, dock: c.dock, objs: c.objs || [], own: c.own || {}, wins: c.wins || [], had: c.had || [] }; }
   member(id) { let m = this.members.get(id); if (!m) { m = { name: this.nameOf(id) || '', role: 'visitor', kicks: 0, ready: false, house: null }; this.members.set(id, m); } if (id === this.island.owner) m.role = 'mayor'; return m; }
   nameOf(id) { for (const q of this.players.values()) if (q.id === id) return q.name; const m = this.members.get(id); return m && m.name; }
   pubMember(id) { const m = this.members.get(id) || {}, look = this.civic?.looks?.[id]; return { id, name: m.name || this.nameOf(id) || '', role: this.roleOf(id), kicks: m.kicks | 0, ready: !!m.ready, house: m.house || null, style: look ? { ...m.style, k: look } : m.style || null }; }
@@ -899,7 +901,7 @@ export class Island extends DurableObject {
   leaveBoats(p, m) {
     for (const [i, b] of this.boats) {
       const at = b.who.indexOf(p.id); if (at < 0) continue; b.who.splice(at, 1); b.at = Date.now();
-      const ok = v => Number.isFinite(+v) && Math.abs(+v) <= 200;
+      const ok = v => Number.isFinite(+v) && Math.abs(+v) <= 320;
       if (at === 0) { if (m && ok(m.x) && ok(m.z)) { b.x = +m.x; b.z = +m.z; b.r = Number.isFinite(+m.r) ? +m.r : b.r; } else if (ok(p.x) && ok(p.z)) { b.x = p.x; b.z = p.z; b.r = p.yaw || 0; } }
       this.others(null, { t: 'boat', ...boatState(i, b) });
     }

@@ -18,7 +18,7 @@ import { flee } from '../area/flee';
 import { riding } from '../area/boats';
 import { have, take } from '../town/villagers';
 import { dayOf } from '../core/villagers';
-import { fishPrice } from '../core/fish';
+import { fishOf, fishPrice } from '../core/fish';
 import { closeModals, openModal } from '../ui/modals';
 import { openPetPass } from '../ui/petpass';
 import { tidyPetBag } from '../ui/inventory';
@@ -85,7 +85,7 @@ function showHearts(o: One, on: boolean): void {
 /* ---------- food ---------- */
 /** What you'd give this one: its favourite if you have it, or the other. Of your fish, the cheapest raw one goes. */
 function treat(s: Species): { f: Food; k: string } | null {
-  const fish = Object.keys(P().fish || {}).filter(k => k.startsWith('f:') && P().fish[k] > 0).sort((a, b) => fishPrice(a) - fishPrice(b))[0];
+  const fish = Object.keys(P().fish || {}).filter(k => k.startsWith('f:') && !fishOf(k)?.f.junk && P().fish[k] > 0).sort((a, b) => fishPrice(a) - fishPrice(b))[0];
   for (const f of s.fav === 'fish' ? ['fish', 'fruit'] as const : ['fruit', 'fish'] as const) { if (f === 'fish' && fish) return { f, k: fish }; if (f === 'fruit' && have('fruit') > 0) return { f, k: 'fruit' }; }
   return null;
 }

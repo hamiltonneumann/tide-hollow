@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { along, legs, newWork, tidyRoute, tidyWork, DISHES, JOBS, MAX_STOPS, MAX_WARES } from '../src/area/jobs';
+import { DISHES } from '../src/core/dishes';
+import { along, legs, newWork, tidyRoute, tidyWork, JOBS, MAX_STOPS, MAX_WARES } from '../src/area/jobs';
 import { tidyNpc, tidyFoe } from '../src/area/doc';
 
 describe('jobs', () => {

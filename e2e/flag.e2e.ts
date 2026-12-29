@@ -37,7 +37,8 @@ test('a flag painted in the town hall flies for everyone', async ({ browser }) =
   // both see it: 24 or so squares long, two tall, and nothing blue
   const inks = (p: Page) => game(p, (g) => { const f: string = g.civic.flag || ''; return [f.length, f.split('2').length - 1 > 40, f.includes('9')].join(); });
   for (const p of [a, b]) { await expect.poll(() => inks(p), { timeout: 40_000 }).toBe('600,true,false'); expect(await flown(p)).toBe(2); }
-  // a flagpole from the construction permit's list
+  // out of the hall, and a flagpole from the construction permit's list
+  await expect(async () => { await game(a, (g) => { if (g.indoor) { g.me.pos.x = g.RM.x; g.me.pos.z = g.RM.z + 6.4; } }); await expect.poll(() => game(a, (g) => !g.indoor), { timeout: 10_000 }).toBe(true); }).toPass({ timeout: 60_000 });
   await takeOut(a, 'pcons'); await pick(a, 'o_flagpole'); await expect.poll(() => game(a, (g) => g.hp?.obj)).toBe('flagpole'); await a.keyboard.press('KeyQ'); expect(await game(a, (g) => !g.hp && !g.P.eq)).toBe(true);
   await send(a, { t: 'obj', op: 'add', k: 'flagpole', x: 2, z: 2, rot: 0, c: '#fffaf0' }); await send(a, { t: 'obj', op: 'add', k: 'flag', x: 4, z: 3, rot: 0, c: '#a8703f' });
   for (const p of [a, b]) await expect.poll(() => game(p, (g) => g.objList.map((o: any) => o.d.k).join()), { timeout: 40_000 }).toBe('flagpole,flag');

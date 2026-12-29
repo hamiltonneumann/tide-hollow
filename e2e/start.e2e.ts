@@ -81,9 +81,9 @@ test('a new player wakes on the beach, meets Thomas, learns to build, and makes 
   const at = (x: number, z: number) => page.evaluate(([x, z]) => { const m = (window as any).thDebug.game.me; m.pos.x = x; m.pos.z = z; m.wx = m.wz = 0; }, [x, z]), indoor = () => page.evaluate(() => !!(window as any).thDebug.game.indoor);
   await expect(async () => { if (!await indoor()) { await at(hx, hz + 3.4); await page.waitForTimeout(300); await page.keyboard.press('KeyE'); } await expect.poll(indoor, { timeout: 10_000 }).toBe(true); }).toPass({ timeout: 120_000 });
   await expect(async () => { await at(1200 + 4.9, .2); await page.waitForTimeout(300); await page.keyboard.press('KeyE'); await expect(page.locator('#mTown')).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 120_000 });
-  await expect(page.locator('#twTitle')).toHaveText('Thomas, town clerk'); /* until a villager has the job */ await page.click('#twPermits'); await expect(page.locator('#twPermits')).toContainText('In your pockets'); await page.locator('#mTown [data-close]').click();
+  await expect(page.locator('#twTitle')).toHaveText('Thomas, town clerk'); /* until a villager has the job */ await page.click('#twPermits'); await expect(page.locator('#twPermits')).toContainText('You have it'); await page.locator('.pget').click();
   await expect(async () => { if (await indoor()) await at(1200, 6.4); await expect.poll(indoor, { timeout: 10_000 }).toBe(false); }).toPass({ timeout: 120_000 });
-  await hold(page, 'pbuild'); await pick(page, 'path');
+  /* it comes out in your hand by itself */ await expect.poll(() => page.evaluate(() => (window as any).thDebug.game.P.eq)).toBe('pbuild'); await pick(page, 'path');
   await page.waitForTimeout(1500);
   await expect(async () => { const at = await onScreen(page, hx + 2.5, hz + 5.5); await page.mouse.click(at[0], at[1]); await expect.poll(() => page.evaluate(() => (window as any).thDebug.game.gOv.size), { timeout: 2000 }).toBeGreaterThan(0); }).toPass({ timeout: 120_000 });
   // now the dock; put away by mistake, he has it again

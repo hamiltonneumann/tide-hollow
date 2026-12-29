@@ -11,9 +11,9 @@ import { packByItem, packByWorn, type PackDef } from '../core/packs';
 import * as THREE from 'three';
 import { clamp, lerp } from '../core/util';
 import { game } from '../core/state';
-import { addOutline, tm, SPH, mesh } from '../render/materials';
+import { addOutline, charInk, tm, SPH, mesh } from '../render/materials';
 import { HAIR_OLD, fixApp, wearOf, ACCENT_DEF, NINJA_BLACK } from './appearance';
-import { buildHead, faceTex2, patternFx } from './heads';
+import { buildHead, faceTex2, headGeo, headPt, patternFx } from './heads';
 import { raceOf } from './species';
 import { MAPW } from '../ui/map';
 import { sm, V2 } from '../camera/camera';
@@ -97,14 +97,13 @@ export function buildHair(style: any,shape: THREE.Group,hairM: THREE.Material | 
 }
 /** The ninja hood: wraps the whole head, leaving a slit for the eyes (and cross brows), with a headband round it whose
  *  colour shows what a ninja carries (appearance.ts WEAPON_ACCENT). Shells sit just outside the printed face. */
-const SLIT=[1.27,1.72],SLIT_W=.68;
-function ninjaHood(shape: THREE.Group,accent: string){const hm=tm(NINJA_BLACK),K=1.035;
- shape.add(mesh(toyG(K,40,16,0,Math.PI*2,0,SLIT[0]),hm));shape.add(mesh(toyG(K,40,16,0,Math.PI*2,SLIT[1],Math.PI-SLIT[1]),hm));
- shape.add(mesh(toyG(K,32,4,Math.PI/2+SLIT_W,Math.PI*2-SLIT_W*2,SLIT[0]-.01,SLIT[1]-SLIT[0]+.02),hm));/* round the back, beside the eyes */
- const am=tm(accent),th=1.1,cy=Math.cos(th),sy=Math.sin(th),k=1.075,jaw=1-.05*cy,y=sgn(cy,EXY)*TH*k,rx=sgn(sy,EXX)*TW*k*jaw,rz=sgn(sy,EXZ)*TD*k*jaw;
- const band=new THREE.Group();band.position.y=y;band.scale.set(rx,1,rz);const tb=mesh(new THREE.TorusGeometry(1,.075,8,40),am);tb.rotation.x=Math.PI/2;tb.scale.set(1,1,1);band.add(tb);shape.add(band);
- const knot=mesh(SPH,am);knot.scale.set(.07,.06,.05);knot.position.set(0,y,-rz-.02);shape.add(knot);/* tied at the back, two tails fluttering down */
- for(const s of[-1,1]){const tl=mesh(new THREE.BoxGeometry(.07,.26,.025),am);tl.position.set(s*.06,y-.13,-rz-.06);tl.rotation.set(-.45,s*.15,s*.3);shape.add(tl)}}
+function ninjaHood(shape: THREE.Group,accent: string,race: string){const hm=tm(NINJA_BLACK),K=1.05,frog=race==='frog',S0=frog?1.02:race==='human'?1.32:1.27,S1=frog?1.5:race==='human'?1.79:1.72,W=frog?.76:.68;/* round each animal's own head, with the slit where its eyes are */
+ shape.add(mesh(headGeo(race,K,44,16,0,Math.PI*2,0,S0),hm));shape.add(mesh(headGeo(race,K,44,16,0,Math.PI*2,S1,Math.PI-S1),hm));
+ shape.add(mesh(headGeo(race,K,36,5,Math.PI/2+W,Math.PI*2-W*2,S0-.01,S1-S0+.02),hm));/* round the back, beside the eyes */
+ const am=tm(accent),th=S0-.17,pts: THREE.Vector3[]=[];for(let i=0;i<32;i++)pts.push(headPt(race,i/32*Math.PI*2,th,1.06));
+ shape.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,true),64,.034,8,true),am));
+ const b=headPt(race,Math.PI,th,1.08),knot=mesh(SPH,am);knot.scale.set(.07,.06,.05);knot.position.copy(b);shape.add(knot);/* tied at the back, two tails fluttering down */
+ for(const s of[-1,1]){const tl=mesh(new THREE.BoxGeometry(.07,.26,.025),am);tl.position.set(s*.06,b.y-.13,b.z-.04);tl.rotation.set(-.45,s*.15,s*.3);shape.add(tl)}}
 /** The samurai helmet: a ridged bowl in the armour's colour, a flared neck guard round the back and sides, and gold horns. */
 function kabuto(shape: THREE.Group,col: string){const m=tm(col),d=tm('#'+new THREE.Color(col).multiplyScalar(.78).getHexString()),gold=tm('#ffc93c'),g=new THREE.Group();g.position.set(0,.17,-.02);g.rotation.x=-.05;shape.add(g);
  const dome=mesh(new THREE.SphereGeometry(1,24,12,0,Math.PI*2,0,Math.PI/2),m);dome.scale.set(TW*1.13,TH*1.12,TD*1.17);g.add(dome);
@@ -226,9 +225,9 @@ export function buildChar(a: any,name?: string | undefined): any{
   const sx=bu?.165:.1;/* in a suit the straps sit wider so the lapels and tie show */for(const s of[-1,1]){const st=mesh(new THREE.BoxGeometry(.045,.035,.32),bd);st.position.set(s*sx,.8,-.04);lower.add(st);const fr=mesh(new THREE.BoxGeometry(.045,.24,.025),bd);fr.position.set(s*sx,.66,Math.sqrt(Math.max(.001,.215**2-sx*sx))+.01);fr.rotation.x=.12;lower.add(fr)}}
  // head
  const head=new THREE.Group();head.position.y=.845*h+.345;head.scale.setScalar(.82);/* smaller heads (hamilton), standing on a neck (below) */rig.add(head);
- const hat=wearOf(a,'hat'),hood=hat==='ninja',kab=hat==='kabuto'||hat==='helm',tall=['spiky','quiff','twinbuns','bun','swoop','curly','messy'].includes(a.hair),hd=buildHead(['kasa','cowboy','crown','captain','captainp','bandana','bucket','rainhat','tophat','explorer','sailorcap','headband','laurel','flowers'].includes(hat)&&tall?{...a,hair:'crop'}:a,{hood:hood||kab}),shape=hd.shape;head.add(shape);/* a human with hair, or an animal (heads.ts) */
+ const hat=wearOf(a,'hat'),hood=hat==='ninja',kab=hat==='kabuto'||hat==='helm',tall=['spiky','quiff','twinbuns','bun','swoop','curly','messy'].includes(a.hair),hd=buildHead(['kasa','cowboy','crown','captain','captainp','bandana','bucket','rainhat','tophat','explorer','sailorcap','headband','laurel','flowers'].includes(hat)&&tall?{...a,hair:'crop'}:a,{hood:hood||kab,masked:hood}),shape=hd.shape;head.add(shape);/* a human with hair, or an animal (heads.ts) */
  {/* the head stands at its old height again, on a neck in the skin or fur colour that rises from the shirt (top at .75) well up into the head, so it shows between the two with no gap around it (hamilton) */const bg=(shape.children[0] as THREE.Mesh).geometry;bg.computeBoundingBox();const hb=head.position.y+bg.boundingBox!.min.y*head.scale.y,y0=.71,y1=(hb+.07)/h,nk=mesh(new THREE.CylinderGeometry(.088,.1,y1-y0,14),handM);nk.position.y=(y0+y1)/2;nk.castShadow=false;nk.userData.isNeck=true;lower.add(nk)}
- if(hood)ninjaHood(shape,a.accC||ACCENT_DEF);/* the hood covers the hair and ears */
+ if(hood)ninjaHood(shape,a.accC||ACCENT_DEF,raceOf(a.race).k);/* the hood covers the hair and ears */
  if(hat==='kabuto')kabuto(shape,a.topC);if(hat==='helm')helm(shape,a.topC,TW,TH,TD);if(hat==='crown')crown(shape,TH);if(hat==='cowboy')cowboyHat(shape,a.topC,TH);if(hat==='kasa')kasa(shape);if(hat==='captain'||hat==='captainp')captainHat(shape,a.topC,TH);if(hat==='bucket')bucketHat(shape,a.topC,TH);if(hat==='rainhat')rainHat(shape,a.topC,TH);if(hat==='bandana')bandana(shape,a.race||'human',a.topC);if(hat==='captainp'||hat==='bandana'||hat==='patch')eyePatch(shape,a.race||'human');
  {const R=a.race||'human';if(hat==='tophat')topHat(shape,a.topC,TH);if(hat==='explorer')explorerHat(shape,a.topC,TH);if(hat==='sailorcap')sailorCap(shape,a.topC,TH);if(hat==='headband')headband(shape,R,'#e8424e');if(hat==='laurel')laurel(shape,R);if(hat==='flowers')flowerCrown(shape,R)}
  const fm=hd.fm,face=fm('n'),grinF=fm('grin');grinF.visible=false;
@@ -236,7 +235,7 @@ export function buildChar(a: any,name?: string | undefined): any{
  const cape=a.cape?capeMesh(a.cape,!!pd):null;if(cape)lower.add(cape);
  const swd=swordOnBack(lower,!!a.pack);swd.back.visible=!!a.sword;/* the sheath shows while you own a sword */
  const swd2=swordOnBack2(lower,!!a.pack);swd2.back.visible=!!a.dual;/* and a second, crossing it, for a pair of blades */
- addOutline(rig);shape.traverse((o: any)=>{if(o.isMesh&&o.material===hairM)o.castShadow=false});/* hair doesn't throw a shadow band across the printed face */
+ addOutline(rig,charInk);shape.traverse((o: any)=>{if(o.isMesh&&o.material===hairM)o.castShadow=false});/* hair doesn't throw a shadow band across the printed face */
  const out: any={g,rig,lower,legs,arms,grip,handY:-.36,sword:swd.sword,swBack:swd.back,sword2:swd2.sword,swBack2:swd2.back,headY:head.position.y,head,tag,name:name||'',shirt:a.topC||'#ffc93c',faceSet:{m:{n:face,grin:grinF},make:(k: any)=>fm(k)},exprK:'n',mouthParts:[face],smileParts:[grinF],smileT:0,walk:0,h,cape,trail:a.trail||null,rn:isRune(a.rn)?a.rn:'',air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null,digSkin:a.shovel||'',rodSkin:a.rod||''};if(a.kat)setBlade(out,a.kat);if(a.rk>0)tintWeapons(out,rankOf(a.rk));return out;
 }
 /** The cape, a level reward (core/rewards.ts): cloth curved round the back, wider toward the hem. It hangs from the shoulders, outside a backpack. */
@@ -318,7 +317,7 @@ export function buildOld(a: any,name: any){/* the first build; Thomas still uses
  if(a.wear==='visor'){const vm=new THREE.MeshToonMaterial({color:a.wearC,transparent:true,opacity:.65});const v=new THREE.Mesh(new THREE.BoxGeometry(.48,.12,.03),vm);put(v,0,EY,.04)}
  // tag
  let tag=null;/* names no longer float over heads: they ride on the speech bubble instead */
- addOutline(rig);
+ addOutline(rig,charInk);
  return{g,rig,lower,legs,arms,head,tag,name:name||'',shirt:a.topC||'#ffc93c',mouthParts,smileParts,smileT:0,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};
 }
 export function animChar(c: Char,dt: number,moving: boolean,speed=1){/* the stride is driven by the ground actually covered, so feet plant instead of sliding */
@@ -504,7 +503,7 @@ export function itemMesh(k: string,skin=''){const g=new THREE.Group();
   for(const x of[-.08,.08]){const f=mesh(new THREE.BoxGeometry(.015,.035,.36),tm('#8fc27a'),false);f.position.set(x,-.045,.3);g.add(f)}
   const xm=mesh(new THREE.BoxGeometry(.1,.04,.025),tm('#e8505b'),false);xm.position.set(.15,-.04,.26);xm.rotation.y=.8;g.add(xm)}
  return g}
-export const BUILDS=['house','townhall','npchome','vilhome','vilshop','bank','shelter','dock','o_bridge','o_fountain','o_lamp','o_flagpole','o_flag','o_statue','o_dummy'];
+export const BUILDS=['house','townhall','npchome','vilhome','vilshop','bank','shelter','dock','o_bridge','o_fountain','o_lamp','o_flagpole','o_flag','o_statue','o_dummy','o_fishdock','o_rowboat','o_motorboat'];
 export function heldOf(k: string | null | undefined){if(!k||k==='sword'||k==='dual'||k==='dagger'||k==='katana'||k==='greatsword'||k==='cutlass')return null;/* the sword comes out of its sheath instead (see combat.ts) */if(isPermit(k))return'permit';if(BUILDS.includes(k))return'hammer';return k}
 export function hardHat(){const g=new THREE.Group(),y=tm('#ffc93c'),yd=tm('#f2ae22'),DG=new THREE.SphereGeometry(1,24,12,0,Math.PI*2,0,Math.PI/2);
  const dome=mesh(DG,y);dome.scale.set(.6,.5,.58);g.add(dome);
@@ -512,10 +511,10 @@ export function hardHat(){const g=new THREE.Group(),y=tm('#ffc93c'),yd=tm('#f2ae
  const brim=mesh(new THREE.CylinderGeometry(1,1,.035,28),y);brim.scale.set(.68,1,.66);brim.position.set(0,.01,.06);g.add(brim);
  const band=mesh(new THREE.CylinderGeometry(.605,.605,.07,24,1,true),yd);band.position.y=.045;band.scale.z=.965;g.add(band);
  g.position.set(0,.14,-.02);g.rotation.x=-.1;return g}
-export function setHat(c: any,on: boolean){if(!!c.hat===on)return;if(c.hat){c.hat.parent&&c.hat.parent.remove(c.hat);c.hat=null;for(const o of c.hatHid||[])o.visible=true;c.hatHid=null}if(!on||!c.head)return;const sh=c.head.children[0]||c.head,h=hardHat();sh.add(h);addOutline(h);c.hat=h;
- /* hair bits on top of the head (spikes, buns) would poke through the hat: tuck them away while it's on */c.hatHid=c.hatBits?c.hatBits.slice():sh.children.slice(2).filter((o: any)=>(o.isMesh||o.userData.ear)&&o!==h&&!(o.material&&o.material.map)&&o.position.y>.2&&o.visible);for(const o of c.hatHid)o.visible=false}
+export function setHat(c: any,on: boolean){if(!!c.hat===on)return;if(c.hat){c.hat.parent&&c.hat.parent.remove(c.hat);c.hat=null;for(const o of c.hatHid||[])o.visible=true;c.hatHid=null}if(!on||!c.head)return;const sh=c.head.children[0]||c.head,h=hardHat();sh.add(h);addOutline(h,charInk);c.hat=h;
+ /* hair bits on top of the head (spikes, buns) would poke through the hat: tuck them away while it's on */c.hatHid=c.hatBits?c.hatBits.slice():sh.children.filter((o: any,i: number)=>(i>1||o.userData.ear)&&(o.isMesh||o.userData.ear)&&o!==h&&!(o.material&&o.material.map)&&o.position.y>.2&&o.visible);for(const o of c.hatHid)o.visible=false}
 export function setHeld(c: Char,k: string | null | undefined){k=heldOf(k);setHat(c,k==='hammer'||k==='shovel'||k==='permit');c.camT=0;c.camU=0;if(c.held){c.held.parent&&c.held.parent.remove(c.held);c.held=null}c.heldK=k||null;if(!k)return;
- const it=itemMesh(k,(poleOf(k)?c.rodSkin:c.digSkin)||'');it.position.y=c.handY||-.43;(k==='bow'&&c.grip?c.grip[1]:c.grip?c.grip[0]:c.arms[0]).add(it);addOutline(it);if(k==='bow'&&c.rk)tintBlade(it,c.rk,true);c.held=it;c.bowU=0}/* the bow goes in the left hand */
+ const it=itemMesh(k,(poleOf(k)?c.rodSkin:c.digSkin)||'');it.position.y=c.handY||-.43;(k==='bow'&&c.grip?c.grip[1]:c.grip?c.grip[0]:c.arms[0]).add(it);addOutline(it,charInk);if(k==='bow'&&c.rk)tintBlade(it,c.rk,true);c.held=it;c.bowU=0}/* the bow goes in the left hand */
 export const SIT_LIFT=.08;
 
 // main.ts adds film grain to every built character; imports can't be reassigned from outside,

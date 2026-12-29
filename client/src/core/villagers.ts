@@ -125,7 +125,7 @@ export const TASTES: Record<Taste, { hint: string[]; has: (k: string) => boolean
   weapon: { hint: ['a fine new _weapon_', 'something with a good _sharp edge_', 'a _weapon_, any weapon at all'], has: wears },
   find: { hint: ['a little _treasure_ for my collection', 'something pretty you _found lying about_', 'a new _collectible_ to put on my shelf'], has: k => !!findOf(k) },
   food: { hint: ['something _tasty to eat_', 'a piece of _fruit_ or a nice _cooked fish_', 'a really good _snack_'], has: k => k === 'fruit' || !!fishOf(k)?.cooked },
-  fish: { hint: ['a _fresh fish_', 'something _straight out of the water_', 'a _good catch_, still wriggling'], has: k => !!fishOf(k) && !fishOf(k)!.cooked },
+  fish: { hint: ['a _fresh fish_', 'something _straight out of the water_', 'a _good catch_, still wriggling'], has: k => !!fishOf(k) && !fishOf(k)!.cooked && !fishOf(k)!.f.junk },
 };
 const TASTE = Object.keys(TASTES) as Taste[];
 /** What someone loves never changes, and is the same for every player. A foodie is always after food. */
