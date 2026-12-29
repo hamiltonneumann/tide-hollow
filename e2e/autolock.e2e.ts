@@ -17,6 +17,9 @@ test('Auto lock-on: your attack locks on, and moves to the next one', async ({ b
   // beaten: on to the next, and to nobody once they're all down
   const two = await lock(); await D(page, (D) => { const f = D.ME.lockF; for (const o of D.foes) if (o !== f) { o.pos.x = f.pos.x + 2; o.pos.z = f.pos.z + D.foes.indexOf(o); } f.st = 'dead'; f.t = 0; });
   await expect.poll(lock).not.toBe(two); const three = await lock(); expect(three).toBeGreaterThan(-1); await page.waitForTimeout(900); await page.screenshot({ path: 'test-results/auto-next.png' });
+  // the same when it's really your blade that beats it, not only when it's gone
+  await D(page, (D, i) => { const f = D.foes[i]; f.hp = 1; f.block = 0; f.dodge = 0; const o = D.foes.find((q: any) => q !== f); o.st = 'idle'; o.t = 0; o.hp = 5000; o.c.g.visible = true; o.pos.x = f.pos.x + 3; o.pos.z = f.pos.z; }, three);
+  await expect(async () => { if (await D(page, (D, i) => D.foes[i].st, three) !== 'dead') await swing(three); expect(await D(page, (D, i) => D.foes[i].st, three)).toBe('dead'); }).toPass({ timeout: 90_000 }); await expect.poll(lock).not.toBe(three); expect(await lock()).toBeGreaterThan(-1);
   await D(page, (D) => { for (const o of D.foes) { o.st = 'dead'; o.t = 0; } }); await expect.poll(lock).toBe(-1);
   // the bow locks on to whoever the arrow reaches
   await D(page, (D) => { const g = D.game, f = D.foes[0], m = g.me; for (const o of D.foes) { o.st = 'idle'; o.hp = 5000; o.pos.x = f.pos.x + D.foes.indexOf(o) * 6; } g.P.inv[0] = g.P.eq = 'bow'; g.P.inv[1] = 'arrows'; g.P.quiver = true; m.pos.set(f.pos.x, m.pos.y, f.pos.z + 6); m.yaw = Math.PI; D.ME.en = 100; D.ME.stun = 0; D.ME.tired = false; });

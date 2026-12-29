@@ -210,7 +210,7 @@ export function packStraightOn(k: string){return isPack(k)&&!game.P.pack&&freeSl
 export function takeItem(k: any,u: any=0,lv: any=0,rn: any=null){if(packStraightOn(k)){wearPack(true,k);toast('Backpack on: more room!');return true}
  if(k===ARROWS){const P=game.P,s=tidyShot(P.shot),p=pourIn(bagOf().includes(k),s,u);P.shot=p.shot;if(p.full){store.set('th_player',P);renderBag();tapSound();return true}if(grantItem(k))return true;P.shot=s;return false}
  const was=game.P.wear,wasUp=game.P.up,wasRn=game.P.rune,had=bagOf().includes(k);if(clash(wasRn,k,rn,had))return false;game.P.wear=putIn(was,k,u);if(wears(k)){game.P.up=upIn(wasUp,k,lv,had);game.P.rune=runeIn(wasRn,k,rn,had)}if(grantItem(k))return true;game.P.wear=was;game.P.up=wasUp;game.P.rune=wasRn;return false}
-export function pickUp(d: any){if(freeSlot()<0&&!packStraightOn(d.k)){toast(game.P.pack?'Your backpack is full':'Your pockets are full');return}
+export function pickUp(d: any){if(freeSlot()<0&&!packStraightOn(d.k)&&!(d.k===ARROWS&&pourIn(bagOf().includes(ARROWS),game.P.shot,d.u).full)/* arrows that fit in the pack you've opened need no room */){toast(game.P.pack?'Your backpack is full':'Your pockets are full');return}
  if(clash(game.P.rune,d.k,d.rn,bagOf().includes(d.k))){toast('You already carry a '+INAME[d.k].toLowerCase()+' with a rune. Put that one in your chest first');return}
  /* reach down with a hand, same as a whack, so everyone sees the grab */stopEmote();game.me!.yaw=Math.atan2(d.x-game.me!.pos.x,d.z-game.me!.pos.z);game.me!.c.act=null;startAct(game.me!.c,'whack',()=>{});NET.fx(4);
  if(NET.on&&NET.ws&&NET.ws.readyState===1){d.pending=true;NET.send({t:'pick',id:d.id});setTimeout(()=>{d.pending=false},3000);return}

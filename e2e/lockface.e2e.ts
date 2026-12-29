@@ -18,8 +18,7 @@ test('Lock-on: you face the enemy whichever way you run', async ({ browser }) =>
   /** How they stand after a second of running. */
   const run = () => step(page, `if (D.game.T < D.t0 + 1) return null; ${seen}`) as Promise<any>;
   for (const [key, ways] of [['KeyD', [.9, 2.3]], ['KeyS', [2.2, 3.2]], ['KeyA', [.9, 2.3]]] as const) {
-    await D(page, (D) => { const f = D.foes[0], m = D.game.me; m.pos.set(f.pos.x, m.pos.y, f.pos.z + 5); D.game.P.hp = 100; D.ME.stun = 0; }); await page.keyboard.down(key);
-    await D(page, (D) => { D.t0 = D.game.T; }); const s = await run();
+    await page.keyboard.down(key); await D(page, (D) => { const f = D.foes[0], m = D.game.me; m.pos.set(f.pos.x, m.pos.y, f.pos.z + 5); D.game.P.hp = 100; D.ME.stun = 0; D.t0 = D.game.T; }); const s = await run();
     await page.screenshot({ path: `test-results/lock-${key}.png` }); console.log(key, JSON.stringify(s));
     if (key === 'KeyS') { await page.keyboard.press('Space'); await page.waitForTimeout(120); await page.keyboard.press('Space'); await page.waitForTimeout(120); const j = await off(); console.log('flip', JSON.stringify(j)); expect(j.jst).toBe('flip'); expect(j.off).toBeLessThan(.35); await page.screenshot({ path: 'test-results/lock-flip.png' }); }
     await page.keyboard.up(key); expect(s.lock).toBe(true); expect(s.v).toBeGreaterThan(1); expect(s.off).toBeLessThan(.35); expect(Math.abs(s.way)).toBeGreaterThan(ways[0]); expect(Math.abs(s.way)).toBeLessThan(ways[1]); await page.waitForTimeout(800);
