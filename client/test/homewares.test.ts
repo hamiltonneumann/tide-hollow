@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { asks, clash, FLOORS, fresh, heightOf, isOpen, levelWares, MOST, settle, spotFor, starter, tidyHome, turned, WALLS, WARES, wareOf, WORLDS, type Done, type Put, type Size } from '../src/core/homewares';
+import { RACES } from '../src/core/races';
 import { BOSSES } from '../src/core/unlocks';
 import { READY } from '../src/maker/worlds';
 
-const none: Done = { lv: 0, boss: [], world: [], friends: 0, pets: 0, finds: 0, fish: 0, chests: 0, had: [] };
+const none: Done = { lv: 0, boss: [], world: [], friends: 0, pets: 0, finds: 0, fish: 0, chests: 0, race: [], races: 0, had: [] };
 const size = (k: string): Size => (({ bed: [1, 1.6], chest: [.6, .4], rug: [1.3, .85], window: [.7, .1], sidetable: [.35, .35], teacup: [.12, .12] }) as Record<string, Size>)[k] || [.5, .5];
 const at = (k: string, x: number, z: number, r = 0): Put => ({ k, x, z, r });
 
 describe('what opens things up', () => {
   it('has every thing once, with something that can really open it', () => {
     expect(new Set(WARES.map(w => w.k)).size).toBe(WARES.length);
-    for (const { need } of [...WARES, ...WALLS, ...FLOORS]) if (need?.k) expect((need.by === 'boss' ? BOSSES : WORLDS).some(q => q.k === need.k)).toBe(true); else if (need) expect(need.n).toBeGreaterThan(0);
+    for (const { need } of [...WARES, ...WALLS, ...FLOORS]) if (need?.k) expect((need.by === 'boss' ? BOSSES : need.by === 'race' ? RACES.map(r => ({ k: r.id })) : WORLDS).some(q => q.k === need.k)).toBe(true); else if (need) expect(need.n).toBeGreaterThan(0);
     for (const b of BOSSES) expect(WARES.some(w => w.need?.k === b.k)).toBe(true);
   });
   it('knows the ready-made worlds by the ids they are published under', async () => { expect(await Promise.all(READY.map(async r => (await r.world()).id)).then(a => a.sort())).toEqual(WORLDS.map(w => w.k).sort()); }, 60_000);
@@ -19,6 +20,7 @@ describe('what opens things up', () => {
     expect(isOpen('throne', wareOf('throne')!.need, { ...none, boss: ['king'] })).toBe(true); expect(asks(wareOf('throne')!.need!, none).t).toBe('Beat The Black King');
     expect(asks(wareOf('luckycat')!.need!, { ...none, friends: 2 })).toEqual({ t: 'Bring 5 villagers home', got: 2, of: 5 }); expect(fresh({ ...none, lv: 2 })).toEqual(['rug', 'nightstand']); expect(fresh({ ...none, lv: 2, had: ['rug'] })).toEqual(['nightstand']);
   });
+  it('opens the race things by winning', () => { expect(isOpen('modelboat', wareOf('modelboat')!.need, { ...none, race: ['lagoon'] })).toBe(true); expect(asks(wareOf('redlamp')!.need!, none).t).toBe('Win the Sakura Village Dash'); expect(asks(wareOf('trophy')!.need!, { ...none, races: 2 })).toEqual({ t: 'Win 5 races', got: 2, of: 5 }); });
   it('tells the level-up screen what a level opens', () => { expect(levelWares(0, 1)).toEqual([]); expect(levelWares(4, 5)).toEqual([{ n: 'Armchair' }]); expect(levelWares(8, 9)).toEqual([{ n: 'Blue sky wallpaper' }]); expect(levelWares(1, 4)).toEqual([{ n: '8 new things for your house' }]); });
   it('stays open for good', () => { expect(isOpen('clock', wareOf('clock')!.need, { ...none, had: ['clock'] })).toBe(true); });
 });
