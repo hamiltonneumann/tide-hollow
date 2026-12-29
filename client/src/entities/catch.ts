@@ -1,6 +1,7 @@
 // The moment you catch a fish (hamilton 2026-12-28): it jumps into your hands, you turn to the camera with it, the camera
 // comes in close (camera/catchcam.ts) and its name comes up. About three seconds, then you turn back to the water. Walking
 // off, jumping, being hit or pressing action again cuts it short. Friends hold theirs up too, without the camera.
+// A key you get is held up the same way (entities/keyget.ts says when).
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { $ } from '../core/util';
@@ -15,54 +16,65 @@ import { addPart, puff } from './critters';
 
 /** Seconds a fish is held up for, how long it takes to get from the water into your hands, and how long before you can cut it short. */
 export const HOLD = 3, LEAP = .7; const LEAST = .7;
-const angle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a)), P = new THREE.Vector3(), SIDE = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0));
+/** A key that's shown off: its name and colour. */
+export interface KeyPrize { key: true; n: string; c: string }
+export type Prize = Fish | KeyPrize;
+const isKey = (p: Prize): p is KeyPrize => 'key' in p;
+const angle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a)), P = new THREE.Vector3(), SIDE = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0)), UPRIGHT = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, -.12));
 
-/* ---------- a fish in somebody's hands ---------- */
-interface Held { c: Char; g: THREE.Group; f: Fish; t: number; q: THREE.Quaternion; glint: number }
+/* ---------- a fish, or a key, in somebody's hands ---------- */
+interface Held { c: Char; g: THREE.Group; f: Prize; t: number; q: THREE.Quaternion; glint: number }
 const held = new Set<Held>();
-/** Somebody grabs a fish out of the air and holds it up in front of them. */
-export function holdUp(c: Char, f: Fish, g: THREE.Group): void {
+/** Somebody grabs it out of the air and holds it up in front of them. */
+export function holdUp(c: Char, f: Prize, g: THREE.Group): void {
   for (const h of held) if (h.c === c) drop(h);
-  c.g.updateMatrixWorld(true); const q = c.rig.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(g.quaternion); c.rig.add(g); g.position.set(0, .8 * c.h, .52); g.quaternion.copy(q);
-  c.show = { t: 0 }; held.add({ c, g, f, t: 0, q, glint: 0 }); puff(c.g.position.x, c.g.position.z, '#d9f3ff', 8);
+  c.g.updateMatrixWorld(true); const q = c.rig.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(g.quaternion); c.rig.add(g); g.position.set(0, (isKey(f) ? .66 : .8) * c.h, .52); g.quaternion.copy(q);
+  c.show = { t: 0 }; held.add({ c, g, f, t: 0, q, glint: 0 }); puff(c.g.position.x, c.g.position.z, isKey(f) ? f.c : '#d9f3ff', 8);
 }
 function drop(h: Held): void { held.delete(h); h.c.show = null; h.g.parent?.remove(h.g); }
 function heldTick(dt: number): void {
   for (const h of held) {
     h.t += dt; if (h.c.show) h.c.show.t = h.t; const { c, g } = h, u = Math.min(1, h.t / .22);
     if (h.t > HOLD || !c.g.parent || c.swim || c.act || c.air >= 0 || (c.gw || 0) > .5) { drop(h); continue; }
-    g.quaternion.copy(h.q).slerp(SIDE, u); g.rotateX(Math.sin(h.t * 19) * .3 * Math.exp(-h.t * .9)); g.rotateY(Math.sin(h.t * 19 + 1) * .16 * Math.exp(-h.t * .9)); // it wriggles, less and less
-    if (h.f.rar !== 'common' && (h.glint -= dt) <= 0) { h.glint = h.f.rar === 'uncommon' ? .22 : .07; g.getWorldPosition(P); const y = c.g.rotation.y, o = (Math.random() < .5 ? -1 : 1) * (.65 + Math.random() * .5); /* either side of them, not over their face */ addPart(P.x + Math.cos(y) * o, P.y + (Math.random() - .3) * .8, P.z - Math.sin(y) * o, 0, .5, 0, .6, Math.random() < .3 ? '#ffffff' : RARE[h.f.rar].col, .7, true); }
+    if (isKey(h.f)) { g.quaternion.copy(h.q).slerp(UPRIGHT, u); g.rotateY(Math.sin(h.t * 3.2) * .5); /* it turns, so it catches the light */ }
+    else { g.quaternion.copy(h.q).slerp(SIDE, u); g.rotateX(Math.sin(h.t * 19) * .3 * Math.exp(-h.t * .9)); g.rotateY(Math.sin(h.t * 19 + 1) * .16 * Math.exp(-h.t * .9)); } // it wriggles, less and less
+    const col = isKey(h.f) ? h.f.c : h.f.rar === 'common' ? '' : RARE[h.f.rar].col;
+    if (col && (h.glint -= dt) <= 0) { h.glint = !isKey(h.f) && h.f.rar === 'uncommon' ? .22 : .07; g.getWorldPosition(P); const y = c.g.rotation.y, o = (Math.random() < .5 ? -1 : 1) * (.65 + Math.random() * .5); /* either side of them, not over their face */ addPart(P.x + Math.cos(y) * o, P.y + (Math.random() - .3) * .8, P.z - Math.sin(y) * o, 0, .5, 0, .6, Math.random() < .3 ? '#ffffff' : col, .7, true); }
   }
 }
 
 /* ---------- your own catch, with the camera on you ---------- */
-let now: null | { f: Fish; t: number; home: number; face: number; hp: number; free: boolean; tap: number; got: boolean } = null;
+let now: null | { f: Prize; t: number; home: number; face: number; hp: number; free: boolean; tap: number; got: boolean } = null;
 /** Turning back to the water afterwards. */
 let back: null | { yaw: number; t: number } = null;
 /** Is your catch being shown off, or are you still turning back from it? */
 export const showing = (): boolean => !!now || !!back;
-/** You've landed one: it's in the air on its way to you. */
-export function startCatch(f: Fish): void {
-  const m = game.me!; endCatch(false); back = null; now = { f, t: 0, home: m.yaw, face: frameCatch(m.pos, stage.cam.position), hp: game.P.hp ?? 1e9, free: false, tap: 0, got: false };
+/** You've landed one, or got a key: it's in the air on its way to you. */
+export function startCatch(f: Prize): void {
+  const m = game.me!; endCatch(false); back = null; now = { f, t: 0, home: m.yaw, face: frameCatch(m.pos, stage.cam.position), hp: game.P.hp ?? 1e9, free: false, tap: 0, got: false }; named = false;
   m.wx = m.wz = 0; view.show = { x: m.pos.x, y: m.pos.y, z: m.pos.z }; document.documentElement.classList.add('catching');
 }
 /** It's in your hands. */
-export function gotIt(f: Fish): void {
-  if (!now || now.f !== f) return; now.got = true; const r = RARE[f.rar], big = f.rar === 'rare' || f.rar === 'epic' || f.rar === 'legendary';
-  sfx('pop', 1, 1); sfx(big ? 'yaybig' : 'yay', 1, 1, .15); const e = card(); e.style.setProperty('--c', r.col); e.classList.toggle('big', big);
-  e.replaceChildren(...[['small', 'You caught ' + (/^[aeiou]/i.test(f.n) ? 'an' : 'a')], ['b', f.n + '!'], ['i', r.n]].map(([k, s]) => { const q = document.createElement(k); q.textContent = s; return q; })); e.classList.remove('hide');
+export function gotIt(f: Prize): void {
+  if (!now || now.f !== f) return; now.got = named = true; const key = isKey(f), r = key ? { col: f.c, n: 'On your key ring' } : RARE[f.rar], big = key || f.rar === 'rare' || f.rar === 'epic' || f.rar === 'legendary';
+  sfx('pop', 1, 1); sfx(big ? 'yaybig' : 'yay', 1, 1, .15); const e = card(); e.style.setProperty('--c', r.col); e.classList.toggle('big', big); e.classList.toggle('long', f.n.length > 13);
+  e.replaceChildren(...[['small', key ? 'You got a key' : 'You caught ' + (/^[aeiou]/i.test(f.n) ? 'an' : 'a')], ['b', f.n + '!'], ['i', r.n]].map(([k, s]) => { const q = document.createElement(k); q.textContent = s; return q; })); e.classList.remove('hide');
 }
 function card(): HTMLElement { let e = document.getElementById('catch'); if (!e) { e = document.createElement('div'); e.id = 'catch'; e.className = 'hide'; e.setAttribute('role', 'status'); $('#toasts').after(e); } return e; }
 /** Back to the game. turn: face the water again, ready for the next cast. */
 export function endCatch(turn = true): void {
-  if (!now) return; const { home } = now; now = null; view.show = null; document.documentElement.classList.remove('catching'); card().classList.add('hide');
-  for (const h of held) if (h.c === game.me?.c) drop(h); if (turn && game.me) back = { yaw: home, t: 0 };
+  if (!now) return; const { home, f } = now; now = null; view.show = null; document.documentElement.classList.remove('catching'); card().classList.add('hide');
+  for (const h of held) if (h.c === game.me?.c) drop(h); if (turn && game.me && !isKey(f)) back = { yaw: home, t: 0 };
 }
-/** The action button meanwhile. A press in the flurry that reeled it in doesn't count: only one after a pause. */
-export function tapCatch(): void { if (!now) return; const rest = now.t - now.tap; now.tap = now.t; if (rest > .45 && now.t > LEAP + LEAST) endCatch(); }
+/** Did the last one get as far as its name coming up? */
+let named = false; export const seen = (): boolean => named;
+/** How hard you were last pushing your stick or keys. */
+let pushed = 0; export const pushing = (): number => pushed;
+/** The action button meanwhile: true if it was meant for this. A press in the flurry that reeled it in doesn't count: only one after a pause. */
+export function tapCatch(): boolean { if (!now) return false; const rest = now.t - now.tap; now.tap = now.t; if (rest > .45 && now.t > LEAP + LEAST) endCatch(); return true; }
 /** Your stick or keys meanwhile (push: how hard). True: you stay where you are. Letting go and pushing again walks off. */
 export function catchStay(push: number): boolean {
+  pushed = push;
   if (!now) { if (back && push > .15) back = null; return false; } if (push < .15) { now.free = true; return true; }
   if (!now.free || now.t < LEAP + LEAST) return true; endCatch(false); return false;
 }
