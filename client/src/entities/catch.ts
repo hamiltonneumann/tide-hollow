@@ -57,8 +57,8 @@ export function startCatch(f: Prize): void {
 }
 /** It's in your hands. */
 export function gotIt(f: Prize): void {
-  if (!now || now.f !== f) return; now.got = named = true; const key = isKey(f), r = key ? { col: f.c, n: 'On your key ring' } : RARE[f.rar], big = key || f.rar === 'rare' || f.rar === 'epic' || f.rar === 'legendary';
-  sfx('pop', 1, 1); sfx(big ? 'yaybig' : 'yay', 1, 1, .15); const e = card(); e.style.setProperty('--c', r.col); e.classList.toggle('big', big); e.classList.toggle('long', f.n.length > 13);
+  if (!now || now.f !== f) return; now.got = named = true; const key = isKey(f), r = key ? { col: f.c, n: 'On your key ring' }  : f.junk ? { col: '#a89c93', n: 'Worth nothing' } : RARE[f.rar], big = key || f.rar === 'rare' || f.rar === 'epic' || f.rar === 'legendary';
+  sfx('pop', 1, 1); if (!key && f.junk) sfx('whack', .5, .7); else sfx(big ? 'yaybig' : 'yay', 1, 1, .15); const e = card(); e.style.setProperty('--c', r.col); e.classList.toggle('big', big); e.classList.toggle('long', f.n.length > 13);
   e.replaceChildren(...[['small', key ? 'You got a key' : 'You caught ' + (/^[aeiou]/i.test(f.n) ? 'an' : 'a')], ['b', f.n + '!'], ['i', r.n]].map(([k, s]) => { const q = document.createElement(k); q.textContent = s; return q; })); e.classList.remove('hide');
 }
 function card(): HTMLElement { let e = document.getElementById('catch'); if (!e) { e = document.createElement('div'); e.id = 'catch'; e.className = 'hide'; e.setAttribute('role', 'status'); $('#toasts').after(e); } return e; }
