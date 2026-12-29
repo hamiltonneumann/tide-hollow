@@ -1,7 +1,6 @@
 // Villagers (hamilton 2026-12-24): making friends with an area's people, asking them to move to your island, and island life
 // once they have. The rules and what they say are in core/villagers.ts; the island's list is game.civic.folk, kept by the
 // room server, and their houses sit with Thomas's in game.civic.npc.
-import { deskSays } from '../ui/desk';
 import { XP_VILLAGER } from '../core/xp';
 import { tally } from '../save/life';
 import * as THREE from 'three';
@@ -35,11 +34,11 @@ import { rankOf, rarityOf, upsOf } from '../core/rarity';
 import { addFind, findCount, findsHeld, takeFind } from '../area/finds';
 import type { Kit } from '../core/types';
 import { ICON, INAME } from '../ui/icons';
-import { bagOf, equip, freeSlot, grantItem, pullWear, renderBag, spawnDrops, takeItem, toggleBag } from '../ui/inventory';
+import { bagOf, equip, freeSlot, pullWear, renderBag, spawnDrops, takeItem, toggleBag } from '../ui/inventory';
 import { restNow, resting } from '../core/rest';
 import { bigTalk, hlWords, namePill, sayOver } from '../ui/chat';
-import { openDelBox } from '../flow/flow';
-import { isAdminMe, myId, renderNpcHomes, srv } from './roles';
+import { openVilPass } from '../ui/vilpass';
+import { myId, renderNpcHomes, srv } from './roles';
 import { joy, present as fly, type Body } from './present';
 import { layoutHall } from './meeting';
 import { roomPlace, villageTick } from './village';
@@ -121,7 +120,7 @@ const ART = (d: string) => `<svg viewBox="0 0 32 32" aria-hidden="true" fill="no
 const GIVE_ICON = ART('<path d="M6 15h20v12H6z" fill="#fff"/><path d="M4 10h24v5H4z" fill="#ffc93c"/><path d="M16 10v17M16 10c-7 0-8-6-4.500-6S16 10 16 10s1-6 4.500-6S23 10 16 10z"/>');
 const INVITE_ICON = ART('<path d="M7 15h18v12H7z" fill="#fff"/><path d="M4 16 16 5l12 11z" fill="#ff7a6b"/><path d="M13.500 27v-7h5v7"/>'), FOLLOW_ICON = ART('<ellipse cx="11" cy="20" rx="4" ry="6" fill="#fff"/><ellipse cx="21" cy="11" rx="4" ry="6" fill="#fff"/><path d="M8 28.500h6M18 19.500h6"/>'), BACK_ICON = ART('<path d="M20 6 10 16l10 10" stroke-width="4"/>');
 /** pop: the heart just won, which makes an entrance. */
-const hearts = (h: number, pop = false): HTMLElement => { const e = el('div', 'vhearts'); e.innerHTML = Array.from({ length: HEARTS }, (_, i) => heart(i < h)).join(''); if (pop) e.children[h - 1]?.classList.add('new'); e.setAttribute('role', 'img'); e.setAttribute('aria-label', h + ' of ' + HEARTS + ' hearts'); return e; };
+export const hearts = (h: number, pop = false): HTMLElement => { const e = el('div', 'vhearts'); e.innerHTML = Array.from({ length: HEARTS }, (_, i) => heart(i < h)).join(''); if (pop) e.children[h - 1]?.classList.add('new'); e.setAttribute('role', 'img'); e.setAttribute('aria-label', h + ' of ' + HEARTS + ' hearts'); return e; };
 /** face: which way they look, if they're sitting down. */
 interface Speaker { id: string; name: string; c: any; pos: THREE.Vector3; face?: number }
 interface Card {
@@ -152,7 +151,7 @@ function secret(s: Skill, was: { h: number; top?: number }, is: { h: number; top
   const a = known(s, was), b = known(s, is), job = any(TELL_TRADE).replace('{job}', JOB_NAME[s.t].toLowerCase()), rare = b.rare && !a.rare ? TELL_RARE[s.r] : '';
   return b.trade && !a.trade ? job + (rare && ' ' + rare) : rare;
 }
-const mySkill = (v: Villager): Skill => v.sk || skillOf(v.id, game.island!.code);
+export const mySkill = (v: Villager): Skill => v.sk || skillOf(v.id, game.island!.code);
 /** A word over the box, which keeps its height. */
 const tip = (t: string): HTMLElement => el('p', 'vtip', t);
 const button = (id: string, cls: string, icon: string, text: string, go: () => void): HTMLButtonElement => { const b = el('button', cls, text); b.type = 'button'; b.id = id; b.insertAdjacentHTML('afterbegin', icon); b.onclick = go; return b; };
@@ -218,7 +217,7 @@ export function befriend(n: LiveNpc, line = '', pop = false): void {
     had: k => p.last === k && p.day === today,
     give: p.h >= HEARTS ? undefined : k => { const area = AREA.id; if (!take({ k, n: 1 })) return; const was = { h: p.h, top: p.top }; p.h = Math.min(HEARTS, p.h + 1); p.top = Math.max(p.top || 0, p.h); const thanks = secret(sk, was, p) || any(who.thanks); p.no = false; p.last = k; p.day = today; save(); busy();
       fly({ to: n, from: game.me, pic: pic(k), n: 1, best: p.h >= HEARTS, land: () => { if (AREA.on && AREA.id === area && open?.card.who.c === n.c) again(thanks, true); else sayOver({ ...me, app: n.d.app }, thanks, 80, true); } }); },
-    note: full ? `${FOLK_MAX} villagers live on your island. Ask one to leave at the town hall first.` : '',
+    note: full ? `${FOLK_MAX} villagers live on your island. Ask one to leave at a town meeting first.` : '',
     far: full ? 'Island full' : p.no ? 'Not yet' : '',
     invite: () => {
       if (!saysYes(p.h, Math.random)) { p.no = true; save(); sfx('tap', .8, .7); return again(p.h < HEARTS_PAL ? who.early : any(who.maybe)); }
@@ -446,17 +445,11 @@ export function villagersTick(dt: number): void {
 /* ---------- the town hall ---------- */
 /** Whose house the permit in your pockets is for. */
 export const houseFor = (): string => { const h = homeless(); return (h.find(v => v.id === P().vilFor) || h[0])?.id || ''; };
+/** One slim line each (hamilton 2026-12-29): name, skill, attitude and hearts. A tap opens their passport. Their houses are with the permits, and asking someone to leave is for town meetings (Kick in town/meeting.ts). */
 export function renderVillagers(): void {
-  const list = $('#twVilItems'), all = Object.values(folkOf()); list.replaceChildren(); if (!$('#twVil').classList.contains('hide')) /* not over what another page is saying */ deskSays(`${all.length} of ${FOLK_MAX} villagers live here. Invite people you meet while exploring. Every heart helps.`);
+  const list = $('#twVilItems'), all = Object.values(folkOf()); list.replaceChildren(); $('#twVilN').textContent = `${all.length} of ${FOLK_MAX} live here${all.length ? '' : '. Invite people you meet while exploring'}`;
   for (const v of all) {
-    const r = el('div', 'twitem'), b = el('b', '', v.name), acts = el('div', 'vacts'); b.insertAdjacentHTML('beforeend', ' ' + skillBox(mySkill(v), v)); b.append(hearts(v.h), el('small', 'twsub', (v.job && !tradeOf(v.job) ? JOB_NAME[v.job] + ', ' : '') + person(v.pers).n + (v.given === dayOf(Date.now()) ? ', happy for today' : '')));
-    if (!(game.civic.npc || {})[v.id]) {
-      const held = game.P.inv.includes('vilhome') && houseFor() === v.id, h = el('button', 'btn ' + (held ? 'ghost' : 'leaf'), held ? 'In your pockets' : 'Take house'); h.type = 'button'; h.dataset.vhouse = v.id;
-      if (held) h.dataset.back = 'vilhome';
-      else h.onclick = () => { P().vilFor = v.id; if (game.P.inv.includes('vilhome')) { save(); renderVillagers(); return; } const j = freeSlot(); if (j < 0) { toast('Your pockets are full'); return; } game.P.inv[j] = 'vilhome'; grantItem(null, j); renderVillagers(); };
-      acts.append(h);
-    }
-    if (isAdminMe()) { const o = el('button', 'btn ghost', 'Ask to leave'); o.type = 'button'; o.dataset.vout = v.id; o.onclick = () => openDelBox({ title: 'Ask ' + v.name + ' to leave?', warn: 'They go back to where you met, and their house comes down. You can win them over again later.', go: 'Ask to leave', fn: () => { tapSound(); srv({ t: 'folk', op: 'leave', id: v.id }); return true; } }); acts.append(o); }
-    r.append(b, acts); list.append(r);
+    const r = el('button', 'vilrow'), sk = el('span', 'vsk'); r.type = 'button'; r.dataset.vil = v.id; r.onclick = () => { tapSound(); openVilPass(v); };
+    sk.innerHTML = skillBox(mySkill(v), v) || '<span class="skill" role="img" aria-label="Skill still a secret">?</span>'; r.append(el('b', '', v.name), sk, el('small', '', person(v.pers).n), hearts(v.h)); list.append(r);
   }
 }
