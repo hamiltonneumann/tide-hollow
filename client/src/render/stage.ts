@@ -27,12 +27,11 @@ import * as THREE from 'three';
       #undef SHADOW_AT
     ` + S[k].slice(b); }
 
-/** How strong the grade is, from the flattest up: colour, S-curve (deeper darks, brighter brights), brightness, and how far the darks are lifted. `?tone=0` to `3` in the address tries one. */
-const TONES = [['.95', '0.', '.895', '.043', '.049', '.056'], ['1.02', '.12', '.935', '.026', '.029', '.033'], ['1.04', '.3', '.94', '.012', '.014', '.017'], ['1.08', '.55', '.95', '-.006', '-.005', '-.003']];
-const TONE = +(/[?&]tone=([0-3])/.exec(typeof location === 'undefined' ? '' : location.search)?.[1] ?? 2);
-/** The flat, log-like grade of the painted look: darks lifted and a touch cool, brights held back, colour eased. It's part of each
+/** How strong the grade is (hamilton picked this one of three, 2026-12-29): colour, S-curve (deeper darks, brighter brights), brightness, and how far the darks are lifted. */
+const TONE = ['1.04', '.3', '.94', '.012', '.014', '.017'];
+/** The soft, slightly log-like grade of the painted look: darks lifted a touch, brights held back a little. It's part of each
  *  material, so there's no extra pass over the screen. Only where there's fog, which is the world: pictures in the menus keep their colours. */
-export const graded = (c: string): string => { const [sat, curve, gain, r, g, b] = TONES[TONE]; return `mix(mix(vec3(dot(${c},vec3(.299,.587,.114))),${c},${sat}),smoothstep(vec3(0.),vec3(1.),mix(vec3(dot(${c},vec3(.299,.587,.114))),${c},${sat})),${curve})*${gain}+vec3(${r},${g},${b})`; };
+export const graded = (c: string): string => { const [sat, curve, gain, r, g, b] = TONE; return `mix(mix(vec3(dot(${c},vec3(.299,.587,.114))),${c},${sat}),smoothstep(vec3(0.),vec3(1.),mix(vec3(dot(${c},vec3(.299,.587,.114))),${c},${sat})),${curve})*${gain}+vec3(${r},${g},${b})`; };
 /** Haze over distance: how much of a thing d metres away is lost to the sky's colour. Clear near you, then building up quickly, and
  *  never quite all of it. far: where the weather's own fog ends; the haze closes in with it, and opens up for the maker and the sea chart. */
 export const haze = (d: string, far: string): string => `(.72*(1.-exp(-max(0.,${d}*170./${far}-13.)*.024)))`;
