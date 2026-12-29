@@ -126,7 +126,7 @@ export const foes: Foe[]=[];
 export const folk: Foe[]=[];
 const hittable=()=>folk.length?[...foes,...folk]:foes;
 let campOf: string|null=null;
-export const ME={/* seconds left of a Capling's cloud: your controls are turned around */dizzy:0,/** seconds left on one of Queen Silkmaw's webs, wrapped up in it, and standing in The Hollow's tide */web:0,wrap:0,wet:0,feast:0,/* seconds of a good meal left: swings are free */tt:0,/** what's landing: swing 1 to 3, or 4 for the jump attack */move:0,en:TUNE.enMax,enT:0,tired:false,wasTired:false,stun:0,hold:false,holdAt:0,exT:0,guard:false,pend:false,guarded:false,aiming:false,bowT:0,lowOn:false,lowWalk:0,/** Second wind has already saved you in this fight */winded:false,combo:0,out:99,ko:0,lunge:null as null|{x:number;z:number;t:number;then?:()=>void;f?:Foe},lockF:null as null|Foe,slam:false,kb:{x:0,z:0}};
+export const ME={/* seconds left of a Capling's cloud: your controls are turned around */dizzy:0,/** seconds left on one of Queen Silkmaw's webs, wrapped up in it, and standing in The Hollow's tide */web:0,wrap:0,wet:0,feast:0,/* seconds of a good meal left: swings are free */tt:0,/** what's landing: swing 1 to 3, or 4 for the jump attack */move:0,en:TUNE.enMax,enT:0,tired:false,wasTired:false,stun:0,hold:false,holdAt:0,exT:0,guard:false,pend:false,guarded:false,aiming:false,bowT:0,lowOn:false,lowWalk:0,/** Second wind has already saved you in this fight */winded:false,combo:0,out:99,ko:0,lunge:null as null|{x:number;z:number;t:number;then?:()=>void;f?:Foe},lockF:null as null|Foe,/** which way they were last frame, while you aim the bow at them */lockB:null as null|number,slam:false,kb:{x:0,z:0}};
 export const combat={hitstop:0,ME};
 /** Sailor Sam while he's teaching you (world/duel.ts): hitting him doesn't wear your weapon out, and you tire as you would in a real fight. */
 export const SPAR={f:null as Foe|null,/** his energy lesson: nothing comes back until you've used it all up, so even slow swings get there */drain:false};
@@ -264,7 +264,7 @@ export function swordAction(hasTarget: boolean){const c=game.me&&game.me.c;if(ME
  swordAttack();return true}
 /** Letting go of the action button: lowers a guard, or looses an arrow. */
 export function actRelease(){PRESS.on=false;PRESS.id=null;ME.hold=false;if(ME.pend){ME.pend=false;if(!ME.guarded&&game.me&&game.me.c.swD&&ME.ko<=0)swordAttack()}if(ME.aiming)fireBow()}
-function nearestFoe(R: number){const me=game.me!;const L=ME.lockF;if(L&&L.st!=='dead'&&Math.hypot(L.pos.x-me.pos.x,L.pos.z-me.pos.z)<R*1.6)return L;/* locked on: always that one */let best: Foe|null=null,bs=1e9;for(const f of foes){if(f.st==='dead')continue;const dx=f.pos.x-me.pos.x,dz=f.pos.z-me.pos.z,d=Math.hypot(dx,dz);if(d>R)continue;
+function nearestFoe(R: number){const me=game.me!;const L=ME.lockF;if(L&&L.st!=='dead'&&Math.hypot(L.pos.x-me.pos.x,L.pos.z-me.pos.z)<R*1.6)return L;/* locked on: always that one, and nobody else while it's too far off */if(L)return null;let best: Foe|null=null,bs=1e9;for(const f of foes){if(f.st==='dead')continue;const dx=f.pos.x-me.pos.x,dz=f.pos.z-me.pos.z,d=Math.hypot(dx,dz);if(d>R)continue;
   const s=d*(Math.abs(ang(Math.atan2(dx,dz)-me.yaw))<1.2?1:1.8);if(s<bs){bs=s;best=f}}return best}
 /** Exhausted: no swings and no jumps until the energy is back (said once, when it happens; extra taps stay quiet). */
 export function tooTired(){return !!(ME.tired&&game.me)}
@@ -379,7 +379,7 @@ const xhair=()=>{let e=$('#xhair');if(!e){e=document.createElement('div');e.id='
 function bowAction(){const me=game.me!;if(ME.wrap>0){wriggle();return}if(ME.aiming||tooTired()||ME.stun>0)return;
  if(ME.en<bowCost()){exhaust();return}
  if(!PRESS.on){shoot(.6,me.yaw,.03,null);return}/* tapped a button rather than held: a quick shot straight ahead */
- ME.aiming=true;ME.bowT=0;ME.lowOn=true;ME.lowWalk=0;if(view.low<.5)view.aimYaw=me.yaw;xhair().classList.remove('on','hit');view.aimPitch=.03;xhair().classList.remove('hide');NET.fx(12,20)}
+ ME.aiming=true;ME.bowT=0;ME.lowOn=true;ME.lowWalk=0;if(view.low<.5||ME.lockF)view.aimYaw=me.yaw;xhair().classList.remove('on','hit');view.aimPitch=.03;xhair().classList.remove('hide');NET.fx(12,20)}
 function fireBow(){const me=game.me;ME.aiming=false;if(!me)return;const u=Math.min(1,ME.bowT/TUNE.bowDraw);
  if(u<.25){me.c.rbow=undefined;NET.fx(12,22);return}/* let go before drawing: no shot */
  const tgt=aimPoint().p.clone();view.camShake=Math.max(view.camShake,.06);shoot(u,view.aimYaw,view.aimPitch,tgt)}
@@ -425,6 +425,7 @@ function arrowTick(dt: number){for(let i=arrows.length-1;i>=0;i--){const a=arrow
 /** The bow, each frame: drawing it, aiming with the stick or keys (or the mouse), and the low camera easing back up after you've walked a while. */
 function bowTick(dt: number){const me=game.me;if(!me)return;const c=me.c;
  if(ME.aiming&&(game.P.eq!=='bow'||ME.ko>0||c.swim||game.indoor)){ME.aiming=false;xhair().classList.add('hide');NET.fx(12,22)}
+ {/* locked on, your aim goes round with them, and the stick still nudges it */const L=ME.aiming?ME.lockF:null,b=L?Math.atan2(L.pos.x-me.pos.x,L.pos.z-me.pos.z):null;if(b!=null&&ME.lockB!=null)view.aimYaw+=ang(b-ME.lockB);ME.lockB=b}
  if(ME.aiming){ME.bowT+=dt;c.bowU=Math.min(1,ME.bowT/TUNE.bowDraw);me.yaw=view.aimYaw;c.g.rotation.y=me.yaw}else if(c.heldK==='bow')c.bowU=Math.max(0,(c.bowU||0)-dt*5);
  view.aim=clamp(view.aim+(ME.aiming?dt/.22:-dt/.4),0,1);/* a quick, smooth draw in; eased back out */
  if(ME.aiming){ME.lowOn=true;const t=aimPoint();xhair().classList.toggle('on',!!t.f)}
@@ -749,7 +750,7 @@ export function combatTick(dt: number,raw=dt){payXP();for(const f of hittable())
   if(want&&!c.swD)drawSword();else if(!want&&c.swD)sheathe(game.indoor||c.swim||!!me.cl);
   /* holding the action button with a blade out: guard */
   const g=ME.pend&&PRESS.on&&c.swD&&c.swIn&&!c.act&&!ME.tired&&ME.stun<=0&&performance.now()-ME.holdAt>180;if(g)ME.guarded=true;if(g!==ME.guard){ME.guard=g;c.guard=g;NET.fx(12,g?10:11);if(g)sfx('swish',.5,.7)}
-  if(ME.guard){/* guarding: square up to the nearest stranger so the blade is between you */let best=null as Foe|null,bd=7;for(const f of foes){if(f.st==='dead')continue;const d=f.pos.distanceTo(me.pos);if(d<bd&&fighting(f)){bd=d;best=f}}
+  if(ME.guard&&!ME.lockF){/* guarding: square up to the nearest stranger (locked on, you already face yours: player.ts) so the blade is between you */let best=null as Foe|null,bd=7;for(const f of foes){if(f.st==='dead')continue;const d=f.pos.distanceTo(me.pos);if(d<bd&&fighting(f)){bd=d;best=f}}
    if(best){const want=Math.atan2(best.pos.x-me.pos.x,best.pos.z-me.pos.z);me.yaw+=ang(want-me.yaw)*Math.min(1,dt*10);c.g.rotation.y=me.yaw}}
   if(c.swD&&!c.act&&me.comboQ){me.comboQ=false;swordAttack()}
   /* energy: refills fast after a short pause; once you're exhausted it must fill all the way */
