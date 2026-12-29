@@ -413,6 +413,9 @@ function atMeeting(w: Walker, dt: number): boolean {
 }
 
 /* ---------- each frame ---------- */
+const LOOK = new THREE.Vector3();
+/** In front of the camera, give or take: with a village of them, those behind you walk on without moving their arms and legs. (d < 9: their shadow may still show.) */
+const inView = (p: THREE.Vector3): boolean => { cam.getWorldDirection(LOOK); const x = p.x - cam.position.x, z = p.z - cam.position.z, far = Math.hypot(x, z), l = Math.hypot(LOOK.x, LOOK.z); return far < 60 && (l < .3 || (x * LOOK.x + z * LOOK.z) / l > far * .35 - 3); };
 export function villagersTick(dt: number): void {
   cardTick();
   if (AREA.on || !game.island) { if (live.size) { for (const w of [...live.values()]) gone(w); isle = null; } return; }
@@ -438,7 +441,7 @@ export function villagersTick(dt: number): void {
     // now and then they call out as you pass
     if (me && !talking && d < 6 && !open && (w.quiet -= dt) <= 0) { w.quiet = 60 + Math.random() * 60; sayOver(w, any(person(w.v.pers).home), 100); }
     w.c.swim = isSwim(w.pos.x, w.pos.z); w.c.swimMove = moving; w.pos.y = baseY(w, dt); w.col.x = w.pos.x; w.col.z = w.pos.z;
-    w.c.g.visible = true; w.c.g.position.copy(w.pos); w.c.g.rotation.y = w.yaw; if (Math.hypot(w.pos.x - cam.position.x, w.pos.z - cam.position.z) < 60) animChar(w.c, dt, moving, spd);
+    w.c.g.visible = true; w.c.g.position.copy(w.pos); w.c.g.rotation.y = w.yaw; if (d < 9 || inView(w.pos)) animChar(w.c, dt, moving, spd);
   }
 }
 

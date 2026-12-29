@@ -39,9 +39,11 @@ export const HALL_COUNT=5;
 export function hallSpot(){if(game.civic.th&&game.townhall){buildHall();const D=HALLR.D;return{in:true,x:HALLR.x,z:HALLR.z-D/2+.85,y:.41,a:Math.PI/2,step:{x:HALLR.x+1.25,z:HALLR.z-D/2+1.75}}}/* the meeting is held inside the town hall (hamilton) */
  if(game.civic.th)return{...inFront(game.civic.th,3.3),a:Math.PI/2-(game.civic.th.rot||0)};/* out front of the town hall, the crowd facing it */if(game.dock){const p=dockW(3.4,0);return{x:p.x,z:p.z,a:Math.atan2(game.dock.s,-game.dock.c)}}return{x:0,z:0,a:Math.PI/2}}
 export const spotYaw=(S: any)=>Math.atan2(Math.cos(S.a),Math.sin(S.a)),stepTo=(S: any)=>S.step||({x:S.x+Math.cos(S.a)*1.15,z:S.z+Math.sin(S.a)*1.15});
+/* no bench left: behind them, then down both sides, clear of the desk and the notice board. 18 sit and 17 stand, which is a full village, Thomas and three friends */
+const STANDING=[[-.65,4.3],[.65,4.3],[-1.95,4.3],[1.95,4.3],[-3.25,4.3],[3.25,4.3],[-4.55,4.3],[4.55,4.3],...[3,1.8,.6].flatMap(z=>[[-5.3,z],[5.3,z]]),[-6.4,2.4],[6.4,2.4],[-5.3,-.6]];
 export function hallSeats(n: number){const S=hallSpot(),out=[];
  if(S.in){const sp=game.seatSpots.filter(p=>p.room===game.hallG).sort((a,b)=>a.z-b.z||Math.abs(a.x-HALLR.x)-Math.abs(b.x-HALLR.x));/* front rows first, middle first */
-  for(let i=0;i<n;i++){const p=sp[i];if(p)out.push({x:p.x,z:p.z,yaw:p.yaw,seat:p.y});else{const k=i-sp.length,row=Math.floor(k/6),x=HALLR.x+((k%6)-2.5)*1.25,z=HALLR.z+4.4-row*.9;out.push({x,z,yaw:Math.PI,stand:true})}}return out}let row=0,left=n,i=0;while(left>0){const cap=row===0?5:7,k=Math.min(cap,left),R=5.2+row*2;
+  for(let i=0;i<n;i++){const p=sp[i];if(p)out.push({x:p.x,z:p.z,yaw:p.yaw,seat:p.y});else{const[x,z]=STANDING[(i-sp.length)%STANDING.length];out.push({x:HALLR.x+x,z:HALLR.z+z,yaw:Math.atan2(-x,-HALLR.D/2+.85-z),stand:true})}}return out}let row=0,left=n,i=0;while(left>0){const cap=row===0?5:7,k=Math.min(cap,left),R=5.2+row*2;
   for(let j=0;j<k;j++){const a=S.a+(k===1?0:(j/(k-1)-.5)*(row===0?1.25:1.45));let x=S.x+Math.cos(a)*R,z=S.z+Math.sin(a)*R;
    for(let t=0;t<12&&(!walkable(x,z)||isSwim(x,z));t++){x*=.97;z*=.97}out.push({x,z,yaw:Math.atan2(S.x-x,S.z-z)});i++}left-=k;row++}return out}
 export function hallMsg(m: any){

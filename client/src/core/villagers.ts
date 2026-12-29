@@ -6,8 +6,9 @@ import { findOf } from './finds';
 import { RARITY } from './rarity';
 import { wears } from './wear';
 
-/** The most villagers an island has room for. */
-export const FOLK_MAX = 7;
+/** The most villagers an island has room for (hamilton 2026-12-29: as many as it can run). Each brings a walk, a house and maybe a shop, so the
+ *  limits are what a phone can draw and how many homes fit with streets between them, trees, shops and players' houses left standing. */
+export const FOLK_MAX = 30;
 /** Hearts: the most there are, how many a villager has on moving in, and how many make them a friend and not a stranger. */
 export const HEARTS = 5, HEARTS_IN = 3, HEARTS_PAL = 2;
 /** Days without a present before a heart goes. Only days somebody plays on the island count, so a holiday costs nothing. */
