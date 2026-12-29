@@ -50,7 +50,7 @@ describe('the ready-made worlds go live with their creatures', () => {
     expect((await bad.call(bad.make(), 'public')).data.map(a => a.id)).toEqual(['mybay1']); expect(bad.m.has('up:creatures4')).toBe(false); expect(bad.m.get('p:mybay1')).toEqual(before.pirate); err.mockRestore();
   });
   it('brings the second lot to worlds that had the first, and publishes nothing that isn\'t', async () => {
-    const mine = structuredClone(once.fishing), den = RECAST[4].more.at(-1), hut = { i: 'myhut001', k: 'house', x: den[4][0], z: den[4][1] }; mine.objs.push(hut); mine.zones.push({ i: 'f2pool', k: 'heal', x: 0, z: 0, rad: 2 });
+    const mine = structuredClone(once.fishing), den = RECAST[4].more.find(q => q[2] === 'hollow'), hut = { i: 'myhut001', k: 'house', x: den[4][0], z: den[4][1] }; mine.objs.push(hut); mine.zones.push({ i: 'f2pool', k: 'heal', x: 0, z: 0, rad: 2 });
     const { m, make, call } = atlas({ 'up:creatures': { at: 1, log: [] }, ...head('pirate1', 9, once.pirate, once.pirate), ...head('castle1', 8, once.castle), ...head('fishin1', 7, mine, mine), ...head('samura1', 6, ready.samurai, ready.samurai) });
     expect((await call(make(), 'public')).data.map(a => a.id).sort()).toEqual(['fishin1', 'pirate1', 'samura1']); expect([...m.keys()].some(k => k.startsWith('a:ready'))).toBe(false);
     expect(m.get('p:pirate1').foes).toEqual(ready.pirate.foes); expect(m.get('p:pirate1').objs).toEqual(ready.pirate.objs); expect(m.get('a:castle1').pub).toBe(null); expect(m.get('d:castle1').foes.some(f => f.k === 'silkmaw')).toBe(true);
