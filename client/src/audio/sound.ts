@@ -5,6 +5,7 @@ import { game } from '../core/state';
 import { ROOM, onDock, onRamp, shapeF, G_SEA, G_PATH, G_COBBLE, G_ROCK, G_SNOW, G_MUD, G, gCell, landY, isSwim } from '../world/terrain';
 import { WX, hostMinutes } from '../world/sky';
 import { AREA, waterAt } from '../area/state';
+import { music } from './music';
 
 // How the engine works (moved with it from main.ts):
 /* ---------- moving sounds (hamilton 2026-12-07): a footstep per ground, swim strokes, jump, landing. All made on the fly, no audio files ----------
@@ -24,8 +25,15 @@ import { AREA, waterAt } from '../area/state';
 
 export const audio = { AC: null as AudioContext | null }
 export const SND: { master: GainNode | null; bank: Record<string, AudioBuffer>; live: number; q: any[]; MAX: number; PER: number; warm: string[] | null }={master:null,bank:{},live:0,q:[],MAX:24,PER:10,warm:null};
-['pointerdown','keydown'].forEach(ev=>addEventListener(ev,()=>{try{audio.AC=audio.AC||new(window.AudioContext||window.webkitAudioContext)();if(audio.AC.state!=='running')audio.AC.resume()}catch(e: any){}},{passive:true}));
-export const sndOn=()=>!(game.P.set&&game.P.set.sound===false)&&!!audio.AC&&audio.AC.state==='running';
+/** The player's Sound setting, whether or not the browser lets us play yet. */
+const wanted=()=>!(game.P.set&&game.P.set.sound===false);
+/* a phone only lets sound start as a tap ends (see music.ts), a mouse or key as it goes down. On the window and first in line, so nothing that handles the tap can hide it */
+let heard: boolean|null=null;
+function wake(){try{heard=wanted();music(heard);audio.AC=audio.AC||new(window.AudioContext||window.webkitAudioContext)();if(audio.AC.state!=='running')audio.AC.resume().catch(()=>{})}catch(e: any){}}
+['pointerdown','pointerup','touchend','click','keydown'].forEach(ev=>addEventListener(ev,wake,{passive:true,capture:true}));
+/* put aside, the game goes quiet: a page that plays with the phone on silent would otherwise go on behind the lock screen */
+document.addEventListener('visibilitychange',()=>{if(!audio.AC)return;music(wanted());(document.hidden?audio.AC.suspend():audio.AC.resume()).catch(()=>{})});
+export const sndOn=()=>wanted()&&!!audio.AC&&audio.AC.state==='running';
 export const RX: Record<string, any>={
  tap:[['t',0,.1,.16,420,820,'s']],
  step_grass:[['n',0,.09,.03,900,500],['t',0,.05,.025,95,70,'s']],
@@ -87,7 +95,7 @@ export function sndRender(rec: any[]){const sr=audio.AC!.sampleRate,len=Math.max
  for(let i=0;i<N;i++)out[i]=Math.max(-1,Math.min(1,out[i]));const b=audio.AC!.createBuffer(1,N,sr);b.getChannelData(0).set(out);return b}
 export function sndBank(name: string){return SND.bank[name]||(RX[name]?SND.bank[name]=sndRender(RX[name]):null)}
 export function sfx(name: string,vol=1,rate=1,delay=0){if(!sndOn()||!RX[name])return;if(!(vol>0.001)||!isFinite(vol))return;if(SND.q.length>=SND.PER)return;SND.q.push([name,Math.min(vol,1.5),isFinite(rate)?clamp(rate,.5,2):1,isFinite(delay)?Math.max(0,delay):0])}
-export function sfxFlush(){if(!audio.AC)return;try{if(!SND.master){SND.master=audio.AC.createGain();SND.master.connect(audio.AC.destination)}
+export function sfxFlush(){if(!audio.AC)return;try{if(heard!==wanted())music(heard=wanted());/* Sound was switched on or off */if(!SND.master){SND.master=audio.AC.createGain();SND.master.connect(audio.AC.destination)}
   const want=sndOn()?1:0;if(SND.master.gain.value!==want)SND.master.gain.value=want;
   if(!SND.warm&&audio.AC.state==='running')SND.warm=Object.keys(RX);if(SND.warm&&SND.warm.length&&!SND.q.length)sndBank(SND.warm.shift()!);/* render the bank a sample per quiet frame, so first plays don't hitch */
   const t=audio.AC.currentTime;for(const[name,vol,rate,delay]of SND.q){if(SND.live>=SND.MAX)break;const buf=sndBank(name);if(!buf)continue;
