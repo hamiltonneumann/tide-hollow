@@ -27,3 +27,20 @@ test('two players: one cuts the other out of the claw, and both see the same pit
   const spot = (p: Page) => D(p, (D) => D.pieces.map((q: any) => [q.i, q.x, q.z])); await expect(async () => { const [a, b] = await Promise.all([spot(A.page), spot(B.page)]); expect(a.length).toBeGreaterThan(0); expect(Math.hypot(a[0][1] - b[0][1], a[0][2] - b[0][2])).toBeLessThan(1); }).toPass({ timeout: 8000, intervals: [100] });
   expect(A.errors).toEqual([]); expect(B.errors).toEqual([]);
 });
+
+test('two players: one frees the other from Klonk\'s fist, and both see Duchess Honeysting stuck in her honey', async ({ browser }) => {
+  test.setTimeout(1_800_000);
+  const A = await player(browser, 'Hosto'), B = await player(browser, 'Guesto'), long = 150_000; await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
+  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.click('#bGo'); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
+  await publish('e2eyard3', { ...yard, name: 'Third Yard', foes: [{ ...yard.foes[0], i: 'klon0001', k: 'klonk', hp: 360 }, { ...yard.foes[1], i: 'duch0001', k: 'duchess', hp: 350 }] }); await stand(A.page, 'deck'); await stand(B.page, 'deck'); await callTrip(A.page, 'e2eyard3'); await expect(B.page.locator('#sailBar')).toBeVisible(); await A.page.click('#sailGo'); await landed(A.page, 'Third Yard'); await landed(B.page, 'Third Yard');
+  await hold(A.page, 'sword'); await hold(B.page, 'dual'); await D(A.page, (D) => { D.game.me.pos.x = 10; D.game.me.pos.z = 26; });
+  /** The host has it do this at the guest, until something is so. */
+  const makes = (i: number, id: string, aimed: boolean, until: string) => step(A.page, `const F = D.foes[${i}], b = D.game.bots[0]; if (!F.c.act && !(F.b.slip > 0) && D.wraps.size === 0) { F.st = 'fight'; F.who = b.id; F.cd = 3; D.ev('ba', F, ['${id}'${aimed ? ', b.pos.x, b.pos.z' : ''}]); } return ${until};`, 600_000);
+  const held = step(B.page, near(0, 4) + `return ME.wrap > 0;`, 600_000); await makes(0, 'reel', true, 'D.wraps.size > 0'); await held;
+  for (const p of [A.page, B.page]) await step(p, `if (D.ME.wrap > 0) D.ME.wrap = 60; for (const w of D.wraps.values()) w.t = 60; D.foes[0].stun = 8; return true;`);
+  await step(A.page, `const [id] = [...D.wraps.keys()], b = D.game.bots.find(b => b.id === id), m = D.game.me; if (!b) return D.wraps.size === 0; D.foes[0].stun = 2; D.ME.en = 100; D.ME.stun = 0; if (D.ME.wrap > 0) D.ME.wrap = .01; m.pos.x = b.pos.x + 1.2; m.pos.z = b.pos.z; m.yaw = -Math.PI / 2; if (!m.c.act) D.swordAttack(); return false;`, long);
+  await expect.poll(() => D(B.page, (D) => D.ME.wrap)).toBe(0); await D(A.page, (D) => { D.game.me.pos.x = 0; D.game.me.pos.z = 0; });
+  // she dives at the guest, who stands in her honey
+  const stuck = step(B.page, `const p = D.pits.find((p) => p.f === D.foes[1]), m = D.game.me; m.pos.x = p.x; m.pos.z = p.z; return D.foes[1].b.slip > 0;`, 600_000); await makes(1, 'dive', false, 'F.b.slip > 0'); await stuck;
+  expect(A.errors).toEqual([]); expect(B.errors).toEqual([]);
+});

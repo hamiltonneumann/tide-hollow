@@ -4,7 +4,7 @@
 // against themselves.
 import * as THREE from 'three';
 import { game } from '../core/state';
-import { BEASTS, BOLT, CLOUD, HEAP, LAMP, LID, MINI, QUAKE, QUEEN, STONE, TAKE, TAKE_ACTS, TIDE, grabs, lampOf, stageOf, type BeastKind, type BeastPart, type How } from '../core/beasts';
+import { BEASTS, BOLT, CLOUD, HEAP, LAMP, LID, MINI, QUAKE, QUEEN, STONE, TAKE, TAKE_ACTS, AIMED, TIDE, grabs, lampOf, stageOf, type BeastKind, type BeastPart, type How } from '../core/beasts';
 import { clamp } from '../core/util';
 import { store } from '../save/store';
 import { scene } from '../render/scene';
@@ -33,7 +33,7 @@ export interface Beast {
   /** seconds left of running: scared, or off with your coins */ panic: number; away: number; /** seconds in which nothing hurts it */ safe: number;
   /** a Stonewing being looked at, and how long since anyone did */ stone: boolean; alone: number; /** cuts left in Grumbolt's club */ club: number; /** a Hexcowl's next vanishing, and its magic so far */ hide: number; cast: number;
   /** who's throwing it */ by: number;
-  /** Queen Silkmaw's broken legs, and how far the next one is gone */ legs: number; crack: number; /** the parts knocked off one you take apart, a bit for each */ off: number; /** which colour The Hollow's light is, and seconds until it changes, it calls for help, and lightning strikes */ lamp: number; lampT: number; callT: number; zapT: number;
+  /** Queen Silkmaw's broken legs, and how far the next one is gone */ legs: number; crack: number; /** the parts knocked off one you take apart, a bit for each */ off: number; /** seconds it's stuck in, or down on, what it spilt itself; how far it has sunk or fallen over; and the puddle it set off from */ slip: number; sink: number; skip: number; /** which colour The Hollow's light is, and seconds until it changes, it calls for help, and lightning strikes */ lamp: number; lampT: number; callT: number; zapT: number;
   /** coins in its sack, and how many of those are this player's */ sack: number; mine: number; t: number;
 }
 /** How long each attack lasts, when it lands, and how close it has to be. */
@@ -48,10 +48,10 @@ const attackOf = (b: Beast) => b.k === 'capling' ? 'puff' : b.k === 'stonewing' 
 
 export function makeBeast(k: BeastKind, part: BeastPart, gang: string): { c: any; b: Beast } {
   const c = beastBody(k, part), rest: Beast['rest'] = {}; for (const [id, o] of Object.entries(c.n)) rest[id] = { p: o.position.clone(), q: o.quaternion.clone() };
-  return { c, b: { k, part, n: c.n, rest, top: { puddlet: 1.05, bones: 1.6, grubbin: 1.5, capling: 1.55, stonewing: 1.75, hexcowl: 2.3, grumbolt: 3.4, silkmaw: 3.5, hollow: 6.4, dustail: 3, clatter: 3.6 }[k], gang, at: { x: 0, z: 0 }, mark: null, hop: Math.random(), heap: 0, down: 0, rung: 0, rang: 0, open: 0, panic: 0, away: 0, safe: 0, stone: k === 'stonewing', alone: 0, club: QUAKE.club, hide: 0, cast: 0, by: -1, legs: 0, crack: 0, off: 0, lamp: 1, lampT: LAMP.for, callT: 0, zapT: 3, sack: 0, mine: 0, t: Math.random() * 9 } };
+  return { c, b: { k, part, n: c.n, rest, top: { puddlet: 1.05, bones: 1.6, grubbin: 1.5, capling: 1.55, stonewing: 1.75, hexcowl: 2.3, grumbolt: 3.4, silkmaw: 3.5, hollow: 6.4, dustail: 3, clatter: 3.6, duchess: 3.6, klonk: 3.9 }[k], gang, at: { x: 0, z: 0 }, mark: null, hop: Math.random(), heap: 0, down: 0, rung: 0, rang: 0, open: 0, panic: 0, away: 0, safe: 0, stone: k === 'stonewing', alone: 0, club: QUAKE.club, hide: 0, cast: 0, by: -1, legs: 0, crack: 0, off: 0, slip: 0, sink: 0, skip: -1, lamp: 1, lampT: LAMP.for, callT: 0, zapT: 3, sack: 0, mine: 0, t: Math.random() * 9 } };
 }
 /** Back as it was: a new one where a beaten one stood. */
-export function resetBeast(f: Foe): void { const b = f.b!; b.heap = b.down = b.rung = b.open = b.panic = b.away = b.sack = b.safe = b.alone = b.hide = b.legs = b.crack = b.off = b.callT = 0; endTake(f); layPits(f); b.lamp = 1; b.lampT = LAMP.for; b.club = QUAKE.club; if (b.k === 'silkmaw') layWebs(f); b.stone = b.k === 'stonewing'; b.mine = 0; unmark(b); }
+export function resetBeast(f: Foe): void { const b = f.b!; b.heap = b.down = b.rung = b.open = b.panic = b.away = b.sack = b.safe = b.alone = b.hide = b.legs = b.crack = b.off = b.slip = b.sink = b.callT = 0; endTake(f); layPits(f); b.lamp = 1; b.lampT = LAMP.for; b.club = QUAKE.club; if (b.k === 'silkmaw') layWebs(f); b.stone = b.k === 'stonewing'; b.mine = 0; unmark(b); }
 /** Taken away with the area. Coins of yours that are still in its sack come back to you. */
 export function endBeast(f: Foe): void { const b = f.b!; unmark(b); endTake(f); if (b.mine) { purse(b.mine); b.mine = 0; } }
 
@@ -81,7 +81,7 @@ export function beastEv(k: string, f: Foe, a: any[]): boolean {
   const b = f.b; if (!b) return false; const c = f.c; if (TAKE[b.k] && takeEv(k, f, a)) return true;
   if (k === 'ba') { // an attack begins
     const id = String(a[0]), A = ACTS[id]; if (!A) return true; if (id === 'flop' || id === 'thrown') { b.at = { x: +a[1] || 0, z: +a[2] || 0 }; b.by = id === 'thrown' ? a[3] | 0 : -1; mark(f); } if (id === 'thrown') say(f, 'Wheee!');
-    if (id === 'slam' || id === 'spit') { b.at = { x: +a[1] || 0, z: +a[2] || 0 }; b.by = a[3] | 0; if (id === 'slam') mark(f, '#e8433f'); } if (id === 'sting' || id === 'lob') { b.at = { x: +a[1] || 0, z: +a[2] || 0 }; mark(f, '#e8433f'); } if (id === 'call') say(f, 'Rise!');
+    if (id === 'slam' || id === 'spit') { b.at = { x: +a[1] || 0, z: +a[2] || 0 }; b.by = a[3] | 0; if (id === 'slam') mark(f, '#e8433f'); } if (AIMED.has(id)) { b.at = { x: +a[1] || 0, z: +a[2] || 0 }; mark(f, '#e8433f'); } if (id === 'call') say(f, 'Rise!');
     c.act = { k: 'b:' + id, t: 0, dur: A.d, hitT: A.hit, hit: false, onHit: () => land(f, id) }; sfx('swish', hear(f) * .6, .7);
   } else if (k === 'hp') { f.st = 'heap'; f.t = 0; b.down = 0; b.safe = HEAP.falls; c.act = null; unmark(b); say(f, 'Smash the skull!'); puff(f.pos.x, f.pos.z, '#e9dcc6', 10); sfx('whack', hear(f), .6); sfx('land', hear(f), 1.4); }
   else if (k === 'ri') { f.st = 'fight'; f.t = 0; f.hp = Math.round(f.o.hp * HEAP.back); say(f, 'Rattle rattle!'); sfx('whack', hear(f) * .7, 1.8); }
