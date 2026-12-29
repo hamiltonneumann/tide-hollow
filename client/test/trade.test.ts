@@ -20,6 +20,7 @@ describe('selling your things', () => {
     for (const k of FISH_WARES.filter(k => k.startsWith('f:'))) expect(resale('c' + k.slice(1)), k).toBeGreaterThan(resale(k)); // cooked is worth more
     expect(resale('sword', 3)).toBeGreaterThan(resale('sword')); expect(resale('sword', 3)).toBeLessThan(NEW_P.sword + 180);
   });
+  it('won\'t take clothes or color stripes: those are yours for good', () => { for (const k of ['w:hat:crown', 'w:shirt:tee', 'o:pirate', 'd:mint']) expect(resale(k), k).toBe(0); });
   it('won\'t take the camera, the map, keys, permits or buildings', () => { for (const k of ['camera', 'map', 'k:gate', 'shovel', 'path', 'tree', 'house', 'townhall', 'dock', 'vilshop', 'o_bench']) expect(resale(k), k).toBe(0); });
   it('a store is as rare as the rarest thing it sells', () => {
     expect(storeRank([{ k: 'backpack' }, { k: 'sword' }])).toBe(0); expect(storeRank([{ k: 'pole' }, { k: 'finepole' }])).toBe(1); expect(storeRank([{ k: 'giantpack' }])).toBe(2); expect(storeRank([{ k: 'titanpack' }])).toBe(3);
