@@ -49,7 +49,7 @@ import { findName, pickFind } from '../core/finds';
 import { passable, CLIMB, fallHurts } from '../area/walk';
 import { SWIM } from '../core/pace';
 import { flight, fly, MAGNET, NEEDLE, needle, needleAt, needleWay, shares, type Flight, type Needle } from '../core/magnet';
-import { aimShard, clearStreaks, shardPiece, shardTick, streak, shardIn, tumble } from '../render/shards';
+import { LOOK, aimShard, clearStreaks, shardPiece, shardTick, streak, shardIn, tumble } from '../render/shards';
 import { hitLost, LOST, lostSays, spill, type Lost } from '../core/lost';
 import { makeGhost, starPiece, type LostGhost } from '../render/lostghost';
 import { perch, resolveHigh, upAt, footing, landed } from '../area/perch';
@@ -203,7 +203,7 @@ function bitTick(dt: number){for(let i=bits.length-1;i>=0;i--){const b=bits[i],m
 /* ---------- XP shards: only the player who landed the last hit sees theirs; come close and they dart at you like needles (core/magnet.ts, and render/shards.ts for how they look) ---------- */
 const orbs: {g:THREE.Group;v:THREE.Vector3;t:number;xp:number;fly?:Flight;/** an XP shard, and once it's on its way, how */shard?:boolean;dart?:Needle;coin?:boolean;own?:boolean;/** only for show: already counted */show?:boolean}[]=[];
 const COIN_G=new THREE.CylinderGeometry(.13,.13,.04,16),COIN_M=tm('#ffcf4a');
-function spawnShards(x: number,y: number,z: number,total: number){const all=shares(total),turn=Math.random()*Math.PI*2;all.forEach((xp,i)=>{const g=shardPiece(i?.8+Math.random()*.3:1.25);g.position.set(x,y,z);g.rotation.set(Math.random()*6,Math.random()*6,0);scene.add(g);
+function spawnShards(x: number,y: number,z: number,total: number){const all=shares(total),turn=Math.random()*Math.PI*2;all.forEach((xp,i)=>{const g=shardPiece(i?.85+Math.random()*.3:1.2);g.position.set(x,y,z);g.rotation.set(Math.random()*6,Math.random()*6,0);scene.add(g);
   const a=turn+(i+Math.random()*.6)/all.length*Math.PI*2,s=1.8+Math.random()*1.6;orbs.push({g,v:new THREE.Vector3(Math.cos(a)*s,4.5+Math.random()*2,Math.sin(a)*s),t:0,xp,shard:true})});if(all.length)sfx('shatter',.8,rr(.05))}
 /** Into your purse or out of it, without counting as earned or spent: a Grubbin's grab, and getting it back. */
 export function purse(n: number){game.P.coins=(game.P.coins||0)+n;store.set('th_player',game.P);const mo=$('#hud .money span');if(mo)mo.textContent=game.P.coins.toLocaleString();hudBump('#hud .money','bump')}
@@ -241,7 +241,7 @@ function orbTick(dt: number){const me=game.me;for(let i=orbs.length-1;i>=0;i--){
    if(o.dart){const n=o.dart;n.t+=dt;if(needleAt(n,ORB_TO,n.t,g.position)){shardIn(ORB_TO);scene.remove(g);orbs.splice(i,1);caughtOrb(o)}else{needleWay(n,ORB_TO,n.t,WAY);aimShard(g,WAY,n.t/NEEDLE.aim)}continue}}
   else if(me){ORB_TO.set(me.pos.x,me.pos.y+1,me.pos.z);if(!o.fly&&o.t>MAGNET.wait&&game.mode==='play'){const d=g.position.distanceTo(ORB_TO);if(d<MAGNET.reach)o.fly=flight(g.position,o.v,d)}
    if(o.fly){const k=fly(o.fly,ORB_TO,dt,g.position);if(k){g.scale.setScalar(k);if(Math.random()<dt*30)addPart(g.position.x,g.position.y,g.position.z,0,.2,0,.25,o.coin?0xffdf7a:0x7cc0ff,.5,true)}else{scene.remove(g);orbs.splice(i,1);caughtOrb(o)}continue}}
-  o.v.y-=14*dt;g.position.addScaledVector(o.v,dt);const gy=groundY(g.position.x,g.position.z)+(o.shard?.46:.35)+Math.sin(o.t*3+i)*.06;const down=g.position.y<gy;if(down){g.position.y=gy;o.v.set(0,0,0)}if(o.shard)tumble(g,dt,down,o.t+i);
+  o.v.y-=14*dt;g.position.addScaledVector(o.v,dt);const gy=groundY(g.position.x,g.position.z)+.35+Math.sin(o.t*3+i)*.06;const down=g.position.y<gy;if(down){g.position.y=gy;o.v.set(0,0,0)}if(o.shard)tumble(g,dt,down,o.t+i);
   if(o.t>90){scene.remove(g);orbs.splice(i,1)}}}
 
 /* ---------- you ---------- */
@@ -797,5 +797,5 @@ export function netSword(c: any,a: number){if(!c.sword)return;
  else if(a===8||a===9)c.exh=a===8}/* exhausted, or rested again: strangers press harder while you're spent *//* knocked out: strangers leave them be */
 
 /* add ?debug to the address to poke at fights from the browser console */
-if(location.search.includes('debug'))(window as any).thDebug={game,withWhom,decorate:()=>openDecorate(),openBank:()=>bankUI.open(),ajar:()=>ajarNow(),wild:()=>wildLook(),shelter:()=>shelterLook(),sendOff:(dig: boolean)=>sendOff(dig),srv,findsNear:()=>findsNear(),pickUp,get TOD(){return TOD},get WX(){return WX},get fireflies(){return fireflies},get lampsLit(){return lampsLit},villagers:()=>[...villagersHere()].map(w=>({name:w.name,x:w.pos.x,z:w.pos.z,seen:w.c.g.visible,emote:w.c.emote?.k,react:w.c.react?.k})),AREA,get NET(){return NET},MOOR,stage,foes,folk,combat,get bolts(){return bolts},get webs(){return webs},get wraps(){return wraps},get tides(){return tides},TUNE,pickFoe,FOE_EN,arm:(i: number,wk: FoeWeapon)=>{const f=foes[i];f.wk=wk;swordToBack(f.c);f.c.swBack.visible=wk!=='bow';f.c.swBack2.visible=wk==='dual';setHeld(f.c,wk==='bow'?'bow':null)},cam,healMe,popBirds,crit:()=>CRIT,swordAttack,drawSword,sheathe,hurtMe,view,gainXP,gainCoins,spawnCoins,spawnShards,orbs,lostSeen:()=>!!lost,dropItem,takeItem,ME:combat.ME,PRESS,actRelease,
+if(location.search.includes('debug'))(window as any).thDebug={game,withWhom,decorate:()=>openDecorate(),openBank:()=>bankUI.open(),ajar:()=>ajarNow(),wild:()=>wildLook(),shelter:()=>shelterLook(),sendOff:(dig: boolean)=>sendOff(dig),srv,findsNear:()=>findsNear(),pickUp,get TOD(){return TOD},get WX(){return WX},get fireflies(){return fireflies},get lampsLit(){return lampsLit},villagers:()=>[...villagersHere()].map(w=>({name:w.name,x:w.pos.x,z:w.pos.z,seen:w.c.g.visible,emote:w.c.emote?.k,react:w.c.react?.k})),AREA,get NET(){return NET},MOOR,stage,foes,folk,combat,get bolts(){return bolts},get webs(){return webs},get wraps(){return wraps},get tides(){return tides},TUNE,pickFoe,FOE_EN,arm:(i: number,wk: FoeWeapon)=>{const f=foes[i];f.wk=wk;swordToBack(f.c);f.c.swBack.visible=wk!=='bow';f.c.swBack2.visible=wk==='dual';setHeld(f.c,wk==='bow'?'bow':null)},cam,healMe,popBirds,crit:()=>CRIT,swordAttack,drawSword,sheathe,hurtMe,view,gainXP,gainCoins,spawnCoins,spawnShards,LOOK,orbs,lostSeen:()=>!!lost,dropItem,takeItem,ME:combat.ME,PRESS,actRelease,
  /* look at a character up close from angle a (radians around it) */orbit:(o: any,a: number,dist=3.2)=>{view.hook=o?(cm: any)=>{const p=o.c?o.c.g.position:o;cm.position.set(p.x+Math.sin(a)*dist,p.y+1.3,p.z+Math.cos(a)*dist);cm.lookAt(p.x,p.y+.75,p.z)}:null}};

@@ -21,11 +21,23 @@ const gemM = new THREE.ShaderMaterial({
   fragmentShader: `uniform float t;varying vec3 n;varying vec3 e;varying float y;void main(){
     vec3 m=normalize(n);float l=dot(m,normalize(vec3(-.45,.6,.66)))*.5+.5,f=max(dot(m,normalize(e)),0.);
     vec3 c=mix(vec3(.02,.13,.78),vec3(.08,.5,1.),smoothstep(.3,.75,l));c=mix(c,vec3(.5,.93,1.),smoothstep(.78,.96,l));
-    c+=vec3(.05,.3,.35)*smoothstep(.1,.36,y);c+=vec3(.0,.22,.3)*pow(1.-f,2.);
-    float g=fract(t*.55)*2.4-.9;c+=vec3(.75,.9,.9)*smoothstep(.06,.0,abs(y+m.x*.04-g));
+    c+=vec3(.05,.3,.35)*smoothstep(.0,.12,y);c+=vec3(.0,.22,.3)*pow(1.-f,2.);
+    float g=fract(t*.55)*1.2-.45;c+=vec3(.75,.9,.9)*smoothstep(.03,.0,abs(y+m.x*.02-g));
     gl_FragColor=vec4(c,1.);}`,
 });
-const GEM = crystal(.085, .56, true), RIM = crystal(.113, .67, false), rimM = new THREE.MeshBasicMaterial({ color: '#0a1f86', side: THREE.BackSide });
+/** A flat, crooked splinter of glass: a sharp point on top (+y), a snapped-off end, bevelled to a thin edge all round. fat: how much bigger all round, for the line. */
+function splinter(turn: number, fat = 0): THREE.BufferGeometry {
+  const P = [[[0, .19], [.05, .02], [.034, -.1], [-.02, -.075], [-.058, -.03]], [[.012, .17], [.062, -.055], [.0, -.1], [-.036, -.05]], [[-.012, .18], [.03, .05], [.044, -.07], [-.05, -.1]]][turn % 3], n = P.length, ps: number[] = [], ix: number[] = [], z = .014 + fat;
+  for (const [x, y] of P) { const d = Math.hypot(x, y) || 1; ps.push(x + x / d * fat * 1.3, y + y / d * fat * 1.6, 0); } for (const q of [1, -1]) for (const [x, y] of P) ps.push(x * .5 + q * .004, y * .55, z * q);
+  for (let i = 0; i < n; i++) { const b = (i + 1) % n; ix.push(i, n + i, b, b, n + i, n + b, i, b, 2 * n + i, b, 2 * n + b, 2 * n + i); } for (let i = 1; i < n - 1; i++) ix.push(n, n + i + 1, n + i, 2 * n, 2 * n + i, 2 * n + i + 1);
+  let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ps, 3)); g.setIndex(ix); if (!fat) g = g.toNonIndexed(); g.computeVertexNormals(); return g;
+}
+/** The three looks to pick from. */
+export const LOOK = { k: 0 };
+const rimM = new THREE.MeshBasicMaterial({ color: '#0a1f86', side: THREE.BackSide }), glassM = gemM.clone(), edgeM = new THREE.MeshBasicMaterial({ color: '#1546d8', side: THREE.BackSide });
+glassM.uniforms.t = now; glassM.fragmentShader = gemM.fragmentShader.replace('gl_FragColor=vec4(c,1.)', 'gl_FragColor=vec4(mix(c,vec3(.62,.95,1.),.42+.3*smoothstep(.55,.9,l)),1.)');
+const lightM = new THREE.MeshBasicMaterial({ color: '#2f9bff' }), hotM = new THREE.MeshBasicMaterial({ color: '#eafaff' });
+const needleG = [crystal(.02, .34, false), crystal(.009, .25, false)], gemG = [new THREE.OctahedronGeometry(1).scale(.062, .1, .062), new THREE.OctahedronGeometry(1).scale(.077, .122, .077)], glassG = [0, 1, 2].map(i => [splinter(i), splinter(i, .008)]);let made = 0;
 
 function dot(stops: [number, string][]): THREE.CanvasTexture {
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!, g = x.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [k, v] of stops) g.addColorStop(k, v); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
@@ -33,7 +45,11 @@ function dot(stops: [number, string][]): THREE.CanvasTexture {
 /** Painted over what's behind and not added to it: light added to sunny sand or grass wouldn't look blue. */
 const glowM = new THREE.SpriteMaterial({ map: dot([[0, 'rgba(90,190,255,.85)'], [.35, 'rgba(50,140,255,.42)'], [1, 'rgba(30,90,255,0)']]), depthWrite: false });
 export function shardPiece(size: number): THREE.Group {
-  const g = new THREE.Group(), gem = new THREE.Mesh(GEM, gemM), glow = new THREE.Sprite(glowM); glow.scale.setScalar(.85); g.add(new THREE.Mesh(RIM, rimM), gem, glow); g.scale.setScalar(size); return g;
+  const g = new THREE.Group(), add = (q: THREE.BufferGeometry, m: THREE.Material, o = 0) => { const e = new THREE.Mesh(q, m); e.renderOrder = o; g.add(e); }, glow = new THREE.Sprite(glowM);
+  if (LOOK.k === 0) { add(needleG[0], lightM); hotM.depthTest = false; hotM.transparent = true; add(needleG[1], hotM, 2); glow.scale.set(.42, .42, 1); }
+  else if (LOOK.k === 1) { const q = glassG[made++ % 3]; add(q[1], edgeM); add(q[0], glassM); glow.scale.setScalar(.34); }
+  else { add(gemG[1], rimM); add(gemG[0], gemM); glow.scale.setScalar(.34); }
+  g.add(glow); g.scale.setScalar(size); return g;
 }
 
 /* ---------- how it's turned ---------- */
@@ -49,7 +65,7 @@ export function aimShard(g: THREE.Group, way: THREE.Vector3, k: number): void {
 }
 
 /* ---------- the streaks: one mesh for all of them ---------- */
-const MOST = 24, SEG = 14, LONG = .2, WIDE = .27;
+const MOST = 24, SEG = 14, LONG = .2, WIDE = .15;
 const live: { n: Needle; t: number }[] = [];
 const pos = new Float32Array(MOST * (SEG + 1) * 6), streaks = new THREE.BufferGeometry();
 { const uv: number[] = [], col: number[] = [], ix: number[] = [];
