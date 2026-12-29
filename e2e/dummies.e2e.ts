@@ -41,7 +41,7 @@ test('Every ability works on a scarecrow dummy', async ({ browser }) => {
   test.setTimeout(480_000);
   const { page, errors } = await player(browser, 'Abel'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
   // on the construction permit's list from the start, and placed like anything else on it
-  await D(page, (D) => { const g = D.game; g.P.inv[0] = 'pcons'; g.me.pos.x = 0; g.me.pos.z = 2; g.me.yaw = 0; }); await clear(page); await page.keyboard.press('Digit1'); await page.locator('[data-build="o_dummy"]').click();
+  await D(page, (D) => { const g = D.game; g.P.inv[0] = 'pcons'; g.P.coins = 100; g.me.pos.x = 0; g.me.pos.z = 2; g.me.yaw = 0; }); await clear(page); await page.keyboard.press('Digit1'); await page.locator('[data-build="o_dummy"]').click();
   await expect.poll(() => D(page, (D) => D.game.hp?.obj)).toBe('dummy'); await D(page, (D) => { D.game.hp.tx = 0; D.game.hp.tz = 6; });
   await expect.poll(() => D(page, (D) => D.game.hp.ok || D.game.hp.why)).toBe(true); await page.waitForTimeout(1200); await page.screenshot({ path: 'test-results/dummy-placing.png' });
   await page.keyboard.press('KeyE'); await expect(page.locator('#mHouse')).toContainText('Build the scarecrow dummy here?'); await page.locator('#hsYes').click(); await expect.poll(async () => (await dummy(page))?.hp).toBe(150);

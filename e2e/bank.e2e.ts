@@ -55,7 +55,7 @@ test('the bank: built, walked into, and it knows what you have done', async ({ p
   await expect.poll(() => game((g) => (Object.values(g.civic.folk)[0] as any).job)).toBe('bank'); await page.click('#hbEnd'); await expect.poll(() => game((g) => !g.hall && !g.indoor)).toBe(true); await page.waitForTimeout(600);
   await knock(); await page.waitForTimeout(2500); await page.screenshot({ path: 'test-results/bank-worker.png' });
   await expect(async () => { await game((g) => { g.me.pos.set(1000, g.me.pos.y, -.4); g.me.yaw = Math.PI; }); await expect(page.locator('#act')).toContainText('ask Bella for your records', { timeout: 5000 }); await page.keyboard.press('KeyE'); await expect(card).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 120_000 });
-  await expect(card.locator('[data-deed=spent]')).toContainText('120'); await expect(card.locator('[data-deed=spent]')).toContainText('Silver at 1,000'); await expect(card.locator('[data-deed=foes]')).toContainText('Bronze at 10');
+  await expect(card.locator('[data-deed=spent]')).toContainText(String((before.spent || 0) + 120)); await expect(card.locator('[data-deed=spent]')).toContainText('Silver at 1,000'); await expect(card.locator('[data-deed=foes]')).toContainText('Bronze at 10');
   // a finished tier unlocks its reward when it's pressed, and the next one stays locked
   const tier = (deed: string, t: number) => card.locator(`[data-deed=${deed}] [data-tier="${t}"]`);
   await expect(card.locator('.muted').first()).toContainText('ready'); await expect(tier('earned', 0)).toHaveClass(/ready/); await expect(tier('earned', 1)).toHaveClass(/locked/); await page.waitForTimeout(3000);
