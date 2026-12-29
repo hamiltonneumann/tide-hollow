@@ -11,6 +11,8 @@ export const DEEDS: Deed[] = [
   { k: 'fish', n: 'Fish caught', at: [10, 50, 250] },
   { k: 'friends', n: 'Villagers brought home', at: [1, 5, 15] },
   { k: 'trips', n: 'Voyages made', at: [3, 25, 100] },
+  { k: 'boatwins', n: 'Boat races won', at: [1, 10, 30] },
+  { k: 'footwins', n: 'Foot races won', at: [1, 10, 30] },
   { k: 'kos', n: 'Times knocked out' },
 ];
 export const MEDALS = ['Bronze', 'Silver', 'Gold'] as const;

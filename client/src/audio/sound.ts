@@ -67,6 +67,10 @@ export const RX: Record<string, any>={
  sold:[0,.06,.12,.2].map((d,i)=>['t',d,.16,.07,1760+i*220,1760+i*220,'r']),
  munch:[0,.11,.22].map(d=>['n',d,.07,.3,2400,900,500]),
  pop:[['n',0,.025,.7,6000,2500,800],['t',0,.07,.35,1100,160,'s'],['n',.04,.4,.14,900,220,150]]};
+/* XP shards: crystal breaking off, one letting fly, and each one landing, a glassy note higher than the last */
+RX.shatter=[['n',0,.03,.2,8500,8500,4200],...[2637,3520,3136,4186].map((f,i)=>['t',.015+i*.035,.22,.045,f,f*.99,'s'])];
+RX.needle=[['t',0,.13,.07,900,2900,'r'],['n',0,.12,.09,3000,8000,2200]];
+[1,1.12,1.26,1.5,1.68,2].forEach((k,i)=>RX['shard'+i]=[['n',0,.015,.16,9000,9000,4500],['t',0,.2,.07,1046*k,1046*k,'r'],['t',0,.28,.035,2637*k,2637*k,'s']]);
 [1,1.12,1.26,1.5,1.68,2].forEach((k,i)=>RX['blip'+i]=[['t',0,.065,.09,340*k,340*k*1.06,'r']]);
 export function sndRender(rec: any[]){const sr=audio.AC!.sampleRate,len=Math.max(...rec.map((l: any[])=>l[1]+l[2]))+.02,N=Math.ceil(len*sr),out=new Float32Array(N);let seed=12345;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x3fffffff-1};
  for(const L of rec){const[k,at,dur,vol]=L,i0=Math.floor(at*sr),n=Math.floor(dur*sr),atk=Math.min(.008,dur*.2)*sr;let ph=0,y1=0,y2=0,h=0;

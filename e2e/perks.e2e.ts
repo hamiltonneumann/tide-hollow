@@ -11,7 +11,7 @@ test('Perks: knock down, survive, roll, strike first and find treasure; and leve
   await D(page, (D) => { D.game.P.hp = 40; }); await up(120); await expect(words.locator('h2')).toHaveText('You\'re level 2!'); await expect(words.locator('button')).toHaveText('Spend 2 points');
   expect(await D(page, (D) => [D.game.P.hp, !!D.view.show, D.game.me.c.emote?.k])).toEqual([100, true, 'cheer']); await page.waitForTimeout(1500); await page.screenshot({ path: 'test-results/level-up.png' });
   await expect(async () => { if (await words.count()) await page.mouse.click(60, 200); await expect(words).toHaveCount(0, { timeout: 1000 }); }).toPass({ timeout: 60_000 }); expect(await D(page, (D) => D.view.show)).toBe(null);
-  await up(600); await words.locator('button').click();
+  await up(600); await words.locator('[data-lv=spend]').click();
   await expect(page.locator('#pTr')).toBeVisible(); await expect(words).toHaveCount(0);
   await page.mouse.click(5, 300); await expect(page.locator('#mTraits')).toBeHidden();
 
