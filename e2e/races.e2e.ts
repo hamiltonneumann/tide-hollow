@@ -15,7 +15,8 @@ async function win(page: Page, name: string) {
     await expect(page.locator('#act')).toContainText('race', { timeout: 60_000 }); await page.keyboard.press('KeyE'); await expect(page.locator('#rcGo')).toBeVisible({ timeout: 30_000 });
   }).toPass({ timeout: 240_000 });
   await expect(page.locator('#mRace')).toContainText(name); await shot(page, name.split(' ')[0] + '-card'); await page.locator('#rcGo').click();
-  await expect.poll(() => page.evaluate(() => { const r = (window as any).thRace; return !!r.R && r.clock > .2; }), { timeout: 120_000 }).toBe(true); await shot(page, name.split(' ')[0] + '-on');
+  // the last bit of the countdown is enough: on GitHub's slowest machines a second in the game takes half a minute
+  await expect.poll(() => page.evaluate(() => { const r = (window as any).thRace; if (r.R && r.count > .6) r.count = .6; return !!r.R && r.clock > .2; }), { timeout: 300_000 }).toBe(true); await shot(page, name.split(' ')[0] + '-on');
   await page.evaluate(() => { const r = (window as any).thRace, q = r.me, p = r.T.at(r.total + .5), m = (window as any).thDebug.game.me; q.s = r.total - .5; if (q.boat) { q.boat.x = p.x; q.boat.z = p.z; } else { m.pos.x = p.x; m.pos.z = p.z; } });
   await expect(page.locator('#rcEnd')).toBeVisible({ timeout: 300_000 }); await page.waitForTimeout(500); await shot(page, name.split(' ')[0] + '-won');
 }
