@@ -17,7 +17,7 @@ export const RECAST: { k: string; ids: string[]; swaps: Swap[]; more: Swap2[] }[
   { k: 'cowboy', ids: ['w2', 'ww'], swaps: [[32, 126, 'grubbin', 3], [100, 28, 'grubbin', 3], [104, -20, 'bones', 2], [24, 24, 'grubbin', 4], [-118, -118, 'bones', 2], [-52, -116, 'bones', 2]],
     more: [[146, 4, 'capling', 3], [-130, -34, 'stonewing', 1], [-92, -30, 'hexcowl', 1], [92, -144, 'hexcowl', 1], [20, 2, 'grumbolt', 1, [20, 23]], [-64, -142, 'silkmaw', 1, [-60, -132]], [-2, 6, 'dustail', 1], [60, -132, 'dustail', 1], [134, 26, 'klonk', 1]] },
   { k: 'fishing', ids: ['f2', 'fc'], swaps: [[-92, 88, 'puddlet', 3], [-146, 66, 'puddlet', 4], [92, 100, 'puddlet', 3], [-13, -44, 'puddlet', 3], [128, -62, 'grubbin', 3], [-22, -146, 'bones', 2], [-104, -56, 'bones', 2], [-88, -48, 'bones', 1]],
-    more: [[-84, 52, 'capling', 3], [-104, 45, 'capling', 2], [-84, -24, 'stonewing', 1], [14, -114, 'hexcowl', 1], [88, -24, 'hexcowl', 1], [116, -40, 'grumbolt', 1, [125, -59]], [-118, -62, 'hollow', 1, [-122, -66]], [104, -8, 'duchess', 1], [130, 116, 'duchess', 1], [34, -118, 'marktwo', 1, [2, -138]]] },
+    more: [[-84, 52, 'capling', 3], [-104, 45, 'capling', 2], [-84, -24, 'stonewing', 1], [14, -114, 'hexcowl', 1], [88, -24, 'hexcowl', 1], [116, -40, 'grumbolt', 1, [125, -59]], [-118, -62, 'hollow', 1, [-122, -66]], [104, -8, 'duchess', 1], [130, 116, 'duchess', 1], [122, 66, 'marktwo', 1, [122, 68]]] },
 ];
 /** Which ready-made world this came from, if any: most of its enemies still have that world's ids. */
 export function madeFrom(d: Doc): (typeof RECAST)[number] | null { const f = Array.isArray(d?.foes) ? d.foes : []; return RECAST.find(w => f.filter(q => w.ids.includes(String(q?.i).slice(0, 2))).length > f.length / 2) || null; }
