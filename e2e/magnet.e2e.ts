@@ -12,9 +12,9 @@ test('coins and XP fly to you, even while you run away', async ({ browser }) => 
   await frames(page, new Function('D', `return D.game.T > ${t0} + 1.5`) as any); expect(await D(page, (D) => [D.orbs.length, D.game.P.coins].join())).toBe('3,0');
   await D(page, (D) => { for (const o of D.orbs) o.g.parent.remove(o.g); D.orbs.length = 0; });
 
-  // a dozen coins and five orbs, stopped in mid-air for a picture (the game's clock runs on while it's paused, so this lot isn't timed)
-  const spill = () => D(page, (D) => { const m = D.game.me.pos; D.spawnCoins(m.x + 3, m.y + 1, m.z + 1, 12); D.spawnOrbs(m.x + 3, m.y + 1, m.z + 1, 20); D.t0 = D.game.T; });
-  await spill(); await frames(page, (D) => D.orbs.filter((o: any) => o.fly && o.fly.t / o.fly.T > .4).length > 3 && (D.game.paused = true)); await page.screenshot({ path: 'test-results/magnet.png' }); await D(page, (D) => { D.game.paused = false; });
+  // a dozen coins and five XP shards, stopped in mid-air for a picture (the game's clock runs on while it's paused, so this lot isn't timed)
+  const spill = () => D(page, (D) => { const m = D.game.me.pos; D.spawnCoins(m.x + 3, m.y + 1, m.z + 1, 12); D.spawnShards(m.x + 3, m.y + 1, m.z + 1, 20); D.t0 = D.game.T; });
+  await spill(); await frames(page, (D) => D.orbs.filter((o: any) => (o.fly || o.dart) && (o.fly || o.dart).t / (o.fly || o.dart).T > .4).length > 3 && (D.game.paused = true)); await page.screenshot({ path: 'test-results/magnet.png' }); await D(page, (D) => { D.game.paused = false; });
   await frames(page, (D) => !D.orbs.length); expect(await D(page, (D) => [D.game.P.coins, D.game.P.xp].join())).toBe('12,20');
 
   // the same again without stopping: all of it is in well before two seconds are up
