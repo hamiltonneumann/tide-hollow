@@ -1,7 +1,7 @@
 // The enemies that aren't ninjas (hamilton picked them, 2026-12-26): what they are and the rules for beating them. Plain data
 // and arithmetic, shared by the fights (entities/beasts.ts), the world maker and the tests. Each has one weapon that suits it
 // best, and any weapon can still win.
-export type BeastKind = 'bones' | 'puddlet' | 'grubbin' | 'capling' | 'stonewing' | 'hexcowl' | 'grumbolt' | 'silkmaw' | 'hollow';
+export type BeastKind = 'bones' | 'puddlet' | 'grubbin' | 'capling' | 'stonewing' | 'hexcowl' | 'grumbolt' | 'silkmaw' | 'hollow' | 'dustail' | 'clatter';
 /** Which of a gang it is, a small Puddlet split off a big one, or a Capling with another cap. */
 export type BeastPart = '' | 'lid' | 'sack' | 'mini' | 'orange' | 'gold';
 export interface BeastInfo {
@@ -35,7 +35,37 @@ export const BEASTS: Record<BeastKind, BeastInfo> = {
   grumbolt: { n: 'Grumbolt', d: 'An ogre whose club shakes the ground', tip: 'Jump over the shockwave, and the club is stuck for a moment. Each blow with a katana then cuts it shorter. It throws any Grubbins close by, so put some next to it.', dmg: [20, 26], reach: 2.2, run: 2.7, cd: 1.6, fat: .75, solid: true, cols: ['#e09a72', '#c47d58', '#7d5a40', '#8a5a3c', '#f2bf98'], arms: { lv: 1, p: 25 }, start: { n: 1, rad: 0, hp: 350, xp: 110, coin: 50 } },
   silkmaw: { n: 'Queen Silkmaw', d: 'Boss: a giant spider on a floor of webs', tip: 'Webs slow you down, and she feels you step on them: swing to cut them away. Break four of her legs and she falls over, soft side up. Twin blades break them fastest. She climbs up and drops where the ring shows, and anyone caught in her web can wriggle free or be cut out by a friend. Needs about 16 metres of flat ground. Give her a key to drop if she guards a way on.', dmg: [15, 19], reach: 2.3, run: 3.3, cd: 1.3, fat: 1.2, solid: true, boss: true, cols: ['#5a3a72', '#432a58', '#ffb84a', '#8f5fa8', '#f1eef8'], arms: { lv: 2, p: 15 }, start: { n: 1, rad: 0, hp: 900, xp: 350, coin: 150 } },
   hollow: { n: 'The Hollow', d: 'Final boss: a driftwood giant, in three stages', tip: 'The light in its chest shows what hurts it: red for greatswords and katanas, gold for faster blades, blue for bows. It slams the ground, then the tide comes in and you fight from planks, then a storm brings lightning and creatures you have met. Needs about 28 metres of open, flat ground.', dmg: [19, 25], reach: 2.4, run: 1.9, cd: 1.5, fat: 1.1, solid: true, boss: true, cols: ['#a87f5a', '#7d5a40', '#c9a37a', '#ffc23c', '#3f9a6a'], arms: { lv: 2, p: 25 }, start: { n: 1, rad: 0, hp: 1500, xp: 700, coin: 200 } },
+  dustail: { n: 'Dustail', d: 'A scorpion you take apart', tip: 'Break both claws, the stinger and the tail, and it flips over, soft side up. A dagger breaks them fastest. Its quicksand drags you in. It burrows and comes up where the ring shows: get it to come up in quicksand and it is stuck for a moment. Needs about 12 metres of flat ground.', dmg: [12, 16], reach: 1.5, run: 3.7, cd: 1.2, fat: .8, solid: true, cols: ['#e2873b', '#a9532b', '#ffd36b', '#ff9ec4', '#fffaf0'], arms: { lv: 1, p: 20 }, start: { n: 1, rad: 0, hp: 380, xp: 120, coin: 50 } },
+  clatter: { n: 'Sir Clatter', d: 'A suit of armour you knock to pieces', tip: 'Knock off the shield, helmet, sword arm and breastplate to get at the ghost inside. A greatsword does it fastest. The pieces hop back to him, so kick them away. He leaps where the ring shows, and throws his helmet over your head. Needs about 12 metres of flat ground.', dmg: [14, 18], reach: 1.6, run: 3.1, cd: 1.3, fat: .45, solid: true, cols: ['#b7c4da', '#7e8ba8', '#ffc93c', '#e8433f', '#8ff0e0'], arms: { lv: 1, p: 25 }, start: { n: 1, rad: 0, hp: 320, xp: 105, coin: 45 } },
 };
+/** The ones you take apart, like Queen Silkmaw. off: the parts that come off, in that order, by their names in the body, and what's called out for each. part: how much of its health one takes to break, and quick, the weapon that does it twice as fast. down: seconds it then lies there, with say called out. back: whether the parts crawl back. */
+export interface Take { off: [part: string, says: string][]; part: number; quick: string; down: number; say: string; back?: boolean }
+export const TAKE: Partial<Record<BeastKind, Take>> = {
+  dustail: { off: [['c0', 'A claw\'s off!'], ['t5', 'The stinger\'s off!'], ['c1', 'No more claws!'], ['t2', '']], part: .08, quick: 'dagger', down: 5, say: 'Flipped! Hit its belly' },
+  clatter: { off: [['s0', 'The shield\'s off!'], ['helm', 'The helmet\'s off!'], ['s1', 'The sword\'s off!'], ['chest', '']], part: .08, quick: 'greatsword', down: 5, say: 'Hit the ghost!', back: true },
+};
+/** Every part gone. */
+export const ALL_OFF = 15;
+/** Which part comes off next, or -1 when they're all gone. off has a bit set for each that's gone. */
+export const nextOff = (off: number): number => [0, 1, 2, 3].find(i => !(off >> i & 1)) ?? -1;
+export const countOff = (off: number): number => [0, 1, 2, 3].filter(i => off >> i & 1).length;
+/** Dustail's quicksand: how many pits it starts with and the most there are, how wide, how long a new one stays, how hard it pulls, and how long Dustail is stuck in one. */
+export const PIT = { start: 4, max: 7, wide: 1.6, for: 30, pull: 11, stuck: 3 };
+/** Sir Clatter's pieces: seconds one lies there before it sets off, how fast it hops back, how far a kick sends it, and how close it has to get. */
+export const PIECE = { rest: 2.5, run: 1, kick: 4, joins: 1.1 };
+/** Both of them go out of reach and come down (or up) again: where is settled at aim, and it's this wide. */
+export const TRIP = { aim: 1.1, wide: 2.1 };
+/** Their attacks: how long each lasts, when it lands, and how close it has to be. */
+export const TAKE_ACTS: Record<string, { d: number; hit: number; from: number }> = {
+  snap: { d: 1.1, hit: .5, from: 1.6 }, grip: { d: 1.5, hit: .85, from: 1.8 }, sting: { d: 1.5, hit: .75, from: 3.4 }, dig: { d: 3.2, hit: 2.3, from: 14 },
+  slash: { d: 1.5, hit: .8, from: 2.3 }, bash: { d: 1.1, hit: .5, from: 1.6 }, lob: { d: 1.2, hit: .5, from: 9 }, leap: { d: 2.9, hit: 2, from: 13 }, ram: { d: 1.1, hit: .55, from: 1.5 } };
+/** What it does next: every fourth time it goes out of reach, and otherwise something it still has the parts for. d is how far you are past its body, k how big it is. */
+export function takeAct(kind: BeastKind, off: number, cast: number, d: number, k: number): string {
+  const has = (i: number) => !(off >> i & 1), near = (id: string) => d < TAKE_ACTS[id].from * k, scorpion = kind === 'dustail'; if (cast % 4 === 3 && d < TAKE_ACTS.dig.from) return scorpion ? 'dig' : 'leap';
+  if (scorpion) { if ((has(0) || has(2)) && near('snap')) return cast % 4 === 1 ? 'grip' : 'snap'; if (has(1) && near('sting')) return 'sting'; }
+  else { if (has(1) && d > 3 && near('lob')) return 'lob'; if (has(2) && near('slash') && !(cast % 4 === 1 && has(0) && near('bash'))) return 'slash'; if (has(0) && near('bash')) return 'bash'; }
+  return near('ram') ? 'ram' : '';
+}
 /** Queen Silkmaw. webs: how many she starts with, and how wide. A leg breaks after this much of her health; four broken and she's down for so long. A web she spits takes fly seconds; being wrapped lasts wrap, and each tap takes wriggle off it. When she climbs, she comes down at drop, and the ring shows where from aim on. */
 export const QUEEN = { webs: 8, web: 1.7, max: 14, leg: .07, legs: 4, down: 5.5, fly: .7, wrap: 5, free: 3, wriggle: .45, aim: 1.6, drop: 2.6, wide: 2.7 };
 /** The Hollow's sea: how wide and deep, its planks, how long one stays under after a slam, the energy it costs to stand in the water, and its lightning (how wide, and how long you're warned). */
@@ -83,7 +113,7 @@ export function beastDmg(k: BeastKind, wk: string, dmg: number, hp: number, full
   if (k === 'grubbin' && wk === 'cutlass') return Math.round(dmg * 1.5);
   if (k === 'capling' && wk === 'bow') return Math.round(dmg * 1.5);
   if (k === 'stonewing') return how === 'down' ? Math.round(dmg * (wk === 'greatsword' ? 2.5 : 1.5)) : how === 'stone' && wk !== 'greatsword' ? Math.max(1, Math.round(dmg * .3)) : dmg;
-  if (k === 'silkmaw') return Math.max(1, Math.round(dmg * (how === 'down' ? 2 : .75)));
+  if (k === 'silkmaw' || TAKE[k]) return Math.max(1, Math.round(dmg * (how === 'down' ? 2 : .75)));
   if (k === 'hollow') return Math.max(1, Math.round(dmg * (how === 'lit' ? LAMP.right : LAMP.wrong)));
   if (k === 'grumbolt' && wk === 'katana') return Math.round(dmg * 1.25);
   return dmg;

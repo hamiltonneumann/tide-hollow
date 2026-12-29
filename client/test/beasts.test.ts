@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BEASTS, CLOUD, spell, QUAKE, beastDmg, beastFate, grabs, HEAP, isBeast, lampOf, QUEEN, stageOf, MINI, partOf, SACK, type BeastKind } from '../src/core/beasts';
+import { ALL_OFF, BEASTS, countOff, nextOff, TAKE, takeAct, CLOUD, spell, QUAKE, beastDmg, beastFate, grabs, HEAP, isBeast, lampOf, QUEEN, stageOf, MINI, partOf, SACK, type BeastKind } from '../src/core/beasts';
 import { ENEMIES, tidyDoc, tidyFoe, startDoc } from '../src/area/doc';
 import { findOf } from '../src/core/finds';
 
@@ -33,6 +33,20 @@ describe('Rattlebones, Puddlets and Grubbins', () => {
     expect([1500, 1001, 1000, 501, 500, 1].map(h => stageOf(h, 1500))).toEqual([1, 1, 2, 2, 3, 3]);
   });
   it('every one of them can be beaten with any weapon', () => { for (const k of kinds) for (const wk of ['sword', 'katana', 'greatsword', 'cutlass', 'dual', 'dagger', 'bow']) for (const how of ['', 'down', 'stone', 'lit', 'dim'] as const) expect(beastDmg(k, wk, 5, 30, 200, how)).toBeGreaterThan(0); expect(QUAKE.club).toBeGreaterThan(0); });
+});
+
+describe('the ones you take apart', () => {
+  const taken = Object.keys(TAKE) as BeastKind[];
+  it('lose four parts, one after the other, and are soft once they are all gone', () => {
+    let off = 0; const seen: number[] = []; while (off !== ALL_OFF) { const i = nextOff(off); seen.push(i); off |= 1 << i; } expect(seen).toEqual([0, 1, 2, 3]); expect(nextOff(ALL_OFF)).toBe(-1); expect(countOff(5)).toBe(2); expect(nextOff(5)).toBe(1); // one that crawled back comes off again first
+    for (const k of taken) { const T = TAKE[k]!; expect(T.off).toHaveLength(4); expect(T.part * 4).toBeLessThan(.4); expect(beastDmg(k, 'sword', 20, 300, 300, 'down')).toBeGreaterThan(beastDmg(k, 'sword', 20, 300, 300) * 2); }
+  });
+  it('only do what they still have the parts for, and always have something left to do up close', () => {
+    const over = (k: BeastKind, off: number, d: number) => new Set(Array.from({ length: 12 }, (_, i) => takeAct(k, off, i, d, 1)));
+    expect(over('dustail', 0, 1)).toEqual(new Set(['snap', 'grip', 'dig'])); expect(over('dustail', 5, 1)).toEqual(new Set(['sting', 'dig'])); expect(over('dustail', 0, 3)).toContain('sting'); expect(over('dustail', 2, 3)).not.toContain('sting');
+    expect(over('clatter', 0, 1)).toEqual(new Set(['slash', 'bash', 'leap'])); expect(over('clatter', 0, 5)).toContain('lob'); expect(over('clatter', 2, 5)).not.toContain('lob'); expect(over('clatter', 4, 1)).toEqual(new Set(['bash', 'leap']));
+    for (const k of taken) for (let off = 0; off < ALL_OFF; off++) for (let c = 0; c < 4; c++) expect(takeAct(k, off, c, 1, 1)).not.toBe('');
+  });
 });
 
 describe('being dizzy', () => {

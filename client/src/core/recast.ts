@@ -2,7 +2,7 @@
 // bring the maker's own copies up to date without touching anything else they changed (server/src/index.js, Atlas).
 import { BEASTS, isBeast, type BeastKind } from './beasts';
 type Swap = [x: number, z: number, k: BeastKind, n: number];
-/** The second lot: also where it goes, if it isn't where the old one stood, and the creature from the first lot it takes the place of. */
+/** The second lot, and those after it: also where it goes, if it isn't where the old one stood, and the creature from the first lot it takes the place of. */
 type Swap2 = [...Swap, to?: [x: number, z: number], was?: BeastKind];
 interface Foe { i: string; k: string; x: number; z: number; n: number; rad: number; name?: string; fit?: string; race?: string; lv?: number }
 interface Doc { name?: string; foes?: Foe[]; zones?: { i: string; k: string; x?: number; z?: number; rad?: number; text?: string }[]; objs?: { i: string; k: string; x: number; z: number }[] }
@@ -13,9 +13,9 @@ export const RECAST: { k: string; ids: string[]; swaps: Swap[]; more: Swap2[] }[
   { k: 'pirate', ids: ['p2', 'pb'], swaps: [[4, -14, 'puddlet', 3], [-17, -5, 'puddlet', 3], [-106, 111, 'puddlet', 4], [-100, 22, 'grubbin', 3], [144, 130, 'grubbin', 3], [112, -26, 'bones', 2], [-118, 104, 'bones', 2], [-34, -130, 'bones', 2]],
     more: [[-96, 2, 'capling', 3], [-130, 24, 'capling', 3], [-140, 110, 'stonewing', 1], [126, -14, 'hexcowl', 1], [-30, -106, 'hexcowl', 1], [96, 10, 'grubbin', 3], [108, 28, 'grumbolt', 1, [99, 13]], [30, -106, 'hollow', 1, [36, -116]]] },
   { k: 'castle', ids: ['c2', 'ck'], swaps: [[36, 106, 'grubbin', 3], [-126, 50, 'grubbin', 3], [-120, 8, 'puddlet', 3], [-122, 126, 'bones', 2], [-96, 134, 'bones', 1], [124, 2, 'grubbin', 4], [100, -114, 'bones', 2]],
-    more: [[-102, 6, 'capling', 3], [-104, 54, 'capling', 4], [-131, 141, 'stonewing', 1], [-16, -71, 'stonewing', 1], [130, -88, 'hexcowl', 1], [23, -101, 'hexcowl', 1], [104, 12, 'grumbolt', 1, [120, 5]], [-23, -100, 'silkmaw', 1, [-28, -139]]] },
+    more: [[-102, 6, 'capling', 3], [-104, 54, 'capling', 4], [-131, 141, 'stonewing', 1], [-16, -71, 'stonewing', 1], [130, -88, 'hexcowl', 1], [23, -101, 'hexcowl', 1], [104, 12, 'grumbolt', 1, [120, 5]], [-23, -100, 'silkmaw', 1, [-28, -139]], [16, -71, 'clatter', 1], [106, -90, 'clatter', 1]] },
   { k: 'cowboy', ids: ['w2', 'ww'], swaps: [[32, 126, 'grubbin', 3], [100, 28, 'grubbin', 3], [104, -20, 'bones', 2], [24, 24, 'grubbin', 4], [-118, -118, 'bones', 2], [-52, -116, 'bones', 2]],
-    more: [[146, 4, 'capling', 3], [-130, -34, 'stonewing', 1], [-92, -30, 'hexcowl', 1], [92, -144, 'hexcowl', 1], [20, 2, 'grumbolt', 1, [20, 23]], [-64, -142, 'silkmaw', 1, [-60, -132]]] },
+    more: [[146, 4, 'capling', 3], [-130, -34, 'stonewing', 1], [-92, -30, 'hexcowl', 1], [92, -144, 'hexcowl', 1], [20, 2, 'grumbolt', 1, [20, 23]], [-64, -142, 'silkmaw', 1, [-60, -132]], [-2, 6, 'dustail', 1], [60, -132, 'dustail', 1]] },
   { k: 'fishing', ids: ['f2', 'fc'], swaps: [[-92, 88, 'puddlet', 3], [-146, 66, 'puddlet', 4], [92, 100, 'puddlet', 3], [-13, -44, 'puddlet', 3], [128, -62, 'grubbin', 3], [-22, -146, 'bones', 2], [-104, -56, 'bones', 2], [-88, -48, 'bones', 1]],
     more: [[-84, 52, 'capling', 3], [-104, 45, 'capling', 2], [-84, -24, 'stonewing', 1], [14, -114, 'hexcowl', 1], [88, -24, 'hexcowl', 1], [116, -40, 'grumbolt', 1, [125, -59]], [-118, -62, 'hollow', 1, [-122, -66]]] },
 ];
@@ -31,8 +31,8 @@ export function creature<T extends Foe>(f: T, k: BeastKind, n: number, to?: [num
 const DEN: Partial<Record<BeastKind, { r: number; n: string }>> = { silkmaw: { r: 9, n: 'The Queen\'s Web' }, hollow: { r: 14, n: 'The Hollow\'s Rest' } };
 /** Plants, rocks and litter that came with the world: cleared where a boss needs the ground. */
 const LOOSE = new Set('oak beech birch pine palm cherry bamboo bush flowers pebbles reeds cactus roundcactus tumbleweed rock boulder spire cliff stump log mushroom bigshroom skull bones crystal petals pumpkin hay crate barrel barrels fishcrate crabpot broken grave bonsai shiplamp pillar cannon tent lantern anchor netrack'.split(' '));
-/** The world with its creatures in and its healing pools out, or null when there's nothing left to change. With only, just the second lot
- *  goes in. An enemy that was moved, named or removed is left as it is, and so is a healing pool the maker placed. A creature that needs
+/** The world with its creatures in and its healing pools out, or null when there's nothing left to change. With only, just the later lots
+ *  go in. An enemy that was moved, named or removed is left as it is, and so is a healing pool the maker placed. A creature that needs
  *  ground the maker has built on isn't placed. */
 export function recast<T extends Doc>(d: T, only = false): T | null {
   const w = madeFrom(d); if (!w) return null; let hits = 0, objs = d.objs || []; const own = (i: string) => w.ids.includes(String(i).slice(0, 2)), dens: NonNullable<Doc['zones']> = []; let foes = d.foes!;

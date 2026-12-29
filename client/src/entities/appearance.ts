@@ -18,7 +18,7 @@ export const closet=(P: {ward?: Record<string, string[]>;won?: string[]},slot: s
 const n6=(v: any,n: number)=>{v=Math.round(+v);return Number.isFinite(v)&&v>=0&&v<n?v:0};
 /** Tidies a saved look: looks from before the creator (2026-12-21) become humans, with the classic eyes (lashes if they
  *  were a girl), the smallest height, and their skin, hair and clothes kept. Animals keep their skin as their main colour. */
-export const fixApp=(a: any)=>{if(!a||a.legacy)return a;
+export const fixApp=(a: any)=>{if(!a)return a;
  if(!RACES.some(r=>r.k===a.race))a.race='human';const R=raceOf(a.race);
  if(typeof a.eyes!=='number')a.eyes=a.gender==='girl'?4:0;a.eyes=n6(a.eyes,EYES.length);delete a.gender;
  a.mouth=n6(a.mouth,6);a.ears=n6(a.ears,R.ears.length||6);a.pattern=n6(a.pattern,6);a.pal=!R.pals.length?0:COATS[a.pal-COAT0]?a.pal:n6(a.pal,R.pals.length);a.height=HEIGHT;

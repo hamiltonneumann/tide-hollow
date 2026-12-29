@@ -32,7 +32,6 @@ export interface Appearance {
   nose?: string;
   pack?: string | null;
   username?: string;
-  legacy?: boolean;
   [k: string]: any;
 }
 

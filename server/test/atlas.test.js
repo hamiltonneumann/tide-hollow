@@ -30,7 +30,7 @@ describe('the ready-made worlds go live with their creatures', () => {
   it('publishes all five when the maker has none, once', async () => {
     const { m, make, call } = atlas({}), r = await call(make(), 'public'); expect(r.data.map(a => a.name).sort()).toEqual(['Castle Kingdom', 'Fisherman\'s Coast', 'Pirate Bay', 'Samurai World', 'Wild West']);
     for (const a of r.data) expect(kinds((await call(make(), 'doc', { id: a.id })).data.doc)).toBeGreaterThan(5);
-    await call(make(), 'unpublish', { id: r.data[0].id }); expect((await call(make(), 'public')).data).toHaveLength(4); expect(m.get('up:creatures2').log).toHaveLength(5);
+    await call(make(), 'unpublish', { id: r.data[0].id }); expect((await call(make(), 'public')).data).toHaveLength(4); expect(m.get('up:creatures3').log).toHaveLength(5);
   });
   it('keeps the maker\'s own changes, and leaves unpublished work out of what players see', async () => {
     const pub = structuredClone(before.pirate), gone = pub.foes.findIndex(f => near(f, RECAST[1].swaps[0])), took = pub.foes.splice(gone, 1)[0]; pub.objs = pub.objs.slice(5); pub.name = 'My Bay';
@@ -47,7 +47,7 @@ describe('the ready-made worlds go live with their creatures', () => {
   it('does nothing without its switch, and a failure keeps nobody out', async () => {
     const off = atlas({}, {}); expect((await off.call(off.make(), 'public')).data).toEqual([]);
     const err = vi.spyOn(console, 'error').mockImplementation(() => {}), bad = atlas(head('mybay1', 5, before.pirate, before.pirate), { AUTO_WORLDS: '1', ASSETS: { fetch: async () => new Response('', { status: 404 }) } });
-    expect((await bad.call(bad.make(), 'public')).data.map(a => a.id)).toEqual(['mybay1']); expect(bad.m.has('up:creatures2')).toBe(false); expect(bad.m.get('p:mybay1')).toEqual(before.pirate); err.mockRestore();
+    expect((await bad.call(bad.make(), 'public')).data.map(a => a.id)).toEqual(['mybay1']); expect(bad.m.has('up:creatures3')).toBe(false); expect(bad.m.get('p:mybay1')).toEqual(before.pirate); err.mockRestore();
   });
   it('brings the second lot to worlds that had the first, and publishes nothing that isn\'t', async () => {
     const mine = structuredClone(once.fishing), den = RECAST[4].more.at(-1), hut = { i: 'myhut001', k: 'house', x: den[4][0], z: den[4][1] }; mine.objs.push(hut); mine.zones.push({ i: 'f2pool', k: 'heal', x: 0, z: 0, rad: 2 });
