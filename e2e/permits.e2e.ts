@@ -23,7 +23,8 @@ test('check out a permit, pick from its list, place, and carry on, with the came
   await D(page, (D) => { const g = D.game; let best = -1, at = [0, 0]; for (let x = -12; x <= 12; x++) for (let z = -12; z <= 12; z++) { const d = Math.min(...g.colliders.map((c: any) => Math.hypot(c.x - x, c.z - z) - (c.r || 0))); if (d > best) { best = d; at = [x, z]; } } g.me.pos.x = at[0]; g.me.pos.z = at[1]; g.me.wx = g.me.wz = 0; D.view.yaw = 1.9; D.view.tilt = -.4; });
   await page.waitForTimeout(2500); const low = await cam(); await shot('before');
   await takeOut(page, 'pbuild'); await page.waitForTimeout(3500); const high = await cam(); await shot('building-list');
-  expect(Math.abs(Math.atan2(Math.sin(high.a - low.a), Math.cos(high.a - low.a)))).toBeLessThan(.1); expect(high.y).toBeGreaterThan(low.y + 4); expect(await D(page, (D) => D.game.me.c.heldK)).toBe('permit');
+  expect(await D(page, (D) => D.view.yaw)).toBeCloseTo(1.9, 5); await expect.poll(async () => { const a = (await cam()).a - low.a; return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); }).toBeLessThan(.1); // a slow machine's camera takes a while to come to rest
+  expect(high.y).toBeGreaterThan(low.y + 4); expect(await D(page, (D) => D.game.me.c.heldK)).toBe('permit');
   // a path, a few cells along; then a fence straight after, from the same permit
   await pick(page, 'path'); await expect(list).toBeHidden(); await page.waitForTimeout(400); await page.mouse.move(380, 150); await page.mouse.down(); await page.mouse.move(520, 160, { steps: 6 }); await page.mouse.up();
   await expect.poll(() => D(page, (D) => D.game.gOv.size)).toBeGreaterThan(2); await shot('path'); const laid = await D(page, (D) => D.game.gOv.size);
@@ -33,7 +34,7 @@ test('check out a permit, pick from its list, place, and carry on, with the came
   await page.mouse.move(300, 200); await page.mouse.down({ button: 'right' }); await page.mouse.move(400, 200, { steps: 5 }); await page.mouse.up({ button: 'right' }); expect(Math.abs(await D(page, (D) => D.view.yaw) - 1.9)).toBeGreaterThan(.2); expect(await D(page, (D) => D.game.fenceMap.size)).toBeGreaterThan(1);
   // the other permit: two flags one after the other, then the home, which leaves the list
   await page.keyboard.press('KeyQ'); await expect(page.locator('#bBuild')).toBeHidden(); await takeOut(page, 'pcons'); await page.waitForTimeout(800); await shot('construction-list');
-  await pick(page, 'bank'); await expect(page.locator('#bbSay')).toContainText('Level 0 of 8'); await expect(list).toBeVisible(); await shot('locked');
+  await pick(page, 'bank'); await expect(page.locator('#bbSay .now')).toContainText('Level 0 of 8'); await expect(list).toBeVisible(); await shot('locked');
   await pick(page, 'o_flag'); for (const n of [1, 2]) { await findSpot(page, 3); await page.keyboard.press('KeyE'); await page.click('#hsYes'); await expect.poll(() => D(page, (D) => D.game.objList.length)).toBe(n); await expect.poll(() => D(page, (D) => D.game.hp?.kind)).toBe('o_flag'); }
   await page.click('#bBuild'); expect(await D(page, (D) => !!D.game.hp)).toBe(false); await pick(page, 'house'); await expect.poll(() => D(page, (D) => D.game.hp?.kind)).toBe('house'); await findSpot(page); await page.waitForTimeout(500); await shot('home');
   await page.keyboard.press('KeyE'); await page.click('#hsYes'); await expect.poll(() => D(page, (D) => Object.keys(D.game.houses).length)).toBe(1); await expect(list).toBeVisible(); await expect(list.locator('[data-build="house"]')).toHaveCount(0); expect(await inv()).toBe('pbuild,pcons');
