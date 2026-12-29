@@ -18,6 +18,7 @@ import { crewCam } from '../world/crew';
 import { AREA } from '../area/state';
 import { closeIn } from './talkcam';
 import { penCam } from './pencam';
+import { myFloat } from '../entities/fishing';
 
 
 export const sm=(t: number)=>t*t*(3-2*t),V2=new THREE.Vector3();
@@ -50,6 +51,7 @@ function aimCam(dt: number){updateFade(dt);{const on=!!game.indoor&&game.mode===
  const p=game.me!.pos;const far=stage.cam.aspect<1.4?1.25:1;{/* soft follow: a damped spring trails you a little and eases in and out, leaning slightly ahead of where you run */const F=camF,lx=p.x+(game.me!.wx||0)*.2,lz=p.z+(game.me!.wz||0)*.2;if(!F.on||Math.hypot(F.x-lx,F.z-lz)>9){F.x=lx;F.z=lz;F.y=p.y;F.vx=F.vz=0;F.on=true}const om=4.5,n=Math.ceil(Math.min(dt,.25)/.02),e=Math.min(dt,.25)/n;for(let i=0;i<n;i++)for(const k of['x','z']){const vk='v'+k,t=k==='x'?lx:lz,acc=om*om*(t-F[k])-2*om*F[vk];F[vk]+=acc*e;F[k]+=F[vk]*e}F.y=lerp(F.y,p.y,1-Math.exp(-dt*3))}camF.top=lerp(camF.top||0,game.hp||game.placing||permitOut()?1:0,1-Math.exp(-dt*4));const tp=camF.top;/* placing a house or object: ease up high so you can see the ground grid, from the side you were already looking from */camT.set(camF.x,camF.y+lerp(6.5,13.5,tp)*far,camF.z+lerp(10.5,9.6,tp)*far);camL.set(camF.x,camF.y+.6*tp,camF.z);
  followYaw(dt);view.lockK=clamp(view.lockK+(view.lock?dt/.5:-dt/.8),0,1);if(view.lockK>0&&view.lock){/* locked on: frame the pair, looking at the point between you, pulled back a little when they're far */const k=sm(view.lockK),L=view.lock,mx=(L.x-p.x)*.45*k,mz=(L.z-p.z)*.45*k,dd=Math.hypot(L.x-p.x,L.z-p.z),out=1+clamp((dd-4)/14,0,.45)*k;
   camL.x+=mx;camL.z+=mz;camT.x+=mx;camT.z+=mz;camT.set(camL.x+(camT.x-camL.x)*out,camL.y+(camT.y-camL.y)*out,camL.z+(camT.z-camL.z)*out)}
+ {/* your line is out: look a little further ahead and from further back, so the float and its "!" stay in the picture however far you walk from it */const f=myFloat();castK=clamp(castK+(f?dt/.9:-dt/.9),0,1);if(f){CAST.x=(f.x-p.x)*.2;CAST.z=(f.z-p.z)*.2;CAST.out=clamp((Math.hypot(f.x-p.x,f.z-p.z)-6)*.035,0,.5)}if(castK>0){const k=sm(castK),out=1+CAST.out*k;for(const v of[camL,camT]){v.x+=CAST.x*k;v.z+=CAST.z*k}camT.set(camL.x+(camT.x-camL.x)*out,camL.y+(camT.y-camL.y)*out,camL.z+(camT.z-camL.z)*out)}}
  view.bigK=clamp(view.bigK+(view.big?dt/1.2:-dt/1.5),0,1);if(view.big){BIG.x=view.big.x;BIG.z=view.big.z;BIG.h=view.big.h}if(view.bigK>0){/* a boss: further back, looking a little toward it and up */const k=sm(view.bigK),lx=clamp((BIG.x-p.x)*.3,-3,3)*k,lz=clamp((BIG.z-p.z)*.3,-3,3)*k,up=BIG.h*.22*k,out=1+(.25+BIG.h*.12)*k;
   camL.x+=lx;camL.z+=lz;camL.y+=up;camT.x+=lx;camT.z+=lz;camT.y+=up;camT.set(camL.x+(camT.x-camL.x)*out,camL.y+(camT.y-camL.y)*out,camL.z+(camT.z-camL.z)*out)}
  {const a=view.yaw;if(Math.abs(a)>1e-4){const ox=camT.x-camL.x,oz=camT.z-camL.z,c=Math.cos(a),sn=Math.sin(a);camT.x=camL.x+ox*c-oz*sn;camT.z=camL.z+ox*sn+oz*c}}
@@ -79,7 +81,7 @@ export function followYaw(dt: number){const me=game.me!,vx=me.wx||0,vz=me.wz||0,
     instead of flip-flopping while you're pointed almost straight at it */
  let d=angWrap(Math.atan2(vx,-vz)-view.yaw);const back=Math.abs(d)>2.4;if(back){if(Math.abs(d)>2.8&&camF.tsg)d=camF.tsg*Math.abs(d);camF.tsg=camF.tsg||Math.sign(d)||1}else camF.tsg=0;
  const step=d*(1-Math.exp(-dt*.9*Math.min(1,spd/6))),cap=(back?.6:.9)*dt;view.yaw=angWrap(view.yaw+clamp(step,-cap,cap))}
-const BIG={x:0,z:0,h:0};
+const BIG={x:0,z:0,h:0},CAST={x:0,z:0,out:0};let castK=0;
 const LT=new THREE.Vector3(),LL=new THREE.Vector3();
 /** Where the seated camera wants to be (over your shoulder, or beside the bed), into T and L. */
 function seatShot(T: THREE.Vector3,L: THREE.Vector3){const sc=game.me!.sc||(game.me!.sc={a:0,p:0}),H=V2;game.me!.c.head.getWorldPosition(H);const a=game.me!.yaw+sc.a,fx=Math.sin(a),fz=Math.cos(a),rx=-Math.cos(a),rz=Math.sin(a);

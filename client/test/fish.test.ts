@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import server from '../../server/src/index.js?raw';
-import { BASKET, FISH, FISH_WARES, POLES, RARE, countOf, fishFood, fishIcon, fishName, fishOf, odds, pickFish, tidyBasket } from '../src/core/fish';
+import { BASKET, FISH, FISH_WARES, POLES, RARE, countOf, fishFood, fishIcon, fishName, fishOf, odds, pickFish, tidyBasket, deepness, waterName } from '../src/core/fish';
 import { BOATS } from '../src/area/boatkinds';
 import { MAX_WARES, newWork, tidyWork } from '../src/area/jobs';
 import { ID_ITEM, ITEM_ID } from '../src/entities/actions';
@@ -16,6 +16,11 @@ describe('fishing', () => {
   it('finds rarer fish with a better pole', () => {
     const rare = ['rare', 'epic', 'legendary']; expect(share(1, rare)).toBeGreaterThan(share(0, rare)); expect(share(2, rare)).toBeGreaterThan(share(1, rare)); expect(share(2, ['legendary'])).toBeLessThan(.05);
     expect(pickFish(0, true, false, () => 0)).toBeTruthy(); expect(pickFish(2, false, true, () => .9999999)).toBeTruthy();
+  });
+  it('finds better fish further from land, and off a dock', () => {
+    const rare = (deep: number) => { const all = odds(0, true, false, deep), sum = all.reduce((s, q) => s + q.w, 0); return all.filter(q => ['rare', 'epic', 'legendary'].includes(q.f.rar)).reduce((s, q) => s + q.w, 0) / sum; };
+    expect(deepness(3)).toBe(0); expect(deepness(500)).toBe(1); expect(deepness(20, true)).toBeGreaterThan(deepness(20)); expect(waterName(0)).toBe(''); expect(waterName(1)).toBe('Deep sea!');
+    expect(odds(1, true, true, 0)).toEqual(odds(1, true, true)); expect(rare(.5)).toBeGreaterThan(rare(0) * 2); expect(rare(1)).toBeGreaterThan(rare(.5)); expect(rare(1)).toBeLessThan(.4);
   });
   it('can always be reeled in by someone tapping four times a second', () => { for (const r of Object.values(RARE)) expect(.13 * 4 - r.pull).toBeGreaterThanOrEqual(0); });
   it('makes cooked fish worth more than raw, and draws them all', () => { for (const f of FISH) { expect(fishFood('c:' + f.k).hp).toBeGreaterThan(fishFood('f:' + f.k).hp); expect(fishIcon('f:' + f.k)).toContain('<svg'); expect(fishName('c:' + f.k)).toMatch(/^Cooked /); } });

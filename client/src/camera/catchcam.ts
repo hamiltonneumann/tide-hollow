@@ -23,8 +23,10 @@ function clear(p: THREE.Vector3, a: number): number {
   return FAR;
 }
 /** Picks the way to face for the picture: toward the camera as it is, or the nearest way round that has room for it. */
-export function frameCatch(p: THREE.Vector3, cam: THREE.Vector3): number {
-  const to = Math.atan2(cam.x - p.x, cam.z - p.z); way = to; room = 0;
+export function frameCatch(p: THREE.Vector3, cam: THREE.Vector3, stern: number | null = null): number {
+  let to = Math.atan2(cam.x - p.x, cam.z - p.z);
+  if (stern !== null) { const d = Math.atan2(Math.sin(to - stern), Math.cos(to - stern)); if (Math.abs(d) < .95) to = stern + (d < 0 ? -.95 : .95); } // in a boat, not over its engine
+  way = to; room = 0;
   for (const d of [0, .35, -.35, .7, -.7, 1.1, -1.1, 1.6, -1.6, 2.2, -2.2, Math.PI]) { const r = clear(p, to + d); if (r > room + .2) { room = r; way = to + d; } if (room >= FAR) break; }
   room = Math.max(1.6, room); t = 0; return way;
 }

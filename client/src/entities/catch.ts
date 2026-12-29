@@ -8,6 +8,7 @@ import { $ } from '../core/util';
 import { stage } from '../render/stage';
 import { view } from '../camera/view';
 import { frameCatch } from '../camera/catchcam';
+import { sternWay } from '../area/boats';
 import { inTalk } from '../camera/talkcam';
 import { RARE, type Fish } from '../core/fish';
 import type { Char } from '../core/types';
@@ -51,7 +52,7 @@ let back: null | { yaw: number; t: number } = null;
 export const showing = (): boolean => !!now || !!back;
 /** You've landed one, or got a key: it's in the air on its way to you. */
 export function startCatch(f: Prize): void {
-  const m = game.me!; endCatch(false); back = null; now = { f, t: 0, home: m.yaw, face: frameCatch(m.pos, stage.cam.position), hp: game.P.hp ?? 1e9, free: false, tap: 0, got: false }; named = false;
+  const m = game.me!; endCatch(false); back = null; now = { f, t: 0, home: m.yaw, face: frameCatch(m.pos, stage.cam.position, sternWay()), hp: game.P.hp ?? 1e9, free: false, tap: 0, got: false }; named = false;
   m.wx = m.wz = 0; view.show = { x: m.pos.x, y: m.pos.y, z: m.pos.z }; document.documentElement.classList.add('catching');
 }
 /** It's in your hands. */
