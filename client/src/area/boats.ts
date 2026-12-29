@@ -26,6 +26,7 @@ import { AREA, areaEdge, deckY, NO_WATER, type Live } from './state';
 import { live } from './build';
 import { AFLOAT, BOATS, pushesOff, type BoatKind } from './boatkinds';
 import { AGROUND, along, airtime, besides, fly, leap, rams, shoveFar, skid, spinFor, turnTo, type Way } from './aground';
+import { ahead, drift, DRIFT, rub } from './drift';
 import type { AreaObj } from './doc';
 import { propMesh } from './props';
 import { islandG } from '../world/island';
@@ -33,11 +34,12 @@ import { RACING } from '../core/races';
 import { boatWake, wakeAt } from '../render/wakes';
 
 export interface Boat { id: string; k: BoatKind; s: number; L: Live; hx: number; hz: number; hr: number; x: number; z: number; r: number; v: number; who: string[]; left: number; wake: number; lean: number;
+  /** Which way it slides over the water, metres a second (drift.ts), and the speed that came to. */ sx: number; sz: number; was: number;
   /** In the air (aground.ts): how high above where it would rest, how fast up, that height where it was last, which way it's going and how fast it spins. */ lift: number; up: number; floor: number; ax: number; az: number; spin: number;
   /** It came down somewhere it can't sail from. */ stuck: boolean; /** The bank it's running along, which way is off it, and until when. */ off: Way | null; offT: number; /** How it lies: bow down, and over to one side. */ dip: number; roll: number;
   /** in a race: only here for this player, and gone when it's over */ race?: boolean }
 export const boats = new Map<string, Boat>();
-const still = () => ({ lift: 0, up: 0, floor: 0, ax: 0, az: 0, spin: 0, stuck: false, off: null, offT: 0, dip: 0, roll: 0 });
+const still = () => ({ sx: 0, sz: 0, was: 0, lift: 0, up: 0, floor: 0, ax: 0, az: 0, spin: 0, stuck: false, off: null, offT: 0, dip: 0, roll: 0 });
 /** The boat you're in. */
 let mine: Boat | null = null, asked = 0;
 const me = (): string => NET.pid || game.P.id;
@@ -105,7 +107,7 @@ const canStand = (x: number, z: number): boolean => AREA.on ? Math.max(Math.abs(
 export function boatJump(): void {
   const b = mine, m = game.me; if (!b || !m || b.race || showing()) return; if (b.lift) return; if (stranded()) { getOut(); return; } const p = pushing(); // stuck on land, you hop straight out
   if (feet.free && p.go > .3 && !fishing()) { const c = Math.cos(b.r), n = Math.sin(b.r), u = feet.u / b.k.len, v = feet.v / b.k.wide, du = p.x * n + p.z * c, dv = p.x * c - p.z * n; if (u * du > .3 || v * dv > .25) { getOut(Math.atan2(p.x, p.z)); return; } }
-  if (fishing()) return; if (!feet.free && Math.abs(b.v) > 3 && b.who[0] === me()) b.v = 3; // it slows down first
+  if (fishing()) return;
   stand(!feet.free); sfx(feet.free ? 'jump' : 'step_wood', .8);
 }
 /** On your feet to walk about, or not. Friends are told. */
@@ -145,24 +147,34 @@ function steer(b: Boat, dt: number): void {
   let { len, want } = asks(); if (b.race && RACING.hold) len = 0; let go = 0, lean = 0;
   if (b.lift) { flight(b, dt, len > .15 ? want : null); return; }
   if (b.ax || b.az) { slide(b, dt); return; }
-  if (stuckAt(b)) { b.v = b.lean = 0; if (len > .15 && performance.now() - told > 6000) { told = performance.now(); toast(game.touchMode ? 'Stuck on land! Point to the water and tap to push' : 'Stuck on land! Point to the water and press E to push'); } return; }
+  if (stuckAt(b)) { b.v = b.lean = 0; slides(b, 0, 0); if (len > .15 && performance.now() - told > 6000) { told = performance.now(); toast(game.touchMode ? 'Stuck on land! Point to the water and tap to push' : 'Stuck on land! Point to the water and press E to push'); } return; }
   b.stuck = false; const push = len, asked = want;
   if (len > .15) {
     // against a bank, the part of the push that runs into it is left out, so the boat doesn't keep turning back into it
     if (b.off && performance.now() < b.offT) { const w = besides([Math.sin(want), Math.cos(want)], b.off), l = Math.hypot(w[0], w[1]); if (l > .3) want = Math.atan2(w[0], w[1]); else if (river(b, b.off)) { const t = along([Math.sin(b.r), Math.cos(b.r)], b.off, null); want = Math.atan2(t[0], t[1]); } }
     // towards wherever you push; the boat has to come round to it
-    const off = turnTo(b.r, want), t = clamp(off, -1, 1) * b.k.turn * dt * (.45 + .55 * Math.min(1, Math.abs(b.v) / b.k.speed * 2));
-    if (b.race || floats(b, b.x, b.z, b.r + t) || !floats(b, b.x, b.z, b.r)) b.r += t; lean = -clamp(off, -1, 1) * Math.min(1, b.v / b.k.speed); go = b.k.speed * (b.race ? RACING.k : 1) * len * Math.max(Math.abs(off) > 2.2 ? -.35 : .25, Math.cos(off));
+    const off = turnTo(b.r, want), t = clamp(off * 1.4, -1, 1) * b.k.turn * DRIFT.swing * dt * (.5 + .5 * Math.min(1, Math.abs(b.v) / b.k.speed * 2)), slow = Math.abs(b.v) < DRIFT.backs;
+    if (b.race || floats(b, b.x, b.z, b.r + t) || !floats(b, b.x, b.z, b.r)) b.r += t; lean = -clamp(off, -1, 1) * Math.min(1, Math.abs(b.v) / b.k.speed); go = b.k.speed * (b.race ? RACING.k : 1) * len * (Math.abs(off) > 2.2 && slow ? -.35 : Math.max(slow ? .25 : 0, Math.cos(off)));
   }
-  b.v += (go - b.v) * (1 - Math.exp(-dt * (go > b.v ? b.k.pull * (b.race ? 1.6 : 1) : 1.1))); b.lean += (lean - b.lean) * Math.min(1, dt * 4);
-  const x = b.x + Math.sin(b.r) * b.v * dt, z = b.z + Math.cos(b.r) * b.v * dt;
+  const way = drift(sliding(b), b.r, len > .15 ? go : null, b.k.pull * (b.race ? 1.6 : 1), b.race ? DRIFT.raceGrip : DRIFT.grip, dt); slides(b, way[0], way[1]); b.lean += (lean - b.lean) * Math.min(1, dt * 4);
+  const x = b.x + b.sx * dt, z = b.z + b.sz * dt;
   // a boat in the shallows, or left touching something, can still be pushed towards deeper water
   if (floats(b, x, z, b.r) || (!floats(b, b.x, b.z, b.r) && deeper(b, x, z))) { b.x = x; b.z = z; return; }
-  if (!inOcean(x + Math.sin(b.r) * (b.k.len * b.s + .5), z + Math.cos(b.r) * (b.k.len * b.s + .5))) { b.v *= Math.exp(-dt * 6); if (performance.now() - told > 6000) { told = performance.now(); toast('The sea gets too rough past here'); } return; }
-  const off = shore(b); if (!off) { b.v *= -.25; return; }
+  const v = Math.abs(b.v), to = v > .05 ? Math.atan2(b.sx, b.sz) : b.r; // the way it's sliding
+  if (!inOcean(x + Math.sin(to) * (b.k.len * b.s + .5), z + Math.cos(to) * (b.k.len * b.s + .5))) { brake(b, dt, 6); if (performance.now() - told > 6000) { told = performance.now(); toast('The sea gets too rough past here'); } return; }
+  const off = shore(b); if (!off) { slides(b, b.sx * -.25, b.sz * -.25); return; }
   const narrow = river(b, off);
-  if (!b.race && rams(b.k, b.v, b.r, off, push, asked, narrow) && beach(b)) { const q = leap(b.v); launch(b, Math.sin(b.r) * q.on, Math.cos(b.r) * q.on, q.up, 0); splash(b.x + Math.sin(b.r) * b.k.len, b.z + Math.cos(b.r) * b.k.len, 18); sfx('whack', .7, .7); view.camShake = .25; return; }
+  if (!b.race && Math.abs(turnTo(b.r, to)) < .6 && rams(b.k, v, to, off, push, asked, narrow) && beach(b, to)) { const q = leap(v); launch(b, Math.sin(to) * q.on, Math.cos(to) * q.on, q.up, 0); splash(b.x + Math.sin(b.r) * b.k.len, b.z + Math.cos(b.r) * b.k.len, 18); sfx('whack', .7, .7); view.camShake = .25; return; }
   glide(b, dt, off, push > .15 ? asked : null, narrow);
+}
+/** The way it slides. Something else may have set its speed since (a race, a bump): then it goes that fast the way it points. */
+function sliding(b: Boat): Way { if (b.v !== b.was) slides(b, Math.sin(b.r) * b.v, Math.cos(b.r) * b.v); return [b.sx, b.sz]; }
+function slides(b: Boat, x: number, z: number): void { b.sx = x; b.sz = z; b.v = b.was = Math.hypot(x, z) * (ahead([x, z], b.r) < -.01 ? -1 : 1); }
+const brake = (b: Boat, dt: number, k: number): void => { const [x, z] = sliding(b), e = Math.exp(-dt * k); slides(b, x * e, z * e); };
+/** Nobody steers: you're on your feet, or have a line out. It glides on by itself, and comes to rest sooner. */
+function carryOn(b: Boat, dt: number): void {
+  const [a, c] = sliding(b), e = Math.exp(-dt * DRIFT.stand), [x, z] = rub([a * e, c * e], dt); if (b.lift || b.ax || b.az) return;
+  if (!x && !z) { slides(b, 0, 0); return; } if (floats(b, b.x + x * dt, b.z + z * dt, b.r)) { b.x += x * dt; b.z += z * dt; slides(b, x, z); } else slides(b, 0, 0);
 }
 /** Which way is off whatever the boat has run into: away from the shallows, posts, docks and boats round it. */
 function shore(b: Boat): Way | null {
@@ -174,8 +186,8 @@ function shore(b: Boat): Way | null {
 /** Is there another bank across from this one? */
 function river(b: Boat, off: Way): boolean { const w = waterY(b.x, b.z); for (let d = 1.5; d < 17; d += .75) if (landY(b.x + off[0] * d, b.z + off[1] * d) > w - .05) return true; return false; }
 /** Open ground ahead, low enough to leap onto. */
-function beach(b: Boat): boolean {
-  const w = waterY(b.x, b.z), n = Math.sin(b.r), c = Math.cos(b.r), L = b.k.len * b.s;
+function beach(b: Boat, to: number): boolean {
+  const w = waterY(b.x, b.z), n = Math.sin(to), c = Math.cos(to), L = b.k.len * b.s;
   for (let d = 0; d < 2.6; d += .2) { const x = b.x + n * (L + d), z = b.z + c * (L + d); if (blocked(b, x, z)) return false; const y = landY(x, z); if (y > w + .02) return landY(x + n * 1.2, z + c * 1.2) - w < AGROUND.wall; }
   return false;
 }
@@ -187,12 +199,12 @@ const blocked = (b: Boat, x: number, z: number): boolean => {
 /** Turns the boat gently along the bank and carries it on. Pushed straight at a shore with no far side, it comes to rest there instead, so you can get out. */
 function glide(b: Boat, dt: number, off: Way, want: number | null, narrow: boolean): void {
   const now = performance.now(); if (now > b.offT && Math.abs(b.v) > 2) { sfx('step_wood', .5, .7); splash(b.x + Math.sin(b.r) * b.k.len, b.z + Math.cos(b.r) * b.k.len, 4); } b.off = off; b.offT = now + 350;
-  const back = b.v < 0 ? -1 : 1, go: Way = [Math.sin(b.r) * back, Math.cos(b.r) * back], w: Way | null = want == null ? null : [Math.sin(want), Math.cos(want)];
-  if (!narrow && !b.race && (!w || w[0] * off[0] + w[1] * off[1] < -.94) && go[0] * off[0] + go[1] * off[1] < -.8) { b.v *= Math.exp(-dt * 6); return; }
+  const back = b.v < 0 ? -1 : 1, l0 = Math.abs(b.v), go: Way = l0 > .05 ? [b.sx / l0, b.sz / l0] : [Math.sin(b.r), Math.cos(b.r)], w: Way | null = want == null ? null : [Math.sin(want), Math.cos(want)];
+  if (!narrow && !b.race && (!w || w[0] * off[0] + w[1] * off[1] < -.94) && go[0] * off[0] + go[1] * off[1] < -.8) { brake(b, dt, 6); return; }
   const t = along(go, off, w), into = Math.max(0, -(go[0] * off[0] + go[1] * off[1])), turn = clamp(turnTo(b.r, Math.atan2((t[0] + off[0] * .25) * back, (t[1] + off[1] * .25) * back)), -1, 1) * 3 * dt;
-  b.v *= Math.exp(-dt * (.25 + into * 1.1)); const pace = Math.max(Math.abs(b.v), want != null || b.race ? b.k.speed * .3 : 0) * dt;
-  for (const e of [.1, .35, .8, 2, 9]) { const l = Math.hypot(1, e), x = b.x + (t[0] + off[0] * e) / l * pace, z = b.z + (t[1] + off[1] * e) / l * pace; for (const r of [b.r + turn, b.r]) if (floats(b, x, z, r)) { b.x = x; b.z = z; b.r = r; return; } }
-  if (floats(b, b.x, b.z, b.r + turn)) b.r += turn; else b.v *= Math.exp(-dt * 4);
+  const v = Math.max(l0 * Math.exp(-dt * (.25 + into * 1.1)), want != null || b.race ? b.k.speed * .3 : 0), pace = v * dt;
+  for (const e of [.1, .35, .8, 2, 9]) { const l = Math.hypot(1, e), x = b.x + (t[0] + off[0] * e) / l * pace, z = b.z + (t[1] + off[1] * e) / l * pace; for (const r of [b.r + turn, b.r]) if (floats(b, x, z, r)) { b.x = x; b.z = z; b.r = r; slides(b, (t[0] + off[0] * .1) * v, (t[1] + off[1] * .1) * v); return; } }
+  if (floats(b, b.x, b.z, b.r + turn)) b.r += turn; else brake(b, dt, 4);
 }
 /** On land, or come down somewhere it can't sail from. */
 const stuckAt = (b: Boat): boolean => depth(b.x, b.z) < AFLOAT || (b.stuck && !floats(b, b.x, b.z, b.r));
@@ -209,7 +221,7 @@ export function hopSeen(id: string, up: number): void { for (const b of boats.va
 function flight(b: Boat, dt: number, want: number | null): void {
   if (want != null) b.spin += (clamp(turnTo(b.r, want) * 4, -5, 5) - b.spin) * Math.min(1, dt * 5); b.r += b.spin * dt; b.lean += (-b.spin * .5 - b.lean) * Math.min(1, dt * 6);
   onward(b, dt); if (!fly(b, rest(b, b.x, b.z), dt)) return;
-  b.spin = 0; if (depth(b.x, b.z) >= AFLOAT) { splash(b.x, b.z, 20); sfx('step_water', 1, .8); b.v = (b.ax * Math.sin(b.r) + b.az * Math.cos(b.r)) * .8; b.ax = b.az = 0; } else { b.ax *= .5; b.az *= .5; puff(b.x, b.z, '#e9d3a1', 10); sfx('land', 1, .7); sfx('step_wood', .8, .7); view.camShake = .15; }
+  b.spin = 0; if (depth(b.x, b.z) >= AFLOAT) { splash(b.x, b.z, 20); sfx('step_water', 1, .8); slides(b, b.ax * .8, b.az * .8); b.ax = b.az = 0; } else { b.ax *= .5; b.az *= .5; puff(b.x, b.z, '#e9d3a1', 10); sfx('land', 1, .7); sfx('step_wood', .8, .7); view.camShake = .15; }
 }
 /** Goes on over the ground, unless there's something in the way or the land steps up too high. */
 function onward(b: Boat, dt: number): boolean {
@@ -219,7 +231,7 @@ function onward(b: Boat, dt: number): boolean {
 /** Down again, sliding to a stop. */
 function slide(b: Boat, dt: number): void {
   const v = Math.hypot(b.ax, b.az), k = skid(v, dt) / (v || 1); b.ax *= k; b.az *= k; b.v = v * k; b.lean *= Math.exp(-dt * 6); onward(b, dt);
-  if (depth(b.x, b.z) >= AFLOAT && floats(b, b.x, b.z, b.r)) { b.v = b.ax * Math.sin(b.r) + b.az * Math.cos(b.r); b.ax = b.az = 0; } else if (b.v < .05) b.v = b.ax = b.az = 0;
+  if (depth(b.x, b.z) >= AFLOAT && floats(b, b.x, b.z, b.r)) { slides(b, b.ax, b.az); b.ax = b.az = 0; } else if (b.v < .05) b.v = b.ax = b.az = 0;
 }
 /** The action button on land: heaves the boat up and over, the way you point, or towards the nearest water if you don't. */
 function shove(b: Boat): void {
@@ -252,8 +264,8 @@ export function rideMe(dt: number): boolean {
   const b = mine, m = game.me; if (!b || !m) return false; if (ME.ko > 0) { getOut(); return false; }
   let push = Math.hypot((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0)); if (sticks.L) push += Math.hypot(sticks.L.dx, sticks.L.dy) / 50;
   const yaw = m.yaw, posing = catchStay(push);
-  if (b.who[0] === me()) { if (!fishing() && !posing && !feet.free) steer(b, dt); else b.v *= Math.exp(-dt * 3); }
-  const q = seatAt(b, Math.max(0, b.who.indexOf(me()))); m.pos.set(q.x, height(b), q.z); m.yaw = b.r; m.wx = b.ax || Math.sin(b.r) * b.v; m.wz = b.az || Math.cos(b.r) * b.v; m.c.swim = false;
+  if (b.who[0] === me()) { if (!fishing() && !posing && !feet.free) steer(b, dt); else carryOn(b, dt); }
+  const q = seatAt(b, Math.max(0, b.who.indexOf(me()))); m.pos.set(q.x, height(b), q.z); m.yaw = b.r; m.wx = b.ax || b.sx; m.wz = b.az || b.sz; m.c.swim = false;
   if (afoot(m.c, b)) { onFeet(b, dt, yaw); return true; } feet.on = false;
   if (!m.c.emote || m.c.emote.k !== 'sit') m.c.emote = { k: 'sit', t: 0, seat: q.y }; m.c.g.position.copy(m.pos); m.c.g.rotation.y = m.yaw; m.c.g.scale.set(1, 1, 1); animChar(m.c, dt, false, 0); return true;
 }
@@ -286,8 +298,8 @@ const FLOOR = .13;
 export function rideBot(o: any, dt: number): boolean {
   if (o.inside || o.pos.x > 900) return false; let b: Boat | undefined; for (const q of boats.values()) if (q.who.includes(o.id)) { b = q; break; } if (!b) return false; const i = b.who.indexOf(o.id);
   const up = !b.race && (o.free || !!poleOf(o.c.heldK)), busy = up && (o.free || lineIs(o.id) || !!o.c.show); if (busy) o.aboard = performance.now();
-  if (busy) b.v = 0; // on their feet, somewhere aboard: the boat stays where it is
-  else if (i === 0 && performance.now() - (o.aboard || -1e9) > 700) { const s = b.k.seats[0], r = o.c.g.rotation.y, c = Math.cos(r), n = Math.sin(r), x = o.pos.x - (s[0] * c + s[1] * n) * b.s, z = o.pos.z - (-s[0] * n + s[1] * c) * b.s; b.r = r; b.v = Math.hypot(o.vx, o.vz); if (Math.hypot(x - b.x, z - b.z) < 12 || Math.abs(waterY(x, z) - waterY(b.x, b.z)) < .5) { b.x = x; b.z = z; } }
+  if (busy) { if (i === 0) carryOn(b, dt); } // on their feet, somewhere aboard: the boat glides to rest here as it does for them
+  else if (i === 0 && performance.now() - (o.aboard || -1e9) > 700) { const s = b.k.seats[0], r = o.c.g.rotation.y, c = Math.cos(r), n = Math.sin(r), x = o.pos.x - (s[0] * c + s[1] * n) * b.s, z = o.pos.z - (-s[0] * n + s[1] * c) * b.s; b.r = r; slides(b, o.vx || 0, o.vz || 0); if (Math.hypot(x - b.x, z - b.z) < 12 || Math.abs(waterY(x, z) - waterY(b.x, b.z)) < .5) { b.x = x; b.z = z; } }
   if (up && (busy || Math.abs(b.v) < .5)) {
     const c = Math.cos(b.r), n = Math.sin(b.r), dx = o.pos.x - b.x, dz = o.pos.z - b.z, q = seatAt(b, i); let x = q.x, z = q.z, w = 0;
     if (busy) { const u = clamp(dx * n + dz * c, -b.k.len * b.s * .75, b.k.len * b.s * .75), v = clamp(dx * c - dz * n, -b.k.wide * b.s * .65, b.k.wide * b.s * .65); x = b.x + v * c + u * n; z = b.z - v * n + u * c; w = Math.hypot(o.vx, o.vz); }
