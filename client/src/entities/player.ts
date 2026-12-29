@@ -1,4 +1,5 @@
 /* The player (phase 2 split from main.ts, code moved verbatim): making your character, moving, swimming, the action button. */
+import { RACING } from '../core/races';
 import { atCounter } from '../world/bank';
 import { chestNear, openChest } from '../ui/chest';
 import { shelterSpot } from '../world/shelter';
@@ -84,6 +85,7 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
   if(!game.me!.sit.room.parent)standUp();else{const p=game.me!.sit;game.me!.pos.set(p.x,groundY(p.x,p.z),p.z);game.me!.yaw=p.yaw;if(!game.me!.c.emote||game.me!.c.emote.k!=='sit')game.me!.c.emote={k:'sit',t:0,seat:p.y,lie:!!p.lie};game.me!.c.swim=false;game.me!.c.g.position.copy(game.me!.pos);game.me!.c.g.rotation.y=game.me!.yaw;animChar(game.me!.c,dt,false,0);updateTarget();return}}
  if(keys.KeyW||keys.ArrowUp)mz-=1;if(keys.KeyS||keys.ArrowDown)mz+=1;if(keys.KeyA||keys.ArrowLeft)mx-=1;if(keys.KeyD||keys.ArrowRight)mx+=1;
  if(sticks.L){mx+=sticks.L.dx/50;mz+=sticks.L.dy/50}
+ if(RACING.on&&RACING.hold)mx=mz=0;/* waiting for Go! */
  if(missionWas||penStay(Math.hypot(mx,mz))||stay(Math.hypot(mx,mz))||catchStay(Math.hypot(mx,mz))||levelStay(Math.hypot(mx,mz))){mx=mz=0}/* a tutorial talk holds you in place until it's read */
  let aiming=false;{/* drawing the bow: you can still walk (stick or WASD, a slow strafe); the arrow keys, a drag or the mouse aim (hamilton) */let ax=0,az=0;if(keys.ArrowLeft)ax-=1;if(keys.ArrowRight)ax+=1;if(keys.ArrowUp)az-=1;if(keys.ArrowDown)az+=1;
   if(aimSteer(dt,ax,az)){aiming=true;mx=mz=0;if(keys.KeyW)mz-=1;if(keys.KeyS)mz+=1;if(keys.KeyA)mx-=1;if(keys.KeyD)mx+=1;if(sticks.L){mx+=sticks.L.dx/50;mz+=sticks.L.dy/50}if(missionWas||inTalk())mx=mz=0}}
@@ -95,9 +97,9 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
  if(ME.dizzy>0){mx=-mx;mz=-mz}/* a Capling's cloud turns you around (beastmagic.ts) */
  let len=Math.hypot(mx,mz);if(len>1){mx/=len;mz/=len;len=1}
  /* a run builds up: you set off at a jog and gain momentum over a couple of seconds (core/pace.ts); a sharp turn costs some of it, and the moment you reach full speed a puff of dust kicks up behind you (hamilton) */
- const M0=game.me!,fast=keys.ShiftLeft?1.5:1;{const go=len>.15&&!M0.c.swim,v=Math.hypot(M0.wx||0,M0.wz||0);M0.runK=M0.c.swim?RUN.start:pace(M0.runK||RUN.start,go?len*fast:0,go&&v>1?(mx*M0.wx!+mz*M0.wz!)/(len*v):1,dt);
+ const M0=game.me!,fast=keys.ShiftLeft&&!RACING.on?1.5:1;{const go=len>.15&&!M0.c.swim,v=Math.hypot(M0.wx||0,M0.wz||0);M0.runK=M0.c.swim?RUN.start:pace(M0.runK||RUN.start,go?len*fast:0,go&&v>1?(mx*M0.wx!+mz*M0.wz!)/(len*v):1,dt);
   if(M0.runK<.8)M0.dusted=false;else if(go&&M0.runK>=1&&!M0.dusted){M0.dusted=true;if(!game.indoor)for(let k=0;k<7;k++)kickUp(M0.pos.x-Math.sin(M0.yaw)*.3,M0.pos.z-Math.cos(M0.yaw)*.3,M0.yaw,7)}}
- const sp=(M0.c.swim?SWIM.speed*fast:len>0?RUN.top*Math.min(M0.runK,len*fast)/len:0)*moveScale();{/* ease into and out of a run instead of starting at full speed */const ka=1-Math.exp(-dt*(len>.15?11:14));game.me!.wx=lerp(game.me!.wx||0,mx*sp,ka);game.me!.wz=lerp(game.me!.wz||0,mz*sp,ka)}let sx=game.me!.wx*dt,sz=game.me!.wz*dt;
+ const sp=(M0.c.swim?SWIM.speed*fast:len>0?RUN.top*Math.min(M0.runK,len*fast)/len:0)*moveScale()*(RACING.on?RACING.k:1);{/* ease into and out of a run instead of starting at full speed */const ka=1-Math.exp(-dt*(len>.15?11:14));game.me!.wx=lerp(game.me!.wx||0,mx*sp,ka);game.me!.wz=lerp(game.me!.wz||0,mz*sp,ka)}let sx=game.me!.wx*dt,sz=game.me!.wz*dt;
  if(game.P.eq==='camera'){if(game.me!.c.camT>1.2){const k=game.touchMode?.4:1;/* gentler on phones */game.me!.yaw-=mx*dt*1.5*k;view.camPitch=clamp(view.camPitch-mz*dt*k,-.55,.5)}sx=sz=0;len=0;game.me!.wx=game.me!.wz=0}// camera out: you stand still; the stick pans and tilts
  // soft shoreline: walking outward slows down over the last stretch of sand, so you glide along the edge instead of hitting a wall
  {const x=game.me!.pos.x,z=game.me!.pos.z,d=Math.hypot(x,z);if(!game.indoor&&!AREA.on&&d>1&&!onDock(x+sx,z+sz)&&shipY(x+sx,z+sz)==null&&shipY(x,z)==null&&bridgeY(x+sx,z+sz)==null&&bridgeY(x,z)==null){const Re=swimLimit(x,z),soft=2.2,ux=x/d,uz=z/d,out=sx*ux+sz*uz;
