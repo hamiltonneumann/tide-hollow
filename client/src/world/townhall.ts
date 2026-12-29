@@ -9,7 +9,7 @@ import { roleOf, myId } from '../town/roles';
 
 /* ---------- town hall + sand paths (hamilton, 2026-12-06) ----------
    The mayor's first build is the town hall (8 x 4 cells), handed over by Thomas before the house. Meetings happen out front.
-   Islanders use it for Building Permits: a sand path permit lays 1 m tiles on the grid, free and without asking; it never runs out.
+   Islanders check out two permits here (core/papers.ts), free and without asking; they never run out.
    Saved by the island's room server (its own storage), so everyone sees the same town. */
 game.pathMesh=null;
 game.pathSet=new Set();

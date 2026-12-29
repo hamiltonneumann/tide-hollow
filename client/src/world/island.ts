@@ -32,7 +32,7 @@ import { GN } from './ground';
 
 /* ---------- held items ---------- */
 
-/* builder mode (hamilton 2026-12-07): any permit or building in hand shows as a hammer (a shovel for the shovel permit) plus a yellow hard hat, so others can see you're building */
+/* builder mode (hamilton 2026-12-07): a permit in hand shows as a paper, a building as a hammer, plus a yellow hard hat, so others can see you're building */
 
 /* ---------- island ---------- */
 export const islandG=new THREE.Group();

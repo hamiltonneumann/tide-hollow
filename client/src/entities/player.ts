@@ -26,7 +26,9 @@ import { sticks } from '../core/input';
 import { view } from '../camera/view';
 import { mapLook } from '../ui/map';
 import { splash, toast, popBirds, kickUp } from './critters';
-import { updatePathHL, isPermit, PERMIT, pathCell, permitAt, openTown, permitAct } from '../world/permits';
+import { updatePathHL, brush, pathCell, permitAt, openTown, permitAct } from '../world/permits';
+import { isPermit } from '../core/papers';
+import { closeList, openList } from '../ui/buildlist';
 import { updatePlacing, signs, openSignText } from '../world/signs';
 import { hpConfirm } from '../world/houses';
 import { nearDrop, pickUp } from '../ui/inventory';
@@ -138,7 +140,7 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
   if(game.townhall&&atHallDoor(game.me!.pos)){target=game.townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
   const d=homeDoorNear();if(d){target={door:true,h:d};act.textContent=k+(d.shop?'enter '+d.lab.textContent:isPublic(d.npc)?'enter '+npcInfo(d.npc).what:'enter home');act.classList.remove('hide');return}}
  if(game.thomas&&!(game.thomas.flee>0)&&!resting(game.thomas.c)&&Math.hypot(game.thomas.pos.x-game.me!.pos.x,game.thomas.pos.z-game.me!.pos.z)<2.4){target=game.thomas;act.textContent=k+'talk to Thomas';act.classList.remove('hide');return}
- if(isPermit(game.P.eq)&&!game.hp){const q=PERMIT[game.P.eq!],c=pathCell(),st: any=permitAt(q,c);target={pathTile:true,nohit:true,c,has:!!st.has,why:st.why||''};act.textContent=st.has?k+(q.sh?'dig up':'remove'):st.why?st.why:k+(q.tr?'plant':'place');act.classList.toggle('hide',game.touchMode);return}/* phones tap the ground itself */
+ if(isPermit(game.P.eq)&&!game.hp&&!game.indoor){const q=brush();if(!q||game.list){target={list:true,nohit:true};act.textContent=k+(game.list?'close the list':'pick what to build');act.classList.toggle('hide',game.touchMode);return}const c=pathCell(),st: any=permitAt(q,c);target={pathTile:true,nohit:true,c,has:!!st.has,why:st.why||''};act.textContent=st.has?k+(q.sh?'dig up':'remove'):st.why?st.why:k+(q.tr?'plant':'place');act.classList.toggle('hide',game.touchMode);return}/* phones tap the ground itself */
  if(game.townhall&&atHallDoor(game.me!.pos)){target=game.townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
  if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me!.pos.x-(HALLR.x-HALLR.W/2+1.1),game.me!.pos.z-(HALLR.z+HALL_BOARD_Z))<1.9){target={board:true,nohit:true};act.textContent=k+'notice board';act.classList.remove('hide');return}
  if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me!.pos.x-(HALLR.x+HALL_EASEL.x-1),game.me!.pos.z-(HALLR.z+HALL_EASEL.z))<1.4){target={easel:true,nohit:true};act.textContent=k+'paint the flag';act.classList.remove('hide');return}
@@ -186,7 +188,8 @@ export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;i
  if(target&&target.stand){standUp();return}
  if(target&&target.seat){sitAt(target.seat);return}
  if(target&&target.door){if(target.h.shop||isPublic(target.h.npc))enterHome(target.h);else askEnter(target.h);return}
- if(target&&target.pathTile){permitAct(PERMIT[game.P.eq!],target.c,target.has?'remove':'add');return}/* (Thomas has a .path of his own: his walking route) */
+ if(target&&target.list){if(!game.list)openList();else if(game.pick)closeList();return}
+ if(target&&target.pathTile){permitAct(brush(),target.c,target.has?'remove':'add');return}/* (Thomas has a .path of his own: his walking route) */
  if(target&&target.cat){talkThomas();return}
  if(game.placing){if(!game.placing.ok){toast('Can\'t put a sign there');return}game.signEdit={x:game.placing.x,z:game.placing.z,rot:game.placing.rot};openSignText('');return}
  if(target&&target.sign){game.signEdit={sign:target};$('#soText').textContent=target.text;openModal('mSignOpt');return}

@@ -1,11 +1,12 @@
 // Nothing in a menu moves or changes size when you pick something, add a point or press a button (hamilton 2026-12-28), on three sizes of phone.
 import { test, expect } from '@playwright/test';
 import { D, player, arrive } from './fights';
+import { takeOut } from './permit';
 import { still } from './still';
 
 const SIZES = [[844, 390], [667, 375], [568, 320]];
 
-test('menus hold still: traits, rewards, the town hall desk and the passport', async ({ browser }) => {
+test('menus hold still: traits, rewards, the permits\' lists and the passport', async ({ browser }) => {
   test.setTimeout(600_000);
   const { page, ctx, errors } = await player(browser, 'Steady'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
   const click = (sel: string) => page.locator(sel).evaluate((e: HTMLElement) => e.click()), hide = () => page.evaluate(() => document.querySelectorAll('.modal').forEach(m => m.classList.add('hide')));
@@ -24,13 +25,9 @@ test('menus hold still: traits, rewards, the town hall desk and the passport', a
     // level rewards
     await hide(); await D(page, (D) => { D.game.P.level = D.game.P.best = 31; document.querySelector<HTMLElement>('#pTraits')!.click(); }); await click('[data-tr=rewards]');
     { const same = await still(page, '#rwCard .rwOne,#rwCard .rwOne>span,[data-rwback]'); for (const k of ['emotes', 'cape', 'plate', 'statue']) await same('picking ' + k, `[data-rw=${k}]`); }
-    // the town hall desk: every permit and every building, locked or not
-    for (const [open, pg] of [['twPermits', 'twPerm'], ['twNew', 'twCons']]) {
-      await hide(); await D(page, (D, open) => { D.game.P.level = 3; document.getElementById(open)!.click(); document.getElementById('mTown')!.classList.remove('hide'); }, open);
-      const same = await still(page, `#mTown .card,#twTitle,#twSay,#${pg},#${pg} .dgrid,#${pg} .dtile,#${pg} .dfoot .btn`);
-      for (const k of await page.locator(`#${pg} .dtile`).evaluateAll(l => l.map(e => (e as HTMLElement).dataset.pick!))) await same('picking ' + k, `#${pg} [data-pick="${k}"]`);
-      await same('picking the first', `#${pg} .dtile`); await same('taking it', `#${pg} [data-take]`); await same('putting it back', `#${pg} .dact [data-back]`); await expect(page.locator('#twSay')).toContainText(await page.locator(`#${pg} .dtile b`).first().innerText());
-    }
+    // both permits' lists: everything locked, as each one says what it still needs
+    await hide(); await D(page, (D) => { D.game.paused = false; D.game.P.level = 3; }); await takeOut(page, 'pbuild'); expect(await page.locator('#bbGrid .dtile').count()).toBe(10); await page.keyboard.press('KeyQ');
+    await takeOut(page, 'pcons'); { const same = await still(page, '#buildBox,#bbTitle,#bbGrid,#bbGrid .dtile'); for (const k of await page.locator('#bbGrid .shut').evaluateAll(l => l.map(e => (e as HTMLElement).dataset.build!))) await same('asking about ' + k, `#bbGrid [data-build="${k}"]`); } await page.screenshot({ path: `test-results/steady-permit-${width}.png` }); await page.keyboard.press('KeyQ');
     // your passport, with its two names being changed
     await hide(); await click('#hud .pb.me'); await expect(page.locator('#mPass')).toBeVisible(); { const same = await still(page, '#mPass .card,#mPass .pinfo dt,#mPass .btn:not(form *),#pPhoto'); await same('renaming the island', '#pHomeEdit'); await expect(page.locator('#pHomeIn')).toBeVisible(); await page.screenshot({ path: `test-results/steady-passport-${width}.png` }); }
   }
