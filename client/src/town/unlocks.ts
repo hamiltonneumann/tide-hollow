@@ -1,6 +1,8 @@
 // Buildings that wait for something, in the game (the rules are core/unlocks.ts): how far along this island is, what the town
 // hall says about it, and the world bosses its people beat out in the areas.
 import { game } from '../core/state';
+import { bossStripe, stripeOf } from '../core/stripes';
+import { addStripe } from '../save/stripes';
 import { asks, bossOf, isOpen, placeOf, placesBetween, tidyWins, type Ask, type Now, type Opened, type Place } from '../core/unlocks';
 import { shownLv } from '../save/profile';
 import { store } from '../save/store';
@@ -24,6 +26,7 @@ export function levelPlaces(from: number, to: number): Opened[] {
 export function foeDown(name: string | undefined, beast?: string): void {
   const b = bossOf(name, beast), P = game.P; if (!b || !AREA.on || AREA.test || (P.beat || []).includes(b.k)) return;
   P.beat = [...(P.beat || []), b.k]; store.set('th_player', P); toast(`${b.n} is beaten! That counts towards new buildings on your island`);
+  const s = bossStripe(b.k); if (s && !(P.stripes || []).includes(s)) { addStripe(s); toast(`New color stripes: ${stripeOf(s)!.n}`); }
 }
 /** Back home: tells the island about bosses it doesn't know of yet. */
 export function tellWins(): void { const k = tidyWins(game.P.beat).filter(b => !(game.civic.wins || []).includes(b)); if (k.length && game.P.kitCode === game.island?.code) srv({ t: 'wins', k }); }

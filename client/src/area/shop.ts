@@ -1,14 +1,15 @@
 // Doing business with someone in an area: buying and selling, a meal, a healing hand, a stronger blade, hired help.
 import { game } from '../core/state';
 import { store } from '../save/store';
-import { COIN, ICON, INAME, POUCH_ICON, keyIcon } from '../ui/icons';
+import { COIN, ICON, INAME, POUCH_ICON, keyIcon, stripeIcon } from '../ui/icons';
 import { keyId } from '../core/locks';
 import { addKey, keyNamed, keysHeld } from './keyring';
 import { conditions, mend, mendPrice } from '../core/wear';
 import { rankOf, RARITY, rarityOf, UP_COST, UP_GEM, UP_MOST, upsOf } from '../core/rarity';
 import { wearIcon } from '../entities/emotes';
 import { OUTFITS, WEAR, WEAR_DEF, wearOf } from '../entities/appearance';
-import { unlockOutfit, unlockWear } from '../entities/thomas';
+import { renderHUD } from '../net/party';
+import { renderPassDot, unlockOutfit, unlockWear } from '../entities/thomas';
 import { gainCoins, healMe, hpFull, feast } from '../entities/combat';
 import { bagOf as bag, equip, freeSlot, packStraightOn, pullWear, renderBag, takeItem } from '../ui/inventory';
 import { isPack } from '../core/packs';
@@ -21,6 +22,8 @@ import { digsLeft } from '../entities/fetch';
 import { DIGS } from '../core/wild';
 import { DISHES, MERC_WK, buysFinds, forSale, UP_STEP, type Ware, type Work } from './jobs';
 import { boughtOf, noteBought, perDay, rankFor, resale, restockIn, storeRank } from '../core/trade';
+import { STRIPES, stripeId, stripeKey, stripeToday } from '../core/stripes';
+import { addStripe, haveStripe } from '../save/stripes';
 import { cheer } from '../ui/cheer';
 import { hire, isHired, myMerc } from './merc';
 import { BASKET, fishFood, fishIcon, fishName, fishOf } from '../core/fish';
@@ -41,8 +44,8 @@ const FOOD: Record<string, string> = {
   cake: art('<path d="M5 15h22v11H5z" fill="#ffe08a"/><path d="M5 15c0-5 22-5 22 0v2c-2 3-4 0-6 1s-3 2-5 0-3 1-5 0-4 1-6-1z" fill="#fffaf0"/><circle cx="16" cy="8" r="2.6" fill="#e8505b"/>'),
 };
 const HEART = art('<path d="M16 27C6 20 4 15 5 11c2-5 8-5 11 0 3-5 9-5 11 0 1 4-1 9-11 16z" fill="#ff5d6c"/>'), ANVIL = art('<path d="M4 10h24c-1 5-5 6-8 6v5l4 4H9l4-4v-5c-4 0-8-2-9-6z" fill="#8a94a3"/><path d="M8 10h20" stroke="#dfe6ef"/>');
-export const wareName = (k: string): string => { const [t, a, b] = k.split(':'); if (fishOf(k)) return fishName(k); if (findOf(k)) return findName(k); if (keyId(k)) return keyNamed(k)!.n; return t === 'o' ? OUTFITS[a]?.name || k : t === 'w' ? WEAR[a]?.[b] || k : DISHES[k]?.n || INAME[k] || k; };
-function icon(k: string): string { if (fishOf(k)) return fishIcon(k); if (findOf(k)) return findIcon(k); if (keyId(k)) return keyIcon(keyNamed(k)!.c); const [t, a, b] = k.split(':'); if (t === 'o') { const o = OUTFITS[a]; return o ? wearIcon('shirt', o.wear.shirt, o.cols.topC) : ''; } if (t === 'w') return wearIcon(a, b, '#4d9bff'); return FOOD[k] || ICON[k] || ''; }
+export const wareName = (k: string): string => { const [t, a, b] = k.split(':'); if (fishOf(k)) return fishName(k); if (findOf(k)) return findName(k); if (keyId(k)) return keyNamed(k)!.n; if (stripeId(k)) return STRIPES[a].n + ' stripes'; return t === 'o' ? OUTFITS[a]?.name || k : t === 'w' ? WEAR[a]?.[b] || k : DISHES[k]?.n || INAME[k] || k; };
+function icon(k: string): string { if (fishOf(k)) return fishIcon(k); if (findOf(k)) return findIcon(k); if (keyId(k)) return keyIcon(keyNamed(k)!.c); if (stripeId(k)) return stripeIcon(STRIPES[stripeId(k)].c); const [t, a, b] = k.split(':'); if (t === 'o') { const o = OUTFITS[a]; return o ? wearIcon('shirt', o.wear.shirt, o.cols.topC) : ''; } if (t === 'w') return wearIcon(a, b, '#4d9bff'); return FOOD[k] || ICON[k] || ''; }
 
 /** Weapons you can have made stronger, and how many times yours has been. */
 const WEAPONS = [...MERC_WK, 'bow'];
@@ -53,7 +56,7 @@ const nextUp = (u: number, full: boolean): string => full ? rarityOf(u).n + ', '
 const save = () => store.set('th_player', game.P);
 const coins = () => game.P.coins || 0;
 function pay(p: number): boolean { if (coins() < p) { toast('You need ' + (p - coins()) + ' more coins'); sfx('tap', .8, .6); return false; } if (p) gainCoins(-p); sfx('buy'); return true; }
-const owned = (k: string): boolean => { if (keyId(k)) return keysHeld(keyId(k)) > 0; const [t, a, b] = k.split(':'), w = game.P.ward || {}; if (t === 'o') return !!OUTFITS[a] && Object.entries(OUTFITS[a].wear).every(([s, id]) => (w[s] || []).includes(id)); return t === 'w' && (w[a] || []).includes(b); };
+const owned = (k: string): boolean => { if (keyId(k)) return keysHeld(keyId(k)) > 0; if (stripeId(k)) return haveStripe(stripeId(k)); const [t, a, b] = k.split(':'), w = game.P.ward || {}; if (t === 'o') return !!OUTFITS[a] && Object.entries(OUTFITS[a].wear).every(([s, id]) => (w[s] || []).includes(id)); return t === 'w' && (w[a] || []).includes(b); };
 
 /* ---------- the day's stock (core/trade.ts): yours alone, kept with the island you're from. Trying an area out in the world maker has shelves of its own ---------- */
 const tried = new WeakMap<LiveNpc, Record<string, number>>(), shelf = (n: LiveNpc): string => (AREA.on ? AREA.id : 'home') + '/' + n.id;
@@ -62,6 +65,9 @@ function took(n: LiveNpc, q: Ware): void {
   if (perDay(q.k, q.p) === Infinity) return; if (AREA.test) { const t = tried.get(n) || {}; t[q.k] = (t[q.k] || 0) + 1; tried.set(n, t); return; }
   game.P.stock = noteBought(game.P.stock, shelf(n), q.k, new Date()); save();
 }
+
+/** What they have today: their usual things, and on some days a set of color stripes, first on the shelf. Not while trying an area out in the world maker. */
+function shelves(n: LiveNpc, w: Work): Ware[] { const id = w.job === 'shop' && !AREA.test ? stripeToday(shelf(n), new Date(), haveStripe, game.P.stock) : ''; return id ? [{ k: stripeKey(id), p: STRIPES[id].p! }, ...forSale(w)] : forSale(w); }
 
 /** The striped awning over the window, in the colour of the shop's trade. */
 const AWNING: Record<string, string> = { shop: '#4d9bff', cook: '#ff6b5b', heal: '#5fcf52', smith: '#8a94a3', merc: '#a06bff' };
@@ -108,7 +114,7 @@ function draw(n: LiveNpc, w: Work, at = 0): void {
       const many = bag().filter(q => q === k).length, c = many ? conditions(game.P.wear, k, many)[0] : 1; if (c >= 1) continue; const cost = mendPrice(game.P.wear, k, many, w.fix);
       list.prepend(row(ICON[k] || ANVIL, 'Mend your ' + INAME[k].toLowerCase(), c <= 0 ? 'Broken' : Math.max(1, Math.round(c * 100)) + '% left', cost, 'Mend', () => { const was = coins(); if (!pay(cost)) return; game.P.wear = mend(game.P.wear, k); save(); renderBag(); sfx('whack', 1, 1.7); again(); yay('Mended', ICON[k] || ANVIL, INAME[k], 'As good as new', was, rankOf(upOf(k))); }, '', rankOf(upOf(k))));
     }
-    if (sells) for (const q of forSale(w)) list.append(row(icon(q.k), wareName(q.k), fishOf(q.k) ? '+' + fishFood(q.k).hp + ' health to eat' : q.k === 'spade' ? 'For the dig spots your animal finds. Breaks after ' + DIGS + ' digs' : '', q.p, 'Buy', () => { if (!leftOf(n, q)) return again(); const was = coins(), to = buy(q); if (!to) return; took(n, q); again(); yay('Purchased', icon(q.k), wareName(q.k), to, was, rankFor(q.k)); }, owned(q.k) ? 'Owned' : '', undefined, leftOf(n, q), noRoom(q.k)));
+    if (sells) for (const q of shelves(n, w)) list.append(row(icon(q.k), wareName(q.k), fishOf(q.k) ? '+' + fishFood(q.k).hp + ' health to eat' : stripeId(q.k) ? 'New colors for your outfit, on every island. Only here today' : q.k === 'spade' ? 'For the dig spots your animal finds. Breaks after ' + DIGS + ' digs' : '', q.p, 'Buy', () => { if (!leftOf(n, q)) return again(); const was = coins(), to = buy(q); if (!to) return; took(n, q); again(); yay('Purchased', icon(q.k), wareName(q.k), to, was, rankFor(q.k)); }, owned(q.k) ? 'Owned' : '', undefined, leftOf(n, q), noRoom(q.k)));
     if (w.job === 'cook') for (const q of w.wares) { const hp = q.hp || 0, en = q.en || 0; list.append(row(icon(q.k), wareName(q.k), [hp ? '+' + hp + ' health' : '', en ? en + ' s without tiring' : ''].filter(Boolean).join(', ') || 'Tasty', q.p, 'Eat', () => { if (!leftOf(n, q)) return again(); const was = coins(); if (!en && hp && hpFull()) { toast('You\'re already at full health'); return; } if (!pay(q.p)) return; if (hp) healMe(hp); if (en) feast(en); took(n, q); sfx('munch', .8, 1, .25); again(); yay('Purchased', icon(q.k), wareName(q.k), [hp ? '+' + hp + ' health' : '', en ? en + ' s without tiring' : ''].filter(Boolean).join(', ') || 'Tasty', was); }, '', undefined, leftOf(n, q))); }
     if (w.job === 'heal') list.append(row(HEART, 'Heal me', hpFull() ? 'You\'re already at full health' : 'All your health back' + (w.en ? ', and ' + w.en + ' s without tiring' : ''), w.fee, 'Heal', () => { if (hpFull() || !pay(w.fee)) return; healMe(1e5); if (w.en) feast(w.en); closeModals(); }, hpFull() ? 'Healthy' : ''));
     if (w.job === 'merc') { const m = myMerc(), mine = isHired(n.id); list.append(row(ICON[w.wk] || '', mine ? 'Hired already' : 'Hire ' + n.d.name, w.hp + ' health, ' + w.dmg + ' damage, ' + (w.mins ? 'stays ' + w.mins + ' minutes' : 'stays until you say goodbye'), w.fee, 'Hire', () => { if (!pay(w.fee)) return; hire(n, w); closeModals(); }, mine ? 'With you' : '')); if (m && !mine) list.append(el('p', '', m.name + ' will go home if you hire ' + n.d.name + '.')); }
@@ -126,7 +132,8 @@ function noRoom(k: string): string {
 }
 /** Pays for it and hands it over. Where it went, or '' if there was no deal. */
 function buy(q: Ware): string {
-  const [t, a, b] = q.k.split(':');
+  const [t, a, b] = q.k.split(':'), dye = stripeId(q.k);
+  if (dye) { if (owned(q.k) || !pay(q.p)) return ''; addStripe(dye); renderHUD(); renderPassDot(); return 'In your wardrobe'; }
   if (t === 'o' || t === 'w') { if (owned(q.k) || !pay(q.p)) return ''; if (t === 'o') unlockOutfit(a); else unlockWear(a, b); return 'In your wardrobe'; }
   if (fishOf(q.k)) { if (coins() < q.p) { pay(q.p); return ''; } if (!addFish(q.k)) { toast('Your fish basket is full'); return ''; } pay(q.p); return 'In your basket'; }
   if (findOf(q.k)) { if (coins() < q.p) { pay(q.p); return ''; } if (!addFind(q.k)) { toast('You can\'t carry any more of those'); return ''; } pay(q.p); return 'In your pouch'; }
