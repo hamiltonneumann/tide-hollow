@@ -24,7 +24,6 @@ A cosy, landscape-only island game prototype. You create an account, build your 
 | Walk | Left thumb (touch anywhere on the left half) | WASD or arrow keys |
 | Act (shake tree, wave) | Single tap on the right half | Click or E |
 | Jump | Double tap on the right half | Double click or Space |
-| Dodge roll (Dexterity 5) | Roll button, with a weapon out | F |
 | Menu | ☰ top right | ☰ or Esc |
 
 ## What's in it
@@ -37,7 +36,7 @@ A cosy, landscape-only island game prototype. You create an account, build your 
 - Island generated from its code's seed: a lawn of single grass blades that sway in the wind, sand, dock, and oaks, beeches, pines, birches, bushes and palms placed at random. Fewer blades are drawn when the frame rate drops; `?plants=0` to `4` in the address holds one level for testing
 - Top bar of player boxes (1x1 up to 1x4) with level, XP and the host crown
 - XP from everything (`client/src/core/xp.ts`): fish, treasures, chests, digging, villagers moving in and befriending an animal give XP as well as fighting
-- Leveling up: one skill point per level, spent on five traits in a window of cards (`client/src/ui/traits.ts`). Every fifth point in a trait unlocks a perk, stronger at 10 and 15 (`client/src/core/perks.ts`): Second wind, Heavy finish, Dodge roll (F, or its button on a phone), First strike and Lucky find
+- Leveling up: one skill point per level, spent on five traits in a window of cards (`client/src/ui/traits.ts`). Every fifth point in a trait unlocks a perk, stronger at 10 and 15 (`client/src/core/perks.ts`): Second wind, Heavy finish, Quick feet (you run faster with a weapon out), First strike and Lucky find
 - Level rewards: every fifth level gives you something (`client/src/core/rewards.ts`, its window is `client/src/ui/rewards.ts`): new emotes at 5, a cape at 10, a weapon trail in your color at 15, fireworks at 20, a gold name at 25 and a golden statue of you at 30, one per islander. They go by the best level you've had on any island (`P.best`), so they stay yours on a new one; what you wear is `cape`, `trail` and `plate` in your look
 - Simulated friends (offline demo) to test joining, leaving and host-key handoff
 - Losing the connection as the host: you stay in the world and play on alone while the game reconnects (`client/src/net/steady.ts`, the numbers are at the top). What you build meanwhile is sent when you're back. Everyone else waits outside and is let in again as soon as you return, or after 2 minutes without you (`HOLD_MS` in `server/src/index.js`). After 10 minutes you go to the menu, and what you built is sent on your next visit. Leaving, or putting the phone aside, hands the crown over as before
