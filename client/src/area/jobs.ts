@@ -3,6 +3,7 @@
 // (shop.ts, merc.ts, play.ts), the world maker and the code that tidies saved areas (doc.ts).
 import { UP_MOST } from '../core/rarity';
 import { SPADE_P } from '../core/wild';
+import { ARROWS, ARROWS_P } from '../core/arrows';
 
 export type Job = '' | 'shop' | 'cook' | 'merc' | 'heal' | 'smith';
 export const JOBS: { k: Job; n: string; d: string }[] = [
@@ -47,8 +48,9 @@ export const MAX_STOPS = 20;
 const num = (v: unknown, lo: number, hi: number, d: number) => { const n = v === '' || v == null ? NaN : +(v as number); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 const wares = (v: unknown): Ware[] => { const out: Ware[] = []; for (const o of Array.isArray(v) ? v : []) { if (out.length >= MAX_WARES) break; const k = String(o?.k ?? '').slice(0, 24); if (!/^[a-zA-Z0-9:]{2,24}$/.test(k) || out.some(q => q.k === k)) continue; const q: Ware = { k, p: Math.round(num(o.p, 0, 99999, 10)) }; if (o.hp != null) q.hp = Math.round(num(o.hp, 0, 1000, 0)); if (o.en != null) q.en = Math.round(num(o.en, 0, 600, 0)); out.push(q); } return out; };
 export const newWork = (job: Job): Work => ({ job, wares: job === 'cook' ? ['bread', 'soup', 'stew'].map(k => ({ k, p: DISHES[k].p, hp: DISHES[k].hp, en: DISHES[k].en })) : job === 'smith' ? [{ k: 'sword', p: 40 }] : job === 'shop' ? [{ k: 'backpack', p: 30 }] : [], buying: false, buys: [], fee: job === 'merc' ? 50 : 10, wk: 'sword', hp: 120, dmg: 12, mins: 15, upMax: UP_MOST, fix: 20 });
-/** What someone sells. Every shop has a treasure shovel, at the usual price unless it's been given one of its own. */
-export const forSale = (w: Work): Ware[] => w.job !== 'shop' || w.wares.some(q => q.k === 'spade') ? w.wares : [...w.wares, { k: 'spade', p: SPADE_P }];
+/** What someone sells. Every shop has arrows and a treasure shovel, at the usual price unless it's been given one of its own. */
+const ALWAYS: Ware[] = [{ k: ARROWS, p: ARROWS_P }, { k: 'spade', p: SPADE_P }];
+export const forSale = (w: Work): Ware[] => w.job !== 'shop' ? w.wares : [...w.wares, ...ALWAYS.filter(a => !w.wares.some(q => q.k === a.k))];
 export const buysFinds = (w: Work): boolean => w.job === 'shop' && w.finds !== false;
 export function tidyWork(o: any): Work | undefined {
   if (!o || typeof o !== 'object' || !o.job || !JOBS.some(j => j.k === o.job)) return undefined;

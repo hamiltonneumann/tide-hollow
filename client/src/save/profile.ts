@@ -2,6 +2,7 @@
 import { tidyStalls } from '../core/wild';
 import { tidyChest } from '../core/chest';
 import { tidyHome } from '../core/homewares';
+import { ARROWS, tidyShot } from '../core/arrows';
 import { tidyFinds } from '../core/finds';
 import { startLife } from '../core/deeds';
 import { tidyWon } from '../core/bankrewards';
@@ -39,7 +40,7 @@ game.P.wNew=game.P.wNew||[];
 /* 2 pockets you always have, plus 4 backpack slots once you wear a backpack (P.pack). null = empty */
 export const POCKETS=2,INV_N=POCKETS+PACK_MAX,INV_ALL=INV_N+PACK_MAX;/* 2 pockets, then the slots of the biggest backpack, then those of the bag your pet carries */
 /** Things that can be in your pockets, your backpack or your chest for good. */
-export const isItem=(k: string)=>k==='camera'||k==='map'||isPack(k)||k==='sword'||k==='katana'||k==='greatsword'||k==='cutlass'||k==='fruit'||!!poleOf(k)||k==='dual'||k==='bow'||k==='dagger'||k==='spade';
+export const isItem=(k: string)=>k==='camera'||k==='map'||isPack(k)||k==='sword'||k==='katana'||k==='greatsword'||k==='cutlass'||k==='fruit'||!!poleOf(k)||k==='dual'||k==='bow'||k==='dagger'||k==='spade'||k===ARROWS;
 {const ok=isItem;let inv=Array.isArray(game.P.inv)?game.P.inv.slice(0,INV_ALL).map((k: string|null)=>k&&ok(k)?k:null):[];while(inv.length<INV_ALL)inv.push(null);
  if((game.P.invV|0)<4){/* 2026-12-06: everyone starts over with empty pockets and gets the starter backpack from Thomas */inv=inv.map(()=>null);game.P.pack=null;game.P.metThomas=false;game.P.gotKit=false;game.P.tipN=0;game.P.thomasQ=[];game.P.gotSword=false;game.P.invV=4}game.P.inv=inv}
 /* world reset (hamilton 2026-12-06): every island, kit and item starts over; your account, looks, level, friends and photos stay */
@@ -57,6 +58,7 @@ export function giveSword(){const P=game.P,cl=classOf(P.cls);if(P.gotSword)retur
  P.gotSword=true;store.set('th_player',P)}
 giveSword();
 if(!game.P.inv.includes('fruit'))game.P.fruit=0;
+game.P.shot=[...game.P.inv,...(game.P.packInv||[])].includes(ARROWS)?tidyShot(game.P.shot):0;
 if(game.P.samWas===undefined){game.P.samWas=!!game.P.samPal;game.P.samPal=game.P.samWas&&taughtHere(game.P);store.set('th_player',game.P)}/* Sam's lessons went per island */
 game.P.fish=tidyBasket(game.P.fish);game.P.finds=tidyFinds(game.P.finds);game.P.wear=tidyWear(game.P.wear);game.P.rune=tidyRunes(game.P.rune);if(game.P.chest)game.P.chest=tidyChest(game.P.chest,isItem);
 game.P.life=startLife(game.P.life,game.P,game.P.kits,game.P.kitCode);/* lifetime totals: never part of an island's kit */game.P.won=tidyWon(game.P.won);game.P.stripes=tidyStripes(game.P.stripes);game.P.boarded=tidyStalls(game.P.boarded);if(game.P.home)game.P.home=tidyHome(game.P.home);/* nor what the bank gave for them */

@@ -21,6 +21,7 @@ import { sfx } from '../audio/sound';
 import { AREA, type LiveNpc } from './state';
 import { digsLeft } from '../entities/fetch';
 import { DIGS } from '../core/wild';
+import { ARROWS, PACK_OF, tidyShot } from '../core/arrows';
 import { DISHES, MERC_WK, buysFinds, forSale, UP_STEP, type Ware, type Work } from './jobs';
 import { boughtOf, noteBought, perDay, rankFor, resale, restockIn, storeRank } from '../core/trade';
 import { STRIPES, stripeId, stripeKey, stripeToday } from '../core/stripes';
@@ -136,7 +137,7 @@ function draw(n: LiveNpc, w: Work, at = 0): void {
         const m = merge(game.P.rune, k, r), was = coins(); if (!m || !bag().includes(k) || !takeFind(runeWare(r))) return again(); game.P.rune = m; save(); renderBag(); sfx('whack', 1, 1.7); sfx('rn_' + r, 1, .8); again(); yay('Merged', pic, R.n + ' ' + INAME[k].toLowerCase(), R.d, was, rankOf(upOf(k)));
       }, '', rankOf(upOf(k))));
     }
-    if (sells) for (const q of shelves(n, w)) list.append(row(icon(q.k), wareName(q.k), fishOf(q.k) ? '+' + fishFood(q.k).hp + ' health to eat' : stripeId(q.k) ? 'New colors for your outfit, on every island. Only here today' : q.k === 'spade' ? 'For the dig spots your animal finds. Breaks after ' + DIGS + ' digs' : '', q.p, 'Buy', () => { if (!leftOf(n, q)) return again(); const was = coins(), to = buy(q); if (!to) return; took(n, q); again(); yay('Purchased', icon(q.k), wareName(q.k), to, was, rankFor(q.k)); }, owned(q.k) ? 'Owned' : '', undefined, leftOf(n, q), noRoom(q.k)));
+    if (sells) for (const q of shelves(n, w)) list.append(row(icon(q.k), wareName(q.k), fishOf(q.k) ? '+' + fishFood(q.k).hp + ' health to eat' : stripeId(q.k) ? 'New colors for your outfit, on every island. Only here today' : q.k === 'spade' ? 'For the dig spots your animal finds. Breaks after ' + DIGS + ' digs' : q.k === ARROWS ? PACK_OF + ' arrows for your bow' : '', q.p, 'Buy', () => { if (!leftOf(n, q)) return again(); const was = coins(), to = buy(q); if (!to) return; took(n, q); again(); yay('Purchased', icon(q.k), wareName(q.k), to, was, rankFor(q.k)); }, owned(q.k) ? 'Owned' : '', undefined, leftOf(n, q), noRoom(q.k)));
     if (w.job === 'cook') for (const q of w.wares) { const hp = q.hp || 0, en = q.en || 0; list.append(row(icon(q.k), wareName(q.k), [hp ? '+' + hp + ' health' : '', en ? en + ' s without tiring' : ''].filter(Boolean).join(', ') || 'Tasty', q.p, 'Eat', () => { if (!leftOf(n, q)) return again(); const was = coins(); if (!en && hp && hpFull()) { toast('You\'re already at full health'); return; } if (!pay(q.p)) return; if (hp) healMe(hp); if (en) feast(en); took(n, q); sfx('munch', .8, 1, .25); again(); yay('Purchased', icon(q.k), wareName(q.k), [hp ? '+' + hp + ' health' : '', en ? en + ' s without tiring' : ''].filter(Boolean).join(', ') || 'Tasty', was); }, '', undefined, leftOf(n, q))); }
     if (w.job === 'heal') list.append(row(HEART, 'Heal me', hpFull() ? 'You\'re already at full health' : 'All your health back' + (w.en ? ', and ' + w.en + ' s without tiring' : ''), w.fee, 'Heal', () => { if (hpFull() || !pay(w.fee)) return; healMe(1e5); if (w.en) feast(w.en); closeModals(); }, hpFull() ? 'Healthy' : ''));
     if (w.job === 'merc') { const m = myMerc(), mine = isHired(n.id); list.append(row(ICON[w.wk] || '', mine ? 'Hired already' : 'Hire ' + n.d.name, w.hp + ' health, ' + w.dmg + ' damage, ' + (w.mins ? 'stays ' + w.mins + ' minutes' : 'stays until you say goodbye'), w.fee, 'Hire', () => { if (!pay(w.fee)) return; hire(n, w); closeModals(); }, mine ? 'With you' : '')); if (m && !mine) list.append(el('p', '', m.name + ' will go home if you hire ' + n.d.name + '.')); }
@@ -178,7 +179,7 @@ function sellRows(list: HTMLElement, w: Work, again: () => void, yay: Yay): void
     const fish = !!fishOf(k), found = !!findOf(k), arm = at !== undefined, held = game.P.inv.filter(q => q === k).length, total = bag().filter(q => q === k).length, nth = arm ? nthOf(k, at) : 0;
     const have = arm ? 1 : found ? findCount(k) : fish ? game.P.fish?.[k] || 0 : k === 'fruit' ? game.P.fruit || 0 : held; if (!have) continue;
     // the first of its kind in your bag is the one with the upgrades and the rune (core/rarity.ts)
-    const up = arm && !nth ? upOf(k) : 0, own = mine.find(q => q.k === k), each = own ? own.p + up * 20 : any ? resale(k, up, forSale(w).find(q => q.k === k)?.p) : 0, cost = (n: number) => k === 'spade' && !own && n >= total ? each * (n - 1) + Math.floor(each * digsLeft() / DIGS) : each * n; // of your shovels, the used one goes last
+    const up = arm && !nth ? upOf(k) : 0, own = mine.find(q => q.k === k), each = own ? own.p + up * 20 : any ? resale(k, up, forSale(w).find(q => q.k === k)?.p) : 0, gone = tidyShot(game.P.shot), cost = (n: number) => k === 'spade' && !own && n >= total ? each * (n - 1) + Math.floor(each * digsLeft() / DIGS) : k === ARROWS && n >= total ? each * (n - 1) + Math.floor(each * (1 - gone / PACK_OF)) : each * n; // of your shovels, the used one goes last, and so does an open pack of arrows
     if (!cost(1)) continue; const need = own ? 0 : rankFor(k, up), broken = arm && (conditions(game.P.wear, k, total)[nth] ?? 1) <= 0, rune = arm && !nth ? runeOf(game.P.rune, k) : null, face = arm ? bagFace(at)! : null, pic = face ? face.html : icon(k);
     const off = need > rank ? RARITY[need].n + ' store' : broken ? 'Broken' : '', about = need > rank ? 'Too rare for this store. ' + (need > 2 ? 'Only a ' + RARITY[need].n + ' one buys it' : RARITY[need].n + ' ones and up buy it') : broken ? 'Have it mended first' : arm ? [rarityOf(up).n, rune && RUNES[rune].n.toLowerCase() + ' rune', game.P.eq === k && !nth && 'in your hand'].filter(Boolean).join(', ') : '';
     rows.push({ no: !!off, e: row(pic, (up ? rarityOf(up).n + ' ' : '') + wareName(k), about, cost(1), 'Sell', n => {
@@ -190,7 +191,7 @@ function sellRows(list: HTMLElement, w: Work, again: () => void, yay: Yay): void
       } else {
         if (isPack(k) && (game.P.packInv || []).some(Boolean)) { toast('Empty it first'); return; }
         if (k === 'fruit' && (game.P.fruit || 0) > n) game.P.fruit = (game.P.fruit || 0) - n;
-        else { if (game.P.eq === k && (k === 'fruit' || held <= n)) equip(null); for (let i = game.P.inv.length - 1, left = k === 'fruit' ? held : n; i >= 0 && left; i--) if (game.P.inv[i] === k) { game.P.inv[i] = null; left--; } if (k === 'fruit') game.P.fruit = 0; }
+        else { if (game.P.eq === k && (k === 'fruit' || held <= n)) equip(null); for (let i = game.P.inv.length - 1, left = k === 'fruit' ? held : n; i >= 0 && left; i--) if (game.P.inv[i] === k) { if (k === ARROWS) pullWear(k, 0); game.P.inv[i] = null; left--; } if (k === 'fruit') game.P.fruit = 0; }
       }
       save(); gainCoins(cost(n)); renderBag(); sold(pic, was, n);
     }, off, arm ? rankOf(up) : undefined, Infinity, '', 0, arm ? { key: ' ' + at } : { max: have, cost }) });
