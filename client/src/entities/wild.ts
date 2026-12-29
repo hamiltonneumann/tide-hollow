@@ -30,7 +30,7 @@ import { bulge, dress, wears } from './petgear';
 import { carrying, fetchLook, fetchTick, fetchWorld, type Runner } from './fetch';
 import { inTalk } from '../camera/talkcam';
 import { downFor, faintClock, freshPet, heartsTick, petFight, revive } from './petfight';
-import { BOARD, bagOn, does, fed, freeStall, herd, JOB_NAME, petName, rareName, scareAt, SHY, speciesOf, tidyMet, tidyPet, tidyStalls, trade, TRUST, wildHere, type Food, type Kind, type Met, type Pet, type Species, type Stalls, type Wild } from '../core/wild';
+import { BOARD, bagOn, does, EAT, fed, freeStall, GLAD, herd, JOB_NAME, mealAt, petName, rareName, SAVE, scareAt, SHY, speciesOf, tidyMet, tidyPet, tidyStalls, trade, TRUST, wildHere, type Food, type Kind, type Met, type Pet, type Species, type Stalls, type Wild } from '../core/wild';
 
 const P = () => game.P as any, save = () => store.set('th_player', game.P);
 export const myPet = (): Pet | null => P().pet || null;
@@ -41,7 +41,7 @@ export const call = (s: Species, x: number, z: number, up = 1) => { const v = sf
 export const love = (x: number, y: number, z: number, n = 9) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, r = .3 + Math.random() * .5; addPart(x + Math.cos(a) * r * .5, y + .3, z + Math.sin(a) * r * .5, Math.cos(a) * r, 1 + Math.random(), Math.sin(a) * r, .8 + Math.random() * .4, i % 3 ? '#ff8fc7' : '#ff5d6c', .9, true); } };
 
 /* ---------- strangers ---------- */
-interface One { w: Wild; s: Species; a: Animal | null; x0: number; z0: number; pos: THREE.Vector3; yaw: number; st: 'idle' | 'walk' | 'run' | 'come' | 'eat'; t: number; to: number; tx: number; tz: number; h: number; hearts: THREE.Sprite | null; shown: number; quiet: number }
+interface One { w: Wild; s: Species; a: Animal | null; x0: number; z0: number; pos: THREE.Vector3; yaw: number; st: 'idle' | 'walk' | 'run' | 'come' | 'eat'; t: number; to: number; tx: number; tz: number; h: number; hearts: THREE.Sprite | null; shown: number; /** its hearts before the bite it's having, which are the ones you see until it's done */ h0: number; quiet: number }
 let ones: One[] = [], where = '';
 /** Can it stand here? Shore animals like the water, the others stay out of it. */
 const dry = (x: number, z: number): boolean => !isSwim(x, z);
@@ -64,7 +64,7 @@ function home(w: Wild, s: Species, half: number, taken: One[]): { x: number; z: 
 function settle(): void {
   for (const o of ones) away(o); ones = []; if (!where) return;
   const half = AREA.on ? areaEdge() : 40, m = met();
-  for (const w of wildHere(where.split('|')[0], today(), herd(half))) { const s = speciesOf(w.k)!, h = home(w, s, half, ones); if (h && !m.gone.includes(w.id)) ones.push({ w, s, a: null, x0: h.x, z0: h.z, pos: new THREE.Vector3(h.x, 0, h.z), yaw: (w.seed % 628) / 100, st: 'idle', t: 1 + (w.seed % 40) / 10, to: 0, tx: h.x, tz: h.z, h: m.h[w.id] || 0, hearts: null, shown: -1, quiet: 3 }); }
+  for (const w of wildHere(where.split('|')[0], today(), herd(half))) { const s = speciesOf(w.k)!, h = home(w, s, half, ones); if (h && !m.gone.includes(w.id)) ones.push({ w, s, a: null, x0: h.x, z0: h.z, pos: new THREE.Vector3(h.x, 0, h.z), yaw: (w.seed % 628) / 100, st: 'idle', t: 1 + (w.seed % 40) / 10, to: 0, tx: h.x, tz: h.z, h: m.h[w.id] || 0, h0: 0, hearts: null, shown: -1, quiet: 3 }); }
 }
 function away(o: One): void { if (o.a) dropAnimal(o.a); if (o.hearts) scene.remove(o.hearts); o.a = null; o.hearts = null; o.shown = -1; }
 
@@ -76,9 +76,10 @@ function heartMat(n: number): THREE.SpriteMaterial {
   return heartMats[n] = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthTest: false });
 }
 function showHearts(o: One, on: boolean): void {
+  const meal = o.st === 'eat' ? mealAt(o.t) : 'done', n = meal === 'catch' || meal === 'chew' ? o.h0 : o.h, pop = meal === 'glad' ? 1 + Math.sin((1 - o.t / GLAD) * Math.PI) * .4 : 1; // the new ones fill in, and swell for a moment
   if (!on) { if (o.hearts) o.hearts.visible = false; return; }
-  if (!o.hearts) { o.hearts = new THREE.Sprite(heartMat(o.h)); o.hearts.scale.set(.75, .25, 1); o.hearts.renderOrder = 5; scene.add(o.hearts); o.shown = o.h; }
-  if (o.shown !== o.h) { o.hearts.material = heartMat(o.h); o.shown = o.h; } o.hearts.visible = true; o.hearts.position.set(o.pos.x, o.pos.y + o.s.h + .42 + Math.sin(game.T * 2.4) * .025, o.pos.z);
+  if (!o.hearts) { o.hearts = new THREE.Sprite(heartMat(n)); o.hearts.renderOrder = 5; scene.add(o.hearts); o.shown = n; }
+  if (o.shown !== n) { o.hearts.material = heartMat(n); o.shown = n; } o.hearts.visible = true; o.hearts.scale.set(.75 * pop, .25 * pop, 1); o.hearts.position.set(o.pos.x, o.pos.y + o.s.h + .42 + Math.sin(game.T * 2.4) * .025, o.pos.z);
 }
 
 /* ---------- food ---------- */
@@ -91,18 +92,25 @@ function treat(s: Species): { f: Food; k: string } | null {
 interface Toss { m: THREE.Mesh; o: One; t: number; x: number; y: number; z: number }
 const tosses: Toss[] = []; const BIT = new THREE.SphereGeometry(.09, 10, 8);
 
-/** The stranger you'd turn to if you pressed the action button now. */
+/** The stranger you'd turn to if you pressed the action button now. One that's still eating counts, so that a press waits for it and does nothing else. */
 export function wildNear(): One | null {
   if (!game.me || game.indoor || game.hall || game.hp || game.placing || riding()) return null; let best: One | null = null, bd = 2.3;
-  for (const o of ones) if (o.a && o.st !== 'run' && o.st !== 'eat') { const d = near(o.pos.x, o.pos.z); if (d < bd && Math.abs(o.pos.y - game.me.pos.y) < 1.6) { bd = d; best = o; } } return best;
+  for (const o of ones) if (o.a && o.st !== 'run') { const d = near(o.pos.x, o.pos.z); if (d < bd && Math.abs(o.pos.y - game.me.pos.y) < 1.6) { bd = d; best = o; } } return best;
 }
-export const wildLabel = (o: One): string => { const q = treat(o.s); return q ? `give the ${o.s.n.toLowerCase()} ${q.f === 'fish' ? 'a fish' : 'some fruit'}` : `say hello to the ${o.s.n.toLowerCase()}`; };
+/** The wild animal the fruit in your hand is for, if there's one about: you don't eat it in front of them. */
+export function saveFor(): string | null {
+  const me = game.me; if (!me || game.indoor || riding()) return null;
+  const o = ones.find(o => o.a && (o.st === 'come' || near(o.pos.x, o.pos.z) < SAVE) && Math.abs(o.pos.y - me.pos.y) < 2); return o ? o.s.n.toLowerCase() : null;
+}
+/** Still busy with the last bite, or with the hearts it got for it. */
+export const wildBusy = (o: One): boolean => o.st === 'eat';
+export const wildLabel = (o: One): string => { if (wildBusy(o)) return `The ${o.s.n.toLowerCase()} is eating`; const q = treat(o.s); return q ? `give the ${o.s.n.toLowerCase()} ${q.f === 'fish' ? 'a fish' : 'some fruit'}` : `say hello to the ${o.s.n.toLowerCase()}`; };
 export function meet(o: One): void {
   const me = game.me!, q = treat(o.s), n = o.s.n.toLowerCase(); if (!o.a || o.st === 'eat' || o.st === 'run') return;
   me.yaw = Math.atan2(o.pos.x - me.pos.x, o.pos.z - me.pos.z);
   if (!q || !take({ k: q.k, n: 1 })) { call(o.s, o.pos.x, o.pos.z); o.a.hop = .35; toast(`The ${n} sniffs your hands. It would love ${o.s.fav === 'fish' ? 'a fish, and fruit will do' : 'some fruit, and fish will do'}.`); return; }
   const m = new THREE.Mesh(BIT, new THREE.MeshToonMaterial({ color: q.f === 'fish' ? '#8fb4d9' : '#ff5d5d' })); m.position.set(me.pos.x, me.pos.y + 1, me.pos.z); scene.add(m); tosses.push({ m, o, t: 0, x: me.pos.x, y: me.pos.y + 1, z: me.pos.z });
-  o.st = 'eat'; o.t = 2.3; o.h = fed(o.h, o.s, q.f); met().h[o.w.id] = o.h; save();
+  o.st = 'eat'; o.t = EAT + GLAD; o.h0 = o.h; o.h = fed(o.h, o.s, q.f); met().h[o.w.id] = o.h; save();
 }
 function tossTick(dt: number): void {
   for (let i = tosses.length - 1; i >= 0; i--) {
@@ -134,7 +142,8 @@ function live(o: One, dt: number, who: ReturnType<typeof people>): void {
     v = walkTo(o, o.pos.x + Math.sin(w) * 2, o.pos.z + Math.cos(w) * 2, Math.min(o.s.run, 7), dt); if (o.t <= 0) { o.st = 'idle'; o.t = 2 + Math.random() * 2; }
   } else if (o.st === 'eat') {
     o.yaw = turn(o.yaw, Math.atan2(me.pos.x - o.pos.x, me.pos.z - o.pos.z), dt * 6);
-    if (o.t <= 0) { o.st = 'idle'; o.t = 3; love(o.pos.x, o.pos.y + o.s.h, o.pos.z); call(o.s, o.pos.x, o.pos.z, 1.15); a.hop = .7; if (o.h >= TRUST) { won(o); if (!o.a) return; } }
+    if (o.t <= GLAD && o.t + dt > GLAD) { love(o.pos.x, o.pos.y + o.s.h, o.pos.z); call(o.s, o.pos.x, o.pos.z, 1.15); a.hop = .7; }
+    if (o.t <= 0) { o.st = 'idle'; o.t = 3; if (o.h >= TRUST) { won(o); if (!o.a) return; } }
   } else if (o.st === 'come') { v = walkTo(o, me.pos.x, me.pos.z, 1.5, dt); }
   else if (d < SHY.notice && !game.indoor && (d < 3.2 || o.h > 0)) { o.yaw = turn(o.yaw, Math.atan2(me.pos.x - o.pos.x, me.pos.z - o.pos.z), dt * 3); o.st = 'idle'; o.t = Math.max(o.t, 1); } // stops to see what you'll do
   else if (o.st === 'walk') { v = walkTo(o, o.tx, o.tz, Math.min(1.1, o.s.run * .15), dt); if (o.t <= 0 || Math.hypot(o.tx - o.pos.x, o.tz - o.pos.z) < .2) { o.st = 'idle'; o.t = 2 + Math.random() * 5; } }
@@ -144,7 +153,7 @@ function live(o: One, dt: number, who: ReturnType<typeof people>): void {
   if (d < SHY.notice && v < .2) look = clamp(Math.atan2(Math.sin(Math.atan2(me.pos.x - o.pos.x, me.pos.z - o.pos.z) - o.yaw), Math.cos(Math.atan2(me.pos.x - o.pos.x, me.pos.z - o.pos.z) - o.yaw)), -.9, .9);
   if (d < 9 && o.quiet <= 0) { o.quiet = 12 + Math.random() * 20; call(o.s, o.pos.x, o.pos.z); }
   const sw = isSwim(o.pos.x, o.pos.z); o.pos.y = sw ? waterY(o.pos.x, o.pos.z) - o.s.h * .42 : groundY(o.pos.x, o.pos.z);
-  a.g.position.copy(o.pos); a.g.rotation.y = o.yaw; animAnimal(a, dt, game.T, v, { swim: sw, look, eat: o.st === 'eat' ? o.t < 1.8 : o.st === 'idle' && d > SHY.notice && Math.sin(game.T * .35 + o.w.seed) > .2, wag: o.h > 0 && d < 5 ? 1 : 0 });
+  a.g.position.copy(o.pos); a.g.rotation.y = o.yaw; animAnimal(a, dt, game.T, v, { swim: sw, look, eat: o.st === 'eat' ? mealAt(o.t) === 'chew' : o.st === 'idle' && d > SHY.notice && Math.sin(game.T * .35 + o.w.seed) > .2, wag: o.h > 0 && d < 5 ? 1 : 0 });
   showHearts(o, d < 6.5 && !game.indoor && !inTalk() && (o.h > 0 || d < 4) && o.st !== 'run');
 }
 const waterY = (x: number, z: number) => AREA.on ? waterAt(x, z) : -.45;
