@@ -27,6 +27,8 @@ import { boatsOpened } from '../core/boatshop';
 import { isIslander } from '../world/townhall';
 import { levelWares } from '../core/homewares';
 import { levelStripes, STRIPES } from '../core/stripes';
+import { BGS, levelBgs } from '../core/passbg';
+import { bgSvg } from './passart';
 import type { Reward } from '../core/rewards';
 
 /** One thing a level opens: its picture, and a line on what to do with it or what it still waits for. */
@@ -39,6 +41,7 @@ export const opensBetween = (from: number, to: number, best = from): Unlock[] =>
   ...(isIslander() ? boatsOpened(from, to) : []).map(b => ({ n: INAME['o_' + b.k], pic: ICON['o_' + b.k], d: 'Sailor Sam sells it on the pirate ship' })),
   ...levelWares(from, to).map(w => ({ n: w.n, pic: ICON.house, d: 'You can decorate with it now' })),
   ...levelStripes(Math.max(from, best), to).map(k => ({ n: STRIPES[k].n + ' stripes', pic: stripeIcon(STRIPES[k].c), d: 'New colors for your outfit' })), // yours for good, so only the first time you get there
+  ...levelBgs(Math.max(from, best), to).map(k => ({ n: BGS[k].n, pic: bgSvg(k), d: 'New background for your passport' })),
 ];
 /** Seconds you have to be standing free before it starts, how long it waits for you to stop walking, and how long before it can be tapped away. */
 const CALM = .5, PATIENT = 3, LEAST = .7;

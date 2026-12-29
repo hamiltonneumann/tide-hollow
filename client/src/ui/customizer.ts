@@ -1,7 +1,7 @@
 /* The character creator (hamilton 2026-12-21). A new world opens straight into it, and the menu's "Customize
    character" opens it again later. Your islander stands on the left (drag to spin them), the dice in the corner
-   rolls a random one, and the menu on the right has two sides: body (Body, Ears or Hair, Eyes, Mouth, Pattern,
-   Palette) and outfit (the clothes you own and 3 starting colour palettes). Palettes are fixed strips of 3
+   rolls a random one, and the menu on the right has three sides: body (Body, Ears or Hair, Eyes, Mouth, Pattern,
+   Palette), outfit (the clothes you own and 3 starting colour palettes) and passport (the picture behind you there). Palettes are fixed strips of 3
    colours: more unlock as you play. */
 import * as THREE from 'three';
 import { game } from '../core/state';
@@ -9,6 +9,9 @@ import { buildChar, animChar } from '../entities/character';
 import { addOutline, OL } from '../render/materials';
 import { ALL_STRIPES, stripeHow, stripeOf } from '../core/stripes';
 import { haveStripe } from '../save/stripes';
+import { BGS, BG_IDS, bgHow, bgOf } from '../core/passbg';
+import { haveBg } from '../save/passbg';
+import { bgPic, setBg } from './passart';
 import { PADLOCK } from './icons';
 import { COATS, COAT0, RODS, SHOVELS, unlockedIds, type Reward } from '../core/bankrewards';
 import { itemMesh } from '../entities/character';
@@ -31,7 +34,7 @@ export let cFirst=false;
 game.cTab=0;
 game.cYaw=0;
 game.A=null;
-let side: 'body'|'outfit'='body';
+type Side='body'|'outfit'|'pass';let side: Side='body';
 
 /* ---------- little head portraits: the menu's pictures and the name plates ---------- */
 export let HIR: any=null;
@@ -154,13 +157,14 @@ const IC: Record<string, string>={
  face:sv('<path class="f" d="M5.2 4.1c1.6-.4 3.5.8 4.4 2.3.8-.2 1.6-.3 2.4-.3s1.6.1 2.4.3c.9-1.5 2.8-2.7 4.4-2.3.9 1.6.7 3.9-.1 5.4.9 1.2 1.4 2.6 1.4 4.1 0 4.2-3.6 6.9-8.1 6.9s-8.1-2.7-8.1-6.9c0-1.5.5-2.9 1.4-4.1-.8-1.5-1-3.8-.1-5.4z"/><circle class="d" cx="9" cy="13" r="1.35"/><circle class="d" cx="15" cy="13" r="1.35"/><path class="d" d="M10.8 15.5h2.4L12 16.9z"/>'),
  dice:sv('<g transform="rotate(-12 12 12)"><rect class="f" x="3.8" y="3.8" width="16.4" height="16.4" rx="4.6"/><g class="d"><circle cx="8.5" cy="8.5" r="1.75"/><circle cx="15.5" cy="8.5" r="1.75"/><circle cx="12" cy="12" r="1.75"/><circle cx="8.5" cy="15.5" r="1.75"/><circle cx="15.5" cy="15.5" r="1.75"/></g></g>'),
  tools:sv('<path class="f" d="M18.9 2.2l2.9 2.900-2.200.600-6.300 6.300 1.700 1.700-5.200 6.300c-2 2-4.900 1.900-6.200.6s-1.400-4.200.6-6.200l6.300-5.200 1.700 1.700 6.300-6.300z"/>'),
+ pass:sv('<rect class="f" x="2.2" y="3.6" width="19.6" height="16.8" rx="3"/><circle class="d" cx="16.4" cy="8.6" r="1.9"/><path class="d" d="M4.6 17.8l4.900-7.600 3.500 4.700 2.200-2.700 4.200 5.600z"/>'),
  lock:sv('<path class="ds" d="M8 10.5V8.2a4 4 0 0 1 8 0v2.3"/><rect class="f" x="5" y="10" width="14" height="10.5" rx="2.6"/><circle class="d" cx="12" cy="14.6" r="1.6"/>')};
-$('#cRand').innerHTML=IC.dice;$('#cmBody').innerHTML=IC.face;$('#cmOutfit').innerHTML=IC.shirt;
+$('#cRand').innerHTML=IC.dice;$('#cmBody').innerHTML=IC.face;$('#cmOutfit').innerHTML=IC.shirt;$('#cmPass').innerHTML=IC.pass;
 
 /* ---------- the menu ---------- */
 const mine=(k: 'cloth'|'coat'|'shovel'|'pole')=>unlockedIds(game.P.won||[],k);/* what the bank has given you */
 interface Tab { k: string; n: string; icon: string }
-function tabs(): Tab[]{const human=raceOf(game.A!.race).k==='human';
+function tabs(): Tab[]{if(side==='pass')return[{k:'bg',n:'Passport background',icon:'pass'}];const human=raceOf(game.A!.race).k==='human';
  if(side==='outfit')return[{k:'shirt',n:'Tops',icon:'shirt'},{k:'pants',n:'Bottoms',icon:'pants'},{k:'shoes',n:'Shoes',icon:'shoes'},{k:'hat',n:'Hats',icon:'hat'},{k:'ocol',n:'Colours',icon:'palette'},...(mine('shovel').length+mine('pole').length?[{k:'tools',n:'Tools',icon:'tools'}]:[])];
  return[{k:'race',n:'Body',icon:'body'},human?{k:'hair',n:'Hair',icon:'hair'}:{k:'ears',n:raceOf(game.A!.race).k==='chicken'?'Comb':'Ears',icon:'ears'},{k:'eyes',n:'Eyes',icon:'eyes'},{k:'mouth',n:human?'Mouth':'Nose & mouth',icon:'mouth'},
   ...(human?[]:[{k:'pattern',n:'Pattern',icon:'pattern'}]),{k:'pal',n:'Palette',icon:'palette'}]}
@@ -168,9 +172,13 @@ const strip=(p: string[],on: boolean,attrs: string,more='')=>`<button class="pal
 /** The colour stripes you've unlocked, newest marked, and then the ones you haven't: greyed out, and a tap says how to get them. A new player only sees what's theirs. */
 function stripes(){const A=game.A!,own=ALL_STRIPES.filter(haveStripe);return own.map(id=>{const{n,c}=stripeOf(id)!;return strip(c,A.topC===c[0]&&A.botC===c[1]&&A.shoeC===c[2],`data-k="bpal" data-v="${id}" aria-label="${n}"`,game.P.wNew.includes('bpal:'+id)?'<b class="nb"></b>':'')}).join('')+
  (cFirst?'':ALL_STRIPES.filter(id=>!own.includes(id)).map(id=>{const{n,c}=stripeOf(id)!;return strip(c,false,`data-how="${id}" data-lock aria-label="${n}, locked. ${stripeHow(id)}"`,`<b class="plk">${PADLOCK}</b>`)}).join(''))}
+/** The passport backgrounds: yours, then the ones you haven't unlocked, greyed out, and a tap says how to get them. */
+function bgs(){const cur=bgOf(game.A),own=BG_IDS.filter(haveBg),leg=(id: string)=>BGS[id].leg?'<b class="bgl" aria-hidden="true">★</b>':'',say=(id: string)=>BGS[id].n+(BGS[id].leg?', legendary':'');return'<div class="cgrid g5 bgs">'+own.map(id=>`<button class="ccell ${cur===id?'on':''}" data-k="bg" data-v="${id}" aria-pressed="${cur===id}" aria-label="${esc(say(id))}"><i class="cpic"><img alt="" src="${bgPic(id)}">${leg(id)}</i><span>${esc(BGS[id].n)}</span>${game.P.wNew.includes('bg:'+id)?'<i class="nb"></i>':''}</button>`).join('')+
+ (cFirst?'':BG_IDS.filter(id=>!own.includes(id)).map(id=>`<button class="ccell" data-bghow="${id}" data-lock aria-label="${esc(say(id))}, locked. ${esc(bgHow(id))}"><i class="cpic"><img alt="" src="${bgPic(id)}">${leg(id)}<b class="plk">${PADLOCK}</b></i><span>${esc(BGS[id].n)}</span></button>`).join(''))+'</div>'}
 const cell=(img: string,label: string,on: boolean,k: string,v: string|number)=>`<button class="ccell ${on?'on':''}" data-k="${k}" data-v="${v}" aria-label="${esc(label)}"><i class="cpic"><img alt="" ${img}></i><span>${esc(label)}</span></button>`;
 function renderCustom(){const A=game.A!,R=raceOf(A.race),T=tabs();if(game.cTab>=T.length)game.cTab=0;const tab=T[game.cTab];
- $('#cmBody').classList.toggle('on',side==='body');$('#cmOutfit').classList.toggle('on',side==='outfit');
+ $('#cmBody').classList.toggle('on',side==='body');$('#cmOutfit').classList.toggle('on',side==='outfit');$('#cmPass').classList.toggle('on',side==='pass');{const b=$('#cmPass'),n=game.P.wNew.some(w=>w.startsWith('bg:'));b.querySelector('.nb')?.remove();if(n)b.insertAdjacentHTML('beforeend','<i class="nb"></i>')}
+ $('#custom').classList.toggle('pass',side==='pass');if(side==='pass')setBg($('#cbg'),bgOf(A));
  $('#ctabs').innerHTML=T.map((t,i)=>`<button class="ctab ${i===game.cTab?'on':''}" data-tab="${i}" aria-label="${t.n}" title="${t.n}">${IC[t.icon]}${side==='outfit'&&(t.k in WEAR||t.k==='ocol')&&game.P.wNew.some(w=>w.startsWith((t.k==='ocol'?'bpal':t.k)+':'))?'<i class="nb"></i>':''}</button>`).join('');
  $('#cname').textContent=tab.n;let h='';const set=(k: string,i: number)=>({...A,[k]:i});
  if(tab.k==='race')h=`<div class="cgrid g5">${RACES.map(r=>cell(lazyPic({...A,race:r.k,ears:0,pattern:0,pal:0},'cell'),r.n,A.race===r.k,'race',r.k)).join('')}</div>`;
@@ -182,6 +190,7 @@ function renderCustom(){const A=game.A!,R=raceOf(A.race),T=tabs();if(game.cTab>=
  else if(tab.k==='pal'){if(R.k==='human')h=`<div class="crow"><span>Skin tone</span><div class="sws">${SKIN.map(c=>`<button class="sw ${A.skin===c?'on':''}" style="background:${c}" data-k="skin" data-v="${c}" aria-label="Skin tone ${c}"></button>`).join('')}</div></div>`+
    `<div class="crow"><span>Hair colour</span><div class="sws">${[...HAIRC,...COATS.filter(c=>mine('coat').includes(c.id)).map(c=>c.hair)].map(c=>`<button class="sw ${A.hairC===c?'on':''}" style="background:${c}" data-k="hairC" data-v="${c}" aria-label="Hair colour ${c}"></button>`).join('')}</div></div>`;
   else h=`<div class="pals">${R.pals.slice(0,BODY_START).map((p,i)=>strip(p,A.pal===i,`data-k="pal" data-v="${i}" aria-label="Palette ${i+1}"`)).join('')}${COATS.map((c,i)=>mine('coat').includes(c.id)?strip(c.c,A.pal===COAT0+i,`data-k="pal" data-v="${COAT0+i}" aria-label="${c.n}"`):'').join('')}</div>`}
+ else if(tab.k==='bg')h=bgs();
  else if(tab.k==='ocol'){const cur=outfitPalOf(A);h=`<div class="pals">${OUTFIT_PALS.slice(0,OUTFIT_START).map((p,i)=>strip(p,cur===i,`data-k="opal" data-v="${i}" aria-label="Outfit colours ${i+1}"`)).join('')}${stripes()}</div>`}
  else if(tab.k==='tools')h=(['shovel','pole'] as const).filter(k=>mine(k).length).map(k=>{const f=k==='shovel'?'shovel':'rod',L: Record<string,{n: string}>=k==='shovel'?SHOVELS:RODS;return`<div class="cgrid g4">${['',...mine(k)].map(id=>cell(lazyReward(A,{kind:k,id}),id?L[id].n:k==='shovel'?'Plain shovel':'Plain pole',(A[f]||'')===id,f,id)).join('')}</div>`}).join('')
  else{const k=tab.k,own=closet(game.P,k).filter(o=>WEAR[k][o]),cur=wearOf(A,k);
@@ -204,9 +213,10 @@ $('#crows').addEventListener('scroll',bar,{passive:true});addEventListener('resi
  t.addEventListener('pointermove',e=>{if(!t.dataset.drag)return;const s=$('#crows'),H=$('#cbar').clientHeight-t.clientHeight;if(H>0)s.scrollTop=s0+(gp(e).y-y0)/H*(s.scrollHeight-s.clientHeight)});
  t.addEventListener('pointerup',()=>{delete t.dataset.drag})}
 $('#ctabs').addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('[data-tab]');if(b){game.cTab=+b.dataset.tab!;tapSound();renderCustom()}});
-const goSide=(s: 'body'|'outfit')=>{if(side===s)return;side=s;game.cTab=0;tapSound();renderCustom()};
-$('#cmBody').onclick=()=>goSide('body');$('#cmOutfit').onclick=()=>goSide('outfit');
+const goSide=(s: Side)=>{if(side===s)return;side=s;game.cTab=0;tapSound();renderCustom()};
+$('#cmBody').onclick=()=>goSide('body');$('#cmOutfit').onclick=()=>goSide('outfit');$('#cmPass').onclick=()=>goSide('pass');
 $('#crows').addEventListener('click',e=>{const how=(e.target as Element).closest<HTMLElement>('[data-how]')?.dataset.how;if(how){tapSound();toast(stripeOf(how)!.n+': '+stripeHow(how).replace(/^./,q=>q.toLowerCase()));return}
+ const bg=(e.target as Element).closest<HTMLElement>('[data-bghow]')?.dataset.bghow;if(bg){tapSound();toast(BGS[bg].n+': '+bgHow(bg).replace(/^./,q=>q.toLowerCase()));return}
  const b=(e.target as Element).closest<HTMLElement>('[data-k][data-v]');if(!b)return;const A=game.A!,k=b.dataset.k!,v=b.dataset.v!;
  if(k==='race'){if(A.race===v)return;A.race=v;A.ears=0;A.pattern=0;A.pal=0}/* a new animal starts from its first ears, pattern and palette */
  else if(k==='opal')wearPal(A,+v);else if(k==='bpal')[A.topC,A.botC,A.shoeC]=stripeOf(v)!.c;
@@ -215,7 +225,7 @@ $('#crows').addEventListener('click',e=>{const how=(e.target as Element).closest
  tapSound();applyA();const st=$('#crows').scrollTop;renderCustom();$('#crows').scrollTop=st;bar()});
 /** Puts the look being made on your islander, here and out on the island. */
 export function applyA(){const A=game.A!;fixApp(A);const{username,...app}=A;app.pack=game.P.pack||null;game.P.app=app;const keep=game.P.username;game.P.username=username!.trim()||' ';makeMe();game.P.username=keep;if(game.me!.c.tag)game.me!.c.tag.visible=!!username!.trim();pvBuild()}
-$('#cRand').onclick=()=>{const A=game.A!,keep: any={};for(const k of[...Object.keys(WEAR_DEF),'shovel','rod','cape','trail','plate'])if(A[k]!==undefined)keep[k]=A[k];game.A={...randomApp(),...keep,username:A.username};
+$('#cRand').onclick=()=>{const A=game.A!,keep: any={};for(const k of[...Object.keys(WEAR_DEF),'shovel','rod','cape','trail','plate','bg'])if(A[k]!==undefined)keep[k]=A[k];game.A={...randomApp(),...keep,username:A.username};
  const d=$('#cRand');d.classList.remove('roll');void d.offsetWidth;d.classList.add('roll');PV.vel=9;tapSound();applyA();renderCustom()};
 $('#cDone').onclick=()=>{const u=(game.A!.username||'').trim()||game.P.username||'Islander';
  const{username,...app}=fixApp(game.A!);game.P.app=app;game.P.username=u;NET.saveSess();makeMe();save('customize',true);DB.op('Customization','upsert',{player_id:game.P.id,...app});
@@ -224,5 +234,5 @@ $('#cDone').onclick=()=>{const u=(game.A!.username||'').trim()||game.P.username|
  startPlay()};
 function closeCustom(){$('#custom').classList.add('hide');PV.on=false;if(PV.c){PV.sc.remove(PV.c.g);PV.c=null}}
 export function openCustom(first: boolean){cFirst=first;game.mode='custom';game.A={...fixApp({...game.P.app}),height:HEIGHT,username:game.P.username||''};
- side=!first&&game.P.wNew.length?'outfit':'body';game.cTab=0;game.cYaw=0;game.me!.c.g.rotation.y=0;
+ side=first||!game.P.wNew.length?'body':game.P.wNew.some(w=>!w.startsWith('bg:'))?'outfit':'pass';game.cTab=0;game.cYaw=0;game.me!.c.g.rotation.y=0;
  $('#custom').classList.remove('hide');hideGameUI();pvInit();pvSize();PV.yaw=-.35;PV.vel=0;pvBuild();renderCustom();if(!PV.on){PV.on=true;pvLast=0;requestAnimationFrame(pvLoop)}}

@@ -21,7 +21,7 @@ export const rewardsBetween = (from: number, to: number): Reward[] => REWARDS.fi
 export const REWARD_COLS = ['#e8505b', '#ff9f43', '#ffd84a', '#5fd068', '#4d9bff', '#b06cff'];
 /** The parts of a look a statue is made from: small plain values only. What's carried and the rewards worn stay out, bar the cape. */
 export function statueLook(app: any): Record<string, string | number> {
-  const r: Record<string, string | number> = {}, skip = ['pack', 'sword', 'dual', 'kat', 'rk', 'rn', 'trail', 'plate', 'username']; let n = 0;
+  const r: Record<string, string | number> = {}, skip = ['pack', 'sword', 'dual', 'kat', 'rk', 'rn', 'trail', 'plate', 'bg', 'username']; let n = 0;
   for (const k in app || {}) { const v = app[k]; if (skip.includes(k) || k.length > 12 || n >= 32) continue; if (typeof v === 'number' && Number.isFinite(v) || typeof v === 'string' && v.length <= 16) { r[k] = v; n++; } }
   return r;
 }

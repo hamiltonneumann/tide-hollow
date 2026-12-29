@@ -30,7 +30,7 @@ describe('the ready-made worlds go live with their creatures', () => {
   it('publishes all five when the maker has none, once', async () => {
     const { m, make, call } = atlas({}), r = await call(make(), 'public'); expect(r.data.map(a => a.name).sort()).toEqual(['Castle Kingdom', 'Fisherman\'s Coast', 'Pirate Bay', 'Samurai World', 'Wild West']);
     for (const a of r.data) expect(kinds((await call(make(), 'doc', { id: a.id })).data.doc)).toBeGreaterThan(5);
-    await call(make(), 'unpublish', { id: r.data[0].id }); expect((await call(make(), 'public')).data).toHaveLength(4); expect(m.get('up:creatures4').log).toHaveLength(5);
+    await call(make(), 'unpublish', { id: r.data[0].id }); expect((await call(make(), 'public')).data).toHaveLength(4); expect(m.get('up:creatures5').log).toHaveLength(5);
   });
   it('keeps the maker\'s own changes, and leaves unpublished work out of what players see', async () => {
     const pub = structuredClone(before.pirate), gone = pub.foes.findIndex(f => near(f, RECAST[1].swaps[0])), took = pub.foes.splice(gone, 1)[0]; pub.objs = pub.objs.slice(5); pub.name = 'My Bay';
@@ -47,14 +47,14 @@ describe('the ready-made worlds go live with their creatures', () => {
   it('does nothing without its switch, and a failure keeps nobody out', async () => {
     const off = atlas({}, {}); expect((await off.call(off.make(), 'public')).data).toEqual([]);
     const err = vi.spyOn(console, 'error').mockImplementation(() => {}), bad = atlas(head('mybay1', 5, before.pirate, before.pirate), { AUTO_WORLDS: '1', ASSETS: { fetch: async () => new Response('', { status: 404 }) } });
-    expect((await bad.call(bad.make(), 'public')).data.map(a => a.id)).toEqual(['mybay1']); expect(bad.m.has('up:creatures4')).toBe(false); expect(bad.m.get('p:mybay1')).toEqual(before.pirate); err.mockRestore();
+    expect((await bad.call(bad.make(), 'public')).data.map(a => a.id)).toEqual(['mybay1']); expect(bad.m.has('up:creatures5')).toBe(false); expect(bad.m.get('p:mybay1')).toEqual(before.pirate); err.mockRestore();
   });
   it('brings the second lot to worlds that had the first, and publishes nothing that isn\'t', async () => {
     const mine = structuredClone(once.fishing), den = RECAST[4].more.find(q => q[2] === 'hollow'), hut = { i: 'myhut001', k: 'house', x: den[4][0], z: den[4][1] }; mine.objs.push(hut); mine.zones.push({ i: 'f2pool', k: 'heal', x: 0, z: 0, rad: 2 });
     const { m, make, call } = atlas({ 'up:creatures': { at: 1, log: [] }, ...head('pirate1', 9, once.pirate, once.pirate), ...head('castle1', 8, once.castle), ...head('fishin1', 7, mine, mine), ...head('samura1', 6, ready.samurai, ready.samurai) });
     expect((await call(make(), 'public')).data.map(a => a.id).sort()).toEqual(['fishin1', 'pirate1', 'samura1']); expect([...m.keys()].some(k => k.startsWith('a:ready'))).toBe(false);
     expect(m.get('p:pirate1').foes).toEqual(ready.pirate.foes); expect(m.get('p:pirate1').objs).toEqual(ready.pirate.objs); expect(m.get('a:castle1').pub).toBe(null); expect(m.get('d:castle1').foes.some(f => f.k === 'silkmaw')).toBe(true);
-    const f = m.get('p:fishin1'); expect(f.foes.some(q => q.k === 'hollow')).toBe(false); expect(f.objs).toEqual(mine.objs); expect(f.zones).toEqual(mine.zones); expect(kinds(f)).toBe(kinds(ready.fishing) - 1); // built on, so left alone
+    const f = m.get('p:fishin1'); expect(f.foes.some(q => q.k === 'hollow')).toBe(false); const two = RECAST[4].more.find(q => q[2] === 'marktwo')[4]; expect(f.objs).toEqual(mine.objs.filter(o => Math.hypot(o.x - two[0], o.z - two[1]) >= 9)); expect(f.objs.some(o => o.i === hut.i)).toBe(true); expect(f.zones.slice(0, -1)).toEqual(mine.zones); expect(f.zones.at(-1).text).toBe('Queen Mark Two\'s Workshop'); expect(kinds(f)).toBe(kinds(ready.fishing) - 1); // built on, so left alone
     expect(m.get('a:samura1').rev).toBe(3); expect((await call(make(), 'creatures')).data).toContain('samurai: nothing to change');
   });
 });

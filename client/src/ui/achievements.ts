@@ -18,6 +18,8 @@ import { closeModals, openModal } from './modals';
 import { bankUI } from '../world/bank';
 import { lazyReward } from './customizer';
 import { words } from './room';
+import { BGS, deedBgs } from '../core/passbg';
+import { newBgs } from '../save/passbg';
 
 const el = <K extends keyof HTMLElementTagNameMap>(t: K, cls = '', text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(t); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 const won = (): string[] => game.P.won ||= [];
@@ -105,4 +107,4 @@ function bankDot(): void {
   if (n && !dot) lab.append(el('i', 'nb')); else if (!n && dot) dot.remove();
 }
 bankUI.open = openBank; bankUI.dot = bankDot;
-onReached((k, names) => { const d = DEEDS.find(q => q.k === k)!; toast(`${d.n}: ${small(names[names.length - 1])} tier finished! A reward is waiting at the bank.`); bankDot(); });
+onReached((k, names) => { const d = DEEDS.find(q => q.k === k)!; toast(`${d.n}: ${small(names[names.length - 1])} tier finished! A reward is waiting at the bank.`); bankDot(); const bg = deedBgs(k, names); if (bg.length) { newBgs(bg); toast(`New passport background: ${bg.map(b => BGS[b].n).join(' and ')}`); renderHUD(); renderPassDot(); } });

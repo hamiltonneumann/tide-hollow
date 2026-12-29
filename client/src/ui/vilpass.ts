@@ -9,6 +9,8 @@ import { hearts, mySkill } from '../town/villagers';
 import { twView } from '../world/permits';
 import { openModal } from './modals';
 import { passScene, PS, spins } from './passport';
+import { setBg } from './passart';
+import { folkBg } from '../core/passbg';
 
 const at = (id: string) => document.getElementById(id)!;
 let c: any = null, size = 1, w = 0, h = 0, wired = false;
@@ -19,7 +21,7 @@ export function openVilPass(v: Villager): void {
   at('vpName').textContent = v.name; at('vpPers').textContent = person(v.pers).n; at('vpHearts').replaceChildren(hearts(v.h));
   at('vpSkill').innerHTML = skillBox(mySkill(v), v) || 'Still a secret'; at('vpJob').textContent = v.job ? JOB_NAME[v.job] : 'None yet';
   at('vpHome').textContent = (game.civic.npc || {})[v.id] ? 'Has a house' : 'Needs a house'; at('vpGift').textContent = v.given === dayOf(Date.now()) ? 'Given' : 'Not yet';
-  at('vpPhoto').prepend(PS.r.domElement); w = 0; openModal('mVilPass');
+  setBg(at('vpPhoto'), folkBg(v.id)); at('vpPhoto').prepend(PS.r.domElement); w = 0; openModal('mVilPass');
 }
 /** Each frame it's open. */
 export function renderVilPass(dt: number): void {
