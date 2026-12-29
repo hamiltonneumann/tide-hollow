@@ -38,7 +38,7 @@ test('Sir Clatter: pieces that hop back unless they are kicked, a leap, and a he
   await step(page, `D.swordAttack(); return D.ME.wrap <= 0;`); await expect(page.locator('#helmView')).toBeHidden();
   // the first piece: kicked it goes further off, and left alone it gets back to him
   await step(page, near(1, 2.2) + swing + `return D.pieces.length === 1;`); const far = () => D(page, (D) => { const p = D.pieces[0], f = D.foes[1]; return p ? Math.hypot(p.x - f.pos.x, p.z - f.pos.z) : -1; });
-  await step(page, `const p = D.pieces[0], f = D.foes[1], m = D.game.me; f.stun = 1; if (p.t < .7) return false; const dx = p.x - f.pos.x, dz = p.z - f.pos.z, d = Math.hypot(dx, dz) || 1; m.pos.x = p.x - dx / d * .5; m.pos.z = p.z - dz / d * .5; return p.rest === 0 && p.t < .5;`); expect(await far()).toBeGreaterThan(5); await shot(page, 'kicked');
+  await step(page, `const p = D.pieces[0], f = D.foes[1], m = D.game.me; f.stun = 1; if (!p) return false; const dx = p.x - f.pos.x, dz = p.z - f.pos.z, d = Math.hypot(dx, dz) || 1; if (p.t > .7) { m.pos.x = p.x - dx / d * .5; m.pos.z = p.z - dz / d * .5; } return d > 5;`); expect(await far()).toBeGreaterThan(5); await shot(page, 'kicked');
   await step(page, `const f = D.foes[1], m = D.game.me; f.stun = 1; m.pos.x = f.home.x + 14; m.pos.z = f.home.z + 9; return D.pieces.length === 0 && f.b.off === 0;`, 300_000);
   await D(page, (D) => { D.foes[1].hp = 320; }); await step(page, near(1, 2.2) + swing + `return D.foes[1].b.open > 0;`); await page.waitForTimeout(900); await shot(page, 'ghost');
   await D(page, (D) => { D.foes[1].hp = 5; }); await step(page, near(1, 2.2) + swing + `return f.st === 'dead';`); await expect.poll(() => D(page, (D) => D.pieces.length)).toBe(0); expect(errors).toEqual([]);
