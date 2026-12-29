@@ -69,7 +69,7 @@ test('a Packer carries a bag for you: a bigger one if you give it one, no bigger
   test.setTimeout(900_000);
   const { page, errors } = await player(browser, 'Porter'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
   await D(page, (D) => { const P = D.game.P; D.game.me.pos.x = 0; D.game.me.pos.z = 6; P.gotKit = true; P.inv = P.inv.map(() => null); P.pack = null; P.packInv = null; P.inv[0] = 'camera'; P.inv[1] = 'bigpack'; }); await pet(page, 'packer', 0);
-  const inv = () => D(page, (D) => D.game.P.inv.filter(Boolean).sort().join()), bag = page.locator('#bag .pet .slot'), open = async () => { await page.click('#hud .pb.me'); await page.click('#pPaw'); await expect(page.locator('#ppJob')).toHaveText('Packer'); }, shut = async () => { await page.mouse.click(3, 200); await expect(page.locator('#mPetPass')).toBeHidden(); };
+  const inv = () => D(page, (D) => D.game.P.inv.filter(Boolean).sort().join()), bag = page.locator('#bag .pet .slot'), open = async () => { await page.click('#hud .pb.me'); await page.click('#pPaw'); await expect(page.locator('#ppJob')).toHaveText('Packer'); }, shut = async () => { await page.mouse.click(3, 200); await expect(page.locator('#mPetPass')).toBeHidden(); await page.click('#bBag'); await expect(page.locator('#bag')).toBeVisible(); }; // tapping your picture is a tap outside the bag, which closes it
   // it starts with the little satchel: two more places in your inventory, where things you pick up go once your own are full
   await page.click('#bBag'); await expect(bag).toHaveCount(2); await D(page, (D) => D.takeItem('map')); await expect(bag.first()).toHaveAttribute('data-item', 'map'); await shot(page, 'packer-bag');
   // a Common one can't carry the big backpack, and an Uncommon one can
@@ -82,7 +82,7 @@ test('a Packer carries a bag for you: a bigger one if you give it one, no bigger
   await page.locator('#bag [data-item="bigpack"]').dragTo(bag.nth(1)); await expect(bag).toHaveCount(7);
   // released: what it carried goes to your free places, and the rest onto the ground
   await D(page, (D) => { const P = D.game.P, n = P.inv.length - 20; P.inv[n + 3] = 'sword'; P.inv[n + 5] = 'bow'; }); const had = await inv(); expect(had).toBe('bow,camera,map,sword');
-  await open(); await page.locator('#ppFree').hover(); await page.mouse.down(); await expect(page.locator('#mPetPass')).toBeHidden({ timeout: 30_000 }); await page.mouse.up(); await expect(bag).toHaveCount(0);
+  await open(); await page.locator('#ppFree').hover(); await page.mouse.down(); await expect(page.locator('#mPetPass')).toBeHidden({ timeout: 30_000 }); await page.mouse.up(); await page.click('#bBag'); await expect(page.locator('#bag')).toBeVisible(); await expect(bag).toHaveCount(0);
   await expect.poll(() => D(page, (D) => [...D.game.P.inv.filter(Boolean), ...D.game.drops.map((d: any) => d.k)].sort().join()), { timeout: 30_000 }).toBe('bigpack,bow,camera,map,sword'); expect(await D(page, (D) => D.game.P.inv.filter(Boolean).length)).toBe(2);
   expect(errors).toEqual([]);
 });
