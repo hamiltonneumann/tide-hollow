@@ -8,7 +8,7 @@ test('what you drop when knocked out waits for you, until you are knocked out ag
   const { page, ctx, errors } = await player(browser, 'Dropsy'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
   await publish('e2elost', camp('Lost Cove')); await callTrip(page, 'e2elost'); await landed(page, 'Lost Cove');
   await D(page, (D) => { for (const f of D.foes) f.o.see = 0; });
-  const down = (x: number, xp: number, coins: number) => D(page, (D, [x, xp, coins]) => { const P = D.game.P, m = D.game.me; P.tr = {}; P.xp = xp; P.coins = coins; m.pos.x = x; m.pos.z = -8; D.ME.stun = 0; D.ME.roll = 0; D.hurtMe(500, 1, 0); return { xp: P.xp, coins: P.coins, lost: P.lost && [P.lost.xp, P.lost.coins, Math.round(P.lost.x)], ko: D.ME.ko > 0 }; }, [x, xp, coins]);
+  const down = (x: number, xp: number, coins: number) => D(page, (D, [x, xp, coins]) => { const P = D.game.P, m = D.game.me; P.tr = {}; P.xp = xp; P.coins = coins; m.pos.x = x; m.pos.z = -8; D.ME.stun = 0; D.hurtMe(500, 1, 0); return { xp: P.xp, coins: P.coins, lost: P.lost && [P.lost.xp, P.lost.coins, Math.round(P.lost.x)], ko: D.ME.ko > 0 }; }, [x, xp, coins]);
   const drawn = () => D(page, (D) => D.lostSeen());
 
   expect(await down(8, 40, 101)).toEqual({ xp: 0, coins: 51, lost: [20, 50, 8], ko: true });

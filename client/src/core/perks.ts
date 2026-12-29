@@ -7,7 +7,7 @@ const per = (v: [number, number, number], say: (n: number) => string): Pick<Perk
 export const PERKS: Perk[] = [
   { k: 'hp', n: 'Second wind', ...per([.25, .4, .6], v => `Survive one knockout per fight, with ${pct(v)} health`) },
   { k: 'str', n: 'Heavy finish', ...per([1.2, 1.6, 2], v => `Your third swing knocks enemies down for ${v} seconds`) },
-  { k: 'dex', n: 'Dodge roll', ...per([25, 18, 12], v => `Roll clean through an attack for ${v} energy`) },
+  { k: 'dex', n: 'Quick feet', ...per([.1, .15, .2], v => `Run ${pct(v)} faster with a weapon out`) },
   { k: 'acc', n: 'First strike', ...per([1.75, 2.25, 2.75], v => `Your first hit on an enemy does ${v} times the damage`) },
   { k: 'luck', n: 'Lucky find', ...per([.15, .25, .35], v => `${pct(v)} of enemies you beat drop a treasure`) },
 ];
