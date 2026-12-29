@@ -43,6 +43,8 @@ import { makeMe, jump } from '../entities/player';
 import { startPlacing, cancelPlacing } from '../world/signs';
 import { INAME } from './icons';
 import { combat, healMe } from '../entities/combat';
+import { levelStripes } from '../core/stripes';
+import { newStripes } from '../save/stripes';
 import { levelUpShow, opensBetween } from './levelup';
 import { ITEM_ID } from '../entities/actions';
 import { digsLeft } from '../entities/fetch';
@@ -52,7 +54,7 @@ import { dropFruit } from '../entities/fruit';
 
 /* ---------- inventory ---------- */
 export function gainXP(n: number){const had=bestLv(),was=shownLv(game.P.level);game.P.xp+=n;let up=0;while(game.P.xp>=need(game.P.level)){game.P.xp-=need(game.P.level);game.P.level++;tally('levels');up++}NET.stats();
- if(up){{const hurt=combat.ME.ko<=0&&(game.P.hp??1e9)<(game.P.hpMax||100);if(hurt)healMe(1e4);levelUpShow(rewardsBetween(had,bestLv()),opensBetween(was,shownLv(game.P.level)))}puff(game.me!.pos.x,game.me!.pos.z,'#ffc93c',20);if(game.me){flashChar(game.me.c,'#4a9bff',3,.09,.09);shimmer(()=>game.me?game.me.pos:null)}save('level up',true);renderHUD()}
+ if(up){{const hurt=combat.ME.ko<=0&&(game.P.hp??1e9)<(game.P.hpMax||100);if(hurt)healMe(1e4);levelUpShow(rewardsBetween(had,bestLv()),opensBetween(was,shownLv(game.P.level),had));newStripes(levelStripes(had,bestLv()))}puff(game.me!.pos.x,game.me!.pos.z,'#ffc93c',20);if(game.me){flashChar(game.me.c,'#4a9bff',3,.09,.09);shimmer(()=>game.me?game.me.pos:null)}save('level up',true);renderHUD()}
  else{renderMyBars();store.set('th_player',game.P)}}
 export let bagOpen=false,emOpen=false;
 /** Backpacks come in several sizes (core/packs.ts). Worn, P.pack names which one. */

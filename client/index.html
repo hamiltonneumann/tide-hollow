@@ -258,6 +258,7 @@ textarea{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background
 .pal3{position:relative;overflow:visible!important;display:flex;height:54px;border:3px solid var(--ink);border-radius:14px;overflow:hidden;padding:0;background:#fff}
 .pal3 i{flex:1;pointer-events:none}.pal3 i:first-child{border-radius:10px 0 0 10px}.pal3 i:last-child{border-radius:0 10px 10px 0}.pal3 i+i{border-left:2px solid rgba(58,35,66,.25)}
 .pal3.on{box-shadow:0 0 0 3px #fff,0 0 0 6px #4d9bff}
+.pal3[data-lock] i{filter:grayscale(.3);opacity:.5}.pal3 .plk{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}.pal3 .plk svg{width:26px;height:26px}html:has(#custom:not(.hide)) #toasts{z-index:15}
 .ccell.lock.pal3{aspect-ratio:auto;height:54px;min-height:0}
 .cnote{margin:10px 2px 0;font-size:14px;font-weight:600;opacity:.65}
 .crow{margin:6px 0 10px}
@@ -645,7 +646,7 @@ html.short .modal .card#rwCard{gap:9px;padding:10px 14px 12px}@media (max-width:
       <button id="cJoin" class="btn leaf" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/></svg>Join a friend</button>
     </div>
   </div>
-  <div id="ver">v0.158.0</div>
+  <div id="ver">v0.159.0</div>
   <div id="logo"><h1>Tidehollow</h1></div>
   <button id="bMe" class="hide" type="button" aria-label="Your account"><img id="meFace" alt=""><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8.5" r="4.5"/><path d="M3.5 21.5a8.5 7.5 0 0 1 17 0z"/></svg><span id="meName"></span></button>
   <nav id="signs" aria-label="Main menu">
