@@ -37,9 +37,9 @@ export function stride(v: number, leg: number): { down: number; swing: number; l
 
 export const SWIM = {
   /** Metres a second. */
-  speed: 1.65,
+  speed: 1.98,
   /** Energy a second while swimming, swimming fast (Shift), and treading water. A full bar is 100. */
-  cost: 4, fast: 9, tread: 2,
+  cost: 4, fast: 9, tread: 1,
   /** Below this much energy you're told to head for shore. */
   warn: 35,
   /** Seconds you can keep your head up with no energy left. */

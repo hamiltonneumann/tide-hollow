@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { setGrid, landY, G, FN, FW, GS } from '../src/world/terrain';
 import { GN, GO } from '../src/world/ground';
 import { AREA } from '../src/area/state';
-import { climb, dropped, fallHurts, wall, FALL } from '../src/area/walk';
+import { climb, dropped, fallHurts, wall, CLIMB, FALL } from '../src/area/walk';
 import { coast, landlocked, levelWater, startDoc, tidyDoc, unpackHeights } from '../src/area/doc';
 
 const DT = 1 / 60;
@@ -63,6 +63,7 @@ describe('falling', () => {
     expect(hit).toBeGreaterThan(1); expect(fallHurts(hit)).toBe(0);
   });
   it('does not count being moved somewhere else', () => { const m = body(8); step(m, 0); m.pos.x = -20; m.by = 0; expect(step(m, 0)).toBe(0); expect(m.jy).toBe(0); });
+  it('takes far less energy to hang on than to climb', () => { expect(CLIMB.hang).toBeLessThanOrEqual(CLIMB.cost / 4); });
   it('costs more the further you fall', () => { expect(fallHurts(5)).toBe(0); expect(fallHurts(8)).toBeGreaterThan(.1); expect(fallHurts(12)).toBeLessThan(.6); expect(fallHurts(25)).toBe(1); });
 });
 
