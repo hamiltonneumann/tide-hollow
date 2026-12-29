@@ -63,6 +63,10 @@ test('a store sells out until tomorrow, celebrates each deal, and buys what you 
   await shop.locator('[data-close]').click(); await game((g) => { g.P.inv.fill(null); g.P.inv.fill('arrows', 0, 3); g.P.shot = 3; g.P.coins = 0; }); await open(); await shop.getByRole('button', { name: 'Sell', exact: true }).click(); await tile('Arrows').click();
   await big.getByRole('button', { name: 'One more Arrows' }).click(); await expect(big.locator('.btn')).toContainText('4'); await big.getByRole('button', { name: 'One more Arrows' }).click(); await expect(big.locator('.btn')).toContainText('5'); await big.locator('.btn').click({ delay: 1100 });
   await expect.poll(() => game((g) => [g.P.coins, g.P.inv.includes('arrows'), g.P.shot].join())).toBe('5,false,0'); await expect(shop.locator('.chr')).toHaveCount(0);
+  // and when buying: as many as are left today, unless you can't pay for them or have no room
+  await game((g) => { g.P.coins = 100; }); await shop.getByRole('button', { name: 'Buy', exact: true }).click(); await tile('Treasure shovel').click(); const more = big.getByRole('button', { name: 'One more Treasure shovel' });
+  await expect(big).toContainText('1 of 3 left today'); await more.click(); await more.click(); await expect(big).toContainText('3 of 3 left today'); await expect(more).toBeDisabled(); await expect(big.locator('.btn')).toContainText('90'); await shot('buy-many');
+  await big.getByRole('button', { name: 'One less Treasure shovel' }).click(); await hold(); await expect(shop.locator('.got')).toContainText('Treasure shovel ×2'); await shop.locator('.got').click(); await expect.poll(purse).toBe(40); expect(await game((g) => g.P.inv.filter((k: string) => k === 'spade').length)).toBe(2); await expect(big).toContainText('1 left today');
   await shop.locator('[data-close]').click();
 
   // a cook: five loaves a day

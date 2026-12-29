@@ -70,6 +70,8 @@ export const petSize=()=>packer()?slotsOf(bagOn({j:'packer',b:game.P.petBag||und
 export const slotOpen=(i: number)=>i<POCKETS+packSize()||(i>=INV_N&&i<INV_N+petSize());
 /** Everything you're carrying: pockets, then backpack. */
 export const bagOf=(): (string|null)[]=>[...game.P.inv,...(game.P.packInv||[])];
+/** How many more things fit in your bag. */
+export const freeSlots=()=>game.P.inv.filter((k,i)=>!k&&slotOpen(i)).length;
 export function freeSlot(){for(let i=0;i<INV_ALL;i++)if(slotOpen(i)&&!game.P.inv[i])return i;return-1}
 /* the inventory button shows what you're holding, else your backpack, else nothing (an empty dashed box) */
 /* new items (hamilton): a dot on the inventory button, and on the item itself while the inventory is open; seen once you close it, tap it or hold it */
