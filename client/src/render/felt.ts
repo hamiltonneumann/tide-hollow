@@ -1,4 +1,5 @@
 /* The felted wool look of the island (phase 2 split from main.ts, code moved verbatim). */
+import { PAINT } from '../core/look';
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { feltCanvas, clearGroup } from './materials';
@@ -17,7 +18,7 @@ import { makeGrid, makeTerrain, buildDock, polar, tree, palm } from '../world/gr
 /* ---------- felted wool world (island only; characters stay plain) ---------- */
 export const FM: Record<string, any>={};
 // tm() materials are shared with characters, so felt goes on clones (one per colour and texture scale)
-export function feltMat(m: any,rad: number){if(!m||!m.isMeshToonMaterial||m.map)return m;game.FELT=game.FELT||feltCanvas();const rep=Math.round(Math.max(1,Math.min(90,rad*1.4))),k=m.uuid+'|'+rep;if(FM[k])return FM[k];
+export function feltMat(m: any,rad: number){if(PAINT)return m;if(!m||!m.isMeshToonMaterial||m.map)return m;game.FELT=game.FELT||feltCanvas();const rep=Math.round(Math.max(1,Math.min(90,rad*1.4))),k=m.uuid+'|'+rep;if(FM[k])return FM[k];
  const n=m.clone(),t=new THREE.CanvasTexture(game.FELT);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rep,rep);t.anisotropy=8;n.map=t;n.bumpMap=t;n.bumpScale=.03;n.color.offsetHSL(0,-.06,-.02);return FM[k]=n}
 export function feltify(root: THREE.Object3D){root.updateMatrixWorld(true);const sc=new THREE.Vector3();root.traverse((o: any)=>{if(!o.isMesh||o.userData.noFelt)return;o.geometry.computeBoundingSphere();o.getWorldScale(sc);
  const rad=o.geometry.boundingSphere.radius*Math.max(sc.x,sc.y,sc.z);o.material=Array.isArray(o.material)?o.material.map((m: any,i: number)=>o.userData.keep===i?m:feltMat(m,rad)):feltMat(o.material,rad)})}

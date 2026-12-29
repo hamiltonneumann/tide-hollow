@@ -1,4 +1,5 @@
 /* Time of day and weather in the sky (phase 2 split from main.ts, code moved verbatim): the host's clock, sky colour, rain, rainbows and clouds. */
+import { PAINT } from '../core/look';
 import { MORNING, sunTurn } from './crew';
 import * as THREE from 'three';
 import { scene, cam, hemi, sun, lamp } from '../render/scene';
@@ -15,13 +16,14 @@ import { water } from './island';
 import { WXCS, WXU } from './grid';
 import { AREA } from '../area/state';
 import { nightTick, NIGHT } from '../render/night';
+import { graded } from '../render/stage';
 import { olNight } from '../render/materials';
 import { view } from '../camera/view';
 
 /* ---------- time of day: follows the host's clock ---------- */
 const DUSKW=new THREE.Color('#8f7fe0');
 export const TOD: {shift:number,n:number,last:string,hr?:number}={shift:0,n:0,last:''},C3=(c: string | number | THREE.Color | undefined)=>new THREE.Color(c),tmpC=new THREE.Color();
-export const SKY=[C3('#86d8f2'),C3('#0c1433'),C3('#ff8f78')],WAT=[C3('#36b8c9'),C3('#0e3556')],HSK=[C3('#f6ecdc'),C3('#6f86d8')],HGR=[C3('#5fa4b6'),C3('#152842')],SUNC=[C3('#fff0d0'),C3('#aebfff'),C3('#ffb070')];
+export const SKY=[C3(PAINT?'#b4d8f0':'#86d8f2'),C3('#0c1433'),C3('#ff8f78')],WAT=[C3(PAINT?'#4a86de':'#36b8c9'),C3('#0e3556')],HSK=[C3(PAINT?'#eef1e8':'#f6ecdc'),C3('#6f86d8')],HGR=[C3(PAINT?'#5f86b6':'#5fa4b6'),C3('#152842')],SUNC=[C3('#fff0d0'),C3('#aebfff'),C3('#ffb070')];
 export const sky=new THREE.Group();
 scene.add(sky);
 export const stars=(()=>{const n=500,a=new Float32Array(n*3);for(let i=0;i<n;i++){const u=Math.random()*6.28,v=Math.random()*.9+.05,r=150;a[i*3]=Math.cos(u)*Math.cos(v)*r;a[i*3+1]=Math.sin(v)*r;a[i*3+2]=Math.sin(u)*Math.cos(v)*r}
@@ -35,8 +37,8 @@ export const dusk=(()=>{const u={uA:{value:0},uTop:{value:new THREE.Color()},uHo
  fragmentShader:`varying vec3 vD;uniform float uA;uniform vec3 uTop,uHor,uSun;void main(){vec3 d=normalize(vD),s=normalize(uSun);float y=max(0.,d.y),near=.5+.5*dot(normalize(d.xz+1e-4),normalize(s.xz));
  vec3 c=mix(uHor,mix(uHor,vec3(1.,.76,.38),.75),near*near*smoothstep(-.02,.06,d.y));c=mix(c,vec3(1.,.55,.62),smoothstep(.06,.26,y)*.85);c=mix(c,uTop,smoothstep(.2,.75,y));
  for(int i=0;i<3;i++){float f=float(i),b=smoothstep(.035,.0,abs(y-(.13+f*.075)-.018*sin(atan(d.z,d.x)*(5.+f*2.)+f*2.)));c=mix(c,vec3(1.,.83,.72),b*.28);}
- float q=dot(d,s);c+=vec3(1.,.62,.28)*pow(max(0.,q),14.)*.38;c=mix(c,vec3(1.,.95,.76),smoothstep(.9962,.997,q));gl_FragColor=vec4(c,uA);}`}));
- m.renderOrder=-20;m.frustumCulled=false;m.visible=false;sky.add(m);return m})();
+ float q=dot(d,s);c+=vec3(1.,.62,.28)*pow(max(0.,q),14.)*.38;c=mix(c,vec3(1.,.95,.76),smoothstep(.9962,.997,q));${PAINT?`c=${graded('c')};`:''}gl_FragColor=vec4(c,uA);}`}));
+ m.renderOrder=PAINT?-29:-20;m.frustumCulled=false;m.visible=false;sky.add(m);return m})();
 export function hostMinutes(){if(game.mode==='title')return MORNING;if(AREA.lit)return 660;if(AREA.on&&AREA.doc&&AREA.doc.time>=0)return AREA.doc.time;/* an area can stop the clock */const tzo=NET.on&&NET.tzo!=null?NET.tzo:-new Date().getTimezoneOffset();return((Date.now()/60000+tzo+TOD.shift*60)%1440+1440)%1440}
 /* paint the page behind the game (status bar, toolbars, rotation edges) the sky colour so no light-blue bars show */
 export let skyHex='';
@@ -73,7 +75,7 @@ export function wxTick(dt: number){if(game.mode==='title'||!game.island){if(wxRa
  /* rainbow, across from the afternoon sun, only by day */
  const ba=inside?0:K.b*day;wxBow.visible=ba>.02;if(wxBow.visible){wxBow.material.uniforms.uA.value=ba;wxBow.position.set(cam.position.x+18,-24,cam.position.z-125);wxBow.rotation.set(0,0,0)}
  /* clouds drift slowly; overcast fills the sky and greys them */
- wxClouds.visible=!inside&&!view.maker;/* they'd drift between the maker's camera and the ground */wxClouds.position.y=AREA.on?14:0;/* clear of the peaks */for(const q of wxClouds.children){q.position.x+=q.userData.sp*dt*(1+K.s*2);const mx=AREA.on&&GN>ISLE_N?cam.position.x:0;if(q.position.x>mx+80)q.position.x-=160;else if(mx&&q.position.x<mx-80)q.position.x+=160;if(mx){if(q.position.z>cam.position.z+80)q.position.z-=160;else if(q.position.z<cam.position.z-80)q.position.z+=160}/* in a big area they keep you company */const show=q.userData.i<3+K.c*11;q.visible=show}
+ wxClouds.visible=!inside&&!view.maker&&!PAINT;/* they'd drift between the maker's camera and the ground */wxClouds.position.y=AREA.on?14:0;/* clear of the peaks */for(const q of wxClouds.children){q.position.x+=q.userData.sp*dt*(1+K.s*2);const mx=AREA.on&&GN>ISLE_N?cam.position.x:0;if(q.position.x>mx+80)q.position.x-=160;else if(mx&&q.position.x<mx-80)q.position.x+=160;if(mx){if(q.position.z>cam.position.z+80)q.position.z-=160;else if(q.position.z<cam.position.z-80)q.position.z+=160}/* in a big area they keep you company */const show=q.userData.i<3+K.c*11;q.visible=show}
  {let j=0;for(const q of wxClouds.children){if(!q.visible||j>=8)continue;const v=WXCS[j++];v.set(q.position.x+6,q.position.z+4,8+q.children.length*1.6)}for(;j<8;j++)WXCS[j].set(0,0,.001);if(WXU)WXU.uCK.value=inside?0:(.13+WX.k.c*.12)*(1-(TOD.n||0))*(1-WX.k.r*.6)}/* softer when it's all overcast (no sun to cast them) */
  wxClouds.userData.m.color.setRGB(1,1,1).lerp(WXC.cl,K.c*.5+K.s*.3).multiplyScalar(lerp(1,.35,TOD.n||0));
  /* storms: now and then the sky flashes, and thunder rolls a moment later */
@@ -86,8 +88,8 @@ export function updateTOD(){const hr=hostMinutes()/60;
  const d=hr>=17.5&&hr<21?Math.sin(clamp((hr-17.5)/3.5,0,1)*Math.PI):hr>=5&&hr<8?Math.sin(clamp((hr-5)/3,0,1)*Math.PI)*.8:0;// sunrise and sunset glow
  tmpC.copy(SKY[0]).lerp(SKY[1],n).lerp(SKY[2],d*.76);(scene.background as THREE.Color).copy(tmpC);(scene.fog as THREE.Fog).color.copy(tmpC);skyPaint(tmpC);
  water.material.color.copy(WAT[0]).lerp(WAT[1],n).lerp(DUSKW,d*.3);nightTick(n);olNight(n);NIGHT.uNight.value=n;NIGHT.uGlow.value=AREA.on&&AREA.doc&&AREA.doc.glow?n:0;
- hemi.color.copy(HSK[0]).lerp(HSK[1],n);hemi.groundColor.copy(HGR[0]).lerp(HGR[1],n);hemi.intensity=lerp(.6,.2,n)+d*.04;
- sun.color.copy(SUNC[0]).lerp(SUNC[1],n).lerp(SUNC[2],d*.7);sun.intensity=lerp(.62,.12,n);
+ hemi.color.copy(HSK[0]).lerp(HSK[1],n);hemi.groundColor.copy(HGR[0]).lerp(HGR[1],n);hemi.intensity=lerp(PAINT?.88:.6,.2,n)+d*.04;
+ sun.color.copy(SUNC[0]).lerp(SUNC[1],n).lerp(SUNC[2],d*.7);sun.intensity=lerp(PAINT?.36:.62,.12,n);
  {const K=WX.k;tmpC.lerp(WXC.gy,K.c*.45+K.s*.25);tmpC.lerp(WXC.fog,K.f*.55*(1-n));if(WX.flash>0)tmpC.lerp(WXC.w,WX.flash*.5);(scene.background as THREE.Color).copy(tmpC);skyPaint(tmpC);(scene.fog as THREE.Fog).color.copy(tmpC);/* weather on top of the hour */
   sun.intensity*=1-K.c*.62-K.s*.2;hemi.intensity*=1-K.c*.18-K.s*.12+WX.flash*.9;hemi.color.lerp(WXC.gy,K.c*.35);{const z=view.maker?4:1;/* building: see it all */(scene.fog as THREE.Fog).near=lerp(70,4,K.f)*z;(scene.fog as THREE.Fog).far=(lerp(170,34,K.f)-K.r*45)*z}stars.material.opacity=n*(1-K.c);}
  {const k=clamp(d*1.7,0,1)*(1-WX.k.c*.85)*(1-WX.k.f),u=dusk.material.uniforms;dusk.visible=k>.01&&!game.indoor;if(dusk.visible){const am=hr<12,e=am?(hr-5)/3:(21-hr)/3.5,a=am?.5:2.6;u.uA.value=k;u.uHor.value.copy(tmpC);u.uTop.value.copy(SKY[0]).lerp(SKY[1],Math.min(1,n*.9+.12));u.uSun.value.set(Math.cos(a),-.06+e*.34,-Math.sin(a))}}

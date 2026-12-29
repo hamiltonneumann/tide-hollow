@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PACKS } from '../src/core/packs';
-import { BOARD, freeStall, tidyStalls, trade, bagOn, BITE, can, canCarry, CLUTCH, DIGS, does, DUG, dugUp, FAV, fed, HEAL, herd, jobOf, petMax, nextTrip, petName, RARE_ODDS, rareOf, scareAt, SPADE_P, SPECIES, tidyMet, tidyPet, TRIPS, TRUST, wildHere } from '../src/core/wild';
+import { BOARD, freeStall, tidyStalls, trade, bagOn, BITE, can, canCarry, CLUTCH, DIGS, does, DUG, dugUp, EAT, FAV, fed, GLAD, HEAL, herd, jobOf, mealAt, petMax, nextTrip, petName, RARE_ODDS, rareOf, scareAt, SPADE_P, SPECIES, tidyMet, tidyPet, TRIPS, TRUST, wildHere } from '../src/core/wild';
 import { FIND_BY, findPrice } from '../src/core/finds';
 import { forSale, newWork } from '../src/area/jobs';
 
@@ -16,6 +16,7 @@ describe('wild animals', () => {
   it('need two of their favourite, or three of the other', () => {
     for (const s of SPECIES) { const other = s.fav === 'fish' ? 'fruit' : 'fish'; expect(fed(fed(0, s, s.fav), s, s.fav)).toBe(TRUST); expect(fed(fed(0, s, other), s, other)).toBe(TRUST - 1); expect(fed(0, s, s.fav)).toBe(FAV); }
   });
+  it('finish a bite, then their hearts fill in, before they take another', () => { expect([EAT + GLAD, GLAD + 1, GLAD, .01, 0].map(mealAt)).toEqual(['catch', 'chew', 'glad', 'glad', 'done']); });
   it('get used to you', () => { expect(scareAt(1)).toBeLessThan(scareAt(0)); expect(scareAt(TRUST)).toBeLessThan(1); });
 });
 describe('a companion', () => {

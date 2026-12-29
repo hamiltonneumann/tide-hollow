@@ -11,7 +11,8 @@ describe('trees', () => {
       expect(n(m.far.leaves)).toBeLessThan(n(m.near.leaves) / 2);
       m.near.leaves.computeBoundingBox();
       const top = m.near.leaves.boundingBox!.max.y;
-      expect(top).toBeGreaterThan(3); expect(top).toBeLessThan(6);
+      expect(top).toBeGreaterThan(3); expect(top).toBeLessThan(k === PINE ? 8 : 6); // pines tower over the rest
+      expect(n(m.near.leaves)).toBeLessThan(7000); expect(n(m.far.leaves)).toBeLessThan(1500); // ragged leaves add up on a phone
       if (k !== PINE) { expect(m.fruit.y).toBeGreaterThan(.5); expect(m.fruit.y).toBeLessThan(top); } // pines never bear fruit
     });
   });

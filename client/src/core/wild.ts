@@ -12,6 +12,14 @@ export const TRUST = 3, FAV = 2, OTHER = 1;
  *  shortens that by `less`. Hold out food and stand still, and one within `smell` comes over by itself. */
 export const SHY = { fast: 3.7, far: 5.5, less: 1.6, smell: 9, notice: 7.5 };
 
+/** A bite to eat (hamilton 2026-12-29): the seconds from your throw until it has finished, then the seconds its new hearts take to fill in.
+ *  It takes nothing else until both are over. */
+export const EAT = 2.3, GLAD = 1.1;
+/** What a hungry animal does with the seconds it has left of that. */
+export const mealAt = (t: number): 'catch' | 'chew' | 'glad' | 'done' => t <= 0 ? 'done' : t <= GLAD ? 'glad' : t < GLAD + 1.8 ? 'chew' : 'catch';
+/** With a wild animal this close, or one on its way over, the fruit in your hand is for it: you don't eat it yourself. */
+export const SAVE = 5;
+
 export type Food = 'fruit' | 'fish';
 export type Kind = 'fox' | 'raccoon' | 'fawn' | 'hedgehog' | 'turtle' | 'otter';
 export interface Species {
