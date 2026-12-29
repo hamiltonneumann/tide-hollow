@@ -128,7 +128,7 @@ export function lantern(): THREE.Group {
     for (const e of [-1, 1]) cyl(s, Y, 0, 0, e * r * .82, r * .52, r * .52, .12).rotation.x = PI / 2; cone(s, Y, 0, r + .12, 0, .13, .4, 8).rotation.x = -.45; cyl(s, '#5a3446', 0, -r - .05, 0, .06, .07, .12); cone(s, R, 0, -r - .28, 0, .09, .4, 8, false);
     if (i === 4) for (let k = -1; k <= 1; k++) { const q = cone(s, k ? O : Y, k * .16, .05, -.85, .15, .85, 8); q.rotation.x = -PI / 2; q.rotation.z = -k * .45; }
   }
-  const fl = G(b, 0, -.3, 1.3, 'flame'); [['#ff7a2e', .5, 2.2], ['#ffb43c', .36, 1.7], ['#fff0a8', .2, 1.2]].forEach(([c, r, h], i) => { const q = cone(fl, '#fff', 0, -i * .01, (h as number) / 2 + i * .02, r as number, h as number, 14, false); q.material = glow(c as string); q.rotation.x = -PI / 2; });
+  const fl = G(b, 0, -.3, 1.3, 'flame'); [['#ff7a2e', .52, 1.5], ['#ffb43c', .36, 1.9], ['#fff0a8', .2, 2.2]].forEach(([c, r, h], i) => { const q = cone(fl, '#fff', 0, -i * .01, (h as number) / 2 + i * .02, r as number, h as number, 14, false); q.material = glow(c as string); q.rotation.x = -PI / 2; });
   const soft = G(b, 0, -.06, -.66, 'soft'); ball(soft, PINK, 0, 0, 0, .46, .42, .3); return g;
 }
 
@@ -141,6 +141,6 @@ export function inkbeard(): THREE.Group {
   for (let i = 0; i < 7; i++) { const a = (i - 3) * .3, x = sin(a), z = cos(a), c = i % 2 ? D : C; tube(hd, c, [[x, .84, z * .9], [x * 1.12, .55, z * 1.08], [x * 1.2, .25, z * 1.18], [x * 1.15 + (i % 2 ? .12 : -.12), .02, z * 1.35]], .12); }
   const hat = G(hd, 0, 2.42, .05, 'hat'); hat.rotation.x = -.08; ball(hat, H, 0, 0, 0, 1.25, .13, .95); ball(hat, H, 0, .32, -.05, .72, .5, .62); for (const e of [-1, 1]) ball(hat, H, e * .72, .22, .1, .55, .3, .68).rotation.z = e * .6; ball(hat, H, 0, .38, .62, .78, .46, .12).rotation.x = -.18;
   ball(hat, '#fffaf0', 0, .45, .74, .2, .19, .06, false); ball(hat, '#fffaf0', 0, .3, .76, .12, .08, .05, false); for (const e of [-1, 1]) ball(hat, INK, e * .075, .45, .79, .05, .06, .03, false); tube(hat, '#ffc93c', [[-.78, .32, .62], [0, .82, .66], [.78, .32, .62]], .04, false);
-  ROUND.forEach(([x, z], i) => { const p = G(g, x, 0, z, 'u' + i); ball(p, K, 0, .02, 0, .62, .1, .62, false); let j: THREE.Object3D = p; for (let k = 0; k < 6; k++) { const r = .32 - k * .04; j = G(j, 0, k ? .5 : 0, 0, 'u' + i + '_' + k); ball(j, C, 0, .25, 0, r, .36, r); for (const e of [-1, 1]) for (const y of [.12, .38]) ball(j, P, e * .09 * (1 - k * .1), y, r * .9, .075 - k * .007, .08 - k * .007, .04, false); } });
+  ROUND.forEach(([x, z], i) => { const p = G(g, x, 0, z, 'u' + i); ball(b, K, x, .02, z + .3, .62, .1, .62, false); let j: THREE.Object3D = p; for (let k = 0; k < 6; k++) { const r = .32 - k * .04; j = G(j, 0, k ? .5 : 0, 0, 'u' + i + '_' + k); ball(j, C, 0, .25, 0, r, .36, r); for (const e of [-1, 1]) for (const y of [.12, .38]) ball(j, P, e * .09 * (1 - k * .1), y, r * .9, .075 - k * .007, .08 - k * .007, .04, false); } });
   const soft = G(hd, 0, 2.55, .1, 'soft'); ball(soft, PINK, 0, 0, 0, .72, .28, .66); return g;
 }

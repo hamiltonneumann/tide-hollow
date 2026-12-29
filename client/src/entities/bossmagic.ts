@@ -3,7 +3,7 @@
 // them against themselves.
 import * as THREE from 'three';
 import { game } from '../core/state';
-import { BEASTS, LAMP, QUEEN, TIDE, stageOf } from '../core/beasts';
+import { BEASTS, LAMP, QUEEN, TAKE, TIDE, stageOf } from '../core/beasts';
 import { clamp } from '../core/util';
 import { scene } from '../render/scene';
 import { addOutline, SPH, tm } from '../render/materials';

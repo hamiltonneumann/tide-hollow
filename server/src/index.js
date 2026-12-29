@@ -991,7 +991,7 @@ export class Atlas extends DurableObject {
    *  After that one that isn't published stays that way. The maker's own
    *  changes stay, a draft with unpublished work stays a draft, and each one as it was, draft and published, is kept as an earlier version. */
   async creatures() {
-    const st = this.ctx.storage, KEY = 'up:creatures4'; if (this.upToDate || (this.upToDate = await st.get(KEY))) return;
+    const st = this.ctx.storage, KEY = 'up:creatures5'; if (this.upToDate || (this.upToDate = await st.get(KEY))) return;
     const first = !(await st.get('up:creatures')), heads = [...(await st.list({ prefix: 'a:' })).values()].sort((x, y) => y.at - x.at), put = {}, log = [], mine = [];
     for (const a of heads) { const doc = await st.get('d:' + a.id), w = doc && madeFrom(doc); if (w) mine.push({ a, w, doc }); }
     const gone = [...(await st.list({ prefix: 't:' })).values()].map(t => t.doc && madeFrom(t.doc)?.k);
@@ -1024,7 +1024,7 @@ export class Atlas extends DurableObject {
       }
       return ok(up.map(a => ({ id: a.id, name: a.pub.name, blurb: a.pub.blurb, lv: a.pub.lv, k: a.pub.k })));
     }
-    if (op === 'creatures') return ok((await st.get('up:creatures4'))?.log || []);
+    if (op === 'creatures') return ok((await st.get('up:creatures5'))?.log || []);
     if (op === 'list') return ok(await all());
     // builds the maker saved to place again, in any area
     if (op === 'builds') return ok([...(await st.list({ prefix: 'b:' })).values()].sort((x, y) => y.at - x.at));

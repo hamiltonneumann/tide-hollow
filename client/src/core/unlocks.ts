@@ -20,10 +20,11 @@ export const PLACE_NAME: Record<Place, string> = { shop: 'Merchant\'s shop', she
 const isPlace = (k: unknown): k is Place => typeof k === 'string' && Object.hasOwn(NEEDS, k);
 
 /* ---------- world bosses ---------- */
-/** The five that rule the ready-made worlds go by their name, the two creatures by their kind. */
+/** The five that rule the ready-made worlds go by their name, the creatures by their kind. */
 export const BOSSES: { k: string; n: string; beast?: true }[] = [
   { k: 'takeda', n: 'Shogun Takeda' }, { k: 'blackfin', n: 'Captain Blackfin' }, { k: 'king', n: 'The Black King' }, { k: 'diablo', n: 'El Diablo' }, { k: 'saltbeard', n: 'Old Saltbeard' },
   { k: 'silkmaw', n: 'Queen Silkmaw', beast: true }, { k: 'hollow', n: 'The Hollow', beast: true },
+  { k: 'lantern', n: 'The Lantern Dragon', beast: true }, { k: 'inkbeard', n: 'Old Inkbeard', beast: true }, { k: 'knotroot', n: 'Knotroot', beast: true }, { k: 'marktwo', n: 'Queen Mark Two', beast: true },
 ];
 /** Which world boss this enemy is, if it's one. */
 export const bossOf = (name: string | undefined, beast?: string) => BOSSES.find(b => b.beast ? b.k === beast : !beast && b.n === name);

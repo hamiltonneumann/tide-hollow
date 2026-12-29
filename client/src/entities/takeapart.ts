@@ -47,7 +47,7 @@ function dropPit(p: Pit): void { scene.remove(p.g); pits.splice(pits.indexOf(p),
 export function layPits(f: Foe): void { if (!f.b || !TAKE[f.b.k]?.pool) return; for (let i = 0; i < PIT.start; i++) { const a = i * 1.7 + f.i, r = 3.4 + i * .8; addPit(f, i + 1, f.home.x + sin(a) * r, f.home.z + cos(a) * r, 0); } }
 const inPit = (f: Foe, x: number, z: number) => pits.find(p => p.f === f && Math.hypot(p.x - x, p.z - z) < PIT.wide);
 /** When fire or a wire can hurt you again. */
-let burnt = 0;
+let burnt = 0, told = 0;
 function pitTick(dt: number): void {
   const me = game.me, ME = combat.ME; ME.sand = Math.max(0, ME.sand - dt); ME.honey = Math.max(0, ME.honey - dt); ME.oil = Math.max(0, ME.oil - dt);
   const now = performance.now(), live = game.T % (HAZARD.live + HAZARD.dark);
@@ -56,9 +56,9 @@ function pitTick(dt: number): void {
     const hot = p.k === 'fire' || p.k === 'wire', on = p.k === 'fire' || (live + p.id * .9) % (HAZARD.live + HAZARD.dark) < HAZARD.live; if (hot) { const top = p.g.getObjectByName('top')!; if (p.k === 'fire') top.scale.set(1, 1 + sin(game.T * 11 + p.id * 2) * .16, 1); else { top.visible = on; top.rotation.y = Math.floor(game.T * 14) * 1.7; } }
     if (hot && me && visible() && p.sent < now && cutting(p.x, p.z, 2.4)) { p.sent = now + 900; puff(p.x, p.z, p.k === 'fire' ? '#8d8390' : '#6ff3ff', 8); if (isHost()) kicked(p.f, 50 + p.id, 0); else send({ h: [p.f.i, 1, 50 + p.id, 0, 0, 0, 'kick'] }); }
     if (!me || !visible() || me.jy > .3 || Math.abs(me.pos.y - p.g.position.y) > 1.6) continue; const dx = p.x - me.pos.x, dz = p.z - me.pos.z, d = Math.hypot(dx, dz); if (d > PIT.wide) continue;
-    if (hot) { if (on && d < PIT.wide * .8 && burnt < now && ME.wrap <= 0 && ME.ko <= 0) { burnt = now + HAZARD.every * 1000; mine(p.k === 'fire' ? 'Ow, hot!' : 'Zap!'); hurtMe(HAZARD.dmg, -dx / (d || 1), -dz / (d || 1)); } continue; }
+    if (hot) { if (on && d < PIT.wide * .8 && burnt < now && ME.wrap <= 0 && ME.ko <= 0) { burnt = now + HAZARD.every * 1000; if (now > told) { told = now + 4000; mine(p.k === 'fire' ? 'Ow, hot!' : 'Zap!'); } hurtMe(HAZARD.dmg, -dx / (d || 1), -dz / (d || 1)); } continue; }
     if (p.k === 'ink') { if (ME.oil <= 0 && ME.wrap <= 0) mine('Slippery!'); ME.oil = .25; continue; }
-    if (p.k !== 'sand') { if (ME[p.k] <= 0 && ME.wrap <= 0) mine(p.k === 'honey' ? 'Sticky honey!' : 'Slippery!'); ME[p.k] = .25; continue; }
+    if (p.k === 'honey' || p.k === 'oil') { if (ME[p.k] <= 0 && ME.wrap <= 0) mine(p.k === 'honey' ? 'Sticky honey!' : 'Slippery!'); ME[p.k] = .25; continue; }
     if (ME.sand <= 0) mine('Quicksand!'); ME.sand = .25; if (d > .3 && ME.wrap <= 0) { ME.kb.x += dx / d * PIT.pull * dt; ME.kb.z += dz / d * PIT.pull * dt; }
   }
 }
@@ -182,7 +182,7 @@ export function takeLand(f: Foe, id: string, dmg: number): void {
   // up out of the ground, or down out of the air
   const { x, z } = f.pos; unmark(b); puff(x, z, '#d8c49a', 18); sfx('land', hear(x, z), .5); sfx('whack', hear(x, z), .6); if (me && Math.hypot(me.pos.x - x, me.pos.z - z) < 14) view.camShake = Math.max(view.camShake, .3); strike(x, z, (B.boss ? TRIP.wide * 1.2 : TRIP.wide) * k, dmg * 1.2, false);
   if (id === 'leap' || id === 'stomp') { wave(x, z, (id === 'leap' ? 5 : 6.5) * k, QUAKE.fast, dmg * .5); return; } if (!isHost()) return;
-  if (id !== 'charge' && TAKE[b.k]!.stuck && inPit(f, x, z)) { f.stun = PIT.stuck; f.cd = 1; ev('sk', f); return; } const own = pits.filter(p => p.f === f); if (inPit(f, x, z)) return; newPit(f, x, z);
+  if (id !== 'charge' && TAKE[b.k]!.stuck && inPit(f, x, z)) { f.stun = PIT.stuck; f.cd = 1; ev('sk', f); return; } if (!TAKE[b.k]!.pool || inPit(f, x, z)) return; newPit(f, x, z);
 }
 /** One of them in a fight: where it wants to go, and what it does next. */
 export function takeFight(f: Foe, p: Tgt, d: number, ux: number, uz: number, turn: (to: number, k: number) => void, ts: Tgt[]): [number, number, number] {
