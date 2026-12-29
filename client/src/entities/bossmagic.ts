@@ -72,7 +72,7 @@ function cocoon(): THREE.Object3D {
 }
 /** Seconds since getting out in which you can't be wrapped up again, or one web after another could hold you for good. */
 let loose = 0;
-export function wrapMe(f: Foe): void { const me = game.me; if (!me || combat.ME.wrap > 0 || loose > 0 || combat.ME.ko > 0 || combat.ME.guard || inPeace(me.pos.x, me.pos.z)) return; combat.ME.wrap = QUEEN.wrap; me.c.act = null; say(f.b?.k === 'dustail' ? 'Grabbed! Tap to wriggle free' : f.b?.k === 'clatter' ? 'Can\'t see! Tap to shake it off' : 'Wrapped up! Tap to wriggle free'); if (isHost()) ev('wr', f, [1], myId()); else send({ h: [f.i, 1, 1, 0, 0, 0, 'wrap'] }); }
+export function wrapMe(f: Foe): void { const me = game.me; if (!me || combat.ME.wrap > 0 || loose > 0 || combat.ME.ko > 0 || combat.ME.guard || inPeace(me.pos.x, me.pos.z)) return; combat.ME.wrap = QUEEN.wrap; me.c.act = null; say(f.b?.k === 'dustail' || f.b?.k === 'klonk' ? 'Grabbed! Tap to wriggle free' : f.b?.k === 'duchess' ? 'Sealed in wax! Tap to break out' : f.b?.k === 'clatter' ? 'Can\'t see! Tap to shake it off' : 'Wrapped up! Tap to wriggle free'); if (isHost()) ev('wr', f, [1], myId()); else send({ h: [f.i, 1, 1, 0, 0, 0, 'wrap'] }); }
 /** A tap while you're wrapped up loosens it. */
 export function wriggle(): void { const ME = combat.ME, me = game.me; if (!(ME.wrap > 0) || !me) return; ME.wrap -= QUEEN.wriggle; me.yaw += (Math.random() - .5) * .5; sfx('swish', .5, 1.8); }
 /** Someone was wrapped up (on) or got out of it, on every screen. */

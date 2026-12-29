@@ -40,6 +40,8 @@ export const VERSUS: Partial<Record<BeastKind, Partial<Record<Rune, number>>>> =
   hollow: { fire: 1.5, ice: .5, wind: 0 }, // driftwood
   dustail: { fire: .5, ice: 1.5, wind: 0 }, // at home in the heat
   clatter: { fire: .5, wind: .4, earth: 1.5 },
+  duchess: { fire: 1.5, wind: 1.5, earth: .5 }, // wax, and wings
+  klonk: { fire: .5, ice: 1.5, wind: .4 }, // tin, and its oil sets
 };
 /** Big ones that aren't creatures (this much health) keep their feet better. */
 export const BIG = { hp: 400, ice: .5, wind: .5 };

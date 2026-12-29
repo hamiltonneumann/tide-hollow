@@ -45,6 +45,7 @@ describe('the ones you take apart', () => {
     const over = (k: BeastKind, off: number, d: number) => new Set(Array.from({ length: 12 }, (_, i) => takeAct(k, off, i, d, 1)));
     expect(over('dustail', 0, 1)).toEqual(new Set(['snap', 'grip', 'dig'])); expect(over('dustail', 5, 1)).toEqual(new Set(['sting', 'dig'])); expect(over('dustail', 0, 3)).toContain('sting'); expect(over('dustail', 2, 3)).not.toContain('sting');
     expect(over('clatter', 0, 1)).toEqual(new Set(['slash', 'bash', 'leap'])); expect(over('clatter', 0, 5)).toContain('lob'); expect(over('clatter', 2, 5)).not.toContain('lob'); expect(over('clatter', 4, 1)).toEqual(new Set(['bash', 'leap']));
+    expect(over('duchess', 0, 2)).toEqual(new Set(['jab', 'seal', 'dive'])); expect(over('duchess', 0, 8)).toEqual(new Set(['', 'seal', 'dive'])); expect(over('klonk', 0, 2)).toEqual(new Set(['punch', 'reel', 'charge'])); expect(over('klonk', 5, 1)).toEqual(new Set(['ram', 'charge']));
     for (const k of taken) for (let off = 0; off < ALL_OFF; off++) for (let c = 0; c < 4; c++) expect(takeAct(k, off, c, 1, 1)).not.toBe('');
   });
 });
