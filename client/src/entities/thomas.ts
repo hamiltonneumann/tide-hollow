@@ -7,7 +7,8 @@ import { game } from '../core/state';
 import { classOf } from '../core/classes';
 import { buildChar, animChar, startAct } from './character';
 import { thomasClothes, thomasHat } from './thomaswear';
-import { tm, mesh, SPH, addOutline, charInk } from '../render/materials';
+import { furTail } from './furtail';
+import { tm, mesh, addOutline, charInk } from '../render/materials';
 import { mulberry, clamp, $, pick, lerp } from '../core/util';
 import { onDock, onRamp, shapeF, dockW, DOCK_L, isSwim } from '../world/terrain';
 import { decorRoom, mailbox } from '../world/rooms';
@@ -39,12 +40,13 @@ import { closeIn, closeUp } from '../camera/talkcam';
 /* ---------- Thomas, the island cat ---------- */
 view.camShake=0;
 game.thomas=null;
+let TAIL: ReturnType<typeof furTail>|undefined;
 /** He's built like any cat you can be, in clothes only he has (thomaswear.ts), and he has a tail. */
 export function buildCat(){
- const c=buildChar({race:'cat',eyes:0,mouth:0,ears:0,pattern:1,pal:0,shirt:'tee',pants:'pants',shoes:'seaboots',hat:'none',topC:'#fff4dc',botC:'#3d5a80',shoeC:'#8a5a34'},'Thomas'),F=tm('#f4a04f'),dk=tm('#c8742c'),cream=tm('#fff1e0');
+ const c=buildChar({race:'cat',eyes:0,mouth:0,ears:0,pattern:1,pal:0,shirt:'tee',pants:'pants',shoes:'seaboots',hat:'none',topC:'#fff4dc',botC:'#3d5a80',shoeC:'#8a5a34'},'Thomas');
  thomasClothes(c.lower);thomasHat(c.head.children[0]);
  const tail=new THREE.Group();tail.position.set(0,.36,-.27);c.lower.add(tail);
- for(let i=0;i<15;i++){const u=i/2.5,b=mesh(SPH,i>12?cream:i===5||i===6||i===9||i===10?dk:F);b.scale.setScalar(.068-u*.002);b.position.set(0,u*u*.014,-.05-u*.058);tail.add(b)}
+ TAIL||=furTail({pts:[[0,-.02,.06],[0,0,-.1],[0,.07,-.25],[0,.21,-.35],[0,.37,-.36],[0,.5,-.41]],r:t=>.036+.022*Math.sin(Math.min(1,t*1.25)*Math.PI*.8)-.02*t*t,col:t=>t>.84?'#fff1e0':[.24,.44,.64].some(s=>Math.abs(t-s)<.055)?'#b9601f':'#f4a04f',len:.075,rows:22});const fur=mesh(TAIL.g,tm('#ffffff')),line=mesh(TAIL.ink,charInk,false);fur.userData.ol=line.userData.isOl=true;tail.add(fur,line);
  addOutline(c.rig,charInk);c.tail=tail;c.faceK='n';return slimChar(c)}
 /** A walk round the island from a seed. who: whose home it starts and ends at (Thomas, or a villager). */
 export function catPath(seed: number,who='thomas'){const hm=game.civic.npc&&game.civic.npc[who];const r=mulberry(seed^0x5eed);/* he roams the grass, the beach, the dock and a little way into the shallows */const ok=(x: number,z: number)=>(onDock(x,z)||onRamp(x,z)||Math.hypot(x,z)<Math.min(39.5*shapeF(Math.atan2(z,x)),swimLimit(x,z)-1.2))&&!game.colliders.some(c=>!c.cat&&c!==mailbox&&c.x<900&&Math.hypot(c.x-x,c.z-z)<(c.r||0)+.9);/* only things every player has (your own mailbox and rooms don't count) */

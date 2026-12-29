@@ -22,10 +22,10 @@ export function join(ps: Piece[]): THREE.BufferGeometry {
   const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = ps[0].c ? new Float32Array(n * 3) : null, idx = new (n > 65535 ? Uint32Array : Uint16Array)(ni);
   const v = new THREE.Vector3(), N = new THREE.Matrix3(); let a = 0, b = 0;
   for (const p of ps) {
-    const P = p.g.attributes.position, Q = p.g.attributes.normal, ix = p.g.index, cnt = ix ? ix.count : P.count, flip = p.M.determinant() < 0; N.getNormalMatrix(p.M);
+    const P = p.g.attributes.position, Q = p.g.attributes.normal, own = p.g.attributes.color, ix = p.g.index, cnt = ix ? ix.count : P.count, flip = p.M.determinant() < 0; N.getNormalMatrix(p.M);
     for (let i = 0; i < P.count; i++) {
       const k = (a + i) * 3; v.fromBufferAttribute(P, i).applyMatrix4(p.M).toArray(pos, k); v.fromBufferAttribute(Q, i).applyMatrix3(N).normalize().toArray(nor, k);
-      if (col) p.c!.toArray(col, k);
+      if (col) { p.c!.toArray(col, k); if (own) { col[k] *= own.getX(i); col[k + 1] *= own.getY(i); col[k + 2] *= own.getZ(i); } } // fur has colours of its own
     }
     for (let i = 0; i < cnt; i++) { const j = flip ? i - i % 3 + 2 - i % 3 : i; idx[b + i] = a + (ix ? ix.getX(j) : j); }
     a += P.count; b += cnt;
