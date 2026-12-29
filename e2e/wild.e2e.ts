@@ -58,14 +58,19 @@ test('an animal finishes a bite before it takes another, and you never eat its f
   test.setTimeout(300_000);
   const errors = await island(page); await pocketful(page); const one = (await wild(page)).here[0], act = page.locator('#act');
   // hurt, with only fruit, and holding it: just what made you eat it yourself
-  await page.evaluate(() => { const D = (window as any).thDebug, g = D.game; g.P.fish = {}; g.P.eq = 'fruit'; D.combat.ME.hp = 40; });
+  const hungry = () => page.evaluate(() => { const g = (window as any).thDebug.game; g.P.fish = {}; g.P.eq = 'fruit'; g.P.hp = 5; }); await hungry();
   const fruit = () => page.evaluate(() => (window as any).thDebug.game.P.fruit) as Promise<number>, st = async () => (await wild(page)).here.find(w => w.id === one.id)?.st, eating = () => page.evaluate(() => (window as any).thDebug.game.me.c.act?.k) as Promise<string | undefined>;
+  // with no animal about, you do eat one
+  await expect(async () => {
+    await page.evaluate(() => { const D = (window as any).thDebug, here = D.wild().here, m = D.game.me; let far = -1; for (let i = 0; i < 24; i++) { const x = Math.cos(i * .2618) * 16, z = Math.sin(i * .2618) * 16, d = Math.min(...here.map((w: any) => Math.hypot(w.x - x, w.z - z))); if (d > far) { far = d; m.pos.x = x; m.pos.z = z; } } m.wx = m.wz = 0; });
+    await page.waitForTimeout(350); await hungry(); await page.keyboard.press('KeyE'); await expect.poll(fruit, { timeout: 8000 }).toBe(4);
+  }).toPass({ timeout: 60_000 }); await expect.poll(eating).toBeUndefined(); await page.evaluate(() => { (window as any).thDebug.game.P.fruit = 5; });
   // a few steps away it's still the animal's: nothing is eaten, and it says why
-  await page.evaluate((id) => { const D = (window as any).thDebug, q = D.wild().here.find((w: any) => w.id === id), m = D.game.me; m.pos.x = q.x + 3.2; m.pos.z = q.z; m.wx = m.wz = 0; }, one.id); await page.waitForTimeout(300);
+  await page.evaluate((id) => { const D = (window as any).thDebug, q = D.wild().here.find((w: any) => w.id === id), m = D.game.me; m.pos.x = q.x + 3.2; m.pos.z = q.z; m.wx = m.wz = 0; }, one.id); await page.waitForTimeout(300); await hungry();
   await page.keyboard.press('KeyE'); await expect(page.locator('body')).toContainText('This fruit is for the'); expect(await eating()).toBeUndefined(); expect(await fruit()).toBe(5);
   // one goes to the animal, and however often you press while it eats, no other leaves your hand
   await expect(async () => { if (await st() !== 'eat') { await sneak(page, one.id); /* turning up beside it can startle it */ await page.waitForTimeout(350); await page.keyboard.press('KeyE'); } expect(await st()).toBe('eat'); }).toPass({ timeout: 60_000, intervals: [1000] }); await expect(act).toContainText('is eating');
-  let n = 0; while (await st() === 'eat') { const before = await fruit(); await page.keyboard.press('KeyE'); if (await st() !== 'eat') break; expect(before).toBe(4); expect(await fruit()).toBe(4); expect(await eating()).toBeUndefined(); if (n++ === 1) await page.screenshot({ path: 'test-results/wild-eating.png' }); }
+  let n = 0; while (await st() === 'eat') { const before = await fruit(); await hungry(); await page.keyboard.press('KeyE'); if (await st() !== 'eat') break; expect(before).toBe(4); expect(await fruit()).toBe(4); expect(await eating()).toBeUndefined(); if (n++ === 1) await page.screenshot({ path: 'test-results/wild-eating.png' }); }
   expect(n).toBeGreaterThan(2);
   expect(errors).toEqual([]);
 });
