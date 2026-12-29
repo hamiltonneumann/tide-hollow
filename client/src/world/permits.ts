@@ -4,6 +4,7 @@ import { BUILDING } from '../core/papers';
 import type { Thing } from '../ui/buildlist';
 import { tradeOf, JOB_NAME } from '../core/villagers';
 import { lockOn } from '../town/unlocks';
+import { kept, keptHome, pay, short, shortSays } from '../town/costs';
 import { emptyToBuild, shopsToBuild } from '../town/village';
 import { signFor, SHOPS } from '../area/shops';
 import { onPlot } from '../core/plot';
@@ -99,32 +100,36 @@ export function shovelAt(c: any){const px=c.x+.5,pz=c.z+.5,me_=myId(),may=roleOf
  {const o=objAt(px,pz);if(o)return(o.by===me_||may||roleOf(me_)==='co_mayor')?{has:true,kind:'obj',o}:{why:'Only whoever built it, or the mayor, can move that'}}
  const cur=game.gOv.get(c.k);if(cur)return{has:true,kind:'ground',g:cur};
  return{why:'Nothing to dig up here'}}
-export function liftTree(c: any,t: any){const key=tKey(t),i=game.treeEd.add.findIndex((a)=>a[0]===c.x&&a[1]===c.z);if(i>=0)game.treeEd.add.splice(i,1);else if(!game.treeEd.rm.includes(key))game.treeEd.rm.push(key);dropTree(t);puff(c.x+.5,c.z+.5,'#7bd389',8);srv({t:'tree',op:'remove',x:c.x,z:c.z,base:i<0})}
+export function liftTree(c: any,t: any){const key=tKey(t),i=game.treeEd.add.findIndex((a)=>a[0]===c.x&&a[1]===c.z);if(i>=0)kept(game.treeEd.add.splice(i,1)[0][2]);else if(!game.treeEd.rm.includes(key))game.treeEd.rm.push(key);dropTree(t);puff(c.x+.5,c.z+.5,'#7bd389',8);srv({t:'tree',op:'remove',x:c.x,z:c.z,base:i<0})}
 export function shovelAct(c: any,st: any,quiet?: boolean){const k=st.kind;
  if(k==='tree'){liftTree(c,st.t);replanThomas()}
  else if(k==='bush'){game.treeEd.rm.push(c.k);puff(c.x+.5,c.z+.5,'#7bd389',8);srv({t:'tree',op:'remove',x:c.x,z:c.z})}/* remembered like a cleared tree, by its cell */
- else if(k==='fence'){fenceSet(c.x,c.z,null);puff(c.x+.5,c.z+.5,'#c98d5a',6)}
- else if(k==='ground'){game.gOv.delete(c.k);renderGround();puff(c.x+.5,c.z+.5,st.g==='water'?'#ffffff':'#c9a070',6);groundOut(c.x,c.z,null)}
+ else if(k==='fence'){fenceSet(c.x,c.z,null);kept('fence');puff(c.x+.5,c.z+.5,'#c98d5a',6)}
+ else if(k==='ground'){game.gOv.delete(c.k);kept(st.g);renderGround();puff(c.x+.5,c.z+.5,st.g==='water'?'#ffffff':'#c9a070',6);groundOut(c.x,c.z,null)}
  else{if(quiet)return false;/* buildings only on a single tap, and only after a yes */
   if(k==='vacant'){openDelBox({title:'Remove this empty home?',warn:`It belongs to ${nameOfId(st.id)}, who isn't an islander any more. If you remove it and they're voted back in, they get a brand new house to place.`,go:'Remove home',fn:()=>{srv({t:'house_del',id:st.id});placeSound('lift');return true}});return false}
   if(k==='house')openDelBox({title:'Pick up your home?',warn:'It goes back on your construction permit\'s list, so you can build it somewhere else. Your mailbox comes with it, and what\'s inside stays the way it is.',go:'Pick it up',fn:()=>{srv({t:'house_lift'});placeSound('lift');return true}});
-  if(k==='npc')openDelBox({title:'Pick up '+npcInfo(st.id).what+'?',warn:'It goes back on your construction permit\'s list, so you can build it somewhere else.'+(st.id==='shelter'?' The animals boarded there are safe, and will be back in their stalls when it stands again.':''),go:'Pick it up',fn:()=>{srv({t:'npc_home',op:'lift',npc:st.id});placeSound('lift');return true}});
+  if(k==='npc')openDelBox({title:'Pick up '+npcInfo(st.id).what+'?',warn:'It goes back on your construction permit\'s list, so you can build it somewhere else for free.'+(st.id==='shelter'?' The animals boarded there are safe, and will be back in their stalls when it stands again.':''),go:'Pick it up',fn:()=>{keptHome(st.id);srv({t:'npc_home',op:'lift',npc:st.id});placeSound('lift');return true}});
   if(k==='th'){if(freeSlot()<0){toast('Make room in your pockets first: the town hall goes there');return false}
    openDelBox({title:'Pick up the town hall?',warn:'It goes into your pockets. Nobody can get permits until you build it again. Hold it and pick a new spot.',go:'Pick it up',fn:()=>{srv({t:'townhall',op:'lift'});placeSound('lift');return true}})}
-  if(k==='obj'){const q=OBJS[st.o.k];openDelBox({title:'Pick up the '+q.name.toLowerCase()+'?',warn:q.boat?'Sailor Sam keeps it, and ties it up at a dock again for free when '+(st.o.by===myId()?'you ask':'its owner asks')+'.':'It goes back on your construction permit\'s list.',go:'Pick it up',fn:()=>{srv({t:'obj',op:'lift',id:st.o.id});placeSound('lift');return true}});return false}
+  if(k==='obj'){const q=OBJS[st.o.k];openDelBox({title:'Pick up the '+q.name.toLowerCase()+'?',warn:q.boat?'Sailor Sam keeps it, and ties it up at a dock again for free when '+(st.o.by===myId()?'you ask':'its owner asks')+'.':'It goes back on your construction permit\'s list, and is free to put up again.',go:'Pick it up',fn:()=>{kept(st.o.k);srv({t:'obj',op:'lift',id:st.o.id});placeSound('lift');return true}});return false}
   if(k==='dock')openDelBox({title:'Pick up the dock?',warn:'It goes back on your construction permit\'s list. Until you build it again, everyone arrives at the town hall.',go:'Pick it up',fn:()=>{srv({t:'dock',op:'lift'});placeSound('lift');return true}});
   return false}
  return true}
+/** Pays for what this permit is about to put down. Says so once when the coins run out, not for every square of a drag. */
+let brokeT=-1e4;
+function payFor(q: any): boolean{const key=q.k,n=short(key);if(!n)return pay(key);const now=performance.now();if(now-brokeT>1800){brokeT=now;toast(shortSays(n))}return false}
 export function replanThomas(){if(game.thomas&&game.island){clearTimeout((renderGround as any).th);(renderGround as any).th=setTimeout(()=>{if(game.thomas&&game.island)game.thomas.path=catPath(game.island.seed)},2500)}}
 export function permitAct(q: any,c: any,op: string,quiet?: boolean){if(!isIslander()){if(!quiet)toast('Only islanders can use permits');return}const st=permitAt(q,c);
  if(op==='remove'&&!st.has||op==='add'&&st.has)return;if(!st.has&&st.why){if(!quiet&&!st.same)toast(st.why);return}
+ if(!q.sh&&!st.has&&!payFor(q))return;
  if(q.sh){if(!shovelAct(c,st,quiet))return}
- else if(q.lp){if(st.has)srv({t:'obj',op:'lift',id:st.o.id});else srv({t:'obj',op:'add',k:'lamp',x:c.x+.5,z:c.z+.5,rot:0,c:OBJ_COL[(game.P.lampC??11)%OBJ_COL.length]});puff(c.x+.5,c.z+.5,'#ffd98a',6)}
- else if(q.fe){fenceSet(c.x,c.z,st.has?null:(game.P.fenceC|0)*2+(game.P.fenceRot?1:0));puff(c.x+.5,c.z+.5,'#c98d5a',5)}
+ else if(q.lp){if(st.has){kept('lamp');srv({t:'obj',op:'lift',id:st.o.id})}else srv({t:'obj',op:'add',k:'lamp',x:c.x+.5,z:c.z+.5,rot:0,c:OBJ_COL[(game.P.lampC??11)%OBJ_COL.length]});puff(c.x+.5,c.z+.5,'#ffd98a',6)}
+ else if(q.fe){if(st.has)kept('fence');fenceSet(c.x,c.z,st.has?null:(game.P.fenceC|0)*2+(game.P.fenceRot?1:0));puff(c.x+.5,c.z+.5,'#c98d5a',5)}
  else if(q.tr){if(st.has)liftTree(c,st.t);
   else{const ro=Math.round((game.P.treeRot||0)*100)/100;game.treeEd.add.push([c.x,c.z,q.tr,ro]);plantTree(c.x,c.z,q.tr,true,ro);srv({t:'tree',op:'add',x:c.x,z:c.z,k:q.tr,rot:ro})}
   replanThomas()}
- else{if(st.has)game.gOv.delete(c.k);else game.gOv.set(c.k,q.g);renderGround();puff(c.x+.5,c.z+.5,q.g==='grass'?'#7bd389':q.g==='cobble'?'#bdb6a8':q.g==='water'?'#ffffff':'#ecd39a',5);groundOut(c.x,c.z,st.has?null:q.g)}
+ else{const was=game.gOv.get(c.k);if(was)kept(was);/* taken up, or laid over */if(st.has)game.gOv.delete(c.k);else game.gOv.set(c.k,q.g);renderGround();puff(c.x+.5,c.z+.5,q.g==='grass'?'#7bd389':q.g==='cobble'?'#bdb6a8':q.g==='water'?'#ffffff':'#ecd39a',5);groundOut(c.x,c.z,st.has?null:q.g)}
  placeSound(q.sh?'shovel':q.fe||q.lp?'tree':q.tr||q.g,!!st.has&&!q.sh);saveLocalCivic()}
 export function updatePathHL(){const q=brush();pathHL.visible=!!game.me&&!!q&&game.mode==='play'&&!game.hall&&!game.paused&&!game.list;pathX.visible=false;if(tGhost)tGhost.g.visible=false;if(!pathHL.visible)return;
  const c=pm.aim&&performance.now()-pm.aimT<2500?pm.aim:pathCell(),st=permitAt(q,c),bad=!st.has&&!!st.why,y=groundY(c.x+.5,c.z+.5);pathHL.position.set(c.x+.5,y+.08,c.z+.5);

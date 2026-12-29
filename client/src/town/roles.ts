@@ -1,4 +1,5 @@
 /* Island roles (phase 2 split from main.ts, code moved verbatim): mayor, co-mayors and residents. */
+import { kept, theirs, unpay } from './costs';
 import { roomSent } from '../world/homelayout';
 import { game } from '../core/state';
 import { setFlag } from '../world/flag';
@@ -79,7 +80,8 @@ export function mayorNeedsDock(){return!!game.island&&roleOf(myId())==='mayor'&&
 /* has anything been built here yet besides the town hall? Any permit counts, so does a home or a decoration */
 export function hasBuilt(){return game.gOv.size>0||game.treeEd.add.length>0||game.treeEd.rm.length>0||game.fenceMap.size>0||(game.civic.objs||[]).length>0||!!myMember().house}
 /* one place for messages to the island: the live server, or a stand-in for the offline demo */
-export function srv(o: any){if(o.op==='add'&&(o.t==='obj'||o.t==='note'))o.id=(o.t==='obj'?'o':'n')+Date.now().toString(36)+Math.random().toString(36).slice(2,5).padEnd(3,'0');/* named here, so it's the same thing on both sides after a lost connection */
+/* named: told the id an object got, before it's sent */
+export function srv(o: any,named?: (id: string)=>void){if(o.op==='add'&&(o.t==='obj'||o.t==='note'))o.id=(o.t==='obj'?'o':'n')+Date.now().toString(36)+Math.random().toString(36).slice(2,5).padEnd(3,'0');/* named here, so it's the same thing on both sides after a lost connection */if(o.id)named?.(o.id);
  if(NET.away){/* the host, offline for a moment: it happens here now, and on the island once they're back */if(o.t==='hall'){toast('Town meetings have to wait until you\'re back online');return}NET.send(o);if(o.t==='folk'){if(o.op!=='chat')toast('They\'ll get back to you once you\'re online again')}else localSrv(o);return}
  if(NET.on&&NET.ws&&NET.ws.readyState===1)NET.send(o);else if(!NET.on)localSrv(o)}
 export function onWorld(m: any){
@@ -88,7 +90,8 @@ export function onWorld(m: any){
   if(m.demoted)toast(m.role==='islander'?(you?'You\'re an Islander now':m.name+' is an Islander now'):(you?'You\'re a visitor on this island now':m.name+' is a visitor now'));
   if(m.kicked){toast(m.name+(m.role==='banned'?' was banned from the island':' was asked to leave'))}
   else if(m.role!==before&&!game.hall){if(m.role==='co_mayor')toast(you?'You\'re now a Co-Mayor!':m.name+' is now a Co-Mayor')}}
- if(m.t==='house_no'){toast(m.what==='townhall'?'That\'s too close to the town hall':'That\'s too close to another house');if(m.what==='townhall'&&roleOf(myId())==='mayor'&&!game.civic.th){game.civic.thReady=true;syncCivicItem()}}
+ if(m.t==='obj_no'){unpay(m.id);return}
+ if(m.t==='house_no'){unpay();toast(m.what==='gone'?'That can\'t go up there any more':m.what==='townhall'?'That\'s too close to the town hall':'That\'s too close to another house');if(m.what==='townhall'&&roleOf(myId())==='mayor'&&!game.civic.th){game.civic.thReady=true;syncCivicItem()}}
  if(m.t==='folk'||m.t==='folk_no')onFolk(m);
  if(m.t==='civic'){setCivic({...m,live:true})}
  if(m.t==='path'){if(m.op==='add')game.gOv.set(m.x+','+m.z,'path');else game.gOv.delete(m.x+','+m.z);renderGround()}
@@ -96,8 +99,8 @@ export function onWorld(m: any){
  if(m.t==='flag'){game.civic.flag=m.flag||'';setFlag(m.flag);saveLocalCivic();if(m.by!==myId()&&m.name)toast(m.name+' painted a new flag for the island!')}
  if(m.t==='room')roomSent(m.id,m.h);
  if(m.t==='note_no'){toast((<Record<string, string>>{kind:'Let\'s keep notes kind',slow:'Wait a moment before pinning another',full:'The board is full. Take a note down first',mine:'You can pin 3 notes at a time',empty:'Write something first'})[m.why]||'That note didn\'t stick')}
- if(m.t==='fence'){for(const[x,z,v]of m.cells||[]){const k=x+','+z;if(v==null)game.fenceMap.delete(k);else game.fenceMap.set(k,v)}game.civic.fence=Object.fromEntries(game.fenceMap);renderFence()}
- if(m.t==='ground'){for(const[x,z,g]of m.cells||[[m.x,m.z,m.g]]){const k=x+','+z;if(g)game.gOv.set(k,g);else game.gOv.delete(k)}renderGround()}
- if(m.t==='tree'){const c={x:m.x,z:m.z};if(m.op==='add'){if(!game.treeEd.add.some((a)=>a[0]===m.x&&a[1]===m.z)){const ro=+m.rot||0;game.treeEd.add.push([m.x,m.z,m.k==='palm'?'palm':'tree',ro]);plantTree(m.x,m.z,m.k==='palm'?'palm':'tree',true,ro)}}
-  else{const t=treeAt(c),i=game.treeEd.add.findIndex((a)=>a[0]===m.x&&a[1]===m.z);if(i>=0)game.treeEd.add.splice(i,1);else if(!game.treeEd.rm.includes(m.x+','+m.z))game.treeEd.rm.push(m.x+','+m.z);/* a tree, or a bush */if(t){dropTree(t);puff(m.x+.5,m.z+.5,'#7bd389',8)}}}
+ if(m.t==='fence'){for(const[x,z,v]of m.cells||[]){const k=x+','+z,was=game.fenceMap.has(k);if(v==null&&was)kept('fence');else if(v!=null&&!was)theirs('fence');if(v==null)game.fenceMap.delete(k);else game.fenceMap.set(k,v)}game.civic.fence=Object.fromEntries(game.fenceMap);renderFence()}
+ if(m.t==='ground'){for(const[x,z,g]of m.cells||[[m.x,m.z,m.g]]){const k=x+','+z,was=game.gOv.get(k);if(was!==g){if(was)kept(was);if(g)theirs(g)}if(g)game.gOv.set(k,g);else game.gOv.delete(k)}renderGround()}
+ if(m.t==='tree'){const c={x:m.x,z:m.z};if(m.op==='add'){if(!game.treeEd.add.some((a)=>a[0]===m.x&&a[1]===m.z)){const ro=+m.rot||0;theirs(m.k==='palm'?'palm':'tree');game.treeEd.add.push([m.x,m.z,m.k==='palm'?'palm':'tree',ro]);plantTree(m.x,m.z,m.k==='palm'?'palm':'tree',true,ro)}}
+  else{const t=treeAt(c),i=game.treeEd.add.findIndex((a)=>a[0]===m.x&&a[1]===m.z);if(i>=0)kept(game.treeEd.add.splice(i,1)[0][2]);else if(!game.treeEd.rm.includes(m.x+','+m.z))game.treeEd.rm.push(m.x+','+m.z);/* a tree, or a bush */if(t){dropTree(t);puff(m.x+.5,m.z+.5,'#7bd389',8)}}}
  if(m.t==='hall')hallMsg(m)}

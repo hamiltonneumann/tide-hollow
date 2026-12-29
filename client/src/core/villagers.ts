@@ -71,7 +71,7 @@ export interface Villager {
 }
 export type Folk = Record<string, Villager>;
 /** The part of an island's shared state these rules touch. */
-export interface FolkHome { folk?: Folk; folkDay?: number; npc?: Record<string, any> }
+export interface FolkHome { folk?: Folk; folkDay?: number; npc?: Record<string, any>; /** what's been dug up and is kept (prices.ts) */ spare?: Record<string, number> }
 
 export const dayOf = (ms: number): number => Math.floor(ms / 864e5);
 const num = (s: string): number => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
@@ -210,7 +210,7 @@ export interface Who { pid: string; islander: boolean; admin: boolean; now: numb
 export interface Told { all?: any; me?: any; home?: boolean }
 const app = (v: any): any => { try { return v && typeof v === 'object' && !Array.isArray(v) && JSON.stringify(v).length < 2500 ? v : {}; } catch { return {}; } };
 const word = (v: unknown, n: number): string => String(v ?? '').replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
-function leave(h: FolkHome, id: string): boolean { const t = tradeOf(h.folk![id].job); delete h.folk![id]; let had = vacate(h, id, t); if (h.npc?.[id]) { delete h.npc[id]; had = true; } moveIntoShops(h); return had; }
+function leave(h: FolkHome, id: string): boolean { const t = tradeOf(h.folk![id].job); delete h.folk![id]; let had = vacate(h, id, t); if (h.npc?.[id]) { delete h.npc[id]; had = true; if (h.spare) h.spare.villager = (h.spare.villager || 0) + 1; /* the house is kept, for the next one who moves in */ } moveIntoShops(h); return had; }
 
 /** One message about villagers ({t: 'folk', op, ...}). Changes the island's state; null when there was nothing to do. */
 export function folkAct(h: FolkHome, m: any, who: Who, rnd: () => number = Math.random): Told | null {

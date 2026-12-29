@@ -18,7 +18,7 @@ import { myId, onWorld, roles, nameOfId, roleOf, npcInfo, isAdminMe, isPublic } 
 /* ---------- offline demo: plays the server's part, with the test friends voting ---------- */
 export function localSrv(o: any){if(!game.island)return;const me_=myId(),bc=(m: any)=>setTimeout(()=>{NET.on_?NET.on_(m):onWorld(m)},30),mem=(id: string)=>roles.members[id]||{id,name:nameOfId(id),role:'visitor',kicks:0,ready:false,house:null};
  const pub=(id: string)=>({...mem(id),id,name:nameOfId(id),role:roleOf(id)}),L: any=localSrv;
- if(o.t==='folk'){const h=JSON.parse(JSON.stringify({folk:game.civic.folk||{},folkDay:game.civic.folkDay,npc:game.civic.npc||{}})),now=Date.now(),civic=()=>bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,npc:h.npc});
+ if(o.t==='folk'){const h=JSON.parse(JSON.stringify({folk:game.civic.folk||{},folkDay:game.civic.folkDay,npc:game.civic.npc||{},spare:game.civic.spare||{}})),now=Date.now(),civic=()=>bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,npc:h.npc,spare:h.spare});
   if(o.op==='day'){const r=folkDay(h,now,game.island.code);if(!r.changed)return;game.civic.folkDay=h.folkDay;bc({t:'folk',folk:h.folk});if(r.left.length)civic();for(const q of r.left)bc({t:'folk',op:'out',id:q.id,name:q.name,folk:h.folk});return}
   const r=folkAct(h,o,{pid:me_,islander:isIslander(),admin:isAdminMe(),now,hall:!!game.hall,isle:game.island.code});if(!r)return;if(!r.all)game.civic.folk=h.folk;if(r.all)bc(r.all);if(r.me)bc(r.me);if(r.home)civic();setTimeout(saveLocalCivic,80);return}
  if(o.t==='room'){bc({t:'room',id:me_,h:o.h});return}

@@ -58,7 +58,7 @@ test('the dock comes from the construction permit, and a friend sees you fish fr
   test.setTimeout(300_000);
   const A = await player(browser, 'Builder'), p = A.page; await p.click('#bNew'); await p.locator('#bCreate').click(); await arrive(p); await D(p, (D) => { D.TOD.shift = 11 - Math.floor(D.TOD.hr); });
   const { a, r } = await shore(p), c = Math.cos(a), s = Math.sin(a), out = Math.atan2(c, s);
-  await D(p, (D) => { D.game.P.inv = D.game.P.inv.map(() => null); D.game.P.inv[0] = 'pcons'; D.equip?.('pcons'); }); if (await D(p, (D) => D.game.P.eq) !== 'pcons') { if (!await p.locator('#bag [data-item="pcons"]').isVisible()) await p.click('#bBag'); await p.locator('#bag [data-item="pcons"]').click(); }
+  await D(p, (D) => { D.game.P.inv = D.game.P.inv.map(() => null); D.game.P.inv[0] = 'pcons'; D.game.P.coins = 500; D.equip?.('pcons'); }); if (await D(p, (D) => D.game.P.eq) !== 'pcons') { if (!await p.locator('#bag [data-item="pcons"]').isVisible()) await p.click('#bBag'); await p.locator('#bag [data-item="pcons"]').click(); }
   await stand(p, c * (r - 4), s * (r - 4), out); const put = async (k: string, d: number, side: number) => {
     if (!await p.locator('#buildBox').isVisible()) await p.click('#bBuild'); await p.locator(`[data-build="o_${k}"]`).scrollIntoViewIfNeeded(); if (k === 'fishdock') await shot(p, 'list'); await p.locator(`[data-build="o_${k}"]`).click();
     await expect.poll(() => D(p, (D, [x, z]) => { const h = D.game.hp; if (!h) return 'nothing in hand'; h.tx = x; h.tz = z; return h.ok ? 'ok' : h.why; }, [c * d - s * side, s * d + c * side]), { timeout: 20_000 }).toBe('ok');
