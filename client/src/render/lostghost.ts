@@ -52,10 +52,8 @@ export interface LostGhost {
   g: THREE.Group;
   /** Moves it on by dt. turn is the way to the player, look the way to the camera. False once it has flown off. */
   tick(dt: number, turn: number, look: number): boolean;
-  /** A blow lands: it goes white, winces and reels, and its bag is that much lighter (left: the share still in it). At 0 it lets go and flies off. */
-  hit(left: number): void;
-  /** How much is in the bag as it appears. */
-  bag(left: number): void;
+  /** A blow lands: it goes white, winces and reels. On the last one it lets go of the bag and flies off. */
+  hit(last: boolean): void;
 }
 export function makeGhost(): LostGhost {
   const g = new THREE.Group(), b = new THREE.Group(), l = light(g, '#cfe2ff'), INK = '#3a2342'; g.add(b);
@@ -74,10 +72,9 @@ export function makeGhost(): LostGhost {
   const ss = [0, 1].map(() => star(g, .085, 0, 0, 0)); ss.forEach(ink); const pow = burst(g);
   let t = 0, hurt = 9, gone = -1, lit = false;
   const flash = (on: boolean) => { if (on !== lit) { lit = on; for (const [m, was] of solid) m.material = on ? WHITE : was; } };
-  const fill = (left: number) => { bag.visible = left > 0; bag.scale.setScalar(.55 + .45 * left); };
   return {
-    g, bag: fill,
-    hit(left) { hurt = 0; fill(left); if (left <= 0) { gone = 0; ss.forEach(s => { s.visible = false; }); } },
+    g,
+    hit(last) { hurt = 0; if (last) { gone = 0; bag.visible = false; ss.forEach(s => { s.visible = false; }); } },
     tick(dt, turn, look) {
       t += dt; hurt += dt; l(t, look - turn); g.rotation.y = turn; flash(hurt < .07); pow(hurt / .16, look - turn); eyes.visible = !(wince.visible = hurt < HURT || gone >= 0 && gone < .3);
       const h = Math.max(0, 1 - hurt / HURT), q = 1 + Math.sin(t * 2.2 + 1) * .025 - Math.sin(hurt * 22) * .2 * h; // it squashes and springs back

@@ -58,6 +58,7 @@ import { AREA,inPeace } from '../area/state';
 import { MOOR, onDeck } from '../world/moor';
 import type { AreaFoe } from '../area/doc';
 import { INAME } from '../ui/icons';
+import { dropsLit } from '../render/droplight';
 import { DROP_ODDS, foeRank, rankOf, rarityOf, upsOf } from '../core/rarity';
 import { legs, UP_STEP, type Stop } from '../area/jobs';
 import { mercTargets, mercHit } from '../area/merc';
@@ -481,35 +482,34 @@ let rollOn=false;
 function rollBtn(){const c=game.me!.c,on=perkAt('dex',tr('dex'))>0&&(!!c.swD||game.P.eq==='bow')&&!game.indoor;if(on!==rollOn){rollOn=on;$('#bRoll').classList.toggle('hide',!on)}}
 function knockOut(why='You were knocked out!',at: {x:number;z:number}|null=null){const me=game.me!,c=me.c;tally('kos');ME.ko=2.6;me.cl=false;c.climb=false;NET.fx(14,0);clearBagDrag();sheathe(true);c.act=null;c.emote={k:'ko',t:0};toast(why);dropLost(at);NET.fx(12,7);if(isHost())for(const f of foes)if(fighting(f)&&f.who===myId())giveUp(f)}
 /* ---------- what you drop when you're knocked out (hamilton): half your coins and the XP you'd built toward your next level, of which half is left to get back. A little ghost holds it where you fell. It doesn't fight back: three hits with a weapon and you have it all again. Go down before that, and it's gone. The rules are in core/lost.ts ---------- */
-let lost: {of:Lost;ghost:LostGhost;told:boolean}|null=null;const leaving: LostGhost[]=[];
+let lost: {of:Lost;ghost:LostGhost}|null=null;const leaving: LostGhost[]=[];
 const lostHere=()=>AREA.on?'area:'+AREA.id:'home';
 function clearLost(){if(lost){scene.remove(lost.ghost.g);lost=null}}/* only what you see of it: it's still in game.P.lost */
 function dropLost(at: {x:number;z:number}|null){if(AREA.on&&AREA.test)return;/* trying out an area costs nothing */const P=game.P,me=game.me!,p=at||me.c.swim&&WET.shore||me.pos;/* in the water: it waits where you went in */
- const old=P.lost,had=spill(P.xp||0,P.coins||0);clearLost();P.lost=null;P.xp=0;if(had.coins)purse(-had.coins);
+ const had=spill(P.xp||0,P.coins||0);clearLost();P.lost=null;P.xp=0;if(had.coins)purse(-had.coins);
  if(had.xp||had.coins)P.lost={at:lostHere(),x:p.x,y:p===me.pos&&me.up?me.pos.y-me.jy:groundY(p.x,p.z),z:p.z,...had};store.set('th_player',P);renderMyBars();
- const now=P.lost?'A little ghost took '+lostSays(P.lost)+'. Hit it '+LOST.hits+' times to get it back!':'';toast(now+(old?(now?' ':'')+'What you dropped before is gone.':''))}
+ if(P.lost)toast('A little ghost took '+lostSays(P.lost))}
 /** The ghost, if it's this close to you. */
 function ghostIn(r: number): Lost|null{const l=game.P.lost,me=game.me;return lost&&l===lost.of&&me&&ME.ko<=0&&Math.abs(me.pos.y-l.y)<LOST.high&&Math.hypot(l.x-me.pos.x,l.z-me.pos.z)<r?l:null}
 /** Nothing to hit it with: no weapon, only broken ones, or in a place where they're put away. Then your hands will do, or your things would be stuck there. */
 const unarmed=()=>inPeace(game.me!.pos.x,game.me!.pos.z)||![...game.P.inv,...(game.P.packInv||[])].some(k=>k&&(BLADE[k]||k==='bow')&&!isBroken(k));
 /** The action button beside it with no weapon to use: a whack with your hand. */
 export function ghostWhack(): boolean{const l=ghostIn(2.2),me=game.me!;if(!l||!unarmed())return false;if(me.c.act||me.c.swim)return true;me.yaw=Math.atan2(l.x-me.pos.x,l.z-me.pos.z);me.c.g.rotation.y=me.yaw;startAct(me.c,'whack',()=>{if(ghostIn(2.6))ghostHit()});NET.fx(4);return true}
-/** A blow lands on it: a freeze and a white flash, and a share of your things flies back to you. */
+/** A blow lands on it: a freeze and a white flash. The third one makes it let go, and everything flies back to you. */
 function ghostHit(){const l=game.P.lost,me=game.me;if(!l||!lost||!me)return;const got=hitLost(l),y=l.y+.7;
- lost.ghost.hit(got.done?0:1-l.hits!/LOST.hits);combat.hitstop=Math.max(combat.hitstop,got.done?.17:.11);view.camShake=Math.max(view.camShake,got.done?.28:.16);flash('crit');sfx('whack',1,got.done?.8:1.15);sfx('pop',.7,1+l.hits!*.15);
+ lost.ghost.hit(got.done);combat.hitstop=Math.max(combat.hitstop,got.done?.17:.11);view.camShake=Math.max(view.camShake,got.done?.28:.16);flash('crit');sfx('whack',1,got.done?.8:1.15);sfx('pop',.7,1+l.hits!*.15);
  if(got.done){leaving.push(lost.ghost);lost=null;game.P.lost=null;puff(l.x,l.z,'#ffffff',16);sfx('yay',.8)}
  /* it's yours from this moment; the coins and stars that fly over are only for show, so none can go missing on the way */
  if(got.coins){purse(got.coins);spawnCoins(l.x,y,l.z,Math.min(got.coins,got.done?14:8),true,true)}
  if(got.xp){gainXP(got.xp);xpPop(got.xp);for(let i=0;i<Math.min(got.xp,got.done?6:4);i++){const g=starPiece(),a=Math.random()*Math.PI*2,s=1.5+Math.random()*2;g.position.set(l.x,y,l.z);scene.add(g);orbs.push({g,v:new THREE.Vector3(Math.cos(a)*s,4+Math.random()*2,Math.sin(a)*s),t:-MAGNET.gap*i,xp:0,show:true})}}
  for(let i=0;i<14;i++){const a=i/14*Math.PI*2;addPart(l.x,y,l.z,Math.cos(a)*5,1+Math.random()*2.5,Math.sin(a)*5,.4,i%2?0xffffff:0xffdf7a,1.2,true)}
- store.set('th_player',game.P);if(got.coins||got.xp)pop('+'+lostSays(got),l.x,l.y+1.9,l.z,'alert',1.3);if(got.done)toast('You got your things back!')}
+ store.set('th_player',game.P);/* no words over it: the flash, the coins and the counters say it all (hamilton) */}
 function lostTick(dt: number){const l=game.P.lost,me=game.me,turnTo=(x: number,z: number,p: THREE.Vector3)=>Math.atan2(p.x-x,p.z-z);
  for(let i=leaving.length-1;i>=0;i--){const q=leaving[i],p=q.g.position;if(!me||!q.tick(dt,turnTo(p.x,p.z,me.pos),turnTo(p.x,p.z,cam.position))){scene.remove(q.g);leaving.splice(i,1)}}
  if(!l||!me||l.at!==lostHere()||game.mode!=='play'){if(lost)clearLost();return}
- if(!lost||lost.of!==l){clearLost();const ghost=makeGhost();ghost.bag(1-(l.hits||0)/LOST.hits);ghost.g.position.set(l.x,l.y,l.z);scene.add(ghost.g);lost={of:l,ghost,told:false}}
+ if(!lost||lost.of!==l){clearLost();const ghost=makeGhost();ghost.g.position.set(l.x,l.y,l.z);scene.add(ghost.g);lost={of:l,ghost}}
  lost.ghost.tick(dt,turnTo(l.x,l.z,me.pos),turnTo(l.x,l.z,cam.position));
- if(Math.random()<dt*5)addPart(l.x+(Math.random()-.5)*.8,l.y+.3+Math.random()*.6,l.z+(Math.random()-.5)*.8,0,.6,0,.7,Math.random()<.5?0xffdf7a:0xbfeeff,.7,true);
- if(!lost.told&&ghostIn(3.5)){lost.told=true;const n=LOST.hits-(l.hits||0);pop((unarmed()?'Whack it ':'Hit it ')+(n>1?n+' times!':'once more!'),l.x,l.y+1.7,l.z,'alert',2.2)}}
+ if(Math.random()<dt*5)addPart(l.x+(Math.random()-.5)*.8,l.y+.3+Math.random()*.6,l.z+(Math.random()-.5)*.8,0,.6,0,.7,Math.random()<.5?0xffdf7a:0xbfeeff,.7,true);}
 /** Holds you still while you're knocked out; true while it lasts. Called by the player update. */
 export function koHold(dt: number){if(ME.ko<=0||!game.me)return false;const me=game.me;ME.ko-=dt;me.c.g.position.copy(me.pos);animChar(me.c,dt,false,0);
  if(ME.ko<=0){me.c.emote=null;me.sink=0;me.runK=0;me.wx=me.wz=0;toSpawn();me.c.g.position.copy(me.pos);me.c.g.rotation.y=me.yaw;setHP(hpMax());ME.winded=false;/* you wake up rested */ME.en=TUNE.enMax;ME.tired=false;me.c.tired=0;puff(me.pos.x,me.pos.z,'#fff4dc',14)}return true}
@@ -797,5 +797,5 @@ export function netSword(c: any,a: number){if(!c.sword)return;
  else if(a===8||a===9)c.exh=a===8}/* exhausted, or rested again: strangers press harder while you're spent *//* knocked out: strangers leave them be */
 
 /* add ?debug to the address to poke at fights from the browser console */
-if(location.search.includes('debug'))(window as any).thDebug={game,withWhom,decorate:()=>openDecorate(),openBank:()=>bankUI.open(),ajar:()=>ajarNow(),wild:()=>wildLook(),shelter:()=>shelterLook(),sendOff:(dig: boolean)=>sendOff(dig),srv,findsNear:()=>findsNear(),pickUp,get TOD(){return TOD},get WX(){return WX},get fireflies(){return fireflies},get lampsLit(){return lampsLit},villagers:()=>[...villagersHere()].map(w=>({name:w.name,x:w.pos.x,z:w.pos.z,seen:w.c.g.visible,emote:w.c.emote?.k,react:w.c.react?.k})),AREA,get NET(){return NET},MOOR,stage,foes,folk,combat,get bolts(){return bolts},get webs(){return webs},get wraps(){return wraps},get tides(){return tides},TUNE,pickFoe,FOE_EN,arm:(i: number,wk: FoeWeapon)=>{const f=foes[i];f.wk=wk;swordToBack(f.c);f.c.swBack.visible=wk!=='bow';f.c.swBack2.visible=wk==='dual';setHeld(f.c,wk==='bow'?'bow':null)},cam,healMe,popBirds,crit:()=>CRIT,swordAttack,drawSword,sheathe,hurtMe,view,gainXP,gainCoins,spawnCoins,spawnShards,orbs,lostSeen:()=>!!lost,dropItem,takeItem,ME:combat.ME,PRESS,actRelease,
+if(location.search.includes('debug'))(window as any).thDebug={game,withWhom,decorate:()=>openDecorate(),openBank:()=>bankUI.open(),ajar:()=>ajarNow(),wild:()=>wildLook(),shelter:()=>shelterLook(),sendOff:(dig: boolean)=>sendOff(dig),srv,findsNear:()=>findsNear(),pickUp,get TOD(){return TOD},get WX(){return WX},get fireflies(){return fireflies},get lampsLit(){return lampsLit},villagers:()=>[...villagersHere()].map(w=>({name:w.name,x:w.pos.x,z:w.pos.z,seen:w.c.g.visible,emote:w.c.emote?.k,react:w.c.react?.k})),AREA,get NET(){return NET},MOOR,stage,foes,folk,combat,get bolts(){return bolts},get webs(){return webs},get wraps(){return wraps},get tides(){return tides},TUNE,pickFoe,FOE_EN,arm:(i: number,wk: FoeWeapon)=>{const f=foes[i];f.wk=wk;swordToBack(f.c);f.c.swBack.visible=wk!=='bow';f.c.swBack2.visible=wk==='dual';setHeld(f.c,wk==='bow'?'bow':null)},cam,healMe,popBirds,crit:()=>CRIT,swordAttack,drawSword,sheathe,hurtMe,view,gainXP,gainCoins,spawnCoins,spawnShards,orbs,lostSeen:()=>!!lost,dropItem,addDrop,dropsLit:()=>dropsLit(),takeItem,ME:combat.ME,PRESS,actRelease,
  /* look at a character up close from angle a (radians around it) */orbit:(o: any,a: number,dist=3.2)=>{view.hook=o?(cm: any)=>{const p=o.c?o.c.g.position:o;cm.position.set(p.x+Math.sin(a)*dist,p.y+1.3,p.z+Math.cos(a)*dist);cm.lookAt(p.x,p.y+.75,p.z)}:null}};
