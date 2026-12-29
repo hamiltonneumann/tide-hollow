@@ -20,6 +20,7 @@ import { NET } from '../net/room';
 import { sfx, rr } from '../audio/sound';
 import { toast, splash } from './critters';
 import { LEAP, catchTick, gotIt, holdUp, showing, startCatch, tapCatch } from './catch';
+import type { Prize } from './catch';
 import { feast, healMe, hpFull } from './combat';
 import { stopEmote } from './emotes';
 import { renderBag } from '../ui/inventory';
@@ -80,9 +81,12 @@ function lineTick(l: Line, dt: number): void {
   const p = l.str.geometry.attributes.position as THREE.BufferAttribute, b = W.copy(l.g.position); b.y += .18; const sag = l.dip > .5 ? .04 : .45;
   for (let i = 0; i < 13; i++) { const k = i / 12; p.setXYZ(i, a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k - Math.sin(k * Math.PI) * sag, a.z + (b.z - a.z) * k); } p.needsUpdate = true;
 }
-/** Fish on their way from the water into someone's hands. */
-const leaps: { g: THREE.Group; c: () => Char; f: Fish; from: THREE.Vector3; t: number }[] = [];
-function leap(f: Fish, c: () => Char, x: number, y: number, z: number): void { const g = fishMesh(f); g.scale.setScalar(1.6); addOutline(g); g.position.set(x, y, z); scene.add(g); leaps.push({ g, c, f, from: new THREE.Vector3(x, y, z), t: 0 }); splash(x, z, 14); }
+/** Fish (and keys) on their way into someone's hands. */
+interface Leap { g: THREE.Group; c: () => Char; f: Prize; from: THREE.Vector3; t: number }
+const leaps: Leap[] = [];
+function leap(f: Fish, c: () => Char, x: number, y: number, z: number): void { const g = fishMesh(f); g.scale.setScalar(1.6); addOutline(g); toss(f, g, c, x, y, z); splash(x, z, 14); }
+/** Sends something flying from there into someone's hands. */
+export function toss(f: Prize, g: THREE.Group, c: () => Char, x: number, y: number, z: number): void { g.position.set(x, y, z); scene.add(g); leaps.push({ g, c, f, from: new THREE.Vector3(x, y, z), t: 0 }); }
 
 /* ---------- your own cast ---------- */
 type Phase = 'wait' | 'bite' | 'reel';
