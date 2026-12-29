@@ -23,7 +23,7 @@ import { view } from '../camera/view';
 /* ---------- time of day: follows the host's clock ---------- */
 const DUSKW=new THREE.Color('#8f7fe0');
 export const TOD: {shift:number,n:number,last:string,hr?:number}={shift:0,n:0,last:''},C3=(c: string | number | THREE.Color | undefined)=>new THREE.Color(c),tmpC=new THREE.Color();
-export const SKY=[C3(PAINT?'#b4d8f0':'#86d8f2'),C3('#0c1433'),C3('#ff8f78')],WAT=[C3(PAINT?'#4a86de':'#36b8c9'),C3('#0e3556')],HSK=[C3(PAINT?'#eef1e8':'#f6ecdc'),C3('#6f86d8')],HGR=[C3(PAINT?'#5f86b6':'#5fa4b6'),C3('#152842')],SUNC=[C3('#fff0d0'),C3('#aebfff'),C3('#ffb070')];
+export const SKY=[C3(PAINT?'#b4d8f0':'#86d8f2'),C3('#0c1433'),C3('#ff8f78')],WAT=[C3(PAINT?'#4d8fd2':'#36b8c9'),C3('#0e3556')],HSK=[C3(PAINT?'#eef1e8':'#f6ecdc'),C3('#6f86d8')],HGR=[C3(PAINT?'#5f86b6':'#5fa4b6'),C3('#152842')],SUNC=[C3('#fff0d0'),C3('#aebfff'),C3('#ffb070')];
 export const sky=new THREE.Group();
 scene.add(sky);
 export const stars=(()=>{const n=500,a=new Float32Array(n*3);for(let i=0;i<n;i++){const u=Math.random()*6.28,v=Math.random()*.9+.05,r=150;a[i*3]=Math.cos(u)*Math.cos(v)*r;a[i*3+1]=Math.sin(v)*r;a[i*3+2]=Math.sin(u)*Math.cos(v)*r}
