@@ -22,8 +22,8 @@ import { AREA, type LiveNpc } from './state';
 import { digsLeft } from '../entities/fetch';
 import { DIGS } from '../core/wild';
 import { ARROWS, PACK_OF, tidyShot } from '../core/arrows';
-import { DISHES, MERC_WK, buysFinds, forSale, UP_STEP, type Ware, type Work } from './jobs';
-import { boughtOf, noteBought, perDay, rankFor, resale, restockIn, storeRank } from '../core/trade';
+import { DISHES, MERC_WK, buyRank, buysFinds, buysFrom, forSale, UP_STEP, type Ware, type Work } from './jobs';
+import { boughtOf, noteBought, perDay, rankFor, resale, restockIn } from '../core/trade';
 import { STRIPES, stripeId, stripeKey, stripeToday } from '../core/stripes';
 import { addStripe, haveStripe } from '../save/stripes';
 import { cheer } from '../ui/cheer';
@@ -116,8 +116,8 @@ function draw(n: LiveNpc, w: Work, at = 0): void {
   const c = el('div', 'card'), x = el('button', 'x', '×'), h = el('h2', '', n.d.name), purse = el('div', 'shc'), list = el('div', 'shlist'), again = () => { const y = list.scrollTop; at = tiles().findIndex(t => t.dataset.key === pick); draw(n, w, at); const l = box!.querySelector('.shlist'); if (l) l.scrollTop = y; }, yay: Yay = (word, pic, name, note, was, rank) => cheer(box!, { word, pic, name, note, was, rank, now: coins() }), tiles = () => [...list.querySelectorAll<HTMLElement>('.shrow')];
   x.setAttribute('aria-label', 'Close'); x.setAttribute('data-close', ''); purse.innerHTML = COIN; purse.append(coins().toLocaleString()); if (w.tag) h.insertAdjacentHTML('beforeend', w.tag); const top = el('div', 'shtop'); top.style.backgroundImage = awning(AWNING[w.job] || AWNING.shop); c.append(top, x, h, purse);
   const sells = w.job === 'shop' || w.job === 'smith';
-  const buys = w.job === 'shop' && (w.buying && w.buys.length > 0 || buysFinds(w));
-  if (buys) { const t = el('div', 'shtabs'); for (const [k, l] of [['buy', 'Buy'], ['sell', 'Sell']] as const) { const b = el('button', tab === k ? 'on' : '', l); b.type = 'button'; b.onclick = () => { if (tab !== k) pick = ''; tab = k; draw(n, w); }; t.append(b); } h.append(t); }
+  const buys = sells && (w.job === 'shop' && w.buying && w.buys.length > 0 || buysFinds(w));
+  if (buys) { const t = el('div', 'shtabs'); for (const [k, l] of [['buy', w.job === 'smith' ? 'Forge' : 'Buy'], ['sell', 'Sell']] as const) { const b = el('button', tab === k ? 'on' : '', l); b.type = 'button'; b.onclick = () => { if (tab !== k) pick = ''; tab = k; draw(n, w); }; t.append(b); } h.append(t); }
   if (buys && tab === 'sell') sellRows(list, w, again, yay);
   else {
     if (w.job === 'smith' && w.upMax > 0) for (const k of WEAPONS.filter(k => bag().includes(k))) {
@@ -143,7 +143,7 @@ function draw(n: LiveNpc, w: Work, at = 0): void {
     if (w.job === 'heal') list.append(row(HEART, 'Heal me', hpFull() ? 'You\'re already at full health' : 'All your health back' + (w.en ? ', and ' + w.en + ' s without tiring' : ''), w.fee, 'Heal', () => { if (hpFull() || !pay(w.fee)) return; healMe(1e5); if (w.en) feast(w.en); closeModals(); }, hpFull() ? 'Healthy' : ''));
     if (w.job === 'merc') { const m = myMerc(), mine = isHired(n.id); list.append(row(ICON[w.wk] || '', mine ? 'Hired already' : 'Hire ' + n.d.name, w.hp + ' health, ' + w.dmg + ' damage, ' + (w.mins ? 'stays ' + w.mins + ' minutes' : 'stays until you say goodbye'), w.fee, 'Hire', () => { if (!pay(w.fee)) return; hire(n, w); closeModals(); }, mine ? 'With you' : '')); if (m && !mine) list.append(el('p', '', m.name + ' will go home if you hire ' + n.d.name + '.')); }
   }
-  if (!list.childNodes.length) list.append(el('p', '', tab === 'sell' ? 'You have nothing they want to buy.' : 'Nothing for sale right now.'));
+  if (!list.childNodes.length) list.append(el('p', '', tab === 'sell' ? w.job === 'smith' ? 'Blacksmiths buy weapons, arrows, shovels, crystals and runes.' : 'You have nothing they want to buy.' : 'Nothing for sale right now.'));
   const all = tiles(), duo = el('div', 'shduo'), show = (t: HTMLElement) => { pick = t.dataset.key!; for (const q of all) { q.classList.toggle('on', q === t); q.setAttribute('aria-pressed', String(q === t)); } const old = duo.querySelector('.shbig'); if (old) old.replaceWith(cards.get(t)!); else duo.prepend(cards.get(t)!); };
   for (const t of all) t.onclick = () => { sfx('tap', .6, 1.3); show(t); };
   if (all.length) { duo.append(list); show(all.find(t => t.dataset.key === pick) || (pick ? all[Math.min(Math.max(at, 0), all.length - 1)] : all.find(t => !t.dataset.no)) || all[0]); if (all.length < 2) { duo.classList.add('one'); all[0].remove(); } c.append(duo); } else c.append(list);
@@ -183,15 +183,15 @@ const goods = (): { k: string; at?: number }[] => {
 };
 /** What they'd buy that you're carrying, and what's too rare for them. A price of their own (w.buys) goes before the usual one, and they take that thing however rare it is. */
 function sellRows(list: HTMLElement, w: Work, again: () => void, yay: Yay): void {
-  const mine = w.buying ? w.buys : [], any = buysFinds(w), rank = storeRank(w.wares), sold = (pic: string, was: number, n = 1) => { sfx('sold'); again(); yay('', pic, n > 1 ? 'Sold ' + n : 'Sold', '', was); };
-  const given = (k: string) => mine.find(q => q.k === k)?.p ?? (any ? findPrice(k) : 0), lot = findsHeld().filter(k => k !== UP_GEM && !wareRune(k)) /* a blacksmith wants those: they're only sold one by one */, many = lot.reduce((s, k) => s + findCount(k), 0), all = lot.reduce((s, k) => s + given(k) * findCount(k), 0);
+  const mine = w.job === 'shop' && w.buying ? w.buys : [], any = (k: string) => buysFrom(w, k), rank = buyRank(w), sold = (pic: string, was: number, n = 1) => { sfx('sold'); again(); yay('', pic, n > 1 ? 'Sold ' + n : 'Sold', '', was); };
+  const given = (k: string) => mine.find(q => q.k === k)?.p ?? (any(k) ? findPrice(k) : 0), lot = findsHeld().filter(k => k !== UP_GEM && !wareRune(k)) /* a blacksmith wants those: they're only sold one by one */, many = lot.reduce((s, k) => s + findCount(k), 0), all = lot.reduce((s, k) => s + given(k) * findCount(k), 0);
   if (all && lot.every(given) && many > 1) list.append(row(POUCH_ICON, 'All your treasures', 'You have ' + many + (findCount(UP_GEM) || findsHeld().some(wareRune) ? '. Keeps your crystals and runes for the blacksmith' : ''), all, 'Sell', () => { const was = coins(); sellFinds(given, lot); sold(POUCH_ICON, was); }));
   const rows: { no: boolean; e: HTMLElement }[] = [];
   for (const { k, at } of goods()) {
     const fish = !!fishOf(k), found = !!findOf(k), arm = at !== undefined, held = game.P.inv.filter(q => q === k).length, total = bag().filter(q => q === k).length, nth = arm ? nthOf(k, at) : 0;
     const have = arm ? 1 : found ? findCount(k) : fish ? game.P.fish?.[k] || 0 : k === 'fruit' ? game.P.fruit || 0 : held; if (!have) continue;
     // the first of its kind in your bag is the one with the upgrades and the rune (core/rarity.ts)
-    const up = arm && !nth ? upOf(k) : 0, own = mine.find(q => q.k === k), each = own ? own.p + up * 20 : any ? resale(k, up, forSale(w).find(q => q.k === k)?.p) : 0, gone = tidyShot(game.P.shot), cost = (n: number) => k === 'spade' && !own && n >= total ? each * (n - 1) + Math.floor(each * digsLeft() / DIGS) : k === ARROWS && n >= total ? each * (n - 1) + Math.floor(each * (1 - gone / PACK_OF)) : each * n; // of your shovels, the used one goes last, and so does an open pack of arrows
+    const up = arm && !nth ? upOf(k) : 0, own = mine.find(q => q.k === k), each = own ? own.p + up * 20 : any(k) ? resale(k, up, forSale(w).find(q => q.k === k)?.p) : 0, gone = tidyShot(game.P.shot), cost = (n: number) => k === 'spade' && !own && n >= total ? each * (n - 1) + Math.floor(each * digsLeft() / DIGS) : k === ARROWS && n >= total ? each * (n - 1) + Math.floor(each * (1 - gone / PACK_OF)) : each * n; // of your shovels, the used one goes last, and so does an open pack of arrows
     if (!cost(1)) continue; const need = own ? 0 : rankFor(k, up), broken = arm && (conditions(game.P.wear, k, total)[nth] ?? 1) <= 0, rune = arm && !nth ? runeOf(game.P.rune, k) : null, face = arm ? bagFace(at)! : null, pic = face ? face.html : icon(k);
     const off = need > rank ? RARITY[need].n + ' store' : broken ? 'Broken' : '', about = need > rank ? 'Too rare for this store. ' + (need > 2 ? 'Only a ' + RARITY[need].n + ' one buys it' : RARITY[need].n + ' ones and up buy it') : broken ? 'Have it mended first' : arm ? [rarityOf(up).n, rune && RUNES[rune].n.toLowerCase() + ' rune', game.P.eq === k && !nth && 'in your hand'].filter(Boolean).join(', ') : '';
     rows.push({ no: !!off, e: row(pic, (up ? rarityOf(up).n + ' ' : '') + wareName(k), about, cost(1), 'Sell', n => {

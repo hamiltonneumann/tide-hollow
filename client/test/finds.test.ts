@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FINDS, FIND_THEMES, FIND_WARES, PLACES, POUCH, dice, findIcon, findName, findOf, findPrice, isFindKind, mixAt, mixOf, pickFind, tidyFinds, tidyPicked, worth } from '../src/core/finds';
 import { startDoc, tidyDoc } from '../src/area/doc';
-import { buysFinds, newWork, tidyWork } from '../src/area/jobs';
+import { buyRank, buysFinds, buysFrom, newWork, tidyWork } from '../src/area/jobs';
 import { MODELS, findMesh } from '../src/area/findmodels';
 import { READY } from '../src/maker/worlds';
 
@@ -49,4 +49,9 @@ describe('the ready-made worlds', () => {
     expect(d.finds.length).toBeGreaterThanOrEqual(25); expect(calm.length).toBeGreaterThanOrEqual(1); expect(d.npcs.some(p => p.work && buysFinds(p.work))).toBe(true);
     for (const z of calm) for (const f of d.foes) expect(Math.hypot(f.x - z.x, f.z - z.z) - f.rad).toBeGreaterThan(z.rad);
   }, 60000);
+});
+describe('who buys what', () => {
+  const buys = (job: 'shop' | 'smith' | 'cook' | 'heal' | 'merc') => ['sword', 'bow', 'arrows', 't:crystal', 't:runefire', 'pole', 'f:bass', 't:pearl'].filter(k => buysFrom(newWork(job), k)).length;
+  it('goes by their trade', () => { expect(buys('shop')).toBe(8); expect(buys('smith')).toBe(5); for (const j of ['cook', 'heal', 'merc'] as const) expect(buys(j), j).toBe(0); expect(buysFrom({ ...newWork('smith'), finds: false }, 'sword')).toBe(false); });
+  it('a blacksmith takes weapons as rare as they can make, or as their stars', () => { expect(buyRank(newWork('smith'))).toBe(2); expect(buyRank({ ...newWork('smith'), rank: 0 })).toBe(0); expect(buyRank({ ...newWork('smith'), rank: 3 })).toBe(3); });
 });
