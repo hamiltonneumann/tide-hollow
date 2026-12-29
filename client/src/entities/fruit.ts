@@ -47,6 +47,8 @@ export function eatFruit(){const me=game.me;if(!me||me.c.act)return;if(hpFull())
  startAct(me.c,'eat',()=>{healMe(FRUIT.heal);sfx('munch',1,rr(.06));const P=game.P;P.fruit=Math.max(0,(P.fruit||1)-1);
   if(!P.fruit){const i=P.inv.indexOf('fruit');if(i>=0)P.inv[i]=null;equip(null)}store.set('th_player',P);renderBag();floatAt('+'+FRUIT.heal,me.pos.x,me.pos.y+2,me.pos.z)})}
 export function clearFruit(){for(const f of fallen)scene.remove(f.g);fallen.length=0}
+/** Fruit on the ground has the same faint glow as other things without a rarity (render/droplight.ts). */
+export function fallenLight(light: (x: number,y: number,z: number,rank: number,age: number)=>void){for(const f of fallen)if(f.landed)light(f.g.position.x,f.g.position.y,f.g.position.z,0,Math.max(0,f.t+1.5))}
 let islandOf: string|null=null;
 export function fruitTick(dt: number){const code=game.island?game.island.code:null;if(code!==islandOf){islandOf=code;clearFruit()}if(!code)return;
  for(const t of game.trees){if(!bears(t))continue;if(!t.fruitM&&game.T>=(t.regrowAt||0))grow(t);if(t.fruitM&&t.fruitGrow<1){t.fruitGrow=Math.min(1,t.fruitGrow+dt*1.5);t.fruitM.scale.setScalar(Math.max(.01,t.fruitGrow))}}
