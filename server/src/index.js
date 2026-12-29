@@ -24,7 +24,7 @@ import { FOLK_MAX, folkAct, folkDay, mayBuild, moveIntoShops, shopLook, shopOwne
 /** Too close to the town hall (8 by 4 cells, whichever way it's turned) for a house's middle to be here. */
 const nearHall = (th, x, z) => onPlot(th, x, z, 6, 4);
 
-const BOAT_SEATS = { rowboat: 2, sailboat: 3, motorboat: 4 }, BOAT_HOME_MS = 90e3; // as in client/src/area/boatkinds.ts and boats.ts
+const BOAT_SEATS = { rowboat: 2, sailboat: 3, motorboat: 4 }, BOAT_HOME_MS = 180e3; // as in client/src/area/boatkinds.ts and boats.ts
 const boatState = (i, b) => ({ i, x: b.x, z: b.z, r: b.r, who: b.who, ago: b.who.length ? 0 : Date.now() - b.at });
 const DROP_LIFE_MS = 5 * 60e3;
 // A host whose connection drops keeps playing on their own screen, and the room is kept for them: nobody else gets in until
@@ -315,7 +315,7 @@ export class Island extends DurableObject {
       if (!p || !p.ready || raw.byteLength > 1202 || raw.byteLength % 2) return;
       const a = new Int16Array(raw), k = a[0];
       if (k === 1 && a.length === 6) { p.x = a[1] / 100; p.z = a[2] / 100; p.yaw = a[3] / 100; }
-      else if (k === 2 && a.length === 3 && a[1] >= 1 && a[1] <= 14) { if (a[1] === 7) p.eq = a[2] >= 0 && a[2] <= 20 ? a[2] : 0; if (a[1] === 11) p.in = a[2] > 0 ? a[2] : 0; } // 11: inside a home (hidden), remembered for late joiners // held item is remembered for late joiners
+      else if (k === 2 && a.length === 3 && a[1] >= 1 && a[1] <= 15) { if (a[1] === 7) p.eq = a[2] >= 0 && a[2] <= 20 ? a[2] : 0; if (a[1] === 11) p.in = a[2] > 0 ? a[2] : 0; } // 11: inside a home (hidden), remembered for late joiners // held item is remembered for late joiners
       else if (!(k === 3 && a.length > 1 && (a.length - 1) % 6 === 0)) return; // 3: where the enemies are, 6 numbers each, from the player who runs them
       const out = new Int16Array(a.length + 1); out[0] = k; out[1] = p.slot; out.set(a.subarray(1), 2);
       for (const [w, q] of this.players) if (w !== ws && q.ready) try { w.send(out); } catch {}

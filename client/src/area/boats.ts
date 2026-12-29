@@ -11,7 +11,6 @@ import { view } from '../camera/view';
 import { clamp } from '../core/util';
 import { bridgeY, groundY, inOcean, isSwim, landY, onDock, waterY } from '../world/terrain';
 import { shipY } from '../world/moor';
-import { swimLimit } from '../entities/player';
 import { solidsNear } from '../world/nearby';
 import { animChar } from '../entities/character';
 import { ME } from '../entities/combat';
@@ -38,7 +37,7 @@ let mine: Boat | null = null, asked = 0;
 const me = (): string => NET.pid || game.P.id;
 const online = (): boolean => !AREA.test && NET.on && !!NET.ws && NET.ws.readyState === 1;
 /** A boat drifts home this long after the last person got out, in milliseconds. */
-const HOME_AFTER = 90e3;
+const HOME_AFTER = 180e3; // long enough to swim round it and climb back in
 export const riding = (): boolean => !!mine;
 export const passenger = (): boolean => !!mine && mine.who[0] !== me();
 const seatAt = (b: Boat, i: number) => { const q = b.k.seats[i] || b.k.seats[0], c = Math.cos(b.r), n = Math.sin(b.r); return { x: b.x + (q[0] * c + q[1] * n) * b.s, z: b.z + (-q[0] * n + q[1] * c) * b.s, y: q[2] * b.s }; };
@@ -72,7 +71,7 @@ export function boatMsg(m: any): void {
 export function boatsAlone(): void { for (const b of boats.values()) { b.who = b === mine ? [me()] : []; if (!b.who.length && !b.left) b.left = performance.now(); } }
 /** Back online while sitting in a boat: this is where it is now. */
 export function boatBack(): void { const b = mine; if (b && !b.race) NET.send({ t: 'boat', op: 'in', i: b.id, x: b.x, z: b.z, r: b.r }); }
-function sitIn(b: Boat): void { mine = b; asked = 0; feet.on = false; const m = game.me!; stopFishing(); if (game.P.eq && !poleOf(game.P.eq)) equip(null); m.wx = m.wz = 0; m.jy = 0; m.vy = 0; m.c.act = null; sfx('step_wood', 1); splash(b.x, b.z, 8); }
+function sitIn(b: Boat): void { mine = b; asked = 0; feet.on = feet.free = false; const m = game.me!; stopFishing(); if (game.P.eq && !poleOf(game.P.eq)) equip(null); m.wx = m.wz = 0; m.jy = 0; m.vy = 0; m.c.act = null; sfx('step_wood', 1); splash(b.x, b.z, 8); }
 /** The kind of boat you're in. */
 export const boatKind = (): string | undefined => mine ? Object.keys(BOATS).find(k => BOATS[k] === mine!.k) : undefined;
 /** The nearest boat with room, and how far its side is from you. */
@@ -85,18 +84,33 @@ export function getIn(b: Boat): void {
   if (mine || b.race || performance.now() - asked < 800) return; asked = performance.now();
   if (online()) NET.send({ t: 'boat', op: 'in', i: b.id }); else { b.who = [me()]; b.left = 0; sitIn(b); }
 }
-/** Climbs out onto the nearest dry spot, or into the water beside the boat. Too far out to swim back you stay aboard, unless you have to go (must). */
-export function getOut(must = false): void {
+/** Climbs out onto the nearest dry spot, or into the water beside the boat. way: which side to look first, or the boat's right. */
+export function getOut(way?: number): void {
   const b = mine, m = game.me; if (!b || !m) return;
-  let at: [number, number] | null = null;
-  for (let r = b.k.wide * b.s + .5; r < b.k.len * b.s + 3 && !at; r += .4) for (let i = 0; i < 20; i++) { const a = b.r + Math.PI / 2 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .314, x = b.x + Math.sin(a) * r, z = b.z + Math.cos(a) * r; if (canStand(x, z) && !isSwim(x, z) && Math.abs(groundY(x, z) - waterY(b.x, b.z)) < 1.9 && !solidsNear(x, z).some(c => Math.hypot(c.x - x, c.z - z) < c.r + .42)) { at = [x, z]; break; } }
-  if (!at) at = [b.x + Math.cos(b.r) * (b.k.wide * b.s + .7), b.z - Math.sin(b.r) * (b.k.wide * b.s + .7)];
-  if (!must && !canStand(at[0], at[1])) { toast('Too far out to swim. Take the boat closer to land'); return; }
-  stopFishing(); mine = null; m.c.emote = null; m.by = undefined; m.pos.x = at[0]; m.pos.z = at[1]; b.v = 0; b.who = b.who.filter(q => q !== me()); b.left = b.who.length ? 0 : performance.now();
+  let at: [number, number] | null = null; const to = way ?? b.r + Math.PI / 2;
+  for (let r = b.k.wide * b.s + .5; r < b.k.len * b.s + 3 && !at; r += .4) for (let i = 0; i < 20; i++) { const a = to + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * .314, x = b.x + Math.sin(a) * r, z = b.z + Math.cos(a) * r; if (canStand(x, z) && !isSwim(x, z) && Math.abs(groundY(x, z) - waterY(b.x, b.z)) < 1.9 && !solidsNear(x, z).some(c => Math.hypot(c.x - x, c.z - z) < c.r + .42)) { at = [x, z]; break; } }
+  if (!at) { const f = Math.abs(Math.cos(to - b.r)), r = (b.k.wide + (b.k.len - b.k.wide) * f) * b.s + .7; at = [b.x + Math.sin(to) * r, b.z + Math.cos(to) * r]; splash(at[0], at[1], 10); }
+  stand(false); stopFishing(); mine = null; m.c.emote = null; m.by = undefined; m.pos.x = at[0]; m.pos.z = at[1]; b.v = 0; b.who = b.who.filter(q => q !== me()); b.left = b.who.length ? 0 : performance.now();
   if (online() && !b.race) NET.send({ t: 'boat', op: 'out', i: b.id, x: Math.round(b.x * 100) / 100, z: Math.round(b.z * 100) / 100, r: Math.round(b.r * 100) / 100 });
 }
-/** Near enough to land to be there without a boat. */
-const canStand = (x: number, z: number): boolean => AREA.on ? Math.max(Math.abs(x), Math.abs(z)) < areaEdge() : Math.hypot(x, z) <= swimLimit(x, z) || onDock(x, z) || bridgeY(x, z) != null;
+/** Inside the part of the world you can be in without a boat. */
+const canStand = (x: number, z: number): boolean => AREA.on ? Math.max(Math.abs(x), Math.abs(z)) < areaEdge() : inOcean(x, z);
+/** Jump aboard (hamilton 2026-12-29): you get up and can walk about, and jump again to sit back down. On your feet and running at the side, you leap over it. */
+export function boatJump(): void {
+  const b = mine, m = game.me; if (!b || !m || b.race || showing()) return; const p = pushing();
+  if (feet.free && p.go > .3 && !fishing()) { const c = Math.cos(b.r), n = Math.sin(b.r), u = feet.u / b.k.len, v = feet.v / b.k.wide, du = p.x * n + p.z * c, dv = p.x * c - p.z * n; if (u * du > .3 || v * dv > .25) { getOut(Math.atan2(p.x, p.z)); return; } }
+  if (fishing()) return; if (!feet.free && Math.abs(b.v) > 3 && b.who[0] === me()) b.v = 3; // it slows down first
+  stand(!feet.free); sfx(feet.free ? 'jump' : 'step_wood', .8);
+}
+/** On your feet to walk about, or not. Friends are told. */
+function stand(on: boolean): void { if (feet.free === on) return; feet.free = on; feet.hop = on ? .32 : 0; feet.told = 0; NET.fx(15, on ? 1 : 0); }
+/** From the room: a friend got up in a boat, or sat down. */
+export function netStand(b: any, a: number): void { b.free = a > 0; }
+/** Where you're pushing, in the world, and how hard (0 to 1). */
+function pushing(): { x: number; z: number; go: number } {
+  let mx = 0, mz = 0; if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1; if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1; if (sticks.L) { mx += sticks.L.dx / 50; mz += sticks.L.dy / 50; }
+  const h = Math.PI - view.yaw, f = -mz, x = f * Math.sin(h) - mx * Math.cos(h), z = f * Math.cos(h) + mx * Math.sin(h), l = Math.hypot(x, z) || 1; return { x: x / l, z: z / l, go: Math.min(1, Math.hypot(mx, mz)) };
+}
 /** The action button aboard: fish if you're holding a pole, otherwise get out. */
 export function rideAct(): void { if (mine?.race) return; if (poleOf(game.P.eq)) { if (fishing() || (mine && Math.abs(mine.v) < .8)) fishAct(); return; } getOut(); }
 /** What that button does right now, or '' for nothing. */
@@ -153,43 +167,43 @@ export function sinkBoat(b: Boat): void { if (mine === b) { mine = null; if (gam
 export function crewIn(b: Boat, c: any, dt: number): void { const q = seatAt(b, 0); if (!c.emote || c.emote.k !== 'sit') c.emote = { k: 'sit', t: 0, seat: q.y }; c.g.position.set(q.x, height(b), q.z); c.g.rotation.y = b.r; animChar(c, dt, false, 0); }
 /** You, sitting in a boat. True while you are. */
 export function rideMe(dt: number): boolean {
-  const b = mine, m = game.me; if (!b || !m) return false; if (ME.ko > 0) { getOut(true); return false; }
+  const b = mine, m = game.me; if (!b || !m) return false; if (ME.ko > 0) { getOut(); return false; }
   let push = Math.hypot((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0)); if (sticks.L) push += Math.hypot(sticks.L.dx, sticks.L.dy) / 50;
   const yaw = m.yaw, posing = catchStay(push);
-  if (b.who[0] === me()) { if (!fishing() && !posing) steer(b, dt); else b.v *= Math.exp(-dt * 3); }
+  if (b.who[0] === me()) { if (!fishing() && !posing && !feet.free) steer(b, dt); else b.v *= Math.exp(-dt * 3); }
   const q = seatAt(b, Math.max(0, b.who.indexOf(me()))); m.pos.set(q.x, height(b), q.z); m.yaw = b.r; m.wx = Math.sin(b.r) * b.v; m.wz = Math.cos(b.r) * b.v; m.c.swim = false;
   if (afoot(m.c, b)) { onFeet(b, dt, yaw); return true; } feet.on = false;
   if (!m.c.emote || m.c.emote.k !== 'sit') m.c.emote = { k: 'sit', t: 0, seat: q.y }; m.c.g.position.copy(m.pos); m.c.g.rotation.y = m.yaw; m.c.g.scale.set(1, 1, 1); animChar(m.c, dt, false, 0); return true;
 }
-/** Standing up in the boat: you have a pole in your hands, and it's lying still (or you've a line in the water). */
-const afoot = (c: any, b: Boat): boolean => !b.race && !!poleOf(c.heldK) && (Math.abs(b.v) < .5 || fishing() || showing());
+/** Standing up in the boat: you jumped up, or you have a pole in your hands, and it's lying still (or you've a line in the water). */
+const afoot = (c: any, b: Boat): boolean => !b.race && (feet.free || !!poleOf(c.heldK) && (Math.abs(b.v) < .5 || fishing() || showing()));
 /** Where you stand aboard, from the boat's middle, in its own measure, and which way you face. */
-const feet = { on: false, u: 0, v: 0, yaw: 0 };
+const feet = { on: false, u: 0, v: 0, yaw: 0, /** up to walk about, until you sit down again */ free: false, hop: 0, told: 0 };
 /** Which way the back of your boat is from you, or null on land. */
 export const sternWay = (): number | null => mine ? mine.r + Math.PI : null;
-/** You, on your feet in the boat. With your line out you can walk about in it, and you face your float when you stand still. */
+/** You, on your feet in the boat. With your line out, or after a jump, you can walk about in it, and you face your float when you stand still. */
 function onFeet(b: Boat, dt: number, yaw: number): void {
   const m = game.me!, q = b.k.seats[Math.max(0, b.who.indexOf(me()))] || b.k.seats[0]; if (!feet.on) { feet.on = true; feet.u = q[1]; feet.v = q[0]; feet.yaw = b.r; m.c.emote = null; }
-  const c = Math.cos(b.r), n = Math.sin(b.r), out = myFloat(); let mx = 0, mz = 0, go = 0;
-  if (out) {
-    if (keys.KeyW || keys.ArrowUp) mz -= 1; if (keys.KeyS || keys.ArrowDown) mz += 1; if (keys.KeyA || keys.ArrowLeft) mx -= 1; if (keys.KeyD || keys.ArrowRight) mx += 1; if (sticks.L) { mx += sticks.L.dx / 50; mz += sticks.L.dy / 50; }
-    go = Math.min(1, Math.hypot(mx, mz)); let want = Math.atan2(out.x - m.pos.x, out.z - m.pos.z);
+  const c = Math.cos(b.r), n = Math.sin(b.r), out = myFloat(); let go = 0; feet.hop = Math.max(0, feet.hop - dt);
+  if (feet.free && (feet.told -= dt) <= 0) { feet.told = 4; NET.fx(15, 1); } // for whoever came along since
+  if (out || feet.free && !showing()) {
+    const p = pushing(); go = p.go; let want = out ? Math.atan2(out.x - m.pos.x, out.z - m.pos.z) : feet.yaw;
     if (go > .15) {
-      const h = Math.PI - view.yaw, f = -mz, X = f * Math.sin(h) - mx * Math.cos(h), Z = f * Math.cos(h) + mx * Math.sin(h), l = Math.hypot(X, Z) || 1, s = 1.9 * go * dt / b.s; want = Math.atan2(X, Z);
-      feet.u += (X * n + Z * c) / l * s; feet.v += (X * c - Z * n) / l * s;
+      const X = p.x, Z = p.z, s = 1.9 * go * dt / b.s; want = Math.atan2(X, Z);
+      feet.u += (X * n + Z * c) * s; feet.v += (X * c - Z * n) * s;
       const L = b.k.len * .72; feet.u = clamp(feet.u, -L, L); const W = b.k.wide * .62 * Math.sqrt(Math.max(.1, 1 - (Math.max(0, feet.u) / b.k.len) ** 2)); feet.v = clamp(feet.v, -W, W); // inside its sides, which close in towards the bow
     }
     feet.yaw += Math.atan2(Math.sin(want - feet.yaw), Math.cos(want - feet.yaw)) * Math.min(1, dt * 10);
   } else if (!showing()) { const k = Math.min(1, dt * 5); feet.u += (q[1] - feet.u) * k; feet.v += (q[0] - feet.v) * k; feet.yaw += Math.atan2(Math.sin(b.r - feet.yaw), Math.cos(b.r - feet.yaw)) * k; }
   else feet.yaw = yaw; // turning to the camera with a catch, and back (entities/catch.ts)
-  m.pos.set(b.x + (feet.v * c + feet.u * n) * b.s, height(b) + FLOOR * b.s, b.z + (-feet.v * n + feet.u * c) * b.s); m.yaw = feet.yaw; m.c.swim = false; m.c.g.position.copy(m.pos); m.c.g.rotation.y = m.yaw; m.c.g.scale.set(1, 1, 1); animChar(m.c, dt, go > .15, go * .5);
+  m.pos.set(b.x + (feet.v * c + feet.u * n) * b.s, height(b) + FLOOR * b.s + Math.sin(Math.PI * feet.hop / .32) * .3, b.z + (-feet.v * n + feet.u * c) * b.s); m.yaw = feet.yaw; m.c.swim = false; m.c.g.position.copy(m.pos); m.c.g.rotation.y = m.yaw; m.c.g.scale.set(1, 1, 1); animChar(m.c, dt, go > .15, go * .5);
 }
 /** The top of a boat's floor, above the water. */
 const FLOOR = .13;
 /** A friend sitting in a boat. If they're steering, the boat goes where they are. */
 export function rideBot(o: any, dt: number): boolean {
   if (o.inside || o.pos.x > 900) return false; let b: Boat | undefined; for (const q of boats.values()) if (q.who.includes(o.id)) { b = q; break; } if (!b) return false; const i = b.who.indexOf(o.id);
-  const up = !b.race && !!poleOf(o.c.heldK), busy = up && (lineIs(o.id) || !!o.c.show); if (busy) o.aboard = performance.now();
+  const up = !b.race && (o.free || !!poleOf(o.c.heldK)), busy = up && (o.free || lineIs(o.id) || !!o.c.show); if (busy) o.aboard = performance.now();
   if (busy) b.v = 0; // on their feet, somewhere aboard: the boat stays where it is
   else if (i === 0 && performance.now() - (o.aboard || -1e9) > 700) { const s = b.k.seats[0], r = o.c.g.rotation.y, c = Math.cos(r), n = Math.sin(r), x = o.pos.x - (s[0] * c + s[1] * n) * b.s, z = o.pos.z - (-s[0] * n + s[1] * c) * b.s; b.r = r; b.v = Math.hypot(o.vx, o.vz); if (Math.hypot(x - b.x, z - b.z) < 12 || Math.abs(waterY(x, z) - waterY(b.x, b.z)) < .5) { b.x = x; b.z = z; } }
   if (up && (busy || Math.abs(b.v) < .5)) {
