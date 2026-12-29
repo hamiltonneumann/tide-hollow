@@ -1,7 +1,7 @@
 // Fishing (hamilton 2026-12-21): hold a pole by any water that's deep enough and press action to cast. Wait for the float
 // to dip and the "!", press at once to hook it, then keep pressing to reel it in before it pulls free. What bites depends
 // on the water, the hour and the pole (core/fish.ts). Your catch goes in a basket of its own, opened from the inventory:
-// eat from it, or cook what's in it beside a campfire.
+// eat from it, or cook what's in it at a campfire (entities/campfire.ts).
 import { earnXP } from './combat';
 import { XP_FISH } from '../core/xp';
 import { tally } from '../save/life';
@@ -27,6 +27,7 @@ import { renderBag } from '../ui/inventory';
 import { cardMenu, hue, openCards, says } from '../ui/cards';
 import { RODS } from '../core/bankrewards';
 import { BASKET, FISH, RARE, countOf, fishFood, fishIcon, fishName, fishOf, pickFish, poleOf, type Fish } from '../core/fish';
+import { MEALS } from '../core/meals';
 import type { Char } from '../core/types';
 
 const V = new THREE.Vector3(), W = new THREE.Vector3();
@@ -149,23 +150,20 @@ export function netFish(b: any, a: number): void {
   const l = lines.get(b.id), f = FISH[a - 10]; if (l && f) leap(f, () => b.c, l.x, l.y, l.z); dropLine(b.id);
 }
 
-/* ---------- cooking and eating ---------- */
-/** Things with a fire you can cook on. */
-export const FIRES = ['campfire', 'brazier'];
-/** The nearest cooking fire's distance. */
-export function fireDist(): number { const m = game.me; let d = 99; if (m && AREA.on && AREA.doc) for (const o of AREA.doc.objs) if (FIRES.includes(o.k)) d = Math.min(d, Math.hypot(o.x - m.pos.x, o.z - m.pos.z) - .3 * (o.s || 1)); return d; }
-export const rawFish = (): boolean => Object.keys(game.P.fish || {}).some(k => k.startsWith('f:'));
+/* ---------- the basket (cooking is entities/campfire.ts) ---------- */
 const el = <K extends keyof HTMLElementTagNameMap>(t: K, cls = '', text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(t); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 export function openBasket(): void { openCards(draw()); }
+/** What eating something from the basket gives back. */
+export function foodSays(k: string): string { const f = fishFood(k); return '+' + f.hp + ' health' + (f.en ? ', ' + f.en + ' s without tiring' : ''); }
+/** The button that eats one. done: once it's eaten. */
+export function eatBtn(k: string, done: () => void): HTMLElement {
+  const food = fishFood(k), e = el('button', 'btn leaf', 'Eat'); e.type = 'button'; e.disabled = !food.en && hpFull(); e.setAttribute('aria-label', 'Eat ' + fishName(k).toLowerCase());
+  e.onclick = () => { if (!food.en && hpFull()) return; if (!takeFish(k)) return; healMe(food.hp); if (food.en) feast(food.en); sfx('munch', 1, rr(.06)); done(); }; return e;
+}
 function draw(): HTMLElement {
-  const b = basket(), hot = fireDist() < 2.6, order = FISH.flatMap((f, i) => ['c:' + f.k, 'f:' + f.k].map(k => ({ k, i }))).filter(q => b[q.k] > 0);
-  const box = cardMenu('mFish', 'Fish basket', fishIcon('f:' + FISH[0].k), order.map(({ k, i }) => ({ k, pic: fishIcon(k), name: fishName(k), n: b[k], c: k.startsWith('c:') ? '#ffad5a' : hue([9, 2, 6, 5, 3, 0][i % 6]) })), k => {
-    const q = fishOf(k)!, food = fishFood(k), out: HTMLElement[] = [says(fishName(k), '+' + food.hp + ' health' + (food.en ? ', ' + food.en + ' s without tiring' : '') + (q.cooked || hot ? '' : '. Stand by a campfire to cook it.'))];
-    const btn = (label: string, cls: string, fn: () => void, off = false) => { const e = el('button', 'btn ' + cls, label); e.type = 'button'; e.disabled = off; e.setAttribute('aria-label', label + ' ' + fishName(k).toLowerCase()); e.onclick = () => { fn(); draw(); }; out.push(e); };
-    if (!q.cooked && hot) btn('Cook', 'sun', () => { if (takeFish(k)) { addFish('c:' + q.f.k); sfx('munch', .5, .6); sfx('pop', .8, 1.3, .12); } });
-    btn('Eat', 'leaf', () => { if (!food.en && hpFull()) return; if (!takeFish(k)) return; healMe(food.hp); if (food.en) feast(food.en); sfx('munch', 1, rr(.06)); }, !food.en && hpFull());
-    return out;
-  }, 'No fish yet. Hold a fishing pole by the water and press action to cast.');
+  const b = basket(), order = [...MEALS.map(m => ({ k: 'm:' + m.k, i: 0 })), ...FISH.flatMap((f, i) => ['c:' + f.k, 'f:' + f.k].map(k => ({ k, i })))].filter(q => b[q.k] > 0);
+  const box = cardMenu('mFish', 'Fish basket', fishIcon('f:' + FISH[0].k), order.map(({ k, i }) => ({ k, pic: fishIcon(k), name: fishName(k), n: b[k], c: k.startsWith('m:') ? '#ffd45e' : k.startsWith('c:') ? '#ffad5a' : hue([9, 2, 6, 5, 3, 0][i % 6]) })), k =>
+    [says(fishName(k), foodSays(k) + (fishOf(k)!.cooked ? '' : '. Cook it at a campfire.')), eatBtn(k, draw)], 'No fish yet. Hold a fishing pole by the water and press action to cast.');
   if (order.length) { const n = el('small', '', fishCount() + ' of ' + BASKET); box.querySelector('h2')!.append(n); } return box;
 }
 export const isFish = (ware: string): boolean => !!fishOf(ware);

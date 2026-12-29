@@ -176,3 +176,12 @@ test('world maker: a shop comes with its keeper, and players walk in to trade', 
   expect(await page.evaluate(() => { const G = (window as any).thDebug.game, o = (window as any).thMaker.doc().objs[0]; return [Math.hypot(G.me.pos.x - o.x, G.me.pos.z - o.z) < 4, G.me.pos.y > -2, G.colliders.some((c: any) => c.x > 900)]; })).toEqual([true, true, false]);
   expect(errors).toEqual([]); await ctx.close();
 });
+
+test('testing an area: a shot uses up an arrow there too', async ({ browser }) => {
+  const { ctx, page, errors } = await signedIn(browser, 'p_e2emaker', 'Builder'); await page.setViewportSize({ width: 844, height: 390 });
+  await page.click('#bMaker'); await page.locator('.mkst button').first().click(); await expect(page.locator('#mkRail')).toBeVisible();
+  await page.evaluate(() => (window as any).thMaker.test(true)); await expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return D.AREA.test && D.game.mode === 'play'; }), { timeout: 90_000 }).toBe(true);
+  await page.evaluate(() => { const D = (window as any).thDebug, P = D.game.P; P.inv[0] = 'bow'; P.inv[1] = 'arrows'; P.shot = 0; P.quiver = true; P.eq = 'bow'; });
+  await expect(page.locator('#ckWn')).toHaveText('Bow ×6'); await page.keyboard.down('KeyE'); await expect.poll(() => page.evaluate(() => (window as any).thDebug.ME.bowT > .4)).toBe(true); await page.keyboard.up('KeyE');
+  await expect(page.locator('#ckWn')).toHaveText('Bow ×5'); expect(errors).toEqual([]); await ctx.close();
+});

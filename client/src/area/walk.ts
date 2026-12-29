@@ -36,7 +36,7 @@ export const CLIMB = {
   /** Metres a second up a wall, and sideways along it. */
   up: 1.8, side: 1.4,
   /** Energy a second while climbing, and while just hanging on. A full bar is 100. */
-  cost: 15, hang: 6,
+  cost: 15, hang: 3,
   /** Falling faster than this, you can't grab hold. */
   grab: 13,
   /** Top speed sliding down a slope. */

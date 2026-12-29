@@ -1,6 +1,7 @@
 // Other islands, far off on the horizon around your home island (hamilton 2026-12-24). They're flat paintings standing in
 // the sea at the edge of the world, one small mesh each, that take on the sky's colour: pale by day, warm at sunset, dark
 // at night with a few lights in them. Nobody can reach them.
+import { PAINT } from '../core/look';
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { mulberry } from '../core/util';
@@ -64,6 +65,6 @@ function build(): THREE.Group {
   stars.renderOrder = moon.renderOrder = -15; stage.scene.add(g); return g;
 }
 export function horizonTick(): void {
-  const show = !!game.island && !AREA.on && !game.indoor && !view.maker; if (group) group.visible = show; if (!show) return; group = group || build(); group.visible = true;
+  const show = !PAINT && !!game.island && !AREA.on && !game.indoor && !view.maker; if (group) group.visible = show; if (!show) return; group = group || build(); group.visible = true;
   const w = WX.k; U.uSky.value.copy(stage.scene.background as THREE.Color); U.uN.value = TOD.n || 0; U.uHaze.value = .36 + w.c * .12 + w.r * .22; U.uA.value = Math.max(0, 1 - w.f * 1.15) * (1 - w.r * .3); U.uT.value = game.T % 1000;
 }

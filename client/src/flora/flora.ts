@@ -1,4 +1,6 @@
 // Runs the island's plants: the lawn, the bushes, the trees' level of detail, and the wind, sun and clouds they share.
+import { PAINT } from '../core/look';
+import { flyHide, flyTick, groundChanged, groundTick, paintGround, paintTick } from './paint';
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { scene, sun, cam } from '../render/scene';
@@ -32,7 +34,7 @@ scene.add(grass.group, bushG);
 let seen = '', check = 0, fresh = 0;
 
 /** A new island was just built. */
-export function floraReset(seed: number): void { grass.clear(); plantBushes(seed); seen = ''; check = 0; fresh = 40; }
+export function floraReset(seed: number): void { grass.clear(); plantBushes(seed); seen = ''; check = 0; fresh = 40; paintGround(seed); }
 
 /** Has anything been built, painted, planted or taken away? */
 function signature(): string {
@@ -41,17 +43,18 @@ function signature(): string {
 }
 
 export function floraTick(dt: number): void {
+  paintTick();
   const on = !!game.island && !game.indoor && game.mode !== 'custom';
   grass.group.visible = bushG.visible = on;
-  if (!on) return;
-  if ((check -= dt) <= 0) { check = .25; const s = signature(); if (s !== seen) { seen = s; const b = blocks(); grass.refresh(b); showBushes(b); } }
+  if (!on) { flyHide(); return; }
+  if ((check -= dt) <= 0) { check = .25; const s = signature(); if (s !== seen) { seen = s; const b = blocks(); grass.refresh(b); showBushes(b); groundChanged(b); } }
 
   const q = LEVELS[level], title = game.mode === 'title' || !game.me && !view.focus;
   FU.uTime.value = game.T % 3600;
   const a = .7 + Math.sin(game.T * .011) * .5 + Math.sin(game.T * .037) * .2; // the wind wanders, and picks up in rain and storms
   FU.uWindDir.value.set(Math.cos(a), Math.sin(a));
   FU.uWind.value = .5 + Math.sin(game.T * .05) * .14 + Math.sin(game.T * .13 + 1) * .08 + WX.k.r * .25 + WX.k.s * .7;
-  WXCS.forEach((v, i) => FU.uCS.value[i].copy(v)); FU.uCK.value = WXU ? WXU.uCK.value : 0;
+  WXCS.forEach((v, i) => FU.uCS.value[i].copy(v)); if (PAINT && WXU) WXU.uCK.value = 0; /* no patches from clouds: one even shade everywhere */ FU.uCK.value = WXU ? WXU.uCK.value : 0;
   FU.uSunDir.value.copy(sun.position).sub(sun.target.position).normalize();
   FU.uSunCol.value.copy(sun.color).multiplyScalar(sun.intensity);
 
@@ -60,6 +63,7 @@ export function floraTick(dt: number): void {
   FU.uCenter.value.copy(center);
   FU.uRadius.value = title ? q.radius + 6 : q.radius; FU.uThin.value = q.thin;
   FU.uTall.value = title ? 1 : 1 - .72 * (camF.top || 0); // it lies low while you place something, so the grid and outline show
+  flyTick(dt, center, FU.uWindDir.value, FU.uWind.value, game.T, WX.k.r); groundTick(center);
   grass.update(center, fresh > 0 ? 2 : 1); if (fresh > 0) fresh--;
 
   for (const t of game.trees) if (t.lod) {

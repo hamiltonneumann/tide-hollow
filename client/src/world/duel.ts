@@ -31,7 +31,7 @@ export function armCrew(): string {
 const attackKey = () => game.touchMode ? 'tap the right side of the screen' : 'click or press E', holdKey = () => game.touchMode ? 'press and hold the right side of the screen' : 'hold down E', jumpKey = () => game.touchMode ? 'tap the jump button' : 'press Space';
 interface Lesson { name: string; say: () => string; goal: () => string; need: number }
 const LESSONS: Lesson[] = [
-  { name: 'Shield', need: 2, say: () => `First, your shield. To raise it, ${holdKey()}. Nothing gets through while it's up. I'll swing, you block.`, goal: () => `Block Sam's swings: ${holdKey()}` },
+  { name: 'Shield', need: 2, say: () => `First, your shield. To raise it, ${holdKey()}. It stops every swing, but the third one breaks it and leaves you worn out. I'll swing, you block.`, goal: () => `Block Sam's swings: ${holdKey()}` },
   { name: 'Energy', need: 2, say: () => 'The ring over your head is your energy. Swinging and blocking use it up, and at zero you\'re too tired to fight. Swing at my shield until it\'s empty, then catch your breath.', goal: () => step ? 'Now rest until the ring is full again' : `Swing until you're exhausted: ${attackKey()}, fast!` },
   { name: 'Attack', need: 3, say: () => 'Now hit me! Three quick swings make a combo, and the third one hits hardest.', goal: () => `Land all three hits of a combo: ${attackKey()} three times` },
   { name: 'Jump dodge', need: 2, say: () => 'You don\'t have to block. Jump, and a low swing goes right under your feet. It costs no energy either.', goal: () => `When you see the !, jump over the swing: ${jumpKey()}` },

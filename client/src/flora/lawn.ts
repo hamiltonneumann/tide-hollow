@@ -1,4 +1,5 @@
 // What the plants ask about the ground: where the lawn is, what colour it is, and what already stands there.
+import { PAINT } from '../core/look';
 import { inFront } from '../core/plot';
 import * as THREE from 'three';
 import { game } from '../core/state';
@@ -22,7 +23,7 @@ export function lawnAt(x: number, z: number): number {
   return g && g * (1 - smoothstep(.06, .3, pathAt(x, z))) * (1 - smoothstep(.04, .2, blend(x, z, k => G.pd[k] / 255)));
 }
 
-const MEADOW = lin(0x8fc748), DRY = lin(0xbfc451), SHADE = lin(0x66ad49), c2 = new THREE.Color();
+const MEADOW = lin(PAINT ? 0x8fbe54 : 0x8fc748), DRY = lin(PAINT ? 0xa6c95c : 0xbfc451), SHADE = lin(PAINT ? 0x74ab4f : 0x66ad49), c2 = new THREE.Color();
 /** The lawn's colour at a spot, in linear light: sunny meadow drifting into drier and shadier patches (Forest walk's groundColor). */
 function mixColour(x: number, z: number, out: THREE.Color): THREE.Color {
   const dry = fbm2(x * .05, z * .05, 3, 101) * .5 + .5, shade = fbm2(x * .09, z * .09, 2, 103) * .5 + .5;
