@@ -1,6 +1,7 @@
 import { POLES } from '../core/fish';
 import { RUNES, type Rune } from '../core/runes';
 import { PACKS } from '../core/packs';
+import { PAPERS } from '../core/papers';
 import { BASKET_ART, POUCH_ART, SOFT, TONE, keyArt, poleArt, toneOf, type Tone } from '../core/softart';
 /* Item icons (SVG), by item id. Other modules add their own (ICON.fence, ICON.o_lamp...). */
 
@@ -25,7 +26,7 @@ export const runeBadge=(r: Rune)=>`<i class="rnB" style="--rc:${RUNES[r].ink}"><
 export const BASKET_ICON=BASKET_ART;
 /** A single coin, for prices. */
 export const COIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#ffc93c" stroke="#3a2342" stroke-width="2.4"/><path d="M12 7.5v9" stroke="#b97a12" stroke-width="2.6" stroke-linecap="round"/></svg>';
-export const INAME: Record<string, string>={sword:'Sword',katana:'Katana',greatsword:'Greatsword',cutlass:'Cutlass',...Object.fromEntries(POLES.map(p=>[p.k,p.n])),dual:'Twin blades',bow:'Bow',arrows:'Arrows',dagger:'Dagger',fruit:'Fruit',sign:'Sign',axe:'Stick',path:'Dirt path',cobble:'Cobblestone path',grass:'Grass',sand:'Sand',tree:'Tree',palm:'Palm tree',townhall:'Town hall',bank:'Bank',shelter:'Animal shelter',camera:'Camera',map:'Map',house:'House',npchome:'Thomas\'s home',vilhome:'Villager\'s house',vilshop:'Villager\'s shop',...Object.fromEntries(PACKS.map(p=>[p.item,p.name]))};
+export const INAME: Record<string, string>={...PAPERS,sword:'Sword',katana:'Katana',greatsword:'Greatsword',cutlass:'Cutlass',...Object.fromEntries(POLES.map(p=>[p.k,p.n])),dual:'Twin blades',bow:'Bow',arrows:'Arrows',dagger:'Dagger',fruit:'Fruit',sign:'Sign',axe:'Stick',path:'Dirt path',cobble:'Cobblestone path',grass:'Grass',sand:'Sand',tree:'Tree',palm:'Palm tree',townhall:'Town hall',bank:'Bank',shelter:'Animal shelter',camera:'Camera',map:'Map',house:'House',npchome:'Thomas\'s home',vilhome:'Villager\'s house',vilshop:'Villager\'s shop',...Object.fromEntries(PACKS.map(p=>[p.item,p.name]))};
 /** In place of the picture of anything still locked: a building at the town hall, a world on Sam's list. */
 /** Three outfit colors, side by side. */
 export const stripeIcon = (c: readonly string[]): string => `<svg viewBox="0 0 32 32" stroke-linejoin="round">${c.map((q, i) => `<path d="M${4 + i * 8} 5h8v22h-8z" fill="${q}"/>`).join('')}<rect x="4" y="5" width="24" height="22" rx="3" fill="none" stroke="#3a2342" stroke-width="2.4"/></svg>`;

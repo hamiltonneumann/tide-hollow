@@ -11,7 +11,7 @@ import { stage } from '../render/stage';
 import { view } from './view';
 import { MAPW, MAPH, mapLook } from '../ui/map';
 import { HALLR,SHOPR, groundY, onDock } from '../world/terrain';
-import { pmOn } from '../world/permits';
+import { permitOut } from '../ui/buildlist';
 import { homeDoorNear } from '../world/rooms';
 import { updateFade } from './seethrough';
 import { crewCam } from '../world/crew';
@@ -47,14 +47,14 @@ function aimCam(dt: number){updateFade(dt);{const on=!!game.indoor&&game.mode===
   stage.cam.position.lerp(camT,k);// glides in slowly the first time, then stays locked to the eye
   camL.set(camT.x+fx*6*cp,camT.y+6*Math.sin(view.camPitch)-.25,camT.z+fz*6*cp);V4.copy(camL);if(game.me.c.camT<2.6){CL.lerp(V4,k)}else CL.copy(V4);stage.cam.lookAt(CL);return}
  CL.copy(game.me?game.me.pos:V4);if(Math.abs(stage.cam.fov-view.baseFov)>.01){stage.cam.fov=view.baseFov;stage.cam.updateProjectionMatrix()}
- const p=game.me!.pos;const far=stage.cam.aspect<1.4?1.25:1;{/* soft follow: a damped spring trails you a little and eases in and out, leaning slightly ahead of where you run */const F=camF,lx=p.x+(game.me!.wx||0)*.2,lz=p.z+(game.me!.wz||0)*.2;if(!F.on||Math.hypot(F.x-lx,F.z-lz)>9){F.x=lx;F.z=lz;F.y=p.y;F.vx=F.vz=0;F.on=true}const om=4.5,n=Math.ceil(Math.min(dt,.25)/.02),e=Math.min(dt,.25)/n;for(let i=0;i<n;i++)for(const k of['x','z']){const vk='v'+k,t=k==='x'?lx:lz,acc=om*om*(t-F[k])-2*om*F[vk];F[vk]+=acc*e;F[k]+=F[vk]*e}F.y=lerp(F.y,p.y,1-Math.exp(-dt*3))}camF.top=lerp(camF.top||0,game.hp||game.placing||pmOn()?1:0,1-Math.exp(-dt*4));const tp=camF.top;/* placing a house or object: ease up to the old high angle so you can see the ground grid */camT.set(camF.x,camF.y+lerp(6.5,11.5,tp)*far,camF.z+lerp(10.5,8.6,tp)*far);camL.set(camF.x,camF.y+.6*tp,camF.z);
+ const p=game.me!.pos;const far=stage.cam.aspect<1.4?1.25:1;{/* soft follow: a damped spring trails you a little and eases in and out, leaning slightly ahead of where you run */const F=camF,lx=p.x+(game.me!.wx||0)*.2,lz=p.z+(game.me!.wz||0)*.2;if(!F.on||Math.hypot(F.x-lx,F.z-lz)>9){F.x=lx;F.z=lz;F.y=p.y;F.vx=F.vz=0;F.on=true}const om=4.5,n=Math.ceil(Math.min(dt,.25)/.02),e=Math.min(dt,.25)/n;for(let i=0;i<n;i++)for(const k of['x','z']){const vk='v'+k,t=k==='x'?lx:lz,acc=om*om*(t-F[k])-2*om*F[vk];F[vk]+=acc*e;F[k]+=F[vk]*e}F.y=lerp(F.y,p.y,1-Math.exp(-dt*3))}camF.top=lerp(camF.top||0,game.hp||game.placing||permitOut()?1:0,1-Math.exp(-dt*4));const tp=camF.top;/* placing a house or object: ease up high so you can see the ground grid, from the side you were already looking from */camT.set(camF.x,camF.y+lerp(6.5,13.5,tp)*far,camF.z+lerp(10.5,9.6,tp)*far);camL.set(camF.x,camF.y+.6*tp,camF.z);
  followYaw(dt);view.lockK=clamp(view.lockK+(view.lock?dt/.5:-dt/.8),0,1);if(view.lockK>0&&view.lock){/* locked on: frame the pair, looking at the point between you, pulled back a little when they're far */const k=sm(view.lockK),L=view.lock,mx=(L.x-p.x)*.45*k,mz=(L.z-p.z)*.45*k,dd=Math.hypot(L.x-p.x,L.z-p.z),out=1+clamp((dd-4)/14,0,.45)*k;
   camL.x+=mx;camL.z+=mz;camT.x+=mx;camT.z+=mz;camT.set(camL.x+(camT.x-camL.x)*out,camL.y+(camT.y-camL.y)*out,camL.z+(camT.z-camL.z)*out)}
  view.bigK=clamp(view.bigK+(view.big?dt/1.2:-dt/1.5),0,1);if(view.big){BIG.x=view.big.x;BIG.z=view.big.z;BIG.h=view.big.h}if(view.bigK>0){/* a boss: further back, looking a little toward it and up */const k=sm(view.bigK),lx=clamp((BIG.x-p.x)*.3,-3,3)*k,lz=clamp((BIG.z-p.z)*.3,-3,3)*k,up=BIG.h*.22*k,out=1+(.25+BIG.h*.12)*k;
   camL.x+=lx;camL.z+=lz;camL.y+=up;camT.x+=lx;camT.z+=lz;camT.y+=up;camT.set(camL.x+(camT.x-camL.x)*out,camL.y+(camT.y-camL.y)*out,camL.z+(camT.z-camL.z)*out)}
  {const a=view.yaw;if(Math.abs(a)>1e-4){const ox=camT.x-camL.x,oz=camT.z-camL.z,c=Math.cos(a),sn=Math.sin(a);camT.x=camL.x+ox*c-oz*sn;camT.z=camL.z+ox*sn+oz*c}}
  {/* a drag's tilt (hamilton): raise or lower the camera around you; running eases it home, like the follow rules */const me=game.me!;if(Math.hypot(me.wx||0,me.wz||0)>1.5&&performance.now()-view.dragT>400)view.tilt*=Math.exp(-Math.min(dt,.1)*.5);
-  if(Math.abs(view.tilt)>1e-3&&!view.lock){const hy=camT.y-camL.y;camT.y=camL.y+hy*(1+view.tilt*.9);const k=1-Math.max(0,view.tilt)*.25,ox=camT.x-camL.x,oz=camT.z-camL.z;camT.x=camL.x+ox*k;camT.z=camL.z+oz*k}}
+  const tilt=view.tilt*(1-tp);/* up high to build, however low you were looking */if(Math.abs(tilt)>1e-3&&!view.lock){const hy=camT.y-camL.y;camT.y=camL.y+hy*(1+tilt*.9);const k=1-Math.max(0,tilt)*.25,ox=camT.x-camL.x,oz=camT.z-camL.z;camT.x=camL.x+ox*k;camT.z=camL.z+oz*k}}
  camMods(dt,far,tp);if(view.low>.001&&!game.indoor){/* the bow: blend toward a low camera over your left shoulder (the bow hand), looking where you aim */
   const lk=sm(view.low),h=view.aimYaw,fx=Math.sin(h),fz=Math.cos(h),rx=-Math.cos(h),rz=Math.sin(h),a=sm(view.aim),cp=Math.cos(view.aimPitch),sp=Math.sin(view.aimPitch);
   const D=lerp(3.4,2.4,a),Hh=lerp(1.8,1.12,a)-sp*1.1*a,side=-lerp(.35,.85,a);
@@ -67,10 +67,10 @@ export const dragging=()=>false;
 export const angWrap=(a: number)=>Math.atan2(Math.sin(a),Math.cos(a));
 /* the player leads (hamilton): as you run, the camera swings gently round behind the way you're heading.
    It never whips: it turns at most ~50 degrees a second (~35 while you run back toward it).
-   Placing a house, a permit or an object eases it back to the usual north-up view so the grid lines up with the screen.
+   Building keeps whatever angle you had (hamilton 2026-12-29): the camera only goes up high, and stays that way round until you put the permit away.
    view.yaw 0 is the usual view (camera south of you, looking north); positive turns the camera's view to the right. */
 export function followYaw(dt: number){const me=game.me!,vx=me.wx||0,vz=me.wz||0,spd=Math.hypot(vx,vz);dt=Math.min(dt,.1);
- if(game.placing||game.hp||pmOn()){view.yaw*=Math.exp(-dt*3);if(Math.abs(view.yaw)<1e-3)view.yaw=0;return}
+ if(game.placing||game.hp||permitOut()){camF.tsg=0;return}
  if(game.me&&game.me.cl)return;/* climbing: the camera keeps still, so up stays up */
  if(view.low>.05){view.yaw=angWrap(Math.PI-view.aimYaw);return}/* drawing the bow: stay behind where you aim, so letting go eases straight back */
  if(view.lock&&!game.mapOpen){/* locked on: swing round behind you, facing the stranger, so neither of you leaves the screen */const d=angWrap(Math.atan2(view.lock.x-me.pos.x,-(view.lock.z-me.pos.z))+view.side-view.yaw),cap=1.7*dt;view.yaw=angWrap(view.yaw+clamp(d*(1-Math.exp(-dt*3)),-cap,cap));return}

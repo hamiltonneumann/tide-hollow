@@ -89,14 +89,14 @@ export function flyHide(): void { if (flyM) flyM.visible = false; }
 
 /* ---------- flowers and mossy rocks ---------- */
 let flowers: THREE.InstancedMesh | null = null, rockG: THREE.Group | null = null, stones: { m: THREE.Mesh; x: number; z: number; r: number }[] = [];
-const FAR = 34, CELL = 5, MOST = 520, HUES = ['#d8402c', '#f2cf4a', '#4f6fd8'], seen = new V3(1e9, 0, 0); let list: Block[] = [], stale = true;
+const FAR = 34, CELL = 5, MOST = 520, HUES = ['#d8402c', '#f2cf4a', '#4f6fd8', '#f7f4ec'], seen = new V3(1e9, 0, 0); let list: Block[] = [], stale = true;
 /** Flowers always turn their face to you, as painted dabs of colour. */
 function makeFlowers(): THREE.InstancedMesh {
   const pos: number[] = [0, .012, 0], col: number[] = [.12, .05, .06], ix: number[] = [], n = 15; // five round petals and a dark eye
   for (let i = 0; i < n; i++) { const a = i / n * 6.283, q = .7 + .3 * Math.abs(Math.sin(a * 2.5)); pos.push(Math.cos(a) * .14, 0, Math.sin(a) * .14, Math.cos(a) * .15, 0, Math.sin(a) * .15, Math.cos(a) * q, 0, Math.sin(a) * q); col.push(.12, .05, .06, 1, 1, 1, 1, 1, 1); const e = i * 3 + 1, f = (i + 1) % n * 3 + 1; ix.push(0, f, e, e + 1, f + 1, e + 2, f + 1, f + 2, e + 2); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(ix); const fog = stage.scene.fog as THREE.Fog;
   const m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexColors: true, uniforms: { uFog: { value: fog.color }, uFar: { get value() { return fog.far; } } as any, uLight: { value: LIGHT }, uCenter: FU.uCenter, uTall: FU.uTall },
-    vertexShader: `uniform vec3 uFog,uLight,uCenter;uniform float uFar,uTall;varying vec3 vC;void main(){vec3 at=instanceMatrix[3].xyz;vec4 c=modelViewMatrix*vec4(at,1.);vC=mix(color*mix(vec3(1.),instanceColor,step(.5,color.r))*uLight,uFog,${haze('-c.z', 'uFar')});
+    vertexShader: `uniform vec3 uFog,uLight,uCenter;uniform float uFar,uTall;varying vec3 vC;void main(){vec3 at=instanceMatrix[3].xyz;vec4 c=modelViewMatrix*vec4(at,1.);float eye=1.-step(.5,color.r),pale=step(.6,min(instanceColor.r,instanceColor.b));vC=mix(mix(color*mix(vec3(1.),instanceColor,1.-eye),vec3(.93,.68,.16),eye*pale)*uLight,uFog,${haze('-c.z', 'uFar')});
  float s=length(instanceMatrix[0].xyz)*(1.-smoothstep(${FAR - 6}.,${FAR}.,distance(at.xz,uCenter.xz)))*step(.6,uTall),a=at.x*9.;vec2 q=position.xz*vec2(1.,.82+.18*sin(a*3.));c.xy+=mat2(cos(a),sin(a),-sin(a),cos(a))*q*s;gl_Position=projectionMatrix*c;}`,
     fragmentShader: `varying vec3 vC;void main(){gl_FragColor=vec4(${graded('vC')},1.);}` }), MOST);
   m.setColorAt(0, new THREE.Color()); m.count = 0; m.frustumCulled = false; m.castShadow = m.receiveShadow = false; stage.scene.add(m); return m;
@@ -107,8 +107,8 @@ function growFlowers(at: THREE.Vector3): void {
   const R = Math.ceil((FAR + 4) / CELL), ci = Math.floor(at.x / CELL), cj = Math.floor(at.z / CELL);
   for (let j = cj - R; j <= cj + R; j++) for (let i = ci - R; i <= ci + R; i++) {
     const r = mulberry((i * 73856093) ^ (j * 19349663) ^ 0x9a17), go = r(), hue = r(); if (go > .5) continue; const cx = (i + r()) * CELL, cz = (j + r()) * CELL; if (Math.hypot(cx - at.x, cz - at.z) > FAR + 4) continue;
-    const c = hue < .62 ? 0 : hue < .86 ? 1 : 2;
-    for (let n = 2 + r() * 5; n > 0 && k < MOST; n--) { const x = cx + (r() - .5) * 2.4, z = cz + (r() - .5) * 2.4, s = (c ? .05 : .088) * (.8 + r() * .5), up = .3 + r() * .16, tone = (r() - .5) * .05; if (lawnAt(x, z) < .95 || blocked(near, x, z, .25)) continue;
+    const c = hue < .4 ? 0 : hue < .74 ? 3 : hue < .9 ? 1 : 2; // red, white, yellow, blue
+    for (let n = 2 + r() * 5; n > 0 && k < MOST; n--) { const x = cx + (r() - .5) * 2.4, z = cz + (r() - .5) * 2.4, s = (c === 3 ? .095 : c ? .05 : .088) * (.8 + r() * .5), up = .3 + r() * .16, tone = (r() - .5) * .05; if (lawnAt(x, z) < .95 || blocked(near, x, z, .25)) continue;
       flowers.setMatrixAt(k, M.makeScale(s, s, s).setPosition(x, landY(x, z) + up, z)); flowers.setColorAt(k++, C.set(HUES[c]).offsetHSL(0, 0, tone)); }
   }
   flowers.count = k; flowers.instanceMatrix.needsUpdate = true; flowers.instanceColor!.needsUpdate = true;

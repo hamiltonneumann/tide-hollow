@@ -1,6 +1,6 @@
 // What it takes to put up a building (hamilton 2026-12-28): a level, villagers living on the island, world bosses beaten. Nobody has to work there yet: it can be
 // built first and stands empty until a villager gets the job. Checked
-// at the town hall when you take a building from New Constructions. Plain data and rules, shared with the room server and the tests.
+// at the town hall when you take a building from the construction permit's list. Plain data and rules, shared with the room server and the tests.
 import { shopOwner, shopTrade, type FolkHome, type Trade } from './villagers';
 
 /** The buildings with a lock: a villager's shop by its trade, the bank, and the animal shelter. Everything else is open from the start. */

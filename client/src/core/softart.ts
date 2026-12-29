@@ -27,6 +27,8 @@ const POUCHES = '<rect x="2.4" y="17" width="7" height="9" rx="2.5"/><rect x="22
 const pack = (t: Tone, under: string, over: string): string => soft(t, under + `<path d="M6.500 15A8.500 8.500 0 0 1 15 6.500h2A8.500 8.500 0 0 1 25.500 15v10a4 4 0 0 1-4 4h-11a4 4 0 0 1-4-4z"/><path d="M7 14.500c4 2.500 14 2.500 18 0" ${LINE}/><rect x="11" y="20" width="10" height="9" rx="2"/><path d="M14.500 23.300h3" stroke="#fff"/>` + over);
 const tile = (t: Tone, d: string): string => soft(t, '<rect x="4" y="4" width="24" height="24" rx="6"/>' + d);
 const SPADE = `<rect x="11" y="-3.500" width="10" height="5.500" rx="2.750"/><path d="M16 3v12" stroke-width="4"/><path d="M9.500 16.500a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2V23c0 5-3 8.500-6.500 11-3.500-2.500-6.500-6-6.500-11z"/>`;
+/** A sheet of paper with a folded corner. */
+const PAPER = '<path d="M8.500 3.500h11.500l6 6V26a2.500 2.500 0 0 1-2.500 2.500h-15A2.500 2.500 0 0 1 6 26V6a2.500 2.500 0 0 1 2.500-2.500z"/><path d="M19.500 3.500V8a2 2 0 0 0 2 2h4.500" fill="none"/>';
 const HOUSE = 'M4.5 15.2 14.2 5.6a2.6 2.6 0 0 1 3.600 0l9.700 9.600a1.600 1.600 0 0 1-1.100 2.800H25v7.500a2.500 2.500 0 0 1-2.500 2.500h-13A2.500 2.500 0 0 1 7 25.500V18H5.600a1.600 1.600 0 0 1-1.100-2.800z';
 
 /** A fishing pole. reel: better ones have one. */
@@ -45,6 +47,8 @@ export const SOFT: Record<string, string> = {
   bow: soft(T.orange, lean(`<path d="M9 1v30" stroke-width="1.800"/>` + rod(T.orange, 'M9 1c13 4 13 26 0 30', 5.800) + '<path d="M3 16h22" stroke-width="2.800"/><path d="M24 11.500 31 16l-7 4.500z"/><path d="M1 12.500 4.500 16 1 19.500" fill="none" stroke-width="2.600"/>', -45, 0, .84)),
   arrows: soft(T.orange, lean('<path d="M11.500 12V-1M16 12V-4M20.500 12V-1" stroke-width="2.600"/><path d="m8.700-1 2.800-5 2.800 5zM17.700-1l2.800-5 2.800 5zM13.200-4 16-9l2.800 5z" fill="#fff" stroke-width="1.800"/><path d="M8.500 9.500h15l-1.300 20a3 3 0 0 1-3 2.700h-6.400a3 3 0 0 1-3-2.700z"/><path d="M9.300 15.500h13.400" stroke="#fff" stroke-width="2.600"/>', 35, 2, .82)),
   spade: soft(T.amber, lean(SPADE + '<path d="M16 18.500v6M13 21.500h6" stroke="#fff" stroke-width="2.600"/>', 45, 1, .87)),
+  pbuild: soft(T.green, PAPER + `<path d="M16 23.500v-4"/><path d="M16 11c3 0 4.500 2 4.500 4.300S19 19.500 16 19.500s-4.500-2-4.500-4.200S13 11 16 11z" ${W}/>`),
+  pcons: soft(T.orange, PAPER + `<path d="M10.500 17 16 11.500l5.500 5.500v6.500h-11z" ${W}/>`),
   shovel: soft(T.stone, lean(SPADE, 45, 1, .87)),
   camera: soft(T.purple, `<path d="M4 13a3.500 3.500 0 0 1 3.500-3.500H10l1.500-3a2 2 0 0 1 1.800-1h5.400a2 2 0 0 1 1.800 1l1.500 3h2.500A3.500 3.500 0 0 1 28 13v10.500a3.500 3.500 0 0 1-3.500 3.500h-17A3.500 3.500 0 0 1 4 23.500z"/><circle cx="16" cy="17.500" r="5.300" fill="#fff"/><circle cx="16" cy="17.500" r="1.600" fill="${T.purple[1]}" stroke="none"/>`),
   map: soft(T.green, `<path d="M3.500 9.500a1.500 1.500 0 0 1 1-1.400L11 5.500l10 3.500 6-2.300a1.100 1.100 0 0 1 1.500 1v14.800a1.500 1.500 0 0 1-1 1.400L21 26.500 11 23l-6 2.300a1.100 1.100 0 0 1-1.500-1z"/><path d="M11 6v17M21 9v17" stroke="#fff"/><path d="m13.500 13.500 5 5M18.500 13.500l-5 5" stroke="${T.coral[1]}" stroke-width="2.600"/>`),

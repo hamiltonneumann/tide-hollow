@@ -10,13 +10,18 @@ const intoGame = (page: Page, timeout = 60_000) => expect(async () => {
   await expect(page.locator('#custom')).toBeHidden({ timeout: 1000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 });
 }).toPass({ timeout });
 const wild = (page: Page) => page.evaluate(() => (window as any).thDebug.wild()) as Promise<{ here: { id: string; k: string; x: number; z: number; st: string; h: number; on: string }[]; pals: { id: string; k: string; x: number; z: number; sat: boolean }[] }>;
-/** Stands right by an animal, without a sound. */
-const sneak = async (page: Page, id: string) => { const q = (await wild(page)).here.find(w => w.id === id)!; await page.evaluate(([x, z]) => { const g = (window as any).thDebug.game; g.me.pos.x = x; g.me.pos.z = z; g.me.wx = g.me.wz = 0; }, [q.x + 1.1, q.z] as const); };
+/** Stands right by an animal, without a sound. Turning up from nowhere counts as running, and twice in a row startles it, so this waits on the
+ *  game's own clock: a second since the last time, and until the animal has stopped running. A slow machine draws one or two frames a second, each worth 0.05 of a second in the game. */
+const sneak = (page: Page, id: string) => page.waitForFunction((id) => {
+  const w = window as any, D = w.thDebug, q = D.wild().here.find((o: any) => o.id === id), m = D.game.me; if (!q || q.st === 'eat') return true;
+  if (q.st === 'run' || D.game.T - (w.hopT ?? -9) < 1) return false; if (Math.hypot(q.x - m.pos.x, q.z - m.pos.z) < 1.8) return true;
+  m.pos.x = q.x + 1.1; m.pos.z = q.z; m.wx = m.wz = 0; w.hopT = D.game.T; return false;
+}, id, { timeout: 90_000 });
 async function feed(page: Page, id: string, hearts: number) {
   await expect(async () => {
-    const h = (await wild(page)).here.find(w => w.id === id)?.h ?? 3; if (h < hearts) { await sneak(page, id); await page.waitForTimeout(350); await page.keyboard.press('KeyE'); }
+    const h = (await wild(page)).here.find(w => w.id === id)?.h ?? 3; if (h < hearts) { await sneak(page, id); await page.keyboard.press('KeyE'); }
     expect((await wild(page)).here.find(w => w.id === id)?.h ?? 3).toBeGreaterThanOrEqual(hearts);
-  }).toPass({ timeout: 60_000, intervals: [1000] });
+  }).toPass({ timeout: 180_000, intervals: [1000] });
 }
 
 const petName = (page: Page) => page.evaluate(() => (window as any).thDebug.game.P.pet?.n || '') as Promise<string>;
@@ -55,22 +60,29 @@ test('a wild animal: food, a name, and it follows you', async ({ page }) => {
 });
 
 test('an animal finishes a bite before it takes another, and you never eat its fruit', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(480_000);
   const errors = await island(page); await pocketful(page); const one = (await wild(page)).here[0], act = page.locator('#act');
   // hurt, with only fruit, and holding it: just what made you eat it yourself
   const hungry = () => page.evaluate(() => { const g = (window as any).thDebug.game; g.P.fish = {}; g.P.eq = 'fruit'; g.P.hp = 5; }); await hungry();
   const fruit = () => page.evaluate(() => (window as any).thDebug.game.P.fruit) as Promise<number>, st = async () => (await wild(page)).here.find(w => w.id === one.id)?.st, eating = () => page.evaluate(() => (window as any).thDebug.game.me.c.act?.k) as Promise<string | undefined>;
+  // a press from inside the page, so that a look and a press can happen between two frames
+  await page.evaluate(() => { (window as any).pressE = () => { for (const k of ['keydown', 'keyup']) document.body.dispatchEvent(new KeyboardEvent(k, { code: 'KeyE', bubbles: true, cancelable: true })); }; });
   // with no animal about, you do eat one
   await expect(async () => {
-    await page.evaluate(() => { const D = (window as any).thDebug, here = D.wild().here, m = D.game.me; let far = -1; for (let i = 0; i < 24; i++) { const x = Math.cos(i * .2618) * 16, z = Math.sin(i * .2618) * 16, d = Math.min(...here.map((w: any) => Math.hypot(w.x - x, w.z - z))); if (d > far) { far = d; m.pos.x = x; m.pos.z = z; } } m.wx = m.wz = 0; });
-    await page.waitForTimeout(350); await hungry(); await page.keyboard.press('KeyE'); await expect.poll(fruit, { timeout: 8000 }).toBe(4);
-  }).toPass({ timeout: 60_000 }); await expect.poll(eating).toBeUndefined(); await page.evaluate(() => { (window as any).thDebug.game.P.fruit = 5; });
+    await page.evaluate(() => { const D = (window as any).thDebug, here = D.wild().here, m = D.game.me; let far = -1; for (let i = 0; i < 24; i++) { const x = Math.cos(i * .2618) * 16, z = Math.sin(i * .2618) * 16, d = Math.min(...here.map((w: any) => Math.hypot(w.x - x, w.z - z))); if (d > far) { far = d; m.pos.x = x; m.pos.z = z; } } m.wx = m.wz = 0; (window as any).hopT = D.game.T; });
+    await page.waitForTimeout(350); await hungry(); await page.evaluate(() => (window as any).pressE()); await expect.poll(fruit, { timeout: 40_000 }).toBe(4);
+  }).toPass({ timeout: 120_000 }); await expect.poll(eating).toBeUndefined(); await page.evaluate(() => { (window as any).thDebug.game.P.fruit = 5; });
   // a few steps away it's still the animal's: nothing is eaten, and it says why
-  await page.evaluate((id) => { const D = (window as any).thDebug, q = D.wild().here.find((w: any) => w.id === id), m = D.game.me; m.pos.x = q.x + 3.2; m.pos.z = q.z; m.wx = m.wz = 0; }, one.id); await page.waitForTimeout(300); await hungry();
+  await page.evaluate((id) => { const D = (window as any).thDebug, q = D.wild().here.find((w: any) => w.id === id), m = D.game.me; m.pos.x = q.x + 3.2; m.pos.z = q.z; m.wx = m.wz = 0; (window as any).hopT = D.game.T; }, one.id); await page.waitForTimeout(300); await hungry();
   await page.keyboard.press('KeyE'); await expect(page.locator('body')).toContainText('This fruit is for the'); expect(await eating()).toBeUndefined(); expect(await fruit()).toBe(5);
   // one goes to the animal, and however often you press while it eats, no other leaves your hand
-  await expect(async () => { if (await st() !== 'eat') { await sneak(page, one.id); /* turning up beside it can startle it */ await page.waitForTimeout(350); await page.keyboard.press('KeyE'); } expect(await st()).toBe('eat'); }).toPass({ timeout: 60_000, intervals: [1000] }); await expect(act).toContainText('is eating');
-  let n = 0; while (await st() === 'eat') { const before = await fruit(); await hungry(); await page.keyboard.press('KeyE'); if (await st() !== 'eat') break; expect(before).toBe(4); expect(await fruit()).toBe(4); expect(await eating()).toBeUndefined(); if (n++ === 1) await page.screenshot({ path: 'test-results/wild-eating.png' }); }
+  await expect(async () => { if (await st() !== 'eat') { await sneak(page, one.id); await page.keyboard.press('KeyE'); } expect(await st()).toBe('eat'); }).toPass({ timeout: 180_000, intervals: [1000] }); await expect(act).toContainText('is eating');
+  // looking and pressing happen in one go: otherwise the bite can end in between, and the next fruit is thrown quite rightly
+  const press = () => page.evaluate((id) => {
+    const D = (window as any).thDebug, g = D.game, st = () => D.wild().here.find((w: any) => w.id === id)?.st, was = st(), had = g.P.fruit; if (was !== 'eat') return null;
+    g.P.hp = 5; (window as any).pressE(); return { had, left: g.P.fruit, act: g.me.c.act?.k ?? '', st: st() };
+  }, one.id);
+  let n = 0; for (let q = await press(); q; q = await press()) { expect(q).toEqual({ had: 4, left: 4, act: '', st: 'eat' }); if (n++ === 1) await page.screenshot({ path: 'test-results/wild-eating.png' }); await page.waitForTimeout(60); }
   expect(n).toBeGreaterThan(2);
   expect(errors).toEqual([]);
 });
@@ -86,12 +98,12 @@ test('a friend on the island sees the animal that follows you', async ({ page, b
 });
 
 test('only ever one animal follows you: a swap, a reload, and goodbye', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(600_000);
   const errors = await island(page), [one, two] = await pocketful(page), name = page.locator('#petName');
   await page.evaluate((k) => { (window as any).thDebug.game.P.pet = { k, c: 0, n: 'Biscuit' }; }, one.k); await expect.poll(() => petName(page)).toBe('Biscuit');
   // another one wants to come: first no, then yes, and there's still only one
   for (const yes of [false, true]) {
-    await feed(page, two.id, 3); await expect(page.locator('#mPet')).toContainText('only travel with one', { timeout: 30_000 }); await expect(page.locator('#mPet .rareTag')).toHaveCount(0); /* nothing tells you how rare it is until it's yours */ await page.click(yes ? '#petYes' : '#petNo');
+    await feed(page, two.id, 3); await expect(page.locator('#mPet')).toContainText('only travel with one', { timeout: 90_000 }); await expect(page.locator('#mPet .rareTag')).toHaveCount(0); /* nothing tells you how rare it is until it's yours */ await page.click(yes ? '#petYes' : '#petNo');
     if (!yes) { expect((await wild(page)).pals[0].k).toBe(one.k); await expect.poll(() => petName(page)).toBe('Biscuit'); }
   }
   await expect(name).toBeVisible(); await page.click('#petYes'); await expect.poll(async () => (await wild(page)).pals.map(p => p.k)).toEqual([two.k]);

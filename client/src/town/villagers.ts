@@ -23,7 +23,8 @@ import { addFish, takeFish } from '../entities/fishing';
 import { puff, toast } from '../entities/critters';
 import { gibberish, sfx, tapSound } from '../audio/sound';
 import { groundY, isSwim } from '../world/terrain';
-import { isPermit, saveLocalCivic } from '../world/permits';
+import { saveLocalCivic } from '../world/permits';
+import { isPermit } from '../core/papers';
 import { isIslander } from '../world/townhall';
 import { fishIcon, fishName, fishOf } from '../core/fish';
 import { known, skillBox, skillOf, TELL_RARE, TELL_TRADE, type Skill, atHome, dayOf, folkId, FOLK_MAX, shopKey, JOB_NAME, tradeOf, WORK_LINES, HEARTS, HEARTS_PAL, likes, NOT_THAT, person, persOf, SAME_AGAIN, saysYes, tasteOf, TASTES, type Item, type Villager } from '../core/villagers';
@@ -62,7 +63,7 @@ const pals = (): Record<string, Pal> => P().pals ||= {};
 /** People who said yes and are on their way to your island. */
 const guests = (): Guest[] => P().guests ||= [];
 export const folkOf = (): Record<string, Villager> => (game.civic && game.civic.folk) || {};
-const homeless = (): Villager[] => Object.values(folkOf()).filter(v => !(game.civic.npc || {})[v.id]);
+export const homeless = (): Villager[] => Object.values(folkOf()).filter(v => !(game.civic.npc || {})[v.id]);
 /** Someone who has just said yes celebrates for a moment before they're off (performance.now()). */
 const party: Record<string, number> = {}, PARTY = 3400;
 const coming = (id: string): boolean => (P().folkIds || []).includes(id) || (P().guests || []).some(g => g.id === id);
@@ -263,7 +264,7 @@ export function onFolk(m: any): void {
   if (m.folk) { game.civic.folk = m.folk; syncVillagers(); renderNpcHomes(false); if (game.hall?.phase === 'meet') layoutHall(); } // a seat for whoever just moved in
   const w = m.id ? live.get(m.id) : null;
   if (m.op === 'in' && v) toast(v.name + ' moved to the island! Pick a spot for their house at the town hall');
-  if (m.op === 'job' && v) toast(v.job ? `${v.name} is the island's ${JOB_NAME[v.job].toLowerCase()} now! ` + (!tradeOf(v.job) ? `Find them at the ${v.job === 'bank' ? 'bank' : 'town hall'}` : (game.civic.npc || {})[shopKey(v.id)] || (game.civic.npc || {})[shopKey(v.job)] ? 'Their shop is open' : 'Their shop is ready to build: see New Constructions at the town hall') : v.name + ' has no job now');
+  if (m.op === 'job' && v) toast(v.job ? `${v.name} is the island's ${JOB_NAME[v.job].toLowerCase()} now! ` + (!tradeOf(v.job) ? `Find them at the ${v.job === 'bank' ? 'bank' : 'town hall'}` : (game.civic.npc || {})[shopKey(v.id)] || (game.civic.npc || {})[shopKey(v.job)] ? 'Their shop is open' : 'Their shop is ready to build: it\'s on the construction permit') : v.name + ' has no job now');
   if (m.op === 'gave' && w) {
     const mine = m.by === myId(), from = mine ? game.me : (game.bots.find(b => b.id === m.by) as Body | undefined) || null, told = v && was ? secret(mySkill(v), was, v) : '', l = told || any(person(w.v.pers).thanks), k = String(m.k);
     fly({ to: w, from: w.c.g.visible ? from : null, pic: pic(k), n: 1, best: w.v.h >= HEARTS, land: () => { if (cardOn(w.c)) homeCard(w, l, true); else sayOver(w, l, 80, true); } });

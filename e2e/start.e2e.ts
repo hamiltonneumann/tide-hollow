@@ -1,5 +1,6 @@
 // A new player's first minutes: waking up on the beach, the character creator, Thomas's welcome, the town hall, a practice
 // build, and the dock that lets the pirate ship land. And an island from before all this, which keeps the dock it always had.
+import { pick } from './permit';
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { befriend, call, stand } from './sail';
 
@@ -75,14 +76,14 @@ test('a new player wakes on the beach, meets Thomas, learns to build, and makes 
   [hx, hz] = await page.evaluate(() => { const t = (window as any).thDebug.game.townhall; return [t.x, t.z]; }); // where it really went: a click while the camera is still rising can land a step or two away
   // learning to build: no dock until something has been made with a permit
   expect(await hearThomas(page)).toContain('practise building'); expect((await see(page)).inv).not.toContain('dock');
-  expect(await hearThomas(page)).toContain('Take a permit'); expect((await see(page)).inv).not.toContain('dock');
+  expect(await hearThomas(page)).toContain('Take a building permit'); expect((await see(page)).inv).not.toContain('dock');
   // in at the door, over to the permit desk (4.9, -1.4 in the hall), and out again with a permit
   const at = (x: number, z: number) => page.evaluate(([x, z]) => { const m = (window as any).thDebug.game.me; m.pos.x = x; m.pos.z = z; m.wx = m.wz = 0; }, [x, z]), indoor = () => page.evaluate(() => !!(window as any).thDebug.game.indoor);
   await expect(async () => { if (!await indoor()) { await at(hx, hz + 3.4); await page.waitForTimeout(300); await page.keyboard.press('KeyE'); } await expect.poll(indoor, { timeout: 10_000 }).toBe(true); }).toPass({ timeout: 120_000 });
   await expect(async () => { await at(1200 + 4.9, .2); await page.waitForTimeout(300); await page.keyboard.press('KeyE'); await expect(page.locator('#mTown')).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 120_000 });
-  await expect(page.locator('#twTitle')).toHaveText('Thomas, town clerk'); /* until a villager has the job */ await page.click('#twPermits'); await page.click('#mTown [data-pick=path]'); await page.click('#mTown [data-take=path]'); await page.locator('#mTown [data-close]').click();
+  await expect(page.locator('#twTitle')).toHaveText('Thomas, town clerk'); /* until a villager has the job */ await page.click('#twPermits'); await expect(page.locator('#twPermits')).toContainText('In your pockets'); await page.locator('#mTown [data-close]').click();
   await expect(async () => { if (await indoor()) await at(1200, 6.4); await expect.poll(indoor, { timeout: 10_000 }).toBe(false); }).toPass({ timeout: 120_000 });
-  await hold(page, 'path');
+  await hold(page, 'pbuild'); await pick(page, 'path');
   await page.waitForTimeout(1500);
   await expect(async () => { const at = await onScreen(page, hx + 2.5, hz + 5.5); await page.mouse.click(at[0], at[1]); await expect.poll(() => page.evaluate(() => (window as any).thDebug.game.gOv.size), { timeout: 2000 }).toBeGreaterThan(0); }).toPass({ timeout: 120_000 });
   // now the dock; put away by mistake, he has it again

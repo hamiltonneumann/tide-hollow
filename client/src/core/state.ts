@@ -58,6 +58,9 @@ export interface GameState {
   /** Something being placed (a building, sign or object) and the permit being placed, if any. */
   placing: any;
   hp: any;
+  /** With a permit in your hand: what you picked from its list, and whether the list is open (ui/buildlist.ts). */
+  pick: string | null;
+  list: boolean;
   /** Things you bump into, and the island's trees. */
   colliders: any[];
   trees: any[];
@@ -126,7 +129,7 @@ export const game: GameState = {
   mode: 'load', paused: false, P: null as unknown as Profile, island: null, me: null, party: [], bots: [], hostId: null,
   indoor: null, RM: null, T: 0, touchMode: false, thomas: null, civic: null as unknown as Civic,
   S: { a: 0, b: 0, c: 0 }, dock: null, bridges: [],
-  hall: null, roomG: null, hallG: null, shopG: null, mapOpen: false, cYaw: 0, A: null, placing: null, hp: null,
+  hall: null, roomG: null, hallG: null, shopG: null, mapOpen: false, cYaw: 0, A: null, placing: null, hp: null, pick: null, list: false,
   colliders: [], trees: [], objList: [], townhall: null, houses: {}, npcHouses: {},
   ROT: false, VW: 0, VH: 0, SAFE_T: 0, FELT: null, seatSpots: [],
   mapV: unset, pathSet: unset, gOv: unset, treeEd: unset,
