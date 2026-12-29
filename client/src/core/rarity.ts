@@ -17,9 +17,24 @@ export const upIn = (up: Ups | undefined, k: string, n: unknown, had: boolean): 
 export const upOut = (up: Ups | undefined, k: string, nth: number): { up: Ups; lv: number } => nth ? { up: up || {}, lv: 0 } : { up: set(up, k, 0), lv: upsOf(up, k) };
 /** The blade's colour in your hand. Its own gold, so it's never mistaken for the guard's. */
 export const BLADE_C = ['#e9eef5', '#6db5ff', '#b98aff', '#ffd23f'];
-/** What an enemy carries: the tougher it is, the better its weapon tends to be. Odds of each rarity by its health. */
-const FOE_ODDS: [number, number[]][] = [[50, [.92, .08, 0, 0]], [120, [.7, .22, .07, .01]], [400, [.4, .35, .2, .05]], [Infinity, [0, .35, .4, .25]]];
+/* ---------- a blacksmith's upgrades (hamilton 2026-12-29: each costs far more than the last, a Rare is hard to come by, and no store makes a Legendary) ---------- */
+/** The treasure a blacksmith works into the blade, besides your coins. */
+export const UP_GEM = 't:crystal';
+/** What each step up costs: to Uncommon, then to Rare. That's as far as any blacksmith goes. */
+export const UP_COST: { coins: number; gems: number }[] = [{ coins: 400, gems: 2 }, { coins: 2500, gems: 8 }];
+export const UP_MOST = UP_COST.length;
+
+/** What an enemy carries: the tougher it is, the better its weapon tends to be. Odds of each rarity by its health. Never Legendary by chance: only one placed with it has one. */
+const FOE_ODDS: [number, number[]][] = [[50, [.92, .08, 0, 0]], [120, [.7, .22, .08, 0]], [400, [.4, .35, .25, 0]], [Infinity, [0, .35, .65, 0]]];
 /** u: a random number, 0 to 1. */
 export function foeRank(hp: number, u: number): number { const o = FOE_ODDS.find(([top]) => hp < top)![1]; let r = 0; while (r < 3 && (u -= o[r]) >= 0) r++; return r; }
-/** How often a beaten enemy leaves its weapon: the rarer, the less often (hamilton). */
-export const DROP_ODDS = [.12, .08, .05, .02];
+/** How often a beaten enemy leaves its weapon: the rarer, the less often (hamilton). Legendary ones only ever come from a boss. */
+export const DROP_ODDS = [.12, .08, .01];
+/** How often a boss leaves a Legendary weapon. */
+export const LEGEND_ODDS = .03;
+/** An enemy counts as a boss from this much health, if it stands alone: the world maker's Boss button gives it 600. */
+export const BOSS_HP = 600;
+/** The rarity of the weapon a beaten enemy leaves, or -1 for none. lv: what it carried; u: a random number, 0 to 1. */
+export function leftBehind(lv: number, boss: boolean, u: number): number {
+  if (boss && (u -= LEGEND_ODDS) < 0) return 3; const r = rankOf(lv); return r < 3 ? u < DROP_ODDS[r] ? r : -1 : boss && u < DROP_ODDS[2] ? 2 : -1;
+}

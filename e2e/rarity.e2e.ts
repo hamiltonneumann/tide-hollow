@@ -1,9 +1,9 @@
-// Weapon rarity: a blacksmith takes a sword from common to legendary, its colour shows everywhere, it keeps its level when
+// Weapon rarity: a blacksmith takes a sword from common to rare for coins and crystals, its colour shows everywhere, it keeps its level when
 // dropped and picked up again, it's greyed out where weapons aren't allowed, and tough enemies carry better weapons and hit harder with them.
 import { test, expect } from '@playwright/test';
 import { callTrip, landed, publish } from './sail';
 
-test('a sword goes from common to legendary, and enemies carry rare ones too', async ({ page }) => {
+test('a blacksmith takes a sword as far as rare, and enemies carry rare ones too', async ({ page }) => {
   test.setTimeout(300_000);
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
@@ -19,12 +19,15 @@ test('a sword goes from common to legendary, and enemies carry rare ones too', a
   await game((g) => { g.P.inv[0] = 'sword'; g.P.inv[1] = null; g.P.up = {}; g.P.eq = null; g.P.coins = 500; g.me.pos.set(0, g.me.pos.y, .6); });
   const shop = page.locator('#mShop'), row = shop.locator('.shbig'), slot = page.locator('#bag [data-item="sword"]');
   await expect(async () => { await page.keyboard.press('KeyE'); await expect(shop).toBeVisible({ timeout: 2500 }); }).toPass({ timeout: 40_000 });
-  for (const [i, next] of ['Uncommon', 'Rare', 'Legendary'].entries()) {
-    await expect(row.locator('i')).toHaveAttribute('data-r', String(i)); await expect(row).toContainText('Makes it ' + next); await row.locator('button').click({ delay: 1100 });
-  }
-  await expect(row).toContainText('Legendary, +45% damage'); await expect(row.locator('button')).toBeDisabled();
+  // each step costs coins and crystals, the second far more than the first, and Rare is as far as a blacksmith goes
+  const reopen = async () => { await shop.locator('[data-close]').click(); await expect(async () => { await page.keyboard.press('KeyE'); await expect(shop).toBeVisible({ timeout: 2500 }); }).toPass({ timeout: 40_000 }); };
+  await expect(row).toContainText('Makes it Uncommon'); await expect(row).toContainText('0 of 2 crystals'); await expect(row.locator('button')).toBeDisabled(); await expect(row.locator('button')).toHaveText('Upgrade400'); await page.screenshot({ path: 'test-results/rarity-short.png' });
+  await game((g) => { g.P.finds = { 't:crystal': 9 }; }); await reopen(); await expect(row.locator('i')).toHaveAttribute('data-r', '0'); await row.locator('button').click({ delay: 1100 });
+  await expect(row).toContainText('Makes it Rare'); await expect(row).toContainText('7 of 8 crystals'); await expect(row.locator('button')).toBeDisabled(); expect(await game((g) => g.P.coins)).toBe(100);
+  await game((g) => { g.P.finds = { 't:crystal': 9 }; g.P.coins = 2600; }); await reopen(); await page.screenshot({ path: 'test-results/rarity-ready.png' }); await row.locator('button').click({ delay: 1100 });
+  await expect(row).toContainText('Rare, +30% damage'); await expect(row).toContainText('only come from bosses'); await expect(row.locator('button')).toBeDisabled(); expect(await game((g) => [g.P.coins, g.P.finds['t:crystal'], g.P.up.sword].join())).toBe('100,1,2');
   await page.screenshot({ path: 'test-results/rarity-smith.png' }); await shop.locator('[data-close]').click();
-  expect(await game((g) => g.P.coins)).toBe(320);
+  await game((g) => { g.P.up = { sword: 3 }; }); // the rest with a Legendary one, as if a boss had left it
   // in the bag, in the hand, and by its name
   await page.click('#bBag'); await expect(slot).toHaveAttribute('data-r', '3'); await expect(slot).toHaveAttribute('title', 'Legendary Sword'); expect(await slot.evaluate((e) => getComputedStyle(e).backgroundImage)).toContain('rgb(255, 226, 122)'); // gold, not the paper the other buttons have
   await slot.click(); await expect(page.locator('#ckWr')).toHaveText('Legendary'); await expect(page.locator('#bBag')).toHaveAttribute('data-r', '3');

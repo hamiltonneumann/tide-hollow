@@ -37,7 +37,7 @@ export function resetFinds(): void { testPouch = {}; testPicked = {}; tidy(); }
 /** How many you have, of one kind ('t:shell') or of everything. */
 export const findCount = (code?: string): number => code ? pouch()[code] || 0 : Object.values(pouch()).reduce((s, n) => s + n, 0);
 export function addFind(code: string): boolean { const p = pouch(); if (!findOf(code) || (p[code] || 0) >= POUCH) return false; p[code] = (p[code] || 0) + 1; save(); renderBag(); return true; }
-export function takeFind(code: string): boolean { const p = pouch(); if (!p[code]) return false; if (--p[code] <= 0) delete p[code]; save(); renderBag(); return true; }
+export function takeFind(code: string, n = 1): boolean { const p = pouch(); if (!((p[code] || 0) >= n)) return false; if ((p[code] -= n) <= 0) delete p[code]; save(); renderBag(); return true; }
 
 /* ---------- lying about ---------- */
 interface Lying { id: string; k: string; g: THREE.Mesh; x: number; y: number; z: number; back: number }
@@ -140,4 +140,4 @@ export function openFinds(): void {
   }, 'No treasures yet. Look for things that shimmer while you explore.'));
 }
 /** Sells every treasure at the going prices. */
-export function sellFinds(price: (k: string) => number): number { let sum = 0; for (const k of findsHeld()) { sum += price(k) * findCount(k); delete pouch()[k]; } if (sum) gainCoins(sum); save(); renderBag(); return sum; }
+export function sellFinds(price: (k: string) => number, which = findsHeld()): number { let sum = 0; for (const k of which) { sum += price(k) * findCount(k); delete pouch()[k]; } if (sum) gainCoins(sum); save(); renderBag(); return sum; }

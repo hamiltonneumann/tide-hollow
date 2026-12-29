@@ -5,7 +5,7 @@ import { COIN, ICON, INAME, POUCH_ICON, keyIcon } from '../ui/icons';
 import { keyId } from '../core/locks';
 import { addKey, keyNamed, keysHeld } from './keyring';
 import { conditions, mend, mendPrice } from '../core/wear';
-import { rankOf, RARITY, rarityOf, upsOf } from '../core/rarity';
+import { rankOf, RARITY, rarityOf, UP_COST, UP_GEM, UP_MOST, upsOf } from '../core/rarity';
 import { wearIcon } from '../entities/emotes';
 import { OUTFITS, WEAR, WEAR_DEF, wearOf } from '../entities/appearance';
 import { unlockOutfit, unlockWear } from '../entities/thomas';
@@ -49,7 +49,7 @@ const WEAPONS = [...MERC_WK, 'bow'];
 const upOf = (k: string): number => upsOf(game.P.up, k);
 const pct = (u: number): string => '+' + Math.round(u * UP_STEP * 100) + '% damage';
 /** What the next upgrade does for it. */
-const nextUp = (u: number, full: boolean): string => full ? rarityOf(u).n + ', ' + pct(u) : rankOf(u + 1) > rankOf(u) ? 'Makes it ' + rarityOf(u + 1).n + ': ' + pct(u + 1) : rarityOf(u).n + ', next ' + pct(u + 1);
+const nextUp = (u: number, full: boolean): string => full ? rarityOf(u).n + ', ' + pct(u) + (u === UP_MOST ? '. Legendary ones only come from bosses' : '') : rankOf(u + 1) > rankOf(u) ? 'Makes it ' + rarityOf(u + 1).n + ': ' + pct(u + 1) : rarityOf(u).n + ', next ' + pct(u + 1);
 const save = () => store.set('th_player', game.P);
 const coins = () => game.P.coins || 0;
 function pay(p: number): boolean { if (coins() < p) { toast('You need ' + (p - coins()) + ' more coins'); sfx('tap', .8, .6); return false; } if (p) gainCoins(-p); sfx('buy'); return true; }
@@ -72,15 +72,17 @@ let box: HTMLElement | null = null, tab: 'buy' | 'sell' = 'buy';
 /** What the big card on the left shows for each tile in the list, and the tile last tapped (by what it does, so it stays picked as things are bought). */
 const cards = new WeakMap<Element, HTMLElement>(); let pick = '';
 const priceTag = (n: number): HTMLElement => { const p = el('span', 'shp'); p.innerHTML = n ? COIN : ''; p.append(n ? n.toLocaleString() : 'Free'); return p; };
-/** One thing on offer: a tile to tap, and a big card with the button that does it. full: you have no room for it, and this is what the button says. */
-function row(pic: string, name: string, about: string, price: number, label: string, fn: () => void, off = '', rank?: number, left = Infinity, full = ''): HTMLElement {
-  if (!off && left <= 0) off = 'Sold out'; if (off) full = ''; const lack = off || label === 'Sell' ? 0 : Math.max(0, price - coins()), art = () => { const i = el('i'); i.innerHTML = pic; if (rank !== undefined) i.dataset.r = String(rank); return i; };
-  const r = el('button', 'shrow'), big = el('div', 'shbig'), b = el('button', 'btn'); r.type = b.type = 'button'; r.dataset.key = label + ' ' + name; if (off || full || lack) r.dataset.no = '1'; if (left <= 0) for (const e of [r, big]) e.classList.add('gone');
-  r.setAttribute('aria-label', name + (off ? ', ' + off.toLowerCase() : price ? ', ' + price + ' coins' : ', free') + (label === 'Buy' || label === 'Sell' ? '' : ', ' + label.toLowerCase()) + (left > 0 && left < Infinity ? ', ' + left + ' left' : '') + (full ? ', ' + full.toLowerCase() : '')); r.append(art(), off ? el('small', '', off) : priceTag(price)); if (label === 'Upgrade' || label === 'Mend') r.prepend(el('em', '', label)); else if (left > 0 && left < Infinity) r.prepend(el('em', 'left', left + ' left'));
-  big.append(art(), el('b', '', name)); big.append(el('small', '', about)); /* its lines are always there, words or not, so nothing moves from one thing to the next */ const line = el('div', 'shline'); if (left < Infinity) line.append(el('small', 'left', left > 0 ? left + ' left today' : 'New stock in ' + restockIn(new Date()))); big.append(line);
+/** What it costs in crystals, and how many of those you have. */
+const gemTag = (n: number): HTMLElement => { const p = el('span', 'shp'); p.innerHTML = findIcon(UP_GEM); p.append(Math.min(n, findCount(UP_GEM)) + ' of ' + n + ' crystals'); return p; };
+/** One thing on offer: a tile to tap, and a big card with the button that does it. full: you have no room for it, and this is what the button says. gems: the crystals it takes besides the price. */
+function row(pic: string, name: string, about: string, price: number, label: string, fn: () => void, off = '', rank?: number, left = Infinity, full = '', gems = 0): HTMLElement {
+  if (!off && left <= 0) off = 'Sold out'; if (off) full = ''; const lack = off || label === 'Sell' ? 0 : Math.max(0, price - coins()), few = !off && findCount(UP_GEM) < gems, art = () => { const i = el('i'); i.innerHTML = pic; if (rank !== undefined) i.dataset.r = String(rank); return i; };
+  const r = el('button', 'shrow'), big = el('div', 'shbig'), b = el('button', 'btn'); r.type = b.type = 'button'; r.dataset.key = label + ' ' + name; if (off || full || lack || few) r.dataset.no = '1'; if (left <= 0) for (const e of [r, big]) e.classList.add('gone');
+  r.setAttribute('aria-label', name + (off ? ', ' + off.toLowerCase() : price ? ', ' + price + ' coins' + (gems ? ' and ' + gems + ' crystals' : '') : ', free') + (label === 'Buy' || label === 'Sell' ? '' : ', ' + label.toLowerCase()) + (left > 0 && left < Infinity ? ', ' + left + ' left' : '') + (full ? ', ' + full.toLowerCase() : '')); r.append(art(), off ? el('small', '', off) : priceTag(price)); if (label === 'Upgrade' || label === 'Mend') r.prepend(el('em', '', label)); else if (left > 0 && left < Infinity) r.prepend(el('em', 'left', left + ' left'));
+  big.append(art(), el('b', '', name)); big.append(el('small', '', about)); /* its lines are always there, words or not, so nothing moves from one thing to the next */ const line = el('div', 'shline'); if (left < Infinity) line.append(el('small', 'left', left > 0 ? left + ' left today' : 'New stock in ' + restockIn(new Date()))); if (gems && !off) line.append(gemTag(gems)); big.append(line);
   // short of coins, or nowhere to put it: you can still look at it, but it's greyed out and so is its button (hamilton 2026-12-28)
-  b.disabled = !!off || !!full || lack > 0; b.setAttribute('aria-label', label + ' ' + name + (price ? ' for ' + price + ' coins' : '') + (full ? '. ' + full : lack ? '. Not enough coins' : '')); b.append(el('span', '', off || full || label)); if (!off && !full) b.append(priceTag(price));
-  if (full || lack) for (const e of [r, big]) e.classList.add('poor');
+  b.disabled = !!off || !!full || lack > 0 || few; b.setAttribute('aria-label', label + ' ' + name + (price ? ' for ' + price + ' coins' + (gems ? ' and ' + gems + ' crystals' : '') : '') + (full ? '. ' + full : lack ? '. Not enough coins' : few ? '. Not enough crystals' : '')); b.append(el('span', '', off || full || label)); if (!off && !full) b.append(priceTag(price));
+  if (full || lack || few) for (const e of [r, big]) e.classList.add('poor');
   onHold(b, fn, () => toast('Hold it down to ' + label.toLowerCase())); big.append(b); cards.set(r, big); return r;
 }
 export function openShop(n: LiveNpc): void {
@@ -95,7 +97,13 @@ function draw(n: LiveNpc, w: Work, at = 0): void {
   if (buys) { const t = el('div', 'shtabs'); for (const [k, l] of [['buy', 'Buy'], ['sell', 'Sell']] as const) { const b = el('button', tab === k ? 'on' : '', l); b.type = 'button'; b.onclick = () => { if (tab !== k) pick = ''; tab = k; draw(n, w); }; t.append(b); } h.append(t); }
   if (buys && tab === 'sell') sellRows(list, w, again, yay);
   else {
-    if (w.job === 'smith' && w.upMax > 0) for (const k of WEAPONS.filter(k => bag().includes(k))) { const u = upOf(k), full = u >= w.upMax; list.append(row(ICON[k] || ANVIL, 'Sharpen your ' + INAME[k].toLowerCase(), nextUp(u, full), w.up, 'Upgrade', () => { const was = coins(); if (upOf(k) >= w.upMax || !pay(w.up)) return; const now = u + 1; game.P.up = { ...(game.P.up || {}), [k]: now }; save(); renderBag(); sfx('whack', 1, 1.9); again(); yay('Upgraded', ICON[k] || ANVIL, INAME[k], rankOf(now) > rankOf(u) ? rarityOf(now).n + ' now' : 'Hits harder now', was, rankOf(now)); }, full ? 'Best' : '', rankOf(u))); }
+    if (w.job === 'smith' && w.upMax > 0) for (const k of WEAPONS.filter(k => bag().includes(k))) {
+      const u = upOf(k), full = u >= Math.min(w.upMax, UP_MOST), cost = UP_COST[u] || { coins: 0, gems: 0 };
+      list.append(row(ICON[k] || ANVIL, 'Sharpen your ' + INAME[k].toLowerCase(), nextUp(u, full), cost.coins, 'Upgrade', () => {
+        const was = coins(); if (upOf(k) !== u || full || findCount(UP_GEM) < cost.gems || !pay(cost.coins)) return; takeFind(UP_GEM, cost.gems); const now = u + 1;
+        game.P.up = { ...(game.P.up || {}), [k]: now }; save(); renderBag(); sfx('whack', 1, 1.9); again(); yay('Upgraded', ICON[k] || ANVIL, INAME[k], rarityOf(now).n + ' now', was, rankOf(now));
+      }, full ? 'Best' : '', rankOf(u), Infinity, '', full ? 0 : cost.gems));
+    }
     if (w.job === 'smith') for (const k of WEAPONS) {
       const many = bag().filter(q => q === k).length, c = many ? conditions(game.P.wear, k, many)[0] : 1; if (c >= 1) continue; const cost = mendPrice(game.P.wear, k, many, w.fix);
       list.prepend(row(ICON[k] || ANVIL, 'Mend your ' + INAME[k].toLowerCase(), c <= 0 ? 'Broken' : Math.max(1, Math.round(c * 100)) + '% left', cost, 'Mend', () => { const was = coins(); if (!pay(cost)) return; game.P.wear = mend(game.P.wear, k); save(); renderBag(); sfx('whack', 1, 1.7); again(); yay('Mended', ICON[k] || ANVIL, INAME[k], 'As good as new', was, rankOf(upOf(k))); }, '', rankOf(upOf(k))));
@@ -131,8 +139,8 @@ const goods = (): string[] => [...new Set([...game.P.inv.filter((k): k is string
 /** What they'd buy that you're carrying, and what's too rare for them. A price of their own (w.buys) goes before the usual one, and they take that thing however rare it is. */
 function sellRows(list: HTMLElement, w: Work, again: () => void, yay: Yay): void {
   const mine = w.buying ? w.buys : [], any = buysFinds(w), rank = storeRank(w.wares), sold = (k: string, was: number) => { sfx('sold'); again(); yay('', k ? icon(k) : POUCH_ICON, 'Sold', '', was); };
-  const given = (k: string) => mine.find(q => q.k === k)?.p ?? (any ? findPrice(k) : 0), all = findsHeld().reduce((s, k) => s + given(k) * findCount(k), 0);
-  if (all && findsHeld().every(given) && findCount() > 1) list.append(row(POUCH_ICON, 'All your treasures', 'You have ' + findCount(), all, 'Sell', () => { const was = coins(); sellFinds(given); sold('', was); }));
+  const given = (k: string) => mine.find(q => q.k === k)?.p ?? (any ? findPrice(k) : 0), lot = findsHeld().filter(k => k !== UP_GEM) /* a blacksmith wants those: they're only sold one by one */, many = lot.reduce((s, k) => s + findCount(k), 0), all = lot.reduce((s, k) => s + given(k) * findCount(k), 0);
+  if (all && lot.every(given) && many > 1) list.append(row(POUCH_ICON, 'All your treasures', 'You have ' + many + (findCount(UP_GEM) ? '. Keeps your crystals for the blacksmith' : ''), all, 'Sell', () => { const was = coins(); sellFinds(given, lot); sold('', was); }));
   const rows: { no: boolean; e: HTMLElement }[] = [];
   for (const k of goods()) {
     const fish = !!fishOf(k), found = !!findOf(k), [t, slot, id] = k.split(':'), wear = t === 'w', arm = WEAPONS.includes(k), held = game.P.inv.filter(q => q === k).length, total = bag().filter(q => q === k).length;

@@ -1,6 +1,7 @@
 // What people in an area do for a living (hamilton 2026-12-21): merchant, cook, mercenary, healer, blacksmith; and how
 // anyone, friend or enemy, moves about: on their own, inside a circle, or along a path. Plain data, shared by the game
 // (shop.ts, merc.ts, play.ts), the world maker and the code that tidies saved areas (doc.ts).
+import { UP_MOST } from '../core/rarity';
 import { SPADE_P } from '../core/wild';
 
 export type Job = '' | 'shop' | 'cook' | 'merc' | 'heal' | 'smith';
@@ -20,8 +21,8 @@ export interface Work {
   fee: number;
   /** The mercenary: blade, health, damage per hit, and how many minutes they stay (0 = until sent home). */
   wk: string; hp: number; dmg: number; mins: number;
-  /** The blacksmith's upgrades: the price of each, and how many a weapon can have (0 = none). */
-  up: number; upMax: number;
+  /** How many upgrades the blacksmith gives a weapon (0 = none, UP_MOST at most). What they cost is the same everywhere: UP_COST in core/rarity.ts. */
+  upMax: number;
   /** A healer's extra: seconds you can fight without tiring afterwards. */
   en?: number;
   /** Their specialty in its box, beside their name (skillBox). */
@@ -45,14 +46,14 @@ export const MAX_STOPS = 20;
 
 const num = (v: unknown, lo: number, hi: number, d: number) => { const n = v === '' || v == null ? NaN : +(v as number); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
 const wares = (v: unknown): Ware[] => { const out: Ware[] = []; for (const o of Array.isArray(v) ? v : []) { if (out.length >= MAX_WARES) break; const k = String(o?.k ?? '').slice(0, 24); if (!/^[a-zA-Z0-9:]{2,24}$/.test(k) || out.some(q => q.k === k)) continue; const q: Ware = { k, p: Math.round(num(o.p, 0, 99999, 10)) }; if (o.hp != null) q.hp = Math.round(num(o.hp, 0, 1000, 0)); if (o.en != null) q.en = Math.round(num(o.en, 0, 600, 0)); out.push(q); } return out; };
-export const newWork = (job: Job): Work => ({ job, wares: job === 'cook' ? ['bread', 'soup', 'stew'].map(k => ({ k, p: DISHES[k].p, hp: DISHES[k].hp, en: DISHES[k].en })) : job === 'smith' ? [{ k: 'sword', p: 40 }] : job === 'shop' ? [{ k: 'backpack', p: 30 }] : [], buying: false, buys: [], fee: job === 'merc' ? 50 : 10, wk: 'sword', hp: 120, dmg: 12, mins: 15, up: 60, upMax: 3, fix: 20 });
+export const newWork = (job: Job): Work => ({ job, wares: job === 'cook' ? ['bread', 'soup', 'stew'].map(k => ({ k, p: DISHES[k].p, hp: DISHES[k].hp, en: DISHES[k].en })) : job === 'smith' ? [{ k: 'sword', p: 40 }] : job === 'shop' ? [{ k: 'backpack', p: 30 }] : [], buying: false, buys: [], fee: job === 'merc' ? 50 : 10, wk: 'sword', hp: 120, dmg: 12, mins: 15, upMax: UP_MOST, fix: 20 });
 /** What someone sells. Every shop has a treasure shovel, at the usual price unless it's been given one of its own. */
 export const forSale = (w: Work): Ware[] => w.job !== 'shop' || w.wares.some(q => q.k === 'spade') ? w.wares : [...w.wares, { k: 'spade', p: SPADE_P }];
 export const buysFinds = (w: Work): boolean => w.job === 'shop' && w.finds !== false;
 export function tidyWork(o: any): Work | undefined {
   if (!o || typeof o !== 'object' || !o.job || !JOBS.some(j => j.k === o.job)) return undefined;
   const d = newWork(o.job);
-  return { job: o.job, wares: wares(o.wares), buying: !!o.buying, buys: wares(o.buys), ...(o.finds === false ? { finds: false as const } : {}), fee: Math.round(num(o.fee, 0, 99999, d.fee)), wk: MERC_WK.includes(o.wk) ? o.wk : 'sword', hp: Math.round(num(o.hp, 10, 5000, d.hp)), dmg: Math.round(num(o.dmg, 1, 500, d.dmg)), mins: Math.round(num(o.mins, 0, 240, d.mins)), up: Math.round(num(o.up, 0, 99999, d.up)), upMax: Math.round(num(o.upMax, 0, 10, d.upMax)), fix: Math.round(num(o.fix, 0, 99999, d.fix)) };
+  return { job: o.job, wares: wares(o.wares), buying: !!o.buying, buys: wares(o.buys), ...(o.finds === false ? { finds: false as const } : {}), fee: Math.round(num(o.fee, 0, 99999, d.fee)), wk: MERC_WK.includes(o.wk) ? o.wk : 'sword', hp: Math.round(num(o.hp, 10, 5000, d.hp)), dmg: Math.round(num(o.dmg, 1, 500, d.dmg)), mins: Math.round(num(o.mins, 0, 240, d.mins)), upMax: Math.round(num(o.upMax, 0, UP_MOST, d.upMax)), fix: Math.round(num(o.fix, 0, 99999, d.fix)) };
 }
 export function tidyRoute(o: any, lim = 47.5): Route {
   const out: Route = {}, path = (Array.isArray(o.path) ? o.path : []).slice(0, MAX_STOPS).filter((p: any) => p && Number.isFinite(+p.x) && Number.isFinite(+p.z)).map((p: any) => ({ x: Math.round(num(p.x, -lim, lim, 0) * 100) / 100, z: Math.round(num(p.z, -lim, lim, 0) * 100) / 100, w: Math.round(num(p.w, 0, 120, 0) * 10) / 10 }));
