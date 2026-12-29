@@ -4,7 +4,7 @@
 import { clamp, lerp } from '../core/util';
 import { game } from '../core/state';
 import { GN, GO, setCells } from './ground';
-import { AREA, areaArrays, waterAt, deckY } from '../area/state';
+import { AREA, areaArrays, areaEdge, waterAt, deckY, NO_WATER, SEA_Y } from '../area/state';
 import { shipY } from './moor';
 
 export const ROOM={x:1000,y:-40,z:0,W:10,D:10};
@@ -34,6 +34,15 @@ export function groundY(x: number,z: number){if(x>ROOM.x-100)return ROOM.y;if(AR
 export const near=(x: number,z: number,list: any[],d: number)=>list.some((o: any)=>Math.hypot(o.x-x,o.z-z)<d+(o.r||0));
 export const SWIM_AT=37.3,SWIM_MAX=42.5;
 export const isSwim=(x: number,z: number)=>AREA.on?waterAt(x,z)-groundY(x,z)>.55:x<ROOM.x-100&&!onDock(x,z)&&shipY(x,z)==null&&bridgeY(x,z)==null&&(Math.hypot(x,z)>SWIM_AT*shapeF(Math.atan2(z,x))||isPond(x,z));
+/** The water's surface at a spot, on your island or in an area; NO_WATER where there's none. On an island the sea is everywhere the ground is lower. */
+export const waterY=(x: number,z: number)=>AREA.on?waterAt(x,z):x>ROOM.x-100?NO_WATER:SEA_Y;
+/** How far a boat can go: well out to sea, and in an area without one, only to its edge. */
+export const OCEAN=70,boatEdge=()=>AREA.on?AREA.doc?.sea?areaEdge()+OCEAN:areaEdge():SWIM_MAX+OCEAN;
+export const inOcean=(x: number,z: number)=>AREA.on?Math.max(Math.abs(x),Math.abs(z))<boatEdge():Math.hypot(x,z)<boatEdge();
+/** Metres from a spot in the water to the nearest land, up to `most`. Docks and bridges aren't land. */
+export function offshore(x: number,z: number,most=62){const y=waterY(x,z);for(let r=2;r<most;r+=2){const n=Math.min(48,8+r*2);for(let i=0;i<n;i++){const a=i/n*Math.PI*2;if(landY(x+Math.cos(a)*r,z+Math.sin(a)*r)>y-.1)return r}}return most}
+/** Standing on a dock over the water: the island's own, a fishing dock, or a pier in an area. */
+export const onPier=(x: number,z: number)=>AREA.on?deckY(x,z)!=null&&waterAt(x,z)-landY(x,z)>.3:onDock(x,z)||game.bridges.some((b: any)=>b.pier&&Math.abs((x-b.x)*b.c-(z-b.z)*b.s)<=b.L/2+.05&&Math.abs((x-b.x)*b.s+(z-b.z)*b.c)<b.W/2);
 export function bridgeDeck(b: any,u: number){const t=clamp((u+b.L/2)/b.L,0,1);return lerp(b.y0,b.y1,t)+b.H*Math.sin(Math.PI*t)+.14}
 export function bridgeY(x: number,z: number){for(const b of game.bridges){const dx=x-b.x,dz=z-b.z,u=dx*b.c-dz*b.s,v=dx*b.s+dz*b.c;if(Math.abs(u)<=b.L/2+.05&&Math.abs(v)<b.W/2-.12)return bridgeDeck(b,u)}return null}
 

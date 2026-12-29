@@ -12,13 +12,13 @@ import { gW, gH } from '../core/screen';
 import { mesh, tm, SPH, addOutline } from '../render/materials';
 import { scene, cam } from '../render/scene';
 import { view } from '../camera/view';
-import { isSwim, isPond } from '../world/terrain';
+import { isSwim, isPond, offshore, onPier } from '../world/terrain';
 import { TOD } from '../world/sky';
 import { AREA, SEA_Y, waterAt } from '../area/state';
 import { store } from '../save/store';
 import { NET } from '../net/room';
 import { sfx, rr } from '../audio/sound';
-import { toast, splash } from './critters';
+import { floatAt, toast, splash } from './critters';
 import { LEAP, catchTick, gotIt, holdUp, showing, startCatch, tapCatch } from './catch';
 import type { Prize } from './catch';
 import { feast, healMe, hpFull } from './combat';
@@ -26,7 +26,7 @@ import { stopEmote } from './emotes';
 import { renderBag } from '../ui/inventory';
 import { cardMenu, hue, openCards, says } from '../ui/cards';
 import { RODS } from '../core/bankrewards';
-import { BASKET, FISH, RARE, countOf, fishFood, fishIcon, fishName, fishOf, pickFish, poleOf, type Fish } from '../core/fish';
+import { BASKET, FISH, RARE, countOf, fishFood, fishIcon, fishName, fishOf, pickFish, poleOf, deepness, LINE, waterName, type Fish } from '../core/fish';
 import { MEALS } from '../core/meals';
 import type { Char } from '../core/types';
 
@@ -64,22 +64,22 @@ export function poleMesh(k: string, skin = ''): THREE.Group {
 }
 
 /* ---------- a line in the water, yours or a friend's ---------- */
-interface Line { c: () => Char; x: number; y: number; z: number; t: number; g: THREE.Group; str: THREE.Line; from: THREE.Vector3; dip: number }
+interface Line { c: () => Char; x: number; y: number; z: number; t: number; g: THREE.Group; str: THREE.Line; from: THREE.Vector3; dip: number; /** how tight it's pulled, 0 to 1 */ taut: number }
 const lines = new Map<string, Line>();
 function throwLine(id: string, c: () => Char, x: number, y: number, z: number): void {
   dropLine(id); const g = new THREE.Group();
   for (const [col, s, y0] of [['#ff5d5d', .085, .04], ['#fffaf0', .08, -.01]] as const) { const m = mesh(SPH, tm(col)); m.scale.set(s, s * .8, s); m.position.y = y0; g.add(m); } const st = mesh(new THREE.CylinderGeometry(.01, .01, .1, 6), tm('#3a2342')); st.position.y = .14; g.add(st); addOutline(g); scene.add(g);
   const str = new THREE.Line(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(13 * 3), 3)), new THREE.LineBasicMaterial({ color: '#fffaf0', transparent: true, opacity: .85 })); str.frustumCulled = false; scene.add(str);
-  lines.set(id, { c, x, y, z, t: 0, g, str, from: tipOf(c(), new THREE.Vector3()), dip: 0 });
+  lines.set(id, { c, x, y, z, t: 0, g, str, from: tipOf(c(), new THREE.Vector3()), dip: 0, taut: 0 });
 }
 function dropLine(id: string): void { const l = lines.get(id); if (!l) return; scene.remove(l.g, l.str); l.str.geometry.dispose(); lines.delete(id); }
 function tipOf(c: Char, out: THREE.Vector3): THREE.Vector3 { const t = c.held && c.held.userData.poleTip; return t ? t.getWorldPosition(out) : out.copy(c.g.position).setY(c.g.position.y + 1.4); }
-const FLY = .55;
+const FLY = .75;
 function lineTick(l: Line, dt: number): void {
   l.t += dt; const u = Math.min(1, l.t / FLY), a = tipOf(l.c(), V);
-  if (u < 1) l.g.position.set(l.from.x + (l.x - l.from.x) * u, l.from.y + (l.y - l.from.y) * u * u + Math.sin(u * Math.PI) * 1.1, l.from.z + (l.z - l.from.z) * u);
+  if (u < 1) l.g.position.set(l.from.x + (l.x - l.from.x) * u, l.from.y + (l.y - l.from.y) * u * u + Math.sin(u * Math.PI) * 2.2, l.from.z + (l.z - l.from.z) * u);
   else { if (l.t - dt < FLY) { splash(l.x, l.z, 6); sfx('step_water', .5, 1.3); } l.g.position.set(l.x, l.y + Math.sin(game.T * 2.6 + l.x) * .025 - l.dip * .16, l.z); l.g.rotation.x = Math.sin(game.T * 1.9) * .12; }
-  const p = l.str.geometry.attributes.position as THREE.BufferAttribute, b = W.copy(l.g.position); b.y += .18; const sag = l.dip > .5 ? .04 : .45;
+  const p = l.str.geometry.attributes.position as THREE.BufferAttribute, b = W.copy(l.g.position); b.y += .18; const sag = (l.dip > .5 ? .04 : .7) * (1 - l.taut);
   for (let i = 0; i < 13; i++) { const k = i / 12; p.setXYZ(i, a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k - Math.sin(k * Math.PI) * sag, a.z + (b.z - a.z) * k); } p.needsUpdate = true;
 }
 /** Fish (and keys) on their way into someone's hands. */
@@ -91,11 +91,21 @@ export function toss(f: Prize, g: THREE.Group, c: () => Char, x: number, y: numb
 
 /* ---------- your own cast ---------- */
 type Phase = 'wait' | 'bite' | 'reel';
-let cast: null | { ph: Phase; t: number; next: number; f: Fish; got: number; at: THREE.Vector3; pole: string; nib: number } = null;
+let cast: null | { ph: Phase; t: number; next: number; f: Fish; got: number; deep: number; reach: number; pole: string; nib: number } = null;
 export const fishing = (): boolean => !!cast;
+/** Where your float is, while your line is out. */
+export const myFloat = (): { x: number; z: number } | null => cast && lines.get('me') || null;
+/** Is this friend's line in the water? */
+export const lineIs = (id: string): boolean => lines.has(id);
 export function stopFishing(tell = true): void { if (!cast) return; cast = null; dropLine('me'); show(); if (tell) NET.fx(13, 0); }
 /** The water in front of you, if a line would reach any. */
-function waterAhead(): { x: number; z: number } | null { const m = game.me!; return waterFrom(m.pos, m.yaw); }
+function waterAhead(): { x: number; z: number } | null { const m = game.me!; return farWater(m.pos, m.yaw); }
+/** As far out as the line reaches (LINE.reach), in the first water in front of them. */
+function farWater(pos: { x: number; y: number; z: number }, yaw: number): { x: number; z: number } | null {
+  const wet = (d: number) => { const x = pos.x + Math.sin(yaw) * d, z = pos.z + Math.cos(yaw) * d; return isSwim(x, z) && (!AREA.on || Math.abs(surface(x, z) - pos.y) < 5); }; let a = 2.2; while (a <= 6.5 && !wet(a)) a += .4; if (a > 6.5) return null;
+  let b = a; while (b + .4 <= LINE.reach && wet(b + .4)) b += .4; if (b + .4 <= LINE.reach) b = Math.max(a, b - .6); /* not right against the far bank */ return { x: pos.x + Math.sin(yaw) * b, z: pos.z + Math.cos(yaw) * b };
+}
+/** A few steps out: how an area's people fish. */
 export function waterFrom(pos: { x: number; y: number; z: number }, yaw: number): { x: number; z: number } | null { for (const d of [5, 4, 3, 6.5, 2.2]) { const x = pos.x + Math.sin(yaw) * d, z = pos.z + Math.cos(yaw) * d; if (isSwim(x, z) && (!AREA.on || Math.abs(surface(x, z) - pos.y) < 5)) return { x, z }; } return null; }
 const surface = (x: number, z: number): number => AREA.on ? waterAt(x, z) : -.45;
 /** One of an area's people casts, or reels in (area/working.ts). */
@@ -108,13 +118,14 @@ export function fishAct(): void {
   if (!cast) {
     if (game.indoor || m.c.swim || m.jy > 0) return; if (fishCount() >= BASKET) { toast('Your fish basket is full. Eat, cook or sell some first'); return; }
     const w = waterAhead(); if (!w) { toast('Face some deeper water to fish'); return; }
-    stopEmote(); const y = surface(w.x, w.z), sea = isSea(w.x, w.z); throwLine('me', () => game.me!.c, w.x, y, w.z); sfx('swish', .7, 1.2); NET.fx(13, 1);
-    cast = { ph: 'wait', t: 0, next: FLY + (2.2 + Math.random() * 5.5) * (1 - p.luck * .18), f: pickFish(p.luck, sea, TOD.n > .5), got: 0, at: m.pos.clone(), pole: p.k, nib: 1.2 + Math.random() }; return;
+    stopEmote(); const y = surface(w.x, w.z), sea = isSea(w.x, w.z), deep = deepness(offshore(w.x, w.z), onPier(m.pos.x, m.pos.z)); throwLine('me', () => game.me!.c, w.x, y, w.z); sfx('swish', .7, 1.2); NET.fx(13, 1);
+    cast = { ph: 'wait', t: 0, next: FLY + (2.2 + Math.random() * 5.5) * (1 - p.luck * .18), f: pickFish(p.luck, sea, TOD.n > .5, Math.random, deep), got: 0, deep, reach: Math.hypot(w.x - m.pos.x, w.z - m.pos.z), pole: p.k, nib: 1.2 + Math.random() }; return;
   }
   if (cast.ph === 'wait') { if (cast.t > FLY) stopFishing(); return; } // reeled in early: nothing on the hook
   if (cast.ph === 'bite') { cast.ph = 'reel'; cast.t = 0; cast.got = .3; sfx('whack', .5, 1.6); return; }
   cast.got += .13 + p.luck * .025; sfx('tap', .5, 1 + cast.got * .8); const l = lines.get('me'); if (l) splash(l.x, l.z, 2);
 }
+function snapped(why: string): void { stopFishing(); sfx('whack', .5, 1.9); toast(why); }
 function land(f: Fish): void {
   const l = lines.get('me')!; leap(f, () => game.me!.c, l.x, l.y, l.z); addFish('f:' + f.k); tally('fish'); earnXP(XP_FISH[f.rar]); NET.fx(13, 10 + FISH.indexOf(f)); stopFishing(false); sfx('step_water', 1, 1.2); startCatch(f);
 }
@@ -130,8 +141,11 @@ export function fishTick(dt: number): void {
   for (const [id, l] of lines) { if (id !== 'me' && !id.startsWith('npc:') && !game.bots.some(b => b.id === id && poleOf(b.c.heldK))) { dropLine(id); continue; } lineTick(l, dt); }
   for (let i = leaps.length - 1; i >= 0; i--) { const q = leaps[i]; q.t += dt; const u = Math.min(1, q.t / LEAP), h = q.c().g.position; q.g.position.set(q.from.x + (h.x - q.from.x) * u, q.from.y + (h.y + 1.1 - q.from.y) * u + Math.sin(u * Math.PI) * 1.8, q.from.z + (h.z - q.from.z) * u); q.g.rotation.set(q.t * 9, q.t * 5, 0); if (u >= 1) { scene.remove(q.g); leaps.splice(i, 1); const c = q.c(); if (c !== game.me?.c) holdUp(c, q.f, q.g); else if (view.show) { holdUp(c, q.f, q.g); gotIt(q.f); } } }
   catchTick(dt); const m = game.me, l = lines.get('me'); if (!cast) return;
-  if (!m || !l || game.mode !== 'play' || game.P.eq !== cast.pole || game.indoor || m.c.swim || m.jy > 0 || m.pos.distanceTo(cast.at) > .5) { stopFishing(); return; }
+  if (!m || !l || game.mode !== 'play' || game.P.eq !== cast.pole || game.indoor) { stopFishing(); return; }
+  if (m.c.swim) { snapped('Getting in the water broke your line'); return; }
+  { const most = cast.reach + LINE.slack, d = Math.hypot(m.pos.x - l.x, m.pos.z - l.z); if (d > most) { snapped('Your line broke. That was too far to walk'); return; } l.taut = clamp((d - cast.reach - 1) / (LINE.slack - 2), 0, 1); }
   if (game.paused) return; cast.t += dt; l.dip = 0;
+  if (cast.t >= FLY && cast.t - dt < FLY) { const n = waterName(cast.deep); if (n) floatAt(n, l.x, l.y + 1.1, l.z); }
   if (cast.ph === 'wait') {
     // little nibbles that aren't the real thing
     if (cast.t > cast.nib && cast.t < cast.next - .7) { l.dip = .35; if (cast.t > cast.nib + .14) cast.nib += 1 + Math.random() * 1.8; }
@@ -146,7 +160,7 @@ export function fishTick(dt: number): void {
 }
 /** A friend cast (1), stopped (0) or caught something (10 and up). */
 export function netFish(b: any, a: number): void {
-  if (a === 1) { let d = 5; for (const q of [5, 4, 3, 6.5, 2.2]) if (isSwim(b.pos.x + Math.sin(b.tyaw) * q, b.pos.z + Math.cos(b.tyaw) * q)) { d = q; break; } const x = b.pos.x + Math.sin(b.tyaw) * d, z = b.pos.z + Math.cos(b.tyaw) * d; throwLine(b.id, () => b.c, x, surface(x, z), z); return; }
+  if (a === 1) { const w = farWater(b.pos, b.tyaw) || { x: b.pos.x + Math.sin(b.tyaw) * 5, z: b.pos.z + Math.cos(b.tyaw) * 5 }; throwLine(b.id, () => b.c, w.x, surface(w.x, w.z), w.z); return; }
   const l = lines.get(b.id), f = FISH[a - 10]; if (l && f) leap(f, () => b.c, l.x, l.y, l.z); dropLine(b.id);
 }
 

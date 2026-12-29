@@ -24,7 +24,7 @@ import { gp } from '../core/keys';
 import { HOUSE_CELLS } from '../entities/player';
 import { toggleBag, equip, renderBag } from '../ui/inventory';
 import { puff, flushToasts, V, toast } from '../entities/critters';
-import { OBJ_OF, objPlaceStart, objPlaceUpdate, objModal } from './objects';
+import { OBJ_OF, OBJS, objPlaceStart, objPlaceUpdate, objModal } from './objects';
 import { fenceBarShow } from './fence';
 import { houseFor } from '../town/villagers';
 import { shopBuilding, shopFor } from '../town/village';
@@ -98,7 +98,7 @@ export function dockWhy(x: number,z: number,rot: number){const c=Math.cos(rot),s
 /* turning (hamilton 2026-12-07): homes and docks while placing, trees before planting. Not paths, not the town hall */
 export function canRot(){return game.mode==='play'&&!game.hall&&(game.hp||(!game.list&&(!!brush()?.tr||!!brush()?.fe)))}
 export function renderRot(){const b=$('#bRot');if(b)b.classList.toggle('hide',!canRot());fenceBarShow()}
-export function rotateBuild(){if(!canRot())return;tapSound();if(!game.hp&&brush()?.fe){game.P.fenceRot=game.P.fenceRot?0:1;store.set('th_player',game.P);toast(game.P.fenceRot?'A lone fence now runs front to back':'A lone fence now runs side to side');return}if(game.hp){game.hp.rot=(game.hp.rot+(game.hp.kind==='dock'||game.hp.obj==='bridge'?Math.PI/4:Math.PI/2))%(Math.PI*2);updateHousePlace();return}game.P.treeRot=((game.P.treeRot||0)+Math.PI/4)%(Math.PI*2)}
+export function rotateBuild(){if(!canRot())return;tapSound();if(!game.hp&&brush()?.fe){game.P.fenceRot=game.P.fenceRot?0:1;store.set('th_player',game.P);toast(game.P.fenceRot?'A lone fence now runs front to back':'A lone fence now runs side to side');return}if(game.hp){game.hp.rot=(game.hp.rot+(game.hp.kind==='dock'||game.hp.obj==='bridge'||game.hp.obj==='fishdock'||OBJS[game.hp.obj]?.boat?Math.PI/4:Math.PI/2))%(Math.PI*2);updateHousePlace();return}game.P.treeRot=((game.P.treeRot||0)+Math.PI/4)%(Math.PI*2)}
 /** The turn, in quarters, that has a door or a face looking at the camera, whichever way the camera is looking (hamilton 2026-12-29: placing keeps your angle). */
 export const faceCam=()=>{const q=Math.PI/2;return((Math.round(-view.yaw/q)%4+4)%4)*q};
 export function startHousePlace(kind='house',quiet=false){if(game.hp||!game.me)return;if(kind==='vilhome'&&!houseFor()||kind==='vilshop'&&!shopFor())return;if(OBJ_OF(kind)){objPlaceStart(OBJ_OF(kind),quiet);return}const th=kind==='townhall',who=kind==='npchome'?'thomas':kind==='vilhome'?houseFor():kind==='vilshop'?shopKey(shopFor()):isPublic(kind)?kind:'',npc=!!who,inf=npc?npcInfo(who):null,dk=kind==='dock',g=dk?dockMesh(true):th?townhallMesh(true):inf&&inf.shop?shopBuilding(inf.trade,shopLook(game.P.shopV),inf.what,true):inf&&inf.sign?inf.mesh(true):npc?houseMesh(inf.roof,true,inf.wall):houseMesh(game.P.app.topC!,true);scene.add(g);const fx=Math.sin(game.me.yaw),fz=Math.cos(game.me.yaw),far=th?7:4.5;

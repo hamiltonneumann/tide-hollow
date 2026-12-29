@@ -48,13 +48,23 @@ export const poleOf = (k: string | null | undefined): Pole | undefined => POLES.
 /** The most fish you can carry. */
 export const BASKET = 30;
 
-/** How likely each fish is to take the bait here. A better pole lifts the rarer ones. */
-export function odds(luck: number, sea: boolean, night: boolean): { f: Fish; w: number }[] {
-  const lift: Record<Rarity, number> = { common: 1, uncommon: 1 + luck * .5, rare: 1 + luck * 1.2, epic: 1 + luck * 2, legendary: 1 + luck * 2.5 };
+/** Fishing from the shore (hamilton 2026-12-29). reach: how far out the float can land. slack: how much further than that you
+ *  can walk away from it before the line snaps. */
+export const LINE = { reach: 12, slack: 6 };
+/** The further from land the float is, the better the fish. near: up to here it's plain shore fishing. deep: from here on it's
+ *  as good as it gets. pier: fishing off a dock counts as this much further out. All in metres. */
+export const OFFSHORE = { near: 6, deep: 60, pier: 10 };
+/** 0 by the shore to 1 out on the deep sea. */
+export const deepness = (far: number, pier = false): number => Math.max(0, Math.min(1, (far + (pier ? OFFSHORE.pier : 0) - OFFSHORE.near) / (OFFSHORE.deep - OFFSHORE.near)));
+/** What a spot is called as the line lands there; nothing by the shore. */
+export const waterName = (deep: number): string => deep >= .8 ? 'Deep sea!' : deep >= .45 ? 'Deep water!' : deep >= .22 ? 'Good spot!' : '';
+/** How likely each fish is to take the bait here. A better pole lifts the rarer ones, and so does deeper water (0 to 1). */
+export function odds(luck: number, sea: boolean, night: boolean, deep = 0): { f: Fish; w: number }[] {
+  const lift: Record<Rarity, number> = { common: 1 - deep * .75, uncommon: (1 + luck * .5) * (1 + deep * .6), rare: (1 + luck * 1.2) * (1 + deep * 3), epic: (1 + luck * 2) * (1 + deep * 6), legendary: (1 + luck * 2.5) * (1 + deep * 6) };
   return FISH.filter(f => (f.w === 'any' || (f.w === 'sea') === sea) && (!f.night || night)).map(f => ({ f, w: RARE[f.rar].odds * lift[f.rar] }));
 }
-export function pickFish(luck: number, sea: boolean, night: boolean, r = Math.random): Fish {
-  const all = odds(luck, sea, night); let u = r() * all.reduce((s, q) => s + q.w, 0);
+export function pickFish(luck: number, sea: boolean, night: boolean, r = Math.random, deep = 0): Fish {
+  const all = odds(luck, sea, night, deep); let u = r() * all.reduce((s, q) => s + q.w, 0);
   for (const q of all) if ((u -= q.w) < 0) return q.f; return all[0].f;
 }
 /** 'f:salmon' is a raw salmon and 'c:salmon' a cooked one. A meal ('m:chowder') counts as something cooked. Anything else isn't from the basket. */

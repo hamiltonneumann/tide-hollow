@@ -42,13 +42,13 @@ import { AREA, areaEdge, waterAt } from '../area/state';
 import { climb, dropped, footing, holdY, wall, PULL } from '../area/walk';
 import { resolveHigh } from '../area/perch';
 import { BERTH } from '../area/landing';
-import { fishAct } from './fishing';
+import { fishAct, fishing, myFloat } from './fishing';
 import { catchStay, tapCatch } from './catch';
 import { levelStay } from '../ui/levelup';
 import { dropChar, slimChar } from './slim';
 import { poleOf } from '../core/fish';
 import { pace, RUN, SWIM } from '../core/pace';
-import { getOut, rideAct, rideMe, riding } from '../area/boats';
+import { boatNear, getIn, getOut, rideAct, rideLabel, rideMe, riding } from '../area/boats';
 import { justTalked, resting } from '../core/rest';
 import { talkVillager, villagerNear } from '../town/villagers';
 import { keeperLabel, keeperNear, noBanker, serve } from '../town/village';
@@ -62,7 +62,7 @@ import { digHere, digLabel, digNear } from './fetch';
 export const cellC=(v: number)=>Math.floor(v)+.5,HOUSE_CELLS=4;
 export function makeMe(){if(wearBlades())sendLook();if(game.me)dropChar(game.me.c);const c=slimChar(buildChar(game.P.app,game.P.username||' '));setHeld(c,game.P.eq);scene.add(c.g);game.me={c,pos:game.me?game.me.pos:new THREE.Vector3(),yaw:game.me?game.me.yaw:0,jy:0,vy:0,land:0};c.g.position.copy(game.me.pos);c.g.rotation.y=game.me.yaw;if(!game.P.username&&c.tag)c.tag.visible=false}
 // how far out you can go: the usual swim limit, stretched around the dock so you can walk to its end and hop off into the water
-export function swimLimit(x: number,z: number){const R=SWIM_MAX*shapeF(Math.atan2(z,x)),d=dockUV(x,z);if(d&&d.u>0&&Math.abs(d.v)<5){const f=dockW(DOCK_L+2.2,d.v);return Math.max(R,Math.hypot(f.x,f.z))}return R}
+export function swimLimit(x: number,z: number){const R=SWIM_MAX*shapeF(Math.atan2(z,x)),d=dockUV(x,z);if(d&&d.u>0&&Math.abs(d.v)<5){const f=dockW(DOCK_L+2.2,d.v);return Math.max(R,Math.hypot(f.x,f.z))}for(const b of game.bridges){if(!b.pier)continue;/* and round a fishing dock */const dx=x-b.x,dz=z-b.z,u=dx*b.c-dz*b.s,v=dx*b.s+dz*b.c;if(u>-b.L/2&&Math.abs(v)<5){const e=b.L/2+2.2;return Math.max(R,Math.hypot(b.x+e*b.c+v*b.s,b.z-e*b.s+v*b.c))}}return R}
 /* an area ends at its edge, except around the ship's dock, which can run out past it: there, whichever is nearer holds you */
 function areaBounds(x: number,z: number): number[]{const E=areaEdge(),ax=clamp(x,-E,E),az=clamp(z,-E,E),L=AREA.land;if(!L||(ax===x&&az===z))return[ax,az];const dx=x-L.x,dz=z-L.z,u=clamp(dx*L.c-dz*L.s,-2,BERTH+4),v=clamp(dx*L.s+dz*L.c,-8,8),bx=L.x+u*L.c+v*L.s,bz=L.z-u*L.s+v*L.c;
  return Math.hypot(bx-x,bz-z)<Math.hypot(ax-x,az-z)?[bx,bz]:[ax,az]}
@@ -78,7 +78,7 @@ export function jump(){if(!game.me||game.me.hang!=null||game.mode!=='play'||game
  if(game.me.jy>0){if(game.me.dbl)return;game.me.dbl=true;game.me.vy=8.2;game.me.c.air=0;game.me.c.jst='flip';NET.fx(1,1);return}
  game.me.vy=8.5;game.me.jy=.001;game.me.dbl=false;game.me.c.air=0;game.me.c.jst='kick';stopEmote();NET.fx(1,0)}
 export function resolve(x: number,z: number,r: number){for(const c of solidsNear(x,z)){const dx=x-c.x,dz=z-c.z,d=Math.hypot(dx,dz),m=r+c.r;if(d<m&&d>1e-4){x=c.x+dx/d*m;z=c.z+dz/d*m}}return[x,z]}
-export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hallMe(dt);return}if(rideMe(dt)){target=null;return}if(koHold(dt))return;let mx=0,mz=0;
+export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hallMe(dt);return}if(rideMe(dt)){target=null;const act=$('#act'),t=rideLabel();if(t)act.textContent=(game.touchMode?'Tap: ':'E: ')+t;act.classList.toggle('hide',!t);return}if(koHold(dt))return;let mx=0,mz=0;
  if(game.me!.sit){/* seated (hamilton): the walk keys / stick swing the over-the-shoulder camera; only the action button or jump stands you up */
   {let ax=0,az=0;if(keys.KeyA||keys.ArrowLeft)ax-=1;if(keys.KeyD||keys.ArrowRight)ax+=1;if(keys.KeyW||keys.ArrowUp)az-=1;if(keys.KeyS||keys.ArrowDown)az+=1;if(sticks.L){ax+=sticks.L.dx/50;az+=sticks.L.dy/50}
    const sc=game.me!.sc||(game.me!.sc={a:0,p:0}),k=game.touchMode?1.3:1.7;sc.a=clamp(sc.a-ax*dt*k,-2.5,2.5);sc.p=clamp(sc.p-az*dt*k*.6,-.35,.5)}
@@ -120,6 +120,7 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
  if(game.mapOpen&&!moving){let dy=Math.PI-game.me!.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));game.me!.yaw+=dy*Math.min(1,dt*8)}
  const lk=ME.lockF;/* locked on: you face them whichever way you run, standing still and in the air too, until you let go or they're beaten (hamilton) */
  if((lk||len>.15)&&game.P.eq!=='camera'&&!aiming&&!(lk&&game.mapOpen)){const ty=lk?Math.atan2(lk.pos.x-game.me!.pos.x,lk.pos.z-game.me!.pos.z):Math.atan2(mx,mz);/* only steer while you're pushing: easing to a stop keeps your facing */let dy=ty-game.me!.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));game.me!.yaw+=dy*Math.min(1,dt*14)}
+ {const f=len>.15||lk||game.mapOpen?null:myFloat();if(f){/* standing still with your line out: you watch your float */const d=Math.atan2(f.x-game.me!.pos.x,f.z-game.me!.pos.z)-game.me!.yaw;game.me!.yaw+=Math.atan2(Math.sin(d),Math.cos(d))*Math.min(1,dt*8)}}
  if(game.me!.cl){const w=Math.atan2(game.me!.wallX!,game.me!.wallZ!);game.me!.yaw+=Math.atan2(Math.sin(w-game.me!.yaw),Math.cos(w-game.me!.yaw))*Math.min(1,dt*12);game.me!.c.climbS=game.me!.wallS}/* chest to the wall */
  game.me!.c.g.position.copy(game.me!.pos);game.me!.c.g.rotation.y=game.me!.yaw;game.me!.c.runner=true;animChar(game.me!.c,dt,moving&&game.me!.jy===0&&!game.me!.cl,len);
  if(game.me!.land>0){game.me!.land-=dt;const k=Math.sin(game.me!.land/.18*Math.PI)*.05;game.me!.c.g.scale.set(1+k,1-k,1+k)}else game.me!.c.g.scale.set(1,1,1);
@@ -127,11 +128,13 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
  updateTarget()}
 export let target: any=null;
 export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=game.touchMode?'Tap: ':'E: ';
+ if(fishing()){act.textContent=k+'reel in';act.classList.remove('hide');return}/* your line is out: the button is for that, whoever you walk past */
  const found=game.placing||game.hp||isPermit(game.P.eq)||riding()?null:findNear(),reach=()=>{target={find:found!.q,nohit:true};act.textContent=k+'pick up '+found!.name;act.classList.remove('hide')};
  if(found&&found.d<.8){reach();return}/* right at your feet: before anyone standing by */
  if(!game.placing&&!game.hp&&reviveNear()){target={revive:true,nohit:true};act.textContent=k+reviveLabel();act.classList.remove('hide');return}
  if(!game.placing&&!game.hp&&digNear()){target={dig:true,nohit:true};act.textContent=k+digLabel();act.classList.remove('hide');return}
  if(AREA.on){const t=areaTarget();if(t){target=t;act.textContent=k+t.label;act.classList.remove('hide');return}}
+ if(!AREA.on&&!game.indoor&&!game.hp&&!game.placing&&!isPermit(game.P.eq)){const b=boatNear();if(b&&b.d<1.5){target={boat:b.b,nohit:true};act.textContent=k+(b.b.who.length?'hop in':'drive the boat');act.classList.remove('hide');return}}
  {const t=samTarget();if(t){target=t;act.textContent=k+t.label;act.classList.remove('hide');return}}
  {const n=keeperNear();if(n){target={vil:n,keeper:true,nohit:true};act.textContent=k+keeperLabel();act.classList.remove('hide');return}}
  {const w=villagerNear();if(w&&!(isPermit(game.P.eq)&&!game.hp)&&!homeDoorNear()){target={vil:w,nohit:true};act.textContent=k+'talk to '+w.name;act.classList.remove('hide');return}}
@@ -164,6 +167,8 @@ export function shakeTree(t: any){t.shake=.6}
 let savedAt=-9;
 export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;if(missionOn()){talkThomas();return}if(tapCatch())return;if(game.hall)return;if(game.hp){hpConfirm();return}if(game.mapOpen){closeMap();return}if(riding()){rideAct();return}
  if(target&&target.revive){revive();return}/* first of all, even with enemies about: there isn't long */
+ if(fishing()){fishAct();return}
+ if(target&&target.boat){getIn(target.boat);return}
  if(justTalked())return;
  if(ghostWhack())return;
  if(swordAction(!!(target&&(target.area||target.find||target.dig||target.vil||target.wild||!target.nohit&&!target.sign&&(target.cat||target.door||target.townhall||target.mail||target.seat||target.stand||target.board||target.desk||target.bank||target.chest||target.stall!==undefined)))))return;/* sword out: the action button swings it */
