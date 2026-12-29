@@ -2,6 +2,7 @@
 // boats on your own island that you stand up in to fish, out on the deep sea.
 import { test, expect, type Page } from '@playwright/test';
 import { D, arrive, player } from './fights';
+import { befriend, stand as aboard } from './sail';
 
 test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); });
 const shot = (p: Page, n: string) => p.screenshot({ path: `test-results/fishing-${n}.png` });
@@ -11,6 +12,8 @@ const label = (p: Page) => p.evaluate(() => { const e = document.getElementById(
 const shore = (p: Page) => D(p, (D) => { const g = D.game, f = (a: number) => 1 + .08 * Math.sin(3 * a + g.S.a) + .05 * Math.sin(5 * a + g.S.b) + .03 * Math.sin(2 * a + g.S.c), d = g.dock || g.DOCK0, da = Math.atan2(d.z, d.x);
   for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; if (Math.abs(Math.atan2(Math.sin(a - da), Math.cos(a - da))) < 1.2) continue; const r = 37.3 * f(a), clear = [4, 2, 0].every(q => !g.trees.some((t: any) => Math.hypot(t.x - Math.cos(a) * (r - q), t.z - Math.sin(a) * (r - q)) < 3)); if (clear) return { a, r }; } return { a: da + Math.PI, r: 37.3 * f(da + Math.PI) }; });
 const pole = async (p: Page) => { await D(p, (D) => { D.TOD.shift = 11 - Math.floor(D.TOD.hr); }); /* in daylight, for the pictures */ await D(p, (D) => { D.game.P.inv = D.game.P.inv.map(() => null); D.takeItem('masterpole'); }); await p.keyboard.press('Digit' + (await D(p, (D) => D.game.P.inv.indexOf('masterpole') as number) + 1)); await expect.poll(() => D(p, (D) => D.game.me.c.heldK)).toBe('masterpole'); };
+/** Old enough for every boat, with coins for them. */
+const rich = (p: Page) => D(p, (D) => { D.game.P.level = 21; D.game.P.coins = 2000; D.NET.send({ t: 'stats', level: 21, xp: 0 }); });
 const stand = (p: Page, x: number, z: number, yaw: number) => D(p, (D, [x, z, yaw]) => { const m = D.game.me; m.wx = m.wz = 0; m.pos.x = x; m.pos.z = z; m.yaw = yaw; D.view.yaw = Math.PI - yaw; D.view.camSnap = true; }, [x, z, yaw]);
 const cast = (p: Page, set: () => Promise<unknown>) => expect(async () => { if (!/reel in/.test(await label(p) || '')) { await set(); await p.waitForTimeout(400); await p.keyboard.press('KeyE'); } await expect.poll(() => label(p), { timeout: 4000 }).toContain('reel in'); }).toPass({ timeout: 60_000 });
 
@@ -29,7 +32,7 @@ test('a fishing dock and a boat on your own island', async ({ browser }) => {
   test.setTimeout(600_000);
   const { page, errors } = await player(browser, 'Skipper'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page); await pole(page);
   const { a, r } = await shore(page), c = Math.cos(a), s = Math.sin(a), out = Math.atan2(c, s), ship = () => D(page, (D) => JSON.stringify(D.game.dock));
-  const was = await ship(), send = (k: string, d: number, side: number, rot: number, col: string) => D(page, (D, [k, x, z, rot, c]) => D.NET.send({ t: 'obj', op: 'add', k, x, z, rot, c }), [k, c * d - s * side, s * d + c * side, rot, col]);
+  await rich(page); const was = await ship(), send = (k: string, d: number, side: number, rot: number, col: string) => D(page, (D, [k, x, z, rot, c]) => D.NET.send({ t: 'obj', op: 'add', k, x, z, rot, c, buy: 1 }), [k, c * d - s * side, s * d + c * side, rot, col]);
   await send('fishdock', r + 3.5, 0, -a, '#c98d5a'); await send('motorboat', r + 5, 6, -a + Math.PI / 2, '#2ec4b6'); await send('rowboat', r + 4, -5, -a + Math.PI / 2, '#e8705b');
   await expect.poll(() => D(page, (D) => D.game.objList.length)).toBe(3); expect(await ship()).toBe(was); // the ship's dock is still where it was
   await cast(page, () => stand(page, c * (r + 9.5), s * (r + 9.5), out)); expect(await D(page, (D) => D.game.me.c.swim)).toBeFalsy(); await page.waitForTimeout(1200); await shot(page, 'dock');
@@ -51,7 +54,7 @@ test('a fishing dock and a boat on your own island', async ({ browser }) => {
   expect(errors).toEqual([]);
 });
 
-test('they come from the construction permit, and a friend sees you fish from your boat', async ({ browser }) => {
+test('the dock comes from the construction permit, and a friend sees you fish from your boat', async ({ browser }) => {
   test.setTimeout(300_000);
   const A = await player(browser, 'Builder'), p = A.page; await p.click('#bNew'); await p.locator('#bCreate').click(); await arrive(p); await D(p, (D) => { D.TOD.shift = 11 - Math.floor(D.TOD.hr); });
   const { a, r } = await shore(p), c = Math.cos(a), s = Math.sin(a), out = Math.atan2(c, s);
@@ -60,7 +63,8 @@ test('they come from the construction permit, and a friend sees you fish from yo
     if (!await p.locator('#buildBox').isVisible()) await p.click('#bBuild'); await p.locator(`[data-build="o_${k}"]`).scrollIntoViewIfNeeded(); if (k === 'fishdock') await shot(p, 'list'); await p.locator(`[data-build="o_${k}"]`).click();
     await expect.poll(() => D(p, (D, [x, z]) => { const h = D.game.hp; if (!h) return 'nothing in hand'; h.tx = x; h.tz = z; return h.ok ? 'ok' : h.why; }, [c * d - s * side, s * d + c * side]), { timeout: 20_000 }).toBe('ok');
     await shot(p, 'placing-' + k); await p.keyboard.press('KeyE'); await p.click('#hsYes'); };
-  await put('fishdock', r + 3, 0); await put('rowboat', r + 4, 6); await expect.poll(() => D(p, (D) => D.game.objList.map((o: any) => o.d.k).sort().join())).toBe('fishdock,rowboat');
+  await put('fishdock', r + 3, 0); await p.click('#bBuild'); await expect(p.locator('[data-build="o_fishdock"]')).toBeVisible(); await expect(p.locator('[data-build="o_rowboat"]')).toHaveCount(0); await p.keyboard.press('Escape'); // Sam sells those
+  await rich(p); await D(p, (D, [x, z, rot]) => D.NET.send({ t: 'obj', op: 'add', k: 'rowboat', x, z, rot, c: '#e8705b', buy: 1 }), [c * (r + 4) - s * 6, s * (r + 4) + c * 6, -a + Math.PI / 2]); await expect.poll(() => D(p, (D) => D.game.objList.map((o: any) => o.d.k).sort().join())).toBe('fishdock,rowboat');
   await pole(p); const code = await D(p, (D) => D.game.island.code as string), B = await player(browser, 'Buddy'); await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.locator('#bGo').click(); await arrive(B.page);
   const boat = (q: Page) => q.evaluate(() => { const b: any = [...(window as any).thBoats.values()][0]; return b && { x: b.x, z: b.z, r: b.r, who: b.who.length }; });
   await expect(async () => { const b = await boat(p); if (!b.who) { await stand(p, b.x + s * 1.2, b.z - c * 1.2, out); await p.waitForTimeout(200); await p.keyboard.press('KeyE'); } await expect.poll(async () => (await boat(p)).who, { timeout: 3000 }).toBe(1); }).toPass({ timeout: 60_000 });
@@ -69,4 +73,29 @@ test('they come from the construction permit, and a friend sees you fish from yo
   const [q, w] = [await boat(p), await boat(B.page)]; expect(Math.hypot(q.x - w.x, q.z - w.z)).toBeLessThan(1.2);
   await D(B.page, (D, [x, z]) => { const m = D.game.me; m.pos.x = x; m.pos.z = z; D.view.yaw = Math.PI - Math.atan2(D.game.bots[0].pos.x - x, D.game.bots[0].pos.z - z); D.view.camSnap = true; }, [c * (r - 1) - s * 5, s * (r - 1) + c * 5]); await B.page.waitForTimeout(1200); await shot(B.page, 'friend');
   expect(await D(B.page, (D) => D.game.bots[0].c.emote)).toBeNull(); expect([...A.errors, ...B.errors]).toEqual([]);
+});
+
+test('Sailor Sam sells boats by level and ties them up at a dock', async ({ browser }) => {
+  test.setTimeout(400_000);
+  const { page, errors } = await player(browser, 'Buyer'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page); await D(page, (D) => { D.TOD.shift = 11 - Math.floor(D.TOD.hr); }); await befriend(page); await aboard(page, 'deck');
+  const yard = async () => { await expect(async () => { if (!await page.locator('#sailList').isVisible()) await page.keyboard.press('KeyE'); await page.waitForTimeout(500); await page.locator('[data-yard]').click({ timeout: 2000 }); await expect(page.locator('#mBoats')).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 60_000 }); }, kinds = () => D(page, (D) => D.game.objList.map((o: any) => o.d.k).sort().join());
+  await D(page, (D) => { D.game.P.level = 5; D.game.P.coins = 500; D.NET.send({ t: 'stats', level: 5, xp: 0 }); }); await expect(async () => { await page.keyboard.press('KeyE'); await expect(page.locator('#sailList')).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 40_000 }); await shot(page, 'sam');
+  await yard(); await page.locator('[data-card="sailboat"]').click(); await expect(page.locator('#mBoats .cfoot .btn')).toBeDisabled(); await expect(page.locator('#mBoats .cfoot')).toContainText('Unlocks at level 8'); await shot(page, 'yard-locked');
+  await page.locator('[data-card="rowboat"]').click(); await shot(page, 'yard'); await page.locator('#mBoats .cfoot .btn').click(); await page.waitForTimeout(1300); await shot(page, 'yard-bought'); await expect.poll(kinds).toBe('rowboat'); expect(await D(page, (D) => D.game.P.coins)).toBe(420);
+  await expect(page.locator('#mBoats .got')).toHaveCount(0, { timeout: 8000 }); await expect(page.locator('#mBoats .cfoot')).toContainText('tied up on your island'); await page.locator('#mBoats .x').click();
+  // from the dock you can step straight in
+  const near = await page.evaluate(() => { const D = (window as any).thDebug, d = D.game.dock, b: any = [...(window as any).thBoats.values()][0], u = (b.x - d.x) * d.c - (b.z - d.z) * d.s, v = (b.x - d.x) * d.s + (b.z - d.z) * d.c, m = D.game.me, w = Math.sign(v) * 1.2; m.wx = m.wz = 0; m.pos.x = d.x + u * d.c + w * d.s; m.pos.z = d.z - u * d.s + w * d.c; m.yaw = Math.atan2(b.x - m.pos.x, b.z - m.pos.z); D.view.yaw = Math.PI - Math.atan2(d.c, -d.s); D.view.camSnap = true; return { u, v }; });
+  console.log('tied up at', JSON.stringify(near)); await page.waitForTimeout(1500); await shot(page, 'moored'); await expect(async () => { await page.keyboard.press('KeyE'); await expect.poll(() => page.evaluate(() => ([...(window as any).thBoats.values()][0] as any).who.length), { timeout: 2000 }).toBe(1); }).toPass({ timeout: 30_000 });
+  const p0 = await page.evaluate(() => { const b: any = [...(window as any).thBoats.values()][0]; return [b.x, b.z]; }); await page.keyboard.down('KeyD'); await expect.poll(() => page.evaluate(([x, z]) => { const b: any = [...(window as any).thBoats.values()][0]; return Math.hypot(b.x - x, b.z - z); }, p0), { timeout: 40_000 }).toBeGreaterThan(8); await page.keyboard.up('KeyD'); await shot(page, 'rowing');
+  // dug up, it's still yours, and coming back costs nothing
+  await D(page, (D) => D.NET.send({ t: 'obj', op: 'lift', id: D.game.objList[0].d.id })); await expect.poll(kinds).toBe(''); await aboard(page, 'deck'); await yard(); await page.locator('[data-card="rowboat"]').click(); await expect(page.locator('#mBoats .cfoot .btn')).toHaveText('Bring it here'); await page.locator('#mBoats .cfoot .btn').click(); await expect.poll(kinds).toBe('rowboat'); expect(await D(page, (D) => D.game.P.coins)).toBe(420);
+  expect(errors).toEqual([]);
+});
+
+test('a boot is worth nothing, and the odd ones look the part', async ({ browser }) => {
+  test.setTimeout(400_000);
+  const { page, errors } = await player(browser, 'Angler'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page); await D(page, (D) => { D.TOD.shift = 11 - Math.floor(D.TOD.hr); }); const { a, r } = await shore(page); await stand(page, Math.cos(a) * (r - 1.5), Math.sin(a) * (r - 1.5), Math.atan2(Math.cos(a), Math.sin(a)));
+  for (const k of ['boot', 'can', 'crab', 'seahorse', 'axolotl', 'octopus', 'jelly', 'kraken', 'shark', 'clown', 'disco', 'sunfish', 'ghost', 'lantern', 'piranha']) { await page.evaluate((k) => (window as any).thCatch(k), k); await expect(page.locator('#catch')).toBeVisible({ timeout: 10_000 }); await page.waitForTimeout(700); await shot(page, 'odd-' + k); await expect(page.locator('#catch')).toBeHidden({ timeout: 20_000 }); await page.waitForTimeout(900); }
+  await D(page, (D) => { D.game.P.fish = { 'f:boot': 1, 'f:kraken': 1, 'f:crab': 2, 'f:clown': 1, 'f:octopus': 1 }; }); await page.evaluate(() => (window as any).thCatch('')); await page.locator('#mFish [data-card="f:boot"]').click(); await shot(page, 'basket'); await page.getByRole('button', { name: 'Throw away the old boot' }).click(); await expect(page.locator('#mFish [data-card="f:boot"]')).toHaveCount(0);
+  expect(errors).toEqual([]);
 });

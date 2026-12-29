@@ -32,7 +32,7 @@ import { RACING } from '../core/races';
 import { boatWake, wakeAt } from '../render/wakes';
 
 export interface Boat { id: string; k: BoatKind; s: number; L: Live; hx: number; hz: number; hr: number; x: number; z: number; r: number; v: number; who: string[]; left: number; wake: number; lean: number; /** in a race: only here for this player, and gone when it's over */ race?: boolean }
-const boats = new Map<string, Boat>();
+export const boats = new Map<string, Boat>();
 /** The boat you're in. */
 let mine: Boat | null = null, asked = 0;
 const me = (): string => NET.pid || game.P.id;
@@ -73,6 +73,8 @@ export function boatsAlone(): void { for (const b of boats.values()) { b.who = b
 /** Back online while sitting in a boat: this is where it is now. */
 export function boatBack(): void { const b = mine; if (b && !b.race) NET.send({ t: 'boat', op: 'in', i: b.id, x: b.x, z: b.z, r: b.r }); }
 function sitIn(b: Boat): void { mine = b; asked = 0; feet.on = false; const m = game.me!; stopFishing(); if (game.P.eq && !poleOf(game.P.eq)) equip(null); m.wx = m.wz = 0; m.jy = 0; m.vy = 0; m.c.act = null; sfx('step_wood', 1); splash(b.x, b.z, 8); }
+/** The kind of boat you're in. */
+export const boatKind = (): string | undefined => mine ? Object.keys(BOATS).find(k => BOATS[k] === mine!.k) : undefined;
 /** The nearest boat with room, and how far its side is from you. */
 export function boatNear(): { b: Boat; d: number } | null {
   const m = game.me; if (!m || mine) return null; let best: { b: Boat; d: number } | null = null;
