@@ -208,6 +208,7 @@ textarea{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background
 .recent .itag .idel{flex:none;width:44px;padding:0;background:#ff8fc8}.recent .itag .idel svg{width:20px;height:20px}.recent .big .idel{align-self:center}
 #cBar{position:absolute;right:max(22px,var(--sr));bottom:max(16px,var(--sb));display:flex;gap:10px}#cBar .btn{display:flex;align-items:center;gap:8px;min-height:46px;padding:4px 16px;font-size:16px;white-space:nowrap}#cBar .btn svg{width:20px;height:20px;flex:none}#cMaker{background-color:#9b6bd6}
 #title.carded #cBar{visibility:hidden}@media(max-width:760px){#cBar{gap:6px}.recent .itag{gap:4px}.recent .itag span{max-width:calc(var(--gw)*.1)}.recent .big .itag span{max-width:calc(var(--gw)*.17)}#cBar .btn{font-size:14px;padding:4px 10px;gap:5px}.recent .itag button{font-size:14px;padding:4px 8px}.recent .big [data-code]{font-size:17px}}
+#tMe>.btn{width:100%;margin-top:10px}#bMeSet{display:flex;align-items:center;justify-content:center;gap:10px}#bMeSet .cic{width:30px;height:30px;flex:none}/* opened from the menu, there's no island to share or leave */html:has(#title:not(.hide)) #mSet .setActs{display:none}
 #tcard h3{margin:0;font-size:20px;line-height:1.1}
 .recent{display:grid;gap:6px}.recent small.live{font-weight:800;opacity:.75}.recent .idel{flex:0 0 44px;justify-content:center;align-items:center;padding:0;color:#1d1320;background:#ff8fc8;box-shadow:0 2px 0 var(--ink)}.recent .idel svg{width:24px;height:24px}.pedit.sm{display:inline-grid;width:26px;height:26px;margin-left:6px;vertical-align:middle}.pinfo dl div:has(>dd>#pHomeForm){position:relative}#pHomeForm{position:absolute;z-index:1;right:0;top:50%;transform:translateY(-50%);margin:0;padding:0}/* the name keeps its place under the form */dd:has(>#pHomeForm:not(.hide))>#pHome{display:inline!important;visibility:hidden}dd:has(>#pHomeForm:not(.hide))>#pHomeEdit{display:inline-grid!important;visibility:hidden}#pHomeIn{font-size:16px;width:144px;padding:6px 8px}.htag .hdel{background:#ff8fc8;color:#1d1320}.htag.vacant{background:#efe7f2;color:#6b5a72}.dwarn{background:#ffe3df;border:3px solid #d23b31;border-radius:12px;padding:8px 10px;color:#7a1d16;font-weight:700;line-height:1.3;margin-top:6px}
 .recent button{text-align:left;background:#fff;border:3px solid var(--ink);border-radius:12px;padding:6px 10px;font-weight:700;min-height:44px;display:flex;justify-content:space-between;gap:8px}
@@ -653,7 +654,7 @@ html.short .modal .card#rwCard{gap:9px;padding:10px 14px 12px}@media (max-width:
       <button id="cJoin" class="btn leaf" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/></svg>Join a friend</button>
     </div>
   </div>
-  <div id="ver">v0.179.0</div>
+  <div id="ver">v0.180.0</div>
   <div id="logo"><h1>Tidehollow</h1></div>
   <button id="bMe" class="hide" type="button" aria-label="Your account"><img id="meFace" alt=""><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8.5" r="4.5"/><path d="M3.5 21.5a8.5 7.5 0 0 1 17 0z"/></svg><span id="meName"></span></button>
   <nav id="signs" aria-label="Main menu">
@@ -666,7 +667,8 @@ html.short .modal .card#rwCard{gap:9px;padding:10px 14px 12px}@media (max-width:
   <div id="tcard" class="card hide">
     <div id="tMe" class="hide">
       <div class="acct"><h3>Hi, <span id="acctName"></span>! <small class="muted" id="gid"></small></h3><button class="link" data-back>Close</button></div>
-      <button class="btn ghost" id="bOut" type="button" style="width:100%">Sign out</button>
+      <button class="btn sun" id="bMeSet" type="button"><i class="cic" data-pic="settings" aria-hidden="true"></i>Settings</button>
+      <button class="btn ghost" id="bOut" type="button">Sign out</button>
     </div>
     <div id="tAcct" class="hide">
       <h3 id="aTitle">Create your account</h3>
