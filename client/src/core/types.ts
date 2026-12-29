@@ -223,6 +223,8 @@ export interface Civic {
   npc?: Record<string, any>;
   /** Kinds of building the island has ever had, and world bosses its people have beaten (core/unlocks.ts). */
   had?: string[];
+  /** What's been dug up and goes back up for free, how many of each (core/prices.ts). */
+  spare?: Record<string, number>;
   /** Who owns which of Sailor Sam's boats, by player (core/boatshop.ts). */
   own?: Record<string, string[]>;
   /** How each islander's house is furnished, by their id (core/homewares.ts). */
