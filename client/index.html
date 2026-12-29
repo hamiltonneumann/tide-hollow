@@ -327,7 +327,7 @@ html.short #clock .t{font-size:40px}html.short #clock .t small{font-size:18px}ht
 #hallTag svg{width:20px;height:20px}#hallTag svg path{stroke:#fffdf5}#hallTag svg path[fill]{fill:none}
 html.hallon #bBag,html.hallon #eqChip,html.hallon #clock,html.hallon #markArrow{display:none!important}
 .frow.arm{border-color:var(--coral);background:#ffe9e4}
-.hrow{margin:10px 0 4px;font-weight:800}html.short .hrow{margin:6px 0 2px}html.short #mHome .sw{width:30px;height:30px}
+.hrow{margin:10px 0 4px;font-weight:800}html.short .hrow{margin:6px 0 2px}html.short #mHome .sw{width:30px;height:30px}#mHome .card{width:min(760px,100%)}.hmBody{display:flex;gap:16px;align-items:flex-start;min-height:0;overflow-y:auto}#mHome .hmPick{flex:1.25;min-width:0}#mHome .hmPick .btn{width:100%;margin-top:12px}#hmLook{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;max-height:none}#hmLook img{width:62px;height:62px;object-fit:contain}#hmLook img:not([src]){visibility:hidden}#hmLook .dtile b{min-height:0;font-size:12px}.hmCol{flex:1;min-width:0}.hmCol .hrow:first-child{margin-top:0}#mHome.theirs .hmCol{display:none}#mHome.theirs .card{width:min(520px,100%)}
 .htag{position:absolute;z-index:4;transform:translate(-50%,-100%);display:flex;align-items:center;gap:6px;padding:3px 6px 3px 14px;border-radius:99px;border:3px solid var(--ink);background:#fff;color:var(--ink);font-weight:800;font-size:16px;white-space:nowrap;pointer-events:none}.htag:not(.mine){padding-right:14px}
 .htag button{pointer-events:auto;width:30px;height:30px;border-radius:99px;border:2px solid var(--ink);background:var(--sun);display:grid;place-items:center;padding:0}.htag button svg{width:62%;height:62%}
 #sailBar{position:absolute;left:50%;bottom:max(14px,var(--sb));transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:14px;padding:6px 14px;width:max-content;max-width:min(560px,calc(var(--gw) - 24px));animation:pop .35s cubic-bezier(.3,1.6,.5,1)}#sailBar b,#sailBar span{display:block;line-height:1.25}#sailBar b{font-size:17px}#sailBar span{font-size:14px;font-weight:600}#sailBtns{display:flex;gap:8px;flex:none}#sailBtns .btn{min-height:44px;padding:4px 12px;font-size:15px;white-space:nowrap}#sailBtns .btn:disabled{opacity:.5}html.talking #sailBar,html.talking #duelCard,html.bagopen #duelCard{display:none}html.duel #clock{opacity:0}#duelCard{position:absolute;left:50%;bottom:max(12px,var(--sb));transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:12px;padding:7px 14px;width:max-content;max-width:min(440px,calc(var(--gw) - 280px))}#duelCard b,#duelTxt{display:block;line-height:1.25}#duelCard b{font-size:14px;opacity:.75}#duelTxt{font-size:16px;font-weight:700}#duelPips{display:flex;gap:6px;flex:none}#duelPips:empty{display:none}#duelPips i{width:16px;height:16px;border-radius:50%;border:2.5px solid var(--ink);background:#fff}#duelPips i.on{background:var(--leaf)}
@@ -654,7 +654,7 @@ html.short .modal .card#rwCard{gap:9px;padding:10px 14px 12px}@media (max-width:
       <button id="cJoin" class="btn leaf" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/></svg>Join a friend</button>
     </div>
   </div>
-  <div id="ver">v0.180.0</div>
+  <div id="ver">v0.182.0</div>
   <div id="logo"><h1>Tidehollow</h1></div>
   <button id="bMe" class="hide" type="button" aria-label="Your account"><img id="meFace" alt=""><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8.5" r="4.5"/><path d="M3.5 21.5a8.5 7.5 0 0 1 17 0z"/></svg><span id="meName"></span></button>
   <nav id="signs" aria-label="Main menu">
@@ -813,10 +813,9 @@ html.short .modal .card#rwCard{gap:9px;padding:10px 14px 12px}@media (max-width:
 </div></div>
 <div id="mPick" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2 id="pkTitle"></h2><div class="flist" id="pkList"></div></div></div>
 <div id="mHome" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Your house</h2>
-  <div class="hrow">Roof</div><div class="sws" id="hmRoof"></div>
-  <div class="hrow">Building</div><div class="sws" id="hmWall"></div>
-  <div class="hrow">Mailbox</div><div class="sws" id="hmMail"></div>
-  <button class="btn sun" data-close type="button" style="margin-top:14px;width:100%">Done</button>
+  <div class="hmBody"><div class="hmPick"><div class="dgrid" id="hmLook"></div><button class="btn sun" data-close type="button">Done</button></div><div class="hmCol"><div class="hrow">Roof</div><div class="sws" id="hmRoof"></div>
+  <div class="hrow">Walls</div><div class="sws" id="hmWall"></div>
+  <div class="hrow">Mailbox</div><div class="sws" id="hmMail"></div></div></div>
 </div></div>
 <div id="mEnter" class="modal hide"><div class="card"><h2 id="enT">Enter home?</h2><p class="muted" id="enP" style="margin:0 0 12px"></p><div class="row2"><button class="btn ghost" data-close type="button">Close</button><button class="btn" id="enGo" type="button">Enter home</button></div></div></div>
 <div id="placeHint" class="hide" role="status"></div>
