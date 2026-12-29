@@ -2,7 +2,7 @@
 // another for its shadow). Only a few parts actually move: the head, the body, two legs, two arms. This joins the pieces of
 // each moving part into one, with the colours stored in the points, so it looks the same and a crowd draws several times faster.
 import * as THREE from 'three';
-import { olMat } from '../render/materials';
+import { charInk } from '../render/materials';
 import { grainCharMat } from '../render/grainmat';
 import type { Char } from '../core/types';
 
@@ -55,7 +55,7 @@ export function slimChar<T extends Char>(ch: T): T {
       for (const k of o.children) {
         if (own.has(k) || !k.visible) continue; k.updateMatrix(); const L = new THREE.Matrix4().multiplyMatrices(M, k.matrix), m = k as THREE.Mesh, mt = m.material as THREE.MeshToonMaterial;
         // spikes, buns and ears tuck away under a hard hat (setHat), so they stay a piece of their own
-        const t = tuft || (o === shape && part === shape && part.children.indexOf(k) > 1 && (m.isMesh || k.userData.ear) && k.position.y > .2 && !(mt && mt.map));
+        const t = tuft || (o === shape && part === shape && (k.userData.ear || m.isMesh && part.children.indexOf(k) > 1) && k.position.y > .2 && !(mt && mt.map));
         if (m.isMesh) {
           if (m.userData.isOl) { add('o' + +t, { g: m.geometry, M: L, c: null }); gone.push(m); }
           else if (!Array.isArray(mt) && (mt as any).isMeshToonMaterial && !mt.map && !mt.transparent && !(m as any).isInstancedMesh) {
@@ -71,7 +71,7 @@ export function slimChar<T extends Char>(ch: T): T {
     // groups with nothing left in them
     const prune = (o: THREE.Object3D) => { for (const k of [...o.children]) if ((k as any).isGroup && !own.has(k)) { prune(k); if (!k.children.length) o.remove(k); } }; prune(part);
     for (const [k, ps] of groups) {
-      const ol = k[0] === 'o', m = new THREE.Mesh(join(ps), ol ? olMat : matOf(k[0] === 'd')); m.castShadow = !ol && k[1] === 'c'; m.receiveShadow = !ol; m.matrixAutoUpdate = false;
+      const ol = k[0] === 'o', m = new THREE.Mesh(join(ps), ol ? charInk : matOf(k[0] === 'd')); m.castShadow = !ol && k[1] === 'c'; m.receiveShadow = !ol; m.matrixAutoUpdate = false;
       if (ol) m.userData.isOl = true; else { m.userData.ol = true; m.userData.slim = true; }
       if (k.endsWith('1')) (c.hatBits = c.hatBits || []).push(m); part.add(m); made.push(m);
     }
