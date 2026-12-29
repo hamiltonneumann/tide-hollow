@@ -65,7 +65,7 @@ game.P.life=startLife(game.P.life,game.P,game.P.kits,game.P.kitCode);/* lifetime
 if(game.P.app)game.P.app.pack=game.P.pack||null;
 game.P.eq=null;
 /* settings (moved here from the passport so they exist before any module reads them) */
-game.P.set=Object.assign({sound:true,keepBag:false},game.P.set||{});
+game.P.set=Object.assign({sound:true,keepBag:false,autoLock:true},game.P.set||{});
 /* you always arrive on an island empty-handed */
 /** Levels are counted from 0 on screen (a fresh world starts you at 0); inside, the first level is still 1. */
 export const shownLv=(l: any)=>Math.max(0,(l|0)-1);
