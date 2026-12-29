@@ -1,5 +1,6 @@
 // The main renderer, scene, camera and lights. Values moved out of main.ts unchanged (migration phase 2);
 // the day/night cycle in main.ts still changes the lights' colours and intensities as time passes.
+import { PAINT } from '../core/look';
 import * as THREE from 'three';
 
 // Soft shadows: each dot on the screen blends the 3 x 3 patch of the shadow map around it, so an edge melts over about 7 cm with no
@@ -25,6 +26,18 @@ import * as THREE from 'three';
       }
       #undef SHADOW_AT
     ` + S[k].slice(b); }
+
+/** The flat, log-like grade of the painted look: darks lifted and a touch cool, brights held back, colour eased. It's part of each
+ *  material, so there's no extra pass over the screen. Only where there's fog, which is the world: pictures in the menus keep their colours. */
+export const graded = (c: string): string => `mix(vec3(dot(${c},vec3(.299,.587,.114))),${c},.95)*.895+vec3(.043,.049,.056)`;
+/** Haze over distance: how much of a thing d metres away is lost to the sky's colour. Clear near you, then building up quickly, and
+ *  never quite all of it. far: where the weather's own fog ends; the haze closes in with it, and opens up for the maker and the sea chart. */
+export const haze = (d: string, far: string): string => `(.72*(1.-exp(-max(0.,${d}*170./${far}-13.)*.024)))`;
+if (PAINT) (THREE.ShaderChunk as Record<string, string>).fog_fragment += `
+#ifdef USE_FOG
+gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,${haze('fogDepth', 'fogFar')});
+{vec3 gc=gl_FragColor.rgb;gl_FragColor.rgb=${graded('gc')};}
+#endif`;
 
 // Toon shading keeps the side of a thing that faces away from the sun nearly as bright as its sunny side, so a shadow it throws
 // on itself there shows: stair-stepped notches down rocks, and a bear's ear printed through its head onto the far side. Those
@@ -56,7 +69,7 @@ export function createStage(canvas: HTMLCanvasElement, pixelRatio: number): Stag
   const cam = new THREE.PerspectiveCamera(42, 1, .1, 500);
   const hemi = new THREE.HemisphereLight(0xfff4e0, 0x6fb6c8, .78); scene.add(hemi);
   const lamp = new THREE.PointLight(0xffcf8a, 0, 10, 1.6); scene.add(lamp);
-  const sun = new THREE.DirectionalLight(0xfff0d0, .82); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); // about 2 cm to a square
+  const sun = new THREE.DirectionalLight(0xfff0d0, .82); sun.castShadow = true; sun.shadow.mapSize.set(PAINT ? 1024 : 2048, PAINT ? 1024 : 2048); // about 2 cm to a square
   Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 90 }); sun.shadow.bias = -.0008; sun.shadow.normalBias = 1.2; // metres, see above
   scene.add(sun, sun.target);
   return { R, scene, cam, hemi, lamp, sun };

@@ -1,4 +1,7 @@
 /* The grid world (phase 2 split from main.ts, code moved verbatim): the island's editable ground cells and their meshes. */
+import { PAINT } from '../core/look';
+import { crownShade, palmLeaves, palmShade, shadeMesh } from '../flora/leaves';
+import { floraMat } from '../flora/shader';
 import { inFront } from '../core/plot';
 import * as THREE from 'three';
 import { gCell, G_SEA, G, shapeF, G_GRASS, G_SAND, LV_Y, gIdx, FN, GS, pondF, FW, G_PATH, G_COBBLE, G_ROCK, G_SNOW, G_MUD, dockW, groundY, DOCK_L, onDock } from './terrain';
@@ -65,11 +68,11 @@ export function makeTerrain(){G.mesh=null;if(!G.splat2)G.splat2=new Uint8Array(G
  for(let n=0;n<ps.count;n++){const i=Math.round((ps.getX(n)+GO)*GS),j=Math.round((ps.getZ(n)+GO)*GS);ps.setY(n,G.hf[j*FW+i]);uv.setXY(n,i/FN,j/FN)}geo.computeVertexNormals();
  game.FELT=game.FELT||feltCanvas();const ft=new THREE.CanvasTexture(game.FELT);ft.wrapS=ft.wrapT=THREE.RepeatWrapping;ft.repeat.set(26*GN/ISLE_N,26*GN/ISLE_N);ft.anisotropy=4;
  const m=new THREE.MeshToonMaterial({color:0xffffff,map:ft,bumpMap:ft,bumpScale:.03});const col=(c: string | number | THREE.Color | undefined)=>{const q=new THREE.Color(c);q.offsetHSL(0,-.06,-.02);return q};
- const U={uGN:{value:GN},uSplat2:{value:G.tex2},uRocky:{value:AREA.on&&AREA.doc&&AREA.doc.rocky?1:0},uPond:{value:G.ptex},uSplat:{value:G.tex},uGrassC:{value:lawnTexture()},uSand:{value:col('#ffe1a0')},uPath:{value:col('#c9a070')},uRim:{value:col('#9a7346')},uStone:{value:col('#c4bcae')},uMortar:{value:col('#8f877a')},uWet:{value:col('#e6c27f')},uCS:{value:WXCS},uCK:{value:0}};WXU=U;m.userData={rocky:U.uRocky};if(AREA.on)m.defines={...m.defines,AREA_GROUND:''};/* islands skip the areas' extra ground kinds, so they draw as fast as ever */
+ const U={uGN:{value:GN},uSplat2:{value:G.tex2},uRocky:{value:AREA.on&&AREA.doc&&AREA.doc.rocky?1:0},uPond:{value:G.ptex},uSplat:{value:G.tex},uGrassC:{value:lawnTexture()},uSand:{value:col(PAINT ? '#f3d9a4' : '#ffe1a0')},uPath:{value:col('#c9a070')},uRim:{value:col('#9a7346')},uStone:{value:col('#c4bcae')},uMortar:{value:col('#8f877a')},uWet:{value:col('#e6c27f')},uCS:{value:WXCS},uCK:{value:0}};WXU=U;m.userData={rocky:U.uRocky};if(AREA.on)m.defines={...m.defines,AREA_GROUND:''};/* islands skip the areas' extra ground kinds, so they draw as fast as ever */
  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U);
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vSp;varying float vY,vUp,vCl;varying vec2 vWp;uniform vec3 uCS[8];uniform float uCK;').replace('#include <uv_vertex>','#include <uv_vertex>\nvSp=uv;vUp=normal.y;vY=position.y;vWp=(modelMatrix*vec4(position,1.)).xz;float cs=0.;for(int i=0;i<8;i++)cs=max(cs,smoothstep(uCS[i].z,uCS[i].z*.35,distance(vWp,uCS[i].xy)));vCl=1.-cs*uCK;/* cloud shadows drifting over the island: soft, so every half metre is plenty */');
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vSp;varying float vY,vUp,vCl;varying vec2 vWp;uniform float uRocky,uGN;uniform sampler2D uSplat2,uSplat,uPond,uGrassC;uniform vec3 uSand,uPath,uRim,uWet,uStone,uMortar;')
-   .replace('#include <map_fragment>',`vec4 tx=texture2D(map,vUv);vec4 tq=texture2D(map,vUv*3.7+.31);vec4 sp=texture2D(uSplat,vSp);float wob=(tx.r-.82)*.9+(tq.g-.82)*.5;
+   .replace('#include <map_fragment>',`vec4 tx=texture2D(map,vUv);vec4 tq=texture2D(map,vUv*3.7+.31);vec4 sp=texture2D(uSplat,vSp);float wob=(tx.r-.82)*.9+(tq.g-.82)*.5;${PAINT ? 'tx=mix(vec4(.955),tx,.16);tq=mix(vec4(.84),tq,.3);' : ''}
     float gw=smoothstep(.44,.56,sp.r+wob*.35);vec3 col=mix(uSand,texture2D(uGrassC,vSp).rgb,gw);col=mix(col,uWet,smoothstep(.2,.6,sp.b)*.7);
     /* pond banks: dry sand where the ground starts to dip, wet sand at the waterline. Follows the carved height, so the shore wanders */
     float pn=smoothstep(.0,.2,texture2D(uPond,vSp).r);col=mix(col,uSand,pn*smoothstep(.22,.1,vY+wob*.1));col=mix(col,uWet,pn*smoothstep(-.1,-.4,vY));
@@ -83,7 +86,7 @@ export function makeTerrain(){G.mesh=null;if(!G.splat2)G.splat2=new Uint8Array(G
     /* areas: painted snow, dark earth and rock, and bare rock in soft layers wherever a hill is too steep for grass */
     vec4 s2=texture2D(uSplat2,vSp);float mw=smoothstep(.44,.56,s2.b+wob*.3);col=mix(col,vec3(.42,.28,.2)*(.9+tq.g*.18),mw);
     float steep=uRocky*smoothstep(.8,.68,vUp+wob*.12),rk=max(steep,smoothstep(.44,.56,s2.r+wob*.3));
-    float lay=sin(vY*4.2+wob*5.+sin(vWp.x*.5)*.8+sin(vWp.y*.45)*.8);vec3 rc=mix(vec3(.5,.45,.47),vec3(.68,.62,.6),smoothstep(-.35,.35,lay));rc=mix(rc,vec3(.76,.71,.68),smoothstep(.82,.95,vUp)*.5);col=mix(col,rc,rk);
+    float lay=sin(vY*4.2+wob*5.+sin(vWp.x*.5)*.8+sin(vWp.y*.45)*.8);vec3 rc=mix(vec3(.5,.45,.47),vec3(.68,.62,.6),smoothstep(-.35,.35,lay));${PAINT ? `/* painted: broad folds down the face, lighter toward the top, and only a hint of layers */float fo=vWp.x*.62+vWp.y*.5,stk=sin(fo+sin(fo*.37)*1.8+vY*.12)*.6+sin(fo*2.3+1.+sin(vY*.4+fo*.4)*.9)*.4;rc=mix(vec3(.6,.54,.49),vec3(.72,.66,.59),smoothstep(-.8,.8,stk+lay*.16));rc*=mix(.84,1.06,smoothstep(0.,9.,vY));` : ''}rc=mix(rc,vec3(.76,.71,.68),smoothstep(.82,.95,vUp)*.5);col=mix(col,rc,rk);
     float sn=smoothstep(.44,.56,s2.g+wob*.35)*(1.-uRocky*smoothstep(.74,.6,vUp));col=mix(col,vec3(.95,.975,1.),sn);
 #endif
 
@@ -126,13 +129,15 @@ export function slimTree(t: any){const L=t.leaves;/* leaves stay their own group
  t.g.remove(L);mergeInto(t.g,null,TREE_M);t.g.add(L);mergeInto(L,null,LEAF_M);return t}
 /* oaks, beeches, pines and birches (flora/trees.ts). It draws from r exactly as often as the old round tree did, so every island keeps its layout */
 export function tree(x: number,z: number,r: () => number,kind=treeKindAt(x,z)){const g=new THREE.Group();g.position.set(x,groundY(x,z),z);const s=.85+r()*.4;g.rotation.y=r()*6.28;const q=[];for(let i=0;i<9;i++)q.push(r());
- g.scale.set(s,s*(.92+q[0]*.2),s);const md=treeModel(kind),leaves=new THREE.Group(),trunkM=mesh(md.near.trunk,md.trunkMat),leafM=mesh(md.near.leaves,md.leafMats[Math.floor(q[1]*md.leafMats.length)]);
- g.add(trunkM,leaves);leaves.add(leafM);
+ g.scale.set(s,s*(.92+q[0]*.2),s);const md=treeModel(kind),leaves=new THREE.Group(),trunkM=mesh(md.near.trunk,md.trunkMat),leafM=mesh(md.near.leaves,md.leafMats[Math.floor(q[1]*md.leafMats.length)]);if(PAINT)leafM.receiveShadow=leafM.castShadow=false;
+ g.add(trunkM,leaves);leaves.add(leafM);if(PAINT)leaves.add(shadeMesh(crownShade(md.near.leaves,kind===PINE?.74:.84)));
  islandG.add(g);return{x,z,r:.55*s,g,leaves,shake:0,rest:0,leafy:true,crown:md.crownR*s,fruitAt:md.fruit,lod:md,near:true,trunkM,leafM}}
 /* fruit never grows on a pine: a pine that would bear some is an oak instead */
 export function treeKindAt(x: number,z: number){const k=treeKind(x,z);return k===PINE&&bearsAt(x,z)?OAK:k}
+let PALM_M: any=null;
 export function palm(x: number,z: number,r: () => number){const g=new THREE.Group();g.position.set(x,groundY(x,z),z);g.rotation.y=r()*6.28;const lean=.12+r()*.1;
  let px=0,py=0;for(let i=0;i<6;i++){const seg=mesh(new THREE.CylinderGeometry(.16,.2,.6,8),tm(i%2?'#c89058':'#b07a48'));seg.position.set(px,py+.3,0);seg.rotation.z=-lean*i*.5;g.add(seg);px+=Math.sin(lean*i*.5)*.6;py+=.57}
  const leaves=new THREE.Group();leaves.position.set(px,py,0);g.add(leaves);
+ if(PAINT){const seg=mergeInto(g,null,TREE_M);seg.receiveShadow=true;const pl=mesh(palmLeaves(),PALM_M=PALM_M||floraMat({wind:.05,windH:2,leaf:1},0xffffff,1.15));pl.receiveShadow=pl.castShadow=false;leaves.add(pl,shadeMesh(palmShade()));islandG.add(g);return{x,z,r:.4,g,leaves,shake:0,rest:0,palm:true}}
  for(let i=0;i<7;i++){const piv=new THREE.Group();piv.rotation.set(0,i/7*6.28,-.45);const l=mesh(new THREE.BoxGeometry(2,.06,.5),tm(i%2?'#3fbf5a':'#5cd66a'));l.position.x=1;piv.add(l);leaves.add(piv)}
  islandG.add(g);return slimTree({x,z,r:.4,g,leaves,shake:0,rest:0,palm:true})}

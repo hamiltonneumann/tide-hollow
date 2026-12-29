@@ -1,6 +1,7 @@
 // The lawn: single blades of grass, grown in 12 m squares around you, from Christian Reed's Forest walk
 // (src/world/grass.js). Here the blades follow the island's painted ground: they stand on the lawn and on grass you paint,
 // keep off sand, paths, ponds and buildings, and a square grows back differently as soon as something in it changes.
+import { PAINT } from '../core/look';
 import * as THREE from 'three';
 import { GN, GO } from '../world/ground';
 import { G, G_GRASS, gIdx, landY } from '../world/terrain';
@@ -78,12 +79,13 @@ export class Grass {
       const clump = fbm2(x * .11, z * .11, 2, 201) * .5 + .5, tall = smoothstep(.45, .8, fbm2(x * .06, z * .06, 2, 203) * .5 + .5);
       let h = (.27 + .2 * clump + .3 * tall) * (.6 + r2 * .6);
       h *= (.5 + .5 * lawn) * (chunk.plain ? 1 : 1 - .6 * smoothstep(0, .06, pathAt(x, z))); // short where it meets the sand, trodden down beside a path
+      if (PAINT) h *= .72;
       const i4 = n * 4;
       offs[i4] = x; offs[i4 + 1] = landY(x, z) - .02; offs[i4 + 2] = z; offs[i4 + 3] = r3 * Math.PI * 2;
       params[i4] = h; params[i4 + 1] = .055 + r4 * .035; params[i4 + 2] = .15 + r5 * .35;
       lawnColour(x, z, c);
-      const v = .92 + r6 * .32, hue = noise2(x * .35, z * .35, 207) * .05; // a touch lighter than the ground, no two the same
-      c.setRGB(Math.max(0, c.r * v * 1.12 + hue), c.g * v * 1.18, Math.max(0, c.b * v * .9 - hue * .5)).convertLinearToSRGB();
+      const v = PAINT ? .97 + r6 * .07 : .92 + r6 * .32, hue = noise2(x * .35, z * .35, 207) * .05; // a touch lighter than the ground, no two the same
+      c.setRGB(Math.max(0, c.r * v * (PAINT ? 1 : 1.12) + hue * (PAINT ? .3 : 1)), c.g * v * (PAINT ? 1 : 1.18), Math.max(0, c.b * v * (PAINT ? 1 : .9) - hue * .5)).convertLinearToSRGB();
       cols[n * 3] = Math.min(255, c.r * 255); cols[n * 3 + 1] = Math.min(255, c.g * 255); cols[n * 3 + 2] = Math.min(255, c.b * 255);
       n++;
     }
