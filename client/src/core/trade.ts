@@ -7,10 +7,11 @@ import { keyId } from './locks';
 import { isPack } from './packs';
 import { rankOf } from './rarity';
 import { SPADE_P } from './wild';
+import { ARROWS, ARROWS_DAY, ARROWS_P } from './arrows';
 
 /** What things cost new, where they have a usual price. */
 export const NEW_P: Record<string, number> = {
-  sword: 40, cutlass: 45, katana: 45, dual: 80, greatsword: 95, dagger: 25, bow: 60, spade: SPADE_P,
+  sword: 40, cutlass: 45, katana: 45, dual: 80, greatsword: 95, dagger: 25, bow: 60, spade: SPADE_P, [ARROWS]: ARROWS_P,
   satchel: 15, backpack: 30, bigpack: 90, trailpack: 160, giantpack: 300, titanpack: 600, ...Object.fromEntries(POLES.map(p => [p.k, p.p])),
 };
 const WEAPONS = ['sword', 'katana', 'greatsword', 'cutlass', 'dual', 'dagger', 'bow'];
@@ -24,7 +25,7 @@ export const stockDay = (t: Date): number => Math.floor(Date.UTC(t.getFullYear()
 export function restockIn(t: Date): string { const m = Math.max(1, Math.ceil((+new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1) - +t) / 6e4)), h = Math.floor(m / 60); return h ? h + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : '') : m + ' min'; }
 /** How many of something each player can buy at one store in a day. Infinity: clothes, which you only ever need once, and keys, or somebody could be left at a locked door. */
 export function perDay(k: string, p: number, dish = false): number {
-  if (/^[ow]:/.test(k) || keyId(k)) return Infinity; if (dish) return p <= 9 ? 5 : p <= 20 ? 3 : 1;
+  if (/^[ow]:/.test(k) || keyId(k)) return Infinity; if (k === ARROWS) return ARROWS_DAY; if (dish) return p <= 9 ? 5 : p <= 20 ? 3 : 1;
   return k.startsWith('d:') /* color stripes (core/stripes.ts) */ || isPack(k) || WEAPONS.includes(k) || poleOf(k) ? 1 : k === 'fruit' ? 5 : 3;
 }
 const today = (s: Stock | null | undefined, t: Date): Stock => s && s.d === stockDay(t) && s.got ? s : { d: stockDay(t), got: {} };
