@@ -9,6 +9,7 @@ import { tidyStripes } from '../core/stripes';
 import { isPack, slotsOf, PACK_MAX } from '../core/packs';
 import { poleOf, tidyBasket } from '../core/fish';
 import { tidyWear } from '../core/wear';
+import { tidyRunes } from '../core/runes';
 import { classOf } from '../core/classes';
 import { game } from '../core/state';
 import type { Profile } from '../core/types';
@@ -57,7 +58,7 @@ export function giveSword(){const P=game.P,cl=classOf(P.cls);if(P.gotSword)retur
 giveSword();
 if(!game.P.inv.includes('fruit'))game.P.fruit=0;
 if(game.P.samWas===undefined){game.P.samWas=!!game.P.samPal;game.P.samPal=game.P.samWas&&taughtHere(game.P);store.set('th_player',game.P)}/* Sam's lessons went per island */
-game.P.fish=tidyBasket(game.P.fish);game.P.finds=tidyFinds(game.P.finds);game.P.wear=tidyWear(game.P.wear);if(game.P.chest)game.P.chest=tidyChest(game.P.chest,isItem);
+game.P.fish=tidyBasket(game.P.fish);game.P.finds=tidyFinds(game.P.finds);game.P.wear=tidyWear(game.P.wear);game.P.rune=tidyRunes(game.P.rune);if(game.P.chest)game.P.chest=tidyChest(game.P.chest,isItem);
 game.P.life=startLife(game.P.life,game.P,game.P.kits,game.P.kitCode);/* lifetime totals: never part of an island's kit */game.P.won=tidyWon(game.P.won);game.P.stripes=tidyStripes(game.P.stripes);game.P.boarded=tidyStalls(game.P.boarded);if(game.P.home)game.P.home=tidyHome(game.P.home);/* nor what the bank gave for them */
 if(game.P.app)game.P.app.pack=game.P.pack||null;
 game.P.eq=null;

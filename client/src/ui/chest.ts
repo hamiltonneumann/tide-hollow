@@ -11,10 +11,11 @@ import { myId } from '../town/roles';
 import { decorRoom, seatNear } from '../world/rooms';
 import { INV_ALL, isItem, save } from '../save/profile';
 import { doorSound, tapSound } from '../audio/sound';
-import { bagFace, equip, freeSlot, isCivic, isPack, nthOf, pullWear, renderBag, renderEq, slotOpen, takeItem, wearLine } from './inventory';
+import { bagFace, bagOf, equip, freeSlot, isCivic, isPack, nthOf, pullWear, renderBag, renderEq, slotOpen, takeItem, wearLine } from './inventory';
 import { closeMap } from './islandmap';
 import { closeModals, openModal } from './modals';
-import { ICON, INAME } from './icons';
+import { ICON, INAME, runeBadge } from './icons';
+import { clash, isRune, runeOut, RUNES } from '../core/runes';
 
 const PIC = '<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 15c0-6 3-9 7-9h10c4 0 7 3 7 9z" fill="#c98046"/><path d="M4 15h24v12H4z" fill="#b5713c"/><path d="M9 6.500V27M23 6.500V27" stroke="#ffc93c" stroke-width="3"/><path d="M13 13h6v6h-6z" fill="#ffc93c"/></svg>';
 const chest = (): Chest => { const c = game.P.chest; return c?.length === CHEST ? c : game.P.chest = tidyChest(c, isItem); };
@@ -43,7 +44,7 @@ function stow(i: number): string {
   }
   if (isPack(k) && P.packInv?.some(Boolean)) return 'There are still things in that backpack. Wear it and take them out first';
   const j = chestFree(c); if (j < 0) return 'The chest is full';
-  const s: Stored = { k }; if (wears(k)) { const nth = nthOf(k, i), u = pullWear(k, nth), o = upOut(P.up, k, nth); P.up = o.up; if (u) s.u = u; if (o.lv) s.lv = o.lv; }
+  const s: Stored = { k }; if (wears(k)) { const nth = nthOf(k, i), u = pullWear(k, nth), o = upOut(P.up, k, nth); P.up = o.up; if (u) s.u = u; if (o.lv) s.lv = o.lv; const e = runeOut(P.rune, k, nth); P.rune = e.m; if (e.r) s.rn = e.r; }
   if (isPack(k)) P.packInv = null; P.inv[i] = null; c[j] = s; if (P.eq === k) equip(null); if (k === 'map' && game.mapOpen) closeMap(); return name + ' put away';
 }
 /** What's in place j of the chest goes into your bag. */
@@ -51,7 +52,8 @@ function fetch(j: number): string {
   const P = game.P, c = chest(), s = c[j]; if (!s) return '';
   if (s.k === 'fruit' && P.inv.includes('fruit')) { const { move, stay } = pour(s.n || 0, P.fruit || 0, FRUIT.max); if (!move) return `You can only carry ${FRUIT.max} fruit`; P.fruit = (P.fruit || 0) + move; c[j] = stay ? { k: 'fruit', n: stay } : null; return 'Fruit in your bag'; }
   if (freeSlot() < 0) return 'You have no room for it'; // never straight onto your back, as from the ground: it's a tidy-up
-  if (s.k === 'fruit') P.fruit = s.n || 0; if (!takeItem(s.k, s.u, s.lv)) return 'You have no room for it'; c[j] = null; P.newI = (P.newI || []).filter(k => k !== s.k); /* you knew you had it */ return INAME[s.k] + ' in your bag';
+  if (clash(P.rune, s.k, s.rn, bagOf().includes(s.k))) return `You already carry a ${INAME[s.k].toLowerCase()} with a rune`;
+  if (s.k === 'fruit') P.fruit = s.n || 0; if (!takeItem(s.k, s.u, s.lv, s.rn)) return 'You have no room for it'; c[j] = null; P.newI = (P.newI || []).filter(k => k !== s.k); /* you knew you had it */ return INAME[s.k] + ' in your bag';
 }
 
 /* ---------- the window ---------- */
@@ -59,7 +61,7 @@ const place = (attr: string, face: { k: string; html: string; name: string; r: n
   ? `<button type="button" class="slot full" ${attr}${face.r === null ? '' : ` data-r="${face.r}"`} aria-label="${esc(face.name)}" title="${esc(face.name)}">${face.html}</button>` : '<div class="slot" aria-hidden="true"></div>';
 function stored(s: Stored | null) {
   if (!s) return null; const r = wears(s.k) ? rankOf(s.lv || 0) : null;
-  return { k: s.k, r, name: (r ? rarityOf(r).n + ' ' : '') + INAME[s.k], html: ICON[s.k] + (s.n ? `<i class="cnt">${s.n}</i>` : '') + (wears(s.k) ? wearLine(1 - (s.u || 0) / 100) : '') };
+  return { k: s.k, r, name: (r ? rarityOf(r).n + ' ' : '') + INAME[s.k] + (isRune(s.rn) ? ', ' + RUNES[s.rn].n.toLowerCase() + ' rune' : ''), html: ICON[s.k] + (isRune(s.rn) ? runeBadge(s.rn) : '') + (s.n ? `<i class="cnt">${s.n}</i>` : '') + (wears(s.k) ? wearLine(1 - (s.u || 0) / 100) : '') };
 }
 function draw(box: HTMLElement, say: string): void {
   const c = chest(), bag = Array.from({ length: INV_ALL }, (_, i) => i).filter(slotOpen);

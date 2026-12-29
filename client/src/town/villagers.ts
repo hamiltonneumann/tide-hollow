@@ -79,7 +79,7 @@ const nameOf = (k: string): string => fishOf(k) ? fishName(k) : findOf(k) ? find
 /** Everything you could hand over, each kind once: what works in your pockets and backpack, your catch, and your treasures. */
 const givable = (): string[] => [...new Set([...bagOf().filter((k): k is string => !!k && !isPermit(k) && !BUILDS.includes(k)), ...Object.keys(game.P.fish || {}), ...findsHeld()])].filter(k => have(k) > 0);
 /** How worn the last weapon you gave was, and its upgrades, in case it comes back. */
-let gave = { used: 0, up: 0 };
+let gave: { used: number; up: number; rn?: string } = { used: 0, up: 0 };
 /** One leaves your backpack, or your pockets if that's where the only one is. */
 function dropOne(k: string): void {
   const P = game.P as any, i = bagOf().lastIndexOf(k), n = P.inv.length; if (i < n) P.inv[i] = null; else P.packInv[i - n] = null;
@@ -92,6 +92,7 @@ export function take(w: Item): boolean {
     else if (w.k === 'fruit') { game.P.fruit = (game.P.fruit || 1) - 1; if (!game.P.fruit) dropOne('fruit'); }
     else { // the most worn one that still works, and like selling one, your last takes its upgrades along
       const P = game.P as any; gave = { used: pullWear(w.k, sound(w.k)[0]), up: 0 }; dropOne(w.k);
+      if (!bagOf().includes(w.k) && P.rune?.[w.k]) { gave.rn = P.rune[w.k]; P.rune = { ...P.rune }; delete P.rune[w.k]; }
       if (!bagOf().includes(w.k) && P.up?.[w.k]) { gave.up = P.up[w.k]; P.up = { ...P.up }; delete P.up[w.k]; }
     }
   }
@@ -105,7 +106,7 @@ function giveBack(w: Item): void {
     else if (w.k === 'fruit' && bagOf().includes('fruit')) P.fruit = (P.fruit || 0) + 1;
     else if (freeSlot() < 0) spawnDrops([w.k]);
     else if (w.k === 'fruit') { P.fruit = 1; takeItem('fruit'); }
-    else { takeItem(w.k, gave.used); if (gave.up) P.up = { ...P.up, [w.k]: gave.up }; }
+    else { takeItem(w.k, gave.used, 0, gave.rn); if (gave.up) P.up = { ...P.up, [w.k]: gave.up }; }
   }
   save(); renderBag();
 }

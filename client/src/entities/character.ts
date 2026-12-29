@@ -27,6 +27,8 @@ import { poleMesh } from './fishing';
 import { jobOf, toolMesh } from './tools';
 import { poleOf } from '../core/fish';
 import { rankOf } from '../core/rarity';
+import { isRune } from '../core/runes';
+import { dress, runeGlint } from '../render/runefx';
 import { SW, swordPose, swordStance, swordOnBack, swordOnBack2, restPose, swordMesh, katanaMesh, greatswordMesh, cutlassMesh, setBlade, tintBlade, tintWeapons, bowMesh, arrowMesh, bowPose, bowString, GUARD_POSE } from './sword';
 
 export const HR=.42;
@@ -234,7 +236,7 @@ export function buildChar(a: any,name?: string | undefined): any{
  const swd=swordOnBack(lower,!!a.pack);swd.back.visible=!!a.sword;/* the sheath shows while you own a sword */
  const swd2=swordOnBack2(lower,!!a.pack);swd2.back.visible=!!a.dual;/* and a second, crossing it, for a pair of blades */
  addOutline(rig);shape.traverse((o: any)=>{if(o.isMesh&&o.material===hairM)o.castShadow=false});/* hair doesn't throw a shadow band across the printed face */
- const out: any={g,rig,lower,legs,arms,grip,handY:-.36,sword:swd.sword,swBack:swd.back,sword2:swd2.sword,swBack2:swd2.back,headY:head.position.y,head,tag,name:name||'',shirt:a.topC||'#ffc93c',faceSet:{m:{n:face,grin:grinF},make:(k: any)=>fm(k)},exprK:'n',mouthParts:[face],smileParts:[grinF],smileT:0,walk:0,h,cape,trail:a.trail||null,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null,digSkin:a.shovel||'',rodSkin:a.rod||''};if(a.kat)setBlade(out,a.kat);if(a.rk>0)tintWeapons(out,rankOf(a.rk));return out;
+ const out: any={g,rig,lower,legs,arms,grip,handY:-.36,sword:swd.sword,swBack:swd.back,sword2:swd2.sword,swBack2:swd2.back,headY:head.position.y,head,tag,name:name||'',shirt:a.topC||'#ffc93c',faceSet:{m:{n:face,grin:grinF},make:(k: any)=>fm(k)},exprK:'n',mouthParts:[face],smileParts:[grinF],smileT:0,walk:0,h,cape,trail:a.trail||null,rn:isRune(a.rn)?a.rn:'',air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null,digSkin:a.shovel||'',rodSkin:a.rod||''};if(a.kat)setBlade(out,a.kat);if(a.rk>0)tintWeapons(out,rankOf(a.rk));return out;
 }
 /** The cape, a level reward (core/rewards.ts): cloth curved round the back, wider toward the hem. It hangs from the shoulders, outside a backpack. */
 function capeMesh(col: string,pack: boolean){const g=new THREE.Group(),L=.62,geo=new THREE.BoxGeometry(1,L,.022,10,8,1),p=geo.attributes.position as THREE.BufferAttribute;
@@ -402,7 +404,7 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
   if(c.jst==='flip'){rx=sm(ph)*Math.PI*2;L0.rotation.x=L1.rotation.x=-1.7*w;A0.rotation.x=A1.rotation.x=-1.3*w;A0.rotation.z=-.4*w;A1.rotation.z=.4*w}
   else if(c.jst==='star'){ry=sm(ph)*Math.PI*2;A0.rotation.z=-2.5*w;A1.rotation.z=2.5*w;A0.rotation.x=A1.rotation.x=0;L0.rotation.z=-.6*w;L1.rotation.z=.6*w;L0.rotation.x=L1.rotation.x=0}
   else{const k=Math.sin(ph*Math.PI*3);L0.rotation.x=(k*1.1-.25)*w;L1.rotation.x=(-k*1.1-.25)*w;A0.rotation.x=-k*1.6*w;A1.rotation.x=k*1.6*w;A0.rotation.z=-.5*w;A1.rotation.z=.5*w;rx=.18*w}}
- const a=c.act;
+ const a=c.act;if(c.rn||c.rnOn)dress(c);
  if(a){a.t=a.fz!=null?a.fz:a.t+dt;const t=a.t,sg=(t0: number,t1: number)=>clamp((t-t0)/(t1-t0),0,1);let trail=false;
   if(a.k==='whack'){A0.rotation.x=t<.13?lerp(-.3,-2.8,sm(sg(0,.13))):t<.22?lerp(-2.8,-.5,sg(.13,.22)**2):lerp(-.5,0,sg(.22,.4));ry=t<.13?-.2*sm(sg(0,.13)):t<.22?lerp(-.2,.25,sg(.13,.22)):lerp(.25,0,sg(.22,.4));A0.rotation.z=-.15}
   else if(a.k==='axe1'){// diagonal slash
@@ -417,10 +419,10 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
    L0.rotation.x=L1.rotation.x=-.7*Math.sin(sg(0,.47)*Math.PI);trail=t>.3&&t<.49}
   else if(a.k==='eat'){/* hand to mouth, a few quick bites, then back down */const up=t<.22?sm(t/.22):t<.95?1:1-sm((t-.95)/.2),ch=t>.22&&t<.9?Math.sin((t-.22)*22):0;
    A0.rotation.x=-2.25*up;A0.rotation.z=.55*up;c.head.rotation.x=(.12+ch*.07)*up;py+=Math.abs(ch)*.012;if(c.held){const b=t<.8?1:Math.max(0,1-(t-.8)*8);c.held.scale.setScalar(b)}}
-  else if(SW[a.k]){const m=SW[a.k],p=swordPose(a.k,t,restPose(!!c.swD,!!c.sw2In)),lw=1-(c.gw||0);/* sword moves (see sword.ts) */
+  else if(SW[a.k]){const m=SW[a.k],p=swordPose(a.k,t,restPose(!!c.swD,!!c.sw2In),c.rn),lw=1-(c.gw||0);/* sword moves (see sword.ts) */
    A0.rotation.x=p[0];A0.rotation.y=p[1];A0.rotation.z=p[2];A1.rotation.x=p[3];A1.rotation.z=p[4];A1.rotation.y=p[11]||0;ry=p[5];rx+=p[6];py+=p[7];if(c.sword&&c.swIn)c.sword.rotation.x=p[8];if(c.sword2&&c.sw2In)c.sword2.rotation.x=p[8];
    L0.rotation.x=lerp(L0.rotation.x,p[9],lw);L1.rotation.x=lerp(L1.rotation.x,p[10],lw);
-   if(m.trail&&t>m.trail[0]&&t<m.trail[1]&&c.sword&&c.swIn){c.sword.userData.tip.getWorldPosition(V2);spark(V2,c.trail);if(c.sw2In&&c.sword2){c.sword2.userData.tip.getWorldPosition(V2);spark(V2,c.trail)}}}
+   if(m.trail&&t>m.trail[0]&&t<m.trail[1]&&c.sword&&c.swIn){const glint=()=>{if(c.rn)runeGlint(V2,c.rn);else spark(V2,c.trail)};c.sword.userData.tip.getWorldPosition(V2);glint();if(c.sw2In&&c.sword2){c.sword2.userData.tip.getWorldPosition(V2);glint()}}}
   if(trail&&c.held&&c.held.userData.tip){c.held.userData.tip.getWorldPosition(V2);spark(V2,c.trail)}
   if(!a.hit&&t>=a.hitT){a.hit=true;if(a.onHit)a.onHit()}
   if(t>=a.dur){c.act=null;c.lastEnd=performance.now()}}

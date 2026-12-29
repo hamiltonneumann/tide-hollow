@@ -163,10 +163,16 @@ export const GUARD_POSE=BLOCK;
 const EASE: Record<string,(u: number)=>number>={sm:u=>u*u*(3-2*u),snap:u=>1-(1-u)**5,lin:u=>u};
 const N=12,OUT: Pose=new Array(N).fill(0);
 /** The pose of move k at time t; base is the pose it starts from. shake is set during a held wind-up. */
-export function swordPose(k: string,t: number,base: Pose){const m=SW[k],K=m.k;let i=0;while(i<K.length-2&&t>=K[i+1][0])i++;
+export function swordPose(k: string,t: number,base: Pose,rn=''){const m=SW[k],K=m.k,el=rn&&/^(sw|dw|dg)\d/.test(k);if(el&&rn==='ice'&&t>m.hit)t=t<m.d*.74?m.hit+(t-m.hit)*.12:m.hit+(t-m.d*.74)/(m.d*.26)*(m.d-m.hit);/* ice: it stops dead on the cut, and only then lets go */let i=0;while(i<K.length-2&&t>=K[i+1][0])i++;
  const a=K[i],b=K[i+1],u=Math.min(1,Math.max(0,(t-a[0])/(b[0]-a[0]||1))),e=EASE[b[2]||'sm'](u),pa=a[1]||base,pb=b[1]||base;
  for(let j=0;j<N;j++)OUT[j]=lerp(pa[j]||0,pb[j]||0,e);if(b[3]){OUT[0]+=Math.sin(t*95)*.03;OUT[5]+=Math.sin(t*80)*.015}/* a trembling held wind-up tells you a strike is coming */
- return OUT}
+ if(el)runePose(rn,k.endsWith('3'),t,m);return OUT}
+/** An element in the blade changes how you swing it (body turn, tilt and height, and the legs). Your feet never leave the spot for long, so nothing about the hit changes. */
+function runePose(rn: string,last: boolean,t: number,m: SwordMove){const up=Math.min(1,t/m.hit),out=Math.max(0,(t-m.hit)/(m.d-m.hit)),w=up*(1-out*out*(3-2*out)),arc=Math.sin(Math.min(1,t/m.d)*Math.PI),x=last?1.5:1;
+ if(rn==='fire'){/* thrown into it, whole body round and forward, up on the toes */OUT[5]*=1+.55*w;OUT[6]+=.2*w*x;OUT[7]+=.1*arc*x;OUT[10]+=.35*w;OUT[4]+=.5*w}
+ else if(rn==='ice'){/* low and wide */OUT[7]-=.15*w*x;OUT[9]+=.4*w;OUT[10]-=.45*w;OUT[6]+=.06*w}
+ else if(rn==='wind'){/* off the ground, legs trailing */OUT[7]+=.36*arc*x;OUT[6]-=.14*arc;OUT[9]+=.5*arc;OUT[10]+=.65*arc;OUT[4]+=.7*arc;OUT[5]*=1+.3*w}
+ else if(rn==='earth'){/* up, and down with all your weight */const drop=t<m.hit?-up:1-out;OUT[7]-=(t<m.hit?.16*drop:.2*drop)*x;OUT[6]+=t<m.hit?-.15*up:.3*(1-out);OUT[9]+=.45*w;OUT[10]-=.45*w}}
 /** The stance with the sword out: guard when standing, blade trailing when running (w = how much you're running), bent over when exhausted. */
 export function swordStance(w: number,tired: number,dual=false){const g=dual?DG:G;for(let j=0;j<N;j++)OUT[j]=lerp(lerp(g[j]||0,RUN[j]||0,w),TIRED[j]||0,tired);if(dual)OUT[3]=lerp(OUT[3],-.3,w);return OUT}
 export const restPose=(drawn: boolean,dual=false)=>drawn?(dual?DG:G):R0;

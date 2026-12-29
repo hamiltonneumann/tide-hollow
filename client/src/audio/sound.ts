@@ -72,6 +72,11 @@ RX.shatter=[['n',0,.03,.2,8500,8500,4200],...[2637,3520,3136,4186].map((f,i)=>['
 RX.needle=[['t',0,.13,.07,900,2900,'r'],['n',0,.12,.09,3000,8000,2200]];
 [1,1.12,1.26,1.5,1.68,2].forEach((k,i)=>RX['shard'+i]=[['n',0,.015,.16,9000,9000,4500],['t',0,.2,.07,1046*k,1046*k,'r'],['t',0,.28,.035,2637*k,2637*k,'s']]);
 [1,1.12,1.26,1.5,1.68,2].forEach((k,i)=>RX['blip'+i]=[['t',0,.065,.09,340*k,340*k*1.06,'r']]);
+/* an element in the blade: a whoosh of flame, frost ringing, a gust, and stone breaking */
+RX.rn_fire=[['n',0,.34,.3,700,2600,160],['n',.05,.3,.14,3200,900,900],['t',0,.2,.1,130,60,'s']];
+RX.rn_ice=[['n',0,.05,.16,9000,7000,4200],...[1760,2349,3136,2794].map((f,i)=>['t',i*.028,.3,.05,f,f*1.01,'r'])];
+RX.rn_wind=[['n',0,.36,.32,600,3600,350],['n',.08,.3,.12,4200,1200,1500]];
+RX.rn_earth=[['t',0,.26,.42,95,38,'s'],['n',0,.16,.34,900,240],['n',.07,.1,.2,1500,500],['n',.14,.09,.13,1200,400]];
 export function sndRender(rec: any[]){const sr=audio.AC!.sampleRate,len=Math.max(...rec.map((l: any[])=>l[1]+l[2]))+.02,N=Math.ceil(len*sr),out=new Float32Array(N);let seed=12345;const rnd=()=>{seed=(seed*1103515245+12345)&0x7fffffff;return seed/0x3fffffff-1};
  for(const L of rec){const[k,at,dur,vol]=L,i0=Math.floor(at*sr),n=Math.floor(dur*sr),atk=Math.min(.008,dur*.2)*sr;let ph=0,y1=0,y2=0,h=0;
   for(let j=0;j<n&&i0+j<N;j++){const u=j/n,e=(j<atk?j/atk:Math.exp(-(j-atk)/(n*.3)))*(1-u)*vol;let x;
