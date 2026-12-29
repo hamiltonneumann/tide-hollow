@@ -1,52 +1,86 @@
-// The moment you level up (hamilton 2026-12-28: "Labels on both sides"): a gold badge with your new level pops up over your head in a burst of
-// confetti. What you got is on its left, and everything the level opens is on its right. The button at the bottom goes straight to your traits or
-// your reward. It never gets in the way of a fight: nothing but the button can be tapped, and the button waits until no enemy is after you.
-import * as THREE from 'three';
+// The moment you level up (hamilton 2026-12-28: "Close-up, like talking"): the camera comes in on you cheering, the way it does when you talk to
+// somebody, and beside you it says your new level and everything it opens. It stays until you tap, walk off or press a key. It never gets in the way:
+// it waits until the fight, talk or catch you're in is over and you're standing still on dry land, and being hit ends it.
 import { game } from '../core/state';
 import { $, esc } from '../core/util';
-import { gW, gH } from '../core/screen';
 import { shownLv } from '../save/profile';
-import { cam } from '../render/scene';
+import { view } from '../camera/view';
+import { inTalk } from '../camera/talkcam';
+import { frameCatch } from '../camera/catchcam';
+import { stage } from '../render/stage';
 import { sfx } from '../audio/sound';
-import { inFight } from '../entities/combat';
+import { NET } from '../net/room';
+import { inFight, ME } from '../entities/combat';
+import { EMOTES } from '../entities/actions';
+import { stopEmote } from '../entities/emotes';
+import { showing } from '../entities/catch';
+import { fishing } from '../entities/fishing';
+import { toast } from '../entities/critters';
+import { riding } from '../area/boats';
 import { openTraits, spFree } from './traits';
-import { openRewards } from './rewards';
+import { openRewards, REWARD_PIC } from './rewards';
+import { ICON, PADLOCK, WORLD_ICON } from './icons';
 import { levelPlaces } from '../town/unlocks';
 import { places } from '../area/explore';
 import { worldsOpened } from '../core/worldlocks';
 import { levelWares } from '../core/homewares';
 import type { Reward } from '../core/rewards';
 
-/** One thing a level opens, for the right side of the badge. */
-export interface Unlock { n: string; /** what it still waits for besides the level */ wait?: string }
-/** Everything going from one level to another opens besides the level rewards. Anything new that a level opens (worlds, things for your house) gets its line here, and shows up by itself. */
-export const opensBetween = (from: number, to: number): Unlock[] => [...levelPlaces(from, to), ...worldsOpened(places(), from, to).map(w => ({ n: w.name })), ...levelWares(from, to)];
-/** How long it stays, and how much longer for each label past the first two. The most labels on the right: the rest are counted. */
-const LASTS = 4200, EACH = 600, MOST = 5, V = new THREE.Vector3();
-const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C5 16 2.5 12.5 3 8.5c.8-4.5 6.5-5.5 9-1.5 2.5-4 8.200-3 9 1.500.5 4-2 7.500-9 12.500z" fill="#ff4d5e" stroke="#3a2342" stroke-width="2.400"/></svg>';
-const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.500 11V8a4.500 4.500 0 0 1 9 0v3" fill="none" stroke="#3a2342" stroke-width="2.800"/><rect x="4.500" y="10.500" width="15" height="10.500" rx="3" fill="#3a2342"/></svg>';
-const COLS = ['#ff5d6c', '#ffd84a', '#5fd068', '#4d9bff', '#b06cff'];
-const CONFETTI = Array.from({ length: 28 }, (_, i) => { const a = i * 2.4, r = 66 + i * 53 % 66; return `<i style="--x:${Math.round(Math.cos(a) * r * 1.25)}px;--y:${Math.round(Math.sin(a) * r * .7)}px;--r:${i * 40}deg;background:${COLS[i % COLS.length]}"></i>`; }).join('');
+/** One thing a level opens: its picture, and a line on what to do with it or what it still waits for. */
+export interface Unlock { n: string; pic: string; d: string; shut?: boolean }
+/** Everything going from one level to another opens besides the level rewards. Anything new that a level opens gets its line here, and shows up by itself. */
+export const opensBetween = (from: number, to: number): Unlock[] => [
+  ...levelPlaces(from, to).map(p => ({ n: p.n, pic: p.p === 'bank' || p.p === 'shelter' ? ICON[p.p] : ICON.house, d: p.wait ? `Needs ${p.wait}` : 'You can build it now', shut: !!p.wait })),
+  ...worldsOpened(places(), from, to).map(w => ({ n: w.name, pic: WORLD_ICON[w.k || ''] || ICON.map, d: 'Sam can sail you there now' })),
+  ...levelWares(from, to).map(w => ({ n: w.n, pic: ICON.house, d: 'You can decorate with it now' })),
+];
+/** Seconds you have to be standing free before it starts, how long it waits for you to stop walking, and how long before it can be tapped away. */
+const CALM = .5, PATIENT = 3, LEAST = .7;
+const angle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
-let el: HTMLElement | null = null, top: HTMLElement | null = null, side = 0, timer = 0, watch = 0, got = 0, well = false, won: Reward[] = [], open: Unlock[] = [];
-function close(): void { clearTimeout(timer); clearInterval(watch); el?.remove(); el = top = null; got = 0; well = false; won = []; open = []; }
-/** n: how many levels at once. healed: your health was topped up. rewards: what these levels gave you for the first time. more: everything else they open. */
-export function levelUpShow(n: number, healed: boolean, rewards: Reward[], more: Unlock[] = []): void {
-  const g = got + n, h = well || healed, w = [...won, ...rewards], o = [...open, ...more], was = !!el; close(); got = g; well = h; won = w; open = o; // a second one while the first is still up: they add up
-  const last = won[won.length - 1], all: Unlock[] = [...won.map(r => ({ n: r.n })), ...open], shown = all.length > MOST ? all.slice(0, MOST - 1) : all, rest = all.length - shown.length;
-  el = document.createElement('div'); el.id = 'lvUp'; el.setAttribute('role', 'status'); if (was) el.classList.add('again');
-  el.innerHTML = `<div class="lvTop"><div class="lvBits" aria-hidden="true">${CONFETTI}</div><h2><span>Level up!</span> <b>${shownLv(game.P.level)}</b></h2>
-<ul class="lvGot"><li class="p">+${got} point${got === 1 ? '' : 's'}</li>${well ? `<li class="h">${HEART}Refilled</li>` : ''}</ul>
-<ul class="lvNew">${shown.map(u => u.wait ? `<li class="w">${LOCK}<span>${esc(u.n)}<small>Needs ${esc(u.wait)}</small></span></li>` : `<li>${esc(u.n)} unlocked</li>`).join('')}${rest ? `<li>+${rest} more</li>` : ''}</ul></div><button class="btn sun hide" type="button">Spend it now</button>`;
-  const b = el.querySelector('button')!; if (last) b.textContent = 'See your reward'; else if (got > 1) b.textContent = 'Spend them now';
-  b.addEventListener('click', () => { close(); if (last) openRewards(last.k); else openTraits(); });
-  $('#app').append(el); top = el.querySelector('.lvTop'); side = 58 + Math.max(...[...el.querySelectorAll<HTMLElement>('ul')].map(u => u.offsetWidth)); levelUpTick(); sfx('yaybig', 1);
-  const look = () => { if (game.mode !== 'play') { close(); return; } b.classList.toggle('hide', inFight() || !last && spFree() < 1); };
-  look(); watch = window.setInterval(look, 250); timer = window.setTimeout(() => { if (!el) return; el.classList.add('out'); timer = window.setTimeout(close, 350); }, LASTS + EACH * Math.max(0, all.length - 1 + (well ? 1 : 0) - 1));
+/** What you've earned that hasn't been shown yet. */
+interface Due { won: Reward[]; open: Unlock[]; calm: number; wait: number; told: boolean }
+let due: Due | null = null;
+let on: null | { el: HTMLElement; t: number; face: number; hp: number; free: boolean; last: Due } = null, push = 0;
+
+/** rewards: what these levels gave you for the first time. more: everything else they open. */
+export function levelUpShow(rewards: Reward[], more: Unlock[] = []): void {
+  if (on) end(); // another level while it's up: that one gets its own turn
+  due = { won: [...(due?.won || []), ...rewards], open: [...(due?.open || []), ...more], calm: 0, wait: 0, told: due?.told || false }; sfx('yay', 1);
 }
-/** Keeps the badge over your head, and all of it on the screen. It's bigger on a big screen. */
-export function levelUpTick(): void {
-  if (!top || !game.me) return; game.me.c.head.getWorldPosition(V); V.y += .6; V.project(cam); const W = gW(), H = gH(), away = V.z > 1, k = Math.max(1, Math.min(1.5, H / 560));
-  const x = away ? W / 2 : (V.x * .5 + .5) * W, y = away ? H * .35 : (-V.y * .5 + .5) * H, m = Math.min(side * k + 8, W / 2);
-  top.style.transform = `translate(${Math.max(m, Math.min(W - m, x)).toFixed(1)}px,${Math.max(108 * k, Math.min(H - 120, y)).toFixed(1)}px) scale(${k.toFixed(2)})`;
+/** Free to look into the camera: nobody after you, nothing in your hands, feet on the ground. */
+function ready(): boolean {
+  const m = game.me!; return !game.paused && !game.indoor && !game.mapOpen && !game.hall && !game.hp && !m.sit && m.hang == null && !m.cl && !(m.jy > 0) && !(m.vy > 0) && !m.c.swim && !m.c.act && ME.ko <= 0 && !(ME.wrap > 0)
+    && game.P.eq !== 'camera' && !riding() && !fishing() && !showing() && !view.show && !view.pen && !view.film && !inTalk() && !inFight();
+}
+function start(): void {
+  const d = due!, m = game.me!, L = shownLv(game.P.level), last = d.won[d.won.length - 1], free = spFree(); due = null;
+  const rows: Unlock[] = [...d.won.map(r => ({ n: r.n, pic: REWARD_PIC[r.k], d: r.d })), ...d.open];
+  const el = document.createElement('div'); el.id = 'lvUp'; el.setAttribute('role', 'status');
+  el.innerHTML = `<div class="lvSay"><span class="snm">Level up!</span><h2>You're level ${L}!</h2>${rows.length ? `<ul>${rows.map(u => `<li${u.shut ? ' class="shut"' : ''}><i>${u.pic}${u.shut ? PADLOCK : ''}</i><span>${esc(u.n)}<small>${esc(u.d)}</small></span></li>`).join('')}</ul>` : ''}
+<p>${free > 0 ? `<button class="btn sun" type="button" data-lv="spend">Spend ${free === 1 ? 'your point' : free + ' points'}</button>` : ''}${last ? '<button class="btn ghost" type="button" data-lv="reward">See your reward</button>' : ''}</p></div>`;
+  el.addEventListener('click', e => { const b = (e.target as Element).closest<HTMLElement>('[data-lv]')?.dataset.lv; if (!b && on && on.t < LEAST) return; end(); if (b === 'spend') openTraits(); else if (b && last) openRewards(last.k); });
+  $('#app').append(el); m.wx = m.wz = 0; m.c.emote = { k: 'cheer', t: 0 }; NET.fx(6, EMOTES.indexOf('cheer') + 1); sfx('yaybig', 1);
+  on = { el, t: 0, face: frameCatch(m.pos, stage.cam.position), hp: game.P.hp ?? 1e9, free: push < .15, last: d }; aim(); document.documentElement.classList.add('catching', 'lvling');
+}
+/** The camera goes where it goes for a catch, with you on the left of the picture. */
+function aim(): void { const p = game.me!.pos; view.show = { x: p.x, y: p.y, z: p.z, side: .36 }; }
+function end(again = false): void {
+  if (!on) return; const { el, last } = on; on = null; view.show = null; document.documentElement.classList.remove('catching', 'lvling'); if (game.me?.c.emote?.k === 'cheer') stopEmote();
+  el.classList.add('out'); setTimeout(() => el.remove(), 300); if (again && last) due = { ...last, calm: 0, wait: 0 };
+}
+/** Your stick or keys (how hard). True: you stay where you are. Letting go and pushing again walks off. */
+export function levelStay(p: number): boolean {
+  push = p; if (!on) return false; if (p < .15) { on.free = true; return true; } if (!on.free || on.t < LEAST) return true; end(); return false;
+}
+/** A key while it's up closes it, and does nothing else. */
+addEventListener('keydown', e => { if (!on || !['KeyE', 'Enter', 'Space', 'Escape', 'KeyF'].includes(e.code) || (e.target as Element).closest?.('#lvUp button')) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && on.t >= LEAST) end(); }, true);
+export function levelUpTick(dt: number): void {
+  const m = game.me; if (!m || game.mode !== 'play') { end(); due = null; return; }
+  if (on) {
+    const hp = game.P.hp ?? 1e9; if (hp < on.hp || inFight() || m.c.swim || m.jy > 0 || game.paused || game.indoor || game.hall || inTalk()) { end(on.t < 1.5); return; } // cut off before you could read it: it comes back later
+    on.hp = hp; on.t += dt; aim(); m.yaw += angle(on.face - m.yaw) * (1 - Math.exp(-dt * 9)); if (!m.c.emote) m.c.emote = { k: 'cheer', t: 0 }; return;
+  }
+  if (!due) return; if (!ready()) { due.calm = 0; if (!due.told && inFight()) { due.told = true; toast(`Level ${shownLv(game.P.level)}!`); } return; }
+  due.wait += dt; due.calm = push < .15 ? due.calm + dt : 0; if (due.calm > CALM || due.wait > PATIENT) start();
 }
