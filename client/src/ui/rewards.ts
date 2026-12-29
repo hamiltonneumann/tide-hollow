@@ -13,7 +13,7 @@ import { openModal } from './modals';
 import { openTraits, renderTraitDot } from './traits';
 
 const S = '<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" fill="none" aria-hidden="true">';
-const PIC: Record<string, string> = {
+export const REWARD_PIC: Record<string, string> = {
   emotes: S + '<circle cx="16" cy="9" r="4.5" fill="#ffd2a8"/><path d="M12 27v-8l-6-8M20 27v-8l6-8M12 19c2-3 6-3 8 0" fill="#ff7ac6"/><path d="M4 5l1 2M28 5l-1 2"/></svg>',
   cape: S + '<path d="M11 6h10l5 20c-3 2-5-1-7 1-2 1-4 1-6 0-2-2-4 1-7-1z" fill="#e8505b"/><path d="M11 6c2 3 8 3 10 0" /><circle cx="16" cy="8.500" r="2" fill="#ffd84a"/></svg>',
   trail: S + '<path d="M5 25C3 14 12 5 25 6 15 9 9 15 9 26z" fill="#4d9bff"/><path d="M12 26L26 12" stroke-width="4.500"/><path d="M12 26L26 12" stroke="#e6edf7" stroke-width="1.800"/><path d="M11 21l6 6"/></svg>',
@@ -39,7 +39,7 @@ function render(): void {
   // the bar reaches from one round number to the next, which sit in the middle of their columns
   const at = Math.min(N * REWARD_EVERY, L) / REWARD_EVERY, fill = Math.max(0, Math.min(100, at < 1 ? at * .5 / N * 100 : (at - .5) / N * 100));
   $('#rwCard').innerHTML = `<h2>Level rewards</h2><div class="rwTrack"><span class="rwBar"><i style="width:${L >= N * REWARD_EVERY ? 100 : fill}%"></i></span>` +
-    REWARDS.map(q => { const got = q.at <= L, next = q === nx; return `<button type="button" class="rwOne${got ? ' got' : ''}${next ? ' next' : ''}${q.k === sel ? ' on' : ''}" data-rw="${q.k}" aria-pressed="${q.k === sel}" aria-label="Level ${q.at}: ${q.n}${got ? ', yours' : ''}"><u>${q.at}</u><span>${PIC[q.k]}<b>${q.n}</b></span></button>`; }).join('') +
+    REWARDS.map(q => { const got = q.at <= L, next = q === nx; return `<button type="button" class="rwOne${got ? ' got' : ''}${next ? ' next' : ''}${q.k === sel ? ' on' : ''}" data-rw="${q.k}" aria-pressed="${q.k === sel}" aria-label="Level ${q.at}: ${q.n}${got ? ', yours' : ''}"><u>${q.at}</u><span>${REWARD_PIC[q.k]}<b>${q.n}</b></span></button>`; }).join('') +
     `</div><div class="rwFoot"><div><b>${r.d}</b><p>${have ? r.how : `Level ${r.at}, ${levels(r.at - shownLv(game.P.level))}`}</p></div>${have ? controls(sel) : ''}<button class="btn ghost" type="button" data-rwback>Back</button></div>`;
 }
 export function openRewards(k?: string): void {
