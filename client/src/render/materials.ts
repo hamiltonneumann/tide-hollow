@@ -1,13 +1,18 @@
 // Shared materials and mesh helpers: toon colours, the ink outline on characters, and the felt texture.
 // Moved out of main.ts unchanged (migration phase 2).
+import { PAINT } from '../core/look';
 import * as THREE from 'three';
 
 /* ---------- ink outline on characters ---------- */
 /** Outline width and aspect, updated on resize (and while drawing the small portrait renders). */
-export const OL = { w: { value: .004 }, asp: { value: 1 } };
-let full = .004;
+let wide = 0;
+/** The painted world has no ink, so there w is 0 and the lines aren't drawn at all; portraits and pictures of things set their own width and still have it. */
+export const OL = { w: { get value() { return wide; }, set value(v: number) { wide = v; if (PAINT) for (const m of inks) m.visible = v > 0; } }, asp: { value: 1 } };
+/** Every ink material there is. */
+export const inks: THREE.Material[] = [];
+let full = 0;
 /** The outline's width in the world by day. */
-export function olSize(w: number, asp: number): void { full = OL.w.value = w; OL.asp.value = asp; }
+export function olSize(w: number, asp: number): void { full = OL.w.value = PAINT ? 0 : w; OL.asp.value = asp; }
 /** The ink isn't lit, so in the dark it would shine purple: it thins away at dusk and is gone by night (n: 0 by day, 1 at night). Portraits set their own width. */
 export function olNight(n: number): void { OL.w.value = full * Math.max(0, 1 - n * 1.8); }
 export const olMat = new THREE.ShaderMaterial({
@@ -15,6 +20,8 @@ export const olMat = new THREE.ShaderMaterial({
   vertexShader: 'uniform float w;uniform float asp;void main(){vec4 q=vec4(position,1.);vec3 m=normal;\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;m=mat3(instanceMatrix)*m;\n#endif\nvec4 p=projectionMatrix*modelViewMatrix*q;vec3 n=normalize(normalMatrix*m);vec2 o=n.xy*w;o.x/=asp;p.xy+=o*p.w;gl_Position=w>0.?p:vec4(2.,2.,2.,1.);}',
   fragmentShader: 'uniform vec3 col;void main(){gl_FragColor=vec4(col,1.);}',
 });
+
+inks.push(olMat); OL.w.value = PAINT ? 0 : .004;
 
 /** Each solid part gets a slightly fattened black-plum copy drawn inside-out behind it. Small face pieces stay unlined. */
 export function addOutline(root: THREE.Object3D): void {

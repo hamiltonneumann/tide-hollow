@@ -1,5 +1,7 @@
 // Round bushes, from Christian Reed's Forest walk (src/world/plants.js). You walk through them, like there. Each island
 // grows its own from its code; one goes away when something is built or painted on its spot, or when it's dug up.
+import { PAINT } from '../core/look';
+import { crownShade, tufts } from './leaves';
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { mulberry } from '../core/util';
@@ -11,7 +13,7 @@ import { floraMat } from './shader';
 
 function bushGeometry(seed: number): THREE.BufferGeometry {
   const rand = mulberry(seed), b = new GeoBuilder(), T = new THREE.Color(), v = new THREE.Vector3();
-  const dark = lin(0x2f5426), mid = lin(0x568c36), warm = lin(0x8fb244);
+  const dark = lin(PAINT ? 0x3f6a3c : 0x2f5426), mid = lin(0x568c36), warm = lin(0x8fb244);
   for (let i = 0; i < 5; i++) {
     const a = (i / 5) * Math.PI * 2 + rand(), r = i ? .35 + rand() * .2 : 0, cx = Math.cos(a) * r, cz = Math.sin(a) * r, cy = .45 + (i ? rand() * .15 : .15);
     const g = blobGeometry(i ? .38 + rand() * .15 : .62, 1, seed + i * 5, .28, .85), p = g.attributes.position, n = g.attributes.normal;
@@ -19,9 +21,10 @@ function bushGeometry(seed: number): THREE.BufferGeometry {
       const x = p.getX(k) + cx, y = p.getY(k) + cy, z = p.getZ(k) + cz;
       p.setXYZ(k, x, y, z);
       v.set(x, (y - .4) * .8, z).normalize().lerp(new THREE.Vector3(n.getX(k), n.getY(k), n.getZ(k)), .4).normalize();
-      n.setXYZ(k, v.x, v.y, v.z);
+      if (PAINT) n.setXYZ(k, v.x * .3, 1, v.z * .3); else n.setXYZ(k, v.x, v.y, v.z);
     }
-    b.addGeometry(g, (_x, y, _z, ny) => T.copy(dark).lerp(mid, smoothstep(0, .9, y)).lerp(warm, smoothstep(.4, 1, ny) * smoothstep(.6, 1.1, y) * .5));
+    const paintIt = (_x: number, y: number, _z: number, ny: number) => T.copy(dark).lerp(mid, smoothstep(0, .9, y)).lerp(warm, (PAINT ? .3 : smoothstep(.4, 1, ny)) * smoothstep(.6, 1.1, y) * .5);
+    b.addGeometry(g, paintIt); if (PAINT) tufts(b, g, i ? .45 : .62, 36, seed + i, paintIt);
   }
   return b.build();
 }
@@ -35,7 +38,7 @@ export function placeBushes(list: Omit<Bush, 'shown'>[]): void { placed = true; 
 /** This island's bushes, whether or not they're showing right now. */
 export let bushes: Bush[] = [];
 export const bushG = new THREE.Group();
-const meshes: THREE.InstancedMesh[] = [];
+const meshes: THREE.InstancedMesh[] = [], shade: THREE.InstancedMesh[] = [];
 
 /** Picks this island's spots: mostly round the edge of the lawn and beside trees, often in twos and threes. */
 export function plantBushes(seed: number): void {
@@ -56,10 +59,10 @@ export function plantBushes(seed: number): void {
 /** Shows the bushes whose spots are still free. */
 export function showBushes(list: Block[]): void {
   if (!meshes.length) {
-    const mat = floraMat({ wind: .16, windH: 1.2, leaf: .8, sight: true }, 0xffffff, 1.15);
+    const mat = floraMat({ wind: .16, windH: 1.2, leaf: .8, sight: true }, 0xffffff, PAINT ? .86 : 1.15);
     for (const v of [0, 1]) {
       const m = new THREE.InstancedMesh(bushGeometry(700 + v * 31), mat, ROOM_FOR);
-      m.setColorAt(0, new THREE.Color()); m.castShadow = m.receiveShadow = true; m.frustumCulled = false;
+      m.setColorAt(0, new THREE.Color()); m.castShadow = m.receiveShadow = !PAINT; if (PAINT) { const s = new THREE.InstancedMesh(crownShade(m.geometry, .92), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), ROOM_FOR); s.instanceMatrix = m.instanceMatrix; s.castShadow = true; s.frustumCulled = false; bushG.add(s); shade.push(s); } m.frustumCulled = false;
       meshes.push(m); bushG.add(m);
     }
   }
@@ -71,7 +74,7 @@ export function showBushes(list: Block[]): void {
     m.setMatrixAt(i, M.compose(new THREE.Vector3(b.x, landY(b.x, b.z) - .08, b.z), Q.setFromAxisAngle(UP, b.rot), new THREE.Vector3(b.s, b.s, b.s)));
     m.setColorAt(i, C.setRGB(b.tint, b.tint * 1.02, b.tint * .95));
   }
-  meshes.forEach((m, v) => { m.count = n[v]; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; });
+  meshes.forEach((m, v) => { m.count = n[v]; if (shade[v]) shade[v].count = n[v]; m.instanceMatrix.needsUpdate = true; m.instanceColor!.needsUpdate = true; });
 }
 
 /** The bush on a grid cell, if one shows there (for the shovel). */

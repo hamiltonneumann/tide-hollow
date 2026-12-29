@@ -1,6 +1,7 @@
 // The plants' materials: one wind for grass, bushes and trees, cloud shadows that match the ground's, sunlight glowing
 // through leaves, and a dotted dissolve for a tree that stands in front of you. From Christian Reed's Forest walk
 // (src/render/shaderLib.js), rewritten for the three.js version this game uses (r128) and its lights.
+import { PAINT } from '../core/look';
 import * as THREE from 'three';
 import { makeNoiseData } from './random';
 
@@ -106,6 +107,7 @@ function patch(m: THREE.Material, o: FloraOpts): void {
       #endif`);
       fs = 'varying float vSee;\n' + fs.replace('#include <clipping_planes_fragment>', 'if(vSee<.995&&flB2(.5*gl_FragCoord.xy)*.25+flB2(gl_FragCoord.xy)+.03125>vSee)discard;');
     }
+    if (PAINT && o.leaf) fs = fs.replace('( gl_FrontFacing ) ? vIndirectFront : vIndirectBack', 'vIndirectFront').replace('( gl_FrontFacing ) ? vLightFront : vLightBack', 'vLightFront');
     vs = vs.replace('#include <project_vertex>', /* glsl */ `
       vec4 fW=vec4(transformed,1.);
       #ifdef USE_INSTANCING
@@ -120,23 +122,23 @@ function patch(m: THREE.Material, o: FloraOpts): void {
       gl_Position=projectionMatrix*mvPosition;`)
       .replace('#include <worldpos_vertex>', `
       #if defined( USE_ENVMAP ) || defined( DISTANCE ) || defined ( USE_SHADOWMAP )
-      vec4 worldPosition=fW;
+      vec4 worldPosition=${PAINT && o.grass ? 'vec4(aOffset.xyz+vec3(0.,.05,0.),1.)' : 'fW'};
       #endif`);
     if (o.fade) fs = fs.replace('#include <clipping_planes_fragment>', 'if(opacity<.995&&flB2(.5*gl_FragCoord.xy)*.25+flB2(gl_FragCoord.xy)+.03125>opacity)discard;')
       .replace('vec4( diffuse, opacity )', 'vec4( diffuse, 1. )');
     if (o.grass) fs = fs.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
-      diffuseColor.rgb*=mix(.62,1.,smoothstep(0.,.85,vBladeH));/* darker down between the blades */
+      diffuseColor.rgb*=mix(${PAINT ? '.97' : '.62'},1.,smoothstep(0.,.85,vBladeH));/* darker down between the blades */
       diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.08,1.05,.92),smoothstep(.55,1.,vBladeH)*.6);/* warm dry tips */
       diffuseColor.rgb*=1.+vGust*vBladeH*.1;/* a sheen as a gust passes */`)
       .replace('#include <aomap_fragment>', /* glsl */ `
       float fBack=pow(max(dot(normalize(vFW-cameraPosition),uSunDir),0.),3.);
-      reflectedLight.indirectDiffuse+=diffuseColor.rgb*uSunCol*(.1+fBack*.4)*vBladeH;
+      reflectedLight.indirectDiffuse+=diffuseColor.rgb*uSunCol*${PAINT ? '(.02+fBack*.15)' : '(.1+fBack*.4)'}*vBladeH;
       reflectedLight.directDiffuse*=vCloud;reflectedLight.indirectDiffuse*=vCloud;`);
     else if (o.leaf) fs = fs.replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
       /* lighter and darker clumps of leaves, printed from whichever side the surface faces so they never stretch */
       vec3 fN=abs(normalize(cross(dFdx(vFW),dFdy(vFW))));fN/=fN.x+fN.y+fN.z;
       vec4 fL=texture2D(uNoise,vFW.zy*.6)*fN.x+texture2D(uNoise,vFW.xz*.6)*fN.y+texture2D(uNoise,vFW.xy*.6)*fN.z;
-      diffuseColor.rgb*=.78+.42*mix(fL.b,fL.g,.4);`)
+      diffuseColor.rgb*=${PAINT ? '.9+.2*' : '.78+.42*'}mix(fL.b,fL.g,.4);`)
       .replace('#include <aomap_fragment>', /* glsl */ `
       float fBack=pow(max(dot(normalize(vFW-cameraPosition),uSunDir),0.),2.);
       reflectedLight.indirectDiffuse+=diffuseColor.rgb*uSunCol*(.08+fBack*.3)*uLeaf;
@@ -148,7 +150,7 @@ function patch(m: THREE.Material, o: FloraOpts): void {
 /** A plant material. Its clones (a tree fading out of the way, or the see-through one you're about to plant) dissolve in
     dots as their opacity drops instead of blending, so a canopy's layers never show through each other. */
 export function floraMat(o: FloraOpts, tint = 0xffffff, bright = 1): THREE.MeshLambertMaterial {
-  const m = new THREE.MeshLambertMaterial({ color: tint, vertexColors: true, side: o.grass ? THREE.DoubleSide : THREE.FrontSide });
+  const m = new THREE.MeshLambertMaterial({ color: tint, vertexColors: true, side: o.grass || PAINT && o.leaf ? THREE.DoubleSide : THREE.FrontSide });
   m.color.multiplyScalar(bright);
   if (o.leaf) (m as any).extensions = { derivatives: true }; // for WebGL 1
   patch(m, o);
