@@ -34,6 +34,8 @@ import { stopEmote } from '../entities/emotes';
 import { islandG } from '../world/island';
 import { renderHUD, renderMyBars } from '../net/party';
 import { gp } from '../core/keys';
+import { gW } from '../core/screen';
+import { cv } from '../render/scene';
 import { makeMe, jump, roll } from '../entities/player';
 import { startPlacing, cancelPlacing } from '../world/signs';
 import { INAME } from './icons';
@@ -132,6 +134,8 @@ export function toggleBag(v?: boolean){const was=bagOpen;bagOpen=v===undefined?!
 /* the bag sits right next to the backpack button, and steps left past any other buttons out along the bottom (hamilton) */
 export function placeBag(){const bg=$('#bag');if(!bagOpen||bg.classList.contains('hide'))return;document.documentElement.style.setProperty('--bagh',bg.offsetHeight+'px');let left=innerWidth;for(const id of['#bBag','#eqChip','#bRot']){const e=$(id);if(!e||e.classList.contains('hide')||getComputedStyle(e).display==='none')continue;const r=e.getBoundingClientRect();if(r.width&&r.bottom>innerHeight-140)left=Math.min(left,r.left)}if(left<innerWidth){const rt=innerWidth-left+10;bg.style.right=rt+'px';bg.style.maxWidth=Math.max(160,innerWidth-rt-12)+'px'}}
 addEventListener('resize',()=>placeBag())
+/* a tap anywhere outside closes the bag, the same way as the chat (ui/chat.ts), unless the settings say it stays open */
+document.addEventListener('pointerdown',e=>{const t=e.target as Element;if(!bagOpen||game.P.set.keepBag||game.paused||bagDrag.src||t.closest('#bag,#bBag'))return;toggleBag(false);if(t===cv&&(e.pointerType==='mouse'||gp(e).x>=gW()*.5)){e.stopImmediatePropagation();e.preventDefault()}},true);
 export function equip(k: any){if(game.indoor&&k&&k!=='camera'&&k!==game.P.eq){toast('Only your camera works inside');return}/* indoors the bag is locked except the camera (hamilton) */if(isPack(k)){wearPack(false,k);return}if(k&&k!==game.P.eq&&weaponOff(k)){nope(k);return}if(k&&!game.P.inv.includes(k))k=null;view.camZoom=1;if(BUILDS.includes(k)&&game.P.eq!==k){if(game.hall){toast('Not during a town meeting');return}if(game.indoor){toast('Build outside');return}}if(game.indoor&&isPermit(k)){toast('Permits work outside');return}if(AREA.on&&k&&(isPermit(k)||BUILDS.includes(k)||k==='sign')){toast('You can only build on your island');return}cancelHousePlace();if(k==='map'){toggleBag(false);mapTool();return}/* the map is read, not held */if(k)closeMap();view.camPitch=0;if(k&&k===game.P.eq)k=null;game.P.eq=k||null;store.set('th_player',game.P);if(game.me)setHeld(game.me.c,game.P.eq);NET.fx(7,ITEM_ID[heldOf(game.P.eq)!]||0);
  if(isPermit(game.P.eq)&&game.mode==='play')permitHint(game.P.eq);if(game.P.eq==='sign'&&game.mode==='play')startPlacing();else cancelPlacing();if(BUILDS.includes(game.P.eq!)&&game.mode==='play')startHousePlace(game.P.eq!);pathHL.visible=isPermit(game.P.eq)&&game.mode==='play';renderRot();if(!game.placing)$('#cancelPlace').classList.add('hide');/* the red X next to the bag puts the permit away */renderBag();renderEq()}
 $('#bag').addEventListener('click',e=>{if(bagDrag.ate){bagDrag.ate=false;return}if(e.isTrusted&&bagDrag.tapT&&performance.now()-bagDrag.tapT<800){bagDrag.tapT=0;return}const b=(e.target as Element).closest<HTMLElement>('[data-item]');if(b)bagPick(b.dataset.item)});
