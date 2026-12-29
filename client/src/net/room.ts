@@ -11,6 +11,7 @@ import { $, clamp } from '../core/util';
 import { buildChar, setHeld, startAct } from '../entities/character';
 import { netSword, onFoeMsg, onFoeRows } from '../entities/combat';
 import { onFolkMsg } from '../area/folk';
+import { onDummyMsg } from '../entities/dummies';
 import { roomOf, mailbox, checkMail, botRoomVis } from '../world/rooms';
 import { groundY } from '../world/terrain';
 import { scene } from '../render/scene';
@@ -190,7 +191,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
   if(m.t==='island_name'&&game.island){game.island.name=m.name;const d=DB.islands()[game.island.code];if(d){d.name=m.name;DB.putIsland(d)}renderHUD();toast('The island is now called '+m.name)}
   if(m.t==='mail'){toast((m.from||'A friend')+' sent you mail!'+(mailbox&&!mailbox.off?' Check your mailbox.':' It\'ll be waiting in your mailbox once you have a house.'));checkMail()}
   if(m.t==='lv'){const b=who(m.id);if(b){b.level=m.level;b.xp=0;renderHUD()}}
-  if(m.t==='foe'){onFoeMsg(m);if(m.p)onFolkMsg(m)}
+  if(m.t==='foe'){onFoeMsg(m);if(m.p){onFolkMsg(m);onDummyMsg(m)}}
   if(m.t==='boat')boatMsg(m);
   if(m.t==='sail')sailMsg(m);
   onWorld(m)}

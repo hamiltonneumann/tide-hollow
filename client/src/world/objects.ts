@@ -16,6 +16,7 @@ import { scene } from '../render/scene';
 import { store } from '../save/store';
 import { ICON, INAME } from '../ui/icons';
 import { flagCloth } from './flag';
+import { dummyMesh } from './dummy';
 import { statueLook } from '../core/rewards';
 import { buildChar } from '../entities/character';
 import { dropChar, slimChar } from '../entities/slim';
@@ -31,7 +32,7 @@ import { puff, toast } from '../entities/critters';
    Islanders pick one from a construction permit's list, place and turn it like the dock, pick its colour on the confirm card; a building permit's Dig up lifts it.
    Saved by the island server in civic.objs [{id,k,x,z,rot,c,by}]. Bridges are walkable (bridgeY feeds groundY), even over water. */
 export const OBJ_MAX=60,OBJ_COL=['#d9443b','#ff9f43','#ffc93c','#7bd389','#2ec4b6','#5b8def','#9b6bd6','#ff8fc7','#fffaf0','#a8703f','#8d939e','#3a2342'];
-export const OBJS: Record<string, any>={bridge:{name:'Arched bridge',sub:'Walk right over the water',c:'#d9443b',L:7,W:2,H:1.15},fountain:{name:'Round fountain',sub:'A splash for a square or a garden',c:'#e8dcc6',R:1.7},lamp:{name:'Lamp post',sub:'Lights up at dusk',c:'#3a2342'},flagpole:{name:'Flagpole',sub:'Flies the flag you painted, up high',c:'#fffaf0'},statue:{name:'Statue of you',sub:'You in gold, for reaching level 30. One each',c:'#e8b53c'},flag:{name:'Small flag',sub:'Your flag, for a path or a garden',c:'#a8703f'}};
+export const OBJS: Record<string, any>={bridge:{name:'Arched bridge',sub:'Walk right over the water',c:'#d9443b',L:7,W:2,H:1.15},fountain:{name:'Round fountain',sub:'A splash for a square or a garden',c:'#e8dcc6',R:1.7},lamp:{name:'Lamp post',sub:'Lights up at dusk',c:'#3a2342'},flagpole:{name:'Flagpole',sub:'Flies the flag you painted, up high',c:'#fffaf0'},statue:{name:'Statue of you',sub:'You in gold, for reaching level 30. One each',c:'#e8b53c'},flag:{name:'Small flag',sub:'Your flag, for a path or a garden',c:'#a8703f'},dummy:{name:'Scarecrow dummy',sub:'Try your weapons and abilities on it. It\'s back 5 seconds after you beat it',c:'#5b8def'}};
 export const OBJ_IDS=Object.keys(OBJS),OBJ_OF=(k: string | undefined)=>typeof k==='string'&&k.startsWith('o_')&&OBJS[k.slice(2)]?k.slice(2):null;
 game.objKey='';
 game.objList=[];
@@ -82,7 +83,7 @@ export function statueMesh(o: any,ghost: boolean){const g=new THREE.Group(),M=ob
  if(ghost)c.g.traverse((q: any)=>{if(q.isMesh&&q.userData.isOl)q.visible=false});c.g.position.y=.75;c.g.scale.setScalar(1.12);if(!ghost){slimChar(c);g.userData.who=c}g.add(c.g);return g}
 export let GLOWT: THREE.CanvasTexture|null=null;
 export function glowTex(){if(GLOWT)return GLOWT;const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d')!,gr=x.createRadialGradient(64,64,0,64,64,64);for(let i=0;i<=10;i++){const u=i/10;gr.addColorStop(u,'rgba(255,255,255,'+(Math.pow(1-u,2.4)).toFixed(3)+')')}x.fillStyle=gr;x.fillRect(0,0,128,128);/* soft falloff, no hard ring (hamilton: glow was too much) */return GLOWT=new THREE.CanvasTexture(cv)}
-export function objMesh(o: any,ghost: boolean){return o.k==='bridge'?bridgeMesh(o,ghost):o.k==='fountain'?fountainMesh(o,ghost):o.k==='lamp'?lampMesh(o,ghost):o.k==='statue'?statueMesh(o,ghost):flagMesh(o,ghost)}
+export function objMesh(o: any,ghost: boolean){return o.k==='bridge'?bridgeMesh(o,ghost):o.k==='fountain'?fountainMesh(o,ghost):o.k==='lamp'?lampMesh(o,ghost):o.k==='statue'?statueMesh(o,ghost):o.k==='dummy'?dummyMesh(o,ghost):flagMesh(o,ghost)}
 export function objPrep(o: any){if(o.k==='bridge'){const[a,b]=bridgeEnds(o.x,o.z,o.rot||0);o.y0=Math.max(0,landY(a.x,a.z));o.y1=Math.max(0,landY(b.x,b.z))}return o}
 export function renderObjs(pop: boolean){const list=game.civic.objs||[],key=JSON.stringify(list);if(key===game.objKey)return;game.objKey=key;game.mapV++;
  const old=new Map(game.objList.map(e=>[e.d.id,e]));game.objList=[];game.bridges=[];
@@ -98,7 +99,7 @@ export function objTick(dt: number){if(!game.objList.length||game.indoor)return;
  for(const e of game.objList){const u=e.g.userData;if(u.fx){const f=u.fx,t=game.T*2.4+e.d.x;f.jet.scale.set(1,1+Math.sin(t*3)*.12,1);f.fall.material.opacity=.26+Math.sin(t*2)*.06;f.rings.forEach((r: any,i: number)=>{const k=((game.T*.5+i/3)%1);r.scale.setScalar(.9+k*1.9);r.material.opacity=.5*(1-k)})}
   if(u.lit){const l=u.lit,ph=e.d.x*1.7+e.d.z*2.3,f=.82+.12*Math.sin(game.T*1.6+ph)+.06*Math.sin(game.T*7.3+ph*2)*Math.sin(game.T*2.9+ph);/* a soft breathing glow with a little candle flicker, each lamp in its own rhythm */l.glow.material.opacity=dark*.45*f;l.glow.scale.setScalar(1.5+.2*f);l.glass.material.color.setRGB(1,lerp(.96,.84+.06*f,dark),lerp(.81,.42+.12*f,dark))}}}
 /* placing one: like the dock, plus a colour on the confirm card */
-export const hlObj: Record<string, THREE.Group>={bridge:makePlot(OBJS.bridge.L+.4,OBJS.bridge.W+.6,0),fountain:makePlot(4,4),lamp:makePlot(1,1,6),flagpole:makePlot(1,1,6),flag:makePlot(1,1,6),statue:makePlot(1.4,1.4,6)};
+export const hlObj: Record<string, THREE.Group>={bridge:makePlot(OBJS.bridge.L+.4,OBJS.bridge.W+.6,0),fountain:makePlot(4,4),lamp:makePlot(1,1,6),flagpole:makePlot(1,1,6),flag:makePlot(1,1,6),statue:makePlot(1.4,1.4,6),dummy:makePlot(1.4,1.4,6)};
 export function objPlaceStart(k: any,quiet=false){const fx=Math.sin(game.me!.yaw),fz=Math.cos(game.me!.yaw),far=k==='bridge'?5:3;game.hp={kind:'o_'+k,obj:k,c:game.P.objC&&game.P.objC[k]||OBJS[k].c,hl:hlObj[k],g:null,gk:'',x:0,z:0,rot:k==='bridge'?Math.round(game.me!.yaw/(Math.PI/4))*(Math.PI/4)-Math.PI/2:faceCam()/* a statue faces the camera, like you do */,ok:false,W:k==='fountain'?4:1,D:k==='fountain'?4:1,tx:game.me!.pos.x+fx*far,tz:game.me!.pos.z+fz*far};
  game.hp.hl.visible=true;toggleBag(false);renderRot();$('#cbList').dataset.k='';fenceBarShow();$('#mHouse h2').textContent='Build the '+OBJS[k].name.toLowerCase()+' here?';$('#hsYes').textContent='Build it here';
  if(!quiet)toast(game.touchMode?`Drag the ${OBJS[k].name.toLowerCase()} where you want it, then tap it to build`:`Move the ${OBJS[k].name.toLowerCase()} with your mouse, then click to build`)}
@@ -119,4 +120,5 @@ ICON.o_lamp=ICON.lamp;
 ICON.o_flagpole='<svg viewBox="0 0 32 32" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M9 25V6" stroke="#55a344" stroke-width="3"/><circle cx="9" cy="4.2" r="2" fill="#a6e08f" stroke="#55a344"/><path d="M9 8c5-2.5 8 2 13 .8 2-.5 3.5-1 5.5-1.3v9.5c-2 .3-3.5.8-5.5 1.3-5 1.2-8-3.3-13-.8z" fill="#a6e08f" stroke="#55a344"/><rect x="3" y="24.5" width="12" height="4.5" rx="1.8" fill="#a6e08f" stroke="#55a344"/></svg>';
 ICON.o_flag='<svg viewBox="0 0 32 32" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M11 23V6" stroke="#cf5fa3" stroke-width="3"/><path d="M11 6.5h15.5L22.5 11l4 4.5H11z" fill="#f9b0dc" stroke="#cf5fa3"/><path d="M3.5 28.5c0-7.5 15-7.5 15 0z" fill="#f9b0dc" stroke="#cf5fa3"/></svg>';
 ICON.o_statue='<svg viewBox="0 0 32 32" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M10.5 21v-4.5a5.5 5.5 0 0 1 11 0V21z" fill="#ffd977" stroke="#d39a2a"/><circle cx="16" cy="6.8" r="3.9" fill="#ffd977" stroke="#d39a2a"/><rect x="7.5" y="20" width="17" height="5" rx="1.5" fill="#ffd977" stroke="#d39a2a"/><rect x="4" y="24.5" width="24" height="4.5" rx="1.5" fill="#ffd977" stroke="#d39a2a"/></svg>';
-for(const k of['bridge','fountain','flagpole','flag','statue'])INAME['o_'+k]=OBJS[k].name;
+ICON.o_dummy='<svg viewBox="0 0 32 32" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M16 29v-5M3.5 15.5h25" stroke="#d39a2a" stroke-width="3"/><path d="M9 13h14l1 11.5H8z" fill="#ffd977" stroke="#d39a2a"/><circle cx="16" cy="18.8" r="4.2" fill="#fffaf0" stroke="#e0584f"/><circle cx="16" cy="18.8" r="1.1" fill="#e0584f" stroke="#e0584f"/><circle cx="16" cy="8.6" r="4" fill="#ffeab8" stroke="#d39a2a"/><path d="M8.5 6.8h15M12 6.5l1.5-4h5l1.5 4z" fill="#ffd977" stroke="#d39a2a"/></svg>';
+for(const k of['bridge','fountain','flagpole','flag','statue','dummy'])INAME['o_'+k]=OBJS[k].name;
