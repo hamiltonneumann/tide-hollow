@@ -1,6 +1,7 @@
 // The moment a deal is done in a store (hamilton 2026-12-28): the amount shows under your purse, a tick pops up over the thing,
 // and for what you bought a card with it pops up in the middle of the screen, with a glow in the color of its rarity and a shimmer running across. A tap
 // anywhere puts the card away. The looks are .chr and .got in index.html; the timing is all here, in milliseconds.
+// It plays in full whatever the phone's Reduce Motion setting says (hamilton 2026-12-28).
 import { RARITY } from '../core/rarity';
 import { sfx } from '../audio/sound';
 
@@ -13,22 +14,22 @@ const POP: Keyframe[] = [{ transform: 'scale(0) rotate(-10deg)', easing: 'ease-o
 /** box: the store's window, already drawn again. */
 export function cheer(box: HTMLElement, d: Deal): void {
   const card = box.querySelector<HTMLElement>('.card'), purse = card?.querySelector<HTMLElement>('.shc'); if (!card || !purse) return;
-  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, mk = (cls: string, html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
+  const mk = (cls: string, html = '', tag = 'div') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
   const say = (tag: string, t: string) => { const e = document.createElement(tag); e.textContent = t; return e; };
-  const go = (e: Element, k: Keyframe[], duration: number, delay = 0, easing = 'linear') => e.animate(k, { duration: calm ? 1 : duration, delay, easing, fill: 'both' });
+  const go = (e: Element, k: Keyframe[], duration: number, delay = 0, easing = 'linear') => e.animate(k, { duration, delay, easing, fill: 'both' });
   const at = (e: HTMLElement) => { let x = 0, y = 0; for (let q: HTMLElement | null = e; q && q !== card; q = q.offsetParent as HTMLElement | null) { x += q.offsetLeft; y += q.offsetTop; } return { x, y, w: e.offsetWidth, h: e.offsetHeight }; }; // by layout, not by the screen: a phone held upright shows the game turned sideways
   const back = 'cubic-bezier(.3,1.6,.5,1)', big = card.querySelector<HTMLElement>('.shbig'), btn = big?.querySelector<HTMLElement>('.btn'), b = big ? at(big) : { x: card.clientWidth / 2 - 106, y: 90, w: 212, h: 170 }, h = btn ? at(btn).y - b.y - 6 : b.h;
 
   // over the big tile: what the deal was about, with a tick on it
   const show = mk('chr'), pic = mk('', d.pic, 'i'), tick = mk('chrOk', TICK), last = d.word ? T.end - 200 : 1100; pic.append(tick); show.append(pic, say('b', d.name)); show.setAttribute('role', 'status');
   Object.assign(show.style, { left: b.x + 3 + 'px', top: b.y + 3 + 'px', width: b.w - 6 + 'px', height: h + 'px' }); card.append(show);
-  go(tick, [{ transform: 'scale(0) rotate(-45deg)' }, { transform: 'none' }], 340, T.tick, back); if (!calm) pic.animate([{ transform: 'none' }, { transform: 'scale(1.1)' }, { transform: 'none' }], { duration: 300, delay: T.tick });
+  go(tick, [{ transform: 'scale(0) rotate(-45deg)' }, { transform: 'none' }], 340, T.tick, back); pic.animate([{ transform: 'none' }, { transform: 'scale(1.1)' }, { transform: 'none' }], { duration: 300, delay: T.tick });
   go(show, [{ opacity: 1 }, { opacity: 0 }], 200, last); setTimeout(() => show.remove(), last + 220);
 
   // what it cost or brought in, under your purse, which counts to its new amount
   const dif = d.now - d.was, num = purse.lastChild!;
   if (dif) { const amt = mk('chrAmt' + (dif > 0 ? ' up' : '')); amt.textContent = (dif > 0 ? '+' : '-') + Math.abs(dif).toLocaleString(); card.append(amt); amt.animate([{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none', offset: .15 }, { opacity: 1, transform: 'none', offset: .75 }, { opacity: 0, transform: 'translateY(12px)' }], { duration: 1300, fill: 'both' }); setTimeout(() => amt.remove(), 1320); }
-  if (dif && !calm) { const t0 = performance.now(), count = () => { if (!purse.isConnected) return; const u = Math.min(1, (performance.now() - t0) / 500); num.textContent = Math.round(d.was + dif * u).toLocaleString(); if (u < 1) requestAnimationFrame(count); }; count(); }
+  if (dif) { const t0 = performance.now(), count = () => { if (!purse.isConnected) return; const u = Math.min(1, (performance.now() - t0) / 500); num.textContent = Math.round(d.was + dif * u).toLocaleString(); if (u < 1) requestAnimationFrame(count); }; count(); }
   if (!d.word) return;
 
   // the card: up it pops, and a shimmer
@@ -36,7 +37,6 @@ export function cheer(box: HTMLElement, d: Deal): void {
   front.append(mk('gotPic', d.pic, 'i'), say('b', d.name)); if (d.note) front.append(say('small', d.note)); front.append(say('strong', d.word), shine); veil.dataset.r = String(rare); glow.style.setProperty('--g', RARITY[rare].c); lift.append(glow, front); veil.append(lift); box.append(veil);
   veil.onclick = e => { e.stopPropagation(); away(); }; setTimeout(away, T.end);
   go(veil, [{ opacity: 0, visibility: 'hidden' }, { opacity: 0, visibility: 'visible', offset: .01 }, { opacity: 1, visibility: 'visible' }], 140, T.card);
-  if (calm) { shine.remove(); return; }
   go(lift, POP, T.pop, T.card);
   go(glow, [{ opacity: 0, transform: 'scale(.8)' }, { opacity: 1, transform: rare ? 'scale(1.06)' : 'none', offset: .6 }, { opacity: rare ? .85 : .7, transform: 'none' }], 480, T.card + T.pop * .45, 'ease-out');
   if (rare) glow.animate([{ opacity: .85, transform: 'none' }, { opacity: 1, transform: 'scale(1.035)' }, { opacity: .85, transform: 'none' }], { duration: 900, delay: T.card + T.pop * .45 + 480, iterations: 2, easing: 'ease-in-out' });
