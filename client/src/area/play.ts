@@ -19,7 +19,9 @@ import { addDrop, bagOpen, equip, freeSlot, renderBag, takeItem } from '../ui/in
 import { INAME } from '../ui/icons';
 import { enterShop, isShop, shopName, shopTick } from './indoors';
 import { AREA, PEACE, elsewhere, inPeace, waterAt, type Live, type LiveNpc } from './state';
-import type { AreaChest, AreaDoor, AreaObj } from './doc';
+import type { AreaChest, AreaDoor, AreaObj, AreaZone } from './doc';
+import { RACING } from '../core/races';
+import { askRace, raceBoard } from './race';
 import { live, npcs, openLid, showLock, lockTick } from './build';
 import { boatNear, getIn, riding } from './boats';
 import { fishName, fishOf } from '../core/fish';
@@ -110,7 +112,7 @@ function present(n: LiveNpc): void { if (n.d.gift && !hasGot(n.id)) { setGot(n.i
 /* ---------- the action button ---------- */
 export interface AreaTarget { area: true; nohit: true; label: string; npc?: LiveNpc; door?: AreaDoor; chest?: Live; /** a building with a door, or a locked gate */ way?: AreaObj; act?: () => void }
 export function areaTarget(): AreaTarget | null {
-  const me = game.me; if (!me || me.sit || riding() || (game.indoor && !AREA.shop) || game.hp) return null;
+  const me = game.me; if (!me || me.sit || riding() || RACING.on || (game.indoor && !AREA.shop) || game.hp) return null;
   let best: AreaTarget | null = null, bd = 99;
   const offer = (d: number, max: number, t: () => AreaTarget) => { if (d < max && d < bd) { bd = d; best = t(); } };
   for (const n of npcs) if (!elsewhere(n.d) && meets(n) && !isGone(n.id) && !isScared(n.id) && !away(n.id) && !resting(n.c) && Math.abs(n.pos.y - me.pos.y) < 3) offer(near(n.pos.x, n.pos.z), 1.6 + n.d.size * .9, () => ({ area: true, nohit: true, label: (has(n) ? 'talk to ' : n.d.work ? 'trade with ' : 'greet ') + n.d.name, npc: n }));
@@ -122,6 +124,7 @@ export function areaTarget(): AreaTarget | null {
     else if (L.way) { const o = L.way.o; if (L.way.gate ? !isOpen(o) : o.to || isShop(o)) offer(near(L.way.x, L.way.z), L.way.gate ? 2.4 : 1.7, () => ({ area: true, nohit: true, label: isOpen(o) ? (isShop(o) ? 'visit ' + shopName(o) : 'go in') : 'unlock', way: o })); }
   }
   const boat = boatNear(); if (boat) offer(boat.d, 1.5, () => ({ area: true, nohit: true, label: boat.b.who.length ? 'hop in' : 'drive the boat', act: () => getIn(boat.b) }));
+  const board = raceBoard(); if (board) offer(near(board.x, board.z), 3.2, () => ({ area: true, nohit: true, label: 'race', act: askRace }));
   if (rawFish()) offer(fireDist(), 2.2, () => ({ area: true, nohit: true, label: 'cook fish', act: openBasket }));
   return best;
 }
@@ -248,7 +251,7 @@ function calmTick(x: number, z: number): void {
 export function areaTick(dt: number): void {
   paintedTick();
   if (!AREA.on || !AREA.doc) { if (wasOn) { wasOn = false; endChat(); labels(); folkSync(); workSync([]); PEACE.length = 0; setCalm(false); put = ''; } findsTick(dt); return; }
-  wasOn = true; PEACE.length = 0; for (const z of AREA.doc.zones) if (z.k === 'peace') PEACE.push(z); folkSync(); workSync(npcs);
+  wasOn = true; PEACE.length = 0; for (const z of AREA.doc.zones) if (z.k === 'peace') PEACE.push(z); if (RACING.on && game.me) PEACE.push({ x: game.me.pos.x, z: game.me.pos.z, rad: 60 } as AreaZone); /* nobody picks a fight during a race */ folkSync(); workSync(npcs);
   for (const n of npcs) npcTick(n, dt);
   if ((cull -= dt) <= 0) { cull = .15; sort(); }
   batchTick(); shopTick();

@@ -14,6 +14,7 @@ export const CLOTHS: Record<string, { n: string; c: Cols }> = {
   oldmap: { n: 'Treasure map', c: ['#e3c78f', '#7a4a28', '#c8323c'] }, jewels: { n: 'Royal jewels', c: ['#8f2f6b', '#1f7a5a', '#ffc93c'] },
   reef: { n: 'Coral reef', c: ['#ff7f6b', '#1fa6a8', '#ffe9c9'] }, picnic: { n: 'Picnic', c: ['#e8424e', '#fffaf0', '#6fae4a'] },
   opensea: { n: 'Open sea', c: ['#1f4e8c', '#fbf6ec', '#e8b04a'] },
+  regatta: { n: 'Regatta', c: ['#fffaf0', '#e8424e', '#2f6fd0'] }, blossom: { n: 'Cherry blossom', c: ['#ffb3d1', '#6b3f4a', '#fff0f6'] },
 };
 /** Fur, feather and skin colours for any animal (main, markings, accent), and the hair colour a human gets instead. The order is
     saved with a look (as COAT0 plus the place in this list), so only ever add to the end. */
@@ -21,14 +22,17 @@ export const COATS: { id: string; n: string; c: Cols; hair: string }[] = [
   { id: 'gold', n: 'Solid gold', c: ['#f5b82e', '#fff0b8', '#c8642f'], hair: '#e0a21a' }, { id: 'blueberry', n: 'Blueberry', c: ['#5b7fe0', '#dfe8ff', '#ff8fc2'], hair: '#3d5fd0' },
   { id: 'galaxy', n: 'Galaxy', c: ['#3f3078', '#b79bff', '#ff7ac6'], hair: '#3f3078' }, { id: 'candy', n: 'Cotton candy', c: ['#ffa6cf', '#bfeaff', '#ff6fa8'], hair: '#ffb3d6' },
   { id: 'aurora', n: 'Northern lights', c: ['#1f7a78', '#9df5c0', '#c79bff'], hair: '#2fb8a0' },
+  { id: 'lagoon', n: 'Blue lagoon', c: ['#2fb5d6', '#e9fbff', '#ffd45e'], hair: '#1fa6c8' }, { id: 'sunset', n: 'Sunset', c: ['#ff7a5c', '#ffd98a', '#b04fc0'], hair: '#ff6a4d' },
 ];
 export const COAT0 = 50;
 /** Looks for the shovels you dig with, and for any fishing pole. They change nothing but the colours. */
 export const SHOVELS: Record<string, { n: string; wood: string; metal: string }> = {
   copper: { n: 'Copper shovel', wood: '#6b3f2a', metal: '#e0824a' }, crystal: { n: 'Crystal shovel', wood: '#8f6bff', metal: '#8fe9ff' }, gold: { n: 'Golden shovel', wood: '#fffaf0', metal: '#ffc93c' },
+  blossom: { n: 'Blossom shovel', wood: '#6b3f4a', metal: '#ff9ccb' },
 };
 export const RODS: Record<string, { n: string; grip: string; a: string; b: string }> = {
   candy: { n: 'Candy cane pole', grip: '#2f8f6a', a: '#fffaf0', b: '#e8424e' }, gold: { n: 'Golden pole', grip: '#8f2f6b', a: '#ffc93c', b: '#ffc93c' },
+  signal: { n: 'Signal flag pole', grip: '#1f4e8c', a: '#ffd84a', b: '#2f6fd0' },
 };
 
 const w = (n: string, ...wear: [string, string][]): Reward => ({ kind: 'wear', n, wear }), r = (kind: 'cloth' | 'coat' | 'shovel' | 'pole', id: string): Reward => ({ kind, id });
@@ -43,6 +47,8 @@ export const REWARDS: Record<string, [Reward, Reward, Reward]> = {
   fish: [r('cloth', 'reef'), r('pole', 'candy'), r('pole', 'gold')],
   friends: [w('Flower crown', ['hat', 'flowers']), r('cloth', 'picnic'), r('coat', 'candy')],
   trips: [w('Sailor cap', ['hat', 'sailorcap']), r('cloth', 'opensea'), r('coat', 'aurora')],
+  boatwins: [r('cloth', 'regatta'), r('pole', 'signal'), r('coat', 'lagoon')],
+  footwins: [r('cloth', 'blossom'), r('shovel', 'blossom'), r('coat', 'sunset')],
 };
 /** Clothes that only the bank gives, as slot:id, so nobody can put them on sale. */
 export const BANK_ONLY = new Set(Object.values(REWARDS).flat().flatMap(x => x.kind === 'wear' ? x.wear.map(([s, id]) => s + ':' + id) : []));

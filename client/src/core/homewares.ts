@@ -1,10 +1,11 @@
 // Everything you can put in your house (hamilton 2026-12-28): what each thing is, what opens it up, and how a furnished room is saved.
 // Things are free once they're open, and stay open for good, on every island. Plain data and rules, shared with the tests.
 import { BOSSES } from './unlocks';
+import { RACES } from './races';
 
 /** What opens a thing up, which is also the page of the menu it's on. */
-export type By = 'lv' | 'boss' | 'world' | 'friends' | 'pets' | 'finds' | 'fish' | 'chests';
-export interface Need { by: By; /** how many it takes */ n?: number; /** or which one: a world boss or a world */ k?: string }
+export type By = 'lv' | 'boss' | 'world' | 'friends' | 'pets' | 'finds' | 'fish' | 'chests' | 'race' | 'races';
+export interface Need { by: By; /** how many it takes */ n?: number; /** or which one: a world boss, a world or a race */ k?: string }
 /** Where a thing goes: on the floor, flat under everything (rugs), on a wall, hanging from the ceiling, or small enough to stand on a table. */
 export type On = 'floor' | 'flat' | 'wall' | 'ceil' | 'small';
 export interface Ware {
@@ -75,6 +76,11 @@ export const WARES: Ware[] = [
   { k: 'fishpic', n: 'Fish painting', m: 'fishPainting', on: 'wall', need: of('fish', 5), y: 2.05 },
   { k: 'crabpot', n: 'Crab pots', m: 'p:crabpot', on: 'floor', need: of('fish', 25), s: .8 },
   { k: 'barrel', n: 'Barrel', m: 'p:barrel', on: 'floor', need: of('chests', 3) },
+  // races won
+  { k: 'modelboat', n: 'Model sailboat', m: 'p:sailboat', on: 'small', need: { by: 'race', k: 'lagoon' }, s: .19, dye: 'c', c: '#4d9bff' },
+  { k: 'redlamp', n: 'Red lantern', m: 'p:redlamp', on: 'floor', need: { by: 'race', k: 'sakura' }, s: .8 },
+  { k: 'trophy', n: 'Golden cup', m: 'p:trophy', on: 'small', need: of('races', 5), s: .7 },
+  { k: 'podium', n: 'Winners\' podium', m: 'p:podium', on: 'floor', need: of('races', 20), dye: 'c', c: '#e8505b' },
   { k: 'loot', n: 'Overflowing chest', m: 'p:piratechest', on: 'floor', need: of('chests', 20) },
 ];
 export const wareOf = (k: string): Ware | undefined => WARES.find(w => w.k === k);
@@ -94,18 +100,18 @@ export const FLOORS: Paper[] = [
 export const paperKey = (what: 'wall' | 'floor', k: string): string => what + ':' + k;
 
 /* ---------- is it open? ---------- */
-export interface Done { lv: number; boss: readonly string[]; world: readonly string[]; friends: number; pets: number; finds: number; fish: number; chests: number; /** everything that has ever been open to you */ had: readonly string[] }
+export interface Done { lv: number; boss: readonly string[]; world: readonly string[]; friends: number; pets: number; finds: number; fish: number; chests: number; /** the races you've won, and how many times in all */ race: readonly string[]; races: number; /** everything that has ever been open to you */ had: readonly string[] }
 const have = (n: Need, d: Done): number => (n.k ? +(d[n.by] as readonly string[]).includes(n.k) : d[n.by] as number);
 export const met = (n: Need | undefined, d: Done): boolean => !n || have(n, d) >= (n.n || 1);
 export const isOpen = (k: string, n: Need | undefined, d: Done): boolean => d.had.includes(k) || met(n, d);
 const SAYS: Record<By, [string, string]> = {
   lv: ['', ''], boss: ['', ''], world: ['', ''], friends: ['Bring 1 villager home', 'Bring # villagers home'], pets: ['Befriend an animal', 'Befriend # animals'],
-  finds: ['Find a treasure', 'Find # treasures'], fish: ['Catch a fish', 'Catch # fish'], chests: ['Open a treasure chest', 'Open # treasure chests'],
+  finds: ['Find a treasure', 'Find # treasures'], fish: ['Catch a fish', 'Catch # fish'], chests: ['Open a treasure chest', 'Open # treasure chests'], race: ['', ''], races: ['Win a race', 'Win # races'],
 };
 /** What a thing asks for, in words, and how far along you are when it's a number. */
 export function asks(n: Need, d: Done): { t: string; got: number; of: number } {
   const of = n.n || 1, got = Math.min(of, have(n, d));
-  const t = n.by === 'lv' ? `Reach level ${of}` : n.by === 'boss' ? `Beat ${BOSSES.find(b => b.k === n.k)?.n}` : n.by === 'world' ? `Visit ${WORLDS.find(w => w.k === n.k)?.n}` : SAYS[n.by][+(of > 1)].replace('#', String(of));
+  const t = n.by === 'lv' ? `Reach level ${of}` : n.by === 'boss' ? `Beat ${BOSSES.find(b => b.k === n.k)?.n}` : n.by === 'race' ? `Win the ${RACES.find(r => r.id === n.k)?.name}` : n.by === 'world' ? `Visit ${WORLDS.find(w => w.k === n.k)?.n}` : SAYS[n.by][+(of > 1)].replace('#', String(of));
   return { t, got, of };
 }
 /** What's open now that never was before. */
