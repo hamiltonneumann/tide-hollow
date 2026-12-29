@@ -28,12 +28,17 @@ import { poleOf } from '../core/fish';
 import { OBJ_OF, OBJS } from '../world/objects';
 import { isSwim, groundY } from '../world/terrain';
 import { addOutline } from '../render/materials';
+import { DROP_UP, dropLight, dropLightEnd, dropLightStart } from '../render/droplight';
+import { rankFor } from '../core/trade';
+import { fallenLight } from '../entities/fruit';
 import { need, save, POCKETS, INV_N, INV_ALL, bestLv, shownLv } from '../save/profile';
 import { rewardsBetween } from '../core/rewards';
 import { stopEmote } from '../entities/emotes';
 import { islandG } from '../world/island';
 import { renderHUD, renderMyBars } from '../net/party';
 import { gp } from '../core/keys';
+import { gW } from '../core/screen';
+import { cv } from '../render/scene';
 import { makeMe, jump, roll } from '../entities/player';
 import { startPlacing, cancelPlacing } from '../world/signs';
 import { INAME } from './icons';
@@ -132,6 +137,8 @@ export function toggleBag(v?: boolean){const was=bagOpen;bagOpen=v===undefined?!
 /* the bag sits right next to the backpack button, and steps left past any other buttons out along the bottom (hamilton) */
 export function placeBag(){const bg=$('#bag');if(!bagOpen||bg.classList.contains('hide'))return;document.documentElement.style.setProperty('--bagh',bg.offsetHeight+'px');let left=innerWidth;for(const id of['#bBag','#eqChip','#bRot']){const e=$(id);if(!e||e.classList.contains('hide')||getComputedStyle(e).display==='none')continue;const r=e.getBoundingClientRect();if(r.width&&r.bottom>innerHeight-140)left=Math.min(left,r.left)}if(left<innerWidth){const rt=innerWidth-left+10;bg.style.right=rt+'px';bg.style.maxWidth=Math.max(160,innerWidth-rt-12)+'px'}}
 addEventListener('resize',()=>placeBag())
+/* a tap anywhere outside closes the bag, the same way as the chat (ui/chat.ts), unless the settings say it stays open */
+document.addEventListener('pointerdown',e=>{const t=e.target as Element;if(!bagOpen||game.P.set.keepBag||game.paused||bagDrag.src||t.closest('#bag,#bBag'))return;toggleBag(false);if(t===cv&&(e.pointerType==='mouse'||gp(e).x>=gW()*.5)){e.stopImmediatePropagation();e.preventDefault()}},true);
 export function equip(k: any){if(game.indoor&&k&&k!=='camera'&&k!==game.P.eq){toast('Only your camera works inside');return}/* indoors the bag is locked except the camera (hamilton) */if(isPack(k)){wearPack(false,k);return}if(k&&k!==game.P.eq&&weaponOff(k)){nope(k);return}if(k&&!game.P.inv.includes(k))k=null;view.camZoom=1;if(BUILDS.includes(k)&&game.P.eq!==k){if(game.hall){toast('Not during a town meeting');return}if(game.indoor){toast('Build outside');return}}if(game.indoor&&isPermit(k)){toast('Permits work outside');return}if(AREA.on&&k&&(isPermit(k)||BUILDS.includes(k)||k==='sign')){toast('You can only build on your island');return}cancelHousePlace();if(k==='map'){toggleBag(false);mapTool();return}/* the map is read, not held */if(k)closeMap();view.camPitch=0;if(k&&k===game.P.eq)k=null;game.P.eq=k||null;store.set('th_player',game.P);if(game.me)setHeld(game.me.c,game.P.eq);NET.fx(7,ITEM_ID[heldOf(game.P.eq)!]||0);
  if(isPermit(game.P.eq)&&game.mode==='play')permitHint(game.P.eq);if(game.P.eq==='sign'&&game.mode==='play')startPlacing();else cancelPlacing();if(BUILDS.includes(game.P.eq!)&&game.mode==='play')startHousePlace(game.P.eq!);pathHL.visible=isPermit(game.P.eq)&&game.mode==='play';renderRot();if(!game.placing)$('#cancelPlace').classList.add('hide');/* the red X next to the bag puts the permit away */renderBag();renderEq()}
 $('#bag').addEventListener('click',e=>{if(bagDrag.ate){bagDrag.ate=false;return}if(e.isTrusted&&bagDrag.tapT&&performance.now()-bagDrag.tapT<800){bagDrag.tapT=0;return}const b=(e.target as Element).closest<HTMLElement>('[data-item]');if(b)bagPick(b.dataset.item)});
@@ -178,10 +185,12 @@ export function spawnDrops(ks: any[]){if(!game.me)return;const gone: Record<stri
   const item={id:'d_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+n,k,x:Math.round(x*100)/100,z:Math.round(z*100)/100,by:NET.pid||game.P.id,...(used[n]?{u:used[n]}:{}),...(lvs[n]?{lv:lvs[n]}:{})};const d=addDrop(item);if(d)d.mine=true;NET.send({t:'drop',...item})});
  toast(ks.length>1?'Backpack dropped, with everything in it':(lvs[0]?rarityOf(lvs[0]).n+' '+INAME[ks[0]].toLowerCase():INAME[ks[0]])+' dropped. Anyone can pick it up with action.')}
 /* dropped items are shared: everyone on the island sees them and the first to press action next to one gets it */
+/** Floats a thing in the middle of its own spot. Long ones lean, so they stand out of the grass and don't look like a dash from afar. */
+function standUp(it: THREE.Object3D,pack: boolean){if(pack)it.rotation.x=-Math.PI/2;/* upright, not on its back */const b=new THREE.Box3().setFromObject(it),s=b.getSize(new THREE.Vector3()),m=b.getCenter(new THREE.Vector3()),long=Math.max(s.x,s.y,s.z);
+ if(!pack&&long>.7){const a=new THREE.Vector3(s.x===long?1:0,s.y===long?1:0,s.z===long?1:0);it.quaternion.setFromUnitVectors(a,new THREE.Vector3(.5,.866,0));m.applyQuaternion(it.quaternion)}it.position.sub(m)}
 export function addDrop(item: any){if(game.drops.some((d)=>d.id===item.id))return game.drops.find((d)=>d.id===item.id);if(!ITEM_ID[item.k]&&item.k!=='map'&&!isPack(item.k))return null;
- const g=new THREE.Group(),it=itemMesh(item.k);if(item.k==='axe'||item.k==='bow')it.rotation.z=Math.PI/2;if(poleOf(item.k))it.scale.setScalar(.6);it.position.set(0,.14,-.3);g.add(it);if(wears(item.k)&&item.lv)tintBlade(it,rankOf(item.lv),item.k==='bow');addOutline(it);
- const lv=wears(item.k)?rankOf(item.lv):0,sh=new THREE.Mesh(new THREE.CircleGeometry(lv?.5:.42,28),new THREE.MeshBasicMaterial({color:lv?rarityOf(lv).c:0x3a2342,transparent:true,opacity:lv?.75:.18,depthWrite:false}));sh.rotation.x=-Math.PI/2;sh.position.y=.03;g.add(sh);
- g.scale.setScalar(1.35);g.position.set(item.x,groundY(item.x,item.z),item.z);islandG.add(g);const now=performance.now(),d={...item,g,it,t:0,born:now-(item.age||0),exp:now+DROP_LIFE-(item.age||0)};game.drops.push(d);return d}
+ const g=new THREE.Group(),it=itemMesh(item.k);if(poleOf(item.k))it.scale.setScalar(.6);standUp(it,isPack(item.k));g.add(it);if(wears(item.k)&&item.lv)tintBlade(it,rankOf(item.lv),item.k==='bow');addOutline(it);
+ g.scale.setScalar(1.35);g.position.set(item.x,groundY(item.x,item.z),item.z);islandG.add(g);const now=performance.now(),d={...item,g,it,t:0,born:now-(item.age||0),rk:rankFor(item.k,item.lv),exp:now+DROP_LIFE-(item.age||0)};game.drops.push(d);return d}
 export function removeDrop(id: string){const d=game.drops.find((q)=>q.id===id);if(!d)return null;islandG.remove(d.g);game.drops.splice(game.drops.indexOf(d),1);return d}
 export function nearDrop(){if(!game.me)return null;let best=null,bd=1.9;for(const d of game.drops){if(d.pending)continue;const dd=Math.hypot(d.x-game.me.pos.x,d.z-game.me.pos.z);if(dd<bd){bd=dd;best=d}}return best}
 export function grantItem(k: string | null,at?: number | null | undefined){const i=at!=null?at:freeSlot();if(i<0)return false;if(k)game.P.inv[i]=k;store.set('th_player',game.P);renderBag();tapSound();const bb=$('#bBag');bb.classList.remove('boing');void bb.offsetWidth;bb.classList.add('boing');setTimeout(()=>bb.classList.remove('boing'),400);return true}
@@ -193,7 +202,7 @@ export function pickUp(d: any){if(freeSlot()<0&&!packStraightOn(d.k)){toast(game
  /* reach down with a hand, same as a whack, so everyone sees the grab */stopEmote();game.me!.yaw=Math.atan2(d.x-game.me!.pos.x,d.z-game.me!.pos.z);game.me!.c.act=null;startAct(game.me!.c,'whack',()=>{});NET.fx(4);
  if(NET.on&&NET.ws&&NET.ws.readyState===1){d.pending=true;NET.send({t:'pick',id:d.id});setTimeout(()=>{d.pending=false},3000);return}
  if(NET.away)NET.picked.add(d.id);removeDrop(d.id);takeItem(d.k,d.u,d.lv)}
-export function updateDrops(dt: number){const now=performance.now();for(const d of[...game.drops]){if(now>d.exp){removeDrop(d.id);puff&&puff(d.x,d.z,'#fff7e8',8);if(d.mine)toast('Your '+INAME[d.k].toLowerCase()+' washed away');continue}d.g.visible=d.exp-now>20e3||Math.floor(now/180)%2===0;d.t+=dt;d.it.position.y=.14+Math.max(0,Math.sin(d.t*2.2))*.06;d.g.rotation.y+=dt*.6}}
+export function updateDrops(dt: number){const now=performance.now();dropLightStart();for(const d of[...game.drops]){if(now>d.exp){removeDrop(d.id);puff&&puff(d.x,d.z,'#fff7e8',8);if(d.mine)toast('Your '+INAME[d.k].toLowerCase()+' washed away');continue}d.g.visible=d.exp-now>20e3||Math.floor(now/180)%2===0;d.t+=dt;const y=groundY(d.x,d.z)+DROP_UP+Math.sin(d.t*2.2)*.05;d.g.position.y=y;d.g.rotation.y+=dt*.6;if(d.g.visible&&d.g.parent)dropLight(d.x,y,d.z,d.rk,(now-d.born)/1000)}fallenLight(dropLight);dropLightEnd(game.T)}
 $('#bBag').onclick=()=>{if(bagDrag.ate){bagDrag.ate=false;return}toggleBag()};
 renderBagIcon();
 $('#bJump').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();jump()});

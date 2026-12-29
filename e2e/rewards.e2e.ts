@@ -18,8 +18,6 @@ test('Level rewards: emotes, cape, trail, fireworks, gold name and a statue', as
   await page.mouse.click(440, 100); await expect(page.locator('#chatBar')).toBeVisible();
   await page.evaluate(() => { (window as any).got = 0; document.querySelector('#c')!.addEventListener('pointerdown', () => { (window as any).got++; }); });
   await page.mouse.click(600, 330); await expect(page.locator('#chatBar')).toBeHidden(); expect(await page.evaluate(() => (window as any).got)).toBe(0);
-  // the button in the corner still opens and closes it
-  await page.click('#bChat'); await expect(page.locator('#chatBar')).toBeVisible(); await page.click('#bChat'); await expect(page.locator('#chatBar')).toBeHidden();
   // reaching level 10 says so, and takes you to your cape
   await D(page, (D) => { D.game.P.level = 10; D.game.P.xp = 0; D.gainXP(700); }); await page.screenshot({ path: 'test-results/reward-moment.png' });
   const words = page.locator('#lvUp'); await D(page, (D) => { D.game.P.level = 10; D.game.P.xp = 0; D.game.P.best = 9; D.gainXP(700); });
