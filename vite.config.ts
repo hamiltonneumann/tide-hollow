@@ -1,5 +1,5 @@
-import { readFileSync } from 'node:fs';
 import { createServer, defineConfig, type Plugin } from 'vite';
+import pkg from './package.json';
 
 /** Writes the ready-made worlds to dist/ready/, where the room server finds one to publish if the maker has no copy of it. */
 const readyWorlds = (): Plugin => ({
@@ -11,7 +11,7 @@ const readyWorlds = (): Plugin => ({
 });
 
 /** The version on the title screen is always the one in package.json. An open page compares it with the live one to know there's an update (verCheck in flow/flow.ts), so it can't be left behind. */
-const version = (): Plugin => ({ name: 'version', transformIndexHtml: (html) => html.replace(/(<div id="ver">)[^<]*/, `$1v${JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version}`) });
+const version = (): Plugin => ({ name: 'version', transformIndexHtml: (html) => html.replace(/(<div id="ver">)[^<]*/, `$1v${pkg.version}`) });
 
 // The game lives in client/ and builds to dist/, which the Cloudflare Worker serves as static assets
 // (see server/wrangler.jsonc).
