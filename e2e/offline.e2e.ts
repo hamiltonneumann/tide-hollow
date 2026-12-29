@@ -23,6 +23,7 @@ async function arrive(page: Page) {
     await expect(page.locator('.modal:visible')).toHaveCount(0, { timeout: 1000 });
   }).toPass({ timeout: 90_000 });
 }
+test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); }); // or the games keep running, and slow down every test after this one
 
 test('the host loses the connection, plays on, and everyone meets again', async ({ browser }) => {
   test.setTimeout(420_000);

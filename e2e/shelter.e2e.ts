@@ -11,6 +11,7 @@ const who = (p: Page) => D(p, (D) => [D.game.P.pet, ...(D.game.P.boarded || [])]
 const drawn = (p: Page) => D(p, (D) => D.shelter().map((g: any) => g?.sign || '-').join(' ') as string);
 const give = async (p: Page, pet: object | null) => { await D(p, (D, q) => { const P = D.game.P; P.pet = q; delete P.petHp; delete P.petDown; P.petGo = 9999; }, pet); };
 const holdDown = async (p: Page, sel: string) => { const b = (await p.locator(sel).boundingBox())!; await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await expect(p.locator(sel)).toBeHidden({ timeout: 30_000 }).catch(() => {}); await p.mouse.up(); };
+test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); }); // or the games keep running, and slow down every test after this one
 
 test('the animal shelter: built, five animals, and only one with you', async ({ browser }) => {
   test.setTimeout(900_000);
