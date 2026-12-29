@@ -127,7 +127,8 @@ export const runeLight = (r: Rune, x: number, y: number, z: number): void => sho
 
 /* ---------- solid bits: ice and rock ---------- */
 const BITS = 90, stoneM = new THREE.MeshToonMaterial({ color: 0xffffff }), stone = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1), stoneM, BITS);
-stoneM.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*.45;'); }; // a light of their own, or ice is grey at night stone.instanceMatrix.setUsage(THREE.DynamicDrawUsage); stone.setColorAt(0, new THREE.Color()); stone.count = 0; stone.frustumCulled = false; scene.add(stone);
+stoneM.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*.45;'); }; // a light of their own, or ice is grey at night
+stone.instanceMatrix.setUsage(THREE.DynamicDrawUsage); stone.setColorAt(0, new THREE.Color()); stone.count = 0; stone.frustumCulled = false; scene.add(stone);
 interface Bit { p: THREE.Vector3; v: THREE.Vector3; q: THREE.Quaternion; s: THREE.Vector3; c: THREE.Color; t: number; l: number; /** stands where it grew, rather than flying */ up: boolean }
 const bits: Bit[] = [], HUE: Record<string, THREE.Color[]> = { ice: ['#c9f3ff', '#8fdcff', '#5fb8f5'].map(c => new THREE.Color(c)), earth: ['#8a5f3c', '#a87a4e', '#6b4a32'].map(c => new THREE.Color(c)) }, hue = (r: Rune) => { const l = HUE[r] || HUE.earth; return l[Math.random() * l.length | 0]; };
 const UP = new THREE.Vector3(0, 1, 0), D = new THREE.Vector3(), M = new THREE.Matrix4(), S = new THREE.Vector3(), SPIN = new THREE.Quaternion(), AXIS = new THREE.Vector3(.6, .5, .62).normalize();

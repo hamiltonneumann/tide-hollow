@@ -28,7 +28,7 @@ import { bagOpen, equip, freeSlot, renderBag, takeItem, toggleBag } from '../ui/
 import { closeMap } from '../ui/islandmap';
 import { animChar, buildChar } from '../entities/character';
 import { dropChar, slimChar } from '../entities/slim';
-import { gainCoins } from '../entities/combat';
+import { gainCoins, ME } from '../entities/combat';
 import { launch } from '../entities/fireworks';
 import { puff, splash, toast } from '../entities/critters';
 import { resolve } from '../entities/player';
@@ -114,7 +114,7 @@ export function startRace(r: Race): void {
 }
 function lineUp(r: Race): void {
   const m = game.me!; R = r; startedIn = AREA.id + AREA.test; T = new Track(r.pts, r.loop); from = r.loop ? 0 : 7; total = r.loop ? T.len * r.laps : T.len - 1.5; clock = 0; count = 3.6; aground = lost = wait = 0; shown = '';
-  Object.assign(RACING, { on: true, hold: true, k: 1 }); if (game.P.eq) equip(null); closeMap(); if (bagOpen) toggleBag(false); document.documentElement.classList.add('racing'); document.documentElement.classList.toggle('sailing', r.kind === 'boat');
+  Object.assign(RACING, { on: true, hold: true, k: 1 }); if (game.P.eq) equip(null); ME.lockF = null; /* or you'd run the whole race facing them */ closeMap(); if (bagOpen) toggleBag(false); document.documentElement.classList.add('racing'); document.documentElement.classList.toggle('sailing', r.kind === 'boat');
   stage = new THREE.Group(); islandG.add(stage); fast = []; block = []; arrows = [];
   const lay = (s: number, off: number, g: THREE.Object3D, up = 0): Thing => { const p = T.at(s, off); g.position.set(p.x, surface(p.x, p.z) + up, p.z); g.rotation.y = p.yaw; stage!.add(g); return { s, off, x: p.x, z: p.z, yaw: p.yaw, g, hit: 0 }; };
   arches = [lay(from, 0, arch(wet() ? 11 : 6.4, wet() ? 5.4 : 3.6))]; if (!r.loop && Math.hypot(T.at(total).x - T.at(from).x, T.at(total).z - T.at(from).z) > 6) arches.push(lay(total, 0, arch(6.4, 3.6)));

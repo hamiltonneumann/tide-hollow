@@ -16,7 +16,7 @@ async function win(page: Page, name: string) {
   }).toPass({ timeout: 240_000 });
   await expect(page.locator('#mRace')).toContainText(name); await expect(page.locator('.rcSal')).toContainText('Speedy Sal'); await shot(page, name.split(' ')[0] + '-card' + await P(page, (P) => Object.keys(P.races || {}).length)); await page.locator('#rcGo').click();
   // the last bit of the countdown is enough: on GitHub's slowest machines a second in the game takes half a minute
-  await expect.poll(() => page.evaluate(() => { const r = (window as any).thRace; if (r.R && r.count > .6) r.count = .6; return !!r.R && r.clock > .2; }), { timeout: 300_000 }).toBe(true); await shot(page, name.split(' ')[0] + '-on');
+  await expect.poll(() => page.evaluate(() => { const r = (window as any).thRace; if (r.R && r.count > .6) r.count = .6; return !!r.R && r.clock > .2 && !(window as any).thDebug.ME.lockF; }), { timeout: 300_000 }).toBe(true); await shot(page, name.split(' ')[0] + '-on');
   await page.evaluate(() => { const r = (window as any).thRace, q = r.me, p = r.T.at(r.total + .5), m = (window as any).thDebug.game.me; q.s = r.total - .5; if (q.boat) { q.boat.x = p.x; q.boat.z = p.z; } else { m.pos.x = p.x; m.pos.z = p.z; } });
   await expect(page.locator('#rcEnd')).toBeVisible({ timeout: 300_000 }); await page.waitForTimeout(500); await shot(page, name.split(' ')[0] + '-won');
 }
@@ -41,6 +41,7 @@ test('a foot race: with a full bag, Sal keeps the prize', async ({ browser }) =>
   const { page, errors } = await player(browser, 'Runner'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page); await seasoned(page);
   await callTrip(page, 'e2eracefoot'); await landed(page, 'Samurai World'); await arrive(page);
   const bag = await P(page, (P) => { const was = P.inv.slice(); P.inv = P.inv.map((k: string | null) => k || 'fruit'); return was; }), card = page.locator('#mRace');
+  await D(page, (D) => { D.ME.lockF = D.foes[0]; const f = D.foes[0], m = D.game.me; f.pos.x = m.pos.x + 5; f.pos.z = m.pos.z; });
   await win(page, 'Sakura Village Dash'); await expect(card).toContainText('Speedy Sal is keeping your'); expect(await P(page, (P) => !!P.races.sakura.got)).toBe(false); await done(page);
   await D(page, (D, b) => { D.game.P.inv = b; }, bag); await win(page, 'Sakura Village Dash'); expect(await P(page, (P) => [P.inv.includes('katana'), P.races.sakura.got, P.life.footwins].join())).toBe('true,true,2'); await done(page); expect(errors).toEqual([]);
 });
