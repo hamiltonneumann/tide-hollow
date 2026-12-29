@@ -11,8 +11,8 @@ export const AGROUND = {
   /** Ramming: this much of its top speed, the stick pushed this far, and this square to the land (1 is head on). In a river you're
    *  always close to a bank, so there it has to be squarer. */
   fast: .8, push: .85, square: .72, squareRiver: .9,
-  /** The leap: so much of its speed is kept, and it goes up this fast, plus this much for every metre a second. */
-  keep: .78, up: 3, upBy: .32,
+  /** The leap: so much of its speed is kept, up to a limit, and it goes up this fast, plus this much for every metre a second. */
+  keep: .85, most: 7.5, up: 4.8, upBy: .22,
   /** A bank higher than this above the water is a wall: no leaping onto it. */
   wall: 1.9,
   /** A shove: how fast up, how far it goes (metres), and how far at most when that gets it into the water. */
@@ -31,7 +31,7 @@ export function rams(k: BoatKind, v: number, r: number, off: Way, push: number, 
   return v >= k.speed * AGROUND.fast && push >= AGROUND.push && Math.abs(turnTo(r, want)) < .6 && square >= (river ? AGROUND.squareRiver : AGROUND.square);
 }
 /** How fast a boat goes on and up as it leaps onto land. */
-export const leap = (v: number): { on: number; up: number } => ({ on: v * AGROUND.keep, up: AGROUND.up + v * AGROUND.upBy });
+export const leap = (v: number): { on: number; up: number } => ({ on: Math.min(AGROUND.most, v * AGROUND.keep), up: AGROUND.up + v * AGROUND.upBy });
 
 /** Which way along the bank, for a boat moving `go` (and a stick pushed towards `want`, if it is). */
 export function along(go: Way, off: Way, want: Way | null): Way {

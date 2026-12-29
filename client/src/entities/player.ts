@@ -11,7 +11,7 @@ import { solidsNear } from '../world/nearby';
 import { game } from '../core/state';
 import { scene } from '../render/scene';
 import { buildChar, setHeld, animChar, startAct } from './character';
-import { SWIM_MAX, shapeF, dockUV, dockW, DOCK_L, ROOM, onDock, bridgeY, groundY, isSwim, HALLR } from '../world/terrain';
+import { boatEdge, landY, SWIM_MAX, shapeF, dockUV, dockW, DOCK_L, ROOM, onDock, bridgeY, groundY, isSwim, HALLR } from '../world/terrain';
 import { lerp, clamp, $ } from '../core/util';
 import { MOOR, onDeck, shipY } from '../world/moor';
 import { samTarget } from '../world/voyage';
@@ -48,7 +48,7 @@ import { levelStay } from '../ui/levelup';
 import { dropChar, slimChar } from './slim';
 import { poleOf } from '../core/fish';
 import { pace, RUN, SWIM } from '../core/pace';
-import { boatNear, getIn, getOut, rideAct, rideLabel, rideMe, riding } from '../area/boats';
+import { boatJump, boatNear, getIn, rideAct, rideLabel, rideMe, riding } from '../area/boats';
 import { justTalked, resting } from '../core/rest';
 import { talkVillager, villagerNear } from '../town/villagers';
 import { keeperLabel, keeperNear, noBanker, serve } from '../town/village';
@@ -61,18 +61,21 @@ import { digHere, digLabel, digNear } from './fetch';
 /* the world is a grid of 1 m cells: trees take a cell, a house takes 4 by 4 */
 export const cellC=(v: number)=>Math.floor(v)+.5,HOUSE_CELLS=4;
 export function makeMe(){if(wearBlades())sendLook();if(game.me)dropChar(game.me.c);const c=slimChar(buildChar(game.P.app,game.P.username||' '));setHeld(c,game.P.eq);scene.add(c.g);game.me={c,pos:game.me?game.me.pos:new THREE.Vector3(),yaw:game.me?game.me.yaw:0,jy:0,vy:0,land:0};c.g.position.copy(game.me.pos);c.g.rotation.y=game.me.yaw;if(!game.P.username&&c.tag)c.tag.visible=false}
-// how far out you can go: the usual swim limit, stretched around the dock so you can walk to its end and hop off into the water
-export function swimLimit(x: number,z: number){const R=SWIM_MAX*shapeF(Math.atan2(z,x)),d=dockUV(x,z);if(d&&d.u>0&&Math.abs(d.v)<5){const f=dockW(DOCK_L+2.2,d.v);return Math.max(R,Math.hypot(f.x,f.z))}for(const b of game.bridges){if(!b.pier)continue;/* and round a fishing dock */const dx=x-b.x,dz=z-b.z,u=dx*b.c-dz*b.s,v=dx*b.s+dz*b.c;if(u>-b.L/2&&Math.abs(v)<5){const e=b.L/2+2.2;return Math.max(R,Math.hypot(b.x+e*b.c+v*b.s,b.z-e*b.s+v*b.c))}}return R}
+/** How far out you can swim: as far as the boats go (hamilton 2026-12-29). What stops you is running out of energy. */
+export const swimLimit=()=>boatEdge()-2;
+// how far out Thomas goes: a few metres past the sand, stretched around the dock
+export function shoreLimit(x: number,z: number){const R=SWIM_MAX*shapeF(Math.atan2(z,x)),d=dockUV(x,z);if(d&&d.u>0&&Math.abs(d.v)<5){const f=dockW(DOCK_L+2.2,d.v);return Math.max(R,Math.hypot(f.x,f.z))}for(const b of game.bridges){if(!b.pier)continue;/* and round a fishing dock */const dx=x-b.x,dz=z-b.z,u=dx*b.c-dz*b.s,v=dx*b.s+dz*b.c;if(u>-b.L/2&&Math.abs(v)<5){const e=b.L/2+2.2;return Math.max(R,Math.hypot(b.x+e*b.c+v*b.s,b.z-e*b.s+v*b.c))}}return R}
 /* an area ends at its edge, except around the ship's dock, which can run out past it: there, whichever is nearer holds you */
-function areaBounds(x: number,z: number): number[]{const E=areaEdge(),ax=clamp(x,-E,E),az=clamp(z,-E,E),L=AREA.land;if(!L||(ax===x&&az===z))return[ax,az];const dx=x-L.x,dz=z-L.z,u=clamp(dx*L.c-dz*L.s,-2,BERTH+4),v=clamp(dx*L.s+dz*L.c,-8,8),bx=L.x+u*L.c+v*L.s,bz=L.z-u*L.s+v*L.c;
+function areaBounds(x: number,z: number): number[]{const E=areaEdge();
+ if(AREA.doc?.sea&&Math.max(Math.abs(x),Math.abs(z))>E){/* past the edge there's only sea: swim out as far as the boats go, but not into the side of a hill */const m=game.me!.pos,F=boatEdge()-2;if(waterAt(x,z)-landY(x,z)>.55)return[clamp(x,-F,F),clamp(z,-F,F)];if(Math.max(Math.abs(m.x),Math.abs(m.z))>E+1)return[m.x,m.z]}
+ const ax=clamp(x,-E,E),az=clamp(z,-E,E),L=AREA.land;if(!L||(ax===x&&az===z))return[ax,az];const dx=x-L.x,dz=z-L.z,u=clamp(dx*L.c-dz*L.s,-2,BERTH+4),v=clamp(dx*L.s+dz*L.c,-8,8),bx=L.x+u*L.c+v*L.s,bz=L.z-u*L.s+v*L.c;
  return Math.hypot(bx-x,bz-z)<Math.hypot(ax-x,az-z)?[bx,bz]:[ax,az]}
-export function edge(x: number,z: number){if(x>ROOM.x-100)return[x,z];if(AREA.on)return areaBounds(x,z);if(onDock(x,z)||shipY(x,z)!=null||bridgeY(x,z)!=null)return[x,z];const d=Math.hypot(x,z),R=swimLimit(x,z);if(d<=R)return[x,z];return[x*R/d,z*R/d]}
-// Swimming: past the sand you can swim a short way out (about 5 m) before the soft edge holds you back
+export function edge(x: number,z: number){if(x>ROOM.x-100)return[x,z];if(AREA.on)return areaBounds(x,z);if(onDock(x,z)||shipY(x,z)!=null||bridgeY(x,z)!=null)return[x,z];const d=Math.hypot(x,z),R=swimLimit();if(d<=R)return[x,z];return[x*R/d,z*R/d]}
 
 export function baseY(o: any,dt: number){if(o.hang!=null){o.by=Math.min(o.hang,o.by+dt*7);if(o.by>=o.hang){o.hang=null;o.c.air=-1;o.land=.18}o.up=true;return o.by}
  const sw=o.c.swim,ty=sw?(AREA.on?waterAt(o.pos.x,o.pos.z):-.45)-.85*o.c.h+.1-(o.sink||0)+Math.sin(game.T*3+o.c.h*9)*.04:AREA.on?holdY(o,o.pos.x,o.pos.z,o.net?PULL:undefined):groundY(o.pos.x,o.pos.z);if(AREA.on)o.up=!sw&&ty-footing(o.pos.x,o.pos.z)>.12;else o.up=false;o.by=o.by===undefined?ty:lerp(o.by,ty,Math.min(1,dt*(sw?6:ty>o.by?16:12)));return o.by}
 // First jump is a kick; jump again in the air for a double jump that flips
-export function jump(){if(!game.me||game.me.hang!=null||game.mode!=='play'||game.me.c.swim||ME.wrap>0||game.P.eq==='camera'||game.hall||missionOn())return;if(riding()){getOut();return}if(game.me.sit){standUp();return}if(game.mapOpen){closeMap();return}if(tooTired())return;/* exhausted: no jumping either */
+export function jump(){if(!game.me||game.me.hang!=null||game.mode!=='play'||game.me.c.swim||ME.wrap>0||game.P.eq==='camera'||game.hall||missionOn())return;if(riding()){boatJump();return}if(game.me.sit){standUp();return}if(game.mapOpen){closeMap();return}if(tooTired())return;/* exhausted: no jumping either */
  if(game.me.cl){/* pushing off the wall: out and away, not up */const me=game.me;me.cl=false;me.regrab=.5;me.vy=4.5;me.jy=Math.max(me.jy,.001);me.dbl=true;me.wx=-me.wallX!*6;me.wz=-me.wallZ!*6;me.c.air=0;me.c.jst='flip';NET.fx(1,1);return}
  if(AREA.on&&!(game.me.jy>0)&&(game.me.slide||!game.me.up&&wall(game.me.pos.x,game.me.pos.z)))return;/* no footing on a steep slope: this is what let players hop up mountains (hamilton) */
  if(game.me.jy>0){if(game.me.dbl)return;game.me.dbl=true;game.me.vy=8.2;game.me.c.air=0;game.me.c.jst='flip';NET.fx(1,1);return}
@@ -102,7 +105,7 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
  const sp=(M0.c.swim?SWIM.speed*fast:len>0?RUN.top*Math.min(M0.runK,len*fast)/len:0)*moveScale()*(RACING.on?RACING.k:1);{/* ease into and out of a run instead of starting at full speed */const ka=1-Math.exp(-dt*(len>.15?11:14));game.me!.wx=lerp(game.me!.wx||0,mx*sp,ka);game.me!.wz=lerp(game.me!.wz||0,mz*sp,ka)}let sx=game.me!.wx*dt,sz=game.me!.wz*dt;
  if(game.P.eq==='camera'){if(game.me!.c.camT>1.2){const k=game.touchMode?.4:1;/* gentler on phones */game.me!.yaw-=mx*dt*1.5*k;view.camPitch=clamp(view.camPitch-mz*dt*k,-.55,.5)}sx=sz=0;len=0;game.me!.wx=game.me!.wz=0}// camera out: you stand still; the stick pans and tilts
  // soft shoreline: walking outward slows down over the last stretch of sand, so you glide along the edge instead of hitting a wall
- {const x=game.me!.pos.x,z=game.me!.pos.z,d=Math.hypot(x,z);if(!game.indoor&&!AREA.on&&d>1&&!onDock(x+sx,z+sz)&&shipY(x+sx,z+sz)==null&&shipY(x,z)==null&&bridgeY(x+sx,z+sz)==null&&bridgeY(x,z)==null){const Re=swimLimit(x,z),soft=2.2,ux=x/d,uz=z/d,out=sx*ux+sz*uz;
+ {const x=game.me!.pos.x,z=game.me!.pos.z,d=Math.hypot(x,z);if(!game.indoor&&!AREA.on&&d>1&&!onDock(x+sx,z+sz)&&shipY(x+sx,z+sz)==null&&shipY(x,z)==null&&bridgeY(x+sx,z+sz)==null&&bridgeY(x,z)==null){const Re=swimLimit(),soft=2.2,ux=x/d,uz=z/d,out=sx*ux+sz*uz;
   if(out>0&&d>Re-soft){let k=clamp((Re-d)/soft,0,1);k=k*k*(3-2*k);sx-=ux*out*(1-k);sz-=uz*out*(1-k)}}}
  let nx=game.me!.pos.x+sx,nz=game.me!.pos.z+sz;{const m=game.me!;[nx,nz]=AREA.on&&(m.jy>0||m.vy>0||m.up)?resolveHigh(nx,nz,.42,(m.by??m.pos.y)+Math.max(0,m.jy),m.jy>0):resolve(nx,nz,.42);if(onDeck(m.pos.x,m.pos.z))[nx,nz]=MOOR.inside(nx,nz);/* the ship is out: there's nothing to step onto */else if(MOOR.away&&shipY(nx,nz)!=null&&shipY(m.pos.x,m.pos.z)==null&&!onDock(nx,nz)){nx=m.pos.x;nz=m.pos.z}}
  [nx,nz]=edge(nx,nz);if(game.indoor)[nx,nz]=roomClamp(nx,nz);else if(AREA.on){const me=game.me!,was=!!me.cl;[nx,nz]=climb(me,nx,nz,dt,len>.15&&!game.mapOpen,!tooTired()&&!ME.aiming&&game.P.eq!=='camera');/* hills, cliffs, steps and ledges */if(me.cl)climbCost(dt,!!me.clM);if(was!==!!me.cl){me.c.climb=!!me.cl;NET.fx(14,me.cl?1:0);if(me.cl){me.wx=me.wz=0;me.c.air=-1;me.c.act=null;stopEmote()}}me.c.climbM=!!me.clM}
