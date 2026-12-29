@@ -263,7 +263,7 @@ function bossPose(f: Foe, dt: number, walk: number, w: number, h: number, id: st
   }
   if (b.k === 'lantern') {
     const br = is('breath'), bite = is('bite'), coil = is('coil'), wild = 1 + lost * .25; n.b.position.set(sin(t * .9) * .15 * (1 - k), (1.75 + sin(t * 1.8 * wild) * .14 + W * .3 - K * .5 * (bite + coil)) * (1 - k) + k * .62 + sin(k * PI) * .4 + up * 9 - squat * .5 - stuck * .7, .6 - W * .4 + K * (.8 * bite + 1 * coil));
-    set('b', (-W * .3 + K * .16) * (1 - k) + k * .1 - hurt * .1, sin(t * .8) * .12 * (1 - k) + k * 2.35, sin(t * 1.3) * .06 + k * .18 + stuck * sin(t * 26) * .1); set('jaw', .12 + Math.max(0, sin(t * 2)) * .08 + W * .3 + K * .55 + k * .3); if (stuck && Math.random() < dt * 20) puff(f.pos.x, f.pos.z, '#ff8a3c', 2);
+    set('b', (-W * .3 + K * .16) * (1 - k) + k * .1 - hurt * .1, sin(t * .8) * .12 * (1 - k) + k * 2.85, sin(t * 1.3) * .06 + k * .18 + stuck * sin(t * 26) * .1); set('jaw', .12 + Math.max(0, sin(t * 2)) * .08 + W * .3 + K * .55 + k * .3); if (stuck && Math.random() < dt * 20) puff(f.pos.x, f.pos.z, '#ff8a3c', 2);
     const fl = br && at > .6 && at < 1.4 ? Math.min(1, (at - .6) / .15, (1.4 - at) / .15) * (1 + sin(t * 40) * .08) : 0; n.flame.visible = fl > .02; n.flame.scale.setScalar(Math.max(.01, fl * 1.25)); set('flame', .35);
     for (let i = 0; i < 5; i++) { const u = i + 1, q = n['q' + i], y = n.b.position.y; q.position.set(sin(u * .9 - t * 1.6 * wild) * .22 * Math.sqrt(u) + (coil ? sin(u * 1.3) * W * .5 : 0), Math.max(.55, y * (1 - u * .03) + sin(u * 1.2 - t * 2 * wild) * .22) * (1 - k) + k * .55, n.b.position.z - .25 - u * .74); set('q' + i, cos(u * 1.2 - t * 2 * wild) * .22, cos(u * .9 - t * 1.6 * wild) * .25, 0); } if (b.off === ALL_OFF) n.q0.visible = false; else n.q0.visible = true; return;
   }

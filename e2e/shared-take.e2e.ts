@@ -44,3 +44,20 @@ test('two players: one frees the other from Klonk\'s fist, and both see Duchess 
   const stuck = step(B.page, `const p = D.pits.find((p) => p.f === D.foes[1]), m = D.game.me; m.pos.x = p.x; m.pos.z = p.z; return D.foes[1].b.slip > 0;`, 600_000); await makes(1, 'dive', false, 'F.b.slip > 0'); await stuck;
   expect(A.errors).toEqual([]); expect(B.errors).toEqual([]);
 });
+
+test('two players: one frees the other from the Lantern Dragon\'s coil, and both see Queen Mark Two\'s wires and broken legs', async ({ browser }) => {
+  test.setTimeout(1_800_000);
+  const A = await player(browser, 'Hosto'), B = await player(browser, 'Guesto'), long = 150_000; await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
+  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.click('#bGo'); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
+  await publish('e2eyard4', { ...yard, name: 'Fourth Yard', foes: [{ ...yard.foes[0], i: 'lant0001', k: 'lantern', hp: 950 }, { ...yard.foes[1], i: 'mark0001', k: 'marktwo', hp: 1100 }] }); await stand(A.page, 'deck'); await stand(B.page, 'deck'); await callTrip(A.page, 'e2eyard4'); await expect(B.page.locator('#sailBar')).toBeVisible(); await A.page.click('#sailGo'); await landed(A.page, 'Fourth Yard'); await landed(B.page, 'Fourth Yard');
+  await hold(A.page, 'sword'); await hold(B.page, 'dual'); const pits = (p: Page) => D(p, (D) => D.pits.map((q: any) => q.id + ':' + q.x.toFixed(1)).sort().join()); await expect.poll(() => D(A.page, (D) => D.pits.length)).toBe(8); expect(await pits(A.page)).toBe(await pits(B.page));
+  await D(A.page, (D) => { D.game.me.pos.x = 10; D.game.me.pos.z = 26; });
+  const held = step(B.page, near(0, 4) + `return ME.wrap > 0;`, 600_000);
+  await step(A.page, `const F = D.foes[0], b = D.game.bots[0]; if (!F.c.act && !(F.b.slip > 0) && D.wraps.size === 0) { F.st = 'fight'; F.who = b.id; F.cd = 3; D.ev('ba', F, ['coil', b.pos.x, b.pos.z]); } return D.wraps.size > 0;`, 600_000); await held;
+  for (const p of [A.page, B.page]) await step(p, `if (D.ME.wrap > 0) D.ME.wrap = 60; for (const w of D.wraps.values()) w.t = 60; D.foes[0].stun = 8; return true;`);
+  await step(A.page, `const [id] = [...D.wraps.keys()], b = D.game.bots.find(b => b.id === id), m = D.game.me; if (!b) return D.wraps.size === 0; D.foes[0].stun = 2; D.ME.en = 100; D.ME.stun = 0; if (D.ME.wrap > 0) D.ME.wrap = .01; m.pos.x = b.pos.x + 1.2; m.pos.z = b.pos.z; m.yaw = -Math.PI / 2; if (!m.c.act) D.swordAttack(); return false;`, long);
+  await expect.poll(() => D(B.page, (D) => D.ME.wrap)).toBe(0); await D(A.page, (D) => { D.game.me.pos.x = 0; D.game.me.pos.z = 0; });
+  // the guest takes her legs off, and she's down for both
+  await step(B.page, near(1, 2.8) + `f.stun = 1; if (!m.c.act) D.swordAttack(); return f.b.open > 0;`, long); await expect.poll(() => D(A.page, (D) => [D.foes[1].b.off, D.foes[1].b.open > 0].join()), { intervals: [50] }).toBe('15,true');
+  expect(A.errors).toEqual([]); expect(B.errors).toEqual([]);
+});

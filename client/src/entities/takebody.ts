@@ -109,7 +109,7 @@ export function marktwo(): THREE.Group {
   [-1, 1].forEach((e, s) => { for (let i = 0; i < 4; i++) {
     const j = s * 4 + i, p = G(b, e * .5, .1, .5 - i * .28, 'L' + j), k = G(p, 0, 0, 0, 'K' + j), q = i === 0 || i === 3 ? 1.12 : 1; p.rotation.y = -e * [.85, .3, -.25, -.75][i]; ball(k, Y, 0, 0, 0, .17); limb(k, C, [0, 0, 0], [e * .95 * q, .95, 0], .11, .1);
     const n = G(k, e * .95 * q, .95, 0, 'N' + j); shape(n, Y, new THREE.CylinderGeometry(.2, .2, .2, 16), 0, 0, 0, PI / 2); limb(n, D, [0, 0, 0], [e * .75 * q, -1, 0], .13, .12); limb(n, C, [e * .75 * q, -1, 0], [e * .95 * q, -2.35, 0], .07, .06); cone(n, Y, e * .96 * q, -2.42, 0, .13, .3, 10).rotation.x = PI; } });
-  const soft = G(ab, 0, -.5, .25, 'soft'); ball(soft, PINK, 0, 0, 0, .62, .3, .62); for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2; ball(soft, PINK, sin(a) * .56, .02, cos(a) * .56, .14, .22, .14); }
+  const soft = G(ab, 0, -.62, .3, 'soft'); ball(soft, PINK, 0, 0, 0, .76, .46, .76); for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2; ball(soft, PINK, sin(a) * .56, .02, cos(a) * .56, .14, .22, .14); }
   const beam = G(b, 0, .24, 1.2, 'beam'), m = cyl(beam, '#ff5b4a', 0, -.62, 3.5, .07, .1, 7.1, false); m.material = glow('#ff5b4a'); m.rotation.x = PI / 2 + .17; return g;
 }
 
@@ -129,7 +129,8 @@ export function lantern(): THREE.Group {
     if (i === 4) for (let k = -1; k <= 1; k++) { const q = cone(s, k ? O : Y, k * .16, .05, -.85, .15, .85, 8); q.rotation.x = -PI / 2; q.rotation.z = -k * .45; }
   }
   const fl = G(b, 0, -.3, 1.3, 'flame'); [['#ff7a2e', .52, 1.5], ['#ffb43c', .36, 1.9], ['#fff0a8', .2, 2.2]].forEach(([c, r, h], i) => { const q = cone(fl, '#fff', 0, -i * .01, (h as number) / 2 + i * .02, r as number, h as number, 14, false); q.material = glow(c as string); q.rotation.x = -PI / 2; });
-  const soft = G(b, 0, -.06, -.66, 'soft'); ball(soft, PINK, 0, 0, 0, .46, .42, .3); return g;
+  for (const [x, y, z, r, c] of [[0, -.05, 1.75, .5, '#ff7a2e'], [.26, .12, 1.95, .3, '#ffb43c'], [-.28, -.1, 2, .32, '#ffb43c'], [0, .02, 2.15, .3, '#fff0a8']] as [number, number, number, number, string][]) ball(fl, glow(c), x, y, z, r, r, r, false);
+  const soft = G(b, 0, 0, -.72, 'soft'); ball(soft, PINK, 0, 0, 0, .6, .54, .36); return g;
 }
 
 /** Old Inkbeard: his head on b with the hat, and round him the tentacles u0 to u3, each a chain of six joints (u0_0 to u0_5) that curls towards whoever is in front. */
