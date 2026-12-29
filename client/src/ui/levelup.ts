@@ -19,20 +19,23 @@ import { toast } from '../entities/critters';
 import { riding } from '../area/boats';
 import { openTraits, spFree } from './traits';
 import { openRewards, REWARD_PIC } from './rewards';
-import { ICON, PADLOCK, WORLD_ICON } from './icons';
+import { ICON, PADLOCK, WORLD_ICON, stripeIcon } from './icons';
 import { levelPlaces } from '../town/unlocks';
 import { places } from '../area/explore';
 import { worldsOpened } from '../core/worldlocks';
 import { levelWares } from '../core/homewares';
+import { levelStripes, STRIPES } from '../core/stripes';
 import type { Reward } from '../core/rewards';
 
 /** One thing a level opens: its picture, and a line on what to do with it or what it still waits for. */
 export interface Unlock { n: string; pic: string; d: string; shut?: boolean }
-/** Everything going from one level to another opens besides the level rewards. Anything new that a level opens gets its line here, and shows up by itself. */
-export const opensBetween = (from: number, to: number): Unlock[] => [
+/** best: the highest level you'd had before.
+ *  Everything going from one level to another opens besides the level rewards. Anything new that a level opens gets its line here, and shows up by itself. */
+export const opensBetween = (from: number, to: number, best = from): Unlock[] => [
   ...levelPlaces(from, to).map(p => ({ n: p.n, pic: p.p === 'bank' || p.p === 'shelter' ? ICON[p.p] : ICON.house, d: p.wait ? `Needs ${p.wait}` : 'You can build it now', shut: !!p.wait })),
   ...worldsOpened(places(), from, to).map(w => ({ n: w.name, pic: WORLD_ICON[w.k || ''] || ICON.map, d: 'Sam can sail you there now' })),
   ...levelWares(from, to).map(w => ({ n: w.n, pic: ICON.house, d: 'You can decorate with it now' })),
+  ...levelStripes(Math.max(from, best), to).map(k => ({ n: STRIPES[k].n + ' stripes', pic: stripeIcon(STRIPES[k].c), d: 'New colors for your outfit' })), // yours for good, so only the first time you get there
 ];
 /** Seconds you have to be standing free before it starts, how long it waits for you to stop walking, and how long before it can be tapped away. */
 const CALM = .5, PATIENT = 3, LEAST = .7;

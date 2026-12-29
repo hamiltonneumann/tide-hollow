@@ -25,7 +25,7 @@ export function restockIn(t: Date): string { const m = Math.max(1, Math.ceil((+n
 /** How many of something each player can buy at one store in a day. Infinity: clothes, which you only ever need once, and keys, or somebody could be left at a locked door. */
 export function perDay(k: string, p: number, dish = false): number {
   if (/^[ow]:/.test(k) || keyId(k)) return Infinity; if (dish) return p <= 9 ? 5 : p <= 20 ? 3 : 1;
-  return isPack(k) || WEAPONS.includes(k) || poleOf(k) ? 1 : k === 'fruit' ? 5 : 3;
+  return k.startsWith('d:') /* color stripes (core/stripes.ts) */ || isPack(k) || WEAPONS.includes(k) || poleOf(k) ? 1 : k === 'fruit' ? 5 : 3;
 }
 const today = (s: Stock | null | undefined, t: Date): Stock => s && s.d === stockDay(t) && s.got ? s : { d: stockDay(t), got: {} };
 export const boughtOf = (s: Stock | null | undefined, store: string, k: string, t: Date): number => today(s, t).got[store]?.[k] || 0;
