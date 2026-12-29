@@ -1,4 +1,5 @@
 // The bank: nothing without a town hall, from New Constructions to the island, through its door, and your lifetime totals at the counter.
+import { findSpot, pick, takeOut } from './permit';
 import { test, expect } from '@playwright/test';
 import { folkId } from '../client/src/core/villagers';
 
@@ -17,18 +18,15 @@ test('the bank: built, walked into, and it knows what you have done', async ({ p
   // no town hall yet: the server won't have it
   await send({ t: 'npc_home', npc: 'bank', x: 6, z: 6, rot: 0 }); await page.waitForTimeout(800); expect(await game((g) => !!g.npcHouses.bank)).toBe(false);
   await send({ t: 'thomas_th' }); await send({ t: 'townhall', x: -6, z: -6 }); await expect.poll(() => game((g) => !!g.townhall)).toBe(true);
-  // from New Constructions into your pockets, for a level 8 with four villagers (e2e/unlocks.e2e.ts has the locks). Then it's a new island again
+  // from the construction permit's list, for a level 8 with four villagers (e2e/unlocks.e2e.ts has the locks). Then it's a new island again
   const guests = ['a', 'b', 'c', 'd'].map((k) => folkId('somewhere', k)); for (const g of guests) await send({ t: 'folk', op: 'join', v: { id: g, name: 'Guest', app: {}, s: 1 } }); await expect.poll(() => game((g) => Object.keys(g.civic.folk || {}).length)).toBe(4); await game((g) => { g.P.level = 9; });
-  await page.evaluate(() => { document.getElementById('twNew')!.click(); document.getElementById('mTown')!.classList.remove('hide'); });
-  await page.locator('[data-pick="bank"]').click(); await page.locator('[data-take="bank"]').click(); expect(await game((g) => g.P.inv.includes('bank'))).toBe(true); await page.screenshot({ path: 'test-results/bank-constructions.png' });
+  await takeOut(page, 'pcons'); await page.screenshot({ path: 'test-results/bank-constructions.png' }); await pick(page, 'bank'); await expect.poll(() => game((g) => g.hp?.kind)).toBe('bank');
   await game((g) => { g.P.level = 1; }); for (const g of guests) await send({ t: 'folk', op: 'leave', id: g }); await expect.poll(() => game((g) => Object.keys(g.civic.folk || {}).length)).toBe(0);
-  await page.locator('#mTown [data-close]').click();
-  // held, moved to a free spot, turned once, and built
-  await page.keyboard.press('Digit' + (1 + await game((g) => g.P.inv.indexOf('bank')))); await expect.poll(() => game((g) => g.hp?.kind)).toBe('bank');
-  await page.evaluate(async () => { const g = (window as any).thDebug.game, frame = () => new Promise(r => requestAnimationFrame(r)); for (let r = 6; r < 24; r += 3) for (let a = 0; a < 6.3; a += 6.3 / (r * 2 + 1)) { g.hp.tx = Math.cos(a) * r; g.hp.tz = Math.sin(a) * r; await frame(); await frame(); if (g.hp.ok) return; } });
+  // moved to a free spot, turned once, and built
+  await findSpot(page);
   await page.locator('#bRot').click(); await expect.poll(() => game((g) => g.hp.ok)).toBe(true);
   await page.keyboard.press('KeyE'); await expect(page.locator('#mHouse')).toContainText('Build the bank here?'); await page.locator('#hsYes').click();
-  await expect.poll(() => game((g) => !!g.npcHouses.bank + ',' + g.P.inv.includes('bank'))).toBe('true,false');
+  await expect.poll(() => game((g) => !!g.npcHouses.bank + ',' + g.P.inv.includes('pcons') + ',' + g.P.eq)).toBe('true,true,pcons');
   const at = await game((g) => { const h = g.npcHouses.bank; return [h.x, h.z, h.rot]; }), front = (out: number) => page.evaluate(([x, z, r, o]) => { const m = (window as any).thDebug.game.me; m.pos.set(x + Math.sin(r) * o, m.pos.y, z + Math.cos(r) * o); }, [...at, out]);
   expect(at[2]).toBeCloseTo(Math.PI / 2, 1);
   await game((g) => { g.P.eq = null; }); await front(5.5); await page.waitForTimeout(1500); await page.screenshot({ path: 'test-results/bank-outside.png' });

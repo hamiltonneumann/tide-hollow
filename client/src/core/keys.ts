@@ -11,6 +11,7 @@ import { inTalk } from '../camera/talkcam';
 import { missionOn, talkThomas } from '../entities/thomas';
 import { gW } from './screen';
 import { PLACE_WALK, pmOn, pmDown, pm, pmUp } from '../world/permits';
+import { closeList } from '../ui/buildlist';
 import { sticks } from './input';
 import { mapTapAt } from '../ui/islandmap';
 import { $ } from './util';
@@ -22,6 +23,7 @@ export const keys: Record<string, boolean>={};
 game.touchMode=false;
 if(matchMedia('(pointer:coarse)').matches)document.documentElement.classList.add('touch');
 addEventListener('keydown',e=>{if((e.target as HTMLElement).tagName==='INPUT'||(e.target as HTMLElement).tagName==='TEXTAREA')return;keys[e.code]=true;if(game.mode!=='play'||game.paused)return;
+ if(e.code==='Escape'&&game.list){closeList();return}
  if(e.code==='Escape'&&game.placing){equip(null);return}
  if(e.code==='KeyR'&&canRot()){rotateBuild();return}
  if(e.code==='KeyI'){toggleBag();return}if(e.code==='KeyT'){toggleEmotes();return}if(e.code==='KeyQ'){equip(null);return}
@@ -37,6 +39,7 @@ export function tap(_fromTouch?: boolean){doAction()}
 /* a tap or click is always the action, right away; jumping is only Space or the jump button */
 cv.addEventListener('pointerdown',e=>{if(game.mode!=='play')return;
  if(missionOn()){if(e.pointerType!=='mouse'){game.touchMode=true;document.documentElement.classList.add('touch')}if(e.pointerType!=='mouse'||e.button===0)talkThomas();return}/* tutorial talk: any tap turns the page */
+ if(e.pointerType==='mouse'&&e.button===2&&(game.hp||pmOn())){if(camDragOk(true)){CAMD={id:e.pointerId,x0:e.clientX,y0:e.clientY,lx:e.clientX,ly:e.clientY,drag:true,defer:false,t:performance.now(),sw:false};try{cv.setPointerCapture(e.pointerId)}catch(x){}}return}/* building with a mouse: the right button still turns the camera */
  if(game.hp&&!game.paused&&!(e.pointerType!=='mouse'&&gp(e).x<gW()*PLACE_WALK&&!sticks.L)){try{cv.setPointerCapture(e.pointerId)}catch(x){}hpDown(e);return}/* placing: only a narrow strip on the far left walks you *//* placing a house: the screen moves the plot */
  if(pmOn()&&pmDown(e))return;/* path maker: taps lay or lift tiles */
  if(e.pointerType==='mouse'){if(e.button===2&&camDragOk()){CAMD={id:e.pointerId,x0:e.clientX,y0:e.clientY,lx:e.clientX,ly:e.clientY,drag:true,defer:false,t:performance.now(),sw:false};try{cv.setPointerCapture(e.pointerId)}catch(x){}return}/* desktop: hold the right button and drag to turn the camera */if(e.button===0&&!mapTapAt(gp(e))){if(pickFoe(gp(e).x,gp(e).y))return;/* clicked a stranger: lock on (or let go) */const n=npcAt(gp(e));if(n){n.talk();return}/* clicked an islander close by: chat */PRESS.on=true;PRESS.id=e.pointerId;PRESS.x=e.clientX;PRESS.y=e.clientY;tap()}return}
@@ -52,10 +55,10 @@ cv.addEventListener('pointerdown',e=>{if(game.mode!=='play')return;
 /** A finger (or the right mouse button) turning the camera. */
 let CAMD: null|{id:number,x0:number,y0:number,lx:number,ly:number,drag:boolean,defer:boolean,t:number,sw:boolean}=null;
 /** Outdoors, walking about, with no bow, raised camera, seat, map, lock-on or placing in charge of the view. */
-function camDragOk(){const me=game.me;return !!me&&game.mode==='play'&&!game.indoor&&!me.sit&&!game.mapOpen&&!game.hp&&!game.placing&&!pmOn()&&!view.lock&&game.P.eq!=='bow'&&game.P.eq!=='camera'&&!game.hall&&!missionOn()&&!inTalk()}
+function camDragOk(mouse=false){const me=game.me;return !!me&&game.mode==='play'&&!game.indoor&&!me.sit&&!game.mapOpen&&(mouse||!game.hp&&!game.placing&&!pmOn())&&!view.lock&&game.P.eq!=='bow'&&game.P.eq!=='camera'&&!game.hall&&!missionOn()&&!inTalk()}
 cv.addEventListener('pointermove',e=>{const d=CAMD;if(!d||d.id!==e.pointerId)return;const dx=e.clientX-d.lx,dy=e.clientY-d.ly;d.lx=e.clientX;d.ly=e.clientY;
  if(!d.drag){if(Math.hypot(e.clientX-d.x0,e.clientY-d.y0)<14)return;d.drag=true;if(d.sw&&!ME.guarded){ME.pend=false;ME.hold=false}}/* turned into a look before the guard came up: no swing, no guard */
- if(!camDragOk())return;let rx=dx,ry=dy;if(game.ROT){rx=dy;ry=-dx}/* the game turns itself sideways on a portrait screen */
+ if(!camDragOk(e.pointerType==='mouse'))return;let rx=dx,ry=dy;if(game.ROT){rx=dy;ry=-dx}/* the game turns itself sideways on a portrait screen */
  const s=((game.P.set&&+game.P.set.aim)||1)*.0055;view.yaw=Math.atan2(Math.sin(view.yaw+rx*s),Math.cos(view.yaw+rx*s));view.tilt=Math.max(-.5,Math.min(.6,view.tilt+ry*s*.8));view.dragT=performance.now()});
 export const tapStart: Record<number, any>={};
 cv.addEventListener('pointermove',e=>{const st=sticks.L;if(!st||st.id!==e.pointerId)return;const g=gp(e);let dx=g.x-st.x0,dy=g.y-st.y0;const d=Math.hypot(dx,dy);if(d>50){dx*=50/d;dy*=50/d}st.dx=dx;st.dy=dy;($('#stickL').firstChild as HTMLElement).style.transform=`translate(${dx}px,${dy}px)`});

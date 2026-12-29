@@ -5,6 +5,7 @@ import { SPH, tm, mesh } from '../render/materials';
 import { FB, FC, fPut, fCanvas } from '../render/furniture';
 import { swordMesh, greatswordMesh } from '../entities/sword';
 import type { Prop } from './props';
+import { leanTo } from './shopprops';
 
 /** The helpers props.ts shares with the packs. */
 export interface Kit {
@@ -36,7 +37,7 @@ export function packProps({ shade, cone, lump, sphere, row, lit, flames, flicker
   const front = (c: string, name: string, swing: boolean) => {
     const q = G(), d = shade(c, .8); fPut(q, FB(6.2, .3, 5.6), WOOD, 0, .15, .5); fPut(q, FB(5.6, 3, 3.6), c, 0, 1.8, -.4); fPut(q, FB(5.9, 4.3, .2), shade(c, 1.08), 0, 2.45, 1.45);
     for (let i = 0; i < 8; i++) fPut(q, FB(5.92, .03, .22), d, 0, .75 + i * .5, 1.46, { cast: false });
-    fPut(q, FB(6.2, .22, .4), WOOD, 0, 4.62, 1.45); fPut(q, FB(2.6, .6, .22), shade(c, 1.08), 0, 4.95, 1.45); fPut(q, FB(2.8, .16, .36), WOOD, 0, 5.3, 1.45); fPut(q, FB(5.8, .16, 3.8), '#6b4630', 0, 3.38, -.45, { rx: .06 });
+    fPut(q, FB(6.2, .22, .4), WOOD, 0, 4.62, 1.45); fPut(q, FB(2.6, .6, .22), shade(c, 1.08), 0, 4.95, 1.45); fPut(q, FB(2.8, .16, .36), WOOD, 0, 5.3, 1.45); leanTo(q, c, '#6b4630', 5.6, 3.6, 3.3, -.4, .3, .16);
     fPut(q, FB(6.2, .14, 1.9), '#6b4630', 0, 2.95, 2.4, { rx: .16 }); for (const x of [-2.95, -1.2, 1.2, 2.95]) { fPut(q, FB(.15, 2.6, .15), WOOD, x, 1.55, 3.15); fPut(q, FB(.5, .1, .1), WOOD, x, 2.62, 3.15, { rz: .6 }); } for (const e of [-1, 1]) { fPut(q, FB(1.75, .09, .09), WOOD, e * 2.08, .95, 3.15); for (let i = 0; i < 4; i++) fPut(q, FB(.07, .6, .07), WOOD, e * (1.45 + i * .42), .65, 3.15); }
     const way = fPut(q, FB(1.5, 2.1, .1), DARK, 0, 1.35, 1.53, { cast: false }); if (swing) { way.name = 'doorway'; for (const e of [-1, 1]) { const n = e < 0 ? 'leafL' : 'leafR'; fPut(q, FB(.66, 1, .08), '#b5703f', e * .36, 1.4, 1.66, { ry: e * .25 }).name = n; for (let i = 0; i < 4; i++) fPut(q, FB(.5, .05, .04), '#8b5a3c', e * .36, 1.08 + i * .2, 1.71, { ry: e * .25, cast: false }).name = n; } } else { fPut(q, FB(1.1, 2, .1), '#8b5a3c', 0, 1.3, 1.6).name = 'leaf'; sphere(q, GOLD, .4, 1.3, 1.7, .06).name = 'leaf'; }
     for (const e of [-1, 1]) { fPut(q, FB(1.2, 1.1, .1), WOOD, e * 1.9, 1.7, 1.55); lit(q, FB(1, .9, .1), '#ffe08a', e * 1.9, 1.7, 1.57); fPut(q, FB(.06, .9, .12), WOOD, e * 1.9, 1.7, 1.58, { cast: false }); fPut(q, FB(1, .06, .12), WOOD, e * 1.9, 1.7, 1.58, { cast: false }); }

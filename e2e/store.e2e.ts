@@ -51,7 +51,7 @@ test('a store sells out until tomorrow, celebrates each deal, and buys what you 
 
   // selling: this store is Uncommon (it sells a fine pole), so it takes a Trail backpack but not a Giant one, and never the camera, the map, a key or a permit
   await shop.locator('[data-close]').click();
-  await game((g) => { g.P.inv.fill(null); g.P.pack = 'giant'; Object.assign(g.P.inv, ['camera', 'map', 'shovel', 'house', 'trailpack', 'giantpack', 'katana']); g.P.up = { katana: 3 }; g.P.wear = {}; g.P.fruit = 0; g.P.coins = 0; g.P.finds = {}; g.P.fish = { 'f:bass': 2, 'c:bass': 1, 'f:tuna': 1 }; });
+  await game((g) => { g.P.inv.fill(null); g.P.pack = 'giant'; Object.assign(g.P.inv, ['camera', 'map', 'pbuild', 'pcons', 'trailpack', 'giantpack', 'katana']); g.P.up = { katana: 3 }; g.P.wear = {}; g.P.fruit = 0; g.P.coins = 0; g.P.finds = {}; g.P.fish = { 'f:bass': 2, 'c:bass': 1, 'f:tuna': 1 }; });
   await open(); await shop.getByRole('button', { name: 'Sell', exact: true }).click(); await shot('sell');
   for (const n of ['Camera', 'Map', 'Shovel', 'House']) await expect(tile(n)).toHaveCount(0);
   for (const n of ['Giant backpack', 'Legendary Katana']) await expect(tile(n)).toContainText('store');
