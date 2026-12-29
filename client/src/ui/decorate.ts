@@ -24,7 +24,7 @@ import { equip, toggleBag } from './inventory';
 /* ---------- how far along you are ---------- */
 function done(): Done {
   const P = game.P, L = P.life || {}, beat = new Set([...(P.beat || []), ...Object.values(P.kits || {}).flatMap(k => k?.beat || [])]);
-  return { lv: bestLv(), boss: [...beat], world: P.worlds || [], friends: L.friends || 0, pets: petsMade(), finds: L.finds || 0, fish: L.fish || 0, chests: L.chests || 0, had: P.wares || [] };
+  return { lv: bestLv(), boss: [...beat], world: P.worlds || [], friends: L.friends || 0, pets: petsMade(), finds: L.finds || 0, fish: L.fish || 0, chests: L.chests || 0, race: Object.keys(P.races || {}).filter(k => P.races![k].wins), races: (L.boatwins || 0) + (L.footwins || 0), had: P.wares || [] };
 }
 /** Opened since you last looked at it. */
 const unseen = new Set<string>();
@@ -36,7 +36,7 @@ function lookForNew(): void {
 }
 
 /* ---------- the pages ---------- */
-type Page = 'lv' | 'boss' | 'world' | 'friends' | 'pets' | 'got' | 'room';
+type Page = 'lv' | 'boss' | 'world' | 'friends' | 'pets' | 'got' | 'race' | 'room';
 const svg = (d: string) => `<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" fill="none" aria-hidden="true">${d}</svg>`;
 const PAGES: { k: Page; n: string; by: By[]; pic: string }[] = [
   { k: 'lv', n: 'Your level', by: ['lv'], pic: svg('<path d="m16 4 3.700 7.600 8.300 1.200-6 5.900 1.400 8.300-7.400-3.900L8.600 27 10 18.700l-6-5.900 8.300-1.200z" fill="#ffc93c"/>') },
@@ -45,6 +45,7 @@ const PAGES: { k: Page; n: string; by: By[]; pic: string }[] = [
   { k: 'friends', n: 'Villagers brought home', by: ['friends'], pic: svg('<path d="M16 27C8 21 4 17 4 12a6 6 0 0 1 12-2 6 6 0 0 1 12 2c0 5-4 9-12 15z" fill="#ff8fc7"/>') },
   { k: 'pets', n: 'Animals befriended', by: ['pets'], pic: svg('<path d="M16 15c4 0 8 4 8 8s-4 4-8 3c-4 1-8 1-8-3s4-8 8-8z" fill="#c98d5a"/><circle cx="7" cy="14" r="2.500" fill="#c98d5a"/><circle cx="12.500" cy="8" r="2.700" fill="#c98d5a"/><circle cx="19.500" cy="8" r="2.700" fill="#c98d5a"/><circle cx="25" cy="14" r="2.500" fill="#c98d5a"/>') },
   { k: 'got', n: 'Things collected', by: ['finds', 'fish', 'chests'], pic: svg('<path d="M10 6h12l6 7-12 14L4 13z" fill="#9b8bff"/><path d="M4 13h24M12 13l4 14 4-14"/>') },
+  { k: 'race', n: 'Races won', by: ['race', 'races'], pic: svg('<path d="M10 5h12v7a6 6 0 0 1-12 0z" fill="#ffc93c"/><path d="M10 7H5c0 5 2 7 5.500 7M22 7h5c0 5-2 7-5.500 7M16 18v5"/><path d="M10 23h12v4H10z" fill="#ff6b5b"/>') },
   { k: 'room', n: 'Walls and floors', by: [], pic: svg('<path d="M5 6h18v8H5z" fill="#5fcf8f"/><path d="M23 10h4v7H16v3M14 20h4v8h-4z" fill="#ffc93c"/>') },
 ];
 const LOCK = '<svg class="dcl" viewBox="0 0 24 24" stroke="#3a2342" stroke-width="2.400" stroke-linejoin="round" aria-hidden="true"><path d="M7.500 11V8a4.500 4.500 0 0 1 9 0v3" fill="none"/><path d="M5 11h14v10H5z" fill="#ffc93c"/></svg>';

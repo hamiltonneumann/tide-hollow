@@ -6,15 +6,13 @@ import { callTrip, camp, landed, publish } from './sail';
 test('Perks: knock down, survive, roll, strike first and find treasure; and leveling up is a moment', async ({ browser }) => {
   test.setTimeout(900_000);
   const { page, ctx, errors } = await player(browser, 'Perky'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
-  // leveling up: big words, health back, and a button to the traits, since nobody is after you here
-  // (read in one go: the words are only up for four seconds, and a slow machine takes that long over a screenshot)
-  const up = (xp: number) => D(page, (D, xp) => { D.gainXP(xp); const e = document.querySelector('#lvUp')!, b = e.querySelector('button')!; return [e.querySelector('h2')!.textContent, e.querySelector('.lvGot')!.textContent, b.classList.contains('hide'), D.game.P.hp]; }, xp);
-  await D(page, (D) => { D.game.P.hp = 40; }); expect(await up(120)).toEqual(['Level up! 2', '+2 pointsRefilled', false, 100]);
-  await page.screenshot({ path: 'test-results/level-up.png' });
-  // it goes away by itself, and says nothing about health you hadn't lost
-  await expect(page.locator('#lvUp')).toHaveCount(0, { timeout: 30_000 }); expect((await up(130))[1]).toBe('+1 point');
-  await D(page, (D) => { D.gainXP(400); document.querySelector<HTMLElement>('#lvUp button')!.click(); });
-  await expect(page.locator('#pTr')).toBeVisible(); await expect(page.locator('#lvUp')).toHaveCount(0);
+  // leveling up: a close-up of you with your new level beside you, health back, and a button to the traits. It stays until you tap
+  const words = page.locator('#lvUp'), up = async (xp: number) => { await D(page, (D, xp) => { D.gainXP(xp); }, xp); await expect(words).toBeVisible({ timeout: 60_000 }); };
+  await D(page, (D) => { D.game.P.hp = 40; }); await up(120); await expect(words.locator('h2')).toHaveText('You\'re level 2!'); await expect(words.locator('button')).toHaveText('Spend 2 points');
+  expect(await D(page, (D) => [D.game.P.hp, !!D.view.show, D.game.me.c.emote?.k])).toEqual([100, true, 'cheer']); await page.waitForTimeout(1500); await page.screenshot({ path: 'test-results/level-up.png' });
+  await expect(async () => { if (await words.count()) await page.mouse.click(60, 200); await expect(words).toHaveCount(0, { timeout: 1000 }); }).toPass({ timeout: 60_000 }); expect(await D(page, (D) => D.view.show)).toBe(null);
+  await up(600); await words.locator('[data-lv=spend]').click();
+  await expect(page.locator('#pTr')).toBeVisible(); await expect(words).toHaveCount(0);
   await page.mouse.click(5, 300); await expect(page.locator('#mTraits')).toBeHidden();
 
   await publish('e2eperks', camp('Perk Cove')); await D(page, (D) => { D.game.P.inv[0] = 'sword'; }); await callTrip(page, 'e2eperks'); await landed(page, 'Perk Cove');

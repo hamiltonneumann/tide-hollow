@@ -158,6 +158,8 @@ export interface Profile extends Kit {
   petsMade?: number;
   worlds?: string[];
   wares?: string[];
+  /** Races on every island: your best time, how often you've won, and whether you have the prize for your first win (core/races.ts). */
+  races?: Record<string, { t: number; wins: number; got?: boolean }>;
   met?: Met;
   /** Your animals in the shelter's stalls. Like `pet`, they're yours on every island (core/wild.ts). */
   boarded?: Stalls;
