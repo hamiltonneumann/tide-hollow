@@ -320,26 +320,29 @@ export function buildOld(a: any,name: any){/* the first build; Thomas still uses
 }
 export function animChar(c: Char,dt: number,moving: boolean,speed=1){/* the stride is driven by the ground actually covered, so feet plant instead of sliding */
  idleOff(c);
- const gp=c.g.position;let d=0;if(c.lx!=null){d=Math.hypot(gp.x-c.lx,gp.z-c.lz);if(d>1.5)d=0}c.lx=gp.x;c.lz=gp.z;
+ const gp=c.g.position;let d=0,way=0;/* which way they go, against the way they face: 0 straight on, a half turn when backing off */if(c.lx!=null){const dx=gp.x-c.lx,dz=gp.z-c.lz;d=Math.hypot(dx,dz);if(d>1.5)d=0;if(d>1e-4&&c.runner){way=Math.atan2(dx,dz)-c.g.rotation.y;way=Math.atan2(Math.sin(way),Math.cos(way));if(Math.abs(way)<.5||c.swim)way=0}else way=c.way||0}c.lx=gp.x;c.lz=gp.z;
  if(c.airP!==undefined&&c.g.visible!==false){if(c.air>=0&&(c.airP<0||c.air<c.airP)){jumpSound(gp.x,gp.z,c.airP>=0);if(c.runner&&c.jst==='flip')flipWind(gp)}else if(c.air<0&&c.airP>=0)landSound(gp.x,gp.z)}c.airP=c.air;/* jump, double-jump flip, landing */
  const v=dt>0?d/dt:0;c.spd=lerp(c.spd||0,moving?v:0,Math.min(1,dt*10));const sp=c.spd;
- if(sp>.8&&!c.swim&&c.air<0){c.dustT=(c.dustT||0)-dt*(.6+sp*.35);if(c.dustT<=0){c.dustT=.55+Math.random()*.35;kickUp(gp.x,gp.z,c.g.rotation.y,sp)}}/* every so often the ground kicks up a little: grass bits, sand, dirt, stone chips, wood dust */
+ if(sp>.8&&!c.swim&&c.air<0){c.dustT=(c.dustT||0)-dt*(.6+sp*.35);if(c.dustT<=0){c.dustT=.55+Math.random()*.35;kickUp(gp.x,gp.z,c.g.rotation.y+(c.way||0),sp)}}/* every so often the ground kicks up a little: grass bits, sand, dirt, stone chips, wood dust */
  c.gw=lerp(c.gw||0,moving?1:0,Math.min(1,dt*(moving?9:7)));const w=c.gw;
  measureLegs(c);const L=c.footL,{down:D,swing:A,len:cyc,reach,run}=stride(sp,L);/* long, unhurried steps while a run builds up, quickest at full speed, so nobody looks like they're on ice (hamilton) */
  if(moving)c.walk+=Math.max(d/cyc*Math.PI*2,dt*5*speed);
  {const st=Math.floor(c.walk/Math.PI);if(c.stepN!==st){if(c.stepN!=null&&moving&&!c.swim&&c.air<0&&sp>.5&&c.g.visible!==false)stepSound(gp.x,gp.z,run>.3);c.stepN=st}}/* a footstep each time a foot comes down */
+ if(c.runner){/* facing one way and running another, as when locked on: the feet turn part of the way and step sideways for the rest, or walk backwards */const k=Math.min(1,dt*12);c.wayS=lerp(c.wayS||0,Math.sin(way),k);c.wayC=lerp(c.wayC??1,Math.cos(way),k);c.way=Math.atan2(c.wayS,c.wayC);
+  const back=Math.abs(c.way)>1.75;c.feet=lerp(c.feet||0,clamp(back?c.way-Math.sign(c.way)*Math.PI:c.way,-.8,.8)*w,k)}
+ const go=c.way||0,off=go-(c.feet||0),ox=Math.cos(off),oz=Math.sin(off),fwd=Math.max(-.4,Math.cos(go));c.strafe=Math.abs(oz)>.02;
  const u0=(c.walk/(Math.PI*2))%1,f=Math.min(1,dt*50),lift=lerp(.06,.12,reach);let drop=0;
  for(let i=0;i<2;i++){const u=(u0+i*.5)%1;let an,up=0;/* stance: the foot slides back at a steady rate under the moving body; swing: it lifts and swings forward */
   if(u<D){an=lerp(-A,A,u/D)}else{const t=(u-D)/(1-D);an=lerp(A,-A,t*t*(3-2*t));up=Math.sin(t*Math.PI)*lift}
-  const lg=c.legs[i];lg.rotation.x=lerp(lg.rotation.x,an*w,f);lg.position.y=c.hipY+up*w}
+  const lg=c.legs[i];lg.rotation.x=lerp(lg.rotation.x,an*w*ox,f);if(c.runner){lg.rotation.order='YXZ';lg.rotation.y=c.feet||0;if(c.strafe)lg.rotation.z=lerp(lg.rotation.z,-an*w*oz*.7,f)}lg.position.y=c.hipY+up*w}
  const co=Math.cos(c.walk),cu=Math.cos(u0*Math.PI*2),arm=lerp(lerp(.45,.7,reach),.95,run)*w;
  c.arms[0].rotation.x=lerp(c.arms[0].rotation.x,cu*arm,f);c.arms[1].rotation.x=lerp(c.arms[1].rotation.x,-cu*arm,f);
  drop=L*(1-Math.cos(A*w))*lerp(1,.4,reach)*(.5+.5*Math.cos(u0*Math.PI*4));/* a smooth dip twice per stride, lowest when the feet are spread */const fl=lerp(reach*.5,1,run)*.05*w*Math.max(0,-Math.cos(u0*Math.PI*4)),by=-drop+fl+w*.015;/* hips dip as the feet spread and rise as they pass, so the planted foot stays on the ground */
  c.lower.position.y=lerp(c.lower.position.y,by,Math.min(1,dt*20));c.lower.rotation.y=-cu*.12*w;c.lower.rotation.z=co*.03*w*(1-run);
  {/* a player at full speed leans into it, and a puff of smoke pops at their heels the moment they get there; in the air they keep what they had (hamilton) */
-  if(c.runner&&c.air<0){const was=!!c.dash;c.dash=moving&&!c.swim&&flatOut(was,sp);if(c.dash&&!was&&!game.indoor&&c.g.visible!==false)smokePuff(gp.x,gp.y,gp.z,c.g.rotation.y)}
+  if(c.runner&&c.air<0){const was=!!c.dash;c.dash=moving&&!c.swim&&flatOut(was,sp);if(c.dash&&!was&&!game.indoor&&c.g.visible!==false)smokePuff(gp.x,gp.y,gp.z,c.g.rotation.y+go)}
   c.dashW=lerp(c.dashW||0,c.dash?1:0,1-Math.exp(-dt*7))}
- c.lean=c.swim?0:w*(lerp(.05,.16,run)+DASH.lean*c.dashW);
+ {const k=c.swim?0:w*(lerp(.05,.16,run)+DASH.lean*c.dashW);c.lean=k*fwd;c.leanZ=-k*.4*Math.sin(go)}/* into the run, whichever way that is */
  c.head.position.y=(c.headY!=null?c.headY:.93*c.h+.4)+c.lower.position.y*.75+(moving?0:Math.sin(game.T*2)*.015*(1-w));c.head.rotation.z=lerp(c.head.rotation.z,moving?co*.025*w:Math.sin(game.T*1.3)*.03,Math.min(1,dt*8));poseChar(c,dt)}
 export function startAct(c: Char,k: string,onHit?: any){const D=(<Record<string, number[]>>{eat:[1.15,.8],whack:[.4,.2],axe1:[.44,.23],axe2:[.62,.34],axe3:[.76,.47]})[k]||(SW[k]&&[SW[k].d,SW[k].hit]);if(!D)return;c.act={k,t:0,dur:D[0],hitT:D[1],hit:false,onHit};c.emote=null}
 export const HQ0=new THREE.Quaternion(),HQ1=new THREE.Quaternion(),HQ2=new THREE.Quaternion(),HQI=new THREE.Quaternion(),HE=new THREE.Euler(),HV0=new THREE.Vector3(),HV1=new THREE.Vector3(),HV2=new THREE.Vector3(),HUP=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-Math.PI/2);
@@ -361,7 +364,7 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
  idleOff(c);c.head.rotation.x-=c.chin||0;c.chin=0;
  if(c.faceSet){/* a blink every few seconds, idle or not (hamilton) */c.blT=(c.blT==null?1+Math.random()*3:c.blT)-dt;const on=c.blT<.13;if(c.blT<0)c.blT=2.4+Math.random()*3.2;if(on!==!!c.blinkOn){c.blinkOn=on;applyFace(c)}}
  let rx=0,ry=0,px=0,py=0,pz=0,piv=.85*h;
- for(const q of[A0,A1,L0,L1])q.rotation.z=lerp(q.rotation.z,0,f);A0.rotation.y=lerp(A0.rotation.y,0,Math.min(1,dt*20));A1.rotation.y=lerp(A1.rotation.y,0,Math.min(1,dt*20));
+ for(const q of c.strafe&&!c.emote&&!(c.air>=0)?[A0,A1]:[A0,A1,L0,L1])q.rotation.z=lerp(q.rotation.z,0,f);if(c.emote||c.air>=0)L0.rotation.y=L1.rotation.y=c.feet=0;A0.rotation.y=lerp(A0.rotation.y,0,Math.min(1,dt*20));A1.rotation.y=lerp(A1.rotation.y,0,Math.min(1,dt*20));
  if(c.heldK&&!c.act)A0.rotation.x=lerp(A0.rotation.x,-.6,f);
  if(c.heldK==='camera'&&!c.act){c.camT=(c.camT||0)+dt*1.3;/* raise animation 30% quicker (hamilton) */const t=c.camT;
   c.camU=0;if(t<.55){const u=sm(t/.55);A0.rotation.x=.6*u;A0.rotation.z=-.3*u;ry=-.12*u}/* reach down into the pocket */
@@ -454,7 +457,7 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
   L0.rotation.x=lerp(L0.rotation.x,-.55+s*.5,w);L1.rotation.x=lerp(L1.rotation.x,-.55-s*.5,w);L0.rotation.z=lerp(L0.rotation.z,-.25,w);L1.rotation.z=lerp(L1.rotation.z,.25,w);
   c.head.rotation.x=lerp(c.head.rotation.x,-.35,w);ry=lerp(ry,s*.09,w);py=lerp(py,Math.abs(s)*.03,w);rx=lerp(rx,Math.max(0,Math.PI/2-Math.atan(c.climbS||2))*.8,w)}
  if(c.held)c.held.visible=!c.swIn&&!c.show&&!(c.climbW>.3)&&!(c.swimW>.3)&&!(c.mapW>.05)&&!(c.heldK==='camera'&&(c.camT||0)<.55);
- c.leanW=lerp(c.leanW??1,c.emote||c.act||c.air>=0?0:1,f);{const k=(c.lean||0)*c.leanW;rx+=k;py-=piv*(1-Math.cos(k))/* the feet stay on the ground */;c.chin=-.7*DASH.lean*(c.dashW||0)*c.leanW;c.head.rotation.x+=c.chin/* chin up, eyes on where you're going */}c.rig.rotation.set(rx,ry,0);
+ c.leanW=lerp(c.leanW??1,c.emote||c.act||c.air>=0?0:1,f);{const k=(c.lean||0)*c.leanW;rx+=k;py-=piv*(1-Math.cos(k))/* the feet stay on the ground */;c.chin=-.7*DASH.lean*(c.dashW||0)*c.leanW*Math.max(0,Math.cos(c.way||0));c.head.rotation.x+=c.chin/* chin up, eyes on where you're going */}c.rig.rotation.set(rx,ry,(c.leanZ||0)*c.leanW);
  if(piv&&rx)c.rig.position.set(px,py+piv-piv*Math.cos(rx),pz-piv*Math.sin(rx));else c.rig.position.set(px,py,pz);idleOn(c,dt)}
 /** skin: a look from the bank, for shovels and fishing poles (core/bankrewards.ts). */
 export function itemMesh(k: string,skin=''){const g=new THREE.Group();

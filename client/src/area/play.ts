@@ -20,8 +20,8 @@ import { INAME } from '../ui/icons';
 import { enterShop, isShop, shopName, shopTick } from './indoors';
 import { AREA, PEACE, elsewhere, inPeace, waterAt, type Live, type LiveNpc } from './state';
 import type { AreaChest, AreaDoor, AreaObj, AreaZone } from './doc';
-import { RACING } from '../core/races';
-import { askRace, raceBoard } from './race';
+import { RACING, SAL, SAL_ID } from '../core/races';
+import { askRace } from './race';
 import { live, npcs, openLid, showLock, lockTick } from './build';
 import { boatNear, getIn, riding } from './boats';
 import { fishName, fishOf } from '../core/fish';
@@ -82,6 +82,7 @@ let chat: { n: LiveNpc; page: number; t: number; say: string[] } | null = null;
 /** Has this player already heard them out? Only kept for people who say their lines once. */
 const heard = (n: LiveNpc) => !!n.d.once && hasGot('s' + n.id);
 const has = (n: LiveNpc) => talks(n.d, hasGot(n.id), heard(n));
+const isSal = (n: LiveNpc) => n.id === SAL_ID;
 /** Is there any point in going up to them? */
 const meets = (n: LiveNpc) => has(n) || !!n.d.work || canBefriend(n) || (!!n.d.gift && !hasGot(n.id));
 function say(n: LiveNpc, page: number, all: string[]): void {
@@ -124,7 +125,7 @@ export function areaTarget(): AreaTarget | null {
     else if (L.way) { const o = L.way.o; if (L.way.gate ? !isOpen(o) : o.to || isShop(o)) offer(near(L.way.x, L.way.z), L.way.gate ? 2.4 : 1.7, () => ({ area: true, nohit: true, label: isOpen(o) ? (isShop(o) ? 'visit ' + shopName(o) : 'go in') : 'unlock', way: o })); }
   }
   const boat = boatNear(); if (boat) offer(boat.d, 1.5, () => ({ area: true, nohit: true, label: boat.b.who.length ? 'hop in' : 'drive the boat', act: () => getIn(boat.b) }));
-  const board = raceBoard(); if (board) offer(near(board.x, board.z), 3.2, () => ({ area: true, nohit: true, label: 'race', act: askRace }));
+  const sal = npcs.find(isSal); if (sal) offer(near(sal.pos.x, sal.pos.z), 2.8, () => ({ area: true, nohit: true, label: 'talk to ' + SAL, act: askRace }));
   if (rawFish()) offer(fireDist(), 2.2, () => ({ area: true, nohit: true, label: 'cook fish', act: openBasket }));
   return best;
 }
@@ -188,7 +189,7 @@ function npcTick(n: LiveNpc, dt: number): void {
   if (job) { if (talking || (fan && !joining(n.c))) n.c.emote = null; else if (!n.c.emote && !n.c.act) n.pose(); if (n.face === undefined) n.face = d.in ? d.r : workYaw(n, live.values()); }
   else if (!fan && !n.c.emote && !n.c.act && !talking && (d.act === 'sit' || d.act === 'dance')) n.pose(); // back to what they were at
   if (d.in) n.pos.y = groundY(n.pos.x, n.pos.z) + (d.y || 0); else if (d.y && !n.sit) { n.pos.y = feet(n, dt); if (isGone(n.id)) return; }
-  if (!n.sit) { if (fan) n.yaw = turn(n.yaw, Math.atan2(fan.pos.x - n.pos.x, fan.pos.z - n.pos.z), dt * 7); else if (talking || (dist < 2.6 && !moving && !job && has(n))) n.yaw = turn(n.yaw, Math.atan2(me!.pos.x - n.pos.x, me!.pos.z - n.pos.z), dt * 7); else if (d.act !== 'walk') n.yaw = turn(n.yaw, n.face ?? d.r, dt * 3); }
+  if (!n.sit) { if (fan) n.yaw = turn(n.yaw, Math.atan2(fan.pos.x - n.pos.x, fan.pos.z - n.pos.z), dt * 7); else if (talking || (dist < (isSal(n) ? 5 : 2.6) && !moving && !job && (has(n) || isSal(n)))) n.yaw = turn(n.yaw, Math.atan2(me!.pos.x - n.pos.x, me!.pos.z - n.pos.z), dt * 7); else if (d.act !== 'walk') n.yaw = turn(n.yaw, n.face ?? d.r, dt * 3); }
   n.c.swim = swim; n.c.swimMove = moving; if (swim) n.pos.y = waterAt(n.pos.x, n.pos.z) - (.85 * (n.c.h || 1) - .1) * d.size;
   n.c.g.position.copy(n.pos); n.c.g.rotation.y = n.yaw; animChar(n.c, dt, moving, moving ? .45 : 0); workTick(n, dt, !!job && !talking && !fan, dist);
 }
@@ -210,7 +211,7 @@ function labels(): void {
   if (on) for (const L of live.values()) {
     if (L.kind === 'door') { const d = AREA.doc!.doors.find(q => q.i === L.id); if (d && d.name && near(d.x, d.z) < 11) put(d.name, d.x, L.g.position.y + (d.look === 'none' ? 1.6 : 3.7), d.z, ''); if (d && d.l && !isOpen(d) && near(d.x, d.z) < 9) put(need(d.l), d.x, L.g.position.y + 2.15, d.z, 'shut'); }
     else if (L.way && L.way.o.l && !isOpen(L.way.o) && near(L.way.x, L.way.z) < 8) put(need(L.way.o.l), L.way.x, L.g.position.y + (L.way.gate ? 2.1 : 1.75) * (L.way.o.s || 1), L.way.z, 'shut');
-    else if (L.kind === 'npc') { const p = L as LiveNpc; if (!elsewhere(p.d) && meets(p) && !away(p.id) && !isGone(p.id) && !isScared(p.id) && !(chat && chat.n === p) && near(p.pos.x, p.pos.z) < 5) put('…', p.pos.x, p.pos.y + 2.15 * (p.c.h || 1) * p.d.size, p.pos.z, 'dots'); }
+    else if (L.kind === 'npc') { const p = L as LiveNpc; if (!elsewhere(p.d) && (isSal(p) ? !RACING.on : meets(p)) && !away(p.id) && !isGone(p.id) && !isScared(p.id) && !(chat && chat.n === p) && near(p.pos.x, p.pos.z) < 5) put('…', p.pos.x, p.pos.y + 2.15 * (p.c.h || 1) * p.d.size, p.pos.z, 'dots'); }
   }
   for (let i = n; i < tags.length; i++) tags[i].className = 'atag hide';
 }

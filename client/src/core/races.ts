@@ -11,7 +11,7 @@ export interface Race {
   id: string; world: string; name: string; kind: 'boat' | 'foot'; laps: number; /** the finish is back at the start */ loop: boolean;
   /** The middle of the course. The start is at the first point. */
   pts: Spot[]; /** how far off it you can go before you have to come back */ wide: number;
-  /** Where the race board stands. */ board: { x: number; z: number; r: number };
+  /** Where Speedy Sal waits for you, and how they put it. */ host: { x: number; z: number; r: number; say: string };
   boat?: string; rivals: Rival[]; /** arrows that speed you up */ fast: Along[]; /** barrels to steer round, or fences to jump */ block: Along[];
   /** Coins for first, second and third place. */ coins: [number, number, number];
   /** The first win also gives a weapon that's already Rare, and something for your house (core/homewares.ts). */ prize: { k: string; ware: string };
@@ -22,7 +22,7 @@ export const RACES: Race[] = [
   {
     id: 'lagoon', world: 'Pirate Bay', name: 'Blue Lagoon Regatta', kind: 'boat', laps: 3, loop: true, wide: 10, boat: 'sailboat',
     pts: [[-3, 12], [3, 6], [4, -1], [-1.7, -7.6], [-8, -15], [-19.8, -16.5], [-28, -11], [-31.6, -3.5], [-29.2, 3], [-18.5, 8], [-11, 11]],
-    board: { x: -2, z: 29, r: 0 },
+    host: { x: -2, z: 29, r: 0, say: 'Three laps of the lagoon! Steer round the barrels, and catch the pink arrows for a burst of speed.' },
     rivals: [
       { who: 'Ferryman Skip', pace: .95, c: '#ff5d6c', brag: 'I know every ripple in this lagoon.' },
       { who: 'Mad Molly', pace: .92, c: '#a06bff', brag: 'Out of my way or into the water!' },
@@ -33,7 +33,7 @@ export const RACES: Race[] = [
   {
     id: 'sakura', world: 'Samurai World', name: 'Sakura Village Dash', kind: 'foot', laps: 1, loop: false, wide: 8,
     pts: [[3, 117], [2.5, 108], [-1, 101], [-1.2, 88], [4, 79.5], [14, 78.3], [22, 78], [25, 70], [30.5, 64], [28.5, 56], [21, 52], [11, 57], [3, 63.5], [-7.5, 62], [-8.5, 70], [-10, 77.5], [-21, 77.5], [-29, 81], [-34, 86], [-28, 91.5], [-15, 92.5], [-6, 86.5], [-1.2, 90], [-1, 101], [2.5, 108], [3, 117]],
-    board: { x: 5, z: 120, r: Math.PI },
+    host: { x: 5, z: 120, r: Math.PI, say: 'Once round the village, quick as you can! Jump the fences, and catch the pink arrows for a burst of speed.' },
     rivals: [
       { who: 'Ronin Jiro', pace: .96, c: '#4d9bff', brag: 'My feet are as quick as my blade.' },
       { who: 'Hana', pace: .93, c: '#ff7ac6', brag: 'Rabbits don\'t lose foot races. Ask a tortoise.' },
@@ -46,6 +46,11 @@ export const RACES: Race[] = [
 export const PRIZE_LV = 2;
 /** How often winning again gives a treasure. */
 export const LUCK = .2;
+/** Who you talk to for a race, the same in every world. Sal isn't one of the world's own people: they only talk about racing, so there's no making friends with them. */
+export const SAL = 'Speedy Sal', SAL_ID = 'speedysal';
+const SAL_APP = { race: 'cat', eyes: 5, mouth: 2, ears: 0, pattern: 1, pal: 0, hat: 'headband', shirt: 'tee', pants: 'pants', shoes: 'sneakers', topC: '#ff4f9a', botC: '#2b2a4a', shoeC: '#ffd93d' };
+/** Sal, as one of the people of a world with a race in it (area/build.ts). */
+export const salIn = (world: string) => { const h = raceIn(world)?.host; return h ? [{ i: SAL_ID, x: h.x, z: h.z, r: h.r, name: SAL, app: SAL_APP, say: [], act: 'stand' as const, talk: 'none' as const, rad: 0, gift: '', size: 1, safe: true }] : []; };
 export const raceIn = (world?: string): Race | undefined => RACES.find(r => r.world === world);
 
 /* ---------- the course as a line ---------- */
