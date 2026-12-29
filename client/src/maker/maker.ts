@@ -53,7 +53,8 @@ import { allShops, copyStaff, keepStaff, openUp, shopPanel, worksIn } from './sh
 import { ACTS, HOLDS, jobOf } from '../entities/tools';
 import { tradeOf } from '../area/shops';
 import { smallTalk, type Talk } from '../area/talk';
-import { JOBS, DISHES, MERC_WK, MAX_WARES, MAX_STOPS, UP_STEP, buysFinds, legs, newWork, type Job, type Move, type Route, type Ware, type Work } from '../area/jobs';
+import { DISHES } from '../core/dishes';
+import { JOBS, MERC_WK, MAX_WARES, MAX_STOPS, UP_STEP, buysFinds, legs, newWork, type Job, type Move, type Route, type Ware, type Work } from '../area/jobs';
 import { sendHome, myMerc } from '../area/merc';
 import { wareName, openShop } from '../area/shop';
 import { ARROWS, ARROWS_P } from '../core/arrows';

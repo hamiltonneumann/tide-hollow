@@ -22,33 +22,24 @@ import { AREA, type LiveNpc } from './state';
 import { digsLeft } from '../entities/fetch';
 import { DIGS } from '../core/wild';
 import { ARROWS, PACK_OF, tidyShot } from '../core/arrows';
-import { DISHES, MERC_WK, buyRank, buysFinds, buysFrom, forSale, UP_STEP, type Ware, type Work } from './jobs';
+import { MERC_WK, buyRank, buysFinds, buysFrom, forSale, UP_STEP, type Ware, type Work } from './jobs';
 import { boughtOf, noteBought, perDay, rankFor, resale, restockIn } from '../core/trade';
 import { STRIPES, stripeId, stripeKey, stripeToday } from '../core/stripes';
 import { addStripe, haveStripe } from '../save/stripes';
+import { DISHES, dishWare } from '../core/dishes';
 import { cheer } from '../ui/cheer';
 import { FRUIT } from '../entities/fruit';
 import { hire, isHired, myMerc } from './merc';
 import { BASKET, fishFood, fishIcon, fishName, fishOf } from '../core/fish';
-import { addFish, fishCount, takeFish } from '../entities/fishing';
+import { addFish, fishCount, foodSays, takeFish } from '../entities/fishing';
 import { findIcon, findName, findOf, findPrice, POUCH } from '../core/finds';
 import { addFind, findCount, findsHeld, sellFinds, takeFind } from './finds';
 
 const el = <K extends keyof HTMLElementTagNameMap>(t: K, cls = '', text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(t); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
-const bowl = (inside: string, rim = '#e8505b') => `<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 15h24c0 7-5 12-12 12S4 22 4 15z" fill="${rim}"/><ellipse cx="16" cy="15" rx="12" ry="4" fill="${inside}"/><path d="M12 8c-1-2 1-2 0-4M17 8c-1-2 1-2 0-4" fill="none" stroke-width="1.6"/></svg>`;
 const art = (d: string) => `<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">${d}</svg>`;
-const FOOD: Record<string, string> = {
-  bread: art('<path d="M5 19c-2-6 3-10 11-10s13 4 11 10c0 3-1 5-3 5H8c-2 0-3-2-3-5z" fill="#d9a05a"/><path d="M11 13l2 4M16 12l2 4M21 13l1 4" fill="none" stroke="#fbe3b5"/>'), soup: bowl('#ff9f43', '#4d9bff'), stew: bowl('#8a5a34'), ramen: bowl('#ffe08a', '#c8323c'), beans: bowl('#a8452e', '#8a94a3'), chowder: bowl('#fff1d0', '#2fa79a'),
-  roast: art('<ellipse cx="16" cy="24" rx="13" ry="4" fill="#c3ccd8"/><path d="M8 20c-1-7 4-11 9-10 6 0 9 5 7 10-3 3-13 3-16 0z" fill="#c8742c"/><path d="M24 13l4-4" stroke-width="4"/><circle cx="28" cy="8" r="2" fill="#fff6e2"/>'),
-  sushi: art('<rect x="5" y="15" width="22" height="9" rx="4" fill="#fffaf0"/><path d="M4 15c2-6 22-6 24 0-2 3-22 3-24 0z" fill="#ff8a5c"/><path d="M10 11l2 5M16 10l2 6M22 11l1 4" stroke="#ffd9c7" stroke-width="1.6"/><path d="M14 16h5v8h-5z" fill="#2f5d3a"/>'),
-  tea: art('<path d="M7 11h17v8c0 5-3 8-8 8s-9-3-9-8z" fill="#7fb35a"/><path d="M24 13c5-1 5 7 0 7" fill="none"/><ellipse cx="15.5" cy="11" rx="8.5" ry="2.6" fill="#c9e59a"/><path d="M12 6c-1-2 1-2 0-3M17 6c-1-2 1-2 0-3" fill="none" stroke-width="1.6"/>'),
-  feast: art('<ellipse cx="16" cy="25" rx="14" ry="4" fill="#ffc93c"/><path d="M7 23c-1-8 3-13 9-13s10 5 9 13c-4 3-14 3-18 0z" fill="#e8505b"/><path d="M11 18c1-3 2-4 4-5" fill="none" stroke="#ffd9c7"/><circle cx="6" cy="22" r="3" fill="#7bd389"/><circle cx="26" cy="22" r="3" fill="#ff9f43"/><path d="M16 10V6M13 4l3 2 3-2" fill="none"/>'),
-  pie: art('<path d="M5 18h22l-3 8H8z" fill="#d9a05a"/><path d="M4 18c0-6 5-9 12-9s12 3 12 9z" fill="#f2c987"/><path d="M11 13l2 2M16 12v3M21 13l-2 2" stroke="#8f2f6b"/>'),
-  cake: art('<path d="M5 15h22v11H5z" fill="#ffe08a"/><path d="M5 15c0-5 22-5 22 0v2c-2 3-4 0-6 1s-3 2-5 0-3 1-5 0-4 1-6-1z" fill="#fffaf0"/><circle cx="16" cy="8" r="2.6" fill="#e8505b"/>'),
-};
 const HEART = art('<path d="M16 27C6 20 4 15 5 11c2-5 8-5 11 0 3-5 9-5 11 0 1 4-1 9-11 16z" fill="#ff5d6c"/>'), ANVIL = art('<path d="M4 10h24c-1 5-5 6-8 6v5l4 4H9l4-4v-5c-4 0-8-2-9-6z" fill="#8a94a3"/><path d="M8 10h20" stroke="#dfe6ef"/>');
 export const wareName = (k: string): string => { const [t, a, b] = k.split(':'); if (fishOf(k)) return fishName(k); if (findOf(k)) return findName(k); if (keyId(k)) return keyNamed(k)!.n; if (stripeId(k)) return STRIPES[a].n + ' stripes'; return t === 'o' ? OUTFITS[a]?.name || k : t === 'w' ? WEAR[a]?.[b] || k : DISHES[k]?.n || INAME[k] || k; };
-function icon(k: string): string { if (fishOf(k)) return fishIcon(k); if (findOf(k)) return findIcon(k); if (keyId(k)) return keyIcon(keyNamed(k)!.c); if (stripeId(k)) return stripeIcon(STRIPES[stripeId(k)].c); const [t, a, b] = k.split(':'); if (t === 'o') { const o = OUTFITS[a]; return o ? wearIcon('shirt', o.wear.shirt, o.cols.topC) : ''; } if (t === 'w') return wearIcon(a, b, '#4d9bff'); return FOOD[k] || ICON[k] || ''; }
+function icon(k: string): string { if (fishOf(k)) return fishIcon(k); if (findOf(k)) return findIcon(k); if (keyId(k)) return keyIcon(keyNamed(k)!.c); if (stripeId(k)) return stripeIcon(STRIPES[stripeId(k)].c); const [t, a, b] = k.split(':'); if (t === 'o') { const o = OUTFITS[a]; return o ? wearIcon('shirt', o.wear.shirt, o.cols.topC) : ''; } if (t === 'w') return wearIcon(a, b, '#4d9bff'); return ICON[k] || ''; }
 
 /** Weapons you can have made stronger, and how many times yours has been. */
 const WEAPONS = [...MERC_WK, 'bow'];
@@ -139,7 +130,12 @@ function draw(n: LiveNpc, w: Work, at = 0): void {
       }, '', rankOf(upOf(k))));
     }
     if (sells) for (const q of shelves(n, w)) list.append(row(icon(q.k), wareName(q.k), fishOf(q.k) ? '+' + fishFood(q.k).hp + ' health to eat' : stripeId(q.k) ? 'New colors for your outfit, on every island. Only here today' : q.k === 'spade' ? 'For the dig spots your animal finds. Breaks after ' + DIGS + ' digs' : q.k === ARROWS ? PACK_OF + ' arrows for your bow' : '', q.p, 'Buy', many => { if (!leftOf(n, q)) return again(); const was = coins(), got = buy(q, Math.min(many, leftOf(n, q))); if (!got) return; took(n, q, got.n); again(); yay('Purchased', icon(q.k), wareName(q.k) + (got.n > 1 ? ' ×' + got.n : ''), got.to, was, rankFor(q.k)); }, owned(q.k) ? 'Owned' : '', undefined, leftOf(n, q), noRoom(q.k), 0, { max: Math.min(leftOf(n, q), roomFor(q.k), q.p ? Math.floor(coins() / q.p) : Infinity), cost: m => m * q.p }));
-    if (w.job === 'cook') for (const q of w.wares) { const hp = q.hp || 0, en = q.en || 0; list.append(row(icon(q.k), wareName(q.k), [hp ? '+' + hp + ' health' : '', en ? en + ' s without tiring' : ''].filter(Boolean).join(', ') || 'Tasty', q.p, 'Eat', () => { if (!leftOf(n, q)) return again(); const was = coins(); if (!en && hp && hpFull()) { toast('You\'re already at full health'); return; } if (!pay(q.p)) return; if (hp) healMe(hp); if (en) feast(en); took(n, q); sfx('munch', .8, 1, .25); again(); yay('Purchased', icon(q.k), wareName(q.k), [hp ? '+' + hp + ' health' : '', en ? en + ' s without tiring' : ''].filter(Boolean).join(', ') || 'Tasty', was); }, '', undefined, leftOf(n, q))); }
+    // a meal goes in your food basket, to eat whenever you like (hamilton 2026-12-29)
+    if (w.job === 'cook') for (const q of w.wares) {
+      const k = dishWare(q), left = leftOf(n, q); list.append(row(icon(k), wareName(k), foodSays(k), q.p, 'Buy', many => {
+        if (!leftOf(n, q)) return again(); const was = coins(), got = buy({ k, p: q.p }, Math.min(many, leftOf(n, q))); if (!got) return; took(n, q, got.n); again(); yay('Purchased', icon(k), wareName(k) + (got.n > 1 ? ' ×' + got.n : ''), got.to, was);
+      }, '', undefined, left, noRoom(k), 0, { max: Math.min(left, roomFor(k), q.p ? Math.floor(coins() / q.p) : Infinity), cost: m => m * q.p }));
+    }
     if (w.job === 'heal') list.append(row(HEART, 'Heal me', hpFull() ? 'You\'re already at full health' : 'All your health back' + (w.en ? ', and ' + w.en + ' s without tiring' : ''), w.fee, 'Heal', () => { if (hpFull() || !pay(w.fee)) return; healMe(1e5); if (w.en) feast(w.en); closeModals(); }, hpFull() ? 'Healthy' : ''));
     if (w.job === 'merc') { const m = myMerc(), mine = isHired(n.id); list.append(row(ICON[w.wk] || '', mine ? 'Hired already' : 'Hire ' + n.d.name, w.hp + ' health, ' + w.dmg + ' damage, ' + (w.mins ? 'stays ' + w.mins + ' minutes' : 'stays until you say goodbye'), w.fee, 'Hire', () => { if (!pay(w.fee)) return; hire(n, w); closeModals(); }, mine ? 'With you' : '')); if (m && !mine) list.append(el('p', '', m.name + ' will go home if you hire ' + n.d.name + '.')); }
   }
@@ -163,14 +159,14 @@ function buy(q: Ware, many: number): { n: number; to: string } | null {
   const n = Math.max(1, Math.min(many, roomFor(q.k))); if (n < 2) { const to = buyOne(q); return to ? { n: 1, to } : null; }
   if (!pay(q.p * n)) return null; if (q.k === 'spade' && !bag().includes('spade')) (game.P as any).spade = 0;
   for (let i = 0; i < n; i++) if (fishOf(q.k)) addFish(q.k); else if (findOf(q.k)) addFind(q.k); else give(q.k);
-  return { n, to: fishOf(q.k) ? 'In your basket' : findOf(q.k) ? 'In your pouch' : game.P.pack ? 'In your backpack' : 'In your pocket' };
+  return { n, to: fishOf(q.k) ? 'In your food basket' : findOf(q.k) ? 'In your pouch' : game.P.pack ? 'In your backpack' : 'In your pocket' };
 }
 /** The same for a single one. */
 function buyOne(q: Ware): string {
   const [t, a, b] = q.k.split(':'), dye = stripeId(q.k);
   if (dye) { if (owned(q.k) || !pay(q.p)) return ''; addStripe(dye); renderHUD(); renderPassDot(); return 'In your wardrobe'; }
   if (t === 'o' || t === 'w') { if (owned(q.k) || !pay(q.p)) return ''; if (t === 'o') unlockOutfit(a); else unlockWear(a, b); return 'In your wardrobe'; }
-  if (fishOf(q.k)) { if (coins() < q.p) { pay(q.p); return ''; } if (!addFish(q.k)) { toast('Your fish basket is full'); return ''; } pay(q.p); return 'In your basket'; }
+  if (fishOf(q.k)) { if (coins() < q.p) { pay(q.p); return ''; } if (!addFish(q.k)) { toast('Your food basket is full'); return ''; } pay(q.p); return 'In your food basket'; }
   if (findOf(q.k)) { if (coins() < q.p) { pay(q.p); return ''; } if (!addFind(q.k)) { toast('You can\'t carry any more of those'); return ''; } pay(q.p); return 'In your pouch'; }
   if (keyId(q.k)) return !owned(q.k) && pay(q.p) && addKey(q.k) ? 'On your key ring' : '';
   const on = packStraightOn(q.k); if (!INAME[q.k]) return ''; if (noRoom(q.k)) { toast(game.P.pack ? 'Your backpack is full' : 'Your pockets are full'); return ''; }

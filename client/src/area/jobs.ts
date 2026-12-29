@@ -1,6 +1,7 @@
 // What people in an area do for a living (hamilton 2026-12-21): merchant, cook, mercenary, healer, blacksmith; and how
 // anyone, friend or enemy, moves about: on their own, inside a circle, or along a path. Plain data, shared by the game
 // (shop.ts, merc.ts, play.ts), the world maker and the code that tidies saved areas (doc.ts).
+import { DISHES } from '../core/dishes';
 import { UP_GEM, UP_MOST } from '../core/rarity';
 import { wareRune } from '../core/runes';
 import { storeRank } from '../core/trade';
@@ -37,10 +38,6 @@ export interface Work {
 }
 export const MAX_WARES = 40, UP_STEP = .15;
 export const MERC_WK = ['sword', 'katana', 'greatsword', 'cutlass', 'dual', 'dagger'];
-export const DISHES: Record<string, { n: string; p: number; hp: number; en: number }> = {
-  bread: { n: 'Fresh bread', p: 3, hp: 20, en: 0 }, soup: { n: 'Hot soup', p: 6, hp: 40, en: 0 }, stew: { n: 'Hearty stew', p: 12, hp: 80, en: 0 }, roast: { n: 'Roast dinner', p: 20, hp: 100, en: 20 },
-  sushi: { n: 'Sushi', p: 10, hp: 50, en: 10 }, ramen: { n: 'Ramen', p: 12, hp: 60, en: 15 }, tea: { n: 'Green tea', p: 5, hp: 10, en: 20 }, chowder: { n: 'Fish chowder', p: 11, hp: 60, en: 10 }, beans: { n: 'Cowboy beans', p: 8, hp: 45, en: 10 }, pie: { n: 'Berry pie', p: 9, hp: 35, en: 15 }, cake: { n: 'Honey cake', p: 8, hp: 25, en: 20 }, feast: { n: 'Island feast', p: 35, hp: 250, en: 60 },
-};
 
 /** How someone moves: on their own (a small wander), anywhere in a circle, or along a path. */
 export type Move = 'auto' | 'area' | 'path';
