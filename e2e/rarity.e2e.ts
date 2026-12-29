@@ -21,7 +21,7 @@ test('a blacksmith takes a sword as far as rare, and enemies carry rare ones too
   await expect(async () => { await page.keyboard.press('KeyE'); await expect(shop).toBeVisible({ timeout: 2500 }); }).toPass({ timeout: 40_000 });
   // each step costs coins and crystals, the second far more than the first, and Rare is as far as a blacksmith goes
   const reopen = async () => { await shop.locator('[data-close]').click(); await expect(async () => { await page.keyboard.press('KeyE'); await expect(shop).toBeVisible({ timeout: 2500 }); }).toPass({ timeout: 40_000 }); };
-  await expect(row).toContainText('Makes it Uncommon'); await expect(row).toContainText('0 of 2 crystals'); await expect(row.locator('button')).toBeDisabled(); await page.screenshot({ path: 'test-results/rarity-short.png' });
+  await expect(row).toContainText('Makes it Uncommon'); await expect(row).toContainText('0 of 2 crystals'); await expect(row.locator('button')).toBeDisabled(); await expect(row.locator('button')).toHaveText('Upgrade400'); await page.screenshot({ path: 'test-results/rarity-short.png' });
   await game((g) => { g.P.finds = { 't:crystal': 9 }; }); await reopen(); await expect(row.locator('i')).toHaveAttribute('data-r', '0'); await row.locator('button').click({ delay: 1100 });
   await expect(row).toContainText('Makes it Rare'); await expect(row).toContainText('7 of 8 crystals'); await expect(row.locator('button')).toBeDisabled(); expect(await game((g) => g.P.coins)).toBe(100);
   await game((g) => { g.P.finds = { 't:crystal': 9 }; g.P.coins = 2600; }); await reopen(); await page.screenshot({ path: 'test-results/rarity-ready.png' }); await row.locator('button').click({ delay: 1100 });
