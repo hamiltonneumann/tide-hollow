@@ -74,13 +74,16 @@ export function faceTex2(o: FaceOpts){const kind=o.kind||'n',key=[o.eyes,o.mouth
  const bl=kind==='oops'?'#ff8fa899':o.mode==='frog'?'#ffa0b4c8':'#ff8fa866';/* green under a see-through pink turns muddy, so a frog's blush is near solid */
  if(o.mode!=='frog'){ell(cx-bx-6,by+14,44,26,'#f0707f99');ell(cx+bx+6,by+14,44,26,'#f0707f99')}else{ell(cx-bx,by,40,22,bl);ell(cx+bx,by,40,22,bl)}
  const arcEye=(X: number,up: boolean)=>{x.strokeStyle=INK;x.lineWidth=13;x.beginPath();if(up){x.moveTo(X-24,ey+8);x.quadraticCurveTo(X,ey-30,X+24,ey+8)}else{x.moveTo(X-24,ey-4);x.quadraticCurveTo(X,ey+26,X+24,ey-4)}x.stroke()};
+ const up=kind==='think'?-20:0;/* looking up */
  for(const sd of[-1,1]){const X=cx+sd*ex;
-  if(kind==='happy'||kind==='soft')arcEye(X,true);
+  if(kind==='happy'||kind==='wink'&&sd<0)arcEye(X,true);
+  else if(kind==='soft')arcEye(X,true);
   else if(kind==='sleep'||kind==='blink')arcEye(X,false);/* blink: eyes shut, the mouth stays as it is */
   else if(kind==='oops'){x.strokeStyle=INK;x.lineWidth=12;x.beginPath();x.moveTo(X-sd*22,ey-20);x.lineTo(X+sd*20,ey);x.lineTo(X-sd*22,ey+20);x.stroke()}
   else if(kind==='dizzy'){ell(X,ey,48,48,'#fff');x.strokeStyle=INK;x.lineWidth=12;x.beginPath();for(let i=0;i<=44;i++){const a=i/44*Math.PI*3.4,q=2+i/44*40;x.lineTo(X+Math.cos(a*sd)*q,ey+Math.sin(a*sd)*q)}x.stroke()}/* a Capling's cloud: eyes going round and round */
   else if(kind==='meh'){x.save();x.beginPath();x.rect(X-40,ey-4,80,60);x.clip();ell(X,ey,24,34,INK);ell(X-7,ey+12,4,4,'#fff');x.restore();x.strokeStyle=INK;x.lineWidth=9;x.beginPath();x.moveTo(X-28,ey-4);x.lineTo(X+28,ey-4);x.stroke()}
-  else if(o.eyes===0&&o.mode!=='frog'){ell(X,ey,33,50,INK);ell(X+9,ey-19,12.5,13.5,'#fff');ell(X-11,ey+22,6.5,7,'#fff')}else eye(x,X,ey,o.eyes,sd,(kind==='wow'?1.12:1)*(o.mode==='frog'?1.25:1.3));
+  else if(o.eyes===0&&o.mode!=='frog'){const q=kind==='wow'?1.18:kind==='worry'?.86:1;ell(X,ey,33*q,50*q,INK);ell(X+9,ey-19*q+up*.5,12.5*q,13.5*q,'#fff');if(!up)ell(X-11,ey+22*q,6.5*q,7*q,'#fff')}else eye(x,X,ey,o.eyes,sd,(kind==='wow'?1.12:1)*(o.mode==='frog'?1.25:1.3));
+  if(kind==='think'&&sd>0||kind==='worry'){x.strokeStyle=INK;x.lineWidth=11;x.beginPath();if(kind==='think'){x.moveTo(X-30,ey-72);x.quadraticCurveTo(X+4,ey-98,X+32,ey-76)}else{x.moveTo(X-sd*28,ey-88);x.lineTo(X+sd*28,ey-66)}x.stroke()}
   if(o.mad){x.strokeStyle=INK;x.lineWidth=20;x.beginPath();x.moveTo(X+sd*42,ey-82);x.lineTo(X-sd*30,ey-50);x.stroke()}}
  if(o.mode==='human'){ell(cx,340,13,9,'#00000022');mouth(x,cx,396,o.mouth,false,kind,!!o.mad)}
  else if(o.mode==='frog'){for(const sd of[-1,1]){x.save();x.translate(cx+sd*20,276);x.rotate(sd*.5);ell(0,0,5,8,INK);x.restore()}mouth(x,cx,346,o.mouth,true,kind,!!o.mad)}
