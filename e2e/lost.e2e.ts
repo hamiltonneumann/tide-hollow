@@ -27,13 +27,14 @@ test('what you drop when knocked out waits for you, until you are knocked out ag
 
   // walking up to it isn't enough
   const beside = () => D(page, (D) => { const m = D.game.me, l = D.game.P.lost; if (!l) return; /* on a slow machine the last blow can land after we looked, and then it's gone already */ m.pos.x = l.x + 1.3; m.pos.z = l.z; m.yaw = -Math.PI / 2; D.ME.en = 100; D.ME.stun = 0; D.t0 = D.game.T; });
-  await beside(); await step(page, `return D.game.T > D.t0 + .5`); expect(await D(page, (D) => [D.game.P.lost.coins, D.game.P.coins])).toEqual([25, 26]);
-  // a blow from your weapon each gives back a share, and how many it has taken is remembered
+  await beside(); await step(page, `return D.game.T > D.t0 + .5`); await page.screenshot({ path: 'test-results/lost-quiet.png' }); expect(await D(page, (D) => [D.game.P.lost.coins, D.game.P.coins])).toEqual([25, 26]);
+  // it takes three blows from your weapon: nothing comes back before the last, how many it has taken is remembered, and no words pop up over it
   const hits = (n: number, how: string) => step(page, `const l = D.game.P.lost; if (!l || (l.hits | 0) >= ${n}) return true; D.ME.en = 100; ${how}`);
   const swing = `D.game.me.yaw = -Math.PI / 2; if (!D.game.me.c.act) D.swordAttack();`, own = () => D(page, (D) => { const l = D.game.P.lost; return [D.game.P.xp, D.game.P.coins, l && [l.xp, l.coins, l.hits]]; });
-  await hits(1, swing); expect(await own()).toEqual([2, 35, [3, 16, 1]]); await page.screenshot({ path: 'test-results/lost-hit.png' });
-  await beside(); await hits(2, swing); expect(await own()).toEqual([4, 43, [1, 8, 2]]);
-  await beside(); await hits(3, swing); expect(await own()).toEqual([5, 51, null]); expect(await drawn()).toBe(false);
+  await D(page, () => { const w = (window as any).words = [] as string[]; new MutationObserver(ms => { for (const m of ms) for (const n of m.addedNodes) if (n instanceof HTMLElement && n.matches('.ft,.toast')) w.push(n.textContent!); }).observe(document.body, { childList: true, subtree: true }); });
+  await hits(1, swing); expect(await own()).toEqual([0, 26, [5, 25, 1]]); await page.screenshot({ path: 'test-results/lost-hit.png' });
+  await beside(); await hits(2, swing); expect(await own()).toEqual([0, 26, [5, 25, 2]]);
+  await beside(); await hits(3, swing); expect(await own()).toEqual([5, 51, null]); expect(await D(page, () => (window as any).words)).toEqual([]); expect(await drawn()).toBe(false);
   await step(page, `return !D.orbs.length`); expect((await own()).slice(0, 2)).toEqual([5, 51]); // what flew over was only for show
 
   // without a weapon, bare hands do it
