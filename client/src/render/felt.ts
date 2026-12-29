@@ -25,7 +25,7 @@ export function feltify(root: THREE.Object3D){root.updateMatrixWorld(true);const
 // Each island's layout comes from its seed: same island code = same trees for everyone.
 export function buildIsland(seed: number){
  clearGroup(islandG);game.colliders=[];game.trees=[];game.drops=[];game.mark=null;for(const id in game.houses)game.houses[id].lab.remove();game.houses={};for(const id in game.npcHouses)game.npcHouses[id].lab.remove();game.npcHouses={};game.hall=null;if(game.townhall)game.townhall.lab.remove();game.townhall=null;game.pathMesh=null;game.pathSet=new Set();game.gOv=new Map();game.objList=[];game.objKey='';game.bridges=[];game.fenceMap=new Map();game.fenceG=null;game.fenceCols=[];game.treeEd={rm:[],add:[]};game.civic={th:null,thReady:false};
- setGrid(AREA.on&&AREA.doc?AREA.doc.n:ISLE_N);{const k=Math.max(1,(GN+224)/320);water.scale.set(k,1,k)}WU.uGN.value=GN;/* the sea reaches past the horizon of a bigger area */
+ setGrid(AREA.on&&AREA.doc?AREA.doc.n:ISLE_N);{const k=Math.max(1,(GN+(AREA.on&&!AREA.doc?.sea?224:364))/320);water.scale.set(k,1,k)}WU.uGN.value=GN;/* the sea reaches past the horizon, from a boat far out too */
  if(AREA.on){buildArea();return}water.visible=true;
  const r=mulberry(seed);game.S={a:r()*6.28,b:r()*6.28,c:r()*6.28};
  /* the old white foam disc is gone: it sat over the whole island and washed out ponds. The sea shader draws foam from the real depth now */
