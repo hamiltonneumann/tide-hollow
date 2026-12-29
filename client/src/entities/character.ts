@@ -11,7 +11,7 @@ import { packByItem, packByWorn, type PackDef } from '../core/packs';
 import * as THREE from 'three';
 import { clamp, lerp } from '../core/util';
 import { game } from '../core/state';
-import { addOutline, tm, SPH, mesh } from '../render/materials';
+import { addOutline, charInk, tm, SPH, mesh } from '../render/materials';
 import { HAIR_OLD, fixApp, wearOf, ACCENT_DEF, NINJA_BLACK } from './appearance';
 import { buildHead, faceTex2, patternFx } from './heads';
 import { raceOf } from './species';
@@ -226,7 +226,7 @@ export function buildChar(a: any,name?: string | undefined): any{
   const sx=bu?.165:.1;/* in a suit the straps sit wider so the lapels and tie show */for(const s of[-1,1]){const st=mesh(new THREE.BoxGeometry(.045,.035,.32),bd);st.position.set(s*sx,.8,-.04);lower.add(st);const fr=mesh(new THREE.BoxGeometry(.045,.24,.025),bd);fr.position.set(s*sx,.66,Math.sqrt(Math.max(.001,.215**2-sx*sx))+.01);fr.rotation.x=.12;lower.add(fr)}}
  // head
  const head=new THREE.Group();head.position.y=.845*h+.345;head.scale.setScalar(.82);/* smaller heads (hamilton), standing on a neck (below) */rig.add(head);
- const hat=wearOf(a,'hat'),hood=hat==='ninja',kab=hat==='kabuto'||hat==='helm',tall=['spiky','quiff','twinbuns','bun','swoop','curly','messy'].includes(a.hair),hd=buildHead(['kasa','cowboy','crown','captain','captainp','bandana','bucket','rainhat','tophat','explorer','sailorcap','headband','laurel','flowers'].includes(hat)&&tall?{...a,hair:'crop'}:a,{hood:hood||kab}),shape=hd.shape;head.add(shape);/* a human with hair, or an animal (heads.ts) */
+ const hat=wearOf(a,'hat'),hood=hat==='ninja',kab=hat==='kabuto'||hat==='helm',tall=['spiky','quiff','twinbuns','bun','swoop','curly','messy'].includes(a.hair),hd=buildHead(['kasa','cowboy','crown','captain','captainp','bandana','bucket','rainhat','tophat','explorer','sailorcap','headband','laurel','flowers'].includes(hat)&&tall?{...a,hair:'crop'}:a,{hood:hood||kab,masked:hood}),shape=hd.shape;head.add(shape);/* a human with hair, or an animal (heads.ts) */
  {/* the head stands at its old height again, on a neck in the skin or fur colour that rises from the shirt (top at .75) well up into the head, so it shows between the two with no gap around it (hamilton) */const bg=(shape.children[0] as THREE.Mesh).geometry;bg.computeBoundingBox();const hb=head.position.y+bg.boundingBox!.min.y*head.scale.y,y0=.71,y1=(hb+.07)/h,nk=mesh(new THREE.CylinderGeometry(.088,.1,y1-y0,14),handM);nk.position.y=(y0+y1)/2;nk.castShadow=false;nk.userData.isNeck=true;lower.add(nk)}
  if(hood)ninjaHood(shape,a.accC||ACCENT_DEF);/* the hood covers the hair and ears */
  if(hat==='kabuto')kabuto(shape,a.topC);if(hat==='helm')helm(shape,a.topC,TW,TH,TD);if(hat==='crown')crown(shape,TH);if(hat==='cowboy')cowboyHat(shape,a.topC,TH);if(hat==='kasa')kasa(shape);if(hat==='captain'||hat==='captainp')captainHat(shape,a.topC,TH);if(hat==='bucket')bucketHat(shape,a.topC,TH);if(hat==='rainhat')rainHat(shape,a.topC,TH);if(hat==='bandana')bandana(shape,a.race||'human',a.topC);if(hat==='captainp'||hat==='bandana'||hat==='patch')eyePatch(shape,a.race||'human');
@@ -236,7 +236,7 @@ export function buildChar(a: any,name?: string | undefined): any{
  const cape=a.cape?capeMesh(a.cape,!!pd):null;if(cape)lower.add(cape);
  const swd=swordOnBack(lower,!!a.pack);swd.back.visible=!!a.sword;/* the sheath shows while you own a sword */
  const swd2=swordOnBack2(lower,!!a.pack);swd2.back.visible=!!a.dual;/* and a second, crossing it, for a pair of blades */
- addOutline(rig);shape.traverse((o: any)=>{if(o.isMesh&&o.material===hairM)o.castShadow=false});/* hair doesn't throw a shadow band across the printed face */
+ addOutline(rig,charInk);shape.traverse((o: any)=>{if(o.isMesh&&o.material===hairM)o.castShadow=false});/* hair doesn't throw a shadow band across the printed face */
  const out: any={g,rig,lower,legs,arms,grip,handY:-.36,sword:swd.sword,swBack:swd.back,sword2:swd2.sword,swBack2:swd2.back,headY:head.position.y,head,tag,name:name||'',shirt:a.topC||'#ffc93c',faceSet:{m:{n:face,grin:grinF},make:(k: any)=>fm(k)},exprK:'n',mouthParts:[face],smileParts:[grinF],smileT:0,walk:0,h,cape,trail:a.trail||null,rn:isRune(a.rn)?a.rn:'',air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null,digSkin:a.shovel||'',rodSkin:a.rod||''};if(a.kat)setBlade(out,a.kat);if(a.rk>0)tintWeapons(out,rankOf(a.rk));return out;
 }
 /** The cape, a level reward (core/rewards.ts): cloth curved round the back, wider toward the hem. It hangs from the shoulders, outside a backpack. */
@@ -318,7 +318,7 @@ export function buildOld(a: any,name: any){/* the first build; Thomas still uses
  if(a.wear==='visor'){const vm=new THREE.MeshToonMaterial({color:a.wearC,transparent:true,opacity:.65});const v=new THREE.Mesh(new THREE.BoxGeometry(.48,.12,.03),vm);put(v,0,EY,.04)}
  // tag
  let tag=null;/* names no longer float over heads: they ride on the speech bubble instead */
- addOutline(rig);
+ addOutline(rig,charInk);
  return{g,rig,lower,legs,arms,head,tag,name:name||'',shirt:a.topC||'#ffc93c',mouthParts,smileParts,smileT:0,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};
 }
 export function animChar(c: Char,dt: number,moving: boolean,speed=1){/* the stride is driven by the ground actually covered, so feet plant instead of sliding */
@@ -512,10 +512,10 @@ export function hardHat(){const g=new THREE.Group(),y=tm('#ffc93c'),yd=tm('#f2ae
  const brim=mesh(new THREE.CylinderGeometry(1,1,.035,28),y);brim.scale.set(.68,1,.66);brim.position.set(0,.01,.06);g.add(brim);
  const band=mesh(new THREE.CylinderGeometry(.605,.605,.07,24,1,true),yd);band.position.y=.045;band.scale.z=.965;g.add(band);
  g.position.set(0,.14,-.02);g.rotation.x=-.1;return g}
-export function setHat(c: any,on: boolean){if(!!c.hat===on)return;if(c.hat){c.hat.parent&&c.hat.parent.remove(c.hat);c.hat=null;for(const o of c.hatHid||[])o.visible=true;c.hatHid=null}if(!on||!c.head)return;const sh=c.head.children[0]||c.head,h=hardHat();sh.add(h);addOutline(h);c.hat=h;
- /* hair bits on top of the head (spikes, buns) would poke through the hat: tuck them away while it's on */c.hatHid=c.hatBits?c.hatBits.slice():sh.children.slice(2).filter((o: any)=>(o.isMesh||o.userData.ear)&&o!==h&&!(o.material&&o.material.map)&&o.position.y>.2&&o.visible);for(const o of c.hatHid)o.visible=false}
+export function setHat(c: any,on: boolean){if(!!c.hat===on)return;if(c.hat){c.hat.parent&&c.hat.parent.remove(c.hat);c.hat=null;for(const o of c.hatHid||[])o.visible=true;c.hatHid=null}if(!on||!c.head)return;const sh=c.head.children[0]||c.head,h=hardHat();sh.add(h);addOutline(h,charInk);c.hat=h;
+ /* hair bits on top of the head (spikes, buns) would poke through the hat: tuck them away while it's on */c.hatHid=c.hatBits?c.hatBits.slice():sh.children.filter((o: any,i: number)=>(i>1||o.userData.ear)&&(o.isMesh||o.userData.ear)&&o!==h&&!(o.material&&o.material.map)&&o.position.y>.2&&o.visible);for(const o of c.hatHid)o.visible=false}
 export function setHeld(c: Char,k: string | null | undefined){k=heldOf(k);setHat(c,k==='hammer'||k==='shovel'||k==='permit');c.camT=0;c.camU=0;if(c.held){c.held.parent&&c.held.parent.remove(c.held);c.held=null}c.heldK=k||null;if(!k)return;
- const it=itemMesh(k,(poleOf(k)?c.rodSkin:c.digSkin)||'');it.position.y=c.handY||-.43;(k==='bow'&&c.grip?c.grip[1]:c.grip?c.grip[0]:c.arms[0]).add(it);addOutline(it);if(k==='bow'&&c.rk)tintBlade(it,c.rk,true);c.held=it;c.bowU=0}/* the bow goes in the left hand */
+ const it=itemMesh(k,(poleOf(k)?c.rodSkin:c.digSkin)||'');it.position.y=c.handY||-.43;(k==='bow'&&c.grip?c.grip[1]:c.grip?c.grip[0]:c.arms[0]).add(it);addOutline(it,charInk);if(k==='bow'&&c.rk)tintBlade(it,c.rk,true);c.held=it;c.bowU=0}/* the bow goes in the left hand */
 export const SIT_LIFT=.08;
 
 // main.ts adds film grain to every built character; imports can't be reassigned from outside,
