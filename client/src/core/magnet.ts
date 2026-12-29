@@ -4,7 +4,7 @@
 
 export const MAGNET = {
   /** How close you have to be, in metres. Once something is on its way it reaches you from any distance. */
-  reach: 7,
+  reach: 5.25,
   /** Seconds they hop about before they can be pulled, and how much later each one of a handful follows the one before. */
   wait: .32, gap: .035,
   /** Seconds in the air: from right beside you, more for each metre, and at most. */
