@@ -520,7 +520,7 @@ export function sparBlow(f: Foe): 'far'|'jump'|'clash'|'block'|'hit'{const me=ga
  const up=ME.guard;hurtMe(0,dx/d,dz/d);if(d>1.6)ME.kb.x=ME.kb.z=0;/* blow after blow mustn't push you out of his reach */return up?'block':'hit'}
 /** Climbing tires you: about six seconds from full, a bit longer with DEX or a good meal. */
 export function climbCost(dt: number,moving: boolean){ME.enT=0;ME.en-=(moving?CLIMB.cost:CLIMB.hang)*dt*Math.max(.5,1-TUNE.dexCost*tr('dex'))*(ME.feast>0?.5:1);if(ME.en<=0){ME.en=0;exhaust()}}
-/** Swimming tires you, treading water less so, and nothing comes back until you're out. With no energy left you slip under, and after a few seconds you drown: knocked out, like in a fight. */
+/** Swimming tires you, staying still far less so, and nothing comes back until you're out. With no energy left you slip under, and after a few seconds you drown: knocked out, like in a fight. */
 const WET={/** seconds spent out of energy in the water */t:0,warned:false,pulse:0,/** the last firm ground you stood on */shore:null as {x:number;z:number}|null};
 export function swimCost(dt: number,wet: boolean,moving: boolean,fast: boolean){const me=game.me!;
  if(!wet){WET.t=0;WET.warned=false;WET.pulse=0;me.sink=0;if(!(me.jy>0))WET.shore={x:me.pos.x,z:me.pos.z};return}
