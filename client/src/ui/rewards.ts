@@ -3,7 +3,7 @@
 import { game } from '../core/state';
 import { $ } from '../core/util';
 import { store } from '../save/store';
-import { bestLv, save, shownLv } from '../save/profile';
+import { bestLv, save } from '../save/profile';
 import { hasReward, nextReward, REWARD_COLS, REWARD_EVERY, rewardOf, REWARDS } from '../core/rewards';
 import { tapSound } from '../audio/sound';
 import { renderHUD } from '../net/party';
@@ -26,7 +26,6 @@ let sel = 'emotes';
 const lv = bestLv;
 /** Rewards you have and haven't looked at yet. */
 export const rewardsNew = (): boolean => REWARDS.some(r => r.at <= lv() && r.at > (game.P.rwSeen || 0));
-const levels = (n: number) => `${n} level${n === 1 ? '' : 's'} to go`;
 
 function controls(k: string): string {
   const a = game.P.app;
@@ -40,7 +39,7 @@ function render(): void {
   const at = Math.min(N * REWARD_EVERY, L) / REWARD_EVERY, fill = Math.max(0, Math.min(100, at < 1 ? at * .5 / N * 100 : (at - .5) / N * 100));
   $('#rwCard').innerHTML = `<h2>Level rewards</h2><div class="rwTrack"><span class="rwBar"><i style="width:${L >= N * REWARD_EVERY ? 100 : fill}%"></i></span>` +
     REWARDS.map(q => { const got = q.at <= L, next = q === nx; return `<button type="button" class="rwOne${got ? ' got' : ''}${next ? ' next' : ''}${q.k === sel ? ' on' : ''}" data-rw="${q.k}" aria-pressed="${q.k === sel}" aria-label="Level ${q.at}: ${q.n}${got ? ', yours' : ''}"><u>${q.at}</u><span>${REWARD_PIC[q.k]}<b>${q.n}</b></span></button>`; }).join('') +
-    `</div><div class="rwFoot"><div><b>${r.d}</b><p>${have ? r.how : `Level ${r.at}, ${levels(r.at - shownLv(game.P.level))}`}</p></div>${have ? controls(sel) : ''}<button class="btn ghost" type="button" data-rwback>Back</button></div>`;
+    `</div><div class="rwFoot"><div><b>${r.d}</b><p>${have ? r.how : `Unlocks at level ${r.at}`}</p></div>${have ? controls(sel) : ''}<button class="btn ghost" type="button" data-rwback>Back</button></div>`;
 }
 export function openRewards(k?: string): void {
   if (game.mode !== 'play') return; const L = lv(), mine = REWARDS.filter(r => r.at <= L);

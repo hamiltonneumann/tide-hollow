@@ -26,7 +26,7 @@ test('Level rewards: emotes, cape, trail, fireworks, gold name and a statue', as
   await expect(words).toContainText('Cape', { timeout: 60_000 }); await expect(words.locator('.shut')).toContainText('BlacksmithNeeds 1 more world boss'); await words.locator('[data-lv=reward]').click();
   await expect(page.locator('#rwCard')).toContainText('Pick a color to wear it');
   await page.locator('[data-rwc="#e8505b"]').click(); expect(await D(page, (D) => [D.game.P.app.cape, !!D.game.me.c.cape])).toEqual(['#e8505b', true]);
-  await page.locator('[data-rw=statue]').click(); await expect(page.locator('#rwCard')).toContainText('20 levels to go'); await expect(page.locator('[data-rwc]')).toHaveCount(0);
+  await page.locator('[data-rw=statue]').click(); await expect(page.locator('#rwCard')).toContainText(/Unlocks at level \d+/); await expect(page.locator('[data-rwc]')).toHaveCount(0);
   for (const [w, h] of [[844, 390], [667, 375], [568, 320]]) {
     await page.setViewportSize({ width: w, height: h }); await page.waitForTimeout(250); await page.locator('[data-rw=cape]').click(); await page.screenshot({ path: `test-results/rewards-${w}.png` });
     expect(await page.locator('#rwCard').evaluate(e => [e.scrollHeight - e.clientHeight, e.scrollWidth - e.clientWidth])).toEqual([0, 0]);

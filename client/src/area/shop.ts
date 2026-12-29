@@ -23,9 +23,9 @@ import { DISHES, MERC_WK, buysFinds, forSale, UP_STEP, type Ware, type Work } fr
 import { boughtOf, noteBought, perDay, rankFor, resale, restockIn, storeRank } from '../core/trade';
 import { cheer } from '../ui/cheer';
 import { hire, isHired, myMerc } from './merc';
-import { fishFood, fishIcon, fishName, fishOf } from '../core/fish';
-import { addFish, takeFish } from '../entities/fishing';
-import { findIcon, findName, findOf, findPrice } from '../core/finds';
+import { BASKET, fishFood, fishIcon, fishName, fishOf } from '../core/fish';
+import { addFish, fishCount, takeFish } from '../entities/fishing';
+import { findIcon, findName, findOf, findPrice, POUCH } from '../core/finds';
 import { addFind, findCount, findsHeld, sellFinds, takeFind } from './finds';
 
 const el = <K extends keyof HTMLElementTagNameMap>(t: K, cls = '', text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(t); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
@@ -72,15 +72,15 @@ let box: HTMLElement | null = null, tab: 'buy' | 'sell' = 'buy';
 /** What the big card on the left shows for each tile in the list, and the tile last tapped (by what it does, so it stays picked as things are bought). */
 const cards = new WeakMap<Element, HTMLElement>(); let pick = '';
 const priceTag = (n: number): HTMLElement => { const p = el('span', 'shp'); p.innerHTML = n ? COIN : ''; p.append(n ? n.toLocaleString() : 'Free'); return p; };
-/** One thing on offer: a tile to tap, and a big card with the button that does it. */
-function row(pic: string, name: string, about: string, price: number, label: string, fn: () => void, off = '', rank?: number, left = Infinity): HTMLElement {
-  if (!off && left <= 0) off = 'Sold out'; const lack = off || label === 'Sell' ? 0 : Math.max(0, price - coins()), art = () => { const i = el('i'); i.innerHTML = pic; if (rank !== undefined) i.dataset.r = String(rank); return i; };
-  const r = el('button', 'shrow'), big = el('div', 'shbig'), b = el('button', 'btn'); r.type = b.type = 'button'; r.dataset.key = label + ' ' + name; if (off || lack) r.dataset.no = '1'; if (left <= 0) for (const e of [r, big]) e.classList.add('gone');
-  r.setAttribute('aria-label', name + (off ? ', ' + off.toLowerCase() : price ? ', ' + price + ' coins' : ', free') + (label === 'Buy' || label === 'Sell' ? '' : ', ' + label.toLowerCase()) + (left > 0 && left < Infinity ? ', ' + left + ' left' : '')); r.append(art(), off ? el('small', '', off) : priceTag(price)); if (label === 'Upgrade' || label === 'Mend') r.prepend(el('em', '', label)); else if (left > 0 && left < Infinity) r.prepend(el('em', 'left', left + ' left'));
-  big.append(art(), el('b', '', name)); big.append(el('small', '', about)); /* its lines are always there, words or not, so nothing moves from one thing to the next */ const line = el('div', 'shline'); if (left < Infinity) line.append(el('small', 'left', left > 0 ? left + ' left today' : 'New stock in ' + restockIn(new Date()))); if (lack) line.append(priceTag(price)); big.append(line);
-  // short of coins: in place of the button is a bar that fills with what you have, and it can't be pressed
-  b.disabled = !!off || lack > 0; b.setAttribute('aria-label', label + ' ' + name + (price ? ' for ' + price + ' coins' : '') + (lack ? '. ' + lack + ' to go' : '')); b.append(el('span', '', off || (lack ? lack.toLocaleString() + ' to go' : label))); if (!off && !lack) b.append(priceTag(price));
-  if (lack) { for (const e of [r, big]) e.classList.add('poor'); b.style.setProperty('--have', Math.round(coins() / price * 100) + '%'); }
+/** One thing on offer: a tile to tap, and a big card with the button that does it. full: you have no room for it, and this is what the button says. */
+function row(pic: string, name: string, about: string, price: number, label: string, fn: () => void, off = '', rank?: number, left = Infinity, full = ''): HTMLElement {
+  if (!off && left <= 0) off = 'Sold out'; if (off) full = ''; const lack = off || label === 'Sell' ? 0 : Math.max(0, price - coins()), art = () => { const i = el('i'); i.innerHTML = pic; if (rank !== undefined) i.dataset.r = String(rank); return i; };
+  const r = el('button', 'shrow'), big = el('div', 'shbig'), b = el('button', 'btn'); r.type = b.type = 'button'; r.dataset.key = label + ' ' + name; if (off || full || lack) r.dataset.no = '1'; if (left <= 0) for (const e of [r, big]) e.classList.add('gone');
+  r.setAttribute('aria-label', name + (off ? ', ' + off.toLowerCase() : price ? ', ' + price + ' coins' : ', free') + (label === 'Buy' || label === 'Sell' ? '' : ', ' + label.toLowerCase()) + (left > 0 && left < Infinity ? ', ' + left + ' left' : '') + (full ? ', ' + full.toLowerCase() : '')); r.append(art(), off ? el('small', '', off) : priceTag(price)); if (label === 'Upgrade' || label === 'Mend') r.prepend(el('em', '', label)); else if (left > 0 && left < Infinity) r.prepend(el('em', 'left', left + ' left'));
+  big.append(art(), el('b', '', name)); big.append(el('small', '', about)); /* its lines are always there, words or not, so nothing moves from one thing to the next */ const line = el('div', 'shline'); if (left < Infinity) line.append(el('small', 'left', left > 0 ? left + ' left today' : 'New stock in ' + restockIn(new Date()))); big.append(line);
+  // short of coins, or nowhere to put it: you can still look at it, but it's greyed out and so is its button (hamilton 2026-12-28)
+  b.disabled = !!off || !!full || lack > 0; b.setAttribute('aria-label', label + ' ' + name + (price ? ' for ' + price + ' coins' : '') + (full ? '. ' + full : lack ? '. Not enough coins' : '')); b.append(el('span', '', off || full || label)); if (!off && !full) b.append(priceTag(price));
+  if (full || lack) for (const e of [r, big]) e.classList.add('poor');
   onHold(b, fn, () => toast('Hold it down to ' + label.toLowerCase())); big.append(b); cards.set(r, big); return r;
 }
 export function openShop(n: LiveNpc): void {
@@ -100,7 +100,7 @@ function draw(n: LiveNpc, w: Work, at = 0): void {
       const many = bag().filter(q => q === k).length, c = many ? conditions(game.P.wear, k, many)[0] : 1; if (c >= 1) continue; const cost = mendPrice(game.P.wear, k, many, w.fix);
       list.prepend(row(ICON[k] || ANVIL, 'Mend your ' + INAME[k].toLowerCase(), c <= 0 ? 'Broken' : Math.max(1, Math.round(c * 100)) + '% left', cost, 'Mend', () => { const was = coins(); if (!pay(cost)) return; game.P.wear = mend(game.P.wear, k); save(); renderBag(); sfx('whack', 1, 1.7); again(); yay('Mended', ICON[k] || ANVIL, INAME[k], 'As good as new', was, rankOf(upOf(k))); }, '', rankOf(upOf(k))));
     }
-    if (sells) for (const q of forSale(w)) list.append(row(icon(q.k), wareName(q.k), fishOf(q.k) ? '+' + fishFood(q.k).hp + ' health to eat' : q.k === 'spade' ? 'For the dig spots your animal finds. Breaks after ' + DIGS + ' digs' : '', q.p, 'Buy', () => { if (!leftOf(n, q)) return again(); const was = coins(), to = buy(q); if (!to) return; took(n, q); again(); yay('Purchased', icon(q.k), wareName(q.k), to, was, rankFor(q.k)); }, owned(q.k) ? 'Owned' : '', undefined, leftOf(n, q)));
+    if (sells) for (const q of forSale(w)) list.append(row(icon(q.k), wareName(q.k), fishOf(q.k) ? '+' + fishFood(q.k).hp + ' health to eat' : q.k === 'spade' ? 'For the dig spots your animal finds. Breaks after ' + DIGS + ' digs' : '', q.p, 'Buy', () => { if (!leftOf(n, q)) return again(); const was = coins(), to = buy(q); if (!to) return; took(n, q); again(); yay('Purchased', icon(q.k), wareName(q.k), to, was, rankFor(q.k)); }, owned(q.k) ? 'Owned' : '', undefined, leftOf(n, q), noRoom(q.k)));
     if (w.job === 'cook') for (const q of w.wares) { const hp = q.hp || 0, en = q.en || 0; list.append(row(icon(q.k), wareName(q.k), [hp ? '+' + hp + ' health' : '', en ? en + ' s without tiring' : ''].filter(Boolean).join(', ') || 'Tasty', q.p, 'Eat', () => { if (!leftOf(n, q)) return again(); const was = coins(); if (!en && hp && hpFull()) { toast('You\'re already at full health'); return; } if (!pay(q.p)) return; if (hp) healMe(hp); if (en) feast(en); took(n, q); sfx('munch', .8, 1, .25); again(); yay('Purchased', icon(q.k), wareName(q.k), [hp ? '+' + hp + ' health' : '', en ? en + ' s without tiring' : ''].filter(Boolean).join(', ') || 'Tasty', was); }, '', undefined, leftOf(n, q))); }
     if (w.job === 'heal') list.append(row(HEART, 'Heal me', hpFull() ? 'You\'re already at full health' : 'All your health back' + (w.en ? ', and ' + w.en + ' s without tiring' : ''), w.fee, 'Heal', () => { if (hpFull() || !pay(w.fee)) return; healMe(1e5); if (w.en) feast(w.en); closeModals(); }, hpFull() ? 'Healthy' : ''));
     if (w.job === 'merc') { const m = myMerc(), mine = isHired(n.id); list.append(row(ICON[w.wk] || '', mine ? 'Hired already' : 'Hire ' + n.d.name, w.hp + ' health, ' + w.dmg + ' damage, ' + (w.mins ? 'stays ' + w.mins + ' minutes' : 'stays until you say goodbye'), w.fee, 'Hire', () => { if (!pay(w.fee)) return; hire(n, w); closeModals(); }, mine ? 'With you' : '')); if (m && !mine) list.append(el('p', '', m.name + ' will go home if you hire ' + n.d.name + '.')); }
@@ -110,6 +110,11 @@ function draw(n: LiveNpc, w: Work, at = 0): void {
   for (const t of all) t.onclick = () => { sfx('tap', .6, 1.3); show(t); };
   if (all.length) { duo.append(list); show(all.find(t => t.dataset.key === pick) || (pick ? all[Math.min(Math.max(at, 0), all.length - 1)] : all.find(t => !t.dataset.no)) || all[0]); if (all.length < 2) { duo.classList.add('one'); all[0].remove(); } c.append(duo); } else c.append(list);
   box!.replaceChildren(c);
+}
+/** What's full, if there's no room for one more of these. Clothes and keys always fit, and a backpack goes straight on your back if it can. */
+function noRoom(k: string): string {
+  if (fishOf(k)) return fishCount() >= BASKET ? 'Basket full' : ''; if (findOf(k)) return findCount(k) >= POUCH ? 'Pouch full' : ''; if (!INAME[k] || keyId(k)) return '';
+  return freeSlot() >= 0 || packStraightOn(k) ? '' : game.P.pack ? 'Backpack full' : 'Pockets full';
 }
 /** Pays for it and hands it over. Where it went, or '' if there was no deal. */
 function buy(q: Ware): string {

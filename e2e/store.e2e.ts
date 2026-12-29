@@ -23,7 +23,7 @@ test('a store sells out until tomorrow, celebrates each deal, and buys what you 
   const hold = () => big.locator('button').click({ delay: 1100 });
 
   // whatever's picked, the button and the picture stay where they are
-  { await open(); const spot = async () => JSON.stringify([await big.boundingBox(), await big.locator('.btn').boundingBox(), await big.locator('i').first().boundingBox()]); await tile('Sword').click(); const first = await spot(); for (const n of ['Pirate', 'Treasure shovel']) { await tile(n).click(); expect(await spot()).toBe(first); } await shot('shovel'); await game((g) => { g.P.coins = 10; }); await shop.getByRole('button', { name: 'Buy', exact: true }).click(); await tile('Treasure shovel').click(); expect(await spot()).toBe(first); await shot('poor'); await game((g) => { g.P.coins = 500; }); await shop.locator('[data-close]').click(); }
+  { await open(); const spot = async () => JSON.stringify([await big.boundingBox(), await big.locator('.btn').boundingBox(), await big.locator('i').first().boundingBox()]); await tile('Sword').click(); const first = await spot(); for (const n of ['Pirate', 'Treasure shovel']) { await tile(n).click(); expect(await spot()).toBe(first); } await shot('shovel'); await game((g) => { g.P.coins = 10; }); await shop.getByRole('button', { name: 'Buy', exact: true }).click(); await tile('Treasure shovel').click(); expect(await spot()).toBe(first); await expect(big.locator('.btn')).toBeDisabled(); await expect(big.locator('.btn')).toHaveText(/^Buy\s*30$/); await shot('poor'); await game((g) => { g.P.coins = 500; }); await shop.locator('[data-close]').click(); }
 
   // one sword a day: it's yours with a cheer, and then sold out, whatever you do, until tomorrow
   await open(); await tile('Sword').click(); await expect(big).toContainText('1 left today'); await shot('stock'); await hold();
@@ -34,6 +34,11 @@ test('a store sells out until tomorrow, celebrates each deal, and buys what you 
   await tile('Pirate').click(); await expect(big).not.toContainText('left today'); await hold(); await expect(big.locator('button')).toContainText('Owned');
   await shop.locator('[data-close]').click(); await open(); await expect(tile('Sword')).toContainText('Sold out');
   await game((g) => { g.P.stock.d--; }); await shop.locator('[data-close]').click(); await open(); await expect(tile('Sword')).toContainText('1 left');
+
+  // pockets full: nothing that needs a place can be bought, but clothes still can, and a backpack goes straight on
+  await shop.locator('[data-close]').click(); await game((g) => { g.P.pack = null; g.P.packInv = null; g.P.inv.fill('camera'); g.P.coins = 500; }); await open();
+  await tile('Sword').click(); await expect(big.locator('.btn')).toBeDisabled(); await expect(big.locator('.btn')).toHaveText('Pockets full'); await shot('full'); await tile('Treasure shovel').click(); await expect(big.locator('.btn')).toBeDisabled();
+  await tile('Starter backpack').click(); await expect(big.locator('.btn')).toBeEnabled(); await hold(); await expect(shop.locator('.got')).toContainText('On your back'); await shop.locator('.got').click(); await tile('Sword').click(); await expect(big.locator('.btn')).toBeEnabled();
 
   // selling: this store is Uncommon (it sells a fine pole), so it takes a Trail backpack but not a Giant one, and never the camera, the map, a key or a permit
   await shop.locator('[data-close]').click();
