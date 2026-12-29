@@ -1,6 +1,6 @@
 // The courses, and the sums that decide who's ahead.
 import { describe, expect, it } from 'vitest';
-import { chase, clockOf, nth, RACES, standings, Track } from '../src/core/races';
+import { chase, clockOf, nth, RACES, standings, Track, salIn } from '../src/core/races';
 import { wareOf } from '../src/core/homewares';
 import { findOf } from '../src/core/finds';
 import { wears } from '../src/core/wear';
@@ -20,6 +20,7 @@ describe('who is ahead', () => {
   it('writes places and times', () => { expect([1, 2, 3, 4].map(nth)).toEqual(['1st', '2nd', '3rd', '4th']); expect(clockOf(64.27)).toBe('1:04.2'); });
 });
 describe('every race', () => {
+  it('is started by Speedy Sal, who can\'t be hurt or befriended', () => { for (const r of RACES) { const [sal] = salIn(r.world); expect(sal).toMatchObject({ name: 'Speedy Sal', talk: 'none', safe: true, x: r.host.x, z: r.host.z }); } expect(salIn('Wild West')).toEqual([]); });
   it('has prizes that exist', () => { for (const r of RACES) { expect(wareOf(r.prize.ware)?.need).toEqual({ by: 'race', k: r.id }); expect(wears(r.prize.k)).toBe(true); expect(findOf(r.luck)).toBeTruthy(); } });
   it('is in a world we have, against people who live there', async () => { for (const r of RACES) { const w = READY.find(q => q.n === r.world); expect(w, r.world).toBeTruthy(); const d = await readyDoc(w!.k); for (const q of r.rivals) expect(d!.npcs.some(n => n.name === q.who), q.who).toBe(true); } }, 60_000);
 });

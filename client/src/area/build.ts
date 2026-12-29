@@ -1,5 +1,6 @@
 // Builds the area in AREA.doc: its ground and water, everything placed on it, its people, doors and chests.
 // The maker changes the document and calls syncArea, which only rebuilds what's different.
+import { salIn } from '../core/races';
 import { dropChar, slimChar } from '../entities/slim';
 import * as THREE from 'three';
 import { game } from '../core/state';
@@ -188,7 +189,7 @@ export function syncArea(): void {
     }
   };
   each(doc.objs.filter(o => cat[o.k] && cat[o.k].how !== 'bush'), o => makeObj(o, cat[o.k]));
-  each(doc.npcs, makeNpc); each(doc.doors, makeDoor); each(doc.chests, makeChest); each(doc.zones, makeZone);
+  each(AREA.id || AREA.test ? [...doc.npcs, ...salIn(doc.name)] : doc.npcs, makeNpc); /* Sal is nobody the maker can edit */ each(doc.doors, makeDoor); each(doc.chests, makeChest); each(doc.zones, makeZone);
   for (const [id, L] of live) if (!want.has(id)) { L.gone(); live.delete(id); }
   const bk = JSON.stringify(doc.objs.filter(o => o.k === 'bush')); if (bk !== bushKey) { bushKey = bk; plantBushes(); }
   const fk = JSON.stringify(doc.fence); if (fk !== fenceKey) { fenceKey = fk; game.fenceMap = new Map(Object.entries(doc.fence)); renderFence(); }
