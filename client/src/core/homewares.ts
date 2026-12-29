@@ -45,6 +45,10 @@ export const WARES: Ware[] = [
   { k: 'poles', n: 'Saltbeard\'s poles', m: 'p:polerack', on: 'floor', need: boss('saltbeard') },
   { k: 'shroom', n: 'Silkmaw\'s mushroom', m: 'p:bigshroom', on: 'floor', need: boss('silkmaw'), s: .7 },
   { k: 'ghostlamp', n: 'The Hollow\'s lantern', m: 'p:lantern', on: 'floor', need: boss('hollow'), s: .8 },
+  { k: 'dragondrum', n: 'Lantern Dragon\'s drum', m: 'p:taiko', on: 'floor', need: boss('lantern'), s: .8 },
+  { k: 'inkanchor', n: 'Inkbeard\'s anchor', m: 'p:anchor', on: 'floor', need: boss('inkbeard'), s: .8 },
+  { k: 'knotshrooms', n: 'Knotroot\'s mushrooms', m: 'p:mushroom', on: 'floor', need: boss('knotroot') },
+  { k: 'robotanvil', n: 'Queen Mark Two\'s anvil', m: 'p:anvil', on: 'floor', need: boss('marktwo') },
   // worlds visited
   { k: 'screen', n: 'Paper screen', m: 'p:shoji', on: 'floor', need: world('s2'), s: .8 },
   { k: 'tatami', n: 'Tatami mats', m: 'p:tatami', on: 'flat', need: world('s2') },
