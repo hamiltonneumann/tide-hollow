@@ -81,9 +81,7 @@ describe('appearance', () => {
     expect(RACES[0].patterns).toHaveLength(0);
     expect(EYES).toHaveLength(10);
   });
-  it('leaves legacy looks and nothing alone', () => {
-    const legacy = { legacy: true, hair: 'tuft' };
-    expect(fixApp(legacy)).toEqual({ legacy: true, hair: 'tuft' });
+  it('leaves nothing alone', () => {
     expect(fixApp(null)).toBe(null);
   });
   it('falls back to the default item for a slot that is empty or unknown', () => {

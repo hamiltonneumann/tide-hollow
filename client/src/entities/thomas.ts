@@ -6,6 +6,7 @@ import { view } from '../camera/view';
 import { game } from '../core/state';
 import { classOf } from '../core/classes';
 import { buildChar, animChar, startAct } from './character';
+import { thomasClothes, thomasHat } from './thomaswear';
 import { tm, mesh, SPH, addOutline, charInk } from '../render/materials';
 import { mulberry, clamp, $, pick, lerp } from '../core/util';
 import { onDock, onRamp, shapeF, dockW, DOCK_L, isSwim } from '../world/terrain';
@@ -38,19 +39,13 @@ import { closeIn, closeUp } from '../camera/talkcam';
 /* ---------- Thomas, the island cat ---------- */
 view.camShake=0;
 game.thomas=null;
-export function buildCat(){const fur='#f4a04f',a={legacy:true,height:.86,head:'wide',skin:fur,hair:'none',brows:'soft',eyes:'dot',eyeC:'#2f9c5a',nose:'none',mouth:'none',wear:'none',top:'tee',topC:'#2ec4b6',botC:fur,shoeC:'#fff1e0'};
- const c=buildChar(a,'Thomas'),H=c.head,F=tm(fur),cream=tm('#fff1e0'),pink=tm('#ff9fb4'),dk=tm('#c8742c'),ink=tm('#2a1e2e');
- for(const o of[...H.children])if(o.isMesh&&o.scale.x===.07&&o.scale.y===.1)o.visible=false;// people ears off, cat ears on
- for(const s of[-1,1]){const e=mesh(new THREE.ConeGeometry(.16,.3,4),F);e.position.set(s*.28,.36,-.02);e.rotation.set(0,Math.PI/4,-s*.38);H.add(e);
-  const i=mesh(new THREE.ConeGeometry(.08,.16,4),pink,false);i.position.set(s*.27,.35,.06);i.rotation.set(0,Math.PI/4,-s*.38);H.add(i)}
- const mz=mesh(SPH,cream);mz.scale.set(.17,.11,.09);mz.position.set(0,-.13,.34);H.add(mz);
- const ns=mesh(SPH,pink,false);ns.scale.set(.05,.035,.03);ns.position.set(0,-.08,.43);H.add(ns);
- for(const s of[-1,1]){const m=mesh(new THREE.TorusGeometry(.035,.01,5,10,Math.PI),ink,false);m.rotation.z=Math.PI;m.position.set(s*.035,-.14,.43);H.add(m);m.userData.fe='mouth';
-  for(const k of[-1,1]){const w=mesh(new THREE.BoxGeometry(.24,.012,.012),ink,false);w.position.set(s*.27,-.11+k*.035,.3);w.rotation.set(0,-s*.35,s*k*.12);H.add(w)}}
- for(const x of[-.1,0,.1]){const st=mesh(new THREE.BoxGeometry(.05,.13,.03),dk,false);st.position.set(x,.27,.3);st.rotation.x=-.75;H.add(st)}
- const tail=new THREE.Group();tail.position.set(0,.5,-.3);c.lower.add(tail);
- for(let i=0;i<6;i++){const b=mesh(SPH,i===5?cream:F);b.scale.setScalar(.075-i*.003);b.position.set(0,i*i*.012,-.07-i*.08);tail.add(b)}
- addOutline(c.rig,charInk);c.tail=tail;catFace(c,H,ink);return slimChar(c)}
+/** He's built like any cat you can be, in clothes only he has (thomaswear.ts), and he has a tail. */
+export function buildCat(){
+ const c=buildChar({race:'cat',eyes:0,mouth:0,ears:0,pattern:1,pal:0,shirt:'tee',pants:'pants',shoes:'seaboots',hat:'none',topC:'#fff4dc',botC:'#3d5a80',shoeC:'#8a5a34'},'Thomas'),F=tm('#f4a04f'),dk=tm('#c8742c'),cream=tm('#fff1e0');
+ thomasClothes(c.lower);thomasHat(c.head.children[0]);
+ const tail=new THREE.Group();tail.position.set(0,.36,-.27);c.lower.add(tail);
+ for(let i=0;i<15;i++){const u=i/2.5,b=mesh(SPH,i>12?cream:i===5||i===6||i===9||i===10?dk:F);b.scale.setScalar(.068-u*.002);b.position.set(0,u*u*.014,-.05-u*.058);tail.add(b)}
+ addOutline(c.rig,charInk);c.tail=tail;c.faceK='n';return slimChar(c)}
 /** A walk round the island from a seed. who: whose home it starts and ends at (Thomas, or a villager). */
 export function catPath(seed: number,who='thomas'){const hm=game.civic.npc&&game.civic.npc[who];const r=mulberry(seed^0x5eed);/* he roams the grass, the beach, the dock and a little way into the shallows */const ok=(x: number,z: number)=>(onDock(x,z)||onRamp(x,z)||Math.hypot(x,z)<Math.min(39.5*shapeF(Math.atan2(z,x)),swimLimit(x,z)-1.2))&&!game.colliders.some(c=>!c.cat&&c!==mailbox&&c.x<900&&Math.hypot(c.x-x,c.z-z)<(c.r||0)+.9);/* only things every player has (your own mailbox and rooms don't count) */
  const clear=(a: any,b: any)=>{const d=Math.hypot(b.x-a.x,b.z-a.z),n=Math.ceil(d/.5);for(let i=1;i<=n;i++){const t=i/n;if(!ok(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t))return false}return true};
@@ -229,22 +224,9 @@ export function smallTalk(nm: string){const hr=TOD.hr!=null?TOD.hr:12,tk=hr<5||h
  const others=game.bots.map(b=>String(b.name||(b.c&&b.c.name)||'').trim()).filter(Boolean);if(others.length){const o=others[Math.floor(Math.random()*others.length)];pool.push(`Have you said hi to ${o}? They waved at me earlier.`,`It\'s nice having ${o} on the island too. The more the merrier!`)}
  pool.push(...SMALL,islandFact(),islandFact());
  let l: string,n=0;do l=pool[Math.floor(Math.random()*pool.length)].replace('NAME',nm);while((smallLast.includes(l)||!knownHere(l))&&++n<20);smallLast=[l,...smallLast].slice(0,8);return l}
-/* Thomas's faces for tutorials and missions (hamilton): happy ^ ^, wow (big eyes, little o mouth), think (eyes up, one brow), wink, worried */
-export function catFace(c: any,H: any,ink: THREE.Material | THREE.Material[]){const f: {eye:Record<number,any>,brow:Record<number,any>,mouth:any[],arc:Record<number,any>,o?:any}={eye:{},brow:{},mouth:[],arc:{}};
- for(const o of H.children){const k=o.userData.fe;if(!k)continue;if(k==='mouth'){f.mouth.push(o);continue}const side=k.endsWith('-1')?-1:1;
-  o.userData.p0=o.position.clone();o.userData.s0=o.scale.clone();o.userData.r0=o.rotation.z;f[k.startsWith('eye')?'eye':'brow'][side]=o}
- for(const s of[-1,1]){const e=f.eye[s];if(!e)continue;const a=mesh(new THREE.TorusGeometry(.05,.014,6,12,Math.PI),ink,false);a.position.copy(e.position);a.position.y-=.015;a.position.z+=.004;a.rotation.copy(e.rotation);a.visible=false;H.add(a);f.arc[s]=a}
- const o=mesh(SPH,ink,false);o.scale.set(.04,.045,.02);o.position.set(0,-.17,.425);o.visible=false;H.add(o);f.o=o;c.catF=f;c.faceK='n'}
-export function thFace(k: string){const c=game.thomas&&game.thomas.c,f=c&&c.catF;if(!f||c.faceK===k)return;c.faceK=k;
- for(const s of[-1,1]){const e=f.eye[s],b=f.brow[s],a=f.arc[s];if(!e||!b)continue;
-  e.position.copy(e.userData.p0);e.scale.copy(e.userData.s0);b.position.copy(b.userData.p0);b.rotation.z=b.userData.r0;
-  const closed=k==='happy'||(k==='wink'&&s===-1);e.visible=!closed;a.visible=closed;
-  if(k==='happy')b.position.y+=.025;
-  if(k==='wow'){e.scale.multiplyScalar(1.4);b.position.y+=.045}
-  if(k==='think'){e.position.y+=.018;e.position.x+=.012;if(s===1){b.position.y+=.04;b.rotation.z+=.25}}
-  if(k==='wink'&&s===1)b.position.y+=.02;
-  if(k==='worry'){b.position.y+=.02;b.rotation.z=b.userData.r0+s*.38;e.scale.multiplyScalar(.85)}}
- for(const m of f.mouth)m.visible=k!=='wow';f.o.visible=k==='wow'}
+/** Thomas's faces for tutorials and missions (hamilton): happy ^ ^, wow (big eyes), think (eyes up, one brow), wink, worried. Printed like everyone's (heads.ts); an emote's own face comes first. */
+const TALK_FACE: Record<string,string>={happy:'happy',wow:'wow',think:'think',wink:'wink',worry:'worry'};
+export function thFace(k: string){const c=game.thomas&&game.thomas.c as any;if(!c||c.faceK===k)return;c.faceK=k;c.talkFace=TALK_FACE[k]||null}
 /* handing things over: Thomas reaches out and each item arcs from his paw to you */
 export const flies: any[]=[],icoTex: Record<string, THREE.CanvasTexture>={};
 export function itemTex(k: string | number){if(icoTex[k])return icoTex[k];const cv=document.createElement('canvas');cv.width=cv.height=160;const x=cv.getContext('2d')!,t=new THREE.CanvasTexture(cv);icoTex[k]=t;
