@@ -75,9 +75,9 @@ import { sic } from './petfight';
 import { dummiesTick } from './dummies';
 import { DUMMY } from '../core/dummy';
 import { bossOf } from '../core/unlocks';
-import { beastDmg, beastFate, BEASTS, BOLT, CALLS, CLOUD, HEAP, isBeast, partOf, type BeastPart } from '../core/beasts';
+import { beastDmg, beastFate, BEASTS, BOLT, CALLS, CLOUD, HEAP, isBeast, partOf, TAKE, type BeastPart } from '../core/beasts';
 import { beastEv, beastFight, beastGone, beastHow, beastHurt, beastPose, beastWaits, endBeast, heapTick, callOf, hopping, lidRing, lidUp, makeBeast, miniOf, resetBeast, type Beast } from './beasts';
-import { kicked, layPits, pieces, pits } from './takeapart';
+import { aloft, kicked, layPits, midOf, pieces, pits } from './takeapart';
 import { bolts, clearMagic, incoming, magicTick } from './beastmagic';
 import { layWebs, tides, webs, wraps, wrapped, wriggle } from './bossmagic';
 import { TOD, WX } from '../world/sky';
@@ -141,7 +141,7 @@ const marks=()=>dummies.length?[...foes,...dummies]:foes,hittable=()=>folk.lengt
 /** Everything you can do to an enemy counts on this one: not a person, and not Sam. */
 const fair=(f: Foe)=>!f.folk||!!f.dummy;
 let campOf: string|null=null;
-export const ME={/* seconds left of a Capling's cloud: your controls are turned around */dizzy:0,/** seconds left on one of Queen Silkmaw's webs, wrapped up in it, and standing in The Hollow's tide */web:0,wrap:0,wet:0,/** and in Dustail's quicksand */sand:0,feast:0,/* seconds of a good meal left: swings are free */tt:0,/** what's landing: swing 1 to 3, or 4 for the jump attack */move:0,en:TUNE.enMax,enT:0,tired:false,wasTired:false,stun:0,hold:false,holdAt:0,exT:0,guard:false,pend:false,guarded:false,aiming:false,bowT:0,lowOn:false,lowWalk:0,/** Second wind has already saved you in this fight */winded:false,combo:0,out:99,ko:0,lunge:null as null|{x:number;z:number;t:number;then?:()=>void;f?:Foe},lockF:null as null|Foe,/** the one your own attack locked on to (not a tap), and when you last let go of one (game.T) */lockA:null as null|Foe,/** someone you went for who hadn't noticed you, and when (game.T): locked on to if that wakes them */went:null as null|Foe,wentT:0,freeT:-1,/** which way they were last frame, while you aim the bow at them */lockB:null as null|number,slam:false,kb:{x:0,z:0}};
+export const ME={/* seconds left of a Capling's cloud: your controls are turned around */dizzy:0,/** seconds left on one of Queen Silkmaw's webs, wrapped up in it, and standing in The Hollow's tide */web:0,wrap:0,wet:0,/** and in Dustail's quicksand */sand:0,/** Duchess Honeysting's honey, and Klonk's oil */honey:0,oil:0,feast:0,/* seconds of a good meal left: swings are free */tt:0,/** what's landing: swing 1 to 3, or 4 for the jump attack */move:0,en:TUNE.enMax,enT:0,tired:false,wasTired:false,stun:0,hold:false,holdAt:0,exT:0,guard:false,pend:false,guarded:false,aiming:false,bowT:0,lowOn:false,lowWalk:0,/** Second wind has already saved you in this fight */winded:false,combo:0,out:99,ko:0,lunge:null as null|{x:number;z:number;t:number;then?:()=>void;f?:Foe},lockF:null as null|Foe,/** the one your own attack locked on to (not a tap), and when you last let go of one (game.T) */lockA:null as null|Foe,/** someone you went for who hadn't noticed you, and when (game.T): locked on to if that wakes them */went:null as null|Foe,wentT:0,freeT:-1,/** which way they were last frame, while you aim the bow at them */lockB:null as null|number,slam:false,kb:{x:0,z:0}};
 export const combat={hitstop:0,ME};
 /** Sailor Sam while he's teaching you (world/duel.ts): hitting him doesn't wear your weapon out, and you tire as you would in a real fight. */
 export const SPAR={f:null as Foe|null,/** his energy lesson: nothing comes back until you've used it all up, so even slow swings get there */drain:false};
@@ -391,6 +391,7 @@ function landHit(f: Foe,base: number,ux: number,uz: number,heavy: boolean,sneakX
  if(AREA.on&&(inPeace(f.pos.x,f.pos.z)||inPeace(game.me!.pos.x,game.me!.pos.z))){pop('Safe here',f.pos.x,f.pos.y+2,f.pos.z,'tired',.7);return 0}/* no-weapon zones */
  if(fair(f)&&f!==SPAR.f)sic(f);/* a Feral companion goes for them too */
  if(f.dodge>0){pop('Miss',f.pos.x,f.pos.y+2,f.pos.z,'tired',.6);return 0}/* dodged it */
+ if(!ranged&&aloft(f)&&game.me!.jy<.35){if(game.T>(f.rnT||0)){f.rnT=game.T+1.2;pop('Too high!',f.pos.x,f.pos.y+3.4*f.o.size,f.pos.z,'tired',.8)}return 0}/* she's flying: shoot, jump, or wait until she comes down */
  if(f.b&&f.b.safe>0)return 0;/* only just fell apart or split: the swings you had going don't count */
  if(f!==SPAR.f&&!f.dummy)wearDown(ranged?'bow':game.me!.c.wk||'sword');
  if(f.block>0){onGuard(f,ux,uz);return -1}/* shield up: bounced off */
@@ -460,13 +461,15 @@ function fireBow(){const me=game.me;ME.aiming=false;if(!me)return;const u=Math.m
  const tgt=aimPoint().p.clone();view.camShake=Math.max(view.camShake,.06);shoot(u,view.aimYaw,view.aimPitch,tgt)}
 /** Where the crosshair points: the first stranger along it (with a little help: a near miss counts), else the ground, else far off. */
 const AO=new THREE.Vector3(),AD=new THREE.Vector3(),AT=new THREE.Vector3(),AQ2=new THREE.Vector3();
+/** How far up you aim at one of them: at Duchess Honeysting while she flies, not at the ground under her. */
+const aimUp=(f: Foe)=>f.b?.k==='duchess'?midOf(f)*f.o.size:.95;
 function aimPoint(): {p:THREE.Vector3;f:Foe|null}{cam.getWorldPosition(AO);cam.getWorldDirection(AD);let best: Foe|null=null,bt=60;
- for(const f of hittable()){if(f.st==='dead')continue;AT.set(f.pos.x-AO.x,f.pos.y+.95-AO.y,f.pos.z-AO.z);const t=AT.dot(AD);if(t<1||t>bt)continue;const off=Math.sqrt(Math.max(0,AT.lengthSq()-t*t));if(off<.75||off/t<.05){bt=t;best=f}}
- if(best){AT.set(best.pos.x,best.pos.y+.95,best.pos.z);return{p:AT,f:best}}
+ for(const f of hittable()){if(f.st==='dead')continue;AT.set(f.pos.x-AO.x,f.pos.y+aimUp(f)-AO.y,f.pos.z-AO.z);const t=AT.dot(AD);if(t<1||t>bt)continue;const off=Math.sqrt(Math.max(0,AT.lengthSq()-t*t));if(off<.75||off/t<.05){bt=t;best=f}}
+ if(best){AT.set(best.pos.x,best.pos.y+aimUp(best),best.pos.z);return{p:AT,f:best}}
  {const l=ghostIn(bt);if(l){AT.set(l.x-AO.x,l.y+.75-AO.y,l.z-AO.z);const t=AT.dot(AD),off=Math.sqrt(Math.max(0,AT.lengthSq()-t*t));if(t>1&&(off<.75||off/t<.05)){AT.set(l.x,l.y+.75,l.z);return{p:AT,f:null}}}}/* the ghost with your things counts too */
  {/* aim assist (40%, hamilton): a shot close to a stranger is pulled 40% of the way onto it */let nb: Foe|null=null,na=.2,nt=0;
-  for(const f of marks()){if(f.st==='dead')continue;AT.set(f.pos.x-AO.x,f.pos.y+.95-AO.y,f.pos.z-AO.z);const t=AT.dot(AD);if(t<1||t>45)continue;const a=Math.sqrt(Math.max(0,AT.lengthSq()-t*t))/t;if(a<na){na=a;nb=f;nt=t}}
-  if(nb){AT.copy(AO).addScaledVector(AD,nt).lerp(AQ2.set(nb.pos.x,nb.pos.y+.95,nb.pos.z),TUNE.aimAssist);return{p:AT,f:null}}}
+  for(const f of marks()){if(f.st==='dead')continue;AT.set(f.pos.x-AO.x,f.pos.y+aimUp(f)-AO.y,f.pos.z-AO.z);const t=AT.dot(AD);if(t<1||t>45)continue;const a=Math.sqrt(Math.max(0,AT.lengthSq()-t*t))/t;if(a<na){na=a;nb=f;nt=t}}
+  if(nb){AT.copy(AO).addScaledVector(AD,nt).lerp(AQ2.set(nb.pos.x,nb.pos.y+aimUp(nb),nb.pos.z),TUNE.aimAssist);return{p:AT,f:null}}}
  for(let t=2;t<45;t+=.5){AT.copy(AO).addScaledVector(AD,t);if(AT.y<groundY(AT.x,AT.z))return{p:AT,f:null}}
  return{p:AT.copy(AO).addScaledVector(AD,45),f:null}}
 interface Arrow{/** the rune in the bow it came from */rn?:Rune|'';g:THREE.Group;v:THREE.Vector3;t:number;mine:boolean;dmg:number;stuck:boolean;rolled:Set<number>;foe:boolean}
@@ -487,7 +490,7 @@ function arrowTick(dt: number){for(let i=arrows.length-1;i>=0;i--){const a=arrow
   const host=isHost();let done=false;
   if(a.foe){const me=game.me;/* a stranger's arrow: checked against you on your own screen, like their swings */if(me&&visible()){const sx=g.position.x-AP.x,sy=g.position.y-AP.y,sz=g.position.z-AP.z,L2=sx*sx+sy*sy+sz*sz||1,cx=me.pos.x,cy=me.pos.y+1,cz=me.pos.z,tt=clamp(((cx-AP.x)*sx+(cy-AP.y)*sy+(cz-AP.z)*sz)/L2,0,1);
     if(Math.hypot(AP.x+sx*tt-cx,(AP.y+sy*tt-cy)*.6,AP.z+sz*tt-cz)<.55){const s=Math.hypot(a.v.x,a.v.z)||1;hurtMe(Math.round(a.dmg),a.v.x/s,a.v.z/s);done=true}}}
-  else for(const f of hittable()){if(f.st==='dead')continue;const cx=f.pos.x,cy=f.pos.y+f.o.size,cz=f.pos.z;
+  else for(const f of hittable()){if(f.st==='dead')continue;const cx=f.pos.x,cy=f.pos.y+f.o.size*midOf(f),cz=f.pos.z;
    /* closest point of this frame's flight to its middle */const sx=g.position.x-AP.x,sy=g.position.y-AP.y,sz=g.position.z-AP.z,L2=sx*sx+sy*sy+sz*sz||1,tt=clamp(((cx-AP.x)*sx+(cy-AP.y)*sy+(cz-AP.z)*sz)/L2,0,1);
    const qx=AP.x+sx*tt-cx,qy=AP.y+sy*tt-cy,qz=AP.z+sz*tt-cz,dd=Math.hypot(qx,qy*.6,qz);
    if(host&&!f.b&&!a.rolled.has(f.i)&&fighting(f)&&dd<4){a.rolled.add(f.i);const odds=TUNE.dodgeOdds*.7*(f.o.dodge||1)*(f.hp<f.o.hp*TUNE.lowHP?TUNE.lowDodge:1);if(f.dcd<=0&&f.stun<=0&&f.jy<=0&&Math.random()<odds){const s=Math.hypot(a.v.x,a.v.z)||1;dodgeOut(f,-a.v.z/s*(Math.random()<.5?1:-1),a.v.x/s)}}/* it sees the arrow coming */
@@ -595,7 +598,7 @@ export function koHold(dt: number){if(ME.ko<=0||!game.me)return false;const me=g
 /** Your movement speed while fighting: rooted mid-swing, slow when exhausted. */
 /** Quick feet: how much faster you run with a weapon out. Not in a race, which is fair for everyone, or in the water. */
 const quickFeet=()=>{const c=game.me!.c;return!RACING.on&&!c.swim&&(c.swD||game.P.eq==='bow')?1+perkAt('dex',tr('dex')):1};
-export function moveScale(){const c=game.me&&game.me.c;if(!c)return 1;return (c.act&&SW[c.act.k]&&/^(sw|dw|dg)/.test(c.act.k)?.15:1)*(ME.tired?.55:1)*(ME.stun>0?.1:1)*(ME.wrap>0?0:ME.web>0||ME.sand>0?.45:ME.wet>0?.6:1)*(ME.guard?.35:1)*(ME.aiming?.5:1)*quickFeet()}
+export function moveScale(){const c=game.me&&game.me.c;if(!c)return 1;return (c.act&&SW[c.act.k]&&/^(sw|dw|dg)/.test(c.act.k)?.15:1)*(ME.tired?.55:1)*(ME.stun>0?.1:1)*(ME.wrap>0?0:ME.web>0||ME.sand>0||ME.honey>0?.45:ME.wet>0?.6:1)*(ME.guard?.35:1)*(ME.aiming?.5:1)*quickFeet()}
 
 /* ---------- strangers ---------- */
 function makeFoe(x: number,z: number,r: ()=>number,i: number,wk: FoeWeapon='sword',o=PLAIN(),look?: AreaFoe,part: BeastPart=''): Foe{const accent=WEAPON_ACCENT[wk];
@@ -612,7 +615,7 @@ function spawnArea(key: string){clearFoes();campOf=key;const kinds: FoeWeapon[]=
   for(let n=0;n<d.n&&foes.length<MAX_FOES;n++){const kin=isBeast(d.k)?d.k:null,wk=d.k==='random'?kinds[Math.floor(r()*4)]:isBeast(d.k)?'sword':d.k,a=turn+n/d.n*6.28;let x=d.x+(d.n>1?Math.cos(a)*d.rad:0),z=d.z+(d.n>1?Math.sin(a)*d.rad:0);if(!walkable(x,z)||isSwim(x,z)){x=d.x;z=d.z}const f=makeFoe(x,z,r,foes.length,wk,o,d,kin?partOf(kin,n):'');f.lv=kin?0:d.lv??foeRank(d.hp,luck());f.solo=d.n===1;if(f.lv)tintWeapons(f.c,f.lv);f.off2={x:x-d.x,z:z-d.z};if(o.route)f.wait=0;climbUp(f);f.c.g.position.copy(f.pos);f.c.g.rotation.y=f.yaw;if(f.b)beastPose(f,0,false,0);/* already where it belongs: one that's far from everyone isn't moved until someone comes, and would be seen in the middle of the area */foes.push(f)}}
  /* the two halves of every Puddlet wait out of sight, last in the list, so everyone's screen counts them the same */
  for(const f of [...foes])if(f.b?.k==='puddlet'){const d=AREA.doc!.foes.find(q=>q.i===f.b!.gang)!;f.b.kids=[0,1].map(()=>{const q=makeFoe(f.home.x,f.home.z,mulberry(hash(d.i+foes.length)),foes.length,'sword',miniOf(f.o),d,'mini');q.lv=0;q.st='dead';q.c.g.visible=false;foes.push(q);return q.i})}
- for(const f of [...foes])if(f.b?.k==='silkmaw')layWebs(f);else if(f.b?.k==='dustail')layPits(f);else if(f.b?.k==='hollow'){/* what it calls up later */const d=AREA.doc!.foes.find(q=>q.i===f.b!.gang)!;f.b.kids=CALLS.map((k,n)=>{const q=makeFoe(f.home.x,f.home.z,mulberry(hash(d.i+foes.length)),foes.length,'sword',callOf(f.o,k),{...d,k},partOf(k,k==='grubbin'?1:n));q.lv=0;q.st='dead';q.c.g.visible=false;foes.push(q);return q.i})}}
+ for(const f of [...foes])if(f.b?.k==='silkmaw')layWebs(f);else if(f.b&&TAKE[f.b.k]?.pool)layPits(f);else if(f.b?.k==='hollow'){/* what it calls up later */const d=AREA.doc!.foes.find(q=>q.i===f.b!.gang)!;f.b.kids=CALLS.map((k,n)=>{const q=makeFoe(f.home.x,f.home.z,mulberry(hash(d.i+foes.length)),foes.length,'sword',callOf(f.o,k),{...d,k},partOf(k,k==='grubbin'?1:n));q.lv=0;q.st='dead';q.c.g.visible=false;foes.push(q);return q.i})}}
 /** Far from every player, a placed enemy stands still and isn't drawn, so a big area with many of them stays quick. */
 function farOff(f: Foe,ts: Tgt[]){if(!AREA.on)return false;const me=game.me,mine=me?Math.hypot(me.pos.x-f.pos.x,me.pos.z-f.pos.z):99,off=mine>38;
  if(off!==!!f.off){f.off=off;if(off)scene.remove(f.c.g);else scene.add(f.c.g)}return isHost()&&(f.st==='idle')&&!ts.some(t=>Math.hypot(t.pos.x-f.pos.x,t.pos.z-f.pos.z)<Math.max(26,f.o.see+4))}

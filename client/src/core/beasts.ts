@@ -1,7 +1,7 @@
 // The enemies that aren't ninjas (hamilton picked them, 2026-12-26): what they are and the rules for beating them. Plain data
 // and arithmetic, shared by the fights (entities/beasts.ts), the world maker and the tests. Each has one weapon that suits it
 // best, and any weapon can still win.
-export type BeastKind = 'bones' | 'puddlet' | 'grubbin' | 'capling' | 'stonewing' | 'hexcowl' | 'grumbolt' | 'silkmaw' | 'hollow' | 'dustail' | 'clatter';
+export type BeastKind = 'bones' | 'puddlet' | 'grubbin' | 'capling' | 'stonewing' | 'hexcowl' | 'grumbolt' | 'silkmaw' | 'hollow' | 'dustail' | 'clatter' | 'duchess' | 'klonk';
 /** Which of a gang it is, a small Puddlet split off a big one, or a Capling with another cap. */
 export type BeastPart = '' | 'lid' | 'sack' | 'mini' | 'orange' | 'gold';
 export interface BeastInfo {
@@ -37,12 +37,18 @@ export const BEASTS: Record<BeastKind, BeastInfo> = {
   hollow: { n: 'The Hollow', d: 'Final boss: a driftwood giant, in three stages', tip: 'The light in its chest shows what hurts it: red for greatswords and katanas, gold for faster blades, blue for bows. It slams the ground, then the tide comes in and you fight from planks, then a storm brings lightning and creatures you have met. Needs about 28 metres of open, flat ground.', dmg: [19, 25], reach: 2.4, run: 1.9, cd: 1.5, fat: 1.1, solid: true, boss: true, cols: ['#a87f5a', '#7d5a40', '#c9a37a', '#ffc23c', '#3f9a6a'], arms: { lv: 2, p: 25 }, start: { n: 1, rad: 0, hp: 1500, xp: 700, coin: 200 } },
   dustail: { n: 'Dustail', d: 'A scorpion you take apart', tip: 'Break both claws, the stinger and the tail, and it flips over, soft side up. A dagger breaks them fastest. Its quicksand drags you in. It burrows and comes up where the ring shows: get it to come up in quicksand and it is stuck for a moment. Needs about 12 metres of flat ground.', dmg: [12, 16], reach: 1.5, run: 3.7, cd: 1.2, fat: .8, solid: true, cols: ['#e2873b', '#a9532b', '#ffd36b', '#ff9ec4', '#fffaf0'], arms: { lv: 1, p: 20 }, start: { n: 1, rad: 0, hp: 380, xp: 120, coin: 50 } },
   clatter: { n: 'Sir Clatter', d: 'A suit of armour you knock to pieces', tip: 'Knock off the shield, helmet, sword arm and breastplate to get at the ghost inside. A greatsword does it fastest. The pieces hop back to him, so kick them away. He leaps where the ring shows, and throws his helmet over your head. Needs about 12 metres of flat ground.', dmg: [14, 18], reach: 1.6, run: 3.1, cd: 1.3, fat: .45, solid: true, cols: ['#b7c4da', '#7e8ba8', '#ffc93c', '#e8433f', '#8ff0e0'], arms: { lv: 1, p: 25 }, start: { n: 1, rad: 0, hp: 320, xp: 105, coin: 45 } },
+  duchess: { n: 'Duchess Honeysting', d: 'A giant wasp you bring down', tip: 'She flies too high for a blade until she stings, has lost two wings, or is stuck. A bow breaks her four wings fastest, and then she drops, soft side up. Honey sticks to your feet, and to her too: get her to dive into it and she can\'t take off. She throws wax that seals you in. Needs about 12 metres of flat ground.', dmg: [11, 15], reach: 1.5, run: 4.1, cd: 1.4, fat: .45, solid: true, cols: ['#ffc02e', '#4a2b33', '#fff0b8', '#d9f6ff', '#ff6bb0'], arms: { lv: 1, p: 20 }, start: { n: 1, rad: 0, hp: 350, xp: 115, coin: 50 } },
+  klonk: { n: 'Klonk', d: 'A wind-up tin robot with fists on springs', tip: 'Knock off both fists, the head and the key on its back, and it winds down and its hatch springs open. A greatsword does it fastest. You slide on its oil, and so does Klonk: get it to charge across a puddle and it falls over. A fist can grab you and reel you in. Needs about 12 metres of flat ground.', dmg: [13, 17], reach: 1.5, run: 2.9, cd: 1.3, fat: .6, solid: true, cols: ['#e0564a', '#cfd8e6', '#ffc93c', '#3a4252', '#8ff6ff'], arms: { lv: 1, p: 25 }, start: { n: 1, rad: 0, hp: 360, xp: 115, coin: 50 } },
 };
 /** The ones you take apart, like Queen Silkmaw. off: the parts that come off, in that order, by their names in the body, and what's called out for each. part: how much of its health one takes to break, and quick, the weapon that does it twice as fast. down: seconds it then lies there, with say called out. back: whether the parts crawl back. */
-export interface Take { off: [part: string, says: string][]; part: number; quick: string; down: number; say: string; back?: boolean }
+export interface Take { off: [part: string, says: string][]; part: number; quick: string; down: number; say: string; back?: boolean; /** what it leaves on the ground, and what's called out when that catches it instead */ pool?: Pool; stuck?: string }
+/** Quicksand pulls you in, honey slows you down, and you slide on oil. */
+export type Pool = 'sand' | 'honey' | 'oil';
 export const TAKE: Partial<Record<BeastKind, Take>> = {
-  dustail: { off: [['c0', 'A claw\'s off!'], ['t5', 'The stinger\'s off!'], ['c1', 'No more claws!'], ['t2', '']], part: .08, quick: 'dagger', down: 5, say: 'Flipped! Hit its belly' },
+  dustail: { off: [['c0', 'A claw\'s off!'], ['t5', 'The stinger\'s off!'], ['c1', 'No more claws!'], ['t2', '']], part: .08, quick: 'dagger', down: 5, say: 'Flipped! Hit its belly', pool: 'sand', stuck: 'Stuck!' },
   clatter: { off: [['s0', 'The shield\'s off!'], ['helm', 'The helmet\'s off!'], ['s1', 'The sword\'s off!'], ['chest', '']], part: .08, quick: 'greatsword', down: 5, say: 'Hit the ghost!', back: true },
+  duchess: { off: [['w0', 'A wing\'s off!'], ['w3', 'She\'s sinking!'], ['w1', 'One wing left!'], ['w2', '']], part: .08, quick: 'bow', down: 5, say: 'She\'s down! Hit her belly', pool: 'honey', stuck: 'Stuck in honey!' },
+  klonk: { off: [['a0', 'A fist\'s off!'], ['hd', 'Off with its head!'], ['a1', 'No more fists!'], ['key', '']], part: .08, quick: 'greatsword', down: 5, say: 'The hatch is open!', pool: 'oil', stuck: 'It slipped!' },
 };
 /** Every part gone. */
 export const ALL_OFF = 15;
@@ -58,11 +64,18 @@ export const TRIP = { aim: 1.1, wide: 2.1 };
 /** Their attacks: how long each lasts, when it lands, and how close it has to be. */
 export const TAKE_ACTS: Record<string, { d: number; hit: number; from: number }> = {
   snap: { d: 1.1, hit: .5, from: 1.6 }, grip: { d: 1.5, hit: .85, from: 1.8 }, sting: { d: 1.5, hit: .75, from: 3.4 }, dig: { d: 3.2, hit: 2.3, from: 14 },
-  slash: { d: 1.5, hit: .8, from: 2.3 }, bash: { d: 1.1, hit: .5, from: 1.6 }, lob: { d: 1.2, hit: .5, from: 9 }, leap: { d: 2.9, hit: 2, from: 13 }, ram: { d: 1.1, hit: .55, from: 1.5 } };
+  slash: { d: 1.5, hit: .8, from: 2.3 }, bash: { d: 1.1, hit: .5, from: 1.6 }, lob: { d: 1.2, hit: .5, from: 9 }, leap: { d: 2.9, hit: 2, from: 13 }, ram: { d: 1.1, hit: .55, from: 1.5 },
+  jab: { d: 2.1, hit: .8, from: 3 }, seal: { d: 1.2, hit: .5, from: 9 }, dive: { d: 3.4, hit: 2.2, from: 14 }, punch: { d: 1.6, hit: .75, from: 4.2 }, reel: { d: 1.8, hit: .8, from: 5 }, charge: { d: 3.2, hit: 2.4, from: 14 } };
+/** The one each does every fourth time, going for a spot marked with a ring; those aimed at a spot straight away; and those thrown there. */
+export const TRIPS: Partial<Record<BeastKind, string>> = { dustail: 'dig', clatter: 'leap', duchess: 'dive', klonk: 'charge' };
+export const isTrip = (id: string): boolean => Object.values(TRIPS).includes(id);
+export const THROWN = new Set(['lob', 'seal']), AIMED = new Set(['sting', 'jab', 'punch', 'reel', ...THROWN]);
 /** What it does next: every fourth time it goes out of reach, and otherwise something it still has the parts for. d is how far you are past its body, k how big it is. */
 export function takeAct(kind: BeastKind, off: number, cast: number, d: number, k: number): string {
-  const has = (i: number) => !(off >> i & 1), near = (id: string) => d < TAKE_ACTS[id].from * k, scorpion = kind === 'dustail'; if (cast % 4 === 3 && d < TAKE_ACTS.dig.from) return scorpion ? 'dig' : 'leap';
-  if (scorpion) { if ((has(0) || has(2)) && near('snap')) return cast % 4 === 1 ? 'grip' : 'snap'; if (has(1) && near('sting')) return 'sting'; }
+  const has = (i: number) => !(off >> i & 1), near = (id: string) => d < TAKE_ACTS[id].from * k, trip = TRIPS[kind]!; if (cast % 4 === 3 && d < TAKE_ACTS[trip].from) return trip;
+  if (kind === 'duchess') return cast % 4 === 1 && d > 1.5 && near('seal') ? 'seal' : near('jab') ? 'jab' : '';
+  if (kind === 'klonk') { if (has(0) || has(2)) { if (cast % 4 === 1 && near('reel')) return 'reel'; if (near('punch')) return 'punch'; } return near('ram') ? 'ram' : ''; }
+  if (kind === 'dustail') { if ((has(0) || has(2)) && near('snap')) return cast % 4 === 1 ? 'grip' : 'snap'; if (has(1) && near('sting')) return 'sting'; }
   else { if (has(1) && d > 3 && near('lob')) return 'lob'; if (has(2) && near('slash') && !(cast % 4 === 1 && has(0) && near('bash'))) return 'slash'; if (has(0) && near('bash')) return 'bash'; }
   return near('ram') ? 'ram' : '';
 }

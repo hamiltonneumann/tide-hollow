@@ -8,7 +8,7 @@ import { combat } from '../entities/combat';
 import { headPic } from './customizer';
 
 const svg = (d: string) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="#3a2342" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
-type Key = 'wrap' | 'dizzy' | 'web' | 'sand' | 'wet' | 'feast';
+type Key = 'wrap' | 'dizzy' | 'web' | 'sand' | 'honey' | 'oil' | 'wet' | 'feast';
 interface Effect { k: Key; n: string; c: string; /** how you look, if it shows */ face: string; /** it lasts as long as you stand in it, so there's nothing to count down */ stay?: boolean; icon: string }
 /** The worst first: that's the face you make. */
 const EFFECTS: Effect[] = [
@@ -16,6 +16,8 @@ const EFFECTS: Effect[] = [
   { k: 'dizzy', n: 'Dizzy', c: '#a9dc3f', face: 'dizzy', icon: svg('<path d="M12.200 12.300c.8-.9 2.300.1 1.900 1.500-.6 2-3.700 2.300-5 .3-1.700-2.700.4-6.200 3.700-6.300 4.200-.1 6.900 4.200 5.300 8-1.900 4.500-8.200 5.600-11.700 2.200C2.600 14.300 3.600 7.400 8.300 4.700" stroke-width="2.500"/>') },
   { k: 'web', n: 'Stuck in a web', c: '#dfe3ee', face: 'meh', stay: true, icon: svg('<path d="M12 2.500v19M3.800 7.200l16.400 9.600M20.200 7.200 3.800 16.800" stroke-width="1.700"/><path d="M12 7.300c1.300 1.200 2.600 1.900 4.100 2.300-.4 1.600-.4 3.200 0 4.800-1.500.4-2.800 1.100-4.100 2.300-1.300-1.200-2.600-1.900-4.100-2.300.4-1.600.4-3.200 0-4.800 1.500-.4 2.800-1.100 4.100-2.300z" stroke-width="1.700"/>') },
   { k: 'sand', n: 'In quicksand', c: '#e8c07a', face: 'meh', stay: true, icon: svg('<ellipse cx="12" cy="13" rx="9.500" ry="6" fill="#d9a45a"/><ellipse cx="12" cy="13.500" rx="5.500" ry="3.200" fill="#a8713a"/><ellipse cx="12" cy="14" rx="2" ry="1" fill="#5a3446"/>') },
+  { k: 'honey', n: 'In sticky honey', c: '#ffc93c', face: 'meh', stay: true, icon: svg('<path d="M12 3 19.500 7.500v9L12 21l-7.500-4.500v-9z" fill="#ffc93c"/><path d="M12 8.500c1.800 2.200 2.700 3.600 2.700 4.900a2.700 2.700 0 0 1-5.400 0c0-1.300.9-2.700 2.700-4.900z" fill="#fff3c4" stroke-width="1.600"/>') },
+  { k: 'oil', n: 'On slippery oil', c: '#8d80d6', face: 'meh', stay: true, icon: svg('<path d="M12 2.800c3.600 4.500 6 7.700 6 11.200a6 6 0 0 1-12 0c0-3.500 2.400-6.700 6-11.200z" fill="#6a5fa8"/><path d="M9 14.500a3 3 0 0 0 2.600 3" stroke="#8ff6ff"/>') },
   { k: 'wet', n: 'In the tide', c: '#4fb8ea', face: 'meh', stay: true, icon: svg('<path d="M12 2.800c3.600 4.500 6 7.700 6 11.200a6 6 0 0 1-12 0c0-3.500 2.400-6.700 6-11.200z" fill="#8fdcff"/><path d="M9 14.500a3 3 0 0 0 2.600 3" stroke="#fff"/>') },
   { k: 'feast', n: 'Full of energy', c: '#ffc93c', face: 'happy', icon: svg('<path d="M13.800 2.500 5.500 13.700h5.300L9.700 21.500 18.500 10h-5.600z" fill="#ffe27a"/>') },
 ];

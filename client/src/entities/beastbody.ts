@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { addOutline, olMat, SPH, tm } from '../render/materials';
 import { join, pieceMat, type Bit } from './slim';
 import type { BeastKind, BeastPart } from '../core/beasts';
-import { clatter, dustail } from './takebody';
+import { clatter, duchess, dustail, klonk } from './takebody';
 
 export type V3 = [number, number, number];
 export const INK = '#21141f', PI = Math.PI, SMALL = new THREE.SphereGeometry(1, 10, 8), sin = Math.sin, cos = Math.cos;
@@ -228,7 +228,7 @@ function fuse(g: THREE.Group): Made {
 const made = new Map<string, Made>();
 function template(k: BeastKind, part: BeastPart): Made {
   const id = k + (part === 'mini' ? '' : part); let t = made.get(id); if (t) return t;
-  t = fuse({ puddlet, bones, grubbin: () => grubbin(part !== 'sack'), capling: () => capling(part === 'orange' ? '#ff9f43' : part === 'gold' ? '#ffc93c' : '#e8504a', !part), stonewing, hexcowl, grumbolt, silkmaw, hollow, dustail, clatter }[k]());
+  t = fuse({ puddlet, bones, grubbin: () => grubbin(part !== 'sack'), capling: () => capling(part === 'orange' ? '#ff9f43' : part === 'gold' ? '#ffc93c' : '#e8504a', !part), stonewing, hexcowl, grumbolt, silkmaw, hollow, dustail, clatter, duchess, klonk }[k]());
   if (k === 'puddlet') { // water bursts into drops, and out rolls the pearl
     const at = (x: number, y: number, z: number, s: number) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(s, s, s)); t.bits = [{ g: SPH, m: tm('#fff3f8'), at: 'b', M: at(0, .3, 0, .165), r: .17 }];
     for (let i = 0; i < 16; i++) { const a = i * 2.4, s = .07 + i % 4 * .035; t.bits.push({ g: SPH, m: tm(['#5fd6f0', '#1b9fd0', '#bff4ff'][i % 3]), at: 'b', M: at(sin(a) * .4, .15 + i * .045, cos(a) * .4, s), r: s }); }
