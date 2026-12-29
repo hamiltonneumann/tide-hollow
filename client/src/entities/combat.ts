@@ -20,6 +20,7 @@ import { villagersHere } from '../town/villagers';
 import { FOE_N } from '../net/protocol';
 import { dropChar, slimChar } from './slim';
 import { allBroken, conditions, hitWith } from '../core/wear';
+import { ARROWS, arrowsIn, FIRST_PACKS, PACK_OF, shootOne } from '../core/arrows';
 import { loot, type Loot } from '../core/locks';
 import { stage } from '../render/stage';
 import * as THREE from 'three';
@@ -37,7 +38,7 @@ import { view } from '../camera/view';
 import { floats, spark, puff, splash, toast, addPart, flashChar, popBirds, CRIT } from './critters';
 import { sfx, sfxVol, rr } from '../audio/sound';
 import { findsNear } from '../area/finds';
-import { gainXP, dropItem,takeItem, clearBagDrag, addDrop, renderBag , pickUp } from '../ui/inventory';
+import { gainXP, dropItem,takeItem, freeSlot, clearBagDrag, addDrop, renderBag , pickUp } from '../ui/inventory';
 import { gW, gH } from '../core/screen';
 import { addOutline, tm, mesh } from '../render/materials';
 import { HP_BASE, renderMyBars, HEALFX } from '../net/party';
@@ -422,8 +423,19 @@ function runeFoe(f: Foe,dt: number){if(!f.slow&&!f.frz&&!f.burn)return;if(f.st==
 /* ---------- the bow ---------- */
 const bowCost=()=>TUNE.bowCost*Math.max(.5,1-TUNE.dexCost*tr('dex'));
 const xhair=()=>{let e=$('#xhair');if(!e){e=document.createElement('div');e.id='xhair';e.className='hide';e.innerHTML='<i></i><i></i><i></i><i></i><b></b>';$('#app').appendChild(e)}return e};
+/** Trying an area out in the world maker costs no arrows. */
+const freeArrows=()=>AREA.on&&AREA.test;
+let noArT=-1e9;
+/** You're out of arrows: says so now and then, rather than on every tap. */
+function sayNoArrows(){sfx('tap',.8,.6);if(performance.now()-noArT<2500)return;noArT=performance.now();const P=game.P;
+ toast(!P.quiver?'Make room in your bag: your bow comes with free arrows':(P.packInv||[]).includes(ARROWS)?'Your arrows are in your backpack. Put it on first':'You\'re out of arrows. Merchants sell packs of '+PACK_OF)}
+/** One arrow less. The empty pack leaves your bag. */
+function useArrow(){if(freeArrows())return;const P=game.P,s=shootOne(P.inv,P.shot);if(!s)return;P.shot=s.shot;if(s.empty)P.inv[P.inv.indexOf(ARROWS)]=null;store.set('th_player',P);renderBag();if(!arrowsIn(P.inv,P.shot))toast('That was your last arrow')}
+/** The first bow you hold on an island comes with arrows, as many packs as you have room for (core/arrows.ts). */
+function firstArrows(){const P=game.P;if(P.quiver||P.eq!=='bow'||game.mode!=='play'||freeArrows())return;let n=0;while(n<FIRST_PACKS&&freeSlot()>=0&&takeItem(ARROWS))n++;if(!n)return;P.quiver=true;store.set('th_player',P);toast('Your bow comes with '+n*PACK_OF+' arrows. Merchants sell more')}
 /** The action button with the bow: hold to aim (a low camera over your shoulder and a crosshair), let go to shoot. */
 function bowAction(){const me=game.me!;if(ME.wrap>0){wriggle();return}if(ME.aiming||tooTired()||ME.stun>0)return;
+ if(!freeArrows()&&!arrowsIn(game.P.inv,game.P.shot)){sayNoArrows();return}
  if(ME.en<bowCost()){exhaust();return}
  if(!PRESS.on){shoot(.6,me.yaw,.03,null);return}/* tapped a button rather than held: a quick shot straight ahead */
  ME.aiming=true;ME.bowT=0;ME.lowOn=true;ME.lowWalk=0;if(view.low<.5||ME.lockF)view.aimYaw=me.yaw;xhair().classList.remove('on','hit');view.aimPitch=.03;xhair().classList.remove('hide');NET.fx(12,20)}
@@ -445,7 +457,7 @@ interface Arrow{/** the rune in the bow it came from */rn?:Rune|'';g:THREE.Group
 /** An archer stranger's arrows: slower than yours, so you can step aside or guard. */
 const FOE_ARROW=21;
 const arrows: Arrow[]=[];
-function shoot(u: number,yaw: number,pitch: number,tgt: THREE.Vector3|null){const me=game.me!;const cost=bowCost();ME.en-=cost;ME.enT=0;if(ME.en<cost){exhaust()}
+function shoot(u: number,yaw: number,pitch: number,tgt: THREE.Vector3|null){const me=game.me!;const cost=bowCost();ME.en-=cost;ME.enT=0;useArrow();if(ME.en<cost){exhaust()}
  const fx=Math.sin(yaw),fz=Math.cos(yaw),p=new THREE.Vector3(me.pos.x+fx*.45,me.pos.y+1.45,me.pos.z+fz*.45);if(me.c.held&&me.c.heldK==='bow'){me.c.held.getWorldPosition(p);p.addScaledVector(new THREE.Vector3(fx,0,fz),.25)}/* off the bow itself */
  const spd=TUNE.arrowSpeed*(.7+.3*u);let d;if(tgt){const T=tgt.clone(),tt=T.distanceTo(p)/spd;T.y+=.5*ARROW_G*tt*tt;d=T.sub(p).normalize()}else d=new THREE.Vector3(fx*Math.cos(pitch),Math.sin(pitch),fz*Math.cos(pitch));/* aimed a touch high, so the drop lands it on the crosshair */
  const[lo,hi]=TUNE.bowDmg;spawnArrow(p,d.multiplyScalar(spd),true,lo+(hi-lo)*u,false,me.c.rn);if(me.c.rn)sfx('rn_'+me.c.rn,.6,1.2);
@@ -470,7 +482,7 @@ function arrowTick(dt: number){for(let i=arrows.length-1;i>=0;i--){const a=arrow
   if(!done)for(const t of game.trees){if(Math.hypot(t.x-g.position.x,t.z-g.position.z)<.4&&g.position.y<gy+4){a.stuck=true;a.t=0;if(a.mine)hitTree(t);break}}
   if(done||a.t>4){scene.remove(g);arrows.splice(i,1)}}}
 /** The bow, each frame: drawing it, aiming with the stick or keys (or the mouse), and the low camera easing back up after you've walked a while. */
-function bowTick(dt: number){const me=game.me;if(!me)return;const c=me.c;
+function bowTick(dt: number){const me=game.me;if(!me)return;const c=me.c;firstArrows();
  if(ME.aiming&&(game.P.eq!=='bow'||ME.ko>0||c.swim||game.indoor)){ME.aiming=false;xhair().classList.add('hide');NET.fx(12,22)}
  {/* locked on, your aim goes round with them, and the stick still nudges it */const L=ME.aiming?ME.lockF:null,b=L?Math.atan2(L.pos.x-me.pos.x,L.pos.z-me.pos.z):null;if(b!=null&&ME.lockB!=null)view.aimYaw+=ang(b-ME.lockB);ME.lockB=b}
  if(ME.aiming){ME.bowT+=dt;c.bowU=Math.min(1,ME.bowT/TUNE.bowDraw);me.yaw=view.aimYaw;c.g.rotation.y=me.yaw}else if(c.heldK==='bow')c.bowU=Math.max(0,(c.bowU||0)-dt*5);
@@ -823,8 +835,8 @@ export function swordStats(k=game.P.eq||'sword'){const rn=runeOf(game.P.rune,k),
  if(k==='bow')return{dmg:[up(TUNE.bowDmg[0])+s,up(TUNE.bowDmg[1])+s+3],spd:Math.floor(TUNE.enMax/bowCost()),crit};
  const B=BLADE[k]||BLADE.sword;return{dmg:[up(B.dmg[1])+s,up(B.dmg[3]*(k==='dual'?1.6:1))+s+3],spd:Math.floor(TUNE.enMax/(enCost()*B.cost)),crit}}
 let wsKey='';
-function weaponClock(){const k=game.P.eq||'',on=!!BLADE[k]||k==='bow',st=on?swordStats(k):null,r=on?rankOf(upsOf(game.P.up,k)):0,rn=on?runeOf(game.P.rune,k):null,key=on?k+r+rn+JSON.stringify(st):'';if(key===wsKey)return;wsKey=key;
- $('#clock').classList.toggle('wpn',on);if(!st)return;$('#ckWn').textContent=INAME[k];if(rn)$('#ckWn').insertAdjacentHTML('beforeend',runeBadge(rn));const tag=$('#ckWr');tag.textContent=rarityOf(r).n;tag.dataset.r=String(r);$('#ckWs').innerHTML=`DMG <b>${st.dmg[0]}-${st.dmg[1]}</b><i>|</i>SPD <b>${st.spd}</b><i>|</i>CRIT <b>${st.crit}%</b>`}
+function weaponClock(){const k=game.P.eq||'',on=!!BLADE[k]||k==='bow',st=on?swordStats(k):null,r=on?rankOf(upsOf(game.P.up,k)):0,rn=on?runeOf(game.P.rune,k):null,ar=k==='bow'&&!freeArrows()?arrowsIn(game.P.inv,game.P.shot):-1,key=on?k+r+rn+ar+JSON.stringify(st):'';if(key===wsKey)return;wsKey=key;
+ $('#clock').classList.toggle('wpn',on);if(!st)return;$('#ckWn').textContent=INAME[k]+(ar<0?'':' ×'+ar);if(rn)$('#ckWn').insertAdjacentHTML('beforeend',runeBadge(rn));const tag=$('#ckWr');tag.textContent=rarityOf(r).n;tag.dataset.r=String(r);$('#ckWs').innerHTML=`DMG <b>${st.dmg[0]}-${st.dmg[1]}</b><i>|</i>SPD <b>${st.spd}</b><i>|</i>CRIT <b>${st.crit}%</b>`}
 
 /* ---------- other players' swords ---------- */
 /** Effect 12 from another player: 1 draw, 2 put away, 3-5 swings, 6 hit, 7 knocked out. */

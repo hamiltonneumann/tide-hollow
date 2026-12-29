@@ -464,9 +464,9 @@ export class Island extends DurableObject {
         break;
       }
       case 'drop': { // an item set down on the ground: everyone sees it, anyone can pick it up (not saved with the island)
-        const k = ['sign', 'axe', 'camera', 'map', 'backpack', 'sword', 'katana', 'greatsword', 'cutlass', 'dual', 'bow', 'dagger', 'satchel', 'bigpack', 'trailpack', 'giantpack', 'titanpack', 'pole', 'finepole', 'masterpole', 'spade'].includes(m.k) ? m.k : null, x = +m.x, z = +m.z;
+        const k = ['sign', 'axe', 'camera', 'map', 'backpack', 'sword', 'katana', 'greatsword', 'cutlass', 'dual', 'bow', 'dagger', 'satchel', 'bigpack', 'trailpack', 'giantpack', 'titanpack', 'pole', 'finepole', 'masterpole', 'spade', 'arrows'].includes(m.k) ? m.k : null, x = +m.x, z = +m.z;
         if (!k || !/^d_[a-z0-9]{4,16}$/.test(String(m.id || '')) || !Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > (this.area ? 200 : 60) || Math.abs(z) > (this.area ? 200 : 60) || this.drops.length >= 60 || this.drops.some(d => d.id === m.id)) { if (k && m.id) this.send(ws, { t: 'drop_no', id: String(m.id).slice(0, 24), k }); return; } // refused: the sender gets it back
-        const d = { id: m.id, k, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, by: p.id, at: Date.now() }, u = Math.round(+m.u) || 0, lv = Math.round(+m.lv) || 0; if (u > 0) d.u = Math.min(100, u); if (lv > 0) d.lv = Math.min(10, lv); if (['fire', 'ice', 'wind', 'earth'].includes(m.rn)) d.rn = m.rn; // u: how worn a weapon is, lv: how many upgrades it has, rn: the rune in it
+        const d = { id: m.id, k, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, by: p.id, at: Date.now() }, u = Math.round(+m.u) || 0, lv = Math.round(+m.lv) || 0; if (u > 0) d.u = Math.min(100, u); if (lv > 0) d.lv = Math.min(10, lv); if (['fire', 'ice', 'wind', 'earth'].includes(m.rn)) d.rn = m.rn; // u: how worn a weapon is (or how many arrows are gone from a pack), lv: how many upgrades it has, rn: the rune in it
         this.liveDrops(); this.drops.push(d);
         this.others(ws, { t: 'drop', op: 'add', item: { ...d, age: 0 } });
         break;

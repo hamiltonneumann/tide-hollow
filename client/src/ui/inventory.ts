@@ -50,6 +50,7 @@ import { newStripes } from '../save/stripes';
 import { levelUpShow, opensBetween } from './levelup';
 import { ITEM_ID } from '../entities/actions';
 import { digsLeft } from '../entities/fetch';
+import { ARROWS, PACK_OF, pourIn, tidyShot } from '../core/arrows';
 import { bagOn, canCarry, CARRY, DIGS, type Pet } from '../core/wild';
 import { PAW } from '../entities/wild';
 import { dropFruit } from '../entities/fruit';
@@ -91,7 +92,7 @@ const rankAt=(k: string,i: number)=>!wears(k)?null:nthOf(k,i)?0:rankOf(upsOf(gam
 const nameAt=(k: string,i: number)=>{const r=rankAt(k,i);const e=runeIs(k,i);return(r?rarityOf(r).n+' ':'')+INAME[k]+(e?', '+RUNES[e].n.toLowerCase()+' rune':'')};
 /** The rune in the weapon in slot i (core/runes.ts). */
 const runeIs=(k: string,i: number)=>!wears(k)||nthOf(k,i)?null:runeOf(game.P.rune,k),runeOn=(k: string,i: number)=>{const e=runeIs(k,i);return e?runeBadge(e):''};
-const countOn=(k: string,i: number)=>k==='fruit'?'<i class="cnt">'+(game.P.fruit||0)+'</i>':k==='spade'?'<i class="cnt">'+(nthOf(k,i)?DIGS:digsLeft())+'</i>':'';
+const countOn=(k: string,i: number)=>k==='fruit'?'<i class="cnt">'+(game.P.fruit||0)+'</i>':k==='spade'?'<i class="cnt">'+(nthOf(k,i)?DIGS:digsLeft())+'</i>':k===ARROWS?'<i class="cnt">'+(PACK_OF-(nthOf(k,i)?0:tidyShot(game.P.shot)))+'</i>':'';
 /** How slot i of your bag looks somewhere else (the chest's window): its picture with the count and wear on it, its name and how rare it is. */
 export function bagFace(i: number){const k=game.P.inv[i];return k?{k,name:nameAt(k,i),r:rankAt(k,i),html:ICON[k]+runeOn(k,i)+countOn(k,i)+wearBar(k,i)}:null}
 const keyCount=()=>Object.values(ring()).reduce((n,k)=>n+(k?.q||0),0);
@@ -145,7 +146,7 @@ export function placeBag(){const bg=$('#bag');if(!bagOpen||bg.classList.contains
 addEventListener('resize',()=>placeBag())
 /* a tap anywhere outside closes the bag, the same way as the chat (ui/chat.ts), unless the settings say it stays open */
 document.addEventListener('pointerdown',e=>{const t=e.target as Element;if(!bagOpen||game.P.set.keepBag||game.paused||bagDrag.src||t.closest('#bag,#bBag'))return;toggleBag(false);if(t===cv&&(e.pointerType==='mouse'||gp(e).x>=gW()*.5)){e.stopImmediatePropagation();e.preventDefault()}},true);
-export function equip(k: any){if(game.indoor&&k&&k!=='camera'&&k!==game.P.eq){toast('Only your camera works inside');return}/* indoors the bag is locked except the camera (hamilton) */if(isPack(k)){wearPack(false,k);return}if(k&&k!==game.P.eq&&weaponOff(k)){nope(k);return}if(k&&!game.P.inv.includes(k))k=null;view.camZoom=1;if(BUILDS.includes(k)&&game.P.eq!==k){if(game.hall){toast('Not during a town meeting');return}if(game.indoor){toast('Build outside');return}}if(game.indoor&&isPermit(k)){toast('Permits work outside');return}if(AREA.on&&k&&(isPermit(k)||BUILDS.includes(k)||k==='sign')){toast('You can only build on your island');return}cancelHousePlace();if(k==='map'){toggleBag(false);mapTool();return}/* the map is read, not held */if(k)closeMap();view.camPitch=0;if(k&&k===game.P.eq)k=null;game.P.eq=k||null;store.set('th_player',game.P);if(game.me)setHeld(game.me.c,game.P.eq);NET.fx(7,ITEM_ID[heldOf(game.P.eq)!]||0);
+export function equip(k: any){if(game.indoor&&k&&k!=='camera'&&k!==game.P.eq){toast('Only your camera works inside');return}/* indoors the bag is locked except the camera (hamilton) */if(isPack(k)){wearPack(false,k);return}if(k===ARROWS){/* arrows aren't held: your bow is */if(game.P.eq==='bow')return;if(!game.P.inv.includes('bow')){toast('You need a bow to shoot arrows');return}k='bow'}if(k&&k!==game.P.eq&&weaponOff(k)){nope(k);return}if(k&&!game.P.inv.includes(k))k=null;view.camZoom=1;if(BUILDS.includes(k)&&game.P.eq!==k){if(game.hall){toast('Not during a town meeting');return}if(game.indoor){toast('Build outside');return}}if(game.indoor&&isPermit(k)){toast('Permits work outside');return}if(AREA.on&&k&&(isPermit(k)||BUILDS.includes(k)||k==='sign')){toast('You can only build on your island');return}cancelHousePlace();if(k==='map'){toggleBag(false);mapTool();return}/* the map is read, not held */if(k)closeMap();view.camPitch=0;if(k&&k===game.P.eq)k=null;game.P.eq=k||null;store.set('th_player',game.P);if(game.me)setHeld(game.me.c,game.P.eq);NET.fx(7,ITEM_ID[heldOf(game.P.eq)!]||0);
  if(isPermit(game.P.eq)&&game.mode==='play')permitHint(game.P.eq);if(game.P.eq==='sign'&&game.mode==='play')startPlacing();else cancelPlacing();if(BUILDS.includes(game.P.eq!)&&game.mode==='play')startHousePlace(game.P.eq!);pathHL.visible=isPermit(game.P.eq)&&game.mode==='play';renderRot();if(!game.placing)$('#cancelPlace').classList.add('hide');/* the red X next to the bag puts the permit away */renderBag();renderEq()}
 $('#bag').addEventListener('click',e=>{if(bagDrag.ate){bagDrag.ate=false;return}if(e.isTrusted&&bagDrag.tapT&&performance.now()-bagDrag.tapT<800){bagDrag.tapT=0;return}const b=(e.target as Element).closest<HTMLElement>('[data-item]');if(b)bagPick(b.dataset.item)});
 /* drag an item: onto another slot to reorder, or out of the backpack to drop it on the ground */
@@ -181,12 +182,14 @@ export function dropItem(i: number){const k=game.P.inv[i];if(!k||!game.me)return
  const ks=[k];if(isPack(k)){ks.push(...(game.P.packInv||[]).filter(Boolean) as string[]);game.P.packInv=null}store.set('th_player',game.P);spawnDrops(ks);renderBag()}
 /* set items down in front of you, fanned out a little; everyone sees them and anyone can pick them up */
 /** One copy of a weapon is leaving your bag: its wear goes with it. Call it while the copy is still in there. */
-export function pullWear(k: string,nth: number){const r=takeOut(game.P.wear,k,bagOf().filter(q=>q===k).length,nth);game.P.wear=r.wear;return r.used}
+export function pullWear(k: string,nth: number){if(k===ARROWS)return bagOf().filter(q=>q===k).length>1?0:openPack();/* a full pack goes first, whichever you pick */const r=takeOut(game.P.wear,k,bagOf().filter(q=>q===k).length,nth);game.P.wear=r.wear;return r.used}
+/** The open pack of arrows leaves your bag: how many are gone from it. */
+function openPack(){const s=tidyShot(game.P.shot);game.P.shot=0;return s}
 let outLv=0;/* how many upgrades it takes along */
 let outRn: Rune|null=null;/* and the rune in it */
 let wornOut=-1;/* how used the single thing being dropped is; -1: look it up */
 export function spawnDrops(ks: any[]){if(!game.me)return;const gone: Record<string,number>={};for(const k of ks)if(wears(k))gone[k]=(gone[k]||0)+1;
- const used=ks.map(k=>{if(wornOut>=0){const u=wornOut;wornOut=-1;return u}if(!wears(k))return 0;const r=takeOut(game.P.wear,k,bagOf().filter(q=>q===k).length+gone[k]--,0);game.P.wear=r.wear;return r.used}),
+ const used=ks.map(k=>{if(wornOut>=0){const u=wornOut;wornOut=-1;return u}if(k===ARROWS)return bagOf().includes(k)?0:openPack();if(!wears(k))return 0;const r=takeOut(game.P.wear,k,bagOf().filter(q=>q===k).length+gone[k]--,0);game.P.wear=r.wear;return r.used}),
   /* out of a dropped backpack: if that was the last one you had, its upgrades go too */lvs=ks.map(k=>{if(outLv){const l=outLv;outLv=0;return l}if(!wears(k)||bagOf().includes(k))return 0;const o=upOut(game.P.up,k,0);game.P.up=o.up;return o.lv}),rns=ks.map(k=>{if(outRn){const r=outRn;outRn=null;return r}if(!wears(k)||bagOf().includes(k))return null;const e=runeOut(game.P.rune,k,0);game.P.rune=e.m;return e.r});store.set('th_player',game.P);
  ks.forEach((k: any,n: any)=>{const a=game.me!.yaw+(n?(n%2?1:-1)*Math.ceil(n/2)*.55:0),r=1.3+(n?.35:0);let x=game.me!.pos.x+Math.sin(a)*r,z=game.me!.pos.z+Math.cos(a)*r;for(let m=0;m<40&&isSwim(x,z);m++){x*=.97;z*=.97}
   const item={id:'d_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+n,k,x:Math.round(x*100)/100,z:Math.round(z*100)/100,by:NET.pid||game.P.id,...(used[n]?{u:used[n]}:{}),...(lvs[n]?{lv:lvs[n]}:{}),...(rns[n]?{rn:rns[n]}:{})};const d=addDrop(item);if(d)d.mine=true;NET.send({t:'drop',...item})});
@@ -204,7 +207,9 @@ export function grantItem(k: string | null,at?: number | null | undefined){const
 export function packStraightOn(k: string){return isPack(k)&&!game.P.pack&&freeSlot()<0}
 /* hamilton: full pockets + a backpack on the ground = wear it */
 /** u: how used it is already, 0 to 100; lv: how many upgrades it has; rn: the rune in it (weapons). */
-export function takeItem(k: any,u: any=0,lv: any=0,rn: any=null){if(packStraightOn(k)){wearPack(true,k);toast('Backpack on: more room!');return true}const was=game.P.wear,wasUp=game.P.up,wasRn=game.P.rune,had=bagOf().includes(k);if(clash(wasRn,k,rn,had))return false;game.P.wear=putIn(was,k,u);if(wears(k)){game.P.up=upIn(wasUp,k,lv,had);game.P.rune=runeIn(wasRn,k,rn,had)}if(grantItem(k))return true;game.P.wear=was;game.P.up=wasUp;game.P.rune=wasRn;return false}
+export function takeItem(k: any,u: any=0,lv: any=0,rn: any=null){if(packStraightOn(k)){wearPack(true,k);toast('Backpack on: more room!');return true}
+ if(k===ARROWS){const P=game.P,s=tidyShot(P.shot),p=pourIn(bagOf().includes(k),s,u);P.shot=p.shot;if(p.full){store.set('th_player',P);renderBag();tapSound();return true}if(grantItem(k))return true;P.shot=s;return false}
+ const was=game.P.wear,wasUp=game.P.up,wasRn=game.P.rune,had=bagOf().includes(k);if(clash(wasRn,k,rn,had))return false;game.P.wear=putIn(was,k,u);if(wears(k)){game.P.up=upIn(wasUp,k,lv,had);game.P.rune=runeIn(wasRn,k,rn,had)}if(grantItem(k))return true;game.P.wear=was;game.P.up=wasUp;game.P.rune=wasRn;return false}
 export function pickUp(d: any){if(freeSlot()<0&&!packStraightOn(d.k)){toast(game.P.pack?'Your backpack is full':'Your pockets are full');return}
  if(clash(game.P.rune,d.k,d.rn,bagOf().includes(d.k))){toast('You already carry a '+INAME[d.k].toLowerCase()+' with a rune. Put that one in your chest first');return}
  /* reach down with a hand, same as a whack, so everyone sees the grab */stopEmote();game.me!.yaw=Math.atan2(d.x-game.me!.pos.x,d.z-game.me!.pos.z);game.me!.c.act=null;startAct(game.me!.c,'whack',()=>{});NET.fx(4);

@@ -18,6 +18,10 @@ test('Auto lock-on: your attack locks on, and moves to the next one', async ({ b
   const two = await lock(); await D(page, (D) => { const f = D.ME.lockF; for (const o of D.foes) if (o !== f) { o.pos.x = f.pos.x + 2; o.pos.z = f.pos.z + D.foes.indexOf(o); } f.st = 'dead'; f.t = 0; });
   await expect.poll(lock).not.toBe(two); const three = await lock(); expect(three).toBeGreaterThan(-1); await page.waitForTimeout(900); await page.screenshot({ path: 'test-results/auto-next.png' });
   await D(page, (D) => { for (const o of D.foes) { o.st = 'dead'; o.t = 0; } }); await expect.poll(lock).toBe(-1);
+  // the bow locks on to whoever the arrow reaches
+  await D(page, (D) => { const g = D.game, f = D.foes[0], m = g.me; for (const o of D.foes) { o.st = 'idle'; o.hp = 5000; o.pos.x = f.pos.x + D.foes.indexOf(o) * 6; } g.P.inv[0] = g.P.eq = 'bow'; g.P.inv[1] = 'arrows'; g.P.quiver = true; m.pos.set(f.pos.x, m.pos.y, f.pos.z + 6); m.yaw = Math.PI; D.ME.en = 100; D.ME.stun = 0; D.ME.tired = false; });
+  await page.waitForTimeout(800); expect(await lock()).toBe(-1); await expect(async () => { await page.keyboard.down('KeyE'); await page.waitForTimeout(1500); await page.keyboard.up('KeyE'); await expect.poll(lock, { timeout: 3000 }).toBeGreaterThan(-1); }).toPass({ timeout: 60_000 }); await page.screenshot({ path: 'test-results/auto-bow.png' });
+  await D(page, (D) => { D.ME.lockF = null; });
   // switched off: a swing locks on to nobody
   await D(page, (D) => { for (const o of D.foes) { o.st = 'idle'; o.hp = 5000; } });
   await openSettings(page); await expect(page.locator('#setLock')).toBeChecked(); await page.locator('label:has(#setLock)').scrollIntoViewIfNeeded(); await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/auto-setting.png' });

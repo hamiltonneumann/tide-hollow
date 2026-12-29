@@ -95,6 +95,9 @@ export interface Kit {
   wear?: Record<string, number[]>;
   /** how many times each kind of weapon has been upgraded (core/rarity.ts) */
   up?: Record<string, number>;
+  /** how many arrows are gone from the open pack, and whether your first bow here came with its packs yet (core/arrows.ts) */
+  shot?: number;
+  quiver?: boolean;
   /** the rune merged into each weapon (core/runes.ts) */
   rune?: Record<string, 'fire' | 'ice' | 'wind' | 'earth'> | null;
   /** the keys on your ring: name, colour and how many, by id (area/keyring.ts) */
