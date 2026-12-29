@@ -138,7 +138,7 @@ export interface Profile extends Kit {
   best?: number;
   /** The highest level reward you've looked at (ui/rewards.ts). */
   rwSeen?: number;
-  objC?: Record<string, number>;
+  objC?: Record<string, string>;
   fenceRot?: number;
   lampC?: number;
   treeRot?: number;
@@ -223,6 +223,8 @@ export interface Civic {
   npc?: Record<string, any>;
   /** Kinds of building the island has ever had, and world bosses its people have beaten (core/unlocks.ts). */
   had?: string[];
+  /** Who owns which of Sailor Sam's boats, by player (core/boatshop.ts). */
+  own?: Record<string, string[]>;
   /** How each islander's house is furnished, by their id (core/homewares.ts). */
   rooms?: Record<string, import('./homewares').Home | null>;
   wins?: string[];

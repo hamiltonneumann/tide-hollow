@@ -26,9 +26,12 @@ import { stopEmote } from './emotes';
 import { renderBag } from '../ui/inventory';
 import { cardMenu, hue, openCards, says } from '../ui/cards';
 import { RODS } from '../core/bankrewards';
-import { BASKET, FISH, RARE, countOf, fishFood, fishIcon, fishName, fishOf, pickFish, poleOf, deepness, LINE, waterName, type Fish } from '../core/fish';
+import { BASKET, CATCHES, FISH, RARE, countOf, fishFood, fishIcon, fishName, fishOf, pickFish, poleOf, deepness, LINE, waterName, type Fish } from '../core/fish';
 import { MEALS } from '../core/meals';
 import type { Char } from '../core/types';
+import { boatLuck } from '../core/boatshop';
+import { boatKind } from '../area/boats';
+import { oddMesh } from './oddfish';
 
 const V = new THREE.Vector3(), W = new THREE.Vector3();
 const basket = (): Record<string, number> => (game.P.fish ||= {});
@@ -41,6 +44,7 @@ export function takeFish(ware: string): boolean { const b = basket(); if (!(b[wa
 /* ---------- shapes ---------- */
 /** The fish itself, about half a metre long, nose towards +z. */
 export function fishMesh(f: Fish, cooked = false): THREE.Group {
+  if (f.odd) return oddMesh(f.odd, cooked ? ['#c98a4a', '#eec07e', '#9a5f2e'] : f.c);
   const g = new THREE.Group(), [b, u, fin] = cooked ? ['#c98a4a', '#eec07e', '#9a5f2e'] : f.c, L = .24 * f.len, H = .1 * f.fat, add = (geo: THREE.BufferGeometry, c: string, x: number, y: number, z: number, s?: [number, number, number]) => { const m = mesh(geo, tm(c)); m.position.set(x, y, z); if (s) m.scale.set(...s); g.add(m); return m; };
   add(SPH, b, 0, 0, 0, [H * .6, H, L]); add(SPH, u, 0, -H * .22, .01, [H * .56, H * .8, L * .93]);
   for (const e of [-1, 1]) { add(new THREE.ConeGeometry(.07, .16, 8), fin, 0, e * .045, -L - .03, [.35, 1, 1]).rotation.x = Math.PI / 2 - e * .55; add(SPH, '#2a1d22', e * H * .46, H * .25, L * .62, [.016, .02, .02]); add(SPH, fin, e * H * .6, -H * .15, L * .2, [.012, .03, .06]).rotation.y = e * .6; }
@@ -48,6 +52,13 @@ export function fishMesh(f: Fish, cooked = false): THREE.Group {
   if (f.k === 'swordfish') add(new THREE.ConeGeometry(.016, .3, 8), fin, 0, .01, L + .12).rotation.x = Math.PI / 2;
   if (f.k === 'puffer') for (let i = 0; i < 12; i++) { const a = i * 2.4, y = Math.sin(i * 1.7) * .8, r = Math.sqrt(1 - y * y), m = add(new THREE.ConeGeometry(.012, .05, 5), fin, Math.cos(a) * r * H * .62, y * H, Math.sin(a) * r * L * .8); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), V.set(Math.cos(a) * r, y, Math.sin(a) * r).normalize()); }
   if (f.k === 'angler' && !cooked) { add(new THREE.CylinderGeometry(.007, .007, .16, 6), fin, 0, H + .05, L * .55).rotation.x = .6; const m = new THREE.Mesh(SPH, new THREE.MeshBasicMaterial({ color: '#fff3a0' })); m.scale.setScalar(.026); m.position.set(0, H + .12, L * .75); g.add(m); }
+  if (f.k === 'shark') { add(new THREE.ConeGeometry(.075, .17, 10), fin, 0, H * 1.35, .02, [.3, 1, 1]).rotation.x = -.45; for (const e of [-1, 1]) add(new THREE.ConeGeometry(.05, .16, 8), fin, e * H * .75, -H * .5, L * .25, [1, 1, .3]).rotation.z = e * 2.1; }
+  if (f.k === 'sunfish') for (const e of [-1, 1]) add(new THREE.ConeGeometry(.06, .2, 8), fin, 0, e * H * 1.3, -L * .5, [.3, 1, 1]).rotation.x = e > 0 ? -.3 : Math.PI + .3;
+  if (f.k === 'piranha' && !cooked) for (let i = 0; i < 5; i++) add(new THREE.ConeGeometry(.011, .032, 5), '#ffffff', (i - 2) * H * .16, -H * .12 + (i % 2) * .008, L * .93 - Math.abs(i - 2) * .008).rotation.x = i % 2 ? 0 : Math.PI;
+  if (f.k === 'clown' && !cooked) for (const [z, r] of [[.45, .95], [-.1, 1.04], [-.65, .8]]) add(SPH, '#ffffff', 0, 0, L * z, [H * .62 * r, H * 1.02 * r, .022]);
+  if (f.k === 'disco' && !cooked) { const C = ['#ff7ac6', '#ffc93c', '#5fd6c4', '#6b8dff', '#7bd389', '#ff8a3c']; for (let i = 0; i < 26; i++) { const y = 1 - (i + .5) / 13, r = Math.sqrt(1 - y * y), a = i * 2.4; add(SPH, C[i % 6], Math.cos(a) * r * H * .58, y * H * .97, Math.sin(a) * r * L * .92, [.022, .022, .022]); } }
+  if (f.k === 'lantern' && !cooked) for (const e of [-1, 1]) for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(SPH, new THREE.MeshBasicMaterial({ color: '#fff3a0' })), z = .65 - i * .32; m.scale.setScalar(.013); m.position.set(e * H * .5 * Math.sqrt(1 - z * z), -H * .5 * Math.sqrt(1 - z * z), L * z); g.add(m); }
+  if (f.k === 'ghost' && !cooked) g.traverse((q: any) => { if (q.isMesh && q.material.color) { q.material = q.material.clone(); q.material.transparent = true; q.material.opacity = .72; } });
   if (f.k === 'koi' && !cooked) for (const [y, z] of [[.6, .06], [.7, -.1]]) add(SPH, '#fffaf0', 0, H * y, z, [H * .5, H * .4, .04]);
   return g;
 }
@@ -119,7 +130,7 @@ export function fishAct(): void {
     if (game.indoor || m.c.swim || m.jy > 0) return; if (fishCount() >= BASKET) { toast('Your food basket is full. Eat, cook or sell some first'); return; }
     const w = waterAhead(); if (!w) { toast('Face some deeper water to fish'); return; }
     stopEmote(); const y = surface(w.x, w.z), sea = isSea(w.x, w.z), deep = deepness(offshore(w.x, w.z), onPier(m.pos.x, m.pos.z)); throwLine('me', () => game.me!.c, w.x, y, w.z); sfx('swish', .7, 1.2); NET.fx(13, 1);
-    cast = { ph: 'wait', t: 0, next: FLY + (2.2 + Math.random() * 5.5) * (1 - p.luck * .18), f: pickFish(p.luck, sea, TOD.n > .5, Math.random, deep), got: 0, deep, reach: Math.hypot(w.x - m.pos.x, w.z - m.pos.z), pole: p.k, nib: 1.2 + Math.random() }; return;
+    cast = { ph: 'wait', t: 0, next: FLY + (2.2 + Math.random() * 5.5) * (1 - p.luck * .18), f: pickFish(p.luck + boatLuck(boatKind()), sea, TOD.n > .5, Math.random, deep), got: 0, deep, reach: Math.hypot(w.x - m.pos.x, w.z - m.pos.z), pole: p.k, nib: 1.2 + Math.random() }; return;
   }
   if (cast.ph === 'wait') { if (cast.t > FLY) stopFishing(); return; } // reeled in early: nothing on the hook
   if (cast.ph === 'bite') { cast.ph = 'reel'; cast.t = 0; cast.got = .3; sfx('whack', .5, 1.6); return; }
@@ -127,7 +138,7 @@ export function fishAct(): void {
 }
 function snapped(why: string): void { stopFishing(); sfx('whack', .5, 1.9); toast(why); }
 function land(f: Fish): void {
-  const l = lines.get('me')!; leap(f, () => game.me!.c, l.x, l.y, l.z); addFish('f:' + f.k); tally('fish'); earnXP(XP_FISH[f.rar]); NET.fx(13, 10 + FISH.indexOf(f)); stopFishing(false); sfx('step_water', 1, 1.2); startCatch(f);
+  const l = lines.get('me')!; leap(f, () => game.me!.c, l.x, l.y, l.z); addFish('f:' + f.k); if (!f.junk) { tally('fish'); earnXP(XP_FISH[f.rar]); } NET.fx(13, 10 + CATCHES.indexOf(f)); stopFishing(false); sfx('step_water', 1, 1.2); startCatch(f);
 }
 let ring: HTMLElement | null = null;
 /** The "!" over the float when something bites, and how close the fish is to being yours. */
@@ -161,7 +172,7 @@ export function fishTick(dt: number): void {
 /** A friend cast (1), stopped (0) or caught something (10 and up). */
 export function netFish(b: any, a: number): void {
   if (a === 1) { const w = farWater(b.pos, b.tyaw) || { x: b.pos.x + Math.sin(b.tyaw) * 5, z: b.pos.z + Math.cos(b.tyaw) * 5 }; throwLine(b.id, () => b.c, w.x, surface(w.x, w.z), w.z); return; }
-  const l = lines.get(b.id), f = FISH[a - 10]; if (l && f) leap(f, () => b.c, l.x, l.y, l.z); dropLine(b.id);
+  const l = lines.get(b.id), f = CATCHES[a - 10]; if (l && f) leap(f, () => b.c, l.x, l.y, l.z); dropLine(b.id);
 }
 
 /* ---------- the basket (cooking is entities/campfire.ts) ---------- */
@@ -174,10 +185,14 @@ export function eatBtn(k: string, done: () => void): HTMLElement {
   const food = fishFood(k), e = el('button', 'btn leaf', 'Eat'); e.type = 'button'; e.disabled = !food.en && hpFull(); e.setAttribute('aria-label', 'Eat ' + fishName(k).toLowerCase());
   e.onclick = () => { if (!food.en && hpFull()) return; if (!takeFish(k)) return; healMe(food.hp); if (food.en) feast(food.en); sfx('munch', 1, rr(.06)); done(); }; return e;
 }
+/** The button that gets rid of one piece of junk. */
+function backBtn(k: string): HTMLElement { const e = el('button', 'btn', 'Throw it away'); e.type = 'button'; e.setAttribute('aria-label', 'Throw away the ' + fishName(k).toLowerCase()); e.onclick = () => { if (!takeFish(k)) return; sfx('swish', .8, .9); draw(); }; return e; }
 function draw(): HTMLElement {
-  const b = basket(), order = [...MEALS.map(m => ({ k: 'm:' + m.k, i: 0 })), ...Object.keys(b).filter(k => k.startsWith('b:')).sort().map(k => ({ k, i: 0 })), ...FISH.flatMap((f, i) => ['c:' + f.k, 'f:' + f.k].map(k => ({ k, i })))].filter(q => b[q.k] > 0);
+  const b = basket(), order = [...MEALS.map(m => ({ k: 'm:' + m.k, i: 0 })), ...Object.keys(b).filter(k => k.startsWith('b:')).sort().map(k => ({ k, i: 0 })), ...CATCHES.flatMap((f, i) => ['c:' + f.k, 'f:' + f.k].map(k => ({ k, i })))].filter(q => b[q.k] > 0);
   const box = cardMenu('mFish', 'Food basket', fishIcon('f:' + FISH[0].k), order.map(({ k, i }) => ({ k, pic: fishIcon(k), name: fishName(k), n: b[k], c: /^[mb]:/.test(k) ? '#ffd45e' : k.startsWith('c:') ? '#ffad5a' : hue([9, 2, 6, 5, 3, 0][i % 6]) })), k =>
-    [says(fishName(k), foodSays(k) + (fishOf(k)!.cooked ? '' : '. Cook it at a campfire.')), eatBtn(k, draw)], 'No food yet. Buy some from a cook, or hold a fishing pole by the water and press action to cast.');
+    fishOf(k)!.f.junk ? [says(fishName(k), 'Worth nothing. Nobody wants it.'), backBtn(k)] : [says(fishName(k), foodSays(k) + (fishOf(k)!.cooked ? '' : '. Cook it at a campfire.')), eatBtn(k, draw)], 'No food yet. Buy some from a cook, or hold a fishing pole by the water and press action to cast.');
   if (order.length) { const n = el('small', '', fishCount() + ' of ' + BASKET); box.querySelector('h2')!.append(n); } return box;
 }
 export const isFish = (ware: string): boolean => !!fishOf(ware);
+/** For the browser tests: pulls one of these out of the water, or opens the basket. */
+if (location.search.includes('debug')) (window as any).thCatch = (k: string) => { if (!k) { openBasket(); return; } const f = CATCHES.find(q => q.k === k)!, m = game.me!; leap(f, () => game.me!.c, m.pos.x + Math.sin(m.yaw) * 5, -.4, m.pos.z + Math.cos(m.yaw) * 5); startCatch(f); };

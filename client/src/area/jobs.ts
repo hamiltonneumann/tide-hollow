@@ -36,7 +36,7 @@ export interface Work {
   /** What mending a fully broken weapon costs (0 = free). One that's only a bit worn costs less. */
   fix: number;
 }
-export const MAX_WARES = 40, UP_STEP = .15;
+export const MAX_WARES = 60, UP_STEP = .15;
 export const MERC_WK = ['sword', 'katana', 'greatsword', 'cutlass', 'dual', 'dagger'];
 
 /** How someone moves: on their own (a small wander), anywhere in a circle, or along a path. */

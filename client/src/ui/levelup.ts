@@ -19,10 +19,12 @@ import { toast } from '../entities/critters';
 import { riding } from '../area/boats';
 import { openTraits, spFree } from './traits';
 import { openRewards, REWARD_PIC } from './rewards';
-import { ICON, PADLOCK, WORLD_ICON, stripeIcon } from './icons';
+import { ICON, INAME, PADLOCK, WORLD_ICON, stripeIcon } from './icons';
 import { levelPlaces } from '../town/unlocks';
 import { places } from '../area/explore';
 import { worldsOpened } from '../core/worldlocks';
+import { boatsOpened } from '../core/boatshop';
+import { isIslander } from '../world/townhall';
 import { levelWares } from '../core/homewares';
 import { levelStripes, STRIPES } from '../core/stripes';
 import type { Reward } from '../core/rewards';
@@ -34,6 +36,7 @@ export interface Unlock { n: string; pic: string; d: string; shut?: boolean }
 export const opensBetween = (from: number, to: number, best = from): Unlock[] => [
   ...levelPlaces(from, to).map(p => ({ n: p.n, pic: p.p === 'bank' || p.p === 'shelter' ? ICON[p.p] : ICON.house, d: p.wait ? `Needs ${p.wait}` : 'You can build it now', shut: !!p.wait })),
   ...worldsOpened(places(), from, to).map(w => ({ n: w.name, pic: WORLD_ICON[w.k || ''] || ICON.map, d: 'Sam can sail you there now' })),
+  ...(isIslander() ? boatsOpened(from, to) : []).map(b => ({ n: INAME['o_' + b.k], pic: ICON['o_' + b.k], d: 'Sailor Sam sells it on the pirate ship' })),
   ...levelWares(from, to).map(w => ({ n: w.n, pic: ICON.house, d: 'You can decorate with it now' })),
   ...levelStripes(Math.max(from, best), to).map(k => ({ n: STRIPES[k].n + ' stripes', pic: stripeIcon(STRIPES[k].c), d: 'New colors for your outfit' })), // yours for good, so only the first time you get there
 ];
