@@ -18,7 +18,7 @@ import { RECAST, madeFrom, recast } from '../../client/src/core/recast.ts'; // t
 import { tidyHome } from '../../client/src/core/homewares.ts'; // how a house is furnished
 import { worldKind, worldLv, worldOpen } from '../../client/src/core/worldlocks.ts'; // the level each world opens at
 import { everBuilt, tidyWins } from '../../client/src/core/unlocks.ts'; // which buildings are unlocked
-import { folkAct, folkDay, mayBuild, moveIntoShops, shopLook, shopOwner } from '../../client/src/core/villagers.ts'; // the rules for villagers, shared with the game
+import { FOLK_MAX, folkAct, folkDay, mayBuild, moveIntoShops, shopLook, shopOwner } from '../../client/src/core/villagers.ts'; // the rules for villagers, shared with the game
 /** Too close to the town hall (8 by 4 cells, whichever way it's turned) for a house's middle to be here. */
 const nearHall = (th, x, z) => onPlot(th, x, z, 6, 4);
 
@@ -671,7 +671,7 @@ export class Island extends DurableObject {
       }
       case 'along': { // "follow me": which villagers are out with whom. Only for as long as that player is here, so it's never saved
         const folk = (await this.loadCivic()).folk || {}, was = JSON.stringify(this.along ||= {});
-        for (const id of (Array.isArray(m.ids) ? m.ids.slice(0, 20) : []).map(String)) if (m.on ? Object.hasOwn(folk, id) : this.along[id] === p.id) { if (m.on) this.along[id] = p.id; else delete this.along[id]; }
+        for (const id of (Array.isArray(m.ids) ? m.ids.slice(0, FOLK_MAX) : []).map(String)) if (m.on ? Object.hasOwn(folk, id) : this.along[id] === p.id) { if (m.on) this.along[id] = p.id; else delete this.along[id]; }
         if (JSON.stringify(this.along) !== was) this.others(null, { t: 'along', along: this.along });
         break;
       }
