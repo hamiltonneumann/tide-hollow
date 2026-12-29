@@ -23,6 +23,8 @@ it('a full bar swims well past the shallows round an island, and there is time t
   expect(SWIM.warn / SWIM.cost + SWIM.gasp).toBeGreaterThan(10);
 });
 
+it('staying afloat takes far less out of you than swimming', () => { expect(SWIM.tread).toBeLessThanOrEqual(SWIM.cost / 4); });
+
 it('leans in only at full speed, and holds it through a wobble', () => {
   const v = (share: number) => RUN.top * share;
   expect(flatOut(false, v(.9))).toBe(false); expect(flatOut(false, v(1))).toBe(true);
