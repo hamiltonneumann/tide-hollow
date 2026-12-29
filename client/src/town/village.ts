@@ -29,6 +29,7 @@ import { openTown } from '../world/permits';
 import { deskTick } from '../ui/desk';
 import { BANK_CLERK, bankUI } from '../world/bank';
 import { hasShop, JOB_NAME, POSTS, shopTrade, TRADES, shopKey, shopRank, skillBox, shopLook, tradeOf, WORK_LINES, type Post, type ShopLook, type Trade, type Villager } from '../core/villagers';
+import { NEW_P } from '../core/trade';
 import type { Building } from '../core/types';
 import { myId, npcInfo } from './roles';
 
@@ -59,12 +60,12 @@ export function restyle(): void {
 }
 
 /* ---------- the keeper ---------- */
-const ware = (k: string, p: number) => ({ k, p }), dish = (k: string) => ({ k, p: DISHES[k].p, hp: DISHES[k].hp, en: DISHES[k].en });
+const ware = (k: string) => ({ k, p: NEW_P[k] }), dish = (k: string) => ({ k, p: DISHES[k].p, hp: DISHES[k].hp, en: DISHES[k].en });
 /** What each trade offers at home. r: how rare the villager is at it, 0 to 3 (shopRank). Everyone has the first lot; each step up adds to it. */
 const GOODS: Record<'shop' | 'cook' | 'smith', Ware[][]> = {
-  shop: [[ware('backpack', 30), ware('bigpack', 90), ware('pole', 15), ware('dagger', 25), ware('bow', 60)], [ware('finepole', 60), ware('trailpack', 160)], [ware('giantpack', 300)], [ware('masterpole', 200), ware('titanpack', 600)]],
+  shop: [['backpack', 'bigpack', 'pole', 'dagger', 'bow'], ['finepole', 'trailpack'], ['giantpack'], ['masterpole', 'titanpack']].map(l => l.map(ware)),
   cook: [['bread', 'soup', 'pie', 'stew', 'tea', 'roast'].map(dish), ['sushi', 'cake'].map(dish), ['ramen', 'chowder'].map(dish), [dish('feast')]],
-  smith: [[ware('sword', 40), ware('cutlass', 45), ware('katana', 45), ware('dual', 80), ware('greatsword', 95)], [ware('dagger', 25)], [ware('bow', 60)], []],
+  smith: [['sword', 'cutlass', 'katana', 'dual', 'greatsword'], ['dagger'], ['bow'], []].map(l => l.map(ware)),
 };
 /** By rarity: a blacksmith's most upgrades and price of mending, a healer's price and boost, and a mercenary's fee, minutes, health, damage and blade. */
 const SMITH = [[3, 20], [4, 15], [5, 10], [6, 0]], HEALER = [[5, 0], [4, 15], [2, 30], [0, 60]];
