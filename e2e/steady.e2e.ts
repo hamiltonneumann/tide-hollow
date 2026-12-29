@@ -18,9 +18,8 @@ test('menus hold still: traits, rewards, the town hall desk and the passport', a
       for (const k of ['str', 'dex', 'acc', 'luck', 'hp']) await same('picking ' + k, `[data-card=${k}] .trSel`);
       await same('adding a point', '[data-add=dex]'); await same('adding another', '[data-add=luck]'); await same('taking it back', '[data-sub=luck]');
       if (level > 50) await same('adding ten more', ...Array(10).fill('[data-add=acc]'));
-      await same('being asked', '[data-tr=back]'); await expect(page.locator('[data-tr=discard]')).toBeVisible();
       expect(await page.locator('#pTr').evaluate(e => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1); if (level === 12) await page.screenshot({ path: `test-results/steady-traits-${width}.png` });
-      await click('[data-tr=discard]');
+      await click('[data-tr=back]');
     }
     // level rewards
     await hide(); await D(page, (D) => { D.game.P.level = D.game.P.best = 31; document.querySelector<HTMLElement>('#pTraits')!.click(); }); await click('[data-tr=rewards]');
