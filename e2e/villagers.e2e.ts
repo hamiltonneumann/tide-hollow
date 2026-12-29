@@ -1,6 +1,7 @@
 // Making friends with someone in an area, inviting them home, building their house, and asking them to leave.
 import { test, expect } from '@playwright/test';
 import { folkId, JOB_NAME, PERSON, skillOf, starsOf, tasteOf } from '../client/src/core/villagers';
+import { folkBg } from '../client/src/core/passbg';
 import { befriend, callTrip, atHome, goHome, landed, publish } from './sail';
 
 test('a villager: presents, the invitation, a house on the island, and leaving', async ({ page }) => {
@@ -87,7 +88,7 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
   // one slim line for her, with nothing on it to press but herself: that opens her passport, and there's a way back
   const row = page.locator('#twVilItems .vilrow'), pass = page.locator('#mVilPass'); await expect(row).toHaveCount(1); await expect(row).toContainText('Bella'); await expect(row.locator('.skill')).toHaveAttribute('data-stars', String(skill.r + 1)); await expect(row.locator('.vhearts')).toHaveAttribute('aria-label', '5 of 5 hearts');
   expect((await row.boundingBox())!.height).toBeLessThan(44); await expect(page.locator('#twVilItems button')).toHaveCount(1); await page.screenshot({ path: 'test-results/villager-hall.png' });
-  await row.click(); await expect(page.locator('#vpName')).toHaveText('Bella'); await expect(page.locator('#vpSkill')).toHaveText(JOB_NAME[skill.t]); await expect(page.locator('#vpHome')).toHaveText('Needs a house'); await page.waitForTimeout(800); await page.screenshot({ path: 'test-results/villager-passport.png' });
+  await row.click(); await expect(page.locator('#vpName')).toHaveText('Bella'); await expect(page.locator('#vpPhoto')).toHaveAttribute('data-bg', folkBg(folkId('e2evillage', 'bellacat1'))); await expect(page.locator('#vpSkill')).toHaveText(JOB_NAME[skill.t]); await expect(page.locator('#vpHome')).toHaveText('Needs a house'); await page.waitForTimeout(800); await page.screenshot({ path: 'test-results/villager-passport.png' });
   await page.click('#vpBack'); await expect(pass).toBeHidden(); await expect(row).toBeVisible();
   await game((g) => { g.P.inv = g.P.inv.map((k: any) => (k === 'fruit' ? null : k)); g.P.fruit = 0; }); // room for the house
   await game((g) => { g.P.vilFor = Object.keys(g.civic.folk)[0]; g.P.inv[g.P.inv.indexOf(null)] = 'vilhome'; });

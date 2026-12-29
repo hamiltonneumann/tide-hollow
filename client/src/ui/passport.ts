@@ -25,6 +25,8 @@ import { makeMe } from '../entities/player';
 import { equip, bagOpen, toggleBag, weaponOff } from './inventory';
 import { renderTraitDot } from './traits';
 import { words } from './room';
+import { setBg } from './passart';
+import { bgOf } from '../core/passbg';
 import type { Member } from '../core/types';
 
 /* ---------- passport: tap a name at the top ---------- */
@@ -61,7 +63,7 @@ export function renderFList(){const fl=friends(),el=$('#flist');$('#bSim').class
 $('#flist').addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('[data-fid]');if(b)openPassport(b.dataset.fid!)});
 export function openPassport(id: string){let pl=game.party.find(p=>p.id===id),off=null;if(!pl){off=friends().find((f)=>f.id===id);if(!off)return;pl=off}passScene();
  const you=!!pl!.you,app=you?game.P.app:pl!.app,name=you?(game.P.username||'You'):pl!.name,home=you?myHome():pl!.home;PS.id=id;PS.you=you;PS.unf=false;
- $('#pPhoto').prepend(PS.r.domElement);/* your companion's passport borrows it */PS.w=0;if(PS.c)PS.scene.remove(PS.c.g);PS.c=buildChar(app||{});setHeld(PS.c,you?game.P.eq:pl!.c&&pl!.c.heldK);PS.scene.add(PS.c.g);PS.yaw=-.35;
+ setBg($('#pPhoto'),bgOf(app));$('#pPhoto').prepend(PS.r.domElement);/* your companion's passport borrows it */PS.w=0;if(PS.c)PS.scene.remove(PS.c.g);PS.c=buildChar(app||{});setHeld(PS.c,you?game.P.eq:pl!.c&&pl!.c.heldK);PS.scene.add(PS.c.g);PS.yaw=-.35;
  $('#pName').textContent=name!;$('#pName').classList.toggle('gold',!!(app&&app.plate));$('#pHome').textContent=home||'Not set yet';$('#pHomeEdit').classList.toggle('hide',!(you&&myHomeIsland()));$('#pHomeForm').classList.add('hide');$('#pHome').classList.remove('hide');$('#pLv').textContent=String(shownLv(you?game.P.level:pl!.level));
  $('#pSinceRow').classList.toggle('hide',!you);$('#pSince').textContent=you?new Date(game.P.created||Date.now()).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):'';
  $('#pSeen').textContent=off?fmtSeen(off.seen):'Online now';renderFriendBtn();{const rl=off?null:roleOf(id);$('#pRoleRow').classList.toggle('hide',!rl);if(rl)$('#pRole').textContent=ROLE_NAME[rl]}$('#bAdmin').classList.toggle('hide',!(you&&isAdminMe()&&!game.hall&&game.mode==='play'));$('#bSettings').classList.toggle('hide',!you);$('#mPass').classList.toggle('mine',you);/* settings live here (hamilton 2026-12-27) */
