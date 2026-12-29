@@ -140,7 +140,7 @@ const marks=()=>dummies.length?[...foes,...dummies]:foes,hittable=()=>folk.lengt
 /** Everything you can do to an enemy counts on this one: not a person, and not Sam. */
 const fair=(f: Foe)=>!f.folk||!!f.dummy;
 let campOf: string|null=null;
-export const ME={/* seconds left of a Capling's cloud: your controls are turned around */dizzy:0,/** seconds left on one of Queen Silkmaw's webs, wrapped up in it, and standing in The Hollow's tide */web:0,wrap:0,wet:0,feast:0,/* seconds of a good meal left: swings are free */tt:0,/** what's landing: swing 1 to 3, or 4 for the jump attack */move:0,en:TUNE.enMax,enT:0,tired:false,wasTired:false,stun:0,hold:false,holdAt:0,exT:0,guard:false,pend:false,guarded:false,aiming:false,bowT:0,lowOn:false,lowWalk:0,/** Second wind has already saved you in this fight */winded:false,combo:0,out:99,ko:0,lunge:null as null|{x:number;z:number;t:number;then?:()=>void;f?:Foe},lockF:null as null|Foe,/** the one your own attack locked on to (not a tap), and when you last let go of one (game.T) */lockA:null as null|Foe,freeT:-1,/** which way they were last frame, while you aim the bow at them */lockB:null as null|number,slam:false,kb:{x:0,z:0}};
+export const ME={/* seconds left of a Capling's cloud: your controls are turned around */dizzy:0,/** seconds left on one of Queen Silkmaw's webs, wrapped up in it, and standing in The Hollow's tide */web:0,wrap:0,wet:0,feast:0,/* seconds of a good meal left: swings are free */tt:0,/** what's landing: swing 1 to 3, or 4 for the jump attack */move:0,en:TUNE.enMax,enT:0,tired:false,wasTired:false,stun:0,hold:false,holdAt:0,exT:0,guard:false,pend:false,guarded:false,aiming:false,bowT:0,lowOn:false,lowWalk:0,/** Second wind has already saved you in this fight */winded:false,combo:0,out:99,ko:0,lunge:null as null|{x:number;z:number;t:number;then?:()=>void;f?:Foe},lockF:null as null|Foe,/** the one your own attack locked on to (not a tap), and when you last let go of one (game.T) */lockA:null as null|Foe,/** someone you went for who hadn't noticed you, and when (game.T): locked on to if that wakes them */went:null as null|Foe,wentT:0,freeT:-1,/** which way they were last frame, while you aim the bow at them */lockB:null as null|number,slam:false,kb:{x:0,z:0}};
 export const combat={hitstop:0,ME};
 /** Sailor Sam while he's teaching you (world/duel.ts): hitting him doesn't wear your weapon out, and you tire as you would in a real fight. */
 export const SPAR={f:null as Foe|null,/** his energy lesson: nothing comes back until you've used it all up, so even slow swings get there */drain:false};
@@ -284,14 +284,18 @@ function nearestFoe(R: number){const me=game.me!;const L=ME.lockF;if(L&&L.st!=='
 /* ---------- auto lock-on (hamilton; a setting, on unless switched off): attacking someone locks on to them, and when they're beaten it moves to the next of the group. Tap the ring to let go: it stays off until your next attack ---------- */
 const autoLock=()=>game.P.set.autoLock!==false;
 const calmAt=(f: Foe)=>AREA.on&&(inPeace(f.pos.x,f.pos.z)||inPeace(game.me!.pos.x,game.me!.pos.z));
-function lockTo(f: Foe){ME.lockF=ME.lockA=f;sfx('tap',.5,1.4)}
+function lockTo(f: Foe){ME.lockF=ME.lockA=f;ME.went=null;sfx('tap',.5,1.4)}
+/** It has spotted you or is fighting: auto lock-on leaves everybody else alone (hamilton). A practice dummy never notices anything, so it always counts. */
+const noticed=(f: Foe)=>fighting(f)||f.st==='heap'||!!f.dummy;
+/** You attacked this one: locked on to now, or as soon as it notices you. */
+function wentFor(f: Foe){if(calmAt(f))return;if(noticed(f))lockTo(f);else{ME.went=f;ME.wentT=game.T}}
 /** Who this swing goes for, locked on to from here. One your own attack locked, now out of reach, gives way to somebody close by; one you tapped never does. */
 function goFor(): Foe|null{let f=nearestFoe(TUNE.lockOn);if(!autoLock())return f;const L=ME.lockF;
  if(!f&&L&&L===ME.lockA){ME.lockF=null;f=nearestFoe(TUNE.lockOn);if(!f||calmAt(f)){ME.lockF=L;return null}}
- if(f&&!ME.lockF&&!calmAt(f))lockTo(f);return f}
-/** The one you were on is beaten: the nearest of those fighting you, or else of those who stood by it. */
+ if(f&&!ME.lockF)wentFor(f);return f}
+/** The one you were on is beaten, or has given up: the nearest of those fighting. Never one that hasn't noticed you. */
 function nextFoe(was: Foe): Foe|null{const me=game.me!;let best: Foe|null=null,bs=1e9;
- for(const f of marks()){if(f===was||f.st==='dead'||f.off||!f.c.g.visible||calmAt(f))continue;const d=Math.hypot(f.pos.x-me.pos.x,f.pos.z-me.pos.z),on=fighting(f);
+ for(const f of marks()){if(f===was||f.st==='dead'||f.off||!f.c.g.visible||!noticed(f)||calmAt(f))continue;const d=Math.hypot(f.pos.x-me.pos.x,f.pos.z-me.pos.z),on=fighting(f);
   if(on?d>TUNE.nextOn:Math.hypot(f.pos.x-was.pos.x,f.pos.z-was.pos.z)>TUNE.nextBy)continue;const s=d+(on?0:100);if(s<bs){bs=s;best=f}}
  return best}
 /** Exhausted: no swings and no jumps until the energy is back (said once, when it happens; extra taps stay quiet). */
@@ -329,9 +333,10 @@ function slamLand(){const me=game.me!,c=me.c,B=BLADE[c.wk||'sword'];let hit=0;ME
 const TRING_G=new THREE.RingGeometry(.62,.8,40);TRING_G.rotateX(-Math.PI/2);
 const tAim=new THREE.Mesh(TRING_G,new THREE.MeshBasicMaterial({color:'#ff6b5b',transparent:true,opacity:.35,depthWrite:false})),tLock=new THREE.Mesh(TRING_G,new THREE.MeshBasicMaterial({color:'#ff3b3b',transparent:true,opacity:.95,depthWrite:false}));
 tAim.renderOrder=tLock.renderOrder=2;tAim.visible=tLock.visible=false;scene.add(tAim,tLock);
-function targetRings(dt: number){const me=game.me,L=ME.lockF;
- if(L&&(L.st==='dead'||!me||game.mode!=='play'||game.indoor||ME.ko>0||Math.hypot(L.pos.x-me.pos.x,L.pos.z-me.pos.z)>TUNE.lockFar)){ME.lockF=null;
-  if(L.st==='dead'&&fair(L)&&autoLock()&&visible()){const n=nextFoe(L);if(n)lockTo(n)}}
+function targetRings(dt: number){const me=game.me,L=ME.lockF,over=!!L&&(L.st==='dead'||L===ME.lockA&&!noticed(L));/* beaten, or it gave up on you */
+ {const w=ME.went;if(w&&(L||game.T-ME.wentT>1.5||ME.freeT>ME.wentT||!autoLock()||!visible()))ME.went=null;else if(w){const n=w.st==='dead'?nextFoe(w):noticed(w)?w:null;if(n&&!calmAt(n))lockTo(n)}}
+ if(L&&(over||!me||game.mode!=='play'||game.indoor||ME.ko>0||Math.hypot(L.pos.x-me.pos.x,L.pos.z-me.pos.z)>TUNE.lockFar)){ME.lockF=null;
+  if(over&&fair(L)&&autoLock()&&visible()){const n=nextFoe(L);if(n)lockTo(n)}}
  view.lock=ME.lockF?ME.lockF.pos:null;
  const armed=!!me&&game.mode==='play'&&!game.indoor&&ME.ko<=0&&!!(BLADE[game.P.eq||'']||game.P.eq==='bow');
  const aim=armed&&!ME.lockF?nearestFoe(TUNE.lockOn):null;
@@ -485,7 +490,7 @@ function arrowTick(dt: number){for(let i=arrows.length-1;i>=0;i--){const a=arrow
    /* closest point of this frame's flight to its middle */const sx=g.position.x-AP.x,sy=g.position.y-AP.y,sz=g.position.z-AP.z,L2=sx*sx+sy*sy+sz*sz||1,tt=clamp(((cx-AP.x)*sx+(cy-AP.y)*sy+(cz-AP.z)*sz)/L2,0,1);
    const qx=AP.x+sx*tt-cx,qy=AP.y+sy*tt-cy,qz=AP.z+sz*tt-cz,dd=Math.hypot(qx,qy*.6,qz);
    if(host&&!f.b&&!a.rolled.has(f.i)&&fighting(f)&&dd<4){a.rolled.add(f.i);const odds=TUNE.dodgeOdds*.7*(f.o.dodge||1)*(f.hp<f.o.hp*TUNE.lowHP?TUNE.lowDodge:1);if(f.dcd<=0&&f.stun<=0&&f.jy<=0&&Math.random()<odds){const s=Math.hypot(a.v.x,a.v.z)||1;dodgeOut(f,-a.v.z/s*(Math.random()<.5?1:-1),a.v.x/s)}}/* it sees the arrow coming */
-   if(dd<.55*f.o.size+fatOf(f)*.8){if(a.mine){const s=Math.hypot(a.v.x,a.v.z)||1;if(!ME.lockF&&fair(f)&&autoLock()&&visible()&&game.T-a.t>ME.freeT&&!calmAt(f))lockTo(f);/* the bow locks on to whoever the arrow reaches */const r=landHit(f,a.dmg,a.v.x/s,a.v.z/s,false,2,true);if(r===0)continue;if(r>0){combat.hitstop=Math.max(combat.hitstop,.05);sfx('whack',.9,1.2);const x=xhair();x.classList.remove('hit');void x.offsetWidth;x.classList.add('hit')}}done=true;break}}
+   if(dd<.55*f.o.size+fatOf(f)*.8){if(a.mine){const s=Math.hypot(a.v.x,a.v.z)||1;if(!ME.lockF&&fair(f)&&autoLock()&&visible()&&game.T-a.t>ME.freeT)wentFor(f);/* the bow locks on to whoever the arrow reaches */const r=landHit(f,a.dmg,a.v.x/s,a.v.z/s,false,2,true);if(r===0)continue;if(r>0){combat.hitstop=Math.max(combat.hitstop,.05);sfx('whack',.9,1.2);const x=xhair();x.classList.remove('hit');void x.offsetWidth;x.classList.add('hit')}}done=true;break}}
   if(!done&&a.mine&&lost){const l=lost.of,sx=g.position.x-AP.x,sy=g.position.y-AP.y,sz=g.position.z-AP.z,L2=sx*sx+sy*sy+sz*sz||1,cy=l.y+.8,tt=clamp(((l.x-AP.x)*sx+(cy-AP.y)*sy+(l.z-AP.z)*sz)/L2,0,1);if(Math.hypot(AP.x+sx*tt-l.x,(AP.y+sy*tt-cy)*.7,AP.z+sz*tt-l.z)<.6){ghostHit();done=true}}
   if(!done&&a.mine&&popBirds(g.position.x,g.position.y,g.position.z,.6))done=true;
   const gy=groundY(g.position.x,g.position.z);if(!done&&g.position.y<gy+.05){g.position.y=gy+.05;a.stuck=true;a.t=0;continue}

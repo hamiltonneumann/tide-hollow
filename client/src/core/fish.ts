@@ -1,8 +1,9 @@
 // Fish and fishing poles (hamilton 2026-12-21): what can be caught, where, and with what. Plain data and arithmetic, shared
 // by the fishing itself (entities/fishing.ts), the shops and the world maker.
 // Fish live in a basket of their own (P.fish), not in your pockets. Raw ones are 'f:<id>', cooked ones 'c:<id>',
-// and meals made at a campfire 'm:<id>' (core/meals.ts).
+// meals made at a campfire 'm:<id>' (core/meals.ts), and dishes bought from a cook 'b:<id>' (core/dishes.ts).
 import { mealArt, mealOf } from './meals';
+import { dishArt, dishOf } from './dishes';
 import { TONE, soft, toneOf } from './softart';
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 export interface Fish {
@@ -67,14 +68,16 @@ export function pickFish(luck: number, sea: boolean, night: boolean, r = Math.ra
   const all = odds(luck, sea, night, deep); let u = r() * all.reduce((s, q) => s + q.w, 0);
   for (const q of all) if ((u -= q.w) < 0) return q.f; return all[0].f;
 }
-/** 'f:salmon' is a raw salmon and 'c:salmon' a cooked one. A meal ('m:chowder') counts as something cooked. Anything else isn't from the basket. */
+/** Made from more than a fish: it has a name and a price of its own. */
+const madeOf = (ware: string): Fish | undefined => mealOf(ware) || dishOf(ware);
+/** 'f:salmon' is a raw salmon and 'c:salmon' a cooked one. A meal ('m:chowder') and a cook's dish ('b:soup') count as something cooked. Anything else isn't from the basket. */
 export function fishOf(ware: string): { f: Fish; cooked: boolean } | null {
-  const m = mealOf(ware); if (m) return { f: m, cooked: true }; const [t, k] = ware.split(':'); return (t === 'f' || t === 'c') && FISH_BY[k] ? { f: FISH_BY[k], cooked: t === 'c' } : null;
+  const m = madeOf(ware); if (m) return { f: m, cooked: true }; const [t, k] = ware.split(':'); return (t === 'f' || t === 'c') && FISH_BY[k] ? { f: FISH_BY[k], cooked: t === 'c' } : null;
 }
-export const fishName = (ware: string): string => { const q = fishOf(ware); return q ? (q.cooked && !mealOf(ware) ? 'Cooked ' + q.f.n.toLowerCase() : q.f.n) : ware; };
+export const fishName = (ware: string): string => { const q = fishOf(ware); return q ? (q.cooked && !madeOf(ware) ? 'Cooked ' + q.f.n.toLowerCase() : q.f.n) : ware; };
 /** What eating one gives back. Raw fish does a little. */
 export const fishFood = (ware: string): { hp: number; en: number } => { const q = fishOf(ware); return !q ? { hp: 0, en: 0 } : q.cooked ? { hp: q.f.hp, en: q.f.en } : { hp: Math.max(5, Math.round(q.f.hp / 5)), en: 0 }; };
-export const fishPrice = (ware: string): number => { const q = fishOf(ware); return !q ? 0 : q.cooked && !mealOf(ware) ? Math.round(q.f.p * 1.5) : q.f.p; };
+export const fishPrice = (ware: string): number => { const q = fishOf(ware); return !q ? 0 : q.cooked && !madeOf(ware) ? Math.round(q.f.p * 1.5) : q.f.p; };
 /** Every raw fish, then every cooked one. */
 export const FISH_WARES: string[] = [...FISH.map(f => 'f:' + f.k), ...FISH.map(f => 'c:' + f.k)];
 /** Keeps only real fish and sensible counts from a saved basket. */
@@ -88,7 +91,7 @@ export const countOf = (b: Record<string, number> | null | undefined): number =>
 const drawn: Record<string, string> = {};
 /** A picture of a fish, raw or on the grill. */
 export function fishIcon(ware: string): string {
-  if (drawn[ware]) return drawn[ware]; const m = mealOf(ware); if (m) return drawn[ware] = mealArt(m); const q = fishOf(ware); if (!q) return ''; const { f, cooked } = q;
+  if (drawn[ware]) return drawn[ware]; const m = mealOf(ware); if (m) return drawn[ware] = mealArt(m); const d = dishOf(ware); if (d) return drawn[ware] = dishArt(d); const q = fishOf(ware); if (!q) return ''; const { f, cooked } = q;
   // its own colour, soft (core/softart.ts); a cooked one is golden brown and keeps its own tail, so you can still tell which it was
   const own = toneOf(f.c[0]), [b, l] = cooked ? TONE.brown : own, h = Math.min(10.5, 7.4 * f.fat), sword = f.k === 'swordfish', w = sword ? 9.5 : Math.min(11.8, 9.8 * Math.sqrt(f.len)), x = sword ? 16.5 : 13.5, y = 16.5, n = (v: number) => Math.round(v * 10) / 10;
   const nose = sword ? `<path d="M${n(x - w + 2)} ${y - .5} 1.800 ${y - 2}" stroke-width="3.2"/>` : '', lamp = f.k === 'angler' ? `<path d="M${x - 1} ${n(y - h + 1)}c-1-5-8-5-9 0" fill="none"/><circle cx="${x - 10.5}" cy="${n(y - h + 1.5)}" r="2.2" fill="${TONE.amber[0]}" stroke="${TONE.amber[1]}" stroke-width="1.8"/>` : '';

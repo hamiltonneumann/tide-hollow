@@ -12,8 +12,12 @@ test('check out a permit, pick from its list, place, and carry on, with the came
   await send({ t: 'thomas_th' }); await send({ t: 'townhall', x: -8, z: -8 }); await expect.poll(() => D(page, (D) => !!D.game.townhall)).toBe(true);
   // the desk: one tap takes a permit, another hands it back
   await D(page, (D) => D.openTown()); const inv = () => D(page, (D) => D.game.P.inv.filter(Boolean).join()); await expect(page.locator('#mTown')).toBeVisible(); await shot('desk');
-  await page.click('#twPermits'); expect(await inv()).toBe('pbuild'); await page.click('#twNew'); expect(await inv()).toBe('pbuild,pcons'); await expect(page.locator('#twNew')).toContainText('In your pockets'); await shot('desk-taken');
-  await page.click('#twNew'); expect(await inv()).toBe('pbuild'); await page.click('#twNew'); await page.locator('#mTown [data-close]').click();
+  const show = page.locator('.pget'), desk = () => D(page, (D) => D.openTown());
+  await page.click('#twPermits'); expect(await inv()).toBe('pbuild'); await expect(show).toBeVisible(); await page.waitForTimeout(1500); await shot('stamped'); await expect(show).toHaveCount(0); await expect(page.locator('#mTown')).toBeHidden();
+  // out here it's in your hand straight away, with its list up
+  await expect(list).toBeVisible(); expect(await D(page, (D) => D.game.P.eq)).toBe('pbuild'); await page.keyboard.press('KeyQ');
+  await desk(); await expect(page.locator('#twPermits')).toHaveClass(/have/); await page.click('#twNew'); expect(await inv()).toBe('pbuild,pcons'); await show.click(); await expect(show).toHaveCount(0); await page.keyboard.press('KeyQ');
+  await desk(); await shot('desk-taken'); await page.click('#twNew'); expect(await inv()).toBe('pbuild'); await expect(page.locator('#mTown')).toBeVisible(); await page.click('#twNew'); await show.click(); await expect(list).toBeVisible(); await page.keyboard.press('KeyQ');
   // somewhere open, looking off to one side
   const cam = () => D(page, (D) => { const c = D.cam.position, m = D.game.me.pos; return { a: Math.atan2(c.x - m.x, c.z - m.z), y: c.y - m.y }; });
   await D(page, (D) => { const g = D.game; let best = -1, at = [0, 0]; for (let x = -12; x <= 12; x++) for (let z = -12; z <= 12; z++) { const d = Math.min(...g.colliders.map((c: any) => Math.hypot(c.x - x, c.z - z) - (c.r || 0))); if (d > best) { best = d; at = [x, z]; } } g.me.pos.x = at[0]; g.me.pos.z = at[1]; g.me.wx = g.me.wz = 0; D.view.yaw = 1.9; D.view.tilt = -.4; });

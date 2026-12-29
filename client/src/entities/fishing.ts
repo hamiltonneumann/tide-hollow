@@ -116,7 +116,7 @@ const isSea = (x: number, z: number): boolean => AREA.on ? !!AREA.doc?.sea && wa
 export function fishAct(): void {
   const m = game.me, p = poleOf(game.P.eq); if (!m || !p || m.c.act) return; if (showing()) { tapCatch(); return; }
   if (!cast) {
-    if (game.indoor || m.c.swim || m.jy > 0) return; if (fishCount() >= BASKET) { toast('Your fish basket is full. Eat, cook or sell some first'); return; }
+    if (game.indoor || m.c.swim || m.jy > 0) return; if (fishCount() >= BASKET) { toast('Your food basket is full. Eat, cook or sell some first'); return; }
     const w = waterAhead(); if (!w) { toast('Face some deeper water to fish'); return; }
     stopEmote(); const y = surface(w.x, w.z), sea = isSea(w.x, w.z), deep = deepness(offshore(w.x, w.z), onPier(m.pos.x, m.pos.z)); throwLine('me', () => game.me!.c, w.x, y, w.z); sfx('swish', .7, 1.2); NET.fx(13, 1);
     cast = { ph: 'wait', t: 0, next: FLY + (2.2 + Math.random() * 5.5) * (1 - p.luck * .18), f: pickFish(p.luck, sea, TOD.n > .5, Math.random, deep), got: 0, deep, reach: Math.hypot(w.x - m.pos.x, w.z - m.pos.z), pole: p.k, nib: 1.2 + Math.random() }; return;
@@ -175,9 +175,9 @@ export function eatBtn(k: string, done: () => void): HTMLElement {
   e.onclick = () => { if (!food.en && hpFull()) return; if (!takeFish(k)) return; healMe(food.hp); if (food.en) feast(food.en); sfx('munch', 1, rr(.06)); done(); }; return e;
 }
 function draw(): HTMLElement {
-  const b = basket(), order = [...MEALS.map(m => ({ k: 'm:' + m.k, i: 0 })), ...FISH.flatMap((f, i) => ['c:' + f.k, 'f:' + f.k].map(k => ({ k, i })))].filter(q => b[q.k] > 0);
-  const box = cardMenu('mFish', 'Fish basket', fishIcon('f:' + FISH[0].k), order.map(({ k, i }) => ({ k, pic: fishIcon(k), name: fishName(k), n: b[k], c: k.startsWith('m:') ? '#ffd45e' : k.startsWith('c:') ? '#ffad5a' : hue([9, 2, 6, 5, 3, 0][i % 6]) })), k =>
-    [says(fishName(k), foodSays(k) + (fishOf(k)!.cooked ? '' : '. Cook it at a campfire.')), eatBtn(k, draw)], 'No fish yet. Hold a fishing pole by the water and press action to cast.');
+  const b = basket(), order = [...MEALS.map(m => ({ k: 'm:' + m.k, i: 0 })), ...Object.keys(b).filter(k => k.startsWith('b:')).sort().map(k => ({ k, i: 0 })), ...FISH.flatMap((f, i) => ['c:' + f.k, 'f:' + f.k].map(k => ({ k, i })))].filter(q => b[q.k] > 0);
+  const box = cardMenu('mFish', 'Food basket', fishIcon('f:' + FISH[0].k), order.map(({ k, i }) => ({ k, pic: fishIcon(k), name: fishName(k), n: b[k], c: /^[mb]:/.test(k) ? '#ffd45e' : k.startsWith('c:') ? '#ffad5a' : hue([9, 2, 6, 5, 3, 0][i % 6]) })), k =>
+    [says(fishName(k), foodSays(k) + (fishOf(k)!.cooked ? '' : '. Cook it at a campfire.')), eatBtn(k, draw)], 'No food yet. Buy some from a cook, or hold a fishing pole by the water and press action to cast.');
   if (order.length) { const n = el('small', '', fishCount() + ' of ' + BASKET); box.querySelector('h2')!.append(n); } return box;
 }
 export const isFish = (ware: string): boolean => !!fishOf(ware);
