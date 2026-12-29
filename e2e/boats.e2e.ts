@@ -18,7 +18,7 @@ test('boats drive on water, and not on land', async ({ browser }) => {
   const push = async (key: string) => { await page.keyboard.down(key); await page.waitForTimeout(4000); await page.keyboard.up(key); };
   await board('dryboat'); const was = await boat('dryboat'); for (const k of ['KeyW', 'KeyD', 'KeyS', 'KeyA']) await push(k);
   expect(await boat('dryboat')).toEqual(was);
-  await page.waitForTimeout(600); await page.keyboard.press('KeyE'); await expect.poll(async () => (await boat('dryboat')).in, { timeout: 20_000 }).toBe(0); // and you can still get out
+  await page.waitForTimeout(600); await page.keyboard.press('Space'); await expect.poll(async () => (await boat('dryboat')).in, { timeout: 20_000 }).toBe(0); // and you can still get out
   await board('wetboat'); const at = await boat('wetboat'), far = async () => { const b = await boat('wetboat'); return Math.hypot(b.x - at.x, b.z - at.z); };
   await expect(async () => { for (const k of ['KeyW', 'KeyD', 'KeyS', 'KeyA']) { await push(k); if (await far() > 1) break; } expect(await far()).toBeGreaterThan(1); }).toPass({ timeout: 120_000 });
   expect(errors).toEqual([]); await ctx.close();

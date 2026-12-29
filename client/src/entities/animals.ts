@@ -5,13 +5,14 @@ import * as THREE from 'three';
 import { mesh, olMat, SPH, tm } from '../render/materials';
 import { grainCharMat } from '../render/grainmat';
 import { join } from './slim';
+import { furTail, type Fur } from './furtail';
 import { speciesOf, type Kind } from '../core/wild';
 
 export interface Animal {
   g: THREE.Group; /** everything above the ground, for bobbing and lying down */ body: THREE.Group; head: THREE.Group; tail: THREE.Group; legs: THREE.Group[];
   k: Kind; /** where in a stride it is */ ph: number; /** 0 standing, 1 sat down or curled up */ sit: number; /** 0 up, 1 head down to eat */ dip: number; tuck: number; legY: number; /** seconds of a happy hop left */ hop: number;
 }
-type Add = (part: 'body' | 'head' | 'tail' | 'leg', col: string, sx: number, sy: number, sz: number, x: number, y: number, z: number, o?: { rx?: number; ry?: number; rz?: number; g?: THREE.BufferGeometry; /** no ink line: eyes, cheeks and spots */ flat?: boolean }) => void;
+type Add = (part: 'body' | 'head' | 'tail' | 'leg', col: string, sx: number, sy: number, sz: number, x: number, y: number, z: number, o?: { rx?: number; ry?: number; rz?: number; g?: THREE.BufferGeometry; /** a shape of its own for the ink line */ ink?: THREE.BufferGeometry; /** no ink line: eyes, cheeks and spots */ flat?: boolean }) => void;
 interface Build { headAt: [number, number, number]; tailAt: [number, number, number]; legs: [number, number][]; legY: number }
 
 const CONE = new THREE.ConeGeometry(1, 1, 9), INK = '#2a1d30', NOSE = '#3a2342';
@@ -20,6 +21,7 @@ const two = (f: (s: number) => void) => { f(-1); f(1); };
 function eyes(add: Add, x: number, y: number, z: number, r = .032): void { two(s => { add('head', INK, r, r * 1.2, r * .7, s * x, y, z, { flat: true }); add('head', '#ffffff', r * .35, r * .35, r * .3, s * x + r * .3, y + r * .5, z + r * .55, { flat: true }); }); }
 function build(k: Kind, [A, B, D]: [string, string, string], add: Add): Build {
   const leg = (col: string, foot: string, r: number, h: number) => { add('leg', col, r, h * .6, r, 0, -h * .45, 0); add('leg', foot, r * 1.12, r * .75, r * 1.3, 0, -h + r * .7, r * .25); };
+  const fur = (f: Fur) => add('tail', '#ffffff', 1, 1, 1, 0, 0, 0, furTail(f));
   if (k === 'fox' || k === 'raccoon') {
     const fox = k === 'fox';
     add('body', A, fox ? .16 : .19, fox ? .155 : .19, .29, 0, .34, 0); add('body', B, .12, .115, .12, 0, .32, .2);
@@ -29,8 +31,8 @@ function build(k: Kind, [A, B, D]: [string, string, string], add: Add): Build {
     if (!fox) { two(s => add('head', D, .078, .052, .05, s * .085, .035, .145, { rz: s * -.35, flat: true })); add('head', B, .16, .03, .05, 0, .105, .14, { flat: true }); }
     eyes(add, .078, .045, fox ? .172 : .19, .029);
     two(s => { if (fox) { add('head', A, .068, .17, .04, s * .115, .2, -.005, { rz: s * -.18, g: CONE }); add('head', D, .034, .075, .03, s * .127, .262, .004, { rz: s * -.18, g: CONE, flat: true }); } else { add('head', A, .058, .062, .03, s * .13, .15, 0); add('head', B, .034, .038, .02, s * .13, .15, .022, { flat: true }); } });
-    if (fox) { add('tail', A, .085, .085, .2, 0, .04, -.17, { rx: .35 }); add('tail', B, .062, .062, .095, 0, .115, -.345, { rx: .35 }); }
-    else for (let i = 0; i < 5; i++) add('tail', i % 2 ? D : A, .078 - i * .006, .078 - i * .006, .058, 0, .03 + i * .035, -.06 - i * .075, { rx: .4 });
+    if (fox) fur({ pts: [[0, 0, .06], [0, .01, -.08], [0, .04, -.22], [0, .1, -.36], [0, .2, -.47]], r: t => .03 + .055 * Math.sin(Math.min(1, t * 1.1) * Math.PI * .85), col: t => t > .74 ? B : A, len: .1 });
+    else fur({ pts: [[0, 0, .06], [0, .02, -.08], [0, .06, -.2], [0, .13, -.32], [0, .23, -.4]], r: t => .045 + .024 * Math.sin(Math.min(1, t * 1.1) * Math.PI * .85), col: t => t > .88 || [.24, .46, .68].some(s => Math.abs(t - s) < .055) ? D : A, len: .08 });
     return { headAt: [0, .53, .29], tailAt: [0, .37, -.25], legs: [[.09, .17], [-.09, .17], [.09, -.17], [-.09, -.17]], legY: .25 };
   }
   if (k === 'fawn') {
@@ -39,7 +41,7 @@ function build(k: Kind, [A, B, D]: [string, string, string], add: Add): Build {
     leg(A, D, .042, .44);
     add('head', A, .13, .125, .14, 0, .03, .02); add('head', B, .075, .06, .1, 0, -.02, .13); add('head', NOSE, .032, .026, .024, 0, .005, .222, { flat: true });
     eyes(add, .095, .055, .115, .036); two(s => { add('head', A, .05, .115, .026, s * .165, .1, -.01, { rz: s * -1.05 }); add('head', B, .028, .075, .016, s * .168, .1, .012, { rz: s * -1.05, flat: true }); add('head', B, .018, .035, .018, s * .05, .165, 0); });
-    add('tail', A, .045, .04, .075, 0, .02, -.03, { rx: .7 }); add('tail', B, .034, .03, .055, 0, -.012, -.055, { rx: .7, flat: true });
+    fur({ pts: [[0, .02, .04], [0, .03, -.03], [0, .015, -.08], [0, -.03, -.12]], r: t => .034 - .014 * t, col: (_, up) => up < -.3 ? B : A, len: .042, rows: 8, round: 11 });
     return { headAt: [0, .88, .33], tailAt: [0, .63, -.27], legs: [[.085, .18], [-.085, .18], [.085, -.18], [-.085, -.18]], legY: .44 };
   }
   if (k === 'hedgehog') {
@@ -70,17 +72,17 @@ function build(k: Kind, [A, B, D]: [string, string, string], add: Add): Build {
   leg(A, D, .05, .15);
   add('head', A, .15, .13, .145, 0, .03, .03); add('head', B, .1, .07, .085, 0, -.03, .12); add('head', NOSE, .04, .028, .026, 0, .02, .198, { flat: true }); eyes(add, .078, .062, .14, .027);
   two(s => add('head', A, .034, .034, .022, s * .125, .115, -.01)); two(s => { for (const a of [-.25, .1]) add('head', INK, .055, .004, .004, s * .12, -.02 + a * .05, .16, { rz: s * a, flat: true }); });
-  add('tail', A, .075, .055, .17, 0, 0, -.11); add('tail', A, .048, .036, .13, 0, .005, -.29);
+  fur({ pts: [[0, .01, .08], [0, 0, -.08], [0, -.02, -.22], [0, -.01, -.36], [0, .03, -.46]], r: t => .078 - .058 * t, col: () => A, len: .055, lift: .16, rows: 20, round: 13 });
   return { headAt: [0, .4, .35], tailAt: [0, .24, -.32], legs: [[.09, .22], [-.09, .22], [.09, -.2], [-.09, -.2]], legY: .15 };
 }
 
 interface Made extends Build { geo: Record<string, { col: THREE.BufferGeometry; ink: THREE.BufferGeometry | null }> }
 const made = new Map<string, Made>(); let mat: THREE.Material | null = null;
 function shapes(k: Kind, c: number): Made {
-  const id = k + c, had = made.get(id); if (had) return had; const s = speciesOf(k)!, ps: Record<string, { g: THREE.BufferGeometry; M: THREE.Matrix4; c: THREE.Color; flat: boolean }[]> = {}, o = new THREE.Object3D();
-  const b = build(k, s.coats[c] || s.coats[0], (part, col, sx, sy, sz, x, y, z, w = {}) => { o.position.set(x, y, z); o.rotation.set(w.rx || 0, w.ry || 0, w.rz || 0); o.scale.set(sx, sy, sz); o.updateMatrix(); (ps[part] ||= []).push({ g: w.g || SPH, M: o.matrix.clone(), c: tm(col).color, flat: !!w.flat }); });
+  const id = k + c, had = made.get(id); if (had) return had; const s = speciesOf(k)!, ps: Record<string, { g: THREE.BufferGeometry; ink?: THREE.BufferGeometry; M: THREE.Matrix4; c: THREE.Color; flat: boolean }[]> = {}, o = new THREE.Object3D();
+  const b = build(k, s.coats[c] || s.coats[0], (part, col, sx, sy, sz, x, y, z, w = {}) => { o.position.set(x, y, z); o.rotation.set(w.rx || 0, w.ry || 0, w.rz || 0); o.scale.set(sx, sy, sz); o.updateMatrix(); (ps[part] ||= []).push({ g: w.g || SPH, ink: w.ink, M: o.matrix.clone(), c: tm(col).color, flat: !!w.flat }); });
   const geo: Made['geo'] = {};
-  for (const [part, list] of Object.entries(ps)) { const lined = list.filter(p => !p.flat).map(p => ({ g: p.g, M: p.M, c: null })); geo[part] = { col: join(list), ink: lined.length ? join(lined) : null }; }
+  for (const [part, list] of Object.entries(ps)) { const lined = list.filter(p => !p.flat).map(p => ({ g: p.ink || p.g, M: p.M, c: null })); geo[part] = { col: join(list), ink: lined.length ? join(lined) : null }; }
   const m = { ...b, geo }; made.set(id, m); return m;
 }
 export function makeAnimal(k: Kind, c: number): Animal {

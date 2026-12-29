@@ -1,4 +1,4 @@
-// Characters: building an islander (toy head, printed face, hair, clothes), Thomas and older looks,
+// Characters: building an islander (toy head, printed face, hair, clothes), 
 // poses and animation (walk, swim, sit, jumps, swings, emotes) and what they hold.
 // Moved out of main.ts unchanged (migration phase 2); strict types come in a later pass.
 import { measureLegs } from './slim';
@@ -131,7 +131,7 @@ function packGear(pk: THREE.Group,pd: PackDef){
  if(pd.gear){const pan=mesh(new THREE.CylinderGeometry(.06,.05,.02,14),tm('#4a4a56'));pan.rotation.z=Math.PI/2;pan.position.set(.235,.08,-.02);pk.add(pan);const h=mesh(new THREE.BoxGeometry(.014,.1,.02),tm('#7a4a28'));h.position.set(.235,-.02,-.02);pk.add(h);
   const l=mesh(new THREE.CylinderGeometry(.03,.034,.07,8),tm('#ffd45e'));l.position.set(-.235,.06,-.02);pk.add(l);const c=mesh(new THREE.ConeGeometry(.04,.03,8),tm('#3a2342'));c.position.set(-.235,.11,-.02);pk.add(c)}}
 export function buildChar(a: any,name?: string | undefined): any{
- a=fixApp({...a});if(a.legacy)return buildOld(a,name);
+ a=fixApp({...a});
  const g=new THREE.Group(),rig=new THREE.Group(),lower=new THREE.Group();g.add(rig);rig.add(lower);
  const h=a.height||1;lower.scale.set(.92+.08*h,h,.92+.08*h);
  const skin=tm(a.skin),handM=tm(raceOf(a.race).k==='human'?a.skin:patternFx(a).hands),top=tm(a.topC),bot=tm(a.botC),shoe=tm(a.shoeC),hairM=tm(a.hairC,true),W=tm('#fbf6ec');
@@ -245,81 +245,6 @@ function capeMesh(col: string,pack: boolean){const g=new THREE.Group(),L=.62,geo
  g.position.set(0,.775,pack?-.36:-.235);return g}
 /** It lifts as you run and settles when you stop. */
 function capeSway(c: any,dt: number){const v=c.cape.userData,run=Math.min(1,(c.spd||0)/6),want=.05+run*.62+(c.air>=0?.45:0)+(c.emote&&c.emote.k==='spin'?.7:0);v.a=lerp(v.a??want,want,Math.min(1,dt*6));v.t=(v.t||0)+dt*(2+run*9);c.cape.rotation.x=v.a+Math.sin(v.t)*(.02+run*.05);c.cape.rotation.z=Math.sin(v.t*.6)*(.015+run*.03)}
-export function buildOld(a: any,name: any){/* the first build; Thomas still uses it */
- const g=new THREE.Group(),rig=new THREE.Group(),lower=new THREE.Group();g.add(rig);rig.add(lower);
- const h=a.height||1;lower.scale.set(.92+.08*h,h,.92+.08*h);
- const skin=tm(a.skin),top=tm(a.topC),bot=tm(a.botC),shoe=tm(a.shoeC),hairM=tm(a.hairC,true),dark=tm('#2a1e2e');
- const legG=new THREE.CylinderGeometry(.11,.12,.4,10);
- const legs=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.14,.42,0);const l=mesh(legG,bot);l.position.y=-.2;p.add(l);const sh=mesh(SPH,shoe);sh.scale.set(.14,.09,.2);sh.position.set(0,-.4,.05);p.add(sh);lower.add(p);return p});
- const ov=a.top==='overalls';
- const torso=mesh(new THREE.CylinderGeometry(.27,.35,.52,16),ov?tm('#fff4dc'):top);torso.position.y=.68;lower.add(torso);
- const hips=mesh(SPH,ov?bot:top);hips.scale.set(.35,.12,.3);hips.position.y=.43;lower.add(hips);
- if(ov){const bib=mesh(new THREE.BoxGeometry(.36,.3,.08),bot);bib.position.set(0,.6,.27);bib.rotation.x=-.1;lower.add(bib);
-  for(const s of[-1,1]){const st=mesh(new THREE.BoxGeometry(.06,.36,.05),bot);st.position.set(s*.15,.8,.25);st.rotation.x=-.25;lower.add(st);const bt=mesh(SPH,tm('#ffd93d'));bt.scale.setScalar(.035);bt.position.set(s*.13,.72,.32);lower.add(bt)}}
- if(a.top==='hoodie'){const hood=mesh(new THREE.TorusGeometry(.22,.09,8,16),top);hood.position.set(0,.93,-.08);hood.rotation.x=1.2;lower.add(hood);
-  const pocket=mesh(new THREE.BoxGeometry(.32,.12,.05),tm(a.topC));pocket.position.set(0,.55,.31);lower.add(pocket)}
- if(a.top==='tee'){const st=mesh(new THREE.TorusGeometry(.2,.03,6,16),tm('#ffffff'));st.position.y=.93;st.rotation.x=Math.PI/2;lower.add(st)}
- const sleeve=a.top==='tank'?skin:a.top==='hoodie'?top:null;
- const arms=[-1,1].map(s=>{const p=new THREE.Group();p.position.set(s*.36,.88,0);
-  const up=mesh(new THREE.CylinderGeometry(.08,.075,.42,8),sleeve||skin);up.position.y=-.2;p.add(up);
-  if(!sleeve){const sl=mesh(new THREE.CylinderGeometry(.1,.1,.16,8),top);sl.position.y=-.06;p.add(sl)}
-  p.add(mitten(skin,-.43,.1));lower.add(p);return p});
- // head
- const head=new THREE.Group();head.position.y=.93*h+.4;rig.add(head);
- const sq=a.head==='square',sc=(<Record<string, [number,number,number]>>{round:[1,1,1],egg:[.92,1.14,.95],square:[1,1,1],wide:[1.16,.92,1]})[a.head]||[1,1,1];
- const shape=new THREE.Group();shape.scale.set(...sc);head.add(shape);
- const hm=sq?mesh(new THREE.BoxGeometry(.84,.8,.78),skin):mesh(SPH,skin);if(!sq)hm.scale.setScalar(HR);shape.add(hm);
- for(const s of[-1,1]){const ear=mesh(SPH,skin);ear.scale.set(.07,.1,.06);ear.position.set(s*(sq?.43:HR*sc[0]),-.02,0);head.add(ear)}
- // hair
- if(a.hair!=='none'){
-  if(sq){const c=mesh(new THREE.BoxGeometry(.9,.2,.84),hairM);c.position.y=.38;shape.add(c)}
-  else{const c=mesh(new THREE.SphereGeometry(HR*1.07,22,12,0,Math.PI*2,0,Math.PI*.36),hairM);shape.add(c)}
-  const back=(th: number)=>{if(sq){const b=mesh(new THREE.BoxGeometry(.9,.75*th,.12),hairM);b.position.set(0,.4-.375*th,-.43);shape.add(b)}else shape.add(mesh(new THREE.SphereGeometry(HR*1.09,22,12,Math.PI,Math.PI,0,Math.PI*th),hairM))};
-  if(a.hair==='bob')back(.72);
-  if(a.hair==='long'){back(.8);const l=mesh(new THREE.BoxGeometry(.66,.55,.14),hairM);l.position.set(0,-.48,-.27);head.add(l)}
-  if(a.hair==='bun'){back(.55);const b=mesh(SPH,hairM);b.scale.setScalar(.17);b.position.set(0,HR*1.02,-HR*.55);shape.add(b)}
-  if(a.hair==='tuft'||a.hair==='spiky'){const n=a.hair==='tuft'?3:9,up=new THREE.Vector3(0,1,0);
-   for(let i=0;i<n;i++){const cone=mesh(new THREE.ConeGeometry(a.hair==='tuft'?.07:.09,a.hair==='tuft'?.26:.32,6),hairM);
-    let nv;if(a.hair==='tuft')nv=new THREE.Vector3((i-1)*.25,1,.55).normalize();else{const ph=i/n*Math.PI*2;nv=new THREE.Vector3(Math.cos(ph)*.55,.85,Math.sin(ph)*.55-.1).normalize()}
-    cone.position.copy(nv).multiplyScalar(sq?.45:HR);if(sq)cone.position.y=Math.max(cone.position.y,.45);cone.quaternion.setFromUnitVectors(up,nv);shape.add(cone)}
-   if(a.hair==='spiky')back(.5)}
- }
- // face features
- const fz=(x: number,y: number)=>sq?.395:sc[2]*HR*Math.sqrt(Math.max(.05,1-(x/(sc[0]*HR))**2-(y/(sc[1]*HR))**2));
- const put=(m: THREE.Object3D,x: number,y: number,dz=0)=>{y*=sq?1:sc[1]**.5;m.position.set(x,y,fz(x,y)+dz);if(!sq){m.rotation.y+=Math.asin(clamp(x/(sc[0]*HR),-1,1))*.8;m.rotation.x+=-Math.asin(clamp(y/(sc[1]*HR),-1,1))*.8}head.add(m);return m};
- const EX=.15,EY=-.005;
- for(const s of[-1,1]){const x=s*EX;
-  if(a.eyes==='dot'){const e=mesh(SPH,dark,false);e.scale.set(.045,.065,.025);put(e,x,EY);e.userData.fe='eye'+s}
-  if(a.eyes==='big'){const w=mesh(SPH,tm('#ffffff'),false);w.scale.set(.085,.1,.03);put(w,x,EY);const ir=mesh(SPH,tm(a.eyeC),false);ir.scale.set(.06,.07,.02);put(ir,x,EY-.01,.022);const pu=mesh(SPH,dark,false);pu.scale.set(.03,.036,.02);put(pu,x,EY-.012,.034);const hl=mesh(SPH,tm('#ffffff'),false);hl.scale.setScalar(.014);put(hl,x+.02,EY+.02,.045)}
-  if(a.eyes==='happy'){const e=mesh(new THREE.TorusGeometry(.05,.014,6,12,Math.PI),dark,false);put(e,x,EY-.02,.004)}
-  if(a.eyes==='sleepy'){const e=mesh(new THREE.TorusGeometry(.05,.013,6,12,Math.PI),dark,false);e.rotation.z=Math.PI;put(e,x,EY+.01,.004);const lash=mesh(new THREE.BoxGeometry(.11,.015,.01),dark,false);put(lash,x,EY+.012,.006)}
-  if(a.eyes!=='dot'&&a.eyes!=='big'){}
-  const bc=tm(a.hair==='none'?'#5a3a2a':a.hairC);
-  if(a.brows==='raised'){const b=mesh(new THREE.TorusGeometry(.06,.016,6,12,Math.PI),bc,false);put(b,x,.12,.006)}
-  else{const th=a.brows==='bold'?.045:.024,b=mesh(new THREE.BoxGeometry(a.brows==='bold'?.13:.11,th,.02),bc,false);b.rotation.z=a.brows==='angry'?s*.4:a.brows==='soft'?-s*.12:0;put(b,x,a.brows==='angry'?.105:.115,.006);b.userData.fe='brow'+s}
- }
- const nd=tm(new THREE.Color(a.skin).multiplyScalar(.86).getStyle());
- if(a.nose==='button'){const n=mesh(SPH,nd,false);n.scale.set(.05,.04,.04);put(n,0,-.1)}
- if(a.nose==='pointy'){const n=mesh(new THREE.ConeGeometry(.045,.13,8),nd,false);n.rotation.x=Math.PI/2;put(n,0,-.09,.05)}
- if(a.nose==='long'){const n=mesh(SPH,nd,false);n.scale.set(.05,.05,.12);put(n,0,-.1,.02)}
- const md=tm('#7a2238'),mo0=head.children.length;
- if(a.mouth==='smile'){const m=mesh(new THREE.TorusGeometry(.065,.014,6,12,Math.PI),md,false);m.rotation.z=Math.PI;put(m,0,-.17,.004)}
- if(a.mouth==='grin'){const m=new THREE.Mesh(new THREE.CircleGeometry(.08,16,Math.PI,Math.PI),md);put(m,0,-.18,.012);const t=new THREE.Mesh(new THREE.PlaneGeometry(.12,.025),tm('#ffffff'));put(t,0,-.19,.016)}
- if(a.mouth==='oh'){const m=mesh(new THREE.TorusGeometry(.03,.014,6,14),md,false);put(m,0,-.2,.004)}
- if(a.mouth==='flat'){const m=mesh(new THREE.BoxGeometry(.1,.018,.01),md,false);put(m,0,-.2,.004)}
- const mouthParts=head.children.slice(mo0);
- // camera smile: a big grin that shows while someone points a camera at you
- const sm0=head.children.length;{const m=new THREE.Mesh(new THREE.CircleGeometry(.085,16,Math.PI,Math.PI),md);put(m,0,-.17,.014);const t=new THREE.Mesh(new THREE.PlaneGeometry(.13,.026),tm('#ffffff'));put(t,0,-.18,.018)}
- const smileParts=head.children.slice(sm0);smileParts.forEach(m=>m.visible=false);
- const wm=tm(a.wearC);
- if(a.wear==='round'){for(const s of[-1,1]){const r=mesh(new THREE.TorusGeometry(.08,.014,6,18),wm,false);put(r,s*EX,EY,.03)}const br=mesh(new THREE.BoxGeometry(.1,.016,.016),wm,false);put(br,0,EY+.02,.035)}
- if(a.wear==='shades'){for(const s of[-1,1]){const r=mesh(new THREE.BoxGeometry(.15,.1,.02),tm('#1d1b2b'),false);put(r,s*EX,EY,.03)}const br=mesh(new THREE.BoxGeometry(.36,.025,.02),wm,false);put(br,0,EY+.05,.035)}
- if(a.wear==='visor'){const vm=new THREE.MeshToonMaterial({color:a.wearC,transparent:true,opacity:.65});const v=new THREE.Mesh(new THREE.BoxGeometry(.48,.12,.03),vm);put(v,0,EY,.04)}
- // tag
- let tag=null;/* names no longer float over heads: they ride on the speech bubble instead */
- addOutline(rig,charInk);
- return{g,rig,lower,legs,arms,head,tag,name:name||'',shirt:a.topC||'#ffc93c',mouthParts,smileParts,smileT:0,walk:0,h,air:-1,jst:'kick',act:null,emote:null,held:null,heldK:null};
-}
 export function animChar(c: Char,dt: number,moving: boolean,speed=1){/* the stride is driven by the ground actually covered, so feet plant instead of sliding */
  idleOff(c);
  const gp=c.g.position;let d=0,way=0;/* which way they go, against the way they face: 0 straight on, a half turn when backing off */if(c.lx!=null){const dx=gp.x-c.lx,dz=gp.z-c.lz;d=Math.hypot(dx,dz);if(d>1.5)d=0;if(d>1e-4&&c.runner){way=Math.atan2(dx,dz)-c.g.rotation.y;way=Math.atan2(Math.sin(way),Math.cos(way));if(Math.abs(way)<.5||c.swim)way=0}else way=c.way||0}c.lx=gp.x;c.lz=gp.z;
@@ -399,7 +324,7 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
   else if(rc.k==='laugh'){H.rotation.x=(-.22+Math.sin(t*20)*.07)*fade;py+=Math.abs(Math.sin(t*20))*.03*fade;A0.rotation.x=A1.rotation.x=-.75*fade;A0.rotation.z=.35*fade;A1.rotation.z=-.35*fade;
    rc.f=(rc.f||.2)-dt;if(rc.f<=0&&t<rc.d-.4){rc.f=.55;H.getWorldPosition(V2);floatAt('ha',V2.x+(Math.random()-.5)*.6,V2.y+.45,V2.z)}}
   if(t>=rc.d){c.react=null;H.rotation.y=0;H.rotation.z=0}}
- c.exprWant=c.show?'grin':c.react?EXPR[c.react.k]:c.emote?EXPR[c.emote.k]:null;applyFace(c);
+ c.exprWant=c.show?'grin':c.react?EXPR[c.react.k]:c.emote?EXPR[c.emote.k]:c.talkFace||null;applyFace(c);
  if(c.air>=0){c.air+=dt;const ph=Math.min(1,c.air/.66),w=Math.sin(ph*Math.PI);
   if(c.jst==='flip'){rx=sm(ph)*Math.PI*2;L0.rotation.x=L1.rotation.x=-1.7*w;A0.rotation.x=A1.rotation.x=-1.3*w;A0.rotation.z=-.4*w;A1.rotation.z=.4*w}
   else if(c.jst==='star'){ry=sm(ph)*Math.PI*2;A0.rotation.z=-2.5*w;A1.rotation.z=2.5*w;A0.rotation.x=A1.rotation.x=0;L0.rotation.z=-.6*w;L1.rotation.z=.6*w;L0.rotation.x=L1.rotation.x=0}
@@ -518,12 +443,10 @@ export function setHeld(c: Char,k: string | null | undefined){k=heldOf(k);setHat
 export const SIT_LIFT=.08;
 
 // main.ts adds film grain to every built character; imports can't be reassigned from outside,
-// so it wraps both builders through here (internal calls, e.g. buildChar -> buildOld, see the wrapped one)
+// so it wraps the builder through here
 export function wrapBuilders(w: any){
   // @ts-expect-error: the builders are rebound on purpose so every caller gets the wrapped version
-  buildChar=w(buildChar);
-  // @ts-expect-error: as above, for the legacy builder
-  buildOld=w(buildOld)}
+  buildChar=w(buildChar);}
 
 /** The guard, made visible: a pale bubble of light all around you while the blade is up, flaring when a blow lands on it. */
 /** Its color says how much more it can take: whole, one blow in, about to break (core/guard.ts). */
