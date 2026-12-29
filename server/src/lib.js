@@ -22,11 +22,11 @@ export async function verifyToken(env, tok) {
   if (parts.length !== 3 || !/^p_[A-Za-z0-9]{4,20}$/.test(parts[0]) || !(+parts[1] > Date.now())) return null;
   return (await hmac(env, parts[0] + '.' + parts[1])) === parts[2] ? parts[0] : null;
 }
-/** The creator's choices (race, ears, eyes, mouth, pattern, palette: 2026-12-21) ride in the sheet's unused eyewear
+/** The creator's choices (race, ears, eyes, mouth, pattern, palette: 2026-12-21, and later the rewards worn and the passport background) ride in the sheet's unused eyewear
  *  column as a little JSON, so the sheet keeps its columns. */
-const CREATOR = ['race', 'ears', 'eyes', 'mouth', 'pattern', 'pal', 'cape', 'trail', 'plate'];
+const CREATOR = ['race', 'ears', 'eyes', 'mouth', 'pattern', 'pal', 'cape', 'trail', 'plate', 'bg'];
 function creatorFrom(v) {
-  try { const o = JSON.parse(v); if (!o || typeof o !== 'object') return {}; const r = {}; for (const k of CREATOR) if (o[k] !== undefined) r[k] = k === 'race' ? clean(String(o[k]), 12) : k === 'cape' || k === 'trail' ? (/^#[0-9a-f]{6}$/i.test(o[k]) ? o[k] : undefined) : +o[k] || 0; return r; } catch { return {}; }
+  try { const o = JSON.parse(v); if (!o || typeof o !== 'object') return {}; const r = {}; for (const k of CREATOR) if (o[k] !== undefined) r[k] = k === 'race' || k === 'bg' ? clean(String(o[k]), 12) : k === 'cape' || k === 'trail' ? (/^#[0-9a-f]{6}$/i.test(o[k]) ? o[k] : undefined) : +o[k] || 0; return r; } catch { return {}; }
 }
 export function appFromRow(l) {
   if (!l || !(l.head || l.skin)) return null;

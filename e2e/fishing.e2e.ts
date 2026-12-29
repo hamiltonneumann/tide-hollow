@@ -113,9 +113,14 @@ test('jump to stand up in a boat, walk about, leap over the side and swim in the
   await board(); await p.evaluate(() => { const b: any = [...(window as any).thBoats.values()][0], l = Math.hypot(b.x, b.z); b.x *= 80 / l; b.z *= 80 / l; }); await D(p, (D, y) => { D.view.yaw = Math.PI - y; D.view.camSnap = true; }, out); await p.waitForTimeout(1200); expect((await me()).em).toBe('sit');
   // up, a walk, and the boat stays put
   await p.keyboard.press('Space'); await p.waitForTimeout(700); expect((await me()).em).toBeFalsy(); const b0 = await boat(), m0 = await me(); await p.keyboard.down('KeyS'); await p.waitForTimeout(900); await p.keyboard.up('KeyS'); const m1 = await me(), b1 = await boat(); expect(Math.hypot(m1.x - m0.x, m1.z - m0.z)).toBeGreaterThan(.5); expect(Math.hypot(b1.x - b0.x, b1.z - b0.z)).toBeLessThan(.6); await shot(p, 'stand');
-  // sit down again and drive
-  await p.keyboard.press('Space'); await expect.poll(async () => (await me()).em).toBe('sit'); await p.keyboard.down('KeyW'); await expect.poll(async () => { const b = await boat(); return Math.hypot(b.x - b1.x, b.z - b1.z); }, { timeout: 30_000 }).toBeGreaterThan(3); await p.keyboard.up('KeyW'); await p.waitForTimeout(2500);
+  // the action button puts you back in your seat, however often you press it, and you drive
+  for (let i = 0; i < 5; i++) { await p.keyboard.press('KeyE'); await p.waitForTimeout(350); } expect((await boat()).who).toBe(1); await expect.poll(async () => (await me()).em).toBe('sit'); await p.keyboard.down('KeyW'); await expect.poll(async () => { const b = await boat(); return Math.hypot(b.x - b1.x, b.z - b1.z); }, { timeout: 30_000 }).toBeGreaterThan(3); await p.keyboard.up('KeyW'); await p.waitForTimeout(2500);
+  // pressing it while you glide doesn't throw you in, and neither does losing the connection for a moment
+  await p.keyboard.down('KeyW'); await p.waitForTimeout(1500); await p.keyboard.up('KeyW'); await p.keyboard.press('KeyE'); await p.waitForTimeout(400); expect((await boat()).who).toBe(1); expect((await me()).em).toBe('sit');
+  await D(p, (D) => D.NET.dropLine()); await expect.poll(() => D(p, (D) => D.NET.live), { timeout: 30_000 }).toBe(true); await p.waitForTimeout(1500); expect((await boat()).who).toBe(1); expect((await me()).em).toBe('sit'); expect((await me()).swim).toBe(false); await p.waitForTimeout(2500);
   // up, and over the side into the deep
   await p.keyboard.press('Space'); await p.waitForTimeout(500); await p.keyboard.down('KeyD'); await p.waitForTimeout(900); await p.keyboard.press('Space'); await expect.poll(async () => (await boat()).who).toBe(0); await expect.poll(async () => (await me()).swim).toBe(true); await p.waitForTimeout(3000); await p.keyboard.up('KeyD'); const w = await me(); expect(Math.hypot(w.x, w.z)).toBeGreaterThan(70); { const b = await boat(); expect(Math.hypot(w.x - b.x, w.z - b.z)).toBeGreaterThan(3); } await shot(p, 'deep-swim');
-  await board(); expect(errors).toEqual([]);
+  // beside the beach and lying still, the action button does let you step out
+  await board(); await p.evaluate(([x, z, r]) => { const b: any = [...(window as any).thBoats.values()][0]; Object.assign(b, { x, z, r, v: 0 }); }, [c * (r + 3), s * (r + 3), out + Math.PI / 2]); await p.waitForTimeout(1500); await p.keyboard.press('KeyE'); await expect.poll(async () => (await boat()).who, { timeout: 5000 }).toBe(0); expect((await me()).swim).toBe(false);
+  expect(errors).toEqual([]);
 });

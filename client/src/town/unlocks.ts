@@ -3,6 +3,8 @@
 import { game } from '../core/state';
 import { bossStripe, stripeOf } from '../core/stripes';
 import { addStripe } from '../save/stripes';
+import { BGS, bossBg } from '../core/passbg';
+import { haveBg, newBgs } from '../save/passbg';
 import { asks, bossOf, isOpen, placeOf, placesBetween, tidyWins, type Ask, type Now, type Opened, type Place } from '../core/unlocks';
 import { shownLv } from '../save/profile';
 import { store } from '../save/store';
@@ -25,8 +27,9 @@ export function levelPlaces(from: number, to: number): Opened[] {
 /** An enemy went down with you there, whoever struck last. World bosses count for the island you sailed from; it hears once you're home. */
 export function foeDown(name: string | undefined, beast?: string): void {
   const b = bossOf(name, beast), P = game.P; if (!b || !AREA.on || AREA.test || (P.beat || []).includes(b.k)) return;
-  P.beat = [...(P.beat || []), b.k]; store.set('th_player', P); toast(`${b.n} is beaten! That counts towards new buildings on your island`);
+  const bg = bossBg(b.k), had = !bg || haveBg(bg); P.beat = [...(P.beat || []), b.k]; store.set('th_player', P); toast(`${b.n} is beaten! That counts towards new buildings on your island`);
   const s = bossStripe(b.k); if (s && !(P.stripes || []).includes(s)) { addStripe(s); toast(`New color stripes: ${stripeOf(s)!.n}`); }
+  if (!had) { newBgs([bg!]); toast(`New passport background: ${BGS[bg!].n}`); }
 }
 /** Back home: tells the island about bosses it doesn't know of yet. */
 export function tellWins(): void { const k = tidyWins(game.P.beat).filter(b => !(game.civic.wins || []).includes(b)); if (k.length && game.P.kitCode === game.island?.code) srv({ t: 'wins', k }); }

@@ -371,7 +371,15 @@ html.talking :is(#side,#says,#enBar,#xhair,#thBub,#areaT,.atag,.htag){visibility
 .modal .card.pass{width:min(660px,100%);background:#fff7e8 repeating-linear-gradient(135deg,transparent 0 14px,rgba(25,191,208,.06) 14px 15px)}
 .pp{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr);grid-template-rows:minmax(0,1fr);gap:16px;align-items:stretch;min-height:0;flex:1 1 auto}
 .ph{position:relative;min-height:min(300px,calc(var(--gh) - 150px));background:linear-gradient(#a8ecff,#fff1d0 78%,#ffe1a0 78%);border:3px solid var(--ink);border-radius:16px;overflow:hidden;touch-action:none;cursor:grab}
-.ph canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ph canvas{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1}.ph>button{z-index:2}
+/* the background: a picture behind whoever's in it (ui/passart.ts), with a few small things in it that move */
+.ph{isolation:isolate}.pbg{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.ph .bgT,#cbg .bgT{animation:bgT 3s ease-in-out infinite}.ph .bgB,#cbg .bgB{animation:bgB 5s ease-in-out infinite}.ph .bgD,#cbg .bgD{animation:bgD 14s ease-in-out infinite alternate}.ph .bgF,#cbg .bgF{animation:bgF 7s linear infinite}
+@keyframes bgT{50%{opacity:.35}}@keyframes bgB{50%{transform:translateY(-5px)}}@keyframes bgD{from{transform:translateX(-9px)}to{transform:translateX(12px)}}@keyframes bgF{from{transform:translate(0,-30px)}to{transform:translate(-34px,330px)}}
+@media (prefers-reduced-motion:reduce){.pbg *{animation:none!important}}
+#cbg{display:none;position:absolute;left:max(14px,var(--sl));top:max(14px,var(--st));bottom:max(14px,var(--sb));width:calc(42% - max(14px,var(--sl)) - 12px);border:3px solid var(--ink);border-radius:20px;overflow:hidden;isolation:isolate}#custom.pass #cbg{display:block}#custom.pass #ctabs{display:none}#custom.pass #chint{bottom:calc(max(14px,var(--sb)) + 9px)}#lvUp li i .pbg{position:static;width:100%;height:100%;border-radius:50%}
+#custom .bgs .cpic{overflow:hidden}#custom .bgs .cpic img{object-fit:cover}#custom .bgs [data-lock] img{filter:grayscale(.75) brightness(.8);opacity:.6}#custom .bgs .plk{position:absolute;inset:0;display:grid;place-items:center}#custom .bgs .plk svg{width:42%;max-width:34px}
+#custom .bgl{position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#ffc93c;border:2px solid var(--ink);color:var(--ink);font-size:10px;line-height:14px;text-align:center;font-style:normal}
 .pinfo{display:flex;flex-direction:column;position:relative;padding-right:4px}
 .pt{font-weight:800;font-size:14px;color:var(--teal);margin-top:2px}
 .pinfo h2{padding-right:44px;margin:0 0 6px;overflow-wrap:anywhere}
@@ -706,11 +714,12 @@ html.short .modal .card#rwCard{gap:9px;padding:10px 14px 12px}@media (max-width:
 <div id="say" class="card hide"></div>
 <button id="skip" class="btn ghost hide" type="button">Skip</button>
 <div id="custom" class="hide">
+  <div id="cbg" aria-hidden="true"></div>
   <canvas id="cprev" aria-label="Your islander: drag to spin"></canvas>
   <button id="cRand" class="cround" aria-label="Roll a random islander"></button>
   <div id="chint">Drag to spin</div>
   <div id="cside">
-    <div id="cmodes"><button id="cmBody" class="cround on" aria-label="Body"></button><button id="cmOutfit" class="cround" aria-label="Outfit"></button></div>
+    <div id="cmodes"><button id="cmBody" class="cround on" aria-label="Body"></button><button id="cmOutfit" class="cround" aria-label="Outfit"></button><button id="cmPass" class="cround" aria-label="Passport background"></button></div>
     <div id="cmain">
       <div id="ctabs"></div>
       <div id="cpanel"><h3 id="cname"></h3><div id="crows"></div><div id="cbar"><i id="cthumb"></i></div></div>
