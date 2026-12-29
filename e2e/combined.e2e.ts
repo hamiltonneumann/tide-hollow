@@ -33,7 +33,7 @@ test('runes, locking on and a boss, one after the other', async ({ browser }) =>
   await D(page, (D) => { D.ME.lockF = null; D.game.P.stripes = []; D.game.P.beat = []; D.game.P.finds = {}; }); await arm(page, 'katana', 'earth'); await ready(page, 'katana');
   await gone(at.three);
   const lv = await D(page, (D) => D.game.P.level); await step(page, near(at.boss, 1.6) + `f.block = 0; if (f.hp > 60) f.hp = 60; if (!m.c.act) { const r = Math.random; Math.random = () => .01; D.swordAttack(); window.rnd ||= r; } if (document.querySelector('#lvUp')) throw new Error('in the middle of the fight'); return f.st === 'dead';`);
-  await D(page, () => { Math.random = (window as any).rnd; }); await expect.poll(() => D(page, (D) => D.game.drops.map((d: any) => d.lv).join())).toBe('3'); await shot(page, 'legendary');
+  await D(page, () => { Math.random = (window as any).rnd; }); await expect.poll(() => D(page, (D) => D.game.drops.filter((d: any) => d.lv === 3).length)).toBe(1); await shot(page, 'legendary'); // one of the three may have left a plain sword behind too
   expect(await D(page, (D) => [D.game.P.stripes.join(), D.game.P.beat.join()])).toEqual(['shogun', 'takeda']);
   await step(page, `for (const o of D.orbs) if (o.shard) { D.game.me.pos.x = o.g.position.x; D.game.me.pos.z = o.g.position.z; break; } return !D.orbs.length;`); expect(await D(page, (D) => D.game.P.level)).toBeGreaterThan(lv);
   await expect(page.locator('#lvUp')).toContainText('Level up!', { timeout: 60_000 }); await page.waitForTimeout(800); await shot(page, 'level'); await expect(async () => { await page.keyboard.press('Enter'); await expect(page.locator('#lvUp')).toHaveCount(0, { timeout: 1500 }); }).toPass({ timeout: 60_000 }); // it stays for a moment, whatever you press
