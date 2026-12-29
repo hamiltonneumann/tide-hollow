@@ -165,7 +165,7 @@ export function pmUp(e: any){const d=pm.drag;pm.drag=null;if(e.type==='pointerca
 export function openTown(){if(!isIslander()){toast('Only islanders can use the town hall. Ask the mayor at a town meeting!');return}twView('twMain');deskOpen();openModal('mTown');doorSound()}
 export function twView(v: string){for(const id of['twMain','twVil'])$('#'+id).classList.toggle('hide',id!==v);$('#twTitle').textContent=deskName(v==='twVil'?'Villagers':'Town Hall');if(v==='twMain'){deskSays('What can I do for you?');deskPapers()}if(v==='twVil')renderVillagers()}
 /** The two permits on the desk: one tap checks one out, another hands it back. */
-export function deskPapers(){for(const b of document.querySelectorAll<HTMLElement>('#twMain [data-paper]')){const held=game.P.inv.includes(b.dataset.paper!);b.classList.toggle('have',held);b.querySelector('small')!.textContent=held?'In your pockets. Tap to hand it back':b.dataset.say!}}
+export function deskPapers(){for(const b of document.querySelectorAll<HTMLElement>('#twMain [data-paper]')){const held=game.P.inv.includes(b.dataset.paper!);b.classList.toggle('have',held);b.querySelector('small')!.textContent=held?'You have it. Tap to hand it back':b.dataset.say!}}
 /** What a construction permit can build right now: ui/buildlist.ts shows it. */
 export function consThings(): Thing[]{const mayor=roleOf(myId())==='mayor',npc=game.civic.npc||{};
  return([...homeless().map(v=>({k:'vil:'+v.id,pic:ICON.vilhome,name:v.name+'\'s house',about:'A home for '+v.name+'.'})),...shopsToBuild().map(v=>({k:'shop:'+v.id,pic:ICON.vilshop,name:signFor(tradeOf(v.job)!,v.name),about:`${v.name}'s shop. Pick a style as you place it.`,lock:lockOn(tradeOf(v.job)!)})),

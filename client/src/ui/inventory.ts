@@ -23,6 +23,7 @@ import { closeChat } from './chat';
 import { view } from '../camera/view';
 import { isPermit } from '../core/papers';
 import { permitHeld } from './buildlist';
+import { permitWorn } from './permitget';
 import { cancelHousePlace, startHousePlace, renderRot, rotateBuild } from '../world/houses';
 import { pathHL } from '../world/fence';
 import { bagPick } from './passport';
@@ -79,7 +80,7 @@ export function freeSlot(){for(let i=0;i<INV_ALL;i++)if(slotOpen(i)&&!game.P.inv
 game.invSnap=null;
 export function invKnown(){const k=new Set([...game.P.inv,...(game.P.packInv||[])].filter(Boolean));if(game.P.pack)k.add(packItem());return k}
 export function noteInv(){const cur=invKnown();game.P.newI=(game.P.newI||[]).filter((k)=>cur.has(k)&&k!==game.P.eq);if(game.invSnap)for(const k of cur)if(!game.invSnap.has(k)&&k!==game.P.eq&&!game.P.newI.includes(k!))game.P.newI.push(k!);game.invSnap=cur}
-export function renderBagIcon(){noteInv();/* what you hold fills the button; else the worn pack; solid while the pack is on, dashed without it */const b=$('#bBag'),h=game.P.eq&&ICON[game.P.eq]?game.P.eq:null;b.innerHTML=h?ICON[h]+(h==='fruit'?'<i class="cnt">'+(game.P.fruit||0)+'</i>':runeOf(game.P.rune,h)?runeBadge(runeOf(game.P.rune,h)!):''):game.P.pack?ICON[packItem()]:'';if(h&&wears(h))b.dataset.r=String(rankOf(upsOf(game.P.up,h)));else delete b.dataset.r;b.classList.toggle('worn',!!game.P.pack);b.classList.toggle('nopack',!game.P.pack&&!h);b.setAttribute('aria-label','Inventory');b.title='Inventory';if(game.P.newI!.length&&!bagOpen)b.insertAdjacentHTML('beforeend','<i class="nb" aria-hidden="true"></i>')}
+export function renderBagIcon(){noteInv();/* what you hold fills the button; else the worn pack; solid while the pack is on, dashed without it */const b=$('#bBag'),h=game.P.eq&&ICON[game.P.eq]?game.P.eq:permitWorn();b.innerHTML=h?ICON[h]+(h==='fruit'?'<i class="cnt">'+(game.P.fruit||0)+'</i>':runeOf(game.P.rune,h)?runeBadge(runeOf(game.P.rune,h)!):''):game.P.pack?ICON[packItem()]:'';if(h&&wears(h))b.dataset.r=String(rankOf(upsOf(game.P.up,h)));else delete b.dataset.r;b.classList.toggle('worn',!!game.P.pack);b.classList.toggle('nopack',!game.P.pack&&!h);b.setAttribute('aria-label','Inventory');b.title='Inventory';if(game.P.newI!.length&&!bagOpen)b.insertAdjacentHTML('beforeend','<i class="nb" aria-hidden="true"></i>')}
 /** How many of the same thing sit in the slots before this one. */
 export const nthOf=(k: string,i: number)=>game.P.inv.slice(0,i).filter(q=>q===k).length;
 /** The little bar along the bottom of a worn weapon: green, yellow, red, and a cross once it's broken. */
