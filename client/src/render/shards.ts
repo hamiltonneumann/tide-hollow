@@ -1,18 +1,10 @@
-// XP shards: slivers of glowing blue crystal. They tumble out of a beaten enemy, stand upright just off the ground, and then
+// XP shards: little cut gems of glowing blue. They tumble out of a beaten enemy, stand upright just off the ground, and then
 // turn their point on you and dart in with a streak of light behind them. The path they take is in core/magnet.ts.
 import * as THREE from 'three';
 import { scene } from './scene';
 import { NEEDLE, needleAt, type Needle, type Vec } from '../core/magnet';
 
-/* ---------- the crystal ---------- */
-/** Six uneven sides, a short point at the bottom and a long one on top, which is the way it flies (+y). flat: a hard edge between the sides. */
-function crystal(wide: number, tall: number, flat: boolean): THREE.BufferGeometry {
-  const ps: number[] = [0, -.4 * tall, 0], ix: number[] = [], n = 6, R = [1, .8, 1.08, .86, 1, .76];
-  for (const [y, r] of [[-.2, 1], [.12, .82]]) for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; ps.push(Math.cos(a) * r * R[i] * wide, (y + (i % 2 ? .035 : -.035)) * tall, Math.sin(a) * r * R[i] * wide); }
-  ps.push(0, .6 * tall, 0);
-  for (let i = 0; i < n; i++) { const a = 1 + i, b = 1 + (i + 1) % n, c = a + n, d = b + n; ix.push(0, a, b, a, c, b, b, c, d, c, 1 + 2 * n, d); }
-  let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ps, 3)); g.setIndex(ix); if (flat) g = g.toNonIndexed(); g.computeVertexNormals(); return g;
-}
+/* ---------- the gem ---------- */
 const now = { value: 0 };
 /** It isn't lit by the world, so it shines the same by night. Each side catches the light by how it's turned, and a gleam runs up it now and then. */
 const gemM = new THREE.ShaderMaterial({
@@ -21,11 +13,12 @@ const gemM = new THREE.ShaderMaterial({
   fragmentShader: `uniform float t;varying vec3 n;varying vec3 e;varying float y;void main(){
     vec3 m=normalize(n);float l=dot(m,normalize(vec3(-.45,.6,.66)))*.5+.5,f=max(dot(m,normalize(e)),0.);
     vec3 c=mix(vec3(.02,.13,.78),vec3(.08,.5,1.),smoothstep(.3,.75,l));c=mix(c,vec3(.5,.93,1.),smoothstep(.78,.96,l));
-    c+=vec3(.05,.3,.35)*smoothstep(.1,.36,y);c+=vec3(.0,.22,.3)*pow(1.-f,2.);
-    float g=fract(t*.55)*2.4-.9;c+=vec3(.75,.9,.9)*smoothstep(.06,.0,abs(y+m.x*.04-g));
+    c+=vec3(.05,.3,.35)*smoothstep(.0,.12,y);c+=vec3(.0,.22,.3)*pow(1.-f,2.);
+    float g=fract(t*.55)*1.2-.45;c+=vec3(.75,.9,.9)*smoothstep(.03,.0,abs(y+m.x*.02-g));
     gl_FragColor=vec4(c,1.);}`,
 });
-const GEM = crystal(.085, .56, true), RIM = crystal(.113, .67, false), rimM = new THREE.MeshBasicMaterial({ color: '#0a1f86', side: THREE.BackSide });
+const cut = (wide: number, tall: number) => new THREE.OctahedronGeometry(1).scale(wide, tall, wide); // flies with a point (+y) first
+const GEM = cut(.062, .1), RIM = cut(.077, .122), rimM = new THREE.MeshBasicMaterial({ color: '#0a1f86', side: THREE.BackSide });
 
 function dot(stops: [number, string][]): THREE.CanvasTexture {
   const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d')!, g = x.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [k, v] of stops) g.addColorStop(k, v); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c);
@@ -33,7 +26,7 @@ function dot(stops: [number, string][]): THREE.CanvasTexture {
 /** Painted over what's behind and not added to it: light added to sunny sand or grass wouldn't look blue. */
 const glowM = new THREE.SpriteMaterial({ map: dot([[0, 'rgba(90,190,255,.85)'], [.35, 'rgba(50,140,255,.42)'], [1, 'rgba(30,90,255,0)']]), depthWrite: false });
 export function shardPiece(size: number): THREE.Group {
-  const g = new THREE.Group(), gem = new THREE.Mesh(GEM, gemM), glow = new THREE.Sprite(glowM); glow.scale.setScalar(.85); g.add(new THREE.Mesh(RIM, rimM), gem, glow); g.scale.setScalar(size); return g;
+  const g = new THREE.Group(), glow = new THREE.Sprite(glowM); glow.scale.setScalar(.34); g.add(new THREE.Mesh(RIM, rimM), new THREE.Mesh(GEM, gemM), glow); g.scale.setScalar(size); return g;
 }
 
 /* ---------- how it's turned ---------- */
@@ -49,7 +42,7 @@ export function aimShard(g: THREE.Group, way: THREE.Vector3, k: number): void {
 }
 
 /* ---------- the streaks: one mesh for all of them ---------- */
-const MOST = 24, SEG = 14, LONG = .2, WIDE = .27;
+const MOST = 24, SEG = 14, LONG = .2, WIDE = .15;
 const live: { n: Needle; t: number }[] = [];
 const pos = new Float32Array(MOST * (SEG + 1) * 6), streaks = new THREE.BufferGeometry();
 { const uv: number[] = [], col: number[] = [], ix: number[] = [];
