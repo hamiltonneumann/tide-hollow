@@ -18,6 +18,7 @@ import { raceOf } from './species';
 import { MAPW } from '../ui/map';
 import { sm, V2 } from '../camera/camera';
 import { jumpSound, landSound, stepSound } from '../audio/sound';
+import { flipWind } from '../render/flipwind';
 import { kickUp, smokePuff, spark, floatAt } from './critters';
 import { mapMesh } from '../ui/islandmap';
 import { PERMIT } from '../world/permits';
@@ -320,7 +321,7 @@ export function buildOld(a: any,name: any){/* the first build; Thomas still uses
 export function animChar(c: Char,dt: number,moving: boolean,speed=1){/* the stride is driven by the ground actually covered, so feet plant instead of sliding */
  idleOff(c);
  const gp=c.g.position;let d=0,way=0;/* which way they go, against the way they face: 0 straight on, a half turn when backing off */if(c.lx!=null){const dx=gp.x-c.lx,dz=gp.z-c.lz;d=Math.hypot(dx,dz);if(d>1.5)d=0;if(d>1e-4&&c.runner){way=Math.atan2(dx,dz)-c.g.rotation.y;way=Math.atan2(Math.sin(way),Math.cos(way));if(Math.abs(way)<.5||c.swim)way=0}else way=c.way||0}c.lx=gp.x;c.lz=gp.z;
- if(c.airP!==undefined&&c.g.visible!==false){if(c.air>=0&&(c.airP<0||c.air<c.airP))jumpSound(gp.x,gp.z,c.airP>=0);else if(c.air<0&&c.airP>=0)landSound(gp.x,gp.z)}c.airP=c.air;/* jump, double-jump flip, landing */
+ if(c.airP!==undefined&&c.g.visible!==false){if(c.air>=0&&(c.airP<0||c.air<c.airP)){jumpSound(gp.x,gp.z,c.airP>=0);if(c.runner&&c.jst==='flip')flipWind(gp)}else if(c.air<0&&c.airP>=0)landSound(gp.x,gp.z)}c.airP=c.air;/* jump, double-jump flip, landing */
  const v=dt>0?d/dt:0;c.spd=lerp(c.spd||0,moving?v:0,Math.min(1,dt*10));const sp=c.spd;
  if(sp>.8&&!c.swim&&c.air<0){c.dustT=(c.dustT||0)-dt*(.6+sp*.35);if(c.dustT<=0){c.dustT=.55+Math.random()*.35;kickUp(gp.x,gp.z,c.g.rotation.y+(c.way||0),sp)}}/* every so often the ground kicks up a little: grass bits, sand, dirt, stone chips, wood dust */
  c.gw=lerp(c.gw||0,moving?1:0,Math.min(1,dt*(moving?9:7)));const w=c.gw;
