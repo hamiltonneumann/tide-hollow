@@ -6,7 +6,7 @@ import { expect, type Page } from '@playwright/test';
 const boxes = (p: Page, sel: string, clicks: string[]) => p.evaluate(([sel, clicks]) => {
   for (const c of clicks) { const b = document.querySelector<HTMLElement>(c); if (!b) throw new Error('nothing to click: ' + c); b.click(); }
   const out: Record<string, number[]> = {};
-  document.querySelectorAll<HTMLElement>(sel).forEach((e, i) => { const d = e.dataset, r = e.getBoundingClientRect(); if (r.width) out[e.id || d.add || d.sub || d.card || d.pick || d.tr || e.className.split(' ')[0] + i] = [r.left, r.top, r.width, r.height]; });
+  document.querySelectorAll<HTMLElement>(sel).forEach((e, i) => { const d = e.dataset, r = e.getBoundingClientRect(); if (r.width) out[e.id || d.add || d.sub || d.card || d.pick || d.build || d.tr || e.className.split(' ')[0] + i] = [r.left, r.top, r.width, r.height]; });
   return out;
 }, [sel, clicks] as const);
 /** Remembers the menu as it is now. What comes back clicks something in it, and checks that everything still there is where it was. */

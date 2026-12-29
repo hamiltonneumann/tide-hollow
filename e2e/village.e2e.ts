@@ -1,4 +1,5 @@
 // A villager given a job at a town meeting: their shop, picked and placed, with them behind the counter; and their house, with them at home.
+import { pick, takeOut } from './permit';
 import { test, expect } from '@playwright/test';
 import { atHome, folkId, shopKey, skillOf } from '../client/src/core/villagers';
 
@@ -32,19 +33,18 @@ test('a villager gets a job, a shop with them in it, and a furnished house they 
   await page.click('#hbJob'); await page.locator('[data-jobfor]').click(); await expect(page.locator('#pkList [data-job]')).toHaveCount(2); await expect(page.locator('#pkList')).toContainText('Cook'); await shot('jobs'); // what she's good at, or the town hall desk
   await page.locator('[data-job="cook"]').click(); await expect.poll(() => game((g) => (Object.values(g.civic.folk)[0] as any).job)).toBe('cook'); await page.click('#hbEnd'); await expect.poll(() => game((g) => !g.hall && !g.indoor)).toBe(true);
 
-  // the shop, from New Constructions, with a look picked while placing it. A kitchen takes level 5 and two villagers (e2e/unlocks.e2e.ts), so somebody else is here for a moment
+  // the shop, from the construction permit's list, with a look picked while placing it. A kitchen takes level 5 and two villagers (e2e/unlocks.e2e.ts), so somebody else is here for a moment
   const guest = folkId('e2e', 'guest'); await send({ t: 'folk', op: 'join', v: { id: guest, name: 'Guest', app: {}, s: 1 } }); await expect.poll(() => game((g) => Object.keys(g.civic.folk).length)).toBe(2); await game((g) => { g.P.level = 6; });
-  await page.waitForTimeout(600); await page.evaluate(() => { document.getElementById('twNew')!.click(); document.getElementById('mTown')!.classList.remove('hide'); });
-  await expect(page.locator('#twConsItems')).toContainText('Bella\'s Kitchen'); await shot('constructions');
-  await page.locator(`[data-pick="shop:${vid}"]`).click(); await page.locator(`[data-take="shop:${vid}"]`).click(); expect(await game((g) => g.P.inv.includes('vilshop'))).toBe(true); await page.locator('#mTown [data-close]').click();
+  await page.waitForTimeout(600); await takeOut(page, 'pcons');
+  await expect(page.locator('#bbGrid')).toContainText('Bella\'s Kitchen'); await shot('constructions');
+  await pick(page, 'shop:' + vid); await expect.poll(() => game((g) => g.hp?.kind)).toBe('vilshop');
   await send({ t: 'folk', op: 'leave', id: guest }); await expect.poll(() => game((g) => Object.keys(g.civic.folk).length)).toBe(1); await game((g) => { g.P.level = 6; });
   // somewhere there's room for it
   const site = async () => { for (const [x, z] of [[6, 6], [8, -2], [2, 8], [-2, 10], [12, 4], [0, 0], [10, 10], [-10, 6], [4, -12], [14, -6]]) { const ok = await page.evaluate(([a, b]) => { const g = (window as any).thDebug.game; g.me.pos.x = a; g.me.pos.z = b + 9; g.hp.tx = a; g.hp.tz = b; return new Promise<boolean>((r) => setTimeout(() => { if (g.hp) { g.hp.tx = a; g.hp.tz = b; } setTimeout(() => r(!!g.hp?.ok && g.hp.x === a && g.hp.z === b), 250); }, 250)); }, [x, z]); if (ok) return [x, z]; } throw new Error('no room'); };
-  await page.keyboard.press('Digit' + (1 + await game((g) => g.P.inv.indexOf('vilshop')))); await expect.poll(() => game((g) => g.hp?.kind)).toBe('vilshop');
   await site(); await page.locator('.cbLook', { hasText: 'Samurai' }).click(); await expect(page.locator('.cbLook.on')).toHaveText('Samurai'); await game((g) => { g.me.pos.z = g.hp.tz + 5; }); await page.waitForTimeout(1200); await shot('placing');
   // somebody out for a walk can wander onto the spot in the meantime: then find another
   await expect(async () => { if (!await game((g) => g.hp?.ok)) await site(); await page.keyboard.press('KeyE'); await page.locator('#hsYes').click({ timeout: 4000 }); }).toPass({ timeout: 90_000 }); await expect.poll(() => game((g) => Object.values(g.npcHouses).map((h: any) => h.trade + h.v).join())).toBe('cooksamurai');
-  expect(await game((g) => g.P.inv.includes('vilshop'))).toBe(false);
+  expect(await game((g) => g.P.eq + ',' + g.list)).toBe('pcons,true'); await page.keyboard.press('KeyQ'); // the permit stays, with its list, until it's put away
   const shop = await game((g) => { const h: any = Object.values(g.npcHouses)[0]; return { x: h.x, z: h.z }; });
   // a treasure can turn up right on the doorstep, and the button offers that first: pick it up, then go in
   const enter = () => expect(async () => {
@@ -62,7 +62,7 @@ test('a villager gets a job, a shop with them in it, and a furnished house they 
   await page.locator('#mShop [data-close]').click(); await go(1400, 4.6); await expect.poll(() => game((g) => !g.indoor), { timeout: 20_000 }).toBe(true);
 
   // her house: furnished, and she's in it when the clock says so
-  await game((g) => { g.P.inv[0] = 'vilhome'; }); await page.keyboard.press('Digit1'); await expect.poll(() => game((g) => g.hp?.kind)).toBe('vilhome'); await site();
+  await takeOut(page, 'pcons'); await pick(page, 'vil:' + vid); await expect.poll(() => game((g) => g.hp?.kind)).toBe('vilhome'); await site();
   await expect(async () => { if (!await game((g) => g.hp?.ok)) await site(); await page.keyboard.press('KeyE'); await page.locator('#hsYes').click({ timeout: 4000 }); }).toPass({ timeout: 90_000 }); // same again if somebody wanders onto it
   await expect.poll(() => page.evaluate((i) => !!(window as any).thDebug.game.npcHouses[i], vid)).toBe(true);
   const visit = async (id: string) => { const h = await page.evaluate((i) => { const q = (window as any).thDebug.game.npcHouses[i]; return { x: q.x, z: q.z }; }, id); await go(h.x, h.z + 2.6); await expect(async () => { const t = await page.locator('#act').textContent({ timeout: 2000 }); if (t?.includes('pick up')) await page.keyboard.press('KeyE'); /* something can wash up on the doorstep */ expect(t).toContain('enter home'); }).toPass({ timeout: 20_000 }); await page.keyboard.press('KeyE'); await page.locator('#enGo').click(); await expect.poll(() => game((g) => g.indoor?.h.npc || '')).toBe(id); await page.waitForTimeout(1500); };

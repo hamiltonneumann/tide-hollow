@@ -84,16 +84,19 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
   const send = (o: object) => page.evaluate((m) => (window as any).thDebug.NET.send(m), o), id = await game((g) => Object.keys(g.civic.folk)[0]);
   await send({ t: 'thomas_th' }); await send({ t: 'townhall', x: -6, z: -6 }); await expect.poll(() => game((g) => !!g.townhall)).toBe(true);
   await page.evaluate(() => { document.getElementById('twFolk')!.click(); document.getElementById('mTown')!.classList.remove('hide'); });
-  await expect(page.locator('#twVilItems')).toContainText('Bella'); await page.screenshot({ path: 'test-results/villager-hall.png' });
+  // one slim line for her, with nothing on it to press but herself: that opens her passport, and there's a way back
+  const row = page.locator('#twVilItems .vilrow'), pass = page.locator('#mVilPass'); await expect(row).toHaveCount(1); await expect(row).toContainText('Bella'); await expect(row.locator('.skill')).toHaveAttribute('data-stars', String(skill.r + 1)); await expect(row.locator('.vhearts')).toHaveAttribute('aria-label', '5 of 5 hearts');
+  expect((await row.boundingBox())!.height).toBeLessThan(44); await expect(page.locator('#twVilItems button')).toHaveCount(1); await page.screenshot({ path: 'test-results/villager-hall.png' });
+  await row.click(); await expect(page.locator('#vpName')).toHaveText('Bella'); await expect(page.locator('#vpSkill')).toHaveText(JOB_NAME[skill.t]); await expect(page.locator('#vpHome')).toHaveText('Needs a house'); await page.waitForTimeout(800); await page.screenshot({ path: 'test-results/villager-passport.png' });
+  await page.click('#vpBack'); await expect(pass).toBeHidden(); await expect(row).toBeVisible();
   await game((g) => { g.P.inv = g.P.inv.map((k: any) => (k === 'fruit' ? null : k)); g.P.fruit = 0; }); // room for the house
-  await page.locator('[data-vhouse]').click(); expect(await game((g) => g.P.inv.includes('vilhome'))).toBe(true);
+  await game((g) => { g.P.vilFor = Object.keys(g.civic.folk)[0]; g.P.inv[g.P.inv.indexOf(null)] = 'vilhome'; });
   await page.locator('#mTown [data-close]').click();
   await send({ t: 'npc_home', npc: id, x: 6, z: 6, rot: 0 });
   await expect.poll(() => game((g) => Object.keys(g.npcHouses).length + ',' + g.P.inv.includes('vilhome'))).toBe('1,false'); // the permit goes once the house is up
   await game((g) => { g.me.pos.set(6, g.me.pos.y, 13); }); await page.locator('#mTown').evaluate((m) => m.classList.add('hide')); await page.waitForTimeout(1500); await page.screenshot({ path: 'test-results/villager-house.png' });
   // asked to leave: she goes, and so does the house
-  await page.evaluate(() => { document.getElementById('twFolk')!.click(); document.getElementById('mTown')!.classList.remove('hide'); });
-  await page.locator('[data-vout]').click(); await page.locator('#dGo').click();
+  await send({ t: 'folk', op: 'leave', id }); // what Kick at a town meeting sends (meeting.e2e.ts)
   await expect.poll(() => game((g) => Object.keys(g.civic.folk).length + ',' + Object.keys(g.npcHouses).length)).toBe('0,0');
   expect(errors).toEqual([]);
 });

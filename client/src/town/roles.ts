@@ -34,7 +34,7 @@ game.houses={};
 game.hall=null;
 game.hp=null;
 game.npcHouses={};
-/* NPC homes (hamilton 2026-12-06): the mayor builds them from New Constructions for NPCs on the island, Thomas first. Stored in the island's civic data */
+/* NPC homes (hamilton 2026-12-06): the mayor builds them from the construction permit's list for NPCs on the island, Thomas first. Stored in the island's civic data */
 export const NPCS: Record<string, any>={thomas:{name:'Thomas',roof:'#2ec4b6',wall:'#ffe1a0',mail:'#f4a04f',what:'Thomas\'s house'},/* not people: the bank and the animal shelter stand with the homes (world/bank.ts, world/shelter.ts). `sign` is what marks them, and what's over your head outside */bank:{name:'Bank',roof:'#3f9d6b',wall:'#fff6e2',what:'the bank',sign:'Bank',mesh:(ghost?: boolean)=>bankMesh(ghost)},shelter:{name:'Animal shelter',roof:'#e8705b',wall:'#fff6e2',what:'the animal shelter',sign:'Animal Shelter',mesh:(ghost?: boolean)=>shelterMesh(ghost)}};
 /** Is this one of the buildings the mayor puts up for everyone, by its id? */
 export const isPublic=(id: unknown): id is string=>typeof id==='string'&&Object.hasOwn(NPCS,id)&&!!NPCS[id].sign;
@@ -63,7 +63,7 @@ export function upsertMember(m0: any){const{t,kicked,by,demoted,...m}=m0;const w
  const hk=houseKey(mm);if(!mm.house&&game.houses[m.id]&&game.indoor&&game.indoor.h===game.houses[m.id])leaveHome(true);if(game.houses[m.id]&&game.houses[m.id].hk!==hk)removeHouse(m.id);if(mm.house&&!game.houses[m.id])addHouse(mm,!(was&&was.house));syncHouseItem();placeMyMailbox();renderHUD();if(hpick&&!$('#mPick').classList.contains('hide'))renderPick();if(game.hall)renderHallBar();
  if(!NET.on&&game.island&&!game.island.remote){game.island.members=roles.members;DB.putIsland(game.island)}}
 /* the house sits in your backpack while it's yours to build on this island */
-/* houses come from the town hall's Building Permits now (hamilton 2026-12-06): one per islander, mayor included; nothing lands in your pockets by itself */
+/* houses come from the town hall's construction permit (hamilton 2026-12-06): one per islander, mayor included; nothing lands in your pockets by itself */
 export const houseOk=()=>!!game.island&&isIslander()&&!myMember().house;
 export function syncHouseItem(){if(!game.island||game.island.title)return;const want=houseOk(),i=game.P.inv.indexOf('house');
  if(!want&&i>=0){game.P.inv[i]=null;if(game.P.eq==='house')equip(null)}store.set('th_player',game.P);if(bagOpen)renderBag()}
