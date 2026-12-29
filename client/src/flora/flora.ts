@@ -1,5 +1,6 @@
 // Runs the island's plants: the lawn, the bushes, the trees' level of detail, and the wind, sun and clouds they share.
 import { PAINT } from '../core/look';
+import { clearWakes } from '../render/wakes';
 import { flyHide, flyTick, groundChanged, groundTick, paintGround, paintTick } from './paint';
 import * as THREE from 'three';
 import { game } from '../core/state';
@@ -34,7 +35,7 @@ scene.add(grass.group, bushG);
 let seen = '', check = 0, fresh = 0;
 
 /** A new island was just built. */
-export function floraReset(seed: number): void { grass.clear(); plantBushes(seed); seen = ''; check = 0; fresh = 40; paintGround(seed); }
+export function floraReset(seed: number): void { grass.clear(); plantBushes(seed); seen = ''; check = 0; fresh = 40; paintGround(seed); clearWakes(); }
 
 /** Has anything been built, painted, planted or taken away? */
 function signature(): string {

@@ -24,6 +24,7 @@ import type { AreaObj } from './doc';
 import { propMesh } from './props';
 import { islandG } from '../world/island';
 import { RACING } from '../core/races';
+import { boatWake, wakeAt } from '../render/wakes';
 
 export interface Boat { id: string; k: BoatKind; s: number; L: Live; hx: number; hz: number; hr: number; x: number; z: number; r: number; v: number; who: string[]; left: number; wake: number; lean: number; /** in a race: only here for this player, and gone when it's over */ race?: boolean }
 const boats = new Map<string, Boat>();
@@ -154,6 +155,7 @@ export function boatsTick(dt: number): void {
   for (const b of boats.values()) {
     if (!b.who.length && b.left && performance.now() - b.left > HOME_AFTER) { b.left = 0; b.x = b.hx; b.z = b.hz; b.r = b.hr; b.v = 0; }
     const g = b.L.g; b.L.x = b.x; b.L.z = b.z; g.position.set(b.x, height(b), b.z); g.rotation.order = 'YXZ'; g.rotation.set(-Math.min(.09, Math.max(0, b.v) * .009) + Math.sin(game.T * 1.3 + b.hz) * .012, b.r, Math.sin(game.T * 1.1 + b.hx) * .025 + b.lean * .1);
+    if (waterAt(b.x, b.z) > landY(b.x, b.z) + .1) wakeAt(b, b.x, waterAt(b.x, b.z) + .03, b.z, boatWake(b.k.wide * b.s));
     if (Math.abs(b.v) > 1.2 && (b.wake -= dt) <= 0) { b.wake = .13; const c = Math.cos(b.r), n = Math.sin(b.r), l = -b.k.len * b.s; for (const e of [-1, 1]) splash(b.x + n * l + c * e * b.k.wide * .5, b.z + c * l - n * e * b.k.wide * .5, b.v > 6 ? 2 : 1); if (Math.random() < .3) sfx('step_water', Math.min(.6, b.v / 14), .9); }
     const spin = g.getObjectByName('spin'); if (spin) spin.rotation.z = game.T * b.v * 6; for (const e of [-1, 1]) { const o = g.getObjectByName(e < 0 ? 'oarL' : 'oarR'); if (o) { const w = Math.min(1, Math.abs(b.v) / 2), t = game.T * 5; o.rotation.set(0, Math.sin(t) * .5 * w * -e, e * (.22 + Math.cos(t) * .16 * w)); } }
   }

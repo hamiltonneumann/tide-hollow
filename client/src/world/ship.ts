@@ -18,6 +18,7 @@ import { buildChar, animChar } from '../entities/character';
 import { slimChar } from '../entities/slim';
 import { SKIN, fixApp, wearOutfit } from '../entities/appearance';
 import { puff, splash } from '../entities/critters';
+import { WAKES, wakeAt } from '../render/wakes';
 import { DOCK_L, dockW, onDock } from './terrain';
 import { timeOut, turned, wayOut } from './slip';
 import { toSpawn } from './grid';
@@ -180,6 +181,7 @@ export function shipTick(dt: number): void {
   dt = filmTick() || dt;
   if (!ship) return; const show = !!game.island && game.mode !== 'maker' && (!AREA.on || !!AREA.land); ship.visible = show; if (!show) { MOOR.x = 1e6; return; }
   if (leg) sailOn(dt); else if (wait > 0 && (wait -= dt) <= 0 && !AREA.on && game.dock) { tied = berth(game.dock); slipIn(AWAY, moor); }
+  if (leg) wakeAt(ship, at.x, -.42, at.z, WAKES.ship);
   MOOR.x = at.x; MOOR.z = at.z; const sea = swell += ((leg ? 1 : .35) - swell) * Math.min(1, dt * .8); ship.position.set(at.x, RIDE + Math.sin(game.T * 1.1) * .05 * sea, at.z); ship.rotation.set(Math.sin(game.T * .8) * .02 * sea, at.r, Math.sin(game.T * .6 + 1) * .012 * sea, 'YXZ');
   tickSails(game.T); carry(dt); if (!sam) return;
   const p = spot(SAM_AT.x, SAM_AT.z, at); sam.pos.set(p.x, RIDE + DECK * SIZE, p.z); const near = samDist() < 5;
