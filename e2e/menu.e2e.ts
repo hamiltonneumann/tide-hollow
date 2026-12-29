@@ -95,3 +95,14 @@ test('the sea chart: every island drawn from the game, all on screen, and the me
   await page.click('#cBack'); await expect(page.locator('#signs')).toBeVisible(); expect(await town()).toBe('ABCD-0000');
   expect(errors).toEqual([]);
 });
+
+test('your name in the menu opens the game settings, and they stick', async ({ page }) => {
+  const errors = await start(page), sound = page.locator('#setSound');
+  await page.click('#bMe'); await expect(page.locator('#bOut')).toBeVisible(); await page.screenshot({ path: 'test-results/menu-account.png' });
+  await page.click('#bMeSet'); await expect(page.locator('#mSet')).toBeVisible(); await expect(sound).toBeChecked();
+  await expect(page.locator('#mSet [data-go="leave"]')).toBeHidden(); await expect(page.locator('#mSet [data-go="share"]')).toBeHidden(); // there's no island to leave or share
+  await page.locator('label:has(#setSound)').click(); await expect(sound).not.toBeChecked(); await page.screenshot({ path: 'test-results/menu-settings.png' });
+  await page.locator('#mSet .x').click(); await expect(page.locator('#mSet')).toBeHidden();
+  await page.reload(); await page.click('#bMe', { timeout: 60_000 }); await page.click('#bMeSet'); await expect(sound).not.toBeChecked();
+  expect(errors).toEqual([]);
+});

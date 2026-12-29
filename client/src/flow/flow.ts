@@ -105,6 +105,7 @@ $<HTMLButtonElement>('#bAcct').onclick=async()=>{const u=$<HTMLInputElement>('#a
  try{if(NET.on){if(!NET.token)NET.startSession(await NET.api('/api/login',{guest_id:game.P.id}));await NET.api('/api/profile',{token:NET.token,username:u,app:game.P.app})}
   game.P.username=u;NET.saveSess();DB.savePlayer(game.P,'account');$('#aName').blur();showTitle()}
  catch(e: any){$('#aErr').textContent='Could not create the account: '+e.message}finally{b.disabled=false}};
+$('#bMeSet').onclick=()=>$('#bSettings').click();/* the same settings as in your passport */
 $('#bOut').onclick=()=>{NET.signOut();showTitle()};
 /* loading an island: one tap only, and the button says Rowing… until you're there (hamilton) */
 export let rowing=false;
