@@ -75,9 +75,6 @@ test('a store sells out until tomorrow, celebrates each deal, and buys what you 
   await expect(big).toContainText('1 of 3 left today'); await more.click(); await more.click(); await expect(big).toContainText('3 of 3 left today'); await expect(more).toBeDisabled(); await expect(big.locator('.btn')).toContainText('90'); await shot('buy-many');
   await big.getByRole('button', { name: 'One less Treasure shovel' }).click(); await hold(); await expect(shop.locator('.got')).toContainText('Treasure shovel ×2'); await shop.locator('.got').click(); await expect.poll(purse).toBe(40); expect(await game((g) => g.P.inv.filter((k: string) => k === 'spade').length)).toBe(2); await expect(big).toContainText('1 left today');
   await shop.locator('[data-close]').click();
-
-  // a cook: five loaves a day
-  await game((g) => { g.P.hp = 10; g.me.pos.x = 14; }); await expect(page.locator('#act')).toContainText('Berta', { timeout: 60_000 }); await open(); await tile('Fresh bread').click(); await expect(big).toContainText('5 left today'); await hold(); await expect(shop.locator('.got')).toContainText('+20 health'); await shot('ate'); await expect(big).toContainText('4 left today');
   expect(errors).toEqual([]);
 });
 
@@ -89,5 +86,14 @@ test('a blacksmith buys what belongs in a smithy, and a cook buys nothing', asyn
   for (const n of ['Rare Katana', 'Bow', 'Treasure shovel', 'Crystal']) await expect(tile(n)).toHaveCount(1); await expect(shop.locator('.shrow[aria-label*="rune" i]')).toHaveCount(1); for (const n of ['Trail', 'Bass', 'Pearl', 'Camera']) await expect(shop.locator(`.shrow[aria-label*="${n}" i]`)).toHaveCount(0);
   await expect(tile('Legendary Sword')).toContainText('Legendary store'); await tile('Bow').click(); await hold(); await expect.poll(() => game((g) => g.P.inv.includes('bow'))).toBe(false); await expect.poll(purse).toBe(20); await expect(big).toBeVisible();
   await shop.locator('[data-close]').click(); await game((g) => { g.me.pos.x = 14; }); await expect(page.locator('#act')).toContainText('Berta', { timeout: 60_000 }); await open(); await expect(big).toContainText('Fresh bread'); await expect(shop.getByRole('button', { name: 'Sell', exact: true })).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('a meal from a cook goes in your food basket, to eat when you like', async ({ page }) => {
+  test.setTimeout(240_000);
+  const { errors, game, shot, shop, tile, big, open, hold } = await visit(page, who => [who('cook00001', 0, 'Berta', { job: 'cook', wares: [{ k: 'bread', p: 3, hp: 20 }, { k: 'stew', p: 12, hp: 80 }] })]);
+  await game((g) => { g.P.hp = 10; }); await expect(page.locator('#act')).toContainText('Berta', { timeout: 60_000 }); await open(); await tile('Fresh bread').click(); await expect(big).toContainText('5 left today'); await big.getByRole('button', { name: 'One more Fresh bread' }).click(); await hold(); await expect(shop.locator('.got')).toContainText('In your food basket'); await shot('meal'); await expect(big).toContainText('3 left today');
+  expect(await game((g) => [g.P.fish['b:bread'], g.P.hp < 25].join())).toBe('2,true'); await expect(shop.locator('.got')).toHaveCount(0, { timeout: 30_000 }); // in the basket, not eaten
+  await shop.locator('[data-close]').click(); await game((g) => { g.P.hp = 10; }); await page.click('#bBag'); await page.locator('[data-item=basket]').click(); await page.locator('#mFish [data-card="b:bread"]').click(); await shot('basket'); await page.locator('#mFish').getByRole('button', { name: 'Eat fresh bread' }).click(); await expect.poll(() => game((g) => g.P.fish['b:bread'])).toBe(1); expect(await game((g) => g.P.hp)).toBeGreaterThanOrEqual(30);
   expect(errors).toEqual([]);
 });

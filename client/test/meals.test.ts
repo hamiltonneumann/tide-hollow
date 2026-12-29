@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { FISH, FISH_BY, countOf, fishFood, fishIcon, fishName, fishOf, fishPrice, tidyBasket } from '../src/core/fish';
+import { DISHES, dishOf, dishWare } from '../src/core/dishes';
 import { MEALS, mealOf, parts, plan } from '../src/core/meals';
 import { FIND_BY } from '../src/core/finds';
 
@@ -16,4 +17,9 @@ describe('campfire meals', () => {
     expect(plan(chowder, { 'f:goldcarp': 5, 'f:koi': 2 }, 0, FISH).short).toEqual({ fish: 2, fruit: 1 });
   });
   it('say what they take', () => { expect(parts(chowder)).toBe('2 fish and 1 fruit'); expect(parts({ fish: 0, fruit: 2 })).toBe('2 fruit'); expect(parts({ fish: 1, fruit: 0 })).toBe('1 fish'); });
+  it('a dish from a cook keeps in the basket until you eat it', () => {
+    for (const [k, d] of Object.entries(DISHES)) { const w = dishWare({ k, hp: d.hp, en: d.en }); expect(w).toBe('b:' + k); expect(fishOf(w)!.cooked).toBe(true); expect(fishName(w)).toBe(d.n); expect(fishFood(w)).toEqual({ hp: d.hp, en: d.en }); expect(fishIcon(w)).toContain('<svg'); expect(fishPrice(w)).toBeGreaterThan(0); expect(fishPrice(w)).toBeLessThan(d.p); }
+    const own = dishWare({ k: 'soup', hp: 55 }); expect(own).toBe('b:soup:55:0'); expect(fishFood(own)).toEqual({ hp: 55, en: 0 }); expect(fishName(own)).toBe('Hot soup');
+    expect(tidyBasket({ 'b:soup': 2, [own]: 1, 'b:shoe': 4, 'b:constructor': 1 })).toEqual({ 'b:soup': 2, [own]: 1 }); expect(dishOf('m:chowder')).toBeUndefined();
+  });
 });

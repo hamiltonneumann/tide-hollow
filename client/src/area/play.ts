@@ -64,7 +64,7 @@ function give(k: string, at?: { x: number; y: number; z: number }): void {
   const [kind, a, b] = k.split(':'); // o:samurai is a whole outfit, w:hat:kasa one piece: straight into the wardrobe
   if (kind === 'o' || kind === 'w') { if (AREA.test) toast('Players get: ' + (kind === 'o' ? OUTFITS[a]?.name : WEAR[a]?.[b])); else if (kind === 'o') unlockOutfit(a); else unlockWear(a, b); return; }
   if (keyId(k)) { const q = keyNamed(k)!; addKey(k); keyMoment(q.n, q.c, at); sfx('blip3', .8); return; }
-  if (fishOf(k)) { toast(AREA.test || addFish(k) ? 'You got: ' + fishName(k) + '!' : 'Your fish basket is full'); return; }
+  if (fishOf(k)) { toast(AREA.test || addFish(k) ? 'You got: ' + fishName(k) + '!' : 'Your food basket is full'); return; }
   if (findOf(k)) { toast(addFind(k) ? 'You got: ' + findName(k) + '!' : 'You can\'t carry any more of those'); return; }
   if (!INAME[k]) return;
   if (freeSlot() < 0 || !takeItem(k)) { addDrop({ id: 'd_' + Date.now().toString(36) + 'g', k, x: game.me!.pos.x, z: game.me!.pos.z + 1, by: 'area' }); toast('Your bag is full, so the ' + INAME[k].toLowerCase() + ' is at your feet'); }
