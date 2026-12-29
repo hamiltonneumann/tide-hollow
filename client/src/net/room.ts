@@ -39,7 +39,7 @@ import type { Member } from '../core/types';
 import { showLoad } from '../ui/loading';
 import { AREA } from '../area/state';
 import { arrived, greet } from '../area/explore';
-import { boatMsg, passenger, netStand } from '../area/boats';
+import { boatMsg, hopSeen, passenger, netStand } from '../area/boats';
 import { flagKept } from '../world/flag';
 import { sailIn } from '../world/ship';
 import { justSailed, sailMsg, voyageReset } from '../world/voyage';
@@ -216,6 +216,7 @@ export function netFx(b: Member,k: number,a: number){const c=b.c;
  if(k===10&&REACTS[a-1])react(c,REACTS[a-1]);
  if(k===12)netSword(c,a);
  if(k===13){if(a>=KEY_FX)netKey(b,a);else netFish(b,a)}
+ if(k===16)hopSeen(b.id,a/10);/* the boat they steer leaps onto land, or is shoved off it */
  if(k===15)netStand(b,a);
  if(k===14){c.climb=a>0;c.climbM=a>0;c.climbS=2}
  if(k===11){const was=b.room|0;b.room=a>0?a:0;b.inside=b.room>0;if(was!==b.room)b.snap=true;botRoomVis(b)}}
