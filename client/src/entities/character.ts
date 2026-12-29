@@ -485,6 +485,8 @@ export function itemMesh(k: string,skin=''){const g=new THREE.Group();
  if(k==='path'||k==='cobble'||k==='grass'||k==='sand'){const t=mesh(new THREE.BoxGeometry(.34,.06,.34),tm((<Record<string, string>>{path:'#c9a070',cobble:'#b8b0a2',grass:'#6fd35b',sand:'#ffe1a0'})[k]));t.position.set(0,-.04,.26);g.add(t)}
  if(k==='tree'||k==='palm'){const pot=mesh(new THREE.CylinderGeometry(.09,.07,.12,10),tm('#c77a4a'));pot.position.set(0,-.03,.2);g.add(pot);const lf=mesh(k==='tree'?new THREE.IcosahedronGeometry(.13,0):new THREE.ConeGeometry(.14,.18,6),tm(k==='tree'?'#45c25a':'#3fbf5a'));lf.position.set(0,.12,.2);g.add(lf)}
  if(k==='bow'){const b=bowMesh();g.add(b);const ar=arrowMesh();ar.rotation.x=Math.PI/2;ar.visible=false;b.add(ar);b.userData.arrow=ar;g.userData.strs=b.userData.strs;g.userData.arrow=ar;g.userData.bow=b}
+ if(k==='arrows'){/* a quiver, lying down, with the feathers sticking out */const q=mesh(new THREE.CylinderGeometry(.095,.075,.42,12),tm('#9a6338'));q.rotation.x=Math.PI/2;q.position.set(0,0,.05);g.add(q);const rm=mesh(new THREE.CylinderGeometry(.105,.105,.06,12),tm('#ffc93c'));rm.rotation.x=Math.PI/2;rm.position.set(0,0,.25);g.add(rm);
+  for(const[x,y]of[[-.045,-.03],[.045,-.03],[0,.045]]){const a=arrowMesh();a.rotation.y=Math.PI;a.scale.setScalar(.8);a.position.set(x,y,.17);g.add(a)}}
  if(k==='dagger'){const d=swordMesh(true);d.scale.setScalar(.55);d.rotation.z=Math.PI/2;d.position.set(0,-.08,-.05);g.add(d)}
  if(k==='dual'){for(const s of[-1,1]){const sw=swordMesh(true);sw.rotation.set(0,s*.35,Math.PI/2);sw.position.set(s*.08,-.06,-.1);g.add(sw)}}
  if(poleOf(k)){const p=poleMesh(k,skin);g.add(p);g.userData.poleTip=p.userData.poleTip}/* where the line leaves the rod */const tool=toolMesh(k);if(tool)g.add(tool);
