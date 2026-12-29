@@ -22,8 +22,8 @@ test('Queen Silkmaw: webs, a wrapping, a drop from above, and legs that break', 
   // four broken legs and she's over
   await step(page, near(0, 2.6) + `if (!m.c.act) D.swordAttack(); return f.b.legs === 2;`); await shot(page, 'legs');
   await step(page, near(0, 2.6) + `if (!m.c.act) D.swordAttack(); return f.b.open > 0;`); const hp = await D(page, (D) => D.foes[0].hp); await page.waitForTimeout(700); await shot(page, 'fallen');
-  await D(page, (D) => { D.foes[0].hp = 30; }); await step(page, near(0, 2.6) + `if (!m.c.act) D.swordAttack(); return f.st === 'dead';`); expect(hp).toBeLessThan(900);
-  await expect.poll(() => D(page, (D) => [...D.game.drops].some((d: any) => d.lv >= 2))).toBe(true); expect(errors).toEqual([]);
+  await D(page, (D) => { D.foes[0].hp = 30; Math.random = () => .01; /* the 3 in 100 times it leaves a Legendary */ }); await step(page, near(0, 2.6) + `if (!m.c.act) D.swordAttack(); return f.st === 'dead';`); expect(hp).toBeLessThan(900);
+  await expect.poll(() => D(page, (D) => [...D.game.drops].some((d: any) => d.lv === 3))).toBe(true); expect(errors).toEqual([]);
 });
 
 test('The Hollow: a light that says what hurts it, a slam, the tide, and a storm', async ({ browser }) => {
@@ -39,6 +39,6 @@ test('The Hollow: a light that says what hurts it, a slam, the tide, and a storm
   await step(page, `const t = D.tides[0], m = D.game.me, r = t.rafts.find(r => r.down <= 0); m.pos.x = r.x; m.pos.z = r.z; return D.ME.wet <= 0;`); await shot(page, 'plank');
   // the last: a storm, and creatures you've met
   await D(page, (D) => { D.foes[1].hp = 450; }); await step(page, `D.game.me.pos.x = D.foes[1].home.x + 10; D.game.me.pos.z = D.foes[1].home.z; return D.foes[1].b.kids.every(i => D.foes[i].st !== 'dead');`); await page.waitForTimeout(1200); await shot(page, 'storm'); expect(await D(page, (D) => D.AREA.storm)).toBe(true);
-  await D(page, (D) => { D.foes[1].hp = 5; D.foes[1].b.lamp = 1; }); await step(page, near(1, 2.4) + `if (!m.c.act) D.swordAttack(); return f.st === 'dead';`); await expect.poll(() => D(page, (D) => D.foes[1].b.kids.every((i: number) => D.foes[i].st === 'dead') && !D.AREA.storm)).toBe(true);
+  await D(page, (D) => { D.foes[1].hp = 5; D.foes[1].b.lamp = 1; Math.random = () => .01; /* the 3 in 100 times it leaves a Legendary */ }); await step(page, near(1, 2.4) + `if (!m.c.act) D.swordAttack(); return f.st === 'dead';`); await expect.poll(() => D(page, (D) => D.foes[1].b.kids.every((i: number) => D.foes[i].st === 'dead') && !D.AREA.storm)).toBe(true);
   await expect.poll(() => D(page, (D) => [...D.game.drops].some((d: any) => d.lv === 3))).toBe(true); expect(errors).toEqual([]);
 });
