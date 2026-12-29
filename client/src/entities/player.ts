@@ -96,7 +96,7 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
  let len=Math.hypot(mx,mz);if(len>1){mx/=len;mz/=len;len=1}
  /* a run builds up: you set off at a jog and gain momentum over a couple of seconds (core/pace.ts); a sharp turn costs some of it, and the moment you reach full speed a puff of dust kicks up behind you (hamilton) */
  const M0=game.me!,fast=keys.ShiftLeft&&!RACING.on?1.5:1;{const go=len>.15&&!M0.c.swim,v=Math.hypot(M0.wx||0,M0.wz||0);M0.runK=M0.c.swim?RUN.start:pace(M0.runK||RUN.start,go?len*fast:0,go&&v>1?(mx*M0.wx!+mz*M0.wz!)/(len*v):1,dt);
-  if(M0.runK<.8)M0.dusted=false;else if(go&&M0.runK>=1&&!M0.dusted){M0.dusted=true;if(!game.indoor)for(let k=0;k<7;k++)kickUp(M0.pos.x-Math.sin(M0.yaw)*.3,M0.pos.z-Math.cos(M0.yaw)*.3,M0.yaw,7)}}
+  if(M0.runK<.8)M0.dusted=false;else if(go&&M0.runK>=1&&!M0.dusted){M0.dusted=true;if(!game.indoor){const y=Math.atan2(M0.wx||0,M0.wz||0);for(let k=0;k<7;k++)kickUp(M0.pos.x-Math.sin(y)*.3,M0.pos.z-Math.cos(y)*.3,y,7)}}}
  const sp=(M0.c.swim?SWIM.speed*fast:len>0?RUN.top*Math.min(M0.runK,len*fast)/len:0)*moveScale()*(RACING.on?RACING.k:1);{/* ease into and out of a run instead of starting at full speed */const ka=1-Math.exp(-dt*(len>.15?11:14));game.me!.wx=lerp(game.me!.wx||0,mx*sp,ka);game.me!.wz=lerp(game.me!.wz||0,mz*sp,ka)}let sx=game.me!.wx*dt,sz=game.me!.wz*dt;
  if(game.P.eq==='camera'){if(game.me!.c.camT>1.2){const k=game.touchMode?.4:1;/* gentler on phones */game.me!.yaw-=mx*dt*1.5*k;view.camPitch=clamp(view.camPitch-mz*dt*k,-.55,.5)}sx=sz=0;len=0;game.me!.wx=game.me!.wz=0}// camera out: you stand still; the stick pans and tilts
  // soft shoreline: walking outward slows down over the last stretch of sand, so you glide along the edge instead of hitting a wall
@@ -116,7 +116,8 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
  if(AREA.on){const d=dropped(game.me);if(d)fallHurt(d)}
  // face where you walk
  if(game.mapOpen&&!moving){let dy=Math.PI-game.me!.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));game.me!.yaw+=dy*Math.min(1,dt*8)}
- if(len>.15&&game.P.eq!=='camera'&&!aiming){const ty=Math.atan2(mx,mz);/* only steer while you're pushing: easing to a stop keeps your facing */let dy=ty-game.me!.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));game.me!.yaw+=dy*Math.min(1,dt*14)}
+ const lk=ME.lockF;/* locked on: you face them whichever way you run, standing still and in the air too, until you let go or they're beaten (hamilton) */
+ if((lk||len>.15)&&game.P.eq!=='camera'&&!aiming&&!(lk&&game.mapOpen)){const ty=lk?Math.atan2(lk.pos.x-game.me!.pos.x,lk.pos.z-game.me!.pos.z):Math.atan2(mx,mz);/* only steer while you're pushing: easing to a stop keeps your facing */let dy=ty-game.me!.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));game.me!.yaw+=dy*Math.min(1,dt*14)}
  if(game.me!.cl){const w=Math.atan2(game.me!.wallX!,game.me!.wallZ!);game.me!.yaw+=Math.atan2(Math.sin(w-game.me!.yaw),Math.cos(w-game.me!.yaw))*Math.min(1,dt*12);game.me!.c.climbS=game.me!.wallS}/* chest to the wall */
  game.me!.c.g.position.copy(game.me!.pos);game.me!.c.g.rotation.y=game.me!.yaw;game.me!.c.runner=true;animChar(game.me!.c,dt,moving&&game.me!.jy===0&&!game.me!.cl,len);
  if(game.me!.land>0){game.me!.land-=dt;const k=Math.sin(game.me!.land/.18*Math.PI)*.05;game.me!.c.g.scale.set(1+k,1-k,1+k)}else game.me!.c.g.scale.set(1,1,1);
