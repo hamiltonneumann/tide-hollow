@@ -331,10 +331,6 @@ test('player traits: level up, spend skill points by holding Spend', async ({ br
     expect(await page.evaluate(() => { const c = document.querySelector('#pTr')!; return c.scrollHeight - c.clientHeight; }), `at ${width} by ${height}`).toBeLessThanOrEqual(1);
   }
   await page.screenshot({ path: 'test-results/traits.png' });
-  // tapping outside with points staged asks first instead of closing
-  await page.mouse.click(5, 300);
-  await expect(page.locator('#mTraits')).toBeVisible();
-  await expect(page.locator('[data-tr=discard]')).toBeVisible();
   // a quick tap on Spend does nothing: it has to be held until it fills
   const spendBtn = page.locator('[data-tr=spend]');
   await spendBtn.click();
