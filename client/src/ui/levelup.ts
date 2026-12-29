@@ -77,7 +77,7 @@ export function levelStay(p: number): boolean {
   push = p; if (!on) return false; if (p < .15) { on.free = true; return true; } if (!on.free || on.t < LEAST) return true; end(); return false;
 }
 /** A key while it's up closes it, and does nothing else. */
-addEventListener('keydown', e => { if (!on || !['KeyE', 'Enter', 'Space', 'Escape', 'KeyF'].includes(e.code) || (e.target as Element).closest?.('#lvUp button')) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && on.t >= LEAST) end(); }, true);
+addEventListener('keydown', e => { if (!on || !['KeyE', 'Enter', 'Space', 'Escape'].includes(e.code) || (e.target as Element).closest?.('#lvUp button')) return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && on.t >= LEAST) end(); }, true);
 export function levelUpTick(dt: number): void {
   const m = game.me; if (!m || game.mode !== 'play') { end(); due = null; return; }
   if (on) {

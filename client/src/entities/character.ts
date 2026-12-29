@@ -395,8 +395,7 @@ export function poseChar(c: any,dt: number){const A0=c.arms[0],A1=c.arms[1],L0=c
   if(t>=rc.d){c.react=null;H.rotation.y=0;H.rotation.z=0}}
  c.exprWant=c.show?'grin':c.react?EXPR[c.react.k]:c.emote?EXPR[c.emote.k]:null;applyFace(c);
  if(c.air>=0){c.air+=dt;const ph=Math.min(1,c.air/.66),w=Math.sin(ph*Math.PI);
-  if(c.jst==='roll'){/* a low, tight tumble (Dodge roll) */const q=Math.min(1,c.air/.32),u=Math.sin(q*Math.PI);rx=q*Math.PI*2;L0.rotation.x=L1.rotation.x=-2*u;A0.rotation.x=A1.rotation.x=-1.6*u;c.head.rotation.x=.5*u}
-  else if(c.jst==='flip'){rx=sm(ph)*Math.PI*2;L0.rotation.x=L1.rotation.x=-1.7*w;A0.rotation.x=A1.rotation.x=-1.3*w;A0.rotation.z=-.4*w;A1.rotation.z=.4*w}
+  if(c.jst==='flip'){rx=sm(ph)*Math.PI*2;L0.rotation.x=L1.rotation.x=-1.7*w;A0.rotation.x=A1.rotation.x=-1.3*w;A0.rotation.z=-.4*w;A1.rotation.z=.4*w}
   else if(c.jst==='star'){ry=sm(ph)*Math.PI*2;A0.rotation.z=-2.5*w;A1.rotation.z=2.5*w;A0.rotation.x=A1.rotation.x=0;L0.rotation.z=-.6*w;L1.rotation.z=.6*w;L0.rotation.x=L1.rotation.x=0}
   else{const k=Math.sin(ph*Math.PI*3);L0.rotation.x=(k*1.1-.25)*w;L1.rotation.x=(-k*1.1-.25)*w;A0.rotation.x=-k*1.6*w;A1.rotation.x=k*1.6*w;A0.rotation.z=-.5*w;A1.rotation.z=.5*w;rx=.18*w}}
  const a=c.act;

@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { D, player, arrive, face, step } from './fights';
 import { callTrip, camp, landed, publish } from './sail';
 
-test('Perks: knock down, survive, roll, strike first and find treasure; and leveling up is a moment', async ({ browser }) => {
+test('Perks: knock down, survive, run, strike first and find treasure; and leveling up is a moment', async ({ browser }) => {
   test.setTimeout(900_000);
   const { page, ctx, errors } = await player(browser, 'Perky'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
   // leveling up: a close-up of you with your new level beside you, health back, and a button to the traits. It stays until you tap
@@ -33,14 +33,9 @@ test('Perks: knock down, survive, roll, strike first and find treasure; and leve
   await D(page, (D) => { D.game.me.comboQ = false; }); await page.screenshot({ path: 'test-results/knocked-down.png' });
   await step(page, `return !(D.foes[0].down > 0) && !D.foes[0].c.emote`); // and gets up again
 
-  // Dodge roll: F, once you have it, goes through a blow
-  await D(page, (D) => { D.game.P.tr = {}; D.ME.en = 100; D.ME.stun = 0; }); await page.keyboard.press('KeyF'); expect(await D(page, (D) => D.ME.roll)).toBeLessThanOrEqual(0);
-  await D(page, (D) => { D.game.P.tr = { dex: 5 }; D.game.P.hp = 100; D.ME.stun = 0; D.ME.lunge = null; });
-  await step(page, `const m = D.game.me; D.ME.stun = 0; return !(m.jy > 0) && D.ME.ko <= 0`);
-  const from = await D(page, (D) => [D.game.me.pos.x, D.game.me.pos.z]);
-  expect(await D(page, (D) => { dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', key: 'f' })); const was = D.game.P.hp; D.hurtMe(30, 1, 0); return [D.ME.roll > 0, D.game.P.hp === was]; })).toEqual([true, true]);
-  await page.screenshot({ path: 'test-results/roll.png' }); await step(page, `return D.ME.roll <= 0 && !(D.game.me.jy > 0)`);
-  expect(await D(page, (D, a) => Math.hypot(D.game.me.pos.x - a[0], D.game.me.pos.z - a[1]), from)).toBeGreaterThan(1);
+  // Quick feet: faster with a weapon out, and only then
+  await D(page, (D) => { D.game.P.tr = {}; D.ME.stun = 0; D.game.me.c.act = null; }); const pace = () => D(page, (D) => { D.ME.stun = 0; D.ME.tired = false; D.game.me.c.act = null; return D.moveScale(); }), slow = await pace();
+  await D(page, (D) => { D.game.P.tr = { dex: 5 }; }); expect(await pace() / slow).toBeCloseTo(1.1);
 
   // Second wind: the blow that would knock you out leaves you a quarter of your health, once in a fight
   const blows = await D(page, (D) => { const P = D.game.P; P.tr = { hp: 5 }; P.hpMax = 150; P.hp = 10; D.ME.winded = false; D.hurtMe(50, 1, 0); const a = [P.hp, D.ME.ko > 0]; D.hurtMe(500, 1, 0); return [...a, P.hp, D.ME.ko > 0]; });

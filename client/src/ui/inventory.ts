@@ -39,7 +39,7 @@ import { renderHUD, renderMyBars } from '../net/party';
 import { gp } from '../core/keys';
 import { gW } from '../core/screen';
 import { cv } from '../render/scene';
-import { makeMe, jump, roll } from '../entities/player';
+import { makeMe, jump } from '../entities/player';
 import { startPlacing, cancelPlacing } from '../world/signs';
 import { INAME } from './icons';
 import { combat, healMe } from '../entities/combat';
@@ -208,6 +208,5 @@ export function updateDrops(dt: number){const now=performance.now();dropLightSta
 $('#bBag').onclick=()=>{if(bagDrag.ate){bagDrag.ate=false;return}toggleBag()};
 renderBagIcon();
 $('#bJump').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();jump()});
-$('#bRoll').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();roll()});
 $('#eqChip').onclick=()=>{if(game.mapOpen){closeMap();return}equip(null)};
 $('#bRot').onclick=e=>{e.stopPropagation();rotateBuild()};
