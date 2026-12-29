@@ -67,13 +67,13 @@ const GOODS: Record<'shop' | 'cook' | 'smith', Ware[][]> = {
   cook: [['bread', 'soup', 'pie', 'stew', 'tea', 'roast'].map(dish), ['sushi', 'cake'].map(dish), ['ramen', 'chowder'].map(dish), [dish('feast')]],
   smith: [['sword', 'cutlass', 'katana', 'dual', 'greatsword'], ['dagger'], ['bow'], []].map(l => l.map(ware)),
 };
-/** By rarity: a blacksmith's most upgrades and price of mending, a healer's price and boost, and a mercenary's fee, minutes, health, damage and blade. */
-const SMITH = [[3, 20], [4, 15], [5, 10], [6, 0]], HEALER = [[5, 0], [4, 15], [2, 30], [0, 60]];
+/** By rarity: a blacksmith's price of mending, a healer's price and boost, and a mercenary's fee, minutes, health, damage and blade. */
+const SMITH = [20, 15, 10, 0], HEALER = [[5, 0], [4, 15], [2, 30], [0, 60]];
 const MERC: [number, number, number, number, string][] = [[40, 30, 120, 12, 'sword'], [50, 35, 160, 15, 'katana'], [65, 45, 210, 19, 'greatsword'], [80, 60, 280, 24, 'dual']];
 export function homeWork(t: Trade, r = 0): Work {
   const w = newWork(t);
   if (t === 'shop' || t === 'cook' || t === 'smith') w.wares = GOODS[t].slice(0, r + 1).flat();
-  if (t === 'smith') [w.upMax, w.fix] = SMITH[r];
+  if (t === 'smith') w.fix = SMITH[r];
   if (t === 'heal') [w.fee, w.en] = HEALER[r];
   if (t === 'merc') [w.fee, w.mins, w.hp, w.dmg, w.wk] = MERC[r];
   return w;

@@ -21,7 +21,7 @@ import { dockObj, landing, type Landing } from '../area/landing';
 import { landY, isSwim } from '../world/terrain';
 import { toast } from '../entities/critters';
 import { buildChar, setHeld } from '../entities/character';
-import { RARITY } from '../core/rarity';
+import { BOSS_HP, RARITY, rarityOf, UP_COST, UP_MOST } from '../core/rarity';
 import { tintWeapons } from '../entities/sword';
 import { randomApp, wearOutfit, WEAPON_ACCENT, HAIRS, SKIN, HAIRC, WEAR, WEAR_DEF, OUTFITS, SPECIAL_BLADES, foeFit, foeCols, wearPal, outfitPalOf } from '../entities/appearance';
 import { RACES, raceOf, EYES, OUTFIT_PALS } from '../entities/species';
@@ -733,7 +733,7 @@ const wayList = (): [string, string][] => [['home', 'The player\'s island'], ...
 const priceOf = (w: Work, k: string) => w.wares.find(q => q.k === k)?.p;
 function jobPanel(b: HTMLElement, d: AreaNpc): void {
   b.append(choose('Purpose', JOBS.map(j => [j.k, j.n + ': ' + j.d.toLowerCase()]), d.work?.job || '', v => now1(() => { d.work = v ? newWork(v as Job) : undefined; if (!v) delete d.in; }))); const w = d.work; if (!w) return;
-  const nr = (label: string, k: 'fee' | 'mins' | 'up' | 'upMax' | 'fix' | 'hp' | 'dmg', lo: number, hi: number) => number(label, w[k], lo, hi, v => { w[k] = Math.round(v); changed(); });
+  const nr = (label: string, k: 'fee' | 'mins' | 'upMax' | 'fix' | 'hp' | 'dmg', lo: number, hi: number) => number(label, w[k], lo, hi, v => { w[k] = Math.round(v); changed(); });
   if (w.job === 'shop') {
     warePanel(b, 'Sells', w.wares, [...GOODS, ...keyRows()], k => ({ k, p: fishPrice(k) || findPrice(k) || poleOf(k)?.p || (keyId(k) ? 50 : 25) }));
     b.append(toggle('Buys players\' treasures, gear and fish', buysFinds(w), v => now1(() => { if (v) delete w.finds; else w.finds = false; })));
@@ -741,14 +741,14 @@ function jobPanel(b: HTMLElement, d: AreaNpc): void {
   }
   if (w.job === 'cook') warePanel(b, 'Menu', w.wares, Object.entries(DISHES).map(([k, q]) => [k, q.n]), k => ({ k, p: DISHES[k].p, hp: DISHES[k].hp, en: DISHES[k].en }), true);
   if (w.job === 'heal') b.append(nr('Price to heal (0 = free)', 'fee', 0, 99999));
-  if (w.job === 'smith') { warePanel(b, 'Sells', w.wares, GOODS.filter(([k]) => [...MERC_WK, 'bow'].includes(k)), k => ({ k, p: 60 })); b.append(el('h4', '', 'Repairs'), nr('Price to mend a broken weapon (0 = free)', 'fix', 0, 99999), el('p', '', 'Weapons wear out as players hit things. One that\'s only half worn costs half as much.'), el('h4', '', 'Upgrades'), nr('How many times each weapon can be upgraded', 'upMax', 0, 10)); if (w.upMax) b.append(nr('Price of each upgrade', 'up', 0, 99999), el('p', '', 'Each one adds ' + Math.round(UP_STEP * 100) + '% damage.')); }
+  if (w.job === 'smith') { warePanel(b, 'Sells', w.wares, GOODS.filter(([k]) => [...MERC_WK, 'bow'].includes(k)), k => ({ k, p: 60 })); b.append(el('h4', '', 'Repairs'), nr('Price to mend a broken weapon (0 = free)', 'fix', 0, 99999), el('p', '', 'Weapons wear out as players hit things. One that\'s only half worn costs half as much.'), el('h4', '', 'Upgrades'), nr('How many times each weapon can be upgraded', 'upMax', 0, UP_MOST)); if (w.upMax) b.append(el('p', '', 'Each one adds ' + Math.round(UP_STEP * 100) + '% damage. ' + UP_COST.slice(0, w.upMax).map((c, i) => rarityOf(i + 1).n + ' costs ' + c.coins.toLocaleString() + ' coins and ' + c.gems + ' crystals').join(', ') + '. Legendary weapons only come from bosses.')); }
   if (w.job === 'merc') b.append(nr('Price to hire', 'fee', 0, 99999), choose('Fights with', MERC_WK.map(k => [k, INAME[k] || k]), w.wk, v => now1(() => { w.wk = v; })), nr('Health', 'hp', 10, 5000), nr('Damage each hit', 'dmg', 1, 500), nr('Minutes they stay (0 = until sent home)', 'mins', 0, 240));
 }
 function foePanel(b: HTMLElement, f: AreaFoe): void {
   const isNew = f === S.foe, go = (g: () => void) => { g(); if (!isNew) changed(); Object.assign(S.foe, { ...f, i: S.foe.i }); side(); }, live1 = (g: () => void) => { g(); if (!isNew) syncMarks(); }, ok = () => { if (!isNew) commit(); Object.assign(S.foe, { ...f, i: S.foe.i }); };
   b.append(choose('Type', ENEMIES.map(e => [e.k, e.n + ': ' + e.d.toLowerCase()]), f.k, v => go(() => { const was = isBeast(f.k); f.k = v as AreaFoe['k']; if (isBeast(f.k)) { const { n, rad, hp, xp, coin } = BEASTS[f.k].start; Object.assign(f, { n, rad, hp, xp, coin, dmg: 1, spd: 1, size: 1 }); delete f.lv; } else if (was) Object.assign(f, { n: 1, hp: 60, xp: 15, coin: 6 }); })));
   const own = isBeast(f.k) ? BEASTS[f.k] : null; if (own) b.append(el('p', '', own.tip)); // a body and a way of fighting of its own: no weapon, clothes or kind to choose
-  else b.append(choose('Weapon', [['', 'Better the tougher they are'], ...RARITY.map((q, i) => [String(i), q.n + (i ? ': +' + Math.round(i * UP_STEP * 100) + '% damage' : '')] as [string, string])], f.lv === undefined ? '' : String(f.lv), v => go(() => { if (v) f.lv = +v; else delete f.lv; })), el('p', '', 'Better weapons hit harder, and are left behind less often.'));
+  else b.append(choose('Weapon', [['', 'Better the tougher they are'], ...RARITY.map((q, i) => [String(i), q.n + (i ? ': +' + Math.round(i * UP_STEP * 100) + '% damage' : '')] as [string, string])], f.lv === undefined ? '' : String(f.lv), v => go(() => { if (v) f.lv = +v; else delete f.lv; })), el('p', '', 'Better weapons hit harder, and are left behind less often. Only a boss can leave a Legendary one: a world boss, or one enemy on its own with ' + BOSS_HP + ' health or more.'));
   b.append(el('h4', '', 'How tough'), buttons([['Easy', 35, .6, .85, 8, 3, 1], ['Normal', 60, 1, 1, 15, 6, 1], ['Tough', 140, 1.5, 1.1, 40, 20, 1.2], ['Boss', 600, 1.8, 1, 200, 120, 2]].map(([t, hp, dmg, spd, xp, coin, size]: any) => ({ t, on: f.hp === hp && f.dmg === dmg, fn: () => go(() => Object.assign(f, { hp, dmg, spd, xp, coin, size, ...(t === 'Boss' ? { n: 1 } : {}) })) }))));
   b.append(slider('How many', 1, 8, 1, f.n, v => live1(() => { f.n = v; }), ok)); if (f.n > 1) b.append(slider('Spread out over', 0, 12, .5, f.rad, v => live1(() => { f.rad = v; }), ok, m1));
   const presets = [0, 15, 40, 120, 300, 900, 3600]; b.append(choose('Come back after', [['0', 'Never (once beaten, gone)'], ['15', '15 seconds'], ['40', '40 seconds'], ['120', '2 minutes'], ['300', '5 minutes'], ['900', '15 minutes'], ['3600', '1 hour'], ['x', 'My own time…']], presets.includes(f.rs) ? String(f.rs) : 'x', v => go(() => { f.rs = v === 'x' ? 60 : +v; if (v === 'x') f.rs = 61; }))); if (!presets.includes(f.rs)) b.append(number('Seconds until they\'re back', f.rs, 1, 86400, v => go(() => { f.rs = v; })));
