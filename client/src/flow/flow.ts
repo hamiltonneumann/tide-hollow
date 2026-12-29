@@ -120,6 +120,8 @@ $('#bNew').onclick=()=>{panel('tNew');$<HTMLInputElement>('#iName').value=island
 $('#bDice').onclick=()=>{$<HTMLInputElement>('#iName').value=islandName(Math.random)};
 $('#bJoin').onclick=()=>{panel('tJoin');$('#cErr').textContent='';$<HTMLInputElement>('#iCode').value=''};
 $$('#tcard [data-back]').forEach(b=>b.onclick=cardBack);
+/* a tap outside a card closes it and does nothing else. Not the account card (there's nothing behind it yet), nor while an island is loading */
+$('#title').addEventListener('click',e=>{if($('#tcard').classList.contains('hide')||!$('#tAcct').classList.contains('hide')||(e.target as Element).closest('#tcard,#bMe'))return;e.stopPropagation();e.preventDefault();if(!rowing&&!$<HTMLButtonElement>('#bCreate').disabled)cardBack()},true);
 $<HTMLButtonElement>('#bCreate').onclick=async()=>{const n=$<HTMLInputElement>('#iName').value.trim().slice(0,20)||islandName(Math.random);
  if(!NET.on)return enter(DB.createIsland(n,game.P.id),false);
  const b=$<HTMLButtonElement>('#bCreate');b.disabled=true;b.textContent='Setting sail…';
