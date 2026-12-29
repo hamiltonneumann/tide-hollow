@@ -330,7 +330,7 @@ export function buildHead(a: any,o: {hood?: boolean; hi?: boolean; masked?: bool
   shape.add(mesh(headGeo(R.k,1,sg(R.k==='frog'?64:44),sg(R.k==='frog'?48:32)),headMat(a)));
   const inner=R.inner==='c2'?c2:R.inner==='c1'?c1:R.inner==='pink'?'#f4a7b5':dark(fx.ears,.72);
   if(!o.hood)addEars(shape,R,a.ears|0,{fur:fx.ears,inner,c1,c2});
-  if(R.muzzle&&!o.masked)addSnout(shape,R,a,{muzzle:fx.muzzle,c2,fur:c0});else if(R.k==='chicken')addBeak(shape,a,c2)}
+  if(R.muzzle&&!o.masked)addSnout(shape,R,a,{muzzle:fx.muzzle,c2,fur:c0});else if(R.k==='chicken'&&!o.masked)addBeak(shape,a,c2)}
  const mode=R.k==='human'?'human':R.k==='frog'?'frog':R.k==='rabbit'?'flat':'animal';
  const fg=R.k==='human'?FACEG():headGeo(R.k,1.006,sg(R.k==='frog'?64:48),sg(R.k==='frog'?48:36),Math.PI/2-.9,1.8,.55,1.8);
  const fm=(k: string)=>{const m=new THREE.Mesh(fg,new THREE.MeshToonMaterial({map:faceTex2({eyes:a.eyes|0,mouth:a.mouth|0,mode,kind:k,mad:a.brows==='mad',nose:mode==='flat'?colsOf(a)[2]:'',cheek:R.k==='horse'?'side':undefined}),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));m.renderOrder=2;shape.add(m);return m};

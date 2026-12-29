@@ -13,7 +13,7 @@ import { clamp, lerp } from '../core/util';
 import { game } from '../core/state';
 import { addOutline, charInk, tm, SPH, mesh } from '../render/materials';
 import { HAIR_OLD, fixApp, wearOf, ACCENT_DEF, NINJA_BLACK } from './appearance';
-import { buildHead, faceTex2, patternFx } from './heads';
+import { buildHead, faceTex2, headGeo, headPt, patternFx } from './heads';
 import { raceOf } from './species';
 import { MAPW } from '../ui/map';
 import { sm, V2 } from '../camera/camera';
@@ -97,14 +97,13 @@ export function buildHair(style: any,shape: THREE.Group,hairM: THREE.Material | 
 }
 /** The ninja hood: wraps the whole head, leaving a slit for the eyes (and cross brows), with a headband round it whose
  *  colour shows what a ninja carries (appearance.ts WEAPON_ACCENT). Shells sit just outside the printed face. */
-const SLIT=[1.27,1.72],SLIT_W=.68;
-function ninjaHood(shape: THREE.Group,accent: string){const hm=tm(NINJA_BLACK),K=1.035;
- shape.add(mesh(toyG(K,40,16,0,Math.PI*2,0,SLIT[0]),hm));shape.add(mesh(toyG(K,40,16,0,Math.PI*2,SLIT[1],Math.PI-SLIT[1]),hm));
- shape.add(mesh(toyG(K,32,4,Math.PI/2+SLIT_W,Math.PI*2-SLIT_W*2,SLIT[0]-.01,SLIT[1]-SLIT[0]+.02),hm));/* round the back, beside the eyes */
- const am=tm(accent),th=1.1,cy=Math.cos(th),sy=Math.sin(th),k=1.075,jaw=1-.05*cy,y=sgn(cy,EXY)*TH*k,rx=sgn(sy,EXX)*TW*k*jaw,rz=sgn(sy,EXZ)*TD*k*jaw;
- const band=new THREE.Group();band.position.y=y;band.scale.set(rx,1,rz);const tb=mesh(new THREE.TorusGeometry(1,.075,8,40),am);tb.rotation.x=Math.PI/2;tb.scale.set(1,1,1);band.add(tb);shape.add(band);
- const knot=mesh(SPH,am);knot.scale.set(.07,.06,.05);knot.position.set(0,y,-rz-.02);shape.add(knot);/* tied at the back, two tails fluttering down */
- for(const s of[-1,1]){const tl=mesh(new THREE.BoxGeometry(.07,.26,.025),am);tl.position.set(s*.06,y-.13,-rz-.06);tl.rotation.set(-.45,s*.15,s*.3);shape.add(tl)}}
+function ninjaHood(shape: THREE.Group,accent: string,race: string){const hm=tm(NINJA_BLACK),K=1.05,frog=race==='frog',S0=frog?1.02:race==='human'?1.32:1.27,S1=frog?1.5:race==='human'?1.79:1.72,W=frog?.76:.68;/* round each animal's own head, with the slit where its eyes are */
+ shape.add(mesh(headGeo(race,K,44,16,0,Math.PI*2,0,S0),hm));shape.add(mesh(headGeo(race,K,44,16,0,Math.PI*2,S1,Math.PI-S1),hm));
+ shape.add(mesh(headGeo(race,K,36,5,Math.PI/2+W,Math.PI*2-W*2,S0-.01,S1-S0+.02),hm));/* round the back, beside the eyes */
+ const am=tm(accent),th=S0-.17,pts: THREE.Vector3[]=[];for(let i=0;i<32;i++)pts.push(headPt(race,i/32*Math.PI*2,th,1.06));
+ shape.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,true),64,.034,8,true),am));
+ const b=headPt(race,Math.PI,th,1.08),knot=mesh(SPH,am);knot.scale.set(.07,.06,.05);knot.position.copy(b);shape.add(knot);/* tied at the back, two tails fluttering down */
+ for(const s of[-1,1]){const tl=mesh(new THREE.BoxGeometry(.07,.26,.025),am);tl.position.set(s*.06,b.y-.13,b.z-.04);tl.rotation.set(-.45,s*.15,s*.3);shape.add(tl)}}
 /** The samurai helmet: a ridged bowl in the armour's colour, a flared neck guard round the back and sides, and gold horns. */
 function kabuto(shape: THREE.Group,col: string){const m=tm(col),d=tm('#'+new THREE.Color(col).multiplyScalar(.78).getHexString()),gold=tm('#ffc93c'),g=new THREE.Group();g.position.set(0,.17,-.02);g.rotation.x=-.05;shape.add(g);
  const dome=mesh(new THREE.SphereGeometry(1,24,12,0,Math.PI*2,0,Math.PI/2),m);dome.scale.set(TW*1.13,TH*1.12,TD*1.17);g.add(dome);
@@ -228,7 +227,7 @@ export function buildChar(a: any,name?: string | undefined): any{
  const head=new THREE.Group();head.position.y=.845*h+.345;head.scale.setScalar(.82);/* smaller heads (hamilton), standing on a neck (below) */rig.add(head);
  const hat=wearOf(a,'hat'),hood=hat==='ninja',kab=hat==='kabuto'||hat==='helm',tall=['spiky','quiff','twinbuns','bun','swoop','curly','messy'].includes(a.hair),hd=buildHead(['kasa','cowboy','crown','captain','captainp','bandana','bucket','rainhat','tophat','explorer','sailorcap','headband','laurel','flowers'].includes(hat)&&tall?{...a,hair:'crop'}:a,{hood:hood||kab,masked:hood}),shape=hd.shape;head.add(shape);/* a human with hair, or an animal (heads.ts) */
  {/* the head stands at its old height again, on a neck in the skin or fur colour that rises from the shirt (top at .75) well up into the head, so it shows between the two with no gap around it (hamilton) */const bg=(shape.children[0] as THREE.Mesh).geometry;bg.computeBoundingBox();const hb=head.position.y+bg.boundingBox!.min.y*head.scale.y,y0=.71,y1=(hb+.07)/h,nk=mesh(new THREE.CylinderGeometry(.088,.1,y1-y0,14),handM);nk.position.y=(y0+y1)/2;nk.castShadow=false;nk.userData.isNeck=true;lower.add(nk)}
- if(hood)ninjaHood(shape,a.accC||ACCENT_DEF);/* the hood covers the hair and ears */
+ if(hood)ninjaHood(shape,a.accC||ACCENT_DEF,raceOf(a.race).k);/* the hood covers the hair and ears */
  if(hat==='kabuto')kabuto(shape,a.topC);if(hat==='helm')helm(shape,a.topC,TW,TH,TD);if(hat==='crown')crown(shape,TH);if(hat==='cowboy')cowboyHat(shape,a.topC,TH);if(hat==='kasa')kasa(shape);if(hat==='captain'||hat==='captainp')captainHat(shape,a.topC,TH);if(hat==='bucket')bucketHat(shape,a.topC,TH);if(hat==='rainhat')rainHat(shape,a.topC,TH);if(hat==='bandana')bandana(shape,a.race||'human',a.topC);if(hat==='captainp'||hat==='bandana'||hat==='patch')eyePatch(shape,a.race||'human');
  {const R=a.race||'human';if(hat==='tophat')topHat(shape,a.topC,TH);if(hat==='explorer')explorerHat(shape,a.topC,TH);if(hat==='sailorcap')sailorCap(shape,a.topC,TH);if(hat==='headband')headband(shape,R,'#e8424e');if(hat==='laurel')laurel(shape,R);if(hat==='flowers')flowerCrown(shape,R)}
  const fm=hd.fm,face=fm('n'),grinF=fm('grin');grinF.visible=false;
