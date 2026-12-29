@@ -6,6 +6,12 @@ const CELL = 8, FEW = 150; let list: any[] = [], count = -1, at = 0;
 const files = new Map<number, any[]>(), key = (i: number, j: number) => i * 4096 + j, NONE: any[] = [];
 /** Everything solid whose edge or crown comes within about 1.5 m of the spot, and some that's a little further off. */
 export function solidsNear(x: number, z: number): any[] {
+  if (rocks.length && game.island && !game.indoor) { const r = rocks.filter(o => Math.abs(o.x - x) < 3 && Math.abs(o.z - z) < 3); if (r.length) return [...solids(x, z), ...r]; }
+  return solids(x, z);
+}
+/** Rocks that lie about on an island (flora/paint.ts). They're only in the way of feet: building, planting or painting there clears them. */
+export const rocks: { x: number; z: number; r: number }[] = [];
+function solids(x: number, z: number): any[] {
   const all = game.colliders; if (all.length < FEW) return all;
   const t = performance.now();
   if (all !== list || all.length !== count || t - at > 400) { // looked over again now and then, for anything that moved
