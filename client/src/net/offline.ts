@@ -10,6 +10,7 @@ import { isFlag } from '../core/flag';
 import { NET } from './room';
 import { tidyWins } from '../core/unlocks';
 import { folkAct, folkDay, mayBuild, moveIntoShops, shopLook, shopOwner } from '../core/villagers';
+import { homeLook } from '../core/homelooks';
 import { myId, onWorld, roles, nameOfId, roleOf, npcInfo, isAdminMe, isPublic } from '../town/roles';
 
 /* ---------- offline demo: plays the server's part, with the test friends voting ---------- */
@@ -20,7 +21,8 @@ export function localSrv(o: any){if(!game.island)return;const me_=myId(),bc=(m: 
   const r=folkAct(h,o,{pid:me_,islander:isIslander(),admin:isAdminMe(),now,hall:!!game.hall,isle:game.island.code});if(!r)return;if(!r.all)game.civic.folk=h.folk;if(r.all)bc(r.all);if(r.me)bc(r.me);if(r.home)civic();setTimeout(saveLocalCivic,80);return}
  if(o.t==='room'){bc({t:'room',id:me_,h:o.h});return}
  if(o.t==='wins'){bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,wins:tidyWins([...(game.civic.wins||[]),...(o.k||[])])});setTimeout(saveLocalCivic,80);return}
- if(o.t==='npc_home'&&o.op!=='lift'&&(o.npc==='thomas'||isPublic(o.npc)&&!!game.civic.th?roleOf(me_)==='mayor':isIslander()&&mayBuild(game.civic.folk,o.npc,game.civic.npc))&&npcInfo(o.npc)&&!(game.civic.npc||{})[o.npc]){const npc: Record<string, any>={...(game.civic.npc||{}),[o.npc]:{x:Math.round(o.x),z:Math.round(o.z),rot:o.rot||0,...(shopOwner(o.npc)?{v:shopLook(o.v)}:{})}};moveIntoShops({folk:game.civic.folk,npc});bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,npc});setTimeout(saveLocalCivic,80);return}
+ if(o.t==='npc_home'&&o.op==='look'){const h=(game.civic.npc||{})[o.npc];if(h&&isAdminMe()&&!shopOwner(o.npc)&&!isPublic(o.npc)){bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,npc:{...game.civic.npc,[o.npc]:{...h,v:homeLook(o.v)}}});setTimeout(saveLocalCivic,80)}return}
+ if(o.t==='npc_home'&&o.op!=='lift'&&(o.npc==='thomas'||isPublic(o.npc)&&!!game.civic.th?roleOf(me_)==='mayor':isIslander()&&mayBuild(game.civic.folk,o.npc,game.civic.npc))&&npcInfo(o.npc)&&!(game.civic.npc||{})[o.npc]){const npc: Record<string, any>={...(game.civic.npc||{}),[o.npc]:{x:Math.round(o.x),z:Math.round(o.z),rot:o.rot||0,...(shopOwner(o.npc)?{v:shopLook(o.v)}:isPublic(o.npc)?{}:{v:homeLook(o.v)})}};moveIntoShops({folk:game.civic.folk,npc});bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,npc});setTimeout(saveLocalCivic,80);return}
  if(o.t==='npc_home'&&o.op==='lift'&&roleOf(me_)==='mayor'&&(game.civic.npc||{})[o.npc]){const n={...game.civic.npc};delete n[o.npc];bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,npc:n});setTimeout(saveLocalCivic,80);return}
  if(o.t==='townhall'&&o.op==='lift'){if(roleOf(me_)==='mayor'&&game.civic.th)bc({t:'civic',th:null,thReady:true});setTimeout(saveLocalCivic,80);return}
  if(o.t==='flag'){if(isIslander()&&isFlag(o.flag))bc({t:'flag',flag:o.flag,by:me_});return}
@@ -34,8 +36,8 @@ export function localSrv(o: any){if(!game.island)return;const me_=myId(),bc=(m: 
   N.push({id:o.id,by:me_,name:game.P.username||'You',text,c:Math.max(0,Math.min(4,o.c|0)),at:Date.now()})}else{const i=N.findIndex((n)=>n.id===o.id);if(i<0)return;N.splice(i,1)}bc({t:'notes',notes:N});return}
  if(o.t==='path'||o.t==='ground'||o.t==='tree'){}/* already drawn locally */
  if((o.t==='thomas_house'&&roleOf(me_)==='mayor')||(o.t==='house_take'&&isIslander())){const m=pub(me_);if(!m.house)bc({t:'member',...m,ready:true})}
- if(o.t==='house'){const m=pub(me_);if(m.ready&&!m.house)bc({t:'member',...m,ready:false,house:{x:o.x,z:o.z,rot:o.rot||0}})}
- if(o.t==='house_style'){const m=pub(me_);if(m.house)bc({t:'member',...m,style:{roof:o.roof,wall:o.wall,mail:o.mail}})}
+ if(o.t==='house'){const m=pub(me_);if(m.ready&&!m.house)bc({t:'member',...m,ready:false,house:{x:o.x,z:o.z,rot:o.rot||0},style:{...m.style,k:homeLook(o.v)}})}
+ if(o.t==='house_style'){const m=pub(me_);if(m.house)bc({t:'member',...m,style:{roof:o.roof,wall:o.wall,mail:o.mail,k:homeLook(o.k)}})}
  if(o.t!=='hall')return;const H=game.hall,admin=isAdminMe();
  if(o.op==='call'){if(admin&&!H)bc({t:'hall',op:'call',by:me_,name:game.P.username,role:roleOf(me_),seats:game.party.filter(p=>!p.you).map(p=>p.id)});return}
  if(!H)return;

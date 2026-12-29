@@ -1,4 +1,5 @@
 // Shapes of the game's shared state (see core/state.ts). Types only: nothing here exists at run time.
+import type { HomeLook } from './homelooks';
 import type * as THREE from 'three';
 import type { Villager, Trade, ShopLook } from './villagers';
 import type { Stock } from './trade';
@@ -56,6 +57,8 @@ export interface Kit {
   /** Whose shop you're carrying, and the look you last picked for one. */
   shopFor?: string | null;
   shopV?: string | null;
+  /** The styles you picked for villagers' houses, for when one is moved. */
+  homeV?: Record<string, string> | null;
   inv?: (string | null)[];
   pack?: string | null;
   packInv?: (string | null)[] | null;
@@ -330,6 +333,8 @@ export interface Building {
   shop?: string;
   trade?: Trade;
   v?: ShopLook;
+  /** Thomas's or a villager's house: its style. */
+  look?: HomeLook;
   /** How far in front of its middle you come out, and what to tidy away then. */
   out?: number;
   left?: () => void;
