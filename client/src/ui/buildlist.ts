@@ -58,7 +58,9 @@ function sync(): void {
   root.toggle('permit', !!k); root.toggle('listing', on); box.classList.toggle('hide', !on); btn.classList.toggle('hide', !k || on || game.paused); if (!k) return;
   if (!on) { const t = game.pick ? things().find(q => q.k === game.pick) : null, pic = t ? t.pic : ICON[k]; if (btn.dataset.k !== k + game.pick) { btn.dataset.k = k + game.pick; btn.innerHTML = pic; } return; }
   const list = things(), q = list.find(t => t.k === about), html = list.map(t => `<button class="dtile${t.k === (about || game.pick) ? ' on' : ''}${t.lock ? ' shut' : ''}" type="button" data-build="${esc(t.k)}"><i${t.lock ? ' role="img" aria-label="Locked"' : ''}>${t.lock ? PADLOCK : t.pic}</i><b>${esc(t.name).replace('lestone', 'le&shy;stone')}</b></button>`).join('');
-  const say = q?.lock ? `<b>${esc(q.name)}</b> needs ` + q.lock.map(a => `<span class="${a.ok ? 'ok' : ''}">${a.ok ? '✓ ' : ''}${esc(a.t)}</span>`).join(' ') : 'Pick what to build, then place it.';
+  const asks = (t: Thing): string => `<b>${esc(t.name)}</b> needs ` + t.lock!.map(a => `<span class="${a.ok ? 'ok' : ''}">${a.ok ? '✓ ' : ''}${esc(a.t)}</span>`).join(' ');
+  // room for the longest it can say, so the list under it holds still (see ui/room.ts; these have little pills in them)
+  const say = `<div class="now">${q?.lock ? asks(q) : 'Pick what to build, then place it.'}</div>` + list.filter(t => t.lock).map(t => `<div aria-hidden="true">${asks(t)}</div>`).join('');
   if (shown === html + say) return; shown = html + say; $('#bbTitle').textContent = PAPERS[k]; $('#bbPic').innerHTML = ICON[k]; $('#bbSay').innerHTML = say; $('#bbGrid').innerHTML = html;
 }
 /** Every frame: keeps up with what's in your hand, and a few times a second with what the island has. */

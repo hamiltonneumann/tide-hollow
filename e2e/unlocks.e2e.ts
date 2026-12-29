@@ -12,7 +12,7 @@ async function island(browser: Browser) {
   await D(page, (D) => { const P = D.game.P; P.gotKit = P.metThomas = true; P.inv = P.inv.map(() => null); });
   await send({ t: 'thomas_th' }); await send({ t: 'townhall', x: -8, z: -8 }); await expect.poll(() => D(page, (D) => !!D.game.townhall)).toBe(true);
   const open = () => takeOut(page, 'pcons'), close = () => page.keyboard.press('KeyQ');
-  const cons = page.locator('#buildBox'), needs = cons.locator('#bbSay'), pick = (k: string) => pickIt(page, k);
+  const cons = page.locator('#buildBox'), needs = cons.locator('#bbSay .now'), pick = (k: string) => pickIt(page, k);
   return { page, ctx, errors, send, shot, open, close, cons, needs, pick };
 }
 
