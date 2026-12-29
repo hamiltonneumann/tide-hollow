@@ -16,6 +16,7 @@ import { packProps } from './packprops';
 import { pirateProps } from './pirateprops';
 import { fishingProps } from './fishingprops';
 import { shopProps } from './shopprops';
+import { raceProps } from './raceprops';
 import { nightMat, GLASS, LAMPLIGHT, peel, isWall } from '../render/night';
 import type { AreaObj } from './doc';
 
@@ -164,7 +165,7 @@ let ready = false;
 export function catalogue(): Record<string, Prop> {
   if (ready) return PROPS; ready = true;
   const kit = { shade, cone, lump, sphere, row, lit, flames, flicker, sway, tiled };
-  Object.assign(PROPS, packProps(kit), pirateProps(kit), fishingProps(kit), shopProps(kit));
+  Object.assign(PROPS, packProps(kit), pirateProps(kit), fishingProps(kit), shopProps(kit), raceProps());
   for (const [k, cat] of [['bridge', 'build'], ['fountain', 'town'], ['lamp', 'light']] as [string, Cat][]) PROPS['o_' + k] = { n: OBJS[k].name, cat, c: OBJS[k].c, how: 'obj' };
   for (const [k, f] of Object.entries(FURN) as [string, any][]) {
     PROPS['f_' + k] = { n: f.name, cat: 'home', c: ['armchair', 'banner', 'teacup', 'doormat'].includes(k) ? '#e8705b' : undefined, cols: f.foot,
