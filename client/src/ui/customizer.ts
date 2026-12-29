@@ -7,7 +7,10 @@ import * as THREE from 'three';
 import { game } from '../core/state';
 import { buildChar, animChar } from '../entities/character';
 import { addOutline, OL } from '../render/materials';
-import { CLOTHS, COATS, COAT0, RODS, SHOVELS, unlockedIds, type Reward } from '../core/bankrewards';
+import { ALL_STRIPES, stripeHow, stripeOf } from '../core/stripes';
+import { haveStripe } from '../save/stripes';
+import { PADLOCK } from './icons';
+import { COATS, COAT0, RODS, SHOVELS, unlockedIds, type Reward } from '../core/bankrewards';
 import { itemMesh } from '../entities/character';
 import { closet, fixApp, HAIRS, SKIN, HAIRC, WEAR_DEF, WEAR, wearOf, randomApp, outfitPalOf, wearPal } from '../entities/appearance';
 import { RACES, raceOf, EYES, OUTFIT_PALS, OUTFIT_START, BODY_START, HEIGHT } from '../entities/species';
@@ -161,11 +164,14 @@ function tabs(): Tab[]{const human=raceOf(game.A!.race).k==='human';
  if(side==='outfit')return[{k:'shirt',n:'Tops',icon:'shirt'},{k:'pants',n:'Bottoms',icon:'pants'},{k:'shoes',n:'Shoes',icon:'shoes'},{k:'hat',n:'Hats',icon:'hat'},{k:'ocol',n:'Colours',icon:'palette'},...(mine('shovel').length+mine('pole').length?[{k:'tools',n:'Tools',icon:'tools'}]:[])];
  return[{k:'race',n:'Body',icon:'body'},human?{k:'hair',n:'Hair',icon:'hair'}:{k:'ears',n:raceOf(game.A!.race).k==='chicken'?'Comb':'Ears',icon:'ears'},{k:'eyes',n:'Eyes',icon:'eyes'},{k:'mouth',n:human?'Mouth':'Nose & mouth',icon:'mouth'},
   ...(human?[]:[{k:'pattern',n:'Pattern',icon:'pattern'}]),{k:'pal',n:'Palette',icon:'palette'}]}
-const strip=(p: string[],on: boolean,attrs: string)=>`<button class="pal3 ${on?'on':''}" ${attrs}>${p.map(c=>`<i style="background:${c}"></i>`).join('')}</button>`;
+const strip=(p: string[],on: boolean,attrs: string,more='')=>`<button class="pal3 ${on?'on':''}" ${attrs}>${p.map(c=>`<i style="background:${c}"></i>`).join('')}${more}</button>`;
+/** The colour stripes you've unlocked, newest marked, and then the ones you haven't: greyed out, and a tap says how to get them. A new player only sees what's theirs. */
+function stripes(){const A=game.A!,own=ALL_STRIPES.filter(haveStripe);return own.map(id=>{const{n,c}=stripeOf(id)!;return strip(c,A.topC===c[0]&&A.botC===c[1]&&A.shoeC===c[2],`data-k="bpal" data-v="${id}" aria-label="${n}"`,game.P.wNew.includes('bpal:'+id)?'<b class="nb"></b>':'')}).join('')+
+ (cFirst?'':ALL_STRIPES.filter(id=>!own.includes(id)).map(id=>{const{n,c}=stripeOf(id)!;return strip(c,false,`data-how="${id}" data-lock aria-label="${n}, locked. ${stripeHow(id)}"`,`<b class="plk">${PADLOCK}</b>`)}).join(''))}
 const cell=(img: string,label: string,on: boolean,k: string,v: string|number)=>`<button class="ccell ${on?'on':''}" data-k="${k}" data-v="${v}" aria-label="${esc(label)}"><i class="cpic"><img alt="" ${img}></i><span>${esc(label)}</span></button>`;
 function renderCustom(){const A=game.A!,R=raceOf(A.race),T=tabs();if(game.cTab>=T.length)game.cTab=0;const tab=T[game.cTab];
  $('#cmBody').classList.toggle('on',side==='body');$('#cmOutfit').classList.toggle('on',side==='outfit');
- $('#ctabs').innerHTML=T.map((t,i)=>`<button class="ctab ${i===game.cTab?'on':''}" data-tab="${i}" aria-label="${t.n}" title="${t.n}">${IC[t.icon]}${t.k in WEAR&&side==='outfit'&&game.P.wNew.some(w=>w.startsWith(t.k+':'))?'<i class="nb"></i>':''}</button>`).join('');
+ $('#ctabs').innerHTML=T.map((t,i)=>`<button class="ctab ${i===game.cTab?'on':''}" data-tab="${i}" aria-label="${t.n}" title="${t.n}">${IC[t.icon]}${side==='outfit'&&(t.k in WEAR||t.k==='ocol')&&game.P.wNew.some(w=>w.startsWith((t.k==='ocol'?'bpal':t.k)+':'))?'<i class="nb"></i>':''}</button>`).join('');
  $('#cname').textContent=tab.n;let h='';const set=(k: string,i: number)=>({...A,[k]:i});
  if(tab.k==='race')h=`<div class="cgrid g5">${RACES.map(r=>cell(lazyPic({...A,race:r.k,ears:0,pattern:0,pal:0},'cell'),r.n,A.race===r.k,'race',r.k)).join('')}</div>`;
  else if(tab.k==='ears')h=`<div class="cgrid g3">${R.ears.map((n,i)=>cell(lazyPic(set('ears',i),'cell'),n,A.ears===i,'ears',i)).join('')}</div>`;
@@ -176,7 +182,7 @@ function renderCustom(){const A=game.A!,R=raceOf(A.race),T=tabs();if(game.cTab>=
  else if(tab.k==='pal'){if(R.k==='human')h=`<div class="crow"><span>Skin tone</span><div class="sws">${SKIN.map(c=>`<button class="sw ${A.skin===c?'on':''}" style="background:${c}" data-k="skin" data-v="${c}" aria-label="Skin tone ${c}"></button>`).join('')}</div></div>`+
    `<div class="crow"><span>Hair colour</span><div class="sws">${[...HAIRC,...COATS.filter(c=>mine('coat').includes(c.id)).map(c=>c.hair)].map(c=>`<button class="sw ${A.hairC===c?'on':''}" style="background:${c}" data-k="hairC" data-v="${c}" aria-label="Hair colour ${c}"></button>`).join('')}</div></div>`;
   else h=`<div class="pals">${R.pals.slice(0,BODY_START).map((p,i)=>strip(p,A.pal===i,`data-k="pal" data-v="${i}" aria-label="Palette ${i+1}"`)).join('')}${COATS.map((c,i)=>mine('coat').includes(c.id)?strip(c.c,A.pal===COAT0+i,`data-k="pal" data-v="${COAT0+i}" aria-label="${c.n}"`):'').join('')}</div>`}
- else if(tab.k==='ocol'){const cur=outfitPalOf(A);h=`<div class="pals">${OUTFIT_PALS.slice(0,OUTFIT_START).map((p,i)=>strip(p,cur===i,`data-k="opal" data-v="${i}" aria-label="Outfit colours ${i+1}"`)).join('')}${mine('cloth').map(id=>{const{n,c}=CLOTHS[id];return strip(c,A.topC===c[0]&&A.botC===c[1]&&A.shoeC===c[2],`data-k="bpal" data-v="${id}" aria-label="${n}"`)}).join('')}</div>`}
+ else if(tab.k==='ocol'){const cur=outfitPalOf(A);h=`<div class="pals">${OUTFIT_PALS.slice(0,OUTFIT_START).map((p,i)=>strip(p,cur===i,`data-k="opal" data-v="${i}" aria-label="Outfit colours ${i+1}"`)).join('')}${stripes()}</div>`}
  else if(tab.k==='tools')h=(['shovel','pole'] as const).filter(k=>mine(k).length).map(k=>{const f=k==='shovel'?'shovel':'rod',L: Record<string,{n: string}>=k==='shovel'?SHOVELS:RODS;return`<div class="cgrid g4">${['',...mine(k)].map(id=>cell(lazyReward(A,{kind:k,id}),id?L[id].n:k==='shovel'?'Plain shovel':'Plain pole',(A[f]||'')===id,f,id)).join('')}</div>`}).join('')
  else{const k=tab.k,own=closet(game.P,k).filter(o=>WEAR[k][o]),cur=wearOf(A,k);
   h=`<div class="cgrid g4">${own.map(o=>`<button class="ccell wc ${cur===o?'on':''}" data-k="${k}" data-v="${o}" aria-label="${WEAR[k][o]}"><i class="cpic"><img alt="" ${lazyWear(A,k,o)}></i><span>${WEAR[k][o]}</span>${game.P.wNew.includes(k+':'+o)?'<i class="nb"></i>':''}</button>`).join('')}</div>`}
@@ -200,9 +206,10 @@ $('#crows').addEventListener('scroll',bar,{passive:true});addEventListener('resi
 $('#ctabs').addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('[data-tab]');if(b){game.cTab=+b.dataset.tab!;tapSound();renderCustom()}});
 const goSide=(s: 'body'|'outfit')=>{if(side===s)return;side=s;game.cTab=0;tapSound();renderCustom()};
 $('#cmBody').onclick=()=>goSide('body');$('#cmOutfit').onclick=()=>goSide('outfit');
-$('#crows').addEventListener('click',e=>{const b=(e.target as Element).closest<HTMLElement>('[data-k][data-v]');if(!b)return;const A=game.A!,k=b.dataset.k!,v=b.dataset.v!;
+$('#crows').addEventListener('click',e=>{const how=(e.target as Element).closest<HTMLElement>('[data-how]')?.dataset.how;if(how){tapSound();toast(stripeOf(how)!.n+': '+stripeHow(how).replace(/^./,q=>q.toLowerCase()));return}
+ const b=(e.target as Element).closest<HTMLElement>('[data-k][data-v]');if(!b)return;const A=game.A!,k=b.dataset.k!,v=b.dataset.v!;
  if(k==='race'){if(A.race===v)return;A.race=v;A.ears=0;A.pattern=0;A.pal=0}/* a new animal starts from its first ears, pattern and palette */
- else if(k==='opal')wearPal(A,+v);else if(k==='bpal')[A.topC,A.botC,A.shoeC]=CLOTHS[v].c;
+ else if(k==='opal')wearPal(A,+v);else if(k==='bpal')[A.topC,A.botC,A.shoeC]=stripeOf(v)!.c;
  else if(['ears','eyes','mouth','pattern','pal'].includes(k))A[k]=+v;else A[k]=v;
  {const j=game.P.wNew.indexOf(k+':'+v);if(j>=0){game.P.wNew.splice(j,1);store.set('th_player',game.P);renderHUD()}}
  tapSound();applyA();const st=$('#crows').scrollTop;renderCustom();$('#crows').scrollTop=st;bar()});

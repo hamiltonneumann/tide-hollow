@@ -120,6 +120,8 @@ export interface Profile extends Kit {
   kitCode?: string | null;
   /** Rewards unlocked at the bank, on all your islands (core/bankrewards.ts). */
   won?: string[];
+  /** Color stripes bought or won from a boss, on all your islands (core/stripes.ts). */
+  stripes?: string[];
   set: { sound: boolean; keepBag: boolean; [k: string]: any };
   friends?: any[];
   /** Removed when the profile loads (old saves had it). */
