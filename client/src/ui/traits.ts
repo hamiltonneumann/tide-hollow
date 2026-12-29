@@ -1,7 +1,7 @@
 // Player traits: Health, Strength, Dexterity, Accuracy and Luck, raised with skill points (one per level gained). Five cards in a
 // window of their own (hamilton 2026-12-27), opened from the passport and from the level-up moment. + and - on each card stage
 // points, tapping a card shows what it gives you and what it will earn you along the bottom, and holding the Spend button down
-// until it fills spends them for good. Closing with points staged asks first. Every fifth point unlocks a perk (core/perks.ts).
+// until it fills spends them for good. Until then nothing is spent, so closing with points staged just puts them back. Every fifth point unlocks a perk (core/perks.ts).
 import { game } from '../core/state';
 import { classOf } from '../core/classes';
 import { $ } from '../core/util';
@@ -51,7 +51,7 @@ const PERK_PIC: Record<string,string>={hp:'<svg viewBox="0 0 32 32" stroke="#3a2
  luck:'<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" fill="none"><path d="M9 6h14l5 7-12 14L4 13z" fill="#6bd968"/><path d="M4 13h24M12 13l4 14 4-14-4-7z"/></svg>'};
 const stage: Record<string,number>={};
 const staged=()=>TRAITS.reduce((s,t)=>s+(stage[t.k]|0),0);
-let mode: 'edit'|'guard'='edit',open=false,sel='hp';
+let sel='hp';
 const sign=(d: string)=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/></svg>`,MINUS=sign('M6 12h12'),PLUS=sign('M6 12h12M12 6v12');
 const GIFT='<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M6 15h20v12H6z" fill="#ff8fa8"/><path d="M4 10h24v6H4z" fill="#ff5d6c"/><path d="M16 10v17" stroke="#ffd84a" stroke-width="4"/><path d="M16 10c-7 0-8-6-4-6 3 0 4 6 4 6s1-6 4-6c4 0 3 6-4 6z" fill="#ffd84a"/></svg>';
 const pts=(n: number)=>`${n} point${n===1?'':'s'}`;
@@ -70,10 +70,10 @@ const stripRoom=()=>TRAITS.map(t=>{const p=perkOf(t.k),b=clsBonus(t.k),em=b?`<em
 function strip(){const t=TRAITS.find(q=>q.k===sel)!,v=tr(t.k),s=stage[t.k]|0,p=perkOf(t.k),r=rankAt(v+s),nx=nextPerk(v+s),b=clsBonus(t.k);
  return`<div class="trHave trL"><small>${s?`With ${pts(s)} more`:'You have'}</small><b>${t.now(v+s,s)}</b>${r?`<p class="${r>rankAt(v)?'new':''}">${PERK_PIC[t.k]}<span><b>${p.n}${r>1?' '+r:''}:</b> ${p.d[r-1]}</span></p>`:''}${b?`<em>+${b} from your ${classOf(game.P.cls)!.name} class</em>`:''}</div>`+
   `<div class="trNext trR"><small>Next point</small><b>${t.now(v+s+1,s+1)}</b>${nx?`<p>${PERK_PIC[t.k]}<span><b>${nx.rank>1?`${p.n} ${nx.rank}`:p.n} at ${nx.at}:</b> ${p.d[nx.rank-1]}</span></p>`:''}</div>`}
-function render(){const el=$('#pTr'),n=staged(),free=spFree()-n,P=game.P,xp=Math.max(0,Math.min(100,P.xp/need(P.level)*100)),go=mode==='guard',most=String(Math.max(1,P.level-1)).replace(/\d/g,'0');/* as wide as all your points would be */
+function render(){const el=$('#pTr'),n=staged(),free=spFree()-n,P=game.P,xp=Math.max(0,Math.min(100,P.xp/need(P.level)*100)),most=String(Math.max(1,P.level-1)).replace(/\d/g,'0');/* as wide as all your points would be */
  el.innerHTML=`<div class="trHead"><img alt="" src="${headPic(P.app)}"><h2>Level ${shownLv(P.level)}</h2><span class="trXp" role="img" aria-label="${Math.floor(xp)}% of the way to the next level"><i style="width:${xp}%"></i></span><button class="trRw" type="button" data-tr="rewards">${GIFT}<span>Rewards</span>${rewardsNew()?'<i class="nb"></i>':''}</button><span class="trLeft room${free>0?'':' none'}"><span><b>${free}</b> ${free===1?'point':'points'} left</span>${roomFor([most+' points left'])}</span></div>`+
   `<div class="trCards">${TRAITS.map(t=>cardOf(t,free)).join('')}</div>`+
-  `<div class="trFoot">${stripRoom()}${strip()}<div class="trDo"><button class="btn ${go?'trGo':'sun'} trHold" type="button" data-tr="spend" ${n?'':'disabled'} aria-label="Hold to spend ${pts(n)}"><span class="room"><span>${n?'Hold to spend '+n:'Spend'}</span>${roomFor(['Hold to spend '+most])}</span></button><button class="btn ghost" type="button" data-tr="${go?'discard':'back'}">${go?'Discard':'Back'}</button></div></div>`;
+  `<div class="trFoot">${stripRoom()}${strip()}<div class="trDo"><button class="btn sun trHold" type="button" data-tr="spend" ${n?'':'disabled'} aria-label="Hold to spend ${pts(n)}"><span class="room"><span>Hold to spend${n?' '+n:''}</span>${roomFor(['Hold to spend '+most])}</span></button><button class="btn ghost" type="button" data-tr="back">Back</button></div></div>`;
  holdStop();renderTraitDot()}
 /* Hold to confirm: the Spend button fills left to right while it's held, and spends when full. Letting go early (or
    sliding off it) empties it again. Space or Enter held down works the same on a keyboard. */
@@ -83,14 +83,14 @@ function holdStart(b: HTMLElement){holdStop();holdB=b;holdT0=performance.now();b
  holdTimer=window.setTimeout(()=>{const ok=!!holdB&&holdB.isConnected;holdB=null;holdKey='';if(ok)spend()},HOLD_MS)}
 /** The new-points dot on the Player traits button (the HUD's passport card gets one in renderHUD). */
 export function renderTraitDot(){const b=$('#pTraits');if(!b)return;let d=b.querySelector('.nb');const on=spFree()>0||rewardsNew();if(on&&!d){d=document.createElement('i');d.className='nb';b.append(d)}else if(!on&&d)d.remove()}
-function show(on: boolean){open=on;mode='edit';for(const k in stage)stage[k]=0;if(on){render();openModal('mTraits')}}
+function show(on: boolean){for(const k in stage)stage[k]=0;if(on){render();openModal('mTraits')}}
 /** The traits window, over whatever was open. */
 export function openTraits(){if(game.mode==='play')show(true)}
 /** Back where it came from: your passport. */
 function leave(){show(false);closeModals();openMine()}
 function spend(){const n=staged();if(!n)return;if(n>spFree()){toast('Not enough points');return}const P=game.P;P.tr=P.tr||{};let addHP=0;
  for(const t of TRAITS){const s=stage[t.k]|0;if(s){P.tr[t.k]=spentOn(t.k)+s;if(t.k==='hp')addHP+=s*HP_PER}stage[t.k]=0}
- const was=P.hpMax||100;P.hpMax=hpMaxOf();P.hp=Math.min(P.hpMax,(P.hp??was)+addHP);save('traits',true);renderHUD();tapSound();toast(n===1?'Point spent':n+' points spent');mode='edit';render();burst()}
+ const was=P.hpMax||100;P.hpMax=hpMaxOf();P.hp=Math.min(P.hpMax,(P.hp??was)+addHP);save('traits',true);renderHUD();tapSound();toast(n===1?'Point spent':n+' points spent');render();burst()}
 /** Burst & Shine (hamilton): the window flashes white, a shine sweeps across in 0.33 s and 14 sparks fly out. */
 export function burst(){const card=document.querySelector<HTMLElement>('.modal:not(.hide) .card.pass');if(!card)return;card.classList.remove('burst');void card.offsetWidth;card.classList.add('burst');setTimeout(()=>card.classList.remove('burst'),700);
  const r=card.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;for(let i=0;i<14;i++){const sp=document.createElement('i');sp.className='pspark';const a=i/14*Math.PI*2+Math.random()*.3,d=Math.min(r.width,r.height)*.45+Math.random()*90;
@@ -99,8 +99,8 @@ $('#pTraits').addEventListener('click',()=>openTraits());
 $('#pTr').addEventListener('click',e=>{const t=e.target as Element,card=t.closest<HTMLElement>('[data-card]'),b=t.closest<HTMLButtonElement>('button');
  if(card){const k=card.dataset.card!,was=sel;sel=k;/* any tap on a card picks it, so the bottom always shows the one you're changing */
   if(b&&!b.disabled&&b.dataset.add&&spFree()-staged()>0)stage[k]=(stage[k]|0)+1;else if(b&&!b.disabled&&b.dataset.sub)stage[k]=Math.max(0,(stage[k]|0)-1);else if(was===k)return;
-  tapSound();mode='edit';render();return}
- if(!b||b.disabled)return;const a=b.dataset.tr;if(a==='back'){if(staged()){mode='guard';render()}else leave()}else if(a==='discard')leave();else if(a==='rewards'){if(staged()){mode='guard';render()}else{show(false);openRewards()}}});
+  tapSound();render();return}
+ if(!b||b.disabled)return;const a=b.dataset.tr;if(a==='back')leave();else if(a==='rewards'){show(false);openRewards()}});
 const holdBtn=(e: Event)=>{const b=(e.target as Element).closest<HTMLButtonElement>('[data-tr=spend]');return b&&!b.disabled?b:null};
 $('#pTr').addEventListener('pointerdown',e=>{const b=holdBtn(e);if(!b||(e.pointerType==='mouse'&&e.button!==0))return;e.preventDefault();holdStart(b)});
 document.addEventListener('pointerup',()=>{if(!holdB||holdKey)return;const quick=performance.now()-holdT0<300;holdStop();if(quick)toast('Hold it down to spend')});
@@ -110,6 +110,3 @@ document.addEventListener('pointermove',e=>{if(!holdB||holdKey)return;const r=ho
 $('#pTr').addEventListener('contextmenu',e=>{if(holdBtn(e))e.preventDefault()});
 $('#pTr').addEventListener('keydown',e=>{const b=holdBtn(e);if(!b||(e.key!==' '&&e.key!=='Enter'))return;e.preventDefault();if(!e.repeat&&!holdB){holdStart(b);holdKey=e.key}});
 document.addEventListener('keyup',e=>{if(holdKey&&e.key===holdKey)holdStop()});
-/* a tap outside with points staged: confirm first */
-const blocked=(e: Event)=>open&&staged()>0&&!$('#mTraits').classList.contains('hide')&&!(e.target as Element).closest('.card.pass');
-for(const ev of ['pointerdown','click'])document.addEventListener(ev,e=>{if(blocked(e)){e.stopImmediatePropagation();e.preventDefault();if(mode!=='guard'){mode='guard';render()}}},true);
