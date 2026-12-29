@@ -1,6 +1,7 @@
 // The main renderer, scene, camera and lights. Values moved out of main.ts unchanged (migration phase 2);
 // the day/night cycle in main.ts still changes the lights' colours and intensities as time passes.
 import { PAINT } from '../core/look';
+import './painted';
 import * as THREE from 'three';
 
 // Soft shadows: each dot on the screen blends the 3 x 3 patch of the shadow map around it, so an edge melts over about 7 cm with no
