@@ -136,7 +136,7 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
  {const n=keeperNear();if(n){target={vil:n,keeper:true,nohit:true};act.textContent=k+keeperLabel();act.classList.remove('hide');return}}
  {const w=villagerNear();if(w&&!(isPermit(game.P.eq)&&!game.hp)&&!homeDoorNear()){target={vil:w,nohit:true};act.textContent=k+'talk to '+w.name;act.classList.remove('hide');return}}
  if(game.placing){updatePlacing();act.textContent=game.placing.ok?k+'put sign here':'Can\'t put a sign here';act.classList.remove('hide');return}
- if(!game.indoor&&!(isPermit(game.P.eq)&&!game.hp)){/* doors win over a chat (hamilton): no talking to Thomas by accident on the doorstep */
+ if(!game.indoor){/* doors win over a chat (hamilton): no talking to Thomas by accident on the doorstep. And over a permit in your hand: going in puts it away */
   if(game.townhall&&atHallDoor(game.me!.pos)){target=game.townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
   const d=homeDoorNear();if(d){target={door:true,h:d};act.textContent=k+(d.shop?'enter '+d.lab.textContent:isPublic(d.npc)?'enter '+npcInfo(d.npc).what:'enter home');act.classList.remove('hide');return}}
  if(game.thomas&&!(game.thomas.flee>0)&&!resting(game.thomas.c)&&Math.hypot(game.thomas.pos.x-game.me!.pos.x,game.thomas.pos.z-game.me!.pos.z)<2.4){target=game.thomas;act.textContent=k+'talk to Thomas';act.classList.remove('hide');return}

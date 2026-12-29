@@ -1,4 +1,5 @@
 /* Wooden fences (phase 2 split from main.ts, code moved verbatim): a permit you paint one 1 m cell at a time, in a colour from the bar. */
+import { permitBack, permitGot, permitShowing } from '../ui/permitget';
 import { restyle, shopFor } from '../town/village';
 import { HOME_LOOKS } from '../core/homelooks';
 import { placeLook, styled } from './houses';
@@ -108,8 +109,8 @@ export const pathX=(()=>{const g=new THREE.Group(),m=new THREE.MeshBasicMaterial
 cv.addEventListener('pointermove',e=>{if(pmOn()&&game.mode==='play')pmMove(e)});
 for(const b of document.querySelectorAll<HTMLElement>('#twMain [data-paper]'))b.onclick=()=>checkOut(b.dataset.paper!);
 $('#twFolk').onclick=()=>twView('twVil');
-/** One tap on the desk takes a permit, or hands it back. */
-function checkOut(k: string){const P=game.P,i=P.inv.indexOf(k);if(i>=0){if(P.eq===k)equip(null);P.inv[i]=null;P.newI=(P.newI||[]).filter(x=>x!==k);store.set('th_player',P);renderBag();renderEq();tapSound();deskSays('Thanks! It\'ll be right here when you need it.')}
- else{const j=freeSlot();if(j<0){toast('Your pockets are full');return}P.inv[j]=k;grantItem(null,j);deskSays('Here you go! Hold it outside and pick what to build.')}deskPapers()}
+/** One tap on the desk takes a permit, or hands it back. What you see is in ui/permitget.ts. */
+function checkOut(k: string){const P=game.P,i=P.inv.indexOf(k);if(permitShowing())return;if(i>=0){if(P.eq===k)equip(null);P.inv[i]=null;P.newI=(P.newI||[]).filter(x=>x!==k);store.set('th_player',P);renderBag();renderEq();permitBack(k,$('#twMain [data-paper="'+k+'"] i'));deskSays('Thanks! It\'ll be right here when you need it.')}
+ else{const j=freeSlot();if(j<0){toast('Your pockets are full');return}P.inv[j]=k;grantItem(null,j);permitGot(k);deskSays('Here you go!')}deskPapers()}
 $('#mTown').addEventListener('click',e=>{if((e.target as Element).closest<HTMLElement>('[data-twback]'))twView('twMain');
  const bk=(e.target as Element).closest<HTMLElement>('[data-back]');if(bk){const k=bk.dataset.back!,i=game.P.inv.indexOf(k);if(i>=0){if(game.P.eq===k)equip(null);game.P.inv[i]=null;game.P.newI=(game.P.newI||[]).filter((x)=>x!==k);store.set('th_player',game.P);renderBag();renderEq();tapSound()}renderVillagers()}});/* tapping "In your pockets" hands it back */
