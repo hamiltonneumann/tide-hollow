@@ -28,7 +28,7 @@ test('two players: one cuts the other out of the claw, and both see the same pit
   expect(A.errors).toEqual([]); expect(B.errors).toEqual([]);
 });
 
-test('two players: one frees the other from Klonk\'s fist, and both see it slip and Duchess Honeysting stuck in her honey', async ({ browser }) => {
+test('two players: one frees the other from Klonk\'s fist, and both see Duchess Honeysting stuck in her honey', async ({ browser }) => {
   test.setTimeout(1_800_000);
   const A = await player(browser, 'Hosto'), B = await player(browser, 'Guesto'), long = 150_000; await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
   const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.click('#bGo'); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
