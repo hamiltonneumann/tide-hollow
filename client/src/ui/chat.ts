@@ -46,13 +46,16 @@ export function updateSays(dt: number){for(let i=says.length-1;i>=0;i--){const s
  const q=place({x:(V.x*.5+.5)*gW(),y,over:over-8,r:.5*ppm*c.g.scale.y},s.w,s.h,s.scr,s.tail);s.tail=q.tail;s.d.classList.toggle('byL',q.tail==='left');s.d.classList.toggle('byR',q.tail==='right');s.d.style.setProperty('--at',q.at+'px');s.d.style.left=q.x+'px';s.d.style.top=q.y+'px'}}
 /** The boxes in the top corners, which nobody's words cover: everyone's names, and the round buttons. */
 function corners(): Screen{const hud=$('#hud'),me=hud.lastElementChild as HTMLElement|null,side=$('#side');let down=0;for(const e of hud.children as any)down=Math.max(down,e.offsetHeight);return{w:gW(),h:gH(),left:me?hud.offsetLeft+me.offsetLeft+me.offsetWidth:0,leftDown:me?hud.offsetTop+down:0,right:side.offsetWidth?side.offsetLeft:gW(),rightDown:side.offsetTop+side.offsetHeight}}
-export function openChat(noKeys?: boolean){if(game.mode!=='play')return;if(bagOpen)toggleBag(false);renderEmotes();$('#chatBar').classList.remove('hide');$('#bChat').classList.add('on');
+export function openChat(noKeys?: boolean){if(game.mode!=='play')return;if(bagOpen)toggleBag(false);renderEmotes();$('#chatBar').classList.remove('hide');corner(true);
  if(!noKeys&&!(game.touchMode||matchMedia('(pointer:coarse)').matches))setTimeout(()=>$('#chatIn').focus(),30)}
 /* on phones the keyboard waits for a tap on the text box, so the emotes stay in view */
-export function closeChat(){$('#chatIn').blur();$('#chatBar').classList.add('hide');$('#bChat').classList.remove('on')}
-$('#bChat').onclick=()=>$('#chatBar').classList.contains('hide')?openChat():closeChat();
+export function closeChat(){$('#chatIn').blur();$('#chatBar').classList.add('hide');corner(false)}
+/* while the chat is open, the settings take its button's place in the corner (hamilton 2026-12-28) */
+function corner(open: boolean){$('#bChat').classList.toggle('hide',open);$('#bChatSet').classList.toggle('hide',!open)}
+$('#bChatSet').onclick=()=>{closeChat();$('#bSettings').click()};/* the passport's button: other files fill in their part of the settings when it's pressed */
+$('#bChat').onclick=()=>openChat();
 /* there's no X: a tap anywhere outside closes it. On the island that tap does nothing else (no swing, nothing picked up), except that a thumb on the left still starts you walking; a button outside does its job as well */
-document.addEventListener('pointerdown',e=>{const t=e.target as Element;if($('#chatBar').classList.contains('hide')||t.closest('#chatBar,#bChat'))return;closeChat();if(t===cv&&(e.pointerType==='mouse'||gp(e).x>=gW()*.5)){e.stopImmediatePropagation();e.preventDefault()}},true);
+document.addEventListener('pointerdown',e=>{const t=e.target as Element;if($('#chatBar').classList.contains('hide')||t.closest('#chatBar,#bChatSet'))return;closeChat();if(t===cv&&(e.pointerType==='mouse'||gp(e).x>=gW()*.5)){e.stopImmediatePropagation();e.preventDefault()}},true);
 $('#chatBar').addEventListener('submit',e=>{e.preventDefault();const t=$<HTMLInputElement>('#chatIn').value.replace(/\s+/g,' ').trim().slice(0,80);$<HTMLInputElement>('#chatIn').value='';if(t&&game.me){sayOver(game.me,t);NET.send({t:'chat',text:t});if(!askFolk(game.me,t))askThomas(t)}closeChat()});
 /* talking to Thomas: say something near him and he answers (an AI on the server writes his lines); with other players close by, start with "Thomas" */
 export const TH_EAR=5.5;

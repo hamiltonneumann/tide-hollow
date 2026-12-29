@@ -21,6 +21,10 @@ document.addEventListener('click',e=>{const t=(e.target as Element).closest('but
  const go=t.dataset.go;if(go==='char'){closeModals();openCustom(false)}if(go==='share')openShare();if(go==='flist'){renderFList();openModal('mFList')}if(go==='photos')openPhotos();
  if(go==='leave'){const others=game.party.filter(p=>!p.you);$('#leaveTxt').textContent=others.length?`The host key will stay with ${others[0].name}. Your character and progress are saved.`:`You're the last one here, so the island gets saved to the database as you leave.`;openModal('mLeave')}
  if(t.dataset.kick)removeBot(t.dataset.kick)});
+/* a tap outside closes a window, but not a drag that began inside it (a slider, a brush, picking out text) and ended outside */
+let downAt: EventTarget|null=null;
+document.addEventListener('pointerdown',e=>{downAt=e.target},true);
+document.addEventListener('click',e=>{if(e.isTrusted&&(e.target as Element).classList.contains('modal')&&downAt!==e.target){e.stopPropagation();e.preventDefault()}},true);
 document.querySelectorAll('.modal').forEach(m=>m.addEventListener('click',e=>{if(e.target===m&&!m.classList.contains('keep'))closeModals()}));
 $('#bSim').onclick=()=>{addBot();renderFList()};
 export function inviteText(){return`Hey! Come hang out on my island, ${game.island!.name} Open Tidehollow, tap "Join a friend's island" and type in code ${game.island!.code}. There's a spot on the dock with your name on it!`}
