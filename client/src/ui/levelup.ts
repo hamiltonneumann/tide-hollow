@@ -52,7 +52,7 @@ export function levelUpShow(rewards: Reward[], more: Unlock[] = []): void {
   due = { won: [...(due?.won || []), ...rewards], open: [...(due?.open || []), ...more], calm: 0, wait: 0, told: due?.told || false }; sfx('yay', 1);
 }
 /** Free to look into the camera: nobody after you, nothing in your hands, feet on the ground. */
-function ready(): boolean {
+export function ready(): boolean {
   const m = game.me!; return !game.paused && !game.indoor && !game.mapOpen && !game.hall && !game.hp && !m.sit && m.hang == null && !m.cl && !(m.jy > 0) && !(m.vy > 0) && !m.c.swim && !m.c.act && ME.ko <= 0 && !(ME.wrap > 0)
     && game.P.eq !== 'camera' && !riding() && !fishing() && !showing() && !view.show && !view.pen && !view.film && !inTalk() && !inFight();
 }

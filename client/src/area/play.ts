@@ -49,6 +49,7 @@ import { speech, talks } from './talk';
 import { workTick, workSync, workYaw } from './working';
 import { joinIn, joining } from '../entities/joinin';
 import { jobOf } from '../entities/tools';
+import { keyMoment } from '../entities/keyget';
 import { unlockOutfit, unlockWear } from '../entities/thomas';
 import { closeUp } from '../camera/talkcam';
 
@@ -57,10 +58,11 @@ const away = (id: string) => isHired(id) || movedIn(id);
 const near = (x: number, z: number) => Math.hypot(x - game.me!.pos.x, z - game.me!.pos.z);
 
 /* ---------- handing things over ---------- */
-function give(k: string): void {
+/** at: where it comes from, for what flies into your hands. */
+function give(k: string, at?: { x: number; y: number; z: number }): void {
   const [kind, a, b] = k.split(':'); // o:samurai is a whole outfit, w:hat:kasa one piece: straight into the wardrobe
   if (kind === 'o' || kind === 'w') { if (AREA.test) toast('Players get: ' + (kind === 'o' ? OUTFITS[a]?.name : WEAR[a]?.[b])); else if (kind === 'o') unlockOutfit(a); else unlockWear(a, b); return; }
-  if (keyId(k)) { addKey(k); toast('You got a key: ' + keyNamed(k)!.n); sfx('blip3', .8); return; }
+  if (keyId(k)) { const q = keyNamed(k)!; addKey(k); keyMoment(q.n, q.c, at); sfx('blip3', .8); return; }
   if (fishOf(k)) { toast(AREA.test || addFish(k) ? 'You got: ' + fishName(k) + '!' : 'Your fish basket is full'); return; }
   if (findOf(k)) { toast(addFind(k) ? 'You got: ' + findName(k) + '!' : 'You can\'t carry any more of those'); return; }
   if (!INAME[k]) return;
@@ -72,7 +74,7 @@ function give(k: string): void {
 loot.fn = (l: Loot[], at, mine) => {
   if (!AREA.on || !game.me) return;
   for (const q of rolls(l)) {
-    if (keyId(q.k)) { if (near(at.x, at.z) < 40 && !keysHeld(keyId(q.k))) give(q.k); }
+    if (keyId(q.k)) { if (near(at.x, at.z) < 40 && !keysHeld(keyId(q.k))) give(q.k, { x: at.x, y: at.y + .8, z: at.z }); }
     else if (mine) { if (INAME[q.k] && !fishOf(q.k)) dropAt(q.k, at); else give(q.k); }
   }
 };
@@ -108,7 +110,7 @@ function talkFriend(n: LiveNpc): void {
   if (on) sayMore(line || '...'); else befriend(n, line);
   if (t.page >= t.say.length - 1) { if (n.d.once && !heard(n)) setGot('s' + n.id); present(n); }
 }
-function present(n: LiveNpc): void { if (n.d.gift && !hasGot(n.id)) { setGot(n.id); give(n.d.gift); sfx('tap', 1, 1.5); } }
+function present(n: LiveNpc): void { if (n.d.gift && !hasGot(n.id)) { setGot(n.id); give(n.d.gift, { x: n.pos.x, y: n.pos.y + 1, z: n.pos.z }); sfx('tap', 1, 1.5); } }
 
 /* ---------- the action button ---------- */
 export interface AreaTarget { area: true; nohit: true; label: string; npc?: LiveNpc; door?: AreaDoor; chest?: Live; /** a building with a door, or a locked gate */ way?: AreaObj; act?: () => void }
@@ -141,7 +143,7 @@ export function areaAct(t: AreaTarget): void {
     const d = AREA.doc!.chests.find(c => c.i === t.chest!.id) as AreaChest | undefined; if (!d) return;
     setGot(d.i); tally('chests'); earnXP(XP_CHEST); const y = landY(d.x, d.z); lids.set(d.i, 0); puff(d.x, d.z, '#ffc93c', 16); sfx('whack', .6, 1.6);
     if (d.coins) { const n = Math.min(12, d.coins); spawnCoins(d.x, y + .8, d.z, n); if (d.coins > n) { gainCoins(d.coins - n); toast('+' + d.coins + ' coins!'); } }
-    if (d.item) give(d.item);
+    if (d.item) give(d.item, { x: d.x, y: y + .6, z: d.z });
   }
 }
 /** Lids on their way up: how far open each is, 0 to 1. */

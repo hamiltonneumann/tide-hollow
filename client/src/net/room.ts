@@ -43,6 +43,7 @@ import { flagKept } from '../world/flag';
 import { sailIn } from '../world/ship';
 import { justSailed, sailMsg, voyageReset } from '../world/voyage';
 import { netFish } from '../entities/fishing';
+import { KEY_FX, netKey } from '../entities/keyget';
 import { dropChar, slimChar } from '../entities/slim';
 import { AWAY_MS, LATE_MS, Outbox, PING_MS, QUIET_MS, retryIn, sameMap } from './steady';
 import { unpackGround } from '../world/ground';
@@ -213,7 +214,7 @@ export function netFx(b: Member,k: number,a: number){const c=b.c;
  if(k===9){c.head.getWorldPosition(V2);for(let i=0;i<4;i++)spark(V2)}
  if(k===10&&REACTS[a-1])react(c,REACTS[a-1]);
  if(k===12)netSword(c,a);
- if(k===13)netFish(b,a);
+ if(k===13){if(a>=KEY_FX)netKey(b,a);else netFish(b,a)}
  if(k===14){c.climb=a>0;c.climbM=a>0;c.climbS=2}
  if(k===11){const was=b.room|0;b.room=a>0?a:0;b.inside=b.room>0;if(was!==b.room)b.snap=true;botRoomVis(b)}}
 export async function joinOnline(code: string){$('#cErr').textContent='';try{const is=await NET.api('/api/island/'+encodeURIComponent(code));if(!is){if(DB.islands()[code]){const n=DB.islands()[code].name;DB.dropIsland(code);toast(n+' isn\'t there any more');return showTitle()}$('#cErr').textContent='No island has that code. Check it with your friend.';return}NET.connect(is.code,is.name)}

@@ -41,7 +41,7 @@ import { climb, dropped, footing, holdY, wall, PULL } from '../area/walk';
 import { resolveHigh } from '../area/perch';
 import { BERTH } from '../area/landing';
 import { fishAct } from './fishing';
-import { catchStay } from './catch';
+import { catchStay, tapCatch } from './catch';
 import { levelStay } from '../ui/levelup';
 import { dropChar, slimChar } from './slim';
 import { poleOf } from '../core/fish';
@@ -159,7 +159,7 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
  else if(game.P.eq==='axe'){act.textContent=k+'swing stick';act.classList.remove('hide')}else act.classList.add('hide')}
 $('#act').addEventListener('click',()=>doAction());
 export function shakeTree(t: any){t.shake=.6}
-export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;if(missionOn()){talkThomas();return}if(game.hall)return;if(game.hp){hpConfirm();return}if(game.mapOpen){closeMap();return}if(riding()){rideAct();return}
+export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;if(missionOn()){talkThomas();return}if(tapCatch())return;if(game.hall)return;if(game.hp){hpConfirm();return}if(game.mapOpen){closeMap();return}if(riding()){rideAct();return}
  if(target&&target.revive){revive();return}/* first of all, even with enemies about: there isn't long */
  if(justTalked())return;
  if(ghostWhack())return;
