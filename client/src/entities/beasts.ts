@@ -168,7 +168,7 @@ export function heapTick(f: Foe, dt: number, p: Tgt | null): void { f.t += dt; i
 
 /** One of them in a fight: where it wants to go (a direction and a speed), and when it strikes. */
 export function beastFight(f: Foe, dt: number, p: Tgt, dx: number, dz: number, d: number, turn: (to: number, k: number) => void, ts: Tgt[]): [number, number, number] {
-  const b = f.b!, B = BEASTS[b.k], to = Math.atan2(dx, dz), ux = dx / (d || 1), uz = dz / (d || 1), act = f.c.act, run = B.run * f.pers.spd; f.cd -= dt;
+  const b = f.b!, B = BEASTS[b.k], to = Math.atan2(dx, dz), ux = dx / (d || 1), uz = dz / (d || 1), act = f.c.act, run = B.run * f.pers.spd; f.cd -= dt * (f.o.pace || 1);
   if (b.k === 'stonewing') return stoneFight(f, dt, p, d, ux, uz, turn, ts); if (b.k === 'silkmaw') return queenFight(f, p, d, ux, uz, turn, ts); if (b.k === 'hollow') return hollowFight(f, dt, p, d, ux, uz, turn, ts);
   if (act && act.k.startsWith('b:')) {
     const id = act.k.slice(2), left = act.hitT - act.t;
@@ -187,7 +187,7 @@ export function beastFight(f: Foe, dt: number, p: Tgt, dx: number, dz: number, d
     const q = foes.find(o => o.b?.k === 'grubbin' && o.st === 'fight' && !o.c.act && o.b.panic <= 0 && Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z) < 4.5);
     if (q && walkable(p.pos.x, p.pos.z) && !isSwim(p.pos.x, p.pos.z)) { turn(to, 30); f.cd = ACTS.throw.d + B.cd * 1.3; ev('ba', f, ['throw']); q.cd = 2.5; ev('ba', q, ['thrown', +(p.pos.x + p.vx * .4).toFixed(2), +(p.pos.z + p.vz * .4).toFixed(2), f.i]); return [0, 0, 0]; }
   }
-  turn(to, b.k === 'grumbolt' ? 5 : 9); const id = attackOf(b), A = ACTS[id], waits = b.k === 'hexcowl' ? 7 : b.k === 'grumbolt' ? 3.4 : b.part === 'sack' ? 4.6 : b.k === 'puddlet' ? 3 : 2.6, busy = foes.filter(o => o !== f && o.who === f.who && o.st === 'fight' && o.c.act && /^(b:|e(sw|c))/.test(o.c.act.k)).length, go = f.cd <= 0 && busy < (b.k === 'puddlet' || b.k === 'hexcowl' ? 2 : 1);
+  turn(to, b.k === 'grumbolt' ? 5 : 9); const id = attackOf(b), A = ACTS[id], waits = b.k === 'hexcowl' ? 7 : b.k === 'grumbolt' ? 3.4 : b.part === 'sack' ? 4.6 : b.k === 'puddlet' ? 3 : 2.6, busy = foes.filter(o => o !== f && o.who === f.who && o.st === 'fight' && o.c.act && /^(b:|e(sw|c))/.test(o.c.act.k)).length, go = f.cd <= 0 && (busy < (b.k === 'puddlet' || b.k === 'hexcowl' ? 2 : 1) || busy === 1 && Math.random() < dt * (f.o.gang || 0));
   if (go && d < (B.fat || 0) + A.from * (id === 'flop' || id === 'cast' ? 1 : Math.max(1, f.o.size * .85))) {
     let x = p.pos.x, z = p.pos.z; if (id === 'flop' && (!walkable(x, z) || isSwim(x, z))) { x = f.pos.x; z = f.pos.z; }
     f.cd = A.d + B.cd * (.7 + Math.random() * .6); ev('ba', f, id === 'flop' ? [id, +x.toFixed(2), +z.toFixed(2)] : [id]); return [0, 0, 0];
@@ -326,5 +326,5 @@ function more(f: Foe, dt: number, moving: boolean, walk: number, w: number, h: n
 }
 /** What the two halves of a Puddlet are worth. */
 /** What The Hollow calls up: ordinary ones, whatever it is itself. */
-export const callOf = (o: Foe['o'], k: BeastKind): Foe['o'] => ({ ...o, hp: Math.round(BEASTS[k].start.hp * .7), dmg: Math.min(o.dmg || 1, 1.5) * .8, spd: 1, size: 1, xp: 4, coins: [0, 2], rs: 0, name: '', drops: undefined, route: undefined });
-export const miniOf = (o: Foe['o']): Foe['o'] => ({ ...o, hp: Math.max(1, Math.round(o.hp * MINI.hp)), dmg: o.dmg * MINI.dmg, size: o.size * MINI.size, xp: Math.ceil(o.xp * MINI.pay), coins: o.coins.map(n => Math.ceil(n * MINI.pay)), rs: 0, name: '', drops: undefined, route: undefined });
+export const callOf = (o: Foe['o'], k: BeastKind): Foe['o'] => ({ ...o, hp: Math.round(BEASTS[k].start.hp * .7 * o.hp / (o.base || o.hp)), base: Math.round(BEASTS[k].start.hp * .7), dmg: Math.min(o.dmg || 1, 1.5) * .8, spd: 1, size: 1, xp: 4, coins: [0, 2], rs: 0, name: '', drops: undefined, route: undefined });
+export const miniOf = (o: Foe['o']): Foe['o'] => ({ ...o, hp: Math.max(1, Math.round(o.hp * MINI.hp)), base: (o.base || o.hp) * MINI.hp, dmg: o.dmg * MINI.dmg, size: o.size * MINI.size, xp: Math.ceil(o.xp * MINI.pay), coins: o.coins.map(n => Math.ceil(n * MINI.pay)), rs: 0, name: '', drops: undefined, route: undefined });
