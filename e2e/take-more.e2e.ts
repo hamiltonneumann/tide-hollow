@@ -27,7 +27,8 @@ test('Duchess Honeysting: out of reach until she stings, stuck in her own honey,
   await step(page, near(0, 2) + swing + `return f.b.off > 0;`); expect(await D(page, (D) => D.foes[0].hp)).toBeLessThan(350); await step(page, near(0, 2.2) + swing + `return f.b.off === 3;`, 300_000); await page.waitForTimeout(400); await shot(page, 'two-wings');
   await step(page, near(0, 2.2) + swing + `return f.b.open > 0;`, 300_000); await page.waitForTimeout(900); await shot(page, 'duchess-down'); await step(page, `return D.foes[0].b.open <= 0 && D.foes[0].b.off === 0;`);
   // an arrow reaches her up there
-  await hold(page, 'bow'); const hp = await D(page, (D) => D.foes[0].hp as number); await step(page, near(0, 7) + `f.stun = 1; if (D.ME.aiming) return true; D.swordAttack(); return D.ME.aiming;`).catch(() => {}); expect(hp).toBeGreaterThan(0);
+  await D(page, (D) => { const P = D.game.P, f = D.foes[0], m = D.game.me; P.inv[0] = P.eq = 'bow'; P.inv[1] = 'arrows'; P.quiver = true; f.hp = 350; f.stun = 99; m.pos.x = f.pos.x + 7; m.pos.z = f.pos.z; m.yaw = -Math.PI / 2; D.ME.en = 100; D.ME.stun = 0; D.ME.tired = false; }); await page.waitForTimeout(800);
+  await expect(async () => { await D(page, (D) => { D.game.P.hp = 100; D.ME.en = 100; D.foes[0].stun = 99; }); await page.keyboard.down('KeyE'); await page.waitForTimeout(1500); await shot(page, 'bow'); await page.keyboard.up('KeyE'); await expect.poll(() => D(page, (D) => D.foes[0].hp), { timeout: 3000 }).toBeLessThan(350); }).toPass({ timeout: 60_000 });
   expect(errors).toEqual([]);
 });
 

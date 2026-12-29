@@ -75,7 +75,7 @@ export function klonk(): THREE.Group {
   const hd = G(b, 0, 1.62, 0, 'hd'); cyl(hd, D, 0, .06, 0, .3, .34, .16); lathe(hd, S, [[0, .98], [.3, .95], [.52, .8], [.6, .55], [.6, .2], [.52, .1], [0, .08]], 28);
   for (const e of [-1, 1]) { disc(hd, Y, e * .24, .5, .52, .17, .14); disc(hd, glow('#8ff6ff'), e * .24, .5, .61, .12, .03); box(hd, K, e * .25, .7, .58, .32, .08, .1).rotation.z = e * .36; cyl(hd, C, e * .62, .45, 0, .16, .16, .14).rotation.z = PI / 2; }
   for (let i = -2; i <= 2; i++) box(hd, K, i * .09, .24, .585, .055, .14, .04); tube(hd, K, [[0, .95, 0], [.05, 1.15, 0], [-.04, 1.32, 0], [0, 1.45, 0]], .03); ball(hd, C, 0, 1.52, 0, .11);
-  [-1, 1].forEach((e, i) => { const p = G(b, e * .92, 1.12, 0, 'a' + i); ball(p, Y, 0, 0, 0, .24); const s = G(p, e * .12, 0, 0, 's' + i), r = G(s, 0, 0, .1, 'r' + i); for (let k = 0; k < 9; k++) ring(r, k % 2 ? D : S, 0, 0, k / 8, .13, .045, 14); const h = G(s, 0, 0, 1, 'h' + i); fist(h, e); });
+  [-1, 1].forEach((e, i) => { const p = G(b, e * .92, 1.12, 0, 'a' + i); ball(p, Y, 0, 0, 0, .24); const s = G(p, e * .12, 0, 0, 's' + i), r = G(s, 0, 0, .1, 'r' + i); for (let k = 0; k < 14; k++) ring(r, k % 2 ? D : S, 0, 0, k / 13, .13, .045, 14); const h = G(s, 0, 0, 1, 'h' + i); fist(h, e); });
   const key = G(b, 0, .85, -.92, 'key'); cyl(key, Y, 0, 0, -.3, .08, .08, .6).rotation.x = PI / 2; const kt = G(key, 0, 0, -.62, 'kt'); for (const e of [-1, 1]) ring(kt, Y, e * .36, 0, 0, .3, .1, 20); ball(kt, Y, 0, 0, 0, .16, .16, .12); return g;
 }
 /** Klonk's fist; its thumb is on this side. */
