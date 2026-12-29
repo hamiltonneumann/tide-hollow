@@ -1,7 +1,7 @@
-// Racing the locals (hamilton 2026-12-28): a board by the water or the road, three people who live there to beat, and a
+// Racing the locals (hamilton 2026-12-28): Speedy Sal by the water or the road, three people who live there to beat, and a
 // course round a part of their world. The courses and the sums are in core/races.ts. A race happens on your own screen only.
 import * as THREE from 'three';
-import { chase, clockOf, LUCK, nth, PRIZE_LV, raceIn, RACING, standings, Track, type Race, type Rival } from '../core/races';
+import { chase, clockOf, LUCK, nth, PRIZE_LV, raceIn, RACING, SAL, SAL_ID, standings, Track, type Race, type Rival } from '../core/races';
 import { game } from '../core/state';
 import { RUN, pace } from '../core/pace';
 import { $, clamp, esc, lerp } from '../core/util';
@@ -32,7 +32,7 @@ import { gainCoins } from '../entities/combat';
 import { launch } from '../entities/fireworks';
 import { puff, splash, toast } from '../entities/critters';
 import { resolve } from '../entities/player';
-import { sfx } from '../audio/sound';
+import { gibberish, sfx } from '../audio/sound';
 import { AREA, waterAt } from './state';
 import { npcApp, npcs } from './build';
 import { propMesh } from './props';
@@ -56,7 +56,7 @@ type Mark = { t: number; wins: number; got?: boolean };
 let trial: Record<string, Mark> = {};
 const best = (): Record<string, Mark> => AREA.test ? trial : game.P.races ||= {};
 const rare = (k: string): string => `<b style="color:#8a4fe0">${rarityOf(PRIZE_LV).n} ${INAME[k].toLowerCase()}</b>`;
-/** The prize weapon for a first win. If your bag is full it waits for you at the board. */
+/** The prize weapon for a first win. If your bag is full Sal keeps it for you. */
 function prize(r: Race): 'given' | 'waiting' | '' {
   const b = best()[r.id]; if (!b?.wins || b.got) return ''; if (!AREA.test && (freeSlot() < 0 || !takeItem(r.prize.k, 0, PRIZE_LV))) return 'waiting';
   b.got = true; store.set('th_player', game.P); renderBag(); return 'given';
@@ -78,21 +78,6 @@ function fence(): THREE.Group {
   const q = new THREE.Group(); for (const e of [-1, 1]) { const p = mesh(new THREE.BoxGeometry(.12, .72, .12), tm('#fffaf0')); p.position.set(e * 1.55, .36, 0); q.add(p); }
   for (let i = 0; i < 7; i++) { const b = mesh(new THREE.BoxGeometry(.45, .17, .09), tm(i % 2 ? '#fffaf0' : '#e8505b')); b.position.set((i - 3) * .45, .56, 0); q.add(b); } return q;
 }
-let board: THREE.Group | null = null, boardFor = '';
-/** The board people meet at for a race. */
-function boardTick(): void {
-  const r = AREA.on && AREA.doc ? raceIn(AREA.doc.name) : undefined, key = r ? r.id : '';
-  if (key === boardFor && (!r || board?.parent)) return; if (board) islandG.remove(board); board = null; boardFor = key; if (!r) return;
-  const q = board = new THREE.Group(), B = r.board, art = fCanvas(384, 256, (x: CanvasRenderingContext2D, w: number, h: number) => {
-    x.fillStyle = '#fff1cf'; x.fillRect(0, 0, w, h); for (let i = 0; i < 16; i++) for (const j of [0, 1, 9, 10]) { x.fillStyle = (i + j) % 2 ? '#3a2342' : '#fffaf0'; x.fillRect(i * 24, j < 5 ? j * 24 : h - (11 - j) * 24, 24, 24); }
-    x.fillStyle = '#e8505b'; x.font = '800 104px "Baloo 2", system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('RACE', w / 2, h / 2 + 6); }, 0);
-  for (const e of [-1, 1]) { const p = post(2.3, '#8b5a3c'); p.position.x = e * .85; q.add(p); const pole = post(3.4, '#fffaf0'); pole.position.x = e * 1.5; pole.scale.set(.6, 1, .6); const f = mesh(new THREE.PlaneGeometry(1.1, .7), checks()); f.position.set(e * 2.05, 3, 0); q.add(pole, f); }
-  const back = mesh(new THREE.BoxGeometry(2.1, 1.45, .12), tm('#8b5a3c')); back.position.y = 1.75; const face = mesh(new THREE.PlaneGeometry(1.9, 1.26), new THREE.MeshToonMaterial({ map: art }), false); face.position.set(0, 1.75, .07); face.userData.noFelt = true; q.add(back, face);
-  q.position.set(B.x, landY(B.x, B.z), B.z); q.rotation.y = B.r; islandG.add(q);
-}
-/** Where the race board is, if there's a race here to join. */
-export const raceBoard = (): { x: number; z: number } | null => { const r = !R && AREA.doc ? raceIn(AREA.doc.name) : undefined; return r ? r.board : null; };
-
 /* ---------- the cards ---------- */
 function card(html: string): HTMLElement {
   let e = document.getElementById('mRace'); if (!e) { e = document.createElement('div'); e.id = 'mRace'; e.className = 'modal keep hide'; $('#app').append(e); }
@@ -100,8 +85,9 @@ function card(html: string): HTMLElement {
 }
 const lookOf = (q: Rival) => npcs.find(n => n.d.name === q.who), face = (app: any, mood = 'n') => { try { return headPic(app, mood); } catch { return ''; } };
 export function askRace(): void {
-  const r = AREA.doc && raceIn(AREA.doc.name); if (!r || R) return; const late = prize(r) === 'given', b = best()[r.id]; if (late) toast('Your prize was waiting here: a ' + rarityOf(PRIZE_LV).n + ' ' + INAME[r.prize.k].toLowerCase() + '!');
-  const e = card(`<button class="x" data-close aria-label="Close">×</button><h2>${esc(r.name)}</h2><p class="rcSub">${r.kind === 'boat' ? 'Boat race' : 'Foot race'}, ${r.laps > 1 ? r.laps + ' laps' : 'once round the village'}. ${r.kind === 'boat' ? 'Steer round the barrels.' : 'Jump the fences.'} Pink arrows make you faster.${b ? ' <b>Your best: ' + clockOf(b.t) + '</b>' : ''}</p>${b?.wins ? '' : `<p class="rcSub rcWin">Your first win gives you a ${rare(r.prize.k)}, a ${esc(small(wareOf(r.prize.ware)!.n))} for your house and ${r.coins[0] * 2} coins.</p>`}
+  const r = AREA.doc && raceIn(AREA.doc.name); if (!r || R) return; const late = prize(r) === 'given', b = best()[r.id]; if (late) toast(SAL + ' kept your prize for you: a ' + rarityOf(PRIZE_LV).n + ' ' + INAME[r.prize.k].toLowerCase() + '!');
+  const sal = npcs.find(n => n.id === SAL_ID); if (sal) gibberish(r.host.say, r.host.x, r.host.z);
+  const e = card(`<button class="x" data-close aria-label="Close">×</button><h2>${esc(r.name)}</h2><div class="rcSal"><img src="${sal ? face(npcApp(sal.d), 'happy') : ''}" alt=""><p><b>${SAL}</b>${esc(r.host.say)}${b?.wins ? '' : ` Win, and you get a ${rare(r.prize.k)}, a ${esc(small(wareOf(r.prize.ware)!.n))} for your house and ${r.coins[0] * 2} coins!`}${b ? ` Your best is ${clockOf(b.t)}.` : ''}</p></div>
 <div class="rcWho">${r.rivals.map(q => { const n = lookOf(q); return `<div style="--c:${q.c}"><img src="${n ? face(npcApp(n.d)) : ''}" alt=""><b>${esc(q.who)}</b><small>${esc(q.brag)}</small></div>`; }).join('')}</div><div class="row2"><button class="btn leaf" id="rcGo">Race!</button></div>`);
   e.querySelector<HTMLElement>('#rcGo')!.onclick = () => startRace(r);
 }
@@ -111,7 +97,7 @@ function results(): void {
   const p = prize(r), luck = place === 1 && !first && Math.random() < LUCK && (AREA.test || addFind(r.luck)); store.set('th_player', game.P); if (place === 1) save('race');
   const got = [first ? `a ${esc(small(wareOf(r.prize.ware)!.n))} for your house` : '', p === 'given' ? 'a ' + rare(r.prize.k) : '', luck ? `a ${esc(findName(r.luck).toLowerCase())}` : ''].filter(Boolean).join(' and ');
   const e = card(`<h2>${place === 1 ? 'You won!' : 'You came ' + nth(place)}</h2><div class="rcList">${order.map((q, i) => `<div class="${q === me ? 'me' : ''}" style="--c:${q.c}"><u>${i + 1}</u><img src="${face(q.app, i ? 'n' : 'happy')}" alt=""><b>${esc(q.name)}</b><span>${clockOf(q.done)}</span></div>`).join('')}</div>
-<p class="rcSub">${won ? `<b>+${won} coins</b>${first ? ' (double for your first win here)' : ''}. ` : ''}${got ? 'You also got ' + got + '! ' : ''}${p === 'waiting' ? `Your bag is full, so your ${rare(r.prize.k)} is waiting at the race board. ` : ''}${record ? (was ? 'A new best time!' : 'That\'s your time to beat.') : 'Your best is ' + clockOf(was!.t) + '.'}</p><div class="row2"><button class="btn sun" id="rcAgain">Race again</button><button class="btn leaf" id="rcEnd">Done</button></div>`);
+<p class="rcSub">${won ? `<b>+${won} coins</b>${first ? ' (double for your first win here)' : ''}. ` : ''}${got ? 'You also got ' + got + '! ' : ''}${p === 'waiting' ? `Your bag is full, so ${SAL} is keeping your ${rare(r.prize.k)} for you. ` : ''}${record ? (was ? 'A new best time!' : 'That\'s your time to beat.') : 'Your best is ' + clockOf(was!.t) + '.'}</p><div class="row2"><button class="btn sun" id="rcAgain">Race again</button><button class="btn leaf" id="rcEnd">Done</button></div>`);
   e.querySelector<HTMLElement>('#rcAgain')!.onclick = () => startRace(r); e.querySelector<HTMLElement>('#rcEnd')!.onclick = () => endRace();
 }
 let hud: HTMLElement | null = null;
@@ -154,9 +140,9 @@ function clear(): void {
   for (const q of all) { if (q.boat) sinkBoat(q.boat); if (q.ch) dropChar(q.ch); } all = []; if (stage) islandG.remove(stage); stage = null; arrows = []; hud?.remove(); hud = null; R = null;
   Object.assign(RACING, { on: false, hold: false, k: 1 }); document.documentElement.classList.remove('racing', 'sailing');
 }
-/** Back to the board. */
+/** Back to Sal. */
 export function endRace(): void {
-  const r = R; if (!r || covered()) return; closeModals(); fadeSwap(() => { clear(); const m = game.me; if (!m || !AREA.on) return; const B = r.board; m.pos.set(B.x + Math.sin(B.r) * 2, 0, B.z + Math.cos(B.r) * 2); m.pos.y = groundY(m.pos.x, m.pos.z); m.wx = m.wz = 0; m.jy = 0; m.vy = 0; m.by = undefined; m.yaw = B.r + Math.PI; view.camSnap = true; }, 'Back to shore…');
+  const r = R; if (!r || covered()) return; closeModals(); fadeSwap(() => { clear(); const m = game.me; if (!m || !AREA.on) return; const B = r.host; m.pos.set(B.x + Math.sin(B.r) * 2, 0, B.z + Math.cos(B.r) * 2); m.pos.y = groundY(m.pos.x, m.pos.z); m.wx = m.wz = 0; m.jy = 0; m.vy = 0; m.by = undefined; m.yaw = B.r + Math.PI; view.camSnap = true; }, 'Back to shore…');
 }
 
 /* ---------- racing ---------- */
@@ -200,9 +186,10 @@ function touch(q: Racer, x0: number, z0: number): void {
   }
 }
 export function raceTick(dt: number): void {
-  boardTick(); const r = R, m = game.me; if (board) board.visible = !r; if (!r) return;
+  const r = R, m = game.me; if (!r) return;
   if (game.mode !== 'play' || !AREA.on || !m || startedIn !== AREA.id + AREA.test) { clear(); return; }
   for (const q of r.rivals) { const n = lookOf(q); if (n) n.c.g.visible = false; } // they can't be in two places
+  const sal = npcs.find(n => n.id === SAL_ID); if (sal) sal.c.g.visible = false; // out from between you and the camera
   if (covered()) { for (const q of all) if (q.ch) place(q, dt); return; }
   if (count > 0) {
     const was = Math.ceil(count); count -= dt; const now = Math.ceil(count); if (now !== was && now > 0 || shown === '' && count < 3) { big(String(now)); sfx('blip1', 2.5, .8); }
@@ -246,4 +233,4 @@ function hudTick(dt: number): void {
   if (count <= 0 && !me.done) { lost = me.off > R!.wide ? lost + .1 : 0; if (lost > .5) big('Back to the arrows!', 'warn'); else if (shown.startsWith('Back')) big(''); }
 }
 if (location.search.includes('debug')) (window as any).thRace = { get me() { return me; }, get all() { return all; }, get T() { return T; }, get R() { return R; }, get clock() { return clock; }, get total() { return total; }, get block() { return block; }, get count() { return count; }, set count(v: number) { count = v; }, startRace, askRace };
-if (location.search.includes('debug')) (window as any).thRaceBoard = () => AREA.doc && raceIn(AREA.doc.name)?.board;
+if (location.search.includes('debug')) (window as any).thRaceHost = () => AREA.doc && raceIn(AREA.doc.name)?.host;
