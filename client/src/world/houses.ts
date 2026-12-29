@@ -18,6 +18,7 @@ import { townhallMesh } from './townhall';
 import { islandG } from './island';
 import { dockMesh, walkable, nearDock } from './grid';
 import { feltify } from '../render/felt';
+import { join } from '../entities/slim';
 import { detailed, nightMat, LAMPLIGHT } from '../render/night';
 import { gp } from '../core/keys';
 import { HOUSE_CELLS } from '../entities/player';
@@ -35,6 +36,11 @@ import { roleOf, myId, allHomes, npcInfo, isPublic, myMember, nameOfId, srv, ups
 import type { TownHall } from '../core/types';
 
 /* ---------- houses ---------- */
+/* A village of 30 has as many houses, so the little plain pieces of each are joined into one, with their colours in the points:
+   half as much to draw, and it looks the same. The same pieces in the same colours are only made once. */
+const trimMat=new THREE.MeshToonMaterial({color:0xffffff,vertexColors:true}),trims=new Map<string, THREE.BufferGeometry>();
+function trim(key: string,pieces: ()=>[THREE.BufferGeometry,string,number,number,number][]){let g=trims.get(key);
+ if(!g)trims.set(key,g=join(pieces().map(([g,c,x,y,z])=>({g,c:new THREE.Color(c),M:new THREE.Matrix4().makeTranslation(x,y,z)}))));return mesh(g,trimMat)}
 export function houseMesh(col: string,ghost?: boolean,wallC?: string){const g=new THREE.Group(),M=(c: string | number | THREE.Color)=>{const m=tm(c);if(!ghost)return m;const q=m.clone();q.transparent=true;q.opacity=.55;q.depthWrite=false;return q};
  /* sized to the islanders (about 1.8 m tall): the door clears the tallest one, the house still fits its 4 x 4 plot */
  const W=3.4,D=2.8,H=2.6;
@@ -42,9 +48,9 @@ export function houseMesh(col: string,ghost?: boolean,wallC?: string){const g=ne
  const roof=mesh(new THREE.ConeGeometry(2.75,1.75,4),ghost?M(col||'#ff7a6b'):detailed(col||'#ff7a6b','tiles',8,1.5));roof.rotation.y=Math.PI/4;roof.scale.set(1,1,.88);roof.position.y=H+.86;g.add(roof);
  const door=mesh(new THREE.BoxGeometry(.95,2.15,.06),M('#8b5a3c'));door.position.set(0,1.075,D/2+.01);door.name='leaf';g.add(door);
  const knob=mesh(new THREE.SphereGeometry(.065,8,6),M('#ffc93c'),false);knob.position.set(.3,1.05,D/2+.06);knob.name='leaf';g.add(knob);
- for(const sx of[-1.12,1.12]){const w=mesh(new THREE.BoxGeometry(.7,.7,.06),ghost?M('#7fd3e6'):nightMat('#7fd3e6',LAMPLIGHT));w.position.set(sx,1.5,D/2+.01);g.add(w);if(!ghost)for(const[a,b]of[[.05,.7],[.7,.05]]){const f=mesh(new THREE.BoxGeometry(a,b,.03),M('#fffaf0'),false);f.position.set(sx,1.5,D/2+.045);g.add(f)}}
- const ch=mesh(new THREE.BoxGeometry(.4,1,.4),M('#c98d5a'));ch.position.set(.85,H+1.15,-.4);g.add(ch);
- const step=mesh(new THREE.BoxGeometry(1.3,.14,.5),M('#d9b779'));step.position.set(0,.07,D/2+.25);g.add(step);
+ for(const sx of[-1.12,1.12]){const w=mesh(new THREE.BoxGeometry(.7,.7,.06),ghost?M('#7fd3e6'):nightMat('#7fd3e6',LAMPLIGHT),!!ghost);w.position.set(sx,1.5,D/2+.01);g.add(w)}
+ if(ghost){const ch=mesh(new THREE.BoxGeometry(.4,1,.4),M('#c98d5a'));ch.position.set(.85,H+1.15,-.4);g.add(ch);const step=mesh(new THREE.BoxGeometry(1.3,.14,.5),M('#d9b779'));step.position.set(0,.07,D/2+.25);g.add(step)}
+ else g.add(trim('house',()=>[...[-1.12,1.12].flatMap(sx=>[[.05,.7],[.7,.05]].map(([a,b]): [THREE.BufferGeometry,string,number,number,number]=>[new THREE.BoxGeometry(a,b,.03),'#fffaf0',sx,1.5,D/2+.045])),[new THREE.BoxGeometry(.4,1,.4),'#c98d5a',.85,H+1.15,-.4],[new THREE.BoxGeometry(1.3,.14,.5),'#d9b779',0,.07,D/2+.25]]));/* window bars, chimney, step */
  if(!ghost){feltify(g);addOutline(g)}return g}
 export const vacantHome=(id: string)=>!['mayor','co_mayor','islander'].includes(roleOf(id));
 /* its owner isn't an islander any more: locked until they are again */
@@ -59,8 +65,7 @@ export function addHouse(m: any,pop?: boolean){game.mapV++;if(!m.house||game.hou
 export function removeHouse(id: string){game.mapV++;const h=game.houses[id];if(!h)return;islandG.remove(h.g);h.lab.remove();if(h.mb)islandG.remove(h.mb);const i=game.colliders.indexOf(h.col);if(i>=0)game.colliders.splice(i,1);delete game.houses[id]}
 export function mailSpot(h: any){const r=h.rot||0,c=Math.cos(r),s=Math.sin(r),lx=2.3,lz=1.9;return{x:h.x+lx*c+lz*s,z:h.z-lx*s+lz*c}}
 export function decoMailbox(h: any,mc: any){const p=mailSpot(h),g=new THREE.Group();g.position.set(p.x,groundY(p.x,p.z),p.z);g.rotation.y=h.rot||0;g.scale.setScalar(1);/* door faces the camera; the box sits about chest high on an islander */
- const post=mesh(new THREE.CylinderGeometry(.07,.09,1,8),tm('#8b5a3c'));post.position.y=.5;g.add(post);const box=mesh(new THREE.BoxGeometry(.4,.36,.6),tm(mc||'#2ec4b6'));box.position.y=1.12;g.add(box);
- const dr=mesh(new THREE.BoxGeometry(.32,.28,.04),tm('#fff1d0'));dr.position.set(0,1.12,.31);g.add(dr);islandG.add(g);return g}
+ const c=mc||'#2ec4b6';g.add(trim('mail'+c,()=>[[new THREE.CylinderGeometry(.07,.09,1,8),'#8b5a3c',0,.5,0],[new THREE.BoxGeometry(.4,.36,.6),c,0,1.12,0],[new THREE.BoxGeometry(.32,.28,.04),'#fff1d0',0,1.12,.31]]));islandG.add(g);return g}
 /* your own mailbox moves to the front of your house */
 export function placeMyMailbox(){if(!mailbox)return;const h=vacantHome(myId())?null:game.houses[myId()];/* no house (or locked out of it): no mailbox until you have one */
  mailbox.off=!h;mailbox.g.visible=!!h;{const i=game.colliders.indexOf(mailbox);if(h&&i<0)game.colliders.push(mailbox);if(!h&&i>=0)game.colliders.splice(i,1)}if(!h)return;const p=mailSpot(h);

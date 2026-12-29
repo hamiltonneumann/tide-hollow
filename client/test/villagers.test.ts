@@ -21,10 +21,10 @@ describe('villagers', () => {
     const kinds = (k: string) => Object.keys(TASTES).filter(t => TASTES[t as keyof typeof TASTES].has(k)).join();
     for (const [k, t] of [['sword', 'weapon'], ['greatsword', 'weapon'], ['bow', 'weapon'], ['t:shell', 'find'], ['t:pearl', 'find'], ['fruit', 'food'], ['c:' + FISH[0].k, 'food'], ['f:' + FISH[0].k, 'fish'], ['camera', ''], ['map', ''], ['coins', ''], ['t:nothing', '']]) expect(kinds(k), k).toBe(t);
   });
-  it('moves in up to seven, and only for an islander', () => {
-    const h = home(FOLK_MAX); expect(Object.keys(h.folk!).length).toBe(7); expect(folkAct(h, { op: 'join', v: who(9) }, me)!.me).toMatchObject({ t: 'folk_no', why: 'full' });
+  it('moves in until the island is full, and only for an islander', () => {
+    const h = home(FOLK_MAX); expect(Object.keys(h.folk!).length).toBe(FOLK_MAX); expect(folkAct(h, { op: 'join', v: who(99) }, me)!.me).toMatchObject({ t: 'folk_no', why: 'full' });
     expect(folkAct(home(), { op: 'join', v: who(1) }, guest)!.me.why).toBe('role'); expect(folkAct(home(), { op: 'join', v: { ...who(1), id: '__proto__' } }, me)!.me.why).toBe('role');
-    folkAct(h, { op: 'leave', id: who(0).id }, me); expect(folkAct(h, { op: 'join', v: who(9) }, me)!.all.op).toBe('in');
+    folkAct(h, { op: 'leave', id: who(0).id }, me); expect(folkAct(h, { op: 'join', v: who(99) }, me)!.all.op).toBe('in');
   });
   it('gains a heart for the right present, once', () => {
     const h = home(1), id = who(0).id, v = h.folk![id], [w, wrong] = ['sword', 't:shell', 'fruit', 'f:' + FISH[0].k].sort((a, b) => +likes(id, b) - +likes(id, a)); expect(v.h).toBe(HEARTS_IN);
