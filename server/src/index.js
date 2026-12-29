@@ -1,7 +1,7 @@
 // Tidehollow room server.
 // World epoch (hamilton 2026-12-06 full reset): islands live in Durable Objects named WORLD + code, so bumping it starts every island fresh. Player data is untouched.
 const WORLD = 'w2:';
-const OBJ_KINDS = ['bridge', 'fountain', 'lamp', 'flagpole', 'flag', 'statue'];
+const OBJ_KINDS = ['bridge', 'fountain', 'lamp', 'flagpole', 'flag', 'statue', 'dummy'];
 const NPC_IDS = ['thomas', 'bank', 'shelter']; // the bank and the animal shelter aren't anyone's home, but they're built and moved like one
 // island NPCs pin notes on the town hall board now and then, in character (hamilton 2026-12-07)
 const NPC_NOTES = { thomas: ["Lost: one sunny nap spot. Last seen by the dock. Reward: a purr.", "Reminder: the palms on {island}'s beach are best for napping between 2 and 4.", "Fish of the week: whoever catches it, please share. I'm not asking for me. (I am.)", "Please do not move my favourite rock. You know which one.", "Town meeting idea: more benches in the sun.", "Found: one shiny shell. It is mine now. Finders keepers.", "Paths are nice, but have you tried walking on warm sand? Highly recommend.", "If you hear singing at night, it's the crickets. Not me. Definitely not me.", "Welcome to all new islanders! Say hi to the cat. I am the cat.", "The tide comes in and out every day and nobody asks how it's doing. How are you, tide?", "Pond rules: no splashing the cat.", "Trees make shade. Shade makes naps. Plant more trees. Thank you.", "To whoever left a fish by the town hall: I know nothing about where it went.", "Today's weather report: warm, breezy, perfect for doing nothing.", "Help wanted: someone to throw a stick. I will not fetch it.", "{island} is the best island. I have checked all of them. (I have checked one.)", "Look at the stars tonight. I'll be up on a roof somewhere, judging them.", "Please wave when you pass me. I will pretend not to notice. I notice.", "Beach cleanup sign-up: ____ ____ ____ (Thomas will supervise)", "To Sailor Sam: please bring me back a fish. Any fish. A big fish.", "The mayor is doing a great job. This note was not written in exchange for a snack."] }; // NPCs the mayor can build a home for
@@ -313,7 +313,7 @@ export class Island extends DurableObject {
       if (!p || !p.ready || raw.byteLength > 1202 || raw.byteLength % 2) return;
       const a = new Int16Array(raw), k = a[0];
       if (k === 1 && a.length === 6) { p.x = a[1] / 100; p.z = a[2] / 100; p.yaw = a[3] / 100; }
-      else if (k === 2 && a.length === 3 && a[1] >= 1 && a[1] <= 14) { if (a[1] === 7) p.eq = a[2] >= 0 && a[2] <= 17 ? a[2] : 0; if (a[1] === 11) p.in = a[2] > 0 ? a[2] : 0; } // 11: inside a home (hidden), remembered for late joiners // held item is remembered for late joiners
+      else if (k === 2 && a.length === 3 && a[1] >= 1 && a[1] <= 14) { if (a[1] === 7) p.eq = a[2] >= 0 && a[2] <= 20 ? a[2] : 0; if (a[1] === 11) p.in = a[2] > 0 ? a[2] : 0; } // 11: inside a home (hidden), remembered for late joiners // held item is remembered for late joiners
       else if (!(k === 3 && a.length > 1 && (a.length - 1) % 6 === 0)) return; // 3: where the enemies are, 6 numbers each, from the player who runs them
       const out = new Int16Array(a.length + 1); out[0] = k; out[1] = p.slot; out.set(a.subarray(1), 2);
       for (const [w, q] of this.players) if (w !== ws && q.ready) try { w.send(out); } catch {}
@@ -941,7 +941,7 @@ What is real in this game (only talk about these as real; for anything else, be 
 - You gave new players a backpack, then a stick (whack trees; it scares you, so they should put it away near you), a camera (take photos) and a map (tap it to plant a flag).
 - Each islander's mailbox sits in front of their house and sends photos to friends, or to you.
 - The mayor builds the town hall first (you hand it over), tries out a building permit, then builds the dock (you hand that over too), then their home. Meetings are held in front of the town hall to vote on islanders.
-- At the town hall, islanders pick up their one home under New Constructions, and Building Permits let them lay dirt, cobblestone, grass, sand or water and plant trees and palm trees. The shovel digs up anything placed, even homes, the town hall and the dock. Builders wear a yellow hard hat.
+- At the town hall, islanders check out two permits at the desk. Holding one outside opens a list to build from: the building permit lays dirt, cobblestone, grass, sand or water, plants trees and palm trees, puts up fences and lamp posts, and digs up anything placed; the construction permit is for their one home, shops and decorations. Digging up works on everything, even homes, the town hall and the dock. Builders wear a yellow hard hat.
 - Players can chat, do emotes, and invite friends with the island code.
 - There is no fighting and there are no monsters on the island; it is peaceful.
 - ${dock ? 'A pirate ship is tied up at the end of the dock.' : 'There is no dock on this island right now, so the pirate ship waits out at sea and nobody can go exploring until the mayor builds one.'} Its sailor, Sailor Sam, takes islanders to faraway places on adventures: talk to him aboard, friends can hop on too, and everyone keeps what they find. You prefer to stay home and nap.

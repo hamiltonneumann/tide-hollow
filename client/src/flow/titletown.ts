@@ -28,7 +28,8 @@ import { switchKit, startPlay, showTitle } from './flow';
 import { AREA } from '../area/state';
 import { clearArea } from '../area/build';
 import { setArea } from '../area/explore';
-import { civicGround, isPermit } from '../world/permits';
+import { civicGround } from '../world/permits';
+import { isPermit } from '../core/papers';
 
 /* ---------- the town on the title screen (hamilton 2026-12-08) ----------
    The last island you played is kept on this phone (th_town: seed, homes, town hall, dock, ground, trees, fence, objects),

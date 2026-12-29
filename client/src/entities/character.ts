@@ -21,7 +21,7 @@ import { jumpSound, landSound, stepSound } from '../audio/sound';
 import { flipWind } from '../render/flipwind';
 import { kickUp, smokePuff, spark, floatAt } from './critters';
 import { mapMesh } from '../ui/islandmap';
-import { PERMIT } from '../world/permits';
+import { isPermit } from '../core/papers';
 import type { Char } from '../core/types';
 import { poleMesh } from './fishing';
 import { jobOf, toolMesh } from './tools';
@@ -495,12 +495,16 @@ export function itemMesh(k: string,skin=''){const g=new THREE.Group();
  if(k==='katana'){const sw=katanaMesh();sw.rotation.z=Math.PI/2;sw.position.set(0,-.06,-.1);g.add(sw)}
  if(k==='sword'){/* lying flat on the ground (the one in your hand comes from the sheath) */const sw=swordMesh();sw.rotation.z=Math.PI/2;sw.position.set(0,-.06,-.1);g.add(sw)}
  if(k==='fruit'){const ap=mesh(SPH,tm('#ff5d5d'));ap.scale.set(.1,.095,.1);ap.position.set(0,-.02,.1);g.add(ap);const st=mesh(new THREE.CylinderGeometry(.008,.01,.06,5),tm('#7a4a28'));st.position.set(0,.09,.1);g.add(st);const lf=mesh(SPH,tm('#6bd968'));lf.scale.set(.04,.012,.025);lf.position.set(.035,.11,.1);lf.rotation.z=-.5;g.add(lf)}
+ if(k==='permit'){/* a stamped sheet on a board, held out in front (hamilton 2026-12-29: a paper, not a shovel) */const p=new THREE.Group(),put=(w: number,d: number,c: string,x: number,z: number,y: number)=>{const b=mesh(new THREE.BoxGeometry(w,.02,d),tm(c),false);b.position.set(x,y,z);p.add(b)};
+  const bd=mesh(new THREE.BoxGeometry(.46,.03,.6),tm('#a8743f'));p.add(bd);const sh=mesh(new THREE.BoxGeometry(.4,.02,.52),tm('#fffaf0'));sh.position.set(0,.022,-.01);p.add(sh);put(.16,.06,'#c9ced6',0,.27,.03);
+  put(.3,.06,'#ff7a6b',0,.17,.028);for(const z of[.07,0,-.07])put(.3,.02,'#b9aebf',0,z,.028);const st=mesh(new THREE.CylinderGeometry(.055,.055,.02,16),tm('#ffc93c'),false);st.position.set(.1,.03,-.18);p.add(st);
+  p.position.set(.06,.02,.3);p.rotation.x=-.35;g.add(p)}
  if(k==='map'){const pp=mesh(new THREE.BoxGeometry(.5,.03,.36),tm('#bfe9a8'));pp.position.set(0,-.05,.3);g.add(pp);
   for(const x of[-.08,.08]){const f=mesh(new THREE.BoxGeometry(.015,.035,.36),tm('#8fc27a'),false);f.position.set(x,-.045,.3);g.add(f)}
   const xm=mesh(new THREE.BoxGeometry(.1,.04,.025),tm('#e8505b'),false);xm.position.set(.15,-.04,.26);xm.rotation.y=.8;g.add(xm)}
  return g}
-export const BUILDS=['house','townhall','npchome','vilhome','vilshop','bank','shelter','dock','o_bridge','o_fountain','o_lamp','o_flagpole','o_flag','o_statue'];
-export function heldOf(k: string | null | undefined){if(!k||k==='sword'||k==='dual'||k==='dagger'||k==='katana'||k==='greatsword'||k==='cutlass')return null;/* the sword comes out of its sheath instead (see combat.ts) */if(k==='shovel')return'shovel';if(BUILDS.includes(k)||(typeof PERMIT!=='undefined'&&PERMIT[k]))return'hammer';return k}
+export const BUILDS=['house','townhall','npchome','vilhome','vilshop','bank','shelter','dock','o_bridge','o_fountain','o_lamp','o_flagpole','o_flag','o_statue','o_dummy'];
+export function heldOf(k: string | null | undefined){if(!k||k==='sword'||k==='dual'||k==='dagger'||k==='katana'||k==='greatsword'||k==='cutlass')return null;/* the sword comes out of its sheath instead (see combat.ts) */if(isPermit(k))return'permit';if(BUILDS.includes(k))return'hammer';return k}
 export function hardHat(){const g=new THREE.Group(),y=tm('#ffc93c'),yd=tm('#f2ae22'),DG=new THREE.SphereGeometry(1,24,12,0,Math.PI*2,0,Math.PI/2);
  const dome=mesh(DG,y);dome.scale.set(.6,.5,.58);g.add(dome);
  const ridge=mesh(DG,yd);ridge.scale.set(.12,.535,.6);g.add(ridge);/* the raised stripe over the top */
@@ -509,7 +513,7 @@ export function hardHat(){const g=new THREE.Group(),y=tm('#ffc93c'),yd=tm('#f2ae
  g.position.set(0,.14,-.02);g.rotation.x=-.1;return g}
 export function setHat(c: any,on: boolean){if(!!c.hat===on)return;if(c.hat){c.hat.parent&&c.hat.parent.remove(c.hat);c.hat=null;for(const o of c.hatHid||[])o.visible=true;c.hatHid=null}if(!on||!c.head)return;const sh=c.head.children[0]||c.head,h=hardHat();sh.add(h);addOutline(h);c.hat=h;
  /* hair bits on top of the head (spikes, buns) would poke through the hat: tuck them away while it's on */c.hatHid=c.hatBits?c.hatBits.slice():sh.children.slice(2).filter((o: any)=>(o.isMesh||o.userData.ear)&&o!==h&&!(o.material&&o.material.map)&&o.position.y>.2&&o.visible);for(const o of c.hatHid)o.visible=false}
-export function setHeld(c: Char,k: string | null | undefined){k=heldOf(k);setHat(c,k==='hammer'||k==='shovel');c.camT=0;c.camU=0;if(c.held){c.held.parent&&c.held.parent.remove(c.held);c.held=null}c.heldK=k||null;if(!k)return;
+export function setHeld(c: Char,k: string | null | undefined){k=heldOf(k);setHat(c,k==='hammer'||k==='shovel'||k==='permit');c.camT=0;c.camU=0;if(c.held){c.held.parent&&c.held.parent.remove(c.held);c.held=null}c.heldK=k||null;if(!k)return;
  const it=itemMesh(k,(poleOf(k)?c.rodSkin:c.digSkin)||'');it.position.y=c.handY||-.43;(k==='bow'&&c.grip?c.grip[1]:c.grip?c.grip[0]:c.arms[0]).add(it);addOutline(it);if(k==='bow'&&c.rk)tintBlade(it,c.rk,true);c.held=it;c.bowU=0}/* the bow goes in the left hand */
 export const SIT_LIFT=.08;
 

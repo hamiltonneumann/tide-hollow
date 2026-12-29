@@ -1,21 +1,22 @@
 /* Wooden fences (phase 2 split from main.ts, code moved verbatim): a permit you paint one 1 m cell at a time, in a colour from the bar. */
 import { restyle, shopFor } from '../town/village';
-import { shopKey, shopLook } from '../core/villagers';
+import { shopLook } from '../core/villagers';
 import { everBuilt, tidyWins } from '../core/unlocks';
-import { closed } from '../town/unlocks';
 import { THEMES } from '../area/plans';
 import { inFront, onPlot } from '../core/plot';
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { inks, olMat, tm } from '../render/materials';
 import { isSwim, landY, onDock, onRamp, bridgeY, groundY, dockW, DOCK_L } from './terrain';
-import { allHomes, myId, roleOf, srv, renderNpcHomes, houseOk, isPublic } from '../town/roles';
+import { allHomes, myId, roleOf, srv, renderNpcHomes } from '../town/roles';
 import { $ } from '../core/util';
 import { store } from '../save/store';
 import { tapSound, placeSound } from '../audio/sound';
 import { renderBoard, leaveHome } from './rooms';
 import { unpackGround } from './ground';
-import { renderGround, applyTrees, saveLocalCivic, PERMITS, pmOn, pmMove, twView, renderPermits, renderCons, PERMIT } from './permits';
+import { renderGround, applyTrees, saveLocalCivic, brush, pmOn, pmMove, twView, deskPapers } from './permits';
+import { PAPERS } from '../core/papers';
+import { deskSays } from '../ui/desk';
 import { isIslander, townhallMesh } from './townhall';
 import { makePlot } from '../render/plot';
 import { scene, cv } from '../render/scene';
@@ -27,7 +28,7 @@ import { houseFor, renderVillagers, syncVillagers } from '../town/villagers';
 import { bagOpen, renderBag, freeSlot, equip, renderEq, grantItem } from '../ui/inventory';
 import { AREA } from '../area/state';
 import { puff, toast } from '../entities/critters';
-import { objAt, OBJ_MAX, objWhy, OBJ_COL, objPlaceUpdate, renderObjs, OBJ_OF } from './objects';
+import { objAt, OBJ_MAX, objWhy, OBJ_COL, objPlaceUpdate, renderObjs } from './objects';
 
 /* ---------- wooden fence (hamilton 2026-12-08): a building permit you paint like a path, one 1 m cell at a time, in a colour from the bar.
    Each cell has a post; rails reach toward every neighbour that has a fence too, so lines, corners, T's and crosses form on their own.
@@ -65,13 +66,13 @@ export function renderFence(){if(game.fenceG){islandG.remove(game.fenceG);game.f
  game.fenceG=g;islandG.add(g);game.colliders.push(...game.fenceCols)}
 /* one small colour strip for anything you're placing (hamilton: small, beside the bag, slides left and right) */
 /* the colour strip sits left of whatever round buttons are showing (bag, red X, turn), never under them (hamilton) */
-export function placeFenceBar(){const b=$('#fenceBar');if(!b||b.classList.contains('hide'))return;let left=innerWidth;for(const id of['#bBag','#eqChip','#bRot']){const e=$(id);if(!e||e.classList.contains('hide')||getComputedStyle(e).display==='none')continue;const r=e.getBoundingClientRect();if(r.width&&r.bottom>innerHeight-140)left=Math.min(left,r.left)}if(left<innerWidth)b.style.right=(innerWidth-left+8)+'px';/* and it stretches left to the clock (hamilton) */const ck=$('#clock');let l0=12;if(ck&&!ck.classList.contains('hide')){const r=ck.getBoundingClientRect();if(r.width)l0=r.right+12}b.style.left=l0+'px'}
+export function placeFenceBar(){const b=$('#fenceBar');if(!b||b.classList.contains('hide'))return;let left=innerWidth;for(const id of['#bBag','#eqChip','#bRot','#bBuild']){const e=$(id);if(!e||e.classList.contains('hide')||getComputedStyle(e).display==='none')continue;const r=e.getBoundingClientRect();if(r.width&&r.bottom>innerHeight-140)left=Math.min(left,r.left)}if(left<innerWidth)b.style.right=(innerWidth-left+8)+'px';/* and it stretches left to the clock (hamilton) */const ck=$('#clock');let l0=12;if(ck&&!ck.classList.contains('hide')){const r=ck.getBoundingClientRect();if(r.width)l0=r.right+12}b.style.left=l0+'px'}
 setInterval(placeFenceBar,300);
-export function fenceBarShow(){const b=$('#fenceBar');if(!b)return;const ob=game.hp&&game.hp.obj,lp=game.P.eq==='lamp'&&!game.hp,sh=!!game.hp&&game.hp.kind==='vilshop',on=((game.P.eq==='fence'||lp)&&!game.hp||!!ob||sh)&&game.mode==='play'&&!game.indoor&&!game.hall;b.classList.toggle('hide',!on);if(!on)return;requestAnimationFrame(placeFenceBar);
+export function fenceBarShow(){const b=$('#fenceBar');if(!b)return;const ob=game.hp&&game.hp.obj,lp=!!brush()?.lp&&!game.hp,sh=!!game.hp&&game.hp.kind==='vilshop',on=!game.list&&((brush()?.fe||lp)&&!game.hp||!!ob||sh)&&game.mode==='play'&&!game.indoor&&!game.hall;b.classList.toggle('hide',!on);if(!on)return;requestAnimationFrame(placeFenceBar);
  if(sh){const L=$('#cbList'),cur=shopLook(game.P.shopV);if(L.dataset.k!=='s'+cur){L.dataset.k='s'+cur;L.innerHTML=THEMES.map((t,i)=>`<button class="cbLook ${t.k===cur?'on':''}" data-fc="${i}" type="button">${t.n}</button>`).join('')}placeFenceBar();return}
  const L=$('#cbList'),list=ob||lp?OBJ_COL:FENCE_COL,cur=ob?OBJ_COL.indexOf(game.hp.c):lp?(game.P.lampC??11):(game.P.fenceC|0),key=(ob?'o':lp?'l':'f')+cur;if(L.dataset.k!==key){L.dataset.k=key;L.innerHTML=list.map((c,i)=>`<button class="sw ${cur===i?'on':''}" style="background:${c}" data-fc="${i}" type="button" aria-label="Colour ${c}"></button>`).join('')}
  placeFenceBar()}
-$('#fenceBar').addEventListener('click',e=>{const a=(e.target as Element).closest<HTMLElement>('[data-cs]');if(a){$('#cbList').scrollBy({left:+a.dataset.cs!*140});return}const b=(e.target as Element).closest<HTMLElement>('[data-fc]');if(!b)return;const i=+b.dataset.fc!;if(game.hp&&game.hp.kind==='vilshop'){game.P.shopV=THEMES[i].k;store.set('th_player',game.P);restyle()}else if(game.hp&&game.hp.obj){game.hp.c=OBJ_COL[i];game.P.objC=game.P.objC||{};game.P.objC[game.hp.obj]=game.hp.c;store.set('th_player',game.P);objPlaceUpdate()}else if(game.P.eq==='lamp'){game.P.lampC=i;store.set('th_player',game.P)}else{game.P.fenceC=i;store.set('th_player',game.P)}$('#cbList').dataset.k='';fenceBarShow();tapSound()});
+$('#fenceBar').addEventListener('click',e=>{const a=(e.target as Element).closest<HTMLElement>('[data-cs]');if(a){$('#cbList').scrollBy({left:+a.dataset.cs!*140});return}const b=(e.target as Element).closest<HTMLElement>('[data-fc]');if(!b)return;const i=+b.dataset.fc!;if(game.hp&&game.hp.kind==='vilshop'){game.P.shopV=THEMES[i].k;store.set('th_player',game.P);restyle()}else if(game.hp&&game.hp.obj){game.hp.c=OBJ_COL[i];game.P.objC=game.P.objC||{};game.P.objC[game.hp.obj]=game.hp.c;store.set('th_player',game.P);objPlaceUpdate()}else if(brush()?.lp){game.P.lampC=i;store.set('th_player',game.P)}else{game.P.fenceC=i;store.set('th_player',game.P)}$('#cbList').dataset.k='';fenceBarShow();tapSound()});
 $('#cbList').addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();$('#cbList').scrollBy({left:e.deltaY})}},{passive:false});
 export function setCivic(c: any){c=c||{};const was=game.civic.th,npc0=game.civic.npc,dk0=game.civic.dock;const ob0=game.civic.objs,had0=game.civic.had;game.civic={objs:Array.isArray(c.objs)?c.objs:(ob0||[]),th:c.th||null,thReady:!!c.thReady,npc:c.npc!==undefined?(c.npc||{}):(npc0||{}),dock:'dock' in c?c.dock:dk0,notes:Array.isArray(c.notes)?c.notes:(game.civic.notes||[]),npcNoteAt:c.npcNoteAt!==undefined?c.npcNoteAt:game.civic.npcNoteAt,npcUsed:c.npcUsed||game.civic.npcUsed,folk:c.folk!==undefined?(c.folk||{}):(game.civic.folk||{}),folkDay:c.folkDay??game.civic.folkDay,wins:tidyWins(c.wins??game.civic.wins),flag:c.flag??game.civic.flag??'',rooms:c.rooms??game.civic.rooms??{}};game.civic.had=everBuilt(c.had??had0,game.civic);setFlag(game.civic.flag);syncVillagers();if(c.notes)renderBoard();renderNpcHomes(!!c.live);
  {const want=game.civic.dock===null?null:game.civic.dock||game.DOCK0;if(JSON.stringify(want&&[want.x,want.z,want.rot||0])!==JSON.stringify(game.dock&&[game.dock.x,game.dock.z,game.dock.rot])){setDockPose(want);buildDock();if(want&&c.live)placeSound('build');if(want&&c.live)puff(dockW(DOCK_L/2,0).x,dockW(DOCK_L/2,0).z,'#c98d5a',18)}placeShip(!!c.live)}
@@ -89,7 +90,7 @@ export function syncCivicItem(){if(!game.island||game.island.title)return;const 
  {const i=game.P.inv.indexOf('vilhome');if(i>=0&&(!isIslander()||!houseFor())){game.P.inv[i]=null;if(game.P.eq==='vilhome')equip(null)}}/* everyone who lives here has a house */
  {const i=game.P.inv.indexOf('vilshop');if(i>=0&&(!isIslander()||!shopFor())){game.P.inv[i]=null;if(game.P.eq==='vilshop')equip(null)}}
  for(const b of['bank','shelter']){const i=game.P.inv.indexOf(b);if(i>=0&&((game.civic.npc&&game.civic.npc[b])||roleOf(myId())!=='mayor')){game.P.inv[i]=null;if(game.P.eq===b)equip(null)}}
- if(!isIslander())for(const q of PERMITS){const k=game.P.inv.indexOf(q.k);if(k>=0){game.P.inv[k]=null;if(game.P.eq===q.k)equip(null)}}/* permits are for islanders */
+ if(!isIslander())for(const q in PAPERS){const k=game.P.inv.indexOf(q);if(k>=0){game.P.inv[k]=null;if(game.P.eq===q)equip(null)}}/* permits are for islanders */
  store.set('th_player',game.P)}
 export function addTownhall(t: any,pop: boolean){game.mapV++;const g=townhallMesh(false);g.position.set(t.x,groundY(t.x,t.z),t.z);g.rotation.y=t.rot||0;islandG.add(g);
  const lab=document.createElement('div') as HTMLDivElement & { y: number };lab.className='htag hide townhall';lab.textContent='Town Hall';$('#app').appendChild(lab);lab.y=g.position.y+5.9;
@@ -102,17 +103,10 @@ export const pathHL=(()=>{const g=makePlot(1,1,0);g.children.forEach((b: any)=>{
 export const pathX=(()=>{const g=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:0xd63a2c});for(const a of[1,-1]){const b=new THREE.Mesh(new THREE.BoxGeometry(.8,.03,.12),m);b.rotation.y=a*Math.PI/4;g.add(b)}g.visible=false;scene.add(g);return g})();
 /* a quick tap on the left half */
 cv.addEventListener('pointermove',e=>{if(pmOn()&&game.mode==='play')pmMove(e)});
-$('#twPermits').onclick=()=>twView('twPerm');
-$('#twNew').onclick=()=>twView('twCons');
+for(const b of document.querySelectorAll<HTMLElement>('#twMain [data-paper]'))b.onclick=()=>checkOut(b.dataset.paper!);
 $('#twFolk').onclick=()=>twView('twVil');
-$('#mTown').addEventListener('click',e=>{{const p=(e.target as Element).closest<HTMLElement>('[data-pick]');if(p){const page=p.closest<HTMLElement>('.twlist')!;page.dataset.at=p.dataset.pick;if(page.id==='twPerm')renderPermits();else renderCons();return}}
- if((e.target as Element).closest<HTMLElement>('[data-twback]'))twView('twMain');
- const bk=(e.target as Element).closest<HTMLElement>('[data-back]');if(bk){const k=bk.dataset.back!.startsWith('shop:')?'vilshop':bk.dataset.back!,i=game.P.inv.indexOf(k);if(i>=0){if(game.P.eq===k)equip(null);game.P.inv[i]=null;game.P.newI=(game.P.newI||[]).filter((x)=>x!==k);store.set('th_player',game.P);renderBag();renderEq();tapSound()}renderPermits();renderCons();renderVillagers();return}/* tapping "In your pockets" hands it back */
- {const b=(e.target as Element).closest<HTMLElement>('[data-take]');if(b&&b.dataset.take==='dock'){if(roleOf(myId())!=='mayor'||game.civic.dock!==null||game.P.inv.includes('dock'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}game.P.inv[j]='dock';grantItem(null,j);renderCons();return}}
- const b=(e.target as Element).closest<HTMLElement>('[data-take]');if(b&&b.dataset.take==='npchome'){if(roleOf(myId())!=='mayor'||(game.civic.npc&&game.civic.npc.thomas)||game.P.inv.includes('npchome'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}game.P.inv[j]='npchome';grantItem(null,j);renderCons();return}
- if(b&&b.dataset.take!.startsWith('shop:')){const id=b.dataset.take!.slice(5);if(closed(shopKey(id)))return;game.P.shopFor=id;if(game.P.inv.includes('vilshop')){store.set('th_player',game.P);renderCons();return}const j=freeSlot();if(j<0){toast('Your pockets are full');return}game.P.inv[j]='vilshop';grantItem(null,j);renderCons();return}
- if(b&&isPublic(b.dataset.take)){const q=b.dataset.take;if(roleOf(myId())!=='mayor'||closed(q)||(game.civic.npc&&game.civic.npc[q])||game.P.inv.includes(q))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}game.P.inv[j]=q;grantItem(null,j);renderCons();return}
- if(b&&OBJ_OF(b.dataset.take)){const k=b.dataset.take!;if(game.P.inv.includes(k))return;if((game.civic.objs||[]).length>=OBJ_MAX){toast('This island has all the decorations it can hold');return}const j=freeSlot();if(j<0){toast('Your pockets are full');return}game.P.inv[j]=k;grantItem(null,j);renderCons();return}
- if(b&&b.dataset.take==='house'){if(!houseOk()||game.P.inv.includes('house'))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}
-  game.P.inv[j]='house';srv({t:'house_take'});grantItem(null,j);renderCons();return}/* one house each: the server holds you to it */
- if(b){const k=b.dataset.take!,q=PERMIT[k];if(!q||game.P.inv.includes(k))return;const j=freeSlot();if(j<0){toast('Your pockets are full');return}game.P.inv[j]=k;grantItem(null,j);renderPermits();return}});
+/** One tap on the desk takes a permit, or hands it back. */
+function checkOut(k: string){const P=game.P,i=P.inv.indexOf(k);if(i>=0){if(P.eq===k)equip(null);P.inv[i]=null;P.newI=(P.newI||[]).filter(x=>x!==k);store.set('th_player',P);renderBag();renderEq();tapSound();deskSays('Thanks! It\'ll be right here when you need it.')}
+ else{const j=freeSlot();if(j<0){toast('Your pockets are full');return}P.inv[j]=k;grantItem(null,j);deskSays('Here you go! Hold it outside and pick what to build.')}deskPapers()}
+$('#mTown').addEventListener('click',e=>{if((e.target as Element).closest<HTMLElement>('[data-twback]'))twView('twMain');
+ const bk=(e.target as Element).closest<HTMLElement>('[data-back]');if(bk){const k=bk.dataset.back!,i=game.P.inv.indexOf(k);if(i>=0){if(game.P.eq===k)equip(null);game.P.inv[i]=null;game.P.newI=(game.P.newI||[]).filter((x)=>x!==k);store.set('th_player',game.P);renderBag();renderEq();tapSound()}renderVillagers()}});/* tapping "In your pockets" hands it back */
