@@ -65,6 +65,7 @@ export const RX: Record<string, any>={
  /* a store: a coin on the counter and the till's bell; and coins poured into your hand */
  buy:[['n',0,.03,.16,5200,5200,2600],['t',0,.05,.07,1500,1100,'q'],['n',.07,.05,.12,6500,6500,3200],['t',.1,.5,.1,1568,1568,'r'],['t',.17,.6,.1,2093,2093,'r'],['t',.17,.5,.03,4186,4186,'s']],
  sold:[0,.06,.12,.2].map((d,i)=>['t',d,.16,.07,1760+i*220,1760+i*220,'r']),
+ sizzle:[['n',0,1,.16,9000,5200,3200],...[.08,.21,.3,.47,.55,.72,.83].map(d=>['n',d,.03,.22,8000,5000,2400])],
  munch:[0,.11,.22].map(d=>['n',d,.07,.3,2400,900,500]),
  pop:[['n',0,.025,.7,6000,2500,800],['t',0,.07,.35,1100,160,'s'],['n',.04,.4,.14,900,220,150]]};
 /* XP shards: crystal breaking off, one letting fly, and each one landing, a glassy note higher than the last */

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { game } from '../core/state';
 import { $, hash } from '../core/util';
 import { animChar } from '../entities/character';
-import { earnXP, healMe, hpFull, spawnCoins, gainCoins, dropAt } from '../entities/combat';
+import { earnXP, inFight, healMe, hpFull, spawnCoins, gainCoins, dropAt } from '../entities/combat';
 import { resolve } from '../entities/player';
 import { toast, puff, V } from '../entities/critters';
 import { wNow } from '../entities/thomas';
@@ -25,7 +25,8 @@ import { askRace } from './race';
 import { live, npcs, openLid, showLock, lockTick } from './build';
 import { boatNear, getIn, riding } from './boats';
 import { fishName, fishOf } from '../core/fish';
-import { addFish, fireDist, openBasket, rawFish } from '../entities/fishing';
+import { addFish, fishing } from '../entities/fishing';
+import { fireNear, fireTop, openCampfire } from '../entities/campfire';
 import { findName, findOf } from '../core/finds';
 import { addFind, findsTick } from './finds';
 import { paintedTick } from './painted';
@@ -128,7 +129,8 @@ export function areaTarget(): AreaTarget | null {
   }
   const boat = boatNear(); if (boat) offer(boat.d, 1.5, () => ({ area: true, nohit: true, label: boat.b.who.length ? 'hop in' : 'drive the boat', act: () => getIn(boat.b) }));
   const sal = npcs.find(isSal); if (sal) offer(near(sal.pos.x, sal.pos.z), 2.8, () => ({ area: true, nohit: true, label: 'talk to ' + SAL, act: askRace }));
-  if (rawFish()) offer(fireDist(), 2.2, () => ({ area: true, nohit: true, label: 'cook fish', act: openBasket }));
+  // whoever or whatever else is just as near comes first: a cook stands right by their fire
+  const fire = fishing() ? null : fireNear(); if (fire) offer(fire.d + 1, 3.2, () => ({ area: true, nohit: true, label: 'cook', act: openCampfire }));
   return best;
 }
 /** Through a door, or into a building; or, for a gate, just opening it. The lock comes first. */
@@ -215,6 +217,7 @@ function labels(): void {
     else if (L.way && L.way.o.l && !isOpen(L.way.o) && near(L.way.x, L.way.z) < 8) put(need(L.way.o.l), L.way.x, L.g.position.y + (L.way.gate ? 2.1 : 1.75) * (L.way.o.s || 1), L.way.z, 'shut');
     else if (L.kind === 'npc') { const p = L as LiveNpc; if (!elsewhere(p.d) && (isSal(p) ? !RACING.on : meets(p)) && !away(p.id) && !isGone(p.id) && !isScared(p.id) && !(chat && chat.n === p) && near(p.pos.x, p.pos.z) < 5) put('…', p.pos.x, p.pos.y + 2.15 * (p.c.h || 1) * p.d.size, p.pos.z, 'dots'); }
   }
+  const fire = on && !fishing() && !inFight() ? fireNear() : null; if (fire && fire.d < 4) put('Cook', fire.x, fireTop(fire), fire.z, '');
   for (let i = n; i < tags.length; i++) tags[i].className = 'atag hide';
 }
 let bigT: ReturnType<typeof setTimeout> | 0 = 0;

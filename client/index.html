@@ -457,6 +457,7 @@ html.short .modal .card{padding:12px 14px}html.short .pinfo dl{gap:3px}html.shor
 .cgrid2{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:13px 10px;padding:9px 8px 7px 3px;margin:-6px -8px 0 -3px;overflow-y:auto;min-height:0;touch-action:pan-y;overscroll-behavior:contain}.modal .card>.cgrid2{flex:0 1 auto}.cgrid2.few{display:flex;justify-content:center}.cgrid2.few>*{width:19%}
 .ccard{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:108px;padding:7px 5px 9px;cursor:pointer;transition:transform .12s}.ccard b{font-size:14px;font-weight:800}.ccard.on{box-shadow:0 4px 0 var(--ink),inset 0 0 0 3px #fff}
 .ccard u{position:absolute;right:-6px;top:-8px;padding:1px 8px;border:2.5px solid var(--ink);border-radius:99px;background:#fff;font-size:13px;font-weight:800;text-decoration:none}.ccard:focus-visible,.cards .frow:focus-visible,.pgrid button:focus-visible{outline:3px solid #4d9bff;outline-offset:2px}
+.ccard.lack{background:#e6dccb}.ccard.lack>*{opacity:.5}.ccard.hot .cic{animation:sizzle .16s linear infinite alternate;background:#ffcf8a}.ccard.done .cic{animation:cooked .4s ease-out}.ccard:disabled{cursor:default}@keyframes sizzle{from{transform:rotate(-4deg)}to{transform:rotate(4deg) translateY(-2px)}}@keyframes cooked{0%{transform:scale(.6)}60%{transform:scale(1.2)}}
 .cfoot{display:flex;align-items:center;gap:10px;min-height:46px}.csay{flex:1;min-width:0;line-height:1.2}.csay b{display:block;font-size:18px;font-weight:800}.csay small{font-size:14px;font-weight:600;opacity:.8}.cfoot .btn{flex:none;min-width:92px}.cfoot .btn:disabled{opacity:.45}.cfoot .btn.gap{visibility:hidden}
 .csum{display:flex;align-items:center;gap:6px;padding:3px 13px;border:2.5px solid var(--ink);border-radius:99px;background:var(--sun);font-size:17px;font-weight:800;white-space:nowrap}.csum svg{width:20px;height:20px}
 .cnone{display:flex;align-items:center;gap:18px;padding:8px 6px 12px}.cnone .cic{width:78px;height:78px;background:var(--sun)}.cnone p{margin:0;max-width:440px;font-size:17px;font-weight:700;line-height:1.35}.cards .pgrid>.cnone,.cards .mlist>.cnone,.cards .flist>.cnone{grid-column:1/-1}
@@ -648,7 +649,7 @@ html.short .modal .card#rwCard{gap:9px;padding:10px 14px 12px}@media (max-width:
       <button id="cJoin" class="btn leaf" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/></svg>Join a friend</button>
     </div>
   </div>
-  <div id="ver">v0.168.0</div>
+  <div id="ver">v0.169.0</div>
   <div id="logo"><h1>Tidehollow</h1></div>
   <button id="bMe" class="hide" type="button" aria-label="Your account"><img id="meFace" alt=""><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8.5" r="4.5"/><path d="M3.5 21.5a8.5 7.5 0 0 1 17 0z"/></svg><span id="meName"></span></button>
   <nav id="signs" aria-label="Main menu">
