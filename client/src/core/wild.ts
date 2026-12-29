@@ -47,7 +47,7 @@ export const DIGS = 3, SPADE_P = 30;
 export const DUG = { coins: .45, least: 25, most: 60, good: 12 };
 export function dugUp(u: number, v: number): { k?: string; coins: number } {
   if (u < DUG.coins) return { coins: Math.round(DUG.least + v * (DUG.most - DUG.least)) };
-  const all = FINDS.filter(f => f.p >= DUG.good); return { k: all[Math.min(all.length - 1, Math.floor(v * all.length))].k, coins: 0 };
+  const all = FINDS.filter(f => f.w && f.p >= DUG.good) /* no runes: those only lie about out in the worlds */; return { k: all[Math.min(all.length - 1, Math.floor(v * all.length))].k, coins: 0 };
 }
 /** What an animal is good at, and how likely each is. It comes with it, like its rarity, and you find out both together. */
 export type Job = 'scout' | 'feral' | 'support' | 'packer';

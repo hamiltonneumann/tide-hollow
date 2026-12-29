@@ -9,7 +9,9 @@ import { game } from '../core/state';
 import { NET } from '../net/room';
 import { toast, puff, flashChar, shimmer } from '../entities/critters';
 import { $, $$, energyColor, esc } from '../core/util';
-import { ICON, BASKET_ICON, KEY_ICON, POUCH_ICON } from './icons';
+import { ICON, BASKET_ICON, KEY_ICON, POUCH_ICON, runeBadge } from './icons';
+import { clash, isRune, runeIn, runeOf, runeOut, RUNES, type Rune } from '../core/runes';
+import { auraOn } from '../render/runefx';
 import { conditions, putIn, takeOut, wears } from '../core/wear';
 import { tintBlade } from '../entities/sword';
 import { rankOf, rarityOf, upIn, upOut, upsOf } from '../core/rarity';
@@ -73,7 +75,7 @@ export function freeSlot(){for(let i=0;i<INV_ALL;i++)if(slotOpen(i)&&!game.P.inv
 game.invSnap=null;
 export function invKnown(){const k=new Set([...game.P.inv,...(game.P.packInv||[])].filter(Boolean));if(game.P.pack)k.add(packItem());return k}
 export function noteInv(){const cur=invKnown();game.P.newI=(game.P.newI||[]).filter((k)=>cur.has(k)&&k!==game.P.eq);if(game.invSnap)for(const k of cur)if(!game.invSnap.has(k)&&k!==game.P.eq&&!game.P.newI.includes(k!))game.P.newI.push(k!);game.invSnap=cur}
-export function renderBagIcon(){noteInv();/* what you hold fills the button; else the worn pack; solid while the pack is on, dashed without it */const b=$('#bBag'),h=game.P.eq&&ICON[game.P.eq]?game.P.eq:null;b.innerHTML=h?ICON[h]+(h==='fruit'?'<i class="cnt">'+(game.P.fruit||0)+'</i>':''):game.P.pack?ICON[packItem()]:'';if(h&&wears(h))b.dataset.r=String(rankOf(upsOf(game.P.up,h)));else delete b.dataset.r;b.classList.toggle('worn',!!game.P.pack);b.classList.toggle('nopack',!game.P.pack&&!h);b.setAttribute('aria-label','Inventory');b.title='Inventory';if(game.P.newI!.length&&!bagOpen)b.insertAdjacentHTML('beforeend','<i class="nb" aria-hidden="true"></i>')}
+export function renderBagIcon(){noteInv();/* what you hold fills the button; else the worn pack; solid while the pack is on, dashed without it */const b=$('#bBag'),h=game.P.eq&&ICON[game.P.eq]?game.P.eq:null;b.innerHTML=h?ICON[h]+(h==='fruit'?'<i class="cnt">'+(game.P.fruit||0)+'</i>':runeOf(game.P.rune,h)?runeBadge(runeOf(game.P.rune,h)!):''):game.P.pack?ICON[packItem()]:'';if(h&&wears(h))b.dataset.r=String(rankOf(upsOf(game.P.up,h)));else delete b.dataset.r;b.classList.toggle('worn',!!game.P.pack);b.classList.toggle('nopack',!game.P.pack&&!h);b.setAttribute('aria-label','Inventory');b.title='Inventory';if(game.P.newI!.length&&!bagOpen)b.insertAdjacentHTML('beforeend','<i class="nb" aria-hidden="true"></i>')}
 /** How many of the same thing sit in the slots before this one. */
 export const nthOf=(k: string,i: number)=>game.P.inv.slice(0,i).filter(q=>q===k).length;
 /** The little bar along the bottom of a worn weapon: green, yellow, red, and a cross once it's broken. */
@@ -86,12 +88,14 @@ export const weaponOff=(k: string)=>wears(k)&&!!game.me&&inPeace(game.me.pos.x,g
 function nope(k: string){for(const e of bagOpen?$$(`#bag .slot[data-item="${k}"]`):[$('#bBag')]){e.classList.remove('nope');void e.offsetWidth;e.classList.add('nope');setTimeout(()=>e.classList.remove('nope'),400)}}
 /** How rare the weapon in slot i is, 0 to 3 (core/rarity.ts); null for anything else. */
 const rankAt=(k: string,i: number)=>!wears(k)?null:nthOf(k,i)?0:rankOf(upsOf(game.P.up,k));
-const nameAt=(k: string,i: number)=>{const r=rankAt(k,i);return(r?rarityOf(r).n+' ':'')+INAME[k]};
+const nameAt=(k: string,i: number)=>{const r=rankAt(k,i);const e=runeIs(k,i);return(r?rarityOf(r).n+' ':'')+INAME[k]+(e?', '+RUNES[e].n.toLowerCase()+' rune':'')};
+/** The rune in the weapon in slot i (core/runes.ts). */
+const runeIs=(k: string,i: number)=>!wears(k)||nthOf(k,i)?null:runeOf(game.P.rune,k),runeOn=(k: string,i: number)=>{const e=runeIs(k,i);return e?runeBadge(e):''};
 const countOn=(k: string,i: number)=>k==='fruit'?'<i class="cnt">'+(game.P.fruit||0)+'</i>':k==='spade'?'<i class="cnt">'+(nthOf(k,i)?DIGS:digsLeft())+'</i>':'';
 /** How slot i of your bag looks somewhere else (the chest's window): its picture with the count and wear on it, its name and how rare it is. */
-export function bagFace(i: number){const k=game.P.inv[i];return k?{k,name:nameAt(k,i),r:rankAt(k,i),html:ICON[k]+countOn(k,i)+wearBar(k,i)}:null}
+export function bagFace(i: number){const k=game.P.inv[i];return k?{k,name:nameAt(k,i),r:rankAt(k,i),html:ICON[k]+runeOn(k,i)+countOn(k,i)+wearBar(k,i)}:null}
 const keyCount=()=>Object.values(ring()).reduce((n,k)=>n+(k?.q||0),0);
-export function renderBag(){noteInv();const cell=(i: number)=>{const k=game.P.inv[i];return k?`<button data-slot="${i}" class="slot full ${game.P.eq===k||(k==='map'&&game.mapOpen)?'on':''}" data-item="${k}"${rankAt(k,i)===null?'':` data-r="${rankAt(k,i)}"`} aria-label="${nameAt(k,i)}${game.P.newI!.includes(k)?', new':''}${game.P.eq===k?', holding: tap to put away':''}${weaponOff(k)?', can\'t be used here" aria-disabled="true':''}" title="${nameAt(k,i)}">${ICON[k]}${countOn(k,i)}${wearBar(k,i)}${game.P.newI!.includes(k)?'<i class="nb" aria-hidden="true"></i>':''}</button>`:`<div class="slot" data-slot="${i}" aria-hidden="true"></div>`};
+export function renderBag(){noteInv();const cell=(i: number)=>{const k=game.P.inv[i];return k?`<button data-slot="${i}" class="slot full ${game.P.eq===k||(k==='map'&&game.mapOpen)?'on':''}" data-item="${k}"${rankAt(k,i)===null?'':` data-r="${rankAt(k,i)}"`} aria-label="${nameAt(k,i)}${game.P.newI!.includes(k)?', new':''}${game.P.eq===k?', holding: tap to put away':''}${weaponOff(k)?', can\'t be used here" aria-disabled="true':''}" title="${nameAt(k,i)}">${ICON[k]}${runeOn(k,i)}${countOn(k,i)}${wearBar(k,i)}${game.P.newI!.includes(k)?'<i class="nb" aria-hidden="true"></i>':''}</button>`:`<div class="slot" data-slot="${i}" aria-hidden="true"></div>`};
  const fish=fishCount(),tr=findCount(),pn=petSize(),pk=game.P.pack?packSize():0,narrow=(n: number)=>n>7?Math.min(7,Math.ceil(n/2)):n,
   /* your pet's bag beside your own if there's room for both, or else under it, and then both as wide as they can be so they stay low */
   room=Math.floor((innerWidth-150-64)/45)-2-(fish?1:0)-(tr?1:0)-(keyCount()?1:0),two=!!pn&&!!pk&&narrow(pk)+narrow(pn)>room,cols=(n: number)=>two?Math.min(n,Math.max(5,Math.min(10,room))):narrow(n);
@@ -173,37 +177,39 @@ game.drops=[];
 export const DROP_LIFE=300e3;
 /* dropped items vanish after 5 minutes if nobody picks them up */
 export function dropItem(i: number){const k=game.P.inv[i];if(!k||!game.me)return renderBag();if(game.indoor){toast('Drop things outside');return renderBag()}if(k==='fruit'){dropFruit(i);return}/* one at a time, off the stack */if(k==='npchome'||k==='vilhome'||k==='vilshop'||k==='dock'||OBJ_OF(k)){if(game.P.eq===k)equip(null);game.P.inv[i]=null;store.set('th_player',game.P);renderBag();renderEq();toast((OBJ_OF(k)?OBJS[OBJ_OF(k)!].name:k==='dock'?'The dock':k==='vilhome'?'The house':k==='vilshop'?'The shop':'Thomas\'s house permit')+' went back to the town hall');return}if(k==='house'){if(game.P.eq===k)equip(null);game.P.inv[i]=null;store.set('th_player',game.P);renderBag();renderEq();toast('The house permit went back to the town hall');return}if(k==='townhall'){toast('The town hall can\'t be dropped. Hold it and press action to build it.');return renderBag()}
- if(isPermit(k)){if(game.P.eq===k)equip(null);game.P.inv[i]=null;store.set('th_player',game.P);renderBag();renderEq();toast('The '+INAME[k].toLowerCase()+' permit went back to the town hall');return}/* permits don't drop: they just go back */if(game.P.eq===k)equip(null);if(k==='map'&&game.mapOpen)closeMap();const nth=nthOf(k,i);wornOut=pullWear(k,nth);if(wears(k)){const o=upOut(game.P.up,k,nth);game.P.up=o.up;outLv=o.lv}game.P.inv[i]=null;
+ if(isPermit(k)){if(game.P.eq===k)equip(null);game.P.inv[i]=null;store.set('th_player',game.P);renderBag();renderEq();toast('The '+INAME[k].toLowerCase()+' permit went back to the town hall');return}/* permits don't drop: they just go back */if(game.P.eq===k)equip(null);if(k==='map'&&game.mapOpen)closeMap();const nth=nthOf(k,i);wornOut=pullWear(k,nth);if(wears(k)){const o=upOut(game.P.up,k,nth);game.P.up=o.up;outLv=o.lv;const e=runeOut(game.P.rune,k,nth);game.P.rune=e.m;outRn=e.r}game.P.inv[i]=null;
  const ks=[k];if(isPack(k)){ks.push(...(game.P.packInv||[]).filter(Boolean) as string[]);game.P.packInv=null}store.set('th_player',game.P);spawnDrops(ks);renderBag()}
 /* set items down in front of you, fanned out a little; everyone sees them and anyone can pick them up */
 /** One copy of a weapon is leaving your bag: its wear goes with it. Call it while the copy is still in there. */
 export function pullWear(k: string,nth: number){const r=takeOut(game.P.wear,k,bagOf().filter(q=>q===k).length,nth);game.P.wear=r.wear;return r.used}
 let outLv=0;/* how many upgrades it takes along */
+let outRn: Rune|null=null;/* and the rune in it */
 let wornOut=-1;/* how used the single thing being dropped is; -1: look it up */
 export function spawnDrops(ks: any[]){if(!game.me)return;const gone: Record<string,number>={};for(const k of ks)if(wears(k))gone[k]=(gone[k]||0)+1;
  const used=ks.map(k=>{if(wornOut>=0){const u=wornOut;wornOut=-1;return u}if(!wears(k))return 0;const r=takeOut(game.P.wear,k,bagOf().filter(q=>q===k).length+gone[k]--,0);game.P.wear=r.wear;return r.used}),
-  /* out of a dropped backpack: if that was the last one you had, its upgrades go too */lvs=ks.map(k=>{if(outLv){const l=outLv;outLv=0;return l}if(!wears(k)||bagOf().includes(k))return 0;const o=upOut(game.P.up,k,0);game.P.up=o.up;return o.lv});store.set('th_player',game.P);
+  /* out of a dropped backpack: if that was the last one you had, its upgrades go too */lvs=ks.map(k=>{if(outLv){const l=outLv;outLv=0;return l}if(!wears(k)||bagOf().includes(k))return 0;const o=upOut(game.P.up,k,0);game.P.up=o.up;return o.lv}),rns=ks.map(k=>{if(outRn){const r=outRn;outRn=null;return r}if(!wears(k)||bagOf().includes(k))return null;const e=runeOut(game.P.rune,k,0);game.P.rune=e.m;return e.r});store.set('th_player',game.P);
  ks.forEach((k: any,n: any)=>{const a=game.me!.yaw+(n?(n%2?1:-1)*Math.ceil(n/2)*.55:0),r=1.3+(n?.35:0);let x=game.me!.pos.x+Math.sin(a)*r,z=game.me!.pos.z+Math.cos(a)*r;for(let m=0;m<40&&isSwim(x,z);m++){x*=.97;z*=.97}
-  const item={id:'d_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+n,k,x:Math.round(x*100)/100,z:Math.round(z*100)/100,by:NET.pid||game.P.id,...(used[n]?{u:used[n]}:{}),...(lvs[n]?{lv:lvs[n]}:{})};const d=addDrop(item);if(d)d.mine=true;NET.send({t:'drop',...item})});
+  const item={id:'d_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+n,k,x:Math.round(x*100)/100,z:Math.round(z*100)/100,by:NET.pid||game.P.id,...(used[n]?{u:used[n]}:{}),...(lvs[n]?{lv:lvs[n]}:{}),...(rns[n]?{rn:rns[n]}:{})};const d=addDrop(item);if(d)d.mine=true;NET.send({t:'drop',...item})});
  toast(ks.length>1?'Backpack dropped, with everything in it':(lvs[0]?rarityOf(lvs[0]).n+' '+INAME[ks[0]].toLowerCase():INAME[ks[0]])+' dropped. Anyone can pick it up with action.')}
 /* dropped items are shared: everyone on the island sees them and the first to press action next to one gets it */
 /** Floats a thing in the middle of its own spot. Long ones lean, so they stand out of the grass and don't look like a dash from afar. */
 function standUp(it: THREE.Object3D,pack: boolean){if(pack)it.rotation.x=-Math.PI/2;/* upright, not on its back */const b=new THREE.Box3().setFromObject(it),s=b.getSize(new THREE.Vector3()),m=b.getCenter(new THREE.Vector3()),long=Math.max(s.x,s.y,s.z);
  if(!pack&&long>.7){const a=new THREE.Vector3(s.x===long?1:0,s.y===long?1:0,s.z===long?1:0);it.quaternion.setFromUnitVectors(a,new THREE.Vector3(.5,.866,0));m.applyQuaternion(it.quaternion)}it.position.sub(m)}
 export function addDrop(item: any){if(game.drops.some((d)=>d.id===item.id))return game.drops.find((d)=>d.id===item.id);if(!ITEM_ID[item.k]&&item.k!=='map'&&!isPack(item.k))return null;
- const g=new THREE.Group(),it=itemMesh(item.k);if(poleOf(item.k))it.scale.setScalar(.6);standUp(it,isPack(item.k));g.add(it);if(wears(item.k)&&item.lv)tintBlade(it,rankOf(item.lv),item.k==='bow');addOutline(it);
+ const g=new THREE.Group(),it=itemMesh(item.k);if(poleOf(item.k))it.scale.setScalar(.6);standUp(it,isPack(item.k));g.add(it);if(wears(item.k)&&item.lv)tintBlade(it,rankOf(item.lv),item.k==='bow');addOutline(it);if(isRune(item.rn))auraOn(it,item.rn,item.k==='bow');
  g.scale.setScalar(1.35);g.position.set(item.x,groundY(item.x,item.z),item.z);islandG.add(g);const now=performance.now(),d={...item,g,it,t:0,born:now-(item.age||0),rk:rankFor(item.k,item.lv),exp:now+DROP_LIFE-(item.age||0)};game.drops.push(d);return d}
 export function removeDrop(id: string){const d=game.drops.find((q)=>q.id===id);if(!d)return null;islandG.remove(d.g);game.drops.splice(game.drops.indexOf(d),1);return d}
 export function nearDrop(){if(!game.me)return null;let best=null,bd=1.9;for(const d of game.drops){if(d.pending)continue;const dd=Math.hypot(d.x-game.me.pos.x,d.z-game.me.pos.z);if(dd<bd){bd=dd;best=d}}return best}
 export function grantItem(k: string | null,at?: number | null | undefined){const i=at!=null?at:freeSlot();if(i<0)return false;if(k)game.P.inv[i]=k;store.set('th_player',game.P);renderBag();tapSound();const bb=$('#bBag');bb.classList.remove('boing');void bb.offsetWidth;bb.classList.add('boing');setTimeout(()=>bb.classList.remove('boing'),400);return true}
 export function packStraightOn(k: string){return isPack(k)&&!game.P.pack&&freeSlot()<0}
 /* hamilton: full pockets + a backpack on the ground = wear it */
-/** u: how used it is already, 0 to 100; lv: how many upgrades it has (weapons). */
-export function takeItem(k: any,u: any=0,lv: any=0){if(packStraightOn(k)){wearPack(true,k);toast('Backpack on: more room!');return true}const was=game.P.wear,wasUp=game.P.up;game.P.wear=putIn(was,k,u);if(wears(k))game.P.up=upIn(wasUp,k,lv,bagOf().includes(k));if(grantItem(k))return true;game.P.wear=was;game.P.up=wasUp;return false}
+/** u: how used it is already, 0 to 100; lv: how many upgrades it has; rn: the rune in it (weapons). */
+export function takeItem(k: any,u: any=0,lv: any=0,rn: any=null){if(packStraightOn(k)){wearPack(true,k);toast('Backpack on: more room!');return true}const was=game.P.wear,wasUp=game.P.up,wasRn=game.P.rune,had=bagOf().includes(k);if(clash(wasRn,k,rn,had))return false;game.P.wear=putIn(was,k,u);if(wears(k)){game.P.up=upIn(wasUp,k,lv,had);game.P.rune=runeIn(wasRn,k,rn,had)}if(grantItem(k))return true;game.P.wear=was;game.P.up=wasUp;game.P.rune=wasRn;return false}
 export function pickUp(d: any){if(freeSlot()<0&&!packStraightOn(d.k)){toast(game.P.pack?'Your backpack is full':'Your pockets are full');return}
+ if(clash(game.P.rune,d.k,d.rn,bagOf().includes(d.k))){toast('You already carry a '+INAME[d.k].toLowerCase()+' with a rune. Put that one in your chest first');return}
  /* reach down with a hand, same as a whack, so everyone sees the grab */stopEmote();game.me!.yaw=Math.atan2(d.x-game.me!.pos.x,d.z-game.me!.pos.z);game.me!.c.act=null;startAct(game.me!.c,'whack',()=>{});NET.fx(4);
  if(NET.on&&NET.ws&&NET.ws.readyState===1){d.pending=true;NET.send({t:'pick',id:d.id});setTimeout(()=>{d.pending=false},3000);return}
- if(NET.away)NET.picked.add(d.id);removeDrop(d.id);takeItem(d.k,d.u,d.lv)}
+ if(NET.away)NET.picked.add(d.id);removeDrop(d.id);takeItem(d.k,d.u,d.lv,d.rn)}
 export function updateDrops(dt: number){const now=performance.now();dropLightStart();for(const d of[...game.drops]){if(now>d.exp){removeDrop(d.id);puff&&puff(d.x,d.z,'#fff7e8',8);if(d.mine)toast('Your '+INAME[d.k].toLowerCase()+' washed away');continue}d.g.visible=d.exp-now>20e3||Math.floor(now/180)%2===0;d.t+=dt;const y=groundY(d.x,d.z)+DROP_UP+Math.sin(d.t*2.2)*.05;d.g.position.y=y;d.g.rotation.y+=dt*.6;if(d.g.visible&&d.g.parent)dropLight(d.x,y,d.z,d.rk,(now-d.born)/1000)}fallenLight(dropLight);dropLightEnd(game.T)}
 $('#bBag').onclick=()=>{if(bagDrag.ate){bagDrag.ate=false;return}toggleBag()};
 renderBagIcon();

@@ -1,4 +1,5 @@
 import { POLES } from '../core/fish';
+import { RUNES, type Rune } from '../core/runes';
 import { PACKS } from '../core/packs';
 import { BASKET_ART, POUCH_ART, SOFT, TONE, keyArt, poleArt, toneOf, type Tone } from '../core/softart';
 /* Item icons (SVG), by item id. Other modules add their own (ICON.fence, ICON.o_lamp...). */
@@ -17,6 +18,9 @@ for(const p of POLES)ICON[p.k]=poleArt(POLE_T[p.k]||toneOf(p.c),!!p.luck);
 export const keyIcon=(c='#ffc93c')=>keyArt(c);
 export const KEY_ICON=keyIcon();
 export const POUCH_ICON=POUCH_ART;
+/** The little round mark on a weapon with a rune in it (core/runes.ts). */
+const RUNE_ART: Record<Rune, string>={fire:'<path d="M8 2.500c.4 2.300 3.300 3.200 3.300 6.300a3.300 3.300 0 0 1-6.600 0C4.700 6.500 7.600 5.500 8 2.500z" fill="#fff"/>',ice:'<path d="M8 3v10M3.700 5.500l8.600 5M12.300 5.500l-8.600 5"/>',wind:'<path d="M3 7h6.500a1.800 1.800 0 1 0-1.700-2.500M3 9.800h8.200a1.800 1.800 0 1 1-1.700 2.500"/>',earth:'<path d="M2.800 12 6.600 5l2.200 3.400L10 6.800l3.200 5.200z" fill="#fff"/>'};
+export const runeBadge=(r: Rune)=>`<i class="rnB" style="--rc:${RUNES[r].ink}"><svg viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.600" stroke-linecap="round" stroke-linejoin="round">${RUNE_ART[r]}</svg></i>`;
 /** The fish basket: a wicker creel with a tail sticking out. */
 export const BASKET_ICON=BASKET_ART;
 /** A single coin, for prices. */

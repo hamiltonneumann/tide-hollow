@@ -23,6 +23,8 @@ import { renderBag } from '../ui/inventory';
 import { cardMenu, hue, openCards, says } from '../ui/cards';
 import { FINDS, POUCH, dice, findIcon, findName, findOf, findPrice, pickFind, tidyPicked, type FindSpot, type Place } from '../core/finds';
 import { findMesh } from './findmodels';
+import { RUNE_IDS, RUNE_ODDS, RUNES, runeWare, wareRune } from '../core/runes';
+import { runeLight } from '../render/runefx';
 import { shimmerTick } from '../render/shimmer';
 import { FU } from '../flora/shader';
 import { AREA, NO_WATER, waterAt } from './state';
@@ -89,7 +91,7 @@ function lay(s: FindSpot, n: number, id: string): void {
     // a spot for one certain thing always has it, on the right ground if there's any; the rest depends on where it landed
     const on = placeAt(x, z); if (one) { const right = one.on.includes(on); if (right || !at) at = { x, z, f: one.k }; if (right) break; } else { at = { x, z, f: pickFind(s.k, u, on).k }; break; }
   }
-  if (!at) return; const { x, z } = at, y = groundY(x, z), g = findMesh(at.f); rest(g, x, y, z, yaw); islandG.add(g); lying.set(id, { id, k: 't:' + at.f, g, x, y, z, back: s.back });
+  if (!at) return; if (AREA.on && !one) { const luck = dice('rune' + id + ':' + Math.floor(Date.now() / (s.back * 60e3))); luck(); if (luck() < RUNE_ODDS) at.f = runeWare(RUNE_IDS[Math.floor(luck() * 4)]).slice(2); } /* now and then, out in the worlds, it's a rune instead */ const { x, z } = at, y = groundY(x, z), g = findMesh(at.f); rest(g, x, y, z, yaw); islandG.add(g); lying.set(id, { id, k: 't:' + at.f, g, x, y, z, back: s.back });
 }
 function lift(q: Lying): void { islandG.remove(q.g); lying.delete(q.id); }
 function tidy(): void { for (const q of [...lying.values()]) lift(q); }
@@ -112,7 +114,7 @@ export function findsTick(dt: number): void {
       for (let n = 0; n < s.n; n++) { const id = idOf(s, n), q = lying.get(id); if (q) { if (d > 60) lift(q); else if (q.g.parent !== islandG) islandG.add(q.g); } else if (d < 48 && !(gone[id] > now)) lay(s, n, id); }
     }
   }
-  for (const q of [...lying.values()]) { const d = Math.hypot(q.x - me.pos.x, q.z - me.pos.z); q.g.visible = d < 48; }
+  for (const q of [...lying.values()]) { const d = Math.hypot(q.x - me.pos.x, q.z - me.pos.z); q.g.visible = d < 48; const r = wareRune(q.k); if (r && d < 48) runeLight(r, q.x, q.y, q.z); }
   nests(me.pos.x, me.pos.z);
 }
 /** What's lying about near you, and on what kind of ground (for the tests). */
@@ -126,7 +128,8 @@ export function findNear(): { q: Lying; d: number; name: string } | null {
 export function pickFindUp(q: Lying): void {
   const me = game.me!; if (!lying.has(q.id)) return; stopEmote(); me.yaw = Math.atan2(q.x - me.pos.x, q.z - me.pos.z); me.c.act = null; startAct(me.c, 'whack', () => {}); NET.fx(4); // everyone sees the grab
   if (!addFind(q.k)) { toast('You can\'t carry any more of those. A merchant will buy them.'); return; }
-  tally('finds'); earnXP(xpFind(findPrice(q.k))); picked()[q.id] = Date.now() + q.back * 60e3; save(); popText(findName(q.k), q.x, q.y + 1.9, q.z, 'found'); sfx('blip' + (findPrice(q.k) >= 30 ? 5 : 2), .8); if (findPrice(q.k) >= 30) { sfx('pop', .8, 1.4, .1); toast('A rare find: ' + findName(q.k) + '!'); } lying.delete(q.id); rising.push({ g: q.g, t: 0, x: q.x, y: q.y, z: q.z });
+  const rune = wareRune(q.k); if (rune) toast('You found a ' + RUNES[rune].n.toLowerCase() + ' rune! A blacksmith can merge it into a weapon');
+  tally('finds'); earnXP(xpFind(findPrice(q.k))); picked()[q.id] = Date.now() + q.back * 60e3; save(); popText(findName(q.k), q.x, q.y + 1.9, q.z, 'found'); sfx('blip' + (findPrice(q.k) >= 30 ? 5 : 2), .8); if (findPrice(q.k) >= 30) { sfx('pop', .8, 1.4, .1); if (!rune) toast('A rare find: ' + findName(q.k) + '!'); } lying.delete(q.id); rising.push({ g: q.g, t: 0, x: q.x, y: q.y, z: q.z });
 }
 
 /* ---------- looking at your treasures ---------- */
