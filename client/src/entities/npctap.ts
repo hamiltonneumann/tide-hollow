@@ -15,6 +15,7 @@ import { talkTo } from '../area/play';
 import { sam } from '../world/ship';
 import { tapSam } from '../world/voyage';
 import { tappable } from './wild';
+import { fireAt, openCampfire } from './campfire';
 import { penned } from '../ui/shelter';
 import { inShelter } from '../world/shelter';
 
@@ -37,7 +38,7 @@ function onFours(g: { x: number; y: number }): { talk: () => void } | null { if 
 export function npcAt(g: { x: number; y: number }): { talk: () => void } | null {
   const th = game.thomas; if (!game.me || game.mode !== 'play' || game.paused || (game.indoor && !AREA.shop && !keeperHere() && !homeSomeone() && !inShelter()) || game.hall || game.mapOpen) return null;
   if (sam && on(g, sam.c, sam.pos.x, sam.pos.z)) { const talk = tapSam(); if (talk) return { talk }; }
-  if (AREA.on) { const n = npcs.find(q => !elsewhere(q.d) && on(g, q.c, q.pos.x, q.pos.z)); if (n) return { talk: () => talkTo(n) }; return onFours(g); }
+  if (AREA.on) { const n = npcs.find(q => !elsewhere(q.d) && on(g, q.c, q.pos.x, q.pos.z)); if (n) return { talk: () => talkTo(n) }; return onFours(g) || (fireAt(g) ? { talk: openCampfire } : null); }
   { const n = keeperHere(); if (n && on(g, n.c, n.pos.x, n.pos.z)) return { talk: serve }; }
   if (game.P.eq !== 'camera') for (const w of villagersHere()) if (on(g, w.c, w.pos.x, w.pos.z)) return { talk: () => talkVillager(w) };
   return th && !(th.flee > 0) && !resting(th.c) && on(g, th.c, th.pos.x, th.pos.z) ? { talk: talkThomas } : onFours(g);

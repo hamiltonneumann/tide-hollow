@@ -1,10 +1,11 @@
 // A store: a few of each thing a day, sold out until tomorrow, a little celebration for every deal, and selling your own
 // things to a store that's rare enough for them.
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { callTrip, landed, publish } from './sail';
 
-test('a store sells out until tomorrow, celebrates each deal, and buys what you own', async ({ page }) => {
-  test.setTimeout(360_000);
+type Who = (i: string, x: number, name: string, work: object) => object;
+/** A player with 500 coins and empty pockets, in a world with these people in it. */
+async function visit(page: Page, people: (who: Who) => object[]) {
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
   await page.goto('/?debug&plants=0');
@@ -14,13 +15,19 @@ test('a store sells out until tomorrow, celebrates each deal, and buys what you 
     await expect(page.locator('#custom')).toBeHidden({ timeout: 1000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 60_000 });
   const who = (i: string, x: number, name: string, work: object) => ({ i, x, z: 2, name, app: {}, say: [], act: 'stand', work });
-  await publish('e2estore', { name: 'Market Field', blurb: 'For testing', listed: true, start: { x: 0, z: 0, r: 0 }, foes: [], zones: [], objs: [], npcs: [who('merchant1', 0, 'Odo', { job: 'shop', wares: [{ k: 'sword', p: 40 }, { k: 'finepole', p: 60 }, { k: 'backpack', p: 30 }, { k: 'o:pirate', p: 80 }] }), who('cook00001', 14, 'Berta', { job: 'cook', wares: [{ k: 'bread', p: 3, hp: 20 }, { k: 'stew', p: 12, hp: 80 }] })] });
+  await publish('e2estore', { name: 'Market Field', blurb: 'For testing', listed: true, start: { x: 0, z: 0, r: 0 }, foes: [], zones: [], objs: [], npcs: people(who) });
   await callTrip(page, 'e2estore'); await landed(page, 'Market Field');
   const game = <T>(f: (g: any) => T) => page.evaluate(`(${f})(window.thDebug.game)`) as Promise<T>, shot = (n: string) => page.screenshot({ path: `test-results/store-${n}.png` });
   await game((g) => { g.P.inv.fill(null); g.P.pack = null; g.P.packInv = null; g.P.eq = null; g.P.coins = 500; g.me.pos.set(0, g.me.pos.y, .6); });
   const shop = page.locator('#mShop'), tile = (n: string) => shop.locator('.shrow', { has: page.locator(`xpath=self::*[starts-with(@aria-label, "${n}")]`) }), big = shop.locator('.shbig'), purse = () => game((g) => g.P.coins);
   const open = async () => expect(async () => { await page.keyboard.press('KeyE'); await expect(shop).toBeVisible({ timeout: 2500 }); }).toPass({ timeout: 40_000 });
   const hold = () => big.locator('.btn').click({ delay: 1100 });
+  return { errors, game, shot, shop, tile, big, purse, open, hold };
+}
+
+test('a store sells out until tomorrow, celebrates each deal, and buys what you own', async ({ page }) => {
+  test.setTimeout(360_000);
+  const { errors, game, shot, shop, tile, big, purse, open, hold } = await visit(page, who => [who('merchant1', 0, 'Odo', { job: 'shop', wares: [{ k: 'sword', p: 40 }, { k: 'finepole', p: 60 }, { k: 'backpack', p: 30 }, { k: 'o:pirate', p: 80 }] }), who('cook00001', 14, 'Berta', { job: 'cook', wares: [{ k: 'bread', p: 3, hp: 20 }, { k: 'stew', p: 12, hp: 80 }] })]);
 
   // whatever's picked, the button and the picture stay where they are
   { await open(); const spot = async () => JSON.stringify([await big.boundingBox(), await big.locator('.btn').boundingBox(), await big.locator('i').first().boundingBox()]); await tile('Sword').click(); const first = await spot(); for (const n of ['Pirate', 'Treasure shovel']) { await tile(n).click(); expect(await spot()).toBe(first); } await shot('shovel'); await game((g) => { g.P.coins = 10; }); await shop.getByRole('button', { name: 'Buy', exact: true }).click(); await tile('Treasure shovel').click(); expect(await spot()).toBe(first); await expect(big.locator('.btn')).toBeDisabled(); await expect(big.locator('.btn')).toHaveText(/^Buy\s*30$/); await shot('poor'); await game((g) => { g.P.coins = 500; }); await shop.locator('[data-close]').click(); }
@@ -71,5 +78,16 @@ test('a store sells out until tomorrow, celebrates each deal, and buys what you 
 
   // a cook: five loaves a day
   await game((g) => { g.P.hp = 10; g.me.pos.x = 14; }); await expect(page.locator('#act')).toContainText('Berta', { timeout: 60_000 }); await open(); await tile('Fresh bread').click(); await expect(big).toContainText('5 left today'); await hold(); await expect(shop.locator('.got')).toContainText('+20 health'); await shot('ate'); await expect(big).toContainText('4 left today');
+  expect(errors).toEqual([]);
+});
+
+test('a blacksmith buys what belongs in a smithy, and a cook buys nothing', async ({ page }) => {
+  test.setTimeout(240_000);
+  const { errors, game, shot, shop, tile, big, purse, open, hold } = await visit(page, who => [who('smith0001', 0, 'Hilda', { job: 'smith', wares: [{ k: 'sword', p: 40 }] }), who('cook00001', 14, 'Berta', { job: 'cook', wares: [{ k: 'bread', p: 3, hp: 20 }] })]);
+  await game((g) => { g.P.pack = 'giant'; Object.assign(g.P.inv, ['katana', 'bow', 'sword', 'trailpack', 'pole', 'spade', 'camera']); g.P.up = { katana: 2, sword: 3 }; g.P.rune = {}; g.P.wear = {}; g.P.fish = { 'f:bass': 2 }; g.P.finds = { 't:crystal': 3, 't:runeice': 1, 't:pearl': 1 }; g.P.coins = 0; });
+  await open(); await expect(tile('Sharpen your katana')).toHaveCount(1); await shop.getByRole('button', { name: 'Sell', exact: true }).click(); await shot('smith');
+  for (const n of ['Rare Katana', 'Bow', 'Treasure shovel', 'Crystal']) await expect(tile(n)).toHaveCount(1); await expect(shop.locator('.shrow[aria-label*="rune" i]')).toHaveCount(1); for (const n of ['Trail', 'Bass', 'Pearl', 'Camera']) await expect(shop.locator(`.shrow[aria-label*="${n}" i]`)).toHaveCount(0);
+  await expect(tile('Legendary Sword')).toContainText('Legendary store'); await tile('Bow').click(); await hold(); await expect.poll(() => game((g) => g.P.inv.includes('bow'))).toBe(false); await expect.poll(purse).toBe(20); await expect(big).toBeVisible();
+  await shop.locator('[data-close]').click(); await game((g) => { g.me.pos.x = 14; }); await expect(page.locator('#act')).toContainText('Berta', { timeout: 60_000 }); await open(); await expect(big).toContainText('Fresh bread'); await expect(shop.getByRole('button', { name: 'Sell', exact: true })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

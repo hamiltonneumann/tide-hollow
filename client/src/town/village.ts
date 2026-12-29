@@ -73,7 +73,7 @@ const MERC: [number, number, number, number, string][] = [[40, 30, 120, 12, 'swo
 export function homeWork(t: Trade, r = 0): Work {
   const w = newWork(t);
   if (t === 'shop' || t === 'cook' || t === 'smith') w.wares = GOODS[t].slice(0, r + 1).flat();
-  if (t === 'smith') w.fix = SMITH[r];
+  if (t === 'smith') { w.fix = SMITH[r]; w.rank = r; }
   if (t === 'heal') [w.fee, w.en] = HEALER[r];
   if (t === 'merc') [w.fee, w.mins, w.hp, w.dmg, w.wk] = MERC[r];
   return w;
