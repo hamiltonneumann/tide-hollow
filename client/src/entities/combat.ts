@@ -93,7 +93,7 @@ export const TUNE={
  tiredRush:1.9,/* strangers attack this much faster at someone exhausted */blockHits:3,blockWin:1.5,blockOdds:.7,blockFor:.95,/* a flurry of hits: guard up */
  guardRegen:14,/* energy back per second while guarding */guardHit:10,/* and lost per blow taken on the guard */calmX:2.2,/* energy refills this much faster with no strangers about */
  bowCost:38,bowDmg:[14,30],/* a full draw takes half a stranger's health: two shots (hamilton) */bowDraw:.3,aimAssist:.4,arrowSpeed:34,/* the bow: costly in energy, about a sword's damage */
- lowHP:.35,lowDodge:2.2,/* hurt badly: much dodgier */hurtStun:.5,lockOn:5.5,lockFar:22,/* a locked-on stranger stays locked until it's this far off */spamN:3,spamWin:1.6,/* this many swings at it this fast: it backs off */slamR:2.9,slamX:1.35,/* the jump attack: reach of the shockwave and its damage against a swing 3 *//* your swing turns to a stranger this close and dashes in */dashSpd:16,searchFor:3.2,/* an unseen archer's arrow: seconds spent looking around *//* their hits hold you this long */coins:[3,9],/* dropped when beaten */hear:12/* others this close join a fight at once */};
+ lowHP:.35,lowDodge:2.2,/* hurt badly: much dodgier */hurtStun:.5,lockOn:5.5,lockFar:22,/* beaten: the next one is this near you if it's fighting, or this near the one that fell */nextOn:14,nextBy:8,/* a locked-on stranger stays locked until it's this far off */spamN:3,spamWin:1.6,/* this many swings at it this fast: it backs off */slamR:2.9,slamX:1.35,/* the jump attack: reach of the shockwave and its damage against a swing 3 *//* your swing turns to a stranger this close and dashes in */dashSpd:16,searchFor:3.2,/* an unseen archer's arrow: seconds spent looking around *//* their hits hold you this long */coins:[3,9],/* dropped when beaten */hear:12/* others this close join a fight at once */};
 /** The blades: their swing moves, damage for swings 1 to 3, energy per swing (times the usual) and size in the hand. */
 const BLADE: Record<string,{pre:string;dmg:number[];cost:number;scale:number;fx:number}>={
  sword:{pre:'sw',dmg:[0,12,12,18],cost:1,scale:1.2,fx:2},/* longer and heavier: more damage, more energy */katana:{pre:'sw',dmg:[0,16,16,24],cost:1.15,scale:1.2,fx:2},greatsword:{pre:'sw',dmg:[0,24,24,37],cost:1.45,scale:1.25,fx:2},cutlass:{pre:'sw',dmg:[0,13,13,20],cost:.95,scale:1.2,fx:2},dual:{pre:'dw',dmg:[0,9,9,15],cost:.75,scale:1.2,fx:12},dagger:{pre:'dg',dmg:[0,5,5,9],cost:.5,scale:.7,fx:16}};
@@ -129,7 +129,7 @@ export const foes: Foe[]=[];
 export const folk: Foe[]=[];
 const hittable=()=>folk.length?[...foes,...folk]:foes;
 let campOf: string|null=null;
-export const ME={/* seconds left of a Capling's cloud: your controls are turned around */dizzy:0,/** seconds left on one of Queen Silkmaw's webs, wrapped up in it, and standing in The Hollow's tide */web:0,wrap:0,wet:0,feast:0,/* seconds of a good meal left: swings are free */tt:0,/** what's landing: swing 1 to 3, or 4 for the jump attack */move:0,en:TUNE.enMax,enT:0,tired:false,wasTired:false,stun:0,hold:false,holdAt:0,exT:0,guard:false,pend:false,guarded:false,aiming:false,bowT:0,lowOn:false,lowWalk:0,/** Second wind has already saved you in this fight */winded:false,combo:0,out:99,ko:0,lunge:null as null|{x:number;z:number;t:number;then?:()=>void;f?:Foe},lockF:null as null|Foe,/** which way they were last frame, while you aim the bow at them */lockB:null as null|number,slam:false,kb:{x:0,z:0}};
+export const ME={/* seconds left of a Capling's cloud: your controls are turned around */dizzy:0,/** seconds left on one of Queen Silkmaw's webs, wrapped up in it, and standing in The Hollow's tide */web:0,wrap:0,wet:0,feast:0,/* seconds of a good meal left: swings are free */tt:0,/** what's landing: swing 1 to 3, or 4 for the jump attack */move:0,en:TUNE.enMax,enT:0,tired:false,wasTired:false,stun:0,hold:false,holdAt:0,exT:0,guard:false,pend:false,guarded:false,aiming:false,bowT:0,lowOn:false,lowWalk:0,/** Second wind has already saved you in this fight */winded:false,combo:0,out:99,ko:0,lunge:null as null|{x:number;z:number;t:number;then?:()=>void;f?:Foe},lockF:null as null|Foe,/** the one your own attack locked on to (not a tap), and when you last let go of one (game.T) */lockA:null as null|Foe,freeT:-1,/** which way they were last frame, while you aim the bow at them */lockB:null as null|number,slam:false,kb:{x:0,z:0}};
 export const combat={hitstop:0,ME};
 /** Sailor Sam while he's teaching you (world/duel.ts): hitting him doesn't wear your weapon out, and you tire as you would in a real fight. */
 export const SPAR={f:null as Foe|null,/** his energy lesson: nothing comes back until you've used it all up, so even slow swings get there */drain:false};
@@ -269,6 +269,19 @@ export function swordAction(hasTarget: boolean){const c=game.me&&game.me.c;if(ME
 export function actRelease(){PRESS.on=false;PRESS.id=null;ME.hold=false;if(ME.pend){ME.pend=false;if(!ME.guarded&&game.me&&game.me.c.swD&&ME.ko<=0)swordAttack()}if(ME.aiming)fireBow()}
 function nearestFoe(R: number){const me=game.me!;const L=ME.lockF;if(L&&L.st!=='dead'&&Math.hypot(L.pos.x-me.pos.x,L.pos.z-me.pos.z)<R*1.6)return L;/* locked on: always that one, and nobody else while it's too far off */if(L)return null;let best: Foe|null=null,bs=1e9;for(const f of foes){if(f.st==='dead')continue;const dx=f.pos.x-me.pos.x,dz=f.pos.z-me.pos.z,d=Math.hypot(dx,dz);if(d>R)continue;
   const s=d*(Math.abs(ang(Math.atan2(dx,dz)-me.yaw))<1.2?1:1.8);if(s<bs){bs=s;best=f}}return best}
+/* ---------- auto lock-on (hamilton; a setting, on unless switched off): attacking someone locks on to them, and when they're beaten it moves to the next of the group. Tap the ring to let go: it stays off until your next attack ---------- */
+const autoLock=()=>game.P.set.autoLock!==false;
+const calmAt=(f: Foe)=>AREA.on&&(inPeace(f.pos.x,f.pos.z)||inPeace(game.me!.pos.x,game.me!.pos.z));
+function lockTo(f: Foe){ME.lockF=ME.lockA=f;sfx('tap',.5,1.4)}
+/** Who this swing goes for, locked on to from here. One your own attack locked, now out of reach, gives way to somebody close by; one you tapped never does. */
+function goFor(): Foe|null{let f=nearestFoe(TUNE.lockOn);if(!autoLock())return f;const L=ME.lockF;
+ if(!f&&L&&L===ME.lockA){ME.lockF=null;f=nearestFoe(TUNE.lockOn);if(!f||calmAt(f)){ME.lockF=L;return null}}
+ if(f&&!ME.lockF&&!calmAt(f))lockTo(f);return f}
+/** The one you were on is beaten: the nearest of those fighting you, or else of those who stood by it. */
+function nextFoe(was: Foe): Foe|null{const me=game.me!;let best: Foe|null=null,bs=1e9;
+ for(const f of foes){if(f===was||f.st==='dead'||f.off||!f.c.g.visible||calmAt(f))continue;const d=Math.hypot(f.pos.x-me.pos.x,f.pos.z-me.pos.z),on=fighting(f);
+  if(on?d>TUNE.nextOn:Math.hypot(f.pos.x-was.pos.x,f.pos.z-was.pos.z)>TUNE.nextBy)continue;const s=d+(on?0:100);if(s<bs){bs=s;best=f}}
+ return best}
 /** Exhausted: no swings and no jumps until the energy is back (said once, when it happens; extra taps stay quiet). */
 export function tooTired(){return !!(ME.tired&&game.me)}
 export function swordAttack(){const me=game.me!,c=me.c;if(!c.swD){drawSword();return}
@@ -277,14 +290,14 @@ export function swordAttack(){const me=game.me!,c=me.c;if(!c.swD){drawSword();re
  if(ME.lunge&&ME.lunge.then)return;/* already dashing in to swing */
  if(ME.slam)return;
  if((me.jy||0)>.45&&!c.swim){/* in the air: the jump attack, straight down onto the ground */const cost=enCost()*BLADE[c.wk||'sword'].cost*1.5;if(ME.en<cost){exhaust();return}ME.en-=cost;ME.enT=0;
-  ME.slam=true;me.vy=-22;c.act=null;startAct(c,BLADE[c.wk||'sword'].pre+'3');{const f=nearestFoe(TUNE.lockOn);if(f){me.yaw=Math.atan2(f.pos.x-me.pos.x,f.pos.z-me.pos.z);c.g.rotation.y=me.yaw}}sfx('swish',1,.7);ME.out=0;return}
+  ME.slam=true;me.vy=-22;c.act=null;startAct(c,BLADE[c.wk||'sword'].pre+'3');{const f=goFor();if(f){me.yaw=Math.atan2(f.pos.x-me.pos.x,f.pos.z-me.pos.z);c.g.rotation.y=me.yaw}}sfx('swish',1,.7);ME.out=0;return}
  const a=c.act;if(a){const m=SW[a.k];/* a tap during a swing's follow-through cuts straight into the next swing (no waiting on the recovery) */
   const B=BLADE[c.wk||'sword'];if(!m||!a.k.startsWith(B.pre)||a.t<m.hit+.04){if(a.k==='draw'||a.k.startsWith(B.pre))me.comboQ=true;return}c.act=null}
  const B=BLADE[c.wk||'sword'],cost=enCost()*B.cost;
  if(ME.en<cost){exhaust();return}
  ME.en-=cost;ME.enT=0;if(ME.en<cost){exhaust()}
  const chain=performance.now()-(c.lastEnd||0)<420||(a&&a.k.startsWith(B.pre));const n=chain?ME.combo%3+1:1;ME.combo=n;
- const inc=incoming(),f=inc?null:nearestFoe(TUNE.lockOn),gh=inc||f?null:ghostIn(TUNE.lockOn),to=f?f.pos:gh;if(inc){me.yaw=inc.yaw;c.g.rotation.y=me.yaw}/* a Hexcowl's magic on its way: stand your ground and hit it back, no dash */
+ const inc=incoming(),f=inc?null:goFor(),gh=inc||f?null:ghostIn(TUNE.lockOn),to=f?f.pos:gh;if(inc){me.yaw=inc.yaw;c.g.rotation.y=me.yaw}/* a Hexcowl's magic on its way: stand your ground and hit it back, no dash */
  /* lock on (hamilton): turn to the nearest one in reach and close the gap before the blade comes round */
  const swing=()=>{if(isHost()){for(const o of foes)maybeDodge(o,me.pos.x,me.pos.z,me.yaw,tr('acc'))}else send({a:[+me.pos.x.toFixed(2),+me.pos.z.toFixed(2),+me.yaw.toFixed(2),tr('acc')]});/* whoever runs the strangers decides who dodges */
   startAct(c,B.pre+n,()=>strike(n));slashFx(c,n,'#eaf8ff');if(c.rn)sfx('rn_'+c.rn,.5,rr(.06));sfx('swish',1,rr(.08)*(1+n*.06)*(c.wk==='dagger'?1.2:1));NET.fx(12,B.fx+n);ME.out=0};
@@ -305,7 +318,8 @@ const TRING_G=new THREE.RingGeometry(.62,.8,40);TRING_G.rotateX(-Math.PI/2);
 const tAim=new THREE.Mesh(TRING_G,new THREE.MeshBasicMaterial({color:'#ff6b5b',transparent:true,opacity:.35,depthWrite:false})),tLock=new THREE.Mesh(TRING_G,new THREE.MeshBasicMaterial({color:'#ff3b3b',transparent:true,opacity:.95,depthWrite:false}));
 tAim.renderOrder=tLock.renderOrder=2;tAim.visible=tLock.visible=false;scene.add(tAim,tLock);
 function targetRings(dt: number){const me=game.me,L=ME.lockF;
- if(L&&(L.st==='dead'||!me||game.mode!=='play'||game.indoor||ME.ko>0||Math.hypot(L.pos.x-me.pos.x,L.pos.z-me.pos.z)>TUNE.lockFar))ME.lockF=null;
+ if(L&&(L.st==='dead'||!me||game.mode!=='play'||game.indoor||ME.ko>0||Math.hypot(L.pos.x-me.pos.x,L.pos.z-me.pos.z)>TUNE.lockFar)){ME.lockF=null;
+  if(L.st==='dead'&&!L.folk&&autoLock()&&visible()){const n=nextFoe(L);if(n)lockTo(n)}}
  view.lock=ME.lockF?ME.lockF.pos:null;
  const armed=!!me&&game.mode==='play'&&!game.indoor&&ME.ko<=0&&!!(BLADE[game.P.eq||'']||game.P.eq==='bow');
  const aim=armed&&!ME.lockF?nearestFoe(TUNE.lockOn):null;
@@ -317,7 +331,7 @@ export function pickFoe(x: number,y: number){const me=game.me;if(!me||game.mode!
  for(const f of hittable()){if(f.st==='dead'||!f.c.g.visible)continue;if(f.folk&&(!armed||Math.hypot(f.pos.x-me.pos.x,f.pos.z-me.pos.z)<1.7+f.o.size*.9))continue;/* close by, a tap talks (or swings, once locked on) */if(Math.hypot(f.pos.x-me.pos.x,f.pos.z-me.pos.z)>TUNE.lockFar*.8)continue;
   V.set(f.pos.x,f.pos.y+.1,f.pos.z).project(cam);if(V.z>1)continue;const fx=(V.x*.5+.5)*gW(),fy=(-V.y*.5+.5)*gH();V.set(f.pos.x,f.pos.y+2,f.pos.z).project(cam);const hy=(-V.y*.5+.5)*gH(),h=Math.max(40,fy-hy),w=Math.max(30,h*.42);
   if(Math.abs(x-fx)>w||y<hy-14||y>fy+16)continue;const dd=Math.abs(x-fx)+Math.abs(y-(fy+hy)/2)*.5;if(dd<bd){bd=dd;best=f}}
- if(!best)return false;ME.lockF=ME.lockF===best?null:best;sfx('tap',.8,ME.lockF?1.4:.9);if(ME.lockF){const f=ME.lockF;pop('Locked on',f.pos.x,f.pos.y+2.3,f.pos.z,'alert',.7)}return true}
+ if(!best)return false;ME.lockF=ME.lockF===best?null:best;ME.lockA=null;if(!ME.lockF){ME.freeT=game.T;me.comboQ=false}/* let go: a swing still queued doesn't lock on again */sfx('tap',.8,ME.lockF?1.4:.9);if(ME.lockF){const f=ME.lockF;pop('Locked on',f.pos.x,f.pos.y+2.3,f.pos.z,'alert',.7)}return true}
 /** Your blade mid-swing (wound up, not yet past the hit). */
 export function mySwinging(){const a=game.me&&game.me.c.act;if(!a||!/^(sw|dw|dg)\d/.test(a.k))return false;const m=SW[a.k];return !!m&&a.t<m.hit+.12}
 /** A stranger's blade mid-swing. */
@@ -449,7 +463,7 @@ function arrowTick(dt: number){for(let i=arrows.length-1;i>=0;i--){const a=arrow
    /* closest point of this frame's flight to its middle */const sx=g.position.x-AP.x,sy=g.position.y-AP.y,sz=g.position.z-AP.z,L2=sx*sx+sy*sy+sz*sz||1,tt=clamp(((cx-AP.x)*sx+(cy-AP.y)*sy+(cz-AP.z)*sz)/L2,0,1);
    const qx=AP.x+sx*tt-cx,qy=AP.y+sy*tt-cy,qz=AP.z+sz*tt-cz,dd=Math.hypot(qx,qy*.6,qz);
    if(host&&!f.b&&!a.rolled.has(f.i)&&fighting(f)&&dd<4){a.rolled.add(f.i);const odds=TUNE.dodgeOdds*.7*(f.hp<f.o.hp*TUNE.lowHP?TUNE.lowDodge:1);if(f.dcd<=0&&f.stun<=0&&f.jy<=0&&Math.random()<odds){const s=Math.hypot(a.v.x,a.v.z)||1;dodgeOut(f,-a.v.z/s*(Math.random()<.5?1:-1),a.v.x/s)}}/* it sees the arrow coming */
-   if(dd<.55*f.o.size+fatOf(f)*.8){if(a.mine){const s=Math.hypot(a.v.x,a.v.z)||1;const r=landHit(f,a.dmg,a.v.x/s,a.v.z/s,false,2,true);if(r===0)continue;if(r>0){combat.hitstop=Math.max(combat.hitstop,.05);sfx('whack',.9,1.2);const x=xhair();x.classList.remove('hit');void x.offsetWidth;x.classList.add('hit')}}done=true;break}}
+   if(dd<.55*f.o.size+fatOf(f)*.8){if(a.mine){const s=Math.hypot(a.v.x,a.v.z)||1;if(!ME.lockF&&!f.folk&&autoLock()&&visible()&&game.T-a.t>ME.freeT&&!calmAt(f))lockTo(f);/* the bow locks on to whoever the arrow reaches */const r=landHit(f,a.dmg,a.v.x/s,a.v.z/s,false,2,true);if(r===0)continue;if(r>0){combat.hitstop=Math.max(combat.hitstop,.05);sfx('whack',.9,1.2);const x=xhair();x.classList.remove('hit');void x.offsetWidth;x.classList.add('hit')}}done=true;break}}
   if(!done&&a.mine&&lost){const l=lost.of,sx=g.position.x-AP.x,sy=g.position.y-AP.y,sz=g.position.z-AP.z,L2=sx*sx+sy*sy+sz*sz||1,cy=l.y+.8,tt=clamp(((l.x-AP.x)*sx+(cy-AP.y)*sy+(l.z-AP.z)*sz)/L2,0,1);if(Math.hypot(AP.x+sx*tt-l.x,(AP.y+sy*tt-cy)*.7,AP.z+sz*tt-l.z)<.6){ghostHit();done=true}}
   if(!done&&a.mine&&popBirds(g.position.x,g.position.y,g.position.z,.6))done=true;
   const gy=groundY(g.position.x,g.position.z);if(!done&&g.position.y<gy+.05){g.position.y=gy+.05;a.stuck=true;a.t=0;continue}
