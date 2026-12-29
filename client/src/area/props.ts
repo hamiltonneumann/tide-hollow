@@ -9,6 +9,7 @@ import { TREE_M, dockMesh } from '../world/grid';
 import { OBJS, OBJ_COL } from '../world/objects';
 import { katanaMesh } from '../entities/sword';
 import { houseMesh } from '../world/houses';
+import { sweptRoof } from '../world/housestyles';
 import { townhallMesh } from '../world/townhall';
 import { signTex } from '../world/signs';
 import { blobGeometry } from '../flora/geometry';
@@ -63,9 +64,7 @@ const flicker = (g: THREE.Object3D, t: number) => { let i = 0; g.traverse(o => {
 
 /** A curved tiled roof, square, with corners that sweep up. Its eaves are up to .24 above y, so the walls under it need a beam on top about .22 tall to meet it. */
 function tiled(q: THREE.Group, c: string, w: number, d: number, y: number, h: number, ridge = .3) {
-  const g = new THREE.CylinderGeometry(Math.SQRT1_2 * ridge, Math.SQRT1_2, 1, 4, 4), p = g.attributes.position; g.rotateY(Math.PI / 4);
-  for (let i = 0; i < p.count; i++) { const t = .5 - p.getY(i), k = ridge + (1 - ridge) * Math.pow(t, 1.7), was = ridge + (1 - ridge) * t, corner = Math.abs(p.getX(i) * p.getZ(i)) / Math.max(.001, was * was / 4); p.setXYZ(i, p.getX(i) / was * k * w, p.getY(i) * h + corner * t * t * t * .16 * Math.min(1.5, w * .4), p.getZ(i) / was * k * d); }
-  g.computeVertexNormals(); fPut(q, g, c, 0, y + h / 2, 0); fPut(q, FB(w * ridge + .1, .12, d * ridge + .1), shade(c, .8), 0, y + h + .02, 0);
+  fPut(q, sweptRoof(w, d, h, ridge), c, 0, y + h / 2, 0); fPut(q, FB(w * ridge + .1, .12, d * ridge + .1), shade(c, .8), 0, y + h + .02, 0);
 }
 /** This colour is a window: glass by day, lamplight at night. Any other is a lamp or a fire, and always shines. */
 const PANE = '#ffe08a';

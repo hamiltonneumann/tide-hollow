@@ -135,7 +135,7 @@ $('#bGo').onclick=()=>{const code=$<HTMLInputElement>('#iCode').value;if(!/^[A-Z
  if(!is){const r=mulberry(hash(code));is={code,name:islandName(r),seed:hash(code),owner:'remote',created:Date.now(),items:[],remote:true};DB.putIsland(is)}
  else if(is.owner===game.P.id)join=false;enter(is,join)};
 /* each island has its own kit: arriving somewhere new means empty pockets, rank 0, no coins and meeting Thomas again; only your looks come with you */
-export const KIT_KEYS: (keyof Kit)[]=['inv','pack','packInv','petBag','chest','home','shelter','eq','metThomas','gotKit','thomasQ','newI','gotSword','cls','level','xp','tr','hp','hpMax','coins','lost','fruit','fish','finds','up','rune','shot','quiver','wear','keys','ward','wNew','gotSuit','stock','samDay','samPal','pals','guests','folkIds','beat','vilFor','shopFor','shopV'];/* clothes you've found belong to the island too (hamilton) */
+export const KIT_KEYS: (keyof Kit)[]=['inv','pack','packInv','petBag','chest','home','shelter','eq','metThomas','gotKit','thomasQ','newI','gotSword','cls','level','xp','tr','hp','hpMax','coins','lost','fruit','fish','finds','up','rune','shot','quiver','wear','keys','ward','wNew','gotSuit','stock','samDay','samPal','pals','guests','folkIds','beat','vilFor','shopFor','shopV','homeV'];/* clothes you've found belong to the island too (hamilton) */
 /* first: the island has never seen you, so a rank that came with your account doesn't count here either */
 export function switchKit(code: string,first=false){if(!code||game.P.kitCode===code)return;game.P.kits=game.P.kits||{};
  if(game.P.kitCode){const k: Record<string, any>={};for(const n of KIT_KEYS)k[n]=game.P[n]===undefined?null:JSON.parse(JSON.stringify(game.P[n]));game.P.kits[game.P.kitCode]=k}
