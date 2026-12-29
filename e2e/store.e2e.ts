@@ -66,6 +66,6 @@ test('a store sells out until tomorrow, celebrates each deal, and buys what you 
   await shop.locator('[data-close]').click();
 
   // a cook: five loaves a day
-  await game((g) => { g.P.hp = 10; g.me.pos.x = 14; }); await page.waitForTimeout(600); await open(); await tile('Fresh bread').click(); await expect(big).toContainText('5 left today'); await hold(); await expect(shop.locator('.got')).toContainText('+20 health'); await shot('ate'); await expect(big).toContainText('4 left today');
+  await game((g) => { g.P.hp = 10; g.me.pos.x = 14; }); await expect(page.locator('#act')).toContainText('Berta', { timeout: 60_000 }); await open(); await tile('Fresh bread').click(); await expect(big).toContainText('5 left today'); await hold(); await expect(shop.locator('.got')).toContainText('+20 health'); await shot('ate'); await expect(big).toContainText('4 left today');
   expect(errors).toEqual([]);
 });
