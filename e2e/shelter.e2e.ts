@@ -1,5 +1,6 @@
 // The animal shelter: from New Constructions to the island, animals boarded, visited, swapped and let go, and the choice you get when
 // another one wants to come with you.
+import { findSpot, pick, takeOut } from './permit';
 import { test, expect, type Page } from '@playwright/test';
 import { D, player, arrive } from './fights';
 import { still } from './still';
@@ -23,12 +24,10 @@ test('the animal shelter: built, five animals, and only one with you', async ({ 
   await send({ t: 'npc_home', npc: 'shelter', x: 6, z: 6, rot: 0 }); await page.waitForTimeout(800); expect(await D(page, (D) => !!D.game.npcHouses.shelter)).toBe(false);
   await send({ t: 'thomas_th' }); await send({ t: 'townhall', x: -6, z: -6 }); await expect.poll(() => D(page, (D) => !!D.game.townhall)).toBe(true);
   await D(page, (D) => { D.game.P.level = 9; }); // it's locked until then (e2e/unlocks.e2e.ts)
-  await page.evaluate(() => { document.getElementById('twNew')!.click(); document.getElementById('mTown')!.classList.remove('hide'); });
-  await page.locator('[data-pick="shelter"]').click(); await shot(page, 'permit'); await page.locator('[data-take="shelter"]').click(); expect(await D(page, (D) => D.game.P.inv.includes('shelter'))).toBe(true); await page.locator('#mTown [data-close]').click();
-  await page.keyboard.press('Digit' + (1 + await D(page, (D) => D.game.P.inv.indexOf('shelter') as number))); await expect.poll(() => D(page, (D) => D.game.hp?.kind)).toBe('shelter');
-  await page.evaluate(async () => { const g = (window as any).thDebug.game, frame = () => new Promise(r => requestAnimationFrame(r)); for (let r = 6; r < 24; r += 3) for (let a = 0; a < 6.3; a += 6.3 / (r * 2 + 1)) { g.hp.tx = Math.cos(a) * r; g.hp.tz = Math.sin(a) * r; await frame(); await frame(); if (g.hp.ok) return; } });
+  await takeOut(page, 'pcons'); await shot(page, 'permit'); await pick(page, 'shelter'); await expect.poll(() => D(page, (D) => D.game.hp?.kind)).toBe('shelter');
+  await findSpot(page);
   await shot(page, 'placing'); await page.keyboard.press('KeyE'); await expect(page.locator('#mHouse')).toContainText('Build the animal shelter here?'); await page.locator('#hsYes').click();
-  await expect.poll(() => D(page, (D) => !!D.game.npcHouses.shelter + ',' + D.game.P.inv.includes('shelter') + ',' + D.game.P.shelter)).toBe('true,false,true');
+  await expect.poll(() => D(page, (D) => !!D.game.npcHouses.shelter + ',' + D.game.P.inv.includes('pcons') + ',' + D.game.P.shelter)).toBe('true,true,true');
   const front = (out: number) => D(page, (D, o) => { const g = D.game, h = g.npcHouses.shelter; g.P.eq = null; g.me.pos.x = h.x + Math.sin(h.rot) * o; g.me.pos.z = h.z + Math.cos(h.rot) * o; g.me.wx = g.me.wz = 0; }, out);
   await front(5.5); await page.waitForTimeout(2500); await shot(page, 'outside');
   // from its passport, wherever you are

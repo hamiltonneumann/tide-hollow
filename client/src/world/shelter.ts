@@ -1,4 +1,4 @@
-// The animal shelter (hamilton 2026-12-27): the mayor gets it from New Constructions, and it's kept with the island's homes as
+// The animal shelter (hamilton 2026-12-27): the mayor gets it from the construction permit's list, and it's kept with the island's homes as
 // game.civic.npc.shelter, like the bank. This is what it looks like, outside and in. The rules for boarding are in core/wild.ts,
 // and the animals in the stalls and the window are in ui/shelter.ts.
 import * as THREE from 'three';

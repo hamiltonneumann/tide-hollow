@@ -1,4 +1,4 @@
-// The bank: a building the mayor gets from New Constructions, with a counter that keeps everyone's lifetime achievements
+// The bank: a building the mayor gets from the construction permit's list, with a counter that keeps everyone's lifetime achievements
 // (core/deeds.ts, shown by ui/achievements.ts). It holds no money. It stands on a 4 by 4 plot and is kept with the island's other homes, as
 // game.civic.npc.bank, so placing it, its door and the shovel work the way they do for Thomas's house.
 import * as THREE from 'three';

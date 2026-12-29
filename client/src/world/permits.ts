@@ -1,8 +1,10 @@
-/* Building permits (phase 2 split from main.ts, code moved verbatim): painting the ground, planting and clearing trees, the shovel, permit mode and the town hall's permit counter. Painted cells and tree edits live on game (gOv, treeEd); the two highlight meshes (pathHL, pathX) are built in main.ts once the scene exists. */
-import { deskName, deskSays, deskThings, deskOpen, type Thing } from '../ui/desk';
+/* The building permit (phase 2 split from main.ts, code moved verbatim): painting the ground, planting and clearing trees, the shovel, permit mode and the town hall's permit counter. Painted cells and tree edits live on game (gOv, treeEd); the two highlight meshes (pathHL, pathX) are built in main.ts once the scene exists. */
+import { deskName, deskSays, deskOpen } from '../ui/desk';
+import { BUILDING } from '../core/papers';
+import type { Thing } from '../ui/buildlist';
 import { tradeOf, JOB_NAME } from '../core/villagers';
 import { lockOn } from '../town/unlocks';
-import { emptyToBuild, shopFor, shopsToBuild } from '../town/village';
+import { emptyToBuild, shopsToBuild } from '../town/village';
 import { signFor, SHOPS } from '../area/shops';
 import { onPlot } from '../core/plot';
 import { game } from '../core/state';
@@ -20,7 +22,7 @@ import { bushAt } from '../flora/bushes';
 import { gp } from '../core/keys';
 import { freeSlot } from '../ui/inventory';
 import { catPath } from '../entities/thomas';
-import { renderVillagers } from '../town/villagers';
+import { homeless, renderVillagers } from '../town/villagers';
 import { puff, toast } from '../entities/critters';
 import { mapTapAt } from '../ui/islandmap';
 import { objAt, OBJS, OBJ_COL, OBJ_IDS } from './objects';
@@ -41,8 +43,10 @@ import type { Building } from '../core/types';
 /* ---------- building permits (hamilton 2026-12-06): paint the ground, plant or clear trees ----------
    gOv = painted cells, "x,z" -> path | cobble | grass | sand. pathSet = the walkable paths (sand + cobble), which Thomas follows.
    treeEd = {rm: seed trees cleared (cell keys), add: [x, z, 'tree'|'palm'] planted}. Both live in civic and on the server. */
-export const PERMITS=[{k:'shovel',name:'Shovel',sh:true},{k:'path',name:'Dirt path',g:'path'},{k:'cobble',name:'Cobblestone path',g:'cobble'},{k:'grass',name:'Grass',g:'grass'},{k:'sand',name:'Sand',g:'sand'},{k:'water',name:'Water',g:'water'},{k:'tree',name:'Tree',tr:'tree'},{k:'palm',name:'Palm tree',tr:'palm'},{k:'fence',name:'Wooden fence',fe:true},{k:'lamp',name:'Lamp post',lp:true}];
-export const PERMIT=Object.fromEntries(PERMITS.map(q=>[q.k,q])),isPermit=(k: any)=>!!PERMIT[k];
+export const PERMITS=[{k:'shovel',name:'Dig up',sh:true},{k:'path',name:'Dirt path',g:'path'},{k:'cobble',name:'Cobblestone path',g:'cobble'},{k:'grass',name:'Grass',g:'grass'},{k:'sand',name:'Sand',g:'sand'},{k:'water',name:'Water',g:'water'},{k:'tree',name:'Tree',tr:'tree'},{k:'palm',name:'Palm tree',tr:'palm'},{k:'fence',name:'Wooden fence',fe:true},{k:'lamp',name:'Lamp post',lp:true}];
+export const PERMIT=Object.fromEntries(PERMITS.map(q=>[q.k,q]));
+/** What the building permit in your hand is set to: one of PERMITS, once you've picked it from the list. */
+export const brush=(): any=>game.P.eq===BUILDING&&game.pick?PERMIT[game.pick]:undefined;
 export function renderPaths(){renderGround()}
 export function renderGround(){game.mapV++;if(!game.island||!G.splat)return;game.pathSet=new Set([...game.gOv].filter(([k,v])=>{if(v!=='path'&&v!=='cobble')return false;const[x,z]=k.split(',').map(Number),cx=x+.5,cz=z+.5;return!isSwim(cx,cz)&&landY(cx,cz)>-.15}).map(([k])=>k));/* paths that ended up under water aren't walkways (hamilton): NPCs skip them */
  clearTimeout((renderGround as any).th);(renderGround as any).th=setTimeout(()=>{if(game.thomas&&game.island)game.thomas.path=catPath(game.island.seed)},2500);/* Thomas re-plans his walks to use the paths */
@@ -75,7 +79,7 @@ export function permitAt(q: any,c: any): any{const px=c.x+.5,pz=c.z+.5;
   if(game.gOv.get(c.k)==='path'||game.gOv.get(c.k)==='cobble')return{why:'Not on a path'};
   if(game.treeEd.add.length>=400)return{why:'The island has all the new trees it can hold'};return{}}
  const cur=game.gOv.get(c.k);if(cur===q.g)return{has:true};
- if(cur==='water')return{why:'That\'s water. Use the shovel to fill it in'};
+ if(cur==='water')return{why:'That\'s water. Pick Dig up to fill it in'};
  if(onDock(px,pz)||onRamp(px,pz))return{why:'Not on the dock'};
  {const k0=gCell(px,pz);if(k0<0||G.base[k0]===G_SEA||Math.hypot(px,pz)>SWIM_AT*shapeF(Math.atan2(pz,px)))return{why:q.g==='water'?'Already water':'Not in the water'}}/* right up to the water's edge (hamilton 2026-12-07): any cell that is land, even the wet sand */
  if(allHomes().some(h=>Math.abs(h.x-px)<2&&Math.abs(h.z-pz)<2)||(game.civic.th&&onPlot(game.civic.th,px,pz,4,2)))return{why:'A building is here'};
@@ -103,12 +107,12 @@ export function shovelAct(c: any,st: any,quiet?: boolean){const k=st.kind;
  else if(k==='ground'){game.gOv.delete(c.k);renderGround();puff(c.x+.5,c.z+.5,st.g==='water'?'#ffffff':'#c9a070',6);groundOut(c.x,c.z,null)}
  else{if(quiet)return false;/* buildings only on a single tap, and only after a yes */
   if(k==='vacant'){openDelBox({title:'Remove this empty home?',warn:`It belongs to ${nameOfId(st.id)}, who isn't an islander any more. If you remove it and they're voted back in, they get a brand new house to place.`,go:'Remove home',fn:()=>{srv({t:'house_del',id:st.id});placeSound('lift');return true}});return false}
-  if(k==='house')openDelBox({title:'Pick up your home?',warn:'It goes back to New Constructions at the town hall, so you can build it somewhere else. Your mailbox comes with it, and what\'s inside stays the way it is.',go:'Pick it up',fn:()=>{srv({t:'house_lift'});placeSound('lift');return true}});
-  if(k==='npc')openDelBox({title:'Pick up '+npcInfo(st.id).what+'?',warn:'It goes back to the town hall, so you can build it somewhere else.'+(st.id==='shelter'?' The animals boarded there are safe, and will be back in their stalls when it stands again.':''),go:'Pick it up',fn:()=>{srv({t:'npc_home',op:'lift',npc:st.id});placeSound('lift');return true}});
+  if(k==='house')openDelBox({title:'Pick up your home?',warn:'It goes back on your construction permit\'s list, so you can build it somewhere else. Your mailbox comes with it, and what\'s inside stays the way it is.',go:'Pick it up',fn:()=>{srv({t:'house_lift'});placeSound('lift');return true}});
+  if(k==='npc')openDelBox({title:'Pick up '+npcInfo(st.id).what+'?',warn:'It goes back on your construction permit\'s list, so you can build it somewhere else.'+(st.id==='shelter'?' The animals boarded there are safe, and will be back in their stalls when it stands again.':''),go:'Pick it up',fn:()=>{srv({t:'npc_home',op:'lift',npc:st.id});placeSound('lift');return true}});
   if(k==='th'){if(freeSlot()<0){toast('Make room in your pockets first: the town hall goes there');return false}
    openDelBox({title:'Pick up the town hall?',warn:'It goes into your pockets. Nobody can get permits until you build it again. Hold it and pick a new spot.',go:'Pick it up',fn:()=>{srv({t:'townhall',op:'lift'});placeSound('lift');return true}})}
-  if(k==='obj'){const q=OBJS[st.o.k];openDelBox({title:'Pick up the '+q.name.toLowerCase()+'?',warn:'It goes back to New Constructions at the town hall.',go:'Pick it up',fn:()=>{srv({t:'obj',op:'lift',id:st.o.id});placeSound('lift');return true}});return false}
-  if(k==='dock')openDelBox({title:'Pick up the dock?',warn:'It goes to New Constructions at the town hall. Until you build it again, everyone arrives at the town hall.',go:'Pick it up',fn:()=>{srv({t:'dock',op:'lift'});placeSound('lift');return true}});
+  if(k==='obj'){const q=OBJS[st.o.k];openDelBox({title:'Pick up the '+q.name.toLowerCase()+'?',warn:'It goes back on your construction permit\'s list.',go:'Pick it up',fn:()=>{srv({t:'obj',op:'lift',id:st.o.id});placeSound('lift');return true}});return false}
+  if(k==='dock')openDelBox({title:'Pick up the dock?',warn:'It goes back on your construction permit\'s list. Until you build it again, everyone arrives at the town hall.',go:'Pick it up',fn:()=>{srv({t:'dock',op:'lift'});placeSound('lift');return true}});
   return false}
  return true}
 export function replanThomas(){if(game.thomas&&game.island){clearTimeout((renderGround as any).th);(renderGround as any).th=setTimeout(()=>{if(game.thomas&&game.island)game.thomas.path=catPath(game.island.seed)},2500)}}
@@ -122,7 +126,7 @@ export function permitAct(q: any,c: any,op: string,quiet?: boolean){if(!isIsland
   replanThomas()}
  else{if(st.has)game.gOv.delete(c.k);else game.gOv.set(c.k,q.g);renderGround();puff(c.x+.5,c.z+.5,q.g==='grass'?'#7bd389':q.g==='cobble'?'#bdb6a8':q.g==='water'?'#ffffff':'#ecd39a',5);groundOut(c.x,c.z,st.has?null:q.g)}
  placeSound(q.sh?'shovel':q.fe||q.lp?'tree':q.tr||q.g,!!st.has&&!q.sh);saveLocalCivic()}
-export function updatePathHL(){const q=PERMIT[game.P.eq!];pathHL.visible=!!game.me&&!!q&&game.mode==='play'&&!game.hall&&!game.paused;pathX.visible=false;if(tGhost)tGhost.g.visible=false;if(!pathHL.visible)return;
+export function updatePathHL(){const q=brush();pathHL.visible=!!game.me&&!!q&&game.mode==='play'&&!game.hall&&!game.paused&&!game.list;pathX.visible=false;if(tGhost)tGhost.g.visible=false;if(!pathHL.visible)return;
  const c=pm.aim&&performance.now()-pm.aimT<2500?pm.aim:pathCell(),st=permitAt(q,c),bad=!st.has&&!!st.why,y=groundY(c.x+.5,c.z+.5);pathHL.position.set(c.x+.5,y+.08,c.z+.5);
  const col=bad||st.has?0xd63a2c:0x111111;pathHL.children.slice(0,4).forEach(b=>(b as THREE.Mesh<any, any>).material.color.set(col));pathHL.userData.fill.material.color.set(col);
  pathX.scale.setScalar(1);pathX.rotation.y=0;
@@ -141,11 +145,11 @@ export function treeGhost(kind: string|null,x: number,y: number,z: number){const
    Phones: a drag that starts on the left half is still the walk stick */
 export const pm={aim:null as any,aimT:0,drag:null as any},PLACE_WALK=.28;
 /* while placing, the walk stick only takes the left 28% of the screen (hamilton): the right hand does the placing */
-export function pmOn(){return!!game.me&&isPermit(game.P.eq)&&game.mode==='play'&&!game.hall&&!game.paused&&!game.hp}
+export function pmOn(){return!!game.me&&!!brush()&&!game.list&&game.mode==='play'&&!game.hall&&!game.paused&&!game.hp}
 export function pmCell(g: any){hpNdc.set(g.x/gW()*2-1,-(g.y/gH())*2+1);hpRay.setFromCamera(hpNdc,cam);if(!hpRay.ray.intersectPlane(hpPlane,hpHit))return null;
  if(Math.hypot(hpHit.x-game.me!.pos.x,hpHit.z-game.me!.pos.z)>24)return null;const x=Math.floor(hpHit.x),z=Math.floor(hpHit.z);return{x,z,k:x+','+z}}
-export function pmPaint(c: any,op: string,quiet: boolean){if(!c)return;pm.aim=c;pm.aimT=performance.now();permitAct(PERMIT[game.P.eq!],c,op,quiet)}
-export function pmStart(d: any,g: any){const c=pmCell(g);if(!c){d.op='none';return}d.op=permitAt(PERMIT[game.P.eq!],c).has?'remove':'add';d.k=c.k;pmPaint(c,d.op,false)}
+export function pmPaint(c: any,op: string,quiet: boolean){if(!c)return;pm.aim=c;pm.aimT=performance.now();permitAct(brush(),c,op,quiet)}
+export function pmStart(d: any,g: any){const c=pmCell(g);if(!c){d.op='none';return}d.op=permitAt(brush(),c).has?'remove':'add';d.k=c.k;pmPaint(c,d.op,false)}
 export function pmDown(e: PointerEvent){const g=gp(e),mouse=e.pointerType==='mouse';if(mouse&&e.button!==0)return false;if(game.mapOpen&&mapTapAt(g))return true;
  if(!mouse){game.touchMode=true;document.documentElement.classList.add('touch')}try{cv.setPointerCapture(e.pointerId)}catch(x){}
  const d=pm.drag={id:e.pointerId,x:g.x,y:g.y,t:performance.now(),op:null,k:null,left:!mouse&&g.x<gW()*PLACE_WALK&&!sticks.L};
@@ -159,15 +163,19 @@ export function pmMove(e: PointerEvent){const g=gp(e);if(e.pointerType==='mouse'
 export function pmUp(e: any){const d=pm.drag;pm.drag=null;if(e.type==='pointercancel'||d.op)return;pmStart(d,gp(e))}
 /* the town hall menu */
 export function openTown(){if(!isIslander()){toast('Only islanders can use the town hall. Ask the mayor at a town meeting!');return}twView('twMain');deskOpen();openModal('mTown');doorSound()}
-export function twView(v: string){for(const id of['twMain','twPerm','twCons','twVil'])$('#'+id).classList.toggle('hide',id!==v);$('#twTitle').textContent=deskName(v==='twPerm'?'Building Permits':v==='twCons'?'New Constructions':v==='twVil'?'Villagers':'Town Hall');if(v==='twMain')deskSays('What can I do for you?');if(v==='twVil')renderVillagers();if(v==='twPerm')renderPermits();if(v==='twCons')renderCons()}
-export function renderCons(){const mayor=roleOf(myId())==='mayor',inv=game.P.inv,npc=game.civic.npc||{};
- deskThings('twCons',([...shopsToBuild().map(v=>({k:'shop:'+v.id,pic:ICON.vilshop,name:signFor(tradeOf(v.job)!,v.name),about:`${v.name}'s shop. Pick a style as you place it.`,held:shopFor()===v.id&&inv.includes('vilshop'),lock:lockOn(tradeOf(v.job)!)})),
-  {k:'house',pic:ICON.house,name:'Home',about:'One for each islander.',done:!!myMember().house,held:inv.includes('house')},
-  ...(mayor&&game.civic.dock===null?[{k:'dock',pic:ICON.dock,name:'Dock',about:'Where everyone arrives. Only the mayor can place it.',held:inv.includes('dock')}]:[]),
-  ...OBJ_IDS.filter(k=>k!=='lamp'&&(k!=='statue'||hasReward('statue',bestLv()))).map(k=>({k:'o_'+k,pic:ICON['o_'+k],name:OBJS[k].name,about:OBJS[k].sub+'.',done:k==='statue'&&(game.civic.objs||[]).some((o: any)=>o.k==='statue'&&o.by===myId()),held:inv.includes('o_'+k)})),
-  ...(mayor?[{k:'npchome',pic:ICON.npchome,name:'Thomas\'s home',about:'Only the mayor can place it.',done:!!npc.thomas,held:inv.includes('npchome')},{k:'bank',pic:ICON.bank,name:'Bank',about:'For everyone\'s lifetime achievements. It opens once a villager is the banker.',done:!!npc.bank,held:inv.includes('bank'),lock:lockOn('bank')},{k:'shelter',pic:ICON.shelter,name:'Animal shelter',about:'Boards 4 animals for each of you. Only the mayor can place it.',done:!!npc.shelter,held:inv.includes('shelter'),lock:lockOn('shelter')}]:[]),
-  /* a shop can go up before anybody works there */...emptyToBuild().map(t=>({k:'shop:'+t,pic:ICON.vilshop,name:t==='smith'?'Blacksmith':SHOPS[t].n,about:`It opens once a villager is the ${JOB_NAME[t].toLowerCase()}.`,held:shopFor()===t&&inv.includes('vilshop'),lock:lockOn(t)}))] as (Thing&{done?: boolean})[]).filter(t=>!t.done||t.held)/* what there's only one of leaves the list once it stands */)}
-export function renderPermits(){deskThings('twPerm',PERMITS.map(q=>({k:q.k,pic:ICON[q.k],name:q.name,about:q.sh?'Digs up anything that was placed.':q.tr?'Plant one, or clear one away.':q.fe||q.lp?'Place as many as you like.':'Lay it on the ground, or take it up again.',held:game.P.inv.includes(q.k)})))}
-/* first time you hold a permit, a one-line how-to */
+export function twView(v: string){for(const id of['twMain','twVil'])$('#'+id).classList.toggle('hide',id!==v);$('#twTitle').textContent=deskName(v==='twVil'?'Villagers':'Town Hall');if(v==='twMain'){deskSays('What can I do for you?');deskPapers()}if(v==='twVil')renderVillagers()}
+/** The two permits on the desk: one tap checks one out, another hands it back. */
+export function deskPapers(){for(const b of document.querySelectorAll<HTMLElement>('#twMain [data-paper]')){const held=game.P.inv.includes(b.dataset.paper!);b.classList.toggle('have',held);b.querySelector('small')!.textContent=held?'In your pockets. Tap to hand it back':b.dataset.say!}}
+/** What a construction permit can build right now: ui/buildlist.ts shows it. */
+export function consThings(): Thing[]{const mayor=roleOf(myId())==='mayor',npc=game.civic.npc||{};
+ return([...homeless().map(v=>({k:'vil:'+v.id,pic:ICON.vilhome,name:v.name+'\'s house',about:'A home for '+v.name+'.'})),...shopsToBuild().map(v=>({k:'shop:'+v.id,pic:ICON.vilshop,name:signFor(tradeOf(v.job)!,v.name),about:`${v.name}'s shop. Pick a style as you place it.`,lock:lockOn(tradeOf(v.job)!)})),
+  {k:'house',pic:ICON.house,name:'Home',about:'One for each islander.',done:!!myMember().house},
+  ...(mayor&&game.civic.dock===null?[{k:'dock',pic:ICON.dock,name:'Dock',about:'Where everyone arrives. Only the mayor can place it.'}]:[]),
+  ...OBJ_IDS.filter(k=>k!=='lamp'&&(k!=='statue'||hasReward('statue',bestLv()))).map(k=>({k:'o_'+k,pic:ICON['o_'+k],name:OBJS[k].name,about:OBJS[k].sub+'.',done:k==='statue'&&(game.civic.objs||[]).some((o: any)=>o.k==='statue'&&o.by===myId())})),
+  ...(mayor?[{k:'npchome',pic:ICON.npchome,name:'Thomas\'s home',about:'Only the mayor can place it.',done:!!npc.thomas},{k:'bank',pic:ICON.bank,name:'Bank',about:'For everyone\'s lifetime achievements. It opens once a villager is the banker.',done:!!npc.bank,lock:lockOn('bank')},{k:'shelter',pic:ICON.shelter,name:'Animal shelter',about:'Boards 4 animals for each of you. Only the mayor can place it.',done:!!npc.shelter,lock:lockOn('shelter')}]:[]),
+  /* a shop can go up before anybody works there */...emptyToBuild().map(t=>({k:'shop:'+t,pic:ICON.vilshop,name:t==='smith'?'Blacksmith':SHOPS[t].n,about:`It opens once a villager is the ${JOB_NAME[t].toLowerCase()}.`,lock:lockOn(t)}))] as (Thing&{done?: boolean})[]).filter(t=>!t.done)/* what there's only one of leaves the list once it stands */}
+/** And a building permit. */
+export function buildThings(): Thing[]{return PERMITS.map(q=>({k:q.k,pic:ICON[q.k],name:q.name,about:q.sh?'Digs up anything that was placed.':q.tr?'Plant one, or clear one away.':q.fe||q.lp?'Place as many as you like.':'Lay it on the ground, or take it up again.'}))}
+/* first time you pick something from the building permit, a one-line how-to */
 export function permitHint(k: any){const q=PERMIT[k];if(!q)return;game.P.hint=game.P.hint||{};if(game.P.hint[k])return;game.P.hint[k]=1;
   const v=game.touchMode?'Tap':'Click';toast(q.sh?`${v} anything that was placed to dig it up.`:q.tr?`${v} a spot to plant a ${q.name.toLowerCase()}. ${v} one to clear it.`:`${v} the ground to lay ${q.name.toLowerCase()}. ${v} it again to remove it.`)}

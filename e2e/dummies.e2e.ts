@@ -40,11 +40,12 @@ test('A scarecrow dummy takes a beating and stands up again', async ({ browser }
 test('Every ability works on a scarecrow dummy', async ({ browser }) => {
   test.setTimeout(480_000);
   const { page, errors } = await player(browser, 'Abel'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
-  // placed like any construction, from your hand
-  await D(page, (D) => { const g = D.game; g.P.inv[0] = 'o_dummy'; g.me.pos.x = 0; g.me.pos.z = 2; g.me.yaw = 0; }); await clear(page); await page.keyboard.press('Digit1');
+  // on the construction permit's list from the start, and placed like anything else on it
+  await D(page, (D) => { const g = D.game; g.P.inv[0] = 'pcons'; g.me.pos.x = 0; g.me.pos.z = 2; g.me.yaw = 0; }); await clear(page); await page.keyboard.press('Digit1'); await page.locator('[data-build="o_dummy"]').click();
   await expect.poll(() => D(page, (D) => D.game.hp?.obj)).toBe('dummy'); await D(page, (D) => { D.game.hp.tx = 0; D.game.hp.tz = 6; });
   await expect.poll(() => D(page, (D) => D.game.hp.ok || D.game.hp.why)).toBe(true); await page.waitForTimeout(1200); await page.screenshot({ path: 'test-results/dummy-placing.png' });
   await page.keyboard.press('KeyE'); await expect(page.locator('#mHouse')).toContainText('Build the scarecrow dummy here?'); await page.locator('#hsYes').click(); await expect.poll(async () => (await dummy(page))?.hp).toBe(150);
+  await D(page, (D) => { D.game.P.inv[1] = 'sword'; }); await page.keyboard.press('Digit2'); await expect.poll(() => D(page, (D) => D.game.P.eq + !!D.game.hp)).toBe('swordfalse'); // the permit goes back in the bag
   const fresh = () => D(page, (D) => { const f = D.dummies[0]; f.hp = 100000; f.o.hp = 100000; f.dummy.hitT = -1e9; f.burn = null; f.slow = f.frz = f.frzT = f.down = f.floorT = 0; D.ME.lockF = null; D.game.P.set.autoLock = true; });
   const pops = () => page.evaluate(() => { const w = window as any; if (!w.seen) { w.seen = new Set(); new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n: any) => n.classList?.contains('ft') && w.seen.add(n.textContent)))).observe(document.getElementById('app')!, { childList: true }); } const s = [...w.seen]; w.seen.clear(); return s as string[]; });
   /** Swings until these words come up over it, or what they do shows. */

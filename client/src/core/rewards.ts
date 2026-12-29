@@ -8,7 +8,7 @@ export const REWARDS: Reward[] = [
   { at: 15, k: 'trail', n: 'Weapon trail', d: 'Your swings leave a trail in your color', how: 'Pick a color to turn it on' },
   { at: 20, k: 'fireworks', n: 'Fireworks', d: 'Set them off for everyone to see', how: 'They\'re in the chat window' },
   { at: 25, k: 'plate', n: 'Gold name', d: 'Your name turns gold for everyone', how: 'Turn it on or off here' },
-  { at: 30, k: 'statue', n: 'Statue of you', d: 'A golden you to put on your island', how: 'Take it from New Constructions in the town hall' },
+  { at: 30, k: 'statue', n: 'Statue of you', d: 'A golden you to put on your island', how: 'Pick it from a construction permit\'s list' },
 ];
 export const rewardOf = (k: string): Reward => REWARDS.find(r => r.k === k)!;
 /** Is this one yours at this level (as shown on screen)? */
