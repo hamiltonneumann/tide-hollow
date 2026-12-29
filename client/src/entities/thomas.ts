@@ -6,7 +6,7 @@ import { view } from '../camera/view';
 import { game } from '../core/state';
 import { classOf } from '../core/classes';
 import { buildChar, animChar, startAct } from './character';
-import { tm, mesh, SPH, addOutline } from '../render/materials';
+import { tm, mesh, SPH, addOutline, charInk } from '../render/materials';
 import { mulberry, clamp, $, pick, lerp } from '../core/util';
 import { onDock, onRamp, shapeF, dockW, DOCK_L, isSwim } from '../world/terrain';
 import { decorRoom, mailbox } from '../world/rooms';
@@ -50,7 +50,7 @@ export function buildCat(){const fur='#f4a04f',a={legacy:true,height:.86,head:'w
  for(const x of[-.1,0,.1]){const st=mesh(new THREE.BoxGeometry(.05,.13,.03),dk,false);st.position.set(x,.27,.3);st.rotation.x=-.75;H.add(st)}
  const tail=new THREE.Group();tail.position.set(0,.5,-.3);c.lower.add(tail);
  for(let i=0;i<6;i++){const b=mesh(SPH,i===5?cream:F);b.scale.setScalar(.075-i*.003);b.position.set(0,i*i*.012,-.07-i*.08);tail.add(b)}
- addOutline(c.rig);c.tail=tail;catFace(c,H,ink);return slimChar(c)}
+ addOutline(c.rig,charInk);c.tail=tail;catFace(c,H,ink);return slimChar(c)}
 /** A walk round the island from a seed. who: whose home it starts and ends at (Thomas, or a villager). */
 export function catPath(seed: number,who='thomas'){const hm=game.civic.npc&&game.civic.npc[who];const r=mulberry(seed^0x5eed);/* he roams the grass, the beach, the dock and a little way into the shallows */const ok=(x: number,z: number)=>(onDock(x,z)||onRamp(x,z)||Math.hypot(x,z)<Math.min(39.5*shapeF(Math.atan2(z,x)),shoreLimit(x,z)-1.2))&&!game.colliders.some(c=>!c.cat&&c!==mailbox&&c.x<900&&Math.hypot(c.x-x,c.z-z)<(c.r||0)+.9);/* only things every player has (your own mailbox and rooms don't count) */
  const clear=(a: any,b: any)=>{const d=Math.hypot(b.x-a.x,b.z-a.z),n=Math.ceil(d/.5);for(let i=1;i<=n;i++){const t=i/n;if(!ok(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t))return false}return true};

@@ -128,7 +128,7 @@ function pvBuild(){if(!PV.r)return;if(PV.c)PV.sc.remove(PV.c.g);const{username,.
 let pvLast=0;
 function pvLoop(t: number){if(!PV.on)return;requestAnimationFrame(pvLoop);const dt=Math.min(.05,(t-(pvLast||t))/1000);pvLast=t;
  if(!PV.drag){PV.yaw+=PV.vel*dt;PV.vel*=Math.pow(.04,dt)}if(PV.c){PV.c.g.rotation.y=PV.yaw;animChar(PV.c,dt,false)}
- const w0=OL.w.value,a0=OL.asp.value;OL.w.value=.0045;OL.asp.value=PV.asp||1;PV.r.render(PV.sc,PV.cam);OL.w.value=w0;OL.asp.value=a0}
+ const w0=OL.w.value,a0=OL.asp.value;OL.w.value=.009;OL.asp.value=PV.asp||1;PV.r.render(PV.sc,PV.cam);OL.w.value=w0;OL.asp.value=a0}
 {const cv=$('#cprev');let lx=0,lt=0;cv.addEventListener('pointerdown',e=>{PV.drag=true;lx=gp(e).x;lt=performance.now();PV.vel=0;cv.setPointerCapture(e.pointerId)});
  cv.addEventListener('pointermove',e=>{if(!PV.drag)return;const x=gp(e).x,n=performance.now(),dy=(x-lx)*.012;PV.yaw+=dy;PV.vel=dy/Math.max(.008,(n-lt)/1000);lx=x;lt=n});
  const up=()=>{if(!PV.drag)return;PV.drag=false;if(performance.now()-lt>90)PV.vel=0};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up)}

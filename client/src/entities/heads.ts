@@ -69,10 +69,10 @@ function flatNose(x: CanvasRenderingContext2D,cx: number,mi: number,col: string,
  done()}
 export function faceTex2(o: FaceOpts){const kind=o.kind||'n',key=[o.eyes,o.mouth,o.mode,kind,o.mad?1:0,o.nose||'',o.cheek||''].join('|');if(FT[key])return FT[key];
  const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d')!;x.lineCap=x.lineJoin='round';
- const cx=256,ex=o.mode==='frog'?146:92,ey=o.mode==='human'?286:o.mode==='frog'?200:268,by=o.mode==='frog'?316:o.cheek==='side'?ey+34:ey+64,bx=o.mode==='frog'?158:o.cheek==='side'?186:150;
+ const cx=256,ex=o.mode==='frog'?146:o.mode!=='human'?104:92,ey=o.mode==='human'?286:o.mode==='frog'?200:268,by=o.mode==='frog'?316:o.cheek==='side'?ey+34:ey+64,bx=o.mode==='frog'?158:o.cheek==='side'?186:150;
  const ell=(X: number,Y: number,rx: number,ry: number,f: string)=>{x.beginPath();x.ellipse(X,Y,rx,ry,0,0,Math.PI*2);x.fillStyle=f;x.fill()};
  const bl=kind==='oops'?'#ff8fa899':o.mode==='frog'?'#ffa0b4c8':'#ff8fa866';/* green under a see-through pink turns muddy, so a frog's blush is near solid */
- ell(cx-bx,by,40,22,bl);ell(cx+bx,by,40,22,bl);
+ if(o.mode!=='frog'){ell(cx-bx-6,by+14,44,26,'#f0707f99');ell(cx+bx+6,by+14,44,26,'#f0707f99')}else{ell(cx-bx,by,40,22,bl);ell(cx+bx,by,40,22,bl)}
  const arcEye=(X: number,up: boolean)=>{x.strokeStyle=INK;x.lineWidth=13;x.beginPath();if(up){x.moveTo(X-24,ey+8);x.quadraticCurveTo(X,ey-30,X+24,ey+8)}else{x.moveTo(X-24,ey-4);x.quadraticCurveTo(X,ey+26,X+24,ey-4)}x.stroke()};
  for(const sd of[-1,1]){const X=cx+sd*ex;
   if(kind==='happy'||kind==='soft')arcEye(X,true);
@@ -80,7 +80,7 @@ export function faceTex2(o: FaceOpts){const kind=o.kind||'n',key=[o.eyes,o.mouth
   else if(kind==='oops'){x.strokeStyle=INK;x.lineWidth=12;x.beginPath();x.moveTo(X-sd*22,ey-20);x.lineTo(X+sd*20,ey);x.lineTo(X-sd*22,ey+20);x.stroke()}
   else if(kind==='dizzy'){ell(X,ey,48,48,'#fff');x.strokeStyle=INK;x.lineWidth=12;x.beginPath();for(let i=0;i<=44;i++){const a=i/44*Math.PI*3.4,q=2+i/44*40;x.lineTo(X+Math.cos(a*sd)*q,ey+Math.sin(a*sd)*q)}x.stroke()}/* a Capling's cloud: eyes going round and round */
   else if(kind==='meh'){x.save();x.beginPath();x.rect(X-40,ey-4,80,60);x.clip();ell(X,ey,24,34,INK);ell(X-7,ey+12,4,4,'#fff');x.restore();x.strokeStyle=INK;x.lineWidth=9;x.beginPath();x.moveTo(X-28,ey-4);x.lineTo(X+28,ey-4);x.stroke()}
-  else eye(x,X,ey,o.eyes,sd,(kind==='wow'?1.12:1)*(o.mode==='frog'?1.15:1));
+  else if(o.eyes===0&&o.mode!=='frog'){ell(X,ey,33,50,INK);ell(X+9,ey-19,12.5,13.5,'#fff');ell(X-11,ey+22,6.5,7,'#fff')}else eye(x,X,ey,o.eyes,sd,(kind==='wow'?1.12:1)*(o.mode==='frog'?1.25:1.3));
   if(o.mad){x.strokeStyle=INK;x.lineWidth=20;x.beginPath();x.moveTo(X+sd*42,ey-82);x.lineTo(X-sd*30,ey-50);x.stroke()}}
  if(o.mode==='human'){ell(cx,340,13,9,'#00000022');mouth(x,cx,396,o.mouth,false,kind,!!o.mad)}
  else if(o.mode==='frog'){for(const sd of[-1,1]){x.save();x.translate(cx+sd*20,276);x.rotate(sd*.5);ell(0,0,5,8,INK);x.restore()}mouth(x,cx,346,o.mouth,true,kind,!!o.mad)}
@@ -92,7 +92,7 @@ const PT: Record<string, THREE.MeshToonMaterial>={};
 /** What a pattern changes besides the print: the snout, the hands and the ears. */
 export function patternFx(a: any){const R=raceOf(a.race),[c0,c1]=colsOf(a),pk=R.patterns.length?R.patterns[a.pattern|0].k:'plain';
  const pts=dark(c0,.55),base=pk==='darkface'?dark(c0,.5):c0;
- const muzzle=pk==='muzzle'||pk==='tux'||pk==='cheeks'||R.k==='horse'?c1:pk==='points'?pts:mix(base,'#ffffff',.3);
+ const muzzle=pk==='muzzle'||pk==='tux'||pk==='cheeks'||R.k==='horse'?c1:pk==='points'?pts:mix(c1,'#ffe6c2',.5);
  const hands=pk==='socks'||pk==='tux'?c1:pk==='points'?pts:c0;
  const ears=pk==='points'||pk==='darkears'?(pk==='points'?pts:dark(c0,.6)):base;
  return{pk,base,muzzle,hands,ears}}
@@ -124,7 +124,9 @@ function headMat(a: any){const R=raceOf(a.race),[c0,c1,c2]=colsOf(a),fx=patternF
  else if(pk==='pinto')scatter(5,24,40,c1);
  else if(pk==='dapple')scatter(40,4,8,mix(fx.base,c1,.7),20,236,false);
  else if(pk==='freckles'){for(const sd of[-1,1])for(const[dx,dy]of[[34,150],[44,144],[48,156],[38,160],[54,150]])blob(F+sd*dx,dy,2.8,2.6,dark(fx.base,.62))}
- else if(pk==='tabby')stripes(dark(c0,.68));
+ else if(pk==='tabby'&&R.k==='frog')stripes(dark(c0,.68));
+ else if(pk==='tabby'){x.strokeStyle=dark(c0,.76);x.lineCap='round';x.lineWidth=8;for(const d of[-14,0,14]){x.beginPath();x.moveTo(F+d*1.15,d?82:79);x.lineTo(F+d*.95,d?97:101);x.stroke()}/* three short stripes on the brow, like the icon, and the same down the back */
+  for(const d of[-34,0,34]){x.beginPath();x.moveTo(F+256+d,60);x.lineTo(F+256+d,104);x.stroke()}}
  else if(pk==='cap'){x.fillStyle=c1;x.beginPath();x.moveTo(0,0);x.lineTo(512,0);x.lineTo(512,60);for(let X=512;X>=0;X-=32)x.quadraticCurveTo(X-16,72,X-32,60);x.closePath();x.fill()}
  else if(pk==='split'){x.fillStyle=c1;x.fillRect(F,0,256,256);blob(F,110,10,60,c1)}
  else if(pk==='calico'){const pa=lum(c0)>.6?'#e8893a':c1;blob(F-36,74,30,26,pa,.4);blob(F+44,120,24,32,dark(c0,.42),-.3);blob(F+150,60,40,34,pa);blob(F+250,140,44,40,dark(c0,.42));blob(F-120,150,36,30,pa);blob(F+300,50,30,26,pa)}
@@ -200,6 +202,10 @@ interface EarCols { fur: string; inner: string; c1: string; c2: string }
 function softEar(w: number,h: number,cols: EarCols,flat=.5,blunt=false){const g=new THREE.Group(),D=blunt?DROPB:DROP;
  const o=mesh(D,tm(cols.fur));o.scale.set(w,h*.5,w*flat);o.position.y=h*.38;g.add(o);
  const i=mesh(D,tm(cols.inner),false);i.scale.set(w*.58,h*.34,w*flat*.35);i.position.set(0,h*.36,w*flat*.62);g.add(i);return g}
+/** The icon's cat ear: a tall soft triangle, wide at the base, with a big pink inside. */
+function iconEar(cols: EarCols){const g=new THREE.Group(),D=dropGeo(.72,1.25,40,30);
+ const o=mesh(D,tm(cols.fur));o.scale.set(.215,.25,.1);o.position.y=.13;g.add(o);
+ const i=mesh(D,tm(cols.inner),false);i.scale.set(.13,.165,.05);i.position.set(0,.12,.062);g.add(i);return g}
 /** A rounded ear: a squashed ball with its inside showing at the front. */
 function roundEar(rx: number,ry: number,cols: EarCols,depth=.42){const g=new THREE.Group();
  const o=mesh(SPH,tm(cols.fur));o.scale.set(rx,ry,rx*depth);o.position.y=ry*.55;g.add(o);
@@ -214,11 +220,11 @@ function addEars(shape: THREE.Group,R: RaceDef,i: number,cols: EarCols){const S=
  const ball=(p: THREE.Vector3,r: number,col: string,sx=1,sy=1,sz=1)=>{const b=mesh(SPH,tm(col));b.scale.set(r*sx,r*sy,r*sz);b.position.copy(p);b.userData.ear=true;shape.add(b);return b};
  switch(R.k){
   case 'cat':for(const s of S){
-   if(i===0)seat(shape,softEar(.17,.3,cols),s,.64,.64,.4);
+   if(i===0)seat(shape,iconEar(cols),s,.86,.72,.3);
    else if(i===1)seat(shape,softEar(.16,.4,cols),s,.6,.6,.32);
-   else if(i===2){seat(shape,softEar(.17,.3,cols),s,.64,.64,.4);if(s>0)for(const[az,l,t]of[[-.12,.17,.4],[0,.21,0],[.12,.17,-.4]]){/* a little tuft of hair between the ears */const f=mesh(DROP,tm(cols.fur));f.scale.set(.05,l*.5,.04);f.position.copy(hairPt(az,.16,1)).add(new THREE.Vector3(0,l*.3,0));f.rotation.z=t;f.userData.ear=true;shape.add(f)}}
+   else if(i===2){seat(shape,iconEar(cols),s,.86,.72,.3);if(s>0)for(const[az,l,t]of[[-.12,.17,.4],[0,.21,0],[.12,.17,-.4]]){/* a little tuft of hair between the ears */const f=mesh(DROP,tm(cols.fur));f.scale.set(.05,l*.5,.04);f.position.copy(hairPt(az,.16,1)).add(new THREE.Vector3(0,l*.3,0));f.rotation.z=t;f.userData.ear=true;shape.add(f)}}
    else if(i===3)seat(shape,softEar(.18,.28,cols),s,.92,.82,.78);
-   else if(i===4)seat(shape,s<0?foldEar(.17,.3,cols):softEar(.17,.3,cols),s,.64,.64,.4);/* one ear up, one folded over */
+   else if(i===4)seat(shape,s<0?foldEar(.18,.34,cols):iconEar(cols),s,.86,.72,.3);/* one ear up, one folded over */
    else{seat(shape,roundEar(.12,.14,cols,.5),s,.62,.6,.4);if(s>0){/* a lion's mane: a ring of fluffy tufts all round the face (hamilton) */
     const mm=tm(dark(cols.fur,.72));for(let k=0;k<22;k++){const t=k/22*Math.PI*2,az=Math.sin(t)*1.68,th=1.38-Math.cos(t)*1.16,b=mesh(SPH,mm);b.scale.setScalar(.095+.02*((k*7)%3));b.position.copy(hairPt(az,th,.97));b.userData.ear=true;shape.add(b)}}}}break;
   case 'dog':for(const s of S){
@@ -284,8 +290,8 @@ function addEars(shape: THREE.Group,R: RaceDef,i: number,cols: EarCols){const S=
 
 /* ---------- snouts, noses, mouths and beaks ---------- */
 function addSnout(shape: THREE.Group,R: RaceDef,a: any,cols: {muzzle: string; c2: string; fur: string}){
- const m=R.muzzle!,[sx,sy,sz,my]=m,mz=frontAt(my).z-sz*.5,mi=a.mouth|0;
- const mz0=mesh(SPH,tm(cols.muzzle));mz0.scale.set(sx,sy,sz);mz0.position.set(0,my,mz);shape.add(mz0);
+ const big=R.k!=='horse',[sx,sy,sz,my]=big?[R.muzzle![0]*1.2,R.muzzle![1]*1.55,R.muzzle![2],R.muzzle![3]-.015]:R.muzzle!,mz=frontAt(my).z-sz*.5,mi=a.mouth|0;
+ const mz0=mesh(SPH,tm(cols.muzzle),!big);mz0.scale.set(sx,sy,sz);mz0.position.set(0,my,mz);shape.add(mz0);
  const surf=(x: number,y: number)=>mz+sz*Math.sqrt(Math.max(0,1-(x/sx)**2-((y-my)/sy)**2));
  const tilt=(y: number)=>{const ny=(y-my)/(sy*sy),nz=Math.sqrt(Math.max(.01,1-((y-my)/sy)**2))/sz;return -Math.atan2(ny,nz)};
  const ink=tm('#2a1e2e'),noseC=R.k==='horse'?mix(cols.c2,cols.muzzle,.25):cols.c2,nm=tm(noseC);
@@ -293,14 +299,14 @@ function addSnout(shape: THREE.Group,R: RaceDef,a: any,cols: {muzzle: string; c2
  const ny=my+sy*.42;
  if(R.k==='horse'){for(const s of[-1,1]){const n=mesh(SPH,nm,false);n.scale.set(.026,.036,.012);put(n,s*.072,my+sy*.18,-.004)}}
  else{const nose=new THREE.Group();
-  const n=mesh(SPH,nm,false);n.scale.set(.045,.032,.03);nose.add(n);/* one button nose for every snout (hamilton) */
+  if(big){const q=mesh(SPH,ink,false);q.scale.set(.062,.047,.018);nose.add(q);const f=mesh(dropGeo(.5,1.2),tm('#f58a9c'),false);f.scale.set(.05,.034,.03);f.rotation.z=Math.PI;nose.add(f)}else{const n=mesh(SPH,nm,false);n.scale.set(.045,.032,.03);nose.add(n)}/* one button nose for every snout (hamilton) */
   put(nose,0,ny,.004)}
- if(R.whiskers)for(const s of[-1,1])for(const k of[-1,1]){const w=mesh(new THREE.BoxGeometry(.2,.01,.01),ink,false);w.position.set(s*(sx+.05),my+k*.025,mz+sz*.3);w.rotation.set(0,-s*.35,s*k*.12);shape.add(w)}
+ if(R.whiskers)for(const s of[-1,1])for(const k of[-1,1]){const w=mesh(new THREE.BoxGeometry(big?.15:.2,big?.018:.01,big?.018:.01),ink,false);if(big)w.position.copy(hairPt(s*1.12,1.72-k*.075,1.0));else w.position.set(s*(sx+.05),my+k*.025,mz+sz*.3);w.rotation.set(0,big?s*.5:-s*.35,s*k*(big?-.06:.12)*(big?-1:1));shape.add(w)}
  if(R.mouths[mi]==='No mouth')return;/* just the nose (hamilton) */
- const arc=(r: number,x: number,y: number,full=false)=>{const t=mesh(new THREE.TorusGeometry(r,.0095,5,12,full?Math.PI*2:Math.PI),ink,false);if(!full)t.rotation.z=Math.PI;return put(t,x,y,-.002)};
+ const arc=(r: number,x: number,y: number,full=false)=>{const t=mesh(new THREE.TorusGeometry(r*(big?1.35:1),big?.0135:.0095,big?8:5,big?20:12,full?Math.PI*2:Math.PI),ink,false);if(!full)t.rotation.z=Math.PI;return put(t,x,y,-.002)};
  const my0=my-sy*.12;
  if(mi===2){for(const x of[-.03,.03]){const t=arc(.03,x,my0-.03);t.rotation.z=0}}/* a w turned over: a little pout (hamilton) */
- else if(mi===0||mi===3){arc(.03,-.03,my0);arc(.03,.03,my0);const top=ny-.022,l=Math.max(.01,top-my0),st=mesh(new THREE.BoxGeometry(.019,l,.01),ink,false);put(st,0,my0+l/2,-.002)}/* the w hangs from the nose (hamilton) */
+ else if(mi===0||mi===3){arc(.03,big?-.04:-.03,my0);arc(.03,big?.04:.03,my0);const top=ny-.022,l=Math.max(.01,top-my0),st=mesh(new THREE.BoxGeometry(big?.027:.019,l,.01),ink,false);put(st,0,my0+l/2,-.002)}/* the w hangs from the nose (hamilton) */
  else if(mi===1||mi===5)arc(.05,0,my0+.01);
 
  else if(mi===4)arc(.016,0,my0-.005,true);
@@ -318,14 +324,13 @@ function addBeak(shape: THREE.Group,a: any,c2: string){const mi=a.mouth|0,bm=tm(
 
 /* ---------- the whole head ---------- */
 /** Builds a head into a group: returns it and a maker for the printed face in any expression. */
-export function buildHead(a: any,o: {hood?: boolean; hi?: boolean}={}){const shape=new THREE.Group(),R=raceOf(a.race),q=o.hi?1.6:1,sg=(n: number)=>Math.round(n*q);/* hi: more segments, for the menu's big pictures */
+export function buildHead(a: any,o: {hood?: boolean; hi?: boolean; masked?: boolean}={}){const shape=new THREE.Group(),R=raceOf(a.race),q=o.hi?1.6:1,sg=(n: number)=>Math.round(n*q);/* hi: more segments, for the menu's big pictures */
  if(R.k==='human'){shape.add(mesh(toyG(1,sg(40),sg(30)),tm(a.skin)));if(!o.hood)buildHair(a.hair,shape,tm(a.hairC,true))}
  else{const[c0,c1,c2]=colsOf(a),fx=patternFx(a);RK=R.k;
   shape.add(mesh(headGeo(R.k,1,sg(R.k==='frog'?64:44),sg(R.k==='frog'?48:32)),headMat(a)));
-  if(R.k==='cat'&&!o.hood)for(const sd of[-1,1])for(const[th,ln]of[[1.78,.17],[1.98,.13]]){/* cheek fluff */const f=mesh(DROP,tm(fx.base));f.scale.set(.06,ln*.55,.05);const p=hairPt(sd*1.38,th,.98);f.position.copy(p);f.rotation.set(0,0,-sd*(Math.PI/2+.35+(th-1.78)*1.5));f.userData.ear=true;shape.add(f)}
   const inner=R.inner==='c2'?c2:R.inner==='c1'?c1:R.inner==='pink'?'#f4a7b5':dark(fx.ears,.72);
   if(!o.hood)addEars(shape,R,a.ears|0,{fur:fx.ears,inner,c1,c2});
-  if(R.muzzle)addSnout(shape,R,a,{muzzle:fx.muzzle,c2,fur:c0});else if(R.k==='chicken')addBeak(shape,a,c2)}
+  if(R.muzzle&&!o.masked)addSnout(shape,R,a,{muzzle:fx.muzzle,c2,fur:c0});else if(R.k==='chicken'&&!o.masked)addBeak(shape,a,c2)}
  const mode=R.k==='human'?'human':R.k==='frog'?'frog':R.k==='rabbit'?'flat':'animal';
  const fg=R.k==='human'?FACEG():headGeo(R.k,1.006,sg(R.k==='frog'?64:48),sg(R.k==='frog'?48:36),Math.PI/2-.9,1.8,.55,1.8);
  const fm=(k: string)=>{const m=new THREE.Mesh(fg,new THREE.MeshToonMaterial({map:faceTex2({eyes:a.eyes|0,mouth:a.mouth|0,mode,kind:k,mad:a.brows==='mad',nose:mode==='flat'?colsOf(a)[2]:'',cheek:R.k==='horse'?'side':undefined}),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));m.renderOrder=2;shape.add(m);return m};
