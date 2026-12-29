@@ -6,23 +6,24 @@ import * as THREE from 'three';
 import { addOutline, olMat, SPH, tm } from '../render/materials';
 import { join, pieceMat, type Bit } from './slim';
 import type { BeastKind, BeastPart } from '../core/beasts';
+import { clatter, dustail } from './takebody';
 
-type V3 = [number, number, number];
-const INK = '#21141f', PI = Math.PI, SMALL = new THREE.SphereGeometry(1, 10, 8), sin = Math.sin, cos = Math.cos;
-const glow = (c: string, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o, depthWrite: o === 1 });
-const G = (p: THREE.Object3D | null, x = 0, y = 0, z = 0, name = ''): THREE.Group => { const g = new THREE.Group(); g.position.set(x, y, z); g.name = name; if (p) p.add(g); return g; };
-const M = (p: THREE.Object3D, geo: THREE.BufferGeometry, mat: string | THREE.Material, x = 0, y = 0, z = 0, cast = true): THREE.Mesh => { const m = new THREE.Mesh(geo, typeof mat === 'string' ? tm(mat) : mat); m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = cast; p.add(m); return m; };
-const ball = (p: THREE.Object3D, c: string | THREE.Material, x: number, y: number, z: number, a: number, b = a, d = a, cast = true) => { const m = M(p, Math.max(a, b, d) < .12 ? SMALL : SPH, c, x, y, z, cast); m.scale.set(a, b, d); return m; };
-const cyl = (p: THREE.Object3D, c: string, x: number, y: number, z: number, top: number, low: number, h: number, cast = true, n = 14) => M(p, new THREE.CylinderGeometry(top, low, h, n), c, x, y, z, cast);
-const cone = (p: THREE.Object3D, c: string, x: number, y: number, z: number, r: number, h: number, n = 10, cast = true) => M(p, new THREE.ConeGeometry(r, h, n), c, x, y, z, cast);
-const box = (p: THREE.Object3D, c: string, x: number, y: number, z: number, w: number, h: number, d: number, cast = false) => M(p, new THREE.BoxGeometry(w, h, d), c, x, y, z, cast);
-const ring = (p: THREE.Object3D, c: string, x: number, y: number, z: number, r: number, t: number, n = 20) => M(p, new THREE.TorusGeometry(r, t, 7, n), c, x, y, z);
+export type V3 = [number, number, number];
+export const INK = '#21141f', PI = Math.PI, SMALL = new THREE.SphereGeometry(1, 10, 8), sin = Math.sin, cos = Math.cos;
+export const glow = (c: string, o = 1) => new THREE.MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o, depthWrite: o === 1 });
+export const G = (p: THREE.Object3D | null, x = 0, y = 0, z = 0, name = ''): THREE.Group => { const g = new THREE.Group(); g.position.set(x, y, z); g.name = name; if (p) p.add(g); return g; };
+export const M = (p: THREE.Object3D, geo: THREE.BufferGeometry, mat: string | THREE.Material, x = 0, y = 0, z = 0, cast = true): THREE.Mesh => { const m = new THREE.Mesh(geo, typeof mat === 'string' ? tm(mat) : mat); m.position.set(x, y, z); m.castShadow = cast; m.receiveShadow = cast; p.add(m); return m; };
+export const ball = (p: THREE.Object3D, c: string | THREE.Material, x: number, y: number, z: number, a: number, b = a, d = a, cast = true) => { const m = M(p, Math.max(a, b, d) < .12 ? SMALL : SPH, c, x, y, z, cast); m.scale.set(a, b, d); return m; };
+export const cyl = (p: THREE.Object3D, c: string, x: number, y: number, z: number, top: number, low: number, h: number, cast = true, n = 14) => M(p, new THREE.CylinderGeometry(top, low, h, n), c, x, y, z, cast);
+export const cone = (p: THREE.Object3D, c: string, x: number, y: number, z: number, r: number, h: number, n = 10, cast = true) => M(p, new THREE.ConeGeometry(r, h, n), c, x, y, z, cast);
+export const box = (p: THREE.Object3D, c: string, x: number, y: number, z: number, w: number, h: number, d: number, cast = false) => M(p, new THREE.BoxGeometry(w, h, d), c, x, y, z, cast);
+export const ring = (p: THREE.Object3D, c: string, x: number, y: number, z: number, r: number, t: number, n = 20) => M(p, new THREE.TorusGeometry(r, t, 7, n), c, x, y, z);
 /** A turned shape; its profile is listed from the top down. */
-const lathe = (p: THREE.Object3D, c: string, pts: [number, number][], n = 26) => M(p, new THREE.LatheGeometry(pts.slice().reverse().map(q => new THREE.Vector2(...q)), n), c);
+export const lathe = (p: THREE.Object3D, c: string, pts: [number, number][], n = 26) => M(p, new THREE.LatheGeometry(pts.slice().reverse().map(q => new THREE.Vector2(...q)), n), c);
 
-const tube = (p: THREE.Object3D, c: string | THREE.Material, pts: V3[], r: number, cast = true) => M(p, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(q => new THREE.Vector3(...q))), 14, r, 7), c, 0, 0, 0, cast);
+export const tube = (p: THREE.Object3D, c: string | THREE.Material, pts: V3[], r: number, cast = true) => M(p, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(q => new THREE.Vector3(...q))), 14, r, 7), c, 0, 0, 0, cast);
 /** The game's printed eye: a dark oval with a big and a small glint, and a cross brow if mad says which side. */
-function look(p: THREE.Object3D, x: number, y: number, z: number, r: number, turn: number, mad = 0): void {
+export function look(p: THREE.Object3D, x: number, y: number, z: number, r: number, turn: number, mad = 0): void {
   const e = G(p, x, y, z); e.rotation.y = turn; ball(e, INK, 0, 0, 0, r * .74, r, r * .35, false); ball(e, glow('#ffffff'), r * .24, r * .36, r * .3, r * .24, r * .27, r * .1, false); ball(e, glow('#ffffff'), -r * .22, -r * .36, r * .3, r * .12, r * .13, r * .08, false);
   if (mad) box(e, INK, 0, r * 1.12, r * .2, r * 1.9, r * .38, r * .3).rotation.z = mad * .42;
 }
@@ -227,7 +228,7 @@ function fuse(g: THREE.Group): Made {
 const made = new Map<string, Made>();
 function template(k: BeastKind, part: BeastPart): Made {
   const id = k + (part === 'mini' ? '' : part); let t = made.get(id); if (t) return t;
-  t = fuse({ puddlet, bones, grubbin: () => grubbin(part !== 'sack'), capling: () => capling(part === 'orange' ? '#ff9f43' : part === 'gold' ? '#ffc93c' : '#e8504a', !part), stonewing, hexcowl, grumbolt, silkmaw, hollow }[k]());
+  t = fuse({ puddlet, bones, grubbin: () => grubbin(part !== 'sack'), capling: () => capling(part === 'orange' ? '#ff9f43' : part === 'gold' ? '#ffc93c' : '#e8504a', !part), stonewing, hexcowl, grumbolt, silkmaw, hollow, dustail, clatter }[k]());
   if (k === 'puddlet') { // water bursts into drops, and out rolls the pearl
     const at = (x: number, y: number, z: number, s: number) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(s, s, s)); t.bits = [{ g: SPH, m: tm('#fff3f8'), at: 'b', M: at(0, .3, 0, .165), r: .17 }];
     for (let i = 0; i < 16; i++) { const a = i * 2.4, s = .07 + i % 4 * .035; t.bits.push({ g: SPH, m: tm(['#5fd6f0', '#1b9fd0', '#bff4ff'][i % 3]), at: 'b', M: at(sin(a) * .4, .15 + i * .045, cos(a) * .4, s), r: s }); }

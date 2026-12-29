@@ -4,7 +4,7 @@
 // against themselves.
 import * as THREE from 'three';
 import { game } from '../core/state';
-import { BEASTS, BOLT, CLOUD, HEAP, LAMP, LID, MINI, QUAKE, QUEEN, STONE, TIDE, grabs, lampOf, stageOf, type BeastKind, type BeastPart, type How } from '../core/beasts';
+import { BEASTS, BOLT, CLOUD, HEAP, LAMP, LID, MINI, QUAKE, QUEEN, STONE, TAKE, TAKE_ACTS, TIDE, grabs, lampOf, stageOf, type BeastKind, type BeastPart, type How } from '../core/beasts';
 import { clamp } from '../core/util';
 import { store } from '../save/store';
 import { scene } from '../render/scene';
@@ -18,6 +18,7 @@ import { puff, spark, splash } from './critters';
 import { beastBody } from './beastbody';
 import { bolt, boltBack, cloud, wave } from './beastmagic';
 import { cutWeb, layWebs, onWeb, sinkAt, spit, webs, wrapMe, zap } from './bossmagic';
+import { endTake, layPits, takeEv, takeFight, takeHurt, takeLand, takePose } from './takeapart';
 import { combat, ev, fighting, foeHits, foes, hurtMe, isHost, myId, popText, purse, send, spawnCoins, visible, type Foe, type Tgt } from './combat';
 
 const sin = Math.sin, PI = Math.PI, ang = (a: number) => Math.atan2(sin(a), Math.cos(a)), ez = (u: number) => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); };
@@ -32,13 +33,13 @@ export interface Beast {
   /** seconds left of running: scared, or off with your coins */ panic: number; away: number; /** seconds in which nothing hurts it */ safe: number;
   /** a Stonewing being looked at, and how long since anyone did */ stone: boolean; alone: number; /** cuts left in Grumbolt's club */ club: number; /** a Hexcowl's next vanishing, and its magic so far */ hide: number; cast: number;
   /** who's throwing it */ by: number;
-  /** Queen Silkmaw's broken legs, and how far the next one is gone */ legs: number; crack: number; /** which colour The Hollow's light is, and seconds until it changes, it calls for help, and lightning strikes */ lamp: number; lampT: number; callT: number; zapT: number;
+  /** Queen Silkmaw's broken legs, and how far the next one is gone */ legs: number; crack: number; /** the parts knocked off one you take apart, a bit for each */ off: number; /** which colour The Hollow's light is, and seconds until it changes, it calls for help, and lightning strikes */ lamp: number; lampT: number; callT: number; zapT: number;
   /** coins in its sack, and how many of those are this player's */ sack: number; mine: number; t: number;
 }
 /** How long each attack lasts, when it lands, and how close it has to be. */
 const ACTS: Record<string, { d: number; hit: number; from: number }> = { flop: { d: 1.65, hit: .9, from: 4.4 }, bonk: { d: 1.15, hit: .55, from: 1.85 }, poke: { d: 1, hit: .45, from: 1.8 }, grab: { d: .85, hit: .38, from: 2 },
   puff: { d: 1.5, hit: .75, from: 2.3 }, swoop: { d: 1.7, hit: 1.1, from: 11 }, cast: { d: 1.4, hit: .8, from: 11 }, quake: { d: 2.7, hit: 1, from: 4.4 }, pound: { d: 1.3, hit: .6, from: 2 }, throw: { d: 1.2, hit: .65, from: 13 }, thrown: { d: 1.9, hit: 1.2, from: 0 },
-  stab: { d: 1.25, hit: .6, from: 1.9 }, spit: { d: 1.2, hit: .6, from: 12 }, climb: { d: 3.5, hit: QUEEN.drop, from: 14 }, slam: { d: 2.3, hit: 1.15, from: 6 }, sweep: { d: 1.7, hit: .8, from: 2 }, call: { d: 2, hit: 1.1, from: 99 } };
+  stab: { d: 1.25, hit: .6, from: 1.9 }, spit: { d: 1.2, hit: .6, from: 12 }, climb: { d: 3.5, hit: QUEEN.drop, from: 14 }, slam: { d: 2.3, hit: 1.15, from: 6 }, sweep: { d: 1.7, hit: .8, from: 2 }, call: { d: 2, hit: 1.1, from: 99 }, ...TAKE_ACTS };
 /** A belly flop crouches this long before it leaps, and you can see where it's going to land. */
 const CROUCH = .55;
 /** A thrown Grubbin is held this long first. */
@@ -47,20 +48,20 @@ const attackOf = (b: Beast) => b.k === 'capling' ? 'puff' : b.k === 'stonewing' 
 
 export function makeBeast(k: BeastKind, part: BeastPart, gang: string): { c: any; b: Beast } {
   const c = beastBody(k, part), rest: Beast['rest'] = {}; for (const [id, o] of Object.entries(c.n)) rest[id] = { p: o.position.clone(), q: o.quaternion.clone() };
-  return { c, b: { k, part, n: c.n, rest, top: { puddlet: 1.05, bones: 1.6, grubbin: 1.5, capling: 1.55, stonewing: 1.75, hexcowl: 2.3, grumbolt: 3.4, silkmaw: 3.5, hollow: 6.4 }[k], gang, at: { x: 0, z: 0 }, mark: null, hop: Math.random(), heap: 0, down: 0, rung: 0, rang: 0, open: 0, panic: 0, away: 0, safe: 0, stone: k === 'stonewing', alone: 0, club: QUAKE.club, hide: 0, cast: 0, by: -1, legs: 0, crack: 0, lamp: 1, lampT: LAMP.for, callT: 0, zapT: 3, sack: 0, mine: 0, t: Math.random() * 9 } };
+  return { c, b: { k, part, n: c.n, rest, top: { puddlet: 1.05, bones: 1.6, grubbin: 1.5, capling: 1.55, stonewing: 1.75, hexcowl: 2.3, grumbolt: 3.4, silkmaw: 3.5, hollow: 6.4, dustail: 3, clatter: 3.6 }[k], gang, at: { x: 0, z: 0 }, mark: null, hop: Math.random(), heap: 0, down: 0, rung: 0, rang: 0, open: 0, panic: 0, away: 0, safe: 0, stone: k === 'stonewing', alone: 0, club: QUAKE.club, hide: 0, cast: 0, by: -1, legs: 0, crack: 0, off: 0, lamp: 1, lampT: LAMP.for, callT: 0, zapT: 3, sack: 0, mine: 0, t: Math.random() * 9 } };
 }
 /** Back as it was: a new one where a beaten one stood. */
-export function resetBeast(f: Foe): void { const b = f.b!; b.heap = b.down = b.rung = b.open = b.panic = b.away = b.sack = b.safe = b.alone = b.hide = b.legs = b.crack = b.callT = 0; b.lamp = 1; b.lampT = LAMP.for; b.club = QUAKE.club; if (b.k === 'silkmaw') layWebs(f); b.stone = b.k === 'stonewing'; b.mine = 0; unmark(b); }
+export function resetBeast(f: Foe): void { const b = f.b!; b.heap = b.down = b.rung = b.open = b.panic = b.away = b.sack = b.safe = b.alone = b.hide = b.legs = b.crack = b.off = b.callT = 0; endTake(f); layPits(f); b.lamp = 1; b.lampT = LAMP.for; b.club = QUAKE.club; if (b.k === 'silkmaw') layWebs(f); b.stone = b.k === 'stonewing'; b.mine = 0; unmark(b); }
 /** Taken away with the area. Coins of yours that are still in its sack come back to you. */
-export function endBeast(f: Foe): void { const b = f.b!; unmark(b); if (b.mine) { purse(b.mine); b.mine = 0; } }
+export function endBeast(f: Foe): void { const b = f.b!; unmark(b); endTake(f); if (b.mine) { purse(b.mine); b.mine = 0; } }
 
 /* ---------- where a belly flop will land ---------- */
 const MARK_G = new THREE.RingGeometry(.86, 1, 32).rotateX(-PI / 2);
-function mark(f: Foe, col = '#1b9fd0'): void {
+export function mark(f: Foe, col = '#1b9fd0'): void {
   const b = f.b!; unmark(b); b.mark = new THREE.Mesh(MARK_G, new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .8, depthWrite: false })); b.mark.renderOrder = 2;
   b.mark.position.set(b.at.x, groundY(b.at.x, b.at.z) + .06, b.at.z); scene.add(b.mark);
 }
-function unmark(b: Beast): void { if (b.mark) { scene.remove(b.mark); (b.mark.material as THREE.Material).dispose(); b.mark = null; } }
+export function unmark(b: Beast): void { if (b.mark) { scene.remove(b.mark); (b.mark.material as THREE.Material).dispose(); b.mark = null; } }
 
 /* ---------- the lid ---------- */
 /** Is the pot lid in the way of a blow from this side? It's down while it stabs at you, once it's been knocked aside, and until it has seen you. */
@@ -77,10 +78,10 @@ export function lidRing(f: Foe): void {
 const hear = (f: Foe) => Math.max(.3, sfxVol(f.pos.x, f.pos.z)), say = (f: Foe, t: string) => popText(t, f.pos.x, f.pos.y + f.b!.top * f.o.size + .45, f.pos.z, 'alert');
 /** Something one of them did, on every screen. True if it was one of theirs. */
 export function beastEv(k: string, f: Foe, a: any[]): boolean {
-  const b = f.b; if (!b) return false; const c = f.c;
+  const b = f.b; if (!b) return false; const c = f.c; if (TAKE[b.k] && takeEv(k, f, a)) return true;
   if (k === 'ba') { // an attack begins
     const id = String(a[0]), A = ACTS[id]; if (!A) return true; if (id === 'flop' || id === 'thrown') { b.at = { x: +a[1] || 0, z: +a[2] || 0 }; b.by = id === 'thrown' ? a[3] | 0 : -1; mark(f); } if (id === 'thrown') say(f, 'Wheee!');
-    if (id === 'slam' || id === 'spit') { b.at = { x: +a[1] || 0, z: +a[2] || 0 }; b.by = a[3] | 0; if (id === 'slam') mark(f, '#e8433f'); } if (id === 'call') say(f, 'Rise!');
+    if (id === 'slam' || id === 'spit') { b.at = { x: +a[1] || 0, z: +a[2] || 0 }; b.by = a[3] | 0; if (id === 'slam') mark(f, '#e8433f'); } if (id === 'sting' || id === 'lob') { b.at = { x: +a[1] || 0, z: +a[2] || 0 }; mark(f, '#e8433f'); } if (id === 'call') say(f, 'Rise!');
     c.act = { k: 'b:' + id, t: 0, dur: A.d, hitT: A.hit, hit: false, onHit: () => land(f, id) }; sfx('swish', hear(f) * .6, .7);
   } else if (k === 'hp') { f.st = 'heap'; f.t = 0; b.down = 0; b.safe = HEAP.falls; c.act = null; unmark(b); say(f, 'Smash the skull!'); puff(f.pos.x, f.pos.z, '#e9dcc6', 10); sfx('whack', hear(f), .6); sfx('land', hear(f), 1.4); }
   else if (k === 'ri') { f.st = 'fight'; f.t = 0; f.hp = Math.round(f.o.hp * HEAP.back); say(f, 'Rattle rattle!'); sfx('whack', hear(f) * .7, 1.8); }
@@ -109,6 +110,7 @@ export function beastEv(k: string, f: Foe, a: any[]): boolean {
 function land(f: Foe, id: string): void {
   const b = f.b!, B = BEASTS[b.k]; if (id === 'throw') return; // the one it threw does the rest
   const hits = () => (B.dmg[0] + Math.random() * (B.dmg[1] - B.dmg[0])) * foeHits(f);
+  if (TAKE[b.k]) { takeLand(f, id, hits()); return; }
   if (BEASTS[b.k].boss) { bossLand(f, id, hits()); return; }
   if (id === 'puff') { cloud(f.pos.x, f.pos.z, B.reach * Math.max(1, f.o.size * .85)); dizzy(f); }
   if (id === 'cast') { if (isHost()) { const s = sin(f.yaw), k = Math.cos(f.yaw); ev('bo', f, [++b.cast, +s.toFixed(3), +k.toFixed(3)]); } return; }
@@ -142,7 +144,7 @@ function dizzy(f: Foe): void {
 export const beastHow = (f: Foe, wk: string): How => f.b!.k === 'hollow' ? (lampOf(wk) === f.b!.lamp ? 'lit' : 'dim') : f.b!.stone ? 'stone' : f.b!.open > 0 ? 'down' : '';
 /** Something hurt it, where the enemies are run. */
 export function beastHurt(f: Foe, wk: string, dmg = 0): void {
-  const b = f.b!; if (b.k === 'silkmaw' && b.open <= 0 && b.legs < QUEEN.legs) { // her legs take it
+  const b = f.b!; if (TAKE[b.k]) { takeHurt(f, wk, dmg); return; } if (b.k === 'silkmaw' && b.open <= 0 && b.legs < QUEEN.legs) { // her legs take it
     b.crack += dmg * (wk === 'dual' ? 2 : 1); const need = f.o.hp * QUEEN.leg; let n = b.legs; while (b.crack >= need && n < QUEEN.legs) { b.crack -= need; n++; } if (n !== b.legs) { ev('lg', f, [n]); if (n >= QUEEN.legs) { b.crack = 0; f.stun = QUEEN.down; f.cd = 1; f.vel.x = f.vel.z = 0; ev('dn', f); } }
   }
   if (b.k === 'hexcowl' && wk === 'bolt') { f.stun = BOLT.stun; f.cd = 1; ev('dn', f); }
@@ -158,7 +160,7 @@ export function beastWaits(f: Foe, ts: Tgt[]): boolean {
 }
 /** It's beaten: your coins fall out of the sack, and the rest of the gang lose their nerve without the one with the lid. */
 export function beastGone(f: Foe): void {
-  const b = f.b!; unmark(b); if (b.k === 'capling') { cloud(f.pos.x, f.pos.z, BEASTS.capling.reach * Math.max(1, f.o.size * .85)); dizzy(f); } if (b.mine) { spawnCoins(f.pos.x, f.pos.y + 1, f.pos.z, b.mine, true); b.mine = 0; } b.sack = 0;
+  const b = f.b!; unmark(b); endTake(f); if (b.k === 'capling') { cloud(f.pos.x, f.pos.z, BEASTS.capling.reach * Math.max(1, f.o.size * .85)); dizzy(f); } if (b.mine) { spawnCoins(f.pos.x, f.pos.y + 1, f.pos.z, b.mine, true); b.mine = 0; } b.sack = 0;
   if (b.k === 'hollow' && isHost()) for (const i of b.kids || []) { const q = foes[i]; if (q && q.st !== 'dead') { q.st = 'dead'; q.t = 0; ev('po', q, [0, 0]); } } // what it called up goes with it
   if (b.part === 'lid' && isHost()) for (const o of foes) if (o !== f && o.b && o.b.gang === b.gang && o.b.part === 'sack' && o.st !== 'dead') ev('pn', o);
 }
@@ -169,7 +171,7 @@ export function heapTick(f: Foe, dt: number, p: Tgt | null): void { f.t += dt; i
 /** One of them in a fight: where it wants to go (a direction and a speed), and when it strikes. */
 export function beastFight(f: Foe, dt: number, p: Tgt, dx: number, dz: number, d: number, turn: (to: number, k: number) => void, ts: Tgt[]): [number, number, number] {
   const b = f.b!, B = BEASTS[b.k], to = Math.atan2(dx, dz), ux = dx / (d || 1), uz = dz / (d || 1), act = f.c.act, run = B.run * f.pers.spd; f.cd -= dt * (f.o.pace || 1);
-  if (b.k === 'stonewing') return stoneFight(f, dt, p, d, ux, uz, turn, ts); if (b.k === 'silkmaw') return queenFight(f, p, d, ux, uz, turn, ts); if (b.k === 'hollow') return hollowFight(f, dt, p, d, ux, uz, turn, ts);
+  if (TAKE[b.k]) return takeFight(f, p, d, ux, uz, turn, ts); if (b.k === 'stonewing') return stoneFight(f, dt, p, d, ux, uz, turn, ts); if (b.k === 'silkmaw') return queenFight(f, p, d, ux, uz, turn, ts); if (b.k === 'hollow') return hollowFight(f, dt, p, d, ux, uz, turn, ts);
   if (act && act.k.startsWith('b:')) {
     const id = act.k.slice(2), left = act.hitT - act.t;
     if (id === 'flop') { const gx = b.at.x - f.pos.x, gz = b.at.z - f.pos.z, g = Math.hypot(gx, gz); if (left > 0) turn(Math.atan2(gx, gz), 12); if (act.t < CROUCH || left <= 0 || g < .05) return [0, 0, 0]; const s = g / Math.max(dt, left); f.vel.x = gx / g * s; f.vel.z = gz / g * s; return [gx / g, gz / g, s]; }
@@ -258,6 +260,7 @@ export function beastPose(f: Foe, dt: number, moving: boolean, speed: number): v
     act.t += dt; if (!act.hit && act.k.startsWith('b:') && act.t >= act.hitT) { act.hit = true; act.onHit(); }
     if (c.act === act) { if (act.t >= act.dur) c.act = null; else if (act.k === 'hurt') hurt = 1 - act.t / act.dur; else { id = act.k.slice(2); at = act.t; const u = act.t / act.hitT; w = u < .85 ? ez(u / .85) : clamp((1 - u) / .15, 0, 1); h = u < .85 ? 0 : u < 1 ? (u - .85) / .15 : 1 - ez((act.t - act.hitT) / (act.dur - act.hitT) * 1.4 - .2); } }
   }
+  if (TAKE[b.k]) { const set = (k: string, x: number, y = 0, z = 0) => n[k].quaternion.copy(b.rest[k].q).multiply(Q.setFromEuler(E.set(x, y, z))); takePose(f, dt, moving, w, h, id, at, hurt, set); return; }
   if (b.mark && BEASTS[b.k].boss) { if (id !== 'slam' && id !== 'climb') unmark(b); else { const r = (id === 'slam' ? 2.1 : QUEEN.wide) * Math.max(1, f.o.size * .85); b.mark.scale.set(r, 1, r); } }
   else if (b.mark) { if (id !== 'flop' && id !== 'thrown') unmark(b); else { const r = BEASTS.puddlet.reach * Math.max(b.part === 'mini' ? .7 : 1, f.o.size * .85), k = .35 + .65 * Math.min(1, at / CROUCH); b.mark.scale.set(r * k, 1, r * k); } }
   const set = (k: string, x: number, y = 0, z = 0) => n[k].quaternion.copy(b.rest[k].q).multiply(Q.setFromEuler(E.set(x, y, z)));

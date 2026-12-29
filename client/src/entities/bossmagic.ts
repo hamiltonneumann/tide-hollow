@@ -14,13 +14,14 @@ import { AREA, inPeace } from '../area/state';
 import { sfx, sfxVol } from '../audio/sound';
 import { addPart, puff, spark, splash } from './critters';
 import { LAMP_COL } from './beastbody';
+import { clearTakes, heldBy, takeTick } from './takeapart';
 import { combat, ev, fighting, foes, hurtMe, isHost, myId, mySwinging, popText, send, visible, type Foe } from './combat';
 
 const PI = Math.PI, sin = Math.sin, cos = Math.cos, ang = (a: number) => Math.atan2(sin(a), cos(a)), hear = (x: number, z: number) => Math.max(.3, sfxVol(x, z));
 const glow = (c: string, o: number) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide });
 const say = (t: string) => { const m = game.me; if (m) popText(t, m.pos.x, m.pos.y + 2.4, m.pos.z, 'alert'); };
 /** Is a swing of yours reaching this spot? */
-const cutting = (x: number, z: number, reach: number): boolean => { const m = game.me!, dx = x - m.pos.x, dz = z - m.pos.z, d = Math.hypot(dx, dz); return mySwinging() && d < reach && (d < 1 || Math.abs(ang(Math.atan2(dx, dz) - m.yaw)) < 1.5); };
+export const cutting = (x: number, z: number, reach: number): boolean => { const m = game.me!, dx = x - m.pos.x, dz = z - m.pos.z, d = Math.hypot(dx, dz); return mySwinging() && d < reach && (d < 1 || Math.abs(ang(Math.atan2(dx, dz) - m.yaw)) < 1.5); };
 
 /* ---------- webs ---------- */
 interface Web { f: Foe; id: number; x: number; z: number; g: THREE.Object3D; t: number; sent: number }
@@ -71,12 +72,12 @@ function cocoon(): THREE.Object3D {
 }
 /** Seconds since getting out in which you can't be wrapped up again, or one web after another could hold you for good. */
 let loose = 0;
-export function wrapMe(f: Foe): void { const me = game.me; if (!me || combat.ME.wrap > 0 || loose > 0 || combat.ME.ko > 0 || combat.ME.guard || inPeace(me.pos.x, me.pos.z)) return; combat.ME.wrap = QUEEN.wrap; me.c.act = null; say('Wrapped up! Tap to wriggle free'); if (isHost()) ev('wr', f, [1], myId()); else send({ h: [f.i, 1, 1, 0, 0, 0, 'wrap'] }); }
+export function wrapMe(f: Foe): void { const me = game.me; if (!me || combat.ME.wrap > 0 || loose > 0 || combat.ME.ko > 0 || combat.ME.guard || inPeace(me.pos.x, me.pos.z)) return; combat.ME.wrap = QUEEN.wrap; me.c.act = null; say(f.b?.k === 'dustail' ? 'Grabbed! Tap to wriggle free' : f.b?.k === 'clatter' ? 'Can\'t see! Tap to shake it off' : 'Wrapped up! Tap to wriggle free'); if (isHost()) ev('wr', f, [1], myId()); else send({ h: [f.i, 1, 1, 0, 0, 0, 'wrap'] }); }
 /** A tap while you're wrapped up loosens it. */
 export function wriggle(): void { const ME = combat.ME, me = game.me; if (!(ME.wrap > 0) || !me) return; ME.wrap -= QUEEN.wriggle; me.yaw += (Math.random() - .5) * .5; sfx('swish', .5, 1.8); }
 /** Someone was wrapped up (on) or got out of it, on every screen. */
 export function wrapped(f: Foe, id: string, on: boolean): void {
-  const w = wraps.get(id); if (w) { scene.remove(w.g); wraps.delete(id); } if (on) { const g = cocoon(); scene.add(g); wraps.set(id, { t: QUEEN.wrap + .5, g, f, sent: 0 }); return; }
+  const w = wraps.get(id); if (w) { scene.remove(w.g); wraps.delete(id); } if (on) { const g = heldBy(f) || cocoon(); scene.add(g); wraps.set(id, { t: QUEEN.wrap + .5, g, f, sent: 0 }); return; }
   if (w) puff(w.g.position.x, w.g.position.z, '#ffffff', 12); if (id === myId() && combat.ME.wrap > 0) { combat.ME.wrap = 0; say('Free!'); }
 }
 function free(f: Foe, id: string): void { if (isHost()) ev('wr', f, [0], id); else send({ h: [f.i, 1, 0, 0, 0, 0, 'free:' + id] }); }
@@ -134,8 +135,8 @@ function barTick(): void {
   put(note, hol ? 'Weak to ' + LAMP.says[f.b!.lamp].slice(0, -1).toLowerCase() : f.b!.open > 0 ? 'Now! Hit her soft side' : ''); note.style.color = hol ? LAMP_COL[f.b!.lamp] : '';
 }
 
-export function bossTick(dt: number): void { barTick(); webTick(dt); shotTick(dt); wrapTick(dt); tideTick(dt); zapTick(dt); if (combat.ME.web > 0 && Math.random() < dt * 4 && game.me) addPart(game.me.pos.x, game.me.pos.y + .1, game.me.pos.z, 0, 1, 0, .3, 0xffffff, .8); }
+export function bossTick(dt: number): void { barTick(); webTick(dt); shotTick(dt); wrapTick(dt); tideTick(dt); zapTick(dt); takeTick(dt); if (combat.ME.web > 0 && Math.random() < dt * 4 && game.me) addPart(game.me.pos.x, game.me.pos.y + .1, game.me.pos.z, 0, 1, 0, .3, 0xffffff, .8); }
 export function clearBosses(): void {
   for (const w of webs) scene.remove(w.g); for (const s of shots) scene.remove(s.g); for (const w of wraps.values()) scene.remove(w.g); for (const t of tides) scene.remove(t.g); for (const q of zaps) { scene.remove(q.m); if (q.b) scene.remove(q.b); }
-  webs.length = shots.length = tides.length = zaps.length = 0; wraps.clear(); AREA.storm = false; view.big = null; bar?.classList.add('hide'); const ME = combat.ME; ME.web = ME.wrap = ME.wet = loose = 0;
+  webs.length = shots.length = tides.length = zaps.length = 0; wraps.clear(); clearTakes(); AREA.storm = false; view.big = null; bar?.classList.add('hide'); const ME = combat.ME; ME.web = ME.wrap = ME.wet = loose = 0;
 }
