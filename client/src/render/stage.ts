@@ -3,28 +3,44 @@
 import { PAINT } from '../core/look';
 import * as THREE from 'three';
 
-// Soft shadows: each dot on the screen blends the 3 x 3 patch of the shadow map around it, so an edge melts over about 7 cm with no
-// stair steps, and slides instead of ticking over from one square to the next as someone walks. Shadows are the most expensive
-// thing the ground and the grass do, so it looks at the middle and the corners first: where those 5 agree (nearly everywhere)
-// that's the answer, and only the edges pay for the other 4. three.js's own version always takes 16.
-{ const S = THREE.ShaderChunk as Record<string, string>, k = 'shadowmap_pars_fragment', a = S[k].indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )'), b = S[k].indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', a);
+// Soft shadows (hamilton, 2026-12-30): an edge melts away gently, and the higher up the thing that throws it, the wider it melts: about
+// 25 cm at your feet, nearly half a metre under a tree. Each dot on the screen looks at a round patch of the shadow map, at every tenth square
+// of it (those where x - 3y divides by 10, always the same ones, so an edge slides as someone walks and doesn't crawl), and at every
+// fifth close by, or the shadow of a thin pole falls apart into dashes. Shadows are the most expensive thing the ground and the grass
+// do, so it looks at 9 of them first: where those agree (nearly everywhere) that's the answer, and only the edges pay for the full 41.
+/** How wide the edges are, in squares of the shadow map (5 cm): near is for things close to the ground, far for things high up, and
+ *  from and to are how many metres up it goes from one to the other. slack: how steep the ground can be, seen from the sun, before it
+ *  shades itself. dark: how much of the patch has to be shaded for a full shadow; under 1, so thin things keep theirs. */
+const SOFT = { near: 5, far: 9.5, from: 2, to: 5, slack: 1.2, dark: .75 };
+{ const S = THREE.ShaderChunk as Record<string, string>, k = 'shadowmap_pars_fragment', a = S[k].indexOf('#elif defined( SHADOWMAP_TYPE_PCF_SOFT )'), b = S[k].indexOf('#elif defined( SHADOWMAP_TYPE_VSM )', a), f = (n: number) => n.toFixed(7);
   if (a > 0 && b > a) S[k] = S[k].slice(0, a) + `#elif defined( SHADOWMAP_TYPE_PCF_SOFT )
       vec2 texel = vec2( 1.0 ) / shadowMapSize;
-      vec2 at = shadowCoord.xy * shadowMapSize;
-      vec2 f = fract( at ) - 0.5;
-      vec2 uv = ( floor( at ) + 0.5 ) * texel;
-      #define SHADOW_AT( x, y ) texture2DCompare( shadowMap, uv + vec2( x, y ) * texel, shadowCoord.z )
-      float mid = SHADOW_AT( 0.0, 0.0 );
-      vec4 corner = vec4( SHADOW_AT( -1.0, -1.0 ), SHADOW_AT( 1.0, -1.0 ), SHADOW_AT( -1.0, 1.0 ), SHADOW_AT( 1.0, 1.0 ) );
-      float lit = mid + dot( corner, vec4( 1.0 ) );
-      if ( lit < 0.5 || lit > 4.5 ) shadow = mid;
+      vec2 at = shadowCoord.xy * shadowMapSize, home = floor( at ) + 0.5;
+      #define SHADOW_LIT( x, y, slack ) texture2DCompare( shadowMap, ( home + vec2( x, y ) ) * texel, shadowCoord.z - slack )
+      #define SHADOW_4( LOOK, x, y ) LOOK( x, y ) LOOK( -( y ), x ) LOOK( -( x ), -( y ) ) LOOK( y, -( x ) )
+      #define SHADOW_IN( x, y ) + SHADOW_LIT( x, y, ${f(SOFT.slack * .0469 / 89 * 2.24)} )
+      #define SHADOW_OUT( x, y ) + SHADOW_LIT( x, y, ${f(SOFT.slack * .0469 / 89 * 8.94)} )
+      float lit = SHADOW_LIT( 0.0, 0.0, 0.0 ) SHADOW_4( SHADOW_IN, 2.0, -1.0 ) SHADOW_4( SHADOW_OUT, 8.0, -4.0 );
+      if ( lit < 0.5 || lit > 8.5 ) shadow = step( 0.5, lit );
       else {
-        vec2 lo = 0.5 * ( 0.5 - f ) * ( 0.5 - f ), hi = 0.5 * ( 0.5 + f ) * ( 0.5 + f ), c = 1.0 - lo - hi;
-        shadow = mid * c.x * c.y + dot( corner, vec4( lo.x * lo.y, hi.x * lo.y, lo.x * hi.y, hi.x * hi.y ) )
-          + ( SHADOW_AT( -1.0, 0.0 ) * lo.x + SHADOW_AT( 1.0, 0.0 ) * hi.x ) * c.y
-          + ( SHADOW_AT( 0.0, -1.0 ) * lo.y + SHADOW_AT( 0.0, 1.0 ) * hi.y ) * c.x;
+        // from its own square to the nearest of those it looks at
+        float row = mod( floor( at.x ) - 3.0 * floor( at.y ), 10.0 );
+        home += row < 0.5 ? vec2( 0.0 ) : row < 1.5 ? vec2( -1.0, 0.0 ) : row < 2.5 ? vec2( 1.0, 1.0 ) : row < 3.5 ? vec2( 0.0, 1.0 ) : row < 4.5 ? vec2( -1.0, 1.0 ) : row < 5.5 ? vec2( 1.0, 2.0 ) : row < 6.5 ? vec2( 1.0, -1.0 ) : row < 7.5 ? vec2( 0.0, -1.0 ) : row < 8.5 ? vec2( -1.0, -1.0 ) : vec2( 1.0, 0.0 );
+        float near = 0.0, far = 0.0, nears = 0.0, fars = 0.0, gap = 0.0, up, r2, w; vec2 p, off = home - at;
+        #define SHADOW_NEAR( x, y ) p = off + vec2( x, y ); r2 = dot( p, p ); up = shadowCoord.z - ${f(SOFT.slack * .0469 / 89)} * sqrt( r2 ) - unpackRGBAToDepth( texture2D( shadowMap, ( home + vec2( x, y ) ) * texel ) ); w = max( 0.0, 1.0 - r2 / ${f(SOFT.near ** 2)} ); w *= w; nears += w; near += w * step( up, 0.0 );
+        #define SHADOW_BOTH( x, y ) SHADOW_NEAR( x, y ) w = max( 0.0, 1.0 - r2 / ${f(SOFT.far ** 2)} ); w *= w; fars += w; far += w * step( up, 0.0 ); gap += w * max( up, 0.0 );
+        SHADOW_BOTH( 0.0, 0.0 ) SHADOW_4( SHADOW_NEAR, 2.0, -1.0 ) SHADOW_4( SHADOW_NEAR, 5.0, 0.0 ) SHADOW_4( SHADOW_NEAR, 4.0, 3.0 )
+        SHADOW_4( SHADOW_BOTH, 3.0, 1.0 ) SHADOW_4( SHADOW_BOTH, 4.0, -2.0 ) SHADOW_4( SHADOW_BOTH, 6.0, 2.0 ) SHADOW_4( SHADOW_BOTH, 5.0, 5.0 ) SHADOW_4( SHADOW_BOTH, 7.0, -1.0 )
+        SHADOW_4( SHADOW_BOTH, 8.0, -4.0 ) SHADOW_4( SHADOW_BOTH, 9.0, 3.0 )
+        gap = 89.0 * gap / max( fars - far, 0.001 );
+        shadow = 1.0 - smoothstep( 0.05, ${f(SOFT.dark)}, 1.0 - mix( near / nears, far / fars, smoothstep( ${f(SOFT.from)}, ${f(SOFT.to)}, gap ) ) );
       }
-      #undef SHADOW_AT
+      #undef SHADOW_BOTH
+      #undef SHADOW_NEAR
+      #undef SHADOW_OUT
+      #undef SHADOW_IN
+      #undef SHADOW_4
+      #undef SHADOW_LIT
     ` + S[k].slice(b); }
 
 /** How strong the grade is (hamilton picked this one of three, 2026-12-29): colour, S-curve (deeper darks, brighter brights), brightness, and how far the darks are lifted. */
