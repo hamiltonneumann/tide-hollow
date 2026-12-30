@@ -51,7 +51,7 @@ export function decodeBinary(data: ArrayBuffer): BinaryPacket | null {
 /** JSON message types the server sends. */
 export type ServerMessageType =
   | 'welcome' | 'error' | 'join' | 'leave' | 'host' | 'kicked'
-  | 'drop' | 'drop_no' | 'pick' | 'sign' | 'look' | 'chat' | 'lv' | 'mail'
+  | 'drop' | 'drop_no' | 'pick' | 'give' | 'gave' | 'sign' | 'look' | 'chat' | 'lv' | 'mail'
   | 'thomas' | 'thsay' | 'island_name' | 'owner' | 'member' | 'civic'
   | 'ground' | 'path' | 'tree' | 'fence' | 'notes' | 'note_no' | 'flag'
   | 'townhall' | 'hall' | 'house_no' | 'follow';

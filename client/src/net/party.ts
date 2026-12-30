@@ -10,7 +10,7 @@ import { randomApp } from '../entities/appearance';
 import { buildChar, startAct, setHeld, animChar } from '../entities/character';
 import { dockW, DOCK_L, isSwim, near, groundY } from '../world/terrain';
 import { scene } from '../render/scene';
-import { removeDrop } from '../ui/inventory';
+import { dropName, removeDrop } from '../ui/inventory';
 import { hallBot } from '../town/meeting';
 import { baseY, resolve } from '../entities/player';
 import { FRIENDS, islandName } from '../world/names';
@@ -19,7 +19,6 @@ import { spFree, renderTraitDot } from '../ui/traits';
 import { rewardsNew } from '../ui/rewards';
 import { DB } from '../save/db';
 import { spawnPt, polar, walkable } from '../world/grid';
-import { INAME } from '../ui/icons';
 import type { Member } from '../core/types';
 import { dropChar, slimChar } from '../entities/slim';
 
@@ -49,7 +48,7 @@ export function renderMyBars(){const P=game.P,hpMax=P.hpMax||HP_BASE,real=Math.m
 export function renderHUD(){const seen=new Set([...document.querySelectorAll<HTMLElement>('#hud .pb')].map(e=>e.dataset.id));
  $('#hud').innerHTML=[...game.party].sort((a,b)=>(b.you?1:0)-(a.you?1:0)).map(p=>{const a=p.you?game.P.app:p.app,lv=p.you?game.P.level:p.level,xp=Math.max(0,Math.min(100,p.you?game.P.xp/need(game.P.level)*100:p.xp)),hpMax=p.you?(game.P.hpMax||HP_BASE):(p.hpMax||HP_BASE),hp=Math.max(0,Math.min(hpMax,p.you?(game.P.hp??hpMax):(p.hp??hpMax)));
   if(!p.you)return`<div class="pb mini ${a&&a.plate?'gold ':''}${seen.has(p.id)?'seen':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.name)}: open passport"><div class="av pic"><img alt="" src="${headPic(a)}"></div><div class="pn"><span>${esc(p.name)}</span></div></div>`;
-  return`<div class="mecol"><div class="pb ${p.you?'me':''} ${a.plate?'gold':''} ${seen.has(p.id)?'seen':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.you?(game.P.username||'You'):p.name)}: open passport"><div class="av pic"><img alt="" src="${headPic(a)}"></div>${p.you&&((game.P.wNew&&game.P.wNew.length)||spFree()>0||rewardsNew())?'<i class="nb"></i>':''}<div class="pi"><div class="pn"><span class="nm">${esc(p.you?(game.P.username||'You'):p.name)}</span><span class="lv">Lv ${shownLv(lv)}</span></div><div class="bar hp"><b style="width:${(hp/hpMax*100).toFixed(1)}%"></b><i>${hp}/${hpMax}</i></div><div class="bar"><b style="width:${xp.toFixed(1)}%"></b></div></div></div><div class="money" aria-label="${(game.P.coins||0)} coins">${COIN_SVG}<span>${(game.P.coins||0).toLocaleString()}</span></div></div>`}).join('');
+  return`<div class="mecol"><div class="pb ${p.you?'me':''} ${a.plate?'gold':''} ${seen.has(p.id)?'seen':''}" data-id="${esc(p.id)}" role="button" tabindex="0" aria-label="${esc(p.you?(game.P.username||'You'):p.name)}: open passport"><div class="av pic"><img alt="" src="${headPic(a)}"></div>${p.you&&((game.P.wNew&&game.P.wNew.length)||spFree()>0||rewardsNew())?'<i class="nb"></i>':''}<div class="pi"><div class="pn"><span class="nm">${esc(p.you?(game.P.username||'You'):p.name)}</span><span class="lv">Lv ${shownLv(lv)}</span></div><div class="bar hp"><b style="width:${(hp/hpMax*100).toFixed(1)}%"></b><i>${hp}/${hpMax}</i></div><div class="bar"><b style="width:${xp.toFixed(1)}%"></b></div></div></div><button type="button" class="money" aria-label="${(game.P.coins||0)} coins: give or drop some">${COIN_SVG}<span>${(game.P.coins||0).toLocaleString()}</span></button></div>`}).join('');
  const fc=$('#fCount');if(fc)fc.textContent=game.party.length+' of 4';renderPassDot();renderTraitDot();if(performance.now()-HEALFX.t<1300)renderMyBars()}
 export function addBot(name?: string,app?: any,host?: boolean){if(game.party.length>=4){toast('This island is full (4 of 4)');return}
  const r=Math.random;const b: any={id:uid(),name:name||pick(r,FRIENDS.filter(n=>!game.party.some(p=>p.name===n))),home:islandName(r),app:app||randomApp(),level:1+Math.floor(r()*12),xp:r()*90,joined:Date.now()};
@@ -58,7 +57,7 @@ export function addBot(name?: string,app?: any,host?: boolean){if(game.party.len
 export function removeBot(id: string){const i=game.party.findIndex(p=>p.id===id);if(i<0)return;const was=hostOf();const b=game.party[i];game.party.splice(i,1);
  const bi=game.bots.indexOf(b);if(bi>=0){dropChar(b.c);game.bots.splice(bi,1)}DB.session(game.island!.code,'leave',b.name!);toast(b.name+' sailed home');
  const nh=hostOf();if(was!==nh&&nh){DB.session(game.island!.code,'host_key',nh.you?game.P.username:nh.name!)}renderHUD()}
-export function botGrab(b: Member,d: any){if(!game.drops.includes(d))return;b.c.act=null;startAct(b.c,'whack',()=>{});removeDrop(d.id);if(d.k!=='map')setHeld(b.c,d.k);toast(b.name+' picked up '+(d.mine?'your ':'the ')+INAME[d.k].toLowerCase())}
+export function botGrab(b: Member,d: any){if(!game.drops.includes(d))return;b.c.act=null;startAct(b.c,'whack',()=>{});removeDrop(d.id);if(d.k!=='map'&&d.k!=='coins')setHeld(b.c,d.k);toast(b.name+' picked up '+(d.mine?'your ':'the ')+dropName(d))}
 export function updateBots(dt: number){for(const b of game.bots){let moving=false;
  if(game.hall&&game.hall.phase==='meet'&&hallBot(b,dt))continue;/* everyone at the meeting sits, on every screen */
  if(b.net){const age=Math.min(.35,(performance.now()-b.t0)/1000),px=b.tx+b.vx*age,pz=b.tz+b.vz*age;// predict ahead from last velocity
