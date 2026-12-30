@@ -35,6 +35,9 @@ import { roomSpot } from './shoproom';
 import { GATES, frontOf, hasDoor, haze, lockMesh } from './ways';
 
 export const live = new Map<string, Live>();
+/** Those that do something: people, doors, chests, and what has a door, a lock or a moving part. The other thousands only stand there, so nothing asks them every frame. */
+let doers: Live[] | null = null;
+export const doing = (): Live[] => doers ||= [...live.values()].filter(L => L.kind !== 'obj' || L.way || L.tick || L.lock);
 export const npcs: LiveNpc[] = [];
 /** Trees use the island's own meshes, numbered by kind. */
 const TREES: Record<string, any> = { oak: OAK, beech: BEECH, pine: PINE, birch: BIRCH, cherry: CHERRY };
@@ -183,14 +186,14 @@ export function syncArea(): void {
     for (const d of list) {
       const sig = JSON.stringify(d), old = live.get(d.i); want.add(d.i);
       if (old && old.sig === sig) continue;
-      if (old) { old.gone(); live.delete(d.i); }
+      if (old) { old.gone(); live.delete(d.i); doers = null; }
       const L = make(d); if (!L) continue;
-      L.sig = sig; L.seat(); live.set(d.i, L);
+      L.sig = sig; L.seat(); live.set(d.i, L); doers = null;
     }
   };
   each(doc.objs.filter(o => cat[o.k] && cat[o.k].how !== 'bush'), o => makeObj(o, cat[o.k]));
   each(AREA.id || AREA.test ? [...doc.npcs, ...salIn(doc.name)] : doc.npcs, makeNpc); /* Sal is nobody the maker can edit */ each(doc.doors, makeDoor); each(doc.chests, makeChest); each(doc.zones, makeZone);
-  for (const [id, L] of live) if (!want.has(id)) { L.gone(); live.delete(id); }
+  for (const [id, L] of live) if (!want.has(id)) { L.gone(); live.delete(id); doers = null; }
   const bk = JSON.stringify(doc.objs.filter(o => o.k === 'bush')); if (bk !== bushKey) { bushKey = bk; plantBushes(); }
   const fk = JSON.stringify(doc.fence); if (fk !== fenceKey) { fenceKey = fk; game.fenceMap = new Map(Object.entries(doc.fence)); renderFence(); }
   game.mapV++;
@@ -290,7 +293,7 @@ export function repaint(): void { areaGrid(); gPaint(); game.mapV++; }
 
 /** Everything, from scratch: called by buildIsland once it has cleared the last place away. */
 export function buildArea(): void {
-  const doc = AREA.doc!; live.forEach(L => { if (L.kind === 'npc') L.gone(); }); live.clear(); npcs.length = 0; clearBatches(); AREA.decks = []; bushKey = fenceKey = '?'; lake = rim = null;
+  const doc = AREA.doc!; live.forEach(L => { if (L.kind === 'npc') L.gone(); }); live.clear(); doers = null; npcs.length = 0; clearBatches(); AREA.decks = []; bushKey = fenceKey = '?'; lake = rim = null;
   game.seatSpots = game.seatSpots.filter(p => p.room.parent && p.room.parent !== islandG);
   unpackHeights(doc.h, AREA.h); unpackKinds(doc.g, AREA.g); unpackWater(doc.w, AREA.w);
   game.S = { a: 0, b: 0, c: 0 }; setDockPose(null); game.dockG = null; water.visible = doc.sea; settleLakes();
@@ -298,4 +301,4 @@ export function buildArea(): void {
   floraReset(1); syncArea();
 }
 /** Leaving for an island: the people go (buildIsland clears the rest). */
-export function clearArea(): void { for (const n of [...npcs]) n.gone(); live.clear(); clearBatches(); AREA.decks = []; AREA.on = false; AREA.doc = null; AREA.id = ''; AREA.test = false; game.seatSpots = game.seatSpots.filter(p => p.room.parent && p.room.parent !== islandG); }
+export function clearArea(): void { for (const n of [...npcs]) n.gone(); live.clear(); doers = null; clearBatches(); AREA.decks = []; AREA.on = false; AREA.doc = null; AREA.id = ''; AREA.test = false; game.seatSpots = game.seatSpots.filter(p => p.room.parent && p.room.parent !== islandG); }

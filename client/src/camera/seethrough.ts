@@ -16,7 +16,7 @@ import { AREA, type Live } from '../area/state';
 import { live } from '../area/build';
 import { view } from './view';
 import { talkingTo } from './talkcam';
-import { body, gridOf, meets, type SightGrid } from './sightgrid';
+import { ahead, body, gridBits, gridOf, meets, workAhead, type SightGrid } from './sightgrid';
 
 /** How much of a thing is left once it's out of the way, and how many seconds that takes: for what hides you, and for its neighbours and coming back. */
 const LO = .28, TIME = .65, SOFT = 1.1;
@@ -53,6 +53,7 @@ interface Fade { k: number; /** how far it's going: 0 is solid, 1 all the way */
 const fades = new Map<THREE.Object3D, Fade>();
 /** Is it fading, or faded? Then it's drawn by itself, not in a batch with others like it (area/play.ts). */
 export const isFading = (g: THREE.Object3D): boolean => fades.has(g);
+export const fadingNow = (): Iterable<THREE.Object3D> => fades.keys();
 /** What a piece of something is made of when it isn't fading. */
 export const solidOf = (g: THREE.Object3D, o: THREE.Mesh): THREE.Material | THREE.Material[] => fades.get(g)?.parts.find(p => p.o === o)?.m0 ?? o.material;
 function begin(g: THREE.Object3D): Fade {
@@ -93,6 +94,19 @@ function hides(g: THREE.Object3D, C: THREE.Vector3, spots: THREE.Vector3[], need
     spots.forEach((p, i) => { if (!(cut & 1 << i) && meets(s!, A, B.copy(p).applyMatrix4(INV))) { cut |= 1 << i; n++; } });
   });
   return n >= need;
+}
+const met = new WeakSet<THREE.Object3D>(); let peek = 0;
+/** The shapes of what you're coming up to, before they're needed. */
+function* shapesOf(g: THREE.Object3D): Generator<void, void> {
+  const list: THREE.BufferGeometry[] = []; g.traverse((o: any) => { if (!o.isMesh || o.userData.isOl || [o.material].flat()[0].isShaderMaterial) return; const geo = o.geometry; if (!geo.boundingSphere) geo.computeBoundingSphere(); if (geo.boundingSphere.radius >= .3) list.push(geo); });
+  for (const geo of list) if (!grids.has(geo)) { const w = gridBits(geo); for (;;) { const r = w.next(); if (r.done) { if (!grids.has(geo)) grids.set(geo, r.value); break; } yield; } yield; }
+}
+function lookAhead(): void {
+  const p = game.me!.pos, list: [number, THREE.Object3D][] = [], add = (g: THREE.Object3D | null | undefined, x: number, z: number, r: number) => { if (!g || met.has(g)) return; const d = Math.hypot(x - p.x, z - p.z) - r; if (d < 24) list.push([d, g]); };
+  for (const t of game.trees) add(t.g, t.x, t.z, 2);
+  if (AREA.on) { for (const L of live.values()) if (L.kind !== 'npc' && L.kind !== 'zone' && !L.tree && L.wide != null && !STAYS.has(L.k!)) add(L.g, L.x, L.z, L.wide); }
+  else { for (const h of allHomes()) add(h.g, h.x, h.z, 4); if (game.townhall) add(game.townhall.g, game.townhall.x, game.townhall.z, 6); }
+  for (const [, g] of list.sort((a, b) => a[0] - b[0])) { met.add(g); ahead(shapesOf(g), true); }
 }
 const DOWN = [new THREE.Vector3()];
 /** Is there some of it right under these feet? */
@@ -140,6 +154,7 @@ function near(L: Live, C: THREE.Vector3, p: THREE.Vector3): boolean {
 export function updateFade(dt: number): void {
   dt = Math.min(.1, dt || .016); const me = game.me, on = !!me && game.mode === 'play';
   if ((next -= dt) <= 0 || !on) { next = .08; look(); for (const [g, k] of want) { let f = fades.get(g); if (!f) fades.set(g, f = begin(g)); f.to = k; f.rest = .2; } if (on && AREA.on) for (const [g, f] of fades) f.from.value = under(g, me.pos) ? me.pos.y + .25 : -1e9; }
+  if (on && (peek -= dt) <= 0) { peek = .5; lookAhead(); } workAhead();
   if (on) { SIGHT.uEye.value.copy(stage.cam.position); const p = talkingTo() || me.pos; SIGHT.uMe.value.set(p.x, p.y + .8, p.z); } SIGHT.uSeeOn.value = on && !game.indoor ? 1 : 0;
   for (const [g, f] of fades) {
     if (!want.has(g) && (f.rest -= dt) <= 0) f.to = 0; // a moment's patience, so running past a row of posts doesn't flicker

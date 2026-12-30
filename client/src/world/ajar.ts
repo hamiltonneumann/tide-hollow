@@ -11,10 +11,11 @@ import { inFront } from '../core/plot';
 import { scene } from '../render/scene';
 import { nightMat } from '../render/night';
 import { AREA } from '../area/state';
-import { live } from '../area/build';
+import { doing } from '../area/build';
 import { isOpen } from '../area/keyring';
 import { isShop } from '../area/indoors';
-import { solidOf } from '../camera/seethrough';
+import { holdPrograms, solidOf } from '../camera/seethrough';
+import { extras } from '../render/extras';
 import { allHomes } from '../town/roles';
 import { vacantHome } from './houses';
 
@@ -70,15 +71,27 @@ export function buildAjar(g: THREE.Object3D): Rig | null {
   });
   rig.matrixAutoUpdate = false; return { rig, room, hinges, knobs };
 }
-function drop(a: Ajar): void { scene.remove(a.rig); doors.delete(a.g); for (const o of a.knobs) o.visible = true; a.room.geometry.dispose(); (a.room.material as THREE.Material).dispose(); if (!doors.size) { for (const c of copies.values()) c.dispose(); copies.clear(); } }
+function drop(a: Ajar): void { scene.remove(a.rig); doors.delete(a.g); a.rig.traverse(o => { if ((o as THREE.Mesh).isMesh) for (const m of [(o as THREE.Mesh).material].flat()) holdPrograms(m); }); /* or the next door you walk up to stops the game while they're made again */ for (const o of a.knobs) o.visible = true; a.room.geometry.dispose(); (a.room.material as THREE.Material).dispose(); if (!doors.size) { for (const c of copies.values()) c.dispose(); copies.clear(); } }
 
+/** One door of each kind there is here, for warm.ts. */
+const seen = new Set<string>();
+extras.push(() => {
+  const list: THREE.Object3D[] = [], was = new Set(copies.keys()), rooms: THREE.Mesh[] = [];
+  const add = (k: string, g: THREE.Object3D) => { if (seen.has(k)) return; seen.add(k); const b = buildAjar(g); if (!b) return; rooms.push(b.room); list.push(b.rig); b.rig.traverse(o => { o.frustumCulled = false; }); };
+  if (AREA.on) { for (const L of doing()) if (L.way && !L.way.gate && (L.way.o.to || isShop(L.way.o))) add(L.k!, L.g); }
+  else { for (const h of allHomes()) add('home' + (h as any).look, h.g); if (game.townhall) add('hall', game.townhall.g); }
+  return { list, done: () => {
+    for (const r of rooms) { holdPrograms(r.material as THREE.Material); r.geometry.dispose(); (r.material as THREE.Material).dispose(); }
+    for (const [m, c] of copies) if (!was.has(m)) { holdPrograms(c); if (!doors.size) { c.dispose(); copies.delete(m); } }
+  } };
+});
 /** Every building you could go into that you're near the front of, and how far you are from its door. */
 function ways(): Map<THREE.Object3D, number> {
   const out = new Map<THREE.Object3D, number>(), me = game.me; if (!me || game.indoor || game.mode !== 'play') return out;
   const add = (g: THREE.Object3D, x: number, z: number) => { // x, z: the spot before its door
     const d = Math.hypot(x - me.pos.x, z - me.pos.z), u = x - g.position.x, v = z - g.position.z; if (d < FAR && (me.pos.x - g.position.x) * u + (me.pos.z - g.position.z) * v > Math.hypot(u, v)) out.set(g, d);
   };
-  if (AREA.on) { for (const L of live.values()) if (L.way && !L.way.gate && (L.way.o.to || isShop(L.way.o)) && isOpen(L.way.o)) add(L.g, L.way.x, L.way.z); return out; }
+  if (AREA.on) { for (const L of doing()) if (L.way && !L.way.gate && (L.way.o.to || isShop(L.way.o)) && isOpen(L.way.o)) add(L.g, L.way.x, L.way.z); return out; }
   const gone = new Set(Object.keys(game.houses).filter(vacantHome).map(id => game.houses[id]));
   for (const h of allHomes()) if (!gone.has(h)) { const p = inFront(h, 2.1); add(h.g, p.x, p.z); }
   if (game.townhall) { const p = inFront(game.townhall, 2.7); add(game.townhall.g, p.x, p.z); } return out;

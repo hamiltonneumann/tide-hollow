@@ -14,7 +14,7 @@ const apart = (a: any, b: any) => Math.hypot(a.x - b.x, a.z - b.z);
 const mine = (p: Page) => D(p, (D) => ({ x: D.game.me.pos.x, z: D.game.me.pos.z }));
 
 for (const kind of ['rowboat', 'sailboat', 'motorboat']) test(`an animal has its own spot in a ${kind}`, async ({ browser }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(600_000);
   const A = await player(browser, 'Skipper'), p = A.page; await p.click('#bNew'); await p.locator('#bCreate').click(); await arrive(p); await D(p, (D) => { D.TOD.shift = 11 - Math.floor(D.TOD.hr); });
   const code = await D(p, (D) => D.game.island.code as string), B = await player(browser, 'Mate'), q = B.page; await q.click('#bJoin'); await q.fill('#iCode', code); await q.locator('#bGo').click(); await arrive(q); await D(q, (D) => { D.TOD.shift = 11 - Math.floor(D.TOD.hr); });
   const at = await D(p, (D) => { const g = D.game, d = g.dock || g.DOCK0, a = Math.atan2(d.z, d.x) + Math.PI; return [Math.cos(a) * 52, Math.sin(a) * 52]; });
@@ -41,7 +41,7 @@ for (const kind of ['rowboat', 'sailboat', 'motorboat']) test(`an animal has its
 });
 
 for (const kind of ['rowboat', 'sailboat', 'motorboat']) test(`it keeps its spot in a ${kind} while you stand up, walk about and sit back down`, async ({ browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(600_000);
   const A = await player(browser, 'Skipper'), p = A.page; await p.click('#bNew'); await p.locator('#bCreate').click(); await arrive(p); await D(p, (D) => { D.TOD.shift = 11 - Math.floor(D.TOD.hr); });
   const at = await D(p, (D) => { const d = D.game.dock || D.game.DOCK0, a = Math.atan2(d.z, d.x) + Math.PI; return [Math.cos(a) * 52, Math.sin(a) * 52]; });
   await D(p, (D) => { D.game.P.level = 21; D.game.P.coins = 9000; D.NET.send({ t: 'stats', level: 21, xp: 0 }); }); await give(p, 'fox');

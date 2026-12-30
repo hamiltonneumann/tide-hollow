@@ -42,7 +42,7 @@ let strength = 0;
 /** How bright the lamps are, 0 to 1. */
 export function lampStrength(k: number): void { strength = k; }
 /** Only the world has lamps in it: portraits and menus are drawn with the same materials. */
-export function lampsIn(scene: THREE.Scene): void { scene.onBeforeRender = () => { at.w = strength; }; scene.onAfterRender = () => { at.w = 0; }; }
+export function lampsIn(scene: THREE.Scene): void { const was = scene.onBeforeRender, after = scene.onAfterRender; scene.onBeforeRender = (...a) => { was.apply(scene, a); at.w = strength; }; scene.onAfterRender = (...a) => { at.w = 0; after.apply(scene, a); }; } // others look in here too (area/batch.ts), and any of them can be first
 
 /** Paints these lamps, with the picture's middle at x, z. */
 export function paintLamps(glows: Glow[], x: number, z: number): void {

@@ -4,6 +4,7 @@
 import { game } from '../core/state';
 import { $ } from '../core/util';
 import { AREA } from '../area/state';
+import { beforeLift } from './loading';
 import { combat } from '../entities/combat';
 import { headPic } from './customizer';
 
@@ -25,7 +26,9 @@ const FACES = ['dizzy', 'oops', 'meh', 'sleep'];
 
 interface Badge { b: HTMLElement; t: HTMLElement; /** the most seconds it had left, which is a full ring */ top: number; shown: string }
 const badges = new Map<Key, Badge>();
-let row: HTMLElement | null = null, warm = 0, warmAt = 0;
+let row: HTMLElement | null = null, warm = 0;
+// the faces are drawn ahead of time, behind the loading screen of the first world you go to, so neither the walk nor the first blow of a fight stutters
+beforeLift(() => { if (AREA.on && game.P.app) while (warm < FACES.length) headPic(game.P.app, FACES[warm++]); });
 
 function badge(e: Effect, left: number): void {
   let q = badges.get(e.k);
@@ -48,6 +51,4 @@ export function statusTick(): void {
   }
   const bad = now.find(e => e.k !== 'feast');
   if (bad) makeFace(bad.face, bad.c); else if (on && ME.stun > 0) makeFace('oops', '#ff9fb0'); else if (on && ME.tired) makeFace('sleep', '#c3cbe0'); else if (now.length) makeFace(now[0].face, now[0].c); else makeFace('n', '');
-  // the faces are drawn ahead of time, one now and then, so the first blow of a fight doesn't stutter
-  if (on && AREA.on && warm < FACES.length && game.T > warmAt) { warmAt = game.T + 2; headPic(game.P.app, FACES[warm++]); }
 }
