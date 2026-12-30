@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { scene, sun } from '../render/scene';
 import { extras } from '../render/extras';
 import { live } from './build';
+import { ballCovered, cover, covering } from './cover';
 import type { Live } from './state';
 
 interface Part { key: string; geo: THREE.BufferGeometry; mat: THREE.Material; cast: boolean; take: boolean; m: THREE.Matrix4; /** the ball it fits in */ at: THREE.Sphere }
@@ -61,11 +62,11 @@ const EYE = new THREE.Frustum(), PV = new THREE.Matrix4(), both: number[] = [], 
 /** Just before a picture is drawn: only what's in it goes to the graphics chip, and only what's in the sun's square of ground (render/stage.ts)
  *  goes into the shadows. What's in both comes first, so each of the two draws a run from the start, with as few extra as can be. */
 function pickOut(cam: THREE.Camera): void {
-  if (!batches.size) return;
-  EYE.setFromProjectionMatrix(PV.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); sun.shadow.updateMatrices(sun); const box = sun.shadow.getFrustum() as unknown as THREE.Frustum;
+  if (!batches.size) return void cover(cam);
+  EYE.setFromProjectionMatrix(PV.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); sun.shadow.updateMatrices(sun); const box = sun.shadow.getFrustum() as unknown as THREE.Frustum; cover(cam);
   for (const b of batches.values()) {
     if (!b.parts.length) continue; both.length = far.length = side.length = 0;
-    b.parts.forEach((p, i) => { const see = EYE.intersectsSphere(p.at), dark = p.cast && box.intersectsSphere(p.at); if (see) (dark ? both : far).push(i); else if (dark) side.push(i); });
+    b.parts.forEach((p, i) => { const see = EYE.intersectsSphere(p.at) && !(covering && ballCovered(p.at)), dark = p.cast && box.intersectsSphere(p.at); if (see) (dark ? both : far).push(i); else if (dark) side.push(i); });
     const n = both.length, all = n + far.length + side.length, near = far.length < side.length; b.seen = near ? n + far.length : far.length ? all : n; b.shade = near ? (side.length ? all : n) : n + side.length;
     b.mesh.visible = all > 0; b.mesh.count = b.shade; let same = b.sent === all && all > 0, i = 0; const to = b.mesh.instanceMatrix.array as unknown as number[];
     for (const list of near ? [both, far, side] : [both, side, far]) for (const j of list) { if (!same || b.order[i] !== j) { if (same) same = false; b.order[i] = j; b.parts[j].m.toArray(to, i * 16); } i++; }
