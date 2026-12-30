@@ -98,6 +98,6 @@ export function updateTOD(){const hr=hostMinutes()/60;
  if(txt!==TOD.last){TOD.last=txt;$('#ckT').textContent=txt.slice(0,-3);$('#ckA').textContent=txt.slice(-2);
   const tzo=NET.on&&NET.tzo!=null?NET.tzo:-new Date().getTimezoneOffset(),dd=new Date(Date.now()+(tzo+TOD.shift*60)*60000);// the host's calendar date
   $('#ckD').textContent=dd.toLocaleDateString('en-US',{month:'long',day:'numeric',timeZone:'UTC'});$('#ckW').textContent=dd.toLocaleDateString('en-US',{weekday:'short',timeZone:'UTC'})+'.'}}
-export function sunDir(){const hr=TOD.hr||12;if(TOD.n>.5)return[-14,30,10];const a=clamp((hr-6)/12,0,1)*Math.PI;const x=Math.cos(a)*24,r=sunTurn();return[x*Math.cos(r)-12*Math.sin(r),Math.max(14,6+Math.sin(a)*26),x*Math.sin(r)+12*Math.cos(r)]}
+export function sunDir(){const hr=Math.round((TOD.hr||12)*120)/120;/* it moves on every half minute: creeping all the time, it would make the edges of shadows boil */if(TOD.n>.5)return[-14,30,10];const a=clamp((hr-6)/12,0,1)*Math.PI;const x=Math.cos(a)*24,r=sunTurn();return[x*Math.cos(r)-12*Math.sin(r),Math.max(14,6+Math.sin(a)*26),x*Math.sin(r)+12*Math.cos(r)]}
 // Testing: [ and ] move the island clock back or forward an hour on this screen only
 addEventListener('keydown',e=>{if((e.target as HTMLElement).tagName==='INPUT'||(e.target as HTMLElement).tagName==='TEXTAREA'||view.maker)return;if(e.code==='BracketLeft')TOD.shift--;if(e.code==='BracketRight')TOD.shift++;if(e.code==='BracketLeft'||e.code==='BracketRight')toast('Island time: '+(updateTOD(),TOD.last))});
