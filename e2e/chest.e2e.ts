@@ -35,8 +35,8 @@ test('your house: a bed to lie on and a chest for twelve things', async ({ brows
   await D(page, (D) => { D.game.P.chest = D.game.P.chest.map(() => ({ k: 'camera' })); D.game.P.inv[0] = 'dagger'; }); await page.locator('#chBag .slot.full').first().click(); await expect(say).toHaveText('The chest is full'); await shot(page, 'full');
   await D(page, (D) => { D.game.P.inv = D.game.P.inv.map(() => 'dagger'); }); await page.locator('[data-out="5"]').click(); await expect(say).toHaveText('You have no room for it');
   // building things belong outside
-  await D(page, (D) => { D.game.P.chest = D.game.P.chest.map(() => null); D.game.P.inv[0] = 'path'; });
-  await box.locator('[data-close]').click(); await at(-1.2, -3.3, 'open your chest'); await page.keyboard.press('KeyE'); await page.locator('[data-in="0"]').click(); await expect(say).toContainText('belongs outside'); expect(await D(page, (D) => D.game.P.inv[0])).toBe('path'); await box.locator('[data-close]').click();
+  await D(page, (D) => { D.game.P.chest = D.game.P.chest.map(() => null); D.game.P.inv[0] = 'pbuild'; });
+  await box.locator('[data-close]').click(); await at(-1.2, -3.3, 'open your chest'); await page.keyboard.press('KeyE'); await page.locator('[data-in="0"]').click(); await expect(say).toContainText('belongs outside'); expect(await D(page, (D) => D.game.P.inv[0])).toBe('pbuild'); await box.locator('[data-close]').click();
   // and there's a bed
   await at(-2.1, -2.5, 'lie down'); await page.keyboard.press('KeyE'); await expect(act).toContainText('get up'); await page.waitForTimeout(2500); await shot(page, 'bed'); expect(errors).toEqual([]);
 });

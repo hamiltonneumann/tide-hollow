@@ -15,7 +15,7 @@ import { tidyRunes } from '../core/runes';
 import { classOf } from '../core/classes';
 import { game } from '../core/state';
 import type { Profile } from '../core/types';
-import { taughtHere } from '../core/sam';
+import { endTest, oneKit } from '../core/onekit';
 import { ROOM } from '../world/terrain';
 import { store } from './store';
 import { uid } from '../core/util';
@@ -64,9 +64,14 @@ export function giveSword(){const P=game.P,cl=classOf(P.cls);if(P.gotSword)retur
 giveSword();
 if(!game.P.inv.includes('fruit'))game.P.fruit=0;
 game.P.shot=[...game.P.inv,...(game.P.packInv||[])].includes(ARROWS)?tidyShot(game.P.shot):0;
-if(game.P.samWas===undefined){game.P.samWas=!!game.P.samPal;game.P.samPal=game.P.samWas&&taughtHere(game.P);store.set('th_player',game.P)}/* Sam's lessons went per island */
 game.P.fish=tidyBasket(game.P.fish);game.P.finds=tidyFinds(game.P.finds);game.P.wear=tidyWear(game.P.wear);game.P.rune=tidyRunes(game.P.rune);if(game.P.chest)game.P.chest=tidyChest(game.P.chest,isItem);
 game.P.life=startLife(game.P.life,game.P,game.P.kits,game.P.kitCode);/* lifetime totals: never part of an island's kit */game.P.won=tidyWon(game.P.won);game.P.stripes=tidyStripes(game.P.stripes);game.P.boarded=tidyStalls(game.P.boarded);if(game.P.home)game.P.home=tidyHome(game.P.home);/* nor what the bank gave for them */
+/* one kit for all your islands (hamilton 2026-12-30): everything you had on each is put together, once. The old kits are kept aside in case something's missed */
+let moved=0;
+/** Says, once, that things from other islands went into the chest. */
+export function toldMoved(say: (n: number)=>void){if(moved)say(moved);moved=0}
+if(!game.P.oneKit){if(game.P.kitCode||Object.keys(game.P.kits||{}).length){store.trySet('th_kits_old',game.P);const{extra,...all}=oneKit(game.P);moved=extra;Object.assign(game.P,all);while(game.P.inv.length<INV_ALL)game.P.inv.push(null);game.P.inv=game.P.inv.slice(0,INV_ALL).map(k=>k&&isItem(k)?k:null);game.P.chest=tidyChest(game.P.chest,isItem)}game.P.oneKit=true;store.set('th_player',game.P)}
+endTest(game.P,INV_ALL);
 if(game.P.app)game.P.app.pack=game.P.pack||null;
 game.P.eq=null;
 /* settings (moved here from the passport so they exist before any module reads them) */
@@ -74,8 +79,8 @@ game.P.set=Object.assign({sound:true,keepBag:false,autoLock:true},game.P.set||{}
 /* you always arrive on an island empty-handed */
 /** Levels are counted from 0 on screen (a fresh world starts you at 0); inside, the first level is still 1. */
 export const shownLv=(l: any)=>Math.max(0,(l|0)-1);
-/** The highest level you've ever reached (as shown), on any island. Levels start over on a new island, but the rewards that came with them are yours to keep. */
-export function bestLv(){const P=game.P,b=Math.max(P.best||0,shownLv(P.level),...Object.values(P.kits||{}).map(k=>shownLv(k&&k.level)));if(b>(P.best||0))P.best=b;return b}
+/** The highest level you've ever reached (as shown), on any island. Your level is the same everywhere now, but a best from before that still counts. */
+export function bestLv(){const P=game.P,b=Math.max(P.best||0,shownLv(P.level));if(b>(P.best||0))P.best=b;return b}
 export const need=(l: number)=>Math.round(30*Math.pow(l,1.35));
 export let lastSave=0;
 export function save(why?: string,force?: boolean){NET.stats();const n=Date.now();if(force||n-lastSave>6000){DB.savePlayer(game.P,why);lastSave=n}else store.set('th_player',game.P)}

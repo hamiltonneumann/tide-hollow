@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { esc } from '../core/util';
-import { CHEST, chestCount, chestFree, pour, tidyChest, type Chest, type Stored } from '../core/chest';
+import { CHEST, chestCount, chestFree, pour, takeFrom, tidyChest, type Chest, type Stored } from '../core/chest';
 import { wears } from '../core/wear';
 import { rankOf, rarityOf, upOut } from '../core/rarity';
 import { FRUIT } from '../entities/fruit';
@@ -19,7 +19,7 @@ import { clash, isRune, runeOut, RUNES } from '../core/runes';
 import { ARROWS, PACK_OF } from '../core/arrows';
 
 const PIC = '<svg viewBox="0 0 32 32" stroke="#3a2342" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 15c0-6 3-9 7-9h10c4 0 7 3 7 9z" fill="#c98046"/><path d="M4 15h24v12H4z" fill="#b5713c"/><path d="M9 6.500V27M23 6.500V27" stroke="#ffc93c" stroke-width="3"/><path d="M13 13h6v6h-6z" fill="#ffc93c"/></svg>';
-const chest = (): Chest => { const c = game.P.chest; return c?.length === CHEST ? c : game.P.chest = tidyChest(c, isItem); };
+const chest = (): Chest => { const c = game.P.chest; return c && c.length >= CHEST ? c : game.P.chest = tidyChest(c, isItem); };
 /** The chest in the room you're in, if it's yours and you're next to it. */
 export function chestNear(): boolean {
   const me = game.me, h = game.indoor?.h, r = decorRoom(); if (!me || !h || !r || h !== game.houses[myId()]) return false;
@@ -52,10 +52,10 @@ function stow(i: number): string {
 /** What's in place j of the chest goes into your bag. */
 function fetch(j: number): string {
   const P = game.P, c = chest(), s = c[j]; if (!s) return '';
-  if (s.k === 'fruit' && P.inv.includes('fruit')) { const { move, stay } = pour(s.n || 0, P.fruit || 0, FRUIT.max); if (!move) return `You can only carry ${FRUIT.max} fruit`; P.fruit = (P.fruit || 0) + move; c[j] = stay ? { k: 'fruit', n: stay } : null; return 'Fruit in your bag'; }
+  if (s.k === 'fruit' && P.inv.includes('fruit')) { const { move, stay } = pour(s.n || 0, P.fruit || 0, FRUIT.max); if (!move) return `You can only carry ${FRUIT.max} fruit`; P.fruit = (P.fruit || 0) + move; if (stay) c[j] = { k: 'fruit', n: stay }; else takeFrom(c, j); return 'Fruit in your bag'; }
   if (freeSlot() < 0) return 'You have no room for it'; // never straight onto your back, as from the ground: it's a tidy-up
   if (clash(P.rune, s.k, s.rn, bagOf().includes(s.k))) return `You already carry a ${INAME[s.k].toLowerCase()} with a rune`;
-  if (s.k === 'fruit') P.fruit = s.n || 0; if (!takeItem(s.k, s.u, s.lv, s.rn)) return 'You have no room for it'; c[j] = null; P.newI = (P.newI || []).filter(k => k !== s.k); /* you knew you had it */ return INAME[s.k] + ' in your bag';
+  if (s.k === 'fruit') P.fruit = s.n || 0; if (!takeItem(s.k, s.u, s.lv, s.rn)) return 'You have no room for it'; takeFrom(c, j); P.newI = (P.newI || []).filter(k => k !== s.k); /* you knew you had it */ return INAME[s.k] + ' in your bag';
 }
 
 /* ---------- the window ---------- */

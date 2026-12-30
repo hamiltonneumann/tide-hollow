@@ -48,7 +48,7 @@ test('Level rewards: emotes, cape, trail, fireworks, gold name and a statue', as
   await expect.poll(() => D(page, (D) => (D.game.civic.objs || []).filter((o: any) => o.k === 'statue').map((o: any) => [o.who, o.look.cape, 'trail' in o.look]))).toEqual([['Goldie', '#e8505b', false]]);
   await D(page, (D) => { D.game.me.pos.x += 2.4; }); await page.waitForTimeout(1500); await page.screenshot({ path: 'test-results/statue.png' });
   await page.locator('.pb.me').click(); await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/passport-gold.png' });
-  // a new island starts you at level 0, but what you've earned stays yours, and isn't announced twice
+  // levels gained again under your best one aren't announced twice
   await page.mouse.click(5, 400); await D(page, (D) => { D.game.P.level = 5; D.game.P.xp = 0; D.gainXP(280); }); await expect(words).toContainText('You\'re level 5!', { timeout: 60_000 }); await expect(words).not.toContainText('emotes'); await expect(async () => { if (await words.count()) await page.mouse.click(60, 200); await expect(words).toHaveCount(0, { timeout: 1000 }); }).toPass({ timeout: 60_000 });
   await page.click('#bChat'); await expect(page.locator('[data-em=fireworks]')).toBeEnabled();
   expect(errors).toEqual([]);
