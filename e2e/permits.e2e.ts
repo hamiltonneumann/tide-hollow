@@ -22,7 +22,7 @@ test('check out a permit, pick from its list, place, and carry on, with the came
   const cam = () => D(page, (D) => { const c = D.cam.position, m = D.game.me.pos; return { a: Math.atan2(c.x - m.x, c.z - m.z), y: c.y - m.y }; });
   await D(page, (D) => { const g = D.game; let best = -1, at = [0, 0]; for (let x = -12; x <= 12; x++) for (let z = -12; z <= 12; z++) { const d = Math.min(...g.colliders.map((c: any) => Math.hypot(c.x - x, c.z - z) - (c.r || 0))); if (d > best) { best = d; at = [x, z]; } } g.me.pos.x = at[0]; g.me.pos.z = at[1]; g.me.wx = g.me.wz = 0; D.view.yaw = 1.9; D.view.tilt = -.4; });
   await played(page, 2.5); const low = await cam(); await shot('before');
-  await takeOut(page, 'pbuild'); await page.waitForTimeout(3500); const high = await cam(); await shot('building-list');
+  await takeOut(page, 'pbuild'); await played(page, 3.5); const high = await cam(); await shot('building-list');
   expect(await D(page, (D) => D.view.yaw)).toBeCloseTo(1.9, 5); await expect.poll(async () => { const a = (await cam()).a - low.a; return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); }).toBeLessThan(.1); // a slow machine's camera takes a while to come to rest
   expect(high.y).toBeGreaterThan(low.y + 4); expect(await D(page, (D) => D.game.me.c.heldK)).toBe('permit');
   // a path, a few cells along; then a fence straight after, from the same permit
@@ -39,6 +39,6 @@ test('check out a permit, pick from its list, place, and carry on, with the came
   await page.click('#bBuild'); expect(await D(page, (D) => !!D.game.hp)).toBe(false); await pick(page, 'house'); await expect.poll(() => D(page, (D) => D.game.hp?.kind)).toBe('house'); await findSpot(page); await page.waitForTimeout(500); await shot('home');
   await page.keyboard.press('KeyE'); await page.click('#hsYes'); await expect.poll(() => D(page, (D) => Object.keys(D.game.houses).length)).toBe(1); await expect(list).toBeVisible(); await expect(list.locator('[data-build="house"]')).toHaveCount(0); expect(await inv()).toBe('pbuild,pcons');
   // put away: the camera comes down again
-  await page.locator('#bbX').click(); await expect(list).toBeHidden(); await page.keyboard.press('KeyQ'); await page.waitForTimeout(3500); expect((await cam()).y).toBeLessThan(high.y - 3); expect(await D(page, (D) => D.game.me.c.heldK)).toBeNull();
+  await page.locator('#bbX').click(); await expect(list).toBeHidden(); await page.keyboard.press('KeyQ'); await played(page, 3.5); expect((await cam()).y).toBeLessThan(high.y - 3); expect(await D(page, (D) => D.game.me.c.heldK)).toBeNull();
   expect(errors).toEqual([]); await ctx.close();
 });
