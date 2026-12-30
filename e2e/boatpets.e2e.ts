@@ -39,3 +39,19 @@ for (const kind of ['rowboat', 'sailboat', 'motorboat']) test(`an animal has its
   await p.waitForTimeout(1500); const out = await pal(p); expect(out.spot).toBeUndefined(); expect(out.seen).toBe(true); expect(apart(out, await mine(p))).toBeLessThan(6); await shot(p, kind + '-out');
   expect(A.errors).toEqual([]); expect(B.errors).toEqual([]);
 });
+
+for (const kind of ['rowboat', 'sailboat', 'motorboat']) test(`it keeps its spot in a ${kind} while you stand up, walk about and sit back down`, async ({ browser }) => {
+  test.setTimeout(240_000);
+  const A = await player(browser, 'Skipper'), p = A.page; await p.click('#bNew'); await p.locator('#bCreate').click(); await arrive(p); await D(p, (D) => { D.TOD.shift = 11 - Math.floor(D.TOD.hr); });
+  const at = await D(p, (D) => { const d = D.game.dock || D.game.DOCK0, a = Math.atan2(d.z, d.x) + Math.PI; return [Math.cos(a) * 52, Math.sin(a) * 52]; });
+  await D(p, (D) => { D.game.P.level = 21; D.game.P.coins = 9000; D.NET.send({ t: 'stats', level: 21, xp: 0 }); }); await give(p, 'fox');
+  await D(p, (D, [k, x, z]) => D.NET.send({ t: 'obj', op: 'add', k, x, z, rot: 0, c: '#2ec4b6', buy: 1 }), [kind, at[0], at[1]]); await expect.poll(() => D(p, (D) => D.game.objList.length)).toBe(1);
+  const id = await D(p, (D) => D.game.objList[0].d.id as string); await expect.poll(async () => !!(await boat(p, id))).toBe(true); await board(p, id, 1); await expect.poll(async () => (await pal(p)).sat, { timeout: 30_000 }).toBe(true); await look(p, id, 0);
+  // every frame of it: where the animal is in the boat, and how near you come to it
+  await p.evaluate((id) => { const W = window as any, D = W.thDebug, L = W.petLog = { near: 9, far: 0, stood: 0, n: 0, from: null as any }; const f = () => { const b = W.thBoats.get(id), q = D.wild().pals.find((q: any) => q.id === 'me'), m = D.game.me, dx = q.x - b.x, dz = q.z - b.z, c = Math.cos(b.r), n = Math.sin(b.r), u = dx * n + dz * c, v = dx * c - dz * n; L.from ||= [u, v]; L.far = Math.max(L.far, Math.hypot(u - L.from[0], v - L.from[1])); L.near = Math.min(L.near, Math.hypot(q.x - m.pos.x, q.z - m.pos.z)); L.n++; if (m.c.emote?.k !== 'sit') L.stood++; W.petRaf = requestAnimationFrame(f); }; f(); }, id);
+  const label = () => p.locator('#act').textContent(); await p.keyboard.press('Space'); await expect.poll(label).toContain('sit down'); await p.waitForTimeout(600); await shot(p, kind + '-up');
+  for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyW']) { await p.keyboard.down(k); await p.waitForTimeout(1000); await p.keyboard.up(k); } await look(p, id, 1.6); await p.waitForTimeout(600); await shot(p, kind + '-walked');
+  await p.keyboard.press('KeyE'); await expect.poll(() => D(p, (D) => D.game.me.c.emote?.k)).toBe('sit'); await p.waitForTimeout(800); await shot(p, kind + '-sat'); expect((await boat(p, id)).who).toBe(1);
+  const L = await p.evaluate(() => { cancelAnimationFrame((window as any).petRaf); return (window as any).petLog; }); console.log(kind, 'animal moved', L.far.toFixed(3), 'm in the boat, nearest to you', L.near.toFixed(2), 'm,', L.stood, 'of', L.n, 'frames standing');
+  expect(L.stood).toBeGreaterThan(20); expect(L.far).toBeLessThan(.08); expect(L.near).toBeGreaterThan(.4); expect(A.errors).toEqual([]);
+});
