@@ -16,3 +16,11 @@ test('A tree in front of you turns see-through without a freeze', async ({ brows
   }
   expect(await page.evaluate(() => (window as any).__made)).toBe(0); expect(errors).toEqual([]); await ctx.close();
 });
+
+test('The pirate ship is ready to draw before you ever see it', async ({ browser }) => {
+  test.setTimeout(400_000);
+  const { page, ctx, errors } = await player(browser, 'Lookout'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  // three.js listens for a shape being thrown away from the moment it has sent it to the graphics chip
+  const waiting = await D(page, (D) => { let all = 0, unsent = 0; D.MOOR.rig.parent.traverse((o: any) => { if (o.isMesh) { all++; if (!o.geometry._listeners?.dispose?.length) unsent++; } }); return { all, unsent }; });
+  expect(waiting.all).toBeGreaterThan(5); expect(waiting.unsent).toBe(0); expect(errors).toEqual([]); await ctx.close();
+});
