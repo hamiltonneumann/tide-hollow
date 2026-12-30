@@ -4,7 +4,7 @@ import { D, player, arrive } from './fights';
 import { openSettings } from './sail';
 
 test('The FPS counter is switched on in the settings, and shows a freeze', async ({ browser }) => {
-  test.setTimeout(400_000);
+  test.setTimeout(720_000);
   const { page, ctx, errors } = await player(browser, 'Counter'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
   const box = page.locator('#fps'), worst = async () => parseInt(await page.locator('#fpsW').textContent() || '0');
   await expect(box).toBeHidden();

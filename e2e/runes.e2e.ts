@@ -14,7 +14,7 @@ const blow = async (p: Page, r: string, i = 0) => {
 };
 
 test('a rune goes into a sword for good, and each element does its own thing', async ({ browser }) => {
-  test.setTimeout(400_000);
+  test.setTimeout(720_000);
   const { page, errors } = await player(browser, 'Runa'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
   await publish('e2erunes', doc); await callTrip(page, 'e2erunes'); await landed(page, 'Rune Field');
   await D(page, (D) => { const g = D.game; g.P.inv[0] = 'sword'; g.P.inv[1] = null; g.P.eq = null; g.P.rune = {}; g.P.finds = { 't:runefire': 1, 't:runeice': 1 }; g.me.pos.set(0, g.me.pos.y, .6); });

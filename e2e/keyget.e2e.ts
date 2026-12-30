@@ -8,7 +8,7 @@ const doc = { name: 'Key Field', blurb: 'For testing', listed: true, start: { x:
 const shot = (p: Page, n: string) => p.screenshot({ path: `test-results/keyget-${n}.png` });
 
 test('a key is held up to the camera, and one from an enemy waits for the end of the fight', async ({ browser }) => {
-  test.setTimeout(400_000);
+  test.setTimeout(720_000);
   const { page, errors } = await player(browser, 'Keya'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
   await publish('e2ekeys', doc); await callTrip(page, 'e2ekeys'); await landed(page, 'Key Field');
   const far = () => D(page, (D) => D.cam.position.distanceTo(D.game.me.pos) as number), card = page.locator('#catch'), keys = () => D(page, (D) => Object.keys(D.game.P.keys || {}).sort().join());

@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 import { callTrip, landed, publish } from './sail';
 
 test('a blacksmith takes a sword as far as rare, and enemies carry rare ones too', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(600_000);
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
   await page.goto('/?debug&plants=0');

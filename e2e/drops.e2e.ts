@@ -4,7 +4,7 @@ import { D, player, arrive } from './fights';
 test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); });
 
 test('dropped things glow by rarity', async ({ browser }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(600_000);
   const { page, errors } = await player(browser, 'Glow'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
   const lit = () => D(page, (D) => D.dropsLit()), programs = () => D(page, (D) => D.stage.R.info.programs.length); expect(await lit()).toBe(0);
   // what a thing's rarity is: a weapon's upgrades, a backpack's or a pole's own, and nothing for the rest

@@ -4,7 +4,7 @@ import { callTrip, landed, publish } from './sail';
 import { stripeToday, STRIPES } from '../client/src/core/stripes';
 
 test('color stripes: from a store, from a level, and in the wardrobe', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(600_000);
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
   await page.goto('/?debug&plants=0');

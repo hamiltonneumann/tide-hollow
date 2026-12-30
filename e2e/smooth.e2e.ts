@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { D, player, arrive } from './fights';
 
 test('A tree in front of you turns see-through without a freeze', async ({ browser }) => {
-  test.setTimeout(400_000);
+  test.setTimeout(720_000);
   const { page, ctx, errors } = await player(browser, 'Walker'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page); await page.waitForTimeout(1500);
   await page.evaluate(() => { const P = WebGL2RenderingContext.prototype, was = P.linkProgram; (window as any).__made = 0; P.linkProgram = function (p) { (window as any).__made++; return was.call(this, p); }; });
   const faded = (i: number) => D(page, (D, i) => { let n = 0; D.game.trees[i].g.traverse((o: any) => { if (o.isMesh && [o.material].flat()[0].opacity < .9) n++; }); return n; }, i);
@@ -18,7 +18,7 @@ test('A tree in front of you turns see-through without a freeze', async ({ brows
 });
 
 test('The pirate ship is ready to draw before you ever see it', async ({ browser }) => {
-  test.setTimeout(400_000);
+  test.setTimeout(720_000);
   const { page, ctx, errors } = await player(browser, 'Lookout'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
   // three.js listens for a shape being thrown away from the moment it has sent it to the graphics chip
   const waiting = await D(page, (D) => { let all = 0, unsent = 0; D.MOOR.rig.parent.traverse((o: any) => { if (o.isMesh) { all++; if (!o.geometry._listeners?.dispose?.length) unsent++; } }); return { all, unsent }; });

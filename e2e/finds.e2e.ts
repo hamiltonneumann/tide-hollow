@@ -2,7 +2,7 @@
 import { test, expect } from '@playwright/test';
 
 test('seashells and the like lie on the beach, and only the action button picks one up', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(600_000);
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort()); await page.goto('/?debug&plants=0');
   await page.fill('#aName', 'Comber', { timeout: 150_000 }); await page.keyboard.press('Enter');

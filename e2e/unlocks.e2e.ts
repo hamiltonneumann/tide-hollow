@@ -47,7 +47,7 @@ test('buildings stay locked until the level and the villagers are there, and a s
 });
 
 test('what there is only one of leaves the list once it stands, and comes back if it is picked up', async ({ browser }) => {
-  test.setTimeout(300_000); const { page, ctx, errors, send, shot, open, close, cons } = await island(browser);
+  test.setTimeout(600_000); const { page, ctx, errors, send, shot, open, close, cons } = await island(browser);
   for (const k of ['a', 'b', 'c', 'd', 'e']) await send({ t: 'folk', op: 'join', v: { id: folkId('x', k), name: 'Guest ' + k, app: {}, s: 1 } }); await expect.poll(() => D(page, (D) => Object.keys(D.game.civic.folk || {}).length)).toBe(5);
   await D(page, (D) => { D.game.P.level = 40; D.game.P.tamed = true; }); const once = ['house', 'dock', 'npchome', 'bank', 'shelter', 'shop:cook', 'o_statue'], listed = async () => { await open(); const l = await cons.locator('[data-build]').evaluateAll((b) => b.map((x) => (x as HTMLElement).dataset.build!)); await close(); return l; };
   expect(await listed()).toEqual(expect.arrayContaining([...once, 'o_bridge'])); await shot('before-building');

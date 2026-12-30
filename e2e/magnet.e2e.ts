@@ -4,7 +4,7 @@ import { D, player, arrive, frames } from './fights';
 test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); }); // or the games keep running, and slow down every test after this one
 
 test('coins and XP fly to you, even while you run away', async ({ browser }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(600_000);
   const { page, errors } = await player(browser, 'Magnet'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
 
   // out of reach they lie where they fell

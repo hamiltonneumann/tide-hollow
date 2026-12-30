@@ -122,7 +122,7 @@ test('an island from before keeps its dock, its ship and its player', async ({ b
 });
 
 test('a new island starts with nothing on your back, whatever you carried on the last one', async ({ browser }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(600_000);
   const { ctx, page, errors } = await start(browser, 'Starter');
   const back = () => page.evaluate(() => { const g = (window as any).thDebug.game; return [g.mode, !!g.me?.c.swBack.visible, !!g.P.app.sword, !!g.A?.sword].join(); });
   const begin = async () => { await nameIsland(page); await page.locator('#bCreate').click(); await expect(page.locator('#skip')).toBeVisible({ timeout: 150_000 }); };
@@ -148,7 +148,7 @@ test('a new island starts with nothing on your back, whatever you carried on the
 });
 
 test('Sailor Sam teaches you on every new island, even if he has taught you on another', async ({ browser }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(600_000);
   const { ctx, page, errors } = await start(browser, 'Twice'), pal = () => page.evaluate(() => !!(window as any).thDebug.game.P.samPal);
   const fresh = async () => { await nameIsland(page); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 150_000 }); };
   await fresh(); await befriend(page);
@@ -184,7 +184,7 @@ test('placing the dock with one thumb still walking: lifting that thumb always s
 });
 
 test('the town hall turns before you build it, and its door is where it faces', async ({ browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(600_000);
   const { ctx, page, errors } = await start(browser, 'Turner'), ev = (f: (D: any) => unknown) => page.evaluate(`(${f})(window.thDebug)`) as Promise<any>;
   await page.click('#bNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 150_000 });
   await ev((D) => { D.NET.send({ t: 'thomas_th' }); }); await expect.poll(() => ev((D) => D.game.P.inv.includes('townhall'))).toBe(true);

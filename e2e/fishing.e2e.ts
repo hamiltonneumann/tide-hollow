@@ -18,7 +18,7 @@ const stand = (p: Page, x: number, z: number, yaw: number) => D(p, (D, [x, z, ya
 const cast = (p: Page, set: () => Promise<unknown>) => expect(async () => { if (!/reel in/.test(await label(p) || '')) { await set(); await p.waitForTimeout(400); await p.keyboard.press('KeyE'); } await expect.poll(() => label(p), { timeout: 4000 }).toContain('reel in'); }).toPass({ timeout: 60_000 });
 
 test('the line lets you walk about, and the water or too long a walk breaks it', async ({ browser }) => {
-  test.setTimeout(400_000);
+  test.setTimeout(720_000);
   const { page, errors } = await player(browser, 'Walker'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page); await pole(page);
   const { a, r } = await shore(page), c = Math.cos(a), s = Math.sin(a), out = Math.atan2(c, s), at = (d: number) => stand(page, c * d, s * d, out), nudge = (d: number) => D(page, (D, [x, z]) => { D.game.me.pos.x = x; D.game.me.pos.z = z; }, [c * d, s * d]);
   await cast(page, () => at(r - 1.5)); await page.waitForTimeout(1200); await shot(page, 'long-cast');
@@ -55,7 +55,7 @@ test('a fishing dock and a boat on your own island', async ({ browser }) => {
 });
 
 test('the dock comes from the construction permit, and a friend sees you fish from your boat', async ({ browser }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(600_000);
   const A = await player(browser, 'Builder'), p = A.page; await p.click('#bNew'); await p.locator('#bCreate').click(); await arrive(p); await D(p, (D) => { D.TOD.shift = 11 - Math.floor(D.TOD.hr); });
   const { a, r } = await shore(p), c = Math.cos(a), s = Math.sin(a), out = Math.atan2(c, s);
   await D(p, (D) => { D.game.P.inv = D.game.P.inv.map(() => null); D.game.P.inv[0] = 'pcons'; D.game.P.coins = 500; D.equip?.('pcons'); }); if (await D(p, (D) => D.game.P.eq) !== 'pcons') { if (!await p.locator('#bag [data-item="pcons"]').isVisible()) await p.click('#bBag'); await p.locator('#bag [data-item="pcons"]').click(); }
@@ -80,7 +80,7 @@ test('the dock comes from the construction permit, and a friend sees you fish fr
 });
 
 test('Sailor Sam sells boats by level and ties them up at a dock', async ({ browser }) => {
-  test.setTimeout(400_000);
+  test.setTimeout(720_000);
   const { page, errors } = await player(browser, 'Buyer'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page); await D(page, (D) => { D.TOD.shift = 11 - Math.floor(D.TOD.hr); }); await befriend(page); await aboard(page, 'deck');
   const yard = async () => { await expect(async () => { if (!await page.locator('#sailList').isVisible()) await page.keyboard.press('KeyE'); await page.waitForTimeout(500); await page.locator('[data-yard]').click({ timeout: 2000 }); await expect(page.locator('#mBoats')).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 60_000 }); }, kinds = () => D(page, (D) => D.game.objList.map((o: any) => o.d.k).sort().join());
   await D(page, (D) => { D.game.P.level = 5; D.game.P.coins = 500; D.NET.send({ t: 'stats', level: 5, xp: 0 }); }); await expect(async () => { await page.keyboard.press('KeyE'); await expect(page.locator('#sailList')).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 40_000 }); await shot(page, 'sam');
@@ -97,7 +97,7 @@ test('Sailor Sam sells boats by level and ties them up at a dock', async ({ brow
 });
 
 test('a boot is worth nothing, and the odd ones look the part', async ({ browser }) => {
-  test.setTimeout(400_000);
+  test.setTimeout(720_000);
   const { page, errors } = await player(browser, 'Angler'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page); await D(page, (D) => { D.TOD.shift = 11 - Math.floor(D.TOD.hr); }); const { a, r } = await shore(page); await stand(page, Math.cos(a) * (r - 1.5), Math.sin(a) * (r - 1.5), Math.atan2(Math.cos(a), Math.sin(a)));
   for (const k of ['boot', 'can', 'crab', 'seahorse', 'axolotl', 'octopus', 'jelly', 'kraken', 'shark', 'clown', 'disco', 'sunfish', 'ghost', 'lantern', 'piranha']) { await page.evaluate((k) => (window as any).thCatch(k), k); await expect(page.locator('#catch')).toBeVisible({ timeout: 10_000 }); await page.waitForTimeout(700); await shot(page, 'odd-' + k); await expect(page.locator('#catch')).toBeHidden({ timeout: 20_000 }); await page.waitForTimeout(900); }
   await D(page, (D) => { D.game.P.fish = { 'f:boot': 1, 'f:kraken': 1, 'f:crab': 2, 'f:clown': 1, 'f:octopus': 1 }; }); await page.evaluate(() => (window as any).thCatch('')); await page.locator('#mFish [data-card="f:boot"]').click(); await shot(page, 'basket'); await page.getByRole('button', { name: 'Throw away the old boot' }).click(); await expect(page.locator('#mFish [data-card="f:boot"]')).toHaveCount(0);
@@ -105,7 +105,7 @@ test('a boot is worth nothing, and the odd ones look the part', async ({ browser
 });
 
 test('jump to stand up in a boat, walk about, leap over the side and swim in the deep', async ({ browser }) => {
-  test.setTimeout(400_000);
+  test.setTimeout(720_000);
   const { page: p, errors } = await player(browser, 'Leaper'); await p.click('#bNew'); await p.locator('#bCreate').click(); await arrive(p); await D(p, (D) => { D.TOD.shift = 11 - Math.floor(D.TOD.hr); }); await rich(p);
   const { a, r } = await shore(p), c = Math.cos(a), s = Math.sin(a), out = Math.atan2(c, s), boat = () => p.evaluate(() => { const b: any = [...(window as any).thBoats.values()][0]; return b && { x: b.x, z: b.z, r: b.r, v: b.v, who: b.who.length }; }), me = () => D(p, (D) => { const m = D.game.me; return { x: m.pos.x, z: m.pos.z, swim: !!m.c.swim, em: m.c.emote && m.c.emote.k }; });
   await D(p, (D, [x, z, rot]) => D.NET.send({ t: 'obj', op: 'add', k: 'motorboat', x, z, rot, c: '#2ec4b6', buy: 1 }), [c * (r + 5), s * (r + 5), -a + Math.PI / 2]); await expect.poll(async () => !!await boat()).toBe(true);

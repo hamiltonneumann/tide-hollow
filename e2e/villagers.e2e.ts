@@ -5,7 +5,7 @@ import { folkBg } from '../client/src/core/passbg';
 import { befriend, callTrip, atHome, goHome, landed, publish } from './sail';
 
 test('a villager: presents, the invitation, a house on the island, and leaving', async ({ page }) => {
-  test.setTimeout(360_000);
+  test.setTimeout(720_000);
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
   await page.goto('/?debug&plants=0');

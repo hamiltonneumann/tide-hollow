@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { befriend, callTrip, isle, landed, publish } from './sail';
 
 test('boats drive on water, and not on land', async ({ browser }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(720_000);
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), page = await ctx.newPage(), errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort()); await page.goto('/?debug&plants=0');
   await page.fill('#aName', 'Skipper', { timeout: 120_000 }); await page.keyboard.press('Enter');

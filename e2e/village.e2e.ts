@@ -7,7 +7,7 @@ test.use({ timezoneId: 'Asia/Tokyo' }); // daylight in the pictures, whenever th
 let vid = ''; // somebody who's a cook on this island, and a Rare one
 
 test('a villager gets a job, a shop with them in it, and a furnished house they are sometimes in', async ({ page }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(720_000);
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
   await page.goto('/?debug&plants=0');

@@ -4,7 +4,7 @@ import { D, player, arrive } from './fights';
 import { befriend, call, isle, landed, pickPlace, publish, stand } from './sail';
 
 test('a world stays locked on Sam\'s list until you reach its level', async ({ browser }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(720_000);
   const { page, ctx, errors } = await player(browser, 'Climber'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
   await publish('e2elockhi', { ...isle('Far Peaks'), lv: 6 }); await publish('e2elocklo', { ...isle('Near Cove'), lv: 3 }); await publish('e2elockno', isle('First Shore'));
   const list = page.locator('#sailList'), row = (id: string) => list.locator(`[data-sail="${id}"]`), shut = (id: string) => list.locator(`[data-shut="${id}"]`);

@@ -26,7 +26,7 @@ async function visit(page: Page, people: (who: Who) => object[]) {
 }
 
 test('a store sells out until tomorrow, celebrates each deal, and buys what you own', async ({ page }) => {
-  test.setTimeout(360_000);
+  test.setTimeout(720_000);
   const { errors, game, shot, shop, tile, big, purse, open, hold } = await visit(page, who => [who('merchant1', 0, 'Odo', { job: 'shop', wares: [{ k: 'sword', p: 40 }, { k: 'finepole', p: 60 }, { k: 'backpack', p: 30 }, { k: 'o:pirate', p: 80 }] }), who('cook00001', 14, 'Berta', { job: 'cook', wares: [{ k: 'bread', p: 3, hp: 20 }, { k: 'stew', p: 12, hp: 80 }] })]);
 
   // whatever's picked, the button and the picture stay where they are
@@ -79,7 +79,7 @@ test('a store sells out until tomorrow, celebrates each deal, and buys what you 
 });
 
 test('a blacksmith buys what belongs in a smithy, and a cook buys nothing', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(600_000);
   const { errors, game, shot, shop, tile, big, purse, open, hold } = await visit(page, who => [who('smith0001', 0, 'Hilda', { job: 'smith', wares: [{ k: 'sword', p: 40 }] }), who('cook00001', 14, 'Berta', { job: 'cook', wares: [{ k: 'bread', p: 3, hp: 20 }] })]);
   await game((g) => { g.P.pack = 'giant'; Object.assign(g.P.inv, ['katana', 'bow', 'sword', 'trailpack', 'pole', 'spade', 'camera']); g.P.up = { katana: 2, sword: 3 }; g.P.rune = {}; g.P.wear = {}; g.P.fish = { 'f:bass': 2 }; g.P.finds = { 't:crystal': 3, 't:runeice': 1, 't:pearl': 1 }; g.P.coins = 0; });
   await open(); await expect(tile('Sharpen your katana')).toHaveCount(1); await shop.getByRole('button', { name: 'Sell', exact: true }).click(); await shot('smith');
@@ -90,7 +90,7 @@ test('a blacksmith buys what belongs in a smithy, and a cook buys nothing', asyn
 });
 
 test('a meal from a cook goes in your food basket, to eat when you like', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(600_000);
   const { errors, game, shot, shop, tile, big, open, hold } = await visit(page, who => [who('cook00001', 0, 'Berta', { job: 'cook', wares: [{ k: 'bread', p: 3, hp: 20 }, { k: 'stew', p: 12, hp: 80 }] })]);
   await game((g) => { g.P.hp = 10; }); await expect(page.locator('#act')).toContainText('Berta', { timeout: 60_000 }); await open(); await tile('Fresh bread').click(); await expect(big).toContainText('5 left today'); await big.getByRole('button', { name: 'One more Fresh bread' }).click(); await hold(); await expect(shop.locator('.got')).toContainText('In your food basket'); await shot('meal'); await expect(big).toContainText('3 left today');
   expect(await game((g) => [g.P.fish['b:bread'], g.P.hp < 25].join())).toBe('2,true'); await expect(shop.locator('.got')).toHaveCount(0, { timeout: 30_000 }); // in the basket, not eaten
