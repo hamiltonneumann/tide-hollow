@@ -8,7 +8,7 @@ const call = async (path: string, body: object) => { const r = await fetch(site(
 
 /** A signed-in page. An id starting p_e2e keeps it as the player id, and p_e2emaker is in MAKER_IDS (playwright.config.ts). */
 async function signedIn(browser: Browser, pid: string, name: string) {
-  const { data } = await call('/api/login', { guest_id: pid });
+  const { data } = await call('/api/login', { guest_id: pid, epoch: 3 });
   await call('/api/profile', { token: data.token, username: name });
   const ctx = await browser.newContext({ viewport: { width: 900, height: 600 } }), page = await ctx.newPage(), errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -90,7 +90,7 @@ test('world maker: build, undo, test and publish', async ({ browser }) => {
 
 test('areas: another player visits, fights, and comes home; only the maker can edit', async ({ browser }) => {
   test.setTimeout(480_000);
-  const maker = (await call('/api/login', { guest_id: 'p_e2emaker' })).data.token;
+  const maker = (await call('/api/login', { guest_id: 'p_e2emaker', epoch: 3 })).data.token;
   await call('/api/profile', { token: maker, username: 'Builder' });
   const foe = { k: 'sword', n: 1, rad: 0, hp: 60, walk: 0, see: 2 }, id = 'e2earea1', old = await call('/api/maker/get', { token: maker, id });
   const doc = { name: 'Test Dell', blurb: 'For testing', n: 384, listed: true, start: { x: 150, z: 140, r: 0 }, /* a huge area, starting far from the middle */ foes: [{ ...foe, i: 'foeback01', x: 150, z: 150, rs: 2 }, { ...foe, i: 'foegone01', x: 164, z: 140, rs: 0 }], objs: [{ i: 'boulder01', k: 'boulder', x: -6, z: 0 }] };
