@@ -19,7 +19,7 @@ export function paintedTick(): void {
   const here = AREA.on && AREA.doc ? [game.P.kitCode || '', AREA.id, AREA.test, AREA.rev, GN].join('/') : '';
   if (here !== where) {
     keep(); where = here; lookAt = 0; if (!here) return;
-    key = AREA.test || !AREA.id ? '' : (game.P.kitCode || '') + '/' + AREA.id; size = GN; PAINTED.cells = unpack(key && game.P.maps?.[key], GN); PAINTED.place++;
+    key = AREA.test || !AREA.id ? '' : AREA.id; size = GN; PAINTED.cells = unpack(key && game.P.maps?.[key], GN); PAINTED.place++;
   }
   if (!here) return;
   if (unsaved && now > saveAt) keep();

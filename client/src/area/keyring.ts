@@ -11,8 +11,8 @@ import { shownLv } from '../save/profile';
 import { cardMenu, hue, openCards, says } from '../ui/cards';
 import { keyId, lockSays, meets, type Has, type Key, type Lock } from '../core/locks';
 
-/* ---------- once only: chests, presents and locks remember who has had them ---------- */
-const gotKey = (id: string) => (game.P.kitCode || '') + '/' + (AREA.id || 'test') + '/' + id;
+/* ---------- once only: chests, presents and locks remember who has had them, whichever island they sailed from ---------- */
+const gotKey = (id: string) => (AREA.id || 'test') + '/' + id;
 const testGot = new Set<string>();
 export const hasGot = (id: string): boolean => AREA.test ? testGot.has(id) : ((game.P as any).got || []).includes(gotKey(id));
 export function setGot(id: string): void {
