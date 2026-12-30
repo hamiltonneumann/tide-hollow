@@ -11,7 +11,7 @@ import { openChart, closeChart } from '../ui/seachart';
 import { knownFace } from '../ui/customizer';
 import { store } from '../save/store';
 import { islandName } from '../world/names';
-import { INV_ALL, giveSword, toldMoved } from '../save/profile';
+import { INV_ALL, WORLD_EPOCH, giveSword, toldMoved } from '../save/profile';
 import { refreshHPMax } from '../ui/traits';
 import { DB } from '../save/db';
 import { toggleEmotes } from '../entities/emotes';
@@ -95,13 +95,13 @@ export function loadGoogle(){if(window.google&&google.accounts&&google.accounts.
  const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=()=>{(loadGoogle as any).busy=false;renderGoogle()};
  sc.onerror=()=>{(loadGoogle as any).busy=false;$('#aErr').textContent='Google sign-in could not load. Check your connection and try again.'};document.head.appendChild(sc)}
 export function renderGoogle(){google.accounts.id.initialize({client_id:NET.gcid,callback:async (r: any)=>{$('#aErr').textContent='Signing in…';
-  try{NET.startSession(await NET.api('/api/auth',{credential:r.credential}));$('#aErr').textContent='';showTitle()}catch(e: any){$('#aErr').textContent='Sign-in did not work: '+e.message}}});
+  try{NET.startSession(await NET.api('/api/auth',{credential:r.credential,epoch:WORLD_EPOCH}));$('#aErr').textContent='';showTitle()}catch(e: any){$('#aErr').textContent='Sign-in did not work: '+e.message}}});
  $('#gBtn').innerHTML='';google.accounts.id.renderButton($('#gBtn'),{theme:'filled_blue',size:'large',shape:'pill',text:'continue_with',width:260})}
 $('#aName').addEventListener('input',e=>{const v=(e.target as HTMLInputElement).value.replace(/[^\w ]/g,'').slice(0,14);if(v!==(e.target as HTMLInputElement).value)(e.target as HTMLInputElement).value=v});
 $('#aName').addEventListener('keydown',e=>{if(e.key==='Enter')$<HTMLButtonElement>('#bAcct').click()});
 $<HTMLButtonElement>('#bAcct').onclick=async()=>{const u=$<HTMLInputElement>('#aName').value.trim();if(u.length<2){$('#aErr').textContent='Usernames need at least 2 letters or numbers.';return}
  const b=$<HTMLButtonElement>('#bAcct');b.disabled=true;$('#aErr').textContent='';
- try{if(NET.on){if(!NET.token)NET.startSession(await NET.api('/api/login',{guest_id:game.P.id}));await NET.api('/api/profile',{token:NET.token,username:u,app:game.P.app})}
+ try{if(NET.on){if(!NET.token)NET.startSession(await NET.api('/api/login',{guest_id:game.P.id,epoch:WORLD_EPOCH}));await NET.api('/api/profile',{token:NET.token,username:u,app:game.P.app})}
   game.P.username=u;NET.saveSess();DB.savePlayer(game.P,'account');$('#aName').blur();showTitle()}
  catch(e: any){$('#aErr').textContent='Could not create the account: '+e.message}finally{b.disabled=false}};
 $('#bMeSet').onclick=()=>$('#bSettings').click();/* the same settings as in your passport */

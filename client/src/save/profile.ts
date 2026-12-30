@@ -32,6 +32,15 @@ game.hallG=null;
 game.RM=ROOM;
 /* inside a home: see the room code below */
 game.P=store.get('th_player',null as unknown as Profile);
+/* fresh start (hamilton 2026-12-30): every account begins again, with nothing from before: name, looks, level, money, things, islands and
+   friends. Your settings and photos stay, and what the world maker hadn't saved yet (th_mk). It comes before everything else here, so
+   nothing further down can bring old progress back. The server has the same number (EPOCH in server/src/lib.js): raise both together */
+export const WORLD_EPOCH=3;
+if((store.get('th_world',1) as number)!==WORLD_EPOCH){const was=game.P,set=was&&was.set,isles=store.get('th_islands',null);
+ for(const k of['th_sess','th_islands','th_town','th_towns','th_late','th_log','th_face','th_flag','th_kits_old'])store.drop(k);
+ game.P={id:uid(),username:'',app:randomApp(),level:1,xp:0,visited:{},created:Date.now(),invV:4,...(set?{set}:{})} as Profile;store.set('th_player',game.P);
+ if(was&&was.app)store.trySet('th_before',{epoch:WORLD_EPOCH,player:was,islands:isles});/* set aside, never read by the game: only there so a fresh start can be taken back. What it replaces is already gone, so there's room for it */
+ store.set('th_world',WORLD_EPOCH)}
 if(!game.P||!game.P.app){game.P={id:uid(),username:'',app:randomApp(),level:1,xp:0,visited:{},created:Date.now()} as Profile;store.set('th_player',game.P)}
 delete game.P.bag;
 game.P.visited=game.P.visited||{};
@@ -44,9 +53,6 @@ export const POCKETS=2,INV_N=POCKETS+PACK_MAX,INV_ALL=INV_N+PACK_MAX;/* 2 pocket
 export const isItem=(k: string)=>k==='camera'||k==='map'||isPack(k)||k==='sword'||k==='katana'||k==='greatsword'||k==='cutlass'||k==='fruit'||!!poleOf(k)||k==='dual'||k==='bow'||k==='dagger'||k==='spade'||k===ARROWS;
 {const ok=(k: string)=>isItem(k)||isPermit(k);/* a permit stays with you too, but it can't go in the chest */let inv=Array.isArray(game.P.inv)?tidyPapers(game.P.inv.slice(0,INV_ALL)).map((k: string|null)=>k&&ok(k)?k:null):[];while(inv.length<INV_ALL)inv.push(null);
  if((game.P.invV|0)<4){/* 2026-12-06: everyone starts over with empty pockets and gets the starter backpack from Thomas */inv=inv.map(()=>null);game.P.pack=null;game.P.metThomas=false;game.P.gotKit=false;game.P.tipN=0;game.P.thomasQ=[];game.P.gotSword=false;game.P.invV=4}game.P.inv=inv}
-/* world reset (hamilton 2026-12-06): every island, kit and item starts over; your account, looks, level, friends and photos stay */
-export const WORLD_EPOCH=2;
-if((store.get('th_world',1) as number)!==WORLD_EPOCH){store.set('th_islands',{});store.set('th_town',null);store.set('th_towns',null);game.P.kits={};game.P.kitCode=null;game.P.papers=null;game.P.mine=null;game.P.inv=Array(INV_ALL).fill(null);game.P.petBag=null;game.P.pack=null;game.P.packInv=null;game.P.chest=null;game.P.home=null;game.P.metThomas=false;game.P.gotKit=false;game.P.thomasQ=[];game.P.newI=[];game.P.tipN=0;game.P.gotSword=false;game.P.visited={};store.set('th_player',game.P);store.set('th_world',WORLD_EPOCH)}
 /** Everyone starts with nothing (hamilton 2026-12-21): no weapon and no backpack, on every new world. Islands that were
     started with a class before that still get its kit, once. Waits for a free slot if they're all full. */
 export function giveSword(){const P=game.P,cl=classOf(P.cls);if(P.gotSword)return;if(!cl){P.gotSword=true;store.set('th_player',P);return}

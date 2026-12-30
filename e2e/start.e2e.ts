@@ -105,16 +105,31 @@ test('a new player wakes on the beach, meets Thomas, learns to build, and makes 
   expect(errors).toEqual([]); await ctx.close();
 });
 
-test('an island from before keeps its dock, its ship and its player', async ({ browser }) => {
-  const { ctx, page, errors } = await start(browser, 'Oldtimer');
-  // made straight in the sheet, as every island was before new ones started without a dock
+// the fresh start of 2026-12-30: nothing from before it comes back, from the device or from the sheet, and the world maker's account can still build
+test('everyone starts over: progress, looks and islands from before are gone, the world maker stays', async ({ browser }) => {
   const sheet = async (action: string, data: object) => (await (await fetch('http://127.0.0.1:8790/', { method: 'POST', body: JSON.stringify({ action, data }) })).json()).data;
-  const pid = await page.evaluate(() => (window as any).thDebug.NET.pid), code = (await sheet('createIsland', { name: 'Old Cove', owner_id: pid })).island_code;
-  await sheet('introDone', { island_code: code, player_id: pid });
-  expect((await call('/api/islands/live', { codes: [code] })).ok).toBe(true);
-  await page.click('#bJoin'); await page.fill('#iCode', code); await page.click('#bGo');
-  await expect(page.locator('#hud')).toBeVisible({ timeout: 150_000 }); await expect(page.locator('#custom')).toBeHidden();
-  const s = await see(page); expect([s.mode, s.dock, s.moored]).toEqual(['play', true, true]);
+  const pid = 'p_e2eold' + Date.now().toString(36); /* new each run: starting over happens once per account */ await sheet('login', { google_sub: 'guest:' + pid });
+  await sheet('savePlayer', { player_id: pid, username: 'Oldtimer', level: 12, xp: 50, home_island_code: 'AAAA-2222' }); await sheet('saveLook', { player_id: pid, head: 'round', skin: '#123456' });
+  const code = (await sheet('createIsland', { name: 'Old Cove', owner_id: pid })).island_code;
+  // the page from before asks to sign in: told to open the game again
+  expect((await call('/api/login', { guest_id: pid })).error).toContain('updated');
+  const ctx = await browser.newContext(), page = await ctx.newPage(), errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
+  await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, r => r.abort());
+  await page.goto('/api/health');
+  await page.evaluate(([pid, code]) => { const put = (k: string, v: unknown) => localStorage.setItem(k, JSON.stringify(v)), kit = { level: 12, coins: 900, inv: ['katana', null], beat: ['shogun'] };
+    put('th_world', 2); put('th_player', { ...kit, id: pid, username: 'Oldtimer', app: { head: 'round' }, invV: 4, kitCode: code, kits: { [code]: kit, 'BBBB-3333': kit }, mine: { kit, at: code }, best: 11, friends: [{ id: 'p_abcd', name: 'Pal' }], set: { sound: false } });
+    put('th_islands', { [code]: { code, name: 'Old Cove', seed: 5, owner: pid, items: [] } }); put('th_kits_old', { kits: { [code]: kit } }); put('th_sess', { pid, token: pid + '.9999999999999.x', username: 'Oldtimer', google: false }); put('th_photos', [{ src: 'data:,' }]); put('th_mk', { id: 'draft1', rev: 1, doc: { name: 'Draft' } });
+  }, [pid, code]);
+  await page.goto('/?plants=0&debug'); await expect(page.locator('#aName')).toBeVisible({ timeout: 60_000 }); await expect(page.locator('#aName')).toHaveValue('');
+  const P = await page.evaluate(() => { const g = (window as any).thDebug.game.P, had = (k: string) => localStorage.getItem(k) !== null; return { lv: g.level, coins: g.coins || 0, kits: Object.keys(g.kits || {}).length, best: g.best || 0, inv: g.inv.filter(Boolean).length, beat: (g.beat || []).length, friends: (g.friends || []).length, sound: g.set.sound, isles: Object.keys(JSON.parse(localStorage.getItem('th_islands') || '{}')).length, gone: ['th_sess', 'th_kits_old'].some(had), photos: JSON.parse(localStorage.getItem('th_photos')!).length, draft: had('th_mk') }; });
+  expect(P).toEqual({ lv: 1, coins: 0, kits: 0, best: 0, inv: 0, beat: 0, friends: 0, sound: false, isles: 0, gone: false, photos: 1, draft: true });
+  // the same account signs in again
+  const r = await call('/api/login', { guest_id: pid, epoch: 3 }); expect([r.data.player_id, r.data.username, r.data.level, r.data.xp, r.data.app]).toEqual([pid, '', 1, 0, null]);
+  const m = await call('/api/login', { guest_id: 'p_e2emaker', epoch: 3 }); expect((await call('/api/maker/me', { token: m.data.token })).data.maker).toBe(true);
+  expect((await (await fetch('http://127.0.0.1:8787/api/island/' + code)).json()).data).toBe(null);
+  // only the first time: what they do from now on is kept
+  await sheet('savePlayer', { player_id: pid, username: 'Newname', level: 3, xp: 5 });
+  const again = await call('/api/login', { guest_id: pid, epoch: 3 }); expect([again.data.username, again.data.level]).toEqual(['Newname', 3]);
   expect(errors).toEqual([]); await ctx.close();
 });
 

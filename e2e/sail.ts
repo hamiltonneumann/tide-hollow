@@ -7,7 +7,7 @@ export const call = async (path: string, body: object) => { const r = await fetc
 
 /** Publishes an area as the account named in MAKER_IDS (playwright.config.ts). */
 export async function publish(id: string, doc: object) {
-  const token = (await call('/api/login', { guest_id: 'p_e2emaker' })).data.token, old = await call('/api/maker/get', { token, id });
+  const token = (await call('/api/login', { guest_id: 'p_e2emaker', epoch: 3 })).data.token, old = await call('/api/maker/get', { token, id });
   await call('/api/profile', { token, username: 'Builder' });
   expect((await call('/api/maker/publish', { token, id, doc, rev: old.data?.rev || 0 })).ok).toBe(true);
 }
