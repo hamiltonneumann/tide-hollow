@@ -66,6 +66,8 @@ async function session(env, google_sub) {
   // the first time since the last fresh start: no name, level or looks. The player id stays, and with it who may open the world maker
   const box = env.MAILBOX.get(env.MAILBOX.idFromName(WORLD + player_id));
   if (!(await (await box.fetch('https://mail/begun', { method: 'POST' })).json()).begun) {
+    // what it was goes into its new mailbox first, so a fresh start can be taken back. No copy, no fresh start: signing in fails and can be tried again
+    if (!created) await box.fetch('https://mail/keep', { method: 'POST', body: JSON.stringify(await sheets(env, 'getPlayer', { player_id })) });
     if (!created) await Promise.all([
       sheets(env, 'savePlayer', { player_id, username: '', level: 1, xp: 0, shells: 0, fruit: 0, home_island_code: '' }),
       sheets(env, 'saveLook', Object.fromEntries(Object.entries(lookRow({ id: player_id })).map(([k, v]) => [k, v ?? '']))),
@@ -1006,6 +1008,7 @@ export class Mailbox extends DurableObject {
       return json({ ok: true, data: { id } });
     }
     if (op === 'begun') return json({ begun: !!await st.get('begun') }); // has this account started over? (session)
+    if (op === 'keep') { if (!await st.get('old')) await st.put('old', { ...b, at: Date.now() }); return json({ ok: true }); } // the account as it was. A second try doesn't overwrite it
     if (op === 'begin') { await st.put('begun', Date.now()); return json({ ok: true }); }
     if (op === 'count') return json({ ok: true, data: { n: (await st.list({ prefix: 'm:' })).size } });
     if (op === 'list') return json({ ok: true, data: { items: await all() } });

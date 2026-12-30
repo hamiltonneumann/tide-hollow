@@ -36,9 +36,11 @@ game.P=store.get('th_player',null as unknown as Profile);
    friends. Your settings and photos stay, and what the world maker hadn't saved yet (th_mk). It comes before everything else here, so
    nothing further down can bring old progress back. The server has the same number (EPOCH in server/src/lib.js): raise both together */
 export const WORLD_EPOCH=3;
-if((store.get('th_world',1) as number)!==WORLD_EPOCH){const set=game.P&&game.P.set;
+if((store.get('th_world',1) as number)!==WORLD_EPOCH){const was=game.P,set=was&&was.set,isles=store.get('th_islands',null);
  for(const k of['th_sess','th_islands','th_town','th_towns','th_late','th_log','th_face','th_flag','th_kits_old'])store.drop(k);
- game.P={id:uid(),username:'',app:randomApp(),level:1,xp:0,visited:{},created:Date.now(),invV:4,...(set?{set}:{})} as Profile;store.set('th_player',game.P);store.set('th_world',WORLD_EPOCH)}
+ game.P={id:uid(),username:'',app:randomApp(),level:1,xp:0,visited:{},created:Date.now(),invV:4,...(set?{set}:{})} as Profile;store.set('th_player',game.P);
+ if(was&&was.app)store.trySet('th_before',{epoch:WORLD_EPOCH,player:was,islands:isles});/* set aside, never read by the game: only there so a fresh start can be taken back. What it replaces is already gone, so there's room for it */
+ store.set('th_world',WORLD_EPOCH)}
 if(!game.P||!game.P.app){game.P={id:uid(),username:'',app:randomApp(),level:1,xp:0,visited:{},created:Date.now()} as Profile;store.set('th_player',game.P)}
 delete game.P.bag;
 game.P.visited=game.P.visited||{};
