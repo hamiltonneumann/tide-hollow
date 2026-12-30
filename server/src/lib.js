@@ -10,10 +10,13 @@ export const rotOf = v => { const r = +v; return Number.isFinite(r) ? Math.round
 export const clean = (s, n) => String(s ?? '').replace(/[^\w ]/g, '').slice(0, n).trim();
 export const normCode = c => { const v = String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); return v.slice(0, 4) + '-' + v.slice(4, 8); };
 // ---- session tokens: "<player_id>.<expiry>.<hmac>", signed with the server-only SHEETS_SECRET ----
+// EPOCH: which fresh start the game is on (hamilton 2026-12-30: every account from scratch). It's part of the signature, so everyone
+// signed in from before has to sign in again. Same number as WORLD_EPOCH in client/src/save/profile.ts.
+export const EPOCH = 3;
 export const TOKEN_DAYS = 60;
 export const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 export async function hmac(env, msg) {
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode('tidehollow-session:' + env.SHEETS_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode('tidehollow-session:' + EPOCH + ':' + env.SHEETS_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return b64u(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(msg)));
 }
 export async function signToken(env, pid) { const body = pid + '.' + (Date.now() + TOKEN_DAYS * 864e5); return body + '.' + await hmac(env, body); }
