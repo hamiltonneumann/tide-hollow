@@ -18,6 +18,7 @@ import { NET } from '../net/room';
 import { scene, cam } from '../render/scene';
 import { hallThomas } from '../town/meeting';
 import { V, toast, puff } from './critters';
+import { gainCoins } from './combat';
 import { gW, gH } from '../core/screen';
 import { TOD, WX } from '../world/sky';
 import { gibberish, tapSound } from '../audio/sound';
@@ -184,7 +185,9 @@ export function sayPages(list: any[]){const pg=list[0],o=typeof pg==='string'?{t
 /* a new mayor's first jobs (hamilton 2026-12-24): the town hall, then anything at all from its building permits, then the dock, which lets the pirate ship land */
 let lessonOn='';/* the island where he has already explained permits, so his thought bubble rests until there's something new */
 const hallPages=(first: string)=>[{t:first,face:'wow'},{t:'Here it is, in your pockets. Hold it and pick a nice open spot: it\'s big, so give it plenty of room.',fly:['townhall'],then:()=>srv({t:'thomas_th'}),face:'happy'},{t:'Move it around until its outline is black, not red. Then build it, and come and see me!',face:'wink'}];
-const lessonPages=()=>[{t:'What a town hall! Now let\'s practise building.',face:'happy'},{t:'Go inside, walk up to the permit desk and check out a building permit. It covers paths, trees, fences and more.',face:'think'},{t:'Hold it and you\'ll get a list. Pick something, then pick a spot. Pick the same spot again to take it away.',face:'n',then:()=>{lessonOn=game.island!.code}},{t:'Build anything you like, then come and see me. I\'ve got a bigger job for you!',face:'wink'}];
+/** What he sees to it that you have for the lesson, since building costs money (core/prices.ts). A top-up, and only before anything's built, so hearing it again gives nothing more. */
+const LESSON_COINS=20;
+const lessonPages=()=>[{t:'What a town hall! Now let\'s practise building.',face:'happy'},{t:'Go inside, walk up to the permit desk and check out a building permit. It covers paths, trees, fences and more.',face:'think'},{t:(game.P.coins||0)<LESSON_COINS?'Most things cost a few coins, so here are some from me to get you started.':'Most things cost a few coins. You\'ve got plenty to start with.',face:'happy',then:()=>{const n=LESSON_COINS-(game.P.coins||0);if(n>0){gainCoins(n);toast('Thomas gave you '+n+' coins!')}}},{t:'Hold it and you\'ll get a list. Pick something, then pick a spot. Pick the same spot again to take it away.',face:'n',then:()=>{lessonOn=game.island!.code}},{t:'Build anything you like, then come and see me. I\'ve got a bigger job for you!',face:'wink'}];
 function giveDock(){if(freeSlot()<0)toast('Your pockets are full. Make room, then ask Thomas for the dock');else giveThomas(['dock'])}
 const dockPages=(first: string)=>[{t:first,face:'wow'},{t:'There\'s a ship out at sea with nowhere to land. Without a dock, nobody can go exploring!',face:'worry'},{t:'Here, I\'ve got everything you need. It\'s in your pockets now.',then:giveDock,face:'happy'},{t:'Take it to the beach and hold it. Point it out to sea, then build it!',face:'wink'}];
 export function talkThomas(){if(game.thomas!.talk>0&&!$('#bubble').classList.contains('hide')&&game.thomas!.pages&&game.thomas!.pages.length){sayPages(game.thomas!.pages);return}
