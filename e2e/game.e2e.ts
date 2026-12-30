@@ -142,7 +142,7 @@ test('sword: draw, sneak up behind a stranger and strike', async ({ browser }) =
   await signUp(page, 'Blade');
   await newIsland(page);
   // a new world starts with empty pockets and no backpack
-  expect(await page.evaluate(() => { const P = (window as any).thDebug.game.P; return [P.inv.filter(Boolean).length, P.pack]; })).toEqual([0, null]);
+  expect(await page.evaluate(() => { const P = (window as any).thDebug.game.P; return [P.inv.filter(Boolean).length, P.pack ?? null]; })).toEqual([0, null]);
   // nobody to fight at home: alone on the island, picking a place sets sail at once
   expect(await page.evaluate(() => (window as any).thDebug.foes.length)).toBe(0);
   await publish('e2ecamp1', camp('Camp Cove'));
