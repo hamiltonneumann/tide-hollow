@@ -63,6 +63,13 @@ export interface Stage {
   sun: THREE.DirectionalLight;
 }
 
+/** three.js works out where everything in the scene is before each picture, hidden things too, and most of what's in the scene is hidden: shut eyes, other
+ *  weapons, people far away. So a hidden thing, and all that's in it, waits until it shows. Only for the picture: asking where something is still works. */
+function restHidden(scene: THREE.Scene): void {
+  let picture = false; const P = THREE.Object3D.prototype, go = P.updateMatrixWorld;
+  P.updateMatrixWorld = function (force?: boolean) { if (picture && !this.visible) { this.matrixWorldNeedsUpdate = true; return; } go.call(this, force); };
+  scene.updateMatrixWorld = function (force?: boolean) { picture = true; try { go.call(this, force); } finally { picture = false; } };
+}
 export function createStage(canvas: HTMLCanvasElement, pixelRatio: number): Stage {
   const R = new THREE.WebGLRenderer({ canvas, antialias: true });
   R.setPixelRatio(pixelRatio); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -74,6 +81,7 @@ export function createStage(canvas: HTMLCanvasElement, pixelRatio: number): Stag
   const sun = new THREE.DirectionalLight(0xfff0d0, .82); sun.castShadow = true; sun.shadow.mapSize.set(PAINT ? 1024 : 2048, PAINT ? 1024 : 2048); // about 2 cm to a square
   Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 90 }); sun.shadow.bias = -.0008; sun.shadow.normalBias = 1.2; // metres, see above
   scene.add(sun, sun.target);
+  restHidden(scene);
   return { R, scene, cam, hemi, lamp, sun };
 }
 

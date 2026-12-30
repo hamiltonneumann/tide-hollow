@@ -86,7 +86,7 @@ export function thunderSound(){try{if(!audio.AC||audio.AC.state!=='running'||!SN
 export function updateTOD(){const hr=hostMinutes()/60;
  const n=hr<5||hr>=21?1:hr<7?1-sm((hr-5)/2):hr>=19?sm((hr-19)/2):0;// dawn 5-7 AM, dusk 7-9 PM
  const d=hr>=17.5&&hr<21?Math.sin(clamp((hr-17.5)/3.5,0,1)*Math.PI):hr>=5&&hr<8?Math.sin(clamp((hr-5)/3,0,1)*Math.PI)*.8:0;// sunrise and sunset glow
- tmpC.copy(SKY[0]).lerp(SKY[1],n).lerp(SKY[2],d*.76);(scene.background as THREE.Color).copy(tmpC);(scene.fog as THREE.Fog).color.copy(tmpC);skyPaint(tmpC);
+ tmpC.copy(SKY[0]).lerp(SKY[1],n).lerp(SKY[2],d*.76);(scene.background as THREE.Color).copy(tmpC);(scene.fog as THREE.Fog).color.copy(tmpC);/* the page behind gets its colour once the weather is in it, below: two colours a frame would have the whole page worked out again every time */
  water.material.color.copy(WAT[0]).lerp(WAT[1],n).lerp(DUSKW,d*.3);nightTick(n);olNight(n);NIGHT.uNight.value=n;NIGHT.uGlow.value=AREA.on&&AREA.doc&&AREA.doc.glow?n:0;
  hemi.color.copy(HSK[0]).lerp(HSK[1],n);hemi.groundColor.copy(HGR[0]).lerp(HGR[1],n);hemi.intensity=lerp(PAINT?.88:.6,.2,n)+d*.04;
  sun.color.copy(SUNC[0]).lerp(SUNC[1],n).lerp(SUNC[2],d*.7);sun.intensity=lerp(PAINT?.36:.62,.12,n);

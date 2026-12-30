@@ -137,7 +137,7 @@ function perfTick(raw: number){if(document.hidden)return;if(raw>.25){if(raw<2&&+
 let shadowN=0;
 function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.min(raw,.05)*timeScale(raw);/* hit-stop: a blow freezes everything for a few frames */game.T+=dt;WU.uT.value=game.T%1000;perfTick(raw);fpsTick(raw);ambTick(dt);
  const fm=islandG.userData.foam;if(fm){const k=1+Math.sin(game.T*.9)*.004;fm.scale.set(k,1,k);fm.material.opacity=.42+Math.sin(game.T*.9)*.1}
- for(const t of game.trees){if(t.shake>0){t.shake-=dt;t.leaves.rotation.z=Math.sin(t.shake*40)*t.shake*.15}else if(t.lod)t.leaves.rotation.z=0;/* the wind moves these itself (flora/shader.ts) */else{const w=game.T*(.9+WX.k.s*.9)+t.x*.31+t.z*.17,g=1+WX.k.r*.8+WX.k.s*3;t.leaves.rotation.z=(Math.sin(w)*.03+Math.sin(w*2.3+1)*.01)*g;t.leaves.rotation.x=Math.sin(w*.75+2)*.022*g}/* a gentle breeze, on this screen only (never sent) */if(t.rest>0)t.rest-=dt}
+ for(const t of game.trees){if(t.shake>0){t.shake-=dt;t.leaves.rotation.z=Math.sin(t.shake*40)*t.shake*.15}else if(t.lod){if(t.leaves.rotation.z)t.leaves.rotation.z=0}/* the wind moves these itself (flora/shader.ts) */else if(t.g.visible){const w=game.T*(.9+WX.k.s*.9)+t.x*.31+t.z*.17,g=1+WX.k.r*.8+WX.k.s*3;t.leaves.rotation.z=(Math.sin(w)*.03+Math.sin(w*2.3+1)*.01)*g;t.leaves.rotation.x=Math.sin(w*.75+2)*.022*g}/* a gentle breeze, on this screen only (never sent) */if(t.rest>0)t.rest-=dt}
  if(game.mode==='play'&&!game.paused){updateMe(dt)}
  if(!game.paused){combatTick(dt,Math.min(raw,.05));mercTick(dt);wildTick(dt);shelterTick(dt);fruitTick(dt);statusTick();lowHealthTick()}
  fishTick(dt);

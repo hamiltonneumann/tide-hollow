@@ -22,7 +22,7 @@ import { AREA, PEACE, elsewhere, inPeace, waterAt, type Live, type LiveNpc } fro
 import type { AreaChest, AreaDoor, AreaObj, AreaZone } from './doc';
 import { RACING, SAL, SAL_ID } from '../core/races';
 import { askRace } from './race';
-import { live, npcs, openLid, showLock, lockTick } from './build';
+import { doing, live, npcs, openLid, showLock, lockTick } from './build';
 import { boatNear, getIn, riding } from './boats';
 import { fishName, fishOf } from '../core/fish';
 import { addFish, fishing } from '../entities/fishing';
@@ -121,7 +121,7 @@ export function areaTarget(): AreaTarget | null {
   const offer = (d: number, max: number, t: () => AreaTarget) => { if (d < max && d < bd) { bd = d; best = t(); } };
   for (const n of npcs) if (!elsewhere(n.d) && meets(n) && !isGone(n.id) && !isScared(n.id) && !away(n.id) && !resting(n.c) && Math.abs(n.pos.y - me.pos.y) < 3) offer(near(n.pos.x, n.pos.z), 1.6 + n.d.size * .9, () => ({ area: true, nohit: true, label: (has(n) ? 'talk to ' : n.d.work ? 'trade with ' : 'greet ') + n.d.name, npc: n }));
   if (game.indoor) return best;
-  for (const L of live.values()) {
+  for (const L of doing()) {
     if (L.kind === 'npc' && away(L.id)) continue;
     if (L.kind === 'chest' && !hasGot(L.id)) offer(near(L.x, L.z), 2, () => ({ area: true, nohit: true, label: 'open chest', chest: L }));
     else if (L.kind === 'door') { const d = AREA.doc!.doors.find(q => q.i === L.id); if (d) offer(near(L.x, L.z), 1.9, () => ({ area: true, nohit: true, label: isOpen(d) ? 'go through' : 'unlock', door: d })); }
@@ -212,7 +212,7 @@ function labels(): void {
     V.set(x, y, z).project(cam); if (V.z > 1) return; let e = tags[n]; if (!e) { e = document.createElement('div'); $('#says').appendChild(e); tags.push(e); } n++;
     if (e.textContent !== text) e.textContent = text; e.className = 'atag ' + cls; e.style.left = (V.x * .5 + .5) * gW() + 'px'; e.style.top = (-V.y * .5 + .5) * gH() + 'px';
   };
-  if (on) for (const L of live.values()) {
+  if (on) for (const L of doing()) {
     if (L.kind === 'door') { const d = AREA.doc!.doors.find(q => q.i === L.id); if (d && d.name && near(d.x, d.z) < 11) put(d.name, d.x, L.g.position.y + (d.look === 'none' ? 1.6 : 3.7), d.z, ''); if (d && d.l && !isOpen(d) && near(d.x, d.z) < 9) put(need(d.l), d.x, L.g.position.y + 2.15, d.z, 'shut'); }
     else if (L.way && L.way.o.l && !isOpen(L.way.o) && near(L.way.x, L.way.z) < 8) put(need(L.way.o.l), L.way.x, L.g.position.y + (L.way.gate ? 2.1 : 1.75) * (L.way.o.s || 1), L.way.z, 'shut');
     else if (L.kind === 'npc') { const p = L as LiveNpc; if (!elsewhere(p.d) && (isSal(p) ? !RACING.on : meets(p)) && !away(p.id) && !isGone(p.id) && !isScared(p.id) && !(chat && chat.n === p) && near(p.pos.x, p.pos.z) < 5) put('…', p.pos.x, p.pos.y + 2.15 * (p.c.h || 1) * p.d.size, p.pos.z, 'dots'); }
@@ -262,7 +262,7 @@ export function areaTick(dt: number): void {
   if ((cull -= dt) <= 0) { cull = .15; sort(); }
   batchTick(); shopTick();
   hazeTick(game.T);
-  for (const L of live.values()) { if (L.tick && L.g.visible) L.tick(game.T); if (L.lock) lockTick(L, dt); }
+  for (const L of doing()) { if (L.tick && L.g.visible) L.tick(game.T); if (L.lock) lockTick(L, dt); }
   for (const [id, k] of lids) { const L = live.get(id), l = L && L.g.getObjectByName('lid'); if (!l || k >= 1) { lids.delete(id); continue; } const u = Math.min(1, k + dt * 3); l.rotation.x = -1.9 * (1 - (1 - u) * (1 - u)); lids.set(id, u); }
   labels();
   const me = game.me; if (game.mode !== 'play' || !me) { endChat(); return; }

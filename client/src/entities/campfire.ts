@@ -2,6 +2,7 @@
 // basket, or make a meal from fish and fruit (core/meals.ts). What you make goes in the basket, and you can eat it there too.
 import { game } from '../core/state';
 import { AREA } from '../area/state';
+import type { AreaObj } from '../area/doc';
 import { groundY } from '../world/terrain';
 import { sfx } from '../audio/sound';
 import { bagOf, equip, renderBag } from '../ui/inventory';
@@ -20,10 +21,13 @@ import { MEALS, mealOf, parts, plan } from '../core/meals';
 /** Things with a fire you can cook on. */
 export const FIRES = ['campfire', 'pirateflame', 'brazier', 'cookpot'];
 interface Fire { k: string; x: number; z: number; d: number; s: number }
+/** The fires here, looked up once: a world holds thousands of things. */
+let of: unknown = null, had = -1, fires: AreaObj[] = [];
+function firesOf(all: AreaObj[]): AreaObj[] { if (all !== of || all.length !== had) { of = all; had = all.length; fires = all.filter(o => FIRES.includes(o.k)); } return fires; }
 /** The nearest fire, and how far off it is. */
 export function fireNear(): Fire | null {
   const m = game.me; let best: Fire | null = null; if (!m || !AREA.on || !AREA.doc || game.indoor) return null;
-  for (const o of AREA.doc.objs) if (FIRES.includes(o.k)) { const d = Math.hypot(o.x - m.pos.x, o.z - m.pos.z) - .3 * (o.s || 1); if ((!best || d < best.d) && d < 4.2 && Math.abs(groundY(o.x, o.z) - m.pos.y) < 2.5) best = { k: o.k, x: o.x, z: o.z, d, s: o.s || 1 }; }
+  for (const o of firesOf(AREA.doc.objs)) { const d = Math.hypot(o.x - m.pos.x, o.z - m.pos.z) - .3 * (o.s || 1); if ((!best || d < best.d) && d < 4.2 && Math.abs(groundY(o.x, o.z) - m.pos.y) < 2.5) best = { k: o.k, x: o.x, z: o.z, d, s: o.s || 1 }; }
   return best;
 }
 /** Just over its flames. */
