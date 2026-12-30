@@ -2,7 +2,7 @@
 // World epoch (full resets: hamilton 2026-12-06 and 2026-12-30): islands and mailboxes live in Durable Objects named WORLD + code or
 // player, so raising EPOCH (lib.js) starts them all fresh. Accounts start over the first time each one signs in (session). What the
 // world maker built is in the Atlas, which isn't part of it. The sheet's old rows stay where they are, but the game no longer opens those islands.
-const WORLD = 'w' + EPOCH + ':';
+const WORLD = 'w2:'; // UNDO of the 2026-12-30 fresh start: the rooms and mailboxes from before it
 const OBJ_KINDS = ['bridge', 'fountain', 'lamp', 'flagpole', 'flag', 'statue', 'dummy', 'fishdock', 'rowboat', 'sailboat', 'motorboat'];
 const NPC_IDS = ['thomas', 'bank', 'shelter']; // the bank and the animal shelter aren't anyone's home, but they're built and moved like one
 // island NPCs pin notes on the town hall board now and then, in character (hamilton 2026-12-07)
@@ -64,8 +64,14 @@ async function googleSub(env, credential) {
 async function session(env, google_sub) {
   const { player_id, created } = await sheets(env, 'login', { google_sub });
   // the first time since the last fresh start: no name, level or looks. The player id stays, and with it who may open the world maker
-  const box = env.MAILBOX.get(env.MAILBOX.idFromName(WORLD + player_id));
-  if (!(await (await box.fetch('https://mail/begun', { method: 'POST' })).json()).begun) {
+  const box = env.MAILBOX.get(env.MAILBOX.idFromName('w3:' + player_id));
+  const old = (await (await box.fetch('https://mail/old', { method: 'POST' })).json()).old;
+  if (old) { // back to how the account was, once
+    if (old.player) await sheets(env, 'savePlayer', { ...old.player, player_id });
+    if (old.look) await sheets(env, 'saveLook', { ...old.look, player_id });
+    await box.fetch('https://mail/undone', { method: 'POST' });
+  }
+  if (false) {
     // what it was goes into its new mailbox first, so a fresh start can be taken back. No copy, no fresh start: signing in fails and can be tried again
     if (!created) await box.fetch('https://mail/keep', { method: 'POST', body: JSON.stringify(await sheets(env, 'getPlayer', { player_id })) });
     if (!created) await Promise.all([
@@ -245,7 +251,8 @@ export class Island extends DurableObject {
   }
 
   /** Made since the last fresh start? Islands from before it are still in the sheet, but nobody can go there. */
-  async born(code, area) { return area ? (await (await this.env.ISLAND.get(this.env.ISLAND.idFromName(WORLD + code)).fetch('https://island/born')).json()).born : !!await this.ctx.storage.get('born'); }
+  async born() { return true; } // eslint-disable-line
+  async born3(code, area) { return area ? (await (await this.env.ISLAND.get(this.env.ISLAND.idFromName(WORLD + code)).fetch('https://island/born')).json()).born : !!await this.ctx.storage.get('born'); }
 
   async load(code, area = false) {
     if (!await this.born(code, area)) return false;
@@ -1009,6 +1016,8 @@ export class Mailbox extends DurableObject {
     }
     if (op === 'begun') return json({ begun: !!await st.get('begun') }); // has this account started over? (session)
     if (op === 'keep') { if (!await st.get('old')) await st.put('old', { ...b, at: Date.now() }); return json({ ok: true }); } // the account as it was. A second try doesn't overwrite it
+    if (op === 'old') return json({ old: await st.get('undone') ? null : await st.get('old') || null });
+    if (op === 'undone') { await st.put('undone', Date.now()); return json({ ok: true }); }
     if (op === 'begin') { await st.put('begun', Date.now()); return json({ ok: true }); }
     if (op === 'count') return json({ ok: true, data: { n: (await st.list({ prefix: 'm:' })).size } });
     if (op === 'list') return json({ ok: true, data: { items: await all() } });

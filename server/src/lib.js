@@ -12,7 +12,7 @@ export const normCode = c => { const v = String(c || '').toUpperCase().replace(/
 // ---- session tokens: "<player_id>.<expiry>.<hmac>", signed with the server-only SHEETS_SECRET ----
 // EPOCH: which fresh start the game is on (hamilton 2026-12-30: every account from scratch). It's part of the signature, so everyone
 // signed in from before has to sign in again. Same number as WORLD_EPOCH in client/src/save/profile.ts.
-export const EPOCH = 3;
+export const EPOCH = 4;
 export const TOKEN_DAYS = 60;
 export const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 export async function hmac(env, msg) {
