@@ -4,6 +4,7 @@
 // and where each boat was left. A boat left alone for a while goes back to where it was placed.
 // On your own island they're built from the construction permit and moored in the water (hamilton 2026-12-29), and work the same.
 // With a pole in your hands and the boat lying still you stand up in it, and while your line is out the stick walks you about aboard.
+import * as THREE from 'three';
 import { game } from '../core/state';
 import { keys } from '../core/keys';
 import { sticks } from '../core/input';
@@ -24,7 +25,7 @@ import { sfx } from '../audio/sound';
 import { NET } from '../net/room';
 import { AREA, areaEdge, deckY, NO_WATER, type Live } from './state';
 import { live } from './build';
-import { AFLOAT, BOATS, pushesOff, type BoatKind } from './boatkinds';
+import { AFLOAT, BOATS, petSeat, pushesOff, type BoatKind } from './boatkinds';
 import { AGROUND, along, airtime, besides, fly, leap, rams, shoveFar, skid, spinFor, turnTo, type Way } from './aground';
 import { ahead, drift, DRIFT, rub } from './drift';
 import type { AreaObj } from './doc';
@@ -282,6 +283,20 @@ let made = 0;
 export function takeHelm(b: Boat): void { b.who = [me()]; sitIn(b); }
 /** The race is over: the boat goes, and you're back on your feet. */
 export function sinkBoat(b: Boat): void { if (mine === b) { mine = null; if (game.me) { game.me.c.emote = null; game.me.by = undefined; } } b.L.gone(); boats.delete(b.id); }
+/** Has this one an animal along? */
+const hasPet = (id: string): boolean => !!(id === me() ? game.P.pet : (game.bots as any[]).find(q => q.id === id)?.app?.pet);
+const petAt = (b: Boat, id: string) => petSeat(b.k, b.who.length, b.who.slice(0, b.who.indexOf(id)).filter(hasPet).length);
+const tip = new THREE.Euler(0, 0, 0, 'YXZ'), spot = new THREE.Vector3();
+/** Where the animal of someone in a boat rides, moving with the boat: its own spot, 'full' if there's none left, or null if they're not in one. '' is you. */
+export function petAboard(id: string): { x: number; y: number; z: number; rot: THREE.Euler; key: string } | 'full' | null {
+  let b: Boat | undefined; const who = id || me(); if (!id) b = mine || undefined; else for (const q of boats.values()) if (q.who.includes(id)) { b = q; break; } if (!b) return null;
+  const s = petAt(b, who); if (!s) return 'full'; const g = b.L.g; tip.set(g.rotation.x, b.r, g.rotation.z); spot.set(s[0], s[2], s[1]).multiplyScalar(b.s).applyEuler(tip);
+  return { x: b.x + spot.x, y: height(b) + spot.y, z: b.z + spot.z, rot: tip, key: b.id + s.join() };
+}
+/** On your feet, you walk round the animals aboard and not through them. */
+function roundPets(b: Boat): void {
+  for (const id of b.who) { const s = hasPet(id) && petAt(b, id); if (!s) continue; const u = feet.u - s[1], v = feet.v - s[0], d = Math.hypot(u, v); if (d < .5) { const k = d > .01 ? .5 / d : 0; feet.u = s[1] + (k ? u * k : -.5); feet.v = s[0] + v * k; } }
+}
 /** Someone else in a boat: where they sit, and sitting there. */
 export function crewIn(b: Boat, c: any, dt: number): void { const q = seatAt(b, 0); if (!c.emote || c.emote.k !== 'sit') c.emote = { k: 'sit', t: 0, seat: q.y }; c.g.position.set(q.x, height(b), q.z); c.g.rotation.y = b.r; animChar(c, dt, false, 0); }
 /** You, sitting in a boat. True while you are. */
@@ -310,7 +325,7 @@ function onFeet(b: Boat, dt: number, yaw: number): void {
     if (go > .15) {
       const X = p.x, Z = p.z, s = 1.9 * go * dt / b.s; want = Math.atan2(X, Z);
       feet.u += (X * n + Z * c) * s; feet.v += (X * c - Z * n) * s;
-      const L = b.k.len * .72; feet.u = clamp(feet.u, -L, L); const W = b.k.wide * .62 * Math.sqrt(Math.max(.1, 1 - (Math.max(0, feet.u) / b.k.len) ** 2)); feet.v = clamp(feet.v, -W, W); // inside its sides, which close in towards the bow
+      roundPets(b); const L = b.k.len * .72; feet.u = clamp(feet.u, -L, L); const W = b.k.wide * .62 * Math.sqrt(Math.max(.1, 1 - (Math.max(0, feet.u) / b.k.len) ** 2)); feet.v = clamp(feet.v, -W, W); // inside its sides, which close in towards the bow
     }
     feet.yaw += Math.atan2(Math.sin(want - feet.yaw), Math.cos(want - feet.yaw)) * Math.min(1, dt * 10);
   } else if (!showing()) { const k = Math.min(1, dt * 5); feet.u += (q[1] - feet.u) * k; feet.v += (q[0] - feet.v) * k; feet.yaw += Math.atan2(Math.sin(b.r - feet.yaw), Math.cos(b.r - feet.yaw)) * k; }
