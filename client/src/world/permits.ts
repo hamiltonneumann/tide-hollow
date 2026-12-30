@@ -1,6 +1,6 @@
 /* The building permit (phase 2 split from main.ts, code moved verbatim): painting the ground, planting and clearing trees, the shovel, permit mode and the town hall's permit counter. Painted cells and tree edits live on game (gOv, treeEd); the two highlight meshes (pathHL, pathX) are built in main.ts once the scene exists. */
 import { deskName, deskSays, deskOpen } from '../ui/desk';
-import { BUILDING } from '../core/papers';
+import { isPermit } from '../core/papers';
 import type { Thing } from '../ui/buildlist';
 import { tradeOf, JOB_NAME } from '../core/villagers';
 import { lockOn } from '../town/unlocks';
@@ -46,8 +46,8 @@ import type { Building } from '../core/types';
    treeEd = {rm: seed trees cleared (cell keys), add: [x, z, 'tree'|'palm'] planted}. Both live in civic and on the server. */
 export const PERMITS=[{k:'shovel',name:'Dig up',sh:true},{k:'path',name:'Dirt path',g:'path'},{k:'cobble',name:'Cobblestone path',g:'cobble'},{k:'grass',name:'Grass',g:'grass'},{k:'sand',name:'Sand',g:'sand'},{k:'water',name:'Water',g:'water'},{k:'tree',name:'Tree',tr:'tree'},{k:'palm',name:'Palm tree',tr:'palm'},{k:'fence',name:'Wooden fence',fe:true},{k:'lamp',name:'Lamp post',lp:true}];
 export const PERMIT=Object.fromEntries(PERMITS.map(q=>[q.k,q]));
-/** What the building permit in your hand is set to: one of PERMITS, once you've picked it from the list. */
-export const brush=(): any=>game.P.eq===BUILDING&&game.pick?PERMIT[game.pick]:undefined;
+/** What the permit in your hand is set to: one of PERMITS, once you've picked it from the list. The construction permit only has Dig up of these. */
+export const brush=(): any=>isPermit(game.P.eq)&&game.pick?PERMIT[game.pick]:undefined;
 export function renderPaths(){renderGround()}
 export function renderGround(){game.mapV++;if(!game.island||!G.splat)return;game.pathSet=new Set([...game.gOv].filter(([k,v])=>{if(v!=='path'&&v!=='cobble')return false;const[x,z]=k.split(',').map(Number),cx=x+.5,cz=z+.5;return!isSwim(cx,cz)&&landY(cx,cz)>-.15}).map(([k])=>k));/* paths that ended up under water aren't walkways (hamilton): NPCs skip them */
  clearTimeout((renderGround as any).th);(renderGround as any).th=setTimeout(()=>{if(game.thomas&&game.island)game.thomas.path=catPath(game.island.seed)},2500);/* Thomas re-plans his walks to use the paths */
@@ -173,14 +173,16 @@ export function twView(v: string){for(const id of['twMain','twVil'])$('#'+id).cl
 export function deskPapers(){for(const b of document.querySelectorAll<HTMLElement>('#twMain [data-paper]')){const held=game.P.inv.includes(b.dataset.paper!);b.classList.toggle('have',held);b.querySelector('small')!.textContent=held?'You have it. Tap to hand it back':b.dataset.say!}}
 /** What a construction permit can build right now: ui/buildlist.ts shows it. */
 export function consThings(): Thing[]{const mayor=roleOf(myId())==='mayor',npc=game.civic.npc||{};
- return([...homeless().map(v=>({k:'vil:'+v.id,pic:ICON.vilhome,name:v.name+'\'s house',about:'A home for '+v.name+'.'})),...shopsToBuild().map(v=>({k:'shop:'+v.id,pic:ICON.vilshop,name:signFor(tradeOf(v.job)!,v.name),about:`${v.name}'s shop. Pick a style as you place it.`,lock:lockOn(tradeOf(v.job)!)})),
+ return([digUp(),...homeless().map(v=>({k:'vil:'+v.id,pic:ICON.vilhome,name:v.name+'\'s house',about:'A home for '+v.name+'.'})),...shopsToBuild().map(v=>({k:'shop:'+v.id,pic:ICON.vilshop,name:signFor(tradeOf(v.job)!,v.name),about:`${v.name}'s shop. Pick a style as you place it.`,lock:lockOn(tradeOf(v.job)!)})),
   {k:'house',pic:ICON.house,name:'Home',about:'One for each islander.',done:!!myMember().house},
   ...(mayor&&game.civic.dock===null?[{k:'dock',pic:ICON.dock,name:'Dock',about:'Where everyone arrives. Only the mayor can place it.'}]:[]),
   ...OBJ_IDS.filter(k=>k!=='lamp'&&!OBJS[k].boat/* Sailor Sam sells those */&&(k!=='statue'||hasReward('statue',bestLv()))).map(k=>({k:'o_'+k,pic:ICON['o_'+k],name:OBJS[k].name,about:OBJS[k].sub+'.',done:k==='statue'&&(game.civic.objs||[]).some((o: any)=>o.k==='statue'&&o.by===myId())})),
   ...(mayor?[{k:'npchome',pic:ICON.npchome,name:'Thomas\'s home',about:'Only the mayor can place it.',done:!!npc.thomas},{k:'bank',pic:ICON.bank,name:'Bank',about:'For everyone\'s lifetime achievements. It opens once a villager is the banker.',done:!!npc.bank,lock:lockOn('bank')},{k:'shelter',pic:ICON.shelter,name:'Animal shelter',about:'Boards 4 animals for each of you. Only the mayor can place it.',done:!!npc.shelter,lock:lockOn('shelter')}]:[]),
   /* a shop can go up before anybody works there */...emptyToBuild().map(t=>({k:'shop:'+t,pic:ICON.vilshop,name:t==='smith'?'Blacksmith':SHOPS[t].n,about:`It opens once a villager is the ${JOB_NAME[t].toLowerCase()}.`,lock:lockOn(t)}))] as (Thing&{done?: boolean})[]).filter(t=>!t.done)/* what there's only one of leaves the list once it stands */}
 /** And a building permit. */
-export function buildThings(): Thing[]{return PERMITS.map(q=>({k:q.k,pic:ICON[q.k],name:q.name,about:q.sh?'Digs up anything that was placed.':q.tr?'Plant one, or clear one away.':q.fe||q.lp?'Place as many as you like.':'Lay it on the ground, or take it up again.'}))}
+export function buildThings(): Thing[]{return PERMITS.map(thingOf)}
+const digUp=()=>thingOf(PERMIT.shovel);
+const thingOf=(q: any): Thing=>({k:q.k,pic:ICON[q.k],name:q.name,about:q.sh?'Digs up anything that was placed.':q.tr?'Plant one, or clear one away.':q.fe||q.lp?'Place as many as you like.':'Lay it on the ground, or take it up again.'});
 /* first time you pick something from the building permit, a one-line how-to */
 export function permitHint(k: any){const q=PERMIT[k];if(!q)return;game.P.hint=game.P.hint||{};if(game.P.hint[k])return;game.P.hint[k]=1;
   const v=game.touchMode?'Tap':'Click';toast(q.sh?`${v} anything that was placed to dig it up.`:q.tr?`${v} a spot to plant a ${q.name.toLowerCase()}. ${v} one to clear it.`:`${v} the ground to lay ${q.name.toLowerCase()}. ${v} it again to remove it.`)}
