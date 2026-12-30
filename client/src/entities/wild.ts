@@ -15,7 +15,7 @@ import { roomClamp } from '../world/rooms';
 import { AREA, areaEdge, inPeace, waterAt } from '../area/state';
 import { clear } from '../area/finds';
 import { flee } from '../area/flee';
-import { riding } from '../area/boats';
+import { petAboard, riding } from '../area/boats';
 import { have, take } from '../town/villagers';
 import { dayOf } from '../core/villagers';
 import { fishOf, fishPrice } from '../core/fish';
@@ -222,15 +222,16 @@ export function releaseBoarded(i: number): void { const p = stalls()[i]; if (!p)
 /** Nobody brought it a fruit in time. */
 function lost(): void { const p = myPet(); if (!p) return; partWays(); freshPet(); setPet(null); toast(`${p.n} didn't wake up in time, and is gone for good.`); sfx('hurt', .6, .7); }
 
-interface Pal { p: Pet; key: string; a: Animal; s: Species; pos: THREE.Vector3; yaw: number; /** how long you've stood still */ still: number; /** on the move */ on: boolean; /** where its friend was, and how long they've stood there */ ox: number; oz: number; rest: number; /** it has come round to their side since they stopped */ by: boolean }
+interface Pal { p: Pet; key: string; a: Animal; s: Species; pos: THREE.Vector3; yaw: number; /** how long you've stood still */ still: number; /** on the move */ on: boolean; /** where its friend was, and how long they've stood there */ ox: number; oz: number; rest: number; /** it has come round to their side since they stopped */ by: boolean; /** its spot in a boat, and the jump into it: how far along, and from where */ spot?: string; leap?: number; from?: THREE.Vector3 }
 const pals = new Map<string, Pal>(), myKey = () => 'me', keyOf = (p: Pet) => p.k + p.c;
-function follow(q: Pal, o: THREE.Vector3, oyaw: number, aboard: boolean, mine: boolean, dt: number): void {
+type Aboard = ReturnType<typeof petAboard>;
+function follow(q: Pal, o: THREE.Vector3, oyaw: number, aboard: Aboard, mine: boolean, dt: number): void {
   const a = q.a, px = q.pos.x, pz = q.pos.z, mv = Math.hypot(o.x - q.ox, o.z - q.oz) / Math.max(dt, 1e-4); q.ox = o.x; q.oz = o.z; q.rest = mv > .4 ? 0 : q.rest + dt; if (!q.rest) q.by = false;
   // at your heels while you walk; once you stop it comes round and sits beside you, where you can see it from the front and the back
   const beside = q.rest > .3, c = Math.cos(oyaw), n = Math.sin(oyaw), side = (px - o.x) * c - (pz - o.z) * n < 0 ? -1 : 1, back = beside ? -.1 : .8, out = (beside ? 1 : .85) * side, bx = o.x - n * back + c * out, bz = o.z - c * back - n * out;
   dress(a, q.p.j, bagOn(q.p) || ''); if (mine) bulge(a, carrying(), dt);
   if (mine && !aboard && (petFight(q, dt, stand) || q.p.j === 'scout' && fetchTick(q, dt, stand))) { q.on = false; q.rest = 0; q.by = false; return; }
-  if (aboard) { q.pos.set(o.x + Math.sin(oyaw) * .5, o.y + .1, o.z + Math.cos(oyaw) * .5); q.yaw = oyaw; q.still = 9; a.g.position.copy(q.pos); a.g.rotation.y = q.yaw; animAnimal(a, dt, game.T, 0, { sit: true }); return; } // hops in with you
+  a.g.visible = aboard !== 'full'; if (aboard) { sail(q, o, aboard, dt); return; } if (q.spot) { q.spot = undefined; a.g.rotation.set(0, q.yaw, 0, 'XYZ'); }
   const gap = Math.hypot(o.x - px, o.z - pz); let v = 0;
   if (gap > 13) { q.pos.set(bx, 0, bz); q.yaw = oyaw; moveBy(q.pos, 0, 0, .25); puff(q.pos.x, q.pos.z, '#fff4dc', 6); }
   else {
@@ -242,6 +243,14 @@ function follow(q: Pal, o: THREE.Vector3, oyaw: number, aboard: boolean, mine: b
   if (mine && game.indoor) [q.pos.x, q.pos.z] = roomClamp(q.pos.x, q.pos.z);
   q.still = v > .3 ? 0 : q.still + dt; const look = q.on ? 0 : Math.atan2(o.x - q.pos.x, o.z - q.pos.z); if (!q.on && gap < 4) q.yaw = turn(q.yaw, look, dt * 2);
   stand(q, dt, v, { sit: q.still > 1.6, wag: q.still < 1.6 || a.hop > 0 ? .7 : .25 });
+}
+/** In a boat it has a spot of its own (hamilton 2026-12-30): it jumps in after you, sits there looking out over the water, and leans with the boat. */
+function sail(q: Pal, o: THREE.Vector3, at: NonNullable<Aboard>, dt: number): void {
+  q.on = q.by = false; q.rest = 0; q.still = 9; if (at === 'full') { q.pos.copy(o); q.spot = 'full'; return; } // no room: it's back beside you once you're out
+  if (q.spot !== at.key) { q.leap = q.spot === 'full' || Math.hypot(at.x - q.pos.x, at.z - q.pos.z) > 8 ? 1 : 0; q.from = q.pos.clone(); q.spot = at.key; }
+  const k = q.leap = Math.min(1, (q.leap ?? 1) + dt / .5), f = q.from!; q.pos.set(f.x + (at.x - f.x) * k, f.y + (at.y - f.y) * k + Math.sin(k * Math.PI) * .7, f.z + (at.z - f.z) * k);
+  q.yaw = k < 1 ? turn(q.yaw, at.rot.y, dt * 9) : at.rot.y; const g = q.a.g; g.position.copy(q.pos); if (k < 1) g.rotation.set(0, q.yaw, 0, 'YXZ'); else g.rotation.copy(at.rot);
+  animAnimal(q.a, dt, game.T, k < 1 ? 3 : 0, { sit: true, wag: .3, look: Math.sin(game.T * .45 + q.a.ph) * .55 });
 }
 /** Puts it on the ground, or in the water, where it is now, and moves its legs. */
 function stand(q: Runner, dt: number, v: number, w: { sit?: boolean; eat?: boolean; wag?: number }): void {
@@ -287,13 +296,13 @@ export function wildTick(dt: number): void {
   const place = (AREA.on ? AREA.test ? '' : 'a:' + AREA.id : 'i:' + game.island.code), key = place && place + '|' + today() + '|' + AREA.rev; if (key !== where) { where = key; settle(); }
   fetchWorld(place, dt); tossTick(dt); heartsTick(dt); const who = people(dt);
   for (const o of ones) { const d = near(o.pos.x, o.pos.z); if (d > 46 || (game.indoor && d > 20)) { if (o.a) away(o); continue; } if (!o.a) { o.a = makeAnimal(o.w.k, o.w.c); scene.add(o.a.g); } live(o, dt, who); }
-  const here = new Set<string>(), one = (id: string, p: Pet | null, o: THREE.Vector3, yaw: number, aboard: boolean) => {
+  const here = new Set<string>(), one = (id: string, p: Pet | null, o: THREE.Vector3, yaw: number, aboard: Aboard) => {
     if (!p) return; here.add(id); let q = pals.get(id); if (q && q.key !== keyOf(p)) { dropAnimal(q.a); pals.delete(id); q = undefined; }
     if (q) q.p = p; else { const a = makeAnimal(p.k, p.c); scene.add(a.g); q = { p, key: keyOf(p), a, s: speciesOf(p.k)!, pos: new THREE.Vector3(o.x, -99, o.z), yaw, still: 0, on: false, ox: 0, oz: 0, rest: 0, by: false }; q.pos.set(o.x - Math.sin(yaw) * 1.1, o.y, o.z - Math.cos(yaw) * 1.1); pals.set(id, q); } follow(q, o, yaw, aboard, id === myKey(), dt);
   };
-  if (faintClock(dt)) lost(); const p = myPet(); if (p && !(game.P.app as any).pet) show(); if (!game.hall) one(myKey(), p, me.pos, me.yaw, riding());
-  for (const b of game.bots as any[]) if (b.net && b.pos && b.app?.pet && b.c.g.visible && !game.hall) one(b.id, tidyPet(b.app.pet), b.pos, b.c.g.rotation.y, AREA.on && b.c.emote?.k === 'sit' && !b.inside && isSwim(b.pos.x, b.pos.z));
+  if (faintClock(dt)) lost(); const p = myPet(); if (p && !(game.P.app as any).pet) show(); if (!game.hall) one(myKey(), p, me.pos, me.yaw, petAboard(''));
+  for (const b of game.bots as any[]) if (b.net && b.pos && b.app?.pet && b.c.g.visible && !game.hall) one(b.id, tidyPet(b.app.pet), b.pos, b.c.g.rotation.y, b.inside ? null : petAboard(b.id));
   for (const [id, q] of pals) if (!here.has(id)) { dropAnimal(q.a); pals.delete(id); }
 }
 /** For the tests: who's about, and who's with whom. */
-export const wildLook = () => ({ ...fetchLook(), here: ones.map(o => ({ id: o.w.id, k: o.w.k as Kind, x: o.pos.x, z: o.pos.z, st: o.st, h: o.h, on: wears(o.a) })), pals: [...pals].map(([id, q]) => ({ id, k: q.p.k, on: wears(q.a), x: q.pos.x, z: q.pos.z, sat: q.a.sit > .5 })) });
+export const wildLook = () => ({ ...fetchLook(), here: ones.map(o => ({ id: o.w.id, k: o.w.k as Kind, x: o.pos.x, z: o.pos.z, st: o.st, h: o.h, on: wears(o.a) })), pals: [...pals].map(([id, q]) => ({ id, k: q.p.k, on: wears(q.a), x: q.pos.x, z: q.pos.z, sat: q.a.sit > .5, y: q.pos.y, spot: q.spot, seen: q.a.g.visible })) });

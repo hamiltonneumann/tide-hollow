@@ -29,8 +29,10 @@ let about = '', shown = '', next = 0;
 /** The permit has just been taken out, or put away. */
 export function permitHeld(): void { game.pick = null; if (permitOut()) openList(); else { game.list = false; sync(); } }
 export function openList(): void { if (!permitOut()) return; cancelHousePlace(); game.list = true; about = ''; shown = ''; sync(); $('#bbGrid').scrollTop = 0; }
+/** Is it tapped straight onto the ground? Everything on the building permit is, and digging up, which both permits have (hamilton 2026-12-29). */
+const byHand = (k: string): boolean => game.P.eq === BUILDING || k === 'shovel';
 /** Puts the list away and goes back to what you were placing, if there was something. */
-export function closeList(): void { game.list = false; const t = find(game.pick); if (!t) game.pick = null; else if (game.P.eq !== BUILDING && !game.hp) begin(t.k); sync(); renderRot(); }
+export function closeList(): void { game.list = false; const t = find(game.pick); if (!t) game.pick = null; else if (!byHand(t.k) && !game.hp) begin(t.k); sync(); renderRot(); }
 /** What the placing code calls something on the construction list. */
 const kindOf = (k: string): string => k.startsWith('shop:') ? 'vilshop' : k.startsWith('vil:') ? 'vilhome' : k;
 function begin(k: string, quiet = false): void {
@@ -45,7 +47,7 @@ function choose(k: string): void {
   if (short(keyOf(k))) { about = k; shown = ''; sync(); return; }
   if (OBJ_OF(k) && (game.civic.objs || []).length >= OBJ_MAX) { toast('This island has all the decorations it can hold'); return; }
   cancelHousePlace(); game.pick = k; game.list = false; tapSound();
-  if (game.P.eq === BUILDING) permitHint(k); else begin(k);
+  if (byHand(k)) permitHint(k); else begin(k);
   $('#cbList').dataset.k = ''; sync(); renderRot();
 }
 /** Something from the construction list was just built. Decorations you can have more of stay in hand; after anything else the list comes back. */

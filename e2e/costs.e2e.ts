@@ -19,7 +19,10 @@ test('building costs coins, moving things doesn\'t, and the first things are fre
   await set(PRICES.flag + 4); await expect(tile('o_flag')).not.toHaveClass(/dear/); await shot('list'); await pick(page, 'o_flag'); await build(); await expect(page.locator('#hsYes')).toContainText(String(PRICES.flag)); await shot('confirm');
   await page.click('#hsYes'); await expect.poll(objs).toBe('flag'); expect(await coins()).toBe(4); await expect(page.locator('#buildBox')).toBeVisible(); await expect(tile('o_flag')).toHaveClass(/dear/); // can't pay for another, so back to the list
   // dug up, it goes back up for free, and gives no coins
-  await D(page, (D) => { const o = D.game.civic.objs[0]; D.NET.send({ t: 'obj', op: 'lift', id: o.id }); }); await expect.poll(objs).toBe(''); await expect(tile('o_flag')).toContainText('Free'); expect(await coins()).toBe(4);
+  // (with Dig up on the same permit, so there's no swapping)
+  await D(page, (D) => { const o = D.game.civic.objs[0], m = D.game.me; m.pos.x = o.x - 2; m.pos.z = o.z; m.wx = m.wz = 0; }); await pick(page, 'shovel'); await expect(page.locator('#buildBox')).toBeHidden(); await page.waitForTimeout(2500); await shot('dig');
+  await expect(async () => { const at = await D(page, (D) => { const o = D.game.civic.objs[0], v = D.game.me.pos.clone().set(o.x, .4, o.z).project(D.cam); return [(v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight]; }); await page.mouse.click(at[0], at[1]); await page.getByRole('button', { name: 'Pick it up' }).click({ timeout: 3000 }); }).toPass({ timeout: 60_000 });
+  await page.waitForTimeout(300); await page.click('#bBuild'); await expect.poll(objs).toBe(''); await expect(tile('o_flag')).toContainText('Free'); expect(await coins()).toBe(4);
   await pick(page, 'o_flag'); await build(); await page.click('#hsYes'); await expect.poll(objs).toBe('flag'); expect(await coins()).toBe(4); await expect.poll(() => D(page, (D) => D.game.civic.spare.flag || 0)).toBe(0);
   // a path: a coin a square, until they run out
   await page.keyboard.press('KeyQ'); await takeOut(page, 'pbuild', false); await shot('ground'); await expect(tile('shovel')).not.toContainText('Free'); await pick(page, 'path'); await page.waitForTimeout(2500);

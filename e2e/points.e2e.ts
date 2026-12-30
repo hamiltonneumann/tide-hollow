@@ -14,7 +14,7 @@ test('taking a skill point back works on the first tap, with points waiting to b
   const { page, ctx, errors } = await player(phone, 'Pointy'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
   expect(await page.evaluate(() => 'vibrate' in navigator)).toBe(false);
   const open = () => D(page, (D) => { D.game.P.level = 6; document.querySelector<HTMLElement>('#pTraits')!.click(); });
-  const tap = async (sel: string) => { const b = (await page.locator(sel).boundingBox())!; await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); };
+  const tap = async (sel: string) => { const b = (await page.locator(sel).boundingBox())!; await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(400); }; // as far apart as a person's taps: Chrome makes no click of a touch that lands right after another
   const has = async (k: string, n: number, left: number) => {
     await expect(page.locator(`[data-card=${k}] .trPm u`)).toHaveText(String(n), { timeout: 5000 }); await expect(page.locator('.trLeft b')).toHaveText(String(left));
     await expect(page.locator('[data-tr=spend]')).toHaveClass('btn sun trHold'); await expect(page.locator('[data-tr=spend] .room>span').first()).toHaveText(/^Hold to spend/); await expect(page.locator('.trDo .btn').last()).toHaveText('Back');
