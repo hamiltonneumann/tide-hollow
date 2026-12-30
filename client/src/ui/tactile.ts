@@ -24,7 +24,7 @@ export const fastPtr: Record<number, any>={};
 document.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch')return;const b=(e.target as Element).closest<HTMLButtonElement>(FAST);if(b&&!b.disabled&&!b.closest('#bag'))fastPtr[e.pointerId]={b,x:e.clientX,y:e.clientY}},true);
 document.addEventListener('pointercancel',e=>{delete fastPtr[e.pointerId]},true);
 document.addEventListener('pointerup',e=>{const f=fastPtr[e.pointerId];delete fastPtr[e.pointerId];if(!f||f.b.disabled||Math.hypot(e.clientX-f.x,e.clientY-f.y)>18)return;
- const over=document.elementFromPoint(e.clientX,e.clientY);if(!over||!f.b.contains(over))return;game.fastT=performance.now();game.fastXY=[e.clientX,e.clientY];f.b.click()},true);
+ const over=document.elementFromPoint(e.clientX,e.clientY);if(!over||!f.b.contains(over))return;game.fastT=performance.now();game.fastXY=[e.clientX,e.clientY];f.b.click();game.fastT=performance.now();/* counted from when the button is done: opening a window can take a slow phone a second, and the late click must not land on what's in it */},true);
 game.fastT=0;
 game.fastXY=[0,0];
 document.addEventListener('click',e=>{if(e.isTrusted&&game.fastT&&performance.now()-game.fastT<800&&Math.hypot(e.clientX-game.fastXY[0],e.clientY-game.fastXY[1])<30){game.fastT=0;e.stopImmediatePropagation();e.preventDefault()}},true);

@@ -293,10 +293,14 @@ export function petAboard(id: string): { x: number; y: number; z: number; rot: T
   const s = petAt(b, who); if (!s) return 'full'; const g = b.L.g; tip.set(g.rotation.x, b.r, g.rotation.z); spot.set(s[0], s[2], s[1]).multiplyScalar(b.s).applyEuler(tip);
   return { x: b.x + spot.x, y: height(b) + spot.y, z: b.z + spot.z, rot: tip, key: b.id + s.join() };
 }
+/** How far you keep from the middle of an animal aboard, in the boat's own measure. */
+const PET_ROOM = .5;
 /** On your feet, you walk round the animals aboard and not through them. */
 function roundPets(b: Boat): void {
-  for (const id of b.who) { const s = hasPet(id) && petAt(b, id); if (!s) continue; const u = feet.u - s[1], v = feet.v - s[0], d = Math.hypot(u, v); if (d < .5) { const k = d > .01 ? .5 / d : 0; feet.u = s[1] + (k ? u * k : -.5); feet.v = s[0] + v * k; } }
+  for (const id of b.who) { const s = hasPet(id) && petAt(b, id); if (!s) continue; const u = feet.u - s[1], v = feet.v - s[0], d = Math.hypot(u, v); if (d < PET_ROOM) { const k = d > .01 ? PET_ROOM / d : 0; feet.u = s[1] + (k ? u * k : -PET_ROOM); feet.v = s[0] + v * k; } }
 }
+/** How near you are to the nearest animal aboard. */
+const petGap = (b: Boat): number => Math.min(9, ...b.who.map(id => { const s = hasPet(id) && petAt(b, id); return s ? Math.hypot(feet.u - s[1], feet.v - s[0]) : 9; }));
 /** Someone else in a boat: where they sit, and sitting there. */
 export function crewIn(b: Boat, c: any, dt: number): void { const q = seatAt(b, 0); if (!c.emote || c.emote.k !== 'sit') c.emote = { k: 'sit', t: 0, seat: q.y }; c.g.position.set(q.x, height(b), q.z); c.g.rotation.y = b.r; animChar(c, dt, false, 0); }
 /** You, sitting in a boat. True while you are. */
@@ -323,9 +327,10 @@ function onFeet(b: Boat, dt: number, yaw: number): void {
   if (out || feet.free && !showing()) {
     const p = pushing(); go = p.go; let want = out ? Math.atan2(out.x - m.pos.x, out.z - m.pos.z) : feet.yaw;
     if (go > .15) {
-      const X = p.x, Z = p.z, s = 1.9 * go * dt / b.s; want = Math.atan2(X, Z);
+      const X = p.x, Z = p.z, s = 1.9 * go * dt / b.s, was = [feet.u, feet.v], had = petGap(b); want = Math.atan2(X, Z);
       feet.u += (X * n + Z * c) * s; feet.v += (X * c - Z * n) * s;
       roundPets(b); const L = b.k.len * .72; feet.u = clamp(feet.u, -L, L); const W = b.k.wide * .62 * Math.sqrt(Math.max(.1, 1 - (Math.max(0, feet.u) / b.k.len) ** 2)); feet.v = clamp(feet.v, -W, W); // inside its sides, which close in towards the bow
+      const gap = petGap(b); if (gap < PET_ROOM - .02 && gap < had) [feet.u, feet.v] = was as [number, number]; // no room between an animal and the side: you stop there, you don't squeeze over it
     }
     feet.yaw += Math.atan2(Math.sin(want - feet.yaw), Math.cos(want - feet.yaw)) * Math.min(1, dt * 10);
   } else if (!showing()) { const k = Math.min(1, dt * 5); feet.u += (q[1] - feet.u) * k; feet.v += (q[0] - feet.v) * k; feet.yaw += Math.atan2(Math.sin(b.r - feet.yaw), Math.cos(b.r - feet.yaw)) * k; }

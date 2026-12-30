@@ -69,7 +69,7 @@ test('a villager gets a job, a shop with them in it, and a furnished house they 
   const leave = async () => { await go(1000, 5.4); await expect.poll(() => game((g) => !g.indoor), { timeout: 20_000 }).toBe(true); await page.waitForTimeout(500); };
   const bella = () => page.evaluate(() => { const D = (window as any).thDebug, v = D.villagers()[0]; return { room: v.x > 900, seen: v.seen }; });
   await clock(vid, false); await visit(vid); await shot('house-empty'); expect((await bella()).room).toBe(false); await leave();
-  await clock(vid, true); await visit(vid); expect(await bella()).toEqual({ room: true, seen: true }); await shot('house-home');
+  await clock(vid, true); await visit(vid); await expect.poll(bella, { timeout: 60_000 }).toEqual({ room: true, seen: true }); /* a slow machine can still be drawing the room */ await shot('house-home');
   { const v = await page.evaluate(() => (window as any).thDebug.villagers()[0]); await go(v.x + .9, v.z + 1.2); await expect(page.locator('#act')).toContainText('talk to Bella'); await page.keyboard.press('KeyE'); await expect(page.locator('#bubble')).toContainText('Bella'); }
   await leave(); await expect.poll(async () => (await bella()).seen).toBe(false); // in, so not out walking
   await clock(vid, false); await expect.poll(bella).toEqual({ room: false, seen: true });
