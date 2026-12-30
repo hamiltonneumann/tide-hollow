@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { game } from '../core/state';
 import { cam, scene, sun } from '../render/scene';
 import { fadingNow } from '../camera/seethrough';
-import { gridOf, type SightGrid } from '../camera/sightgrid';
+import { ahead, forgetAhead, gridBits, type SightGrid } from '../camera/sightgrid';
 import { GN, GO } from '../world/ground';
 import { tileTops } from '../world/grid';
 import { FN, FW, G, GS, landY } from '../world/terrain';
@@ -17,25 +17,25 @@ import { live } from './build';
 /** Four squares to a metre: how high it's closed there, in tenths of a metre above the foot of the thing, and which thing. */
 const FINE = 4; let side = 0, high = new Uint8Array(0), whose = new Uint16Array(0);
 interface Owner { L: Live; base: number; off: boolean }
-let owners: Owner[] = [null as any], seen = new WeakSet<Live>(), todo: Live[] = [], doc: unknown = null, scan = 0;
+let owners: Owner[] = [null as any], seen = new WeakSet<Live>(), doc: unknown = null, scan = 0;
 /** Things with openings to walk or look through count only where they're really closed; these move, or lie flat. */
 const NEVER = new Set(['o_bridge', 'petals', 'dock', 'fishdock', 'drawbridge']);
 
 interface Inside { x: number; z: number; cell: number; nx: number; nz: number; h: Float32Array }
 const insides = new Map<string, Inside | null>(), P = new THREE.Vector3(), M = new THREE.Matrix4(), INV = new THREE.Matrix4();
 /** Where a shape is closed all round, from its foot up, and how high. Air that can get in from outside doesn't count, however it gets there. */
-function insideOf(g: THREE.Object3D): Inside | null {
+function* insideOf(g: THREE.Object3D): Generator<void, Inside | null> {
   const ms: THREE.Mesh[] = []; let key = '';
   g.updateWorldMatrix(true, true); INV.copy(g.matrixWorld).invert();
   g.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh || o.userData.isOl) return; const t = [m.material].flat()[0] as any; if (!t || t.isShaderMaterial || t.transparent || t.alphaTest) return; ms.push(m); key += m.geometry.uuid + M.multiplyMatrices(INV, m.matrixWorld).elements.map(v => Math.round(v * 50)).join(); });
   if (!ms.length) return null; const was = insides.get(key); if (was !== undefined) return was;
   const pos: number[] = []; for (const m of ms) { M.multiplyMatrices(INV, m.matrixWorld); const a = m.geometry.attributes.position, ix = m.geometry.index, n = ix ? ix.count : a.count; for (let i = 0; i < n; i++) { P.fromBufferAttribute(a as THREE.BufferAttribute, ix ? ix.getX(i) : i).applyMatrix4(M); pos.push(P.x, P.y, P.z); } }
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  const s: SightGrid = gridOf(geo), { nx, ny, nz, full } = s, row = nx * nz, next: number[] = []; // 2 is outside air
+  yield; const s: SightGrid = yield* gridBits(geo), { nx, ny, nz, full } = s, row = nx * nz, next: number[] = []; // 2 is outside air
   const go = (i: number) => { if (!full[i]) { full[i] = 2; next.push(i); } };
   for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) if (!x || !z || !y || x === nx - 1 || z === nz - 1 || y === ny - 1) { if (!y && s.min.y < .1 && x && z && x < nx - 1 && z < nz - 1) continue; /* it stands on the ground: no air from below */ go(y * row + z * nx + x); }
-  while (next.length) { const i = next.pop()!, x = i % nx, z = Math.floor(i % row / nx), y = Math.floor(i / row); if (x) go(i - 1); if (x < nx - 1) go(i + 1); if (z) go(i - nx); if (z < nz - 1) go(i + nx); if (y) go(i - row); if (y < ny - 1) go(i + row); }
-  const h = new Float32Array(row); let any = false;
+  let n = 0; while (next.length) { if (++n % 8000 === 0) yield; const i = next.pop()!, x = i % nx, z = Math.floor(i % row / nx), y = Math.floor(i / row); if (x) go(i - 1); if (x < nx - 1) go(i + 1); if (z) go(i - nx); if (z < nz - 1) go(i + nx); if (y) go(i - row); if (y < ny - 1) go(i + row); }
+  yield; const h = new Float32Array(row); let any = false;
   for (let c = 0; c < row; c++) {
     let top = -1; for (let y = 0; y < ny; y++) { const f = full[y * row + c]; if (f === 2) break; if (!f) top = y; else if (top < 0 && s.min.y + y * s.cell > .5) break; }
     const t = s.min.y + (top + 1) * s.cell; if (top >= 0 && t > 1) { h[c] = t; any = true; }
@@ -47,20 +47,19 @@ const upTo = (i: Inside, x: number, z: number): number => { const a = Math.floor
 /** Big enough to hide anything, and there from far off too (play.ts). */
 const blocks = (L: Live): boolean => L.kind === 'obj' && !L.tree && !L.lock && L.r >= 2.2 && L.top! >= 1.5 && L.wide! >= .8 && !NEVER.has(L.k!);
 /** Files a thing under the squares it closes off. */
-function put(L: Live): void {
-  const i = insideOf(L.g); if (!i) return; const { x, y, z } = L.g.position, s = L.g.scale.x, n = owners.length, c = Math.cos(L.g.rotation.y) / s, k = Math.sin(L.g.rotation.y) / s, R = Math.hypot(Math.max(Math.abs(i.x), Math.abs(i.x + i.nx * i.cell)), Math.max(Math.abs(i.z), Math.abs(i.z + i.nz * i.cell))) * s; let any = false;
+function* put(L: Live): Generator<void, void> {
+  const i = yield* insideOf(L.g); if (!i || live.get(L.id) !== L) return; yield; const { x, y, z } = L.g.position, s = L.g.scale.x, n = owners.length, c = Math.cos(L.g.rotation.y) / s, k = Math.sin(L.g.rotation.y) / s, R = Math.hypot(Math.max(Math.abs(i.x), Math.abs(i.x + i.nx * i.cell)), Math.max(Math.abs(i.z), Math.abs(i.z + i.nz * i.cell))) * s; let any = false;
   const lo = (v: number) => Math.max(0, Math.floor((v - R + GO) * FINE)), hi = (v: number) => Math.min(side - 1, Math.ceil((v + R + GO) * FINE)), e = .5 / FINE;
   for (let b = lo(z); b <= hi(z); b++) for (let a = lo(x); a <= hi(x); a++) {
     const wx = (a + .5) / FINE - GO, wz = (b + .5) / FINE - GO; let h = 99; for (const [u, v] of [[0, 0], [-e, -e], [e, -e], [-e, e], [e, e]]) { const dx = wx + u - x, dz = wz + v - z; h = Math.min(h, upTo(i, dx * c - dz * k, dx * k + dz * c)); if (!h) break; }
     if (!h || landY(wx, wz) < y - .3) continue; const q = b * side + a, t = Math.min(255, Math.floor(h * s * 10)), o = whose[q]; if (o && owners[o].base + high[q] * .1 >= y + t * .1) continue; high[q] = t; whose[q] = n; any = true;
   }
-  if (any) owners.push({ L, base: y, off: false });
+  if (any) { owners.push({ L, base: y, off: false }); fresh = true; }
 }
-/** Takes in what's new here, one thing a picture. */
+/** Takes in what's new here, a little in every picture. */
 function survey(): void {
-  if (doc !== AREA.doc || side !== GN * FINE) { doc = AREA.doc; side = GN * FINE; if (high.length === side * side) { high.fill(0); whose.fill(0); } else { high = new Uint8Array(side * side); whose = new Uint16Array(side * side); } owners = [null as any]; seen = new WeakSet(); todo = []; scan = 0; lights = new WeakMap(); }
-  if (--scan <= 0) { scan = 40; for (const L of live.values()) if (L.top != null && !seen.has(L)) { seen.add(L); if (blocks(L)) todo.push(L); } }
-  const L = todo.pop(); if (L && live.get(L.id) === L) { put(L); fresh = true; }
+  if (doc !== AREA.doc || side !== GN * FINE) { doc = AREA.doc; side = GN * FINE; if (high.length === side * side) { high.fill(0); whose.fill(0); } else { high = new Uint8Array(side * side); whose = new Uint16Array(side * side); } owners = [null as any]; seen = new WeakSet(); forgetAhead(); scan = 0; lights = new WeakMap(); }
+  if (--scan <= 0) { scan = 40; for (const L of live.values()) if (L.top != null && !seen.has(L)) { seen.add(L); if (blocks(L)) ahead(put(L)); } }
 }
 
 /* ---------- how high the view is cut off, direction by direction ---------- */

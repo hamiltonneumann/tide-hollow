@@ -7,18 +7,27 @@ export interface SightGrid { min: THREE.Vector3; cell: number; nx: number; ny: n
 const fine = (size: number) => Math.max(24, Math.min(48, Math.ceil(size / .2)));
 
 /** Every box a face of the shape passes through. */
-export function gridOf(geo: THREE.BufferGeometry): SightGrid {
+export function gridOf(geo: THREE.BufferGeometry): SightGrid { const w = gridBits(geo); for (;;) { const r = w.next(); if (r.done) return r.value; } }
+/** The same, stopping for breath every so often. */
+export function* gridBits(geo: THREE.BufferGeometry): Generator<void, SightGrid> {
   const p = geo.attributes.position, ix = geo.index, box = new THREE.Box3().setFromBufferAttribute(p as THREE.BufferAttribute), size = box.getSize(new THREE.Vector3());
   const most = Math.max(size.x, size.y, size.z, .01), FINE = fine(most), cell = most / FINE, n = (v: number) => Math.min(FINE, Math.floor(v / cell) + 1), nx = n(size.x), ny = n(size.y), nz = n(size.z);
   const g: SightGrid = { min: box.min, cell, nx, ny, nz, full: new Uint8Array(nx * ny * nz) }, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), q = new THREE.Vector3();
   const count = ix ? ix.count : p.count, at = (i: number) => ix ? ix.getX(i) : i;
+  let spots = 0;
   for (let i = 0; i + 2 < count; i += 3) {
     a.fromBufferAttribute(p as THREE.BufferAttribute, at(i)); b.fromBufferAttribute(p as THREE.BufferAttribute, at(i + 1)); c.fromBufferAttribute(p as THREE.BufferAttribute, at(i + 2));
     const k = Math.max(1, Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / cell * 1.4)); // spots across the face, closer together than the boxes
     for (let u = 0; u <= k; u++) for (let v = 0; v <= k - u; v++) { q.copy(a).multiplyScalar((k - u - v) / k).addScaledVector(b, u / k).addScaledVector(c, v / k); mark(g, q); }
+    spots += k * k / 2 + 6; if (spots > 1500) { spots = 0; yield; }
   }
   return g;
 }
+/* ---------- worked out ahead of time, a little in every picture, so walking up to a house never stops the game ---------- */
+const first: Generator<void, void>[] = [], then: Generator<void, void>[] = [];
+export function ahead(job: Generator<void, void>, soon = false): void { (soon ? first : then).push(job); }
+export function workAhead(ms = 1): void { const end = performance.now() + ms; do { const q = first.length ? first : then; if (!q.length) return; if (q[0].next().done) q.shift(); } while (performance.now() < end); }
+export function forgetAhead(): void { then.length = 0; }
 const slot = (v: number, n: number) => Math.min(n - 1, Math.floor(v));
 function mark(g: SightGrid, q: THREE.Vector3): void { g.full[(slot((q.y - g.min.y) / g.cell, g.ny) * g.nz + slot((q.z - g.min.z) / g.cell, g.nz)) * g.nx + slot((q.x - g.min.x) / g.cell, g.nx)] = 1; }
 
