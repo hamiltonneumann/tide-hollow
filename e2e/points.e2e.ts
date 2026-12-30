@@ -29,7 +29,9 @@ test('taking a skill point back works on the first tap, with points waiting to b
   await tap('[data-sub=hp]'); await has('hp', was, 4);
   await tap('[data-card=str] .trSel'); await expect(page.locator('.trCard.on')).toHaveAttribute('data-card', 'str');
   // Back leaves straight away, and nothing was spent
-  await tap('[data-tr=back]'); await expect(page.locator('#mTraits')).toBeHidden(); await expect(page.locator('#mPass')).toBeVisible();
+  // on a slow phone, getting the passport ready takes a second. The tap that asked for it must not count again on whatever is under the finger by then
+  await D(page, () => { const b = document.querySelector('[data-tr=back]')!; b.addEventListener('click', () => { const t = performance.now(); while (performance.now() - t < 1000); }); (window as any).again = 0; document.addEventListener('click', (e) => { if (e.isTrusted && !e.defaultPrevented) (window as any).again++; }); });
+  await tap('[data-tr=back]'); await expect(page.locator('#mTraits')).toBeHidden(); await expect(page.locator('#mPass')).toBeVisible(); expect(await D(page, () => (window as any).again)).toBe(0);
   await open(); await has('luck', luck, 5); expect(await D(page, (D) => D.game.P.tr)).toEqual({});
   // so does a tap outside the window
   await tap('[data-add=luck]'); await has('luck', luck + 1, 4); await page.touchscreen.tap(5, 300); await expect(page.locator('#mTraits')).toBeHidden();
