@@ -5,9 +5,10 @@ import * as THREE from 'three';
 
 // Soft shadows (hamilton, 2026-12-30): an edge melts away gently, and the higher up the thing that throws it, the wider it melts: about
 // 25 cm at your feet, nearly half a metre under a tree. Each dot on the screen looks at a round patch of the shadow map, at every tenth square
-// of it (those where x - 3y divides by 10, always the same ones, so an edge slides as someone walks and doesn't crawl), and at every
-// fifth close by, or the shadow of a thin pole falls apart into dashes. Shadows are the most expensive thing the ground and the grass
-// do, so it looks at 9 of them first: where those agree (nearly everywhere) that's the answer, and only the edges pay for the full 41.
+// of it (those where x - 3y divides by 10, always the same ones, so an edge slides as someone walks and doesn't crawl). Close to
+// the ground it looks at every other square instead: the edge there is thin, and the shadow of someone running would shimmer.
+// Shadows are the most expensive thing the ground and the grass do, so it looks at 9 of them first: where those agree (nearly
+// everywhere) that's the answer, and only the edges pay for another 29, or 66 low down.
 /** How wide the edges are, in squares of the shadow map (5 cm): near is for things close to the ground, far for things high up, and
  *  from and to are how many metres up it goes from one to the other. slack: how steep the ground can be, seen from the sun, before it
  *  shades itself. dark: how much of the patch has to be shaded for a full shadow; under 1, so thin things keep theirs. */
@@ -26,17 +27,26 @@ const SOFT = { near: 5, far: 9.5, from: 2, to: 5, slack: 1.2, dark: .75 };
         // from its own square to the nearest of those it looks at
         float row = mod( floor( at.x ) - 3.0 * floor( at.y ), 10.0 );
         home += row < 0.5 ? vec2( 0.0 ) : row < 1.5 ? vec2( -1.0, 0.0 ) : row < 2.5 ? vec2( 1.0, 1.0 ) : row < 3.5 ? vec2( 0.0, 1.0 ) : row < 4.5 ? vec2( -1.0, 1.0 ) : row < 5.5 ? vec2( 1.0, 2.0 ) : row < 6.5 ? vec2( 1.0, -1.0 ) : row < 7.5 ? vec2( 0.0, -1.0 ) : row < 8.5 ? vec2( -1.0, -1.0 ) : vec2( 1.0, 0.0 );
-        float near = 0.0, far = 0.0, nears = 0.0, fars = 0.0, gap = 0.0, up, r2, w; vec2 p, off = home - at;
-        #define SHADOW_NEAR( x, y ) p = off + vec2( x, y ); r2 = dot( p, p ); up = shadowCoord.z - ${f(SOFT.slack * .0469 / 89)} * sqrt( r2 ) - unpackRGBAToDepth( texture2D( shadowMap, ( home + vec2( x, y ) ) * texel ) ); w = max( 0.0, 1.0 - r2 / ${f(SOFT.near ** 2)} ); w *= w; nears += w; near += w * step( up, 0.0 );
-        #define SHADOW_BOTH( x, y ) SHADOW_NEAR( x, y ) w = max( 0.0, 1.0 - r2 / ${f(SOFT.far ** 2)} ); w *= w; fars += w; far += w * step( up, 0.0 ); gap += w * max( up, 0.0 );
-        SHADOW_BOTH( 0.0, 0.0 ) SHADOW_4( SHADOW_NEAR, 2.0, -1.0 ) SHADOW_4( SHADOW_NEAR, 5.0, 0.0 ) SHADOW_4( SHADOW_NEAR, 4.0, 3.0 )
-        SHADOW_4( SHADOW_BOTH, 3.0, 1.0 ) SHADOW_4( SHADOW_BOTH, 4.0, -2.0 ) SHADOW_4( SHADOW_BOTH, 6.0, 2.0 ) SHADOW_4( SHADOW_BOTH, 5.0, 5.0 ) SHADOW_4( SHADOW_BOTH, 7.0, -1.0 )
-        SHADOW_4( SHADOW_BOTH, 8.0, -4.0 ) SHADOW_4( SHADOW_BOTH, 9.0, 3.0 )
-        gap = 89.0 * gap / max( fars - far, 0.001 );
-        shadow = 1.0 - smoothstep( 0.05, ${f(SOFT.dark)}, 1.0 - mix( near / nears, far / fars, smoothstep( ${f(SOFT.from)}, ${f(SOFT.to)}, gap ) ) );
+        float near = 0.0, far = 0.0, all = 0.0, gap = 0.0, up, r2, w; vec2 p, off = home - at;
+        #define SHADOW_TAP( x, y, size2 ) p = off + vec2( x, y ); r2 = dot( p, p ); up = shadowCoord.z - ${f(SOFT.slack * .0469 / 89)} * sqrt( r2 ) - unpackRGBAToDepth( texture2D( shadowMap, ( home + vec2( x, y ) ) * texel ) ); w = max( 0.0, 1.0 - r2 / size2 ); w *= w; all += w;
+        #define SHADOW_FAR( x, y ) SHADOW_TAP( x, y, ${f(SOFT.far ** 2)} ) far += w * step( up, 0.0 ); gap += w * max( up, 0.0 );
+        #define SHADOW_NEAR( x, y ) SHADOW_TAP( x, y, ${f(SOFT.near ** 2)} ) near += w * step( up, 0.0 );
+        SHADOW_FAR( 0.0, 0.0 ) SHADOW_4( SHADOW_FAR, 3.0, 1.0 ) SHADOW_4( SHADOW_FAR, 4.0, -2.0 ) SHADOW_4( SHADOW_FAR, 6.0, 2.0 ) SHADOW_4( SHADOW_FAR, 5.0, 5.0 ) SHADOW_4( SHADOW_FAR, 7.0, -1.0 )
+        SHADOW_4( SHADOW_FAR, 8.0, -4.0 ) SHADOW_4( SHADOW_FAR, 9.0, 3.0 )
+        gap = smoothstep( ${f(SOFT.from)}, ${f(SOFT.to)}, 89.0 * gap / max( all - far, 0.001 ) ); far /= all;
+        if ( gap < 1.0 ) {
+          home = floor( at ) + 0.5; off = home - at;
+          if ( mod( floor( at.x ) + floor( at.y ), 2.0 ) > 0.5 ) home += abs( off.x ) > abs( off.y ) ? vec2( off.x > 0.0 ? -1.0 : 1.0, 0.0 ) : vec2( 0.0, off.y > 0.0 ? -1.0 : 1.0 );
+          off = home - at; all = 0.0;
+          SHADOW_NEAR( 0.0, 0.0 ) SHADOW_4( SHADOW_NEAR, 1.0, 1.0 ) SHADOW_4( SHADOW_NEAR, 2.0, 0.0 ) SHADOW_4( SHADOW_NEAR, 2.0, 2.0 ) SHADOW_4( SHADOW_NEAR, 3.0, 1.0 ) SHADOW_4( SHADOW_NEAR, 3.0, -1.0 )
+          SHADOW_4( SHADOW_NEAR, 4.0, 0.0 ) SHADOW_4( SHADOW_NEAR, 3.0, 3.0 ) SHADOW_4( SHADOW_NEAR, 4.0, 2.0 ) SHADOW_4( SHADOW_NEAR, 4.0, -2.0 )
+          near /= all;
+        }
+        shadow = 1.0 - smoothstep( 0.05, ${f(SOFT.dark)}, 1.0 - mix( near, far, gap ) );
       }
-      #undef SHADOW_BOTH
       #undef SHADOW_NEAR
+      #undef SHADOW_FAR
+      #undef SHADOW_TAP
       #undef SHADOW_OUT
       #undef SHADOW_IN
       #undef SHADOW_4
@@ -102,10 +112,11 @@ export function createStage(canvas: HTMLCanvasElement, pixelRatio: number): Stag
 }
 
 const across = new THREE.Vector3(), along = new THREE.Vector3(), toSun = new THREE.Vector3();
-/** Points the sun, and the square of ground its shadows cover, at a spot. The square only ever moves by whole squares of the shadow
- *  map as the sun sees them, so the shadows of things standing still are drawn the same each time and don't shimmer as you walk. */
+/** Points the sun, and the square of ground its shadows cover, at a spot. It only ever moves by ten whole squares of the shadow map
+ *  at a time, as the sun sees them: the soft edges look at a pattern of squares that repeats every ten, so the shadows of things standing
+ *  still are drawn the same each time and don't shimmer as you walk. Only call it when the shadows are about to be drawn anew. */
 export function aimSun(sun: THREE.DirectionalLight, x: number, y: number, z: number, dir: readonly number[]): void {
-  const c = sun.shadow.camera as THREE.OrthographicCamera, size = (c.right - c.left) / sun.shadow.mapSize.x, at = sun.target.position.set(x, y, z);
+  const c = sun.shadow.camera as THREE.OrthographicCamera, size = (c.right - c.left) / sun.shadow.mapSize.x * 10, at = sun.target.position.set(x, y, z);
   toSun.set(dir[0], dir[1], dir[2]).normalize(); across.crossVectors(c.up, toSun).normalize(); along.crossVectors(toSun, across);
   const u = at.dot(across), v = at.dot(along);
   at.addScaledVector(across, Math.round(u / size) * size - u).addScaledVector(along, Math.round(v / size) * size - v);
