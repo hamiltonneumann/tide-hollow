@@ -21,7 +21,10 @@ const see = (page: Page) => page.evaluate(() => { const D = (window as any).thDe
 async function hearThomas(page: Page): Promise<string> {
   const bubble = page.locator('#bubble'); let all = '';
   await expect(async () => {
-    await page.evaluate(() => { const g = (window as any).thDebug.game, t = g.thomas; g.me.pos.x = t.pos.x + 1.3; g.me.pos.z = t.pos.z; g.me.wx = g.me.wz = 0; });
+    await page.evaluate(() => { const g = (window as any).thDebug.game, t = g.thomas, h = g.townhall; let ux = 1, uz = 0;
+      // at the town hall's door the button goes in instead of talking, and he waits there for as long as you're near: so off the doorstep, and you on his far side
+      if (h) { const x = h.x + Math.sin(h.rot || 0) * 2.7, z = h.z + Math.cos(h.rot || 0) * 2.7, d = Math.hypot(t.pos.x - x, t.pos.z - z); if (d < 4.5) { if (d > .1) { ux = (t.pos.x - x) / d; uz = (t.pos.z - z) / d; } t.pos.x = x + ux * 4.5; t.pos.z = z + uz * 4.5; } }
+      g.me.pos.x = t.pos.x + ux * 1.3; g.me.pos.z = t.pos.z + uz * 1.3; g.me.wx = g.me.wz = 0; });
     await page.waitForTimeout(300); await page.keyboard.press('KeyE'); await expect(bubble).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 120_000 });
   for (let i = 0; i < 20 && await bubble.isVisible(); i++) { all += await bubble.textContent() + '\n'; await page.keyboard.press('KeyE'); await page.waitForTimeout(300); }

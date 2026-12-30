@@ -1,7 +1,7 @@
 // The two permits: checked out with one tap each, held as a paper, a list to pick from, one thing after another without going back,
 // and a camera that goes up but keeps the angle you had.
 import { expect, test } from '@playwright/test';
-import { arrive, D, player } from './fights';
+import { arrive, D, player, played } from './fights';
 import { findSpot, pick, takeOut } from './permit';
 
 test('check out a permit, pick from its list, place, and carry on, with the camera the way round you had it', async ({ browser }) => {
@@ -21,7 +21,7 @@ test('check out a permit, pick from its list, place, and carry on, with the came
   // somewhere open, looking off to one side
   const cam = () => D(page, (D) => { const c = D.cam.position, m = D.game.me.pos; return { a: Math.atan2(c.x - m.x, c.z - m.z), y: c.y - m.y }; });
   await D(page, (D) => { const g = D.game; let best = -1, at = [0, 0]; for (let x = -12; x <= 12; x++) for (let z = -12; z <= 12; z++) { const d = Math.min(...g.colliders.map((c: any) => Math.hypot(c.x - x, c.z - z) - (c.r || 0))); if (d > best) { best = d; at = [x, z]; } } g.me.pos.x = at[0]; g.me.pos.z = at[1]; g.me.wx = g.me.wz = 0; D.view.yaw = 1.9; D.view.tilt = -.4; });
-  await page.waitForTimeout(2500); const low = await cam(); await shot('before');
+  await played(page, 2.5); const low = await cam(); await shot('before');
   await takeOut(page, 'pbuild'); await page.waitForTimeout(3500); const high = await cam(); await shot('building-list');
   expect(await D(page, (D) => D.view.yaw)).toBeCloseTo(1.9, 5); await expect.poll(async () => { const a = (await cam()).a - low.a; return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); }).toBeLessThan(.1); // a slow machine's camera takes a while to come to rest
   expect(high.y).toBeGreaterThan(low.y + 4); expect(await D(page, (D) => D.game.me.c.heldK)).toBe('permit');

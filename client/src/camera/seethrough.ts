@@ -31,7 +31,7 @@ const DROP = 'if(opacity<.995&&vFadeY>uFrom&&flB2(.5*gl_FragCoord.xy)*.25+flB2(g
     walls and ten bamboos in a row fade as well as one. Only what's above `from` goes. */
 export function dotted(m: any, from: { value: number }): any {
   if (m.isShaderMaterial) { // the ink outline
-    const f = m.clone(); f.uniforms = { ...m.uniforms, opacity: { value: 1 }, uFrom: from };
+    const f = m.clone(); f.userData.dither = true; f.uniforms = { ...m.uniforms, opacity: { value: 1 }, uFrom: from };
     f.vertexShader = 'varying float vFadeY;\n' + m.vertexShader.replace(/}\s*$/, 'vFadeY=(modelMatrix*vec4(position,1.)).y;}');
     f.fragmentShader = 'uniform float opacity,uFrom;varying float vFadeY;\n' + DOTS + m.fragmentShader.replace('void main(){', 'void main(){' + DROP); return f;
   }

@@ -4,7 +4,7 @@ import { D, player, arrive, step } from './fights';
 import { atHome, callTrip, camp, goHome, landed, publish } from './sail';
 
 test('what you drop when knocked out waits for you, until you are knocked out again', async ({ browser }) => {
-  test.setTimeout(600_000);
+  test.setTimeout(900_000);
   const { page, ctx, errors } = await player(browser, 'Dropsy'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
   await publish('e2elost', camp('Lost Cove')); await callTrip(page, 'e2elost'); await landed(page, 'Lost Cove');
   await D(page, (D) => { for (const f of D.foes) f.o.see = 0; });

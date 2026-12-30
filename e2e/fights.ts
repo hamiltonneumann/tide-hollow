@@ -18,6 +18,8 @@ export async function arrive(page: Page) {
     expect(await D(page, (D) => D.game.mode)).toBe('play'); await expect(page.locator('.modal:visible')).toHaveCount(0, { timeout: 1000 });
   }).toPass({ timeout: 180_000 });
 }
+/** Waits until the game itself has moved on this many seconds: GitHub's machines fit far less of it into each real second than a phone does. */
+export const played = (p: Page, s: number) => p.evaluate((s) => new Promise<void>((done) => { const g = (window as any).thDebug.game, T0 = g.T, t0 = performance.now(), f = () => { if (g.T - T0 >= s || performance.now() - t0 > 120_000) done(); else requestAnimationFrame(f); }; f(); }), s);
 /** Puts a weapon in their hand and stands them in front of an enemy (or behind it), a step away, looking at it, rested and well. */
 export const face = (p: Page, i: number, wk: string, back = false) => D(p, (D, [i, wk, back]) => { const f = D.foes[i], g = D.game, me = g.me, e = back ? -1 : 1; if (g.P.eq !== wk) { g.P.inv[0] = wk; g.P.eq = wk; } g.P.hp = 100; D.ME.en = 100; D.ME.tired = false; D.ME.stun = 0; me.pos.set(f.pos.x + Math.sin(f.yaw) * 1.5 * e, me.pos.y, f.pos.z + Math.cos(f.yaw) * 1.5 * e); me.yaw = Math.atan2(f.pos.x - me.pos.x, f.pos.z - me.pos.z); }, [i, wk, back]);
 /** A few steps back from one of them, so a swing still going reaches nobody. */

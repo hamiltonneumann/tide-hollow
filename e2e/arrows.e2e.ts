@@ -6,7 +6,7 @@ test('a bow uses up arrows, and stops when they run out', async ({ browser }) =>
   test.setTimeout(300_000);
   const { page, ctx, errors } = await player(browser, 'Fletch'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
   const packs = () => D(page, (D) => { const P = D.game.P; return [P.inv.filter((k: string) => k === 'arrows').length, P.shot | 0].join(); });
-  const shoot = async () => { await D(page, (D) => { D.ME.en = 100; D.ME.tired = false; }); await page.keyboard.down('KeyE'); await step(page, `return D.ME.bowT > .4 || !D.ME.aiming`); await page.keyboard.up('KeyE'); await step(page, `return !D.ME.aiming`); };
+  const shoot = async () => { await D(page, (D) => { D.ME.en = 100; D.ME.tired = false; }); await D(page, (D) => { D.ME.bowT = 0; (window as any).pull0 = D.game.T; }); await page.keyboard.down('KeyE'); await step(page, `return D.ME.bowT > .4 || !D.ME.aiming && D.game.T > window.pull0 + .3`); await page.keyboard.up('KeyE'); await step(page, `return !D.ME.aiming`); };
   await D(page, (D) => { const P = D.game.P; P.pack = 'brown'; P.inv[0] = 'bow'; P.quiver = false; P.eq = 'bow'; });
   await expect.poll(packs).toBe('2,0'); await expect(page.locator('#ckWn')).toHaveText('Bow ×12');
   await shoot(); await expect.poll(packs).toBe('2,1'); await expect(page.locator('#ckWn')).toHaveText('Bow ×11');

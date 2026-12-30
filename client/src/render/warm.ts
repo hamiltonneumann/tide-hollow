@@ -25,7 +25,7 @@ export function warmUp(): void {
     had.add(how); known.set(o.geometry, had); trial.add(standIn(o, o.material));
     if (!o.isMesh || o.isInstancedMesh) return; const bit = o.receiveShadow ? 1 : 2;
     for (const m of ms) {
-      const f = faded.get(m) || 0; if (f & bit || m.isShaderMaterial && !o.userData.isOl) continue; faded.set(m, f | bit); // the rest never fade (camera/seethrough.ts)
+      const f = faded.get(m) || 0; if (f & bit || m.isShaderMaterial && (!o.userData.isOl || m.userData.dither)) continue; faded.set(m, f | bit); // the rest never fade, or are see-through copies already (camera/seethrough.ts)
       const c = dotted(m, from); trial.add(standIn(o, c)); copies.push(c);
     }
   });
