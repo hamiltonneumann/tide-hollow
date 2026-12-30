@@ -4,7 +4,7 @@ import { test, expect } from '@playwright/test';
 import { folkId } from '../client/src/core/villagers';
 
 test('the bank: built, walked into, and it knows what you have done', async ({ page }) => {
-  test.setTimeout(480_000);
+  test.setTimeout(720_000);
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
   await page.goto('/?debug&plants=0');

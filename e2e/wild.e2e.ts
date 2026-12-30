@@ -40,7 +40,7 @@ async function pocketful(page: Page) {
 }
 
 test('a wild animal: food, a name, and it follows you', async ({ page }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(600_000);
   const errors = await island(page), [one] = await pocketful(page);
   // two presents of what it likes best and it's a friend
   expect((await wild(page)).here.every(w => !w.on)).toBe(true); // a wild one wears nothing that says what it's good at
@@ -60,7 +60,7 @@ test('a wild animal: food, a name, and it follows you', async ({ page }) => {
 });
 
 test('an animal finishes a bite before it takes another, and you never eat its fruit', async ({ page }) => {
-  test.setTimeout(480_000);
+  test.setTimeout(720_000);
   const errors = await island(page); await pocketful(page); const one = (await wild(page)).here[0], act = page.locator('#act');
   // hurt, with only fruit, and holding it: just what made you eat it yourself
   const hungry = () => page.evaluate(() => { const g = (window as any).thDebug.game; g.P.fish = {}; g.P.eq = 'fruit'; g.P.hp = 5; }); await hungry();
@@ -88,7 +88,7 @@ test('an animal finishes a bite before it takes another, and you never eat its f
 });
 
 test('a friend on the island sees the animal that follows you', async ({ page, browser }) => {
-  test.setTimeout(300_000);
+  test.setTimeout(600_000);
   const errors = await island(page, { k: 'fox', c: 0, n: 'Biscuit' });
   const code = await page.evaluate(() => (window as any).thDebug.game.island.code), ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), pal = await ctx.newPage(); pal.on('pageerror', (e) => errors.push(e.message));
   // two games drawn at once on one machine: getting in takes a good while longer

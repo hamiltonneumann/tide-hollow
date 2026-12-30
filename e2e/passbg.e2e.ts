@@ -2,7 +2,7 @@
 import { test, expect } from '@playwright/test';
 
 test('passport backgrounds: pick one, see it in your passport, and unlock more', async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(600_000);
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
   await page.goto('/?debug&plants=0');

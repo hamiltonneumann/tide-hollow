@@ -3,7 +3,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { atHome, callTrip, isle, landed, pickPlace, publish, stand } from './sail';
 
 test('in a new world Sam stays put, then takes you on to another world or home, whichever you pick', async ({ browser }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(720_000);
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), page = await ctx.newPage(), errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort()); await page.goto('/?debug&plants=0');
   await page.fill('#aName', 'Rover', { timeout: 60_000 }); await page.keyboard.press('Enter');

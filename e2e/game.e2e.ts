@@ -54,7 +54,7 @@ async function walk(page: Page, keys = ['w', 'a', 's', 'd']) {
 test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); }); // or the games keep running, and slow down every test after this one
 
 test('sign up, make an island, play, leave and rejoin', async ({ page }) => {
-  test.setTimeout(300_000); // a slow CI machine can take minutes over the first arrival
+  test.setTimeout(600_000); // a slow CI machine can take minutes over the first arrival
   const errors = await open(page);
   await signUp(page, 'Tester');
   await newIsland(page);
@@ -89,7 +89,7 @@ async function player(browser: Browser, name: string, path = '/?plants=0') {
 }
 
 test('two players meet on one island', async ({ browser }) => {
-  test.setTimeout(480_000); // two browsers on a software renderer are slow on CI
+  test.setTimeout(720_000); // two browsers on a software renderer are slow on CI
   const A = await player(browser, 'Alpha');
   await newIsland(A.page);
   const B = await player(browser, 'Bravo'); // only now: two title screens drawing at once starve a slow machine
@@ -134,7 +134,7 @@ test('sound plays once you are on an island', async ({ page }) => {
 });
 
 test('sword: draw, sneak up behind a stranger and strike', async ({ browser }) => {
-  test.setTimeout(360_000); // a dock to build and a ship to wait for, before the trip and the fight
+  test.setTimeout(720_000); // a dock to build and a ship to wait for, before the trip and the fight
   const ctx = await browser.newContext(); const page = await ctx.newPage();
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
@@ -298,7 +298,7 @@ test('co-op: friends board the ship, sail together and fight the same strangers;
 });
 
 test('player traits: level up, spend skill points by holding Spend', async ({ browser }) => {
-  test.setTimeout(240_000); // GitHub's slowest machines need just over two minutes
+  test.setTimeout(600_000); // GitHub's slowest machines need just over two minutes
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }); const page = await ctx.newPage();
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());

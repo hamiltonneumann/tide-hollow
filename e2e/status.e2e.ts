@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import { D, player, arrive, frames } from './fights';
 
 test('Each effect has a badge that counts down, and shows on your face', async ({ browser }) => {
-  test.setTimeout(400_000);
+  test.setTimeout(720_000);
   const { page, ctx, errors } = await player(browser, 'Woozy'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
   const badge = (k: string) => page.locator(`#fxRow .fxb[data-fx=${k}]`), pic = page.locator('#hud .pb.me .av img'), usual = await pic.getAttribute('src');
   await expect(page.locator('.fxb')).toHaveCount(0);

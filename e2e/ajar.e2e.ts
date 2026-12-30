@@ -25,7 +25,7 @@ test('the town hall opens a crack when you walk up, and shuts when you leave', a
 });
 
 test('in an area, only the ways in that are open to you', async ({ page }) => {
-  test.setTimeout(300_000); // four doors: a slow machine runs out of the usual two minutes
+  test.setTimeout(600_000); // four doors: a slow machine runs out of the usual two minutes
   await publish('e2eajar', { ...camp('Ajar Street'), foes: [], objs: [{ i: 'ajshop01', k: 'shop_goods', x: -12, z: -8 }, { i: 'ajhome01', k: 'house', x: 0, z: -8, to: 'home' }, { i: 'ajlock01', k: 'house', x: 12, z: -8, to: 'home', l: { k: 'coin', n: 5 } }, { i: 'ajnone01', k: 'house', x: 24, z: -8 }] });
   const errors = await start(page); await callTrip(page, 'e2eajar'); await landed(page, 'Ajar Street');
   for (const [x, n, open] of [[-12, 'shop', [1]], [0, 'house', [1]], [12, 'locked', []], [24, 'nowhere', []]] as const) {

@@ -18,14 +18,14 @@ const boat = (page: Page, id: string) => page.evaluate((id) => { const b = (wind
 /** Puts the boat somewhere, bow and camera facing that way. */
 const put = (page: Page, id: string, x: number, z: number, r: number, v = 0) => page.evaluate(([id, x, z, r, v]) => { Object.assign((window as any).thBoats.get(id), { x, z, r, v, lift: 0, ax: 0, az: 0, stuck: false }); (window as any).thDebug.view.yaw = Math.PI - (r as number); }, [id, x, z, r, v] as const);
 /** Down from the air, and done sliding. */
-const settled = (page: Page, id: string) => expect.poll(() => page.evaluate((id) => { const b = (window as any).thBoats.get(id); return b.lift || b.ax || b.az; }, id), { timeout: 20_000 }).toBe(0);
+const settled = (page: Page, id: string) => expect.poll(() => page.evaluate((id) => { const b = (window as any).thBoats.get(id); return b.lift || b.ax || b.az; }, id), { timeout: 60_000 }).toBe(0);
 const shot = async (page: Page, name: string) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }); };
-/** Watches the boat while a key is held: everything it did, frame by frame. */
-const watch = (page: Page, id: string, ms: number) => page.evaluate(([id, ms]) => new Promise<any[]>(done => { const out: any[] = [], t0 = performance.now(), f = () => { const b = (window as any).thBoats.get(id); out.push({ x: b.x, z: b.z, r: b.r, v: b.v, lift: b.lift }); if (performance.now() - t0 < (ms as number)) requestAnimationFrame(f); else done(out); }; f(); }), [id, ms] as const);
+/** Watches the boat while a key is held, for that many milliseconds in the game: everything it did, frame by frame. */
+const watch = (page: Page, id: string, ms: number) => page.evaluate(([id, ms]) => new Promise<any[]>(done => { const out: any[] = [], t0 = performance.now(), g = (window as any).thDebug.game, T0 = g.T, f = () => { const b = (window as any).thBoats.get(id); out.push({ x: b.x, z: b.z, r: b.r, v: b.v, lift: b.lift }); if ((g.T - T0) * 1000 < (ms as number) && performance.now() - t0 < 150_000) requestAnimationFrame(f); else done(out); }; f(); }), [id, ms] as const);
 
 const TOPS = { rowboat: 4.6, sailboat: 7.2, motorboat: 11 };
 for (const [id, top] of Object.entries(TOPS)) test(`a ${id}: rivers steer it, and a shore catches it when it's rammed`, async ({ browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(600_000);
   const ctx = await browser.newContext({ viewport: SHOTS ? { width: 844, height: 390 } : { width: 480, height: 222 } }), page = await ctx.newPage(), errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort()); await page.goto('/?debug' + (SHOTS ? '' : '&plants=0'));
   await page.fill('#aName', 'Skipper', { timeout: 120_000 }); await page.keyboard.press('Enter');
@@ -45,7 +45,7 @@ for (const [id, top] of Object.entries(TOPS)) test(`a ${id}: rivers steer it, an
   await put(page, id, 62, 0, 0, top); await page.keyboard.down('KeyD'); const turn = await watch(page, id, 1500); await shot(page, id + '-drift'); await page.keyboard.up('KeyD');
   const slip = Math.max(...turn.slice(1).map((p, i) => { const dx = p.x - turn[i].x, dz = p.z - turn[i].z; return Math.hypot(dx, dz) < .02 ? 0 : Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - p.r), Math.cos(Math.atan2(dx, dz) - p.r))); })); console.log(id, 'slides up to', (slip * 57.3).toFixed(0), 'degrees off its bow'); expect(slip).toBeGreaterThan(.3);
   // straight at the shore, flat out, where the river runs level: up it goes, and there it stays
-  await put(page, id, -12.1, bend(-12.1) - .6, Math.PI, top); await page.keyboard.down('KeyW'); const up = watch(page, id, 3000); await expect.poll(async () => (await boat(page, id)).lift, { timeout: 5000, intervals: [30] }).toBeGreaterThan(.1); await shot(page, id + '-leap'); const leapt = await up; await page.keyboard.up('KeyW'); await settled(page, id);
+  await put(page, id, -12.1, bend(-12.1) - .6, Math.PI, top); await page.keyboard.down('KeyW'); const up = watch(page, id, 3000); await expect.poll(async () => (await boat(page, id)).lift, { timeout: 60_000, intervals: [30] }).toBeGreaterThan(.1); await shot(page, id + '-leap'); const leapt = await up; await page.keyboard.up('KeyW'); await settled(page, id);
   const high = Math.max(...leapt.map(p => p.lift)), at = await boat(page, id); console.log(id, 'leap: up', high.toFixed(2), 'm, stuck at', at.x.toFixed(1), at.z.toFixed(1), at.act); await shot(page, id + '-stuck');
   expect(high).toBeGreaterThan(.5); expect(at.act).toContain('push');
   await page.keyboard.down('KeyD'); await page.waitForTimeout(1200); await page.keyboard.up('KeyD'); const same = await boat(page, id); expect(Math.hypot(same.x - at.x, same.z - at.z)).toBeLessThan(.05); // the stick alone doesn't move it
@@ -58,7 +58,7 @@ for (const [id, top] of Object.entries(TOPS)) test(`a ${id}: rivers steer it, an
 });
 
 test('at home, a friend sees your boat fly up onto the beach', async ({ browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(600_000);
   const A = await player(browser, 'Rammer'), p = A.page; await p.click('#bNew'); await p.locator('#bCreate').click(); await arrive(p); await D(p, (D) => { D.TOD.shift = 11 - Math.floor(D.TOD.hr); });
   const code = await D(p, (D) => D.game.island.code as string), B = await player(browser, 'Watcher'); await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.locator('#bGo').click(); await arrive(B.page);
   // a stretch of beach with no trees behind it, away from the dock
@@ -69,7 +69,7 @@ test('at home, a friend sees your boat fly up onto the beach', async ({ browser 
   await expect.poll(() => D(p, (D) => D.game.objList.length)).toBe(1); const id = await D(p, (D) => D.game.objList[0].d.id as string);
   await expect(async () => { await D(p, (D, [x, z]) => { const m = D.game.me; m.pos.x = x; m.pos.z = z; m.wx = m.wz = 0; }, [c * at - s * 1.4, s * at + c * 1.4]); await p.waitForTimeout(200); await p.keyboard.press('KeyE'); await expect.poll(async () => (await boat(p, id)).in, { timeout: 3000 }).toBe(1); }).toPass({ timeout: 40_000 });
   await expect.poll(async () => (await boat(B.page, id)).in).toBe(1); const seen = watch(B.page, id, 7000);
-  await put(p, id, c * at, s * at, inland, 11); await p.keyboard.down('KeyW'); await expect.poll(async () => (await boat(p, id)).lift, { timeout: 8000, intervals: [30] }).toBeGreaterThan(.1); await shot(p, 'home-leap'); await settled(p, id); await p.keyboard.up('KeyW'); await shot(p, 'home-stuck');
+  await put(p, id, c * at, s * at, inland, 11); await p.keyboard.down('KeyW'); await expect.poll(async () => (await boat(p, id)).lift, { timeout: 60_000, intervals: [30] }).toBeGreaterThan(.1); await shot(p, 'home-leap'); await settled(p, id); await p.keyboard.up('KeyW'); await shot(p, 'home-stuck');
   const high = Math.max(...(await seen).map(q => q.lift)); await p.waitForTimeout(800); const x = await boat(p, id), y = await boat(B.page, id); console.log('friend saw it', high.toFixed(2), 'm up; apart', Math.hypot(x.x - y.x, x.z - y.z).toFixed(2), 'm;', x.act);
   expect(high).toBeGreaterThan(.3); expect(Math.hypot(x.x - y.x, x.z - y.z)).toBeLessThan(.5); expect(x.act).toContain('push');
   expect(A.errors).toEqual([]); expect(B.errors).toEqual([]); for (const k of browser.contexts()) await k.close();

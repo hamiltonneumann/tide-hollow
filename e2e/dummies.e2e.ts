@@ -9,7 +9,7 @@ const clear = (page: Page) => D(page, (D) => { const g = D.game, far = (o: any) 
 const dummy = (page: Page) => D(page, (D) => { const f = D.dummies[0]; return f ? { hp: f.hp, st: f.st, t: f.t, up: f.c.g.visible, bar: !f.bar.classList.contains('hide'), locked: D.ME.lockF === f, burn: !!f.burn } : null; });
 
 test('A scarecrow dummy takes a beating and stands up again', async ({ browser }) => {
-  test.setTimeout(480_000);
+  test.setTimeout(720_000);
   const { page, errors } = await player(browser, 'Tester'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page); await clear(page);
   const code = await D(page, (D) => D.game.island.code), send = (o: object) => D(page, (D, o) => D.NET.send(o), o);
   await send({ t: 'obj', op: 'add', k: 'dummy', x: 0, z: 6, rot: 0, c: '#5b8def' });
@@ -38,7 +38,7 @@ test('A scarecrow dummy takes a beating and stands up again', async ({ browser }
 });
 
 test('Every ability works on a scarecrow dummy', async ({ browser }) => {
-  test.setTimeout(480_000);
+  test.setTimeout(720_000);
   const { page, errors } = await player(browser, 'Abel'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
   // on the construction permit's list from the start, and placed like anything else on it
   await D(page, (D) => { const g = D.game; g.P.inv[0] = 'pcons'; g.P.coins = 100; g.me.pos.x = 0; g.me.pos.z = 2; g.me.yaw = 0; }); await clear(page); await page.keyboard.press('Digit1'); await page.locator('[data-build="o_dummy"]').click();

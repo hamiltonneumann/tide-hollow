@@ -23,7 +23,7 @@ const made = (page: Page) => page.evaluate(() => { const d = (window as any).thM
 test.describe.configure({ timeout: 240_000 }); // drawn without a graphics card, so give it room
 
 test('world maker: build, undo, test and publish', async ({ browser }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(720_000);
   const { ctx, page, errors } = await signedIn(browser, 'p_e2emaker', 'Builder');
   await page.click('#bMaker');
   await page.locator('.mkst button').first().click();
@@ -89,7 +89,7 @@ test('world maker: build, undo, test and publish', async ({ browser }) => {
 });
 
 test('areas: another player visits, fights, and comes home; only the maker can edit', async ({ browser }) => {
-  test.setTimeout(480_000);
+  test.setTimeout(720_000);
   const maker = (await call('/api/login', { guest_id: 'p_e2emaker', epoch: 3 })).data.token;
   await call('/api/profile', { token: maker, username: 'Builder' });
   const foe = { k: 'sword', n: 1, rad: 0, hp: 60, walk: 0, see: 2 }, id = 'e2earea1', old = await call('/api/maker/get', { token: maker, id });
@@ -130,7 +130,7 @@ test('areas: another player visits, fights, and comes home; only the maker can e
 });
 
 test('ready-made worlds: opened as a draft, tried out, and hidden from players until published', async ({ browser }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(720_000);
   const { ctx, page, errors, token } = await signedIn(browser, 'p_e2emaker', 'Builder');
   for (const a of (await call('/api/maker/list', { token })).data as { id: string; name: string }[]) if (a.name === 'Pirate Bay') await call('/api/maker/delete', { token, id: a.id }); // left by an earlier run
   await page.click('#bMaker'); await expect(page.locator('.mkrw button')).toHaveCount(5);

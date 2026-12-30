@@ -1,6 +1,6 @@
 // Attacking an enemy locks on to it, then to the next of the group. Tapping the ring lets go until your next attack, and a setting switches it off.
 import { test, expect } from '@playwright/test';
-import { D, player, arrive, face, hold } from './fights';
+import { D, player, arrive, face, hold, played } from './fights';
 import { openSettings, callTrip, camp, landed, publish } from './sail';
 
 test('Auto lock-on: your attack locks on, and moves to the next one', async ({ browser }) => {
@@ -16,7 +16,7 @@ test('Auto lock-on: your attack locks on, and moves to the next one', async ({ b
   await page.waitForTimeout(1500); expect(await lock()).toBe(-1); await swing(one); await expect.poll(lock).toBeGreaterThan(-1);
   // beaten: nobody who hasn't noticed you is locked on to, however close they stand
   const two = await lock(); await D(page, (D) => { const f = D.ME.lockF; for (const o of D.foes) if (o !== f) { o.st = 'idle'; o.sus = 0; o.who = null; o.t = 0; o.pos.x = f.pos.x + 2.5; o.pos.z = f.pos.z + D.foes.indexOf(o) * 1.5; } });
-  await page.waitForTimeout(400); await page.screenshot({ path: 'test-results/notice-fight.png' }); await D(page, (D) => { const f = D.ME.lockF; f.st = 'dead'; f.t = 0; }); await page.waitForTimeout(1500);
+  await page.waitForTimeout(400); await page.screenshot({ path: 'test-results/notice-fight.png' }); await D(page, (D) => { const f = D.ME.lockF; f.st = 'dead'; f.t = 0; }); await played(page, 1.5);
   expect(await lock()).toBe(-1); expect(await D(page, (D) => D.foes.filter((o: any) => o.st === 'idle').length)).toBe(2); await page.screenshot({ path: 'test-results/notice-none.png' });
   // attack one of them: locked on once it wakes. Beaten, the ring goes to one that's noticed you
   const next = (two + 1) % 3, last = (two + 2) % 3; await swing(next); await expect.poll(lock).toBeGreaterThan(-1); const got = await lock(), other = got === next ? last : next;

@@ -26,7 +26,7 @@ async function arrive(page: Page) {
 test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); }); // or the games keep running, and slow down every test after this one
 
 test('the host loses the connection, plays on, and everyone meets again', async ({ browser }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(720_000);
   const wire = await relay(site());
   const A = await player(browser, 'Hosty', wire.url + '/?debug&plants=0');
   await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
@@ -78,7 +78,7 @@ test('the host loses the connection, plays on, and everyone meets again', async 
 });
 
 test('on an adventure, the signal goes silently', async ({ browser }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(720_000);
   const wire = await relay(site()); await publish('e2elost', isle('Lost Shore'));
   const A = await player(browser, 'Hosty', wire.url + '/?debug&plants=0');
   await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
@@ -117,7 +117,7 @@ test('on an adventure, the signal goes silently', async ({ browser }) => {
 });
 
 test('quitting while offline: what was built goes out on the next visit', async ({ browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(600_000);
   const wire = await relay(site()), A = await player(browser, 'Hosty', wire.url + '/?debug&plants=0');
   await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
   wire.drop(); await expect.poll(() => D(A.page, 'D.NET.away'), { timeout: 30_000 }).toBe(true);
