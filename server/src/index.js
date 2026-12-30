@@ -19,6 +19,7 @@ import { isLook } from '../../client/src/core/homelooks.ts'; // the styles a hou
 import { tidyHome } from '../../client/src/core/homewares.ts'; // how a house is furnished
 import { worldKind, worldLv, worldOpen } from '../../client/src/core/worldlocks.ts'; // the level each world opens at
 import { boatWare, takeBoat, tidyOwn, withBoat } from '../../client/src/core/boatshop.ts'; // the boats Sailor Sam sells
+import { GIVE_MOST } from '../../client/src/core/money.ts';
 import { homeKey, putDown, takeUp, tidySpare } from '../../client/src/core/prices.ts'; // what's been dug up goes back up for free. The coins themselves are the game's business
 import { everBuilt, tidyWins } from '../../client/src/core/unlocks.ts'; // which buildings are unlocked
 import { FOLK_MAX, folkAct, folkDay, mayBuild, moveIntoShops, shopLook, shopOwner } from '../../client/src/core/villagers.ts'; // the rules for villagers, shared with the game
@@ -398,7 +399,7 @@ export class Island extends DurableObject {
       if (!this.area) { await this.loadCivic(); Object.assign(o, { owner: this.island.owner, members: this.memberList(), civic: this.civicPub() }); p.catchUp = false; }
       this.send(ws, o); return;
     }
-    if (this.area && !['look', 'stats', 'chat', 'mailping', 'drop', 'pick', 'foe', 'boat', 'sail'].includes(m.t)) return; // no building in an area
+    if (this.area && !['look', 'stats', 'chat', 'mailping', 'drop', 'pick', 'give', 'foe', 'boat', 'sail'].includes(m.t)) return; // no building in an area
     switch (m.t) {
       case 'sign': { // place / edit / remove a sign; saved with the island
         const txt = s => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -467,9 +468,9 @@ export class Island extends DurableObject {
         break;
       }
       case 'drop': { // an item set down on the ground: everyone sees it, anyone can pick it up (not saved with the island)
-        const k = ['sign', 'axe', 'camera', 'map', 'backpack', 'sword', 'katana', 'greatsword', 'cutlass', 'dual', 'bow', 'dagger', 'satchel', 'bigpack', 'trailpack', 'giantpack', 'titanpack', 'pole', 'finepole', 'masterpole', 'spade', 'arrows'].includes(m.k) ? m.k : null, x = +m.x, z = +m.z;
-        if (!k || !/^d_[a-z0-9]{4,16}$/.test(String(m.id || '')) || !Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > (this.area ? 200 : 60) || Math.abs(z) > (this.area ? 200 : 60) || this.drops.length >= 60 || this.drops.some(d => d.id === m.id)) { if (k && m.id) this.send(ws, { t: 'drop_no', id: String(m.id).slice(0, 24), k }); return; } // refused: the sender gets it back
-        const d = { id: m.id, k, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, by: p.id, at: Date.now() }, u = Math.round(+m.u) || 0, lv = Math.round(+m.lv) || 0; if (u > 0) d.u = Math.min(100, u); if (lv > 0) d.lv = Math.min(10, lv); if (['fire', 'ice', 'wind', 'earth'].includes(m.rn)) d.rn = m.rn; // u: how worn a weapon is (or how many arrows are gone from a pack), lv: how many upgrades it has, rn: the rune in it
+        const k = ['sign', 'axe', 'camera', 'map', 'backpack', 'sword', 'katana', 'greatsword', 'cutlass', 'dual', 'bow', 'dagger', 'satchel', 'bigpack', 'trailpack', 'giantpack', 'titanpack', 'pole', 'finepole', 'masterpole', 'spade', 'arrows', 'coins'].includes(m.k) ? m.k : null, x = +m.x, z = +m.z, n = Math.floor(+m.n);
+        if (!k || (k === 'coins' && !(n >= 1 && n <= GIVE_MOST)) || !/^d_[a-z0-9]{4,16}$/.test(String(m.id || '')) || !Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > (this.area ? 200 : 60) || Math.abs(z) > (this.area ? 200 : 60) || this.drops.length >= 60 || this.drops.some(d => d.id === m.id)) { if (k && m.id) this.send(ws, { t: 'drop_no', id: String(m.id).slice(0, 24), k }); return; } // refused: the sender gets it back
+        const d = { id: m.id, k, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, by: p.id, at: Date.now() }, u = Math.round(+m.u) || 0, lv = Math.round(+m.lv) || 0; if (u > 0) d.u = Math.min(100, u); if (lv > 0) d.lv = Math.min(10, lv); if (['fire', 'ice', 'wind', 'earth'].includes(m.rn)) d.rn = m.rn; if (k === 'coins') d.n = n; // u: how worn a weapon is (or how many arrows are gone from a pack), lv: how many upgrades it has, rn: the rune in it
         this.liveDrops(); this.drops.push(d);
         this.others(ws, { t: 'drop', op: 'add', item: { ...d, age: 0 } });
         break;
@@ -488,8 +489,14 @@ export class Island extends DurableObject {
         this.liveDrops(); const i = this.drops.findIndex(d => d.id === m.id);
         if (i < 0) { if (!m.had) this.send(ws, { t: 'pick', id: String(m.id || '').slice(0, 24), ok: false }); break; }
         const [d] = this.drops.splice(i, 1);
-        if (!m.had) this.send(ws, { t: 'pick', id: d.id, k: d.k, ...(d.u ? { u: d.u } : {}), ...(d.lv ? { lv: d.lv } : {}), ...(d.rn ? { rn: d.rn } : {}), ok: true });
+        if (!m.had) this.send(ws, { t: 'pick', id: d.id, k: d.k, ...(d.u ? { u: d.u } : {}), ...(d.lv ? { lv: d.lv } : {}), ...(d.rn ? { rn: d.rn } : {}), ...(d.n ? { n: d.n } : {}), ok: true });
         this.others(ws, { t: 'drop', op: 'remove', id: d.id, by: p.id, name: p.name });
+        break;
+      }
+      case 'give': { // coins for a friend who's here, passed straight on. The answer says whether they got them: if not, the giver keeps them
+        const n = Math.floor(+m.n), i = String(m.i || '').slice(0, 24), to = [...this.players].find(([w, q]) => q.id === m.to && q.ready && w !== ws); let ok = false;
+        if (to && n >= 1 && n <= GIVE_MOST) try { to[0].send(JSON.stringify({ t: 'give', id: p.id, name: p.name, n })); ok = true; } catch {}
+        this.send(ws, { t: 'gave', i, n, ok, name: to ? to[1].name : '' });
         break;
       }
       case 'foe': { // shared enemies (co-op): the lowest-slot player runs them and sends their state and actions; others send their hits (p: an area's people running from someone). Passed along, small and stamped with the sender

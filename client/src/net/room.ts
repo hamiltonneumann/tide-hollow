@@ -27,13 +27,13 @@ import { toSpawn, spawnPt } from '../world/grid';
 import { hostOf, renderHUD } from './party';
 import { makeMe, shakeTree } from '../entities/player';
 import { SIGNS_ON, signs, addSign, retextSign, dropSign } from '../world/signs';
-import { addDrop, removeDrop, takeItem } from '../ui/inventory';
+import { addDrop, dropName, removeDrop, takeCoins, takeItem } from '../ui/inventory';
+import { onGave, onGive } from '../ui/money';
 import { sayOver, wantsFollow, startFollow, thomasHear } from '../ui/chat';
 import { myHome } from '../ui/passport';
 import { toast, spark } from '../entities/critters';
 import { setCivic } from '../world/fence';
 import { tellWins } from '../town/unlocks';
-import { INAME } from '../ui/icons';
 import { ITEM_ID, ID_ITEM, EMOTES, REACTS } from '../entities/actions';
 import type { Member } from '../core/types';
 import { showLoad } from '../ui/loading';
@@ -121,7 +121,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
   /* things on the ground: what we picked up is gone for everyone, and what we dropped is there for everyone */
   const there=new Set((m.drops||[]).map((d: any)=>d.id)),alone=m.players.length===1,T=performance.now()-(Date.now()-since);
   for(const id of this.picked)if(there.has(id))ws.send(JSON.stringify({t:'pick',id,had:1}));
-  for(const d of game.drops)if(!there.has(d.id)&&(alone||(d.mine&&d.born>=T-QUIET_MS)))ws.send(JSON.stringify({t:'drop',id:d.id,k:d.k,x:d.x,z:d.z,...(d.u?{u:d.u}:{}),...(d.lv?{lv:d.lv}:{})}));
+  for(const d of game.drops)if(!there.has(d.id)&&(alone||(d.mine&&d.born>=T-QUIET_MS)))ws.send(JSON.stringify({t:'drop',id:d.id,k:d.k,x:d.x,z:d.z,...(d.u?{u:d.u}:{}),...(d.lv?{lv:d.lv}:{}),...(d.n?{n:d.n}:{})}));
   this.sendLate(AREA.on?[]:out.all);tellAlong();this.statT=0;this.stats();renderHUD();toast('You\'re back online!')},
  sendLate(q: any[]){for(const o of q)this.ws.send(JSON.stringify(o));if(!AREA.on)this.dropLate(this.code);this.ws.send(JSON.stringify({t:'sync'}));this.ping()},
  /** How the island stands on the server, once it has everything from us. Only what's different is drawn again. */
@@ -179,9 +179,11 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
   if(m.t==='join'){netAdd(m.player);toast(m.player.name+' hopped off the boat!');renderHUD()}
   if(m.t==='leave'){const b=who(m.id);if(b){dropChar(b.c);game.bots.splice(game.bots.indexOf(b),1);game.party.splice(game.party.indexOf(b),1);if(!justSailed(b.id))toast(b.name+' sailed home');renderHUD()}}
   if(m.t==='host'){game.hostId=m.host;if(m.tzo!=null)this.tzo=m.tzo;const h=hostOf();if(h)renderHUD()}
-  if(m.t==='drop'){if(m.op==='add')addDrop(m.item);if(m.op==='remove'){const d=removeDrop(m.id);if(d&&d.mine&&m.name)toast(m.name+' picked up your '+INAME[d.k].toLowerCase())}}
-  if(m.t==='drop_no'){const d=removeDrop(m.id);if(d&&d.mine){if(!takeItem(d.k,d.u,d.lv,d.rn))toast('Couldn\'t drop that here')}return}/* the server refused it: back into your bag, never lost */
-  if(m.t==='pick'){const d=removeDrop(m.id);if(m.ok){if(!takeItem(m.k,m.u,m.lv,m.rn))NET.send({t:'drop',...{u:m.u||0,lv:m.lv||0,rn:m.rn||'',id:'d_'+Date.now().toString(36)+'r',k:m.k,x:game.me!.pos.x,z:game.me!.pos.z}})}else if(d)toast('Someone grabbed it first')}
+  if(m.t==='drop'){if(m.op==='add')addDrop(m.item);if(m.op==='remove'){const d=removeDrop(m.id);if(d&&d.mine&&m.name)toast(m.name+' picked up your '+dropName(d))}}
+  if(m.t==='drop_no'){const d=removeDrop(m.id);if(d&&d.mine){if(d.k==='coins')takeCoins(d);else if(!takeItem(d.k,d.u,d.lv,d.rn))toast('Couldn\'t drop that here')}return}/* the server refused it: back into your bag, never lost */
+  if(m.t==='pick'){const d=removeDrop(m.id);if(m.ok){if(m.k==='coins')takeCoins({n:m.n,x:d?.x,z:d?.z});else if(!takeItem(m.k,m.u,m.lv,m.rn))NET.send({t:'drop',...{u:m.u||0,lv:m.lv||0,rn:m.rn||'',id:'d_'+Date.now().toString(36)+'r',k:m.k,x:game.me!.pos.x,z:game.me!.pos.z}})}else if(d)toast('Someone grabbed it first')}
+  if(m.t==='give')onGive(m);
+  if(m.t==='gave')onGave(m);
   if(m.t==='sign'&&SIGNS_ON){if(m.op==='add'&&!signs.some(s=>s.id===m.item.id))addSign(m.item,true);const s=signs.find(q=>q.id===m.id);if(s&&m.op==='edit')retextSign(s,m.text);if(s&&m.op==='remove')dropSign(s)}
   if(m.t==='look'){const b=who(m.id);if(b){b.app=m.app;b.name=m.name;dropChar(b.c);const hk=b.c.heldK;b.c=slimChar(buildChar(b.app,b.name));setHeld(b.c,hk);b.c.g.position.copy(b.pos);scene.add(b.c.g);renderHUD()}}
   if(m.t==='chat'){const b=who(m.id);if(b){sayOver(b,m.text);if(!askFolk(b,m.text,false)&&wantsFollow(b,m.text)&&game.thomas&&!(game.thomas.talk>0))startFollow(b)}}
