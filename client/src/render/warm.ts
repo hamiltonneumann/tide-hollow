@@ -7,6 +7,7 @@ import { stage } from './stage';
 import { dotted, holdPrograms } from '../camera/seethrough';
 import { beforeLift } from '../ui/loading';
 import { extras } from './extras';
+import { inkShows } from './materials';
 import { readyWakes } from './wakes';
 
 /** What has been drawn already: these shapes, each with these materials. */
@@ -36,7 +37,7 @@ export function warmUp(): void {
   if (!trial.children.length) return;
   trial.position.copy(cam.position); trial.scale.setScalar(.001); // all of it a speck at the camera, so there's next to nothing to colour in
   const shadows = R.shadowMap.needsUpdate; R.shadowMap.needsUpdate = true;
-  scene.add(trial); try { R.compile(scene, cam); R.render(scene, cam); } finally { scene.remove(trial); }
+  scene.add(trial); inkShows(true); try { R.compile(scene, cam); R.render(scene, cam); } finally { scene.remove(trial); inkShows(); }
   for (const c of copies) { holdPrograms(c); c.dispose(); } for (const t of trial.children) (t as any).isInstancedMesh && (t as THREE.InstancedMesh).dispose();
   for (const e of more) e.done();
   R.shadowMap.needsUpdate = true; R.render(scene, cam); R.shadowMap.needsUpdate = shadows; // and the real picture again

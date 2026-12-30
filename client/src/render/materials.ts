@@ -7,14 +7,14 @@ import * as THREE from 'three';
 /** Outline width and aspect, updated on resize (and while drawing the small portrait renders). */
 let wide = 0;
 /** The painted world has no ink, so there w is 0 and the lines aren't drawn at all; portraits and pictures of things set their own width and still have it. */
-export const OL = { w: { get value() { return wide; }, set value(v: number) { wide = v; if (PAINT) for (const m of inks) m.visible = v > 0; } }, asp: { value: 1 } };
+export const OL = { w: { get value() { return wide; }, set value(v: number) { wide = v; if (PAINT) { for (const m of inks) m.visible = v > 0; inkShows(); } } }, asp: { value: 1 } };
 /** Every ink material there is. */
 export const inks: THREE.Material[] = [];
 let full = 0;
 /** The outline's width in the world by day. */
 export function olSize(w: number, asp: number): void { full = OL.w.value = PAINT ? 0 : w; OL.asp.value = asp; }
 /** The ink isn't lit, so in the dark it would shine purple: it thins away at dusk and is gone by night (n: 0 by day, 1 at night). Portraits set their own width. */
-export function olNight(n: number): void { OL.w.value = full * Math.max(0, 1 - n * 1.8); day = Math.max(0, 1 - n * 1.8); }
+export function olNight(n: number): void { OL.w.value = full * Math.max(0, 1 - n * 1.8); day = Math.max(0, 1 - n * 1.8); inkShows(); }
 export const olMat = new THREE.ShaderMaterial({
   uniforms: { w: OL.w, asp: OL.asp, col: { value: new THREE.Color('#3a2342') } }, side: THREE.BackSide,
   vertexShader: 'uniform float w;uniform float asp;void main(){vec4 q=vec4(position,1.);vec3 m=normal;\n#ifdef USE_INSTANCING\nq=instanceMatrix*q;m=mat3(instanceMatrix)*m;\n#endif\nvec4 p=projectionMatrix*modelViewMatrix*q;vec3 n=normalize(normalMatrix*m);vec2 o=n.xy*w;o.x/=asp;p.xy+=o*p.w;gl_Position=w>0.?p:vec4(2.,2.,2.,1.);}',
@@ -27,6 +27,8 @@ const INK_W = .015, INK_D = 6; let day = 1;
 export const charInk = new THREE.ShaderMaterial({ uniforms: { w: { get value() { return PAINT && !wide ? INK_W * day : wide; } }, far: { value: INK_D }, asp: OL.asp, col: { value: new THREE.Color('#2b1836') } }, side: THREE.BackSide,
   vertexShader: 'uniform float w;uniform float asp;uniform float far;void main(){vec4 p=projectionMatrix*modelViewMatrix*vec4(position,1.);vec3 n=normalize(normalMatrix*normal);vec2 o=n.xy*w;o.x/=asp;p.xy+=o*min(p.w,far);gl_Position=w>0.?p:vec4(2.,2.,2.,1.);}',
   fragmentShader: olMat.fragmentShader });
+/** By night there's no ink, so it isn't drawn: that was a third of all the pieces people are made of. warm.ts draws it all the same, to have it ready by dawn. */
+export function inkShows(always = false): void { charInk.visible = always || charInk.uniforms.w.value > 0; }
 inks.push(olMat); OL.w.value = PAINT ? 0 : .004;
 
 /** A copy whose points that share a spot also share a normal, so its outline has no gaps at sharp edges. */
