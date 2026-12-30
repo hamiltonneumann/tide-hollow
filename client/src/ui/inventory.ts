@@ -46,7 +46,8 @@ import { cv } from '../render/scene';
 import { makeMe, jump } from '../entities/player';
 import { startPlacing, cancelPlacing } from '../world/signs';
 import { INAME } from './icons';
-import { combat, healMe } from '../entities/combat';
+import { coinPile, combat, healMe, purse, spawnCoins } from '../entities/combat';
+import { coinsSay } from '../core/money';
 import { levelStripes } from '../core/stripes';
 import { newStripes } from '../save/stripes';
 import { levelBgs } from '../core/passbg';
@@ -200,12 +201,19 @@ export function spawnDrops(ks: any[]){if(!game.me)return;const gone: Record<stri
  ks.forEach((k: any,n: any)=>{const a=game.me!.yaw+(n?(n%2?1:-1)*Math.ceil(n/2)*.55:0),r=1.3+(n?.35:0);let x=game.me!.pos.x+Math.sin(a)*r,z=game.me!.pos.z+Math.cos(a)*r;for(let m=0;m<40&&isSwim(x,z);m++){x*=.97;z*=.97}
   const item={id:'d_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+n,k,x:Math.round(x*100)/100,z:Math.round(z*100)/100,by:NET.pid||game.P.id,...(used[n]?{u:used[n]}:{}),...(lvs[n]?{lv:lvs[n]}:{}),...(rns[n]?{rn:rns[n]}:{})};const d=addDrop(item);if(d)d.mine=true;NET.send({t:'drop',...item})});
  toast(ks.length>1?'Backpack dropped, with everything in it':(lvs[0]?rarityOf(lvs[0]).n+' '+INAME[ks[0]].toLowerCase():INAME[ks[0]])+' dropped. Anyone can pick it up with action.')}
+/** One thing down on the ground in front of you, for everyone. */
+export function spawnDrop(k: string,more: object={}){const me=game.me!,a=me.yaw;let x=me.pos.x+Math.sin(a)*1.3,z=me.pos.z+Math.cos(a)*1.3;for(let m=0;m<40&&isSwim(x,z);m++){x*=.97;z*=.97}
+ const item={id:'d_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),k,x:Math.round(x*100)/100,z:Math.round(z*100)/100,by:NET.pid||game.P.id,...more},d=addDrop(item);if(d)d.mine=true;NET.send({t:'drop',...item})}
+/** What to call it in a message: "sword", "50 coins". */
+export const dropName=(d: any): string=>d.k==='coins'?coinsSay(d.n):INAME[d.k].toLowerCase();
+/** Coins off the ground, into your purse. They're yours at once; the ones that hop about are only for show. */
+export function takeCoins(d: any){purse(d.n);const p=game.me!.pos;spawnCoins(d.x??p.x,groundY(d.x??p.x,d.z??p.z)+.5,d.z??p.z,Math.min(10,d.n),true,true);toast('You picked up '+coinsSay(d.n))}
 /* dropped items are shared: everyone on the island sees them and the first to press action next to one gets it */
 /** Floats a thing in the middle of its own spot. Long ones lean, so they stand out of the grass and don't look like a dash from afar. */
 function standUp(it: THREE.Object3D,pack: boolean){if(pack)it.rotation.x=-Math.PI/2;/* upright, not on its back */const b=new THREE.Box3().setFromObject(it),s=b.getSize(new THREE.Vector3()),m=b.getCenter(new THREE.Vector3()),long=Math.max(s.x,s.y,s.z);
  if(!pack&&long>.7){const a=new THREE.Vector3(s.x===long?1:0,s.y===long?1:0,s.z===long?1:0);it.quaternion.setFromUnitVectors(a,new THREE.Vector3(.5,.866,0));m.applyQuaternion(it.quaternion)}it.position.sub(m)}
-export function addDrop(item: any){if(game.drops.some((d)=>d.id===item.id))return game.drops.find((d)=>d.id===item.id);if(!ITEM_ID[item.k]&&item.k!=='map'&&!isPack(item.k))return null;
- const g=new THREE.Group(),it=itemMesh(item.k);if(poleOf(item.k))it.scale.setScalar(.6);standUp(it,isPack(item.k));g.add(it);if(wears(item.k)&&item.lv)tintBlade(it,rankOf(item.lv),item.k==='bow');addOutline(it);if(isRune(item.rn))auraOn(it,item.rn,item.k==='bow');
+export function addDrop(item: any){if(game.drops.some((d)=>d.id===item.id))return game.drops.find((d)=>d.id===item.id);if(item.k==='coins'?!(item.n>0):!ITEM_ID[item.k]&&item.k!=='map'&&!isPack(item.k))return null;
+ const g=new THREE.Group(),it=item.k==='coins'?coinPile(item.n):itemMesh(item.k);if(poleOf(item.k))it.scale.setScalar(.6);standUp(it,isPack(item.k));g.add(it);if(wears(item.k)&&item.lv)tintBlade(it,rankOf(item.lv),item.k==='bow');addOutline(it);if(isRune(item.rn))auraOn(it,item.rn,item.k==='bow');
  g.scale.setScalar(1.35);g.position.set(item.x,groundY(item.x,item.z),item.z);islandG.add(g);const now=performance.now(),d={...item,g,it,t:0,born:now-(item.age||0),rk:rankFor(item.k,item.lv),exp:now+DROP_LIFE-(item.age||0)};game.drops.push(d);return d}
 export function removeDrop(id: string){const d=game.drops.find((q)=>q.id===id);if(!d)return null;islandG.remove(d.g);game.drops.splice(game.drops.indexOf(d),1);return d}
 export function nearDrop(){if(!game.me)return null;let best=null,bd=1.9;for(const d of game.drops){if(d.pending)continue;const dd=Math.hypot(d.x-game.me.pos.x,d.z-game.me.pos.z);if(dd<bd){bd=dd;best=d}}return best}
@@ -216,12 +224,12 @@ export function packStraightOn(k: string){return isPack(k)&&!game.P.pack&&freeSl
 export function takeItem(k: any,u: any=0,lv: any=0,rn: any=null){if(packStraightOn(k)){wearPack(true,k);toast('Backpack on: more room!');return true}
  if(k===ARROWS){const P=game.P,s=tidyShot(P.shot),p=pourIn(bagOf().includes(k),s,u);P.shot=p.shot;if(p.full){store.set('th_player',P);renderBag();tapSound();return true}if(grantItem(k))return true;P.shot=s;return false}
  const was=game.P.wear,wasUp=game.P.up,wasRn=game.P.rune,had=bagOf().includes(k);if(clash(wasRn,k,rn,had))return false;game.P.wear=putIn(was,k,u);if(wears(k)){game.P.up=upIn(wasUp,k,lv,had);game.P.rune=runeIn(wasRn,k,rn,had)}if(grantItem(k))return true;game.P.wear=was;game.P.up=wasUp;game.P.rune=wasRn;return false}
-export function pickUp(d: any){if(freeSlot()<0&&!packStraightOn(d.k)&&!(d.k===ARROWS&&pourIn(bagOf().includes(ARROWS),game.P.shot,d.u).full)/* arrows that fit in the pack you've opened need no room */){toast(game.P.pack?'Your backpack is full':'Your pockets are full');return}
+export function pickUp(d: any){const coins=d.k==='coins';if(!coins&&freeSlot()<0&&!packStraightOn(d.k)&&!(d.k===ARROWS&&pourIn(bagOf().includes(ARROWS),game.P.shot,d.u).full)/* arrows that fit in the pack you've opened need no room */){toast(game.P.pack?'Your backpack is full':'Your pockets are full');return}
  if(clash(game.P.rune,d.k,d.rn,bagOf().includes(d.k))){toast('You already carry a '+INAME[d.k].toLowerCase()+' with a rune. Put that one in your chest first');return}
  /* reach down with a hand, same as a whack, so everyone sees the grab */stopEmote();game.me!.yaw=Math.atan2(d.x-game.me!.pos.x,d.z-game.me!.pos.z);game.me!.c.act=null;startAct(game.me!.c,'whack',()=>{});NET.fx(4);
  if(NET.on&&NET.ws&&NET.ws.readyState===1){d.pending=true;NET.send({t:'pick',id:d.id});setTimeout(()=>{d.pending=false},3000);return}
- if(NET.away)NET.picked.add(d.id);removeDrop(d.id);takeItem(d.k,d.u,d.lv,d.rn)}
-export function updateDrops(dt: number){const now=performance.now();dropLightStart();for(const d of[...game.drops]){if(now>d.exp){removeDrop(d.id);puff&&puff(d.x,d.z,'#fff7e8',8);if(d.mine)toast('Your '+INAME[d.k].toLowerCase()+' washed away');continue}d.g.visible=d.exp-now>20e3||Math.floor(now/180)%2===0;d.t+=dt;const y=groundY(d.x,d.z)+DROP_UP+Math.sin(d.t*2.2)*.05;d.g.position.y=y;d.g.rotation.y+=dt*.6;if(d.g.visible&&d.g.parent)dropLight(d.x,y,d.z,d.rk,(now-d.born)/1000)}fallenLight(dropLight);dropLightEnd(game.T)}
+ if(NET.away)NET.picked.add(d.id);removeDrop(d.id);if(coins)takeCoins(d);else takeItem(d.k,d.u,d.lv,d.rn)}
+export function updateDrops(dt: number){const now=performance.now();dropLightStart();for(const d of[...game.drops]){if(now>d.exp){removeDrop(d.id);puff&&puff(d.x,d.z,'#fff7e8',8);if(d.mine)toast('Your '+dropName(d)+' washed away');continue}if(d.k==='coins'&&!d.mine&&d.by!==(NET.pid||game.P.id)&&!d.pending&&game.me&&game.mode==='play'&&!game.paused&&combat.ME.ko<=0&&Math.hypot(d.x-game.me.pos.x,d.z-game.me.pos.z)<1.4){/* a friend's coins are yours as you walk over them. Your own you take back with action */pickUp(d);if(!game.drops.includes(d))continue}d.g.visible=d.exp-now>20e3||Math.floor(now/180)%2===0;d.t+=dt;const y=groundY(d.x,d.z)+DROP_UP+Math.sin(d.t*2.2)*.05;d.g.position.y=y;d.g.rotation.y+=dt*.6;if(d.g.visible&&d.g.parent)dropLight(d.x,y,d.z,d.rk,(now-d.born)/1000)}fallenLight(dropLight);dropLightEnd(game.T)}
 $('#bBag').onclick=()=>{if(bagDrag.ate){bagDrag.ate=false;return}toggleBag()};
 renderBagIcon();
 $('#bJump').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();jump()});

@@ -19,6 +19,9 @@ export const store = {
   set(k: string, v: unknown): void {
     write(k, v);
   },
+  drop(k: string): void {
+    try { localStorage.removeItem(k); } catch (e) { /* storage unavailable */ }
+  },
   /** Like set, but reports whether the write fit (used to trim photos until they do). */
   trySet(k: string, v: unknown): boolean {
     return write(k, v);

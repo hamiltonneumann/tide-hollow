@@ -122,6 +122,7 @@ import './entities/fruit';
 import './flora/flora';
 import { clearShot,talkCam } from './camera/talkcam';
 import './ui/achievements';
+import './ui/money';
 
 /* ---------- loop ---------- */
 const clock=new THREE.Clock();

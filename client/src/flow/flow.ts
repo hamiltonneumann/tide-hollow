@@ -1,6 +1,6 @@
 /* Game flow (phase 2 split from main.ts, code moved verbatim): title screen, starting, joining and leaving islands. */
 import { tGhost } from '../world/permits';
-import { tidyPapers } from '../core/papers';
+import { ISLE, TEST, endTest, handBack, isleOf, putOn, wholeOf } from '../core/onekit';
 import { $, hash, esc, $$, mulberry } from '../core/util';
 import { sticks } from '../core/input';
 import { game } from '../core/state';
@@ -11,28 +11,27 @@ import { openChart, closeChart } from '../ui/seachart';
 import { knownFace } from '../ui/customizer';
 import { store } from '../save/store';
 import { islandName } from '../world/names';
-import { INV_ALL, giveSword } from '../save/profile';
+import { INV_ALL, WORLD_EPOCH, giveSword, toldMoved } from '../save/profile';
 import { refreshHPMax } from '../ui/traits';
 import { DB } from '../save/db';
 import { toggleEmotes } from '../entities/emotes';
 import { renderHUD } from '../net/party';
 import { cancelPlacing, startPlacing } from '../world/signs';
 import { WEAR_DEF, closet } from '../entities/appearance';
-import { toggleBag, renderEq, renderBag, renderBagIcon, clearBagDrag } from '../ui/inventory';
+import { freeSlot, toggleBag, renderEq, renderBag, renderBagIcon, clearBagDrag } from '../ui/inventory';
 import { says } from '../ui/chat';
 import { toast } from '../entities/critters';
 import { closeMap } from '../ui/islandmap';
 import { openModal, closeModals } from '../ui/modals';
 import { NET, joinOnline } from '../net/room';
 import type { Kit } from '../core/types';
-import { taughtHere } from '../core/sam';
 import { titleShown } from '../area/explore';
 import { haptic } from '../ui/tactile';
 import { clearIntro } from './intro';
 
 /* ---------- flow ---------- */
 export function hideGameUI(){cancelPlacing();clearBagDrag();if(typeof tGhost!=='undefined'&&tGhost)tGhost.g.visible=false;$('#bRot').classList.add('hide');closeMap();toggleBag(false);toggleEmotes(false);['#hud','#side','#act','#tools','#eqChip','#clock','#bubble','#chatBar'].forEach(s=>$(s).classList.add('hide'));for(const s of says)s.d.remove();says.length=0;sticks.L=null;$('#stickL').classList.add('hide')}
-export function startPlay(){game.mode='play';checkMail();['#hud','#side','#tools','#clock'].forEach(s=>$(s).classList.remove('hide'));renderHUD();renderEq();if(game.P.eq==='sign')startPlacing(true)}
+export function startPlay(){game.mode='play';toldMoved(n=>setTimeout(()=>toast('Your things from all your islands are together now. '+(n>1?n+' of them are':'One of them is')+' in the chest in your house.'),2500));checkMail();['#hud','#side','#tools','#clock'].forEach(s=>$(s).classList.remove('hide'));renderHUD();renderEq();if(game.P.eq==='sign')startPlacing(true)}
 export const signedIn=()=>NET.on?!!(NET.token&&game.P.username):!!game.P.username;
 /* an old page left open on a phone (hamilton's playtest: a friend had no bridges and an empty Thomas home) checks for a newer version:
    on the title screen it reloads at once, during play it says so once */
@@ -96,13 +95,13 @@ export function loadGoogle(){if(window.google&&google.accounts&&google.accounts.
  const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=()=>{(loadGoogle as any).busy=false;renderGoogle()};
  sc.onerror=()=>{(loadGoogle as any).busy=false;$('#aErr').textContent='Google sign-in could not load. Check your connection and try again.'};document.head.appendChild(sc)}
 export function renderGoogle(){google.accounts.id.initialize({client_id:NET.gcid,callback:async (r: any)=>{$('#aErr').textContent='Signing in…';
-  try{NET.startSession(await NET.api('/api/auth',{credential:r.credential}));$('#aErr').textContent='';showTitle()}catch(e: any){$('#aErr').textContent='Sign-in did not work: '+e.message}}});
+  try{NET.startSession(await NET.api('/api/auth',{credential:r.credential,epoch:WORLD_EPOCH}));$('#aErr').textContent='';showTitle()}catch(e: any){$('#aErr').textContent='Sign-in did not work: '+e.message}}});
  $('#gBtn').innerHTML='';google.accounts.id.renderButton($('#gBtn'),{theme:'filled_blue',size:'large',shape:'pill',text:'continue_with',width:260})}
 $('#aName').addEventListener('input',e=>{const v=(e.target as HTMLInputElement).value.replace(/[^\w ]/g,'').slice(0,14);if(v!==(e.target as HTMLInputElement).value)(e.target as HTMLInputElement).value=v});
 $('#aName').addEventListener('keydown',e=>{if(e.key==='Enter')$<HTMLButtonElement>('#bAcct').click()});
 $<HTMLButtonElement>('#bAcct').onclick=async()=>{const u=$<HTMLInputElement>('#aName').value.trim();if(u.length<2){$('#aErr').textContent='Usernames need at least 2 letters or numbers.';return}
  const b=$<HTMLButtonElement>('#bAcct');b.disabled=true;$('#aErr').textContent='';
- try{if(NET.on){if(!NET.token)NET.startSession(await NET.api('/api/login',{guest_id:game.P.id}));await NET.api('/api/profile',{token:NET.token,username:u,app:game.P.app})}
+ try{if(NET.on){if(!NET.token)NET.startSession(await NET.api('/api/login',{guest_id:game.P.id,epoch:WORLD_EPOCH}));await NET.api('/api/profile',{token:NET.token,username:u,app:game.P.app})}
   game.P.username=u;NET.saveSess();DB.savePlayer(game.P,'account');$('#aName').blur();showTitle()}
  catch(e: any){$('#aErr').textContent='Could not create the account: '+e.message}finally{b.disabled=false}};
 $('#bMeSet').onclick=()=>$('#bSettings').click();/* the same settings as in your passport */
@@ -135,15 +134,14 @@ $('#bGo').onclick=()=>{const code=$<HTMLInputElement>('#iCode').value;if(!/^[A-Z
  let is=DB.getIsland(code);let join=true;
  if(!is){const r=mulberry(hash(code));is={code,name:islandName(r),seed:hash(code),owner:'remote',created:Date.now(),items:[],remote:true};DB.putIsland(is)}
  else if(is.owner===game.P.id)join=false;enter(is,join)};
-/* each island has its own kit: arriving somewhere new means empty pockets, rank 0, no coins and meeting Thomas again; only your looks come with you */
-export const KIT_KEYS: (keyof Kit)[]=['inv','pack','packInv','petBag','chest','home','shelter','eq','metThomas','gotKit','thomasQ','newI','gotSword','cls','level','xp','tr','hp','hpMax','coins','lost','fruit','fish','finds','up','rune','shot','quiver','wear','keys','ward','wNew','gotSuit','stock','samDay','samPal','pals','guests','folkIds','beat','vilFor','shopFor','shopV','homeV'];/* clothes you've found belong to the island too (hamilton) */
-/* first: the island has never seen you, so a rank that came with your account doesn't count here either */
-export function switchKit(code: string,first=false){if(!code||game.P.kitCode===code)return;game.P.kits=game.P.kits||{};
- if(game.P.kitCode){const k: Record<string, any>={};for(const n of KIT_KEYS)k[n]=game.P[n]===undefined?null:JSON.parse(JSON.stringify(game.P[n]));game.P.kits[game.P.kitCode]=k}
- const k=game.P.kitCode?game.P.kits[code]:null;/* first time after this update: what you're carrying stays with the island you're on now */
- if(game.P.kitCode){if(k)for(const n of KIT_KEYS)(game.P as Record<keyof Kit, unknown>)[n]=k[n];else{game.P.level=undefined as any;/* rank, money and the rest start over just below */game.P.samPal=false;game.P.inv=Array(INV_ALL).fill(null);game.P.pack=null;game.P.packInv=null;game.P.petBag=null;game.P.chest=null;game.P.home=null;game.P.shelter=false;game.P.eq=null;game.P.up={};game.P.rune={};game.P.shot=0;game.P.quiver=false;game.P.wear={};game.P.keys={};game.P.metThomas=false;game.P.gotKit=false;game.P.thomasQ=[];game.P.gotSword=false;game.P.cls=null;game.P.ward={};game.P.wNew=[];game.P.gotSuit=false;game.P.stock=null;game.P.samDay=0;game.P.pals={};game.P.guests=[];game.P.folkIds=[];game.P.beat=[];game.P.vilFor=null;game.P.shopFor=null;game.P.shopV=null}}
- if(k&&k.samPal===undefined)game.P.samPal=!!game.P.samWas&&taughtHere(k);/* an island from before Sam's lessons went per island */
- if(first&&!k||game.P.kitCode&&!(game.P.level! >=1)){/* a new world (or one saved before progress went per island): a fresh start */game.P.level=1;game.P.xp=0;game.P.tr={};game.P.hp=undefined;game.P.hpMax=100;game.P.coins=0;game.P.lost=null;game.P.fruit=0;game.P.fish={};game.P.finds={}}
- if(!Array.isArray(game.P.inv))game.P.inv=Array(INV_ALL).fill(null);game.P.inv=game.P.inv.slice(0,INV_ALL);game.P.inv=tidyPapers(game.P.inv.map(k=>k==='axe'?null:k));if(game.P.packInv)game.P.packInv=game.P.packInv.map(k=>k==='axe'?null:k);if(game.P.eq==='axe')game.P.eq=null;/* the stick is gone (hamilton) */while(game.P.inv.length<INV_ALL)game.P.inv.push(null);/* kits saved before the big backpack had 6 slots */game.P.kitCode=code;game.P.app.pack=game.P.pack||null;
- if(!game.P.ward||typeof game.P.ward!=='object')game.P.ward={};if(!Array.isArray(game.P.wNew))game.P.wNew=[];
- for(const sl of Object.keys(WEAR_DEF)){const own=closet(game.P,sl);if(game.P.app[sl]&&!own.includes(game.P.app[sl]))game.P.app[sl]=WEAR_DEF[sl]}/* take off anything you don't own on this island */game.P.newI=game.P.newI||[];game.invSnap=null;refreshHPMax();store.set('th_player',game.P);giveSword();renderBag();renderBagIcon()}
+/* you keep your level, things, clothes and unlocks wherever you go, and what you earn comes home with you (hamilton 2026-12-30). Only what
+   belongs to an island is swapped as you land: core/onekit.ts has the list. Permits go back in your pockets on the island they're from */
+export function switchKit(code: string){const P=game.P;if(!code||P.kitCode===code)return;P.kits=P.kits||{};
+ endTest(P,INV_ALL);
+ if(code===TEST){P.mine={kit:wholeOf(P),at:P.kitCode||null};putOn(P,P.kits[TEST],INV_ALL);P.kitCode=TEST}
+ else if(P.kitCode!==code){
+  if(P.kitCode){const b=handBack(P.inv);P.kits[P.kitCode]={...isleOf(P),papers:b.papers};P.inv=b.inv}
+  const k=P.kits[code];if(k||P.kitCode)for(const n of ISLE)(P as Record<keyof Kit, unknown>)[n]=k?.[n]??null;
+  for(const q of P.papers||[]){const i=freeSlot();if(i>=0&&!P.inv.includes(q))P.inv[i]=q}P.papers=null;P.kitCode=code}
+ if(P.eq&&!P.inv.includes(P.eq))P.eq=null;P.app.pack=P.pack||null;
+ for(const sl of Object.keys(WEAR_DEF)){const own=closet(game.P,sl);if(game.P.app[sl]&&!own.includes(game.P.app[sl]))game.P.app[sl]=WEAR_DEF[sl]}/* take off anything you don't own */game.P.newI=game.P.newI||[];game.invSnap=null;refreshHPMax();store.set('th_player',game.P);giveSword();renderBag();renderBagIcon()}

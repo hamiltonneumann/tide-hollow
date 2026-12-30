@@ -1,6 +1,8 @@
 // Tidehollow room server.
-// World epoch (hamilton 2026-12-06 full reset): islands live in Durable Objects named WORLD + code, so bumping it starts every island fresh. Player data is untouched.
-const WORLD = 'w2:';
+// World epoch (full resets: hamilton 2026-12-06 and 2026-12-30): islands and mailboxes live in Durable Objects named WORLD + code or
+// player, so raising EPOCH (lib.js) starts them all fresh. Accounts start over the first time each one signs in (session). What the
+// world maker built is in the Atlas, which isn't part of it. The sheet's old rows stay where they are, but the game no longer opens those islands.
+const WORLD = 'w' + EPOCH + ':';
 const OBJ_KINDS = ['bridge', 'fountain', 'lamp', 'flagpole', 'flag', 'statue', 'dummy', 'fishdock', 'rowboat', 'sailboat', 'motorboat'];
 const NPC_IDS = ['thomas', 'bank', 'shelter']; // the bank and the animal shelter aren't anyone's home, but they're built and moved like one
 // island NPCs pin notes on the town hall board now and then, in character (hamilton 2026-12-07)
@@ -10,7 +12,7 @@ const NPC_NOTES = { thomas: ["Lost: one sunny nap spot. Last seen by the dock. R
 //   (all data goes through the Google Sheets Apps Script API)
 // - /ws/<CODE>: live room for one island, run by the Island Durable Object
 import { DurableObject } from 'cloudflare:workers';
-import { GN, GO, GCODE, GNAME, packGround, unpackGround, rotOf, clean, normCode, TOKEN_DAYS, b64u, hmac, signToken, verifyToken, appFromRow, isAdmin, memberFromRow, lookRow, isMaker, AREA_ID, AREA_MAX, areaHead, areaKeys, buildFrom, BUILD_MAX, BUILDS_MAX } from './lib.js';
+import { GN, GO, GCODE, GNAME, packGround, unpackGround, rotOf, clean, normCode, TOKEN_DAYS, b64u, hmac, signToken, verifyToken, EPOCH, appFromRow, isAdmin, memberFromRow, lookRow, isMaker, AREA_ID, AREA_MAX, areaHead, areaKeys, buildFrom, BUILD_MAX, BUILDS_MAX } from './lib.js';
 import { onPlot } from '../../client/src/core/plot.ts';
 import { statueLook } from '../../client/src/core/rewards.ts';
 import { isFlag } from '../../client/src/core/flag.ts';
@@ -19,6 +21,7 @@ import { isLook } from '../../client/src/core/homelooks.ts'; // the styles a hou
 import { tidyHome } from '../../client/src/core/homewares.ts'; // how a house is furnished
 import { worldKind, worldLv, worldOpen } from '../../client/src/core/worldlocks.ts'; // the level each world opens at
 import { boatWare, takeBoat, tidyOwn, withBoat } from '../../client/src/core/boatshop.ts'; // the boats Sailor Sam sells
+import { GIVE_MOST } from '../../client/src/core/money.ts';
 import { homeKey, putDown, takeUp, tidySpare } from '../../client/src/core/prices.ts'; // what's been dug up goes back up for free. The coins themselves are the game's business
 import { everBuilt, tidyWins } from '../../client/src/core/unlocks.ts'; // which buildings are unlocked
 import { FOLK_MAX, folkAct, folkDay, mayBuild, moveIntoShops, shopLook, shopOwner } from '../../client/src/core/villagers.ts'; // the rules for villagers, shared with the game
@@ -59,7 +62,18 @@ async function googleSub(env, credential) {
   return t.sub || null;
 }
 async function session(env, google_sub) {
-  const { player_id } = await sheets(env, 'login', { google_sub });
+  const { player_id, created } = await sheets(env, 'login', { google_sub });
+  // the first time since the last fresh start: no name, level or looks. The player id stays, and with it who may open the world maker
+  const box = env.MAILBOX.get(env.MAILBOX.idFromName(WORLD + player_id));
+  if (!(await (await box.fetch('https://mail/begun', { method: 'POST' })).json()).begun) {
+    // what it was goes into its new mailbox first, so a fresh start can be taken back. No copy, no fresh start: signing in fails and can be tried again
+    if (!created) await box.fetch('https://mail/keep', { method: 'POST', body: JSON.stringify(await sheets(env, 'getPlayer', { player_id })) });
+    if (!created) await Promise.all([
+      sheets(env, 'savePlayer', { player_id, username: '', level: 1, xp: 0, shells: 0, fruit: 0, home_island_code: '' }),
+      sheets(env, 'saveLook', Object.fromEntries(Object.entries(lookRow({ id: player_id })).map(([k, v]) => [k, v ?? '']))),
+    ]);
+    await box.fetch('https://mail/begin', { method: 'POST' });
+  }
   const r = await sheets(env, 'getPlayer', { player_id }).catch(() => ({}));
   const pl = r.player || {};
   return { player_id, token: await signToken(env, player_id), username: pl.username || '', level: +pl.level || 1, xp: +pl.xp || 0, app: appFromRow(r.look) };
@@ -69,6 +83,8 @@ async function squash(o) {
   const z = new Uint8Array(await new Response(new Blob([JSON.stringify(o)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()), out = new Uint8Array(z.length + 2);
   out[0] = 9; out.set(z, 2); return out;
 }
+/** A page still open from before the fresh start would bring its old level along. */
+const OLD_GAME = 'the game was updated. Close it and open it again';
 const body = async req => { try { return await req.json(); } catch { return {}; } };
 
 export default {
@@ -78,14 +94,16 @@ export default {
       if (p === '/api/health') return json({ ok: true, service: 'tidehollow-rooms', configured: !!(env.SHEETS_URL && env.SHEETS_SECRET), google_client_id: env.GOOGLE_CLIENT_ID || '' });
       if (p === '/api/auth' && req.method === 'POST') { // Google sign-in
         if (!env.GOOGLE_CLIENT_ID) return json({ ok: false, error: 'google sign-in is not set up' }, 400);
-        const { credential } = await body(req);
+        const { credential, epoch } = await body(req);
+        if (epoch !== EPOCH) return json({ ok: false, error: OLD_GAME }, 409);
         const sub = credential && await googleSub(env, credential);
         if (!sub) return json({ ok: false, error: 'google sign-in failed' }, 401);
         return json({ ok: true, data: await session(env, 'google:' + sub) });
       }
       if (p === '/api/login' && req.method === 'POST') { // username-only accounts, only while Google sign-in is not configured
         if (env.GOOGLE_CLIENT_ID) return json({ ok: false, error: 'use google sign-in' }, 400);
-        const { guest_id } = await body(req);
+        const { guest_id, epoch } = await body(req);
+        if (epoch !== EPOCH) return json({ ok: false, error: OLD_GAME }, 409);
         if (!/^p_[a-z0-9]{4,20}$/.test(guest_id || '')) return json({ ok: false, error: 'bad guest_id' }, 400);
         return json({ ok: true, data: await session(env, 'guest:' + guest_id) });
       }
@@ -103,8 +121,10 @@ export default {
         if (!pid) return json({ ok: false, error: 'signed out' }, 401);
         const n = clean(name, 20) || 'Island';
         const made = await sheets(env, 'createIsland', { name: n, owner_id: pid }), code = normCode(made.island_code);
-        // a new island has no dock: Thomas asks its mayor for one after the town hall. If this fails, it simply starts with one
-        await env.ISLAND.get(env.ISLAND.idFromName(WORLD + code)).fetch('https://island/new', { method: 'POST' }).catch(e => console.log('no fresh start for', code, e.message || e));
+        // a new island has no dock: Thomas asks its mayor for one after the town hall. 
+        // It also marks the island as made since the last fresh start: without that it can't be opened, so it's asked twice before giving up
+        const begin = () => env.ISLAND.get(env.ISLAND.idFromName(WORLD + code)).fetch('https://island/new', { method: 'POST' });
+        await begin().catch(begin);
         return json({ ok: true, data: { ...made, name: n } });
       }
       if (p === '/api/islands/live' && req.method === 'POST') { // how many players are on each island right now, for the title screen list
@@ -155,7 +175,7 @@ export default {
       if (mm && req.method === 'POST') {
         const b = await body(req), pid = await verifyToken(env, b.token);
         if (!pid) return json({ ok: false, error: 'auth' }, 401);
-        const box = id => env.MAILBOX.get(env.MAILBOX.idFromName(id));
+        const box = id => env.MAILBOX.get(env.MAILBOX.idFromName(WORLD + id));
         if (mm[1] === 'send') {
           const to = String(b.to || ''), img = String(b.img || '');
           if (!/^p_[A-Za-z0-9]{4,20}$/.test(to) || to === pid) return json({ ok: false, error: 'bad recipient' }, 400);
@@ -217,14 +237,18 @@ export class Island extends DurableObject {
 
   /** A room in an area: the island's members (for bans) and the area as it's published right now. */
   async loadArea(code, id) {
-    const [ok, r] = await Promise.all([this.load(code), this.env.ATLAS.get(this.env.ATLAS.idFromName('atlas')).fetch('https://atlas/doc', { method: 'POST', body: JSON.stringify({ id }) }).then(q => q.json())]);
+    const [ok, r] = await Promise.all([this.load(code, true), this.env.ATLAS.get(this.env.ATLAS.idFromName('atlas')).fetch('https://atlas/doc', { method: 'POST', body: JSON.stringify({ id }) }).then(q => q.json())]);
     if (!ok) return 'no_island';
     if (!r.ok) return 'no_area';
     this.area = { id, doc: r.data.doc }; this.areaZ = null; this.items = []; this.drops = []; this.boats.clear();
     return '';
   }
 
-  async load(code) {
+  /** Made since the last fresh start? Islands from before it are still in the sheet, but nobody can go there. */
+  async born(code, area) { return area ? (await (await this.env.ISLAND.get(this.env.ISLAND.idFromName(WORLD + code)).fetch('https://island/born')).json()).born : !!await this.ctx.storage.get('born'); }
+
+  async load(code, area = false) {
+    if (!await this.born(code, area)) return false;
     // both sheet reads at once: each one is a full round trip to Google
     const [r, rows] = await Promise.all([sheets(this.env, 'getIsland', { island_code: code }),
       sheets(this.env, 'getMembers', { island_code: code }).catch(e => { console.log('members unavailable (old sheet script?)', e.message || e); return []; })]);
@@ -243,7 +267,8 @@ export class Island extends DurableObject {
       if (!this.island) try { this.loading = this.loading || this.load(normCode(new URL(req.url).searchParams.get('code'))); await this.loading; } catch (e) { return json({ ok: false, error: String(e.message || e) }); } finally { this.loading = null; }
       const i = this.island; return json({ ok: true, data: i ? { code: i.code, name: i.name, seed: i.seed, owner: i.owner } : null });
     }
-    if (path === '/new') { if (!await this.ctx.storage.get('civic')) { (await this.loadCivic()).dock = null; await this.saveCivic(); } return json({ ok: true }); }
+    if (path === '/born') return json({ born: await this.born() });
+    if (path === '/new') { await this.ctx.storage.put('born', Date.now()); if (!await this.ctx.storage.get('civic')) { (await this.loadCivic()).dock = null; await this.saveCivic(); } return json({ ok: true }); }
     if (path === '/rename') { const { name } = await req.json().catch(() => ({})); if (this.island && name) { this.island.name = String(name); this.others(null, { t: 'island_name', name: this.island.name }); } return json({ ok: true }); }
     if (path === '/close') { // the island was deleted: send everyone home and forget it
       for (const w of this.players.keys()) { this.send(w, { t: 'error', error: 'deleted' }); try { w.close(4008, 'deleted'); } catch {} }
@@ -398,7 +423,7 @@ export class Island extends DurableObject {
       if (!this.area) { await this.loadCivic(); Object.assign(o, { owner: this.island.owner, members: this.memberList(), civic: this.civicPub() }); p.catchUp = false; }
       this.send(ws, o); return;
     }
-    if (this.area && !['look', 'stats', 'chat', 'mailping', 'drop', 'pick', 'foe', 'boat', 'sail'].includes(m.t)) return; // no building in an area
+    if (this.area && !['look', 'stats', 'chat', 'mailping', 'drop', 'pick', 'give', 'foe', 'boat', 'sail'].includes(m.t)) return; // no building in an area
     switch (m.t) {
       case 'sign': { // place / edit / remove a sign; saved with the island
         const txt = s => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -467,9 +492,9 @@ export class Island extends DurableObject {
         break;
       }
       case 'drop': { // an item set down on the ground: everyone sees it, anyone can pick it up (not saved with the island)
-        const k = ['sign', 'axe', 'camera', 'map', 'backpack', 'sword', 'katana', 'greatsword', 'cutlass', 'dual', 'bow', 'dagger', 'satchel', 'bigpack', 'trailpack', 'giantpack', 'titanpack', 'pole', 'finepole', 'masterpole', 'spade', 'arrows'].includes(m.k) ? m.k : null, x = +m.x, z = +m.z;
-        if (!k || !/^d_[a-z0-9]{4,16}$/.test(String(m.id || '')) || !Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > (this.area ? 200 : 60) || Math.abs(z) > (this.area ? 200 : 60) || this.drops.length >= 60 || this.drops.some(d => d.id === m.id)) { if (k && m.id) this.send(ws, { t: 'drop_no', id: String(m.id).slice(0, 24), k }); return; } // refused: the sender gets it back
-        const d = { id: m.id, k, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, by: p.id, at: Date.now() }, u = Math.round(+m.u) || 0, lv = Math.round(+m.lv) || 0; if (u > 0) d.u = Math.min(100, u); if (lv > 0) d.lv = Math.min(10, lv); if (['fire', 'ice', 'wind', 'earth'].includes(m.rn)) d.rn = m.rn; // u: how worn a weapon is (or how many arrows are gone from a pack), lv: how many upgrades it has, rn: the rune in it
+        const k = ['sign', 'axe', 'camera', 'map', 'backpack', 'sword', 'katana', 'greatsword', 'cutlass', 'dual', 'bow', 'dagger', 'satchel', 'bigpack', 'trailpack', 'giantpack', 'titanpack', 'pole', 'finepole', 'masterpole', 'spade', 'arrows', 'coins'].includes(m.k) ? m.k : null, x = +m.x, z = +m.z, n = Math.floor(+m.n);
+        if (!k || (k === 'coins' && !(n >= 1 && n <= GIVE_MOST)) || !/^d_[a-z0-9]{4,16}$/.test(String(m.id || '')) || !Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > (this.area ? 200 : 60) || Math.abs(z) > (this.area ? 200 : 60) || this.drops.length >= 60 || this.drops.some(d => d.id === m.id)) { if (k && m.id) this.send(ws, { t: 'drop_no', id: String(m.id).slice(0, 24), k }); return; } // refused: the sender gets it back
+        const d = { id: m.id, k, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, by: p.id, at: Date.now() }, u = Math.round(+m.u) || 0, lv = Math.round(+m.lv) || 0; if (u > 0) d.u = Math.min(100, u); if (lv > 0) d.lv = Math.min(10, lv); if (['fire', 'ice', 'wind', 'earth'].includes(m.rn)) d.rn = m.rn; if (k === 'coins') d.n = n; // u: how worn a weapon is (or how many arrows are gone from a pack), lv: how many upgrades it has, rn: the rune in it
         this.liveDrops(); this.drops.push(d);
         this.others(ws, { t: 'drop', op: 'add', item: { ...d, age: 0 } });
         break;
@@ -488,8 +513,14 @@ export class Island extends DurableObject {
         this.liveDrops(); const i = this.drops.findIndex(d => d.id === m.id);
         if (i < 0) { if (!m.had) this.send(ws, { t: 'pick', id: String(m.id || '').slice(0, 24), ok: false }); break; }
         const [d] = this.drops.splice(i, 1);
-        if (!m.had) this.send(ws, { t: 'pick', id: d.id, k: d.k, ...(d.u ? { u: d.u } : {}), ...(d.lv ? { lv: d.lv } : {}), ...(d.rn ? { rn: d.rn } : {}), ok: true });
+        if (!m.had) this.send(ws, { t: 'pick', id: d.id, k: d.k, ...(d.u ? { u: d.u } : {}), ...(d.lv ? { lv: d.lv } : {}), ...(d.rn ? { rn: d.rn } : {}), ...(d.n ? { n: d.n } : {}), ok: true });
         this.others(ws, { t: 'drop', op: 'remove', id: d.id, by: p.id, name: p.name });
+        break;
+      }
+      case 'give': { // coins for a friend who's here, passed straight on. The answer says whether they got them: if not, the giver keeps them
+        const n = Math.floor(+m.n), i = String(m.i || '').slice(0, 24), to = [...this.players].find(([w, q]) => q.id === m.to && q.ready && w !== ws); let ok = false;
+        if (to && n >= 1 && n <= GIVE_MOST) try { to[0].send(JSON.stringify({ t: 'give', id: p.id, name: p.name, n })); ok = true; } catch {}
+        this.send(ws, { t: 'gave', i, n, ok, name: to ? to[1].name : '' });
         break;
       }
       case 'foe': { // shared enemies (co-op): the lowest-slot player runs them and sends their state and actions; others send their hits (p: an area's people running from someone). Passed along, small and stamped with the sender
@@ -976,6 +1007,9 @@ export class Mailbox extends DurableObject {
       if (keys.length > MAIL_MAX) await st.delete(keys.slice(0, keys.length - MAIL_MAX)); // oldest go first
       return json({ ok: true, data: { id } });
     }
+    if (op === 'begun') return json({ begun: !!await st.get('begun') }); // has this account started over? (session)
+    if (op === 'keep') { if (!await st.get('old')) await st.put('old', { ...b, at: Date.now() }); return json({ ok: true }); } // the account as it was. A second try doesn't overwrite it
+    if (op === 'begin') { await st.put('begun', Date.now()); return json({ ok: true }); }
     if (op === 'count') return json({ ok: true, data: { n: (await st.list({ prefix: 'm:' })).size } });
     if (op === 'list') return json({ ok: true, data: { items: await all() } });
     if (op === 'take') { await st.delete('m:' + b.id); return json({ ok: true, data: {} }); }

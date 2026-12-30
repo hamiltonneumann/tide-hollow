@@ -23,7 +23,7 @@ import { equip, toggleBag } from './inventory';
 
 /* ---------- how far along you are ---------- */
 function done(): Done {
-  const P = game.P, L = P.life || {}, beat = new Set([...(P.beat || []), ...Object.values(P.kits || {}).flatMap(k => k?.beat || [])]);
+  const P = game.P, L = P.life || {}, beat = new Set(P.beat || []);
   return { lv: bestLv(), boss: [...beat], world: P.worlds || [], friends: L.friends || 0, pets: petsMade(), finds: L.finds || 0, fish: L.fish || 0, chests: L.chests || 0, race: Object.keys(P.races || {}).filter(k => P.races![k].wins), races: (L.boatwins || 0) + (L.footwins || 0), had: P.wares || [] };
 }
 /** Opened since you last looked at it. */

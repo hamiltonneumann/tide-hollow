@@ -35,12 +35,14 @@ export interface Appearance {
   [k: string]: any;
 }
 
-/** An item kit: what you carry on one island (flow/flow.ts KIT_KEYS). */
+/** What you have and carry. It's yours on every island, except for what core/onekit.ts lists as an island's own (ISLE): those are kept per island in `kits`. */
 export interface Kit {
   ward?: Record<string, string[]>;
   wNew?: string[];
   gotSuit?: boolean;
-  /** You've had Sailor Sam's lessons on this island, and he'll sail with you. */
+  /** The permits you had out on this island when you left it (core/onekit.ts). */
+  papers?: string[] | null;
+  /** You've had Sailor Sam's lessons, and he'll sail with you. */
   samPal?: boolean;
   /** What you've bought in stores today (core/trade.ts). */
   stock?: Stock | null;
@@ -50,7 +52,7 @@ export interface Kit {
   pals?: Record<string, { h: number; no?: boolean; /** what they were last given, and when (villagers.ts dayOf) */ last?: string; day?: number; /** the most hearts they've had, here or at home: what they've told you stays known */ top?: number }> | null;
   guests?: { id: string; name: string; app: any; s: number; /** hearts they come with */ h?: number }[] | null;
   folkIds?: string[] | null;
-  /** World bosses beaten on trips from this island (core/unlocks.ts). */
+  /** World bosses you've beaten (core/unlocks.ts). */
   beat?: string[] | null;
   vilFor?: string | null;
   /** Whose shop you're carrying, and the look you last picked for one. */
@@ -61,9 +63,9 @@ export interface Kit {
   inv?: (string | null)[];
   pack?: string | null;
   packInv?: (string | null)[] | null;
-  /** The backpack you gave your pet on this island (a Packer), as `pack` names them. What's in its bag is at the end of `inv`. */
+  /** The backpack you gave your pet (a Packer), as `pack` names them. What's in its bag is at the end of `inv`. */
   petBag?: string | null;
-  /** What's in the chest in your house on this island (core/chest.ts). */
+  /** What's in the chest in your house, the same one on every island (core/chest.ts). */
   chest?: import('./chest').Chest | null;
   /** How your house on this island is furnished (core/homewares.ts). None until you change something. */
   home?: import('./homewares').Home | null;
@@ -75,11 +77,10 @@ export interface Kit {
   /** Tips Thomas still has to tell (indexes into TIPS; -1 = done). */
   thomasQ?: number[];
   newI?: string[];
-  /** this island's kit has been handed its class's starting weapon */
+  /** you've been handed your class's starting weapon */
   gotSword?: boolean;
-  /** the class picked for this island (core/classes.ts) */
+  /** the class picked on an island from before 2026-12-21 (core/classes.ts) */
   cls?: string | null;
-  /** progress is per island too: every world is a fresh start */
   level?: number;
   xp?: number;
   tr?: Record<string, number>;
@@ -123,7 +124,12 @@ export interface Profile extends Kit {
   tipN: number;
   thomasMail: number;
   fenceC: number;
+  /** What stays with each island you've been on, by its code (core/onekit.ts ISLE). */
   kits?: Record<string, Kit>;
+  /** Your own things, and the island they were last on, while you try an area out in the world maker with a kit of its own. */
+  mine?: { kit: Kit; at: string | null } | null;
+  /** The islands' separate kits have been put together (core/onekit.ts). */
+  oneKit?: boolean;
   kitCode?: string | null;
   /** Rewards unlocked at the bank, on all your islands (core/bankrewards.ts). */
   won?: string[];

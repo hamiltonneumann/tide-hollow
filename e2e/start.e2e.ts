@@ -2,7 +2,8 @@
 // build, and the dock that lets the pirate ship land. And an island from before all this, which keeps the dock it always had.
 import { pick } from './permit';
 import { test, expect, type Browser, type Page } from '@playwright/test';
-import { befriend, call, stand } from './sail';
+import { played } from './fights';
+import { befriend, call } from './sail';
 
 /** From the menu to naming a new island: on the sea chart once you have one. */
 const nameIsland = async (page: Page) => { await expect(page.locator('#signs')).toBeVisible(); if (await page.locator('#bIsles').isVisible()) { await page.click('#bIsles'); await page.click('#cNew'); } else await page.click('#bNew'); };
@@ -25,7 +26,7 @@ async function hearThomas(page: Page): Promise<string> {
       // at the town hall's door the button goes in instead of talking, and he waits there for as long as you're near: so off the doorstep, and you on his far side
       if (h) { const x = h.x + Math.sin(h.rot || 0) * 2.7, z = h.z + Math.cos(h.rot || 0) * 2.7, d = Math.hypot(t.pos.x - x, t.pos.z - z); if (d < 4.5) { if (d > .1) { ux = (t.pos.x - x) / d; uz = (t.pos.z - z) / d; } t.pos.x = x + ux * 4.5; t.pos.z = z + uz * 4.5; } }
       g.me.pos.x = t.pos.x + ux * 1.3; g.me.pos.z = t.pos.z + uz * 1.3; g.me.wx = g.me.wz = 0; });
-    await page.waitForTimeout(300); await page.keyboard.press('KeyE'); await expect(bubble).toBeVisible({ timeout: 2000 });
+    await played(page, .12); /* a slow machine takes longer than that over one frame, and until the next one the button still does what it did where you stood before: at the hall's door, go in */ await page.waitForTimeout(300); await page.keyboard.press('KeyE'); await expect(bubble).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 120_000 });
   for (let i = 0; i < 20 && await bubble.isVisible(); i++) { all += await bubble.textContent() + '\n'; await page.keyboard.press('KeyE'); await page.waitForTimeout(300); }
   await expect(bubble).toBeHidden(); return all;
@@ -108,20 +109,35 @@ test('a new player wakes on the beach, meets Thomas, learns to build, and makes 
   expect(errors).toEqual([]); await ctx.close();
 });
 
-test('an island from before keeps its dock, its ship and its player', async ({ browser }) => {
-  const { ctx, page, errors } = await start(browser, 'Oldtimer');
-  // made straight in the sheet, as every island was before new ones started without a dock
+// the fresh start of 2026-12-30: nothing from before it comes back, from the device or from the sheet, and the world maker's account can still build
+test('everyone starts over: progress, looks and islands from before are gone, the world maker stays', async ({ browser }) => {
   const sheet = async (action: string, data: object) => (await (await fetch('http://127.0.0.1:8790/', { method: 'POST', body: JSON.stringify({ action, data }) })).json()).data;
-  const pid = await page.evaluate(() => (window as any).thDebug.NET.pid), code = (await sheet('createIsland', { name: 'Old Cove', owner_id: pid })).island_code;
-  await sheet('introDone', { island_code: code, player_id: pid });
-  expect((await call('/api/islands/live', { codes: [code] })).ok).toBe(true);
-  await page.click('#bJoin'); await page.fill('#iCode', code); await page.click('#bGo');
-  await expect(page.locator('#hud')).toBeVisible({ timeout: 150_000 }); await expect(page.locator('#custom')).toBeHidden();
-  const s = await see(page); expect([s.mode, s.dock, s.moored]).toEqual(['play', true, true]);
+  const pid = 'p_e2eold' + Date.now().toString(36); /* new each run: starting over happens once per account */ await sheet('login', { google_sub: 'guest:' + pid });
+  await sheet('savePlayer', { player_id: pid, username: 'Oldtimer', level: 12, xp: 50, home_island_code: 'AAAA-2222' }); await sheet('saveLook', { player_id: pid, head: 'round', skin: '#123456' });
+  const code = (await sheet('createIsland', { name: 'Old Cove', owner_id: pid })).island_code;
+  // the page from before asks to sign in: told to open the game again
+  expect((await call('/api/login', { guest_id: pid })).error).toContain('updated');
+  const ctx = await browser.newContext(), page = await ctx.newPage(), errors: string[] = []; page.on('pageerror', e => errors.push(e.message));
+  await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, r => r.abort());
+  await page.goto('/api/health');
+  await page.evaluate(([pid, code]) => { const put = (k: string, v: unknown) => localStorage.setItem(k, JSON.stringify(v)), kit = { level: 12, coins: 900, inv: ['katana', null], beat: ['shogun'] };
+    put('th_world', 2); put('th_player', { ...kit, id: pid, username: 'Oldtimer', app: { head: 'round' }, invV: 4, kitCode: code, kits: { [code]: kit, 'BBBB-3333': kit }, mine: { kit, at: code }, best: 11, friends: [{ id: 'p_abcd', name: 'Pal' }], set: { sound: false } });
+    put('th_islands', { [code]: { code, name: 'Old Cove', seed: 5, owner: pid, items: [] } }); put('th_kits_old', { kits: { [code]: kit } }); put('th_sess', { pid, token: pid + '.9999999999999.x', username: 'Oldtimer', google: false }); put('th_photos', [{ src: 'data:,' }]); put('th_mk', { id: 'draft1', rev: 1, doc: { name: 'Draft' } });
+  }, [pid, code]);
+  await page.goto('/?plants=0&debug'); await expect(page.locator('#aName')).toBeVisible({ timeout: 60_000 }); await expect(page.locator('#aName')).toHaveValue('');
+  const P = await page.evaluate(() => { const g = (window as any).thDebug.game.P, had = (k: string) => localStorage.getItem(k) !== null; return { lv: g.level, coins: g.coins || 0, kits: Object.keys(g.kits || {}).length, best: g.best || 0, inv: g.inv.filter(Boolean).length, beat: (g.beat || []).length, friends: (g.friends || []).length, sound: g.set.sound, isles: Object.keys(JSON.parse(localStorage.getItem('th_islands') || '{}')).length, gone: ['th_sess', 'th_kits_old'].some(had), photos: JSON.parse(localStorage.getItem('th_photos')!).length, draft: had('th_mk') }; });
+  expect(P).toEqual({ lv: 1, coins: 0, kits: 0, best: 0, inv: 0, beat: 0, friends: 0, sound: false, isles: 0, gone: false, photos: 1, draft: true });
+  // the same account signs in again
+  const r = await call('/api/login', { guest_id: pid, epoch: 3 }); expect([r.data.player_id, r.data.username, r.data.level, r.data.xp, r.data.app]).toEqual([pid, '', 1, 0, null]);
+  const m = await call('/api/login', { guest_id: 'p_e2emaker', epoch: 3 }); expect((await call('/api/maker/me', { token: m.data.token })).data.maker).toBe(true);
+  expect((await (await fetch('http://127.0.0.1:8787/api/island/' + code)).json()).data).toBe(null);
+  // only the first time: what they do from now on is kept
+  await sheet('savePlayer', { player_id: pid, username: 'Newname', level: 3, xp: 5 });
+  const again = await call('/api/login', { guest_id: pid, epoch: 3 }); expect([again.data.username, again.data.level]).toEqual(['Newname', 3]);
   expect(errors).toEqual([]); await ctx.close();
 });
 
-test('a new island starts with nothing on your back, whatever you carried on the last one', async ({ browser }) => {
+test('a new island: a new player starts with nothing, and after that everything comes along', async ({ browser }) => {
   test.setTimeout(600_000);
   const { ctx, page, errors } = await start(browser, 'Starter');
   const back = () => page.evaluate(() => { const g = (window as any).thDebug.game; return [g.mode, !!g.me?.c.swBack.visible, !!g.P.app.sword, !!g.A?.sword].join(); });
@@ -132,32 +148,28 @@ test('a new island starts with nothing on your back, whatever you carried on the
   // a cutlass, as Sam gives it: now it shows
   await page.evaluate(() => (window as any).thDebug.gainCoins(40));
   await page.evaluate(() => { (window as any).thDebug.game.P.inv[0] = 'cutlass'; }); await expect.poll(back).toMatch(/^play,true,true/);
-  // and some rank and money, which stay behind too
+  // and some rank and money
   const rank = () => page.evaluate(() => { const P = (window as any).thDebug.game.P; return [P.level, P.xp, P.coins | 0].join(); });
   await page.evaluate(() => { const D = (window as any).thDebug; D.gainXP(500); D.game.P.coins = 90; }); const had = await rank(); expect(had).not.toMatch(/^1,/);
-  const first = await page.evaluate(() => (window as any).thDebug.game.island.code);
   await page.locator('[data-go="leave"]').first().dispatchEvent('click'); await page.click('#bLeave');
-  // the next island: gone on the beach, in the creator, and after it
-  await begin(); expect(await back()).toMatch(/^intro,false,false/); await play(); expect(await back()).toBe('custom,false,false,false');
+  // the next island: it's all there, from the beach on
+  await begin(); expect(await back()).toMatch(/^intro,true,true/); await play();
   await page.screenshot({ path: 'test-results/start-creator.png' });
-  await done(); expect(await back()).toMatch(/^play,false,false/);
+  await done(); expect(await back()).toMatch(/^play,true,true/);
   expect(await page.evaluate(() => (window as any).thDebug.game.P.life.earned)).toBe(40); // your lifetime totals carry on
-  expect(await rank()).toBe('1,0,0'); await expect(page.locator('#hud .pb.me')).toContainText('Lv 0');
-  expect(await page.evaluate((c) => { const k = (window as any).thDebug.game.P.kits[c]; return [k.level, k.xp, k.coins].join(); }, first)).toBe(had); // still there for when you go back
+  expect(await rank()).toBe(had);
   expect(errors).toEqual([]); await ctx.close();
 });
 
-test('Sailor Sam teaches you on every new island, even if he has taught you on another', async ({ browser }) => {
+test('Sailor Sam teaches you once, and knows you on every island after that', async ({ browser }) => {
   test.setTimeout(600_000);
   const { ctx, page, errors } = await start(browser, 'Twice'), pal = () => page.evaluate(() => !!(window as any).thDebug.game.P.samPal);
   const fresh = async () => { await nameIsland(page); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 150_000 }); };
   await fresh(); await befriend(page);
+  // Thomas knows you too: a new island's mayor hears about the town hall straight away, and it's in their pockets
+  await page.evaluate(() => { const P = (window as any).thDebug.game.P; P.metThomas = P.gotKit = true; P.pack = 'brown'; });
   await page.locator('[data-go="leave"]').first().dispatchEvent('click'); await page.click('#bLeave');
-  await fresh(); expect(await pal()).toBe(false);
-  await stand(page, 'deck'); const says = page.locator('#bubble');
-  await expect(async () => { await page.keyboard.press('KeyE'); await expect(says.locator('.snm')).toHaveText('Sailor Sam', { timeout: 2000 }); }).toPass({ timeout: 120_000 });
-  await expect(async () => { if (!(await says.textContent())!.includes('duel me')) await page.keyboard.press('KeyE'); await expect(says).toContainText('duel me', { timeout: 1000 }); }).toPass({ timeout: 60_000 });
-  await expect(page.locator('#sailList')).toBeHidden(); expect(await page.evaluate(() => (window as any).thDebug.game.P.inv.includes('cutlass'))).toBe(true);
+  await fresh(); expect(await pal()).toBe(true); expect(await hearThomas(page)).toContain('Every island needs a town hall'); await expect.poll(async () => (await see(page)).inv).toContain('townhall');
   expect(errors).toEqual([]); await ctx.close();
 });
 

@@ -45,6 +45,8 @@ void main(){float a=vA*(1.-vZ*vZ);if(a<.01)discard;vec3 c=vec3(.93,.985,1.)*uLit
 }
 const put = (k: keyof typeof a, i: number, ...v: number[]) => { (a[k].array as Float32Array).set(v, i * a[k].itemSize); a[k].needsUpdate = true; };
 
+/** Made ahead of the first wake, so it's drawn with everything else behind the loading screen (render/warm.ts). */
+export function readyWakes(): void { m = m || make(); }
 /** Something is in the water here this frame. Whatever it is (a character, a boat, the ship) is its own trail. */
 export function wakeAt(who: object, x: number, y: number, z: number, k: WakeKind): void {
   m = m || make(); let t = trails.get(who); const gap = t ? Math.hypot(x - t.x, z - t.z) : 0;

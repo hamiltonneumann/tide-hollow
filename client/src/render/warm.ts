@@ -7,6 +7,7 @@ import { stage } from './stage';
 import { dotted, holdPrograms } from '../camera/seethrough';
 import { beforeLift } from '../ui/loading';
 import { extras } from './extras';
+import { readyWakes } from './wakes';
 
 /** What has been drawn already: these shapes, each with these materials. */
 const known = new WeakMap<THREE.BufferGeometry, Set<string>>(), faded = new WeakMap<THREE.Material, number>();
@@ -18,6 +19,7 @@ function standIn(o: any, m: any): THREE.Object3D {
 }
 /** Draws whatever hasn't been drawn yet. Quick when nothing is new. */
 export function warmUp(): void {
+  readyWakes();
   const { R, scene, cam } = stage, trial = new THREE.Group(), copies: THREE.Material[] = [], from = { value: 0 };
   const people: (() => void)[] = []; scene.traverse(o => { if (o.userData.blink) people.push(o.userData.blink); }); for (const blink of people) blink(); // or everyone's shut eyes are painted the first time they blink
   scene.traverse((o: any) => {

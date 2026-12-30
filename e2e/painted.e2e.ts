@@ -17,7 +17,7 @@ async function join(browser: Browser, name: string, code?: string): Promise<Page
 const go = (p: Page, x: number, z: number) => p.evaluate(([x, z]) => { const m = (window as any).thDebug.game.me; m.pos.x = x; m.pos.z = z; }, [x, z]);
 /** Which of these spots are painted on the map this player has saved. The area is 96 m across, on a 64 by 64 map. */
 const painted = (p: Page, spots: number[][]) => p.evaluate((spots) => {
-  const P = JSON.parse(localStorage.getItem('th_player')!), m = Object.entries(P.maps || {}).find(([k]) => k.endsWith('/e2epaint'))?.[1] as { b: string } | undefined; if (!m) return 'none';
+  const P = JSON.parse(localStorage.getItem('th_player')!), m = Object.entries(P.maps || {}).find(([k]) => k === 'e2epaint')?.[1] as { b: string } | undefined; if (!m) return 'none';
   const s = atob(m.b), at = (v: number) => Math.floor((v / 96 + .5) * 64); return spots.map(([x, z]) => { const i = at(z) * 64 + at(x); return s.charCodeAt(i >> 3) >> (i & 7) & 1; }).join('');
 }, spots);
 /** Opens the paper map, and waits for the new parts to be painted in. */

@@ -27,13 +27,13 @@ import { toSpawn, spawnPt } from '../world/grid';
 import { hostOf, renderHUD } from './party';
 import { makeMe, shakeTree } from '../entities/player';
 import { SIGNS_ON, signs, addSign, retextSign, dropSign } from '../world/signs';
-import { addDrop, removeDrop, takeItem } from '../ui/inventory';
+import { addDrop, dropName, removeDrop, takeCoins, takeItem } from '../ui/inventory';
+import { onGave, onGive } from '../ui/money';
 import { sayOver, wantsFollow, startFollow, thomasHear } from '../ui/chat';
 import { myHome } from '../ui/passport';
 import { toast, spark } from '../entities/critters';
 import { setCivic } from '../world/fence';
 import { tellWins } from '../town/unlocks';
-import { INAME } from '../ui/icons';
 import { ITEM_ID, ID_ITEM, EMOTES, REACTS } from '../entities/actions';
 import type { Member } from '../core/types';
 import { showLoad } from '../ui/loading';
@@ -66,7 +66,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
   this.on=true;this.gcid=h.googleClientId;const ss=store.get<any>('th_sess',null);
   if(ss&&ss.token&&(!!this.gcid===!!ss.google)){this.pid=ss.pid;this.token=ss.token;game.P.username=ss.username||''}else game.P.username=''},
  // a signed-in account: from Google (/api/auth) or a username-only account (/api/login)
- startSession(d: any){this.pid=d.player_id;this.token=d.token;game.P.username=d.username||'';if(d.app&&d.app.head){const keep: Record<string, any>={};for(const k of Object.keys(WEAR))if(game.P.app&&game.P.app[k])keep[k]=game.P.app[k];game.P.app={...d.app,...keep}}if(!game.P.kitCode&&d.level>game.P.level){/* a new device; otherwise your rank belongs to the island you're on */game.P.level=d.level;game.P.xp=d.xp||0}this.saveSess();store.set('th_player',game.P)},
+ startSession(d: any){this.pid=d.player_id;this.token=d.token;game.P.username=d.username||'';if(d.app&&d.app.head){const keep: Record<string, any>={};for(const k of Object.keys(WEAR))if(game.P.app&&game.P.app[k])keep[k]=game.P.app[k];game.P.app={...d.app,...keep}}if(d.level>game.P.level){/* you've played further on another device */game.P.level=d.level;game.P.xp=d.xp||0}this.saveSess();store.set('th_player',game.P)},
  saveSess(){if(this.token)store.set('th_sess',{pid:this.pid,token:this.token,username:game.P.username,google:!!this.gcid})},
  signOut(){store.set('th_sess',null);this.pid=this.token=null;game.P.username='';store.set('th_player',game.P);try{window.google&&google.accounts.id.disableAutoSelect()}catch(e: any){}},
  async api(path: string,body: unknown){try{return await apiCall(path,body)}catch(e: any){if(e instanceof ApiError&&e.signedOut){this.signOut();setTimeout(showTitle,0)}throw e}},
@@ -121,7 +121,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
   /* things on the ground: what we picked up is gone for everyone, and what we dropped is there for everyone */
   const there=new Set((m.drops||[]).map((d: any)=>d.id)),alone=m.players.length===1,T=performance.now()-(Date.now()-since);
   for(const id of this.picked)if(there.has(id))ws.send(JSON.stringify({t:'pick',id,had:1}));
-  for(const d of game.drops)if(!there.has(d.id)&&(alone||(d.mine&&d.born>=T-QUIET_MS)))ws.send(JSON.stringify({t:'drop',id:d.id,k:d.k,x:d.x,z:d.z,...(d.u?{u:d.u}:{}),...(d.lv?{lv:d.lv}:{})}));
+  for(const d of game.drops)if(!there.has(d.id)&&(alone||(d.mine&&d.born>=T-QUIET_MS)))ws.send(JSON.stringify({t:'drop',id:d.id,k:d.k,x:d.x,z:d.z,...(d.u?{u:d.u}:{}),...(d.lv?{lv:d.lv}:{}),...(d.n?{n:d.n}:{})}));
   this.sendLate(AREA.on?[]:out.all);tellAlong();this.statT=0;this.stats();renderHUD();toast('You\'re back online!')},
  sendLate(q: any[]){for(const o of q)this.ws.send(JSON.stringify(o));if(!AREA.on)this.dropLate(this.code);this.ws.send(JSON.stringify({t:'sync'}));this.ping()},
  /** How the island stands on the server, once it has everything from us. Only what's different is drawn again. */
@@ -164,7 +164,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
  lost(why: string){this.ws=null;this.live=false;this.endWait();if(this.area&&why==='no_area'&&game.island){/* it was taken down a moment ago: home instead */toast('That area isn\'t open any more');return this.connect(this.code,game.island.name)}if(this.stay(why))return;if(why==='auth'){this.signOut();toast('Please sign in again');game.island=null;if(game.me){scene.remove(game.me.c.g);game.me=null}return showTitle()}if(game.island&&game.mode!=='title'){toast(closeReasonText(why));leaveIsland()}else showTitle()},
  on_(m: any){
   if(m.t==='error'){if(m.error==='auth'||m.error==='no_area'||m.error==='host_away')return;if(m.error==='banned'){toast('You\'re banned from this island.');return}if(m.error==='full')toast('That island is full (4 of 4)');else if(m.error==='no_island'||m.error==='deleted'){const n=(DB.islands()[NET.code]||{}).name;DB.dropIsland(NET.code);toast(m.error==='deleted'&&n?n+' was deleted by its mayor':n?n+' isn\'t there any more':'No island has that code')}else toast('The island could not load. Try again.');return}
-  if(m.t==='welcome'){if(m.tzo!=null)this.tzo=m.tzo;if(m.now)this.skew=m.now-Date.now();const is={...m.island,items:m.items};DB.putIsland({...is,owner:is.owner,last:Date.now(),items:[]});loadIsland(is,false,m.area,!!m.intro_needed&&!m.area);this.statT=0;this.stats();/* the others see the rank you have here */voyageReset(m.sail||null);game.hostId=m.host;
+  if(m.t==='welcome'){if(m.tzo!=null)this.tzo=m.tzo;if(m.now)this.skew=m.now-Date.now();const is={...m.island,items:m.items};DB.putIsland({...is,owner:is.owner,last:Date.now(),items:[]});loadIsland(is,false,m.area);this.statT=0;this.stats();/* the others see the rank you have here */voyageReset(m.sail||null);game.hostId=m.host;
    for(const p of m.players){if(p.id===this.pid){game.party.push({id:p.id,you:true});this.slot=p.s}else netAdd(p,true)}
    for(const it of m.drops||[])addDrop(it);
    for(const q of m.boats||[])boatMsg(q);
@@ -179,9 +179,11 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
   if(m.t==='join'){netAdd(m.player);toast(m.player.name+' hopped off the boat!');renderHUD()}
   if(m.t==='leave'){const b=who(m.id);if(b){dropChar(b.c);game.bots.splice(game.bots.indexOf(b),1);game.party.splice(game.party.indexOf(b),1);if(!justSailed(b.id))toast(b.name+' sailed home');renderHUD()}}
   if(m.t==='host'){game.hostId=m.host;if(m.tzo!=null)this.tzo=m.tzo;const h=hostOf();if(h)renderHUD()}
-  if(m.t==='drop'){if(m.op==='add')addDrop(m.item);if(m.op==='remove'){const d=removeDrop(m.id);if(d&&d.mine&&m.name)toast(m.name+' picked up your '+INAME[d.k].toLowerCase())}}
-  if(m.t==='drop_no'){const d=removeDrop(m.id);if(d&&d.mine){if(!takeItem(d.k,d.u,d.lv,d.rn))toast('Couldn\'t drop that here')}return}/* the server refused it: back into your bag, never lost */
-  if(m.t==='pick'){const d=removeDrop(m.id);if(m.ok){if(!takeItem(m.k,m.u,m.lv,m.rn))NET.send({t:'drop',...{u:m.u||0,lv:m.lv||0,rn:m.rn||'',id:'d_'+Date.now().toString(36)+'r',k:m.k,x:game.me!.pos.x,z:game.me!.pos.z}})}else if(d)toast('Someone grabbed it first')}
+  if(m.t==='drop'){if(m.op==='add')addDrop(m.item);if(m.op==='remove'){const d=removeDrop(m.id);if(d&&d.mine&&m.name)toast(m.name+' picked up your '+dropName(d))}}
+  if(m.t==='drop_no'){const d=removeDrop(m.id);if(d&&d.mine){if(d.k==='coins')takeCoins(d);else if(!takeItem(d.k,d.u,d.lv,d.rn))toast('Couldn\'t drop that here')}return}/* the server refused it: back into your bag, never lost */
+  if(m.t==='pick'){const d=removeDrop(m.id);if(m.ok){if(m.k==='coins')takeCoins({n:m.n,x:d?.x,z:d?.z});else if(!takeItem(m.k,m.u,m.lv,m.rn))NET.send({t:'drop',...{u:m.u||0,lv:m.lv||0,rn:m.rn||'',id:'d_'+Date.now().toString(36)+'r',k:m.k,x:game.me!.pos.x,z:game.me!.pos.z}})}else if(d)toast('Someone grabbed it first')}
+  if(m.t==='give')onGive(m);
+  if(m.t==='gave')onGave(m);
   if(m.t==='sign'&&SIGNS_ON){if(m.op==='add'&&!signs.some(s=>s.id===m.item.id))addSign(m.item,true);const s=signs.find(q=>q.id===m.id);if(s&&m.op==='edit')retextSign(s,m.text);if(s&&m.op==='remove')dropSign(s)}
   if(m.t==='look'){const b=who(m.id);if(b){b.app=m.app;b.name=m.name;dropChar(b.c);const hk=b.c.heldK;b.c=slimChar(buildChar(b.app,b.name));setHeld(b.c,hk);b.c.g.position.copy(b.pos);scene.add(b.c.g);renderHUD()}}
   if(m.t==='chat'){const b=who(m.id);if(b){sayOver(b,m.text);if(!askFolk(b,m.text,false)&&wantsFollow(b,m.text)&&game.thomas&&!(game.thomas.talk>0))startFollow(b)}}
