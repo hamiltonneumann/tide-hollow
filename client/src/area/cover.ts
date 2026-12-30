@@ -91,13 +91,15 @@ function covered(x: number, z: number, r: number, top: number): boolean {
 
 /* ---------- leaving out what's hidden ---------- */
 export let covering = false;
+/** off draws everything, so a test can compare the two; out is how many things the last picture left out. */
+export const COVER = { off: false, out: 0 };
 export const ballCovered = (b: THREE.Sphere): boolean => covered(b.center.x, b.center.z, b.radius, b.center.y + b.radius);
 let lights = new WeakMap<THREE.Object3D, boolean>(), sizes = new WeakMap<THREE.Object3D, THREE.Box3>(); const out: THREE.Object3D[] = [];
 /** A lamp in it lights what's around it, so it has to stay. */
 const shines = (g: THREE.Object3D): boolean => { let l = lights.get(g); if (l == null) { l = false; g.traverse(o => { if ((o as any).isLight) l = true; }); lights.set(g, l); } return l; };
 const leave = (g: THREE.Object3D): void => { g.visible = false; out.push(g); };
 /** Everything back, before the shadows are drawn or once the picture is. */
-export function uncover(): void { for (const g of out) g.visible = true; out.length = 0; }
+export function uncover(): void { if (out.length) COVER.out = out.length; for (const g of out) g.visible = true; out.length = 0; }
 let ground: ReturnType<typeof tileTops> = [], drawn = -1; const EYE = new THREE.Frustum(), PV = new THREE.Matrix4(), BALL = new THREE.Sphere();
 const seenAt = (x: number, y: number, z: number, r: number): boolean => { BALL.center.set(x, y, z); BALL.radius = r; return EYE.intersectsSphere(BALL); };
 /** Works out what blocks the view from here, when the camera or something in the way has changed. */
@@ -113,7 +115,7 @@ function blocking(): boolean {
 }
 /** Just before a picture: what can't be seen in it is left out. */
 export function cover(eye: THREE.Camera): void {
-  uncover(); covering = false; if (eye !== cam) return; EYE.setFromProjectionMatrix(PV.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+  uncover(); covering = false; if (eye !== cam || COVER.off) return; EYE.setFromProjectionMatrix(PV.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
   if (drawn !== game.mapV) { drawn = game.mapV; ground = tileTops(); }
   covering = blocking(); // the ground goes by the corners of its squares: three.js goes by a ball around each, which touches the picture long before the square does
   for (const t of ground) if (!t.q.some(q => EYE.intersectsBox(q.box) && !(covering && covered(q.x, q.z, q.r, q.top + .05)))) leave(t.m);
