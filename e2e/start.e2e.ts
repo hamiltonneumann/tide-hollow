@@ -3,7 +3,7 @@
 import { pick } from './permit';
 import { test, expect, type Browser, type Page } from '@playwright/test';
 import { played } from './fights';
-import { befriend, call, stand } from './sail';
+import { befriend, call } from './sail';
 
 /** From the menu to naming a new island: on the sea chart once you have one. */
 const nameIsland = async (page: Page) => { await expect(page.locator('#signs')).toBeVisible(); if (await page.locator('#bIsles').isVisible()) { await page.click('#bIsles'); await page.click('#cNew'); } else await page.click('#bNew'); };
@@ -122,7 +122,7 @@ test('an island from before keeps its dock, its ship and its player', async ({ b
   expect(errors).toEqual([]); await ctx.close();
 });
 
-test('a new island starts with nothing on your back, whatever you carried on the last one', async ({ browser }) => {
+test('a new island: a new player starts with nothing, and after that everything comes along', async ({ browser }) => {
   test.setTimeout(600_000);
   const { ctx, page, errors } = await start(browser, 'Starter');
   const back = () => page.evaluate(() => { const g = (window as any).thDebug.game; return [g.mode, !!g.me?.c.swBack.visible, !!g.P.app.sword, !!g.A?.sword].join(); });
@@ -133,32 +133,28 @@ test('a new island starts with nothing on your back, whatever you carried on the
   // a cutlass, as Sam gives it: now it shows
   await page.evaluate(() => (window as any).thDebug.gainCoins(40));
   await page.evaluate(() => { (window as any).thDebug.game.P.inv[0] = 'cutlass'; }); await expect.poll(back).toMatch(/^play,true,true/);
-  // and some rank and money, which stay behind too
+  // and some rank and money
   const rank = () => page.evaluate(() => { const P = (window as any).thDebug.game.P; return [P.level, P.xp, P.coins | 0].join(); });
   await page.evaluate(() => { const D = (window as any).thDebug; D.gainXP(500); D.game.P.coins = 90; }); const had = await rank(); expect(had).not.toMatch(/^1,/);
-  const first = await page.evaluate(() => (window as any).thDebug.game.island.code);
   await page.locator('[data-go="leave"]').first().dispatchEvent('click'); await page.click('#bLeave');
-  // the next island: gone on the beach, in the creator, and after it
-  await begin(); expect(await back()).toMatch(/^intro,false,false/); await play(); expect(await back()).toBe('custom,false,false,false');
+  // the next island: it's all there, from the beach on
+  await begin(); expect(await back()).toMatch(/^intro,true,true/); await play();
   await page.screenshot({ path: 'test-results/start-creator.png' });
-  await done(); expect(await back()).toMatch(/^play,false,false/);
+  await done(); expect(await back()).toMatch(/^play,true,true/);
   expect(await page.evaluate(() => (window as any).thDebug.game.P.life.earned)).toBe(40); // your lifetime totals carry on
-  expect(await rank()).toBe('1,0,0'); await expect(page.locator('#hud .pb.me')).toContainText('Lv 0');
-  expect(await page.evaluate((c) => { const k = (window as any).thDebug.game.P.kits[c]; return [k.level, k.xp, k.coins].join(); }, first)).toBe(had); // still there for when you go back
+  expect(await rank()).toBe(had);
   expect(errors).toEqual([]); await ctx.close();
 });
 
-test('Sailor Sam teaches you on every new island, even if he has taught you on another', async ({ browser }) => {
+test('Sailor Sam teaches you once, and knows you on every island after that', async ({ browser }) => {
   test.setTimeout(600_000);
   const { ctx, page, errors } = await start(browser, 'Twice'), pal = () => page.evaluate(() => !!(window as any).thDebug.game.P.samPal);
   const fresh = async () => { await nameIsland(page); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 150_000 }); };
   await fresh(); await befriend(page);
+  // Thomas knows you too: a new island's mayor hears about the town hall straight away, and it's in their pockets
+  await page.evaluate(() => { const P = (window as any).thDebug.game.P; P.metThomas = P.gotKit = true; P.pack = 'brown'; });
   await page.locator('[data-go="leave"]').first().dispatchEvent('click'); await page.click('#bLeave');
-  await fresh(); expect(await pal()).toBe(false);
-  await stand(page, 'deck'); const says = page.locator('#bubble');
-  await expect(async () => { await page.keyboard.press('KeyE'); await expect(says.locator('.snm')).toHaveText('Sailor Sam', { timeout: 2000 }); }).toPass({ timeout: 120_000 });
-  await expect(async () => { if (!(await says.textContent())!.includes('duel me')) await page.keyboard.press('KeyE'); await expect(says).toContainText('duel me', { timeout: 1000 }); }).toPass({ timeout: 60_000 });
-  await expect(page.locator('#sailList')).toBeHidden(); expect(await page.evaluate(() => (window as any).thDebug.game.P.inv.includes('cutlass'))).toBe(true);
+  await fresh(); expect(await pal()).toBe(true); expect(await hearThomas(page)).toContain('Every island needs a town hall'); await expect.poll(async () => (await see(page)).inv).toContain('townhall');
   expect(errors).toEqual([]); await ctx.close();
 });
 
