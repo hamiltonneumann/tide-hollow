@@ -13,7 +13,7 @@ async function signedIn(browser: Browser, pid: string, name: string) {
   const ctx = await browser.newContext({ viewport: { width: 900, height: 600 } }), page = await ctx.newPage(), errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
-  await page.addInitScript((s) => { if (!localStorage.getItem('th_sess')) localStorage.setItem('th_sess', JSON.stringify(s)); }, { pid: data.player_id, token: data.token, username: name, google: false });
+  await page.addInitScript((s) => { localStorage.setItem('th_world', '3'); if (!localStorage.getItem('th_sess')) localStorage.setItem('th_sess', JSON.stringify(s)); }, { pid: data.player_id, token: data.token, username: name, google: false });
   await page.goto('/?debug');
   await expect(page.locator('#bNew')).toBeVisible();
   return { ctx, page, errors, token: data.token as string };

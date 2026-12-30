@@ -32,7 +32,7 @@ test('the world maker sets the level a world opens at', async ({ browser }) => {
   const { data } = await call('/api/login', { guest_id: 'p_e2emaker', epoch: 3 }); await call('/api/profile', { token: data.token, username: 'Builder' });
   const ctx = await browser.newContext({ viewport: { width: 900, height: 600 } }), page = await ctx.newPage();
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
-  await page.addInitScript((s) => localStorage.setItem('th_sess', JSON.stringify(s)), { pid: data.player_id, token: data.token, username: 'Builder', google: false });
+  await page.addInitScript((s) => { localStorage.setItem('th_world', '3'); localStorage.setItem('th_sess', JSON.stringify(s)); }, { pid: data.player_id, token: data.token, username: 'Builder', google: false });
   await page.goto('/?debug'); await page.click('#bMaker'); await page.locator('.mkst button', { hasText: 'Blank' }).click(); await expect(page.locator('#mkRail')).toBeVisible();
   await page.locator('button.nm').click(); const s = page.locator('label.mkr', { hasText: 'Opens at level' }); await expect(s.locator('output')).toHaveText('Open to everyone');
   await s.locator('input').fill('7'); await expect(s.locator('output')).toHaveText('7'); await s.scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/worldlocks-maker.png' });
