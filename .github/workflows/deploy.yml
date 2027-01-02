@@ -6,6 +6,11 @@ on:
     paths: ['server/**', 'client/**', 'package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts', '.github/workflows/deploy.yml']
   workflow_dispatch:
 
+# One at a time, and of those waiting only the newest: an older version can't finish last and land on top of a newer one.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
