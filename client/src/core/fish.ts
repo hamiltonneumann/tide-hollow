@@ -1,9 +1,11 @@
 // Fish and fishing poles (hamilton 2026-12-21): what can be caught, where, and with what. Plain data and arithmetic, shared
 // by the fishing itself (entities/fishing.ts), the shops and the world maker.
 // Fish live in a basket of their own (P.fish), not in your pockets. Raw ones are 'f:<id>', cooked ones 'c:<id>',
-// meals made at a campfire 'm:<id>' (core/meals.ts), and dishes bought from a cook 'b:<id>' (core/dishes.ts).
+// meals made at a campfire 'm:<id>' (core/meals.ts), dishes bought from a cook 'b:<id>' (core/dishes.ts),
+// and what you grew yourself 'v:<id>' (core/farm.ts).
 import { mealArt, mealOf } from './meals';
 import { dishArt, dishOf } from './dishes';
+import { cropArt, cropOf } from './farm';
 import { TONE, soft, toneOf } from './softart';
 import { ODD_ART, type Odd } from './fishart';
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
@@ -17,6 +19,8 @@ export interface Fish {
   deep?: number;
   /** Not a fish at all, and worth nothing. */
   junk?: true;
+  /** Grown in a garden bed (core/farm.ts). */
+  veg?: true;
   /** Not shaped like a fish: which shape it has. */
   odd?: Odd;
   /** Body, belly and fin colours, and how long and tall it is in the picture and in your hand. */
@@ -105,11 +109,11 @@ export function pickFish(luck: number, sea: boolean, night: boolean, r = Math.ra
 const madeOf = (ware: string): Fish | undefined => mealOf(ware) || dishOf(ware);
 /** 'f:salmon' is a raw salmon and 'c:salmon' a cooked one. A meal ('m:chowder') and a cook's dish ('b:soup') count as something cooked. Anything else isn't from the basket. */
 export function fishOf(ware: string): { f: Fish; cooked: boolean } | null {
-  const m = madeOf(ware); if (m) return { f: m, cooked: true }; const [t, k] = ware.split(':'); return (t === 'f' || t === 'c' && !FISH_BY[k]?.junk) && FISH_BY[k] ? { f: FISH_BY[k], cooked: t === 'c' } : null;
+  const m = madeOf(ware); if (m) return { f: m, cooked: true }; const v = cropOf(ware); if (v) return { f: v, cooked: false }; const [t, k] = ware.split(':'); return (t === 'f' || t === 'c' && !FISH_BY[k]?.junk) && FISH_BY[k] ? { f: FISH_BY[k], cooked: t === 'c' } : null;
 }
 export const fishName = (ware: string): string => { const q = fishOf(ware); return q ? (q.cooked && !madeOf(ware) ? 'Cooked ' + q.f.n.toLowerCase() : q.f.n) : ware; };
 /** What eating one gives back. Raw fish does a little. */
-export const fishFood = (ware: string): { hp: number; en: number } => { const q = fishOf(ware); return !q ? { hp: 0, en: 0 } : q.f.junk ? { hp: 0, en: 0 } : q.cooked ? { hp: q.f.hp, en: q.f.en } : { hp: Math.max(5, Math.round(q.f.hp / 5)), en: 0 }; };
+export const fishFood = (ware: string): { hp: number; en: number } => { const q = fishOf(ware); return !q ? { hp: 0, en: 0 } : q.f.junk ? { hp: 0, en: 0 } : q.cooked || q.f.veg ? { hp: q.f.hp, en: q.f.en } : { hp: Math.max(5, Math.round(q.f.hp / 5)), en: 0 }; };
 export const fishPrice = (ware: string): number => { const q = fishOf(ware); return !q ? 0 : q.cooked && !madeOf(ware) ? Math.round(q.f.p * 1.5) : q.f.p; };
 /** Every raw fish, then every cooked one. */
 export const FISH_WARES: string[] = [...FISH.map(f => 'f:' + f.k), ...FISH.map(f => 'c:' + f.k)];
@@ -133,7 +137,7 @@ const EXTRA: Record<string, (l: string) => string> = {
 const drawn: Record<string, string> = {};
 /** A picture of a fish, raw or on the grill. */
 export function fishIcon(ware: string): string {
-  if (drawn[ware]) return drawn[ware]; const m = mealOf(ware); if (m) return drawn[ware] = mealArt(m); const d = dishOf(ware); if (d) return drawn[ware] = dishArt(d); const q = fishOf(ware); if (!q) return ''; const { f, cooked } = q;
+  if (drawn[ware]) return drawn[ware]; const m = mealOf(ware); if (m) return drawn[ware] = mealArt(m); const d = dishOf(ware); if (d) return drawn[ware] = dishArt(d); const v = cropOf(ware); if (v) return drawn[ware] = cropArt(v); const q = fishOf(ware); if (!q) return ''; const { f, cooked } = q;
   // its own colour, soft (core/softart.ts); a cooked one is golden brown and keeps its own tail, so you can still tell which it was
   const own = toneOf(f.c[0]), [b, l] = cooked ? TONE.brown : own, h = Math.min(10.5, 7.4 * f.fat), sword = f.k === 'swordfish', w = sword ? 9.5 : Math.min(11.8, 9.8 * Math.sqrt(f.len)), x = sword ? 16.5 : 13.5, y = 16.5, n = (v: number) => Math.round(v * 10) / 10;
   if (f.odd) return drawn[ware] = soft([b, l], ODD_ART[f.odd](l));

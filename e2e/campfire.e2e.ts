@@ -1,6 +1,7 @@
 // Cooking at a campfire: walk up to one, grill what you caught, make a meal from fish and fruit, and eat it there.
 import { test, expect } from '@playwright/test';
 import { D, arrive, player } from './fights';
+import { MEALS } from '../client/src/core/meals';
 import { callTrip, camp, landed, publish } from './sail';
 
 test('you can cook fish and make meals at a campfire', async ({ browser }) => {
@@ -14,7 +15,7 @@ test('you can cook fish and make meals at a campfire', async ({ browser }) => {
 
   // away from it there's nothing to press; beside it there is, even with nothing to cook, and the window says what meals take
   await stand(0, 0); await expect(act).not.toContainText('cook'); await stand(3.4, 0); await expect(act).toContainText('cook'); await expect(page.locator('.atag:not(.hide)')).toHaveText('Cook'); await page.waitForTimeout(4000); await shot('beside');
-  await page.keyboard.press('KeyE'); await expect(box).toBeVisible(); await expect(box.locator('.ccard.lack')).toHaveCount(5); await card('m:chowder').click(); await expect(box.locator('.cfoot')).toContainText('You need 2 fish and 1 fruit more'); await expect(go('Cook')).toBeDisabled(); await shot('empty');
+  await page.keyboard.press('KeyE'); await expect(box).toBeVisible(); await expect(box.locator('.ccard.lack')).toHaveCount(MEALS.length); await card('m:chowder').click(); await expect(box.locator('.cfoot')).toContainText('You need 2 fish and 1 fruit more'); await expect(go('Cook')).toBeDisabled(); await shot('empty');
   await box.locator('[data-close]').click();
 
   await D(page, (D) => { const P = D.game.P; P.fish = { 'f:sardine': 3, 'f:salmon': 2, 'f:goldcarp': 1 }; P.inv[0] = 'fruit'; P.fruit = 3; P.hp = 40; });

@@ -27,6 +27,7 @@ import { renderBag } from '../ui/inventory';
 import { cardMenu, hue, openCards, says } from '../ui/cards';
 import { RODS } from '../core/bankrewards';
 import { BASKET, CATCHES, FISH, RARE, countOf, fishFood, fishIcon, fishName, fishOf, pickFish, poleOf, deepness, LINE, waterName, type Fish } from '../core/fish';
+import { CROPS } from '../core/farm';
 import { MEALS } from '../core/meals';
 import type { Char } from '../core/types';
 import { boatLuck } from '../core/boatshop';
@@ -188,9 +189,9 @@ export function eatBtn(k: string, done: () => void): HTMLElement {
 /** The button that gets rid of one piece of junk. */
 function backBtn(k: string): HTMLElement { const e = el('button', 'btn', 'Throw it away'); e.type = 'button'; e.setAttribute('aria-label', 'Throw away the ' + fishName(k).toLowerCase()); e.onclick = () => { if (!takeFish(k)) return; sfx('swish', .8, .9); draw(); }; return e; }
 function draw(): HTMLElement {
-  const b = basket(), order = [...MEALS.map(m => ({ k: 'm:' + m.k, i: 0 })), ...Object.keys(b).filter(k => k.startsWith('b:')).sort().map(k => ({ k, i: 0 })), ...CATCHES.flatMap((f, i) => ['c:' + f.k, 'f:' + f.k].map(k => ({ k, i })))].filter(q => b[q.k] > 0);
-  const box = cardMenu('mFish', 'Food basket', fishIcon('f:' + FISH[0].k), order.map(({ k, i }) => ({ k, pic: fishIcon(k), name: fishName(k), n: b[k], c: /^[mb]:/.test(k) ? '#ffd45e' : k.startsWith('c:') ? '#ffad5a' : hue([9, 2, 6, 5, 3, 0][i % 6]) })), k =>
-    fishOf(k)!.f.junk ? [says(fishName(k), 'Worth nothing. Nobody wants it.'), backBtn(k)] : [says(fishName(k), foodSays(k) + (fishOf(k)!.cooked ? '' : '. Cook it at a campfire.')), eatBtn(k, draw)], 'No food yet. Buy some from a cook, or hold a fishing pole by the water and press action to cast.');
+  const b = basket(), order = [...MEALS.map(m => ({ k: 'm:' + m.k, i: 0 })), ...Object.keys(b).filter(k => k.startsWith('b:')).sort().map(k => ({ k, i: 0 })), ...CROPS.map(q => ({ k: 'v:' + q.k, i: 0 })), ...CATCHES.flatMap((f, i) => ['c:' + f.k, 'f:' + f.k].map(k => ({ k, i })))].filter(q => b[q.k] > 0);
+  const box = cardMenu('mFish', 'Food basket', fishIcon('f:' + FISH[0].k), order.map(({ k, i }) => ({ k, pic: fishIcon(k), name: fishName(k), n: b[k], c: /^[mb]:/.test(k) ? '#ffd45e' : k.startsWith('v:') ? '#9fe08a' : k.startsWith('c:') ? '#ffad5a' : hue([9, 2, 6, 5, 3, 0][i % 6]) })), k =>
+    fishOf(k)!.f.junk ? [says(fishName(k), 'Worth nothing. Nobody wants it.'), backBtn(k)] : [says(fishName(k), foodSays(k) + (fishOf(k)!.cooked ? '' : fishOf(k)!.f.veg ? '. Cook with it at a campfire, or sell it to a merchant.' : '. Cook it at a campfire.')), eatBtn(k, draw)], 'No food yet. Buy some from a cook, or hold a fishing pole by the water and press action to cast.');
   if (order.length) { const n = el('small', '', fishCount() + ' of ' + BASKET); box.querySelector('h2')!.append(n); } return box;
 }
 export const isFish = (ware: string): boolean => !!fishOf(ware);

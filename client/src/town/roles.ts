@@ -11,6 +11,7 @@ import { placeSound } from '../audio/sound';
 import { isIslander } from '../world/townhall';
 import { store } from '../save/store';
 import { localSrv } from '../net/offline';
+import { onFarm } from '../entities/farm';
 import { DB } from '../save/db';
 import { islandG } from '../world/island';
 import { renderHUD } from '../net/party';
@@ -98,6 +99,7 @@ export function onWorld(m: any){
  if(m.t==='notes'){game.civic.notes=m.notes||[];renderBoard();saveLocalCivic()}
  if(m.t==='flag'){game.civic.flag=m.flag||'';setFlag(m.flag);saveLocalCivic();if(m.by!==myId()&&m.name)toast(m.name+' painted a new flag for the island!')}
  if(m.t==='room')roomSent(m.id,m.h);
+ if(m.t==='farm')onFarm(m);
  if(m.t==='note_no'){toast((<Record<string, string>>{kind:'Let\'s keep notes kind',slow:'Wait a moment before pinning another',full:'The board is full. Take a note down first',mine:'You can pin 3 notes at a time',empty:'Write something first'})[m.why]||'That note didn\'t stick')}
  if(m.t==='fence'){for(const[x,z,v]of m.cells||[]){const k=x+','+z,was=game.fenceMap.has(k);if(v==null&&was)kept('fence');else if(v!=null&&!was)theirs('fence');if(v==null)game.fenceMap.delete(k);else game.fenceMap.set(k,v)}game.civic.fence=Object.fromEntries(game.fenceMap);renderFence()}
  if(m.t==='ground'){for(const[x,z,g]of m.cells||[[m.x,m.z,m.g]]){const k=x+','+z,was=game.gOv.get(k);if(was!==g){if(was)kept(was);if(g)theirs(g)}if(g)game.gOv.set(k,g);else game.gOv.delete(k)}renderGround()}
