@@ -76,6 +76,7 @@ import { wildLook } from './wild';
 import { sendOff } from './fetch';
 import { urge } from './petlife';
 import { sic } from './petfight';
+import { downOver, downPace, goDown, unhurt } from './revive';
 import { dummiesTick } from './dummies';
 import { DUMMY } from '../core/dummy';
 import { bossOf } from '../core/unlocks';
@@ -183,7 +184,7 @@ export function timeScale(raw: number){if(combat.hitstop>0){combat.hitstop-=raw;
 export function healMe(n: number){const max=hpMax(),old=clamp(game.P.hp??max,0,max);HEALFX.from=old;HEALFX.t=performance.now();setHP(old+n);if(game.me)flashChar(game.me.c,'#ffffff',2,.08,.08);{const b=document.querySelector<HTMLElement>('#hud .pb.me .bar.hp');if(b){b.classList.remove('healGlow');void b.offsetWidth;b.classList.add('healGlow')}}
  setTimeout(renderMyBars,460);setTimeout(renderMyBars,1400)}/* the bar shows the heal first, then fills up to it (party.ts) */
 export const hpFull=()=>(game.P.hp??hpMax())>=hpMax();
-function setHP(v: number){game.P.hp=clamp(Math.round(v),0,hpMax());renderMyBars();store.set('th_player',game.P)/* kept across a reload */}
+export function setHP(v: number){game.P.hp=clamp(Math.round(v),0,hpMax());renderMyBars();store.set('th_player',game.P)/* kept across a reload */}
 function pop(text: string,x: number,y: number,z: number,cls: string,life=.9){const d=document.createElement('div');d.className='ft '+cls;d.textContent=text;$('#app').appendChild(d);floats.push({d,x,y,z,life})}
 export const popText=(text: string,x: number,y: number,z: number,cls: string)=>pop(text,x,y,z,cls);
 /** A meal that keeps you going: no tiring for a while. */
@@ -549,7 +550,7 @@ function maybeGuard(f: Foe,n: number){if(f.b||f.wk==='bow'||f.block||f.tired||!f
 function guardBurst(c: any,x: number,y: number,z: number,ux: number,uz: number,vol: number){c.guard=false;c.gk=0;c.guardHit=0;blast(x,y+1,z,ux,uz,['#dff3ff','#bfe6ff','#ff9a86'],20);sfx('shatter',vol,.8);pop('Shield broken!',x,y+2.5,z,'tired',1.1);view.camShake=Math.max(view.camShake,.18)}
 
 /** You take a hit. */
-export function hurtMe(dmg: number,ux: number,uz: number){const me=game.me!,c=me.c;if(inPeace(me.pos.x,me.pos.z))return;
+export function hurtMe(dmg: number,ux: number,uz: number){const me=game.me!,c=me.c;if(unhurt()||inPeace(me.pos.x,me.pos.z))return;
  if(ME.guard){/* the bubble covers you all round */c.guardHit=.35;/* taken on your shield: no damage, a third of your energy */const g=guardBlow(ME.en,TUNE.enMax);ME.en=g.en;ME.enT=0;ME.kb={x:ux*3,z:uz*3};
   if(c.sword&&c.sword.userData.tip){c.sword.userData.tip.getWorldPosition(V);for(let i=0;i<6;i++)spark(V)}if(!g.broke)pop('Blocked',me.pos.x,me.pos.y+2.1,me.pos.z,'tired',.7);sfx('whack',.9,1.9);view.camShake=Math.max(view.camShake,.1);combat.hitstop=.05;
   if(g.broke){ME.tired=true;ME.hold=false;ME.guard=false;NET.fx(12,11);guardBurst(c,me.pos.x,me.pos.y,me.pos.z,ux,uz,.9)}return}
@@ -575,7 +576,7 @@ export function swimCost(dt: number,wet: boolean,moving: boolean,fast: boolean){
 export function fallHurt(m: number){const me=game.me!,k=fallHurts(m);puff(me.pos.x,me.pos.z,'#e8dcc0',Math.min(14,2+Math.round(m)));if(!k||ME.ko>0)return;ME.guard=false;me.c.guard=false;hurtMe(Math.max(3,Math.round(hpMax()*k)),0,0)}
 /** Is anyone after you? */
 export const inFight=()=>foes.some(fighting);
-function knockOut(why='You were knocked out!',at: {x:number;z:number}|null=null){const me=game.me!,c=me.c;tally('kos');ME.ko=2.6;me.cl=false;c.climb=false;NET.fx(14,0);clearBagDrag();sheathe(true);c.act=null;c.emote={k:'ko',t:0};toast(why);dropLost(at);NET.fx(12,7);if(isHost())for(const f of foes)if(fighting(f)&&f.who===myId())giveUp(f)}
+function knockOut(why='You were knocked out!',at: {x:number;z:number}|null=null){const me=game.me!,c=me.c;tally('kos');ME.ko=2.6;me.cl=false;c.climb=false;NET.fx(14,0);clearBagDrag();sheathe(true);c.act=null;c.emote={k:'ko',t:0};toast(why);const P=game.P,had={xp:P.xp||0,coins:P.coins||0,lost:P.lost||null};dropLost(at);NET.fx(12,7);if(!at&&!c.swim)goDown({xp:had.xp-(P.xp||0),coins:had.coins-(P.coins||0),lost:had.lost});/* with friends about, they get time to help you up. Not out in the water */if(isHost())for(const f of foes)if(fighting(f)&&f.who===myId())giveUp(f)}
 /* ---------- what you drop when you're knocked out (hamilton): half your coins and the XP you'd built toward your next level, of which half is left to get back. A little ghost holds it where you fell. It doesn't fight back: three hits with a weapon and you have it all again. Go down before that, and it's gone. The rules are in core/lost.ts ---------- */
 let lost: {of:Lost;ghost:LostGhost}|null=null;const leaving: LostGhost[]=[];
 const lostHere=()=>AREA.on?'area:'+AREA.id:'home';
@@ -606,8 +607,8 @@ function lostTick(dt: number){const l=game.P.lost,me=game.me,turnTo=(x: number,z
  lost.ghost.tick(dt,turnTo(l.x,l.z,me.pos),turnTo(l.x,l.z,cam.position));
  if(Math.random()<dt*5)addPart(l.x+(Math.random()-.5)*.8,l.y+.3+Math.random()*.6,l.z+(Math.random()-.5)*.8,0,.6,0,.7,Math.random()<.5?0xffdf7a:0xbfeeff,.7,true);}
 /** Holds you still while you're knocked out; true while it lasts. Called by the player update. */
-export function koHold(dt: number){if(ME.ko<=0||!game.me)return false;const me=game.me;ME.ko-=dt;me.c.g.position.copy(me.pos);animChar(me.c,dt,false,0);
- if(ME.ko<=0){me.c.emote=null;me.sink=0;me.runK=0;me.wx=me.wz=0;toSpawn();me.c.g.position.copy(me.pos);me.c.g.rotation.y=me.yaw;setHP(hpMax());ME.winded=false;/* you wake up rested */ME.en=TUNE.enMax;ME.tired=false;me.c.tired=0;puff(me.pos.x,me.pos.z,'#fff4dc',14)}return true}
+export function koHold(dt: number){if(ME.ko<=0||!game.me)return false;const me=game.me;ME.ko-=downPace(dt);me.c.g.position.copy(me.pos);animChar(me.c,dt,false,0);
+ if(ME.ko<=0){downOver();me.c.emote=null;me.sink=0;me.runK=0;me.wx=me.wz=0;toSpawn();me.c.g.position.copy(me.pos);me.c.g.rotation.y=me.yaw;setHP(hpMax());ME.winded=false;/* you wake up rested */ME.en=TUNE.enMax;ME.tired=false;me.c.tired=0;puff(me.pos.x,me.pos.z,'#fff4dc',14)}return true}
 /** Your movement speed while fighting: rooted mid-swing, slow when exhausted. */
 /** Quick feet: how much faster you run with a weapon out. Not in a race, which is fair for everyone, or in the water. */
 const quickFeet=()=>{const c=game.me!.c;return!RACING.on&&!c.swim&&(c.swD||game.P.eq==='bow')?1+perkAt('dex',tr('dex')):1};
