@@ -16,6 +16,9 @@ describe('trees', () => {
       if (k !== PINE) { expect(m.fruit.y).toBeGreaterThan(.5); expect(m.fruit.y).toBeLessThan(top); } // pines never bear fruit
     });
   });
+  it('hangs fruit in among the leaves, close up and from far away', () => {
+    SPECIES.forEach((_, k) => { if (k === PINE) return; const m = treeModel(k); for (const g of [m.near.leaves, m.far.leaves]) { const p = g.attributes.position; let d = 9; for (let i = 0; i < p.count; i++) d = Math.min(d, Math.hypot(p.getX(i) - m.fruit.x, p.getY(i) - m.fruit.y, p.getZ(i) - m.fruit.z)); expect(d, SPECIES[k].name).toBeLessThan(.25); } });
+  });
   it('grows the same kinds on every screen, and all four on an island', () => {
     const kinds = new Set<number>();
     for (let x = -24; x < 24; x++) for (let z = -24; z < 24; z++) { const k = treeKind(x + .5, z + .5); expect(treeKind(x + .5, z + .5)).toBe(k); kinds.add(k); }

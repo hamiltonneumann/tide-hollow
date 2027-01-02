@@ -37,6 +37,8 @@ export const CLIMB = {
   up: 1.8, side: 1.4,
   /** Energy a second while climbing, and while just hanging on. A full bar is 100. */
   cost: 15, hang: 3,
+  /** Jumping up the wall: metres up, how fast, and seconds before the next one. Each metre costs what climbing it would. */
+  leap: 1.5, leapUp: 6, leapRest: .15,
   /** Falling faster than this, you can't grab hold. */
   grab: 13,
   /** Top speed sliding down a slope. */
@@ -61,15 +63,22 @@ export function climb(me: any, nx: number, nz: number, dt: number, pushing: bool
   // knocked or dashed over an edge: the ground is suddenly far below
   if (!(me.jy > 0) && !me.slide && !wet && me.by - here > 1.3 && L && Math.hypot(x - L.x, z - L.z) < 1.5) { me.jy = me.by - here; me.by = here; me.vy = 0; me.dbl = true; }
   const air = me.jy > 0 || me.vy > 0, top = (me.by === undefined ? here : me.by) + me.jy, mx = nx - x, mz = nz - z, m = Math.hypot(mx, mz);
-  me.regrab = Math.max(0, (me.regrab || 0) - dt);
+  me.regrab = Math.max(0, (me.regrab || 0) - dt); me.rise = 0; if (!(me.leap > 0)) me.leapT = Math.max(0, (me.leapT || 0) - dt);
   const ax = m > 1e-5 ? x + mx / m * .4 : x, az = m > 1e-5 ? z + mz / m * .4 : z, a = fall(ax, az), into = m > 1e-5 && pushing && !me.up;
   // facing a wall: steep ground here or just ahead, and you're heading up it
   const st = f.s > a.s ? f : a, ahead = into && bare(ax, az) && st.s > .6 && (wall(ax, az, a) || !air && !passable(x, z, nx, nz)) && -(mx * st.x + mz * st.z) > .35 * m, on = !me.up && wall(x, z, f);
   if (!me.cl && canHold && !wet && !me.regrab && ahead && bare(x, z) && (!air || me.vy > -CLIMB.grab && landY(ax, az) > top - .15)) { me.cl = true; me.sl = 0; }
   if (me.cl && (!canHold || wet || !on && !ahead)) { me.cl = false; if (!canHold) me.regrab = .3; }
+  if (!me.cl) me.leap = 0;
   if (me.cl) {
     if (air) { me.by = here; me.jy = Math.max(0, top - here); me.jy = me.jy > .05 ? Math.max(0, me.jy - dt * 6) : 0; me.vy = 0; } // you catch the wall and settle onto it
     me.slide = false; me.dbl = false; const g = on && f.s >= a.s || !ahead ? f : a; me.wallX = -g.x; me.wallZ = -g.z; me.wallS = g.s; me.clM = false;
+    if (me.leap > 0) { // a jump up the wall: straight up it, whatever the stick does
+      const k = CLIMB.leapUp * dt / Math.hypot(1, g.s); let dx = -g.x * k, dz = -g.z * k, up = landY(x + dx, z + dz) - landY(x, z);
+      const most = Math.min(me.leap, CLIMB.leapUp * dt * 1.3); if (up > most) { dx *= most / up; dz *= most / up; up = landY(x + dx, z + dz) - landY(x, z); }
+      if (footing(x + dx, z + dz) - here > STEP_UP) { me.leap = 0; return [x, z]; }
+      me.leap -= Math.max(up, CLIMB.leapUp * dt * .5); if (me.leap < .01) me.leap = 0; me.rise = Math.max(0, up); me.clM = true; return [x + dx, z + dz];
+    }
     if (!into) return [x, z];
     const u = -(mx * g.x + mz * g.z) / m, v = (mx * -g.z + mz * g.x) / m, k = CLIMB.up * dt / Math.hypot(1, g.s);
     let dx = -g.x * u * k - g.z * v * CLIMB.side * dt, dz = -g.z * u * k + g.x * v * CLIMB.side * dt;
@@ -93,6 +102,9 @@ export function climb(me: any, nx: number, nz: number, dt: number, pushing: bool
   else if (here - there > STEP_UP && !wet) { me.by = there; me.jy = here - there; me.vy = me.slide ? -me.sl * .5 : 0; me.dbl = false; me.slide = false; } // off a ledge
   return [nx, nz];
 }
+
+/** Jumping while you hold on to a wall: up it you go. False if the last one isn't over yet. */
+export function leapUp(me: any): boolean { if (!me.cl || me.leap > 0 || me.leapT > 0) return false; me.leap = CLIMB.leap; me.leapT = CLIMB.leapRest; return true; }
 
 /** Keeps count of how far you've dropped. Returns the metres once you're down on solid footing, otherwise 0. Water, or grabbing the wall, breaks the fall. */
 export function dropped(me: any): number {

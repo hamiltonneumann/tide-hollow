@@ -137,3 +137,8 @@ export function paintGround(seed: number): void {
   stage.scene.add(rockG);
 }
 let rockMat: THREE.MeshLambertMaterial | null = null; const rockGeos: THREE.BufferGeometry[] = [];
+const onTop = new THREE.Raycaster();
+/** How high the top of the mossy rock at a spot is, for an animal to jump up on, or null if there's none. */
+export function rockTop(x: number, z: number): number | null {
+  const o = stones.find(q => q.m.visible && Math.hypot(q.x - x, q.z - z) < .01); if (!o) return null; o.m.updateMatrixWorld(); onTop.set(new V3(x, o.m.position.y + 5, z), new V3(0, -1, 0)); return onTop.intersectObject(o.m)[0]?.point.y ?? null;
+}
