@@ -9,7 +9,7 @@ const shot = (p: Page, n: string) => p.screenshot({ path: `test-results/keyget-$
 
 test('a key is held up to the camera, and one from an enemy waits for the end of the fight', async ({ browser }) => {
   test.setTimeout(720_000);
-  const { page, errors } = await player(browser, 'Keya'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, errors } = await player(browser, 'Keya'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   await publish('e2ekeys', doc); await callTrip(page, 'e2ekeys'); await landed(page, 'Key Field');
   const far = () => D(page, (D) => D.cam.position.distanceTo(D.game.me.pos) as number), card = page.locator('#catch'), keys = () => D(page, (D) => Object.keys(D.game.P.keys || {}).sort().join());
   await D(page, (D) => { const m = D.game.me; D.game.P.eq = null; m.pos.x = 0; m.pos.z = 1.6; m.wx = m.wz = 0; }); await expect(page.locator('#act')).toContainText('open chest', { timeout: 30_000 });

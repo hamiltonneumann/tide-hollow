@@ -6,7 +6,7 @@ test('passport backgrounds: pick one, see it in your passport, and unlock more',
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
   await page.goto('/?debug&plants=0');
-  await page.fill('#aName', 'Snappy'); await page.keyboard.press('Enter'); await page.click('#bNew'); await page.locator('#bCreate').click();
+  await page.fill('#aName', 'Snappy'); await page.keyboard.press('Enter'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click();
   await expect(async () => {
     for (const sel of ['#skip:visible', '#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) { const b = page.locator(sel).last(); if (await b.count()) await b.click().catch(() => {}); }
     await expect(page.locator('#custom')).toBeHidden({ timeout: 1000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 });

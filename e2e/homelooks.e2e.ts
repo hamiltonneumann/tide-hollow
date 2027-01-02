@@ -7,7 +7,7 @@ import { findSpot, pick, takeOut } from './permit';
 
 test('pick a style for your house and a villager\'s, change them later, and find them the same next time', async ({ browser }) => {
   test.setTimeout(720_000);
-  const { page, ctx, errors } = await player(browser, 'Stylist'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, ctx, errors } = await player(browser, 'Stylist'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   const send = (o: object) => D(page, (D, m) => { D.NET.send(m); }, o), shot = (n: string) => page.screenshot({ path: `test-results/homelooks-${n}.png` }), id = folkId('styles', 'n1'), bar = page.locator('#cbList');
   await D(page, (D) => { const P = D.game.P; P.gotKit = P.metThomas = true; P.inv = P.inv.map(() => null); });
   await send({ t: 'thomas_th' }); await send({ t: 'townhall', x: -10, z: -10 }); await expect.poll(() => D(page, (D) => !!D.game.townhall)).toBe(true);
@@ -27,6 +27,6 @@ test('pick a style for your house and a villager\'s, change them later, and find
   await visit(id); await page.locator(`[data-nedit="${id}"]`).click(); await expect(page.locator('#mHome h2')).toContainText('Bella'); await expect(page.locator('#hmRoof')).toBeHidden(); await expect(page.locator('#hmLook img[src^="data:"]')).toHaveCount(HOME_LOOKS.length, { timeout: 90_000 }); await shot('her-house');
   await page.click('#hmLook [data-look="cabin"]'); await expect.poll(hers).toBe('cabin'); await expect(page.locator('#hmLook [data-look="cabin"]')).toHaveClass(/\bon\b/); await page.locator('#mHome [data-close].btn').click(); await page.waitForTimeout(500); await shot('outside');
   // come back later
-  await page.waitForTimeout(500); await page.reload(); await expect.poll(() => D(page, (D) => D.game.mode).catch(() => ''), { timeout: 90_000 }).toBe('title'); await page.locator('#bPlay').click(); await arrive(page);
+  await page.waitForTimeout(500); await page.reload(); await expect.poll(() => D(page, (D) => D.game.mode).catch(() => ''), { timeout: 90_000 }).toBe('title'); await page.click('#bIsles'); await page.click('#recent .big [data-code]'); await arrive(page);
   await expect.poll(mine).toBe('boat'); expect(await hers()).toBe('cabin'); expect(errors).toEqual([]); await ctx.close();
 });

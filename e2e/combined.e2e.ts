@@ -15,7 +15,7 @@ const stones = `(() => { let n = 0; D.stage.scene.traverse(o => { if (o.isInstan
 
 test('runes, locking on and a boss, one after the other', async ({ browser }) => {
   test.setTimeout(900_000);
-  const { page, errors } = await player(browser, 'Combo'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, errors } = await player(browser, 'Combo'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   await publish('e2ecombo', field('Combo Field')); await callTrip(page, 'e2ecombo'); await landed(page, 'Combo Field'); await expect.poll(() => D(page, (D) => D.foes.length)).toBe(12);
   const at = await D(page, (D) => ({ three: D.foes.map((f: any, i: number) => f.o.hp === 60 ? i : -1).filter((i: number) => i >= 0), boss: D.foes.findIndex((f: any) => f.o.name === 'Shogun Takeda'), crowd: D.foes.map((f: any, i: number) => f.o.hp === 3000 ? i : -1).filter((i: number) => i >= 0) }));
   // ice and earth are there to see, not only to feel
@@ -42,7 +42,7 @@ test('runes, locking on and a boss, one after the other', async ({ browser }) =>
 
 test('locked on with the bow, your aim goes round with them', async ({ browser }) => {
   test.setTimeout(600_000);
-  const { page, errors } = await player(browser, 'Bowie'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, errors } = await player(browser, 'Bowie'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   await publish('e2ebowlock', field('Bow Field')); await callTrip(page, 'e2ebowlock'); await landed(page, 'Bow Field'); await expect.poll(() => D(page, (D) => D.foes.length)).toBe(12);
   await D(page, (D) => { const P = D.game.P; P.inv[0] = P.eq = 'bow'; P.inv[1] = 'arrows'; P.quiver = true; D.TUNE.foeDmg = [0, 0]; }); const boss = await D(page, (D) => D.foes.findIndex((f: any) => f.o.name === 'Shogun Takeda'));
   await step(page, `const f = D.foes[${boss}], m = D.game.me; f.o.see = 0; m.pos.x = f.pos.x; m.pos.z = f.pos.z + 8; m.yaw = Math.PI; D.ME.lockF = f; D.ME.en = 100; return m.c.wk === 'bow' || !m.c.act;`); await page.waitForTimeout(800);

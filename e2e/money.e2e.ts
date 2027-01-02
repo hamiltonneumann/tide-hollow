@@ -9,8 +9,8 @@ const put = (p: Page, x: number) => D(p, (D, x) => { const m = D.game.me; m.pos.
 
 test('two players: give coins, and drop them on the ground', async ({ browser }) => {
   test.setTimeout(900_000);
-  const A = await player(browser, 'Hosti'), B = await player(browser, 'Guesti'); await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
-  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.click('#bGo'); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
+  const A = await player(browser, 'Hosti'), B = await player(browser, 'Guesti'); await A.page.click('#bIsles'); await A.page.click('#cNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
+  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bIsles'); await B.page.click(`[data-code=\"${code}\"]`); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
   await D(A.page, (D) => { D.gainCoins(300 - (D.game.P.coins || 0)); }); await D(B.page, (D) => { D.gainCoins(5 - (D.game.P.coins || 0)); });
   // by tapping your coins at the top
   await A.page.click('#hud .money'); await expect(A.page.locator('#mMoney')).toBeVisible(); await A.page.click('#mnQuick [data-n="100"]'); await expect(A.page.locator('#mnN')).toHaveValue('100'); await shot(A.page, 'window');

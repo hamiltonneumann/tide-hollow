@@ -12,7 +12,7 @@ test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) awai
 
 test('Dustail: quicksand, a claw that holds you, coming up from below, and four parts to break', async ({ browser }) => {
   test.setTimeout(900_000);
-  const { page, errors } = await player(browser, 'Seeker'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, errors } = await player(browser, 'Seeker'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   await publish('e2eyard', yard); await callTrip(page, 'e2eyard'); await landed(page, 'Yard'); await hold(page, 'dual');
   await expect.poll(() => D(page, (D) => D.pits.length), { timeout: 30_000 }).toBe(4);
   await step(page, `const p = D.pits[3], m = D.game.me; if (!window.inn) { window.inn = 1; m.pos.x = p.x + 1.3; m.pos.z = p.z; } return D.ME.sand > 0 && Math.hypot(m.pos.x - p.x, m.pos.z - p.z) < .8;`); await shot(page, 'pit'); // it pulls you to the middle
@@ -30,7 +30,7 @@ test('Dustail: quicksand, a claw that holds you, coming up from below, and four 
 
 test('Sir Clatter: pieces that hop back unless they are kicked, a leap, and a helmet over your head', async ({ browser }) => {
   test.setTimeout(900_000);
-  const { page, errors } = await player(browser, 'Seeker'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, errors } = await player(browser, 'Seeker'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   await publish('e2eyard', yard); await callTrip(page, 'e2eyard'); await landed(page, 'Yard'); await hold(page, 'sword'); await D(page, (D) => { D.game.me.pos.x = -20; D.game.me.pos.z = 0; });
   await step(page, near(1, 2.4) + make(1, 'slash') + `return f.c.act?.k === 'b:slash' && f.c.act.t > .55;`); await shot(page, 'slash');
   await step(page, near(1, 6) + make(1, 'leap') + `return f.c.act?.k === 'b:leap' && f.c.act.t > 1.6;`); await shot(page, 'leap');

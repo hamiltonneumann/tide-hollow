@@ -9,7 +9,7 @@ export async function player(browser: Browser, name: string) {
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), page = await ctx.newPage(), errors: string[] = [];
   page.on('pageerror', (e) => { errors.push(e.message); console.log(name, 'page error:', e.message); });
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
-  await page.goto('/?debug&plants=0'); await expect(page.locator('#aName')).toBeVisible({ timeout: 60_000 }); await page.fill('#aName', name); await page.keyboard.press('Enter'); await expect(page.locator('#bNew')).toBeVisible();
+  await page.goto('/?debug&plants=0'); await expect(page.locator('#aName')).toBeVisible({ timeout: 60_000 }); await page.fill('#aName', name); await page.keyboard.press('Enter'); await expect(page.locator('#bIsles')).toBeVisible();
   return { page, ctx, errors };
 }
 export async function arrive(page: Page) {

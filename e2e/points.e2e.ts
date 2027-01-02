@@ -11,7 +11,7 @@ test('taking a skill point back works on the first tap, with points waiting to b
     addEventListener('pointerdown', e => { down = e.target as Element; }, true);
     addEventListener('click', e => { if (e.isTrusted && down && !down.isConnected) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
   }); return c; } } as typeof browser;
-  const { page, ctx, errors } = await player(phone, 'Pointy'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, ctx, errors } = await player(phone, 'Pointy'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   expect(await page.evaluate(() => 'vibrate' in navigator)).toBe(false);
   const open = () => D(page, (D) => { D.game.P.level = 6; document.querySelector<HTMLElement>('#pTraits')!.click(); });
   const tap = async (sel: string) => { const b = (await page.locator(sel).boundingBox())!; await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(400); }; // as far apart as a person's taps: Chrome makes no click of a touch that lands right after another

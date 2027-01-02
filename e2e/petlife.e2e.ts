@@ -5,7 +5,7 @@ const D = <T>(page: Page, f: (D: any) => T): Promise<T> => page.evaluate(`(${f})
 const life = (page: Page) => D(page, d => d.wild().pals[0]) as Promise<{ life: string; meal: number; y: number; x: number; z: number }>;
 async function start(page: Page) {
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message)); await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, r => r.abort());
-  await page.goto('/?debug&plants=0'); await page.fill('#aName', 'Ranger'); await page.keyboard.press('Enter'); await page.click('#bNew'); await page.locator('#bCreate').click();
+  await page.goto('/?debug&plants=0'); await page.fill('#aName', 'Ranger'); await page.keyboard.press('Enter'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click();
   await expect(async () => { for (const sel of ['#skip:visible', '#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) { const b = page.locator(sel).last(); if (await b.count()) await b.click().catch(() => {}); } await expect(page.locator('#custom')).toBeHidden({ timeout: 1000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 }); }).toPass({ timeout: 60_000 });
   await D(page, d => { d.game.P.pet = { k: 'fox', c: 0, n: 'Maple', r: 1, j: 'feral' }; }); await expect.poll(() => D(page, d => d.wild().pals.length)).toBe(1); return errors;
 }

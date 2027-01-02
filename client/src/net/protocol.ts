@@ -54,7 +54,7 @@ export type ServerMessageType =
   | 'drop' | 'drop_no' | 'pick' | 'give' | 'gave' | 'sign' | 'look' | 'chat' | 'lv' | 'mail'
   | 'thomas' | 'thsay' | 'island_name' | 'owner' | 'member' | 'civic'
   | 'ground' | 'path' | 'tree' | 'fence' | 'notes' | 'note_no' | 'flag'
-  | 'townhall' | 'hall' | 'house_no' | 'follow';
+  | 'townhall' | 'hall' | 'isle' | 'house_no' | 'follow';
 
 /** A JSON message from the server. Payload fields depend on `t`; they are typed loosely until the handlers move out of main.ts. */
 export interface ServerMessage { t: ServerMessageType; [field: string]: any }
@@ -76,7 +76,9 @@ export function closeReasonText(reason: CloseReason): string {
     case 'kicked': return 'The mayor asked you to leave the island.';
     case 'banned': return 'You\'ve been banned from this island.';
     case 'full': return 'That island is full (4 of 4)';
-    case 'no_island': return 'No island has that code';
+    case 'no_island': return 'That island isn\'t there any more';
+    case 'not_live': return 'Nobody is on that island any more';
+    case 'harbor_full': return 'Four islands are open already. Try again when one of them closes.';
     case 'deleted': return 'The mayor deleted this island';
     default: return 'Lost connection to the island';
   }

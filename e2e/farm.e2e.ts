@@ -6,7 +6,7 @@ import { CROP_BY } from '../client/src/core/farm';
 
 test('You can plant, water, pick and cook what you grow', async ({ browser }) => {
   test.setTimeout(1_200_000); const q = CROP_BY.carrot;
-  const { page, ctx, errors } = await player(browser, 'Farmer'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, ctx, errors } = await player(browser, 'Farmer'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   const act = page.locator('#act'), shot = (n: string) => page.screenshot({ path: `test-results/farm-${n}.png` }), code = await D(page, (D) => D.game.island.code);
   const beside = (k: string) => D(page, (D, k) => { const o = D.game.objList.find((e: any) => e.d.k === k).d, m = D.game.me; m.pos.x = o.x; m.pos.z = o.z + 1.35; m.wx = m.wz = 0; m.yaw = Math.PI; }, k), mine = () => D(page, (D) => ({ ...D.game.P.fish }) as Record<string, number>), kinds = () => D(page, (D) => (D.game.civic.objs || []).map((o: any) => o.k).sort().join());
   // both go up from the construction permit
@@ -19,7 +19,7 @@ test('You can plant, water, pick and cook what you grow', async ({ browser }) =>
   await expect.poll(() => D(page, (D) => D.game.P.coins)).toBe(50 - q.seed);
   for (let i = 0; i < q.waters; i++) { await expect(act).toContainText('water the carrots', { timeout: q.mins * 6e4 + 60_000 }); if (!i) await shot('thirsty'); await page.keyboard.press('KeyE'); await expect(act).toContainText('look at the carrots'); }
   // a friend sees it growing
-  const b = await player(browser, 'Friend'); await b.page.click('#bJoin'); await b.page.fill('#iCode', code); await b.page.click('#bGo'); await arrive(b.page); expect(await D(b.page, (D) => D.game.civic.objs.find((o: any) => o.k === 'plot').crop.k)).toBe('carrot'); await b.ctx.close();
+  const b = await player(browser, 'Friend'); await b.page.click('#bIsles'); await b.page.click(`[data-code=\"${code}\"]`); await arrive(b.page); expect(await D(b.page, (D) => D.game.civic.objs.find((o: any) => o.k === 'plot').crop.k)).toBe('carrot'); await b.ctx.close();
   await expect(act).toContainText('pick the carrots', { timeout: q.mins * 6e4 + 60_000 }); await shot('ripe'); await page.keyboard.press('KeyE'); await expect.poll(mine).toEqual({ 'v:carrot': q.gives }); await expect(act).toContainText('plant something');
   // into the pot
   await D(page, (D) => { D.game.P.fish['v:tomato'] = 1; }); await beside('campfire'); await expect(act).toContainText('cook'); await page.keyboard.press('KeyE'); const pan = page.locator('#mCook'); await pan.locator('[data-card="m:gardensoup"]').click(); await shot('cook'); await pan.locator('.cfoot').getByRole('button', { name: 'Cook' }).click();

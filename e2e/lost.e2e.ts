@@ -5,7 +5,7 @@ import { atHome, callTrip, camp, goHome, landed, publish } from './sail';
 
 test('what you drop when knocked out waits for you, until you are knocked out again', async ({ browser }) => {
   test.setTimeout(1_500_000);
-  const { page, ctx, errors } = await player(browser, 'Dropsy'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, ctx, errors } = await player(browser, 'Dropsy'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   await publish('e2elost', camp('Lost Cove')); await callTrip(page, 'e2elost'); await landed(page, 'Lost Cove');
   await D(page, (D) => { for (const f of D.foes) f.o.see = 0; });
   const down = (x: number, xp: number, coins: number) => D(page, (D, [x, xp, coins]) => { const P = D.game.P, m = D.game.me; P.tr = {}; P.xp = xp; P.coins = coins; m.pos.x = x; m.pos.z = -8; D.ME.stun = 0; D.hurtMe(500, 1, 0); return { xp: P.xp, coins: P.coins, lost: P.lost && [P.lost.xp, P.lost.coins, Math.round(P.lost.x)], ko: D.ME.ko > 0 }; }, [x, xp, coins]);
@@ -57,7 +57,7 @@ test('what you drop when knocked out waits for you, until you are knocked out ag
 
 test('a jump attack and an arrow count as hits on the ghost too', async ({ browser }) => {
   test.setTimeout(720_000);
-  const { page, ctx, errors } = await player(browser, 'Archie'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, ctx, errors } = await player(browser, 'Archie'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   const yaw = 2.76, ghost = (far: number, wk: string) => D(page, (D, [far, wk, yaw]) => { const P = D.game.P, m = D.game.me; P.inv[0] = 'sword'; P.inv[1] = 'bow'; P.inv[2] = P.inv[3] = P.inv[4] = 'arrows'; P.quiver = true; P.eq = wk; m.yaw = yaw; P.lost = { at: 'home', x: m.pos.x + Math.sin(yaw) * far, y: m.pos.y, z: m.pos.z + Math.cos(yaw) * far, xp: 9, coins: 9 }; }, [far, wk, yaw]);
   const taken = () => D(page, (D) => D.game.P.lost.hits | 0);
   await ghost(1.5, 'sword'); await step(page, `if (!D.game.me.c.swD) D.drawSword(); return D.game.me.c.swIn && !D.game.me.c.act && D.lostSeen()`);

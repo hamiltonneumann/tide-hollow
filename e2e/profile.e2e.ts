@@ -10,7 +10,7 @@ const leave = async (p: Page) => { await p.locator('[data-go="leave"]').first().
 test('you keep everything on a friend\'s island, and bring home what you earn there', async ({ browser }) => {
   test.setTimeout(600_000);
   const A = await player(browser, 'Hosty'), B = await player(browser, 'Guesty');
-  for (const q of [A, B]) { await q.page.click('#bNew'); await q.page.locator('#bCreate').click(); } await Promise.all([arrive(A.page), arrive(B.page)]);
+  for (const q of [A, B]) { await q.page.click('#bIsles'); await q.page.click('#cNew'); await q.page.locator('#bCreate').click(); } await Promise.all([arrive(A.page), arrive(B.page)]);
   const [there, home] = [await D(A.page, (D) => D.game.island.code as string), await D(B.page, (D) => D.game.island.code as string)];
   // B's save as it was before: level 12 at home, and a fresh start on some other friend's island, which is where they were last
   await leave(B.page);
@@ -20,7 +20,7 @@ test('you keep everything on a friend\'s island, and bring home what you earn th
     localStorage.setItem('th_player', JSON.stringify({ ...P, oneKit: undefined, kitCode: 'ZZZZ-9999', level: 1, xp: 0, coins: 40, inv: bag('cutlass', 'backpack'), pack: null, up: {}, ward: {}, samPal: false, kits: { [home]: main } }));
   }, home);
   await B.page.reload(); await expect(B.page.locator('#bIsles')).toBeVisible({ timeout: 150_000 });
-  await B.page.click('#bIsles'); await B.page.click('#cJoin'); await B.page.fill('#iCode', there); await B.page.click('#bGo'); await arrive(B.page);
+  await B.page.click('#bIsles'); await B.page.click(`[data-code="${there}"]`); await arrive(B.page);
   // the friend's island: all of it, but not the permit
   const b = await mine(B.page); expect(b).toMatchObject({ lv: 12, coins: 540, up: { katana: 2 }, pal: true }); expect(b.inv.sort()).toEqual(['katana']); expect(await D(B.page, (D) => D.game.P.tools)).toEqual(['camera', 'map']);
   expect(await D(B.page, (D) => D.game.P.chest.filter(Boolean).map((s: any) => s.k).join())).toBe('cutlass');

@@ -11,7 +11,7 @@ test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) awai
 
 test('each new enemy has its own trick, and each trick has its answer', async ({ browser }) => {
   test.setTimeout(900_000);
-  const { page, errors } = await player(browser, 'Hunter'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, errors } = await player(browser, 'Hunter'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   await publish('e2ebeasts', den('Beast Den')); await callTrip(page, 'e2ebeasts'); await landed(page, 'Beast Den');
   // five of them, and the Puddlet's two halves waiting out of sight
   await expect.poll(() => D(page, (D) => D.foes.map((f: any) => f.b.k + f.b.part + f.st).join()), { timeout: 30_000 }).toBe('bonesidle,puddletidle,grubbinlididle,grubbinsackidle,grubbinsackidle,puddletminidead,puddletminidead');
@@ -40,8 +40,8 @@ test('each new enemy has its own trick, and each trick has its answer', async ({
 
 test('two players fight the same new enemies', async ({ browser }) => {
   test.setTimeout(1_200_000);
-  const A = await player(browser, 'Hosto'), B = await player(browser, 'Guesto'); await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
-  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.click('#bGo'); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
+  const A = await player(browser, 'Hosto'), B = await player(browser, 'Guesto'); await A.page.click('#bIsles'); await A.page.click('#cNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
+  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bIsles'); await B.page.click(`[data-code=\"${code}\"]`); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
   await publish('e2ebeast2', den('Shared Den')); await stand(A.page, 'deck'); await stand(B.page, 'deck'); await callTrip(A.page, 'e2ebeast2'); await expect(B.page.locator('#sailBar')).toBeVisible(); await A.page.click('#sailGo'); await landed(A.page, 'Shared Den'); await landed(B.page, 'Shared Den');
   const both = async (i: number) => [await st(A.page, i), await st(B.page, i)].join();
   // the guest breaks the skeleton: a heap on both screens, up again on both, then down for good

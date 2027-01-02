@@ -23,6 +23,7 @@ import { backAshore, sailOff } from '../world/ship';
 import { filming } from '../world/film';
 import { riding } from './boats';
 import { arrive, bigTitle } from './play';
+import { leaveIsland, packUp } from '../flow/titletown';
 
 export interface AreaRow { id: string; name: string; blurb: string; /** the level it opens at */ lv?: number; /** the ready-made world it came from, for its icon */ k?: string }
 let areas: AreaRow[] = [], maker = false;
@@ -62,6 +63,13 @@ export function travel(id: string, haze = '', sea = false): void {
   const n = ++trip; /* so the give-up timer of an earlier trip can't end this one */ going = true; voyage = sea && !!id; AREA.bySea = sea || !id; /* you always come home on the ship */ closeModals(); hazeOf(haze); fade(true); NET.statT = 0; NET.stats();
   setTimeout(() => { if (going && n === trip) NET.connect(NET.code, game.island ? game.island.name : '', id); }, haze ? 620 : 300);
   setTimeout(() => { if (going && n === trip) stranded(); }, 15000);
+}
+/** On to another island, aboard the ship: a friend's, or your own from theirs. */
+export function travelIsle(code: string, name: string): void {
+  if (going || !game.island || !NET.on || NET.away) return; const n = ++trip; going = true; voyage = false; bound = way = 'Sailing to ' + name + '…'; AREA.bySea = true;
+  closeModals(); hazeOf(''); fade(true); NET.statT = 0; NET.stats(); packUp(); game.hostId = null; // from here on a lost connection isn't one to this island
+  setTimeout(() => { if (going && n === trip) NET.connect(code, name); }, 300);
+  setTimeout(() => { if (going && n === trip) { leaveIsland(); toast('That took too long. Try again from the Islands menu.'); } }, 30000);
 }
 /** Home from an area: you see the ship sail off with you aboard first, unless there's no ship here (or you're indoors or in a boat). */
 export function sailHome(): void {

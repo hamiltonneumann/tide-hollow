@@ -7,7 +7,7 @@ test('in a new world Sam stays put, then takes you on to another world or home, 
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), page = await ctx.newPage(), errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort()); await page.goto('/?debug&plants=0');
   await page.fill('#aName', 'Rover', { timeout: 60_000 }); await page.keyboard.press('Enter');
-  await page.click('#bNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 });
+  await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 });
   await publish('e2eleft', isle('Left Bay')); await publish('e2eright', isle('Right Bay'));
   const home = await page.evaluate(() => (window as any).thDebug.game.island.name), here = () => page.evaluate(() => { const D = (window as any).thDebug; return [D.AREA.on ? D.AREA.doc.name : '', D.game.mode, D.MOOR.decks.length > 0 && !D.MOOR.away].join(); });
   await callTrip(page, 'e2eleft'); await landed(page, 'Left Bay');
@@ -30,8 +30,8 @@ test('friends out in a world sail on together, and whoever is ashore stays', asy
     await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort()); await page.goto('/?debug&plants=0'); await page.fill('#aName', name, { timeout: 120_000 }); await page.keyboard.press('Enter'); return { ctx, page, errors };
   };
   const enter = async (p: Page) => { await p.locator('#skip').click({ timeout: 150_000 }); /* one tap can take a minute with two games drawing on a slow machine */ await p.click('#cDone', { timeout: 60_000 }); await expect(p.locator('#hud')).toBeVisible({ timeout: 60_000 }); };
-  const A = await player('Hosta'); await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await enter(A.page);
-  const B = await player('Guesto'), code = await A.page.evaluate(() => (window as any).thDebug.NET.code); await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.click('#bGo'); await enter(B.page);
+  const A = await player('Hosta'); await A.page.click('#bIsles'); await A.page.click('#cNew'); await A.page.locator('#bCreate').click(); await enter(A.page);
+  const B = await player('Guesto'), code = await A.page.evaluate(() => (window as any).thDebug.NET.code); await B.page.click('#bIsles'); await B.page.click(`[data-code=\"${code}\"]`); await enter(B.page);
   await publish('e2eleft', isle('Left Bay')); await publish('e2eright', isle('Right Bay'));
   // asks again until it's heard: the game says you're aboard on its next frame, which a slow machine can take seconds over, and until then the server doesn't listen
   const call = (id: string) => expect(async () => { await A.page.evaluate((id) => (window as any).thDebug.NET.send({ t: 'sail', op: 'call', area: id }), id); await expect(A.page.locator('#sailBar')).toBeVisible({ timeout: 4000 }); }).toPass({ timeout: 60_000 });

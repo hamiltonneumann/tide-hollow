@@ -28,7 +28,7 @@ test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) awai
 
 test('a boat race: won twice, and the prizes for a first win come once', async ({ browser }) => {
   test.setTimeout(1_200_000); await publish('e2eraceboat', { ...await world('pirate'), time: 720 });
-  const { page, errors } = await player(browser, 'Sailor'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page); await seasoned(page);
+  const { page, errors } = await player(browser, 'Sailor'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page); await seasoned(page);
   await callTrip(page, 'e2eraceboat'); await landed(page, 'Pirate Bay'); await arrive(page); const coins = await P(page, (P) => P.life.earned || 0), card = page.locator('#mRace');
   await win(page, 'Blue Lagoon Regatta'); await expect(card.locator('h2')).toHaveText('You won!'); for (const t of ['+60 coins', 'Rare cutlass', 'model sailboat']) await expect(card).toContainText(t);
   expect(await P(page, (P) => [P.inv.includes('cutlass'), P.life.boatwins, P.races.lagoon.wins, P.races.lagoon.got, P.life.earned].join())).toBe(`true,1,1,true,${coins + 60}`); await done(page);
@@ -38,7 +38,7 @@ test('a boat race: won twice, and the prizes for a first win come once', async (
 
 test('a foot race: with a full bag, Sal keeps the prize', async ({ browser }) => {
   test.setTimeout(1_200_000); await publish('e2eracefoot', { ...await world('samurai'), time: 720 });
-  const { page, errors } = await player(browser, 'Runner'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page); await seasoned(page);
+  const { page, errors } = await player(browser, 'Runner'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page); await seasoned(page);
   await callTrip(page, 'e2eracefoot'); await landed(page, 'Samurai World'); await arrive(page);
   const bag = await P(page, (P) => { const was = P.inv.slice(); P.inv = P.inv.map((k: string | null) => k || 'fruit'); return was; }), card = page.locator('#mRace');
   await D(page, (D) => { D.ME.lockF = D.foes[0]; const f = D.foes[0], m = D.game.me; f.pos.x = m.pos.x + 5; f.pos.z = m.pos.z; });

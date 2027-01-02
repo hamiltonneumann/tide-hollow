@@ -5,7 +5,7 @@ import { callTrip, camp, landed, publish } from './sail';
 
 test('Lock-on: you face the enemy whichever way you run', async ({ browser }) => {
   test.setTimeout(600_000);
-  const { page, errors } = await player(browser, 'Locky'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, errors } = await player(browser, 'Locky'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   await publish('e2elock', camp('Lock Cove')); await D(page, (D) => { D.game.P.inv[0] = 'sword'; }); await callTrip(page, 'e2elock'); await landed(page, 'Lock Cove');
   await expect.poll(() => D(page, (D) => D.foes.length)).toBe(3);
   await D(page, (D) => { // it stands still and unaware while you run about in front of it

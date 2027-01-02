@@ -8,7 +8,7 @@ const SIZES = [[844, 390], [667, 375], [568, 320]];
 
 test('menus hold still: traits, rewards, the permits\' lists and the passport', async ({ browser }) => {
   test.setTimeout(600_000);
-  const { page, ctx, errors } = await player(browser, 'Steady'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, ctx, errors } = await player(browser, 'Steady'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   const click = (sel: string) => page.locator(sel).evaluate((e: HTMLElement) => e.click()), hide = () => page.evaluate(() => document.querySelectorAll('.modal').forEach(m => m.classList.add('hide')));
   for (const [width, height] of SIZES) {
     await page.setViewportSize({ width, height }); await page.waitForTimeout(300);

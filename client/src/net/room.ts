@@ -42,7 +42,7 @@ import { arrived, greet } from '../area/explore';
 import { boatMsg, hopSeen, passenger, netStand } from '../area/boats';
 import { flagKept } from '../world/flag';
 import { sailIn } from '../world/ship';
-import { justSailed, sailMsg, voyageReset } from '../world/voyage';
+import { isleNews, justSailed, sailMsg, voyageReset } from '../world/voyage';
 import { netDown } from '../entities/revive';
 import { netFish } from '../entities/fishing';
 import { KEY_FX, netKey } from '../entities/keyget';
@@ -60,9 +60,9 @@ import { CHAT_MS } from '../ui/chatdots';
 /** Changes to the island that the server isn't known to have yet. */
 const out=new Outbox();
 /** The island's own reasons for closing: trying again won't help. */
-const FINAL=['auth','kicked','banned','deleted','no_island'];
+const FINAL=['auth','kicked','banned','deleted','no_island','not_live'];
 /** Closed on purpose, or never let in: not a lost connection. */
-const NOT_LOST=['replaced','leave','full','host_away','load_failed','no_area'];
+const NOT_LOST=['replaced','leave','full','harbor_full','host_away','load_failed','no_area'];
 export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,last:{x:0,z:0,yaw:0,t:0},statT:0,
  async init(){const h=await checkHealth(2500);if(!h.on){this.on=false;return}
   this.on=true;this.gcid=h.googleClientId;const ss=store.get<any>('th_sess',null);
@@ -165,14 +165,15 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
  /** The room is gone, for this reason ('' when the connection just dropped). */
  lost(why: string){this.ws=null;this.live=false;this.endWait();if(this.area&&why==='no_area'&&game.island){/* it was taken down a moment ago: home instead */toast('That area isn\'t open any more');return this.connect(this.code,game.island.name)}if(this.stay(why))return;if(why==='auth'){this.signOut();toast('Please sign in again');game.island=null;if(game.me){scene.remove(game.me.c.g);game.me=null}return showTitle()}if(game.island&&game.mode!=='title'){toast(closeReasonText(why));leaveIsland()}else showTitle()},
  on_(m: any){
-  if(m.t==='error'){if(m.error==='auth'||m.error==='no_area'||m.error==='host_away')return;if(m.error==='banned'){toast('You\'re banned from this island.');return}if(m.error==='full')toast('That island is full (4 of 4)');else if(m.error==='no_island'||m.error==='deleted'){const n=(DB.islands()[NET.code]||{}).name;DB.dropIsland(NET.code);toast(m.error==='deleted'&&n?n+' was deleted by its mayor':n?n+' isn\'t there any more':'No island has that code')}else toast('The island could not load. Try again.');return}
+  if(m.t==='error'){if(m.error==='auth'||m.error==='no_area'||m.error==='host_away')return;if(m.error==='banned'){toast('You\'re banned from this island.');return}if(m.error==='not_live'||m.error==='harbor_full'){if(!game.island||game.mode==='title')toast(closeReasonText(m.error));return}if(m.error==='full')toast('That island is full (4 of 4)');else if(m.error==='no_island'||m.error==='deleted'){const n=(DB.islands()[NET.code]||{}).name;DB.dropIsland(NET.code);toast(m.error==='deleted'&&n?n+' was deleted by its mayor':(n||'That island')+' isn\'t there any more')}else toast('The island could not load. Try again.');return}
   if(m.t==='welcome'){if(m.tzo!=null)this.tzo=m.tzo;if(m.now)this.skew=m.now-Date.now();const is={...m.island,items:m.items};DB.putIsland({...is,owner:is.owner,last:Date.now(),items:[]});loadIsland(is,false,m.area);this.statT=0;this.stats();/* the others see the rank you have here */voyageReset(m.sail||null);game.hostId=m.host;
    for(const p of m.players){if(p.id===this.pid){game.party.push({id:p.id,you:true});this.slot=p.s}else netAdd(p,true)}
    for(const it of m.drops||[])addDrop(it);
    for(const q of m.boats||[])boatMsg(q);
    if(m.area){flagKept();makeMe();toSpawn();if(!sailIn(startPlay))startPlay();arrived();greet();return}/* an area: no town, no Thomas, straight in */
    setRoles(m.owner,m.members);setCivic(m.civic||{});onAlong(m.along||{});tellWins();tellHome();
-   makeMe();if(m.intro_needed||!game.P.username){AREA.bySea=false;intro()}else{const back=()=>{toast('Back on '+is.name);startPlay()};toSpawn();if(!sailIn(back))back()}/* home from an adventure, you come in on the ship */arrived();
+   makeMe();if(m.intro_needed&&AREA.bySea&&game.P.username){/* here on the ship, with a face already: no waking up on the beach */m.intro_needed=false;game.P.visited[is.code]=true;this.send({t:'look',app:game.P.app,name:game.P.username});this.send({t:'intro_done'})}
+   if(m.intro_needed||!game.P.username){AREA.bySea=false;intro()}else{const back=()=>{toast((m.owner===this.pid?'Back on ':'Welcome to ')+is.name);startPlay()};toSpawn();if(!sailIn(back))back()}/* home from an adventure, you come in on the ship */arrived();
    const h=hostOf();if(h&&!h.you)setTimeout(()=>toast(h.name+' is hosting. Say hi!'),600);return}
   if(m.t==='pong'){this.ponged=true;out.answered(m.n);return}
   if(!game.island)return;
@@ -198,6 +199,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
   if(m.t==='foe'){onFoeMsg(m);if(m.p){onFolkMsg(m);onDummyMsg(m)}}
   if(m.t==='boat')boatMsg(m);
   if(m.t==='sail')sailMsg(m);
+  if(m.t==='isle')isleNews(m);
   onWorld(m)}
 };
 setInterval(()=>NET.beat(),PING_MS);
@@ -226,5 +228,6 @@ export function netFx(b: Member,k: number,a: number){const c=b.c;
  if(k===15)netStand(b,a);
  if(k===14){c.climb=a>0;c.climbM=a>0;c.climbS=2}
  if(k===11){const was=b.room|0;b.room=a>0?a:0;b.inside=b.room>0;if(was!==b.room)b.snap=true;botRoomVis(b)}}
-export async function joinOnline(code: string){$('#cErr').textContent='';try{const is=await NET.api('/api/island/'+encodeURIComponent(code));if(!is){if(DB.islands()[code]){const n=DB.islands()[code].name;DB.dropIsland(code);toast(n+' isn\'t there any more');return showTitle()}$('#cErr').textContent='No island has that code. Check it with your friend.';return}NET.connect(is.code,is.name)}
- catch(e: any){$('#cErr').textContent='Could not reach the island: '+e.message}}
+/** From the Islands menu. */
+export async function joinOnline(code: string){try{const is=await NET.api('/api/island/'+encodeURIComponent(code));if(!is){const n=(DB.islands()[code]||{}).name||'That island';DB.dropIsland(code);toast(n+' isn\'t there any more');return showTitle()}NET.connect(is.code,is.name)}
+ catch(e: any){toast('Could not reach the island: '+e.message)}}

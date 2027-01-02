@@ -1,6 +1,6 @@
 # Tidehollow
 
-A cosy, landscape-only island game prototype. You create an account, build your character (a human or one of nine animals), explore your island, and share it with up to 3 friends by island code. The game always plays sideways: on a phone held upright it turns itself.
+A cosy, landscape-only island game prototype. You create an account, build your character (a human or one of nine animals), explore your island, and have up to 3 friends over. The game always plays sideways: on a phone held upright it turns itself.
 
 **Status:** multiplayer prototype. Served from Cloudflare, islands live in rooms of up to 4 players and save to a Google Sheet. Opened anywhere else (or with the server unreachable) it falls back to an offline demo with simulated friends.
 
@@ -31,7 +31,8 @@ On your island you can jump up onto rocks, fountains, fences, statues, signs, ga
 ## What's in it
 
 - Account first: Google sign-in once `GOOGLE_CLIENT_ID` is set in `server/wrangler.jsonc`, otherwise a username-only account; then the island menu
-- Title screen: a camera glides past people on your own island, a different three in each place, all facing it (`client/src/world/crew.ts`). The buttons play the island you visited last, list your islands, start a new one or join a friend's with a code (`ABCD-1234`). Your name at the top right has Sign out
+- Title screen: a camera glides past people on your own island, a different three in each place, all facing it (`client/src/world/crew.ts`). Two buttons: Islands, and Settings / Account
+- Finding islands (`client/src/net/isles.ts`, `server/src/harbor.js`): everyone has one island, and there are no codes to share. The harbor holds four codes. An island takes one when its mayor opens it and keeps it while anybody is on it or out in a world with its crew, and everyone signed in sees it under Islands and on Sailor Sam's list. With all four taken, an island that isn't open has to wait. Sam's list has three parts: worlds, live islands, and friends (from your friends list) whose island has nobody on it; sailing there opens it. When an island opens, everybody playing hears that Sam has discovered it. Which island is yours is kept in your mailbox object (`isle`). Someone who had several keeps them all, but only that one is listed; if it's deleted, the next one takes its place. `e2e/isles.e2e.ts` plays it
 - Loading screen (`#load` in `client/index.html`, `client/src/ui/loading.ts`): the creator's palms and Sam's ship as a silhouette, shown while the game opens, an island loads or you sail
 - A new world starts on the beach (`client/src/flow/intro.ts`): you wake up, build your character, and find Thomas. He hands over a backpack, a camera and a map, then the town hall. Once you've built that and anything else from its permits (`hasBuilt` in `town/roles.ts`), he hands over the dock: new islands have none (`civic.dock` is null, set by `/new` in the island's room when it's created), and the pirate ship waits out at sea until the mayor builds it. `e2e/start.e2e.ts` plays all of it. Islands from before this keep their dock
 - Character creator on your first visit to an island (and from the menu any time): a human or a chicken, cat, dog, rabbit, horse, sheep, mouse, frog or bear, each with 6 ears (or hair), 10 eyes, 6 noses and mouths, 6 patterns and fixed 3-colour palettes; outfit pieces you own and outfit palettes. A dice rolls a random islander. Everyone is the same small height. Species and their options live in `client/src/entities/species.ts`, the heads in `heads.ts`

@@ -6,7 +6,7 @@ const shot = (p: Page, n: string) => p.screenshot({ path: `test-results/chest-${
 test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); }); // or the games keep running, and slow down every test after this one
 test('your house: a bed to lie on and a chest for twelve things', async ({ browser }) => {
   test.setTimeout(600_000);
-  const { page, errors } = await player(browser, 'Homebody'); await page.addInitScript(() => { const s = document.createElement('style'); s.textContent = '#mission,#mTask,#toasts{visibility:hidden}'; addEventListener('DOMContentLoaded', () => document.head.append(s)); }); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, errors } = await player(browser, 'Homebody'); await page.addInitScript(() => { const s = document.createElement('style'); s.textContent = '#mission,#mTask,#toasts{visibility:hidden}'; addEventListener('DOMContentLoaded', () => document.head.append(s)); }); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   const send = (o: object) => D(page, (D, m) => { D.NET.send(m); }, o), act = page.locator('#act'), box = page.locator('#mChest'), say = page.locator('#chSay');
   await send({ t: 'thomas_th' }); await send({ t: 'townhall', x: -6, z: -6 }); await expect.poll(() => D(page, (D) => !!D.game.townhall)).toBe(true);
   await expect(async () => { for (const [x, z] of [[8, 8], [10, -4], [0, 10], [12, 4]]) { await send({ t: 'house_take' }); await send({ t: 'house', x, z, rot: 0 }); await page.waitForTimeout(700); if (await D(page, (D) => Object.keys(D.game.houses).length)) return; } throw new Error('nowhere to build'); }).toPass({ timeout: 60_000 });
@@ -25,7 +25,7 @@ test('your house: a bed to lie on and a chest for twelve things', async ({ brows
   await page.locator('[data-in="3"]').click(); await page.locator('[data-in="2"]').click(); await expect(page.locator('#chN')).toHaveText('3 of 12'); expect(await state()).toBe('[[{"k":"sword","u":40,"lv":2},{"k":"fruit","n":4},{"k":"spade"}],["sword"],0,0,0]'); await page.waitForTimeout(500); await shot(page, 'open');
   // still there after leaving the game
   await box.locator('[data-close]').click(); await expect(box).toBeHidden(); await page.waitForTimeout(500); await page.reload(); await expect.poll(() => D(page, (D) => D.game.P.chest.filter(Boolean).length).catch(() => 0), { timeout: 90_000 }).toBe(3);
-  await page.locator('#bPlay').click(); await arrive(page); await goIn(); await at(-1.2, -3.3, 'open your chest'); await page.keyboard.press('KeyE'); await expect(box).toBeVisible();
+  await page.click('#bIsles'); await page.click('#recent .big [data-code]'); await arrive(page); await goIn(); await at(-1.2, -3.3, 'open your chest'); await page.keyboard.press('KeyE'); await expect(box).toBeVisible();
   // fruit joins what you carry, and what doesn't fit stays
   await D(page, (D) => { const P = D.game.P; P.inv[1] = null; P.inv[4] = 'fruit'; P.fruit = 3; }); await page.locator('[data-out="1"]').click(); expect(await D(page, (D) => D.game.P.fruit + ',' + D.game.P.chest[1].n)).toBe('5,2');
   await page.locator('[data-out="1"]').click(); await expect(say).toHaveText('You can only carry 5 fruit');

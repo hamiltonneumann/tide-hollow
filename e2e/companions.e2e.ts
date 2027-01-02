@@ -14,7 +14,7 @@ const trip = (p: Page) => D(p, (D) => D.wild().st as string);
 
 test('a Scout brings things back and finds places to dig, and a shovel breaks on its last dig', async ({ browser }) => {
   test.setTimeout(900_000);
-  const { page, errors } = await player(browser, 'Digger'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, errors } = await player(browser, 'Digger'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   await D(page, (D) => { D.game.me.pos.x = 0; D.game.me.pos.z = 6; const P = D.game.P; P.gotKit = true; P.finds = {}; P.coins = 0; P.inv = P.inv.map(() => null); }); await pet(page, 'scout', 2, { nn: true });
   // its card says what it is, and takes a name once
   await expect(page.locator('#petChip')).toHaveCount(0); await page.click('#hud .pb.me'); await expect(page.locator('#pPaw i')).toHaveAttribute('data-r', '2'); await page.waitForTimeout(600); await shot(page, 'passport'); await page.click('#pPaw'); await expect(page.locator('#mPet .rareTag')).toContainText('Scout'); await page.fill('#petName', 'Pepper'); await shot(page, 'name'); await page.click('#petYes'); expect(await D(page, (D) => D.game.P.pet.n)).toBe('Pepper');
@@ -47,7 +47,7 @@ test('a Scout brings things back and finds places to dig, and a shovel breaks on
 
 test('in a fight: a Feral one bites who you hit, a Support one heals you, and a fruit wakes it up', async ({ browser }) => {
   test.setTimeout(900_000);
-  const { page, errors } = await player(browser, 'Tamer'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, errors } = await player(browser, 'Tamer'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   const foe = (i: string, x: number) => ({ i, k: 'sword', n: 1, rad: 0, hp: 900, walk: 0, see: 5, x, z: 0, coin: 0 });
   await publish('e2epets', { name: 'Pet Pit', blurb: 'For testing', listed: true, start: { x: 0, z: 0, r: 0 }, objs: [], foes: [foe('pit00001', 22), foe('pit00002', -22)] }); await callTrip(page, 'e2epets'); await landed(page, 'Pet Pit');
   await D(page, (D) => { D.TUNE.foeDmg = [0, 0]; }); await pet(page, 'feral', 3); const hp = (i: number) => D(page, (D, i) => D.foes[i].hp as number, i);
@@ -70,7 +70,7 @@ test('in a fight: a Feral one bites who you hit, a Support one heals you, and a 
 
 test('a Packer carries a bag for you: a bigger one if you give it one, no bigger than its rarity allows, and nothing is lost when it goes', async ({ browser }) => {
   test.setTimeout(900_000);
-  const { page, errors } = await player(browser, 'Porter'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, errors } = await player(browser, 'Porter'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   await D(page, (D) => { const P = D.game.P; D.game.me.pos.x = 0; D.game.me.pos.z = 6; P.gotKit = true; P.inv = P.inv.map(() => null); P.pack = null; P.packInv = null; P.inv[0] = 'spade'; P.inv[1] = 'bigpack'; }); await pet(page, 'packer', 0);
   const inv = () => D(page, (D) => D.game.P.inv.filter(Boolean).sort().join()), bag = page.locator('#bag .pet .slot'), open = async () => { await page.click('#hud .pb.me'); await page.click('#pPaw'); await expect(page.locator('#ppJob')).toHaveText('Packer'); }, shut = async () => { await page.mouse.click(3, 200); await expect(page.locator('#mPetPass')).toBeHidden(); await page.click('#bBag'); await expect(page.locator('#bag')).toBeVisible(); }; // tapping your picture is a tap outside the bag, which closes it
   // it starts with the little satchel: two more places in your inventory, where things you pick up go once your own are full
