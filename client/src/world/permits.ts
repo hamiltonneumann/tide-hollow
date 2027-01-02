@@ -99,7 +99,7 @@ export function shovelAt(c: any){const px=c.x+.5,pz=c.z+.5,me_=myId(),may=roleOf
  if(game.fenceMap.has(c.k))return{has:true,kind:'fence'};
  {const o=objAt(px,pz);if(o)return(o.by===me_||may||roleOf(me_)==='co_mayor')?{has:true,kind:'obj',o}:{why:'Only whoever built it, or the mayor, can move that'}}
  const cur=game.gOv.get(c.k);if(cur)return{has:true,kind:'ground',g:cur};
- return{why:'Nothing to dig up here'}}
+ return{why:'Nothing here',hush:true}}/* the red square says it: no words (hamilton 2027-01-02) */
 export function liftTree(c: any,t: any){const key=tKey(t),i=game.treeEd.add.findIndex((a)=>a[0]===c.x&&a[1]===c.z);if(i>=0)kept(game.treeEd.add.splice(i,1)[0][2]);else if(!game.treeEd.rm.includes(key))game.treeEd.rm.push(key);dropTree(t);puff(c.x+.5,c.z+.5,'#7bd389',8);srv({t:'tree',op:'remove',x:c.x,z:c.z,base:i<0})}
 export function shovelAct(c: any,st: any,quiet?: boolean){const k=st.kind;
  if(k==='tree'){liftTree(c,st.t);replanThomas()}
@@ -121,7 +121,7 @@ let brokeT=-1e4;
 function payFor(q: any): boolean{const key=q.k,n=short(key);if(!n)return pay(key);const now=performance.now();if(now-brokeT>1800){brokeT=now;toast(shortSays(n))}return false}
 export function replanThomas(){if(game.thomas&&game.island){clearTimeout((renderGround as any).th);(renderGround as any).th=setTimeout(()=>{if(game.thomas&&game.island)game.thomas.path=catPath(game.island.seed)},2500)}}
 export function permitAct(q: any,c: any,op: string,quiet?: boolean){if(!isIslander()){if(!quiet)toast('Only islanders can use permits');return}const st=permitAt(q,c);
- if(op==='remove'&&!st.has||op==='add'&&st.has)return;if(!st.has&&st.why){if(!quiet&&!st.same)toast(st.why);return}
+ if(op==='remove'&&!st.has||op==='add'&&st.has)return;if(!st.has&&st.why){if(!quiet&&!st.same&&!st.hush)toast(st.why);return}
  if(!q.sh&&!st.has&&!payFor(q))return;
  if(q.sh){if(!shovelAct(c,st,quiet))return}
  else if(q.lp){if(st.has){kept('lamp');srv({t:'obj',op:'lift',id:st.o.id})}else srv({t:'obj',op:'add',k:'lamp',x:c.x+.5,z:c.z+.5,rot:0,c:OBJ_COL[(game.P.lampC??11)%OBJ_COL.length]});puff(c.x+.5,c.z+.5,'#ffd98a',6)}

@@ -27,7 +27,7 @@ import { toSpawn, spawnPt } from '../world/grid';
 import { hostOf, renderHUD } from './party';
 import { makeMe, shakeTree } from '../entities/player';
 import { SIGNS_ON, signs, addSign, retextSign, dropSign } from '../world/signs';
-import { addDrop, dropName, removeDrop, takeCoins, takeItem } from '../ui/inventory';
+import { addDrop, dropName, gotDrop, removeDrop, spawnDrop, takeCoins } from '../ui/inventory';
 import { onGave, onGive } from '../ui/money';
 import { sayOver, wantsFollow, startFollow, thomasHear } from '../ui/chat';
 import { myHome } from '../ui/passport';
@@ -53,6 +53,7 @@ import { roomKey } from '../world/rooms';
 import { endHallLocal } from '../town/meeting';
 import { roles, upsertMember } from '../town/roles';
 import { boatsAlone, boatBack } from '../area/boats';
+import { CHAT_MS } from '../ui/chatdots';
 
 /* ---------- network (room server) ---------- */
 /** Changes to the island that the server isn't known to have yet. */
@@ -121,7 +122,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
   /* things on the ground: what we picked up is gone for everyone, and what we dropped is there for everyone */
   const there=new Set((m.drops||[]).map((d: any)=>d.id)),alone=m.players.length===1,T=performance.now()-(Date.now()-since);
   for(const id of this.picked)if(there.has(id))ws.send(JSON.stringify({t:'pick',id,had:1}));
-  for(const d of game.drops)if(!there.has(d.id)&&(alone||(d.mine&&d.born>=T-QUIET_MS)))ws.send(JSON.stringify({t:'drop',id:d.id,k:d.k,x:d.x,z:d.z,...(d.u?{u:d.u}:{}),...(d.lv?{lv:d.lv}:{}),...(d.n?{n:d.n}:{})}));
+  for(const d of game.drops)if(!there.has(d.id)&&(alone||(d.mine&&d.born>=T-QUIET_MS)))ws.send(JSON.stringify({t:'drop',id:d.id,k:d.k,x:d.x,z:d.z,...(d.u?{u:d.u}:{}),...(d.lv?{lv:d.lv}:{}),...(d.rn?{rn:d.rn}:{}),...(d.n?{n:d.n}:{})}));
   this.sendLate(AREA.on?[]:out.all);tellAlong();this.statT=0;this.stats();renderHUD();toast('You\'re back online!')},
  sendLate(q: any[]){for(const o of q)this.ws.send(JSON.stringify(o));if(!AREA.on)this.dropLate(this.code);this.ws.send(JSON.stringify({t:'sync'}));this.ping()},
  /** How the island stands on the server, once it has everything from us. Only what's different is drawn again. */
@@ -180,8 +181,8 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
   if(m.t==='leave'){const b=who(m.id);if(b){dropChar(b.c);game.bots.splice(game.bots.indexOf(b),1);game.party.splice(game.party.indexOf(b),1);if(!justSailed(b.id))toast(b.name+' sailed home');renderHUD()}}
   if(m.t==='host'){game.hostId=m.host;if(m.tzo!=null)this.tzo=m.tzo;const h=hostOf();if(h)renderHUD()}
   if(m.t==='drop'){if(m.op==='add')addDrop(m.item);if(m.op==='remove'){const d=removeDrop(m.id);if(d&&d.mine&&m.name)toast(m.name+' picked up your '+dropName(d))}}
-  if(m.t==='drop_no'){const d=removeDrop(m.id);if(d&&d.mine){if(d.k==='coins')takeCoins(d);else if(!takeItem(d.k,d.u,d.lv,d.rn))toast('Couldn\'t drop that here')}return}/* the server refused it: back into your bag, never lost */
-  if(m.t==='pick'){const d=removeDrop(m.id);if(m.ok){if(m.k==='coins')takeCoins({n:m.n,x:d?.x,z:d?.z});else if(!takeItem(m.k,m.u,m.lv,m.rn))NET.send({t:'drop',...{u:m.u||0,lv:m.lv||0,rn:m.rn||'',id:'d_'+Date.now().toString(36)+'r',k:m.k,x:game.me!.pos.x,z:game.me!.pos.z}})}else if(d)toast('Someone grabbed it first')}
+  if(m.t==='drop_no'){const d=removeDrop(m.id);if(d&&d.mine){if(d.k==='coins')takeCoins(d);else if(!gotDrop(d))toast('Couldn\'t drop that here')}return}/* the server refused it: back into your bag, never lost */
+  if(m.t==='pick'){const d=removeDrop(m.id);if(m.ok){if(m.k==='coins')takeCoins({n:m.n,x:d?.x,z:d?.z});else if(!gotDrop(m))spawnDrop(m.k,{...(m.u?{u:m.u}:{}),...(m.lv?{lv:m.lv}:{}),...(m.rn?{rn:m.rn}:{})})/* no room after all: back on the ground, where you see it too */}else if(d)toast('Someone grabbed it first')}
   if(m.t==='give')onGive(m);
   if(m.t==='gave')onGave(m);
   if(m.t==='sign'&&SIGNS_ON){if(m.op==='add'&&!signs.some(s=>s.id===m.item.id))addSign(m.item,true);const s=signs.find(q=>q.id===m.id);if(s&&m.op==='edit')retextSign(s,m.text);if(s&&m.op==='remove')dropSign(s)}
@@ -205,7 +206,7 @@ addEventListener('offline',()=>{if(NET.live&&NET.ws&&NET.hosting())NET.dropLine(
 $('#loadX').onclick=()=>{NET.endWait();NET.close();showTitle()};
 export function netAdd(p: any,quiet?: boolean){if(game.party.some(q=>q.id===p.id))return;const b: any={id:p.id,slot:p.s,vx:0,vz:0,t0:performance.now(),name:p.name,home:p.home||'',app:p.app&&p.app.skin?p.app:randomApp(),level:p.level||1,xp:Math.min(100,(p.xp||0)/need(p.level||1)*100),net:true};
  b.c=slimChar(buildChar(b.app,b.name));setHeld(b.c,ID_ITEM[p.eq|0]);{const sp=spawnPt();b.pos=new THREE.Vector3(p.x||sp.x,sp.y,p.z||sp.z)}b.tx=b.pos.x;b.tz=b.pos.z;b.tyaw=p.yaw||0;b.c.g.position.copy(b.pos);scene.add(b.c.g);if(p.in){b.inside=true;b.room=p.in;const R0=roomOf(p.in);b.pos.set((p.x||0)+R0.x,R0.y,(p.z||0)+R0.z);b.tx=b.pos.x;b.tz=b.pos.z;b.c.g.position.copy(b.pos);botRoomVis(b)}game.bots.push(b);game.party.push(b)}
-// Effects from other players: 1 jump (style), 3 shake tree, 4 hand whack, 5 axe swing (1-3), 6 emote (0 stops), 7 hold item (0 none, 1 sign, 2 axe, 3 camera), 8 map, 9 photo flash, 10 town hall reaction, 11 inside a home, 12 sword (1 draw, 2 put away, 3-5 swings, 6 hit), 15 up on their feet in a boat (0 sits down)
+// Effects from other players: 1 jump (style), 3 shake tree, 4 hand whack, 5 axe swing (1-3), 6 emote (0 stops), 7 hold item (0 none, 1 sign, 2 axe, 3 camera), 8 map, 9 photo flash, 10 town hall reaction, 11 inside a home, 12 sword (1 draw, 2 put away, 3-5 swings, 6 hit), 15 up on their feet in a boat (0 sits down), 17 chatting with someone (0 done)
 export function netFx(b: Member,k: number,a: number){const c=b.c;
  if(k===1&&(!(b.jy>0)||a===1)){b.vy=a===1?8.2:8.5;b.jy=Math.max(b.jy||0,.001);c.air=0;c.jst=a===1?'flip':'kick';c.emote=null}
  if(k===3&&game.trees[a])shakeTree(game.trees[a]);
@@ -218,6 +219,7 @@ export function netFx(b: Member,k: number,a: number){const c=b.c;
  if(k===10&&REACTS[a-1])react(c,REACTS[a-1]);
  if(k===12)netSword(c,a);
  if(k===13){if(a>=KEY_FX)netKey(b,a);else netFish(b,a)}
+ if(k===17)b.chatting=a>0?performance.now()+CHAT_MS:0;
  if(k===16)hopSeen(b.id,a/10);/* the boat they steer leaps onto land, or is shoved off it */
  if(k===15)netStand(b,a);
  if(k===14){c.climb=a>0;c.climbM=a>0;c.climbS=2}

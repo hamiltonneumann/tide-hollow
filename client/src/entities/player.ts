@@ -39,7 +39,8 @@ import { keys } from '../core/keys';
 import { ghostWhack, koHold, moveScale, swordAction, tooTired, aimSteer, climbCost, swimCost, fallHurt, ME, wearBlades, sendLook } from './combat';
 import { knockFruit, eatFruit } from './fruit';
 import { AREA, areaEdge, waterAt } from '../area/state';
-import { climb, dropped, footing, holdY, wall, PULL } from '../area/walk';
+import { sfx } from '../audio/sound';
+import { climb, CLIMB, dropped, footing, holdY, leapUp, wall, PULL } from '../area/walk';
 import { resolveHigh } from '../area/perch';
 import { BERTH } from '../area/landing';
 import { fishAct, fishing, myFloat } from './fishing';
@@ -76,7 +77,7 @@ export function baseY(o: any,dt: number){if(o.hang!=null){o.by=Math.min(o.hang,o
  const sw=o.c.swim,ty=sw?(AREA.on?waterAt(o.pos.x,o.pos.z):-.45)-.85*o.c.h+.1-(o.sink||0)+Math.sin(game.T*3+o.c.h*9)*.04:AREA.on?holdY(o,o.pos.x,o.pos.z,o.net?PULL:undefined):groundY(o.pos.x,o.pos.z);if(AREA.on)o.up=!sw&&ty-footing(o.pos.x,o.pos.z)>.12;else o.up=false;o.by=o.by===undefined?ty:lerp(o.by,ty,Math.min(1,dt*(sw?6:ty>o.by?16:12)));return o.by}
 // First jump is a kick; jump again in the air for a double jump that flips
 export function jump(){if(!game.me||game.me.hang!=null||game.mode!=='play'||game.me.c.swim||ME.wrap>0||game.P.eq==='camera'||game.hall||missionOn())return;if(riding()){boatJump();return}if(game.me.sit){standUp();return}if(game.mapOpen){closeMap();return}if(tooTired())return;/* exhausted: no jumping either */
- if(game.me.cl){/* pushing off the wall: out and away, not up */const me=game.me;me.cl=false;me.regrab=.5;me.vy=4.5;me.jy=Math.max(me.jy,.001);me.dbl=true;me.wx=-me.wallX!*6;me.wz=-me.wallZ!*6;me.c.air=0;me.c.jst='flip';NET.fx(1,1);return}
+ if(game.me.cl){const me=game.me;if((me.wx||0)*me.wallX!+(me.wz||0)*me.wallZ!>-1.5){if(leapUp(me))sfx('swish',.5,1.25);return}/* up the wall, for the energy climbing that far takes (hamilton 2027-01-02). Pulling away from it, you push off: out and away, not up */me.cl=false;me.regrab=.5;me.vy=4.5;me.jy=Math.max(me.jy,.001);me.dbl=true;me.wx=-me.wallX!*6;me.wz=-me.wallZ!*6;me.c.air=0;me.c.jst='flip';NET.fx(1,1);return}
  if(AREA.on&&!(game.me.jy>0)&&(game.me.slide||!game.me.up&&wall(game.me.pos.x,game.me.pos.z)))return;/* no footing on a steep slope: this is what let players hop up mountains (hamilton) */
  if(game.me.jy>0){if(game.me.dbl)return;game.me.dbl=true;game.me.vy=8.2;game.me.c.air=0;game.me.c.jst='flip';NET.fx(1,1);return}
  game.me.vy=8.5;game.me.jy=.001;game.me.dbl=false;game.me.c.air=0;game.me.c.jst='kick';stopEmote();NET.fx(1,0)}
@@ -108,7 +109,7 @@ export function updateMe(dt: number){if(game.hall&&game.hall.phase==='meet'){hal
  {const x=game.me!.pos.x,z=game.me!.pos.z,d=Math.hypot(x,z);if(!game.indoor&&!AREA.on&&d>1&&!onDock(x+sx,z+sz)&&shipY(x+sx,z+sz)==null&&shipY(x,z)==null&&bridgeY(x+sx,z+sz)==null&&bridgeY(x,z)==null){const Re=swimLimit(),soft=2.2,ux=x/d,uz=z/d,out=sx*ux+sz*uz;
   if(out>0&&d>Re-soft){let k=clamp((Re-d)/soft,0,1);k=k*k*(3-2*k);sx-=ux*out*(1-k);sz-=uz*out*(1-k)}}}
  let nx=game.me!.pos.x+sx,nz=game.me!.pos.z+sz;{const m=game.me!;[nx,nz]=AREA.on&&(m.jy>0||m.vy>0||m.up)?resolveHigh(nx,nz,.42,(m.by??m.pos.y)+Math.max(0,m.jy),m.jy>0):resolve(nx,nz,.42);if(onDeck(m.pos.x,m.pos.z))[nx,nz]=MOOR.inside(nx,nz);/* the ship is out: there's nothing to step onto */else if(MOOR.away&&shipY(nx,nz)!=null&&shipY(m.pos.x,m.pos.z)==null&&!onDock(nx,nz)){nx=m.pos.x;nz=m.pos.z}}
- [nx,nz]=edge(nx,nz);if(game.indoor)[nx,nz]=roomClamp(nx,nz);else if(AREA.on){const me=game.me!,was=!!me.cl;[nx,nz]=climb(me,nx,nz,dt,len>.15&&!game.mapOpen,!tooTired()&&!ME.aiming&&game.P.eq!=='camera');/* hills, cliffs, steps and ledges */if(me.cl)climbCost(dt,!!me.clM);if(was!==!!me.cl){me.c.climb=!!me.cl;NET.fx(14,me.cl?1:0);if(me.cl){me.wx=me.wz=0;me.c.air=-1;me.c.act=null;stopEmote()}}me.c.climbM=!!me.clM}
+ [nx,nz]=edge(nx,nz);if(game.indoor)[nx,nz]=roomClamp(nx,nz);else if(AREA.on){const me=game.me!,was=!!me.cl;[nx,nz]=climb(me,nx,nz,dt,len>.15&&!game.mapOpen,!tooTired()&&!ME.aiming&&game.P.eq!=='camera');/* hills, cliffs, steps and ledges */if(me.rise)climbCost(me.rise/CLIMB.up,true);else if(me.cl)climbCost(dt,!!me.clM);me.c.climbJ=me.leap!>0;if(was!==!!me.cl){me.c.climb=!!me.cl;NET.fx(14,me.cl?1:0);if(me.cl){me.wx=me.wz=0;me.c.air=-1;me.c.act=null;stopEmote()}}me.c.climbM=!!me.clM}
  if(game.mapOpen){// the stick / arrow keys look around the map instead of walking
   if(len>.15){mapLook.on=true;mapLook.x=clamp(mapLook.x+mx*dt*1.1,-1,1);mapLook.y=clamp(mapLook.y+mz*dt*1.1,-1,1)}nx=game.me!.pos.x;nz=game.me!.pos.z;len=0;mx=mz=0;game.me!.wx=game.me!.wz=0}
  game.me!.pos.x=nx;game.me!.pos.z=nz;const moving=len>.15||Math.hypot(game.me!.wx,game.me!.wz)>1;if(moving&&game.me!.c.emote)stopEmote();if(moving&&game.thomas&&game.thomas.talk>0&&game.thomas.talk<TALK-.4){game.thomas.talk=0;game.thomas.pages=null;$('#bubble').classList.add('hide')}
@@ -146,7 +147,7 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
   if(game.townhall&&atHallDoor(game.me!.pos)){target=game.townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
   const d=homeDoorNear();if(d){target={door:true,h:d};act.textContent=k+(d.shop?'enter '+d.lab.textContent:isPublic(d.npc)?'enter '+npcInfo(d.npc).what:'enter home');act.classList.remove('hide');return}}
  if(game.thomas&&!(game.thomas.flee>0)&&!resting(game.thomas.c)&&Math.hypot(game.thomas.pos.x-game.me!.pos.x,game.thomas.pos.z-game.me!.pos.z)<2.4){target=game.thomas;act.textContent=k+'talk to Thomas';act.classList.remove('hide');return}
- if(isPermit(game.P.eq)&&!game.hp&&!game.indoor){const q=brush();if(!q||game.list){target={list:true,nohit:true};act.textContent=k+(game.list?'close the list':'pick what to build');act.classList.toggle('hide',game.touchMode);return}const c=pathCell(),st: any=permitAt(q,c);target={pathTile:true,nohit:true,c,has:!!st.has,why:st.why||''};act.textContent=st.has?k+(q.sh?'dig up':'remove'):st.why?st.why:k+(q.tr?'plant':'place');act.classList.toggle('hide',game.touchMode);return}/* phones tap the ground itself */
+ if(isPermit(game.P.eq)&&!game.hp&&!game.indoor){const q=brush();if(!q||game.list){target={list:true,nohit:true};act.textContent=k+(game.list?'close the list':'pick what to build');act.classList.toggle('hide',game.touchMode);return}const c=pathCell(),st: any=permitAt(q,c);target={pathTile:true,nohit:true,c,has:!!st.has,why:st.why||''};act.textContent=st.has?k+(q.sh?'dig up':'remove'):st.why?st.why:k+(q.tr?'plant':'place');act.classList.toggle('hide',game.touchMode||!!st.hush);return}/* phones tap the ground itself */
  if(game.townhall&&atHallDoor(game.me!.pos)){target=game.townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
  if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me!.pos.x-(HALLR.x-HALLR.W/2+1.1),game.me!.pos.z-(HALLR.z+HALL_BOARD_Z))<1.9){target={board:true,nohit:true};act.textContent=k+'notice board';act.classList.remove('hide');return}
  if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me!.pos.x-(HALLR.x+HALL_EASEL.x-1),game.me!.pos.z-(HALLR.z+HALL_EASEL.z))<1.4){target={easel:true,nohit:true};act.textContent=k+'paint the flag';act.classList.remove('hide');return}

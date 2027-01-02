@@ -15,7 +15,7 @@ import { cam, scene } from '../render/scene';
 import { gW, gH } from '../core/screen';
 import { restNow, resting } from '../core/rest';
 import { bigTalk, namePill } from '../ui/chat';
-import { addDrop, bagOpen, equip, freeSlot, renderBag, takeItem } from '../ui/inventory';
+import { bagOpen, equip, freeSlot, renderBag, spawnDrop, takeItem } from '../ui/inventory';
 import { INAME } from '../ui/icons';
 import { enterShop, isShop, shopName, shopTick } from './indoors';
 import { AREA, PEACE, elsewhere, inPeace, waterAt, type Live, type LiveNpc } from './state';
@@ -67,7 +67,7 @@ function give(k: string, at?: { x: number; y: number; z: number }): void {
   if (fishOf(k)) { toast(AREA.test || addFish(k) ? 'You got: ' + fishName(k) + '!' : 'Your food basket is full'); return; }
   if (findOf(k)) { toast(addFind(k) ? 'You got: ' + findName(k) + '!' : 'You can\'t carry any more of those'); return; }
   if (!INAME[k]) return;
-  if (freeSlot() < 0 || !takeItem(k)) { addDrop({ id: 'd_' + Date.now().toString(36) + 'g', k, x: game.me!.pos.x, z: game.me!.pos.z + 1, by: 'area' }); toast('Your bag is full, so the ' + INAME[k].toLowerCase() + ' is at your feet'); }
+  if (freeSlot() < 0 || !takeItem(k)) { spawnDrop(k); toast('Your bag is full, so the ' + INAME[k].toLowerCase() + ' is at your feet'); }
   else toast('You got: ' + INAME[k] + '!');
 }
 /** What a beaten enemy leaves, as set in the maker. Items land on the ground for anyone; fish and clothes go to whoever
