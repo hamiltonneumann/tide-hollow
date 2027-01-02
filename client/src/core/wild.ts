@@ -4,6 +4,7 @@
 import { FINDS } from './finds';
 import { PACKS, slotsOf, type PackDef } from './packs';
 import { RARITY } from './rarity';
+import { tidyPetLook, type PetLook } from './petwear';
 import { hash, mulberry } from './util';
 
 /** Hearts it takes to win an animal over, and how many its favourite food and any other food are worth. */
@@ -27,17 +28,73 @@ export interface Species {
   /** Fastest it goes, metres a second: enough to keep up with a run, except that a turtle gets left behind and turns up a moment later. */
   run: number; /** at home in the water */ swims?: boolean;
   /** How high its head is, in metres, and how much bigger than it was drawn. */ h: number; size: number; /** pitch of its voice */ v: number;
-  /** Its coats: main colour, pale parts, dark parts. */
-  coats: [string, string, string][]; names: string[];
+  /** Its coats. A pet is saved with its place in this list, so only ever add to the end. */
+  coats: Coat[]; names: string[];
 }
+/** What a coat can have on it besides its three colours (entities/coatmarks.ts). Spikes hide everything on a hedgehog's back but flowers. */
+export type Mark = 'spots' | 'patches' | 'stripes' | 'stripe' | 'cloak' | 'socks' | 'blaze' | 'patch' | 'antlers' | 'flowers' | 'shrooms';
+/** A coat (hamilton 2027-01-02: "more unique wild animal colors and styles"). It says nothing about how rare the animal turns out to be. */
+export interface Coat { n: string; /** main colour, pale parts, dark parts */ c: [string, string, string]; m?: [Mark, string][]; /** great big ears */ big?: true; /** its size, next to others of its kind */ z?: number; /** how often it turns up, next to an ordinary one's 1 */ w?: number }
 export const SPECIES: Species[] = [
-  { k: 'fox', n: 'Fox', on: 'grass', fav: 'fish', run: 9.5, h: 0.83, size: 1.15, v: 1.25, coats: [['#f08a3c', '#fff4e2', '#4a2b2a'], ['#e9e6ee', '#ffffff', '#6d6a86'], ['#c9593a', '#ffe9cf', '#3a2342']], names: ['Maple', 'Ember', 'Rusty', 'Saffron', 'Clove'] },
-  { k: 'raccoon', n: 'Raccoon', on: 'grass', fav: 'fish', run: 9, h: 0.76, size: 1.15, v: 1.05, coats: [['#9a9aa8', '#f3f0ea', '#3f3a4d'], ['#b59a80', '#fbeedd', '#4d3a35']], names: ['Bandit', 'Pocket', 'Smudge', 'Domino', 'Biscuit'] },
-  { k: 'fawn', n: 'Fawn', on: 'grass', fav: 'fruit', run: 10, h: 1.16, size: 1.1, v: 1.4, coats: [['#cf9460', '#fff3df', '#5b3a2c'], ['#b87a52', '#ffe9d0', '#46302a']], names: ['Clover', 'Dapple', 'Willow', 'Hazel', 'Fern'] },
-  { k: 'hedgehog', n: 'Hedgehog', on: 'grass', fav: 'fruit', run: 7.5, h: 0.59, size: 1.4, v: 1.7, coats: [['#8a6248', '#ffe6c7', '#3a2a2c'], ['#d9cbb8', '#fff4e6', '#7a6a62']], names: ['Pip', 'Bramble', 'Thistle', 'Button', 'Chestnut'] },
-  { k: 'turtle', n: 'Turtle', on: 'shore', fav: 'fruit', run: 5, swims: true, h: 0.62, size: 1.35, v: .6, coats: [['#5fae6a', '#d9edb0', '#3d7a52'], ['#4fa6a0', '#e4f0c4', '#b0703c']], names: ['Pebble', 'Mossy', 'Shelly', 'Barnacle', 'Olive'] },
-  { k: 'otter', n: 'Otter', on: 'shore', fav: 'fish', run: 9, swims: true, h: 0.72, size: 1.2, v: 1.5, coats: [['#8a5f45', '#f3dcc0', '#3f2a28'], ['#6f5a55', '#eadfd3', '#2f2630']], names: ['Ripple', 'Kelp', 'Bubbles', 'Finn', 'Skipper'] },
+  { k: 'fox', n: 'Fox', on: 'grass', fav: 'fish', run: 9.5, h: 0.83, size: 1.15, v: 1.25, coats: [
+    { n: 'Amber', c: ['#f08a3c', '#fff4e2', '#4a2b2a'] },
+    { n: 'Snow', c: ['#e9e6ee', '#ffffff', '#6d6a86'] },
+    { n: 'Russet', c: ['#c9593a', '#ffe9cf', '#3a2342'] },
+    { n: 'Starlit', c: ['#39406b', '#c3ccff', '#1b1d33'], m: [['spots', '#ffe9a0']] },
+    { n: 'Fennec', c: ['#dfb877', '#fff6e4', '#9a6c42'], big: true, z: .88 },
+    { n: 'Marble', c: ['#dcd8e2', '#ffffff', '#3b3947'], m: [['cloak', '#4a4858'], ['patch', '#4a4858']] },
+    { n: 'Cherry blossom', c: ['#e88aa8', '#fff0f4', '#8a4a63'], m: [['blaze', '#fff3f6'], ['flowers', '#ffffff']] },
+    { n: 'Golden', c: ['#f5b82e', '#fff6cf', '#b0621f'], m: [['socks', '#fff6cf'], ['blaze', '#fff6cf']], w: .3 },
+  ], names: ['Maple', 'Ember', 'Rusty', 'Saffron', 'Clove'] },
+  { k: 'raccoon', n: 'Raccoon', on: 'grass', fav: 'fish', run: 9, h: 0.76, size: 1.15, v: 1.05, coats: [
+    { n: 'Silver', c: ['#9a9aa8', '#f3f0ea', '#3f3a4d'] },
+    { n: 'Sandy', c: ['#b59a80', '#fbeedd', '#4d3a35'] },
+    { n: 'Red panda', c: ['#cb5a30', '#fff1dc', '#3a2024'] },
+    { n: 'Tiger', c: ['#eda64c', '#fff3dc', '#5a3020'], m: [['stripes', '#5a3020']] },
+    { n: 'Minty', c: ['#74c4a8', '#f4fff6', '#2f5f5a'], m: [['socks', '#f4fff6']] },
+    { n: 'Skunk', c: ['#3b3a48', '#f7f5f0', '#23212c'], m: [['stripe', '#f7f5f0']] },
+    { n: 'Ghost', c: ['#f4f2f8', '#ffffff', '#8f8ab8'], w: .3 },
+  ], names: ['Bandit', 'Pocket', 'Smudge', 'Domino', 'Biscuit'] },
+  { k: 'fawn', n: 'Fawn', on: 'grass', fav: 'fruit', run: 10, h: 1.16, size: 1.1, v: 1.4, coats: [
+    { n: 'Chestnut', c: ['#cf9460', '#fff3df', '#5b3a2c'] },
+    { n: 'Cocoa', c: ['#b87a52', '#ffe9d0', '#46302a'] },
+    { n: 'Snowy', c: ['#f5f1ea', '#ffffff', '#b9a48f'], m: [['antlers', '#c9b08c']] },
+    { n: 'Okapi', c: ['#6f4134', '#fff3df', '#3a2220'], m: [['stripes', '#fff3df'], ['socks', '#fff3df']] },
+    { n: 'Forest', c: ['#93aa6c', '#f6f3d4', '#4d5a34'], m: [['antlers', '#8a6a44'], ['flowers', '#ffffff']] },
+    { n: 'Rosy', c: ['#e8a59c', '#fff4ee', '#8a5a58'], m: [['cloak', '#c4686f'], ['blaze', '#fff4ee']] },
+    { n: 'Moonlit', c: ['#6d7db4', '#eef2ff', '#39406b'], m: [['antlers', '#fff1b8'], ['blaze', '#fff1b8']], z: 1.08, w: .3 },
+  ], names: ['Clover', 'Dapple', 'Willow', 'Hazel', 'Fern'] },
+  { k: 'hedgehog', n: 'Hedgehog', on: 'grass', fav: 'fruit', run: 7.5, h: 0.59, size: 1.4, v: 1.7, coats: [
+    { n: 'Bramble', c: ['#8a6248', '#ffe6c7', '#3a2a2c'] },
+    { n: 'Oatmeal', c: ['#d9cbb8', '#fff4e6', '#7a6a62'] },
+    { n: 'Sunset', c: ['#f47a4a', '#ffe6cf', '#8a2f62'] },
+    { n: 'Blueberry', c: ['#5577d6', '#e6eeff', '#2c3575'] },
+    { n: 'Cactus', c: ['#62ad5c', '#f3f0c8', '#2f6a44'], m: [['flowers', '#ff8fc0']] },
+    { n: 'Domino', c: ['#f5f2f6', '#ffe9dc', '#33303c'], m: [['patch', '#6a6472']] },
+    { n: 'Cotton candy', c: ['#ff9fc9', '#fff0f6', '#8fd6f5'], w: .3 },
+  ], names: ['Pip', 'Bramble', 'Thistle', 'Button', 'Chestnut'] },
+  { k: 'turtle', n: 'Turtle', on: 'shore', fav: 'fruit', run: 5, swims: true, h: 0.62, size: 1.35, v: .6, coats: [
+    { n: 'Mossy', c: ['#5fae6a', '#d9edb0', '#3d7a52'] },
+    { n: 'Lagoon', c: ['#4fa6a0', '#e4f0c4', '#b0703c'] },
+    { n: 'Sunny', c: ['#ecbc4e', '#fff2c4', '#8a5a2c'] },
+    { n: 'Coral', c: ['#ff917c', '#ffe9d6', '#a8405a'], m: [['blaze', '#ffe9d6']] },
+    { n: 'Mushroom', c: ['#9f9162', '#efe6c4', '#5a6b3a'], m: [['shrooms', '#e5483a']] },
+    { n: 'Meadow', c: ['#7fc46a', '#f6f3cf', '#4c9a58'], m: [['flowers', '#ffffff']] },
+    { n: 'Glacier', c: ['#c4e9f4', '#f6fdff', '#4a8fb8'], z: 1.12 },
+    { n: 'Galaxy', c: ['#8f7bff', '#d9d0ff', '#2a2350'], m: [['spots', '#ffe9a0']], w: .3 },
+  ], names: ['Pebble', 'Mossy', 'Shelly', 'Barnacle', 'Olive'] },
+  { k: 'otter', n: 'Otter', on: 'shore', fav: 'fish', run: 9, swims: true, h: 0.72, size: 1.2, v: 1.5, coats: [
+    { n: 'River', c: ['#8a5f45', '#f3dcc0', '#3f2a28'] },
+    { n: 'Dusk', c: ['#6f5a55', '#eadfd3', '#2f2630'] },
+    { n: 'Honey', c: ['#dcb679', '#fffaf0', '#8a6a4a'], m: [['socks', '#fffaf0']] },
+    { n: 'Badger', c: ['#44434f', '#f4f1ea', '#1f1d26'], m: [['stripe', '#f4f1ea'], ['blaze', '#f4f1ea']] },
+    { n: 'Seal', c: ['#aebccb', '#f4f8fb', '#55637a'], m: [['spots', '#55637a']] },
+    { n: 'Cinnamon', c: ['#cb7742', '#ffe8cc', '#5a2f22'], m: [['cloak', '#8f4629']] },
+    { n: 'Calico', c: ['#f6ecdd', '#ffffff', '#7a5a4a'], m: [['patches', '#e0853c'], ['patch', '#4a3a3e']], w: .3 },
+  ], names: ['Ripple', 'Kelp', 'Bubbles', 'Finn', 'Skipper'] },
 ];
+/** Which coat one has. u: a random number, 0 to 1. */
+export function coatOf(s: Species, u: number): number { const w = s.coats.map(c => c.w ?? 1); u *= w.reduce((a, b) => a + b); let i = 0; while (i < w.length - 1 && (u -= w[i]) >= 0) i++; return i; }
 export const speciesOf = (k: unknown): Species | undefined => SPECIES.find(s => s.k === k);
 
 /** How rare an animal is (0 common to 3 legendary, core/rarity.ts), and the odds of each. You only find out once it's yours. */
@@ -91,14 +148,14 @@ const finds = (r: number): string => `It goes off to find you something about ev
 export const rareName = (r: number): string => RARITY[r].n;
 
 /** The animal that's with you: what it is, which coat, its name, how rare it is, what it's good at, and whether it's still to be given its name for good. */
-export interface Pet { k: Kind; c: number; n: string; r: number; j: Job; nn?: true; /** the backpack a Packer was given; without one it has its little satchel */ b?: string }
+export interface Pet extends PetLook { k: Kind; c: number; n: string; r: number; j: Job; nn?: true; /** the backpack a Packer was given; without one it has its little satchel */ b?: string }
 export const petName = (v: unknown): string => String(v ?? '').replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12);
 /** A saved companion, or one another player says they have: only what the game knows how to draw gets through. */
 export function tidyPet(v: unknown): Pet | null {
   const q = v as Partial<Pet> | null, s = q && typeof q === 'object' ? speciesOf(q.k) : undefined; if (!s) return null;
   const c = Math.max(0, Math.min(s.coats.length - 1, Math.floor(Number(q!.c)) || 0)), n = petName(q!.n) || s.n;
   // one from before there was such a thing as rarity gets its own, the same every time it's asked
-  const r = typeof q!.r === 'number' && RARE_ODDS[q!.r] ? q!.r : rareOf(mulberry(hash(s.k + c + n))()); return { k: s.k, c, n, r, j: Object.hasOwn(JOB_NAME, String(q!.j)) ? q!.j! : 'scout', ...(q!.nn ? { nn: true as const } : {}), ...(q!.j === 'packer' && PACKS.some(d => d.worn === q!.b) ? { b: q!.b } : {}) };
+  const r = typeof q!.r === 'number' && RARE_ODDS[q!.r] ? q!.r : rareOf(mulberry(hash(s.k + c + n))()); return { k: s.k, c, n, r, j: Object.hasOwn(JOB_NAME, String(q!.j)) ? q!.j! : 'scout', ...(q!.nn ? { nn: true as const } : {}), ...(q!.j === 'packer' && PACKS.some(d => d.worn === q!.b) ? { b: q!.b } : {}), ...tidyPetLook(q!, q!.j === 'feral') };
 }
 
 /* ---------- the animal shelter ---------- */
@@ -130,7 +187,7 @@ export interface Wild { id: string; k: Kind; c: number; name: string; /** how ra
 export function wildHere(place: string, day: number, n: number): Wild[] {
   const r = mulberry(hash(place + '#' + day)), out: Wild[] = [], land = shuffle(SPECIES.filter(s => s.on === 'grass'), r), shore = shuffle(SPECIES.filter(s => s.on === 'shore'), r);
   const order = [land[0], shore[0], land[1], land[2], shore[1], land[3]];
-  for (let i = 0; i < n; i++) { const s = order[i % order.length]; out.push({ id: place + '#' + i, k: s.k, c: Math.floor(r() * s.coats.length), name: s.names[Math.floor(r() * s.names.length)], r: rareOf(mulberry(hash(place + '#' + day + '#' + i + 'rare'))()), j: jobOf(mulberry(hash(place + '#' + day + '#' + i + 'job'))()), seed: Math.floor(r() * 2 ** 31) }); }
+  for (let i = 0; i < n; i++) { const s = order[i % order.length]; out.push({ id: place + '#' + i, k: s.k, c: coatOf(s, r()), name: s.names[Math.floor(r() * s.names.length)], r: rareOf(mulberry(hash(place + '#' + day + '#' + i + 'rare'))()), j: jobOf(mulberry(hash(place + '#' + day + '#' + i + 'job'))()), seed: Math.floor(r() * 2 ** 31) }); }
   return out;
 }
 function shuffle<T>(a: T[], r: () => number): T[] { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
