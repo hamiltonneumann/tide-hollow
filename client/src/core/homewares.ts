@@ -70,6 +70,7 @@ export const WARES: Ware[] = [
   { k: 'feast', n: 'Feast table', m: 'p:feast', on: 'floor', need: of('friends', 10), s: .85, dye: 'c', c: '#c8323c' },
   { k: 'statue', n: 'Hero statue', m: 'p:statue', on: 'floor', need: of('friends', 15), s: .8 },
   // animals befriended
+  { k: 'petbed', n: 'Pet bed', m: 'petBed', on: 'floor', need: of('pets', 1), dye: 'color', c: '#e8705b' },
   { k: 'hay', n: 'Hay bed', m: 'p:hay', on: 'floor', need: of('pets', 1), s: .8 },
   { k: 'pumpkin', n: 'Pumpkin patch', m: 'p:pumpkin', on: 'floor', need: of('pets', 2) },
   { k: 'stump', n: 'Climbing stump', m: 'p:stump', on: 'floor', need: of('pets', 4), top: .5 },

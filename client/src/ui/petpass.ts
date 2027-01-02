@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { bagOn, can, canCarry, JOB_NAME, rareName, speciesOf, type Pet } from '../core/wild';
+import { temperOf } from '../core/temper';
 import { animAnimal, dropAnimal, makeAnimal, type Animal } from '../entities/animals';
 import { dress } from '../entities/petgear';
 import { toast } from '../entities/critters';
@@ -41,7 +42,7 @@ export function openPetPass(p: Pet, release: () => void, board: (() => boolean) 
   if (pet) dropAnimal(pet); pet = makeAnimal(p.k, p.c); dress(pet, p.j, bagOn(p) || ''); const box = new THREE.Box3().setFromObject(pet.g), size = box.getSize(new THREE.Vector3());
   high = box.max.y; far = Math.hypot(size.x, size.y, size.z) / 2 / Math.sin(Math.PI / 12); PS.scene.add(pet.g); PS.yaw = .55; PS.drag = null;
   at('ppName').textContent = p.n; at('ppKind').textContent = speciesOf(p.k)!.n; const r = at('ppRare'); r.textContent = rareName(p.r); r.dataset.r = String(p.r);
-  at('ppJob').textContent = JOB_NAME[p.j]; at('ppDoes').textContent = can(p); bagRow(p); at('ppMe').innerHTML = `<img alt="" src="${headPic(game.P.app)}">`;
+  at('ppJob').textContent = JOB_NAME[p.j]; at('ppDoes').textContent = can(p) + ' ' + temperOf(p).says; bagRow(p); at('ppMe').innerHTML = `<img alt="" src="${headPic(game.P.app)}">`;
   at('ppPhoto').prepend(PS.r.domElement); w = 0; openModal('mPetPass'); document.querySelector<HTMLElement>('#mPetPass .card')!.style.minHeight = tall ? tall + 'px' : '';
 }
 /** Each frame it's open. */
