@@ -31,7 +31,7 @@ export function signMesh(it: any){const g=new THREE.Group();g.position.set(it.x,
  const post=mesh(new THREE.BoxGeometry(.14,1.1,.14),tm('#8b5a3c'));post.position.y=.55;g.add(post);
  const wood=tm('#c98d5a'),face=new THREE.MeshToonMaterial({map:signTex(it.text)});
  const board=mesh(new THREE.BoxGeometry(1.1,.66,.1),[wood,wood,wood,wood,face,wood]);board.position.set(0,1.12,.06);board.userData.keep=4;g.add(board);feltify(g);g.userData.face=face;return g}
-export function addSign(it: any,pop?: boolean){const s={...it,sign:true};s.g=signMesh(s);signG.add(s.g);s.col={x:s.x,z:s.z,r:.38};game.colliders.push(s.col);signs.push(s);if(pop)puff(s.x,s.z,'#ffc93c',10);return s}
+export function addSign(it: any,pop?: boolean){const s={...it,sign:true};s.g=signMesh(s);signG.add(s.g);s.col={x:s.x,z:s.z,r:.38,rise:1.45};game.colliders.push(s.col);signs.push(s);if(pop)puff(s.x,s.z,'#ffc93c',10);return s}
 export function dropSign(s: any){signG.remove(s.g);const i=game.colliders.indexOf(s.col);if(i>=0)game.colliders.splice(i,1);signs.splice(signs.indexOf(s),1);puff(s.x,s.z,'#ffffff',10)}
 export function retextSign(s: any,text: any){s.text=text;const f=s.g.userData.face;if(f.map)f.map.dispose();f.map=signTex(text);f.needsUpdate=true}
 export const SIGNS_ON=false;
@@ -40,7 +40,7 @@ export function loadSigns(items: any[] | undefined){clearGroup(signG);signs=[];i
 export function signItems(){return signs.map(s=>({id:s.id,k:'sign',x:s.x,z:s.z,rot:s.rot,text:s.text,by:s.by}))}
 export function persistSigns(){if(NET.on||!game.island)return;game.island.items=signItems();DB.putIsland(game.island)}
 // offline demo saves in this browser
-export function startPlacing(quiet?: boolean){game.placing={x:0,z:0,rot:0,ok:false};hl.visible=true;$('#cancelPlace').textContent='Put sign away';$('#cancelPlace').classList.remove('hide');if(game.me)updatePlacing();if(!quiet)toast(game.touchMode?'Walk to a spot, then tap to put up a sign':'Walk to a spot, then press E to put up a sign')}
+export function startPlacing(quiet?: boolean){game.placing={x:0,z:0,rot:0,ok:false};hl.visible=true;$('#cancelPlace').textContent='Put sign away';$('#cancelPlace').classList.remove('hide');if(game.me)updatePlacing();if(!quiet)toast('Walk to a spot, then tap to put up a sign')}
 export function cancelPlacing(){game.placing=null;hl.visible=false;$('#cancelPlace').classList.add('hide')}
 export function updatePlacing(){const fx=Math.sin(game.me!.yaw),fz=Math.cos(game.me!.yaw),x=Math.round(game.me!.pos.x+fx*2.1),z=Math.round(game.me!.pos.z+fz*2.1);
  const ok=walkable(x,z)&&!onDock(x,z)&&Math.hypot(x,z)<34*shapeF(Math.atan2(z,x))&&!game.colliders.some(c=>!c.sign&&Math.hypot(c.x-x,c.z-z)<(c.r||0)+.55)&&!signs.some(s=>s.x===x&&s.z===z);

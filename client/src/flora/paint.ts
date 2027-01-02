@@ -119,10 +119,10 @@ export function groundChanged(b: Block[]): void { list = b; stale = true; }
 export function groundTick(at: THREE.Vector3): void {
   if (!PAINT || !stale && Math.hypot(at.x - seen.x, at.z - seen.z) < 5) return; const moved = stale; stale = false; seen.copy(at); growFlowers(at); if (!moved) return;
   solidRocks.length = 0; if (AREA.on || !rockG) return; const put = new Map(game.treeEd.add.filter(a => a[2] === 'rock').map(a => [a[0] + ',' + a[1], a]));
-  for (const o of stones) { const k = Math.floor(o.x) + ',' + Math.floor(o.z); o.m.visible = lawnAt(o.x, o.z) > .95 && !blocked(list, o.x, o.z, o.r + .15) && !put.has(k) && !game.treeEd.rm.includes(k); if (o.m.visible) { o.m.position.y = landY(o.x, o.z) + o.r * .16; solidRocks.push({ x: o.x, z: o.z, r: o.r * .85 }); } }
+  for (const o of stones) { const k = Math.floor(o.x) + ',' + Math.floor(o.z); o.m.visible = lawnAt(o.x, o.z) > .95 && !blocked(list, o.x, o.z, o.r + .15) && !put.has(k) && !game.treeEd.rm.includes(k); if (o.m.visible) { o.m.position.y = landY(o.x, o.z) + o.r * .16; solidRocks.push({ x: o.x, z: o.z, r: o.r * .85, top: topOn(o.m) }); } }
   // the ones somebody placed (world/permits.ts): on any dry ground, until something is built over them
   for (const [k, m] of placed) if (!put.has(k)) { rockG.remove(m); placed.delete(k); }
-  for (const [k, [x, z, , rot]] of put) { let m = placed.get(k); if (!m) { m = rockFor(x, z); placed.set(k, m); rockG.add(m); } const px = x + .5, pz = z + .5, r = m.userData.r; m.rotation.y = rot || 0; m.position.set(px, landY(px, pz) + r * .16, pz); m.visible = !blocked(list, px, pz, .05); if (m.visible) solidRocks.push({ x: px, z: pz, r: r * .85, put: true }); }
+  for (const [k, [x, z, , rot]] of put) { let m = placed.get(k); if (!m) { m = rockFor(x, z); placed.set(k, m); rockG.add(m); } const px = x + .5, pz = z + .5, r = m.userData.r; m.rotation.y = rot || 0; m.position.set(px, landY(px, pz) + r * .16, pz); m.visible = !blocked(list, px, pz, .05); if (m.visible) solidRocks.push({ x: px, z: pz, r: r * .85, put: true, top: topOn(m) }); }
 }
 const placed = new Map<string, THREE.Mesh>();
 /** The rock that goes on a square. Its shape and size come from the square, so everyone sees the same one. */
@@ -147,8 +147,10 @@ export function paintGround(seed: number): void {
   stage.scene.add(rockG);
 }
 let rockMat: THREE.MeshLambertMaterial | null = null; const rockGeos: THREE.BufferGeometry[] = [];
-const onTop = new THREE.Raycaster();
+const onTop = new THREE.Raycaster(), over = new V3(), DOWN = new V3(0, -1, 0);
+/** Measures how high a rock is at a spot; null beside it. */
+const topOn = (m: THREE.Mesh) => (x: number, z: number): number | null => { if (Math.hypot(x - m.position.x, z - m.position.z) > m.scale.x * 1.1) return null; m.updateMatrixWorld(); onTop.set(over.set(x, m.position.y + 5, z), DOWN); return onTop.intersectObject(m)[0]?.point.y ?? null; };
 /** How high the top of the mossy rock at a spot is, for an animal to jump up on, or null if there's none. */
 export function rockTop(x: number, z: number): number | null {
-  const m = [...stones.map(q => q.m), ...placed.values()].find(q => q.visible && Math.hypot(q.position.x - x, q.position.z - z) < .01); if (!m) return null; m.updateMatrixWorld(); onTop.set(new V3(x, m.position.y + 5, z), new V3(0, -1, 0)); return onTop.intersectObject(m)[0]?.point.y ?? null;
+  const m = [...stones.map(q => q.m), ...placed.values()].find(q => q.visible && Math.hypot(q.position.x - x, q.position.z - z) < .01); return m ? topOn(m)(x, z) : null;
 }
