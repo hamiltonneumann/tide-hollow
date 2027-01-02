@@ -38,7 +38,8 @@ export interface Boat { id: string; k: BoatKind; s: number; L: Live; hx: number;
   /** Which way it slides over the water, metres a second (drift.ts), and the speed that came to. */ sx: number; sz: number; was: number;
   /** In the air (aground.ts): how high above where it would rest, how fast up, that height where it was last, which way it's going and how fast it spins. */ lift: number; up: number; floor: number; ax: number; az: number; spin: number;
   /** It came down somewhere it can't sail from. */ stuck: boolean; /** The bank it's running along, which way is off it, and until when. */ off: Way | null; offT: number; /** How it lies: bow down, and over to one side. */ dip: number; roll: number;
-  /** in a race: only here for this player, and gone when it's over */ race?: boolean }
+  /** in a race: only here for this player, and gone when it's over */ race?: boolean;
+  /** the islander who has it out for a spin (town/errands.ts): it's back in a moment */ npc?: string }
 export const boats = new Map<string, Boat>();
 const still = () => ({ sx: 0, sz: 0, was: 0, lift: 0, up: 0, floor: 0, ax: 0, az: 0, spin: 0, stuck: false, off: null, offT: 0, dip: 0, roll: 0 });
 /** The boat you're in. */
@@ -92,7 +93,7 @@ export const boatKind = (): string | undefined => mine ? Object.keys(BOATS).find
 /** The nearest boat with room, and how far its side is from you. */
 export function boatNear(): { b: Boat; d: number } | null {
   const m = game.me; if (!m || mine) return null; let best: { b: Boat; d: number } | null = null;
-  for (const b of boats.values()) { if (b.race || b.who.length >= b.k.seats.length) continue; const dx = m.pos.x - b.x, dz = m.pos.z - b.z, c = Math.cos(b.r), n = Math.sin(b.r), u = Math.max(0, Math.abs(dx * n + dz * c) - b.k.len * b.s), v = Math.max(0, Math.abs(dx * c - dz * n) - b.k.wide * b.s), d = Math.hypot(u, v); if (!best || d < best.d) best = { b, d }; }
+  for (const b of boats.values()) { if (b.race || b.npc || b.who.length >= b.k.seats.length) continue; const dx = m.pos.x - b.x, dz = m.pos.z - b.z, c = Math.cos(b.r), n = Math.sin(b.r), u = Math.max(0, Math.abs(dx * n + dz * c) - b.k.len * b.s), v = Math.max(0, Math.abs(dx * c - dz * n) - b.k.wide * b.s), d = Math.hypot(u, v); if (!best || d < best.d) best = { b, d }; }
   return best;
 }
 export function getIn(b: Boat): void {

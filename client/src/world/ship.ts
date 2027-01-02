@@ -19,7 +19,9 @@ import { slimChar } from '../entities/slim';
 import { SKIN, fixApp, wearOutfit } from '../entities/appearance';
 import { puff, splash } from '../entities/critters';
 import { WAKES, wakeAt } from '../render/wakes';
-import { DOCK_L, dockW, onDock } from './terrain';
+import { DOCK_L, dockUV, dockW, groundY, onDock } from './terrain';
+import { wNow } from '../entities/thomas';
+import { work } from '../town/errands';
 import { timeOut, turned, wayOut } from './slip';
 import { toSpawn } from './grid';
 import { MOOR, onDeck, shipY } from './moor';
@@ -48,6 +50,8 @@ export function course(a: Pose, b: Pose): { x: number; z: number }[] {
 
 let ship: THREE.Group | null = null, plank: THREE.Object3D, tickSails: (t: number) => void = () => {};
 export let sam: { c: any; pos: THREE.Vector3; name: string } | null = null;
+/** Off the ship, on the dock or on his way: how far he's come along his way (stroll), his own size, what he bumps people with, and when somebody last wanted him aboard. */
+const out = { on: false, far: 0, side: 0, yaw: 0, size: 1, col: null as any, called: -1e9 };
 /** Where it is just now, and the place it's tied up at (or on its way to, or from). */
 let at: Pose = { x: 0, z: 0, r: 0 }, tied: Pose = at, key = '?', cols: any[] = [];
 /** The leg being sailed: how far along it is, and what happens at the end. */
@@ -58,9 +62,42 @@ function build(): THREE.Group {
   const parts = [...q.children], g = new THREE.Group(), rig = new THREE.Group(), pl = new THREE.Group(); rig.add(...parts.slice(r0, r1)); pl.add(parts[parts.length - 1]);
   plank = slim(pl); MOOR.rig = slim(rig); dressShip(); g.add(slim(q), MOOR.rig, plank); g.scale.setScalar(SIZE); tickSails = t => p.tick?.(g, t);
   const c = slimChar(buildChar({ ...fixApp(wearOutfit({ race: 'human', eyes: 0, mouth: 1, hair: 'crop', hairC: '#f7f1e3', skin: SKIN[2] }, 'pirate')), sword: true, kat: 'cutlass' }, 'Sailor Sam'));
-  c.g.scale.multiplyScalar(1 / SIZE); c.g.position.set(SAM_AT.x, DECK, SAM_AT.z); g.add(c.g); sam = { c, pos: new THREE.Vector3(), name: 'Sailor Sam' };
+  out.size = c.g.scale.x; c.g.scale.multiplyScalar(1 / SIZE); c.g.position.set(SAM_AT.x, DECK, SAM_AT.z); g.add(c.g); sam = { c, pos: new THREE.Vector3(), name: 'Sailor Sam' };
   g.userData.shines = true; scene.add(g); return g;
 }
+/* ---------- Sam's day (hamilton 2027-01-02) ----------
+   With nobody about he walks up and down the dock, and sometimes stops to fish. As soon as someone comes along the dock, or is aboard, he runs
+   back to his place. He can only be talked to there. */
+const AWAY_S0 = 5, STROLL = 1.5, RUN = 7.5;
+/** His way: from his place over the deck, down the gangplank and along the dock towards the beach. */
+function way(): { x: number; z: number }[] { return [spot(SAM_AT.x, SAM_AT.z), spot(0, .5), spot(0, 1.9), dockW(DOCK_L - 3.4, 0), dockW(2.5, 0)]; }
+const long = (w: { x: number; z: number }[]): number => w.slice(1).reduce((s, p, i) => s + Math.hypot(p.x - w[i].x, p.z - w[i].z), 0);
+function along(w: { x: number; z: number }[], far: number): { x: number; z: number; yaw: number } {
+  let i = 1; for (; i < w.length - 1; i++) { const d = Math.hypot(w[i].x - w[i - 1].x, w[i].z - w[i - 1].z); if (far <= d) break; far -= d; }
+  const a = w[i - 1], b = w[i], d = Math.hypot(b.x - a.x, b.z - a.z) || 1, k = Math.min(1, far / d); return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, yaw: Math.atan2(b.x - a.x, b.z - a.z) };
+}
+/** What he'd be doing now, by the shared clock: how far along the last stretch of dock he's headed (0 its sea end, 1 the beach), or fishing. */
+export function samPlan(sec: number): { to: number; fish: boolean } {
+  const n = Math.floor(sec / 75), t = sec - n * 75; if (t < 15) return { to: 1, fish: false }; if (t < 30) return { to: 0, fish: false }; if ((Math.imul(n, 2654435761) >>> 0) % 5 < 3) return { to: .2, fish: t > 33 }; return { to: t < 52 ? 1 : 0, fish: false };
+}
+/** Does anybody want him at his post? */
+function wanted(): boolean {
+  for (const o of [game.me, ...game.bots] as any[]) { if (!o?.pos || o.pos.x > 900 || o.inside) continue; if (shipY(o.pos.x, o.pos.z) !== null) return true; const d = dockUV(o.pos.x, o.pos.z); if (d && d.u > 1 && d.u < DOCK_L + 9 && Math.abs(d.v) < (d.u < DOCK_L - 4 ? 1.7 : 9)) return true; } return false;
+}
+function home(): void { if (!out.on || !sam || !ship) return; out.on = false; out.far = out.side = 0; const g = sam.c.g; g.scale.setScalar(out.size / SIZE); g.position.set(SAM_AT.x, DECK, SAM_AT.z); g.rotation.y = out.yaw - at.r; ship.add(g); }
+/** Sam on his feet off his post. True while he is, and then he's been drawn. */
+function stroll(dt: number): boolean {
+  const s = sam!; if (AREA.on || !game.dock || !moored() || leg || game.mode !== 'play') { home(); return false; }
+  const t = performance.now() / 1000; if (wanted()) out.called = t; const back = t - out.called < AWAY_S0; if (back && !out.on) return false;
+  if (!out.on) { out.on = true; out.far = out.side = 0; out.yaw = s.c.g.rotation.y + at.r; scene.add(s.c.g); s.c.g.scale.setScalar(out.size); }
+  const w = way(), all = long(w), dock = Math.hypot(w[4].x - w[3].x, w[4].z - w[3].z), plan = samPlan(wNow() / 1000), goal = back ? 0 : all - dock * (1 - plan.to), gap = goal - out.far;
+  const fish = !back && plan.fish && Math.abs(gap) < .05, side = fish ? 1 : 0; out.side += Math.max(-dt * 2, Math.min(dt * 2, side - out.side)); const go = Math.sign(gap) * Math.min(Math.abs(gap), (back ? RUN : STROLL) * dt); out.far += go; const moving = Math.abs(gap) > .02;
+  if (back && out.far < .02) { s.pos.set(w[0].x, RIDE + DECK * SIZE, w[0].z); home(); return false; }
+  const p = along(w, out.far); s.pos.set(p.x + game.dock.s * out.side, 0, p.z + game.dock.c * out.side); s.pos.y = groundY(s.pos.x, s.pos.z); const near = samNear();
+  if (fish && out.side > .95) { const q = { id: 'sam', c: s.c, pos: s.pos, yaw: out.yaw, name: s.name }; work(q, 'fish', game.dock.rot, dt, near); out.yaw = q.yaw; } else if (moving) out.yaw = swing(out.yaw, p.yaw + (gap < 0 ? Math.PI : 0), dt * 9);
+  s.c.g.position.copy(s.pos); s.c.g.rotation.y = out.yaw; animChar(s.c, dt, moving, back ? 1.2 : .5); return true;
+}
+const samNear = (): number => sam && game.me ? Math.hypot(sam.pos.x - game.me.pos.x, sam.pos.z - game.me.pos.z) : 99;
 /** From the ship's own measure to the island's. */
 const spot = (x: number, z: number, p = tied): { x: number; z: number } => { const c = Math.cos(p.r), s = Math.sin(p.r); return { x: p.x + (x * c + z * s) * SIZE, z: p.z + (-x * s + z * c) * SIZE }; };
 /** A place on the ship where it's tied up, and the way it points. */
@@ -87,7 +124,7 @@ function ashore(): void {
 function moor(): void {
   castOff(); at = { ...tied }; plank.visible = true; const p = catalogue().pirateship;
   MOOR.decks = [p.deck!].flat().map(d => { const o = spot(d.x || 0, d.z || 0), t = tied.r + (d.r || 0); return { x: o.x, z: o.z, c: Math.cos(t), s: Math.sin(t), hu: d.hu * SIZE, hv: d.hv * SIZE, y0: RIDE + d.y0 * SIZE, y1: RIDE + d.y1 * SIZE }; });
-  cols = [...p.cols!, [SAM_AT.x, SAM_AT.z, .3]].map(([x, z, r]) => ({ ...spot(x, z), r: r * SIZE, cat: true })); game.colliders.push(...cols); // cat: Thomas plans his walks without looking at the ship
+  cols = [...p.cols!, [SAM_AT.x, SAM_AT.z, .3]].map(([x, z, r]) => ({ ...spot(x, z), r: r * SIZE, cat: true })); out.col = cols[cols.length - 1]; game.colliders.push(...cols); // cat: Thomas plans his walks without looking at the ship
 }
 function sail(to: Pose, then: () => void, pts = course(at, to)): void { let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); castOff(); wait = 0; spin = 0; tied = to; leg = { pts, len, went: 0, to, then }; }
 const off = (p: Pose, d: number): Pose => { const l = Math.hypot(p.x, p.z) || 1; return { x: p.x / l * d, z: p.z / l * d, r: p.r }; };
@@ -159,8 +196,8 @@ export function sailIn(play: () => void): boolean {
   return true;
 }
 export const moored = (): boolean => MOOR.decks.length > 0 && !MOOR.away;
-/** How far you are from Sam, if he can be reached. */
-export const samDist = (): number => sam && game.me && moored() ? Math.hypot(sam.pos.x - game.me.pos.x, sam.pos.z - game.me.pos.z) : 99;
+/** How far you are from Sam, if he can be reached: he's at his post. */
+export const samDist = (): number => !out.on && moored() ? samNear() : 99;
 
 /** While it sails, whoever stands on it goes along: they're drawn on its deck, looking ahead. */
 function carry(dt: number): void {
@@ -185,11 +222,11 @@ function sailOn(dt: number): void {
 }
 export function shipTick(dt: number): void {
   dt = filmTick() || dt;
-  if (!ship) return; const show = !!game.island && game.mode !== 'maker' && (!AREA.on || !!AREA.land); ship.visible = show; if (!show) { MOOR.x = 1e6; return; }
+  if (!ship) return; const show = !!game.island && game.mode !== 'maker' && (!AREA.on || !!AREA.land); ship.visible = show; if (!show) { home(); MOOR.x = 1e6; return; }
   if (leg) sailOn(dt); else if (wait > 0 && (wait -= dt) <= 0 && !AREA.on && game.dock) { tied = berth(game.dock); slipIn(AWAY, moor); }
   if (leg) wakeAt(ship, at.x, -.42, at.z, WAKES.ship);
   MOOR.x = at.x; MOOR.z = at.z; const sea = swell += ((leg ? 1 : .35) - swell) * Math.min(1, dt * .8); ship.position.set(at.x, RIDE + Math.sin(game.T * 1.1) * .05 * sea, at.z); ship.rotation.set(Math.sin(game.T * .8) * .02 * sea, at.r, Math.sin(game.T * .6 + 1) * .012 * sea, 'YXZ');
-  tickSails(game.T); carry(dt); if (!sam) return;
+  tickSails(game.T); carry(dt); if (!sam) return; const off = stroll(dt); if (out.col) { const c = off ? sam.pos : spot(SAM_AT.x, SAM_AT.z); out.col.x = c.x; out.col.z = c.z; } if (off) return;
   const p = spot(SAM_AT.x, SAM_AT.z, at); sam.pos.set(p.x, RIDE + DECK * SIZE, p.z); const near = samDist() < 5;
   sam.c.g.rotation.y = swing(sam.c.g.rotation.y, near ? Math.atan2(game.me!.pos.x - p.x, game.me!.pos.z - p.z) - at.r : 0, dt * 5); animChar(sam.c, dt, false, 0);
 }
