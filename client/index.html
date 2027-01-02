@@ -180,7 +180,7 @@ textarea{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background
 .menu .btn small{font-weight:700;opacity:.85;font-size:14px}
 .code{font-size:clamp(30px,calc(var(--gw)*.06),44px);font-weight:800;letter-spacing:.06em;text-align:center;background:#fff;border:3px dashed var(--ink);border-radius:16px;padding:4px;margin:6px 0 10px}
 .invite{background:#fff;border:3px solid var(--ink);border-radius:14px;padding:10px 12px;font-weight:600;margin-bottom:10px;user-select:text;-webkit-user-select:text}
-.row2{display:flex;gap:10px;flex-wrap:wrap}.row2 .btn{flex:1}
+.clash{display:flex;gap:10px}.clash>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:8px 10px}.clash p{margin:0;font-weight:700;line-height:1.3}.clash p span{display:block}.clash .btn{margin-top:auto}.row2{display:flex;gap:10px;flex-wrap:wrap}.row2 .btn{flex:1}
 .log{font-size:13px;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:8px 10px;max-height:calc(var(--gh)*.4);overflow:auto;font-weight:600}
 .log div{padding:3px 0;border-bottom:1px dashed #e2d3bb;overflow-wrap:anywhere}
 .log b{color:var(--teal)}
@@ -684,6 +684,7 @@ html.short .modal .card#rwCard{gap:9px;padding:10px 14px 12px}@media (max-width:
   <div id="tcard" class="card hide">
     <div id="tMe" class="hide">
       <div class="acct"><h3>Hi, <span id="acctName"></span>! <small class="muted" id="gid"></small></h3><button class="link" data-back>Close</button></div>
+      <p class="muted" id="cloudSay" style="margin:4px 0 0"></p>
       <button class="btn sun" id="bMeSet" type="button"><i class="cic" data-pic="settings" aria-hidden="true"></i>Settings</button>
       <button class="btn ghost" id="bOut" type="button">Sign out</button>
     </div>
@@ -731,6 +732,8 @@ html.short .modal .card#rwCard{gap:9px;padding:10px 14px 12px}@media (max-width:
 </div>
 
 
+<div id="mClash" class="modal keep hide"><div class="card"><h2>Which progress do you want?</h2><p class="muted" style="margin:0 0 10px">You've played on this device and on another one. The one you don't pick is set aside, not deleted.</p>
+  <div class="clash"><div><b>On this device</b><p id="clHere"></p><small class="muted">What you have right now</small><button class="btn alt" id="clKeep" type="button">Keep this one</button></div><div><b>Online</b><p id="clThere"></p><small class="muted" id="clWhen"></small><button class="btn" id="clTake" type="button">Use this one</button></div></div><p class="err" id="clErr"></p></div></div>
 <div id="mDel" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2 id="dTitle">Delete island?</h2>
   <div id="dWarn" class="dwarn"><b>This can't be undone.</b> <span id="dWarnName"></span> will be deleted for everyone: every house, and everything built or left there, goes with it. Anyone on the island right now is sent home, and nobody can visit it again, even with the code.</div>
   <p class="muted" id="dTxt" style="margin:6px 0 0"></p><p class="err" id="dErr"></p><div id="dBusy" class="hide" role="status"><span></span><i></i></div>

@@ -28,6 +28,7 @@ import type { Kit } from '../core/types';
 import { titleShown } from '../area/explore';
 import { haptic } from '../ui/tactile';
 import { clearIntro } from './intro';
+import { beforeSignIn, cloudBye, cloudSync } from '../save/cloud';
 
 /* ---------- flow ---------- */
 export function hideGameUI(){cancelPlacing();clearBagDrag();if(typeof tGhost!=='undefined'&&tGhost)tGhost.g.visible=false;$('#bRot').classList.add('hide');closeMap();toggleBag(false);toggleEmotes(false);['#hud','#side','#act','#tools','#eqChip','#clock','#bubble','#chatBar'].forEach(s=>$(s).classList.add('hide'));for(const s of says)s.d.remove();says.length=0;sticks.L=null;$('#stickL').classList.add('hide')}
@@ -45,6 +46,7 @@ export function showTitle(){game.mode='title';clearIntro();titleShown();setTimeo
  closeChart();townUp();
  const inn=signedIn();$('#bMe').classList.toggle('hide',!inn);for(const id of['#bPlay','#bIsles','#bNew','#bJoin'])$(id).classList.toggle('hide',!inn);chart=false;panel(null);
  if(!inn){showAcct();return showCrew()}
+ void cloudSync();
  $('#acctName').textContent=$('#meName').textContent=game.P.username;const face=knownFace(game.P.app);$('#bMe').classList.toggle('noface',!face);if(face)$<HTMLImageElement>('#meFace').src=face;
  const all=DB.islands(),mine=Object.values(all).sort((a,b)=>(b.last||b.created)-(a.last||a.created)).slice(0,4);
  const last=mine[0];$('#bPlay').classList.toggle('hide',!last);$('#bIsles').classList.toggle('hide',!last);$('#title').classList.toggle('has',!!last);/* once you have an island, starting, joining and building live on the chart (hamilton) */if(last){$('#playName').textContent=last.name;$('#playInfo').textContent='Keep playing';$('#bPlay').dataset.code=last.code}
@@ -95,7 +97,7 @@ export function loadGoogle(){if(window.google&&google.accounts&&google.accounts.
  const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=()=>{(loadGoogle as any).busy=false;renderGoogle()};
  sc.onerror=()=>{(loadGoogle as any).busy=false;$('#aErr').textContent='Google sign-in could not load. Check your connection and try again.'};document.head.appendChild(sc)}
 export function renderGoogle(){google.accounts.id.initialize({client_id:NET.gcid,callback:async (r: any)=>{$('#aErr').textContent='Signing in…';
-  try{NET.startSession(await NET.api('/api/auth',{credential:r.credential,epoch:WORLD_EPOCH}));$('#aErr').textContent='';showTitle()}catch(e: any){$('#aErr').textContent='Sign-in did not work: '+e.message}}});
+  try{const d=await NET.api('/api/auth',{credential:r.credential,epoch:WORLD_EPOCH});beforeSignIn();NET.startSession(d);await cloudSync(10000);$('#aErr').textContent='';showTitle()}catch(e: any){$('#aErr').textContent='Sign-in did not work: '+e.message}}});
  $('#gBtn').innerHTML='';google.accounts.id.renderButton($('#gBtn'),{theme:'filled_blue',size:'large',shape:'pill',text:'continue_with',width:260})}
 $('#aName').addEventListener('input',e=>{const v=(e.target as HTMLInputElement).value.replace(/[^\w ]/g,'').slice(0,14);if(v!==(e.target as HTMLInputElement).value)(e.target as HTMLInputElement).value=v});
 $('#aName').addEventListener('keydown',e=>{if(e.key==='Enter')$<HTMLButtonElement>('#bAcct').click()});
@@ -105,7 +107,7 @@ $<HTMLButtonElement>('#bAcct').onclick=async()=>{const u=$<HTMLInputElement>('#a
   game.P.username=u;NET.saveSess();DB.savePlayer(game.P,'account');$('#aName').blur();showTitle()}
  catch(e: any){$('#aErr').textContent='Could not create the account: '+e.message}finally{b.disabled=false}};
 $('#bMeSet').onclick=()=>$('#bSettings').click();/* the same settings as in your passport */
-$('#bOut').onclick=()=>{NET.signOut();showTitle()};
+$('#bOut').onclick=async()=>{const b=$<HTMLButtonElement>('#bOut');b.disabled=true;await cloudBye();b.disabled=false;NET.signOut();showTitle()};
 /* loading an island: one tap only, and the button says Rowing… until you're there (hamilton) */
 export let rowing=false;
 export function rowLock(b: any){rowing=true;b.dataset.txt=b.dataset.txt||b.innerHTML;b.classList.add('rowing');b.innerHTML='<span>Rowing…</span>';$$<HTMLButtonElement>('#recentWrap button,#bGo,#signs button').forEach(x=>x.disabled=true)}

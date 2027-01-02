@@ -17,6 +17,7 @@ import { showTitle } from './flow/flow';
 import { hideLoad } from './ui/loading';
 import { updateIntro } from './flow/intro';
 import { NET } from './net/room';
+import { cloudSync } from './save/cloud';
 import { objTick } from './world/objects';
 import { fireflyTick } from './world/fireflies';
 import { lampTick } from './world/lamplight';
@@ -159,5 +160,5 @@ function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.m
  if(game.mode!=='custom'&&!(view.chart&&game.mode==='title')){R.shadowMap.needsUpdate=fresh;/* always in the menu, where the camera glides close past people and it shows. every frame: at every other one, the shadow of anyone moving drops back and catches up, over and over */const back=clearShot();R.render(scene,cam);back()}/* the creator covers the screen with its own picture */if(game.snapQ){game.snapQ=false;capturePhoto()}sfxFlush()}
 /* ---------- boot ---------- */
 try{const so=screen.orientation as any;so&&so.lock&&so.lock('landscape').catch(()=>{})}catch(e){}
-let booted=false;const boot=async()=>{if(booted)return;booted=true;await NET.init();exploreInit();showTitle();hideLoad();loop()};
+let booted=false;const boot=async()=>{if(booted)return;booted=true;await NET.init();await cloudSync();exploreInit();showTitle();hideLoad();loop()};
 (document.fonts?document.fonts.ready:Promise.resolve()).then(boot);setTimeout(boot,2500);
