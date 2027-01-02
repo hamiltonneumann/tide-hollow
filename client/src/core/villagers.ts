@@ -19,9 +19,14 @@ export const GIFT_ODDS = .02, GIFT_HEARTS = 4;
 /** The jobs a town meeting can give a villager, and the looks their shop can have (the same ones the world maker has). */
 export const TRADES = ['shop', 'cook', 'smith', 'heal', 'merc'] as const;
 export type Trade = typeof TRADES[number];
-/** Jobs in a building the island already has: one villager each, behind the town hall's permit desk or the bank's counter. */
-export const POSTS = ['hall', 'bank'] as const;
+/** Jobs in a building the island already has: one villager each, behind the desk. */
+export const POSTS = ['hall', 'bank', 'shelter', 'museum'] as const;
 export type Post = typeof POSTS[number];
+/** What each post's building is called, and what they do there. All but the town hall are kept with the homes, under the post's own name. */
+export const POST_AT: Record<Post, { n: string; d: string }> = {
+  hall: { n: 'town hall', d: 'Helps with permits at the town hall desk' }, bank: { n: 'bank', d: 'Looks after everyone\'s records at the bank' },
+  shelter: { n: 'animal shelter', d: 'Looks after everyone\'s animals at the shelter' }, museum: { n: 'museum', d: 'Takes in donations at the museum desk' },
+};
 export type Job = Trade | Post;
 /** The job, if it comes with a shop of their own. */
 export const tradeOf = (j: Job | undefined): Trade | null => TRADES.find(t => t === j) || null;
@@ -60,7 +65,7 @@ export interface Villager {
   id: string; name: string; app: any; /** size */ s: number; /** which of PERSON */ pers: string; /** who invited them */ by: string;
   /** hearts, and days since the last present */
   h: number; idle: number;
-  /** the day of their last present (dayOf): one a day counts */
+  /** the day of their last present (dayOf) */
   given?: number;
   /** the day somebody last did them a favor (core/favors.ts): one a day gives a heart */
   fav?: number;
@@ -194,7 +199,7 @@ export const persOf = (id: string): string => { const k = Object.keys(PERSON); r
 export const person = (k: string): Person => PERSON[k] || PERSON.sunny;
 
 /* ---------- at work ---------- */
-export const JOB_NAME: Record<Job, string> = { shop: 'Merchant', cook: 'Cook', smith: 'Blacksmith', heal: 'Healer', merc: 'Mercenary', hall: 'Town clerk', bank: 'Banker' };
+export const JOB_NAME: Record<Job, string> = { shop: 'Merchant', cook: 'Cook', smith: 'Blacksmith', heal: 'Healer', merc: 'Mercenary', hall: 'Town clerk', bank: 'Banker', shelter: 'Animal keeper', museum: 'Curator' };
 /** What they say as you come in, and out on a walk. */
 export const WORK_LINES: Record<Job, { hello: string[]; out: string }> = {
   shop: { hello: ['Welcome in! Have a look around.', 'I buy treasures too, if you\'ve found any.'], out: 'The shop\'s open! Pop in whenever you like.' },
@@ -204,6 +209,8 @@ export const WORK_LINES: Record<Job, { hello: string[]; out: string }> = {
   merc: { hello: ['Looking for someone to watch your back?', 'Trouble out there? I\'m your blade.'], out: 'All quiet on the island. I don\'t mind, for once.' },
   hall: { hello: ['Welcome to the town hall! Need a permit?', 'Permits, plans, paint. I\'ve got the forms right here.'], out: 'If you need a permit, come and find me at the town hall.' },
   bank: { hello: ['Welcome to the bank! Shall we look at your records?', 'Good to see you. Your records are all in order.'], out: 'I counted every coin twice today. All there!' },
+  shelter: { hello: ['Welcome to the shelter! Everyone\'s been fed.', 'Come to see your animals? They\'ve missed you.'], out: 'The animals are all napping, so I came out for a stroll.' },
+  museum: { hello: ['Welcome to the museum! Found anything new for us?', 'Have a look around. Every piece has a story.'], out: 'If you find something rare, bring it to me at the museum.' },
 };
 
 /* ---------- the island's side ---------- */
@@ -228,7 +235,7 @@ export function folkAct(h: FolkHome, m: any, who: Who, rnd: () => number = Math.
   }
   if (!v) return m.op === 'give' ? { me: { t: 'folk_no', why: 'late', id, k: m.k, n: m.n } } : null;
   if (m.op === 'give') {
-    if (v.given === day || !likes(id, String(m.k)) || m.n !== 1) return { me: { t: 'folk_no', why: 'late', id, k: m.k, n: m.n } }; // someone else was quicker: they get their things back
+    if (!likes(id, String(m.k)) || m.n !== 1) return { me: { t: 'folk_no', why: 'late', id, k: m.k, n: m.n } }; // they get their things back. There's no limit to how many they'll take (hamilton 2027-01-02)
     v.top = Math.max(v.top || 0, v.h); v.h = Math.min(HEARTS, v.h + 1); v.top = Math.max(v.top, v.h); v.idle = 0; v.given = day; return { all: { t: 'folk', op: 'gave', id, by: who.pid, k: m.k, n: m.n, folk } };
   }
   if (m.op === 'favor') { // whoever did it has been paid by their own game; the heart comes once a day
@@ -240,7 +247,7 @@ export function folkAct(h: FolkHome, m: any, who: Who, rnd: () => number = Math.
     return rnd() < GIFT_ODDS ? { me: { t: 'folk', op: 'gift', id } } : {};
   }
   if (m.op === 'job') { // given out at a town meeting: a shop's trade, only the one they're good at and once you know what that is, or a post, which anyone can have. The shop they had stays where it is, empty, for the next one with that trade; an empty one for the new trade is theirs at once
-    const post = POSTS.find(t => t === m.job), job = tradeOf(m.job) || post; if (!who.admin || !who.hall || job === v.job || job && !post && (job !== v.sk!.t || !known(v.sk!, v).trade) || post === 'bank' && !h.npc?.bank) return null;
+    const post = POSTS.find(t => t === m.job), job = tradeOf(m.job) || post; if (!who.admin || !who.hall || job === v.job || job && !post && (job !== v.sk!.t || !known(v.sk!, v).trade) || post && post !== 'hall' && !h.npc?.[post]) return null;
     if (post) for (const o of Object.values(folk)) if (o.job === post) delete o.job; // one at a time: whoever had it is free again
     const out = vacate(h, id, tradeOf(v.job)); if (job) v.job = job; else delete v.job; const shop = moveIntoShops(h) || out;
     return { all: { t: 'folk', op: 'job', id, job: job || '', folk }, home: shop };

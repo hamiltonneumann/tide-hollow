@@ -24,11 +24,15 @@ import { dropChar, slimChar } from '../entities/slim';
 import { buildCat, turnTo } from '../entities/thomas';
 import { toast } from '../entities/critters';
 import { sayOver } from '../ui/chat';
-import { groundY, HALLR, ROOM, SHOPR } from '../world/terrain';
+import { groundY, HALLR, MUSR, ROOM, SHOPR } from '../world/terrain';
 import { HALL_DESK } from '../world/rooms';
 import { openTown } from '../world/permits';
 import { deskTick } from '../ui/desk';
 import { BANK_CLERK, bankUI } from '../world/bank';
+import { SHELTER_DESK, shelterSpot } from '../world/shelter';
+import { shelterAct } from '../ui/shelter';
+import { MUSEUM_DESK, museumSpot } from '../world/museumroom';
+import { openDesk } from '../ui/museum';
 import { hasShop, JOB_NAME, POSTS, shopTrade, TRADES, shopKey, shopRank, skillBox, shopLook, tradeOf, WORK_LINES, type Post, type ShopLook, type Trade, type Villager } from '../core/villagers';
 import { NEW_P } from '../core/trade';
 import type { Building } from '../core/types';
@@ -81,18 +85,21 @@ export function homeWork(t: Trade, r = 0): Work {
 }
 let keeper: LiveNpc | null = null;
 export const keeperHere = (): LiveNpc | null => keeper;
+const atDesk = (): boolean => { const p = postHere(), h = p && POST[p].here; return !h || h(); };
 /** Close enough across the counter to do business. */
-export const keeperNear = (): LiveNpc | null => keeper && game.me && !game.me.sit && Math.hypot(keeper.pos.x - game.me.pos.x, keeper.pos.z - game.me.pos.z) < 2.9 ? keeper : null;
+export const keeperNear = (): LiveNpc | null => keeper && game.me && !game.me.sit && atDesk() && Math.hypot(keeper.pos.x - game.me.pos.x, keeper.pos.z - game.me.pos.z) < 2.9 ? keeper : null;
 export function serve(): void { if (!keeper || !game.me) return; game.me.yaw = Math.atan2(keeper.pos.x - game.me.pos.x, keeper.pos.z - game.me.pos.z); const p = postHere(); if (p) POST[p].act(); else openShop(keeper); }
 /** The posts: where the worker stands in their room, what the action button says, and what they do for you. */
-const POST: Record<Post, { at: () => { x: number; z: number; yaw: number }; label: string; act: () => void }> = {
+const POST: Record<Post, { at: () => { x: number; z: number; yaw: number }; label: string; act: () => void; /** you're at the desk, where there's more to do close by */ here?: () => boolean }> = {
   hall: { at: () => ({ x: HALLR.x + HALL_DESK.x, z: HALLR.z + HALL_DESK.z - 1.1, yaw: 0 }), label: 'ask {n} about permits', act: () => openTown() },
   bank: { at: () => ({ x: ROOM.x + BANK_CLERK.x, z: ROOM.z + BANK_CLERK.z, yaw: BANK_CLERK.yaw }), label: 'ask {n} for your records', act: () => bankUI.open() },
+  shelter: { at: () => ({ x: ROOM.x + SHELTER_DESK.x, z: ROOM.z + SHELTER_DESK.z - .95, yaw: 0 }), label: 'ask {n} about your animals', act: () => shelterAct(-1), here: () => shelterSpot() === -1 },
+  museum: { at: () => ({ x: MUSR.x + MUSEUM_DESK.x, z: MUSR.z + MUSEUM_DESK.z - 1, yaw: 0 }), label: 'donate to the museum with {n}', act: () => openDesk(), here: () => museumSpot() === 'desk' },
 };
 /** The post that belongs to the building you're in, if it has one. None during a town meeting: whoever works there has a seat at it. */
-const postHere = (): Post | null => { const h = game.indoor?.h; return !h || game.hall?.phase === 'meet' ? null : h.townhall ? 'hall' : h.npc === 'bank' ? 'bank' : null; };
+const postHere = (): Post | null => { const h = game.indoor?.h; return !h || game.hall?.phase === 'meet' ? null : h.townhall ? 'hall' : POSTS.find(p => p !== 'hall' && p === h.npc) || null; };
 /** Can someone be given this post? Only once its building stands. */
-export const postOpen = (p: Post): boolean => p === 'hall' ? !!game.townhall : !!(game.civic.npc || {}).bank;
+export const postOpen = (p: Post): boolean => p === 'hall' ? !!game.townhall : !!(game.civic.npc || {})[p];
 export const postsOpen = (): Post[] => POSTS.filter(postOpen);
 /** What the action button says at the counter. */
 export const keeperLabel = (): string => { const p = postHere(); return (p ? POST[p].label : 'trade with {n}').replace('{n}', keeper?.d.name || ''); };

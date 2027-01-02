@@ -26,7 +26,7 @@ const ROWS: [number, number][] = [...[-3, -2, -1, 0, 1, 2, 3].map((i): [number, 
 export const WING_MOST = ROWS.length;
 export const museumName = (k: string): string => fishOf(k) ? fishName(k) : findName(k);
 /** The desk in the hall, and the top of a stand. */
-const DESK = { x: 0, z: -1.9 }, TOP = .72, LABEL = { w: .84, h: .32, px: 256, py: 98, cols: 4 };
+export const MUSEUM_DESK = { x: 0, z: -1.9 }, TOP = .72, LABEL = { w: .84, h: .32, px: 256, py: 98, cols: 4 };
 
 interface Stand { k: string; x: number; z: number; i: number; wing: number; /** what's on it */ thing: THREE.Object3D | null; fish: boolean }
 interface Hall { g: THREE.Group; cols: { x: number; z: number; r: number }[]; stands: Stand[]; signs: THREE.CanvasTexture[]; labels: THREE.CanvasTexture[]; shown: string[] }
@@ -77,9 +77,9 @@ function build(): Hall {
   for (const x of WALLS) { const l = WALL_TO - BACK; fPut(g, FB(.2, 2.9, l), CREAM, x, 1.45, BACK + l / 2, { cast: false }); fPut(g, FB(.28, .24, l), WOOD, x, .12, BACK + l / 2, { cast: false }); fPut(g, FB(.3, .1, l + .1), '#ffc93c', x, 2.93, BACK + l / 2, { cast: false }); fPut(g, FC(.2, .22, 3, 14), CREAM, x, 1.5, WALL_TO); fPut(g, FB(.56, .16, .56), '#ffc93c', x, 3.02, WALL_TO); fPut(g, FB(.56, .14, .56), WOOD, x, .07, WALL_TO); for (let z = BACK + .2; z <= WALL_TO; z += .35) solid(x, z, .2); solid(x, WALL_TO, .28); }
   // the hall: a desk, somewhere to sit, and how far along it all is
   floor(0, '#e6d2ae', '#cfae7d'); back(0, FOYER, '#ffc93c'); sign(0, 'The museum', '#4f78c9', EXHIBITS);
-  fPut(g, FB(2.6, .95, .8), '#a8703f', DESK.x, .475, DESK.z); fPut(g, FB(2.8, .1, 1), CREAM, DESK.x, 1, DESK.z); for (const i of [-1, 0, 1]) fPut(g, FB(.72, .6, .04), '#4f78c9', DESK.x + i * .82, .5, DESK.z + .41, { cast: false }); for (const i of [-.9, 0, .9]) solid(DESK.x + i, DESK.z, .5);
+  fPut(g, FB(2.6, .95, .8), '#a8703f', MUSEUM_DESK.x, .475, MUSEUM_DESK.z); fPut(g, FB(2.8, .1, 1), CREAM, MUSEUM_DESK.x, 1, MUSEUM_DESK.z); for (const i of [-1, 0, 1]) fPut(g, FB(.72, .6, .04), '#4f78c9', MUSEUM_DESK.x + i * .82, .5, MUSEUM_DESK.z + .41, { cast: false }); for (const i of [-.9, 0, .9]) solid(MUSEUM_DESK.x + i, MUSEUM_DESK.z, .5);
   const furn = (id: string, x: number, z: number, ry = 0, o: any = {}) => { const p = placeFurn(g, id, x, z, ry, o); if (o.s) { p.obj.scale.setScalar(o.s); for (const c of p.cols) c.r *= o.s; } cols.push(...p.cols); };
-  furn('deskBell', -.9, DESK.z, 0, { y: 1.05 }); furn('paperStack', .6, DESK.z, 0, { y: 1.05 }); furn('roundRug', 0, 1.6, 0, { r: 1.6, c1: '#4f78c9', c2: '#ff9fb2', c3: '#ffc93c' }); furn('bench', -3.3, 0, -Math.PI / 2); furn('bench', 3.3, 0, Math.PI / 2); furn('plant', -3.3, -4.2, 0, { s: .85 }); furn('plant', 3.3, -4.2, 0, { s: .85 });
+  furn('deskBell', -.9, MUSEUM_DESK.z, 0, { y: 1.05 }); furn('paperStack', .6, MUSEUM_DESK.z, 0, { y: 1.05 }); furn('roundRug', 0, 1.6, 0, { r: 1.6, c1: '#4f78c9', c2: '#ff9fb2', c3: '#ffc93c' }); furn('bench', -3.3, 0, -Math.PI / 2); furn('bench', 3.3, 0, Math.PI / 2); furn('plant', -3.3, -4.2, 0, { s: .85 }); furn('plant', 3.3, -4.2, 0, { s: .85 });
   for (const x of [-2.9, 2.9]) furn('pendantLamp', x, -2.6, 0, { y: H, drop: .5 }); /* none over the stands: they'd hang in front of them */ for (const x of [-12, 12]) { const l = new THREE.PointLight(0xffe2b0, .22, 24, 1.2); l.position.set(x, 3, 1.5); g.add(l); }
   // the rooms
   WINGS.forEach((w: Wing, n) => {
@@ -116,7 +116,7 @@ export function openMuseum(h: Building): void {
 export const inMuseum = (): boolean => !!game.indoor && game.indoor.h.npc === 'museum';
 /** What you're standing in front of: the desk, or the stand of one exhibit. */
 export function museumSpot(): 'desk' | string | null {
-  const me = game.me; if (!me || !hall || !inMuseum()) return null; const x = me.pos.x - MUSR.x, z = me.pos.z - MUSR.z; if (Math.abs(x - DESK.x) < 1.7 && z > DESK.z && z < DESK.z + 1.8) return 'desk';
+  const me = game.me; if (!me || !hall || !inMuseum()) return null; const x = me.pos.x - MUSR.x, z = me.pos.z - MUSR.z; if (Math.abs(x - MUSEUM_DESK.x) < 1.7 && z > MUSEUM_DESK.z && z < MUSEUM_DESK.z + 1.8) return 'desk';
   let best: string | null = null, bd = 1.35; for (const s of hall.stands) { const d = Math.hypot(s.x - x, (s.z - z) * (z < s.z ? 1.5 : 1)); if (d < bd) { bd = d; best = s.k; } } return best; // rather the one whose label faces you
 }
 /** Each frame: the fish hang in their water, swaying a little. */

@@ -39,7 +39,7 @@ export function shelterMesh(ghost?: boolean): THREE.Group {
 /** The stalls stand along the back wall. Measured from the middle of the room: the middle of each, and where its fence is. */
 export const STALL = { x: Array.from({ length: BOARD }, (_, i) => (i - (BOARD - 1) / 2) * 2.45), z: -3.65, half: { x: .72, z: .62 }, front: -2.5, /** face to face over the fence: where the animal stands, and where you do */ nose: -3.1, you: -1.88 };
 /** The desk, and where you stand at it. */
-const DESK = { x: -3.2, z: .5 };
+export const SHELTER_DESK = { x: -3.2, z: .5 };
 const paws = (x: CanvasRenderingContext2D, cx: number, cy: number, s: number, c: string, turn = 0) => { x.save(); x.translate(cx, cy); x.rotate(turn); x.fillStyle = c; for (const [a, b, w, h] of PADS) { x.beginPath(); x.ellipse(a * s, -b * s, w * s, h * s, 0, 0, 7); x.fill(); } x.restore(); };
 /** Writes a stall's sign: who lives there, or nobody yet. */
 export function writeSign(t: THREE.CanvasTexture, name: string): void {
@@ -73,7 +73,7 @@ Object.assign(FURN, {
 });
 /** The room's layout, in the same form as the other rooms (NPC_ROOMS in rooms.ts). */
 export const SHELTER_ROOM: any[][] = [
-  ['shelterShell', 0, -5], ...STALL.x.map((x, n) => ['stall', x, STALL.z, 0, { n }]), ['shelterDesk', DESK.x, DESK.z], ['pawRug', .6, 1.1],
+  ['shelterShell', 0, -5], ...STALL.x.map((x, n) => ['stall', x, STALL.z, 0, { n }]), ['shelterDesk', SHELTER_DESK.x, SHELTER_DESK.z], ['pawRug', .6, 1.1],
   ['feedSacks', 4.2, -.6, -.3], ['petBasket', 3.9, 2.2], ['bench', -4.3, 3, -Math.PI / 2], ['plant', 4.3, 4.2, 0, { s: .85 }], ['window', -4.98, .6, Math.PI / 2, { y: 2.05 }], ['window', 4.98, .6, -Math.PI / 2, { y: 2.05 }],
   ['pendantLamp', -1.9, 1.6, 0, { y: 3.1, drop: .6, shade: RED }], ['pendantLamp', 1.9, 1.6, 0, { y: 3.1, drop: .6, shade: RED }],
 ];
@@ -81,6 +81,6 @@ export const inShelter = (): boolean => !!game.indoor && game.indoor.h.npc === '
 /** What you're standing at: a stall, by its number, the desk (-1), or nothing. */
 export function shelterSpot(): number | null {
   if (!inShelter() || !game.me) return null; const x = game.me.pos.x - ROOM.x, z = game.me.pos.z - ROOM.z;
-  if (Math.abs(x - DESK.x) < 1.5 && Math.abs(z - DESK.z - 1.1) < .8) return -1;
+  if (Math.abs(x - SHELTER_DESK.x) < 1.5 && Math.abs(z - SHELTER_DESK.z - 1.1) < .8) return -1;
   if (z > STALL.front + 1.5) return null; const n = STALL.x.findIndex(q => Math.abs(q - x) < 1.225); return n < 0 ? null : n;
 }
