@@ -10,11 +10,13 @@ import { buildChar, animChar, startAct } from './character';
 import { thomasClothes, thomasHat } from './thomaswear';
 import { furTail } from './furtail';
 import { tm, mesh, addOutline, charInk } from '../render/materials';
-import { mulberry, clamp, $, pick, lerp } from '../core/util';
-import { onDock, onRamp, shapeF, dockW, DOCK_L, isSwim } from '../world/terrain';
+import { clamp, $, pick, lerp } from '../core/util';
+import { onDock, onRamp, shapeF, isSwim } from '../world/terrain';
 import { decorRoom, mailbox } from '../world/rooms';
 import { roomPlace } from '../town/village';
-import { atHome } from '../core/villagers';
+import { atHome, outSince } from '../core/villagers';
+import { shopping, spin, walkFor, whereAt, work } from '../town/errands';
+import { chat, dateOf, partWays } from '../town/chums';
 import { NET } from '../net/room';
 import { scene, cam } from '../render/scene';
 import { hallThomas } from '../town/meeting';
@@ -31,7 +33,6 @@ import { sticks } from '../core/input';
 import { save } from '../save/profile';
 import { stopEmote, toggleEmotes } from './emotes';
 import { joinIn } from './joinin';
-import { polar } from '../world/grid';
 import { renderHUD } from '../net/party';
 import { shoreLimit, baseY } from './player';
 import { toggleBag, renderEq, freeSlot, renderBag, spawnDrop } from '../ui/inventory';
@@ -50,30 +51,9 @@ export function buildCat(){
  const tail=new THREE.Group();tail.position.set(0,.36,-.27);c.lower.add(tail);
  TAIL||=furTail({pts:[[0,-.02,.06],[0,0,-.1],[0,.07,-.25],[0,.21,-.35],[0,.37,-.36],[0,.5,-.41]],r:t=>.036+.022*Math.sin(Math.min(1,t*1.25)*Math.PI*.8)-.02*t*t,col:t=>t>.84?'#fff1e0':[.24,.44,.64].some(s=>Math.abs(t-s)<.055)?'#b9601f':'#f4a04f',len:.075,rows:22});const fur=mesh(TAIL.g,tm('#ffffff')),line=mesh(TAIL.ink,charInk,false);fur.userData.ol=line.userData.isOl=true;tail.add(fur,line);
  addOutline(c.rig,charInk);c.tail=tail;c.faceK='n';return slimChar(c)}
-/** A walk round the island from a seed. who: whose home it starts and ends at (Thomas, or a villager). */
-export function catPath(seed: number,who='thomas'){const hm=game.civic.npc&&game.civic.npc[who];const r=mulberry(seed^0x5eed);/* he roams the grass, the beach, the dock and a little way into the shallows */const ok=(x: number,z: number)=>(onDock(x,z)||onRamp(x,z)||Math.hypot(x,z)<Math.min(39.5*shapeF(Math.atan2(z,x)),shoreLimit(x,z)-1.2))&&!game.colliders.some(c=>!c.cat&&c!==mailbox&&c.x<900&&Math.hypot(c.x-x,c.z-z)<(c.r||0)+.9);/* only things every player has (your own mailbox and rooms don't count) */
- const clear=(a: any,b: any)=>{const d=Math.hypot(b.x-a.x,b.z-a.z),n=Math.ceil(d/.5);for(let i=1;i<=n;i++){const t=i/n;if(!ok(a.x+(b.x-a.x)*t,a.z+(b.z-a.z)*t))return false}return true};
- let st=null;for(let k=0;k<200&&!st;k++){const[x,z]=polar(Math.sqrt(r())*18,r()*6.28);if(ok(x,z))st={x,z}}if(!st)st={x:0,z:0};{if(hm){const d={x:hm.x+Math.sin(hm.rot||0)*3.1,z:hm.z+Math.cos(hm.rot||0)*3.1};if(ok(d.x,d.z))st=d}}/* with a home, every loop of his walk starts and ends at his door */
- /* paths players lay (hamilton): the more path the island has, the more of his walks follow it. Sorted, so every player works out the same route */
- const pk=[...game.pathSet].sort(),pw=Math.min(.8,pk.length/50),pc=(k: string)=>{const[x,z]=k.split(',').map(Number);return{x:x+.5,z:z+.5}};
- const onPath=(last: any)=>{const near_=pk.filter(k=>{const c=pc(k);return Math.hypot(c.x-last.x,c.z-last.z)<14});if(near_.length<3)return null;
-  const s0=near_[Math.floor(r()*near_.length)],c0=pc(s0);if(!ok(c0.x,c0.z)||!clear(last,c0))return null;
-  const prev=new Map<string, string|null>([[s0,null]]),q=[s0],far: string[]=[];while(q.length&&prev.size<400){const k=q.shift()!,[x,z]=k.split(',').map(Number);
-   for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const n=(x+a)+','+(z+b);if(!prev.has(n)&&game.pathSet.has(n)){const c=pc(n);if(!ok(c.x,c.z))continue;prev.set(n,k);q.push(n);far.push(n)}}}
-  const cand=far.slice(Math.floor(far.length*.4));if(!cand.length)return null;let k: string|null|undefined=cand[Math.floor(r()*cand.length)];const way: string[]=[];while(k){way.push(k);k=prev.get(k)}way.reverse();
-  const out: {x:number,z:number,go?:boolean}[]=[{...c0,go:true}];for(let i=2;i<way.length-1;i+=2)out.push({...pc(way[i]),go:true});out.push(pc(way[way.length-1]));return out};
- const pts: {x:number,z:number,go?:boolean}[]=[st];for(let i=0;i<30;i++){const last=pts[pts.length-1];let nx=null;
-  if(i%7===3){/* an outing: down to the shore and into the shallows, or along the dock */const toDock=r()<.35,va=(r()-.5)*.8,vb=(r()-.5)*1.4;
-   if(toDock&&game.dock){const a=dockW(-1.6,va),b=dockW(DOCK_L-1.2,vb);if(clear(last,a)){pts.push(a,b,a);continue}}
-   const ang=Math.atan2(last.z,last.x)+(r()-.5)*.6;for(const R of[37.8,36,33.5,31]){const c={x:Math.cos(ang)*R*shapeF(ang),z:Math.sin(ang)*R*shapeF(ang)};if(ok(c.x,c.z)&&clear(last,c)){nx=c;break}}}
-  {if(hm&&i%5===2){const door={x:hm.x+Math.sin(hm.rot||0)*3.1,z:hm.z+Math.cos(hm.rot||0)*3.1};if(ok(door.x,door.z)&&clear(last,door)){pts.push(door);continue}}}/* he pops home now and then */
-  if(pk.length>=3&&r()<pw){const w=onPath(last);if(w){pts.push(...w);continue}}
-  for(let k=0;k<40&&!nx;k++){const a=r()*6.28,d=3+r()*7,c={x:last.x+Math.cos(a)*d,z:last.z+Math.sin(a)*d};if(ok(c.x,c.z)&&Math.hypot(c.x,c.z)<27*shapeF(Math.atan2(c.z,c.x))&&clear(last,c))nx=c}if(!nx)break;pts.push(nx)}/* everyday wandering stays mostly on the grass */
- const route=pts.concat(pts.slice(0,-1).reverse()),legs=[];let t=0;
- for(let i=0;i<route.length-1;i++){const a=route[i],b=route[i+1],w=Math.hypot(b.x-a.x,b.z-a.z)/1.6,rest=b.go?0:1.5+r()*5;legs.push({a,b,t0:t,w,rest});t+=w+rest}
- return{legs,total:t||1,st}}
-// Where Thomas is comes from the island seed and the clock, so every player sees him in the same spot without extra network traffic.
-export function catAt(pa: any,tm: number){let s=((tm%pa.total)+pa.total)%pa.total;for(const L of pa.legs)if(s<L.t0+L.w+L.rest){const u=clamp((s-L.t0)/L.w,0,1);return{x:L.a.x+(L.b.x-L.a.x)*u,z:L.a.z+(L.b.z-L.a.z)*u,yaw:Math.atan2(L.b.x-L.a.x,L.b.z-L.a.z),moving:u<1}}return{x:pa.st.x,z:pa.st.z,yaw:0,moving:false}}
+/** A walk round the island from a seed, and where it has got to: town/errands.ts works both out. who: whose home it starts at (Thomas, or a villager). */
+export const catPath=(seed: number,who='thomas')=>walkFor(seed,who);
+export const catAt=(pa: any,tm: number)=>whereAt(pa,tm);
 /* Thomas in the same spot for everyone (hamilton): his route comes from the island and the clock, so phones must agree on both.
    The clock: the server's time from welcome (NET.skew). The island: whenever anything he walks around changes, every phone re-plans after the same pause */
 export const wNow=()=>Date.now()+(NET.skew||0);
@@ -110,7 +90,12 @@ function thomasIn(th: ThomasState,dt: number): {moving:boolean}|null{const h=(ga
   if(th.sit){if(!th.c.emote||th.c.emote.k!=='sit')th.c.emote={k:'sit',t:0,seat:th.sit.y}}else if(game.me)th.yaw=turnTo(th.yaw,Math.atan2(game.me.pos.x-th.pos.x,game.me.pos.z-th.pos.z),dt*6);joinIn('thomas',th.c,th.pos,!!th.sit);return{moving:false}}
  if(!th.in){const d=Math.hypot(door!.x-th.pos.x,door!.z-th.pos.z);th.lagT=(th.lagT||0)+dt;if(d>.7&&th.lagT<25&&th.pos.x<900){th.c.emote=null;catStep(th,door!.x,door!.z,1.9,dt);th.yaw=turnTo(th.yaw,Math.atan2(door!.x-th.pos.x,door!.z-th.pos.z),dt*8);return{moving:true}}th.in=true;th.lagT=0}
  inFor=null;th.sit=null;th.c.emote=null;th.c.g.visible=false;th.pos.set(2000,0,2000);return{moving:false}}
-export function updateThomas(dt: number){const th=game.thomas;if(!th)return;if(game.hall&&game.hall.phase==='meet'&&hallThomas(th,dt))return;const s=catAt(th.path,wNow()/1000);let moving=false,spd=.5,hm: {moving:boolean}|null=null;
+export function updateThomas(dt: number){const th=game.thomas;if(!th)return;if(game.hall&&game.hall.phase==='meet'&&hallThomas(th,dt)){partWays(th.c);return}const now=wNow()/1000;
+ if(!th.in&&(game.civic.npc||{}).thomas&&game.island&&th.path.from!==outSince('thomas',now))th.path=catPath(game.island.seed);/* out of his door again: a new walk */
+ const far_=game.me&&!game.indoor?Math.hypot(game.me.pos.x-th.pos.x,game.me.pos.z-th.pos.z):99,needed=game.mode==='play'&&(!game.P.gotKit||mayorNeedsTH()||mayorNeedsDock()||mayorNeedsHouse()||mayorSuit());/* a new mayor has to be able to find him */
+ const s=catAt(th.path,now-(th.off||0)),him=Object.assign(th,{id:'thomas',name:'Thomas'});let held=true,out=false,date: ReturnType<typeof dateOf>=null,moving=false,spd=.5,hm: {moving:boolean}|null=null;
+ if(!needed&&!(th.talk>0)&&!th.fol&&!th.in&&(th.sea||Math.hypot(s.x-th.pos.x,s.z-th.pos.z)<.7&&!atHome('thomas',now))&&spin(him,s,dt,far_)){/* out in a boat */th.sea=true;th.flee=0;th.mim=false;th.col!.x=th.pos.x;th.col!.z=th.pos.z;th.c.tail.rotation.y=Math.sin(game.T*2.6)*.4;if(th.c.tag)th.c.tag.visible=true;updateThBub();return}
+ if(th.sea){th.sea=false;th.pos.x=s.x;th.pos.z=s.z;th.by=undefined;th.c.g.visible=true}
  const thr=threatOf(th);th.scaredOf=thr;if(thr&&thr===game.me)th.chasedMe=Date.now();
  if(thr){th.fol=null;// run away, fast
   if(th.talk>0){th.talk=0;th.pages=null;$('#bubble').classList.add('hide')}th.c.emote=null;th.mim=false;th.flee=1.5;
@@ -119,7 +104,7 @@ export function updateThomas(dt: number){const th=game.thomas;if(!th)return;if(g
   // and he lets you know what he thinks of it
   th.yell=(th.yell||0)-dt;if(th.yell<=0){th.yell=1.5+Math.random()*1.3;let l;do l=YELLS[Math.floor(Math.random()*YELLS.length)];while(l===th.lastYell&&YELLS.length>1);th.lastYell=l;sayOver(th,l);const sy=says[says.length-1];if(sy&&sy.who===th)sy.life=1.6}
   catStep(th,th.pos.x+ax*3,th.pos.z+az*3,8.6,dt);th.yaw=turnTo(th.yaw,Math.atan2(ax,az),dt*14);moving=true;spd=1.5}
- else if((hm=thomasIn(th,dt))){moving=hm.moving}
+ else if((hm=thomasIn(th,dt))){moving=hm.moving;th.off=0}
  else if(th.fol&&followStep(th,dt)){th.yell=0;moving=th.folMv!;spd=th.folSp!}
  else{th.yell=0;
  if(th.flee>0){th.flee-=dt;if(th.flee>0&&game.me)th.yaw=turnTo(th.yaw,Math.atan2(game.me.pos.x-th.pos.x,game.me.pos.z-th.pos.z),dt*6)}// catches his breath, watching you
@@ -135,13 +120,17 @@ export function updateThomas(dt: number){const th=game.thomas;if(!th)return;if(g
  else if(th.talk>0){th.talk-=dt;if((th.pages&&th.pages.length)||th.sticky)th.talk=Math.max(th.talk,1.2);/* tutorials and missions wait for you: action or walking away ends them */th.yaw=turnTo(th.yaw,th.talkYaw,dt*8);if(th.talk<=0)$('#bubble').classList.add('hide')}
  else if(th.listen!>0){th.listen!-=dt;const q=th.listenTo;if(q&&q.pos)th.yaw=turnTo(th.yaw,Math.atan2(q.pos.x-th.pos.x,q.pos.z-th.pos.z),dt*6)}/* stops and looks at whoever is talking to him */
  else if(photog(th)){const q=photog(th),lx=q===game.me?cam.position.x:q!.pos.x,lz=q===game.me?cam.position.z:q!.pos.z;th.yaw=turnTo(th.yaw,Math.atan2(lx-th.pos.x,lz-th.pos.z),dt*6)}// stops and looks into the lens
+ else if(!needed&&s.act&&Math.hypot(s.x-th.pos.x,s.z-th.pos.z)<.7){held=false;const e=s.act;if(e.k==='shop')out=shopping(him,s,far_);else if(e.k!=='boat'||s.t<s.rest-9)work(him,e.k==='garden'?e.k:'fish',e.face,dt,far_)}/* gardening, fishing, or in a shop */
+ else if(!needed&&(date=dateOf('thomas',now,th.pos))){const dx=date.x-th.pos.x,dz=date.z-th.pos.z,d=Math.hypot(dx,dz);if(d>.3&&!th.c.emote){catStep(th,date.x,date.z,2.4,dt);th.yaw=turnTo(th.yaw,Math.atan2(dx,dz),dt*8);moving=true;spd=.6}else{th.yaw=turnTo(th.yaw,date.yaw,dt*7);chat(him,date,now,far_)}}/* a friend to say hello to */
  else if(nearTh(th)){const q=th.nearQ;th.yaw=turnTo(th.yaw,Math.atan2(q.pos.x-th.pos.x,q.pos.z-th.pos.z),dt*6)}/* someone came close: he stops and looks at them until they leave */
- else{const dx=s.x-th.pos.x,dz=s.z-th.pos.z,d=Math.hypot(dx,dz);
+ else{held=false;const dx=s.x-th.pos.x,dz=s.z-th.pos.z,d=Math.hypot(dx,dz);
   // follow his route smoothly; if he fell behind (after a chat, an emote or a scare) he trots to catch up instead of jumping
   const blocked=game.me&&game.mode==='play'&&Math.hypot(game.me.pos.x-th.pos.x,game.me.pos.z-th.pos.z)<.95&&((game.me.pos.x-th.pos.x)*dx+(game.me.pos.z-th.pos.z)*dz)>0;// you're in his way: he waits
   th.lagT=d>1.5?(th.lagT||0)+dt:0;if(d>14||th.lagT>8){th.pos.x=s.x;th.pos.z=s.z;th.lagT=0;th.by=undefined}/* fell well behind (stuck on a building, a long chat): he pops back onto his route, so every player sees him in the same spot */else if(!blocked&&d>.01){const sp=d>1.5?3.4:Math.max(1.7,d*4);catStep(th,s.x,s.z,sp,dt);spd=d>1.5?.9:.5}
   moving=!blocked&&(d>.08||s.moving);if(d>.15&&!blocked)th.yaw=turnTo(th.yaw,Math.atan2(dx,dz),dt*8);else if(!blocked&&s.moving)th.yaw=turnTo(th.yaw,s.yaw,dt*8)}}
- th.c.swim=isSwim(th.pos.x,th.pos.z);th.c.swimMove=moving;th.pos.y=baseY(th,dt);th.c.g.position.copy(th.pos);th.c.g.rotation.y=th.yaw;th.col!.x=th.pos.x;th.col!.z=th.pos.z;
+ if(!date)partWays(th.c);if(!hm)th.off=held?(th.off||0)+dt:Math.max(0,(th.off||0)-dt*.7);if(th.off!>90)th.off=0;/* kept a while, he picks up his walk where he left it and makes up the time */
+ if(!hm)th.c.g.visible=!out;
+ th.c.swim=isSwim(th.pos.x,th.pos.z);th.c.swimMove=moving;th.pos.y=baseY(th,dt);th.c.g.position.copy(th.pos);th.c.g.rotation.y=th.yaw;th.col!.x=out?2e3:th.pos.x;th.col!.z=th.pos.z;
  animChar(th.c,dt,moving,spd);if(thr){const A=th.c.arms,w=Math.sin(game.T*19);A[0].rotation.z=-2.5+w*.55;A[1].rotation.z=2.5+w*.55;A[0].rotation.x=A[1].rotation.x=Math.sin(game.T*11)*.3}/* arms flailing as he runs */if(th.talk>0){const k=Math.min(1,th.talk,TALK-th.talk);th.c.head.rotation.x=(Math.sin(game.T*6)*.035+.03)*k;th.c.head.rotation.z+=Math.sin(game.T*3)*.015*k/* a gentle nod, not a sway */}else th.c.head.rotation.x=0;th.c.tail.rotation.y=Math.sin(game.T*(thr?9:2.6))*.4;th.c.tail.rotation.x=(thr?-.9:-.15)+Math.sin(game.T*1.7)*.12;
  {const tk=th.talk>0;if(th.c.tag)th.c.tag.visible=!tk;if(game.me&&game.me.c.tag&&game.P.username)game.me.c.tag.visible=!tk}// name tags step aside for the close-up
  updateThBub();if(th.talk>0){closeUp(th,{face:th.sit?th.yaw:undefined,end:th.sticky?undefined:()=>{th.talk=0;th.pages=null;$('#bubble').classList.add('hide')}})}}

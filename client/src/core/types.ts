@@ -307,6 +307,9 @@ export interface ThomasState {
   folMv?: boolean;
   folSp?: number;
   lagT?: number;
+  /** Seconds he's behind on his walk, and out in a boat. */
+  off?: number;
+  sea?: boolean;
   chasedMe?: number;
   scaredOf?: any;
   nearQ?: any;

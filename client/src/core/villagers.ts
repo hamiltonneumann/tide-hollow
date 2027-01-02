@@ -54,6 +54,11 @@ export function mayBuild(folk: Folk | undefined, key: string, npc?: Record<strin
 export const HOME_FOR = 300, HOME_ODDS = .3;
 /** Is someone with a house in it just now? Worked out from the shared clock, so everybody finds them in the same place. */
 export function atHome(id: string, sec: number): boolean { const off = num('h' + id) % HOME_FOR; return num(id + '@' + Math.floor((sec + off) / HOME_FOR)) % 1000 < HOME_ODDS * 1000; }
+/** When they last came out of the door, or if they're in, when they might next: on the hour of their own clock (HOME_FOR), the same for everybody. */
+export function outSince(id: string, sec: number): number {
+  const off = num('h' + id) % HOME_FOR; let n = Math.floor((sec + off) / HOME_FOR); const start = () => n * HOME_FOR - off;
+  if (atHome(id, sec)) { n++; return start(); } for (let i = 0; i < 60 && !atHome(id, start() - 1); i++) n--; return start();
+}
 
 export interface Want { k: string; n: number }
 export interface Villager {
