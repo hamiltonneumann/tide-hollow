@@ -20,20 +20,20 @@ import { NET } from '../net/room';
 import { sfx, rr } from '../audio/sound';
 import { floatAt, toast, splash } from './critters';
 import { LEAP, catchTick, gotIt, holdUp, showing, startCatch, tapCatch } from './catch';
-import type { Prize } from './catch';
+import type { Ask, Prize } from './catch';
 import { feast, healMe, hpFull } from './combat';
 import { stopEmote } from './emotes';
 import { renderBag } from '../ui/inventory';
 import { cardMenu, hue, openCards, says } from '../ui/cards';
 import { RODS } from '../core/bankrewards';
-import { BASKET, CATCHES, FISH, RARE, countOf, fishFood, fishIcon, fishName, fishOf, pickFish, poleOf, deepness, LINE, waterName, type Fish } from '../core/fish';
+import { BASKET, CATCHES, FISH, FISH_BY, RARE, countOf, fishFood, fishIcon, fishName, fishOf, pickFish, poleOf, deepness, LINE, waterName, type Fish } from '../core/fish';
 import { CROPS } from '../core/farm';
 import { MEALS } from '../core/meals';
 import type { Char } from '../core/types';
 import { boatLuck } from '../core/boatshop';
 import { boatKind } from '../area/boats';
 import { oddMesh } from './oddfish';
-import { contestCatch } from '../world/visits';
+import { contestAsk, contestKeep, contestPal } from '../world/visits';
 
 const V = new THREE.Vector3(), W = new THREE.Vector3();
 const basket = (): Record<string, number> => (game.P.fish ||= {});
@@ -96,7 +96,7 @@ function lineTick(l: Line, dt: number): void {
   for (let i = 0; i < 13; i++) { const k = i / 12; p.setXYZ(i, a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k - Math.sin(k * Math.PI) * sag, a.z + (b.z - a.z) * k); } p.needsUpdate = true;
 }
 /** Fish (and keys) on their way into someone's hands. */
-interface Leap { g: THREE.Group; c: () => Char; f: Prize; from: THREE.Vector3; t: number }
+interface Leap { g: THREE.Group; c: () => Char; f: Prize; from: THREE.Vector3; t: number; /** on its way back into the water there, instead */ to?: THREE.Vector3 }
 const leaps: Leap[] = [];
 function leap(f: Fish, c: () => Char, x: number, y: number, z: number): void { const g = fishMesh(f); g.scale.setScalar(1.6); addOutline(g); toss(f, g, c, x, y, z); splash(x, z, 14); }
 /** Sends something flying from there into someone's hands. */
@@ -140,8 +140,15 @@ export function fishAct(): void {
 }
 function snapped(why: string): void { stopFishing(); sfx('whack', .5, 1.9); toast(why); }
 function land(f: Fish): void {
-  const l = lines.get('me')!; leap(f, () => game.me!.c, l.x, l.y, l.z); addFish('f:' + f.k); if (!f.junk) { tally('fish'); earnXP(XP_FISH[f.rar]); contestCatch('', f); } NET.fx(13, 10 + CATCHES.indexOf(f)); stopFishing(false); sfx('step_water', 1, 1.2); startCatch(f);
+  const l = lines.get('me')!; leap(f, () => game.me!.c, l.x, l.y, l.z); addFish('f:' + f.k); if (!f.junk) { tally('fish'); earnXP(XP_FISH[f.rar]); } NET.fx(13, 10 + CATCHES.indexOf(f)); stopFishing(false); sfx('step_water', 1, 1.2); startCatch(f, f.junk ? undefined : ask(f, new THREE.Vector3(l.x, l.y, l.z)));
 }
+/** In a fishing contest you say which fish count (world/visits.ts). at: the water it came from, and goes back to. */
+function ask(f: Fish, at: THREE.Vector3): Ask | undefined {
+  const q = contestAsk(f); if (!q) return; const back = (k: string) => { if (!takeFish('f:' + k)) return; const g = fishMesh(FISH_BY[k]), p = game.me!.pos; g.scale.setScalar(1.6); addOutline(g); scene.add(g); leaps.push({ g, c: () => game.me!.c, f: FISH_BY[k], from: new THREE.Vector3(p.x, p.y + 1.1, p.z), t: 0, to: at }); };
+  return { ...q, done: (keep, chose) => { if (!keep) { back(f.k); if (!chose) toast(`You let the ${f.n.toLowerCase()} go`); return; } const out = contestKeep(f); NET.fx(13, KEPT + CATCHES.indexOf(f)); if (out) back(out); if (!chose) toast(`You kept the ${f.n.toLowerCase()}`); } };
+}
+/** What friends are told when a fish is kept for the contest: this much on top of its place in CATCHES. Below KEY_FX (entities/keyget.ts). */
+const KEPT = 100;
 let ring: HTMLElement | null = null;
 /** The "!" over the float when something bites, and how close the fish is to being yours. */
 function show(): void {
@@ -152,7 +159,7 @@ function show(): void {
 }
 export function fishTick(dt: number): void {
   for (const [id, l] of lines) { if (id !== 'me' && !id.startsWith('npc:') && !game.bots.some(b => b.id === id && poleOf(b.c.heldK))) { dropLine(id); continue; } lineTick(l, dt); }
-  for (let i = leaps.length - 1; i >= 0; i--) { const q = leaps[i]; q.t += dt; const u = Math.min(1, q.t / LEAP), h = q.c().g.position; q.g.position.set(q.from.x + (h.x - q.from.x) * u, q.from.y + (h.y + 1.1 - q.from.y) * u + Math.sin(u * Math.PI) * 1.8, q.from.z + (h.z - q.from.z) * u); q.g.rotation.set(q.t * 9, q.t * 5, 0); if (u >= 1) { scene.remove(q.g); leaps.splice(i, 1); const c = q.c(); if (c !== game.me?.c) holdUp(c, q.f, q.g); else if (view.show) { holdUp(c, q.f, q.g); gotIt(q.f); } } }
+  for (let i = leaps.length - 1; i >= 0; i--) { const q = leaps[i]; q.t += dt; const u = Math.min(1, q.t / LEAP); if (q.to) { q.g.position.lerpVectors(q.from, q.to, u); q.g.position.y += Math.sin(u * Math.PI) * 1.8; q.g.rotation.set(q.t * 9, q.t * 5, 0); if (u >= 1) { scene.remove(q.g); leaps.splice(i, 1); splash(q.to.x, q.to.z, 12); sfx('step_water', .8, 1.2); } continue; } const h = q.c().g.position; q.g.position.set(q.from.x + (h.x - q.from.x) * u, q.from.y + (h.y + 1.1 - q.from.y) * u + Math.sin(u * Math.PI) * 1.8, q.from.z + (h.z - q.from.z) * u); q.g.rotation.set(q.t * 9, q.t * 5, 0); if (u >= 1) { scene.remove(q.g); leaps.splice(i, 1); const c = q.c(); if (c !== game.me?.c) holdUp(c, q.f, q.g); else if (view.show) { holdUp(c, q.f, q.g); gotIt(q.f); } } }
   catchTick(dt); const m = game.me, l = lines.get('me'); if (!cast) return;
   if (!m || !l || game.mode !== 'play' || game.P.eq !== cast.pole || game.indoor) { stopFishing(); return; }
   if (m.c.swim) { snapped('Getting in the water broke your line'); return; }
@@ -171,10 +178,11 @@ export function fishTick(dt: number): void {
   }
   show();
 }
-/** A friend cast (1), stopped (0) or caught something (10 and up). */
+/** A friend cast (1), stopped (0), caught something (10 and up) or kept it for the contest (KEPT and up). */
 export function netFish(b: any, a: number): void {
+  if (a >= KEPT) { const f = CATCHES[a - KEPT]; if (f) contestPal(b.id, f); return; }
   if (a === 1) { const w = farWater(b.pos, b.tyaw) || { x: b.pos.x + Math.sin(b.tyaw) * 5, z: b.pos.z + Math.cos(b.tyaw) * 5 }; throwLine(b.id, () => b.c, w.x, surface(w.x, w.z), w.z); return; }
-  const l = lines.get(b.id), f = CATCHES[a - 10]; if (f) contestCatch(b.id, f); if (l && f) leap(f, () => b.c, l.x, l.y, l.z); dropLine(b.id);
+  const l = lines.get(b.id), f = CATCHES[a - 10]; if (l && f) leap(f, () => b.c, l.x, l.y, l.z); dropLine(b.id);
 }
 
 /* ---------- the basket (cooking is entities/campfire.ts) ---------- */
@@ -197,4 +205,4 @@ function draw(): HTMLElement {
 }
 export const isFish = (ware: string): boolean => !!fishOf(ware);
 /** For the browser tests: pulls one of these out of the water, or opens the basket. */
-if (location.search.includes('debug')) (window as any).thCatch = (k: string) => { if (!k) { openBasket(); return; } const f = CATCHES.find(q => q.k === k)!, m = game.me!; leap(f, () => game.me!.c, m.pos.x + Math.sin(m.yaw) * 5, -.4, m.pos.z + Math.cos(m.yaw) * 5); startCatch(f); };
+if (location.search.includes('debug')) (window as any).thCatch = (k: string) => { if (!k) { openBasket(); return; } const f = CATCHES.find(q => q.k === k)!, m = game.me!; leap(f, () => game.me!.c, m.pos.x + Math.sin(m.yaw) * 5, -.4, m.pos.z + Math.cos(m.yaw) * 5); startCatch(f, f.junk ? undefined : ask(f, new THREE.Vector3(m.pos.x + Math.sin(m.yaw) * 5, -.4, m.pos.z + Math.cos(m.yaw) * 5))); };
