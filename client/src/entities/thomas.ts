@@ -1,4 +1,5 @@
 /* Thomas, the island cat (phase 2 split from main.ts, code moved verbatim). */
+import { addTool, isTool } from '../core/tools';
 import { restNow } from '../core/rest';
 import { dropChar, slimChar } from './slim';
 import * as THREE from 'three';
@@ -181,7 +182,7 @@ export function thHL(text: string){const f=document.createDocumentFragment(),rx=
  const re=new RegExp('(^|[^\\w])('+all.map(rx).join('|')+')(?![\\w])','gi'),low=names.map(n=>n.toLowerCase());let last=0,m;text=String(text);
  while((m=re.exec(text))){const st=m.index+m[1].length;f.append(text.slice(last,st));const e=document.createElement('span');e.className=low.includes(m[2].toLowerCase())?'hlN':'hlP';e.textContent=m[2];f.append(e);last=st+m[2].length}
  f.append(text.slice(last));return f}
-export function sayPages(list: any[]){const pg=list[0],o=typeof pg==='string'?{t:pg}:pg;sayThomas(o.t);thFace(o.face||'n');if(o.give)giveThomas(o.give);if(o.fly)giveFly(o.fly);if(o.then)o.then();game.thomas!.sticky=true;game.thomas!.pages=list.slice(1);$('#bubble').classList.toggle('more',game.thomas!.pages!.length>0)}
+export function sayPages(list: any[]){const pg=list[0],o=typeof pg==='string'?{t:pg}:pg;sayThomas(o.t);thFace(o.face||'n');if(o.give){const t=o.give.filter(isTool);for(const k of t)addTool(game.P,k);/* no place needed */giveThomas(o.give.filter((k: any)=>!isTool(k)));if(t.length)giveFly(t)}if(o.fly)giveFly(o.fly);if(o.then)o.then();game.thomas!.sticky=true;game.thomas!.pages=list.slice(1);$('#bubble').classList.toggle('more',game.thomas!.pages!.length>0)}
 /* a new mayor's first jobs (hamilton 2026-12-24): the town hall, then anything at all from its building permits, then the dock, which lets the pirate ship land */
 let lessonOn='';/* the island where he has already explained permits, so his thought bubble rests until there's something new */
 const hallPages=(first: string)=>[{t:first,face:'wow'},{t:'Here it is, in your pockets. Hold it and pick a nice open spot: it\'s big, so give it plenty of room.',fly:['townhall'],then:()=>srv({t:'thomas_th'}),face:'happy'},{t:'Move it around until its outline is black, not red. Then build it, and come and see me!',face:'wink'}];

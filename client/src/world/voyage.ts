@@ -15,7 +15,8 @@ import { ICON, PADLOCK, WORLD_ICON } from '../ui/icons';
 import { worldOpen } from '../core/worldlocks';
 import { shownLv } from '../save/profile';
 import { answerRow, answers } from '../ui/answers';
-import { boatsForSale, boatyardTick, openBoatyard } from '../ui/boatyard';
+import { standDots } from './boatstand';
+import { boatyardTick } from '../ui/boatyard';
 import { toast, V } from '../entities/critters';
 import { sfx } from '../audio/sound';
 import { onDeck } from './moor';
@@ -57,8 +58,7 @@ const lv = (): number => shownLv(game.P.level);
 /** Every world but the one you're in, the ones you're not ready for with a padlock (core/worldlocks.ts). Out in a world, your own island comes first. */
 function showPlaces(): void {
   stay.ariaLabel = AREA.on ? 'Stay here' : 'Not now'; const home = AREA.on ? answerRow({ icon: ICON.house, title: game.island?.name || 'Your island', sub: 'Sail home. You keep all you\'ve found.', color: 'sun', cls: 'home', attrs: 'data-sail=""' }) : '';
-  const yard = !AREA.on && boatsForSale() ? answerRow({ icon: ICON.o_motorboat, title: 'Buy a boat', sub: 'Sail and fish round your own island', color: 'sun', attrs: 'data-yard' }) : '';
-  const html = yard + home + places().filter(a => !AREA.on || a.id !== AREA.id).map((a, i) => worldOpen(a, lv()) ? answerRow({ icon: picture(a), title: a.name, sub: a.blurb, color: COLORS[i % COLORS.length], attrs: `data-sail="${esc(a.id)}"` })
+  const html = home + places().filter(a => !AREA.on || a.id !== AREA.id).map((a, i) => worldOpen(a, lv()) ? answerRow({ icon: picture(a), title: a.name, sub: a.blurb, color: COLORS[i % COLORS.length], attrs: `data-sail="${esc(a.id)}"` })
     : answerRow({ icon: shutPicture(a), title: a.name, sub: `Unlocks at level ${a.lv}`, cls: 'shut', attrs: `data-shut="${esc(a.id)}" aria-label="${esc(a.name)}, locked until level ${a.lv}"` })).join('') || '<p>No places on my map yet. Check back soon!</p>';
   if (html !== listed) list.innerHTML = listed = html; // the same again leaves it scrolled where it is
 }
@@ -81,7 +81,6 @@ export function samTarget(): AreaTarget | null {
 }
 list.addEventListener('click', e => {
   const no = (e.target as Element).closest<HTMLElement>('[data-shut]'), shut = no && places().find(a => a.id === no.dataset.shut); if (shut) { if (!tooSoon()) ask(`${shut.name} is too dangerous for you yet. Come back at level ${shut.lv}!`); return; }
-  if ((e.target as Element).closest('[data-yard]')) { if (!tooSoon()) { hush(); openBoatyard(); } return; }
   const b = (e.target as Element).closest<HTMLElement>('[data-sail]'); if (!b || tooSoon()) return; hush(); if (!b.dataset.sail) sailHome(); else NET.send({ t: 'sail', op: 'call', area: b.dataset.sail });
 });
 stay.onclick = () => { if (!tooSoon()) hush(); };
@@ -109,5 +108,5 @@ function dots(): void {
 }
 export function voyageTick(dt: number): void {
   if (!AREA.test && game.island && game.mode !== 'title' && NET.on) { const on = moored() && aboard(); if (on !== told) { told = on; NET.send({ t: 'sail', op: 'aboard', on }); } }
-  duelTick(dt); samTalkTick(); notice(); dots(); boatyardTick();
+  duelTick(dt); samTalkTick(); notice(); dots(); standDots(); boatyardTick();
 }

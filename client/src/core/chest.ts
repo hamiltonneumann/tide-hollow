@@ -1,9 +1,10 @@
 // The chest in your own house (hamilton 2026-12-28): twelve places for things you'd rather not carry. It's one chest,
 // in your house on whichever island, and being knocked out never touches it. When the kits of all islands became one (core/onekit.ts)
 // it could get more than twelve things: those stay, in extra places that go as they're emptied. Plain rules, shared with the tests; the window and the chest you walk up to are in ui/chest.ts.
+import { ARROWS } from './arrows';
 import { isRune, type Rune } from './runes';
 export const CHEST = 12;
-/** One thing in the chest. A weapon brings its wear (u, 0 to 100 used) and its upgrades (lv) and its rune (rn); fruit is a stack (n). */
+/** One thing in the chest. A weapon brings its wear (u, 0 to 100 used) and its upgrades (lv) and its rune (rn); fruit is a stack (n), and so are packs of arrows (u: how many are gone from the open one). */
 export interface Stored { k: string; u?: number; lv?: number; rn?: Rune; n?: number }
 export type Chest = (Stored | null)[];
 
@@ -14,7 +15,7 @@ export function tidyChest(v: unknown, real: (k: string) => boolean): Chest {
   const read = (s: any): Stored | null => {
      if (!s || typeof s !== 'object' || typeof s.k !== 'string' || !real(s.k)) return null;
     const u = num(s.u, 0, 100), lv = num(s.lv, 0, 10), n = num(s.n, 0, 99); if (s.k === 'fruit' && !n) return null;
-    return { k: s.k, ...(u ? { u } : {}), ...(lv ? { lv } : {}), ...(isRune(s.rn) ? { rn: s.rn } : {}), ...(s.k === 'fruit' ? { n } : {}) };
+    return { k: s.k, ...(u ? { u } : {}), ...(lv ? { lv } : {}), ...(isRune(s.rn) ? { rn: s.rn } : {}), ...(s.k === 'fruit' || (s.k === ARROWS && n > 1) ? { n } : {}) };
   };
   return [...Array.from({ length: CHEST }, (_, i) => read(a[i])), ...a.slice(CHEST).map(read).filter(Boolean)];
 }

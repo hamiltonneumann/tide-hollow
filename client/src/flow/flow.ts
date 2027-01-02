@@ -12,6 +12,7 @@ import { knownFace } from '../ui/customizer';
 import { store } from '../save/store';
 import { islandName } from '../world/names';
 import { INV_ALL, WORLD_EPOCH, giveSword, toldMoved } from '../save/profile';
+import { tidyCarry } from '../core/tools';
 import { refreshHPMax } from '../ui/traits';
 import { DB } from '../save/db';
 import { toggleEmotes } from '../entities/emotes';
@@ -143,5 +144,5 @@ export function switchKit(code: string){const P=game.P;if(!code||P.kitCode===cod
   if(P.kitCode){const b=handBack(P.inv);P.kits[P.kitCode]={...isleOf(P),papers:b.papers};P.inv=b.inv}
   const k=P.kits[code];if(k||P.kitCode)for(const n of ISLE)(P as Record<keyof Kit, unknown>)[n]=k?.[n]??null;
   for(const q of P.papers||[]){const i=freeSlot();if(i>=0&&!P.inv.includes(q))P.inv[i]=q}P.papers=null;P.kitCode=code}
- if(P.eq&&!P.inv.includes(P.eq))P.eq=null;P.app.pack=P.pack||null;
+ tidyCarry(P);if(P.eq&&!P.inv.includes(P.eq))P.eq=null;P.app.pack=P.pack||null;
  for(const sl of Object.keys(WEAR_DEF)){const own=closet(game.P,sl);if(game.P.app[sl]&&!own.includes(game.P.app[sl]))game.P.app[sl]=WEAR_DEF[sl]}/* take off anything you don't own */game.P.newI=game.P.newI||[];game.invSnap=null;refreshHPMax();store.set('th_player',game.P);giveSword();renderBag();renderBagIcon()}

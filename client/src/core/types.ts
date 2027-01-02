@@ -100,6 +100,10 @@ export interface Kit {
   up?: Record<string, number>;
   /** how many arrows are gone from the open pack, and whether your first bow here came with its packs yet (core/arrows.ts) */
   shot?: number;
+  /** how many packs of arrows you carry, all in one place */
+  bundles?: number;
+  /** the camera and the map, if you have them: they take no place in your bag (core/tools.ts) */
+  tools?: string[];
   quiver?: boolean;
   /** the rune merged into each weapon (core/runes.ts) */
   rune?: Record<string, 'fire' | 'ice' | 'wind' | 'earth'> | null;

@@ -30,11 +30,12 @@ import { fishIcon, fishName, fishOf } from '../core/fish';
 import { known, skillBox, skillOf, TELL_RARE, TELL_TRADE, type Skill, atHome, dayOf, folkId, FOLK_MAX, shopKey, JOB_NAME, tradeOf, WORK_LINES, HEARTS, HEARTS_PAL, likes, NOT_THAT, person, persOf, SAME_AGAIN, saysYes, tasteOf, TASTES, type Item, type Villager } from '../core/villagers';
 import { findIcon, findName, findOf } from '../core/finds';
 import { conditions, wears } from '../core/wear';
+import { ARROWS, bundlesIn } from '../core/arrows';
 import { rankOf, rarityOf, upsOf } from '../core/rarity';
 import { addFind, findCount, findsHeld, takeFind } from '../area/finds';
 import type { Kit } from '../core/types';
 import { ICON, INAME } from '../ui/icons';
-import { bagOf, equip, freeSlot, pullWear, renderBag, spawnDrops, takeItem, toggleBag } from '../ui/inventory';
+import { bagOf, equip, freeSlot, loseBundle, pullWear, renderBag, spawnDrops, takeItem, toggleBag } from '../ui/inventory';
 import { restNow, resting } from '../core/rest';
 import { bigTalk, hlWords, namePill, sayOver } from '../ui/chat';
 import { openVilPass } from '../ui/vilpass';
@@ -73,7 +74,7 @@ export const movedIn = (npc: string): boolean => { if (!AREA.on || AREA.test || 
 /* ---------- things to give ---------- */
 /** Copies in your pockets and backpack that aren't broken: nobody wants a snapped sword. */
 const sound = (k: string): number[] => { const n = bagOf().filter(q => q === k).length; return wears(k) ? conditions(game.P.wear, k, n).flatMap((c, i) => c > 0 ? [i] : []) : Array.from({ length: n }, (_, i) => i); };
-export const have = (k: string): number => fishOf(k) ? game.P.fish?.[k] || 0 : findOf(k) ? findCount(k) : k === 'fruit' ? (bagOf().includes('fruit') ? game.P.fruit || 0 : 0) : sound(k).length;
+export const have = (k: string): number => fishOf(k) ? game.P.fish?.[k] || 0 : findOf(k) ? findCount(k) : k === 'fruit' ? (bagOf().includes('fruit') ? game.P.fruit || 0 : 0) : k === ARROWS ? bundlesIn(bagOf(), game.P.bundles) : sound(k).length;
 const pic = (k: string): string => fishOf(k) ? fishIcon(k) : findOf(k) ? findIcon(k) : ICON[k] || '';
 const nameOf = (k: string): string => fishOf(k) ? fishName(k) : findOf(k) ? findName(k) : INAME[k] || k;
 /** Everything you could hand over, each kind once: what works in your pockets and backpack, your catch, and your treasures. */
@@ -90,6 +91,7 @@ export function take(w: Item): boolean {
   for (let i = 0; i < w.n; i++) {
     if (fishOf(w.k)) takeFish(w.k); else if (findOf(w.k)) takeFind(w.k);
     else if (w.k === 'fruit') { game.P.fruit = (game.P.fruit || 1) - 1; if (!game.P.fruit) dropOne('fruit'); }
+    else if (w.k === ARROWS) gave = { used: loseBundle(), up: 0 };
     else { // the most worn one that still works, and like selling one, your last takes its upgrades along
       const P = game.P as any; gave = { used: pullWear(w.k, sound(w.k)[0]), up: 0 }; dropOne(w.k);
       if (!bagOf().includes(w.k) && P.rune?.[w.k]) { gave.rn = P.rune[w.k]; P.rune = { ...P.rune }; delete P.rune[w.k]; }
