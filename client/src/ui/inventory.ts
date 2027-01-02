@@ -58,7 +58,7 @@ import { digsLeft } from '../entities/fetch';
 import { ARROWS, PACK_OF, pourIn, tidyShot } from '../core/arrows';
 import { bagOn, canCarry, CARRY, DIGS, type Pet } from '../core/wild';
 import { PAW } from '../entities/wild';
-import { dropFruit } from '../entities/fruit';
+import { dropFruit, fruitFits, gainFruit } from '../entities/fruit';
 
 /* ---------- inventory ---------- */
 export function gainXP(n: number){const had=bestLv(),was=shownLv(game.P.level);game.P.xp+=n;let up=0;while(game.P.xp>=need(game.P.level)){game.P.xp-=need(game.P.level);game.P.level++;tally('levels');up++}NET.stats();
@@ -216,7 +216,7 @@ export function addDrop(item: any){if(game.drops.some((d)=>d.id===item.id))retur
  const g=new THREE.Group(),it=item.k==='coins'?coinPile(item.n):itemMesh(item.k);if(poleOf(item.k))it.scale.setScalar(.6);standUp(it,isPack(item.k));g.add(it);if(wears(item.k)&&item.lv)tintBlade(it,rankOf(item.lv),item.k==='bow');addOutline(it);if(isRune(item.rn))auraOn(it,item.rn,item.k==='bow');
  g.scale.setScalar(1.35);g.position.set(item.x,groundY(item.x,item.z),item.z);islandG.add(g);const now=performance.now(),d={...item,g,it,t:0,born:now-(item.age||0),rk:rankFor(item.k,item.lv),exp:now+DROP_LIFE-(item.age||0)};game.drops.push(d);return d}
 export function removeDrop(id: string){const d=game.drops.find((q)=>q.id===id);if(!d)return null;islandG.remove(d.g);game.drops.splice(game.drops.indexOf(d),1);return d}
-export function nearDrop(){if(!game.me)return null;let best=null,bd=1.9;for(const d of game.drops){if(d.pending)continue;const dd=Math.hypot(d.x-game.me.pos.x,d.z-game.me.pos.z);if(dd<bd){bd=dd;best=d}}return best}
+export function nearDrop(){if(!game.me)return null;let best=null,bd=1.9;for(const d of game.drops){if(d.pending||d.k==='fruit'&&!fruitFits())continue;/* no room for more fruit: action eats the one in your hand instead */const dd=Math.hypot(d.x-game.me.pos.x,d.z-game.me.pos.z);if(dd<bd){bd=dd;best=d}}return best}
 export function grantItem(k: string | null,at?: number | null | undefined){const i=at!=null?at:freeSlot();if(i<0)return false;if(k)game.P.inv[i]=k;store.set('th_player',game.P);renderBag();tapSound();const bb=$('#bBag');bb.classList.remove('boing');void bb.offsetWidth;bb.classList.add('boing');setTimeout(()=>bb.classList.remove('boing'),400);return true}
 export function packStraightOn(k: string){return isPack(k)&&!game.P.pack&&freeSlot()<0}
 /* hamilton: full pockets + a backpack on the ground = wear it */
@@ -224,12 +224,14 @@ export function packStraightOn(k: string){return isPack(k)&&!game.P.pack&&freeSl
 export function takeItem(k: any,u: any=0,lv: any=0,rn: any=null){if(packStraightOn(k)){wearPack(true,k);toast('Backpack on: more room!');return true}
  if(k===ARROWS){const P=game.P,s=tidyShot(P.shot),p=pourIn(bagOf().includes(k),s,u);P.shot=p.shot;if(p.full){store.set('th_player',P);renderBag();tapSound();return true}if(grantItem(k))return true;P.shot=s;return false}
  const was=game.P.wear,wasUp=game.P.up,wasRn=game.P.rune,had=bagOf().includes(k);if(clash(wasRn,k,rn,had))return false;game.P.wear=putIn(was,k,u);if(wears(k)){game.P.up=upIn(wasUp,k,lv,had);game.P.rune=runeIn(wasRn,k,rn,had)}if(grantItem(k))return true;game.P.wear=was;game.P.up=wasUp;game.P.rune=wasRn;return false}
-export function pickUp(d: any){const coins=d.k==='coins';if(!coins&&freeSlot()<0&&!packStraightOn(d.k)&&!(d.k===ARROWS&&pourIn(bagOf().includes(ARROWS),game.P.shot,d.u).full)/* arrows that fit in the pack you've opened need no room */){toast(game.P.pack?'Your backpack is full':'Your pockets are full');return}
+/** Something off the ground, into your bag. Fruit goes on the stack. */
+export const gotDrop=(d: any): boolean=>d.k==='fruit'?gainFruit(game.me!.pos):takeItem(d.k,d.u,d.lv,d.rn);
+export function pickUp(d: any){const coins=d.k==='coins';if(d.k==='fruit'?!fruitFits():!coins&&freeSlot()<0&&!packStraightOn(d.k)&&!(d.k===ARROWS&&pourIn(bagOf().includes(ARROWS),game.P.shot,d.u).full)/* arrows that fit in the pack you've opened need no room */){toast(game.P.pack?'Your backpack is full':'Your pockets are full');return}
  if(clash(game.P.rune,d.k,d.rn,bagOf().includes(d.k))){toast('You already carry a '+INAME[d.k].toLowerCase()+' with a rune. Put that one in your chest first');return}
  /* reach down with a hand, same as a whack, so everyone sees the grab */stopEmote();game.me!.yaw=Math.atan2(d.x-game.me!.pos.x,d.z-game.me!.pos.z);game.me!.c.act=null;startAct(game.me!.c,'whack',()=>{});NET.fx(4);
  if(NET.on&&NET.ws&&NET.ws.readyState===1){d.pending=true;NET.send({t:'pick',id:d.id});setTimeout(()=>{d.pending=false},3000);return}
- if(NET.away)NET.picked.add(d.id);removeDrop(d.id);if(coins)takeCoins(d);else takeItem(d.k,d.u,d.lv,d.rn)}
-export function updateDrops(dt: number){const now=performance.now();dropLightStart();for(const d of[...game.drops]){if(now>d.exp){removeDrop(d.id);puff&&puff(d.x,d.z,'#fff7e8',8);if(d.mine)toast('Your '+dropName(d)+' washed away');continue}if(d.k==='coins'&&!d.mine&&d.by!==(NET.pid||game.P.id)&&!d.pending&&game.me&&game.mode==='play'&&!game.paused&&combat.ME.ko<=0&&Math.hypot(d.x-game.me.pos.x,d.z-game.me.pos.z)<1.4){/* a friend's coins are yours as you walk over them. Your own you take back with action */pickUp(d);if(!game.drops.includes(d))continue}d.g.visible=d.exp-now>20e3||Math.floor(now/180)%2===0;d.t+=dt;const y=groundY(d.x,d.z)+DROP_UP+Math.sin(d.t*2.2)*.05;d.g.position.y=y;d.g.rotation.y+=dt*.6;if(d.g.visible&&d.g.parent)dropLight(d.x,y,d.z,d.rk,(now-d.born)/1000)}fallenLight(dropLight);dropLightEnd(game.T)}
+ if(NET.away)NET.picked.add(d.id);removeDrop(d.id);if(coins)takeCoins(d);else gotDrop(d)}
+export function updateDrops(dt: number){const now=performance.now();dropLightStart();for(const d of[...game.drops]){if(now>d.exp){removeDrop(d.id);puff&&puff(d.x,d.z,'#fff7e8',8);if(d.mine)toast('Your '+dropName(d)+' washed away');continue}if(d.k==='coins'&&!d.mine&&d.by!==(NET.pid||game.P.id)&&!d.pending&&game.me&&game.mode==='play'&&!game.paused&&combat.ME.ko<=0&&Math.hypot(d.x-game.me.pos.x,d.z-game.me.pos.z)<1.4){/* a friend's coins are yours as you walk over them. Your own you take back with action */pickUp(d);if(!game.drops.includes(d))continue}if(d.k==='fruit'&&!d.pending&&now-d.born>1500&&game.me&&game.mode==='play'&&!game.paused&&!game.indoor&&combat.ME.ko<=0&&fruitFits()&&Math.hypot(d.x-game.me.pos.x,d.z-game.me.pos.z)<1){/* fruit is anyone's as they walk over it, a moment after it's put down */pickUp(d);if(!game.drops.includes(d))continue}d.g.visible=d.exp-now>20e3||Math.floor(now/180)%2===0;d.t+=dt;const y=groundY(d.x,d.z)+DROP_UP+Math.sin(d.t*2.2)*.05;d.g.position.y=y;d.g.rotation.y+=dt*.6;if(d.g.visible&&d.g.parent)dropLight(d.x,y,d.z,d.rk,(now-d.born)/1000)}fallenLight(dropLight);dropLightEnd(game.T)}
 $('#bBag').onclick=()=>{if(bagDrag.ate){bagDrag.ate=false;return}toggleBag()};
 renderBagIcon();
 $('#bJump').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();jump()});
