@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { askers, ASKERS, ASKS, DONE, favorOf, WANTS } from '../src/core/favors';
-import { cartOf, LASTS, landsAt, PRIZES, prizeFor, ranked, RIVALS, rivalPts, SLOT, STARS, visitAt, visitIn } from '../src/core/visits';
+import { cartOf, KEEPS, keepOne, LASTS, landsAt, PRIZES, prizeFor, ranked, rivalFish, RIVALS, total, worthIt, SLOT, STARS, visitAt, visitIn } from '../src/core/visits';
 import { findOf, findPrice } from '../src/core/finds';
 import { dayOf, folkAct, folkId, HEARTS, HEARTS_IN, type FolkHome } from '../src/core/villagers';
 
@@ -32,7 +32,14 @@ describe('visiting events', () => {
   });
   it('sells nothing for less than a merchant would pay for it', () => { for (let i = 0; i < 50; i++) { const l = cartOf(isle, 'v' + i); expect(new Set(l.map(q => q.k)).size).toBe(l.length); for (const q of l) { expect(q.p).toBeGreaterThan(0); if (findOf(q.k)) expect(q.p).toBeGreaterThan(findPrice(q.k)); } } });
   it('has rivals whose points only go up, and a prize for everyone who caught something', () => {
-    for (let n = 0; n < RIVALS; n++) { let was = 0; for (let t = 0; t <= LASTS.contest; t += 2e4) { const p = rivalPts(isle, 'v1', n, t); expect(p).toBeGreaterThanOrEqual(was); was = p; } expect(was).toBeGreaterThan(0); expect(rivalPts(isle, 'v1', n, LASTS.contest * 9)).toBe(was); }
+    for (let n = 0; n < RIVALS; n++) { let was = 0; for (let t = 0; t <= LASTS.contest; t += 2e4) { const l = rivalFish(isle, 'v1', n, t), p = total(l); expect(l.length).toBeLessThanOrEqual(KEEPS); expect(p).toBeGreaterThanOrEqual(was); was = p; } expect(was).toBeGreaterThan(0); expect(total(rivalFish(isle, 'v1', n, LASTS.contest * 9))).toBe(was); }
     expect([1, 2, 3, 4, 7].map(p => prizeFor(p, 3))).toEqual([...PRIZES, PRIZES[3]]); expect(prizeFor(1, 0)).toBe(0); expect(ranked([{ k: 'me', pts: 3 }, { k: 'a', pts: 3 }, { k: 'b', pts: 9 }]).map(q => q.k)).toEqual(['b', 'me', 'a']);
+  });
+  it('counts five fish, and a sixth takes the place of the smallest', () => {
+    let l: string[] = []; for (const k of ['salmon', 'sardine', 'tuna', 'perch', 'bass']) { expect(worthIt(l, k)).toBe(true); const q = keepOne(l, k); expect(q.out).toBe(''); l = q.list; } expect(total(l)).toBe(11);
+    expect(worthIt(l, 'trout')).toBe(false); expect(worthIt(l, 'koi')).toBe(true); const q = keepOne(l, 'koi'); expect(q.out).toBe('sardine'); expect(q.list).toHaveLength(KEEPS); expect(total(q.list)).toBe(15);
+  });
+  it('has rivals who are good at it', () => {
+    const mean = (n: number) => { let s = 0; for (let i = 0; i < 300; i++) s += total(rivalFish(isle, 'v' + i, n, LASTS.contest)); return s / 300; }, m = [0, 1, 2].map(mean); expect(m[0]).toBeGreaterThan(9); expect(m[1]).toBeGreaterThan(m[0]); expect(m[2]).toBeGreaterThan(m[1]); expect(m[2]).toBeLessThan(40);
   });
 });

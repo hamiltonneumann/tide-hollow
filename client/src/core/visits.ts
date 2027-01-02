@@ -2,7 +2,7 @@
 // a meteor shower. What comes and when is worked out from the island's code and the shared clock, like the weather, so friends
 // all get the same one and nothing is sent. Plain data and rules, shared with the tests; what you see of it is world/visits.ts.
 import { dice } from './finds';
-import type { Rarity } from './fish';
+import { FISH_BY, pickFish, type Rarity } from './fish';
 import type { Ware } from '../area/jobs';
 import { NEW_P } from './trade';
 import { RUNE_IDS, runeWare } from './runes';
@@ -38,17 +38,31 @@ export function cartOf(isle: string, id: string): Ware[] {
 /* ---------- the fishing contest ---------- */
 /** What a fish counts for, by how rare it is. */
 export const POINTS: Record<Rarity, number> = { common: 1, uncommon: 2, rare: 5, epic: 10, legendary: 20 };
+/** Only this many fish count for anyone. With that many on your list, the next one you keep takes the place of your smallest. */
+export const KEEPS = 5;
+const ptsOf = (k: string): number => FISH_BY[k] ? POINTS[FISH_BY[k].rar] : 0;
+/** What a list of fish comes to. */
+export const total = (l: readonly string[]): number => l.reduce((s, k) => s + ptsOf(k), 0);
+/** Which one on the list would have to make room for another, or -1 while there's room. */
+export function bumped(l: readonly string[]): number { if (l.length < KEEPS) return -1; let m = 0; l.forEach((k, i) => { if (ptsOf(k) < ptsOf(l[m])) m = i; }); return m; }
+/** Is keeping this one the better choice? */
+export const worthIt = (l: readonly string[], k: string): boolean => { const i = bumped(l); return i < 0 || ptsOf(k) > ptsOf(l[i]); };
+/** The list with this one kept, and what was let go for it. */
+export function keepOne(l: readonly string[], k: string): { list: string[]; out: string } { const i = bumped(l), list = [...l], out = i < 0 ? '' : list.splice(i, 1)[0]; list.push(k); return { list, out }; }
 /** Coins for first, second and third place, and for everyone else who caught something. */
 export const PRIZES = [80, 45, 25, 10];
 export const prizeFor = (place: number, pts: number): number => pts > 0 ? PRIZES[Math.min(place, PRIZES.length) - 1] : 0;
-/** Seconds between the bites of the three anglers you're up against, from the slowest to the quickest. */
-const PACE = [58, 42, 30];
-export const RIVALS = PACE.length;
-/** How many points one of them has, this long after it began: the same for everybody who's watching. */
-export function rivalPts(isle: string, id: string, n: number, ms: number): number {
-  const r = dice('rival' + isle + id + ':' + n); r(); let t = 0, pts = 0; const end = Math.min(ms, LASTS.contest) / 1000;
-  for (;;) { t += PACE[n] * (.5 + r()); const u = r(); if (t > end) return pts; pts += u < .62 ? 1 : u < .92 ? 2 : 5; }
+/** The three anglers you're up against, from a fair one to a master: seconds between their catches, and how good their pole is (as in core/fish.ts). */
+const ANGLERS = [{ pace: 24, luck: 0 }, { pace: 20, luck: 1 }, { pace: 17, luck: 2 }];
+export const RIVALS = ANGLERS.length;
+const hauls = new Map<string, { t: number; k: string }[]>();
+/** Everything one of them lands in a contest, and when, in seconds after it began: real fish, by the same odds as yours. */
+function haul(isle: string, id: string, n: number): { t: number; k: string }[] {
+  const key = isle + id + ':' + n; let l = hauls.get(key); if (l) return l; if (hauls.size > 12) hauls.clear();
+  const r = dice('rival' + key), A = ANGLERS[n]; r(); l = []; for (let t = 0; (t += A.pace * (.5 + r())) <= LASTS.contest / 1000;) { const f = pickFish(A.luck, true, false, r); if (!f.junk) l.push({ t, k: f.k }); } hauls.set(key, l); return l;
 }
+/** The fish one of them has kept, this long after it began: the same for everybody who's watching. They always keep the better one. */
+export function rivalFish(isle: string, id: string, n: number, ms: number): string[] { let l: string[] = []; for (const q of haul(isle, id, n)) if (q.t * 1000 <= ms && worthIt(l, q.k)) l = keepOne(l, q.k).list; return l; }
 /** Who's ahead. A tie goes to whoever comes first in the list, so list the players first. */
 export const ranked = <T extends { pts: number }>(all: T[]): T[] => all.map((q, i) => ({ q, i })).sort((a, b) => b.q.pts - a.q.pts || a.i - b.i).map(o => o.q);
 
