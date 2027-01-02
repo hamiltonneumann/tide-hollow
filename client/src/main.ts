@@ -55,6 +55,8 @@ import { shelterTick } from './ui/shelter';
 import { view } from './camera/view';
 import { villagersTick } from './town/villagers';
 import { presentTick } from './town/present';
+import { favorsTick } from './town/favors';
+import { visitsTick } from './world/visits';
 import { levelUpTick } from './ui/levelup';
 import { AREA } from './area/state';
 import { landY } from './world/terrain';
@@ -145,7 +147,7 @@ function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.m
  if(game.mode==='intro')updateIntro(dt);
  if(game.mode==='custom'&&game.me)animChar(game.me.c,dt,false);
  if(game.island&&game.mode!=='title')updateBots(dt);
- if(game.island)updateThomas(dt);villagersTick(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);areaTick(dt);raceTick(dt);boatsTick(dt);shipTick(dt);voyageTick(dt);presentTick();keyTick(dt);levelUpTick(dt);updateDrops(dt);updateMarker();updateHall(dt);updateHouses(dt);permitGetTick();buildListTick();ajarTick(dt);updateTOD();if(game.me)lamp.position.set(game.me.pos.x,game.me.pos.y+2.4,game.me.pos.z+.8);
+ if(game.island)updateThomas(dt);villagersTick(dt);favorsTick(dt);visitsTick(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);areaTick(dt);raceTick(dt);boatsTick(dt);shipTick(dt);voyageTick(dt);presentTick();keyTick(dt);levelUpTick(dt);updateDrops(dt);updateMarker();updateHall(dt);updateHouses(dt);permitGetTick();buildListTick();ajarTick(dt);updateTOD();if(game.me)lamp.position.set(game.me.pos.x,game.me.pos.y+2.4,game.me.pos.z+.8);
  missionTick();roomTick();decorTick();if(flies.length&&game.thomas&&game.me)updateFlies(dt);
  updateParts(dt);fireworkTick(dt);critTick(dt);fireflyTick(dt);lampTick(dt);horizonTick();objTick(dt);flagTick();wxTick(dt);thomasSync(dt);
  NET.tick();syncFriends(dt);updateCam(dt);catchCam(cam,camT,camL,dt);talkCam(dt);flipWindTick(dt,cam.position);floraTick(dt);updateSays(dt);renderPassport(dt);renderPetPass(dt);renderVilPass(dt);

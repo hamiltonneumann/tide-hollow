@@ -45,6 +45,8 @@ export const FINDS: Find[] = [
   { k: 'nugget', n: 'Gold nugget', p: 32, w: .8, t: ['cowboy'], on: ['bare'], c: '#ffc93c', tone: 'amber', art: '<path d="M4 20.500 7.500 11l8-5.500 8 3L28.500 17l-2 8.500-9.500 3-10-2z"/><path d="M10.500 14.500l5-3.500M15.500 11l5.500 2.500M20 20l3-1.500" fill="none" stroke="#fff"/>' },
   { k: 'coin', n: 'Old coin', p: 8, w: 6, t: ['pirate', 'castle', 'samurai', 'wild'], on: ['road', 'beach', 'bare'], c: '#e0a83a', tone: 'orange', art: '<circle cx="16" cy="16" r="12.500"/><rect x="12" y="12" width="8" height="8" rx="1.800" fill="#fff"/><path d="M16 6.800v.1M16 25.100v.1M6.800 16v.1M25.100 16v.1" stroke="#fff" stroke-width="2.800"/>' },
   { k: 'spyglass', n: 'Little spyglass', p: 16, w: 2, t: ['pirate'], on: ['beach', 'bare'], c: '#c98d3a', tone: 'brown', art: '<g transform="translate(16 16) rotate(45) scale(.86) translate(-16 -15)"><rect x="12.500" y="14" width="7" height="19" rx="2"/><rect x="10.500" y="3" width="11" height="13" rx="2"/><rect x="9" y="-3" width="14" height="6.500" rx="2" fill="#ffd977" stroke="#d39a2a"/><path d="M14 9.500h4M15 22h2" stroke="#fff" stroke-width="2.600"/></g>' },
+  // from a meteor shower (world/visits.ts): w is 0, so it only ever falls from the sky
+  { k: 'star', n: 'Fallen star', p: 15, w: 0, t: [], on: [], c: '#ffe27a', tone: 'amber', art: '<path d="M16 3l3.900 8.200 9 1.200-6.600 6.200 1.700 8.900-8-4.400-8 4.400 1.700-8.900-6.600-6.200 9-1.200z"/><path d="M16 10v6M12.500 19.500h.1M19.500 19.500h.1" stroke="#fff" stroke-width="2.600"/>' },
   // runes (core/runes.ts): w is 0, so they're never picked with the others. area/finds.ts turns one up now and then
   { k: 'runefire', n: 'Fire rune', p: 120, w: 0, t: [], on: [], c: '#ff7a2f', tone: 'orange', art: '<path d="M9 4.500 16 2.500l7 2 4 8-1.500 11.500-6 5H12L6 24.500 4.500 13z"/><path d="M16 8c.5 3.500 5 5.500 5 10a5 5 0 0 1-10 .500c0-2 1-3 2-4 .3 1.300 1 2 1.700 2C14.500 13.500 14.500 10.500 16 8z" fill="#fff" stroke="none"/>' },
   { k: 'runeice', n: 'Ice rune', p: 120, w: 0, t: [], on: [], c: '#7fdcff', tone: 'sky', art: '<path d="M9 4.500 16 2.500l7 2 4 8-1.500 11.500-6 5H12L6 24.500 4.500 13z"/><path d="M16 8.500v15M9.500 12.200l13 7.600M22.500 12.200l-13 7.600" stroke="#fff" stroke-width="2.600"/>' },
@@ -60,6 +62,8 @@ export const findPrice = (ware: string): number => findOf(ware)?.p || 0;
 export const findIcon = (ware: string): string => { const f = findOf(ware); return f ? soft(TONE[f.tone], f.art) : ''; };
 /** The most of one kind you can carry. */
 export const POUCH = 99;
+/** The treasures in a pouch, by item code. */
+export const findsOf = (pouch: Record<string, number> | undefined): string[] => Object.keys(pouch || {}).filter(k => findOf(k));
 /** Keeps only real treasures and sensible counts from a saved pouch. */
 export function tidyFinds(v: unknown): Record<string, number> {
   const out: Record<string, number> = {}; if (v && typeof v === 'object') for (const [k, n] of Object.entries(v as Record<string, unknown>)) { const c = Math.min(POUCH, Math.floor(Number(n)) || 0); if (findOf(k) && c > 0) out[k] = c; } return out;

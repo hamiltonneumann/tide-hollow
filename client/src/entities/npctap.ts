@@ -18,6 +18,7 @@ import { tappable } from './wild';
 import { fireAt, openCampfire } from './campfire';
 import { penned } from '../ui/shelter';
 import { inShelter } from '../world/shelter';
+import { meetVisitor, visitor } from '../world/visits';
 
 /** How close (in metres) you need to be for a tap on an islander to start a chat (the "talk to" prompt shows at 2.4). */
 export const NPC_TAP_RANGE = 3.6;
@@ -40,6 +41,7 @@ export function npcAt(g: { x: number; y: number }): { talk: () => void } | null 
   if (sam && on(g, sam.c, sam.pos.x, sam.pos.z)) { const talk = tapSam(); if (talk) return { talk }; }
   if (AREA.on) { const n = npcs.find(q => !elsewhere(q.d) && on(g, q.c, q.pos.x, q.pos.z)); if (n) return { talk: () => talkTo(n) }; return onFours(g) || (fireAt(g) ? { talk: openCampfire } : null); }
   { const n = keeperHere(); if (n && on(g, n.c, n.pos.x, n.pos.z)) return { talk: serve }; }
+  { const n = visitor(); if (n && !game.indoor && on(g, n.c, n.pos.x, n.pos.z)) return { talk: meetVisitor }; }
   if (game.P.eq !== 'camera') for (const w of villagersHere()) if (on(g, w.c, w.pos.x, w.pos.z)) return { talk: () => talkVillager(w) };
   return th && !(th.flee > 0) && !resting(th.c) && on(g, th.c, th.pos.x, th.pos.z) ? { talk: talkThomas } : onFours(g);
 }

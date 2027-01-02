@@ -175,6 +175,10 @@ export interface Profile extends Kit {
   wares?: string[];
   /** Races on every island: your best time, how often you've won, and whether you have the prize for your first win (core/races.ts). */
   races?: Record<string, { t: number; wins: number; got?: boolean }>;
+  /** Today's favors for villagers, by island and villager (town/favors.ts). */
+  favors?: { d: number; got: Record<string, { n: number; done?: boolean }> };
+  /** The fishing contest you're in, or were last: your points, when it ends, and whether you've had your prize and the loan of a pole (world/visits.ts). */
+  contest?: { id: string; pts: number; to: number; paid?: boolean; pole?: boolean };
   met?: Met;
   /** Your animals in the shelter's stalls. Like `pet`, they're yours on every island (core/wild.ts). */
   boarded?: Stalls;

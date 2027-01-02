@@ -93,6 +93,12 @@ function lay(s: FindSpot, n: number, id: string): void {
   }
   if (!at) return; if (AREA.on && !one) { const luck = dice('rune' + id + ':' + Math.floor(Date.now() / (s.back * 60e3))); luck(); if (luck() < RUNE_ODDS) at.f = runeWare(RUNE_IDS[Math.floor(luck() * 4)]).slice(2); } /* now and then, out in the worlds, it's a rune instead */ const { x, z } = at, y = groundY(x, z), g = findMesh(at.f); rest(g, x, y, z, yaw); islandG.add(g); lying.set(id, { id, k: 't:' + at.f, g, x, y, z, back: s.back });
 }
+/** Something that has come to lie here by itself (a fallen star, world/visits.ts), until you take it. */
+export function layDown(id: string, k: string, x: number, z: number): void {
+  const q = lying.get(id); if (q) { if (q.g.parent !== islandG) islandG.add(q.g); return; } if (picked()[id] > Date.now()) return;
+  const y = groundY(x, z), g = findMesh(k.slice(2)); rest(g, x, y, z, x * 3 + z); islandG.add(g); lying.set(id, { id, k, g, x, y, z, back: 120 });
+}
+export function layAway(id: string): void { const q = lying.get(id); if (q) lift(q); }
 function lift(q: Lying): void { islandG.remove(q.g); lying.delete(q.id); }
 function tidy(): void { for (const q of [...lying.values()]) lift(q); }
 let look = 0, where = '';
