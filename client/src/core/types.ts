@@ -242,6 +242,8 @@ export interface Civic {
   /** How each islander's house is furnished, by their id (core/homewares.ts). */
   rooms?: Record<string, import('./homewares').Home | null>;
   wins?: string[];
+  /** What's been given to the museum, and by whom (core/museum.ts). */
+  museum?: import('./museum').Gifts;
   dock?: any;
   notes?: any[];
   /** The painted flag (core/flag.ts), or '' for none. */

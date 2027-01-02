@@ -3,6 +3,7 @@ import { RACING } from '../core/races';
 import { atCounter } from '../world/bank';
 import { chestNear, openChest } from '../ui/chest';
 import { shelterSpot } from '../world/shelter';
+import { museumTarget } from '../ui/museum';
 import { penStay, shelterAct, shelterLabel } from '../ui/shelter';
 import { isPublic, npcInfo } from '../town/roles';
 import { atHallDoor } from '../world/townhall';
@@ -57,6 +58,7 @@ import { keeperLabel, keeperNear, noBanker, serve } from '../town/village';
 import { areaTarget, areaAct } from '../area/play';
 import { feedLabel, feedNear, feedPet, petEats, meet, saveFor, wildBusy, wildLabel, wildNear } from './wild';
 import { revive, reviveLabel, reviveNear } from './petfight';
+import { helpUp } from './revive';
 import { digHere, digLabel, digNear } from './fetch';
 import { farmTarget } from './farm';
 import { fireTarget } from './campfire';
@@ -79,7 +81,7 @@ export function edge(x: number,z: number){if(x>ROOM.x-100)return[x,z];if(AREA.on
 export function baseY(o: any,dt: number){if(o.hang!=null){o.by=Math.min(o.hang,o.by+dt*7);if(o.by>=o.hang){o.hang=null;o.c.air=-1;o.land=.18}o.up=true;return o.by}
  const sw=o.c.swim,ty=sw?(AREA.on?waterAt(o.pos.x,o.pos.z):-.45)-.85*o.c.h+.1-(o.sink||0)+Math.sin(game.T*3+o.c.h*9)*.04:AREA.on?holdY(o,o.pos.x,o.pos.z,o.net?PULL:undefined):groundY(o.pos.x,o.pos.z);if(AREA.on)o.up=!sw&&ty-footing(o.pos.x,o.pos.z)>.12;else o.up=false;o.by=o.by===undefined?ty:lerp(o.by,ty,Math.min(1,dt*(sw?6:ty>o.by?16:12)));return o.by}
 // First jump is a kick; jump again in the air for a double jump that flips
-export function jump(){if(!game.me||game.me.hang!=null||game.mode!=='play'||game.me.c.swim||ME.wrap>0||game.P.eq==='camera'||game.hall||missionOn())return;if(riding()){boatJump();return}if(game.me.sit){standUp();return}if(game.mapOpen){closeMap();return}if(tooTired())return;/* exhausted: no jumping either */
+export function jump(){if(!game.me||game.me.hang!=null||game.mode!=='play'||game.me.c.swim||ME.wrap>0||ME.ko>0||game.P.eq==='camera'||game.hall||missionOn())return;if(riding()){boatJump();return}if(game.me.sit){standUp();return}if(game.mapOpen){closeMap();return}if(tooTired())return;/* exhausted: no jumping either */
  if(game.me.cl){const me=game.me;if((me.wx||0)*me.wallX!+(me.wz||0)*me.wallZ!>-1.5){if(leapUp(me))sfx('swish',.5,1.25);return}/* up the wall, for the energy climbing that far takes (hamilton 2027-01-02). Pulling away from it, you push off: out and away, not up */me.cl=false;me.regrab=.5;me.vy=4.5;me.jy=Math.max(me.jy,.001);me.dbl=true;me.wx=-me.wallX!*6;me.wz=-me.wallZ!*6;me.c.air=0;me.c.jst='flip';NET.fx(1,1);return}
  if(AREA.on&&!(game.me.jy>0)&&(game.me.slide||!game.me.up&&wall(game.me.pos.x,game.me.pos.z)))return;/* no footing on a steep slope: this is what let players hop up mountains (hamilton) */
  if(game.me.jy>0){if(game.me.dbl)return;game.me.dbl=true;game.me.vy=8.2;game.me.c.air=0;game.me.c.jst='flip';NET.fx(1,1);return}
@@ -158,6 +160,7 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
  if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me!.pos.x-(HALLR.x+HALL_DESK.x),game.me!.pos.z-(HALLR.z+HALL_DESK.z+1.2))<1.9){target={desk:true,nohit:true};act.textContent=k+'permit desk';act.classList.remove('hide');return}
  if(atCounter()&&!game.me!.sit){target={bank:true,nohit:true};act.textContent=k+'look for the banker';/* nobody's behind the counter, or keeperNear had them: no records without one (hamilton 2026-12-28) */act.classList.remove('hide');return}
  if(!game.me!.sit){const n=shelterSpot(),t=n===null?'':shelterLabel(n);if(t){target={stall:n,nohit:true};act.textContent=k+t;act.classList.remove('hide');return}}
+ if(!game.me!.sit){const t=museumTarget();if(t){target=t;act.textContent=k+t.label;act.classList.remove('hide');return}}
  if(!game.me!.sit&&chestNear()){target={chest:true,nohit:true};act.textContent=k+'open your chest';act.classList.remove('hide');return}
  if(game.me!.sit){target={stand:true,nohit:true};act.textContent=k+(game.me!.sit.lie?'get up':'stand up');act.classList.remove('hide');return}
  {const p=seatNear();if(p){target={seat:p,nohit:true};act.textContent=k+(p.lie?'lie down':'sit down');act.classList.remove('hide');return}}
@@ -177,6 +180,7 @@ $('#act').addEventListener('click',()=>doAction());
 export function shakeTree(t: any){t.shake=.6}
 let savedAt=-9;
 export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;if(missionOn()){talkThomas();return}if(tapCatch())return;if(game.hall)return;if(game.hp){hpConfirm();return}if(game.mapOpen){closeMap();return}if(riding()){rideAct();return}
+ if(ME.ko>0||helpUp())return;/* a friend who's down comes before anything else */
  if(target&&target.revive){revive();return}/* first of all, even with enemies about: there isn't long */
  if(fishing()){fishAct();return}
  if(target&&target.boat){getIn(target.boat);return}

@@ -60,3 +60,15 @@ export function lookRow(p) {
   return { player_id: p.id, height: a.height, head: a.head, skin: a.skin, hair: a.hair, hair_color: a.hairC, brows: a.brows, eyes: a.gender || '', eye_color: a.eyeC, /* the sheet's old eyes column carries boy/girl from before the creator */
     nose: a.nose, mouth: a.mouth, eyewear: Object.keys(cr).length ? JSON.stringify(cr) : '', eyewear_color: a.wearC, top: a.top, top_color: a.topC, bottom_color: a.botC, shoe_color: a.shoeC };
 }
+
+/* ---------- progress kept online ---------- */
+/** Letters in one save, at most. A Durable Object holds 2 MB in one value, and a letter can take two bytes. */
+export const SAVE_MAX = 900000;
+/** Looks like a save from the game (client/src/save/cloud.ts Saved)? */
+export function isSave(p) { if (typeof p !== 'string' || p.length > SAVE_MAX) return false; try { const o = JSON.parse(p); return !!o && !!o.P && typeof o.P === 'object' && !Array.isArray(o.P) && Number.isFinite(o.P.level) && Array.isArray(o.isles); } catch { return false; } }
+/** A device sends its progress: { save } to keep, { rev } if a newer one from it is in already, or { clash } when another device has saved since the version it follows on from. */
+export function takeSave(cur, b, now) {
+  if (cur && cur.rev !== b.base) { if (!b.dev || cur.dev !== b.dev) return { clash: true, rev: cur.rev }; }
+  if (cur && cur.dev === b.dev && b.at < (cur.sent || 0)) return { rev: cur.rev }; // two on their way at once, and they swapped places
+  return { save: { rev: (cur ? cur.rev : 0) + 1, at: now, sent: b.at, dev: b.dev, p: b.p } };
+}

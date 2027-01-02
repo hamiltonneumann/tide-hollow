@@ -10,7 +10,7 @@ import { sticks } from '../core/input';
 import { stage } from '../render/stage';
 import { view } from './view';
 import { MAPW, MAPH, mapLook } from '../ui/map';
-import { HALLR,SHOPR, groundY, onDock } from '../world/terrain';
+import { HALLR,MUSR,SHOPR, groundY, onDock } from '../world/terrain';
 import { permitOut } from '../ui/buildlist';
 import { homeDoorNear } from '../world/rooms';
 import { updateFade } from './seethrough';
@@ -28,7 +28,7 @@ export const CL=new THREE.Vector3(),camT=new THREE.Vector3(),camL=new THREE.Vect
 /** The shot, and after a cutscene a glide from its last picture to the game's own view. */
 export function updateCam(dt: number){aimCam(dt);const g=view.glide;if(!g||view.film)return;if(game.mode!=='play'||(g.t+=dt)>(g.len||1.4)){view.glide=null;return}
  const k=sm(g.t/(g.len||1.4)),c=stage.cam;c.position.lerpVectors(g.p,camT,k);QM.copy(c.quaternion);c.quaternion.slerpQuaternions(g.q,QM,k)}
-function aimCam(dt: number){updateFade(dt);{const on=!!game.indoor&&game.mode==='play'&&!!game.me&&(game.P.eq==='camera'&&game.me.c.camT>2.1||!!game.me.sit&&!(game.hall&&game.hall.phase==='meet')&&camInRoom()||(closeIn()||!!view.pen)&&camInRoom());/* only once you look through the lens, sit down or talk to somebody (the seated camera sees all around), and only once the camera is inside the room: while it glides down to your seat it would otherwise see the ceiling from outside */for(const g of[game.roomG,game.hallG,game.shopG])if(g&&g.userData.shut)g.userData.shut.visible=on&&g.parent&&(g===(game.RM===HALLR?game.hallG:game.RM===SHOPR?game.shopG:game.roomG))}{const sh=!game.indoor;if(stage.sun.castShadow!==sh)stage.sun.castShadow=sh}/* no sun shadows inside homes (hamilton: glitchy) */camPrev=camMode;camMode='';if(game.indoor&&!view.film&&game.me&&game.mode==='play'&&game.P.eq!=='camera'&&!(game.hall&&game.hall.phase==='meet')){indoorCam(dt);return}if(game.me&&game.me.sit&&game.mode==='play'&&game.P.eq!=='camera'&&!(game.hall&&game.hall.phase==='meet')){seatCam(dt);return}
+function aimCam(dt: number){updateFade(dt);{const on=!!game.indoor&&game.mode==='play'&&!!game.me&&(game.P.eq==='camera'&&game.me.c.camT>2.1||!!game.me.sit&&!(game.hall&&game.hall.phase==='meet')&&camInRoom()||(closeIn()||!!view.pen)&&camInRoom());/* only once you look through the lens, sit down or talk to somebody (the seated camera sees all around), and only once the camera is inside the room: while it glides down to your seat it would otherwise see the ceiling from outside */for(const g of[game.roomG,game.hallG,game.shopG,game.museumG])if(g&&g.userData.shut)g.userData.shut.visible=on&&g.parent&&(g===(game.RM===HALLR?game.hallG:game.RM===SHOPR?game.shopG:game.RM===MUSR?game.museumG:game.roomG))}{const sh=!game.indoor;if(stage.sun.castShadow!==sh)stage.sun.castShadow=sh}/* no sun shadows inside homes (hamilton: glitchy) */camPrev=camMode;camMode='';if(game.indoor&&!view.film&&game.me&&game.mode==='play'&&game.P.eq!=='camera'&&!(game.hall&&game.hall.phase==='meet')){indoorCam(dt);return}if(game.me&&game.me.sit&&game.mode==='play'&&game.P.eq!=='camera'&&!(game.hall&&game.hall.phase==='meet')){seatCam(dt);return}
  if(stage.cam.view&&stage.cam.view.enabled)stage.cam.clearViewOffset();/* the title and the talk shots (talkcam.ts) slide the picture aside; undo it after */
  if(!Number.isFinite(stage.cam.position.x+stage.cam.position.y+stage.cam.position.z))stage.cam.position.set(0,30,58);/* never let a bad number blank the screen for good */
  if(game.mode==='maker'){if(view.maker)view.maker(stage.cam,dt);return}
@@ -94,7 +94,7 @@ function seatShot(T: THREE.Vector3,L: THREE.Vector3){const sc=game.me!.sc||(game
  if(game.me!.sit)SEAT.lie=!!game.me!.sit.lie;
  if(game.indoor&&game.RM){const w=game.RM.W/2-.35,d=game.RM.D/2-.35;T.x=clamp(T.x,game.RM.x-w,game.RM.x+w);T.z=clamp(T.z,game.RM.z-d,game.RM.z+d+1.5);T.y=Math.min(T.y,game.RM.y+3.2)}}
 /** Where the room's fixed camera wants to be, into T and L. */
-function roomShot(T: THREE.Vector3,L: THREE.Vector3){const rx=game.me!.pos.x-game.RM!.x,k=game.RM===HALLR?.45:.3;T.set(game.RM!.x+rx*k,game.RM!.y+(game.RM!.camH||7.4),game.RM!.z+game.RM!.D/2+(game.RM!.camD||5.2));L.set(game.RM!.x+rx*k,game.RM!.y+.6,game.RM!.z+.4)}
+function roomShot(T: THREE.Vector3,L: THREE.Vector3){const far=game.RM!.camX,dx=game.me!.pos.x-game.RM!.x,rx=far?clamp(dx,-far,far):dx,k=far?1:game.RM===HALLR?.45:.3;T.set(game.RM!.x+rx*k,game.RM!.y+(game.RM!.camH||7.4),game.RM!.z+game.RM!.D/2+(game.RM!.camD||5.2));L.set(game.RM!.x+rx*k,game.RM!.y+.6,game.RM!.z+.4)}
 /** Is the camera itself inside the current room (below its ceiling, within its walls)? */
 function camInRoom(){const R=game.RM,c=stage.cam.position;return !!R&&Math.abs(c.x-R.x)<R.W/2-.1&&Math.abs(c.z-R.z)<R.D/2+.05&&c.y<R.y+3.3}
 let camMode='',camPrev='';const SEAT={k:0,lie:false},RT=new THREE.Vector3(),RL=new THREE.Vector3();

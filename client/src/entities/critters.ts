@@ -3,7 +3,9 @@ import * as THREE from 'three';
 import { game } from '../core/state';
 import { onDock, isSwim, near, groundY, G, onRamp, gCell, G_SEA, landY, G_PATH, G_COBBLE } from '../world/terrain';
 import { mesh, tm, addOutline } from '../render/materials';
-import { scene } from '../render/scene';
+import { cam, scene } from '../render/scene';
+import { AFAR } from '../core/afar';
+import { view } from '../camera/view';
 import { sfx } from '../audio/sound';
 import { $ } from '../core/util';
 import { walkable } from '../world/grid';
@@ -53,7 +55,9 @@ export function critTick(dt: number){if(!game.me||game.mode!=='play'||!game.isla
   if(w.hop>0){w.hop-=dt;q.rotation.y=w.hd;const s=.5*dt;const nx=q.position.x+Math.sin(w.hd)*s,nz=q.position.z+Math.cos(w.hd)*s;if(walkable(nx,nz)&&!isSwim(nx,nz)){q.position.x=nx;q.position.z=nz}q.position.y=groundY(q.position.x,q.position.z)+Math.abs(Math.sin(w.hop/.32*Math.PI*2))*.08}
   else q.position.y=groundY(q.position.x,q.position.z);
   if(w.peck>0){w.peck-=dt;u.h.rotation.x=Math.sin(w.peck/.45*Math.PI*2)>0?.6:0}else u.h.rotation.x=0}}
-export function addPart(x: number,y: number,z: number,vx: number,vy: number,vz: number,life: number,col: string | number | THREE.Color | undefined,s?: number | undefined,ng?: boolean | undefined){if(parts.length>=PMAX)return;parts.push({x,y,z,vx,vy,vz,life,l0:life,s:s||1,ng:!!ng,c:new THREE.Color(col)})}
+/** Too far off to see a spark or a number there: a friend's fight at the other end of a big area. */
+export const unseen=(x: number,z: number)=>AREA.on&&game.mode==='play'&&!view.film&&Math.hypot(x-cam.position.x,z-cam.position.z)>AFAR.bits;
+export function addPart(x: number,y: number,z: number,vx: number,vy: number,vz: number,life: number,col: string | number | THREE.Color | undefined,s?: number | undefined,ng?: boolean | undefined){if(parts.length>=PMAX||unseen(x,z))return;parts.push({x,y,z,vx,vy,vz,life,l0:life,s:s||1,ng:!!ng,c:new THREE.Color(col)})}
 export function updateParts(dt: number){for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.life-=dt;if(p.life<=0){parts[i]=parts[parts.length-1];parts.pop();continue}if(!p.ng)p.vy-=12*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt}
  for(let i=0;i<parts.length;i++){const p=parts[i],u=p.life/p.l0,k=Math.max(.01,p.swell?Math.min(1,(1-u)*5+.3)*Math.sqrt(u):u)*(p.ng?.6:1)*p.s;PM.makeScale(k,k,k);PM.setPosition(p.x,p.y,p.z);PTS.setMatrixAt(i,PM);PTS.setColorAt(i,p.c)}
  PTS.count=parts.length;if(parts.length){PTS.instanceMatrix.needsUpdate=true;PTS.instanceColor!.needsUpdate=true}}

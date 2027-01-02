@@ -10,7 +10,7 @@ export const PRICES: Record<string, number> = {
   /* the construction permit: decorations */
   flag: 15, plot: 20, dummy: 30, flagpole: 40, campfire: 60, bridge: 120, fishdock: 150, fountain: 200, statue: 500,
   /* and buildings: the later one unlocks, the more it costs */
-  villager: 100, shop: 250, shelter: 300, cook: 350, heal: 500, bank: 800, smith: 1200, merc: 1800,
+  villager: 100, shop: 250, shelter: 300, cook: 350, museum: 350, heal: 500, bank: 800, smith: 1200, merc: 1800,
 };
 const priced = (k: unknown): k is string => typeof k === 'string' && Object.hasOwn(PRICES, k);
 
