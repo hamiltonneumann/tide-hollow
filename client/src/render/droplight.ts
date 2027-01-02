@@ -54,6 +54,8 @@ let n = 0;
 export function dropLightStart(): void { n = 0; }
 /** y: the middle of the thing. rank: 0 to 3. age: seconds it has been there (its light grows as it lands). beat: any number, so neighbours don't pulse together. */
 export function dropLight(x: number, y: number, z: number, rank: number, age: number, beat = x + z): void { if (n >= MOST) return; at.setXYZW(n, x, y, z, age); kind.setXY(n++, rank, beat % 6.283); }
-export function dropLightEnd(t: number): void { lights.count = n; if (!n) return; uT.value = t % 628.3185; for (const a of [at, kind]) { a.updateRange.count = n * a.itemSize; a.needsUpdate = true; } }
+/** Other things that shine like this: each is asked for its dropLight calls every frame (fallen stars, world/visits.ts). */
+export const alsoLit: (() => void)[] = [];
+export function dropLightEnd(t: number): void { for (const f of alsoLit) f(); lights.count = n; if (!n) return; uT.value = t % 628.3185; for (const a of [at, kind]) { a.updateRange.count = n * a.itemSize; a.needsUpdate = true; } }
 /** How many shine right now (for the tests). */
 export const dropsLit = (): number => lights.count;

@@ -48,6 +48,7 @@ import { closeUp } from '../camera/talkcam';
 import { joinIn, joining, leaveOff } from '../entities/joinin';
 import { heard, type Near } from '../core/joinin';
 import { isOut, withWhom } from './tagalong';
+import { favorFor, passOn } from './favors';
 
 const el = <K extends keyof HTMLElementTagNameMap>(t: K, cls = '', text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(t); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 const any = (a: string[]): string => a[Math.floor(Math.random() * a.length)];
@@ -118,7 +119,7 @@ function giveBack(w: Item): void {
 const heart = (on: boolean) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C5 16 2.500 12.500 3 8.500c.8-4.500 6.500-5.500 9-1.500 2.500-4 8.200-3 9 1.500.5 4-2 7.500-9 12.500z" fill="${on ? '#ff5d6c' : '#fff'}" stroke="#3a2342" stroke-width="2.200" stroke-linejoin="round"/></svg>`;
 const ART = (d: string) => `<svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="#3a2342" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">${d}</svg>`;
 const GIVE_ICON = ART('<path d="M6 15h20v12H6z" fill="#fff"/><path d="M4 10h24v5H4z" fill="#ffc93c"/><path d="M16 10v17M16 10c-7 0-8-6-4.500-6S16 10 16 10s1-6 4.500-6S23 10 16 10z"/>');
-const INVITE_ICON = ART('<path d="M7 15h18v12H7z" fill="#fff"/><path d="M4 16 16 5l12 11z" fill="#ff7a6b"/><path d="M13.500 27v-7h5v7"/>'), FOLLOW_ICON = ART('<ellipse cx="11" cy="20" rx="4" ry="6" fill="#fff"/><ellipse cx="21" cy="11" rx="4" ry="6" fill="#fff"/><path d="M8 28.500h6M18 19.500h6"/>'), BACK_ICON = ART('<path d="M20 6 10 16l10 10" stroke-width="4"/>');
+const INVITE_ICON = ART('<path d="M7 15h18v12H7z" fill="#fff"/><path d="M4 16 16 5l12 11z" fill="#ff7a6b"/><path d="M13.500 27v-7h5v7"/>'), FOLLOW_ICON = ART('<ellipse cx="11" cy="20" rx="4" ry="6" fill="#fff"/><ellipse cx="21" cy="11" rx="4" ry="6" fill="#fff"/><path d="M8 28.500h6M18 19.500h6"/>'), FAVOR_ICON = ART('<path d="M5 5h22v17H15l-6 6v-6H5z" fill="#fff"/><path d="M16 9v6M16 18.500v.1" stroke-width="3.200"/>'), BACK_ICON = ART('<path d="M20 6 10 16l10 10" stroke-width="4"/>');
 /** pop: the heart just won, which makes an entrance. */
 export const hearts = (h: number, pop = false): HTMLElement => { const e = el('div', 'vhearts'); e.innerHTML = Array.from({ length: HEARTS }, (_, i) => heart(i < h)).join(''); if (pop) e.children[h - 1]?.classList.add('new'); e.setAttribute('role', 'img'); e.setAttribute('aria-label', h + ' of ' + HEARTS + ' hearts'); return e; };
 /** face: which way they look, if they're sitting down. */
@@ -128,6 +129,7 @@ interface Card {
   /** hands it over once it's something they like; missing when they can't have any more */
   give?: (k: string) => void; /** they've had this very thing already today */ had?: (k: string) => boolean;
   /** ask them along, or to stop */ follow?: { text: string; go: () => void };
+  /** a small favor they'd like (town/favors.ts) */ favor?: { text: string; go: () => void };
   /** something else to say, when you press again */ next: () => string;
   invite?: () => void; /** why asking is no use just now */ far?: string;
 }
@@ -169,6 +171,7 @@ function choices(): void {
   const c = open!.card, row = el('div', 'vrow');
   if (c.follow) row.append(button('vFollow', 'btn leaf', FOLLOW_ICON, c.follow.text, c.follow.go));
   if (c.invite) { const b = button('vInvite', 'btn sun', INVITE_ICON, c.far || 'Invite', c.invite); b.disabled = !!c.far; row.append(b); }
+  if (c.favor) row.append(button('vFavor', 'btn sun', FAVOR_ICON, c.favor.text, c.favor.go));
   { const b = button('vGive', 'btn pink', GIVE_ICON, 'Give item', () => { tapSound(); picking(); }); b.disabled = !c.give; row.append(b); }
   pane!.replaceChildren(row, ...(c.note ? [tip(c.note)] : [])); pane!.classList.remove('hide');
 }
@@ -269,6 +272,7 @@ export function onFolk(m: any): void {
     const mine = m.by === myId(), from = mine ? game.me : (game.bots.find(b => b.id === m.by) as Body | undefined) || null, told = v && was ? secret(mySkill(v), was, v) : '', l = told || any(person(w.v.pers).thanks), k = String(m.k);
     fly({ to: w, from: w.c.g.visible ? from : null, pic: pic(k), n: 1, best: w.v.h >= HEARTS, land: () => { if (cardOn(w.c)) homeCard(w, l, true); else sayOver(w, l, 80, true); } });
   }
+  if (m.op === 'favor' && w && v && was) { const l = secret(mySkill(v), was, v); if (cardOn(w.c)) homeCard(w, l || open!.card.line, v.h > was.h); else if (l) sayOver(w, l, 110, true); } // a heart can let you in on something
   if (m.op === 'out') toast(m.why === 'asked' ? m.name + ' packed up and left the island' : m.name + ' felt forgotten and moved away');
   if (m.op === 'gift' && w) present(w);
   if (!NET.on && m.folk) saveLocalCivic();
@@ -299,15 +303,17 @@ function lineOf(w: Walker): string {
 /** Their card comes up with a word from them on it. Pressing again takes the talk along (nextLine). */
 export function talkVillager(w: Walker): void {
   if (cardOn(w.c)) return nextLine(); if (resting(w.c)) return;
-  game.me!.yaw = Math.atan2(w.pos.x - game.me!.pos.x, w.pos.z - game.me!.pos.z); homeCard(w, lineOf(w)); srv({ t: 'folk', op: 'chat', id: w.id });
+  game.me!.yaw = Math.atan2(w.pos.x - game.me!.pos.x, w.pos.z - game.me!.pos.z); if (!passOn(w)) homeCard(w, lineOf(w)); srv({ t: 'folk', op: 'chat', id: w.id });
 }
+/** Their card with a word about a favor on it. */
+export const favorCard = (w: Walker, line: string): void => homeCard(w, line);
 function homeCard(w: Walker, line = '', pop = false): void {
-  const v = w.v, built = !!(game.civic.npc || {})[w.id], had = v.given === dayOf(Date.now()), next = () => had ? 'You\'ve already made my day. Come back tomorrow!' : hint(w.id);
+  const v = w.v, favor = favorFor(w), built = !!(game.civic.npc || {})[w.id], had = v.given === dayOf(Date.now()), next = () => had ? 'You\'ve already made my day. Come back tomorrow!' : hint(w.id);
   card({
     who: { id: w.id, name: w.name, c: w.c, pos: w.pos, face: seated(w) }, h: v.h, sk: mySkill(v), top: v.top, pop, line: line || next(), next,
     give: had ? undefined : k => { if (!take({ k, n: 1 })) return; busy(); srv({ t: 'folk', op: 'give', id: w.id, k, n: 1 }); },
     follow: { text: isOut(w.id) && withWhom.get(w.id) === myId() ? 'Stop following' : 'Follow me', go: () => { tapSound(); closeCard(); const stay = withWhom.get(w.id) === myId(), t = w.name + (stay ? ', you can stay here' : ', follow me!'); sayOver(game.me, t); NET.send({ t: 'chat', text: t }); if (stay) stayPut(w); else comeAlong(w, myId()); share([w.id], !stay); } },
-    note: built ? '' : w.name + ' needs a house. Get one at the town hall.',
+    favor, note: favor?.note || (built ? '' : w.name + ' needs a house. Get one at the town hall.'),
   });
 }
 

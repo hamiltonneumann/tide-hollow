@@ -62,6 +62,8 @@ export interface Villager {
   h: number; idle: number;
   /** the day of their last present (dayOf): one a day counts */
   given?: number;
+  /** the day somebody last did them a favor (core/favors.ts): one a day gives a heart */
+  fav?: number;
   /** who has had their chance of a rare present, and on which day */
   met: Record<string, number>;
   /** what a town meeting made them, if anything */
@@ -228,6 +230,9 @@ export function folkAct(h: FolkHome, m: any, who: Who, rnd: () => number = Math.
   if (m.op === 'give') {
     if (v.given === day || !likes(id, String(m.k)) || m.n !== 1) return { me: { t: 'folk_no', why: 'late', id, k: m.k, n: m.n } }; // someone else was quicker: they get their things back
     v.top = Math.max(v.top || 0, v.h); v.h = Math.min(HEARTS, v.h + 1); v.top = Math.max(v.top, v.h); v.idle = 0; v.given = day; return { all: { t: 'folk', op: 'gave', id, by: who.pid, k: m.k, n: m.n, folk } };
+  }
+  if (m.op === 'favor') { // whoever did it has been paid by their own game; the heart comes once a day
+    if (v.fav === day) return null; v.fav = day; v.top = Math.max(v.top || 0, v.h); v.h = Math.min(HEARTS, v.h + 1); v.top = Math.max(v.top, v.h); v.idle = 0; return { all: { t: 'folk', op: 'favor', id, by: who.pid, folk } };
   }
   if (m.op === 'chat') {
     if (v.h < GIFT_HEARTS || v.met[who.pid] === day) return null;

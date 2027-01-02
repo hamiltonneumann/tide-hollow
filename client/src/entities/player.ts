@@ -52,6 +52,7 @@ import { pace, RUN, SWIM } from '../core/pace';
 import { boatJump, boatNear, getIn, rideAct, rideLabel, rideMe, riding } from '../area/boats';
 import { justTalked, resting } from '../core/rest';
 import { talkVillager, villagerNear } from '../town/villagers';
+import { meetVisitor, visitorLabel, visitorNear } from '../world/visits';
 import { keeperLabel, keeperNear, noBanker, serve } from '../town/village';
 import { areaTarget, areaAct } from '../area/play';
 import { feedLabel, feedNear, feedPet, petEats, meet, saveFor, wildBusy, wildLabel, wildNear } from './wild';
@@ -143,6 +144,7 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
  if(!AREA.on&&!game.indoor&&!game.hp&&!game.placing&&!isPermit(game.P.eq)){const b=boatNear();if(b&&b.d<1.5){target={boat:b.b,nohit:true};act.textContent=k+(b.b.who.length?'hop in':'drive the boat');act.classList.remove('hide');return}}
  {const t=samTarget();if(t){target=t;act.textContent=k+t.label;act.classList.remove('hide');return}}
  {const n=keeperNear();if(n){target={vil:n,keeper:true,nohit:true};act.textContent=k+keeperLabel();act.classList.remove('hide');return}}
+ if(!isPermit(game.P.eq)&&visitorNear()){target={vil:visitorNear(),visitor:true,nohit:true};act.textContent=k+visitorLabel();act.classList.remove('hide');return}
  {const w=villagerNear();if(w&&!(isPermit(game.P.eq)&&!game.hp)&&!homeDoorNear()){target={vil:w,nohit:true};act.textContent=k+'talk to '+w.name;act.classList.remove('hide');return}}
  if(game.placing){updatePlacing();act.textContent=game.placing.ok?k+'put sign here':'Can\'t put a sign here';act.classList.remove('hide');return}
  if(!game.indoor){/* doors win over a chat (hamilton): no talking to Thomas by accident on the doorstep. And over a permit in your hand: going in puts it away */
@@ -185,6 +187,7 @@ export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;i
  if(target&&target.dig){digHere();return}
  if(target&&target.area){areaAct(target);return}
  if(target&&target.keeper&&game.P.eq!=='camera'){serve();return}
+ if(target&&target.visitor&&game.P.eq!=='camera'){meetVisitor();return}
  if(target&&target.vil&&game.P.eq!=='camera'){talkVillager(target.vil);return}
  {const dp=nearDrop();if(dp&&!(game.P.eq==='camera'&&game.me.c.camT>2.1)){pickUp(dp);return}}/* camera held but not raised still picks things up */
  if(target&&target.wild&&game.P.eq!=='camera'){meet(target.wild);return}

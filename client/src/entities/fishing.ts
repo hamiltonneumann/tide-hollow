@@ -33,6 +33,7 @@ import type { Char } from '../core/types';
 import { boatLuck } from '../core/boatshop';
 import { boatKind } from '../area/boats';
 import { oddMesh } from './oddfish';
+import { contestCatch } from '../world/visits';
 
 const V = new THREE.Vector3(), W = new THREE.Vector3();
 const basket = (): Record<string, number> => (game.P.fish ||= {});
@@ -139,7 +140,7 @@ export function fishAct(): void {
 }
 function snapped(why: string): void { stopFishing(); sfx('whack', .5, 1.9); toast(why); }
 function land(f: Fish): void {
-  const l = lines.get('me')!; leap(f, () => game.me!.c, l.x, l.y, l.z); addFish('f:' + f.k); if (!f.junk) { tally('fish'); earnXP(XP_FISH[f.rar]); } NET.fx(13, 10 + CATCHES.indexOf(f)); stopFishing(false); sfx('step_water', 1, 1.2); startCatch(f);
+  const l = lines.get('me')!; leap(f, () => game.me!.c, l.x, l.y, l.z); addFish('f:' + f.k); if (!f.junk) { tally('fish'); earnXP(XP_FISH[f.rar]); contestCatch('', f); } NET.fx(13, 10 + CATCHES.indexOf(f)); stopFishing(false); sfx('step_water', 1, 1.2); startCatch(f);
 }
 let ring: HTMLElement | null = null;
 /** The "!" over the float when something bites, and how close the fish is to being yours. */
@@ -173,7 +174,7 @@ export function fishTick(dt: number): void {
 /** A friend cast (1), stopped (0) or caught something (10 and up). */
 export function netFish(b: any, a: number): void {
   if (a === 1) { const w = farWater(b.pos, b.tyaw) || { x: b.pos.x + Math.sin(b.tyaw) * 5, z: b.pos.z + Math.cos(b.tyaw) * 5 }; throwLine(b.id, () => b.c, w.x, surface(w.x, w.z), w.z); return; }
-  const l = lines.get(b.id), f = CATCHES[a - 10]; if (l && f) leap(f, () => b.c, l.x, l.y, l.z); dropLine(b.id);
+  const l = lines.get(b.id), f = CATCHES[a - 10]; if (f) contestCatch(b.id, f); if (l && f) leap(f, () => b.c, l.x, l.y, l.z); dropLine(b.id);
 }
 
 /* ---------- the basket (cooking is entities/campfire.ts) ---------- */
