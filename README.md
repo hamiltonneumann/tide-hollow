@@ -19,12 +19,14 @@ A cosy, landscape-only island game prototype. You create an account, build your 
 
 ## Controls
 
-| | Phone | PC |
-|---|---|---|
-| Walk | Left thumb (touch anywhere on the left half) | WASD or arrow keys |
-| Act (shake tree, wave) | Single tap on the right half | Click or E |
-| Jump | Double tap on the right half | Double click or Space |
-| Menu | ☰ top right | ☰ or Esc |
+| | |
+|---|---|
+| Walk | Left thumb (touch anywhere on the left half) |
+| Act (shake tree, wave) | Tap the right half |
+| Jump | The arrow button; again in the air for a double jump |
+| Menu | Your picture, top left |
+
+On your island you can jump up onto rocks, fountains, fences, statues, signs, garden beds and the mailbox. Anything solid says how high it is itself (`rise` or `top`, see `client/src/world/tops.ts`).
 
 ## What's in it
 

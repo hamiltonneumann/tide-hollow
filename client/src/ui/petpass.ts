@@ -27,7 +27,7 @@ function wire(): void {
   me.addEventListener('pointerdown', e => e.stopPropagation()); // or the picture takes the finger to spin the animal round
   me.onclick = at('ppBack').onclick = () => openMine();
   at('ppWearGo').onclick = () => wear(true); at('pwDone').onclick = () => wear(false);
-  at('ppBoard').onclick = () => { if (lodge?.()) closeModals(); };
+  onHold(at('ppBoard') as HTMLButtonElement, () => { if (lodge?.()) closeModals(); }, () => toast('Hold it down to board your pet'));
   onHold(at('ppFree') as HTMLButtonElement, () => { closeModals(); free(); }, () => toast('Hold it down to release your pet'));
 }
 /** Turns the page to what it can wear (ui/petwear.ts), and back. */

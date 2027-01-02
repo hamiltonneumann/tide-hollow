@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { live } from './build';
 import { solidsNear } from '../world/nearby';
 import { groundY, landY } from '../world/terrain';
-import { TOPS, type Up } from './state';
+import { AREA, TOPS, type Up } from './state';
+import { clears, islandTop } from '../world/tops';
 import { PULL, ROOF } from './walk';
 
 /** The biggest step down that isn't a fall. */
@@ -22,12 +23,13 @@ export function topAt(x: number, z: number, y: number, solid = false): number {
   }
   return top;
 }
-TOPS.at = (x, z, y) => topAt(x, z, y, true);
+TOPS.at = (x, z, y) => AREA.on ? topAt(x, z, y, true) : islandTop(x, z, y);
 /** Walls and rocks for someone jumping or up on something: whatever they're already high enough to step onto lets them by. */
 export function resolveHigh(x: number, z: number, r: number, feet: number, air: boolean): [number, number] {
   for (const c of solidsNear(x, z)) {
     const dx = x - c.x, dz = z - c.z, d = Math.hypot(dx, dz), m = r + c.r; if (d >= m || d < 1e-4) continue;
-    if (c.hop) { const k = Math.min(d, air ? .4 : .12) / d; if (topAt(x - dx * k, z - dz * k, feet + 60, true) <= feet + (air ? PULL : ROOF)) continue; }
+    if (!AREA.on) { if (clears(c, x, z, feet + (air ? PULL : ROOF), Math.min(d, air ? .4 : .12) / d)) continue; }
+    else if (c.hop) { const k = Math.min(d, air ? .4 : .12) / d; if (topAt(x - dx * k, z - dz * k, feet + 60, true) <= feet + (air ? PULL : ROOF)) continue; }
     x = c.x + dx / d * m; z = c.z + dz / d * m;
   }
   return [x, z];

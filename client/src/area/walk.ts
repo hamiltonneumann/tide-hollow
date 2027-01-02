@@ -1,6 +1,6 @@
 // Getting about on hills: what you can walk up, what you have to climb, sliding, ledges and falling.
 import { groundY, landY } from '../world/terrain';
-import { AREA, MAX_SLOPE, STEP_UP, TOPS, waterAt } from './state';
+import { AREA, MAX_SLOPE, SEA_Y, STEP_UP, TOPS, waterAt } from './state';
 
 /** What holds you up at a spot: the ground or something on it, or the water when that's higher (you float with your head out). */
 export const footing = (x: number, z: number): number => Math.max(groundY(x, z), waterAt(x, z) - .6);
@@ -9,7 +9,7 @@ export const footing = (x: number, z: number): number => Math.max(groundY(x, z),
 export const LIP = .4, PULL = 1.25, /** the biggest step up while walking about on top of things, so a steep roof holds you even at a run */ ROOF = .8;
 /** What holds a player up. In the air, or already up on something, that can be the top of an object just below their feet. */
 export function holdY(o: any, x: number, z: number, slack = o.up && !(o.jy > 0) ? ROOF : LIP): number {
-  const g = footing(x, z); if (!AREA.on || !(o.jy > 0 || o.vy > 0 || o.up)) return g;
+  const off = o.jy > 0 || o.vy > 0 || o.up, g = AREA.on ? footing(x, z) : off ? Math.max(groundY(x, z), SEA_Y - .6) : groundY(x, z); if (!off) return g;
   return Math.max(g, TOPS.at(x, z, (o.by === undefined ? g : o.by) + Math.max(0, o.jy || 0) + slack));
 }
 /** Can someone on foot get from one spot to one close by? Down is always fine; up only if it isn't too steep or too tall a step. */
@@ -57,7 +57,7 @@ export const wall = (x: number, z: number, f = fall(x, z)): boolean => f.s > MAX
  *  and if you can't hold on you slide back down (me.slide), with no jumping until your feet find level ground. */
 export function climb(me: any, nx: number, nz: number, dt: number, pushing: boolean, canHold: boolean): [number, number] {
   const x = me.pos.x, z = me.pos.z;
-  if (!AREA.on) { me.cl = me.slide = false; return [nx, nz]; }
+  if (!AREA.on) return hop(me, nx, nz, pushing);
   if (me.hang != null) return [x, z]; // pulling yourself up
   const here = holdY(me, x, z), wet = !!me.c.swim, f = fall(x, z), L = me.last;
   // knocked or dashed over an edge: the ground is suddenly far below
@@ -100,6 +100,17 @@ export function climb(me: any, nx: number, nz: number, dt: number, pushing: bool
   const there = holdY(me, nx, nz);
   if (air) { me.by = there; me.jy = Math.max(.001, top - there); } // the ground rises and falls under you; your height in the air doesn't
   else if (here - there > STEP_UP && !wet) { me.by = there; me.jy = here - there; me.vy = me.slide ? -me.sl * .5 : 0; me.dbl = false; me.slide = false; } // off a ledge
+  return [nx, nz];
+}
+
+/** The same on your own island, where there's nothing to climb: you jump up onto things, catch an edge that's a little too high, and drop off again. */
+function hop(me: any, nx: number, nz: number, pushing: boolean): [number, number] {
+  const x = me.pos.x, z = me.pos.z; me.cl = me.slide = false; if (me.hang != null) return [x, z]; if (me.c.swim) return [nx, nz];
+  const air = me.jy > 0 || me.vy > 0, here = holdY(me, x, z), top = (me.by === undefined ? here : me.by) + me.jy;
+  if (air && pushing && me.vy < 6) { const edge = TOPS.at(nx, nz, top + PULL); if (edge > top + LIP && edge > groundY(nx, nz) + .3 && TOPS.at(x, z, top + PULL) <= top + LIP) { me.hang = edge; me.by = top; me.jy = 0; me.vy = 0; me.dbl = false; me.up = true; return [nx, nz]; } }
+  const there = holdY(me, nx, nz);
+  if (air) { if (there <= top + LIP) { me.by = there; me.jy = Math.max(.001, top - there); } } // stepping up onto the dock or the ship is eased by baseY
+  else if (me.up && here - there > STEP_UP) { me.by = there; me.jy = here - there; me.vy = 0; me.dbl = false; }
   return [nx, nz];
 }
 

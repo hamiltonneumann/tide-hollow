@@ -209,4 +209,4 @@ const digUp=()=>thingOf(PERMIT.shovel);
 const thingOf=(q: any): Thing=>({k:q.k,pic:ICON[q.k],name:q.name,about:q.sh?'Digs up anything that was placed.':q.tr==='rock'?'Place one, or take one away.':q.tr?'Plant one, or clear one away.':q.fe||q.lp?'Place as many as you like.':'Lay it on the ground, or take it up again.'});
 /* first time you pick something from the building permit, a one-line how-to */
 export function permitHint(k: any){const q=PERMIT[k];if(!q)return;game.P.hint=game.P.hint||{};if(game.P.hint[k])return;game.P.hint[k]=1;
-  const v=game.touchMode?'Tap':'Click';toast(q.sh?`${v} anything that was placed to dig it up.`:q.tr==='rock'?`${v} a spot to place a rock. ${v} one to take it away.`:q.tr?`${v} a spot to plant a ${q.name.toLowerCase()}. ${v} one to clear it.`:`${v} the ground to lay ${q.name.toLowerCase()}. ${v} it again to remove it.`)}
+  const v='Tap';toast(q.sh?`${v} anything that was placed to dig it up.`:q.tr==='rock'?`${v} a spot to place a rock. ${v} one to take it away.`:q.tr?`${v} a spot to plant a ${q.name.toLowerCase()}. ${v} one to clear it.`:`${v} the ground to lay ${q.name.toLowerCase()}. ${v} it again to remove it.`)}

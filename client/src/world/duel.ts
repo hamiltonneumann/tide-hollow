@@ -28,7 +28,7 @@ export function armCrew(): string {
 }
 
 /* ---------- the lessons ---------- */
-const attackKey = () => game.touchMode ? 'tap the right side of the screen' : 'click or press E', holdKey = () => game.touchMode ? 'press and hold the right side of the screen' : 'hold down E', jumpKey = () => game.touchMode ? 'tap the jump button' : 'press Space';
+const attackKey = () => 'tap the right side of the screen', holdKey = () => 'press and hold the right side of the screen', jumpKey = () => 'tap the jump button';
 interface Lesson { name: string; say: () => string; goal: () => string; need: number }
 const LESSONS: Lesson[] = [
   { name: 'Shield', need: 2, say: () => `First, your shield. To raise it, ${holdKey()}. It stops every swing, but the third one breaks it and leaves you worn out. I'll swing, you block.`, goal: () => `Block Sam's swings: ${holdKey()}` },
