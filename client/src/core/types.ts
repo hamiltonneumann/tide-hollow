@@ -182,6 +182,8 @@ export interface Profile extends Kit {
   met?: Met;
   /** Your animals in the shelter's stalls. Like `pet`, they're yours on every island (core/wild.ts). */
   boarded?: Stalls;
+  /** hats, colors, knives and badges for your animal that you've had a look at (ui/petwear.ts) */
+  petSeen?: string[];
   /** lifetime totals over all your islands (core/deeds.ts) */
   life?: Record<string, number>;
 }

@@ -54,7 +54,7 @@ const LID = new THREE.SphereGeometry(1, 12, 9), LASH = new THREE.TorusGeometry(1
 /** Which of its three colours is round its eyes: the main one, unless it says otherwise. */
 const ROUND: Partial<Record<string, number>> = { raccoon: 2, hedgehog: 1 };
 function lids(q: Runner): THREE.Group {
-  const g = new THREE.Group(), e = q.a.eye; q.a.head.add(g); if (!e) return g; const [x, y, z, r] = e, fur = new THREE.MeshToonMaterial({ color: (q.s.coats[q.p.c] || q.s.coats[0])[ROUND[q.p.k] ?? 0] });
+  const g = new THREE.Group(), e = q.a.eye; q.a.head.add(g); if (!e) return g; const [x, y, z, r] = e, fur = new THREE.MeshToonMaterial({ color: (q.s.coats[q.p.c] || q.s.coats[0]).c[ROUND[q.p.k] ?? 0] });
   for (const s of [-1, 1]) { const l = new THREE.Mesh(LID, fur), k = new THREE.Mesh(LASH, INK); l.scale.set(r * 1.3, r * 1.45, r * 1.05); l.position.set(s * x, y, z); k.scale.set(r, r * .7, r); k.position.set(s * x, y, z + r * .95); k.rotation.z = Math.PI; g.add(l, k); } return g;
 }
 /** Curls it up when it's asleep, and straightens it out again. Called last thing, once its legs have been moved. */

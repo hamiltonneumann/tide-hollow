@@ -27,10 +27,10 @@ import { passScene, PS } from './passport';
 /* ---------- in the stalls ---------- */
 interface Guest { p: Pet; key: string; a: Animal; x: number; z: number; tx: number; tz: number; yaw: number; st: 'idle' | 'walk' | 'eat' | 'sit'; t: number }
 const guests: (Guest | null)[] = Array(BOARD).fill(null), signs: string[] = []; let room: THREE.Group | null = null;
-const keyOf = (p: Pet): string => p.k + p.c + p.j;
+const keyOf = (p: Pet): string => [p.k + p.c + p.j, p.h, p.t, p.s].join('|');
 const leave = (n: number): void => { const g = guests[n]; if (g) dropAnimal(g.a); guests[n] = null; };
 function arrive(n: number, p: Pet): Guest {
-  const a = makeAnimal(p.k, p.c); dress(a, p.j, bagOn(p) || ''); scene.add(a.g); const x = STALL.x[n] + (n % 2 ? .3 : -.2), z = STALL.z + .15;
+  const a = makeAnimal(p.k, p.c); dress(a, p.j, bagOn(p) || '', p); scene.add(a.g); const x = STALL.x[n] + (n % 2 ? .3 : -.2), z = STALL.z + .15;
   return { p, key: keyOf(p), a, x, z, tx: x, tz: z, yaw: (n - 1.5) * -.3, st: 'idle', t: 1 + n * .8 };
 }
 /** What it gets up to, when you aren't at its fence: a few steps, a bite from the bowl, a sit down. */
@@ -100,7 +100,7 @@ const pics = new Map<string, string>();
 /** Its picture, drawn once with the passport's renderer. */
 function picture(p: Pet): string {
   const b = bagOn(p) || '', id = keyOf(p) + b, had = pics.get(id); if (had) return had; passScene();
-  const a = makeAnimal(p.k, p.c); dress(a, p.j, b); a.g.rotation.y = .6; animAnimal(a, 0, 0, 0); const others = PS.scene.children.filter((o: THREE.Object3D) => (o as THREE.Group).isGroup && o.visible); for (const o of others) o.visible = false;
+  const a = makeAnimal(p.k, p.c); dress(a, p.j, b, p); a.g.rotation.y = .6; animAnimal(a, 0, 0, 0); const others = PS.scene.children.filter((o: THREE.Object3D) => (o as THREE.Group).isGroup && o.visible); for (const o of others) o.visible = false;
   PS.scene.add(a.g); a.g.updateMatrixWorld(true); const x = new THREE.Box3().setFromObject(a.g), c = x.getCenter(new THREE.Vector3()), r = x.getSize(new THREE.Vector3()).length() / 2, far = r / Math.sin(Math.PI / 12) * .93, w = OL.w.value, s = OL.asp.value;
   PS.w = 0; PS.r.setSize(120, 120, false); PS.cam.aspect = 1; PS.cam.updateProjectionMatrix(); PS.cam.position.set(c.x, c.y + far * .2, c.z + far); PS.cam.lookAt(c); OL.w.value = .03; OL.asp.value = 1; PS.r.render(PS.scene, PS.cam); const url = PS.r.domElement.toDataURL();
   OL.w.value = w; OL.asp.value = s; dropAnimal(a); for (const o of others) o.visible = true; const pic = `<img alt="" src="${url}">`; pics.set(id, pic); return pic;

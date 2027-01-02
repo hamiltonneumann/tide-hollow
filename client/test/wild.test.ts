@@ -21,7 +21,7 @@ describe('wild animals', () => {
 });
 describe('a companion', () => {
   it('only gets through if the game can draw it', () => {
-    expect(tidyPet({ k: 'fox', c: 1, n: 'Maple', r: 2, j: 'feral' })).toEqual({ k: 'fox', c: 1, n: 'Maple', r: 2, j: 'feral' }); expect(tidyPet({ k: 'fox', c: 99, n: '', r: 0, j: 'scout', nn: true })).toEqual({ k: 'fox', c: 2, n: 'Fox', r: 0, j: 'scout', nn: true });
+    expect(tidyPet({ k: 'fox', c: 1, n: 'Maple', r: 2, j: 'feral' })).toEqual({ k: 'fox', c: 1, n: 'Maple', r: 2, j: 'feral' }); expect(tidyPet({ k: 'fox', c: 99, n: '', r: 0, j: 'scout', nn: true })).toEqual({ k: 'fox', c: SPECIES[0].coats.length - 1, n: 'Fox', r: 0, j: 'scout', nn: true });
     for (const bad of [null, 'fox', {}, { k: 'dragon' }, { k: '__proto__' }, []]) expect(tidyPet(bad)).toBe(null);
   });
   it('from before rarity gets one of its own, and keeps it', () => { const old = { k: 'fox', c: 1, n: 'Maple' }, a = tidyPet(old)!; expect(RARE_ODDS[a.r]).toBeGreaterThan(0); expect(a.j).toBe('scout'); expect(tidyPet(old)).toEqual(a); expect(tidyPet(a)).toEqual(a); for (const r of [-1, 4, 1.5, '2']) expect(RARE_ODDS[tidyPet({ ...old, r })!.r]).toBeGreaterThan(0); });

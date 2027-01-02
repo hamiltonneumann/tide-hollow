@@ -22,14 +22,18 @@ export const bgOf = (app: object | null | undefined): string => { const k = (app
 /* ---------- which are yours ---------- */
 /** lv: the best level you've had. life: lifetime totals. beat: world bosses beaten on any island. got: color stripes, which also remember a boss. */
 export interface BgMine { lv: number; life: Life; beat: readonly string[]; got: readonly string[] }
-export function hasBg(id: string, m: BgMine): boolean {
-  const b = BGS[id]; if (!b) return false; if (b.lv) return m.lv >= b.lv;
+export const hasBg = (id: string, m: BgMine): boolean => !!BGS[id] && opened(BGS[id], m);
+/** What opens a background, or anything else that opens the same way (core/petwear.ts). */
+export type Opens = Pick<PassBg, 'lv' | 'deed' | 'boss'>;
+export function opened(b: Opens, m: BgMine): boolean {
+  if (b.lv) return m.lv >= b.lv;
   if (b.deed) { const d = DEEDS.find(q => q.k === b.deed![0])!; return medals(d, m.life[d.k] || 0) > b.deed[1]; }
   return !b.boss || m.beat.includes(b.boss) || m.got.includes(bossStripe(b.boss)!);
 }
 /** How to get one, in a few words. */
-export function bgHow(id: string): string {
-  const b = BGS[id]; if (b.lv) return `Reach level ${b.lv}`; if (b.boss) return `Beat ${BOSSES.find(q => q.k === b.boss)!.n}`; if (!b.deed) return '';
+export const bgHow = (id: string): string => openHow(BGS[id]);
+export function openHow(b: Opens): string {
+  if (b.lv) return `Reach level ${b.lv}`; if (b.boss) return `Beat ${BOSSES.find(q => q.k === b.boss)!.n}`; if (!b.deed) return '';
   const d = DEEDS.find(q => q.k === b.deed![0])!; return `${d.n}: ${d.at![b.deed[1]].toLocaleString('en-US')} (${MEDALS[b.deed[1]].toLowerCase()} tier)`;
 }
 /** The ones that come with going from one level to another, with reaching tiers of an achievement (by name), and with a boss. */
