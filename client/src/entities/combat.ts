@@ -144,6 +144,11 @@ export const dummies: Foe[]=[];
 const marks=()=>dummies.length?[...foes,...dummies]:foes,hittable=()=>folk.length?[...marks(),...folk]:marks();
 /** Everything you can do to an enemy counts on this one: not a person, and not Sam. */
 const fair=(f: Foe)=>!f.folk||!!f.dummy;
+/** In a fight, or going for an enemy, with a weapon in your hand: no tap locks on to one of an area's people, or starts a chat (hamilton 2027-01-02). */
+export function brawling(){const me=game.me,L=ME.lockF;if(!me||!(BLADE[game.P.eq||'']||game.P.eq==='bow'))return false;
+ return !!ME.went||!!L&&fair(L)&&alive(L)||foes.some(f=>fighting(f)&&!f.off&&f.pos.distanceTo(me.pos)<TUNE.nextOn)}
+/** A person, who you never mean to fight while there are enemies about. Sam's lesson is a fight of its own. */
+const bystander=(f: Foe)=>!fair(f)&&f!==SPAR.f;
 let campOf: string|null=null;
 export const ME={/* seconds left of a Capling's cloud: your controls are turned around */dizzy:0,/** seconds left on one of Queen Silkmaw's webs, wrapped up in it, and standing in The Hollow's tide */web:0,wrap:0,wet:0,/** and in Dustail's quicksand */sand:0,/** Duchess Honeysting's honey, and Klonk's oil */honey:0,oil:0,feast:0,/* seconds of a good meal left: swings are free */tt:0,/** what's landing: swing 1 to 3, or 4 for the jump attack */move:0,en:TUNE.enMax,enT:0,tired:false,wasTired:false,stun:0,hold:false,holdAt:0,exT:0,guard:false,pend:false,guarded:false,aiming:false,bowT:0,lowOn:false,lowWalk:0,/** Second wind has already saved you in this fight */winded:false,combo:0,out:99,ko:0,lunge:null as null|{x:number;z:number;t:number;then?:()=>void;f?:Foe},lockF:null as null|Foe,/** the one your own attack locked on to (not a tap), and when you last let go of one (game.T) */lockA:null as null|Foe,/** someone you went for who hadn't noticed you, and when (game.T): locked on to if that wakes them */went:null as null|Foe,wentT:0,freeT:-1,/** which way they were last frame, while you aim the bow at them */lockB:null as null|number,slam:false,kb:{x:0,z:0}};
 export const combat={hitstop:0,ME};
@@ -342,7 +347,8 @@ const tAim=new THREE.Mesh(TRING_G,new THREE.MeshBasicMaterial({color:'#ff6b5b',t
 tAim.renderOrder=tLock.renderOrder=2;tAim.visible=tLock.visible=false;scene.add(tAim,tLock);
 function targetRings(dt: number){const me=game.me,L=ME.lockF,over=!!L&&(L.st==='dead'||L===ME.lockA&&!noticed(L));/* beaten, or it gave up on you */
  {const w=ME.went;if(w&&(L||game.T-ME.wentT>1.5||ME.freeT>ME.wentT||!autoLock()||!visible()))ME.went=null;else if(w){const n=w.st==='dead'?nextFoe(w):noticed(w)?w:null;if(n&&!calmAt(n))lockTo(n)}}
- if(L&&(over||!me||game.mode!=='play'||game.indoor||ME.ko>0||Math.hypot(L.pos.x-me.pos.x,L.pos.z-me.pos.z)>TUNE.lockFar)){ME.lockF=null;
+ if(L&&bystander(L)&&brawling()){/* enemies have turned up: they come first */ME.lockF=null;const n=autoLock()?nextFoe(L):null;if(n)lockTo(n)}
+ else if(L&&(over||!me||game.mode!=='play'||game.indoor||ME.ko>0||Math.hypot(L.pos.x-me.pos.x,L.pos.z-me.pos.z)>TUNE.lockFar)){ME.lockF=null;
   if(over&&fair(L)&&autoLock()&&visible()){const n=nextFoe(L);if(n)lockTo(n)}}
  view.lock=ME.lockF?ME.lockF.pos:null;
  const armed=!!me&&game.mode==='play'&&!game.indoor&&ME.ko<=0&&!!(BLADE[game.P.eq||'']||game.P.eq==='bow');
@@ -351,8 +357,8 @@ function targetRings(dt: number){const me=game.me,L=ME.lockF,over=!!L&&(L.st==='
  if(aim){tAim.visible=true;tAim.position.set(aim.pos.x,groundY(aim.pos.x,aim.pos.z)+.05,aim.pos.z);(tAim.material as THREE.MeshBasicMaterial).opacity=.28+Math.sin(game.T*4)*.08}else tAim.visible=false}
 /** A tap or click on a stranger (screen point x, y in game pixels): lock on, or let go if it's the one already locked. True if it was on one. */
 export function pickFoe(x: number,y: number){const me=game.me;if(!me||game.mode!=='play'||game.indoor)return false;let best: Foe|null=null,bd=1e9;
- const armed=!!(BLADE[game.P.eq||'']||game.P.eq==='bow');
- for(const f of hittable()){if(f.st==='dead'||!f.c.g.visible)continue;if(!fair(f)&&(!armed||Math.hypot(f.pos.x-me.pos.x,f.pos.z-me.pos.z)<1.7+f.o.size*.9))continue;/* close by, a tap talks (or swings, once locked on) */if(Math.hypot(f.pos.x-me.pos.x,f.pos.z-me.pos.z)>TUNE.lockFar*.8)continue;
+ const armed=!!(BLADE[game.P.eq||'']||game.P.eq==='bow'),busy=brawling();
+ for(const f of hittable()){if(f.st==='dead'||!f.c.g.visible||busy&&bystander(f))continue;if(!fair(f)&&(!armed||Math.hypot(f.pos.x-me.pos.x,f.pos.z-me.pos.z)<1.7+f.o.size*.9))continue;/* close by, a tap talks (or swings, once locked on) */if(Math.hypot(f.pos.x-me.pos.x,f.pos.z-me.pos.z)>TUNE.lockFar*.8)continue;
   V.set(f.pos.x,f.pos.y+.1,f.pos.z).project(cam);if(V.z>1)continue;const fx=(V.x*.5+.5)*gW(),fy=(-V.y*.5+.5)*gH();V.set(f.pos.x,f.pos.y+2,f.pos.z).project(cam);const hy=(-V.y*.5+.5)*gH(),h=Math.max(40,fy-hy),w=Math.max(30,h*.42);
   if(Math.abs(x-fx)>w||y<hy-14||y>fy+16)continue;const dd=Math.abs(x-fx)+Math.abs(y-(fy+hy)/2)*.5;if(dd<bd){bd=dd;best=f}}
  if(!best)return false;ME.lockF=ME.lockF===best?null:best;ME.lockA=null;if(!ME.lockF){ME.freeT=game.T;me.comboQ=false}/* let go: a swing still queued doesn't lock on again */sfx('tap',.8,ME.lockF?1.4:.9);if(ME.lockF){const f=ME.lockF;pop('Locked on',f.pos.x,f.pos.y+2.3,f.pos.z,'alert',.7)}return true}
