@@ -13,6 +13,8 @@ export const MOOR = {
   inside: (x: number, z: number): [number, number] => [x, z],
   /** Its middle, wherever it is just now. */
   x: 0, z: 0,
+  /** New villagers on board (town/ashore.ts): they're drawn on its deck like the crew. */
+  riders: [] as any[],
   /** Masts and sails: they turn see-through while you're aboard, or when they're right in front of the camera. */
   rig: null as THREE.Object3D | null,
 };

@@ -63,6 +63,11 @@ function build(): THREE.Group {
 }
 /** From the ship's own measure to the island's. */
 const spot = (x: number, z: number, p = tied): { x: number; z: number } => { const c = Math.cos(p.r), s = Math.sin(p.r); return { x: p.x + (x * c + z * s) * SIZE, z: p.z + (-x * s + z * c) * SIZE }; };
+/** A place on the ship where it's tied up, and the way it points. */
+export const deckSpot = (x: number, z: number): Pose => ({ ...spot(x, z), r: tied.r });
+/** When you last sailed in at home (performance.now()), and whether that was just now: whoever you invited is aboard. */
+let homeT = -1e9;
+export const homeBySea = (): boolean => performance.now() - homeT < 45e3;
 
 /** And back. */
 const local = (x: number, z: number): [number, number] => { const c = Math.cos(tied.r), s = Math.sin(tied.r), dx = (x - tied.x) / SIZE, dz = (z - tied.z) / SIZE; return [dx * c - dz * s, dx * s + dz * c]; };
@@ -120,6 +125,7 @@ function aboard(): void {
 }
 /** You're aboard as it leaves: a short film of it sailing off, and then `go`. */
 export function sailOff(go: () => void): void {
+  homeT = -1e9;
   const from = { ...tied }, me = game.me; if (!ship || !me || !moored()) { if (!AREA.on) shipLeaves(); go(); return; }
   const [ox, oz] = seaward(), p0 = new THREE.Vector3(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), home = !AREA.on; let first = true;
   roll((c, t) => { // one shot: it lifts away from where you were looking, and hangs back as the ship makes for the open sea
@@ -142,7 +148,7 @@ export function sailIn(play: () => void): boolean {
     key = '?'; for (const c of cols) { const i = game.colliders.indexOf(c); if (i >= 0) game.colliders.splice(i, 1); } leg = null; wait = 0; cols = []; MOOR.decks = []; MOOR.away = false; if (!l || !me) return false;
     ship = ship || build(); tied = berth(l); moor();
   }
-  if (!sea || !l || !me || !moored()) return false;
+  if (!sea || !l || !me || !moored()) return false; if (!AREA.on) homeT = performance.now();
   aboard(); view.yaw = view.inYaw = Math.atan2(-l.c, -l.s); // you and the camera end up looking ashore
   const [ox, oz] = seaward(); swell = 1; MOOR.away = true; plank.visible = false; slipIn(LANE, cut);
   roll((c, t) => { // from behind, over the open sea, with the land ahead
@@ -159,7 +165,7 @@ export const samDist = (): number => sam && game.me && moored() ? Math.hypot(sam
 /** While it sails, whoever stands on it goes along: they're drawn on its deck, looking ahead. */
 function carry(dt: number): void {
   const me = game.me, L = leg; if (!L || !MOOR.away) return; const c = Math.cos(at.r), s = Math.sin(at.r), k = smooth(L.slip === 'in' ? (L.len - L.went - 3) / 12 : L.went / 8);
-  for (const o of [me, ...game.bots] as any[]) {
+  for (const o of [me, ...game.bots, ...MOOR.riders] as any[]) {
     if (!o || o.inside || shipY(o.pos.x, o.pos.z) === null || o === me && !filming()) continue; const [x, z] = local(o.pos.x, o.pos.z), g = o.c.g;
     if (o === me) { o.c.swim = false; animChar(o.c, dt, false, 0); }
     g.position.set(at.x + (x * c + z * s) * SIZE, o.pos.y + ship!.position.y - RIDE, at.z + (-x * s + z * c) * SIZE); g.rotation.y = swing(at.r + ((o === me ? o.yaw : o.tyaw) || 0) - tied.r, at.r + Math.PI / 2, k);

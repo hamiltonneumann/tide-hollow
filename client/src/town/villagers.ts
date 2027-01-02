@@ -27,7 +27,7 @@ import { saveLocalCivic } from '../world/permits';
 import { isPermit } from '../core/papers';
 import { isIslander } from '../world/townhall';
 import { fishIcon, fishName, fishOf } from '../core/fish';
-import { known, skillBox, skillOf, TELL_RARE, TELL_TRADE, type Skill, atHome, dayOf, folkId, FOLK_MAX, shopKey, JOB_NAME, tradeOf, WORK_LINES, HEARTS, HEARTS_PAL, likes, NOT_THAT, person, persOf, SAME_AGAIN, saysYes, tasteOf, TASTES, type Item, type Villager } from '../core/villagers';
+import { known, skillBox, skillOf, TELL_RARE, TELL_TRADE, type Skill, atHome, dayOf, folkId, FOLK_MAX, shopKey, JOB_NAME, tradeOf, POST_AT, type Post, WORK_LINES, HEARTS, HEARTS_PAL, likes, NOT_THAT, person, persOf, SAME_AGAIN, saysYes, tasteOf, TASTES, type Item, type Villager } from '../core/villagers';
 import { findIcon, findName, findOf } from '../core/finds';
 import { conditions, wears } from '../core/wear';
 import { ARROWS, bundlesIn } from '../core/arrows';
@@ -50,6 +50,9 @@ import { joinIn, joining, leaveOff } from '../entities/joinin';
 import { heard, type Near } from '../core/joinin';
 import { isOut, withWhom } from './tagalong';
 import { favorFor, passOn } from './favors';
+import { ashoreTick, comeAshore, landed, landing } from './ashore';
+import { filming } from '../world/film';
+import { homeBySea, moored } from '../world/ship';
 
 const el = <K extends keyof HTMLElementTagNameMap>(t: K, cls = '', text = ''): HTMLElementTagNameMap[K] => { const e = document.createElement(t); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 const any = (a: string[]): string => a[Math.floor(Math.random() * a.length)];
@@ -237,7 +240,7 @@ interface Walker { id: string; v: Villager; look: string; c: any; name: string; 
 const live = new Map<string, Walker>();
 let isle: any = null, planT = 0, asked: Record<string, number> = {}, toldFull = false;
 const lookOf = (v: Villager) => v.name + v.s + JSON.stringify(v.app);
-function gone(w: Walker): void { withWhom.delete(w.id); if (guest?.w === w) guest = null; if (cardOn(w.c)) closeCard(); dropChar(w.c); const i = game.colliders.indexOf(w.col); if (i >= 0) game.colliders.splice(i, 1); live.delete(w.id); }
+function gone(w: Walker): void { landed(w.id); withWhom.delete(w.id); if (guest?.w === w) guest = null; if (cardOn(w.c)) closeCard(); dropChar(w.c); const i = game.colliders.indexOf(w.col); if (i >= 0) game.colliders.splice(i, 1); live.delete(w.id); }
 /** Brings the people walking about in step with the island's list. */
 export function syncVillagers(): void {
   if (!game.island || AREA.on) return; if (isle !== game.island) { for (const w of [...live.values()]) gone(w); isle = game.island; asked = {}; toldFull = false; }
@@ -253,9 +256,9 @@ export function syncVillagers(): void {
   for (const v of Object.values(folk)) { const q = p.pals?.[v.id]; if (q) q.top = Math.max(q.top || 0, v.top || 0, v.h); } // what they've told you at home stays known out there
   p.folkIds = ids; tally('friends', arrived.length); if (arrived.length) earnXP(XP_VILLAGER * arrived.length); if (arrived.length) p.guests = guests().filter(g => !ids.includes(g.id)); if (ids.length < FOLK_MAX) toldFull = false; save();
 }
-/** Those who said yes move in once you're home, one at a time. */
+/** Those who said yes move in once you're home, one at a time: while you sail in, so they're on the ship with you, or at once if you come back another way. */
 function bringHome(): void {
-  const g = (P().guests || [])[0]; if (!g || toldFull || game.mode !== 'play' || game.island!.title || game.P.kitCode !== game.island!.code || !isIslander()) return;
+  const g = (P().guests || [])[0]; if (!g || toldFull || game.mode !== 'play' && !(filming() && homeBySea()) || game.island!.title || game.P.kitCode !== game.island!.code || !isIslander()) return;
   const t = performance.now(); if (t - (asked[g.id] || -1e9) < 15e3) return; asked[g.id] = t; srv({ t: 'folk', op: 'join', v: g });
 }
 export function onFolk(m: any): void {
@@ -268,8 +271,8 @@ export function onFolk(m: any): void {
   const v: Villager | null = m.id ? (m.folk || {})[m.id] : null, was = m.id ? folkOf()[m.id] : null;
   if (m.folk) { game.civic.folk = m.folk; syncVillagers(); renderNpcHomes(false); if (game.hall?.phase === 'meet') layoutHall(); } // a seat for whoever just moved in
   const w = m.id ? live.get(m.id) : null;
-  if (m.op === 'in' && v) toast(v.name + ' moved to the island! Pick a spot for their house at the town hall');
-  if (m.op === 'job' && v) toast(v.job ? `${v.name} is the island's ${JOB_NAME[v.job].toLowerCase()} now! ` + (!tradeOf(v.job) ? `Find them at the ${v.job === 'bank' ? 'bank' : 'town hall'}` : (game.civic.npc || {})[shopKey(v.id)] || (game.civic.npc || {})[shopKey(v.job)] ? 'Their shop is open' : 'Their shop is ready to build: it\'s on the construction permit') : v.name + ' has no job now');
+  if (m.op === 'in' && v) { const say = () => toast(v.name + ' moved to the island! Pick a spot for their house at the town hall'); if (!w || !(homeBySea() || m.by !== myId() && moored()) || !comeAshore(w, () => { w.late = true; w.lagT = 0; if (live.get(w.id) === w) say(); })) say(); }
+  if (m.op === 'job' && v) toast(v.job ? `${v.name} is the island's ${JOB_NAME[v.job].toLowerCase()} now! ` + (!tradeOf(v.job) ? `Find them at the ${POST_AT[v.job as Post].n}` : (game.civic.npc || {})[shopKey(v.id)] || (game.civic.npc || {})[shopKey(v.job)] ? 'Their shop is open' : 'Their shop is ready to build: it\'s on the construction permit') : v.name + ' has no job now');
   if (m.op === 'gave' && w) {
     const mine = m.by === myId(), from = mine ? game.me : (game.bots.find(b => b.id === m.by) as Body | undefined) || null, told = v && was ? secret(mySkill(v), was, v) : '', l = told || any(person(w.v.pers).thanks), k = String(m.k);
     fly({ to: w, from: w.c.g.visible ? from : null, pic: pic(k), n: 1, best: w.v.h >= HEARTS, land: () => { if (cardOn(w.c)) homeCard(w, l, true); else sayOver(w, l, 80, true); } });
@@ -310,10 +313,10 @@ export function talkVillager(w: Walker): void {
 /** Their card with a word about a favor on it. */
 export const favorCard = (w: Walker, line: string): void => homeCard(w, line);
 function homeCard(w: Walker, line = '', pop = false): void {
-  const v = w.v, favor = favorFor(w), built = !!(game.civic.npc || {})[w.id], had = v.given === dayOf(Date.now()), next = () => had ? 'You\'ve already made my day. Come back tomorrow!' : hint(w.id);
+  const v = w.v, favor = favorFor(w), built = !!(game.civic.npc || {})[w.id], next = () => hint(w.id);
   card({
     who: { id: w.id, name: w.name, c: w.c, pos: w.pos, face: seated(w) }, h: v.h, sk: mySkill(v), top: v.top, pop, line: line || next(), next,
-    give: had ? undefined : k => { if (!take({ k, n: 1 })) return; busy(); srv({ t: 'folk', op: 'give', id: w.id, k, n: 1 }); },
+    give: k => { if (!take({ k, n: 1 })) return; busy(); srv({ t: 'folk', op: 'give', id: w.id, k, n: 1 }); },
     follow: { text: isOut(w.id) && withWhom.get(w.id) === myId() ? 'Stop following' : 'Follow me', go: () => { tapSound(); closeCard(); const stay = withWhom.get(w.id) === myId(), t = w.name + (stay ? ', you can stay here' : ', follow me!'); sayOver(game.me, t); NET.send({ t: 'chat', text: t }); if (stay) stayPut(w); else comeAlong(w, myId()); share([w.id], !stay); } },
     favor, note: favor?.note || (built ? '' : w.name + ' needs a house. Get one at the town hall.'),
   });
@@ -432,10 +435,11 @@ export function villagersTick(dt: number): void {
   bringHome(); villageTick(dt); findGuest(now0()); const me = game.mode === 'play' ? game.me : null, now = wNow() / 1000;
   if ((planT -= dt) <= 0) for (const w of live.values()) if (!w.path || w.plan !== planned()) { // one at a time: working out a walk takes a moment
     const s = hash(w.id + game.island.seed), first = !w.path; w.path = catPath(s, w.id); w.plan = planned(); planT = .25;
-    if (first) { const a = catAt(w.path, now); w.pos.set(a.x, 0, a.z); w.yaw = a.yaw; w.by = undefined; } break;
+    if (first && !landing(w.id)) { const a = catAt(w.path, now); w.pos.set(a.x, 0, a.z); w.yaw = a.yaw; w.by = undefined; } break;
   }
   if (open && game.P.eq === 'camera') closeCard();
   for (const w of live.values()) {
+    if (game.hall?.phase === 'meet' || withWhom.has(w.id)) landed(w.id); else if (landing(w.id)) { const i = game.colliders.indexOf(w.col); if (i >= 0) game.colliders.splice(i, 1); if (ashoreTick(w, dt, cardOn(w.c))) continue; }
     if (atMeeting(w, dt) || !w.path || tagAlong(w, dt)) continue; if (!joining(w.c) && indoors(w, now, dt, me)) continue; if (!game.colliders.includes(w.col)) game.colliders.push(w.col);
     const s = catAt(w.path, now), d = me && !game.indoor ? near(w.pos) : 99, talking = cardOn(w.c); let moving = false, spd = .5; const fan = joinIn(w.id, w.c, w.pos);
     if (fan && !talking) { w.yaw = turnTo(w.yaw, Math.atan2(fan.pos.x - w.pos.x, fan.pos.z - w.pos.z), dt * 7); w.lagT = 0; w.late = true; }

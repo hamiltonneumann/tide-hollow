@@ -26,11 +26,10 @@ describe('villagers', () => {
     expect(folkAct(home(), { op: 'join', v: who(1) }, guest)!.me.why).toBe('role'); expect(folkAct(home(), { op: 'join', v: { ...who(1), id: '__proto__' } }, me)!.me.why).toBe('role');
     folkAct(h, { op: 'leave', id: who(0).id }, me); expect(folkAct(h, { op: 'join', v: who(99) }, me)!.all.op).toBe('in');
   });
-  it('gains a heart for the right present, once', () => {
+  it('gains a heart for every right present, as many a day as you like', () => {
     const h = home(1), id = who(0).id, v = h.folk![id], [w, wrong] = ['sword', 't:shell', 'fruit', 'f:' + FISH[0].k].sort((a, b) => +likes(id, b) - +likes(id, a)); expect(v.h).toBe(HEARTS_IN);
     for (const m of [{ k: wrong, n: 1 }, { k: w, n: 5 }, { n: 1 }]) expect(folkAct(h, { op: 'give', id, ...m }, me)!.me.why).toBe('late'); expect(v.h).toBe(HEARTS_IN);
-    expect(folkAct(h, { op: 'give', id, k: w, n: 1 }, guest)!.all).toMatchObject({ op: 'gave', by: guest.pid, k: w }); expect(v.h).toBe(HEARTS_IN + 1); expect(folkAct(h, { op: 'give', id, k: w, n: 1 }, me)!.me).toMatchObject({ why: 'late', k: w, n: 1 });
-    expect(folkAct(h, { op: 'give', id, k: w, n: 1 }, { ...me, now: now + 864e5 })!.all.op).toBe('gave'); expect(v.h).toBe(HEARTS_IN + 2);
+    expect(folkAct(h, { op: 'give', id, k: w, n: 1 }, guest)!.all).toMatchObject({ op: 'gave', by: guest.pid, k: w }); expect(v.h).toBe(HEARTS_IN + 1); for (let i = 0; i < 4; i++) expect(folkAct(h, { op: 'give', id, k: w, n: 1 }, me)!.all.op).toBe('gave'); expect(v.h).toBe(HEARTS);
   });
   it('is only asked to leave by the mayor or a co-mayor, and the house comes down too', () => { const h = home(1), id = who(0).id; h.npc![id] = { x: 1, z: 1 }; expect(folkAct(h, { op: 'leave', id }, guest)).toBe(null); expect(folkAct(h, { op: 'leave', id }, me)!.home).toBe(true); expect(h.npc![id]).toBeUndefined(); expect(h.folk![id]).toBeUndefined(); });
   it('drifts away if nobody brings anything, on days somebody plays', () => {
@@ -51,6 +50,7 @@ describe('villagers', () => {
     expect(folkAct(h, { op: 'job', id: a, job: 'hall' }, hall)!.home).toBe(true); expect(h.npc).toEqual({ s_cook: { x: 1, z: 1 } }); expect(mayBuild(h.folk, shopKey(a))).toBe(false); // it stays, empty
     folkAct(h, { op: 'job', id: b, job: 'hall' }, hall); expect([h.folk![a].job, h.folk![b].job]).toEqual([undefined, 'hall']);
     expect(folkAct(h, { op: 'job', id: a, job: 'bank' }, hall)).toBe(null); h.npc!.bank = { x: 5, z: 5 }; expect(folkAct(h, { op: 'job', id: a, job: 'bank' }, hall)!.all.job).toBe('bank');
+    for (const k of ['shelter', 'museum']) { expect(folkAct(h, { op: 'job', id: a, job: k }, hall)).toBe(null); h.npc![k] = { x: 5, z: 5 }; expect(folkAct(h, { op: 'job', id: a, job: k }, hall)!.all.job).toBe(k); }
   });
   it('is given a job only by the mayor or a co-mayor, and only at a meeting', () => {
     const h = home(1), id = who(0).id, hall = { ...me, hall: true }; good(h, id, 'cook'); expect(folkAct(h, { op: 'job', id, job: 'cook' }, me)).toBe(null); expect(folkAct(h, { op: 'job', id, job: 'cook' }, { ...guest, hall: true })).toBe(null); expect(folkAct(h, { op: 'job', id, job: 'king' }, hall)).toBe(null);
