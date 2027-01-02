@@ -164,9 +164,11 @@ export type Size = [number, number];
 export const turned = ([w, d]: Size, r: number): Size => (r % 2 ? [d, w] : [w, d]);
 /** The spot by the door has to stay clear, so you can always get in and out. */
 const DOOR = { x: 1.2, z: 3 };
-/** Moves a thing back inside the room, on a grid of a quarter of a step. On the wall it goes to the nearest one. */
-export function settle(p: Put, size: Size): Put {
-  const on = wareOf(p.k)?.on, g = (n: number) => Math.round(n * 4) / 4, keep = (n: number, half: number) => { const m = Math.max(0, HALF - half); return Math.max(-m, Math.min(m, g(n))); };
+/** Small steps, for when you've zoomed in to get it just right. */
+export const FINE = 20;
+/** Moves a thing back inside the room, on a grid of a quarter of a step (per: how many to a step). On the wall it goes to the nearest one. */
+export function settle(p: Put, size: Size, per = 4): Put {
+  const on = wareOf(p.k)?.on, g = (n: number) => Math.round(n * per) / per, keep = (n: number, half: number) => { const m = Math.max(0, HALF - half); return Math.max(-m, Math.min(m, g(n))); };
   if (on === 'wall') { const q = onWall(p.x, p.z), [w] = size; return { ...p, ...(q.r ? { ...q, z: keep(q.z, w) } : { ...q, x: keep(q.x, w) }) }; }
   const [w, d] = turned(size, p.r); return { ...p, x: keep(p.x, w), z: keep(p.z, d) };
 }
@@ -189,9 +191,9 @@ export function heightOf(p: Put, others: readonly Put[], sizes: (k: string) => S
   return 0;
 }
 /** The nearest free spot for a thing, starting from where you want it. Null when the room is full. */
-export function spotFor(p: Put, others: readonly Put[], sizes: (k: string) => Size): Put | null {
+export function spotFor(p: Put, others: readonly Put[], sizes: (k: string) => Size, per = 4): Put | null {
   const size = sizes(p.k); for (let r = 0; r <= 9; r += .5) for (let i = 0, n = r ? Math.ceil(r * 8) : 1; i < n; i++) {
-    const a = i / n * Math.PI * 2, q = settle({ ...p, x: p.x + Math.cos(a) * r, z: p.z + Math.sin(a) * r }, size); if (!clash(q, others, sizes)) return q;
+    const a = i / n * Math.PI * 2, q = settle({ ...p, x: p.x + Math.cos(a) * r, z: p.z + Math.sin(a) * r }, size, per); if (!clash(q, others, sizes)) return q;
   }
   return null;
 }

@@ -3,7 +3,7 @@ import { kept, theirs, unpay } from './costs';
 import { roomSent } from '../world/homelayout';
 import { game } from '../core/state';
 import { setFlag } from '../world/flag';
-import { renderGround, saveLocalCivic, plantTree, treeAt, dropTree } from '../world/permits';
+import { renderGround, saveLocalCivic, plantKind, plantTree, treeAt, dropTree } from '../world/permits';
 import { HOME_COL, PENCIL, houseMesh, decoMailbox, removeHouse, addHouse, placeMyMailbox, houseKey, vacantHome } from '../world/houses';
 import { groundY } from '../world/terrain';
 import { $, esc, hash } from '../core/util';
@@ -103,6 +103,6 @@ export function onWorld(m: any){
  if(m.t==='note_no'){toast((<Record<string, string>>{kind:'Let\'s keep notes kind',slow:'Wait a moment before pinning another',full:'The board is full. Take a note down first',mine:'You can pin 3 notes at a time',empty:'Write something first'})[m.why]||'That note didn\'t stick')}
  if(m.t==='fence'){for(const[x,z,v]of m.cells||[]){const k=x+','+z,was=game.fenceMap.has(k);if(v==null&&was)kept('fence');else if(v!=null&&!was)theirs('fence');if(v==null)game.fenceMap.delete(k);else game.fenceMap.set(k,v)}game.civic.fence=Object.fromEntries(game.fenceMap);renderFence()}
  if(m.t==='ground'){for(const[x,z,g]of m.cells||[[m.x,m.z,m.g]]){const k=x+','+z,was=game.gOv.get(k);if(was!==g){if(was)kept(was);if(g)theirs(g)}if(g)game.gOv.set(k,g);else game.gOv.delete(k)}renderGround()}
- if(m.t==='tree'){const c={x:m.x,z:m.z};if(m.op==='add'){if(!game.treeEd.add.some((a)=>a[0]===m.x&&a[1]===m.z)){const ro=+m.rot||0;theirs(m.k==='palm'?'palm':'tree');game.treeEd.add.push([m.x,m.z,m.k==='palm'?'palm':'tree',ro]);plantTree(m.x,m.z,m.k==='palm'?'palm':'tree',true,ro)}}
-  else{const t=treeAt(c),i=game.treeEd.add.findIndex((a)=>a[0]===m.x&&a[1]===m.z);if(i>=0)kept(game.treeEd.add.splice(i,1)[0][2]);else if(!game.treeEd.rm.includes(m.x+','+m.z))game.treeEd.rm.push(m.x+','+m.z);/* a tree, or a bush */if(t){dropTree(t);puff(m.x+.5,m.z+.5,'#7bd389',8)}}}
+ if(m.t==='tree'){const c={x:m.x,z:m.z};if(m.op==='add'){if(!game.treeEd.add.some((a)=>a[0]===m.x&&a[1]===m.z)){const ro=+m.rot||0;const k=plantKind(m.k);theirs(k);game.treeEd.add.push([m.x,m.z,k,ro]);game.mapV++;if(k==='rock')puff(m.x+.5,m.z+.5,'#a89c92',8);else plantTree(m.x,m.z,k,true,ro)}}
+  else{const t=treeAt(c),i=game.treeEd.add.findIndex((a)=>a[0]===m.x&&a[1]===m.z);if(i>=0)kept(game.treeEd.add.splice(i,1)[0][2]);else if(!game.treeEd.rm.includes(m.x+','+m.z))game.treeEd.rm.push(m.x+','+m.z);/* a tree, a bush or a rock */game.mapV++;if(t){dropTree(t);puff(m.x+.5,m.z+.5,'#7bd389',8)}}}
  if(m.t==='hall')hallMsg(m)}
