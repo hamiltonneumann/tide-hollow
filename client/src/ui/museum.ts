@@ -32,7 +32,7 @@ export function museumTarget(): { area: true; nohit: true; label: string; act: (
   return on('look at the ' + (g ? low : isFish(k) ? 'empty tank' : 'empty stand'), () => toast(g ? `${n}, given by ${g.by === myId() ? 'you' : g.n}` : `${n}: nobody has given one yet`));
 }
 const progress = (): string => WINGS.map(w => `${w.n}: ${countIn(gifts(), w.items)} of ${w.items.length}`).join('. ') + '.';
-function openDesk(): void { openCards(draw()); sfx('tap'); }
+export function openDesk(): void { openCards(draw()); sfx('tap'); }
 function draw(): HTMLElement {
   const all = fresh(), about = (k: string) => `For ${wingOf(k).n}. You have ${held(k)}, and the museum keeps one. +${xpGift(k)} XP`;
   return cardMenu('mMuseum', `Museum, ${countIn(gifts())} of ${EXHIBITS.length}`, ICON.museum, all.map(k => ({ k, pic: isFish(k) ? fishIcon(k) : findIcon(k), name: museumName(k), n: held(k), c: hue(EXHIBITS.indexOf(k)) })), k => {

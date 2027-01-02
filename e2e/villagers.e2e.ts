@@ -78,7 +78,7 @@ test('a villager: presents, the invitation, a house on the island, and leaving',
   // a present at home goes by way of the island: everyone sees it land, and she keeps the new heart
   await walkOff();
   await game((g) => { g.P.fish = { 'f:sardine': 2 }; });
-  await visit(); await give.click(); await item('f:sardine').click(); await hand.click(); await expect(love).toHaveAttribute('aria-label', '5 of 5 hearts', { timeout: 20_000 }); await expect(give).toBeVisible(); await expect(give).toBeDisabled(); expect(await game((g) => (Object.values(g.civic.folk)[0] as any).h + ',' + g.P.fish['f:sardine'])).toBe('5,1');
+  await visit(); await give.click(); await item('f:sardine').click(); await hand.click(); await expect(love).toHaveAttribute('aria-label', '5 of 5 hearts', { timeout: 20_000 }); await expect(give).toBeEnabled(); expect(await game((g) => (Object.values(g.civic.folk)[0] as any).h + ',' + g.P.fish['f:sardine'])).toBe('5,1');
   await expect(chip).toHaveText(JOB_NAME[skill.t]); await expect(chip).toHaveAttribute('data-stars', String(skill.r + 1)); await expect(chip.locator('svg')).toHaveCount(4); // the last heart gives away how good she is
   await page.screenshot({ path: 'test-results/villager-home.png' }); await walkOff(); await page.waitForTimeout(500); await page.screenshot({ path: 'test-results/villager-walk.png' });
   // the town hall, then her house

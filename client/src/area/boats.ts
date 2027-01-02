@@ -174,7 +174,7 @@ function steer(b: Boat, dt: number): void {
   let { len, want } = asks(); if (b.race && RACING.hold) len = 0; let go = 0, lean = 0;
   if (b.lift) { flight(b, dt, len > .15 ? want : null); return; }
   if (b.ax || b.az) { slide(b, dt); return; }
-  if (stuckAt(b)) { b.v = b.lean = 0; slides(b, 0, 0); if (len > .15 && performance.now() - told > 6000) { told = performance.now(); toast(game.touchMode ? 'Stuck on land! Point to the water and tap to push' : 'Stuck on land! Point to the water and press E to push'); } return; }
+  if (stuckAt(b)) { b.v = b.lean = 0; slides(b, 0, 0); if (len > .15 && performance.now() - told > 6000) { told = performance.now(); toast('Stuck on land! Point to the water and tap to push'); } return; }
   b.stuck = false; const push = len, asked = want;
   if (len > .15) {
     // against a bank, the part of the push that runs into it is left out, so the boat doesn't keep turning back into it

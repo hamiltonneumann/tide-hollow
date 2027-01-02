@@ -31,7 +31,7 @@ test('the animal shelter: built, five animals, and only one with you', async ({ 
   const front = (out: number) => D(page, (D, o) => { const g = D.game, h = g.npcHouses.shelter; g.P.eq = null; g.me.pos.x = h.x + Math.sin(h.rot) * o; g.me.pos.z = h.z + Math.cos(h.rot) * o; g.me.wx = g.me.wz = 0; }, out);
   await front(5.5); await page.waitForTimeout(2500); await shot(page, 'outside');
   // from its passport, wherever you are
-  await openPass(); await page.waitForTimeout(500); await shot(page, 'passport'); await page.click('#ppBoard'); await expect(pass).toBeHidden(); expect(await who(page)).toBe('- Biscuit - - -');
+  await openPass(); await page.waitForTimeout(500); await shot(page, 'passport'); await page.click('#ppBoard', { delay: 1200 }); await expect(pass).toBeHidden(); expect(await who(page)).toBe('- Biscuit - - -');
   // in through the door
   const inside = () => D(page, (D) => D.game.indoor?.h.npc || '');
   const knock = () => expect(async () => { if (await inside() !== 'shelter') { await front(2.6); await expect(act).toContainText('enter the animal shelter', { timeout: 5000 }); await page.keyboard.press('KeyE'); } await expect.poll(inside, { timeout: 10_000 }).toBe('shelter'); }).toPass({ timeout: 120_000 });

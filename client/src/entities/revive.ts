@@ -116,7 +116,7 @@ export function reviveTick(dt: number): void {
     V.set(b.pos.x, b.pos.y + 1.5, b.pos.z).project(stage.cam); const back = V.z > 1; let x = back ? -V.x : V.x, y = back ? -1 : V.y; if (back) x = x < 0 ? -1 : 1;
     let e = tags[n]; if (!e) { e = document.createElement('div'); $('#says').appendChild(e); tags.push(e); } n++;
     const left = Math.max(0, Math.ceil((b.downAt - t) / 1000)), far = Math.round(Math.hypot(b.pos.x - me.pos.x, b.pos.z - me.pos.z));
-    const s = help?.b === b ? 'Helping ' + b.name + ' up…' : close === b ? (game.touchMode ? 'Tap' : 'E') + ': help ' + b.name + ' up' : `${b.name} is down! ${left}s` + (far > 8 ? ` · ${far} m` : '');
+    const s = help?.b === b ? 'Helping ' + b.name + ' up…' : close === b ? 'Tap: help ' + b.name + ' up' : `${b.name} is down! ${left}s` + (far > 8 ? ` · ${far} m` : '');
     if (e.textContent !== s) e.textContent = s; e.className = 'atag down'; e.style.left = clamp((x * .5 + .5) * gW(), 110, gW() - 110) + 'px'; e.style.top = clamp((-y * .5 + .5) * gH(), 70, gH() - 60) + 'px';
   } }
   for (let i = n; i < tags.length; i++) tags[i].className = 'atag hide';
