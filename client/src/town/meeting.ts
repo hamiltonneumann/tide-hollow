@@ -89,10 +89,13 @@ export function endHallLocal(silent?: boolean){if(!game.hall)return;const H=game
  if(game.me){if(game.me.c.emote&&game.me.c.emote.k==='sit')game.me.c.emote=null;game.me.c.hand=0}
  for(const b of game.bots){if(b.c.emote&&b.c.emote.k==='sit')b.c.emote=null;b.c.hand=0;b.wait=1+Math.random()*2}
  if(game.thomas){game.thomas.c.emote=null;game.thomas.c.hand=0}
- if(H.spot&&H.spot.in){const t=game.townhall||{x:0,z:0};if(game.indoor&&game.indoor.h===game.townhall&&game.me)leaveHome();/* everyone files back out onto the steps */
+ if(H.spot&&H.spot.in){const t=game.townhall||{x:0,z:0};if(game.indoor&&game.indoor.h===game.townhall&&game.me)leaveHome();/* everyone files back out onto the steps */setTimeout(getOut,READ_MS+150);
   for(const b of game.bots){if(b.pos.x>900){const a=Math.random()*Math.PI,r=3.6+Math.random()*2.5;b.pos.set(t.x+Math.cos(a)*r,0,t.z+Math.sin(a)*r);b.pos.y=groundY(b.pos.x,b.pos.z);b.tx=b.pos.x;b.tz=b.pos.z;b.c.g.position.copy(b.pos)}b.c.g.visible=!b.inside}
   if(game.thomas&&game.thomas.pos.x>900){game.thomas.pos.set(t.x+1.5,0,t.z+3.8);game.thomas.pos.y=groundY(game.thomas.pos.x,game.thomas.pos.z)}}
  renderEq()}
+/** Whoever is still in the hall's space once a meeting is over, without being in the hall, would be stuck in the dark around it with no door to
+ *  walk out of; and whoever had the floor can't get down past the lectern. So anyone who didn't make it out the usual way is put on the steps. */
+function getOut(){const me=game.me,t=game.townhall;if(!me||!t||game.hall||me.pos.x<HALLR.x-100)return;if(game.indoor&&game.indoor.h!==t)return;if(!game.indoor)game.indoor={h:t,back:{x:t.x,z:t.z}};leaveHome(true)}
 export function seatedC(id: string){if(id===myId())return game.me&&game.me.c;if(id==='thomas')return game.thomas&&game.thomas.c;const p=game.bots.find(b=>b.id===id);return p?p.c:villagerChar(id)}
 export function hallStepY(){return game.hall&&game.hall.spot&&game.hall.spot.in?.41:0}
 /* the walk-up ends on the stage */
