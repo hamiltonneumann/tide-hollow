@@ -12,7 +12,7 @@ const NPC_NOTES = { thomas: ["Lost: one sunny nap spot. Last seen by the dock. R
 //   (all data goes through the Google Sheets Apps Script API)
 // - /ws/<CODE>: live room for one island, run by the Island Durable Object
 import { DurableObject } from 'cloudflare:workers';
-import { GN, GO, GCODE, GNAME, packGround, unpackGround, rotOf, clean, normCode, TOKEN_DAYS, b64u, hmac, signToken, verifyToken, EPOCH, appFromRow, isAdmin, memberFromRow, lookRow, isMaker, AREA_ID, AREA_MAX, areaHead, areaKeys, buildFrom, BUILD_MAX, BUILDS_MAX } from './lib.js';
+import { GN, GO, GCODE, GNAME, packGround, unpackGround, rotOf, clean, normCode, TOKEN_DAYS, b64u, hmac, signToken, verifyToken, EPOCH, appFromRow, isAdmin, memberFromRow, lookRow, isMaker, AREA_ID, AREA_MAX, areaHead, areaKeys, buildFrom, BUILD_MAX, BUILDS_MAX, SAVE_MAX, isSave, takeSave } from './lib.js';
 import { onPlot } from '../../client/src/core/plot.ts';
 import { statueLook } from '../../client/src/core/rewards.ts';
 import { isFlag } from '../../client/src/core/flag.ts';
@@ -37,6 +37,7 @@ const DROP_LIFE_MS = 5 * 60e3;
 // if the socket never closed (the game sends a ping every 4 s; see client/src/net/steady.ts).
 const HOLD_MS = 2 * 60e3, SILENT_MS = 30e3;
 const MAX_PLAYERS = 4;
+const SAVES_KEPT = 5;
 const AUTOSAVE_MS = 3 * 60 * 1000;
 const CODE_RE = /^[A-Z0-9]{4}-[A-Z0-9]{4}$/;
 
@@ -185,6 +186,17 @@ export default {
           return json(await r.json());
         }
         const r = await box(pid).fetch('https://mail/' + mm[1], { method: 'POST', body: JSON.stringify({ id: String(b.id || '') }) });
+        return json(await r.json());
+      }
+      // progress kept online: one save for each account, in its mailbox object (client/src/save/cloud.ts)
+      const sv = p.match(/^\/api\/save\/(get|put|spare)$/);
+      if (sv && req.method === 'POST') {
+        if (+(req.headers.get('content-length') || 0) > SAVE_MAX * 3) return json({ ok: false, error: 'too_big' }, 413);
+        const b = await body(req), pid = await verifyToken(env, b.token);
+        if (!pid) return json({ ok: false, error: 'signed out' }, 401);
+        if (b.epoch !== EPOCH) return json({ ok: false, error: OLD_GAME }, 409);
+        if (sv[1] !== 'get' && !isSave(b.p)) return json({ ok: false, error: 'bad save' }, 400);
+        const r = await env.MAILBOX.get(env.MAILBOX.idFromName(WORLD + pid)).fetch('https://mail/save-' + sv[1], { method: 'POST', body: JSON.stringify({ rev: b.rev | 0, base: b.base | 0, at: +b.at || 0, keep: !!b.keep, dev: clean(b.dev, 24), p: b.p }) });
         return json(await r.json());
       }
       // areas built in the world maker. Players see the published ones; only accounts in MAKER_IDS can change anything
@@ -1019,6 +1031,16 @@ export class Mailbox extends DurableObject {
     if (op === 'count') return json({ ok: true, data: { n: (await st.list({ prefix: 'm:' })).size } });
     if (op === 'list') return json({ ok: true, data: { items: await all() } });
     if (op === 'take') { await st.delete('m:' + b.id); return json({ ok: true, data: {} }); }
+    // the player's progress. 'save' is the newest; earlier ones stay a while, in case one has to be brought back by hand:
+    // sd: one from each of the last few days it was played, sk: the ones a player didn't pick
+    const aside = async (pre, v) => { await st.put(pre + Date.now(), v); const k = [...(await st.list({ prefix: pre })).keys()]; if (k.length > SAVES_KEPT) await st.delete(k.slice(0, k.length - SAVES_KEPT)); };
+    if (op === 'save-get') { const s = await st.get('save'); return json({ ok: true, data: s ? { rev: s.rev, at: s.at, dev: s.dev, ...(s.rev === b.rev ? {} : { p: s.p }) } : null }); }
+    if (op === 'save-put') {
+      const cur = await st.get('save'), r = takeSave(cur, b, Date.now()); if (!r.save) return json({ ok: true, data: r });
+      if (cur && b.keep) await aside('sk:', cur); else if (cur && Date.now() - ((await st.get('sdAt')) || 0) > 864e5) { await aside('sd:', cur); await st.put('sdAt', Date.now()); }
+      await st.put('save', r.save); return json({ ok: true, data: { rev: r.save.rev } });
+    }
+    if (op === 'save-spare') { await aside('sk:', { rev: 0, at: Date.now(), dev: b.dev, p: b.p }); return json({ ok: true, data: {} }); }
     return json({ ok: false, error: 'not found' }, 404);
   }
 }
