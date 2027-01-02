@@ -6,7 +6,7 @@ import { PRICES } from '../client/src/core/prices';
 
 test('building costs coins, moving things doesn\'t, and the first things are free', async ({ browser }) => {
   test.setTimeout(600_000);
-  const { page, ctx, errors } = await player(browser, 'Payer'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, ctx, errors } = await player(browser, 'Payer'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   const send = (o: object) => D(page, (D, m) => { D.NET.send(m); }, o), shot = (n: string) => page.screenshot({ path: `test-results/costs-${n}.png` }), coins = () => D(page, (D) => D.game.P.coins || 0);
   const tile = (k: string) => page.locator(`#buildBox [data-build="${k}"]`), set = (n: number) => D(page, (D, n) => { D.game.P.coins = n; D.renderHUD?.(); }, n), objs = () => D(page, (D) => (D.game.civic.objs || []).map((o: any) => o.k).join());
   const build = async () => { await findSpot(page); await page.keyboard.press('KeyE'); await expect(page.locator('#mHouse')).toBeVisible(); };

@@ -8,8 +8,8 @@ test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) awai
 
 test('two players: one cuts the other out of the claw, and both see the same pits, parts and pieces', async ({ browser }) => {
   test.setTimeout(1_800_000);
-  const A = await player(browser, 'Hosto'), B = await player(browser, 'Guesto'), long = 150_000; await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
-  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.click('#bGo'); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
+  const A = await player(browser, 'Hosto'), B = await player(browser, 'Guesto'), long = 150_000; await A.page.click('#bIsles'); await A.page.click('#cNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
+  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bIsles'); await B.page.click(`[data-code=\"${code}\"]`); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
   await publish('e2eyard2', yard); await stand(A.page, 'deck'); await stand(B.page, 'deck'); await callTrip(A.page, 'e2eyard2'); await expect(B.page.locator('#sailBar')).toBeVisible(); await A.page.click('#sailGo'); await landed(A.page, 'Shared Yard'); await landed(B.page, 'Shared Yard');
   await hold(A.page, 'sword'); await hold(B.page, 'dual'); const pits = (p: Page) => D(p, (D) => D.pits.map((q: any) => q.id + ':' + q.x.toFixed(1)).sort().join()); await expect.poll(() => D(A.page, (D) => D.pits.length)).toBe(4); expect(await pits(A.page)).toBe(await pits(B.page));
   // it grabs the guest, and the host cuts them out
@@ -30,8 +30,8 @@ test('two players: one cuts the other out of the claw, and both see the same pit
 
 test('two players: one frees the other from Klonk\'s fist, and both see Duchess Honeysting stuck in her honey', async ({ browser }) => {
   test.setTimeout(1_800_000);
-  const A = await player(browser, 'Hosto'), B = await player(browser, 'Guesto'), long = 150_000; await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
-  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.click('#bGo'); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
+  const A = await player(browser, 'Hosto'), B = await player(browser, 'Guesto'), long = 150_000; await A.page.click('#bIsles'); await A.page.click('#cNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
+  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bIsles'); await B.page.click(`[data-code=\"${code}\"]`); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
   await publish('e2eyard3', { ...yard, name: 'Third Yard', foes: [{ ...yard.foes[0], i: 'klon0001', k: 'klonk', hp: 360 }, { ...yard.foes[1], i: 'duch0001', k: 'duchess', hp: 350 }] }); await stand(A.page, 'deck'); await stand(B.page, 'deck'); await callTrip(A.page, 'e2eyard3'); await expect(B.page.locator('#sailBar')).toBeVisible(); await A.page.click('#sailGo'); await landed(A.page, 'Third Yard'); await landed(B.page, 'Third Yard');
   await hold(A.page, 'sword'); await hold(B.page, 'dual'); await D(A.page, (D) => { D.game.me.pos.x = 10; D.game.me.pos.z = 26; });
   /** The host has it do this at the guest, until something is so. */
@@ -47,8 +47,8 @@ test('two players: one frees the other from Klonk\'s fist, and both see Duchess 
 
 test('two players: one frees the other from the Lantern Dragon\'s coil, and both see Queen Mark Two\'s wires and broken legs', async ({ browser }) => {
   test.setTimeout(1_800_000);
-  const A = await player(browser, 'Hosto'), B = await player(browser, 'Guesto'), long = 150_000; await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
-  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.click('#bGo'); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
+  const A = await player(browser, 'Hosto'), B = await player(browser, 'Guesto'), long = 150_000; await A.page.click('#bIsles'); await A.page.click('#cNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
+  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bIsles'); await B.page.click(`[data-code=\"${code}\"]`); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
   await publish('e2eyard4', { ...yard, name: 'Fourth Yard', foes: [{ ...yard.foes[0], i: 'lant0001', k: 'lantern', hp: 950 }, { ...yard.foes[1], i: 'mark0001', k: 'marktwo', hp: 1100 }] }); await stand(A.page, 'deck'); await stand(B.page, 'deck'); await callTrip(A.page, 'e2eyard4'); await expect(B.page.locator('#sailBar')).toBeVisible(); await A.page.click('#sailGo'); await landed(A.page, 'Fourth Yard'); await landed(B.page, 'Fourth Yard');
   await hold(A.page, 'sword'); await hold(B.page, 'dual'); const pits = (p: Page) => D(p, (D) => D.pits.map((q: any) => q.id + ':' + q.x.toFixed(1)).sort().join()); await expect.poll(() => D(A.page, (D) => D.pits.length)).toBe(8); expect(await pits(A.page)).toBe(await pits(B.page));
   await D(A.page, (D) => { D.game.me.pos.x = 10; D.game.me.pos.z = 26; });

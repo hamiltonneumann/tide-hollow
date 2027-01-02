@@ -7,7 +7,7 @@ test('boats drive on water, and not on land', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), page = await ctx.newPage(), errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort()); await page.goto('/?debug&plants=0');
   await page.fill('#aName', 'Skipper', { timeout: 120_000 }); await page.keyboard.press('Enter');
-  await page.click('#bNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 });
+  await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 });
   await publish('e2eboats', { ...isle('Boat Bay'), foes: [], objs: [{ i: 'dryboat', k: 'rowboat', x: 6, z: 0 }, { i: 'wetboat', k: 'rowboat', x: -44, z: -44 }] });
   await befriend(page); await callTrip(page, 'e2eboats'); await landed(page, 'Boat Bay');
   const boat = (id: string) => page.evaluate((id) => { const b = (window as any).thBoats.get(id); return b && { x: b.x, z: b.z, r: b.r, in: b.who.length }; }, id);

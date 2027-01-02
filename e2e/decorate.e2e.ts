@@ -6,7 +6,7 @@ const shot = (p: Page, n: string) => p.screenshot({ path: `test-results/deco-${n
 test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); }); // or the games keep running, and slow down every test after this one
 test('your house: decorating it with what you have unlocked', async ({ browser }) => {
   test.setTimeout(600_000);
-  const { page, errors } = await player(browser, 'Homebody'); await page.addInitScript(() => { const s = document.createElement('style'); s.textContent = '#mission,#mTask,#toasts{visibility:hidden}'; addEventListener('DOMContentLoaded', () => document.head.append(s)); }); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, errors } = await player(browser, 'Homebody'); await page.addInitScript(() => { const s = document.createElement('style'); s.textContent = '#mission,#mTask,#toasts{visibility:hidden}'; addEventListener('DOMContentLoaded', () => document.head.append(s)); }); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   const send = (o: object) => D(page, (D, m) => { D.NET.send(m); }, o), act = page.locator('#act'), deco = page.locator('#deco'), say = page.locator('.dcSay'), ware = (k: string) => page.locator(`[data-ware="${k}"]`), tab = (k: string) => page.locator(`[data-page="${k}"]`).click();
   await send({ t: 'thomas_th' }); await send({ t: 'townhall', x: -6, z: -6 }); await expect.poll(() => D(page, (D) => !!D.game.townhall)).toBe(true);
   await expect(async () => { for (const [x, z] of [[8, 8], [10, -4], [0, 10], [12, 4]]) { await send({ t: 'house_take' }); await send({ t: 'house', x, z, rot: 0 }); await page.waitForTimeout(700); if (await D(page, (D) => Object.keys(D.game.houses).length)) return; } throw new Error('nowhere to build'); }).toPass({ timeout: 60_000 });
@@ -33,7 +33,7 @@ test('your house: decorating it with what you have unlocked', async ({ browser }
   // finished: it's saved, and it's there after coming back
   await page.locator('[data-do="done"]').click(); await expect(deco).toBeHidden(); await page.waitForTimeout(800); await shot(page, 'done'); expect(await D(page, (D) => D.game.paused)).toBe(false); await page.reload(); await expect.poll(() => layout().catch(() => ''), { timeout: 90_000 }).toBe('["bed","chest","nightstand","rug"]');
   // everything open: every single thing can be put in the room, and every wall and floor
-  await page.locator('#bPlay').click(); await arrive(page); await D(page, (D) => { const P = D.game.P; P.level = 31; P.beat = ['takeda', 'blackfin', 'king', 'diablo', 'saltbeard', 'silkmaw', 'hollow', 'lantern', 'inkbeard', 'knotroot', 'marktwo']; P.worlds = ['s2', 'c2', 'w2', 'p2', 'f2']; P.life = { friends: 20, finds: 200, fish: 60, chests: 30, boatwins: 10, footwins: 10 }; P.races = { lagoon: { t: 50, wins: 10 }, sakura: { t: 40, wins: 10 } }; P.petsMade = 5; }); await goIn(); await page.locator('#bDeco').click({ timeout: 60_000 });
+  await page.click('#bIsles'); await page.click('#recent .big [data-code]'); await arrive(page); await D(page, (D) => { const P = D.game.P; P.level = 31; P.beat = ['takeda', 'blackfin', 'king', 'diablo', 'saltbeard', 'silkmaw', 'hollow', 'lantern', 'inkbeard', 'knotroot', 'marktwo']; P.worlds = ['s2', 'c2', 'w2', 'p2', 'f2']; P.life = { friends: 20, finds: 200, fish: 60, chests: 30, boatwins: 10, footwins: 10 }; P.races = { lagoon: { t: 50, wins: 10 }, sakura: { t: 40, wins: 10 } }; P.petsMade = 5; }); await goIn(); await page.locator('#bDeco').click({ timeout: 60_000 });
   for (const k of ['lv', 'boss', 'world', 'friends', 'pets', 'got', 'race']) {
     await tab(k); await expect(page.locator('.dcGrid .shut')).toHaveCount(0); await page.waitForTimeout(1500); await shot(page, 'page-' + k); const all = await page.locator('[data-ware]').evaluateAll(b => b.map(q => (q as HTMLElement).dataset.ware!));
     for (const q of all) { await ware(q).click(); await expect(page.locator('.dcTools')).toBeVisible(); await page.locator('[data-do="away"]').click(); }
@@ -46,7 +46,7 @@ test('your house: decorating it with what you have unlocked', async ({ browser }
 
 test('a friend who visits sees your house as you furnished it', async ({ browser }) => {
   test.setTimeout(600_000);
-  const A = await player(browser, 'Homebody'); await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page); const code = await D(A.page, (D) => D.game.island.code as string);
+  const A = await player(browser, 'Homebody'); await A.page.click('#bIsles'); await A.page.click('#cNew'); await A.page.locator('#bCreate').click(); await arrive(A.page); const code = await D(A.page, (D) => D.game.island.code as string);
   const send = (o: object) => D(A.page, (D, m) => { D.NET.send(m); }, o); await send({ t: 'thomas_th' }); await send({ t: 'townhall', x: -6, z: -6 }); await expect.poll(() => D(A.page, (D) => !!D.game.townhall)).toBe(true);
   await expect(async () => { for (const [x, z] of [[8, 8], [10, -4], [0, 10], [12, 4]]) { await send({ t: 'house_take' }); await send({ t: 'house', x, z, rot: 0 }); await A.page.waitForTimeout(700); if (await D(A.page, (D) => Object.keys(D.game.houses).length)) return; } throw new Error('nowhere to build'); }).toPass({ timeout: 60_000 });
   const goIn = (page: Page) => expect(async () => {
@@ -56,7 +56,7 @@ test('a friend who visits sees your house as you furnished it', async ({ browser
   const add = async (...ks: string[]) => { await A.page.locator('#bDeco').click({ timeout: 60_000 }); for (const k of ks) { if (k.includes(':')) await A.page.locator('[data-page="room"]').click(); await A.page.locator(`[data-ware="${k}"]`).click(); } await A.page.locator('[data-do="done"]').click(); await expect(A.page.locator('#deco')).toBeHidden(); };
   await D(A.page, (D) => { D.game.P.level = 6; }); await goIn(A.page); await add('armchair', 'floor:pale');
   // the friend comes later: it's there from the start, and the bed and chest with it
-  const B = await player(browser, 'Guest'); await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.click('#bGo'); await arrive(B.page);
+  const B = await player(browser, 'Guest'); await B.page.click('#bIsles'); await B.page.click(`[data-code=\"${code}\"]`); await arrive(B.page);
   const sees = () => D(B.page, (D) => { const r = Object.values(D.game.civic.rooms || {})[0] as any; return r ? r.put.map((p: any) => p.k).join() + '|' + r.floor : ''; }); await expect.poll(sees).toBe('bed,chest,armchair|pale');
   await goIn(B.page); const seats = () => D(B.page, (D) => D.game.seatSpots.filter((s: any) => s.x > 900).map((s: any) => s.furn).join()); expect(await seats()).toBe('bed,armchair'); await expect(B.page.locator('#bDeco:visible')).toHaveCount(0);
   // done up while they're in it, it changes around them

@@ -7,7 +7,7 @@ async function join(browser: Browser, name: string, code?: string): Promise<Page
   const page = await (await browser.newContext({ viewport: { width: 844, height: 390 } })).newPage(); page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
   await page.goto('/?debug&plants=0'); await page.fill('#aName', name); await page.keyboard.press('Enter');
-  if (code) { await page.click('#bJoin'); await page.fill('#iCode', code); await page.click('#bGo'); } else { await page.click('#bNew'); await page.locator('#bCreate').click(); }
+  if (code) { await page.click('#bIsles'); await page.click(`[data-code=\"${code}\"]`); } else { await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); }
   await expect(async () => {
     for (const sel of ['#skip:visible', '#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) { const b = page.locator(sel).last(); if (await b.count()) await b.click().catch(() => {}); }
     await expect(page.locator('#custom')).toBeHidden({ timeout: 1000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 });

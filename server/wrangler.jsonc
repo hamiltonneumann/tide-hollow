@@ -4,10 +4,10 @@
   "main": "src/index.js",
   "compatibility_date": "2025-11-01",
   "assets": { "directory": "../dist", "binding": "ASSETS" },
-  "durable_objects": { "bindings": [{ "name": "ISLAND", "class_name": "Island" }, { "name": "MAILBOX", "class_name": "Mailbox" }, { "name": "ATLAS", "class_name": "Atlas" }] },
+  "durable_objects": { "bindings": [{ "name": "ISLAND", "class_name": "Island" }, { "name": "MAILBOX", "class_name": "Mailbox" }, { "name": "ATLAS", "class_name": "Atlas" }, { "name": "HARBOR", "class_name": "Harbor" }] },
   // Workers AI: Thomas chats through it (no API key needed; billed to the Cloudflare account, free daily allowance)
   "ai": { "binding": "AI" },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Island"] }, { "tag": "v2", "new_sqlite_classes": ["Mailbox"] }, { "tag": "v3", "new_sqlite_classes": ["Atlas"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Island"] }, { "tag": "v2", "new_sqlite_classes": ["Mailbox"] }, { "tag": "v3", "new_sqlite_classes": ["Atlas"] }, { "tag": "v4", "new_sqlite_classes": ["Harbor"] }],
   // Google OAuth Web client id (public, not a secret). Empty = username-only accounts.
   // MAKER_IDS: player ids (the player_id column of the Players tab) allowed to open the world maker, separated by commas. Empty = nobody.
   // AUTO_WORLDS: "1" lets a release bring the ready-made worlds up to date and publish them (Atlas.creatures). Left out in tests.

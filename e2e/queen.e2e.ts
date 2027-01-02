@@ -9,7 +9,7 @@ test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) awai
 
 test('Queen Silkmaw: webs, a wrapping, a drop from above, and legs that break', async ({ browser }) => {
   test.setTimeout(900_000);
-  const { page, errors } = await player(browser, 'Seeker'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, errors } = await player(browser, 'Seeker'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   await publish('e2ecourt', court); await callTrip(page, 'e2ecourt'); await landed(page, 'Court'); await hold(page, 'dual');
   await expect.poll(() => D(page, (D) => D.webs.length), { timeout: 30_000 }).toBe(8);
   // a web slows you, she feels you on it, and a swing cuts it
@@ -28,7 +28,7 @@ test('Queen Silkmaw: webs, a wrapping, a drop from above, and legs that break', 
 
 test('The Hollow: a light that says what hurts it, a slam, the tide, and a storm', async ({ browser }) => {
   test.setTimeout(900_000);
-  const { page, errors } = await player(browser, 'Seeker'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, errors } = await player(browser, 'Seeker'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   await publish('e2ecourt', court); await callTrip(page, 'e2ecourt'); await landed(page, 'Court'); await hold(page, 'sword');
   await D(page, (D) => { D.game.me.pos.x = -19; D.game.me.pos.z = 0; }); await step(page, near(1, 6) + `f.yaw = f.st === 'idle' ? Math.PI / 2 : f.yaw; return f.c.act && f.c.act.k === 'b:slam' && f.c.act.t > .8;`); await shot(page, 'slam');
   // the right colour does over four times what the wrong one does

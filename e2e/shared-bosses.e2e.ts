@@ -9,8 +9,8 @@ test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) awai
 
 test('two players fight the bosses: one cuts the other free, and both see the same legs, light and tide', async ({ browser }) => {
   test.setTimeout(1_800_000);
-  const A = await player(browser, 'Hosto'), B = await player(browser, 'Guesto'), long = 150_000; await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
-  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.click('#bGo'); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
+  const A = await player(browser, 'Hosto'), B = await player(browser, 'Guesto'), long = 150_000; await A.page.click('#bIsles'); await A.page.click('#cNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
+  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bIsles'); await B.page.click(`[data-code=\"${code}\"]`); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
   await publish('e2ecourt2', { ...court, name: 'Shared Court' }); await stand(A.page, 'deck'); await stand(B.page, 'deck'); await callTrip(A.page, 'e2ecourt2'); await expect(B.page.locator('#sailBar')).toBeVisible(); await A.page.click('#sailGo'); await landed(A.page, 'Shared Court'); await landed(B.page, 'Shared Court');
   await hold(A.page, 'sword'); await hold(B.page, 'dual'); const webs = (p: Page) => D(p, (D) => D.webs.map((w: any) => w.id + ':' + w.x.toFixed(1)).sort().join()); expect(await webs(A.page)).toBe(await webs(B.page));
   // she wraps the guest up, and the host cuts them out. The host waits well off to the side: the fight moves towards where they landed, and she'd catch them both

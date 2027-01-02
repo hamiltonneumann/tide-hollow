@@ -7,8 +7,8 @@ test('Settings take the chat button\'s place, and a tap outside closes every win
   test.setTimeout(600_000);
   const { page, errors } = await player(browser, 'Tapper'), hidden = (s: string) => expect(page.locator(s)).toBeHidden(), shown = (s: string) => expect(page.locator(s)).toBeVisible();
   // the menu's cards
-  for (const b of ['#bNew', '#bJoin']) { await page.click(b); await shown('#tcard'); await page.mouse.click(200, 200); await hidden('#tcard'); await shown('#bNew'); }
-  await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  await page.click('#bMe'); await shown('#tcard'); await page.mouse.click(200, 200); await hidden('#tcard'); await shown('#bIsles');
+  await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   // chat: the settings sit exactly where its button was
   const at = await page.locator('#bChat').boundingBox(); await page.click('#bChat'); await shown('#chatBar'); await hidden('#bChat');
   await expect.poll(() => page.locator('#bChatSet').boundingBox()).toEqual(at); await page.screenshot({ path: 'test-results/chat-settings.png' });

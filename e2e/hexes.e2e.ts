@@ -10,7 +10,7 @@ test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) awai
 
 test('Caplings, a Stonewing, a Hexcowl and Grumbolt each have a trick too', async ({ browser }) => {
   test.setTimeout(900_000);
-  const { page, errors } = await player(browser, 'Seeker'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, errors } = await player(browser, 'Seeker'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   await publish('e2elair', lair); await callTrip(page, 'e2elair'); await landed(page, 'Lair'); await hold(page, 'greatsword');
   // a Capling is one more mushroom until you're beside it; its cloud turns your controls around
   await D(page, (D) => { D.game.me.pos.set(24, D.game.me.pos.y, 0); }); await page.waitForTimeout(1200); expect(await st(page, 0)).toBe('idle');
@@ -35,8 +35,8 @@ test('Caplings, a Stonewing, a Hexcowl and Grumbolt each have a trick too', asyn
 
 test('two players: the tricks of the next four work for the one who joined, and both see them', async ({ browser }) => {
   test.setTimeout(1_200_000);
-  const A = await player(browser, 'Hosto'), B = await player(browser, 'Guesto'), long = 150_000; await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
-  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.click('#bGo'); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
+  const A = await player(browser, 'Hosto'), B = await player(browser, 'Guesto'), long = 150_000; await A.page.click('#bIsles'); await A.page.click('#cNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
+  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bIsles'); await B.page.click(`[data-code=\"${code}\"]`); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
   await publish('e2elair2', { ...lair, name: 'Shared Lair' }); await stand(A.page, 'deck'); await stand(B.page, 'deck'); await callTrip(A.page, 'e2elair2'); await expect(B.page.locator('#sailBar')).toBeVisible(); await A.page.click('#sailGo'); await landed(A.page, 'Shared Lair'); await landed(B.page, 'Shared Lair');
   // a Capling makes only the one beside it dizzy
   await frames(B.page, (D) => { const m = D.game.me.pos; m.x = 28.5; m.z = 0; return D.ME.dizzy > 0; }, long); expect(await D(A.page, (D) => D.ME.dizzy)).toBe(0);

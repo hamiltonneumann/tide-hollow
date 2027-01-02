@@ -11,8 +11,8 @@ const LONG = 200_000;
 
 test('two players: flips, keys, runes, locking on and dropped things', async ({ browser }) => {
   test.setTimeout(1_200_000);
-  let A = await player(browser, 'Hosti'), B = await player(browser, 'Guesti'); await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
-  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.click('#bGo'); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
+  let A = await player(browser, 'Hosti'), B = await player(browser, 'Guesti'); await A.page.click('#bIsles'); await A.page.click('#cNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
+  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bIsles'); await B.page.click(`[data-code=\"${code}\"]`); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
   await publish('e2efriends', doc); await stand(A.page, 'deck'); await stand(B.page, 'deck'); await callTrip(A.page, 'e2efriends'); await expect(B.page.locator('#sailBar')).toBeVisible(); await A.page.click('#sailGo'); await landed(A.page, 'Friends Field'); await landed(B.page, 'Friends Field');
   // the strangers are run by whoever has the first place in the trip: that's A from here
   await expect.poll(() => D(B.page, (D) => D.foes.length)).toBe(3); const slot = (p: Page) => D(p, (D) => D.NET.slot ?? 0) as Promise<number>; if (await slot(A.page) > await slot(B.page)) [A, B] = [B, A]; const friend = `const b = D.game.bots[0]; if (!b) return false;`;

@@ -9,7 +9,7 @@ const here = 'D.game.me.pos.x, D.game.me.pos.z', swing = `if (!m.c.act) D.swordA
 /** Stands at a spot this far from it that's well clear of its puddles, or in the middle of one of them. */
 const clear = (r: number) => `const f = D.foes[0], m = D.game.me; if (!window.spot && !f.c.act) for (let a = 0; a < 6.3; a += .1) { const x = f.pos.x + Math.sin(a) * ${r}, z = f.pos.z + Math.cos(a) * ${r}; if ([1, .75, .5, .25].every(u => D.pits.every((p) => Math.hypot(p.x - f.pos.x - (x - f.pos.x) * u, p.z - f.pos.z - (z - f.pos.z) * u) > 2))) { window.spot = { x, z }; break; } } if (window.spot && !f.c.act) { m.pos.x = window.spot.x; m.pos.z = window.spot.z; }`;
 async function visit(browser: Browser, k: string, hp: number, wk: string) {
-  const { page, errors } = await player(browser, 'Seeker'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, errors } = await player(browser, 'Seeker'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   await publish('e2e' + k, yard(k, hp)); await callTrip(page, 'e2e' + k); await landed(page, 'Yard ' + k); await hold(page, wk); await expect.poll(() => D(page, (D) => D.pits.length), { timeout: 30_000 }).toBe(4); return { page, errors };
 }
 test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) await c.close(); });

@@ -16,7 +16,7 @@ test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) awai
 
 test('the animal shelter: built, five animals, and only one with you', async ({ browser }) => {
   test.setTimeout(900_000);
-  const { page, errors } = await player(browser, 'Keeper'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, errors } = await player(browser, 'Keeper'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   const send = (o: object) => D(page, (D, m) => { D.NET.send(m); }, o), pass = page.locator('#mPetPass'), card = page.locator('#mShelter'), act = page.locator('#act');
   const openPass = async () => { await page.click('#hud .pb.me'); await page.click('#pPaw'); await expect(pass).toBeVisible(); };
   // without a shelter there's nowhere to board anybody, and without a town hall there's no shelter
@@ -66,7 +66,7 @@ test('the animal shelter: built, five animals, and only one with you', async ({ 
 
 test('another animal wants to come: yours can board, and the shelter coming down loses nobody', async ({ browser }) => {
   test.setTimeout(600_000);
-  const { page, errors } = await player(browser, 'Finder'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, errors } = await player(browser, 'Finder'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   const send = (o: object) => D(page, (D, m) => { D.NET.send(m); }, o);
   await send({ t: 'thomas_th' }); await send({ t: 'townhall', x: -6, z: -6 }); await expect.poll(() => D(page, (D) => !!D.game.townhall)).toBe(true);
   await expect(async () => { for (const [x, z] of [[8, 8], [10, -4], [0, 10], [12, 4], [-12, 6]]) { await send({ t: 'npc_home', npc: 'shelter', x, z, rot: 0 }); await page.waitForTimeout(700); if (await D(page, (D) => !!D.game.npcHouses.shelter)) return; } throw new Error('nowhere to build'); }).toPass({ timeout: 60_000 });

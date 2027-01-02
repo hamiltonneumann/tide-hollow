@@ -7,10 +7,11 @@ import { gW, gH } from '../core/screen';
 import { cam } from '../render/scene';
 import { AREA } from '../area/state';
 import type { AreaTarget } from '../area/play';
-import { type AreaRow, places, loadPlaces, sailHome, travel, underWay } from '../area/explore';
+import { type AreaRow, places, loadPlaces, sailHome, travel, travelIsle, underWay } from '../area/explore';
 import { NET } from '../net/room';
 import { myId } from '../town/roles';
 import { closeModals } from '../ui/modals';
+import { ISLES, askIsles, mainIsle, whoIs, type Isle, type LiveIsle } from '../net/isles';
 import { ICON, PADLOCK, WORLD_ICON } from '../ui/icons';
 import { worldOpen } from '../core/worldlocks';
 import { shownLv } from '../save/profile';
@@ -39,8 +40,8 @@ const aboard = (): boolean => !!game.me && onDeck(game.me.pos.x, game.me.pos.z);
 /** Stepping onto an island: nothing is known yet. */
 export function voyageReset(v: Voyage | null = null): void { trip = v; told = false; sailed.clear(); }
 export function sailMsg(m: any): void {
-  if (m.op === 'no') { toast(m.why === 'level' ? 'You need a higher level to sail there' : m.why === 'busy' ? 'Someone is already planning a trip' : 'Sam can\'t find that place any more'); void loadPlaces(); return; }
-  if (m.op === 'go') { trip = null; stopDuel(); hush(); closeModals(); toast('Setting sail for ' + m.title + '!' + armCrew()); sailOff(() => { travel(m.area, '', true); if (!underWay()) backAshore(); }); return; }
+  if (m.op === 'no') { toast(m.why === 'full' ? 'There isn\'t room for your crew on that island' : m.why === 'codes' ? 'Four islands are open already. Wait for one to close, or sail to one of those.' : m.why === 'level' ? 'You need a higher level to sail there' : m.why === 'busy' ? 'Someone is already planning a trip' : 'Sam can\'t find that place any more'); void loadPlaces(); return; }
+  if (m.op === 'go') { trip = null; stopDuel(); hush(); closeModals(); toast('Setting sail for ' + m.title + '!' + armCrew()); sailOff(() => { if (m.isle) travelIsle(m.isle, m.title); else travel(m.area, '', true); if (!underWay()) backAshore(); }); return; }
   if (m.op === 'left') { trip = null; for (const id of m.who) sailed.add(id); toast(names(m.names) + ' set sail for ' + m.title); shipLeaves(); return; }
   const was = trip; trip = m.v;
   if (trip && !was) { sfx('blip3', 1); if (trip.by !== myId()) toast(trip.name + ' is off to ' + trip.title + '! Hop aboard the pirate ship to go too.'); }
@@ -55,14 +56,43 @@ let listed = '';
 /** Its world's own icon. A locked one goes grey with a small padlock, so you can still see what's waiting. */
 const picture = (a: AreaRow): string => WORLD_ICON[a.k || ''] || ICON.map, shutPicture = (a: AreaRow): string => WORLD_ICON[a.k || ''] ? WORLD_ICON[a.k!] + PADLOCK : PADLOCK;
 const lv = (): number => shownLv(game.P.level);
-/** Every world but the one you're in, the ones you're not ready for with a padlock (core/worldlocks.ts). Out in a world, your own island comes first. */
+/** His list has three parts: worlds, the islands that are open now, and friends' islands with nobody home (hamilton 2027-01-02). */
+type Part = 'worlds' | 'live' | 'friends'; let part: Part = 'worlds', asking = false;
+const NOTE = (s: string): string => `<p class="sailNote">${esc(s)}</p>`;
+/** The open islands other than the one you're on, and friends' that aren't open. Your own is always at the top of his list instead. */
+const openIsles = (): LiveIsle[] => ISLES.live.filter(i => i.code !== NET.code && i.code !== mainIsle()?.code);
+const quietIsles = (): Isle[] => ISLES.friends.filter(i => i.code !== NET.code && !ISLES.live.some(q => q.code === i.code));
+const friendName = (id: string): string => (game.P.friends || []).find((f: any) => f.id === id)?.name || 'A friend';
+function worldRows(): string {
+  return places().filter(a => !AREA.on || a.id !== AREA.id).map((a, i) => worldOpen(a, lv()) ? answerRow({ icon: picture(a), title: a.name, sub: a.blurb, color: COLORS[i % COLORS.length], attrs: `data-sail="${esc(a.id)}"` })
+    : answerRow({ icon: shutPicture(a), title: a.name, sub: `Unlocks at level ${a.lv}`, cls: 'shut', attrs: `data-shut="${esc(a.id)}" aria-label="${esc(a.name)}, locked until level ${a.lv}"` })).join('') || NOTE('No places on my map yet. Check back soon!');
+}
+function liveRows(): string {
+  return openIsles().map((i, n) => answerRow({ icon: ICON.house, title: i.name, sub: `${i.n}/${ISLES.max} · ${whoIs(i)}`, color: COLORS[n % COLORS.length], cls: i.n >= ISLES.max ? 'shut' : '', attrs: `data-isle="${esc(i.code)}"` })).join('')
+    || NOTE(asking ? 'Let me look through my spyglass…' : 'No other islands are open right now. I\'ll shout when I spot one!');
+}
+function friendRows(): string {
+  return quietIsles().map((i, n) => answerRow({ icon: ICON.house, title: i.name, sub: `${friendName(i.owner)}'s island. Nobody's home.`, color: COLORS[n % COLORS.length], attrs: `data-isle="${esc(i.code)}"` })).join('')
+    || NOTE(asking ? 'Let me look through my spyglass…' : (game.P.friends || []).length ? 'None of your friends\' islands are quiet just now.' : 'Add a friend from their passport, and I can take you to their island even when they\'re away.');
+}
+/** The ones you're not ready for have a padlock (core/worldlocks.ts). Out in a world, the island you came from is first; on a friend's island, your own is. */
 function showPlaces(): void {
-  stay.ariaLabel = AREA.on ? 'Stay here' : 'Not now'; const home = AREA.on ? answerRow({ icon: ICON.house, title: game.island?.name || 'Your island', sub: 'Sail home. You keep all you\'ve found.', color: 'sun', cls: 'home', attrs: 'data-sail=""' }) : '';
-  const html = home + places().filter(a => !AREA.on || a.id !== AREA.id).map((a, i) => worldOpen(a, lv()) ? answerRow({ icon: picture(a), title: a.name, sub: a.blurb, color: COLORS[i % COLORS.length], attrs: `data-sail="${esc(a.id)}"` })
-    : answerRow({ icon: shutPicture(a), title: a.name, sub: `Unlocks at level ${a.lv}`, cls: 'shut', attrs: `data-shut="${esc(a.id)}" aria-label="${esc(a.name)}, locked until level ${a.lv}"` })).join('') || '<p>No places on my map yet. Check back soon!</p>';
+  stay.ariaLabel = AREA.on ? 'Stay here' : 'Not now'; const own = mainIsle(), n = openIsles().length;
+  const home = (AREA.on ? answerRow({ icon: ICON.house, title: game.island?.name || 'Your island', sub: 'Sail home. You keep all you\'ve found.', color: 'sun', cls: 'home', attrs: 'data-sail=""' }) : '')
+    + (own && own.code !== NET.code ? answerRow({ icon: ICON.house, title: own.name, sub: 'Your own island', color: 'sun', cls: 'home', attrs: `data-isle="${esc(own.code)}"` }) : '');
+  const tab = (k: Part, t: string) => `<button type="button" role="tab" data-part="${k}" aria-selected="${part === k}">${t}</button>`;
+  const html = `<div class="sailTabs" role="tablist">${tab('worlds', 'Worlds')}${tab('live', 'Live islands' + (n ? ` <i>${n}</i>` : ''))}${tab('friends', 'Friends')}</div>` + home + (part === 'worlds' ? worldRows() : part === 'live' ? liveRows() : friendRows());
   if (html !== listed) list.innerHTML = listed = html; // the same again leaves it scrolled where it is
 }
-function ask(text: string): void { showPlaces(); samSay([{ text, pick: picks }]); void loadPlaces().then(showPlaces); }
+function ask(text: string): void {
+  part = 'worlds'; asking = true; showPlaces(); samSay([{ text, pick: picks }]); void loadPlaces().then(showPlaces);
+  void askIsles(true).catch(() => {}).then(() => { asking = false; showPlaces(); });
+}
+/** The room server heard that another island opened. */
+export function isleNews(m: any): void {
+  if (!game.island || game.mode === 'title' || m.code === NET.code || m.code === mainIsle()?.code) return;
+  toast(`Sam has discovered a new island he can sail to: ${m.name}!`); void askIsles().catch(() => {}).then(showPlaces);
+}
 function talk(): void {
   if (AREA.test) { samSay([{ text: 'That\'s the test sail done. Back to the maker?', btn: 'back to the maker' }], sailHome); return; }
   if (!AREA.on && !trip && !game.hall && !game.P.samPal) { startDuel(() => ask('Where to first?')); return; } // first he makes sure you can fight
@@ -80,6 +110,8 @@ export function samTarget(): AreaTarget | null {
   return game.me && !game.me.sit && !game.indoor && !game.hp && samDist() < 2.6 ? { area: true, nohit: true, label: trip && trip.by === myId() ? 'set sail' : 'talk to Sailor Sam', act: talk } : null;
 }
 list.addEventListener('click', e => {
+  const t = (e.target as Element).closest<HTMLElement>('[data-part]'); if (t) { part = t.dataset.part as Part; showPlaces(); list.scrollTop = 0; return; }
+  const s = (e.target as Element).closest<HTMLElement>('[data-isle]'); if (s) { if (tooSoon()) return; if (s.classList.contains('shut')) { toast('That island is full right now'); return; } hush(); NET.send({ t: 'sail', op: 'call', isle: s.dataset.isle }); return; }
   const no = (e.target as Element).closest<HTMLElement>('[data-shut]'), shut = no && places().find(a => a.id === no.dataset.shut); if (shut) { if (!tooSoon()) ask(`${shut.name} is too dangerous for you yet. Come back at level ${shut.lv}!`); return; }
   const b = (e.target as Element).closest<HTMLElement>('[data-sail]'); if (!b || tooSoon()) return; hush(); if (!b.dataset.sail) sailHome(); else NET.send({ t: 'sail', op: 'call', area: b.dataset.sail });
 });

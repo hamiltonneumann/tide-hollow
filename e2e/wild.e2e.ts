@@ -28,7 +28,7 @@ const petName = (page: Page) => page.evaluate(() => (window as any).thDebug.game
 /** A new island, with somebody already at your heels if you say who. */
 async function island(page: Page, pet?: { k: string; c: number; n: string }): Promise<string[]> {
   const errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
-  await signUp(page, 'Ranger'); await page.click('#bNew'); await page.locator('#bCreate').click(); await intoGame(page);
+  await signUp(page, 'Ranger'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await intoGame(page);
   if (pet) { await page.evaluate((p) => { (window as any).thDebug.game.P.pet = p; }, pet); await expect.poll(() => petName(page)).toBe(pet.n); }
   return errors;
 }
@@ -92,7 +92,7 @@ test('a friend on the island sees the animal that follows you', async ({ page, b
   const errors = await island(page, { k: 'fox', c: 0, n: 'Biscuit' });
   const code = await page.evaluate(() => (window as any).thDebug.game.island.code), ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), pal = await ctx.newPage(); pal.on('pageerror', (e) => errors.push(e.message));
   // two games drawn at once on one machine: getting in takes a good while longer
-  await signUp(pal, 'Guest'); await pal.click('#bJoin'); await pal.fill('#iCode', code); await pal.locator('#bGo').click(); await intoGame(pal, 150_000);
+  await signUp(pal, 'Guest'); await pal.click('#bIsles'); await pal.click(`[data-code=\"${code}\"]`); await intoGame(pal, 150_000);
   await expect.poll(async () => (await wild(pal)).pals.map(p => p.k), { timeout: 30_000 }).toEqual(['fox']); await ctx.close();
   expect(errors).toEqual([]);
 });
@@ -109,7 +109,7 @@ test('only ever one animal follows you: a swap, a reload, and goodbye', async ({
   await expect(name).toBeVisible(); await page.click('#petYes'); await expect.poll(async () => (await wild(page)).pals.map(p => p.k)).toEqual([two.k]);
   // and it's still there after a reload; then goodbye
   await page.reload(); await expect.poll(() => page.evaluate(() => (window as any).thDebug?.game.P.pet?.k)).toBe(two.k);
-  await page.click('#bPlay'); await intoGame(page); await expect.poll(async () => (await wild(page)).pals.length, { timeout: 30_000 }).toBe(1);
+  await page.click('#bIsles'); await page.click('#recent .big [data-code]'); await intoGame(page); await expect.poll(async () => (await wild(page)).pals.length, { timeout: 30_000 }).toBe(1);
   await page.click('#hud .pb.me'); await page.click('#pPaw'); await page.locator('#ppFree').hover(); await page.mouse.down(); await expect(page.locator('#mPetPass')).toBeHidden({ timeout: 30_000 }); await page.mouse.up(); await page.click('#hud .pb.me'); await expect(page.locator('#pPhoto')).toBeVisible(); await expect(page.locator('#pPaw')).toBeHidden(); await page.keyboard.press('Escape'); expect((await wild(page)).pals).toEqual([]);
   expect(errors).toEqual([]);
 });

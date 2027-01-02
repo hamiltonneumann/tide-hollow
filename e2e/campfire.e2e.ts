@@ -7,7 +7,7 @@ import { callTrip, camp, landed, publish } from './sail';
 test('you can cook fish and make meals at a campfire', async ({ browser }) => {
   test.setTimeout(720_000);
   await publish('e2ecampfire', { ...camp('Campfire Camp'), foes: [], objs: [{ i: 'fire0001', k: 'campfire', x: 5, z: 0, r: 0, s: 1 }, { i: 'fire0002', k: 'pirateflame', x: -8, z: 0, r: 0, s: 1 }] });
-  const { page, ctx, errors } = await player(browser, 'Cookie'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, ctx, errors } = await player(browser, 'Cookie'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   await callTrip(page, 'e2ecampfire'); await landed(page, 'Campfire Camp'); await arrive(page);
   const shot = (n: string) => page.screenshot({ path: `test-results/campfire-${n}.png` }), act = page.locator('#act'), box = page.locator('#mCook'), card = (k: string) => box.locator(`[data-card="${k}"]`), go = (n: string) => box.locator('.cfoot').getByRole('button', { name: n });
   const stand = (x: number, z: number) => D(page, (D, [x, z]) => { const m = D.game.me; m.pos.x = x; m.pos.z = z; m.wx = m.wz = 0; m.yaw = Math.PI / 2; }, [x, z]), basket = () => D(page, (D) => D.game.P.fish as Record<string, number>);

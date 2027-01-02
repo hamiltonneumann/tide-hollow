@@ -7,7 +7,7 @@ test('fireflies come out at night, not by day or in the rain, and the camera hol
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), page = await ctx.newPage(), errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort()); await page.goto('/?debug&plants=0');
   await page.fill('#aName', 'Nightowl', { timeout: 60_000 }); await page.keyboard.press('Enter');
-  await page.click('#bNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 });
+  await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 });
   // the island's clock and rain, held where the test wants them; counted from the true hour, as the one last drawn can be out of date on a slow machine
   const sky = (hour: number, rain: number) => page.evaluate(([h, r]) => { const D = (window as any).thDebug, w = window as any; clearInterval(w.hold); w.hour ??= Math.floor(D.TOD.hr) - D.TOD.shift; D.TOD.shift = h - w.hour; w.hold = setInterval(() => { D.WX.k.r = r; }, 10); }, [hour, rain]);
   const flies = () => page.evaluate(() => (window as any).thDebug.fireflies());

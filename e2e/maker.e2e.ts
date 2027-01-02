@@ -15,7 +15,7 @@ async function signedIn(browser: Browser, pid: string, name: string) {
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
   await page.addInitScript((s) => { localStorage.setItem('th_world', '3'); if (!localStorage.getItem('th_sess')) localStorage.setItem('th_sess', JSON.stringify(s)); }, { pid: data.player_id, token: data.token, username: name, google: false });
   await page.goto('/?debug');
-  await expect(page.locator('#bNew')).toBeVisible();
+  await expect(page.locator('#bIsles')).toBeVisible();
   return { ctx, page, errors, token: data.token as string };
 }
 const made = (page: Page) => page.evaluate(() => { const d = (window as any).thMaker.doc(); return { objs: d.objs.length, foes: d.foes.length, npcs: d.npcs.length, start: d.start }; });
@@ -25,7 +25,7 @@ test.describe.configure({ timeout: 240_000 }); // drawn without a graphics card,
 test('world maker: build, undo, test and publish', async ({ browser }) => {
   test.setTimeout(720_000);
   const { ctx, page, errors } = await signedIn(browser, 'p_e2emaker', 'Builder');
-  await page.click('#bMaker');
+  await page.click('#bIsles'); await page.click('#cMaker');
   await page.locator('.mkst button').first().click();
   await expect(page.locator('#mkRail')).toBeVisible();
   const top = () => page.evaluate(() => Math.max(...(window as any).thMaker.AREA.h));
@@ -97,10 +97,10 @@ test('areas: another player visits, fights, and comes home; only the maker can e
   expect((await call('/api/maker/publish', { token: maker, id, doc, rev: old.data?.rev || 0 })).ok).toBe(true);
 
   const { ctx, page, errors, token } = await signedIn(browser, 'p_e2evisitor', 'Visitor');
-  await expect(page.locator('#bMaker')).toBeHidden();
+  await expect(page.locator('#cMaker')).toBeHidden();
   for (const p of ['list', 'get', 'save', 'publish', 'delete']) expect((await call('/api/maker/' + p, { token, id, doc, rev: 0 })).status).toBe(403);
 
-  await page.click('#bNew'); await page.locator('#bCreate').click();
+  await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click();
   await expect(async () => {
     for (const sel of ['#skip:visible', '#cDone:visible', '.modal:visible button.btn:visible:not(.ghost)']) { const b = page.locator(sel).last(); if (await b.count()) await b.click({ timeout: 8000 }).catch(() => {}); }
     await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 }); await expect(page.locator('.modal:visible')).toHaveCount(0, { timeout: 1000 });
@@ -133,7 +133,7 @@ test('ready-made worlds: opened as a draft, tried out, and hidden from players u
   test.setTimeout(720_000);
   const { ctx, page, errors, token } = await signedIn(browser, 'p_e2emaker', 'Builder');
   for (const a of (await call('/api/maker/list', { token })).data as { id: string; name: string }[]) if (a.name === 'Pirate Bay') await call('/api/maker/delete', { token, id: a.id }); // left by an earlier run
-  await page.click('#bMaker'); await expect(page.locator('.mkrw button')).toHaveCount(5);
+  await page.click('#bIsles'); await page.click('#cMaker'); await expect(page.locator('.mkrw button')).toHaveCount(5);
   await page.locator('.mkrw button', { hasText: 'Pirate Bay' }).click(); await expect(page.locator('#mkRail')).toBeVisible({ timeout: 60_000 }); // a huge world takes a slow machine over 20 seconds to open
   expect(await page.evaluate(() => { const d = (window as any).thMaker.doc(); return [d.name, d.n, d.objs.length > 1500, d.keys.length].join(); })).toBe('Pirate Bay,384,true,4');
   const listed = async () => ((await (await fetch(new URL('/api/areas', page.url()))).json()).data as { name: string }[]).some(a => a.name === 'Pirate Bay');
@@ -154,7 +154,7 @@ test('ready-made worlds: opened as a draft, tried out, and hidden from players u
 
 test('world maker: a shop comes with its keeper, and players walk in to trade', async ({ browser }) => {
   const { ctx, page, errors } = await signedIn(browser, 'p_e2emaker', 'Builder');
-  await page.click('#bMaker'); await page.locator('.mkst button', { hasText: 'Blank' }).click(); await expect(page.locator('#mkRail')).toBeVisible();
+  await page.click('#bIsles'); await page.click('#cMaker'); await page.locator('.mkst button', { hasText: 'Blank' }).click(); await expect(page.locator('#mkRail')).toBeVisible();
   const see = () => page.evaluate(() => { const d = (window as any).thMaker.doc(); return { objs: d.objs.map((o: any) => [o.k, o.v, o.t]), npcs: d.npcs.map((n: any) => [n.work?.job, n.in ? d.objs.findIndex((o: any) => o.i === n.in) : -1]) }; });
   await page.click('[data-tool=place]'); await page.click('.mkchips button:text-is("Shops")'); await page.mouse.click(420, 300);
   await expect.poll(async () => (await see()).npcs).toEqual([['smith', 0]]); expect((await see()).objs[0]).toEqual(['shop_smith', 'cosy', expect.stringMatching(/^\w+'s Forge$/)]);
@@ -179,7 +179,7 @@ test('world maker: a shop comes with its keeper, and players walk in to trade', 
 
 test('testing an area: a shot uses up an arrow there too', async ({ browser }) => {
   const { ctx, page, errors } = await signedIn(browser, 'p_e2emaker', 'Builder'); await page.setViewportSize({ width: 844, height: 390 });
-  await page.click('#bMaker'); await page.locator('.mkst button').first().click(); await expect(page.locator('#mkRail')).toBeVisible();
+  await page.click('#bIsles'); await page.click('#cMaker'); await page.locator('.mkst button').first().click(); await expect(page.locator('#mkRail')).toBeVisible();
   await page.evaluate(() => (window as any).thMaker.test(true)); await expect.poll(() => page.evaluate(() => { const D = (window as any).thDebug; return D.AREA.test && D.game.mode === 'play'; }), { timeout: 90_000 }).toBe(true);
   await page.evaluate(() => { const D = (window as any).thDebug, P = D.game.P; P.inv[0] = 'bow'; P.inv[1] = 'arrows'; P.shot = 0; P.quiver = true; P.eq = 'bow'; });
   await expect(page.locator('#ckWn')).toHaveText('Bow ×6'); await page.keyboard.down('KeyE'); await expect.poll(() => page.evaluate(() => (window as any).thDebug.ME.bowT > .4)).toBe(true); await page.keyboard.up('KeyE');

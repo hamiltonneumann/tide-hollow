@@ -15,8 +15,8 @@ const mine = (p: Page) => D(p, (D) => ({ x: D.game.me.pos.x, z: D.game.me.pos.z 
 
 for (const kind of ['rowboat', 'sailboat', 'motorboat']) test(`an animal has its own spot in a ${kind}`, async ({ browser }) => {
   test.setTimeout(1_200_000);
-  const A = await player(browser, 'Skipper'), p = A.page; await p.click('#bNew'); await p.locator('#bCreate').click(); await arrive(p); await D(p, (D) => { D.TOD.shift = 11 - Math.floor(D.TOD.hr); });
-  const code = await D(p, (D) => D.game.island.code as string), B = await player(browser, 'Mate'), q = B.page; await q.click('#bJoin'); await q.fill('#iCode', code); await q.locator('#bGo').click(); await arrive(q); await D(q, (D) => { D.TOD.shift = 11 - Math.floor(D.TOD.hr); });
+  const A = await player(browser, 'Skipper'), p = A.page; await p.click('#bIsles'); await p.click('#cNew'); await p.locator('#bCreate').click(); await arrive(p); await D(p, (D) => { D.TOD.shift = 11 - Math.floor(D.TOD.hr); });
+  const code = await D(p, (D) => D.game.island.code as string), B = await player(browser, 'Mate'), q = B.page; await q.click('#bIsles'); await q.click(`[data-code=\"${code}\"]`); await arrive(q); await D(q, (D) => { D.TOD.shift = 11 - Math.floor(D.TOD.hr); });
   const at = await D(p, (D) => { const g = D.game, d = g.dock || g.DOCK0, a = Math.atan2(d.z, d.x) + Math.PI; return [Math.cos(a) * 52, Math.sin(a) * 52]; });
   await D(p, (D) => { D.game.P.level = 21; D.game.P.coins = 9000; D.NET.send({ t: 'stats', level: 21, xp: 0 }); });
   await give(p, 'fox'); await D(p, (D, [k, x, z]) => D.NET.send({ t: 'obj', op: 'add', k, x, z, rot: 0, c: '#2ec4b6', buy: 1 }), [kind, at[0], at[1]]);
@@ -42,7 +42,7 @@ for (const kind of ['rowboat', 'sailboat', 'motorboat']) test(`an animal has its
 
 for (const kind of ['rowboat', 'sailboat', 'motorboat']) test(`it keeps its spot in a ${kind} while you stand up, walk about and sit back down`, async ({ browser }) => {
   test.setTimeout(1_200_000);
-  const A = await player(browser, 'Skipper'), p = A.page; await p.click('#bNew'); await p.locator('#bCreate').click(); await arrive(p); await D(p, (D) => { D.TOD.shift = 11 - Math.floor(D.TOD.hr); });
+  const A = await player(browser, 'Skipper'), p = A.page; await p.click('#bIsles'); await p.click('#cNew'); await p.locator('#bCreate').click(); await arrive(p); await D(p, (D) => { D.TOD.shift = 11 - Math.floor(D.TOD.hr); });
   const at = await D(p, (D) => { const d = D.game.dock || D.game.DOCK0, a = Math.atan2(d.z, d.x) + Math.PI; return [Math.cos(a) * 52, Math.sin(a) * 52]; });
   await D(p, (D) => { D.game.P.level = 21; D.game.P.coins = 9000; D.NET.send({ t: 'stats', level: 21, xp: 0 }); }); await give(p, 'fox');
   await D(p, (D, [k, x, z]) => D.NET.send({ t: 'obj', op: 'add', k, x, z, rot: 0, c: '#2ec4b6', buy: 1 }), [kind, at[0], at[1]]); await expect.poll(() => D(p, (D) => D.game.objList.length)).toBe(1);

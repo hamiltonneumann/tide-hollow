@@ -10,7 +10,7 @@ const doing = (id: string, t: number) => `return D.foes[0].c.act?.k === 'b:${id}
 /** Stands where nothing it left on the ground is close. */
 const clear = (r: number) => `const f = D.foes[0], m = D.game.me; if (!window.spot && !f.c.act) for (let a = 0; a < 6.3; a += .1) { const x = f.pos.x + Math.sin(a) * ${r}, z = f.pos.z + Math.cos(a) * ${r}; if (D.pits.every((p) => Math.hypot(p.x - x, p.z - z) > 3)) { window.spot = { x, z }; break; } } if (window.spot && !f.c.act) { m.pos.x = window.spot.x; m.pos.z = window.spot.z; }`;
 async function visit(browser: Browser, k: string, hp: number, wk: string, pits: number) {
-  const { page, errors } = await player(browser, 'Seeker'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, errors } = await player(browser, 'Seeker'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   await publish('e2e' + k, yard(k, hp)); await callTrip(page, 'e2e' + k); await landed(page, 'Yard ' + k); await hold(page, wk); await expect.poll(() => D(page, (D) => D.pits.length), { timeout: 30_000 }).toBe(pits); return { page, errors };
 }
 /** Breaks all four parts, hits the soft spot, sees it whole again, and beats it. */

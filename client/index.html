@@ -193,17 +193,17 @@ textarea{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background
 #signs,#tcard{position:absolute;right:max(22px,var(--sr));bottom:max(20px,var(--sb))}
 #signs{width:clamp(250px,calc(var(--gw)*.356),360px);display:flex;flex-direction:column;gap:8px}
 #signs .btn{display:flex;align-items:center;gap:14px;padding:4px 18px;text-align:left;min-height:46px!important;font-size:17px;white-space:nowrap}#signs .btn svg{width:24px;height:24px;flex:none}#signs .sun{background-color:var(--sun);color:var(--ink);text-shadow:none}#bMaker{background-color:#9b6bd6}
-#signs #bPlay{min-height:72px!important;border-radius:22px}#bPlay svg{width:36px;height:36px}#bPlay span{display:block;overflow:hidden}#bPlay b{display:block;font-size:25px;line-height:1.05;overflow:hidden;text-overflow:ellipsis}#bPlay small{display:block;font-size:14px;line-height:1.2;text-shadow:none}
-#bMe{position:absolute;right:max(22px,var(--sr));top:max(14px,var(--st));height:46px;display:flex;align-items:center;gap:8px;padding:0 14px 0 4px;border:3px solid var(--ink);border-radius:26px;background:var(--cream);box-shadow:0 2px 0 var(--ink);font-weight:800}#bMe:active{transform:translateY(1px);box-shadow:0 1px 0 var(--ink)}#bMe img{width:34px;height:34px;border-radius:50%;border:2.5px solid var(--ink);background:#9fe0f2;object-fit:cover}#bMe svg{display:none;width:34px;height:34px;padding:3px;border-radius:50%;border:2.5px solid var(--ink);background:#9fe0f2}#bMe.noface img{display:none}#bMe.noface svg{display:block}
+#signs.out{display:none}#signs .btn span{display:block;min-width:0}#signs .btn b,#signs .btn small{display:block;overflow:hidden;text-overflow:ellipsis;line-height:1.15}#signs .btn small{font-size:14px;text-shadow:none}#signs #bIsles{min-height:76px!important;border-radius:22px}#bIsles svg{width:36px!important;height:36px!important}#bIsles b{font-size:26px}
+#signs #bMe{min-height:58px!important}#signs #bMe b{font-size:19px}#signs #bMe img,#signs #bMe svg{width:38px;height:38px;flex:none;border-radius:50%;border:2.5px solid var(--ink);background:#9fe0f2;object-fit:cover}#signs #bMe svg{display:none;padding:3px}#signs #bMe.noface img{display:none}#signs #bMe.noface svg{display:block}
 #tcard{width:min(380px,calc(var(--gw)*.46));padding:16px;display:grid;gap:10px;max-height:calc(100% - 92px);overflow:auto}
 /* My islands: the sea chart */
-#title.has #bNew,#title.has #bJoin,#title.has #bMaker,#title.charted #logo{display:none}
+#title.charted #logo{display:none}#cNone{position:absolute;left:10%;right:10%;top:44%;margin:0;text-align:center;color:#fff;font-size:22px;font-weight:800;text-shadow:0 2px 0 var(--ink)}.recent .itag [data-code].shut{filter:grayscale(.8);opacity:.85}
 #recentWrap{position:absolute;inset:0;background:#2fb3bd;overflow:hidden}#cSea{position:absolute;inset:0;width:100%;height:100%}#cRose{position:absolute;left:50%;top:max(10px,var(--st));width:64px;height:64px;transform:translateX(-50%)}
 #cHead{position:absolute;left:max(16px,var(--sl));top:max(14px,var(--st));display:flex;align-items:center;gap:12px}#cHead .round{position:static;width:46px;height:46px;flex:none;display:grid;place-items:center;padding:0}#cHead .round svg{width:24px;height:24px}#cHead h2{margin:0;font-size:clamp(28px,calc(var(--gw)*.042),50px);line-height:1;color:#fff;text-shadow:0 3px 0 var(--ink);-webkit-text-stroke:5px var(--ink);paint-order:stroke fill}
 #cShip{position:absolute;pointer-events:none;translate:-50% -50%;animation:cbob 3.6s ease-in-out infinite}@keyframes cbob{50%{transform:translateY(-4px) rotate(1.5deg)}}
 .recent .isle{position:absolute;transform:translate(-50%,-50%);cursor:pointer}.isle canvas{display:block;width:100%}.itag{position:absolute;width:max-content;left:50%;top:76%;transform:translateX(-50%);display:flex;gap:6px}
 .recent .itag button{flex:none;min-height:44px;align-items:center;gap:8px;background:var(--cream);border-radius:14px;padding:4px 12px;box-shadow:0 2px 0 var(--ink);font-size:16px;font-weight:800}.recent .itag span{max-width:calc(var(--gw)*.12);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.recent .itag .live{display:flex;align-items:center;gap:5px;opacity:1;font-size:13px;white-space:nowrap}.itag .live:before{content:"";width:9px;height:9px;border-radius:50%;border:2px solid var(--ink);background:#cfc4bb}.itag .live.on:before{background:var(--leaf)}
+.recent .itag .live{display:block;max-width:calc(var(--gw)*.14);overflow:hidden;text-overflow:ellipsis;opacity:1;font-size:13px;white-space:nowrap}.itag .live:before{content:"";display:inline-block;margin-right:5px;width:9px;height:9px;border-radius:50%;border:2px solid var(--ink);background:#cfc4bb}.itag .live.on:before{background:var(--leaf)}
 .recent .itag [data-code]{display:grid;gap:0;text-align:center;line-height:1.1;justify-items:center}.recent .itag .live{font-size:12px}.recent .big .itag{top:82%}.recent .itag [data-code].rowing{align-content:center}.recent .big [data-code]{grid-template-columns:auto auto;column-gap:10px;justify-items:start;background:var(--coral);color:#fff;font-size:20px;border-radius:18px;min-height:56px;padding:4px 16px;text-shadow:0 2px 0 rgba(58,35,66,.35)}.recent .big span{max-width:calc(var(--gw)*.2)}.big [data-code] svg{grid-row:1/3;width:28px;height:28px;flex:none}.recent .big .live{text-shadow:none}
 .recent .itag .idel{flex:none;width:44px;padding:0;background:#ff8fc8}.recent .itag .idel svg{width:20px;height:20px}.recent .big .idel{align-self:center}
 #cBar{position:absolute;right:max(22px,var(--sr));bottom:max(16px,var(--sb));display:flex;gap:10px}#cBar .btn{display:flex;align-items:center;gap:8px;min-height:46px;padding:4px 16px;font-size:16px;white-space:nowrap}#cBar .btn svg{width:20px;height:20px;flex:none}#cMaker{background-color:#9b6bd6}
@@ -355,7 +355,7 @@ html.hallrun #reactBar{bottom:calc(max(14px,var(--sb)) + 62px)}
 /* answers to pick from under their words (ui/answers.ts): only the stack scrolls */
 #bubble.pick:not(.hide){top:max(20px,var(--st));bottom:max(6px,var(--sb));transform:none;display:flex;flex-direction:column;justify-content:center}#bubble.pick .snm{flex:none;margin:6px 0 10px}
 .answers{display:flex;flex-direction:column;gap:9px;min-height:0;overflow:auto;touch-action:pan-y;overscroll-behavior:contain;pointer-events:auto;margin-top:9px;padding:2px 2px 16px;scrollbar-width:none;-webkit-mask-image:linear-gradient(#000 calc(100% - 16px),transparent);mask-image:linear-gradient(#000 calc(100% - 16px),transparent)}.answers::-webkit-scrollbar{display:none}.answers p{margin:0}
-.btn.ans{flex:none;display:flex;align-items:center;gap:13px;width:100%;min-height:56px;padding:6px 14px;text-align:left;line-height:1.2}.ans>i{flex:none;display:grid;place-items:center;width:40px;height:40px;border:3px solid var(--ink);border-radius:50%;background:var(--cream)}.ans>i svg{width:24px;height:24px}.ans span{min-width:0}.ans b,.ans small{display:block}.ans b{font-size:19px}.ans small{font-size:14px;font-weight:700}.btn.ans.shut{background:#e9e4ea;color:var(--ink);text-shadow:none}.ans.shut b,.ans.shut small{opacity:.75}.ans.shut>i svg{width:28px;height:28px}/* the worlds: just the picture, with no circle round it (hamilton), and a white edge like the soft weapons have */#sailList .ans>i{position:relative;width:46px;height:46px;border:0;border-radius:0;background:none}#sailList .ans>i svg:first-child{width:42px;height:42px;filter:drop-shadow(1.2px 0 #fff) drop-shadow(-1.2px 0 #fff) drop-shadow(0 1.2px #fff) drop-shadow(0 -1.2px #fff)}#sailList .ans.shut>i svg:not(:only-child):first-child{filter:grayscale(1);opacity:.6}#sailList .ans>i svg+svg{position:absolute;right:-3px;bottom:-2px;width:22px;height:22px}
+.sailTabs{flex:none;position:sticky;top:-2px;z-index:2;display:flex;gap:6px}.sailTabs button{flex:1 1 auto;min-height:44px;padding:4px 8px;border:3px solid var(--ink);border-radius:14px;background:var(--cream);color:var(--ink);font:inherit;font-size:15px;font-weight:800;line-height:1;white-space:nowrap}.sailTabs [aria-selected=true]{background:var(--sun)}.sailTabs i{font-style:normal;display:inline-block;min-width:20px;padding:3px 5px;border-radius:10px;background:var(--leaf);color:var(--ink);text-align:center}.sailNote{padding:6px 2px}.btn.ans{flex:none;display:flex;align-items:center;gap:13px;width:100%;min-height:56px;padding:6px 14px;text-align:left;line-height:1.2}.ans>i{flex:none;display:grid;place-items:center;width:40px;height:40px;border:3px solid var(--ink);border-radius:50%;background:var(--cream)}.ans>i svg{width:24px;height:24px}.ans span{min-width:0}.ans b,.ans small{display:block}.ans b{font-size:19px}.ans small{font-size:14px;font-weight:700}.btn.ans.shut{background:#e9e4ea;color:var(--ink);text-shadow:none}.ans.shut b,.ans.shut small{opacity:.75}.ans.shut>i svg{width:28px;height:28px}/* the worlds: just the picture, with no circle round it (hamilton), and a white edge like the soft weapons have */#sailList .ans>i{position:relative;width:46px;height:46px;border:0;border-radius:0;background:none}#sailList .ans>i svg:first-child{width:42px;height:42px;filter:drop-shadow(1.2px 0 #fff) drop-shadow(-1.2px 0 #fff) drop-shadow(0 1.2px #fff) drop-shadow(0 -1.2px #fff)}#sailList .ans.shut>i svg:not(:only-child):first-child{filter:grayscale(1);opacity:.6}#sailList .ans>i svg+svg{position:absolute;right:-3px;bottom:-2px;width:22px;height:22px}
 #bubble .noAns{order:-1;align-self:flex-end;flex:none;position:static;margin:0 0 -44px;pointer-events:auto;color:var(--ink);text-shadow:none}
 html.talking :is(#side,#says,#enBar,#xhair,#thBub,#areaT,.atag,.htag){visibility:hidden!important}html:is(.talking,.vilopen) #vilPane{right:max(34px,var(--sr))}/* from the moment it's up, not a frame later *//* the name and hearts stay put however much they say */html.vilopen #bubble{top:27%;transform:none}
 /* chat */
@@ -660,27 +660,24 @@ html.short .modal .card#rwCard{gap:9px;padding:10px 14px 12px}@media (max-width:
 
 <div id="title" class="hide">
   <div id="cut"></div>
-  <div id="recentWrap" class="hide" role="group" aria-label="My islands">
+  <div id="recentWrap" class="hide" role="group" aria-label="Islands">
     <svg id="cSea" aria-hidden="true"><defs><pattern id="cGrid" width="94" height="78" patternUnits="userSpaceOnUse"><path d="M94 0V78H0" fill="none" stroke="#fff7e8" stroke-width="1.5" opacity=".2"/></pattern><pattern id="cWave" width="260" height="170" patternUnits="userSpaceOnUse"><path d="M34 40q5-5 10 0t10 0M168 22q5-5 10 0t10 0M96 118q5-5 10 0t10 0M214 134q5-5 10 0t10 0" fill="none" stroke="#8fe3e2" stroke-width="3" stroke-linecap="round"/></pattern></defs><rect width="100%" height="100%" fill="url(#cGrid)"/><rect width="100%" height="100%" fill="url(#cWave)"/><path id="cRoute" fill="none" stroke="#fff7e8" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 13"/></svg>
     <svg id="cRose" viewBox="-48 -48 96 96" aria-hidden="true"><circle r="34" fill="none" stroke="#fff7e8" stroke-width="2" opacity=".7"/><g stroke="#3a2342" stroke-width="2" stroke-linejoin="round"><path d="M20-20L8.500 0 20 20 0 8.500-20 20-8.500 0-20-20 0-8.500z" fill="#ffc93c"/><path d="M0-44L6-6 44 0 6 6 0 44-6 6-44 0-6-6z" fill="#fff7e8"/></g></svg>
     <img id="cShip" alt="">
     <div class="recent" id="recent"></div>
-    <div id="cHead"><button id="cBack" class="round" type="button" data-back aria-label="Back to the menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2>My islands</h2></div>
+    <p id="cNone" class="hide" role="status"></p>
+    <div id="cHead"><button id="cBack" class="round" type="button" data-back aria-label="Back to the menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2>Islands</h2></div>
     <div id="cBar">
-      <button id="cNew" class="btn alt" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New island</button>
+      <button id="cNew" class="btn alt" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Start your island</button>
       <button id="cMaker" class="btn hide" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3"/></svg>World maker</button>
-      <button id="cJoin" class="btn leaf" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/></svg>Join a friend</button>
     </div>
   </div>
   <div id="ver">v0.195.0</div>
   <div id="logo"><h1>Tidehollow</h1></div>
-  <button id="bMe" class="hide" type="button" aria-label="Your account"><img id="meFace" alt=""><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8.5" r="4.5"/><path d="M3.5 21.5a8.5 7.5 0 0 1 17 0z"/></svg><span id="meName"></span></button>
   <nav id="signs" aria-label="Main menu">
-    <button id="bPlay" class="btn hide" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg><span><b id="playName"></b><small id="playInfo">Keep playing</small></span></button>
-    <button id="bIsles" class="btn sun hide" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5l6-2.5 6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20"/></svg>My islands</button>
-    <button id="bNew" class="btn alt hide" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Start a new island</button>
-    <button id="bJoin" class="btn leaf hide" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/></svg>Join a friend</button>
-    <button id="bMaker" class="btn hide" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3"/></svg>World maker</button>
+    <button id="bIsles" class="btn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.500l6-2.500 6 2.500L21 4v13.500L15 20l-6-2.500L3 20zM9 4v13.500M15 6.500V20"/></svg><span><b>Islands</b><small id="islesInfo"></small></span></button>
+    <button id="bMe" class="btn sun" type="button"><img id="meFace" alt=""><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8.5" r="4.5"/><path d="M3.5 21.5a8.5 7.5 0 0 1 17 0z"/></svg><span><b>Settings / Account</b><small id="meName"></small></span></button>
+    <button id="bMaker" class="hide" type="button" hidden>World maker</button>
   </nav>
   <div id="tcard" class="card hide">
     <div id="tMe" class="hide">
@@ -703,13 +700,6 @@ html.short .modal .card#rwCard{gap:9px;padding:10px 14px 12px}@media (max-width:
       <h3>Name your island</h3>
       <div class="row2" style="margin:8px 0"><input type="text" id="iName" maxlength="20" autocomplete="off"><button class="btn ghost" id="bDice" style="flex:none" aria-label="Random name">Shuffle</button></div>
       <div class="row2"><button class="btn ghost" data-back>Back</button><button class="btn" id="bCreate">Set sail</button></div>
-    </div>
-    <div id="tJoin" class="hide">
-      <h3>Enter an island code</h3>
-      <p class="muted" style="margin:4px 0 8px">Your friend finds it in their menu under "Share your island".</p>
-      <input type="text" id="iCode" maxlength="14" placeholder="ABCD-1234" autocomplete="off" autocapitalize="characters" spellcheck="false">
-      <div class="err" id="cErr"></div>
-      <div class="row2" style="margin-top:8px"><button class="btn ghost" data-back>Back</button><button class="btn alt" id="bGo">Hop on</button></div>
     </div>
   </div>
 </div>
@@ -736,14 +726,13 @@ html.short .modal .card#rwCard{gap:9px;padding:10px 14px 12px}@media (max-width:
 <div id="mClash" class="modal keep hide"><div class="card"><h2>Which progress do you want?</h2><p class="muted" style="margin:0 0 10px">You've played on this device and on another one. The one you don't pick is set aside, not deleted.</p>
   <div class="clash"><div><b>On this device</b><p id="clHere"></p><small class="muted">What you have right now</small><button class="btn alt" id="clKeep" type="button">Keep this one</button></div><div><b>Online</b><p id="clThere"></p><small class="muted" id="clWhen"></small><button class="btn" id="clTake" type="button">Use this one</button></div></div><p class="err" id="clErr"></p></div></div>
 <div id="mDel" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2 id="dTitle">Delete island?</h2>
-  <div id="dWarn" class="dwarn"><b>This can't be undone.</b> <span id="dWarnName"></span> will be deleted for everyone: every house, and everything built or left there, goes with it. Anyone on the island right now is sent home, and nobody can visit it again, even with the code.</div>
+  <div id="dWarn" class="dwarn"><b>This can't be undone.</b> <span id="dWarnName"></span> will be deleted for everyone: every house, and everything built or left there, goes with it. Anyone on the island right now is sent home, and nobody can visit it again.</div>
   <p class="muted" id="dTxt" style="margin:6px 0 0"></p><p class="err" id="dErr"></p><div id="dBusy" class="hide" role="status"><span></span><i></i></div>
   <div class="row" style="display:flex;gap:8px;margin-top:10px"><button class="btn ghost" id="dKeep" type="button" style="flex:1">Keep it</button><button class="btn" id="dGo" type="button" style="flex:1">Delete forever</button></div></div></div>
 <div id="mShare" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2>Share your island</h2>
-  <p class="muted" style="margin:0">Island code for <b id="sName"></b></p>
-  <div class="code" id="sCode"></div>
+  <p class="muted" style="margin:0 0 8px">While anyone is on <b id="sName"></b>, it's in everybody's Islands list. No code needed.</p>
   <div class="invite" id="sInvite"></div>
-  <div class="row2"><button class="btn alt" id="bCopy">Copy invite</button><button class="btn ghost" id="bCopyCode">Copy code only</button></div>
+  <div class="row2"><button class="btn alt" id="bCopy">Copy invite</button></div>
   <p class="muted" id="copied" style="margin:8px 0 0;min-height:1.4em"></p>
 </div></div>
 

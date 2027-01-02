@@ -13,6 +13,8 @@ const NPC_NOTES = { thomas: ["Lost: one sunny nap spot. Last seen by the dock. R
 // - /ws/<CODE>: live room for one island, run by the Island Durable Object
 import { DurableObject } from 'cloudflare:workers';
 import { GN, GO, GCODE, GNAME, packGround, unpackGround, rotOf, clean, normCode, TOKEN_DAYS, b64u, hmac, signToken, verifyToken, EPOCH, appFromRow, isAdmin, memberFromRow, lookRow, isMaker, AREA_ID, AREA_MAX, areaHead, areaKeys, buildFrom, BUILD_MAX, BUILDS_MAX, SAVE_MAX, isSave, takeSave } from './lib.js';
+import { harbor } from './harbor.js';
+export { Harbor } from './harbor.js';
 import { onPlot } from '../../client/src/core/plot.ts';
 import { statueLook } from '../../client/src/core/rewards.ts';
 import { isFlag } from '../../client/src/core/flag.ts';
@@ -38,6 +40,7 @@ const DROP_LIFE_MS = 5 * 60e3;
 // they're back, or until this long has passed. SILENT_MS: a host who hasn't been heard from for this long has lost it, even
 // if the socket never closed (the game sends a ping every 4 s; see client/src/net/steady.ts).
 const HOLD_MS = 2 * 60e3, SILENT_MS = 30e3;
+const STALE_MS = 5 * 60e3;
 const MAX_PLAYERS = 4;
 const SAVES_KEPT = 5;
 const AUTOSAVE_MS = 3 * 60 * 1000;
@@ -89,6 +92,30 @@ async function squash(o) {
 }
 /** A page still open from before the fresh start would bring its old level along. */
 const OLD_GAME = 'the game was updated. Close it and open it again';
+/** An island as its own room knows it, or null if there's no such island. */
+async function islandInfo(env, code) {
+  const r = await (await env.ISLAND.get(env.ISLAND.idFromName(WORLD + code)).fetch('https://island/info?code=' + code)).json();
+  if (!r.ok) throw new Error(r.error || 'island lookup failed'); return r.data;
+}
+/** A player's one island. Which it is is kept in their mailbox object. Someone with several from before that gets the first of `hints`
+ *  (the game sends the last one played first) that's really theirs. The others stay as they are, they're just not on the menu. */
+async function mainIsle(env, pid, hints, keep = true) {
+  const box = env.MAILBOX.get(env.MAILBOX.idFromName(WORLD + pid)), kept = (await (await box.fetch('https://mail/isle', { method: 'POST' })).json()).code || '';
+  for (const c of new Set([kept, ...(Array.isArray(hints) ? hints : []).slice(0, 12).map(normCode)])) {
+    if (!CODE_RE.test(c)) continue; const i = await islandInfo(env, c);
+    if (i && i.owner === pid) { if (keep && c !== kept) await setIsle(env, pid, c); return i; }
+  }
+  return null;
+}
+/** Where your friends live, for Sailor Sam's list: [{id, code}], the code being the island of theirs you know from before, if any. */
+async function friendIsles(env, pid, friends) {
+  const all = await Promise.all((Array.isArray(friends) ? friends : []).slice(0, 30).map(async f => {
+    const id = String(f?.id || ''); if (!/^p_[A-Za-z0-9]{4,20}$/.test(id) || id === pid) return null;
+    try { const i = await mainIsle(env, id, [String(f.code || '')], false); return i && { id, code: i.code, name: i.name, seed: i.seed, owner: id }; } catch { return null; }
+  }));
+  return all.filter(Boolean);
+}
+const setIsle = (env, pid, code) => env.MAILBOX.get(env.MAILBOX.idFromName(WORLD + pid)).fetch('https://mail/isle-set', { method: 'POST', body: JSON.stringify({ code }) });
 const body = async req => { try { return await req.json(); } catch { return {}; } };
 
 export default {
@@ -121,21 +148,22 @@ export default {
         return json({ ok: true, data: { username } });
       }
       if (p === '/api/island' && req.method === 'POST') {
-        const { name, token } = await body(req), pid = await verifyToken(env, token);
+        const { name, token, mine } = await body(req), pid = await verifyToken(env, token);
         if (!pid) return json({ ok: false, error: 'signed out' }, 401);
+        if (await mainIsle(env, pid, mine)) return json({ ok: false, error: 'have_island' }, 409); // one each
         const n = clean(name, 20) || 'Island';
         const made = await sheets(env, 'createIsland', { name: n, owner_id: pid }), code = normCode(made.island_code);
         // a new island has no dock: Thomas asks its mayor for one after the town hall. 
         // It also marks the island as made since the last fresh start: without that it can't be opened, so it's asked twice before giving up
         const begin = () => env.ISLAND.get(env.ISLAND.idFromName(WORLD + code)).fetch('https://island/new', { method: 'POST' });
-        await begin().catch(begin);
+        await begin().catch(begin); await setIsle(env, pid, code);
         return json({ ok: true, data: { ...made, name: n } });
       }
-      if (p === '/api/islands/live' && req.method === 'POST') { // how many players are on each island right now, for the title screen list
-        const b = await body(req), codes = (Array.isArray(b.codes) ? b.codes : []).slice(0, 8).map(normCode).filter(c => CODE_RE.test(c));
-        const out = {};
-        await Promise.all(codes.map(async c => { try { const r = await env.ISLAND.get(env.ISLAND.idFromName(WORLD + c)).fetch('https://island/count'); out[c] = (await r.json()).n | 0; } catch { out[c] = 0; } }));
-        return json({ ok: true, data: { live: out, max: MAX_PLAYERS } });
+      if (p === '/api/isles' && req.method === 'POST') { // the islands anyone can join right now, and your own. quick: only the first, `mine` being the one you have
+        const b = await body(req), pid = await verifyToken(env, b.token);
+        if (!pid) return json({ ok: false, error: 'signed out' }, 401);
+        const mine = b.quick ? null : await mainIsle(env, pid, b.mine), [r, friends] = await Promise.all([harbor(env, 'list', { mine: b.quick ? normCode(String(b.mine || '')) : mine?.code }), friendIsles(env, pid, b.friends)]);
+        return json({ ok: true, data: { ...r, friends, ...(b.quick ? {} : { mine }), max: MAX_PLAYERS } });
       }
       const rn = p.match(/^\/api\/island\/([A-Za-z0-9-]+)\/rename$/);
       if (rn && req.method === 'POST') { // the mayor renames their island; everyone on it sees the new name at once
@@ -163,7 +191,7 @@ export default {
         if (String(r.island.owner_id) !== pid) return json({ ok: false, error: 'not_mayor' }, 403);
         try { await sheets(env, 'archiveIsland', { island_code: code, by: pid }); }
         catch (e) { return json({ ok: false, error: /unknown_action/.test(String(e.message || e)) ? 'sheet_update_needed' : String(e.message || e) }, 503); }
-        await env.ISLAND.get(env.ISLAND.idFromName(WORLD + code)).fetch('https://island/close').catch(() => {});
+        await env.ISLAND.get(env.ISLAND.idFromName(WORLD + code)).fetch('https://island/close').catch(() => {}); await harbor(env, 'drop', { code }).catch(() => {});
         return json({ ok: true, data: { deleted: true } });
       }
       const m = p.match(/^\/api\/island\/([A-Za-z0-9-]+)$/);
@@ -290,11 +318,14 @@ export class Island extends DurableObject {
 
   async fetch(req) {
     const path = new URL(req.url).pathname;
-    if (path === '/count') return json({ n: [...this.players.values()].filter(p => p.ready).length });
+    if (path === '/count') { // someone whose phone has been put away for a while still has their place, but doesn't keep the island open
+      this.sweep(); const here = [...this.players.values()].filter(p => p.ready && Date.now() - p.seen < STALE_MS); return json({ n: here.length, who: here.map(p => p.name), held: !!this.holding(), ...(this.island && !this.area ? { name: this.island.name } : {}) });
+    }
     if (path === '/info') {
       if (!this.island) try { this.loading = this.loading || this.load(normCode(new URL(req.url).searchParams.get('code'))); await this.loading; } catch (e) { return json({ ok: false, error: String(e.message || e) }); } finally { this.loading = null; }
       const i = this.island; return json({ ok: true, data: i ? { code: i.code, name: i.name, seed: i.seed, owner: i.owner } : null });
     }
+    if (path === '/news') { const m = await req.json().catch(() => ({})); this.others(null, { t: 'isle', code: m.code, name: m.name }); return json({ ok: true }); } // another island just opened
     if (path === '/delve') { const q = new URL(req.url).searchParams, id = q.get('id'); if (id) { await this.ctx.storage.put('delve', id); return json({ ok: true }); } return json(await this.delving(q.get('code'))); }
     if (path === '/born') return json({ born: await this.born() });
     if (path === '/new') { await this.ctx.storage.put('born', Date.now()); if (!await this.ctx.storage.get('civic')) { (await this.loadCivic()).dock = null; await this.saveCivic(); } return json({ ok: true }); }
@@ -363,9 +394,15 @@ export class Island extends DurableObject {
   /** A host gone quiet without the socket closing (no signal, a dead battery). Phones that put the game aside said so first. */
   sweep() { const id = this.hostId(); for (const [w, q] of this.players) if (q.id === id && q.pings && !q.away && Date.now() - q.seen > SILENT_MS) { this.onLeave(w, true); try { w.close(4009, 'silent'); } catch {} return; } }
 
+  /** Takes one of the four codes for this island, or keeps the one it has (harbor.js). '' when it's open, or why it isn't. */
+  async berth(open) {
+    const { code, name, seed, owner } = this.island;
+    try { const r = await harbor(this.env, 'claim', { code, name, seed, owner, open, area: this.area ? this.area.id : '' }); return r.ok ? '' : r.why || ''; } catch (e) { console.log('harbor unreachable', e.message || e); return ''; } // better too many islands than nobody getting in
+  }
+
   async onMessage(ws, raw) {
     const p = this.players.get(ws);
-    if (p) p.seen = Date.now();
+    if (p) { if (p.ready && Date.now() - p.seen > STALE_MS) this.ctx.waitUntil(this.berth(true)); p.seen = Date.now(); } // back after a long while: the island may need a code again
     if (typeof raw !== 'string') { // binary Int16: [1, x, z, yaw, vx, vz] move (all *100) or [2, kind, arg] effect or [3, enemies...]; relayed as [kind, slot, ...]
       if (!p || !p.ready || raw.byteLength > 1202 || raw.byteLength % 2) return;
       const a = new Int16Array(raw), k = a[0];
@@ -382,6 +419,9 @@ export class Island extends DurableObject {
       if (this.players.size >= MAX_PLAYERS) { this.send(ws, { t: 'error', error: 'full' }); return ws.close(4000, 'full'); }
       const id = await verifyToken(this.env, m.token);
       if (!id) { this.send(ws, { t: 'error', error: 'auth' }); return ws.close(4003, 'auth'); }
+      if (!this.list().length) { // the first one here: is the island open? Its mayor can open it, and so can whoever was running it when they lost their connection
+        const shut = await this.berth(id === this.island.owner || !!m.resume); if (shut) { this.send(ws, { t: 'error', error: shut }); return ws.close(4011, shut); }
+      }
       let was = null; // back before the room noticed they were gone: they keep their place, and the host key
       for (const [w, q] of this.players) if (q.id === id) { this.players.delete(w); this.leaveBoats(q); if (m.resume && q.ready) was = q; try { w.close(4001, 'replaced'); } catch {} }
       this.sweep();
@@ -798,7 +838,7 @@ export class Island extends DurableObject {
     if (newHost && newHost !== oldHost) { this.others(null, { t: 'host', host: newHost, tzo: this.hostTzo() }); if (!this.area) this.log(newHost, 'host_key', 'from ' + p.id); }
     if (!this.area) this.log(p.id, 'leave', p.name);
     this.ctx.waitUntil(sheets(this.env, 'savePlayer', { player_id: p.id, username: p.name, level: p.level, xp: p.xp }).catch(() => {}));
-    const online = this.list().length;
+    const online = this.list().length; if (!online) this.ctx.waitUntil(harbor(this.env, 'left', { code: this.island.code }).catch(() => {}));
     if (this.area) { this.leaveBoats(p); if (online === 0 && !this.held) { this.drops = []; this.boats.clear(); } return; }
     this.leaveBoats(p); if (online === 0) { if (!this.held) { this.drops = []; this.boats.clear(); } this.hall = null; this.voyage = null; if (this.civicT) this.ctx.waitUntil(this.saveCivic()); this.ctx.waitUntil(this.save('last_player_left', 0)); }
     else this.ctx.waitUntil(sheets(this.env, 'setOnline', { island_code: this.island.code, players_online: online }).catch(() => {}));
@@ -853,6 +893,7 @@ export class Island extends DurableObject {
       and when that player sets sail only those aboard go. */
   async onSail(ws, p, m) {
     if (m.op === 'aboard') { p.aboard = !!m.on; if (this.voyage) this.sailNews(); return; }
+    if (m.op === 'call' && m.isle) return this.callIsle(ws, p, normCode(String(m.isle)));
     if (m.op === 'call') {
       const busy = () => this.voyage || this.hall; if (busy()) return this.send(ws, { t: 'sail', op: 'no', why: 'busy' }); if (!p.aboard) return;
       const r = m.area === DELVE.id ? { ok: true, data: [DELVE] } : await (await this.env.ATLAS.get(this.env.ATLAS.idFromName('atlas')).fetch('https://atlas/public', { method: 'POST', body: '{}' })).json(), a = r.ok && r.data.find(q => q.id === m.area && !(this.area && this.area.id === q.id));
@@ -866,6 +907,17 @@ export class Island extends DurableObject {
     if (m.op === 'off') this.callOff();
     if (m.op === 'go' && p.aboard) this.setSail();
   }
+  /** A trip to another island: one that's open, the caller's own, or a friend's with nobody home. It opens as the crew sets sail. */
+  async callIsle(ws, p, code) {
+    const no = why => this.send(ws, { t: 'sail', op: 'no', why }), busy = () => this.voyage || this.hall;
+    if (busy()) return no('busy'); if (!p.aboard || !CODE_RE.test(code) || code === this.island.code) return;
+    let i, r; try { [i, r] = await Promise.all([islandInfo(this.env, code), harbor(this.env, 'list', { mine: code })]); } catch { return no('gone'); }
+    if (!this.players.has(ws)) return; if (!i) return no('gone'); if (busy()) return no('busy');
+    const at = r.live.find(q => q.code === code); if (!r.open) return no('codes'); if (at && at.n >= MAX_PLAYERS) return no('full');
+    this.voyage = { by: p.id, name: p.name, area: '', isle: i, title: i.name }; this.log(p.id, 'voyage', code);
+    if (this.list().length === 1 && p.aboard) return this.setSail();
+    this.sailNews();
+  }
   crew() { return [...this.players].filter(([, q]) => q.ready && q.aboard); }
   sailPub() { const v = this.voyage; return v && { by: v.by, name: v.name, area: v.area, title: v.title, who: this.crew().map(([, q]) => q.id) }; }
   sailNews() { this.others(null, { t: 'sail', v: this.sailPub() }); }
@@ -873,12 +925,31 @@ export class Island extends DurableObject {
   async setSail() {
     const v = this.voyage, { title } = v; if (v.off) return; v.off = true; // the dungeon takes a moment to find, and the button can be pressed twice
     const area = v.area === DELVE.id ? await this.delveFor(Math.max(1, this.crew().length)) : v.area; if (this.voyage !== v) return; // called off meanwhile
+    if (v.isle) { // its code is held for the crew while they're at sea
+      let r; try { r = await harbor(this.env, 'claim', { ...v.isle, open: true, from: this.island.code }); } catch { r = { ok: false, why: '' }; } if (this.voyage !== v) return;
+      const why = !r.ok ? r.why === 'harbor_full' ? 'codes' : 'gone' : r.n + this.crew().length > MAX_PLAYERS ? 'full' : '';
+      if (why) { for (const [w, q] of this.players) if (q.id === v.by) this.send(w, { t: 'sail', op: 'no', why }); return this.callOff(); }
+    }
     const crew = this.crew(), on = new Set(crew.map(([w]) => w)); this.voyage = null;
     const left = { t: 'sail', op: 'left', title, who: crew.map(([, q]) => q.id), names: crew.map(([, q]) => q.name) };
-    for (const [w, q] of this.players) if (q.ready) this.send(w, on.has(w) ? { t: 'sail', op: 'go', area, title } : left);
+    for (const [w, q] of this.players) if (q.ready) this.send(w, on.has(w) ? { t: 'sail', op: 'go', area, title, ...(v.isle ? { isle: v.isle.code } : {}) } : left);
   }
 
   // ---------- town hall ----------
+  /** The island gets a new mayor, and the old one stays on as co-mayor. Everyone has one island, so not to somebody who already has theirs. */
+  async handOver(p, id) {
+    const h = this.hall; let has = null; try { has = await mainIsle(this.env, id, []); } catch { return; }
+    if (this.hall !== h || this.island.owner !== p.id || !this.nameOf(id)) return;
+    if (has && has.code !== this.island.code) { for (const [w, q] of this.players) if (q.id === p.id) this.send(w, { t: 'hall', op: 'taken', name: this.nameOf(id) }); return; }
+    this.ctx.waitUntil(setIsle(this.env, id, this.island.code).catch(() => {}));
+    const mm = this.member(id), old = this.member(p.id);
+    this.island.owner = id; old.role = 'co_mayor'; old.name = p.name; mm.name = this.nameOf(id); mm.role = 'visitor'; if (!mm.house) mm.ready = true;
+    this.ctx.waitUntil(sheets(this.env, 'setOwner', { island_code: this.island.code, owner_id: id }).catch(e => console.log('setOwner failed', e)));
+    this.persist(id); this.persist(p.id); this.log(p.id, 'new_mayor', id);
+    this.others(null, { t: 'owner', owner: id, members: this.memberList() });
+    this.others(null, { t: 'hall', op: 'cheer', id, name: mm.name, text: mm.name + ' is the new Mayor!' });
+  }
+
   onHall(ws, p, m) {
     const h = this.hall, by = this.roleOf(p.id);
     if (m.op === 'call') {
@@ -924,12 +995,7 @@ export class Island extends DurableObject {
       }
       if (m.to === 'mayor') { // hand over the island; the old mayor stays on as co-mayor
         if (by !== 'mayor' || cur === 'banned') return;
-        const mm = this.member(id), old = this.member(p.id);
-        this.island.owner = id; old.role = 'co_mayor'; old.name = p.name; mm.name = this.nameOf(id); mm.role = 'visitor'; if (!mm.house) mm.ready = true;
-        this.ctx.waitUntil(sheets(this.env, 'setOwner', { island_code: this.island.code, owner_id: id }).catch(e => console.log('setOwner failed', e)));
-        this.persist(id); this.persist(p.id); this.log(p.id, 'new_mayor', id);
-        this.others(null, { t: 'owner', owner: id, members: this.memberList() });
-        return this.others(null, { t: 'hall', op: 'cheer', id, name: mm.name, text: mm.name + ' is the new Mayor!' });
+        this.ctx.waitUntil(this.handOver(p, id)); return;
       }
       return;
     }
@@ -1023,7 +1089,7 @@ What is real in this game (only talk about these as real; for anything else, be 
 - Each islander's mailbox sits in front of their house and sends photos to friends, or to you.
 - The mayor builds the town hall first (you hand it over), tries out a building permit, then builds the dock (you hand that over too), then their home. Meetings are held in front of the town hall to vote on islanders.
 - At the town hall, islanders check out two permits at the desk. Holding one outside opens a list to build from: the building permit lays dirt, cobblestone, grass, sand or water, plants trees and palm trees, puts up fences and lamp posts, and digs up anything placed; the construction permit is for their one home, shops and decorations. Digging up works on everything, even homes, the town hall and the dock. Builders wear a yellow hard hat.
-- Players can chat, do emotes, and invite friends with the island code.
+- Players can chat, do emotes, and have friends over: an island shows on everyone's Islands list while somebody is on it, and Sailor Sam sails between open islands.
 - There is no fighting and there are no monsters on the island; it is peaceful.
 - ${dock ? 'A pirate ship is tied up at the end of the dock.' : 'There is no dock on this island right now, so the pirate ship waits out at sea and nobody can go exploring until the mayor builds one.'} Its sailor, Sailor Sam, takes islanders to faraway places on adventures: talk to him aboard, friends can hop on too, and everyone keeps what they find. You prefer to stay home and nap.
 Right now: it is ${s(c.time, 20) || 'daytime'} on the island${here ? `; players here: ${here}` : ''}${c.trees ? `; the island has ${+c.trees || 0} trees and ${+c.palms || 0} palms` : ''}.
@@ -1050,6 +1116,8 @@ export class Mailbox extends DurableObject {
     if (op === 'begun') return json({ begun: !!await st.get('begun') }); // has this account started over? (session)
     if (op === 'keep') { if (!await st.get('old')) await st.put('old', { ...b, at: Date.now() }); return json({ ok: true }); } // the account as it was. A second try doesn't overwrite it
     if (op === 'begin') { await st.put('begun', Date.now()); return json({ ok: true }); }
+    if (op === 'isle') return json({ code: (await st.get('isle')) || '' }); // the player's own island (mainIsle)
+    if (op === 'isle-set') { await st.put('isle', String(b.code || '')); return json({ ok: true }); }
     if (op === 'count') return json({ ok: true, data: { n: (await st.list({ prefix: 'm:' })).size } });
     if (op === 'list') return json({ ok: true, data: { items: await all() } });
     if (op === 'take') { await st.delete('m:' + b.id); return json({ ok: true, data: {} }); }

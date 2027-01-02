@@ -12,7 +12,7 @@ async function player(browser: Browser, name: string, url: string) {
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
   await page.goto(url);
   await expect(page.locator('#aName')).toBeVisible({ timeout: 60_000 }); await page.fill('#aName', name); await page.keyboard.press('Enter');
-  await expect(page.locator('#bNew')).toBeVisible();
+  await expect(page.locator('#bIsles')).toBeVisible();
   return { page, ctx, errors };
 }
 const D = <T>(page: Page, fn: string) => page.evaluate((f) => new Function('D', 'return ' + f)((window as any).thDebug), fn) as Promise<T>;
@@ -29,10 +29,10 @@ test('the host loses the connection, plays on, and everyone meets again', async 
   test.setTimeout(720_000);
   const wire = await relay(site());
   const A = await player(browser, 'Hosty', wire.url + '/?debug&plants=0');
-  await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
+  await A.page.click('#bIsles'); await A.page.click('#cNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
   const code = await D<string>(A.page, 'D.game.island.code');
   const B = await player(browser, 'Guesty', '/?debug&plants=0');
-  await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.click('#bGo'); await arrive(B.page);
+  await B.page.click('#bIsles'); await B.page.click(`[data-code=\"${code}\"]`); await arrive(B.page);
   await expect.poll(() => D(A.page, 'D.game.party.length')).toBe(2);
   expect(await D(A.page, 'D.game.hostId===D.NET.pid')).toBe(true);
   const isle = await A.page.evaluateHandle(() => (window as any).thDebug.game.island);
@@ -81,7 +81,7 @@ test('on an adventure, the signal goes silently', async ({ browser }) => {
   test.setTimeout(720_000);
   const wire = await relay(site()); await publish('e2elost', isle('Lost Shore'));
   const A = await player(browser, 'Hosty', wire.url + '/?debug&plants=0');
-  await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
+  await A.page.click('#bIsles'); await A.page.click('#cNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
   const code = await D<string>(A.page, 'D.game.island.code');
   const B = await player(browser, 'Guesty', '/?debug&plants=0');
   const go = (p: Page) => D(p, `void D.NET.connect('${code}','',"e2elost")`);
@@ -119,13 +119,13 @@ test('on an adventure, the signal goes silently', async ({ browser }) => {
 test('quitting while offline: what was built goes out on the next visit', async ({ browser }) => {
   test.setTimeout(600_000);
   const wire = await relay(site()), A = await player(browser, 'Hosty', wire.url + '/?debug&plants=0');
-  await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
+  await A.page.click('#bIsles'); await A.page.click('#cNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
   wire.drop(); await expect.poll(() => D(A.page, 'D.NET.away'), { timeout: 30_000 }).toBe(true);
   await D(A.page, `D.srv({t:'obj',op:'add',k:'lamp',x:3,z:4,rot:0,c:'#ff8800'})`);
   await D(A.page, `D.srv({t:'ground',cells:[[5,5,'cobble']]})`);
   await A.page.locator('[data-go="leave"]').first().dispatchEvent('click'); await A.page.locator('#bLeave').click();
   await expect(A.page.locator('#title')).toBeVisible(); await expect(A.page.locator('#offl')).toBeHidden();
-  wire.mend(); await A.page.click('#bPlay'); await arrive(A.page);
+  wire.mend(); await A.page.click('#bIsles'); await A.page.click('#recent .big [data-code]'); await arrive(A.page);
   await expect.poll(() => D(A.page, 'D.game.civic.objs.length+(D.game.gOv.get("5,5")||"")')).toBe('1cobble');
   expect(await D(A.page, 'Object.keys(JSON.parse(localStorage.getItem("th_late")||"{}")).length')).toBe(0);
   expect(A.errors).toEqual([]); await A.ctx.close(); wire.close();

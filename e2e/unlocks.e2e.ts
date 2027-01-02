@@ -7,7 +7,7 @@ import { atHome, callTrip, goHome, landed, publish } from './sail';
 
 /** A new island with its town hall up, and what the tests do with a construction permit. */
 async function island(browser: Browser) {
-  const { page, ctx, errors } = await player(browser, 'Mayor'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, ctx, errors } = await player(browser, 'Mayor'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   const send = (o: object) => D(page, (D, m) => D.NET.send(m), o), shot = (n: string) => page.screenshot({ path: `test-results/unlocks-${n}.png` });
   await D(page, (D) => { const P = D.game.P; P.gotKit = P.metThomas = true; P.inv = P.inv.map(() => null); });
   await send({ t: 'thomas_th' }); await send({ t: 'townhall', x: -8, z: -8 }); await expect.poll(() => D(page, (D) => !!D.game.townhall)).toBe(true);

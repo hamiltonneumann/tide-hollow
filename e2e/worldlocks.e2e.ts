@@ -5,7 +5,7 @@ import { befriend, call, isle, landed, pickPlace, publish, stand } from './sail'
 
 test('a world stays locked on Sam\'s list until you reach its level', async ({ browser }) => {
   test.setTimeout(720_000);
-  const { page, ctx, errors } = await player(browser, 'Climber'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, ctx, errors } = await player(browser, 'Climber'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   await publish('e2elockhi', { ...isle('Far Peaks'), lv: 6 }); await publish('e2elocklo', { ...isle('Near Cove'), lv: 3 }); await publish('e2elockno', isle('First Shore'));
   const list = page.locator('#sailList'), row = (id: string) => list.locator(`[data-sail="${id}"]`), shut = (id: string) => list.locator(`[data-shut="${id}"]`);
   const talk = () => expect(async () => { if (!await list.isVisible()) await page.keyboard.press('KeyE'); await expect(list).toBeVisible({ timeout: 2000 }); }).toPass({ timeout: 40_000 });
@@ -33,7 +33,7 @@ test('the world maker sets the level a world opens at', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 900, height: 600 } }), page = await ctx.newPage();
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
   await page.addInitScript((s) => { localStorage.setItem('th_world', '3'); localStorage.setItem('th_sess', JSON.stringify(s)); }, { pid: data.player_id, token: data.token, username: 'Builder', google: false });
-  await page.goto('/?debug'); await page.click('#bMaker'); await page.locator('.mkst button', { hasText: 'Blank' }).click(); await expect(page.locator('#mkRail')).toBeVisible();
+  await page.goto('/?debug'); await page.click('#bIsles'); await page.click('#cMaker'); await page.locator('.mkst button', { hasText: 'Blank' }).click(); await expect(page.locator('#mkRail')).toBeVisible();
   await page.locator('button.nm').click(); const s = page.locator('label.mkr', { hasText: 'Opens at level' }); await expect(s.locator('output')).toHaveText('Open to everyone');
   await s.locator('input').fill('7'); await expect(s.locator('output')).toHaveText('7'); await s.scrollIntoViewIfNeeded(); await page.screenshot({ path: 'test-results/worldlocks-maker.png' });
   expect(await page.evaluate(() => (window as any).thMaker.packed().lv)).toBe(7); await ctx.close();

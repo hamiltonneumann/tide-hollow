@@ -5,7 +5,7 @@ import { openSettings, callTrip, camp, landed, publish } from './sail';
 
 test('Auto lock-on: your attack locks on, and moves to the next one', async ({ browser }) => {
   test.setTimeout(600_000);
-  const { page, errors } = await player(browser, 'Auto'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, errors } = await player(browser, 'Auto'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   await publish('e2eauto', camp('Auto Cove')); await D(page, (D) => { D.game.P.inv[0] = 'sword'; }); await callTrip(page, 'e2eauto'); await landed(page, 'Auto Cove');
   await expect.poll(() => D(page, (D) => D.foes.length)).toBe(3);
   await D(page, (D) => { for (const o of D.foes) { o.o.see = 0; o.pers.agg = 0; o.pers.spd = .01; o.hp = o.o.hp = 5000; } });

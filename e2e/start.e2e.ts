@@ -6,7 +6,7 @@ import { played } from './fights';
 import { befriend, call } from './sail';
 
 /** From the menu to naming a new island: on the sea chart once you have one. */
-const nameIsland = async (page: Page) => { await expect(page.locator('#signs')).toBeVisible(); if (await page.locator('#bIsles').isVisible()) { await page.click('#bIsles'); await page.click('#cNew'); } else await page.click('#bNew'); };
+const nameIsland = async (page: Page) => { await page.click('#bIsles'); await page.click('#cNew'); };
 
 async function start(browser: Browser, name: string) {
   const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } }), page = await ctx.newPage(), errors: string[] = [];
@@ -14,7 +14,7 @@ async function start(browser: Browser, name: string) {
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort());
   await page.goto('/?debug&plants=0');
   await expect(page.locator('#aName')).toBeVisible({ timeout: 150_000 });
-  await page.fill('#aName', name); await page.keyboard.press('Enter'); await expect(page.locator('#bNew')).toBeVisible();
+  await page.fill('#aName', name); await page.keyboard.press('Enter'); await expect(page.locator('#bIsles')).toBeVisible();
   return { ctx, page, errors };
 }
 const see = (page: Page) => page.evaluate(() => { const D = (window as any).thDebug, g = D.game; return { mode: g.mode, dock: !!g.dock, moored: D.MOOR.decks.length > 0, inv: g.P.inv.filter(Boolean) as string[], hall: !!g.civic.thReady }; });
@@ -52,7 +52,7 @@ async function buildAt(page: Page, x: number, z: number, nudge = 0) {
 test('a new player wakes on the beach, meets Thomas, learns to build, and makes the dock the ship lands at', async ({ browser }) => {
   test.setTimeout(720_000); // GitHub's slowest machines draw about one frame a second, and the game only moves on by a twentieth of a second in each
   const { ctx, page, errors } = await start(browser, 'Castaway');
-  await page.click('#bNew'); await page.click('#bCreate');
+  await page.click('#bIsles'); await page.click('#cNew'); await page.click('#bCreate');
   // waking up, then the creator opens by itself
   await expect(page.locator('#lids')).toBeVisible({ timeout: 150_000 }); await expect(page.locator('#say')).toBeVisible({ timeout: 150_000 });
   await page.screenshot({ path: 'test-results/start-wake.png' });
@@ -103,7 +103,7 @@ test('a new player wakes on the beach, meets Thomas, learns to build, and makes 
   await page.screenshot({ path: 'test-results/start-ship.png' });
   // still there after leaving, and nobody wakes on the beach twice
   await page.locator('[data-go="leave"]').first().dispatchEvent('click'); await page.click('#bLeave');
-  await page.click('#bPlay');
+  await page.click('#bIsles'); await page.click('#recent .big [data-code]');
   await expect(page.locator('#hud')).toBeVisible({ timeout: 150_000 }); await expect(page.locator('#custom')).toBeHidden();
   await expect.poll(async () => (await see(page)).moored).toBe(true);
   expect(errors).toEqual([]); await ctx.close();
@@ -176,7 +176,7 @@ test('Sailor Sam teaches you once, and knows you on every island after that', as
 test('placing the dock with one thumb still walking: lifting that thumb always stops you', async ({ browser }) => {
   test.setTimeout(180_000);
   const { ctx, page, errors } = await start(browser, 'Runner');
-  await page.click('#bNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 150_000 });
+  await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 150_000 });
   const touch = (type: string, id: number, x: number, y: number) => page.evaluate(([type, id, x, y]) => { document.querySelector('canvas')!.dispatchEvent(new PointerEvent(type as string, { pointerId: id as number, pointerType: 'touch', clientX: x as number, clientY: y as number, bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1 })); }, [type, id, x, y] as (string | number)[]);
   const stick = page.locator('#stickL'), dragging = () => page.evaluate(() => (window as any).thDebug.game.hp?.drag?.id ?? 0);
   await page.evaluate(() => { (window as any).thDebug.game.P.inv[0] = 'dock'; }); await page.keyboard.press('Digit1');
@@ -198,7 +198,7 @@ test('placing the dock with one thumb still walking: lifting that thumb always s
 test('the town hall turns before you build it, and its door is where it faces', async ({ browser }) => {
   test.setTimeout(600_000);
   const { ctx, page, errors } = await start(browser, 'Turner'), ev = (f: (D: any) => unknown) => page.evaluate(`(${f})(window.thDebug)`) as Promise<any>;
-  await page.click('#bNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 150_000 });
+  await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 150_000 });
   await ev((D) => { D.NET.send({ t: 'thomas_th' }); }); await expect.poll(() => ev((D) => D.game.P.inv.includes('townhall'))).toBe(true);
   // it starts out facing you, and the turn button takes it round
   await ev((D) => { const g = D.game; g.me.pos.x = g.me.pos.z = 0; g.me.wx = g.me.wz = 0; });

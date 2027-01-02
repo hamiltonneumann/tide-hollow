@@ -22,7 +22,7 @@ async function beach(page: Page): Promise<void> {
 
 test('a catch is held up to the camera, and then you face the water again', async ({ browser }) => {
   test.setTimeout(600_000);
-  const { page, errors } = await player(browser, 'Angler'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, errors } = await player(browser, 'Angler'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   await beach(page);
   const far = () => D(page, (D) => D.cam.position.distanceTo(D.game.me.pos) as number);
   const was = await far(), had = await D(page, (D) => Object.values(D.game.P.fish || {}).reduce((s: number, n: any) => s + n, 0) as number);
@@ -38,8 +38,8 @@ test('a catch is held up to the camera, and then you face the water again', asyn
 
 test('a friend sees you hold it up, without their camera moving in', async ({ browser }) => {
   test.setTimeout(900_000);
-  const A = await player(browser, 'Angler'); await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page); const code = await D(A.page, (D) => D.game.island.code as string);
-  const B = await player(browser, 'Buddy'); await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.locator('#bGo').click(); await arrive(B.page); await beach(A.page);
+  const A = await player(browser, 'Angler'); await A.page.click('#bIsles'); await A.page.click('#cNew'); await A.page.locator('#bCreate').click(); await arrive(A.page); const code = await D(A.page, (D) => D.game.island.code as string);
+  const B = await player(browser, 'Buddy'); await B.page.click('#bIsles'); await B.page.click(`[data-code=\"${code}\"]`); await arrive(B.page); await beach(A.page);
   await D(B.page, (D) => { const m = D.game.me; m.pos.x = 2.5; m.pos.z = -22; m.wx = m.wz = 0; }); await expect.poll(() => D(B.page, (D) => D.game.bots[0]?.c.heldK), { timeout: 60_000 }).toBe('masterpole');
   const seen = frames(B.page, (D) => D.game.bots[0]?.c.show && !D.view.show); await land(A.page); expect(await seen).toBe(true); await shot(B.page, 'friend');
   await frames(B.page, (D) => !D.game.bots[0].c.show); expect([...A.errors, ...B.errors]).toEqual([]);
