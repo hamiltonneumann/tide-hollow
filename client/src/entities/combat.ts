@@ -22,6 +22,7 @@ import { tally } from '../save/life';
 import { foeDown } from '../town/unlocks';
 import { villagersHere } from '../town/villagers';
 import { FOE_N } from '../net/protocol';
+import { AFAR, saveUp } from '../core/afar';
 import { dropChar, slimChar } from './slim';
 import { allBroken, conditions, hitWith } from '../core/wear';
 import { harderIn } from '../core/challenge';
@@ -40,7 +41,7 @@ import { walkable, toSpawn } from '../world/grid';
 import { isSwim, groundY } from '../world/terrain';
 import { NET } from '../net/room';
 import { view } from '../camera/view';
-import { floats, spark, puff, splash, toast, addPart, flashChar, popBirds, CRIT } from './critters';
+import { floats, spark, puff, splash, toast, addPart, unseen, flashChar, popBirds, CRIT } from './critters';
 import { sfx, sfxVol, rr } from '../audio/sound';
 import { findsNear } from '../area/finds';
 import { gainXP, dropItem,takeItem, freeSlot, clearBagDrag, addDrop, renderBag , pickUp } from '../ui/inventory';
@@ -130,7 +131,7 @@ export interface Foe{/** on a path: the stop it's heading for, how long it's bee
  pers:{spd:number;agg:number;flank:number};vel:{x:number;z:number};dash:number;hits:number[];/** its shield: seconds it stays up, or -1 as soon as it can. Then the blows it has taken, when it can raise it again, and until when it's too surprised to think of it (game.T) */block:number;gn?:number;gT?:number;daze?:number;
  /** its weapon, its energy (it tires too), where it wants to stand in the ring round you, and a bow's draw */wk:FoeWeapon;/** how many upgrades its weapon has: it hits as much harder as yours would */lv?:number;/** the only one placed there */solo?:boolean;en:number;tired:boolean;/** seconds spent chasing without catching up */chaseT?:number;slot:number|null;drawT:number;
  /** your swings at it lately, and backing off from a flurry before it jumps back in */spam:number[];retreat:number;hop?:boolean;
- /** when a big one can next be staggered (game.T) */firm?:number;/** knocked flat: seconds until it gets up, and when it can next be knocked down (game.T) */down?:number;floorT?:number;/** what makes this one different (areas set these), and whether it's too far off to draw */o:FoeOpt;off?:boolean;/** up on something: a roof, a wall */up?:Up|null;/** how long it's been trying to get back to a spot it can't walk to */upT?:number;
+ /** when a big one can next be staggered (game.T) */firm?:number;/** knocked flat: seconds until it gets up, and when it can next be knocked down (game.T) */down?:number;floorT?:number;/** what makes this one different (areas set these), and whether it's too far off to draw */o:FoeOpt;off?:boolean;/** time its body hasn't moved on by yet (core/afar.ts) */late?:number;/** up on something: a roof, a wall */up?:Up|null;/** how long it's been trying to get back to a spot it can't walk to */upT?:number;
  /** what an element has left on it (core/runes.ts): seconds of chill, seconds frozen and when it can freeze again (game.T), the fire, and when it last said how it takes an element */slow?:number;frz?:number;frzT?:number;burn?:{t:number;n:number;d:number;by:string}|null;rnT?:number;
  /** one of an area's people rather than an enemy (area/folk.ts): what a blow does to them */folk?:(dmg:number,ux:number,uz:number)=>void;/** a scarecrow test dummy (dummies.ts), which also has folk: when it was last hit (game.T), and what a burn does to it */dummy?:{hitT:number;burn:(d:number)=>void}}
 /** How tough a stranger is. rs: seconds until it's back, 0 for never. */
@@ -185,7 +186,7 @@ export function healMe(n: number){const max=hpMax(),old=clamp(game.P.hp??max,0,m
  setTimeout(renderMyBars,460);setTimeout(renderMyBars,1400)}/* the bar shows the heal first, then fills up to it (party.ts) */
 export const hpFull=()=>(game.P.hp??hpMax())>=hpMax();
 export function setHP(v: number){game.P.hp=clamp(Math.round(v),0,hpMax());renderMyBars();store.set('th_player',game.P)/* kept across a reload */}
-function pop(text: string,x: number,y: number,z: number,cls: string,life=.9){const d=document.createElement('div');d.className='ft '+cls;d.textContent=text;$('#app').appendChild(d);floats.push({d,x,y,z,life})}
+function pop(text: string,x: number,y: number,z: number,cls: string,life=.9){if(unseen(x,z))return;const d=document.createElement('div');d.className='ft '+cls;d.textContent=text;$('#app').appendChild(d);floats.push({d,x,y,z,life})}
 export const popText=(text: string,x: number,y: number,z: number,cls: string)=>pop(text,x,y,z,cls);
 /** A meal that keeps you going: no tiring for a while. */
 export function feast(s: number){ME.feast=Math.max(ME.feast,s);ME.en=TUNE.enMax;ME.tired=false;if(game.me){game.me.c.tired=0;pop('Full of energy!',game.me.pos.x,game.me.pos.y+2.2,game.me.pos.z,'alert',1.2)}}
@@ -218,7 +219,7 @@ function blast(x: number,y: number,z: number,ux: number,uz: number,cols: string[
   addPart(x,y+(Math.random()-.3)*.5,z,Math.sin(a)*s,1+Math.random()*4.5,Math.cos(a)*s,.3+Math.random()*.3,cols[i%cols.length],1.4)}}
 const bits: {m:THREE.Mesh;v:THREE.Vector3;w:THREE.Vector3;t:number;s0:THREE.Vector3}[]=[];
 /** Out of HP: the stranger bursts like a balloon into its pieces, which bounce and crumble away. */
-export function popFoe(f: Foe,ux: number,uz: number){const c=f.c;unflash(f);c.g.updateMatrixWorld(true);const ctr=f.pos.clone();ctr.y+=.75;
+export function popFoe(f: Foe,ux: number,uz: number){const c=f.c;unflash(f);if(unseen(f.pos.x,f.pos.z)){c.g.visible=false;return}c.g.updateMatrixWorld(true);const ctr=f.pos.clone();ctr.y+=.75;
  const L: {g:THREE.BufferGeometry;m:THREE.Material;W:THREE.Matrix4;r:number}[]=[];/* the pieces it was built from (slim.ts), the biggest ones: the specks would only be lost in the dust */
  for(const b of c.bits||[])L.push({g:b.g,m:b.m,W:new THREE.Matrix4().multiplyMatrices(b.at.matrixWorld,b.M),r:b.r});L.sort((a,b)=>b.r-a.r);L.length=Math.min(L.length,24);
  c.g.traverse((o: any)=>{if(!o.isMesh||o.userData.isOl||o.userData.slim||!o.visible||(o.material&&o.material.transparent))return;L.push({g:o.geometry,m:o.material,W:o.matrixWorld,r:1})});
@@ -631,7 +632,7 @@ function spawnArea(key: string){clearFoes();campOf=key;const kinds: FoeWeapon[]=
  for(const f of [...foes])if(f.b?.k==='puddlet'){const d=AREA.doc!.foes.find(q=>q.i===f.b!.gang)!;f.b.kids=[0,1].map(()=>{const q=makeFoe(f.home.x,f.home.z,mulberry(hash(d.i+foes.length)),foes.length,'sword',miniOf(f.o),d,'mini');q.lv=0;q.st='dead';q.c.g.visible=false;foes.push(q);return q.i})}
  for(const f of [...foes])if(f.b?.k==='silkmaw')layWebs(f);else if(f.b&&TAKE[f.b.k]?.pool)layPits(f);else if(f.b?.k==='hollow'){/* what it calls up later */const d=AREA.doc!.foes.find(q=>q.i===f.b!.gang)!;f.b.kids=CALLS.map((k,n)=>{const q=makeFoe(f.home.x,f.home.z,mulberry(hash(d.i+foes.length)),foes.length,'sword',callOf(f.o,k),{...d,k},partOf(k,k==='grubbin'?1:n));q.lv=0;q.st='dead';q.c.g.visible=false;foes.push(q);return q.i})}}
 /** Far from every player, a placed enemy stands still and isn't drawn, so a big area with many of them stays quick. */
-function farOff(f: Foe,ts: Tgt[]){if(!AREA.on)return false;const me=game.me,mine=me?Math.hypot(me.pos.x-f.pos.x,me.pos.z-f.pos.z):99,off=mine>38;
+function farOff(f: Foe,ts: Tgt[]){if(!AREA.on)return false;const me=game.me,mine=me?Math.hypot(me.pos.x-f.pos.x,me.pos.z-f.pos.z):99,off=mine>AFAR.off;
  if(off!==!!f.off){f.off=off;if(off)scene.remove(f.c.g);else scene.add(f.c.g)}return isHost()&&(f.st==='idle')&&!ts.some(t=>Math.hypot(t.pos.x-f.pos.x,t.pos.z-f.pos.z)<Math.max(26,f.o.see+4))}
 /** What its blows are multiplied by: how strong it is, and how good its weapon. */
 export const foeHits=(f: Foe)=>f.o.dmg*(1+UP_STEP*(f.lv||0));
@@ -725,15 +726,19 @@ export function onFoeMsg(m: any){const host=isHost();
  else if(m.a&&host){const[x,z,y,acc]=m.a;if([x,z,y].every(isFinite))for(const f of foes)maybeDodge(f,x,z,y,clamp(+acc||0,0,99))}}
 let snapT=0;
 const sent: {r:number[];t:number}[]=[];
-/** Where the strangers are, for everyone else: ten times a second for the ones that moved, every 2 s for one standing still. */
-function snapshot(dt: number){snapT-=dt;if(snapT>0||!NET.on||!foes.length||!game.bots.some(b=>b.net))return;snapT=.1;const t=performance.now(),rows: number[][]=[];
- foes.forEach((f,i)=>{const r=[i,Math.round(f.pos.x*100),Math.round(f.pos.z*100),Math.round(ang(f.yaw)*100),Math.max(0,Math.round(f.hp)),ST.indexOf(f.st)],was=sent[i];if(was&&t-was.t<2000&&r.every((v,k)=>v===was.r[k]))return;sent[i]={r,t};rows.push(r)});
+/** Where the strangers are, for everyone else: ten times a second for the ones that moved near one of them, every 2 s for one standing still or far from them all. */
+function snapshot(dt: number){snapT-=dt;if(snapT>0||!NET.on||!foes.length||!game.bots.some(b=>b.net))return;snapT=.1;const t=performance.now(),rows: number[][]=[],near=(f: Foe)=>!AREA.on||f.st==='dead'||game.bots.some((b: any)=>b.net&&!b.inside&&Math.hypot(b.pos.x-f.pos.x,b.pos.z-f.pos.z)<AFAR.tell);
+ foes.forEach((f,i)=>{const r=[i,Math.round(f.pos.x*100),Math.round(f.pos.z*100),Math.round(ang(f.yaw)*100),Math.max(0,Math.round(f.hp)),ST.indexOf(f.st)],was=sent[i];if(was&&t-was.t<2000&&(r.every((v,k)=>v===was.r[k])||!near(f)))return;sent[i]={r,t};rows.push(r)});
  for(let k=0;k<rows.length;k+=100)NET.foes(rows.slice(k,k+100))}
+/** Moves its body. Too far from you to be drawn, only now and then; not for a boss, or a creature this game runs the fight of: how those move is part of it. */
+function poseFoe(f: Foe,dt: number,moved: number){const t=saveUp(f,dt,!!f.off&&!(f.b&&(BEASTS[f.b.k].boss||isHost()&&f.st!=='idle')));if(!t)return;if(f.b)beastPose(f,t,moved>.3,moved/4);else animChar(f.c,t,moved>.3,clamp(moved/4,.4,1.2))}
 /** Another player runs the strangers: glide to where they say, play what they do. */
-function followTick(f: Foe,dt: number){const c=f.c;if(f.nx!=null&&f.nz!=null){const k=Math.min(1,dt*10),dx=f.nx-f.pos.x,dz=f.nz-f.pos.z;if(Math.hypot(dx,dz)>4){f.pos.x=f.nx;f.pos.z=f.nz}else{f.pos.x+=dx*k;f.pos.z+=dz*k}}
+function followTick(f: Foe,dt: number){const c=f.c;
+ if(f.off&&(f.st==='idle'||f.st==='dead')&&!c.act&&!(f.jy>0||f.vy>0)&&!(f.up&&f.st==='idle')){/* far from you, minding its own business: only where it is */if(f.nx!=null&&f.nz!=null&&(f.pos.x!==f.nx||f.pos.z!==f.nz)){f.pos.x=f.nx;f.pos.z=f.nz;f.pos.y=groundY(f.nx,f.nz);c.g.position.copy(f.pos)}if(f.nyaw!=null)c.g.rotation.y=f.yaw=f.nyaw;return}
+ if(f.nx!=null&&f.nz!=null){const k=Math.min(1,dt*10),dx=f.nx-f.pos.x,dz=f.nz-f.pos.z;if(Math.hypot(dx,dz)>4){f.pos.x=f.nx;f.pos.z=f.nz}else{f.pos.x+=dx*k;f.pos.z+=dz*k}}
  if(f.nyaw!=null)f.yaw+=ang(f.nyaw-f.yaw)*Math.min(1,dt*12);if(f.dodge>0)f.dodge-=dt;c.tired=f.tired?Math.min(1,(c.tired||0)+dt*6):Math.max(0,(c.tired||0)-dt*4);
  if(f.jy>0||f.vy>0){f.vy-=26*dt;f.jy=Math.max(0,f.jy+f.vy*dt);if(f.jy===0){f.vy=0;c.air=-1}}
- const lx=c.g.position.x,lz=c.g.position.z,moved=Math.hypot(f.pos.x-lx,f.pos.z-lz)/Math.max(dt,1e-4);f.pos.y=footY(f,dt)+f.jy;c.g.position.copy(f.pos);c.g.rotation.y=f.yaw;if(f.b)beastPose(f,dt,moved>.3,moved/4);else animChar(c,dt,moved>.3,clamp(moved/4,.4,1.2))}
+ const lx=c.g.position.x,lz=c.g.position.z,moved=Math.hypot(f.pos.x-lx,f.pos.z-lz)/Math.max(dt,1e-4);f.pos.y=footY(f,dt)+f.jy;c.g.position.copy(f.pos);c.g.rotation.y=f.yaw;poseFoe(f,dt,moved)}
 /** Up where it was put (and back up there later). */
 function climbUp(f: Foe){f.up=f.o.y?upAt(f.home.x,f.home.z,f.o.y):null;if(f.up)f.pos.y=f.up.y}
 /** Where its feet are. One that's up on something can fall, and whoever runs the strangers works out what that costs it. */
@@ -828,7 +833,7 @@ function foeTick(f: Foe,dt: number,ts: Tgt[]){if(!isHost()){followTick(f,dt);ret
   {const w=.95+fatOf(f);if(see&&d<w&&d>1e-3){ox-=dx/d*(w-d);oz-=dz/d*(w-d)}}}
  if(f.dodge>0)f.dodge-=dt;if(f.dcd>0)f.dcd-=dt;if(f.jy>0||f.vy>0){f.vy-=26*dt;f.jy=Math.max(0,f.jy+f.vy*dt);if(f.jy===0){f.vy=0;c.air=-1}if(f.jy>0)ox=f.kb.x*dt,oz=f.kb.z*dt}/* in the air: no steering */
  const was=f.pos.clone();if(!calm&&inPeace(f.pos.x+ox,f.pos.z+oz))f.tgt=null;/* no way into a no-weapon zone */else if(!isSwim(f.pos.x+ox,f.pos.z+oz)){if(!f.up){/* thrown hard, it goes in short steps, so nothing thin is jumped over */const n=Math.ceil(Math.hypot(ox,oz)/.3)||1;for(let q=0;q<n;q++)moveBy(f.pos,ox/n,oz/n,.42)}else if((fighting(f)&&f.wk!=='bow')||f.kb.x||f.kb.z||footing(f.up,f.pos.x+ox*4,f.pos.z+oz*4)){f.pos.x+=ox;f.pos.z+=oz}else f.tgt=null}/* up on a roof nothing's in the way; it minds the edge until it's after you (an archer stays put and shoots) */
- const moved=Math.hypot(f.pos.x-was.x,f.pos.z-was.z)/Math.max(dt,1e-4);f.pos.y=footY(f,dt)+f.jy;c.g.position.copy(f.pos);c.g.rotation.y=f.yaw;if(f.b)beastPose(f,dt,moved>.3,moved/4);else animChar(c,dt,moved>.3,clamp(moved/4,.4,1.2))}
+ const moved=Math.hypot(f.pos.x-was.x,f.pos.z-was.z)/Math.max(dt,1e-4);f.pos.y=footY(f,dt)+f.jy;c.g.position.copy(f.pos);c.g.rotation.y=f.yaw;poseFoe(f,dt,moved)}
 
 /* ---------- each frame ---------- */
 function barTick(){for(const f of hittable()){const show=f.st!=='dead'&&(f.dummy?!!game.me&&f.pos.distanceTo(game.me.pos)<16:f.hp<f.o.hp)&&f.c.g.visible&&!f.off&&!(f.b&&BEASTS[f.b.k].boss);/* only once you've landed a hit; a boss's is along the top (bossmagic.ts) */if(!show){f.bar.classList.add('hide');continue}
