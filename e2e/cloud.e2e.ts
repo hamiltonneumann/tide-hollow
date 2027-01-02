@@ -11,7 +11,8 @@ const first = async (b: Browser, name: string) => { const A = await player(b, na
 
 test('Progress follows the account to a new device, and two that were both played on ask', async ({ browser }) => {
   test.setTimeout(400_000); const A = await first(browser, 'Cloudy');
-  await A.page.evaluate(() => localStorage.setItem('th_islands', JSON.stringify({ 'ABCD-2345': { code: 'ABCD-2345', name: 'Coral Cove', seed: 7, owner: 'x', created: 5, items: [] } })));
+  await A.page.evaluate(async () => { const s = JSON.parse(localStorage.getItem('th_sess')!), r = await (await fetch('/api/island', { method: 'POST', body: JSON.stringify({ name: 'Coral Cove', token: s.token }) })).json(), code = r.data.island_code; // a real one: the server is asked about it
+    localStorage.setItem('th_islands', JSON.stringify({ [code]: { code, name: 'Coral Cove', seed: r.data.seed, owner: s.pid, created: 5, items: [] } })); });
   await earn(A.page, 322); await again(A.page); await expect.poll(() => rev(A.page)).toBeGreaterThan(1); await A.page.goto('about:blank'); // one game at a time: two are slow to draw without a graphics card
   const B = await phone(browser, A.sess); await expect.poll(() => coins(B.page), { timeout: 60_000 }).toBe(322);
   expect(await D(B.page, (D) => [D.game.P.inv[0], D.game.P.chest[0].k, D.game.P.pet.n])).toEqual(['katana', 'bow', 'Biscuit']); await expect(B.page.locator('#islesInfo')).toContainText('Coral Cove');
