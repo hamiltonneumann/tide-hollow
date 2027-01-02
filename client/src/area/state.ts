@@ -42,6 +42,8 @@ export const AREA = {
   land: null as Landing | null,
   /** You came on the ship, not through a door: it sails in with you aboard. */
   bySea: false,
+  /** on the way home from the dungeon: you come out of the cave (world/cave.ts) */
+  fromCave: false,
   /** The area's id on the server; empty while it's only being tested. */
   id: '',
   /** Goes up whenever the area's enemies need setting out again. */

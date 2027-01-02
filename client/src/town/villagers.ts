@@ -29,6 +29,7 @@ import { isIslander } from '../world/townhall';
 import { fishIcon, fishName, fishOf } from '../core/fish';
 import { known, outSince, skillBox, skillOf, TELL_RARE, TELL_TRADE, type Skill, atHome, dayOf, folkId, FOLK_MAX, shopKey, JOB_NAME, tradeOf, POST_AT, type Post, WORK_LINES, HEARTS, HEARTS_PAL, likes, NOT_THAT, person, persOf, SAME_AGAIN, saysYes, tasteOf, TASTES, type Item, type Villager } from '../core/villagers';
 import { findIcon, findName, findOf } from '../core/finds';
+import { caveHint } from '../world/cave';
 import { conditions, wears } from '../core/wear';
 import { ARROWS, bundlesIn } from '../core/arrows';
 import { rankOf, rarityOf, upsOf } from '../core/rarity';
@@ -304,6 +305,7 @@ export const villagersHere = (): Iterable<Walker> => live.values();
 function lineOf(w: Walker): string {
   const p = person(w.v.pers); if (w.v.h <= 1) return any(p.low); if (!(game.civic.npc || {})[w.id] && Math.random() < .5) return p.roof;
   if (w.v.job && !w.in && Math.random() < .3) return WORK_LINES[w.v.job].out;
+  const cave = Math.random() < .25 && caveHint(); if (cave) return cave;
   if (Math.random() < .25) return hint(w.id);
   return Math.random() < .7 ? any(p.home) : any(smallTalk({ app: w.app, act: 'walk' }));
 }

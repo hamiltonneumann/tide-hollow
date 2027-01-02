@@ -130,7 +130,7 @@ function look(): void {
   if (!AREA.on) {
     for (const h of allHomes()) round(h.g, h.x, h.z, 3.6);
     if (game.townhall) round(game.townhall.g, game.townhall.x, game.townhall.z, 6);
-    for (const o of game.objList) if (o.d.k === 'lamp') round(o.g, o.d.x, o.d.z, .75); // on an island only tall things fade (hamilton): fountains, bridges and fences stay solid
+    for (const o of game.objList) if (o.d.k === 'lamp') round(o.g, o.d.x, o.d.z, .75); else if (o.d.k === 'cave') round(o.g, o.d.x, o.d.z, 3.4); // on an island only tall things fade (hamilton): fountains, bridges and fences stay solid
     return;
   }
   const rest: THREE.Object3D[] = []; let any = false;

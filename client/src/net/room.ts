@@ -42,6 +42,7 @@ import { arrived, greet } from '../area/explore';
 import { boatMsg, hopSeen, passenger, netStand } from '../area/boats';
 import { flagKept } from '../world/flag';
 import { sailIn } from '../world/ship';
+import { delveMsg, stepOut } from '../world/cave';
 import { isleNews, justSailed, sailMsg, voyageReset } from '../world/voyage';
 import { netDown } from '../entities/revive';
 import { netFish } from '../entities/fishing';
@@ -140,7 +141,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
  wait(w: any){this.waiting=w;showLoad((w.host||'The host')+' lost connection. Waiting for them to come back…');$('#loadX').classList.remove('hide');clearTimeout(this.waitT);this.waitT=setTimeout(()=>{if(this.waiting===w)this.connect(w.code,w.name,w.area)},3000)},
  endWait(){this.waiting=null;clearTimeout(this.waitT);$('#loadX').classList.add('hide')},
  hello(more: any={}){return JSON.stringify({t:'hello',...(canUnzip?{gz:1}:{}),home:myHome(),tzo:-new Date().getTimezoneOffset(),eq:game.P.eq?ITEM_ID[game.P.eq]:0,token:this.token,name:game.P.username||'New islander',app:game.P.app,level:game.P.level,xp:game.P.xp,...more})},
- connect(code: string,name: string,area=''){const lead=code===this.code&&this.hosting();/* sailing out or home again: the host stays the host (hostId in server/src/index.js) */this.close();this.code=code;this.area=area;this.last={x:0,z:0,yaw:0,t:0,vx:0,vz:0};$('#title').classList.add('hide');name=name||(DB.islands()[code]||{}).name;if(this.waiting){}/* its screen is up already */else if(!area&&!AREA.bySea/* sailing home: the loading screen says so */){const say='Rowing to '+(name||'the island')+'…';if(game.mode==='title')showLoad(say);else toast(say)}
+ connect(code: string,name: string,area=''){const lead=code===this.code&&this.hosting();/* sailing out or home again: the host stays the host (hostId in server/src/index.js) */this.close();this.code=code;this.area=area;this.last={x:0,z:0,yaw:0,t:0,vx:0,vz:0};$('#title').classList.add('hide');name=name||(DB.islands()[code]||{}).name;if(this.waiting){}/* its screen is up already */else if(!area&&!AREA.bySea&&!AREA.fromCave/* sailing home: the loading screen says so */){const say='Rowing to '+(name||'the island')+'…';if(game.mode==='title')showLoad(say);else toast(say)}
   const ws=new WebSocket(roomUrl(code,area));ws.binaryType='arraybuffer';this.ws=ws;
   if(game.mode==='title')setTimeout(()=>{if(ws!==this.ws||game.mode!=='title')return;this.close();this.endWait();toast('The island is taking too long to answer. Try again.');showTitle()},30000);/* never stuck on the loading screen */
   const late=area?[]:this.lateFor(code);/* built the last time, while the connection was gone */
@@ -173,7 +174,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
    if(m.area){flagKept();makeMe();toSpawn();if(!sailIn(startPlay))startPlay();arrived();greet();return}/* an area: no town, no Thomas, straight in */
    setRoles(m.owner,m.members);setCivic(m.civic||{});onAlong(m.along||{});tellWins();tellHome();
    makeMe();if(m.intro_needed&&AREA.bySea&&game.P.username){/* here on the ship, with a face already: no waking up on the beach */m.intro_needed=false;game.P.visited[is.code]=true;this.send({t:'look',app:game.P.app,name:game.P.username});this.send({t:'intro_done'})}
-   if(m.intro_needed||!game.P.username){AREA.bySea=false;intro()}else{const back=()=>{toast((m.owner===this.pid?'Back on ':'Welcome to ')+is.name);startPlay()};toSpawn();if(!sailIn(back))back()}/* home from an adventure, you come in on the ship */arrived();
+   if(m.intro_needed||!game.P.username){AREA.bySea=false;intro()}else{const back=()=>{toast((m.owner===this.pid?'Back on ':'Welcome to ')+is.name);startPlay()};toSpawn();stepOut();if(!sailIn(back))back()}/* home from an adventure, you come in on the ship */arrived();
    const h=hostOf();if(h&&!h.you)setTimeout(()=>toast(h.name+' is hosting. Say hi!'),600);return}
   if(m.t==='pong'){this.ponged=true;out.answered(m.n);return}
   if(!game.island)return;
@@ -185,6 +186,7 @@ export const NET: any={on:false,pid:null,token:null,gcid:'',ws:null,code:null,la
   if(m.t==='drop'){if(m.op==='add')addDrop(m.item);if(m.op==='remove'){const d=removeDrop(m.id);if(d&&d.mine&&m.name)toast(m.name+' picked up your '+dropName(d))}}
   if(m.t==='drop_no'){const d=removeDrop(m.id);if(d&&d.mine){if(d.k==='coins')takeCoins(d);else if(!gotDrop(d))toast('Couldn\'t drop that here')}return}/* the server refused it: back into your bag, never lost */
   if(m.t==='pick'){const d=removeDrop(m.id);if(m.ok){if(m.k==='coins')takeCoins({n:m.n,x:d?.x,z:d?.z});else if(!gotDrop(m))spawnDrop(m.k,{...(m.u?{u:m.u}:{}),...(m.lv?{lv:m.lv}:{}),...(m.rn?{rn:m.rn}:{})})/* no room after all: back on the ground, where you see it too */}else if(d)toast('Someone grabbed it first')}
+  if(m.t==='delve')delveMsg(m);
   if(m.t==='give')onGive(m);
   if(m.t==='gave')onGave(m);
   if(m.t==='sign'&&SIGNS_ON){if(m.op==='add'&&!signs.some(s=>s.id===m.item.id))addSign(m.item,true);const s=signs.find(q=>q.id===m.id);if(s&&m.op==='edit')retextSign(s,m.text);if(s&&m.op==='remove')dropSign(s)}

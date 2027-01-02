@@ -37,6 +37,7 @@ import { hasGot, setGot, addKey, keyNamed, keysHeld, isOpen, tryLock } from './k
 import { keyId, lockShort, loot, rolls, type Lock, type Loot } from '../core/locks';
 import { hazeTick } from './ways';
 import { delveTick } from './delving';
+import { delving, haulItem } from './hauling';
 import { hiddenByHill } from './sight';
 import { drawTogether, batchTick } from './batch';
 import { view } from '../camera/view';
@@ -60,11 +61,13 @@ const away = (id: string) => isHired(id) || movedIn(id);
 const near = (x: number, z: number) => Math.hypot(x - game.me!.pos.x, z - game.me!.pos.z);
 
 /* ---------- handing things over ---------- */
+const isFood = (k: string): boolean => k === 'fruit' || !!fishOf(k);
 /** at: where it comes from, for what flies into your hands. */
 function give(k: string, at?: { x: number; y: number; z: number }): void {
   const [kind, a, b] = k.split(':'); // o:samurai is a whole outfit, w:hat:kasa one piece: straight into the wardrobe
   if (kind === 'o' || kind === 'w') { if (AREA.test) toast('Players get: ' + (kind === 'o' ? OUTFITS[a]?.name : WEAR[a]?.[b])); else if (kind === 'o') unlockOutfit(a); else unlockWear(a, b); return; }
   if (keyId(k)) { const q = keyNamed(k)!; addKey(k); keyMoment(q.n, q.c, at); sfx('blip3', .8); return; }
+  if (delving() && !findOf(k)) { if (INAME[k] && !isFood(k) && haulItem({ k })) toast(INAME[k] + ' sent to the chest outside'); return; }
   if (fishOf(k)) { toast(AREA.test || addFish(k) ? 'You got: ' + fishName(k) + '!' : 'Your food basket is full'); return; }
   if (findOf(k)) { toast(addFind(k) ? 'You got: ' + findName(k) + '!' : 'You can\'t carry any more of those'); return; }
   if (!INAME[k]) return;
@@ -76,6 +79,7 @@ function give(k: string, at?: { x: number; y: number; z: number }): void {
 loot.fn = (l: Loot[], at, mine) => {
   if (!AREA.on || !game.me) return;
   for (const q of rolls(l)) {
+    if (delving() && isFood(q.k)) continue; // nothing to eat down there but what you brought
     if (keyId(q.k)) { if (near(at.x, at.z) < 40 && !keysHeld(keyId(q.k))) give(q.k, { x: at.x, y: at.y + .8, z: at.z }); }
     else if (mine) { if (INAME[q.k] && !fishOf(q.k)) dropAt(q.k, at); else give(q.k); }
   }

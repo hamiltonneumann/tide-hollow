@@ -54,9 +54,9 @@ function stow(i: number): string {
   const s: Stored = { k }; if (wears(k)) { const nth = nthOf(k, i), u = pullWear(k, nth), o = upOut(P.up, k, nth); P.up = o.up; if (u) s.u = u; if (o.lv) s.lv = o.lv; const e = runeOut(P.rune, k, nth); P.rune = e.m; if (e.r) s.rn = e.r; }
   if (isPack(k)) P.packInv = null; P.inv[i] = null; c[j] = s; if (P.eq === k) equip(null); if (k === 'map' && game.mapOpen) closeMap(); return name + ' put away';
 }
-/** What's in place j of the chest goes into your bag. */
-function fetch(j: number): string {
-  const P = game.P, c = chest(), s = c[j]; if (!s) return '';
+/** What's in place j of the chest goes into your bag. c: another chest than your own (ui/haul.ts). */
+export function takeOut(j: number, c: Chest = chest()): string {
+  const P = game.P, s = c[j]; if (!s) return '';
   if (s.k === 'fruit' && P.inv.includes('fruit')) { const { move, stay } = pour(s.n || 0, P.fruit || 0, FRUIT.max); if (!move) return `You can only carry ${FRUIT.max} fruit`; P.fruit = (P.fruit || 0) + move; if (stay) c[j] = { k: 'fruit', n: stay }; else takeFrom(c, j); return 'Fruit in your bag'; }
   if (s.k === ARROWS) {
     const had = bagOf().includes(ARROWS), i = freeSlot(); if (!had && i < 0) return 'You have no room for it'; const p = pile(quiver(s) + arrowsIn(bagOf(), P.shot, P.bundles));
@@ -68,9 +68,9 @@ function fetch(j: number): string {
 }
 
 /* ---------- the window ---------- */
-const place = (attr: string, face: { k: string; html: string; name: string; r: number | null } | null): string => face
+export const place = (attr: string, face: { k: string; html: string; name: string; r: number | null } | null): string => face
   ? `<button type="button" class="slot full" ${attr}${face.r === null ? '' : ` data-r="${face.r}"`} aria-label="${esc(face.name)}" title="${esc(face.name)}">${face.html}</button>` : '<div class="slot" aria-hidden="true"></div>';
-function stored(s: Stored | null) {
+export function stored(s: Stored | null) {
   if (!s) return null; const r = wears(s.k) ? rankOf(s.lv || 0) : null;
   return { k: s.k, r, name: (r ? rarityOf(r).n + ' ' : '') + INAME[s.k] + (isRune(s.rn) ? ', ' + RUNES[s.rn].n.toLowerCase() + ' rune' : ''), html: ICON[s.k] + (isRune(s.rn) ? runeBadge(s.rn) : '') + (s.n || s.k === ARROWS ? `<i class="cnt">${s.k === ARROWS ? quiver(s) : s.n}</i>` : '') + (wears(s.k) ? wearLine(1 - (s.u || 0) / 100) : '') };
 }
@@ -84,7 +84,7 @@ function make(): HTMLElement {
   box.innerHTML = `<div class="card cards"><button type="button" class="x" data-close aria-label="Close">×</button><h2><i class="cic">${PIC}</i>Your chest<small id="chN"></small></h2><div class="chcols"><section aria-label="In the chest"><h3>In the chest</h3><div id="chIn" class="chgrid"></div></section><section aria-label="Your bag"><h3>Your bag</h3><div id="chBag" class="chgrid"></div></section></div><p id="chSay" role="status"></p></div>`;
   document.getElementById('mShare')!.after(box); box.addEventListener('click', e => {
     if (e.target === box) { closeModals(); return; } const b = (e.target as Element).closest<HTMLElement>('[data-in],[data-out]'); if (!b) return;
-    const said = b.dataset.in !== undefined ? stow(+b.dataset.in) : fetch(+b.dataset.out!); save('chest', true); renderBag(); renderEq(); tapSound(); draw(box, said);
+    const said = b.dataset.in !== undefined ? stow(+b.dataset.in) : takeOut(+b.dataset.out!); save('chest', true); renderBag(); renderEq(); tapSound(); draw(box, said);
   });
   // however it's closed, the lid comes down
   new MutationObserver(() => { if (box.classList.contains('hide')) lid(false); }).observe(box, { attributes: true, attributeFilter: ['class'] }); return box;

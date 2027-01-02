@@ -52,7 +52,7 @@ function choose(k: string): void {
 }
 /** Something from the construction list was just built. Decorations you can have more of stay in hand; after anything else the list comes back. */
 export function builtOne(kind: string, was: { tx: number; tz: number; rot: number }): void {
-  if (!permitOut()) return; const more = OBJ_OF(kind) && kind !== 'o_statue' && (game.civic.objs || []).length < OBJ_MAX - 1 && !short(keyOf(kind));
+  if (!permitOut()) return; const more = OBJ_OF(kind) && kind !== 'o_statue' && kind !== 'o_cave' && (game.civic.objs || []).length < OBJ_MAX - 1 && !short(keyOf(kind));
   if (!more) { game.pick = null; openList(); return; }
   begin(kind, true); if (game.hp) Object.assign(game.hp, was);
 }

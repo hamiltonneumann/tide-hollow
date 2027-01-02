@@ -9,7 +9,7 @@ export interface Online { rev: number; dev: string; P: Partial<Profile> | null }
 export type Verdict = /** this device is up to date */ 'same' | /** this device has the newer one */ 'send' | /** the account does */ 'take' | /** both do */ 'ask' | /** this device holds someone else's, and the account has none */ 'fresh';
 
 /** What counts as progress. Health, settings, wear and the like change by themselves and aren't worth asking about. */
-const COUNTS = ['level', 'xp', 'tr', 'coins', 'inv', 'pack', 'packInv', 'petBag', 'chest', 'fish', 'finds', 'fruit', 'keys', 'pet', 'boarded', 'petsMade', 'life', 'won', 'stripes', 'ward', 'wares', 'worlds', 'beat', 'pals', 'races', 'up', 'rune', 'home', 'got'];
+const COUNTS = ['level', 'xp', 'tr', 'coins', 'inv', 'pack', 'packInv', 'petBag', 'chest', 'haul', 'fish', 'finds', 'fruit', 'keys', 'pet', 'boarded', 'petsMade', 'life', 'won', 'stripes', 'ward', 'wares', 'worlds', 'beat', 'pals', 'races', 'up', 'rune', 'home', 'got'];
 /** The same whatever order things are in, with nothing and empty alike: loading a save tidies it, and that isn't playing. */
 function plain(v: unknown): unknown {
   if (Array.isArray(v)) { const a = v.map(q => plain(q) ?? null); while (a.length && a[a.length - 1] === null) a.pop(); return a.length ? a : undefined; }

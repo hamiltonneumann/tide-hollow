@@ -17,6 +17,7 @@ import { worldOpen } from '../core/worldlocks';
 import { shownLv } from '../save/profile';
 import { answerRow, answers } from '../ui/answers';
 import { standDots } from './boatstand';
+import { caveHint, caveTick } from './cave';
 import { boatyardTick } from '../ui/boatyard';
 import { toast, V } from '../entities/critters';
 import { sfx } from '../audio/sound';
@@ -30,6 +31,7 @@ interface Voyage { by: string; name: string; area: string; title: string; who: s
 let trip: Voyage | null = null, told = false, drawn = '';
 /** Players who just sailed: the island hears about them once, together, not one by one as they go. */
 const sailed = new Set<string>();
+export const sailing = (id: string): void => { sailed.add(id); };
 export const justSailed = (id: string): boolean => sailed.delete(id);
 
 /** "Ana", "Ana and Bo", "Ana, Bo and Cy". */
@@ -50,6 +52,7 @@ export function sailMsg(m: any): void {
 
 /* ---------- Sailor Sam ---------- */
 const LINES = ['Ahoy! Where shall we sail?', 'The wind is just right. Pick a place!', 'Climb aboard! Where to today?'];
+const CAVE_LINE = 'The Shifting Dungeon? No ship goes there. Build a cave with the construction permit! Now, where to?';
 /** The places he'll take you, picked from beside him while he talks (hamilton 2026-12-27), and the way to stay where you are. */
 const picks = answers('sailList'), { list, none: stay } = picks, COLORS = ['alt', 'leaf', '', 'pink'];
 let listed = '';
@@ -99,7 +102,7 @@ function talk(): void {
   if (!NET.on || NET.away) { samSay([{ text: 'The sea is too quiet for a trip. Adventures need the online game.' }]); return; }
   if (game.hall) { samSay([{ text: 'Let\'s wait until the town meeting is over.' }]); return; }
   if (AREA.on && !trip) { ask('Where to next? There\'s no rush.'); return; }
-  if (!trip) { ask(LINES[Math.floor(Math.random() * LINES.length)] + (game.party.length > 1 ? ' Your friends can hop aboard too.' : '')); return; }
+  if (!trip) { ask((Math.random() < .35 && caveHint() ? CAVE_LINE : LINES[Math.floor(Math.random() * LINES.length)]) + (game.party.length > 1 ? ' Your friends can hop aboard too.' : '')); return; }
   if (trip.by === myId()) { setSail(); return; }
   samSay([{ text: `We're off to ${trip.title}! Stay aboard, and ${trip.name} will tell me when to go.` }]);
 }
@@ -140,5 +143,5 @@ function dots(): void {
 }
 export function voyageTick(dt: number): void {
   if (!AREA.test && game.island && game.mode !== 'title' && NET.on) { const on = moored() && aboard(); if (on !== told) { told = on; NET.send({ t: 'sail', op: 'aboard', on }); } }
-  duelTick(dt); samTalkTick(); notice(); dots(); standDots(); boatyardTick();
+  duelTick(dt); samTalkTick(); notice(); dots(); standDots(); caveTick(); boatyardTick();
 }

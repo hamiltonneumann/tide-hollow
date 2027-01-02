@@ -28,6 +28,7 @@ import { runeLight } from '../render/runefx';
 import { shimmerTick } from '../render/shimmer';
 import { FU } from '../flora/shader';
 import { AREA, NO_WATER, waterAt } from './state';
+import { delving, haulFind } from './hauling';
 
 /* ---------- the pouch: trying an area out has one of its own, so a test never touches your real things ---------- */
 let testPouch: Record<string, number> = {}, testPicked: Record<string, number> = {};
@@ -38,7 +39,7 @@ const save = () => { if (!AREA.test) store.set('th_player', game.P); };
 export function resetFinds(): void { testPouch = {}; testPicked = {}; tidy(); }
 /** How many you have, of one kind ('t:shell') or of everything. */
 export const findCount = (code?: string): number => code ? pouch()[code] || 0 : Object.values(pouch()).reduce((s, n) => s + n, 0);
-export function addFind(code: string): boolean { const p = pouch(); if (!findOf(code) || (p[code] || 0) >= POUCH) return false; p[code] = (p[code] || 0) + 1; save(); renderBag(); return true; }
+export function addFind(code: string): boolean { if (delving() && findOf(code)) return haulFind(code); const p = pouch(); if (!findOf(code) || (p[code] || 0) >= POUCH) return false; p[code] = (p[code] || 0) + 1; save(); renderBag(); return true; }
 export function takeFind(code: string, n = 1): boolean { const p = pouch(); if (!((p[code] || 0) >= n)) return false; if ((p[code] -= n) <= 0) delete p[code]; save(); renderBag(); return true; }
 
 /* ---------- lying about ---------- */

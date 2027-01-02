@@ -16,7 +16,7 @@ import { COIN, ICON, PADLOCK } from './icons';
 
 const lv = (): number => shownLv(game.P.level), coins = (): number => game.P.coins || 0;
 const mine = (k: string): boolean => ownsBoat(game.civic.own, game.civic.objs, myId(), k), out = (k: string): boolean => moored(game.civic.objs, myId(), k);
-const colOf = (k: string): string => game.P.objC?.[k] || OBJS[k].c, COLS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 11].map(i => OBJ_COL[i]);
+const colOf = (k: string): string => game.P.objC?.[k] || OBJS[k].c, cols = (): string[] => [0, 1, 2, 3, 4, 5, 6, 7, 8, 11].map(i => OBJ_COL[i]);
 /** Can you get a boat here? Only on an island of your own. */
 export const boatsForSale = (): boolean => isIslander();
 export function openBoatyard(): void { openCards(draw()); }
@@ -36,7 +36,7 @@ function foot(k: string): Node[] {
 /** Its colour, picked before it's tied up. */
 function paints(k: string): HTMLElement {
   const d = document.createElement('div'); d.className = 'paints';
-  for (const c of COLS) { const b = document.createElement('button'); b.type = 'button'; b.style.background = c; b.classList.toggle('on', c === colOf(k)); b.setAttribute('aria-label', 'Color ' + c); b.onclick = () => { (game.P.objC ||= {})[k] = c; store.set('th_player', game.P); sfx('tap', .6, 1.2); for (const q of d.children) q.classList.toggle('on', q === b); }; d.append(b); } return d;
+  for (const c of cols()) { const b = document.createElement('button'); b.type = 'button'; b.style.background = c; b.classList.toggle('on', c === colOf(k)); b.setAttribute('aria-label', 'Color ' + c); b.onclick = () => { (game.P.objC ||= {})[k] = c; store.set('th_player', game.P); sfx('tap', .6, 1.2); for (const q of d.children) q.classList.toggle('on', q === b); }; d.append(b); } return d;
 }
 function get(k: string): void {
   const w = boatWare(k)!, own = mine(k); if (out(k) || (!own && (lv() < w.lv || coins() < w.p))) return;

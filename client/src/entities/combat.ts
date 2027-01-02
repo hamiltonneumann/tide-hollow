@@ -92,6 +92,7 @@ import { lampsLit } from '../world/lamplight';
 import { bankUI } from '../world/bank';
 import { shelterLook } from '../ui/shelter';
 import { museumLook } from '../world/museumroom';
+import { delving, haulCoins } from '../area/hauling';
 import { rocks } from '../world/nearby';
 
 /* ---------- tuning (numbers to play with) ---------- */
@@ -242,7 +243,7 @@ function spawnShards(x: number,y: number,z: number,total: number){const all=shar
 /** Into your purse or out of it, without counting as earned or spent: a Grubbin's grab, and getting it back. */
 export function purse(n: number){game.P.coins=(game.P.coins||0)+n;store.set('th_player',game.P);const mo=$('#hud .money span');if(mo)mo.textContent=game.P.coins.toLocaleString();hudBump('#hud .money','bump')}
 /** Straight into your purse. */
-export function gainCoins(n: number){tally(n<0?'spent':'earned',Math.abs(n));purse(n)}
+export function gainCoins(n: number){tally(n<0?'spent':'earned',Math.abs(n));if(n>0&&delving())haulCoins(n);/* waits in the chest outside the cave */else purse(n)}
 /** Coins from a beaten stranger: they hop out and spin on the ground until you come near (only you see yours). own: they were yours to begin with. */
 export function spawnCoins(x: number,y: number,z: number,n: number,own=false,show=false){for(let i=0;i<n;i++){const g=new THREE.Group(),m=mesh(COIN_G,COIN_M);m.rotation.x=Math.PI/2;g.add(m);addOutline(m);g.position.set(x,y,z);scene.add(g);
   const a=Math.random()*Math.PI*2,s=1.2+Math.random()*1.8;orbs.push({g,v:new THREE.Vector3(Math.cos(a)*s,5+Math.random()*2,Math.sin(a)*s),t:-MAGNET.gap*i,xp:0,coin:true,own,show})}}
