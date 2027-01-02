@@ -26,6 +26,11 @@ test('two players: give coins, and drop them on the ground', async ({ browser })
   // and you can take your own back
   await put(B.page, 12); await D(A.page, (D) => { D.openMoney(); }); await A.page.click('#mnQuick [data-n="all"]'); await A.page.click('#mnDrop'); await expect.poll(() => coins(A.page)).toBe(0); await D(A.page, (D) => { D.pickUp(D.game.drops.find((d: any) => d.k === 'coins')); });
   await expect.poll(async () => await coins(A.page) + await coins(B.page)).toBe(305); await A.page.waitForTimeout(3000); expect(await coins(A.page) + await coins(B.page)).toBe(305);
+  // fruit too: a friend sees the one you put down, and has it by walking over it
+  await put(B.page, 12); await put(A.page, 0); for (const p of [A.page, B.page]) await D(p, (D) => { const P = D.game.P; P.inv[0] = P.inv[1] = null; P.fruit = 0; }); await D(A.page, (D) => { const P = D.game.P; P.inv[0] = 'fruit'; P.fruit = 2; D.dropItem(0); });
+  const lying = (p: Page) => D(p, (D) => D.game.drops.map((d: any) => d.k).join()), fruit = (p: Page) => D(p, (D) => D.game.P.inv.includes('fruit') ? D.game.P.fruit : 0);
+  await expect.poll(() => lying(B.page)).toBe('fruit'); expect(await fruit(A.page)).toBe(1); await A.page.waitForTimeout(1500); await shot(B.page, 'fruit'); await put(B.page, 1.3);
+  await expect.poll(() => fruit(B.page)).toBe(1); await expect.poll(() => lying(A.page)).toBe(''); expect(await fruit(A.page)).toBe(1);
   // nothing to give
   await D(A.page, (D) => { D.gainCoins(-D.game.P.coins); D.openMoney(); }); await expect(A.page.locator('#mnDrop')).toBeDisabled(); await shot(A.page, 'none');
   expect(A.errors).toEqual([]); expect(B.errors).toEqual([]);

@@ -33,7 +33,7 @@ import { joinIn } from './joinin';
 import { polar } from '../world/grid';
 import { renderHUD } from '../net/party';
 import { shoreLimit, baseY } from './player';
-import { toggleBag, renderEq, freeSlot, addDrop, renderBag } from '../ui/inventory';
+import { toggleBag, renderEq, freeSlot, renderBag, spawnDrop } from '../ui/inventory';
 import { bigTalk, sayOver, says, followStep, namePill, closeChat } from '../ui/chat';
 import type { LocalPlayer, Member, ThomasState } from '../core/types';
 import { closeIn, closeUp } from '../camera/talkcam';
@@ -257,7 +257,7 @@ export let missionWas=false;
 export function missionTick(){const on=missionOn();if(on!==missionWas){missionWas=on;document.documentElement.classList.toggle('mission',on);
  if(on){toggleBag(false);try{closeChat()}catch(e: any){}toggleEmotes(false);if(sticks.L){sticks.L=null;$('#stickL').classList.add('hide')}}renderEq()}
  if(game.thomas&&game.thomas.talk<=0&&game.thomas.c.faceK&&game.thomas.c.faceK!=='n')thFace('n')}
-export function giveThomas(ks: any[]){let lost=0;for(const k of ks){if(game.P.inv.includes(k))continue;const i=freeSlot();if(i<0){lost++;game.drops.length<99&&addDrop({id:'d_'+Date.now().toString(36)+k,k,x:game.me!.pos.x,z:game.me!.pos.z+1,by:'thomas'});continue}game.P.inv[i]=k}
+export function giveThomas(ks: any[]){let lost=0;for(const k of ks){if(game.P.inv.includes(k))continue;const i=freeSlot();if(i<0){lost++;game.drops.length<99&&spawnDrop(k);continue}game.P.inv[i]=k}
  store.set('th_player',game.P);renderBag();giveFly(ks.filter((k: string | null)=>game.P.inv.includes(k)));
  if(lost)toast('No room, so Thomas set it down next to you')}
 /* a thought bubble drifts over Thomas whenever he has something to give you or tell you */

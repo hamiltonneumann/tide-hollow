@@ -128,13 +128,19 @@ export interface TreeModel {
   trunkMat: THREE.Material; leafMats: THREE.Material[];
 }
 const models: TreeModel[] = [];
+/** Low on the front of the canopy, in among the leaves of both models: the one for further away has fewer, and a fruit on the
+ *  outermost leaf of the near one hung in the air beside it (hamilton 2027-01-02). */
+export function fruitSpot(near: THREE.BufferGeometry, far: THREE.BufferGeometry): THREE.Vector3 {
+  const dir = new V3(.5, -.45, .74), all = (g: THREE.BufferGeometry) => { const p = g.attributes.position as THREE.BufferAttribute; return Array.from({ length: p.count }, (_, i) => new V3().fromBufferAttribute(p, i)); };
+  const a = all(near), b = all(far).sort((p, q) => q.dot(dir) - p.dot(dir)), mid = b.reduce((s, p) => s.add(p), new V3()).divideScalar(b.length);
+  for (const r of [.1, .2, .4]) for (const p of b) if (a.some(q => q.distanceToSquared(p) < r * r)) return p.clone().lerp(mid, .05);
+  return b[0].clone();
+}
 /** The shapes and materials of a kind of tree, built the first time one is needed and shared by all of them. */
 export function treeModel(k: number): TreeModel {
   if (models[k]) return models[k];
   const sp = SPECIES[k], seed = 1000 + k * 97, near = build(sp, seed, true), far = build(sp, seed, false);
-  const p = near.leaves.attributes.position, dir = new V3(.5, -.45, .74), v = new V3(), fruit = new V3();
-  let best = -1e9;
-  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p as THREE.BufferAttribute, i); const d = v.dot(dir); if (d > best) { best = d; fruit.copy(v).multiplyScalar(.96); } }
+  const fruit = fruitSpot(near.leaves, far.leaves);
   const wood: FloraOpts = { wind: .06 * sp.k, windH: 10 * sp.k, curve: 2 }, leaf: FloraOpts = { wind: (sp.conifer ? .12 : .2) * sp.k, windH: 9 * sp.k, curve: 1.6, leaf: 1 };
   return models[k] = {
     near, far, fruit, crownR: sp.crownR * (sp.conifer ? .9 : 1.15) * sp.k,

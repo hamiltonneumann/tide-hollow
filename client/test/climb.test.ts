@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { setGrid, landY, G, FN, FW, GS } from '../src/world/terrain';
 import { GN, GO } from '../src/world/ground';
 import { AREA } from '../src/area/state';
-import { climb, dropped, fallHurts, wall, CLIMB, FALL } from '../src/area/walk';
+import { climb, dropped, fallHurts, leapUp, wall, CLIMB, FALL } from '../src/area/walk';
 import { coast, landlocked, levelWater, startDoc, tidyDoc, unpackHeights } from '../src/area/doc';
 
 const DT = 1 / 60;
@@ -39,6 +39,12 @@ describe('mountains', () => {
   it('holds you still when you let go of the stick', () => {
     const m = body(-1); for (let i = 0; i < 240; i++) step(m, 6); const y = m.pos.y; expect(m.cl).toBe(true);
     for (let i = 0; i < 120; i++) step(m, 0); expect(m.pos.y).toBeCloseTo(y, 3);
+  });
+  it('lets you jump up the wall, faster than climbing, and counts every metre of it', () => {
+    const m = body(-1); while (m.pos.y < 5) step(m, 6); const y = m.pos.y; let paid = 0; expect(leapUp(m)).toBe(true); expect(leapUp(m)).toBe(false);
+    for (let i = 0; i < 24; i++) { step(m, 0); paid += m.rise; } expect(m.cl).toBe(true); expect(m.pos.y - y).toBeCloseTo(CLIMB.leap, 1); expect(paid).toBeCloseTo(m.pos.y - y, 2);
+    const t = 24 * DT; expect(m.pos.y - y).toBeGreaterThan(CLIMB.up * t * 1.5);
+    for (let i = 0; i < 2000 && m.cl; i++) { leapUp(m); step(m, 0); } expect(m.pos.y).toBeCloseTo(24, 0); // and over the top onto your feet
   });
   it('drops you back down when your energy runs out, and that hurts from high up', () => {
     const m = body(-1); while (m.pos.y < 15) step(m, 6); let hit = 0;
