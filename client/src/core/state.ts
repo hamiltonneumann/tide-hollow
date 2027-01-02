@@ -50,6 +50,8 @@ export interface GameState {
   hallG: THREE.Group | null;
   /** The shop you are in (area/shoproom.ts). */
   shopG: THREE.Group | null;
+  /** The museum's rooms (world/museumroom.ts). */
+  museumG: THREE.Group | null;
   /** The paper map is open. */
   mapOpen: boolean;
   /** Character builder: how far you've spun the preview, and the look being edited. */
@@ -129,7 +131,7 @@ export const game: GameState = {
   mode: 'load', paused: false, P: null as unknown as Profile, island: null, me: null, party: [], bots: [], hostId: null,
   indoor: null, RM: null, T: 0, touchMode: false, thomas: null, civic: null as unknown as Civic,
   S: { a: 0, b: 0, c: 0 }, dock: null, bridges: [],
-  hall: null, roomG: null, hallG: null, shopG: null, mapOpen: false, cYaw: 0, A: null, placing: null, hp: null, pick: null, list: false,
+  hall: null, roomG: null, hallG: null, shopG: null, museumG: null, mapOpen: false, cYaw: 0, A: null, placing: null, hp: null, pick: null, list: false,
   colliders: [], trees: [], objList: [], townhall: null, houses: {}, npcHouses: {},
   ROT: false, VW: 0, VH: 0, SAFE_T: 0, FELT: null, seatSpots: [],
   mapV: unset, pathSet: unset, gOv: unset, treeEd: unset,

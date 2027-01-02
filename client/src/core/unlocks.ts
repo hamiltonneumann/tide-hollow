@@ -3,12 +3,13 @@
 // at the town hall when you take a building from the construction permit's list. Plain data and rules, shared with the room server and the tests.
 import { shopOwner, shopTrade, type FolkHome, type Trade } from './villagers';
 
-/** The buildings with a lock: a villager's shop by its trade, the bank, and the animal shelter. Everything else is open from the start. */
-export type Place = Trade | 'bank' | 'shelter';
+/** The buildings with a lock: a villager's shop by its trade, the bank, the animal shelter and the museum. Everything else is open from the start. */
+export type Place = Trade | 'bank' | 'shelter' | 'museum';
 export interface Need { /** your level on this island, as shown on screen */ lv: number; /** villagers living here */ folk?: number; /** different world bosses beaten */ wins?: number; /** has befriended an animal */ pet?: true }
 export const NEEDS: Record<Place, Need> = {
   shop: { lv: 3 },
   shelter: { lv: 4, pet: true },
+  museum: { lv: 5 },
   cook: { lv: 5, folk: 2 },
   heal: { lv: 6, folk: 3 },
   bank: { lv: 8, folk: 4 },
@@ -16,7 +17,7 @@ export const NEEDS: Record<Place, Need> = {
   merc: { lv: 12, folk: 5, wins: 2 },
 };
 /** What each is called when a level opens it. */
-export const PLACE_NAME: Record<Place, string> = { shop: 'Merchant\'s shop', shelter: 'Animal shelter', cook: 'Cook\'s kitchen', heal: 'Healer\'s house', bank: 'Bank', smith: 'Blacksmith', merc: 'Mercenary hall' };
+export const PLACE_NAME: Record<Place, string> = { shop: 'Merchant\'s shop', shelter: 'Animal shelter', museum: 'Museum', cook: 'Cook\'s kitchen', heal: 'Healer\'s house', bank: 'Bank', smith: 'Blacksmith', merc: 'Mercenary hall' };
 const isPlace = (k: unknown): k is Place => typeof k === 'string' && Object.hasOwn(NEEDS, k);
 
 /* ---------- world bosses ---------- */

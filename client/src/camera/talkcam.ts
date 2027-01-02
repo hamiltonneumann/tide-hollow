@@ -9,7 +9,7 @@ import { stage } from '../render/stage';
 import { view } from './view';
 import { HANDS, choose, lens, slide, type Framed, type Shot } from './shots';
 import { solidsNear } from '../world/nearby';
-import { HALLR, SHOPR, groundY } from '../world/terrain';
+import { HALLR, MUSR, SHOPR, groundY } from '../world/terrain';
 import { MOOR, onDeck } from '../world/moor';
 import { AREA } from '../area/state';
 import { npcs } from '../area/build';
@@ -70,7 +70,7 @@ const FACES = [[0, 0], [0, -.34], [.15, -.25], [-.15, -.25], [-.28, 0], [.28, 0]
 /** Everything there is in the room you're in. */
 function things(): THREE.Object3D[] {
   const out: THREE.Object3D[] = [], walk = (o: any): void => { if (!o.visible) return; if (o.isMesh && !o.userData.isOl) out.push(o); o.children.forEach(walk); };
-  const g = game.RM === HALLR ? game.hallG : game.RM === SHOPR ? game.shopG : game.roomG; if (g) for (const o of g.children) if (o !== g.userData.shut) walk(o);
+  const g = game.RM === HALLR ? game.hallG : game.RM === SHOPR ? game.shopG : game.RM === MUSR ? game.museumG : game.roomG; if (g) for (const o of g.children) if (o !== g.userData.shut) walk(o);
   return out;
 }
 /** How far the lens can go from their head that way, up to dist, with nothing in between. */

@@ -20,7 +20,7 @@ test('buildings stay locked until the level and the villagers are there, and a s
   test.setTimeout(600_000); const { page, ctx, errors, send, shot, open, close, cons, needs, pick } = await island(browser);
 
   // a new island: a home can be taken, the bank and the shops can't, and it says why
-  await open(); await expect(cons.locator('.dtile.shut')).toHaveCount(7); await expect(cons.locator('[data-build="house"]')).not.toHaveClass(/shut/); await shot('new-island');
+  await open(); await expect(cons.locator('.dtile.shut')).toHaveCount(8); await expect(cons.locator('[data-build="house"]')).not.toHaveClass(/shut/); await shot('new-island');
   await pick('bank'); await expect(needs).toContainText('Level 0 of 8'); await expect(needs).toContainText('0 of 4 islanders'); expect(await D(page, (D) => !!D.game.hp)).toBe(false); await shot('bank');
   await pick('shop:merc'); await expect(needs).toContainText('0 of 2 world bosses'); await shot('mercenary');
   await pick('shelter'); await expect(needs).toContainText('Level 0 of 4'); await expect(needs).toContainText('Befriend an animal'); await shot('shelter'); await pick('bank'); await close();
