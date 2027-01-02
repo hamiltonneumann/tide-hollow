@@ -13,6 +13,7 @@ import { petHit } from '../entities/petfight';
 import { foes, fighting, allyHit, moveBy, slashFx, popText, type Foe } from '../entities/combat';
 import { groundY, isSwim } from '../world/terrain';
 import { puff, toast } from '../entities/critters';
+import { saveUp } from '../core/afar';
 import { sfx } from '../audio/sound';
 import { joinIn, leaveOff } from '../entities/joinin';
 import { NET } from '../net/room';
@@ -62,7 +63,7 @@ function make(id: string, a: any, name: string, size: number, wk: string, key: s
   c.g.scale.setScalar(clamp(size || 1, .5, 2)); scene.add(c.g); puff(pos.x, pos.z, '#fff4dc', 10); const e: Ent = { c, pos, yaw, wk, key, cd: .5, n: 0, calm: 9, ko: 0, kb: { x: 0, z: 0 } }; ents.set(id, e); return e;
 }
 const turn = (from: number, to: number, k: number) => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * Math.min(1, k);
-function tickOne(e: Ent, o: THREE.Vector3, oyaw: number, mine: Merc | null, dt: number): void {
+function tickOne(e: Ent, o: THREE.Vector3, oyaw: number, mine: Merc | null, dt: number, far: boolean): void {
   const c = e.c, W = HOW[e.wk], px = e.pos.x, pz = e.pos.z; let vx = 0, vz = 0;
   if (e.ko > 0) { e.ko -= dt; if (e.ko <= 0) { c.emote = null; if (mine) mine.hp = mine.max; } }
   const away = Math.hypot(o.x - px, o.z - pz);
@@ -88,7 +89,7 @@ function tickOne(e: Ent, o: THREE.Vector3, oyaw: number, mine: Merc | null, dt: 
   const fan = e.ko <= 0 && e.calm > 1.5 && away < 5 ? joinIn('m:' + e.key, c, e.pos) : leaveOff(c); if (fan) { vx = vz = 0; e.yaw = turn(e.yaw, Math.atan2(fan.pos.x - e.pos.x, fan.pos.z - e.pos.z), dt * 7); }
   const k = Math.exp(-dt * 9); vx += e.kb.x; vz += e.kb.z; e.kb.x *= k; e.kb.z *= k; if (vx || vz) moveBy(e.pos, vx * dt, vz * dt, .4);
   const speed = Math.hypot(e.pos.x - px, e.pos.z - pz) / Math.max(dt, 1e-4); c.swim = isSwim(e.pos.x, e.pos.z); c.swimMove = speed > .3; e.pos.y = groundY(e.pos.x, e.pos.z);
-  c.g.position.copy(e.pos); c.g.rotation.y = e.yaw; animChar(c, dt, speed > .3 && speed < 40, clamp(speed / 5, .4, 1.3));
+  c.g.position.copy(e.pos); c.g.rotation.y = e.yaw; c.rig.visible = !far; const t = saveUp(c, dt, far); if (t) animChar(c, t, speed > .3 && speed < 40, clamp(speed / 5, .4, 1.3));
 }
 
 let hud: HTMLButtonElement | null = null, shown = '', saveT = 0;
@@ -108,12 +109,12 @@ function ask(): void {
 
 export function mercTick(dt: number): void {
   if (game.mode !== 'play' || !game.me) { for (const id of [...ents.keys()]) { dropChar(ents.get(id)!.c); ents.delete(id); } chip(); return; }
-  const m = myMerc(), here = new Set<string>(), one = (id: string, o: THREE.Vector3, yaw: number, a: any, name: string, size: number, wk: string, mine: Merc | null) => {
-    here.add(id); const key = name + wk + (a?.race || '') + (a?.shirt || '') + (a?.topC || ''); let e = ents.get(id); if (e && e.key !== key) { dropChar(e.c); ents.delete(id); e = undefined; } if (!e) e = make(id, a, name, size, HOW[wk] ? wk : 'sword', key, o, yaw); tickOne(e, o, yaw, mine, dt);
+  const m = myMerc(), here = new Set<string>(), one = (id: string, o: THREE.Vector3, yaw: number, a: any, name: string, size: number, wk: string, mine: Merc | null, far = false) => {
+    here.add(id); const key = name + wk + (a?.race || '') + (a?.shirt || '') + (a?.topC || ''); let e = ents.get(id); if (e && e.key !== key) { dropChar(e.c); ents.delete(id); e = undefined; } if (!e) e = make(id, a, name, size, HOW[wk] ? wk : 'sword', key, o, yaw); tickOne(e, o, yaw, mine, dt, far);
   };
   if (m && m.until && Date.now() > m.until) sendHome('\'s time is up. They went home.');
   else if (m) { if (!(game.P.app as any).merc) show(); if (!game.indoor && !game.hall) one(myId(), game.me.pos, game.me.yaw, m.a, m.name, m.size, m.wk, m); if ((saveT += dt) > 10) { saveT = 0; save(); } }
-  for (const b of game.bots as any[]) { const q = b.app?.merc; if (q && b.net && !game.hall && !b.inside && b.pos && q.a && typeof q.a === 'object') one(b.id, b.pos, b.c.g.rotation.y, q.a, String(q.n || '').slice(0, 20), +q.s || 1, String(q.w), null); }
+  for (const b of game.bots as any[]) { const q = b.app?.merc; if (q && b.net && !game.hall && !b.inside && b.pos && q.a && typeof q.a === 'object') one(b.id, b.pos, b.c.g.rotation.y, q.a, String(q.n || '').slice(0, 20), +q.s || 1, String(q.w), null, !!b.far); }
   for (const id of [...ents.keys()]) if (!here.has(id)) { dropChar(ents.get(id)!.c); ents.delete(id); }
   chip();
 }
