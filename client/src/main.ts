@@ -35,6 +35,7 @@ import { updateSays } from './ui/chat';
 import { boatsTick } from './area/boats';
 import { raceTick } from './area/race';
 import { fishTick } from './entities/fishing';
+import { farmTick } from './entities/farm';
 import { keyTick } from './entities/keyget';
 import { updateDrops } from './ui/inventory';
 import { updateMe } from './entities/player';
@@ -147,7 +148,7 @@ function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.m
  if(game.island&&game.mode!=='title')updateBots(dt);
  if(game.island)updateThomas(dt);villagersTick(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);areaTick(dt);raceTick(dt);boatsTick(dt);shipTick(dt);voyageTick(dt);presentTick();keyTick(dt);levelUpTick(dt);updateDrops(dt);updateMarker();updateHall(dt);updateHouses(dt);permitGetTick();buildListTick();ajarTick(dt);updateTOD();if(game.me)lamp.position.set(game.me.pos.x,game.me.pos.y+2.4,game.me.pos.z+.8);
  missionTick();roomTick();decorTick();if(flies.length&&game.thomas&&game.me)updateFlies(dt);
- updateParts(dt);fireworkTick(dt);critTick(dt);fireflyTick(dt);lampTick(dt);horizonTick();objTick(dt);flagTick();wxTick(dt);thomasSync(dt);
+ updateParts(dt);fireworkTick(dt);critTick(dt);fireflyTick(dt);lampTick(dt);horizonTick();objTick(dt);farmTick();flagTick();wxTick(dt);thomasSync(dt);
  NET.tick();syncFriends(dt);updateCam(dt);catchCam(cam,camT,camL,dt);talkCam(dt);flipWindTick(dt,cam.position);floraTick(dt);updateSays(dt);renderPassport(dt);renderPetPass(dt);renderVilPass(dt);
  const fresh=!PERF.half||(shadowN^=1)===1||!!game.snapQ||!!view.film||game.mode==='title';
  if(fresh){/* the sun stays put when the shadows aren't drawn anew, or the old ones land in the wrong place */const at=view.focus||view.shade||(game.me&&game.me.pos);if(at)aimSun(sun,at.x,AREA.on?Math.round(landY(at.x,at.z)/3)*3:0,at.z,sunDir());/* follows you on the ground, not up into a jump */else aimSun(sun,0,0,0,sunDir())}

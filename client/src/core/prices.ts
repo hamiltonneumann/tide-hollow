@@ -8,7 +8,7 @@ export const PRICES: Record<string, number> = {
   /* the building permit, for each square, plant or piece. Digging up is free */
   path: 1, grass: 1, sand: 1, cobble: 2, water: 2, fence: 2, tree: 5, palm: 5, lamp: 20,
   /* the construction permit: decorations */
-  flag: 15, dummy: 30, flagpole: 40, bridge: 120, fishdock: 150, fountain: 200, statue: 500,
+  flag: 15, plot: 20, dummy: 30, flagpole: 40, campfire: 60, bridge: 120, fishdock: 150, fountain: 200, statue: 500,
   /* and buildings: the later one unlocks, the more it costs */
   villager: 100, shop: 250, shelter: 300, cook: 350, heal: 500, bank: 800, smith: 1200, merc: 1800,
 };

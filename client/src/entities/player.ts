@@ -56,6 +56,8 @@ import { areaTarget, areaAct } from '../area/play';
 import { meet, saveFor, wildBusy, wildLabel, wildNear } from './wild';
 import { revive, reviveLabel, reviveNear } from './petfight';
 import { digHere, digLabel, digNear } from './fetch';
+import { farmTarget } from './farm';
+import { fireTarget } from './campfire';
 
 /* ---------- player ---------- */
 /* the world is a grid of 1 m cells: trees take a cell, a house takes 4 by 4 */
@@ -158,6 +160,7 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
  {const p=seatNear();if(p){target={seat:p,nohit:true};act.textContent=k+(p.lie?'lie down':'sit down');act.classList.remove('hide');return}}
  if(game.indoor){target=null;act.classList.add('hide');return}
  {const d=homeDoorNear();if(d){target={door:true,h:d};act.textContent=k+(isPublic(d.npc)?'enter '+npcInfo(d.npc).what:'enter home');act.classList.remove('hide');return}}
+ {const t=farmTarget()||fireTarget();if(t){target=t;act.textContent=k+t.label;act.classList.remove('hide');return}}/* the garden, and a campfire at home */
  if(mailbox&&!mailbox.off&&Math.hypot(mailbox.x-game.me!.pos.x,mailbox.z-game.me!.pos.z)<2.3){target=mailbox;act.textContent=k+'check mail';act.classList.remove('hide');return}
  if(found){reach();return}
  {const w=wildNear();if(w){target={wild:w,nohit:true};act.textContent=(wildBusy(w)?'':k)+wildLabel(w);act.classList.remove('hide');return}}
