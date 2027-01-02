@@ -50,6 +50,7 @@ import { statusTick } from './ui/status';
 import { lowHealthTick } from './ui/lowhealth';
 import { fruitTick } from './entities/fruit';
 import { chatDotsTick } from './ui/chatdots';
+import { reviveTick } from './entities/revive';
 import { floraTick,floraStep } from './flora/flora';
 import { areaTick } from './area/play';
 import { mercTick } from './area/merc';
@@ -154,7 +155,7 @@ function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.m
  if(game.island)updateThomas(dt);villagersTick(dt);favorsTick(dt);visitsTick(dt);updateMap(dt);updateSwimFx(dt);updateCamera(dt);updateMailbox(dt);areaTick(dt);raceTick(dt);boatsTick(dt);shipTick(dt);voyageTick(dt);presentTick();keyTick(dt);levelUpTick(dt);updateDrops(dt);updateMarker();updateHall(dt);updateHouses(dt);permitGetTick();buildListTick();ajarTick(dt);updateTOD();if(game.me)lamp.position.set(game.me.pos.x,game.me.pos.y+2.4,game.me.pos.z+.8);
  missionTick();roomTick();decorTick();if(flies.length&&game.thomas&&game.me)updateFlies(dt);
  updateParts(dt);fireworkTick(dt);critTick(dt);fireflyTick(dt);lampTick(dt);horizonTick();objTick(dt);farmTick();flagTick();wxTick(dt);thomasSync(dt);
- NET.tick();syncFriends(dt);updateCam(dt);catchCam(cam,camT,camL,dt);talkCam(dt);chatDotsTick();flipWindTick(dt,cam.position);floraTick(dt);updateSays(dt);renderPassport(dt);renderPetPass(dt);renderVilPass(dt);
+ NET.tick();syncFriends(dt);updateCam(dt);catchCam(cam,camT,camL,dt);talkCam(dt);chatDotsTick();reviveTick(dt);flipWindTick(dt,cam.position);floraTick(dt);updateSays(dt);renderPassport(dt);renderPetPass(dt);renderVilPass(dt);
  const fresh=!PERF.half||(shadowN^=1)===1||!!game.snapQ||!!view.film||game.mode==='title';
  if(fresh){/* the sun stays put when the shadows aren't drawn anew, or the old ones land in the wrong place */const at=view.focus||view.shade||(game.me&&game.me.pos);if(at)aimSun(sun,at.x,AREA.on?Math.round(landY(at.x,at.z)/3)*3:0,at.z,sunDir());/* follows you on the ground, not up into a jump */else aimSun(sun,0,0,0,sunDir())}
  for(let i=floats.length-1;i>=0;i--){const f=floats[i];f.life-=dt;V.set(f.x,f.y+(1.2-f.life)*1.2,f.z).project(cam);f.d.style.left=(V.x*.5+.5)*gW()+'px';f.d.style.top=(-V.y*.5+.5)*gH()+'px';f.d.style.opacity=Math.min(1,f.life*2);if(f.life<=0){f.d.remove();floats.splice(i,1)}}
