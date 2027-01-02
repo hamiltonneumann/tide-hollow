@@ -162,7 +162,7 @@ const knownHere=(l: string)=>!!game.dock||!/\bdock\b/i.test(l);
 export const CAREFUL=['Please be careful with that thing!','You nearly gave me a heart attack! Please be careful!','That stick is for trees, not cats!','Phew... I thought I was done for. Please be careful!'];
 export const TALK=6;
 export const TIPS=[
- 'The map shows the whole island. Open it from your backpack, or press M.',
+ 'The map shows the whole island. Open it from your backpack.',
  'With the camera out, tap to snap a photo. Use + and − to zoom in and out.',
  'Your photos are kept in your passport. Tap your name at the top of the screen to open it.',
  'In your passport you can change your look, rename yourself, see your friends and share your island.',

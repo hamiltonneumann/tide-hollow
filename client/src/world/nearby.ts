@@ -10,7 +10,7 @@ export function solidsNear(x: number, z: number): any[] {
   return solids(x, z);
 }
 /** Rocks that lie about on an island (flora/paint.ts). They're only in the way of feet: building, planting or painting there clears them. put: somebody placed it with the building permit. */
-export const rocks: { x: number; z: number; r: number; put?: boolean }[] = [];
+export const rocks: { x: number; z: number; r: number; put?: boolean; /** how high it is at a spot (tops.ts) */ top: (x: number, z: number) => number | null }[] = [];
 /** The island's own rock on a square, or reaching well into it: they're wider than a square. */
 export const rockOn = (x: number, z: number) => rocks.find(o => !o.put && Math.floor(o.x) === x && Math.floor(o.z) === z) || rocks.find(o => !o.put && Math.hypot(o.x - x - .5, o.z - z - .5) < o.r + .2);
 /** Where each of them was filed, to tell what has moved since. */

@@ -81,7 +81,7 @@ export function placeMyMailbox(){if(!mailbox)return;const h=vacantHome(myId())?n
 export function appRect(el: any){const r=el.getBoundingClientRect(),a=$('#app').getBoundingClientRect();if(Math.abs(a.width-gW())<2)return{left:r.left-a.left,top:r.top-a.top,right:r.right-a.left,bottom:r.bottom-a.top};return{left:el.offsetLeft,top:el.offsetTop,right:el.offsetLeft+el.offsetWidth,bottom:el.offsetTop+el.offsetHeight}}
 /* while you're placing something, small words under it all say what a tap does, or why it can't go there (hamilton 2026-12-24) */
 let hintNow='';
-function placeHint(){const h=game.hp,n=h?costOf(hpKey()):0,t=h&&game.mode==='play'&&!game.paused&&!game.hall?h.ok?(game.touchMode?'Tap':'Click')+' to confirm'+(n?` (${n.toLocaleString()} coins)`:''):h.why||'':'';if(t===hintNow)return;hintNow=t;const e=$('#placeHint');if(t)e.textContent=t;e.classList.toggle('no',!!h&&!h.ok);e.classList.toggle('hide',!t)}
+function placeHint(){const h=game.hp,n=h?costOf(hpKey()):0,t=h&&game.mode==='play'&&!game.paused&&!game.hall?h.ok?'Tap to confirm'+(n?` (${n.toLocaleString()} coins)`:''):h.why||'':'';if(t===hintNow)return;hintNow=t;const e=$('#placeHint');if(t)e.textContent=t;e.classList.toggle('no',!!h&&!h.ok);e.classList.toggle('hide',!t)}
 let hbs: ReturnType<typeof appRect>[]|null=null,hbAge=0;
 export function updateHouses(dt: number){flushToasts();placeHint();if(!game.me)return;const fresh=(hbAge-=dt)<=0;if(fresh){hbAge=.25;hbs=null}/* measured only when a label is about to show, and a few times a second: asking makes the browser lay the page out */
  /* walking up to a house (hamilton 2026-12-06): its owner's name pops up above YOUR head; only the closest house, within a few steps */
@@ -112,7 +112,7 @@ export function startHousePlace(kind='house',quiet=false){if(game.hp||!game.me)r
  const out=Math.round(-Math.atan2(game.me.pos.z,game.me.pos.x)/(Math.PI/4))*(Math.PI/4);/* a new dock points out to sea from where you stand */
  game.hp={kind,who,v:look,W:th?8:HOUSE_CELLS,D:th?4:HOUSE_CELLS,hl:dk?hlDock:th?hl8:hl3,g,x:0,z:0,rot:dk?out:faceCam()/* its door faces the camera until you turn it */,ok:false,tx:game.me.pos.x+fx*far,tz:game.me.pos.z+fz*far};game.hp.hl.visible=true;toggleBag(false);renderRot();
  $('#mHouse h2').textContent=dk?'Build the dock here?':th?'Build the town hall here?':npc?'Build '+inf.what+' here?':'Put your house here?';$('#hsYes').textContent=th?'Build the town hall':'Build it here';
- const what=dk?'the dock':th?'the town hall':npc?inf.what:'the house';toast(game.touchMode?`Drag ${what} where you want it, then tap it to build`:`Move ${what} with your mouse, then click to build`)}
+ const what=dk?'the dock':th?'the town hall':npc?inf.what:'the house';toast(`Drag ${what} where you want it, then tap it to build`)}
 /** Is it a house somebody lives in? Those come in styles. */
 export const styled=(kind: unknown)=>kind==='house'||kind==='vilhome'||kind==='npchome';
 /** The style a house starts out in while you place it: the one it had, or what suits whoever will live there. who: a villager or Thomas, or '' for yours. */
