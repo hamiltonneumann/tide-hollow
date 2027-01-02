@@ -229,7 +229,7 @@ function follow(q: Pal, o: THREE.Vector3, oyaw: number, aboard: Aboard, mine: bo
   const a = q.a, px = q.pos.x, pz = q.pos.z, mv = Math.hypot(o.x - q.ox, o.z - q.oz) / Math.max(dt, 1e-4); q.ox = o.x; q.oz = o.z; q.rest = mv > .4 ? 0 : q.rest + dt; if (!q.rest) q.by = false;
   // at your heels while you walk; once you stop it comes round and sits beside you, where you can see it from the front and the back
   const beside = q.rest > .3, c = Math.cos(oyaw), n = Math.sin(oyaw), side = (px - o.x) * c - (pz - o.z) * n < 0 ? -1 : 1, back = beside ? -.1 : .8, out = (beside ? 1 : .85) * side, bx = o.x - n * back + c * out, bz = o.z - c * back - n * out;
-  dress(a, q.p.j, bagOn(q.p) || ''); if (mine) bulge(a, carrying(), dt);
+  dress(a, q.p.j, bagOn(q.p) || '', q.p); if (mine) bulge(a, carrying(), dt);
   if (mine && !aboard && (petFight(q, dt, stand) || q.p.j === 'scout' && fetchTick(q, dt, stand))) { q.on = false; q.rest = 0; q.by = false; return; }
   a.g.visible = aboard !== 'full'; if (aboard) { sail(q, o, aboard, dt); return; } if (q.spot) { q.spot = undefined; a.g.rotation.set(0, q.yaw, 0, 'XYZ'); }
   const gap = Math.hypot(o.x - px, o.z - pz); let v = 0;

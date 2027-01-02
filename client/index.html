@@ -609,6 +609,7 @@ html.short .modal .card#rwCard{gap:9px;padding:10px 14px 12px}@media (max-width:
 #hud .pb.me .bar.hp.healGlow{animation:hpGlow 1.3s ease-out}@keyframes hpGlow{0%{box-shadow:0 0 0 0 rgba(141,255,176,0);transform:scale(1)}15%{box-shadow:0 0 12px 4px rgba(141,255,176,.95);transform:scale(1.06,1.35)}45%{box-shadow:0 0 8px 2px rgba(255,255,255,.7);transform:scale(1)}100%{box-shadow:0 0 0 0 rgba(141,255,176,0)}}
 #mPass .card.pass>.pp,#mPetPass .card.pass>.pp,#mVilPass .card.pass>.pp{flex:1 1 auto}#mVilPass dl div{align-items:center}#mVilPass .vhearts{padding:0;border:0;gap:3px}#vpBack{min-height:42px;font-size:15px;padding:4px 8px}
 #ppMe{position:absolute;top:8px;right:8px;width:46px;height:46px;padding:0;overflow:hidden;background:#c9f2ff;border:3px solid var(--ink);border-radius:50%;cursor:pointer}#ppMe img{display:block;width:100%;height:100%}#ppBack,#ppFree{min-height:42px;font-size:15px;padding:4px 8px}#ppActs{margin-top:auto}#ppActs .btn{flex:1}#ppBoard{min-height:42px;font-size:15px;padding:4px 8px}#ppBoard.hide{display:none}#ppRare{padding:0 11px;border:2.5px solid var(--ink);border-radius:99px;background:var(--rare)}#mPetPass dl div{align-items:center}#ppDoes{margin:10px 0 12px;font-weight:700}#ppBag{display:flex;align-items:center;gap:6px}#ppBag .pedit{position:relative}#ppBag .pedit i{position:absolute;right:-7px;top:-8px;width:18px;height:18px;box-sizing:border-box;display:grid;place-items:center;border:2px solid var(--ink);border-radius:50%;background:var(--leaf);color:#fff;font:800 14px/1 inherit;font-style:normal}#ppBagRow.hide{display:none!important}
+#ppInfo.hide,#ppWear.hide,#ppWearGo.hide{display:none}#ppWearGo{position:relative;min-height:42px;font-size:15px;padding:4px 8px}#ppWear{display:flex;flex-direction:column;gap:8px;min-height:0;position:relative}#pwTabs{display:flex;gap:8px;flex:none}#pwTabs button{position:relative;flex:1;min-height:38px;padding:4px 6px;border:3px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);font:800 15px/1 inherit;font-family:inherit;cursor:pointer}#pwTabs button.on{background:var(--teal);color:#fff}#pwGrid{flex:1 1 0;min-height:150px;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px;align-content:start;padding:10px 8px 6px}#pwGrid .ccell{min-height:80px;justify-content:center;cursor:pointer;color:var(--ink);font-family:inherit}#pwGrid .cpic{position:relative;display:grid;place-items:center;width:100%;height:52px}#pwGrid .cpic img{width:52px;height:52px}#pwGrid .cpic>svg{width:30px;height:30px}#pwGrid .pwc{display:flex;width:80%;height:34px;border:2.5px solid var(--ink);border-radius:9px;overflow:hidden}#pwGrid .pwc b{flex:1}#pwGrid [data-lock] .cpic>:not(.plk){filter:grayscale(.45);opacity:.6}#pwGrid .plk{position:absolute;right:2px;bottom:0}#pwGrid .plk svg{display:block;width:22px;height:22px}#pwDone{flex:none;min-height:42px;font-size:16px;padding:4px 8px}
 #bSettings svg,#bChatSet svg{width:30px;height:30px}/* your own passport has the settings, in the corner of the screen */#bSettings{position:absolute;z-index:3;top:max(12px,var(--st));right:max(12px,var(--sr))}#bSettings.hide{display:none}#mPass.mine{padding-right:calc(max(12px,var(--sr)) + 64px)}@media (min-width:800px){#mPass.mine{padding-left:calc(max(12px,var(--sl)) + 64px)}}.setActs{display:flex;gap:10px;margin-top:12px}#mSet .card>.setList{flex:1 1 auto;min-height:0;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;margin:0 -6px;padding:0 6px 4px}#mSet .setList>:first-child{margin-top:2px}.setActs .btn{flex:1}#setHome{background:var(--teal);color:#fff}.setActs .btn.leave{background:#ff6f5e;color:#fff}
 </style>
 </head>
@@ -796,12 +797,13 @@ html.short .modal .card#rwCard{gap:9px;padding:10px 14px 12px}@media (max-width:
 
 <div id="mPetPass" class="modal hide"><div class="card pass"><div class="pp">
     <div class="pcol"><div class="ph" id="ppPhoto"><button id="ppMe" type="button" aria-label="Back to your passport"></button></div>
-      <button class="btn alt" id="ppBack" type="button">My passport</button></div>
-    <div class="pinfo">
+      <div class="pbtns"><button class="btn sun" id="ppWearGo" type="button">Customize</button><button class="btn alt" id="ppBack" type="button">My passport</button></div></div>
+    <div class="pinfo" id="ppInfo">
       <div class="pt">Pet passport</div>
       <h2 id="ppName"></h2>
       <dl>
         <div><dt>Animal</dt><dd id="ppKind"></dd></div>
+        <div><dt>Coat</dt><dd id="ppCoat"></dd></div>
         <div><dt>Rarity</dt><dd id="ppRare"></dd></div>
         <div><dt>Specialty</dt><dd id="ppJob"></dd></div>
         <div id="ppBagRow"><dt>Bag</dt><dd id="ppBag"></dd></div>
@@ -809,6 +811,7 @@ html.short .modal .card#rwCard{gap:9px;padding:10px 14px 12px}@media (max-width:
       <p id="ppDoes"></p>
       <div class="pacts" id="ppActs"><button class="btn leaf" id="ppBoard" type="button">Board Pet</button><button class="btn ghost trGo" id="ppFree" type="button"><span>Release Pet</span></button></div>
     </div>
+    <div class="hide" id="ppWear"><div id="pwTabs" role="group" aria-label="What to change"></div><div id="pwGrid"></div><button class="btn leaf" id="pwDone" type="button">Done</button></div>
 </div></div></div>
 
 <div id="mVilPass" class="modal hide"><div class="card pass"><div class="pp">
