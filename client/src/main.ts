@@ -17,6 +17,7 @@ import { showTitle } from './flow/flow';
 import { hideLoad } from './ui/loading';
 import { updateIntro } from './flow/intro';
 import { NET } from './net/room';
+import { cloudSync } from './save/cloud';
 import { objTick } from './world/objects';
 import { fireflyTick } from './world/fireflies';
 import { lampTick } from './world/lamplight';
@@ -55,6 +56,7 @@ import { areaTick } from './area/play';
 import { mercTick } from './area/merc';
 import { wildTick } from './entities/wild';
 import { shelterTick } from './ui/shelter';
+import { museumTick } from './world/museumroom';
 import { view } from './camera/view';
 import { villagersTick } from './town/villagers';
 import { presentTick } from './town/present';
@@ -145,7 +147,7 @@ function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.m
  const fm=islandG.userData.foam;if(fm){const k=1+Math.sin(game.T*.9)*.004;fm.scale.set(k,1,k);fm.material.opacity=.42+Math.sin(game.T*.9)*.1}
  for(const t of game.trees){if(t.shake>0){t.shake-=dt;t.leaves.rotation.z=Math.sin(t.shake*40)*t.shake*.15}else if(t.lod){if(t.leaves.rotation.z)t.leaves.rotation.z=0}/* the wind moves these itself (flora/shader.ts) */else if(t.g.visible){const w=game.T*(.9+WX.k.s*.9)+t.x*.31+t.z*.17,g=1+WX.k.r*.8+WX.k.s*3;t.leaves.rotation.z=(Math.sin(w)*.03+Math.sin(w*2.3+1)*.01)*g;t.leaves.rotation.x=Math.sin(w*.75+2)*.022*g}/* a gentle breeze, on this screen only (never sent) */if(t.rest>0)t.rest-=dt}
  if(game.mode==='play'&&!game.paused){updateMe(dt)}
- if(!game.paused){combatTick(dt,Math.min(raw,.05));mercTick(dt);wildTick(dt);shelterTick(dt);fruitTick(dt);statusTick();lowHealthTick()}
+ if(!game.paused){combatTick(dt,Math.min(raw,.05));mercTick(dt);wildTick(dt);shelterTick(dt);museumTick();fruitTick(dt);statusTick();lowHealthTick()}
  fishTick(dt);
  if(game.mode==='intro')updateIntro(dt);
  if(game.mode==='custom'&&game.me)animChar(game.me.c,dt,false);
@@ -160,5 +162,5 @@ function loop(){requestAnimationFrame(loop);const raw=clock.getDelta(),dt=Math.m
  if(game.mode!=='custom'&&!(view.chart&&game.mode==='title')){R.shadowMap.needsUpdate=fresh;/* always in the menu, where the camera glides close past people and it shows. every frame: at every other one, the shadow of anyone moving drops back and catches up, over and over */const back=clearShot();R.render(scene,cam);back()}/* the creator covers the screen with its own picture */if(game.snapQ){game.snapQ=false;capturePhoto()}sfxFlush()}
 /* ---------- boot ---------- */
 try{const so=screen.orientation as any;so&&so.lock&&so.lock('landscape').catch(()=>{})}catch(e){}
-let booted=false;const boot=async()=>{if(booted)return;booted=true;await NET.init();exploreInit();showTitle();hideLoad();loop()};
+let booted=false;const boot=async()=>{if(booted)return;booted=true;await NET.init();await cloudSync();exploreInit();showTitle();hideLoad();loop()};
 (document.fonts?document.fonts.ready:Promise.resolve()).then(boot);setTimeout(boot,2500);

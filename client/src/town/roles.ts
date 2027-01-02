@@ -28,6 +28,8 @@ import { syncCivicItem, setCivic, renderFence } from '../world/fence';
 import { NET } from '../net/room';
 import { bankMesh, bankUI } from '../world/bank';
 import { shelterMesh } from '../world/shelter';
+import { museumMesh } from '../world/museum';
+import { onMuseum } from '../ui/museum';
 import { leaveHome, renderBoard } from '../world/rooms';
 
 /* ---------- island roles: mayor, co-mayors, residents ---------- */
@@ -38,7 +40,7 @@ game.hall=null;
 game.hp=null;
 game.npcHouses={};
 /* NPC homes (hamilton 2026-12-06): the mayor builds them from the construction permit's list for NPCs on the island, Thomas first. Stored in the island's civic data */
-export const NPCS: Record<string, any>={thomas:{name:'Thomas',roof:'#2ec4b6',wall:'#ffe1a0',mail:'#f4a04f',what:'Thomas\'s house'},/* not people: the bank and the animal shelter stand with the homes (world/bank.ts, world/shelter.ts). `sign` is what marks them, and what's over your head outside */bank:{name:'Bank',roof:'#3f9d6b',wall:'#fff6e2',what:'the bank',sign:'Bank',mesh:(ghost?: boolean)=>bankMesh(ghost)},shelter:{name:'Animal shelter',roof:'#e8705b',wall:'#fff6e2',what:'the animal shelter',sign:'Animal Shelter',mesh:(ghost?: boolean)=>shelterMesh(ghost)}};
+export const NPCS: Record<string, any>={thomas:{name:'Thomas',roof:'#2ec4b6',wall:'#ffe1a0',mail:'#f4a04f',what:'Thomas\'s house'},/* not people: the bank and the animal shelter stand with the homes (world/bank.ts, world/shelter.ts). `sign` is what marks them, and what's over your head outside */bank:{name:'Bank',roof:'#3f9d6b',wall:'#fff6e2',what:'the bank',sign:'Bank',mesh:(ghost?: boolean)=>bankMesh(ghost)},shelter:{name:'Animal shelter',roof:'#e8705b',wall:'#fff6e2',what:'the animal shelter',sign:'Animal Shelter',mesh:(ghost?: boolean)=>shelterMesh(ghost)},museum:{name:'Museum',roof:'#4f78c9',wall:'#f3e6d0',what:'the museum',sign:'Museum',mesh:(ghost?: boolean)=>museumMesh(ghost)}};
 /** Is this one of the buildings the mayor puts up for everyone, by its id? */
 export const isPublic=(id: unknown): id is string=>typeof id==='string'&&Object.hasOwn(NPCS,id)&&!!NPCS[id].sign;
 /** Whoever an NPC home is for: Thomas, or a villager (town/villagers.ts). */
@@ -100,6 +102,7 @@ export function onWorld(m: any){
  if(m.t==='flag'){game.civic.flag=m.flag||'';setFlag(m.flag);saveLocalCivic();if(m.by!==myId()&&m.name)toast(m.name+' painted a new flag for the island!')}
  if(m.t==='room')roomSent(m.id,m.h);
  if(m.t==='farm')onFarm(m);
+ if(m.t==='museum')onMuseum(m);
  if(m.t==='note_no'){toast((<Record<string, string>>{kind:'Let\'s keep notes kind',slow:'Wait a moment before pinning another',full:'The board is full. Take a note down first',mine:'You can pin 3 notes at a time',empty:'Write something first'})[m.why]||'That note didn\'t stick')}
  if(m.t==='fence'){for(const[x,z,v]of m.cells||[]){const k=x+','+z,was=game.fenceMap.has(k);if(v==null&&was)kept('fence');else if(v!=null&&!was)theirs('fence');if(v==null)game.fenceMap.delete(k);else game.fenceMap.set(k,v)}game.civic.fence=Object.fromEntries(game.fenceMap);renderFence()}
  if(m.t==='ground'){for(const[x,z,g]of m.cells||[[m.x,m.z,m.g]]){const k=x+','+z,was=game.gOv.get(k);if(was!==g){if(was)kept(was);if(g)theirs(g)}if(g)game.gOv.set(k,g);else game.gOv.delete(k)}renderGround()}

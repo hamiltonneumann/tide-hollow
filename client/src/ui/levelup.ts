@@ -38,7 +38,7 @@ export interface Unlock { n: string; pic: string; d: string; shut?: boolean }
 /** best: the highest level you'd had before.
  *  Everything going from one level to another opens besides the level rewards. Anything new that a level opens gets its line here, and shows up by itself. */
 export const opensBetween = (from: number, to: number, best = from): Unlock[] => [
-  ...levelPlaces(from, to).map(p => ({ n: p.n, pic: p.p === 'bank' || p.p === 'shelter' ? ICON[p.p] : ICON.house, d: p.wait ? `Needs ${p.wait}` : 'You can build it now', shut: !!p.wait })),
+  ...levelPlaces(from, to).map(p => ({ n: p.n, pic: p.p === 'bank' || p.p === 'shelter' || p.p === 'museum' ? ICON[p.p] : ICON.house, d: p.wait ? `Needs ${p.wait}` : 'You can build it now', shut: !!p.wait })),
   ...worldsOpened(places(), from, to).map(w => ({ n: w.name, pic: WORLD_ICON[w.k || ''] || ICON.map, d: 'Sam can sail you there now' })),
   ...(isIslander() ? boatsOpened(from, to) : []).map(b => ({ n: INAME['o_' + b.k], pic: ICON['o_' + b.k], d: 'Sailor Sam sells it on the pirate ship' })),
   ...levelWares(from, to).map(w => ({ n: w.n, pic: ICON.house, d: 'You can decorate with it now' })),
