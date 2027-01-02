@@ -16,7 +16,6 @@ import { WU, islandG, wake } from './island';
 import { OAK, PINE, treeKind, treeModel } from '../flora/trees';
 import { lawnTexture } from '../flora/lawn';
 import { bearsAt } from '../entities/fruit';
-import { boatStand } from './boatstand';
 
 /* ---------- the grid world (hamilton 2026-12-06: "more or less completely editable") ----------
    GN x GN cells of 1 m, cell (i,j) covers x in [i-GO, i-GO+1), z in [j-GO, j-GO+1).
@@ -119,7 +118,7 @@ export function dockMesh(ghost: boolean){const dk=new THREE.Group(),M=(c: string
  for(let x=3;x<=DOCK_L;x+=3.2)for(const s of[-1,1]){const po=mesh(new THREE.CylinderGeometry(.16,.16,1.6,8),M('#8b5a3c'));po.position.set(x,-.1,s*1.55);dk.add(po)}
  {const rp=mesh(new THREE.BoxGeometry(1.42,.12,2.5),M('#c98d5a'));rp.position.set(-.7,.2,0);rp.rotation.z=Math.atan2(.42,1.3);dk.add(rp)}/* a short ramp up from the beach */
  return dk}
-export function buildDock(raw?: boolean | undefined){if(game.dockG){islandG.remove(game.dockG);game.dockG=null}game.mapV++;if(!game.dock){boatStand();return}game.dockG=dockMesh(false);game.dockG.position.set(game.dock.x,0,game.dock.z);game.dockG.rotation.y=game.dock.rot;boatStand();islandG.add(game.dockG);if(!raw)feltify(game.dockG)}
+export function buildDock(raw?: boolean | undefined){if(game.dockG){islandG.remove(game.dockG);game.dockG=null}game.mapV++;if(!game.dock)return;game.dockG=dockMesh(false);game.dockG.position.set(game.dock.x,0,game.dock.z);game.dockG.rotation.y=game.dock.rot;islandG.add(game.dockG);if(!raw)feltify(game.dockG)}
 export const walkable=(x: number,z: number)=>AREA.on?Math.max(Math.abs(x),Math.abs(z))<areaEdge():Math.hypot(x,z)<36*shapeF(Math.atan2(z,x))||onDock(x,z);
 export function polar(r: number,a: number){return[Math.cos(a)*r*shapeF(a),Math.sin(a)*r*shapeF(a)]}
 /* merge a group's meshes into one mesh with vertex colours (efficiency pass): same look, far fewer draw calls */

@@ -40,7 +40,7 @@ export interface Unlock { n: string; pic: string; d: string; shut?: boolean }
 export const opensBetween = (from: number, to: number, best = from): Unlock[] => [
   ...levelPlaces(from, to).map(p => ({ n: p.n, pic: p.p === 'bank' || p.p === 'shelter' || p.p === 'museum' ? ICON[p.p] : ICON.house, d: p.wait ? `Needs ${p.wait}` : 'You can build it now', shut: !!p.wait })),
   ...worldsOpened(places(), from, to).map(w => ({ n: w.name, pic: WORLD_ICON[w.k || ''] || ICON.map, d: 'Sam can sail you there now' })),
-  ...(isIslander() ? boatsOpened(from, to) : []).map(b => ({ n: INAME['o_' + b.k], pic: ICON['o_' + b.k], d: 'For sale at the boat stand on your dock' })),
+  ...(isIslander() ? boatsOpened(from, to) : []).map(b => ({ n: INAME['o_' + b.k], pic: ICON['o_' + b.k], d: 'For sale at the boat stand on a fishing dock' })),
   ...levelWares(from, to).map(w => ({ n: w.n, pic: ICON.house, d: 'You can decorate with it now' })),
   ...levelStripes(Math.max(from, best), to).map(k => ({ n: STRIPES[k].n + ' stripes', pic: stripeIcon(STRIPES[k].c), d: 'New colors for your outfit' })), // yours for good, so only the first time you get there
   ...levelBgs(Math.max(from, best), to).map(k => ({ n: BGS[k].n, pic: bgSvg(k), d: 'New background for your passport' })),
