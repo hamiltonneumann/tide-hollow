@@ -32,6 +32,10 @@ function blow(s: Straw, dmg: number, ux: number, uz: number, mine: boolean): voi
   if (f.hp <= 0) { fall(s); if (mine) send({ p: [[s.id, 2, 0, r100(ux), r100(uz)]] }); }
 }
 function fall(s: Straw): void { const f = s.f; runeOff(f); f.hp = 0; f.st = 'dead'; f.t = 0; f.down = 0; popFoe(f, s.ux, s.uz); }
+/** Is this one on its feet? */
+export const strawUp = (id: string): boolean => { const s = all.get(id); return !!s && s.f.st !== 'dead' && !s.f.off; };
+/** An islander's blow (town/errands.ts). Every game works those out from the shared clock, so nothing is sent. */
+export function strawHit(id: string, dmg: number, ux: number, uz: number): void { const s = all.get(id); if (!s || !strawUp(id)) return; hurtFx(s.f, dmg, ux, uz, 0); sfx('whack', .5 * sfxVol(s.f.pos.x, s.f.pos.z)); blow(s, dmg, ux, uz, false); }
 /** What someone else on the island did to one: [which, 1 hit | 2 beaten, damage, direction x and z]. */
 export function onDummyMsg(m: any): void {
   if (AREA.on || !Array.isArray(m.p)) return;

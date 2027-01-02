@@ -1,12 +1,16 @@
 // Islanders with a day of their own (hamilton 2027-01-02): Thomas and the villagers mostly keep to the cobblestones and bridges, tend the
-// garden, fish, pop into a shop and take a boat for a spin. All of it is part of their walk, which comes from the island and the clock,
+// garden, fish, pop into a shop, take a boat for a spin and have a go at the scarecrows. All of it is part of their walk, which comes from the island and the clock,
 // so every player sees the same. Meeting each other on the way is town/chums.ts.
 import { game } from '../core/state';
 import { clamp, hash, mulberry } from '../core/util';
 import { shopOwner, outSince } from '../core/villagers';
 import { cellAt, COST, follow, RN, roadCell, wayTo, type Roads } from '../core/roads';
 import { inFront } from '../core/plot';
-import { setHeld } from '../entities/character';
+import { setHeld, startAct } from '../entities/character';
+import { slashFx } from '../entities/combat';
+import { strawHit, strawUp } from '../entities/dummies';
+import { swordToBack, swordToHand } from '../entities/sword';
+import { sfx, sfxVol } from '../audio/sound';
 import { shoreLimit } from '../entities/player';
 import { wNow } from '../entities/thomas';
 import { splash } from '../entities/critters';
@@ -21,7 +25,7 @@ import { sayOver } from '../ui/chat';
 
 type P = { x: number; z: number };
 /** Something they stop for. face: which way they look at it. */
-export type Errand = { k: 'garden' | 'fish' | 'shop'; face: number } | { k: 'boat'; face: number; id: string; loop: Loop };
+export type Errand = { k: 'garden' | 'fish' | 'shop'; face: number } | { k: 'boat'; face: number; id: string; loop: Loop } | { k: 'spar'; face: number; /** which scarecrow */ id: string };
 /** A stop on a walk. go: straight on without a rest. rest: seconds there. */
 interface Stop extends P { go?: boolean; rest?: number; act?: Errand }
 /** A boat trip: an oval out from where it's moored at h, `out` metres away in the direction (ox, oz) and `side` metres to either side. */
@@ -32,7 +36,7 @@ export interface Where { x: number; z: number; yaw: number; moving: boolean; /**
 
 /* ---------- the way about ---------- */
 let roads: { sig: string; g: Roads; ways: Map<number, Int32Array>; paved: number[] } | null = null;
-const solid = (c: any): boolean => !c.cat && c !== mailbox && c.x < 900; // only things every player has
+const solid = (c: any): boolean => !c.cat && !c.aside && c !== mailbox && c.x < 900; // only things every player has
 function signature(): string {
   let n = 0, s = 0; for (const c of game.colliders as any[]) if (solid(c)) { n++; s += Math.round(c.x * 10) + Math.round(c.z * 7); }
   let p = 0; for (const [k, v] of game.gOv) if (v === 'path' || v === 'cobble' || v === 'water') p = (p + hash(k + v)) % 1e9;
@@ -99,6 +103,9 @@ function things(who: string): Todo[] {
   for (const e of game.objList as any[]) if (e.d.k === 'plot') beside(e.d, 1.45);
   if (!beds.length) for (const t of (game.trees as any[]).filter(t => Math.hypot(t.x, t.z) < 27).slice(0, 5)) beside(t, (t.r || .5) + 1.1); // no garden yet: they look after a tree
   out.push(...beds);
+  for (const e of game.objList as any[]) if (e.d.k === 'dummy') for (let i = 0, n = 0; i < 8 && n < 2; i++) { // in front of a scarecrow if there's room, and a second spot for company
+    const a = (e.d.rot || 0) + [0, 2, 6, 1, 7, 3, 5, 4][i] * Math.PI / 4, x = e.d.x + Math.sin(a) * 1.3, z = e.d.z + Math.cos(a) * 1.3; if (!standable(x, z)) continue; n++; out.push({ kind: 'spar', stop: { x, z, rest: 24, act: { k: 'spar', face: a + Math.PI, id: e.d.id } } });
+  }
   if (game.dock) for (const u of [7.6, 10]) for (const e of [1, -1]) { const p = dockW(u, e * 1.05); add(out, 'fish', p.x, p.z, game.dock.rot + (e > 0 ? 0 : Math.PI), 34); }
   for (const b of game.bridges as any[]) if (b.pier) { const e = Math.hypot(b.x + b.c, b.z - b.s) > Math.hypot(b.x - b.c, b.z + b.s) ? 1 : -1, u = e * (b.L / 2 - .9); add(out, 'fish', b.x + u * b.c, b.z - u * b.s, Math.atan2(e * b.c, -e * b.s), 34); }
   for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + .4, r = SWIM_AT * shapeF(a) - 1.7; add(out, 'fish', Math.cos(a) * r, Math.sin(a) * r, Math.PI / 2 - a, 30); }
@@ -150,7 +157,7 @@ export function whereAt(pa: Walk, tm: number): Where {
 /* ---------- at it ---------- */
 /** Anybody who can run an errand: a villager, Thomas, or Sailor Sam with a fishing pole. */
 export interface Doer { id: string; c: any; pos: { x: number; y: number; z: number }; yaw: number; name: string }
-interface Busy { k: string; who: Doer; npc: LiveNpc; seen: boolean; boat?: Boat; mine?: any }
+interface Busy { k: string; who: Doer; npc: LiveNpc; seen: boolean; boat?: Boat; mine?: any; /** the last swing at a scarecrow */ beat?: number }
 const busy = new Map<any, Busy>();
 /** What somebody's at just now, if anything. */
 export const atIt = (c: any): string => busy.get(c)?.k || '';
@@ -161,6 +168,7 @@ function begin(w: Doer, k: string, act: string): Busy {
 }
 function finish(b: Busy): void {
   busy.delete(b.who.c); workTick(b.npc, 0, false, 99); if (b.npc.d.act) setHeld(b.who.c, null); if (b.mine && b.who.c.emote === b.mine) b.who.c.emote = null;
+  if (b.k === 'spar') { const c = b.who.c; c.act = null; c.swD = false; swordToBack(c); }
   if (b.boat) { const q = b.boat; q.npc = undefined; if (!q.who.length) { q.x = q.hx; q.z = q.hz; q.r = q.hr; } q.v = q.was = q.sx = q.sz = 0; q.lean = 0; b.who.c.g.visible = true; }
 }
 /** After everyone has moved: whoever was called away from what they were at puts it down. */
@@ -169,6 +177,17 @@ export function errandSweep(): void { for (const b of [...busy.values()]) if (b.
 export function work(w: Doer, k: 'fish' | 'garden', face: number, dt: number, near: number): void {
   const act = k === 'fish' ? 'fish' : 'dig', b = begin(w, k, act); w.yaw += Math.atan2(Math.sin(face - w.yaw), Math.cos(face - w.yaw)) * Math.min(1, dt * 7); b.npc.yaw = w.yaw;
   if (w.c.emote !== b.mine || !b.mine) b.mine = w.c.emote = { k: act, t: 0 }; workTick(b.npc, dt, true, near);
+}
+/** Seconds between swings at a scarecrow, and what each one does to it. */
+const SWING = 1.05, BLOW = 13, TAUNTS = ['Take that, straw head!', 'En garde!', 'And stay down!', 'Hi-yah!'];
+/** A bout with a scarecrow: sword out, a swing on every beat of the shared clock, and a cheer while it's in bits. */
+export function spar(w: Doer, e: Errand & { k: 'spar' }, s: Where, dt: number, near: number): void {
+  const b = begin(w, 'spar', ''), c = w.c, beat = Math.floor(s.t / SWING); w.yaw += Math.atan2(Math.sin(e.face - w.yaw), Math.cos(e.face - w.yaw)) * Math.min(1, dt * 7);
+  if (!c.swD) { c.swD = true; swordToHand(c); } if (b.beat === beat) return; const first = b.beat === undefined; b.beat = beat; if (first || near > 40) return;
+  if (!strawUp(e.id)) { if (!b.mine) b.mine = c.emote = { k: 'cheer', t: 0 }; return; }
+  if (b.mine) { if (c.emote === b.mine) c.emote = null; b.mine = undefined; } if (c.act || c.emote) return;
+  if (beat === 3 && near < 9) sayOver(w, TAUNTS[hash(w.id + Math.floor(s.rest * 9)) % TAUNTS.length], 60);
+  const n = beat % 2 + 1; slashFx(c, n, '#fff4dc'); sfx('swish', .5 * sfxVol(w.pos.x, w.pos.z), 1.1); startAct(c, 'sw' + n, () => strawHit(e.id, BLOW, Math.sin(w.yaw), Math.cos(w.yaw)));
 }
 const BOUGHT = ['Ooh, what a find!', 'I only went in for one thing!', 'Lovely shop, that.', 'That was worth every coin!'], SPINS = ['Wheee!', 'Ahoy, everyone!', 'The sea is lovely today!', 'Hold on to your hat!'];
 /** In a shop for a moment: out of sight until they come out again. True while they're inside. */

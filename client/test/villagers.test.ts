@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { THEMES } from '../src/area/plans';
 import { FISH } from '../src/core/fish';
 import { signFor, SHOPS } from '../src/area/shops';
-import { known, shopRank, skillBox, skillOf, SKILL_ODDS, starsOf, TELL_ODDS, TELL_TRADE, type Trade, atHome, HOME_ODDS, mayBuild, SHOP_LOOKS, shopKey, shopLook, shopOwner, TRADES, WORK_LINES, dayOf, folkAct, folkDay, folkId, FOLK_ID, FOLK_MAX, HEARTS, HEARTS_IN, IDLE_DAYS, PERSON, likes, NOT_THAT, persOf, saysYes, tasteOf, TASTES, yesOdds, type FolkHome } from '../src/core/villagers';
+import { known, shopRank, skillBox, skillOf, SKILL_ODDS, starsOf, TELL_ODDS, TELL_TRADE, type Trade, atHome, HOME_ODDS, mayBuild, SHOP_LOOKS, shopKey, shopLook, shopOwner, TRADES, WORK_LINES, dayOf, folkAct, folkDay, folkId, FOLK_ID, FOLK_MAX, HEARTS, HEARTS_IN, IDLE_DAYS, PERSON, likes, NO_GIFT, giftsFor, giftsToday, noteGift, type Gifts, persOf, saysYes, tasteOf, TASTES, yesOdds, type FolkHome } from '../src/core/villagers';
 
 const now = Date.UTC(2026, 11, 24, 12), me = { pid: 'p_mayor', islander: true, admin: true, now }, guest = { pid: 'p_guest', islander: false, admin: false, now };
 const who = (n: number) => ({ id: folkId('area', 'npc' + n), name: 'Villager ' + n, app: { race: 'cat' }, s: 1 });
@@ -10,12 +10,19 @@ const who = (n: number) => ({ id: folkId('area', 'npc' + n), name: 'Villager ' +
 const good = (h: FolkHome, id: string, t: Trade) => { h.folk![id].sk = { t, r: 2, at: 3 }; };
 const home = (n = 0): FolkHome => { const h: FolkHome = { npc: {} }; for (let i = 0; i < n; i++) folkAct(h, { op: 'join', v: who(i) }, me); return h; };
 
+const ids4 = (t: string): string => { for (let i = 0; ; i++) if (tasteOf(folkId('a', 'n' + i)) === t) return folkId('a', 'n' + i); };
+
 describe('villagers', () => {
   it('might say yes at any number of hearts, likelier with each, and surely with all of them', () => { for (let h = 0; h <= HEARTS; h++) { expect(saysYes(h, () => 0)).toBe(true); expect(yesOdds(h)).toBeGreaterThan(h ? yesOdds(h - 1) : 0); if (h < HEARTS) expect(saysYes(h, () => .99)).toBe(false); } expect(saysYes(HEARTS, () => .999)).toBe(true); });
   it('loves one kind of thing, always the same one, and every kind has its fans', () => {
     const ids = Array.from({ length: 400 }, (_, i) => folkId('a', 'n' + i)), n: Record<string, number> = {}; for (const id of ids) { n[tasteOf(id)] = (n[tasteOf(id)] || 0) + 1; expect(tasteOf(id)).toBe(tasteOf(id)); if (persOf(id) === 'foodie') expect(tasteOf(id)).toBe('food'); }
-    for (const t of Object.keys(TASTES)) expect(n[t]).toBeGreaterThan(50); for (const t of NOT_THAT) expect(t).toContain('{want}');
+    for (const t of Object.keys(TASTES)) expect(n[t]).toBeGreaterThan(50); for (const t of NO_GIFT) expect(t).toContain('{want}');
     for (const t of [...Object.values(TASTES).flatMap(q => q.hint), ...TELL_TRADE]) { const n = t.split('_').length; expect(n > 1 && n % 2, t).toBe(1); } // something lit up in each, and every mark has its other half
+  });
+  it('is only offered what it loves, and each kind once a day', () => {
+    const id = ids4('fish'), all = ['sword', 'fruit', 'f:perch', 'f:trout'], p: Gifts = {}; expect(giftsFor(id, all, undefined, 5)).toEqual(['f:perch', 'f:trout']);
+    noteGift(p, 'f:perch', 5); expect(giftsFor(id, all, p, 5)).toEqual(['f:trout']); noteGift(p, 'f:trout', 5); expect(giftsFor(id, all, p, 5)).toEqual([]); expect(giftsFor(id, all, p, 6)).toEqual(['f:perch', 'f:trout']);
+    noteGift(p, 'f:trout', 6); expect(giftsToday(p, 6)).toEqual(['f:trout']); expect(giftsToday({ last: 'f:perch', day: 6 }, 6)).toEqual(['f:perch']);
   });
   it('takes anything of its kind, and nothing else', () => {
     const kinds = (k: string) => Object.keys(TASTES).filter(t => TASTES[t as keyof typeof TASTES].has(k)).join();

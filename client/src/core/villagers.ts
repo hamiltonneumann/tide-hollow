@@ -143,9 +143,15 @@ const TASTE = Object.keys(TASTES) as Taste[];
 /** What someone loves never changes, and is the same for every player. A foodie is always after food. */
 export const tasteOf = (id: string): Taste => persOf(id) === 'foodie' ? 'food' : TASTE[num('t' + id) % TASTE.length];
 export const likes = (id: string, k: string): boolean => TASTES[tasteOf(id)].has(k);
-/** What they say to something they don't care for, and to the same thing twice in a day. */
-export const NOT_THAT = ['That\'s kind, but you keep it. What I\'d really love is {want}.', 'Oh, I couldn\'t take that from you. Now, {want}, that would make my day!', 'It\'s nice, but it isn\'t really me. I\'m more for {want}.'];
-export const SAME_AGAIN = ['Another one? You\'re sweet, but surprise me with something different!', 'I\'ve already got one of those today. Something else, maybe?'];
+/** What they say when you've nothing they'd like, and when they've had one of everything you brought. */
+export const NO_GIFT = ['Nothing for me just now? What I\'d really love is {want}.', 'You know what would make my day? {want}!', 'If you ever come across {want}, think of me!'];
+export const HAD_ALL = ['You\'ve spoiled me today! Surprise me with something different, or come back tomorrow.', 'I\'ve had one of each already! Bring me something new, or try me tomorrow.'];
+/** What you gave someone today. Each villager takes as many presents as you like, but one of each kind a day (hamilton 2027-01-02). */
+export interface Gifts { last?: string; day?: number; had?: string[] }
+export const giftsToday = (p: Gifts | undefined, day: number): string[] => p?.day !== day ? [] : p.had || (p.last ? [p.last] : []);
+export function noteGift(p: Gifts, k: string, day: number): void { p.had = [...new Set([...giftsToday(p, day), k])]; p.last = k; p.day = day; }
+/** Of everything you have, what you can give them now: what they love, and haven't had from you today. */
+export const giftsFor = (id: string, all: string[], p: Gifts | undefined, day: number): string[] => { const had = giftsToday(p, day); return all.filter(k => likes(id, k) && !had.includes(k)); };
 
 /* ---------- would they move? ---------- */
 /** The chance they say yes, by hearts (hamilton 2026-12-26): anyone might, and every heart helps. Certain at the most, because by then there's nothing left to bring them before asking again. */

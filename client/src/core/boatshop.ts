@@ -1,4 +1,4 @@
-// The boats for sale at the stand on the dock (hamilton 2026-12-29): each opens at a level, and the nicer the boat, the better the fish.
+// The boats for sale at the stand on a fishing dock (hamilton 2026-12-29): each opens at a level, and the nicer the boat, the better the fish.
 // Plain data and rules, shared with the room server and the tests. How a boat sails is in area/boatkinds.ts; the shop is
 // ui/boatyard.ts. One of each kind per player: once bought it stays yours, wherever it's moored.
 export interface BoatWare { k: string; /** the level it opens at, as shown on screen */ lv: number; p: number; /** what it adds to your pole's luck when you fish from it */ luck: number; about: string }

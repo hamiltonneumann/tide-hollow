@@ -15,7 +15,7 @@ import { onDock, onRamp, shapeF, isSwim } from '../world/terrain';
 import { decorRoom, mailbox } from '../world/rooms';
 import { roomPlace } from '../town/village';
 import { atHome, outSince } from '../core/villagers';
-import { shopping, spin, walkFor, whereAt, work } from '../town/errands';
+import { shopping, spar, spin, walkFor, whereAt, work } from '../town/errands';
 import { chat, dateOf, partWays } from '../town/chums';
 import { NET } from '../net/room';
 import { scene, cam } from '../render/scene';
@@ -121,7 +121,7 @@ export function updateThomas(dt: number){const th=game.thomas;if(!th)return;if(g
  else if(th.talk>0){th.talk-=dt;if((th.pages&&th.pages.length)||th.sticky)th.talk=Math.max(th.talk,1.2);/* tutorials and missions wait for you: action or walking away ends them */th.yaw=turnTo(th.yaw,th.talkYaw,dt*8);if(th.talk<=0)$('#bubble').classList.add('hide')}
  else if(th.listen!>0){th.listen!-=dt;const q=th.listenTo;if(q&&q.pos)th.yaw=turnTo(th.yaw,Math.atan2(q.pos.x-th.pos.x,q.pos.z-th.pos.z),dt*6)}/* stops and looks at whoever is talking to him */
  else if(photog(th)){const q=photog(th),lx=q===game.me?cam.position.x:q!.pos.x,lz=q===game.me?cam.position.z:q!.pos.z;th.yaw=turnTo(th.yaw,Math.atan2(lx-th.pos.x,lz-th.pos.z),dt*6)}// stops and looks into the lens
- else if(!needed&&s.act&&Math.hypot(s.x-th.pos.x,s.z-th.pos.z)<.7){held=false;const e=s.act;if(e.k==='shop')out=shopping(him,s,far_);else if(e.k!=='boat'||s.t<s.rest-9)work(him,e.k==='garden'?e.k:'fish',e.face,dt,far_)}/* gardening, fishing, or in a shop */
+ else if(!needed&&s.act&&Math.hypot(s.x-th.pos.x,s.z-th.pos.z)<.7){held=false;const e=s.act;if(e.k==='shop')out=shopping(him,s,far_);else if(e.k==='spar')spar(him,e,s,dt,far_);else if(e.k!=='boat'||s.t<s.rest-9)work(him,e.k==='garden'?e.k:'fish',e.face,dt,far_)}/* gardening, fishing, or in a shop */
  else if(!needed&&(date=dateOf('thomas',now,th.pos))){const dx=date.x-th.pos.x,dz=date.z-th.pos.z,d=Math.hypot(dx,dz);if(d>.3&&!th.c.emote){catStep(th,date.x,date.z,2.4,dt);th.yaw=turnTo(th.yaw,Math.atan2(dx,dz),dt*8);moving=true;spd=.6}else{th.yaw=turnTo(th.yaw,date.yaw,dt*7);chat(him,date,now,far_)}}/* a friend to say hello to */
  else if(nearTh(th)){const q=th.nearQ;th.yaw=turnTo(th.yaw,Math.atan2(q.pos.x-th.pos.x,q.pos.z-th.pos.z),dt*6)}/* someone came close: he stops and looks at them until they leave */
  else{held=false;const dx=s.x-th.pos.x,dz=s.z-th.pos.z,d=Math.hypot(dx,dz);
