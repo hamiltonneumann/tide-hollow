@@ -18,7 +18,7 @@ import type { Kit } from './types';
 /** What belongs to an island: how your house there is furnished, who lives there or is on the way, the ghost holding what you dropped on it, and the permits you had out. */
 export const ISLE = ['home', 'shelter', 'lost', 'guests', 'folkIds', 'vilFor', 'shopFor', 'shopV', 'homeV', 'papers'] as const satisfies readonly (keyof Kit)[];
 /** What you carry on as it was on the best of your islands. The rest is added up or put together. */
-const MINE = ['inv', 'pack', 'packInv', 'petBag', 'thomasQ', 'gotSword', 'cls', 'fruit', 'up', 'rune', 'shot', 'wear'] as const satisfies readonly (keyof Kit)[];
+const MINE = ['inv', 'pack', 'packInv', 'petBag', 'thomasQ', 'gotSword', 'cls', 'fruit', 'up', 'rune', 'shot', 'bundles', 'tools', 'wear'] as const satisfies readonly (keyof Kit)[];
 /** Things to build with. They never leave their island. */
 export const staysHere = (k: unknown): k is string => isPermit(k) || k === 'townhall' || k === 'dock';
 export const isleOf = (p: Kit): Kit => { const out: Record<string, unknown> = {}; for (const n of ISLE) out[n] = p[n] === undefined ? null : JSON.parse(JSON.stringify(p[n])); return out as Kit; };
@@ -51,7 +51,7 @@ function unpackKit(p: Kit): Stored[] {
   const all = [...(p.inv || []), ...(p.packInv || [])], out: Stored[] = []; let up = p.up, rune = p.rune, wear = p.wear, shot = tidyShot(p.shot);
   for (const [i, k] of all.entries()) {
     if (!k || staysHere(k) || k === FREE) continue; if (k === 'fruit') { if (p.fruit) out.push({ k, n: p.fruit }); continue; }
-    if (k === ARROWS) { out.push({ k, ...(shot ? { u: shot } : {}) }); shot = 0; continue; } if (!wears(k)) { out.push({ k }); continue; }
+    if (k === ARROWS) { out.push({ k, ...((p.bundles || 0) > 1 ? { n: p.bundles } : {}), ...(shot ? { u: shot } : {}) }); shot = 0; continue; } if (!wears(k)) { out.push({ k }); continue; }
     const left = all.slice(i).filter(q => q === k).length, w = takeOut(wear, k, left, 0), first = all.indexOf(k) === i ? 0 : 1, u = upOut(up, k, first), r = runeOut(rune, k, first); wear = w.wear; up = u.up; rune = r.m;
     out.push({ k, ...(w.used ? { u: w.used } : {}), ...(u.lv ? { lv: u.lv } : {}), ...(r.r ? { rn: r.r } : {}) });
   }

@@ -22,14 +22,14 @@ test('you keep everything on a friend\'s island, and bring home what you earn th
   await B.page.reload(); await expect(B.page.locator('#bIsles')).toBeVisible({ timeout: 150_000 });
   await B.page.click('#bIsles'); await B.page.click('#cJoin'); await B.page.fill('#iCode', there); await B.page.click('#bGo'); await arrive(B.page);
   // the friend's island: all of it, but not the permit
-  const b = await mine(B.page); expect(b).toMatchObject({ lv: 12, coins: 540, up: { katana: 2 }, pal: true }); expect(b.inv.sort()).toEqual(['camera', 'katana', 'map']);
+  const b = await mine(B.page); expect(b).toMatchObject({ lv: 12, coins: 540, up: { katana: 2 }, pal: true }); expect(b.inv.sort()).toEqual(['katana']); expect(await D(B.page, (D) => D.game.P.tools)).toEqual(['camera', 'map']);
   expect(await D(B.page, (D) => D.game.P.chest.filter(Boolean).map((s: any) => s.k).join())).toBe('cutlass');
   await expect(B.page.locator('#hud .pb.me')).toContainText('Lv 11'); await expect.poll(() => D(A.page, (D) => D.game.party.find((p: any) => !p.you)?.level)).toBe(12);
   await B.page.waitForTimeout(3000); await B.page.screenshot({ path: 'test-results/profile-visiting.png' }); await A.page.screenshot({ path: 'test-results/profile-host.png' });
   // earned there, and home again: it's all there, and so is the permit
   await D(B.page, (D) => { D.gainCoins(60); D.game.P.inv[D.game.P.inv.indexOf(null)] = 'spade'; D.game.P.ward.hat.push('crown'); }); await leave(B.page);
   await B.page.click('#bIsles'); await B.page.locator(`#recent [data-code="${home}"]`).click(); await expect(B.page.locator('#hud')).toBeVisible({ timeout: 150_000 });
-  const h = await mine(B.page); expect([h.lv, h.coins]).toEqual([12, 600]); expect(h.inv.sort()).toEqual(['camera', 'katana', 'map', 'pbuild', 'spade']); expect(await D(B.page, (D) => D.game.P.ward.hat.includes('crown'))).toBe(true);
+  const h = await mine(B.page); expect([h.lv, h.coins]).toEqual([12, 600]); expect(h.inv.sort()).toEqual(['katana', 'pbuild', 'spade']); expect(await D(B.page, (D) => D.game.P.ward.hat.includes('crown'))).toBe(true);
   await B.page.waitForTimeout(1500); await B.page.screenshot({ path: 'test-results/profile-home.png' });
   expect(A.errors).toEqual([]); expect(B.errors).toEqual([]);
 });

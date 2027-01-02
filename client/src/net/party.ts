@@ -9,7 +9,6 @@ import { toast } from '../entities/critters';
 import { randomApp } from '../entities/appearance';
 import { buildChar, startAct, setHeld, animChar } from '../entities/character';
 import { dockW, DOCK_L, isSwim, near, groundY } from '../world/terrain';
-import { scene } from '../render/scene';
 import { dropName, removeDrop } from '../ui/inventory';
 import { hallBot } from '../town/meeting';
 import { baseY, resolve } from '../entities/player';
@@ -21,6 +20,10 @@ import { DB } from '../save/db';
 import { spawnPt, polar, walkable } from '../world/grid';
 import type { Member } from '../core/types';
 import { dropChar, slimChar } from '../entities/slim';
+import { AREA } from '../area/state';
+import { outOfSight } from '../core/afar';
+import { view } from '../camera/view';
+import { cam, scene } from '../render/scene';
 
 /* ---------- party / multiplayer stub ---------- */
 game.island=null;
@@ -60,13 +63,13 @@ export function removeBot(id: string){const i=game.party.findIndex(p=>p.id===id)
 export function botGrab(b: Member,d: any){if(!game.drops.includes(d))return;b.c.act=null;startAct(b.c,'whack',()=>{});removeDrop(d.id);if(d.k!=='map'&&d.k!=='coins')setHeld(b.c,d.k);toast(b.name+' picked up '+(d.mine?'your ':'the ')+dropName(d))}
 export function updateBots(dt: number){for(const b of game.bots){let moving=false;
  if(game.hall&&game.hall.phase==='meet'&&hallBot(b,dt))continue;/* everyone at the meeting sits, on every screen */
- if(b.net){const age=Math.min(.35,(performance.now()-b.t0)/1000),px=b.tx+b.vx*age,pz=b.tz+b.vz*age;// predict ahead from last velocity
+ if(b.net){b.far=AREA.on&&game.mode==='play'&&!view.film&&!b.inside&&outOfSight(Math.hypot(b.pos.x-cam.position.x,b.pos.z-cam.position.z),!!b.far);b.c.rig.visible=!b.far;/* off on their own in a big area: where they are is enough */const age=Math.min(.35,(performance.now()-b.t0)/1000),px=b.tx+b.vx*age,pz=b.tz+b.vz*age;// predict ahead from last velocity
   const dx=px-b.pos.x,dz=pz-b.pos.z,d=Math.hypot(dx,dz);if(d>6){b.pos.x=px;b.pos.z=pz}else{const k=Math.min(1,dt*14);b.pos.x+=dx*k;b.pos.z+=dz*k}
   moving=(b.vx||b.vz)&&d>.01||d>.08;let dy=b.tyaw-b.c.g.rotation.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));b.c.g.rotation.y+=dy*Math.min(1,dt*12);
   if(b.jy>0||b.vy>0){b.vy-=26*dt;b.jy=Math.max(0,b.jy+b.vy*dt);if(b.jy===0){b.vy=0;b.c.air=-1}}
   if(moving&&b.c.emote&&b.c.emote.k!=='wave')b.c.emote=null;
   if(rideBot(b,dt))continue;
-  b.c.swim=isSwim(b.pos.x,b.pos.z)&&!(b.jy>0)&&!b.up;b.c.swimMove=moving;b.pos.y=baseY(b,dt)+(b.jy||0);b.c.g.position.copy(b.pos);b.c.runner=true;animChar(b.c,dt,moving&&!(b.jy>0));continue}
+  b.c.swim=isSwim(b.pos.x,b.pos.z)&&!(b.jy>0)&&!b.up;b.c.swimMove=moving;b.pos.y=baseY(b,dt)+(b.jy||0);b.c.g.position.copy(b.pos);b.c.runner=true;if(!b.far)animChar(b.c,dt,moving&&!(b.jy>0));continue}
  if(!b.tgt&&game.drops.length&&performance.now()>(b.lookT||0)){b.lookT=performance.now()+2000+Math.random()*3000;const d=game.drops.find((q)=>performance.now()-q.born>5000&&!game.bots.some(o=>o.tgt&&o.tgt.drop===q));if(d)b.tgt={x:d.x,z:d.z,drop:d}}
  if(!b.tgt){b.wait-=dt;if(b.wait<=0){let x,z,k=0;do{const a=Math.random()*6.28,d=Math.random()*30;[x,z]=polar(d,a);k++}while((near(x,z,game.colliders,.8)||!walkable(x,z))&&k<20);b.tgt={x,z}}}
  else{const dx=b.tgt.x-b.pos.x,dz=b.tgt.z-b.pos.z,d=Math.hypot(dx,dz);if(d<.4){if(b.tgt.drop)botGrab(b,b.tgt.drop);b.tgt=null;b.wait=1+Math.random()*3}else{const sp=3.2*dt;let nx=b.pos.x+dx/d*sp,nz=b.pos.z+dz/d*sp;[nx,nz]=resolve(nx,nz,.45);

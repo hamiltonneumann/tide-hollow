@@ -16,6 +16,7 @@ import { classOf } from '../core/classes';
 import { game } from '../core/state';
 import type { Profile } from '../core/types';
 import { endTest, oneKit } from '../core/onekit';
+import { tidyCarry } from '../core/tools';
 import { ROOM } from '../world/terrain';
 import { store } from './store';
 import { uid } from '../core/util';
@@ -37,7 +38,7 @@ game.P=store.get('th_player',null as unknown as Profile);
    nothing further down can bring old progress back. The server has the same number (EPOCH in server/src/lib.js): raise both together */
 export const WORLD_EPOCH=3;
 if((store.get('th_world',1) as number)!==WORLD_EPOCH){const was=game.P,set=was&&was.set,isles=store.get('th_islands',null);
- for(const k of['th_sess','th_islands','th_town','th_towns','th_late','th_log','th_face','th_flag','th_kits_old'])store.drop(k);
+ for(const k of['th_sess','th_islands','th_town','th_towns','th_late','th_log','th_face','th_flag','th_kits_old','th_cloud','th_aside'])store.drop(k);
  game.P={id:uid(),username:'',app:randomApp(),level:1,xp:0,visited:{},created:Date.now(),invV:4,...(set?{set}:{})} as Profile;store.set('th_player',game.P);
  if(was&&was.app)store.trySet('th_before',{epoch:WORLD_EPOCH,player:was,islands:isles});/* set aside, never read by the game: only there so a fresh start can be taken back. What it replaces is already gone, so there's room for it */
  store.set('th_world',WORLD_EPOCH)}
@@ -73,7 +74,7 @@ let moved=0;
 /** Says, once, that things from other islands went into the chest. */
 export function toldMoved(say: (n: number)=>void){if(moved)say(moved);moved=0}
 if(!game.P.oneKit){if(game.P.kitCode||Object.keys(game.P.kits||{}).length){store.trySet('th_kits_old',game.P);const{extra,...all}=oneKit(game.P);moved=extra;Object.assign(game.P,all);while(game.P.inv.length<INV_ALL)game.P.inv.push(null);game.P.inv=game.P.inv.slice(0,INV_ALL).map(k=>k&&isItem(k)?k:null);game.P.chest=tidyChest(game.P.chest,isItem)}game.P.oneKit=true;store.set('th_player',game.P)}
-endTest(game.P,INV_ALL);
+endTest(game.P,INV_ALL);tidyCarry(game.P);store.set('th_player',game.P);
 if(game.P.app)game.P.app.pack=game.P.pack||null;
 game.P.eq=null;
 /* settings (moved here from the passport so they exist before any module reads them) */

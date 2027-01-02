@@ -325,7 +325,7 @@ export function wildTick(dt: number): void {
     if (q) q.p = p; else { const a = makeAnimal(p.k, p.c); scene.add(a.g); q = { p, key: keyOf(p), a, s: speciesOf(p.k)!, pos: new THREE.Vector3(o.x, -99, o.z), yaw, still: 0, on: false, ox: 0, oz: 0, rest: 0, by: false }; q.pos.set(o.x - Math.sin(yaw) * 1.1, o.y, o.z - Math.cos(yaw) * 1.1); pals.set(id, q); } follow(q, o, yaw, aboard, id === myKey(), { pos: o, yaw, em: c.emote?.k || '', lie: !!sit?.lie, swim: !!c.swim, treat }, dt);
   };
   if (faintClock(dt)) lost(); const p = myPet(); if (p && !(game.P.app as any).pet) show(); if (!game.hall) one(myKey(), p, me.pos, me.yaw, petAboard(''), me.c, me.sit, game.P.eq === 'fruit');
-  for (const b of game.bots as any[]) if (b.net && b.pos && b.app?.pet && b.c.g.visible && !game.hall) one(b.id, tidyPet(b.app.pet), b.pos, b.c.g.rotation.y, b.inside ? null : petAboard(b.id), b.c, b.sit);
+  for (const b of game.bots as any[]) if (b.net && b.pos && b.app?.pet && b.c.g.visible && !b.far && !game.hall) one(b.id, tidyPet(b.app.pet), b.pos, b.c.g.rotation.y, b.inside ? null : petAboard(b.id), b.c, b.sit);
   for (const [id, q] of pals) if (!here.has(id)) { dropAnimal(q.a); pals.delete(id); }
 }
 /** For the tests: who's about, and who's with whom. */

@@ -180,7 +180,7 @@ textarea{font:inherit;font-size:18px;font-weight:700;color:var(--ink);background
 .menu .btn small{font-weight:700;opacity:.85;font-size:14px}
 .code{font-size:clamp(30px,calc(var(--gw)*.06),44px);font-weight:800;letter-spacing:.06em;text-align:center;background:#fff;border:3px dashed var(--ink);border-radius:16px;padding:4px;margin:6px 0 10px}
 .invite{background:#fff;border:3px solid var(--ink);border-radius:14px;padding:10px 12px;font-weight:600;margin-bottom:10px;user-select:text;-webkit-user-select:text}
-.row2{display:flex;gap:10px;flex-wrap:wrap}.row2 .btn{flex:1}
+.clash{display:flex;gap:10px}.clash>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:8px 10px}.clash p{margin:0;font-weight:700;line-height:1.3}.clash p span{display:block}.clash .btn{margin-top:auto}.row2{display:flex;gap:10px;flex-wrap:wrap}.row2 .btn{flex:1}
 .log{font-size:13px;background:#fff;border:3px solid var(--ink);border-radius:14px;padding:8px 10px;max-height:calc(var(--gh)*.4);overflow:auto;font-weight:600}
 .log div{padding:3px 0;border-bottom:1px dashed #e2d3bb;overflow-wrap:anywhere}
 .log b{color:var(--teal)}
@@ -572,6 +572,7 @@ html.catching :is(#hud,#clock,#bChat,#bBag,#eqChip,#bJump,#markArrow,#bag){opaci
 /* the mark of a rune on a weapon's picture */:where(:has(>.rnB)){position:relative}.rnB.rnB.rnB{position:absolute;left:2px;top:2px;z-index:1;width:17px;height:17px;margin:0;padding:0;border-radius:50%;border:1.5px solid #fff;background:var(--rc);box-shadow:0 1px 2px #3a234266;pointer-events:none;display:block}.rnB svg{display:block;width:100%!important;height:100%!important;margin:0!important;filter:none!important}#mShop i.rnB.rnB,.modal i.rnB.rnB{background:var(--rc)}#ckWn .rnB.rnB.rnB{position:static;display:inline-block;vertical-align:-4px;margin-left:5px}
 #bag .wbar{position:absolute;left:4px;right:4px;bottom:3px;height:5px;border-radius:3px;border:1.5px solid var(--ink);background:linear-gradient(90deg,var(--c) var(--w),#fff 0)}#bag .wbr{position:absolute;inset:3px;pointer-events:none;background:linear-gradient(45deg,transparent 45%,#ff3b3b 45% 55%,transparent 55%),linear-gradient(-45deg,transparent 45%,#ff3b3b 45% 55%,transparent 55%);opacity:.85}
 .atag.favor{padding:0 11px;background:#ffc93c;font-size:21px;line-height:1.35}.atag.favor.go{background:#6bd968}#visitBar{position:absolute;left:50%;bottom:max(14px,var(--sb));transform:translateX(-50%);z-index:5;display:flex;align-items:baseline;gap:10px;padding:5px 14px;width:max-content;max-width:calc(var(--gw) - 24px);white-space:nowrap;pointer-events:none}#visitBar b{font-size:16px}#visitBar i{font-style:normal;font-weight:800;font-variant-numeric:tabular-nums}#visitBar span{font-size:14px;font-weight:600}#sailBar:not(.hide)~#visitBar,html:is(.talking,.vilopen,.bagopen,.film,.catching,.decorating,.duel) #visitBar{display:none}#mContest .card{width:min(560px,100%)}
+.atag.down{background:#ff5d6c;color:#fff}#downCard{position:fixed;left:50%;bottom:max(22px,var(--sb));transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:12px;padding:9px 14px;width:max-content;max-width:min(520px,calc(var(--gw) - 24px))}#downCard.hide{display:none}#downCard strong{display:block;font-size:17px}#downCard span{display:block;font-size:13px;font-weight:600;line-height:1.25}#downCard .btn{flex:none;font-size:14px}#downRing{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;border:2.5px solid var(--ink);background:conic-gradient(#ff5d6c var(--p,100%),#fff 0)}#downRing b{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--cream);font-size:16px;font-variant-numeric:tabular-nums}
 .atag.shut{background:#3a2342;color:#fff}
 #mBank .card{width:min(820px,96%);max-width:none}#mBank .muted{margin:0 0 8px}.bklist{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));grid-auto-rows:max-content;gap:8px;overflow-y:auto;touch-action:pan-y;padding:4px 4px 6px;min-height:0}.bkrow{display:flex;align-items:center;gap:10px;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:7px 9px 7px 12px;min-height:72px;box-sizing:border-box}.bkt{flex:1;min-width:0;display:grid;gap:4px;font-weight:700;line-height:1.15}.bkh{display:grid;gap:2px;font-size:14.5px}.bkn{display:flex;align-items:baseline;justify-content:space-between;gap:8px;white-space:nowrap}.bkn b{font-size:18px;line-height:1.1}.bkt small{font-size:12.5px;font-weight:600;opacity:.75}
 .bkbar{height:8px;border:2px solid var(--ink);border-radius:9px;overflow:hidden;background:#efe6d6}.bkbar i{display:block;height:100%;background:var(--sun,#ffc93c)}
@@ -684,6 +685,7 @@ html.short .modal .card#rwCard{gap:9px;padding:10px 14px 12px}@media (max-width:
   <div id="tcard" class="card hide">
     <div id="tMe" class="hide">
       <div class="acct"><h3>Hi, <span id="acctName"></span>! <small class="muted" id="gid"></small></h3><button class="link" data-back>Close</button></div>
+      <p class="muted" id="cloudSay" style="margin:4px 0 0"></p>
       <button class="btn sun" id="bMeSet" type="button"><i class="cic" data-pic="settings" aria-hidden="true"></i>Settings</button>
       <button class="btn ghost" id="bOut" type="button">Sign out</button>
     </div>
@@ -731,6 +733,8 @@ html.short .modal .card#rwCard{gap:9px;padding:10px 14px 12px}@media (max-width:
 </div>
 
 
+<div id="mClash" class="modal keep hide"><div class="card"><h2>Which progress do you want?</h2><p class="muted" style="margin:0 0 10px">You've played on this device and on another one. The one you don't pick is set aside, not deleted.</p>
+  <div class="clash"><div><b>On this device</b><p id="clHere"></p><small class="muted">What you have right now</small><button class="btn alt" id="clKeep" type="button">Keep this one</button></div><div><b>Online</b><p id="clThere"></p><small class="muted" id="clWhen"></small><button class="btn" id="clTake" type="button">Use this one</button></div></div><p class="err" id="clErr"></p></div></div>
 <div id="mDel" class="modal hide"><div class="card"><button class="x" data-close aria-label="Close">×</button><h2 id="dTitle">Delete island?</h2>
   <div id="dWarn" class="dwarn"><b>This can't be undone.</b> <span id="dWarnName"></span> will be deleted for everyone: every house, and everything built or left there, goes with it. Anyone on the island right now is sent home, and nobody can visit it again, even with the code.</div>
   <p class="muted" id="dTxt" style="margin:6px 0 0"></p><p class="err" id="dErr"></p><div id="dBusy" class="hide" role="status"><span></span><i></i></div>
