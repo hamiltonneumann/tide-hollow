@@ -649,15 +649,15 @@ export class Island extends DurableObject {
         this.others(ws, { t: 'ground', x, z, g });
         break;
       }
-      case 'tree': { // islanders plant a tree or palm, or clear one (seed trees are remembered by their cell)
+      case 'tree': { // islanders plant a tree or palm or place a rock, or clear one (the island's own are remembered by their cell)
         const cv = await this.loadCivic(), x = Math.round(+m.x), z = Math.round(+m.z), T = cv.trees;
         if (!['mayor', 'co_mayor', 'islander'].includes(this.roleOf(p.id)) || !Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 47 || Math.abs(z) > 47) return;
-        const i = T.add.findIndex(a => a[0] === x && a[1] === z), k = x + ',' + z;
-        if (m.op === 'add') { if (i >= 0 || T.add.length >= 400) return; T.add.push([x, z, m.k === 'palm' ? 'palm' : 'tree', rotOf(m.rot)]); putDown(cv.spare, m.k === 'palm' ? 'palm' : 'tree'); }
+        const i = T.add.findIndex(a => a[0] === x && a[1] === z), k = x + ',' + z, kind = ['palm', 'rock'].includes(m.k) ? m.k : 'tree';
+        if (m.op === 'add') { if (i >= 0 || T.add.length >= 400) return; T.add.push([x, z, kind, rotOf(m.rot)]); putDown(cv.spare, kind); }
         else if (i >= 0) takeUp(cv.spare, T.add.splice(i, 1)[0][2]);
         else { if (T.rm.includes(k) || T.rm.length >= 2000) return; T.rm.push(k); }
         this.saveCivicSoon();
-        this.others(ws, { t: 'tree', op: m.op === 'add' ? 'add' : 'remove', x, z, k: m.k === 'palm' ? 'palm' : 'tree', rot: rotOf(m.rot) });
+        this.others(ws, { t: 'tree', op: m.op === 'add' ? 'add' : 'remove', x, z, k: kind, rot: rotOf(m.rot) });
         break;
       }
       case 'flag': { // the island's flag, painted in the town hall: any islander can paint a new one, and it flies for everybody

@@ -9,8 +9,10 @@ export function solidsNear(x: number, z: number): any[] {
   if (rocks.length && game.island && !game.indoor) { const r = rocks.filter(o => Math.abs(o.x - x) < 3 && Math.abs(o.z - z) < 3); if (r.length) return [...solids(x, z), ...r]; }
   return solids(x, z);
 }
-/** Rocks that lie about on an island (flora/paint.ts). They're only in the way of feet: building, planting or painting there clears them. */
-export const rocks: { x: number; z: number; r: number }[] = [];
+/** Rocks that lie about on an island (flora/paint.ts). They're only in the way of feet: building, planting or painting there clears them. put: somebody placed it with the building permit. */
+export const rocks: { x: number; z: number; r: number; put?: boolean }[] = [];
+/** The island's own rock on a square, or reaching well into it: they're wider than a square. */
+export const rockOn = (x: number, z: number) => rocks.find(o => !o.put && Math.floor(o.x) === x && Math.floor(o.z) === z) || rocks.find(o => !o.put && Math.hypot(o.x - x - .5, o.z - z - .5) < o.r + .2);
 /** Where each of them was filed, to tell what has moved since. */
 let filed: { c: any; x: number; z: number; r: number; in: any[][] }[] = [];
 const reach = (c: any): number => Math.max(c.r || 0, c.crown || 1.7) + 1.8;

@@ -118,7 +118,17 @@ export function groundChanged(b: Block[]): void { list = b; stale = true; }
 /** Each frame: flowers follow you a few metres at a time, and rocks make way for whatever is put on their spot. */
 export function groundTick(at: THREE.Vector3): void {
   if (!PAINT || !stale && Math.hypot(at.x - seen.x, at.z - seen.z) < 5) return; const moved = stale; stale = false; seen.copy(at); growFlowers(at); if (!moved) return;
-  solidRocks.length = 0; if (!AREA.on) for (const o of stones) { o.m.visible = lawnAt(o.x, o.z) > .95 && !blocked(list, o.x, o.z, o.r + .15) && !game.treeEd.rm.includes(Math.floor(o.x) + ',' + Math.floor(o.z)); if (o.m.visible) { o.m.position.y = landY(o.x, o.z) + o.r * .16; solidRocks.push({ x: o.x, z: o.z, r: o.r * .85 }); } }
+  solidRocks.length = 0; if (AREA.on || !rockG) return; const put = new Map(game.treeEd.add.filter(a => a[2] === 'rock').map(a => [a[0] + ',' + a[1], a]));
+  for (const o of stones) { const k = Math.floor(o.x) + ',' + Math.floor(o.z); o.m.visible = lawnAt(o.x, o.z) > .95 && !blocked(list, o.x, o.z, o.r + .15) && !put.has(k) && !game.treeEd.rm.includes(k); if (o.m.visible) { o.m.position.y = landY(o.x, o.z) + o.r * .16; solidRocks.push({ x: o.x, z: o.z, r: o.r * .85 }); } }
+  // the ones somebody placed (world/permits.ts): on any dry ground, until something is built over them
+  for (const [k, m] of placed) if (!put.has(k)) { rockG.remove(m); placed.delete(k); }
+  for (const [k, [x, z, , rot]] of put) { let m = placed.get(k); if (!m) { m = rockFor(x, z); placed.set(k, m); rockG.add(m); } const px = x + .5, pz = z + .5, r = m.userData.r; m.rotation.y = rot || 0; m.position.set(px, landY(px, pz) + r * .16, pz); m.visible = !blocked(list, px, pz, .05); if (m.visible) solidRocks.push({ x: px, z: pz, r: r * .85, put: true }); }
+}
+const placed = new Map<string, THREE.Mesh>();
+/** The rock that goes on a square. Its shape and size come from the square, so everyone sees the same one. */
+export function rockFor(x: number, z: number): THREE.Mesh {
+  const r = mulberry((x * 73856093) ^ (z * 19349663) ^ 0x70c4), i = Math.floor(r() * 3), s = .42 + r() * .2, m = new THREE.Mesh(rockGeos[i] || (rockGeos[i] = rockGeo(40 + i)), rockMat = rockMat || new THREE.MeshLambertMaterial({ vertexColors: true }));
+  m.scale.set(s * (1 + r() * .25), s * (.8 + r() * .5), s); m.castShadow = m.receiveShadow = true; m.userData.r = s; return m;
 }
 function rockGeo(seed: number): THREE.BufferGeometry {
   const g = new THREE.IcosahedronGeometry(1, 5), p = g.attributes.position, col: number[] = [], A = lin(0xa89c92), B = lin(0x71655f), M1 = lin(0x6aa53a), M2 = lin(0x3f7a35), v = new V3(), r = mulberry(seed), cuts = Array.from({ length: 9 }, () => ({ n: new V3(r() - .5, r() * .5 - .05, r() - .5).normalize(), d: .62 + r() * .2 }));
@@ -130,7 +140,7 @@ function rockGeo(seed: number): THREE.BufferGeometry {
 }
 /** A new island: its mossy rocks come from its code. Areas have the rocks their maker placed. */
 export function paintGround(seed: number): void {
-  if (!PAINT) return; stale = true; list = []; if (rockG) stage.scene.remove(rockG); rockG = null; stones = []; solidRocks.length = 0; if (AREA.on) return;
+  if (!PAINT) return; stale = true; list = []; if (rockG) stage.scene.remove(rockG); rockG = null; stones = []; placed.clear(); solidRocks.length = 0; if (AREA.on) return;
   rockG = new THREE.Group(); const r = mulberry(seed ^ 0x9a17), mat = rockMat = rockMat || new THREE.MeshLambertMaterial({ vertexColors: true });
   for (let i = 0; i < 13; i++) { const a = r() * 6.283, d = (5 + Math.sqrt(r()) * 20) * shapeF(a), x = Math.cos(a) * d, z = Math.sin(a) * d, s = .4 + r() * r() * .75, m = new THREE.Mesh(rockGeos[i % 3] || (rockGeos[i % 3] = rockGeo(40 + i % 3)), mat);
     m.position.set(x, 0, z); m.rotation.y = r() * 6; m.scale.set(s * (1 + r() * .35), s * (.8 + r() * .5), s); m.castShadow = m.receiveShadow = true; m.visible = false; rockG.add(m); stones.push({ m, x, z, r: s }); }

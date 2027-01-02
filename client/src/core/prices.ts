@@ -6,7 +6,7 @@ import { shopOwner, shopTrade, type FolkHome } from './villagers';
 export const FREEBIES = ['townhall', 'dock', 'house', 'npchome'];
 export const PRICES: Record<string, number> = {
   /* the building permit, for each square, plant or piece. Digging up is free */
-  path: 1, grass: 1, sand: 1, cobble: 2, water: 2, fence: 2, tree: 5, palm: 5, lamp: 20,
+  path: 1, grass: 1, sand: 1, cobble: 2, water: 2, fence: 2, tree: 5, palm: 5, rock: 5, lamp: 20,
   /* the construction permit: decorations */
   flag: 15, dummy: 30, flagpole: 40, bridge: 120, fishdock: 150, fountain: 200, statue: 500,
   /* and buildings: the later one unlocks, the more it costs */
