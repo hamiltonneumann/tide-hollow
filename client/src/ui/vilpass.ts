@@ -20,7 +20,7 @@ export function openVilPass(v: Villager): void {
   if (c) dropChar(c); c = buildChar(v.app, v.name); size = v.s || 1; c.g.scale.setScalar(size); PS.scene.add(c.g); PS.yaw = -.35; PS.drag = null;
   at('vpName').textContent = v.name; at('vpPers').textContent = person(v.pers).n; at('vpHearts').replaceChildren(hearts(v.h));
   at('vpSkill').innerHTML = skillBox(mySkill(v), v) || 'Still a secret'; at('vpJob').textContent = v.job ? JOB_NAME[v.job] : 'None yet';
-  at('vpHome').textContent = (game.civic.npc || {})[v.id] ? 'Has a house' : 'Needs a house'; at('vpGift').textContent = v.given === dayOf(Date.now()) ? 'Given' : 'Not yet';
+  at('vpHome').textContent = v.go ? 'Packing to leave' : (game.civic.npc || {})[v.id] ? 'Has a house' : 'Needs a house'; at('vpGift').textContent = v.given === dayOf(Date.now()) ? 'Given' : 'Not yet';
   setBg(at('vpPhoto'), folkBg(v.id)); at('vpPhoto').prepend(PS.r.domElement); w = 0; openModal('mVilPass');
 }
 /** Each frame it's open. */
