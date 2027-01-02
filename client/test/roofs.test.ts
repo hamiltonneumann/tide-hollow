@@ -17,6 +17,7 @@ vi.mock('../src/world/terrain', () => ({ ROOM: { x: 0, z: 0 } }));
 const { catalogue } = await import('../src/area/props');
 const { bankMesh } = await import('../src/world/bank');
 const { shelterMesh } = await import('../src/world/shelter');
+const { museumMesh } = await import('../src/world/museum');
 const { styledHouse } = await import('../src/world/housestyles');
 
 /** Looks at a building from the back and both sides, level and from below, up one line after another. Where the look goes far past the wall
@@ -44,6 +45,6 @@ it('sees a gap under a roof when there is one', () => {
 for (const k of ['dojo', 'dockhut', 'saloon', 'sheriff', 'store']) it(`${k}: its roof rests on its walls`, () => expect(holes(made(k))).toEqual([]));
 it('pagoda: every storey rests on the roof under it', () => expect(holes(made('pagoda'), 5.2)).toEqual([]));
 it('baitshop: its roof rests on its walls', () => expect(holes(made('baitshop'), 3.45, [-.9, -.45, .15])).toEqual([])); // open at the front
-for (const [n, f] of [['bank', bankMesh], ['shelter', shelterMesh]] as const) it(`${n}: its roof rests on its walls`, () => expect(holes(f())).toEqual([]));
+for (const [n, f] of [['bank', bankMesh], ['shelter', shelterMesh], ['museum', museumMesh]] as const) it(`${n}: its roof rests on its walls`, () => expect(holes(f())).toEqual([]));
 for (const v of ['cosy', 'samurai', 'castle', 'cowboy', 'pirate', 'fishing']) it(`the shops built the ${v} way: their roofs rest on their walls`, () => { for (const k of ['shop_smith', 'shop_cook', 'shop_goods', 'shop_heal', 'shop_merc']) expect(holes(made(k, v)), k).toEqual([]); });
 for (const [k, upTo] of [['cabin', 2.9], ['timber', 3.4], ['aframe', 3.6], ['mushroom', 3.4], ['tower', 3.6], ['tea', 3.2], ['boat', 3.2]] as const) it(`${k} house: its roof rests on its walls`, () => expect(holes(styledHouse(k, '#ff7a6b', '#fff1d0'), upTo)).toEqual([]));

@@ -3,6 +3,7 @@ import { RACING } from '../core/races';
 import { atCounter } from '../world/bank';
 import { chestNear, openChest } from '../ui/chest';
 import { shelterSpot } from '../world/shelter';
+import { museumTarget } from '../ui/museum';
 import { penStay, shelterAct, shelterLabel } from '../ui/shelter';
 import { isPublic, npcInfo } from '../town/roles';
 import { atHallDoor } from '../world/townhall';
@@ -158,6 +159,7 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
  if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me!.pos.x-(HALLR.x+HALL_DESK.x),game.me!.pos.z-(HALLR.z+HALL_DESK.z+1.2))<1.9){target={desk:true,nohit:true};act.textContent=k+'permit desk';act.classList.remove('hide');return}
  if(atCounter()&&!game.me!.sit){target={bank:true,nohit:true};act.textContent=k+'look for the banker';/* nobody's behind the counter, or keeperNear had them: no records without one (hamilton 2026-12-28) */act.classList.remove('hide');return}
  if(!game.me!.sit){const n=shelterSpot(),t=n===null?'':shelterLabel(n);if(t){target={stall:n,nohit:true};act.textContent=k+t;act.classList.remove('hide');return}}
+ if(!game.me!.sit){const t=museumTarget();if(t){target=t;act.textContent=k+t.label;act.classList.remove('hide');return}}
  if(!game.me!.sit&&chestNear()){target={chest:true,nohit:true};act.textContent=k+'open your chest';act.classList.remove('hide');return}
  if(game.me!.sit){target={stand:true,nohit:true};act.textContent=k+(game.me!.sit.lie?'get up':'stand up');act.classList.remove('hide');return}
  {const p=seatNear();if(p){target={seat:p,nohit:true};act.textContent=k+(p.lie?'lie down':'sit down');act.classList.remove('hide');return}}

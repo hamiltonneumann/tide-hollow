@@ -49,4 +49,6 @@ export function bridgeY(x: number,z: number){for(const b of game.bridges){const 
 export const HALLR={x:1200,y:-40,z:0,W:16,D:12,camH:8.6,camD:6.4,door:1.5};
 /* a shop in an area (area/shoproom.ts) */
 export const SHOPR={x:1400,y:-40,z:0,W:10,D:8.6,camH:6.9,camD:5,door:1.1};
+/* the museum (world/museumroom.ts): five rooms side by side. camX: the camera comes along with you, up to this far from the middle */
+export const MUSR={x:1600,y:-40,z:0,W:40,D:10,camH:6.2,camD:3.4,door:1.3,camX:15.2};
 export const dockW=(u: number,v: number)=>({x:game.dock!.x+u*game.dock!.c+v*game.dock!.s,z:game.dock!.z-u*game.dock!.s+v*game.dock!.c});
