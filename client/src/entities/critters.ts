@@ -84,7 +84,10 @@ export function chatBusy(){return!!(game.thomas&&game.thomas.talk>0&&!$('#bubble
 export function toast(t: string){if(chatBusy()){if(!toastQ.includes(t))toastQ.push(t);return}showToast(t)}
 /* notes wait until a chat is over */
 export function flushToasts(){if(!toastQ.length||chatBusy()||performance.now()<toastNext)return;toastNext=performance.now()+500;showToast(toastQ.shift())}
-export function showToast(t: string | null){const d=document.createElement('div');d.className='toast';d.textContent=t;$('#toasts').appendChild(d);setTimeout(()=>d.remove(),2600);while($('#toasts').children.length>3)$('#toasts').firstChild!.remove()}
+/** One note in the feed on the left, under your card and whatever ails you (or big in the middle: Settings, Big pop-ups). The small ones stay a little longer. */
+export function showToast(t: string | null){const box=$('#toasts'),big=!!game.P?.set?.bigPop,d=document.createElement('div');d.className='toast';d.textContent=t;box.classList.toggle('big',big);
+ const low=Math.max(0,...[...document.querySelectorAll('#hud .pb.me,#hud .money,#fxRow')].map(e=>e.getBoundingClientRect().bottom));if(low)box.style.setProperty('--ft',low+8+'px');else box.style.removeProperty('--ft');
+ box.appendChild(d);setTimeout(()=>d.classList.add('out'),big?2300:3600);setTimeout(()=>d.remove(),big?2600:4000);while(box.children.length>3)box.firstChild!.remove()}
 
 /** A quick flash of colour over a whole character (healing, levelling up): n blinks. */
 const FLASH_M: Record<string,THREE.MeshBasicMaterial>={};

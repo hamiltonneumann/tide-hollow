@@ -20,6 +20,7 @@ export const PICS: Record<string, string> = {
   sound: svg('<path d="M5 12.500h5L17 6v20l-7-6.500H5z" fill="#ffc93c"/><path d="M21 12q3 4 0 8M25 9q5.500 7 0 14"/>'),
   lockon: svg('<ellipse cx="16" cy="24" rx="12" ry="4.500" fill="none" stroke="#ff3b3b" stroke-width="3"/><path d="M16 4c5 0 8 3.500 8 8.500V22c-2.500 1.500-5 2-8 2s-5.500-.5-8-2v-9.500C8 7.500 11 4 16 4z" fill="#7a5fc0"/><path d="M12 12.500l3 1.500M20 12.500l-3 1.500"/>'),
   fps: svg('<path d="M4 24a12.500 12.500 0 1 1 24 0z" fill="#fffaf0"/><path d="M16 22l6-8.500M8 19.500l2 .7M11 12.500l1.300 1.700M16 10v2"/><circle cx="16" cy="22" r="2.200" fill="#ff5b6b"/>'),
+  notes: svg('<path d="M7 5h18a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H15l-6 5.500V22H7a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z" fill="#fffaf0"/><path d="M10 11h12M10 16h7"/>'),
   bag: ICON.backpack,
   folk: svg('<circle cx="12" cy="11" r="5" fill="#ffd9b0"/><path d="M3.500 27c0-7 4-10 8.500-10s8.500 3 8.500 10z" fill="#5fcf52"/><circle cx="22.500" cy="13" r="4" fill="#d9925f"/><path d="M20 19c5-1.500 9 2 9 8h-8.500" fill="#ff7ac6"/>'),
   aim: svg('<circle cx="16" cy="16" r="11" fill="#ff7a80"/><circle cx="16" cy="16" r="6.500" fill="#fffaf0"/><circle cx="16" cy="16" r="2" fill="#ff5b6b"/><path d="M16 2.500v5M16 24.500v5M2.500 16h5M24.500 16h5"/>'),

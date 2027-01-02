@@ -141,7 +141,7 @@ export interface Profile extends Kit {
   won?: string[];
   /** Color stripes bought or won from a boss, on all your islands (core/stripes.ts). */
   stripes?: string[];
-  set: { sound: boolean; keepBag: boolean; /** attacking an enemy locks on to it */ autoLock?: boolean; [k: string]: any };
+  set: { sound: boolean; keepBag: boolean; /** attacking an enemy locks on to it */ autoLock?: boolean; /** notes large in the middle instead of small on the left */ bigPop?: boolean; [k: string]: any };
   friends?: any[];
   /** Removed when the profile loads (old saves had it). */
   bag?: unknown;
