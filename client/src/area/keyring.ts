@@ -9,15 +9,18 @@ import { keyIcon } from '../ui/icons';
 import { renderBag } from '../ui/inventory';
 import { shownLv } from '../save/profile';
 import { cardMenu, hue, openCards, says } from '../ui/cards';
+import { delveRun, isDelve } from '../core/delve';
 import { keyId, lockSays, meets, type Has, type Key, type Lock } from '../core/locks';
 
 /* ---------- once only: chests, presents and locks remember who has had them, whichever island they sailed from ---------- */
 const gotKey = (id: string) => (AREA.id || 'test') + '/' + id;
 const testGot = new Set<string>();
 export const hasGot = (id: string): boolean => AREA.test ? testGot.has(id) : ((game.P as any).got || []).includes(gotKey(id));
+/** Only the latest visit to The Shifting Dungeon is remembered: nobody finds the same rooms twice, and the list has to last for all the worlds. */
+const mine = (k: string): boolean => { const a = k.split('/')[0]; return !isDelve(a) || delveRun(a) === delveRun(AREA.id); };
 export function setGot(id: string): void {
   if (AREA.test) { testGot.add(id); return; }
-  const P = game.P as any; P.got = [...(P.got || []), gotKey(id)].slice(-900); store.set('th_player', P);
+  const P = game.P as any; P.got = [...(P.got || []).filter(mine), gotKey(id)].slice(-900); store.set('th_player', P);
 }
 
 /* ---------- keys: a test has a ring of its own, so trying an area out never touches your real one ---------- */

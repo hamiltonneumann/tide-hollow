@@ -24,6 +24,7 @@ import { worldKind, worldLv, worldOpen } from '../../client/src/core/worldlocks.
 import { boatWare, takeBoat, tidyOwn, withBoat } from '../../client/src/core/boatshop.ts'; // the boats Sailor Sam sells
 import { GIVE_MOST } from '../../client/src/core/money.ts';
 import { homeKey, putDown, takeUp, tidySpare } from '../../client/src/core/prices.ts'; // what's been dug up goes back up for free. The coins themselves are the game's business
+import { DELVE, isDelve, newDelve } from '../../client/src/core/delve.ts'; // the dungeon: no area anybody built, just an id each game lays out the same way
 import { everBuilt, tidyWins } from '../../client/src/core/unlocks.ts'; // which buildings are unlocked
 import { FOLK_MAX, folkAct, folkDay, mayBuild, moveIntoShops, shopLook, shopOwner } from '../../client/src/core/villagers.ts'; // the rules for villagers, shared with the game
 /** Too close to the town hall (8 by 4 cells, whichever way it's turned) for a house's middle to be here. */
@@ -236,8 +237,21 @@ export class Island extends DurableObject {
     this.area = null;         // {id, doc} when this room is an area rather than the island itself: nothing is built or saved there
   }
 
+  /** The Shifting Dungeon: the floor the last crew from this island reached, and how many of them are still on it. Asked of the island's own room. */
+  async delving(code) { const id = await this.ctx.storage.get('delve'); return id ? { id, n: (await (await this.env.ISLAND.get(this.env.ISLAND.idFromName(WORLD + code + ':a:' + id)).fetch('https://island/count')).json()).n | 0 } : { id: '', n: 0 }; }
+  /** Where a crew this big goes: to their friends, if some are down there and there's room, or else to a new shuffle. */
+  async delveFor(crew) {
+    const code = this.island.code;
+    try { const at = this.area ? await (await this.env.ISLAND.get(this.env.ISLAND.idFromName(WORLD + code)).fetch('https://island/delve?code=' + code)).json() : await this.delving(code); if (at.n && at.n + crew <= MAX_PLAYERS) return at.id; } catch (e) { console.log('delve lookup failed', e.message || e); }
+    return newDelve(crew);
+  }
+
   /** A room in an area: the island's members (for bans) and the area as it's published right now. */
   async loadArea(code, id) {
+    if (isDelve(id)) {
+      if (!await this.load(code, true)) return 'no_island'; await this.env.ISLAND.get(this.env.ISLAND.idFromName(WORLD + code)).fetch('https://island/delve?code=' + code + '&id=' + id);
+      this.area = { id, doc: {} }; this.areaZ = null; this.items = []; this.drops = []; this.boats.clear(); return '';
+    }
     const [ok, r] = await Promise.all([this.load(code, true), this.env.ATLAS.get(this.env.ATLAS.idFromName('atlas')).fetch('https://atlas/doc', { method: 'POST', body: JSON.stringify({ id }) }).then(q => q.json())]);
     if (!ok) return 'no_island';
     if (!r.ok) return 'no_area';
@@ -268,6 +282,7 @@ export class Island extends DurableObject {
       if (!this.island) try { this.loading = this.loading || this.load(normCode(new URL(req.url).searchParams.get('code'))); await this.loading; } catch (e) { return json({ ok: false, error: String(e.message || e) }); } finally { this.loading = null; }
       const i = this.island; return json({ ok: true, data: i ? { code: i.code, name: i.name, seed: i.seed, owner: i.owner } : null });
     }
+    if (path === '/delve') { const q = new URL(req.url).searchParams, id = q.get('id'); if (id) { await this.ctx.storage.put('delve', id); return json({ ok: true }); } return json(await this.delving(q.get('code'))); }
     if (path === '/born') return json({ born: await this.born() });
     if (path === '/new') { await this.ctx.storage.put('born', Date.now()); if (!await this.ctx.storage.get('civic')) { (await this.loadCivic()).dock = null; await this.saveCivic(); } return json({ ok: true }); }
     if (path === '/rename') { const { name } = await req.json().catch(() => ({})); if (this.island && name) { this.island.name = String(name); this.others(null, { t: 'island_name', name: this.island.name }); } return json({ ok: true }); }
@@ -823,7 +838,7 @@ export class Island extends DurableObject {
     if (m.op === 'aboard') { p.aboard = !!m.on; if (this.voyage) this.sailNews(); return; }
     if (m.op === 'call') {
       const busy = () => this.voyage || this.hall; if (busy()) return this.send(ws, { t: 'sail', op: 'no', why: 'busy' }); if (!p.aboard) return;
-      const r = await (await this.env.ATLAS.get(this.env.ATLAS.idFromName('atlas')).fetch('https://atlas/public', { method: 'POST', body: '{}' })).json(), a = r.ok && r.data.find(q => q.id === m.area && !(this.area && this.area.id === q.id));
+      const r = m.area === DELVE.id ? { ok: true, data: [DELVE] } : await (await this.env.ATLAS.get(this.env.ATLAS.idFromName('atlas')).fetch('https://atlas/public', { method: 'POST', body: '{}' })).json(), a = r.ok && r.data.find(q => q.id === m.area && !(this.area && this.area.id === q.id));
       if (!this.players.has(ws)) return; if (!a || busy()) return this.send(ws, { t: 'sail', op: 'no', why: a ? 'busy' : 'gone' }); // someone else may have asked meanwhile
       if (!worldOpen(a, Math.max(0, p.level - 1))) return this.send(ws, { t: 'sail', op: 'no', why: 'level' }); // only whoever asks needs the level: friends can come along. On screen, levels start at 0
       this.voyage = { by: p.id, name: p.name, area: a.id, title: a.name }; this.log(p.id, 'voyage', a.id);
@@ -835,11 +850,13 @@ export class Island extends DurableObject {
     if (m.op === 'go' && p.aboard) this.setSail();
   }
   crew() { return [...this.players].filter(([, q]) => q.ready && q.aboard); }
-  sailPub() { const v = this.voyage; return v && { ...v, who: this.crew().map(([, q]) => q.id) }; }
+  sailPub() { const v = this.voyage; return v && { by: v.by, name: v.name, area: v.area, title: v.title, who: this.crew().map(([, q]) => q.id) }; }
   sailNews() { this.others(null, { t: 'sail', v: this.sailPub() }); }
   callOff() { if (this.voyage) { this.voyage = null; this.sailNews(); } }
-  setSail() {
-    const { area, title } = this.voyage, crew = this.crew(), on = new Set(crew.map(([w]) => w)); this.voyage = null;
+  async setSail() {
+    const v = this.voyage, { title } = v; if (v.off) return; v.off = true; // the dungeon takes a moment to find, and the button can be pressed twice
+    const area = v.area === DELVE.id ? await this.delveFor(Math.max(1, this.crew().length)) : v.area; if (this.voyage !== v) return; // called off meanwhile
+    const crew = this.crew(), on = new Set(crew.map(([w]) => w)); this.voyage = null;
     const left = { t: 'sail', op: 'left', title, who: crew.map(([, q]) => q.id), names: crew.map(([, q]) => q.name) };
     for (const [w, q] of this.players) if (q.ready) this.send(w, on.has(w) ? { t: 'sail', op: 'go', area, title } : left);
   }

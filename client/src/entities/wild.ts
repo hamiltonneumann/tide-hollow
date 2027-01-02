@@ -2,6 +2,7 @@
 // is where they live, how they take to you, winning one over, and having it follow you. Which animals live where comes from the
 // place and the day, so friends see the same ones, but each player makes friends in their own game: nobody races for one, and
 // nothing is sent. A companion travels with the player's look (app.pet), the way hired help does, so everyone sees it.
+import { isDelve } from '../core/delve';
 import { XP_PET } from '../core/xp';
 import * as THREE from 'three';
 import { game } from '../core/state';
@@ -317,7 +318,7 @@ function petCard(): void {
 export function wildTick(dt: number): void {
   chipTick(); const me = game.me; if (game.mode === 'play' && game.island && !game.island.title) tidyPetBag();
   if (game.mode !== 'play' || !me || !game.island) { fetchWorld('', dt); if (ones.length || where) { for (const o of ones) away(o); ones = []; where = ''; } for (const q of pals.values()) dropAnimal(q.a); pals.clear(); was.clear(); for (const q of tosses) scene.remove(q.m); tosses.length = 0; return; }
-  const place = (AREA.on ? AREA.test ? '' : 'a:' + AREA.id : 'i:' + game.island.code), key = place && place + '|' + today() + '|' + AREA.rev; if (key !== where) { where = key; settle(); }
+  const place = (AREA.on ? AREA.test || isDelve(AREA.id) /* no place for a fawn */ ? '' : 'a:' + AREA.id : 'i:' + game.island.code), key = place && place + '|' + today() + '|' + AREA.rev; if (key !== where) { where = key; settle(); }
   fetchWorld(place, dt); tossTick(dt); heartsTick(dt); const who = people(dt);
   for (const o of ones) { const d = near(o.pos.x, o.pos.z); if (d > 46 || (game.indoor && d > 20)) { if (o.a) away(o); continue; } if (!o.a) { o.a = makeAnimal(o.w.k, o.w.c); scene.add(o.a.g); } live(o, dt, who); }
   const here = new Set<string>(), one = (id: string, p: Pet | null, o: THREE.Vector3, yaw: number, aboard: Aboard, c: any, sit: any, treat = false) => {

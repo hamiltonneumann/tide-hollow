@@ -36,6 +36,7 @@ import { OUTFITS, WEAR } from '../entities/appearance';
 import { hasGot, setGot, addKey, keyNamed, keysHeld, isOpen, tryLock } from './keyring';
 import { keyId, lockShort, loot, rolls, type Lock, type Loot } from '../core/locks';
 import { hazeTick } from './ways';
+import { delveTick } from './delving';
 import { hiddenByHill } from './sight';
 import { drawTogether, batchTick } from './batch';
 import { view } from '../camera/view';
@@ -260,7 +261,7 @@ export function areaTick(dt: number): void {
   wasOn = true; PEACE.length = 0; for (const z of AREA.doc.zones) if (z.k === 'peace') PEACE.push(z); if (RACING.on && game.me) PEACE.push({ x: game.me.pos.x, z: game.me.pos.z, rad: 60 } as AreaZone); /* nobody picks a fight during a race */ folkSync(); workSync(npcs);
   for (const n of npcs) npcTick(n, dt);
   if ((cull -= dt) <= 0) { cull = .15; sort(); }
-  batchTick(); shopTick();
+  batchTick(); shopTick(); delveTick(dt);
   hazeTick(game.T);
   for (const L of doing()) { if (L.tick && L.g.visible) L.tick(game.T); if (L.lock) lockTick(L, dt); }
   for (const [id, k] of lids) { const L = live.get(id), l = L && L.g.getObjectByName('lid'); if (!l || k >= 1) { lids.delete(id); continue; } const u = Math.min(1, k + dt * 3); l.rotation.x = -1.9 * (1 - (1 - u) * (1 - u)); lids.set(id, u); }

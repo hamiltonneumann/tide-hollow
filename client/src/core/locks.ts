@@ -4,7 +4,7 @@
 /** A key made in the world maker. Its id travels as "k:<id>" wherever items are handed out, sold or dropped. */
 export interface Key { i: string; n: string; c: string }
 export interface Lock {
-  k: 'lv' | 'coin' | 'key';
+  k: 'lv' | 'coin' | 'key' | /** every enemy in the room beaten: The Shifting Dungeon's gates (area/delving.ts) */ 'foes';
   /** The level, or how many coins. */
   n: number;
   /** The key's id. */
@@ -28,16 +28,16 @@ export function tidyKeys(v: unknown): Key[] {
   return out;
 }
 export function tidyLock(o: any): Lock | undefined {
-  if (!o || typeof o !== 'object' || !['lv', 'coin', 'key'].includes(o.k)) return undefined;
+  if (!o || typeof o !== 'object' || !['lv', 'coin', 'key', 'foes'].includes(o.k)) return undefined;
   const l: Lock = { k: o.k, n: whole(o.n, 1, 99999, o.k === 'coin' ? 50 : 5), key: KEY_ID.test(String(o.key ?? '')) ? String(o.key) : '' };
   if (o.k === 'coin' && o.pay) l.pay = true; if (o.k === 'key' && o.use) l.use = true; return l;
 }
 export interface Has { level: number; coins: number; key: (id: string) => boolean }
-export const meets = (l: Lock, h: Has): boolean => l.k === 'lv' ? h.level >= l.n : l.k === 'coin' ? h.coins >= l.n : !!l.key && h.key(l.key);
+export const meets = (l: Lock, h: Has): boolean => l.k === 'foes' ? false : l.k === 'lv' ? h.level >= l.n : l.k === 'coin' ? h.coins >= l.n : !!l.key && h.key(l.key);
 /** What it takes, in a few words: "Level 5", "50 coins", "Crypt key". */
-export const lockShort = (l: Lock, keys: Key[]): string => l.k === 'lv' ? 'Level ' + l.n : l.k === 'coin' ? l.n.toLocaleString('en') + ' coins' : keys.find(k => k.i === l.key)?.n || 'A key';
+export const lockShort = (l: Lock, keys: Key[]): string => l.k === 'foes' ? 'Beat everyone here' : l.k === 'lv' ? 'Level ' + l.n : l.k === 'coin' ? l.n.toLocaleString('en') + ' coins' : keys.find(k => k.i === l.key)?.n || 'A key';
 /** What a player who can't open it yet is told. */
-export const lockSays = (l: Lock, h: Has, keys: Key[]): string => l.k === 'lv' ? `Locked. Reach level ${l.n} to get in. You're level ${h.level}.` : l.k === 'coin' ? `Locked. You need ${(l.n - h.coins).toLocaleString('en')} more coins.` : `Locked. You need this: ${lockShort(l, keys)}.`;
+export const lockSays = (l: Lock, h: Has, keys: Key[]): string => l.k === 'foes' ? 'Sealed. Beat every enemy in this room to open it.' : l.k === 'lv' ? `Locked. Reach level ${l.n} to get in. You're level ${h.level}.` : l.k === 'coin' ? `Locked. You need ${(l.n - h.coins).toLocaleString('en')} more coins.` : `Locked. You need this: ${lockShort(l, keys)}.`;
 
 /** Things a beaten enemy can leave, each with its own chance in percent. Weapons aren't here: those drop by themselves. */
 export interface Loot { k: string; p: number }

@@ -15,6 +15,8 @@ import { toast } from '../entities/critters';
 import { renderHUD } from '../net/party';
 import { hideLoad, showLoad } from '../ui/loading';
 import { AREA } from './state';
+import { DELVE, isDelve } from '../core/delve';
+import { floorOf } from './delve';
 import { tidyDoc, unpackHeights, type AreaDoc } from './doc';
 import { dockObj, landing } from './landing';
 import { backAshore, sailOff } from '../world/ship';
@@ -27,7 +29,7 @@ let areas: AreaRow[] = [], maker = false;
 const post = async (path: string, body: object = {}) => NET.api(path, { token: NET.token, ...body });
 
 /** Puts an area under your feet: the caller builds the scene right after (loadIsland). */
-export function setArea(id: string, doc: unknown, test = false): void { AREA.on = true; AREA.id = id; AREA.doc = tidyDoc(doc); AREA.rev++; AREA.test = test; AREA.land = null; if (id || test) readyDock(AREA.doc); }
+export function setArea(id: string, doc: unknown, test = false): void { AREA.on = true; AREA.id = id; AREA.doc = isDelve(id) ? floorOf(id).doc : tidyDoc(doc); AREA.rev++; AREA.test = test; AREA.land = null; if (id || test) readyDock(AREA.doc); }
 /** The ship needs a dock: one that's already there, or one put there for it. */
 function readyDock(d: AreaDoc): void {
   const h = new Float32Array((d.n + 1) ** 2); unpackHeights(d.h, h); const l = AREA.land = landing(d, h); if (!l) return;
@@ -39,12 +41,13 @@ let going = false, trip = 0, voyage = false;
 export const underWay = (): boolean => going;
 /** Where you're off to, for the loading screen. */
 let bound = '', way = '';
+const nameOf = (id: string): string => isDelve(id) ? DELVE.name : areas.find(a => a.id === id)?.name || 'somewhere new';
 let hazy = ''; // the colour of the door you're going through, if it has one
 const fade = (on: boolean) => { if (on) showLoad(hazy ? way : bound, hazy); else hideLoad(); };
 /** The loading screen takes the door's haze, or has the palms for anything else. */
 function hazeOf(col: string): void { hazy = col ? '#' + new Color(col).lerp(new Color('#ffffff'), .55).getHexString() : ''; }
 /** The trip is over, one way or another. */
-export function arrived(): void { if (going && AREA.on && voyage) tally('trips'); going = false; fade(false); if (!AREA.on) return; if (!AREA.test && AREA.id && !(game.P.worlds || []).includes(AREA.id)) { game.P.worlds = [...(game.P.worlds || []), AREA.id]; store.set('th_player', game.P); } arrive(); }
+export function arrived(): void { if (going && AREA.on && voyage) tally('trips'); going = false; fade(false); if (!AREA.on) return; if (!AREA.test && AREA.id && !isDelve(AREA.id) && !(game.P.worlds || []).includes(AREA.id)) { game.P.worlds = [...(game.P.worlds || []), AREA.id]; store.set('th_player', game.P); } arrive(); }
 /** It never got there: back to where you were. */
 function stranded(): void { going = false; fade(false); AREA.bySea = false; if (filming()) backAshore(); }
 /** Off to an area ('' = home). Everyone from your island who goes there meets up in the same one. sea: aboard the ship. */
@@ -53,8 +56,8 @@ export function travel(id: string, haze = '', sea = false): void {
   if (AREA.test) { if (id === '' && AREA.leave) AREA.leave(); else toast('Doors work once the area is published'); return; }
   if (!NET.on || !NET.code) { toast('Areas need the online game'); return; }
   if (NET.away) { toast('You can sail again once you\'re back online'); return; }
-  bound = id ? 'Sailing to ' + (areas.find(a => a.id === id)?.name || 'somewhere new') + '…' : 'Sailing home to ' + game.island.name + '…';
-  way = 'On the way to ' + (id ? areas.find(a => a.id === id)?.name || 'somewhere new' : game.island.name) + '…'; // on foot, through a coloured door
+  bound = id ? 'Sailing to ' + nameOf(id) + '…' : 'Sailing home to ' + game.island.name + '…';
+  way = 'On the way to ' + (id ? isDelve(id) ? 'the next floor' : nameOf(id) : game.island.name) + '…'; // on foot, through a coloured door
   if (game.hall) { toast('You can go once the town meeting is over'); return; }
   const n = ++trip; /* so the give-up timer of an earlier trip can't end this one */ going = true; voyage = sea && !!id; AREA.bySea = sea || !id; /* you always come home on the ship */ closeModals(); hazeOf(haze); fade(true); NET.statT = 0; NET.stats();
   setTimeout(() => { if (going && n === trip) NET.connect(NET.code, game.island ? game.island.name : '', id); }, haze ? 620 : 300);
@@ -72,7 +75,7 @@ export function goThrough(to: string, haze = ''): void {
 
 /* ---------- the places Sam knows, and the way home ---------- */
 export const places = (): AreaRow[] => areas;
-export async function loadPlaces(): Promise<void> { if (!NET.on) return; try { areas = ((await NET.api('/api/areas')) as AreaRow[]).sort((a, b) => (a.lv || 0) - (b.lv || 0)); } catch { /* keep the last list */ } }
+export async function loadPlaces(): Promise<void> { if (!NET.on) return; try { areas = [DELVE, ...(await NET.api('/api/areas')) as AreaRow[]].sort((a, b) => (a.lv || 0) - (b.lv || 0)); } catch { /* keep the last list */ } }
 /** The settings are opening: in an area they have the way home. */
 function homeRow(): void { const b = $('#setHome'); b.classList.toggle('hide', !AREA.on); b.textContent = AREA.test ? 'Back to the maker' : 'Sail home'; }
 async function checkMaker(): Promise<void> {

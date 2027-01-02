@@ -16,6 +16,7 @@ import { homeDoorNear } from '../world/rooms';
 import { updateFade } from './seethrough';
 import { crewCam } from '../world/crew';
 import { AREA } from '../area/state';
+import { isDelve } from '../core/delve';
 import { closeIn } from './talkcam';
 import { penCam } from './pencam';
 import { myFloat } from '../entities/fishing';
@@ -64,7 +65,9 @@ function aimCam(dt: number){updateFade(dt);{const on=!!game.indoor&&game.mode===
   camT.lerp(LT,lk);camL.lerp(LL,lk)}if(AREA.on)overHills(camT,camL);stage.cam.position.lerp(camT,view.camSnap?1:1-Math.exp(-dt*(view.aim>.5?18:10)));view.camSnap=false;/* lower, looking across the island (hamilton's tuning, 2026-12-06) */
  if(view.camShake>0){view.camShake-=dt;const k=view.camShake*.9;camL.x+=(Math.random()-.5)*k;camL.y+=(Math.random()-.5)*k}stage.cam.lookAt(camL);if(view.hook)view.hook(stage.cam)}
 /* in an area the ground can rise between the camera and you: lift the camera until it sees over the top */
-function overHills(C: THREE.Vector3,T: THREE.Vector3){let up=0;for(let i=0;i<=8;i++){const t=i/8*.85,x=C.x+(T.x-C.x)*t,z=C.z+(T.z-C.z)*t,y=C.y+(T.y-C.y)*t,need=groundY(x,z)+1.1*(1-t)+.25-y;if(need>0)up=Math.max(up,need/(1-t))}C.y+=Math.min(up,16)}
+function overHills(C: THREE.Vector3,T: THREE.Vector3){if(isDelve(AREA.id)){closer(C,T);return}let up=0;for(let i=0;i<=8;i++){const t=i/8*.85,x=C.x+(T.x-C.x)*t,z=C.z+(T.z-C.z)*t,y=C.y+(T.y-C.y)*t,need=groundY(x,z)+1.1*(1-t)+.25-y;if(need>0)up=Math.max(up,need/(1-t))}C.y+=Math.min(up,16)}
+/* down in the dungeon the rock is too high to see over: the camera comes in close instead, and up a little, until nothing is in between */
+function closer(C: THREE.Vector3,T: THREE.Vector3){let k=1;for(let i=3;i<=20;i++){const t=i/20;if(groundY(T.x+(C.x-T.x)*t,T.z+(C.z-T.z)*t)+.4>T.y+(C.y-T.y)*t){k=Math.max(.4,t-.08);break}}if(k<1){C.lerpVectors(T,C,k);C.y+=(1-k)*2.6}}
 export const dragging=()=>false;
 export const angWrap=(a: number)=>Math.atan2(Math.sin(a),Math.cos(a));
 /* the player leads (hamilton): as you run, the camera swings gently round behind the way you're heading.
