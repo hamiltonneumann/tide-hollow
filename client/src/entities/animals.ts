@@ -9,9 +9,10 @@ import { furTail, type Fur } from './furtail';
 import { speciesOf, type Coat, type Kind } from '../core/wild';
 import { marks } from './coatmarks';
 
+type Eye = [number, number, number, number]; let drawn: Eye | null = null;
 export interface Animal {
   g: THREE.Group; /** everything above the ground, for bobbing and lying down */ body: THREE.Group; head: THREE.Group; tail: THREE.Group; legs: THREE.Group[];
-  k: Kind; /** where in a stride it is */ ph: number; /** 0 standing, 1 sat down or curled up */ sit: number; /** 0 up, 1 head down to eat */ dip: number; tuck: number; legY: number; /** seconds of a happy hop left */ hop: number;
+  k: Kind; /** where in a stride it is */ ph: number; /** 0 standing, 1 sat down or curled up */ sit: number; /** 0 up, 1 head down to eat */ dip: number; tuck: number; legY: number; /** seconds of a happy hop left */ hop: number; /** where its eyes are on its head (x to either side), and how big */ eye: Eye | null;
 }
 export type Add = (part: 'body' | 'head' | 'tail' | 'leg', col: string, sx: number, sy: number, sz: number, x: number, y: number, z: number, o?: { rx?: number; ry?: number; rz?: number; g?: THREE.BufferGeometry; /** a shape of its own for the ink line */ ink?: THREE.BufferGeometry; /** no ink line: eyes, cheeks and spots */ flat?: boolean }) => void;
 interface Build { headAt: [number, number, number]; tailAt: [number, number, number]; legs: [number, number][]; legY: number }
@@ -19,7 +20,7 @@ interface Build { headAt: [number, number, number]; tailAt: [number, number, num
 const CONE = new THREE.ConeGeometry(1, 1, 9), INK = '#2a1d30', NOSE = '#3a2342';
 /** Both sides at once. */
 const two = (f: (s: number) => void) => { f(-1); f(1); };
-function eyes(add: Add, x: number, y: number, z: number, r = .032): void { two(s => { add('head', INK, r, r * 1.2, r * .7, s * x, y, z, { flat: true }); add('head', '#ffffff', r * .35, r * .35, r * .3, s * x + r * .3, y + r * .5, z + r * .55, { flat: true }); }); }
+function eyes(add: Add, x: number, y: number, z: number, r = .032): void { drawn = [x, y, z, r]; two(s => { add('head', INK, r, r * 1.2, r * .7, s * x, y, z, { flat: true }); add('head', '#ffffff', r * .35, r * .35, r * .3, s * x + r * .3, y + r * .5, z + r * .55, { flat: true }); }); }
 function build(k: Kind, { c: [A, B, D], big }: Coat, add: Add): Build {
   const leg = (col: string, foot: string, r: number, h: number) => { add('leg', col, r, h * .6, r, 0, -h * .45, 0); add('leg', foot, r * 1.12, r * .75, r * 1.3, 0, -h + r * .7, r * .25); };
   const fur = (f: Fur) => add('tail', '#ffffff', 1, 1, 1, 0, 0, 0, furTail(f));
@@ -77,20 +78,20 @@ function build(k: Kind, { c: [A, B, D], big }: Coat, add: Add): Build {
   return { headAt: [0, .4, .35], tailAt: [0, .24, -.32], legs: [[.09, .22], [-.09, .22], [.09, -.2], [-.09, -.2]], legY: .15 };
 }
 
-interface Made extends Build { geo: Record<string, { col: THREE.BufferGeometry; ink: THREE.BufferGeometry | null }> }
+interface Made extends Build { eye: Eye | null; geo: Record<string, { col: THREE.BufferGeometry; ink: THREE.BufferGeometry | null }> }
 const made = new Map<string, Made>(); let mat: THREE.Material | null = null;
 function shapes(k: Kind, c: number): Made {
-  const id = k + c, had = made.get(id); if (had) return had; const s = speciesOf(k)!, ps: Record<string, { g: THREE.BufferGeometry; ink?: THREE.BufferGeometry; M: THREE.Matrix4; c: THREE.Color; flat: boolean }[]> = {}, o = new THREE.Object3D();
+  const id = k + c, had = made.get(id); if (had) return had; const s = speciesOf(k)!, ps: Record<string, { g: THREE.BufferGeometry; ink?: THREE.BufferGeometry; M: THREE.Matrix4; c: THREE.Color; flat: boolean }[]> = {}, o = new THREE.Object3D(); drawn = null;
   const coat = s.coats[c] || s.coats[0], add: Add = (part, col, sx, sy, sz, x, y, z, w = {}) => { o.position.set(x, y, z); o.rotation.set(w.rx || 0, w.ry || 0, w.rz || 0); o.scale.set(sx, sy, sz); o.updateMatrix(); (ps[part] ||= []).push({ g: w.g || SPH, ink: w.ink, M: o.matrix.clone(), c: tm(col).color, flat: !!w.flat }); }, b = build(k, coat, add); marks(k, coat, add);
   const geo: Made['geo'] = {};
   for (const [part, list] of Object.entries(ps)) { const lined = list.filter(p => !p.flat).map(p => ({ g: p.ink || p.g, M: p.M, c: null })); geo[part] = { col: join(list), ink: lined.length ? join(lined) : null }; }
-  const m = { ...b, geo }; made.set(id, m); return m;
+  const m = { ...b, geo, eye: drawn }; made.set(id, m); return m;
 }
 export function makeAnimal(k: Kind, c: number): Animal {
   mat ||= grainCharMat(new THREE.MeshToonMaterial({ color: 0xffffff, vertexColors: true })); const m = shapes(k, c), g = new THREE.Group(), body = new THREE.Group();
   const part = (n: string, at: [number, number, number], to: THREE.Object3D) => { const q = new THREE.Group(), G = m.geo[n]; q.position.set(...at); q.add(mesh(G.col, mat!)); if (G.ink) { const l = mesh(G.ink, olMat, false); l.receiveShadow = false; l.userData.isOl = true; q.add(l); } to.add(q); return q; };
   const s = speciesOf(k)!; g.scale.setScalar(s.size * (s.coats[c]?.z || 1)); g.add(body); part('body', [0, 0, 0], body); const head = part('head', m.headAt, body), tail = part('tail', m.tailAt, body), legs = m.legs.map(([x, z]) => part('leg', [x, m.legY, z], g));
-  return { g, body, head, tail, legs, k, ph: Math.random() * 6, sit: 0, dip: 0, tuck: 0, legY: m.legY, hop: 0 };
+  return { g, body, head, tail, legs, k, ph: Math.random() * 6, sit: 0, dip: 0, tuck: 0, legY: m.legY, hop: 0, eye: m.eye };
 }
 export function dropAnimal(a: Animal): void { a.g.parent?.remove(a.g); } // the shapes are shared, so there's nothing to free
 

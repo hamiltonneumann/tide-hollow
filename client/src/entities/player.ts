@@ -53,7 +53,7 @@ import { justTalked, resting } from '../core/rest';
 import { talkVillager, villagerNear } from '../town/villagers';
 import { keeperLabel, keeperNear, noBanker, serve } from '../town/village';
 import { areaTarget, areaAct } from '../area/play';
-import { meet, saveFor, wildBusy, wildLabel, wildNear } from './wild';
+import { feedLabel, feedNear, feedPet, petEats, meet, saveFor, wildBusy, wildLabel, wildNear } from './wild';
 import { revive, reviveLabel, reviveNear } from './petfight';
 import { digHere, digLabel, digNear } from './fetch';
 
@@ -156,11 +156,13 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
  if(!game.me!.sit&&chestNear()){target={chest:true,nohit:true};act.textContent=k+'open your chest';act.classList.remove('hide');return}
  if(game.me!.sit){target={stand:true,nohit:true};act.textContent=k+(game.me!.sit.lie?'get up':'stand up');act.classList.remove('hide');return}
  {const p=seatNear();if(p){target={seat:p,nohit:true};act.textContent=k+(p.lie?'lie down':'sit down');act.classList.remove('hide');return}}
- if(game.indoor){target=null;act.classList.add('hide');return}
+ const feed=()=>{target={feed:true,nohit:true};act.textContent=(petEats()?'':k)+feedLabel();act.classList.remove('hide')};/* holding fruit beside your own animal (hamilton 2027-01-02) */
+ if(game.indoor){if(feedNear()){feed();return}target=null;act.classList.add('hide');return}
  {const d=homeDoorNear();if(d){target={door:true,h:d};act.textContent=k+(isPublic(d.npc)?'enter '+npcInfo(d.npc).what:'enter home');act.classList.remove('hide');return}}
  if(mailbox&&!mailbox.off&&Math.hypot(mailbox.x-game.me!.pos.x,mailbox.z-game.me!.pos.z)<2.3){target=mailbox;act.textContent=k+'check mail';act.classList.remove('hide');return}
  if(found){reach();return}
  {const w=wildNear();if(w){target={wild:w,nohit:true};act.textContent=(wildBusy(w)?'':k)+wildLabel(w);act.classList.remove('hide');return}}
+ if(feedNear()){feed();return}/* after a wild one: they come first */
  let best=null,bd=2.6;for(const g of signs){const d=Math.hypot(g.x-game.me!.pos.x,g.z-game.me!.pos.z);if(d<bd){bd=d;best=g}}
  if(!best){bd=2.6;for(const t of game.trees){const d=Math.hypot(t.x-game.me!.pos.x,t.z-game.me!.pos.z);if(d<bd){bd=d;best=t}}}
  target=best;if(best){act.textContent=k+(best.sign?'edit or remove sign':game.P.eq==='axe'?'whack tree':'shake tree');act.classList.remove('hide')}
@@ -184,6 +186,7 @@ export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;i
  if(target&&target.wild&&game.P.eq!=='camera'){meet(target.wild);return}
  if(poleOf(game.P.eq)&&!game.indoor){fishAct();return}/* a pole in your hands: cast, hook, reel in */
  if(game.P.eq==='camera'){snap();return}
+ if(target&&target.feed){feedPet();return}
  if(game.P.eq==='fruit'&&!(target&&(target.door||target.townhall||target.mail||target.seat||target.stand))){const w=saveFor();if(w){if(game.T-savedAt>2.5||game.T<savedAt){savedAt=game.T;toast(`This fruit is for the ${w}. Let it come to you`)}return}eatFruit();return}/* holding fruit: eat one, unless there's a wild animal to give it to (hamilton 2026-12-29) */
  if(target&&target.mail){openMailbox();return}
  if(target&&target.townhall){enterHome(game.townhall);return}
