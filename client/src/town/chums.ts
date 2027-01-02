@@ -9,9 +9,9 @@ import { sayOver } from '../ui/chat';
 import { standable, whereAt, type Doer, type Walk } from './errands';
 
 /** How often there's a round of meetings, how near two have to be for one, how long they have to walk up, and how long each thing they do lasts (seconds). */
-const ROUND = 50, NEAR = 14, WALK = 5, BEAT = 3.4;
+const ROUND = 50, NEAR = 18, WALK = 5, BEAT = 3.4;
 /** How likely two who are near enough are to stop. */
-const ODDS = 60;
+const ODDS = 85;
 /** What the two of them do, a beat at a time: an emote, or a reaction if it starts with r: . */
 const SKITS: [string, string][][] = [
   [['wave', 'wave'], ['r:nod', 'r:laugh'], ['r:laugh', 'r:laugh'], ['wave', 'wave']],
