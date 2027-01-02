@@ -32,7 +32,7 @@ const tallied = (f: Favor): number => f.kind === 'catch' ? lifeOf().fish || 0 : 
 
 /** What this villager would like from you now, or null. Somebody you've already promised still does when new people have moved in. */
 function open(id: string): Favor | null {
-  const ids = Object.keys(folkOf()), m = mark(id); if (!ids.includes(id) || m?.done || !m && !askers(ids, isle(), today()).includes(id)) return null; return favorOf(id, ids, isle(), today());
+  const ids = Object.keys(folkOf()), m = mark(id); if (!ids.includes(id) || folkOf()[id].go || m?.done || !m && !askers(ids, isle(), today()).includes(id)) return null; return favorOf(id, ids, isle(), today());
 }
 /** What you have of what they want, the least valuable first. */
 const fits = (f: Favor): string[] => ['fruit', ...Object.keys(game.P.fish || {}), ...findsOf(game.P.finds)].filter(k => WANTS[f.what!].has(k) && have(k) > 0).sort((a, b) => (fishPrice(a) || findPrice(a)) - (fishPrice(b) || findPrice(b)));

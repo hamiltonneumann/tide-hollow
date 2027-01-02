@@ -16,6 +16,10 @@ export const IDLE_DAYS = 4;
 /** The chance of a rare present, once a day for each player, from a villager with this many hearts. */
 export const GIFT_ODDS = .02, GIFT_HEARTS = 4;
 
+/** Out of hearts they pack (hamilton 2027-01-02): this many days somebody plays, they wait beside Sam's dock with their luggage, and can be
+ *  talked out of it. Whoever stays has this many hearts again. */
+export const GO_DAYS = 3, STAY_HEARTS = 2;
+
 /** The jobs a town meeting can give a villager, and the looks their shop can have (the same ones the world maker has). */
 export const TRADES = ['shop', 'cook', 'smith', 'heal', 'merc'] as const;
 export type Trade = typeof TRADES[number];
@@ -76,6 +80,10 @@ export interface Villager {
   fav?: number;
   /** who has had their chance of a rare present, and on which day */
   met: Record<string, number>;
+  /** packed and waiting at the dock: the days left before they go, 1 on the last */
+  go?: number;
+  /** who has tried to talk them out of it, and on which day */
+  pled?: Record<string, number>;
   /** what a town meeting made them, if anything */
   job?: Job;
   /** what they're good at (see skillOf), and the most hearts they've ever had, which is what decides how much of it is known */
@@ -209,6 +217,25 @@ export const PERSON: Record<string, Person> = {
 export const persOf = (id: string): string => { const k = Object.keys(PERSON); return k[num('p' + id) % k.length]; };
 export const person = (k: string): Person => PERSON[k] || PERSON.sunny;
 
+/* ---------- talking them out of leaving ---------- */
+/** Why they're off, which tells you what they need to hear; what you can say to it, the right thing first; and what comes of it. */
+export interface Plea { why: string; say: [string, string, string]; yes: string; no: string }
+export const PLEA: Record<string, Plea> = {
+  sunny: { why: 'I waved at everybody this week, and _nobody waved back_. I don\'t think anyone would notice if I left.', say: ['I\'d notice! The island isn\'t the same without you waving.', 'You could try waving a bit less.', 'The weather\'s nicer here, though.'], yes: 'You\'d really miss me? Then I\'m staying! Help me unpack!', no: 'Oh. That\'s not really it... Thanks for trying, though.' },
+  grump: { why: 'Nobody here _asks what I think_. Not about the noise, not about anything. So I\'m off.', say: ['What do you think we should do better?', 'Cheer up, it\'s not that bad!', 'You do complain rather a lot.'], yes: 'Hmph. First sensible question in weeks. I\'ve got a list. I\'ll need to stay to read it out.', no: 'Typical. See, that\'s exactly what I mean.' },
+  sleepy: { why: '*yawn* I keep waking up and _nobody\'s there to say good morning_. It\'s a lonely way to wake up.', say: ['I\'ll come by and say good morning.', 'Have you tried going to bed earlier?', 'The ship will be far too noisy to sleep on.'], yes: 'Mmm, good morning to you too. I\'ll stay. Can I nap on my suitcase first?', no: 'Mmm... no. That won\'t help me sleep.' },
+  sporty: { why: 'I trained all week and had _nobody to race_. A champion needs a team!', say: ['I\'m on your team. Race you to the town hall!', 'You could always race the crabs.', 'Maybe you should take a rest.'], yes: 'A teammate! Transfer cancelled! Last one there carries the bags!', no: 'That\'s not team spirit. Swing and a miss!' },
+  posh: { why: 'Not one _invitation_, darling. Not a tea, not a party. One has feelings, you know.', say: ['Would you do me the honour of having tea with me?', 'We\'re not really a fancy sort of island.', 'Those are lovely suitcases.'], yes: 'Tea! At last, some manners. Have my hat boxes sent back at once, I\'m staying.', no: 'How... kind of you to say. My ship awaits.' },
+  shy: { why: 'I thought maybe I was _in the way_ here. It\'s okay. You don\'t have to say anything.', say: ['You\'re not in the way. You belong here.', 'You should speak up more.', 'You\'ll make new friends somewhere else.'], yes: 'I... belong here? ...Okay. I\'d like to stay. Thank you for coming to find me.', no: 'Oh. Um. Yes. Maybe you\'re right...' },
+  foodie: { why: 'I cooked dinner for two every night, and _ate both halves alone_. It\'s just not as tasty.', say: ['Save me a plate. I\'m coming to dinner!', 'At least you got seconds.', 'Cook for one, then. It\'s less washing up.'], yes: 'A dinner guest! Quick, where did I pack the good spoons? I\'m staying!', no: 'Hmm. That leaves a bad taste. Needs more... you know. Company.' },
+  dreamer: { why: 'I wrote this island a poem, and there was _nobody to read it to_. The tide says it\'s time to go.', say: ['Read it to me. I\'d love to hear it.', 'Tides come and go. Don\'t worry about it.', 'You could write a shorter one.'], yes: 'You\'d listen? Then the last verse has changed. It ends with me staying.', no: 'The wind carried your words right past me.' },
+};
+export const pleaOf = (pers: string): Plea => PLEA[pers] || PLEA.sunny;
+/** Has this player had their try today? */
+export const pledToday = (v: Villager, pid: string, day: number): boolean => v.pled?.[pid] === day;
+/** They unpack. */
+function unpack(v: Villager): void { delete v.go; delete v.pled; v.h = Math.max(STAY_HEARTS, v.h); v.top = Math.max(v.top || 0, v.h); v.idle = 0; }
+
 /* ---------- at work ---------- */
 export const JOB_NAME: Record<Job, string> = { shop: 'Merchant', cook: 'Cook', smith: 'Blacksmith', heal: 'Healer', merc: 'Mercenary', hall: 'Town clerk', bank: 'Banker', shelter: 'Animal keeper', museum: 'Curator' };
 /** What they say as you come in, and out on a walk. */
@@ -247,10 +274,14 @@ export function folkAct(h: FolkHome, m: any, who: Who, rnd: () => number = Math.
   if (!v) return m.op === 'give' ? { me: { t: 'folk_no', why: 'late', id, k: m.k, n: m.n } } : null;
   if (m.op === 'give') {
     if (!likes(id, String(m.k)) || m.n !== 1) return { me: { t: 'folk_no', why: 'late', id, k: m.k, n: m.n } }; // they get their things back. There's no limit to how many they'll take (hamilton 2027-01-02)
-    v.top = Math.max(v.top || 0, v.h); v.h = Math.min(HEARTS, v.h + 1); v.top = Math.max(v.top, v.h); v.idle = 0; v.given = day; return { all: { t: 'folk', op: 'gave', id, by: who.pid, k: m.k, n: m.n, folk } };
+    v.top = Math.max(v.top || 0, v.h); v.h = Math.min(HEARTS, v.h + 1); v.top = Math.max(v.top, v.h); v.idle = 0; if (v.go) unpack(v); /* any present they love changes their mind */ v.given = day; return { all: { t: 'folk', op: 'gave', id, by: who.pid, k: m.k, n: m.n, folk } };
   }
   if (m.op === 'favor') { // whoever did it has been paid by their own game; the heart comes once a day
-    if (v.fav === day) return null; v.fav = day; v.top = Math.max(v.top || 0, v.h); v.h = Math.min(HEARTS, v.h + 1); v.top = Math.max(v.top, v.h); v.idle = 0; return { all: { t: 'folk', op: 'favor', id, by: who.pid, folk } };
+    if (v.fav === day) return null; v.fav = day; v.top = Math.max(v.top || 0, v.h); v.h = Math.min(HEARTS, v.h + 1); v.top = Math.max(v.top, v.h); v.idle = 0; if (v.go) unpack(v); return { all: { t: 'folk', op: 'favor', id, by: who.pid, folk } };
+  }
+  if (m.op === 'stay') { // the right words, one try a day for each player
+    if (!v.go || pledToday(v, who.pid, day)) return null; if (m.say === 0) { unpack(v); return { all: { t: 'folk', op: 'stay', id, by: who.pid, folk } }; }
+    v.pled = { ...Object.fromEntries(Object.entries(v.pled || {}).filter(([, d]) => d === day)), [who.pid]: day }; return { me: { t: 'folk', op: 'nostay', id, folk } };
   }
   if (m.op === 'chat') {
     if (v.h < GIFT_HEARTS || v.met[who.pid] === day) return null;
@@ -266,13 +297,13 @@ export function folkAct(h: FolkHome, m: any, who: Who, rnd: () => number = Math.
   if (m.op === 'leave') { if (!who.admin) return null; const name = v.name, home = leave(h, id); return { all: { t: 'folk', op: 'out', id, name, why: 'asked', folk }, home }; }
   return null;
 }
-/** A new day on the island: anyone left without a present for too long loses a heart, then goes. */
+/** A new day on the island: anyone left without a present for too long loses a heart, and after the last one packs and waits at the dock for a few days, then goes. */
 export function folkDay(h: FolkHome, now: number, isle = ''): { changed: boolean; left: { id: string; name: string }[] } {
   const day = dayOf(now), folk = h.folk ||= {}, left: { id: string; name: string }[] = []; const fresh = settle(h, isle); if (h.folkDay === day) return { changed: fresh, left };
   h.folkDay = day;
   for (const v of Object.values(folk)) {
-    if (++v.idle >= IDLE_DAYS) { v.idle = 0; v.top = Math.max(v.top || 0, v.h); v.h--; }
-    if (v.h <= 0) { left.push({ id: v.id, name: v.name }); leave(h, v.id); } else delete (v as any).want; // from when they asked for one exact thing
+    if (v.go) v.go--; else if (++v.idle >= IDLE_DAYS) { v.idle = 0; v.top = Math.max(v.top || 0, v.h); if (--v.h <= 0) { v.h = 0; v.go = GO_DAYS; } }
+    if (v.go === 0) { left.push({ id: v.id, name: v.name }); leave(h, v.id); } else delete (v as any).want; // from when they asked for one exact thing
   }
   return { changed: true, left };
 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { THEMES } from '../src/area/plans';
 import { FISH } from '../src/core/fish';
 import { signFor, SHOPS } from '../src/area/shops';
-import { known, shopRank, skillBox, skillOf, SKILL_ODDS, starsOf, TELL_ODDS, TELL_TRADE, type Trade, atHome, HOME_ODDS, mayBuild, SHOP_LOOKS, shopKey, shopLook, shopOwner, TRADES, WORK_LINES, dayOf, folkAct, folkDay, folkId, FOLK_ID, FOLK_MAX, HEARTS, HEARTS_IN, IDLE_DAYS, PERSON, likes, NO_GIFT, giftsFor, giftsToday, noteGift, type Gifts, persOf, saysYes, tasteOf, TASTES, yesOdds, type FolkHome } from '../src/core/villagers';
+import { known, shopRank, skillBox, skillOf, SKILL_ODDS, starsOf, TELL_ODDS, TELL_TRADE, type Trade, atHome, HOME_ODDS, mayBuild, SHOP_LOOKS, shopKey, shopLook, shopOwner, TRADES, WORK_LINES, dayOf, folkAct, folkDay, folkId, FOLK_ID, FOLK_MAX, HEARTS, HEARTS_IN, IDLE_DAYS, PERSON, likes, NO_GIFT, giftsFor, giftsToday, noteGift, type Gifts, persOf, saysYes, tasteOf, TASTES, yesOdds, GO_DAYS, STAY_HEARTS, PLEA, type FolkHome } from '../src/core/villagers';
 
 const now = Date.UTC(2026, 11, 24, 12), me = { pid: 'p_mayor', islander: true, admin: true, now }, guest = { pid: 'p_guest', islander: false, admin: false, now };
 const who = (n: number) => ({ id: folkId('area', 'npc' + n), name: 'Villager ' + n, app: { race: 'cat' }, s: 1 });
@@ -41,8 +41,16 @@ describe('villagers', () => {
   it('is only asked to leave by the mayor or a co-mayor, and the house comes down too', () => { const h = home(1), id = who(0).id; h.npc![id] = { x: 1, z: 1 }; expect(folkAct(h, { op: 'leave', id }, guest)).toBe(null); expect(folkAct(h, { op: 'leave', id }, me)!.home).toBe(true); expect(h.npc![id]).toBeUndefined(); expect(h.folk![id]).toBeUndefined(); });
   it('drifts away if nobody brings anything, on days somebody plays', () => {
     const h = home(1), id = who(0).id; h.npc![id] = { x: 1, z: 1 }; let days = 0, left: { name: string }[] = []; h.folkDay = dayOf(now);
-    while (!left.length && days < 99) { days++; left = folkDay(h, now + days * 864e5).left; } expect(days).toBe(HEARTS_IN * IDLE_DAYS); expect(left[0].name).toBe('Villager 0'); expect(h.npc![id]).toBeUndefined();
+    while (!left.length && days < 99) { days++; left = folkDay(h, now + days * 864e5).left; } expect(days).toBe(HEARTS_IN * IDLE_DAYS + GO_DAYS); expect(left[0].name).toBe('Villager 0'); expect(h.npc![id]).toBeUndefined();
     const k = home(1); k.folkDay = dayOf(now); folkDay(k, now + 300 * 864e5); expect(k.folk![id].h).toBe(HEARTS_IN); /* a long break counts as one day */ expect(folkDay(k, now + 300 * 864e5).changed).toBe(false);
+  });
+  it('packs after the last heart, and stays for the right words or a present', () => {
+    const pack = () => { const h = home(1), v = h.folk![who(0).id]; h.folkDay = dayOf(now); v.h = 1; v.idle = IDLE_DAYS - 1; folkDay(h, now + 864e5); return { h, v, id: v.id }; };
+    const a = pack(), day2 = { ...guest, now: now + 864e5 }; expect([a.v.h, a.v.go]).toEqual([0, GO_DAYS]); expect(folkAct(home(1), { op: 'stay', id: a.id, say: 0 }, me)).toBe(null);
+    expect(folkAct(a.h, { op: 'stay', id: a.id, say: 2 }, day2)!.me.op).toBe('nostay'); expect(folkAct(a.h, { op: 'stay', id: a.id, say: 0 }, day2)).toBe(null); expect(a.v.go).toBe(GO_DAYS); // one try a day
+    expect(folkAct(a.h, { op: 'stay', id: a.id, say: 0 }, { ...me, now: day2.now })!.all.op).toBe('stay'); expect([a.v.h, a.v.go, a.v.pled]).toEqual([STAY_HEARTS, undefined, undefined]); // a friend still can
+    const b = pack(), k = ['sword', 't:shell', 'fruit', 'f:' + FISH[0].k].find(k => likes(b.id, k)); folkAct(b.h, { op: 'give', id: b.id, k, n: 1 }, me); expect([b.v.h, b.v.go]).toEqual([STAY_HEARTS, undefined]);
+    expect(Object.keys(PLEA)).toEqual(Object.keys(PERSON)); for (const p of Object.values(PLEA)) expect(p.why.split('_').length).toBe(3);
   });
   it('rarely has a present, for close friends, one chance a day each', () => {
     const h = home(1), id = who(0).id, v = h.folk![id]; expect(folkAct(h, { op: 'chat', id }, me, () => 0)).toBe(null); v.h = HEARTS;
