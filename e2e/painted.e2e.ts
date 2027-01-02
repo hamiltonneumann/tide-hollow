@@ -22,7 +22,7 @@ const painted = (p: Page, spots: number[][]) => p.evaluate((spots) => {
 }, spots);
 /** Opens the paper map, and waits for the new parts to be painted in. */
 async function look(p: Page, path: string) {
-  await p.evaluate(() => { const g = (window as any).thDebug.game; if (!g.P.inv.includes('map')) g.P.inv[1] = 'map'; });
+  await p.evaluate(() => { const g = (window as any).thDebug.game; g.P.tools = ['map']; });
   const open = () => p.evaluate(() => !!(window as any).thDebug.game.mapOpen); // a slow machine can take a while to raise it, and pressing M again would put it away
   await expect(async () => { if (!await open()) await p.keyboard.press('KeyM'); await expect.poll(() => p.evaluate(() => { const g = (window as any).thDebug.game; return g.mapOpen && g.me.c.mapW > .97; }), { timeout: 15_000 }).toBe(true); }).toPass({ timeout: 120_000 });
   await p.waitForTimeout(5000); await p.screenshot({ path }); await p.keyboard.press('KeyM');

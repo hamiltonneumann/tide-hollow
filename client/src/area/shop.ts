@@ -12,7 +12,7 @@ import { closet, OUTFITS, WEAR } from '../entities/appearance';
 import { renderHUD } from '../net/party';
 import { renderPassDot, unlockOutfit, unlockWear } from '../entities/thomas';
 import { gainCoins, healMe, hpFull, feast } from '../entities/combat';
-import { bagOf as bag, equip, bagFace, freeSlot, freeSlots, nthOf, packStraightOn, pullWear, renderBag, takeItem } from '../ui/inventory';
+import { bagOf as bag, equip, bagFace, freeSlot, freeSlots, loseBundle, nthOf, packStraightOn, pullWear, renderBag, takeItem } from '../ui/inventory';
 import { isPack } from '../core/packs';
 import { openModal, closeModals } from '../ui/modals';
 import { onHold } from '../ui/hold';
@@ -21,7 +21,8 @@ import { sfx } from '../audio/sound';
 import { AREA, type LiveNpc } from './state';
 import { digsLeft } from '../entities/fetch';
 import { DIGS } from '../core/wild';
-import { ARROWS, PACK_OF, tidyShot } from '../core/arrows';
+import { ARROWS, BUNDLES_MAX, bundlesIn, PACK_OF, tidyShot } from '../core/arrows';
+import { hasTool, isTool } from '../core/tools';
 import { MERC_WK, buyRank, buysFinds, buysFrom, forSale, UP_STEP, type Ware, type Work } from './jobs';
 import { boughtOf, noteBought, perDay, rankFor, resale, restockIn } from '../core/trade';
 import { STRIPES, stripeId, stripeKey, stripeToday } from '../core/stripes';
@@ -50,7 +51,7 @@ const nextUp = (u: number, full: boolean): string => full ? rarityOf(u).n + ', '
 const save = () => store.set('th_player', game.P);
 const coins = () => game.P.coins || 0;
 function pay(p: number): boolean { if (coins() < p) { toast('You need ' + (p - coins()) + ' more coins'); sfx('tap', .8, .6); return false; } if (p) gainCoins(-p); sfx('buy'); return true; }
-const owned = (k: string): boolean => { if (keyId(k)) return keysHeld(keyId(k)) > 0; if (stripeId(k)) return haveStripe(stripeId(k)); const [t, a, b] = k.split(':'), has = (s: string, id: string) => !!WEAR[s] && closet(game.P, s).includes(id); if (t === 'o') return !!OUTFITS[a] && Object.entries(OUTFITS[a].wear).every(([s, id]) => has(s, id)); return t === 'w' && has(a, b); };
+const owned = (k: string): boolean => { if (isTool(k)) return hasTool(game.P, k); if (keyId(k)) return keysHeld(keyId(k)) > 0; if (stripeId(k)) return haveStripe(stripeId(k)); const [t, a, b] = k.split(':'), has = (s: string, id: string) => !!WEAR[s] && closet(game.P, s).includes(id); if (t === 'o') return !!OUTFITS[a] && Object.entries(OUTFITS[a].wear).every(([s, id]) => has(s, id)); return t === 'w' && has(a, b); };
 
 /* ---------- the day's stock (core/trade.ts): yours alone, kept with the island you're from. Trying an area out in the world maker has shelves of its own ---------- */
 const tried = new WeakMap<LiveNpc, Record<string, number>>(), shelf = (n: LiveNpc): string => (AREA.on ? AREA.id : 'home') + '/' + n.id;
@@ -147,11 +148,11 @@ function draw(n: LiveNpc, w: Work, at = 0): void {
 }
 /** What's full, if there's no room for one more of these. Clothes and keys always fit, and a backpack goes straight on your back if it can. */
 function noRoom(k: string): string {
-  if (fishOf(k)) return fishCount() >= BASKET ? 'Basket full' : ''; if (findOf(k)) return findCount(k) >= POUCH ? 'Pouch full' : ''; if (!INAME[k] || keyId(k)) return '';
-  return (k === 'fruit' ? roomFor(k) > 0 : freeSlot() >= 0) || packStraightOn(k) ? '' : game.P.pack ? 'Backpack full' : 'Pockets full';
+  if (fishOf(k)) return fishCount() >= BASKET ? 'Basket full' : ''; if (findOf(k)) return findCount(k) >= POUCH ? 'Pouch full' : ''; if (!INAME[k] || keyId(k) || isTool(k)) return '';
+  return (k === 'fruit' || k === ARROWS ? roomFor(k) > 0 : freeSlot() >= 0) || packStraightOn(k) ? '' : game.P.pack ? 'Backpack full' : 'Pockets full';
 }
 /** How many more of these you have room for. Clothes, keys and what goes straight on your back come one at a time. */
-const roomFor = (k: string): number => fishOf(k) ? BASKET - fishCount() : findOf(k) ? POUCH - findCount(k) : k === 'fruit' ? bag().includes(k) ? FRUIT.max - (game.P.fruit || 0) : freeSlot() < 0 ? 0 : FRUIT.max : !INAME[k] || keyId(k) || isPack(k) ? 1 : freeSlots();
+const roomFor = (k: string): number => fishOf(k) ? BASKET - fishCount() : findOf(k) ? POUCH - findCount(k) : k === 'fruit' ? bag().includes(k) ? FRUIT.max - (game.P.fruit || 0) : freeSlot() < 0 ? 0 : FRUIT.max : k === ARROWS ? bag().includes(k) || freeSlot() >= 0 ? BUNDLES_MAX - bundlesIn(bag(), game.P.bundles) : 0 : !INAME[k] || keyId(k) || isPack(k) || isTool(k) ? 1 : freeSlots();
 /** Into your bag. Fruit all goes in one place there, with a count on it. */
 function give(k: string): void { if (k !== 'fruit') takeItem(k); else if (bag().includes(k)) game.P.fruit = (game.P.fruit || 0) + 1; else { game.P.fruit = 1; takeItem(k); } }
 /** Pays for this many and hands them over. How many it came to and where they went, or null if there was no deal. */
@@ -170,7 +171,7 @@ function buyOne(q: Ware): string {
   if (findOf(q.k)) { if (coins() < q.p) { pay(q.p); return ''; } if (!addFind(q.k)) { toast('You can\'t carry any more of those'); return ''; } pay(q.p); return 'In your pouch'; }
   if (keyId(q.k)) return !owned(q.k) && pay(q.p) && addKey(q.k) ? 'On your key ring' : '';
   const on = packStraightOn(q.k); if (!INAME[q.k]) return ''; if (noRoom(q.k)) { toast(game.P.pack ? 'Your backpack is full' : 'Your pockets are full'); return ''; }
-  if (!pay(q.p)) return ''; if (q.k === 'spade' && !bag().includes('spade')) (game.P as any).spade = 0; give(q.k); return on ? 'On your back' : game.P.pack ? 'In your backpack' : 'In your pocket';
+  if (isTool(q.k) && owned(q.k) || !pay(q.p)) return ''; if (isTool(q.k)) { give(q.k); return 'In your bag'; } if (q.k === 'spade' && !bag().includes('spade')) (game.P as any).spade = 0; give(q.k); return on ? 'On your back' : game.P.pack ? 'In your backpack' : 'In your pocket';
 }
 /** Everything you're carrying that could be sold: gear, fish and treasures. Clothes are yours for good, and so is a worn backpack until you take it off. at: a weapon's place in your bag, since no two need be alike. */
 const goods = (): { k: string; at?: number }[] => {
@@ -184,7 +185,7 @@ function sellRows(list: HTMLElement, w: Work, again: () => void, yay: Yay): void
   if (all && lot.every(given) && many > 1) list.append(row(POUCH_ICON, 'All your treasures', 'You have ' + many + (findCount(UP_GEM) || findsHeld().some(wareRune) ? '. Keeps your crystals and runes for the blacksmith' : ''), all, 'Sell', () => { const was = coins(); sellFinds(given, lot); sold(POUCH_ICON, was); }));
   const rows: { no: boolean; e: HTMLElement }[] = [];
   for (const { k, at } of goods()) {
-    const fish = !!fishOf(k), found = !!findOf(k), arm = at !== undefined, held = game.P.inv.filter(q => q === k).length, total = bag().filter(q => q === k).length, nth = arm ? nthOf(k, at) : 0;
+    const fish = !!fishOf(k), found = !!findOf(k), arm = at !== undefined, held = k === ARROWS ? bundlesIn(game.P.inv, game.P.bundles) : game.P.inv.filter(q => q === k).length, total = k === ARROWS ? held : bag().filter(q => q === k).length, nth = arm ? nthOf(k, at) : 0;
     const have = arm ? 1 : found ? findCount(k) : fish ? game.P.fish?.[k] || 0 : k === 'fruit' ? game.P.fruit || 0 : held; if (!have) continue;
     // the first of its kind in your bag is the one with the upgrades and the rune (core/rarity.ts)
     const up = arm && !nth ? upOf(k) : 0, own = mine.find(q => q.k === k), each = own ? own.p + up * 20 : any(k) ? resale(k, up, forSale(w).find(q => q.k === k)?.p) : 0, gone = tidyShot(game.P.shot), cost = (n: number) => k === 'spade' && !own && n >= total ? each * (n - 1) + Math.floor(each * digsLeft() / DIGS) : k === ARROWS && n >= total ? each * (n - 1) + Math.floor(each * (1 - gone / PACK_OF)) : each * n; // of your shovels, the used one goes last, and so does an open pack of arrows
@@ -199,7 +200,8 @@ function sellRows(list: HTMLElement, w: Work, again: () => void, yay: Yay): void
       } else {
         if (isPack(k) && (game.P.packInv || []).some(Boolean)) { toast('Empty it first'); return; }
         if (k === 'fruit' && (game.P.fruit || 0) > n) game.P.fruit = (game.P.fruit || 0) - n;
-        else { if (game.P.eq === k && (k === 'fruit' || held <= n)) equip(null); for (let i = game.P.inv.length - 1, left = k === 'fruit' ? held : n; i >= 0 && left; i--) if (game.P.inv[i] === k) { if (k === ARROWS) pullWear(k, 0); game.P.inv[i] = null; left--; } if (k === 'fruit') game.P.fruit = 0; }
+        else if (k === ARROWS) for (let i = 0; i < n; i++) loseBundle();
+        else { if (game.P.eq === k && (k === 'fruit' || held <= n)) equip(null); for (let i = game.P.inv.length - 1, left = k === 'fruit' ? held : n; i >= 0 && left; i--) if (game.P.inv[i] === k) { game.P.inv[i] = null; left--; } if (k === 'fruit') game.P.fruit = 0; }
       }
       save(); gainCoins(cost(n)); renderBag(); sold(pic, was, n);
     }, off, arm ? rankOf(up) : undefined, Infinity, '', 0, arm ? { key: ' ' + at } : { max: have, cost }) });

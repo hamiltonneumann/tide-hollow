@@ -1,4 +1,5 @@
 /* The island map (phase 2 split from main.ts, code moved verbatim). */
+import { hasTool } from '../core/tools';
 import * as THREE from 'three';
 import { game } from '../core/state';
 import { MW, MK, MH, MAPW, MAPH, mapLook } from './map';
@@ -37,7 +38,7 @@ export function mapMesh(c: any){const g=new THREE.Group(),piv=new THREE.Group();
  const b=new THREE.Mesh(new THREE.PlaneGeometry(MAPW,MAPH),tm('#e3c98f'));b.rotation.y=Math.PI;b.position.z=-.002;paper.add(b);
  const rolls=[-1,1].map(s=>{const r=mesh(new THREE.CylinderGeometry(.035,.035,MAPH+.04,10),tm('#d9b779'));r.position.x=s*MAPW/2;tilt.add(r);return r});
  g.userData={paper,rolls,face:f};g.visible=false;c.g.add(g);return g}
-export function mapTool(){if(game.mode!=='play'||!game.me||game.paused)return;if(game.indoor){toast('Your map only works outdoors');return}if(!game.mapOpen&&!game.P.inv.includes('map')){toast('Your map isn\'t in your backpack');return}game.mapOpen?closeMap():openMap()}
+export function mapTool(){if(game.mode!=='play'||!game.me||game.paused)return;if(game.indoor){toast('Your map only works outdoors');return}if(!game.mapOpen&&!hasTool(game.P,'map')){toast('You don\'t have a map yet');return}game.mapOpen?closeMap():openMap()}
 export function openMap(){if(game.mapOpen||game.mode!=='play'||!game.me||game.me.c.swim||game.me.jy>0)return;if(game.P.eq==='camera')equip(null);toggleBag(false);toggleEmotes(false);stopEmote();if(game.P.eq==='sign')equip(null);
  if(game.thomas&&game.thomas.talk>0){game.thomas.talk=0;$('#bubble').classList.add('hide')}game.mapOpen=true;game.me.c.map=true;mapT=0;renderEq();mapLook.x=mapLook.y=0;mapLook.on=false;mapLook.k=0;drawMap();NET.fx(8,1)}
 export function closeMap(){if(!game.mapOpen)return;game.mapOpen=false;renderEq();if(game.me){game.me.c.map=false;game.me.c.head.visible=true}NET.fx(8,0)}

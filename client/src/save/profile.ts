@@ -16,6 +16,7 @@ import { classOf } from '../core/classes';
 import { game } from '../core/state';
 import type { Profile } from '../core/types';
 import { endTest, oneKit } from '../core/onekit';
+import { tidyCarry } from '../core/tools';
 import { ROOM } from '../world/terrain';
 import { store } from './store';
 import { uid } from '../core/util';
@@ -73,7 +74,7 @@ let moved=0;
 /** Says, once, that things from other islands went into the chest. */
 export function toldMoved(say: (n: number)=>void){if(moved)say(moved);moved=0}
 if(!game.P.oneKit){if(game.P.kitCode||Object.keys(game.P.kits||{}).length){store.trySet('th_kits_old',game.P);const{extra,...all}=oneKit(game.P);moved=extra;Object.assign(game.P,all);while(game.P.inv.length<INV_ALL)game.P.inv.push(null);game.P.inv=game.P.inv.slice(0,INV_ALL).map(k=>k&&isItem(k)?k:null);game.P.chest=tidyChest(game.P.chest,isItem)}game.P.oneKit=true;store.set('th_player',game.P)}
-endTest(game.P,INV_ALL);
+endTest(game.P,INV_ALL);tidyCarry(game.P);store.set('th_player',game.P);
 if(game.P.app)game.P.app.pack=game.P.pack||null;
 game.P.eq=null;
 /* settings (moved here from the passport so they exist before any module reads them) */

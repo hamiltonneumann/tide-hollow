@@ -1,4 +1,4 @@
-// The boats Sailor Sam sells (hamilton 2026-12-29): each opens at a level, and the nicer the boat, the better the fish.
+// The boats for sale at the stand on the dock (hamilton 2026-12-29): each opens at a level, and the nicer the boat, the better the fish.
 // Plain data and rules, shared with the room server and the tests. How a boat sails is in area/boatkinds.ts; the shop is
 // ui/boatyard.ts. One of each kind per player: once bought it stays yours, wherever it's moored.
 export interface BoatWare { k: string; /** the level it opens at, as shown on screen */ lv: number; p: number; /** what it adds to your pole's luck when you fish from it */ luck: number; about: string }
@@ -16,7 +16,7 @@ export const boatsOpened = (from: number, to: number): BoatWare[] => BOAT_WARES.
 export type Owned = Record<string, string[]>;
 export const tidyOwn = (v: unknown): Owned => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([, l]) => Array.isArray(l)).map(([id, l]) => [id, BOAT_WARES.map(b => b.k).filter(k => (l as unknown[]).includes(k))])) : {};
 interface Placed { k: string; by?: string }
-/** Is one yours already? Boats built from the construction permit, before Sam sold them, count. */
+/** Is one yours already? Boats built from the construction permit, before they were for sale, count. */
 export const ownsBoat = (own: Owned | undefined, objs: readonly Placed[] | undefined, id: string, k: string): boolean => !!own?.[id]?.includes(k) || moored(objs, id, k);
 /** Is yours in the water now? */
 export const moored = (objs: readonly Placed[] | undefined, id: string, k: string): boolean => !!objs?.some(o => o.k === k && o.by === id);

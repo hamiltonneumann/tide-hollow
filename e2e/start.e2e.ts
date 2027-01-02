@@ -67,7 +67,7 @@ test('a new player wakes on the beach, meets Thomas, learns to build, and makes 
   await expect.poll(() => page.evaluate(() => (window as any).thDebug.game.P.pack)).toBeTruthy();
   // the town hall comes first, and no exploring yet
   expect(await hearThomas(page)).toContain('needs a town hall'); await expect.poll(async () => (await see(page)).hall).toBe(true);
-  expect((await see(page)).inv.sort()).toEqual(['camera', 'map', 'townhall']);
+  expect((await see(page)).inv.sort()).toEqual(['townhall']); expect(await page.evaluate(() => (window as any).thDebug.game.P.tools)).toEqual(['camera', 'map']); // they take no place
   expect(await hearThomas(page)).toContain('Build the town hall first');
   await hold(page, 'townhall');
   // somewhere with room for it: every island's trees are in different places

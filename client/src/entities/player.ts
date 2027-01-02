@@ -16,6 +16,7 @@ import { boatEdge, landY, SWIM_MAX, shapeF, dockUV, dockW, DOCK_L, ROOM, onDock,
 import { lerp, clamp, $ } from '../core/util';
 import { MOOR, onDeck, shipY } from '../world/moor';
 import { samTarget } from '../world/voyage';
+import { standTarget } from '../world/boatstand';
 import { inTalk, stay } from '../camera/talkcam';
 import { missionOn, missionWas, TALK, talkThomas } from './thomas';
 import { openFlag } from '../ui/flagpaint';
@@ -144,7 +145,7 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
  if(!game.placing&&!game.hp&&digNear()){target={dig:true,nohit:true};act.textContent=k+digLabel();act.classList.remove('hide');return}
  if(AREA.on){const t=areaTarget();if(t){target=t;act.textContent=k+t.label;act.classList.remove('hide');return}}
  if(!AREA.on&&!game.indoor&&!game.hp&&!game.placing&&!isPermit(game.P.eq)){const b=boatNear();if(b&&b.d<1.5){target={boat:b.b,nohit:true};act.textContent=k+(b.b.who.length?'hop in':'drive the boat');act.classList.remove('hide');return}}
- {const t=samTarget();if(t){target=t;act.textContent=k+t.label;act.classList.remove('hide');return}}
+ {const t=samTarget()||(isPermit(game.P.eq)?null:standTarget());if(t){target=t;act.textContent=k+t.label;act.classList.remove('hide');return}}
  {const n=keeperNear();if(n){target={vil:n,keeper:true,nohit:true};act.textContent=k+keeperLabel();act.classList.remove('hide');return}}
  if(!isPermit(game.P.eq)&&visitorNear()){target={vil:visitorNear(),visitor:true,nohit:true};act.textContent=k+visitorLabel();act.classList.remove('hide');return}
  {const w=villagerNear();if(w&&!(isPermit(game.P.eq)&&!game.hp)&&!homeDoorNear()){target={vil:w,nohit:true};act.textContent=k+'talk to '+w.name;act.classList.remove('hide');return}}

@@ -21,7 +21,7 @@ test('what you drop when knocked out waits for you, until you are knocked out ag
   await step(page, `return D.ME.ko <= 0`);
 
   // it's on the map, and still there after a trip home
-  await D(page, (D) => { D.game.P.inv[1] = 'map'; }); await page.keyboard.press('KeyM'); await step(page, `return D.game.mapOpen && D.game.me.c.mapW > .95`); await page.screenshot({ path: 'test-results/lost-map.png' }); await page.keyboard.press('KeyM');
+  await D(page, (D) => { D.takeItem('map'); }); await page.keyboard.press('KeyM'); await step(page, `return D.game.mapOpen && D.game.me.c.mapW > .95`); await page.screenshot({ path: 'test-results/lost-map.png' }); await page.keyboard.press('KeyM');
   await goHome(page); await atHome(page); await step(page, `return !D.lostSeen()`); await callTrip(page, 'e2elost'); await landed(page, 'Lost Cove'); await step(page, `return D.lostSeen()`);
   await D(page, (D) => { for (const f of D.foes) f.o.see = 0; });
 
