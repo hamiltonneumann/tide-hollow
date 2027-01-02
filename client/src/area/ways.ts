@@ -46,7 +46,7 @@ export function hazeTick(t: number): void { CLOCK.value = t; LIGHT.value = 1 - .
 
 /* ---------- padlocks and bars ---------- */
 const IRON = '#5b6272';
-export const lockColour = (l: Lock, keys: Key[]): string => l.k === 'key' ? keys.find(k => k.i === l.key)?.c || KEY_COLS[0] : l.k === 'coin' ? '#ffc93c' : '#7cc0ff';
+export const lockColour = (l: Lock, keys: Key[]): string => l.k === 'key' ? keys.find(k => k.i === l.key)?.c || KEY_COLS[0] : l.k === 'coin' ? '#ffc93c' : l.k === 'foes' ? '#ff5d6c' : '#7cc0ff';
 function padlock(col: string): THREE.Group {
   const q = new THREE.Group(); fPut(q, FB(.52, .44, .2), col, 0, 0, 0); fPut(q, new THREE.TorusGeometry(.17, .05, 8, 16, Math.PI), '#dfe6ef', 0, .22, 0);
   for (const e of [-1, 1]) { fPut(q, FC(.065, .065, .03, 12), '#3a2342', 0, .04, e * .105, { rx: Math.PI / 2, cast: false }); fPut(q, FB(.05, .15, .03), '#3a2342', 0, -.05, e * .105, { cast: false }); } return q;
