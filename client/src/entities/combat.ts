@@ -26,7 +26,7 @@ import { AFAR, saveUp } from '../core/afar';
 import { dropChar, slimChar } from './slim';
 import { allBroken, conditions, hitWith } from '../core/wear';
 import { harderIn } from '../core/challenge';
-import { ARROWS, arrowsIn, FIRST_PACKS, PACK_OF, shootOne } from '../core/arrows';
+import { ARROWS, arrowsIn, FIRST_PACKS, PACK_OF, pile } from '../core/arrows';
 import { loot, type Loot } from '../core/locks';
 import { stage } from '../render/stage';
 import * as THREE from 'three';
@@ -462,13 +462,13 @@ let noArT=-1e9;
 /** You're out of arrows: says so now and then, rather than on every tap. */
 function sayNoArrows(){sfx('tap',.8,.6);if(performance.now()-noArT<2500)return;noArT=performance.now();const P=game.P;
  toast(!P.quiver?'Make room in your bag: your bow comes with free arrows':(P.packInv||[]).includes(ARROWS)?'Your arrows are in your backpack. Put it on first':'You\'re out of arrows. Merchants sell packs of '+PACK_OF)}
-/** One arrow less. The empty pack leaves your bag. */
-function useArrow(){const P=game.P,s=shootOne(P.inv,P.shot);if(!s)return;P.shot=s.shot;if(s.empty)P.inv[P.inv.indexOf(ARROWS)]=null;store.set('th_player',P);renderBag();if(!arrowsIn(P.inv,P.shot))toast('That was your last arrow')}
+/** One arrow less. The last one takes the empty pack out of your bag. */
+function useArrow(){const P=game.P,n=arrowsIn(P.inv,P.shot,P.bundles);if(!n)return;Object.assign(P,pile(n-1));if(n<2)P.inv[P.inv.indexOf(ARROWS)]=null;store.set('th_player',P);renderBag();if(n<2)toast('That was your last arrow')}
 /** The first bow you hold on an island comes with arrows, as many packs as you have room for (core/arrows.ts). */
-function firstArrows(){const P=game.P;if(P.quiver||P.eq!=='bow'||game.mode!=='play')return;let n=0;while(n<FIRST_PACKS&&freeSlot()>=0&&takeItem(ARROWS))n++;if(!n)return;P.quiver=true;store.set('th_player',P);toast('Your bow comes with '+n*PACK_OF+' arrows. Merchants sell more')}
+function firstArrows(){const P=game.P;if(P.quiver||P.eq!=='bow'||game.mode!=='play')return;let n=0;while(n<FIRST_PACKS&&(n||freeSlot()>=0)&&takeItem(ARROWS))n++;if(!n)return;P.quiver=true;store.set('th_player',P);toast('Your bow comes with '+n*PACK_OF+' arrows. Merchants sell more')}
 /** The action button with the bow: hold to aim (a low camera over your shoulder and a crosshair), let go to shoot. */
 function bowAction(){const me=game.me!;if(ME.wrap>0){wriggle();return}if(ME.aiming||tooTired()||ME.stun>0)return;
- if(!arrowsIn(game.P.inv,game.P.shot)){sayNoArrows();return}
+ if(!arrowsIn(game.P.inv,game.P.shot,game.P.bundles)){sayNoArrows();return}
  if(ME.en<bowCost()){exhaust();return}
  if(!PRESS.on){shoot(.6,me.yaw,.03,null);return}/* tapped a button rather than held: a quick shot straight ahead */
  ME.aiming=true;ME.bowT=0;ME.lowOn=true;ME.lowWalk=0;if(view.low<.5||ME.lockF)view.aimYaw=me.yaw;xhair().classList.remove('on','hit');view.aimPitch=.03;xhair().classList.remove('hide');NET.fx(12,20)}
@@ -885,7 +885,7 @@ export function swordStats(k=game.P.eq||'sword'){const rn=runeOf(game.P.rune,k),
  if(k==='bow')return{dmg:[up(TUNE.bowDmg[0])+s,up(TUNE.bowDmg[1])+s+3],spd:Math.floor(TUNE.enMax/bowCost()),crit};
  const B=BLADE[k]||BLADE.sword;return{dmg:[up(B.dmg[1])+s,up(B.dmg[3]*(k==='dual'?1.6:1))+s+3],spd:Math.floor(TUNE.enMax/(enCost()*B.cost)),crit}}
 let wsKey='';
-function weaponClock(){const k=game.P.eq||'',on=!!BLADE[k]||k==='bow',st=on?swordStats(k):null,r=on?rankOf(upsOf(game.P.up,k)):0,rn=on?runeOf(game.P.rune,k):null,ar=k==='bow'?arrowsIn(game.P.inv,game.P.shot):-1,key=on?k+r+rn+ar+JSON.stringify(st):'';if(key===wsKey)return;wsKey=key;
+function weaponClock(){const k=game.P.eq||'',on=!!BLADE[k]||k==='bow',st=on?swordStats(k):null,r=on?rankOf(upsOf(game.P.up,k)):0,rn=on?runeOf(game.P.rune,k):null,ar=k==='bow'?arrowsIn(game.P.inv,game.P.shot,game.P.bundles):-1,key=on?k+r+rn+ar+JSON.stringify(st):'';if(key===wsKey)return;wsKey=key;
  $('#clock').classList.toggle('wpn',on);if(!st)return;$('#ckWn').textContent=INAME[k]+(ar<0?'':' ×'+ar);if(rn)$('#ckWn').insertAdjacentHTML('beforeend',runeBadge(rn));const tag=$('#ckWr');tag.textContent=rarityOf(r).n;tag.dataset.r=String(r);$('#ckWs').innerHTML=`DMG <b>${st.dmg[0]}-${st.dmg[1]}</b><i>|</i>SPD <b>${st.spd}</b><i>|</i>CRIT <b>${st.crit}%</b>`}
 
 /* ---------- other players' swords ---------- */
