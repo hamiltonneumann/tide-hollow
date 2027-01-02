@@ -16,6 +16,7 @@ import { renderHUD } from '../net/party';
 import { hideLoad, showLoad } from '../ui/loading';
 import { AREA } from './state';
 import { DELVE, isDelve } from '../core/delve';
+import { delving } from './hauling';
 import { floorOf } from './delve';
 import { tidyDoc, unpackHeights, type AreaDoc } from './doc';
 import { dockObj, landing } from './landing';
@@ -50,17 +51,19 @@ function hazeOf(col: string): void { hazy = col ? '#' + new Color(col).lerp(new 
 /** The trip is over, one way or another. */
 export function arrived(): void { if (going && AREA.on && voyage) tally('trips'); going = false; fade(false); if (!AREA.on) return; if (!AREA.test && AREA.id && !isDelve(AREA.id) && !(game.P.worlds || []).includes(AREA.id)) { game.P.worlds = [...(game.P.worlds || []), AREA.id]; store.set('th_player', game.P); } arrive(); }
 /** It never got there: back to where you were. */
-function stranded(): void { going = false; fade(false); AREA.bySea = false; if (filming()) backAshore(); }
+function stranded(): void { going = false; fade(false); AREA.bySea = AREA.fromCave = false; if (filming()) backAshore(); }
 /** Off to an area ('' = home). Everyone from your island who goes there meets up in the same one. sea: aboard the ship. */
 export function travel(id: string, haze = '', sea = false): void {
   if (going || !game.island) return;
   if (AREA.test) { if (id === '' && AREA.leave) AREA.leave(); else toast('Doors work once the area is published'); return; }
   if (!NET.on || !NET.code) { toast('Areas need the online game'); return; }
   if (NET.away) { toast('You can sail again once you\'re back online'); return; }
+  const up = delving() && !id, down = isDelve(id) && !delving(); AREA.fromCave = up;
   bound = id ? 'Sailing to ' + nameOf(id) + '…' : 'Sailing home to ' + game.island.name + '…';
   way = 'On the way to ' + (id ? isDelve(id) ? 'the next floor' : nameOf(id) : game.island.name) + '…'; // on foot, through a coloured door
+  if (up) way = 'Back up to ' + game.island.name + '…'; if (down) way = 'Down into the dark…'; if (up || down) bound = way;
   if (game.hall) { toast('You can go once the town meeting is over'); return; }
-  const n = ++trip; /* so the give-up timer of an earlier trip can't end this one */ going = true; voyage = sea && !!id; AREA.bySea = sea || !id; /* you always come home on the ship */ closeModals(); hazeOf(haze); fade(true); NET.statT = 0; NET.stats();
+  const n = ++trip; /* so the give-up timer of an earlier trip can't end this one */ going = true; voyage = sea && !!id; AREA.bySea = sea || !id && !up; /* you come home on the ship, unless you come up out of the cave */ closeModals(); hazeOf(haze); fade(true); NET.statT = 0; NET.stats();
   setTimeout(() => { if (going && n === trip) NET.connect(NET.code, game.island ? game.island.name : '', id); }, haze ? 620 : 300);
   setTimeout(() => { if (going && n === trip) stranded(); }, 15000);
 }
@@ -83,15 +86,15 @@ export function goThrough(to: string, haze = ''): void {
 
 /* ---------- the places Sam knows, and the way home ---------- */
 export const places = (): AreaRow[] => areas;
-export async function loadPlaces(): Promise<void> { if (!NET.on) return; try { areas = [DELVE, ...(await NET.api('/api/areas')) as AreaRow[]].sort((a, b) => (a.lv || 0) - (b.lv || 0)); } catch { /* keep the last list */ } }
+export async function loadPlaces(): Promise<void> { if (!NET.on) return; try { areas = ((await NET.api('/api/areas')) as AreaRow[]).sort((a, b) => (a.lv || 0) - (b.lv || 0)); } catch { /* keep the last list */ } }
 /** The settings are opening: in an area they have the way home. */
-function homeRow(): void { const b = $('#setHome'); b.classList.toggle('hide', !AREA.on); b.textContent = AREA.test ? 'Back to the maker' : 'Sail home'; }
+function homeRow(): void { const b = $('#setHome'); b.classList.toggle('hide', !AREA.on); b.textContent = AREA.test ? 'Back to the maker' : delving() ? 'Leave the dungeon' : 'Sail home'; }
 async function checkMaker(): Promise<void> {
   maker = false; if (NET.on && NET.token) try { maker = !!(await post('/api/maker/me')).maker; } catch { /* not a maker */ }
   $('#bMaker').classList.toggle('hide', !maker); $('#cMaker').classList.toggle('hide', !maker);
 }
 /** Opening the title screen: is this account a maker? */
-export function titleShown(): void { fade(false); going = false; AREA.bySea = false; void checkMaker(); void loadPlaces(); }
+export function titleShown(): void { fade(false); going = false; AREA.bySea = AREA.fromCave = false; void checkMaker(); void loadPlaces(); }
 /** The maker is its own download: nobody else's phone ever loads it. */
 async function openMaker(): Promise<void> {
   const b = $<HTMLButtonElement>('#bMaker'); b.disabled = true;

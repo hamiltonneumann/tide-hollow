@@ -60,6 +60,7 @@ import { addTool, hasTool, isTool, toolsOf } from '../core/tools';
 import { bagOn, canCarry, CARRY, DIGS, type Pet } from '../core/wild';
 import { PAW } from '../entities/wild';
 import { dropFruit, fruitFits, gainFruit } from '../entities/fruit';
+import { haulFull, haulItem, isLoot } from '../area/hauling';
 
 /* ---------- inventory ---------- */
 export function gainXP(n: number){const had=bestLv(),was=shownLv(game.P.level);game.P.xp+=n;let up=0;while(game.P.xp>=need(game.P.level)){game.P.xp-=need(game.P.level);game.P.level++;tally('levels');up++}NET.stats();
@@ -206,7 +207,7 @@ export function spawnDrops(ks: any[]){if(!game.me)return;if(ks.includes(ARROWS)&
  toast(ks.length>1?'Backpack dropped, with everything in it':(lvs[0]?rarityOf(lvs[0]).n+' '+INAME[ks[0]].toLowerCase():INAME[ks[0]])+' dropped. Anyone can pick it up with action.')}
 /** One thing down on the ground in front of you, for everyone. */
 export function spawnDrop(k: string,more: object={}){const me=game.me!,a=me.yaw;let x=me.pos.x+Math.sin(a)*1.3,z=me.pos.z+Math.cos(a)*1.3;for(let m=0;m<40&&isSwim(x,z);m++){x*=.97;z*=.97}
- const item={id:'d_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),k,x:Math.round(x*100)/100,z:Math.round(z*100)/100,by:NET.pid||game.P.id,...more},d=addDrop(item);if(d)d.mine=true;NET.send({t:'drop',...item})}
+ const item={id:'d_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)+'0'/* not an enemy's (isLoot) */,k,x:Math.round(x*100)/100,z:Math.round(z*100)/100,by:NET.pid||game.P.id,...more},d=addDrop(item);if(d)d.mine=true;NET.send({t:'drop',...item})}
 /** What to call it in a message: "sword", "50 coins". */
 export const dropName=(d: any): string=>d.k==='coins'?coinsSay(d.n):INAME[d.k].toLowerCase();
 /** Coins off the ground, into your purse. They're yours at once; the ones that hop about are only for show. */
@@ -228,10 +229,12 @@ export function takeItem(k: any,u: any=0,lv: any=0,rn: any=null){if(packStraight
  if(isTool(k)){addTool(game.P,k);store.set('th_player',game.P);renderBag();tapSound();return true}
  if(k===ARROWS){const P=game.P,had=bundlesIn(bagOf(),P.bundles),p=pourIn(!!had,P.shot,u);if(!had&&!grantItem(k))return false;P.shot=p.shot;P.bundles=had+p.more;store.set('th_player',P);renderBag();if(had)tapSound();return true}
  const was=game.P.wear,wasUp=game.P.up,wasRn=game.P.rune,had=bagOf().includes(k);if(clash(wasRn,k,rn,had))return false;game.P.wear=putIn(was,k,u);if(wears(k)){game.P.up=upIn(wasUp,k,lv,had);game.P.rune=runeIn(wasRn,k,rn,had)}if(grantItem(k))return true;game.P.wear=was;game.P.up=wasUp;game.P.rune=wasRn;return false}
+/** An enemy's, down in the dungeon: to the chest outside the cave. */
+function haulDrop(d: any): boolean{const ok=haulItem({k:d.k,...(d.u?{u:d.u}:{}),...(d.lv?{lv:d.lv}:{}),...(d.rn?{rn:d.rn}:{})});if(ok)toast(INAME[d.k]+' sent to the chest outside');return ok}
 /** Something off the ground, into your bag. Fruit goes on the stack. */
-export const gotDrop=(d: any): boolean=>d.k==='fruit'?gainFruit(game.me!.pos):takeItem(d.k,d.u,d.lv,d.rn);
-export function pickUp(d: any){const coins=d.k==='coins';if(d.k==='fruit'?!fruitFits():!coins&&freeSlot()<0&&!packStraightOn(d.k)&&!(d.k===ARROWS&&pourIn(bagOf().includes(ARROWS),game.P.shot,d.u).full)/* arrows that fit in the pack you've opened need no room */){toast(game.P.pack?'Your backpack is full':'Your pockets are full');return}
- if(clash(game.P.rune,d.k,d.rn,bagOf().includes(d.k))){toast('You already carry a '+INAME[d.k].toLowerCase()+' with a rune. Put that one in your chest first');return}
+export const gotDrop=(d: any): boolean=>isLoot(d)?haulDrop(d):d.k==='fruit'?gainFruit(game.me!.pos):takeItem(d.k,d.u,d.lv,d.rn);
+export function pickUp(d: any){const coins=d.k==='coins',loot=isLoot(d);/* takes no room in your bag */if(!loot&&(d.k==='fruit'?!fruitFits():!coins&&freeSlot()<0&&!packStraightOn(d.k)&&!(d.k===ARROWS&&pourIn(bagOf().includes(ARROWS),game.P.shot,d.u).full))/* arrows that fit in the pack you've opened need no room */){toast(game.P.pack?'Your backpack is full':'Your pockets are full');return}
+ if(loot&&haulFull())return;if(!loot&&clash(game.P.rune,d.k,d.rn,bagOf().includes(d.k))){toast('You already carry a '+INAME[d.k].toLowerCase()+' with a rune. Put that one in your chest first');return}
  /* reach down with a hand, same as a whack, so everyone sees the grab */stopEmote();game.me!.yaw=Math.atan2(d.x-game.me!.pos.x,d.z-game.me!.pos.z);game.me!.c.act=null;startAct(game.me!.c,'whack',()=>{});NET.fx(4);
  if(NET.on&&NET.ws&&NET.ws.readyState===1){d.pending=true;NET.send({t:'pick',id:d.id});setTimeout(()=>{d.pending=false},3000);return}
  if(NET.away)NET.picked.add(d.id);removeDrop(d.id);if(coins)takeCoins(d);else gotDrop(d)}

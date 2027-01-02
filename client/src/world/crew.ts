@@ -52,7 +52,7 @@ function inTheWay(s: Shot, posts: Spot[], ground?: number): Set<any> | null {
   for (let k = 0; k <= 8; k++) {
     const t = LEN * k / 8, c = camAt(s, t, w), feet = STAND.map(q => off(c.p, c.p.a, q.fwd, q.side)), y = groundY(c.p.x, c.p.z);
     if (feet.some(q => isSwim(q.x, q.z) || Math.abs(groundY(q.x, q.z) - y) > .45 || (ground !== undefined && gType(q.x, q.z) !== ground))) return null;
-    if (town.some(o => gap(o, c, c.p) < (o === game.townhall ? 5.5 : 4.4)) || game.objList.some((o: any) => gap(o.d, c, c.p) < 2.4)) return null;
+    if (town.some(o => gap(o, c, c.p) < (o === game.townhall ? 5.5 : 4.4)) || game.objList.some((o: any) => gap(o.d, c, c.p) < (o.d.k === 'cave' ? 4.6 : 2.4))) return null;
     if (posts.some(o => gap(o, c, c.p) < 1.7)) return null;
     for (let u = .2; u < 1; u += .2) if (groundY(lerp(c.p.x, c.x, u), lerp(c.p.z, c.z, u)) > lerp(y + .5, c.y, u)) return null; // a hill hides them
     for (const o of game.trees) if (gap(o, c, c.p) < 2.6) trees.add(o);

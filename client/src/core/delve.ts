@@ -3,8 +3,8 @@
 // players and how deep, and each player's game lays out the same rooms from that (area/delve.ts). This part is plain data, shared
 // with the room server.
 
-/** What Sailor Sam's list calls it. The room server picks the shuffle when the ship leaves. */
-export const DELVE = { id: 'delve', name: 'The Shifting Dungeon', blurb: 'New rooms on every visit, and a boss waiting at the bottom', k: 'delve', lv: 0 };
+/** What it's called. You get there through the cave on your island (world/cave.ts), and the room server picks the shuffle as you go in. */
+export const DELVE = { id: 'delve', name: 'The Shifting Dungeon' };
 const ID = /^delve([a-z0-9]{6})([1-4])(\d\d)$/, two = (n: number) => String(n).padStart(2, '0');
 /** The deepest there is. */
 export const DEEPEST = 99;

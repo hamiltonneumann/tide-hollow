@@ -147,7 +147,7 @@ function doorMesh(d: AreaDoor): THREE.Group {
   const f = d.look === 'cave' ? haze(d.col, 2.5, 2.7) : haze(d.col, 1.95, 2.95); if (d.look === 'cave') f.position.z = -.15; q.add(f);
   return q;
 }
-function chestMesh(): THREE.Group {
+export function chestMesh(): THREE.Group {
   const q = new THREE.Group(), wood = '#b5713c', gold = '#ffc93c', lid = new THREE.Group(); lid.name = 'lid'; lid.position.set(0, .5, -.3);
   fPut(q, FB(1, .5, .64), wood, 0, .25, 0); for (const x of [-.44, .44]) fPut(q, FB(.1, .54, .68), gold, x, .26, 0);
   fPut(lid, new THREE.CylinderGeometry(.33, .33, 1, 14, 1, false, 0, Math.PI), wood, 0, 0, .3, { rz: Math.PI / 2 }); for (const x of [-.44, .44]) fPut(lid, new THREE.CylinderGeometry(.36, .36, .1, 14, 1, false, 0, Math.PI), gold, x, 0, .3, { rz: Math.PI / 2 });

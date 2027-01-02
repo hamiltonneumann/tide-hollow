@@ -30,8 +30,8 @@ const GUARDS: BeastKind[] = ['dustail', 'clatter', 'duchess', 'klonk'];
 const LORDS: BeastKind[] = ['silkmaw', 'knotroot', 'lantern', 'inkbeard', 'marktwo'];
 /** Every fifth floor belongs to The Hollow. The others take turns, so you don't meet the same one twice running. */
 export const lordOf = (seed: string, floor: number): BeastKind => floor % 5 ? LORDS[(hash(seed + 'lord') + floor) % LORDS.length] : 'hollow';
-/** What a chest can hold besides coins: everyday things, and what only the boss's own has. */
-const PRIZES = ['fruit', 'fruit', 'arrows', 'dagger', 'sword', 'bow', 't:coin', 't:crystal', 't:goblet'], BEST = ['t:ruby', 't:nugget', 't:jade', 't:pearl', 't:runefire', 't:runeice', 't:runewind', 't:runeearth'];
+/** What a chest can hold besides coins, and never food (hamilton 2027-01-02: you live off what you bring): everyday things, and what only the boss's own has. */
+const PRIZES = ['arrows', 'arrows', 'dagger', 'sword', 'bow', 't:coin', 't:crystal', 't:goblet'], BEST = ['t:ruby', 't:nugget', 't:jade', 't:pearl', 't:runefire', 't:runeice', 't:runewind', 't:runeearth'];
 
 /* ---------- the rooms ---------- */
 export type RoomKind = 'start' | 'fight' | 'guard' | 'boss' | 'vault' | 'treasure' | 'rest';
@@ -115,7 +115,7 @@ export function delveFloor(id: string): Floor {
       if (floor < DEEPEST) door(-3, delveId(seed, crew, floor + 1), `Down to floor ${floor + 1}`, 'cave', look.haze); door(3, 'home', 'Back to your island', 'arch', '#dfe6ff');
     }
     if (q.kind === 'treasure') { chest(q, 3.4, 0, 12 + 6 * floor, pick(PRIZES)); if (hard > 2) lot(q, Math.max(1, hard - long), step); }
-    if (q.kind === 'rest') { put('campfire', q.x, q.z, 1.6); chest(q, 4, 0, 5, 'fruit'); for (const e of [-1, 1]) { const b = back(q); put('log', q.x + b.uz * 2.6 * e, q.z + b.ux * 2.6 * e, 1.3, { r: b.r + Math.PI / 2 }); } }
+    if (q.kind === 'rest') { put('campfire', q.x, q.z, 1.6); chest(q, 4, 0, 5, 't:coin'); for (const e of [-1, 1]) { const b = back(q); put('log', q.x + b.uz * 2.6 * e, q.z + b.ux * 2.6 * e, 1.3, { r: b.r + Math.PI / 2 }); } }
     // lights round the walls, then whatever the place is full of
     for (let n = 0, all = q.r > 12 ? 8 : 6; n < all; n++) { const a = (n + .5) / all * TAU, c = Math.cos(a), s = Math.sin(a); for (let d = q.r * 1.3; d > 3; d -= .3) if (inRoom(q, q.x + c * d, q.z + s * d) < -.9) { const x = q.x + c * d, z = q.z + s * d; if (!q.to.some(m => { const o = rooms[m], ux = Math.sign(o.x - q.x), uz = Math.sign(o.z - q.z); return (x - q.x) * ux + (z - q.z) * uz > 0 && Math.abs((x - q.x) * uz) + Math.abs((z - q.z) * ux) < PASS; }) && !chests.some((f: any) => Math.hypot(f.x - x, f.z - z) < 1.4) && !doors.some((f: any) => Math.hypot(f.x - x, f.z - z) < 2)) put(look.lamp, x, z, .4, { r: 0 }); break; } }
     if (q.kind === 'fight') for (let n = 0; n < 7; n++) { const p = spot(q, 1.1); if (p) put(pick(look.big), p.x, p.z, 1.1, { s: .9 + rnd() * .3, ...(look.c ? { c: look.c } : {}) }); }

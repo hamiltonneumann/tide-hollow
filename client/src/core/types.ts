@@ -67,6 +67,8 @@ export interface Kit {
   petBag?: string | null;
   /** What's in the chest in your house, the same one on every island (core/chest.ts). */
   chest?: import('./chest').Chest | null;
+  /** What you found in The Shifting Dungeon and haven't taken out of the chest beside the cave yet (core/haul.ts). */
+  haul?: import('./haul').Haul | null;
   /** How your house on this island is furnished (core/homewares.ts). None until you change something. */
   home?: import('./homewares').Home | null;
   /** This island has an animal shelter. Kept here because an area doesn't know what's been built at home. */

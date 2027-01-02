@@ -22,6 +22,7 @@ import { scene, cam } from '../render/scene';
 import { hallThomas } from '../town/meeting';
 import { V, toast, puff } from './critters';
 import { gainCoins } from './combat';
+import { caveHint } from '../world/cave';
 import { gW, gH } from '../core/screen';
 import { TOD, WX } from '../world/sky';
 import { gibberish, tapSound } from '../audio/sound';
@@ -217,7 +218,7 @@ export function smallTalk(nm: string){const hr=TOD.hr!=null?TOD.hr:12,tk=hr<5||h
  {const W=(<Record<string, string[]>>{rain:['Rain again! Good thing fur dries.','I like the sound of rain on the leaves. Very nap-friendly.'],storm:['Did you hear that thunder? I wasn\'t scared. You were scared.','Stormy! Maybe we should all stay near the town hall.'],fog:['Foggy morning! I can barely see my own tail.','The fog makes the island feel like a secret.'],cloudy:['Cloudy today. The sun is taking a nap too, I think.']})[WX.kind];if(W&&!game.indoor)for(let i=0;i<3;i++)pool.push(...W);if(WX.k.b>.5)pool.push('Look, a rainbow! Quick, take a picture!')}
  if(game.P.eq&&SMALL_HELD[game.P.eq])for(let i=0;i<2;i++)pool.push(...SMALL_HELD[game.P.eq]);
  const others=game.bots.map(b=>String(b.name||(b.c&&b.c.name)||'').trim()).filter(Boolean);if(others.length){const o=others[Math.floor(Math.random()*others.length)];pool.push(`Have you said hi to ${o}? They waved at me earlier.`,`It\'s nice having ${o} on the island too. The more the merrier!`)}
- pool.push(...SMALL,islandFact(),islandFact());
+ pool.push(...SMALL,islandFact(),islandFact());{const c=caveHint();if(c)for(let i=0;i<5;i++)pool.push(c.replace(/_/g,''))}
  let l: string,n=0;do l=pool[Math.floor(Math.random()*pool.length)].replace('NAME',nm);while((smallLast.includes(l)||!knownHere(l))&&++n<20);smallLast=[l,...smallLast].slice(0,8);return l}
 /** Thomas's faces for tutorials and missions (hamilton): happy ^ ^, wow (big eyes), think (eyes up, one brow), wink, worried. Printed like everyone's (heads.ts); an emote's own face comes first. */
 const TALK_FACE: Record<string,string>={happy:'happy',wow:'wow',think:'think',wink:'wink',worry:'worry'};

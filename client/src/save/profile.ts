@@ -1,6 +1,7 @@
 /* Your player profile (phase 2 split from main.ts, code moved verbatim): loading and fixing the saved profile, pockets, the world reset, levels and saving. */
 import { tidyStalls } from '../core/wild';
 import { tidyChest } from '../core/chest';
+import { tidyHaul } from '../core/haul';
 import { tidyHome } from '../core/homewares';
 import { ARROWS, tidyShot } from '../core/arrows';
 import { tidyFinds } from '../core/finds';
@@ -67,7 +68,7 @@ export function giveSword(){const P=game.P,cl=classOf(P.cls);if(P.gotSword)retur
 giveSword();
 if(!game.P.inv.includes('fruit'))game.P.fruit=0;
 game.P.shot=[...game.P.inv,...(game.P.packInv||[])].includes(ARROWS)?tidyShot(game.P.shot):0;
-game.P.fish=tidyBasket(game.P.fish);game.P.finds=tidyFinds(game.P.finds);game.P.wear=tidyWear(game.P.wear);game.P.rune=tidyRunes(game.P.rune);if(game.P.chest)game.P.chest=tidyChest(game.P.chest,isItem);
+game.P.fish=tidyBasket(game.P.fish);game.P.finds=tidyFinds(game.P.finds);game.P.wear=tidyWear(game.P.wear);game.P.rune=tidyRunes(game.P.rune);if(game.P.chest)game.P.chest=tidyChest(game.P.chest,isItem);if(game.P.haul)game.P.haul=tidyHaul(game.P.haul,isItem);
 game.P.life=startLife(game.P.life,game.P,game.P.kits,game.P.kitCode);/* lifetime totals: never part of an island's kit */game.P.won=tidyWon(game.P.won);game.P.stripes=tidyStripes(game.P.stripes);game.P.boarded=tidyStalls(game.P.boarded);if(game.P.home)game.P.home=tidyHome(game.P.home);/* nor what the bank gave for them */
 /* one kit for all your islands (hamilton 2026-12-30): everything you had on each is put together, once. The old kits are kept aside in case something's missed */
 let moved=0;
