@@ -21,7 +21,7 @@ export function closed(key: string): boolean { const p = placeOf(game.civic, key
 /** The buildings these levels open for you, for the level-up moment. Out in an area this still knows your own island, and counts a boss you've beaten that it hasn't heard of yet. */
 export function levelPlaces(from: number, to: number): Opened[] {
   const r = roleOf(myId()), n = now(); if (!['mayor', 'co_mayor', 'islander'].includes(r)) return [];
-  return placesBetween(from, to, { ...n, wins: new Set([...(game.civic.wins || []), ...tidyWins(game.P.beat)]).size }).filter(o => r === 'mayor' || o.p !== 'bank' && o.p !== 'shelter'); // only the mayor can put those up
+  return placesBetween(from, to, { ...n, wins: new Set([...(game.civic.wins || []), ...tidyWins(game.P.beat)]).size }).filter(o => r === 'mayor' || o.p !== 'bank' && o.p !== 'shelter' && o.p !== 'museum'); // only the mayor can put those up
 }
 
 /** An enemy went down with you there, whoever struck last. World bosses count for the island you sailed from; it hears once you're home. */

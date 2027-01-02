@@ -4,7 +4,7 @@
 // world maker built is in the Atlas, which isn't part of it. The sheet's old rows stay where they are, but the game no longer opens those islands.
 const WORLD = 'w' + EPOCH + ':';
 const OBJ_KINDS = ['bridge', 'fountain', 'lamp', 'flagpole', 'flag', 'statue', 'dummy', 'plot', 'campfire', 'fishdock', 'rowboat', 'sailboat', 'motorboat'];
-const NPC_IDS = ['thomas', 'bank', 'shelter']; // the bank and the animal shelter aren't anyone's home, but they're built and moved like one
+const NPC_IDS = ['thomas', 'bank', 'shelter', 'museum']; // the bank, the animal shelter and the museum aren't anyone's home, but they're built and moved like one
 // island NPCs pin notes on the town hall board now and then, in character (hamilton 2026-12-07)
 const NPC_NOTES = { thomas: ["Lost: one sunny nap spot. Last seen by the dock. Reward: a purr.", "Reminder: the palms on {island}'s beach are best for napping between 2 and 4.", "Fish of the week: whoever catches it, please share. I'm not asking for me. (I am.)", "Please do not move my favourite rock. You know which one.", "Town meeting idea: more benches in the sun.", "Found: one shiny shell. It is mine now. Finders keepers.", "Paths are nice, but have you tried walking on warm sand? Highly recommend.", "If you hear singing at night, it's the crickets. Not me. Definitely not me.", "Welcome to all new islanders! Say hi to the cat. I am the cat.", "The tide comes in and out every day and nobody asks how it's doing. How are you, tide?", "Pond rules: no splashing the cat.", "Trees make shade. Shade makes naps. Plant more trees. Thank you.", "To whoever left a fish by the town hall: I know nothing about where it went.", "Today's weather report: warm, breezy, perfect for doing nothing.", "Help wanted: someone to throw a stick. I will not fetch it.", "{island} is the best island. I have checked all of them. (I have checked one.)", "Look at the stars tonight. I'll be up on a roof somewhere, judging them.", "Please wave when you pass me. I will pretend not to notice. I notice.", "Beach cleanup sign-up: ____ ____ ____ (Thomas will supervise)", "To Sailor Sam: please bring me back a fish. Any fish. A big fish.", "The mayor is doing a great job. This note was not written in exchange for a snack."] }; // NPCs the mayor can build a home for
 // - Serves the game from ../public
@@ -12,11 +12,12 @@ const NPC_NOTES = { thomas: ["Lost: one sunny nap spot. Last seen by the dock. R
 //   (all data goes through the Google Sheets Apps Script API)
 // - /ws/<CODE>: live room for one island, run by the Island Durable Object
 import { DurableObject } from 'cloudflare:workers';
-import { GN, GO, GCODE, GNAME, packGround, unpackGround, rotOf, clean, normCode, TOKEN_DAYS, b64u, hmac, signToken, verifyToken, EPOCH, appFromRow, isAdmin, memberFromRow, lookRow, isMaker, AREA_ID, AREA_MAX, areaHead, areaKeys, buildFrom, BUILD_MAX, BUILDS_MAX } from './lib.js';
+import { GN, GO, GCODE, GNAME, packGround, unpackGround, rotOf, clean, normCode, TOKEN_DAYS, b64u, hmac, signToken, verifyToken, EPOCH, appFromRow, isAdmin, memberFromRow, lookRow, isMaker, AREA_ID, AREA_MAX, areaHead, areaKeys, buildFrom, BUILD_MAX, BUILDS_MAX, SAVE_MAX, isSave, takeSave } from './lib.js';
 import { onPlot } from '../../client/src/core/plot.ts';
 import { statueLook } from '../../client/src/core/rewards.ts';
 import { isFlag } from '../../client/src/core/flag.ts';
 import { PLOT_MAX, farmAct } from '../../client/src/core/farm.ts'; // garden beds and what grows in them
+import { donate, tidyMuseum } from '../../client/src/core/museum.ts'; // what's been given to the museum
 import { RECAST, madeFrom, recast } from '../../client/src/core/recast.ts'; // the creatures in the ready-made worlds
 import { isLook } from '../../client/src/core/homelooks.ts'; // the styles a house can have
 import { tidyHome } from '../../client/src/core/homewares.ts'; // how a house is furnished
@@ -37,6 +38,7 @@ const DROP_LIFE_MS = 5 * 60e3;
 // if the socket never closed (the game sends a ping every 4 s; see client/src/net/steady.ts).
 const HOLD_MS = 2 * 60e3, SILENT_MS = 30e3;
 const MAX_PLAYERS = 4;
+const SAVES_KEPT = 5;
 const AUTOSAVE_MS = 3 * 60 * 1000;
 const CODE_RE = /^[A-Z0-9]{4}-[A-Z0-9]{4}$/;
 
@@ -185,6 +187,17 @@ export default {
           return json(await r.json());
         }
         const r = await box(pid).fetch('https://mail/' + mm[1], { method: 'POST', body: JSON.stringify({ id: String(b.id || '') }) });
+        return json(await r.json());
+      }
+      // progress kept online: one save for each account, in its mailbox object (client/src/save/cloud.ts)
+      const sv = p.match(/^\/api\/save\/(get|put|spare)$/);
+      if (sv && req.method === 'POST') {
+        if (+(req.headers.get('content-length') || 0) > SAVE_MAX * 3) return json({ ok: false, error: 'too_big' }, 413);
+        const b = await body(req), pid = await verifyToken(env, b.token);
+        if (!pid) return json({ ok: false, error: 'signed out' }, 401);
+        if (b.epoch !== EPOCH) return json({ ok: false, error: OLD_GAME }, 409);
+        if (sv[1] !== 'get' && !isSave(b.p)) return json({ ok: false, error: 'bad save' }, 400);
+        const r = await env.MAILBOX.get(env.MAILBOX.idFromName(WORLD + pid)).fetch('https://mail/save-' + sv[1], { method: 'POST', body: JSON.stringify({ rev: b.rev | 0, base: b.base | 0, at: +b.at || 0, keep: !!b.keep, dev: clean(b.dev, 24), p: b.p }) });
         return json(await r.json());
       }
       // areas built in the world maker. Players see the published ones; only accounts in MAKER_IDS can change anything
@@ -578,6 +591,10 @@ export class Island extends DurableObject {
         const cv = await this.loadCivic(), r = farmAct(cv.objs || [], m, { pid: p.id, islander: ['mayor', 'co_mayor', 'islander'].includes(this.roleOf(p.id)), now: Date.now() }); if (!r) return;
         this.saveCivicSoon(); this.others(null, r); break;
       }
+      case 'museum': { // anyone here gives the museum a fish or a treasure it hasn't got. Everyone hears it, and only then does it leave the giver's bag
+        const cv = await this.loadCivic(), r = cv.npc && cv.npc.museum && donate(cv.museum, m.k, { pid: p.id, name: p.name }); if (!r) return;
+        await this.saveCivic(); this.log(p.id, 'museum', r.k); this.others(null, r); break;
+      }
       case 'obj': { // outdoor objects (bridge, fountain, lamp post): islanders build them; whoever built one, or the mayor / co-mayor, lifts it
         const cv = await this.loadCivic(), role = this.roleOf(p.id); cv.objs = cv.objs || [];
         if (!['mayor', 'co_mayor', 'islander'].includes(role)) return;
@@ -782,7 +799,7 @@ export class Island extends DurableObject {
       const ground = typeof gp === 'string' ? unpackGround(gp) : (c.ground && typeof c.ground === 'object') ? c.ground : {}; // packed key since 2026-12-07; older islands kept it inside civic
       if (Array.isArray(c.paths)) for (const q of c.paths) ground[q[0] + ',' + q[1]] = 'path';
       const trees = { rm: (c.trees && Array.isArray(c.trees.rm)) ? c.trees.rm : [], add: (c.trees && Array.isArray(c.trees.add)) ? c.trees.add : [] };
-      this.civic = { wins: tidyWins(c.wins), own: tidyOwn(c.own), spare: tidySpare(c.spare), had: everBuilt(c.had, c), th: c.th || null, thReady: !!c.thReady, ground, trees, npc: (c.npc && typeof c.npc === 'object') ? c.npc : {}, notes: Array.isArray(c.notes) ? c.notes.slice(0, 12) : [], npcNoteAt: +c.npcNoteAt || 0, npcUsed: Array.isArray(c.npcUsed) ? c.npcUsed : [], objs: Array.isArray(c.objs) ? c.objs.slice(0, 60) : [], fence: (c.fence && typeof c.fence === 'object') ? c.fence : {}, folk: (c.folk && typeof c.folk === 'object') ? c.folk : {}, folkDay: +c.folkDay || 0, flag: isFlag(c.flag) ? c.flag : '', looks: (c.looks && typeof c.looks === 'object') ? c.looks : {} /* the style of each player's house */ };
+      this.civic = { museum: tidyMuseum(c.museum), wins: tidyWins(c.wins), own: tidyOwn(c.own), spare: tidySpare(c.spare), had: everBuilt(c.had, c), th: c.th || null, thReady: !!c.thReady, ground, trees, npc: (c.npc && typeof c.npc === 'object') ? c.npc : {}, notes: Array.isArray(c.notes) ? c.notes.slice(0, 12) : [], npcNoteAt: +c.npcNoteAt || 0, npcUsed: Array.isArray(c.npcUsed) ? c.npcUsed : [], objs: Array.isArray(c.objs) ? c.objs.slice(0, 60) : [], fence: (c.fence && typeof c.fence === 'object') ? c.fence : {}, folk: (c.folk && typeof c.folk === 'object') ? c.folk : {}, folkDay: +c.folkDay || 0, flag: isFlag(c.flag) ? c.flag : '', looks: (c.looks && typeof c.looks === 'object') ? c.looks : {} /* the style of each player's house */ };
       this.civic.rooms = Object.fromEntries([...await this.ctx.storage.list({ prefix: 'room:' })].map(([k, h]) => [k.slice(5), h])); // each furnished house has a key of its own, so none of it counts towards what one key can hold
       if ('dock' in c) this.civic.dock = c.dock; // absent = the starting dock; null = dug up; {x,z,rot} = moved
     }
@@ -805,7 +822,7 @@ export class Island extends DurableObject {
     this.saveCivicSoon(); this.others(null, { t: 'notes', notes: N });
   }
   saveCivicSoon() { if (this.civicT) return; this.civicT = setTimeout(() => { this.civicT = null; this.ctx.waitUntil(this.saveCivic()); }, 2000); }
-  civicPub(withAll = true) { const c = this.civic || { th: null, thReady: false, ground: {}, trees: { rm: [], add: [] }, npc: {} }; return withAll ? { wins: c.wins || [], own: c.own || {}, spare: c.spare || {}, had: c.had || [], th: c.th, thReady: c.thReady, gp: packGround(c.ground), trees: c.trees, npc: c.npc || {}, dock: c.dock, notes: c.notes || [], objs: c.objs || [], fence: c.fence || {}, folk: c.folk || {}, flag: c.flag || '', rooms: c.rooms || {} } : { th: c.th, thReady: c.thReady, npc: c.npc || {}, dock: c.dock, objs: c.objs || [], own: c.own || {}, spare: c.spare || {}, wins: c.wins || [], had: c.had || [] }; }
+  civicPub(withAll = true) { const c = this.civic || { th: null, thReady: false, ground: {}, trees: { rm: [], add: [] }, npc: {} }; return withAll ? { museum: c.museum || {}, wins: c.wins || [], own: c.own || {}, spare: c.spare || {}, had: c.had || [], th: c.th, thReady: c.thReady, gp: packGround(c.ground), trees: c.trees, npc: c.npc || {}, dock: c.dock, notes: c.notes || [], objs: c.objs || [], fence: c.fence || {}, folk: c.folk || {}, flag: c.flag || '', rooms: c.rooms || {} } : { th: c.th, thReady: c.thReady, npc: c.npc || {}, dock: c.dock, objs: c.objs || [], own: c.own || {}, spare: c.spare || {}, wins: c.wins || [], had: c.had || [] }; }
   member(id) { let m = this.members.get(id); if (!m) { m = { name: this.nameOf(id) || '', role: 'visitor', kicks: 0, ready: false, house: null }; this.members.set(id, m); } if (id === this.island.owner) m.role = 'mayor'; return m; }
   nameOf(id) { for (const q of this.players.values()) if (q.id === id) return q.name; const m = this.members.get(id); return m && m.name; }
   pubMember(id) { const m = this.members.get(id) || {}, look = this.civic?.looks?.[id]; return { id, name: m.name || this.nameOf(id) || '', role: this.roleOf(id), kicks: m.kicks | 0, ready: !!m.ready, house: m.house || null, style: look ? { ...m.style, k: look } : m.style || null }; }
@@ -1019,6 +1036,16 @@ export class Mailbox extends DurableObject {
     if (op === 'count') return json({ ok: true, data: { n: (await st.list({ prefix: 'm:' })).size } });
     if (op === 'list') return json({ ok: true, data: { items: await all() } });
     if (op === 'take') { await st.delete('m:' + b.id); return json({ ok: true, data: {} }); }
+    // the player's progress. 'save' is the newest; earlier ones stay a while, in case one has to be brought back by hand:
+    // sd: one from each of the last few days it was played, sk: the ones a player didn't pick
+    const aside = async (pre, v) => { await st.put(pre + Date.now(), v); const k = [...(await st.list({ prefix: pre })).keys()]; if (k.length > SAVES_KEPT) await st.delete(k.slice(0, k.length - SAVES_KEPT)); };
+    if (op === 'save-get') { const s = await st.get('save'); return json({ ok: true, data: s ? { rev: s.rev, at: s.at, dev: s.dev, ...(s.rev === b.rev ? {} : { p: s.p }) } : null }); }
+    if (op === 'save-put') {
+      const cur = await st.get('save'), r = takeSave(cur, b, Date.now()); if (!r.save) return json({ ok: true, data: r });
+      if (cur && b.keep) await aside('sk:', cur); else if (cur && Date.now() - ((await st.get('sdAt')) || 0) > 864e5) { await aside('sd:', cur); await st.put('sdAt', Date.now()); }
+      await st.put('save', r.save); return json({ ok: true, data: { rev: r.save.rev } });
+    }
+    if (op === 'save-spare') { await aside('sk:', { rev: 0, at: Date.now(), dev: b.dev, p: b.p }); return json({ ok: true, data: {} }); }
     return json({ ok: false, error: 'not found' }, 404);
   }
 }

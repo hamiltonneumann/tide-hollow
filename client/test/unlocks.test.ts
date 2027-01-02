@@ -7,7 +7,7 @@ const now = (o: Partial<Now> = {}): Now => ({ lv: 0, folk: 0, wins: 0, pet: fals
 const home = (job: any): FolkHome => ({ folk: { [id]: { id, name: 'Bella', app: {}, s: 1, pers: 'sunny', by: '', h: 3, idle: 0, met: {}, job } }, npc: {} });
 describe('locked buildings', () => {
   it('open at exactly what hamilton picked', () => {
-    expect(NEEDS).toEqual({ shop: { lv: 3 }, shelter: { lv: 4, pet: true }, cook: { lv: 5, folk: 2 }, heal: { lv: 6, folk: 3 }, bank: { lv: 8, folk: 4 }, smith: { lv: 10, wins: 1 }, merc: { lv: 12, folk: 5, wins: 2 } });
+    expect(NEEDS).toEqual({ shop: { lv: 3 }, shelter: { lv: 4, pet: true }, museum: { lv: 5 }, cook: { lv: 5, folk: 2 }, heal: { lv: 6, folk: 3 }, bank: { lv: 8, folk: 4 }, smith: { lv: 10, wins: 1 }, merc: { lv: 12, folk: 5, wins: 2 } });
     for (const p of Object.keys(NEEDS) as Place[]) { const n = NEEDS[p], full = now({ lv: n.lv, folk: n.folk || 0, wins: n.wins || 0, pet: !!n.pet }); if (n.pet) expect(isOpen(p, { ...full, pet: false })).toBe(false);
       expect(isOpen(p, full)).toBe(true); expect(isOpen(p, { ...full, lv: n.lv - 1 })).toBe(false); if (n.folk) expect(isOpen(p, { ...full, folk: n.folk - 1 })).toBe(false); if (n.wins) expect(isOpen(p, { ...full, wins: n.wins - 1 })).toBe(false); }
   });

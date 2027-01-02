@@ -5,7 +5,10 @@
 
 /** Nice to have: towns kept only for their pictures on the sea chart. When the storage is full they go first, to make room for what matters. */
 const SPARE = 'th_towns';
+/** Keys that are final until the page opens again: another save has been put there, and what's still running has the old one. */
+const held = new Set<string>();
 function write(k: string, v: unknown): boolean {
+  if (held.has(k)) return false;
   const s = JSON.stringify(v);
   try { localStorage.setItem(k, s); return true; } catch (e) { /* storage full or unavailable */ }
   if (k === SPARE) return false;
@@ -19,6 +22,8 @@ export const store = {
   set(k: string, v: unknown): void {
     write(k, v);
   },
+  /** Nothing more is written here before the page reloads. */
+  hold(k: string): void { held.add(k); },
   drop(k: string): void {
     try { localStorage.removeItem(k); } catch (e) { /* storage unavailable */ }
   },
