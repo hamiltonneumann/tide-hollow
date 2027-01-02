@@ -7,6 +7,7 @@ import { removeBot } from './party';
 import { applyFloor } from '../town/meeting';
 import { OBJS, OBJ_MAX } from '../world/objects';
 import { isFlag } from '../core/flag';
+import { farmAct, PLOT_MAX } from '../core/farm';
 import { NET } from './room';
 import { tidyWins } from '../core/unlocks';
 import { boatWare, takeBoat, withBoat } from '../core/boatshop';
@@ -29,7 +30,8 @@ export function localSrv(o: any){if(!game.island)return;const me_=myId(),bc=(m: 
  if(o.t==='townhall'&&o.op==='lift'){if(roleOf(me_)==='mayor'&&game.civic.th)bc({t:'civic',th:null,thReady:true});setTimeout(saveLocalCivic,80);return}
  if(o.t==='flag'){if(isIslander()&&isFlag(o.flag))bc({t:'flag',flag:o.flag,by:me_});return}
  if(o.t==='fence'){setTimeout(saveLocalCivic,80);return}
- if(o.t==='obj'){const ob=(game.civic.objs||[]).slice();let own=game.civic.own;if(o.op==='add'&&boatWare(o.k)){own=takeBoat(own,ob,me_,o.k,shownLv(game.P.level),!!o.buy)||undefined;if(!own)return}if(o.op==='add'&&OBJS[o.k]&&ob.length<OBJ_MAX&&isIslander())ob.push({id:o.id,k:o.k,x:Math.round(o.x*2)/2,z:Math.round(o.z*2)/2,rot:o.rot||0,c:o.c,by:me_,...(o.k==='statue'?{look:statueLook(game.P.app),who:game.P.username}:{})});else if(o.op==='lift'){const i=ob.findIndex((q)=>q.id===o.id);if(i<0)return;if(boatWare(ob[i].k))own=withBoat(own,ob[i].by!,ob[i].k);ob.splice(i,1)}else return;bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,objs:ob,own});setTimeout(saveLocalCivic,80);return}
+ if(o.t==='obj'){const ob=(game.civic.objs||[]).slice();let own=game.civic.own;if(o.op==='add'&&boatWare(o.k)){own=takeBoat(own,ob,me_,o.k,shownLv(game.P.level),!!o.buy)||undefined;if(!own)return}if(o.op==='add'&&OBJS[o.k]&&ob.length<OBJ_MAX&&(o.k!=='plot'||ob.filter(q=>q.k==='plot').length<PLOT_MAX)&&isIslander())ob.push({id:o.id,k:o.k,x:Math.round(o.x*2)/2,z:Math.round(o.z*2)/2,rot:o.rot||0,c:o.c,by:me_,...(o.k==='statue'?{look:statueLook(game.P.app),who:game.P.username}:{})});else if(o.op==='lift'){const i=ob.findIndex((q)=>q.id===o.id);if(i<0)return;if(boatWare(ob[i].k))own=withBoat(own,ob[i].by!,ob[i].k);ob.splice(i,1)}else return;bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,objs:ob,own});setTimeout(saveLocalCivic,80);return}
+ if(o.t==='farm'){const r=farmAct(JSON.parse(JSON.stringify(game.civic.objs||[])),o,{pid:me_,islander:isIslander(),now:Date.now()});if(r)bc(r);return}
  if(o.t==='dock'&&roleOf(me_)==='mayor'){if(o.op==='lift'&&game.civic.dock!==null)bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,dock:null});if(o.op==='place'&&game.civic.dock===null)bc({t:'civic',th:game.civic.th,thReady:game.civic.thReady,dock:{x:o.x,z:o.z,rot:o.rot||0}});setTimeout(saveLocalCivic,80);return}
  if(o.t==='house_lift'){const m=pub(me_);if(m.house)bc({t:'member',...m,ready:false,house:null});return}
  if(o.t==='thomas_th'&&roleOf(me_)==='mayor'&&!game.civic.th&&!game.civic.thReady)bc({t:'civic',th:null,thReady:true});

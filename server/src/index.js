@@ -3,7 +3,7 @@
 // player, so raising EPOCH (lib.js) starts them all fresh. Accounts start over the first time each one signs in (session). What the
 // world maker built is in the Atlas, which isn't part of it. The sheet's old rows stay where they are, but the game no longer opens those islands.
 const WORLD = 'w' + EPOCH + ':';
-const OBJ_KINDS = ['bridge', 'fountain', 'lamp', 'flagpole', 'flag', 'statue', 'dummy', 'fishdock', 'rowboat', 'sailboat', 'motorboat'];
+const OBJ_KINDS = ['bridge', 'fountain', 'lamp', 'flagpole', 'flag', 'statue', 'dummy', 'plot', 'campfire', 'fishdock', 'rowboat', 'sailboat', 'motorboat'];
 const NPC_IDS = ['thomas', 'bank', 'shelter']; // the bank and the animal shelter aren't anyone's home, but they're built and moved like one
 // island NPCs pin notes on the town hall board now and then, in character (hamilton 2026-12-07)
 const NPC_NOTES = { thomas: ["Lost: one sunny nap spot. Last seen by the dock. Reward: a purr.", "Reminder: the palms on {island}'s beach are best for napping between 2 and 4.", "Fish of the week: whoever catches it, please share. I'm not asking for me. (I am.)", "Please do not move my favourite rock. You know which one.", "Town meeting idea: more benches in the sun.", "Found: one shiny shell. It is mine now. Finders keepers.", "Paths are nice, but have you tried walking on warm sand? Highly recommend.", "If you hear singing at night, it's the crickets. Not me. Definitely not me.", "Welcome to all new islanders! Say hi to the cat. I am the cat.", "The tide comes in and out every day and nobody asks how it's doing. How are you, tide?", "Pond rules: no splashing the cat.", "Trees make shade. Shade makes naps. Plant more trees. Thank you.", "To whoever left a fish by the town hall: I know nothing about where it went.", "Today's weather report: warm, breezy, perfect for doing nothing.", "Help wanted: someone to throw a stick. I will not fetch it.", "{island} is the best island. I have checked all of them. (I have checked one.)", "Look at the stars tonight. I'll be up on a roof somewhere, judging them.", "Please wave when you pass me. I will pretend not to notice. I notice.", "Beach cleanup sign-up: ____ ____ ____ (Thomas will supervise)", "To Sailor Sam: please bring me back a fish. Any fish. A big fish.", "The mayor is doing a great job. This note was not written in exchange for a snack."] }; // NPCs the mayor can build a home for
@@ -16,6 +16,7 @@ import { GN, GO, GCODE, GNAME, packGround, unpackGround, rotOf, clean, normCode,
 import { onPlot } from '../../client/src/core/plot.ts';
 import { statueLook } from '../../client/src/core/rewards.ts';
 import { isFlag } from '../../client/src/core/flag.ts';
+import { PLOT_MAX, farmAct } from '../../client/src/core/farm.ts'; // garden beds and what grows in them
 import { RECAST, madeFrom, recast } from '../../client/src/core/recast.ts'; // the creatures in the ready-made worlds
 import { isLook } from '../../client/src/core/homelooks.ts'; // the styles a house can have
 import { tidyHome } from '../../client/src/core/homewares.ts'; // how a house is furnished
@@ -573,6 +574,10 @@ export class Island extends DurableObject {
         if (done.length) { this.saveCivicSoon(); this.others(ws, { t: 'fence', cells: done }); }
         break;
       }
+      case 'farm': { // a garden bed: anyone waters, islanders plant and pick. Everyone hears it, and whoever did it pays for the seeds or gets the harvest then
+        const cv = await this.loadCivic(), r = farmAct(cv.objs || [], m, { pid: p.id, islander: ['mayor', 'co_mayor', 'islander'].includes(this.roleOf(p.id)), now: Date.now() }); if (!r) return;
+        this.saveCivicSoon(); this.others(null, r); break;
+      }
       case 'obj': { // outdoor objects (bridge, fountain, lamp post): islanders build them; whoever built one, or the mayor / co-mayor, lifts it
         const cv = await this.loadCivic(), role = this.roleOf(p.id); cv.objs = cv.objs || [];
         if (!['mayor', 'co_mayor', 'islander'].includes(role)) return;
@@ -583,6 +588,7 @@ export class Island extends DurableObject {
           const oid = /^o[a-z0-9]{8,16}$/.test(m.id || '') ? m.id : 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); if (cv.objs.some(o => o.id === oid)) return;
           if (k === 'statue' && cv.objs.some(o => o.k === 'statue' && o.by === p.id)) return; // a level reward, one each (the level may be from another island, so the game checks that)
           if (boatWare(k)) { const own = takeBoat(cv.own, cv.objs, p.id, k, Math.max(0, p.level - 1), !!m.buy); if (!own) return; cv.own = own; }
+          if (k === 'plot' && cv.objs.filter(o => o.k === 'plot').length >= PLOT_MAX) return this.send(ws, { t: 'obj_no', id: m.id });
           putDown(cv.spare, k); cv.objs.push({ id: oid, k, x, z, rot: rotOf(m.rot), c, by: p.id, ...(k === 'statue' ? { look: statueLook(p.app), who: p.name } : {}) });
         } else if (m.op === 'lift') {
           const i = cv.objs.findIndex(o => o.id === m.id); if (i < 0) return;
@@ -649,15 +655,15 @@ export class Island extends DurableObject {
         this.others(ws, { t: 'ground', x, z, g });
         break;
       }
-      case 'tree': { // islanders plant a tree or palm, or clear one (seed trees are remembered by their cell)
+      case 'tree': { // islanders plant a tree or palm or place a rock, or clear one (the island's own are remembered by their cell)
         const cv = await this.loadCivic(), x = Math.round(+m.x), z = Math.round(+m.z), T = cv.trees;
         if (!['mayor', 'co_mayor', 'islander'].includes(this.roleOf(p.id)) || !Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > 47 || Math.abs(z) > 47) return;
-        const i = T.add.findIndex(a => a[0] === x && a[1] === z), k = x + ',' + z;
-        if (m.op === 'add') { if (i >= 0 || T.add.length >= 400) return; T.add.push([x, z, m.k === 'palm' ? 'palm' : 'tree', rotOf(m.rot)]); putDown(cv.spare, m.k === 'palm' ? 'palm' : 'tree'); }
+        const i = T.add.findIndex(a => a[0] === x && a[1] === z), k = x + ',' + z, kind = ['palm', 'rock'].includes(m.k) ? m.k : 'tree';
+        if (m.op === 'add') { if (i >= 0 || T.add.length >= 400) return; T.add.push([x, z, kind, rotOf(m.rot)]); putDown(cv.spare, kind); }
         else if (i >= 0) takeUp(cv.spare, T.add.splice(i, 1)[0][2]);
         else { if (T.rm.includes(k) || T.rm.length >= 2000) return; T.rm.push(k); }
         this.saveCivicSoon();
-        this.others(ws, { t: 'tree', op: m.op === 'add' ? 'add' : 'remove', x, z, k: m.k === 'palm' ? 'palm' : 'tree', rot: rotOf(m.rot) });
+        this.others(ws, { t: 'tree', op: m.op === 'add' ? 'add' : 'remove', x, z, k: kind, rot: rotOf(m.rot) });
         break;
       }
       case 'flag': { // the island's flag, painted in the town hall: any islander can paint a new one, and it flies for everybody
@@ -706,7 +712,7 @@ export class Island extends DurableObject {
       case 'folk': { // villagers: someone who said yes moves in, a present, a chat, or being asked to leave
         const cv = await this.loadCivic(), role = this.roleOf(p.id), r = folkAct(cv, m, { pid: p.id, islander: ['mayor', 'co_mayor', 'islander'].includes(role), admin: isAdmin(role), now: Date.now(), hall: !!this.hall, isle: this.island.code });
         if (!r) return; if (r.me && !r.all && r.me.t === 'folk_no') return this.send(ws, r.me);
-        await this.saveCivic(); if (r.all) { this.others(null, r.all); if (r.all.op !== 'gave') this.log(p.id, 'villager_' + r.all.op, r.all.id); } if (r.me) this.send(ws, r.me);
+        await this.saveCivic(); if (r.all) { this.others(null, r.all); if (r.all.op !== 'gave' && r.all.op !== 'favor') this.log(p.id, 'villager_' + r.all.op, r.all.id); } if (r.me) this.send(ws, r.me);
         if (r.home) this.others(null, { t: 'civic', ...this.civicPub(false) });
         break;
       }

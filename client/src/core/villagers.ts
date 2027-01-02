@@ -62,6 +62,8 @@ export interface Villager {
   h: number; idle: number;
   /** the day of their last present (dayOf): one a day counts */
   given?: number;
+  /** the day somebody last did them a favor (core/favors.ts): one a day gives a heart */
+  fav?: number;
   /** who has had their chance of a rare present, and on which day */
   met: Record<string, number>;
   /** what a town meeting made them, if anything */
@@ -124,8 +126,8 @@ export type Taste = 'weapon' | 'find' | 'food' | 'fish';
 export const TASTES: Record<Taste, { hint: string[]; has: (k: string) => boolean }> = {
   weapon: { hint: ['a fine new _weapon_', 'something with a good _sharp edge_', 'a _weapon_, any weapon at all'], has: wears },
   find: { hint: ['a little _treasure_ for my collection', 'something pretty you _found lying about_', 'a new _collectible_ to put on my shelf'], has: k => !!findOf(k) },
-  food: { hint: ['something _tasty to eat_', 'a piece of _fruit_ or a nice _cooked fish_', 'a really good _snack_'], has: k => k === 'fruit' || !!fishOf(k)?.cooked },
-  fish: { hint: ['a _fresh fish_', 'something _straight out of the water_', 'a _good catch_, still wriggling'], has: k => !!fishOf(k) && !fishOf(k)!.cooked && !fishOf(k)!.f.junk },
+  food: { hint: ['something _tasty to eat_', 'a piece of _fruit_ or a nice _cooked fish_', 'a really good _snack_'], has: k => k === 'fruit' || !!fishOf(k)?.cooked || !!fishOf(k)?.f.veg },
+  fish: { hint: ['a _fresh fish_', 'something _straight out of the water_', 'a _good catch_, still wriggling'], has: k => !!fishOf(k) && !fishOf(k)!.cooked && !fishOf(k)!.f.junk && !fishOf(k)!.f.veg },
 };
 const TASTE = Object.keys(TASTES) as Taste[];
 /** What someone loves never changes, and is the same for every player. A foodie is always after food. */
@@ -228,6 +230,9 @@ export function folkAct(h: FolkHome, m: any, who: Who, rnd: () => number = Math.
   if (m.op === 'give') {
     if (v.given === day || !likes(id, String(m.k)) || m.n !== 1) return { me: { t: 'folk_no', why: 'late', id, k: m.k, n: m.n } }; // someone else was quicker: they get their things back
     v.top = Math.max(v.top || 0, v.h); v.h = Math.min(HEARTS, v.h + 1); v.top = Math.max(v.top, v.h); v.idle = 0; v.given = day; return { all: { t: 'folk', op: 'gave', id, by: who.pid, k: m.k, n: m.n, folk } };
+  }
+  if (m.op === 'favor') { // whoever did it has been paid by their own game; the heart comes once a day
+    if (v.fav === day) return null; v.fav = day; v.top = Math.max(v.top || 0, v.h); v.h = Math.min(HEARTS, v.h + 1); v.top = Math.max(v.top, v.h); v.idle = 0; return { all: { t: 'folk', op: 'favor', id, by: who.pid, folk } };
   }
   if (m.op === 'chat') {
     if (v.h < GIFT_HEARTS || v.met[who.pid] === day) return null;

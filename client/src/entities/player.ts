@@ -53,11 +53,14 @@ import { pace, RUN, SWIM } from '../core/pace';
 import { boatJump, boatNear, getIn, rideAct, rideLabel, rideMe, riding } from '../area/boats';
 import { justTalked, resting } from '../core/rest';
 import { talkVillager, villagerNear } from '../town/villagers';
+import { meetVisitor, visitorLabel, visitorNear } from '../world/visits';
 import { keeperLabel, keeperNear, noBanker, serve } from '../town/village';
 import { areaTarget, areaAct } from '../area/play';
 import { feedLabel, feedNear, feedPet, petEats, meet, saveFor, wildBusy, wildLabel, wildNear } from './wild';
 import { revive, reviveLabel, reviveNear } from './petfight';
 import { digHere, digLabel, digNear } from './fetch';
+import { farmTarget } from './farm';
+import { fireTarget } from './campfire';
 
 /* ---------- player ---------- */
 /* the world is a grid of 1 m cells: trees take a cell, a house takes 4 by 4 */
@@ -142,13 +145,14 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
  if(!AREA.on&&!game.indoor&&!game.hp&&!game.placing&&!isPermit(game.P.eq)){const b=boatNear();if(b&&b.d<1.5){target={boat:b.b,nohit:true};act.textContent=k+(b.b.who.length?'hop in':'drive the boat');act.classList.remove('hide');return}}
  {const t=samTarget()||(isPermit(game.P.eq)?null:standTarget());if(t){target=t;act.textContent=k+t.label;act.classList.remove('hide');return}}
  {const n=keeperNear();if(n){target={vil:n,keeper:true,nohit:true};act.textContent=k+keeperLabel();act.classList.remove('hide');return}}
+ if(!isPermit(game.P.eq)&&visitorNear()){target={vil:visitorNear(),visitor:true,nohit:true};act.textContent=k+visitorLabel();act.classList.remove('hide');return}
  {const w=villagerNear();if(w&&!(isPermit(game.P.eq)&&!game.hp)&&!homeDoorNear()){target={vil:w,nohit:true};act.textContent=k+'talk to '+w.name;act.classList.remove('hide');return}}
  if(game.placing){updatePlacing();act.textContent=game.placing.ok?k+'put sign here':'Can\'t put a sign here';act.classList.remove('hide');return}
  if(!game.indoor){/* doors win over a chat (hamilton): no talking to Thomas by accident on the doorstep. And over a permit in your hand: going in puts it away */
   if(game.townhall&&atHallDoor(game.me!.pos)){target=game.townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
   const d=homeDoorNear();if(d){target={door:true,h:d};act.textContent=k+(d.shop?'enter '+d.lab.textContent:isPublic(d.npc)?'enter '+npcInfo(d.npc).what:'enter home');act.classList.remove('hide');return}}
  if(game.thomas&&!(game.thomas.flee>0)&&!resting(game.thomas.c)&&Math.hypot(game.thomas.pos.x-game.me!.pos.x,game.thomas.pos.z-game.me!.pos.z)<2.4){target=game.thomas;act.textContent=k+'talk to Thomas';act.classList.remove('hide');return}
- if(isPermit(game.P.eq)&&!game.hp&&!game.indoor){const q=brush();if(!q||game.list){target={list:true,nohit:true};act.textContent=k+(game.list?'close the list':'pick what to build');act.classList.toggle('hide',game.touchMode);return}const c=pathCell(),st: any=permitAt(q,c);target={pathTile:true,nohit:true,c,has:!!st.has,why:st.why||''};act.textContent=st.has?k+(q.sh?'dig up':'remove'):st.why?st.why:k+(q.tr?'plant':'place');act.classList.toggle('hide',game.touchMode||!!st.hush);return}/* phones tap the ground itself */
+ if(isPermit(game.P.eq)&&!game.hp&&!game.indoor){const q=brush();if(!q||game.list){target={list:true,nohit:true};act.textContent=k+(game.list?'close the list':'pick what to build');act.classList.toggle('hide',game.touchMode);return}const c=pathCell(),st: any=permitAt(q,c);target={pathTile:true,nohit:true,c,has:!!st.has,why:st.why||''};act.textContent=st.has?k+(q.sh?'dig up':'remove'):st.why?st.why:k+(q.tr&&q.tr!=='rock'?'plant':'place');act.classList.toggle('hide',game.touchMode||!!st.hush);return}/* phones tap the ground itself */
  if(game.townhall&&atHallDoor(game.me!.pos)){target=game.townhall;act.textContent=k+'enter town hall';act.classList.remove('hide');return}
  if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me!.pos.x-(HALLR.x-HALLR.W/2+1.1),game.me!.pos.z-(HALLR.z+HALL_BOARD_Z))<1.9){target={board:true,nohit:true};act.textContent=k+'notice board';act.classList.remove('hide');return}
  if(game.indoor&&game.RM===HALLR&&Math.hypot(game.me!.pos.x-(HALLR.x+HALL_EASEL.x-1),game.me!.pos.z-(HALLR.z+HALL_EASEL.z))<1.4){target={easel:true,nohit:true};act.textContent=k+'paint the flag';act.classList.remove('hide');return}
@@ -161,6 +165,7 @@ export function updateTarget(){target=null;updatePathHL();const act=$('#act'),k=
  const feed=()=>{target={feed:true,nohit:true};act.textContent=(petEats()?'':k)+feedLabel();act.classList.remove('hide')};/* holding fruit beside your own animal (hamilton 2027-01-02) */
  if(game.indoor){if(feedNear()){feed();return}target=null;act.classList.add('hide');return}
  {const d=homeDoorNear();if(d){target={door:true,h:d};act.textContent=k+(isPublic(d.npc)?'enter '+npcInfo(d.npc).what:'enter home');act.classList.remove('hide');return}}
+ {const t=farmTarget()||fireTarget();if(t){target=t;act.textContent=k+t.label;act.classList.remove('hide');return}}/* the garden, and a campfire at home */
  if(mailbox&&!mailbox.off&&Math.hypot(mailbox.x-game.me!.pos.x,mailbox.z-game.me!.pos.z)<2.3){target=mailbox;act.textContent=k+'check mail';act.classList.remove('hide');return}
  if(found){reach();return}
  {const w=wildNear();if(w){target={wild:w,nohit:true};act.textContent=(wildBusy(w)?'':k)+wildLabel(w);act.classList.remove('hide');return}}
@@ -183,6 +188,7 @@ export function doAction(){if(game.mode!=='play'||!game.me||game.paused)return;i
  if(target&&target.dig){digHere();return}
  if(target&&target.area){areaAct(target);return}
  if(target&&target.keeper&&game.P.eq!=='camera'){serve();return}
+ if(target&&target.visitor&&game.P.eq!=='camera'){meetVisitor();return}
  if(target&&target.vil&&game.P.eq!=='camera'){talkVillager(target.vil);return}
  {const dp=nearDrop();if(dp&&!(game.P.eq==='camera'&&game.me.c.camT>2.1)){pickUp(dp);return}}/* camera held but not raised still picks things up */
  if(target&&target.wild&&game.P.eq!=='camera'){meet(target.wild);return}

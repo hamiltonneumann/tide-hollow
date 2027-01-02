@@ -1,5 +1,5 @@
-// Cooking at a campfire (hamilton 2026-12-29): walk up to any fire out in the worlds and press action. Grill the fish in your
-// basket, or make a meal from fish and fruit (core/meals.ts). What you make goes in the basket, and you can eat it there too.
+// Cooking at a campfire (hamilton 2026-12-29): walk up to any fire out in the worlds, or a campfire you built at home, and press action. Grill the fish in your
+// basket, or make a meal from fish, fruit and what you grew (core/meals.ts). What you make goes in the basket, and you can eat it there too.
 import { game } from '../core/state';
 import { AREA } from '../area/state';
 import type { AreaObj } from '../area/doc';
@@ -26,10 +26,12 @@ let of: unknown = null, had = -1, fires: AreaObj[] = [];
 function firesOf(all: AreaObj[]): AreaObj[] { if (all !== of || all.length !== had) { of = all; had = all.length; fires = all.filter(o => FIRES.includes(o.k)); } return fires; }
 /** The nearest fire, and how far off it is. */
 export function fireNear(): Fire | null {
-  const m = game.me; let best: Fire | null = null; if (!m || !AREA.on || !AREA.doc || game.indoor) return null;
-  for (const o of firesOf(AREA.doc.objs)) { const d = Math.hypot(o.x - m.pos.x, o.z - m.pos.z) - .3 * (o.s || 1); if ((!best || d < best.d) && d < 4.2 && Math.abs(groundY(o.x, o.z) - m.pos.y) < 2.5) best = { k: o.k, x: o.x, z: o.z, d, s: o.s || 1 }; }
+  const m = game.me; let best: Fire | null = null; if (!m || game.indoor || AREA.on && !AREA.doc) return null;
+  for (const o of AREA.on ? firesOf(AREA.doc!.objs) : game.objList.filter(e => e.d.k === 'campfire').map(e => e.d as AreaObj)) { const d = Math.hypot(o.x - m.pos.x, o.z - m.pos.z) - .3 * (o.s || 1); if ((!best || d < best.d) && d < 4.2 && Math.abs(groundY(o.x, o.z) - m.pos.y) < 2.5) best = { k: o.k, x: o.x, z: o.z, d, s: o.s || 1 }; }
   return best;
 }
+/** The action button beside a campfire on your own island; out in the worlds it's areaTarget's (area/play.ts). */
+export function fireTarget(): { area: true; nohit: true; label: string; act: () => void } | null { const f = AREA.on || game.hp || game.placing || fishing() ? null : fireNear(); return f && f.d < 2.2 ? { area: true, nohit: true, label: 'cook', act: openCampfire } : null; }
 /** Just over its flames. */
 export const fireTop = (f: Fire): number => groundY(f.x, f.z) + (f.k === 'brazier' ? 2.2 : f.k === 'pirateflame' ? 2.3 : 1.6) * f.s;
 /** Is game point g on a fire you're standing by? For tapping the fire itself (npctap.ts). */
@@ -78,7 +80,7 @@ function foot(k: string): Node[] {
     const p = plan(m, game.P.fish || {}, fruit(), FISH), using = [...Object.entries(p.use).map(([f, n]) => fishName(f).toLowerCase() + (n > 1 ? ' ×' + n : '')), m.fruit && 'fruit' + (m.fruit > 1 ? ' ×' + m.fruit : '')].filter(Boolean).join(', ');
     out.push(says(fishName(k), foodSays(k) + '. ' + (p.short ? `Takes ${parts(m)}. You need ${parts(p.short)} more` : 'Uses ' + using)));
     // two of nothing but fruit still need a place in the basket; fish leave one behind
-    const full = !m.fish && fishCount() >= BASKET;
+    const full = !m.fish && !m.crops && fishCount() >= BASKET;
     out.push(btn(full ? 'Basket full' : 'Cook', m.n.toLowerCase(), () => cook(k, k, () => { const q = plan(m, game.P.fish || {}, fruit(), FISH); if (q.short) return false; for (const [f, n] of Object.entries(q.use)) for (let i = 0; i < n; i++) takeFish(f); takeFruit(m.fruit); return addFish(k); }), !!p.short || full));
   } else {
     const q = fishOf(k)!, to = 'c:' + q.f.k; out.push(says(fishName(k), q.cooked ? foodSays(k) : `Cooked: ${foodSays(to)}`));

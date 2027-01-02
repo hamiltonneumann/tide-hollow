@@ -115,7 +115,7 @@ export function tapSound(){sfx('tap',1)}
 export function gibberish(text: string,x: number,z: number){if(!sndOn()||!text)return;const v=sfxVol(x,z);if(v<=0)return;const words=String(text).replace(/<[^>]*>/g,'').split(/\s+/).filter(Boolean);let t=0,n=0;
  for(const w of words){const syl=Math.max(1,Math.min(3,Math.round(w.replace(/[^a-z]/gi,'').length/3)));for(let i=0;i<syl&&n<20;i++,n++){const ch=w.charCodeAt(i*2%w.length)||97;
    SND.q.length<SND.PER*2&&SND.q.push(['blip'+(ch%6),v*.9,.96+((ch*7)%9)/100,t]);t+=.075}t+=.05;if(n>=20)break}}
-export function placeSound(k: string,remove?: boolean){if(remove&&k!=='shovel'){sfx('p_remove',1,rr());return}const m={path:'p_path',cobble:'p_cobble',grass:'p_grass',sand:'p_sand',water:'p_water',tree:'p_tree',palm:'p_tree',shovel:'p_shovel',build:'p_build',lift:'p_lift'}[k];sfx(m||'tap',1,rr(.04))}
+export function placeSound(k: string,remove?: boolean){if(remove&&k!=='shovel'){sfx('p_remove',1,rr());return}const m={path:'p_path',cobble:'p_cobble',grass:'p_grass',sand:'p_sand',water:'p_water',tree:'p_tree',palm:'p_tree',rock:'p_cobble',shovel:'p_shovel',build:'p_build',lift:'p_lift'}[k];sfx(m||'tap',1,rr(.04))}
 export const AMB: { on: boolean; bird: number; crk: number; acc: number; [k: string]: any }={on:false,bird:3,crk:1,acc:0};
 export function ambTick(dt: number){AMB.acc+=dt;if(AMB.acc<.25)return;const step=AMB.acc;AMB.acc=0;/* 4 times a second, never per frame */
  try{if(!audio.AC||audio.AC.state!=='running'||!SND.master)return;const t=audio.AC.currentTime,play=sndOn()&&!!game.me&&(game.mode==='play'||game.mode==='intro'||game.mode==='film');
