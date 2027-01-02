@@ -5,7 +5,7 @@ import { callTrip, camp, landed, publish } from './sail';
 
 test('Perks: knock down, survive, run, strike first and find treasure; and leveling up is a moment', async ({ browser }) => {
   test.setTimeout(900_000);
-  const { page, ctx, errors } = await player(browser, 'Perky'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, ctx, errors } = await player(browser, 'Perky'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   // leveling up: a close-up of you with your new level beside you, health back, and a button to the traits. It stays until you tap
   const words = page.locator('#lvUp'), up = async (xp: number) => { await D(page, (D, xp) => { D.gainXP(xp); }, xp); await expect(words).toBeVisible({ timeout: 60_000 }); };
   await D(page, (D) => { D.game.P.hp = 40; }); await up(120); await expect(words.locator('h2')).toHaveText('You\'re level 2!'); await expect(words.locator('button')).toHaveText('Spend 2 points');

@@ -14,7 +14,7 @@ test('Progress follows the account to a new device, and two that were both playe
   await A.page.evaluate(() => localStorage.setItem('th_islands', JSON.stringify({ 'ABCD-2345': { code: 'ABCD-2345', name: 'Coral Cove', seed: 7, owner: 'x', created: 5, items: [] } })));
   await earn(A.page, 322); await again(A.page); await expect.poll(() => rev(A.page)).toBeGreaterThan(1); await A.page.goto('about:blank'); // one game at a time: two are slow to draw without a graphics card
   const B = await phone(browser, A.sess); await expect.poll(() => coins(B.page), { timeout: 60_000 }).toBe(322);
-  expect(await D(B.page, (D) => [D.game.P.inv[0], D.game.P.chest[0].k, D.game.P.pet.n])).toEqual(['katana', 'bow', 'Biscuit']); await expect(B.page.locator('#playName')).toHaveText('Coral Cove');
+  expect(await D(B.page, (D) => [D.game.P.inv[0], D.game.P.chest[0].k, D.game.P.pet.n])).toEqual(['katana', 'bow', 'Biscuit']); await expect(B.page.locator('#islesInfo')).toContainText('Coral Cove');
   await B.page.click('#bMe'); await expect(B.page.locator('#cloudSay')).toContainText('saved online'); await B.page.screenshot({ path: 'test-results/cloud-me.png' });
   // both played on: pick one
   const was = await rev(B.page); await earn(B.page, 500); await again(B.page); await expect.poll(() => rev(B.page)).toBeGreaterThan(was); expect(B.errors).toEqual([]); await B.ctx.close();

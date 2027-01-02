@@ -14,8 +14,8 @@ const hit = (p: Page, n: number) => step(p, near(0, 1.6) + `ME.tired = false; if
 
 test('your shield breaks on the third blow, and so does an enemy\'s, with a friend too', async ({ browser }) => {
   test.setTimeout(1_200_000);
-  let A = await player(browser, 'Hosti'), B = await player(browser, 'Guesti'); await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
-  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.click('#bGo'); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
+  let A = await player(browser, 'Hosti'), B = await player(browser, 'Guesti'); await A.page.click('#bIsles'); await A.page.click('#cNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
+  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bIsles'); await B.page.click(`[data-code=\"${code}\"]`); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
   await publish('e2eshields', doc); await stand(A.page, 'deck'); await stand(B.page, 'deck'); await befriend(A.page); await expect(async () => { if (!await A.page.locator('#sailList').isVisible()) await A.page.keyboard.press('KeyE'); await A.page.waitForTimeout(600); await A.page.locator('[data-sail="e2eshields"]').dispatchEvent('click', {}, { timeout: 2000 }); await expect(B.page.locator('#sailBar')).toBeVisible({ timeout: 5000 }); }).toPass({ timeout: 120_000 }); await expect(B.page.locator('#sailBar')).toBeVisible(); await A.page.click('#sailGo'); await landed(A.page, 'Shield Field'); await landed(B.page, 'Shield Field');
   await expect.poll(() => D(B.page, (D) => D.foes.length)).toBe(1); const slot = (p: Page) => D(p, (D) => D.NET.slot ?? 0) as Promise<number>; if (await slot(A.page) > await slot(B.page)) [A, B] = [B, A]; const a = A.page, b = B.page; // A runs the enemy
   // yours: a third of your energy per blow, no health, and the third one breaks it

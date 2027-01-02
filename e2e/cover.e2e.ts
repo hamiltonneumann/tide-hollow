@@ -7,7 +7,7 @@ test('Things behind a castle wall are left out of the picture, and it looks the 
   test.setTimeout(600_000);
   const wall = Array.from({ length: 9 }, (_, i) => ({ i: 'wall' + i, k: 'castlewall', x: -16 + i * 4, z: -8, r: 0, s: 1 })), behind = Array.from({ length: 12 }, (_, i) => ({ i: 'crate' + i, k: 'crate', x: -6 + i % 6 * 2.4, z: -12 - Math.floor(i / 6) * 2, r: 0, s: 1 }));
   await publish('e2ecover', { name: 'Walled In', blurb: 'For testing', listed: true, start: { x: 0, z: 0, r: 0 }, foes: [], objs: [...wall, ...behind, { i: 'crate99', k: 'crate', x: 3, z: -3, r: 0, s: 1 }], npcs: [{ i: 'hidden1', x: 0, z: -11, name: 'Hidden', app: { race: 'cat' }, say: ['Boo'], act: 'stand' }] });
-  const { page, ctx, errors } = await player(browser, 'Peeper'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, ctx, errors } = await player(browser, 'Peeper'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   await D(page, (D) => { const N = D.NET; N.connect(N.code, '', 'e2ecover'); }); await landed(page, 'Walled In');
   await D(page, (D) => { D.view.yaw = 0; }); await played(page, 3);
   // one frame, drawn twice: with everything, then without what can't be seen

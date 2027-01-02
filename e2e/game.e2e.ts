@@ -17,7 +17,7 @@ async function signUp(page: Page, name: string) {
   await expect(page.locator('#aName')).toBeVisible({ timeout: 60_000 }); // a second player loads while the first one's game is drawing on the same machine
   await page.fill('#aName', name);
   await page.keyboard.press('Enter');
-  await expect(page.locator('#bNew')).toBeVisible();
+  await expect(page.locator('#bIsles')).toBeVisible();
 }
 
 /** Clicks through arrival (waking up on the beach and the character creator on a first visit, and any closing dialog) until the HUD shows.
@@ -43,7 +43,7 @@ async function arrive(page: Page) {
 const giveSword = (page: Page) => page.evaluate(() => { const D = (window as any).thDebug; if (!D.game.P.inv.includes('sword')) D.game.P.inv[0] = 'sword'; });
 
 async function newIsland(page: Page) {
-  await page.click('#bNew');
+  await page.click('#bIsles'); await page.click('#cNew');
   await page.locator('#bCreate').click();
   await arrive(page);
 }
@@ -96,9 +96,7 @@ test('two players meet on one island', async ({ browser }) => {
   const code = await A.page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('th_islands') || '{}')).find((k) => k !== 'DEMO'));
   expect(code).toMatch(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
 
-  await B.page.click('#bJoin');
-  await B.page.fill('#iCode', code!);
-  await B.page.click('#bGo');
+  await B.page.click('#bIsles'); await B.page.click(`[data-code=\"${code}\"]`);
   await arrive(B.page);
   await walk(B.page, ['d']);
   await walk(A.page, ['w']);
@@ -215,9 +213,7 @@ test('co-op: friends board the ship, sail together and fight the same strangers;
   await newIsland(A.page);
   const B = await player(browser, 'Guesto', '/?debug&plants=0'); // only now: a second title screen drawing on the same slow machine kept the first player's clicks from landing
   const code = await A.page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('th_islands') || '{}')).find((k) => k !== 'DEMO'));
-  await B.page.click('#bJoin');
-  await B.page.fill('#iCode', code!);
-  await B.page.click('#bGo');
+  await B.page.click('#bIsles'); await B.page.click(`[data-code=\"${code}\"]`);
   await arrive(B.page);
   // A calls a trip: B hears about it wherever they are, and A can see who's aboard
   await publish('e2ecamp2', { ...isle('Shared Shore'), finds: [{ i: 'findspot', x: -12, z: 0, rad: 0, n: 1, k: 't:shell', back: 60 }], zones: [{ i: 'calmzone', x: -12, z: -14, rad: 6, k: 'peace' }] });

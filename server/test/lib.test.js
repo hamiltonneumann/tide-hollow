@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { packGround, unpackGround, rotOf, clean, normCode, signToken, verifyToken, TOKEN_DAYS, appFromRow, lookRow, memberFromRow, isAdmin, isMaker, areaHead, buildFrom } from '../src/lib.js';
+import { packGround, unpackGround, rotOf, clean, normCode, signToken, verifyToken, TOKEN_DAYS, appFromRow, lookRow, memberFromRow, isAdmin, isMaker, areaHead, buildFrom, freeBerth, takeBerth } from '../src/lib.js';
 import { unpackGround as clientUnpack } from '../../client/src/world/ground';
 
 const env = { SHEETS_SECRET: 'test-secret' };
@@ -127,4 +127,18 @@ describe('world maker', () => {
 describe('saved builds', () => {
   it('keeps a name and its pieces, and nothing else', () => { expect(buildFrom({ id: 'abc123', name: '  Tea\nhouse ', objs: [{ k: 'dojo', x: 0, z: 0 }, null, { x: 1 }], extra: 1 })).toEqual({ id: 'abc123', name: 'Tea house', objs: [{ k: 'dojo', x: 0, z: 0 }] }); });
   it('turns down an empty one', () => { expect(buildFrom({ id: 'abc123', name: 'x', objs: [] })).toBeNull(); expect(buildFrom({ id: 'abc123' })).toBeNull(); });
+});
+
+describe('the four codes', () => {
+  const isle = (c, more) => ({ code: c, name: c, seed: 1, owner: 'p_' + c, ...more }), none = () => [null, null, null, null];
+  it('only someone who may open an island gets it a code, and anyone can go to an open one', () => {
+    const b = none(); expect(takeBerth(b, isle('A'), 5)).toEqual({ ok: false, why: 'not_live' });
+    expect(takeBerth(b, isle('A', { open: true }), 5).ok).toBe(true); expect(takeBerth(b, isle('A', { area: 's1' }), 9).ok).toBe(true);
+    expect(b.filter(Boolean)).toHaveLength(1); expect(b[0]).toMatchObject({ rooms: ['', 's1'], until: 9 });
+  });
+  it('a fifth island waits until one closes', () => {
+    const b = none(); for (const c of 'ABCD') takeBerth(b, isle(c, { open: true }), 5);
+    expect(takeBerth(b, isle('E', { open: true }), 5)).toEqual({ ok: false, why: 'harbor_full' }); expect(freeBerth(b, 'C')).toBe(2); expect(freeBerth(b, 'E')).toBe(-1);
+    b[1] = null; expect(takeBerth(b, isle('E', { open: true }), 5).ok).toBe(true); expect(b[1].code).toBe('E');
+  });
 });

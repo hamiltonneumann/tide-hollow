@@ -29,7 +29,7 @@ for (const [id, top] of Object.entries(TOPS)) test(`a ${id}: rivers steer it, an
   const ctx = await browser.newContext({ viewport: SHOTS ? { width: 844, height: 390 } : { width: 480, height: 222 } }), page = await ctx.newPage(), errors: string[] = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, (r) => r.abort()); await page.goto('/?debug' + (SHOTS ? '' : '&plants=0'));
   await page.fill('#aName', 'Skipper', { timeout: 120_000 }); await page.keyboard.press('Enter');
-  await page.click('#bNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 });
+  await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await page.locator('#skip').click({ timeout: 60_000 }); await page.click('#cDone', { timeout: 60_000 }); await expect(page.locator('#hud')).toBeVisible({ timeout: 60_000 });
   await publish('e2eriver' + id, { ...rivered('River Bay'), objs: [{ i: id, k: id, x: 0, z: bend(0), r: Math.PI / 2 }] });
   await befriend(page); await callTrip(page, 'e2eriver' + id); await landed(page, 'River Bay');
   await expect.poll(async () => !!(await boat(page, id)), { timeout: 60_000 }).toBe(true);
@@ -59,8 +59,8 @@ for (const [id, top] of Object.entries(TOPS)) test(`a ${id}: rivers steer it, an
 
 test('at home, a friend sees your boat fly up onto the beach', async ({ browser }) => {
   test.setTimeout(600_000);
-  const A = await player(browser, 'Rammer'), p = A.page; await p.click('#bNew'); await p.locator('#bCreate').click(); await arrive(p); await D(p, (D) => { D.TOD.shift = 11 - Math.floor(D.TOD.hr); });
-  const code = await D(p, (D) => D.game.island.code as string), B = await player(browser, 'Watcher'); await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.locator('#bGo').click(); await arrive(B.page);
+  const A = await player(browser, 'Rammer'), p = A.page; await p.click('#bIsles'); await p.click('#cNew'); await p.locator('#bCreate').click(); await arrive(p); await D(p, (D) => { D.TOD.shift = 11 - Math.floor(D.TOD.hr); });
+  const code = await D(p, (D) => D.game.island.code as string), B = await player(browser, 'Watcher'); await B.page.click('#bIsles'); await B.page.click(`[data-code=\"${code}\"]`); await arrive(B.page);
   // a stretch of beach with no trees behind it, away from the dock
   const { a, r } = await D(p, (D) => { const g = D.game, f = (a: number) => 1 + .08 * Math.sin(3 * a + g.S.a) + .05 * Math.sin(5 * a + g.S.b) + .03 * Math.sin(2 * a + g.S.c), d = g.dock || g.DOCK0, da = Math.atan2(d.z, d.x);
     for (let i = 0; i < 48; i++) { const a = i * Math.PI / 24; if (Math.abs(Math.atan2(Math.sin(a - da), Math.cos(a - da))) < 1) continue; const r = 37.3 * f(a); if ([0, 3, 6, 9, 12].every(q => !g.colliders.some((t: any) => Math.hypot(t.x - Math.cos(a) * (r - q), t.z - Math.sin(a) * (r - q)) < t.r + 1.6))) return { a, r }; } return { a: da + Math.PI, r: 37 }; });

@@ -151,7 +151,7 @@ export function islandFact(){const n=(game.island&&game.island.name)||'this isla
   `The dock on ${n} is the best place to feel the sea breeze.`,
   `${n} is about ${Math.round(74*(1+.03))} steps from one beach to the other.`,
   `You can swim a little way out from ${n}, but the sea gets big fast. Stay close!`,
-  `Friends can visit ${n} with the code ${(game.island&&game.island.code)||'on your menu'}.`,
+  `While you're on ${n}, everyone can see it in their Islands list and come over.`,
   `It's ${TOD.last||'a lovely time'} on ${n}. Island time follows the host's clock.`,
   here>1?`There are ${here} islanders on ${n} right now. Busy day!`:`It's just us on ${n} right now. Peaceful, isn't it?`,
   `Once you have a house on ${n}, your own mailbox sits right out front. Send a photo sometime!`,

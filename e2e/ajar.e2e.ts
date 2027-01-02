@@ -5,7 +5,7 @@ import { callTrip, camp, landed, publish } from './sail';
 async function start(page: Page): Promise<string[]> {
   const errors: string[] = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && /WebGL|shader|THREE/i.test(m.text())) errors.push(m.text()); });
   await page.route(/fonts\.(googleapis|gstatic)|accounts\.google/, r => r.abort());
-  await page.goto('/?plants=0&debug'); await page.fill('#aName', 'Tester', { timeout: 60_000 }); await page.keyboard.press('Enter'); await page.click('#bNew'); await page.click('#bCreate');
+  await page.goto('/?plants=0&debug'); await page.fill('#aName', 'Tester', { timeout: 60_000 }); await page.keyboard.press('Enter'); await page.click('#bIsles'); await page.click('#cNew'); await page.click('#bCreate');
   await expect(async () => {
     for (const s of ['#skip:visible', '#cDone:visible']) { const b = page.locator(s); if (await b.count()) await b.click({ timeout: 5000 }).catch(() => {}); }
     await expect(page.locator('#hud')).toBeVisible({ timeout: 1000 });

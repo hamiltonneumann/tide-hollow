@@ -10,8 +10,8 @@ test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) awai
 
 test('two players go down the dungeon together', async ({ browser }) => {
   test.setTimeout(900_000);
-  const A = await player(browser, 'Hosto'), B = await player(browser, 'Guesto'), pages = [A.page, B.page]; await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
-  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.click('#bGo'); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
+  const A = await player(browser, 'Hosto'), B = await player(browser, 'Guesto'), pages = [A.page, B.page]; await A.page.click('#bIsles'); await A.page.click('#cNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
+  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bIsles'); await B.page.click(`[data-code=\"${code}\"]`); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
   await stand(A.page, 'deck'); await stand(B.page, 'deck'); for (const p of pages) await befriend(p); await D(A.page, (D) => D.NET.send({ t: 'sail', op: 'call', area: 'delve' })); await expect(B.page.locator('#sailBar')).toBeVisible(); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
   await D(A.page, (D) => D.NET.send({ t: 'sail', op: 'go' })); for (const p of pages) await landed(p, 'The Shifting Dungeon');
   const ids = await Promise.all(pages.map(p => D(p, (D) => D.AREA.id as string))); expect(ids[0]).toBe(ids[1]); expect(readDelve(ids[0])).toMatchObject({ crew: 2, floor: 1 }); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);

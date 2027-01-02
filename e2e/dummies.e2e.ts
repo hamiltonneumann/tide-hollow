@@ -10,7 +10,7 @@ const dummy = (page: Page) => D(page, (D) => { const f = D.dummies[0]; return f 
 
 test('A scarecrow dummy takes a beating and stands up again', async ({ browser }) => {
   test.setTimeout(1_200_000);
-  const { page, errors } = await player(browser, 'Tester'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page); await clear(page);
+  const { page, errors } = await player(browser, 'Tester'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page); await clear(page);
   const code = await D(page, (D) => D.game.island.code), send = (o: object) => D(page, (D, o) => D.NET.send(o), o);
   await send({ t: 'obj', op: 'add', k: 'dummy', x: 0, z: 6, rot: 0, c: '#5b8def' });
   await expect.poll(async () => (await dummy(page))?.hp).toBe(150);
@@ -21,7 +21,7 @@ test('A scarecrow dummy takes a beating and stands up again', async ({ browser }
   await expect(async () => { await at(page, 1.6, 'sword'); await page.keyboard.press('KeyE'); await page.waitForTimeout(500); const d = (await dummy(page))!; expect(d.hp).toBeLessThan(150); expect(d.locked).toBe(true); }).toPass({ timeout: 60_000 }); await page.screenshot({ path: 'test-results/dummy-hit.png' });
   expect(await D(page, (D) => JSON.stringify(D.game.P.wear || {}))).toBe(wear);
   // a friend sees the same dummy, and their blow counts here too
-  const b = await player(browser, 'Friend'); await b.page.click('#bJoin'); await b.page.fill('#iCode', code); await b.page.click('#bGo'); await arrive(b.page);
+  const b = await player(browser, 'Friend'); await b.page.click('#bIsles'); await b.page.click(`[data-code=\"${code}\"]`); await arrive(b.page);
   await expect.poll(async () => (await dummy(b.page))?.st).toBe('idle'); await expect.poll(async () => (await dummy(page))!.hp, { timeout: 40_000 }).toBe(150); // left alone, it recovers
   await expect(async () => { await at(b.page, 1.6, 'sword'); await b.page.keyboard.press('KeyE'); await expect.poll(async () => (await dummy(page))!.hp, { timeout: 3000 }).toBeLessThan(150); }).toPass({ timeout: 60_000 }); await b.page.close();
   // beaten: it bursts, pays nothing, and stands again five seconds later
@@ -39,7 +39,7 @@ test('A scarecrow dummy takes a beating and stands up again', async ({ browser }
 
 test('Every ability works on a scarecrow dummy', async ({ browser }) => {
   test.setTimeout(1_200_000);
-  const { page, errors } = await player(browser, 'Abel'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, errors } = await player(browser, 'Abel'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   // on the construction permit's list from the start, and placed like anything else on it
   await D(page, (D) => { const g = D.game; g.P.inv[0] = 'pcons'; g.P.coins = 100; g.me.pos.x = 0; g.me.pos.z = 2; g.me.yaw = 0; }); await clear(page); await page.keyboard.press('Digit1'); await page.locator('[data-build="o_dummy"]').click();
   await expect.poll(() => D(page, (D) => D.game.hp?.obj)).toBe('dummy'); await D(page, (D) => { D.game.hp.tx = 0; D.game.hp.tz = 6; });

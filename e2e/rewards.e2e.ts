@@ -5,7 +5,7 @@ test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) awai
 
 test('Level rewards: emotes, cape, trail, fireworks, gold name and a statue', async ({ browser }) => {
   test.setTimeout(900_000);
-  const { page, errors } = await player(browser, 'Goldie'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, errors } = await player(browser, 'Goldie'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   // before level 5 the new emotes wait
   await page.click('#bChat'); await expect(page.locator('[data-em=cheer]')).toBeDisabled(); await expect(page.locator('[data-em=cheer]')).toContainText('Level 5');
   // every name (and the level a locked one waits for) stays inside its own button, on every size of phone

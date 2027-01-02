@@ -1,4 +1,4 @@
-/* My islands, as a sea chart (hamilton 2026-12-28): every island you've visited drawn on the water, with the pirate ship on the
+/* The Islands menu, as a sea chart (hamilton 2026-12-28): your island and the ones that are open drawn on the water, with the pirate ship on the
    dotted route between them. Each one is a real picture of that island, taken from the air by the game's own camera while the chart
    covers the screen: the town as you last saw it, or the bare island if this phone hasn't been there since the chart arrived. */
 import * as THREE from 'three';
@@ -16,12 +16,13 @@ import { loadIsland } from '../flow/titletown';
 import { view } from '../camera/view';
 
 type P = [number, number];
-/** Where each island goes, for one to four of them: middle across, middle down and width, as parts of the screen. The last one you played comes first. */
+/** Where each island goes, for one to five of them: middle across, middle down and width, as parts of the screen. Your own comes first. */
 export const SPOTS: [number, number, number][][] = [
   [[.27, .47, .4]],
   [[.24, .47, .36], [.72, .4, .27]],
   [[.21, .47, .34], [.59, .34, .22], [.85, .5, .22]],
   [[.18, .47, .3], [.48, .31, .18], [.68, .51, .18], [.87, .31, .17]],
+  [[.17, .47, .28], [.43, .29, .16], [.58, .6, .16], [.73, .29, .16], [.89, .54, .16]], // four open ones and yours, waiting
 ];
 
 /* ---------- the camera in the air ---------- */
@@ -65,13 +66,13 @@ $<HTMLImageElement>('#cShip').src = new URL('./ship.webp', import.meta.url).href
 const pics = new Map<string, HTMLCanvasElement>();
 let turn = 0, away = false, home = () => {};
 /** Everything known about an island's town: kept on this phone when you were last there. */
-function townOf(code: string): any { const i = DB.islands()[code], t = (store.get<any>('th_towns', {}) || {})[code], last = store.get<any>('th_town', null); return last?.code === code ? last : t || (i && { ...i, members: Object.values(i.members || {}) }); }
+function townOf(tile: HTMLElement): any { const code = tile.dataset.isle!; const i = DB.islands()[code], t = (store.get<any>('th_towns', {}) || {})[code], last = store.get<any>('th_town', null); return last?.code === code ? last : t || (i ? { ...i, members: Object.values(i.members || {}) } : { code, name: '', seed: +tile.dataset.seed! }); }
 const nap = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 /** Lays out the islands, then takes the pictures it doesn't have yet, one at a time so a tap never waits long. rowing: you've picked one, so stop. back: puts the menu's own town back. */
 export async function openChart(rowing: () => boolean, back: () => void): Promise<void> {
   const me = ++turn, tiles = $$('#recent .isle'); home = back; view.chart = true; arrange();
   const todo: { cv: HTMLCanvasElement; tw: any; key: string }[] = [];
-  for (const t of tiles) { const tw = townOf(t.dataset.isle!), cv = t.querySelector('canvas')!; if (tw?.seed == null) continue; const key = tw.code + (tw.at || 0), pic = pics.get(key); draw(cv, tw.seed, pic); if (!pic) todo.push({ cv, tw, key }); }
+  for (const t of tiles) { const tw = townOf(t), cv = t.querySelector('canvas')!; if (tw?.seed == null) continue; const key = tw.code + (tw.at || 0), pic = pics.get(key); draw(cv, tw.seed, pic); if (!pic) todo.push({ cv, tw, key }); }
   for (const { cv, tw, key } of todo) {
     await nap(80); while (rowing() && turn === me) await nap(200);
     if (turn !== me || game.mode !== 'title') return;
@@ -89,11 +90,11 @@ export function closeChart(): boolean {
 }
 /** Puts everything in its place for this screen, with the route from island to island and the ship on its first leg. */
 function arrange(): void {
-  const H = gH(), tiles = $$('#recent .isle'), n = Math.min(tiles.length, 4); if (!n) return;
-  const bar = $('#cBar'), nb = $('#cNew'), left = $('#cHead').offsetLeft - 16, W = bar.offsetLeft + bar.offsetWidth + 22 - left; // clear of the phone's notch
+  const H = gH(), tiles = $$('#recent .isle'), n = Math.min(tiles.length, 5); if (!n) return;
+  const left = $('#cHead').offsetLeft - 16, W = $('#recentWrap').offsetWidth - ($('#cHead').offsetLeft - 16) - left; // clear of the phone's notch
   const at = SPOTS[n - 1].map(([x, y, w]) => ({ x: left + x * W, y: y * H, w: Math.min(w * W, H * .82 * w / SPOTS[n - 1][0][2]) }));
   tiles.forEach((t, i) => { t.style.left = at[i].x + 'px'; t.style.top = at[i].y + 'px'; t.style.width = at[i].w + 'px'; });
-  const a = at[0], b = at[1] || { x: bar.offsetLeft + nb.offsetLeft + nb.offsetWidth / 2, y: bar.offsetTop, w: 0 }, wide = Math.min(W * .14, H * .3); // with one island, the route leads to a new one
+  const a = at[0], b = at[1] || { x: left + W * .97, y: H * .72, w: 0 }, wide = Math.min(W * .14, H * .3); // with one island, the route leads out to sea
   const sail = n === 1 ? { x: left + W * .64, y: H * .42 } : { x: (a.x + a.w / 2 + b.x - b.w / 2) / 2 + (n === 2 ? 0 : W * .045), y: H * (n === 2 ? .5 : .62) };
   let d = `M${a.x} ${a.y}Q${(a.x + sail.x) / 2} ${sail.y + H * .04} ${sail.x} ${sail.y + wide * .3}T${b.x} ${b.y}`;
   at.slice(2).forEach((q, i) => { const p = at[i + 1]; d += `M${p.x} ${p.y}Q${(p.x + q.x) / 2} ${(p.y + q.y) / 2 + (i % 2 ? -1 : 1) * H * .05} ${q.x} ${q.y}`; }); $('#cRoute').setAttribute('d', d);

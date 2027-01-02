@@ -5,7 +5,7 @@ test.afterEach(async ({ browser }) => { for (const c of browser.contexts()) awai
 
 test('coins and XP fly to you, even while you run away', async ({ browser }) => {
   test.setTimeout(600_000);
-  const { page, errors } = await player(browser, 'Magnet'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, errors } = await player(browser, 'Magnet'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
 
   // out of reach they lie where they fell
   await D(page, (D) => { const m = D.game.me.pos; D.game.P.coins = 0; D.game.P.xp = 0; D.spawnCoins(m.x + 14, m.y + 1, m.z, 3); }); const t0 = await D(page, (D) => D.game.T);

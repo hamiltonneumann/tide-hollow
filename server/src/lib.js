@@ -72,3 +72,16 @@ export function takeSave(cur, b, now) {
   if (cur && cur.dev === b.dev && b.at < (cur.sent || 0)) return { rev: cur.rev }; // two on their way at once, and they swapped places
   return { save: { rev: (cur ? cur.rev : 0) + 1, at: now, sent: b.at, dev: b.dev, p: b.p } };
 }
+
+/** The four codes (harbor.js): which one this island has, or else the first that's free. -1: all four are taken. */
+export const freeBerth = (berths, code) => { const i = berths.findIndex(b => b && b.code === code); return i >= 0 ? i : berths.indexOf(null); };
+/** Gives an island a code, or keeps the one it has. Only someone who may open it (its mayor) gets it a new one. */
+export function takeBerth(berths, { code, name, seed, owner, area, open }, until) {
+  const i = freeBerth(berths, code), b = berths[i];
+  if (!b && !open) return { ok: false, why: 'not_live' };
+  if (i < 0) return { ok: false, why: 'harbor_full' };
+  const q = berths[i] = b || { code, name, seed, owner, rooms: [''], until: 0 };
+  Object.assign(q, { name, seed, owner, until: Math.max(q.until, until) });
+  if (area && !q.rooms.includes(area)) q.rooms.push(area);
+  return { ok: true };
+}

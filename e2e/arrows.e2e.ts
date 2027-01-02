@@ -4,7 +4,7 @@ import { D, player, arrive, step } from './fights';
 
 test('a bow uses up arrows, and stops when they run out', async ({ browser }) => {
   test.setTimeout(600_000);
-  const { page, ctx, errors } = await player(browser, 'Fletch'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, ctx, errors } = await player(browser, 'Fletch'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   const packs = () => D(page, (D) => { const P = D.game.P; return [P.inv.includes('arrows') ? P.bundles : 0, P.shot | 0].join(); });
   const shoot = async () => { await D(page, (D) => { D.ME.en = 100; D.ME.tired = false; }); await D(page, (D) => { D.ME.bowT = 0; (window as any).pull0 = D.game.T; }); await page.keyboard.down('KeyE'); await step(page, `return D.ME.bowT > .4 || !D.ME.aiming && D.game.T > window.pull0 + .3`); await page.keyboard.up('KeyE'); await step(page, `return !D.ME.aiming`); };
   await D(page, (D) => { const P = D.game.P; P.pack = 'brown'; P.inv[0] = 'bow'; P.quiver = false; P.eq = 'bow'; });

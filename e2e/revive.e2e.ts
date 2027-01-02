@@ -7,8 +7,8 @@ const doc = { name: 'Revive Field', blurb: 'For testing', listed: true, time: 72
 
 test('a friend helps you up, or your time runs out', async ({ browser }) => {
   test.setTimeout(900_000);
-  const A = await player(browser, 'Hosti'), B = await player(browser, 'Guesti'); await A.page.click('#bNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
-  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bJoin'); await B.page.fill('#iCode', code); await B.page.click('#bGo'); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
+  const A = await player(browser, 'Hosti'), B = await player(browser, 'Guesti'); await A.page.click('#bIsles'); await A.page.click('#cNew'); await A.page.locator('#bCreate').click(); await arrive(A.page);
+  const code = await D(A.page, (D) => D.game.island.code as string); await B.page.click('#bIsles'); await B.page.click(`[data-code=\"${code}\"]`); await arrive(B.page); await expect.poll(() => D(A.page, (D) => D.game.party.length)).toBe(2);
   await publish('e2erevive', doc); await stand(A.page, 'deck'); await stand(B.page, 'deck'); await callTrip(A.page, 'e2erevive'); await expect(B.page.locator('#sailBar')).toBeVisible(); await A.page.click('#sailGo'); await landed(A.page, 'Revive Field'); await landed(B.page, 'Revive Field');
   await D(B.page, (D) => { D.game.me.pos.x = 11; D.game.me.pos.z = -8; });
   const fall = () => D(A.page, (D) => { const P = D.game.P, m = D.game.me; P.tr = {}; P.xp = 20; P.coins = 101; P.lost = null; m.pos.x = 8; m.pos.z = -8; D.ME.stun = 0; D.hurtMe(500, 0, 0); return [D.ME.ko, P.coins, P.xp]; });

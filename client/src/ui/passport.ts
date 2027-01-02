@@ -27,11 +27,12 @@ import { renderTraitDot } from './traits';
 import { words } from './room';
 import { setBg } from './passart';
 import { bgOf } from '../core/passbg';
+import { mainIsle } from '../net/isles';
 import type { Member } from '../core/types';
 
 /* ---------- passport: tap a name at the top ---------- */
-export function myHomeIsland(){return Object.values(DB.islands()).filter(i=>i.owner===game.P.id||(NET.pid&&i.owner===NET.pid)).sort((a,b)=>(b.created||0)-(a.created||0))[0]||null}
-export function myHome(){const mine=Object.values(DB.islands()).filter(i=>i.owner===game.P.id||(NET.pid&&i.owner===NET.pid)).sort((a,b)=>(b.created||0)-(a.created||0));return mine.length?mine[0].name:''}
+export const myHomeIsland=()=>mainIsle();
+export const myHome=(): string=>mainIsle()?.name||'';
 export const PS: any={r:null,scene:null,cam:null,c:null,yaw:0,drag:null,open:false};
 export function passScene(){if(PS.r)return;PS.r=new THREE.WebGLRenderer({antialias:true,alpha:true});PS.r.setPixelRatio(Math.min(devicePixelRatio,2));
  PS.scene=new THREE.Scene();PS.scene.add(new THREE.HemisphereLight(0xfff4e0,0x6fb6c8,.8));const d=new THREE.DirectionalLight(0xfff0d0,.75);d.position.set(2,4,5);PS.scene.add(d);

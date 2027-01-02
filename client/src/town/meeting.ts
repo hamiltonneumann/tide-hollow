@@ -55,6 +55,7 @@ export function hallMsg(m: any){
  if(m.op==='result'){$('#voteCard').classList.add('hide');game.hall.vote=null;if(m.member)upsertMember(m.member);
   if(!m.pass){banner('The island voted no ('+m.yes+' to '+m.no+')','');setTimeout(()=>{if(game.hall&&!game.hall.welcome)hideBanner()},2600);renderHallBar();return}
   cheer(m.id,m.name,m.name+' joins the island!');return}
+ if(m.op==='taken'){toast(m.name+' already has an island of their own');return}
  if(m.op==='cheer'){cheer(m.id,m.name,m.text);return}
  if(m.op==='floor'){game.hall.floor=m.id;if(game.hall.phase==='meet')applyFloor();renderHallBar();
   if(m.id!==game.hall.by)toast(m.id===myId()?'You have the floor! Everyone can hear you':m.name+' has the floor');else if(game.hall.by!==myId())toast(nameOfId(game.hall.by)+' has the floor again');return}

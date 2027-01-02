@@ -6,7 +6,7 @@ import { findSpot, pick, takeOut } from './permit';
 
 test('check out a permit, pick from its list, place, and carry on, with the camera the way round you had it', async ({ browser }) => {
   test.setTimeout(600_000);
-  const { page, ctx, errors } = await player(browser, 'Builder'); await page.click('#bNew'); await page.locator('#bCreate').click(); await arrive(page);
+  const { page, ctx, errors } = await player(browser, 'Builder'); await page.click('#bIsles'); await page.click('#cNew'); await page.locator('#bCreate').click(); await arrive(page);
   const send = (o: object) => D(page, (D, m) => { D.NET.send(m); }, o), shot = (n: string) => page.screenshot({ path: `test-results/permits-${n}.png` }), list = page.locator('#buildBox');
   await D(page, (D) => { const P = D.game.P; P.gotKit = P.metThomas = true; P.inv = P.inv.map(() => null); });
   await send({ t: 'thomas_th' }); await send({ t: 'townhall', x: -8, z: -8 }); await expect.poll(() => D(page, (D) => !!D.game.townhall)).toBe(true);
